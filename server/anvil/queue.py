@@ -1,0 +1,419 @@
+"""ANVIL job queue: runs, packets, jobs, leases and routing along the published graph.
+
+Guarantees (see docs/DESIGN-phase1.md section 5):
+- a READY job is handed to exactly one worker at a time (compare-and-swap inside a transaction)
+- every claim gets a fresh secret token; only the current token may heartbeat / complete / fail,
+  so a worker whose lease expired can never commit late results
+- an expired lease puts the job back to READY automatically (up to max_attempts, then DEAD)
+- completing a job, creating its output packets, routing them along the pipes and creating the
+  next jobs happen in ONE transaction: there is no moment where a job is done but its output is lost
+- a completion retried with the same request_id returns the stored answer instead of running twice
+- per-box concurrency is counted on the server across all workers
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable
+
+from pymongo import ReturnDocument
+from pymongo.database import Database
+
+from .compile import DEFAULT_MAX_HOPS, compile_flow
+
+LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "60"))
+MAX_ATTEMPTS = int(os.environ.get("ANVIL_MAX_ATTEMPTS", "5"))
+RETRY_BACKOFF_SECONDS = 2
+
+
+class QueueError(Exception):
+    def __init__(self, status: int, code: str, message: str, detail: Any = None):
+        super().__init__(message)
+        self.status, self.code, self.message, self.detail = status, code, message, detail
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:20]}"
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def fingerprint(obj: Any) -> str:
+    return sha(json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str))
+
+
+def in_txn(db: Database, fn: Callable[[Any], Any]) -> Any:
+    """Run fn(session) in a transaction; pymongo retries transient conflicts for us."""
+    with db.client.start_session() as s:
+        return s.with_transaction(lambda sess: fn(sess))
+
+
+# --------------------------------------------------------------------------- publish / runs
+
+def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
+    compiled = compile_flow(flow)
+    if not compiled["ok"]:
+        raise QueueError(422, "FLOW_HAS_ERRORS", "ผังยังมีจุดผิด เผยแพร่ไม่ได้",
+                         [i for i in compiled["issues"] if i["level"] == "error"])
+    vid = new_id("v")
+    db.flow_versions.insert_one({"_id": vid, "name": name, "flow": flow, "compiled": compiled, "created_at": now()})
+    return {"version_id": vid, "name": name, "boxes": len(compiled["boxes"]),
+            "routes": sum(len(r) for r in compiled["routes"].values()), "entries": compiled["entries"]}
+
+
+def _version(db: Database, vid: str, s=None) -> dict[str, Any]:
+    v = db.flow_versions.find_one({"_id": vid}, session=s)
+    if not v:
+        raise QueueError(404, "VERSION_NOT_FOUND", f"ไม่พบผังเวอร์ชัน {vid}")
+    return v
+
+
+def _resolve_port(box: dict[str, Any], port: str, side: str) -> str:
+    for p in box[side]:
+        if port in (p["id"], p["name"]):
+            return p["id"]
+    raise QueueError(422, "PORT_NOT_FOUND", f"กล่อง {box['label']} ไม่มีพอร์ต {port}")
+
+
+def _resolve_box(compiled: dict[str, Any], box: str) -> str:
+    if box in compiled["boxes"]:
+        return box
+    hits = [bid for bid, b in compiled["boxes"].items() if b["label"] == box]
+    if len(hits) == 1:
+        return hits[0]
+    raise QueueError(422, "BOX_NOT_FOUND", f"ไม่พบกล่อง {box}" if not hits else f"มีกล่องชื่อ {box} หลายกล่อง ใช้ id แทน")
+
+
+def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
+              max_attempts: int | None = None, lease_seconds: int | None = None) -> dict[str, Any]:
+    v = _version(db, version_id)
+    compiled = v["compiled"]
+    prepared = []
+    for item in inputs:
+        bid = _resolve_box(compiled, str(item.get("box", "")))
+        pid = _resolve_port(compiled["boxes"][bid], str(item.get("port", "")), "inputs")
+        prepared.append((bid, pid, item.get("items") or [], item.get("data")))
+    for _, _, items, _ in prepared:
+        _check_items(db, items)
+    run_id = new_id("run")
+
+    def txn(s):
+        db.runs.insert_one({"_id": run_id, "version_id": version_id, "name": v["name"], "created_at": now(),
+                            "max_attempts": max_attempts or MAX_ATTEMPTS,
+                            "lease_seconds": lease_seconds or LEASE_SECONDS, "inputs": len(prepared)}, session=s)
+        run = {"_id": run_id, "version_id": version_id, "max_attempts": max_attempts or MAX_ATTEMPTS,
+               "lease_seconds": lease_seconds or LEASE_SECONDS}
+        for bid, pid, items, data in prepared:
+            pkt = {"_id": new_id("pk"), "run_id": run_id, "trace": new_id("tr"), "origin": None,
+                   "items": items, "data": data, "hops": {}, "created_at": now()}
+            db.packets.insert_one(pkt, session=s)
+            _deliver(db, s, run, compiled, pkt, bid, pid)
+        return run_id
+
+    in_txn(db, txn)
+    return {"run_id": run_id, "inputs": len(prepared)}
+
+
+def _check_items(db: Database, items: list[dict[str, Any]]) -> None:
+    for it in items:
+        h = it.get("sha256")
+        if not isinstance(h, str) or len(h) != 64:
+            raise QueueError(422, "BAD_ITEM", "ไฟล์ในซองต้องอ้างด้วย sha256")
+        if not db["blobs.files"].find_one({"filename": h}, {"_id": 1}):
+            raise QueueError(422, "BLOB_MISSING", f"ยังไม่ได้อัปโหลดไฟล์ {it.get('name') or h}")
+
+
+# --------------------------------------------------------------------------- delivery / routing
+
+def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkt: dict[str, Any], box: str, port: str) -> None:
+    """A packet arrived at box:port. Create a job now (each) or when the join is complete."""
+    spec = compiled["boxes"][box]
+    if spec.get("trigger", "each") != "join":
+        _new_job(db, s, run, spec, box, {port: [pkt["_id"]]}, pkt["trace"])
+        return
+    key = f"{run['_id']}:{box}:{pkt['trace']}"
+    buf = db.join_buffers.find_one_and_update(
+        {"_id": key}, {"$push": {f"ports.{port}": pkt["_id"]},
+                       "$setOnInsert": {"run_id": run["_id"], "box": box, "trace": pkt["trace"], "created_at": now()}},
+        upsert=True, return_document=ReturnDocument.AFTER, session=s)
+    required = [p["id"] for p in spec["inputs"] if p.get("required", True)] or [p["id"] for p in spec["inputs"]]
+    ports = buf.get("ports", {})
+    if not all(ports.get(p) for p in required):
+        return
+    take = {p: [ids[0]] for p, ids in ports.items() if ids}
+    rest = {f"ports.{p}": ids[1:] for p, ids in ports.items() if ids}
+    if all(not ids[1:] for ids in ports.values()):
+        db.join_buffers.delete_one({"_id": key}, session=s)
+    else:
+        db.join_buffers.update_one({"_id": key}, {"$set": rest}, session=s)
+    _new_job(db, s, run, spec, box, take, pkt["trace"])
+
+
+def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: str,
+             inputs: dict[str, list[str]], trace: str) -> None:
+    t = now()
+    db.jobs.insert_one({
+        "_id": new_id("job"), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
+        "inputs": inputs, "trace": trace, "status": "READY", "attempt": 0,
+        "max_attempts": run.get("max_attempts", MAX_ATTEMPTS), "lease_seconds": run.get("lease_seconds", LEASE_SECONDS),
+        "requires": spec.get("requires") or [], "concurrency": spec.get("concurrency"),
+        "not_before": t, "created_at": t, "updated_at": t, "lease": None, "history": [],
+    }, session=s)
+
+
+def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], job: dict[str, Any],
+                   outputs: dict[str, list[dict[str, Any]]], hops: dict[str, int]) -> dict[str, int]:
+    spec = compiled["boxes"][job["box"]]
+    out_ids = {p["id"] for p in spec["outputs"]}
+    stats = {"packets": 0, "routed": 0, "sinks": 0, "dropped": 0}
+    for port, items in outputs.items():
+        if port not in out_ids:
+            raise QueueError(422, "UNKNOWN_OUTPUT_PORT", f"กล่อง {spec['label']} ไม่มีพอร์ตส่ง {port}")
+        routes = compiled["routes"].get(f"{job['box']}:{port}", [])
+        for item in items:
+            base = {"run_id": run["_id"], "trace": job["trace"], "origin": {"box": job["box"], "port": port, "job": job["_id"]},
+                    "items": item.get("items") or [], "data": item.get("data"), "created_at": now()}
+            stats["packets"] += 1
+            if not routes:
+                db.packets.insert_one({**base, "_id": new_id("pk"), "hops": hops, "sink": True,
+                                       "sink_port": f"{job['box']}:{port}"}, session=s)
+                stats["sinks"] += 1
+                continue
+            for r in routes:
+                rk = f"{job['box']}:{port}>{r['box']}:{r['port']}"
+                n = hops.get(rk, 0) + 1
+                limit = r.get("maxHops") or DEFAULT_MAX_HOPS
+                pkt = {**base, "_id": new_id("pk"), "hops": {**hops, rk: n}}
+                if n > limit:
+                    pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
+                    db.packets.insert_one(pkt, session=s)
+                    stats["dropped"] += 1
+                    continue
+                db.packets.insert_one(pkt, session=s)
+                _deliver(db, s, run, compiled, pkt, r["box"], r["port"])
+                stats["routed"] += 1
+    return stats
+
+
+# --------------------------------------------------------------------------- workers
+
+def register_worker(db: Database, name: str, tags: list[str], slots: int) -> dict[str, Any]:
+    key = "wk_" + secrets.token_urlsafe(32)
+    wid = new_id("w")
+    db.workers.insert_one({"_id": wid, "name": name[:80], "key_hash": sha(key), "tags": sorted(set(tags)),
+                           "slots": max(1, int(slots)), "approved": True, "created_at": now(), "last_seen": now()})
+    return {"worker_id": wid, "key": key}
+
+
+def authenticate(db: Database, key: str) -> dict[str, Any]:
+    w = db.workers.find_one({"key_hash": sha(key)})
+    if not w or not w.get("approved"):
+        raise QueueError(401, "WORKER_UNKNOWN", "เครื่องนี้ยังไม่ได้ลงทะเบียนหรือยังไม่ได้รับอนุมัติ")
+    return w
+
+
+def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None) -> dict[str, Any] | None:
+    tags = sorted(set(tags if tags is not None else worker.get("tags") or []))
+    token = secrets.token_urlsafe(32)
+
+    def txn(s):
+        t = now()
+        cands = db.jobs.find({"status": "READY", "not_before": {"$lte": t},
+                              "requires": {"$not": {"$elemMatch": {"$nin": tags}}}},
+                             session=s).sort("created_at", 1).limit(25)
+        for job in cands:
+            limit = job.get("concurrency")
+            ckey = f"{job['version_id']}:{job['box']}"
+            if limit:
+                db.box_counters.update_one({"_id": ckey}, {"$setOnInsert": {"running": 0}}, upsert=True, session=s)
+                ok = db.box_counters.find_one_and_update({"_id": ckey, "running": {"$lt": limit}},
+                                                         {"$inc": {"running": 1}}, session=s)
+                if not ok:
+                    continue
+            lease = {"worker": worker["_id"], "token_hash": sha(token),
+                     "expires_at": t + timedelta(seconds=job.get("lease_seconds", LEASE_SECONDS)), "claimed_at": t}
+            got = db.jobs.find_one_and_update({"_id": job["_id"], "status": "READY"},
+                                              {"$set": {"status": "CLAIMED", "lease": lease, "updated_at": t},
+                                               "$inc": {"attempt": 1}},
+                                              return_document=ReturnDocument.AFTER, session=s)
+            if not got:
+                if limit:
+                    db.box_counters.update_one({"_id": ckey}, {"$inc": {"running": -1}}, session=s)
+                continue
+            return got
+        return None
+
+    job = in_txn(db, txn)
+    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
+    if not job:
+        return None
+    v = _version(db, job["version_id"])
+    spec = v["compiled"]["boxes"][job["box"]]
+    pkt_ids = [pid for ids in job["inputs"].values() for pid in ids]
+    pkts = {p["_id"]: p for p in db.packets.find({"_id": {"$in": pkt_ids}})}
+    inputs = {port: [{"packet": pid, "items": pkts[pid].get("items") or [], "data": pkts[pid].get("data")}
+                     for pid in ids] for port, ids in job["inputs"].items()}
+    return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
+            "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
+            "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "executor", "trigger")}},
+            "inputs": inputs, "trace": job["trace"]}
+
+
+def _owned_filter(job_id: str, worker: dict[str, Any], token: str) -> dict[str, Any]:
+    return {"_id": job_id, "status": "CLAIMED", "lease.worker": worker["_id"],
+            "lease.token_hash": sha(token), "lease.expires_at": {"$gt": now()}}
+
+
+def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str) -> dict[str, Any]:
+    job = db.jobs.find_one({"_id": job_id}, {"lease_seconds": 1})
+    secs = (job or {}).get("lease_seconds", LEASE_SECONDS)
+    exp = now() + timedelta(seconds=secs)
+    r = db.jobs.update_one(_owned_filter(job_id, worker, token), {"$set": {"lease.expires_at": exp, "updated_at": now()}})
+    if r.matched_count != 1:
+        raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว หยุดงานนี้")
+    return {"expires_at": exp.isoformat()}
+
+
+def _release_counter(db: Database, s, job: dict[str, Any]) -> None:
+    if job.get("concurrency"):
+        db.box_counters.update_one({"_id": f"{job['version_id']}:{job['box']}"}, {"$inc": {"running": -1}}, session=s)
+
+
+def _with_receipt(db: Database, worker: dict[str, Any], op: str, job_id: str, request_id: str,
+                  fp: str, body: Callable[[Any], dict[str, Any]]) -> dict[str, Any]:
+    if not request_id or len(request_id) > 200:
+        raise QueueError(422, "REQUEST_ID", "ต้องส่ง request_id")
+    rid = sha(f"{worker['_id']}|{op}|{job_id}|{request_id}")
+
+    def txn(s):
+        old = db.receipts.find_one({"_id": rid}, session=s)
+        if old:
+            if old["fingerprint"] != fp:
+                raise QueueError(409, "CONFLICTING_REPLAY", "request_id เดิมแต่เนื้อหาไม่ตรงกับครั้งก่อน")
+            return {**old["response"], "replayed": True}
+        resp = body(s)
+        db.receipts.insert_one({"_id": rid, "fingerprint": fp, "response": resp, "created_at": now()}, session=s)
+        return resp
+
+    return in_txn(db, txn)
+
+
+def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
+             outputs: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    if not isinstance(outputs, dict):
+        raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
+    for items in outputs.values():
+        for it in items:
+            _check_items(db, it.get("items") or [])
+    fp = fingerprint({"outputs": outputs, "token": sha(token)})
+
+    def body(s):
+        t = now()
+        job = db.jobs.find_one_and_update(_owned_filter(job_id, worker, token),
+                                          {"$set": {"status": "DONE", "finished_at": t, "updated_at": t}},
+                                          return_document=ReturnDocument.AFTER, session=s)
+        if not job:
+            raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว ผลนี้ไม่ถูกบันทึก")
+        _release_counter(db, s, job)
+        v = _version(db, job["version_id"], s)
+        run = db.runs.find_one({"_id": job["run_id"]}, session=s)
+        pkt_ids = [pid for ids in job["inputs"].values() for pid in ids]
+        hops: dict[str, int] = {}
+        for p in db.packets.find({"_id": {"$in": pkt_ids}}, {"hops": 1}, session=s):
+            for k, n in (p.get("hops") or {}).items():
+                hops[k] = max(hops.get(k, 0), n)
+        stats = _route_outputs(db, s, run, v["compiled"], job, outputs, hops)
+        return {"job_id": job_id, "status": "DONE", **stats}
+
+    return _with_receipt(db, worker, "complete", job_id, request_id, fp, body)
+
+
+def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
+         error: str, retryable: bool = True) -> dict[str, Any]:
+    fp = fingerprint({"error": error, "retryable": retryable, "token": sha(token)})
+
+    def body(s):
+        t = now()
+        job = db.jobs.find_one(_owned_filter(job_id, worker, token), session=s)
+        if not job:
+            raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว")
+        again = retryable and job["attempt"] < job["max_attempts"]
+        status = "READY" if again else "FAILED"
+        db.jobs.update_one({"_id": job_id, "lease.token_hash": sha(token)}, {
+            "$set": {"status": status, "lease": None, "updated_at": t, "error": error[:4000],
+                     "not_before": t + timedelta(seconds=RETRY_BACKOFF_SECONDS * job["attempt"])},
+            "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500]}],
+                                  "$slice": -20}}}, session=s)
+        _release_counter(db, s, job)
+        return {"job_id": job_id, "status": status}
+
+    return _with_receipt(db, worker, "fail", job_id, request_id, fp, body)
+
+
+def reap_expired(db: Database, limit: int = 200) -> int:
+    """Put jobs whose lease expired back in the queue (or DEAD after too many attempts)."""
+    t = now()
+    n = 0
+    for job in db.jobs.find({"status": "CLAIMED", "lease.expires_at": {"$lte": t}},
+                            {"_id": 1, "lease": 1}).limit(limit):
+        def txn(s, job=job):
+            cur = db.jobs.find_one({"_id": job["_id"], "status": "CLAIMED",
+                                    "lease.token_hash": job["lease"]["token_hash"],
+                                    "lease.expires_at": {"$lte": now()}}, session=s)
+            if not cur:
+                return 0
+            dead = cur["attempt"] >= cur["max_attempts"]
+            db.jobs.update_one({"_id": cur["_id"]}, {
+                "$set": {"status": "DEAD" if dead else "READY", "lease": None, "updated_at": now(),
+                         "not_before": now(), **({"error": "LEASE_EXPIRED"} if dead else {})},
+                "$push": {"history": {"$each": [{"at": now(), "worker": cur["lease"]["worker"], "event": "lease_expired"}],
+                                      "$slice": -20}}}, session=s)
+            _release_counter(db, s, cur)
+            return 1
+        n += in_txn(db, txn)
+    return n
+
+
+# --------------------------------------------------------------------------- views
+
+def run_status(db: Database, run_id: str) -> dict[str, Any]:
+    run = db.runs.find_one({"_id": run_id})
+    if not run:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    v = _version(db, run["version_id"])
+    boxes: dict[str, dict[str, int]] = {}
+    totals: dict[str, int] = {}
+    for row in db.jobs.aggregate([{"$match": {"run_id": run_id}},
+                                  {"$group": {"_id": {"box": "$box", "status": "$status"}, "n": {"$sum": 1}}}]):
+        b, st = row["_id"]["box"], row["_id"]["status"]
+        boxes.setdefault(b, {})[st] = row["n"]
+        totals[st] = totals.get(st, 0) + row["n"]
+    sinks = db.packets.count_documents({"run_id": run_id, "sink": True})
+    dropped = db.packets.count_documents({"run_id": run_id, "dropped": True})
+    waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
+    active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
+    return {
+        "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"),
+        "state": "running" if active else "finished",
+        "jobs": totals, "boxes": {b: {"label": v["compiled"]["boxes"].get(b, {}).get("label", b), **c} for b, c in boxes.items()},
+        "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
+    }
+
+
+def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, Any]]:
+    out = []
+    for p in db.packets.find({"run_id": run_id, "sink": True}).sort("created_at", 1).limit(limit):
+        out.append({"packet": p["_id"], "trace": p["trace"], "port": p.get("sink_port"),
+                    "items": p.get("items") or [], "data": p.get("data")})
+    return out

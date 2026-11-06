@@ -1,30 +1,120 @@
-"""ANVIL Server — phase 1 steps 1-2: save/open flow drafts and validate (compile) them.
+"""ANVIL Server.
 
-Run: python -m anvil.api   (listens on 127.0.0.1:8790)
+Run: python server/run_api.py   (listens on 127.0.0.1:8790 by default)
+
+Admin endpoints (flows, publish, runs) accept requests from this machine only, or with the
+X-Admin-Token header (token in data/admin_token.txt). Worker endpoints need the worker's own key.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import secrets
 import tempfile
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import __version__
+from . import queue as q
 from .compile import compile_flow
 
 ROOT = Path(__file__).resolve().parents[2]
-FLOW_DIR = Path(os.environ.get("ANVIL_FLOW_DIR", ROOT / "data" / "flows"))
+DATA_DIR = Path(os.environ.get("ANVIL_DATA_DIR", ROOT / "data"))
+FLOW_DIR = Path(os.environ.get("ANVIL_FLOW_DIR", DATA_DIR / "flows"))
 NAME_RE = re.compile(r"^[0-9A-Za-z฀-๿ _.-]{1,64}$")
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_FLOW_BYTES = 8 * 1024 * 1024
+MAX_BLOB_BYTES = int(os.environ.get("ANVIL_MAX_BLOB_MB", "256")) * 1024 * 1024
+REAP_SECONDS = float(os.environ.get("ANVIL_REAP_SECONDS", "5"))
 
-app = FastAPI(title="ANVIL", version=__version__)
+_db = None
+_db_lock = threading.Lock()
 
+
+def get_db():
+    global _db
+    if _db is None:
+        with _db_lock:
+            if _db is None:
+                from .db import connect
+                _db = connect()
+    return _db
+
+
+def _secret(name: str, env: str) -> str:
+    if os.environ.get(env):
+        return os.environ[env]
+    p = DATA_DIR / name
+    if not p.exists():
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        p.write_text(secrets.token_urlsafe(24), encoding="utf-8")
+    return p.read_text(encoding="utf-8").strip()
+
+
+def _reaper(stop: threading.Event) -> None:
+    while not stop.wait(REAP_SECONDS):
+        try:
+            q.reap_expired(get_db())
+        except Exception as e:  # keep the loop alive; the next tick retries
+            print(f"[anvil] reaper: {e!r}", flush=True)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # create the tokens up front so the owner can hand the join token to helper machines
+    _secret("join_token.txt", "ANVIL_JOIN_TOKEN")
+    _secret("admin_token.txt", "ANVIL_ADMIN_TOKEN")
+    stop = threading.Event()
+    t = threading.Thread(target=_reaper, args=(stop,), daemon=True, name="anvil-reaper")
+    t.start()
+    yield
+    stop.set()
+
+
+app = FastAPI(title="ANVIL", version=__version__, lifespan=lifespan)
+
+
+@app.exception_handler(q.QueueError)
+async def _queue_error(_req: Request, e: q.QueueError):
+    return JSONResponse(status_code=e.status, content={"detail": e.message, "code": e.code, "issues": e.detail})
+
+
+# ---------------------------------------------------------------- auth
+
+def require_admin(request: Request, x_admin_token: str | None = Header(default=None)) -> None:
+    host = request.client.host if request.client else ""
+    forwarded = any(h in request.headers for h in ("x-forwarded-for", "cf-connecting-ip", "forwarded"))
+    if host in ("127.0.0.1", "::1", "localhost") and not forwarded:
+        return
+    if x_admin_token and secrets.compare_digest(x_admin_token, _secret("admin_token.txt", "ANVIL_ADMIN_TOKEN")):
+        return
+    raise HTTPException(403, "ต้องเรียกจากเครื่อง Server หรือใส่ X-Admin-Token")
+
+
+def require_worker(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "ต้องมีกุญแจของเครื่อง (Authorization: Bearer ...)")
+    return q.authenticate(get_db(), authorization[7:].strip())
+
+
+def worker_or_admin(request: Request, authorization: str | None = Header(default=None),
+                    x_admin_token: str | None = Header(default=None)) -> None:
+    if authorization:
+        require_worker(authorization)
+    else:
+        require_admin(request, x_admin_token)
+
+
+# ---------------------------------------------------------------- flows (drafts)
 
 def _path(name: str) -> Path:
     if not NAME_RE.match(name) or name.strip(" .") != name or ".." in name:
@@ -37,18 +127,17 @@ def health() -> dict[str, Any]:
     return {"ok": True, "service": "anvil", "version": __version__}
 
 
-@app.get("/api/flows")
+@app.get("/api/flows", dependencies=[Depends(require_admin)])
 def list_flows() -> list[dict[str, Any]]:
     FLOW_DIR.mkdir(parents=True, exist_ok=True)
     items = []
-    for p in sorted(FLOW_DIR.glob("*.json"), key=lambda q: q.stat().st_mtime, reverse=True):
-        items.append({"name": p.stem,
-                      "updated_at": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(),
+    for p in sorted(FLOW_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
+        items.append({"name": p.stem, "updated_at": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(),
                       "bytes": p.stat().st_size})
     return items
 
 
-@app.get("/api/flows/{name}")
+@app.get("/api/flows/{name}", dependencies=[Depends(require_admin)])
 def get_flow(name: str) -> dict[str, Any]:
     p = _path(name)
     if not p.exists():
@@ -56,7 +145,7 @@ def get_flow(name: str) -> dict[str, Any]:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-@app.put("/api/flows/{name}")
+@app.put("/api/flows/{name}", dependencies=[Depends(require_admin)])
 def save_flow(name: str, flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
     p = _path(name)
     data = json.dumps(flow, ensure_ascii=False, indent=2).encode("utf-8")
@@ -79,9 +168,115 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return {"saved": name, "bytes": len(data), "ok": result["ok"], "issues": len(result["issues"])}
 
 
-@app.post("/api/compile")
+@app.post("/api/compile", dependencies=[Depends(require_admin)])
 def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return compile_flow(flow)
+
+
+# ---------------------------------------------------------------- publish / runs
+
+@app.post("/api/flows/{name}/publish", dependencies=[Depends(require_admin)])
+def publish_flow(name: str, flow: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+    if flow is None:
+        flow = get_flow(name)
+    return q.publish(get_db(), name, flow)
+
+
+@app.post("/api/runs", dependencies=[Depends(require_admin)])
+def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    vid = body.get("version_id")
+    if not vid and body.get("flow"):
+        vid = q.publish(get_db(), body["flow"], get_flow(body["flow"]))["version_id"]
+    if not vid:
+        raise HTTPException(422, "ต้องระบุ version_id หรือ flow")
+    return q.start_run(get_db(), vid, body.get("inputs") or [],
+                       max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"))
+
+
+@app.get("/api/runs/{run_id}", dependencies=[Depends(require_admin)])
+def run_status(run_id: str) -> dict[str, Any]:
+    return q.run_status(get_db(), run_id)
+
+
+@app.get("/api/runs/{run_id}/results", dependencies=[Depends(require_admin)])
+def run_results(run_id: str, limit: int = 1000) -> list[dict[str, Any]]:
+    return q.run_results(get_db(), run_id, min(max(limit, 1), 10000))
+
+
+# ---------------------------------------------------------------- blobs (files in packets)
+
+@app.put("/api/blobs/{digest}", dependencies=[Depends(worker_or_admin)])
+async def put_blob(digest: str, request: Request) -> dict[str, Any]:
+    if not SHA_RE.match(digest):
+        raise HTTPException(400, "ชื่อไฟล์ต้องเป็น sha256 ตัวพิมพ์เล็ก")
+    import gridfs
+    db = get_db()
+    if db["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
+        return {"sha256": digest, "stored": False}
+    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+    h, size = hashlib.sha256(), 0
+    up = bucket.open_upload_stream(digest)
+    try:
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_BLOB_BYTES:
+                raise HTTPException(413, "ไฟล์ใหญ่เกินกำหนด")
+            h.update(chunk)
+            up.write(chunk)
+        if h.hexdigest() != digest:
+            raise HTTPException(422, "เนื้อไฟล์ไม่ตรงกับ sha256 ที่ระบุ")
+        up.close()
+    except BaseException:
+        up.abort()
+        raise
+    return {"sha256": digest, "stored": True, "bytes": size}
+
+
+@app.get("/api/blobs/{digest}", dependencies=[Depends(worker_or_admin)])
+def get_blob(digest: str):
+    if not SHA_RE.match(digest):
+        raise HTTPException(400, "ชื่อไฟล์ต้องเป็น sha256")
+    import gridfs
+    bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
+    try:
+        stream = bucket.open_download_stream_by_name(digest)
+    except gridfs.errors.NoFile:
+        raise HTTPException(404, "ไม่พบไฟล์")
+    return StreamingResponse(iter(lambda: stream.read(1 << 20), b""), media_type="application/octet-stream",
+                             headers={"Content-Length": str(stream.length)})
+
+
+# ---------------------------------------------------------------- workers
+
+@app.post("/api/workers/register")
+def register_worker(body: dict[str, Any] = Body(...), x_join_token: str | None = Header(default=None)) -> dict[str, Any]:
+    if not x_join_token or not secrets.compare_digest(x_join_token, _secret("join_token.txt", "ANVIL_JOIN_TOKEN")):
+        raise HTTPException(403, "รหัสเข้าร่วม (join token) ไม่ถูกต้อง")
+    tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]
+    return q.register_worker(get_db(), str(body.get("name") or "worker"), tags, int(body.get("slots") or 1))
+
+
+@app.post("/api/worker/claim")
+def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require_worker)) -> dict[str, Any]:
+    job = q.claim(get_db(), worker, body.get("tags"))
+    return {"job": job}
+
+
+@app.post("/api/worker/jobs/{job_id}/heartbeat")
+def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    return q.heartbeat(get_db(), worker, job_id, str(body.get("token", "")))
+
+
+@app.post("/api/worker/jobs/{job_id}/complete")
+def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
+                      body.get("outputs") or {})
+
+
+@app.post("/api/worker/jobs/{job_id}/fail")
+def worker_fail(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    return q.fail(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
+                  str(body.get("error", ""))[:4000], bool(body.get("retryable", True)))
 
 
 def main() -> None:
@@ -89,7 +284,7 @@ def main() -> None:
 
     host = os.environ.get("ANVIL_HOST", "127.0.0.1")
     port = int(os.environ.get("ANVIL_PORT", "8790"))
-    uvicorn.run("anvil.api:app", host=host, port=port, reload=False)
+    uvicorn.run(app, host=host, port=port, reload=False, log_level=os.environ.get("ANVIL_LOG", "warning"))
 
 
 if __name__ == "__main__":
