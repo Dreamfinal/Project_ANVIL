@@ -3,7 +3,9 @@ import { api, type ResultItem, type RunStatus } from "./api";
 
 type Props = { run: RunStatus; portLabel: (key: string) => string; onCancel: () => void; onClose: () => void };
 
-const STATE: Record<RunStatus["state"], string> = { running: "กำลังรัน", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว" };
+const STATE: Record<RunStatus["state"], string> = {
+  running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
+};
 
 export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
@@ -28,7 +30,8 @@ export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
         <span>ผลลัพธ์ <b>{run.results}</b></span>
         <span className="grow" />
         <button onClick={async () => setResults(await api.runResults(run.run_id))} disabled={run.results === 0}>ดูผลลัพธ์</button>
-        {run.state === "running" && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
+        {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
+        {(run.state === "running" || run.state === "waiting") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
         <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
       </div>
 

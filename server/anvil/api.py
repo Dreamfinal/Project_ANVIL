@@ -61,11 +61,16 @@ def _secret(name: str, env: str) -> str:
 
 
 def _reaper(stop: threading.Event) -> None:
+    from .gates import tick
     while not stop.wait(REAP_SECONDS):
         try:
             q.reap_expired(get_db())
         except Exception as e:  # keep the loop alive; the next tick retries
             print(f"[anvil] reaper: {e!r}", flush=True)
+        try:
+            tick(get_db())  # due timeouts and clocks
+        except Exception as e:
+            print(f"[anvil] gate timers: {e!r}", flush=True)
 
 
 @asynccontextmanager
@@ -207,6 +212,50 @@ def run_status(run_id: str) -> dict[str, Any]:
 @app.post("/api/runs/{run_id}/cancel", dependencies=[Depends(require_admin)])
 def cancel_run(run_id: str) -> dict[str, Any]:
     return q.cancel_run(get_db(), run_id)
+
+
+@app.post("/api/valves", dependencies=[Depends(require_admin)])
+def set_valve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    from .gates import set_valve as sv
+    return sv(get_db(), str(body.get("flow", "")), str(body.get("gate", "")), bool(body.get("open")))
+
+
+@app.get("/api/valves", dependencies=[Depends(require_admin)])
+def get_valves(flow: str) -> dict[str, bool]:
+    return {d["_id"].split(":", 1)[1]: bool(d["open"])
+            for d in get_db().gate_controls.find({"_id": {"$regex": "^" + re.escape(flow) + ":"}})}
+
+
+@app.get("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
+def get_schedule(name: str) -> dict[str, Any]:
+    from .gates import schedule_info
+    return schedule_info(get_db(), name)
+
+
+@app.post("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
+def set_schedule(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Turn clock gates on (publishes the saved flow first) or off."""
+    from .gates import set_schedule as ss
+    active = bool(body.get("active"))
+    vid = None
+    if active:
+        vid = q.publish(get_db(), name, body.get("flow") or get_flow(name))["version_id"]
+    return ss(get_db(), name, vid, active)
+
+
+@app.post("/api/clocks/fire", dependencies=[Depends(require_admin)])
+def fire_clock_now(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Fire one clock gate right now (the "ทดสอบนาฬิกา" button). Publishes the given/saved flow first."""
+    from .gates import fire_clock
+    vid = body.get("version_id")
+    if not vid:
+        name = str(body.get("flow", ""))
+        vid = q.publish(get_db(), name, body.get("flow_doc") or get_flow(name))["version_id"]
+    v = q._version(get_db(), vid)
+    gid = str(body.get("gate", ""))
+    if v["compiled"].get("gates", {}).get(gid, {}).get("type") != "clock":
+        raise HTTPException(422, "ไม่พบเกตนาฬิกานี้ในผัง")
+    return {"run_id": fire_clock(get_db(), vid, gid), "version_id": vid}
 
 
 @app.get("/api/workers", dependencies=[Depends(require_admin)])

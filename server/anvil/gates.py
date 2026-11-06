@@ -1,0 +1,364 @@
+"""Gates: small parts that run on the server (no worker, no AI) and decide when pieces move on.
+
+Every function here runs inside the caller's transaction (session `s`), so a gate holding, releasing or
+dropping a piece is committed together with the delivery that caused it.
+
+Held pieces live in `gate_held`:   {_id, run_id|None, flow, gate, kind, trace?, traces[], ports{port:[pkt]}, items[pkt]}
+Timers live in `gate_timers`:      {_id, run_id, gate, trace, packet, due_at}
+"First wins" marks in `gate_seen`: {_id}
+Valve switches in `gate_controls`: {_id: "<flow>:<gate>", open}
+Clock schedules in `flow_schedules`: {_id: flow, version_id, active, next: {gate: due_at}}
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from pymongo import ReturnDocument
+from pymongo.database import Database
+
+from . import queue as q
+
+
+def _piece(pkt: dict[str, Any]) -> dict[str, Any]:
+    return {"items": pkt.get("items") or [], "data": pkt.get("data"), "trace": pkt["trace"],
+            "hops": pkt.get("hops") or {}, "origin": pkt.get("origin")}
+
+
+def _pkts(db: Database, s, ids: list[str]) -> list[dict[str, Any]]:
+    by = {p["_id"]: p for p in db.packets.find({"_id": {"$in": ids}}, session=s)}
+    return [by[i] for i in ids if i in by]
+
+
+def _flow_name(db: Database, s, run: dict[str, Any]) -> str:
+    if run.get("name"):
+        return run["name"]
+    r = db.runs.find_one({"_id": run["_id"]}, {"name": 1}, session=s)
+    return (r or {}).get("name") or ""
+
+
+def _drop(db: Database, s, pkt: dict[str, Any], reason: str) -> None:
+    db.packets.update_one({"_id": pkt["_id"]}, {"$set": {"dropped": True, "drop_reason": reason}}, session=s)
+
+
+# --------------------------------------------------------------------------- arrival
+
+def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str, port: str,
+                 pkt: dict[str, Any]) -> None:
+    if run.get("cancelled"):
+        return
+    g = compiled["gates"][gid]
+    t, cfg = g["type"], g["config"]
+    trace = pkt["trace"]
+
+    if t == "or":
+        q.send(db, s, run, compiled, gid, "out", [_piece(pkt)])
+
+    elif t == "xor":
+        key = f"x:{run['_id']}:{gid}:{trace}"
+        if db.gate_seen.find_one({"_id": key}, session=s):
+            _drop(db, s, pkt, "XOR_LATE")
+        else:
+            db.gate_seen.insert_one({"_id": key, "run_id": run["_id"], "at": q.now()}, session=s)
+            q.send(db, s, run, compiled, gid, "out", [_piece(pkt)])
+
+    elif t == "and":
+        key = f"a:{run['_id']}:{gid}:{trace}"
+        doc = db.gate_held.find_one_and_update(
+            {"_id": key}, {"$push": {f"ports.{port}": pkt["_id"]},
+                           "$set": {"updated_at": q.now()},
+                           "$setOnInsert": {"run_id": run["_id"], "gate": gid, "kind": "and_" + cfg.get("mode", "pair"),
+                                            "trace": trace, "traces": [trace]}},
+            upsert=True, return_document=ReturnDocument.AFTER, session=s)
+        if cfg.get("mode", "pair") == "pair":
+            _and_pair_fire(db, s, run, compiled, gid, doc)
+        else:
+            sweep(db, s, run, compiled, [trace])
+
+    elif t == "buffer":
+        scope_key = run["_id"] if cfg.get("scope", "run") == "run" else "flow:" + _flow_name(db, s, run)
+        key = f"b:{scope_key}:{gid}"
+        if port == "release":
+            _drop(db, s, pkt, "RELEASE_SIGNAL")
+            doc = db.gate_held.find_one({"_id": key}, session=s)
+            if doc and doc.get("items"):
+                _buffer_release(db, s, run, compiled, gid, doc, len(doc["items"]))
+            return
+        doc = db.gate_held.find_one_and_update(
+            {"_id": key}, {"$push": {"items": pkt["_id"], "traces": trace, "runs": run["_id"]}, "$set": {"updated_at": q.now()},
+                           "$setOnInsert": {"run_id": run["_id"] if cfg.get("scope", "run") == "run" else None,
+                                            "flow": _flow_name(db, s, run), "gate": gid, "kind": "buffer"}},
+            upsert=True, return_document=ReturnDocument.AFTER, session=s)
+        size = int(cfg["size"])
+        while doc and len(doc.get("items") or []) >= size:
+            doc = _buffer_release(db, s, run, compiled, gid, doc, size)
+
+    elif t == "filter":
+        out = "pass" if matches(pkt.get("data"), cfg) else "fail"
+        q.send(db, s, run, compiled, gid, out, [_piece(pkt)])
+
+    elif t == "valve":
+        if valve_open(db, s, _flow_name(db, s, run), gid, cfg):
+            q.send(db, s, run, compiled, gid, "out", [_piece(pkt)])
+        else:
+            db.gate_held.update_one(
+                {"_id": f"v:{run['_id']}:{gid}"},
+                {"$push": {"items": pkt["_id"], "traces": trace}, "$set": {"updated_at": q.now()},
+                 "$setOnInsert": {"run_id": run["_id"], "flow": _flow_name(db, s, run), "gate": gid, "kind": "valve"}},
+                upsert=True, session=s)
+
+    elif t == "timeout":
+        key = f"{run['_id']}:{gid}:{trace}"
+        if port == "arrived":
+            db.gate_seen.update_one({"_id": "t:" + key}, {"$setOnInsert": {"run_id": run["_id"], "at": q.now()}},
+                                    upsert=True, session=s)
+            db.gate_timers.delete_one({"_id": key}, session=s)
+            _drop(db, s, pkt, "ARRIVED_MARK")
+        elif not db.gate_seen.find_one({"_id": "t:" + key}, session=s):
+            db.gate_timers.update_one(
+                {"_id": key}, {"$setOnInsert": {"run_id": run["_id"], "gate": gid, "trace": trace, "packet": pkt["_id"],
+                                                "due_at": q.now() + timedelta(seconds=int(cfg["seconds"]))}},
+                upsert=True, session=s)
+        else:
+            _drop(db, s, pkt, "ALREADY_ARRIVED")
+
+
+def _and_pair_fire(db, s, run, compiled, gid, doc) -> None:
+    ins = [p["id"] for p in compiled["gates"][gid]["inputs"]]
+    while doc and all((doc.get("ports") or {}).get(p) for p in ins):
+        take = [doc["ports"][p][0] for p in ins]
+        rest = {f"ports.{p}": doc["ports"][p][1:] for p in ins}
+        doc = db.gate_held.find_one_and_update({"_id": doc["_id"]}, {"$set": rest},
+                                               return_document=ReturnDocument.AFTER, session=s)
+        q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in _pkts(db, s, take)], batch=True)
+    if doc and not any((doc.get("ports") or {}).values()):
+        db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
+
+
+def _buffer_release(db, s, run, compiled, gid, doc, n) -> dict[str, Any] | None:
+    take, rest = doc["items"][:n], doc["items"][n:]
+    pk = _pkts(db, s, take)
+    if rest:
+        left = _pkts(db, s, rest)
+        doc = db.gate_held.find_one_and_update(
+            {"_id": doc["_id"]}, {"$set": {"items": rest, "traces": [p["trace"] for p in left],
+                                           "runs": sorted({p["run_id"] for p in left})}},
+            return_document=ReturnDocument.AFTER, session=s)
+    else:
+        db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
+        doc = None
+    q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in pk], batch=True)
+    sweep(db, s, run, compiled, sorted({p["trace"] for p in pk}))
+    return doc
+
+
+# --------------------------------------------------------------------------- AND (every piece)
+
+def sweep(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], traces: list[str]) -> None:
+    """Release every "AND (all pieces)" gate whose upstream has gone quiet for one of these stories."""
+    if not compiled.get("gates") or run.get("cancelled"):
+        return
+    for trace in traces:
+        for doc in list(db.gate_held.find({"run_id": run["_id"], "kind": "and_all", "trace": trace}, session=s)):
+            gid = doc["gate"]
+            up = compiled["upstream"].get(gid, [])
+            up_boxes = [b for b in up if b in compiled["boxes"]]
+            up_gates = [g for g in up if g in compiled["gates"]]
+            if db.jobs.find_one({"run_id": run["_id"], "trace": trace, "box": {"$in": up_boxes},
+                                 "status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}, session=s):
+                continue
+            if db.join_buffers.find_one({"run_id": run["_id"], "trace": trace, "box": {"$in": up_boxes}}, {"_id": 1}, session=s):
+                continue
+            if up_gates and (db.gate_held.find_one({"gate": {"$in": up_gates}, "traces": trace,
+                                                    "$or": [{"run_id": run["_id"]}, {"run_id": None}]}, {"_id": 1}, session=s)
+                             or db.gate_timers.find_one({"run_id": run["_id"], "gate": {"$in": up_gates}, "trace": trace},
+                                                        {"_id": 1}, session=s)):
+                continue
+            ids = [i for lst in (doc.get("ports") or {}).values() for i in lst]
+            db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
+            if ids:
+                q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in _pkts(db, s, ids)], batch=True)
+
+
+# --------------------------------------------------------------------------- filter
+
+def matches(data: Any, cfg: dict[str, Any]) -> bool:
+    values = data.get("values") if isinstance(data, dict) and isinstance(data.get("values"), dict) else data
+    if not isinstance(values, dict):
+        values = {}
+    field, op, want = str(cfg.get("field", "")).strip(), cfg.get("op", "="), cfg.get("value")
+    if op == "exists":
+        return field in values
+    if field not in values:
+        return False
+    have = values[field]
+    if op == "contains":
+        return str(want) in str(have)
+    try:
+        a, b = float(have), float(want)
+    except (TypeError, ValueError):
+        a, b = str(have), str(want)
+    return {"=": a == b, "!=": a != b, ">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}.get(op, False)
+
+
+# --------------------------------------------------------------------------- valves
+
+def valve_open(db: Database, s, flow: str, gid: str, cfg: dict[str, Any]) -> bool:
+    c = db.gate_controls.find_one({"_id": f"{flow}:{gid}"}, session=s)
+    return bool(c["open"]) if c else bool(cfg.get("open", True))
+
+
+def set_valve(db: Database, flow: str, gid: str, open_: bool) -> dict[str, Any]:
+    db.gate_controls.update_one({"_id": f"{flow}:{gid}"}, {"$set": {"open": open_, "at": q.now()}}, upsert=True)
+    released = 0
+    if open_:
+        for doc in list(db.gate_held.find({"kind": "valve", "flow": flow, "gate": gid})):
+            def txn(s, doc=doc):
+                cur = db.gate_held.find_one({"_id": doc["_id"]}, session=s)
+                if not cur:
+                    return 0
+                run = db.runs.find_one({"_id": cur["run_id"]}, session=s)
+                db.gate_held.delete_one({"_id": cur["_id"]}, session=s)
+                if not run or run.get("cancelled"):
+                    return 0
+                compiled = q._version(db, run["version_id"], s)["compiled"]
+                pk = _pkts(db, s, cur.get("items") or [])
+                q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in pk])
+                sweep(db, s, run, compiled, sorted({p["trace"] for p in pk}))
+                return len(pk)
+            released += q.in_txn(db, txn)
+    return {"flow": flow, "gate": gid, "open": open_, "released": released}
+
+
+# --------------------------------------------------------------------------- timers and clocks
+
+def _next_due(cfg: dict[str, Any], after: datetime) -> datetime:
+    if cfg.get("every_minutes"):
+        return after + timedelta(minutes=int(cfg["every_minutes"]))
+    hh, mm = (int(x) for x in cfg["daily"].split(":"))
+    local = after.astimezone()
+    cand = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if cand <= local:
+        cand += timedelta(days=1)
+    return cand.astimezone(timezone.utc)
+
+
+def set_schedule(db: Database, flow: str, version_id: str | None, active: bool) -> dict[str, Any]:
+    if not active:
+        db.flow_schedules.update_one({"_id": flow}, {"$set": {"active": False}}, upsert=True)
+        return {"flow": flow, "active": False}
+    v = q._version(db, version_id)
+    clocks = {gid: g for gid, g in v["compiled"].get("gates", {}).items() if g["type"] == "clock"}
+    if not clocks:
+        raise q.QueueError(422, "NO_CLOCK", "ผังนี้ไม่มีเกตนาฬิกา")
+    t = q.now()
+    nxt = {gid: _next_due(g["config"], t) for gid, g in clocks.items()}
+    db.flow_schedules.update_one({"_id": flow}, {"$set": {"active": True, "version_id": version_id, "next": nxt,
+                                                          "updated_at": t}}, upsert=True)
+    return schedule_info(db, flow)
+
+
+def schedule_info(db: Database, flow: str) -> dict[str, Any]:
+    d = db.flow_schedules.find_one({"_id": flow}) or {}
+    return {"flow": flow, "active": bool(d.get("active")), "version_id": d.get("version_id"),
+            "next": {k: v.isoformat() for k, v in (d.get("next") or {}).items()}}
+
+
+def fire_clock(db: Database, version_id: str, gid: str) -> str:
+    """Start a new run whose first piece is the clock's tick."""
+    v = q._version(db, version_id)
+    compiled = v["compiled"]
+    g = compiled["gates"][gid]
+    run_id = q.new_id("run")
+
+    def txn(s):
+        db.runs.insert_one({"_id": run_id, "version_id": version_id, "name": v["name"], "created_at": q.now(),
+                            "max_attempts": q.MAX_ATTEMPTS, "lease_seconds": q.LEASE_SECONDS, "inputs": 0,
+                            "trigger": {"clock": gid}}, session=s)
+        run = {"_id": run_id, "version_id": version_id, "name": v["name"],
+               "max_attempts": q.MAX_ATTEMPTS, "lease_seconds": q.LEASE_SECONDS}
+        tick = {"items": [], "data": {"tick": q.now().isoformat(), "clock": g["label"]}, "trace": q.new_id("tr"),
+                "hops": {}, "origin": {"box": gid, "port": "tick"}}
+        q.send(db, s, run, compiled, gid, "tick", [tick])
+    q.in_txn(db, txn)
+    return run_id
+
+
+def tick(db: Database) -> dict[str, int]:
+    """Called every few seconds by the server: fire due timeouts and due clocks."""
+    fired = {"timeouts": 0, "clocks": 0}
+    for t in list(db.gate_timers.find({"due_at": {"$lte": q.now()}}).limit(200)):
+        def txn(s, t=t):
+            cur = db.gate_timers.find_one_and_delete({"_id": t["_id"]}, session=s)
+            if not cur:
+                return 0
+            run = db.runs.find_one({"_id": cur["run_id"]}, session=s)
+            if not run or run.get("cancelled"):
+                return 0
+            compiled = q._version(db, run["version_id"], s)["compiled"]
+            pk = _pkts(db, s, [cur["packet"]])
+            if pk:
+                q.send(db, s, run, compiled, cur["gate"], "late", [_piece(pk[0])])
+            sweep(db, s, run, compiled, [cur["trace"]])
+            return 1
+        fired["timeouts"] += q.in_txn(db, txn)
+    for sch in list(db.flow_schedules.find({"active": True})):
+        for gid, due in (sch.get("next") or {}).items():
+            if due > q.now():
+                continue
+            v = q._version(db, sch["version_id"])
+            cfg = v["compiled"]["gates"].get(gid, {}).get("config")
+            if not cfg:
+                continue
+            # move the schedule first: a crash after this never fires twice
+            r = db.flow_schedules.update_one({"_id": sch["_id"], f"next.{gid}": due},
+                                             {"$set": {f"next.{gid}": _next_due(cfg, max(due, q.now()))}})
+            if r.modified_count:
+                fire_clock(db, sch["version_id"], gid)
+                fired["clocks"] += 1
+    return fired
+
+
+# --------------------------------------------------------------------------- views
+
+def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    flow = run.get("name") or ""
+    for gid, g in compiled.get("gates", {}).items():
+        t, cfg = g["type"], g["config"]
+        info: dict[str, Any] = {"label": g["label"], "type": t, "held": 0, "light": "green", "detail": ""}
+        if t == "buffer":
+            key = f"b:{run['_id'] if cfg.get('scope', 'run') == 'run' else 'flow:' + flow}:{gid}"
+            doc = db.gate_held.find_one({"_id": key}) or {}
+            n = len(doc.get("items") or [])
+            info.update(held=n, detail=f"{n}/{cfg['size']}", light="red" if n else "green")
+        elif t == "and":
+            docs = list(db.gate_held.find({"run_id": run["_id"], "gate": gid}))
+            n = sum(len(v) for d in docs for v in (d.get("ports") or {}).values())
+            info.update(held=n, detail=f"รอ {len(docs)} เรื่อง" if docs else "", light="red" if docs else "green")
+        elif t == "valve":
+            is_open = valve_open(db, None, flow, gid, cfg)
+            doc = db.gate_held.find_one({"_id": f"v:{run['_id']}:{gid}"}) or {}
+            n = len(doc.get("items") or [])
+            info.update(held=n, open=is_open, light="green" if is_open else "red",
+                        detail=("เปิด" if is_open else "ปิด") + (f" · ถือ {n}" if n else ""))
+        elif t == "timeout":
+            n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})
+            info.update(held=n, detail=f"จับเวลา {n} เรื่อง" if n else "", light="red" if n else "green")
+        elif t == "xor":
+            n = db.packets.count_documents({"run_id": run["_id"], "drop_reason": "XOR_LATE",
+                                            "route": {"$regex": f">{gid}:"}})
+            info.update(detail=f"ทิ้ง {n}" if n else "")
+        out[gid] = info
+    return out
+
+
+def held_anything(db: Database, run_id: str) -> bool:
+    return bool(db.gate_held.find_one({"$or": [{"run_id": run_id}, {"runs": run_id}]}, {"_id": 1})
+                or db.gate_timers.find_one({"run_id": run_id}, {"_id": 1}))
+
+
+def forget_run(db: Database, run_id: str) -> None:
+    db.gate_held.delete_many({"run_id": run_id})
+    db.gate_timers.delete_many({"run_id": run_id})

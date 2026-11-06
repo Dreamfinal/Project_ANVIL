@@ -6,6 +6,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BoxNode from "./BoxNode";
+import GateNode, { GateSymbol } from "./GateNode";
 import GroupNode from "./GroupNode";
 import Inspector from "./Inspector";
 import RunDialog, { type PortInput } from "./RunDialog";
@@ -14,12 +15,12 @@ import { api, type RunInput, type RunStatus, type WorkersState } from "./api";
 import { EditorContext, sumCounts, type LiveView } from "./context";
 import { demoFlow } from "./demo";
 import {
-  COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
-  groupPortsHeight, groupSelection, newBox, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+  COLLAPSED_W, GATE_INFO, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
+  groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GroupData } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GateData, GroupData } from "./types";
 
-const nodeTypes = { box: BoxNode, group: GroupNode };
+const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 const LOCAL_KEY = "anvil.draft.v1";
 const RUN_KEY = "anvil.run.v1";
 
@@ -60,6 +61,9 @@ function Editor() {
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
+  const [valves, setValves] = useState<Record<string, boolean>>({});
+  const [schedule, setScheduleState] = useState<{ active: boolean; next: Record<string, string> } | null>(null);
+  const [gateMenu, setGateMenu] = useState(false);
   const lastProblem = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const rf = useReactFlow<AnvilNode, AnvilEdge>();
@@ -93,7 +97,7 @@ function Editor() {
     for (const g of nodes) if (g.type === "group") {
       boxes[g.id] = sumCounts([...descendants(g.id, nodes)].map((id) => boxes[id]).filter(Boolean));
     }
-    return { running: run.state === "running", boxes };
+    return { running: run.state === "running", boxes, gates: run.gates ?? {} };
   }, [run, nodes]);
 
   const displayEdges = useMemo(() => {
@@ -149,6 +153,19 @@ function Editor() {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const [v, sch] = await Promise.all([api.valves(name), api.schedule(name)]);
+        if (alive) { setValves(v); setScheduleState(sch); }
+      } catch { /* server offline */ }
+    };
+    tick();
+    const t = window.setInterval(tick, 4000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [name]);
+
+  useEffect(() => {
     if (!runId) { setRun(null); return; }
     let alive = true;
     let timer = 0;
@@ -158,6 +175,7 @@ function Editor() {
         if (!alive) return;
         setRun(st);
         if (st.state === "running") timer = window.setTimeout(tick, 1000);
+        else if (st.state === "waiting") timer = window.setTimeout(tick, 2000);
       } catch {
         if (alive) timer = window.setTimeout(tick, 3000);
       }
@@ -210,6 +228,42 @@ function Editor() {
   const closeRun = () => { writeRunId(null); setRunId(null); };
 
   const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online);
+
+  // ---------- gates ----------
+  const valveOpen = useCallback((gid: string) => {
+    if (gid in valves) return valves[gid];
+    const g = nodes.find((n) => n.id === gid);
+    return g?.type === "gate" ? g.data.config.open !== false : true;
+  }, [valves, nodes]);
+  const setValve = useCallback(async (gid: string, open: boolean) => {
+    try {
+      const r = await api.setValve(name, gid, open);
+      setValves((v) => ({ ...v, [gid]: open }));
+      say(open ? `เปิดวาล์วแล้ว${r.released ? ` ปล่อยของที่ถือไว้ ${r.released} ชิ้น` : ""}` : "ปิดวาล์วแล้ว ของที่มาถึงจะถูกถือไว้");
+    } catch (e) { say(`สั่งวาล์วไม่ได้: ${(e as Error).message}`); }
+  }, [name, say]);
+  const fireClock = async (gid: string) => {
+    if (!result?.ok) { say("ผังยังมีจุดผิด แก้ก่อนทดสอบนาฬิกา"); return; }
+    try {
+      await api.save(name, flow);
+      const r = await api.fireClock(name, gid, flow);
+      writeRunId(r.run_id); setRunId(r.run_id); say("ยิงนาฬิกาแล้ว เริ่มรอบใหม่");
+    } catch (e) { say(`ทดสอบนาฬิกาไม่ได้: ${(e as Error).message}`); }
+  };
+  const setSchedule = async (active: boolean) => {
+    if (active && !result?.ok) { say("ผังยังมีจุดผิด แก้ก่อนเปิดใช้งานตามเวลา"); return; }
+    try {
+      if (active) await api.save(name, flow);
+      setScheduleState(await api.setSchedule(name, active, active ? flow : undefined));
+      say(active ? "เปิดใช้งานตามเวลาแล้ว Server จะเริ่มรอบให้เองตามนาฬิกา" : "หยุดทำงานตามเวลาแล้ว");
+    } catch (e) { say(`ตั้งเวลาไม่ได้: ${(e as Error).message}`); }
+  };
+  const addGate = (kind: string) => {
+    setGateMenu(false);
+    const { parentId, position } = placeFor();
+    const g = { ...newGate(kind, position, parentId), selected: true };
+    replaceAll([...nodes.map((n) => ({ ...n, selected: false })), g], edges);
+  };
 
   // ---------- helpers ----------
   const replaceAll = useCallback((ns: AnvilNode[], es: AnvilEdge[]) => {
@@ -315,7 +369,7 @@ function Editor() {
   const countInside = useCallback((gid: string) =>
     [...descendants(gid, nodes)].filter((id) => nodes.find((n) => n.id === id)?.type === "box").length, [nodes]);
 
-  const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData>) => {
+  const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
     setNodes((ns) => ns.map((n) => {
       if (n.id !== id) return n;
       const next = { ...n, data: { ...n.data, ...patch } } as AnvilNode;
@@ -397,13 +451,25 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, live }}>
+    <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand">ANVIL</div>
           <input className="flow-name" value={name} onChange={(e) => setName(e.target.value)} title="ชื่อผัง" />
           <div className="sep" />
           <button onClick={addBox} title="ถ้าเลือกกรุ๊ปอยู่ จะเพิ่มเข้าไปในกรุ๊ปนั้น">+ กล่อง</button>
+          <div className="menu-wrap">
+            <button onClick={() => setGateMenu((v) => !v)} title="เกตควบคุมการไหล (ทำงานบน Server ไม่ใช้ AI)">+ เกต ▾</button>
+            {gateMenu && (
+              <div className="menu" onMouseLeave={() => setGateMenu(false)}>
+                {Object.entries(GATE_INFO).map(([k, info]) => (
+                  <button key={k} className="menu-item" onClick={() => addGate(k)} title={info.hint}>
+                    <GateSymbol kind={k} size={26} /><span><b>{info.name}</b><br /><span className="muted small">{info.hint}</span></span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button onClick={addGroup}>+ กรุ๊ปว่าง</button>
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
@@ -457,6 +523,7 @@ function Editor() {
           </div>
           <aside className="side">
             <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
+              gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
               onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
               onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
               onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)} />

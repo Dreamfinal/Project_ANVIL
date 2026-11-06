@@ -167,6 +167,40 @@ class CompileTests(unittest.TestCase):
         self.assertIn("PROMPT_EMPTY", codes(empty, "warning"))
         self.assertEqual(empty["boxes"]["ai"]["requires"], ["claude"])
 
+    def test_gates_route_like_boxes_and_know_their_upstream(self):
+        g_and = {"id": "and1", "kind": "gate", "parent": "G", "label": "AND", "x": 0, "y": 0,
+                 "gate": {"type": "and", "mode": "all"},
+                 "inputs": [{"id": "a", "name": "a"}, {"id": "b", "name": "b"}], "outputs": [{"id": "out", "name": "out"}]}
+        nodes = [box("src"), box("tr"), box("img"), group("G"), g_and, box("asm")]
+        edges = [edge("e1", "src", "out", "tr", "in"), edge("e2", "src", "out", "img", "in"),
+                 edge("e3", "tr", "out", "G", "gin"), edge("e4", "G", "gin", "and1", "a"),
+                 edge("e5", "img", "out", "and1", "b"),  # crosses the group border: must be rejected
+                 edge("e6", "and1", "out", "G", "gout"), edge("e7", "G", "gout", "asm", "in")]
+        bad = compile_flow(flow(nodes, edges))
+        self.assertIn("EDGE_SCOPE", codes(bad, "error"))
+        g_and["parent"] = None
+        nodes = [box("src"), box("tr"), box("img"), g_and, box("asm")]
+        edges = [edge("e1", "src", "out", "tr", "in"), edge("e2", "src", "out", "img", "in"),
+                 edge("e3", "tr", "out", "and1", "a"), edge("e5", "img", "out", "and1", "b"),
+                 edge("e6", "and1", "out", "asm", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(targets(r, "tr:out"), [("and1", "a")])
+        self.assertEqual(targets(r, "and1:out"), [("asm", "in")])
+        self.assertEqual(r["upstream"]["and1"], ["img", "src", "tr"])
+        self.assertEqual(r["gates"]["and1"]["type"], "and")
+
+    def test_gate_ports_and_config_are_checked(self):
+        def gate(gtype, ins, outs, **cfg):
+            return {"id": "g", "kind": "gate", "parent": None, "label": "g", "x": 0, "y": 0, "gate": {"type": gtype, **cfg},
+                    "inputs": [{"id": p, "name": p} for p in ins], "outputs": [{"id": p, "name": p} for p in outs]}
+        self.assertIn("GATE_INPUTS", codes(compile_flow(flow([gate("or", ["a"], ["out"])], [])), "error"))
+        self.assertIn("GATE_PORTS", codes(compile_flow(flow([gate("buffer", ["in"], ["out"], size=3)], [])), "error"))
+        self.assertIn("GATE_CONFIG", codes(compile_flow(flow([gate("buffer", ["in", "release"], ["out"], size=0)], [])), "error"))
+        self.assertIn("GATE_CONFIG", codes(compile_flow(flow([gate("clock", [], ["tick"], daily="25:00")], [])), "error"))
+        ok = compile_flow(flow([gate("clock", [], ["tick"], daily="06:00"), box("b")], [edge("e", "g", "tick", "b", "in")]))
+        self.assertTrue(ok["ok"], ok["issues"])
+
     def test_large_flow(self):
         nodes, edges = [], []
         for i in range(2000):

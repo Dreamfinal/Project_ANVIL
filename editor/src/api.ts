@@ -16,8 +16,9 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
 
 export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED", number>>;
 export type RunStatus = {
-  run_id: string; version_id: string; name: string; state: "running" | "finished" | "cancelled";
+  run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled";
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
+  gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
 };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
@@ -42,6 +43,14 @@ export const api = {
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),
   workers: () => call<WorkersState>("GET", "/api/workers"),
+  valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),
+  setValve: (flow: string, gate: string, open: boolean) =>
+    call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
+  schedule: (flow: string) => call<{ active: boolean; next: Record<string, string> }>("GET", `/api/flows/${encodeURIComponent(flow)}/schedule`),
+  setSchedule: (flow: string, active: boolean, doc?: Flow) =>
+    call<{ active: boolean; next: Record<string, string> }>("POST", `/api/flows/${encodeURIComponent(flow)}/schedule`, { active, flow: doc }),
+  fireClock: (flow: string, gate: string, doc: Flow) =>
+    call<{ run_id: string }>("POST", "/api/clocks/fire", { flow, gate, flow_doc: doc }),
   localWorker: (action: "start" | "stop", slots = 2) => call<WorkersState["local"]>("POST", "/api/local-worker", { action, slots }),
   upload: async (file: File) => {
     const digest = await sha256(file);

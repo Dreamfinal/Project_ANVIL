@@ -1,18 +1,23 @@
 import { createContext } from "react";
 import type { Counts } from "./api";
 
-export type LiveView = { running: boolean; boxes: Record<string, Counts> } | null;
+export type GateLive = { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean };
+export type LiveView = { running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive> } | null;
 
 export type EditorApi = {
   toggleCollapse: (groupId: string) => void;
   countInside: (groupId: string) => number;
   live: LiveView;
+  valveOpen: (gateId: string) => boolean;
+  setValve: (gateId: string, open: boolean) => void;
 };
 
 export const EditorContext = createContext<EditorApi>({
   toggleCollapse: () => {},
   countInside: () => 0,
   live: null,
+  valveOpen: () => true,
+  setValve: () => {},
 });
 
 export function sumCounts(list: Counts[]): Counts {

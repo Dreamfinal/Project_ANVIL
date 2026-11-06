@@ -1,0 +1,78 @@
+import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { memo, useContext } from "react";
+import { EditorContext } from "./context";
+import { GATE_HEAD, GATE_INFO, GATE_W, ROW, gateKey } from "./model";
+import type { GateData, GateNode as GateNodeType } from "./types";
+
+/** Logic-gate style symbols, drawn with the current text colour. */
+export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  const body: Record<string, JSX.Element> = {
+    or: <path {...p} d="M5 4 Q20 4 31 15 Q20 26 5 26 Q12 15 5 4 Z" />,
+    and: <path {...p} d="M5 4 H18 A11 11 0 0 1 18 26 H5 Z" />,
+    and_all: <><path {...p} d="M5 4 H18 A11 11 0 0 1 18 26 H5 Z" /><text x="15" y="19" fontSize="10" textAnchor="middle" fill="currentColor">∀</text></>,
+    xor: <><path {...p} d="M8 4 Q22 4 32 15 Q22 26 8 26 Q15 15 8 4 Z" /><path {...p} d="M3 4 Q10 15 3 26" /></>,
+    timeout: <><circle {...p} cx="17" cy="15" r="11" /><path {...p} d="M17 8 V15 L22 18" /><path {...p} d="M3 3 L31 27" /></>,
+    buffer: <><rect {...p} x="7" y="3" width="20" height="24" rx="3" /><path {...p} d="M7 19 H27 M7 14 H27" opacity="0.6" /></>,
+    filter: <path {...p} d="M4 5 H30 L20 16 V25 L14 27 V16 Z" />,
+    valve: <><path {...p} d="M4 8 L17 15 L4 22 Z M30 8 L17 15 L30 22 Z" /><path {...p} d="M17 15 V5 M12 5 H22" /></>,
+    clock: <><circle {...p} cx="17" cy="15" r="11" /><path {...p} d="M17 8 V15 L23 15" /></>,
+  };
+  return <svg width={size} height={size * 0.88} viewBox="0 0 34 30" aria-hidden="true">{body[kind] ?? body.or}</svg>;
+}
+
+function summary(d: GateData): string {
+  const c = d.config;
+  switch (d.gtype) {
+    case "buffer": return `ครบ ${c.size ?? "?"} ชิ้น${c.scope === "flow" ? " · ข้ามรอบ" : ""}`;
+    case "timeout": return `รอ ${Math.round((c.seconds ?? 0) / 60)} นาที`;
+    case "filter": return c.op === "exists" ? `มีค่า ${c.field}` : `${c.field} ${c.op === "contains" ? "มีคำ" : c.op} ${c.value ?? ""}`;
+    case "clock": return c.every_minutes ? `ทุก ${c.every_minutes} นาที` : `ทุกวัน ${c.daily}`;
+    case "and": return c.mode === "all" ? "ครบทุกชิ้น" : "ขาละ 1 ชิ้น";
+    default: return "";
+  }
+}
+
+function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
+  const ctx = useContext(EditorContext);
+  const kind = gateKey(data);
+  const info = GATE_INFO[kind];
+  const live = ctx.live?.gates?.[id];
+  const isValve = data.gtype === "valve";
+  const valveOpen = isValve ? ctx.valveOpen(id) : true;
+  const rows = Math.max(data.inputs.length, data.outputs.length, 1);
+  // light: shown while a run is watched; a valve always shows whether it is open
+  const light = live ? live.light : isValve ? (valveOpen ? "green" : "red") : null;
+  return (
+    <div className={`gate gate-${data.gtype}${selected ? " selected" : ""}`} style={{ width: GATE_W }}
+      title={info?.hint}>
+      {light && <span className={`lamp ${light}`} title={live?.detail || (light === "green" ? "ทำงาน / เงื่อนไขครบ" : "รอ / เงื่อนไขยังไม่ครบ")} />}
+      <div className="gate-head" style={{ height: GATE_HEAD }}>
+        <span className="gate-sym"><GateSymbol kind={kind} /></span>
+        <div className="gate-text">
+          <div className="gate-title" title={data.label}>{data.label}</div>
+          <div className="gate-sub">{live?.detail || summary(data)}</div>
+        </div>
+      </div>
+      {isValve && (
+        <button className={`valve-btn nodrag ${valveOpen ? "on" : "off"}`} onClick={(e) => { e.stopPropagation(); ctx.setValve(id, !valveOpen); }}>
+          {valveOpen ? "เปิดอยู่ · กดเพื่อปิด" : "ปิดอยู่ · กดเพื่อเปิด"}
+        </button>
+      )}
+      <div className="ports" style={{ height: rows * ROW }}>
+        {data.inputs.map((p, i) => <div key={p.id} className="port-label in" style={{ top: i * ROW }}>{p.name}</div>)}
+        {data.outputs.map((p, i) => <div key={p.id} className="port-label out" style={{ top: i * ROW }}>{p.name}</div>)}
+      </div>
+      {data.inputs.map((p, i) => (
+        <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left} className="h h-in"
+          style={{ top: GATE_HEAD + (isValve ? 30 : 0) + i * ROW + ROW / 2 }} />
+      ))}
+      {data.outputs.map((p, i) => (
+        <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className="h h-out"
+          style={{ top: GATE_HEAD + (isValve ? 30 : 0) + i * ROW + ROW / 2 }} />
+      ))}
+    </div>
+  );
+}
+
+export default memo(GateNodeView);

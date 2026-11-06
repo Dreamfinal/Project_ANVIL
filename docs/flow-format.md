@@ -45,6 +45,30 @@
 | `concurrency` | ทำพร้อมกันได้สูงสุดกี่ชิ้นรวมทุกเครื่อง; `null` = ไม่จำกัด | ไม่มี |
 | `requires` | แท็กเครื่องที่ต้องมี เช่น `["codex"]` | ไม่มี |
 
+## เกต (`kind: "gate"`)
+
+```json
+{ "id": "t1", "kind": "gate", "parent": null, "label": "สะสมทำสรุป", "x": 0, "y": 0,
+  "gate": { "type": "buffer", "size": 10, "scope": "run" },
+  "inputs": [{ "id": "in", "name": "เข้า" }, { "id": "release", "name": "สั่งปล่อย" }],
+  "outputs": [{ "id": "out", "name": "ออก" }] }
+```
+
+| `gate.type` | ขาเข้า (id) | ขาออก (id) | ค่าตั้ง |
+|---|---|---|---|
+| `or` | 2 ขาขึ้นไป (id อะไรก็ได้) | `out` | — |
+| `and` | 2 ขาขึ้นไป | `out` | `mode`: `pair` (ขาละ 1 ชิ้น) / `all` (ครบทุกชิ้น) |
+| `xor` | 2 ขาขึ้นไป | `out` | — |
+| `timeout` | `start`, `arrived` | `late` | `seconds` |
+| `buffer` | `in`, `release` | `out` | `size`, `scope`: `run` / `flow` (ข้ามรอบ) |
+| `filter` | `in` | `pass`, `fail` | `field`, `op` (`= != > >= < <= contains exists`), `value` |
+| `valve` | `in` | `out` | `open` (ค่าเริ่มต้น; การกดเปิดปิดจริงเก็บบน Server) |
+| `clock` | (ไม่มี) | `tick` | `daily: "HH:MM"` หรือ `every_minutes` |
+
+ท่อต่อเข้าออกเกตเหมือนกล่องทุกอย่าง (`in:<พอร์ต>` / `out:<พอร์ต>`) และเกตอยู่ในกรุ๊ปได้
+
+**ค่าที่แนบกับชิ้นงาน:** กล่องเขียนไฟล์คู่ `<ชื่อไฟล์>.values.json` ไว้ข้างไฟล์ผลลัพธ์ใน `out/<พอร์ต>/` แล้ว Worker แนบเป็น `data.values` ของชิ้นนั้น (ไฟล์ค่าไม่ถูกส่งต่อเป็นไฟล์) ตัวกรองอ่าน `data.values` ก่อน ถ้าไม่มีจะอ่าน `data` ตรงๆ
+
 ## ท่อ
 
 `from` และ `to` อ้าง `{node, port}`

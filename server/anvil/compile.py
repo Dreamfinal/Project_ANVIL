@@ -60,8 +60,8 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             issues.add("error", "NODE_DUP", f"id โหนดซ้ำ: {nid}", node=nid)
             continue
         kind = n.get("kind")
-        if kind not in ("box", "group"):
-            issues.add("error", "NODE_KIND", f"โหนด {nid} ต้องเป็น box หรือ group", node=nid)
+        if kind not in ("box", "group", "gate"):
+            issues.add("error", "NODE_KIND", f"โหนด {nid} ต้องเป็น box, gate หรือ group", node=nid)
             continue
         ports: dict[str, dict[str, dict[str, Any]]] = {"in": {}, "out": {}}
         for side, field in (("in", "inputs"), ("out", "outputs")):
@@ -145,6 +145,34 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "requires": requires,
         }
 
+    # ---- gate settings -----------------------------------------------------
+    gates: dict[str, dict[str, Any]] = {}
+    for nid, n in nodes.items():
+        if n["kind"] != "gate":
+            continue
+        g = n["raw"].get("gate") or {}
+        gtype = g.get("type")
+        label = n["label"]
+        if gtype not in GATE_PORTS:
+            issues.add("error", "GATE_TYPE", f"เกต {label} เป็นชนิดที่ไม่รู้จัก: {gtype}", node=nid)
+            continue
+        need_in, need_out = GATE_PORTS[gtype]
+        ins, outs = list(n["ports"]["in"]), list(n["ports"]["out"])
+        if need_in == "many":
+            if len(ins) < 2:
+                issues.add("error", "GATE_INPUTS", f"เกต {label} ต้องมีขาเข้าอย่างน้อย 2 ขา", node=nid)
+        elif sorted(ins) != sorted(need_in):
+            issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาเข้า {', '.join(need_in) or '(ไม่มี)'}", node=nid)
+        if sorted(outs) != sorted(need_out):
+            issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาออก {', '.join(need_out)}", node=nid)
+        cfg = {k: v for k, v in g.items() if k != "type"}
+        problem = _gate_config_problem(gtype, cfg)
+        if problem:
+            issues.add("error", "GATE_CONFIG", f"เกต {label}: {problem}", node=nid)
+        gates[nid] = {"label": label, "path": path_of(nid), "type": gtype, "config": cfg,
+                      "inputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["in"].items()],
+                      "outputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["out"].items()]}
+
     # ---- edges -------------------------------------------------------------
     # scope of an endpoint: the container (group id or None) in which the pipe is drawn
     def endpoint(ref: Any, role: str, eid: str):
@@ -160,7 +188,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         if side is None:
             issues.add("error", "EDGE_PORT", f"ท่อ {eid} อ้างพอร์ตที่ไม่มีใน {n['label']}: {pid}", edge=eid, node=nid)
             return None
-        if n["kind"] == "box":
+        if n["kind"] in ("box", "gate"):
             if role == "from" and side != "out":
                 issues.add("error", "EDGE_DIRECTION", f"ท่อ {eid} ต้องออกจากพอร์ตส่งของ {n['label']}", edge=eid, node=nid)
                 return None
@@ -218,7 +246,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 if edge["maxHops"] is not None:
                     limit = edge["maxHops"] if limit is None else min(limit, edge["maxHops"])
                 path = via + [edge["id"]]
-                if nodes[tn]["kind"] == "box":
+                if nodes[tn]["kind"] in ("box", "gate"):
                     tk = _key(tn, tp)
                     if tk in found:
                         issues.add("info", "ROUTE_DUP",
@@ -244,7 +272,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 stack.append((gk, path, limit, seen | {gk}))
         return list(found.values())
 
-    for bid, box in boxes.items():
+    for bid, box in [*boxes.items(), *gates.items()]:
         for p in box["outputs"]:
             k = _key(bid, p["id"])
             r = walk(k)
@@ -286,12 +314,13 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         for r in lst:
             graph[src].add(r["box"])
             limited[(src, r["box"])] = limited.get((src, r["box"]), False) or r["maxHops"] is not None
-    for comp in _strongly_connected(list(boxes), graph):
+    every = {**boxes, **gates}
+    for comp in _strongly_connected(list(every), graph):
         cyc = len(comp) > 1 or (comp[0] in graph.get(comp[0], set()))
         if not cyc:
             continue
         cset = set(comp)
-        names = ", ".join(sorted(boxes[c]["label"] for c in comp))
+        names = ", ".join(sorted(every[c]["label"] for c in comp))
         has_limit = any(limited.get((a, b)) for a in comp for b in graph.get(a, ()) if b in cset)
         if has_limit:
             issues.add("info", "LOOP", f"มีวงวนระหว่าง {names} (มีเพดานรอบแล้ว)", node=comp[0])
@@ -303,14 +332,88 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     if not boxes:
         issues.add("warning", "NO_BOX", "ผังยังไม่มีกล่อง")
 
+    # every box/gate that can (directly or indirectly) send something into each gate:
+    # "AND, every piece" waits until none of these still has work for the story
+    reverse: dict[str, set[str]] = defaultdict(set)
+    for a, outs in graph.items():
+        for b in outs:
+            reverse[b].add(a)
+    upstream: dict[str, list[str]] = {}
+    for gid in gates:
+        seen: set[str] = set()
+        todo = list(reverse.get(gid, ()))
+        while todo:
+            x = todo.pop()
+            if x in seen:
+                continue
+            seen.add(x)
+            todo.extend(reverse.get(x, ()))
+        seen.discard(gid)
+        upstream[gid] = sorted(seen)
+    for gid, g in gates.items():
+        ins = [p["id"] for p in g["inputs"]]
+        connected = [p for p in ins if any(r["box"] == gid and r["port"] == p for lst in routes.values() for r in lst)]
+        if g["type"] != "clock" and not connected:
+            issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
+        if g["type"] == "timeout" and len(connected) < 2:
+            issues.add("warning", "GATE_TIMEOUT_HALF", f"เกตจับเวลา {g['label']} ต้องต่อทั้งขา 'เริ่มนับ' และ 'มาแล้ว'", node=gid)
+
     return {
         "boxes": boxes,
+        "gates": gates,
         "routes": routes,
+        "upstream": upstream,
         "entries": sorted(entries),
         "sinks": sorted(sinks),
         "issues": issues.items,
         "ok": not issues.has_error,
     }
+
+
+# fixed ports per gate type: inputs ("many" = 2 or more, any ids), outputs
+GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
+    "or": ("many", ["out"]),
+    "and": ("many", ["out"]),
+    "xor": ("many", ["out"]),
+    "timeout": (["start", "arrived"], ["late"]),
+    "buffer": (["in", "release"], ["out"]),
+    "filter": (["in"], ["pass", "fail"]),
+    "valve": (["in"], ["out"]),
+    "clock": ([], ["tick"]),
+}
+FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists"}
+
+
+def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
+    def pos_int(v):
+        return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+    if gtype == "and" and cfg.get("mode", "pair") not in ("pair", "all"):
+        return "โหมดต้องเป็น pair (คู่) หรือ all (ครบทุกชิ้น)"
+    if gtype == "timeout" and not pos_int(cfg.get("seconds")):
+        return "ต้องตั้งเวลาเป็นวินาที (จำนวนเต็มตั้งแต่ 1)"
+    if gtype == "buffer":
+        if not pos_int(cfg.get("size")):
+            return "ต้องตั้งจำนวนที่สะสม (ตั้งแต่ 1)"
+        if cfg.get("scope", "run") not in ("run", "flow"):
+            return "ขอบเขตต้องเป็น run (ในรอบ) หรือ flow (ข้ามรอบ)"
+    if gtype == "filter":
+        if not str(cfg.get("field") or "").strip():
+            return "ต้องระบุชื่อค่าที่จะตรวจ"
+        if cfg.get("op", "=") not in FILTER_OPS:
+            return "ตัวเปรียบเทียบไม่ถูกต้อง"
+    if gtype == "valve" and not isinstance(cfg.get("open", True), bool):
+        return "สถานะเริ่มต้นต้องเป็นเปิดหรือปิด"
+    if gtype == "clock":
+        every, daily = cfg.get("every_minutes"), cfg.get("daily")
+        if every is None and not daily:
+            return "ต้องตั้ง 'ทุก N นาที' หรือ 'ทุกวันเวลา HH:MM'"
+        if every is not None and not pos_int(every):
+            return "ทุก N นาที ต้องเป็นจำนวนเต็มตั้งแต่ 1"
+        if daily and not (isinstance(daily, str) and len(daily) == 5 and daily[2] == ":"
+                          and daily[:2].isdigit() and daily[3:].isdigit()
+                          and int(daily[:2]) < 24 and int(daily[3:]) < 60):
+            return "เวลาประจำวันต้องเป็น HH:MM เช่น 06:00"
+    return None
 
 
 def _strongly_connected(vertices: list[str], graph: dict[str, set[str]]) -> list[list[str]]:

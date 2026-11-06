@@ -14,6 +14,8 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   return (
     <div className={`box exec-${data.executor.type}${selected ? " selected" : ""}${active ? " live-active" : ""}`} style={{ width: BOX_W }}>
+      {live && <span className={`lamp ${active ? "green" : "red"}`}
+        title={active ? "มีเครื่องกำลังทำงานของกล่องนี้" : (counts?.READY ? "มีงานรอคิว ยังไม่มีเครื่องหยิบ" : (counts?.FAILED || counts?.DEAD) ? "มีงานพัง" : "ว่าง ไม่มีงานกำลังทำ")} />}
       <div className="box-head" style={{ height: BOX_HEAD }}>
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">

@@ -1,6 +1,6 @@
 import type { Connection } from "@xyflow/react";
 import type {
-  AnvilEdge, AnvilNode, BoxData, BoxNode, Flow, FlowEdge, FlowNode, GroupData, GroupNode,
+  AnvilEdge, AnvilNode, BoxData, BoxNode, Flow, FlowEdge, FlowNode, GateData, GateNode, GroupData, GroupNode,
 } from "./types";
 
 // ---------- sizes ----------
@@ -16,6 +16,51 @@ export function boxHeight(d: BoxData) {
 }
 export function groupPortsHeight(d: GroupData) {
   return GROUP_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
+}
+export const GATE_W = 150;
+export const GATE_HEAD = 52;
+export function gateHeight(d: GateData) {
+  return GATE_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 6;
+}
+
+// ---------- gates ----------
+export const GATE_INFO: Record<string, { name: string; hint: string }> = {
+  or: { name: "OR รวมสาย", hint: "ของเข้าขาไหนก็ส่งต่อทันที" },
+  and: { name: "AND คู่", hint: "รอทุกขามีของของข่าวเดียวกัน ขาละ 1 ชิ้น" },
+  and_all: { name: "AND ครบทุกชิ้น", hint: "รอจนต้นทางทุกขาเงียบ แล้วรวมทุกชิ้นของข่าวนั้น" },
+  xor: { name: "XOR มาก่อนได้ก่อน", hint: "ชิ้นแรกของข่าวผ่าน ชิ้นหลังของข่าวเดียวกันถูกทิ้ง" },
+  timeout: { name: "NOT จับเวลา", hint: "ถ้า 'มาแล้ว' ไม่มาในเวลาที่ตั้ง ส่งออกขาเกินเวลา" },
+  buffer: { name: "Buffer สะสม", hint: "สะสมครบ N ชิ้นแล้วปล่อยรวม หรือปล่อยเมื่อมีของเข้าขาสั่งปล่อย" },
+  filter: { name: "ตัวกรอง", hint: "อ่านค่าที่แนบมา ตรงเงื่อนไขไปขาผ่าน ไม่ตรงไปขาไม่ผ่าน" },
+  valve: { name: "วาล์ว", hint: "เปิด/ปิดท่อด้วยมือ ตอนปิดของถูกถือไว้ ไม่หาย" },
+  clock: { name: "นาฬิกา", hint: "ส่งสัญญาณตามเวลา ใช้เริ่มผังหรือสั่งปล่อย Buffer" },
+};
+
+export function gateKey(d: GateData) {
+  return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
+}
+
+export function newGate(kind: string, position: { x: number; y: number }, parentId?: string): GateNode {
+  const two = () => [{ id: "in1", name: "1" }, { id: "in2", name: "2" }];
+  const spec: Record<string, Pick<GateData, "gtype" | "config" | "inputs" | "outputs">> = {
+    or: { gtype: "or", config: {}, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
+    and: { gtype: "and", config: { mode: "pair" }, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
+    and_all: { gtype: "and", config: { mode: "all" }, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
+    xor: { gtype: "xor", config: {}, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
+    timeout: { gtype: "timeout", config: { seconds: 1800 },
+      inputs: [{ id: "start", name: "เริ่มนับ" }, { id: "arrived", name: "มาแล้ว" }], outputs: [{ id: "late", name: "เกินเวลา" }] },
+    buffer: { gtype: "buffer", config: { size: 10, scope: "run" },
+      inputs: [{ id: "in", name: "เข้า" }, { id: "release", name: "สั่งปล่อย" }], outputs: [{ id: "out", name: "ออก" }] },
+    filter: { gtype: "filter", config: { field: "คะแนน", op: ">=", value: 7 },
+      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "pass", name: "ผ่าน" }, { id: "fail", name: "ไม่ผ่าน" }] },
+    valve: { gtype: "valve", config: { open: true }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
+    clock: { gtype: "clock", config: { daily: "06:00" }, inputs: [], outputs: [{ id: "tick", name: "ถึงเวลา" }] },
+  };
+  const s = spec[kind] ?? spec.or;
+  return {
+    id: uid("t"), type: "gate", position, ...(parentId ? { parentId, extent: "parent" as const } : {}),
+    data: { label: GATE_INFO[kind]?.name ?? kind, ...s },
+  };
 }
 
 // ---------- ids ----------
@@ -39,19 +84,19 @@ export function parseHandle(h: string | null | undefined): HandleInfo | null {
 }
 
 export function sourceHandleFor(n: AnvilNode, port: string) {
-  if (n.type === "box") return `out:${port}`;
+  if (n.type !== "group") return `out:${port}`;
   const isIn = n.data.inputs.some((p) => p.id === port);
   return isIn ? `gin:${port}:inner` : `gout:${port}`;
 }
 export function targetHandleFor(n: AnvilNode, port: string) {
-  if (n.type === "box") return `in:${port}`;
+  if (n.type !== "group") return `in:${port}`;
   const isIn = n.data.inputs.some((p) => p.id === port);
   return isIn ? `gin:${port}` : `gout:${port}:inner`;
 }
 
 /** The container (group id, or null for the top level) in which a pipe end is drawn. */
 function scopeOf(n: AnvilNode, h: HandleInfo): string | null {
-  if (n.type === "box") return n.parentId ?? null;
+  if (n.type !== "group") return n.parentId ?? null;
   return h.inner ? n.id : n.parentId ?? null;
 }
 
@@ -106,6 +151,7 @@ export function descendants(id: string, nodes: AnvilNode[]): Set<string> {
 
 export function nodeSize(n: AnvilNode): { w: number; h: number } {
   if (n.type === "box") return { w: n.measured?.width ?? BOX_W, h: n.measured?.height ?? boxHeight(n.data) };
+  if (n.type === "gate") return { w: n.measured?.width ?? GATE_W, h: n.measured?.height ?? gateHeight(n.data) };
   return { w: (n.width ?? n.measured?.width ?? 400) as number, h: (n.height ?? n.measured?.height ?? 260) as number };
 }
 
@@ -258,6 +304,9 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
       const d = n.data;
       return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires };
     }
+    if (n.type === "gate") {
+      return { ...base, kind: "gate", gate: { type: n.data.gtype, ...n.data.config } };
+    }
     const size = n.data.collapsed && n.data.expanded ? n.data.expanded : nodeSize(n);
     return { ...base, kind: "group", w: Math.round(size.w), h: Math.round(size.h), collapsed: n.data.collapsed };
   });
@@ -280,6 +329,12 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[] }
         executor: f.executor ?? { type: "passthrough" }, trigger: f.trigger ?? "each",
         concurrency: f.concurrency ?? null, requires: f.requires ?? [] } };
       return n;
+    }
+    if (f.kind === "gate") {
+      const { type, ...config } = f.gate ?? { type: "or" as const };
+      const g: GateNode = { ...common, type: "gate", data: {
+        label: f.label, gtype: type, config, inputs: f.inputs ?? [], outputs: f.outputs ?? [] } };
+      return g;
     }
     const data: GroupData = { label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [], collapsed: !!f.collapsed,
       expanded: { w: f.w ?? 420, h: f.h ?? 260 } };

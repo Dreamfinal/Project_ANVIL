@@ -18,4 +18,6 @@ seen = sorted(p.read_text(encoding="utf-8") for p in (work / "in").rglob("*") if
 target.mkdir(parents=True, exist_ok=True)
 (target / "answer.md").write_text(
     "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\n", encoding="utf-8")
+if "VALUES" in prompt:  # behave like an agent asked to score its output
+    (target / "answer.md.values.json").write_text('{"คะแนน": 8}', encoding="utf-8")
 (work / "_last_message.txt").write_text("done", encoding="utf-8")

@@ -31,16 +31,39 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock";
+export type GateConfig = {
+  mode?: "pair" | "all";
+  seconds?: number;
+  size?: number;
+  scope?: "run" | "flow";
+  field?: string;
+  op?: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "exists";
+  value?: string | number;
+  open?: boolean;
+  every_minutes?: number;
+  daily?: string;
+};
+export type GateData = {
+  label: string;
+  gtype: GateType;
+  config: GateConfig;
+  inputs: Port[];
+  outputs: Port[];
+};
+
 export type BoxNode = Node<BoxData, "box">;
 export type GroupNode = Node<GroupData, "group">;
-export type AnvilNode = BoxNode | GroupNode;
+export type GateNode = Node<GateData, "gate">;
+export type AnvilNode = BoxNode | GroupNode | GateNode;
 export type AnvilEdge = Edge<{ maxHops?: number | null }>;
 
 // ---- file format anvil-flow/1 (see docs/flow-format.md) ----
 export type FlowEndpoint = { node: string; port: string };
 export type FlowNode = {
   id: string;
-  kind: "box" | "group";
+  kind: "box" | "group" | "gate";
+  gate?: { type: GateType } & GateConfig;
   parent: string | null;
   label: string;
   x: number;
@@ -68,6 +91,7 @@ export type Issue = {
 export type CompileResult = {
   ok: boolean;
   boxes: Record<string, { label: string; path: string[] }>;
+  gates?: Record<string, { label: string; type: GateType }>;
   routes: Record<string, { box: string; port: string; via: string[]; maxHops: number | null }[]>;
   entries: string[];
   sinks: string[];

@@ -45,6 +45,15 @@ def ensure_indexes(db: Database) -> None:
     db.join_buffers.create_index([("run_id", ASCENDING)])
     db.workers.create_index([("key_hash", ASCENDING)], unique=True)
     db.flow_versions.create_index([("name", ASCENDING), ("created_at", ASCENDING)])
+    db.packets.create_index([("run_id", ASCENDING), ("drop_reason", ASCENDING)])
+    db.gate_held.create_index([("run_id", ASCENDING), ("kind", ASCENDING), ("trace", ASCENDING)])
+    db.gate_held.create_index([("gate", ASCENDING), ("traces", ASCENDING)])
+    db.gate_held.create_index([("runs", ASCENDING)])
+    db.gate_held.create_index([("kind", ASCENDING), ("flow", ASCENDING), ("gate", ASCENDING)])
+    db.gate_timers.create_index([("due_at", ASCENDING)])
+    db.gate_timers.create_index([("run_id", ASCENDING), ("gate", ASCENDING), ("trace", ASCENDING)])
+    db.flow_schedules.create_index([("active", ASCENDING)])
+    db.jobs.create_index([("run_id", ASCENDING), ("trace", ASCENDING), ("status", ASCENDING)])
 
 
 def connect(uri: str | None = None, db_name: str | None = None) -> Database:

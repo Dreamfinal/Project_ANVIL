@@ -136,12 +136,23 @@ def _check_items(db: Database, items: list[dict[str, Any]]) -> None:
 
 # --------------------------------------------------------------------------- delivery / routing
 
-def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkt: dict[str, Any], box: str, port: str) -> None:
-    """A packet arrived at box:port. Create a job now (each) or when the join is complete."""
-    spec = compiled["boxes"][box]
-    if spec.get("trigger", "each") != "join":
-        _new_job(db, s, run, spec, box, {port: [pkt["_id"]]}, pkt["trace"])
+def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkt: dict[str, Any], node: str, port: str) -> None:
+    """A packet arrived at node:port — a box (create a job) or a gate (let the gate decide)."""
+    if node in compiled.get("gates", {}):
+        from .gates import gate_receive
+        gate_receive(db, s, run, compiled, node, port, pkt)
         return
+    _deliver_box(db, s, run, compiled, [pkt], node, port)
+
+
+def _deliver_box(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkts: list[dict[str, Any]],
+                 box: str, port: str) -> None:
+    """One job for these packets (several when a gate released a batch), or wait for the box's own join."""
+    spec = compiled["boxes"][box]
+    if len(pkts) > 1 or spec.get("trigger", "each") != "join":
+        _new_job(db, s, run, spec, box, {port: [p["_id"] for p in pkts]}, pkts[0]["trace"])
+        return
+    pkt = pkts[0]
     key = f"{run['_id']}:{box}:{pkt['trace']}"
     buf = db.join_buffers.find_one_and_update(
         {"_id": key}, {"$push": {f"ports.{port}": pkt["_id"]},
@@ -174,6 +185,50 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
     }, session=s)
 
 
+def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: str, port: str,
+         pieces: list[dict[str, Any]], batch: bool = False, stats: dict[str, int] | None = None) -> dict[str, int]:
+    """Send pieces leaving src:port along every pipe of that port.
+
+    A piece is {items, data, trace, hops, origin}. With batch=True each target box gets all pieces in ONE
+    job (used by AND / Buffer); otherwise every piece is its own delivery.
+    """
+    stats = stats if stats is not None else {"packets": 0, "routed": 0, "sinks": 0, "dropped": 0}
+    routes = compiled["routes"].get(f"{src}:{port}", [])
+    for pc in pieces:
+        stats["packets"] += 1
+        if not routes:
+            db.packets.insert_one({"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
+                                   "items": pc.get("items") or [], "data": pc.get("data"), "hops": pc.get("hops") or {},
+                                   "sink": True, "sink_port": f"{src}:{port}", "created_at": now()}, session=s)
+            stats["sinks"] += 1
+    for r in routes:
+        rk = f"{src}:{port}>{r['box']}:{r['port']}"
+        limit = r.get("maxHops") or DEFAULT_MAX_HOPS
+        made = []
+        for pc in pieces:
+            hops = pc.get("hops") or {}
+            n = hops.get(rk, 0) + 1
+            pkt = {"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
+                   "items": pc.get("items") or [], "data": pc.get("data"), "hops": {**hops, rk: n}, "route": rk,
+                   "created_at": now()}
+            if n > limit:
+                pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
+                db.packets.insert_one(pkt, session=s)
+                stats["dropped"] += 1
+                continue
+            db.packets.insert_one(pkt, session=s)
+            made.append(pkt)
+            stats["routed"] += 1
+        if not made:
+            continue
+        if batch and r["box"] in compiled["boxes"]:
+            _deliver_box(db, s, run, compiled, made, r["box"], r["port"])
+        else:
+            for pkt in made:
+                _deliver(db, s, run, compiled, pkt, r["box"], r["port"])
+    return stats
+
+
 def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], job: dict[str, Any],
                    outputs: dict[str, list[dict[str, Any]]], hops: dict[str, int]) -> dict[str, int]:
     spec = compiled["boxes"][job["box"]]
@@ -182,29 +237,9 @@ def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any
     for port, items in outputs.items():
         if port not in out_ids:
             raise QueueError(422, "UNKNOWN_OUTPUT_PORT", f"กล่อง {spec['label']} ไม่มีพอร์ตส่ง {port}")
-        routes = compiled["routes"].get(f"{job['box']}:{port}", [])
-        for item in items:
-            base = {"run_id": run["_id"], "trace": job["trace"], "origin": {"box": job["box"], "port": port, "job": job["_id"]},
-                    "items": item.get("items") or [], "data": item.get("data"), "created_at": now()}
-            stats["packets"] += 1
-            if not routes:
-                db.packets.insert_one({**base, "_id": new_id("pk"), "hops": hops, "sink": True,
-                                       "sink_port": f"{job['box']}:{port}"}, session=s)
-                stats["sinks"] += 1
-                continue
-            for r in routes:
-                rk = f"{job['box']}:{port}>{r['box']}:{r['port']}"
-                n = hops.get(rk, 0) + 1
-                limit = r.get("maxHops") or DEFAULT_MAX_HOPS
-                pkt = {**base, "_id": new_id("pk"), "hops": {**hops, rk: n}, "route": rk}
-                if n > limit:
-                    pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
-                    db.packets.insert_one(pkt, session=s)
-                    stats["dropped"] += 1
-                    continue
-                db.packets.insert_one(pkt, session=s)
-                _deliver(db, s, run, compiled, pkt, r["box"], r["port"])
-                stats["routed"] += 1
+        pieces = [{"items": it.get("items") or [], "data": it.get("data"), "trace": job["trace"], "hops": hops,
+                   "origin": {"box": job["box"], "port": port, "job": job["_id"]}} for it in items]
+        send(db, s, run, compiled, job["box"], port, pieces, stats=stats)
     return stats
 
 
@@ -264,8 +299,15 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None) -
     spec = v["compiled"]["boxes"][job["box"]]
     pkt_ids = [pid for ids in job["inputs"].values() for pid in ids]
     pkts = {p["_id"]: p for p in db.packets.find({"_id": {"$in": pkt_ids}})}
-    inputs = {port: [{"packet": pid, "items": pkts[pid].get("items") or [], "data": pkts[pid].get("data")}
-                     for pid in ids] for port, ids in job["inputs"].items()}
+    labels = {**{k: b["label"] for k, b in v["compiled"]["boxes"].items()},
+              **{k: g["label"] for k, g in v["compiled"].get("gates", {}).items()}}
+
+    def from_label(p):
+        o = p.get("origin") or {}
+        return labels.get(o.get("box"), "") if o else ""
+    inputs = {port: [{"packet": pid, "items": pkts[pid].get("items") or [], "data": pkts[pid].get("data"),
+                      "from": from_label(pkts[pid])}
+                     for pid in ids if pid in pkts] for port, ids in job["inputs"].items()}
     return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
             "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "executor", "trigger")}},
@@ -336,6 +378,8 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
             for k, n in (p.get("hops") or {}).items():
                 hops[k] = max(hops.get(k, 0), n)
         stats = _route_outputs(db, s, run, v["compiled"], job, outputs, hops)
+        from .gates import sweep
+        sweep(db, s, run, v["compiled"], [job["trace"]])
         return {"job_id": job_id, "status": "DONE", **stats}
 
     return _with_receipt(db, worker, "complete", job_id, request_id, fp, body)
@@ -358,6 +402,8 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
             "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500]}],
                                   "$slice": -20}}}, session=s)
         _release_counter(db, s, job)
+        if status == "FAILED":
+            _after_terminal(db, s, job)
         return {"job_id": job_id, "status": status}
 
     return _with_receipt(db, worker, "fail", job_id, request_id, fp, body)
@@ -382,9 +428,19 @@ def reap_expired(db: Database, limit: int = 200) -> int:
                 "$push": {"history": {"$each": [{"at": now(), "worker": cur["lease"]["worker"], "event": "lease_expired"}],
                                       "$slice": -20}}}, session=s)
             _release_counter(db, s, cur)
+            if dead:
+                _after_terminal(db, s, cur)
             return 1
         n += in_txn(db, txn)
     return n
+
+
+def _after_terminal(db: Database, s, job: dict[str, Any]) -> None:
+    """A job gave up for good: an "AND (all pieces)" gate waiting on it may now be able to go."""
+    run = db.runs.find_one({"_id": job["run_id"]}, session=s)
+    if run:
+        from .gates import sweep
+        sweep(db, s, run, _version(db, run["version_id"], s)["compiled"], [job["trace"]])
 
 
 # --------------------------------------------------------------------------- views
@@ -402,7 +458,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         boxes.setdefault(b, {})[st] = row["n"]
         totals[st] = totals.get(st, 0) + row["n"]
     sinks = db.packets.count_documents({"run_id": run_id, "sink": True})
-    dropped = db.packets.count_documents({"run_id": run_id, "dropped": True})
+    dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
     active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
 
@@ -412,7 +468,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         for r in lst:
             via[f"{src}>{r['box']}:{r['port']}"] = r["via"]
     edges: dict[str, int] = {}
-    for row in db.packets.aggregate([{"$match": {"run_id": run_id, "route": {"$exists": True}, "dropped": {"$ne": True}}},
+    for row in db.packets.aggregate([{"$match": {"run_id": run_id, "route": {"$exists": True}, "drop_reason": {"$ne": "HOP_LIMIT"}}},
                                      {"$group": {"_id": "$route", "n": {"$sum": 1}}}]):
         for eid in via.get(row["_id"], []):
             edges[eid] = edges.get(eid, 0) + row["n"]
@@ -424,11 +480,20 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         totals["READY"] -= n
         totals["CANCELLED"] = totals.get("CANCELLED", 0) + n
         active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
-    state = "running" if active else ("cancelled" if run.get("cancelled") else "finished")
+    from .gates import held_anything, run_gates
+    if active:
+        state = "running"
+    elif run.get("cancelled"):
+        state = "cancelled"
+    elif held_anything(db, run_id):
+        state = "waiting"  # nothing to do right now, but gates are holding pieces (buffer, valve, AND, timer)
+    else:
+        state = "finished"
     return {
         "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"), "state": state,
         "created_at": run["created_at"].isoformat(), "inputs": run.get("inputs", 0),
         "jobs": totals, "boxes": {b: {"label": v["compiled"]["boxes"].get(b, {}).get("label", b), **c} for b, c in boxes.items()},
+        "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
     }
 
@@ -440,6 +505,8 @@ def cancel_run(db: Database, run_id: str) -> dict[str, Any]:
     r = db.jobs.update_many({"run_id": run_id, "status": "READY"},
                             {"$set": {"status": "CANCELLED", "lease": None, "updated_at": now()}})
     db.join_buffers.delete_many({"run_id": run_id})
+    from .gates import forget_run
+    forget_run(db, run_id)
     return {"run_id": run_id, "cancelled_jobs": r.modified_count}
 
 

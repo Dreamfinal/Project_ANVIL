@@ -202,9 +202,13 @@ class Job:
         for d in [*in_dirs.values(), *out_dirs.values()]:
             d.mkdir(parents=True, exist_ok=True)
         for port, pkts in self.j["inputs"].items():
-            base = in_dirs.get(port) or (self.dir / "in" / port)
-            datas = []
+            root = in_dirs.get(port) or (self.dir / "in" / port)
+            many = len(pkts) > 1
             for i, pk in enumerate(pkts):
+                # several pieces at once (released by an AND / Buffer gate): one sub-folder per piece,
+                # named after where it came from, so the box can tell them apart
+                base = root / SAFE.sub("_", f"{i + 1:02d}-{pk.get('from') or 'ชิ้น'}") if many else root
+                base.mkdir(parents=True, exist_ok=True)
                 for it in pk["items"]:
                     name = SAFE.sub("_", it.get("name") or it["sha256"][:12])
                     dest = base / name
@@ -214,11 +218,10 @@ class Job:
                 data = pk.get("data")
                 if isinstance(data, dict) and isinstance(data.get("text"), str):
                     # typed text from the run dialog becomes a plain file the box can read
-                    (base / f"ข้อความ-{i + 1}.txt").write_text(data["text"], encoding="utf-8")
+                    (base / ("ข้อความ.txt" if many else f"ข้อความ-{i + 1}.txt")).write_text(data["text"], encoding="utf-8")
                 elif data is not None:
-                    datas.append(data)
-            if datas:
-                (base / "_data.json").write_text(json.dumps(datas, ensure_ascii=False, indent=2), encoding="utf-8")
+                    (base / ("_data.json" if many else f"_data-{i + 1}.json")).write_text(
+                        json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         (self.dir / "ports.json").write_text(json.dumps({
             "inputs": {p["name"]: str(in_dirs[p["id"]].relative_to(self.dir)) for p in box["inputs"]},
             "outputs": {p["name"]: str(out_dirs[p["id"]].relative_to(self.dir)) for p in box["outputs"]},
@@ -270,7 +273,10 @@ class Job:
             "3. ตั้งชื่อไฟล์ให้สื่อความ ใช้ .md หรือ .txt สำหรับข้อความ ไฟล์ทั้งหมดเป็น UTF-8 "
             "(ถ้าอ่านหรือเขียนด้วย PowerShell ให้ใส่ -Encoding UTF8 เสมอ)\n"
             "4. ห้ามแก้หรือสร้างไฟล์นอกโฟลเดอร์ out/ ห้ามลบไฟล์ใน in/\n"
-            "5. ถ้าข้อมูลไม่พอจะทำงาน ให้เขียนเหตุผลสั้นๆ ลงไฟล์ในพอร์ตที่เหมาะที่สุด แทนการเดา\n\n"
+            "5. ถ้าข้อมูลไม่พอจะทำงาน ให้เขียนเหตุผลสั้นๆ ลงไฟล์ในพอร์ตที่เหมาะที่สุด แทนการเดา\n"
+            "6. ถ้างานบอกให้ให้คะแนนหรือแนบค่า ให้เขียนไฟล์คู่ชื่อ <ชื่อไฟล์ผลลัพธ์>.values.json ไว้ข้างไฟล์ผลลัพธ์ "
+            "เช่น ข่าว1.md คู่กับ ข่าว1.md.values.json ที่มีเนื้อหา {\"คะแนน\": 8}\n"
+            "7. ถ้าในพอร์ตรับมีโฟลเดอร์ย่อยหลายโฟลเดอร์ แต่ละโฟลเดอร์คือของหนึ่งชิ้น ชื่อโฟลเดอร์บอกว่ามาจากกล่องไหน\n\n"
             f"งานของกล่องนี้:\n{prompt}\n"
         )
         (self.dir / "_prompt.txt").write_text(guide, encoding="utf-8")
@@ -295,17 +301,34 @@ class Job:
             self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
 
     def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
+        """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`
+        attaches values to the piece `<name>` (read by filter gates); it is not sent as a file."""
         outputs: dict[str, list[dict[str, Any]]] = {}
         for port, d in out_dirs.items():
             packets = []
-            for entry in sorted(d.iterdir(), key=lambda p: p.name):
+            entries = sorted(d.iterdir(), key=lambda p: p.name)
+            values = {}
+            for e in entries:
+                if e.is_file() and e.name.endswith(".values.json"):
+                    try:
+                        values[e.name[: -len(".values.json")]] = json.loads(e.read_text(encoding="utf-8-sig"))
+                    except ValueError:
+                        raise RuntimeError(f"ไฟล์ค่า {e.name} ไม่ใช่ JSON ที่ถูกต้อง")
+            for entry in entries:
+                if entry.is_file() and entry.name.endswith(".values.json"):
+                    continue
+                vals = values.get(entry.name, values.get(entry.stem))
                 if entry.is_file():
-                    packets.append({"items": [self.c.put_file(entry)], "data": None})
+                    packets.append({"items": [self.c.put_file(entry)], "data": {"values": vals} if vals is not None else None})
                 elif entry.is_dir():
-                    items = [self.c.put_file(f) for f in sorted(entry.rglob("*")) if f.is_file()]
-                    for it, f in zip(items, [f for f in sorted(entry.rglob("*")) if f.is_file()]):
+                    files = [f for f in sorted(entry.rglob("*")) if f.is_file()]
+                    items = [self.c.put_file(f) for f in files]
+                    for it, f in zip(items, files):
                         it["name"] = str(f.relative_to(entry)).replace("\\", "/")
-                    packets.append({"items": items, "data": {"folder": entry.name}})
+                    data: dict[str, Any] = {"folder": entry.name}
+                    if vals is not None:
+                        data["values"] = vals
+                    packets.append({"items": items, "data": data})
             if packets:
                 outputs[port] = packets
         return outputs

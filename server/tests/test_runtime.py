@@ -64,6 +64,11 @@ def edge(a, ap, b, bp, **extra):
     return {"id": f"e{_n[0]}", "from": {"node": a, "port": ap}, "to": {"node": b, "port": bp}, **extra}
 
 
+def gate(nid, gtype, ins, outs, **cfg):
+    return {"id": nid, "kind": "gate", "parent": None, "label": nid, "x": 0, "y": 0, "gate": {"type": gtype, **cfg},
+            "inputs": [{"id": p, "name": p} for p in ins], "outputs": [{"id": p, "name": p} for p in outs]}
+
+
 def flow(nodes, edges):
     return {"schema": "anvil-flow/1", "name": "t", "nodes": nodes, "edges": edges}
 
@@ -130,11 +135,11 @@ class RuntimeTests(unittest.TestCase):
         v = self.admin.json("POST", "/api/flows/t/publish", f)
         return self.admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": inputs, **kw})["run_id"]
 
-    def wait(self, run_id, timeout=240):
+    def wait(self, run_id, timeout=240, states=("finished", "cancelled")):
         deadline = time.time() + timeout
         while time.time() < deadline:
             st = self.admin.json("GET", f"/api/runs/{run_id}")
-            if st["state"] in ("finished", "cancelled"):
+            if st["state"] in states:
                 return st
             time.sleep(0.3)
         self.fail(f"run did not finish: {st}")
@@ -293,6 +298,196 @@ class RuntimeTests(unittest.TestCase):
         st = self.admin.json("GET", f"/api/runs/{run}")
         self.assertEqual(st["jobs"], {"READY": 1}, "no worker without claude may take the job")
         self.admin.json("POST", f"/api/runs/{run}/cancel")
+
+    # ---------------------------------------------------------------- gates
+    def job_sizes(self, run, box):
+        return sorted(sum(len(v) for v in j["inputs"].values()) for j in self.db.jobs.find({"run_id": run, "box": box}))
+
+    def test_g1_or_merges_two_sources(self):
+        t = "g1"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("or1", "or", ["x", "y"], ["out"]), box("C", requires=[t])],
+                 [edge("A", "out", "or1", "x"), edge("B", "out", "or1", "y"), edge("or1", "out", "C", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(3)]
+                         + [{"box": "B", "port": "in", "data": {"n": 10 + i}} for i in range(2)])
+        self.wait(run, timeout=60)
+        self.assertEqual(self.job_sizes(run, "C"), [1, 1, 1, 1, 1], "every piece passes on its own")
+
+    def test_g2_and_pair_waits_for_both_legs(self):
+        t = "g2"
+        f = flow([box("S", requires=[t]), box("a", requires=[t]), box("b", requires=[t], executor={"type": "passthrough", "delay": 0.5}),
+                  gate("and2", "and", ["x", "y"], ["out"], mode="pair"), box("J", requires=[t])],
+                 [edge("S", "out", "a", "in"), edge("S", "out", "b", "in"),
+                  edge("a", "out", "and2", "x"), edge("b", "out", "and2", "y"), edge("and2", "out", "J", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(4)])
+        self.wait(run, timeout=60)
+        jobs = list(self.db.jobs.find({"run_id": run, "box": "J"}))
+        self.assertEqual(len(jobs), 4)
+        for j in jobs:
+            traces = {p["trace"] for p in self.db.packets.find({"_id": {"$in": j["inputs"]["in"]}})}
+            self.assertEqual((len(j["inputs"]["in"]), len(traces)), (2, 1), "one piece from each leg, same story")
+
+    def test_g3_and_all_waits_until_upstream_is_quiet(self):
+        t = "g3"
+        nodes = [box("S", requires=[t]), box("img", requires=[t]), gate("all", "and", ["text", "pic"], ["out"], mode="all"),
+                 box("asm", requires=[t])]
+        edges = [edge("S", "out", "img", "in"), edge("img", "out", "all", "pic"), edge("all", "out", "asm", "in")]
+        for i, d in enumerate([0, 0.3, 1.2]):  # three translators, one of them slow
+            nodes.append(box(f"tr{i}", requires=[t], executor={"type": "passthrough", "delay": d}))
+            edges += [edge("S", "out", f"tr{i}", "in"), edge(f"tr{i}", "out", "all", "text")]
+        self.workers(1, [t], slots=3)
+        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        self.wait(run, timeout=90)
+        self.assertEqual(self.job_sizes(run, "asm"), [4, 4, 4], "3 translations + 1 picture per story, in one job")
+
+    def test_g4_xor_first_one_wins(self):
+        t = "g4"
+        f = flow([box("S", requires=[t]), box("fast", requires=[t]), box("slow", requires=[t], executor={"type": "passthrough", "delay": 1}),
+                  gate("x1", "xor", ["a", "b"], ["out"]), box("C", requires=[t])],
+                 [edge("S", "out", "fast", "in"), edge("S", "out", "slow", "in"), edge("fast", "out", "x1", "a"),
+                  edge("slow", "out", "x1", "b"), edge("x1", "out", "C", "in")])
+        self.workers(1, [t], slots=3)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        st = self.wait(run, timeout=60)
+        self.assertEqual(self.job_sizes(run, "C"), [1, 1, 1])
+        self.assertEqual(self.db.packets.count_documents({"run_id": run, "drop_reason": "XOR_LATE"}), 3)
+        self.assertEqual(st["gates"]["x1"]["detail"], "ทิ้ง 3")
+
+    def test_g5_buffer_collects_then_release_flushes(self):
+        t = "g5"
+        f = flow([box("S", requires=[t]), box("R", requires=[t], executor={"type": "passthrough", "delay": 5}),
+                  gate("buf", "buffer", ["in", "release"], ["out"], size=4), box("C", requires=[t])],
+                 [edge("S", "out", "buf", "in"), edge("R", "out", "buf", "release"), edge("buf", "out", "C", "in")])
+        self.workers(1, [t], slots=2)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(10)]
+                         + [{"box": "R", "port": "in", "data": {"go": 1}}])
+        self.wait(run, timeout=90)
+        self.assertEqual(self.job_sizes(run, "C"), [2, 4, 4], "4 + 4 when full, then the last 2 on release")
+        ns = sorted(p["data"]["n"] for j in self.db.jobs.find({"run_id": run, "box": "C"})
+                    for p in self.db.packets.find({"_id": {"$in": j["inputs"]["in"]}}))
+        self.assertEqual(ns, list(range(10)))
+
+    def test_g6_buffer_without_release_keeps_waiting(self):
+        t = "g6"
+        f = flow([box("S", requires=[t]), gate("buf6", "buffer", ["in", "release"], ["out"], size=4), box("C", requires=[t])],
+                 [edge("S", "out", "buf6", "in"), edge("buf6", "out", "C", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(6)])
+        st = self.wait(run, timeout=60, states=("waiting",))
+        self.assertEqual(self.job_sizes(run, "C"), [4])
+        self.assertEqual((st["gates"]["buf6"]["detail"], st["gates"]["buf6"]["light"]), ("2/4", "red"))
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+
+    def test_g7_filter_splits_by_value(self):
+        t = "g7"
+        f = flow([box("S", requires=[t]), gate("flt", "filter", ["in"], ["pass", "fail"], field="n", op=">=", value=5),
+                  box("P", requires=[t]), box("F", requires=[t])],
+                 [edge("S", "out", "flt", "in"), edge("flt", "pass", "P", "in"), edge("flt", "fail", "F", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(10)])
+        self.wait(run, timeout=60)
+        self.assertEqual((len(self.job_sizes(run, "P")), len(self.job_sizes(run, "F"))), (5, 5))
+
+    def test_g8_valve_holds_until_opened(self):
+        t = "g8"
+        f = flow([box("S", requires=[t]), gate("valve8", "valve", ["in"], ["out"], open=False), box("C", requires=[t])],
+                 [edge("S", "out", "valve8", "in"), edge("valve8", "out", "C", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        st = self.wait(run, timeout=60, states=("waiting",))
+        self.assertEqual((st["gates"]["valve8"]["light"], st["gates"]["valve8"]["held"]), ("red", 3))
+        self.assertEqual(self.job_sizes(run, "C"), [])
+        r = self.admin.json("POST", "/api/valves", {"flow": "t", "gate": "valve8", "open": True})
+        self.assertEqual(r["released"], 3)
+        self.wait(run, timeout=60)
+        self.assertEqual(self.job_sizes(run, "C"), [1, 1, 1])
+        self.admin.json("POST", "/api/valves", {"flow": "t", "gate": "valve8", "open": False})
+
+    def test_g9_timeout_fires_only_when_late(self):
+        t = "g9"
+        f = flow([box("S", requires=[t]), box("slow", requires=[t], executor={"type": "passthrough", "delay": 4}),
+                  box("quick", requires=[t]),
+                  gate("late", "timeout", ["start", "arrived"], ["late"], seconds=2),
+                  gate("ontime", "timeout", ["start", "arrived"], ["late"], seconds=3),
+                  box("L", requires=[t]), box("L2", requires=[t])],
+                 [edge("S", "out", "late", "start"), edge("S", "out", "slow", "in"), edge("slow", "out", "late", "arrived"),
+                  edge("late", "late", "L", "in"),
+                  edge("S", "out", "ontime", "start"), edge("S", "out", "quick", "in"), edge("quick", "out", "ontime", "arrived"),
+                  edge("ontime", "late", "L2", "in")])
+        self.workers(1, [t], slots=4)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        self.wait(run, timeout=60)
+        self.assertEqual((len(self.job_sizes(run, "L")), len(self.job_sizes(run, "L2"))), (2, 0))
+
+    def test_g10_clock_starts_a_run(self):
+        t = "g10"
+        f = flow([gate("clk", "clock", [], ["tick"], every_minutes=60), box("C", requires=[t])],
+                 [edge("clk", "tick", "C", "in")])
+        v = self.admin.json("POST", "/api/flows/t/publish", f)
+        self.workers(1, [t])
+        run = self.admin.json("POST", "/api/clocks/fire", {"version_id": v["version_id"], "gate": "clk"})["run_id"]
+        self.wait(run, timeout=60)
+        res = self.admin.json("GET", f"/api/runs/{run}/results")
+        self.assertEqual(len(res), 1)
+        self.assertIn("tick", res[0]["data"])
+
+    def test_g11_clock_schedule_fires_by_itself(self):
+        t = "g11"
+        f = flow([gate("clk11", "clock", [], ["tick"], every_minutes=60), box("C", requires=[t])],
+                 [edge("clk11", "tick", "C", "in")])
+        self.admin.json("PUT", "/api/flows/sched11", {**f, "name": "sched11"})
+        sch = self.admin.json("POST", "/api/flows/sched11/schedule", {"active": True})
+        self.assertTrue(sch["active"])
+        self.assertIn("clk11", sch["next"])
+        from datetime import datetime, timedelta, timezone
+        self.db.flow_schedules.update_one({"_id": "sched11"},
+                                          {"$set": {"next.clk11": datetime.now(timezone.utc) - timedelta(seconds=1)}})
+        self.workers(1, [t])
+        deadline = time.time() + 30
+        run = None
+        while not run and time.time() < deadline:
+            r = self.db.runs.find_one({"name": "sched11", "trigger.clock": "clk11"})
+            run = r and r["_id"]
+            time.sleep(0.3)
+        self.assertIsNotNone(run, "the server started the run on its own")
+        self.wait(run, timeout=30)
+        nxt = self.db.flow_schedules.find_one({"_id": "sched11"})["next"]["clk11"]
+        self.assertGreater(nxt, datetime.now(timezone.utc) + timedelta(minutes=50), "next tick moved an hour ahead")
+        self.admin.json("POST", "/api/flows/sched11/schedule", {"active": False})
+
+    def test_g13_buffer_can_collect_across_runs(self):
+        t = "g13"
+        f = flow([box("S", requires=[t]), gate("buf13", "buffer", ["in", "release"], ["out"], size=3, scope="flow"),
+                  box("C", requires=[t])],
+                 [edge("S", "out", "buf13", "in"), edge("buf13", "out", "C", "in")])
+        f["name"] = "across13"
+        self.workers(1, [t])
+        v = self.admin.json("POST", "/api/flows/across13/publish", f)
+        run1 = self.admin.json("POST", "/api/runs", {"version_id": v["version_id"],
+                                                     "inputs": [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)]})["run_id"]
+        st1 = self.wait(run1, timeout=60, states=("waiting",))
+        self.assertEqual(st1["gates"]["buf13"]["detail"], "2/3")
+        run2 = self.admin.json("POST", "/api/runs", {"version_id": v["version_id"],
+                                                     "inputs": [{"box": "S", "port": "in", "data": {"n": 9}}]})["run_id"]
+        self.wait(run2, timeout=60)
+        self.assertEqual(self.job_sizes(run2, "C"), [3], "two pieces from the first run + one from the second")
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run1}")["state"], "finished", "run 1 no longer waits")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_g12_ai_box_values_feed_a_filter(self):
+        t = "g12"
+        f = flow([box("ai", requires=[t], executor={"type": "llm-cli", "provider": "codex", "prompt": "TASK: VALUES score it"}),
+                  gate("f12", "filter", ["in"], ["pass", "fail"], field="คะแนน", op=">=", value=7),
+                  box("P", requires=[t]), box("F", requires=[t])],
+                 [edge("ai", "out", "f12", "in"), edge("f12", "pass", "P", "in"), edge("f12", "fail", "F", "in")])
+        self.workers(1, [t], env={"ANVIL_CODEX": str(HERE / "fake_codex.cmd"), "ANVIL_TEST_PYTHON": sys.executable})
+        run = self.start(f, [{"box": "ai", "port": "in", "data": {"text": "ข่าว"}}])
+        self.wait(run, timeout=60)
+        self.assertEqual((len(self.job_sizes(run, "P")), len(self.job_sizes(run, "F"))), (1, 0))
+        res = self.admin.json("GET", f"/api/runs/{run}/results")
+        self.assertEqual(res[0]["data"]["values"], {"คะแนน": 8})
+        self.assertEqual([i["name"] for i in res[0]["items"]], ["answer.md"], "the values file is not sent as a file")
 
 
 if __name__ == "__main__":
