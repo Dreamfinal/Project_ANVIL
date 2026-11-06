@@ -1,0 +1,175 @@
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+from anvil.compile import compile_flow  # noqa: E402
+
+
+def box(nid, parent=None, ins=("in",), outs=("out",), **extra):
+    n = {"id": nid, "kind": "box", "parent": parent, "label": nid, "x": 0, "y": 0,
+         "inputs": [{"id": p, "name": p} for p in ins],
+         "outputs": [{"id": p, "name": p} for p in outs]}
+    n.update(extra)
+    return n
+
+
+def group(nid, parent=None, ins=("gin",), outs=("gout",)):
+    return {"id": nid, "kind": "group", "parent": parent, "label": nid, "x": 0, "y": 0, "w": 300, "h": 200,
+            "inputs": [{"id": p, "name": p} for p in ins],
+            "outputs": [{"id": p, "name": p} for p in outs]}
+
+
+def edge(eid, a, ap, b, bp, **extra):
+    e = {"id": eid, "from": {"node": a, "port": ap}, "to": {"node": b, "port": bp}}
+    e.update(extra)
+    return e
+
+
+def flow(nodes, edges):
+    return {"schema": "anvil-flow/1", "name": "t", "nodes": nodes, "edges": edges}
+
+
+def codes(result, level=None):
+    return [i["code"] for i in result["issues"] if level is None or i["level"] == level]
+
+
+def targets(result, key):
+    return [(r["box"], r["port"]) for r in result["routes"].get(key, [])]
+
+
+class CompileTests(unittest.TestCase):
+    def test_simple_chain(self):
+        r = compile_flow(flow([box("a"), box("b"), box("c")],
+                              [edge("e1", "a", "out", "b", "in"), edge("e2", "b", "out", "c", "in")]))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(targets(r, "a:out"), [("b", "in")])
+        self.assertEqual(targets(r, "b:out"), [("c", "in")])
+        self.assertEqual(r["entries"], ["a"])
+        self.assertEqual(r["sinks"], ["c:out"])
+
+    def test_group_to_group_flattens_to_inner_first_and_last_boxes(self):
+        # A (group: a1 -> a2) -> B (group: b1 -> ... -> b20) -> x
+        nodes = [group("A"), box("a1", "A"), box("a2", "A"), group("B")]
+        edges = [edge("A1", "A", "gin", "a1", "in"), edge("A2", "a1", "out", "a2", "in"),
+                 edge("A3", "a2", "out", "A", "gout"), edge("AB", "A", "gout", "B", "gin")]
+        for i in range(1, 21):
+            nodes.append(box(f"b{i}", "B"))
+            if i > 1:
+                edges.append(edge(f"B{i}", f"b{i-1}", "out", f"b{i}", "in"))
+        edges += [edge("Bin", "B", "gin", "b1", "in"), edge("Bout", "b20", "out", "B", "gout")]
+        nodes.append(box("x"))
+        edges.append(edge("Bx", "B", "gout", "x", "in"))
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(targets(r, "a2:out"), [("b1", "in")])
+        self.assertEqual(r["routes"]["a2:out"][0]["via"], ["A3", "AB", "Bin"])
+        self.assertEqual(targets(r, "b20:out"), [("x", "in")])
+        self.assertEqual(r["boxes"]["b7"]["path"], ["B"])
+        self.assertEqual(r["sinks"], ["x:out"])
+
+    def test_nested_groups_three_levels(self):
+        nodes = [box("src"), group("G1"), group("G2", "G1"), group("G3", "G2"), box("deep", "G3"), box("dst")]
+        edges = [edge("e1", "src", "out", "G1", "gin"), edge("e2", "G1", "gin", "G2", "gin"),
+                 edge("e3", "G2", "gin", "G3", "gin"), edge("e4", "G3", "gin", "deep", "in"),
+                 edge("e5", "deep", "out", "G3", "gout"), edge("e6", "G3", "gout", "G2", "gout"),
+                 edge("e7", "G2", "gout", "G1", "gout"), edge("e8", "G1", "gout", "dst", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(targets(r, "src:out"), [("deep", "in")])
+        self.assertEqual(targets(r, "deep:out"), [("dst", "in")])
+        self.assertEqual(r["boxes"]["deep"]["path"], ["G1", "G2", "G3"])
+
+    def test_mixed_group_and_plain_box_fan_out(self):
+        # one output feeds a group and a plain box at the same time
+        nodes = [box("a"), group("G"), box("g1", "G"), box("b")]
+        edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "g1", "in"),
+                 edge("e3", "a", "out", "b", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(targets(r, "a:out"), [("b", "in"), ("g1", "in")])
+
+    def test_group_port_fans_out_inside(self):
+        nodes = [box("a"), group("G"), box("x", "G"), box("y", "G")]
+        edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "x", "in"),
+                 edge("e3", "G", "gin", "y", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertEqual(targets(r, "a:out"), [("x", "in"), ("y", "in")])
+
+    def test_fan_in(self):
+        r = compile_flow(flow([box("a"), box("b"), box("c")],
+                              [edge("e1", "a", "out", "c", "in"), edge("e2", "b", "out", "c", "in")]))
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["entries"], ["a", "b"])
+
+    def test_group_pass_through_inside(self):
+        nodes = [box("a"), group("G"), box("b")]
+        edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "G", "gout"),
+                 edge("e3", "G", "gout", "b", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(targets(r, "a:out"), [("b", "in")])
+
+    def test_pipe_crossing_group_border_is_rejected(self):
+        nodes = [box("a"), group("G"), box("inside", "G")]
+        r = compile_flow(flow(nodes, [edge("e1", "a", "out", "inside", "in")]))
+        self.assertFalse(r["ok"])
+        self.assertIn("EDGE_SCOPE", codes(r, "error"))
+
+    def test_wrong_direction_is_rejected(self):
+        r = compile_flow(flow([box("a"), box("b")], [edge("e1", "a", "in", "b", "in")]))
+        self.assertIn("EDGE_DIRECTION", codes(r, "error"))
+
+    def test_dead_end_at_group_port(self):
+        nodes = [box("a"), group("G"), box("g1", "G")]
+        r = compile_flow(flow(nodes, [edge("e1", "a", "out", "G", "gin")]))
+        self.assertIn("DEAD_END", codes(r, "warning"))
+        self.assertEqual(r["routes"].get("a:out"), None)
+
+    def test_loop_back_with_and_without_limit(self):
+        nodes = [box("writer", outs=("draft",)), box("referee", outs=("pass", "fail"))]
+        no_limit = compile_flow(flow(nodes, [edge("e1", "writer", "draft", "referee", "in"),
+                                             edge("e2", "referee", "fail", "writer", "in")]))
+        self.assertIn("LOOP_NO_LIMIT", codes(no_limit, "warning"))
+        self.assertTrue(no_limit["ok"])
+        limited = compile_flow(flow(nodes, [edge("e1", "writer", "draft", "referee", "in"),
+                                            edge("e2", "referee", "fail", "writer", "in", maxHops=3)]))
+        self.assertIn("LOOP", codes(limited, "info"))
+        self.assertEqual(limited["routes"]["referee:fail"][0]["maxHops"], 3)
+        self.assertEqual(limited["sinks"], ["referee:pass"])
+
+    def test_group_port_loop_without_box(self):
+        nodes = [box("a"), group("G")]
+        edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "G", "gout"),
+                 edge("e3", "G", "gout", "G", "gin")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertIn("GROUP_LOOP", codes(r, "error"))
+
+    def test_parent_cycle_and_bad_refs(self):
+        nodes = [group("G1", "G2"), group("G2", "G1"), box("a", "nope")]
+        r = compile_flow(flow(nodes, [edge("e1", "a", "out", "zzz", "in")]))
+        c = codes(r, "error")
+        self.assertIn("PARENT_CYCLE", c)
+        self.assertIn("PARENT_MISSING", c)
+        self.assertIn("EDGE_NODE", c)
+
+    def test_join_never_fires_warning(self):
+        nodes = [box("a"), box("j", ins=("x", "y"), trigger="join")]
+        r = compile_flow(flow(nodes, [edge("e1", "a", "out", "j", "x")]))
+        self.assertIn("JOIN_NEVER", codes(r, "warning"))
+
+    def test_large_flow(self):
+        nodes, edges = [], []
+        for i in range(2000):
+            nodes.append(box(f"n{i}"))
+            if i:
+                edges.append(edge(f"e{i}", f"n{i-1}", "out", f"n{i}", "in"))
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["entries"], ["n0"])
+        self.assertEqual(r["sinks"], ["n1999:out"])
+
+
+if __name__ == "__main__":
+    unittest.main()

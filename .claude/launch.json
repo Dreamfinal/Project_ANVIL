@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "anvil-server",
+      "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"],
+      "port": 8790
+    },
+    {
+      "name": "anvil-editor",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor"],
+      "port": 5173
+    }
+  ]
+}

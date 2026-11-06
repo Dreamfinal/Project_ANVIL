@@ -1,0 +1,400 @@
+import {
+  Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider,
+  addEdge, useEdgesState, useNodesState, useReactFlow, useUpdateNodeInternals,
+  type Connection,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import BoxNode from "./BoxNode";
+import GroupNode from "./GroupNode";
+import Inspector from "./Inspector";
+import { api } from "./api";
+import { EditorContext } from "./context";
+import { demoFlow } from "./demo";
+import {
+  COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
+  groupPortsHeight, groupSelection, newBox, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+} from "./model";
+import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GroupData } from "./types";
+
+const nodeTypes = { box: BoxNode, group: GroupNode };
+const LOCAL_KEY = "anvil.draft.v1";
+
+function loadInitial(): { name: string; flow: Flow } {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (raw) {
+      const j = JSON.parse(raw);
+      if (j?.flow?.schema === "anvil-flow/1") return { name: j.name || "ไม่มีชื่อ", flow: j.flow };
+    }
+  } catch { /* storage may be unavailable */ }
+  return { name: "ตัวอย่าง", flow: demoFlow() };
+}
+
+function Editor() {
+  const initial = useMemo(loadInitial, []);
+  const start = useMemo(() => fromFlow(initial.flow), [initial]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<AnvilNode>(start.nodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<AnvilEdge>(start.edges);
+  const [name, setName] = useState(initial.name);
+  const sel = useMemo(() => ({
+    nodes: nodes.filter((n) => n.selected).map((n) => n.id),
+    edges: edges.filter((e) => e.selected).map((e) => e.id),
+  }), [nodes, edges]);
+  const [result, setResult] = useState<CompileResult | null>(null);
+  const [server, setServer] = useState<"unknown" | "online" | "offline">("unknown");
+  const [toast, setToast] = useState<string | null>(null);
+  const [savedList, setSavedList] = useState<{ name: string; updated_at: string }[] | null>(null);
+  const lastProblem = useRef<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const rf = useReactFlow<AnvilNode, AnvilEdge>();
+  const updateInternals = useUpdateNodeInternals();
+
+  const say = useCallback((msg: string) => { setToast(msg); window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3500); }, []);
+
+  // ---------- derived display ----------
+  const issueByNode = useMemo(() => {
+    const m = new Map<string, "error" | "warning">();
+    for (const i of result?.issues ?? []) if (i.node && i.level !== "info") {
+      if (m.get(i.node) !== "error") m.set(i.node, i.level as "error" | "warning");
+    }
+    return m;
+  }, [result]);
+
+  const displayNodes = useMemo(() => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    return nodes.map((n) => {
+      const d = depthOf(n.id, byId);
+      const flag = issueByNode.get(n.id);
+      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: flag ? `issue-${flag}` : undefined };
+    });
+  }, [nodes, issueByNode]);
+
+  const displayEdges = useMemo(() => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const issueEdges = new Set((result?.issues ?? []).filter((i) => i.edge && i.level !== "info").map((i) => i.edge));
+    return edges.map((e) => {
+      const s = byId.get(e.source), t = byId.get(e.target);
+      const sh = parseHandle(e.sourceHandle), th = parseHandle(e.targetHandle);
+      const innerOfCollapsed = s?.type === "group" && s.data.collapsed && (sh?.inner || th?.inner) && e.source === e.target;
+      const hidden = !!(s?.hidden || t?.hidden || innerOfCollapsed);
+      const scope = s?.type === "group" && sh?.inner ? s.id : s?.parentId;
+      const depth = scope ? depthOf(scope, byId) + 1 : 0;
+      const loop = e.data?.maxHops != null;
+      return {
+        ...e, hidden, zIndex: depth * 10 + 3,
+        className: issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : undefined,
+        label: loop ? `วนได้ ${e.data?.maxHops} รอบ` : undefined,
+      };
+    });
+  }, [edges, nodes, result]);
+
+  // ---------- live validation via server ----------
+  const flow = useMemo(() => toFlow(name, nodes, edges), [name, nodes, edges]);
+  const structureKey = useMemo(() => JSON.stringify({
+    n: flow.nodes.map(({ x, y, w, h, ...rest }) => rest), e: flow.edges,
+  }), [flow]);
+  useEffect(() => {
+    const t = window.setTimeout(async () => {
+      try { setResult(await api.compile(flow)); setServer("online"); } catch { setServer("offline"); }
+    }, 400);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [structureKey]);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ name, flow })); } catch { /* ignore */ }
+    }, 500);
+    return () => window.clearTimeout(t);
+  }, [flow, name]);
+
+  // ---------- helpers ----------
+  const replaceAll = useCallback((ns: AnvilNode[], es: AnvilEdge[]) => {
+    setNodes(applyVisibility(sortByDepth(ns)));
+    setEdges(es);
+  }, [setNodes, setEdges]);
+
+  const selectedNode = sel.nodes.length === 1 && sel.edges.length === 0 ? nodes.find((n) => n.id === sel.nodes[0]) ?? null : null;
+  const selectedEdge = sel.edges.length === 1 && sel.nodes.length === 0 ? edges.find((e) => e.id === sel.edges[0]) ?? null : null;
+
+  const isValidConnection = useCallback((c: Connection | AnvilEdge) => {
+    const p = connectionProblem(c, nodes, edges);
+    lastProblem.current = p;
+    return p === null;
+  }, [nodes, edges]);
+
+  const onConnect = useCallback((c: Connection) => {
+    const p = connectionProblem(c, nodes, edges);
+    if (p) { say(p); return; }
+    setEdges((es) => addEdge({ ...c, id: uid("e"), data: { maxHops: null } }, es));
+  }, [nodes, edges, setEdges, say]);
+
+  const onConnectEnd = useCallback(() => {
+    if (lastProblem.current) say(lastProblem.current);
+    lastProblem.current = null;
+  }, [say]);
+
+  // ---------- actions ----------
+  const placeFor = useCallback((): { parentId?: string; position: { x: number; y: number } } => {
+    if (selectedNode?.type === "group" && !selectedNode.data.collapsed) {
+      const inside = nodes.filter((n) => n.parentId === selectedNode.id).length;
+      return { parentId: selectedNode.id, position: { x: 60 + (inside % 3) * 30, y: GROUP_HEAD + 30 + (inside % 5) * 30 } };
+    }
+    const el = document.querySelector(".react-flow");
+    const r = el?.getBoundingClientRect();
+    const p = rf.screenToFlowPosition({ x: (r?.left ?? 0) + (r?.width ?? 800) / 2, y: (r?.top ?? 0) + (r?.height ?? 600) / 2 });
+    // top-level boxes must not land on top of a group, or they look like they are inside it
+    const rects = nodes.filter((n) => !n.parentId && !n.hidden).map((n) => {
+      const i = rf.getInternalNode(n.id);
+      const s = nodeSize(n);
+      return { x: i?.internals.positionAbsolute.x ?? n.position.x, y: i?.internals.positionAbsolute.y ?? n.position.y, w: s.w, h: s.h };
+    });
+    let pos = { x: p.x - 105, y: p.y - 45 };
+    for (let k = 0; k < 40; k++) {
+      const hit = rects.find((q) => pos.x < q.x + q.w + 20 && pos.x + 230 > q.x && pos.y < q.y + q.h + 20 && pos.y + 110 > q.y);
+      if (!hit) break;
+      pos = { x: pos.x, y: hit.y + hit.h + 40 };
+    }
+    return { position: pos };
+  }, [selectedNode, nodes, rf]);
+
+  const addBox = () => {
+    const { parentId, position } = placeFor();
+    const b = { ...newBox(position, parentId), selected: true };
+    replaceAll([...nodes.map((n) => ({ ...n, selected: false })), b], edges);
+  };
+  const addGroup = () => {
+    const { parentId, position } = placeFor();
+    const g = { ...newGroup(position, parentId), selected: true };
+    replaceAll([...nodes.map((n) => ({ ...n, selected: false })), g], edges);
+  };
+  const doGroup = () => {
+    const r = groupSelection(nodes, edges, sel.nodes);
+    if ("error" in r) { say(r.error); return; }
+    replaceAll(r.nodes, r.edges);
+    say("จับกรุ๊ปแล้ว ท่อที่ข้ามขอบถูกต่อผ่านพอร์ตของกรุ๊ปให้อัตโนมัติ");
+  };
+  const doUngroup = (gid?: string) => {
+    const id = gid ?? (selectedNode?.type === "group" ? selectedNode.id : null);
+    if (!id) { say("เลือกกรุ๊ปที่จะแยกก่อน"); return; }
+    const g = nodes.find((n) => n.id === id);
+    if (g?.type === "group" && g.data.collapsed) { say("ขยายกรุ๊ปก่อนแยก"); return; }
+    const r = ungroup(nodes, edges, id);
+    replaceAll(r.nodes, r.edges);
+  };
+  const deleteNode = (id: string) => {
+    const gone = new Set([id, ...descendants(id, nodes)]);
+    replaceAll(nodes.filter((n) => !gone.has(n.id)), edges.filter((e) => !gone.has(e.source) && !gone.has(e.target)));
+  };
+  const onNodesDelete = useCallback((deleted: AnvilNode[]) => {
+    // removing a group also removes everything inside it
+    setNodes((ns) => {
+      const gone = new Set<string>();
+      for (const d of deleted) { gone.add(d.id); descendants(d.id, ns).forEach((x) => gone.add(x)); }
+      setEdges((es) => es.filter((e) => !gone.has(e.source) && !gone.has(e.target)));
+      return ns.filter((n) => !gone.has(n.id));
+    });
+  }, [setNodes, setEdges]);
+
+  const toggleCollapse = useCallback((gid: string) => {
+    setNodes((ns) => applyVisibility(ns.map((n) => {
+      if (n.id !== gid || n.type !== "group") return n;
+      if (!n.data.collapsed) {
+        const size = nodeSize(n);
+        return { ...n, width: COLLAPSED_W, height: groupPortsHeight(n.data), data: { ...n.data, collapsed: true, expanded: size } };
+      }
+      const size = n.data.expanded ?? { w: 420, h: 260 };
+      return { ...n, width: size.w, height: size.h, data: { ...n.data, collapsed: false } };
+    })));
+    window.setTimeout(() => updateInternals(gid), 0);
+  }, [setNodes, updateInternals]);
+
+  const countInside = useCallback((gid: string) =>
+    [...descendants(gid, nodes)].filter((id) => nodes.find((n) => n.id === id)?.type === "box").length, [nodes]);
+
+  const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData>) => {
+    setNodes((ns) => ns.map((n) => {
+      if (n.id !== id) return n;
+      const next = { ...n, data: { ...n.data, ...patch } } as AnvilNode;
+      if (next.type === "group" && next.data.collapsed) next.height = groupPortsHeight(next.data);
+      else if (next.type === "group") next.height = Math.max(nodeSize(next).h, groupPortsHeight(next.data) + 40);
+      return next;
+    }));
+    window.setTimeout(() => updateInternals(id), 0);
+  };
+  const onRemovePort = (id: string, portId: string) => {
+    setEdges((es) => removePortEdges(es, id, portId));
+    setNodes((ns) => ns.map((n) => n.id !== id ? n : ({ ...n, data: { ...n.data,
+      inputs: n.data.inputs.filter((p) => p.id !== portId), outputs: n.data.outputs.filter((p) => p.id !== portId) } } as AnvilNode)));
+    window.setTimeout(() => updateInternals(id), 0);
+  };
+  const onEdgeData = (id: string, maxHops: number | null) =>
+    setEdges((es) => es.map((e) => (e.id === id ? { ...e, data: { ...e.data, maxHops } } : e)));
+
+  const focusOn = (nodeId: string | null, edgeId: string | null) => {
+    const target = nodeId ?? (edgeId ? edges.find((e) => e.id === edgeId)?.source : null);
+    if (!target) return;
+    const n = rf.getInternalNode(target);
+    if (!n) { say("สิ่งนี้อยู่ในกรุ๊ปที่ยุบไว้"); return; }
+    const { x, y } = n.internals.positionAbsolute;
+    rf.setCenter(x + (n.measured.width ?? 200) / 2, y + (n.measured.height ?? 100) / 2, { zoom: 1.1, duration: 400 });
+    setNodes((ns) => ns.map((m) => ({ ...m, selected: m.id === nodeId })));
+    setEdges((es) => es.map((e) => ({ ...e, selected: e.id === edgeId })));
+  };
+
+  // ---------- files ----------
+  const save = async () => {
+    try { const r = await api.save(name, flow); say(r.ok ? `บันทึก "${name}" แล้ว` : `บันทึก "${name}" แล้ว (ยังมีจุดผิดที่ต้องแก้)`); }
+    catch (e) { say(`บันทึกไม่สำเร็จ: ${(e as Error).message}`); }
+  };
+  const openList = async () => {
+    try { setSavedList(await api.list()); } catch (e) { say(`เปิดรายการไม่ได้: ${(e as Error).message}`); }
+  };
+  const openFlow = async (n: string) => {
+    try {
+      const f = await api.load(n);
+      const r = fromFlow(f);
+      setName(n); replaceAll(r.nodes, r.edges); setSavedList(null);
+      window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
+    } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
+  };
+  const loadFlowObject = (f: Flow, n: string) => {
+    if (f?.schema !== "anvil-flow/1") { say("ไฟล์นี้ไม่ใช่ผัง ANVIL"); return; }
+    const r = fromFlow(f); setName(n); replaceAll(r.nodes, r.edges);
+    window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
+  };
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(flow, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `${name || "flow"}.anvil.json`; a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const importJson = (file: File) => {
+    file.text().then((t) => loadFlowObject(JSON.parse(t), file.name.replace(/\.anvil\.json$|\.json$/i, ""))).catch(() => say("อ่านไฟล์ไม่ได้"));
+  };
+  const newFlow = () => {
+    if (!window.confirm("เริ่มผังใหม่? ผังที่ยังไม่บันทึกจะหายไป")) return;
+    setName("ผังใหม่"); replaceAll([], []);
+  };
+
+  const counts = useMemo(() => ({
+    boxes: nodes.filter((n) => n.type === "box").length,
+    groups: nodes.filter((n) => n.type === "group").length,
+    routes: Object.values(result?.routes ?? {}).reduce((a, r) => a + r.length, 0),
+  }), [nodes, result]);
+  const issues = result?.issues ?? [];
+  const errors = issues.filter((i) => i.level === "error").length;
+  const warnings = issues.filter((i) => i.level === "warning").length;
+  const label = (id: string) => result?.boxes[id]?.label ?? nodes.find((n) => n.id === id)?.data.label ?? id;
+  const portLabel = (key: string) => {
+    const [nid, pid] = key.split(":");
+    const n = nodes.find((m) => m.id === nid);
+    const p = n && [...n.data.inputs, ...n.data.outputs].find((q) => q.id === pid);
+    return `${label(nid)} · ${p?.name ?? pid}`;
+  };
+
+  return (
+    <EditorContext.Provider value={{ toggleCollapse, countInside }}>
+      <div className="app">
+        <header className="toolbar">
+          <div className="brand">ANVIL</div>
+          <input className="flow-name" value={name} onChange={(e) => setName(e.target.value)} title="ชื่อผัง" />
+          <div className="sep" />
+          <button onClick={addBox} title="ถ้าเลือกกรุ๊ปอยู่ จะเพิ่มเข้าไปในกรุ๊ปนั้น">+ กล่อง</button>
+          <button onClick={addGroup}>+ กรุ๊ปว่าง</button>
+          <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
+          <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
+          <div className="sep" />
+          <button onClick={newFlow}>ใหม่</button>
+          <button onClick={openList}>เปิด</button>
+          <button className="primary" onClick={save}>บันทึก</button>
+          <button onClick={exportJson}>ส่งออก JSON</button>
+          <button onClick={() => fileInput.current?.click()}>นำเข้า JSON</button>
+          <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
+          <div className="grow" />
+          <span className={`server ${server}`}>{server === "online" ? "Server ออนไลน์" : server === "offline" ? "Server ออฟไลน์" : "กำลังเชื่อม…"}</span>
+        </header>
+
+        <div className="main">
+          <div className="canvas">
+            <ReactFlow<AnvilNode, AnvilEdge>
+              nodes={displayNodes}
+              edges={displayEdges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onConnectEnd={onConnectEnd}
+              onNodesDelete={onNodesDelete}
+              isValidConnection={isValidConnection}
+              defaultEdgeOptions={{ markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } }}
+              deleteKeyCode={["Delete", "Backspace"]}
+              multiSelectionKeyCode={["Control", "Meta"]}
+              selectionKeyCode="Shift"
+              elevateNodesOnSelect={false}
+              connectionRadius={28}
+              fitView
+              fitViewOptions={{ padding: 0.15 }}
+              minZoom={0.05}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+              <MiniMap pannable zoomable nodeStrokeWidth={2} />
+              <Controls />
+            </ReactFlow>
+            {toast && <div className="toast">{toast}</div>}
+          </div>
+          <aside className="side">
+            <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
+              onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
+              onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
+              onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)} />
+          </aside>
+        </div>
+
+        <footer className="issues">
+          <div className="issues-head">
+            <b>ตรวจผัง</b>
+            <span>กล่อง {counts.boxes} · กรุ๊ป {counts.groups} · ท่อ {edges.length} · เส้นทางจริงหลังคลี่กรุ๊ป {counts.routes}</span>
+            <span className={errors ? "lv-error" : "lv-ok"}>{errors ? `ผิด ${errors}` : "ไม่มีจุดผิด"}</span>
+            {warnings > 0 && <span className="lv-warning">เตือน {warnings}</span>}
+            {result && <span className="muted">จุดเริ่ม: {result.entries.map(label).join(", ") || "—"} · ปลายทาง: {result.sinks.map(portLabel).join(", ") || "—"}</span>}
+          </div>
+          <div className="issues-list">
+            {server === "offline" && <div className="issue lv-error">ต่อ Server ไม่ได้ เปิด Server ก่อน (ดู README) ระหว่างนี้แก้ผังได้ตามปกติ</div>}
+            {issues.map((i, k) => (
+              <button key={k} className={`issue lv-${i.level}`} onClick={() => focusOn(i.node, i.edge)}>
+                <span className="lv">{i.level === "error" ? "ผิด" : i.level === "warning" ? "เตือน" : "ข้อมูล"}</span> {i.message}
+              </button>
+            ))}
+          </div>
+        </footer>
+
+        {savedList && (
+          <div className="modal-back" onClick={() => setSavedList(null)}>
+            <div className="modal" onClick={(e) => e.stopPropagation()}>
+              <h3>เปิดผังที่บันทึกไว้</h3>
+              {savedList.length === 0 && <div className="muted">ยังไม่มีผังที่บันทึก</div>}
+              {savedList.map((f) => (
+                <button key={f.name} className="list-item" onClick={() => openFlow(f.name)}>
+                  <b>{f.name}</b><span className="muted small">{new Date(f.updated_at).toLocaleString("th-TH")}</span>
+                </button>
+              ))}
+              <div className="row-btns">
+                <button onClick={() => { loadFlowObject(demoFlow(), "ตัวอย่าง"); setSavedList(null); }}>เปิดผังตัวอย่าง</button>
+                <button onClick={() => setSavedList(null)}>ปิด</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </EditorContext.Provider>
+  );
+}
+
+export default function App() {
+  return (
+    <ReactFlowProvider>
+      <Editor />
+    </ReactFlowProvider>
+  );
+}

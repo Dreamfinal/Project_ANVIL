@@ -1,0 +1,312 @@
+import type { Connection } from "@xyflow/react";
+import type {
+  AnvilEdge, AnvilNode, BoxData, BoxNode, Flow, FlowEdge, FlowNode, GroupData, GroupNode,
+} from "./types";
+
+// ---------- sizes ----------
+export const BOX_W = 210;
+export const BOX_HEAD = 46;
+export const ROW = 24;
+export const GROUP_HEAD = 38;
+export const GROUP_PAD = 30;
+export const COLLAPSED_W = 230;
+
+export function boxHeight(d: BoxData) {
+  return BOX_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 10;
+}
+export function groupPortsHeight(d: GroupData) {
+  return GROUP_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
+}
+
+// ---------- ids ----------
+export function uid(prefix: string) {
+  return `${prefix}_${Math.random().toString(36).slice(2, 8)}${Date.now().toString(36).slice(-3)}`;
+}
+
+// ---------- handles ----------
+// box:    in:<port> (target)                 out:<port> (source)
+// group:  gin:<port> outer target, gin:<port>:inner source
+//         gout:<port>:inner target, gout:<port> outer source
+export type HandleInfo = { kind: "in" | "out" | "gin" | "gout"; port: string; inner: boolean };
+
+export function parseHandle(h: string | null | undefined): HandleInfo | null {
+  if (!h) return null;
+  const parts = h.split(":");
+  if (parts.length < 2) return null;
+  const kind = parts[0] as HandleInfo["kind"];
+  if (!["in", "out", "gin", "gout"].includes(kind)) return null;
+  return { kind, port: parts[1], inner: parts[2] === "inner" };
+}
+
+export function sourceHandleFor(n: AnvilNode, port: string) {
+  if (n.type === "box") return `out:${port}`;
+  const isIn = n.data.inputs.some((p) => p.id === port);
+  return isIn ? `gin:${port}:inner` : `gout:${port}`;
+}
+export function targetHandleFor(n: AnvilNode, port: string) {
+  if (n.type === "box") return `in:${port}`;
+  const isIn = n.data.inputs.some((p) => p.id === port);
+  return isIn ? `gin:${port}` : `gout:${port}:inner`;
+}
+
+/** The container (group id, or null for the top level) in which a pipe end is drawn. */
+function scopeOf(n: AnvilNode, h: HandleInfo): string | null {
+  if (n.type === "box") return n.parentId ?? null;
+  return h.inner ? n.id : n.parentId ?? null;
+}
+
+export function connectionProblem(c: Connection | AnvilEdge, nodes: AnvilNode[], edges: AnvilEdge[]): string | null {
+  const s = nodes.find((n) => n.id === c.source);
+  const t = nodes.find((n) => n.id === c.target);
+  const sh = parseHandle(c.sourceHandle);
+  const th = parseHandle(c.targetHandle);
+  if (!s || !t || !sh || !th) return "ต่อไม่ได้";
+  const okSource = sh.kind === "out" || (sh.kind === "gin" && sh.inner) || (sh.kind === "gout" && !sh.inner);
+  const okTarget = th.kind === "in" || (th.kind === "gin" && !th.inner) || (th.kind === "gout" && th.inner);
+  if (!okSource || !okTarget) return "ต้องลากจากพอร์ตส่งไปพอร์ตรับ";
+  if (scopeOf(s, sh) !== scopeOf(t, th)) return "ท่อทะลุขอบกรุ๊ปไม่ได้ ให้ต่อผ่านพอร์ตขอบของกรุ๊ป";
+  if (s.id === t.id && s.type === "group" && sh.port === th.port) return "ต่อพอร์ตเดียวกันเข้าหาตัวเองไม่ได้";
+  const dup = edges.some((e) => e.source === c.source && e.target === c.target &&
+    e.sourceHandle === c.sourceHandle && e.targetHandle === c.targetHandle);
+  if (dup) return "มีท่อนี้อยู่แล้ว";
+  return null;
+}
+
+// ---------- ordering / hierarchy ----------
+export function depthOf(id: string, byId: Map<string, AnvilNode>): number {
+  let d = 0;
+  let cur = byId.get(id)?.parentId;
+  while (cur) {
+    d++;
+    cur = byId.get(cur)?.parentId;
+    if (d > 1000) break;
+  }
+  return d;
+}
+
+/** React Flow needs parents before children. */
+export function sortByDepth(nodes: AnvilNode[]): AnvilNode[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return [...nodes].sort((a, b) => depthOf(a.id, byId) - depthOf(b.id, byId));
+}
+
+export function descendants(id: string, nodes: AnvilNode[]): Set<string> {
+  const out = new Set<string>();
+  let frontier = [id];
+  while (frontier.length) {
+    const next: string[] = [];
+    for (const n of nodes) if (n.parentId && frontier.includes(n.parentId) && !out.has(n.id)) {
+      out.add(n.id);
+      next.push(n.id);
+    }
+    frontier = next;
+  }
+  return out;
+}
+
+export function nodeSize(n: AnvilNode): { w: number; h: number } {
+  if (n.type === "box") return { w: n.measured?.width ?? BOX_W, h: n.measured?.height ?? boxHeight(n.data) };
+  return { w: (n.width ?? n.measured?.width ?? 400) as number, h: (n.height ?? n.measured?.height ?? 260) as number };
+}
+
+/** Hide everything inside collapsed groups. */
+export function applyVisibility(nodes: AnvilNode[]): AnvilNode[] {
+  const hidden = new Set<string>();
+  for (const n of nodes) if (n.type === "group" && n.data.collapsed) descendants(n.id, nodes).forEach((d) => hidden.add(d));
+  return nodes.map((n) => (!!n.hidden === hidden.has(n.id) ? n : { ...n, hidden: hidden.has(n.id) }));
+}
+
+// ---------- factories ----------
+export function newBox(position: { x: number; y: number }, parentId?: string): BoxNode {
+  return {
+    id: uid("b"), type: "box", position, ...(parentId ? { parentId, extent: "parent" as const } : {}),
+    data: {
+      label: "กล่องใหม่",
+      inputs: [{ id: uid("p"), name: "รับ", required: true }],
+      outputs: [{ id: uid("p"), name: "ส่ง" }],
+      executor: { type: "passthrough" }, trigger: "each", concurrency: null, requires: [],
+    },
+  };
+}
+
+export function newGroup(position: { x: number; y: number }, parentId?: string, size = { w: 420, h: 260 }): GroupNode {
+  return {
+    id: uid("g"), type: "group", position, width: size.w, height: size.h,
+    ...(parentId ? { parentId, extent: "parent" as const } : {}),
+    data: { label: "กรุ๊ปใหม่", inputs: [{ id: uid("p"), name: "เข้า" }], outputs: [{ id: uid("p"), name: "ออก" }], collapsed: false },
+  };
+}
+
+// ---------- group / ungroup ----------
+function portName(n: AnvilNode | undefined, port: string) {
+  if (!n) return port;
+  const p = [...n.data.inputs, ...n.data.outputs].find((q) => q.id === port);
+  return p?.name ?? port;
+}
+
+export function groupSelection(nodes: AnvilNode[], edges: AnvilEdge[], ids: string[]):
+  { nodes: AnvilNode[]; edges: AnvilEdge[]; groupId: string } | { error: string } {
+  const sel = nodes.filter((n) => ids.includes(n.id));
+  if (sel.length === 0) return { error: "เลือกกล่องอย่างน้อยหนึ่งกล่องก่อน" };
+  const parent = sel[0].parentId ?? null;
+  if (sel.some((n) => (n.parentId ?? null) !== parent)) return { error: "กล่องที่เลือกต้องอยู่ชั้นเดียวกัน" };
+  const selSet = new Set(sel.map((n) => n.id));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of sel) {
+    const { w, h } = nodeSize(n);
+    minX = Math.min(minX, n.position.x); minY = Math.min(minY, n.position.y);
+    maxX = Math.max(maxX, n.position.x + w); maxY = Math.max(maxY, n.position.y + h);
+  }
+  const group = newGroup({ x: 0, y: 0 }, parent ?? undefined);
+  group.data = { ...group.data, label: "กรุ๊ปใหม่", inputs: [], outputs: [] };
+
+  // edges that cross the new border get routed through new boundary ports
+  const inMap = new Map<string, string>();   // outside source endpoint -> group input port
+  const outMap = new Map<string, string>();  // inside source endpoint -> group output port
+  const nextEdges: AnvilEdge[] = [];
+  for (const e of edges) {
+    const sIn = selSet.has(e.source), tIn = selSet.has(e.target);
+    if (sIn === tIn) { nextEdges.push(e); continue; }
+    const srcKey = `${e.source}|${e.sourceHandle}`;
+    if (!sIn && tIn) {
+      let pid = inMap.get(srcKey);
+      if (!pid) {
+        pid = uid("p");
+        inMap.set(srcKey, pid);
+        group.data.inputs.push({ id: pid, name: portName(byId.get(e.source), parseHandle(e.sourceHandle)?.port ?? "") });
+        nextEdges.push({ id: uid("e"), source: e.source, sourceHandle: e.sourceHandle, target: group.id, targetHandle: `gin:${pid}`, data: e.data });
+      }
+      nextEdges.push({ id: uid("e"), source: group.id, sourceHandle: `gin:${pid}:inner`, target: e.target, targetHandle: e.targetHandle });
+    } else {
+      let pid = outMap.get(srcKey);
+      if (!pid) {
+        pid = uid("p");
+        outMap.set(srcKey, pid);
+        group.data.outputs.push({ id: pid, name: portName(byId.get(e.source), parseHandle(e.sourceHandle)?.port ?? "") });
+        nextEdges.push({ id: uid("e"), source: e.source, sourceHandle: e.sourceHandle, target: group.id, targetHandle: `gout:${pid}:inner` });
+      }
+      nextEdges.push({ id: uid("e"), source: group.id, sourceHandle: `gout:${pid}`, target: e.target, targetHandle: e.targetHandle, data: e.data });
+    }
+  }
+  if (group.data.inputs.length === 0) group.data.inputs.push({ id: uid("p"), name: "เข้า" });
+  if (group.data.outputs.length === 0) group.data.outputs.push({ id: uid("p"), name: "ออก" });
+  // boxes sit below the band of boundary-port labels, with room on both sides for the inner handles
+  const band = groupPortsHeight(group.data) + 10;
+  const gx = minX - GROUP_PAD - 40, gy = minY - band;
+  group.position = { x: gx, y: gy };
+  group.width = maxX - minX + 2 * (GROUP_PAD + 40);
+  group.height = maxY - minY + band + GROUP_PAD;
+
+  const nextNodes = nodes.map((n) => selSet.has(n.id)
+    ? { ...n, parentId: group.id, extent: "parent" as const, selected: false,
+        position: { x: n.position.x - gx, y: n.position.y - gy } }
+    : n);
+  return { nodes: sortByDepth([...nextNodes, { ...group, selected: true }]), edges: nextEdges, groupId: group.id };
+}
+
+export function ungroup(nodes: AnvilNode[], edges: AnvilEdge[], gid: string): { nodes: AnvilNode[]; edges: AnvilEdge[] } {
+  const g = nodes.find((n) => n.id === gid);
+  if (!g || g.type !== "group") return { nodes, edges };
+  const parent = g.parentId;
+  const keep: AnvilEdge[] = [];
+  const intoPort = new Map<string, AnvilEdge[]>();   // port -> pipes arriving at the port
+  const outOfPort = new Map<string, AnvilEdge[]>();  // port -> pipes leaving the port
+  for (const e of edges) {
+    if (e.target === gid) {
+      const h = parseHandle(e.targetHandle)!;
+      intoPort.set(h.port, [...(intoPort.get(h.port) ?? []), e]);
+    } else if (e.source === gid) {
+      const h = parseHandle(e.sourceHandle)!;
+      outOfPort.set(h.port, [...(outOfPort.get(h.port) ?? []), e]);
+    } else keep.push(e);
+  }
+  // reconnect: everything that arrived at a port now goes straight to where the port led
+  // (a pass-through inside the group may chain several ports, so repeat until stable)
+  const pending = [...keep];
+  const queue: AnvilEdge[] = [];
+  for (const [port, ins] of intoPort) for (const a of ins) for (const b of outOfPort.get(port) ?? []) {
+    queue.push({ id: uid("e"), source: a.source, sourceHandle: a.sourceHandle, target: b.target, targetHandle: b.targetHandle,
+      data: a.data?.maxHops != null ? a.data : b.data });
+  }
+  let guard = 0;
+  while (queue.length && guard++ < 10000) {
+    const e = queue.shift()!;
+    if (e.target === gid) {
+      const h = parseHandle(e.targetHandle)!;
+      for (const b of outOfPort.get(h.port) ?? []) queue.push({ ...e, id: uid("e"), target: b.target, targetHandle: b.targetHandle });
+      continue;
+    }
+    if (e.source === gid) continue;
+    if (!pending.some((p) => p.source === e.source && p.target === e.target && p.sourceHandle === e.sourceHandle && p.targetHandle === e.targetHandle)) pending.push(e);
+  }
+  const nextNodes = nodes.filter((n) => n.id !== gid).map((n) => n.parentId === gid
+    ? { ...n, parentId: parent, extent: parent ? ("parent" as const) : undefined,
+        position: { x: n.position.x + g.position.x, y: n.position.y + g.position.y } }
+    : n);
+  return { nodes: sortByDepth(nextNodes as AnvilNode[]), edges: pending };
+}
+
+// ---------- file format ----------
+export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Flow {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const out: FlowNode[] = nodes.map((n) => {
+    const base = { id: n.id, parent: n.parentId ?? null, label: n.data.label, x: Math.round(n.position.x), y: Math.round(n.position.y),
+      inputs: n.data.inputs, outputs: n.data.outputs };
+    if (n.type === "box") {
+      const d = n.data;
+      return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires };
+    }
+    const size = n.data.collapsed && n.data.expanded ? n.data.expanded : nodeSize(n);
+    return { ...base, kind: "group", w: Math.round(size.w), h: Math.round(size.h), collapsed: n.data.collapsed };
+  });
+  const fe: FlowEdge[] = [];
+  for (const e of edges) {
+    const sh = parseHandle(e.sourceHandle), th = parseHandle(e.targetHandle);
+    if (!sh || !th || !byId.has(e.source) || !byId.has(e.target)) continue;
+    fe.push({ id: e.id, from: { node: e.source, port: sh.port }, to: { node: e.target, port: th.port },
+      ...(e.data?.maxHops ? { maxHops: e.data.maxHops } : {}) });
+  }
+  return { schema: "anvil-flow/1", name, nodes: out, edges: fe };
+}
+
+export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[] } {
+  const nodes: AnvilNode[] = flow.nodes.map((f) => {
+    const common = { id: f.id, position: { x: f.x, y: f.y }, ...(f.parent ? { parentId: f.parent, extent: "parent" as const } : {}) };
+    if (f.kind === "box") {
+      const n: BoxNode = { ...common, type: "box", data: {
+        label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [],
+        executor: f.executor ?? { type: "passthrough" }, trigger: f.trigger ?? "each",
+        concurrency: f.concurrency ?? null, requires: f.requires ?? [] } };
+      return n;
+    }
+    const data: GroupData = { label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [], collapsed: !!f.collapsed,
+      expanded: { w: f.w ?? 420, h: f.h ?? 260 } };
+    const g: GroupNode = { ...common, type: "group", data,
+      width: data.collapsed ? COLLAPSED_W : f.w ?? 420, height: data.collapsed ? groupPortsHeight(data) : f.h ?? 260 };
+    return g;
+  });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const edges: AnvilEdge[] = [];
+  for (const e of flow.edges) {
+    const s = byId.get(e.from.node), t = byId.get(e.to.node);
+    if (!s || !t) continue;
+    edges.push({ id: e.id, source: s.id, target: t.id, sourceHandle: sourceHandleFor(s, e.from.port),
+      targetHandle: targetHandleFor(t, e.to.port), data: { maxHops: e.maxHops ?? null } });
+  }
+  return { nodes: applyVisibility(sortByDepth(nodes)), edges };
+}
+
+export function removePortEdges(edges: AnvilEdge[], nodeId: string, portId: string) {
+  return edges.filter((e) => !((e.source === nodeId && parseHandle(e.sourceHandle)?.port === portId) ||
+    (e.target === nodeId && parseHandle(e.targetHandle)?.port === portId)));
+}
+
+export function describeEnd(nodes: AnvilNode[], nodeId: string, handle: string | null | undefined) {
+  const n = nodes.find((m) => m.id === nodeId);
+  const h = parseHandle(handle);
+  if (!n || !h) return "?";
+  const name = portName(n, h.port);
+  return `${n.data.label} · ${name}`;
+}

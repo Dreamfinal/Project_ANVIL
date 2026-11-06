@@ -1,0 +1,349 @@
+"""Flatten an ANVIL flow (boxes + nested groups + pipes) into box-to-box routes.
+
+Groups only exist for layout and naming. At publish time every pipe that enters or
+leaves a group through a boundary port is followed until it reaches a real box port,
+so the runtime only ever sees "box output port -> box input port" routes.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from typing import Any
+
+SCHEMA = "anvil-flow/1"
+EXECUTOR_TYPES = {"passthrough", "script", "llm-cli"}
+TRIGGERS = {"each", "join"}
+DEFAULT_MAX_HOPS = 10
+
+
+class Issues:
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+
+    def add(self, level: str, code: str, message: str, node: str | None = None, edge: str | None = None) -> None:
+        self.items.append({"level": level, "code": code, "message": message, "node": node, "edge": edge})
+
+    @property
+    def has_error(self) -> bool:
+        return any(i["level"] == "error" for i in self.items)
+
+
+def _key(node: str, port: str) -> str:
+    return f"{node}:{port}"
+
+
+def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
+    issues = Issues()
+    empty = {"boxes": {}, "routes": {}, "entries": [], "sinks": [], "issues": issues.items, "ok": False}
+
+    if not isinstance(flow, dict):
+        issues.add("error", "NOT_OBJECT", "ไฟล์ผังต้องเป็น JSON object")
+        return empty
+    if flow.get("schema") != SCHEMA:
+        issues.add("error", "SCHEMA", f"schema ต้องเป็น {SCHEMA}")
+        return empty
+
+    raw_nodes = flow.get("nodes") or []
+    raw_edges = flow.get("edges") or []
+    if not isinstance(raw_nodes, list) or not isinstance(raw_edges, list):
+        issues.add("error", "SHAPE", "nodes และ edges ต้องเป็นรายการ")
+        return empty
+
+    # ---- nodes -------------------------------------------------------------
+    nodes: dict[str, dict[str, Any]] = {}
+    for n in raw_nodes:
+        nid = n.get("id") if isinstance(n, dict) else None
+        if not isinstance(nid, str) or not nid:
+            issues.add("error", "NODE_ID", "มีโหนดที่ไม่มี id")
+            continue
+        if nid in nodes:
+            issues.add("error", "NODE_DUP", f"id โหนดซ้ำ: {nid}", node=nid)
+            continue
+        kind = n.get("kind")
+        if kind not in ("box", "group"):
+            issues.add("error", "NODE_KIND", f"โหนด {nid} ต้องเป็น box หรือ group", node=nid)
+            continue
+        ports: dict[str, dict[str, dict[str, Any]]] = {"in": {}, "out": {}}
+        for side, field in (("in", "inputs"), ("out", "outputs")):
+            for p in n.get(field) or []:
+                pid = p.get("id") if isinstance(p, dict) else None
+                if not isinstance(pid, str) or not pid:
+                    issues.add("error", "PORT_ID", f"โหนด {nid} มีพอร์ตที่ไม่มี id", node=nid)
+                    continue
+                if pid in ports["in"] or pid in ports["out"]:
+                    issues.add("error", "PORT_DUP", f"โหนด {nid} มี id พอร์ตซ้ำ: {pid}", node=nid)
+                    continue
+                ports[side][pid] = p
+        nodes[nid] = {"raw": n, "kind": kind, "parent": n.get("parent"), "ports": ports,
+                      "label": n.get("label") or nid}
+
+    # parents must be groups and must not form a cycle
+    for nid, n in nodes.items():
+        parent = n["parent"]
+        if parent is None:
+            continue
+        if parent not in nodes:
+            issues.add("error", "PARENT_MISSING", f"โหนด {n['label']} อ้างกรุ๊ปแม่ที่ไม่มี: {parent}", node=nid)
+            n["parent"] = None
+        elif nodes[parent]["kind"] != "group":
+            issues.add("error", "PARENT_NOT_GROUP", f"โหนด {n['label']} อยู่ในโหนดที่ไม่ใช่กรุ๊ป", node=nid)
+            n["parent"] = None
+    for nid in nodes:
+        seen = {nid}
+        cur = nodes[nid]["parent"]
+        while cur is not None:
+            if cur in seen:
+                issues.add("error", "PARENT_CYCLE", f"กรุ๊ปซ้อนวนกัน ที่ {nodes[nid]['label']}", node=nid)
+                nodes[nid]["parent"] = None
+                break
+            seen.add(cur)
+            cur = nodes[cur]["parent"]
+
+    def path_of(nid: str) -> list[str]:
+        out = []
+        cur = nodes[nid]["parent"]
+        while cur is not None:
+            out.append(nodes[cur]["label"])
+            cur = nodes[cur]["parent"]
+        return list(reversed(out))
+
+    # ---- box settings ------------------------------------------------------
+    boxes: dict[str, dict[str, Any]] = {}
+    for nid, n in nodes.items():
+        if n["kind"] != "box":
+            continue
+        raw = n["raw"]
+        executor = raw.get("executor") or {"type": "passthrough"}
+        if executor.get("type") not in EXECUTOR_TYPES:
+            issues.add("error", "EXECUTOR", f"กล่อง {n['label']} ใช้ตัวทำงานที่ไม่รู้จัก: {executor.get('type')}", node=nid)
+        trigger = raw.get("trigger") or "each"
+        if trigger not in TRIGGERS:
+            issues.add("error", "TRIGGER", f"กล่อง {n['label']} ตั้งโหมดรับงานผิด: {trigger}", node=nid)
+        conc = raw.get("concurrency")
+        if conc is not None and (not isinstance(conc, int) or conc < 1):
+            issues.add("error", "CONCURRENCY", f"กล่อง {n['label']} ตั้งงานพร้อมกันต้องเป็นจำนวนเต็มตั้งแต่ 1", node=nid)
+        boxes[nid] = {
+            "label": n["label"],
+            "path": path_of(nid),
+            "inputs": [{"id": pid, "name": p.get("name") or pid, "required": bool(p.get("required", True))}
+                       for pid, p in n["ports"]["in"].items()],
+            "outputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["out"].items()],
+            "executor": executor,
+            "trigger": trigger,
+            "concurrency": conc,
+            "requires": list(raw.get("requires") or []),
+        }
+
+    # ---- edges -------------------------------------------------------------
+    # scope of an endpoint: the container (group id or None) in which the pipe is drawn
+    def endpoint(ref: Any, role: str, eid: str):
+        if not isinstance(ref, dict):
+            issues.add("error", "EDGE_REF", f"ท่อ {eid} อ้างปลายไม่ถูกต้อง", edge=eid)
+            return None
+        nid, pid = ref.get("node"), ref.get("port")
+        if nid not in nodes:
+            issues.add("error", "EDGE_NODE", f"ท่อ {eid} อ้างโหนดที่ไม่มี: {nid}", edge=eid)
+            return None
+        n = nodes[nid]
+        side = "in" if pid in n["ports"]["in"] else "out" if pid in n["ports"]["out"] else None
+        if side is None:
+            issues.add("error", "EDGE_PORT", f"ท่อ {eid} อ้างพอร์ตที่ไม่มีใน {n['label']}: {pid}", edge=eid, node=nid)
+            return None
+        if n["kind"] == "box":
+            if role == "from" and side != "out":
+                issues.add("error", "EDGE_DIRECTION", f"ท่อ {eid} ต้องออกจากพอร์ตส่งของ {n['label']}", edge=eid, node=nid)
+                return None
+            if role == "to" and side != "in":
+                issues.add("error", "EDGE_DIRECTION", f"ท่อ {eid} ต้องเข้าพอร์ตรับของ {n['label']}", edge=eid, node=nid)
+                return None
+            scope = n["parent"]
+        else:
+            # group input: outer side when used as "to", inner side when used as "from"
+            # group output: inner side when used as "to", outer side when used as "from"
+            inner = (side == "in" and role == "from") or (side == "out" and role == "to")
+            scope = nid if inner else n["parent"]
+        return nid, pid, side, scope
+
+    out_edges: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    incoming_box_ports: set[str] = set()
+    edge_ids: set[str] = set()
+    for e in raw_edges:
+        eid = e.get("id") if isinstance(e, dict) else None
+        if not isinstance(eid, str) or not eid:
+            issues.add("error", "EDGE_ID", "มีท่อที่ไม่มี id")
+            continue
+        if eid in edge_ids:
+            issues.add("error", "EDGE_DUP", f"id ท่อซ้ำ: {eid}", edge=eid)
+            continue
+        edge_ids.add(eid)
+        a = endpoint(e.get("from"), "from", eid)
+        b = endpoint(e.get("to"), "to", eid)
+        if a is None or b is None:
+            continue
+        if a[3] != b[3]:
+            issues.add("error", "EDGE_SCOPE",
+                       f"ท่อ {eid} ทะลุขอบกรุ๊ป ต้องต่อผ่านพอร์ตขอบของกรุ๊ป", edge=eid)
+            continue
+        hops = e.get("maxHops")
+        if hops is not None and (not isinstance(hops, int) or hops < 1):
+            issues.add("error", "EDGE_HOPS", f"ท่อ {eid} ตั้งเพดานรอบต้องเป็นจำนวนเต็มตั้งแต่ 1", edge=eid)
+            hops = None
+        out_edges[_key(a[0], a[1])].append({"id": eid, "to": (b[0], b[1]), "maxHops": hops})
+
+    # ---- resolve routes through group ports --------------------------------
+    routes: dict[str, list[dict[str, Any]]] = {}
+    sinks: list[str] = []
+    reported_dead: set[str] = set()
+
+    def walk(start_key: str):
+        found: dict[str, dict[str, Any]] = {}
+        # stack entries: (endpoint key, via edges, hop limit, group ports seen)
+        stack = [(start_key, [], None, frozenset())]
+        while stack:
+            key, via, hops, seen = stack.pop()
+            for edge in out_edges.get(key, []):
+                tn, tp = edge["to"]
+                limit = hops
+                if edge["maxHops"] is not None:
+                    limit = edge["maxHops"] if limit is None else min(limit, edge["maxHops"])
+                path = via + [edge["id"]]
+                if nodes[tn]["kind"] == "box":
+                    tk = _key(tn, tp)
+                    if tk in found:
+                        issues.add("info", "ROUTE_DUP",
+                                   f"มีสองทางไปถึง {nodes[tn]['label']} จากพอร์ตเดียวกัน ระบบส่งครั้งเดียว",
+                                   edge=edge["id"])
+                        continue
+                    found[tk] = {"box": tn, "port": tp, "via": path, "maxHops": limit}
+                    incoming_box_ports.add(tk)
+                    continue
+                gk = _key(tn, tp)
+                if gk in seen:
+                    issues.add("error", "GROUP_LOOP",
+                               f"ท่อวนรอบพอร์ตกรุ๊ป {nodes[tn]['label']} โดยไม่ผ่านกล่องใดเลย", edge=edge["id"], node=tn)
+                    continue
+                if not out_edges.get(gk):
+                    if gk not in reported_dead:
+                        reported_dead.add(gk)
+                        port = nodes[tn]["ports"]["in"].get(tp) or nodes[tn]["ports"]["out"].get(tp) or {}
+                        issues.add("warning", "DEAD_END",
+                                   f"ท่อตันที่พอร์ต '{port.get('name') or tp}' ของกรุ๊ป {nodes[tn]['label']} ของที่ไหลมาจะหายไป",
+                                   node=tn, edge=edge["id"])
+                    continue
+                stack.append((gk, path, limit, seen | {gk}))
+        return list(found.values())
+
+    for bid, box in boxes.items():
+        for p in box["outputs"]:
+            k = _key(bid, p["id"])
+            r = walk(k)
+            if r:
+                routes[k] = sorted(r, key=lambda x: (x["box"], x["port"]))
+            elif not out_edges.get(k):
+                sinks.append(k)
+
+    # ---- entries, unused ports, join readiness ------------------------------
+    entries = [bid for bid, b in boxes.items()
+               if not any(_key(bid, p["id"]) in incoming_box_ports for p in b["inputs"])]
+    for bid, b in boxes.items():
+        if bid in entries or b["trigger"] != "join":
+            continue
+        for p in b["inputs"]:
+            if p["required"] and _key(bid, p["id"]) not in incoming_box_ports:
+                issues.add("warning", "JOIN_NEVER",
+                           f"กล่อง {b['label']} รอครบทุกพอร์ต แต่พอร์ต '{p['name']}' ไม่มีท่อเข้า จึงจะไม่ทำงานเลย", node=bid)
+    used_group_ports = set()
+    for k, lst in out_edges.items():
+        used_group_ports.add(k)
+        for e in lst:
+            used_group_ports.add(_key(*e["to"]))
+    for nid, n in nodes.items():
+        if n["kind"] != "group":
+            continue
+        if not any(m["parent"] == nid for m in nodes.values()):
+            issues.add("info", "GROUP_EMPTY", f"กรุ๊ป {n['label']} ยังไม่มีกล่องข้างใน", node=nid)
+        for side in ("in", "out"):
+            for pid, p in n["ports"][side].items():
+                if _key(nid, pid) not in used_group_ports:
+                    issues.add("info", "PORT_UNUSED", f"พอร์ต '{p.get('name') or pid}' ของกรุ๊ป {n['label']} ยังไม่ได้ต่อ", node=nid)
+
+    # ---- loops between boxes ------------------------------------------------
+    graph: dict[str, set[str]] = defaultdict(set)
+    limited: dict[tuple[str, str], bool] = {}
+    for k, lst in routes.items():
+        src = k.split(":", 1)[0]
+        for r in lst:
+            graph[src].add(r["box"])
+            limited[(src, r["box"])] = limited.get((src, r["box"]), False) or r["maxHops"] is not None
+    for comp in _strongly_connected(list(boxes), graph):
+        cyc = len(comp) > 1 or (comp[0] in graph.get(comp[0], set()))
+        if not cyc:
+            continue
+        cset = set(comp)
+        names = ", ".join(sorted(boxes[c]["label"] for c in comp))
+        has_limit = any(limited.get((a, b)) for a in comp for b in graph.get(a, ()) if b in cset)
+        if has_limit:
+            issues.add("info", "LOOP", f"มีวงวนระหว่าง {names} (มีเพดานรอบแล้ว)", node=comp[0])
+        else:
+            issues.add("warning", "LOOP_NO_LIMIT",
+                       f"มีวงวนระหว่าง {names} แต่ยังไม่ตั้งเพดานรอบ ระบบจะใช้ค่าเริ่มต้น {DEFAULT_MAX_HOPS} รอบ",
+                       node=comp[0])
+
+    if not boxes:
+        issues.add("warning", "NO_BOX", "ผังยังไม่มีกล่อง")
+
+    return {
+        "boxes": boxes,
+        "routes": routes,
+        "entries": sorted(entries),
+        "sinks": sorted(sinks),
+        "issues": issues.items,
+        "ok": not issues.has_error,
+    }
+
+
+def _strongly_connected(vertices: list[str], graph: dict[str, set[str]]) -> list[list[str]]:
+    """Tarjan's algorithm, iterative so very large flows do not hit the recursion limit."""
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    on_stack: set[str] = set()
+    stack: list[str] = []
+    result: list[list[str]] = []
+    counter = 0
+    for root in vertices:
+        if root in index:
+            continue
+        work = [(root, iter(sorted(graph.get(root, ()))))]
+        index[root] = low[root] = counter
+        counter += 1
+        stack.append(root)
+        on_stack.add(root)
+        while work:
+            v, it = work[-1]
+            advanced = False
+            for w in it:
+                if w not in index:
+                    index[w] = low[w] = counter
+                    counter += 1
+                    stack.append(w)
+                    on_stack.add(w)
+                    work.append((w, iter(sorted(graph.get(w, ())))))
+                    advanced = True
+                    break
+                if w in on_stack:
+                    low[v] = min(low[v], index[w])
+            if advanced:
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[v])
+            if low[v] == index[v]:
+                comp = []
+                while True:
+                    w = stack.pop()
+                    on_stack.discard(w)
+                    comp.append(w)
+                    if w == v:
+                        break
+                result.append(comp)
+    return result
