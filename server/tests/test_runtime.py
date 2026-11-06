@@ -474,6 +474,45 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("in/บทความ/01-w/", files, "pieces are grouped by the AND leg name, then by the box they came from")
         self.assertIn("in/รูป/02-p/", files)
 
+    def test_g15_and_all_waits_for_a_loop_back_to_finish(self):
+        """Writer ⇄ referee loops (referee always sends it back, at most 3 laps) upstream of an AND (every piece).
+        The AND must wait until the loop has died out, then release what it has — never hang."""
+        t = "g15"
+        f = flow([box("S", requires=[t]),
+                  box("W", ins=("in", "fix"), outs=("draft",), requires=[t], executor={"type": "passthrough", "port": "draft", "delay": 0.3},
+                      **{"inputs": [{"id": "in", "name": "in", "required": True}, {"id": "fix", "name": "fix", "required": False}]}),
+                  box("R", outs=("pass", "fail"), requires=[t], executor={"type": "passthrough", "port": "fail", "delay": 0.3}),
+                  box("img", requires=[t]),
+                  gate("all15", "and", ["text", "pic"], ["out"], mode="all"), box("asm", requires=[t])],
+                 [edge("S", "out", "W", "in"), edge("W", "draft", "R", "in"), edge("R", "fail", "W", "fix", maxHops=3),
+                  edge("R", "pass", "all15", "text"), edge("S", "out", "img", "in"), edge("img", "out", "all15", "pic"),
+                  edge("all15", "out", "asm", "in")])
+        self.workers(1, [t], slots=3)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": 1}}])
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["state"], "finished", "the AND did not hang")
+        self.assertEqual((st["boxes"]["W"]["DONE"], st["boxes"]["R"]["DONE"], st["dropped"]), (4, 4, 1))
+        asm = list(self.db.jobs.find({"run_id": run, "box": "asm"}))
+        self.assertEqual(len(asm), 1)
+        self.assertEqual(len(asm[0]["inputs"]["in"]), 1, "only the picture: the text never passed the referee")
+        last_loop = max(j["finished_at"] for j in self.db.jobs.find({"run_id": run, "box": {"$in": ["W", "R"]}}))
+        self.assertGreaterEqual(asm[0]["created_at"], last_loop, "released only after the loop finished")
+
+    def test_g16_and_all_with_loop_that_passes(self):
+        t = "g16"
+        f = flow([box("S", requires=[t]),
+                  box("W", ins=("in", "fix"), outs=("draft",), requires=[t], executor={"type": "passthrough", "port": "draft"},
+                      **{"inputs": [{"id": "in", "name": "in", "required": True}, {"id": "fix", "name": "fix", "required": False}]}),
+                  box("R", outs=("pass", "fail"), requires=[t], executor={"type": "passthrough", "port": "pass", "delay": 0.5}),
+                  box("img", requires=[t]), gate("all16", "and", ["text", "pic"], ["out"], mode="all"), box("asm", requires=[t])],
+                 [edge("S", "out", "W", "in"), edge("W", "draft", "R", "in"), edge("R", "fail", "W", "fix", maxHops=3),
+                  edge("R", "pass", "all16", "text"), edge("S", "out", "img", "in"), edge("img", "out", "all16", "pic"),
+                  edge("all16", "out", "asm", "in")])
+        self.workers(1, [t], slots=3)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        self.wait(run, timeout=60)
+        self.assertEqual(self.job_sizes(run, "asm"), [2, 2, 2], "text + picture for each story")
+
     def test_g13_buffer_can_collect_across_runs(self):
         t = "g13"
         f = flow([box("S", requires=[t]), gate("buf13", "buffer", ["in", "release"], ["out"], size=3, scope="flow"),

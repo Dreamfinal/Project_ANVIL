@@ -6,16 +6,17 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BoxNode from "./BoxNode";
-import GateNode, { GateSymbol } from "./GateNode";
+import GateNode from "./GateNode";
 import GroupNode from "./GroupNode";
 import Inspector from "./Inspector";
+import Palette from "./Palette";
 import RunDialog, { type PortInput } from "./RunDialog";
 import RunPanel from "./RunPanel";
 import { api, type RunInput, type RunStatus, type WorkersState } from "./api";
 import { EditorContext, sumCounts, type LiveView } from "./context";
 import { demoFlow } from "./demo";
 import {
-  COLLAPSED_W, GATE_INFO, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
+  COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
   groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GateData, GroupData } from "./types";
@@ -63,7 +64,6 @@ function Editor() {
   const [workers, setWorkers] = useState<WorkersState | null>(null);
   const [valves, setValves] = useState<Record<string, boolean>>({});
   const [schedule, setScheduleState] = useState<{ active: boolean; next: Record<string, string> } | null>(null);
-  const [gateMenu, setGateMenu] = useState(false);
   const lastProblem = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const rf = useReactFlow<AnvilNode, AnvilEdge>();
@@ -259,11 +259,45 @@ function Editor() {
     } catch (e) { say(`ตั้งเวลาไม่ได้: ${(e as Error).message}`); }
   };
   const addGate = (kind: string) => {
-    setGateMenu(false);
     const { parentId, position } = placeFor();
     const g = { ...newGate(kind, position, parentId), selected: true };
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), g], edges);
   };
+
+  // ---------- parts shelf (drag onto the canvas, or into a group) ----------
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const overCanvas = useCallback((x: number, y: number) => {
+    const r = canvasRef.current?.getBoundingClientRect();
+    return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }, []);
+  const clickPart = useCallback((kind: string) => {
+    if (kind === "box") addBox(); else if (kind === "group") addGroup(); else addGate(kind);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, edges]);
+  const dropPart = useCallback((kind: string, clientX: number, clientY: number) => {
+    const p = rf.screenToFlowPosition({ x: clientX, y: clientY });
+    // the deepest open group under the pointer becomes the parent
+    let parent: AnvilNode | null = null;
+    let parentDepth = -1;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    for (const g of nodes) {
+      if (g.type !== "group" || g.hidden || g.data.collapsed) continue;
+      const abs = rf.getInternalNode(g.id)?.internals.positionAbsolute;
+      if (!abs) continue;
+      const { w, h } = nodeSize(g);
+      if (p.x >= abs.x && p.x <= abs.x + w && p.y >= abs.y + GROUP_HEAD && p.y <= abs.y + h) {
+        const d = depthOf(g.id, byId);
+        if (d > parentDepth) { parent = g; parentDepth = d; }
+      }
+    }
+    const base = parent ? rf.getInternalNode(parent.id)!.internals.positionAbsolute : { x: 0, y: 0 };
+    const at = { x: p.x - base.x - 60, y: p.y - base.y - 20 };
+    const pid = parent?.id;
+    const made = kind === "box" ? newBox(at, pid) : kind === "group" ? newGroup(at, pid) : newGate(kind, at, pid);
+    replaceAll([...nodes.map((n) => ({ ...n, selected: false })), { ...made, selected: true } as AnvilNode], edges);
+    if (parent) say(`วาง${kind === "box" ? "กล่อง" : kind === "group" ? "กรุ๊ป" : "เกต"}ลงในกรุ๊ป "${parent.data.label}" แล้ว`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, edges, rf]);
 
   // ---------- helpers ----------
   const replaceAll = useCallback((ns: AnvilNode[], es: AnvilEdge[]) => {
@@ -459,20 +493,6 @@ function Editor() {
           <div className="brand">ANVIL</div>
           <input className="flow-name" value={name} onChange={(e) => setName(e.target.value)} title="ชื่อผัง" />
           <div className="sep" />
-          <button onClick={addBox} title="ถ้าเลือกกรุ๊ปอยู่ จะเพิ่มเข้าไปในกรุ๊ปนั้น">+ กล่อง</button>
-          <div className="menu-wrap">
-            <button onClick={() => setGateMenu((v) => !v)} title="เกตควบคุมการไหล (ทำงานบน Server ไม่ใช้ AI)">+ เกต ▾</button>
-            {gateMenu && (
-              <div className="menu" onMouseLeave={() => setGateMenu(false)}>
-                {Object.entries(GATE_INFO).map(([k, info]) => (
-                  <button key={k} className="menu-item" onClick={() => addGate(k)} title={info.hint}>
-                    <GateSymbol kind={k} size={26} /><span><b>{info.name}</b><br /><span className="muted small">{info.hint}</span></span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <button onClick={addGroup}>+ กรุ๊ปว่าง</button>
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <div className="sep" />
@@ -496,7 +516,8 @@ function Editor() {
         </header>
 
         <div className="main">
-          <div className="canvas">
+          <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas} />
+          <div className="canvas" ref={canvasRef}>
             <ReactFlow<AnvilNode, AnvilEdge>
               nodes={displayNodes}
               edges={displayEdges}

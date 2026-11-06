@@ -56,7 +56,20 @@ select + textarea, select + select { margin-top: 6px; }
 .server.online { background: #e3f3e8; color: var(--ok); }
 .server.offline { background: var(--error-soft); color: var(--error); }
 
-.main { display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
+.main { display: grid; grid-template-columns: 172px 1fr 320px; min-height: 0; }
+.palette { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 8px 8px 20px; user-select: none; }
+.palette-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 4px 4px; letter-spacing: 0.04em; }
+.palette-tip { margin: 0 4px 6px; }
+.part { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: grab; border: 1px solid transparent;
+  touch-action: none; font-size: 13px; }
+.part:hover { background: #f3f2ee; border-color: var(--line); }
+.part:active { cursor: grabbing; }
+.part-icon { display: flex; width: 30px; justify-content: center; color: #6b6a64; }
+.part-gate .part-icon { color: #b07812; }
+.part-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drag-ghost { position: fixed; z-index: 200; pointer-events: none; background: #1d1d1b; color: #fff; font-size: 12px;
+  padding: 4px 10px; border-radius: 6px; opacity: 0.85; }
+.drag-ghost.ok { background: var(--accent); }
 .canvas { position: relative; min-height: 0; }
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; }
 
