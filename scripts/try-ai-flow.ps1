@@ -6,7 +6,9 @@ $env:PYTHONIOENCODING = "utf-8"
 $py = "server\.venv\Scripts\python.exe"
 $tok = (Get-Content data\join_token.txt -Raw).Trim()
 $work = "data\ai-work"
-New-Item -ItemType Directory -Force $work | Out-Null
+New-Item -ItemType Directory -Force $work, "data\flows" | Out-Null
+# the sample flow ships in examples\ (data\ is not in Git); copy it in on a fresh machine
+if (-not (Test-Path "data\flows\AI ทดลอง.json")) { Copy-Item "examples\AI ทดลอง.json" "data\flows\AI ทดลอง.json" }
 
 $worker = Start-Process -FilePath $py -PassThru -WindowStyle Hidden `
   -ArgumentList @("server\run_worker.py", "--name", "ai-test", "--join-token", $tok, "--slots", "2",

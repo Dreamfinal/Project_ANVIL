@@ -1,0 +1,34 @@
+{
+  "schema": "anvil-flow/1",
+  "name": "AI ทดลอง",
+  "nodes": [
+    {
+      "id": "sum", "kind": "box", "parent": null, "label": "สรุปข่าว", "x": 0, "y": 80,
+      "inputs": [{ "id": "in", "name": "ข่าว", "required": true }],
+      "outputs": [{ "id": "out", "name": "สรุป" }],
+      "executor": { "type": "llm-cli", "provider": "codex", "effort": "low",
+        "prompt": "อ่านข่าวแต่ละไฟล์ในพอร์ต ข่าว แล้วเขียนสรุปภาษาไทยไม่เกิน 3 บรรทัด ข่าวหนึ่งเรื่องต่อหนึ่งไฟล์ .md ลงพอร์ต สรุป ใช้เฉพาะข้อเท็จจริงในข่าว ห้ามเติมข้อมูลเอง" },
+      "trigger": "each", "concurrency": null, "requires": []
+    },
+    {
+      "id": "tr", "kind": "box", "parent": null, "label": "แปลอังกฤษ", "x": 320, "y": 80,
+      "inputs": [{ "id": "in", "name": "สรุป", "required": true }],
+      "outputs": [{ "id": "out", "name": "ฉบับอังกฤษ" }],
+      "executor": { "type": "llm-cli", "provider": "codex", "effort": "low",
+        "prompt": "แปลไฟล์สรุปในพอร์ต สรุป เป็นภาษาอังกฤษแบบข่าว รักษาตัวเลขและชื่อเฉพาะให้ตรง เขียนหนึ่งไฟล์ .md ต่อหนึ่งสรุป ลงพอร์ต ฉบับอังกฤษ" },
+      "trigger": "each", "concurrency": null, "requires": []
+    },
+    {
+      "id": "chk", "kind": "box", "parent": null, "label": "ตรวจคำแปล", "x": 640, "y": 80,
+      "inputs": [{ "id": "in", "name": "ฉบับอังกฤษ", "required": true }],
+      "outputs": [{ "id": "pass", "name": "ผ่าน" }, { "id": "fail", "name": "ไม่ผ่าน" }],
+      "executor": { "type": "llm-cli", "provider": "codex", "effort": "low",
+        "prompt": "ตรวจไฟล์ในพอร์ต ฉบับอังกฤษ: ต้องเป็นภาษาอังกฤษทั้งหมด ไม่มีตัวอักษรไทย และยาวไม่เกิน 4 ประโยค ถ้าผ่านให้คัดลอกเนื้อหาเดิมลงไฟล์ในพอร์ต ผ่าน ถ้าไม่ผ่านให้เขียนเหตุผลลงไฟล์ในพอร์ต ไม่ผ่าน เลือกพอร์ตใดพอร์ตหนึ่งเท่านั้นต่อหนึ่งไฟล์" },
+      "trigger": "each", "concurrency": null, "requires": []
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": { "node": "sum", "port": "out" }, "to": { "node": "tr", "port": "in" } },
+    { "id": "e2", "from": { "node": "tr", "port": "out" }, "to": { "node": "chk", "port": "in" } }
+  ]
+}
