@@ -1,7 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
-import { GATE_HEAD, GATE_INFO, GATE_W, ROW, gateKey } from "./model";
+import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey } from "./model";
 import type { GateData, GateNode as GateNodeType } from "./types";
 
 /** Logic-gate style symbols, drawn with the current text colour. */
@@ -13,6 +13,8 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     and_all: <><path {...p} d="M5 4 H18 A11 11 0 0 1 18 26 H5 Z" /><text x="15" y="19" fontSize="10" textAnchor="middle" fill="currentColor">∀</text></>,
     xor: <><path {...p} d="M8 4 Q22 4 32 15 Q22 26 8 26 Q15 15 8 4 Z" /><path {...p} d="M3 4 Q10 15 3 26" /></>,
     timeout: <><circle {...p} cx="17" cy="15" r="11" /><path {...p} d="M17 8 V15 L22 18" /><path {...p} d="M3 3 L31 27" /></>,
+    not: <><path {...p} d="M4 4 L24 15 L4 26 Z" /><circle {...p} cx="28" cy="15" r="3.5" /></>,
+    delay: <><path {...p} d="M9 3 H25 M9 27 H25 M11 3 C11 11 23 11 23 15 C23 19 11 19 11 27 M23 3 C23 11 11 11 11 15 C11 19 23 19 23 27" /></>,
     buffer: <><rect {...p} x="7" y="3" width="20" height="24" rx="3" /><path {...p} d="M7 19 H27 M7 14 H27" opacity="0.6" /></>,
     filter: <path {...p} d="M4 5 H30 L20 16 V25 L14 27 V16 Z" />,
     valve: <><path {...p} d="M4 8 L17 15 L4 22 Z M30 8 L17 15 L30 22 Z" /><path {...p} d="M17 15 V5 M12 5 H22" /></>,
@@ -27,8 +29,12 @@ function summary(d: GateData): string {
     case "buffer": return `ครบ ${c.size ?? "?"} ชิ้น${c.scope === "flow" ? " · ข้ามรอบ" : ""}`;
     case "timeout": return `รอ ${Math.round((c.seconds ?? 0) / 60)} นาที`;
     case "filter": return c.op === "exists" ? `มีค่า ${c.field}` : `${c.field} ${c.op === "contains" ? "มีคำ" : c.op} ${c.value ?? ""}`;
-    case "clock": return c.every_minutes ? `ทุก ${c.every_minutes} นาที` : `ทุกวัน ${c.daily}`;
+    case "clock": return c.every_minutes
+      ? `ทุก ${c.every_minutes} นาที${c.days?.length && c.days.length < 7 ? ` · ${daysText(c.days)}` : ""}`
+      : `${daysText(c.days)} ${c.daily}`;
     case "and": return c.mode === "all" ? "ครบทุกชิ้น" : "ขาละ 1 ชิ้น";
+    case "delay": return `หน่วง ${Math.max(1, Math.round((c.seconds ?? 60) / 60))} นาที`;
+    case "not": return "ยังไม่เปิดใช้";
     default: return "";
   }
 }

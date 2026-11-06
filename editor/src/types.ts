@@ -31,7 +31,7 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
-export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock";
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not";
 export type GateConfig = {
   mode?: "pair" | "all";
   seconds?: number;
@@ -43,6 +43,8 @@ export type GateConfig = {
   open?: boolean;
   every_minutes?: number;
   daily?: string;
+  /** Timer weekdays, 0 = Monday … 6 = Sunday; missing = every day. */
+  days?: number[];
 };
 export type GateData = {
   label: string;

@@ -62,6 +62,19 @@ function Editor() {
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
+  // side panels can be folded away to give the canvas more room; remembered in this browser
+  const [panels, setPanelsState] = useState<{ left: boolean; right: boolean }>(() => {
+    try { return { left: true, right: true, ...JSON.parse(localStorage.getItem("anvil.panels.v1") || "{}") }; }
+    catch { return { left: true, right: true }; }
+  });
+  const leftOpen = panels.left, rightOpen = panels.right;
+  const setPanels = (patch: Partial<{ left: boolean; right: boolean }>) => {
+    setPanelsState((p) => {
+      const next = { ...p, ...patch };
+      try { localStorage.setItem("anvil.panels.v1", JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
   const [valves, setValves] = useState<Record<string, boolean>>({});
   const [schedule, setScheduleState] = useState<{ active: boolean; next: Record<string, string> } | null>(null);
   const lastProblem = useRef<string | null>(null);
@@ -515,8 +528,9 @@ function Editor() {
           <span className={`server ${server}`}>{server === "online" ? "Server ออนไลน์" : server === "offline" ? "Server ออฟไลน์" : "กำลังเชื่อม…"}</span>
         </header>
 
-        <div className="main">
-          <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas} />
+        <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 52}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
+          <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
+            collapsed={!leftOpen} onToggle={() => setPanels({ left: !leftOpen })} />
           <div className="canvas" ref={canvasRef}>
             <ReactFlow<AnvilNode, AnvilEdge>
               nodes={displayNodes}
@@ -544,13 +558,25 @@ function Editor() {
             </ReactFlow>
             {toast && <div className="toast">{toast}</div>}
           </div>
-          <aside className="side">
-            <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
-              gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
-              onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
-              onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
-              onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)} />
-          </aside>
+          {rightOpen ? (
+            <aside className="side">
+              <div className="panel-head side-head">
+                <button className="icon-btn panel-toggle" onClick={() => setPanels({ right: false })}
+                  title="หุบแผงตั้งค่า" aria-label="หุบแผงตั้งค่า">»</button>
+                <span className="palette-title">ตั้งค่า</span>
+              </div>
+              <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
+                gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
+                onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
+                onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
+                onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)} />
+            </aside>
+          ) : (
+            <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงตั้งค่า">
+              <span className="strip-arrow">«</span>
+              <span className="strip-text">ตั้งค่า{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
+            </button>
+          )}
         </div>
 
         {run && <RunPanel run={run} portLabel={portLabel} onCancel={cancelRun} onClose={closeRun} />}

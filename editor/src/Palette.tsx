@@ -9,7 +9,19 @@ type Props = {
   onClick: (kind: string) => void;
   /** is this screen point over the canvas? */
   overCanvas: (clientX: number, clientY: number) => boolean;
+  /** narrow mode: icons only */
+  collapsed: boolean;
+  onToggle: () => void;
 };
+
+/** Gates kept out of the "เกต" section (timeout: hidden for now; not: listed under "เร็วๆ นี้"). */
+const HIDDEN_GATES = new Set(["timeout", "not"]);
+
+/** Planned parts: shown greyed out. They can be placed on the canvas to try the idea, but a flow
+ * that connects one cannot run yet (the settings panel says why in red). */
+const COMING_SOON = [
+  { kind: "not", name: "NOT", hint: "ยังทำไม่เสร็จ: ยังหากรณีใช้งานจริงไม่ได้ จึงยังไม่ทำ · วางบนผังเล่นได้ แต่ผังที่ต่อท่อเข้า NOT ยังรันไม่ได้" },
+];
 
 const PARTS = [
   { kind: "box", name: "กล่องงาน", hint: "ทำงานทันทีที่มีของเข้า (ส่งผ่าน / สคริปต์ / AI)" },
@@ -24,7 +36,7 @@ function GroupIcon() {
 }
 
 /** The parts shelf on the left: drag a part onto the canvas (or into a group), or click to add it. */
-export default function Palette({ onDrop, onClick, overCanvas }: Props) {
+export default function Palette({ onDrop, onClick, overCanvas, collapsed, onToggle }: Props) {
   type Drag = { kind: string; label: string; x: number; y: number; moved: boolean; over: boolean };
   const [drag, setDragState] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -60,22 +72,33 @@ export default function Palette({ onDrop, onClick, overCanvas }: Props) {
     setDrag({ kind, label, x: e.clientX, y: e.clientY, moved: false, over: false });
   };
 
-  const item = (kind: string, name: string, hint: string, icon: JSX.Element, gate = false) => (
-    <div key={kind} className={`part${gate ? " part-gate" : ""}`} title={`${hint}\nลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม`}
-      onPointerDown={grab(kind, name)} role="button" tabIndex={0}
+  const item = (kind: string, name: string, hint: string, icon: JSX.Element, gate = false, soon = false) => (
+    <div key={kind} className={`part${gate ? " part-gate" : ""}${soon ? " part-soon" : ""}`}
+      title={`${name}${soon ? " · เร็วๆ นี้" : ""}\n${hint}\nลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม`}
+      onPointerDown={grab(kind, name)} role="button" tabIndex={0} aria-label={name}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onClick(kind); }}>
-      <span className="part-icon">{icon}</span><span className="part-name">{name}</span>
+      <span className="part-icon">{icon}</span>{!collapsed && <span className="part-name">{name}</span>}
+      {soon && !collapsed && <span className="soon-tag">soon</span>}
     </div>
   );
 
   return (
-    <aside className="palette">
-      <div className="palette-title">ชิ้นส่วน</div>
-      <div className="muted small palette-tip">ลากไปวางบนผัง หรือลากลงในกรุ๊ป</div>
+    <aside className={`palette${collapsed ? " collapsed" : ""}`}>
+      <div className="panel-head">
+        {!collapsed && <span className="palette-title">ชิ้นส่วน</span>}
+        <button className="icon-btn panel-toggle" onClick={onToggle}
+          title={collapsed ? "ขยายแถบชิ้นส่วน" : "หุบแถบชิ้นส่วน (เหลือแค่ไอคอน)"} aria-label={collapsed ? "ขยายแถบชิ้นส่วน" : "หุบแถบชิ้นส่วน"}>
+          {collapsed ? "»" : "«"}
+        </button>
+      </div>
+      {!collapsed && <div className="muted small palette-tip">ลากไปวางบนผัง หรือลากลงในกรุ๊ป</div>}
       {item(PARTS[0].kind, PARTS[0].name, PARTS[0].hint, <BoxIcon />)}
       {item(PARTS[1].kind, PARTS[1].name, PARTS[1].hint, <GroupIcon />)}
-      <div className="palette-title">เกต</div>
-      {Object.entries(GATE_INFO).map(([k, info]) => item(k, info.name, info.hint, <GateSymbol kind={k} size={26} />, true))}
+      {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เกต</div>}
+      {Object.entries(GATE_INFO).filter(([k]) => !HIDDEN_GATES.has(k))
+        .map(([k, info]) => item(k, info.name, info.hint, <GateSymbol kind={k} size={26} />, true))}
+      {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เร็วๆ นี้</div>}
+      {COMING_SOON.map((c) => item(c.kind, c.name, c.hint, <GateSymbol kind={c.kind} size={26} />, true, true))}
       {drag?.moved && (
         <div className={`drag-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>
           {drag.label}{drag.over ? "" : " · ปล่อยบนผัง"}

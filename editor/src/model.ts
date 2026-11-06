@@ -24,16 +24,31 @@ export function gateHeight(d: GateData) {
 }
 
 // ---------- gates ----------
+/** Timer weekdays, 0 = Monday … 6 = Sunday (same numbers as the flow file and the server). */
+export const DAY_NAMES = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"];
+
+/** "ทุกวัน", "จ–ศ", "ส–อา" or a list such as "จ พ ศ". */
+export function daysText(days?: number[]): string {
+  const set = [...new Set(days ?? [])].filter((x) => x >= 0 && x <= 6).sort((a, b) => a - b);
+  if (!set.length || set.length === 7) return "ทุกวัน";
+  const run = set.every((x, i) => i === 0 || x === set[i - 1] + 1);
+  if (run && set.length >= 3) return `${DAY_NAMES[set[0]]}–${DAY_NAMES[set[set.length - 1]]}`;
+  if (set.length === 2 && set[0] === 5 && set[1] === 6) return "ส–อา";
+  return set.map((x) => DAY_NAMES[x]).join(" ");
+}
+
 export const GATE_INFO: Record<string, { name: string; hint: string }> = {
-  or: { name: "OR รวมสาย", hint: "ของเข้าขาไหนก็ส่งต่อทันที" },
-  and: { name: "AND คู่", hint: "รอทุกขามีของของข่าวเดียวกัน ขาละ 1 ชิ้น" },
-  and_all: { name: "AND ครบทุกชิ้น", hint: "รอจนต้นทางทุกขาเงียบ แล้วรวมทุกชิ้นของข่าวนั้น" },
-  xor: { name: "XOR มาก่อนได้ก่อน", hint: "ชิ้นแรกของข่าวผ่าน ชิ้นหลังของข่าวเดียวกันถูกทิ้ง" },
-  timeout: { name: "NOT จับเวลา", hint: "ถ้า 'มาแล้ว' ไม่มาในเวลาที่ตั้ง ส่งออกขาเกินเวลา" },
-  buffer: { name: "Buffer สะสม", hint: "สะสมครบ N ชิ้นแล้วปล่อยรวม หรือปล่อยเมื่อมีของเข้าขาสั่งปล่อย" },
-  filter: { name: "ตัวกรอง", hint: "อ่านค่าที่แนบมา ตรงเงื่อนไขไปขาผ่าน ไม่ตรงไปขาไม่ผ่าน" },
-  valve: { name: "วาล์ว", hint: "เปิด/ปิดท่อด้วยมือ ตอนปิดของถูกถือไว้ ไม่หาย" },
-  clock: { name: "นาฬิกา", hint: "ส่งสัญญาณตามเวลา ใช้เริ่มผังหรือสั่งปล่อย Buffer" },
+  or: { name: "OR หรือ", hint: "มีของเข้าขาไหนก็ได้ ส่งต่อทันทีทีละชิ้น" },
+  and: { name: "AND และ", hint: "รอให้ทุกขามีของของข่าวเดียวกัน ขาละ 1 ชิ้น แล้วส่งต่อรวมกัน" },
+  and_all: { name: "AND ครบทุกชิ้น", hint: "รอจนต้นทางทุกขาทำเสร็จหมด แล้วส่งทุกชิ้นของข่าวเดียวกันรวมกัน ไม่ต้องรู้ว่ากี่ชิ้น (เช่น คำแปลกี่ภาษาก็ได้)" },
+  xor: { name: "XOR มาก่อนได้ทำก่อน", hint: "ชิ้นที่มาถึงก่อนได้ไปต่อ ชิ้นที่มาทีหลังของข่าวเดียวกันถูกทิ้ง" },
+  timeout: { name: "จับเวลา", hint: "ถ้า 'มาแล้ว' ไม่มาในเวลาที่ตั้ง ส่งออกขาเกินเวลา (ซ่อนจากแถบชิ้นส่วนชั่วคราว)" },
+  buffer: { name: "Buffer สะสมให้ครบ แล้วทำ", hint: "สะสมให้ครบ N ชิ้นแล้วส่งต่อรวมกัน หรือส่งทันทีเมื่อมีของเข้าขาสั่งปล่อย" },
+  filter: { name: "IF ถ้า…", hint: "ตรวจค่าที่แนบมากับชิ้นงาน ถ้าจริงไปขา 'จริง' ถ้าไม่จริงไปขา 'ไม่จริง'" },
+  valve: { name: "Valve วาล์ว", hint: "เปิด/ปิดท่อด้วยมือ ตอนปิดของถูกถือไว้ ไม่หาย" },
+  clock: { name: "Timer นาฬิกา", hint: "ส่งสัญญาณตามเวลา (ตามเวลา HH:MM หรือทุก N นาที เลือกวันในสัปดาห์ได้) ใช้เริ่มผังหรือสั่งปล่อย Buffer" },
+  delay: { name: "Delay หน่วงเวลา", hint: "ของเข้ามาแล้วถือไว้ตามเวลาที่ตั้ง (นับถอยหลัง) ครบเวลาค่อยส่งต่อ" },
+  not: { name: "NOT", hint: "ยังทำไม่เสร็จ: ยังหากรณีใช้งานจริงไม่ได้" },
 };
 
 export function gateKey(d: GateData) {
@@ -52,9 +67,11 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
     buffer: { gtype: "buffer", config: { size: 10, scope: "run" },
       inputs: [{ id: "in", name: "เข้า" }, { id: "release", name: "สั่งปล่อย" }], outputs: [{ id: "out", name: "ออก" }] },
     filter: { gtype: "filter", config: { field: "คะแนน", op: ">=", value: 7 },
-      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "pass", name: "ผ่าน" }, { id: "fail", name: "ไม่ผ่าน" }] },
+      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "pass", name: "จริง" }, { id: "fail", name: "ไม่จริง" }] },
     valve: { gtype: "valve", config: { open: true }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
     clock: { gtype: "clock", config: { daily: "06:00" }, inputs: [], outputs: [{ id: "tick", name: "ถึงเวลา" }] },
+    delay: { gtype: "delay", config: { seconds: 300 }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
+    not: { gtype: "not", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
   };
   const s = spec[kind] ?? spec.or;
   return {

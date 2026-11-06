@@ -58,6 +58,22 @@ select + textarea, select + select { margin-top: 6px; }
 
 .main { display: grid; grid-template-columns: 172px 1fr 320px; min-height: 0; }
 .palette { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; padding: 8px 8px 20px; user-select: none; }
+.palette.collapsed { padding: 6px 4px 20px; scrollbar-width: none; }
+.palette.collapsed::-webkit-scrollbar { display: none; }
+.palette.collapsed .part { justify-content: center; padding: 6px 2px; }
+.palette.collapsed .part-icon { width: auto; }
+.palette-sep { height: 1px; background: var(--line); margin: 6px 4px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+.palette.collapsed .panel-head { justify-content: center; }
+.panel-head .palette-title { margin: 4px; }
+.panel-toggle { font-size: 16px; line-height: 1; padding: 2px 8px; border-radius: 6px; color: var(--muted); }
+.panel-toggle:hover { background: #efeee9 !important; color: var(--ink); }
+.side-head { justify-content: flex-start; gap: 4px; padding: 8px 8px 0; }
+.side-strip { border: none; border-left: 1px solid var(--line); border-radius: 0; background: var(--panel); padding: 8px 0;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--muted); }
+.side-strip:hover { background: #f3f2ee !important; color: var(--ink); }
+.strip-arrow { font-size: 16px; }
+.strip-text { writing-mode: vertical-rl; font-size: 12px; letter-spacing: 0.05em; }
 .palette-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 4px 4px; letter-spacing: 0.04em; }
 .palette-tip { margin: 0 4px 6px; }
 .part { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: grab; border: 1px solid transparent;
@@ -66,7 +82,15 @@ select + textarea, select + select { margin-top: 6px; }
 .part:active { cursor: grabbing; }
 .part-icon { display: flex; width: 30px; justify-content: center; color: #6b6a64; }
 .part-gate .part-icon { color: #b07812; }
-.part-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.part-name { line-height: 1.25; }
+.part-soon { opacity: 0.55; }
+.part-soon .part-icon, .part-gate.part-soon .part-icon { color: var(--muted); }
+.gate.gate-not { background: #f1f0ec; border-color: #b8b6ad; border-style: dashed; color: #77756d; }
+.gate.gate-not .gate-sym, .gate.gate-not .gate-title, .gate.gate-not .gate-sub, .gate.gate-not .port-label { color: #8a887f; }
+.not-ready { border: 2px solid var(--error); background: var(--error-soft); color: var(--error); border-radius: 10px;
+  padding: 12px 14px; font-size: 18px; font-weight: 700; line-height: 1.5; margin: 6px 0 14px; }
+.not-ready small { display: block; font-size: 13px; font-weight: 500; margin-top: 4px; }
+.soon-tag { margin-left: auto; font-size: 10px; padding: 0 6px; border-radius: 99px; background: #eceae3; color: var(--muted); }
 .drag-ghost { position: fixed; z-index: 200; pointer-events: none; background: #1d1d1b; color: #fff; font-size: 12px;
   padding: 4px 10px; border-radius: 6px; opacity: 0.85; }
 .drag-ghost.ok { background: var(--accent); }
@@ -132,7 +156,7 @@ select + textarea, select + select { margin-top: 6px; }
 .react-flow__edge-text { font-size: 11px; fill: #8a5b00; }
 
 /* ---------- inspector ---------- */
-.inspector { padding: 14px 16px 30px; }
+.inspector { padding: 6px 16px 30px; }
 .inspector h3 { margin: 0 0 12px; font-size: 15px; }
 .field { margin-bottom: 14px; }
 .field > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
@@ -195,6 +219,10 @@ select + textarea, select + select { margin-top: 6px; }
 .menu-item:hover { background: #fff6e2 !important; }
 .menu-item b { color: var(--ink); font-weight: 600; }
 .filter-row { display: grid; grid-template-columns: 1.3fr 0.9fr 0.8fr; gap: 6px; }
+.day-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.day-row .day { padding: 6px 0; font-size: 12px; border-radius: 6px; color: var(--muted); }
+.day-row .day.on { background: #b07812; border-color: #b07812; color: #fff; font-weight: 600; }
+.day-row .day:disabled { cursor: not-allowed; opacity: 0.8; }
 code { font-size: 12px; background: #f1efe8; padding: 0 4px; border-radius: 4px; }
 
 /* ---------- running ---------- */

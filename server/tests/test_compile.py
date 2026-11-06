@@ -201,6 +201,49 @@ class CompileTests(unittest.TestCase):
         ok = compile_flow(flow([gate("clock", [], ["tick"], daily="06:00"), box("b")], [edge("e", "g", "tick", "b", "in")]))
         self.assertTrue(ok["ok"], ok["issues"])
 
+    def test_timer_weekdays_are_checked(self):
+        def clock(**cfg):
+            g = {"id": "g", "kind": "gate", "parent": None, "label": "g", "x": 0, "y": 0,
+                 "gate": {"type": "clock", "daily": "06:00", **cfg}, "inputs": [], "outputs": [{"id": "tick", "name": "tick"}]}
+            return compile_flow(flow([g, box("b")], [edge("e", "g", "tick", "b", "in")]))
+        for bad in ([], [7], [-1], ["1"], [True], "0,1"):
+            self.assertIn("GATE_CONFIG", codes(clock(days=bad), "error"), bad)
+        self.assertTrue(clock(days=[0, 1, 2, 3, 4])["ok"])
+        self.assertTrue(clock()["ok"])
+
+
+class TimerNextFire(unittest.TestCase):
+    """_next_due works in the server's local time; 6 Nov 2026 is a Friday (weekday 4)."""
+
+    @staticmethod
+    def at(day, hh, mm=0):
+        from datetime import datetime
+        return datetime(2026, 11, day, hh, mm).astimezone()
+
+    def nxt(self, cfg, after):
+        from anvil.gates import _next_due
+        return _next_due(cfg, after).astimezone()
+
+    def test_daily_every_day(self):
+        self.assertEqual(self.nxt({"daily": "06:00"}, self.at(6, 10)), self.at(7, 6))
+        self.assertEqual(self.nxt({"daily": "06:00"}, self.at(6, 5)), self.at(6, 6))
+
+    def test_daily_weekdays_skip_the_weekend(self):
+        weekdays = {"daily": "06:00", "days": [0, 1, 2, 3, 4]}
+        self.assertEqual(self.nxt(weekdays, self.at(6, 10)), self.at(9, 6))   # Fri 10:00 -> Mon 06:00
+        self.assertEqual(self.nxt(weekdays, self.at(6, 5)), self.at(6, 6))    # Fri 05:00 -> Fri 06:00
+
+    def test_daily_once_a_week(self):
+        monday = {"daily": "08:00", "days": [0]}
+        self.assertEqual(self.nxt(monday, self.at(9, 9)), self.at(16, 8))     # Mon after 08:00 -> next Mon
+        self.assertEqual(self.nxt(monday, self.at(7, 12)), self.at(9, 8))     # Sat -> Mon
+
+    def test_every_minutes_only_on_chosen_days(self):
+        weekdays = {"every_minutes": 30, "days": [0, 1, 2, 3, 4]}
+        self.assertEqual(self.nxt(weekdays, self.at(6, 10)), self.at(6, 10, 30))
+        self.assertEqual(self.nxt(weekdays, self.at(6, 23, 50)), self.at(9, 0))  # crosses into Sat -> Mon 00:00
+        self.assertEqual(self.nxt({"every_minutes": 30}, self.at(6, 23, 50)), self.at(7, 0, 20))
+
     def test_large_flow(self):
         nodes, edges = [], []
         for i in range(2000):

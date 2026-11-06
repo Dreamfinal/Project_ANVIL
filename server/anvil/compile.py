@@ -353,6 +353,14 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     for gid, g in gates.items():
         ins = [p["id"] for p in g["inputs"]]
         connected = [p for p in ins if any(r["box"] == gid and r["port"] == p for lst in routes.values() for r in lst)]
+        if g["type"] == "not":
+            wired = connected or f"{gid}:out" in routes
+            if wired:
+                issues.add("error", "NOT_UNFINISHED",
+                           f"เกต NOT ({g['label']}) ยังทำไม่เสร็จ (ยังหากรณีใช้งานไม่ได้) ผังที่ต่อท่อเข้า NOT จึงยังรันไม่ได้", node=gid)
+            else:
+                issues.add("info", "NOT_UNFINISHED", f"เกต NOT ({g['label']}) วางไว้ลองไอเดียได้ แต่ยังใช้งานจริงไม่ได้", node=gid)
+            continue
         if g["type"] != "clock" and not connected:
             issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
         if g["type"] == "timeout" and len(connected) < 2:
@@ -380,6 +388,8 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     "filter": (["in"], ["pass", "fail"]),
     "valve": (["in"], ["out"]),
     "clock": ([], ["tick"]),
+    "delay": (["in"], ["out"]),
+    "not": (["in"], ["out"]),  # placeholder: can be drawn, cannot run while connected
 }
 FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists"}
 
@@ -389,7 +399,7 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
         return isinstance(v, int) and not isinstance(v, bool) and v >= 1
     if gtype == "and" and cfg.get("mode", "pair") not in ("pair", "all"):
         return "โหมดต้องเป็น pair (คู่) หรือ all (ครบทุกชิ้น)"
-    if gtype == "timeout" and not pos_int(cfg.get("seconds")):
+    if gtype in ("timeout", "delay") and not pos_int(cfg.get("seconds")):
         return "ต้องตั้งเวลาเป็นวินาที (จำนวนเต็มตั้งแต่ 1)"
     if gtype == "buffer":
         if not pos_int(cfg.get("size")):
@@ -406,13 +416,20 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
     if gtype == "clock":
         every, daily = cfg.get("every_minutes"), cfg.get("daily")
         if every is None and not daily:
-            return "ต้องตั้ง 'ทุก N นาที' หรือ 'ทุกวันเวลา HH:MM'"
+            return "ต้องตั้ง 'ทุก N นาที' หรือ 'ตามเวลา HH:MM'"
         if every is not None and not pos_int(every):
             return "ทุก N นาที ต้องเป็นจำนวนเต็มตั้งแต่ 1"
         if daily and not (isinstance(daily, str) and len(daily) == 5 and daily[2] == ":"
                           and daily[:2].isdigit() and daily[3:].isdigit()
                           and int(daily[:2]) < 24 and int(daily[3:]) < 60):
             return "เวลาประจำวันต้องเป็น HH:MM เช่น 06:00"
+        days = cfg.get("days")
+        if days is not None:
+            if not isinstance(days, list) or not all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 6
+                                                      for x in days):
+                return "วันที่ทำงานต้องเป็นเลข 0 (จันทร์) ถึง 6 (อาทิตย์)"
+            if not days:
+                return "ต้องเลือกวันที่ทำงานอย่างน้อย 1 วัน (หรือไม่ระบุเลย = ทุกวัน)"
     return None
 
 

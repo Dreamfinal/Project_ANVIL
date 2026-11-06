@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GATE_INFO, describeEnd, gateKey, uid } from "./model";
+import { DAY_NAMES, GATE_INFO, daysText, describeEnd, gateKey, uid } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, GateConfig, GateData, GroupData, Port } from "./types";
 
 export type GateActions = {
@@ -58,11 +58,19 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
   const c = d.config;
   const cfg = (patch: Partial<GateConfig>) => set({ config: { ...c, ...patch } });
   const num = (v: string, min = 1) => Math.max(min, parseInt(v, 10) || min);
+  /** Timer weekdays; an empty list or all 7 days is stored as "no days" = every day. */
+  const setDays = (days: number[]) => {
+    const { days: _old, ...rest } = c;
+    set({ config: days.length && days.length < 7 ? { ...rest, days } : rest });
+  };
   const many = d.gtype === "or" || d.gtype === "and" || d.gtype === "xor";
   return (
     <div className="inspector">
       <h3>เกต · {info?.name}</h3>
-      <p className="muted small">{info?.hint}</p>
+      {d.gtype === "not" ? (
+        <div className="not-ready">ยังทำไม่เสร็จ<br />หา use case ใช้งานไม่ได้ เลยยังไม่ทำ
+          <small>วางบนผังเพื่อลองไอเดียได้ แต่ถ้าต่อท่อเข้า NOT ผังจะยังรันไม่ได้</small></div>
+      ) : <p className="muted small">{info?.hint}</p>}
       <div className="field"><label>ชื่อบนผัง</label><input value={d.label} onChange={(e) => set({ label: e.target.value })} /></div>
 
       {d.gtype === "and" && (
@@ -84,6 +92,12 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
             </div>
           ))}
         </div>
+      )}
+
+      {d.gtype === "delay" && (
+        <div className="field"><label>หน่วงไว้กี่นาที (นับถอยหลังทีละชิ้น)</label>
+          <input type="number" min={1} value={Math.max(1, Math.round((c.seconds ?? 60) / 60))} onChange={(e) => cfg({ seconds: num(e.target.value) * 60 })} />
+          <div className="muted small">แต่ละชิ้นเริ่มนับเมื่อมาถึง ครบเวลาแล้วค่อยส่งต่อ</div></div>
       )}
 
       {d.gtype === "timeout" && (
@@ -133,13 +147,31 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {d.gtype === "clock" && (
         <div className="field"><label>ตั้งเวลา</label>
           <select value={c.every_minutes ? "every" : "daily"}
-            onChange={(e) => set({ config: e.target.value === "every" ? { every_minutes: 60 } : { daily: "06:00" } })}>
-            <option value="daily">ทุกวัน เวลา…</option>
+            onChange={(e) => set({ config: { ...(e.target.value === "every" ? { every_minutes: 60 } : { daily: "06:00" }),
+                                               ...(c.days ? { days: c.days } : {}) } })}>
+            <option value="daily">ตามเวลา…</option>
             <option value="every">ทุก N นาที</option>
           </select>
           {c.every_minutes
             ? <input type="number" min={1} value={c.every_minutes} onChange={(e) => cfg({ every_minutes: num(e.target.value) })} />
             : <input type="time" value={c.daily ?? "06:00"} onChange={(e) => cfg({ daily: e.target.value })} />}
+          <label style={{ marginTop: 10 }}>วันที่ทำงาน · {daysText(c.days)}</label>
+          <div className="day-row">
+            {DAY_NAMES.map((n, i) => {
+              const on = !c.days?.length || c.days.includes(i);
+              const all = c.days?.length ? c.days : [0, 1, 2, 3, 4, 5, 6];
+              const next = on ? all.filter((x) => x !== i) : [...all, i].sort((a, b) => a - b);
+              return (
+                <button key={i} className={`day${on ? " on" : ""}`} disabled={on && all.length === 1}
+                  title={on && all.length === 1 ? "ต้องเหลืออย่างน้อย 1 วัน" : undefined}
+                  onClick={() => setDays(next)}>{n}</button>
+              );
+            })}
+          </div>
+          <div className="row-btns">
+            <button onClick={() => setDays([])}>ทุกวัน</button>
+            <button onClick={() => setDays([0, 1, 2, 3, 4])}>จ–ศ</button>
+          </div>
           <div className="row-btns">
             <button onClick={() => actions.fireClock(id)}>ทดสอบเดี๋ยวนี้</button>
             <button className={actions.schedule?.active ? "danger" : "primary"} onClick={() => actions.setSchedule(!actions.schedule?.active)}>

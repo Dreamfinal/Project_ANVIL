@@ -513,6 +513,31 @@ class RuntimeTests(unittest.TestCase):
         self.wait(run, timeout=60)
         self.assertEqual(self.job_sizes(run, "asm"), [2, 2, 2], "text + picture for each story")
 
+    def test_g17_delay_counts_down_each_piece(self):
+        t = "g17"
+        f = flow([box("S", requires=[t]), gate("d17", "delay", ["in"], ["out"], seconds=3), box("C", requires=[t])],
+                 [edge("S", "out", "d17", "in"), edge("d17", "out", "C", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        st = self.wait(run, timeout=30, states=("waiting",))
+        self.assertEqual((st["gates"]["d17"]["held"], st["gates"]["d17"]["light"]), (2, "red"))
+        self.wait(run, timeout=30)
+        s_done = max(j["finished_at"] for j in self.db.jobs.find({"run_id": run, "box": "S"}))
+        c_jobs = list(self.db.jobs.find({"run_id": run, "box": "C"}))
+        self.assertEqual(len(c_jobs), 2)
+        self.assertGreaterEqual(min(j["created_at"] for j in c_jobs) - s_done, __import__("datetime").timedelta(seconds=2.5),
+                                "each piece waited about the delay before moving on")
+
+    def test_g18_not_is_placeholder_only(self):
+        f = flow([box("S"), gate("n18", "not", ["in"], ["out"]), box("C")],
+                 [edge("S", "out", "n18", "in"), edge("n18", "out", "C", "in")])
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/flows/t/publish", f)
+        self.assertEqual(e.exception.status, 422)
+        self.assertIn("NOT_UNFINISHED", [i["code"] for i in e.exception.body["issues"]])
+        unwired = flow([box("S"), gate("n18", "not", ["in"], ["out"])], [])
+        self.admin.json("POST", "/api/flows/t/publish", unwired)  # an unconnected NOT does not block a run
+
     def test_g13_buffer_can_collect_across_runs(self):
         t = "g13"
         f = flow([box("S", requires=[t]), gate("buf13", "buffer", ["in", "release"], ["out"], size=3, scope="flow"),

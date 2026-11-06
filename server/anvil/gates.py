@@ -115,6 +115,12 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
                  "$setOnInsert": {"run_id": run["_id"], "flow": _flow_name(db, s, run), "gate": gid, "kind": "valve"}},
                 upsert=True, session=s)
 
+    elif t == "delay":
+        # count down per piece; the server's timer loop sends it on when the time is up
+        db.gate_timers.insert_one({"_id": f"d:{pkt['_id']}", "kind": "delay", "run_id": run["_id"], "gate": gid,
+                                   "trace": trace, "packet": pkt["_id"],
+                                   "due_at": q.now() + timedelta(seconds=int(cfg["seconds"]))}, session=s)
+
     elif t == "timeout":
         key = f"{run['_id']}:{gid}:{trace}"
         if port == "arrived":
@@ -246,12 +252,23 @@ def set_valve(db: Database, flow: str, gid: str, open_: bool) -> dict[str, Any]:
 # --------------------------------------------------------------------------- timers and clocks
 
 def _next_due(cfg: dict[str, Any], after: datetime) -> datetime:
-    if cfg.get("every_minutes"):
-        return after + timedelta(minutes=int(cfg["every_minutes"]))
-    hh, mm = (int(x) for x in cfg["daily"].split(":"))
+    """Next time a clock fires, in the server's local time zone.
+
+    ``days`` (optional) lists the weekdays it may fire on, 0 = Monday … 6 = Sunday; missing = every day.
+    Every-N-minutes clocks only fire on those days and restart counting at midnight of the next allowed day.
+    """
+    days = set(cfg.get("days") or range(7))
     local = after.astimezone()
+    if cfg.get("every_minutes"):
+        cand = local + timedelta(minutes=int(cfg["every_minutes"]))
+        if cand.weekday() not in days:
+            cand = cand.replace(hour=0, minute=0, second=0, microsecond=0)
+            while cand.weekday() not in days:
+                cand += timedelta(days=1)
+        return cand.astimezone(timezone.utc)
+    hh, mm = (int(x) for x in cfg["daily"].split(":"))
     cand = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
-    if cand <= local:
+    while cand <= local or cand.weekday() not in days:
         cand += timedelta(days=1)
     return cand.astimezone(timezone.utc)
 
@@ -311,7 +328,8 @@ def tick(db: Database) -> dict[str, int]:
             compiled = q._version(db, run["version_id"], s)["compiled"]
             pk = _pkts(db, s, [cur["packet"]])
             if pk:
-                q.send(db, s, run, compiled, cur["gate"], "late", [_piece(pk[0])])
+                port = "out" if cur.get("kind") == "delay" else "late"
+                q.send(db, s, run, compiled, cur["gate"], port, [_piece(pk[0])])
             sweep(db, s, run, compiled, [cur["trace"]])
             return 1
         fired["timeouts"] += q.in_txn(db, txn)
@@ -358,6 +376,9 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
         elif t == "timeout":
             n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})
             info.update(held=n, detail=f"จับเวลา {n} เรื่อง" if n else "", light="red" if n else "green")
+        elif t == "delay":
+            n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})
+            info.update(held=n, detail=f"หน่วงอยู่ {n} ชิ้น" if n else "", light="red" if n else "green")
         elif t == "xor":
             n = db.packets.count_documents({"run_id": run["_id"], "drop_reason": "XOR_LATE",
                                             "route": {"$regex": f">{gid}:"}})
