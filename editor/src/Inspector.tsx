@@ -189,6 +189,7 @@ export default function Inspector(p: Props) {
           <li>ในกรุ๊ป: จุดซ้ายด้านนอกคือทางเข้า จุดที่อยู่ข้างในคือทางส่งต่อให้กล่องแรก</li>
           <li>กด ▾ บนหัวกรุ๊ปเพื่อยุบ/ขยาย</li>
           <li>เลือกกรุ๊ปแล้วกด <b>เพิ่มกล่อง</b> จะเพิ่มกล่องเข้าไปในกรุ๊ปนั้น</li>
+          <li>กล่องทำงานทันทีที่มีของเข้า ถ้าต้องการเงื่อนไข (รอครบ, สะสม, รอเวลา) ใช้ <b>+ เกต</b></li>
           <li>Delete หรือ Backspace เพื่อลบสิ่งที่เลือก</li>
         </ul>
       </div>
@@ -262,13 +263,7 @@ export default function Inspector(p: Props) {
         <div className="muted small">อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ ไฟล์ในพอร์ตไหนจะไหลไปตามท่อของพอร์ตนั้น</div>
       </div>
 
-      <div className="field">
-        <label>โหมดรับงาน</label>
-        <select value={d.trigger} onChange={(e) => set({ trigger: e.target.value as "each" | "join" })}>
-          <option value="each">ทำทุกครั้งที่มีของเข้า</option>
-          <option value="join">รอให้ครบทุกพอร์ตบังคับของเรื่องเดียวกัน</option>
-        </select>
-      </div>
+      <div className="muted small field">กล่องเริ่มทำงานทันทีที่มีของเข้า ถ้าอยากให้รอ (รอครบ, สะสม, รอเวลา ฯลฯ) ให้วางเกตไว้หน้ากล่อง</div>
 
       <div className="field">
         <label>ทำพร้อมกันได้สูงสุด (รวมทุกเครื่อง)</label>

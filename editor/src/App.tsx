@@ -412,12 +412,14 @@ function Editor() {
       const f = await api.load(n);
       const r = fromFlow(f);
       setName(n); replaceAll(r.nodes, r.edges); setSavedList(null);
+      if (r.migrated) say(`แปลงกล่องที่เคยตั้ง "รอให้ครบ" ${r.migrated} กล่องเป็นเกต AND แล้ว กดบันทึกเพื่อเก็บ`);
       window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
   const loadFlowObject = (f: Flow, n: string) => {
     if (f?.schema !== "anvil-flow/1") { say("ไฟล์นี้ไม่ใช่ผัง ANVIL"); return; }
     const r = fromFlow(f); setName(n); replaceAll(r.nodes, r.edges);
+    if (r.migrated) say(`แปลงกล่องที่เคยตั้ง "รอให้ครบ" ${r.migrated} กล่องเป็นเกต AND แล้ว กดบันทึกเพื่อเก็บ`);
     window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
   };
   const exportJson = () => {

@@ -20,7 +20,6 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">
           <span className="badge">{EXEC_LABEL[data.executor.type] ?? data.executor.type}</span>
-          {data.trigger === "join" && <span className="badge">รอครบ</span>}
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>

@@ -456,6 +456,24 @@ class RuntimeTests(unittest.TestCase):
         self.assertGreater(nxt, datetime.now(timezone.utc) + timedelta(minutes=50), "next tick moved an hour ahead")
         self.admin.json("POST", "/api/flows/sched11/schedule", {"active": False})
 
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_g14_and_gate_legs_become_folders(self):
+        t = "g14"
+        f = flow([box("S", requires=[t]), box("w", requires=[t]), box("p", requires=[t]),
+                  gate("and14", "and", ["a", "b"], ["out"], mode="pair"),
+                  box("asm", requires=[t], executor={"type": "llm-cli", "provider": "codex", "prompt": "TASK: assemble"})],
+                 [edge("S", "out", "w", "in"), edge("S", "out", "p", "in"), edge("w", "out", "and14", "a"),
+                  edge("p", "out", "and14", "b"), edge("and14", "out", "asm", "in")])
+        f["nodes"][3]["inputs"] = [{"id": "a", "name": "บทความ"}, {"id": "b", "name": "รูป"}]
+        self.workers(1, [t], env={"ANVIL_CODEX": str(HERE / "fake_codex.cmd"), "ANVIL_TEST_PYTHON": sys.executable})
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"text": "ข่าว"}}])
+        self.wait(run, timeout=60)
+        res = self.admin.json("GET", f"/api/runs/{run}/results")
+        body = urllib.request.urlopen(f"{self.url}/api/blobs/{res[0]['items'][0]['sha256']}").read().decode("utf-8")
+        files = body.split("files=")[1]
+        self.assertIn("in/บทความ/01-w/", files, "pieces are grouped by the AND leg name, then by the box they came from")
+        self.assertIn("in/รูป/02-p/", files)
+
     def test_g13_buffer_can_collect_across_runs(self):
         t = "g13"
         f = flow([box("S", requires=[t]), gate("buf13", "buffer", ["in", "release"], ["out"], size=3, scope="flow"),

@@ -320,7 +320,7 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
   return { schema: "anvil-flow/1", name, nodes: out, edges: fe };
 }
 
-export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[] } {
+export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; migrated: number } {
   const nodes: AnvilNode[] = flow.nodes.map((f) => {
     const common = { id: f.id, position: { x: f.x, y: f.y }, ...(f.parent ? { parentId: f.parent, extent: "parent" as const } : {}) };
     if (f.kind === "box") {
@@ -350,7 +350,34 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[] }
     edges.push({ id: e.id, source: s.id, target: t.id, sourceHandle: sourceHandleFor(s, e.from.port),
       targetHandle: targetHandleFor(t, e.to.port), data: { maxHops: e.maxHops ?? null } });
   }
-  return { nodes: applyVisibility(sortByDepth(nodes)), edges };
+  const migrated = migrateWaitingBoxes(nodes, edges);
+  return { nodes: applyVisibility(sortByDepth(migrated.nodes)), edges: migrated.edges, migrated: migrated.count };
+}
+
+/** Boxes no longer wait by themselves: a box set to "wait for all ports" (old files) becomes an
+ * AND gate in front of the box, one gate leg per old port, and the box keeps a single input. */
+export function migrateWaitingBoxes(nodes: AnvilNode[], edges: AnvilEdge[]) {
+  let count = 0;
+  const outNodes: AnvilNode[] = [];
+  let outEdges = edges;
+  for (const n of nodes) {
+    if (n.type !== "box" || n.data.trigger !== "join") { outNodes.push(n); continue; }
+    count++;
+    const ports = n.data.inputs;
+    if (ports.length < 2) { outNodes.push({ ...n, data: { ...n.data, trigger: "each" } }); continue; }
+    const gate = newGate("and", { x: n.position.x - GATE_W - 60, y: n.position.y }, n.parentId);
+    gate.data = { ...gate.data, label: `รอครบ · ${n.data.label}`,
+      inputs: ports.map((p) => ({ id: `l_${p.id}`, name: p.name })) };
+    const first = ports[0];
+    outEdges = outEdges.map((e) => {
+      const h = parseHandle(e.targetHandle);
+      return e.target === n.id && h ? { ...e, target: gate.id, targetHandle: `in:l_${h.port}` } : e;
+    });
+    outEdges.push({ id: uid("e"), source: gate.id, sourceHandle: "out:out", target: n.id, targetHandle: `in:${first.id}`,
+      data: { maxHops: null } });
+    outNodes.push(gate, { ...n, data: { ...n.data, trigger: "each", inputs: [{ id: first.id, name: "ชิ้นส่วน", required: true }] } });
+  }
+  return { nodes: outNodes, edges: outEdges, count };
 }
 
 export function removePortEdges(edges: AnvilEdge[], nodeId: string, portId: string) {

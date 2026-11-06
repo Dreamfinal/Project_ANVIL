@@ -21,9 +21,16 @@ from pymongo.database import Database
 from . import queue as q
 
 
-def _piece(pkt: dict[str, Any]) -> dict[str, Any]:
-    return {"items": pkt.get("items") or [], "data": pkt.get("data"), "trace": pkt["trace"],
-            "hops": pkt.get("hops") or {}, "origin": pkt.get("origin")}
+def _piece(pkt: dict[str, Any], leg: str | None = None) -> dict[str, Any]:
+    pc = {"items": pkt.get("items") or [], "data": pkt.get("data"), "trace": pkt["trace"],
+          "hops": pkt.get("hops") or {}, "origin": pkt.get("origin")}
+    if leg:
+        pc["leg"] = leg  # the AND leg it came in on: the next box gets a folder with this name
+    return pc
+
+
+def _leg_names(compiled: dict[str, Any], gid: str) -> dict[str, str]:
+    return {p["id"]: p["name"] for p in compiled["gates"][gid]["inputs"]}
 
 
 def _pkts(db: Database, s, ids: list[str]) -> list[dict[str, Any]]:
@@ -126,12 +133,14 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
 
 def _and_pair_fire(db, s, run, compiled, gid, doc) -> None:
     ins = [p["id"] for p in compiled["gates"][gid]["inputs"]]
+    legs = _leg_names(compiled, gid)
     while doc and all((doc.get("ports") or {}).get(p) for p in ins):
-        take = [doc["ports"][p][0] for p in ins]
+        take = [(p, doc["ports"][p][0]) for p in ins]
         rest = {f"ports.{p}": doc["ports"][p][1:] for p in ins}
         doc = db.gate_held.find_one_and_update({"_id": doc["_id"]}, {"$set": rest},
                                                return_document=ReturnDocument.AFTER, session=s)
-        q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in _pkts(db, s, take)], batch=True)
+        by = {pk["_id"]: pk for pk in _pkts(db, s, [i for _, i in take])}
+        q.send(db, s, run, compiled, gid, "out", [_piece(by[i], legs.get(p)) for p, i in take if i in by], batch=True)
     if doc and not any((doc.get("ports") or {}).values()):
         db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
 
@@ -175,10 +184,13 @@ def sweep(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], traces
                              or db.gate_timers.find_one({"run_id": run["_id"], "gate": {"$in": up_gates}, "trace": trace},
                                                         {"_id": 1}, session=s)):
                 continue
-            ids = [i for lst in (doc.get("ports") or {}).values() for i in lst]
+            legs = _leg_names(compiled, gid)
+            pairs = [(port, i) for port, lst in (doc.get("ports") or {}).items() for i in lst]
             db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
-            if ids:
-                q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in _pkts(db, s, ids)], batch=True)
+            if pairs:
+                by = {pk["_id"]: pk for pk in _pkts(db, s, [i for _, i in pairs])}
+                q.send(db, s, run, compiled, gid, "out",
+                       [_piece(by[i], legs.get(port)) for port, i in pairs if i in by], batch=True)
 
 
 # --------------------------------------------------------------------------- filter

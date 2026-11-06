@@ -32,7 +32,10 @@ export function demoFlow(): Flow {
       box("b2", "กรรมการ", "B", 330, 96, [["in", "ร่าง"]], [["pass", "ผ่าน"], ["fail", "ไม่ผ่าน"]]),
       box("tr", "แปล", null, 1680, 40, [["in", "บทความ"]], [["out", "ฉบับแปล"]]),
       box("img", "ทำรูป", null, 1680, 230, [["in", "บทความ"]], [["out", "รูป"]]),
-      { ...box("asm", "ประกอบ", null, 1980, 130, [["text", "ฉบับแปล"], ["pic", "รูป"]], [["out", "แพ็กพร้อมส่ง"]]), trigger: "join" },
+      { id: "wait", kind: "gate", parent: null, label: "รอแปล + รูป", x: 1950, y: 130,
+        gate: { type: "and", mode: "pair" },
+        inputs: [{ id: "text", name: "ฉบับแปล" }, { id: "pic", name: "รูป" }], outputs: [{ id: "out", name: "ออก" }] },
+      box("asm", "ประกอบ", null, 2180, 130, [["in", "ชิ้นส่วน"]], [["out", "แพ็กพร้อมส่ง"]]),
     ],
     edges: [
       e("src", "out", "A", "in"),
@@ -40,7 +43,7 @@ export function demoFlow(): Flow {
       e("A", "out", "B", "in"),
       e("B", "in", "b1", "in"), e("b1", "out", "b2", "in"), e("b2", "fail", "b1", "fix", 3), e("b2", "pass", "B", "out"),
       e("B", "out", "tr", "in"), e("B", "out", "img", "in"),
-      e("tr", "out", "asm", "text"), e("img", "out", "asm", "pic"),
+      e("tr", "out", "wait", "text"), e("img", "out", "wait", "pic"), e("wait", "out", "asm", "in"),
     ],
   };
 }

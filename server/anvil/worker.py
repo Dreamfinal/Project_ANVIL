@@ -206,8 +206,11 @@ class Job:
             many = len(pkts) > 1
             for i, pk in enumerate(pkts):
                 # several pieces at once (released by an AND / Buffer gate): one sub-folder per piece,
-                # named after where it came from, so the box can tell them apart
+                # named after where it came from, so the box can tell them apart. Pieces from an AND gate
+                # are grouped first by the gate leg they came in on: in/<port>/<leg>/<NN-from box>/
                 base = root / SAFE.sub("_", f"{i + 1:02d}-{pk.get('from') or 'ชิ้น'}") if many else root
+                if many and pk.get("leg"):
+                    base = root / SAFE.sub("_", pk["leg"]) / SAFE.sub("_", f"{i + 1:02d}-{pk.get('from') or 'ชิ้น'}")
                 base.mkdir(parents=True, exist_ok=True)
                 for it in pk["items"]:
                     name = SAFE.sub("_", it.get("name") or it["sha256"][:12])
@@ -276,7 +279,8 @@ class Job:
             "5. ถ้าข้อมูลไม่พอจะทำงาน ให้เขียนเหตุผลสั้นๆ ลงไฟล์ในพอร์ตที่เหมาะที่สุด แทนการเดา\n"
             "6. ถ้างานบอกให้ให้คะแนนหรือแนบค่า ให้เขียนไฟล์คู่ชื่อ <ชื่อไฟล์ผลลัพธ์>.values.json ไว้ข้างไฟล์ผลลัพธ์ "
             "เช่น ข่าว1.md คู่กับ ข่าว1.md.values.json ที่มีเนื้อหา {\"คะแนน\": 8}\n"
-            "7. ถ้าในพอร์ตรับมีโฟลเดอร์ย่อยหลายโฟลเดอร์ แต่ละโฟลเดอร์คือของหนึ่งชิ้น ชื่อโฟลเดอร์บอกว่ามาจากกล่องไหน\n\n"
+            "7. ถ้าในพอร์ตรับมีโฟลเดอร์ย่อย แต่ละโฟลเดอร์ที่ขึ้นต้นด้วยเลขคือของหนึ่งชิ้น ชื่อบอกว่ามาจากกล่องไหน "
+            "ถ้ามีโฟลเดอร์ชื่อเป็นคำ (เช่น บทความ/ รูป/) คือกลุ่มของตามขาที่ส่งเข้ามา\n\n"
             f"งานของกล่องนี้:\n{prompt}\n"
         )
         (self.dir / "_prompt.txt").write_text(guide, encoding="utf-8")

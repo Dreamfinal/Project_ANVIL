@@ -16,8 +16,9 @@ outs = list(ports["outputs"].values())
 target = work / (outs[1] if "FAIL" in prompt and len(outs) > 1 else outs[0])
 seen = sorted(p.read_text(encoding="utf-8") for p in (work / "in").rglob("*") if p.is_file() and p.suffix in (".txt", ".md"))
 target.mkdir(parents=True, exist_ok=True)
+paths = sorted(str(p.relative_to(work / "in")).replace("\\", "/") for p in (work / "in").rglob("*") if p.is_file())
 (target / "answer.md").write_text(
-    "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\n", encoding="utf-8")
+    "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\nfiles={paths}\n", encoding="utf-8")
 if "VALUES" in prompt:  # behave like an agent asked to score its output
     (target / "answer.md.values.json").write_text('{"คะแนน": 8}', encoding="utf-8")
 (work / "_last_message.txt").write_text("done", encoding="utf-8")

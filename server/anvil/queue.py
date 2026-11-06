@@ -210,7 +210,7 @@ def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: st
             n = hops.get(rk, 0) + 1
             pkt = {"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
                    "items": pc.get("items") or [], "data": pc.get("data"), "hops": {**hops, rk: n}, "route": rk,
-                   "created_at": now()}
+                   "created_at": now(), **({"leg": pc["leg"]} if pc.get("leg") else {})}
             if n > limit:
                 pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
                 db.packets.insert_one(pkt, session=s)
@@ -306,7 +306,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None) -
         o = p.get("origin") or {}
         return labels.get(o.get("box"), "") if o else ""
     inputs = {port: [{"packet": pid, "items": pkts[pid].get("items") or [], "data": pkts[pid].get("data"),
-                      "from": from_label(pkts[pid])}
+                      "from": from_label(pkts[pid]), "leg": pkts[pid].get("leg")}
                      for pid in ids if pid in pkts] for port, ids in job["inputs"].items()}
     return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
