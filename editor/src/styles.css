@@ -39,6 +39,7 @@ input, select, textarea {
 }
 textarea { resize: vertical; margin-top: 6px; }
 select + textarea, select + select { margin-top: 6px; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 

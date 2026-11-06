@@ -141,8 +141,11 @@ class Job:
             time.sleep(min(2 ** k, 20))
         return None
 
+    keep = False  # keep work folders of finished jobs too (--keep-work)
+
     def run(self) -> None:
         box = self.j["box"]
+        ok = False
         beat = threading.Thread(target=self._beat, daemon=True)
         beat.start()
         try:
@@ -151,14 +154,16 @@ class Job:
                 return
             r = self._send("complete", {"outputs": outputs})
             if r:
+                ok = True
                 self.log(f"  ✓ {box['label']} → {sum(len(v) for v in outputs.values())} ซอง")
         except Exception as e:
             if not self.lost.is_set():
                 self._send("fail", {"error": f"{type(e).__name__}: {e}", "retryable": True})
-                self.log(f"  ✗ {box['label']}: {e}")
+                self.log(f"  ✗ {box['label']}: {str(e)[:300]}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         finally:
             self.done.set()
-            shutil.rmtree(self.dir, ignore_errors=True)
+            if ok and not self.keep:
+                shutil.rmtree(self.dir, ignore_errors=True)
 
     # -- executors
     def execute(self, box: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
@@ -206,8 +211,12 @@ class Job:
                     if dest.exists():
                         dest = base / f"{i}-{name}"
                     self.c.get_file(it["sha256"], dest)
-                if pk.get("data") is not None:
-                    datas.append(pk["data"])
+                data = pk.get("data")
+                if isinstance(data, dict) and isinstance(data.get("text"), str):
+                    # typed text from the run dialog becomes a plain file the box can read
+                    (base / f"ข้อความ-{i + 1}.txt").write_text(data["text"], encoding="utf-8")
+                elif data is not None:
+                    datas.append(data)
             if datas:
                 (base / "_data.json").write_text(json.dumps(datas, ensure_ascii=False, indent=2), encoding="utf-8")
         (self.dir / "ports.json").write_text(json.dumps({
@@ -219,38 +228,71 @@ class Job:
     def _run_process(self, cmd, shell: bool, timeout: float, stdin: str | None = None) -> None:
         env = {**os.environ, "ANVIL_IN": str(self.dir / "in"), "ANVIL_OUT": str(self.dir / "out"),
                "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8"}
-        p = subprocess.Popen(cmd, shell=shell, cwd=self.dir, env=env, stdin=subprocess.PIPE if stdin else None,
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if stdin:
-            p.stdin.write(stdin.encode("utf-8"))
-            p.stdin.close()
-        start = time.time()
-        while p.poll() is None:
-            if self.lost.is_set() or time.time() - start > timeout:
-                p.kill()
-                p.wait()
-                raise RuntimeError("หมดเวลา" if not self.lost.is_set() else "ใบจองหลุด หยุดงาน")
-            time.sleep(0.1)
-        out = (p.stdout.read() or b"").decode("utf-8", "replace")
-        (self.dir / "log.txt").write_text(out, encoding="utf-8")
+        log_path = self.dir / "log.txt"
+        # output goes straight to a file: a chatty agent would otherwise fill the pipe and hang
+        with open(log_path, "wb") as log:
+            p = subprocess.Popen(cmd, shell=shell, cwd=self.dir, env=env, stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
+                                 stdout=log, stderr=subprocess.STDOUT)
+            if stdin:
+                p.stdin.write(stdin.encode("utf-8"))
+                p.stdin.close()
+            start = time.time()
+            while p.poll() is None:
+                if self.lost.is_set() or time.time() - start > timeout:
+                    p.kill()
+                    p.wait()
+                    raise RuntimeError("หมดเวลา" if not self.lost.is_set() else "ใบจองหลุด หยุดงาน")
+                time.sleep(0.2)
         if p.returncode != 0:
-            raise RuntimeError(f"คำสั่งจบด้วยรหัส {p.returncode}: {out[-800:]}")
+            tail = log_path.read_bytes()[-1500:].decode("utf-8", "replace")
+            raise RuntimeError(f"คำสั่งจบด้วยรหัส {p.returncode}: {tail}")
 
     def _run_llm(self, box, ex, in_dirs, out_dirs) -> None:
+        def listing(dirs: dict[str, Path], ports: list[dict[str, Any]]) -> str:
+            lines = []
+            for p in ports:
+                d = dirs[p["id"]]
+                files = [str(f.relative_to(self.dir)).replace("\\", "/") for f in sorted(d.rglob("*")) if f.is_file()]
+                lines.append(f"- พอร์ต \"{p['name']}\" → โฟลเดอร์ {str(d.relative_to(self.dir)).replace(chr(92), '/')}/"
+                             + (f" มีไฟล์: {', '.join(files)}" if files else " (ว่าง)"))
+            return "\n".join(lines)
+
+        prompt = (ex.get("prompt") or "").strip()
+        if not prompt:
+            raise RuntimeError("กล่อง AI ยังไม่มีคำสั่งงาน")
         guide = (
-            f"คุณคือกล่อง '{box['label']}' ในสายงาน ANVIL\n"
-            f"ของที่ได้รับอยู่ในโฟลเดอร์ in/ (แยกตามพอร์ตรับ) ดู ports.json สำหรับชื่อพอร์ต\n"
-            f"เขียนผลลงโฟลเดอร์ out/<ชื่อพอร์ตส่ง>/ หนึ่งไฟล์ต่อหนึ่งชิ้นงาน "
-            f"พอร์ตส่งที่มี: {', '.join(p['name'] for p in box['outputs'])}\n"
-            f"ห้ามแก้ไฟล์นอกโฟลเดอร์นี้\n\nงานของกล่อง:\n{ex.get('prompt') or ''}\n"
+            f"คุณคือกล่อง \"{box['label']}\" ในสายงานอัตโนมัติ ANVIL ทำงานในโฟลเดอร์ปัจจุบันเท่านั้น\n\n"
+            f"ของที่ได้รับ (อ่านอย่างเดียว):\n{listing(in_dirs, box['inputs'])}\n\n"
+            f"ที่ส่งผล (เขียนไฟล์ลงที่นี่):\n{listing(out_dirs, box['outputs'])}\n\n"
+            "กติกา:\n"
+            "1. หนึ่งไฟล์ในโฟลเดอร์ของพอร์ตส่ง = งานหนึ่งชิ้นที่จะถูกส่งต่อตามท่อของพอร์ตนั้น\n"
+            "2. เลือกพอร์ตส่งตามความหมายของงาน ถ้ามีหลายพอร์ต (เช่น ผ่าน / ไม่ผ่าน) ให้เขียนลงพอร์ตที่ถูกเท่านั้น\n"
+            "3. ตั้งชื่อไฟล์ให้สื่อความ ใช้ .md หรือ .txt สำหรับข้อความ ไฟล์ทั้งหมดเป็น UTF-8 "
+            "(ถ้าอ่านหรือเขียนด้วย PowerShell ให้ใส่ -Encoding UTF8 เสมอ)\n"
+            "4. ห้ามแก้หรือสร้างไฟล์นอกโฟลเดอร์ out/ ห้ามลบไฟล์ใน in/\n"
+            "5. ถ้าข้อมูลไม่พอจะทำงาน ให้เขียนเหตุผลสั้นๆ ลงไฟล์ในพอร์ตที่เหมาะที่สุด แทนการเดา\n\n"
+            f"งานของกล่องนี้:\n{prompt}\n"
         )
+        (self.dir / "_prompt.txt").write_text(guide, encoding="utf-8")
         provider = ex.get("provider") or "codex"
+        exe = find_cli(provider)
+        if not exe:
+            raise RuntimeError(f"เครื่องนี้ไม่มี {provider} CLI")
+        timeout = ex.get("timeout") or 1800
         if provider == "claude":
-            cmd = ["claude", "-p", guide, "--permission-mode", "acceptEdits"]
-            self._run_process(cmd, shell=False, timeout=ex.get("timeout") or 1800)
+            cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "text"]
+            if ex.get("model"):
+                cmd += ["--model", ex["model"]]
+            self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
         else:
-            cmd = ["codex", "exec", "--skip-git-repo-check", "--full-auto", "-"]
-            self._run_process(cmd, shell=False, timeout=ex.get("timeout") or 1800, stdin=guide)
+            cmd = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--color", "never",
+                   "-s", "workspace-write", "-C", str(self.dir), "-o", str(self.dir / "_last_message.txt")]
+            if ex.get("model"):
+                cmd += ["-m", ex["model"]]
+            if ex.get("effort"):
+                cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
+            cmd.append("-")
+            self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
 
     def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
         outputs: dict[str, list[dict[str, Any]]] = {}
@@ -267,6 +309,24 @@ class Job:
             if packets:
                 outputs[port] = packets
         return outputs
+
+
+def find_cli(provider: str) -> str | None:
+    """Locate the Codex / Claude command line: ANVIL_CODEX / ANVIL_CLAUDE, then PATH, then (Codex only)
+    the copy the Codex desktop app installs. The Claude copy inside the Claude desktop app is internal to
+    that app, so Claude must be installed on PATH or pointed to with ANVIL_CLAUDE."""
+    env = os.environ.get(f"ANVIL_{provider.upper()}")
+    if env and Path(env).exists():
+        return env
+    found = shutil.which(provider)
+    if found:
+        return found
+    if provider == "codex":
+        base = Path(os.environ.get("LOCALAPPDATA", "")) / "OpenAI" / "Codex" / "bin"
+        cands = list(base.rglob("codex.exe")) if base.exists() else []
+        if cands:
+            return str(max(cands, key=lambda p: p.stat().st_mtime))
+    return None
 
 
 def process_alive(pid: int) -> bool:
@@ -313,14 +373,21 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--idle-exit", type=float, default=0, help="exit after N seconds without work (tests)")
     ap.add_argument("--parent-pid", type=int, default=0, help="exit when this process ends (used by the server)")
+    ap.add_argument("--keep-work", action="store_true", help="keep work folders of finished jobs for inspection")
+    ap.add_argument("--no-auto-tags", action="store_true", help="do not add codex/claude tags automatically")
     a = ap.parse_args(argv)
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip()]
+    if not a.no_auto_tags:
+        # boxes that use an AI tool only go to machines that actually have it
+        tags += [p for p in ("codex", "claude") if p not in tags and find_cli(p)]
+    Job.keep = a.keep_work
     host = urllib.parse.urlparse(a.server).netloc.replace(":", "_")
     key_file = Path(a.key_file) if a.key_file else Path.home() / ".anvil" / f"worker-{host}-{a.name}.json"
     wid, key = load_or_register(a.server, a.name, tags, a.slots, a.join_token, key_file)
     c = Client(a.server, key)
-    workdir = Path(a.workdir) if a.workdir else Path(tempfile.gettempdir()) / "anvil-work" / wid
+    # absolute: tools are started inside the job folder and get these paths again (codex -C / -o)
+    workdir = (Path(a.workdir) if a.workdir else Path(tempfile.gettempdir()) / "anvil-work" / wid).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
 

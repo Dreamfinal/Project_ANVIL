@@ -123,7 +123,19 @@ export default function Inspector(p: Props) {
               <option value="codex">Codex</option>
               <option value="claude">Claude</option>
             </select>
-            <textarea rows={4} placeholder="คำสั่งงานของกล่องนี้ (รายละเอียด Agent ทำในเฟส 2)" value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
+            <textarea rows={6} placeholder="บอกงานของกล่องนี้ เช่น อ่านข่าวแล้วสรุปไม่เกิน 3 บรรทัด เขียนลงพอร์ต สรุป" value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
+            <div className="two-col">
+              <input placeholder="รุ่นโมเดล (ว่าง = ค่าเริ่มต้น)" value={ex.model ?? ""} onChange={(e) => setEx({ model: e.target.value || undefined })} />
+              {(ex.provider ?? "codex") === "codex" && (
+                <select value={ex.effort ?? ""} onChange={(e) => setEx({ effort: (e.target.value || undefined) as Executor["effort"] })}>
+                  <option value="">ความคิดลึก: ค่าเริ่มต้น</option>
+                  <option value="low">คิดน้อย (เร็ว ประหยัด)</option>
+                  <option value="medium">คิดปานกลาง</option>
+                  <option value="high">คิดลึก</option>
+                </select>
+              )}
+            </div>
+            <div className="muted small">กล่องนี้จะไปรันเฉพาะเครื่องที่มี {ex.provider ?? "codex"} ติดตั้งและล็อกอินไว้</div>
           </>
         )}
         <div className="muted small">อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ ไฟล์ในพอร์ตไหนจะไหลไปตามท่อของพอร์ตนั้น</div>

@@ -8,6 +8,9 @@ export type Executor = {
   command?: string;
   provider?: "codex" | "claude";
   prompt?: string;
+  model?: string;
+  effort?: "low" | "medium" | "high";
+  timeout?: number;
 };
 
 export type BoxData = {

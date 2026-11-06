@@ -159,6 +159,14 @@ class CompileTests(unittest.TestCase):
         r = compile_flow(flow(nodes, [edge("e1", "a", "out", "j", "x")]))
         self.assertIn("JOIN_NEVER", codes(r, "warning"))
 
+    def test_ai_box_requires_its_tool(self):
+        ai = box("ai", executor={"type": "llm-cli", "provider": "codex", "prompt": "สรุป"}, requires=["gpu"])
+        r = compile_flow(flow([ai], []))
+        self.assertEqual(sorted(r["boxes"]["ai"]["requires"]), ["codex", "gpu"])
+        empty = compile_flow(flow([box("ai", executor={"type": "llm-cli", "provider": "claude"})], []))
+        self.assertIn("PROMPT_EMPTY", codes(empty, "warning"))
+        self.assertEqual(empty["boxes"]["ai"]["requires"], ["claude"])
+
     def test_large_flow(self):
         nodes, edges = [], []
         for i in range(2000):

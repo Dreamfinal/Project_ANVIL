@@ -119,6 +119,17 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         trigger = raw.get("trigger") or "each"
         if trigger not in TRIGGERS:
             issues.add("error", "TRIGGER", f"กล่อง {n['label']} ตั้งโหมดรับงานผิด: {trigger}", node=nid)
+        requires = [str(t) for t in (raw.get("requires") or [])]
+        if executor.get("type") == "llm-cli":
+            provider = executor.get("provider") or "codex"
+            if provider not in ("codex", "claude"):
+                issues.add("error", "PROVIDER", f"กล่อง {n['label']} ใช้ AI ที่ไม่รู้จัก: {provider}", node=nid)
+            elif provider not in requires:
+                requires.append(provider)  # only machines that have this AI tool may take the job
+            if not (executor.get("prompt") or "").strip():
+                issues.add("warning", "PROMPT_EMPTY", f"กล่อง AI {n['label']} ยังไม่มีคำสั่งงาน", node=nid)
+        if executor.get("type") == "script" and not (executor.get("command") or "").strip():
+            issues.add("warning", "COMMAND_EMPTY", f"กล่องสคริปต์ {n['label']} ยังไม่มีคำสั่ง", node=nid)
         conc = raw.get("concurrency")
         if conc is not None and (not isinstance(conc, int) or conc < 1):
             issues.add("error", "CONCURRENCY", f"กล่อง {n['label']} ตั้งงานพร้อมกันต้องเป็นจำนวนเต็มตั้งแต่ 1", node=nid)
@@ -131,7 +142,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "executor": executor,
             "trigger": trigger,
             "concurrency": conc,
-            "requires": list(raw.get("requires") or []),
+            "requires": requires,
         }
 
     # ---- edges -------------------------------------------------------------

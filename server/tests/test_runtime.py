@@ -104,7 +104,7 @@ class RuntimeTests(unittest.TestCase):
         cls.db.client.close()
 
     # -- helpers
-    def workers(self, n, tags, slots=2):
+    def workers(self, n, tags, slots=2, env=None):
         procs, logs = [], []
         for i in range(n):
             name = f"{self._testMethodName[:20]}-{i}"
@@ -114,7 +114,7 @@ class RuntimeTests(unittest.TestCase):
                                   "--slots", str(slots), "--key-file", str(self.tmp / f"{name}.json"),
                                   "--workdir", str(self.tmp / "work" / name)],
                                  stdout=logs[-1], stderr=subprocess.STDOUT,
-                                 env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                                 env={**os.environ, "PYTHONIOENCODING": "utf-8", **(env or {})})
             procs.append(p)
 
         def stop():
@@ -266,6 +266,33 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(st["state"], "cancelled")
         self.assertLess(st["results"], 20)
         self.assertEqual(st["jobs"].get("READY", 0) + st["jobs"].get("CLAIMED", 0), 0)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_8_ai_box_reads_inputs_and_picks_its_output_port(self):
+        tag = "t8"
+        ai = lambda nid, outs, prompt: box(nid, outs=outs, requires=[tag],
+                                           executor={"type": "llm-cli", "provider": "codex", "prompt": prompt})
+        f = flow([ai("sum", ("out",), "TASK: summarise"), ai("chk", ("pass", "fail"), "TASK: FAIL this one")],
+                 [edge("sum", "out", "chk", "in")])
+        env = {"ANVIL_CODEX": str(HERE / "fake_codex.cmd"), "ANVIL_TEST_PYTHON": sys.executable}
+        self.workers(1, [tag], env=env)
+        run = self.start(f, [{"box": "sum", "port": "in", "data": {"text": "ข่าวทดสอบ ANVIL"}}])
+        st = self.wait(run, timeout=90)
+        self.assertEqual(st["jobs"], {"DONE": 2}, st)
+        results = self.admin.json("GET", f"/api/runs/{run}/results")
+        self.assertEqual([r["port"] for r in results], ["chk:fail"], "the agent chose the second port")
+        body = urllib.request.urlopen(f"{self.url}/api/blobs/{results[0]['items'][0]['sha256']}").read().decode("utf-8")
+        self.assertIn("ข่าวทดสอบ ANVIL", body, "typed text travelled through both AI boxes as files")
+        self.assertIn("prompt-has-task=True", body)
+
+    def test_9_ai_box_waits_for_a_machine_that_has_the_tool(self):
+        f = flow([box("ai", requires=["t9"], executor={"type": "llm-cli", "provider": "claude", "prompt": "x"})], [])
+        self.workers(1, ["t9"], env={"ANVIL_CLAUDE": "", "PATH": os.environ.get("SystemRoot", "C:\\Windows")}, slots=1)
+        run = self.start(f, [{"box": "ai", "port": "in", "data": {"text": "x"}}])
+        time.sleep(4)
+        st = self.admin.json("GET", f"/api/runs/{run}")
+        self.assertEqual(st["jobs"], {"READY": 1}, "no worker without claude may take the job")
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
 
 
 if __name__ == "__main__":
