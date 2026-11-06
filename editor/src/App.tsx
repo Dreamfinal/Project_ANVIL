@@ -8,8 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BoxNode from "./BoxNode";
 import GroupNode from "./GroupNode";
 import Inspector from "./Inspector";
-import { api } from "./api";
-import { EditorContext } from "./context";
+import RunDialog, { type PortInput } from "./RunDialog";
+import RunPanel from "./RunPanel";
+import { api, type RunInput, type RunStatus, type WorkersState } from "./api";
+import { EditorContext, sumCounts, type LiveView } from "./context";
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
@@ -19,6 +21,14 @@ import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GroupData } fr
 
 const nodeTypes = { box: BoxNode, group: GroupNode };
 const LOCAL_KEY = "anvil.draft.v1";
+const RUN_KEY = "anvil.run.v1";
+
+function readRunId(): string | null {
+  try { return localStorage.getItem(RUN_KEY); } catch { return null; }
+}
+function writeRunId(id: string | null) {
+  try { if (id) localStorage.setItem(RUN_KEY, id); else localStorage.removeItem(RUN_KEY); } catch { /* ignore */ }
+}
 
 function loadInitial(): { name: string; flow: Flow } {
   try {
@@ -45,6 +55,11 @@ function Editor() {
   const [server, setServer] = useState<"unknown" | "online" | "offline">("unknown");
   const [toast, setToast] = useState<string | null>(null);
   const [savedList, setSavedList] = useState<{ name: string; updated_at: string }[] | null>(null);
+  const [runOpen, setRunOpen] = useState(false);
+  const [runBusy, setRunBusy] = useState(false);
+  const [runId, setRunId] = useState<string | null>(readRunId);
+  const [run, setRun] = useState<RunStatus | null>(null);
+  const [workers, setWorkers] = useState<WorkersState | null>(null);
   const lastProblem = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const rf = useReactFlow<AnvilNode, AnvilEdge>();
@@ -70,6 +85,17 @@ function Editor() {
     });
   }, [nodes, issueByNode]);
 
+  // live numbers from the run being watched; a group shows the sum of every box inside it
+  const live: LiveView = useMemo(() => {
+    if (!run) return null;
+    const boxes: Record<string, NonNullable<LiveView>["boxes"][string]> = {};
+    for (const [bid, c] of Object.entries(run.boxes)) { const { label: _l, ...counts } = c; boxes[bid] = counts; }
+    for (const g of nodes) if (g.type === "group") {
+      boxes[g.id] = sumCounts([...descendants(g.id, nodes)].map((id) => boxes[id]).filter(Boolean));
+    }
+    return { running: run.state === "running", boxes };
+  }, [run, nodes]);
+
   const displayEdges = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     const issueEdges = new Set((result?.issues ?? []).filter((i) => i.edge && i.level !== "info").map((i) => i.edge));
@@ -81,13 +107,18 @@ function Editor() {
       const scope = s?.type === "group" && sh?.inner ? s.id : s?.parentId;
       const depth = scope ? depthOf(scope, byId) + 1 : 0;
       const loop = e.data?.maxHops != null;
+      const flowed = run?.edges[e.id];
+      const label = run
+        ? (flowed ? `${flowed} ซอง` : undefined)
+        : loop ? `วนได้ ${e.data?.maxHops} รอบ` : undefined;
       return {
         ...e, hidden, zIndex: depth * 10 + 3,
-        className: issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : undefined,
-        label: loop ? `วนได้ ${e.data?.maxHops} รอบ` : undefined,
+        animated: !!(run?.state === "running" && flowed),
+        className: [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : ""].join(" ").trim() || undefined,
+        label,
       };
     });
-  }, [edges, nodes, result]);
+  }, [edges, nodes, result, run]);
 
   // ---------- live validation via server ----------
   const flow = useMemo(() => toFlow(name, nodes, edges), [name, nodes, edges]);
@@ -107,6 +138,78 @@ function Editor() {
     }, 500);
     return () => window.clearTimeout(t);
   }, [flow, name]);
+
+  // ---------- runs ----------
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => { try { const w = await api.workers(); if (alive) setWorkers(w); } catch { /* server offline */ } };
+    tick();
+    const t = window.setInterval(tick, 3000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, []);
+
+  useEffect(() => {
+    if (!runId) { setRun(null); return; }
+    let alive = true;
+    let timer = 0;
+    const tick = async () => {
+      try {
+        const st = await api.runStatus(runId);
+        if (!alive) return;
+        setRun(st);
+        if (st.state === "running") timer = window.setTimeout(tick, 1000);
+      } catch {
+        if (alive) timer = window.setTimeout(tick, 3000);
+      }
+    };
+    tick();
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [runId]);
+
+  const startLocalWorker = async () => {
+    try { await api.localWorker("start", 2); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว (2 ช่องงาน)"); }
+    catch (e) { say(`เปิด Worker ไม่ได้: ${(e as Error).message}`); }
+  };
+  const stopLocalWorker = async () => {
+    try { await api.localWorker("stop"); setWorkers(await api.workers()); say("ปิด Worker บนเครื่องนี้แล้ว"); }
+    catch (e) { say(`ปิด Worker ไม่ได้: ${(e as Error).message}`); }
+  };
+
+  const openRun = () => {
+    if (server !== "online") { say("ต่อ Server ไม่ได้ เปิด Server ก่อน"); return; }
+    if (!result?.ok) { say("ผังยังมีจุดผิด แก้ตามแถบตรวจผังด้านล่างก่อนรัน"); return; }
+    setRunOpen(true);
+  };
+
+  const startRun = async (ports: PortInput[]) => {
+    setRunBusy(true);
+    try {
+      await api.save(name, flow);
+      const v = await api.publish(name, flow);
+      const inputs: RunInput[] = [];
+      for (const p of ports) {
+        for (const line of p.lines.split("\n").map((l) => l.trim()).filter(Boolean)) inputs.push({ box: p.box, port: p.port, data: { text: line } });
+        for (const f of p.files) inputs.push({ box: p.box, port: p.port, items: [await api.upload(f)], data: null });
+        for (let i = 0; i < p.count; i++) inputs.push({ box: p.box, port: p.port, data: { n: i } });
+      }
+      const r = await api.startRun(v.version_id, inputs);
+      writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
+      say(`เริ่มรันแล้ว ${r.inputs} ซอง`);
+    } catch (e) {
+      say(`เริ่มรันไม่ได้: ${(e as Error).message}`);
+    } finally {
+      setRunBusy(false);
+    }
+  };
+
+  const cancelRun = async () => {
+    if (!runId || !window.confirm("ยกเลิกรอบนี้? งานที่กำลังทำจะทำต่อจนจบ แต่ไม่เริ่มงานใหม่")) return;
+    try { const r = await api.cancelRun(runId); say(`ยกเลิกแล้ว ตัดงานที่รออยู่ ${r.cancelled_jobs} งาน`); }
+    catch (e) { say(`ยกเลิกไม่ได้: ${(e as Error).message}`); }
+  };
+  const closeRun = () => { writeRunId(null); setRunId(null); };
+
+  const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online);
 
   // ---------- helpers ----------
   const replaceAll = useCallback((ns: AnvilNode[], es: AnvilEdge[]) => {
@@ -294,7 +397,7 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside }}>
+    <EditorContext.Provider value={{ toggleCollapse, countInside, live }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand">ANVIL</div>
@@ -311,7 +414,16 @@ function Editor() {
           <button onClick={exportJson}>ส่งออก JSON</button>
           <button onClick={() => fileInput.current?.click()}>นำเข้า JSON</button>
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
+          <div className="sep" />
+          <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
           <div className="grow" />
+          <span className={`workers-chip ${onlineWorkers.length ? "ok" : "none"}`}
+            title={onlineWorkers.map((w) => `${w.name}: ทำอยู่ ${w.busy}/${w.slots}`).join("\n") || "ยังไม่มี Worker ออนไลน์"}>
+            {onlineWorkers.length ? `Worker ${onlineWorkers.length} เครื่อง` : "ไม่มี Worker"}
+          </span>
+          {workers && (workers.local.running
+            ? <button className="link small" onClick={stopLocalWorker}>ปิด Worker เครื่องนี้</button>
+            : <button className="link small" onClick={startLocalWorker}>เปิด Worker เครื่องนี้</button>)}
           <span className={`server ${server}`}>{server === "online" ? "Server ออนไลน์" : server === "offline" ? "Server ออฟไลน์" : "กำลังเชื่อม…"}</span>
         </header>
 
@@ -350,6 +462,13 @@ function Editor() {
               onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)} />
           </aside>
         </div>
+
+        {run && <RunPanel run={run} portLabel={portLabel} onCancel={cancelRun} onClose={closeRun} />}
+
+        {runOpen && result && (
+          <RunDialog entries={result.entries} nodes={nodes} workers={workers} busy={runBusy}
+            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} />
+        )}
 
         <footer className="issues">
           <div className="issues-head">

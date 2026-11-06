@@ -269,6 +269,24 @@ class Job:
         return outputs
 
 
+def process_alive(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259  # STILL_ACTIVE
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def load_or_register(server: str, name: str, tags: list[str], slots: int, join_token: str | None,
                      key_file: Path) -> tuple[str, str]:
     if key_file.exists():
@@ -294,6 +312,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--key-file", default=None)
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--idle-exit", type=float, default=0, help="exit after N seconds without work (tests)")
+    ap.add_argument("--parent-pid", type=int, default=0, help="exit when this process ends (used by the server)")
     a = ap.parse_args(argv)
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip()]
@@ -315,7 +334,13 @@ def main(argv: list[str] | None = None) -> None:
     running: list[threading.Thread] = []
     idle_since = time.time()
     backoff = 0.2
+    last_parent_check = 0.0
     while not stop.is_set():
+        if a.parent_pid and time.time() - last_parent_check > 2:
+            last_parent_check = time.time()
+            if not process_alive(a.parent_pid):
+                log("Server ที่เปิด Worker นี้ปิดไปแล้ว หยุดทำงาน")
+                break
         running = [t for t in running if t.is_alive()]
         if len(running) >= a.slots:
             time.sleep(0.05)

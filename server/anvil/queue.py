@@ -162,6 +162,8 @@ def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkt
 
 def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: str,
              inputs: dict[str, list[str]], trace: str) -> None:
+    if run.get("cancelled"):
+        return  # a cancelled run lets running jobs finish but starts nothing new
     t = now()
     db.jobs.insert_one({
         "_id": new_id("job"), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
@@ -194,7 +196,7 @@ def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any
                 rk = f"{job['box']}:{port}>{r['box']}:{r['port']}"
                 n = hops.get(rk, 0) + 1
                 limit = r.get("maxHops") or DEFAULT_MAX_HOPS
-                pkt = {**base, "_id": new_id("pk"), "hops": {**hops, rk: n}}
+                pkt = {**base, "_id": new_id("pk"), "hops": {**hops, rk: n}, "route": rk}
                 if n > limit:
                     pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
                     db.packets.insert_one(pkt, session=s)
@@ -403,12 +405,60 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
     dropped = db.packets.count_documents({"run_id": run_id, "dropped": True})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
     active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
+
+    # packets per drawn pipe: a route between two real boxes runs through one or more pipes (via)
+    via: dict[str, list[str]] = {}
+    for src, lst in v["compiled"]["routes"].items():
+        for r in lst:
+            via[f"{src}>{r['box']}:{r['port']}"] = r["via"]
+    edges: dict[str, int] = {}
+    for row in db.packets.aggregate([{"$match": {"run_id": run_id, "route": {"$exists": True}, "dropped": {"$ne": True}}},
+                                     {"$group": {"_id": "$route", "n": {"$sum": 1}}}]):
+        for eid in via.get(row["_id"], []):
+            edges[eid] = edges.get(eid, 0) + row["n"]
+
+    if run.get("cancelled") and totals.get("READY"):
+        # a job finishing right as the run was cancelled may have queued one more step; sweep it
+        n = db.jobs.update_many({"run_id": run_id, "status": "READY"},
+                                {"$set": {"status": "CANCELLED", "updated_at": now()}}).modified_count
+        totals["READY"] -= n
+        totals["CANCELLED"] = totals.get("CANCELLED", 0) + n
+        active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
+    state = "running" if active else ("cancelled" if run.get("cancelled") else "finished")
     return {
-        "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"),
-        "state": "running" if active else "finished",
+        "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"), "state": state,
+        "created_at": run["created_at"].isoformat(), "inputs": run.get("inputs", 0),
         "jobs": totals, "boxes": {b: {"label": v["compiled"]["boxes"].get(b, {}).get("label", b), **c} for b, c in boxes.items()},
-        "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
+        "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
     }
+
+
+def cancel_run(db: Database, run_id: str) -> dict[str, Any]:
+    run = db.runs.find_one_and_update({"_id": run_id}, {"$set": {"cancelled": True, "cancelled_at": now()}})
+    if not run:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    r = db.jobs.update_many({"run_id": run_id, "status": "READY"},
+                            {"$set": {"status": "CANCELLED", "lease": None, "updated_at": now()}})
+    db.join_buffers.delete_many({"run_id": run_id})
+    return {"run_id": run_id, "cancelled_jobs": r.modified_count}
+
+
+def list_runs(db: Database, limit: int = 20) -> list[dict[str, Any]]:
+    return [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
+             "inputs": r.get("inputs", 0), "cancelled": bool(r.get("cancelled"))}
+            for r in db.runs.find().sort("created_at", -1).limit(limit)]
+
+
+def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]:
+    t = now()
+    out = []
+    for w in db.workers.find().sort("last_seen", -1).limit(200):
+        seen = w.get("last_seen")
+        busy = db.jobs.count_documents({"status": "CLAIMED", "lease.worker": w["_id"]})
+        out.append({"worker_id": w["_id"], "name": w["name"], "tags": w.get("tags", []), "slots": w.get("slots", 1),
+                    "busy": busy, "online": bool(seen and (t - seen).total_seconds() < online_seconds),
+                    "last_seen": seen.isoformat() if seen else None})
+    return out
 
 
 def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, Any]]:

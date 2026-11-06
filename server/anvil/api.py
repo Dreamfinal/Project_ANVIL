@@ -78,6 +78,7 @@ async def lifespan(_app: FastAPI):
     t.start()
     yield
     stop.set()
+    _stop_local_worker()
 
 
 app = FastAPI(title="ANVIL", version=__version__, lifespan=lifespan)
@@ -193,9 +194,74 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
                        max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"))
 
 
+@app.get("/api/runs", dependencies=[Depends(require_admin)])
+def list_runs(limit: int = 20) -> list[dict[str, Any]]:
+    return q.list_runs(get_db(), min(max(limit, 1), 200))
+
+
 @app.get("/api/runs/{run_id}", dependencies=[Depends(require_admin)])
 def run_status(run_id: str) -> dict[str, Any]:
     return q.run_status(get_db(), run_id)
+
+
+@app.post("/api/runs/{run_id}/cancel", dependencies=[Depends(require_admin)])
+def cancel_run(run_id: str) -> dict[str, Any]:
+    return q.cancel_run(get_db(), run_id)
+
+
+@app.get("/api/workers", dependencies=[Depends(require_admin)])
+def list_workers() -> dict[str, Any]:
+    return {"workers": q.list_workers(get_db()), "local": _local_worker_state()}
+
+
+# ---------------------------------------------------------------- a helper worker on this machine
+# The canvas can start one worker next to the server so a single PC can run flows without a terminal.
+
+_local = {"proc": None, "slots": 0, "log": None}
+_local_lock = threading.Lock()
+
+
+def _local_worker_state() -> dict[str, Any]:
+    p = _local["proc"]
+    running = bool(p and p.poll() is None)
+    return {"running": running, "slots": _local["slots"] if running else 0, "pid": p.pid if running else None}
+
+
+@app.post("/api/local-worker", dependencies=[Depends(require_admin)])
+def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    import subprocess
+    import sys
+    action = body.get("action")
+    with _local_lock:
+        p = _local["proc"]
+        if p and p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=10)
+            except Exception:
+                p.kill()
+        if _local["log"]:
+            _local["log"].close()
+        _local.update(proc=None, slots=0, log=None)
+        if action == "start":
+            slots = max(1, min(int(body.get("slots") or 2), 32))
+            port = os.environ.get("ANVIL_PORT", "8790")
+            name = f"{os.environ.get('COMPUTERNAME', 'server')}-local"
+            log = open(DATA_DIR / "local-worker.log", "ab")
+            proc = subprocess.Popen(
+                [sys.executable, str(Path(__file__).resolve().parents[1] / "run_worker.py"),
+                 "--server", f"http://127.0.0.1:{port}", "--name", name, "--slots", str(slots),
+                 "--join-token", _secret("join_token.txt", "ANVIL_JOIN_TOKEN"),
+                 "--key-file", str(DATA_DIR / "local-worker.json"), "--parent-pid", str(os.getpid())],
+                stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+            _local.update(proc=proc, slots=slots, log=log)
+    return _local_worker_state()
+
+
+def _stop_local_worker() -> None:
+    p = _local["proc"]
+    if p and p.poll() is None:
+        p.terminate()
 
 
 @app.get("/api/runs/{run_id}/results", dependencies=[Depends(require_admin)])

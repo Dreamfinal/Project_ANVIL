@@ -3,9 +3,11 @@ import { memo, useContext } from "react";
 import { GROUP_HEAD, ROW, groupPortsHeight } from "./model";
 import type { GroupNode as GroupNodeType } from "./types";
 import { EditorContext } from "./context";
+import LiveBadge from "./LiveBadge";
 
 function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   const ctx = useContext(EditorContext);
+  const counts = ctx.live?.boxes[id];
   const top = (i: number) => GROUP_HEAD + 8 + i * ROW + ROW / 2;
   return (
     <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`}>
@@ -19,7 +21,9 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
           {data.collapsed ? "▸" : "▾"}
         </button>
         <span className="group-title" title={data.label}>{data.label}</span>
-        <span className="muted small">{data.collapsed ? `${ctx.countInside(id)} กล่องข้างใน` : "กรุ๊ป"}</span>
+        {ctx.live
+          ? <LiveBadge c={counts} compact />
+          : <span className="muted small">{data.collapsed ? `${ctx.countInside(id)} กล่องข้างใน` : "กรุ๊ป"}</span>}
       </div>
 
       {data.inputs.map((p, i) => (

@@ -134,7 +134,7 @@ class RuntimeTests(unittest.TestCase):
         deadline = time.time() + timeout
         while time.time() < deadline:
             st = self.admin.json("GET", f"/api/runs/{run_id}")
-            if st["state"] == "finished":
+            if st["state"] in ("finished", "cancelled"):
                 return st
             time.sleep(0.3)
         self.fail(f"run did not finish: {st}")
@@ -238,6 +238,34 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(len(jobs), 5)
         self.assertTrue(all(set(j["inputs"]) == {"x", "y"} for j in jobs))
         self.assertEqual(len({j["trace"] for j in jobs}), 5, "each story joined with its own pair")
+
+    def test_6_pipe_counts_follow_the_drawn_pipes(self):
+        tag = "t6"
+        f = flow([box("A", requires=[tag]), group("G"), box("g1", "G", requires=[tag]), box("g2", "G", requires=[tag]),
+                  box("C", requires=[tag])],
+                 [edge("A", "out", "G", "gin"), edge("G", "gin", "g1", "in"), edge("g1", "out", "g2", "in"),
+                  edge("g2", "out", "G", "gout"), edge("G", "gout", "C", "in")])
+        ids = [e["id"] for e in f["edges"]]
+        self.workers(1, [tag])
+        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(5)])
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["edges"], {i: 5 for i in ids}, "every drawn pipe, including group ports, carried 5 packets")
+        self.assertEqual(st["boxes"]["g1"]["DONE"], 5)
+
+    def test_7_cancel_stops_new_work(self):
+        tag = "t7"
+        f = flow([box("A", requires=[tag]), box("S", requires=[tag], executor={"type": "passthrough", "delay": 0.4}),
+                  box("C", requires=[tag])],
+                 [edge("A", "out", "S", "in"), edge("S", "out", "C", "in")])
+        self.workers(1, [tag], slots=1)
+        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(20)])
+        time.sleep(1.5)
+        r = self.admin.json("POST", f"/api/runs/{run}/cancel")
+        self.assertGreater(r["cancelled_jobs"], 0)
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["state"], "cancelled")
+        self.assertLess(st["results"], 20)
+        self.assertEqual(st["jobs"].get("READY", 0) + st["jobs"].get("CLAIMED", 0), 0)
 
 
 if __name__ == "__main__":

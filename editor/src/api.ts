@@ -1,10 +1,10 @@
 import type { CompileResult, Flow } from "./types";
 
-async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
   const res = await fetch(url, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: raw ? { "Content-Type": "application/octet-stream" } : body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
   if (!res.ok) {
     let msg = `${res.status}`;
@@ -14,10 +14,38 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   return res.json() as Promise<T>;
 }
 
+export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED", number>>;
+export type RunStatus = {
+  run_id: string; version_id: string; name: string; state: "running" | "finished" | "cancelled";
+  created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
+  edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
+};
+export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
+export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown };
+export type WorkerInfo = { worker_id: string; name: string; tags: string[]; slots: number; busy: number; online: boolean; last_seen: string | null };
+export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null } };
+
+async function sha256(file: Blob): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export const api = {
   health: () => call<{ ok: boolean; version: string }>("GET", "/api/health"),
   list: () => call<{ name: string; updated_at: string }[]>("GET", "/api/flows"),
   load: (name: string) => call<Flow>("GET", `/api/flows/${encodeURIComponent(name)}`),
   save: (name: string, flow: Flow) => call<{ saved: string; ok: boolean }>("PUT", `/api/flows/${encodeURIComponent(name)}`, flow),
   compile: (flow: Flow) => call<CompileResult>("POST", "/api/compile", flow),
+  publish: (name: string, flow: Flow) => call<{ version_id: string }>("POST", `/api/flows/${encodeURIComponent(name)}/publish`, flow),
+  startRun: (version_id: string, inputs: RunInput[]) => call<{ run_id: string; inputs: number }>("POST", "/api/runs", { version_id, inputs }),
+  runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),
+  runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
+  cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),
+  workers: () => call<WorkersState>("GET", "/api/workers"),
+  localWorker: (action: "start" | "stop", slots = 2) => call<WorkersState["local"]>("POST", "/api/local-worker", { action, slots }),
+  upload: async (file: File) => {
+    const digest = await sha256(file);
+    await call("PUT", `/api/blobs/${digest}`, undefined, file);
+    return { name: file.name, sha256: digest, size: file.size };
+  },
 };
