@@ -7,11 +7,21 @@ so the runtime only ever sees "box output port -> box input port" routes.
 
 from __future__ import annotations
 
+import hashlib
+import re
 from collections import defaultdict
 from typing import Any
 
 SCHEMA = "anvil-flow/1"
-EXECUTOR_TYPES = {"passthrough", "script", "llm-cli"}
+# what a box can have attached (phase 3): agent = AGENTS.md, python = uploaded .py scripts,
+# agent-python = both (the agent runs the scripts itself). "none" = nothing attached yet, the box
+# just passes pieces through. passthrough / script / llm-cli are the older kinds: hidden from the
+# editor's menu but old flows keep running.
+EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli"}
+AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
+SCRIPT_TYPES = {"python", "agent-python"}
+AGENTS_MD_LONG = 60_000  # characters; longer files tend to make agents forget the middle
+SCRIPT_NAME_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TRIGGERS = {"each", "join"}
 DEFAULT_MAX_HOPS = 10
 
@@ -120,16 +130,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         if trigger not in TRIGGERS:
             issues.add("error", "TRIGGER", f"กล่อง {n['label']} ตั้งโหมดรับงานผิด: {trigger}", node=nid)
         requires = [str(t) for t in (raw.get("requires") or [])]
-        if executor.get("type") == "llm-cli":
-            provider = executor.get("provider") or "codex"
-            if provider not in ("codex", "claude"):
-                issues.add("error", "PROVIDER", f"กล่อง {n['label']} ใช้ AI ที่ไม่รู้จัก: {provider}", node=nid)
-            elif provider not in requires:
-                requires.append(provider)  # only machines that have this AI tool may take the job
-            if not (executor.get("prompt") or "").strip():
-                issues.add("warning", "PROMPT_EMPTY", f"กล่อง AI {n['label']} ยังไม่มีคำสั่งงาน", node=nid)
-        if executor.get("type") == "script" and not (executor.get("command") or "").strip():
-            issues.add("warning", "COMMAND_EMPTY", f"กล่องสคริปต์ {n['label']} ยังไม่มีคำสั่ง", node=nid)
+        files = _check_executor(executor, n["label"], nid, requires, issues)
         conc = raw.get("concurrency")
         if conc is not None and (not isinstance(conc, int) or conc < 1):
             issues.add("error", "CONCURRENCY", f"กล่อง {n['label']} ตั้งงานพร้อมกันต้องเป็นจำนวนเต็มตั้งแต่ 1", node=nid)
@@ -143,6 +144,8 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "trigger": trigger,
             "concurrency": conc,
             "requires": requires,
+            # sha256 of every file attached to the box (AGENTS.md, scripts): the version this run uses
+            "files": files,
         }
 
     # ---- gate settings -----------------------------------------------------
@@ -376,6 +379,65 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         "issues": issues.items,
         "ok": not issues.has_error,
     }
+
+
+def file_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
+    """Uploaded files a box needs (stored by sha256): scripts for python / agent-python."""
+    if executor.get("type") not in SCRIPT_TYPES:
+        return []
+    return [f for f in executor.get("scripts") or [] if isinstance(f, dict)]
+
+
+def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str], issues: Issues) -> dict[str, str]:
+    """Check what is attached to a box; add the AI tool to `requires`; return {file name: sha256}."""
+    t = ex.get("type")
+    files: dict[str, str] = {}
+    if t == "none":
+        issues.add("warning", "NOTHING_ATTACHED",
+                   f"กล่อง {label} ยังไม่ได้เลือกว่าแปะอะไร (ตอนรันจะส่งของผ่านไปเฉยๆ)", node=nid)
+    if t in AGENT_TYPES:
+        provider = ex.get("provider") or "codex"
+        if provider not in ("codex", "claude"):
+            issues.add("error", "PROVIDER", f"กล่อง {label} ใช้ AI ที่ไม่รู้จัก: {provider}", node=nid)
+        elif provider not in requires:
+            requires.append(provider)  # only machines that have this AI tool may take the job
+    if t == "llm-cli" and not (ex.get("prompt") or "").strip():
+        issues.add("warning", "PROMPT_EMPTY", f"กล่อง AI {label} ยังไม่มีคำสั่งงาน", node=nid)
+    if t in ("agent", "agent-python"):
+        text = ex.get("agents_md")
+        if not isinstance(text, str) or not text.strip():
+            issues.add("error", "AGENTS_MD_EMPTY", f"กล่อง {label} ยังไม่มี AGENTS.md", node=nid)
+        else:
+            files["AGENTS.md"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            if len(text) > AGENTS_MD_LONG:
+                issues.add("warning", "AGENTS_MD_LONG",
+                           f"AGENTS.md ของกล่อง {label} ยาว {len(text):,} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง", node=nid)
+    if t in SCRIPT_TYPES:
+        scripts = ex.get("scripts")
+        if not isinstance(scripts, list) or not scripts:
+            issues.add("error", "SCRIPTS_EMPTY", f"กล่อง {label} ยังไม่ได้อัปโหลดสคริปต์ .py", node=nid)
+            scripts = []
+        for f in scripts:
+            name = f.get("name") if isinstance(f, dict) else None
+            digest = f.get("sha256") if isinstance(f, dict) else None
+            if not isinstance(name, str) or not name.lower().endswith(".py") or SCRIPT_NAME_BAD.search(name) \
+                    or name.strip(" .") != name:
+                issues.add("error", "SCRIPT_NAME", f"กล่อง {label}: ชื่อสคริปต์ต้องเป็นไฟล์ .py ไม่มี / หรือ \\ ({name})", node=nid)
+                continue
+            if not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
+                issues.add("error", "SCRIPT_FILE", f"กล่อง {label}: สคริปต์ {name} ไม่มี sha256", node=nid)
+                continue
+            if name.lower() in {k.lower() for k in files}:
+                issues.add("error", "SCRIPT_DUP", f"กล่อง {label} มีสคริปต์ชื่อซ้ำ: {name}", node=nid)
+                continue
+            files[name] = digest
+        if t == "python" and scripts:
+            main = ex.get("main")
+            if not main:
+                issues.add("error", "SCRIPT_MAIN", f"กล่อง {label} ยังไม่ได้เลือกไฟล์หลัก", node=nid)
+            elif main not in files:
+                issues.add("error", "SCRIPT_MAIN", f"กล่อง {label}: ไม่พบไฟล์หลัก {main} ในสคริปต์ที่อัปโหลด", node=nid)
+    return files
 
 
 # fixed ports per gate type: inputs ("many" = 2 or more, any ids), outputs

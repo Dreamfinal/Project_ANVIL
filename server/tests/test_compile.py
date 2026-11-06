@@ -212,6 +212,66 @@ class CompileTests(unittest.TestCase):
         self.assertTrue(clock()["ok"])
 
 
+SHA = "a" * 64
+
+
+class AttachedTests(unittest.TestCase):
+    """Phase 3: what a box has attached (Agent / Python / Agent + Python)."""
+
+    def one(self, executor):
+        return compile_flow(flow([box("b", executor=executor)], []))
+
+    def test_nothing_attached_is_a_warning_and_passes_through(self):
+        r = self.one({"type": "none"})
+        self.assertTrue(r["ok"])
+        self.assertIn("NOTHING_ATTACHED", codes(r, "warning"))
+
+    def test_agent_needs_agents_md(self):
+        self.assertIn("AGENTS_MD_EMPTY", codes(self.one({"type": "agent", "agents_md": "  \n"}), "error"))
+        r = self.one({"type": "agent", "agents_md": "# หน้าที่\nสรุปข่าว\n"})
+        self.assertTrue(r["ok"], r["issues"])
+        import hashlib
+        self.assertEqual(r["boxes"]["b"]["files"], {"AGENTS.md": hashlib.sha256("# หน้าที่\nสรุปข่าว\n".encode()).hexdigest()})
+        self.assertEqual(r["boxes"]["b"]["requires"], ["codex"], "agent boxes go to machines that have the AI tool")
+
+    def test_very_long_agents_md_warns(self):
+        self.assertIn("AGENTS_MD_LONG", codes(self.one({"type": "agent", "agents_md": "x" * 70_000}), "warning"))
+
+    def test_python_needs_scripts_and_a_main_file(self):
+        self.assertIn("SCRIPTS_EMPTY", codes(self.one({"type": "python", "scripts": []}), "error"))
+        s = [{"name": "ทำงาน.py", "sha256": SHA, "size": 10}]
+        self.assertIn("SCRIPT_MAIN", codes(self.one({"type": "python", "scripts": s}), "error"))
+        self.assertIn("SCRIPT_MAIN", codes(self.one({"type": "python", "scripts": s, "main": "อื่น.py"}), "error"))
+        r = self.one({"type": "python", "scripts": s, "main": "ทำงาน.py"})
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(r["boxes"]["b"]["files"], {"ทำงาน.py": SHA})
+        self.assertEqual(r["boxes"]["b"]["requires"], [], "python boxes need no AI tool")
+
+    def test_script_names_are_checked(self):
+        for bad in ("../x.py", "a/b.py", "notes.txt", ".py "):
+            r = self.one({"type": "python", "scripts": [{"name": bad, "sha256": SHA}], "main": bad})
+            self.assertIn("SCRIPT_NAME", codes(r, "error"), bad)
+        r = self.one({"type": "python", "main": "a.py",
+                      "scripts": [{"name": "a.py", "sha256": SHA}, {"name": "A.py", "sha256": SHA}]})
+        self.assertIn("SCRIPT_DUP", codes(r, "error"))
+        r = self.one({"type": "python", "main": "a.py", "scripts": [{"name": "a.py", "sha256": "nope"}]})
+        self.assertIn("SCRIPT_FILE", codes(r, "error"))
+
+    def test_agent_python_needs_both(self):
+        s = [{"name": "ปรับขนาด.py", "sha256": SHA}]
+        self.assertIn("AGENTS_MD_EMPTY", codes(self.one({"type": "agent-python", "scripts": s}), "error"))
+        self.assertIn("SCRIPTS_EMPTY", codes(self.one({"type": "agent-python", "agents_md": "ทำรูป"}), "error"))
+        r = self.one({"type": "agent-python", "agents_md": "ทำรูป", "scripts": s, "provider": "claude"})
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(sorted(r["boxes"]["b"]["files"]), ["AGENTS.md", "ปรับขนาด.py"])
+        self.assertEqual(r["boxes"]["b"]["requires"], ["claude"])
+
+    def test_older_box_kinds_still_compile(self):
+        for ex in ({"type": "passthrough"}, {"type": "script", "command": "python x.py"},
+                   {"type": "llm-cli", "provider": "codex", "prompt": "x"}):
+            self.assertTrue(self.one(ex)["ok"], ex)
+
+
 class TimerNextFire(unittest.TestCase):
     """_next_due works in the server's local time; 6 Nov 2026 is a Friday (weekday 4)."""
 

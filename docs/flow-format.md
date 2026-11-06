@@ -12,7 +12,7 @@
       "x": 40, "y": 80,
       "inputs":  [{ "id": "in1",  "name": "โจทย์", "required": true }],
       "outputs": [{ "id": "out1", "name": "ข่าวดิบ" }],
-      "executor": { "type": "passthrough" },
+      "executor": { "type": "agent", "provider": "codex", "agents_md": "# หน้าที่\nหาข่าวตามโจทย์\n" },
       "concurrency": null, "requires": []
     },
     {
@@ -40,10 +40,26 @@
 | `parent` | `null` = อยู่ชั้นนอกสุด หรือ id ของกรุ๊ปที่อยู่ข้างใน | เหมือนกัน (กรุ๊ปซ้อนกรุ๊ปได้ไม่จำกัด) |
 | `x`, `y` | ตำแหน่งเทียบกับกรุ๊ปแม่ | เหมือนกัน; มี `w`, `h`, `collapsed` เพิ่ม |
 | `inputs` / `outputs` | พอร์ตรับ / พอร์ตส่ง; `id` ไม่ซ้ำภายในโหนด; `required` ใช้กับพอร์ตรับ | พอร์ตขอบของกรุ๊ป |
-| `executor` | `{type: passthrough | script | llm-cli, ...}` ค่าเริ่มต้น `passthrough` (เฟส 3 จะเพิ่มแบบแปะ Agent / Python และชนิด Work / QC ยังไม่ได้สร้าง ดู [DESIGN-phase3.md](DESIGN-phase3.md)) | ไม่มี |
+| `executor` | กล่องแปะอะไร ดู[ตาราง executor](#executor-กล่องแปะอะไร) · ไม่มีช่องนี้ = `passthrough` | ไม่มี |
 | `trigger` | **เลิกใช้แล้ว** (6 พ.ย. 2569) กล่องเริ่มทำงานทันทีเสมอ ไฟล์เก่าที่มี `join` หน้าจอจะแปลงเป็นเกต AND ให้ตอนเปิด และ Server ยังอ่านได้ | ไม่มี |
 | `concurrency` | ทำพร้อมกันได้สูงสุดกี่ชิ้นรวมทุกเครื่อง; `null` = ไม่จำกัด | ไม่มี |
 | `requires` | แท็กเครื่องที่ต้องมี เช่น `["codex"]` | ไม่มี |
+
+## executor (กล่องแปะอะไร)
+
+ดูแบบเต็มใน [DESIGN-phase3.md](DESIGN-phase3.md)
+
+| `type` | ชื่อบนหน้าจอ | ช่องอื่น |
+|---|---|---|
+| `none` | ยังไม่แปะ (ค่าเริ่มต้นของกล่องใหม่) | — · ตอนรันส่งของผ่านไปเฉยๆ ตรวจผังเตือน `NOTHING_ATTACHED` |
+| `agent` | Agent | `agents_md` (ข้อความ `AGENTS.md` ทั้งไฟล์ ต้องมี) · `provider`: `codex` / `claude` · `model` · `effort`: `low` / `medium` / `high` (Codex) · `timeout` วินาที |
+| `python` | Python | `scripts`: `[{name, sha256, size}]` ไฟล์ `.py` ที่อัปโหลดแล้ว (ต้องมี) · `main`: ชื่อไฟล์หลัก (ต้องอยู่ใน `scripts`) · `timeout` |
+| `agent-python` | Agent + Python | ช่องของ `agent` ทั้งหมด + `scripts` (ไม่มี `main` เพราะ Agent เลือกรันเอง) |
+| `passthrough` | ส่งผ่าน (แบบเดิม) | `port`, `delay` · ซ่อนจากหน้าจอ ใช้ในชุดทดสอบ |
+| `script` | คำสั่งแบบข้อความ (แบบเดิม) | `command` · ซ่อนจากหน้าจอ ผังเก่ายังรันได้ |
+| `llm-cli` | AI คำสั่งงาน (แบบเดิม) | `prompt`, `provider`, `model`, `effort` · หน้าจอแปลงเป็น `agent` ให้ตอนเปิด (`prompt` → `agents_md`) Server ยังรันแบบเดิมได้ |
+
+ผังที่คลี่แล้วมีช่อง `files` ต่อกล่อง = `{ชื่อไฟล์: sha256}` ของ `AGENTS.md` และสคริปต์ฉบับที่รอบรันนั้นใช้ · เผยแพร่ผังที่อ้างสคริปต์ที่ยังไม่อยู่บน Server ไม่ได้ (`BLOB_MISSING`)
 
 ## เกต (`kind: "gate"`)
 

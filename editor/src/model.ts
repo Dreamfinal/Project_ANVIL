@@ -1,6 +1,6 @@
 import type { Connection } from "@xyflow/react";
 import type {
-  AnvilEdge, AnvilNode, BoxData, BoxNode, Flow, FlowEdge, FlowNode, GateData, GateNode, GroupData, GroupNode,
+  AnvilEdge, AnvilNode, BoxData, BoxNode, Executor, Flow, FlowEdge, FlowNode, GateData, GateNode, GroupData, GroupNode,
 } from "./types";
 
 // ---------- sizes ----------
@@ -187,7 +187,7 @@ export function newBox(position: { x: number; y: number }, parentId?: string): B
       label: "กล่องใหม่",
       inputs: [{ id: uid("p"), name: "รับ", required: true }],
       outputs: [{ id: uid("p"), name: "ส่ง" }],
-      executor: { type: "passthrough" }, trigger: "each", concurrency: null, requires: [],
+      executor: { type: "none" }, trigger: "each", concurrency: null, requires: [],
     },
   };
 }
@@ -337,13 +337,22 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
   return { schema: "anvil-flow/1", name, nodes: out, edges: fe };
 }
 
-export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; migrated: number } {
+/** What opening an older file changed, for a message to the user (empty = nothing changed). */
+export function migrationNote(r: { migrated: number; agents: number }) {
+  const parts = [];
+  if (r.migrated) parts.push(`แปลงกล่องที่เคยตั้ง "รอให้ครบ" ${r.migrated} กล่องเป็นเกต AND`);
+  if (r.agents) parts.push(`ย้ายคำสั่งงานของกล่อง AI ${r.agents} กล่องไปเป็น AGENTS.md`);
+  return parts.length ? `${parts.join(" และ")} แล้ว กดบันทึกเพื่อเก็บ` : "";
+}
+
+export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; migrated: number; agents: number } {
+  const agents = flow.nodes.filter((f) => f.kind === "box" && f.executor?.type === "llm-cli").length;
   const nodes: AnvilNode[] = flow.nodes.map((f) => {
     const common = { id: f.id, position: { x: f.x, y: f.y }, ...(f.parent ? { parentId: f.parent, extent: "parent" as const } : {}) };
     if (f.kind === "box") {
       const n: BoxNode = { ...common, type: "box", data: {
         label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [],
-        executor: f.executor ?? { type: "passthrough" }, trigger: f.trigger ?? "each",
+        executor: migrateExecutor(f.executor ?? { type: "passthrough" }), trigger: f.trigger ?? "each",
         concurrency: f.concurrency ?? null, requires: f.requires ?? [] } };
       return n;
     }
@@ -368,8 +377,34 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
       targetHandle: targetHandleFor(t, e.to.port), data: { maxHops: e.maxHops ?? null } });
   }
   const migrated = migrateWaitingBoxes(nodes, edges);
-  return { nodes: applyVisibility(sortByDepth(migrated.nodes)), edges: migrated.edges, migrated: migrated.count };
+  return { nodes: applyVisibility(sortByDepth(migrated.nodes)), edges: migrated.edges, migrated: migrated.count, agents };
 }
+
+/** Older AI boxes had a typed task ("คำสั่งงาน"); it becomes the box's AGENTS.md. */
+export function migrateExecutor(ex: Executor): Executor {
+  if (ex.type !== "llm-cli") return ex;
+  const { prompt, ...rest } = ex;
+  return { ...rest, type: "agent", agents_md: prompt ?? "" };
+}
+
+// ---------- AGENTS.md / attached files ----------
+/** Read check, layer 3: what the editor shows about an AGENTS.md before it is used. */
+export const AGENTS_MD_LONG = 60_000; // same limit as the server's warning
+export function agentsMdInfo(text: string) {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  const headings = lines.filter((l) => /^#{1,6}\s+\S/.test(l)).map((l) => l.replace(/^#+\s+/, ""));
+  return { lines: text.trim() ? lines.length : 0, headings, chars: text.length,
+    bytes: new TextEncoder().encode(text).length, long: text.length > AGENTS_MD_LONG };
+}
+export function sizeText(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+export const ATTACH_LABEL: Record<string, string> = {
+  none: "ยังไม่แปะ", agent: "Agent", python: "Python", "agent-python": "Agent + Python",
+  passthrough: "ส่งผ่าน", script: "คำสั่ง", "llm-cli": "AI",
+};
 
 /** Boxes no longer wait by themselves: a box set to "wait for all ports" (old files) becomes an
  * AND gate in front of the box, one gate leg per old port, and the box keeps a single input. */

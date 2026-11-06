@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import unittest
 import urllib.request
@@ -570,6 +571,101 @@ class RuntimeTests(unittest.TestCase):
         res = self.admin.json("GET", f"/api/runs/{run}/results")
         self.assertEqual(res[0]["data"]["values"], {"คะแนน": 8})
         self.assertEqual([i["name"] for i in res[0]["items"]], ["answer.md"], "the values file is not sent as a file")
+
+    # ---------------------------------------------------------------- phase 3: what a box has attached
+    def upload(self, name, text):
+        p = self.tmp / "up" / uuid.uuid4().hex[:6] / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(textwrap.dedent(text).lstrip(), encoding="utf-8")
+        return self.admin.put_file(p)
+
+    def body(self, item):
+        return urllib.request.urlopen(f"{self.url}/api/blobs/{item['sha256']}").read().decode("utf-8")
+
+    FAKE = {"ANVIL_CODEX": str(HERE / "fake_codex.cmd"), "ANVIL_TEST_PYTHON": sys.executable}
+
+    def test_p1_python_box_runs_uploaded_scripts(self):
+        t = "p1"
+        helper = self.upload("helper.py", "def shout(s):\n    return s.upper() + ' !'\n")
+        main = self.upload("หลัก.py", """
+            import os, pathlib, time
+            from helper import shout
+            time.sleep(1)  # long enough that the second machine picks up work too
+            text = " ".join(p.read_text() for p in sorted(pathlib.Path("in/in").rglob("*.txt")))
+            out = pathlib.Path(os.environ["ANVIL_OUT"]) / "out"
+            (out / "ผล.txt").write_text(shout(text) + " ไทย")
+            print("เสร็จ")
+        """)
+        f = flow([box("py", requires=[t], executor={"type": "python", "scripts": [helper, main], "main": "หลัก.py"})], [])
+        self.workers(2, [t], slots=1)
+        run = self.start(f, [{"box": "py", "port": "in", "data": {"text": f"hello {i}"}} for i in range(4)])
+        st = self.wait(run, timeout=90)
+        self.assertEqual(st["jobs"], {"DONE": 4}, st)
+        machines = {j["lease"]["worker"] for j in self.db.jobs.find({"run_id": run})}
+        self.assertEqual(len(machines), 2, "both machines fetched the scripts and ran them")
+        bodies = sorted(self.body(r["items"][0]) for r in self.admin.json("GET", f"/api/runs/{run}/results"))
+        self.assertEqual(bodies, [f"HELLO {i} ! ไทย" for i in range(4)], "every machine ran the same uploaded scripts")
+
+    def test_p2_python_script_that_fails_is_retried(self):
+        t = "p2"
+        bad = self.upload("พัง.py", "import sys\nprint('สคริปต์เสีย')\nsys.exit(3)\n")
+        f = flow([box("py", requires=[t], executor={"type": "python", "scripts": [bad], "main": "พัง.py"})], [])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "py", "port": "in", "data": {"text": "x"}}], max_attempts=2)
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"FAILED": 1})
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertEqual(job["attempt"], 2, "tried again before giving up")
+        self.assertIn("รหัส 3", job["error"])
+        self.assertIn("สคริปต์เสีย", job["error"], "what the script printed is kept")
+
+    def test_p3_publish_needs_scripts_to_be_uploaded(self):
+        f = flow([box("py", executor={"type": "python", "main": "x.py",
+                                      "scripts": [{"name": "x.py", "sha256": "b" * 64, "size": 1}]})], [])
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/flows/t/publish", f)
+        self.assertEqual(e.exception.code, "BLOB_MISSING")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_p4_agent_gets_the_whole_agents_md_numbered(self):
+        t = "p4"
+        md = "\n".join(f"บรรทัด {i}" for i in range(1, 31)) + "\nTASK: ตอบ\n"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": md})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "ข่าว"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        for line in (" 1 | บรรทัด 1", "15 | บรรทัด 15", "30 | บรรทัด 30", "31 | TASK: ตอบ", "AGENTS.md จบ (บรรทัด 31 จาก 31)"):
+            self.assertIn(line, got)
+        self.assertIn("prompt-has-task=True", got)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_p5_agent_with_scripts_finds_them_read_only_in_tools(self):
+        t = "p5"
+        tool = self.upload("ทักทาย.py", "import os\nprint('สวัสดี', os.access(__file__, os.W_OK))\n")
+        f = flow([box("ap", requires=[t], executor={"type": "agent-python", "provider": "codex",
+                                                     "agents_md": "RUN_TOOL แล้วส่งผล", "scripts": [tool]})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ap", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        self.assertIn("tool ทักทาย.py exit=0 said=สวัสดี False", got, "script is there, runs, and is read-only")
+        self.assertIn("เครื่องมือ/ทักทาย.py", got, "the prompt lists the scripts")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_p6_editing_agents_md_does_not_change_a_started_run(self):
+        t = "p6"
+        ag = lambda md: flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": md})], [])
+        run1 = self.start(ag("TASK: ฉบับหนึ่ง"), [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        run2 = self.start(ag("TASK: ฉบับสอง"), [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        self.workers(1, [t], env=self.FAKE)  # both runs wait until now: the file was edited in between
+        got = {}
+        for run in (run1, run2):
+            self.wait(run, timeout=60)
+            got[run] = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        self.assertIn("ฉบับหนึ่ง", got[run1])
+        self.assertNotIn("ฉบับสอง", got[run1])
+        self.assertIn("ฉบับสอง", got[run2])
 
 
 if __name__ == "__main__":

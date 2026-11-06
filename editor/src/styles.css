@@ -103,7 +103,14 @@ select + textarea, select + select { margin-top: 6px; }
   border-left: 5px solid var(--ex-pass); box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 .box.exec-script { border-left-color: var(--ex-script); }
-.box.exec-llm-cli { border-left-color: var(--ex-llm); }
+.box.exec-llm-cli, .box.exec-agent { border-left-color: var(--ex-llm); }
+.box.exec-python { border-left-color: var(--ex-script); }
+.box.exec-agent-python { border-left-color: var(--ex-llm); border-left-style: double; border-left-width: 7px; }
+.box.exec-none { border-left-color: #d6d4cc; border-left-style: dashed; }
+.badge.attach-none { background: #f4f3ef; color: #9a988f; font-style: italic; }
+.badge.attach-agent { background: #fbe9df; color: #a2461a; }
+.badge.attach-python { background: #ece7fa; color: #5a40b4; }
+.badge.attach-agent-python { background: linear-gradient(90deg, #fbe9df 50%, #ece7fa 50%); color: #6b3a57; }
 .box.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
 .issue-error .box, .issue-error .group { box-shadow: 0 0 0 2px var(--error); }
 .issue-warning .box, .issue-warning .group { box-shadow: 0 0 0 2px #e2a33c; }
@@ -224,6 +231,20 @@ select + textarea, select + select { margin-top: 6px; }
 .day-row .day.on { background: #b07812; border-color: #b07812; color: #fff; font-weight: 600; }
 .day-row .day:disabled { cursor: not-allowed; opacity: 0.8; }
 code { font-size: 12px; background: #f1efe8; padding: 0 4px; border-radius: 4px; }
+
+/* ---------- what a box has attached ---------- */
+.head-actions { display: flex; gap: 10px; align-items: center; }
+.link-btn { color: var(--accent); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+textarea.agents-md { font-size: 13px; line-height: 1.5; min-height: 180px; margin-top: 0; }
+.md-stats { color: var(--muted); margin-top: 3px; }
+.warn-note { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 4px 8px; margin-top: 4px; }
+.md-heads { margin-top: 4px; color: var(--muted); }
+.md-heads summary { cursor: pointer; }
+.md-heads ol { margin: 4px 0 0; padding-left: 22px; color: var(--ink); }
+.script-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.script-row input[type=radio] { width: auto; margin: 0; }
+.script-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 
 /* ---------- running ---------- */
 button.run-btn { background: var(--ok); border-color: var(--ok); color: #fff; font-weight: 600; }

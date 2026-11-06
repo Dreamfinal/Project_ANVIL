@@ -2,10 +2,8 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
 import LiveBadge from "./LiveBadge";
-import { BOX_HEAD, BOX_W, ROW } from "./model";
+import { ATTACH_LABEL, BOX_HEAD, BOX_W, ROW } from "./model";
 import type { BoxNode as BoxNodeType } from "./types";
-
-const EXEC_LABEL: Record<string, string> = { passthrough: "ส่งผ่าน", script: "สคริปต์", "llm-cli": "AI" };
 
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const { live } = useContext(EditorContext);
@@ -19,7 +17,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       <div className="box-head" style={{ height: BOX_HEAD }}>
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">
-          <span className="badge">{EXEC_LABEL[data.executor.type] ?? data.executor.type}</span>
+          <span className={`badge attach-${data.executor.type}`}>{ATTACH_LABEL[data.executor.type] ?? data.executor.type}</span>
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>

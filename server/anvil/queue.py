@@ -24,7 +24,7 @@ from typing import Any, Callable
 from pymongo import ReturnDocument
 from pymongo.database import Database
 
-from .compile import DEFAULT_MAX_HOPS, compile_flow
+from .compile import DEFAULT_MAX_HOPS, compile_flow, file_refs
 
 LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "60"))
 MAX_ATTEMPTS = int(os.environ.get("ANVIL_MAX_ATTEMPTS", "5"))
@@ -66,6 +66,13 @@ def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
     if not compiled["ok"]:
         raise QueueError(422, "FLOW_HAS_ERRORS", "ผังยังมีจุดผิด เผยแพร่ไม่ได้",
                          [i for i in compiled["issues"] if i["level"] == "error"])
+    # files attached to boxes (scripts) must already be uploaded: workers fetch them by sha256
+    for n in flow.get("nodes") or []:
+        if n.get("kind") == "box":
+            try:
+                _check_items(db, file_refs(n.get("executor") or {}))
+            except QueueError as e:
+                raise QueueError(422, e.code, f"กล่อง {n.get('label') or n.get('id')}: {e.message}") from None
     vid = new_id("v")
     db.flow_versions.insert_one({"_id": vid, "name": name, "flow": flow, "compiled": compiled, "created_at": now()})
     return {"version_id": vid, "name": name, "boxes": len(compiled["boxes"]),

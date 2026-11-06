@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { DAY_NAMES, GATE_INFO, daysText, describeEnd, gateKey, uid } from "./model";
+import { api } from "./api";
+import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, GateConfig, GateData, GroupData, Port } from "./types";
 
 export type GateActions = {
@@ -189,6 +190,175 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
   );
 }
 
+const ATTACH_OPTIONS: [Executor["type"], string][] = [
+  ["none", "ยังไม่ได้เลือก"],
+  ["agent", "Agent · AGENTS.md"],
+  ["python", "Python · สคริปต์ .py (ไม่ใช้ AI)"],
+  ["agent-python", "Agent + Python · Agent คุมสคริปต์เอง"],
+];
+const OLD_KINDS: Partial<Record<Executor["type"], string>> = {
+  passthrough: "ส่งผ่าน (แบบเดิม ใช้ทดสอบท่อ)", script: "คำสั่งแบบข้อความ (แบบเดิม)", "llm-cli": "AI คำสั่งงาน (แบบเดิม)",
+};
+
+function download(name: string, text: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+  a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+/** "แปะอะไร": what the box has attached, and the files that go with it (phase 3). */
+function AttachPanel({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const t = ex.type;
+  const agent = t === "agent" || t === "agent-python";
+  const scripted = t === "python" || t === "agent-python";
+  const text = ex.agents_md ?? "";
+  const info = agentsMdInfo(text);
+  const scripts = ex.scripts ?? [];
+
+  const pick = (type: Executor["type"]) => {
+    // switching keeps what was typed or uploaded, so switching back loses nothing
+    const patch: Partial<Executor> = { type };
+    if (type === "python" && !ex.main && scripts.length) patch.main = scripts[0].name;
+    setEx(patch);
+  };
+  const loadMd = async (f: File | undefined) => {
+    if (!f) return;
+    if (text.trim() && !window.confirm(`แทนที่ AGENTS.md เดิมด้วยไฟล์ ${f.name}?`)) return;
+    setEx({ agents_md: await f.text() });
+  };
+  const addScripts = async (files: File[]) => {
+    if (!files.length) return;
+    setErr("");
+    const bad = files.filter((f) => !/\.py$/i.test(f.name));
+    if (bad.length) { setErr(`รับเฉพาะไฟล์ .py: ${bad.map((f) => f.name).join(", ")}`); return; }
+    setBusy(`กำลังอัปโหลด ${files.length} ไฟล์…`);
+    try {
+      let next = [...scripts];
+      for (const f of files) {
+        const ref = await api.upload(f);
+        next = [...next.filter((s) => s.name.toLowerCase() !== ref.name.toLowerCase()), ref];
+      }
+      setEx({ scripts: next, ...(t === "python" && !ex.main ? { main: next[0].name } : {}) });
+    } catch (e) {
+      setErr(`อัปโหลดไม่สำเร็จ: ${(e as Error).message} (Server ต้องเปิดอยู่)`);
+    } finally { setBusy(""); }
+  };
+  const removeScript = (name: string) => {
+    const next = scripts.filter((s) => s.name !== name);
+    setEx({ scripts: next, ...(ex.main === name ? { main: next[0]?.name } : {}) });
+  };
+
+  return (
+    <>
+      <div className="field">
+        <label>แปะอะไร</label>
+        <select value={t} onChange={(e) => pick(e.target.value as Executor["type"])}>
+          {ATTACH_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {OLD_KINDS[t] && <option value={t}>{OLD_KINDS[t]}</option>}
+        </select>
+        {t === "none" && <div className="muted small">ยังไม่ได้แปะ Agent หรือสคริปต์ ตอนรันกล่องนี้จะส่งของผ่านไปเฉยๆ (ใช้ทดสอบท่อได้)</div>}
+        {t === "python" && <div className="muted small">เครื่อง Worker รันสคริปต์ตรงๆ ไม่ใช้ AI ไม่เสีย token · รันด้วยสิทธิ์ของเครื่องนั้น ไม่มี sandbox</div>}
+        {t === "agent-python" && <div className="muted small">Agent อ่าน AGENTS.md แล้วตัดสินใจเองว่าจะรันสคริปต์ไหน เมื่อไร</div>}
+        {t === "script" && (
+          <textarea rows={3} placeholder="python my_step.py" value={ex.command ?? ""} onChange={(e) => setEx({ command: e.target.value })} />
+        )}
+      </div>
+
+      {agent && (
+        <div className="field">
+          <div className="field-head">
+            <span>AGENTS.md</span>
+            <span className="head-actions">
+              <label className="link-btn">อัปโหลด
+                <input type="file" accept=".md,.txt,text/markdown,text/plain" hidden
+                  onChange={(e) => { loadMd(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              <button className="link" disabled={!text} onClick={() => download("AGENTS.md", text)}>ดาวน์โหลด</button>
+            </span>
+          </div>
+          <textarea className="agents-md" rows={12} value={text} onChange={(e) => setEx({ agents_md: e.target.value })}
+            placeholder={"ใส่ทุกอย่างของ Agent ไว้ที่นี่ที่เดียว เช่น\n# หน้าที่\n# ขั้นตอน\n# รูปแบบผลลัพธ์\n# ข้อห้าม\n# ข้อผิดพลาดที่เคยเจอ"} />
+          <div className="md-stats small">
+            {info.lines} บรรทัด · {info.headings.length} หัวข้อ · {sizeText(info.bytes)}
+          </div>
+          {info.long && <div className="warn-note small">ยาว {info.chars.toLocaleString()} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง</div>}
+          {info.headings.length > 0 && (
+            <details className="md-heads small">
+              <summary>รายชื่อหัวข้อ</summary>
+              <ol>{info.headings.map((h, i) => <li key={i}>{h}</li>)}</ol>
+            </details>
+          )}
+          <div className="muted small">ทุกบรรทัดถูกส่งให้ Agent ในคำสั่งงานโดยตรง พร้อมเลขบรรทัด</div>
+        </div>
+      )}
+
+      {scripted && (
+        <div className="field">
+          <div className="field-head">
+            <span>สคริปต์ Python ({scripts.length})</span>
+            <label className="link-btn">+ อัปโหลด .py
+              <input type="file" accept=".py" multiple hidden onChange={(e) => {
+                // copy first: clearing the input empties its live file list while the upload is still running
+                addScripts([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
+          </div>
+          {scripts.length === 0 && <div className="muted small">ยังไม่มีสคริปต์</div>}
+          {scripts.map((s) => (
+            <div key={s.name} className="script-row">
+              {t === "python" && (
+                <input type="radio" name="main-script" title="ไฟล์หลักที่จะรัน" checked={ex.main === s.name}
+                  onChange={() => setEx({ main: s.name })} />
+              )}
+              <span className="script-name" title={s.sha256}>{s.name}</span>
+              {t === "python" && ex.main === s.name && <span className="badge">ไฟล์หลัก</span>}
+              <span className="muted small">{sizeText(s.size)}</span>
+              <button className="icon-btn" title="เอาสคริปต์นี้ออก" onClick={() => removeScript(s.name)}>✕</button>
+            </div>
+          ))}
+          {busy && <div className="muted small">{busy}</div>}
+          {err && <div className="form-error">{err}</div>}
+          <div className="muted small">
+            {t === "python"
+              ? <>เลือกไฟล์หลัก (●) ที่จะรัน · สคริปต์อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ · รหัสจบไม่ใช่ 0 = ล้มเหลวแล้วลองใหม่</>
+              : <>สคริปต์อยู่ในโฟลเดอร์ <code>เครื่องมือ/</code> ให้ AGENTS.md บอกว่าจะรันตัวไหน เมื่อไร ด้วยค่าอะไร</>}
+            {" "}· แพ็กเกจที่สคริปต์ต้องใช้ (เช่น pillow) ต้องติดตั้งบนเครื่อง Worker แล้วใส่เป็นแท็กเครื่องด้านล่าง
+          </div>
+        </div>
+      )}
+
+      {(agent || t === "llm-cli") && (
+        <div className="field">
+          <label>AI ที่ใช้</label>
+          <select value={ex.provider ?? "codex"} onChange={(e) => setEx({ provider: e.target.value as "codex" | "claude" })}>
+            <option value="codex">Codex</option>
+            <option value="claude">Claude</option>
+          </select>
+          {t === "llm-cli" && (
+            <textarea rows={6} value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
+          )}
+          <div className="two-col">
+            <input placeholder="รุ่นโมเดล (ว่าง = ค่าเริ่มต้น)" value={ex.model ?? ""} onChange={(e) => setEx({ model: e.target.value || undefined })} />
+            {(ex.provider ?? "codex") === "codex" && (
+              <select value={ex.effort ?? ""} onChange={(e) => setEx({ effort: (e.target.value || undefined) as Executor["effort"] })}>
+                <option value="">ความคิดลึก: ค่าเริ่มต้น</option>
+                <option value="low">คิดน้อย (เร็ว ประหยัด)</option>
+                <option value="medium">คิดปานกลาง</option>
+                <option value="high">คิดลึก</option>
+              </select>
+            )}
+          </div>
+          <div className="muted small">กล่องนี้จะไปรันเฉพาะเครื่องที่มี {ex.provider ?? "codex"} ติดตั้งและล็อกอินไว้</div>
+        </div>
+      )}
+
+      {t !== "none" && t !== "passthrough" && (
+        <div className="muted small field">อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ ไฟล์ในพอร์ตไหนจะไหลไปตามท่อของพอร์ตนั้น</div>
+      )}
+    </>
+  );
+}
+
 export default function Inspector(p: Props) {
   const [tags, setTags] = useState<string | null>(null);
 
@@ -262,39 +432,7 @@ export default function Inspector(p: Props) {
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
 
-      <div className="field">
-        <label>ตัวทำงาน</label>
-        <select value={ex.type} onChange={(e) => setEx({ type: e.target.value as Executor["type"] })}>
-          <option value="passthrough">ส่งผ่าน (ทดสอบท่อ)</option>
-          <option value="script">สคริปต์ / คำสั่ง</option>
-          <option value="llm-cli">AI (Codex / Claude)</option>
-        </select>
-        {ex.type === "script" && (
-          <textarea rows={3} placeholder="python my_step.py" value={ex.command ?? ""} onChange={(e) => setEx({ command: e.target.value })} />
-        )}
-        {ex.type === "llm-cli" && (
-          <>
-            <select value={ex.provider ?? "codex"} onChange={(e) => setEx({ provider: e.target.value as "codex" | "claude" })}>
-              <option value="codex">Codex</option>
-              <option value="claude">Claude</option>
-            </select>
-            <textarea rows={6} placeholder="บอกงานของกล่องนี้ เช่น อ่านข่าวแล้วสรุปไม่เกิน 3 บรรทัด เขียนลงพอร์ต สรุป" value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
-            <div className="two-col">
-              <input placeholder="รุ่นโมเดล (ว่าง = ค่าเริ่มต้น)" value={ex.model ?? ""} onChange={(e) => setEx({ model: e.target.value || undefined })} />
-              {(ex.provider ?? "codex") === "codex" && (
-                <select value={ex.effort ?? ""} onChange={(e) => setEx({ effort: (e.target.value || undefined) as Executor["effort"] })}>
-                  <option value="">ความคิดลึก: ค่าเริ่มต้น</option>
-                  <option value="low">คิดน้อย (เร็ว ประหยัด)</option>
-                  <option value="medium">คิดปานกลาง</option>
-                  <option value="high">คิดลึก</option>
-                </select>
-              )}
-            </div>
-            <div className="muted small">กล่องนี้จะไปรันเฉพาะเครื่องที่มี {ex.provider ?? "codex"} ติดตั้งและล็อกอินไว้</div>
-          </>
-        )}
-        <div className="muted small">อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ ไฟล์ในพอร์ตไหนจะไหลไปตามท่อของพอร์ตนั้น</div>
-      </div>
+      <AttachPanel ex={ex} setEx={setEx} />
 
       <div className="muted small field">กล่องเริ่มทำงานทันทีที่มีของเข้า ถ้าอยากให้รอ (รอครบ, สะสม, รอเวลา ฯลฯ) ให้วางเกตไว้หน้ากล่อง</div>
 

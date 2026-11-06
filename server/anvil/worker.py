@@ -21,6 +21,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,40 @@ from pathlib import Path
 from typing import Any
 
 SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
+
+
+def agents_md_block(text: str) -> str:
+    """AGENTS.md goes into the prompt itself, whole, every line numbered (read check, layer 1):
+    the agent cannot skip it by opening only the start of a file."""
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        raise RuntimeError("กล่องนี้ยังไม่มี AGENTS.md")
+    n = len(lines)
+    width = len(str(n))
+    body = "\n".join(f"{i:>{width}} | {line}" for i, line in enumerate(lines, 1))
+    return (
+        f"งานของกล่องนี้อยู่ใน AGENTS.md ด้านล่าง มี {n} บรรทัด ทุกบรรทัดมีเลขกำกับ (เลขและ | ไม่ใช่เนื้อหา)\n"
+        f"อ่านให้ครบทุกบรรทัด ตั้งแต่บรรทัด 1 ถึงบรรทัด {n} ก่อนเริ่มงาน แล้วทำตามทุกข้อ "
+        "ถ้า AGENTS.md ขัดกับกติกาด้านบนเรื่องที่อ่านของและที่ส่งผล ให้ทำตามกติกาด้านบน\n\n"
+        f"===== AGENTS.md เริ่ม =====\n{body}\n===== AGENTS.md จบ (บรรทัด {n} จาก {n}) =====\n"
+    )
+
+
+def remove_tree(path: Path) -> None:
+    """Delete a job folder, including the read-only script copies in it."""
+    def again(func, p, *_):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=again)
+    else:
+        shutil.rmtree(path, onerror=again)
 
 
 class ApiError(Exception):
@@ -92,7 +127,7 @@ class Client:
         if hashlib.sha256(data).hexdigest() != digest:
             raise RuntimeError(f"ไฟล์ {digest} เพี้ยนระหว่างทาง")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(dest.suffix + ".part")
+        tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.part")  # unique: two jobs may fetch at once
         tmp.write_bytes(data)
         os.replace(tmp, dest)
 
@@ -142,6 +177,7 @@ class Job:
         return None
 
     keep = False  # keep work folders of finished jobs too (--keep-work)
+    cache: Path | None = None  # files attached to boxes, by sha256, downloaded once per machine
 
     def run(self) -> None:
         box = self.j["box"]
@@ -163,24 +199,61 @@ class Job:
         finally:
             self.done.set()
             if ok and not self.keep:
-                shutil.rmtree(self.dir, ignore_errors=True)
+                remove_tree(self.dir)
 
     # -- executors
     def execute(self, box: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
         ex = box.get("executor") or {"type": "passthrough"}
-        if ex.get("type", "passthrough") == "passthrough":
+        t = ex.get("type", "passthrough")
+        if t in ("passthrough", "none"):  # "none" = nothing attached yet: pieces just pass through
             return self._passthrough(box, ex)
         in_dirs, out_dirs = self._prepare(box)
-        if ex["type"] == "script":
+        if t == "script":
             cmd = ex.get("command") or ""
             if not cmd.strip():
                 raise RuntimeError("กล่องสคริปต์ยังไม่มีคำสั่ง")
             self._run_process(cmd, shell=True, timeout=ex.get("timeout") or 1800)
-        elif ex["type"] == "llm-cli":
-            self._run_llm(box, ex, in_dirs, out_dirs)
+        elif t == "python":
+            tools = self._place_tools(ex)
+            main = ex.get("main") or ""
+            if main not in tools:
+                raise RuntimeError(f"ไม่พบไฟล์หลัก {main}")
+            # -X utf8: open() reads/writes UTF-8 by default, so Thai text works on every machine
+            self._run_process([sys.executable, "-X", "utf8", str(tools[main].relative_to(self.dir))],
+                              shell=False, timeout=ex.get("timeout") or 1800)
+        elif t in ("llm-cli", "agent", "agent-python"):
+            tools = self._place_tools(ex) if t == "agent-python" else {}
+            self._run_llm(box, ex, in_dirs, out_dirs, tools)
         else:
-            raise RuntimeError(f"ไม่รู้จักตัวทำงาน {ex['type']}")
+            raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
         return self._collect(out_dirs)
+
+    def _cached(self, ref: dict[str, Any]) -> Path:
+        """A box file by sha256: downloaded once, then reused by every job on this machine."""
+        digest = ref["sha256"]
+        path = (self.cache or self.dir.parent / "_cache") / digest
+        if not path.exists():
+            try:
+                self.c.get_file(digest, path)
+            except OSError:
+                if not path.exists():  # another job finished the same download first: fine
+                    raise
+        return path
+
+    def _place_tools(self, ex: dict[str, Any]) -> dict[str, Path]:
+        """Copy the box's scripts into <job>/เครื่องมือ/ as read-only files."""
+        tools = self.dir / TOOLS_DIR
+        tools.mkdir(parents=True, exist_ok=True)
+        placed = {}
+        for ref in ex.get("scripts") or []:
+            name = ref["name"]
+            if SAFE.search(name) or name.strip(" .") != name:
+                raise RuntimeError(f"ชื่อสคริปต์ไม่ถูกต้อง: {name}")
+            dest = tools / name
+            shutil.copyfile(self._cached(ref), dest)
+            os.chmod(dest, stat.S_IREAD)
+            placed[name] = dest
+        return placed
 
     def _passthrough(self, box: dict[str, Any], ex: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
         if not box["outputs"]:
@@ -253,7 +326,7 @@ class Job:
             tail = log_path.read_bytes()[-1500:].decode("utf-8", "replace")
             raise RuntimeError(f"คำสั่งจบด้วยรหัส {p.returncode}: {tail}")
 
-    def _run_llm(self, box, ex, in_dirs, out_dirs) -> None:
+    def _run_llm(self, box, ex, in_dirs, out_dirs, tools: dict[str, Path]) -> None:
         def listing(dirs: dict[str, Path], ports: list[dict[str, Any]]) -> str:
             lines = []
             for p in ports:
@@ -263,9 +336,23 @@ class Job:
                              + (f" มีไฟล์: {', '.join(files)}" if files else " (ว่าง)"))
             return "\n".join(lines)
 
-        prompt = (ex.get("prompt") or "").strip()
-        if not prompt:
-            raise RuntimeError("กล่อง AI ยังไม่มีคำสั่งงาน")
+        if ex.get("type") == "llm-cli":  # older boxes: a typed task instead of AGENTS.md
+            prompt = (ex.get("prompt") or "").strip()
+            if not prompt:
+                raise RuntimeError("กล่อง AI ยังไม่มีคำสั่งงาน")
+            task = f"งานของกล่องนี้:\n{prompt}\n"
+        else:
+            task = agents_md_block(ex.get("agents_md") or "")
+        provider = ex.get("provider") or "codex"
+        if tools:
+            # Claude may only run commands it is allowed to (below: python); Codex runs anything in its sandbox
+            py = "python" if provider == "claude" else sys.executable
+            task += (
+                f"\nเครื่องมือของกล่องนี้ (สคริปต์ Python อยู่ในโฟลเดอร์ {TOOLS_DIR}/ อ่านอย่างเดียว ห้ามแก้หรือลบ):\n"
+                + "\n".join(f"- {TOOLS_DIR}/{name}" for name in tools)
+                + f"\nรันสคริปต์ตามที่ AGENTS.md บอก ด้วยคำสั่ง \"{py}\" -X utf8 {TOOLS_DIR}/<ชื่อไฟล์> <ค่าที่ต้องส่ง> "
+                "จากโฟลเดอร์งานนี้ แล้วตรวจผลที่สคริปต์ทำให้ถูกต้องก่อนส่งงาน ถ้าสคริปต์ล้มเหลวให้อ่านข้อความผิดพลาดแล้วแก้ค่าที่ส่ง\n"
+            )
         guide = (
             f"คุณคือกล่อง \"{box['label']}\" ในสายงานอัตโนมัติ ANVIL ทำงานในโฟลเดอร์ปัจจุบันเท่านั้น\n\n"
             f"ของที่ได้รับ (อ่านอย่างเดียว):\n{listing(in_dirs, box['inputs'])}\n\n"
@@ -281,10 +368,9 @@ class Job:
             "เช่น ข่าว1.md คู่กับ ข่าว1.md.values.json ที่มีเนื้อหา {\"คะแนน\": 8}\n"
             "7. ถ้าในพอร์ตรับมีโฟลเดอร์ย่อย แต่ละโฟลเดอร์ที่ขึ้นต้นด้วยเลขคือของหนึ่งชิ้น ชื่อบอกว่ามาจากกล่องไหน "
             "ถ้ามีโฟลเดอร์ชื่อเป็นคำ (เช่น บทความ/ รูป/) คือกลุ่มของตามขาที่ส่งเข้ามา\n\n"
-            f"งานของกล่องนี้:\n{prompt}\n"
+            + task
         )
         (self.dir / "_prompt.txt").write_text(guide, encoding="utf-8")
-        provider = ex.get("provider") or "codex"
         exe = find_cli(provider)
         if not exe:
             raise RuntimeError(f"เครื่องนี้ไม่มี {provider} CLI")
@@ -293,6 +379,8 @@ class Job:
             cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "text"]
             if ex.get("model"):
                 cmd += ["--model", ex["model"]]
+            if tools:
+                cmd += ["--allowedTools", "Bash(python:*)"]
             self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
         else:
             cmd = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--color", "never",
@@ -416,6 +504,7 @@ def main(argv: list[str] | None = None) -> None:
     # absolute: tools are started inside the job folder and get these paths again (codex -C / -o)
     workdir = (Path(a.workdir) if a.workdir else Path(tempfile.gettempdir()) / "anvil-work" / wid).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
+    Job.cache = workdir / "_cache"
     lock = threading.Lock()
 
     def log(msg: str) -> None:

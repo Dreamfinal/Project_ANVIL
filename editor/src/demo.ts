@@ -5,7 +5,7 @@ const box = (id: string, label: string, parent: string | null, x: number, y: num
   id, kind: "box", parent, label, x, y,
   inputs: ins.map(([pid, name]) => ({ id: pid, name, required: true })),
   outputs: outs.map(([pid, name]) => ({ id: pid, name })),
-  executor: { type: "passthrough" }, trigger: "each", concurrency: null, requires: [],
+  executor: { type: "none" }, trigger: "each", concurrency: null, requires: [],
 });
 const group = (id: string, label: string, x: number, y: number, w: number, h: number,
   ins: [string, string][], outs: [string, string][]): FlowNode => ({

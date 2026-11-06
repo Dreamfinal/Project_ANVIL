@@ -2,12 +2,21 @@ import type { Edge, Node } from "@xyflow/react";
 
 export type Port = { id: string; name: string; required?: boolean };
 
-export type ExecutorType = "passthrough" | "script" | "llm-cli";
+/** What a box has attached: none (not chosen yet, passes pieces through), agent (AGENTS.md),
+ * python (uploaded .py), agent-python (both). passthrough / script / llm-cli are the older kinds:
+ * hidden from the menu, old flows still run. */
+export type ExecutorType = "none" | "agent" | "python" | "agent-python" | "passthrough" | "script" | "llm-cli";
+export type FileRef = { name: string; sha256: string; size: number };
 export type Executor = {
   type: ExecutorType;
   command?: string;
   provider?: "codex" | "claude";
+  /** older AI boxes only; new boxes use agents_md */
   prompt?: string;
+  agents_md?: string;
+  scripts?: FileRef[];
+  /** python: the script that is run */
+  main?: string;
   model?: string;
   effort?: "low" | "medium" | "high";
   timeout?: number;

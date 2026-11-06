@@ -16,7 +16,7 @@ import { api, type RunInput, type RunStatus, type WorkersState } from "./api";
 import { EditorContext, sumCounts, type LiveView } from "./context";
 import { demoFlow } from "./demo";
 import {
-  COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow,
+  COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
   groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GateData, GroupData } from "./types";
@@ -459,14 +459,14 @@ function Editor() {
       const f = await api.load(n);
       const r = fromFlow(f);
       setName(n); replaceAll(r.nodes, r.edges); setSavedList(null);
-      if (r.migrated) say(`แปลงกล่องที่เคยตั้ง "รอให้ครบ" ${r.migrated} กล่องเป็นเกต AND แล้ว กดบันทึกเพื่อเก็บ`);
+      if (migrationNote(r)) say(migrationNote(r));
       window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
   const loadFlowObject = (f: Flow, n: string) => {
     if (f?.schema !== "anvil-flow/1") { say("ไฟล์นี้ไม่ใช่ผัง ANVIL"); return; }
     const r = fromFlow(f); setName(n); replaceAll(r.nodes, r.edges);
-    if (r.migrated) say(`แปลงกล่องที่เคยตั้ง "รอให้ครบ" ${r.migrated} กล่องเป็นเกต AND แล้ว กดบันทึกเพื่อเก็บ`);
+    if (migrationNote(r)) say(migrationNote(r));
     window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
   };
   const exportJson = () => {
