@@ -4,9 +4,12 @@ It answers like a well-behaved agent: if the prompt contains the word FAIL it wr
 second output port (e.g. "ไม่ผ่าน"), otherwise to the first one, echoing what it read.
 When the box has AGENTS.md, the whole prompt is copied into the answer so tests can check it.
 When the prompt says RUN_TOOL, it runs every script in เครื่องมือ/ and copies what they print.
+It writes the AGENTS.md read receipt it is asked for: correctly, or wrong when AGENTS.md says
+WRONG_RECEIPT, or not at all with NO_RECEIPT. A read test ("ทดสอบอ่าน") gets a heading summary.
 """
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +23,17 @@ target = work / (outs[1] if "FAIL" in prompt and len(outs) > 1 else outs[0])
 seen = sorted(p.read_text(encoding="utf-8") for p in (work / "in").rglob("*") if p.is_file() and p.suffix in (".txt", ".md"))
 target.mkdir(parents=True, exist_ok=True)
 paths = sorted(str(p.relative_to(work / "in")).replace("\\", "/") for p in (work / "in").rglob("*") if p.is_file())
+md = {int(m.group(1)): m.group(2) for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M)}
+heads = [re.sub(r"^#+\s*", "", t).strip() for _, t in sorted(md.items()) if re.match(r"^#{1,6}\s+\S", t)]
+if "นี่คือการทดสอบอ่าน" in prompt:  # the "ทดสอบอ่าน" button: summarise, do no real work
+    (target / "สรุปการอ่าน.md").write_text("หัวข้อ\n" + "\n".join(f"- {h}: สรุป" for h in heads) + "\nจะทำงานอย่างไร: ทดสอบ\n",
+                                         encoding="utf-8")
+    sys.exit(0)
+if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" not in prompt:
+    asked = [int(n) for n in re.findall(r'"(\d+)": "<ข้อความของบรรทัด', prompt)]
+    lines = {str(n): ("ผิด" if "WRONG_RECEIPT" in prompt else md[n]) for n in asked}
+    (work / "_ยืนยันการอ่าน.json").write_text(json.dumps({"บรรทัด": lines, "หัวข้อ": heads}, ensure_ascii=False),
+                                              encoding="utf-8")
 answer = "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\nfiles={paths}\n"
 if "RUN_TOOL" in prompt:
     for tool in sorted((work / "เครื่องมือ").glob("*.py")):

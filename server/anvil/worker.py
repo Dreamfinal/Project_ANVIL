@@ -38,12 +38,91 @@ SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
 
 
-def agents_md_block(text: str) -> str:
-    """AGENTS.md goes into the prompt itself, whole, every line numbered (read check, layer 1):
-    the agent cannot skip it by opening only the start of a file."""
+RECEIPT = "_ยืนยันการอ่าน.json"  # read receipt, written by the agent next to ports.json (not sent along)
+HEADING = re.compile(r"^#{1,6}\s+\S")
+
+
+class ReadCheckFailed(Exception):
+    """The agent's read receipt does not match AGENTS.md: the job fails and is tried again."""
+
+
+def md_lines(text: str) -> list[str]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     while lines and not lines[-1].strip():
         lines.pop()
+    return lines
+
+
+def md_headings(lines: list[str]) -> list[str]:
+    return [re.sub(r"^#+\s*", "", ln).strip() for ln in lines if HEADING.match(ln)]
+
+
+def pick_check_lines(lines: list[str], rng=None) -> list[int]:
+    """Read check, layer 2: one random non-empty line from the start, the middle and the end
+    (line numbers from 1), new ones for every job and every retry."""
+    import random
+    rng = rng or random.SystemRandom()
+    filled = [i + 1 for i, ln in enumerate(lines) if ln.strip()]
+    if len(filled) <= 3:
+        return filled
+    k = len(filled)
+    thirds = [filled[: k // 3], filled[k // 3: 2 * k // 3], filled[2 * k // 3:]]
+    return [rng.choice(t) for t in thirds]
+
+
+def receipt_block(check: list[int], has_headings: bool) -> str:
+    example = ", ".join(f'"{n}": "<ข้อความของบรรทัด {n}>"' for n in check)
+    return (
+        "\nใบยืนยันการอ่าน (ต้องทำทุกงาน ถ้าไม่มีหรือไม่ตรงกับ AGENTS.md งานนี้จะถูกนับว่าล้มเหลวแล้วทำใหม่):\n"
+        f"เมื่ออ่าน AGENTS.md ครบแล้ว ให้เขียนไฟล์ {RECEIPT} ไว้ที่โฟลเดอร์งาน (ที่เดียวกับ ports.json ไม่ใช่ใน out/) "
+        "เป็น JSON แบบ UTF-8 ดังนี้\n"
+        f'{{"บรรทัด": {{{example}}}, "หัวข้อ": [<ทุกหัวข้อ>]}}\n'
+        f"- \"บรรทัด\": คัดลอกข้อความของบรรทัด {', '.join(map(str, check))} ของ AGENTS.md ตามต้นฉบับทุกตัวอักษร "
+        "ไม่ต้องใส่เลขบรรทัดและเครื่องหมาย |\n"
+        + ("- \"หัวข้อ\": ทุกบรรทัดของ AGENTS.md ที่ขึ้นต้นด้วย # เรียงตามลำดับ ไม่ต้องใส่ # ข้างหน้า\n" if has_headings
+           else "- \"หัวข้อ\": AGENTS.md นี้ไม่มีบรรทัดที่ขึ้นต้นด้วย # ให้ใส่ []\n")
+    )
+
+
+def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, Any]:
+    """Compare the agent's receipt with the real AGENTS.md; raise ReadCheckFailed when it does not match."""
+    def norm(s: Any) -> str:
+        return " ".join(str(s).split())
+    if not path.exists():
+        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: Agent ไม่ได้เขียน {RECEIPT}")
+    try:
+        r = json.loads(path.read_text(encoding="utf-8-sig"))
+    except ValueError:
+        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: {RECEIPT} ไม่ใช่ JSON ที่ถูกต้อง") from None
+    got = r.get("บรรทัด") if isinstance(r, dict) else None
+    if not isinstance(got, dict):
+        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: {RECEIPT} ไม่มีส่วน \"บรรทัด\"")
+    bad = []
+    for n in check:
+        want = norm(lines[n - 1])
+        have = norm(got.get(str(n), ""))
+        if have != want and re.sub(r"^\d+\s*\|\s*", "", have) != want:  # also accept a copied "12 | " prefix
+            bad.append(n)
+    if bad:
+        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: บรรทัด {', '.join(map(str, bad))} ไม่ตรงกับต้นฉบับ")
+    want_h = sorted(norm(h) for h in md_headings(lines))
+    have_h = r.get("หัวข้อ", [])
+    if not isinstance(have_h, list):
+        raise ReadCheckFailed("อ่าน AGENTS.md ไม่ครบ: \"หัวข้อ\" ต้องเป็นรายการ")
+    have_h = sorted(norm(re.sub(r"^#+\s*", "", str(h))) for h in have_h)
+    if have_h != want_h:
+        missing = [h for h in want_h if h not in have_h]
+        extra = [h for h in have_h if h not in want_h]
+        detail = (f"ขาด {', '.join(missing[:5])}" if missing else "") + (" · " if missing and extra else "") + \
+                 (f"มีเกิน {', '.join(extra[:5])}" if extra else "")
+        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: รายชื่อหัวข้อไม่ตรง ({detail or 'ลำดับหรือจำนวนไม่ตรง'})")
+    return {"ok": True, "lines": check, "headings": len(want_h)}
+
+
+def agents_md_block(text: str) -> str:
+    """AGENTS.md goes into the prompt itself, whole, every line numbered (read check, layer 1):
+    the agent cannot skip it by opening only the start of a file."""
+    lines = md_lines(text)
     if not lines:
         raise RuntimeError("กล่องนี้ยังไม่มี AGENTS.md")
     n = len(lines)
@@ -178,6 +257,7 @@ class Job:
 
     keep = False  # keep work folders of finished jobs too (--keep-work)
     cache: Path | None = None  # files attached to boxes, by sha256, downloaded once per machine
+    read_check: dict[str, Any] | None = None  # the agent's read receipt, once it matched AGENTS.md
 
     def run(self) -> None:
         box = self.j["box"]
@@ -188,10 +268,14 @@ class Job:
             outputs = self.execute(box)
             if self.lost.is_set():
                 return
-            r = self._send("complete", {"outputs": outputs})
+            r = self._send("complete", {"outputs": outputs, **({"read_check": self.read_check} if self.read_check else {})})
             if r:
                 ok = True
                 self.log(f"  ✓ {box['label']} → {sum(len(v) for v in outputs.values())} ซอง")
+        except ReadCheckFailed as e:
+            if not self.lost.is_set():
+                self._send("fail", {"error": str(e), "retryable": True, "kind": "READ_CHECK"})
+                self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except Exception as e:
             if not self.lost.is_set():
                 self._send("fail", {"error": f"{type(e).__name__}: {e}", "retryable": True})
@@ -336,6 +420,8 @@ class Job:
                              + (f" มีไฟล์: {', '.join(files)}" if files else " (ว่าง)"))
             return "\n".join(lines)
 
+        check: list[int] = []
+        md: list[str] = []
         if ex.get("type") == "llm-cli":  # older boxes: a typed task instead of AGENTS.md
             prompt = (ex.get("prompt") or "").strip()
             if not prompt:
@@ -343,8 +429,23 @@ class Job:
             task = f"งานของกล่องนี้:\n{prompt}\n"
         else:
             task = agents_md_block(ex.get("agents_md") or "")
+            md = md_lines(ex.get("agents_md") or "")
+            if ex.get("read_test"):
+                # read check, layer 4 (the "ทดสอบอ่าน" button): no real work, a summary for a person to compare
+                out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
+                task += (
+                    "\nนี่คือการทดสอบอ่าน ไม่ใช่งานจริง ห้ามทำงานตาม AGENTS.md ห้ามรันสคริปต์ และไม่ต้องอ่านของใน in/\n"
+                    f"ให้เขียนไฟล์ {out}/สรุปการอ่าน.md เป็นภาษาไทย มี 2 ส่วน\n"
+                    "1. หัวข้อ: ทุกหัวข้อใน AGENTS.md ตามลำดับ หัวข้อละ 1 บรรทัด บอกว่าหัวข้อนั้นสั่งอะไร "
+                    "(ถ้าไม่มีหัวข้อ ให้สรุปทีละช่วงของไฟล์แทน)\n"
+                    "2. จะทำงานอย่างไร: ถ้าได้ของเข้ามาจริง จะทำอะไรเป็นขั้นๆ และจะส่งผลลงพอร์ตไหน\n"
+                    "ถ้ามีข้อความไหนใน AGENTS.md ที่ไม่ชัดหรือขัดกันเอง ให้เขียนบอกไว้ท้ายไฟล์ด้วย\n"
+                )
+            else:
+                check = pick_check_lines(md)
+                task += receipt_block(check, bool(md_headings(md)))
         provider = ex.get("provider") or "codex"
-        if tools:
+        if tools and not ex.get("read_test"):
             # Claude may only run commands it is allowed to (below: python); Codex runs anything in its sandbox
             py = "python" if provider == "claude" else sys.executable
             task += (
@@ -362,7 +463,7 @@ class Job:
             "2. เลือกพอร์ตส่งตามความหมายของงาน ถ้ามีหลายพอร์ต (เช่น ผ่าน / ไม่ผ่าน) ให้เขียนลงพอร์ตที่ถูกเท่านั้น\n"
             "3. ตั้งชื่อไฟล์ให้สื่อความ ใช้ .md หรือ .txt สำหรับข้อความ ไฟล์ทั้งหมดเป็น UTF-8 "
             "(ถ้าอ่านหรือเขียนด้วย PowerShell ให้ใส่ -Encoding UTF8 เสมอ)\n"
-            "4. ห้ามแก้หรือสร้างไฟล์นอกโฟลเดอร์ out/ ห้ามลบไฟล์ใน in/\n"
+            "4. ห้ามแก้หรือสร้างไฟล์นอกโฟลเดอร์ out/ (ยกเว้นใบยืนยันการอ่าน ถ้าด้านล่างสั่งไว้) ห้ามลบไฟล์ใน in/\n"
             "5. ถ้าข้อมูลไม่พอจะทำงาน ให้เขียนเหตุผลสั้นๆ ลงไฟล์ในพอร์ตที่เหมาะที่สุด แทนการเดา\n"
             "6. ถ้างานบอกให้ให้คะแนนหรือแนบค่า ให้เขียนไฟล์คู่ชื่อ <ชื่อไฟล์ผลลัพธ์>.values.json ไว้ข้างไฟล์ผลลัพธ์ "
             "เช่น ข่าว1.md คู่กับ ข่าว1.md.values.json ที่มีเนื้อหา {\"คะแนน\": 8}\n"
@@ -391,6 +492,8 @@ class Job:
                 cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
             cmd.append("-")
             self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+        if check:
+            self.read_check = check_receipt(self.dir / RECEIPT, md, check)
 
     def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
         """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`

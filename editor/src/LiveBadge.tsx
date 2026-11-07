@@ -4,6 +4,7 @@ import type { Counts } from "./api";
 export default function LiveBadge({ c, compact }: { c: Counts | undefined; compact?: boolean }) {
   const ready = c?.READY ?? 0, busy = c?.CLAIMED ?? 0, done = c?.DONE ?? 0;
   const bad = (c?.FAILED ?? 0) + (c?.DEAD ?? 0);
+  const unread = c?.READ_FAILS ?? 0;
   if (!c || ready + busy + done + bad === 0) return <div className="live idle">ยังไม่มีงาน</div>;
   return (
     <div className="live">
@@ -11,6 +12,8 @@ export default function LiveBadge({ c, compact }: { c: Counts | undefined; compa
       {busy > 0 && <span className="lc busy" title="มีเครื่องกำลังทำ">ทำ {busy}</span>}
       <span className="lc done" title="เสร็จแล้ว">{compact ? "✓" : "เสร็จ"} {done}</span>
       {bad > 0 && <span className="lc bad" title="พัง (ลองครบแล้ว)">พัง {bad}</span>}
+      {unread > 0 && <span className="lc warn" title={`ใบยืนยันการอ่านไม่ตรง ${unread} ครั้ง แต่ละครั้งระบบให้ทำใหม่แล้ว ดูรายละเอียดใน "ดูผลลัพธ์"`}>
+        ⚠ อ่าน AGENTS.md ไม่ครบ {unread}</span>}
     </div>
   );
 }

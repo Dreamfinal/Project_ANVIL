@@ -272,6 +272,68 @@ class AttachedTests(unittest.TestCase):
             self.assertTrue(self.one(ex)["ok"], ex)
 
 
+class ReadReceiptTests(unittest.TestCase):
+    """Read check layer 2: the worker picks lines and checks the agent's receipt."""
+
+    MD = "# หน้าที่\nสรุปข่าว\n\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 27)) + "\n# ข้อห้าม\nห้ามเดา\n"
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from anvil import worker
+        self.w = worker
+        self.lines = worker.md_lines(self.MD)
+        self.path = Path(tempfile.mkdtemp()) / worker.RECEIPT
+
+    def write(self, lines, heads):
+        import json
+        self.path.write_text(json.dumps({"บรรทัด": lines, "หัวข้อ": heads}, ensure_ascii=False), encoding="utf-8")
+
+    def test_picks_one_filled_line_from_each_third(self):
+        import random
+        for seed in range(50):
+            got = self.w.pick_check_lines(self.lines, random.Random(seed))
+            self.assertEqual(len(got), 3)
+            self.assertTrue(all(self.lines[n - 1].strip() for n in got), "never a blank line")
+            n = len(self.lines)
+            self.assertLess(got[0], got[1])
+            self.assertLess(got[1], got[2])
+            self.assertLessEqual(got[0], n // 2)
+            self.assertGreater(got[2], n // 2)
+        self.assertEqual(self.w.pick_check_lines(["a", "", "b"]), [1, 3], "short files: every filled line")
+
+    def test_matching_receipt_passes(self):
+        check = [2, 15, 32]
+        self.write({str(n): self.lines[n - 1] for n in check}, ["หน้าที่", "ขั้นตอน", "ข้อห้าม"])
+        r = self.w.check_receipt(self.path, self.lines, check)
+        self.assertEqual(r, {"ok": True, "lines": check, "headings": 3})
+
+    def test_small_copy_differences_are_accepted(self):
+        check = [2, 15]
+        self.write({"2": "  สรุปข่าว ", "15": f"15 | {self.lines[14]}"}, ["# หน้าที่", "## ขั้นตอน", "ข้อห้าม"])
+        self.assertTrue(self.w.check_receipt(self.path, self.lines, check)["ok"])
+
+    def test_wrong_line_missing_heading_or_no_file_fails(self):
+        check = [2, 15]
+        self.write({"2": "สรุปข่าว", "15": "ข้ออื่น"}, ["หน้าที่", "ขั้นตอน", "ข้อห้าม"])
+        with self.assertRaisesRegex(self.w.ReadCheckFailed, "บรรทัด 15"):
+            self.w.check_receipt(self.path, self.lines, check)
+        self.write({"2": "สรุปข่าว", "15": self.lines[14]}, ["หน้าที่", "ขั้นตอน"])
+        with self.assertRaisesRegex(self.w.ReadCheckFailed, "ข้อห้าม"):
+            self.w.check_receipt(self.path, self.lines, check)
+        self.path.unlink()
+        with self.assertRaisesRegex(self.w.ReadCheckFailed, "ไม่ได้เขียน"):
+            self.w.check_receipt(self.path, self.lines, check)
+
+    def test_file_without_headings_needs_an_empty_list(self):
+        lines = ["ทำงาน", "ส่งผล"]
+        self.write({"1": "ทำงาน"}, [])
+        self.assertTrue(self.w.check_receipt(self.path, lines, [1])["ok"])
+        self.write({"1": "ทำงาน"}, ["ทำงาน"])
+        with self.assertRaises(self.w.ReadCheckFailed):
+            self.w.check_receipt(self.path, lines, [1])
+
+
 class TimerNextFire(unittest.TestCase):
     """_next_due works in the server's local time; 6 Nov 2026 is a Friday (weekday 4)."""
 

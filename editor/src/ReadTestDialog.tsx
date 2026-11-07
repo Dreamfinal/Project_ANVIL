@@ -1,0 +1,95 @@
+import { useEffect, useState } from "react";
+import { api, type RunStatus } from "./api";
+import { agentsMdInfo } from "./model";
+import type { Executor } from "./types";
+
+type Props = { box: { label: string; executor: Executor; requires: string[] }; onClose: () => void };
+
+/** Read check, layer 4: the agent reads AGENTS.md and summarises every heading in one line and how it
+ * would work, without doing the real job, so a person can compare it with the file before using the box. */
+export default function ReadTestDialog({ box, onClose }: Props) {
+  const [runId, setRunId] = useState<string | null>(null);
+  const [st, setSt] = useState<RunStatus | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [noMachine, setNoMachine] = useState(false);
+  const provider = box.executor.provider ?? "codex";
+  const heads = agentsMdInfo(box.executor.agents_md ?? "").headings;
+  const finished = summary !== null || error !== null;
+
+  useEffect(() => {
+    let alive = true;
+    let timer = 0;
+    (async () => {
+      try {
+        const w = await api.workers();
+        if (alive) setNoMachine(!w.workers.some((x) => x.online && x.tags.includes(provider)));
+        const { run_id } = await api.readTest(box);
+        if (!alive) return;
+        setRunId(run_id);
+        const tick = async () => {
+          try {
+            const s = await api.runStatus(run_id);
+            if (!alive) return;
+            setSt(s);
+            if (s.state === "finished" || s.state === "cancelled") {
+              const res = await api.runResults(run_id);
+              const item = res[0]?.items[0];
+              if (item) setSummary(await api.text(item.sha256));
+              else setError(s.errors?.[0]?.error ?? "Agent ไม่ได้เขียนสรุปออกมา");
+              return;
+            }
+            const w2 = await api.workers();
+            if (alive) setNoMachine(!w2.workers.some((x) => x.online && x.tags.includes(provider)));
+          } catch { /* server blip: try again */ }
+          if (alive) timer = window.setTimeout(tick, 2000);
+        };
+        tick();
+      } catch (e) {
+        if (alive) setError((e as Error).message);
+      }
+    })();
+    return () => { alive = false; window.clearTimeout(timer); };
+    // the dialog tests the AGENTS.md as it was when the button was pressed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const close = () => {
+    if (runId && !finished) api.cancelRun(runId).catch(() => {});
+    onClose();
+  };
+  const busy = (st?.jobs.CLAIMED ?? 0) > 0;
+
+  return (
+    <div className="modal-back" onClick={close}>
+      <div className="modal wide read-test" onClick={(e) => e.stopPropagation()}>
+        <h3>ทดสอบอ่าน · {box.label}</h3>
+        <p className="muted small">ให้ {provider} อ่าน AGENTS.md แล้วสรุปทุกหัวข้อ หัวข้อละ 1 บรรทัด และบอกว่าจะทำงานอย่างไร
+          ไม่ได้ทำงานจริง ใช้โควตา AI 1 งาน · อ่านเทียบกับไฟล์ว่า Agent เข้าใจถูกไหม</p>
+        {!finished && (
+          <div className={`worker-note ${noMachine ? "warn" : "ok"}`}>
+            {noMachine
+              ? <>ยังไม่มีเครื่องที่มี {provider} ออนไลน์ งานรอในคิวจนกว่าจะมีเครื่องมาหยิบ</>
+              : busy ? <>Agent กำลังอ่าน… (มักใช้เวลาไม่ถึง 1–2 นาที)</> : <>กำลังส่งงานให้ Agent…</>}
+          </div>
+        )}
+        {error && <div className="form-error">ทดสอบอ่านไม่สำเร็จ: {error}</div>}
+        <div className="read-test-cols">
+          <div>
+            <div className="field-head"><span>หัวข้อในไฟล์ ({heads.length})</span></div>
+            {heads.length ? <ol className="small">{heads.map((h, i) => <li key={i}>{h}</li>)}</ol>
+              : <div className="muted small">ไฟล์นี้ไม่มีหัวข้อ (บรรทัดที่ขึ้นต้นด้วย #)</div>}
+          </div>
+          <div>
+            <div className="field-head"><span>Agent สรุป</span></div>
+            {summary !== null ? <pre className="read-test-summary">{summary}</pre>
+              : <div className="muted small">{error ? "—" : "รอผล…"}</div>}
+          </div>
+        </div>
+        <div className="row-btns end">
+          <button onClick={close}>{finished ? "ปิด" : "ยกเลิก"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

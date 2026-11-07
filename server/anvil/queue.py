@@ -299,7 +299,8 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None) -
         return None
 
     job = in_txn(db, txn)
-    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
+    # the tags a machine claims with are what it really has now (e.g. codex installed later): show those
+    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now(), "tags": tags}})
     if not job:
         return None
     v = _version(db, job["version_id"])
@@ -360,19 +361,30 @@ def _with_receipt(db: Database, worker: dict[str, Any], op: str, job_id: str, re
     return in_txn(db, txn)
 
 
+def _clean_read_check(rc: Any) -> dict[str, Any] | None:
+    """The worker's summary of a matched read receipt (read check, layer 2), kept on the job."""
+    if not isinstance(rc, dict):
+        return None
+    lines = [int(n) for n in (rc.get("lines") or []) if isinstance(n, int) and not isinstance(n, bool)][:10]
+    heads = rc.get("headings")
+    return {"ok": bool(rc.get("ok")), "lines": lines, "headings": heads if isinstance(heads, int) else None}
+
+
 def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
-             outputs: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+             outputs: dict[str, list[dict[str, Any]]], read_check: Any = None) -> dict[str, Any]:
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
     for items in outputs.values():
         for it in items:
             _check_items(db, it.get("items") or [])
-    fp = fingerprint({"outputs": outputs, "token": sha(token)})
+    rc = _clean_read_check(read_check)
+    fp = fingerprint({"outputs": outputs, "read_check": rc, "token": sha(token)})
 
     def body(s):
         t = now()
         job = db.jobs.find_one_and_update(_owned_filter(job_id, worker, token),
-                                          {"$set": {"status": "DONE", "finished_at": t, "updated_at": t}},
+                                          {"$set": {"status": "DONE", "finished_at": t, "updated_at": t,
+                                                    **({"read_check": rc} if rc else {})}},
                                           return_document=ReturnDocument.AFTER, session=s)
         if not job:
             raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว ผลนี้ไม่ถูกบันทึก")
@@ -392,9 +404,13 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
     return _with_receipt(db, worker, "complete", job_id, request_id, fp, body)
 
 
+FAIL_KINDS = {"READ_CHECK"}  # failures that are counted on the box (READ_CHECK = AGENTS.md read receipt wrong)
+
+
 def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
-         error: str, retryable: bool = True) -> dict[str, Any]:
-    fp = fingerprint({"error": error, "retryable": retryable, "token": sha(token)})
+         error: str, retryable: bool = True, kind: str | None = None) -> dict[str, Any]:
+    kind = kind if kind in FAIL_KINDS else None
+    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "token": sha(token)})
 
     def body(s):
         t = now()
@@ -406,7 +422,9 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
         db.jobs.update_one({"_id": job_id, "lease.token_hash": sha(token)}, {
             "$set": {"status": status, "lease": None, "updated_at": t, "error": error[:4000],
                      "not_before": t + timedelta(seconds=RETRY_BACKOFF_SECONDS * job["attempt"])},
-            "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500]}],
+            **({"$inc": {"read_fails": 1}} if kind == "READ_CHECK" else {}),
+            "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500],
+                                             **({"kind": kind} if kind else {})}],
                                   "$slice": -20}}}, session=s)
         _release_counter(db, s, job)
         if status == "FAILED":
@@ -464,6 +482,14 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         b, st = row["_id"]["box"], row["_id"]["status"]
         boxes.setdefault(b, {})[st] = row["n"]
         totals[st] = totals.get(st, 0) + row["n"]
+    # wrong AGENTS.md read receipts per box (each one was retried): a warning on the box
+    for row in db.jobs.aggregate([{"$match": {"run_id": run_id, "read_fails": {"$gt": 0}}},
+                                  {"$group": {"_id": "$box", "n": {"$sum": "$read_fails"}}}]):
+        boxes.setdefault(row["_id"], {})["READ_FAILS"] = row["n"]
+    errors = [{"box": j["box"], "label": v["compiled"]["boxes"].get(j["box"], {}).get("label", j["box"]),
+               "status": j["status"], "error": (j.get("error") or "")[:1000]}
+              for j in db.jobs.find({"run_id": run_id, "status": {"$in": ["FAILED", "DEAD"]}},
+                                    {"box": 1, "status": 1, "error": 1}).limit(5)]
     sinks = db.packets.count_documents({"run_id": run_id, "sink": True})
     dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
@@ -502,7 +528,30 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         "jobs": totals, "boxes": {b: {"label": v["compiled"]["boxes"].get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
+        "errors": errors,
     }
+
+
+def read_checks(db: Database, run_id: str) -> list[dict[str, Any]]:
+    """Read receipts of every Agent box in a run: jobs that passed, wrong receipts (retried), last reason."""
+    run = db.runs.find_one({"_id": run_id})
+    if not run:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    boxes = _version(db, run["version_id"])["compiled"]["boxes"]
+    out = []
+    for bid, b in boxes.items():
+        if (b.get("executor") or {}).get("type") not in ("agent", "agent-python"):
+            continue
+        passed, wrong, last = 0, 0, None
+        for j in db.jobs.find({"run_id": run_id, "box": bid}, {"read_check": 1, "read_fails": 1, "history": 1}):
+            passed += 1 if (j.get("read_check") or {}).get("ok") else 0
+            wrong += j.get("read_fails") or 0
+            for h in j.get("history") or []:
+                if h.get("kind") == "READ_CHECK" and (last is None or h["at"] > last["at"]):
+                    last = h
+        out.append({"box": bid, "label": b["label"], "passed": passed, "wrong": wrong,
+                    "last_wrong": last["error"] if last else None})
+    return out
 
 
 def cancel_run(db: Database, run_id: str) -> dict[str, Any]:

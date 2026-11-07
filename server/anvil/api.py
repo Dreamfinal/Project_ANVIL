@@ -318,6 +318,28 @@ def run_results(run_id: str, limit: int = 1000) -> list[dict[str, Any]]:
     return q.run_results(get_db(), run_id, min(max(limit, 1), 10000))
 
 
+@app.get("/api/runs/{run_id}/read-checks", dependencies=[Depends(require_admin)])
+def run_read_checks(run_id: str) -> list[dict[str, Any]]:
+    return q.read_checks(get_db(), run_id)
+
+
+@app.post("/api/read-test", dependencies=[Depends(require_admin)])
+def read_test(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """The "ทดสอบอ่าน" button: run one Agent box alone, asking it to summarise its AGENTS.md
+    heading by heading instead of doing the real work (read check, layer 4)."""
+    box = body.get("box")
+    ex = (box or {}).get("executor") if isinstance(box, dict) else None
+    if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python"):
+        raise HTTPException(422, "ทดสอบอ่านได้เฉพาะกล่องที่แปะ Agent")
+    node = {"id": "ทดสอบอ่าน", "kind": "box", "parent": None, "label": str(box.get("label") or "กล่อง"),
+            "x": 0, "y": 0, "inputs": [{"id": "in", "name": "รับ"}], "outputs": [{"id": "out", "name": "สรุป"}],
+            "executor": {**ex, "read_test": True}, "requires": [str(t) for t in box.get("requires") or []]}
+    flow = {"schema": "anvil-flow/1", "name": "ทดสอบอ่าน", "nodes": [node], "edges": []}
+    vid = q.publish(get_db(), "ทดสอบอ่าน", flow)["version_id"]
+    run = q.start_run(get_db(), vid, [{"box": node["id"], "port": "in", "data": {"text": "ทดสอบอ่าน"}}], max_attempts=2)
+    return {"run_id": run["run_id"], "version_id": vid}
+
+
 # ---------------------------------------------------------------- blobs (files in packets)
 
 @app.put("/api/blobs/{digest}", dependencies=[Depends(worker_or_admin)])
@@ -385,13 +407,13 @@ def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depen
 @app.post("/api/worker/jobs/{job_id}/complete")
 def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                      body.get("outputs") or {})
+                      body.get("outputs") or {}, body.get("read_check"))
 
 
 @app.post("/api/worker/jobs/{job_id}/fail")
 def worker_fail(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.fail(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                  str(body.get("error", ""))[:4000], bool(body.get("retryable", True)))
+                  str(body.get("error", ""))[:4000], bool(body.get("retryable", True)), body.get("kind"))
 
 
 def main() -> None:

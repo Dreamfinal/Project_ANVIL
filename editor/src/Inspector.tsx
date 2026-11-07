@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "./api";
+import ReadTestDialog from "./ReadTestDialog";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, GateConfig, GateData, GroupData, Port } from "./types";
 
@@ -208,8 +209,11 @@ function download(name: string, text: string) {
 }
 
 /** "แปะอะไร": what the box has attached, and the files that go with it (phase 3). */
-function AttachPanel({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+function AttachPanel({ ex, setEx, box }: {
+  ex: Executor; setEx: (patch: Partial<Executor>) => void; box: { label: string; requires: string[] };
+}) {
   const [busy, setBusy] = useState("");
+  const [readTest, setReadTest] = useState(false);
   const [err, setErr] = useState("");
   const t = ex.type;
   const agent = t === "agent" || t === "agent-python";
@@ -290,7 +294,13 @@ function AttachPanel({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execu
               <ol>{info.headings.map((h, i) => <li key={i}>{h}</li>)}</ol>
             </details>
           )}
-          <div className="muted small">ทุกบรรทัดถูกส่งให้ Agent ในคำสั่งงานโดยตรง พร้อมเลขบรรทัด</div>
+          <div className="muted small">ทุกบรรทัดถูกส่งให้ Agent ในคำสั่งงานโดยตรง พร้อมเลขบรรทัด และทุกงาน Agent ต้องเขียน
+            ใบยืนยันการอ่าน (คัดลอกบรรทัดที่ระบบสุ่ม + รายชื่อหัวข้อ) ไม่ตรง = งานล้มเหลวแล้วทำใหม่</div>
+          <div className="row-btns">
+            <button disabled={!text.trim()} onClick={() => setReadTest(true)}
+              title="ให้ Agent อ่านแล้วสรุปทุกหัวข้อ โดยไม่ทำงานจริง">ทดสอบอ่าน</button>
+          </div>
+          {readTest && <ReadTestDialog box={{ label: box.label, executor: ex, requires: box.requires }} onClose={() => setReadTest(false)} />}
         </div>
       )}
 
@@ -432,7 +442,7 @@ export default function Inspector(p: Props) {
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
 
-      <AttachPanel ex={ex} setEx={setEx} />
+      <AttachPanel ex={ex} setEx={setEx} box={{ label: d.label, requires: d.requires }} />
 
       <div className="muted small field">กล่องเริ่มทำงานทันทีที่มีของเข้า ถ้าอยากให้รอ (รอครบ, สะสม, รอเวลา ฯลฯ) ให้วางเกตไว้หน้ากล่อง</div>
 

@@ -667,6 +667,54 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn("ฉบับสอง", got[run1])
         self.assertIn("ฉบับสอง", got[run2])
 
+    # ---------------------------------------------------------------- phase 3: read check
+    MD = "# หน้าที่\nสรุปข่าว\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r1_matching_read_receipt_passes_and_is_kept(self):
+        t = "r1"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": self.MD})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        rc = self.db.jobs.find_one({"run_id": run})["read_check"]
+        self.assertTrue(rc["ok"])
+        self.assertEqual((len(rc["lines"]), rc["headings"]), (3, 3))
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}/read-checks"),
+                         [{"box": "ag", "label": "ag", "passed": 1, "wrong": 0, "last_wrong": None}])
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r2_wrong_read_receipt_fails_retries_and_warns(self):
+        t = "r2"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex",
+                                                     "agents_md": self.MD + "WRONG_RECEIPT\n"})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], max_attempts=2)
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"FAILED": 1})
+        self.assertEqual(st["boxes"]["ag"]["READ_FAILS"], 2, "both tries counted on the box")
+        self.assertIn("ไม่ตรงกับต้นฉบับ", st["errors"][0]["error"])
+        checks = self.admin.json("GET", f"/api/runs/{run}/read-checks")[0]
+        self.assertEqual((checks["passed"], checks["wrong"]), (0, 2))
+        self.assertIn("อ่าน AGENTS.md ไม่ครบ", checks["last_wrong"])
+        self.assertEqual(st["results"], 0, "nothing flows on from a box that did not read its AGENTS.md")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r3_read_test_button_returns_a_summary(self):
+        t = "r3"
+        node = box("ag", requires=[t], executor={"type": "agent-python", "provider": "codex", "agents_md": self.MD,
+                                                   "scripts": [self.upload("x.py", "print(1)\n")]})
+        self.workers(1, [t], env=self.FAKE)
+        run = self.admin.json("POST", "/api/read-test", {"box": node})["run_id"]
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        res = self.admin.json("GET", f"/api/runs/{run}/results")
+        self.assertEqual([i["name"] for i in res[0]["items"]], ["สรุปการอ่าน.md"])
+        got = self.body(res[0]["items"][0])
+        for h in ("หน้าที่", "ขั้นตอน", "ข้อห้าม"):
+            self.assertIn(h, got)
+        with self.assertRaises(ApiError):
+            self.admin.json("POST", "/api/read-test", {"box": box("p", executor={"type": "python"})})
+
 
 if __name__ == "__main__":
     unittest.main()

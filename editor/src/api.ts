@@ -14,12 +14,15 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
   return res.json() as Promise<T>;
 }
 
-export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED", number>>;
+/** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts (each was retried). */
+export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "READ_FAILS", number>>;
+export type ReadCheck = { box: string; label: string; passed: number; wrong: number; last_wrong: string | null };
 export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled";
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
   gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
+  errors?: { box: string; label: string; status: string; error: string }[];
 };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown };
@@ -42,6 +45,10 @@ export const api = {
   runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),
+  readChecks: (id: string) => call<ReadCheck[]>("GET", `/api/runs/${id}/read-checks`),
+  readTest: (box: { label: string; executor: unknown; requires: string[] }) =>
+    call<{ run_id: string }>("POST", "/api/read-test", { box }),
+  text: async (sha256: string) => { const r = await fetch(`/api/blobs/${sha256}`); if (!r.ok) throw new Error(`${r.status}`); return r.text(); },
   workers: () => call<WorkersState>("GET", "/api/workers"),
   valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),
   setValve: (flow: string, gate: string, open: boolean) =>
