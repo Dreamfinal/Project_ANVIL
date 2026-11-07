@@ -390,6 +390,27 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def panel_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
+    """The two blobs of a box's control panel (phase 4): the controls, and the values + presets."""
+    p = executor.get("panel")
+    if not isinstance(p, dict):
+        return []
+    return [{"name": f"แผงควบคุม/{k}", **p[k]} for k in ("controls", "values") if isinstance(p.get(k), dict)]
+
+
+def _check_panel_ref(ex: dict[str, Any], label: str, nid: str, files: dict[str, str], issues: Issues) -> None:
+    p = ex.get("panel")
+    if p is None:
+        return
+    sha = re.compile(r"[0-9a-f]{64}")
+    if not isinstance(p, dict) or not all(isinstance(p.get(k), dict) and isinstance(p[k].get("sha256"), str)
+                                          and sha.fullmatch(p[k]["sha256"]) for k in ("controls", "values")):
+        issues.add("error", "PANEL_REF", f"กล่อง {label}: แผงควบคุมต้องอ้างไฟล์รายการปุ่มและไฟล์ค่าด้วย sha256", node=nid)
+        return
+    files["แผงควบคุม/รายการปุ่ม"] = p["controls"]["sha256"]
+    files["แผงควบคุม/ค่า"] = p["values"]["sha256"]
+
+
 def pdf_text_name(name: str) -> str:
     """The text the server read out of an example PDF sits next to it: ข่าว.pdf → ข่าว.pdf.txt"""
     return f"{name}.txt"
@@ -401,6 +422,7 @@ def file_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
     t = executor.get("type")
     refs = [f for f in executor.get("scripts") or [] if isinstance(f, dict)] if t in SCRIPT_TYPES else []
     if t in ("agent", "agent-python"):
+        refs += panel_refs(executor)
         for f in executor.get("examples") or []:
             if isinstance(f, dict):
                 refs.append(f)
@@ -492,6 +514,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
                 issues.add("warning", "AGENTS_MD_LONG",
                            f"AGENTS.md ของกล่อง {label} ยาว {len(text):,} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง", node=nid)
         _check_examples(ex, label, nid, files, issues)
+        _check_panel_ref(ex, label, nid, files, issues)
     if t in SCRIPT_TYPES:
         scripts = ex.get("scripts")
         if not isinstance(scripts, list) or not scripts:

@@ -903,6 +903,66 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("key_dpapi", doc)
         self.assertNotIn("key", doc, "an agent that can read the file still cannot use the key")
 
+    # ---------------------------------------------------------------- phase 4: control panel
+    def put_json(self, name, doc):
+        return self.upload_bytes(name, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+
+    PANEL_MD = "# หน้าที่\nหาข่าวจาก CNN\nTASK: ตอบ\n\n# ข้อห้าม\nห้ามเดา\n"
+    PANEL = {"schema": "anvil-panel/1", "controls": [
+        {"id": "src", "type": "switch", "name": "แหล่งข่าว", "default": False, "off": {"text": "หาข่าวจาก CNN"},
+         "on": {"text": "หาข่าวจาก Bloomberg"}, "place": {"replace": "หาข่าวจาก CNN"}},
+        {"id": "n", "type": "number", "name": "จำนวนข่าว", "min": 1, "max": 50, "default": 5, "text": "หาข่าว {ค่า} ข่าว"},
+        {"id": "crypto", "type": "chance", "name": "ข่าวคริปโต", "default": 100, "hit": {"text": "หาข่าวคริปโตด้วย"},
+         "miss": {"text": ""}, "place": {"under": "หน้าที่"}}]}
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k1_agent_gets_the_agents_md_built_from_the_panel(self):
+        t = "k1"
+        controls = self.put_json("แผง.json", self.PANEL)
+        vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {"src": True, "n": 12}})
+        ex = {"type": "agent", "provider": "codex", "agents_md": self.PANEL_MD,
+              "panel": {"controls": controls, "values": vals, "count": 3}}
+        preview = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls, "values": vals})
+        self.assertIn("หาข่าวจาก Bloomberg", preview["text"])
+        self.assertEqual(preview["random"], [{"control": "crypto", "name": "ข่าวคริปโต", "type": "chance"}])
+        unsaved = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls,
+                                                                "values_doc": {"values": {"n": 3}}})
+        self.assertIn("หาข่าว 3 ข่าว", unsaved["text"], "a preview of values not saved yet")
+        f = flow([box("ag", requires=[t], executor=ex)], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        for line in ("2 | หาข่าวจาก Bloomberg", "| - หาข่าวคริปโตด้วย", "| - หาข่าว 12 ข่าว", "| # ค่าที่ตั้งจากแผงควบคุม"):
+            self.assertIn(line, got)
+        self.assertNotIn("CNN", got.split("---prompt---")[1], "the agent only gets the built version")
+        self.assertNotIn("⟦สุ่ม", got, "random slots are filled by the worker")
+        self.assertTrue(self.db.jobs.find_one({"run_id": run})["read_check"]["ok"], "the read receipt checks the built text")
+        version = self.db.flow_versions.find_one({"_id": self.db.runs.find_one({"_id": run})["version_id"]})
+        spec = version["compiled"]["boxes"]["ag"]
+        self.assertIn("AGENTS.md (ใช้จริง)", spec["files"])
+        self.assertEqual(spec["panel"]["count"], 3)
+        self.assertEqual(version["flow"]["nodes"][0]["executor"]["agents_md"], self.PANEL_MD, "the original is kept as it was")
+
+    def test_k2_broken_or_missing_panels_are_caught(self):
+        controls = self.put_json("แผง.json", self.PANEL)
+        vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {}})
+        node = lambda panel: box("ag", executor={"type": "agent", "provider": "codex", "agents_md": "# งาน\nทำงาน\n",  # noqa: E731
+                                                 "panel": panel})
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/flows/t/publish", flow([node({"controls": {"sha256": "e" * 64}, "values": vals})], []))
+        self.assertEqual(e.exception.code, "BLOB_MISSING")
+        r = self.admin.json("POST", "/api/compile", flow([node({"controls": controls, "values": vals})], []))
+        self.assertTrue(r["ok"])
+        self.assertIn("PANEL_CONTROLS", [i["code"] for i in r["issues"]], "src cannot find CNN in this AGENTS.md")
+        notpanel = self.put_json("ไม่ใช่แผง.json", {"hello": 1})
+        r = self.admin.json("POST", "/api/compile", flow([node({"controls": notpanel, "values": vals})], []))
+        self.assertFalse(r["ok"])
+        self.assertIn("PANEL_BROKEN", [i["code"] for i in r["issues"]])
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/flows/t/publish", flow([node({"controls": notpanel, "values": vals})], []))
+        self.assertEqual(e.exception.code, "PANEL_BROKEN")
+
     # ---------------------------------------------------------------- phase 3: read check
     MD = "# หน้าที่\nสรุปข่าว\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"
 

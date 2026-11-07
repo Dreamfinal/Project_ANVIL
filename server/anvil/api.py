@@ -176,7 +176,37 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 @app.post("/api/compile", dependencies=[Depends(require_admin)])
 def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    return compile_flow(flow)
+    r = compile_flow(flow)
+    if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []):
+        # control panels live in stored files: check what they build into (cached, so cheap on every edit)
+        from .panelstore import panel_issues
+        extra = panel_issues(get_db(), flow)
+        r["issues"] += extra
+        r["ok"] = r["ok"] and not any(i["level"] == "error" for i in extra)
+    return r
+
+
+# ---------------------------------------------------------------- control panels (phase 4)
+
+@app.post("/api/panels/build", dependencies=[Depends(require_admin)])
+def panel_build(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Preview "AGENTS.md ที่ใช้จริง": {agents_md, controls: {sha256}, values: {sha256} or values_doc (not saved)}.
+    The same builder publishing uses."""
+    from .panel import PanelError
+    from .panelstore import build_box
+    controls, values = body.get("controls"), body.get("values")
+    if not (isinstance(controls, dict) and SHA_RE.match(str(controls.get("sha256") or ""))):
+        raise HTTPException(422, "ต้องระบุไฟล์รายการปุ่ม (controls.sha256)")
+    doc = body.get("values_doc")
+    if doc is None and not (isinstance(values, dict) and SHA_RE.match(str(values.get("sha256") or ""))):
+        raise HTTPException(422, "ต้องระบุค่า (values.sha256 หรือ values_doc)")
+    try:
+        b = build_box(get_db(), str(body.get("agents_md") or ""), {"controls": controls, "values": values or {"sha256": ""}},
+                      values_doc=doc if isinstance(doc, dict) else None)
+    except PanelError as e:
+        raise HTTPException(422, str(e))
+    return {k: b[k] for k in ("text", "marks", "problems", "unsupported", "count", "usable", "chars")} | {
+        "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"]]}
 
 
 # ---------------------------------------------------------------- publish / runs

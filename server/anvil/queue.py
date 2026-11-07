@@ -75,6 +75,13 @@ def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
                 _check_items(db, file_refs(n.get("executor") or {}))
             except QueueError as e:
                 raise QueueError(422, e.code, f"กล่อง {n.get('label') or n.get('id')}: {e.message}") from None
+    # boxes with a control panel: build "AGENTS.md ที่ใช้จริง" once here, the version this run uses
+    from .panel import PanelError
+    from .panelstore import attach_built
+    try:
+        attach_built(db, flow, compiled)
+    except PanelError as e:
+        raise QueueError(422, "PANEL_BROKEN", str(e)) from None
     vid = new_id("v")
     db.flow_versions.insert_one({"_id": vid, "name": name, "flow": flow, "compiled": compiled, "created_at": now()})
     return {"version_id": vid, "name": name, "boxes": len(compiled["boxes"]),

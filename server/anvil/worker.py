@@ -547,6 +547,19 @@ class Job:
             placed[name] = dest
         return placed
 
+    rolls: dict[str, str] | None = None  # results of the panel's random controls for this job
+
+    def _agents_md(self, ex: dict[str, Any]) -> str:
+        """The AGENTS.md this job gets: the box's own text, or, for a box with a control panel, the version
+        the server built at publish (fetched once per machine by sha256) with its random controls rolled now."""
+        ref = ex.get("built")
+        if not isinstance(ref, dict):
+            return ex.get("agents_md") or ""
+        from .panel import roll
+        built = json.loads(self._cached(ref).read_bytes().decode("utf-8"))
+        text, self.rolls = roll(built)
+        return text
+
     def _place_examples(self, ex: dict[str, Any]) -> list[dict[str, Any]]:
         """Copy the box's example files into <job>/ตัวอย่าง/ as read-only files (a PDF also gets the
         text the server read out of it, as <name>.pdf.txt). Returns what was placed, for the prompt."""
@@ -674,8 +687,9 @@ class Job:
                 raise RuntimeError("กล่อง AI ยังไม่มีคำสั่งงาน")
             task = f"งานของกล่องนี้:\n{prompt}\n"
         else:
-            task = agents_md_block(ex.get("agents_md") or "")
-            md = md_lines(ex.get("agents_md") or "")
+            text = self._agents_md(ex)
+            task = agents_md_block(text)
+            md = md_lines(text)
             if ex.get("read_test"):
                 # read check, layer 4 (the "ทดสอบอ่าน" button): no real work, a summary for a person to compare
                 out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
