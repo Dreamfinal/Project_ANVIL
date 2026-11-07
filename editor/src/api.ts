@@ -1,4 +1,7 @@
-import type { BlobRef, CompileResult, ExampleRef, FileRef, Flow, PanelBuild, ValuesDoc } from "./types";
+import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, PanelBuild, PanelDoc, ValuesDoc } from "./types";
+
+/** an Agent in the library: total = units; every box using it takes one; def = all its work settings */
+export type LibAgent = { id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null };
 
 /** the kinds of example file an agent box takes (same list as the server's compile.EXAMPLE_EXT) */
 export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
@@ -41,6 +44,9 @@ export type RunStatus = {
 };
 /** log.txt of one try of a job: what the script or agent printed */
 export type LogRef = { attempt: number; ok: boolean; sha256: string; size: number; truncated: boolean; at: string | null };
+/** what each random control of a box's panel rolled in a run (counts), against what was set (% shares) */
+export type BoxRolls = { box: string; label: string; jobs: number;
+  controls: { id: string; name: string; type: string; set: Record<string, number>; counts: Record<string, number> }[] };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
@@ -69,6 +75,7 @@ export const api = {
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),
   readChecks: (id: string) => call<ReadCheck[]>("GET", `/api/runs/${id}/read-checks`),
   runLogs: (id: string) => call<BoxLogs[]>("GET", `/api/runs/${id}/logs`),
+  runRolls: (id: string) => call<BoxRolls[]>("GET", `/api/runs/${id}/rolls`),
   scriptPackages: (scripts: { name: string; sha256: string }[]) =>
     call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages", { scripts }),
   readTest: (box: { label: string; executor: unknown; requires: string[] }) =>
@@ -90,6 +97,14 @@ export const api = {
     await call("PUT", `/api/blobs/${digest}`, undefined, file);
     return { name: file.name, sha256: digest, size: file.size };
   },
+  // ---- Agent library (phase 3 section 10): a box is the gun, the Agent is the bullet
+  agents: () => call<{ agents: LibAgent[]; uses: Record<string, Record<string, number>> }>("GET", "/api/agents"),
+  createAgent: (body: { id?: string; name: string; category: string; total: number; def: Executor }) =>
+    call<LibAgent>("POST", "/api/agents", body),
+  updateAgent: (id: string, body: Partial<{ name: string; category: string; total: number; def: Executor }>) =>
+    call<LibAgent>("PUT", `/api/agents/${id}`, body),
+  copyAgent: (id: string) => call<LibAgent>("POST", `/api/agents/${id}/copy`),
+  deleteAgent: (id: string) => call<{ deleted: string }>("DELETE", `/api/agents/${id}`),
   /** a stored JSON file (panel controls / values) by sha256 */
   json: async <T,>(sha256: string): Promise<T> => {
     const r = await fetch(`/api/blobs/${sha256}`);
@@ -106,6 +121,11 @@ export const api = {
   /** "AGENTS.md ที่ใช้จริง" built on the server from the original + the panel (values not saved yet allowed) */
   panelBuild: (agents_md: string, controls: BlobRef, values_doc: ValuesDoc, with_text = true) =>
     call<PanelBuild>("POST", "/api/panels/build", { agents_md, controls, values_doc, with_text }),
+  /** "ให้ AI วิเคราะห์": the Agent's AGENTS.md cut into parts, one AI job each */
+  panelAnalyze: (box: { label: string; executor: Executor; requires: string[] }, level: string, existing: { id: string; name: string; type: string }[]) =>
+    call<{ run_id: string; parts: { part: number; from: number; to: number }[] }>("POST", "/api/panels/analyze", { box, level, existing }),
+  panelAnalyzeResult: (runId: string) => call<{ state: string; panel: PanelDoc | null;
+    parts: { part: number; status: string; tries: number; wrong: number; error: string | null; controls: number }[] }>("GET", `/api/panels/analyze/${runId}`),
   /** a fake panel for measuring speed (n controls of every type) with the AGENTS.md it fits */
   panelFake: (count: number) =>
     call<{ agents_md: string; controls: BlobRef; values: BlobRef; count: number }>("POST", "/api/panels/fake", { count }),

@@ -381,3 +381,36 @@ button.run-btn:hover { background: #256b42; }
 .md-line.from-panel, .from-panel { background: #fff4c2; }
 .ctl-editor { width: min(720px, 92vw); max-height: 88vh; overflow: auto; }
 .ctl-editor label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+
+/* ---- Agent library (phase 3 section 10): a plain first version; the owner designs the real look ---- */
+.agent-shelf { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.shelf-head { display: flex; justify-content: space-between; align-items: center; }
+.shelf-new { display: flex; flex-direction: column; gap: 3px; margin: 4px 0; }
+.shelf-new button { text-align: left; }
+.shelf-search { width: 100%; box-sizing: border-box; margin: 3px 0; }
+.shelf-cat { margin-top: 6px; }
+.shelf-cat-head { font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 0; }
+.agent-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 6px; padding: 5px 6px; margin: 3px 0;
+  border: 1px solid var(--line); border-radius: 8px; background: #fbfaf7; cursor: grab; touch-action: none; }
+.agent-card:hover { border-color: var(--accent); }
+.agent-card.empty { opacity: .45; cursor: not-allowed; }
+.agent-icon { font-size: 18px; line-height: 1; }
+.agent-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-left { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.agent-tools { grid-column: 1 / -1; display: none; gap: 2px; justify-content: flex-end; }
+.agent-card:hover .agent-tools { display: flex; }
+.agent-tools .icon-btn { padding: 0 5px; font-size: 12px; }
+.box-agent { display: flex; align-items: center; gap: 6px; margin: 2px 8px 6px; padding: 3px 8px; border-radius: 99px;
+  background: #fbe9df; border: 1px solid #f0c9b3; cursor: grab; width: fit-content; max-width: calc(100% - 16px); }
+.box-agent .agent-name { font-size: 12px; }
+.box-empty { margin: 2px 8px 6px; padding: 6px 8px; border-radius: 6px; background: var(--error); color: #fff; font-weight: 700; font-size: 14px; text-align: center; }
+.react-flow__node.agent-drop .box { outline: 3px dashed var(--accent); outline-offset: 3px; }
+.agent-ghost { font-size: 13px; padding: 4px 10px; }
+.agent-slot { background: #fdf6f1; border-radius: 8px; padding: 8px; }
+.empty-slot { background: var(--error-soft); border: 2px solid var(--error); border-radius: 8px; padding: 8px; }
+.empty-slot-title { color: var(--error); font-weight: 700; font-size: 16px; }
+.agent-editor { width: min(760px, 94vw); max-height: 90vh; overflow: auto; }
+.agent-editor label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.rolls .roll-row { padding-left: 10px; }
+.preset-bar { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; background: #faf9f5; }
+.analyze-missing { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 4px; }

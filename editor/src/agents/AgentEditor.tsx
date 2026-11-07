@@ -1,0 +1,41 @@
+import { AttachPanel } from "../Inspector";
+import type { Executor } from "../types";
+import { NO_CATEGORY, type AgentLibrary } from "./useLibrary";
+
+/** Edit an Agent of the library: its name, group, units, and all its work settings. Every box that holds
+ *  it changes with it (all units are the same Agent). */
+export default function AgentEditor({ id, library, lock, onClose }: {
+  id: string; library: AgentLibrary; lock: string | null; onClose: () => void;
+}) {
+  const a = library.lib?.find((x) => x.id === id);
+  if (!a) return null;
+  const left = library.remaining(a);
+  const used = Object.entries(library.usedIn(a.id));
+  const categories = [...new Set((library.lib ?? []).map((x) => x.category).filter(Boolean))];
+  const setDef = (patch: Partial<Executor>) => {
+    const cur = library.lib?.find((x) => x.id === id)?.def ?? a.def;
+    library.update(id, { def: { ...cur, ...patch } });
+  };
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal agent-editor" onClick={(e) => e.stopPropagation()}>
+        <h3>แก้ Agent</h3>
+        <div className="two-col">
+          <label>ชื่อ<input value={a.name} onChange={(e) => library.update(id, { name: e.target.value })} /></label>
+          <label>หมวด<input list="agent-cats" value={a.category} placeholder={NO_CATEGORY}
+            onChange={(e) => library.update(id, { category: e.target.value })} /></label>
+          <label>จำนวนตัว<input type="number" min={Math.max(1, a.total - left)} value={a.total}
+            onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= Math.max(1, a.total - left)) library.update(id, { total: n }); }} /></label>
+          <div className="small muted">เหลือ {left} จาก {a.total} ตัว
+            {used.length > 0 && <> · ใช้อยู่: {used.map(([f, n]) => `${f} ${n} กล่อง`).join(", ")}</>}</div>
+        </div>
+        <datalist id="agent-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+        <div className="muted small">แก้ที่นี่ = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม (ผังอื่นได้ค่าใหม่ตอนเผยแพร่) · อยากได้ตัวที่ต่างออกไป กด ⧉ copy agent ในคลัง</div>
+        <AttachPanel ex={a.def} setEx={setDef} kindsOnly
+          box={{ label: a.name, requires: [], lock,
+            setPanel: (panel) => { const { panel: _p, ...rest } = library.lib?.find((x) => x.id === id)?.def ?? a.def; library.update(id, { def: panel ? { ...rest, panel } : rest }); } }} />
+        <div className="row-btns end"><button className="primary" onClick={onClose}>เสร็จ</button></div>
+      </div>
+    </div>
+  );
+}

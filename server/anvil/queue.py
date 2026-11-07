@@ -64,6 +64,8 @@ def in_txn(db: Database, fn: Callable[[Any], Any]) -> Any:
 # --------------------------------------------------------------------------- publish / runs
 
 def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
+    from .agents import resolve
+    flow = resolve(db, flow)  # every box gets its Agent as the library has it now
     compiled = compile_flow(flow)
     if not compiled["ok"]:
         raise QueueError(422, "FLOW_HAS_ERRORS", "ผังยังมีจุดผิด เผยแพร่ไม่ได้",
@@ -416,6 +418,14 @@ def _clean_metrics(m: Any) -> dict[str, Any] | None:
             "tokens": int(tok) if ok_num(tok) else None}
 
 
+def _clean_rolls(r: Any) -> dict[str, str] | None:
+    """What a control panel's random controls rolled for one job: {control id: result}."""
+    if not isinstance(r, dict):
+        return None
+    out = {str(k)[:200]: str(v)[:200] for k, v in list(r.items())[:5000] if isinstance(v, str)}
+    return out or None
+
+
 def _qc_score(outputs: dict[str, list[dict[str, Any]]]) -> float | None:
     """The score a QC job gave: the mean of the scores on its pieces (the worker already refused pieces
     without one)."""
@@ -435,7 +445,7 @@ def _log_entry(job: dict[str, Any], log: dict[str, Any], ok: bool, t: datetime) 
 
 def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
              outputs: dict[str, list[dict[str, Any]]], read_check: Any = None, log: Any = None,
-             metrics: Any = None, sources: Any = None) -> dict[str, Any]:
+             metrics: Any = None, sources: Any = None, rolls: Any = None) -> dict[str, Any]:
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
     for items in outputs.values():
@@ -445,7 +455,9 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
     lg = _clean_log(db, log)
     mt = _clean_metrics(metrics)
     src = _clean_log(db, sources)  # _แหล่งที่มา.md of an internet box, uploaded like log.txt
-    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "metrics": mt, "sources": src, "token": sha(token)})
+    rl = _clean_rolls(rolls)
+    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "metrics": mt, "sources": src, "rolls": rl,
+                      "token": sha(token)})
 
     def body(s):
         t = now()
@@ -453,7 +465,8 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
                                           {"$set": {"status": "DONE", "finished_at": t, "updated_at": t,
                                                     **({"read_check": rc} if rc else {}),
                                                     **({"metrics": mt} if mt else {}),
-                                                    **({"sources": {k: src[k] for k in ("sha256", "size")}} if src else {})}},
+                                                    **({"sources": {k: src[k] for k in ("sha256", "size")}} if src else {}),
+                                                    **({"rolls": rl} if rl else {})}},
                                           return_document=ReturnDocument.AFTER, session=s)
         if job and lg:
             db.jobs.update_one({"_id": job_id}, _log_entry(job, lg, True, t), session=s)
@@ -483,16 +496,17 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
 
 
 # failures that are counted on the box: READ_CHECK = AGENTS.md read receipt wrong, QC_SCORE = a QC box gave no score
-FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails"}
+FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails", "PANEL_CHECK": "panel_fails"}
 
 
 def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
          error: str, retryable: bool = True, kind: str | None = None, log: Any = None,
-         metrics: Any = None, sources: Any = None) -> dict[str, Any]:
+         metrics: Any = None, sources: Any = None, rolls: Any = None) -> dict[str, Any]:
     kind = kind if kind in FAIL_KINDS else None
     lg = _clean_log(db, log)
     mt = _clean_metrics(metrics)
     src = _clean_log(db, sources)
+    rl = _clean_rolls(rolls)
     fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "log": lg, "metrics": mt, "sources": src,
                       "token": sha(token)})
     # a failed try still cost time and tokens: kept apart as "lost on failed tries"
@@ -514,7 +528,8 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
         db.jobs.update_one({"_id": job_id, "lease.token_hash": sha(token)}, {
             "$set": {"status": status, "lease": None, "updated_at": t, "error": error[:4000],
                      "not_before": t + timedelta(seconds=RETRY_BACKOFF_SECONDS * job["attempt"]),
-                     **({"sources": {k: src[k] for k in ("sha256", "size")}} if src else {})},
+                     **({"sources": {k: src[k] for k in ("sha256", "size")}} if src else {}),
+                     **({"rolls": rl} if rl else {})},
             **({"$inc": inc} if inc else {}),
             "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500],
                                              **({"kind": kind} if kind else {})}],
@@ -709,6 +724,44 @@ def _waiting_for(db: Database, compiled: dict[str, Any], box_ids: list[str]) -> 
         missing = min((sorted(need - o) for o in offers), key=len) if offers else sorted(need)
         out.append({"box": b, "label": spec.get("label", b), "missing": missing, "machines": len(offers)})
     return out
+
+
+def run_rolls(db: Database, run_id: str) -> list[dict[str, Any]]:
+    """What the random controls of each box's control panel rolled in a run, against what was set:
+    e.g. ข่าวคริปโต ติด 12 · ไม่ติด 38 (ตั้งไว้ 30%). Counted once per job (its last try)."""
+    run = db.runs.find_one({"_id": run_id})
+    if not run:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    boxes = _version(db, run["version_id"])["compiled"]["boxes"]
+    from .panelstore import load_json
+    out = []
+    for bid, b in boxes.items():
+        ref = (b.get("executor") or {}).get("built")
+        if not isinstance(ref, dict):
+            continue
+        slots = [s for s in (load_json(db, ref).get("slots") or [])]
+        if not slots:
+            continue
+        counts: dict[str, dict[str, int]] = {}
+        jobs = 0
+        for j in db.jobs.find({"run_id": run_id, "box": bid, "rolls": {"$exists": True}}, {"rolls": 1}):
+            jobs += 1
+            for cid, res in (j.get("rolls") or {}).items():
+                counts.setdefault(cid, {})
+                counts[cid][res] = counts[cid].get(res, 0) + 1
+        controls = []
+        for s in slots:
+            set_to = ({"ติด": s["chance"], "ไม่ติด": 100 - s["chance"]} if s["type"] == "chance"
+                      else _shares({o["label"]: o["weight"] for o in s["options"]}))
+            controls.append({"id": s["control"], "name": s["name"], "type": s["type"], "set": set_to,
+                             "counts": counts.get(s["control"], {})})
+        out.append({"box": bid, "label": b["label"], "jobs": jobs, "controls": controls})
+    return out
+
+
+def _shares(weights: dict[str, float]) -> dict[str, float]:
+    total = sum(weights.values()) or 1
+    return {k: round(v * 100 / total, 1) for k, v in weights.items()}
 
 
 def job_logs(db: Database, run_id: str, per_box: int = 30) -> list[dict[str, Any]]:

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import queue as q
@@ -176,6 +176,9 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 @app.post("/api/compile", dependencies=[Depends(require_admin)])
 def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    from .agents import box_agent, resolve
+    if any(box_agent(n) for n in flow.get("nodes") or []):
+        flow = resolve(get_db(), flow)  # check the Agents as the library has them
     r = compile_flow(flow)
     if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []):
         # control panels live in stored files: check what they build into (cached, so cheap on every edit)
@@ -186,7 +189,108 @@ def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return r
 
 
+# ---------------------------------------------------------------- Agent library (phase 3 section 10)
+
+def _agents_call(fn, *args):
+    from .agents import AgentError
+    try:
+        return fn(*args)
+    except AgentError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.get("/api/agents", dependencies=[Depends(require_admin)])
+def agents_list() -> dict[str, Any]:
+    """Every Agent in the library, and how many boxes of each saved flow hold each one."""
+    from .agents import list_agents, uses
+    return {"agents": list_agents(get_db()), "uses": uses(FLOW_DIR)}
+
+
+@app.post("/api/agents", dependencies=[Depends(require_admin)])
+def agents_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    from .agents import create
+    return _agents_call(create, get_db(), body)
+
+
+@app.put("/api/agents/{aid}", dependencies=[Depends(require_admin)])
+def agents_update(aid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    from .agents import update
+    return _agents_call(update, get_db(), aid, body)
+
+
+@app.post("/api/agents/{aid}/copy", dependencies=[Depends(require_admin)])
+def agents_copy(aid: str) -> dict[str, Any]:
+    from .agents import copy
+    return _agents_call(copy, get_db(), aid)
+
+
+@app.delete("/api/agents/{aid}", dependencies=[Depends(require_admin)])
+def agents_delete(aid: str) -> dict[str, Any]:
+    from .agents import delete
+    return _agents_call(delete, get_db(), aid, FLOW_DIR)
+
+
 # ---------------------------------------------------------------- control panels (phase 4)
+
+@app.post("/api/panels/analyze", dependencies=[Depends(require_admin)])
+def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"ให้ AI วิเคราะห์": the AGENTS.md is cut into parts by heading and every part becomes its own job (spread over
+    the machines like any job). Each job writes แผงควบคุม.json, which the worker checks; a bad one is done again."""
+    from .panel import LEVELS, split_parts
+    box = body.get("box") or {}
+    ex = box.get("executor") if isinstance(box, dict) else None
+    if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python") or not (ex.get("agents_md") or "").strip():
+        raise HTTPException(422, "วิเคราะห์ได้เฉพาะ Agent ที่มี AGENTS.md")
+    level = body.get("level") if body.get("level") in LEVELS else "กลาง"
+    existing = [{"id": str(c.get("id")), "name": str(c.get("name") or ""), "type": str(c.get("type") or "")}
+                for c in (body.get("existing") or [])[:2000] if isinstance(c, dict)]
+    parts = split_parts(ex["agents_md"])
+    executor = {"type": "agent", "agents_md": ex["agents_md"], "provider": ex.get("provider") or "codex",
+                **({"model": ex["model"]} if ex.get("model") else {}), **({"effort": ex["effort"]} if ex.get("effort") else {}),
+                "timeout": ex.get("timeout") or 1800, "panel_analyze": {"level": level, "existing": existing}}
+    node = {"id": "วิเคราะห์", "kind": "box", "parent": None, "label": str(box.get("label") or "วิเคราะห์แผง"),
+            "x": 0, "y": 0, "inputs": [{"id": "in", "name": "ส่วน"}], "outputs": [{"id": "out", "name": "แผง"}],
+            "executor": executor, "requires": [str(t) for t in box.get("requires") or []]}
+    flow = {"schema": "anvil-flow/1", "name": "วิเคราะห์แผง", "nodes": [node], "edges": []}
+    vid = q.publish(get_db(), "วิเคราะห์แผง", flow)["version_id"]
+    inputs = [{"box": "วิเคราะห์", "port": "in", "data": {"part": i + 1, "of": len(parts), "from": a, "to": b}}
+              for i, (a, b) in enumerate(parts)]
+    run = q.start_run(get_db(), vid, inputs, max_attempts=3)
+    return {"run_id": run["run_id"], "parts": [{"part": i + 1, "from": a, "to": b} for i, (a, b) in enumerate(parts)]}
+
+
+@app.get("/api/panels/analyze/{run_id}", dependencies=[Depends(require_admin)])
+def panel_analyze_result(run_id: str) -> dict[str, Any]:
+    """How the analysis is going, part by part, and when every part is done, the controls of all parts as one panel."""
+    import gridfs
+    from .panel import ANALYSIS_FILE, merge_parts
+    st = q.run_status(get_db(), run_id)
+    db = get_db()
+    jobs = list(db.jobs.find({"run_id": run_id}, {"inputs": 1, "status": 1, "error": 1, "attempt": 1, "panel_fails": 1}))
+    pkt_part = {p["_id"]: (p.get("data") or {}).get("part")
+                for p in db.packets.find({"run_id": run_id, "data.part": {"$exists": True}}, {"data": 1})}
+    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+    found: dict[int, dict[str, Any]] = {}
+    for p in db.packets.find({"run_id": run_id, "sink": True}):
+        job = db.jobs.find_one({"_id": (p.get("origin") or {}).get("job")}, {"inputs": 1})
+        part = next((pkt_part.get(i) for ids in (job or {}).get("inputs", {}).values() for i in ids), None)
+        item = next((it for it in p.get("items") or [] if it.get("name") == ANALYSIS_FILE), None)
+        if part and item:
+            try:
+                found[part] = json.loads(bucket.open_download_stream_by_name(item["sha256"]).read().decode("utf-8"))
+            except Exception:
+                pass
+    parts = []
+    for j in jobs:
+        part = next((pkt_part.get(i) for ids in j.get("inputs", {}).values() for i in ids), None)
+        parts.append({"part": part, "status": j["status"], "tries": j.get("attempt", 0), "wrong": j.get("panel_fails", 0),
+                      "error": (j.get("error") or "")[:500] if j["status"] in ("FAILED", "DEAD") else None,
+                      "controls": len((found.get(part) or {}).get("controls") or [])})
+    parts.sort(key=lambda x: x["part"] or 0)
+    done = st["state"] in ("finished", "cancelled")
+    return {"state": st["state"], "parts": parts,
+            "panel": merge_parts([found[k] for k in sorted(found)]) if done else None}
+
 
 @app.post("/api/panels/fake", dependencies=[Depends(require_admin)])
 def panel_fake(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
@@ -206,7 +310,7 @@ def panel_fake(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 @app.post("/api/panels/build", dependencies=[Depends(require_admin)])
-def panel_build(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def panel_build(body: dict[str, Any] = Body(...)) -> Response:
     """Preview "AGENTS.md ที่ใช้จริง": {agents_md, controls: {sha256}, values: {sha256} or values_doc (not saved)}.
     The same builder publishing uses."""
     from .panel import PanelError
@@ -219,14 +323,16 @@ def panel_build(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(422, "ต้องระบุค่า (values.sha256 หรือ values_doc)")
     try:
         b = build_box(get_db(), str(body.get("agents_md") or ""), {"controls": controls, "values": values or {"sha256": ""}},
-                      values_doc=doc if isinstance(doc, dict) else None)
+                      values_doc=doc if isinstance(doc, dict) else None, summary=not body.get("with_text", True))
     except PanelError as e:
         raise HTTPException(422, str(e))
     # with_text = false: the panel only needs the problems and sizes (the preview pane is closed), not
     # the whole text, which is about 1 MB for 20,000 controls
     keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.get("with_text", True) else ())
-    return {k: b[k] for k in keys} | {
+    out = {k: b[k] for k in keys} | {
         "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"]]}
+    # sent as it is: FastAPI's own encoder walks every value in Python, slow for 1 MB of text + 20,000 rows
+    return Response(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), media_type="application/json")
 
 
 # ---------------------------------------------------------------- publish / runs
@@ -379,6 +485,12 @@ def run_read_checks(run_id: str) -> list[dict[str, Any]]:
     return q.read_checks(get_db(), run_id)
 
 
+@app.get("/api/runs/{run_id}/rolls", dependencies=[Depends(require_admin)])
+def run_rolls(run_id: str) -> list[dict[str, Any]]:
+    """What the control panels' random controls rolled in this run, against what was set."""
+    return q.run_rolls(get_db(), run_id)
+
+
 @app.get("/api/runs/{run_id}/logs", dependencies=[Depends(require_admin)])
 def run_logs(run_id: str) -> list[dict[str, Any]]:
     return q.job_logs(get_db(), run_id)
@@ -516,14 +628,14 @@ def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depen
 def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
                       body.get("outputs") or {}, body.get("read_check"), body.get("log"), body.get("metrics"),
-                      body.get("sources"))
+                      body.get("sources"), body.get("rolls"))
 
 
 @app.post("/api/worker/jobs/{job_id}/fail")
 def worker_fail(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.fail(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
                   str(body.get("error", ""))[:4000], bool(body.get("retryable", True)), body.get("kind"),
-                  body.get("log"), body.get("metrics"), body.get("sources"))
+                  body.get("log"), body.get("metrics"), body.get("sources"), body.get("rolls"))
 
 
 def main() -> None:

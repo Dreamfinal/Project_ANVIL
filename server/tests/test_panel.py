@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from anvil.fakepanel import generate  # noqa: E402
-from anvil.panel import END_HEADING, MAX_CONTROLS, PanelError, build, check_panel, roll  # noqa: E402
+from anvil.panel import END_HEADING, MAX_CONTROLS, Builder, PanelError, build, check_panel, roll  # noqa: E402
 
 MD = "# หน้าที่\nหาข่าวจาก CNN\nเขียนสรุป\n\n# ขั้นตอน\n1. ค้น\n\n## ย่อย\nรายละเอียด\n\n# ข้อห้าม\nห้ามเดา\n"
 
@@ -140,6 +140,60 @@ class RollTests(unittest.TestCase):
         self.assertEqual({roll(only, rng)[1]["tone"] for _ in range(50)}, {"ขำ"}, "weight 0 never comes up")
 
 
+class ReceiptTests(unittest.TestCase):
+    """Step 3: the read receipt checks at least one line the panel put in, in the text as rolled for the job."""
+
+    def test_rolled_text_knows_its_panel_lines(self):
+        from anvil.panel import roll_full
+        md = "\n".join(f"บรรทัดเดิม {i}" for i in range(1, 31)) + "\n"
+        c = [{"id": "x", "type": "chance", "name": "สุ่ม", "default": 0, "hit": {"text": "ติด"}, "miss": {"text": ""}},
+             {"id": "n", "type": "number", "name": "จำนวน", "min": 1, "max": 9, "default": 3, "text": "ทำ {ค่า} ชิ้น"}]
+        text, rolls, marked = roll_full(build(md, panel(*c)), random.Random(1))
+        lines = text.split("\n")
+        self.assertEqual(rolls, {"x": "ไม่ติด"})
+        self.assertIn("- ทำ 3 ชิ้น", [lines[i - 1] for i in marked], "line numbers follow the removed miss line")
+        self.assertTrue(all(not lines[i - 1].startswith("บรรทัดเดิม") for i in marked))
+
+    def test_receipt_takes_a_panel_line(self):
+        from anvil.worker import md_lines, pick_check_lines
+        lines = md_lines("\n".join(f"บรรทัด {i}" for i in range(1, 61)))
+        rng = random.Random(9)
+        for _ in range(200):
+            got = pick_check_lines(lines, rng, prefer={42})
+            self.assertIn(42, got)
+            self.assertEqual(len(got), 3)
+        self.assertEqual(len(pick_check_lines(lines, rng)), 3, "no panel: as before")
+
+
+class AnalysisTests(unittest.TestCase):
+    """Step 4: cutting AGENTS.md into parts, checking what the AI wrote, putting the parts together."""
+
+    def test_parts_follow_headings_and_size(self):
+        from anvil.panel import split_parts
+        self.assertEqual(split_parts(MD), [(1, 12)], "a short file is one part")
+        md = "# ก\n" + "ข" * 50 + "\n# ค\n" + "ง" * 50 + "\n# จ\n" + "ฉ" * 50 + "\n"
+        self.assertEqual(split_parts(md, max_chars=120), [(1, 4), (5, 6)], "whole sections together up to the size")
+        long = "# ยาว\n" + "\n".join("ล" * 40 for _ in range(10)) + "\n"
+        parts = split_parts(long, max_chars=100)
+        self.assertEqual((parts[0][0], parts[-1][1]), (1, 11), "a long section is cut by lines, nothing lost")
+        self.assertTrue(all(b >= a for a, b in parts))
+        self.assertEqual(split_parts(""), [])
+
+    def test_ai_lists_are_checked_against_the_original(self):
+        from anvil.panel import check_analysis
+        self.assertEqual(check_analysis(panel(SWITCH), MD), [])
+        bad = check_analysis(panel({**SWITCH, "place": {"replace": "หาข่าวจาก BBC"}},
+                                   {**SWITCH, "id": "u", "place": {"under": "ไม่มีหัวข้อนี้"}},
+                                   {**SWITCH, "id": "x", "default": "yes"}), MD)
+        self.assertEqual(len(bad), 3, bad)
+        self.assertTrue(check_analysis({"hello": 1}, MD), "not a panel at all")
+
+    def test_parts_merge_with_unique_ids(self):
+        from anvil.panel import merge_parts
+        m = merge_parts([{"controls": [{"id": "a"}, {"id": "b"}]}, {"controls": [{"id": "a"}, {"id": "a"}]}, None])
+        self.assertEqual([c["id"] for c in m["controls"]], ["a", "b", "a-2", "a-3"])
+
+
 class SpeedTests(unittest.TestCase):
     """Section 7: the server builds the panel after every change; it must stay fast with thousands of controls."""
 
@@ -154,6 +208,61 @@ class SpeedTests(unittest.TestCase):
         t = time.perf_counter()
         roll(b)
         self.assertLess(time.perf_counter() - t, 0.2)
+
+    def test_summary_matches_the_full_build(self):
+        """the panel screen without its preview asks for a summary: same problems, same length, much faster"""
+        for n, seed in ((400, 1), (5000, 2)):
+            md, c, v = generate(n, seed=seed)
+            v["values"]["c00003"] = "ไม่ใช่ตัวเลข"  # a bad value: a problem in both
+            chk = check_panel(c)
+            full, short = build(md, c, v, checked=chk), build(md, c, v, checked=chk, summary=True)
+            self.assertEqual((short["chars"], short["problems"]), (len(full["text"]), full["problems"]))
+            self.assertNotIn("text", short)
+        for vals in (values(src=True), values(), None):
+            full, short = build(MD, panel(SWITCH, {**SWITCH, "id": "e", "place": {}}), vals), build(MD, panel(SWITCH, {**SWITCH, "id": "e", "place": {}}), vals, summary=True)
+            self.assertEqual(short["chars"], len(full["text"]))
+        md, c, v = generate(20000)
+        chk = check_panel(c)
+        t = time.perf_counter()
+        build(md, c, v, checked=chk, summary=True)
+        self.assertLess(time.perf_counter() - t, 0.6)
+
+    def test_a_kept_builder_matches_a_fresh_build(self):
+        """the server keeps one Builder per panel and only redoes changed controls: after any run of
+        knob turns it gives exactly what a fresh build gives"""
+        md, c, v = generate(3000, seed=4)
+        chk = check_panel(c)
+        b = Builder(md, c, chk)
+        rng = random.Random(7)
+        vals = dict(v["values"])
+        for step in range(8):
+            for cid in rng.sample(sorted(vals), 25):
+                cur = vals[cid]
+                vals[cid] = (not cur) if isinstance(cur, bool) else (cur + 1) if isinstance(cur, (int, float)) else \
+                    ("" if cur else "ข้อความใหม่") if isinstance(cur, str) else cur
+            vals["c00005"] = "ไม่ใช่ค่า" if step % 2 else vals.get("c00005")
+            doc = {**v, "values": dict(vals)}
+            for summary in (False, True):
+                self.assertEqual(b.build(doc, summary=summary), build(md, c, doc, checked=chk, summary=summary))
+        # an empty text field that replaces a snippet keeps the original, not marked as panel text
+        ctl = {"id": "t", "type": "text", "name": "แหล่ง", "default": "", "place": {"replace": "หาข่าวจาก CNN"}}
+        out = Builder(MD, panel(ctl)).build(values(t=""))
+        self.assertIn("หาข่าวจาก CNN", out["text"])
+        self.assertEqual(out["marks"], [])
+        # the end section keeps its groups in the order of their first control, whatever is switched on
+        def sw(cid, group, on_text):
+            return {"id": cid, "type": "switch", "name": cid, "default": False, "group": group,
+                    "on": {"text": on_text}, "off": {"text": ""}, "place": {}}
+        ctls = panel(sw("a1", "ก", "เอ"), sw("b1", "ข", "บี"), sw("a2", "ก", "เอสอง"))
+        b = Builder(MD, ctls)
+        for vals in (values(a2=True, b1=True), values(a1=True, b1=True), values(b1=True)):
+            got = b.build(vals)["text"]
+            self.assertEqual(got, build(MD, ctls, vals)["text"])
+            if "## ก" in got:
+                self.assertLess(got.index("## ก"), got.index("## ข"))
+            else:
+                self.assertNotIn("เอ", got.split(END_HEADING)[1])
+        self.assertNotIn(END_HEADING, b.build(values())["text"])
 
     def test_20000_controls(self):
         md, c, v = generate(20000)

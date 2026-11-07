@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
+import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import PanelScreen from "./panel/PanelScreen";
 import { emptyPanel, emptyValues } from "./panel/model";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
@@ -29,6 +30,8 @@ type Props = {
   onExecutor: (id: string, fn: (ex: Executor) => Executor) => void;
   /** why control panels cannot be changed now (the flow is running), or null */
   panelLock?: string | null;
+  /** the Agent library (phase 3 section 10) */
+  library?: AgentLibrary;
 };
 
 function PortList({ title, ports, showRequired, onChange, onRemove }: {
@@ -214,9 +217,51 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(a.href);
 }
 
+/** The Agent loaded in a box (the bullet in the gun, phase 3 section 10). */
+function AgentSlot({ boxId, agentRef, library }: { boxId: string; agentRef: { id: string; name: string }; library: AgentLibrary }) {
+  const a = library.lib?.find((x) => x.id === agentRef.id);
+  const kind = a && isKind(a.def.type) ? a.def.type : "agent";
+  const used = Object.values(library.usedIn(agentRef.id)).reduce((s, n) => s + n, 0);
+  return (
+    <div className="field agent-slot">
+      <div className="field-head">
+        <span>{KIND_ICON[kind]} Agent ในกล่องนี้</span>
+        <button className="link" onClick={() => library.detach(boxId)} title="เอาออกจากกล่อง Agent กลับเข้าคลัง (+1)">เอาออก (คืนเข้าคลัง)</button>
+      </div>
+      <input value={a?.name ?? agentRef.name} disabled={!a} onChange={(e) => a && library.update(a.id, { name: e.target.value })}
+        title="ชื่อ Agent (เปลี่ยนแล้วเปลี่ยนทุกกล่องที่ใช้)" />
+      {a ? (
+        <div className="muted small">
+          {a.category || NO_CATEGORY} · เหลือในคลัง {library.remaining(a)}/{a.total} ตัว · ใช้อยู่ {used} กล่อง
+          · <b>แก้ค่าด้านล่าง = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม</b> · อยากได้ตัวที่ต่างออกไป กด ⧉ (copy agent) ในคลัง
+        </div>
+      ) : <div className="muted small">กำลังโหลดคลัง…</div>}
+    </div>
+  );
+}
+
+/** A box without an Agent (a gun without a bullet): it still passes pieces through, with a big warning. */
+function EmptySlot({ boxId, label, library }: { boxId: string; label: string; library?: AgentLibrary }) {
+  const make = async (kind: Kind) => {
+    const a = await library?.create(kind, label || KIND_LABEL[kind]);
+    if (a) library?.attach(boxId, a.id);
+  };
+  return (
+    <div className="field empty-slot">
+      <div className="empty-slot-title">⚠ กล่องนี้ยังไม่มี Agent</div>
+      <div className="small">ตอนรันจะส่งของผ่านไปเฉยๆ · <b>ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้</b> หรือสร้างใหม่ใส่กล่องนี้เลย:</div>
+      {library && (
+        <div className="row-btns">
+          {KINDS.map((k) => <button key={k} onClick={() => make(k)}>{KIND_ICON[k]} {KIND_LABEL[k]}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** "แผงควบคุม" (phase 4): make or open the box's control panel. The panel itself opens full screen. */
-function PanelField({ ex, label, setPanel, lock }: {
-  ex: Executor; label: string; setPanel: (p: PanelRef | undefined) => void; lock: string | null;
+function PanelField({ ex, label, setPanel, lock, requires }: {
+  ex: Executor; label: string; setPanel: (p: PanelRef | undefined) => void; lock: string | null; requires: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState("");
@@ -258,7 +303,7 @@ function PanelField({ ex, label, setPanel, lock }: {
       ) : (
         <>
           <div className="muted small">ยังไม่มีแผง · แผงให้ปรับพฤติกรรมของ Agent ด้วยปุ่ม (ปิด/เปิด น้อย/มาก สุ่ม ฯลฯ) โดยไม่ต้องแก้ AGENTS.md เอง
-            · การให้ AI วิเคราะห์สร้างปุ่มให้มาในขั้นที่ 4</div>
+            · สร้างแผงแล้วกด 🤖 ให้ AI วิเคราะห์ ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้</div>
           <div className="row-btns">
             <button onClick={() => create(emptyPanel())} disabled={!!busy}>สร้างแผงเปล่า</button>
             <label className="link-btn">นำเข้าไฟล์แผง (.json)<input type="file" accept=".json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
@@ -269,7 +314,7 @@ function PanelField({ ex, label, setPanel, lock }: {
       {err && <div className="form-error">{err}</div>}
       {open && p && (
         <PanelScreen label={label} agentsMd={ex.agents_md ?? ""} panel={p} locked={!!lock} lockReason={lock ?? ""}
-          onSaved={(ref) => setPanel(ref)} onClose={() => setOpen(false)} />
+          onSaved={(ref) => setPanel(ref)} onClose={() => setOpen(false)} executor={ex} requires={requires} />
       )}
     </div>
   );
@@ -340,9 +385,10 @@ function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Exe
   );
 }
 
-/** "แปะอะไร": what the box has attached, and the files that go with it (phase 3). */
-function AttachPanel({ ex, setEx, box }: {
-  ex: Executor; setEx: (patch: Partial<Executor>) => void;
+/** The settings of an Agent (or of an old box kind): its kind and the files that go with it (phase 3).
+ *  kindsOnly: an Agent from the library, which is always Agent / Python / Agent + Python. */
+export function AttachPanel({ ex, setEx, box, kindsOnly }: {
+  ex: Executor; setEx: (patch: Partial<Executor>) => void; kindsOnly?: boolean;
   box: { label: string; requires: string[]; lock: string | null; setPanel: (p: PanelRef | undefined) => void };
 }) {
   const [busy, setBusy] = useState("");
@@ -421,9 +467,9 @@ function AttachPanel({ ex, setEx, box }: {
   return (
     <>
       <div className="field">
-        <label>แปะอะไร</label>
+        <label>{kindsOnly ? "แบบของ Agent" : "แปะอะไร"}</label>
         <select value={t} onChange={(e) => pick(e.target.value as Executor["type"])}>
-          {ATTACH_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {ATTACH_OPTIONS.filter(([v]) => !kindsOnly || v !== "none").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           {OLD_KINDS[t] && <option value={t}>{OLD_KINDS[t]}</option>}
         </select>
         {t === "none" && <div className="muted small">ยังไม่ได้แปะ Agent หรือสคริปต์ ตอนรันกล่องนี้จะส่งของผ่านไปเฉยๆ (ใช้ทดสอบท่อได้)</div>}
@@ -484,7 +530,7 @@ function AttachPanel({ ex, setEx, box }: {
 
       {agent && <ExamplesField ex={ex} setEx={setEx} />}
 
-      {agent && <PanelField ex={ex} label={box.label} lock={box.lock} setPanel={box.setPanel} />}
+      {agent && <PanelField ex={ex} label={box.label} lock={box.lock} requires={box.requires} setPanel={box.setPanel} />}
 
       {scripted && (
         <div className="field">
@@ -669,9 +715,13 @@ export default function Inspector(p: Props) {
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
 
-      <AttachPanel ex={ex} setEx={setEx} box={{ label: d.label, requires: d.requires, lock: p.panelLock ?? null,
-        // the panel saves a moment after a change: apply it to the box as it is then, not as it was
-        setPanel: (panel) => p.onExecutor(n.id, (cur) => { const { panel: _old, ...rest } = cur; return panel ? { ...rest, panel } : rest; }) }} />
+      {ex.agent && p.library && <AgentSlot boxId={n.id} agentRef={ex.agent} library={p.library} />}
+      {ex.type === "none" && !ex.agent && <EmptySlot boxId={n.id} label={d.label} library={p.library} />}
+      {(ex.agent || ex.type !== "none") && (
+        <AttachPanel ex={ex} setEx={setEx} kindsOnly={!!ex.agent} box={{ label: ex.agent?.name ?? d.label, requires: d.requires, lock: p.panelLock ?? null,
+          // the panel saves a moment after a change: apply it to the box as it is then, not as it was
+          setPanel: (panel) => p.onExecutor(n.id, (cur) => { const { panel: _old, ...rest } = cur; return panel ? { ...rest, panel } : rest; }) }} />
+      )}
 
       <div className="muted small field">กล่องเริ่มทำงานทันทีที่มีของเข้า ถ้าอยากให้รอ (รอครบ, สะสม, รอเวลา ฯลฯ) ให้วางเกตไว้หน้ากล่อง</div>
 

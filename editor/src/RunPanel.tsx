@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EXAMPLE_FILE, api, type BoxLogs, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
+import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
 import type { FileRef } from "./types";
 
@@ -33,13 +33,14 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
   };
   const [checks, setChecks] = useState<ReadCheck[]>([]);
   const [logs, setLogs] = useState<BoxLogs[]>([]);
+  const [rolls, setRolls] = useState<BoxRolls[]>([]);
   const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null; file: string } | null>(null);
   const errors = run.errors ?? [];
   const waitingFor = run.waiting_for ?? [];
   const open = async () => {
-    const [r, c, l] = await Promise.all([api.runResults(run.run_id), api.readChecks(run.run_id).catch(() => []),
-      api.runLogs(run.run_id).catch(() => [])]);
-    setChecks(c); setLogs(l); setResults(r);
+    const [r, c, l, ro] = await Promise.all([api.runResults(run.run_id), api.readChecks(run.run_id).catch(() => []),
+      api.runLogs(run.run_id).catch(() => []), api.runRolls(run.run_id).catch(() => [] as BoxRolls[])]);
+    setChecks(c); setLogs(l); setRolls(ro); setResults(r);
   };
   const showLog = async (title: string, log: LogRef, file = "log.txt") => {
     setViewing({ title, log, text: null, file });
@@ -113,6 +114,27 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
                       <span className={c.wrong ? "lv-warning" : "lv-ok"}>{c.wrong ? "⚠" : "✓"}</span> {c.label}: อ่านครบ {c.passed} งาน
                       {c.wrong > 0 && <> · ไม่ตรง {c.wrong} ครั้ง (ทำใหม่ให้แล้ว)</>}
                       {c.last_wrong && <div className="muted">ล่าสุด: {c.last_wrong}</div>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {rolls.some((b) => b.controls.length) && (
+                <div className="result rolls small">
+                  <b>ผลทอยปุ่มสุ่ม (แผงควบคุม)</b>
+                  {rolls.map((b) => (
+                    <div key={b.box}>
+                      <div className="muted">{b.label} · {b.jobs.toLocaleString()} งาน</div>
+                      {b.controls.map((c) => {
+                        const total = Object.values(c.counts).reduce((s, n) => s + n, 0) || 1;
+                        return (
+                          <div key={c.id} className="roll-row">
+                            🎲 <b>{c.name}</b>:{" "}
+                            {Object.keys(c.set).map((k) => `${k} ${(c.counts[k] ?? 0).toLocaleString()}`).join(" · ")}
+                            <span className="muted"> (ตั้งไว้ {Object.entries(c.set).map(([k, v]) => `${k} ${v}%`).join(" / ")}
+                              · ได้จริง {Object.keys(c.set).map((k) => `${Math.round(((c.counts[k] ?? 0) * 100) / total)}%`).join(" / ")})</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   ))}
                 </div>

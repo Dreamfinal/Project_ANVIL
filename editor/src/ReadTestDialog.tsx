@@ -13,6 +13,7 @@ export default function ReadTestDialog({ box, onClose }: Props) {
   const [summary, setSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noMachine, setNoMachine] = useState(false);
+  const [rolls, setRolls] = useState<string[]>([]);
   const provider = box.executor.provider ?? "codex";
   const heads = agentsMdInfo(box.executor.agents_md ?? "").headings;
   const finished = summary !== null || error !== null;
@@ -34,6 +35,10 @@ export default function ReadTestDialog({ box, onClose }: Props) {
             setSt(s);
             if (s.state === "finished" || s.state === "cancelled") {
               const res = await api.runResults(run_id);
+              // a box with a control panel: what its random controls rolled for this test (phase 4)
+              api.runRolls(run_id).then((r) => {
+                if (alive) setRolls(r.flatMap((b) => b.controls.map((c) => `${c.name} = ${Object.keys(c.counts)[0] ?? "—"}`)));
+              }).catch(() => {});
               const item = res[0]?.items[0];
               if (item) setSummary(await api.text(item.sha256));
               else setError(s.errors?.[0]?.error ?? "Agent ไม่ได้เขียนสรุปออกมา");
@@ -74,6 +79,9 @@ export default function ReadTestDialog({ box, onClose }: Props) {
           </div>
         )}
         {error && <div className="form-error">ทดสอบอ่านไม่สำเร็จ: {error}</div>}
+        {rolls.length > 0 && (
+          <div className="muted small">ทดสอบด้วย AGENTS.md ที่ใช้จริง (จากแผงควบคุม) · ผลทอยปุ่มสุ่มครั้งนี้: {rolls.join(" · ")}</div>
+        )}
         <div className="read-test-cols">
           <div>
             <div className="field-head"><span>หัวข้อในไฟล์ ({heads.length})</span></div>

@@ -4,12 +4,13 @@ import { EditorContext } from "./context";
 import LiveBadge from "./LiveBadge";
 import { ATTACH_LABEL, BOX_HEAD, BOX_W, ROW } from "./model";
 import StatsLine from "./StatsLine";
+import { KIND_ICON, isKind } from "./agents/useLibrary";
 import type { BoxNode as BoxNodeType } from "./types";
 
 const ROLE_TYPES = new Set(["agent", "python", "agent-python"]);
 
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
-  const { live } = useContext(EditorContext);
+  const { live, startAgentDrag } = useContext(EditorContext);
   const qc = data.executor.role === "qc";
   const counts = live?.boxes[id];
   const active = !!live?.running && (counts?.CLAIMED ?? 0) > 0;
@@ -21,7 +22,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       <div className="box-head" style={{ height: BOX_HEAD }}>
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">
-          <span className={`badge attach-${data.executor.type}`}>{ATTACH_LABEL[data.executor.type] ?? data.executor.type}</span>
+          {data.executor.type !== "none" && <span className={`badge attach-${data.executor.type}`}>{ATTACH_LABEL[data.executor.type] ?? data.executor.type}</span>}
           {ROLE_TYPES.has(data.executor.type) && (
             <span className={`badge role-${qc ? "qc" : "work"}`} title={qc ? "กล่องตรวจ: ให้คะแนนของที่ได้รับ" : "กล่องทำงาน"}>
               {qc ? "QC" : "Work"}</span>
@@ -46,6 +47,15 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           <div key={p.id} className="port-label out" style={{ top: i * ROW }}>{p.name}</div>
         ))}
       </div>
+      {data.executor.agent ? (
+        <div className="box-agent nodrag" onPointerDown={(e) => startAgentDrag?.(e, id)}
+          title={`${data.executor.agent.name}\nลากไปกล่องอื่นเพื่อย้าย หรือลากออกนอกกล่องเพื่อคืนเข้าคลัง`}>
+          <span className="agent-icon">{KIND_ICON[isKind(data.executor.type) ? data.executor.type : "agent"]}</span>
+          <span className="agent-name">{data.executor.agent.name}</span>
+        </div>
+      ) : data.executor.type === "none" && (
+        <div className="box-empty" title="ยังไม่มี Agent ตอนรันจะส่งของผ่านไปเฉยๆ · ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้">⚠ ยังไม่มี Agent</div>
+      )}
       {live && <LiveBadge c={counts} />}
       {live && <StatsLine s={live.stats[id]} qc={qc} />}
       {data.inputs.map((p, i) => (

@@ -50,6 +50,37 @@ class ReadCheckFailed(Exception):
     """The agent's read receipt does not match AGENTS.md: the job fails and is tried again."""
 
 
+class PanelCheckFailed(Exception):
+    """The control list an AI wrote while analysing AGENTS.md cannot be used: the job fails and is redone."""
+
+
+def analysis_block(part: dict[str, Any], level: str, existing: list[dict[str, Any]], out: str) -> str:
+    """The prompt part for "ให้ AI วิเคราะห์" (phase 4 step 4): list what can be adjusted, as a panel file."""
+    from .panel import ANALYSIS_FILE, LEVELS
+    old = "\n".join(f"- {e.get('id')} · {e.get('name')} · {e.get('type')}" for e in existing[:400])
+    return (
+        f"\nงานนี้คือ **วิเคราะห์ AGENTS.md ข้างบนเพื่อสร้างแผงควบคุม** ไม่ใช่ทำงานตาม AGENTS.md ห้ามทำงานจริง ห้ามรันสคริปต์ ไม่ต้องอ่าน in/\n"
+        f"ดูเฉพาะบรรทัด {part['from']} ถึง {part['to']} (ส่วนที่ {part['part']}) แต่ใช้ทั้งไฟล์ช่วยเข้าใจบริบทได้\n"
+        f"หาทุกความสามารถ เงื่อนไข และค่าที่คนอาจอยากปรับ ความละเอียด: {level} = {LEVELS.get(level, LEVELS['กลาง'])}\n"
+        f"เขียนผลเป็นไฟล์ {out}/{ANALYSIS_FILE} (JSON แบบ UTF-8) รูปแบบ:\n"
+        '{"schema": "anvil-panel/1", "controls": [ปุ่ม, ...]}\n'
+        "ปุ่มหนึ่งปุ่มมี id (อังกฤษ ตัวเลข - _ ห้ามซ้ำ), type, name (ภาษาไทยสั้นๆ), group (หมวด), help (อธิบายสั้นๆ), default, place และช่องตามชนิด:\n"
+        '- switch: "off": {"text"}, "on": {"text"}, default true/false\n'
+        '- steps / select: "options": [{"label", "text"}] อย่างน้อย 2 แบบ, default = label ของแบบที่ต้นฉบับใช้อยู่\n'
+        '- number: "min", "max", "step", "unit", "text" ที่มี {ค่า}, default = ตัวเลขที่ต้นฉบับใช้อยู่\n'
+        '- chance: "hit": {"text"}, "miss": {"text"} (ว่างได้), default = โอกาสติด 0-100 (ทอยใหม่ทุกงาน)\n'
+        '- weighted: "options": [{"label", "text", "weight"}] (สุ่มเลือก 1 แบบตามน้ำหนัก ทุกงาน)\n'
+        '- multi: "options": [{"label", "text"}], default = รายการ label ที่ต้นฉบับใช้อยู่\n'
+        '- text: "text" ที่มี {ค่า}, default = "" หรือข้อความ\n'
+        'place: {"replace": "ข้อความในต้นฉบับ"} = แทนข้อความนั้น (คัดลอกจากต้นฉบับตรงทุกตัวอักษร ไม่เอาเลขบรรทัดและ | ควรเป็นทั้งบรรทัด '
+        'และข้อความของค่าเริ่มต้นควรเหมือนข้อความเดิม) · {"under": "ชื่อหัวข้อ"} = เพิ่มบรรทัดใต้หัวข้อนั้น (ชื่อหัวข้อตามต้นฉบับ ไม่ใส่ #) · '
+        "ไม่ใส่ place = ไปอยู่ท้ายไฟล์\n"
+        "ข้อความ (text) ของทุกค่าคือคำสั่งที่ Agent จะได้ เขียนให้ชัดและทำตามได้ทันที · ข้อความที่ต้นฉบับไม่มีให้ใช้ under หรือไม่ใส่ place\n"
+        + (f"ปุ่มที่มีอยู่แล้วบนแผง (ถ้าเป็นเรื่องเดียวกันให้ใช้ id เดิม ค่าที่ตั้งไว้จะไม่หาย):\n{old}\n" if old else "")
+        + "ANVIL ตรวจไฟล์นี้: รูปแบบผิด หรือข้อความที่จะแทนไม่มีในต้นฉบับ = งานนี้ล้มเหลวแล้วต้องทำใหม่\n"
+    )
+
+
 class QcNoScore(Exception):
     """A QC box gave a piece without a numeric score from 0 to 100: the job fails and is tried again."""
 
@@ -113,9 +144,10 @@ def md_headings(lines: list[str]) -> list[str]:
     return [re.sub(r"^#+\s*", "", ln).strip() for ln in lines if HEADING.match(ln)]
 
 
-def pick_check_lines(lines: list[str], rng=None) -> list[int]:
+def pick_check_lines(lines: list[str], rng=None, prefer: set[int] | None = None) -> list[int]:
     """Read check, layer 2: one random non-empty line from the start, the middle and the end
-    (line numbers from 1), new ones for every job and every retry."""
+    (line numbers from 1), new ones for every job and every retry. prefer = lines a control panel put
+    in: at least one of the three comes from them (phase 4), so the agent must have read the settings."""
     import random
     rng = rng or random.SystemRandom()
     filled = [i + 1 for i, ln in enumerate(lines) if ln.strip()]
@@ -123,7 +155,17 @@ def pick_check_lines(lines: list[str], rng=None) -> list[int]:
         return filled
     k = len(filled)
     thirds = [filled[: k // 3], filled[k // 3: 2 * k // 3], filled[2 * k // 3:]]
-    return [rng.choice(t) for t in thirds]
+    picked = [rng.choice(t) for t in thirds]
+    # a setting line rather than a heading the panel added ("## ทั่วไป" proves little)
+    prefer = {n for n in (prefer or ()) if n <= len(lines) and not HEADING.match(lines[n - 1])} or set(prefer or ())
+    from_panel = [n for n in filled if n in prefer]
+    if from_panel and not any(n in prefer for n in picked):
+        # swap the pick of the third the panel lines are in most (keeps start / middle / end spread)
+        third = max(range(3), key=lambda t: sum(n in prefer for n in thirds[t]))
+        pool = [n for n in thirds[third] if n in prefer] or from_panel
+        choice = rng.choice([n for n in pool if n not in picked] or pool)
+        picked[third] = choice
+    return sorted(set(picked))
 
 
 def receipt_block(check: list[int], has_headings: bool) -> str:
@@ -176,6 +218,7 @@ def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, A
 
 
 SOURCES = "_แหล่งที่มา.md"  # links an internet box used, written next to ports.json (not sent along)
+SETTINGS = "ค่าตั้ง.json"  # Agent + Python with a control panel: the values and this job's rolls, for the scripts
 SESSION_ID = re.compile(r"^session id:\s*([0-9a-fA-F-]{8,64})\s*$", re.M)
 
 INTERNET_BLOCK = (
@@ -423,6 +466,10 @@ class Job:
 
     tokens: int | None = 0  # AI tokens this try used (None = the AI tool did not say); scripts use none
 
+    def _rolls_ref(self) -> dict[str, Any]:
+        """What the panel's random controls rolled for this try (summed up on the results page)."""
+        return {"rolls": self.rolls} if self.rolls else {}
+
     def _sources_ref(self) -> dict[str, Any]:
         """_แหล่งที่มา.md of an internet box (links the agent used), uploaded for the results page."""
         path = self.dir / SOURCES
@@ -462,20 +509,20 @@ class Job:
             outputs = self.execute(box)
             if self.lost.is_set():
                 return
-            r = self._send("complete", {"outputs": outputs, **self._log_ref(), **self._metrics(started), **self._sources_ref(),
+            r = self._send("complete", {"outputs": outputs, **self._log_ref(), **self._metrics(started), **self._sources_ref(), **self._rolls_ref(),
                                         **({"read_check": self.read_check} if self.read_check else {})})
             if r:
                 ok = True
                 self.log(f"  ✓ {box['label']} → {sum(len(v) for v in outputs.values())} ซอง")
-        except (ReadCheckFailed, QcNoScore) as e:
+        except (ReadCheckFailed, QcNoScore, PanelCheckFailed) as e:
             if not self.lost.is_set():
-                kind = "READ_CHECK" if isinstance(e, ReadCheckFailed) else "QC_SCORE"
-                self._send("fail", {"error": str(e), "retryable": True, "kind": kind, **self._log_ref(), **self._metrics(started), **self._sources_ref()})
+                kind = {ReadCheckFailed: "READ_CHECK", QcNoScore: "QC_SCORE", PanelCheckFailed: "PANEL_CHECK"}[type(e)]
+                self._send("fail", {"error": str(e), "retryable": True, "kind": kind, **self._log_ref(), **self._metrics(started), **self._sources_ref(), **self._rolls_ref()})
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except Exception as e:
             if not self.lost.is_set():
                 self._send("fail", {"error": f"{type(e).__name__}: {e}", "retryable": True, **self._log_ref(),
-                                    **self._metrics(started), **self._sources_ref()})
+                                    **self._metrics(started), **self._sources_ref(), **self._rolls_ref()})
                 self.log(f"  ✗ {box['label']}: {str(e)[:300]}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         finally:
             self.done.set()
@@ -511,12 +558,12 @@ class Job:
         elif t in ("llm-cli", "agent", "agent-python"):
             tools = self._place_tools(ex) if t == "agent-python" else {}
             # a read test ("ทดสอบอ่าน") checks AGENTS.md alone: no examples
-            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") else []
+            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") and not ex.get("panel_analyze") else []
             self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
         outputs = self._collect(out_dirs)
-        if ex.get("role") == "qc" and not ex.get("read_test"):
+        if ex.get("role") == "qc" and not ex.get("read_test") and not ex.get("panel_analyze"):
             check_qc_scores(outputs)  # a QC box that gives no score fails and is tried again
         return outputs
 
@@ -548,6 +595,7 @@ class Job:
         return placed
 
     rolls: dict[str, str] | None = None  # results of the panel's random controls for this job
+    panel_lines: set[int] | None = None  # lines of this job's AGENTS.md that came from the panel
 
     def _agents_md(self, ex: dict[str, Any]) -> str:
         """The AGENTS.md this job gets: the box's own text, or, for a box with a control panel, the version
@@ -555,9 +603,13 @@ class Job:
         ref = ex.get("built")
         if not isinstance(ref, dict):
             return ex.get("agents_md") or ""
-        from .panel import roll
+        from .panel import roll_full
         built = json.loads(self._cached(ref).read_bytes().decode("utf-8"))
-        text, self.rolls = roll(built)
+        text, self.rolls, self.panel_lines = roll_full(built)
+        if ex.get("type") == "agent-python":
+            # the scripts can read what the panel is set to, and what was rolled for this job
+            (self.dir / SETTINGS).write_text(json.dumps({"ค่า": built.get("values") or {}, "สุ่ม": self.rolls},
+                                                        ensure_ascii=False, indent=2), encoding="utf-8")
         return text
 
     def _place_examples(self, ex: dict[str, Any]) -> list[dict[str, Any]]:
@@ -686,6 +738,15 @@ class Job:
             if not prompt:
                 raise RuntimeError("กล่อง AI ยังไม่มีคำสั่งงาน")
             task = f"งานของกล่องนี้:\n{prompt}\n"
+        elif ex.get("panel_analyze"):
+            # "ให้ AI วิเคราะห์" (phase 4 step 4): the original AGENTS.md, one part of it to turn into controls
+            an = ex["panel_analyze"]
+            part = next((pk["data"] for pkts in self.j["inputs"].values() for pk in pkts
+                         if isinstance(pk.get("data"), dict) and "from" in pk["data"]), None) \
+                or {"part": 1, "from": 1, "to": len(md_lines(ex.get("agents_md") or ""))}
+            out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
+            task = agents_md_block(ex.get("agents_md") or "") + analysis_block(part, an.get("level") or "กลาง",
+                                                                               an.get("existing") or [], out)
         else:
             text = self._agents_md(ex)
             task = agents_md_block(text)
@@ -702,10 +763,10 @@ class Job:
                     "ถ้ามีข้อความไหนใน AGENTS.md ที่ไม่ชัดหรือขัดกันเอง ให้เขียนบอกไว้ท้ายไฟล์ด้วย\n"
                 )
             else:
-                check = pick_check_lines(md)
+                check = pick_check_lines(md, prefer=self.panel_lines)
                 task += receipt_block(check, bool(md_headings(md)))
         provider = ex.get("provider") or "codex"
-        if tools and not ex.get("read_test"):
+        if tools and not ex.get("read_test") and not ex.get("panel_analyze"):
             # Claude may only run commands it is allowed to (below: python); Codex runs anything in its sandbox,
             # but on Windows only a Python the sandbox user may open (see sandbox_python)
             if provider == "claude":
@@ -719,14 +780,16 @@ class Job:
                 + "\n".join(f"- {TOOLS_DIR}/{name}" for name in tools)
                 + f"\nรันสคริปต์ตามที่ AGENTS.md บอก ด้วยคำสั่ง \"{py}\" -X utf8 {TOOLS_DIR}/<ชื่อไฟล์> <ค่าที่ต้องส่ง> "
                 "จากโฟลเดอร์งานนี้ แล้วตรวจผลที่สคริปต์ทำให้ถูกต้องก่อนส่งงาน ถ้าสคริปต์ล้มเหลวให้อ่านข้อความผิดพลาดแล้วแก้ค่าที่ส่ง\n"
+                + (f"ค่าที่ตั้งบนแผงควบคุมของงานนี้ (รวมผลสุ่ม) อยู่ในไฟล์ {SETTINGS} ที่โฟลเดอร์งาน สคริปต์อ่านไฟล์นี้ได้\n"
+                   if (self.dir / SETTINGS).exists() else "")
             )
         examples = examples or []
         images = [e["path"] for e in examples if e["image"]] if provider != "claude" else []
         if examples:
             task += examples_block(examples, images_attached=bool(images))
-        if ex.get("role") == "qc" and not ex.get("read_test"):
+        if ex.get("role") == "qc" and not ex.get("read_test") and not ex.get("panel_analyze"):
             task += QC_BLOCK
-        internet = bool(ex.get("internet")) and not ex.get("read_test")
+        internet = bool(ex.get("internet")) and not ex.get("read_test") and not ex.get("panel_analyze")
         if internet:
             task += INTERNET_BLOCK
         guide = (
@@ -787,6 +850,18 @@ class Job:
                 self.tokens = codex_tokens(self._log_text())  # a failed try costs tokens too
         if check:
             self.read_check = check_receipt(self.dir / RECEIPT, md, check)
+        if ex.get("panel_analyze"):
+            from .panel import ANALYSIS_FILE, check_analysis
+            path = out_dirs[box["outputs"][0]["id"]] / ANALYSIS_FILE
+            if not path.exists():
+                raise PanelCheckFailed(f"วิเคราะห์ไม่ครบ: Agent ไม่ได้เขียน {ANALYSIS_FILE}")
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8-sig"))
+            except ValueError:
+                raise PanelCheckFailed(f"วิเคราะห์ไม่ครบ: {ANALYSIS_FILE} ไม่ใช่ JSON ที่ถูกต้อง") from None
+            bad = check_analysis(doc, ex.get("agents_md") or "")
+            if bad:
+                raise PanelCheckFailed(f"รายการปุ่มใช้ไม่ได้ {len(bad)} ข้อ: " + " · ".join(bad[:5]))
 
     def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
         """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`

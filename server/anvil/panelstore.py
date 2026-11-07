@@ -10,7 +10,7 @@ from collections import OrderedDict
 from typing import Any
 
 from .compile import AGENTS_MD_LONG
-from .panel import MAX_BYTES, PanelError, build, check_panel
+from .panel import MAX_BYTES, Builder, PanelError, check_panel
 
 BUILT_SCHEMA = "anvil-built/1"
 _cache: "OrderedDict[str, dict[str, Any]]" = OrderedDict()  # a few recent builds: compile runs on every edit
@@ -62,18 +62,39 @@ def _checked(db, ref: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     return item
 
 
-def build_box(db, agents_md: str, panel: dict[str, Any], values_doc: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Build for a box. values_doc (not saved yet, from the editor) overrides the saved values blob."""
+_builders: "OrderedDict[str, Builder]" = OrderedDict()
+
+
+def _builder(db, agents_md: str, ref: dict[str, Any]) -> Builder:
+    """One Builder per original + controls file, kept: turning a knob only redoes that control's text."""
+    key = hashlib.sha256(agents_md.encode("utf-8")).hexdigest() + "|" + ref["sha256"]
+    with _cache_lock:
+        if key in _builders:
+            _builders.move_to_end(key)
+            return _builders[key]
+    controls, checked = _checked(db, ref)
+    b = Builder(agents_md, controls, checked)
+    with _cache_lock:
+        b = _builders.setdefault(key, b)
+        while len(_builders) > 4:
+            _builders.popitem(last=False)
+    return b
+
+
+def build_box(db, agents_md: str, panel: dict[str, Any], values_doc: dict[str, Any] | None = None,
+              summary: bool = False) -> dict[str, Any]:
+    """Build for a box. values_doc (not saved yet, from the editor) overrides the saved values blob.
+    summary = problems and sizes only, no text (panel.build summary)."""
     key_values = hashlib.sha256(json.dumps(values_doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest() \
         if values_doc is not None else panel["values"]["sha256"]
-    key = "|".join([hashlib.sha256(agents_md.encode("utf-8")).hexdigest(), panel["controls"]["sha256"], key_values])
+    key = "|".join([hashlib.sha256(agents_md.encode("utf-8")).hexdigest(), panel["controls"]["sha256"], key_values,
+                    "s" if summary else "t"])
     with _cache_lock:
         if key in _cache:
             _cache.move_to_end(key)
             return _cache[key]
-    controls, checked = _checked(db, panel["controls"])
     values = values_doc if values_doc is not None else load_json(db, panel["values"])
-    result = build(agents_md, controls, values, checked=checked)
+    result = _builder(db, agents_md, panel["controls"]).build(values, summary=summary)
     with _cache_lock:
         _cache[key] = result
         while len(_cache) > CACHE_SIZE:
@@ -127,7 +148,8 @@ def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any]) -> None:
             raise PanelError(f"กล่อง {label}: แผงควบคุมใช้ไม่ได้ ({e})") from None
         except PanelError as e:
             raise PanelError(f"กล่อง {label}: {e}") from None
-        doc = {"schema": BUILT_SCHEMA, "text": b["text"], "slots": b["slots"], "marks": b["marks"]}
+        # values: what each control is set to, for ค่าตั้ง.json (Agent + Python scripts read it)
+        doc = {"schema": BUILT_SCHEMA, "text": b["text"], "slots": b["slots"], "marks": b["marks"], "values": b["values"]}
         ref = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
         box = compiled["boxes"][n["id"]]
         box["executor"] = {**box["executor"], "built": ref}

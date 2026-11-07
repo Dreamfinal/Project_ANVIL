@@ -903,6 +903,44 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("key_dpapi", doc)
         self.assertNotIn("key", doc, "an agent that can read the file still cannot use the key")
 
+    # ---------------------------------------------------------------- phase 3 section 10: Agent library
+    def test_a1_agent_library_gun_and_bullet(self):
+        t = "a1"
+        v1 = self.upload("งาน.py", 'import os, pathlib\n(pathlib.Path(os.environ["ANVIL_OUT"]) / "out" / "ผล.txt").write_text("ฉบับหนึ่ง")\n')
+        v2 = self.upload("งาน.py", 'import os, pathlib\n(pathlib.Path(os.environ["ANVIL_OUT"]) / "out" / "ผล.txt").write_text("ฉบับสอง")\n')
+        a = self.admin.json("POST", "/api/agents", {"name": "นักเขียน", "category": "คลังทดสอบ", "total": 2,
+                                                     "def": {"type": "python", "scripts": [v1], "main": "งาน.py"}})
+        self.assertTrue(a["id"].startswith("ag_"))
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/agents", {"name": "ผิด", "def": {"type": "none"}})
+        self.assertEqual(e.exception.status, 422, "only agent / python / agent-python go in the library")
+        # a box holding an old copy: publishing takes the Agent as the library has it now
+        self.admin.json("PUT", f"/api/agents/{a['id']}", {"def": {"type": "python", "scripts": [v2], "main": "งาน.py"}})
+        node = box("ใช้", requires=[t], executor={"type": "python", "scripts": [v1], "main": "งาน.py",
+                                                  "agent": {"id": a["id"], "name": "นักเขียน"}})
+        f = flow([node], [])
+        self.workers(1, [t])
+        st = self.wait(self.start(f, [{"box": "ใช้", "port": "in", "data": {"text": "x"}}]), timeout=60)
+        self.assertEqual(st["jobs"], {"DONE": 1})
+        res = self.admin.json("GET", f"/api/runs/{st['run_id']}/results")
+        self.assertEqual(self.body(res[0]["items"][0]), "ฉบับสอง", "every unit of an Agent is the same Agent")
+        # uses come from saved flows; an Agent in a box cannot be deleted
+        self.admin.json("PUT", "/api/flows/คลังทดสอบ", f)
+        lib = self.admin.json("GET", "/api/agents")
+        self.assertEqual(lib["uses"][a["id"]], {"คลังทดสอบ": 1})
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("DELETE", f"/api/agents/{a['id']}")
+        self.assertEqual(e.exception.status, 409)
+        c = self.admin.json("POST", f"/api/agents/{a['id']}/copy")
+        self.assertEqual((c["name"], c["total"], c["def"]["scripts"][0]["sha256"]), ("นักเขียน (สำเนา)", 1, v2["sha256"]))
+        self.assertEqual(self.admin.json("DELETE", f"/api/agents/{c['id']}"), {"deleted": c["id"]})
+        # moving an old box in keeps the id it already has
+        moved = self.admin.json("POST", "/api/agents", {"id": "ag_oldbox123", "name": "กล่องเก่า", "def": {"type": "agent", "agents_md": "x"}})
+        self.assertEqual(moved["id"], "ag_oldbox123")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/agents", {"id": "ag_oldbox123", "name": "ซ้ำ", "def": {"type": "agent", "agents_md": "x"}})
+        self.assertEqual(e.exception.status, 409)
+
     # ---------------------------------------------------------------- phase 4: control panel
     def put_json(self, name, doc):
         return self.upload_bytes(name, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
@@ -952,6 +990,99 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("AGENTS.md (ใช้จริง)", spec["files"])
         self.assertEqual(spec["panel"]["count"], 3)
         self.assertEqual(version["flow"]["nodes"][0]["executor"]["agents_md"], self.PANEL_MD, "the original is kept as it was")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k3_rolls_are_kept_summed_up_and_checked_by_the_receipt(self):
+        t = "k3"
+        md = "# หน้าที่\n" + "\n".join(f"ข้อเดิม {i}" for i in range(1, 40)) + "\nTASK: ตอบ\n"
+        doc = {"schema": "anvil-panel/1", "controls": [
+            {"id": "coin", "type": "chance", "name": "หัวก้อย", "default": 50, "hit": {"text": "ทำแบบหัว"}, "miss": {"text": "ทำแบบก้อย"}},
+            {"id": "tone", "type": "weighted", "name": "โทน", "options": [{"label": "จริงจัง", "text": "เขียนจริงจัง", "weight": 3},
+                                                                          {"label": "ขำ", "text": "เขียนขำ", "weight": 1}]}]}
+        controls = self.put_json("แผง.json", doc)
+        vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {}})
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": md,
+                                                     "panel": {"controls": controls, "values": vals, "count": 2}})], [])
+        self.workers(1, [t], slots=4, env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": f"x{i}"}} for i in range(24)])
+        self.assertEqual(self.wait(run, timeout=180)["jobs"], {"DONE": 24})
+        summary = self.admin.json("GET", f"/api/runs/{run}/rolls")
+        self.assertEqual(len(summary), 1)
+        coin, tone = summary[0]["controls"]
+        self.assertEqual((summary[0]["jobs"], sum(coin["counts"].values()), sum(tone["counts"].values())), (24, 24, 24))
+        self.assertEqual(coin["set"], {"ติด": 50, "ไม่ติด": 50})
+        self.assertEqual(tone["set"], {"จริงจัง": 75.0, "ขำ": 25.0})
+        self.assertTrue(set(coin["counts"]) <= {"ติด", "ไม่ติด"})
+        for r in self.admin.json("GET", f"/api/runs/{run}/results"):
+            got = self.body(r["items"][0])
+            prompt = got.split("---prompt---")[1]
+            numbered = {int(m.group(1)): m.group(2) for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M)}
+            asked = [int(n) for n in re.findall(r'"(\d+)": "<ข้อความของบรรทัด', prompt)]
+            self.assertTrue(any(not numbered[n].startswith(("ข้อเดิม", "#", "TASK")) for n in asked),
+                            f"one checked line comes from the panel: {[numbered[n] for n in asked]}")
+            self.assertEqual(sum(("ทำแบบหัว" in prompt, "ทำแบบก้อย" in prompt)), 1, "the agent sees only what was rolled")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k4_agent_python_scripts_read_the_panel_settings(self):
+        t = "k4"
+        tool = self.upload("อ่านค่า.py", "import json\nd = json.load(open('ค่าตั้ง.json', encoding='utf-8'))\nprint(d['ค่า']['n'], d['สุ่ม']['crypto'])\n")
+        controls = self.put_json("แผง.json", self.PANEL)
+        vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {"n": 7}})
+        f = flow([box("ap", requires=[t], executor={"type": "agent-python", "provider": "codex", "scripts": [tool],
+                                                     "agents_md": self.PANEL_MD + "RUN_TOOL\n",
+                                                     "panel": {"controls": controls, "values": vals, "count": 3}})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ap", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual(self.wait(run, timeout=120)["jobs"], {"DONE": 1})
+        got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        self.assertIn("tool อ่านค่า.py exit=0 said=7 ติด", got, "ค่าตั้ง.json has the values and this job's rolls")
+        self.assertIn("ค่าตั้ง.json", got, "the prompt tells the agent about it")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k5_ai_analysis_in_parts_checked_and_retried(self):
+        t = "k5"
+        sec = lambda h, n: f"# {h}\n" + "\n".join(f"{h} ข้อ {i} " + "ก" * 300 for i in range(n)) + "\n"  # noqa: E731
+        md = sec("หน้าที่", 12) + sec("ขั้นตอน", 12) + sec("ข้อห้าม", 12) + "BAD_PANEL_ONCE\n"
+        from anvil.panel import split_parts
+        self.assertGreaterEqual(len(split_parts(md)), 2, "a long AGENTS.md is analysed in several parts")
+        self.workers(2, [t], slots=2, env=self.FAKE)
+        r = self.admin.json("POST", "/api/panels/analyze", {"box": {"label": "นักข่าว", "requires": [t],
+                            "executor": {"type": "agent", "provider": "codex", "agents_md": md}}, "level": "มาก"})
+        self.wait(r["run_id"], timeout=120)
+        res = self.admin.json("GET", f"/api/panels/analyze/{r['run_id']}")
+        self.assertEqual(res["state"], "finished")
+        self.assertEqual(len(res["parts"]), len(r["parts"]))
+        self.assertTrue(all(p["status"] == "DONE" and p["wrong"] == 1 and p["controls"] > 0 for p in res["parts"]),
+                        f"every part's first list was refused (text not in the original) and done again: {res['parts']}")
+        controls = res["panel"]["controls"]
+        self.assertEqual(len(controls), 36, "one switch per line, all parts together")
+        self.assertEqual(len({c["id"] for c in controls}), 36)
+        # what the analysis made really builds into the AGENTS.md
+        cref = self.put_json("แผง.json", res["panel"])
+        b = self.admin.json("POST", "/api/panels/build", {"agents_md": md, "controls": cref,
+                                                          "values_doc": {"values": {controls[0]["id"]: True}}})
+        self.assertEqual(b["problems"], {})
+        self.assertIn("(เข้มขึ้น)", b["text"])
+        with self.assertRaises(ApiError):
+            self.admin.json("POST", "/api/panels/analyze", {"box": {"executor": {"type": "python"}}})
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k6_a_started_run_keeps_the_panel_values_of_its_start(self):
+        t = "k6"
+        controls = self.put_json("แผง.json", self.PANEL)
+        mk = lambda n: flow([box("ag", requires=[t], executor={  # noqa: E731
+            "type": "agent", "provider": "codex", "agents_md": self.PANEL_MD, "panel": {"controls": controls, "count": 3,
+            "values": self.put_json(f"ค่า{n}.json", {"schema": "anvil-panel-values/1", "values": {"n": n}})}})], [])
+        run1 = self.start(mk(3), [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        run2 = self.start(mk(9), [{"box": "ag", "port": "in", "data": {"text": "x"}}])  # the panel was changed in between
+        self.workers(1, [t], env=self.FAKE)
+        got = {}
+        for run in (run1, run2):
+            self.wait(run, timeout=60)
+            got[run] = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        self.assertIn("หาข่าว 3 ข่าว", got[run1])
+        self.assertNotIn("หาข่าว 9 ข่าว", got[run1])
+        self.assertIn("หาข่าว 9 ข่าว", got[run2])
 
     def test_k2_broken_or_missing_panels_are_caught(self):
         controls = self.put_json("แผง.json", self.PANEL)

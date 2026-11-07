@@ -12,6 +12,8 @@ export type EditorApi = {
   live: LiveView;
   valveOpen: (gateId: string) => boolean;
   setValve: (gateId: string, open: boolean) => void;
+  /** start dragging the Agent out of a box (to another box, or back to the library) */
+  startAgentDrag?: (e: React.PointerEvent, boxId: string) => void;
 };
 
 export const EditorContext = createContext<EditorApi>({

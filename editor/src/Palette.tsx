@@ -12,6 +12,8 @@ type Props = {
   /** narrow mode: icons only */
   collapsed: boolean;
   onToggle: () => void;
+  /** shown under the parts when the shelf is open (the Agent library) */
+  children?: React.ReactNode;
 };
 
 /** Gates kept out of the "เกต" section (timeout: hidden for now; not: listed under "เร็วๆ นี้"). */
@@ -36,7 +38,7 @@ function GroupIcon() {
 }
 
 /** The parts shelf on the left: drag a part onto the canvas (or into a group), or click to add it. */
-export default function Palette({ onDrop, onClick, overCanvas, collapsed, onToggle }: Props) {
+export default function Palette({ onDrop, onClick, overCanvas, collapsed, onToggle, children }: Props) {
   type Drag = { kind: string; label: string; x: number; y: number; moved: boolean; over: boolean };
   const [drag, setDragState] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -99,6 +101,7 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
         .map(([k, info]) => item(k, info.name, info.hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เร็วๆ นี้</div>}
       {COMING_SOON.map((c) => item(c.kind, c.name, c.hint, <GateSymbol kind={c.kind} size={26} />, true, true))}
+      {!collapsed && children}
       {drag?.moved && (
         <div className={`drag-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>
           {drag.label}{drag.over ? "" : " · ปล่อยบนผัง"}

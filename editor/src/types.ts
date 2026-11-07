@@ -36,6 +36,8 @@ export type PanelBuild = {
 };
 export type Executor = {
   type: ExecutorType;
+  /** the library Agent this box holds (phase 3 section 10); the other fields are its settings */
+  agent?: { id: string; name: string };
   /** Work (makes things, the default) or QC (checks what it gets and gives {"score": n}) */
   role?: "work" | "qc";
   /** "อนุญาตให้ออกเน็ต" (off by default): web search for this box's agent; it writes _แหล่งที่มา.md */

@@ -31,6 +31,24 @@ target.mkdir(parents=True, exist_ok=True)
 paths = sorted(str(p.relative_to(work / "in")).replace("\\", "/") for p in (work / "in").rglob("*") if p.is_file())
 md = {int(m.group(1)): m.group(2) for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M)}
 heads = [re.sub(r"^#+\s*", "", t).strip() for _, t in sorted(md.items()) if re.match(r"^#{1,6}\s+\S", t)]
+if "เพื่อสร้างแผงควบคุม" in prompt:  # "ให้ AI วิเคราะห์": one switch per content line under a heading in the part
+    a, b = (int(x) for x in re.search(r"ดูเฉพาะบรรทัด (\d+) ถึง (\d+)", prompt).groups())
+    controls, heading = [], None
+    for n in range(a, b + 1):
+        t = md.get(n, "")
+        if re.match(r"^#{1,6}\s+\S", t):
+            heading = re.sub(r"^#+\s*", "", t).strip()
+        elif t.strip() and heading and not t.startswith(("TASK", "BAD_PANEL")):
+            bad = "BAD_PANEL_ONCE" in prompt and work.name.endswith("-1")  # first try wrong, the retry right
+            controls.append({"id": f"c-{n}", "type": "switch", "name": f"{heading}: {t[:20]}", "group": heading,
+                             "default": False, "off": {"text": t}, "on": {"text": t + " (เข้มขึ้น)"},
+                             "place": {"replace": ("ไม่มีในต้นฉบับ " if bad else "") + t}})
+    out_dir = re.search(r"เขียนผลเป็นไฟล์ (\S+)/แผงควบคุม\.json", prompt).group(1)
+    (work / out_dir).mkdir(parents=True, exist_ok=True)
+    (work / out_dir / "แผงควบคุม.json").write_text(json.dumps({"schema": "anvil-panel/1", "controls": controls},
+                                                            ensure_ascii=False), encoding="utf-8")
+    sys.stdout.write("tokens used\n500\n")
+    sys.exit(0)
 if "นี่คือการทดสอบอ่าน" in prompt:  # the "ทดสอบอ่าน" button: summarise, do no real work
     (target / "สรุปการอ่าน.md").write_text("หัวข้อ\n" + "\n".join(f"- {h}: สรุป" for h in heads) + "\nจะทำงานอย่างไร: ทดสอบ\n",
                                          encoding="utf-8")

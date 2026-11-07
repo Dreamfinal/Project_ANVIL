@@ -1,8 +1,10 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
-import type { BlobRef, Control, PanelBuild, PanelDoc, PanelRef, ValuesDoc } from "../types";
+import type { BlobRef, Control, Executor, PanelBuild, PanelDoc, PanelRef, ValuesDoc } from "../types";
 import ControlCard from "./ControlCard";
+import AnalyzeDialog from "./AnalyzeDialog";
+import PresetBar from "./PresetBar";
 import ControlEditor from "./ControlEditor";
 import { DEFAULT_GROUP, isChanged, valueOf } from "./model";
 import VirtualList, { type VirtualListHandle } from "./VirtualList";
@@ -23,10 +25,13 @@ async function load<T>(ref: BlobRef): Promise<T> {
 type Row = { kind: "head"; group: string; n: number } | { kind: "cards"; items: Control[] };
 
 /** The control panel of one box, full screen over the flow (phase 4 section 5). */
-export default function PanelScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose }: {
+export default function PanelScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [] }: {
   label: string; agentsMd: string; panel: PanelRef; locked: boolean; lockReason: string;
   onSaved: (ref: PanelRef) => void; onClose: () => void;
+  /** the Agent's settings, for "ให้ AI วิเคราะห์" (it runs on the same AI tool and machines) */
+  executor?: Executor; requires?: string[];
 }) {
+  const [analyzing, setAnalyzing] = useState(false);
   const opened = useRef(performance.now());
   const [openMs, setOpenMs] = useState<number | null>(null);
   const [doc, setDoc] = useState<PanelDoc | null>(null);
@@ -82,7 +87,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
     const t = window.setTimeout(() => {
       api.panelBuild(agentsMd, ctrlRef, vals, showText).then((b) => { setBuild(b); setBuildErr(""); })
         .catch((e) => setBuildErr((e as Error).message));
-    }, 150);
+    }, showText ? 150 : 60); // without the text the answer is small, so ask sooner
     return () => window.clearTimeout(t);
   }, [vals, ctrlRef, agentsMd, showText]);
 
@@ -211,12 +216,15 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         <input className="ps-search" placeholder="ค้นหาปุ่ม (ชื่อ หมวด คำอธิบาย)" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="check small"><input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />ดูเฉพาะที่ปรับแล้ว ({changedCount.toLocaleString()})</label>
         <label className="check small"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />ดูเฉพาะที่ใช้ไม่ได้ ({Object.keys(problems).length.toLocaleString()})</label>
+        {vals && <PresetBar vals={vals} locked={locked} onChange={(next) => { setVals(next); setDirty(true); }} />}
         <span className="grow" />
         <span className="muted small">
           {controls.length.toLocaleString()} ปุ่ม · AGENTS.md ที่ใช้จริง {build ? `${build.chars.toLocaleString()} ตัวอักษร` : "…"}
           {openMs !== null && ` · เปิดใน ${(openMs / 1000).toFixed(2)} วิ`}
         </span>
         <span className={`small ${saveErr ? "lv-error" : dirty ? "lv-warning" : "muted"}`}>{saveErr || (dirty ? "● ยังไม่บันทึก" : "✓ บันทึกแล้ว")}</span>
+        {!locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
+          title={agentsMd.trim() ? "ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้" : "ยังไม่มี AGENTS.md"}>🤖 ให้ AI วิเคราะห์</button>}
         {!locked && <button onClick={() => setEditing("new")}>+ เพิ่มปุ่ม</button>}
         {!locked && <button onClick={resetAll} disabled={!changedCount}>คืนค่าเริ่มต้นทั้งแผง</button>}
         <button className={showText ? "primary" : ""} onClick={() => setShowText(!showText)}>ดู AGENTS.md ที่ใช้จริง</button>
@@ -242,7 +250,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         </div>
         <div className="ps-board">
           {!doc && !loadErr && <div className="muted ps-empty">กำลังเปิดแผง…</div>}
-          {doc && controls.length === 0 && <div className="muted ps-empty">ยังไม่มีปุ่ม กด "+ เพิ่มปุ่ม" (การให้ AI วิเคราะห์สร้างปุ่มให้มาในขั้นที่ 4)</div>}
+          {doc && controls.length === 0 && <div className="muted ps-empty">ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง</div>}
           {doc && controls.length > 0 && rows.length === 0 && <div className="muted ps-empty">ไม่มีปุ่มที่ตรงกับที่ค้นหา</div>}
           {doc && rows.length > 0 && <VirtualList ref={list} heights={heights} render={renderRow} onWidth={setWidth} />}
         </div>
@@ -258,6 +266,15 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
           </div>
         )}
       </div>
+      {analyzing && executor && doc && (
+        <AnalyzeDialog label={label} executor={executor} requires={requires} current={doc.controls} onClose={() => setAnalyzing(false)}
+          onApply={(controls, removed) => {
+            const nv = vals ? { ...vals, values: { ...vals.values } } : undefined;
+            if (nv) for (const id of removed) delete nv.values[id];
+            saveDoc({ ...doc, controls }, nv);
+            setAnalyzing(false);
+          }} />
+      )}
       {editing && (
         <ControlEditor initial={editing === "new" ? null : editing} groups={[...new Set(controls.map((c) => c.group || DEFAULT_GROUP))]}
           headings={headings} onSave={saveControl} onClose={() => setEditing(null)} />

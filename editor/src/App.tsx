@@ -20,6 +20,10 @@ import {
   groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData } from "./types";
+import AgentEditor from "./agents/AgentEditor";
+import AgentShelf from "./agents/AgentShelf";
+import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
+import type { LibAgent } from "./api";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 const LOCAL_KEY = "anvil.draft.v1";
@@ -87,6 +91,70 @@ function Editor() {
 
   const say = useCallback((msg: string) => { setToast(msg); window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3500); }, []);
 
+  // ---------- Agent library: a box is the gun, the Agent is the bullet (phase 3 section 10) ----------
+  const nodesRef = useRef(nodes);
+  nodesRef.current = nodes;
+  const [loadSeq, setLoadSeq] = useState(0); // a flow was opened: boxes take their Agents from the library
+  const library = useAgentLibrary({ flowName: name, nodes, setNodes, loadSeq, say });
+  const libraryRef = useRef(library);
+  libraryRef.current = library;
+  const [editAgent, setEditAgent] = useState<string | null>(null);
+  type AgentDrag = { agentId: string | null; fromBox: string | null; label: string; x: number; y: number; sx: number; sy: number; moved: boolean; over: string | null };
+  const [agentDrag, setAgentDragState] = useState<AgentDrag | null>(null);
+  const agentDragRef = useRef<AgentDrag | null>(null);
+  const setAgentDrag = (d: AgentDrag | null) => { agentDragRef.current = d; setAgentDragState(d); };
+  // the box under the pointer, looking through every layer (the mini map or a label may be drawn on top);
+  // the shelf itself never counts as a box
+  const boxAt = (x: number, y: number) => {
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (el.closest(".palette")) return null;
+      const id = (el.closest(".react-flow__node") as HTMLElement | null)?.getAttribute("data-id");
+      if (id && nodesRef.current.find((n) => n.id === id && n.type === "box")) return id;
+    }
+    return null;
+  };
+  const grabFromShelf = (e: React.PointerEvent, a: LibAgent) => {
+    e.preventDefault();
+    setAgentDrag({ agentId: a.id, fromBox: null, label: `${KIND_ICON[isKind(a.def.type) ? a.def.type : "agent"]} ${a.name}`,
+      x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, over: null });
+  };
+  const startAgentDrag = useCallback((e: React.PointerEvent, boxId: string) => {
+    const b = nodesRef.current.find((n) => n.id === boxId);
+    if (!b || b.type !== "box" || !b.data.executor.agent || e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = isKind(b.data.executor.type) ? b.data.executor.type : "agent";
+    setAgentDrag({ agentId: b.data.executor.agent.id, fromBox: boxId, label: `${KIND_ICON[k]} ${b.data.executor.agent.name}`,
+      x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, over: null });
+  }, []);
+  useEffect(() => {
+    if (!agentDrag) return;
+    const move = (e: PointerEvent) => {
+      const d = agentDragRef.current;
+      if (!d) return;
+      const moved = d.moved || Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5;
+      setAgentDrag({ ...d, x: e.clientX, y: e.clientY, moved, over: moved ? boxAt(e.clientX, e.clientY) : null });
+    };
+    const up = (e: PointerEvent) => {
+      const d = agentDragRef.current;
+      setAgentDrag(null);
+      if (!d) return;
+      const lib = libraryRef.current;
+      if (!d.moved) { if (!d.fromBox && d.agentId) setEditAgent(d.agentId); return; }
+      const target = boxAt(e.clientX, e.clientY);
+      if (d.fromBox) {
+        if (target && target !== d.fromBox) lib.move(d.fromBox, target);
+        else if (!target) lib.detach(d.fromBox); // dropped on the library or empty canvas: back to the library
+      } else if (d.agentId && target) lib.attach(target, d.agentId);
+      else if (d.agentId) say("ปล่อย Agent บนกล่องงาน");
+    };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setAgentDrag(null); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("keydown", key); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agentDrag?.agentId, agentDrag?.fromBox]);
+
   // ---------- derived display ----------
   const issueByNode = useMemo(() => {
     const m = new Map<string, "error" | "warning">();
@@ -101,9 +169,10 @@ function Editor() {
     return nodes.map((n) => {
       const d = depthOf(n.id, byId);
       const flag = issueByNode.get(n.id);
-      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: flag ? `issue-${flag}` : undefined };
+      const target = agentDrag?.moved && agentDrag.over === n.id ? " agent-drop" : "";
+      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: (flag ? `issue-${flag}` : "") + target || undefined };
     });
-  }, [nodes, issueByNode]);
+  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved]);
 
   // live numbers from the run being watched; a group shows the sum of every box inside it
   const live: LiveView = useMemo(() => {
@@ -430,6 +499,15 @@ function Editor() {
     [...descendants(gid, nodes)].filter((id) => nodes.find((n) => n.id === id)?.type === "box").length, [nodes]);
 
   const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
+    // a box's work settings are its Agent's settings: change the Agent (every box holding it follows)
+    const box = nodes.find((n) => n.id === id);
+    const agentId = box?.type === "box" ? box.data.executor.agent?.id : undefined;
+    if (agentId && "executor" in patch && patch.executor) {
+      const { executor, ...rest } = patch as Partial<BoxData>;
+      library.updateFromBox(agentId, executor!);
+      if (!Object.keys(rest).length) return;
+      patch = rest;
+    }
     setNodes((ns) => ns.map((n) => {
       if (n.id !== id) return n;
       const next = { ...n, data: { ...n.data, ...patch } } as AnvilNode;
@@ -440,7 +518,11 @@ function Editor() {
     window.setTimeout(() => updateInternals(id), 0);
   };
   const onExecutor = useCallback((id: string, fn: (ex: Executor) => Executor) => {
+    const box = nodesRef.current.find((n) => n.id === id);
+    const agentId = box?.type === "box" ? box.data.executor.agent?.id : undefined;
+    if (box?.type === "box" && agentId) { libraryRef.current.updateFromBox(agentId, fn(box.data.executor)); return; }
     setNodes((ns) => ns.map((n) => (n.id === id && n.type === "box" ? { ...n, data: { ...n.data, executor: fn(n.data.executor) } } : n)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setNodes]);
   // control panels can only be changed while this flow is not running (phase 4, decision 8.1)
   const panelLock = run && run.name === name && (run.state === "running" || run.state === "waiting")
@@ -489,7 +571,7 @@ function Editor() {
 
   // ---------- files ----------
   const save = async () => {
-    try { const r = await api.save(name, flow); say(r.ok ? `บันทึก "${name}" แล้ว` : `บันทึก "${name}" แล้ว (ยังมีจุดผิดที่ต้องแก้)`); }
+    try { const r = await api.save(name, flow); library.refresh(); say(r.ok ? `บันทึก "${name}" แล้ว` : `บันทึก "${name}" แล้ว (ยังมีจุดผิดที่ต้องแก้)`); }
     catch (e) { say(`บันทึกไม่สำเร็จ: ${(e as Error).message}`); }
   };
   const openList = async () => {
@@ -499,14 +581,14 @@ function Editor() {
     try {
       const f = await api.load(n);
       const r = fromFlow(f);
-      setName(n); replaceAll(r.nodes, r.edges); setSavedList(null);
+      setName(n); replaceAll(r.nodes, r.edges); setSavedList(null); setLoadSeq((k) => k + 1);
       if (migrationNote(r)) say(migrationNote(r));
       window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
   const loadFlowObject = (f: Flow, n: string) => {
     if (f?.schema !== "anvil-flow/1") { say("ไฟล์นี้ไม่ใช่ผัง ANVIL"); return; }
-    const r = fromFlow(f); setName(n); replaceAll(r.nodes, r.edges);
+    const r = fromFlow(f); setName(n); replaceAll(r.nodes, r.edges); setLoadSeq((k) => k + 1);
     if (migrationNote(r)) say(migrationNote(r));
     window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
   };
@@ -521,7 +603,7 @@ function Editor() {
   };
   const newFlow = () => {
     if (!window.confirm("เริ่มผังใหม่? ผังที่ยังไม่บันทึกจะหายไป")) return;
-    setName("ผังใหม่"); replaceAll([], []);
+    setName("ผังใหม่"); replaceAll([], []); setLoadSeq((k) => k + 1);
   };
 
   const counts = useMemo(() => ({
@@ -541,7 +623,7 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve }}>
+    <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve, startAgentDrag }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand">ANVIL</div>
@@ -571,7 +653,9 @@ function Editor() {
 
         <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 52}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
           <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
-            collapsed={!leftOpen} onToggle={() => setPanels({ left: !leftOpen })} />
+            collapsed={!leftOpen} onToggle={() => setPanels({ left: !leftOpen })}>
+            <AgentShelf library={library} flowName={name} onGrab={grabFromShelf} onEdit={setEditAgent} />
+          </Palette>
           <div className="canvas" ref={canvasRef}>
             <ReactFlow<AnvilNode, AnvilEdge>
               nodes={displayNodes}
@@ -598,6 +682,12 @@ function Editor() {
               <Controls />
             </ReactFlow>
             {toast && <div className="toast">{toast}</div>}
+            {agentDrag?.moved && (
+              <div className={`drag-ghost agent-ghost${agentDrag.over ? " ok" : ""}`} style={{ left: agentDrag.x + 12, top: agentDrag.y + 8 }}>
+                {agentDrag.label}{agentDrag.over ? " · ปล่อยเพื่อแปะ" : agentDrag.fromBox ? " · ปล่อยนอกกล่อง = คืนเข้าคลัง" : " · ปล่อยบนกล่องงาน"}
+              </div>
+            )}
+            {editAgent && <AgentEditor id={editAgent} library={library} lock={panelLock} onClose={() => setEditAgent(null)} />}
           </div>
           {rightOpen ? (
             <aside className="side">
@@ -611,7 +701,7 @@ function Editor() {
                 onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
                 onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
                 onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
-                onExecutor={onExecutor} panelLock={panelLock} />
+                onExecutor={onExecutor} panelLock={panelLock} library={library} />
             </aside>
           ) : (
             <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงตั้งค่า">

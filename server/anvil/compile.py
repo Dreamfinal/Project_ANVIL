@@ -495,7 +495,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         issues.add("warning", "INTERNET_UNUSED", f"กล่อง {label} เปิดสวิตช์ออกเน็ต แต่ไม่ได้แปะ Agent (สวิตช์ไม่มีผล)", node=nid)
     if t == "none":
         issues.add("warning", "NOTHING_ATTACHED",
-                   f"กล่อง {label} ยังไม่ได้เลือกว่าแปะอะไร (ตอนรันจะส่งของผ่านไปเฉยๆ)", node=nid)
+                   f"กล่อง {label} ยังไม่มี Agent (ปืนไม่มีกระสุน) ตอนรันจะส่งของผ่านไปเฉยๆ", node=nid)
     if t in AGENT_TYPES:
         provider = ex.get("provider") or "codex"
         if provider not in ("codex", "claude"):

@@ -18,6 +18,7 @@ import bisect
 import json
 import random
 import re
+import threading
 from typing import Any
 
 SCHEMA = "anvil-panel/1"
@@ -239,126 +240,296 @@ def _sections(text: str) -> dict[str, int]:
     return out
 
 
+class Builder:
+    """build() for one original + one controls file, kept between calls: where every control goes is
+    worked out once, and each control's text is only made again when its value changed. The panel screen
+    asks again after every turn of a knob, so a 20,000-control panel answers in a fraction of the time."""
+
+    def __init__(self, original: str, controls_doc: dict[str, Any], checked: dict[str, Any] | None = None):
+        report = dict(checked if checked is not None else check_panel(controls_doc))
+        self.controls = report.pop("_usable")
+        self.report = report
+        text = original.replace("\r\n", "\n").replace("\r", "\n")
+        if text and not text.endswith("\n"):
+            text += "\n"
+        self.text = text
+        sections = _sections(text)
+        line_at: dict[str, list[int]] = {}
+        off = 0
+        for ln in text.split("\n"):
+            line_at.setdefault(ln, []).append(off)
+            off += len(ln) + 1
+        taken_s: list[int] = []  # replaced spans, sorted by start (never overlap)
+        taken_e: list[int] = []
+
+        def free(s: int, e: int) -> bool:
+            k = bisect.bisect_right(taken_s, s)
+            return not ((k > 0 and taken_e[k - 1] > s) or (k < len(taken_s) and taken_s[k] < e))
+
+        def locate(snip: str) -> int:
+            # a snippet that is a whole line is matched as that line first, so "ปุ่ม 1" does not land
+            # inside "ปุ่ม 10"; a place already replaced by another control is skipped
+            for at in line_at.get(snip, ()) if "\n" not in snip else ():
+                if free(at, at + len(snip)):
+                    return at
+            at = text.find(snip)
+            while at >= 0 and not free(at, at + len(snip)):
+                at = text.find(snip, at + 1)
+            return at
+
+        self.places: list[tuple] = []  # per usable control: ("r", start, end) / ("u", offset) / ("e", group) / ("x", why)
+        for c in self.controls:
+            place = c.get("place") or {}
+            if place.get("replace") is not None:
+                snip = place["replace"].replace("\r\n", "\n")
+                at = locate(snip)
+                if at < 0:
+                    self.places.append(("x", "หาข้อความเดิมไม่เจอในต้นฉบับ"))
+                    continue
+                k = bisect.bisect_left(taken_s, at)
+                taken_s.insert(k, at)
+                taken_e.insert(k, at + len(snip))
+                self.places.append(("r", at, at + len(snip)))
+            elif place.get("under") is not None:
+                key = place["under"].lstrip("#").strip()
+                self.places.append(("u", sections[key]) if key in sections else ("x", f"หาหัวข้อ \"{key}\" ไม่เจอในต้นฉบับ"))
+            else:
+                self.places.append(("e", c.get("group") or DEFAULT_GROUP))
+        self._lay_out()
+        n = len(self.controls)
+        self._last: list[Any] = [_MISSING] * n  # the value last given, per control
+        self._used: list[Any] = [None] * n      # the value used
+        self._bad: set[int] = set()             # controls whose given value could not be used
+        self._lock = threading.Lock()           # one Builder is shared by the server's request threads
+
+    def _lay_out(self) -> None:
+        """The finished text as a fixed row of pieces: original text between the controls, one piece per
+        placed control, then the end section (its heading, a heading per group, the group's controls).
+        Places never change, so a build only swaps the pieces of controls whose value changed."""
+        text = self.text
+        pieces: list[str] = []
+        owner: list[str | None] = []  # control id (or "_end") for text from the panel, None for the original
+        self._piece: dict[int, int] = {}  # control index → its piece
+        self._orig: dict[int, str] = {}   # control index → the snippet it replaces
+        reps = [(p[1], 0, p[2], i) for i, p in enumerate(self.places) if p[0] == "r"]
+        ins = sorted(((p[1], i) for i, p in enumerate(self.places) if p[0] == "u"))
+        edits = sorted(reps + [(at, 1, at, i) for at, i in ins], key=lambda x: (x[0], x[1]))
+        pos = 0
+        for s, _kind, e, i in edits:
+            if s < pos:  # an insertion point inside a replaced snippet (replacements never overlap): after it
+                s = e = pos
+            pieces.append(text[pos:s])
+            owner.append(None)
+            self._piece[i] = len(pieces)
+            if self.places[i][0] == "r":
+                self._orig[i] = text[s:e]
+            pieces.append("")
+            owner.append(self.controls[i]["id"])
+            pos = max(pos, e)
+        pieces.append(text[pos:])
+        owner.append(None)
+        groups: dict[str, list[int]] = {}
+        for i, p in enumerate(self.places):
+            if p[0] == "e":
+                groups.setdefault(p[1], []).append(i)
+        self._end_head = self._groups = None
+        if groups:  # shown only while one of its controls adds text
+            self._end_head = (len(pieces), ("" if text.endswith("\n\n") or not text else "\n") + f"# {END_HEADING}\n")
+            pieces.append("")
+            owner.append("_end")
+            self._groups = []
+            for g, idx in groups.items():
+                head = len(pieces)
+                pieces.append("")
+                owner.append("_end")
+                for i in idx:
+                    self._piece[i] = len(pieces)
+                    pieces.append("")
+                    owner.append(self.controls[i]["id"])
+                self._groups.append((head, f"\n## {g}\n", [self._piece[i] for i in idx]))
+        self._pieces, self._owner = pieces, owner
+        # random controls: numbered in control order, the number fixed in their piece
+        self._slot_no: dict[int, int] = {}
+        for i, c in enumerate(self.controls):
+            if c["type"] in RANDOM_TYPES and self.places[i][0] != "x":
+                k = self._slot_no[i] = len(self._slot_no)
+                mark = f"⟦สุ่ม:{k}⟧"
+                pieces[self._piece[i]] = mark if self.places[i][0] == "r" else f"- {mark}\n"
+        self._slots: list[Any] = [None] * len(self._slot_no)
+        self._x = {i for i, p in enumerate(self.places) if p[0] == "x"}  # no place for these in the original
+
+    def _set(self, i: int, given: Any) -> None:
+        c = self.controls[i]
+        v, ok = clean_value(c, given)
+        self._used[i] = v
+        (self._bad.discard if ok else self._bad.add)(i)
+        place = self.places[i]
+        if place[0] == "x":
+            return
+        if i in self._slot_no:  # a slot the worker fills on every job
+            self._slots[self._slot_no[i]] = {"control": c["id"], "name": c["name"], "type": c["type"], **(
+                {"chance": v, "hit": c["hit"].get("text", ""), "miss": c["miss"].get("text", "")} if c["type"] == "chance"
+                else {"options": [{"label": o["label"], "text": o.get("text", ""), "weight": v.get(o["label"], 0)}
+                                  for o in c["options"]]})}
+            return
+        new = control_text(c, v)
+        p = self._piece[i]
+        if place[0] == "r":
+            if new is None:  # an empty text field leaves the original as it is (not marked as panel text)
+                self._pieces[p], self._owner[p] = self._orig[i], None
+            else:
+                self._pieces[p], self._owner[p] = new, c["id"]
+            return
+        lines = "\n".join(f"- {ln}" if not ln.startswith(("- ", "* ")) else ln
+                          for ln in (new or "").split("\n") if ln.strip())
+        self._pieces[p] = lines + "\n" if lines else ""
+
+    def build(self, values_doc: dict[str, Any] | None = None, summary: bool = False) -> dict[str, Any]:
+        with self._lock:
+            return self._build(values_doc, summary)
+
+    def _build(self, values_doc: dict[str, Any] | None, summary: bool) -> dict[str, Any]:
+        given = (values_doc or {}).get("values") or {}
+        last = self._last
+        for i, c in enumerate(self.controls):
+            g = given.get(c["id"])
+            was = last[i]
+            if was is _MISSING or type(was) is not type(g) or was != g:
+                self._set(i, g)
+                last[i] = g
+        pieces = self._pieces
+        if self._groups is not None:
+            any_group = False
+            for head, title, items in self._groups:
+                on = any(pieces[p] for p in items)
+                pieces[head] = title if on else ""
+                any_group = any_group or on
+            pieces[self._end_head[0]] = self._end_head[1] if any_group else ""
+        problems = dict(self.report["problems"])
+        for i in sorted(self._bad | self._x):
+            cid = self.controls[i]["id"]
+            problems[cid] = self.places[i][1] if self.places[i][0] == "x" else "ค่าที่ตั้งไว้ใช้ไม่ได้ ใช้ค่าเริ่มต้นแทน"
+        used = {c["id"]: v for c, v in zip(self.controls, self._used)}
+        out = {"problems": problems, "unsupported": self.report["unsupported"], "count": self.report["count"],
+               "usable": self.report["usable"], "values": used, "slots": list(self._slots)}
+        if summary:
+            out["chars"] = sum(map(len, pieces))
+            return out
+        text = "".join(pieces)
+        marks: list[list[int]] = []
+        line = 1
+        for p, cid in zip(pieces, self._owner):
+            if not p:
+                continue
+            n = p.count("\n")
+            if cid is not None and p.strip():
+                first = line + (1 if p[0] == "\n" else 0)
+                end = line + n - (1 if p[-1] == "\n" else 0)
+                if marks and marks[-1][1] >= first - 1:
+                    marks[-1][1] = max(marks[-1][1], end)
+                else:
+                    marks.append([first, max(first, end)])
+            line += n
+        out.update(text=text, marks=marks, chars=len(text))
+        return out
+
+
+_MISSING = object()
+
+
 def build(original: str, controls_doc: dict[str, Any], values_doc: dict[str, Any] | None = None,
-          checked: dict[str, Any] | None = None) -> dict[str, Any]:
-    """AGENTS.md ที่ใช้จริง: the original plus the panel values.
+          checked: dict[str, Any] | None = None, summary: bool = False) -> dict[str, Any]:
+    """AGENTS.md ที่ใช้จริง: the original plus the panel values (see Builder, which keeps its work between
+    calls).
 
     Returns text (random controls left as ⟦สุ่ม:n⟧ lines), slots (what the worker rolls for each),
     marks (line ranges [from, to], 1-based, that came from the panel), problems {control id: why it is not
-    used}, and the values actually used. checked = check_panel(controls_doc) done before (controls change
-    rarely, values often)."""
-    report = dict(checked if checked is not None else check_panel(controls_doc))
-    controls = report.pop("_usable")
-    problems = dict(report["problems"])
-    given = (values_doc or {}).get("values") or {}
-    text = original.replace("\r\n", "\n").replace("\r", "\n")
-    if text and not text.endswith("\n"):
-        text += "\n"
-    sections = _sections(text)
-    # where each whole line starts: a snippet that is a whole line is matched as that line first, so
-    # "ปุ่ม 1" does not land inside "ปุ่ม 10" (and lookups stay fast with thousands of controls)
-    line_at: dict[str, list[int]] = {}
-    off = 0
-    for ln in text.split("\n"):
-        line_at.setdefault(ln, []).append(off)
-        off += len(ln) + 1
-    taken_s: list[int] = []  # replaced spans, sorted by start (never overlap)
-    taken_e: list[int] = []
+    used}, and the values actually used. checked = check_panel(controls_doc) done before. summary = only
+    problems, sizes and values, without the text (chars is the same number as len(text))."""
+    return Builder(original, controls_doc, checked).build(values_doc, summary)
 
-    def free(s: int, e: int) -> bool:
-        k = bisect.bisect_right(taken_s, s)
-        return not ((k > 0 and taken_e[k - 1] > s) or (k < len(taken_s) and taken_s[k] < e))
 
-    def locate(snip: str) -> int:
-        for at in line_at.get(snip, ()) if "\n" not in snip else ():
-            if free(at, at + len(snip)):
-                return at
-        at = text.find(snip)
-        while at >= 0 and not free(at, at + len(snip)):
-            at = text.find(snip, at + 1)  # this place was already replaced by another control: try the next one
-        return at
+# --------------------------------------------------------------------------- AI analysis (step 4)
 
-    replaces: list[tuple[int, int, str, str]] = []  # (start, end, new text, control id)
-    inserts: list[tuple[int, int, str, str]] = []   # (offset, order, new lines, control id)
-    end_lines: dict[str, list[tuple[str, str]]] = {}  # group → [(line, control id)]
-    slots: list[dict[str, Any]] = []
-    used: dict[str, Any] = {}
-    for order, c in enumerate(controls):
-        v, ok = clean_value(c, given.get(c["id"]))
-        if not ok:
-            problems[c["id"]] = "ค่าที่ตั้งไว้ใช้ไม่ได้ ใช้ค่าเริ่มต้นแทน"
-        used[c["id"]] = v
-        if c["type"] in RANDOM_TYPES:
-            slots.append({"control": c["id"], "name": c["name"], "type": c["type"], **(
-                {"chance": v, "hit": c["hit"].get("text", ""), "miss": c["miss"].get("text", "")} if c["type"] == "chance"
-                else {"options": [{"label": o["label"], "text": o.get("text", ""), "weight": v.get(o["label"], 0)}
-                                  for o in c["options"]]})})
-            new = f"⟦สุ่ม:{len(slots) - 1}⟧"
-        else:
-            new = control_text(c, v)
-        place = c.get("place") or {}
-        if place.get("replace") is not None:
-            if new is None:
-                continue  # an empty text field leaves the original as it is
-            snip = place["replace"].replace("\r\n", "\n")
-            at = locate(snip)
-            if at < 0:
-                problems[c["id"]] = "หาข้อความเดิมไม่เจอในต้นฉบับ"
+ANALYSIS_FILE = "แผงควบคุม.json"
+LEVELS = {"น้อย": "เฉพาะสิ่งสำคัญที่คนอยากปรับบ่อย (ราว 3–10 ปุ่มต่อช่วง)",
+          "กลาง": "ทุกความสามารถและเงื่อนไขหลัก (ราว 10–30 ปุ่มต่อช่วง)",
+          "มาก": "แตกทุกเงื่อนไขย่อย ทุกตัวเลข ทุกตัวเลือก ทุกข้อห้ามที่ปรับได้ ออกมาเป็นปุ่ม (ไม่จำกัดจำนวน)"}
+PART_CHARS = 6000  # about this much of AGENTS.md per analysis job, so no job has to write thousands of controls
+
+
+def split_parts(text: str, max_chars: int = PART_CHARS) -> list[tuple[int, int]]:
+    """Line ranges (1-based, inclusive) to analyse as separate jobs: whole sections (a heading and its
+    text) put together up to max_chars; a single section longer than that is cut by lines."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        return []
+    starts = [i for i, ln in enumerate(lines) if HEADING.match(ln)]
+    if not starts or starts[0] != 0:
+        starts = [0] + starts
+    sections = [(s, (starts[k + 1] if k + 1 < len(starts) else len(lines)) - 1) for k, s in enumerate(starts)]
+    size = lambda a, b: sum(len(lines[i]) + 1 for i in range(a, b + 1))  # noqa: E731
+    parts: list[tuple[int, int]] = []
+    cur: tuple[int, int] | None = None
+    for a, b in sections:
+        if size(a, b) > max_chars:  # one long section: cut it
+            if cur:
+                parts.append(cur)
+                cur = None
+            s = a
+            while s <= b:
+                e, n = s, 0
+                while e <= b and n + len(lines[e]) + 1 <= max_chars or e == s:
+                    n += len(lines[e]) + 1
+                    e += 1
+                parts.append((s, e - 1))
+                s = e
+            continue
+        if cur and size(cur[0], b) > max_chars:
+            parts.append(cur)
+            cur = None
+        cur = (cur[0], b) if cur else (a, b)
+    if cur:
+        parts.append(cur)
+    return [(a + 1, b + 1) for a, b in parts]
+
+
+def check_analysis(doc: Any, original: str) -> list[str]:
+    """Why an AI's control list cannot be taken (empty = fine): it must be a panel file, its controls
+    must be usable, and every text it wants to replace must really be in the original."""
+    try:
+        report = check_panel(doc)
+    except PanelError as e:
+        return [str(e)]
+    bad = [f"{cid}: {why}" for cid, why in report["problems"].items()]
+    text = original.replace("\r\n", "\n")
+    for c in report["_usable"]:
+        snip = (c.get("place") or {}).get("replace")
+        if snip is not None and snip.replace("\r\n", "\n") not in text:
+            bad.append(f"{c['id']}: ข้อความที่จะแทนไม่มีในต้นฉบับ (\"{snip[:60]}\")")
+        under = (c.get("place") or {}).get("under")
+        if under is not None and under.lstrip("#").strip() not in _sections(text if text.endswith("\n") else text + "\n"):
+            bad.append(f"{c['id']}: ไม่มีหัวข้อ \"{under[:60]}\" ในต้นฉบับ")
+    return bad
+
+
+def merge_parts(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """The controls of every analysed part as one panel, in order; an id used twice gets -2, -3 …"""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for p in parts:
+        for c in (p.get("controls") or []) if isinstance(p, dict) else []:
+            if not isinstance(c, dict):
                 continue
-            k = bisect.bisect_left(taken_s, at)
-            taken_s.insert(k, at)
-            taken_e.insert(k, at + len(snip))
-            replaces.append((at, at + len(snip), new, c["id"]))
-        elif new:  # under a heading, or the end section; nothing to add for an empty text
-            lines = "\n".join(f"- {ln}" if not ln.startswith(("- ", "* ")) else ln for ln in new.split("\n") if ln.strip())
-            if not lines:
-                continue
-            if place.get("under") is not None:
-                key = place["under"].lstrip("#").strip()
-                if key not in sections:
-                    problems[c["id"]] = f"หาหัวข้อ \"{key}\" ไม่เจอในต้นฉบับ"
-                    continue
-                inserts.append((sections[key], order, lines + "\n", c["id"]))
-            else:
-                end_lines.setdefault(c.get("group") or DEFAULT_GROUP, []).append((lines, c["id"]))
-
-    # put the pieces together in one pass over the original
-    edits = sorted([(s, 0, e, new, cid) for s, e, new, cid in replaces] +
-                   [(at, 1, at, new, cid) for at, _, new, cid in sorted(inserts, key=lambda x: (x[0], x[1]))],
-                   key=lambda x: (x[0], x[1]))
-    parts: list[tuple[str, str | None]] = []  # (text, control id or None for the original)
-    pos = 0
-    for s, kind, e, new, cid in edits:
-        if s < pos:  # an insertion point inside a replaced snippet (replacements never overlap): after it
-            s = e = pos
-        parts.append((text[pos:s], None))
-        parts.append((new, cid))
-        pos = max(pos, e)
-    parts.append((text[pos:], None))
-    if end_lines:
-        tail = [] if text.endswith("\n\n") or not text else ["\n"]
-        parts.append(("".join(tail) + f"# {END_HEADING}\n", "_end"))
-        for group, items in end_lines.items():
-            parts.append((f"\n## {group}\n", "_end"))
-            for lines, cid in items:
-                parts.append((lines + "\n", cid))
-
-    out = "".join(p for p, _ in parts)
-    marks: list[list[int]] = []
-    line = 1
-    for p, cid in parts:
-        n = p.count("\n")
-        if cid is not None and p.strip():
-            first = line + (1 if p.startswith("\n") else 0)
-            last = line + n - (1 if p.endswith("\n") else 0)
-            if marks and marks[-1][1] >= first - 1:
-                marks[-1][1] = max(marks[-1][1], last)
-            else:
-                marks.append([first, max(first, last)])
-        line += n
-    return {"text": out, "slots": slots, "marks": marks, "problems": problems,
-            "unsupported": report["unsupported"], "count": report["count"], "usable": report["usable"],
-            "values": used, "chars": len(out)}
+            cid, k = str(c.get("id") or "c"), 2
+            base = cid
+            while cid in seen:
+                cid, k = f"{base}-{k}", k + 1
+            seen.add(cid)
+            out.append({**c, "id": cid})
+    return {"schema": SCHEMA, "controls": out}
 
 
 # --------------------------------------------------------------------------- every job (worker)
@@ -366,6 +537,13 @@ def build(original: str, controls_doc: dict[str, Any], values_doc: dict[str, Any
 def roll(built: dict[str, Any], rng: random.Random | None = None) -> tuple[str, dict[str, str]]:
     """Fill the random slots of a built AGENTS.md for one job: (text, {control id: result}).
     A slot whose result has no text is removed with its line, so the agent only sees what it must do."""
+    text, results, _ = roll_full(built, rng)
+    return text, results
+
+
+def roll_full(built: dict[str, Any], rng: random.Random | None = None) -> tuple[str, dict[str, str], set[int]]:
+    """roll(), plus the line numbers (1-based, in the rolled text) that came from the panel: the read
+    receipt checks at least one of them."""
     rng = rng or random.SystemRandom()
     results: dict[str, str] = {}
     texts: list[str] = []
@@ -383,14 +561,18 @@ def roll(built: dict[str, Any], rng: random.Random | None = None) -> tuple[str, 
     def fill(m: re.Match) -> str:
         return texts[int(m.group(1))]
 
-    lines = []
-    for ln in built["text"].split("\n"):
+    marked_old = {k for a, z in built.get("marks") or [] for k in range(a, z + 1)}
+    lines: list[str] = []
+    marked: set[int] = set()
+    for i, ln in enumerate(built["text"].split("\n"), 1):
         if SLOT.search(ln):
             ln = SLOT.sub(fill, ln)
             if not ln.strip(" -*"):
                 continue  # nothing to say for this result
         lines.append(ln)
-    return "\n".join(lines), results
+        if i in marked_old:
+            marked.add(len(lines))
+    return "\n".join(lines), results, marked
 
 
 def loads(data: bytes) -> Any:
