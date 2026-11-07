@@ -20,6 +20,7 @@ SCHEMA = "anvil-flow/1"
 EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli"}
 AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
 SCRIPT_TYPES = {"python", "agent-python"}
+ROLES = {None, "work", "qc"}  # box kind: Work makes things, QC checks and gives a score (phase 3 step 5)
 AGENTS_MD_LONG = 60_000  # characters; longer files tend to make agents forget the middle
 SCRIPT_NAME_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")  # an import name, e.g. PIL (installed as pillow)
@@ -458,6 +459,12 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
     """Check what is attached to a box; add the AI tool to `requires`; return {file name: sha256}."""
     t = ex.get("type")
     files: dict[str, str] = {}
+    # Work (makes things, the default) or QC (checks what it gets and gives a score)
+    role = ex.get("role", "work")
+    if role not in ROLES:
+        issues.add("error", "ROLE", f"กล่อง {label}: ชนิดกล่องต้องเป็น work หรือ qc ({role})", node=nid)
+    elif role == "qc" and t not in ("agent", "python", "agent-python"):
+        issues.add("error", "ROLE", f"กล่อง {label} เป็นกล่อง QC ได้เฉพาะเมื่อแปะ Agent หรือ Python", node=nid)
     if t == "none":
         issues.add("warning", "NOTHING_ATTACHED",
                    f"กล่อง {label} ยังไม่ได้เลือกว่าแปะอะไร (ตอนรันจะส่งของผ่านไปเฉยๆ)", node=nid)

@@ -396,6 +396,21 @@ export function agentsMdInfo(text: string) {
   return { lines: text.trim() ? lines.length : 0, headings, chars: text.length,
     bytes: new TextEncoder().encode(text).length, long: text.length > AGENTS_MD_LONG };
 }
+/** golden triangle numbers as people read them: 42 วิ / 3.5 นาที / 1.2 ชม. · 27k token */
+export function secText(s: number) {
+  if (s < 60) return `${s < 10 ? s.toFixed(1) : Math.round(s)} วิ`;
+  if (s < 3600) return `${(s / 60).toFixed(1)} นาที`;
+  return `${(s / 3600).toFixed(1)} ชม.`;
+}
+export function tokText(n: number) {
+  if (n < 1000) return `${Math.round(n)}`;
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+export function scoreText(n: number) {
+  return Number.isInteger(n) ? `${n}` : n.toFixed(1);
+}
+
 export function sizeText(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

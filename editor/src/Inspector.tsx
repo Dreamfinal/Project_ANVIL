@@ -366,6 +366,21 @@ function AttachPanel({ ex, setEx, box }: {
         )}
       </div>
 
+      {(agent || t === "python") && (
+        <div className="field">
+          <label>ชนิดกล่อง</label>
+          <span className="seg">
+            <button className={ex.role !== "qc" ? "on" : ""} onClick={() => setEx({ role: "work" })}>Work · ทำ</button>
+            <button className={ex.role === "qc" ? "on" : ""} onClick={() => setEx({ role: "qc" })}>QC · ตรวจ</button>
+          </span>
+          {ex.role === "qc"
+            ? <div className="muted small">ตรวจของที่ได้รับแล้วให้คะแนน: ทุกไฟล์ผลลัพธ์ต้องมีไฟล์คู่ <code>&lt;ชื่อไฟล์&gt;.values.json</code> ที่มี{" "}
+                <code>{'{"score": 8}'}</code> (ช่วงคะแนนกำหนดเองใน {agent ? "AGENTS.md" : "สคริปต์"}) · ไม่มี score หรือไม่ใช่ตัวเลข = ล้มเหลวแล้วลองใหม่
+                · คะแนนไปติดที่ชิ้นงานที่ตรวจ และนับเข้ากล่องที่ทำชิ้นนั้น · ต่อ IF ถ้า… หลังกล่องนี้ได้ เช่น score ≥ 7</div>
+            : <div className="muted small">สร้างงาน (ค่าเริ่มต้น)</div>}
+        </div>
+      )}
+
       {agent && (
         <div className="field">
           <div className="field-head">

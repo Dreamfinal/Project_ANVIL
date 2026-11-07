@@ -14,6 +14,8 @@ export default function LiveBadge({ c, compact }: { c: Counts | undefined; compa
       {bad > 0 && <span className="lc bad" title="พัง (ลองครบแล้ว)">พัง {bad}</span>}
       {unread > 0 && <span className="lc warn" title={`ใบยืนยันการอ่านไม่ตรง ${unread} ครั้ง แต่ละครั้งระบบให้ทำใหม่แล้ว ดูรายละเอียดใน "ดูผลลัพธ์"`}>
         ⚠ อ่าน AGENTS.md ไม่ครบ {unread}</span>}
+      {(c.QC_FAILS ?? 0) > 0 && <span className="lc warn" title={`กล่อง QC ไม่ให้คะแนน (score) ${c.QC_FAILS} ครั้ง แต่ละครั้งระบบให้ทำใหม่แล้ว`}>
+        ⚠ QC ไม่ให้คะแนน {c.QC_FAILS}</span>}
     </div>
   );
 }

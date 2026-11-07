@@ -273,6 +273,34 @@ class AttachedTests(unittest.TestCase):
             self.assertTrue(self.one(ex)["ok"], ex)
 
 
+class RoleTests(unittest.TestCase):
+    """Phase 3 step 5: a box is Work (makes things, the default) or QC (checks and gives a score)."""
+
+    def test_work_and_qc(self):
+        for ex in ({"type": "agent", "agents_md": "x"}, {"type": "agent", "agents_md": "x", "role": "work"},
+                   {"type": "agent", "agents_md": "x", "role": "qc"},
+                   {"type": "python", "role": "qc", "main": "a.py", "scripts": [{"name": "a.py", "sha256": SHA}]}):
+            r = compile_flow(flow([box("b", executor=ex)], []))
+            self.assertTrue(r["ok"], (ex, r["issues"]))
+        for ex in ({"type": "agent", "agents_md": "x", "role": "boss"}, {"type": "none", "role": "qc"}):
+            self.assertIn("ROLE", codes(compile_flow(flow([box("b", executor=ex)], [])), "error"), ex)
+
+    def test_reading_the_tokens_an_ai_tool_used(self):
+        from anvil.worker import check_qc_scores, claude_tokens, codex_tokens, QcNoScore
+        self.assertEqual(codex_tokens("codex\nสวัสดี\ntokens used\n17,925\nสวัสดี\n"), 17925)
+        self.assertEqual(codex_tokens("tokens used\n10\n...\ntokens used\n1,234\n"), 1234, "the last one counts")
+        self.assertIsNone(codex_tokens("no numbers here"))
+        self.assertEqual(claude_tokens('{"result": "x", "usage": {"input_tokens": 10, "output_tokens": 5, '
+                                       '"cache_read_input_tokens": 100}}'), 115)
+        self.assertIsNone(claude_tokens("not json"))
+        self.assertEqual(check_qc_scores({"o": [{"items": [{"name": "a"}], "data": {"values": {"score": 8}}}]}), [8.0])
+        for bad in ({}, {"o": [{"items": [{"name": "a"}], "data": None}]},
+                    {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": True}}}]},
+                    {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": "8"}}}]}):
+            with self.assertRaises(QcNoScore):
+                check_qc_scores(bad)
+
+
 class ExampleTests(unittest.TestCase):
     """Phase 3 step 4: example files (md, txt, pdf, jpg, png) given to an agent."""
 

@@ -226,6 +226,12 @@ def get_valves(flow: str) -> dict[str, bool]:
             for d in get_db().gate_controls.find({"_id": {"$regex": "^" + re.escape(flow) + ":"}})}
 
 
+@app.get("/api/flows/{name}/stats", dependencies=[Depends(require_admin)])
+def get_flow_stats(name: str) -> dict[str, Any]:
+    """Time · tokens · score per box over every run of this flow (the "สะสมทุกรอบ" view)."""
+    return q.flow_stats(get_db(), name)
+
+
 @app.get("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
 def get_schedule(name: str) -> dict[str, Any]:
     from .gates import schedule_info
@@ -459,14 +465,14 @@ def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depen
 @app.post("/api/worker/jobs/{job_id}/complete")
 def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                      body.get("outputs") or {}, body.get("read_check"), body.get("log"))
+                      body.get("outputs") or {}, body.get("read_check"), body.get("log"), body.get("metrics"))
 
 
 @app.post("/api/worker/jobs/{job_id}/fail")
 def worker_fail(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.fail(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
                   str(body.get("error", ""))[:4000], bool(body.get("retryable", True)), body.get("kind"),
-                  body.get("log"))
+                  body.get("log"), body.get("metrics"))
 
 
 def main() -> None:

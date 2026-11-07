@@ -12,6 +12,8 @@ export type FileRef = { name: string; sha256: string; size: number };
 export type ExampleRef = FileRef & { text?: { sha256: string; size: number; pages: number; words: number } };
 export type Executor = {
   type: ExecutorType;
+  /** Work (makes things, the default) or QC (checks what it gets and gives {"score": n}) */
+  role?: "work" | "qc";
   command?: string;
   provider?: "codex" | "claude";
   /** older AI boxes only; new boxes use agents_md */

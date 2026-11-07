@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EXAMPLE_FILE, api, type BoxLogs, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
-import { sizeText } from "./model";
+import { scoreText, secText, sizeText, tokText } from "./model";
 import type { FileRef } from "./types";
 
 type Props = {
@@ -9,6 +9,8 @@ type Props = {
    *  returns what happened, in words, or null when that box cannot take examples */
   useAsExample?: (box: string, item: FileRef) => Promise<string>;
   canTakeExamples?: (box: string) => boolean;
+  /** numbers on boxes: this run, or every run of the flow (flowRuns = how many) */
+  statsMode?: "run" | "all"; setStatsMode?: (m: "run" | "all") => void; flowRuns?: number | null;
 };
 
 const STATE: Record<RunStatus["state"], string> = {
@@ -18,7 +20,8 @@ const STATE: Record<RunStatus["state"], string> = {
 /** a requirement as people read it: py:PIL → แพ็กเกจ Python PIL */
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
-export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExample, canTakeExamples }: Props) {
+export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExample, canTakeExamples,
+  statsMode = "run", setStatsMode, flowRuns }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const [used, setUsed] = useState<Record<string, string>>({});
   const asExample = async (key: string, box: string, it: FileRef) => {
@@ -48,6 +51,11 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
   const done = j.DONE ?? 0;
   const bad = (j.FAILED ?? 0) + (j.DEAD ?? 0);
   const pct = total ? Math.round(((done + bad + (j.CANCELLED ?? 0)) / total) * 100) : 0;
+  // golden triangle of the whole run: tokens of finished jobs, and what failed tries cost
+  const all = Object.values(run.stats ?? {});
+  const tokens = all.reduce((a, s) => a + (s.tokens?.sum ?? 0), 0);
+  const lost = all.reduce((a, s) => ({ tries: a.tries + (s.wasted?.tries ?? 0), tokens: a.tokens + (s.wasted?.tokens ?? 0),
+    seconds: a.seconds + (s.wasted?.seconds ?? 0) }), { tries: 0, tokens: 0, seconds: 0 });
 
   return (
     <div className={`run-panel ${run.state}`}>
@@ -62,6 +70,18 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
         {run.dropped > 0 && <span className="lv-warning" title="ซองที่วนเกินเพดานรอบ">ทิ้งเพราะวนเกิน {run.dropped}</span>}
         {run.waiting_joins > 0 && <span className="muted" title="กล่องที่ตั้งให้รอครบยังรอของอีกฝั่ง">รอรวม {run.waiting_joins}</span>}
         <span>ผลลัพธ์ <b>{run.results}</b></span>
+        {tokens > 0 && <span title={`token ของงานที่สำเร็จในรอบนี้ ${tokens.toLocaleString()}`}>🪙 {tokText(tokens)}</span>}
+        {lost.tries > 0 && (
+          <span className="lv-warning" title={`รอบที่ล้มเหลว ${lost.tries} ครั้ง เสียเวลา ${secText(lost.seconds)} และ ${lost.tokens.toLocaleString()} token (ไม่นับรวมในตัวเลขเฉลี่ยของกล่อง)`}>
+            เสียไปกับรอบที่ล้มเหลว {lost.tokens > 0 ? `${tokText(lost.tokens)} token · ` : ""}{secText(lost.seconds)}</span>
+        )}
+        {setStatsMode && (
+          <span className="seg small" title="ตัวเลขเวลา · token · คะแนนบนกล่อง">
+            <button className={statsMode === "run" ? "on" : ""} onClick={() => setStatsMode("run")}>รอบนี้</button>
+            <button className={statsMode === "all" ? "on" : ""} onClick={() => setStatsMode("all")}>
+              สะสมทุกรอบ{statsMode === "all" && flowRuns ? ` (${flowRuns})` : ""}</button>
+          </span>
+        )}
         <span className="grow" />
         <button onClick={open} disabled={run.results === 0 && errors.length === 0 && done + bad === 0 &&
           !Object.values(run.boxes).some((b) => b.READ_FAILS)}>ดูผลลัพธ์</button>
@@ -127,7 +147,11 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
               )}
               {results.map((r) => (
                 <div key={r.packet} className="result">
-                  <div className="muted small">ออกที่ {portLabel(r.port)} · เรื่อง {r.trace.slice(-6)}</div>
+                  <div className="muted small">ออกที่ {portLabel(r.port)} · เรื่อง {r.trace.slice(-6)}
+                    {r.metrics?.seconds != null && <> · ⏱ {secText(r.metrics.seconds)}</>}
+                    {r.metrics?.tokens != null && r.metrics.tokens > 0 && <> · 🪙 {r.metrics.tokens.toLocaleString()} token</>}
+                    {r.score != null && <> · ★ {scoreText(r.score)}</>}
+                  </div>
                   {r.data != null && <pre>{JSON.stringify(r.data, null, 1)}</pre>}
                   {r.items.map((it) => {
                     const box = r.port.split(":")[0];

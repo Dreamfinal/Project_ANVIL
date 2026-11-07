@@ -20,7 +20,14 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
 }
 
 /** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts (each was retried). */
-export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "READ_FAILS", number>>;
+export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "READ_FAILS" | "QC_FAILS", number>>;
+/** average / lowest / highest over n values (sum: tokens only) */
+export type Stat = { avg: number; min: number; max: number; n: number; sum?: number };
+/** golden triangle of one box: time and tokens of finished jobs, scores QC gave to its pieces (score),
+ *  scores a QC box gave (given), and what failed tries cost (wasted) */
+export type BoxStats = { seconds?: Stat | null; tokens?: Stat | null; score?: Stat | null; given?: Stat | null;
+  wasted?: { tries: number; seconds: number; tokens: number } };
+export type Metrics = { seconds: number | null; tokens: number | null };
 export type ReadCheck = { box: string; label: string; passed: number; wrong: number; last_wrong: string | null };
 export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled";
@@ -30,12 +37,14 @@ export type RunStatus = {
   errors?: { box: string; label: string; status: string; error: string; log?: LogRef | null }[];
   /** boxes with queued jobs that no machine online can take, and what is missing (py:<name> = a Python package) */
   waiting_for?: { box: string; label: string; missing: string[]; machines: number }[];
+  stats?: Record<string, BoxStats>;
 };
 /** log.txt of one try of a job: what the script or agent printed */
 export type LogRef = { attempt: number; ok: boolean; sha256: string; size: number; truncated: boolean; at: string | null };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
-export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown };
+export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
+  metrics?: Metrics | null; score?: number | null };
 /** py = Python packages (import names) the machine has, e.g. PIL */
 export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: string[]; slots: number; busy: number; online: boolean; last_seen: string | null };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null } };
@@ -67,6 +76,7 @@ export const api = {
   valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),
   setValve: (flow: string, gate: string, open: boolean) =>
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
+  flowStats: (flow: string) => call<{ name: string; runs: number; stats: Record<string, BoxStats> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats`),
   schedule: (flow: string) => call<{ active: boolean; next: Record<string, string> }>("GET", `/api/flows/${encodeURIComponent(flow)}/schedule`),
   setSchedule: (flow: string, active: boolean, doc?: Flow) =>
     call<{ active: boolean; next: Record<string, string> }>("POST", `/api/flows/${encodeURIComponent(flow)}/schedule`, { active, flow: doc }),

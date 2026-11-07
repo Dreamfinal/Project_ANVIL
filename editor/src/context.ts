@@ -1,8 +1,10 @@
 import { createContext } from "react";
-import type { Counts } from "./api";
+import type { BoxStats, Counts } from "./api";
 
 export type GateLive = { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean };
-export type LiveView = { running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive> } | null;
+/** stats: time · tokens · score per box, of the run being watched or of every run of the flow */
+export type LiveView = { running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive>;
+  stats: Record<string, BoxStats> } | null;
 
 export type EditorApi = {
   toggleCollapse: (groupId: string) => void;

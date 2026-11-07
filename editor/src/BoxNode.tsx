@@ -3,10 +3,14 @@ import { memo, useContext } from "react";
 import { EditorContext } from "./context";
 import LiveBadge from "./LiveBadge";
 import { ATTACH_LABEL, BOX_HEAD, BOX_W, ROW } from "./model";
+import StatsLine from "./StatsLine";
 import type { BoxNode as BoxNodeType } from "./types";
+
+const ROLE_TYPES = new Set(["agent", "python", "agent-python"]);
 
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const { live } = useContext(EditorContext);
+  const qc = data.executor.role === "qc";
   const counts = live?.boxes[id];
   const active = !!live?.running && (counts?.CLAIMED ?? 0) > 0;
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
@@ -18,6 +22,10 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">
           <span className={`badge attach-${data.executor.type}`}>{ATTACH_LABEL[data.executor.type] ?? data.executor.type}</span>
+          {ROLE_TYPES.has(data.executor.type) && (
+            <span className={`badge role-${qc ? "qc" : "work"}`} title={qc ? "กล่องตรวจ: ให้คะแนนของที่ได้รับ" : "กล่องทำงาน"}>
+              {qc ? "QC" : "Work"}</span>
+          )}
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>
@@ -32,6 +40,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         ))}
       </div>
       {live && <LiveBadge c={counts} />}
+      {live && <StatsLine s={live.stats[id]} qc={qc} />}
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left}
           className="h h-in" style={{ top: BOX_HEAD + i * ROW + ROW / 2 }} />

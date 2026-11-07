@@ -63,4 +63,12 @@ if "AGENTS.md เริ่ม" in prompt:
 (target / "answer.md").write_text(answer, encoding="utf-8")
 if "VALUES" in prompt:  # behave like an agent asked to score its output
     (target / "answer.md.values.json").write_text('{"คะแนน": 8}', encoding="utf-8")
+if "QC_SCORE" in prompt:  # a QC box: the score comes from "score=N" in what it got (7 if none)
+    m = re.search(r"score=(\d+(?:\.\d+)?)", " ".join(seen))
+    (target / "answer.md.values.json").write_text(json.dumps({"score": float(m.group(1)) if m else 7}), encoding="utf-8")
+if "QC_TEXT" in prompt:  # a QC box whose score is not a number
+    (target / "answer.md.values.json").write_text('{"score": "ดี"}', encoding="utf-8")
 (work / "_last_message.txt").write_text("done", encoding="utf-8")
+# like the real Codex: the total at the end of its output (TOKENS=N in AGENTS.md sets it)
+t = re.search(r"TOKENS=(\d+)", prompt)
+sys.stdout.write(f"tokens used\n{int(t.group(1)) if t else 1234:,}\n")

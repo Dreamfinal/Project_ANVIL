@@ -12,7 +12,7 @@ import Inspector from "./Inspector";
 import Palette from "./Palette";
 import RunDialog, { type PortInput } from "./RunDialog";
 import RunPanel from "./RunPanel";
-import { api, type RunInput, type RunStatus, type WorkersState } from "./api";
+import { api, type BoxStats, type RunInput, type RunStatus, type WorkersState } from "./api";
 import { EditorContext, sumCounts, type LiveView } from "./context";
 import { demoFlow } from "./demo";
 import {
@@ -61,6 +61,9 @@ function Editor() {
   const [runBusy, setRunBusy] = useState(false);
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
+  // numbers on boxes (time · tokens · score): of the run being watched, or added up over every run of the flow
+  const [statsMode, setStatsMode] = useState<"run" | "all">("run");
+  const [flowStats, setFlowStats] = useState<{ runs: number; stats: Record<string, BoxStats> } | null>(null);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
   // side panels can be folded away to give the canvas more room; remembered in this browser
   const [panels, setPanelsState] = useState<{ left: boolean; right: boolean }>(() => {
@@ -110,8 +113,9 @@ function Editor() {
     for (const g of nodes) if (g.type === "group") {
       boxes[g.id] = sumCounts([...descendants(g.id, nodes)].map((id) => boxes[id]).filter(Boolean));
     }
-    return { running: run.state === "running", boxes, gates: run.gates ?? {} };
-  }, [run, nodes]);
+    const stats = statsMode === "all" ? flowStats?.stats ?? {} : run.stats ?? {};
+    return { running: run.state === "running", boxes, gates: run.gates ?? {}, stats };
+  }, [run, nodes, statsMode, flowStats]);
 
   const displayEdges = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -196,6 +200,15 @@ function Editor() {
     tick();
     return () => { alive = false; window.clearTimeout(timer); };
   }, [runId]);
+
+  // "สะสมทุกรอบ": every run of the flow the watched run belongs to, refreshed as the run moves on
+  const doneJobs = run?.jobs.DONE ?? 0;
+  useEffect(() => {
+    if (statsMode !== "all" || !run?.name) { setFlowStats(null); return; }
+    let alive = true;
+    api.flowStats(run.name).then((r) => { if (alive) setFlowStats(r); }).catch(() => {});
+    return () => { alive = false; };
+  }, [statsMode, run?.name, doneJobs, run?.state]);
 
   const startLocalWorker = async () => {
     try { await api.localWorker("start", 2); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว (2 ช่องงาน)"); }
@@ -601,7 +614,8 @@ function Editor() {
         </div>
 
         {run && <RunPanel run={run} portLabel={portLabel} onCancel={cancelRun} onClose={closeRun}
-          useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)} />}
+          useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)}
+          statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
 
         {runOpen && result && (
           <RunDialog entries={result.entries} nodes={nodes} workers={workers} busy={runBusy}

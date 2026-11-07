@@ -781,6 +781,77 @@ class RuntimeTests(unittest.TestCase):
             self.admin.json("POST", "/api/flows/t/publish", f)
         self.assertEqual(e.exception.code, "BLOB_MISSING", "the PDF's text must be there too")
 
+    # ---------------------------------------------------------------- phase 3: golden triangle + Work / QC
+    def start_named(self, name, f, inputs, **kw):
+        v = self.admin.json("POST", f"/api/flows/{name}/publish", f)
+        return self.admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": inputs, **kw})["run_id"]
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_s1_time_tokens_and_qc_scores_land_on_the_right_box(self):
+        t = "s1"
+        f = flow([box("work", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "TOKENS=5000 เขียนข่าว"}),
+                  box("qc", requires=[t], executor={"type": "agent", "provider": "codex", "role": "qc",
+                                                     "agents_md": "QC_SCORE ให้คะแนน 0-10"})],
+                 [edge("work", "out", "qc", "in")])
+        self.workers(1, [t], slots=3, env=self.FAKE)
+        name = "สถิติ-s1"
+        inputs = [{"box": "work", "port": "in", "data": {"text": f"ข่าว score={s}"}} for s in (9, 5, 7)]
+        run = self.start_named(name, f, inputs)
+        st = self.wait(run, timeout=90)
+        self.assertEqual(st["jobs"], {"DONE": 6}, st)
+        work, qc = st["stats"]["work"], st["stats"]["qc"]
+        self.assertEqual({k: work["tokens"][k] for k in ("avg", "min", "max", "n", "sum")},
+                         {"avg": 5000, "min": 5000, "max": 5000, "n": 3, "sum": 15000})
+        self.assertEqual(qc["tokens"]["avg"], 1234)
+        self.assertEqual(work["seconds"]["n"], 3)
+        self.assertGreater(work["seconds"]["min"], 0)
+        self.assertLessEqual(work["seconds"]["min"], work["seconds"]["avg"])
+        self.assertLessEqual(work["seconds"]["avg"], work["seconds"]["max"])
+        self.assertEqual({k: work["score"][k] for k in ("avg", "min", "max", "n")}, {"avg": 7, "min": 5, "max": 9, "n": 3},
+                         "QC scores count for the Work box that made the pieces")
+        self.assertEqual({k: qc["given"][k] for k in ("avg", "min", "max")}, {"avg": 7, "min": 5, "max": 9})
+        self.assertNotIn("score", qc, "nothing scored the QC box's own pieces")
+        res = self.admin.json("GET", f"/api/runs/{run}/results")
+        self.assertEqual(sorted(r["score"] for r in res), [5, 7, 9], "every result piece carries its score")
+        self.assertTrue(all(r["metrics"]["tokens"] == 1234 and r["metrics"]["seconds"] > 0 for r in res))
+        # a second run: the "สะสมทุกรอบ" view adds both up
+        self.wait(self.start_named(name, f, inputs[:1]), timeout=60)
+        fs = self.admin.json("GET", f"/api/flows/{name}/stats")
+        self.assertEqual((fs["runs"], fs["stats"]["work"]["tokens"]["n"], fs["stats"]["work"]["score"]["n"]), (2, 4, 4))
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_s2_qc_without_a_number_fails_retries_and_warns(self):
+        t = "s2"
+        no_score = self.upload("ตรวจ.py", """
+            import os, pathlib
+            (pathlib.Path(os.environ["ANVIL_OUT"]) / "out" / "ผล.txt").write_text("ผ่าน")
+        """)
+        f = flow([box("text", requires=[t], executor={"type": "agent", "provider": "codex", "role": "qc", "agents_md": "QC_TEXT"}),
+                  box("none", requires=[t], executor={"type": "python", "role": "qc", "scripts": [no_score], "main": "ตรวจ.py"})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "text", "port": "in", "data": {"text": "x"}},
+                             {"box": "none", "port": "in", "data": {"text": "x"}}], max_attempts=2)
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"FAILED": 2})
+        self.assertEqual((st["boxes"]["text"]["QC_FAILS"], st["boxes"]["none"]["QC_FAILS"]), (2, 2))
+        errs = {e["box"]: e["error"] for e in st["errors"]}
+        self.assertIn("ไม่ใช่ตัวเลข", errs["text"])
+        self.assertIn("ไม่มี score", errs["none"])
+        self.assertEqual(st["results"], 0, "a QC box without a score sends nothing on")
+        self.assertEqual(st["stats"]["text"]["wasted"], {"tries": 2, "seconds": st["stats"]["text"]["wasted"]["seconds"],
+                                                         "tokens": 2468}, "failed tries still cost tokens")
+        self.assertEqual(st["stats"]["none"]["wasted"]["tokens"], 0, "scripts use no tokens")
+
+    def test_s3_python_box_has_time_and_no_tokens(self):
+        t = "s3"
+        script = self.upload("ช้า.py", "import time\ntime.sleep(0.5)\n")
+        f = flow([box("py", requires=[t], executor={"type": "python", "scripts": [script], "main": "ช้า.py"})], [])
+        self.workers(1, [t])
+        st = self.wait(self.start(f, [{"box": "py", "port": "in", "data": {"text": "x"}}]), timeout=60)
+        s = st["stats"]["py"]
+        self.assertEqual((s["tokens"]["avg"], s["tokens"]["n"]), (0, 1))
+        self.assertGreaterEqual(s["seconds"]["min"], 0.5)
+
     # ---------------------------------------------------------------- phase 3: read check
     MD = "# หน้าที่\nสรุปข่าว\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"
 

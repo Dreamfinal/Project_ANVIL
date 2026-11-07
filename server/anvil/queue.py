@@ -398,12 +398,37 @@ def _clean_log(db: Database, log: Any) -> dict[str, Any] | None:
     return {**ref, "truncated": bool(log.get("truncated"))}
 
 
+def _clean_metrics(m: Any) -> dict[str, Any] | None:
+    """Time and cost of one try, from the worker (golden triangle): seconds, and AI tokens
+    (None = the AI tool did not report them; scripts use 0)."""
+    if not isinstance(m, dict):
+        return None
+    sec, tok = m.get("seconds"), m.get("tokens")
+    ok_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e12  # noqa: E731
+    return {"seconds": round(float(sec), 2) if ok_num(sec) else None,
+            "tokens": int(tok) if ok_num(tok) else None}
+
+
+def _qc_score(outputs: dict[str, list[dict[str, Any]]]) -> float | None:
+    """The score a QC job gave: the mean of the scores on its pieces (the worker already refused pieces
+    without one)."""
+    scores = []
+    for items in outputs.values():
+        for it in items:
+            v = ((it.get("data") or {}).get("values") or {}) if isinstance(it.get("data"), dict) else {}
+            s = v.get("score") if isinstance(v, dict) else None
+            if isinstance(s, (int, float)) and not isinstance(s, bool):
+                scores.append(float(s))
+    return round(sum(scores) / len(scores), 4) if scores else None
+
+
 def _log_entry(job: dict[str, Any], log: dict[str, Any], ok: bool, t: datetime) -> dict[str, Any]:
     return {"$push": {"logs": {"$each": [{"attempt": job["attempt"], "ok": ok, "at": t, **log}], "$slice": -LOGS_KEPT}}}
 
 
 def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
-             outputs: dict[str, list[dict[str, Any]]], read_check: Any = None, log: Any = None) -> dict[str, Any]:
+             outputs: dict[str, list[dict[str, Any]]], read_check: Any = None, log: Any = None,
+             metrics: Any = None) -> dict[str, Any]:
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
     for items in outputs.values():
@@ -411,13 +436,15 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
             _check_items(db, it.get("items") or [])
     rc = _clean_read_check(read_check)
     lg = _clean_log(db, log)
-    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "token": sha(token)})
+    mt = _clean_metrics(metrics)
+    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "metrics": mt, "token": sha(token)})
 
     def body(s):
         t = now()
         job = db.jobs.find_one_and_update(_owned_filter(job_id, worker, token),
                                           {"$set": {"status": "DONE", "finished_at": t, "updated_at": t,
-                                                    **({"read_check": rc} if rc else {})}},
+                                                    **({"read_check": rc} if rc else {}),
+                                                    **({"metrics": mt} if mt else {})}},
                                           return_document=ReturnDocument.AFTER, session=s)
         if job and lg:
             db.jobs.update_one({"_id": job_id}, _log_entry(job, lg, True, t), session=s)
@@ -427,6 +454,13 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
         v = _version(db, job["version_id"], s)
         run = db.runs.find_one({"_id": job["run_id"]}, session=s)
         pkt_ids = [pid for ids in job["inputs"].values() for pid in ids]
+        if ((v["compiled"]["boxes"].get(job["box"]) or {}).get("executor") or {}).get("role") == "qc":
+            # a QC box's score goes back onto the pieces it checked, so it counts for the box that made them
+            score = _qc_score(outputs)
+            if score is not None:
+                db.jobs.update_one({"_id": job_id}, {"$set": {"score": score}}, session=s)
+                db.packets.update_many({"_id": {"$in": pkt_ids}}, {"$set": {"score": score, "scored_by": job["box"]}},
+                                       session=s)
         hops: dict[str, int] = {}
         for p in db.packets.find({"_id": {"$in": pkt_ids}}, {"hops": 1}, session=s):
             for k, n in (p.get("hops") or {}).items():
@@ -439,14 +473,25 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
     return _with_receipt(db, worker, "complete", job_id, request_id, fp, body)
 
 
-FAIL_KINDS = {"READ_CHECK"}  # failures that are counted on the box (READ_CHECK = AGENTS.md read receipt wrong)
+# failures that are counted on the box: READ_CHECK = AGENTS.md read receipt wrong, QC_SCORE = a QC box gave no score
+FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails"}
 
 
 def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
-         error: str, retryable: bool = True, kind: str | None = None, log: Any = None) -> dict[str, Any]:
+         error: str, retryable: bool = True, kind: str | None = None, log: Any = None,
+         metrics: Any = None) -> dict[str, Any]:
     kind = kind if kind in FAIL_KINDS else None
     lg = _clean_log(db, log)
-    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "log": lg, "token": sha(token)})
+    mt = _clean_metrics(metrics)
+    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "log": lg, "metrics": mt, "token": sha(token)})
+    # a failed try still cost time and tokens: kept apart as "lost on failed tries"
+    inc: dict[str, Any] = {"wasted.tries": 1} if mt else {}
+    if mt and mt["seconds"] is not None:
+        inc["wasted.seconds"] = mt["seconds"]
+    if mt and mt["tokens"] is not None:
+        inc["wasted.tokens"] = mt["tokens"]
+    if kind:
+        inc[FAIL_KINDS[kind]] = 1
 
     def body(s):
         t = now()
@@ -458,7 +503,7 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
         db.jobs.update_one({"_id": job_id, "lease.token_hash": sha(token)}, {
             "$set": {"status": status, "lease": None, "updated_at": t, "error": error[:4000],
                      "not_before": t + timedelta(seconds=RETRY_BACKOFF_SECONDS * job["attempt"])},
-            **({"$inc": {"read_fails": 1}} if kind == "READ_CHECK" else {}),
+            **({"$inc": inc} if inc else {}),
             "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500],
                                              **({"kind": kind} if kind else {})}],
                                   "$slice": -20},
@@ -520,9 +565,12 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         boxes.setdefault(b, {})[st] = row["n"]
         totals[st] = totals.get(st, 0) + row["n"]
     # wrong AGENTS.md read receipts per box (each one was retried): a warning on the box
-    for row in db.jobs.aggregate([{"$match": {"run_id": run_id, "read_fails": {"$gt": 0}}},
-                                  {"$group": {"_id": "$box", "n": {"$sum": "$read_fails"}}}]):
-        boxes.setdefault(row["_id"], {})["READ_FAILS"] = row["n"]
+    for row in db.jobs.aggregate([{"$match": {"run_id": run_id, "$or": [{"read_fails": {"$gt": 0}}, {"qc_fails": {"$gt": 0}}]}},
+                                  {"$group": {"_id": "$box", "n": {"$sum": "$read_fails"}, "q": {"$sum": "$qc_fails"}}}]):
+        if row["n"]:
+            boxes.setdefault(row["_id"], {})["READ_FAILS"] = row["n"]
+        if row["q"]:
+            boxes.setdefault(row["_id"], {})["QC_FAILS"] = row["q"]  # a QC box gave no score (each was retried)
     errors = [{"box": j["box"], "label": v["compiled"]["boxes"].get(j["box"], {}).get("label", j["box"]),
                "status": j["status"], "error": (j.get("error") or "")[:1000],
                "log": _public_log((j.get("logs") or [None])[-1])}
@@ -567,8 +615,58 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         "jobs": totals, "boxes": {b: {"label": v["compiled"]["boxes"].get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
-        "errors": errors, "waiting_for": waiting_for,
+        "errors": errors, "waiting_for": waiting_for, "stats": box_stats(db, [run_id]),
     }
+
+
+def _spread(row: dict[str, Any], key: str) -> dict[str, Any] | None:
+    n = row.get(f"{key}_n") or 0
+    if not n:
+        return None
+    r = lambda x: round(x, 2) if isinstance(x, float) else x  # noqa: E731
+    return {"avg": r(row[f"{key}_avg"]), "min": r(row[f"{key}_min"]), "max": r(row[f"{key}_max"]), "n": n}
+
+
+def box_stats(db: Database, run_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """Golden triangle per box over these runs: time and tokens of finished jobs (average / lowest / highest),
+    the scores QC boxes gave to the pieces the box made ("score"), the scores a QC box gave ("given"),
+    and what failed tries cost ("wasted")."""
+    if not run_ids:
+        return {}
+    match = {"run_id": run_ids[0]} if len(run_ids) == 1 else {"run_id": {"$in": run_ids}}
+    out: dict[str, dict[str, Any]] = {}
+
+    def spread(field: str, key: str) -> dict[str, Any]:
+        # $avg / $min / $max skip missing and null values (e.g. tokens an AI tool did not report)
+        num = {"$cond": [{"$isNumber": f"${field}"}, 1, 0]}
+        return {f"{key}_avg": {"$avg": f"${field}"}, f"{key}_min": {"$min": f"${field}"},
+                f"{key}_max": {"$max": f"${field}"}, f"{key}_n": {"$sum": num}}
+
+    for row in db.jobs.aggregate([{"$match": {**match, "status": "DONE", "metrics": {"$exists": True}}},
+                                  {"$group": {"_id": "$box", **spread("metrics.seconds", "s"), **spread("metrics.tokens", "t"),
+                                              "t_sum": {"$sum": "$metrics.tokens"}}}]):
+        b = out.setdefault(row["_id"], {})
+        b["seconds"], b["tokens"] = _spread(row, "s"), _spread(row, "t")
+        if b["tokens"]:
+            b["tokens"]["sum"] = row["t_sum"]
+    for row in db.jobs.aggregate([{"$match": {**match, "score": {"$exists": True}}},
+                                  {"$group": {"_id": "$box", **spread("score", "g")}}]):
+        out.setdefault(row["_id"], {})["given"] = _spread(row, "g")
+    for row in db.packets.aggregate([{"$match": {**match, "score": {"$exists": True}, "origin.box": {"$exists": True}}},
+                                     {"$group": {"_id": "$origin.box", **spread("score", "q")}}]):
+        out.setdefault(row["_id"], {})["score"] = _spread(row, "q")
+    for row in db.jobs.aggregate([{"$match": {**match, "wasted": {"$exists": True}}},
+                                  {"$group": {"_id": "$box", "tries": {"$sum": "$wasted.tries"},
+                                              "seconds": {"$sum": "$wasted.seconds"}, "tokens": {"$sum": "$wasted.tokens"}}}]):
+        out.setdefault(row["_id"], {})["wasted"] = {"tries": row["tries"], "seconds": round(row["seconds"] or 0, 2),
+                                                    "tokens": row["tokens"] or 0}
+    return out
+
+
+def flow_stats(db: Database, name: str) -> dict[str, Any]:
+    """box_stats over every run of the flow with this name (all versions): the "สะสมทุกรอบ" view."""
+    run_ids = [r["_id"] for r in db.runs.find({"name": name}, {"_id": 1})]
+    return {"name": name, "runs": len(run_ids), "stats": box_stats(db, run_ids)}
 
 
 def _public_log(e: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -675,8 +773,17 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
 
 
 def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, Any]]:
+    pkts = list(db.packets.find({"run_id": run_id, "sink": True}).sort("created_at", 1).limit(limit))
+    # every piece carries the time and tokens of the job that made it, and its score (golden triangle)
+    jobs = {j["_id"]: j for j in db.jobs.find({"_id": {"$in": list({(p.get("origin") or {}).get("job") for p in pkts} - {None})}},
+                                               {"metrics": 1, "score": 1})}
     out = []
-    for p in db.packets.find({"run_id": run_id, "sink": True}).sort("created_at", 1).limit(limit):
+    for p in pkts:
+        j = jobs.get((p.get("origin") or {}).get("job")) or {}
+        values = (p.get("data") or {}).get("values") if isinstance(p.get("data"), dict) else None
+        own = values.get("score") if isinstance(values, dict) else None
+        score = p.get("score", own if isinstance(own, (int, float)) and not isinstance(own, bool) else None)
         out.append({"packet": p["_id"], "trace": p["trace"], "port": p.get("sink_port"),
-                    "items": p.get("items") or [], "data": p.get("data")})
+                    "items": p.get("items") or [], "data": p.get("data"),
+                    "metrics": j.get("metrics"), "score": score})
     return out

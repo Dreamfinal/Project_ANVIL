@@ -50,6 +50,53 @@ class ReadCheckFailed(Exception):
     """The agent's read receipt does not match AGENTS.md: the job fails and is tried again."""
 
 
+class QcNoScore(Exception):
+    """A QC box gave a piece without a numeric score: the job fails and is tried again."""
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+
+
+def check_qc_scores(outputs: dict[str, list[dict[str, Any]]]) -> list[float]:
+    """Every piece a QC box sends must carry {"score": <number>} in its .values.json."""
+    pieces = [p for ps in outputs.values() for p in ps]
+    if not pieces:
+        raise QcNoScore("QC ไม่ให้คะแนน: ไม่มีผลลัพธ์ออกมาเลย (ต้องมีไฟล์ผลลัพธ์ + <ชื่อไฟล์>.values.json ที่มี score)")
+    scores = []
+    for p in pieces:
+        values = (p.get("data") or {}).get("values")
+        name = ((p.get("items") or [{}])[0]).get("name") or (p.get("data") or {}).get("folder") or "?"
+        score = values.get("score") if isinstance(values, dict) else None
+        if score is None:
+            raise QcNoScore(f"QC ไม่ให้คะแนน: {name} ไม่มี score ใน {name}.values.json")
+        if not _number(score):
+            raise QcNoScore(f"QC ไม่ให้คะแนน: score ของ {name} ไม่ใช่ตัวเลข ({score!r})")
+        scores.append(float(score))
+    return scores
+
+
+TOKENS_LINE = re.compile(r"tokens used\s*:?\s*\n?\s*([\d,]+)", re.I)
+
+
+def codex_tokens(log_text: str) -> int | None:
+    """Codex ends its normal output with "tokens used" and the total (e.g. 17,925; tested on 0.166)."""
+    found = TOKENS_LINE.findall(log_text)
+    return int(found[-1].replace(",", "")) if found else None
+
+
+def claude_tokens(log_text: str) -> int | None:
+    """Claude with --output-format json prints one JSON object with usage (not tested with a real Claude yet)."""
+    try:
+        start = log_text.index("{")
+        u = json.loads(log_text[start:]).get("usage") or {}
+    except (ValueError, AttributeError):
+        return None
+    keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+    n = [u.get(k) for k in keys if isinstance(u.get(k), int)]
+    return sum(n) if n else None
+
+
 def md_lines(text: str) -> list[str]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     while lines and not lines[-1].strip():
@@ -121,6 +168,13 @@ def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, A
                  (f"มีเกิน {', '.join(extra[:5])}" if extra else "")
         raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: รายชื่อหัวข้อไม่ตรง ({detail or 'ลำดับหรือจำนวนไม่ตรง'})")
     return {"ok": True, "lines": check, "headings": len(want_h)}
+
+
+QC_BLOCK = (
+    "\nกล่องนี้เป็นกล่อง QC (ตรวจ): ประเมินของที่ได้รับตามเกณฑ์ใน AGENTS.md แล้วให้คะแนนเป็นตัวเลข\n"
+    "ทุกไฟล์ผลลัพธ์ที่เขียนลง out/ ต้องมีไฟล์คู่ <ชื่อไฟล์ผลลัพธ์>.values.json ที่มี {\"score\": <ตัวเลข>} "
+    "(ใช้ช่วงคะแนนตามที่ AGENTS.md บอก) · ไม่มีผลลัพธ์ ไม่มี score หรือ score ไม่ใช่ตัวเลข = งานนี้ล้มเหลวแล้วต้องทำใหม่\n"
+)
 
 
 def examples_block(examples: list[dict[str, Any]], images_attached: bool) -> str:
@@ -351,27 +405,36 @@ class Job:
         except Exception:
             return {}  # a missing log must never cost the job its result
 
+    tokens: int | None = 0  # AI tokens this try used (None = the AI tool did not say); scripts use none
+
+    def _metrics(self, started: float) -> dict[str, Any]:
+        """Time and cost of this try (golden triangle): seconds from taking the job to sending the result."""
+        return {"metrics": {"seconds": round(time.time() - started, 2), "tokens": self.tokens}}
+
     def run(self) -> None:
         box = self.j["box"]
         ok = False
+        started = time.time()
         beat = threading.Thread(target=self._beat, daemon=True)
         beat.start()
         try:
             outputs = self.execute(box)
             if self.lost.is_set():
                 return
-            r = self._send("complete", {"outputs": outputs, **self._log_ref(),
+            r = self._send("complete", {"outputs": outputs, **self._log_ref(), **self._metrics(started),
                                         **({"read_check": self.read_check} if self.read_check else {})})
             if r:
                 ok = True
                 self.log(f"  ✓ {box['label']} → {sum(len(v) for v in outputs.values())} ซอง")
-        except ReadCheckFailed as e:
+        except (ReadCheckFailed, QcNoScore) as e:
             if not self.lost.is_set():
-                self._send("fail", {"error": str(e), "retryable": True, "kind": "READ_CHECK", **self._log_ref()})
+                kind = "READ_CHECK" if isinstance(e, ReadCheckFailed) else "QC_SCORE"
+                self._send("fail", {"error": str(e), "retryable": True, "kind": kind, **self._log_ref(), **self._metrics(started)})
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except Exception as e:
             if not self.lost.is_set():
-                self._send("fail", {"error": f"{type(e).__name__}: {e}", "retryable": True, **self._log_ref()})
+                self._send("fail", {"error": f"{type(e).__name__}: {e}", "retryable": True, **self._log_ref(),
+                                    **self._metrics(started)})
                 self.log(f"  ✗ {box['label']}: {str(e)[:300]}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         finally:
             self.done.set()
@@ -405,7 +468,10 @@ class Job:
             self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
-        return self._collect(out_dirs)
+        outputs = self._collect(out_dirs)
+        if ex.get("role") == "qc" and not ex.get("read_test"):
+            check_qc_scores(outputs)  # a QC box that gives no score fails and is tried again
+        return outputs
 
     def _cached(self, ref: dict[str, Any]) -> Path:
         """A box file by sha256: downloaded once, then reused by every job on this machine."""
@@ -510,6 +576,17 @@ class Job:
         }, ensure_ascii=False, indent=2), encoding="utf-8")
         return in_dirs, out_dirs
 
+    def _log_text(self) -> str:
+        """The end of log.txt (where the AI tool reports the tokens it used)."""
+        path = self.dir / "log.txt"
+        try:
+            with open(path, "rb") as f:
+                size = path.stat().st_size
+                f.seek(max(0, size - 200_000))
+                return f.read().decode("utf-8", "replace")
+        except OSError:
+            return ""
+
     def _run_process(self, cmd, shell: bool, timeout: float, stdin: str | None = None) -> None:
         env = {**os.environ, "ANVIL_IN": str(self.dir / "in"), "ANVIL_OUT": str(self.dir / "out"),
                "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8"}
@@ -586,6 +663,8 @@ class Job:
         images = [e["path"] for e in examples if e["image"]] if provider != "claude" else []
         if examples:
             task += examples_block(examples, images_attached=bool(images))
+        if ex.get("role") == "qc" and not ex.get("read_test"):
+            task += QC_BLOCK
         guide = (
             f"คุณคือกล่อง \"{box['label']}\" ในสายงานอัตโนมัติ ANVIL ทำงานในโฟลเดอร์ปัจจุบันเท่านั้น\n\n"
             f"ของที่ได้รับ (อ่านอย่างเดียว):\n{listing(in_dirs, box['inputs'])}\n\n"
@@ -608,13 +687,18 @@ class Job:
         if not exe:
             raise RuntimeError(f"เครื่องนี้ไม่มี {provider} CLI")
         timeout = ex.get("timeout") or 1800
+        self.tokens = None  # unknown until the AI tool says
         if provider == "claude":
-            cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "text"]
+            # json: the answer plus the tokens used (golden triangle)
+            cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "json"]
             if ex.get("model"):
                 cmd += ["--model", ex["model"]]
             if tools:
                 cmd += ["--allowedTools", "Bash(python:*)"]
-            self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+            try:
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+            finally:
+                self.tokens = claude_tokens(self._log_text())
         else:
             # example pictures go with the prompt itself (--image takes several values, so it comes
             # before another option, never right before the "-" that means "prompt from stdin")
@@ -626,7 +710,10 @@ class Job:
             if ex.get("effort"):
                 cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
             cmd.append("-")
-            self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+            try:
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+            finally:
+                self.tokens = codex_tokens(self._log_text())  # a failed try costs tokens too
         if check:
             self.read_check = check_receipt(self.dir / RECEIPT, md, check)
 
