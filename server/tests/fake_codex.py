@@ -36,8 +36,12 @@ if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" no
                                               encoding="utf-8")
 answer = "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\nfiles={paths}\n"
 if "RUN_TOOL" in prompt:
+    # use the Python the prompt names (on Windows: the worker's copy that the Codex sandbox may run)
+    m = re.search(r'"([^"]+python[^"]*\.exe)" -X utf8', prompt) or re.search(r'"([^"]*python[^"]*)" -X utf8', prompt)
+    py = m.group(1) if m else sys.executable
+    answer += f"tool python={py}\n"
     for tool in sorted((work / "เครื่องมือ").glob("*.py")):
-        r = subprocess.run([sys.executable, "-X", "utf8", str(tool.relative_to(work))], cwd=work,
+        r = subprocess.run([py, "-X", "utf8", str(tool.relative_to(work))], cwd=work,
                            capture_output=True, text=True, encoding="utf-8")
         answer += f"tool {tool.name} exit={r.returncode} said={r.stdout.strip()}\n"
 if "AGENTS.md เริ่ม" in prompt:

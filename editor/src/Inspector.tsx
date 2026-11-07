@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { api } from "./api";
+import { useEffect, useState } from "react";
+import { api, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, Executor, GateConfig, GateData, GroupData, Port } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, Port } from "./types";
 
 export type GateActions = {
   valveOpen: (gid: string) => boolean;
@@ -215,6 +215,8 @@ function AttachPanel({ ex, setEx, box }: {
   const [busy, setBusy] = useState("");
   const [readTest, setReadTest] = useState(false);
   const [err, setErr] = useState("");
+  const [pip, setPip] = useState<Record<string, string>>({});
+  const [online, setOnline] = useState<WorkerInfo[] | null>(null);
   const t = ex.type;
   const agent = t === "agent" || t === "agent-python";
   const scripted = t === "python" || t === "agent-python";
@@ -233,6 +235,19 @@ function AttachPanel({ ex, setEx, box }: {
     if (text.trim() && !window.confirm(`แทนที่ AGENTS.md เดิมด้วยไฟล์ ${f.name}?`)) return;
     setEx({ agents_md: await f.text() });
   };
+  /** the packages the scripts import, read from their import lines on the server (one patch with the
+   *  scripts themselves: setEx works on the executor as it was when this panel was drawn) */
+  const scan = async (list: FileRef[]): Promise<Partial<Executor>> => {
+    if (!list.length) return { packages: [] };
+    try {
+      const r = await api.scriptPackages(list);
+      setPip(r.pip);
+      return { packages: r.packages };
+    } catch (e) {
+      setErr(`หาแพ็กเกจที่สคริปต์ใช้ไม่ได้: ${(e as Error).message}`);
+      return {};
+    }
+  };
   const addScripts = async (files: File[]) => {
     if (!files.length) return;
     setErr("");
@@ -245,15 +260,30 @@ function AttachPanel({ ex, setEx, box }: {
         const ref = await api.upload(f);
         next = [...next.filter((s) => s.name.toLowerCase() !== ref.name.toLowerCase()), ref];
       }
-      setEx({ scripts: next, ...(t === "python" && !ex.main ? { main: next[0].name } : {}) });
+      setEx({ scripts: next, ...(t === "python" && !ex.main ? { main: next[0].name } : {}), ...(await scan(next)) });
     } catch (e) {
       setErr(`อัปโหลดไม่สำเร็จ: ${(e as Error).message} (Server ต้องเปิดอยู่)`);
     } finally { setBusy(""); }
   };
-  const removeScript = (name: string) => {
+  const removeScript = async (name: string) => {
     const next = scripts.filter((s) => s.name !== name);
-    setEx({ scripts: next, ...(ex.main === name ? { main: next[0]?.name } : {}) });
+    setEx({ scripts: next, ...(ex.main === name ? { main: next[0]?.name } : {}), ...(await scan(next)) });
   };
+  const rescan = async () => { setErr(""); setBusy("กำลังหาแพ็กเกจ…"); setEx(await scan(scripts)); setBusy(""); };
+
+  // which online machines have each package (and the pip names for the hint), refreshed when the list changes
+  const packages = ex.packages ?? [];
+  const pkgKey = packages.join(",");
+  useEffect(() => {
+    if (!scripted) return;
+    let alive = true;
+    api.workers().then((w) => { if (alive) setOnline(w.workers.filter((x) => x.online)); }).catch(() => { if (alive) setOnline(null); });
+    if (scripts.length && packages.length) api.scriptPackages(scripts).then((r) => { if (alive) setPip(r.pip); }).catch(() => {});
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scripted, pkgKey]);
+  const missing = online ? packages.filter((pk) => !online.some((w) => (w.py ?? []).includes(pk))) : [];
+  const ready = online ? online.filter((w) => packages.every((pk) => (w.py ?? []).includes(pk))).length : 0;
 
   return (
     <>
@@ -332,8 +362,39 @@ function AttachPanel({ ex, setEx, box }: {
             {t === "python"
               ? <>เลือกไฟล์หลัก (●) ที่จะรัน · สคริปต์อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ · รหัสจบไม่ใช่ 0 = ล้มเหลวแล้วลองใหม่</>
               : <>สคริปต์อยู่ในโฟลเดอร์ <code>เครื่องมือ/</code> ให้ AGENTS.md บอกว่าจะรันตัวไหน เมื่อไร ด้วยค่าอะไร</>}
-            {" "}· แพ็กเกจที่สคริปต์ต้องใช้ (เช่น pillow) ต้องติดตั้งบนเครื่อง Worker แล้วใส่เป็นแท็กเครื่องด้านล่าง
           </div>
+        </div>
+      )}
+
+      {scripted && scripts.length > 0 && (
+        <div className="field">
+          <div className="field-head">
+            <span>แพ็กเกจที่สคริปต์ใช้ ({packages.length})</span>
+            <button className="link" onClick={rescan} title="อ่านบรรทัด import ของสคริปต์อีกครั้ง">หาใหม่</button>
+          </div>
+          {packages.length === 0
+            ? <div className="muted small">ไม่มี สคริปต์ใช้แค่ของที่มากับ Python ทุกเครื่องรับงานกล่องนี้ได้</div>
+            : (
+              <div className="pkg-list">
+                {packages.map((pk) => {
+                  const n = online ? online.filter((w) => (w.py ?? []).includes(pk)).length : null;
+                  return (
+                    <span key={pk} className={`pkg ${n === null ? "" : n ? "ok" : "missing"}`}
+                      title={pip[pk] && pip[pk] !== pk ? `ติดตั้งด้วย pip install ${pip[pk]}` : undefined}>
+                      {pk}{pip[pk] && pip[pk] !== pk ? <span className="muted"> ({pip[pk]})</span> : null}
+                      {n !== null && <span className="small"> {n ? `✓ ${n} เครื่อง` : "⚠ ไม่มีเครื่องไหน"}</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          {packages.length > 0 && online && (missing.length
+            ? <div className="warn-note small">ยังไม่มีเครื่องที่ออนไลน์อยู่ติดตั้ง {missing.join(", ")} งานของกล่องนี้จะรอในคิว
+                จนกว่าจะมีเครื่องที่มีครบ · ติดตั้งบนเครื่อง Worker ด้วย <code>pip install {missing.map((pk) => pip[pk] ?? pk).join(" ")}</code>{" "}
+                (เครื่องรู้เองภายใน 1 นาที ไม่ต้องปิดเปิด Worker)</div>
+            : <div className="muted small">เครื่องที่ออนไลน์และมีครบ {ready} เครื่อง · งานของกล่องนี้ไปเฉพาะเครื่องที่มีครบทุกตัว</div>)}
+          <div className="muted small">หาให้เองจากบรรทัด <code>import</code> ของสคริปต์ทุกครั้งที่อัปโหลด
+            (ไม่นับของที่มากับ Python, สคริปต์ของกล่องนี้เอง และ import ที่อยู่ใน try … except ImportError)</div>
         </div>
       )}
 

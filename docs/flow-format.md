@@ -53,8 +53,8 @@
 |---|---|---|
 | `none` | ยังไม่แปะ (ค่าเริ่มต้นของกล่องใหม่) | — · ตอนรันส่งของผ่านไปเฉยๆ ตรวจผังเตือน `NOTHING_ATTACHED` |
 | `agent` | Agent | `agents_md` (ข้อความ `AGENTS.md` ทั้งไฟล์ ต้องมี) · `provider`: `codex` / `claude` · `model` · `effort`: `low` / `medium` / `high` (Codex) · `timeout` วินาที |
-| `python` | Python | `scripts`: `[{name, sha256, size}]` ไฟล์ `.py` ที่อัปโหลดแล้ว (ต้องมี) · `main`: ชื่อไฟล์หลัก (ต้องอยู่ใน `scripts`) · `timeout` |
-| `agent-python` | Agent + Python | ช่องของ `agent` ทั้งหมด + `scripts` (ไม่มี `main` เพราะ Agent เลือกรันเอง) |
+| `python` | Python | `scripts`: `[{name, sha256, size}]` ไฟล์ `.py` ที่อัปโหลดแล้ว (ต้องมี) · `main`: ชื่อไฟล์หลัก (ต้องอยู่ใน `scripts`) · `packages`: ชื่อแพ็กเกจตอน import ที่สคริปต์ใช้ เช่น `["PIL"]` (หน้าจอหาให้เองจากบรรทัด `import` ตอนอัปโหลด ตอนเผยแพร่กลายเป็น `py:<ชื่อ>` ใน `requires` ของกล่อง) · `timeout` |
+| `agent-python` | Agent + Python | ช่องของ `agent` ทั้งหมด + `scripts` + `packages` (ไม่มี `main` เพราะ Agent เลือกรันเอง) |
 | `passthrough` | ส่งผ่าน (แบบเดิม) | `port`, `delay` · ซ่อนจากหน้าจอ ใช้ในชุดทดสอบ |
 | `script` | คำสั่งแบบข้อความ (แบบเดิม) | `command` · ซ่อนจากหน้าจอ ผังเก่ายังรันได้ |
 | `llm-cli` | AI คำสั่งงาน (แบบเดิม) | `prompt`, `provider`, `model`, `effort` · หน้าจอแปลงเป็น `agent` ให้ตอนเปิด (`prompt` → `agents_md`) Server ยังรันแบบเดิมได้ |

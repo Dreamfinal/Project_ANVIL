@@ -272,6 +272,49 @@ class AttachedTests(unittest.TestCase):
             self.assertTrue(self.one(ex)["ok"], ex)
 
 
+class PackageTests(unittest.TestCase):
+    """Phase 3 step 3: packages the scripts import → only machines that have them take the job."""
+
+    def test_finds_packages_but_not_stdlib_own_scripts_or_optional_imports(self):
+        from anvil.pyscan import needed_packages
+        src = (
+            "import os, json\nimport numpy as np\nfrom PIL import Image\nfrom helper import go\n"
+            "from . import local\nimport yaml.constructor\nfrom __future__ import annotations\n"
+            "try:\n    import ujson\nexcept ImportError:\n    ujson = None\n"
+            "try:\n    import requests\nfinally:\n    pass\n"
+            "def f():\n    import pandas\n"
+        )
+        got = needed_packages({"หลัก.py": src, "helper.py": "import re\n"})
+        self.assertEqual(got, ["PIL", "numpy", "pandas", "requests", "yaml"])
+
+    def test_broken_script_still_scanned_line_by_line(self):
+        from anvil.pyscan import needed_packages
+        self.assertEqual(needed_packages({"x.py": "import cv2, sys\nfrom bs4 import X\ndef (:\n"}), ["bs4", "cv2"])
+
+    def test_pip_names_for_the_usual_packages(self):
+        from anvil.pyscan import pip_name
+        self.assertEqual((pip_name("PIL"), pip_name("cv2"), pip_name("numpy")), ("pillow", "opencv-python", "numpy"))
+
+    def test_this_machine_lists_its_packages(self):
+        from anvil.pyscan import installed_packages
+        got = installed_packages()
+        self.assertIn("anvil", got, "a package on sys.path is listed")
+        self.assertNotIn("json", got, "the standard library is not listed")
+
+    def test_packages_become_machine_needs(self):
+        s = [{"name": "a.py", "sha256": SHA}]
+        r = compile_flow(flow([box("b", executor={"type": "python", "scripts": s, "main": "a.py",
+                                                  "packages": ["PIL", "numpy"]}, requires=["gpu"])], []))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(r["boxes"]["b"]["requires"], ["gpu", "py:PIL", "py:numpy"])
+        r = compile_flow(flow([box("b", executor={"type": "agent-python", "agents_md": "x", "scripts": s,
+                                                  "packages": ["PIL"]})], []))
+        self.assertEqual(r["boxes"]["b"]["requires"], ["codex", "py:PIL"])
+        r = compile_flow(flow([box("b", executor={"type": "python", "scripts": s, "main": "a.py",
+                                                  "packages": ["bad name"]})], []))
+        self.assertIn("PACKAGE_NAME", codes(r, "error"))
+
+
 class ReadReceiptTests(unittest.TestCase):
     """Read check layer 2: the worker picks lines and checks the agent's receipt."""
 

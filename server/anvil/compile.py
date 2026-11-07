@@ -22,6 +22,7 @@ AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
 SCRIPT_TYPES = {"python", "agent-python"}
 AGENTS_MD_LONG = 60_000  # characters; longer files tend to make agents forget the middle
 SCRIPT_NAME_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")  # an import name, e.g. PIL (installed as pillow)
 TRIGGERS = {"each", "join"}
 DEFAULT_MAX_HOPS = 10
 
@@ -431,6 +432,17 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
                 issues.add("error", "SCRIPT_DUP", f"กล่อง {label} มีสคริปต์ชื่อซ้ำ: {name}", node=nid)
                 continue
             files[name] = digest
+        # packages the scripts import (found by the editor from the import lines, pyscan.needed_packages):
+        # only machines that have every one of them may take the job
+        packages = ex.get("packages") or []
+        if not isinstance(packages, list):
+            packages = []
+            issues.add("error", "PACKAGE_NAME", f"กล่อง {label}: รายชื่อแพ็กเกจต้องเป็นรายการ", node=nid)
+        for p in packages:
+            if not (isinstance(p, str) and PACKAGE_NAME.fullmatch(p)):
+                issues.add("error", "PACKAGE_NAME", f"กล่อง {label}: ชื่อแพ็กเกจไม่ถูกต้อง ({p})", node=nid)
+            elif f"py:{p}" not in requires:
+                requires.append(f"py:{p}")
         if t == "python" and scripts:
             main = ex.get("main")
             if not main:

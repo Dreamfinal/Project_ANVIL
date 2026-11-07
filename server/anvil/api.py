@@ -323,6 +323,31 @@ def run_read_checks(run_id: str) -> list[dict[str, Any]]:
     return q.read_checks(get_db(), run_id)
 
 
+@app.get("/api/runs/{run_id}/logs", dependencies=[Depends(require_admin)])
+def run_logs(run_id: str) -> list[dict[str, Any]]:
+    return q.job_logs(get_db(), run_id)
+
+
+@app.post("/api/scripts/packages", dependencies=[Depends(require_admin)])
+def script_packages(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Python packages a box's scripts import (not the standard library, not the box's own scripts),
+    read from the uploaded files. The editor stores them on the box; compile turns them into py:<name> needs."""
+    import gridfs
+    from .pyscan import needed_packages, pip_name
+    bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
+    sources: dict[str, str] = {}
+    for ref in body.get("scripts") or []:
+        name, digest = str((ref or {}).get("name") or ""), str((ref or {}).get("sha256") or "")
+        if not SHA_RE.match(digest):
+            raise HTTPException(422, f"สคริปต์ {name} ไม่มี sha256")
+        try:
+            sources[name] = bucket.open_download_stream_by_name(digest).read().decode("utf-8", "replace")
+        except gridfs.errors.NoFile:
+            raise HTTPException(404, f"ยังไม่ได้อัปโหลดสคริปต์ {name}")
+    packages = needed_packages(sources)
+    return {"packages": packages, "pip": {p: pip_name(p) for p in packages}}
+
+
 @app.post("/api/read-test", dependencies=[Depends(require_admin)])
 def read_test(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """The "ทดสอบอ่าน" button: run one Agent box alone, asking it to summarise its AGENTS.md
@@ -395,7 +420,9 @@ def register_worker(body: dict[str, Any] = Body(...), x_join_token: str | None =
 
 @app.post("/api/worker/claim")
 def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require_worker)) -> dict[str, Any]:
-    job = q.claim(get_db(), worker, body.get("tags"))
+    tags = body.get("tags")
+    tags = [str(t)[:100] for t in tags][:200] if isinstance(tags, list) else None
+    job = q.claim(get_db(), worker, tags, q.clean_packages(body.get("py")))
     return {"job": job}
 
 
@@ -407,13 +434,14 @@ def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depen
 @app.post("/api/worker/jobs/{job_id}/complete")
 def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                      body.get("outputs") or {}, body.get("read_check"))
+                      body.get("outputs") or {}, body.get("read_check"), body.get("log"))
 
 
 @app.post("/api/worker/jobs/{job_id}/fail")
 def worker_fail(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.fail(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                  str(body.get("error", ""))[:4000], bool(body.get("retryable", True)), body.get("kind"))
+                  str(body.get("error", ""))[:4000], bool(body.get("retryable", True)), body.get("kind"),
+                  body.get("log"))
 
 
 def main() -> None:

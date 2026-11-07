@@ -110,10 +110,10 @@ class RuntimeTests(unittest.TestCase):
         cls.db.client.close()
 
     # -- helpers
-    def workers(self, n, tags, slots=2, env=None):
+    def workers(self, n, tags, slots=2, env=None, label=""):
         procs, logs = [], []
         for i in range(n):
-            name = f"{self._testMethodName[:20]}-{i}"
+            name = f"{self._testMethodName[:20]}{label}-{i}"
             logs.append(open(self.tmp / f"{name}.log", "wb"))
             p = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url,
                                   "--join-token", JOIN, "--name", name, "--tags", ",".join(tags),
@@ -643,14 +643,19 @@ class RuntimeTests(unittest.TestCase):
     def test_p5_agent_with_scripts_finds_them_read_only_in_tools(self):
         t = "p5"
         tool = self.upload("ทักทาย.py", "import os\nprint('สวัสดี', os.access(__file__, os.W_OK))\n")
+        pkg = self.upload("แพ็กเกจ.py", "import pymongo\nprint('มี pymongo')\n")
         f = flow([box("ap", requires=[t], executor={"type": "agent-python", "provider": "codex",
-                                                     "agents_md": "RUN_TOOL แล้วส่งผล", "scripts": [tool]})], [])
+                                                     "agents_md": "RUN_TOOL แล้วส่งผล", "scripts": [tool, pkg]})], [])
         self.workers(1, [t], env=self.FAKE)
         run = self.start(f, [{"box": "ap", "port": "in", "data": {"text": "x"}}])
-        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        self.assertEqual(self.wait(run, timeout=120)["jobs"], {"DONE": 1})
         got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
         self.assertIn("tool ทักทาย.py exit=0 said=สวัสดี False", got, "script is there, runs, and is read-only")
+        self.assertIn("tool แพ็กเกจ.py exit=0 said=มี pymongo", got, "the machine's packages are there too")
         self.assertIn("เครื่องมือ/ทักทาย.py", got, "the prompt lists the scripts")
+        if os.name == "nt":
+            # Codex's Windows sandbox cannot open a Python in the user's folder: a copy in %TEMP% is used
+            self.assertRegex(got, r"tool python=.*_python.*python\.exe")
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_p6_editing_agents_md_does_not_change_a_started_run(self):
@@ -666,6 +671,58 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("ฉบับหนึ่ง", got[run1])
         self.assertNotIn("ฉบับสอง", got[run1])
         self.assertIn("ฉบับสอง", got[run2])
+
+    def test_p7_log_of_every_job_is_kept_for_the_results_page(self):
+        t = "p7"
+        ok = self.upload("ดี.py", "print('บันทึกจากสคริปต์ ไทย')\n")
+        bad = self.upload("เสีย.py", "print('ก่อนพัง')\nraise SystemExit(2)\n")
+        f = flow([box("ok", requires=[t], executor={"type": "python", "scripts": [ok], "main": "ดี.py"}),
+                  box("bad", requires=[t], executor={"type": "python", "scripts": [bad], "main": "เสีย.py"})], [])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "ok", "port": "in", "data": {"text": "x"}},
+                             {"box": "bad", "port": "in", "data": {"text": "x"}}], max_attempts=2)
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"DONE": 1, "FAILED": 1})
+        logs = {b["box"]: b for b in self.admin.json("GET", f"/api/runs/{run}/logs")}
+        self.assertEqual(logs["ok"]["total"], 1)
+        good = logs["ok"]["jobs"][0]["logs"]
+        self.assertEqual([e["ok"] for e in good], [True])
+        self.assertIn("บันทึกจากสคริปต์ ไทย", self.body(good[0]), "what the script printed, even when it worked")
+        tries = logs["bad"]["jobs"][0]["logs"]
+        self.assertEqual([(e["attempt"], e["ok"]) for e in tries], [(2, False), (1, False)], "every try, newest first")
+        self.assertIn("ก่อนพัง", self.body(tries[0]))
+        self.assertEqual(st["errors"][0]["log"]["sha256"], tries[0]["sha256"], "the error links to its log")
+
+    def test_p8_script_packages_send_the_job_to_a_machine_that_has_them(self):
+        t = "p8"
+        pkgs = self.tmp / "pkgs-p8"
+        (pkgs / "anvil_pkg_p8").mkdir(parents=True, exist_ok=True)
+        (pkgs / "anvil_pkg_p8" / "__init__.py").write_text("VALUE = 'จากแพ็กเกจ'\n", encoding="utf-8")
+        helper = self.upload("ช่วย.py", "X = 1\n")
+        main = self.upload("หลัก.py", """
+            import os, pathlib
+            import ช่วย
+            import anvil_pkg_p8
+            (pathlib.Path(os.environ["ANVIL_OUT"]) / "out" / "ผล.txt").write_text(anvil_pkg_p8.VALUE)
+        """)
+        found = self.admin.json("POST", "/api/scripts/packages", {"scripts": [helper, main]})
+        self.assertEqual(found["packages"], ["anvil_pkg_p8"], "not os / pathlib, not the box's own script")
+        f = flow([box("py", requires=[t], executor={"type": "python", "scripts": [helper, main], "main": "หลัก.py",
+                                                    "packages": found["packages"]})], [])
+        self.workers(1, [t], label="ไม่มี")
+        run = self.start(f, [{"box": "py", "port": "in", "data": {"text": "x"}}])
+        time.sleep(4)
+        st = self.admin.json("GET", f"/api/runs/{run}")
+        self.assertEqual(st["jobs"], {"READY": 1}, "a machine without the package does not take the job")
+        self.assertEqual([(w["box"], w["missing"]) for w in st["waiting_for"]], [("py", ["py:anvil_pkg_p8"])])
+        self.workers(1, [t], env={"PYTHONPATH": str(pkgs)}, label="มี")
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"DONE": 1})
+        self.assertEqual(st["waiting_for"], [])
+        self.assertEqual(self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0]), "จากแพ็กเกจ")
+        names = {w["worker_id"]: w for w in self.admin.json("GET", "/api/workers")["workers"]}
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertIn("anvil_pkg_p8", names[job["lease"]["worker"]]["py"], "done by the machine that has it")
 
     # ---------------------------------------------------------------- phase 3: read check
     MD = "# หน้าที่\nสรุปข่าว\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"

@@ -24,11 +24,13 @@ from typing import Any, Callable
 from pymongo import ReturnDocument
 from pymongo.database import Database
 
-from .compile import DEFAULT_MAX_HOPS, compile_flow, file_refs
+from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, file_refs
 
 LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "60"))
 MAX_ATTEMPTS = int(os.environ.get("ANVIL_MAX_ATTEMPTS", "5"))
 RETRY_BACKOFF_SECONDS = 2
+MAX_PACKAGES = 5000  # Python packages a worker may report
+LOGS_KEPT = 5  # log.txt of the last N attempts are kept on a job
 
 
 class QueueError(Exception):
@@ -267,14 +269,30 @@ def authenticate(db: Database, key: str) -> dict[str, Any]:
     return w
 
 
-def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None) -> dict[str, Any] | None:
+def clean_packages(py: Any) -> list[str] | None:
+    """The Python packages (import names) a worker says it has; None = not sent this time."""
+    if not isinstance(py, list):
+        return None
+    return sorted({p for p in py if isinstance(p, str) and PACKAGE_RE.fullmatch(p)})[:MAX_PACKAGES]
+
+
+def worker_tags(tags: list[str], py: list[str]) -> list[str]:
+    """Everything a machine offers: its tags plus py:<name> for every Python package it has."""
+    return sorted(set(tags) | {f"py:{p}" for p in py})
+
+
+def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
+          py: list[str] | None = None) -> dict[str, Any] | None:
     tags = sorted(set(tags if tags is not None else worker.get("tags") or []))
+    # the package list only comes when it changed (it can be long); otherwise use the stored one
+    packages = py if py is not None else worker.get("py") or []
+    offers = worker_tags(tags, packages)
     token = secrets.token_urlsafe(32)
 
     def txn(s):
         t = now()
         cands = db.jobs.find({"status": "READY", "not_before": {"$lte": t},
-                              "requires": {"$not": {"$elemMatch": {"$nin": tags}}}},
+                              "requires": {"$not": {"$elemMatch": {"$nin": offers}}}},
                              session=s).sort("created_at", 1).limit(25)
         for job in cands:
             limit = job.get("concurrency")
@@ -300,7 +318,8 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None) -
 
     job = in_txn(db, txn)
     # the tags a machine claims with are what it really has now (e.g. codex installed later): show those
-    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now(), "tags": tags}})
+    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now(), "tags": tags,
+                                                            **({"py": py} if py is not None else {})}})
     if not job:
         return None
     v = _version(db, job["version_id"])
@@ -370,15 +389,29 @@ def _clean_read_check(rc: Any) -> dict[str, Any] | None:
     return {"ok": bool(rc.get("ok")), "lines": lines, "headings": heads if isinstance(heads, int) else None}
 
 
+def _clean_log(db: Database, log: Any) -> dict[str, Any] | None:
+    """log.txt of a job (what the script or agent printed), already uploaded as a blob by the worker."""
+    if not isinstance(log, dict):
+        return None
+    ref = {"sha256": log.get("sha256"), "size": log.get("size") if isinstance(log.get("size"), int) else 0}
+    _check_items(db, [ref])
+    return {**ref, "truncated": bool(log.get("truncated"))}
+
+
+def _log_entry(job: dict[str, Any], log: dict[str, Any], ok: bool, t: datetime) -> dict[str, Any]:
+    return {"$push": {"logs": {"$each": [{"attempt": job["attempt"], "ok": ok, "at": t, **log}], "$slice": -LOGS_KEPT}}}
+
+
 def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
-             outputs: dict[str, list[dict[str, Any]]], read_check: Any = None) -> dict[str, Any]:
+             outputs: dict[str, list[dict[str, Any]]], read_check: Any = None, log: Any = None) -> dict[str, Any]:
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
     for items in outputs.values():
         for it in items:
             _check_items(db, it.get("items") or [])
     rc = _clean_read_check(read_check)
-    fp = fingerprint({"outputs": outputs, "read_check": rc, "token": sha(token)})
+    lg = _clean_log(db, log)
+    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "token": sha(token)})
 
     def body(s):
         t = now()
@@ -386,6 +419,8 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
                                           {"$set": {"status": "DONE", "finished_at": t, "updated_at": t,
                                                     **({"read_check": rc} if rc else {})}},
                                           return_document=ReturnDocument.AFTER, session=s)
+        if job and lg:
+            db.jobs.update_one({"_id": job_id}, _log_entry(job, lg, True, t), session=s)
         if not job:
             raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว ผลนี้ไม่ถูกบันทึก")
         _release_counter(db, s, job)
@@ -408,9 +443,10 @@ FAIL_KINDS = {"READ_CHECK"}  # failures that are counted on the box (READ_CHECK 
 
 
 def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
-         error: str, retryable: bool = True, kind: str | None = None) -> dict[str, Any]:
+         error: str, retryable: bool = True, kind: str | None = None, log: Any = None) -> dict[str, Any]:
     kind = kind if kind in FAIL_KINDS else None
-    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "token": sha(token)})
+    lg = _clean_log(db, log)
+    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "log": lg, "token": sha(token)})
 
     def body(s):
         t = now()
@@ -425,7 +461,8 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
             **({"$inc": {"read_fails": 1}} if kind == "READ_CHECK" else {}),
             "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500],
                                              **({"kind": kind} if kind else {})}],
-                                  "$slice": -20}}}, session=s)
+                                  "$slice": -20},
+                      **(_log_entry(job, lg, False, t)["$push"] if lg else {})}}, session=s)
         _release_counter(db, s, job)
         if status == "FAILED":
             _after_terminal(db, s, job)
@@ -487,9 +524,11 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
                                   {"$group": {"_id": "$box", "n": {"$sum": "$read_fails"}}}]):
         boxes.setdefault(row["_id"], {})["READ_FAILS"] = row["n"]
     errors = [{"box": j["box"], "label": v["compiled"]["boxes"].get(j["box"], {}).get("label", j["box"]),
-               "status": j["status"], "error": (j.get("error") or "")[:1000]}
+               "status": j["status"], "error": (j.get("error") or "")[:1000],
+               "log": _public_log((j.get("logs") or [None])[-1])}
               for j in db.jobs.find({"run_id": run_id, "status": {"$in": ["FAILED", "DEAD"]}},
-                                    {"box": 1, "status": 1, "error": 1}).limit(5)]
+                                    {"box": 1, "status": 1, "error": 1, "logs": 1}).limit(5)]
+    waiting_for = _waiting_for(db, v["compiled"], [b for b, c in boxes.items() if c.get("READY")])
     sinks = db.packets.count_documents({"run_id": run_id, "sink": True})
     dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
@@ -528,8 +567,58 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         "jobs": totals, "boxes": {b: {"label": v["compiled"]["boxes"].get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
-        "errors": errors,
+        "errors": errors, "waiting_for": waiting_for,
     }
+
+
+def _public_log(e: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not e:
+        return None
+    return {"attempt": e.get("attempt"), "ok": e.get("ok"), "sha256": e["sha256"], "size": e.get("size", 0),
+            "truncated": bool(e.get("truncated")), "at": e["at"].isoformat() if e.get("at") else None}
+
+
+def _online_offers(db: Database, online_seconds: int = 20) -> list[set[str]]:
+    t = now()
+    return [set(worker_tags(w.get("tags") or [], w.get("py") or []))
+            for w in db.workers.find({"last_seen": {"$gte": t - timedelta(seconds=online_seconds)}}, {"tags": 1, "py": 1})]
+
+
+def _waiting_for(db: Database, compiled: dict[str, Any], box_ids: list[str]) -> list[dict[str, Any]]:
+    """Boxes with queued jobs that no machine online right now can take: what is missing
+    (an AI tool, a tag, or a Python package py:<name>), counted against the machine that is closest."""
+    if not box_ids:
+        return []
+    offers = _online_offers(db)
+    out = []
+    for b in box_ids:
+        spec = compiled["boxes"].get(b) or {}
+        need = set(spec.get("requires") or [])
+        if not need or any(need <= o for o in offers):
+            continue
+        missing = min((sorted(need - o) for o in offers), key=len) if offers else sorted(need)
+        out.append({"box": b, "label": spec.get("label", b), "missing": missing, "machines": len(offers)})
+    return out
+
+
+def job_logs(db: Database, run_id: str, per_box: int = 30) -> list[dict[str, Any]]:
+    """log.txt of the jobs in a run (what each script / agent printed), newest first, per box."""
+    run = db.runs.find_one({"_id": run_id})
+    if not run:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    boxes = _version(db, run["version_id"])["compiled"]["boxes"]
+    out = []
+    for bid, b in boxes.items():
+        q = {"run_id": run_id, "box": bid, "logs.0": {"$exists": True}}
+        total = db.jobs.count_documents(q)
+        if not total:
+            continue
+        jobs = []
+        for j in db.jobs.find(q, {"logs": 1, "status": 1, "trace": 1}).sort("updated_at", -1).limit(per_box):
+            jobs.append({"job_id": j["_id"], "trace": j["trace"], "status": j["status"],
+                         "logs": [_public_log(e) for e in reversed(j.get("logs") or [])]})
+        out.append({"box": bid, "label": b["label"], "total": total, "jobs": jobs})
+    return out
 
 
 def read_checks(db: Database, run_id: str) -> list[dict[str, Any]]:
@@ -578,7 +667,8 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
     for w in db.workers.find().sort("last_seen", -1).limit(200):
         seen = w.get("last_seen")
         busy = db.jobs.count_documents({"status": "CLAIMED", "lease.worker": w["_id"]})
-        out.append({"worker_id": w["_id"], "name": w["name"], "tags": w.get("tags", []), "slots": w.get("slots", 1),
+        out.append({"worker_id": w["_id"], "name": w["name"], "tags": w.get("tags", []), "py": w.get("py") or [],
+                    "slots": w.get("slots", 1),
                     "busy": busy, "online": bool(seen and (t - seen).total_seconds() < online_seconds),
                     "last_seen": seen.isoformat() if seen else None})
     return out

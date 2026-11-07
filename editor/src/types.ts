@@ -17,6 +17,9 @@ export type Executor = {
   scripts?: FileRef[];
   /** python: the script that is run */
   main?: string;
+  /** Python packages the scripts import (found from their import lines when they are uploaded);
+   *  only machines that have all of them take the box's jobs */
+  packages?: string[];
   model?: string;
   effort?: "low" | "medium" | "high";
   timeout?: number;

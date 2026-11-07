@@ -22,11 +22,17 @@ export type RunStatus = {
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
   gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
-  errors?: { box: string; label: string; status: string; error: string }[];
+  errors?: { box: string; label: string; status: string; error: string; log?: LogRef | null }[];
+  /** boxes with queued jobs that no machine online can take, and what is missing (py:<name> = a Python package) */
+  waiting_for?: { box: string; label: string; missing: string[]; machines: number }[];
 };
+/** log.txt of one try of a job: what the script or agent printed */
+export type LogRef = { attempt: number; ok: boolean; sha256: string; size: number; truncated: boolean; at: string | null };
+export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown };
-export type WorkerInfo = { worker_id: string; name: string; tags: string[]; slots: number; busy: number; online: boolean; last_seen: string | null };
+/** py = Python packages (import names) the machine has, e.g. PIL */
+export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: string[]; slots: number; busy: number; online: boolean; last_seen: string | null };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null } };
 
 async function sha256(file: Blob): Promise<string> {
@@ -46,6 +52,9 @@ export const api = {
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),
   readChecks: (id: string) => call<ReadCheck[]>("GET", `/api/runs/${id}/read-checks`),
+  runLogs: (id: string) => call<BoxLogs[]>("GET", `/api/runs/${id}/logs`),
+  scriptPackages: (scripts: { name: string; sha256: string }[]) =>
+    call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages", { scripts }),
   readTest: (box: { label: string; executor: unknown; requires: string[] }) =>
     call<{ run_id: string }>("POST", "/api/read-test", { box }),
   text: async (sha256: string) => { const r = await fetch(`/api/blobs/${sha256}`); if (!r.ok) throw new Error(`${r.status}`); return r.text(); },

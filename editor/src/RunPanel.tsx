@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, type ReadCheck, type ResultItem, type RunStatus } from "./api";
+import { api, type BoxLogs, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
+import { sizeText } from "./model";
 
 type Props = { run: RunStatus; portLabel: (key: string) => string; onCancel: () => void; onClose: () => void };
 
@@ -7,13 +8,25 @@ const STATE: Record<RunStatus["state"], string> = {
   running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
 };
 
+/** a requirement as people read it: py:PIL → แพ็กเกจ Python PIL */
+const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
+
 export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const [checks, setChecks] = useState<ReadCheck[]>([]);
+  const [logs, setLogs] = useState<BoxLogs[]>([]);
+  const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null } | null>(null);
   const errors = run.errors ?? [];
+  const waitingFor = run.waiting_for ?? [];
   const open = async () => {
-    const [r, c] = await Promise.all([api.runResults(run.run_id), api.readChecks(run.run_id).catch(() => [])]);
-    setChecks(c); setResults(r);
+    const [r, c, l] = await Promise.all([api.runResults(run.run_id), api.readChecks(run.run_id).catch(() => []),
+      api.runLogs(run.run_id).catch(() => [])]);
+    setChecks(c); setLogs(l); setResults(r);
+  };
+  const showLog = async (title: string, log: LogRef) => {
+    setViewing({ title, log, text: null });
+    try { const text = await api.text(log.sha256); setViewing({ title, log, text }); }
+    catch (e) { setViewing({ title, log, text: `เปิด log ไม่ได้: ${(e as Error).message}` }); }
   };
   const j = run.jobs;
   const total = Object.values(j).reduce((a, n) => a + (n ?? 0), 0);
@@ -35,12 +48,22 @@ export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
         {run.waiting_joins > 0 && <span className="muted" title="กล่องที่ตั้งให้รอครบยังรอของอีกฝั่ง">รอรวม {run.waiting_joins}</span>}
         <span>ผลลัพธ์ <b>{run.results}</b></span>
         <span className="grow" />
-        <button onClick={open} disabled={run.results === 0 && errors.length === 0 &&
+        <button onClick={open} disabled={run.results === 0 && errors.length === 0 && done + bad === 0 &&
           !Object.values(run.boxes).some((b) => b.READ_FAILS)}>ดูผลลัพธ์</button>
         {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
         {(run.state === "running" || run.state === "waiting") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
         <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
       </div>
+      {waitingFor.map((w) => (
+        <div key={w.box} className="run-line waiting-for small">
+          <span className="lv-warning">⏳ {w.label}</span>
+          <span>รอเครื่องที่มี {w.missing.map(need).join(", ")}</span>
+          <span className="muted">
+            {w.machines ? `เครื่องที่ออนไลน์ ${w.machines} เครื่องยังไม่มี` : "ยังไม่มีเครื่องไหนออนไลน์"}
+            {w.missing.some((m) => m.startsWith("py:")) && " · ติดตั้งแพ็กเกจบนเครื่อง Worker แล้วเครื่องรู้เองภายใน 1 นาที"}
+          </span>
+        </div>
+      ))}
 
       {results && (
         <div className="modal-back" onClick={() => setResults(null)}>
@@ -62,9 +85,31 @@ export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
               {errors.map((e, i) => (
                 <div key={i} className="result run-error small">
                   <b className="lv-error">พัง</b> {e.label}
+                  {e.log && <button className="link" onClick={() => showLog(`${e.label} · ครั้งที่ ${e.log!.attempt}`, e.log!)}>ดู log</button>}
                   <pre>{e.error}</pre>
                 </div>
               ))}
+              {logs.length > 0 && (
+                <div className="result logs small">
+                  <b>ข้อความที่สคริปต์ / Agent พิมพ์ (log.txt)</b>
+                  {logs.map((b) => (
+                    <details key={b.box}>
+                      <summary>{b.label} · {b.total} งาน{b.total > b.jobs.length ? ` (แสดงล่าสุด ${b.jobs.length})` : ""}</summary>
+                      {b.jobs.map((jb) => (
+                        <div key={jb.job_id} className="log-row">
+                          <span className="muted">เรื่อง {jb.trace.slice(-6)}</span>
+                          {jb.logs.map((lg) => (
+                            <button key={`${lg.attempt}-${lg.sha256}`} className={`link ${lg.ok ? "" : "lv-error"}`}
+                              onClick={() => showLog(`${b.label} · เรื่อง ${jb.trace.slice(-6)} · ครั้งที่ ${lg.attempt}`, lg)}>
+                              {lg.ok ? "✓" : "✗"} ครั้งที่ {lg.attempt} ({sizeText(lg.size)})
+                            </button>
+                          ))}
+                        </div>
+                      ))}
+                    </details>
+                  ))}
+                </div>
+              )}
               {results.map((r) => (
                 <div key={r.packet} className="result">
                   <div className="muted small">ออกที่ {portLabel(r.port)} · เรื่อง {r.trace.slice(-6)}</div>
@@ -76,6 +121,20 @@ export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
               ))}
             </div>
             <div className="row-btns end"><button onClick={() => setResults(null)}>ปิด</button></div>
+          </div>
+        </div>
+      )}
+
+      {viewing && (
+        <div className="modal-back" onClick={() => setViewing(null)}>
+          <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+            <h3>log.txt · {viewing.title}</h3>
+            {viewing.log.truncated && <div className="muted small">log ยาวมาก เก็บไว้เฉพาะช่วงท้าย</div>}
+            <pre className="log-view">{viewing.text ?? "กำลังเปิด…"}</pre>
+            <div className="row-btns end">
+              <a className="link-btn" href={`/api/blobs/${viewing.log.sha256}`} download="log.txt">ดาวน์โหลด</a>
+              <button onClick={() => setViewing(null)}>ปิด</button>
+            </div>
           </div>
         </div>
       )}

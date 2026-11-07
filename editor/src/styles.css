@@ -249,6 +249,16 @@ textarea.agents-md { font-size: 13px; line-height: 1.5; min-height: 180px; margi
   border-radius: 8px; margin: 0; max-height: 50vh; overflow: auto; }
 .read-checks { background: #fbfaf6; }
 .run-error pre { color: var(--error); }
+.run-error .link { margin-left: 8px; }
+.logs details { margin-top: 4px; }
+.logs summary { cursor: pointer; }
+.log-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; padding: 2px 0 2px 14px; }
+.log-view { max-height: 60vh; overflow: auto; background: #fbfaf6; padding: 8px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+.run-line.waiting-for { gap: 8px; margin-top: 4px; }
+.pkg-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.pkg { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #f1efe9; font-family: ui-monospace, Consolas, monospace; }
+.pkg.ok { background: #e3f3e8; color: var(--ok); }
+.pkg.missing { background: var(--warn-soft); color: var(--warn); }
 .script-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
 .script-row input[type=radio] { width: auto; margin: 0; }
 .script-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
