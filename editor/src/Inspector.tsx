@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, Port } from "./types";
+import PanelScreen from "./panel/PanelScreen";
+import { emptyPanel, emptyValues } from "./panel/model";
+import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
 
 export type GateActions = {
   valveOpen: (gid: string) => boolean;
@@ -23,6 +25,10 @@ type Props = {
   onDeleteEdge: (id: string) => void;
   onDeleteNode: (id: string) => void;
   onUngroup: (id: string) => void;
+  /** change a box's executor from its current state (for saves that finish later, e.g. the control panel) */
+  onExecutor: (id: string, fn: (ex: Executor) => Executor) => void;
+  /** why control panels cannot be changed now (the flow is running), or null */
+  panelLock?: string | null;
 };
 
 function PortList({ title, ports, showRequired, onChange, onRemove }: {
@@ -208,6 +214,67 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(a.href);
 }
 
+/** "แผงควบคุม" (phase 4): make or open the box's control panel. The panel itself opens full screen. */
+function PanelField({ ex, label, setPanel, lock }: {
+  ex: Executor; label: string; setPanel: (p: PanelRef | undefined) => void; lock: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const p = ex.panel;
+  const create = async (doc: PanelDoc, values?: ValuesDoc) => {
+    setBusy("กำลังสร้างแผง…"); setErr("");
+    try {
+      const [controls, vals] = await Promise.all([api.putJson(doc), api.putJson(values ?? emptyValues())]);
+      setPanel({ controls, values: vals, count: doc.controls.length, preset: values?.preset ?? null });
+      setOpen(true);
+    } catch (e) { setErr(`สร้างแผงไม่ได้: ${(e as Error).message}`); }
+    finally { setBusy(""); }
+  };
+  const importFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const doc = JSON.parse(await f.text());
+      if (doc?.schema !== "anvil-panel/1" || !Array.isArray(doc.controls)) { setErr("ไฟล์นี้ไม่ใช่แผงควบคุม (anvil-panel/1)"); return; }
+      if (p && !window.confirm(`แทนแผงเดิม (${p.count} ปุ่ม) ด้วยไฟล์ ${f.name}?`)) return;
+      await create({ schema: "anvil-panel/1", controls: doc.controls });
+    } catch { setErr("อ่านไฟล์ไม่ได้ (ต้องเป็น JSON)"); }
+  };
+  return (
+    <div className="field">
+      <div className="field-head">
+        <span>🎛 แผงควบคุม{p ? ` (${p.count.toLocaleString()} ปุ่ม)` : ""}</span>
+        {p && <a className="link-btn" href={`/api/blobs/${p.controls.sha256}`} download="แผงควบคุม.json" title="ดาวน์โหลดรายการปุ่ม">ดาวน์โหลด</a>}
+      </div>
+      {p ? (
+        <>
+          <div className="row-btns">
+            <button className="primary" onClick={() => setOpen(true)}>เปิดแผงควบคุม</button>
+            <label className="link-btn">นำเข้าไฟล์แผง<input type="file" accept=".json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+            <button className="link danger" onClick={() => { if (window.confirm("เอาแผงควบคุมออกจากกล่องนี้? Agent จะได้ AGENTS.md ต้นฉบับ")) setPanel(undefined); }}>เอาแผงออก</button>
+          </div>
+          <div className="muted small">ปรับปุ่มแล้วได้ AGENTS.md ที่ใช้จริงฉบับใหม่ ต้นฉบับด้านบนไม่ถูกแก้ · ปรับได้เฉพาะตอนผังนี้ไม่ได้รัน</div>
+        </>
+      ) : (
+        <>
+          <div className="muted small">ยังไม่มีแผง · แผงให้ปรับพฤติกรรมของ Agent ด้วยปุ่ม (ปิด/เปิด น้อย/มาก สุ่ม ฯลฯ) โดยไม่ต้องแก้ AGENTS.md เอง
+            · การให้ AI วิเคราะห์สร้างปุ่มให้มาในขั้นที่ 4</div>
+          <div className="row-btns">
+            <button onClick={() => create(emptyPanel())} disabled={!!busy}>สร้างแผงเปล่า</button>
+            <label className="link-btn">นำเข้าไฟล์แผง (.json)<input type="file" accept=".json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
+          </div>
+        </>
+      )}
+      {busy && <div className="muted small">{busy}</div>}
+      {err && <div className="form-error">{err}</div>}
+      {open && p && (
+        <PanelScreen label={label} agentsMd={ex.agents_md ?? ""} panel={p} locked={!!lock} lockReason={lock ?? ""}
+          onSaved={(ref) => setPanel(ref)} onClose={() => setOpen(false)} />
+      )}
+    </div>
+  );
+}
+
 const EXAMPLES_MANY = 10; // same as the server's warning (compile.EXAMPLES_MANY / EXAMPLES_BIG)
 const EXAMPLES_BIG = 10 * 1024 * 1024;
 
@@ -275,7 +342,8 @@ function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Exe
 
 /** "แปะอะไร": what the box has attached, and the files that go with it (phase 3). */
 function AttachPanel({ ex, setEx, box }: {
-  ex: Executor; setEx: (patch: Partial<Executor>) => void; box: { label: string; requires: string[] };
+  ex: Executor; setEx: (patch: Partial<Executor>) => void;
+  box: { label: string; requires: string[]; lock: string | null; setPanel: (p: PanelRef | undefined) => void };
 }) {
   const [busy, setBusy] = useState("");
   const [readTest, setReadTest] = useState(false);
@@ -415,6 +483,8 @@ function AttachPanel({ ex, setEx, box }: {
       )}
 
       {agent && <ExamplesField ex={ex} setEx={setEx} />}
+
+      {agent && <PanelField ex={ex} label={box.label} lock={box.lock} setPanel={box.setPanel} />}
 
       {scripted && (
         <div className="field">
@@ -599,7 +669,9 @@ export default function Inspector(p: Props) {
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
 
-      <AttachPanel ex={ex} setEx={setEx} box={{ label: d.label, requires: d.requires }} />
+      <AttachPanel ex={ex} setEx={setEx} box={{ label: d.label, requires: d.requires, lock: p.panelLock ?? null,
+        // the panel saves a moment after a change: apply it to the box as it is then, not as it was
+        setPanel: (panel) => p.onExecutor(n.id, (cur) => { const { panel: _old, ...rest } = cur; return panel ? { ...rest, panel } : rest; }) }} />
 
       <div className="muted small field">กล่องเริ่มทำงานทันทีที่มีของเข้า ถ้าอยากให้รอ (รอครบ, สะสม, รอเวลา ฯลฯ) ให้วางเกตไว้หน้ากล่อง</div>
 

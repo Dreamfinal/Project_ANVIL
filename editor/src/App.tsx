@@ -19,7 +19,7 @@ import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
   groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, CompileResult, FileRef, Flow, GateData, GroupData } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData } from "./types";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 const LOCAL_KEY = "anvil.draft.v1";
@@ -439,6 +439,13 @@ function Editor() {
     }));
     window.setTimeout(() => updateInternals(id), 0);
   };
+  const onExecutor = useCallback((id: string, fn: (ex: Executor) => Executor) => {
+    setNodes((ns) => ns.map((n) => (n.id === id && n.type === "box" ? { ...n, data: { ...n.data, executor: fn(n.data.executor) } } : n)));
+  }, [setNodes]);
+  // control panels can only be changed while this flow is not running (phase 4, decision 8.1)
+  const panelLock = run && run.name === name && (run.state === "running" || run.state === "waiting")
+    ? "ผังนี้กำลังรันอยู่ ปรับได้เมื่อรอบจบหรือกดยกเลิกรอบ"
+    : schedule?.active ? "ผังนี้เปิดใช้งานตามเวลา (Timer) อยู่ ปิดการทำงานตามเวลาก่อนจึงปรับได้" : null;
   const onRemovePort = (id: string, portId: string) => {
     setEdges((es) => removePortEdges(es, id, portId));
     setNodes((ns) => ns.map((n) => n.id !== id ? n : ({ ...n, data: { ...n.data,
@@ -603,7 +610,8 @@ function Editor() {
                 gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
                 onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
                 onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
-                onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)} />
+                onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
+                onExecutor={onExecutor} panelLock={panelLock} />
             </aside>
           ) : (
             <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงตั้งค่า">

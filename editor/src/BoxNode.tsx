@@ -29,6 +29,10 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           {data.executor.internet && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
             <span className="badge net" title="กล่องนี้อนุญาตให้ออกเน็ต (ค้นเว็บได้)">🌐</span>
           )}
+          {data.executor.panel && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
+            <span className="badge panel-badge" title="กล่องนี้มีแผงควบคุม">🎛 {data.executor.panel.count.toLocaleString()} ปุ่ม
+              {data.executor.panel.preset ? ` · ${data.executor.panel.preset}` : ""}</span>
+          )}
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>

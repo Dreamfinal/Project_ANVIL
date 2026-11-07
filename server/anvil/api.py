@@ -188,6 +188,23 @@ def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- control panels (phase 4)
 
+@app.post("/api/panels/fake", dependencies=[Depends(require_admin)])
+def panel_fake(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """A fake panel of n controls (every type, every place) and the AGENTS.md it fits, stored as blobs:
+    for measuring how fast the panel screen is (phase 4 section 7)."""
+    from .fakepanel import generate
+    from .panel import MAX_CONTROLS
+    from .panelstore import put_blob
+    n = body.get("count")
+    if not isinstance(n, int) or not 1 <= n <= MAX_CONTROLS:
+        raise HTTPException(422, f"จำนวนปุ่มต้องเป็น 1–{MAX_CONTROLS:,}")
+    md, controls, values = generate(n)
+    db = get_db()
+    return {"agents_md": md, "count": n,
+            "controls": put_blob(db, json.dumps(controls, ensure_ascii=False).encode("utf-8")),
+            "values": put_blob(db, json.dumps(values, ensure_ascii=False).encode("utf-8"))}
+
+
 @app.post("/api/panels/build", dependencies=[Depends(require_admin)])
 def panel_build(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Preview "AGENTS.md ที่ใช้จริง": {agents_md, controls: {sha256}, values: {sha256} or values_doc (not saved)}.
@@ -205,7 +222,10 @@ def panel_build(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
                       values_doc=doc if isinstance(doc, dict) else None)
     except PanelError as e:
         raise HTTPException(422, str(e))
-    return {k: b[k] for k in ("text", "marks", "problems", "unsupported", "count", "usable", "chars")} | {
+    # with_text = false: the panel only needs the problems and sizes (the preview pane is closed), not
+    # the whole text, which is about 1 MB for 20,000 controls
+    keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.get("with_text", True) else ())
+    return {k: b[k] for k in keys} | {
         "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"]]}
 
 

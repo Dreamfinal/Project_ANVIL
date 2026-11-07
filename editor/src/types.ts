@@ -10,6 +10,30 @@ export type FileRef = { name: string; sha256: string; size: number };
 /** an example file for an agent; a PDF also carries the text the server read out of it
  *  (words = 0: nothing readable, e.g. a scanned PDF) */
 export type ExampleRef = FileRef & { text?: { sha256: string; size: number; pages: number; words: number } };
+
+// ---- control panel (phase 4, docs/DESIGN-phase4.md 3.1) ----
+export type BlobRef = { sha256: string; size: number };
+export type PanelRef = { controls: BlobRef; values: BlobRef; count: number; preset?: string | null };
+export type ControlType = "switch" | "steps" | "number" | "chance" | "weighted" | "select" | "multi" | "text";
+export type ControlOption = { label: string; text: string; weight?: number };
+export type ControlPlace = { replace?: string; under?: string };
+export type Control = {
+  id: string; type: ControlType | string; name: string; group?: string; help?: string; place?: ControlPlace;
+  default?: unknown;
+  off?: { text: string }; on?: { text: string };
+  options?: ControlOption[];
+  min?: number; max?: number; step?: number; unit?: string; text?: string;
+  hit?: { text: string }; miss?: { text: string };
+};
+export type PanelDoc = { schema: "anvil-panel/1"; controls: Control[] };
+export type PanelPreset = { name: string; values: Record<string, unknown> };
+export type ValuesDoc = { schema: "anvil-panel-values/1"; values: Record<string, unknown>; presets: PanelPreset[]; preset: string | null };
+export type PanelBuild = {
+  /** text and marks are missing when asked without the text (the preview pane is closed) */
+  text?: string; marks?: [number, number][]; problems: Record<string, string>;
+  unsupported: { id: string; name?: string; type?: string }[]; count: number; usable: number; chars: number;
+  random: { control: string; name: string; type: string }[];
+};
 export type Executor = {
   type: ExecutorType;
   /** Work (makes things, the default) or QC (checks what it gets and gives {"score": n}) */
@@ -29,6 +53,8 @@ export type Executor = {
   packages?: string[];
   /** agent / agent-python: md, txt, pdf, jpg, png files placed read-only in ตัวอย่าง/ on every job */
   examples?: ExampleRef[];
+  /** control panel (phase 4): two stored files, the controls and the values + presets */
+  panel?: PanelRef;
   model?: string;
   effort?: "low" | "medium" | "high";
   timeout?: number;

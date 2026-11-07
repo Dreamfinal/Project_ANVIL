@@ -928,6 +928,15 @@ class RuntimeTests(unittest.TestCase):
         unsaved = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls,
                                                                 "values_doc": {"values": {"n": 3}}})
         self.assertIn("หาข่าว 3 ข่าว", unsaved["text"], "a preview of values not saved yet")
+        light = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls,
+                                                              "values_doc": {"values": {"n": 70}}, "with_text": False})
+        self.assertNotIn("text", light, "the panel without its preview pane gets no text")
+        self.assertNotIn("marks", light)
+        self.assertEqual(list(light["problems"].values()), ["ค่าที่ตั้งไว้ใช้ไม่ได้ ใช้ค่าเริ่มต้นแทน"], "70 is out of 1–50")
+        fake = self.admin.json("POST", "/api/panels/fake", {"count": 300})
+        built = self.admin.json("POST", "/api/panels/build", {"agents_md": fake["agents_md"], "controls": fake["controls"],
+                                                              "values": fake["values"], "with_text": False})
+        self.assertEqual((built["count"], built["problems"]), (300, {}), "a fake panel fits its own AGENTS.md")
         f = flow([box("ag", requires=[t], executor=ex)], [])
         self.workers(1, [t], env=self.FAKE)
         run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])

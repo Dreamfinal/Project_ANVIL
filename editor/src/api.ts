@@ -1,4 +1,4 @@
-import type { CompileResult, ExampleRef, FileRef, Flow } from "./types";
+import type { BlobRef, CompileResult, ExampleRef, FileRef, Flow, PanelBuild, ValuesDoc } from "./types";
 
 /** the kinds of example file an agent box takes (same list as the server's compile.EXAMPLE_EXT) */
 export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
@@ -90,6 +90,25 @@ export const api = {
     await call("PUT", `/api/blobs/${digest}`, undefined, file);
     return { name: file.name, sha256: digest, size: file.size };
   },
+  /** a stored JSON file (panel controls / values) by sha256 */
+  json: async <T,>(sha256: string): Promise<T> => {
+    const r = await fetch(`/api/blobs/${sha256}`);
+    if (!r.ok) throw new Error(`${r.status}`);
+    return r.json() as Promise<T>;
+  },
+  /** store a JSON document as a blob; returns its reference */
+  putJson: async (doc: unknown): Promise<BlobRef> => {
+    const blob = new Blob([JSON.stringify(doc)], { type: "application/json" });
+    const digest = await sha256(blob);
+    await call("PUT", `/api/blobs/${digest}`, undefined, blob);
+    return { sha256: digest, size: blob.size };
+  },
+  /** "AGENTS.md ที่ใช้จริง" built on the server from the original + the panel (values not saved yet allowed) */
+  panelBuild: (agents_md: string, controls: BlobRef, values_doc: ValuesDoc, with_text = true) =>
+    call<PanelBuild>("POST", "/api/panels/build", { agents_md, controls, values_doc, with_text }),
+  /** a fake panel for measuring speed (n controls of every type) with the AGENTS.md it fits */
+  panelFake: (count: number) =>
+    call<{ agents_md: string; controls: BlobRef; values: BlobRef; count: number }>("POST", "/api/panels/fake", { count }),
   pdfText: (sha256: string) => call<NonNullable<ExampleRef["text"]>>("POST", "/api/examples/pdf-text", { sha256 }),
   /** an uploaded file as an example: a PDF also gets its text read out on the server */
   toExample: async (ref: FileRef): Promise<ExampleRef> => {
