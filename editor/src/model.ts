@@ -407,8 +407,9 @@ export function tokText(n: number) {
   if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
+/** QC scores are out of 100: shown as whole numbers (an average of 71.67 reads 72) */
 export function scoreText(n: number) {
-  return Number.isInteger(n) ? `${n}` : n.toFixed(1);
+  return `${Math.round(n)}`;
 }
 
 export function sizeText(bytes: number) {

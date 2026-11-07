@@ -26,6 +26,9 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
             <span className={`badge role-${qc ? "qc" : "work"}`} title={qc ? "กล่องตรวจ: ให้คะแนนของที่ได้รับ" : "กล่องทำงาน"}>
               {qc ? "QC" : "Work"}</span>
           )}
+          {data.executor.internet && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
+            <span className="badge net" title="กล่องนี้อนุญาตให้ออกเน็ต (ค้นเว็บได้)">🌐</span>
+          )}
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>

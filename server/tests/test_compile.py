@@ -285,6 +285,14 @@ class RoleTests(unittest.TestCase):
         for ex in ({"type": "agent", "agents_md": "x", "role": "boss"}, {"type": "none", "role": "qc"}):
             self.assertIn("ROLE", codes(compile_flow(flow([box("b", executor=ex)], [])), "error"), ex)
 
+    def test_internet_switch(self):
+        ok = compile_flow(flow([box("b", executor={"type": "agent", "agents_md": "x", "internet": True})], []))
+        self.assertTrue(ok["ok"], ok["issues"])
+        self.assertIn("INTERNET", codes(compile_flow(flow([box("b", executor={"type": "agent", "agents_md": "x",
+                                                                               "internet": "yes"})], [])), "error"))
+        self.assertIn("INTERNET_UNUSED", codes(compile_flow(flow([box("b", executor={"type": "none", "internet": True})], [])),
+                                                "warning"))
+
     def test_reading_the_tokens_an_ai_tool_used(self):
         from anvil.worker import check_qc_scores, claude_tokens, codex_tokens, QcNoScore
         self.assertEqual(codex_tokens("codex\nสวัสดี\ntokens used\n17,925\nสวัสดี\n"), 17925)
@@ -293,10 +301,12 @@ class RoleTests(unittest.TestCase):
         self.assertEqual(claude_tokens('{"result": "x", "usage": {"input_tokens": 10, "output_tokens": 5, '
                                        '"cache_read_input_tokens": 100}}'), 115)
         self.assertIsNone(claude_tokens("not json"))
-        self.assertEqual(check_qc_scores({"o": [{"items": [{"name": "a"}], "data": {"values": {"score": 8}}}]}), [8.0])
+        self.assertEqual(check_qc_scores({"o": [{"items": [{"name": "a"}], "data": {"values": {"score": 82}}}]}), [82.0])
         for bad in ({}, {"o": [{"items": [{"name": "a"}], "data": None}]},
                     {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": True}}}]},
-                    {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": "8"}}}]}):
+                    {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": "8"}}}]},
+                    {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": 101}}}]},
+                    {"o": [{"items": [{"name": "a"}], "data": {"values": {"score": -1}}}]}):
             with self.assertRaises(QcNoScore):
                 check_qc_scores(bad)
 

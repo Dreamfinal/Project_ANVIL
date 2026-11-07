@@ -16,6 +16,12 @@ from pathlib import Path
 
 args = sys.argv[1:]
 work = Path(args[args.index("-C") + 1])
+# like the real Codex: the session id near the start of its output (pictures go to generated_images/<id>/)
+import os
+import uuid
+session = str(uuid.uuid4())
+sys.stdout.write(f"session id: {session}\n")
+sys.stdout.flush()
 prompt = sys.stdin.buffer.read().decode("utf-8")
 ports = json.loads((work / "ports.json").read_text(encoding="utf-8"))
 outs = list(ports["outputs"].values())
@@ -58,14 +64,25 @@ if "EXAMPLES" in prompt:
     pdf_text = sorted((work / "ตัวอย่าง").glob("*.pdf.txt"))
     if pdf_text:
         answer += "pdf-text=" + pdf_text[0].read_text(encoding="utf-8").replace("\n", " ") + "\n"
+if "NET" in prompt:  # report the internet switch as Codex saw it
+    answer += f"search={'--search' in args[:args.index('exec')]} network={'sandbox_workspace_write.network_access=true' in args}\n"
+if "SOURCES" in prompt:  # an internet box listing the links it used
+    (work / "_แหล่งที่มา.md").write_text("https://example.com/ข่าว ใช้ตัวเลขยอดขาย\n", encoding="utf-8")
+if "MAKE_IMAGE" in prompt:  # the image tool keeps the picture in generated_images/<session>/; the agent copies it to out/
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    pic = home / "generated_images" / session / "ig_1.png"
+    pic.parent.mkdir(parents=True, exist_ok=True)
+    pic.write_bytes(b"\x89PNG\r\n\x1a\nfake-picture")
+    (target / "รูป.png").write_bytes(pic.read_bytes())
+    answer += f"picture-made={pic.parent.name}\n"
 if "AGENTS.md เริ่ม" in prompt:
     answer += "---prompt---\n" + prompt
 (target / "answer.md").write_text(answer, encoding="utf-8")
 if "VALUES" in prompt:  # behave like an agent asked to score its output
     (target / "answer.md.values.json").write_text('{"คะแนน": 8}', encoding="utf-8")
-if "QC_SCORE" in prompt:  # a QC box: the score comes from "score=N" in what it got (7 if none)
+if "QC_SCORE" in prompt:  # a QC box: the score comes from "score=N" in what it got (70 if none)
     m = re.search(r"score=(\d+(?:\.\d+)?)", " ".join(seen))
-    (target / "answer.md.values.json").write_text(json.dumps({"score": float(m.group(1)) if m else 7}), encoding="utf-8")
+    (target / "answer.md.values.json").write_text(json.dumps({"score": float(m.group(1)) if m else 70}), encoding="utf-8")
 if "QC_TEXT" in prompt:  # a QC box whose score is not a number
     (target / "answer.md.values.json").write_text('{"score": "ดี"}', encoding="utf-8")
 (work / "_last_message.txt").write_text("done", encoding="utf-8")

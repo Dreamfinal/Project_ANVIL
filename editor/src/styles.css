@@ -113,6 +113,9 @@ select + textarea, select + select { margin-top: 6px; }
 .badge.attach-agent-python { background: linear-gradient(90deg, #fbe9df 50%, #ece7fa 50%); color: #6b3a57; }
 .badge.role-work { background: #e6f0fb; color: #2a5d9a; }
 .badge.role-qc { background: #fdf0d8; color: #8a5a00; font-weight: 600; }
+.badge.net { background: #e3f4ea; padding: 0 4px; }
+label.check { display: flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+label.check input { width: auto; margin: 0; }
 .stats-line { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 8px 6px; font-size: 11px; color: var(--ink, #333); }
 .stats-line .st { white-space: nowrap; }
 .stats-line .lost { color: var(--warn); }

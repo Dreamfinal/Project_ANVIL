@@ -14,6 +14,8 @@ export type Executor = {
   type: ExecutorType;
   /** Work (makes things, the default) or QC (checks what it gets and gives {"score": n}) */
   role?: "work" | "qc";
+  /** "อนุญาตให้ออกเน็ต" (off by default): web search for this box's agent; it writes _แหล่งที่มา.md */
+  internet?: boolean;
   command?: string;
   provider?: "codex" | "claude";
   /** older AI boxes only; new boxes use agents_md */

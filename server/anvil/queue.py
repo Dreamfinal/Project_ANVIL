@@ -428,7 +428,7 @@ def _log_entry(job: dict[str, Any], log: dict[str, Any], ok: bool, t: datetime) 
 
 def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
              outputs: dict[str, list[dict[str, Any]]], read_check: Any = None, log: Any = None,
-             metrics: Any = None) -> dict[str, Any]:
+             metrics: Any = None, sources: Any = None) -> dict[str, Any]:
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
     for items in outputs.values():
@@ -437,14 +437,16 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
     rc = _clean_read_check(read_check)
     lg = _clean_log(db, log)
     mt = _clean_metrics(metrics)
-    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "metrics": mt, "token": sha(token)})
+    src = _clean_log(db, sources)  # _แหล่งที่มา.md of an internet box, uploaded like log.txt
+    fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "metrics": mt, "sources": src, "token": sha(token)})
 
     def body(s):
         t = now()
         job = db.jobs.find_one_and_update(_owned_filter(job_id, worker, token),
                                           {"$set": {"status": "DONE", "finished_at": t, "updated_at": t,
                                                     **({"read_check": rc} if rc else {}),
-                                                    **({"metrics": mt} if mt else {})}},
+                                                    **({"metrics": mt} if mt else {}),
+                                                    **({"sources": {k: src[k] for k in ("sha256", "size")}} if src else {})}},
                                           return_document=ReturnDocument.AFTER, session=s)
         if job and lg:
             db.jobs.update_one({"_id": job_id}, _log_entry(job, lg, True, t), session=s)
@@ -479,11 +481,13 @@ FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails"}
 
 def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
          error: str, retryable: bool = True, kind: str | None = None, log: Any = None,
-         metrics: Any = None) -> dict[str, Any]:
+         metrics: Any = None, sources: Any = None) -> dict[str, Any]:
     kind = kind if kind in FAIL_KINDS else None
     lg = _clean_log(db, log)
     mt = _clean_metrics(metrics)
-    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "log": lg, "metrics": mt, "token": sha(token)})
+    src = _clean_log(db, sources)
+    fp = fingerprint({"error": error, "retryable": retryable, "kind": kind, "log": lg, "metrics": mt, "sources": src,
+                      "token": sha(token)})
     # a failed try still cost time and tokens: kept apart as "lost on failed tries"
     inc: dict[str, Any] = {"wasted.tries": 1} if mt else {}
     if mt and mt["seconds"] is not None:
@@ -502,7 +506,8 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
         status = "READY" if again else "FAILED"
         db.jobs.update_one({"_id": job_id, "lease.token_hash": sha(token)}, {
             "$set": {"status": status, "lease": None, "updated_at": t, "error": error[:4000],
-                     "not_before": t + timedelta(seconds=RETRY_BACKOFF_SECONDS * job["attempt"])},
+                     "not_before": t + timedelta(seconds=RETRY_BACKOFF_SECONDS * job["attempt"]),
+                     **({"sources": {k: src[k] for k in ("sha256", "size")}} if src else {})},
             **({"$inc": inc} if inc else {}),
             "$push": {"history": {"$each": [{"at": t, "worker": worker["_id"], "event": "failed", "error": error[:500],
                                              **({"kind": kind} if kind else {})}],
@@ -712,9 +717,10 @@ def job_logs(db: Database, run_id: str, per_box: int = 30) -> list[dict[str, Any
         if not total:
             continue
         jobs = []
-        for j in db.jobs.find(q, {"logs": 1, "status": 1, "trace": 1}).sort("updated_at", -1).limit(per_box):
+        for j in db.jobs.find(q, {"logs": 1, "status": 1, "trace": 1, "sources": 1}).sort("updated_at", -1).limit(per_box):
             jobs.append({"job_id": j["_id"], "trace": j["trace"], "status": j["status"],
-                         "logs": [_public_log(e) for e in reversed(j.get("logs") or [])]})
+                         "logs": [_public_log(e) for e in reversed(j.get("logs") or [])],
+                         **({"sources": j["sources"]} if j.get("sources") else {})})
         out.append({"box": bid, "label": b["label"], "total": total, "jobs": jobs})
     return out
 
@@ -776,7 +782,9 @@ def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, 
     pkts = list(db.packets.find({"run_id": run_id, "sink": True}).sort("created_at", 1).limit(limit))
     # every piece carries the time and tokens of the job that made it, and its score (golden triangle)
     jobs = {j["_id"]: j for j in db.jobs.find({"_id": {"$in": list({(p.get("origin") or {}).get("job") for p in pkts} - {None})}},
-                                               {"metrics": 1, "score": 1})}
+                                               {"metrics": 1, "score": 1, "sources": 1, "box": 1})}
+    run = db.runs.find_one({"_id": run_id}, {"version_id": 1})
+    boxes = _version(db, run["version_id"])["compiled"]["boxes"] if run else {}
     out = []
     for p in pkts:
         j = jobs.get((p.get("origin") or {}).get("job")) or {}
@@ -785,5 +793,8 @@ def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, 
         score = p.get("score", own if isinstance(own, (int, float)) and not isinstance(own, bool) else None)
         out.append({"packet": p["_id"], "trace": p["trace"], "port": p.get("sink_port"),
                     "items": p.get("items") or [], "data": p.get("data"),
-                    "metrics": j.get("metrics"), "score": score})
+                    "metrics": j.get("metrics"), "score": score,
+                    # internet boxes: the links the agent used (_แหล่งที่มา.md), or None when it wrote none
+                    **({"internet": True, "sources": j.get("sources")}
+                       if ((boxes.get(j.get("box")) or {}).get("executor") or {}).get("internet") else {})})
     return out

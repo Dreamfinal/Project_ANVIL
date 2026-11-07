@@ -374,9 +374,9 @@ function AttachPanel({ ex, setEx, box }: {
             <button className={ex.role === "qc" ? "on" : ""} onClick={() => setEx({ role: "qc" })}>QC · ตรวจ</button>
           </span>
           {ex.role === "qc"
-            ? <div className="muted small">ตรวจของที่ได้รับแล้วให้คะแนน: ทุกไฟล์ผลลัพธ์ต้องมีไฟล์คู่ <code>&lt;ชื่อไฟล์&gt;.values.json</code> ที่มี{" "}
-                <code>{'{"score": 8}'}</code> (ช่วงคะแนนกำหนดเองใน {agent ? "AGENTS.md" : "สคริปต์"}) · ไม่มี score หรือไม่ใช่ตัวเลข = ล้มเหลวแล้วลองใหม่
-                · คะแนนไปติดที่ชิ้นงานที่ตรวจ และนับเข้ากล่องที่ทำชิ้นนั้น · ต่อ IF ถ้า… หลังกล่องนี้ได้ เช่น score ≥ 7</div>
+            ? <div className="muted small">ตรวจของที่ได้รับแล้วให้คะแนน <b>เต็ม 100</b>: ทุกไฟล์ผลลัพธ์ต้องมีไฟล์คู่ <code>&lt;ชื่อไฟล์&gt;.values.json</code> ที่มี{" "}
+                <code>{'{"score": 82}'}</code> (เกณฑ์ให้คะแนนเขียนใน {agent ? "AGENTS.md" : "สคริปต์"}) · ไม่มี score ไม่ใช่ตัวเลข หรือไม่อยู่ในช่วง 0–100
+                = ล้มเหลวแล้วลองใหม่ · คะแนนไปติดที่ชิ้นงานที่ตรวจ และนับเข้ากล่องที่ทำชิ้นนั้น · ต่อ IF ถ้า… หลังกล่องนี้ได้ เช่น score ≥ 70</div>
             : <div className="muted small">สร้างงาน (ค่าเริ่มต้น)</div>}
         </div>
       )}
@@ -502,6 +502,20 @@ function AttachPanel({ ex, setEx, box }: {
             )}
           </div>
           <div className="muted small">กล่องนี้จะไปรันเฉพาะเครื่องที่มี {ex.provider ?? "codex"} ติดตั้งและล็อกอินไว้</div>
+        </div>
+      )}
+
+      {agent && (
+        <div className="field">
+          <label className="check">
+            <input type="checkbox" checked={!!ex.internet} onChange={(e) => setEx({ internet: e.target.checked })} />
+            🌐 อนุญาตให้ออกเน็ต
+          </label>
+          {ex.internet
+            ? <div className="warn-note small">Agent ค้นเว็บและอ่านหน้าเว็บได้ และต้องเขียน <code>_แหล่งที่มา.md</code> บอกทุกลิงก์ที่ใช้ (ดูในหน้าผลลัพธ์)
+                · <b>ความเสี่ยง:</b> หน้าเว็บอาจมีข้อความหลอกให้ Agent ทำอย่างอื่น และ Agent อ่านไฟล์บนเครื่อง Worker ได้ (เขียนไม่ได้)
+                อย่าใส่ข้อมูลลับใน AGENTS.md หรือไฟล์ตัวอย่างของกล่องนี้ · Codex บน Windows: ค้นเว็บได้ แต่คำสั่งในเครื่องยังดาวน์โหลดไฟล์ไม่ได้</div>
+            : <div className="muted small">ปิดอยู่ (ค่าเริ่มต้น): Agent ออกเน็ตไม่ได้ เปิดเฉพาะกล่องที่ต้องใช้ เช่น กล่องหาข่าว</div>}
         </div>
       )}
 

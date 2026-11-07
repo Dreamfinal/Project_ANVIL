@@ -795,7 +795,7 @@ class RuntimeTests(unittest.TestCase):
                  [edge("work", "out", "qc", "in")])
         self.workers(1, [t], slots=3, env=self.FAKE)
         name = "สถิติ-s1"
-        inputs = [{"box": "work", "port": "in", "data": {"text": f"ข่าว score={s}"}} for s in (9, 5, 7)]
+        inputs = [{"box": "work", "port": "in", "data": {"text": f"ข่าว score={s}"}} for s in (90, 55, 70)]
         run = self.start_named(name, f, inputs)
         st = self.wait(run, timeout=90)
         self.assertEqual(st["jobs"], {"DONE": 6}, st)
@@ -807,12 +807,12 @@ class RuntimeTests(unittest.TestCase):
         self.assertGreater(work["seconds"]["min"], 0)
         self.assertLessEqual(work["seconds"]["min"], work["seconds"]["avg"])
         self.assertLessEqual(work["seconds"]["avg"], work["seconds"]["max"])
-        self.assertEqual({k: work["score"][k] for k in ("avg", "min", "max", "n")}, {"avg": 7, "min": 5, "max": 9, "n": 3},
+        self.assertEqual({k: work["score"][k] for k in ("avg", "min", "max", "n")}, {"avg": 71.67, "min": 55, "max": 90, "n": 3},
                          "QC scores count for the Work box that made the pieces")
-        self.assertEqual({k: qc["given"][k] for k in ("avg", "min", "max")}, {"avg": 7, "min": 5, "max": 9})
+        self.assertEqual({k: qc["given"][k] for k in ("avg", "min", "max")}, {"avg": 71.67, "min": 55, "max": 90})
         self.assertNotIn("score", qc, "nothing scored the QC box's own pieces")
         res = self.admin.json("GET", f"/api/runs/{run}/results")
-        self.assertEqual(sorted(r["score"] for r in res), [5, 7, 9], "every result piece carries its score")
+        self.assertEqual(sorted(r["score"] for r in res), [55, 70, 90], "every result piece carries its score")
         self.assertTrue(all(r["metrics"]["tokens"] == 1234 and r["metrics"]["seconds"] > 0 for r in res))
         # a second run: the "สะสมทุกรอบ" view adds both up
         self.wait(self.start_named(name, f, inputs[:1]), timeout=60)
@@ -851,6 +851,57 @@ class RuntimeTests(unittest.TestCase):
         s = st["stats"]["py"]
         self.assertEqual((s["tokens"]["avg"], s["tokens"]["n"]), (0, 1))
         self.assertGreaterEqual(s["seconds"]["min"], 0.5)
+
+    # ---------------------------------------------------------------- phase 3: internet switch, pictures, worker key
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_n1_internet_switch_is_per_box_and_sources_reach_the_results(self):
+        t = "n1"
+        f = flow([box("net", requires=[t], executor={"type": "agent", "provider": "codex", "internet": True,
+                                                    "agents_md": "NET SOURCES หาข่าว"}),
+                  box("lazy", requires=[t], executor={"type": "agent", "provider": "codex", "internet": True, "agents_md": "NET"}),
+                  box("off", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "NET SOURCES"})], [])
+        self.workers(1, [t], slots=3, env=self.FAKE)
+        run = self.start(f, [{"box": b, "port": "in", "data": {"text": "x"}} for b in ("net", "lazy", "off")])
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 3})
+        res = {r["port"].split(":")[0]: r for r in self.admin.json("GET", f"/api/runs/{run}/results")}
+        got = {b: self.body(r["items"][0]) for b, r in res.items()}
+        self.assertIn("search=True network=True", got["net"], "web search and sandbox network for this box")
+        self.assertIn("search=False network=False", got["off"], "off by default")
+        self.assertIn("_แหล่งที่มา.md", got["net"], "the prompt asks for the sources file")
+        self.assertNotIn("กล่องนี้ออกเน็ตได้", got["off"])
+        self.assertIn("ใช้ตัวเลขยอดขาย", self.body(res["net"]["sources"]))
+        self.assertEqual((res["lazy"]["internet"], res["lazy"]["sources"]), (True, None), "no sources file: shown as missing")
+        self.assertNotIn("internet", res["off"], "a box without the switch has no sources to show")
+        logs = {b["box"]: b for b in self.admin.json("GET", f"/api/runs/{run}/logs")}
+        self.assertEqual(logs["net"]["jobs"][0]["sources"]["sha256"], res["net"]["sources"]["sha256"])
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_n2_pictures_flow_on_and_the_image_folder_of_the_job_is_cleaned(self):
+        t = "n2"
+        home = self.tmp / "codex-home-n2"
+        other = home / "generated_images" / "someone-else"
+        other.mkdir(parents=True)
+        (other / "keep.png").write_bytes(b"x")
+        f = flow([box("pic", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "MAKE_IMAGE วาดรูป"})], [])
+        self.workers(1, [t], env={**self.FAKE, "CODEX_HOME": str(home)})
+        run = self.start(f, [{"box": "pic", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        names = sorted(i["name"] for r in self.admin.json("GET", f"/api/runs/{run}/results") for i in r["items"])
+        self.assertEqual(names, ["answer.md", "รูป.png"], "the picture copied to out/ flows on")
+        left = sorted(p.name for p in (home / "generated_images").iterdir())
+        self.assertEqual(left, ["someone-else"], "this job's picture folder is gone, other folders stay")
+        self.assertIn("บันทึกหรือคัดลอกรูปลงโฟลเดอร์ของพอร์ตส่งใน out/", self.body(
+            next(r for r in self.admin.json("GET", f"/api/runs/{run}/results") if r["items"][0]["name"] == "answer.md")["items"][0]))
+
+    @unittest.skipUnless(os.name == "nt", "DPAPI is Windows only")
+    def test_n3_worker_key_is_not_kept_as_plain_text(self):
+        t = "n3"
+        self.workers(1, [t])
+        f = flow([box("a", requires=[t])], [])
+        self.wait(self.start(f, [{"box": "a", "port": "in", "data": {"text": "x"}}]), timeout=30)
+        doc = json.loads((self.tmp / f"{self._testMethodName[:20]}-0.json").read_text(encoding="utf-8"))
+        self.assertIn("key_dpapi", doc)
+        self.assertNotIn("key", doc, "an agent that can read the file still cannot use the key")
 
     # ---------------------------------------------------------------- phase 3: read check
     MD = "# หน้าที่\nสรุปข่าว\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"

@@ -465,6 +465,12 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         issues.add("error", "ROLE", f"กล่อง {label}: ชนิดกล่องต้องเป็น work หรือ qc ({role})", node=nid)
     elif role == "qc" and t not in ("agent", "python", "agent-python"):
         issues.add("error", "ROLE", f"กล่อง {label} เป็นกล่อง QC ได้เฉพาะเมื่อแปะ Agent หรือ Python", node=nid)
+    # "อนุญาตให้ออกเน็ต" (off by default): web search for the agent of this box only
+    internet = ex.get("internet", False)
+    if not isinstance(internet, bool):
+        issues.add("error", "INTERNET", f"กล่อง {label}: สวิตช์ออกเน็ตต้องเป็นเปิดหรือปิด", node=nid)
+    elif internet and t not in ("agent", "agent-python"):
+        issues.add("warning", "INTERNET_UNUSED", f"กล่อง {label} เปิดสวิตช์ออกเน็ต แต่ไม่ได้แปะ Agent (สวิตช์ไม่มีผล)", node=nid)
     if t == "none":
         issues.add("warning", "NOTHING_ATTACHED",
                    f"กล่อง {label} ยังไม่ได้เลือกว่าแปะอะไร (ตอนรันจะส่งของผ่านไปเฉยๆ)", node=nid)

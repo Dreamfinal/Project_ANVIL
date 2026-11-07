@@ -33,7 +33,7 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
   };
   const [checks, setChecks] = useState<ReadCheck[]>([]);
   const [logs, setLogs] = useState<BoxLogs[]>([]);
-  const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null } | null>(null);
+  const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null; file: string } | null>(null);
   const errors = run.errors ?? [];
   const waitingFor = run.waiting_for ?? [];
   const open = async () => {
@@ -41,10 +41,10 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
       api.runLogs(run.run_id).catch(() => [])]);
     setChecks(c); setLogs(l); setResults(r);
   };
-  const showLog = async (title: string, log: LogRef) => {
-    setViewing({ title, log, text: null });
-    try { const text = await api.text(log.sha256); setViewing({ title, log, text }); }
-    catch (e) { setViewing({ title, log, text: `เปิด log ไม่ได้: ${(e as Error).message}` }); }
+  const showLog = async (title: string, log: LogRef, file = "log.txt") => {
+    setViewing({ title, log, text: null, file });
+    try { const text = await api.text(log.sha256); setViewing({ title, log, text, file }); }
+    catch (e) { setViewing({ title, log, text: `เปิดไฟล์ไม่ได้: ${(e as Error).message}`, file }); }
   };
   const j = run.jobs;
   const total = Object.values(j).reduce((a, n) => a + (n ?? 0), 0);
@@ -151,6 +151,10 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
                     {r.metrics?.seconds != null && <> · ⏱ {secText(r.metrics.seconds)}</>}
                     {r.metrics?.tokens != null && r.metrics.tokens > 0 && <> · 🪙 {r.metrics.tokens.toLocaleString()} token</>}
                     {r.score != null && <> · ★ {scoreText(r.score)}</>}
+                    {r.internet && (r.sources
+                      ? <> · <button className="link" onClick={() => showLog(`เรื่อง ${r.trace.slice(-6)}`,
+                          { attempt: 0, ok: true, sha256: r.sources!.sha256, size: r.sources!.size, truncated: false, at: null }, "_แหล่งที่มา.md")}>🌐 แหล่งที่มา</button></>
+                      : <span className="lv-warning"> · 🌐 Agent ไม่ได้เขียนแหล่งที่มา</span>)}
                   </div>
                   {r.data != null && <pre>{JSON.stringify(r.data, null, 1)}</pre>}
                   {r.items.map((it) => {
@@ -179,11 +183,11 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
       {viewing && (
         <div className="modal-back" onClick={() => setViewing(null)}>
           <div className="modal wide" onClick={(e) => e.stopPropagation()}>
-            <h3>log.txt · {viewing.title}</h3>
+            <h3>{viewing.file} · {viewing.title}</h3>
             {viewing.log.truncated && <div className="muted small">log ยาวมาก เก็บไว้เฉพาะช่วงท้าย</div>}
             <pre className="log-view">{viewing.text ?? "กำลังเปิด…"}</pre>
             <div className="row-btns end">
-              <a className="link-btn" href={`/api/blobs/${viewing.log.sha256}`} download="log.txt">ดาวน์โหลด</a>
+              <a className="link-btn" href={`/api/blobs/${viewing.log.sha256}`} download={viewing.file}>ดาวน์โหลด</a>
               <button onClick={() => setViewing(null)}>ปิด</button>
             </div>
           </div>

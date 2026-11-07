@@ -44,7 +44,9 @@ export type LogRef = { attempt: number; ok: boolean; sha256: string; size: numbe
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
-  metrics?: Metrics | null; score?: number | null };
+  metrics?: Metrics | null; score?: number | null;
+  /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
+  internet?: boolean; sources?: { sha256: string; size: number } | null };
 /** py = Python packages (import names) the machine has, e.g. PIL */
 export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: string[]; slots: number; busy: number; online: boolean; last_seen: string | null };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null } };
