@@ -7,6 +7,9 @@ export type Port = { id: string; name: string; required?: boolean };
  * hidden from the menu, old flows still run. */
 export type ExecutorType = "none" | "agent" | "python" | "agent-python" | "passthrough" | "script" | "llm-cli";
 export type FileRef = { name: string; sha256: string; size: number };
+/** an example file for an agent; a PDF also carries the text the server read out of it
+ *  (words = 0: nothing readable, e.g. a scanned PDF) */
+export type ExampleRef = FileRef & { text?: { sha256: string; size: number; pages: number; words: number } };
 export type Executor = {
   type: ExecutorType;
   command?: string;
@@ -20,6 +23,8 @@ export type Executor = {
   /** Python packages the scripts import (found from their import lines when they are uploaded);
    *  only machines that have all of them take the box's jobs */
   packages?: string[];
+  /** agent / agent-python: md, txt, pdf, jpg, png files placed read-only in ตัวอย่าง/ on every job */
+  examples?: ExampleRef[];
   model?: string;
   effort?: "low" | "medium" | "high";
   timeout?: number;

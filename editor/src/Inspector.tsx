@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type WorkerInfo } from "./api";
+import { EXAMPLE_FILE, api, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, Port } from "./types";
@@ -208,6 +208,71 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(a.href);
 }
 
+const EXAMPLES_MANY = 10; // same as the server's warning (compile.EXAMPLES_MANY / EXAMPLES_BIG)
+const EXAMPLES_BIG = 10 * 1024 * 1024;
+
+/** "ไฟล์ตัวอย่าง": md / txt / pdf / jpg / png files the agent gets in ตัวอย่าง/ on every job. */
+function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const list = ex.examples ?? [];
+  const total = list.reduce((a, f) => a + f.size, 0);
+  const codex = (ex.provider ?? "codex") === "codex";
+  const add = async (files: File[]) => {
+    if (!files.length) return;
+    setErr("");
+    const bad = files.filter((f) => !EXAMPLE_FILE.test(f.name));
+    if (bad.length) { setErr(`รับเฉพาะ md, txt, pdf, jpg, png: ${bad.map((f) => f.name).join(", ")}`); return; }
+    setBusy(`กำลังอัปโหลด ${files.length} ไฟล์…`);
+    try {
+      let next = [...list];
+      for (const f of files) {
+        if (/\.pdf$/i.test(f.name)) setBusy(`กำลังอ่านข้อความใน ${f.name}…`);
+        const ref = await api.toExample(await api.upload(f));
+        next = [...next.filter((s) => s.name.toLowerCase() !== ref.name.toLowerCase()), ref];
+      }
+      setEx({ examples: next });
+    } catch (e) {
+      setErr(`อัปโหลดไม่สำเร็จ: ${(e as Error).message} (Server ต้องเปิดอยู่)`);
+    } finally { setBusy(""); }
+  };
+  const remove = (name: string) => setEx({ examples: list.filter((s) => s.name !== name) });
+
+  return (
+    <div className="field">
+      <div className="field-head">
+        <span>ไฟล์ตัวอย่าง ({list.length}{list.length ? ` · รวม ${sizeText(total)}` : ""})</span>
+        <label className="link-btn">+ อัปโหลด
+          <input type="file" accept=".md,.txt,.pdf,.jpg,.jpeg,.png" multiple hidden onChange={(e) => {
+            add([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
+      </div>
+      {list.length === 0 && <div className="muted small">ยังไม่มี · แนบตัวอย่างงานที่ดีให้ Agent ดูเป็นแบบได้ (md, txt, pdf, jpg, png)</div>}
+      {list.map((s) => (
+        <div key={s.name} className="script-row">
+          <span className="script-name" title={s.sha256}>
+            <a href={`/api/blobs/${s.sha256}`} download={s.name}>{s.name}</a>
+          </span>
+          {s.text && (s.text.words
+            ? <span className="badge" title="Server อ่านข้อความใน PDF ออกมาให้แล้ว Agent อ่านจากไฟล์ .txt คู่กัน">{s.text.pages} หน้า · อ่านข้อความแล้ว</span>
+            : <span className="badge warn" title="ไม่มีข้อความที่อ่านออก Agent ต้องเปิดดู PDF เอง">⚠ ไม่มีข้อความ (ภาพสแกน?)</span>)}
+          <span className="muted small">{sizeText(s.size)}</span>
+          <button className="icon-btn" title="เอาไฟล์นี้ออก" onClick={() => remove(s.name)}>✕</button>
+        </div>
+      ))}
+      {busy && <div className="muted small">{busy}</div>}
+      {err && <div className="form-error">{err}</div>}
+      {(list.length > EXAMPLES_MANY || total > EXAMPLES_BIG) && (
+        <div className="warn-note small">ตัวอย่างเยอะ ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา แนะนำ 2–5 ไฟล์แบบสั้น</div>
+      )}
+      <div className="muted small">
+        อยู่ในโฟลเดอร์ <code>ตัวอย่าง/</code> อ่านอย่างเดียว · อ้างใน AGENTS.md ได้ เช่น "ดูรูปแบบจาก <code>ตัวอย่าง/{list[0]?.name ?? "ข่าวดี-01.md"}</code>"
+        · PDF: Server อ่านข้อความออกมาให้ · รูป: {codex ? "แนบไปกับคำสั่งงานของ Codex" : "Claude เปิดดูเอง"}{" "}
+        · กด "ใช้ผลนี้เป็นตัวอย่าง" ในหน้าผลลัพธ์ได้ · แนะนำ 2–5 ไฟล์แบบสั้น
+      </div>
+    </div>
+  );
+}
+
 /** "แปะอะไร": what the box has attached, and the files that go with it (phase 3). */
 function AttachPanel({ ex, setEx, box }: {
   ex: Executor; setEx: (patch: Partial<Executor>) => void; box: { label: string; requires: string[] };
@@ -333,6 +398,8 @@ function AttachPanel({ ex, setEx, box }: {
           {readTest && <ReadTestDialog box={{ label: box.label, executor: ex, requires: box.requires }} onClose={() => setReadTest(false)} />}
         </div>
       )}
+
+      {agent && <ExamplesField ex={ex} setEx={setEx} />}
 
       {scripted && (
         <div className="field">

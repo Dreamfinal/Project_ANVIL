@@ -23,6 +23,13 @@ SCRIPT_TYPES = {"python", "agent-python"}
 AGENTS_MD_LONG = 60_000  # characters; longer files tend to make agents forget the middle
 SCRIPT_NAME_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 PACKAGE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")  # an import name, e.g. PIL (installed as pillow)
+# example files given to an agent (phase 3 step 4), placed read-only in <job>/ตัวอย่าง/
+EXAMPLES_DIR = "ตัวอย่าง"
+EXAMPLE_EXT = {".md", ".txt", ".pdf", ".jpg", ".jpeg", ".png"}
+IMAGE_EXT = {".jpg", ".jpeg", ".png"}
+EXAMPLES_MAX = 50  # files per box
+EXAMPLES_MANY = 10  # more than this: a warning (every file goes to the agent on every job)
+EXAMPLES_BIG = 10 * 1024 * 1024  # bytes in total: a warning above this
 TRIGGERS = {"each", "join"}
 DEFAULT_MAX_HOPS = 10
 
@@ -382,11 +389,69 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def pdf_text_name(name: str) -> str:
+    """The text the server read out of an example PDF sits next to it: ข่าว.pdf → ข่าว.pdf.txt"""
+    return f"{name}.txt"
+
+
 def file_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
-    """Uploaded files a box needs (stored by sha256): scripts for python / agent-python."""
-    if executor.get("type") not in SCRIPT_TYPES:
-        return []
-    return [f for f in executor.get("scripts") or [] if isinstance(f, dict)]
+    """Uploaded files a box needs (stored by sha256): scripts for python / agent-python, example files
+    (and the text read out of example PDFs) for agent / agent-python."""
+    t = executor.get("type")
+    refs = [f for f in executor.get("scripts") or [] if isinstance(f, dict)] if t in SCRIPT_TYPES else []
+    if t in ("agent", "agent-python"):
+        for f in executor.get("examples") or []:
+            if isinstance(f, dict):
+                refs.append(f)
+                if isinstance(f.get("text"), dict):
+                    refs.append({"name": pdf_text_name(str(f.get("name"))), **f["text"]})
+    return refs
+
+
+def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, str], issues: Issues) -> None:
+    examples = ex.get("examples")
+    if examples is None:
+        return
+    if not isinstance(examples, list):
+        issues.add("error", "EXAMPLE_FILE", f"กล่อง {label}: ไฟล์ตัวอย่างต้องเป็นรายการ", node=nid)
+        return
+    if len(examples) > EXAMPLES_MAX:
+        issues.add("error", "EXAMPLES_TOO_MANY", f"กล่อง {label} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ (ได้ไม่เกิน {EXAMPLES_MAX})", node=nid)
+    names: set[str] = set()
+    total = 0
+    for f in examples:
+        name = f.get("name") if isinstance(f, dict) else None
+        digest = f.get("sha256") if isinstance(f, dict) else None
+        ext = ("." + name.rsplit(".", 1)[-1].lower()) if isinstance(name, str) and "." in name else ""
+        # no comma: Codex takes several images as one comma-separated value
+        if not isinstance(name, str) or SCRIPT_NAME_BAD.search(name) or "," in name or name.strip(" .") != name:
+            issues.add("error", "EXAMPLE_NAME", f"กล่อง {label}: ชื่อไฟล์ตัวอย่างไม่ถูกต้อง ห้ามมี / \\ หรือ , ({name})", node=nid)
+            continue
+        if ext not in EXAMPLE_EXT:
+            issues.add("error", "EXAMPLE_TYPE", f"กล่อง {label}: ไฟล์ตัวอย่าง {name} ต้องเป็น md, txt, pdf, jpg หรือ png", node=nid)
+            continue
+        if not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
+            issues.add("error", "EXAMPLE_FILE", f"กล่อง {label}: ไฟล์ตัวอย่าง {name} ไม่มี sha256", node=nid)
+            continue
+        placed = [name]
+        text = f.get("text")
+        if ext == ".pdf" and isinstance(text, dict):
+            if not (isinstance(text.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", text["sha256"])):
+                issues.add("error", "EXAMPLE_FILE", f"กล่อง {label}: ข้อความของ {name} ไม่มี sha256", node=nid)
+                continue
+            placed.append(pdf_text_name(name))
+        if any(p.lower() in names for p in placed):
+            issues.add("error", "EXAMPLE_DUP", f"กล่อง {label} มีไฟล์ตัวอย่างชื่อซ้ำ: {name}", node=nid)
+            continue
+        names.update(p.lower() for p in placed)
+        files[f"{EXAMPLES_DIR}/{name}"] = digest
+        if len(placed) > 1:
+            files[f"{EXAMPLES_DIR}/{placed[1]}"] = text["sha256"]
+        total += int(f.get("size") or 0) if isinstance(f.get("size"), int) else 0
+    if len(examples) > EXAMPLES_MANY or total > EXAMPLES_BIG:
+        issues.add("warning", "EXAMPLES_BIG",
+                   f"กล่อง {label} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ รวม {total / 1024 / 1024:.1f} MB "
+                   "ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา (แนะนำ 2–5 ไฟล์แบบสั้น)", node=nid)
 
 
 def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str], issues: Issues) -> dict[str, str]:
@@ -413,6 +478,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
             if len(text) > AGENTS_MD_LONG:
                 issues.add("warning", "AGENTS_MD_LONG",
                            f"AGENTS.md ของกล่อง {label} ยาว {len(text):,} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง", node=nid)
+        _check_examples(ex, label, nid, files, issues)
     if t in SCRIPT_TYPES:
         scripts = ex.get("scripts")
         if not isinstance(scripts, list) or not scripts:

@@ -19,7 +19,7 @@ import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
   groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Flow, GateData, GroupData } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, CompileResult, FileRef, Flow, GateData, GroupData } from "./types";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 const LOCAL_KEY = "anvil.draft.v1";
@@ -432,6 +432,27 @@ function Editor() {
       inputs: n.data.inputs.filter((p) => p.id !== portId), outputs: n.data.outputs.filter((p) => p.id !== portId) } } as AnvilNode)));
     window.setTimeout(() => updateInternals(id), 0);
   };
+  /** "ใช้ผลนี้เป็นตัวอย่าง" on the results page: the result file becomes an example file of the box
+   *  that made it, in the flow that is open now (save the flow to keep it) */
+  const agentBox = (id: string) => {
+    const n = nodes.find((m) => m.id === id);
+    return n?.type === "box" && (n.data.executor.type === "agent" || n.data.executor.type === "agent-python") ? n : null;
+  };
+  const addAsExample = async (boxId: string, item: FileRef): Promise<string> => {
+    const n = agentBox(boxId);
+    if (!n || n.type !== "box") return "กล่องนี้ไม่ได้แปะ Agent ในผังที่เปิดอยู่";
+    const ref = await api.toExample(item);
+    const list = n.data.executor.examples ?? [];
+    if (list.some((e) => e.sha256 === ref.sha256)) return `มีไฟล์นี้ในตัวอย่างของ ${n.data.label} อยู่แล้ว`;
+    // same name, other content: keep both (ชื่อ-2.md)
+    let name = ref.name;
+    const dot = name.lastIndexOf(".");
+    for (let k = 2; list.some((e) => e.name.toLowerCase() === name.toLowerCase()); k++)
+      name = `${ref.name.slice(0, dot)}-${k}${ref.name.slice(dot)}`;
+    onNodeData(n.id, { executor: { ...n.data.executor, examples: [...list, { ...ref, name }] } });
+    say(`เพิ่ม ${name} เป็นไฟล์ตัวอย่างของ ${n.data.label} แล้ว กดบันทึกผังเพื่อเก็บไว้`);
+    return `✓ เพิ่มเป็นตัวอย่างของ ${n.data.label} แล้ว (${name}) กดบันทึกผัง`;
+  };
   const onEdgeData = (id: string, maxHops: number | null) =>
     setEdges((es) => es.map((e) => (e.id === id ? { ...e, data: { ...e.data, maxHops } } : e)));
 
@@ -579,7 +600,8 @@ function Editor() {
           )}
         </div>
 
-        {run && <RunPanel run={run} portLabel={portLabel} onCancel={cancelRun} onClose={closeRun} />}
+        {run && <RunPanel run={run} portLabel={portLabel} onCancel={cancelRun} onClose={closeRun}
+          useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)} />}
 
         {runOpen && result && (
           <RunDialog entries={result.entries} nodes={nodes} workers={workers} busy={runBusy}

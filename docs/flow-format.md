@@ -52,14 +52,14 @@
 | `type` | ชื่อบนหน้าจอ | ช่องอื่น |
 |---|---|---|
 | `none` | ยังไม่แปะ (ค่าเริ่มต้นของกล่องใหม่) | — · ตอนรันส่งของผ่านไปเฉยๆ ตรวจผังเตือน `NOTHING_ATTACHED` |
-| `agent` | Agent | `agents_md` (ข้อความ `AGENTS.md` ทั้งไฟล์ ต้องมี) · `provider`: `codex` / `claude` · `model` · `effort`: `low` / `medium` / `high` (Codex) · `timeout` วินาที |
+| `agent` | Agent | `agents_md` (ข้อความ `AGENTS.md` ทั้งไฟล์ ต้องมี) · `examples`: `[{name, sha256, size, text?}]` ไฟล์ตัวอย่าง md / txt / pdf / jpg / png ที่อัปโหลดแล้ว (ไม่บังคับ ไม่เกิน 50 ไฟล์ ชื่อห้ามมี `,` `/` `\`) · PDF มี `text: {sha256, size, pages, words}` = ข้อความที่ Server อ่านออกมา (`POST /api/examples/pdf-text`) วางข้างไฟล์เป็น `ตัวอย่าง/<ชื่อ>.pdf.txt` · `provider`: `codex` / `claude` · `model` · `effort`: `low` / `medium` / `high` (Codex) · `timeout` วินาที |
 | `python` | Python | `scripts`: `[{name, sha256, size}]` ไฟล์ `.py` ที่อัปโหลดแล้ว (ต้องมี) · `main`: ชื่อไฟล์หลัก (ต้องอยู่ใน `scripts`) · `packages`: ชื่อแพ็กเกจตอน import ที่สคริปต์ใช้ เช่น `["PIL"]` (หน้าจอหาให้เองจากบรรทัด `import` ตอนอัปโหลด ตอนเผยแพร่กลายเป็น `py:<ชื่อ>` ใน `requires` ของกล่อง) · `timeout` |
 | `agent-python` | Agent + Python | ช่องของ `agent` ทั้งหมด + `scripts` + `packages` (ไม่มี `main` เพราะ Agent เลือกรันเอง) |
 | `passthrough` | ส่งผ่าน (แบบเดิม) | `port`, `delay` · ซ่อนจากหน้าจอ ใช้ในชุดทดสอบ |
 | `script` | คำสั่งแบบข้อความ (แบบเดิม) | `command` · ซ่อนจากหน้าจอ ผังเก่ายังรันได้ |
 | `llm-cli` | AI คำสั่งงาน (แบบเดิม) | `prompt`, `provider`, `model`, `effort` · หน้าจอแปลงเป็น `agent` ให้ตอนเปิด (`prompt` → `agents_md`) Server ยังรันแบบเดิมได้ |
 
-ผังที่คลี่แล้วมีช่อง `files` ต่อกล่อง = `{ชื่อไฟล์: sha256}` ของ `AGENTS.md` และสคริปต์ฉบับที่รอบรันนั้นใช้ · เผยแพร่ผังที่อ้างสคริปต์ที่ยังไม่อยู่บน Server ไม่ได้ (`BLOB_MISSING`)
+ผังที่คลี่แล้วมีช่อง `files` ต่อกล่อง = `{ชื่อไฟล์: sha256}` ของ `AGENTS.md` สคริปต์ และไฟล์ตัวอย่าง (ชื่อขึ้นต้นด้วย `ตัวอย่าง/` รวมข้อความจาก PDF) ฉบับที่รอบรันนั้นใช้ · เผยแพร่ผังที่อ้างสคริปต์หรือไฟล์ตัวอย่างที่ยังไม่อยู่บน Server ไม่ได้ (`BLOB_MISSING`)
 
 ## เกต (`kind: "gate"`)
 

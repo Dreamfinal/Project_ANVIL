@@ -6,6 +6,7 @@ Each test class run uses its own throw-away database.
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -20,8 +21,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SERVER_DIR = HERE.parent
 sys.path.insert(0, str(SERVER_DIR))
+sys.path.insert(0, str(HERE))  # pdf_helper
 
 from anvil.worker import ApiError, Client  # noqa: E402
+from pdf_helper import tiny_pdf  # noqa: E402
 
 MONGO_URI = os.environ.get("ANVIL_MONGO_URI", "mongodb://127.0.0.1:27027/?directConnection=true")
 JOIN = "test-join-token"
@@ -723,6 +726,60 @@ class RuntimeTests(unittest.TestCase):
         names = {w["worker_id"]: w for w in self.admin.json("GET", "/api/workers")["workers"]}
         job = self.db.jobs.find_one({"run_id": run})
         self.assertIn("anvil_pkg_p8", names[job["lease"]["worker"]]["py"], "done by the machine that has it")
+
+    # ---------------------------------------------------------------- phase 3: example files
+    def upload_bytes(self, name, data):
+        p = self.tmp / "up" / uuid.uuid4().hex[:6] / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        return self.admin.put_file(p)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_x1_agent_gets_every_kind_of_example_file_on_every_machine(self):
+        t = "x1"
+        md = self.upload("ข่าวดี-01.md", "# ข่าวตัวอย่าง\nเนื้อข่าวที่ดี\n")
+        txt = self.upload("หัวข้อ.txt", "หัวข้อสั้น กระชับ\n")
+        pdf = self.upload_bytes("คู่มือ.pdf", tiny_pdf("ANVIL example page"))
+        jpg = self.upload_bytes("ภาพ.jpg", b"\xff\xd8\xff\xe0fake-jpeg")
+        png = self.upload_bytes("ปก.png", b"\x89PNG\r\n\x1a\nfake-png")
+        text = self.admin.json("POST", "/api/examples/pdf-text", {"sha256": pdf["sha256"]})
+        self.assertEqual((text["pages"], text["words"] > 0), (1, True), text)
+        self.assertIn("ANVIL example page", self.body(text))
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/examples/pdf-text", {"sha256": jpg["sha256"]})
+        self.assertEqual(e.exception.status, 422, "not a PDF")
+        examples = [md, txt, {**pdf, "text": text}, jpg, png]
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex",
+                                                     "agents_md": "EXAMPLES SLOW ดูแบบจาก ตัวอย่าง/ข่าวดี-01.md",
+                                                     "examples": examples})], [])
+        self.workers(2, [t], slots=1, env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": f"ข่าว {i}"}} for i in range(4)])
+        self.assertEqual(self.wait(run, timeout=120)["jobs"], {"DONE": 4})
+        machines = {j["lease"]["worker"] for j in self.db.jobs.find({"run_id": run})}
+        self.assertEqual(len(machines), 2, "both machines fetched the example files")
+        want = sorted([(r["name"], r["sha256"]) for r in (md, txt, pdf, jpg, png)] + [("คู่มือ.pdf.txt", text["sha256"])])
+        for r in self.admin.json("GET", f"/api/runs/{run}/results"):
+            got = self.body(r["items"][0]).replace("\r\n", "\n")
+            found = sorted((m[0], m[1]) for m in re.findall(r"^example (\S+) sha=(\w+) writable=False$", got, re.M))
+            self.assertEqual(found, want, "every file, the same bytes on every machine, read-only")
+            self.assertIn("images=['ภาพ.jpg', 'ปก.png']", got, "pictures go with the prompt (codex --image)")
+            self.assertIn("pdf-text=" + "===== หน้า 1 ===== ANVIL example page", got, "the PDF's text is next to it")
+            self.assertIn("ตัวอย่าง/คู่มือ.pdf.txt ให้อ่านไฟล์นั้น", got, "the prompt lists the examples")
+            self.assertIn("ห้ามคัดลอกไฟล์ตัวอย่างไปส่งเป็นผลงาน", got)
+        self.assertEqual(sorted(self.db.flow_versions.find_one({"_id": self.db.runs.find_one({"_id": run})["version_id"]})["compiled"]["boxes"]["ag"]["files"]),
+                         ["AGENTS.md"] + sorted(f"ตัวอย่าง/{n}" for n, _ in want), "the run is tied to these versions")
+
+    def test_x2_publish_needs_example_files_to_be_uploaded(self):
+        f = flow([box("ag", executor={"type": "agent", "provider": "codex", "agents_md": "ทำงาน",
+                                      "examples": [{"name": "ก.md", "sha256": "c" * 64, "size": 1}]})], [])
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/flows/t/publish", f)
+        self.assertEqual(e.exception.code, "BLOB_MISSING")
+        good = self.upload_bytes("ข.pdf", tiny_pdf("x"))
+        f["nodes"][0]["executor"]["examples"] = [{**good, "text": {"sha256": "d" * 64, "size": 1, "pages": 1, "words": 1}}]
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/flows/t/publish", f)
+        self.assertEqual(e.exception.code, "BLOB_MISSING", "the PDF's text must be there too")
 
     # ---------------------------------------------------------------- phase 3: read check
     MD = "# หน้าที่\nสรุปข่าว\n## ขั้นตอน\n" + "\n".join(f"ข้อ {i}" for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"

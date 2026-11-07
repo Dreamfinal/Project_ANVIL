@@ -3,6 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))  # pdf_helper
 
 from anvil.compile import compile_flow  # noqa: E402
 
@@ -270,6 +271,55 @@ class AttachedTests(unittest.TestCase):
         for ex in ({"type": "passthrough"}, {"type": "script", "command": "python x.py"},
                    {"type": "llm-cli", "provider": "codex", "prompt": "x"}):
             self.assertTrue(self.one(ex)["ok"], ex)
+
+
+class ExampleTests(unittest.TestCase):
+    """Phase 3 step 4: example files (md, txt, pdf, jpg, png) given to an agent."""
+
+    def one(self, examples, type_="agent"):
+        return compile_flow(flow([box("b", executor={"type": type_, "agents_md": "ทำงาน", "examples": examples,
+                                                     "scripts": [{"name": "x.py", "sha256": SHA}]})], []))
+
+    def test_every_kind_is_versioned_with_the_box(self):
+        T = "b" * 64
+        ex = [{"name": n, "sha256": SHA, "size": 10} for n in ("ข่าว.md", "a.txt", "รูป.JPG", "b.jpeg", "c.png")]
+        ex.append({"name": "คู่มือ.pdf", "sha256": SHA, "size": 10, "text": {"sha256": T, "size": 5, "pages": 1, "words": 2}})
+        for t in ("agent", "agent-python"):
+            r = self.one(ex, t)
+            self.assertTrue(r["ok"], r["issues"])
+            files = r["boxes"]["b"]["files"]
+            self.assertEqual(files["ตัวอย่าง/คู่มือ.pdf.txt"], T, "the PDF's text is versioned too")
+            self.assertEqual(sorted(k for k in files if k.startswith("ตัวอย่าง/")),
+                             sorted([f"ตัวอย่าง/{e['name']}" for e in ex] + ["ตัวอย่าง/คู่มือ.pdf.txt"]))
+        from anvil.compile import file_refs
+        refs = file_refs({"type": "agent", "examples": ex})
+        self.assertEqual([x["sha256"] for x in refs].count(T), 1, "publish checks the PDF text is uploaded")
+        self.assertEqual(file_refs({"type": "python", "examples": ex, "scripts": []}), [], "python boxes have no examples")
+
+    def test_names_and_kinds_are_checked(self):
+        for bad, code in (("../x.md", "EXAMPLE_NAME"), ("a/b.md", "EXAMPLE_NAME"), ("a,b.png", "EXAMPLE_NAME"),
+                          (".md ", "EXAMPLE_NAME"), ("x.docx", "EXAMPLE_TYPE"), ("x", "EXAMPLE_TYPE")):
+            self.assertIn(code, codes(self.one([{"name": bad, "sha256": SHA}]), "error"), bad)
+        self.assertIn("EXAMPLE_FILE", codes(self.one([{"name": "a.md", "sha256": "nope"}]), "error"))
+        self.assertIn("EXAMPLE_DUP", codes(self.one([{"name": "a.md", "sha256": SHA}, {"name": "A.MD", "sha256": SHA}]), "error"))
+        # a PDF's text file name may not clash with another example
+        clash = [{"name": "a.pdf", "sha256": SHA, "text": {"sha256": SHA}}, {"name": "a.pdf.txt", "sha256": SHA}]
+        self.assertIn("EXAMPLE_DUP", codes(self.one(clash), "error"))
+
+    def test_many_or_big_examples_warn(self):
+        self.assertNotIn("EXAMPLES_BIG", codes(self.one([{"name": f"{i}.md", "sha256": SHA, "size": 100} for i in range(5)])))
+        self.assertIn("EXAMPLES_BIG", codes(self.one([{"name": f"{i}.md", "sha256": SHA, "size": 100} for i in range(11)]), "warning"))
+        self.assertIn("EXAMPLES_BIG", codes(self.one([{"name": "big.png", "sha256": SHA, "size": 11 * 1024 * 1024}]), "warning"))
+        self.assertIn("EXAMPLES_TOO_MANY", codes(self.one([{"name": f"{i}.md", "sha256": SHA} for i in range(51)]), "error"))
+
+    def test_pdf_text_is_read_out(self):
+        from anvil.examples import pdf_text
+        from pdf_helper import tiny_pdf
+        r = pdf_text(tiny_pdf("Hello ANVIL"))
+        self.assertEqual((r["pages"], r["words"]), (1, 2))
+        self.assertIn("Hello ANVIL", r["text"])
+        with self.assertRaises(ValueError):
+            pdf_text(b"not a pdf")
 
 
 class PackageTests(unittest.TestCase):

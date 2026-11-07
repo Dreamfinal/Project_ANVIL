@@ -1,8 +1,15 @@
 import { useState } from "react";
-import { api, type BoxLogs, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
+import { EXAMPLE_FILE, api, type BoxLogs, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
 import { sizeText } from "./model";
+import type { FileRef } from "./types";
 
-type Props = { run: RunStatus; portLabel: (key: string) => string; onCancel: () => void; onClose: () => void };
+type Props = {
+  run: RunStatus; portLabel: (key: string) => string; onCancel: () => void; onClose: () => void;
+  /** "ใช้ผลนี้เป็นตัวอย่าง": copy a result file into the example files of the box that made it;
+   *  returns what happened, in words, or null when that box cannot take examples */
+  useAsExample?: (box: string, item: FileRef) => Promise<string>;
+  canTakeExamples?: (box: string) => boolean;
+};
 
 const STATE: Record<RunStatus["state"], string> = {
   running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
@@ -11,8 +18,16 @@ const STATE: Record<RunStatus["state"], string> = {
 /** a requirement as people read it: py:PIL → แพ็กเกจ Python PIL */
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
-export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
+export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExample, canTakeExamples }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
+  const [used, setUsed] = useState<Record<string, string>>({});
+  const asExample = async (key: string, box: string, it: FileRef) => {
+    if (!useAsExample) return;
+    setUsed((u) => ({ ...u, [key]: "กำลังเพิ่ม…" }));
+    let msg: string;
+    try { msg = await useAsExample(box, it); } catch (e) { msg = `เพิ่มไม่สำเร็จ: ${(e as Error).message}`; }
+    setUsed((u) => ({ ...u, [key]: msg }));
+  };
   const [checks, setChecks] = useState<ReadCheck[]>([]);
   const [logs, setLogs] = useState<BoxLogs[]>([]);
   const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null } | null>(null);
@@ -114,9 +129,21 @@ export default function RunPanel({ run, portLabel, onCancel, onClose }: Props) {
                 <div key={r.packet} className="result">
                   <div className="muted small">ออกที่ {portLabel(r.port)} · เรื่อง {r.trace.slice(-6)}</div>
                   {r.data != null && <pre>{JSON.stringify(r.data, null, 1)}</pre>}
-                  {r.items.map((it) => (
-                    <a key={it.sha256} href={`/api/blobs/${it.sha256}`} download={it.name}>{it.name} ({Math.ceil(it.size / 1024)} KB)</a>
-                  ))}
+                  {r.items.map((it) => {
+                    const box = r.port.split(":")[0];
+                    const key = `${r.packet}:${it.sha256}`;
+                    const can = useAsExample && EXAMPLE_FILE.test(it.name) && (canTakeExamples?.(box) ?? true);
+                    return (
+                      <div key={it.sha256}>
+                        <a href={`/api/blobs/${it.sha256}`} download={it.name}>{it.name} ({Math.ceil(it.size / 1024)} KB)</a>
+                        {can && !used[key] && (
+                          <button className="link use-example small" onClick={() => asExample(key, box, it)}
+                            title="คัดลอกไฟล์นี้เป็นไฟล์ตัวอย่างของกล่องที่ทำผลนี้ (ในผังที่เปิดอยู่)">ใช้ผลนี้เป็นตัวอย่าง</button>
+                        )}
+                        {used[key] && <span className="muted small use-example">{used[key]}</span>}
+                      </div>
+                    );
+                  })}
                 </div>
               ))}
             </div>

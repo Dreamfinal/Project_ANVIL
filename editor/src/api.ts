@@ -1,4 +1,9 @@
-import type { CompileResult, Flow } from "./types";
+import type { CompileResult, ExampleRef, FileRef, Flow } from "./types";
+
+/** the kinds of example file an agent box takes (same list as the server's compile.EXAMPLE_EXT) */
+export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
+/** an example's name as stored: no / \ : * ? " < > | and no comma (Codex takes pictures as a comma list) */
+export const exampleName = (n: string) => n.replace(/[,/\\:*?"<>|\x00-\x1f]/g, "_").replace(/^[ .]+|[ .]+$/g, "") || "ตัวอย่าง";
 
 async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
   const res = await fetch(url, {
@@ -72,5 +77,12 @@ export const api = {
     const digest = await sha256(file);
     await call("PUT", `/api/blobs/${digest}`, undefined, file);
     return { name: file.name, sha256: digest, size: file.size };
+  },
+  pdfText: (sha256: string) => call<NonNullable<ExampleRef["text"]>>("POST", "/api/examples/pdf-text", { sha256 }),
+  /** an uploaded file as an example: a PDF also gets its text read out on the server */
+  toExample: async (ref: FileRef): Promise<ExampleRef> => {
+    const ex: ExampleRef = { name: exampleName(ref.name), sha256: ref.sha256, size: ref.size };
+    if (/\.pdf$/i.test(ex.name)) ex.text = await api.pdfText(ref.sha256);
+    return ex;
   },
 };

@@ -348,6 +348,31 @@ def script_packages(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return {"packages": packages, "pip": {p: pip_name(p) for p in packages}}
 
 
+@app.post("/api/examples/pdf-text", dependencies=[Depends(require_admin)])
+def example_pdf_text(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Read the text out of an uploaded example PDF and store it as its own blob, so every agent
+    gets the same words (placed next to the PDF as <name>.pdf.txt). words = 0: a scanned PDF."""
+    import gridfs
+    from .examples import pdf_text
+    digest = str(body.get("sha256") or "")
+    if not SHA_RE.match(digest):
+        raise HTTPException(422, "ต้องระบุ sha256 ของไฟล์ PDF")
+    bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
+    try:
+        data = bucket.open_download_stream_by_name(digest).read()
+    except gridfs.errors.NoFile:
+        raise HTTPException(404, "ยังไม่ได้อัปโหลดไฟล์ PDF นี้")
+    try:
+        r = pdf_text(data)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    raw = r["text"].encode("utf-8")
+    text_sha = hashlib.sha256(raw).hexdigest()
+    if not get_db()["blobs.files"].find_one({"filename": text_sha}, {"_id": 1}):
+        bucket.upload_from_stream(text_sha, raw)
+    return {"sha256": text_sha, "size": len(raw), "pages": r["pages"], "words": r["words"]}
+
+
 @app.post("/api/read-test", dependencies=[Depends(require_admin)])
 def read_test(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """The "ทดสอบอ่าน" button: run one Agent box alone, asking it to summarise its AGENTS.md

@@ -34,6 +34,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .compile import EXAMPLES_DIR, IMAGE_EXT, pdf_text_name  # standard library only, like this file
+
 SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
 LOG_MAX = 2 * 1024 * 1024  # bytes of log.txt sent to the results page (the end of longer logs)
@@ -119,6 +121,30 @@ def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, A
                  (f"มีเกิน {', '.join(extra[:5])}" if extra else "")
         raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: รายชื่อหัวข้อไม่ตรง ({detail or 'ลำดับหรือจำนวนไม่ตรง'})")
     return {"ok": True, "lines": check, "headings": len(want_h)}
+
+
+def examples_block(examples: list[dict[str, Any]], images_attached: bool) -> str:
+    """The prompt part that tells the agent which example files it has (in ตัวอย่าง/, read-only)."""
+    def size(n: int) -> str:
+        return f"{n / 1024 / 1024:.1f} MB" if n >= 1024 * 1024 else f"{max(1, round(n / 1024))} KB"
+    lines = []
+    for e in examples:
+        rel = f"{EXAMPLES_DIR}/{e['name']}"
+        if e.get("text"):
+            note = (f"PDF {e.get('pages') or '?'} หน้า · ข้อความที่อ่านออกมาแล้วอยู่ที่ {EXAMPLES_DIR}/{e['text']} ให้อ่านไฟล์นั้น"
+                    if e.get("words") else
+                    f"PDF {e.get('pages') or '?'} หน้า ไม่มีข้อความที่อ่านออก (อาจเป็นภาพสแกน) เปิดดูไฟล์ PDF เอง")
+        elif e["image"]:
+            note = "รูป แนบมากับคำสั่งงานนี้แล้ว" if images_attached else "รูป เปิดดูไฟล์นี้เอง"
+        else:
+            note = "ข้อความ"
+        lines.append(f"- {rel} ({note} · {size(int(e['size']))})")
+    return (
+        f"\nไฟล์ตัวอย่างของกล่องนี้ (โฟลเดอร์ {EXAMPLES_DIR}/ อ่านอย่างเดียว ห้ามแก้ ห้ามลบ):\n"
+        + "\n".join(lines)
+        + "\nดูไฟล์ตัวอย่างทุกไฟล์ก่อนเริ่มงาน ใช้เป็นแบบของรูปแบบ น้ำเสียง และคุณภาพที่ต้องการ "
+        "ถ้า AGENTS.md อ้างชื่อไฟล์ไหน ให้ทำตามที่ AGENTS.md บอก · ห้ามคัดลอกไฟล์ตัวอย่างไปส่งเป็นผลงาน\n"
+    )
 
 
 def agents_md_block(text: str) -> str:
@@ -374,7 +400,9 @@ class Job:
                               shell=False, timeout=ex.get("timeout") or 1800)
         elif t in ("llm-cli", "agent", "agent-python"):
             tools = self._place_tools(ex) if t == "agent-python" else {}
-            self._run_llm(box, ex, in_dirs, out_dirs, tools)
+            # a read test ("ทดสอบอ่าน") checks AGENTS.md alone: no examples
+            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") else []
+            self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
         return self._collect(out_dirs)
@@ -404,6 +432,33 @@ class Job:
             shutil.copyfile(self._cached(ref), dest)
             os.chmod(dest, stat.S_IREAD)
             placed[name] = dest
+        return placed
+
+    def _place_examples(self, ex: dict[str, Any]) -> list[dict[str, Any]]:
+        """Copy the box's example files into <job>/ตัวอย่าง/ as read-only files (a PDF also gets the
+        text the server read out of it, as <name>.pdf.txt). Returns what was placed, for the prompt."""
+        refs = [r for r in ex.get("examples") or [] if isinstance(r, dict)]
+        if not refs:
+            return []
+        folder = self.dir / EXAMPLES_DIR
+        folder.mkdir(parents=True, exist_ok=True)
+        placed = []
+        for ref in refs:
+            name = str(ref.get("name") or "")
+            if not name or SAFE.search(name) or name.strip(" .") != name:
+                raise RuntimeError(f"ชื่อไฟล์ตัวอย่างไม่ถูกต้อง: {name}")
+            dest = folder / name
+            shutil.copyfile(self._cached(ref), dest)
+            os.chmod(dest, stat.S_IREAD)
+            item = {"name": name, "path": dest, "size": ref.get("size") or dest.stat().st_size,
+                    "image": Path(name).suffix.lower() in IMAGE_EXT}
+            text = ref.get("text")
+            if isinstance(text, dict) and text.get("sha256"):
+                tdest = folder / pdf_text_name(name)
+                shutil.copyfile(self._cached(text), tdest)
+                os.chmod(tdest, stat.S_IREAD)
+                item.update(text=tdest.name, pages=text.get("pages"), words=text.get("words"))
+            placed.append(item)
         return placed
 
     def _passthrough(self, box: dict[str, Any], ex: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
@@ -477,7 +532,7 @@ class Job:
             tail = log_path.read_bytes()[-1500:].decode("utf-8", "replace")
             raise RuntimeError(f"คำสั่งจบด้วยรหัส {p.returncode}: {tail}")
 
-    def _run_llm(self, box, ex, in_dirs, out_dirs, tools: dict[str, Path]) -> None:
+    def _run_llm(self, box, ex, in_dirs, out_dirs, tools: dict[str, Path], examples: list[dict[str, Any]] | None = None) -> None:
         def listing(dirs: dict[str, Path], ports: list[dict[str, Any]]) -> str:
             lines = []
             for p in ports:
@@ -527,6 +582,10 @@ class Job:
                 + f"\nรันสคริปต์ตามที่ AGENTS.md บอก ด้วยคำสั่ง \"{py}\" -X utf8 {TOOLS_DIR}/<ชื่อไฟล์> <ค่าที่ต้องส่ง> "
                 "จากโฟลเดอร์งานนี้ แล้วตรวจผลที่สคริปต์ทำให้ถูกต้องก่อนส่งงาน ถ้าสคริปต์ล้มเหลวให้อ่านข้อความผิดพลาดแล้วแก้ค่าที่ส่ง\n"
             )
+        examples = examples or []
+        images = [e["path"] for e in examples if e["image"]] if provider != "claude" else []
+        if examples:
+            task += examples_block(examples, images_attached=bool(images))
         guide = (
             f"คุณคือกล่อง \"{box['label']}\" ในสายงานอัตโนมัติ ANVIL ทำงานในโฟลเดอร์ปัจจุบันเท่านั้น\n\n"
             f"ของที่ได้รับ (อ่านอย่างเดียว):\n{listing(in_dirs, box['inputs'])}\n\n"
@@ -557,7 +616,10 @@ class Job:
                 cmd += ["--allowedTools", "Bash(python:*)"]
             self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
         else:
-            cmd = [exe, "exec", "--skip-git-repo-check", "--ephemeral", "--color", "never",
+            # example pictures go with the prompt itself (--image takes several values, so it comes
+            # before another option, never right before the "-" that means "prompt from stdin")
+            cmd = [exe, "exec", *[a for p in images for a in ("--image", str(p))],
+                   "--skip-git-repo-check", "--ephemeral", "--color", "never",
                    "-s", "workspace-write", "-C", str(self.dir), "-o", str(self.dir / "_last_message.txt")]
             if ex.get("model"):
                 cmd += ["-m", ex["model"]]

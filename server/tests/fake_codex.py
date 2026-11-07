@@ -44,6 +44,20 @@ if "RUN_TOOL" in prompt:
         r = subprocess.run([py, "-X", "utf8", str(tool.relative_to(work))], cwd=work,
                            capture_output=True, text=True, encoding="utf-8")
         answer += f"tool {tool.name} exit={r.returncode} said={r.stdout.strip()}\n"
+if "EXAMPLES" in prompt:
+    # report the example files it was given (sha256, read-only or not) and the pictures sent with --image
+    import hashlib
+    import os
+    import time
+    if "SLOW" in prompt:
+        time.sleep(1)  # long enough that the second machine picks up work too
+    for p in sorted((work / "ตัวอย่าง").glob("*")):
+        answer += f"example {p.name} sha={hashlib.sha256(p.read_bytes()).hexdigest()} writable={os.access(p, os.W_OK)}\n"
+    images = [Path(args[i + 1]).name for i, a in enumerate(args) if a in ("--image", "-i")]
+    answer += f"images={images}\n"
+    pdf_text = sorted((work / "ตัวอย่าง").glob("*.pdf.txt"))
+    if pdf_text:
+        answer += "pdf-text=" + pdf_text[0].read_text(encoding="utf-8").replace("\n", " ") + "\n"
 if "AGENTS.md เริ่ม" in prompt:
     answer += "---prompt---\n" + prompt
 (target / "answer.md").write_text(answer, encoding="utf-8")
