@@ -319,6 +319,13 @@ def agents_delete(aid: str) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- control panels (phase 4)
 
+@app.get("/api/ai-models", dependencies=[Depends(require_admin)])
+def ai_models() -> dict[str, Any]:
+    """The models (and thinking levels) the Codex of this PC offers, for "ให้ AI วิเคราะห์" to pick from."""
+    from .aimodels import codex_models
+    return codex_models()
+
+
 @app.post("/api/panels/analyze", dependencies=[Depends(require_admin)])
 def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """"ให้ AI วิเคราะห์": the AGENTS.md is cut into parts by heading and every part becomes its own job (spread over
@@ -332,8 +339,15 @@ def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     existing = [{"id": str(c.get("id")), "name": str(c.get("name") or ""), "type": str(c.get("type") or "")}
                 for c in (body.get("existing") or [])[:2000] if isinstance(c, dict)]
     parts = split_parts(ex["agents_md"])
+    # the model and effort the person picked in the dialog (empty = the machine's own default); without a pick,
+    # the box's own settings
+    from .aimodels import bad_choice
+    model = body["model"] if "model" in body else ex.get("model")
+    effort = body["effort"] if "effort" in body else ex.get("effort")
+    if why := bad_choice(model, effort):
+        raise HTTPException(422, why)
     executor = {"type": "agent", "agents_md": ex["agents_md"], "provider": ex.get("provider") or "codex",
-                **({"model": ex["model"]} if ex.get("model") else {}), **({"effort": ex["effort"]} if ex.get("effort") else {}),
+                **({"model": model} if model else {}), **({"effort": effort} if effort else {}),
                 "timeout": ex.get("timeout") or 1800, "panel_analyze": {"level": level, "existing": existing}}
     node = {"id": "วิเคราะห์", "kind": "box", "parent": None, "label": str(box.get("label") or "วิเคราะห์แผง"),
             "x": 0, "y": 0, "inputs": [{"id": "in", "name": "ส่วน"}], "outputs": [{"id": "out", "name": "แผง"}],

@@ -347,5 +347,36 @@ class SpeedTests(unittest.TestCase):
         self.assertLess(took, 1.5, f"{took:.2f}s (measured 0.29s on this machine)")
 
 
+class AiModelTests(unittest.TestCase):
+    """"ให้ AI วิเคราะห์" asks which model and how hard to think (owner's request 8 Nov 2026)."""
+
+    def test_models_come_from_the_codex_list_of_this_pc(self):
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from anvil.aimodels import bad_choice, codex_models
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            self.assertEqual(codex_models(home), {"models": [], "default_model": None, "default_effort": None})
+            (home / "models_cache.json").write_text(json.dumps({"models": [
+                {"slug": "gpt-x-luna", "display_name": "X-Luna", "visibility": "list", "priority": 3,
+                 "default_reasoning_level": "medium", "supported_reasoning_levels": [{"effort": "low"}, {"effort": "high"}]},
+                {"slug": "hidden", "visibility": "hide", "priority": 1},
+                {"slug": "gpt-x-sol", "display_name": "X-Sol", "visibility": "list", "priority": 2,
+                 "supported_reasoning_levels": [{"effort": "ultra"}, {"effort": "weird"}]},
+            ]}), encoding="utf-8")
+            (home / "config.toml").write_text('model = "gpt-x-sol"\nmodel_reasoning_effort = "high"\n[profiles.a]\nmodel = "other"\n',
+                                              encoding="utf-8")
+            m = codex_models(home)
+        self.assertEqual([x["id"] for x in m["models"]], ["gpt-x-sol", "gpt-x-luna"], "listed ones only, Codex's order")
+        self.assertEqual(m["models"][0]["efforts"], ["ultra"], "levels Codex does not know are left out")
+        self.assertEqual((m["default_model"], m["default_effort"]), ("gpt-x-sol", "high"), "top-level keys only")
+        self.assertIsNone(bad_choice("gpt-6-astra", "xhigh"))
+        self.assertIsNone(bad_choice("", None), "empty = the machine's own default")
+        self.assertIsNotNone(bad_choice("gpt 6", None))
+        self.assertIsNotNone(bad_choice(None, 'high"'))
+
+
 if __name__ == "__main__":
     unittest.main()

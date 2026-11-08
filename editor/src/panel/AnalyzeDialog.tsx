@@ -7,6 +7,12 @@ const LEVELS: [string, string][] = [
   ["น้อย", "เฉพาะสิ่งสำคัญที่ปรับบ่อย"], ["กลาง", "ทุกความสามารถและเงื่อนไขหลัก"], ["มาก", "แตกทุกเงื่อนไขย่อยเป็นปุ่ม"],
 ];
 type Result = Awaited<ReturnType<typeof api.panelAnalyzeResult>>;
+type Models = Awaited<ReturnType<typeof api.aiModels>>;
+// thinking levels as Codex names them, with what they mean for the person
+const EFFORT: Record<string, string> = {
+  low: "น้อย", medium: "กลาง", high: "ลึก", xhigh: "ลึกมาก", max: "สูงสุด", ultra: "อัลตรา",
+};
+const PICK_KEY = "anvil.analyze.pick"; // the last model / level picked, offered first next time
 
 /** "ให้ AI วิเคราะห์" (phase 4 step 4): the AI drafts the controls; the person decides what to keep.
  *  Controls that are still there keep their values; new ones get their defaults; ones that disappeared
@@ -16,6 +22,28 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
   onApply: (controls: Control[], removed: string[]) => void; onClose: () => void;
 }) {
   const [level, setLevel] = useState("กลาง");
+  // which AI model and how hard it thinks (owner's request 8 Nov 2026): the job uses exactly this pick
+  const [models, setModels] = useState<Models | null>(null);
+  const [model, setModel] = useState("");
+  const [effort, setEffort] = useState("");
+  useEffect(() => {
+    api.aiModels().then((m) => {
+      if (!alive.current) return;
+      setModels(m);
+      let last: { model?: string; effort?: string } = {};
+      try { last = JSON.parse(localStorage.getItem(PICK_KEY) || "{}"); } catch { /* ignore */ }
+      const ids = m.models.map((x) => x.id);
+      const pick = [last.model, executor.model, m.default_model, ids[0]].find((x) => x && (!ids.length || ids.includes(x))) ?? "";
+      setModel(pick);
+      setEffort(last.effort || executor.effort || m.default_effort || "medium");
+    }).catch(() => setModels({ models: [], default_model: null, default_effort: null }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const modelInfo = models?.models.find((m) => m.id === model);
+  const efforts = modelInfo?.efforts ?? ["low", "medium", "high"];
+  // a model that does not offer the level picked: use its own default
+  useEffect(() => {
+    if (modelInfo && effort && !modelInfo.efforts.includes(effort)) setEffort(modelInfo.default_effort ?? modelInfo.efforts[0]);
+  }, [model]); // eslint-disable-line react-hooks/exhaustive-deps
   // the analysis run of this box is remembered, so closing the page (or a reload) does not throw away
   // the AI work already paid for: opening the dialog again picks the same run up
   const KEY = `anvil.analyze.${label}`;
@@ -49,7 +77,9 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
     setErr("");
     try {
       await ensureLocalWorker(); // the Codex of this PC does it, no need to turn the worker on first
-      const r = await api.panelAnalyze({ label, executor, requires }, level, current.map((c) => ({ id: c.id, name: c.name, type: String(c.type) })));
+      try { localStorage.setItem(PICK_KEY, JSON.stringify({ model, effort })); } catch { /* ignore */ }
+      const r = await api.panelAnalyze({ label, executor, requires }, level, current.map((c) => ({ id: c.id, name: c.name, type: String(c.type) })),
+        model, effort);
       setRunId(r.run_id);
       remember(r.run_id);
       watch(r.run_id);
@@ -101,7 +131,34 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
               </div>
               <div className="muted small">{LEVELS.find(([v]) => v === level)?.[1]}</div>
             </div>
-            <div className="row-btns end"><button onClick={close}>ยกเลิก</button><button className="primary" onClick={start}>เริ่มวิเคราะห์</button></div>
+            <div className="field">
+              <label>โมเดล AI</label>
+              {models && models.models.length > 0 ? (
+                <div className="seg wrap">
+                  {models.models.map((m) => (
+                    <button key={m.id} className={model === m.id ? "on" : ""} title={m.id} onClick={() => setModel(m.id)}>
+                      {m.name}{m.id === models.default_model ? " ·ค่าประจำ" : ""}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <input placeholder={models ? "ชื่อโมเดล เช่น gpt-6-astra (ว่าง = ค่าประจำของ Codex)" : "กำลังโหลดรายชื่อโมเดล…"}
+                  value={model} onChange={(e) => setModel(e.target.value.trim())} />
+              )}
+            </div>
+            <div className="field">
+              <label>ความคิดลึก</label>
+              <div className="seg wrap">
+                {efforts.map((e) => (
+                  <button key={e} className={effort === e ? "on" : ""} title={e} onClick={() => setEffort(e)}>
+                    {EFFORT[e] ?? e} <span className="muted">({e})</span>
+                  </button>
+                ))}
+              </div>
+              <div className="muted small">คิดลึกขึ้น = ผลละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น · ใช้ทั้งตอนวิเคราะห์และตอนตรวจทานทั้งแผง</div>
+            </div>
+            <div className="row-btns end"><button onClick={close}>ยกเลิก</button>
+              <button className="primary" disabled={!models} onClick={start}>เริ่มวิเคราะห์</button></div>
           </>
         )}
         {runId && (

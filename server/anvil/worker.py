@@ -34,6 +34,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from .aimodels import bad_choice  # standard library only, like this file
 from .compile import EXAMPLES_DIR, IMAGE_EXT, pdf_text_name  # standard library only, like this file
 
 SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -872,6 +873,9 @@ class Job:
         if not exe:
             raise RuntimeError(f"เครื่องนี้ไม่มี {provider} CLI")
         timeout = ex.get("timeout") or 1800
+        # the effort goes inside a -c setting: only the known words (a stray quote would change the setting)
+        if why := bad_choice(ex.get("model"), ex.get("effort")):
+            raise RuntimeError(why)
         self.tokens = None  # unknown until the AI tool says
         if provider == "claude":
             # json: the answer plus the tokens used (golden triangle)

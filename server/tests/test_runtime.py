@@ -1047,7 +1047,12 @@ class RuntimeTests(unittest.TestCase):
         self.assertGreaterEqual(len(split_parts(md)), 2, "a long AGENTS.md is analysed in several parts")
         self.workers(2, [t], slots=2, env=self.FAKE)
         r = self.admin.json("POST", "/api/panels/analyze", {"box": {"label": "นักข่าว", "requires": [t],
-                            "executor": {"type": "agent", "provider": "codex", "agents_md": md}}, "level": "มาก"})
+                            "executor": {"type": "agent", "provider": "codex", "agents_md": md, "effort": "low"}},
+                            "level": "มาก", "model": "gpt-test-astra", "effort": "xhigh"})
+        # the model and effort picked in the dialog win over the box's own
+        ver = lambda rid: self.db.flow_versions.find_one({"_id": self.db.runs.find_one({"_id": rid})["version_id"]})  # noqa: E731
+        ex = ver(r["run_id"])["compiled"]["boxes"]["วิเคราะห์"]["executor"]
+        self.assertEqual((ex.get("model"), ex.get("effort")), ("gpt-test-astra", "xhigh"))
         self.wait(r["run_id"], timeout=120)
         # parts done → the whole-panel review step runs as one more job; the result waits for it
         deadline = time.time() + 120
@@ -1072,6 +1077,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(controls[0]["on"]["example"], "งานแบบเข้ม", "the review never touches texts or examples")
         self.assertEqual(self.admin.json("GET", f"/api/panels/analyze/{r['run_id']}")["review"]["run_id"], rv["run_id"],
                          "the review step is started once")
+        rex = ver(rv["run_id"])["compiled"]["boxes"]["ตรวจทาน"]["executor"]
+        self.assertEqual((rex.get("model"), rex.get("effort")), ("gpt-test-astra", "xhigh"), "the review uses the same pick")
         # what the analysis made really builds into the AGENTS.md
         cref = self.put_json("แผง.json", res["panel"])
         b = self.admin.json("POST", "/api/panels/build", {"agents_md": md, "controls": cref,
@@ -1080,6 +1087,10 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("(เข้มขึ้น)", b["text"])
         with self.assertRaises(ApiError):
             self.admin.json("POST", "/api/panels/analyze", {"box": {"executor": {"type": "python"}}})
+        for bad in ({"effort": 'high" x="1'}, {"model": "gpt 6; rm"}):
+            with self.assertRaises(ApiError, msg=f"refused: {bad}"):
+                self.admin.json("POST", "/api/panels/analyze", {"box": {"label": "x", "executor": {
+                    "type": "agent", "provider": "codex", "agents_md": md}}, **bad})
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k6_a_started_run_keeps_the_panel_values_of_its_start(self):

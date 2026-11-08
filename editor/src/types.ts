@@ -62,7 +62,7 @@ export type Executor = {
   /** control panel (phase 4): two stored files, the controls and the values + presets */
   panel?: PanelRef;
   model?: string;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
   timeout?: number;
 };
 

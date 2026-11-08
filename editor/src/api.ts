@@ -170,8 +170,12 @@ export const api = {
   panelBuild: (agents_md: string, controls: BlobRef, values_doc: ValuesDoc, with_text = true) =>
     call<PanelBuild>("POST", "/api/panels/build", { agents_md, controls, values_doc, with_text }),
   /** "ให้ AI วิเคราะห์": the Agent's AGENTS.md cut into parts, one AI job each */
-  panelAnalyze: (box: { label: string; executor: Executor; requires: string[] }, level: string, existing: { id: string; name: string; type: string }[]) =>
-    call<{ run_id: string; parts: { part: number; from: number; to: number }[] }>("POST", "/api/panels/analyze", { box, level, existing }),
+  panelAnalyze: (box: { label: string; executor: Executor; requires: string[] }, level: string, existing: { id: string; name: string; type: string }[],
+                 model: string, effort: string) =>
+    call<{ run_id: string; parts: { part: number; from: number; to: number }[] }>("POST", "/api/panels/analyze", { box, level, existing, model, effort }),
+  /** the models the Codex of this PC offers (owner's request 8 Nov 2026: the analysis asks which one) */
+  aiModels: () => call<{ models: { id: string; name: string; efforts: string[]; default_effort: string | null }[];
+    default_model: string | null; default_effort: string | null }>("GET", "/api/ai-models"),
   panelAnalyzeResult: (runId: string) => call<{ state: string; panel: PanelDoc | null;
     parts: { part: number; status: string; tries: number; wrong: number; error: string | null; controls: number }[];
     /** the whole-panel review after the parts (8 Nov 2026): keeps or removes each control by the owner's rules */

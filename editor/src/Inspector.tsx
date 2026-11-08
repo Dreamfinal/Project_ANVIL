@@ -614,6 +614,9 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
                 <option value="low">คิดน้อย (เร็ว ประหยัด)</option>
                 <option value="medium">คิดปานกลาง</option>
                 <option value="high">คิดลึก</option>
+                <option value="xhigh">คิดลึกมาก (xhigh)</option>
+                <option value="max">คิดสูงสุด (max)</option>
+                <option value="ultra">อัลตรา (ultra · บางโมเดลเท่านั้น)</option>
               </select>
             )}
           </div>
