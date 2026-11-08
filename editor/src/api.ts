@@ -95,6 +95,78 @@ export type PanelHealth = { count: number; score: number; groups: number; max_gr
   samples: Record<"names" | "help" | "examples", { id: string; name: string; why: string }[]> };
 export type ImproveJob = { status: string; tries: number; wrong: number; error: string | null };
 
+/** a project = one folder (server projects.py): this machine's list, and what a folder holds */
+export type ProjectItem = { name: string; path: string; opened_at: string | null; missing: boolean; boxes: number | null;
+  saved_at: string | null; error?: string };
+export type ProjectsList = { root: string; projects: ProjectItem[]; legacy: string[]; local: boolean };
+/** the folder's fingerprint: files ANVIL keeps there (path → last change), to notice other programs' edits */
+export type FolderStamp = { stamp: string; files: Record<string, string> };
+export type ProjectLoad = FolderStamp & { flow: Flow; path: string; warnings: string[]; changed: string[]; synced: number };
+export type ProjectCheck = { name: string; id: string | null; saved_at: string | null; path: string; boxes: number; edges: number;
+  agents: number; panels: { box: string; count: number }[]; presets: number; schedule_active: boolean; clocks: number;
+  missing: string[]; known: string | null; other_machine: boolean; name_ok: boolean;
+  conflict: { path: string; same_id: boolean; missing: boolean; legacy?: boolean } | null };
+export type FsList = { path: string; parent: string | null; is_project: boolean; places: { label: string; path: string }[];
+  dirs: { name: string; path: string; project: { name: string; boxes: number | null } | null }[] };
+export type SaveResult = { saved: string; ok: boolean; stamp?: string; files?: Record<string, string>; path?: string };
+/** a save refused because another program changed the folder since we read it */
+export class ChangedOutside extends Error {
+  constructor(public now: FolderStamp) { super("ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก"); }
+}
+const q = encodeURIComponent;
+
+export const projectsApi = {
+  list: () => call<ProjectsList>("GET", "/api/projects"),
+  create: (name: string, root: string, copy_from?: string) =>
+    call<{ name: string; path: string }>("POST", "/api/projects", { name, root, ...(copy_from ? { copy_from } : {}) }),
+  inspect: (path: string) => call<{ project: ProjectCheck | null; path: string }>("POST", "/api/projects/inspect", { path }),
+  open: (path: string, mode: "open" | "replace" | "new", new_name?: string) =>
+    call<{ name: string; other_machine: boolean }>("POST", "/api/projects/open", { path, mode, new_name }),
+  load: (name: string) => call<ProjectLoad>("GET", `/api/projects/${q(name)}/load`),
+  stamp: (name: string) => call<FolderStamp>("GET", `/api/projects/${q(name)}/stamp`),
+  rename: (name: string, new_name: string, folder: boolean) =>
+    call<FolderStamp & { name: string; path: string }>("POST", `/api/projects/${q(name)}/rename`, { new_name, folder }),
+  reveal: (name: string) => call<{ opened: string }>("POST", `/api/projects/${q(name)}/reveal`),
+  forget: (name: string) => call<{ removed: string }>("DELETE", `/api/projects/${q(name)}`),
+  migrate: () => call<{ moved: { name: string; path: string }[]; failed: { name: string; error: string }[]; root: string }>("POST", "/api/projects/migrate", {}),
+  fs: (path?: string) => call<FsList>("GET", `/api/fs${path ? `?path=${q(path)}` : ""}`),
+  zipUrl: (name: string) => `/api/projects/${q(name)}/zip`,
+  /** a control panel's own autosave, straight into the folder (was = the fingerprint before writing) */
+  savePanel: (name: string, box: string, panel: unknown) =>
+    call<FolderStamp & { was: FolderStamp; written: string[] }>("POST", `/api/projects/${q(name)}/panel`, { box, panel }),
+  /** save into the folder; stamp = what we last read or wrote (refused with ChangedOutside if it moved on) */
+  save: async (name: string, flow: Flow, stamp: string | null, force = false): Promise<SaveResult> => {
+    const res = await fetch(`/api/flows/${q(name)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...(stamp ? { "X-Anvil-Stamp": stamp } : {}), ...(force ? { "X-Anvil-Force": "1" } : {}) },
+      body: JSON.stringify(flow),
+    });
+    if (res.status === 409) {
+      const j = await res.json().catch(() => ({}));
+      if (j.code === "CHANGED_OUTSIDE") throw new ChangedOutside(j.info as FolderStamp);
+      throw new Error(typeof j.detail === "string" ? j.detail : "409");
+    }
+    if (!res.ok) {
+      let msg = `${res.status}`;
+      try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j); } catch { /* keep */ }
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+};
+
+/** a project's name = its folder's name: what Windows allows and the server takes (projects.NAME_RE) */
+export const PROJECT_NAME = /^[0-9A-Za-z฀-๿ _.-]{1,64}$/;
+export function projectNameProblem(v: string, taken: string[]): string | null {
+  const s = v.trim();
+  if (!s) return "ตั้งชื่อก่อน";
+  if (/[\\/:*?"<>|]/.test(s)) return 'ชื่อโฟลเดอร์ใช้ตัวเหล่านี้ไม่ได้: \\ / : * ? " < > |';
+  if (s.length > 64) return "ยาวเกิน 64 ตัวอักษร";
+  if (!PROJECT_NAME.test(s) || s.replace(/^[ .]+|[ .]+$/g, "") !== s || s.includes("..")) return "ใช้ได้เฉพาะตัวอักษรไทย อังกฤษ ตัวเลข ช่องว่าง - _ .";
+  if (taken.some((t) => t.toLowerCase() === s.toLowerCase())) return "มีโปรเจกต์ชื่อนี้ในเครื่องแล้ว";
+  return null;
+}
+
 async function sha256(file: Blob): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");

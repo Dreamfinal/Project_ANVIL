@@ -653,3 +653,45 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .mchip.off { opacity: .45; text-decoration: line-through; }
 .rd-summary { margin-top: 12px; background: #f7fbf8; border: 1px solid #cfe5d7; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.6; }
 .rd-summary.bad { background: var(--error-soft); border-color: #eac0bb; color: var(--error); }
+
+/* โปรเจกต์ = โฟลเดอร์ (8 Nov 2026) */
+.modal.proj-home { width: min(720px, 94vw); max-height: 88vh; }
+.proj-head { display: flex; align-items: center; justify-content: space-between; }
+.proj-new { border: 2px solid #7b3fe4; color: #7b3fe4; font-weight: 700; background: #f7f2ff; }
+.proj-item { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin: 8px 0; cursor: pointer; background: #fff; }
+.proj-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+.proj-item.missing { opacity: .75; }
+.proj-item .ic { font-size: 24px; }
+.proj-item .name { font-weight: 700; font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.proj-item .path-line { word-break: break-all; }
+.proj-item .grow, .row-line .grow { flex: 1; min-width: 0; }
+.tag { font-size: 11px; border-radius: 10px; padding: 1px 8px; background: #ede7fb; color: #7b3fe4; font-weight: 700; }
+.tag.warn { background: var(--warn-soft); color: var(--warn); }
+.proj-banner { background: #f7f2ff; border: 1px solid #d9c8fa; border-radius: 10px; padding: 9px 12px; margin: 12px 0 0; font-size: 13px; }
+.legacy-list { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+.field-label { display: block; font-weight: 700; font-size: 13px; margin: 12px 0 5px; }
+.wide-input { width: 100%; box-sizing: border-box; padding: 6px 9px; font: inherit; }
+.row-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.path-box { font-family: Consolas, "Leelawadee UI", monospace; font-size: 12.5px; background: #faf9f5; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; word-break: break-all; }
+.path-box b { color: #7b3fe4; }
+.fb { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+.fb-side { display: flex; gap: 4px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.fb-side button { font-size: 12px; padding: 2px 9px; }
+.fb-crumbs { background: #faf9f5; padding: 5px 10px; border-bottom: 1px solid var(--line); font-size: 12.5px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.fb-list { max-height: 260px; overflow: auto; }
+.fb-item { padding: 5px 10px; border-bottom: 1px solid #f0eee8; cursor: pointer; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.fb-item:hover { background: var(--accent-soft); }
+.fb-item.sel { background: #dfe9ff; }
+.check-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; font-size: 13px; }
+.check-card h4 { margin: 0 0 5px; font-size: 14px; }
+.check-card div { margin: 3px 0; }
+.check-card.warn { background: #fff8ec; border-color: #ecd3a3; }
+.check-card .opt { display: block; margin: 6px 0; cursor: pointer; }
+.folder-chip { border: 1px solid #d9c8fa; background: #f7f2ff; color: #7b3fe4; border-radius: 14px; padding: 3px 10px; font-size: 12.5px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-chip.old { border-color: #ecd3a3; background: var(--warn-soft); color: var(--warn); }
+.save-state { white-space: nowrap; }
+.warnbar { background: #fff4e0; border-bottom: 1px solid #f0d49a; padding: 6px 12px; font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; position: relative; z-index: 15; }
+.diff-box { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
+.diff-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.diff-cols pre { white-space: pre-wrap; font-size: 12px; background: #fafaf7; border-radius: 6px; padding: 6px 8px; max-height: 320px; overflow: auto; margin: 4px 0 0; }
+.row-line label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: normal; }

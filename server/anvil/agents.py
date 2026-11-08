@@ -105,8 +105,8 @@ def copy(db, aid: str) -> dict[str, Any]:
     return create(db, {"name": f"{a['name']} (สำเนา)"[:80], "category": a.get("category"), "total": 1, "def": a["def"]})
 
 
-def delete(db, aid: str, flow_dir: Path) -> dict[str, Any]:
-    used = uses(flow_dir).get(aid) or {}
+def delete(db, aid: str, flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, Any]:
+    used = uses(flow_dir, projects).get(aid) or {}
     if used:
         where = ", ".join(f"{f} ({n})" for f, n in used.items())
         raise AgentError(409, f"Agent นี้ยังแปะอยู่ในกล่องของผัง {where} เอาออกจากกล่องก่อนจึงลบได้")
@@ -121,19 +121,22 @@ def box_agent(node: dict[str, Any]) -> str | None:
     return ref.get("id") if isinstance(ref, dict) and isinstance(ref.get("id"), str) else None
 
 
-def uses(flow_dir: Path) -> dict[str, dict[str, int]]:
-    """How many boxes of each saved flow hold each Agent: {agent id: {flow name: boxes}}."""
+def uses(flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, dict[str, int]]:
+    """How many boxes of each saved flow hold each Agent: {agent id: {flow name: boxes}}.
+    projects = name → the project's ผัง.anvil.json (a project hides an old-style flow of the same name)."""
+    files = {p.stem: p for p in sorted(flow_dir.glob("*.json"))} if flow_dir.exists() else {}
+    files.update(projects or {})
     out: dict[str, dict[str, int]] = {}
-    for p in sorted(flow_dir.glob("*.json")) if flow_dir.exists() else []:
+    for name, p in files.items():
         try:
-            flow = json.loads(p.read_text(encoding="utf-8"))
+            flow = json.loads(p.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             continue
         for n in flow.get("nodes") or [] if isinstance(flow, dict) else []:
-            aid = box_agent(n) if n.get("kind") == "box" else None
+            aid = box_agent(n) if isinstance(n, dict) and n.get("kind") == "box" else None
             if aid:
                 out.setdefault(aid, {})
-                out[aid][p.stem] = out[aid].get(p.stem, 0) + 1
+                out[aid][name] = out[aid].get(name, 0) + 1
     return out
 
 

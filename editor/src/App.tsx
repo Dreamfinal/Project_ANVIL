@@ -16,7 +16,8 @@ import FlowEdge from "./FlowEdge";
 import MachinesPane from "./MachinesPane";
 import Menu from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
-import { api, type BoxStats, type RunInput, type RunPreset, type RunSettings, type RunStatus, type SavedRun, type WorkersState } from "./api";
+import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type RunSettings, type RunStatus, type SavedRun, type WorkersState } from "./api";
+import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
 import {
@@ -42,16 +43,57 @@ function writeRunId(id: string | null) {
   try { if (id) localStorage.setItem(RUN_KEY, id); else localStorage.removeItem(RUN_KEY); } catch { /* ignore */ }
 }
 
-function loadInitial(): { name: string; flow: Flow } {
+/** the work on the canvas, kept in this browser between visits: project = the project it belongs to,
+ *  dirty = it had changes not saved into the folder yet */
+type Draft = { name: string; flow: Flow; project?: string | null; dirty?: boolean };
+function readDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (raw) {
       const j = JSON.parse(raw);
-      if (j?.flow?.schema === "anvil-flow/1") return { name: j.name || "ไม่มีชื่อ", flow: j.flow };
+      if (j?.flow?.schema === "anvil-flow/1") return { ...j, name: j.name || "ไม่มีชื่อ" };
     }
   } catch { /* storage may be unavailable */ }
-  return { name: "ตัวอย่าง", flow: demoFlow() };
+  return null;
 }
+function loadInitial(): { name: string; flow: Flow } {
+  return readDraft() ?? { name: "ตัวอย่าง", flow: demoFlow() };
+}
+/** the flow as text with keys in order (and without its name), to tell "changed since saved" */
+function stableKey(flow: Flow): string {
+  const { name: _n, ...rest } = flow;
+  return canon(rest);
+}
+function canon(value: unknown): string {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === "object") {
+      const o: Record<string, unknown> = {};
+      for (const k of Object.keys(v as object).sort()) {
+        const x = (v as Record<string, unknown>)[k];
+        if (x !== undefined) o[k] = walk(x);
+      }
+      return o;
+    }
+    return v;
+  };
+  return JSON.stringify(walk(value ?? null));
+}
+/** the work kept in this browser differs from what is saved (a draft from before folders counts for its name) */
+function draftDiffers(n: string, saved: Flow, isProject: boolean): boolean {
+  const d = readDraft();
+  if (!d || d.name !== n) return false;
+  if (isProject ? !(d.project === n || d.project == null) : !!d.project) return false;
+  if (d.project === n && d.dirty === false) return false;
+  return stableKey(toFlow(n, fromFlow(d.flow).nodes, fromFlow(d.flow).edges)) !== stableKey(saved);
+}
+/** the files that differ between two fingerprints, as the user sees them in the folder */
+function changedFiles(a: Record<string, string>, b: Record<string, string>): string[] {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].filter((k) => a[k] !== b[k]).map((k) => k.replace(/^กล่อง\//, "").replace(/\//g, "\\"));
+}
+type Proj = { name: string; path: string; stamp: string; files: Record<string, string> };
+type Screen = null | { k: "home" } | { k: "create"; root?: string; copyFrom?: string } | { k: "open"; start?: string };
 
 function Editor() {
   const initial = useMemo(loadInitial, []);
@@ -66,7 +108,25 @@ function Editor() {
   const [result, setResult] = useState<CompileResult | null>(null);
   const [server, setServer] = useState<"unknown" | "online" | "offline">("unknown");
   const [toast, setToast] = useState<string | null>(null);
-  const [savedList, setSavedList] = useState<{ name: string; updated_at: string }[] | null>(null);
+  // ---- the project (folder) this canvas belongs to; legacy = an old-style flow in data/flows
+  const [proj, setProj] = useState<Proj | null>(null);
+  const projRef = useRef<Proj | null>(null);
+  projRef.current = proj;
+  const [legacy, setLegacy] = useState(false);
+  const [screen, setScreen] = useState<Screen>({ k: "home" });
+  const [unsavedOf] = useState<string | null>(() => { const d = readDraft(); return d?.dirty && d.project ? d.project : null; });
+  const snap = useRef<string | null>(null); // the flow as it is in the folder (stableKey)
+  const snapFlow = useRef<Flow | null>(null); // … and as a flow (a panel's own autosave patches it)
+  const setSnap = (f: Flow) => { snapFlow.current = f; snap.current = stableKey(f); };
+  const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
+  const saving = useRef(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [outside, setOutside] = useState<{ files: string[]; now: FolderStamp | null } | null>(null);
+  const [nameDraft, setNameDraft] = useState(initial.name);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [diff, setDiff] = useState<{ box: string; mine: string; theirs: string }[] | "other" | null>(null);
   const [runOpen, setRunOpen] = useState(false);
   const [runBusy, setRunBusy] = useState(false);
   const [runId, setRunId] = useState<string | null>(readRunId);
@@ -269,12 +329,53 @@ function Editor() {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structureKey]);
+  // "● มีที่ยังไม่บันทึก": the canvas differs from what is in the folder (checked a moment after a change)
   useEffect(() => {
     const t = window.setTimeout(() => {
-      try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ name, flow })); } catch { /* ignore */ }
-    }, 500);
+      if (snap.current === null) return; // nothing opened yet: the work kept from last time stays as it is
+      const d = stableKey(flow) !== snap.current;
+      setDirty(d);
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ name, flow, project: projRef.current?.name ?? null, dirty: d })); } catch { /* ignore */ }
+    }, 400);
     return () => window.clearTimeout(t);
   }, [flow, name]);
+  // a control panel saves itself as you turn it (into the Agent library): into the project's folder too,
+  // so "✓ บันทึกแล้ว" on the panel means the folder has it
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
+  useEffect(() => {
+    if (!projRef.current || !snapFlow.current) return;
+    const t = window.setTimeout(async () => {
+      const p = projRef.current, base = snapFlow.current;
+      if (!p || !base) return;
+      const before = new Map(base.nodes.map((n) => [n.id, n]));
+      for (const n of flowRef.current.nodes) {
+        const s = before.get(n.id);
+        if (n.kind !== "box" || !s || s.kind !== "box" || canon(n.executor?.panel) === canon(s.executor?.panel)) continue;
+        const panel = n.executor?.panel ?? null;
+        saving.current = true;
+        try {
+          const r = await projectsApi.savePanel(p.name, n.id, panel);
+          const cur = snapFlow.current;
+          if (cur) setSnap({ ...cur, nodes: cur.nodes.map((m) => {
+            if (m.id !== n.id || m.kind !== "box" || !m.executor) return m;
+            const { panel: _old, ...rest } = m.executor;
+            return { ...m, executor: panel ? { ...rest, panel } : rest };
+          }) });
+          const now = projRef.current;
+          // nobody else changed the folder meanwhile: this write is ours, the fingerprint moves on
+          if (now && now.name === p.name && r.was.stamp === now.stamp) {
+            const next = { ...now, stamp: r.stamp, files: r.files };
+            projRef.current = next; setProj(next);
+          }
+          setDirty(stableKey(flowRef.current) !== snap.current);
+        } catch (e) { say(`บันทึกแผงของ ${n.label} ลงโฟลเดอร์ไม่ได้: ${(e as Error).message}`); }
+        finally { saving.current = false; }
+      }
+    }, 800);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow]);
 
   // ---------- runs ----------
   const refreshWorkers = useCallback(async () => { try { setWorkers(await api.workers()); } catch { /* server offline */ } }, []);
@@ -358,7 +459,7 @@ function Editor() {
   const startRun = async (ports: PortInput[], settings: RunSettings) => {
     setRunBusy(true);
     try {
-      await api.save(name, flow);
+      await persist();
       const v = await api.publish(name, flow);
       const inputs: RunInput[] = [];
       for (const p of ports) {
@@ -430,7 +531,7 @@ function Editor() {
   const fireClock = async (gid: string) => {
     if (!result?.ok) { say("ผังยังมีจุดผิด แก้ก่อนทดสอบนาฬิกา"); return; }
     try {
-      await api.save(name, flow);
+      await persist();
       const r = await api.fireClock(name, gid, flow);
       writeRunId(r.run_id); setRunId(r.run_id); say("ยิงนาฬิกาแล้ว เริ่มรอบใหม่");
     } catch (e) { say(`ทดสอบนาฬิกาไม่ได้: ${(e as Error).message}`); }
@@ -438,7 +539,7 @@ function Editor() {
   const setSchedule = async (active: boolean) => {
     if (active && !result?.ok) { say("ผังยังมีจุดผิด แก้ก่อนเปิดใช้งานตามเวลา"); return; }
     try {
-      if (active) await api.save(name, flow);
+      if (active) await persist();
       setScheduleState(await api.setSchedule(name, active, active ? flow : undefined));
       say(active ? "เปิดใช้งานตามเวลาแล้ว Server จะเริ่มรอบให้เองตามนาฬิกา" : "หยุดทำงานตามเวลาแล้ว");
     } catch (e) { say(`ตั้งเวลาไม่ได้: ${(e as Error).message}`); }
@@ -668,25 +769,146 @@ function Editor() {
   };
 
   // ---------- files ----------
-  const save = async () => {
-    try { const r = await api.save(name, flow); library.refresh(); say(r.ok ? `บันทึก "${name}" แล้ว` : `บันทึก "${name}" แล้ว (ยังมีจุดผิดที่ต้องแก้)`); }
-    catch (e) { say(`บันทึกไม่สำเร็จ: ${(e as Error).message}`); }
-  };
-  const openList = async () => {
-    try { setSavedList(await api.list()); } catch (e) { say(`เปิดรายการไม่ได้: ${(e as Error).message}`); }
-  };
-  const openFlow = async (n: string) => {
+  /** save: a project into its folder (refused with ChangedOutside when another program changed it since),
+   *  an old-style flow into data/flows */
+  const persist = async (force = false): Promise<boolean> => {
+    const p = projRef.current;
+    saving.current = true;
     try {
-      const f = await api.load(n);
-      const r = fromFlow(f);
-      setName(n); replaceAll(r.nodes, r.edges); setSavedList(null); setLoadSeq((k) => k + 1);
-      if (migrationNote(r)) say(migrationNote(r));
-      window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
+      if (p) {
+        try {
+          const r = await projectsApi.save(name, flow, p.stamp, force);
+          setProj((x) => (x ? { ...x, stamp: r.stamp ?? x.stamp, files: r.files ?? x.files } : x));
+          setOutside(null);
+          setSnap(flow); setDirty(false); setSavedAt(new Date());
+          return r.ok;
+        } catch (e) {
+          if (e instanceof ChangedOutside) setOutside({ files: changedFiles(p.files, e.now.files), now: e.now });
+          throw e;
+        }
+      }
+      const r = await api.save(name, flow);
+      setSnap(flow); setDirty(false); setSavedAt(new Date());
+      return r.ok;
+    } finally { saving.current = false; }
+  };
+  const save = async () => {
+    try {
+      const ok = await persist(); library.refresh();
+      say(ok ? `บันทึก "${name}" แล้ว` : `บันทึก "${name}" แล้ว (ยังมีจุดผิดที่ต้องแก้)`);
+    } catch (e) {
+      say(e instanceof ChangedOutside ? "ยังไม่ได้บันทึก: ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก เลือกที่แถบสีส้มด้านบน" : `บันทึกไม่สำเร็จ: ${(e as Error).message}`);
+    }
+  };
+  const showFlow = (f: Flow, n: string, fit = true) => {
+    const r = fromFlow(f);
+    setName(n); setNameDraft(n); replaceAll(r.nodes, r.edges); setLoadSeq((k) => k + 1);
+    if (migrationNote(r)) say(migrationNote(r));
+    if (fit) window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
+    return r;
+  };
+  const leaveOk = (next: string) =>
+    !dirtyRef.current || next === projRef.current?.name ||
+    window.confirm(`"${name}" ยังมีที่ยังไม่บันทึก เปิด "${next}" เลยไหม? ที่ยังไม่บันทึกจะหายไป`);
+  /** open a project from its folder; reload = the folder changed (keep the view, no questions) */
+  const openProject = async (n: string, opts: { note?: string; reload?: boolean } = {}) => {
+    if (!opts.reload && !leaveOk(n)) return;
+    try {
+      const r = await projectsApi.load(n);
+      const folderFlow = toFlow(n, fromFlow(r.flow).nodes, fromFlow(r.flow).edges);
+      const useDraft = !opts.reload && draftDiffers(n, folderFlow, true) &&
+        window.confirm(`มีงานที่ยังไม่บันทึกของ "${n}" ค้างอยู่จากครั้งก่อน ใช้ต่อไหม?\n\nตกลง = ใช้งานที่ค้างไว้ (ยังไม่บันทึก)\nยกเลิก = เปิดตามที่อยู่ในโฟลเดอร์`);
+      const draft = useDraft ? readDraft() : null;
+      setProj({ name: n, path: r.path, stamp: r.stamp, files: r.files }); projRef.current = { name: n, path: r.path, stamp: r.stamp, files: r.files };
+      setLegacy(false); setOutside(null); setRenaming(null); setSavedAt(null);
+      setSnap(folderFlow);
+      // the boxes take their Agents from the library when shown: it must already have what the folder
+      // just gave it (an AGENTS.md edited with another program)
+      await library.refresh();
+      showFlow(useDraft ? draft!.flow : r.flow, n, !opts.reload);
+      setDirty(useDraft);
+      const notes = [opts.note, r.synced ? `ใช้ Agent ที่แก้ในโฟลเดอร์ ${r.synced} กล่อง (ใหม่กว่าในคลัง)` : "",
+        r.warnings.length ? `⚠ ${r.warnings[0]}${r.warnings.length > 1 ? ` และอีก ${r.warnings.length - 1} เรื่อง` : ""}` : ""].filter(Boolean);
+      if (notes.length) say(notes.join(" · "));
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
+  const openLegacy = async (n: string) => {
+    if (!leaveOk(n)) return;
+    try {
+      const f = await api.load(n);
+      const fileFlow = toFlow(n, fromFlow(f).nodes, fromFlow(f).edges);
+      const useDraft = draftDiffers(n, fileFlow, false) &&
+        window.confirm(`มีงานที่ยังไม่บันทึกของ "${n}" ค้างอยู่ในเบราว์เซอร์นี้ ใช้ต่อไหม?\n\nตกลง = ใช้งานที่ค้างไว้ (ยังไม่บันทึก)\nยกเลิก = เปิดตามที่บันทึกไว้`);
+      const draft = useDraft ? readDraft() : null;
+      setProj(null); projRef.current = null; setLegacy(true); setOutside(null); setSavedAt(null);
+      setSnap(fileFlow);
+      showFlow(draft ? draft.flow : f, n); setDirty(!!draft);
+    } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
+  };
+  const migrateThis = async () => {
+    if (dirtyRef.current) { try { await persist(); } catch (e) { say(`บันทึกก่อนย้ายไม่ได้: ${(e as Error).message}`); return; } }
+    try {
+      const r = await projectsApi.migrate();
+      const mine = r.moved.find((m) => m.name === name);
+      if (mine) { await openProject(name, { note: `ย้ายเข้าโฟลเดอร์แล้ว: ${mine.path}`, reload: true }); }
+      else say(r.failed.find((f) => f.name === name)?.error ?? "ย้ายไม่ได้");
+    } catch (e) { say(`ย้ายไม่ได้: ${(e as Error).message}`); }
+  };
+  // the folder changed by another program: reload by itself when nothing is unsaved, otherwise ask (orange bar)
+  useEffect(() => {
+    if (!proj?.name) return;
+    const pname = proj.name;
+    const t = window.setInterval(async () => {
+      if (document.hidden || saving.current) return;
+      try {
+        const now = await projectsApi.stamp(pname);
+        const p = projRef.current;
+        if (!p || p.name !== pname || saving.current || now.stamp === p.stamp) return;
+        const files = changedFiles(p.files, now.files);
+        if (!dirtyRef.current) openProject(pname, { reload: true, note: `โหลดใหม่แล้ว: ${files.join(", ") || "ผัง"} ถูกแก้จากโปรแกรมอื่น` });
+        else setOutside({ files, now });
+      } catch (e) {
+        if (/หาโฟลเดอร์/.test((e as Error).message)) setOutside({ files: [], now: null });
+      }
+    }, 3000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proj?.name]);
+  const showDiff = async () => {
+    try {
+      const theirs = await api.load(name);
+      const byId = new Map(theirs.nodes.map((n) => [n.id, n]));
+      const out: { box: string; mine: string; theirs: string }[] = [];
+      for (const n of flow.nodes) {
+        const o = byId.get(n.id);
+        const a = n.executor?.agents_md ?? "", b = o?.executor?.agents_md ?? "";
+        if (n.kind === "box" && (a || b) && a !== b) out.push({ box: n.label, mine: a, theirs: b });
+      }
+      setDiff(out.length ? out : "other");
+    } catch (e) { say(`ดูความต่างไม่ได้: ${(e as Error).message}`); }
+  };
+  const doRename = async (folder: boolean) => {
+    const next = renaming?.trim();
+    if (!proj || !next) return;
+    try {
+      const r = await projectsApi.rename(proj.name, next, folder);
+      setProj({ name: r.name, path: r.path, stamp: r.stamp, files: r.files }); projRef.current = { name: r.name, path: r.path, stamp: r.stamp, files: r.files };
+      setName(r.name); setNameDraft(r.name); setRenaming(null);
+      say(folder ? `เปลี่ยนชื่อโปรเจกต์และโฟลเดอร์เป็น "${r.name}" แล้ว` : `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
+    } catch (e) { say(`เปลี่ยนชื่อไม่ได้: ${(e as Error).message}`); }
+  };
+  const commitName = () => {
+    const v = nameDraft.trim();
+    if (!proj) { if (v) setName(v); return; }
+    if (v && v !== proj.name) setRenaming(v); else setNameDraft(proj.name);
+  };
+  const shortPath = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-3).join("\\");
   const loadFlowObject = (f: Flow, n: string) => {
     if (f?.schema !== "anvil-flow/1") { say("ไฟล์นี้ไม่ใช่ผัง ANVIL"); return; }
-    const r = fromFlow(f); setName(n); replaceAll(r.nodes, r.edges); setLoadSeq((k) => k + 1);
+    // into the project that is open (its name stays); without one, the file's name
+    const keep = projRef.current?.name ?? n;
+    const r = fromFlow(f); setName(keep); setNameDraft(keep); replaceAll(r.nodes, r.edges); setLoadSeq((k) => k + 1);
+    say(projRef.current ? `นำเข้าแล้ว กดบันทึกเพื่อเขียนลงโฟลเดอร์ ${projRef.current.name}` : "นำเข้าแล้ว");
     if (migrationNote(r)) say(migrationNote(r));
     window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
   };
@@ -698,10 +920,6 @@ function Editor() {
   };
   const importJson = (file: File) => {
     file.text().then((t) => loadFlowObject(JSON.parse(t), file.name.replace(/\.anvil\.json$|\.json$/i, ""))).catch(() => say("อ่านไฟล์ไม่ได้"));
-  };
-  const newFlow = () => {
-    if (!window.confirm("เริ่มผังใหม่? ผังที่ยังไม่บันทึกจะหายไป")) return;
-    setName("ผังใหม่"); replaceAll([], []); setLoadSeq((k) => k + 1);
   };
 
   const counts = useMemo(() => ({
@@ -725,15 +943,38 @@ function Editor() {
       <div className="app">
         <header className="toolbar">
           <div className="brand">ANVIL</div>
-          <input className="flow-name" value={name} onChange={(e) => setName(e.target.value)} title="ชื่อผัง" />
+          <input className="flow-name" value={nameDraft} title={proj ? "ชื่อโปรเจกต์ (กด Enter เพื่อเปลี่ยน)" : "ชื่อผัง"}
+            onChange={(e) => { setNameDraft(e.target.value); if (!proj) setName(e.target.value); }}
+            onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setNameDraft(name); } }} />
+          {proj ? (
+            <Menu button={(open, toggle) => <button className={`folder-chip${open ? " on" : ""}`} onClick={toggle} title={proj.path}>📁 {shortPath(proj.path)} ▾</button>} items={[
+              { title: proj.path },
+              { label: "📂 เปิดใน File Explorer", onClick: () => projectsApi.reveal(proj.name).catch((e) => say(`เปิดไม่ได้: ${(e as Error).message}`)) },
+              { label: "📋 ก๊อบที่อยู่โฟลเดอร์", onClick: () => navigator.clipboard.writeText(proj.path).then(() => say("ก๊อบที่อยู่แล้ว"), () => say(proj.path)) },
+              "sep",
+              { label: "📦 บีบเป็น .zip เพื่อส่งต่อ", hint: "ทั้งโฟลเดอร์", onClick: () => { const a = document.createElement("a"); a.href = projectsApi.zipUrl(proj.name); a.click(); } },
+              { label: "📑 ทำสำเนาเป็นโปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create", copyFrom: proj.name }) },
+            ]} />
+          ) : legacy ? (
+            <Menu button={(open, toggle) => <button className={`folder-chip old${open ? " on" : ""}`} onClick={toggle}>แบบเก่า · ยังไม่อยู่ในโฟลเดอร์ ▾</button>} items={[
+              { title: "ผังนี้ยังเก็บแบบเก่าใน ANVIL\\data" },
+              { label: "📦 ย้ายเข้าโฟลเดอร์", hint: "พร้อมแผงและชุดค่ารัน", onClick: migrateThis },
+            ]} />
+          ) : null}
+          {(proj || legacy) && (
+            <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`}>
+              {dirty ? "● มีที่ยังไม่บันทึก" : savedAt ? `✓ บันทึก${proj ? "ลงโฟลเดอร์" : ""}แล้ว ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "✓ ตรงกับที่บันทึกไว้"}
+            </span>
+          )}
           <div className="sep" />
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <div className="sep" />
           {/* phase 5: the file buttons in one menu; บันทึก stays outside because it is used all the time */}
           <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={[
-            { label: "ใหม่", onClick: newFlow },
-            { label: "เปิด…", onClick: openList },
+            { label: "+ โปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create" }) },
+            { label: "เปิดโปรเจกต์…", hint: "รายการในเครื่องนี้", onClick: () => setScreen({ k: "home" }) },
+            { label: "เปิดโฟลเดอร์…", hint: "เช่น ที่ก๊อบมาจากเครื่องอื่น", onClick: () => setScreen({ k: "open" }) },
             "sep",
             { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
             { label: "ส่งออก JSON", onClick: exportJson },
@@ -761,6 +1002,26 @@ function Editor() {
             {pendingWorkers.length > 0 && <span className="pend-dot">{pendingWorkers.length} รออนุมัติ</span>}
           </button>
         </header>
+        {renaming && proj && (
+          <div className="warnbar">
+            <span>เปลี่ยนชื่อเป็น "<b>{renaming}</b>" · ชื่อโฟลเดอร์จะเปลี่ยนตามด้วย (ต้องไม่มีโปรแกรมอื่นเปิดไฟล์ในโฟลเดอร์ค้างไว้)</span>
+            <button onClick={() => doRename(true)}>เปลี่ยนทั้งคู่</button>
+            <button onClick={() => doRename(false)}>เปลี่ยนแค่ชื่อผัง</button>
+            <button className="link" onClick={() => { setRenaming(null); setNameDraft(proj.name); }}>ยกเลิก</button>
+          </div>
+        )}
+        {outside && proj && (
+          outside.now === null ? (
+            <div className="warnbar"><span>⚠ <b>หาโฟลเดอร์ของโปรเจกต์นี้ไม่เจอ</b> ({proj.path}) ถูกย้ายหรือลบ?</span>
+              <button onClick={() => setScreen({ k: "open" })}>เปิดโฟลเดอร์…</button></div>
+          ) : (
+            <div className="warnbar"><span>⚠ <b>ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก</b> · {outside.files.join(", ") || "ผัง"}</span>
+              <button onClick={() => openProject(proj.name, { reload: true, note: "โหลดของในโฟลเดอร์แล้ว" })}>โหลดของในโฟลเดอร์</button>
+              <button onClick={() => persist(true).then(() => say("เก็บของคุณแล้ว (เขียนทับในโฟลเดอร์)"), (e) => say(`บันทึกไม่ได้: ${(e as Error).message}`))}>เก็บของฉัน (เขียนทับ)</button>
+              <button onClick={showDiff}>ดูความต่าง</button>
+            </div>
+          )
+        )}
 
         <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 52}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
           <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
@@ -882,20 +1143,36 @@ function Editor() {
           </div>
         </footer>
 
-        {savedList && (
-          <div className="modal-back" onClick={() => setSavedList(null)}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-              <h3>เปิดผังที่บันทึกไว้</h3>
-              {savedList.length === 0 && <div className="muted">ยังไม่มีผังที่บันทึก</div>}
-              {savedList.map((f) => (
-                <button key={f.name} className="list-item" onClick={() => openFlow(f.name)}>
-                  <b>{f.name}</b><span className="muted small">{new Date(f.updated_at).toLocaleString("th-TH")}</span>
-                </button>
-              ))}
-              <div className="row-btns">
-                <button onClick={() => { loadFlowObject(demoFlow(), "ตัวอย่าง"); setSavedList(null); }}>เปิดผังตัวอย่าง</button>
-                <button onClick={() => setSavedList(null)}>ปิด</button>
-              </div>
+        {screen?.k === "home" && (
+          <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say}
+            onOpen={(n) => { setScreen(null); openProject(n); }} onOpenLegacy={(n) => { setScreen(null); openLegacy(n); }}
+            onCreate={() => setScreen({ k: "create" })} onOpenFolder={(start) => setScreen({ k: "open", start })}
+            onClose={proj || legacy ? () => setScreen(null) : null} />
+        )}
+        {screen?.k === "create" && (
+          <CreateProject root={screen.root} copyFrom={screen.copyFrom} say={say}
+            onDone={(n) => { setScreen(null); openProject(n); }} onCancel={() => setScreen(proj || legacy ? null : { k: "home" })} />
+        )}
+        {screen?.k === "open" && (
+          <OpenFolder start={screen.start} onCancel={() => setScreen(proj || legacy ? null : { k: "home" })}
+            onCreateIn={(root) => setScreen({ k: "create", root })}
+            onOpened={(n, other) => { setScreen(null); openProject(n, other ? { note: "เปิดโปรเจกต์จากเครื่องอื่นแล้ว · การทำงานตามเวลาปิดไว้ก่อน" } : {}); }} />
+        )}
+        {diff && (
+          <div className="modal-back" onClick={() => setDiff(null)}>
+            <div className="modal improve" onClick={(e) => e.stopPropagation()}>
+              <h3>ความต่าง: ของคุณ (ยังไม่บันทึก) กับในโฟลเดอร์</h3>
+              {diff === "other" ? <div className="small">AGENTS.md เหมือนกันทุกกล่อง ที่ต่างคือส่วนอื่น ({outside?.files.join(", ")})</div>
+                : diff.map((d) => (
+                  <div key={d.box} className="diff-box">
+                    <b>{d.box} · AGENTS.md</b>
+                    <div className="diff-cols">
+                      <div><div className="muted small">ของคุณ</div><pre>{d.mine}</pre></div>
+                      <div><div className="muted small">ในโฟลเดอร์</div><pre>{d.theirs}</pre></div>
+                    </div>
+                  </div>
+                ))}
+              <div className="row-btns end"><button onClick={() => setDiff(null)}>ปิด</button></div>
             </div>
           </div>
         )}

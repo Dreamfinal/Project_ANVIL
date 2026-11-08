@@ -5,7 +5,9 @@ One backup = one zip in data/backups:
     manifest.json            what is inside (counts per collection, number of files)
     db/<collection>.jsonl    one document per line (MongoDB extended JSON, so dates and bytes survive)
     blobs/<sha256>           the files in packets / panels / scripts, as they are (GridFS bucket "blobs")
-    flows/<name>.json        the drafts on the canvas
+    flows/<name>.json        the drafts on the canvas (old-style flows not in a folder)
+    projects/<name>/...      every project folder on this machine's list, as it is
+    projects.json            that list (data/projects.json): where each folder was
 
 The server's secrets (data/server-secrets.json, worker key files) are NOT in a backup: on Windows they only
 open for this user on this machine. Machines that joined keep working after a restore (their keys are checked
@@ -42,6 +44,15 @@ def _stamp() -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
+def _projects(data_dir: Path) -> dict[str, Path]:
+    """name → folder of every project on the list (data/projects.json)."""
+    try:
+        j = json.loads((data_dir / "projects.json").read_text(encoding="utf-8"))
+        return {n: Path(e["path"]) for n, e in (j.get("projects") or {}).items()}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return {}
+
+
 def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manual") -> dict[str, Any]:
     """Safe while the Server runs: everything is read from one snapshot of the database (falls back to a plain
     read if the snapshot is too old to keep, e.g. a very large database)."""
@@ -56,16 +67,16 @@ def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manua
     part = dest / (name + ".part")
     try:
         with db.client.start_session(snapshot=True) as s:
-            _write(db, part, flow_dir, kind, s)
+            _write(db, part, flow_dir, kind, s, data_dir)
     except OperationFailure:
-        _write(db, part, flow_dir, kind, None)
+        _write(db, part, flow_dir, kind, None, data_dir)
     os.replace(part, dest / name)
     if kind == "auto":
         prune(data_dir)
     return describe(dest / name)
 
 
-def _write(db: Database, part: Path, flow_dir: Path, kind: str, s) -> None:
+def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Path | None = None) -> None:
     import gridfs
     counts: dict[str, int] = {}
     files = 0
@@ -96,8 +107,18 @@ def _write(db: Database, part: Path, flow_dir: Path, kind: str, s) -> None:
             for p in sorted(flow_dir.glob("*.json")):
                 z.write(p, f"flows/{p.name}")
                 flows += 1
+        projects = 0
+        if data_dir is not None and (data_dir / "projects.json").is_file():
+            z.write(data_dir / "projects.json", "projects.json")
+            for name, folder in _projects(data_dir).items():
+                if not folder.is_dir():
+                    continue
+                for p in sorted(folder.rglob("*")):
+                    if p.is_file() and not p.name.startswith(".tmp-"):
+                        z.write(p, f"projects/{name}/{p.relative_to(folder).as_posix()}")
+                projects += 1
         manifest = {"format": FORMAT, "created_at": datetime.now(timezone.utc).isoformat(), "kind": kind,
-                    "collections": counts, "blobs": files, "flows": flows}
+                    "collections": counts, "blobs": files, "flows": flows, "projects": projects}
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
@@ -110,6 +131,7 @@ def describe(p: Path) -> dict[str, Any]:
         man = {}
     return {"name": p.name, "path": str(p), "size": p.stat().st_size, "kind": m.group(1) if m else "?",
             "created_at": man.get("created_at"), "flows": man.get("flows"), "blobs": man.get("blobs"),
+            "projects": man.get("projects"),
             "runs": (man.get("collections") or {}).get("runs")}
 
 
@@ -188,7 +210,29 @@ def restore(db: Database, zip_path: Path, data_dir: Path, flow_dir: Path) -> dic
             name = Path(n).name
             if name and "/" not in n[6:] and ".." not in name:
                 (flow_dir / name).write_bytes(z.read(n))
+        # project folders go back where they were; a folder there now is kept beside it (.before-restore-…)
+        restored_projects = 0
+        if "projects.json" in names:
+            reg = json.loads(z.read("projects.json"))
+            stamp = _stamp()
+            for pname, e in (reg.get("projects") or {}).items():
+                prefix = f"projects/{pname}/"
+                members = [n for n in names if n.startswith(prefix) and not n.endswith("/")]
+                if not members or not isinstance(e, dict) or not e.get("path"):
+                    continue
+                folder = Path(e["path"])
+                if folder.exists():
+                    folder.rename(folder.with_name(f"{folder.name}.before-restore-{stamp}"))
+                for n in members:
+                    rel = n[len(prefix):]
+                    if ".." in rel.split("/"):
+                        continue
+                    target = folder.joinpath(*rel.split("/"))
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(z.read(n))
+                restored_projects += 1
+            (data_dir / "projects.json").write_bytes(z.read("projects.json"))
     ensure_indexes(db)
     return {"restored": zip_path.name, "created_at": man.get("created_at"), "collections": man.get("collections"),
-            "blobs": man.get("blobs"), "flows": len(flows), "before": before["path"],
+            "blobs": man.get("blobs"), "flows": len(flows), "projects": restored_projects, "before": before["path"],
             "old_flows": str(kept) if kept else None}

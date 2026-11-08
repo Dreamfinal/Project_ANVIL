@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เดโม โปรเจกต์ = โฟลเดอร์</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fff; --line:#e4e2da; --line-strong:#cfccc1; --text:#2b2a26; --muted:#77746b;
+    --accent:#2f6fde; --ok:#2e7d4f; --bad:#c0392b; --warn:#b26b00; --pin:#7b3fe4; --soft:#eef4ff; }
+  * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font-family: "Sarabun", "Leelawadee UI", "Segoe UI", sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  .note { background:#fff8e6; border-bottom:1px solid #f0dca8; padding:8px 16px; font-size:13px; }
+  .top { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .brand { font-weight:800; letter-spacing:.5px; }
+  .grow { flex:1; }
+  .btn { border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:5px 12px; font:inherit; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.new { border:2px solid var(--pin); color:var(--pin); font-weight:700; background:#f7f2ff; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .steps { display:flex; gap:6px; padding:10px 14px; flex-wrap:wrap; }
+  .steps button { border:1px solid var(--line-strong); background:#fff; border-radius:16px; padding:3px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .steps button.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .stage { padding:6px 14px 30px; display:flex; justify-content:center; }
+  .modal { background:#fff; border-radius:14px; padding:16px 18px; width:min(780px,100%); box-shadow:0 6px 30px rgba(0,0,0,.12); }
+  .modal h3 { margin:0 0 6px; font-size:18px; }
+  .small { font-size:13px; } .muted { color:var(--muted); font-size:12.5px; }
+  .field { margin:12px 0; } .field > label { display:block; font-weight:700; font-size:13px; margin-bottom:5px; }
+  input.txt { width:100%; border:1px solid var(--line-strong); border-radius:8px; padding:7px 10px; font:inherit; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row-btns { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .path { font-family: Consolas, "Leelawadee UI", monospace; font-size:13px; background:#faf9f5; border:1px solid var(--line); border-radius:8px; padding:6px 10px; word-break:break-all; }
+  .path b { color:var(--pin); }
+  .err { color:var(--bad); font-size:13px; margin-top:5px; }
+  .okline { color:var(--ok); font-size:13px; margin-top:5px; }
+  .proj { display:flex; gap:12px; align-items:center; border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; cursor:pointer; background:#fff; }
+  .proj:hover { border-color:var(--accent); background:var(--soft); }
+  .proj .ic { font-size:26px; }
+  .proj .name { font-weight:700; font-size:15px; }
+  .banner { background:#f7f2ff; border:1px solid #d9c8fa; border-radius:10px; padding:9px 12px; margin:10px 0; font-size:13px; }
+  .fb { border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .fb .crumbs { background:#faf9f5; padding:6px 10px; border-bottom:1px solid var(--line); font-size:13px; }
+  .fb .crumbs a { color:var(--accent); cursor:pointer; text-decoration:none; }
+  .fb .side { display:flex; gap:4px; flex-wrap:wrap; padding:6px 10px; border-bottom:1px solid var(--line); }
+  .fb .side button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:2px 9px; font:inherit; font-size:12.5px; cursor:pointer; }
+  .fb .item { display:flex; gap:8px; align-items:center; padding:6px 10px; border-bottom:1px solid #f0eee8; cursor:pointer; font-size:13.5px; }
+  .fb .item:hover { background:var(--soft); }
+  .fb .item.sel { background:#dfe9ff; }
+  .tag { font-size:11.5px; border-radius:10px; padding:1px 8px; background:#ede7fb; color:var(--pin); font-weight:700; }
+  .check div { margin:5px 0; font-size:13.5px; }
+  .g { color:var(--ok); font-weight:700; } .w { color:var(--warn); font-weight:700; } .x { color:var(--muted); font-weight:700; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:10px 0; }
+  .card h4 { margin:0 0 4px; font-size:14px; }
+  /* editor look */
+  .ed { width:min(1100px,100%); background:#fff; border-radius:14px; box-shadow:0 6px 30px rgba(0,0,0,.12); overflow:hidden; }
+  .ed .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .ed .bar input { border:1px solid var(--line-strong); border-radius:6px; padding:4px 8px; font:inherit; font-weight:700; width:170px; }
+  .chip { border:1px solid #d9c8fa; background:#f7f2ff; color:var(--pin); border-radius:14px; padding:3px 10px; font-size:12.5px; cursor:pointer; }
+  .saved { color:var(--ok); font-size:12.5px; }
+  .ed .body { display:grid; grid-template-columns: minmax(0,1fr) 330px; min-height:380px; }
+  .canvas { background: radial-gradient(#ddd 1px, transparent 1px) 0 0/16px 16px; position:relative; padding:14px; min-height:340px; overflow:auto; }
+  .bx { position:absolute; background:#fff; border:1.5px solid var(--line-strong); border-radius:8px; padding:4px 8px; font-size:12px; }
+  .tree { border-left:1px solid var(--line); padding:10px 12px; font-size:13px; overflow:auto; }
+  .tree .t { font-family: Consolas, "Leelawadee UI", monospace; font-size:12.5px; line-height:1.75; }
+  .tree .t span.d { color:var(--muted); font-family: "Sarabun", "Leelawadee UI", sans-serif; font-size:12px; }
+  .warnbar { background:#fff4e0; border-bottom:1px solid #f0d49a; padding:7px 12px; font-size:13px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .menu { position:absolute; background:#fff; border:1px solid var(--line-strong); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:4px 0; z-index:5; min-width:220px; font-size:13.5px; }
+  .menu div { padding:5px 14px; cursor:pointer; } .menu div:hover { background:var(--soft); }
+  .menu hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
+  .menu .new { color:var(--pin); font-weight:700; }
+  @media (max-width: 760px) { .ed .body { grid-template-columns: 1fr; } .tree { border-left:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="note">เดโม (ยังไม่ใช่ของจริง) · <b>1 โปรเจกต์ = 1 โฟลเดอร์</b> ชื่อตามที่คุณตั้ง · ก๊อบโฟลเดอร์ไปเครื่องไหนก็เปิดด้วย ANVIL แล้วเห็นทั้งโรงงาน · กดหัวข้อด้านล่างเพื่อดูแต่ละหน้า</div>
+
+<div class="steps">
+  <button data-s="1" onclick="go(1)">1 · หน้าโปรเจกต์</button>
+  <button data-s="2" onclick="go(2)">2 · สร้างโปรเจกต์ใหม่</button>
+  <button data-s="3" onclick="go(3)">3 · เปิดโฟลเดอร์</button>
+  <button data-s="4" onclick="go(4)">4 · โฟลเดอร์มาจากเครื่องอื่น</button>
+  <button data-s="5" onclick="go(5)">5 · ในผัง + ข้างในโฟลเดอร์</button>
+  <button data-s="6" onclick="go(6)">6 · แก้ไฟล์จากข้างนอก</button>
+</div>
+
+<div class="stage">
+
+  <!-- 1 projects home -->
+  <div class="modal" id="s1">
+    <h3>📁 โปรเจกต์</h3>
+    <div class="small">เปิด ANVIL มาจะเจอหน้านี้ (หรือกด <b>ไฟล์ ▾ → เปิดโปรเจกต์…</b>) · แต่ละอันคือ 1 โฟลเดอร์ในเครื่อง</div>
+    <div class="row" style="margin:12px 0 4px">
+      <button class="btn new" onclick="go(2)">+ สร้างโปรเจกต์ใหม่</button>
+      <button class="btn" onclick="go(3)">📂 เปิดโฟลเดอร์…</button>
+    </div>
+    <div class="muted" style="margin-top:12px">เปิดล่าสุด</div>
+    <div class="proj" onclick="go(5)"><div class="ic">🏭</div><div class="grow">
+      <div class="name">โรงงานหาข่าว</div>
+      <div class="muted">C:\Users\win11\Documents\ANVIL\โรงงานหาข่าว · 9 กล่อง · บันทึกล่าสุด วันนี้ 19:40</div></div></div>
+    <div class="proj"><div class="ic">🏭</div><div class="grow">
+      <div class="name">เกตทดลอง</div>
+      <div class="muted">C:\Users\win11\Documents\ANVIL\เกตทดลอง · 6 กล่อง · 6 พ.ย.</div></div></div>
+    <div class="proj" style="opacity:.6"><div class="ic">❔</div><div class="grow">
+      <div class="name">AI ทดลอง</div>
+      <div class="muted">D:\งานเก่า\AI ทดลอง · <span style="color:var(--bad)">หาโฟลเดอร์ไม่เจอ (ถูกย้ายหรือลบ?)</span></div></div>
+      <button class="btn" onclick="event.stopPropagation();go(3)">หาใหม่…</button>
+      <button class="btn" onclick="event.stopPropagation()">เอาออกจากรายการ</button></div>
+    <div class="banner">📦 <b>ผังเดิม 5 ผังยังไม่ได้อยู่ในโฟลเดอร์</b> (เก็บแบบเก่าใน ANVIL\data) ·
+      <button class="btn" style="padding:2px 10px">ย้ายเข้าโฟลเดอร์ทีเดียว</button>
+      <div class="muted" style="margin-top:4px">ทำครั้งเดียว: สร้างโฟลเดอร์ละ 1 ผังใน Documents\ANVIL พร้อมแผงและชุดค่ารัน · ของเดิมไม่ลบจนกว่าคุณจะสั่ง</div></div>
+  </div>
+
+  <!-- 2 create -->
+  <div class="modal" id="s2" hidden>
+    <h3>+ สร้างโปรเจกต์ใหม่</h3>
+    <div class="field"><label>ชื่อโปรเจกต์ (= ชื่อโฟลเดอร์)</label>
+      <input class="txt" id="pname" value="โรงงานหาข่าว 2" oninput="checkName()">
+      <div id="pmsg"></div>
+    </div>
+    <div class="field"><label>เก็บไว้ที่</label>
+      <div class="row"><div class="path grow" id="ploc">C:\Users\win11\Documents\ANVIL</div><button class="btn" onclick="go(3)">เปลี่ยนที่…</button></div>
+      <div class="muted" style="margin-top:4px">ที่เดิมทุกครั้งจนกว่าคุณจะเปลี่ยน · ไม่เก็บในโฟลเดอร์โปรแกรม ANVIL บน Desktop เพื่อไม่ให้ปนกับตัวโปรแกรม</div>
+    </div>
+    <div class="field"><label>จะได้โฟลเดอร์</label>
+      <div class="path" id="pout"></div></div>
+    <div class="field"><label>เริ่มจาก</label>
+      <div class="row">
+        <label><input type="radio" name="from" checked> ผังว่าง</label>
+        <label><input type="radio" name="from"> ก๊อบจากโปรเจกต์ที่มีอยู่ (ได้ผังและแผงเหมือนกัน ประวัติรันเริ่มใหม่)</label>
+      </div></div>
+    <div class="row-btns"><button class="btn" onclick="go(1)">ยกเลิก</button><button class="btn primary" id="pmake" onclick="go(5)">สร้างแล้วเปิด</button></div>
+  </div>
+
+  <!-- 3 open folder -->
+  <div class="modal" id="s3" hidden>
+    <h3>📂 เปิดโฟลเดอร์</h3>
+    <div class="small">เลือกโฟลเดอร์โปรเจกต์ในเครื่องนี้ · โฟลเดอร์ที่เป็นโปรเจกต์ ANVIL มีป้าย <span class="tag">ANVIL</span></div>
+    <div class="fb" style="margin-top:10px">
+      <div class="side"><button>🖥 Desktop</button><button>📄 Documents</button><button>⬇ Downloads</button><button>💽 C:</button><button>💽 D:</button></div>
+      <div class="crumbs"><a>C:</a> › <a>Users</a> › <a>win11</a> › <a>Downloads</a></div>
+      <div class="item">⬆ ..</div>
+      <div class="item sel" onclick="pick(this)">📁 โรงงานหาข่าว <span class="tag">ANVIL · 9 กล่อง</span><span class="grow"></span><span class="muted">ก๊อบมาจาก USB เมื่อกี้</span></div>
+      <div class="item" onclick="pick(this)">📁 รูปทริป</div>
+      <div class="item" onclick="pick(this)">📁 setup-files</div>
+    </div>
+    <div class="field"><label>หรือวางที่อยู่โฟลเดอร์</label>
+      <input class="txt" value="C:\Users\win11\Downloads\โรงงานหาข่าว"></div>
+    <div class="row-btns"><button class="btn" onclick="go(1)">ยกเลิก</button><button class="btn primary" onclick="go(4)">เปิดโปรเจกต์นี้</button></div>
+    <div class="muted" style="margin-top:8px">เลือกโฟลเดอร์ที่ไม่มีป้าย ANVIL → "โฟลเดอร์นี้ยังไม่ใช่โปรเจกต์ · สร้างโปรเจกต์ใหม่ในโฟลเดอร์นี้?"</div>
+  </div>
+
+  <!-- 4 from another pc -->
+  <div class="modal" id="s4" hidden>
+    <h3>🏭 โรงงานหาข่าว · มาจากเครื่องอื่น</h3>
+    <div class="small">ระบบตรวจโฟลเดอร์ให้ก่อนเปิด (ไม่แก้อะไรในโฟลเดอร์)</div>
+    <div class="check card">
+      <h4>ได้มาครบ</h4>
+      <div><span class="g">✓</span> ผัง 9 กล่อง · ท่อ 13 เส้น · ตำแหน่งเหมือนเดิม</div>
+      <div><span class="g">✓</span> ข้อความถึง Agent (AGENTS.md) ครบ 9 กล่อง</div>
+      <div><span class="g">✓</span> แผงควบคุมกล่อง 1 (199 ปุ่ม) พร้อมค่าที่ตั้งไว้</div>
+      <div><span class="g">✓</span> ชุดค่ารันที่บันทึกไว้ทุกชุด</div>
+    </div>
+    <div class="check card">
+      <h4>ต้องตั้งในเครื่องนี้</h4>
+      <div><span class="w">!</span> ล็อกอิน Google (ถ้ามีกล่องที่ส่งเข้า Google Sheet) — ไม่ติดมากับโฟลเดอร์ เพื่อกันกุญแจหลุด · <a href="#" onclick="return false">ตั้งตอนนี้</a> หรือทีหลังก็ได้</div>
+      <div><span class="w">!</span> ตารางเวลา (เช่น "ทุกวัน 07:00") — <b>ปิดไว้ก่อน</b> กันสองเครื่องรันซ้ำกัน · เปิดเองได้ในหน้าตารางเวลา</div>
+    </div>
+    <div class="check card">
+      <h4>ไม่ได้มา (อยู่ที่เครื่องเดิม)</h4>
+      <div><span class="x">–</span> ประวัติการรันและผลงานเก่าทุกรอบ</div>
+    </div>
+    <div class="card" style="background:#faf9f5">
+      <h4>ถ้าเครื่องนี้มีโปรเจกต์เดียวกันอยู่แล้ว</h4>
+      <div class="small">เช่น ก๊อบโฟลเดอร์เดิมซ้ำเป็น 2 อัน → ระบบถาม: <b>"เปิดเป็นโปรเจกต์ใหม่ (ประวัติรันแยกกัน)"</b> หรือ <b>"แทนอันเดิม"</b> · ไม่เขียนทับโดยไม่ถาม</div>
+    </div>
+    <div class="row-btns"><button class="btn" onclick="go(3)">กลับ</button><button class="btn primary" onclick="go(5)">เปิดเลย</button></div>
+  </div>
+
+  <!-- 5 editor -->
+  <div class="ed" id="s5" hidden>
+    <div class="bar">
+      <span class="brand">ANVIL</span>
+      <input value="โรงงานหาข่าว" onchange="renamed(this)">
+      <span class="chip" onclick="toggleMenu(event)">📁 Documents\ANVIL\โรงงานหาข่าว ▾</span>
+      <span class="saved">✓ บันทึกลงโฟลเดอร์แล้ว 19:40</span>
+      <span class="grow"></span>
+      <button class="btn">ไฟล์ ▾</button>
+      <button class="btn primary">บันทึก</button>
+      <button class="btn">▶ รัน</button>
+    </div>
+    <div id="renameMsg" class="warnbar" hidden>เปลี่ยนชื่อเป็น "<b id="rn"></b>" · ชื่อโฟลเดอร์จะเปลี่ยนตามด้วย (ต้องไม่มีโปรแกรมอื่นเปิดไฟล์ในโฟลเดอร์ค้างไว้)
+      <button class="btn" onclick="hide('renameMsg')">เปลี่ยนทั้งคู่</button><button class="btn" onclick="hide('renameMsg')">เปลี่ยนแค่ชื่อผัง</button></div>
+    <div class="body">
+      <div class="canvas">
+        <div class="bx" style="left:20px;top:30px">1 คัดประเด็น 🎛</div>
+        <div class="bx" style="left:150px;top:30px">2 วางแผนคำถาม</div>
+        <div class="bx" style="left:300px;top:0">3 แหล่งข่าว</div>
+        <div class="bx" style="left:300px;top:45px">4 เอกสารและหลักฐาน</div>
+        <div class="bx" style="left:300px;top:90px">5 ร่องรอยการทำงานจริง</div>
+        <div class="bx" style="left:150px;top:150px">6 รวมแฟ้มและเติมบริบท</div>
+        <div class="bx" style="left:20px;top:210px">7 ตรวจความพอของหลักฐาน</div>
+        <div class="bx" style="left:220px;top:230px">8 ค้นเพิ่มเจาะจง</div>
+        <div class="bx" style="left:120px;top:290px">9 สรุปแฟ้มข่าว</div>
+        <div class="menu" id="pmenu" hidden style="left:150px;top:-2px">
+          <div>📂 เปิดใน File Explorer</div>
+          <div>📋 ก๊อบที่อยู่โฟลเดอร์</div>
+          <hr>
+          <div class="new">📦 บีบเป็น .zip เพื่อส่งต่อ</div>
+          <div>📑 ทำสำเนาเป็นโปรเจกต์ใหม่…</div>
+        </div>
+      </div>
+      <div class="tree">
+        <b>ข้างในโฟลเดอร์</b> <span class="muted">(ดูอย่างเดียว · กด 📂 เพื่อเปิดจริง)</span>
+        <div class="t" style="margin-top:6px">
+          📁 โรงงานหาข่าว<br>
+          &nbsp;&nbsp;📄 ผัง.anvil.json <span class="d">— กล่อง ท่อ ตำแหน่ง ตั้งค่า</span><br>
+          &nbsp;&nbsp;📄 อ่านก่อน.txt <span class="d">— บอกว่าเปิดด้วย ANVIL</span><br>
+          &nbsp;&nbsp;📁 กล่อง<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;📁 01-คัดประเด็น<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 AGENTS.md <span class="d">— ข้อความถึง Agent</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 แผงควบคุม.json <span class="d">— 199 ปุ่ม</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 ค่าที่ตั้ง.json <span class="d">— ค่าบนแผง</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📁 ไฟล์แนบ <span class="d">— ตัวอย่าง เครื่องมือ</span><br>
+          &nbsp;&nbsp;&nbsp;&nbsp;📁 02-วางแผนคำถาม<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;📄 AGENTS.md<br>
+          &nbsp;&nbsp;&nbsp;&nbsp;📁 03-แหล่งข่าว … 09-สรุปแฟ้มข่าว<br>
+          &nbsp;&nbsp;📁 ชุดค่ารัน <span class="d">— ข่าวด่วน.json · ทั้งวัน.json</span><br>
+          &nbsp;&nbsp;📄 ตารางเวลา.json<br>
+        </div>
+        <div class="card small" style="margin-top:10px">
+          <b>ไม่อยู่ในโฟลเดอร์</b><br>
+          · ผลงานและประวัติการรัน (อยู่ในฐานข้อมูลของเครื่องที่รัน)<br>
+          · รหัสผ่าน กุญแจ ล็อกอิน Google<br>
+          · ตั้งค่าเครื่องรับงาน (Worker)</div>
+        <div class="muted">ชื่อโฟลเดอร์กล่องเปลี่ยนตามชื่อกล่องเอง · กด "บันทึก" = เขียนลงโฟลเดอร์นี้ทันที</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 changed outside -->
+  <div class="ed" id="s6" hidden>
+    <div class="bar">
+      <span class="brand">ANVIL</span>
+      <input value="โรงงานหาข่าว">
+      <span class="chip">📁 Documents\ANVIL\โรงงานหาข่าว ▾</span>
+      <span class="saved" style="color:var(--warn)">● มีที่ยังไม่บันทึก</span>
+      <span class="grow"></span><button class="btn primary">บันทึก</button>
+    </div>
+    <div class="warnbar">⚠ <b>ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก</b> · กล่อง 02-วางแผนคำถาม\AGENTS.md (แก้ด้วยโปรแกรมอื่นเมื่อ 19:52)
+      <button class="btn" onclick="hide6()">โหลดของในโฟลเดอร์</button>
+      <button class="btn" onclick="hide6()">เก็บของฉัน (เขียนทับ)</button>
+      <button class="btn" onclick="hide6()">ดูความต่าง</button></div>
+    <div style="padding:16px" class="small">
+      <div class="card"><h4>ทำไมต้องมีหน้านี้</h4>
+        เพราะไฟล์ในโฟลเดอร์เป็นไฟล์ธรรมดา คุณเปิด AGENTS.md ด้วย Notepad หรือ VS Code แก้ได้เลย
+        ระบบจะไม่เขียนทับสิ่งที่คุณแก้จากข้างนอกโดยไม่ถาม<br>
+        <span class="muted">ถ้าใน ANVIL ไม่มีอะไรค้างบันทึก ระบบโหลดของใหม่ให้เองพร้อมแจ้ง "โหลด AGENTS.md กล่อง 2 ใหม่แล้ว"</span></div>
+      <div class="card"><h4>กติกาเดียวกันตอนรัน</h4>
+        กด ▶ รัน = ระบบอ่านจากโฟลเดอร์ ณ ตอนนั้นแล้วถ่ายสำเนาไว้ในฐานข้อมูล · แก้โฟลเดอร์ระหว่างรัน ไม่กระทบงานที่รันอยู่</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function go(n) {
+    for (let i = 1; i <= 6; i++) document.getElementById('s' + i).hidden = i !== n;
+    document.querySelectorAll('.steps button').forEach(b => b.classList.toggle('on', +b.dataset.s === n));
+    if (n === 2) checkName();
+    window.scrollTo(0, 0);
+  }
+  const BAD = /[\\/:*?"<>|]/;
+  const TAKEN = ['โรงงานหาข่าว', 'เกตทดลอง'];
+  function checkName() {
+    const v = document.getElementById('pname').value.trim();
+    const loc = document.getElementById('ploc').textContent;
+    const msg = document.getElementById('pmsg');
+    const out = document.getElementById('pout');
+    out.innerHTML = loc + '\\<b>' + (v || '…').replace(/</g, '&lt;') + '</b>';
+    let m = '', ok = false;
+    if (!v) m = 'ตั้งชื่อก่อน';
+    else if (BAD.test(v)) m = 'ชื่อโฟลเดอร์ใช้ตัวเหล่านี้ไม่ได้: \\ / : * ? " < > |';
+    else if (v.length > 60) m = 'ยาวเกิน 60 ตัวอักษร';
+    else if (TAKEN.includes(v)) m = 'มีโฟลเดอร์ชื่อนี้แล้ว · <a href="#" onclick="go(5);return false">เปิดอันเดิม</a> หรือตั้งชื่ออื่น';
+    else ok = true;
+    msg.className = ok ? 'okline' : 'err';
+    msg.innerHTML = ok ? '✓ ใช้ชื่อนี้ได้' : m;
+    document.getElementById('pmake').disabled = !ok;
+  }
+  function pick(el) { document.querySelectorAll('.fb .item').forEach(i => i.classList.remove('sel')); el.classList.add('sel'); }
+  function toggleMenu(e) { e.stopPropagation(); const m = document.getElementById('pmenu'); m.hidden = !m.hidden; }
+  document.addEventListener('click', () => { const m = document.getElementById('pmenu'); if (m) m.hidden = true; });
+  function renamed(inp) { document.getElementById('rn').textContent = inp.value; document.getElementById('renameMsg').hidden = false; }
+  function hide(id) { document.getElementById(id).hidden = true; }
+  function hide6() { document.querySelector('#s6 .warnbar').hidden = true; document.querySelector('#s6 .saved').textContent = '✓ บันทึกลงโฟลเดอร์แล้ว'; document.querySelector('#s6 .saved').style.color = ''; }
+  go(1);
+</script>
+</body>
+</html>

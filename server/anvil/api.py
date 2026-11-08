@@ -26,6 +26,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from . import __version__
 from . import queue as q
 from .compile import compile_flow
+from .projects import ProjectError
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("ANVIL_DATA_DIR", ROOT / "data"))
@@ -170,6 +171,11 @@ async def _queue_error(_req: Request, e: q.QueueError):
     return JSONResponse(status_code=e.status, content={"detail": e.message, "code": e.code, "issues": e.detail})
 
 
+@app.exception_handler(ProjectError)
+async def _project_error(_req: Request, e: ProjectError):
+    return JSONResponse(status_code=e.status, content={"detail": e.message, "code": e.code, "info": e.detail})
+
+
 # ---------------------------------------------------------------- auth
 
 def is_local(request: Request) -> bool:
@@ -209,6 +215,37 @@ def _path(name: str) -> Path:
     return FLOW_DIR / f"{name}.json"
 
 
+_registry = None
+_project_lock = threading.RLock()
+
+
+def registry():
+    """The projects this machine knows (data/projects.json)."""
+    global _registry
+    if _registry is None:
+        from .projects import Registry
+        _registry = Registry(DATA_DIR / "projects.json")
+    return _registry
+
+
+def _project_folder(name: str) -> Path | None:
+    """The folder of a project; None when `name` is not a project (an old-style flow in data/flows)."""
+    from .projects import is_project
+    e = registry().get(name)
+    if not e:
+        return None
+    folder = Path(e["path"])
+    if not is_project(folder):
+        raise ProjectError(404, f"หาโฟลเดอร์ของโปรเจกต์ {name} ไม่เจอ: {folder} (ถูกย้ายหรือลบ?)", "MISSING")
+    return folder
+
+
+def _project_files() -> dict[str, Path]:
+    """name → ผัง.anvil.json of every project (to count where the library's Agents are used)."""
+    from .projects import FLOW_FILE
+    return {n: Path(e["path"]) / FLOW_FILE for n, e in registry().load()["projects"].items()}
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     # no key needed: a Worker asks this first, to be sure it talks to this ANVIL Server before sending its key
@@ -222,16 +259,35 @@ def server_id() -> str:
 
 @app.get("/api/flows", dependencies=[Depends(require_admin)])
 def list_flows() -> list[dict[str, Any]]:
+    """Projects (one folder each) and old-style flows in data/flows that are not in a folder yet."""
+    from .projects import FLOW_FILE
     FLOW_DIR.mkdir(parents=True, exist_ok=True)
     items = []
-    for p in sorted(FLOW_DIR.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True):
-        items.append({"name": p.stem, "updated_at": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(),
-                      "bytes": p.stat().st_size})
+    projects = registry().load()["projects"]
+    for name, e in projects.items():
+        p = Path(e["path"]) / FLOW_FILE
+        try:
+            st = p.stat()
+            items.append({"name": name, "updated_at": datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat(),
+                          "bytes": st.st_size, "kind": "project", "path": e["path"]})
+        except OSError:
+            items.append({"name": name, "updated_at": e.get("opened_at"), "bytes": 0, "kind": "project",
+                          "path": e["path"], "missing": True})
+    for p in FLOW_DIR.glob("*.json"):
+        if p.stem not in projects:
+            items.append({"name": p.stem, "updated_at": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat(),
+                          "bytes": p.stat().st_size, "kind": "legacy"})
+    items.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
     return items
 
 
 @app.get("/api/flows/{name}", dependencies=[Depends(require_admin)])
 def get_flow(name: str) -> dict[str, Any]:
+    folder = _project_folder(name)
+    if folder is not None:
+        from .projects import read_project
+        with _project_lock:
+            return {**read_project(get_db(), folder)["flow"], "name": name}
     p = _path(name)
     if not p.exists():
         raise HTTPException(404, "ไม่พบผังนี้")
@@ -239,14 +295,28 @@ def get_flow(name: str) -> dict[str, Any]:
 
 
 @app.put("/api/flows/{name}", dependencies=[Depends(require_admin)])
-def save_flow(name: str, flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    p = _path(name)
+def save_flow(name: str, flow: dict[str, Any] = Body(...), x_anvil_stamp: str | None = Header(default=None),
+              x_anvil_force: str | None = Header(default=None)) -> dict[str, Any]:
+    """A project is written into its folder. With X-Anvil-Stamp (what the editor last read or wrote) the save
+    is refused when another program changed the folder since (409 CHANGED_OUTSIDE), unless X-Anvil-Force."""
+    folder = _project_folder(name)
+    p = _path(name) if folder is None else None
     data = json.dumps(flow, ensure_ascii=False, indent=2).encode("utf-8")
     if len(data) > MAX_FLOW_BYTES:
         raise HTTPException(413, "ผังใหญ่เกิน 8 MB")
     result = compile_flow(flow)
     if any(i["code"] in ("NOT_OBJECT", "SCHEMA", "SHAPE") for i in result["issues"]):
         raise HTTPException(422, "ไฟล์ผังไม่ใช่รูปแบบ anvil-flow/1")
+    if folder is not None:
+        from .projects import stamp, write_project
+        with _project_lock:
+            if x_anvil_stamp and not x_anvil_force:
+                now = stamp(folder)
+                if now["stamp"] != x_anvil_stamp:
+                    raise ProjectError(409, "ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก", "CHANGED_OUTSIDE", now)
+            r = write_project(get_db(), folder, {**flow, "name": name})
+        return {"saved": name, "bytes": len(data), "ok": result["ok"], "issues": len(result["issues"]),
+                "stamp": r["stamp"], "files": r["files"], "path": str(folder)}
     FLOW_DIR.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=FLOW_DIR, prefix=".tmp-", suffix=".json")
     try:
@@ -276,6 +346,347 @@ def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return r
 
 
+# ---------------------------------------------------------------- projects: one folder each (phase 4)
+
+def _local_only(request: Request) -> None:
+    """Browsing folders / opening File Explorer: only on the Server's own machine."""
+    if not is_local(request):
+        raise HTTPException(403, "ใช้ได้เฉพาะบนเครื่อง Server")
+
+
+def _abs_folder(raw: Any) -> Path:
+    s = str(raw or "").strip().strip('"')
+    p = Path(s)
+    if not s or not p.is_absolute():
+        raise ProjectError(422, "ต้องเป็นที่อยู่โฟลเดอร์แบบเต็ม เช่น C:\\Users\\ชื่อ\\Documents\\ANVIL", "BAD_PATH")
+    return p
+
+
+def _name_taken(name: str) -> str | None:
+    e = registry().get(name)
+    if e:
+        return e["path"]
+    if (FLOW_DIR / f"{name}.json").exists():
+        return str(FLOW_DIR / f"{name}.json")
+    return None
+
+
+def _boxes(doc: dict[str, Any]) -> int:
+    return sum(1 for n in doc.get("nodes") or [] if isinstance(n, dict) and n.get("kind") == "box")
+
+
+@app.get("/api/projects", dependencies=[Depends(require_admin)])
+def projects_list(request: Request) -> dict[str, Any]:
+    """หน้าโปรเจกต์: the projects this machine knows (newest first) and old-style flows not moved yet."""
+    from .projects import is_project, project_info, read_doc
+    j = registry().load()
+    out = []
+    for name, e in j["projects"].items():
+        folder = Path(e["path"])
+        item: dict[str, Any] = {"name": name, "path": e["path"], "opened_at": e.get("opened_at"),
+                                "missing": not is_project(folder), "boxes": None, "saved_at": None}
+        if not item["missing"]:
+            try:
+                doc = read_doc(folder)
+                item["boxes"], item["saved_at"] = _boxes(doc), project_info(doc).get("saved_at")
+            except ProjectError as err:
+                item["error"] = err.message
+        out.append(item)
+    out.sort(key=lambda x: x.get("opened_at") or "", reverse=True)
+    legacy = sorted((p for p in FLOW_DIR.glob("*.json") if p.stem not in j["projects"]) if FLOW_DIR.exists() else [],
+                    key=lambda p: p.stat().st_mtime, reverse=True)
+    return {"root": str(registry().root()), "projects": out, "legacy": [p.stem for p in legacy],
+            "local": is_local(request)}
+
+
+@app.post("/api/projects", dependencies=[Depends(require_admin)])
+def projects_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """สร้างโปรเจกต์ใหม่: <root>/<name>, empty or a copy of another project (its flow, panels and run settings;
+    the run history starts fresh)."""
+    from .projects import add_preset, check_name, is_project, list_presets, write_project
+    name = check_name(body.get("name"))
+    root = _abs_folder(body.get("root") or registry().root())
+    if _name_taken(name):
+        raise ProjectError(409, f"มีโปรเจกต์ชื่อ {name} ในเครื่องนี้แล้ว", "NAME_TAKEN", {"path": _name_taken(name)})
+    folder = root / name
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+        raise ProjectError(409, f"มีโฟลเดอร์ชื่อนี้แล้ว: {folder}", "FOLDER_EXISTS",
+                           {"path": str(folder), "project": is_project(folder)})
+    src = str(body.get("copy_from") or "")
+    if src:
+        from .agents import resolve
+        flow = resolve(get_db(), get_flow(src))
+    else:
+        flow = {"schema": "anvil-flow/1", "name": name, "nodes": [], "edges": []}
+    with _project_lock:
+        r = write_project(get_db(), folder, {**flow, "name": name})
+        if src:
+            for x in get_run_presets(src):
+                add_preset(folder, x["name"], x["settings"])
+        registry().put(name, folder, r["id"], root=root)
+    return {"name": name, "path": str(folder), "presets": len(list_presets(folder))}
+
+
+@app.post("/api/projects/inspect", dependencies=[Depends(require_admin)])
+def projects_inspect(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Before opening a folder: what it holds, whether it came from another machine, and whether this machine
+    already has a project of that name somewhere else. Writes nothing."""
+    from .projects import NAME_RE, inspect, is_project
+    folder = _abs_folder(body.get("path"))
+    if not folder.is_dir():
+        raise ProjectError(404, f"ไม่พบโฟลเดอร์นี้: {folder}", "NO_FOLDER")
+    if not is_project(folder):
+        return {"project": None, "path": str(folder)}
+    info = inspect(get_db(), folder)
+    reg = registry()
+    info["known"] = reg.by_path(folder)
+    info["other_machine"] = not reg.seen(info["id"])
+    info["name_ok"] = bool(NAME_RE.match(info["name"]))
+    conflict = None
+    if not info["known"]:
+        e = reg.get(info["name"])
+        if e:
+            conflict = {"path": e["path"], "same_id": e.get("id") == info["id"], "missing": not is_project(Path(e["path"]))}
+        elif (FLOW_DIR / f"{info['name']}.json").exists():
+            conflict = {"path": str(FLOW_DIR / f"{info['name']}.json"), "same_id": False, "missing": False, "legacy": True}
+    info["conflict"] = conflict
+    return {"project": info, "path": str(folder)}
+
+
+@app.post("/api/projects/open", dependencies=[Depends(require_admin)])
+def projects_open(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Put a folder on this machine's list. mode: open (no other project of that name), replace (this folder
+    takes the place of the other one), new (a project of its own under new_name, its own run history)."""
+    from .projects import FLOW_FILE, _write_atomic, check_name, project_info, read_doc
+    folder = _abs_folder(body.get("path"))
+    mode = str(body.get("mode") or "open")
+    info = projects_inspect({"path": str(folder)})["project"]
+    if info is None:
+        raise ProjectError(422, "โฟลเดอร์นี้ยังไม่ใช่โปรเจกต์ ANVIL", "NOT_PROJECT")
+    reg = registry()
+    if info["known"]:
+        reg.touch(info["known"])
+        return {"name": info["known"], "other_machine": False}
+    name, pid = info["name"], info["id"]
+    with _project_lock:
+        if mode == "new" or not info["name_ok"]:
+            name = check_name(body.get("new_name"))
+            if _name_taken(name):
+                raise ProjectError(409, f"มีโปรเจกต์ชื่อ {name} ในเครื่องนี้แล้ว", "NAME_TAKEN")
+            doc = read_doc(folder)
+            pid = "pj_" + secrets.token_hex(8)
+            doc["name"] = name
+            doc["anvil_project"] = {**project_info(doc), "id": pid}
+            _write_atomic(folder / FLOW_FILE, json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
+        elif info["conflict"]:
+            if mode != "replace":
+                raise ProjectError(409, f"เครื่องนี้มีโปรเจกต์ชื่อ {name} อยู่แล้ว", "CONFLICT", info["conflict"])
+            from .gates import schedule_info, set_schedule as ss
+            if schedule_info(get_db(), name).get("active"):
+                ss(get_db(), name, None, False)  # the one replaced stops firing its clocks
+        reg.put(name, folder, pid)
+    return {"name": name, "other_machine": info["other_machine"]}
+
+
+def _sync_agents(db, r: dict[str, Any]) -> int:
+    """A project's boxes carry their Agent; the library may hold another version of it. The newer one wins:
+    the folder's when its files (or the save) are newer than the library's last change — an AGENTS.md edited
+    with another program, or a copy brought from another machine — otherwise the library's, as before."""
+    from .agents import AgentError, box_agent, update
+    nodes = [n for n in r["flow"].get("nodes") or [] if box_agent(n)]
+    if not nodes:
+        return 0
+    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": [box_agent(n) for n in nodes]}})}
+    try:
+        saved = datetime.fromisoformat(r.get("saved_at") or "").timestamp()
+    except ValueError:
+        saved = 0.0
+    canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
+    done = 0
+    for n in nodes:
+        a = lib.get(box_agent(n))
+        if not a:
+            continue
+        mine = {k: v for k, v in n["executor"].items() if k != "agent"}
+        if canon(mine) == canon(a.get("def") or {}):
+            continue
+        at = a.get("updated_at")
+        lib_time = at.replace(tzinfo=at.tzinfo or timezone.utc).timestamp() if isinstance(at, datetime) else 0.0
+        if max(saved, r["newest"].get(str(n.get("id")), 0.0)) > lib_time + 1:
+            try:
+                update(db, a["_id"], {"def": mine})
+                done += 1
+            except AgentError:
+                pass
+    return done
+
+
+@app.get("/api/projects/{name}/load", dependencies=[Depends(require_admin)])
+def project_load(name: str) -> Response:
+    """Open a project: the flow (files stored as blobs), the folder's fingerprint (to notice changes made
+    by other programs), what is missing."""
+    from .projects import read_project, stamp
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    with _project_lock:
+        r = read_project(get_db(), folder)
+        st = stamp(folder)
+    synced = _sync_agents(get_db(), r)
+    registry().touch(name)
+    out = {"flow": {**r["flow"], "name": name}, "path": str(folder), "warnings": r["warnings"],
+           "changed": r["changed"], "synced": synced, **st}
+    return Response(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), media_type="application/json")
+
+
+@app.post("/api/projects/{name}/panel", dependencies=[Depends(require_admin)])
+def project_panel(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """A control panel saves itself as you turn it: its two files go straight into the folder (the rest of the
+    flow is left as it is in the folder). `was` = the fingerprint before, so the editor can tell whether
+    another program had changed the folder meanwhile."""
+    from .projects import read_project, stamp, write_project
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    box, panel = str(body.get("box") or ""), body.get("panel")
+    if panel is not None and not (isinstance(panel, dict) and all(isinstance(panel.get(k), dict) for k in ("controls", "values"))):
+        raise HTTPException(422, "แผงควบคุมต้องอ้างไฟล์รายการปุ่มและไฟล์ค่า")
+    with _project_lock:
+        was = stamp(folder)
+        flow = read_project(get_db(), folder)["flow"]
+        node = next((n for n in flow.get("nodes") or [] if isinstance(n, dict) and n.get("id") == box), None)
+        if node is None or not isinstance(node.get("executor"), dict):
+            raise ProjectError(409, "กล่องนี้ยังไม่ได้บันทึกลงโฟลเดอร์ กดบันทึกผังก่อน", "NOT_SAVED")
+        ex = {k: v for k, v in node["executor"].items() if k != "panel"}
+        node["executor"] = {**ex, "panel": panel} if panel else ex
+        r = write_project(get_db(), folder, {**flow, "name": name})
+    return {"was": was, "stamp": r["stamp"], "files": r["files"], "written": r["written"]}
+
+
+@app.get("/api/projects/{name}/stamp", dependencies=[Depends(require_admin)])
+def project_stamp(name: str) -> dict[str, Any]:
+    from .projects import stamp
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return stamp(folder)
+
+
+@app.post("/api/projects/{name}/rename", dependencies=[Depends(require_admin)])
+def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """New name; folder = true also renames the folder (fails while another program holds a file in it)."""
+    from .gates import schedule_info
+    from .projects import FLOW_FILE, _write_atomic, check_name, read_doc, stamp
+    new = check_name(body.get("new_name"))
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    if new == name:
+        return {"name": name, "path": str(folder), **stamp(folder)}
+    if _name_taken(new):
+        raise ProjectError(409, f"มีโปรเจกต์ชื่อ {new} ในเครื่องนี้แล้ว", "NAME_TAKEN")
+    if schedule_info(get_db(), name).get("active"):
+        raise ProjectError(409, "ผังนี้เปิดใช้งานตามเวลาอยู่ ปิดการทำงานตามเวลาก่อนจึงเปลี่ยนชื่อได้", "SCHEDULED")
+    with _project_lock:
+        target = folder
+        if body.get("folder"):
+            target = folder.with_name(new)
+            if target.exists() and os.path.normcase(str(target)) != os.path.normcase(str(folder)):
+                raise ProjectError(409, f"มีโฟลเดอร์ชื่อนี้แล้ว: {target}", "FOLDER_EXISTS")
+            try:
+                folder.rename(target)
+            except OSError:
+                raise ProjectError(409, "เปลี่ยนชื่อโฟลเดอร์ไม่ได้ มีโปรแกรมอื่นเปิดไฟล์ในโฟลเดอร์ค้างไว้ ปิดโปรแกรมนั้นแล้วลองใหม่ "
+                                        "หรือเลือกเปลี่ยนแค่ชื่อผัง", "FOLDER_BUSY")
+        doc = read_doc(target)
+        doc["name"] = new
+        _write_atomic(target / FLOW_FILE, json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
+        registry().rename(name, new, target)
+        db = get_db()
+        for d in list(db.gate_controls.find({"_id": {"$regex": "^" + re.escape(name) + ":"}})):  # valves go along
+            db.gate_controls.replace_one({"_id": new + d["_id"][len(name):]}, {**d, "_id": new + d["_id"][len(name):]}, upsert=True)
+            db.gate_controls.delete_one({"_id": d["_id"]})
+    return {"name": new, "path": str(target), **stamp(target)}
+
+
+@app.post("/api/projects/{name}/reveal", dependencies=[Depends(require_admin)])
+def project_reveal(name: str, request: Request) -> dict[str, Any]:
+    """เปิดใน File Explorer (on the Server's machine)."""
+    _local_only(request)
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    if os.name != "nt":
+        raise HTTPException(501, "เปิดโฟลเดอร์ได้เฉพาะบน Windows")
+    os.startfile(str(folder))  # noqa: S606 (a folder this machine's list names)
+    return {"opened": str(folder)}
+
+
+@app.get("/api/projects/{name}/zip", dependencies=[Depends(require_admin)])
+def project_zip(name: str) -> StreamingResponse:
+    """บีบเป็น .zip เพื่อส่งต่อ: the whole folder."""
+    from urllib.parse import quote
+    from .projects import zip_folder
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return StreamingResponse(zip_folder(folder), media_type="application/zip",
+                             headers={"Content-Disposition": f"attachment; filename=\"project.zip\"; filename*=UTF-8''{quote(folder.name + '.zip')}"})
+
+
+@app.delete("/api/projects/{name}", dependencies=[Depends(require_admin)])
+def project_forget(name: str) -> dict[str, Any]:
+    """เอาออกจากรายการ: the folder itself is not touched."""
+    if not registry().remove(name):
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return {"removed": name}
+
+
+@app.post("/api/projects/migrate", dependencies=[Depends(require_admin)])
+def projects_migrate() -> dict[str, Any]:
+    """ย้ายผังเดิมเข้าโฟลเดอร์ทีเดียว: every old-style flow in data/flows becomes a folder in the projects place,
+    with its panels, files and run settings. The old file moves to data/flows/ย้ายเข้าโฟลเดอร์แล้ว (not deleted)."""
+    from .gates import schedule_info
+    from .projects import add_preset, is_project, read_doc, write_project, write_schedule
+    reg = registry()
+    root = reg.root()
+    moved, failed = [], []
+    done_dir = FLOW_DIR / "ย้ายเข้าโฟลเดอร์แล้ว"
+    for p in sorted(FLOW_DIR.glob("*.json")) if FLOW_DIR.exists() else []:
+        name = p.stem
+        if reg.get(name):
+            continue
+        try:
+            from .agents import resolve
+            # boxes take their Agent as the library has it now: changes made since the flow was last saved
+            # (panel values are saved into the library as you turn them) go into the folder too
+            flow = resolve(get_db(), json.loads(p.read_text(encoding="utf-8")))
+            folder, k = root / name, 2
+            while folder.exists() and any(folder.iterdir()) and not (is_project(folder) and read_doc(folder).get("name") == name):
+                folder, k = root / f"{name} ({k})", k + 1
+            with _project_lock:
+                r = write_project(get_db(), folder, {**flow, "name": name})
+                for d in get_db().run_presets.find({"flow": name}).sort("created_at", 1):
+                    add_preset(folder, d["name"], d["settings"], pid=d["_id"],
+                               created_at=d["created_at"].isoformat() if isinstance(d.get("created_at"), datetime) else None)
+                write_schedule(folder, bool(schedule_info(get_db(), name).get("active")))
+                reg.put(name, folder, r["id"], root=root)
+            done_dir.mkdir(parents=True, exist_ok=True)
+            os.replace(p, done_dir / p.name)
+            moved.append({"name": name, "path": str(folder)})
+        except (ProjectError, OSError, ValueError) as e:
+            failed.append({"name": name, "error": getattr(e, "message", None) or str(e)})
+    return {"moved": moved, "failed": failed, "root": str(root)}
+
+
+@app.get("/api/fs", dependencies=[Depends(require_admin)])
+def fs_browse(request: Request, path: str | None = None) -> dict[str, Any]:
+    """The folder browser of "เปิดโฟลเดอร์" / "เปลี่ยนที่": folders only, projects marked."""
+    _local_only(request)
+    from .projects import browse
+    return browse(path)
+
+
 # ---------------------------------------------------------------- Agent library (phase 3 section 10)
 
 def _agents_call(fn, *args):
@@ -290,7 +701,7 @@ def _agents_call(fn, *args):
 def agents_list() -> dict[str, Any]:
     """Every Agent in the library, and how many boxes of each saved flow hold each one."""
     from .agents import list_agents, uses
-    return {"agents": list_agents(get_db()), "uses": uses(FLOW_DIR)}
+    return {"agents": list_agents(get_db()), "uses": uses(FLOW_DIR, _project_files())}
 
 
 @app.post("/api/agents", dependencies=[Depends(require_admin)])
@@ -314,7 +725,7 @@ def agents_copy(aid: str) -> dict[str, Any]:
 @app.delete("/api/agents/{aid}", dependencies=[Depends(require_admin)])
 def agents_delete(aid: str) -> dict[str, Any]:
     from .agents import delete
-    return _agents_call(delete, get_db(), aid, FLOW_DIR)
+    return _agents_call(delete, get_db(), aid, FLOW_DIR, _project_files())
 
 
 # ---------------------------------------------------------------- control panels (phase 4)
@@ -687,6 +1098,10 @@ def resume_run(run_id: str) -> dict[str, Any]:
 @app.get("/api/flows/{name}/run-presets", dependencies=[Depends(require_admin)])
 def get_run_presets(name: str) -> list[dict[str, Any]]:
     _path(name)
+    folder = _project_folder(name)
+    if folder is not None:  # a project keeps them in its folder (ชุดค่ารัน/)
+        from .projects import list_presets
+        return [{"id": x["id"], "name": x["name"], "settings": x["settings"]} for x in list_presets(folder)]
     return [{"id": d["_id"], "name": d["name"], "settings": d["settings"]}
             for d in get_db().run_presets.find({"flow": name}).sort("created_at", 1)]
 
@@ -698,6 +1113,10 @@ def add_run_preset(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
     settings = body.get("settings")
     if not title or not isinstance(settings, dict) or len(json.dumps(settings)) > 20000:
         raise HTTPException(422, "ต้องมีชื่อและค่าตั้งของแบบการรัน")
+    folder = _project_folder(name)
+    if folder is not None:
+        from .projects import add_preset
+        return add_preset(folder, title, settings)
     db = get_db()
     if db.run_presets.count_documents({"flow": name}) >= 50:
         raise HTTPException(422, "บันทึกแบบการรันได้ไม่เกิน 50 แบบต่อผัง")
@@ -708,6 +1127,11 @@ def add_run_preset(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
 
 @app.delete("/api/flows/{name}/run-presets/{pid}", dependencies=[Depends(require_admin)])
 def delete_run_preset(name: str, pid: str) -> dict[str, Any]:
+    folder = _project_folder(name)
+    if folder is not None:
+        from .projects import delete_preset
+        delete_preset(folder, pid)
+        return {"deleted": pid}
     get_db().run_presets.delete_one({"_id": pid, "flow": name})
     return {"deleted": pid}
 
@@ -767,7 +1191,12 @@ def set_schedule(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     vid = None
     if active:
         vid = q.publish(get_db(), name, body.get("flow") or get_flow(name))["version_id"]
-    return ss(get_db(), name, vid, active)
+    out = ss(get_db(), name, vid, active)
+    folder = _project_folder(name)
+    if folder is not None:  # ตารางเวลา.json says it was on (it starts off on another machine)
+        from .projects import write_schedule
+        write_schedule(folder, active)
+    return out
 
 
 @app.post("/api/clocks/fire", dependencies=[Depends(require_admin)])
