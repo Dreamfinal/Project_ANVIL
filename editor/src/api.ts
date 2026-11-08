@@ -93,8 +93,9 @@ export type Gateway = { open: boolean; status: "off" | "starting" | "ready" | "u
 export type Backups = { dir: string; every_hours: number; keep_auto: number; backups: BackupInfo[] };
 /** how readable a panel is (server panel.panel_health): score 100 = every control readable, explained, with examples */
 export type PanelHealth = { count: number; score: number; groups: number; max_groups: number; problems: number;
-  names_ok: number; help_ok: number; examples_ok: number;
-  samples: Record<"names" | "help" | "examples", { id: string; name: string; why: string }[]> };
+  names_ok: number; help_ok: number; examples_ok: number; alike?: number;
+  samples: Record<"names" | "help" | "examples", { id: string; name: string; why: string }[]>
+    & { alike?: { id: string; name: string; why: string }[] } };
 export type ImproveJob = { status: string; tries: number; wrong: number; error: string | null };
 
 /** a project = one folder (server projects.py): this machine's list, and what a folder holds */

@@ -41,7 +41,8 @@ if "ตรวจทานแผงควบคุมทั้งแผง" in pr
             review.append({"id": c["id"], "action": "remove", "why": "กติกาความซื่อตรง ปรับแล้วงานหย่อน"})
         else:
             review.append({"id": c["id"], "action": "keep", "name": ("ห้าม" if first_bad else "") + c["name"],
-                           "group": "หมวด " + c["group"], "help": "เปิด = เข้มขึ้น · ปิด = ตามต้นฉบับ"})
+                           "group": "หมวด " + c["group"],
+                           "help": "เปิด = เข้มขึ้น · ปิด = ตามต้นฉบับ" if c["type"] == "switch" else "ค่ามากขึ้น = ละเอียดขึ้น"})
     out_dir = re.search(r"เขียนผลเป็นไฟล์ (\S+)/ผลตรวจทาน\.json", prompt).group(1)
     (work / out_dir).mkdir(parents=True, exist_ok=True)
     (work / out_dir / "ผลตรวจทาน.json").write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")

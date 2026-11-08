@@ -14,6 +14,7 @@
 AGENTS.md ของแต่ละสถานี = ไฟล์ NN-*.md + _กติกากลาง.md
 """
 
+import hashlib
 import json
 import sys
 import urllib.error
@@ -32,8 +33,12 @@ def md(n: str) -> str:
     return next(HERE.glob(f"{n}-*.md")).read_text(encoding="utf-8").rstrip() + "\n\n---\n\n" + COMMON
 
 
+NUM = {}  # station id → its number ("01" …), to find its AGENTS.md part and its panel in แผง/
+
+
 def station(nid, n, label, ins, outs, parent=None, internet=True, check=True):
     """check = a QC station: checks the previous station's work first, wrong work leaves on "งานเสีย"."""
+    NUM[nid] = n
     outs = [*outs, BAD] if check else outs
     return {"id": nid, "kind": "box", "parent": parent, "label": label, "x": 0, "y": 0,
             "inputs": [{"id": f"i{k}", "name": p, "required": True} for k, p in enumerate(ins)],
@@ -168,6 +173,16 @@ def call(method, path, body=None):
         return e.code, json.loads(e.read() or b"null")
 
 
+def blob(data: bytes) -> dict:
+    """Store a file on the server; the ref a box keeps for it."""
+    digest = hashlib.sha256(data).hexdigest()
+    req = urllib.request.Request(f"{API}/api/blobs/{digest}", method="PUT", data=data,
+                                 headers={"Content-Type": "application/octet-stream"})
+    with urllib.request.urlopen(req):
+        pass
+    return {"sha256": digest, "size": len(data)}
+
+
 s, r = call("POST", "/api/compile", flow)
 boxes = [n for n in nodes if n["kind"] == "box"]
 print("สถานี", len(boxes), "· กรอบ", len(PHASES), "· ท่อ", len(E), "· ตรวจผัง:", "ผ่าน" if r["ok"] else "มีจุดผิด")
@@ -183,10 +198,25 @@ if "--save" in sys.argv:
         s, c = call("POST", "/api/projects", {"name": NAME})
         if s != 200:
             sys.exit(f"สร้างโปรเจกต์ไม่ได้: {c}")
-    # boxes keep the library Agents the project already gave them (same box = same Agent)
+    # boxes keep the library Agents the project already gave them (same box = same Agent), and their control
+    # panels: a panel written by hand in แผง/NN-*.json replaces the box's panel (the values set are kept);
+    # without one, the panel the box has stays
     s, old = call("GET", f"/api/flows/{q}")
-    had = {n["id"]: (n.get("executor") or {}).get("agent") for n in (old.get("nodes") or [])} if s == 200 else {}
+    old_ex = {n["id"]: (n.get("executor") or {}) for n in (old.get("nodes") or [])} if s == 200 else {}
+    had = {k: ex.get("agent") for k, ex in old_ex.items()}
     for n in boxes:
+        before = old_ex.get(n["id"], {}).get("panel")
+        src = next((HERE / "แผง").glob(f"{NUM[n['id']]}-*.json"), None)
+        if src:
+            doc = json.loads(src.read_text(encoding="utf-8"))
+            empty = {"schema": "anvil-panel-values/1", "values": {}, "presets": [], "preset": None}
+            n["executor"]["panel"] = {
+                "controls": blob(src.read_bytes()),
+                "values": (before or {}).get("values") or blob(json.dumps(empty, ensure_ascii=False).encode("utf-8")),
+                "count": len(doc["controls"]), "preset": (before or {}).get("preset")}
+            print(f"แผง {n['label']}: {len(doc['controls'])} ปุ่ม จาก {src.name}")
+        elif before:
+            n["executor"]["panel"] = before
         if had.get(n["id"]):
             n["executor"]["agent"] = had[n["id"]]
             s, _ = call("PUT", f"/api/agents/{had[n['id']]['id']}",

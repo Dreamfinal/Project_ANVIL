@@ -392,6 +392,67 @@ class ImproveTests(unittest.TestCase):
         self.assertTrue(why_not_better(after, doc), "going back to the old panel is worse")
         self.assertTrue(why_not_better(doc, doc), "the same panel is not better")
 
+    def test_help_must_fit_a_card(self):
+        """9 Nov 2026: help that listed every option in 130–250 characters was cut off on the card and scored 100."""
+        from anvil.panel import HELP_MAX, help_problem, panel_health
+        sel = {"type": "select"}
+        self.assertIsNone(help_problem({**sel, "help": "ยิ่งลึก ยิ่งรู้ว่าใครพูดเป็นคนแรก แต่ใช้เวลานานขึ้น"}))
+        self.assertIsNone(help_problem({**sel, "help": "พิมพ์หัวเรื่อง · ว่าง = ไม่เน้น"}), "one 'x = y' is fine")
+        self.assertIn("ทีละตัวเลือก", help_problem({**sel, "help": "แคบ = ค้นน้อย · กว้าง = ค้นมาก"}))
+        self.assertIn("ยาวเกิน", help_problem({**sel, "help": "ก" * (HELP_MAX + 1)}))
+        self.assertIsNone(help_problem({"type": "switch", "help": "เปิด = มีลิงก์สำรอง · ปิด = ลิงก์ต้นทางอย่างเดียว"}))
+        self.assertIn("เปิด", help_problem({"type": "switch", "help": "สลับแหล่งข่าว"}))
+        listing = {"id": "w", "type": "steps", "name": "น้ำหนักความรุนแรง", "group": "g", "default": "รอง",
+                   "help": "รอง = ใช้ทีหลัง · ร่วม = เทียบกัน · นำ = มาก่อน",
+                   "options": [{"label": "รอง", "text": "", "example": "ก"}, {"label": "นำ", "text": "x", "example": "ข"}]}
+        h = panel_health({"schema": "anvil-panel/1", "controls": [listing]})
+        self.assertEqual((h["help_ok"], h["score"] < 100), (0, True))
+
+    def test_controls_named_alike_are_flagged(self):
+        from anvil.panel import panel_health, similar_names
+        base = {"type": "switch", "group": "g", "help": "เปิด = มาก · ปิด = น้อย", "default": False,
+                "off": {"text": "", "example": "ก"}, "on": {"text": "x", "example": "ข"}}
+        cs = [{**base, "id": f"d{i}", "name": f"รายละเอียดส่วน {i}"} for i in range(4)] + [{**base, "id": "o", "name": "ภาษาที่ใช้ค้น"}]
+        self.assertEqual([len(s) for s in similar_names(cs)], [4])
+        self.assertEqual(similar_names(cs[:3] + cs[4:]), [], "3 alike is not flagged")
+        h = panel_health({"schema": "anvil-panel/1", "controls": cs})
+        self.assertEqual(h["alike"], 4)
+        self.assertLess(h["score"], 100)
+        self.assertIn("รวมเป็นปุ่มเดียว", h["samples"]["alike"][0]["why"])
+
+    def test_made_up_mark_is_taken_off_examples(self):
+        from anvil.panel import apply_review, merge_parts
+        c = {"id": "s", "type": "switch", "name": "ลิงก์สำรอง", "group": "g", "help": "เปิด = มี · ปิด = ไม่มี", "default": False,
+             "off": {"text": "", "example": "เรื่องสมมติ: มีแค่ลิงก์เดิม"}, "on": {"text": "x", "example": "เรื่องสมมติ : มีลิงก์สำเนา"}}
+        merged = merge_parts([{"controls": [c]}])["controls"][0]
+        self.assertEqual((merged["off"]["example"], merged["on"]["example"]), ("มีแค่ลิงก์เดิม", "มีลิงก์สำเนา"))
+        kept, _ = apply_review({"schema": "anvil-panel/1", "controls": [c]}, [])
+        self.assertEqual(kept["controls"][0]["off"]["example"], "มีแค่ลิงก์เดิม")
+
+    def test_review_refuses_help_that_lists_options(self):
+        from anvil.panel import check_review
+        c = {"id": "q", "type": "select", "name": "ภาษา", "group": "g", "default": "ไทย",
+             "options": [{"label": "ไทย", "text": ""}, {"label": "อังกฤษ", "text": "x"}]}
+        keep = {"id": "q", "action": "keep", "name": "ภาษาที่ใช้ค้น", "group": "การค้น"}
+        self.assertEqual(check_review([{**keep, "help": "ใช้ภาษาไหนค้นข่าวเก่า"}], [c]), [])
+        self.assertTrue(check_review([{**keep, "help": "ไทย = ค้นไทย · อังกฤษ = ค้นอังกฤษ"}], [c]))
+
+    def test_news_factory_box_1_panel_reads_well(self):
+        """The hand-written panel of โรงงานหาข่าว box 1 (9 Nov 2026): fits its AGENTS.md, scores 100, one made-up story."""
+        import json
+        from pathlib import Path
+        from anvil.panel import check_analysis, panel_health
+        ex = Path(__file__).resolve().parents[2] / "examples" / "โรงงานหาข่าว"
+        doc = json.loads((ex / "แผง" / "01-บันทึกเบาะแส.json").read_text(encoding="utf-8"))
+        md = (ex / "01-บันทึกเบาะแส.md").read_text(encoding="utf-8").rstrip() + "\n\n---\n\n" + \
+            (ex / "_กติกากลาง.md").read_text(encoding="utf-8")
+        self.assertEqual(check_analysis(doc, md), [])
+        self.assertEqual(panel_health(doc)["score"], 100)
+        text = json.dumps(doc, ensure_ascii=False)
+        self.assertNotIn("เรื่องสมมติ", text)
+        self.assertNotIn("ศูนย์บริการ", text)
+        self.assertLessEqual(len(doc["controls"]), 20)
+
 
 class AiModelTests(unittest.TestCase):
     """"ให้ AI วิเคราะห์" asks which model and how hard to think (owner's request 8 Nov 2026)."""

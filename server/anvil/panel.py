@@ -635,7 +635,10 @@ def check_review(doc: Any, controls: list[dict[str, Any]]) -> list[str]:
                 bad.append(f"{r['id']}: เก็บไว้ต้องมี name, group, help")
                 continue
             groups.add(r["group"].strip())
-            bad += [f"{r['id']}: {why}" for why in owner_words({**by_id[r["id"]], "name": r["name"], "help": r["help"]})]
+            kept = {**by_id[r["id"]], "name": r["name"], "help": r["help"]}
+            bad += [f"{r['id']}: {why}" for why in owner_words(kept)]
+            if (why := help_problem(kept)) and not why.startswith("สวิตช์"):  # the switch form is in owner_words
+                bad.append(f"{r['id']}: คำอธิบาย{why}")
         else:
             bad.append(f"{r['id']}: action ต้องเป็น keep หรือ remove")
     missing = [cid for cid in by_id if cid not in seen]
@@ -658,6 +661,7 @@ def apply_review(panel_doc: dict[str, Any], review: list[dict[str, Any]]) -> tup
             continue
         if r and r.get("action") == "keep":
             c = {**c, "name": r["name"].strip(), "group": r["group"].strip(), "help": r["help"].strip()}
+        c = tidy_examples(c)
         g = c.get("group") or DEFAULT_GROUP
         if g not in order:
             order.append(g)
@@ -674,6 +678,14 @@ def apply_review(panel_doc: dict[str, Any], review: list[dict[str, Any]]) -> tup
 # new to the Agent.
 
 MAX_NAME = 40
+# help is one short sentence: a card on the panel shows 2 lines of it (owner 9 Nov 2026: a 33-control panel whose
+# help listed every option in 130–250 characters was cut off and nobody could read it)
+HELP_MAX = 80
+HELP_MAX_SWITCH = 100
+LISTING = re.compile(r"\S\s*=\s*\S")  # "ก = …": a help that lists what each option means has two or more
+SIMILAR_PREFIX = 6   # names that start with the same 6 characters ("รายละเอียด…", "น้ำหนัก…") …
+SIMILAR_MANY = 4     # … 4 or more times on one panel: one control per item where one control would do
+FAKE_MARK = re.compile(r"^\s*เรื่องสมมติ\s*[:：]\s*")  # ANVIL says an example is made up itself
 POLISH_INPUT = "ปุ่มที่ต้องเติม.json"
 POLISH_FILE = "ผลเติม.json"
 POLISH_CHUNK = 50  # controls per job (the hand version used 15–70 per piece, cut at groups)
@@ -709,9 +721,52 @@ def name_ok(c: dict[str, Any]) -> bool:
     return bool(n) and len(n) <= MAX_NAME and not n.startswith(BAD_NAME_START)
 
 
-def help_ok(c: dict[str, Any]) -> bool:
+def help_problem(c: dict[str, Any]) -> str | None:
+    """Why the help does not read well on a card, or None: missing, too long, a switch without "เปิด = … · ปิด = …",
+    or (other types) listing what each option means instead of saying what the control is for."""
     h = str(c.get("help") or "").strip()
-    return ("เปิด =" in h and "ปิด =" in h) if c.get("type") == "switch" else bool(h)
+    if not h:
+        return "ไม่มีคำอธิบาย"
+    if c.get("type") == "switch":
+        if not ("เปิด =" in h and "ปิด =" in h):
+            return "สวิตช์ต้องเป็น \"เปิด = … · ปิด = …\""
+        return f"ยาวเกิน {HELP_MAX_SWITCH} ตัวอักษร" if len(h) > HELP_MAX_SWITCH else None
+    if len(LISTING.findall(h)) >= 2:
+        return "ไล่ความหมายทีละตัวเลือก (ก = … · ข = …)"
+    return f"ยาวเกิน {HELP_MAX} ตัวอักษร" if len(h) > HELP_MAX else None
+
+
+def help_ok(c: dict[str, Any]) -> bool:
+    return help_problem(c) is None
+
+
+def similar_names(cs: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Sets of SIMILAR_MANY or more controls whose names start alike ("รายละเอียดฉบับแก้ไข", "รายละเอียดเทียบข่าวเดิม",
+    …): usually one control per item where one control would do."""
+    by: dict[str, list[dict[str, Any]]] = {}
+    for c in cs:
+        n = str(c.get("name") or "").strip()
+        if len(n) > SIMILAR_PREFIX:
+            by.setdefault(n[:SIMILAR_PREFIX], []).append(c)
+    return [v for v in by.values() if len(v) >= SIMILAR_MANY]
+
+
+def tidy_examples(c: dict[str, Any]) -> dict[str, Any]:
+    """The control with "เรื่องสมมติ:" taken off the start of its examples (ANVIL already says they are made up)."""
+    def fix(h: Any) -> Any:
+        if isinstance(h, dict) and _str(h.get("example")) and FAKE_MARK.match(h["example"]):
+            return {**h, "example": FAKE_MARK.sub("", h["example"], count=1)}
+        return h
+    c = fix(c)
+    for k in ("on", "off", "hit", "miss"):
+        if isinstance(c.get(k), dict):
+            c = {**c, k: fix(c[k])}
+    if isinstance(c.get("options"), list):
+        c = {**c, "options": [fix(o) for o in c["options"]]}
+    if isinstance(c.get("examples"), list):
+        c = {**c, "examples": [{**e, "text": FAKE_MARK.sub("", e["text"], count=1)} if isinstance(e, dict) and _str(e.get("text")) else e
+                               for e in c["examples"]]}
+    return c
 
 
 def polish_needs(c: dict[str, Any]) -> list[str]:
@@ -728,11 +783,13 @@ def panel_health(doc: Any) -> dict[str, Any]:
     names = [c for c in cs if not name_ok(c)]
     helps = [c for c in cs if not help_ok(c)]
     exs = [c for c in cs if missing_examples(c)]
+    alike = similar_names(cs)
+    alike_n = sum(len(s) for s in alike)
     groups = len({c.get("group") or DEFAULT_GROUP for c in cs})
     problems = len(report["problems"])
     if n:
         parts = [1 - len(names) / n, 1 - len(helps) / n, 1 - len(exs) / n,
-                 1.0 if groups <= MAX_GROUPS else MAX_GROUPS / groups, 1 - min(problems, n) / n]
+                 1.0 if groups <= MAX_GROUPS else MAX_GROUPS / groups, 1 - min(problems, n) / n, 1 - alike_n / n]
         score = int(100 * sum(parts) / len(parts) + 1e-9)  # rounded down: 100 only when nothing is left
     else:
         score = 100
@@ -741,12 +798,15 @@ def panel_health(doc: Any) -> dict[str, Any]:
         return [{"id": str(c.get("id")), "name": str(c.get("name") or ""), "why": why(c)} for c in bad[:3]]
     return {
         "count": n, "score": score, "groups": groups, "max_groups": MAX_GROUPS, "problems": problems,
-        "names_ok": n - len(names), "help_ok": n - len(helps), "examples_ok": n - len(exs),
+        "names_ok": n - len(names), "help_ok": n - len(helps), "examples_ok": n - len(exs), "alike": alike_n,
         "samples": {
             "names": sample(names, lambda c: "ขึ้นต้นด้วยคำปฏิเสธ" if str(c.get("name") or "").strip().startswith(BAD_NAME_START)
                             else f"ยาวเกิน {MAX_NAME} ตัวอักษร" if c.get("name") else "ไม่มีชื่อ"),
-            "help": sample(helps, lambda c: str(c.get("help") or "") or "ไม่มีคำอธิบาย"),
+            "help": sample(helps, lambda c: f"{help_problem(c)}: {str(c.get('help') or '')[:120]}"),
             "examples": sample(exs, lambda c: f"ขาดตัวอย่าง {len(missing_examples(c))} ค่า"),
+            "alike": [{"id": str(s[0].get("id")), "name": str(s[0].get("name") or ""),
+                       "why": f"{len(s)} ปุ่มชื่อขึ้นต้นเหมือนกัน \"{str(s[0].get('name'))[:SIMILAR_PREFIX]}…\" ควรรวมเป็นปุ่มเดียว"}
+                      for s in alike[:3]],
         },
     }
 
@@ -809,8 +869,8 @@ def _polish_value(c: dict[str, Any], r: dict[str, Any], need: str) -> tuple[Any,
         return v, None if name_ok({"name": v}) else f"ชื่อต้องไม่ว่าง ไม่เกิน {MAX_NAME} ตัวอักษร ไม่ขึ้นต้นด้วย ห้าม/ไม่/อย่า"
     if need == "help":
         v = str(r.get("help") or "").strip()
-        return v, None if help_ok({**c, "help": v}) else (
-            "คำอธิบายสวิตช์ต้องมีรูปแบบ \"เปิด = … · ปิด = …\"" if c.get("type") == "switch" else "ไม่มีคำอธิบาย")
+        why = help_problem({**c, "help": v})
+        return v, why and f"คำอธิบาย: {why}"
     if need.startswith("option:"):
         v = (r.get("options") or {}).get(need[7:]) if isinstance(r.get("options"), dict) else None
         why = _example_bad(v)
@@ -897,6 +957,8 @@ def why_not_better(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
         bad.append(f"หมวดเพิ่มขึ้น ({hb['groups']} → {ha['groups']})")
     if ha["problems"] > hb["problems"]:
         bad.append(f"ปุ่มที่ใช้ไม่ได้เพิ่มขึ้น ({hb['problems']} → {ha['problems']})")
+    if ha["alike"] > hb["alike"]:
+        bad.append(f"ปุ่มชื่อคล้ายกันเพิ่มขึ้น ({hb['alike']} → {ha['alike']})")
     if ha["score"] < hb["score"] or (hb["score"] < 100 and ha["score"] == hb["score"]):
         bad.append(f"คะแนนไม่ดีขึ้น ({hb['score']}% → {ha['score']}%)")
     old = {c.get("id"): c for c in before.get("controls") or [] if isinstance(c, dict)}
@@ -922,7 +984,7 @@ def merge_parts(parts: list[dict[str, Any]]) -> dict[str, Any]:
             while cid in seen:
                 cid, k = f"{base}-{k}", k + 1
             seen.add(cid)
-            out.append({**c, "id": cid})
+            out.append(tidy_examples({**c, "id": cid}))
     return {"schema": SCHEMA, "controls": out}
 
 

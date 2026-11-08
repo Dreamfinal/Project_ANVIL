@@ -18,17 +18,19 @@ function HealthTable({ before, after }: { before: PanelHealth; after?: PanelHeal
         <td>{what}</td>
         <td className={good(before) ? "lv-ok" : "lv-error"}>{ok(before).toLocaleString()} / {before.count.toLocaleString()}</td>
         {after ? <td className={good(after) ? "lv-ok" : "lv-error"}>{ok(after).toLocaleString()} / {after.count.toLocaleString()}</td>
-          : <td className="muted small">{sample && before.samples[sample].map((s) => `"${s.name}": ${s.why}`).join(" · ")}</td>}
+          : <td className="muted small">{sample && (before.samples[sample] ?? []).map((s) => `"${s.name}": ${s.why}`).join(" · ")}</td>}
       </tr>
     );
   };
+  const notAlike = (h: PanelHealth) => h.count - (h.alike ?? 0);
   return (
     <table className="improve-table">
       <thead><tr><th>ตรวจเรื่อง</th><th>{after ? "ก่อน" : "ตอนนี้"}</th><th>{after ? "หลัง" : "ตัวอย่างที่เจอ"}</th></tr></thead>
       <tbody>
         {row("ชื่อปุ่มบอกเรื่องตรงๆ", (h) => h.names_ok, "names")}
-        {row("คำอธิบายบอกผล (สวิตช์: เปิด = … · ปิด = …)", (h) => h.help_ok, "help")}
+        {row("คำอธิบายสั้นประโยคเดียว ไม่ไล่ทีละตัวเลือก (สวิตช์: เปิด = … · ปิด = …)", (h) => h.help_ok, "help")}
         {row("มีตัวอย่างผลงานทุกค่า", (h) => h.examples_ok, "examples")}
+        {row("ไม่มีปุ่มชื่อคล้ายกันหลายปุ่ม (ควรรวมเป็นปุ่มเดียว)", notAlike, "alike")}
         <tr>
           <td>จำนวนหมวด (ไม่เกิน {before.max_groups})</td>
           <td className={before.groups <= before.max_groups ? "lv-ok" : "lv-error"}>{before.groups}</td>
