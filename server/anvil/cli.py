@@ -76,6 +76,97 @@ def _backup_cmd(a, c: Client) -> None:
     print(f"กู้คืนแล้ว · ของเดิมก่อนกู้คืนสำรองไว้ที่ {r['before']}" + (f" · ผังเดิมอยู่ที่ {r['old_flows']}" if r["old_flows"] else ""))
 
 
+def _google_login(client: dict) -> dict:
+    """The owner signs in to Google in their own browser (OAuth for installed apps, loopback + PKCE) and allows
+    Sheets access; returns {client_id, client_secret, refresh_token}. client = Google's OAuth client JSON."""
+    import base64
+    import hashlib
+    import http.server
+    import secrets as pysecrets
+    import urllib.parse
+    import urllib.request
+    import webbrowser
+    c = client.get("installed") or client.get("web") or client
+    cid, csec = c.get("client_id"), c.get("client_secret")
+    if not cid or not csec:
+        raise SystemExit("ไฟล์นี้ไม่ใช่ OAuth client ของ Google (ต้องมี client_id และ client_secret)")
+    verifier = pysecrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    state = pysecrets.token_urlsafe(16)
+    got: dict = {}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            if q.get("state") == state:
+                got.update(q)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write("<h3>ANVIL: ล็อกอินเสร็จแล้ว ปิดหน้านี้ได้</h3>".encode("utf-8"))
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+    redirect = f"http://127.0.0.1:{srv.server_port}"
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
+        "client_id": cid, "redirect_uri": redirect, "response_type": "code", "access_type": "offline",
+        "prompt": "consent", "scope": "https://www.googleapis.com/auth/spreadsheets", "state": state,
+        "code_challenge": challenge, "code_challenge_method": "S256"})
+    print("เปิดเบราว์เซอร์ให้ล็อกอิน Google แล้วกดอนุญาตสิทธิ์ Google Sheets (ถ้าไม่เปิดเอง คัดลอกลิงก์นี้ไปเปิด):\n" + url)
+    webbrowser.open(url)
+    srv.timeout = 300
+    while not got.get("code") and not got.get("error"):
+        srv.handle_request()
+    srv.server_close()
+    if not got.get("code"):
+        raise SystemExit(f"ล็อกอินไม่สำเร็จ: {got.get('error')}")
+    body = urllib.parse.urlencode({"code": got["code"], "client_id": cid, "client_secret": csec,
+                                   "redirect_uri": redirect, "grant_type": "authorization_code",
+                                   "code_verifier": verifier}).encode()
+    with urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=body), timeout=30) as r:
+        tok = json.loads(r.read())
+    if not tok.get("refresh_token"):
+        raise SystemExit("Google ไม่ได้ให้ refresh token มา ลองใหม่อีกครั้ง")
+    return {"client_id": cid, "client_secret": csec, "refresh_token": tok["refresh_token"]}
+
+
+def _google_cmd(a) -> None:
+    """google-import: keep a Google login (authorized_user JSON with Sheets access) protected in
+    data/server-secrets.json, for writing the Server's address into the Sheet (phase 5 C6).
+    sheet-check: read ANVIL's columns of the Sheet with that login and say what the row says."""
+    from . import discovery as d
+    from .api import DATA_DIR, SECRETS_FILE
+    from .gateway import SHEETS_SCOPE, Sheet
+    from .secretbox import store_get, store_put
+    if a.cmd == "google-login":
+        login = _google_login(json.loads(Path(a.client_file).read_text(encoding="utf-8-sig")))
+        Sheet(login).rows()
+        store_put(DATA_DIR / SECRETS_FILE, "google_user", json.dumps(login))
+        print("ล็อกอิน Google แล้ว เก็บแบบเข้ารหัสใน data/server-secrets.json อ่าน Sheet ได้")
+        return
+    if a.cmd == "google-import":
+        info = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
+        if info.get("type") != "authorized_user" or SHEETS_SCOPE not in (info.get("scopes") or [SHEETS_SCOPE]):
+            raise SystemExit("ไฟล์นี้ไม่ใช่บัญชี Google แบบ authorized_user ที่มีสิทธิ์ Sheets")
+        login = {k: info[k] for k in ("client_id", "client_secret", "refresh_token") if k in info}
+        Sheet(login).rows()  # proves the login works and can read the Sheet before keeping it
+        store_put(DATA_DIR / SECRETS_FILE, "google_user", json.dumps(login))
+        print("เก็บบัญชี Google แล้ว (เข้ารหัสใน data/server-secrets.json) อ่าน Sheet ได้")
+        return
+    raw = store_get(DATA_DIR / SECRETS_FILE, "google_user")
+    if not raw:
+        raise SystemExit("ยังไม่ได้ตั้งบัญชี Google (anvil_cli.py google-import <ไฟล์>)")
+    rows = Sheet(json.loads(raw)).rows()
+    print(json.dumps(rows, ensure_ascii=False, indent=2))
+    if len(rows) >= 2:
+        try:
+            print("ตรวจแถว:", d.check_row(dict(zip(d.COLUMNS, rows[1]))))
+        except d.DiscoveryError as e:
+            print("ตรวจแถว:", e.code, e.message)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="anvil")
     ap.add_argument("--server", default="http://127.0.0.1:8790")
@@ -85,6 +176,9 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--count", type=int, default=1); r.add_argument("--lease", type=int); r.add_argument("--attempts", type=int)
     s = sub.add_parser("status"); s.add_argument("run_id"); s.add_argument("--watch", action="store_true")
     o = sub.add_parser("results"); o.add_argument("run_id")
+    gi = sub.add_parser("google-import"); gi.add_argument("file")
+    gl = sub.add_parser("google-login"); gl.add_argument("client_file")
+    sub.add_parser("sheet-check")
     sub.add_parser("backup")
     sub.add_parser("backups")
     rs = sub.add_parser("restore"); rs.add_argument("zip"); rs.add_argument("--yes", action="store_true")
@@ -93,6 +187,8 @@ def main(argv: list[str] | None = None) -> None:
 
     if a.cmd in ("backup", "backups", "restore"):
         _backup_cmd(a, c)
+    elif a.cmd in ("google-import", "google-login", "sheet-check"):
+        _google_cmd(a)
     elif a.cmd == "publish":
         print(json.dumps(c.json("POST", f"/api/flows/{a.flow}/publish"), ensure_ascii=False, indent=2))
     elif a.cmd == "run":

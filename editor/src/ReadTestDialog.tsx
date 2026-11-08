@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type RunStatus } from "./api";
 import { agentsMdInfo } from "./model";
+import StartWorker, { ensureLocalWorker } from "./StartWorker";
 import type { Executor } from "./types";
 
 type Props = { box: { label: string; executor: Executor; requires: string[] }; onClose: () => void };
@@ -23,6 +24,7 @@ export default function ReadTestDialog({ box, onClose }: Props) {
     let timer = 0;
     (async () => {
       try {
+        if (provider === "codex") await ensureLocalWorker(); // the Codex of this PC reads it, no trip to the machines tab
         const w = await api.workers();
         if (alive) setNoMachine(!w.workers.some((x) => x.online && x.tags.includes(provider)));
         const { run_id } = await api.readTest(box);
@@ -74,7 +76,7 @@ export default function ReadTestDialog({ box, onClose }: Props) {
         {!finished && (
           <div className={`worker-note ${noMachine ? "warn" : "ok"}`}>
             {noMachine
-              ? <>ยังไม่มีเครื่องที่มี {provider} ออนไลน์ งานรอในคิวจนกว่าจะมีเครื่องมาหยิบ</>
+              ? <>ยังไม่มีเครื่องที่มี {provider} ออนไลน์ งานรอในคิวจนกว่าจะมีเครื่องมาหยิบ <StartWorker /></>
               : busy ? <>Agent กำลังอ่าน… (มักใช้เวลาไม่ถึง 1–2 นาที)</> : <>กำลังส่งงานให้ Agent…</>}
           </div>
         )}

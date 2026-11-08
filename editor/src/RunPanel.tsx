@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
+import StartWorker from "./StartWorker";
 import type { FileRef } from "./types";
 
 type Props = {
@@ -132,6 +133,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
             {w.machines ? `เครื่องที่ออนไลน์ ${w.machines} เครื่องยังไม่มี` : "ยังไม่มีเครื่องไหนออนไลน์"}
             {w.missing.some((m) => m.startsWith("py:")) && " · ติดตั้งแพ็กเกจบนเครื่อง Worker แล้วเครื่องรู้เองภายใน 1 นาที"}
           </span>
+          {!w.machines && <StartWorker note={false} />}
         </div>
       ))}
 

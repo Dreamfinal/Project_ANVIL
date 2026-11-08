@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
+import StartWorker, { ensureLocalWorker } from "../StartWorker";
 import type { Control, Executor } from "../types";
 
 const LEVELS: [string, string][] = [
@@ -15,32 +16,50 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
   onApply: (controls: Control[], removed: string[]) => void; onClose: () => void;
 }) {
   const [level, setLevel] = useState("กลาง");
-  const [runId, setRunId] = useState<string | null>(null);
+  // the analysis run of this box is remembered, so closing the page (or a reload) does not throw away
+  // the AI work already paid for: opening the dialog again picks the same run up
+  const KEY = `anvil.analyze.${label}`;
+  const remember = (id: string | null) => { try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY); } catch { /* ignore */ } };
+  const [runId, setRunId] = useState<string | null>(() => { try { return localStorage.getItem(KEY); } catch { return null; } });
   const [res, setRes] = useState<Result | null>(null);
   const [err, setErr] = useState("");
   const [drop, setDrop] = useState<Set<string>>(new Set());
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
+  const watch = (id: string) => {
+    const tick = async () => {
+      if (!alive.current) return;
+      try {
+        const x = await api.panelAnalyzeResult(id);
+        if (!alive.current) return;
+        if (x.state === "cancelled") { remember(null); setRunId(null); setRes(null); return; }
+        setRes(x);
+        if (x.state === "finished") return;
+      } catch (e) {
+        if ((e as Error).message.includes("404") || (e as Error).message.includes("ไม่พบ")) { remember(null); setRunId(null); return; }
+      }
+      window.setTimeout(tick, 2000);
+    };
+    tick();
+  };
+  useEffect(() => { if (runId) watch(runId); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const start = async () => {
     setErr("");
     try {
+      await ensureLocalWorker(); // the Codex of this PC does it, no need to turn the worker on first
       const r = await api.panelAnalyze({ label, executor, requires }, level, current.map((c) => ({ id: c.id, name: c.name, type: String(c.type) })));
       setRunId(r.run_id);
-      const tick = async () => {
-        if (!alive.current) return;
-        try {
-          const x = await api.panelAnalyzeResult(r.run_id);
-          if (!alive.current) return;
-          setRes(x);
-          if (x.state === "finished" || x.state === "cancelled") return;
-        } catch { /* try again */ }
-        window.setTimeout(tick, 2000);
-      };
-      tick();
+      remember(r.run_id);
+      watch(r.run_id);
     } catch (e) { setErr((e as Error).message); }
   };
-  const close = () => { if (runId && res?.state !== "finished") api.cancelRun(runId).catch(() => {}); onClose(); };
+  const close = () => {
+    if (runId && res?.state !== "finished") api.cancelRun(runId).catch(() => {});
+    remember(null);
+    onClose();
+  };
 
   // what the new list means for the panel as it is
   const plan = useMemo(() => {
@@ -61,6 +80,7 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
     if (!plan) return;
     // controls the AI did not list again stay unless the person ticked them for deletion
     const stay = plan.missing.filter((c) => !drop.has(c.id));
+    remember(null);
     onApply([...plan.controls, ...stay], [...drop]);
   };
   const parts = res?.parts ?? [];
@@ -91,11 +111,14 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
               {parts.map((p) => (
                 <div key={p.part} className={p.status === "FAILED" || p.status === "DEAD" ? "lv-error" : ""}>
                   ช่วงที่ {p.part}: {p.status === "DONE" ? `✓ ได้ ${p.controls} ปุ่ม` : p.status === "CLAIMED" ? "AI กำลังวิเคราะห์…"
-                    : p.status === "READY" ? "รอเครื่องว่าง" : p.status === "FAILED" || p.status === "DEAD" ? `✗ ไม่สำเร็จ: ${p.error ?? ""}` : p.status}
+                    : p.status === "READY" ? "รอคิว" : p.status === "FAILED" || p.status === "DEAD" ? `✗ ไม่สำเร็จ: ${p.error ?? ""}` : p.status}
                   {p.wrong > 0 && <span className="muted"> · รายการผิด {p.wrong} ครั้ง (ทำใหม่ให้แล้ว)</span>}
                 </div>
               ))}
             </div>
+            {parts.some((p) => p.status === "READY") && (
+              <div className="worker-note warn">มีช่วงที่ยังรอคิว <StartWorker /></div>
+            )}
             {plan && (
               <div className="field">
                 <b>ผลวิเคราะห์: {plan.controls.length} ปุ่ม</b>

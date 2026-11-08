@@ -51,6 +51,27 @@ def reveal(doc: dict[str, str]) -> str:
     return doc["plain"]
 
 
+_store_lock = __import__("threading").Lock()
+
+
+def store_get(path: Path, name: str) -> str | None:
+    """One secret from a store file ({name: sealed}), or None."""
+    with _store_lock:
+        store = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return reveal(store[name]) if name in store else None
+
+
+def store_put(path: Path, name: str, value: str | None) -> None:
+    """Set (or with None, remove) one secret in a store file, keeping the others."""
+    with _store_lock:
+        store = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if value is None:
+            store.pop(name, None)
+        else:
+            store[name] = seal(value, f"ANVIL {name}")
+        write_private(path, store)
+
+
 def write_private(path: Path, doc: dict[str, Any]) -> None:
     """Write a JSON file atomically, readable by this user only where the OS allows it."""
     path.parent.mkdir(parents=True, exist_ok=True)

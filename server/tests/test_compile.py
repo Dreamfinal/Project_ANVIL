@@ -509,5 +509,153 @@ class TimerNextFire(unittest.TestCase):
         self.assertEqual(r["sinks"], ["n1999:out"])
 
 
+class DiscoveryTests(unittest.TestCase):
+    """Phase 5 C5 / C6: the signed address in the Google Sheet, and what a Worker accepts. No network."""
+
+    def setUp(self):
+        from anvil import discovery as d, ed25519
+        self.d, self.e = d, ed25519
+        self.secret = bytes(range(32))
+        self.trusted = {"anvil-t": d.b64(ed25519.public_key(self.secret))}
+
+    def row(self, **kw):
+        return self.d.sign_row(self.secret, "anvil-t", "https://quiet-river-1.trycloudflare.com", "srv1", **kw)
+
+    def test_ed25519_rfc8032_vectors(self):
+        e = self.e
+        sk = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+        pk = bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
+        sig = bytes.fromhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")
+        self.assertEqual(e.public_key(sk), pk)
+        self.assertEqual(e.sign(sk, b""), sig)
+        self.assertTrue(e.verify(pk, b"", sig))
+        self.assertFalse(e.verify(pk, b"x", sig))
+
+    def test_signed_row_is_followed_only_when_it_checks_out(self):
+        d = self.d
+        self.assertEqual(d.check_row(self.row(status="ready"), self.trusted),
+                         {"origin": "https://quiet-river-1.trycloudflare.com", "server_id": "srv1"})
+        cases = {
+            "BAD_SIGNATURE": {**self.row(status="ready"), "anvil_url": "https://evil-1.trycloudflare.com"},
+            "UNTRUSTED_KEY": {**self.row(status="ready"), "anvil_key_id": "other"},
+            "PAUSED": self.row(status="paused"),
+        }
+        for code, row in cases.items():
+            with self.assertRaises(d.DiscoveryError) as e:
+                d.check_row(row, self.trusted)
+            self.assertEqual(e.exception.code, code)
+        from datetime import datetime, timedelta, timezone
+        old = self.d.sign_row(self.secret, "anvil-t", "https://quiet-river-1.trycloudflare.com", "srv1", "ready",
+                              now=datetime.now(timezone.utc) - timedelta(minutes=20))
+        with self.assertRaises(d.DiscoveryError) as e:
+            d.check_row(old, self.trusted)
+        self.assertEqual(e.exception.code, "EXPIRED", "an old address is never used")
+
+    def test_only_public_https_addresses(self):
+        d = self.d
+        for bad in ("http://quiet-river-1.trycloudflare.com", "https://localhost", "https://192.168.1.10",
+                    "https://x.trycloudflare.com/path", "https://user:pw@x.trycloudflare.com", "https://x.local"):
+            with self.assertRaises(d.DiscoveryError, msg=bad):
+                d.public_origin(bad)
+        self.assertEqual(d.check_url("http://127.0.0.1:8790"), "http://127.0.0.1:8790")
+        self.assertEqual(d.check_url("http://192.168.1.20:8790/"), "http://192.168.1.20:8790", "same home network")
+        self.assertEqual(d.check_url("https://a-b.trycloudflare.com"), "https://a-b.trycloudflare.com")
+        with self.assertRaises(d.DiscoveryError):
+            d.check_url("http://anvil.example.com:8790")
+
+    def test_reads_its_own_columns_beside_wcb(self):
+        d = self.d
+        r = self.row(status="ready")
+        head = ["api_url", "status", "next_api_url", "", *d.COLUMNS]
+        body = ["https://old-wcb.trycloudflare.com", "offline", "https://next.trycloudflare.com", "", *[r[c] for c in d.COLUMNS]]
+        import csv
+        import io
+        buf = io.StringIO()
+        csv.writer(buf).writerows([head, body])
+        orig = d._get
+        d._get = lambda url, sheet=False, timeout=15: buf.getvalue().encode("utf-8")
+        try:
+            self.assertEqual(d.read_row(), r)
+        finally:
+            d._get = orig
+        with self.assertRaises(d.DiscoveryError):
+            d.read_row("https://evil.example.com/spreadsheets/d/x/export?format=csv")
+
+    def test_sheet_writes_only_anvil_columns(self):
+        """The Server writes header + signed row into S1:Y2 and reads it back; it refuses to write over
+        anything else found there. Fake Google, no network."""
+        import json as _json
+        from anvil import gateway as g
+        d = self.d
+        calls, cells = [], {"values": []}
+
+        class Resp:
+            def __init__(self, body):
+                self.body = _json.dumps(body).encode()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, *a):
+                return self.body
+
+        class Fake:
+            def open(self, req, timeout=None):
+                calls.append((req.get_method(), req.full_url.split("?")[0]))
+                if req.full_url == g.TOKEN_URI:
+                    return Resp({"access_token": "at", "expires_in": 3600})
+                assert req.headers.get("Authorization") == "Bearer at"
+                assert req.full_url.split("?")[0].endswith("%21S1%3AY2"), "only ANVIL's columns"
+                if req.get_method() == "PUT":
+                    cells["values"] = _json.loads(req.data)["values"]
+                    return Resp({})
+                return Resp(cells)
+
+        orig = d.NO_REDIRECT
+        d.NO_REDIRECT = Fake()
+        try:
+            s = g.Sheet({"client_id": "c", "client_secret": "s", "refresh_token": "r"})
+            row = self.row(status="ready")
+            s.publish(row)
+            self.assertEqual(cells["values"], [list(d.COLUMNS), [row[c] for c in d.COLUMNS]])
+            self.assertEqual([m for m, _ in calls], ["POST", "GET", "PUT", "GET"], "token once, read, write, read back")
+            cells["values"] = [["something", "else"]]
+            with self.assertRaises(RuntimeError):
+                s.publish(row)
+            self.assertEqual(cells["values"], [["something", "else"]], "never writes over other data")
+        finally:
+            d.NO_REDIRECT = orig
+
+    def test_requests_with_a_key_never_follow_redirects(self):
+        import http.server
+        import threading
+        from anvil.worker import ApiError, Client
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))  # read the body first, or Windows may reset the connection
+                self.send_response(307)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/stolen")
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(ApiError):
+                Client(f"http://127.0.0.1:{srv.server_port}", "wk_secret", timeout=5).json("POST", "/api/worker/claim", {})
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual([p for p, _ in seen], ["/api/worker/claim"], "the key was not sent on to /stolen")
+
+
 if __name__ == "__main__":
     unittest.main()

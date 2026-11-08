@@ -315,6 +315,9 @@ button.run-btn:hover { background: #256b42; }
 .worker-note { font-size: 13px; padding: 8px 10px; border-radius: 8px; margin: 6px 0 10px; }
 .worker-note.ok { background: #e3f3e8; color: var(--ok); }
 .worker-note.warn { background: var(--warn-soft); color: var(--warn); }
+/* "เปิด Worker เครื่องนี้" where a job waits for a machine */
+.start-worker { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; }
+.start-worker button { padding: 3px 10px; font-size: 13px; }
 .form-error { color: var(--error); font-size: 13px; margin-bottom: 8px; }
 .row-btns.end { justify-content: flex-end; }
 .results { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow: auto; }

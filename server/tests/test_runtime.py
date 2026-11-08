@@ -1305,6 +1305,23 @@ class RuntimeTests(unittest.TestCase):
             Client(self.url, reg2["key"]).json("POST", "/api/worker/claim", {"tags": [t]})
         self.assertEqual(e.exception.code, "WORKER_UNKNOWN")
 
+    def test_p10_busy_machine_stays_online(self):
+        """A machine whose slots are all on long jobs does not come to claim; its heartbeats keep it online."""
+        from datetime import datetime, timedelta, timezone
+        t = "p10"
+        reg = Client(self.url).json("POST", "/api/workers/register", {"name": "p10-busy", "tags": [t], "slots": 1},
+                                    headers={"X-Join-Token": JOIN})
+        w = Client(self.url, reg["key"])
+        run = self.start(flow([box("S", requires=[t])], []), [{"box": "S", "port": "in", "data": {"n": 1}}])
+        job = w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]
+        self.db.workers.update_one({"_id": reg["worker_id"]}, {"$set": {"last_seen": datetime.now(timezone.utc) - timedelta(minutes=10)}})
+        mine = lambda: next(x for x in self.admin.json("GET", "/api/workers")["workers"] if x["worker_id"] == reg["worker_id"])  # noqa: E731
+        self.assertFalse(mine()["online"])
+        w.json("POST", f"/api/worker/jobs/{job['job_id']}/heartbeat", {"token": job["token"]})
+        self.assertTrue(mine()["online"], "a heartbeat counts as seen")
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+        self.admin.json("POST", f"/api/workers/{reg['worker_id']}/revoke")
+
     def test_p9_run_presets_saved_per_flow(self):
         p = self.admin.json("POST", "/api/flows/t/run-presets", {"name": "ผลิตจริง", "settings": {"conc": 10, "rounds": 3}})
         self.assertEqual([x["name"] for x in self.admin.json("GET", "/api/flows/t/run-presets")], ["ผลิตจริง"])
@@ -1377,7 +1394,7 @@ class ServerLifeTests(unittest.TestCase):
         raw = (self.tmp / "server-secrets.json").read_text(encoding="utf-8")
         self.assertNotIn("old-join-123", raw)
         self.assertNotIn("old-admin-456", raw)
-        self.assertEqual(set(json.loads(raw)), {"join_token", "admin_token"})
+        self.assertLessEqual({"join_token", "admin_token"}, set(json.loads(raw)))
         self.assertIn("dpapi", json.loads(raw)["join_token"])
         kf = json.loads((self.tmp / "x-worker.json").read_text(encoding="utf-8"))
         self.assertNotIn("key", kf)
@@ -1534,6 +1551,63 @@ class ServerLifeTests(unittest.TestCase):
         self.assertIn("state", admin.json("GET", f"/api/runs/{run1}"))
         listed = admin.json("GET", "/api/backups")["backups"]
         self.assertEqual(sorted(x["kind"] for x in listed), ["auto", "before-restore", "manual"])
+
+    def run_worker(self, server_url, key_file, *extra, timeout=40):
+        return subprocess.run([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", server_url,
+                               "--name", "s4", "--key-file", str(key_file), "--idle-exit", "2",
+                               "--workdir", str(self.tmp / "work"), *extra],
+                              capture_output=True, text=True, encoding="utf-8", timeout=timeout,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+
+    def test_s4_worker_checks_the_server_before_sending_anything(self):
+        """Phase 5 C5: https only (http on this machine / home network), the address must be an ANVIL Server,
+        and the same one the machine joined; the join code and the key are only sent after that."""
+        import http.server
+        import threading
+        seen = []
+
+        class NotAnvil(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, dict(self.headers)))
+                body = b'{"ok": true}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_POST = do_GET
+
+            def log_message(self, *a):
+                pass
+
+        fake = http.server.HTTPServer(("127.0.0.1", 0), NotAnvil)
+        threading.Thread(target=fake.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (fake.shutdown(), fake.server_close()))
+        r = self.run_worker(f"http://127.0.0.1:{fake.server_port}", self.tmp / "k1.json", "--join-token", "secret-join")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("ไม่ใช่ Server ของ ANVIL", r.stdout + r.stderr)
+        self.assertEqual([p for p, _ in seen], ["/api/health"], "only asked who it is")
+        self.assertFalse(any("X-Join-Token" in h or "Authorization" in h for _, h in seen), "no code was sent")
+
+        r = self.run_worker("http://8.8.8.8:8790", self.tmp / "k2.json", "--join-token", "secret-join", timeout=20)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("ต่อได้เฉพาะ https", r.stdout + r.stderr, "plain http over the internet is refused")
+
+        a = self.server(ANVIL_JOIN_TOKEN=JOIN)
+        r = self.run_worker(a.url, self.tmp / "k3.json", "--join-token", JOIN)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        kf = json.loads((self.tmp / "k3.json").read_text(encoding="utf-8"))
+        self.assertEqual(kf["server_id"], Client(a.url).json("GET", "/api/health")["server_id"], "the machine remembers its Server")
+        other = OwnServer(Path(tempfile.mkdtemp(prefix="anvil-other-")), self.dbname + "_b", free_port(), {"ANVIL_JOIN_TOKEN": JOIN})
+        self.addCleanup(lambda: self.db.client.drop_database(self.dbname + "_b"))
+        self.addCleanup(other.kill)
+        other.start()
+        r = self.run_worker(other.url, self.tmp / "k3.json", "--join-token", JOIN)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("ไม่ใช่เครื่องที่เข้าร่วมไว้", r.stdout + r.stderr, "a key is never offered to another Server")
+        r = self.run_worker(a.url, self.tmp / "k3.json")
+        self.assertEqual(r.returncode, 0, "the same Server still works without the join code: " + r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

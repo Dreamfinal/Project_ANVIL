@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Backups, type LiveJobs, type WorkersState, type WorkerInfo } from "./api";
+import { api, type Backups, type Gateway, type LiveJobs, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 
 type Props = {
@@ -43,6 +43,23 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
     setBackingUp(false);
   };
   const lastBackup = backups?.backups[0];
+  // the way in from other houses (phase 5 C1/C6): asked every 5 s while this tab is open
+  const [gw, setGw] = useState<Gateway | null>(null);
+  const [gwBusy, setGwBusy] = useState(false);
+  useEffect(() => {
+    if (server !== "online") return;
+    let alive = true;
+    const load = () => api.gateway().then((g) => { if (alive) setGw(g); }, () => {});
+    load();
+    const t = window.setInterval(load, 5000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [server]);
+  const switchGateway = async (open: boolean) => {
+    setGwBusy(true);
+    try { setGw(await api.setGateway(open)); say(open ? "กำลังเปิดทางเข้า รอราว 10–30 วินาที" : "ปิดทางเข้าแล้ว เครื่องบ้านอื่นต่อเข้ามาไม่ได้จนกว่าจะเปิดใหม่"); }
+    catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
+    setGwBusy(false);
+  };
   const list = workers?.workers ?? [];
   const pending = list.filter((w) => !w.approved);
   const machines = list.filter((w) => w.approved);
@@ -106,7 +123,29 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
       <div className="m-title">SERVER (เครื่องแม่)</div>
       <div className={`srv ${server === "online" ? "" : "off"}`}>
         <div>{server === "online" ? <><b className="lv-ok">● เปิดอยู่</b></> : server === "offline" ? <b className="lv-error">● ต่อไม่ได้</b> : "กำลังเชื่อม…"}</div>
-        <div><span className="k">ทางเข้าจากบ้านอื่น</span> <span className="muted">ยังไม่ได้เปิด · ทำในขั้นต่อไปของเฟส 5</span></div>
+        <div><span className="k">ทางเข้าจากบ้านอื่น</span>{" "}
+          {!gw ? <span className="muted">…</span>
+            : gw.status === "ready" ? <b className="lv-ok">● เปิดอยู่</b>
+            : gw.status === "starting" ? <span className="lv-warning">กำลังเปิด…</span>
+            : gw.status === "unreachable" ? <span className="lv-warning">● เข้าไม่ถึงชั่วคราว กำลังลองใหม่</span>
+            : gw.status === "error" ? <span className="lv-error">● เปิดไม่สำเร็จ กำลังลองใหม่</span>
+            : <span className="muted">ปิดอยู่</span>}{" "}
+          {gw && (gw.open
+            ? <button className="link small" disabled={gwBusy} onClick={() => switchGateway(false)}>ปิดทางเข้า</button>
+            : <button className="link small" disabled={gwBusy || !gw.cloudflared} onClick={() => switchGateway(true)}>เปิดทางเข้า</button>)}
+          {gw?.url && <div className="small"><span className="addr" title="ที่อยู่ https ชั่วคราวจาก Cloudflare เปลี่ยนทุกครั้งที่เปิดใหม่">{gw.url}</span>{" "}
+            <button className="link small" onClick={() => { navigator.clipboard?.writeText(gw.url!).then(() => say("คัดลอกที่อยู่แล้ว"), () => {}); }}>คัดลอก</button></div>}
+          {gw?.error && gw.status === "error" && <div className="small lv-error">{gw.error}</div>}
+          {gw?.open && (
+            <div className="muted small">
+              {!gw.google ? "ยังไม่ได้ตั้งบัญชี Google: เครื่องบ้านอื่นต้องพิมพ์ที่อยู่ข้างบนเอง (เปลี่ยนทุกครั้งที่เปิดใหม่)"
+                : gw.sheet.ok ? <>ประกาศใน Google Sheet แล้ว ({ago(gw.sheet.at)}) · Worker บ้านอื่นใช้ <code>--server sheet</code> ตามที่อยู่ใหม่ได้เอง</>
+                : gw.sheet.error ? <span className="lv-warning">ประกาศใน Google Sheet ไม่ได้: {gw.sheet.error}</span>
+                : "รอประกาศใน Google Sheet…"}
+            </div>
+          )}
+          {gw && !gw.cloudflared && <div className="muted small">ไม่พบ cloudflared ใน .runtime\cloudflared</div>}
+        </div>
         <div><span className="k">รหัสเข้าร่วม</span> <span className="addr">{token ?? "••••••••"}</span>{" "}
           <button className="link small" onClick={showToken}>{token ? "ซ่อน" : "แสดง"}</button>
           {token && <button className="link small" onClick={() => { navigator.clipboard?.writeText(token).then(() => say("คัดลอกรหัสแล้ว"), () => {}); }}>คัดลอก</button>}

@@ -84,6 +84,10 @@ export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; s
 /** phase 5 B: a backup zip in data/backups (auto = once a day, manual = the button, before-restore = made by a restore) */
 export type BackupInfo = { name: string; path: string; size: number; kind: "auto" | "manual" | "before-restore" | "?";
   created_at: string | null; flows: number | null; blobs: number | null; runs: number | null };
+/** phase 5 C1/C6: the Cloudflare tunnel and the signed address row in the Google Sheet */
+export type Gateway = { open: boolean; status: "off" | "starting" | "ready" | "unreachable" | "error"; url: string | null;
+  since: string | null; error: string | null; google: boolean; cloudflared: boolean;
+  sheet: { ok: boolean | null; at: string | null; error: string | null; status?: string; expires_at?: string } };
 export type Backups = { dir: string; every_hours: number; keep_auto: number; backups: BackupInfo[] };
 
 async function sha256(file: Blob): Promise<string> {
@@ -110,6 +114,8 @@ export const api = {
     call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`, paused == null ? {} : { paused }),
   joinToken: () => call<{ join_token: string }>("GET", "/api/join-token"),
   newJoinToken: () => call<{ join_token: string }>("POST", "/api/join-token"),
+  gateway: () => call<Gateway>("GET", "/api/gateway"),
+  setGateway: (open: boolean) => call<Gateway>("POST", "/api/gateway", { open }),
   backups: () => call<Backups>("GET", "/api/backups"),
   backupNow: () => call<BackupInfo>("POST", "/api/backups"),
   runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),

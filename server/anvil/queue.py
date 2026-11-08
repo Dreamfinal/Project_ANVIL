@@ -271,6 +271,11 @@ def _series_after(db: Database, s, run_id: str, compiled: dict[str, Any], trace:
     if not m:
         return
     k = int(m.group(1))
+    # The last two jobs of a set finishing at the same moment would each still see the other one as running
+    # (each transaction reads its own snapshot) and neither would close the set. Both write this one document
+    # first, so the second transaction conflicts, is retried after the first commits, and then sees it done.
+    db.series_locks.update_one({"_id": f"{run_id}:{k}"}, {"$inc": {"n": 1}, "$setOnInsert": {"run_id": run_id}},
+                               upsert=True, session=s)
     if _set_busy(db, s, run_id, k):
         return
     first = db.series_done.update_one({"_id": f"{run_id}:{k}"}, {"$setOnInsert": {"run_id": run_id, "at": now()}},
@@ -670,6 +675,9 @@ def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str) -> 
     r = db.jobs.update_one(_owned_filter(job_id, worker, token), {"$set": {"lease.expires_at": exp, "updated_at": now()}})
     if r.matched_count != 1:
         raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว หยุดงานนี้")
+    # a machine busy with long jobs (every slot full) does not come to claim, but it is online: its
+    # heartbeats count as seen, or the status button and machines tab would call it offline
+    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
     return {"expires_at": exp.isoformat()}
 
 

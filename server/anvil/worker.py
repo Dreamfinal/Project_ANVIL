@@ -364,8 +364,10 @@ class Client:
         # flow names may be Thai: percent-encode the path but keep its structure
         req = urllib.request.Request(self.server + urllib.parse.quote(path, safe="/?&=:%"),
                                      data=data, method=method, headers=h)
+        from .discovery import NO_REDIRECT
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            # never follow a redirect: the key would go along to wherever it points (phase 5 C5)
+            with NO_REDIRECT.open(req, timeout=self.timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             try:
@@ -950,21 +952,43 @@ def read_key(doc: dict[str, Any]) -> str:
     return doc["key"]
 
 
-def load_or_register(server: str, name: str, tags: list[str], slots: int, join_token: str | None,
+def find_server(spec: str, expected_id: str | None) -> tuple[str, str]:
+    """(address, server_id) of the Server, checked before any key is sent (phase 5 C5 / C6).
+    spec "sheet" = read the signed address from the Google Sheet; otherwise the address typed in.
+    Either way the address must be https (http only on this machine / home network) and its /api/health
+    must say it is ANVIL, and the same Server this machine joined (when it has joined before)."""
+    from .discovery import resolve, server_health
+    if spec == "sheet":
+        found = resolve(expected_id=expected_id)
+        return found["origin"], found["server_id"]
+    h = server_health(spec, expected_id)
+    return spec.rstrip("/"), h["server_id"]
+
+
+def load_or_register(server: str, server_id: str, name: str, tags: list[str], slots: int, join_token: str | None,
                      key_file: Path) -> tuple[str, str]:
     if key_file.exists():
         k = json.loads(key_file.read_text(encoding="utf-8"))
-        if k.get("server") == server:
+        # a key belongs to one Server: by its id (the address changes with every tunnel), or by address for
+        # key files made before Servers had ids
+        if k.get("server_id") == server_id or (not k.get("server_id") and k.get("server") == server):
             key = read_key(k)
-            if os.name == "nt" and "key" in k:
-                save_key(key_file, {**k, "key": key})  # an older plain-text key file: protect it now
+            if (os.name == "nt" and "key" in k) or not k.get("server_id"):
+                save_key(key_file, {**k, "key": key, "server_id": server_id})  # protect / pin an older key file
             return k["worker_id"], key
     if not join_token:
         raise SystemExit("เครื่องนี้ยังไม่ได้ลงทะเบียน ใส่ --join-token (ดูรหัสเข้าร่วมในแท็บ \"เครื่อง\" บนหน้าจอของเครื่อง Server)")
     r = Client(server).json("POST", "/api/workers/register", {"name": name, "tags": tags, "slots": slots},
                             headers={"X-Join-Token": join_token})
-    save_key(key_file, {"server": server, **r})
+    save_key(key_file, {"server": server, "server_id": server_id, **r})
     return r["worker_id"], r["key"]
+
+
+def pinned_server_id(key_file: Path) -> str | None:
+    try:
+        return json.loads(key_file.read_text(encoding="utf-8")).get("server_id")
+    except Exception:
+        return None
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -987,10 +1011,26 @@ def main(argv: list[str] | None = None) -> None:
         # boxes that use an AI tool only go to machines that actually have it
         tags += [p for p in ("codex", "claude") if p not in tags and find_cli(p)]
     Job.keep = a.keep_work
-    host = urllib.parse.urlparse(a.server).netloc.replace(":", "_")
+    from .discovery import DiscoveryError
+    sheet = a.server == "sheet"
+    host = "sheet" if sheet else urllib.parse.urlparse(a.server).netloc.replace(":", "_")
     key_file = Path(a.key_file) if a.key_file else Path.home() / ".anvil" / f"worker-{host}-{a.name}.json"
-    wid, key = load_or_register(a.server, a.name, tags, a.slots, a.join_token, key_file)
-    c = Client(a.server, key)
+    said = ""
+    while True:
+        try:
+            server, sid = find_server(a.server, pinned_server_id(key_file))
+            break
+        except DiscoveryError as e:
+            if e.code == "OTHER_SERVER":
+                raise SystemExit(f"{e.message} · ถ้าจะย้ายไป Server ใหม่ ให้ลบ {key_file} แล้วเข้าร่วมใหม่ด้วยรหัสเข้าร่วม")
+            if not sheet and e.code != "UNAVAILABLE":
+                raise SystemExit(e.message)
+            if e.message != said:
+                print(f"  หา Server ไม่เจอ: {e.message} · ลองใหม่ทุก 30 วินาที", flush=True)
+                said = e.message
+            time.sleep(30)
+    wid, key = load_or_register(server, sid, a.name, tags, a.slots, a.join_token, key_file)
+    c = Client(server, key)
     # absolute: tools are started inside the job folder and get these paths again (codex -C / -o)
     workdir = (Path(a.workdir) if a.workdir else Path(tempfile.gettempdir()) / "anvil-work" / wid).resolve()
     workdir.mkdir(parents=True, exist_ok=True)
@@ -1007,7 +1047,25 @@ def main(argv: list[str] | None = None) -> None:
     packages = installed_packages()
     packages_sent: list[str] | None = None
     packages_at = time.time()
-    log(f"ANVIL worker {a.name} ({wid}) → {a.server}  ช่องงาน {a.slots}  แท็ก {tags or '-'}  แพ็กเกจ Python {len(packages)}")
+    log(f"ANVIL worker {a.name} ({wid}) → {server}{' (จาก Google Sheet)' if sheet else ''}  ช่องงาน {a.slots}  "
+        f"แท็ก {tags or '-'}  แพ็กเกจ Python {len(packages)}")
+    down_since: float | None = None
+    last_lookup = 0.0
+
+    def follow_sheet() -> None:
+        """The tunnel's address changes when the Server reopens it: read the signed Sheet again and move over."""
+        nonlocal last_lookup
+        if not sheet or time.time() - last_lookup < 30:
+            return
+        last_lookup = time.time()
+        try:
+            new, _ = find_server("sheet", sid)
+        except DiscoveryError as e:
+            log(f"  หาที่อยู่ใหม่จาก Sheet ไม่ได้: {e.message}")
+            return
+        if new != c.server:
+            log(f"  Server ย้ายไป {new} (ตรวจลายเซ็นและตัวตนแล้ว)")
+            c.server = new
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     running: list[threading.Thread] = []
@@ -1036,6 +1094,7 @@ def main(argv: list[str] | None = None) -> None:
                 body["py"] = packages
             job = c.json("POST", "/api/worker/claim", body)["job"]
             packages_sent = packages
+            down_since = None
         except ApiError as e:
             if e.code == "WORKER_PENDING":
                 if backoff < 10:
@@ -1047,11 +1106,18 @@ def main(argv: list[str] | None = None) -> None:
                 log("  เจ้าของ Server ถอนสิทธิ์เครื่องนี้แล้ว หยุดทำงาน")
                 break
             log(f"  ต่อ Server ไม่ได้: {e}")
+            if not isinstance(e.body, dict):  # not ANVIL answering (e.g. Cloudflare's page for a closed tunnel)
+                down_since = down_since or time.time()
+                if time.time() - down_since > 20:
+                    follow_sheet()
             time.sleep(min(backoff, 10))
             backoff = min(backoff * 2, 10)
             continue
         except Exception as e:
             log(f"  ต่อ Server ไม่ได้: {e}")
+            down_since = down_since or time.time()
+            if time.time() - down_since > 20:
+                follow_sheet()
             time.sleep(min(backoff, 10))
             backoff = min(backoff * 2, 10)
             continue

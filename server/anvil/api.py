@@ -59,26 +59,18 @@ _secrets: dict[str, str] = {}
 _secrets_lock = threading.Lock()
 
 
-def _secret_store() -> dict[str, Any]:
-    p = DATA_DIR / SECRETS_FILE
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-
-
 def _secret(name: str, env: str) -> str:
-    from .secretbox import reveal, seal, write_private
+    from .secretbox import store_get, store_put
     if os.environ.get(env):
         return os.environ[env]
     with _secrets_lock:
         if name in _secrets:
             return _secrets[name]
-        store = _secret_store()
         legacy = DATA_DIR / f"{name}.txt"
-        if name in store:
-            val = reveal(store[name])
-        else:
+        val = store_get(DATA_DIR / SECRETS_FILE, name)
+        if val is None:
             val = legacy.read_text(encoding="utf-8").strip() if legacy.exists() else secrets.token_urlsafe(24)
-            store[name] = seal(val, f"ANVIL {name}")
-            write_private(DATA_DIR / SECRETS_FILE, store)
+            store_put(DATA_DIR / SECRETS_FILE, name, val)
         if legacy.exists():
             legacy.unlink()  # only once the protected copy is on disk
         _secrets[name] = val
@@ -87,14 +79,12 @@ def _secret(name: str, env: str) -> str:
 
 def _new_secret(name: str, env: str) -> str:
     """A fresh value (the "เปลี่ยนรหัส" button). Machines that already joined keep their own keys."""
-    from .secretbox import seal, write_private
+    from .secretbox import store_put
     if os.environ.get(env):
         raise HTTPException(409, f"รหัสนี้ตั้งไว้ใน {env} ของ Server เปลี่ยนจากหน้าจอไม่ได้")
     with _secrets_lock:
         val = secrets.token_urlsafe(24)
-        store = _secret_store()
-        store[name] = seal(val, f"ANVIL {name}")
-        write_private(DATA_DIR / SECRETS_FILE, store)
+        store_put(DATA_DIR / SECRETS_FILE, name, val)
         _secrets[name] = val
         return val
 
@@ -160,7 +150,14 @@ async def lifespan(_app: FastAPI):
     t.start()
     if BACKUP_HOURS > 0:
         threading.Thread(target=_backup_loop, args=(stop,), daemon=True, name="anvil-backup").start()
+    if gateway().wanted():
+        try:
+            gateway().open()  # the way in from other houses stays open across restarts until closed
+        except Exception as e:
+            print(f"[anvil] gateway: {e}", flush=True)
     yield
+    if _gw is not None:
+        _gw.close(remember=False)
     stop.set()
     _stop_local_worker()
 
@@ -214,7 +211,13 @@ def _path(name: str) -> Path:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "service": "anvil", "version": __version__}
+    # no key needed: a Worker asks this first, to be sure it talks to this ANVIL Server before sending its key
+    return {"ok": True, "service": "anvil", "version": __version__, "server_id": server_id()}
+
+
+def server_id() -> str:
+    """This Server's public identity (phase 5 C5): Workers remember it when they join, the Sheet row carries it."""
+    return _secret("server_id", "ANVIL_SERVER_ID")
 
 
 @app.get("/api/flows", dependencies=[Depends(require_admin)])
@@ -591,6 +594,35 @@ def backup_now() -> dict[str, Any]:
         return backup.make_backup(get_db(), DATA_DIR, FLOW_DIR, kind="manual")
     finally:
         _backup_lock.release()
+
+
+_gw = None
+
+
+def gateway():
+    """The Cloudflare tunnel + signed Google Sheet row (phase 5 C1 / C6)."""
+    global _gw
+    if _gw is None:
+        from .gateway import Gateway
+        _gw = Gateway(DATA_DIR, int(os.environ.get("ANVIL_PORT", "8790")), server_id, DATA_DIR / SECRETS_FILE)
+    return _gw
+
+
+@app.get("/api/gateway", dependencies=[Depends(require_admin)])
+def gateway_state() -> dict[str, Any]:
+    return gateway().view()
+
+
+@app.post("/api/gateway", dependencies=[Depends(require_admin)])
+def gateway_switch(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Open / close the way in from other houses. Only from this machine: closing it through the tunnel
+    itself would cut the caller off mid-answer, and opening needs nothing remote."""
+    if not is_local(request):
+        raise HTTPException(403, "เปิด/ปิดทางเข้าได้จากเครื่อง Server เท่านั้น")
+    try:
+        return gateway().open() if body.get("open") else gateway().close()
+    except RuntimeError as e:
+        raise HTTPException(409, str(e))
 
 
 @app.post("/api/join-token", dependencies=[Depends(require_admin)])
