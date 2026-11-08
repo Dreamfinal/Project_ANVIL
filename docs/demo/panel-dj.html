@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>แผงควบคุม เดโม</title>
+<style>
+:root { --font: "Leelawadee UI", "Noto Sans Thai", Tahoma, sans-serif; }
+body[data-theme="dj"] {
+  --bg: #0b0d10; --top: #14171c; --console: linear-gradient(#1d2127, #121418); --strip: linear-gradient(#262a31, #181b20);
+  --edge: #30353d; --label: #cfd4db; --muted: #7c8490; --accent: #ff7a1a; --accent-soft: rgba(255,122,26,.25);
+  --lamp-off: #3a2b20; --pad: linear-gradient(#323843, #23272e); --pad-text: #98a1ab;
+  --lcd-bg: #02151a; --lcd-fg: #7cf3ff; --lcd-glow: rgba(124,243,255,.55);
+  --tape: #ebe6d6; --tape-text: #222; --ring: #ff7a1a; --ring-bg: #2c3139; --tick: #5b636e;
+  --knob-fill: url(#kDJ); --cap-fill: url(#cDJ); --ptr: #ffffff;
+  --fader-cap: linear-gradient(#eceef1, #a6abb2 44%, #34383f 50%, #8d9299);
+  --btn: linear-gradient(#333943, #24282f); --btn-text: #e1e5ea; --wood: none; --track: #050607;
+}
+body[data-theme="studio"] {
+  --bg: #241810; --top: #33251a; --console: linear-gradient(#efe8d6, #ddd2b9); --strip: linear-gradient(#f6f0e2, #e4dac3);
+  --edge: #c1b394; --label: #3b2f22; --muted: #7a6a55; --accent: #d6402b; --accent-soft: rgba(214,64,43,.18);
+  --lamp-off: #cdbda3; --pad: linear-gradient(#e3d9c2, #cfc3a8); --pad-text: #5a4a36;
+  --lcd-bg: #2a1806; --lcd-fg: #ffb347; --lcd-glow: rgba(255,179,71,.55);
+  --tape: #fffbe2; --tape-text: #3b2f22; --ring: #d6402b; --ring-bg: #cfc1a3; --tick: #8a7a62;
+  --knob-fill: url(#kST); --cap-fill: url(#cST); --ptr: #f6f0e2;
+  --fader-cap: linear-gradient(#3c3c3c, #1b1b1b 44%, #f2f2f2 47%, #f2f2f2 53%, #1b1b1b 56%, #2b2b2b);
+  --btn: linear-gradient(#ece4d0, #cdbfa2); --btn-text: #3b2f22;
+  --wood: repeating-linear-gradient(92deg, #6b3d1d 0 6px, #7c4824 6px 9px, #5e3418 9px 15px, #774522 15px 19px);
+  --track: #2b2016;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--label); font-family: var(--font); font-size: 14px; display: flex; flex-direction: column; user-select: none; }
+button { font-family: inherit; }
+
+/* top bar */
+.top { display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--top); color: #e8e3d8; border-bottom: 1px solid #000; flex-wrap: wrap; }
+.brand { font-weight: 700; letter-spacing: .03em; }
+.brand .agent { font-weight: 400; opacity: .8; margin-left: 8px; }
+.demo-tag { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #ffd34d; color: #3a2a00; }
+.grow { flex: 1; }
+.theme-switch { display: flex; border: 1px solid #000; border-radius: 8px; overflow: hidden; }
+.theme-switch button { border: 0; padding: 6px 14px; background: #2a2a2a; color: #bbb; cursor: pointer; font-size: 13px; }
+.theme-switch button.on { background: #ffd34d; color: #2a2000; font-weight: 700; }
+
+/* console */
+.console { flex: 1; display: flex; min-height: 0; background: var(--console); position: relative; }
+.cheek { width: 26px; flex: none; background: var(--wood); display: none; box-shadow: inset -4px 0 6px rgba(0,0,0,.35); }
+.cheek.r { box-shadow: inset 4px 0 6px rgba(0,0,0,.35); }
+body[data-theme="studio"] .cheek { display: block; }
+
+.banks { width: 132px; flex: none; padding: 16px 10px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--edge); }
+.banks .title { font-size: 11px; color: var(--muted); letter-spacing: .1em; margin-bottom: 4px; }
+.bank { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--btn); color: var(--btn-text); border: 1px solid var(--edge); cursor: pointer; font-size: 13px; text-align: left; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.bank:active { transform: translateY(1px); box-shadow: none; }
+.bank .led { width: 8px; height: 8px; border-radius: 50%; background: var(--lamp-off); flex: none; }
+.bank .led.on { background: var(--accent); box-shadow: 0 0 7px var(--accent); }
+.bank .n { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+.strips { flex: 1; display: flex; gap: 12px; padding: 16px; overflow-x: auto; align-items: stretch; min-width: 0; }
+.strip { width: 178px; flex: none; display: flex; flex-direction: column; background: var(--strip); border: 1px solid var(--edge); border-radius: 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.35); transition: box-shadow .3s; }
+.strip.flash { box-shadow: 0 0 0 2px var(--accent), 0 0 24px var(--accent-soft); }
+.strip-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 11px; color: var(--muted); letter-spacing: .12em; border-bottom: 1px solid var(--edge); }
+.strip-body { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 14px 8px; overflow-y: auto; }
+.strip-tape { margin: 0 10px 12px; padding: 6px 8px; background: var(--tape); color: var(--tape-text); text-align: center; font-weight: 700; border-radius: 2px; transform: rotate(-1.2deg); box-shadow: 0 1px 2px rgba(0,0,0,.4); font-size: 15px; }
+
+/* one control */
+.ctl { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 4px; border-radius: 8px; }
+.ctl:hover, .ctl.focus { background: rgba(127,127,127,.08); }
+.ctl-name { font-size: 12.5px; text-align: center; padding: 0 16px; }
+.ctl-name .rnd { color: var(--accent); }
+.lamp { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--lamp-off); }
+.lamp.on { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.reset { position: absolute; top: 4px; left: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px; visibility: hidden; }
+.ctl.changed .reset { visibility: visible; }
+.reset:hover { color: var(--accent); }
+
+.lcd { font-family: Consolas, "Leelawadee UI", monospace; background: var(--lcd-bg); color: var(--lcd-fg); text-shadow: 0 0 6px var(--lcd-glow); padding: 3px 8px; border-radius: 4px; border: 1px solid #000; font-size: 12.5px; min-width: 96px; text-align: center; box-shadow: inset 0 1px 4px rgba(0,0,0,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+
+/* knob */
+.knob { width: 80px; height: 80px; cursor: ns-resize; touch-action: none; }
+.knob svg { display: block; overflow: visible; }
+.knob .tick { stroke: var(--tick); stroke-width: 2; stroke-linecap: round; }
+.knob .tick.on { stroke: var(--accent); }
+.knob .ring-bg { fill: none; stroke: var(--ring-bg); stroke-width: 4; stroke-linecap: round; }
+.knob .ring { fill: none; stroke: var(--ring); stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--accent)); }
+.knob .body { fill: var(--knob-fill); }
+.knob .cap { fill: var(--cap-fill); }
+.knob .ptr { stroke: var(--ptr); stroke-width: 3; stroke-linecap: round; }
+.knob.rolling .ring { animation: flick .12s steps(2) infinite; }
+@keyframes flick { 50% { opacity: .2; } }
+.steps-row { display: flex; gap: 4px; font-size: 11px; color: var(--muted); }
+.steps-row span.on { color: var(--accent); font-weight: 700; }
+
+/* fader */
+.fader { position: relative; width: 60px; height: 150px; cursor: ns-resize; touch-action: none; }
+.fader .scale { position: absolute; left: 4px; top: 10px; bottom: 10px; width: 10px; background: repeating-linear-gradient(to bottom, var(--tick) 0 1px, transparent 1px 13px); opacity: .8; }
+.fader .track { position: absolute; left: 50%; top: 10px; bottom: 10px; width: 6px; transform: translateX(-50%); background: var(--track); border-radius: 3px; box-shadow: inset 0 1px 2px #000; }
+.fader .fill { position: absolute; left: 50%; bottom: 10px; width: 6px; transform: translateX(-50%); background: var(--accent); border-radius: 3px; box-shadow: 0 0 6px var(--accent); }
+.fader .cap { position: absolute; left: 50%; width: 44px; height: 24px; transform: translate(-50%, 50%); background: var(--fader-cap); border-radius: 4px; box-shadow: 0 3px 5px rgba(0,0,0,.55); }
+.fader .cap::after { content: ""; position: absolute; left: 6px; right: 6px; top: 11px; height: 2px; background: var(--accent); }
+.wgt { display: flex; gap: 6px; }
+.wgt .col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wgt .fader { width: 40px; height: 104px; }
+.wgt .fader .cap { width: 32px; height: 18px; }
+.wgt .fader .cap::after { top: 8px; }
+.wgt .lbl { font-size: 11px; }
+.wgt .pct { font-family: Consolas, monospace; font-size: 11px; color: var(--accent); }
+.wgt.rolling .col.hit .pct { animation: flick .12s steps(2) infinite; }
+
+/* pads */
+.pad { width: 86px; height: 44px; border-radius: 8px; border: 1px solid rgba(0,0,0,.6); background: var(--pad); color: var(--pad-text); font-weight: 700; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); font-size: 13px; }
+.pad:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.45); }
+.pad.on { background: radial-gradient(circle at 50% 40%, #ffd0a0, var(--accent) 60%); color: #2a1200; box-shadow: 0 0 16px var(--accent), 0 3px 0 rgba(0,0,0,.45); }
+.pads { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.pads .pad { width: 70px; height: 34px; font-size: 12px; }
+.lcd-input { font-family: Consolas, "Leelawadee UI", monospace; background: var(--lcd-bg); color: var(--lcd-fg); text-shadow: 0 0 6px var(--lcd-glow); border: 1px solid #000; border-radius: 4px; padding: 6px 8px; width: 150px; font-size: 12.5px; box-shadow: inset 0 1px 4px rgba(0,0,0,.8); outline: none; }
+.lcd-input::placeholder { color: var(--lcd-fg); opacity: .35; }
+
+/* master */
+.master { width: 290px; flex: none; border-left: 1px solid var(--edge); padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.master .title { font-size: 11px; color: var(--muted); letter-spacing: .12em; }
+.screen { background: var(--lcd-bg); color: var(--lcd-fg); text-shadow: 0 0 6px var(--lcd-glow); border: 2px solid #000; border-radius: 8px; padding: 10px 12px; font-family: Consolas, "Leelawadee UI", monospace; font-size: 13px; line-height: 1.6; box-shadow: inset 0 2px 8px rgba(0,0,0,.9); min-height: 132px; }
+.screen .dim { opacity: .55; }
+.screen .say { white-space: normal; word-break: break-word; }
+.preset-row { display: flex; gap: 6px; align-items: center; }
+.btn { border: 1px solid rgba(0,0,0,.6); background: var(--btn); color: var(--btn-text); border-radius: 7px; padding: 8px 10px; cursor: pointer; font-size: 13px; box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.btn:active { transform: translateY(1px); box-shadow: none; }
+.btn.big { padding: 12px; font-size: 15px; font-weight: 700; }
+.btn.hot { background: radial-gradient(circle at 50% 30%, #ffc48a, var(--accent) 70%); color: #2a1200; box-shadow: 0 0 14px var(--accent-soft), 0 2px 0 rgba(0,0,0,.4); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.meter { display: flex; gap: 10px; align-items: flex-end; }
+.meter .bars { display: flex; flex-direction: column-reverse; gap: 3px; padding: 6px; background: #050607; border-radius: 6px; border: 1px solid #000; }
+.meter .seg { width: 26px; height: 7px; border-radius: 2px; background: #1b1f22; }
+.meter .seg.g.on { background: #3ddc6a; box-shadow: 0 0 6px #3ddc6a; }
+.meter .seg.y.on { background: #ffd34d; box-shadow: 0 0 6px #ffd34d; }
+.meter .seg.r.on { background: #ff4b3a; box-shadow: 0 0 6px #ff4b3a; }
+.meter .txt { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.meter .txt b { color: var(--label); font-size: 15px; }
+
+/* drawer + toast */
+.drawer { background: #0e1013; color: #d8dde3; border-top: 2px solid var(--accent); max-height: 40vh; display: flex; flex-direction: column; }
+.drawer[hidden] { display: none; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; font-size: 13px; color: #9aa3ad; }
+.drawer pre { margin: 0; padding: 4px 16px 16px; overflow: auto; font-family: Consolas, "Leelawadee UI", monospace; font-size: 12.5px; line-height: 1.7; }
+.drawer .ln { display: block; padding-left: 10px; border-left: 3px solid transparent; }
+.drawer .ln.from { border-left-color: var(--accent); background: rgba(255,122,26,.08); }
+.drawer .ln .no { display: inline-block; width: 30px; color: #5b636e; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: #111; color: #fff; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: .25s; pointer-events: none; border: 1px solid #333; font-size: 13px; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+</style>
+</head>
+<body data-theme="dj">
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <radialGradient id="kDJ" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#4a505a"/><stop offset=".7" stop-color="#1b1e23"/><stop offset="1" stop-color="#0c0d10"/></radialGradient>
+    <radialGradient id="cDJ" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#6c737e"/><stop offset="1" stop-color="#262a30"/></radialGradient>
+    <radialGradient id="kST" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#3b3b3b"/><stop offset=".7" stop-color="#151515"/><stop offset="1" stop-color="#050505"/></radialGradient>
+    <radialGradient id="cST" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b9b9b9"/><stop offset="1" stop-color="#6e6e6e"/></radialGradient>
+  </defs>
+</svg>
+
+<header class="top">
+  <div class="brand">🎛 แผงควบคุม Agent <span class="agent">👤 นักข่าวหาข่าว</span></div>
+  <div class="demo-tag">เดโมหน้าตา · ยังไม่ต่อกับระบบจริง</div>
+  <div class="grow"></div>
+  <div class="theme-switch" id="themes">
+    <button data-t="dj" class="on">DJ มืด</button>
+    <button data-t="studio">สตูดิโออนาล็อก</button>
+  </div>
+</header>
+
+<main class="console">
+  <div class="cheek"></div>
+  <nav class="banks" id="banks"><div class="title">หมวด</div></nav>
+  <section class="strips" id="strips"></section>
+  <aside class="master">
+    <div class="title">มาสเตอร์</div>
+    <div class="screen" id="screen"></div>
+    <div class="preset-row">
+      <button class="btn" id="prev" title="ชุดค่าก่อนหน้า">◀</button>
+      <div class="lcd" id="presetName" style="flex:1;max-width:none"></div>
+      <button class="btn" id="next" title="ชุดค่าถัดไป">▶</button>
+    </div>
+    <div class="grid2">
+      <button class="btn" data-demo="บันทึกทับชุดนี้">บันทึกทับ</button>
+      <button class="btn" data-demo="บันทึกเป็นชุดใหม่">บันทึกเป็นชุดใหม่</button>
+    </div>
+    <button class="btn big" id="roll">🎲 ทอยปุ่มสุ่มลองดู</button>
+    <button class="btn big hot" data-demo="เปิดหน้าต่างให้ AI วิเคราะห์ AGENTS.md แล้วสร้างปุ่ม">🤖 ให้ AI วิเคราะห์</button>
+    <div class="grid2">
+      <button class="btn" id="showMd">ดู AGENTS.md</button>
+      <button class="btn" id="resetAll">↺ คืนค่าทั้งแผง</button>
+    </div>
+    <div class="title">ความยาว AGENTS.md ที่ใช้จริง</div>
+    <div class="meter"><div class="bars" id="bars"></div><div class="txt" id="meterTxt"></div></div>
+  </aside>
+  <div class="cheek r"></div>
+</main>
+
+<section class="drawer" id="drawer" hidden>
+  <div class="drawer-head"><span>AGENTS.md ที่ใช้จริง (ตัวอย่าง) · แถบส้ม = มาจากแผง</span><button class="btn" id="closeMd">ปิด</button></div>
+  <pre id="md"></pre>
+</section>
+<div class="toast" id="toast"></div>
+
+<script>
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const BASE_MD = ["# หน้าที่", "หาข่าวล่าสุดแล้วเขียนสรุปให้คนอ่านเข้าใจง่าย", "", "# ขั้นตอน", "1. ค้นข่าวจากแหล่งที่กำหนด", "2. เลือกข่าวที่สำคัญที่สุด 1 ข่าว", "3. เขียนสรุปลง out/ข่าว/สรุป.md", "", "# ข้อห้าม", "ห้ามคัดลอกทั้งบทความ"];
+const ORIGINAL_CHARS = 8600; // สมมติต้นฉบับยาวเท่า Agent ทีม 04
+
+// ปุ่มตัวอย่าง: ชนิดเดียวกับของจริงครบ 8 ชนิด
+const GROUPS = [
+  { name: "แหล่งข่าว", controls: [
+    { id: "src", type: "multi", name: "แหล่งข่าว", options: ["CNN", "BBC", "Reuters", "AP"], def: ["CNN"], say: (v) => v.length ? "ค้นจาก: " + v.join(", ") : "" },
+    { id: "region", type: "select", name: "ภูมิภาค", options: ["ทั่วโลก", "เอเชีย", "ไทย", "ยุโรป"], def: "ทั่วโลก", say: (v) => "เน้นข่าวภูมิภาค: " + v },
+    { id: "fresh", type: "number", name: "ข่าวไม่เก่ากว่า", min: 1, max: 72, step: 1, unit: "ชม.", def: 24, say: (v) => `ใช้เฉพาะข่าวไม่เก่ากว่า ${v} ชั่วโมง` },
+  ]},
+  { name: "การเขียน", controls: [
+    { id: "lang", type: "select", name: "ภาษา", options: ["ไทย", "อังกฤษ", "จีน", "ญี่ปุ่น"], def: "ไทย", say: (v) => "เขียนเป็นภาษา" + v },
+    { id: "len", type: "number", name: "ความยาว", min: 40, max: 400, step: 10, unit: "คำ", def: 150, say: (v) => `ยาวประมาณ ${v} คำ` },
+    { id: "tone", type: "steps", name: "น้ำเสียง", options: ["ทางการ", "กลาง", "สบายๆ"], def: "กลาง", say: (v) => "ใช้น้ำเสียง" + v },
+    { id: "cite", type: "switch", name: "ใส่ที่มา", def: true, say: (v) => v ? "ใส่ที่มาท้ายข่าวทุกครั้ง" : "" },
+  ]},
+  { name: "สุ่มทุกงาน", controls: [
+    { id: "joke", type: "chance", name: "โอกาสใส่มุก", def: 20, say: (v) => `⟦สุ่ม⟧ โอกาส ${v}%: ใส่มุกเบาๆ 1 ประโยค` },
+    { id: "head", type: "weighted", name: "แบบพาดหัว", options: ["คำถาม", "ตัวเลข", "ข้อเท็จ"], def: { "คำถาม": 30, "ตัวเลข": 50, "ข้อเท็จ": 20 },
+      say: (v) => "⟦สุ่ม⟧ พาดหัวแบบ " + shares(v).map(([k, p]) => `${k} ${p}%`).join(" / ") },
+  ]},
+  { name: "ข้อห้าม", controls: [
+    { id: "noguess", type: "switch", name: "ห้ามเดา", def: true, say: (v) => v ? "ห้ามเดาข้อมูลที่ไม่มีในแหล่งข่าว" : "" },
+    { id: "nopol", type: "switch", name: "เลี่ยงการเมือง", def: false, say: (v) => v ? "เลี่ยงข่าวการเมือง" : "" },
+    { id: "sign", type: "text", name: "คำลงท้าย", def: "", say: (v) => v.trim() ? "ลงท้ายด้วย: " + v.trim() : "" },
+  ]},
+];
+const ALL = GROUPS.flatMap((g) => g.controls.map((c) => Object.assign(c, { group: g.name })));
+const BY_ID = Object.fromEntries(ALL.map((c) => [c.id, c]));
+const DEF = Object.fromEntries(ALL.map((c) => [c.id, clone(c.def)]));
+const PRESETS = [
+  { name: "ค่าเริ่มต้น", values: clone(DEF) },
+  { name: "ข่าวอังกฤษสั้น", values: { ...clone(DEF), lang: "อังกฤษ", len: 40, tone: "ทางการ", joke: 0 } },
+  { name: "ข่าวเล่นๆ", values: { ...clone(DEF), tone: "สบายๆ", joke: 60, head: { "คำถาม": 60, "ตัวเลข": 20, "ข้อเท็จ": 20 }, nopol: true, src: ["CNN", "BBC"] } },
+];
+let values = clone(DEF), preset = 0, focusId = null, rollMsg = null;
+const views = {};
+
+function shares(w) {
+  const total = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+  return Object.entries(w).map(([k, v]) => [k, Math.round((v / total) * 100)]);
+}
+function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function arc(cx, cy, r, a0, a1) {
+  const p = (a) => [cx + r * Math.sin((a * Math.PI) / 180), cy - r * Math.cos((a * Math.PI) / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function drag(el, onFrac, getFrac, px) {
+  let y0 = 0, f0 = 0;
+  el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); y0 = e.clientY; f0 = getFrac(); e.preventDefault(); });
+  el.addEventListener("pointermove", (e) => { if (el.hasPointerCapture(e.pointerId)) onFrac(clamp(f0 + (y0 - e.clientY) / px, 0, 1)); });
+  el.addEventListener("wheel", (e) => { e.preventDefault(); onFrac(clamp(getFrac() + (e.deltaY < 0 ? 1 : -1) * 0.05, 0, 1)); }, { passive: false });
+}
+function set(id, v) { values[id] = v; refresh(id); }
+
+// ---------------------------------------------------------------- parts
+function knob(n, getFrac, setFrac) { // n = number of positions (0 = smooth)
+  const el = h("div", "knob");
+  const ticks = n ? Array.from({ length: n }, (_, i) => -135 + (270 * i) / (n - 1)) : Array.from({ length: 11 }, (_, i) => -135 + 27 * i);
+  el.innerHTML = `<svg viewBox="0 0 80 80" width="80" height="80">
+    ${ticks.map((a) => `<line class="tick" x1="${40 + 37 * Math.sin(a * Math.PI / 180)}" y1="${40 - 37 * Math.cos(a * Math.PI / 180)}" x2="${40 + 33 * Math.sin(a * Math.PI / 180)}" y2="${40 - 33 * Math.cos(a * Math.PI / 180)}"/>`).join("")}
+    <path class="ring-bg" d="${arc(40, 40, 29, -135, 135)}"/><path class="ring"/>
+    <circle class="body" cx="40" cy="40" r="23"/><circle class="cap" cx="40" cy="40" r="15"/>
+    <line class="ptr" x1="40" y1="34" x2="40" y2="20"/></svg>`;
+  const ring = el.querySelector(".ring"), ptr = el.querySelector(".ptr"), tickEls = el.querySelectorAll(".tick");
+  const snap = (f) => (n ? Math.round(f * (n - 1)) / (n - 1) : f);
+  drag(el, (f) => setFrac(snap(f)), getFrac, n ? 26 * (n - 1) : 160);
+  return { el, draw() {
+    const f = getFrac(), a = -135 + 270 * f;
+    ring.setAttribute("d", f > 0.001 ? arc(40, 40, 29, -135, a) : "");
+    ptr.setAttribute("transform", `rotate(${a} 40 40)`);
+    if (n) tickEls.forEach((t, i) => t.classList.toggle("on", i === Math.round(f * (n - 1))));
+  } };
+}
+function fader(getFrac, setFrac) {
+  const el = h("div", "fader", `<div class="scale"></div><div class="track"></div><div class="fill"></div><div class="cap"></div>`);
+  const cap = el.querySelector(".cap"), fill = el.querySelector(".fill");
+  const H = () => el.clientHeight - 20;
+  drag(el, setFrac, getFrac, 130);
+  el.addEventListener("pointerdown", (e) => { if (e.target === cap) return; const r = el.getBoundingClientRect(); setFrac(clamp((r.bottom - 10 - e.clientY) / (r.height - 20), 0, 1)); });
+  return { el, draw() { const f = getFrac(); cap.style.bottom = `${10 + f * H()}px`; fill.style.height = `${f * H()}px`; } };
+}
+
+function control(c) {
+  const el = h("div", "ctl");
+  el.append(h("button", "reset", "↺"), h("span", "lamp"), h("div", "ctl-name", c.name + (c.type === "chance" || c.type === "weighted" ? ' <span class="rnd">🎲</span>' : "")));
+  el.querySelector(".reset").title = "คืนค่าเริ่มต้นปุ่มนี้";
+  el.querySelector(".reset").onclick = () => set(c.id, clone(c.def));
+  el.addEventListener("pointerenter", () => { focusId = c.id; drawMaster(); });
+  el.addEventListener("dblclick", (e) => { if (!e.target.closest("input")) set(c.id, clone(c.def)); });
+  const parts = [];
+  if (c.type === "select" || c.type === "steps") {
+    const n = c.options.length;
+    const k = knob(n, () => c.options.indexOf(values[c.id]) / (n - 1), (f) => set(c.id, c.options[Math.round(f * (n - 1))]));
+    el.append(k.el); parts.push(k);
+    if (c.type === "steps") {
+      const row = h("div", "steps-row", c.options.map((o) => `<span>${o}</span>`).join("·"));
+      el.append(row);
+      parts.push({ draw: () => row.querySelectorAll("span").forEach((s) => s.classList.toggle("on", s.textContent === values[c.id])) });
+    } else {
+      const lcd = h("div", "lcd"); el.append(lcd); parts.push({ draw: () => (lcd.textContent = values[c.id]) });
+    }
+  } else if (c.type === "chance") {
+    const k = knob(0, () => values[c.id] / 100, (f) => set(c.id, Math.round(f * 20) * 5));
+    const lcd = h("div", "lcd"); el.append(k.el, lcd); parts.push(k, { draw: () => (lcd.textContent = `โอกาส ${values[c.id]}%`) });
+    el.dataset.roll = "knob";
+  } else if (c.type === "number") {
+    const span = c.max - c.min;
+    const f = fader(() => (values[c.id] - c.min) / span, (x) => set(c.id, c.min + Math.round((x * span) / c.step) * c.step));
+    const lcd = h("div", "lcd"); el.append(f.el, lcd); parts.push(f, { draw: () => (lcd.textContent = `${values[c.id]} ${c.unit}`) });
+  } else if (c.type === "weighted") {
+    const box = h("div", "wgt"); el.append(box);
+    c.options.forEach((o) => {
+      const col = h("div", "col"); col.dataset.opt = o;
+      const f = fader(() => values[c.id][o] / 100, (x) => set(c.id, { ...values[c.id], [o]: Math.round(x * 20) * 5 }));
+      const pct = h("div", "pct");
+      col.append(f.el, h("div", "lbl", o), pct); box.append(col);
+      parts.push(f, { draw: () => (pct.textContent = (shares(values[c.id]).find(([k]) => k === o) || [0, 0])[1] + "%") });
+    });
+  } else if (c.type === "switch") {
+    const pad = h("button", "pad"); el.append(pad);
+    pad.onclick = () => set(c.id, !values[c.id]);
+    parts.push({ draw: () => { pad.classList.toggle("on", values[c.id]); pad.textContent = values[c.id] ? "เปิด" : "ปิด"; } });
+  } else if (c.type === "multi") {
+    const box = h("div", "pads"); el.append(box);
+    c.options.forEach((o) => {
+      const pad = h("button", "pad", o); box.append(pad);
+      pad.onclick = () => { const v = values[c.id]; set(c.id, v.includes(o) ? v.filter((x) => x !== o) : c.options.filter((x) => x === o || v.includes(x))); };
+      parts.push({ draw: () => pad.classList.toggle("on", values[c.id].includes(o)) });
+    });
+  } else if (c.type === "text") {
+    const inp = h("input", "lcd-input"); inp.placeholder = "พิมพ์ข้อความ…"; el.append(inp);
+    inp.addEventListener("input", () => set(c.id, inp.value));
+    inp.addEventListener("focus", () => { focusId = c.id; drawMaster(); });
+    parts.push({ draw: () => { if (inp.value !== values[c.id]) inp.value = values[c.id]; } });
+  }
+  views[c.id] = { el, draw() { parts.forEach((p) => p.draw()); const ch = !same(values[c.id], c.def); el.classList.toggle("changed", ch); el.querySelector(".lamp").classList.toggle("on", ch); } };
+  return el;
+}
+
+// ---------------------------------------------------------------- layout
+const strips = document.getElementById("strips"), banks = document.getElementById("banks");
+GROUPS.forEach((g, i) => {
+  const s = h("div", "strip"); s.id = "strip-" + i;
+  const head = h("div", "strip-head", `<span>CH ${String(i + 1).padStart(2, "0")}</span><span>${g.controls.length} ปุ่ม</span>`);
+  const body = h("div", "strip-body");
+  g.controls.forEach((c) => body.append(control(c)));
+  s.append(head, body, h("div", "strip-tape", g.name));
+  strips.append(s);
+  const b = h("button", "bank", `<span class="led"></span>${g.name}<span class="n">${g.controls.length}</span>`);
+  b.onclick = () => { s.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); s.classList.add("flash"); setTimeout(() => s.classList.remove("flash"), 700); };
+  g.bank = b; banks.append(b);
+});
+const bars = document.getElementById("bars");
+for (let i = 0; i < 16; i++) bars.append(h("div", "seg " + (i < 10 ? "g" : i < 13 ? "y" : "r")));
+
+function panelLines() {
+  const out = [];
+  GROUPS.forEach((g) => {
+    const lines = g.controls.map((c) => c.say(values[c.id])).filter(Boolean);
+    if (lines.length) out.push("", "## " + g.name, ...lines.map((l) => "- " + l));
+  });
+  return out.length ? ["", "# ค่าที่ตั้งจากแผงควบคุม", ...out] : [];
+}
+function drawMaster() {
+  const changed = ALL.filter((c) => !same(values[c.id], c.def)).length;
+  const p = PRESETS[preset], edited = !same(values, p.values);
+  const c = focusId && BY_ID[focusId];
+  const say = c ? c.say(values[c.id]) || "(ไม่เพิ่มข้อความ)" : "";
+  document.getElementById("screen").innerHTML =
+    `<div>ปรับแล้ว <b>${changed}</b> / ${ALL.length} ปุ่ม</div>` +
+    (rollMsg ? `<div>🎲 ${rollMsg}</div>` : c ? `<div class="dim">ปุ่ม: ${c.group} › ${c.name}</div><div class="say">→ ${say}</div>`
+      : `<div class="dim">ชี้ที่ปุ่มไหน จะเห็นข้อความที่ Agent ได้รับตรงนี้</div>`);
+  document.getElementById("presetName").textContent = p.name + (edited ? " (แก้แล้ว)" : "");
+  GROUPS.forEach((g) => g.bank.querySelector(".led").classList.toggle("on", g.controls.some((c) => !same(values[c.id], c.def))));
+  const chars = ORIGINAL_CHARS + panelLines().join("\n").length;
+  const lit = Math.round((chars / 60000) * 16);
+  bars.querySelectorAll(".seg").forEach((s, i) => s.classList.toggle("on", i < Math.max(1, lit)));
+  document.getElementById("meterTxt").innerHTML = `<b>${chars.toLocaleString()}</b> ตัวอักษร<br>เตือนเมื่อเกิน 60,000<br><span style="font-size:11px">(เดโมสมมติต้นฉบับยาว 8,600)</span>`;
+  const md = document.getElementById("md");
+  if (!document.getElementById("drawer").hidden) {
+    const from = BASE_MD.length;
+    md.innerHTML = [...BASE_MD, ...panelLines()].map((l, i) => `<span class="ln${i >= from && l ? " from" : ""}"><span class="no">${i + 1}</span>${l.replace(/</g, "&lt;") || " "}</span>`).join("");
+  }
+}
+function refresh(id) { (id ? [id] : ALL.map((c) => c.id)).forEach((k) => views[k].draw()); drawMaster(); }
+
+// ---------------------------------------------------------------- master buttons
+const toast = (m) => { const t = document.getElementById("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200); };
+document.querySelectorAll("[data-demo]").forEach((b) => (b.onclick = () => toast("เดโม: ของจริงจะ" + b.dataset.demo)));
+document.getElementById("prev").onclick = () => { preset = (preset + PRESETS.length - 1) % PRESETS.length; values = clone(PRESETS[preset].values); refresh(); };
+document.getElementById("next").onclick = () => { preset = (preset + 1) % PRESETS.length; values = clone(PRESETS[preset].values); refresh(); };
+document.getElementById("resetAll").onclick = () => { values = clone(DEF); refresh(); toast("คืนค่าเริ่มต้นทั้งแผงแล้ว"); };
+document.getElementById("showMd").onclick = () => { const d = document.getElementById("drawer"); d.hidden = !d.hidden; drawMaster(); };
+document.getElementById("closeMd").onclick = () => { document.getElementById("drawer").hidden = true; };
+document.getElementById("roll").onclick = () => {
+  const joke = views.joke.el.querySelector(".knob"), head = views.head.el.querySelector(".wgt");
+  joke.classList.add("rolling"); head.classList.add("rolling");
+  const hit = Math.random() * 100 < values.joke;
+  const sh = shares(values.head); let r = Math.random() * 100, pick = sh[sh.length - 1][0];
+  for (const [k, p] of sh) { if ((r -= p) < 0) { pick = k; break; } }
+  head.querySelectorAll(".col").forEach((c) => c.classList.toggle("hit", c.dataset.opt === pick));
+  rollMsg = "กำลังทอย…"; drawMaster();
+  setTimeout(() => {
+    joke.classList.remove("rolling"); head.classList.remove("rolling");
+    rollMsg = `มุก: ${hit ? "ใส่ ✓" : "ไม่ใส่"} · พาดหัว: ${pick}`; drawMaster();
+    setTimeout(() => { rollMsg = null; drawMaster(); }, 3500);
+  }, 900);
+};
+document.getElementById("themes").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.body.dataset.theme = b.dataset.t;
+  document.querySelectorAll("#themes button").forEach((x) => x.classList.toggle("on", x === b));
+};
+refresh();
+</script>
+</body>
+</html>

@@ -6,10 +6,12 @@ import ControlCard from "./ControlCard";
 import AnalyzeDialog from "./AnalyzeDialog";
 import PresetBar from "./PresetBar";
 import ControlEditor from "./ControlEditor";
-import { DEFAULT_GROUP, isChanged, valueOf } from "./model";
+import { DEFAULT_GROUP, TYPE_LABEL, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
 import VirtualList, { type VirtualListHandle } from "./VirtualList";
 
-const CARD_W = 236, CARD_H = 132, HEAD_H = 40, LINE_H = 18;
+// card rows sit inside a dashed group frame (12 px margin + 10 px padding each side), cards 236 px or wider
+const CARD_MIN = 236, CARD_GAP = 10, FRAME_X = 44, CARD_H = 152, HEAD_H = 40, GAP_H = 14, LINE_H = 18;
+const MAX_CHARS = 60000;
 
 // the last few panels opened stay in memory, so switching between boxes does not download them again;
 // older ones are let go (section 7, method 2)
@@ -22,7 +24,11 @@ async function load<T>(ref: BlobRef): Promise<T> {
   return v;
 }
 
-type Row = { kind: "head"; group: string; n: number } | { kind: "cards"; items: Control[] };
+type Row =
+  | { kind: "gap" }
+  | { kind: "head"; group: string; n: number; changed: number; closed: boolean }
+  | { kind: "cards"; items: Control[]; last: boolean };
+type Roll = { n: number; items: [string, string][]; more: number };
 
 /** The control panel of one box, full screen over the flow (phase 4 section 5). */
 export default function PanelScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [] }: {
@@ -47,8 +53,13 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   const q = useDeferredValue(search.trim().toLowerCase());
   const [onlyChanged, setOnlyChanged] = useState(false);
   const [onlyBad, setOnlyBad] = useState(false);
+  const [onlyRandom, setOnlyRandom] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [showText, setShowText] = useState(false);
+  // the right side: the selected control, or AGENTS.md ที่ใช้จริง (the whole text is asked for only then)
+  const [tab, setTab] = useState<"info" | "md">("info");
+  const showText = tab === "md";
+  const [sel, setSel] = useState<string | null>(null);
+  const [rolls, setRolls] = useState<Roll[]>([]);
   const [editing, setEditing] = useState<Control | "new" | null>(null);
   const [width, setWidth] = useState(1000);
   const list = useRef<VirtualListHandle>(null);
@@ -109,7 +120,9 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   const change = useCallback((id: string, v: unknown) => {
     setVals((cur) => (cur ? { ...cur, values: { ...cur.values, [id]: v } } : cur));
     setDirty(true);
+    setSel(id);
   }, []);
+  const select = useCallback((id: string) => setSel(id), []);
   const reset = useCallback((id: string) => {
     setVals((cur) => { if (!cur) return cur; const n = { ...cur.values }; delete n[id]; return { ...cur, values: n }; });
     setDirty(true);
@@ -159,47 +172,78 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   // ---- search index, built once per controls file (section 7, method 6)
   const index = useMemo(() => controls.map((c) => `${c.name} ${c.group ?? ""} ${c.help ?? ""} ${c.type}`.toLowerCase()), [controls]);
   const problems = build?.problems ?? {};
+  const changedIds = useMemo(() => new Set(controls.filter((c) => isChanged(c, values)).map((c) => c.id)), [controls, values]);
+  const changedCount = changedIds.size;
+  const randoms = useMemo(() => controls.filter(isRandom), [controls]);
   const shown = useMemo(() => controls.filter((c, i) =>
-    (!q || index[i].includes(q)) && (!onlyChanged || isChanged(c, values)) && (!onlyBad || problems[c.id])),
-  [controls, index, q, onlyChanged, onlyBad, values, problems]);
+    (!q || index[i].includes(q)) && (!onlyChanged || changedIds.has(c.id)) && (!onlyBad || problems[c.id]) && (!onlyRandom || isRandom(c))),
+  [controls, index, q, onlyChanged, onlyBad, onlyRandom, changedIds, problems]);
   const groups = useMemo(() => {
     const m = new Map<string, Control[]>();
     for (const c of shown) { const g = c.group || DEFAULT_GROUP; if (!m.has(g)) m.set(g, []); m.get(g)!.push(c); }
     return m;
   }, [shown]);
-  const perRow = Math.max(1, Math.floor((width - 16) / CARD_W));
+  // every group of the whole panel with its number of changed controls (the dots on the left, ↺ on a group)
+  const changedByGroup = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of controls) if (changedIds.has(c.id)) { const g = c.group || DEFAULT_GROUP; m.set(g, (m.get(g) ?? 0) + 1); }
+    return m;
+  }, [controls, changedIds]);
+  const perRow = Math.max(1, Math.floor((width - FRAME_X + CARD_GAP) / (CARD_MIN + CARD_GAP)));
   const { rows, heights, headAt } = useMemo(() => {
-    const rows: Row[] = [], heights: number[] = [], headAt = new Map<string, number>();
+    const rows: Row[] = [{ kind: "gap" }], heights: number[] = [GAP_H], headAt = new Map<string, number>();
     for (const [g, cs] of groups) {
+      const closed = collapsed.has(g);
       headAt.set(g, rows.length);
-      rows.push({ kind: "head", group: g, n: cs.length }); heights.push(HEAD_H);
-      if (collapsed.has(g)) continue;
-      for (let i = 0; i < cs.length; i += perRow) { rows.push({ kind: "cards", items: cs.slice(i, i + perRow) }); heights.push(CARD_H); }
+      rows.push({ kind: "head", group: g, n: cs.length, changed: changedByGroup.get(g) ?? 0, closed }); heights.push(HEAD_H);
+      if (!closed) {
+        for (let i = 0; i < cs.length; i += perRow) {
+          rows.push({ kind: "cards", items: cs.slice(i, i + perRow), last: i + perRow >= cs.length }); heights.push(CARD_H);
+        }
+      }
+      rows.push({ kind: "gap" }); heights.push(GAP_H);
     }
     return { rows, heights, headAt };
-  }, [groups, perRow, collapsed]);
-  const changedCount = useMemo(() => controls.filter((c) => isChanged(c, values)).length, [controls, values]);
+  }, [groups, perRow, collapsed, changedByGroup]);
+  const resetGroup = (g: string) => {
+    const ids = controls.filter((c) => (c.group || DEFAULT_GROUP) === g && changedIds.has(c.id)).map((c) => c.id);
+    if (!ids.length || !window.confirm(`คืนค่าเริ่มต้น ${ids.length.toLocaleString()} ปุ่มในหมวด "${g}"?`)) return;
+    setVals((cur) => { if (!cur) return cur; const n = { ...cur.values }; for (const id of ids) delete n[id]; return { ...cur, values: n }; });
+    setDirty(true);
+  };
+  const roll = () => {
+    const take = randoms.slice(0, 8);
+    setRolls((rs) => [{ n: (rs[0]?.n ?? 0) + 1, items: take.map((c) => [c.name, rollOnce(c, valueOf(c, values))] as [string, string]), more: randoms.length - take.length }, ...rs].slice(0, 5));
+  };
   const headings = useMemo(() => agentsMd.split("\n").map((l) => /^#{1,6}\s+(.*\S)/.exec(l)?.[1]).filter(Boolean) as string[], [agentsMd]);
   const toggle = (g: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n; });
 
   const renderRow = (i: number) => {
     const r = rows[i];
+    if (r.kind === "gap") return null;
     if (r.kind === "head") {
       return (
-        <div className="grp-head" onClick={() => toggle(r.group)}>
-          <span>{collapsed.has(r.group) ? "▸" : "▾"}</span> <b>{r.group}</b> <span className="muted">{r.n.toLocaleString()} ปุ่ม</span>
+        <div className={`ps-ghead${r.closed ? " closed" : ""}`} onClick={() => toggle(r.group)}>
+          <span className="ps-gtoggle">{r.closed ? "▸" : "▾"}</span>
+          <b className="ps-gtitle">{r.group}</b>
+          <span className="small muted">{r.n.toLocaleString()} ปุ่ม{r.changed ? ` · ปรับแล้ว ${r.changed.toLocaleString()}` : ""}</span>
+          <span className="grow" />
+          {r.changed > 0 && !locked && <button className="link small" onClick={(e) => { e.stopPropagation(); resetGroup(r.group); }}>↺ คืนค่าหมวดนี้</button>}
         </div>
       );
     }
     return (
-      <div className="ctl-row">
+      <div className={`ps-crow${r.last ? " last" : ""}`} style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
         {r.items.map((c) => (
-          <ControlCard key={c.id} c={c} value={valueOf(c, values)} changed={isChanged(c, values)} problem={problems[c.id]}
-            locked={locked} onChange={change} onReset={reset} onEdit={edit} onDelete={del} />
+          <ControlCard key={c.id} c={c} value={valueOf(c, values)} changed={changedIds.has(c.id)} problem={problems[c.id]}
+            locked={locked} selected={sel === c.id} onChange={change} onReset={reset} onEdit={edit} onDelete={del} onSelect={select} />
         ))}
       </div>
     );
   };
+  const selC = sel ? byId.get(sel) : undefined;
+  const chars = build?.chars ?? 0;
+  const nProblems = Object.keys(problems).length;
 
   const lines = useMemo(() => (build?.text ?? "").split("\n"), [build]);
   const marked = useMemo(() => {
@@ -214,57 +258,129 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       <div className="ps-top">
         <b className="ps-title">🎛 แผงควบคุม · {label}</b>
         <input className="ps-search" placeholder="ค้นหาปุ่ม (ชื่อ หมวด คำอธิบาย)" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <label className="check small"><input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />ดูเฉพาะที่ปรับแล้ว ({changedCount.toLocaleString()})</label>
-        <label className="check small"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />ดูเฉพาะที่ใช้ไม่ได้ ({Object.keys(problems).length.toLocaleString()})</label>
         {vals && <PresetBar vals={vals} locked={locked} onChange={(next) => { setVals(next); setDirty(true); }} />}
         <span className="grow" />
-        <span className="muted small">
-          {controls.length.toLocaleString()} ปุ่ม · AGENTS.md ที่ใช้จริง {build ? `${build.chars.toLocaleString()} ตัวอักษร` : "…"}
-          {openMs !== null && ` · เปิดใน ${(openMs / 1000).toFixed(2)} วิ`}
-        </span>
         <span className={`small ${saveErr ? "lv-error" : dirty ? "lv-warning" : "muted"}`}>{saveErr || (dirty ? "● ยังไม่บันทึก" : "✓ บันทึกแล้ว")}</span>
         {!locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
           title={agentsMd.trim() ? "ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้" : "ยังไม่มี AGENTS.md"}>🤖 ให้ AI วิเคราะห์</button>}
         {!locked && <button onClick={() => setEditing("new")}>+ เพิ่มปุ่ม</button>}
-        {!locked && <button onClick={resetAll} disabled={!changedCount}>คืนค่าเริ่มต้นทั้งแผง</button>}
-        <button className={showText ? "primary" : ""} onClick={() => setShowText(!showText)}>ดู AGENTS.md ที่ใช้จริง</button>
+        {!locked && <button onClick={resetAll} disabled={!changedCount}>↺ คืนค่าทั้งแผง</button>}
         <button onClick={onClose}>ปิด</button>
       </div>
       {locked && <div className="ps-lock">🔒 {lockReason}</div>}
       {(loadErr || buildErr) && <div className="form-error">{loadErr || `ประกอบ AGENTS.md ไม่ได้: ${buildErr}`}</div>}
       <div className="ps-main">
         <div className="ps-side">
-          <div className="muted small">หมวด ({groups.size})</div>
+          <div className="palette-title">หมวด ({groups.size.toLocaleString()})</div>
           {[...groups].map(([g, cs]) => (
-            <button key={g} className="ps-grp" onClick={() => { setCollapsed((s) => { const n = new Set(s); n.delete(g); return n; }); window.setTimeout(() => list.current?.scrollToIndex(headAt.get(g) ?? 0), 0); }}>
-              <span>{g}</span><span className="muted">{cs.length.toLocaleString()}</span>
+            <button key={g} className="ps-grp" title={g} onClick={() => { setCollapsed((s) => { const n = new Set(s); n.delete(g); return n; }); window.setTimeout(() => list.current?.scrollToIndex(headAt.get(g) ?? 0), 0); }}>
+              <span className={`ps-dot${changedByGroup.get(g) ? " on" : ""}`} /><span className="ps-grp-name">{g}</span><span className="ps-grp-n">{cs.length.toLocaleString()}</span>
             </button>
           ))}
+          <div className="palette-sep" />
+          <div className="palette-title">ตัวกรอง</div>
+          <label className="ps-filter"><input type="checkbox" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />เฉพาะที่ปรับแล้ว ({changedCount.toLocaleString()})</label>
+          <label className="ps-filter"><input type="checkbox" checked={onlyBad} onChange={(e) => setOnlyBad(e.target.checked)} />เฉพาะที่ใช้ไม่ได้ ({nProblems.toLocaleString()})</label>
+          <label className="ps-filter"><input type="checkbox" checked={onlyRandom} onChange={(e) => setOnlyRandom(e.target.checked)} />เฉพาะปุ่มสุ่ม ({randoms.length.toLocaleString()})</label>
+          <div className="palette-sep" />
+          <div className="palette-title">AGENTS.md ที่ใช้จริง</div>
+          <div className="ps-meter small" title="ตรวจผังเตือนเมื่อยาวเกิน 60,000 ตัวอักษร">
+            <div className={`bar${chars > MAX_CHARS ? " over" : ""}`}><div style={{ width: `${Math.min(100, (chars / MAX_CHARS) * 100)}%` }} /></div>
+            <div className={chars > MAX_CHARS ? "lv-warning" : "muted"}>{build ? `${chars.toLocaleString()} / ${MAX_CHARS.toLocaleString()} ตัวอักษร` : "…"}</div>
+          </div>
           {build && build.unsupported.length > 0 && (
             <div className="ps-unsup small">
               <b>ชนิดที่ยังไม่รองรับ ({build.unsupported.length})</b>
               {build.unsupported.slice(0, 30).map((u) => <div key={u.id} className="muted">{u.name ?? u.id} · {u.type}</div>)}
             </div>
           )}
-          {build && build.random.length > 0 && <div className="muted small">ปุ่มสุ่ม {build.random.length.toLocaleString()} ปุ่ม ทอยใหม่ทุกงาน</div>}
         </div>
         <div className="ps-board">
           {!doc && !loadErr && <div className="muted ps-empty">กำลังเปิดแผง…</div>}
           {doc && controls.length === 0 && <div className="muted ps-empty">ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง</div>}
-          {doc && controls.length > 0 && rows.length === 0 && <div className="muted ps-empty">ไม่มีปุ่มที่ตรงกับที่ค้นหา</div>}
-          {doc && rows.length > 0 && <VirtualList ref={list} heights={heights} render={renderRow} onWidth={setWidth} />}
+          {doc && controls.length > 0 && shown.length === 0 && <div className="muted ps-empty">ไม่มีปุ่มที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
+          {doc && shown.length > 0 && <VirtualList ref={list} heights={heights} render={renderRow} onWidth={setWidth} />}
         </div>
-        {showText && (
-          <div className="ps-text">
-            <div className="muted small ps-text-head">
-              AGENTS.md ที่ใช้จริง · {lines.length.toLocaleString()} บรรทัด · <span className="from-panel">ส่วนที่มาจากแผง</span>
-              {build && build.random.length > 0 && " · ⟦สุ่ม:n⟧ = Worker ทอยแล้วเติมทุกงาน"}
+        <div className={`ps-right${showText ? " wide" : ""}`}>
+          <div className="ps-tabs">
+            <div className="seg">
+              <button className={tab === "info" ? "on" : ""} onClick={() => setTab("info")}>ปุ่มที่เลือก</button>
+              <button className={tab === "md" ? "on" : ""} onClick={() => setTab("md")}>AGENTS.md ที่ใช้จริง</button>
             </div>
-            <VirtualList heights={lineHeights} render={(i) => (
-              <div className={`md-line${marked.has(i + 1) ? " from-panel" : ""}`}><span className="ln">{i + 1}</span>{lines[i] || " "}</div>
-            )} />
           </div>
-        )}
+          {tab === "info" && (
+            <div className="ps-info">
+              {selC ? (
+                <>
+                  <h3>{selC.name}</h3>
+                  <div className="ps-badges">
+                    <span className={`badge${isRandom(selC) ? " rnd" : ""}`}>{knownType(selC.type) ? TYPE_LABEL[selC.type] : `ยังไม่รองรับ: ${selC.type}`}</span>
+                    <span className="badge">หมวด {selC.group || DEFAULT_GROUP}</span>
+                    {changedIds.has(selC.id) && <span className="badge changed">ปรับแล้ว</span>}
+                  </div>
+                  {selC.help && <p className="small muted ps-help">{selC.help}</p>}
+                  {problems[selC.id] && <div className="ps-problem">⚠ {problems[selC.id]}</div>}
+                  <div className="field"><label>ค่าตอนนี้</label>{valueText(selC, valueOf(selC, values))}</div>
+                  <div className="field"><label>ค่าเริ่มต้น</label><span className="muted">{valueText(selC, valueOf(selC, {}))}</span></div>
+                  <div className="field"><label>Agent จะได้รับ</label>
+                    {(() => { const s = knownType(selC.type) ? sayOf(selC, valueOf(selC, values)) : ""; return <div className={`ps-quote${s ? "" : " off"}`}>{s || "ไม่ใส่อะไร (ปิดหรือว่างอยู่)"}</div>; })()}
+                  </div>
+                  <div className="field"><label>อยู่ตรงไหนใน AGENTS.md</label>{whereOf(selC)}</div>
+                  <div className="row-btns ps-sel-btns">
+                    {!locked && <button onClick={() => reset(selC.id)} disabled={!changedIds.has(selC.id)}>↺ คืนค่าเริ่มต้น</button>}
+                    {!locked && <button onClick={() => edit(selC.id)}>✎ แก้ปุ่ม</button>}
+                    {!locked && <button className="danger" onClick={() => del(selC.id)}>✕ ลบ</button>}
+                    <button className="link" onClick={() => setTab("md")}>ดูใน AGENTS.md</button>
+                  </div>
+                </>
+              ) : (
+                <p className="muted ps-none">กดที่การ์ดปุ่มเพื่อดูรายละเอียด ค่าที่ Agent จะได้รับ และตำแหน่งใน AGENTS.md</p>
+              )}
+              <div className="ps-roll">
+                <h4>🎲 ปุ่มสุ่ม {randoms.length.toLocaleString()} ปุ่ม</h4>
+                {randoms.length ? (
+                  <>
+                    <div className="small">ทุกงาน Worker ทอยใหม่เอง ลองทอยดูว่างานหนึ่งจะออกมาแบบไหน</div>
+                    <div className="row-btns ps-roll-btns">
+                      <button onClick={roll}>🎲 ทอยลองดู</button>
+                      {rolls.length > 0 && <button className="link" onClick={() => setRolls([])}>ล้าง</button>}
+                    </div>
+                    <ul className="ps-roll-list">
+                      {rolls.map((r) => (
+                        <li key={r.n}><b>ครั้งที่ {r.n}</b> · {r.items.map(([n, v]) => `${n}: ${v}`).join(" · ")}{r.more > 0 && ` · และอีก ${r.more.toLocaleString()} ปุ่ม`}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : <div className="small">แผงนี้ไม่มีปุ่มสุ่ม</div>}
+              </div>
+              <ul className="help small">
+                <li>กดหรือลากบนการ์ดเพื่อปรับ ค่าบันทึกเองหลังหยุดปรับ <b>0.7 วิ</b></li>
+                <li>บรรทัด <b>→</b> ใต้การ์ด คือข้อความที่ Agent จะได้รับ</li>
+                <li>ดับเบิลคลิกหัวการ์ด = คืนค่าเริ่มต้น</li>
+              </ul>
+            </div>
+          )}
+          {tab === "md" && (
+            <div className="ps-text">
+              <div className="muted small ps-text-head">
+                {lines.length.toLocaleString()} บรรทัด · <span className="from-panel">ส่วนที่มาจากแผง</span>
+                {build && build.random.length > 0 && " · ⟦สุ่ม:n⟧ = Worker ทอยแล้วเติมทุกงาน"}
+              </div>
+              <VirtualList heights={lineHeights} render={(i) => (
+                <div className={`md-line${marked.has(i + 1) ? " from-panel" : ""}`}><span className="ln">{i + 1}</span>{lines[i] || " "}</div>
+              )} />
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="ps-foot">
+        {nProblems ? <span className="lv-error">⚠ ใช้ไม่ได้ {nProblems.toLocaleString()} ปุ่ม</span> : <span className="lv-ok">✓ ทุกปุ่มใช้ได้</span>}
+        <span>{controls.length.toLocaleString()} ปุ่ม · ปรับแล้ว {changedCount.toLocaleString()}</span>
+        {randoms.length > 0 && <span className="muted">ปุ่มสุ่ม {randoms.length.toLocaleString()} ปุ่ม ทอยใหม่ทุกงาน</span>}
+        <span className="muted">AGENTS.md ที่ใช้จริง {build ? `${chars.toLocaleString()} ตัวอักษร` : "…"}</span>
+        {openMs !== null && <span className="muted">เปิดใน {(openMs / 1000).toFixed(2)} วิ</span>}
+        <span className="grow" />
+        <span className="muted small">แถบซ้ายสีฟ้า = ปรับแล้ว · เส้นประสีทอง = ปุ่มสุ่ม · สีแดง = ใช้ไม่ได้</span>
       </div>
       {analyzing && executor && doc && (
         <AnalyzeDialog label={label} executor={executor} requires={requires} current={doc.controls} onClose={() => setAnalyzing(false)}
