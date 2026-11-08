@@ -343,7 +343,62 @@ def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     inputs = [{"box": "วิเคราะห์", "port": "in", "data": {"part": i + 1, "of": len(parts), "from": a, "to": b}}
               for i, (a, b) in enumerate(parts)]
     run = q.start_run(get_db(), vid, inputs, max_attempts=3)
+    # kept for the review step, which runs on the same AI and machines once every part is done
+    get_db().runs.update_one({"_id": run["run_id"]}, {"$set": {"panel_box": {
+        "label": node["label"], "executor": {k: v for k, v in executor.items() if k != "panel_analyze"},
+        "requires": node["requires"]}}})
     return {"run_id": run["run_id"], "parts": [{"part": i + 1, "from": a, "to": b} for i, (a, b) in enumerate(parts)]}
+
+
+def _sink_json(db, run_id: str, name: str) -> Any:
+    """The JSON file called name among a run's results (None when there is none)."""
+    import gridfs
+    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+    for p in db.packets.find({"run_id": run_id, "sink": True}):
+        item = next((it for it in p.get("items") or [] if it.get("name") == name), None)
+        if item:
+            try:
+                return json.loads(bucket.open_download_stream_by_name(item["sha256"]).read().decode("utf-8"))
+            except Exception:
+                return None
+    return None
+
+
+def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
+    """The review step (8 Nov 2026): once every part is analysed, one more job sees the whole panel and keeps or
+    removes each control with the owner's rules, like the hand review of the news factory's panel. Started once
+    (the first poll that finds the parts done wins); its result is applied to the merged panel."""
+    from .panel import REVIEW_FILE, REVIEW_INPUT, apply_review
+    from .panelstore import put_blob
+    run = db.runs.find_one({"_id": run_id}) or {}
+    box = run.get("panel_box")
+    if not box or not merged["controls"]:
+        return {"state": "skipped"}
+    rid = run.get("panel_review")
+    if not rid:
+        if not db.runs.find_one_and_update({"_id": run_id, "panel_review": {"$exists": False}},
+                                           {"$set": {"panel_review": "starting"}}):
+            return {"state": "running"}
+        blob = put_blob(db, json.dumps(merged, ensure_ascii=False).encode("utf-8"))
+        node = {"id": "ตรวจทาน", "kind": "box", "parent": None, "label": f"{box['label']} (ตรวจทาน)", "x": 0, "y": 0,
+                "inputs": [{"id": "in", "name": "รายการ"}], "outputs": [{"id": "out", "name": "ผล"}],
+                "executor": {**box["executor"], "panel_review": True}, "requires": box.get("requires") or []}
+        vid = q.publish(db, "ตรวจทานแผง", {"schema": "anvil-flow/1", "name": "ตรวจทานแผง", "nodes": [node], "edges": []})["version_id"]
+        rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **blob}], "data": None}],
+                          max_attempts=3)["run_id"]
+        db.runs.update_one({"_id": run_id}, {"$set": {"panel_review": rid}})
+        return {"state": "running", "run_id": rid}
+    if rid == "starting":
+        return {"state": "running"}
+    st = q.run_status(db, rid)
+    if st["state"] not in ("finished", "cancelled"):
+        return {"state": "running", "run_id": rid, "jobs": st["jobs"]}
+    review = _sink_json(db, rid, REVIEW_FILE)
+    if not isinstance(review, list):
+        err = (st.get("errors") or [{}])[0].get("error") or "ไม่ได้ผลตรวจทาน"
+        return {"state": "failed", "run_id": rid, "error": err[:500]}
+    panel, summary = apply_review(merged, review)
+    return {"state": "done", "run_id": rid, "panel": panel, **summary}
 
 
 @app.get("/api/panels/analyze/{run_id}", dependencies=[Depends(require_admin)])
@@ -375,8 +430,17 @@ def panel_analyze_result(run_id: str) -> dict[str, Any]:
                       "controls": len((found.get(part) or {}).get("controls") or [])})
     parts.sort(key=lambda x: x["part"] or 0)
     done = st["state"] in ("finished", "cancelled")
-    return {"state": st["state"], "parts": parts,
-            "panel": merge_parts([found[k] for k in sorted(found)]) if done else None}
+    if not done:
+        return {"state": st["state"], "parts": parts, "panel": None}
+    merged = merge_parts([found[k] for k in sorted(found)])
+    if st["state"] == "cancelled":
+        return {"state": "cancelled", "parts": parts, "panel": merged}
+    review = _panel_review(db, run_id, merged)
+    if review["state"] == "running":  # the parts are done, the whole-panel review is not yet
+        return {"state": "reviewing", "parts": parts, "panel": None, "review": review}
+    if review["state"] == "done":
+        return {"state": "finished", "parts": parts, "panel": review.pop("panel"), "review": review}
+    return {"state": "finished", "parts": parts, "panel": merged, "review": review}  # skipped / failed: unreviewed
 
 
 @app.post("/api/panels/fake", dependencies=[Depends(require_admin)])
@@ -495,6 +559,13 @@ def run_status(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/runs/{run_id}/cancel", dependencies=[Depends(require_admin)])
 def cancel_run(run_id: str) -> dict[str, Any]:
+    run = get_db().runs.find_one({"_id": run_id}, {"panel_review": 1}) or {}
+    rid = run.get("panel_review")
+    if rid and rid != "starting":  # an analysis being cancelled takes its review step along
+        try:
+            q.cancel_run(get_db(), rid)
+        except q.QueueError:
+            pass
     return q.cancel_run(get_db(), run_id)
 
 

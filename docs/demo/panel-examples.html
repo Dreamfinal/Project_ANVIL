@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เดโม ตัวอย่างเปิด/ปิด</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fff; --line:#e4e2da; --line-strong:#cfccc1; --text:#2b2a26; --muted:#77746b;
+    --accent:#2f6fde; --ok:#2e7d4f; --warn:#b26b00; --pin:#7b3fe4; --ex-pass:#9aa7b8; --soft:#eef4ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Sarabun", "Leelawadee UI", "Segoe UI", sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  .note { background:#fff8e6; border-bottom:1px solid #f0dca8; padding:8px 16px; font-size:13px; }
+  .top { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .top b { font-size:15px; }
+  .top .grow { flex:1; }
+  .btn { border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:4px 10px; font:inherit; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .wrap { display:grid; grid-template-columns: 1fr 380px; min-height: calc(100vh - 90px); }
+  .center { padding:14px; overflow:auto; }
+  .grp { border:1.5px dashed var(--line-strong); border-radius:12px; padding:10px; margin-bottom:14px; }
+  .grp h4 { margin:0 0 8px; font-size:14px; }
+  .cards { display:grid; grid-template-columns: repeat(auto-fill, minmax(250px,1fr)); gap:10px; }
+  .card { background:var(--panel); border:1px solid var(--line-strong); border-left:5px solid var(--ex-pass); border-radius:10px; display:flex; flex-direction:column; cursor:pointer; min-height:178px; }
+  .card.changed { border-left-color:var(--accent); }
+  .card.sel { outline:2px solid var(--accent); outline-offset:1px; }
+  .head { display:flex; align-items:center; gap:6px; padding:6px 8px 5px 10px; border-bottom:1px solid var(--line); }
+  .head .name { font-weight:600; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .badge { font-size:11px; background:#efeee8; border-radius:10px; padding:1px 7px; color:var(--muted); white-space:nowrap; }
+  .badge.ex { background:#efe6ff; color:var(--pin); }
+  .body { flex:1; padding:8px 10px; display:flex; flex-direction:column; justify-content:center; gap:6px; }
+  .say { padding:5px 10px 6px; border-top:1px dashed var(--line); font-size:12px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .switch { display:flex; align-items:center; gap:10px; }
+  .tg { width:42px; height:24px; border-radius:12px; background:#c9c7be; position:relative; border:0; cursor:pointer; }
+  .tg::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+  .tg.on { background:var(--accent); } .tg.on::after { left:21px; }
+  .seg { display:flex; border:1px solid var(--line-strong); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:#fff; padding:5px 4px; font:inherit; font-size:13px; cursor:pointer; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .side { background:var(--panel); border-left:1px solid var(--line); padding:12px 14px; overflow:auto; }
+  .side h3 { margin:0 0 4px; font-size:16px; }
+  .help { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  .sec { margin:14px 0 6px; font-weight:700; font-size:13px; display:flex; align-items:center; gap:6px; }
+  .ex-cols { display:grid; gap:8px; }
+  .ex { border:1px solid var(--line-strong); border-radius:10px; padding:8px 10px; font-size:13px; background:#fafaf7; }
+  .ex.now { border:2px solid var(--accent); background:var(--soft); }
+  .ex .lab { font-weight:700; font-size:12px; margin-bottom:4px; display:flex; gap:6px; align-items:center; }
+  .ex .lab .now-tag { background:var(--accent); color:#fff; border-radius:8px; padding:0 6px; font-size:11px; }
+  .ex pre { margin:0; white-space:pre-wrap; font-family:inherit; line-height:1.45; }
+  .agent { background:#f3f2ed; border-radius:10px; padding:8px 10px; font-size:12.5px; line-height:1.5; }
+  .agent mark { background:#fff1b8; }
+  .muted { color:var(--muted); font-size:12px; }
+  .pin { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:var(--pin); color:#fff; font-size:12px; font-weight:700; flex-shrink:0; }
+  .legend { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:14px; font-size:13px; }
+  .legend div { display:flex; gap:8px; margin:6px 0; align-items:flex-start; }
+  .modal-back { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; padding:16px; }
+  .modal-back.open { display:flex; }
+  .modal { background:#fff; border-radius:14px; padding:16px 18px; width:min(640px,100%); max-height:90vh; overflow:auto; }
+  .modal label { display:block; font-size:13px; margin:10px 0 4px; font-weight:600; }
+  .modal input, .modal textarea { width:100%; font:inherit; border:1px solid var(--line-strong); border-radius:8px; padding:6px 8px; }
+  .modal textarea { min-height:70px; }
+  .row { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } .side { border-left:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div class="note">เดโม (ยังไม่ได้สร้างจริง) · แผงควบคุมของกล่อง <b>1 คัดประเด็น</b> ใช้ปุ่มจริงจากแผงที่ตรวจแล้ว · ตัวอย่างผลงานในหน้านี้เป็น<b>เรื่องสมมติ</b> · หมุดม่วงคือจุดที่เพิ่มใหม่</div>
+<div class="top">
+  <b>🎛 แผงควบคุม · 1 คัดประเด็น</b><span class="grow"></span>
+  <button class="btn">🤖 ให้ AI วิเคราะห์</button><button class="btn">+ เพิ่มปุ่ม</button><button class="btn">ปิด</button>
+</div>
+<div class="wrap">
+  <div class="center" id="center"></div>
+  <div class="side" id="side"></div>
+</div>
+<div class="legend">
+  <b>จุดที่เปลี่ยน</b>
+  <div><span class="pin">1</span><span>การ์ดที่มีตัวอย่าง ขึ้นป้าย <span class="badge ex">ตัวอย่าง</span> · บรรทัดล่างของการ์ดเป็นคำอธิบายเปิด/ปิด (ทำแล้ววันนี้)</span></div>
+  <div><span class="pin">2</span><span>กดการ์ด แถบขวาแสดง <b>ตัวอย่างผลงานของทุกค่า</b> เรียงคู่กัน ค่าที่เลือกอยู่มีกรอบฟ้า "ตอนนี้" · กดที่กล่องตัวอย่างเพื่อเปลี่ยนเป็นค่านั้นได้เลย</span></div>
+  <div><span class="pin">3</span><span><b>AI เห็นด้วย:</b> ตัวอย่างของค่าที่เลือกถูกต่อท้ายคำสั่งใน <code>AGENTS.md</code> ที่ใช้จริง (พื้นเหลือง) Agent จึงรู้ว่าผลต้องออกมาแบบไหน</span></div>
+  <div><span class="pin">4</span><span><b>ใครเขียนตัวอย่าง:</b> "ให้ AI วิเคราะห์" เขียนมาพร้อมปุ่ม (ใช้โควตาเพิ่มเล็กน้อย) · แก้เองได้ในหน้าแก้ปุ่ม (✎) ช่อง "ตัวอย่าง" ของแต่ละค่า</span></div>
+</div>
+
+<div class="modal-back" id="edit"><div class="modal">
+  <h3 style="margin:0 0 4px">แก้ปุ่ม · เรื่องที่กระทบคนไม่กี่คนแต่รุนแรง <span class="pin">4</span></h3>
+  <div class="row"><div><label>ชื่อปุ่ม</label><input value="เรื่องที่กระทบคนไม่กี่คนแต่รุนแรง"></div><div><label>หมวด</label><input value="ให้คะแนนและน้ำหนัก"></div></div>
+  <label>คำอธิบายสั้นๆ (ขึ้นบนการ์ด)</label><input value="เปิด = คนกลุ่มเล็กที่เสียบ้านหรือถูกละเมิดสิทธิรุนแรงได้น้ำหนักสูงได้ · ปิด = วัดความรุนแรงตามปกติ">
+  <div class="row">
+    <div><label>ข้อความตอนเปิด (ส่งให้ Agent)</label><textarea>คนจำนวนน้อยที่เสียบ้านหรือถูกละเมิดสิทธิรุนแรงอาจสำคัญสูง</textarea>
+      <label style="color:var(--pin)">ตัวอย่างผลงานตอนเปิด (ใหม่)</label><textarea id="edOn"></textarea></div>
+    <div><label>ข้อความตอนปิด (ส่งให้ Agent)</label><textarea>ประเมินความเข้มข้นตามความเสียหาย ระยะเวลา การฟื้นตัว และทางเลือกที่มี โดยไม่ยกกรณีกลุ่มเล็กเป็นข้อเน้นเฉพาะ</textarea>
+      <label style="color:var(--pin)">ตัวอย่างผลงานตอนปิด (ใหม่)</label><textarea id="edOff"></textarea></div>
+  </div>
+  <p class="muted">ตัวอย่างควรสั้น 2–5 บรรทัด เป็นเรื่องสมมติ และให้เห็นความต่างระหว่างค่าชัดๆ</p>
+  <div style="text-align:right"><button class="btn" onclick="document.getElementById('edit').classList.remove('open')">ปิด</button> <button class="btn primary" onclick="document.getElementById('edit').classList.remove('open')">บันทึก</button></div>
+</div></div>
+
+<script>
+const STORY = 'เรื่องสมมติ: ชุมชนริมคลองแห่งหนึ่ง 12 ครัวเรือน ได้หนังสือให้ย้ายออกภายใน 15 วัน เพื่อสร้างเขื่อนกันน้ำ';
+const controls = [
+  { id:'intensity_severe_small_group', group:'ให้คะแนนและน้ำหนัก', type:'switch', name:'เรื่องที่กระทบคนไม่กี่คนแต่รุนแรง', value:true, def:true,
+    help:'เปิด = คนกลุ่มเล็กที่เสียบ้านหรือถูกละเมิดสิทธิรุนแรงได้น้ำหนักสูงได้ · ปิด = วัดความรุนแรงตามปกติ ไม่ยกกรณีนี้ขึ้นมาเน้น',
+    text:{ true:'คนจำนวนน้อยที่เสียบ้านหรือถูกละเมิดสิทธิรุนแรงอาจสำคัญสูง', false:'ประเมินความเข้มข้นตามความเสียหาย ระยะเวลา การฟื้นตัว และทางเลือกที่มี โดยไม่ยกกรณีกลุ่มเล็กเป็นข้อเน้นเฉพาะ' },
+    ex:{ true:'ความเข้มข้นของผลกระทบ: สูง — 12 ครัวเรือนเสียที่อยู่ ทางเลือกน้อย มีเวลาเตรียมตัว 15 วัน\nการตัดสิน: ประเด็นที่จะหา (แม้คนได้รับผลไม่มาก)',
+         false:'ความเข้มข้นของผลกระทบ: กลาง — กระทบ 12 ครัวเรือนในเขตที่มีหลายหมื่นครัวเรือน\nการตัดสิน: ประเด็นที่จะหา แต่ลำดับความสำคัญต่ำลง' } },
+  { id:'money_enabled', group:'คุณค่า: เงินและปากท้อง', type:'switch', name:'ใช้คุณค่าด้านเงินและปากท้อง', value:true, def:true,
+    help:'เปิด = ดูว่าเรื่องทำให้คนอ่านมีเงินเหลือมากขึ้นหรือน้อยลง แล้วให้คะแนนด้านนี้ · ปิด = ข้ามด้านเงินทั้งหมด',
+    text:{ true:'1. เงิน รายได้ ความมั่นคงในการดำรงชีวิต — "ทำให้คนอ่านมีเงินเหลือมากขึ้นหรือน้อยลงอย่างไร?"', false:'1. เงิน รายได้ ความมั่นคงในการดำรงชีวิต — งดประเมินด้านนี้' },
+    ex:{ true:'| 1 เงินและปากท้อง | 2 | ต้องหาที่อยู่ใหม่ ค่าเช่าเพิ่ม ค่าชดเชยยังไม่ชัด | ยังไม่รู้ — ต้องหา |',
+         false:'| 1 เงินและปากท้อง | — | (ไม่ประเมินด้านนี้ตามแผงควบคุม) | — |' } },
+  { id:'reject-a-intensity', group:'เกณฑ์ตัดเรื่องทิ้ง', type:'select', name:'เหตุ ก: ความรุนแรงที่ยังตัดได้', value:'ต่ำ', def:'ต่ำ', options:['ต่ำ','ไม่เกินกลาง'],
+    help:'ต่ำ = ตัดทิ้งด้วยเหตุ ก ได้เฉพาะเรื่องที่ผลกระทบเบา · ไม่เกินกลาง = เรื่องที่ผลกระทบปานกลางก็ตัดทิ้งได้ (ตัดมากขึ้น)',
+    text:{ 'ต่ำ':'เกณฑ์ ก ใช้ได้เมื่อความเข้มข้นของผลกระทบต่ำเท่านั้น', 'ไม่เกินกลาง':'เกณฑ์ ก ใช้ได้เมื่อความเข้มข้นต่ำหรือกลาง แต่ไม่ใช้เมื่อสูงหรือยังไม่รู้' },
+    ex:{ 'ต่ำ':'เรื่องสมมติ: ร้านค้าในตลาดเปลี่ยนป้ายราคาเป็นภาษาอังกฤษ (ผลกระทบกลาง)\nการตัดสิน: ประเด็นที่จะหา — เหตุ ก ใช้ไม่ได้เพราะผลกระทบไม่ใช่ระดับต่ำ',
+         'ไม่เกินกลาง':'เรื่องสมมติ: ร้านค้าในตลาดเปลี่ยนป้ายราคาเป็นภาษาอังกฤษ (ผลกระทบกลาง)\nการตัดสิน: ไม่หาต่อ — เหตุ ก: ไม่มีกลุ่มคนอ่านที่ได้ความหมายชัด และผลกระทบไม่เกินกลาง' } },
+  { id:'reader-count-2', group:'คนอ่านคือใคร', type:'number', name:'จำนวนกลุ่มคนอ่านที่ระบุ', value:3, def:3, min:3, max:10, unit:'กลุ่ม',
+    help:'ค่ามาก = ไล่ดูกลุ่มคนที่ได้รับผลหลากหลายขึ้น เห็นมุมข่าวมากขึ้นแต่ไฟล์ยาวขึ้น · ต่ำสุด 3 กลุ่ม',
+    text:(v)=>`ระบุคนอ่านอย่างเจาะจง ${v} กลุ่ม โดยครอบคลุมผู้ได้รับผลโดยตรง ผู้เกี่ยวข้องทางอ้อม และผู้ควรรู้ในฐานะสมาชิกสังคม`,
+    ex:{ low:{ at:3, t:'1. ครัวเรือนริมคลองที่ต้องย้าย (ได้ผลตรง)\n2. โรงเรียนที่ลูกหลานของครัวเรือนเหล่านี้เรียน (ทางอ้อม)\n3. ผู้เสียภาษีในเขต (ในฐานะสมาชิกสังคม)' },
+         high:{ at:6, t:'1. ครัวเรือนที่เป็นเจ้าของบ้าน\n2. ครัวเรือนที่เช่าอยู่\n3. ผู้สูงอายุและผู้ป่วยติดเตียงในชุมชน\n4. ร้านค้ารายย่อยริมคลอง\n5. โรงเรียนใกล้เคียง\n6. ผู้เสียภาษีในเขต' } } },
+];
+let sel = controls[0].id;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const keyOf = (c) => c.type === 'number' ? (c.value >= (c.ex.low.at + c.ex.high.at) / 2 ? 'high' : 'low') : String(c.value);
+function control(c) {
+  if (c.type === 'switch') return `<div class="switch"><button class="tg ${c.value ? 'on' : ''}" data-act="tg" data-id="${c.id}"></button><b>${c.value ? 'เปิด' : 'ปิด'}</b></div>`;
+  if (c.type === 'select') return `<div class="seg">${c.options.map((o) => `<button class="${o === c.value ? 'on' : ''}" data-act="opt" data-id="${c.id}" data-v="${o}">${o}</button>`).join('')}</div>`;
+  return `<div><b>${c.value}</b> ${c.unit}</div><input type="range" min="${c.min}" max="${c.max}" value="${c.value}" data-act="num" data-id="${c.id}">`;
+}
+function render() {
+  const groups = [...new Set(controls.map((c) => c.group))];
+  document.getElementById('center').innerHTML = groups.map((g) => `<div class="grp"><h4>${g}</h4><div class="cards">${controls.filter((c) => c.group === g).map((c) => `
+    <div class="card ${c.id === sel ? 'sel' : ''} ${c.value !== c.def ? 'changed' : ''}" data-act="sel" data-id="${c.id}">
+      <div class="head"><span class="name">${esc(c.name)}</span>${c.id === controls[0].id ? '<span class="pin">1</span>' : ''}<span class="badge">${c.type === 'switch' ? 'สวิตช์ ปิด/เปิด' : c.type === 'select' ? 'เลือกแบบ' : 'ตัวเลข'}</span><span class="badge ex">ตัวอย่าง</span></div>
+      <div class="body">${control(c)}</div>
+      <div class="say">${esc(c.help)}</div>
+    </div>`).join('')}</div></div>`).join('');
+  const c = controls.find((x) => x.id === sel);
+  const now = keyOf(c);
+  let cols = '';
+  if (c.type === 'switch') cols = [['true', 'เปิด'], ['false', 'ปิด']].map(([k, lab]) => exBox(c, k, lab, k === now)).join('');
+  else if (c.type === 'select') cols = c.options.map((o) => exBox(c, o, o, o === now)).join('');
+  else cols = [['low', `${c.ex.low.at} ${c.unit}`], ['high', `${c.ex.high.at} ${c.unit}`]].map(([k, lab]) => exBox(c, k, lab, k === now, c.ex[k].t)).join('');
+  const agentText = typeof c.text === 'function' ? c.text(c.value) : c.text[String(c.value)];
+  const exNow = c.type === 'number' ? c.ex[now].t : c.ex[now];
+  document.getElementById('side').innerHTML = `
+    <div style="display:flex;gap:8px"><button class="btn primary">ปุ่มที่เลือก</button><button class="btn">AGENTS.md ที่ใช้จริง</button></div>
+    <h3 style="margin-top:12px">${esc(c.name)} <button class="btn" style="padding:0 6px" data-act="edit">✎</button></h3>
+    <p class="help">${esc(c.help)}</p>
+    <div class="sec"><span class="pin">2</span> ตัวอย่างผลงาน <span class="muted">(${esc(STORY.split(':')[0])} · กดเพื่อเลือกค่านั้น)</span></div>
+    <div class="muted" style="margin-bottom:6px">${esc(STORY)}</div>
+    <div class="ex-cols">${cols}</div>
+    <div class="sec"><span class="pin">3</span> Agent จะได้รับ</div>
+    <div class="agent">${esc(agentText)}<br><mark>ตัวอย่างผลที่ต้องการ (เรื่องสมมติ ใช้ดูรูปแบบเท่านั้น ห้ามคัดลอกข้อเท็จจริง):<br>${esc(exNow).replace(/\n/g, '<br>')}</mark></div>
+    <p class="muted">บรรทัดพื้นเหลืองคือส่วนใหม่ที่ ANVIL ต่อท้ายคำสั่งให้ · ค่าอื่นที่ไม่ได้เลือกไม่ถูกส่ง (ไฟล์ไม่ยาวเกิน)</p>`;
+}
+function exBox(c, k, lab, isNow, text) {
+  const t = text ?? c.ex[k];
+  return `<div class="ex ${isNow ? 'now' : ''}" data-act="pick" data-id="${c.id}" data-k="${k}"><div class="lab">${esc(lab)} ${isNow ? '<span class="now-tag">ตอนนี้</span>' : ''}</div><pre>${esc(t)}</pre></div>`;
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const c = controls.find((x) => x.id === t.dataset.id);
+  if (t.dataset.act === 'sel') sel = c.id;
+  if (t.dataset.act === 'tg') { c.value = !c.value; sel = c.id; e.stopPropagation(); }
+  if (t.dataset.act === 'opt') { c.value = t.dataset.v; sel = c.id; e.stopPropagation(); }
+  if (t.dataset.act === 'pick') {
+    const k = t.dataset.k;
+    c.value = c.type === 'switch' ? k === 'true' : c.type === 'select' ? k : c.ex[k].at;
+  }
+  if (t.dataset.act === 'edit') {
+    const s = controls[0];
+    document.getElementById('edOn').value = s.ex.true; document.getElementById('edOff').value = s.ex.false;
+    document.getElementById('edit').classList.add('open');
+  }
+  render();
+});
+document.addEventListener('input', (e) => {
+  const t = e.target; if (t.dataset.act !== 'num') return;
+  const c = controls.find((x) => x.id === t.dataset.id); c.value = Number(t.value); sel = c.id; render();
+  const r = document.querySelector(`input[data-id="${c.id}"]`); if (r) r.focus();
+});
+render();
+</script>
+</body>
+</html>

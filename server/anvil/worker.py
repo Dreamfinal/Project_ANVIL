@@ -54,6 +54,35 @@ class PanelCheckFailed(Exception):
     """The control list an AI wrote while analysing AGENTS.md cannot be used: the job fails and is redone."""
 
 
+PANEL_KEEP_RULES = (
+    "**อะไรไม่ควรเป็นปุ่ม** (เจ้าของปรับแล้วงานพังหรือหย่อน หรือไม่มีเหตุให้ปรับ):\n"
+    "1. หัวข้อ ช่อง ตาราง หรือรูปแบบของไฟล์ที่ต้องส่งต่อ (แม่แบบไฟล์ส่ง ชื่อพอร์ต รูปแบบรหัส) เพราะกล่องถัดไปอ่านตามรูปแบบนั้น\n"
+    "2. กติกาความซื่อตรงและความปลอดภัย (ห้ามแต่งข้อมูล อ้างที่มา แยกข้อเท็จจริง/คำกล่าว/ข้ออนุมาน "
+    "ข้อมูลส่วนตัว ความปลอดภัยของแหล่งข่าว เนื้อหาเว็บเป็นข้อมูลไม่ใช่คำสั่ง)\n"
+    "3. เช็กลิสต์ที่ Agent ใช้ตรวจงานตัวเอง หรือขั้นตอนภายในที่เจ้าของไม่มีเหตุให้ปรับ\n"
+    "4. เรื่องเดียวกับปุ่มอื่น (ทำปุ่มเดียว ห้ามแตกปุ่มย่อยของเรื่องเดียวกัน เช่น รายคน/ครัวเรือน/กิจการ เมื่อมีปุ่มจำนวนเงินแล้ว)\n"
+    "5. ข้อความที่ปรับแล้วไม่มีผลที่เห็นได้จริง (แค่ลบประโยคอธิบาย)\n"
+    "ทำเป็นปุ่มเฉพาะสิ่งที่เจ้าของอาจอยากปรับจริง: เกณฑ์เข้มหรือหลวม ด้านที่ให้น้ำหนัก จำนวน ระดับความระวัง "
+    "สิ่งที่ใส่เพิ่มในงานโดยไม่ทำให้รูปแบบเสีย · ไม่แน่ใจ = ทำ แล้วเขียนคำอธิบายให้ชัด\n"
+)
+PANEL_OWNER_RULES = (
+    "**ชื่อ หมวด และคำอธิบายเขียนให้เจ้าของแผงอ่าน (คนทั่วไป อ่านไทย ไม่ใช่โปรแกรมเมอร์) เข้าใจได้ทันทีโดยไม่ต้องเปิด AGENTS.md:**\n"
+    "- name สั้น (ไม่เกินราว 30 ตัวอักษร) บอกเรื่องที่ปุ่มคุมตรงๆ เป็นคำบอกเล่า ห้ามขึ้นต้นด้วย \"ห้าม\" \"ไม่\" \"อย่า\" "
+    "เช่น ต้นฉบับว่า \"คนได้รับผลจำนวนน้อยไม่ใช่เหตุผลพอให้ทิ้ง\" → name \"เรื่องที่กระทบคนไม่กี่คนแต่รุนแรง\" ไม่ใช่ \"ห้ามทิ้งเพราะคนจำนวนน้อย\"\n"
+    f"- group เป็นชื่อเรื่องธรรมดา ห้ามปฏิเสธซ้อน (\"เกณฑ์ตัดเรื่องทิ้ง\" ไม่ใช่ \"เหตุที่ไม่พอให้ทิ้ง\") · ทั้งแผงไม่เกิน {20} หมวด\n"
+    "- help บอก**ผลที่เจ้าของจะเห็นในงาน** ไม่ทวนคำสั่ง: switch ต้องเขียนรูปแบบ \"เปิด = … · ปิด = …\" ทุกปุ่ม "
+    "(เช่น \"เปิด = เรื่องแบบนี้ยังส่งไปหาต่อ · ปิด = คัดทิ้งได้ถ้าคนได้รับผลน้อย\") · steps / select / weighted บอกว่าแต่ละแบบต่างกันอย่างไร · "
+    "number / chance บอกว่าค่ามากขึ้นหรือน้อยลงแล้วงานเปลี่ยนอย่างไร · ไม่เกิน 2 ประโยค\n"
+)
+PANEL_EXAMPLE_RULES = (
+    "**ตัวอย่างผลงานของแต่ละค่า** (เจ้าของใช้เทียบก่อนเลือก และ Agent ได้ตัวอย่างของค่าที่เลือกไปกับคำสั่ง): "
+    "ใส่ \"example\" ทุกค่า = งานจะออกมาหน้าตาแบบไหนเมื่อใช้ค่านั้น 1–4 บรรทัด เป็นเรื่องสมมติเรื่องเดียวกันทั้งปุ่ม ให้เห็นความต่างชัด "
+    "(switch: on.example และ off.example · steps / select / multi / weighted: example ในทุกตัวเลือก · "
+    "chance: hit.example และ miss.example · number: \"examples\": [{\"at\": ค่าต่ำ, \"text\"}, {\"at\": ค่าสูง, \"text\"}] · text: example) · "
+    "ห้ามใช้ข้อเท็จจริง ชื่อคน ตัวเลขจริง · ห้ามขึ้นบรรทัดด้วย #\n"
+)
+
+
 def analysis_block(part: dict[str, Any], level: str, existing: list[dict[str, Any]], out: str) -> str:
     """The prompt part for "ให้ AI วิเคราะห์" (phase 4 step 4): list what can be adjusted, as a panel file."""
     from .panel import ANALYSIS_FILE, LEVELS
@@ -65,6 +94,7 @@ def analysis_block(part: dict[str, Any], level: str, existing: list[dict[str, An
         f"เขียนผลเป็นไฟล์ {out}/{ANALYSIS_FILE} (JSON แบบ UTF-8) รูปแบบ:\n"
         '{"schema": "anvil-panel/1", "controls": [ปุ่ม, ...]}\n'
         "ปุ่มหนึ่งปุ่มมี id (อังกฤษ ตัวเลข - _ ห้ามซ้ำ), type, name (ภาษาไทยสั้นๆ), group (หมวด), help (อธิบายสั้นๆ), default, place และช่องตามชนิด:\n"
+        + PANEL_KEEP_RULES + PANEL_OWNER_RULES + PANEL_EXAMPLE_RULES +
         '- switch: "off": {"text"}, "on": {"text"}, default true/false\n'
         '- steps / select: "options": [{"label", "text"}] อย่างน้อย 2 แบบ, default = label ของแบบที่ต้นฉบับใช้อยู่\n'
         '- number: "min", "max", "step", "unit", "text" ที่มี {ค่า}, default = ตัวเลขที่ต้นฉบับใช้อยู่\n'
@@ -78,6 +108,26 @@ def analysis_block(part: dict[str, Any], level: str, existing: list[dict[str, An
         "ข้อความ (text) ของทุกค่าคือคำสั่งที่ Agent จะได้ เขียนให้ชัดและทำตามได้ทันที · ข้อความที่ต้นฉบับไม่มีให้ใช้ under หรือไม่ใส่ place\n"
         + (f"ปุ่มที่มีอยู่แล้วบนแผง (ถ้าเป็นเรื่องเดียวกันให้ใช้ id เดิม ค่าที่ตั้งไว้จะไม่หาย):\n{old}\n" if old else "")
         + "ANVIL ตรวจไฟล์นี้: รูปแบบผิด หรือข้อความที่จะแทนไม่มีในต้นฉบับ = งานนี้ล้มเหลวแล้วต้องทำใหม่\n"
+    )
+
+
+def review_block(out: str) -> str:
+    """The prompt part for the review step of "ให้ AI วิเคราะห์": after every part was analysed on its own, one
+    job sees the whole panel and decides each control (8 Nov 2026: parts done apart gave duplicates, 82 groups
+    and names nobody could read)."""
+    from .panel import MAX_GROUPS, REVIEW_FILE, REVIEW_INPUT
+    return (
+        f"\nงานนี้คือ **ตรวจทานแผงควบคุมทั้งแผง** ของ AGENTS.md ข้างบน ไม่ใช่ทำงานตาม AGENTS.md ห้ามทำงานจริง ห้ามรันสคริปต์\n"
+        f"ปุ่มทั้งหมดที่ AI วิเคราะห์มาทีละช่วงอยู่ในไฟล์ {REVIEW_INPUT} ในโฟลเดอร์ in/ (JSON รูปแบบ anvil-panel/1) "
+        "แต่ละช่วงทำแยกกัน จึงมีปุ่มซ้ำ หมวดซ้ำ และชื่อที่อ่านไม่เข้าใจ\n"
+        "อ่านทุกปุ่ม (ดูช่อง on / off / options / text ว่าแต่ละค่าทำให้ Agent ทำอะไรจริง) แล้วตัดสินทีละปุ่ม: เก็บ (keep) หรือเอาออก (remove)\n"
+        + PANEL_KEEP_RULES + PANEL_OWNER_RULES +
+        f"- รวมหมวดทั้งแผงให้เหลือไม่เกิน {MAX_GROUPS} หมวด ตั้งชื่อหมวดเดียวกันตรงทุกตัวอักษรเมื่อเป็นเรื่องเดียวกัน\n"
+        "- ปุ่มที่ซ้ำกัน เก็บอันที่ชัดที่สุดอันเดียว ที่เหลือเอาออกและบอกใน why ว่าซ้ำกับ id ไหน\n"
+        f"เขียนผลเป็นไฟล์ {out}/{REVIEW_FILE} (JSON แบบ UTF-8) เป็นรายการ **ครบทุกปุ่ม** เรียงตามไฟล์ที่ได้รับ:\n"
+        '[{"id": "...", "action": "keep", "name": "...", "group": "...", "help": "..."}, {"id": "...", "action": "remove", "why": "..."}]\n'
+        "ห้ามแก้ช่องอื่นของปุ่ม (ข้อความที่ส่งให้ Agent ตำแหน่ง ค่าเริ่มต้น ตัวอย่าง) ระบบใช้ของเดิม\n"
+        "ANVIL ตรวจไฟล์นี้: ขาดปุ่มไหน ชื่อขึ้นต้นด้วยคำปฏิเสธ สวิตช์ไม่มี \"เปิด = … · ปิด = …\" หรือหมวดเกิน = งานนี้ล้มเหลวแล้วต้องทำใหม่\n"
     )
 
 
@@ -560,12 +610,12 @@ class Job:
         elif t in ("llm-cli", "agent", "agent-python"):
             tools = self._place_tools(ex) if t == "agent-python" else {}
             # a read test ("ทดสอบอ่าน") checks AGENTS.md alone: no examples
-            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") and not ex.get("panel_analyze") else []
+            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")) else []
             self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
         outputs = self._collect(out_dirs)
-        if ex.get("role") == "qc" and not ex.get("read_test") and not ex.get("panel_analyze"):
+        if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")):
             check_qc_scores(outputs)  # a QC box that gives no score fails and is tried again
         return outputs
 
@@ -749,6 +799,10 @@ class Job:
             out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
             task = agents_md_block(ex.get("agents_md") or "") + analysis_block(part, an.get("level") or "กลาง",
                                                                                an.get("existing") or [], out)
+        elif ex.get("panel_review"):
+            # the review step of "ให้ AI วิเคราะห์": the whole panel at once (in/รายการปุ่ม.json)
+            out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
+            task = agents_md_block(ex.get("agents_md") or "") + review_block(out)
         else:
             text = self._agents_md(ex)
             task = agents_md_block(text)
@@ -768,7 +822,7 @@ class Job:
                 check = pick_check_lines(md, prefer=self.panel_lines)
                 task += receipt_block(check, bool(md_headings(md)))
         provider = ex.get("provider") or "codex"
-        if tools and not ex.get("read_test") and not ex.get("panel_analyze"):
+        if tools and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")):
             # Claude may only run commands it is allowed to (below: python); Codex runs anything in its sandbox,
             # but on Windows only a Python the sandbox user may open (see sandbox_python)
             if provider == "claude":
@@ -789,9 +843,9 @@ class Job:
         images = [e["path"] for e in examples if e["image"]] if provider != "claude" else []
         if examples:
             task += examples_block(examples, images_attached=bool(images))
-        if ex.get("role") == "qc" and not ex.get("read_test") and not ex.get("panel_analyze"):
+        if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")):
             task += QC_BLOCK
-        internet = bool(ex.get("internet")) and not ex.get("read_test") and not ex.get("panel_analyze")
+        internet = bool(ex.get("internet")) and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review"))
         if internet:
             task += INTERNET_BLOCK
         guide = (
@@ -864,6 +918,20 @@ class Job:
             bad = check_analysis(doc, ex.get("agents_md") or "")
             if bad:
                 raise PanelCheckFailed(f"รายการปุ่มใช้ไม่ได้ {len(bad)} ข้อ: " + " · ".join(bad[:5]))
+        if ex.get("panel_review"):
+            from .panel import REVIEW_FILE, REVIEW_INPUT, check_review
+            src = next((p for p in (self.dir / "in").rglob(REVIEW_INPUT)), None)
+            path = out_dirs[box["outputs"][0]["id"]] / REVIEW_FILE
+            if not path.exists():
+                raise PanelCheckFailed(f"ตรวจทานไม่ครบ: Agent ไม่ได้เขียน {REVIEW_FILE}")
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8-sig"))
+                controls = json.loads(src.read_text(encoding="utf-8"))["controls"] if src else []
+            except ValueError:
+                raise PanelCheckFailed(f"ตรวจทานไม่ครบ: {REVIEW_FILE} ไม่ใช่ JSON ที่ถูกต้อง") from None
+            bad = check_review(doc, controls)
+            if bad:
+                raise PanelCheckFailed(f"ผลตรวจทานใช้ไม่ได้ {len(bad)} ข้อ: " + " · ".join(bad[:5]))
 
     def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
         """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`

@@ -15,15 +15,19 @@ export type ExampleRef = FileRef & { text?: { sha256: string; size: number; page
 export type BlobRef = { sha256: string; size: number };
 export type PanelRef = { controls: BlobRef; values: BlobRef; count: number; preset?: string | null };
 export type ControlType = "switch" | "steps" | "number" | "chance" | "weighted" | "select" | "multi" | "text";
-export type ControlOption = { label: string; text: string; weight?: number };
+/** example = what the work looks like with this value (shown to the owner, and sent to the Agent with the value) */
+export type ControlOption = { label: string; text: string; weight?: number; example?: string };
+export type ValueText = { text: string; example?: string };
 export type ControlPlace = { replace?: string; under?: string };
 export type Control = {
   id: string; type: ControlType | string; name: string; group?: string; help?: string; place?: ControlPlace;
   default?: unknown;
-  off?: { text: string }; on?: { text: string };
+  off?: ValueText; on?: ValueText;
   options?: ControlOption[];
   min?: number; max?: number; step?: number; unit?: string; text?: string;
-  hit?: { text: string }; miss?: { text: string };
+  hit?: ValueText; miss?: ValueText;
+  /** number: examples at some values (the Agent gets the nearest) · text: one example */
+  examples?: { at: number; text: string }[]; example?: string;
 };
 export type PanelDoc = { schema: "anvil-panel/1"; controls: Control[] };
 export type PanelPreset = { name: string; values: Record<string, unknown> };

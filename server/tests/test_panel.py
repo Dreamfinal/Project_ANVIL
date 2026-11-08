@@ -181,17 +181,90 @@ class AnalysisTests(unittest.TestCase):
 
     def test_ai_lists_are_checked_against_the_original(self):
         from anvil.panel import check_analysis
-        self.assertEqual(check_analysis(panel(SWITCH), MD), [])
-        bad = check_analysis(panel({**SWITCH, "place": {"replace": "หาข่าวจาก BBC"}},
-                                   {**SWITCH, "id": "u", "place": {"under": "ไม่มีหัวข้อนี้"}},
-                                   {**SWITCH, "id": "x", "default": "yes"}), MD)
+        sw = {**SWITCH, "help": "เปิด = หาจาก Bloomberg · ปิด = หาจาก CNN"}
+        self.assertEqual(check_analysis(panel(sw), MD), [])
+        bad = check_analysis(panel({**sw, "place": {"replace": "หาข่าวจาก BBC"}},
+                                   {**sw, "id": "u", "place": {"under": "ไม่มีหัวข้อนี้"}},
+                                   {**sw, "id": "x", "default": "yes"}), MD)
         self.assertEqual(len(bad), 3, bad)
         self.assertTrue(check_analysis({"hello": 1}, MD), "not a panel at all")
+        # names and help are for the owner (8 Nov 2026)
+        owner = check_analysis(panel({**sw, "name": "ห้ามใช้ CNN"}, {**SWITCH, "id": "h"}), MD)
+        self.assertEqual(len(owner), 2, owner)
+        self.assertTrue(any("คำปฏิเสธ" in b for b in owner) and any("เปิด =" in b for b in owner))
+
+    def test_review_is_checked_and_applied(self):
+        from anvil.panel import apply_review, check_review
+        a, b = {**SWITCH, "group": "เดิม"}, {**SWITCH, "id": "b", "group": "เดิม", "on": {"text": "x", "example": "ex"}}
+        ok = [{"id": "src", "action": "remove", "why": "ซ้ำกับ b"},
+              {"id": "b", "action": "keep", "name": "แหล่งข่าวหลัก", "group": "แหล่งข่าว", "help": "เปิด = Bloomberg · ปิด = CNN"}]
+        self.assertEqual(check_review(ok, [a, b]), [])
+        self.assertTrue(check_review(ok[1:], [a, b]), "every control must be decided")
+        self.assertTrue(check_review([ok[0], {**ok[1], "name": "ไม่ใช้ CNN"}], [a, b]), "negative names are refused")
+        out, summary = apply_review(panel(a, b), ok)
+        self.assertEqual([c["id"] for c in out["controls"]], ["b"])
+        self.assertEqual((out["controls"][0]["name"], out["controls"][0]["group"], out["controls"][0]["on"]["example"]),
+                         ("แหล่งข่าวหลัก", "แหล่งข่าว", "ex"), "texts and examples are untouched")
+        self.assertEqual(summary["removed"], [{"id": "src", "name": SWITCH["name"], "why": "ซ้ำกับ b"}])
 
     def test_parts_merge_with_unique_ids(self):
         from anvil.panel import merge_parts
         m = merge_parts([{"controls": [{"id": "a"}, {"id": "b"}]}, {"controls": [{"id": "a"}, {"id": "a"}]}, None])
         self.assertEqual([c["id"] for c in m["controls"]], ["a", "b", "a-2", "a-3"])
+
+
+class ExampleTests(unittest.TestCase):
+    """Examples per value (owner 8 Nov 2026: "ถ้าเปิด ตัวอย่างเป็นยังไง ถ้าปิดละ" — for people and for the AI):
+    the example of the value in use goes into AGENTS.md right after the control's text, quoted."""
+
+    def heads(self, text):
+        from anvil.panel import HEADING
+        return [ln for ln in text.split("\n") if HEADING.match(ln)]
+
+    def test_switch_example_follows_its_text_and_never_makes_a_heading(self):
+        from anvil.panel import EXAMPLE_HEAD
+        sw = {**SWITCH, "on": {"text": "หาข่าวจาก Bloomberg", "example": "# พาดหัว Bloomberg\nเนื้อข่าว"},
+              "off": {"text": "หาข่าวจาก CNN", "example": "เนื้อข่าวจาก CNN"}}
+        on = build(MD, panel(sw), values(src=True))
+        self.assertIn(f"หาข่าวจาก Bloomberg\n{EXAMPLE_HEAD}\n> # พาดหัว Bloomberg\n> เนื้อข่าว\n", on["text"])
+        self.assertEqual(self.heads(on["text"]), self.heads(MD), "an example line is quoted, never a heading")
+        self.assertNotIn("CNN", on["text"], "only the example of the value in use")
+        off = build(MD, panel(sw), values(src=False))
+        self.assertIn("> เนื้อข่าวจาก CNN", off["text"])
+        self.assertTrue(any(a <= 3 <= z for a, z in off["marks"]), "the example lines are panel lines")
+
+    def test_number_uses_the_nearest_example(self):
+        n = {"id": "n", "type": "number", "name": "จำนวน", "default": 3, "min": 1, "max": 10, "text": "หา {ค่า} ข่าว",
+             "place": {"under": "ขั้นตอน"}, "examples": [{"at": 1, "text": "ข่าวเดียว"}, {"at": 10, "text": "สิบข่าว"}]}
+        self.assertIn("> ข่าวเดียว", build(MD, panel(n), values(n=3))["text"])
+        self.assertIn("> สิบข่าว", build(MD, panel(n), values(n=8))["text"])
+        self.assertIn("- หา 8 ข่าว\n  ตัวอย่างผลที่ต้องการ", build(MD, panel(n), values(n=8))["text"])
+
+    def test_snippet_inside_a_line_keeps_the_example_on_that_line(self):
+        sel = {"id": "s", "type": "select", "name": "งาน", "default": "ข่าว", "place": {"replace": "ข่าว"},
+               "options": [{"label": "ข่าว", "text": "ข่าว"}, {"label": "บทความ", "text": "บทความ", "example": "ย่อหน้าแรก\nย่อหน้าสอง"}]}
+        out = build(MD, panel(sel), values(s="บทความ"))["text"]
+        self.assertEqual(out.count("\n"), MD.count("\n"), "no line added inside the sentence")
+        self.assertIn("หาบทความ (ตัวอย่างผลที่ต้องการ", out)
+        self.assertIn("ย่อหน้าแรก / ย่อหน้าสอง)จาก CNN", out)
+
+    def test_random_results_carry_their_example(self):
+        ch = {"id": "c", "type": "chance", "name": "คำคม", "default": 100, "place": {"under": "ข้อห้าม"},
+              "hit": {"text": "ปิดท้ายด้วยคำคม", "example": "ฝนไม่ตก ฟ้าไม่ร้อง"}, "miss": {"text": ""}}
+        text, res = roll(build(MD, panel(ch)), random.Random(1))
+        self.assertEqual(res, {"c": "ติด"})
+        self.assertIn("- ปิดท้ายด้วยคำคม\n  ตัวอย่างผลที่ต้องการ", text)
+        self.assertIn("  > ฝนไม่ตก ฟ้าไม่ร้อง", text)
+
+    def test_example_alone_and_bad_examples(self):
+        sw = {"id": "e", "type": "switch", "name": "ท้าย", "default": False, "on": {"text": "x"},
+              "off": {"text": "", "example": "ไม่มีอะไรเพิ่ม"}}
+        out = build(MD, panel(sw))["text"]
+        self.assertIn("- ตัวอย่างผลที่ต้องการ", out, "an example with no text still reaches the agent")
+        bad = {**SWITCH, "on": {"text": "x", "example": 5}}
+        self.assertIn("ตัวอย่าง", check_panel(panel(bad))["problems"]["src"])
+        badn = {"id": "n", "type": "number", "name": "n", "default": 1, "min": 1, "max": 2, "text": "{ค่า}", "examples": [{"at": "x"}]}
+        self.assertIn("n", check_panel(panel(badn))["problems"])
 
 
 class SpeedTests(unittest.TestCase):

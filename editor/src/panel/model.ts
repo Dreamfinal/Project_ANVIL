@@ -71,6 +71,64 @@ export function sayOf(c: Control, v: unknown): string {
   }
 }
 
+/** the example of the value in use (same rule as the server's panel.control_example) */
+export function exampleOf(c: Control, v: unknown): string {
+  const opts = c.options ?? [];
+  switch (c.type) {
+    case "switch": return ((v === true ? c.on?.example : c.off?.example) ?? "").trim();
+    case "steps": case "select": return (opts.find((o) => o.label === v)?.example ?? "").trim();
+    case "number": {
+      const ex = (c.examples ?? []).filter((e) => e.text?.trim());
+      if (!ex.length) return "";
+      const n = Number(v);
+      return ex.reduce((a, b) => (Math.abs(b.at - n) < Math.abs(a.at - n) ? b : a)).text.trim();
+    }
+    case "multi": { const on = new Set((v as string[] | undefined) ?? []); return opts.filter((o) => on.has(o.label) && o.example?.trim()).map((o) => o.example!.trim()).join("\n"); }
+    case "text": return String(v ?? "").trim() ? (c.example ?? "").trim() : "";
+    default: return "";
+  }
+}
+
+/** One example per value, for the side panel (owner's design 8 Nov 2026: see what each value does before
+ *  choosing). value = what clicking it sets (undefined: random controls are rolled, not set);
+ *  now(v) = this is the example the Agent gets with value v. */
+export type ExampleChoice = { key: string; label: string; example: string; value?: unknown; now: (v: unknown) => boolean };
+export function exampleChoices(c: Control): ExampleChoice[] {
+  const opts = c.options ?? [];
+  const out: ExampleChoice[] = [];
+  const add = (x: ExampleChoice) => { if (x.example.trim()) out.push(x); };
+  switch (c.type) {
+    case "switch":
+      add({ key: "on", label: "เปิด", example: c.on?.example ?? "", value: true, now: (v) => v === true });
+      add({ key: "off", label: "ปิด", example: c.off?.example ?? "", value: false, now: (v) => v !== true });
+      break;
+    case "steps": case "select":
+      opts.forEach((o) => add({ key: o.label, label: o.label, example: o.example ?? "", value: o.label, now: (v) => v === o.label }));
+      break;
+    case "multi":
+      opts.forEach((o) => add({ key: o.label, label: o.label, example: o.example ?? "", now: (v) => ((v as string[] | undefined) ?? []).includes(o.label) }));
+      break;
+    case "weighted":
+      opts.forEach((o) => add({ key: o.label, label: `${o.label} (สุ่มได้)`, example: o.example ?? "", now: () => false }));
+      break;
+    case "chance":
+      add({ key: "hit", label: "ตอนติด", example: c.hit?.example ?? "", now: () => false });
+      add({ key: "miss", label: "ตอนไม่ติด", example: c.miss?.example ?? "", now: () => false });
+      break;
+    case "number": {
+      const ex = [...(c.examples ?? [])].filter((e) => e.text?.trim()).sort((a, b) => a.at - b.at);
+      const nearest = (v: unknown) => ex.reduce((a, b) => (Math.abs(b.at - Number(v)) < Math.abs(a.at - Number(v)) ? b : a));
+      ex.forEach((e) => add({ key: String(e.at), label: `${e.at}${c.unit ? ` ${c.unit}` : ""}`, example: e.text, value: e.at, now: (v) => nearest(v) === e }));
+      break;
+    }
+    case "text":
+      add({ key: "text", label: "เมื่อพิมพ์ใส่", example: c.example ?? "", now: (v) => !!String(v ?? "").trim() });
+      break;
+  }
+  return out;
+}
+export const hasExamples = (c: Control) => exampleChoices(c).length > 0;
+
 /** where the control puts its text in AGENTS.md */
 export function whereOf(c: Control): string {
   if (c.place?.replace != null) return `แทนข้อความ "${c.place.replace}"`;

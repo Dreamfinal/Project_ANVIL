@@ -64,12 +64,36 @@ def _options(c: dict[str, Any], weights: bool = False) -> str | None:
     return None
 
 
+MAX_EXAMPLE = 2000  # characters per example: a short sample, it goes into AGENTS.md with the value
+
+
+def _examples_bad(c: dict[str, Any]) -> str | None:
+    """Examples (what the work looks like with each value, owner's design 8 Nov 2026) are optional: on / off /
+    hit / miss / every option may carry "example"; a number control has "examples": [{"at": n, "text"}]; a
+    text control has "example"."""
+    holders = [c.get(k) for k in ("on", "off", "hit", "miss") if isinstance(c.get(k), dict)]
+    holders += [o for o in c.get("options") or [] if isinstance(o, dict)]
+    for h in holders + [c]:
+        ex = h.get("example")
+        if ex is not None and (not _str(ex) or len(ex) > MAX_EXAMPLE):
+            return f"ตัวอย่างต้องเป็นข้อความไม่เกิน {MAX_EXAMPLE:,} ตัวอักษร"
+    exs = c.get("examples")
+    if exs is not None:
+        if not isinstance(exs, list) or not all(isinstance(e, dict) and _num(e.get("at")) and _str(e.get("text"))
+                                                and len(e["text"]) <= MAX_EXAMPLE for e in exs):
+            return "ตัวอย่างของปุ่มตัวเลขต้องเป็นรายการ {at: ตัวเลข, text: ข้อความ}"
+    return None
+
+
 def check_control(c: Any) -> str | None:
     """Why this control cannot be used, or None. (Its type is known; unknown types are not errors.)"""
     if not isinstance(c, dict):
         return "ไม่ใช่ปุ่ม"
     if not _str(c.get("name")) or not c["name"].strip():
         return "ไม่มีชื่อ"
+    bad = _examples_bad(c)
+    if bad:
+        return bad
     place = c.get("place") or {}
     if not isinstance(place, dict) or len([k for k in ("replace", "under") if place.get(k) is not None]) > 1:
         return "ตำแหน่งต้องเป็นแบบเดียว: replace (แทนข้อความ) หรือ under (ใต้หัวข้อ) หรือไม่ใส่ (ท้ายไฟล์)"
@@ -220,6 +244,48 @@ def control_text(c: dict[str, Any], v: Any) -> str | None:
     raise ValueError(t)
 
 
+EXAMPLE_HEAD = "ตัวอย่างผลที่ต้องการ (เรื่องสมมติ ใช้ดูรูปแบบเท่านั้น ห้ามนำข้อเท็จจริงในตัวอย่างไปใช้):"
+
+
+def control_example(c: dict[str, Any], v: Any) -> str:
+    """The example of the value in use ("" = none). A number control uses the example nearest its value."""
+    t = c["type"]
+    if t == "switch":
+        return c["on" if v else "off"].get("example") or ""
+    if t in ("steps", "select"):
+        return next((o.get("example") or "" for o in c["options"] if o["label"] == v), "")
+    if t == "number":
+        exs = [e for e in c.get("examples") or [] if isinstance(e, dict) and _num(e.get("at")) and (e.get("text") or "").strip()]
+        return min(exs, key=lambda e: abs(e["at"] - v))["text"] if exs else ""
+    if t == "multi":
+        return "\n".join(o["example"] for o in c["options"] if o["label"] in v and o.get("example"))
+    if t == "text":
+        return (c.get("example") or "") if v.strip() else ""
+    return ""
+
+
+def example_block(ex: str, indent: str = "") -> str:
+    """An example as Agent text: a heading line, then the example quoted ("> "), so its lines never read as
+    headings of AGENTS.md (the read receipt lists the headings)."""
+    lines = [ln.rstrip() for ln in ex.replace("\r\n", "\n").strip().split("\n")]
+    return "\n".join([indent + EXAMPLE_HEAD] + [f"{indent}> {ln}" if ln else f"{indent}>" for ln in lines])
+
+
+def with_example(text: str, ex: str, indent: str = "") -> str:
+    """A value's text followed by its example (for random slots and placed text)."""
+    if not ex.strip():
+        return text
+    return f"{text}\n{example_block(ex, indent)}" if text.strip() else example_block(ex, indent)
+
+
+def inline_example(text: str, ex: str) -> str:
+    """For a snippet inside a line: the example on the same line, its lines joined."""
+    if not ex.strip():
+        return text
+    one = " / ".join(ln.strip() for ln in ex.strip().split("\n") if ln.strip())
+    return f"{text} ({EXAMPLE_HEAD} {one})".strip()
+
+
 def _sections(text: str) -> dict[str, int]:
     """Heading text → character offset where new lines go: the end of that heading's own text (before the
     next heading of any level, so before its sub-headings, and before blank lines)."""
@@ -311,6 +377,7 @@ class Builder:
         owner: list[str | None] = []  # control id (or "_end") for text from the panel, None for the original
         self._piece: dict[int, int] = {}  # control index → its piece
         self._orig: dict[int, str] = {}   # control index → the snippet it replaces
+        self._eol: dict[int, bool] = {}   # control index → its snippet ends a line (an example can go below it)
         reps = [(p[1], 0, p[2], i) for i, p in enumerate(self.places) if p[0] == "r"]
         ins = sorted(((p[1], i) for i, p in enumerate(self.places) if p[0] == "u"))
         edits = sorted(reps + [(at, 1, at, i) for at, i in ins], key=lambda x: (x[0], x[1]))
@@ -323,6 +390,7 @@ class Builder:
             self._piece[i] = len(pieces)
             if self.places[i][0] == "r":
                 self._orig[i] = text[s:e]
+                self._eol[i] = e >= len(text) or text[e] == "\n"
             pieces.append("")
             owner.append(self.controls[i]["id"])
             pos = max(pos, e)
@@ -366,22 +434,32 @@ class Builder:
         place = self.places[i]
         if place[0] == "x":
             return
-        if i in self._slot_no:  # a slot the worker fills on every job
+        if i in self._slot_no:  # a slot the worker fills on every job (each result with its example)
+            ind = "" if place[0] == "r" else "  "
+            inline = place[0] == "r" and not self._eol.get(i, True)
+            wx = lambda h: (inline_example if inline else lambda t, e: with_example(t, e, ind))(  # noqa: E731
+                h.get("text", ""), h.get("example") or "")
             self._slots[self._slot_no[i]] = {"control": c["id"], "name": c["name"], "type": c["type"], **(
-                {"chance": v, "hit": c["hit"].get("text", ""), "miss": c["miss"].get("text", "")} if c["type"] == "chance"
-                else {"options": [{"label": o["label"], "text": o.get("text", ""), "weight": v.get(o["label"], 0)}
+                {"chance": v, "hit": wx(c["hit"]), "miss": wx(c["miss"])} if c["type"] == "chance"
+                else {"options": [{"label": o["label"], "text": wx(o), "weight": v.get(o["label"], 0)}
                                   for o in c["options"]]})}
             return
         new = control_text(c, v)
+        ex = control_example(c, v)
         p = self._piece[i]
         if place[0] == "r":
             if new is None:  # an empty text field leaves the original as it is (not marked as panel text)
                 self._pieces[p], self._owner[p] = self._orig[i], None
+            elif not self._eol.get(i, True):  # a snippet inside a line: the example stays on that line
+                self._pieces[p], self._owner[p] = inline_example(new, ex), c["id"]
             else:
-                self._pieces[p], self._owner[p] = new, c["id"]
+                self._pieces[p], self._owner[p] = with_example(new, ex), c["id"]
             return
         lines = "\n".join(f"- {ln}" if not ln.startswith(("- ", "* ")) else ln
                           for ln in (new or "").split("\n") if ln.strip())
+        if ex.strip():
+            block = example_block(ex, "  ")
+            lines = f"{lines}\n{block}" if lines else "- " + block.lstrip()
         self._pieces[p] = lines + "\n" if lines else ""
 
     def build(self, values_doc: dict[str, Any] | None = None, summary: bool = False) -> dict[str, Any]:
@@ -496,9 +574,25 @@ def split_parts(text: str, max_chars: int = PART_CHARS) -> list[tuple[int, int]]
     return [(a + 1, b + 1) for a, b in parts]
 
 
+BAD_NAME_START = ("ห้าม", "ไม่", "อย่า")
+
+
+def owner_words(c: dict[str, Any]) -> list[str]:
+    """Names and help are for the owner (8 Nov 2026, after a 375-control panel nobody could read): a name says
+    what the control is about without a negative start, a switch's help says what ON and OFF each do."""
+    bad = []
+    name = str(c.get("name") or "").strip()
+    if name.startswith(BAD_NAME_START):
+        bad.append(f"ชื่อ \"{name[:40]}\" ขึ้นต้นด้วยคำปฏิเสธ ให้ตั้งเป็นเรื่องที่ปุ่มคุม")
+    if c.get("type") == "switch" and not ("เปิด =" in str(c.get("help") or "") and "ปิด =" in str(c.get("help") or "")):
+        bad.append("คำอธิบายของสวิตช์ต้องมีรูปแบบ \"เปิด = … · ปิด = …\"")
+    return bad
+
+
 def check_analysis(doc: Any, original: str) -> list[str]:
     """Why an AI's control list cannot be taken (empty = fine): it must be a panel file, its controls
-    must be usable, and every text it wants to replace must really be in the original."""
+    must be usable, every text it wants to replace must really be in the original, and its names and help
+    must be readable for the owner (owner_words)."""
     try:
         report = check_panel(doc)
     except PanelError as e:
@@ -506,6 +600,7 @@ def check_analysis(doc: Any, original: str) -> list[str]:
     bad = [f"{cid}: {why}" for cid, why in report["problems"].items()]
     text = original.replace("\r\n", "\n")
     for c in report["_usable"]:
+        bad += [f"{c['id']}: {why}" for why in owner_words(c)]
         snip = (c.get("place") or {}).get("replace")
         if snip is not None and snip.replace("\r\n", "\n") not in text:
             bad.append(f"{c['id']}: ข้อความที่จะแทนไม่มีในต้นฉบับ (\"{snip[:60]}\")")
@@ -513,6 +608,63 @@ def check_analysis(doc: Any, original: str) -> list[str]:
         if under is not None and under.lstrip("#").strip() not in _sections(text if text.endswith("\n") else text + "\n"):
             bad.append(f"{c['id']}: ไม่มีหัวข้อ \"{under[:60]}\" ในต้นฉบับ")
     return bad
+
+
+REVIEW_INPUT = "รายการปุ่ม.json"
+REVIEW_FILE = "ผลตรวจทาน.json"
+MAX_GROUPS = 20
+
+
+def check_review(doc: Any, controls: list[dict[str, Any]]) -> list[str]:
+    """Why a review of a whole panel cannot be taken: a list with one entry per control (keep: name, group,
+    help that read well · remove: why), at most MAX_GROUPS groups among the kept ones."""
+    if not isinstance(doc, list):
+        return [f"{REVIEW_FILE} ต้องเป็นรายการ (JSON array)"]
+    by_id = {c.get("id"): c for c in controls}
+    bad, groups, seen = [], set(), set()
+    for r in doc:
+        if not isinstance(r, dict) or r.get("id") not in by_id:
+            bad.append(f"รายการ {str(r)[:60]}: ไม่มีปุ่มรหัสนี้")
+            continue
+        seen.add(r["id"])
+        if r.get("action") == "remove":
+            if not _str(r.get("why")) or not r["why"].strip():
+                bad.append(f"{r['id']}: เอาออกต้องมีเหตุผล (why)")
+        elif r.get("action") == "keep":
+            if not all(_str(r.get(k)) and r[k].strip() for k in ("name", "group", "help")):
+                bad.append(f"{r['id']}: เก็บไว้ต้องมี name, group, help")
+                continue
+            groups.add(r["group"].strip())
+            bad += [f"{r['id']}: {why}" for why in owner_words({**by_id[r["id"]], "name": r["name"], "help": r["help"]})]
+        else:
+            bad.append(f"{r['id']}: action ต้องเป็น keep หรือ remove")
+    missing = [cid for cid in by_id if cid not in seen]
+    if missing:
+        bad.append(f"ยังไม่ได้ตัดสิน {len(missing)} ปุ่ม เช่น {', '.join(map(str, missing[:5]))}")
+    if len(groups) > MAX_GROUPS:
+        bad.append(f"มี {len(groups)} หมวด เกิน {MAX_GROUPS} หมวด ให้รวมหมวดที่เป็นเรื่องเดียวกัน")
+    return bad
+
+
+def apply_review(panel_doc: dict[str, Any], review: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The reviewed panel (kept controls with their new name / group / help, grouped in the order the groups
+    first appear) and what was removed and why. Values, places and examples are never touched here."""
+    by_id = {r.get("id"): r for r in review if isinstance(r, dict)}
+    kept, removed, order = [], [], []
+    for c in panel_doc.get("controls") or []:
+        r = by_id.get(c.get("id"))
+        if r and r.get("action") == "remove":
+            removed.append({"id": c["id"], "name": c.get("name"), "why": r.get("why", "")})
+            continue
+        if r and r.get("action") == "keep":
+            c = {**c, "name": r["name"].strip(), "group": r["group"].strip(), "help": r["help"].strip()}
+        g = c.get("group") or DEFAULT_GROUP
+        if g not in order:
+            order.append(g)
+        kept.append(c)
+    kept.sort(key=lambda c: order.index(c.get("group") or DEFAULT_GROUP))  # stable: keeps the order inside a group
+    return {"schema": SCHEMA, "controls": kept}, {"before": len(panel_doc.get("controls") or []), "kept": len(kept),
+                                                  "groups": len(order), "removed": removed}
 
 
 def merge_parts(parts: list[dict[str, Any]]) -> dict[str, Any]:

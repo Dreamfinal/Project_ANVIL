@@ -6,11 +6,11 @@ import ControlCard from "./ControlCard";
 import AnalyzeDialog from "./AnalyzeDialog";
 import PresetBar from "./PresetBar";
 import ControlEditor from "./ControlEditor";
-import { DEFAULT_GROUP, TYPE_LABEL, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
+import { DEFAULT_GROUP, TYPE_LABEL, exampleChoices, exampleOf, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
 import VirtualList, { type VirtualListHandle } from "./VirtualList";
 
 // card rows sit inside a dashed group frame (12 px margin + 10 px padding each side), cards 236 px or wider
-const CARD_MIN = 236, CARD_GAP = 10, FRAME_X = 44, CARD_H = 152, HEAD_H = 40, GAP_H = 14, LINE_H = 18;
+const CARD_MIN = 236, CARD_GAP = 10, FRAME_X = 44, CARD_H = 168, HEAD_H = 40, GAP_H = 14, LINE_H = 18;
 const MAX_CHARS = 60000;
 
 // the last few panels opened stay in memory, so switching between boxes does not download them again;
@@ -322,8 +322,37 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
                   {problems[selC.id] && <div className="ps-problem">⚠ {problems[selC.id]}</div>}
                   <div className="field"><label>ค่าตอนนี้</label>{valueText(selC, valueOf(selC, values))}</div>
                   <div className="field"><label>ค่าเริ่มต้น</label><span className="muted">{valueText(selC, valueOf(selC, {}))}</span></div>
+                  {knownType(selC.type) && (() => {
+                    // examples of every value side by side, the one in use framed (owner's design 8 Nov 2026)
+                    const v = valueOf(selC, values);
+                    const ch = exampleChoices(selC);
+                    if (!ch.length) return <div className="field"><label>ตัวอย่างผลงาน</label><span className="muted small">ปุ่มนี้ยังไม่มีตัวอย่าง · กด ✎ แก้ปุ่ม เพื่อเขียนตัวอย่างของแต่ละค่า</span></div>;
+                    return (
+                      <div className="field"><label>ตัวอย่างผลงาน {ch.some((x) => x.value !== undefined) && !locked && <span className="muted small">· กดเพื่อเลือกค่านั้น</span>}</label>
+                        <div className="ps-examples">
+                          {ch.map((x) => {
+                            const now = x.now(v);
+                            const pick = x.value !== undefined && !locked && !now;
+                            return (
+                              <div key={x.key} className={`ps-example${now ? " now" : ""}${pick ? " pick" : ""}`}
+                                onClick={pick ? () => change(selC.id, x.value) : undefined}>
+                                <div className="ps-example-lab">{x.label}{now && <span className="now-tag">ตอนนี้</span>}</div>
+                                <pre>{x.example}</pre>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className="field"><label>Agent จะได้รับ</label>
-                    {(() => { const s = knownType(selC.type) ? sayOf(selC, valueOf(selC, values)) : ""; return <div className={`ps-quote${s ? "" : " off"}`}>{s || "ไม่ใส่อะไร (ปิดหรือว่างอยู่)"}</div>; })()}
+                    {(() => {
+                      const v = valueOf(selC, values);
+                      const s = knownType(selC.type) ? sayOf(selC, v) : "";
+                      const ex = knownType(selC.type) && !isRandom(selC) ? exampleOf(selC, v) : "";
+                      return <div className={`ps-quote${s || ex ? "" : " off"}`}>{s || (ex ? "" : "ไม่ใส่อะไร (ปิดหรือว่างอยู่)")}
+                        {ex && <div className="ps-quote-ex">ตัวอย่างผลที่ต้องการ (เรื่องสมมติ):<pre>{ex}</pre></div>}</div>;
+                    })()}
                   </div>
                   <div className="field"><label>อยู่ตรงไหนใน AGENTS.md</label>{whereOf(selC)}</div>
                   <div className="row-btns ps-sel-btns">
@@ -355,7 +384,8 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
               </div>
               <ul className="help small">
                 <li>กดหรือลากบนการ์ดเพื่อปรับ ค่าบันทึกเองหลังหยุดปรับ <b>0.7 วิ</b></li>
-                <li>บรรทัด <b>→</b> ใต้การ์ด คือข้อความที่ Agent จะได้รับ</li>
+                <li>บรรทัดล่างของการ์ด คือคำอธิบายว่าปุ่มทำอะไร (ไม่มีคำอธิบาย = ข้อความที่ Agent จะได้รับ)</li>
+                <li>ป้าย <b>ตัวอย่าง</b> = ปุ่มนี้มีตัวอย่างผลงานของแต่ละค่า ดูเทียบกันได้ที่นี่</li>
                 <li>ดับเบิลคลิกหัวการ์ด = คืนค่าเริ่มต้น</li>
               </ul>
             </div>

@@ -91,9 +91,9 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
         <h3>🤖 ให้ AI วิเคราะห์ · {label}</h3>
         {!runId && (
           <>
-            <p className="small">AI อ่าน AGENTS.md ต้นฉบับ แล้วหาทุกความสามารถ เงื่อนไข และค่าที่ปรับได้ มาทำเป็นปุ่ม ·
-              ไฟล์ยาวจะแบ่งเป็นช่วงตามหัวข้อ ส่งไปหลายงานพร้อมกัน · ใช้โควตา AI ช่วงละ 1 งาน ·
-              รายการที่ผิดรูปแบบ หรืออ้างข้อความที่ไม่มีในต้นฉบับ ระบบให้ทำช่วงนั้นใหม่เอง</p>
+            <p className="small">AI อ่าน AGENTS.md ต้นฉบับ แล้วหาสิ่งที่คุณอาจอยากปรับ มาทำเป็นปุ่ม พร้อมคำอธิบายเปิด/ปิด และตัวอย่างผลงานของแต่ละค่า ·
+              ไฟล์ยาวจะแบ่งเป็นช่วงตามหัวข้อ ส่งไปหลายงานพร้อมกัน แล้ว<b>ตรวจทานทั้งแผงอีก 1 งาน</b> (รวมปุ่มซ้ำ จัดหมวด เอาปุ่มที่ไม่ควรมีออก) ·
+              ใช้โควตา AI ช่วงละ 1 งาน + ตรวจทาน 1 งาน · รายการที่ผิดรูปแบบ ระบบให้ทำใหม่เอง</p>
             <div className="field">
               <label>ความละเอียด</label>
               <div className="seg">
@@ -116,6 +116,23 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
                 </div>
               ))}
             </div>
+            {res?.state === "reviewing" && (
+              <div className="worker-note ok">ทุกช่วงเสร็จแล้ว · AI กำลัง<b>ตรวจทานทั้งแผง</b>: รวมปุ่มซ้ำ จัดหมวด ตั้งชื่อให้อ่านง่าย
+                และเอาปุ่มที่ไม่ควรมีออก (ใช้โควตาอีก 1 งาน)</div>
+            )}
+            {res?.review?.state === "done" && (
+              <div className="small analyze-review">
+                ✓ ตรวจทานแล้ว: เก็บ <b>{res.review.kept}</b> จาก {res.review.before} ปุ่ม · {res.review.groups} หมวด
+                {(res.review.removed?.length ?? 0) > 0 && (
+                  <details><summary>เอาออก {res.review.removed!.length} ปุ่ม (ดูเหตุผล)</summary>
+                    <ul>{res.review.removed!.slice(0, 300).map((r) => <li key={r.id}><b>{r.name}</b> — {r.why}</li>)}</ul>
+                  </details>
+                )}
+              </div>
+            )}
+            {res?.review?.state === "failed" && (
+              <div className="worker-note warn">ตรวจทานทั้งแผงไม่สำเร็จ ({res.review.error}) · ผลนี้ยังไม่ได้ตรวจทาน อาจมีปุ่มซ้ำหรือชื่อที่อ่านยาก</div>
+            )}
             {parts.some((p) => p.status === "READY") && (
               <div className="worker-note warn">มีช่วงที่ยังรอคิว <StartWorker /></div>
             )}

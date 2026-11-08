@@ -1,6 +1,6 @@
 import { memo, useRef } from "react";
 import type { Control } from "../types";
-import { TYPE_LABEL, isRandom, knownType, sayOf, shares } from "./model";
+import { TYPE_LABEL, hasExamples, isRandom, knownType, sayOf, shares } from "./model";
 
 type Props = {
   c: Control; value: unknown; changed: boolean; problem?: string; locked: boolean; selected: boolean;
@@ -171,6 +171,9 @@ function ControlCard({ c, value, changed, problem, locked, selected, onChange, o
   const known = knownType(c.type);
   const random = isRandom(c);
   const say = known ? sayOf(c, value) : "";
+  // the card's last line is for the owner: what this control does (its help, e.g. "เปิด = … · ปิด = …");
+  // the instruction the Agent gets stays in the side bar ("ข้อความที่ Agent จะได้รับ") and in the tooltip
+  const tip = c.help?.trim();
   return (
     <div className={`ps-card${random ? " random" : ""}${changed ? " changed" : ""}${problem ? " bad" : ""}${selected ? " selected" : ""}`}
       onClick={() => onSelect(c.id)}
@@ -180,6 +183,7 @@ function ControlCard({ c, value, changed, problem, locked, selected, onChange, o
         {known
           ? <span className={`badge${random ? " rnd" : ""}`}>{random ? "🎲 " : ""}{TYPE_LABEL[c.type as keyof typeof TYPE_LABEL]}</span>
           : <span className="badge warn">ยังไม่รองรับ</span>}
+        {known && hasExamples(c) && <span className="badge ex" title="มีตัวอย่างผลงานของแต่ละค่า กดการ์ดแล้วดูในแถบขวา">ตัวอย่าง</span>}
         <span className="grow" />
         {changed && !locked && <button className="icon-btn reset" title="คืนค่าเริ่มต้น (หรือดับเบิลคลิกหัวการ์ด)" onClick={(e) => { e.stopPropagation(); onReset(c.id); }}>↺</button>}
         {!locked && <button className="icon-btn tool" title="แก้ปุ่ม" onClick={(e) => { e.stopPropagation(); onEdit(c.id); }}>✎</button>}
@@ -188,8 +192,9 @@ function ControlCard({ c, value, changed, problem, locked, selected, onChange, o
       <div className="ps-card-body" onPointerDown={() => onSelect(c.id)}>
         {known ? body : <span className="muted small">ชนิดที่ยังไม่รองรับ: {c.type}</span>}
       </div>
-      <div className={`ps-card-say${problem ? " bad" : say ? "" : " off"}`} title={problem ?? say}>
-        {problem ? `⚠ ${problem}` : say ? `→ ${say}` : "→ (ไม่ใส่อะไรใน AGENTS.md)"}
+      <div className={`ps-card-say${problem ? " bad" : tip ? " help" : say ? "" : " off"}`}
+        title={problem ?? (tip ? `${tip}\n\nAgent จะได้รับ: ${say || "(ไม่ใส่อะไรใน AGENTS.md)"}` : say)}>
+        {problem ? `⚠ ${problem}` : tip ? tip : say ? `→ ${say}` : "→ (ไม่ใส่อะไรใน AGENTS.md)"}
       </div>
     </div>
   );

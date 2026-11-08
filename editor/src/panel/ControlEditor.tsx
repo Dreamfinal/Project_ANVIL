@@ -36,22 +36,38 @@ export default function ControlEditor({ initial, groups, headings, onSave, onClo
   const [unit, setUnit] = useState(c0.unit ?? "");
   const [text, setText] = useState(c0.text ?? "");
   const [def, setDef] = useState<string>(c0.default == null ? "" : typeof c0.default === "object" ? "" : String(c0.default));
+  // examples: what the work looks like with each value (owner's design 8 Nov 2026)
+  const [exOn, setExOn] = useState(c0.on?.example ?? "");
+  const [exOff, setExOff] = useState(c0.off?.example ?? "");
+  const [exHit, setExHit] = useState(c0.hit?.example ?? "");
+  const [exMiss, setExMiss] = useState(c0.miss?.example ?? "");
+  const [exText, setExText] = useState(c0.example ?? "");
+  const [exOpt, setExOpt] = useState<Record<string, string>>(() => Object.fromEntries((c0.options ?? []).map((o) => [o.label, o.example ?? ""])));
+  const [exNum, setExNum] = useState<{ at: string; text: string }[]>(() => {
+    const e = (c0.examples ?? []).map((x) => ({ at: String(x.at), text: x.text }));
+    return e.length ? e : [{ at: String(c0.min ?? 1), text: "" }, { at: String(c0.max ?? 10), text: "" }];
+  });
   const [err, setErr] = useState("");
   const hasOpts = type === "steps" || type === "select" || type === "multi" || type === "weighted";
+  const ex = (s: string) => (s.trim() ? { example: s.trim() } : {});
+  const exArea = (label: string, value: string, set: (s: string) => void) => (
+    <label className="ex-field">{label}<textarea rows={3} value={value} onChange={(e) => set(e.target.value)}
+      placeholder="งานจะออกมาหน้าตาแบบไหนเมื่อใช้ค่านี้ (เรื่องสมมติ 2–5 บรรทัด)" /></label>
+  );
 
   const save = () => {
     if (!name.trim()) return setErr("ใส่ชื่อปุ่ม");
     const c: Control = { id: c0.id, type, name: name.trim(), group: group.trim() || DEFAULT_GROUP, ...(help.trim() ? { help: help.trim() } : {}) };
     if (where === "under") { if (!under.trim()) return setErr("เลือกหัวข้อ"); c.place = { under: under.trim() }; }
     if (where === "replace") { if (!replace.trim()) return setErr("ใส่ข้อความเดิมที่จะถูกแทน"); c.place = { replace }; }
-    if (type === "switch") { Object.assign(c, { off: { text: offText }, on: { text: onText }, default: def === "true" }); }
+    if (type === "switch") { Object.assign(c, { off: { text: offText, ...ex(exOff) }, on: { text: onText, ...ex(exOn) }, default: def === "true" }); }
     if (type === "chance") {
       const p = Number(def || 50);
       if (!(p >= 0 && p <= 100)) return setErr("โอกาสติดต้องเป็น 0–100");
-      Object.assign(c, { hit: { text: hitText }, miss: { text: missText }, default: p });
+      Object.assign(c, { hit: { text: hitText, ...ex(exHit) }, miss: { text: missText, ...ex(exMiss) }, default: p });
     }
     if (hasOpts) {
-      const o = parseOpts(opts, type === "weighted");
+      const o = parseOpts(opts, type === "weighted").map((x) => ({ ...x, ...ex(exOpt[x.label] ?? "") }));
       if (o.length < 2) return setErr("ใส่ตัวเลือกอย่างน้อย 2 บรรทัด แบบ ป้าย | ข้อความ");
       if (new Set(o.map((x) => x.label)).size !== o.length || o.some((x) => !x.label)) return setErr("ป้ายของตัวเลือกต้องไม่ว่างและไม่ซ้ำ");
       c.options = o;
@@ -63,11 +79,13 @@ export default function ControlEditor({ initial, groups, headings, onSave, onClo
       if (!(lo <= hi) || !(st > 0)) return setErr("ช่วงตัวเลขไม่ถูกต้อง (ต่ำสุด ≤ สูงสุด และขั้นมากกว่า 0)");
       if (!(d >= lo && d <= hi)) return setErr("ค่าเริ่มต้นต้องอยู่ในช่วง");
       if (!text.includes(VALUE_MARK)) return setErr(`ข้อความต้องมี ${VALUE_MARK} ไว้ใส่ตัวเลข`);
-      Object.assign(c, { min: lo, max: hi, step: st, ...(unit.trim() ? { unit: unit.trim() } : {}), text, default: d });
+      const exs = exNum.filter((e) => e.text.trim()).map((e) => ({ at: Number(e.at), text: e.text.trim() }));
+      if (exs.some((e) => !(e.at >= lo && e.at <= hi))) return setErr("ค่าของตัวอย่างต้องอยู่ในช่วงต่ำสุด–สูงสุด");
+      Object.assign(c, { min: lo, max: hi, step: st, ...(unit.trim() ? { unit: unit.trim() } : {}), text, default: d, ...(exs.length ? { examples: exs } : {}) });
     }
     if (type === "text") {
       if (!text.includes(VALUE_MARK)) return setErr(`ข้อความต้องมี ${VALUE_MARK} ไว้ใส่สิ่งที่พิมพ์`);
-      Object.assign(c, { text, default: def });
+      Object.assign(c, { text, default: def, ...ex(exText) });
     }
     onSave(c);
   };
@@ -81,7 +99,8 @@ export default function ControlEditor({ initial, groups, headings, onSave, onClo
             {TYPES.map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}</select></label>
           <label>ชื่อปุ่ม<input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น แหล่งข่าว" /></label>
           <label>หมวด<input list="ctl-groups" value={group} onChange={(e) => setGroup(e.target.value)} /></label>
-          <label>คำอธิบายสั้นๆ<input value={help} onChange={(e) => setHelp(e.target.value)} /></label>
+          <label>คำอธิบายสั้นๆ (ขึ้นบนการ์ด)<input value={help} onChange={(e) => setHelp(e.target.value)}
+            placeholder={type === "switch" ? "เปิด = … · ปิด = …" : "ปรับแล้วงานเปลี่ยนอย่างไร"} /></label>
         </div>
         <datalist id="ctl-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
 
@@ -140,6 +159,21 @@ export default function ControlEditor({ initial, groups, headings, onSave, onClo
           </div>
         )}
         {type === "text" && <label>ค่าเริ่มต้น<input value={def} onChange={(e) => setDef(e.target.value)} placeholder="ว่างได้" /></label>}
+
+        <div className="field ex-block">
+          <label>ตัวอย่างผลงาน <span className="muted small">(ไม่บังคับ · คนเห็นเทียบกันในแถบขวา · Agent ได้ตัวอย่างของค่าที่เลือกไปกับคำสั่ง)</span></label>
+          {type === "switch" && <div className="two-col">{exArea("ตอนเปิด", exOn, setExOn)}{exArea("ตอนปิด", exOff, setExOff)}</div>}
+          {type === "chance" && <div className="two-col">{exArea("ตอนติด", exHit, setExHit)}{exArea("ตอนไม่ติด", exMiss, setExMiss)}</div>}
+          {hasOpts && <div className="two-col">{parseOpts(opts, type === "weighted").filter((o) => o.label).map((o) =>
+            <div key={o.label}>{exArea(o.label, exOpt[o.label] ?? "", (s) => setExOpt((m) => ({ ...m, [o.label]: s })))}</div>)}</div>}
+          {type === "number" && exNum.map((e, k) => (
+            <div key={k} className="ex-num">
+              <label>ที่ค่า<input type="number" value={e.at} onChange={(ev) => setExNum((l) => l.map((x, j) => (j === k ? { ...x, at: ev.target.value } : x)))} /></label>
+              {exArea(`ตัวอย่างเมื่อค่าใกล้ ${e.at || "…"}${unit ? ` ${unit}` : ""}`, e.text, (s) => setExNum((l) => l.map((x, j) => (j === k ? { ...x, text: s } : x))))}
+            </div>
+          ))}
+          {type === "text" && exArea("เมื่อพิมพ์ใส่", exText, setExText)}
+        </div>
 
         {err && <div className="form-error">{err}</div>}
         <div className="row-btns end">

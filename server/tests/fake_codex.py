@@ -31,6 +31,22 @@ target.mkdir(parents=True, exist_ok=True)
 paths = sorted(str(p.relative_to(work / "in")).replace("\\", "/") for p in (work / "in").rglob("*") if p.is_file())
 md = {int(m.group(1)): m.group(2) for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M)}
 heads = [re.sub(r"^#+\s*", "", t).strip() for _, t in sorted(md.items()) if re.match(r"^#{1,6}\s+\S", t)]
+if "ตรวจทานแผงควบคุมทั้งแผง" in prompt:  # the review step: keep everything but the ข้อห้าม controls, one group per heading
+    src = next((work / "in").rglob("รายการปุ่ม.json"))
+    panel = json.loads(src.read_text(encoding="utf-8"))
+    first_bad = "BAD_PANEL_ONCE" in prompt and work.name.endswith("-1")  # first try: a negative name, refused
+    review = []
+    for c in panel["controls"]:
+        if c["group"] == "ข้อห้าม":
+            review.append({"id": c["id"], "action": "remove", "why": "กติกาความซื่อตรง ปรับแล้วงานหย่อน"})
+        else:
+            review.append({"id": c["id"], "action": "keep", "name": ("ห้าม" if first_bad else "") + c["name"],
+                           "group": "หมวด " + c["group"], "help": "เปิด = เข้มขึ้น · ปิด = ตามต้นฉบับ"})
+    out_dir = re.search(r"เขียนผลเป็นไฟล์ (\S+)/ผลตรวจทาน\.json", prompt).group(1)
+    (work / out_dir).mkdir(parents=True, exist_ok=True)
+    (work / out_dir / "ผลตรวจทาน.json").write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
+    sys.stdout.write("tokens used\n700\n")
+    sys.exit(0)
 if "เพื่อสร้างแผงควบคุม" in prompt:  # "ให้ AI วิเคราะห์": one switch per content line under a heading in the part
     a, b = (int(x) for x in re.search(r"ดูเฉพาะบรรทัด (\d+) ถึง (\d+)", prompt).groups())
     controls, heading = [], None
@@ -41,7 +57,9 @@ if "เพื่อสร้างแผงควบคุม" in prompt:  # "�
         elif t.strip() and heading and not t.startswith(("TASK", "BAD_PANEL")):
             bad = "BAD_PANEL_ONCE" in prompt and work.name.endswith("-1")  # first try wrong, the retry right
             controls.append({"id": f"c-{n}", "type": "switch", "name": f"{heading}: {t[:20]}", "group": heading,
-                             "default": False, "off": {"text": t}, "on": {"text": t + " (เข้มขึ้น)"},
+                             "help": "เปิด = เข้มขึ้น · ปิด = ตามต้นฉบับ",
+                             "default": False, "off": {"text": t, "example": "งานแบบเดิม"},
+                             "on": {"text": t + " (เข้มขึ้น)", "example": "งานแบบเข้ม"},
                              "place": {"replace": ("ไม่มีในต้นฉบับ " if bad else "") + t}})
     out_dir = re.search(r"เขียนผลเป็นไฟล์ (\S+)/แผงควบคุม\.json", prompt).group(1)
     (work / out_dir).mkdir(parents=True, exist_ok=True)

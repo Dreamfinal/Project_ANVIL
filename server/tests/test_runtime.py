@@ -1049,14 +1049,29 @@ class RuntimeTests(unittest.TestCase):
         r = self.admin.json("POST", "/api/panels/analyze", {"box": {"label": "นักข่าว", "requires": [t],
                             "executor": {"type": "agent", "provider": "codex", "agents_md": md}}, "level": "มาก"})
         self.wait(r["run_id"], timeout=120)
+        # parts done → the whole-panel review step runs as one more job; the result waits for it
+        deadline = time.time() + 120
         res = self.admin.json("GET", f"/api/panels/analyze/{r['run_id']}")
+        self.assertIn(res["state"], ("reviewing", "finished"))
+        while res["state"] == "reviewing" and time.time() < deadline:
+            time.sleep(0.5)
+            res = self.admin.json("GET", f"/api/panels/analyze/{r['run_id']}")
         self.assertEqual(res["state"], "finished")
         self.assertEqual(len(res["parts"]), len(r["parts"]))
         self.assertTrue(all(p["status"] == "DONE" and p["wrong"] == 1 and p["controls"] > 0 for p in res["parts"]),
                         f"every part's first list was refused (text not in the original) and done again: {res['parts']}")
+        rv = res["review"]
+        self.assertEqual((rv["state"], rv["before"], rv["kept"], len(rv["removed"])), ("done", 36, 24, 12),
+                         "the review removed the 12 ข้อห้าม controls")
+        rjob = self.db.jobs.find_one({"run_id": rv["run_id"]})
+        self.assertEqual(rjob.get("panel_fails"), 1, "the review's first answer (a name starting with ห้าม) was refused")
         controls = res["panel"]["controls"]
-        self.assertEqual(len(controls), 36, "one switch per line, all parts together")
-        self.assertEqual(len({c["id"] for c in controls}), 36)
+        self.assertEqual(len(controls), 24, "one switch per line, all parts together, minus the removed ones")
+        self.assertEqual(len({c["id"] for c in controls}), 24)
+        self.assertTrue(all(c["group"].startswith("หมวด ") and "เปิด =" in c["help"] for c in controls), "renamed by the review")
+        self.assertEqual(controls[0]["on"]["example"], "งานแบบเข้ม", "the review never touches texts or examples")
+        self.assertEqual(self.admin.json("GET", f"/api/panels/analyze/{r['run_id']}")["review"]["run_id"], rv["run_id"],
+                         "the review step is started once")
         # what the analysis made really builds into the AGENTS.md
         cref = self.put_json("แผง.json", res["panel"])
         b = self.admin.json("POST", "/api/panels/build", {"agents_md": md, "controls": cref,

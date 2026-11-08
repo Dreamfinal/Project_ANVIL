@@ -173,7 +173,10 @@ export const api = {
   panelAnalyze: (box: { label: string; executor: Executor; requires: string[] }, level: string, existing: { id: string; name: string; type: string }[]) =>
     call<{ run_id: string; parts: { part: number; from: number; to: number }[] }>("POST", "/api/panels/analyze", { box, level, existing }),
   panelAnalyzeResult: (runId: string) => call<{ state: string; panel: PanelDoc | null;
-    parts: { part: number; status: string; tries: number; wrong: number; error: string | null; controls: number }[] }>("GET", `/api/panels/analyze/${runId}`),
+    parts: { part: number; status: string; tries: number; wrong: number; error: string | null; controls: number }[];
+    /** the whole-panel review after the parts (8 Nov 2026): keeps or removes each control by the owner's rules */
+    review?: { state: "running" | "done" | "failed" | "skipped"; run_id?: string; error?: string;
+      before?: number; kept?: number; groups?: number; removed?: { id: string; name: string; why: string }[] } }>("GET", `/api/panels/analyze/${runId}`),
   /** a fake panel for measuring speed (n controls of every type) with the AGENTS.md it fits */
   panelFake: (count: number) =>
     call<{ agents_md: string; controls: BlobRef; values: BlobRef; count: number }>("POST", "/api/panels/fake", { count }),
