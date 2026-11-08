@@ -22,12 +22,19 @@ export default function StatsLine({ s, qc }: { s: BoxStats | undefined; qc: bool
   const tokens = s.tokens && s.tokens.max > 0 ? s.tokens : null; // scripts use no tokens: nothing to show
   const score = qc ? s.given : s.score;
   const w = s.wasted;
-  if (!s.seconds && !tokens && !score && !w?.tries) return null;
+  const c = s.checked && s.checked.n > 0 ? s.checked : null;
+  if (!s.seconds && !tokens && !score && !w?.tries && !c) return null;
   return (
     <div className="stats-line">
       {part("⏱", s.seconds, secText, "เวลาต่องาน")}
       {part("🪙", tokens, tokText, "token ต่องาน")}
       {part("★", score, scoreText, qc ? "คะแนนที่กล่อง QC นี้ให้" : "คะแนนที่กล่อง QC ให้ชิ้นงานของกล่องนี้")}
+      {c && (
+        <span className={`st ${c.failed ? "lost" : ""}`}
+          title={`งานของกล่องนี้ที่กล่องถัดไปตรวจ ${c.n} ชิ้น ถูกโยนทิ้งเพราะผิด ${c.failed} ชิ้น (เฟลเรท)`}>
+          ⛔ เสีย {Math.round((c.failed / c.n) * 100)}% ({c.failed}/{c.n})
+        </span>
+      )}
       {w && w.tries > 0 && (
         <span className="st lost" title={`รอบที่ล้มเหลว ${w.tries} ครั้ง เสียเวลา ${secText(w.seconds)} และ ${w.tokens.toLocaleString()} token`}>
           ✗ เสีย {w.tokens > 0 ? `${tokText(w.tokens)} token` : secText(w.seconds)}

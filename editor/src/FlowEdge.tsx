@@ -1,6 +1,7 @@
-import { BaseEdge, getBezierPath, type EdgeProps } from "@xyflow/react";
-import { memo, useContext, useEffect, useRef } from "react";
+import { BaseEdge, getBezierPath, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
+import { memo, useCallback, useContext, useEffect, useRef } from "react";
 import { EditorContext } from "./context";
+import { railPath, routeOf, sameRoute } from "./route";
 
 const MAX_DOTS = 10;
 const TRAVEL = "0.9s";
@@ -16,11 +17,15 @@ function Dot({ path, color }: { path: string; color: string }) {
   );
 }
 
-/** The usual pipe (bezier, label, arrow), plus the pieces that just left the box flowing along it in the
- *  colour of the machine that made them (phase 5 D). More than 10 at once: the rest as a "+n" bubble. */
+/** The usual pipe (right-angled rail, see route.ts; a curve when it runs backwards), label, arrow, plus the
+ *  pieces that just left the box flowing along it in the colour of the machine that made them (phase 5 D).
+ *  More than 10 at once: the rest as a "+n" bubble. */
 function FlowEdgeView(p: EdgeProps) {
   const { live } = useContext(EditorContext);
-  const [path, lx, ly] = getBezierPath(p);
+  const route = useStore(useCallback((s: ReactFlowState) => routeOf(s, p.id), [p.id]), sameRoute);
+  // the route is planned from the same handle positions; snap its ends to the exact ones given here
+  const pts = route && [p.sourceX, p.sourceY, ...route.slice(2, -2), p.targetX, p.targetY];
+  const [path, lx, ly] = pts ? railPath(pts) : getBezierPath(p);
   const pulses = live?.pulses[p.id] ?? [];
   const shown = pulses.slice(-MAX_DOTS);
   const extra = pulses.length - shown.length;

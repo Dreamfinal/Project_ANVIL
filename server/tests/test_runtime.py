@@ -814,6 +814,11 @@ class RuntimeTests(unittest.TestCase):
         res = self.admin.json("GET", f"/api/runs/{run}/results")
         self.assertEqual(sorted(r["score"] for r in res), [55, 70, 90], "every result piece carries its score")
         self.assertTrue(all(r["metrics"]["tokens"] == 1234 and r["metrics"]["seconds"] > 0 for r in res))
+        self.assertEqual(work["checked"], {"n": 3, "failed": 0}, "no piece under 50: nothing thrown out")
+        # the fail rate ("⛔ เสีย"): a piece the QC box scores under 50 counts as thrown out for the box that made it
+        bad = self.wait(self.start_named("สถิติ-s1-เสีย", f, [{"box": "work", "port": "in", "data": {"text": f"ข่าว score={s}"}}
+                                                              for s in (20, 90)]), timeout=60)
+        self.assertEqual(bad["stats"]["work"]["checked"], {"n": 2, "failed": 1})
         # a second run: the "สะสมทุกรอบ" view adds both up
         self.wait(self.start_named(name, f, inputs[:1]), timeout=60)
         fs = self.admin.json("GET", f"/api/flows/{name}/stats")

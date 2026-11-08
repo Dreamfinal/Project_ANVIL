@@ -50,6 +50,8 @@ export type Stat = { avg: number; min: number; max: number; n: number; sum?: num
 /** golden triangle of one box: time and tokens of finished jobs, scores QC gave to its pieces (score),
  *  scores a QC box gave (given), and what failed tries cost (wasted) */
 export type BoxStats = { seconds?: Stat | null; tokens?: Stat | null; score?: Stat | null; given?: Stat | null;
+  /** pieces of this box that the next (QC) box checked, and how many it threw out ("งานเสีย": score under 50) */
+  checked?: { n: number; failed: number };
   wasted?: { tries: number; seconds: number; tokens: number } };
 export type Metrics = { seconds: number | null; tokens: number | null };
 export type ReadCheck = { box: string; label: string; passed: number; wrong: number; last_wrong: string | null };

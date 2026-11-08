@@ -28,7 +28,7 @@ from pymongo.database import Database
 from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, file_refs
 
 LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "60"))
-MAX_ATTEMPTS = int(os.environ.get("ANVIL_MAX_ATTEMPTS", "5"))
+MAX_ATTEMPTS = int(os.environ.get("ANVIL_MAX_ATTEMPTS", "3"))  # owner 9 Nov 2026: a broken job may retry, 3 tries max
 RETRY_BACKOFF_SECONDS = 2
 MAX_PACKAGES = 5000  # Python packages a worker may report
 LOGS_KEPT = 5  # log.txt of the last N attempts are kept on a job
@@ -1026,6 +1026,9 @@ def _spread(row: dict[str, Any], key: str) -> dict[str, Any] | None:
     return {"avg": r(row[f"{key}_avg"]), "min": r(row[f"{key}_min"]), "max": r(row[f"{key}_max"]), "n": n}
 
 
+FAIL_BELOW = 50  # a QC score under this = the piece was thrown out ("งานเสีย")
+
+
 def box_stats(db: Database, run_ids: list[str]) -> dict[str, dict[str, Any]]:
     """Golden triangle per box over these runs: time and tokens of finished jobs (average / lowest / highest),
     the scores QC boxes gave to the pieces the box made ("score"), the scores a QC box gave ("given"),
@@ -1052,8 +1055,12 @@ def box_stats(db: Database, run_ids: list[str]) -> dict[str, dict[str, Any]]:
                                   {"$group": {"_id": "$box", **spread("score", "g")}}]):
         out.setdefault(row["_id"], {})["given"] = _spread(row, "g")
     for row in db.packets.aggregate([{"$match": {**match, "score": {"$exists": True}, "origin.box": {"$exists": True}}},
-                                     {"$group": {"_id": "$origin.box", **spread("score", "q")}}]):
-        out.setdefault(row["_id"], {})["score"] = _spread(row, "q")
+                                     {"$group": {"_id": "$origin.box", **spread("score", "q"),
+                                                 "failed": {"$sum": {"$cond": [{"$lt": ["$score", FAIL_BELOW]}, 1, 0]}}}}]):
+        b = out.setdefault(row["_id"], {})
+        b["score"] = _spread(row, "q")
+        # fail rate: pieces of this box the next box checked and threw out (score under FAIL_BELOW)
+        b["checked"] = {"n": row["q_n"], "failed": row["failed"]}
     for row in db.jobs.aggregate([{"$match": {**match, "wasted": {"$exists": True}}},
                                   {"$group": {"_id": "$box", "tries": {"$sum": "$wasted.tries"},
                                               "seconds": {"$sum": "$wasted.seconds"}, "tokens": {"$sum": "$wasted.tokens"}}}]):
