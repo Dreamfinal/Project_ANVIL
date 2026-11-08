@@ -23,7 +23,28 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
 }
 
 /** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts (each was retried). */
-export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "READ_FAILS" | "QC_FAILS", number>>;
+export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "HELD" | "READ_FAILS" | "QC_FAILS", number>>;
+/** who works on what right now (phase 5 D): per box the jobs being worked on (machine, seconds so far),
+ *  jobs that finished in the last few seconds, and the machines' names */
+export type LiveJobs = {
+  claimed: Record<string, { w: string; s: number }[]>;
+  recent: { id: string; box: string; w: string; ago: number }[];
+  workers: Record<string, string>;
+};
+/** a run in sets (phase 5 E) */
+export type SeriesView = { conc: number; rounds: number | null; total: number | null; launched: number; finished: number;
+  targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now"; results: number; tokens: number; minutes: number };
+/** what the run dialog sends besides the inputs */
+export type RunSettings = {
+  series: { conc: number; rounds: number; forever: boolean; targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now" };
+  range?: { from: string; to: string };
+  workers?: string[];
+};
+/** a saved run setting ("แบบการรัน") of a flow */
+export type RunPreset = { id: string; name: string; settings: SavedRun };
+export type SavedRun = { perSet: number; conc: number; rounds: number; forever: boolean;
+  stOut: boolean; nOut: number; stTok: boolean; nTok: number; stTime: boolean; nTime: number; how: "finish" | "now";
+  from?: string; to?: string };
 /** average / lowest / highest over n values (sum: tokens only) */
 export type Stat = { avg: number; min: number; max: number; n: number; sum?: number };
 /** golden triangle of one box: time and tokens of finished jobs, scores QC gave to its pieces (score),
@@ -33,7 +54,9 @@ export type BoxStats = { seconds?: Stat | null; tokens?: Stat | null; score?: St
 export type Metrics = { seconds: number | null; tokens: number | null };
 export type ReadCheck = { box: string; label: string; passed: number; wrong: number; last_wrong: string | null };
 export type RunStatus = {
-  run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled";
+  run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled" | "stopping" | "stopped";
+  live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" };
+  range?: { from: string; to: string; out_of_range: number }; workers?: string[];
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
   gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
@@ -54,8 +77,10 @@ export type ResultItem = { packet: string; trace: string; port: string; items: {
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
   internet?: boolean; sources?: { sha256: string; size: number } | null };
 /** py = Python packages (import names) the machine has, e.g. PIL */
-export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: string[]; slots: number; busy: number; online: boolean; last_seen: string | null };
-export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null } };
+export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: string[]; slots: number; busy: number; online: boolean; last_seen: string | null;
+  /** approved = may take work (false: waiting for the owner); local = registered from the server's own machine */
+  approved: boolean; paused: boolean; local: boolean; created_at: string | null };
+export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
 
 async function sha256(file: Blob): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -69,7 +94,17 @@ export const api = {
   save: (name: string, flow: Flow) => call<{ saved: string; ok: boolean }>("PUT", `/api/flows/${encodeURIComponent(name)}`, flow),
   compile: (flow: Flow) => call<CompileResult>("POST", "/api/compile", flow),
   publish: (name: string, flow: Flow) => call<{ version_id: string }>("POST", `/api/flows/${encodeURIComponent(name)}/publish`, flow),
-  startRun: (version_id: string, inputs: RunInput[]) => call<{ run_id: string; inputs: number }>("POST", "/api/runs", { version_id, inputs }),
+  startRun: (version_id: string, inputs: RunInput[], settings?: RunSettings) =>
+    call<{ run_id: string; inputs: number; sets?: number | null }>("POST", "/api/runs", { version_id, inputs, ...settings }),
+  stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),
+  resumeRun: (id: string) => call<{ resumed_jobs: number }>("POST", `/api/runs/${id}/resume`),
+  runPresets: (flow: string) => call<RunPreset[]>("GET", `/api/flows/${encodeURIComponent(flow)}/run-presets`),
+  addRunPreset: (flow: string, name: string, settings: SavedRun) =>
+    call<RunPreset>("POST", `/api/flows/${encodeURIComponent(flow)}/run-presets`, { name, settings }),
+  deleteRunPreset: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`),
+  manageWorker: (id: string, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean) =>
+    call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`, paused == null ? {} : { paused }),
+  joinToken: () => call<{ join_token: string }>("GET", "/api/join-token"),
   runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),

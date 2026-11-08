@@ -419,7 +419,7 @@ class Job:
             try:
                 self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", {"token": self.j["token"]})
             except ApiError as e:
-                if e.code == "LEASE_LOST":
+                if e.code in ("LEASE_LOST", "WORKER_REVOKED"):  # stopped / taken back: kill the work now
                     self.lost.set()
                     return
             except Exception:
@@ -1063,6 +1063,20 @@ def main(argv: list[str] | None = None) -> None:
                 body["py"] = packages
             job = c.json("POST", "/api/worker/claim", body)["job"]
             packages_sent = packages
+        except ApiError as e:
+            if e.code == "WORKER_PENDING":
+                if backoff < 10:
+                    log("  รอเจ้าของ Server กดอนุมัติเครื่องนี้ (แท็บ \"เครื่อง\" ในหน้าผัง) แล้วจะเริ่มรับงานเอง")
+                time.sleep(10)
+                backoff = 10
+                continue
+            if e.code == "WORKER_REVOKED":
+                log("  เจ้าของ Server ถอนสิทธิ์เครื่องนี้แล้ว หยุดทำงาน")
+                break
+            log(f"  ต่อ Server ไม่ได้: {e}")
+            time.sleep(min(backoff, 10))
+            backoff = min(backoff * 2, 10)
+            continue
         except Exception as e:
             log(f"  ต่อ Server ไม่ได้: {e}")
             time.sleep(min(backoff, 10))

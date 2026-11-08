@@ -1,0 +1,154 @@
+import { useState } from "react";
+import { api, type LiveJobs, type WorkersState, type WorkerInfo } from "./api";
+import { colorOf, type Crew } from "./machines";
+
+type Props = {
+  workers: WorkersState | null;
+  server: "online" | "offline" | "checking";
+  live: LiveJobs | undefined;
+  colors: Record<string, string>;
+  boxLabel: (id: string) => string;
+  /** the box selected on the canvas: what it needs and who works on it now */
+  focus: { label: string; needs: string[]; crew: Crew | undefined } | null;
+  onLocal: (action: "start" | "stop") => void;
+  onChanged: () => void;
+  say: (msg: string) => void;
+};
+
+const TOOL_TAGS = ["codex", "claude"];
+const ago = (iso: string | null) => {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  return s < 90 ? "เมื่อสักครู่" : s < 5400 ? `${Math.round(s / 60)} นาทีก่อน` : s < 172800 ? `${Math.round(s / 3600)} ชม. ก่อน` : `${Math.round(s / 86400)} วันก่อน`;
+};
+
+/** The "เครื่อง" tab of the right panel (phase 5): the server, machines waiting for approval, and every machine
+ *  with its load and what it works on. */
+export default function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say }: Props) {
+  const [token, setToken] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const list = workers?.workers ?? [];
+  const pending = list.filter((w) => !w.approved);
+  const machines = list.filter((w) => w.approved);
+  const online = machines.filter((w) => w.online);
+  const localName = workers?.local.name;
+  const hasLocalRow = machines.some((w) => w.name === localName);
+  // machines that have been away a long time are folded away, the ones online come first
+  const [showAway, setShowAway] = useState(false);
+  const away = machines.filter((w) => !w.online && w.name !== localName);
+  const rows = [...machines.filter((w) => w.name === localName), ...machines.filter((w) => w.online && w.name !== localName),
+    ...(showAway ? away : [])];
+
+  const act = async (w: WorkerInfo, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean, msg?: string) => {
+    try { await api.manageWorker(w.worker_id, action, paused); if (msg) say(msg); onChanged(); }
+    catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
+  };
+  const doing = (id: string) => {
+    if (!live) return "";
+    const per: string[] = [];
+    for (const [box, jobs] of Object.entries(live.claimed)) {
+      const n = jobs.filter((j) => j.w === id).length;
+      if (n) per.push(`${boxLabel(box)} ${n}`);
+    }
+    return per.join(" · ");
+  };
+  const showToken = async () => {
+    if (token) { setToken(null); return; }
+    try { setToken((await api.joinToken()).join_token); } catch (e) { say(`เปิดรหัสไม่ได้: ${(e as Error).message}`); }
+  };
+  const lacks = (w: WorkerInfo) => !!focus && focus.needs.some((t) => !w.tags.includes(t));
+
+  return (
+    <div className="machines">
+      {focus && (
+        <div className="m-focus">
+          <b>{focus.label}</b>
+          {focus.needs.length > 0 && <span className="muted small"> · ต้องใช้เครื่องที่มี {focus.needs.join(", ")}</span>}
+          <div>{focus.crew?.sessions.length
+            ? <>ตอนนี้ <b>{focus.crew.machines.length}</b> เครื่อง ทำพร้อมกัน <b>{focus.crew.sessions.length}</b> session</>
+            : live ? "ตอนนี้ไม่มีเครื่องทำกล่องนี้" : "ยังไม่ได้รัน"}</div>
+          {!!focus.crew?.machines.length && (
+            <div className="who">{focus.crew.machines.map((m) => (
+              <span key={m.id}><i style={{ background: colorOf(colors, m.id) }} />{live?.workers[m.id] ?? "เครื่อง"} · {m.n}</span>
+            ))}</div>
+          )}
+          {focus.needs.length > 0 && <div className="muted small">เครื่องที่จางข้างล่าง ทำกล่องนี้ไม่ได้</div>}
+        </div>
+      )}
+
+      <div className="m-title">SERVER (เครื่องแม่)</div>
+      <div className={`srv ${server === "online" ? "" : "off"}`}>
+        <div>{server === "online" ? <><b className="lv-ok">● เปิดอยู่</b></> : server === "offline" ? <b className="lv-error">● ต่อไม่ได้</b> : "กำลังเชื่อม…"}</div>
+        <div><span className="k">ทางเข้าจากบ้านอื่น</span> <span className="muted">ยังไม่ได้เปิด · ทำในขั้นต่อไปของเฟส 5</span></div>
+        <div><span className="k">รหัสเข้าร่วม</span> <span className="addr">{token ?? "••••••••"}</span>{" "}
+          <button className="link small" onClick={showToken}>{token ? "ซ่อน" : "แสดง"}</button>
+          {token && <button className="link small" onClick={() => { navigator.clipboard?.writeText(token).then(() => say("คัดลอกรหัสแล้ว"), () => {}); }}>คัดลอก</button>}
+          <div className="muted small">ให้เจ้าของเครื่องอื่นใส่ตอนเปิด Worker แล้วรอคุณกดอนุมัติที่นี่</div>
+        </div>
+      </div>
+
+      {pending.length > 0 && <>
+        <div className="m-title">รออนุมัติ ({pending.length})</div>
+        {pending.map((w) => (
+          <div key={w.worker_id} className="pend">
+            <b>{w.name}</b> ขอเข้าร่วม <span className="muted small">· {ago(w.created_at)}</span>
+            <div className="small">{w.slots} ช่องงาน · {w.tags.filter((t) => TOOL_TAGS.includes(t)).join(", ") || "ไม่มี Codex / Claude"}{w.online ? "" : " · ตอนนี้ออฟไลน์"}</div>
+            <div className="small muted">ใส่รหัสเข้าร่วมถูก แต่ยังรับงานไม่ได้จนกว่าคุณจะอนุมัติ</div>
+            <div className="row-btns">
+              <button className="primary" onClick={() => act(w, "approve", undefined, `อนุมัติ ${w.name} แล้ว เริ่มรับงานได้เลย`)}>อนุมัติ</button>
+              <button onClick={() => act(w, "reject", undefined, `ไม่รับ ${w.name}`)}>ไม่รับ</button>
+            </div>
+          </div>
+        ))}
+      </>}
+
+      <div className="m-title">เครื่องลูก ({online.length} ออนไลน์)</div>
+      {!hasLocalRow && workers && (
+        <div className="mrow offline" style={{ ["--c" as string]: "#c9c7be" }}>
+          <div className="m-top"><span className="m-name">เครื่องนี้ (Server)</span><span className="grow" /><span className="small muted">○ Worker ปิดอยู่</span></div>
+          <div className="m-acts"><button className="link" onClick={() => onLocal("start")}>เปิด Worker เครื่องนี้</button></div>
+        </div>
+      )}
+      {machines.length === 0 && !workers && <div className="muted small">กำลังโหลด…</div>}
+      {rows.map((w) => {
+        const isLocal = w.name === localName;
+        const c = colorOf(colors, w.worker_id);
+        const d = doing(w.worker_id);
+        return (
+          <div key={w.worker_id} className={`mrow${w.online ? "" : " offline"}${w.paused ? " paused" : ""}${lacks(w) ? " cant" : ""}`}
+            style={{ ["--c" as string]: w.online ? c : "#c9c7be" }}>
+            <div className="m-top">
+              <span className="m-name" title={w.name}>{isLocal ? "เครื่องนี้ (Server)" : w.name}</span><span className="grow" />
+              {!w.online ? <span className="small muted">○ ออฟไลน์ {ago(w.last_seen)}</span>
+                : w.paused ? <span className="small lv-warning">❚❚ พักไว้</span> : <span className="small lv-ok">● ออนไลน์</span>}
+            </div>
+            <div className="m-tags">
+              {w.tags.filter((t) => TOOL_TAGS.includes(t)).map((t) => <span key={t} className="badge tool">{t === "codex" ? "Codex" : "Claude"}</span>)}
+              {w.py.length > 0 && <span className="badge tool" title={w.py.join(", ")}>Python {w.py.length} แพ็กเกจ</span>}
+              {w.tags.filter((t) => !TOOL_TAGS.includes(t)).slice(0, 4).map((t) => <span key={t} className="badge">{t}</span>)}
+            </div>
+            {w.online && <>
+              <div className="m-load"><span className="mbar"><div style={{ width: `${Math.min(100, (w.busy / Math.max(1, w.slots)) * 100)}%` }} /></span>
+                <span>{w.busy}/{w.slots} ช่อง</span></div>
+              <div className="m-doing">{d ? `ทำอยู่: ${d}` : w.paused ? "ไม่หยิบงานใหม่" : "ว่าง"}</div>
+            </>}
+            <div className="m-acts">
+              {isLocal && (workers?.local.running
+                ? <button className="link" onClick={() => onLocal("stop")}>ปิด Worker เครื่องนี้</button>
+                : !w.online && <button className="link" onClick={() => onLocal("start")}>เปิด Worker เครื่องนี้</button>)}
+              {w.online && <button className="link" onClick={() => act(w, "pause", !w.paused, w.paused ? `${w.name} รับงานต่อแล้ว` : `พัก ${w.name}: งานที่ทำอยู่ทำต่อจนจบ แต่ไม่หยิบงานใหม่`)}>
+                {w.paused ? "ให้รับงานต่อ" : "พักเครื่อง"}</button>}
+              {!isLocal && (confirm === w.worker_id
+                ? <button className="link danger-link" onClick={() => { setConfirm(null); act(w, "revoke", undefined, `ถอนสิทธิ์ ${w.name} แล้ว งานที่ทำอยู่คืนเข้าคิวให้เครื่องอื่น`); }}>แน่ใจ? กดอีกครั้งเพื่อถอนสิทธิ์</button>
+                : <button className="link danger-link" onClick={() => { setConfirm(w.worker_id); window.setTimeout(() => setConfirm((x) => (x === w.worker_id ? null : x)), 3000); }}>ถอนสิทธิ์</button>)}
+            </div>
+          </div>
+        );
+      })}
+      {away.length > 0 && (
+        <button className="link small" onClick={() => setShowAway((x) => !x)}>
+          {showAway ? "▾ ซ่อนเครื่องที่ออฟไลน์" : `▸ ออฟไลน์อยู่ ${away.length} เครื่อง`}</button>
+      )}
+    </div>
+  );
+}

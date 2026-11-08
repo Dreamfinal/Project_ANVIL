@@ -54,6 +54,10 @@ def ensure_indexes(db: Database) -> None:
     db.gate_timers.create_index([("run_id", ASCENDING), ("gate", ASCENDING), ("trace", ASCENDING)])
     db.flow_schedules.create_index([("active", ASCENDING)])
     db.jobs.create_index([("run_id", ASCENDING), ("trace", ASCENDING), ("status", ASCENDING)])
+    db.jobs.create_index([("run_id", ASCENDING), ("status", ASCENDING), ("finished_at", ASCENDING)])  # live picture
+    db.jobs.create_index([("status", ASCENDING), ("lease.worker", ASCENDING)])
+    db.runs.create_index([("series.until", ASCENDING)], sparse=True)
+    db.run_presets.create_index([("flow", ASCENDING)])
 
 
 def connect(uri: str | None = None, db_name: str | None = None) -> Database:

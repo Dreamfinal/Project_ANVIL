@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
+import { CrewBadge, SessionBars } from "./CrewView";
 import LiveBadge from "./LiveBadge";
 import { ATTACH_LABEL, BOX_HEAD, BOX_W, ROW } from "./model";
 import StatsLine from "./StatsLine";
@@ -19,6 +20,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
     <div className={`box exec-${data.executor.type}${selected ? " selected" : ""}${active ? " live-active" : ""}`} style={{ width: BOX_W }}>
       {live && <span className={`lamp ${active ? "green" : "red"}`}
         title={active ? "มีเครื่องกำลังทำงานของกล่องนี้" : (counts?.READY ? "มีงานรอคิว ยังไม่มีเครื่องหยิบ" : (counts?.FAILED || counts?.DEAD) ? "มีงานพัง" : "ว่าง ไม่มีงานกำลังทำ")} />}
+      {live && <CrewBadge crew={live.crew[id]} colors={live.colors} names={live.names} />}
       <div className="box-head" style={{ height: BOX_HEAD }}>
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">
@@ -56,6 +58,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       ) : data.executor.type === "none" && (
         <div className="box-empty" title="ยังไม่มี Agent ตอนรันจะส่งของผ่านไปเฉยๆ · ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้">⚠ ยังไม่มี Agent</div>
       )}
+      {live && <SessionBars crew={live.crew[id]} colors={live.colors} names={live.names} avg={live.avg[id]} />}
       {live && <LiveBadge c={counts} />}
       {live && <StatsLine s={live.stats[id]} qc={qc} />}
       {data.inputs.map((p, i) => (

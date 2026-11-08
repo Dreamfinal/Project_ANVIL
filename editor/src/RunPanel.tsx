@@ -4,7 +4,9 @@ import { scoreText, secText, sizeText, tokText } from "./model";
 import type { FileRef } from "./types";
 
 type Props = {
-  run: RunStatus; portLabel: (key: string) => string; onCancel: () => void; onClose: () => void;
+  run: RunStatus; portLabel: (key: string) => string; boxLabel: (id: string) => string; onCancel: () => void; onClose: () => void;
+  /** phase 5 E: "หยุดรับงานใหม่" / "หยุดทันที" (nothing is lost) and "รันต่อจนของที่ค้างหมด" */
+  onStop: (how: "finish" | "now") => void; onResume: () => void;
   /** "ใช้ผลนี้เป็นตัวอย่าง": copy a result file into the example files of the box that made it;
    *  returns what happened, in words, or null when that box cannot take examples */
   useAsExample?: (box: string, item: FileRef) => Promise<string>;
@@ -15,12 +17,18 @@ type Props = {
 
 const STATE: Record<RunStatus["state"], string> = {
   running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
+  stopping: "กำลังหยุด", stopped: "หยุดแล้ว",
 };
+const kTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
+function Target({ name, v, max, text }: { name: string; v: number; max: number; text: string }) {
+  const p = Math.min(100, (v / max) * 100);
+  return <span className="target">{name} <span className={`bar sm${p >= 85 ? " hot" : ""}`}><div style={{ width: `${p}%` }} /></span> {text}</span>;
+}
 
 /** a requirement as people read it: py:PIL → แพ็กเกจ Python PIL */
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
-export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExample, canTakeExamples,
+export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, onStop, onResume, useAsExample, canTakeExamples,
   statsMode = "run", setStatsMode, flowRuns }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const [used, setUsed] = useState<Record<string, string>>({});
@@ -51,7 +59,14 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
   const total = Object.values(j).reduce((a, n) => a + (n ?? 0), 0);
   const done = j.DONE ?? 0;
   const bad = (j.FAILED ?? 0) + (j.DEAD ?? 0);
-  const pct = total ? Math.round(((done + bad + (j.CANCELLED ?? 0)) / total) * 100) : 0;
+  const ser = run.series;
+  const held = j.HELD ?? 0;
+  const pct = ser?.total ? Math.round((ser.finished / ser.total) * 100)
+    : total ? Math.round(((done + bad + (j.CANCELLED ?? 0)) / total) * 100) : 0;
+  const goes = run.state === "running" || run.state === "waiting";
+  const t = ser?.targets ?? {};
+  const mm = ser ? Math.floor(ser.minutes) : 0;
+  const ss = ser ? Math.floor((ser.minutes % 1) * 60) : 0;
   // golden triangle of the whole run: tokens of finished jobs, and what failed tries cost
   const all = Object.values(run.stats ?? {});
   const tokens = all.reduce((a, s) => a + (s.tokens?.sum ?? 0), 0);
@@ -62,9 +77,13 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
     <div className={`run-panel ${run.state}`}>
       <div className="run-line">
         <b>{STATE[run.state]}</b>
-        <span className="muted small">{run.run_id} · ใส่ของ {run.inputs} ซอง</span>
+        {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
+        <span className="muted small">{ser ? `พร้อมกัน ${ser.conc.toLocaleString()} ชุด${ser.rounds == null && ser.total == null ? " · วนไปเรื่อยๆ" : ""} · ชุดละ ${run.inputs} ซอง`
+          : `${run.run_id} · ใส่ของ ${run.inputs} ซอง`}</span>
         <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+        {ser && <span>ชุดเสร็จ <b>{ser.finished.toLocaleString()}</b>/{ser.total == null ? "∞" : ser.total.toLocaleString()}</span>}
         <span>งานเสร็จ {done}/{total}</span>
+        {held > 0 && <span className="lv-warning" title="ของที่ยังไม่ได้ทำตอนหยุด เก็บไว้ไม่หาย">เก็บไว้ {held}</span>}
         {(j.READY ?? 0) > 0 && <span className="muted">รอ {j.READY}</span>}
         {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
         {bad > 0 && <span className="lv-error">พัง {bad}</span>}
@@ -87,9 +106,24 @@ export default function RunPanel({ run, portLabel, onCancel, onClose, useAsExamp
         <button onClick={open} disabled={run.results === 0 && errors.length === 0 && done + bad === 0 &&
           !Object.values(run.boxes).some((b) => b.READ_FAILS)}>ดูผลลัพธ์</button>
         {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
-        {(run.state === "running" || run.state === "waiting") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
+        {run.state === "stopped" && held > 0 && <button onClick={onResume} title="ทำของที่เก็บไว้ให้จบ ไม่เริ่มชุดใหม่">รันต่อจนของที่ค้างหมด</button>}
+        {goes && <button onClick={() => onStop("finish")} title="ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือเก็บไว้ รันต่อได้">หยุดรับงานใหม่</button>}
+        {run.state === "stopping" && <button onClick={() => onStop("now")} title="ตัดงานที่ทำอยู่ด้วย เก็บไว้ทำใหม่ตอนรันต่อ">หยุดทันที</button>}
+        {(goes || run.state === "stopped") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
         <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
       </div>
+      {ser && (
+        <div className="run-line small targets">
+          {Object.keys(t).length ? <span className="muted">เป้าหยุด (อันไหนถึงก่อน)</span> : <span className="muted">ไม่ได้ตั้งเป้าหยุด · หยุดเมื่อครบทุกชุด</span>}
+          {t.results != null && <Target name="ชิ้นงาน" v={ser.results} max={t.results} text={`${ser.results.toLocaleString()}/${t.results.toLocaleString()}`} />}
+          {t.tokens != null && <Target name="token" v={ser.tokens} max={t.tokens} text={`${kTok(ser.tokens)}/${kTok(t.tokens)}`} />}
+          {t.minutes != null && <Target name="เวลา" v={ser.minutes} max={t.minutes} text={`${mm}:${String(ss).padStart(2, "0")}/${t.minutes}:00 นาที`} />}
+          {Object.keys(t).length > 0 && <span className="muted">ถึงแล้ว{ser.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</span>}
+          {run.range && <span className="muted">· รันเฉพาะ {boxLabel(run.range.from)} → {boxLabel(run.range.to)}
+            {run.range.out_of_range > 0 && ` (ไม่ทำ ${run.range.out_of_range} ซองที่ไหลออกนอกช่วง)`}</span>}
+          {run.workers && <span className="muted">· ใช้ {run.workers.length} เครื่องที่เลือก</span>}
+        </div>
+      )}
       {waitingFor.map((w) => (
         <div key={w.box} className="run-line waiting-for small">
           <span className="lv-warning">⏳ {w.label}</span>

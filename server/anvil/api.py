@@ -71,6 +71,10 @@ def _reaper(stop: threading.Event) -> None:
             tick(get_db())  # due timeouts and clocks
         except Exception as e:
             print(f"[anvil] gate timers: {e!r}", flush=True)
+        try:
+            q.tick_series(get_db())  # runs with a time target ("หยุดเมื่อเวลาผ่านไป n นาที")
+        except Exception as e:
+            print(f"[anvil] run targets: {e!r}", flush=True)
 
 
 @asynccontextmanager
@@ -96,10 +100,15 @@ async def _queue_error(_req: Request, e: q.QueueError):
 
 # ---------------------------------------------------------------- auth
 
-def require_admin(request: Request, x_admin_token: str | None = Header(default=None)) -> None:
+def is_local(request: Request) -> bool:
+    """A request from this machine itself (not through a tunnel, which adds forwarding headers)."""
     host = request.client.host if request.client else ""
     forwarded = any(h in request.headers for h in ("x-forwarded-for", "cf-connecting-ip", "forwarded"))
-    if host in ("127.0.0.1", "::1", "localhost") and not forwarded:
+    return host in ("127.0.0.1", "::1", "localhost") and not forwarded
+
+
+def require_admin(request: Request, x_admin_token: str | None = Header(default=None)) -> None:
+    if is_local(request):
         return
     if x_admin_token and secrets.compare_digest(x_admin_token, _secret("admin_token.txt", "ANVIL_ADMIN_TOKEN")):
         return
@@ -352,7 +361,48 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     if not vid:
         raise HTTPException(422, "ต้องระบุ version_id หรือ flow")
     return q.start_run(get_db(), vid, body.get("inputs") or [],
-                       max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"))
+                       max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"),
+                       series=body.get("series"), range_=body.get("range"), workers=body.get("workers"))
+
+
+@app.post("/api/runs/{run_id}/stop", dependencies=[Depends(require_admin)])
+def stop_run(run_id: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """"หยุดรับงานใหม่" (how=finish) or "หยุดทันที" (how=now): nothing is lost, "รันต่อ" carries on."""
+    return q.stop_run(get_db(), run_id, str(body.get("how") or "finish"))
+
+
+@app.post("/api/runs/{run_id}/resume", dependencies=[Depends(require_admin)])
+def resume_run(run_id: str) -> dict[str, Any]:
+    return q.resume_run(get_db(), run_id)
+
+
+# saved run settings ("แบบการรัน") per flow, phase 5 E
+@app.get("/api/flows/{name}/run-presets", dependencies=[Depends(require_admin)])
+def get_run_presets(name: str) -> list[dict[str, Any]]:
+    _path(name)
+    return [{"id": d["_id"], "name": d["name"], "settings": d["settings"]}
+            for d in get_db().run_presets.find({"flow": name}).sort("created_at", 1)]
+
+
+@app.post("/api/flows/{name}/run-presets", dependencies=[Depends(require_admin)])
+def add_run_preset(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    _path(name)
+    title = str(body.get("name") or "").strip()[:80]
+    settings = body.get("settings")
+    if not title or not isinstance(settings, dict) or len(json.dumps(settings)) > 20000:
+        raise HTTPException(422, "ต้องมีชื่อและค่าตั้งของแบบการรัน")
+    db = get_db()
+    if db.run_presets.count_documents({"flow": name}) >= 50:
+        raise HTTPException(422, "บันทึกแบบการรันได้ไม่เกิน 50 แบบต่อผัง")
+    pid = q.new_id("rp")
+    db.run_presets.insert_one({"_id": pid, "flow": name, "name": title, "settings": settings, "created_at": q.now()})
+    return {"id": pid, "name": title, "settings": settings}
+
+
+@app.delete("/api/flows/{name}/run-presets/{pid}", dependencies=[Depends(require_admin)])
+def delete_run_preset(name: str, pid: str) -> dict[str, Any]:
+    get_db().run_presets.delete_one({"_id": pid, "flow": name})
+    return {"deleted": pid}
 
 
 @app.get("/api/runs", dependencies=[Depends(require_admin)])
@@ -425,6 +475,27 @@ def list_workers() -> dict[str, Any]:
     return {"workers": q.list_workers(get_db()), "local": _local_worker_state()}
 
 
+@app.post("/api/workers/{wid}/{action}", dependencies=[Depends(require_admin)])
+def manage_worker(wid: str, action: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """Machines tab (phase 5 C4): approve / reject a waiting machine, pause / unpause, revoke."""
+    db = get_db()
+    if action == "approve":
+        return q.approve_worker(db, wid)
+    if action == "reject":
+        return q.reject_worker(db, wid)
+    if action == "pause":
+        return q.pause_worker(db, wid, bool(body.get("paused", True)))
+    if action == "revoke":
+        return q.revoke_worker(db, wid)
+    raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
+
+
+@app.get("/api/join-token", dependencies=[Depends(require_admin)])
+def join_token() -> dict[str, Any]:
+    """The code helper machines type to join, shown on the machines tab (only to this machine / the admin)."""
+    return {"join_token": _secret("join_token.txt", "ANVIL_JOIN_TOKEN")}
+
+
 # ---------------------------------------------------------------- a helper worker on this machine
 # The canvas can start one worker next to the server so a single PC can run flows without a terminal.
 
@@ -435,7 +506,12 @@ _local_lock = threading.Lock()
 def _local_worker_state() -> dict[str, Any]:
     p = _local["proc"]
     running = bool(p and p.poll() is None)
-    return {"running": running, "slots": _local["slots"] if running else 0, "pid": p.pid if running else None}
+    return {"running": running, "slots": _local["slots"] if running else 0, "pid": p.pid if running else None,
+            "name": _local_name()}
+
+
+def _local_name() -> str:
+    return f"{os.environ.get('COMPUTERNAME', 'server')}-local"
 
 
 @app.post("/api/local-worker", dependencies=[Depends(require_admin)])
@@ -457,7 +533,7 @@ def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         if action == "start":
             slots = max(1, min(int(body.get("slots") or 2), 32))
             port = os.environ.get("ANVIL_PORT", "8790")
-            name = f"{os.environ.get('COMPUTERNAME', 'server')}-local"
+            name = _local_name()
             log = open(DATA_DIR / "local-worker.log", "ab")
             proc = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve().parents[1] / "run_worker.py"),
@@ -604,11 +680,15 @@ def get_blob(digest: str):
 # ---------------------------------------------------------------- workers
 
 @app.post("/api/workers/register")
-def register_worker(body: dict[str, Any] = Body(...), x_join_token: str | None = Header(default=None)) -> dict[str, Any]:
+def register_worker(request: Request, body: dict[str, Any] = Body(...),
+                    x_join_token: str | None = Header(default=None)) -> dict[str, Any]:
     if not x_join_token or not secrets.compare_digest(x_join_token, _secret("join_token.txt", "ANVIL_JOIN_TOKEN")):
         raise HTTPException(403, "รหัสเข้าร่วม (join token) ไม่ถูกต้อง")
     tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]
-    return q.register_worker(get_db(), str(body.get("name") or "worker"), tags, int(body.get("slots") or 1))
+    # a machine from elsewhere waits for the owner to approve it; this machine itself is trusted
+    local = is_local(request)
+    return q.register_worker(get_db(), str(body.get("name") or "worker"), tags, int(body.get("slots") or 1),
+                             approved=local, local=local)
 
 
 @app.post("/api/worker/claim")

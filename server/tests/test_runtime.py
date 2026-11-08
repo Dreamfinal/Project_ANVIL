@@ -1151,6 +1151,166 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ApiError):
             self.admin.json("POST", "/api/read-test", {"box": box("p", executor={"type": "python"})})
 
+    # ---------------------------------------------------------------- phase 5: run settings, live picture, machines
+    def wait_state(self, run_id, states, timeout=90):
+        return self.wait(run_id, timeout=timeout, states=states)
+
+    def test_p1_sets_and_rounds(self):
+        t = "p1"
+        f = flow([box("A", requires=[t]), box("B", requires=[t], executor={"type": "passthrough", "delay": 0.2})],
+                 [edge("A", "out", "B", "in")])
+        self.workers(2, [t], slots=2)
+        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": 1}}, {"box": "A", "port": "in", "data": {"n": 2}}],
+                         series={"conc": 3, "rounds": 2})
+        st = self.wait(run)
+        self.assertEqual(st["state"], "finished")
+        self.assertEqual((st["series"]["launched"], st["series"]["finished"], st["series"]["total"]), (6, 6, 6))
+        self.assertEqual(st["results"], 12, "6 sets × 2 packets")
+        traces = {p["trace"].split("_")[1] for p in self.db.packets.find({"run_id": run, "sink": True})}
+        self.assertEqual(traces, {f"s{k}" for k in range(1, 7)}, "every set has its own number")
+        # never more than 3 sets at the same time: set k+3 starts only after one of the first ones finished
+        first_done = min(d["at"] for d in self.db.series_done.find({"run_id": run}))
+        late = self.db.packets.find_one({"run_id": run, "set": 4, "origin": None})
+        self.assertGreaterEqual(late["created_at"], first_done)
+
+    def test_p2_range_from_box_to_box(self):
+        t = "p2"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), box("C", requires=[t]), box("D", requires=[t])],
+                 [edge("A", "out", "B", "in"), edge("B", "out", "C", "in"), edge("A", "out", "D", "in")])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": 1}}], series={"conc": 1, "rounds": 1},
+                         range={"from": "A", "to": "B"})
+        st = self.wait(run)
+        self.assertEqual(st["jobs"], {"DONE": 2}, "C and D are outside the range")
+        self.assertEqual(st["range"]["out_of_range"], 1, "the piece flowing to D was not worked on")
+        self.assertEqual([r["port"] for r in self.admin.json("GET", f"/api/runs/{run}/results")], ["B:out"],
+                         "what leaves the last box of the range is the result")
+        with self.assertRaises(ApiError) as e:
+            self.start(f, [{"box": "A", "port": "in", "data": {}}], range={"from": "D", "to": "C"})
+        self.assertEqual(e.exception.code, "RANGE_NOT_CONNECTED")
+        with self.assertRaises(ApiError) as e:
+            self.start(f, [{"box": "A", "port": "in", "data": {}}], range={"from": "B", "to": "C"})
+        self.assertEqual(e.exception.code, "RANGE_INPUT")
+
+    def test_p3_target_reached_finish_then_resume(self):
+        t = "p3"
+        f = flow([box("A", requires=[t], executor={"type": "passthrough", "delay": 0.3}),
+                  box("B", requires=[t], executor={"type": "passthrough", "delay": 0.3})], [edge("A", "out", "B", "in")])
+        with self.assertRaises(ApiError) as e:
+            self.start(f, [{"box": "A", "port": "in", "data": {}}], series={"conc": 2, "forever": True})
+        self.assertEqual(e.exception.code, "SERIES_NEVER_STOPS")
+        self.workers(1, [t], slots=2)
+        run = self.start(f, [{"box": "A", "port": "in", "data": {}}],
+                         series={"conc": 2, "forever": True, "targets": {"results": 3}, "how": "finish"})
+        st = self.wait_state(run, ("stopped",))
+        self.assertIn("ได้ชิ้นงานครบ 3 ชิ้น", st["stop"]["why"])
+        self.assertGreaterEqual(st["results"], 3)
+        self.assertNotIn("CLAIMED", st["jobs"])
+        launched = st["series"]["launched"]
+        held = st["jobs"].get("HELD", 0)
+        r = self.admin.json("POST", f"/api/runs/{run}/resume")
+        self.assertEqual(r["resumed_jobs"], held)
+        st = self.wait(run)
+        self.assertEqual(st["state"], "finished")
+        self.assertEqual(st["series"]["launched"], launched, "รันต่อ only finishes what was left, starts no new set")
+        self.assertEqual(st["series"]["finished"], launched)
+
+    def test_p4_stop_now_takes_back_running_jobs(self):
+        t = "p4"
+        f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 4})], [])
+        self.workers(1, [t], slots=2)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 2, "rounds": 1}, lease_seconds=3)
+        deadline = time.time() + 30
+        while self.db.jobs.count_documents({"run_id": run, "status": "CLAIMED"}) < 2 and time.time() < deadline:
+            time.sleep(0.1)
+        self.admin.json("POST", f"/api/runs/{run}/stop", {"how": "now"})
+        st = self.admin.json("GET", f"/api/runs/{run}")
+        self.assertEqual(st["state"], "stopped")
+        self.assertEqual(st["jobs"], {"HELD": 2})
+        time.sleep(2)  # the worker hears its lease is gone on the next heartbeat and drops the work
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["jobs"], {"HELD": 2}, "a late result is refused")
+        self.admin.json("POST", f"/api/runs/{run}/resume")
+        st = self.wait(run, timeout=60)
+        self.assertEqual((st["state"], st["results"]), ("finished", 2))
+
+    def test_p5_time_target_and_tokens_counted(self):
+        t = "p5"
+        f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 0.2})], [])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 1, "forever": True, "targets": {"minutes": 1}})
+        self.db.runs.update_one({"_id": run}, {"$set": {"series.until": self.db.runs.find_one({"_id": run})["created_at"]}})
+        st = self.wait_state(run, ("stopped",), timeout=30)
+        self.assertIn("ครบเวลา 1 นาที", st["stop"]["why"])
+
+    def test_p6_run_only_on_chosen_machines(self):
+        t = "p6"
+        f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 0.1})], [])
+        self.workers(2, [t], slots=2)
+        deadline = time.time() + 20
+        while self.db.workers.count_documents({"name": {"$regex": "^test_p6"}}) < 2 and time.time() < deadline:
+            time.sleep(0.1)
+        chosen = self.db.workers.find_one({"name": {"$regex": "^test_p6.*-1$"}})["_id"]
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(8)],
+                         series={"conc": 1, "rounds": 1}, workers=[chosen])
+        self.wait(run)
+        self.assertEqual({j["lease"]["worker"] for j in self.db.jobs.find({"run_id": run})}, {chosen})
+
+    def test_p7_live_picture_who_works_on_what(self):
+        t = "p7"
+        f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 2.5})], [])
+        self.workers(1, [t], slots=2)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        deadline = time.time() + 30
+        live = {}
+        while time.time() < deadline:
+            live = self.admin.json("GET", f"/api/runs/{run}")["live"]
+            if len(live["claimed"].get("S", [])) == 2:
+                break
+            time.sleep(0.2)
+        self.assertEqual(len(live["claimed"]["S"]), 2, "two sessions on box S")
+        w = live["claimed"]["S"][0]["w"]
+        self.assertEqual(live["workers"][w], "test_p7_live_picture-0")
+        st = self.wait(run)
+        self.assertEqual({r["box"] for r in st["live"]["recent"]}, {"S"}, "jobs that just finished, for the dots on the pipes")
+
+    def test_p8_new_machine_waits_for_approval_pause_revoke(self):
+        t = "p8"
+        far = {"X-Join-Token": JOIN, "X-Forwarded-For": "203.0.113.9"}  # as if it came through the tunnel
+        reg = Client(self.url).json("POST", "/api/workers/register", {"name": "บ้านน้า", "tags": [t]}, headers=far)
+        self.assertFalse(reg["approved"])
+        w = Client(self.url, reg["key"])
+        with self.assertRaises(ApiError) as e:
+            w.json("POST", "/api/worker/claim", {"tags": [t]})
+        self.assertEqual(e.exception.code, "WORKER_PENDING")
+        row = next(x for x in self.admin.json("GET", "/api/workers")["workers"] if x["worker_id"] == reg["worker_id"])
+        self.assertEqual((row["approved"], row["online"]), (False, True), "the owner sees it waiting")
+        self.admin.json("POST", f"/api/workers/{reg['worker_id']}/approve")
+        f = flow([box("S", requires=[t])], [])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        self.admin.json("POST", f"/api/workers/{reg['worker_id']}/pause", {"paused": True})
+        self.assertIsNone(w.json("POST", "/api/worker/claim", {"tags": [t]})["job"], "a paused machine takes nothing new")
+        self.admin.json("POST", f"/api/workers/{reg['worker_id']}/pause", {"paused": False})
+        job = w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]
+        self.assertIsNotNone(job)
+        r = self.admin.json("POST", f"/api/workers/{reg['worker_id']}/revoke")
+        self.assertEqual(r["returned_jobs"], 1)
+        self.assertEqual(self.db.jobs.find_one({"_id": job["job_id"]})["status"], "READY", "its job went back to the queue")
+        with self.assertRaises(ApiError) as e:
+            w.json("POST", "/api/worker/claim", {"tags": [t]})
+        self.assertEqual(e.exception.code, "WORKER_REVOKED")
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+        reg2 = Client(self.url).json("POST", "/api/workers/register", {"name": "แปลกหน้า", "tags": [t]}, headers=far)
+        self.admin.json("POST", f"/api/workers/{reg2['worker_id']}/reject")
+        with self.assertRaises(ApiError) as e:
+            Client(self.url, reg2["key"]).json("POST", "/api/worker/claim", {"tags": [t]})
+        self.assertEqual(e.exception.code, "WORKER_UNKNOWN")
+
+    def test_p9_run_presets_saved_per_flow(self):
+        p = self.admin.json("POST", "/api/flows/t/run-presets", {"name": "ผลิตจริง", "settings": {"conc": 10, "rounds": 3}})
+        self.assertEqual([x["name"] for x in self.admin.json("GET", "/api/flows/t/run-presets")], ["ผลิตจริง"])
+        self.admin.json("DELETE", f"/api/flows/t/run-presets/{p['id']}")
+        self.assertEqual(self.admin.json("GET", "/api/flows/t/run-presets"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

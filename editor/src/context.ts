@@ -1,10 +1,15 @@
 import { createContext } from "react";
 import type { BoxStats, Counts } from "./api";
+import type { Crew } from "./machines";
 
 export type GateLive = { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean };
-/** stats: time · tokens · score per box, of the run being watched or of every run of the flow */
+/** stats: time · tokens · score per box, of the run being watched or of every run of the flow ·
+ *  crew: which machines work on each box / group right now (phase 5 D) · colors / names: per machine id ·
+ *  avg: average seconds of a job per box (to fill the session bars) · pulses: dots running along each drawn pipe */
 export type LiveView = { running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive>;
-  stats: Record<string, BoxStats> } | null;
+  stats: Record<string, BoxStats>; crew: Record<string, Crew>; colors: Record<string, string>; names: Record<string, string>;
+  avg: Record<string, number>; pulses: Record<string, Pulse[]> } | null;
+export type Pulse = { key: string; color: string };
 
 export type EditorApi = {
   toggleCollapse: (groupId: string) => void;

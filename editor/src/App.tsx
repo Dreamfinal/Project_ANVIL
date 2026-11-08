@@ -10,10 +10,14 @@ import GateNode from "./GateNode";
 import GroupNode from "./GroupNode";
 import Inspector from "./Inspector";
 import Palette from "./Palette";
-import RunDialog, { type PortInput } from "./RunDialog";
+import RunDialog, { toSettings, type PortInput } from "./RunDialog";
 import RunPanel from "./RunPanel";
-import { api, type BoxStats, type RunInput, type RunStatus, type WorkersState } from "./api";
-import { EditorContext, sumCounts, type LiveView } from "./context";
+import FlowEdge from "./FlowEdge";
+import MachinesPane from "./MachinesPane";
+import Menu from "./Menu";
+import { colorMap, colorOf, crewOf, type Crew } from "./machines";
+import { api, type BoxStats, type RunInput, type RunPreset, type RunSettings, type RunStatus, type SavedRun, type WorkersState } from "./api";
+import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
@@ -26,6 +30,8 @@ import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgent } from "./api";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
+// every pipe: the usual bezier, plus dots running along it while a run is watched (phase 5 D)
+const edgeTypes = { default: FlowEdge };
 const LOCAL_KEY = "anvil.draft.v1";
 const RUN_KEY = "anvil.run.v1";
 
@@ -82,6 +88,12 @@ function Editor() {
       return next;
     });
   };
+  // phase 5: the right panel's tab, the issues bar folded to one line while a run goes, the "? อ่านภาพตอนรัน" card
+  const [sideTab, setSideTab] = useState<"set" | "mac">("set");
+  const [issuesOpen, setIssuesOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const legendSeen = useRef<boolean>((() => { try { return !!localStorage.getItem("anvil.legend.v1"); } catch { return false; } })());
+  useEffect(() => { if (legendOpen) try { localStorage.setItem("anvil.legend.v1", "1"); } catch { /* ignore */ } }, [legendOpen]);
   const [valves, setValves] = useState<Record<string, boolean>>({});
   const [schedule, setScheduleState] = useState<{ active: boolean; next: Record<string, string> } | null>(null);
   const lastProblem = useRef<string | null>(null);
@@ -174,17 +186,52 @@ function Editor() {
     });
   }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved]);
 
+  // the machines' colours (phase 5 D), by the order they joined
+  const colors = useMemo(() => colorMap(workers?.workers), [workers]);
+
+  // pieces that just left a box run along its pipes as dots in the colour of the machine that made them
+  const [pulses, setPulses] = useState<Record<string, Pulse[]>>({});
+  const seenDone = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const recent = run?.live?.recent;
+    if (!recent?.length) return;
+    const add: Record<string, Pulse[]> = {};
+    for (const r of recent) {
+      if (seenDone.current.has(r.id)) continue;
+      seenDone.current.add(r.id);
+      if (r.ago > 1.5) continue; // opened the page in the middle of a run: older ones are not drawn
+      for (const e of edges) if (e.source === r.box) (add[e.id] ??= []).push({ key: `${r.id}:${e.id}`, color: colorOf(colors, r.w) });
+    }
+    if (seenDone.current.size > 5000) seenDone.current = new Set([...seenDone.current].slice(-2000));
+    const keys = new Set(Object.values(add).flat().map((p) => p.key));
+    if (!keys.size) return;
+    setPulses((p) => { const n = { ...p }; for (const [k, v] of Object.entries(add)) n[k] = [...(n[k] ?? []), ...v]; return n; });
+    window.setTimeout(() => setPulses((p) => {
+      const n: Record<string, Pulse[]> = {};
+      for (const [k, v] of Object.entries(p)) { const keep = v.filter((x) => !keys.has(x.key)); if (keep.length) n[k] = keep; }
+      return n;
+    }), 1000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run]);
+
   // live numbers from the run being watched; a group shows the sum of every box inside it
   const live: LiveView = useMemo(() => {
     if (!run) return null;
     const boxes: Record<string, NonNullable<LiveView>["boxes"][string]> = {};
     for (const [bid, c] of Object.entries(run.boxes)) { const { label: _l, ...counts } = c; boxes[bid] = counts; }
+    const crew: Record<string, Crew> = {};
+    for (const n of nodes) if (n.type === "box") crew[n.id] = crewOf(run.live, [n.id]);
     for (const g of nodes) if (g.type === "group") {
-      boxes[g.id] = sumCounts([...descendants(g.id, nodes)].map((id) => boxes[id]).filter(Boolean));
+      const inside = [...descendants(g.id, nodes)];
+      boxes[g.id] = sumCounts(inside.map((id) => boxes[id]).filter(Boolean));
+      crew[g.id] = crewOf(run.live, inside);
     }
     const stats = statsMode === "all" ? flowStats?.stats ?? {} : run.stats ?? {};
-    return { running: run.state === "running", boxes, gates: run.gates ?? {}, stats };
-  }, [run, nodes, statsMode, flowStats]);
+    const avg: Record<string, number> = {};
+    for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
+    return { running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
+      crew, colors, names: run.live?.workers ?? {}, avg, pulses };
+  }, [run, nodes, statsMode, flowStats, colors, pulses]);
 
   const displayEdges = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -230,13 +277,24 @@ function Editor() {
   }, [flow, name]);
 
   // ---------- runs ----------
+  const refreshWorkers = useCallback(async () => { try { setWorkers(await api.workers()); } catch { /* server offline */ } }, []);
   useEffect(() => {
-    let alive = true;
-    const tick = async () => { try { const w = await api.workers(); if (alive) setWorkers(w); } catch { /* server offline */ } };
-    tick();
-    const t = window.setInterval(tick, 3000);
-    return () => { alive = false; window.clearInterval(t); };
-  }, []);
+    refreshWorkers();
+    const t = window.setInterval(refreshWorkers, 3000);
+    return () => window.clearInterval(t);
+  }, [refreshWorkers]);
+
+  // saved run settings ("แบบการรัน") of this flow, phase 5 E
+  const [presets, setPresets] = useState<RunPreset[]>([]);
+  const loadPresets = useCallback(async () => { try { setPresets(await api.runPresets(name)); } catch { setPresets([]); } }, [name]);
+  useEffect(() => { loadPresets(); }, [loadPresets]);
+  const savePreset = async (title: string, s: SavedRun) => {
+    try { await api.addRunPreset(name, title, s); await loadPresets(); say(`บันทึกแบบการรัน "${title}" แล้ว · อยู่ในเมนู ▾ ข้างปุ่มรันด้วย`); }
+    catch (e) { say(`บันทึกไม่ได้: ${(e as Error).message}`); }
+  };
+  const deletePreset = async (id: string) => {
+    try { await api.deleteRunPreset(name, id); await loadPresets(); say("ลบแบบการรันแล้ว"); } catch (e) { say(`ลบไม่ได้: ${(e as Error).message}`); }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -260,8 +318,8 @@ function Editor() {
         const st = await api.runStatus(runId);
         if (!alive) return;
         setRun(st);
-        if (st.state === "running") timer = window.setTimeout(tick, 1000);
-        else if (st.state === "waiting") timer = window.setTimeout(tick, 2000);
+        if (st.state === "running" || st.state === "stopping") timer = window.setTimeout(tick, 1000);
+        else if (st.state === "waiting" || st.state === "stopped") timer = window.setTimeout(tick, 2000);
       } catch {
         if (alive) timer = window.setTimeout(tick, 3000);
       }
@@ -280,7 +338,7 @@ function Editor() {
   }, [statsMode, run?.name, doneJobs, run?.state]);
 
   const startLocalWorker = async () => {
-    try { await api.localWorker("start", 2); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว (2 ช่องงาน)"); }
+    try { await api.localWorker("start", 2); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว (2 ช่องงาน) · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
     catch (e) { say(`เปิด Worker ไม่ได้: ${(e as Error).message}`); }
   };
   const stopLocalWorker = async () => {
@@ -288,13 +346,16 @@ function Editor() {
     catch (e) { say(`ปิด Worker ไม่ได้: ${(e as Error).message}`); }
   };
 
-  const openRun = () => {
-    if (server !== "online") { say("ต่อ Server ไม่ได้ เปิด Server ก่อน"); return; }
-    if (!result?.ok) { say("ผังยังมีจุดผิด แก้ตามแถบตรวจผังด้านล่างก่อนรัน"); return; }
-    setRunOpen(true);
+  const runActive = run && ["running", "waiting", "stopping"].includes(run.state);
+  const canRun = () => {
+    if (server !== "online") { say("ต่อ Server ไม่ได้ เปิด Server ก่อน"); return false; }
+    if (!result?.ok) { say("ผังยังมีจุดผิด แก้ตามแถบตรวจผังด้านล่างก่อนรัน"); return false; }
+    if (runActive) { say("รอบที่ดูอยู่ยังรันอยู่ กดหยุดหรือรอให้จบก่อน (หรือกดปิดแถบรอบรันเพื่อเลิกดู)"); return false; }
+    return true;
   };
+  const openRun = () => { if (canRun()) setRunOpen(true); };
 
-  const startRun = async (ports: PortInput[]) => {
+  const startRun = async (ports: PortInput[], settings: RunSettings) => {
     setRunBusy(true);
     try {
       await api.save(name, flow);
@@ -305,24 +366,53 @@ function Editor() {
         for (const f of p.files) inputs.push({ box: p.box, port: p.port, items: [await api.upload(f)], data: null });
         for (let i = 0; i < p.count; i++) inputs.push({ box: p.box, port: p.port, data: { n: i } });
       }
-      const r = await api.startRun(v.version_id, inputs);
+      const r = await api.startRun(v.version_id, inputs, settings);
+      seenDone.current = new Set();
       writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
-      say(`เริ่มรันแล้ว ${r.inputs} ซอง`);
+      setIssuesOpen(false);
+      say(r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด` : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`);
+      if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
     } catch (e) {
       say(`เริ่มรันไม่ได้: ${(e as Error).message}`);
     } finally {
       setRunBusy(false);
     }
   };
+  // ▾ next to ▶ รัน: run right away with a saved setting, its test packets into the first box
+  const quickRun = (p: RunPreset) => {
+    if (!canRun()) return;
+    const first = p.settings.from && p.settings.to ? [p.settings.from] : result?.entries ?? [];
+    const ports: PortInput[] = first.flatMap((bid) => {
+      const n = nodes.find((m) => m.id === bid);
+      return n && n.type === "box" && n.data.inputs[0] ? [{ box: bid, port: n.data.inputs[0].id, lines: "", files: [], count: p.settings.perSet || 1 }] : [];
+    }).slice(0, 1);
+    if (!ports.length) { say("ผังนี้ไม่มีกล่องเริ่มต้น"); return; }
+    say(`รันด้วย "${p.name}"`);
+    startRun(ports, toSettings(p.settings));
+  };
 
   const cancelRun = async () => {
-    if (!runId || !window.confirm("ยกเลิกรอบนี้? งานที่กำลังทำจะทำต่อจนจบ แต่ไม่เริ่มงานใหม่")) return;
+    if (!runId || !window.confirm("ยกเลิกรอบนี้? ของที่ยังไม่ได้ทำจะถูกทิ้ง (ถ้าอยากเก็บไว้รันต่อทีหลัง ใช้ \"หยุดรับงานใหม่\" แทน)")) return;
     try { const r = await api.cancelRun(runId); say(`ยกเลิกแล้ว ตัดงานที่รออยู่ ${r.cancelled_jobs} งาน`); }
     catch (e) { say(`ยกเลิกไม่ได้: ${(e as Error).message}`); }
   };
-  const closeRun = () => { writeRunId(null); setRunId(null); };
+  const stopRun = async (how: "finish" | "now") => {
+    if (!runId) return;
+    try {
+      const r = await api.stopRun(runId, how);
+      say(how === "now" ? `หยุดทันทีแล้ว · เก็บงานไว้ ${r.held + r.taken_back} งาน กดรันต่อได้` : `หยุดรับงานใหม่แล้ว · งานที่ทำอยู่ทำต่อจนจบ เก็บไว้ ${r.held} งาน`);
+    } catch (e) { say(`หยุดไม่ได้: ${(e as Error).message}`); }
+  };
+  const resumeRun = async () => {
+    if (!runId) return;
+    try { const r = await api.resumeRun(runId); say(`รันต่อแล้ว ${r.resumed_jobs} งาน`); setRun((x) => (x ? { ...x, state: "running" } : x)); }
+    catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
+  };
+  const closeRun = () => { writeRunId(null); setRunId(null); setIssuesOpen(true); setPulses({}); };
 
-  const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online);
+  const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online && w.approved);
+  const pendingWorkers = (workers?.workers ?? []).filter((w) => !w.approved);
+  const onlineSlots = onlineWorkers.filter((w) => !w.paused).reduce((a, w) => a + w.slots, 0);
 
   // ---------- gates ----------
   const valveOpen = useCallback((gid: string) => {
@@ -402,6 +492,14 @@ function Editor() {
 
   const selectedNode = sel.nodes.length === 1 && sel.edges.length === 0 ? nodes.find((n) => n.id === sel.nodes[0]) ?? null : null;
   const selectedEdge = sel.edges.length === 1 && sel.nodes.length === 0 ? edges.find((e) => e.id === sel.edges[0]) ?? null : null;
+  // phase 5: who works on the selected box / group now, and what a machine needs to take it
+  const selectedCrew = live && selectedNode && selectedNode.type !== "gate" ? live.crew[selectedNode.id] : undefined;
+  const machinesFocus = selectedNode && selectedNode.type !== "gate" ? {
+    label: selectedNode.data.label,
+    needs: selectedNode.type === "box" ? [...new Set([...(selectedNode.data.requires ?? []),
+      ...(["agent", "agent-python"].includes(selectedNode.data.executor.type) ? [selectedNode.data.executor.provider ?? "codex"] : [])])] : [],
+    crew: selectedCrew,
+  } : null;
 
   const isValidConnection = useCallback((c: Connection | AnvilEdge) => {
     const p = connectionProblem(c, nodes, edges);
@@ -632,23 +730,36 @@ function Editor() {
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <div className="sep" />
-          <button onClick={newFlow}>ใหม่</button>
-          <button onClick={openList}>เปิด</button>
+          {/* phase 5: the file buttons in one menu; บันทึก stays outside because it is used all the time */}
+          <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={[
+            { label: "ใหม่", onClick: newFlow },
+            { label: "เปิด…", onClick: openList },
+            "sep",
+            { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
+            { label: "ส่งออก JSON", onClick: exportJson },
+          ]} />
           <button className="primary" onClick={save}>บันทึก</button>
-          <button onClick={exportJson}>ส่งออก JSON</button>
-          <button onClick={() => fileInput.current?.click()}>นำเข้า JSON</button>
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
-          <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
-          <div className="grow" />
-          <span className={`workers-chip ${onlineWorkers.length ? "ok" : "none"}`}
-            title={onlineWorkers.map((w) => `${w.name}: ทำอยู่ ${w.busy}/${w.slots}`).join("\n") || "ยังไม่มี Worker ออนไลน์"}>
-            {onlineWorkers.length ? `Worker ${onlineWorkers.length} เครื่อง` : "ไม่มี Worker"}
+          <span className="split">
+            <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
+            <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
+              { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
+              ...presets.map((p) => ({ label: `▶ ${p.name}`, onClick: () => quickRun(p) })),
+              "sep",
+              { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: openRun },
+            ]} />
           </span>
-          {workers && (workers.local.running
-            ? <button className="link small" onClick={stopLocalWorker}>ปิด Worker เครื่องนี้</button>
-            : <button className="link small" onClick={startLocalWorker}>เปิด Worker เครื่องนี้</button>)}
-          <span className={`server ${server}`}>{server === "online" ? "Server ออนไลน์" : server === "offline" ? "Server ออฟไลน์" : "กำลังเชื่อม…"}</span>
+          <div className="grow" />
+          {/* phase 5: one status button instead of the Worker chip, the local-worker link and the Server chip */}
+          <button className={`status-btn ${server !== "online" ? "bad" : onlineWorkers.length ? "" : "warn"}`}
+            onClick={() => { setPanels({ right: true }); setSideTab("mac"); }}
+            title={onlineWorkers.map((w) => `${w.name}: ทำอยู่ ${w.busy}/${w.slots}`).join("\n") || "ยังไม่มีเครื่องออนไลน์"}>
+            <span className={`sv ${server}`}>{server === "online" ? "Server" : server === "offline" ? "Server ต่อไม่ได้" : "กำลังเชื่อม…"}</span>
+            <span className="bar-sep" />
+            {onlineWorkers.length ? `🖥 ${onlineWorkers.length} เครื่อง · ${onlineSlots} ช่องงาน` : "ยังไม่มีเครื่องรับงาน"}
+            {pendingWorkers.length > 0 && <span className="pend-dot">{pendingWorkers.length} รออนุมัติ</span>}
+          </button>
         </header>
 
         <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 52}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
@@ -661,6 +772,7 @@ function Editor() {
               nodes={displayNodes}
               edges={displayEdges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
@@ -682,6 +794,19 @@ function Editor() {
               <Controls />
             </ReactFlow>
             {toast && <div className="toast">{toast}</div>}
+            <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>
+            {legendOpen && (
+              <div className="legend" onClick={() => setLegendOpen(false)}>
+                <div className="lg-row"><b>อ่านภาพตอนรัน</b><span className="grow" /><button className="link small">ปิด</button></div>
+                <div className="lg-row"><span className="crew inline"><span className="dots"><i style={{ background: "#168a7a" }} /><i style={{ background: "#3557c4" }} /></span><b>2</b><span className="s">⚡<b>3</b></span></span>
+                  ป้ายบนกล่อง: กี่เครื่อง (จุดสี = เครื่องไหน) และกี่ session ที่ทำพร้อมกันอยู่</div>
+                <div className="lg-row"><span className="slot" style={{ ["--c" as string]: "#3557c4" }}><span className="f" style={{ width: "55%" }} /></span>
+                  ① กำลังทำ: 1 แถบ = 1 session สีของเครื่องที่ทำ แถบเต็มเมื่อใกล้เวลาเฉลี่ยของกล่อง</div>
+                <div className="lg-row"><span className="slot done" /> ② ทำเสร็จ: ขึ้น ✓ เขียว</div>
+                <div className="lg-row"><span className="lg-dot" /> ③ ไหลไปกล่องถัดไป: จุดวิ่งตามท่อ สีเดียวกับเครื่องที่ทำ</div>
+                <div className="lg-row muted">สีของแต่ละเครื่องดูได้ในแท็บ "เครื่อง" ทางขวา</div>
+              </div>
+            )}
             {agentDrag?.moved && (
               <div className={`drag-ghost agent-ghost${agentDrag.over ? " ok" : ""}`} style={{ left: agentDrag.x + 12, top: agentDrag.y + 8 }}>
                 {agentDrag.label}{agentDrag.over ? " · ปล่อยเพื่อแปะ" : agentDrag.fromBox ? " · ปล่อยนอกกล่อง = คืนเข้าคลัง" : " · ปล่อยบนกล่องงาน"}
@@ -691,42 +816,61 @@ function Editor() {
           </div>
           {rightOpen ? (
             <aside className="side">
-              <div className="panel-head side-head">
+              <div className="panel-head side-head side-tabs">
                 <button className="icon-btn panel-toggle" onClick={() => setPanels({ right: false })}
-                  title="หุบแผงตั้งค่า" aria-label="หุบแผงตั้งค่า">»</button>
-                <span className="palette-title">ตั้งค่า</span>
+                  title="หุบแผงขวา" aria-label="หุบแผงขวา">»</button>
+                <button className={`tab${sideTab === "set" ? " on" : ""}`} onClick={() => setSideTab("set")}>ตั้งค่า</button>
+                <button className={`tab${sideTab === "mac" ? " on" : ""}`} onClick={() => setSideTab("mac")}>
+                  เครื่อง{pendingWorkers.length > 0 && <span className="tdot" title="เครื่องรออนุมัติ">{pendingWorkers.length}</span>}</button>
               </div>
-              <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
-                gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
-                onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
-                onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
-                onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
-                onExecutor={onExecutor} panelLock={panelLock} library={library} />
+              {sideTab === "set" ? <>
+                {selectedCrew && (
+                  <div className="runnow">ตอนรัน: {selectedCrew.sessions.length
+                    ? <><b>{selectedCrew.machines.length}</b> เครื่อง ทำพร้อมกัน <b>{selectedCrew.sessions.length}</b> session</> : "ไม่มีเครื่องทำกล่องนี้อยู่"}
+                    {" · "}<button className="link small" onClick={() => setSideTab("mac")}>ดูในแท็บเครื่อง</button></div>
+                )}
+                <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
+                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
+                  onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
+                  onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
+                  onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
+                  onExecutor={onExecutor} panelLock={panelLock} library={library} />
+              </> : (
+                <MachinesPane workers={workers} server={server === "unknown" ? "checking" : server} live={run?.live} colors={colors}
+                  boxLabel={label} focus={machinesFocus} say={say} onChanged={refreshWorkers}
+                  onLocal={(a) => (a === "start" ? startLocalWorker() : stopLocalWorker())} />
+              )}
             </aside>
           ) : (
-            <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงตั้งค่า">
+            <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงขวา">
               <span className="strip-arrow">«</span>
-              <span className="strip-text">ตั้งค่า{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
+              <span className="strip-text">ตั้งค่า · เครื่อง{pendingWorkers.length ? ` · ${pendingWorkers.length} รออนุมัติ` : ""}{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
             </button>
           )}
         </div>
 
-        {run && <RunPanel run={run} portLabel={portLabel} onCancel={cancelRun} onClose={closeRun}
+        {run && <RunPanel run={run} portLabel={portLabel} boxLabel={label} onCancel={cancelRun} onClose={closeRun}
+          onStop={stopRun} onResume={resumeRun}
           useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)}
           statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
 
         {runOpen && result && (
-          <RunDialog entries={result.entries} nodes={nodes} workers={workers} busy={runBusy}
+          <RunDialog entries={result.entries} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+            presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} />
         )}
 
-        <footer className="issues">
+        <footer className={`issues${issuesOpen ? "" : " min"}`}>
           <div className="issues-head">
             <b>ตรวจผัง</b>
             <span>กล่อง {counts.boxes} · กรุ๊ป {counts.groups} · ท่อ {edges.length} · เส้นทางจริงหลังคลี่กรุ๊ป {counts.routes}</span>
             <span className={errors ? "lv-error" : "lv-ok"}>{errors ? `ผิด ${errors}` : "ไม่มีจุดผิด"}</span>
             {warnings > 0 && <span className="lv-warning">เตือน {warnings}</span>}
             {result && <span className="muted">จุดเริ่ม: {result.entries.map(label).join(", ") || "—"} · ปลายทาง: {result.sinks.map(portLabel).join(", ") || "—"}</span>}
+            <span className="grow" />
+            {(issues.length > 0 || server === "offline") && (
+              <button className="link small" onClick={() => setIssuesOpen((o) => !o)}>{issuesOpen ? "▾ ย่อ" : "▸ แสดงรายการ"}</button>
+            )}
           </div>
           <div className="issues-list">
             {server === "offline" && <div className="issue lv-error">ต่อ Server ไม่ได้ เปิด Server ก่อน (ดู README) ระหว่างนี้แก้ผังได้ตามปกติ</div>}
