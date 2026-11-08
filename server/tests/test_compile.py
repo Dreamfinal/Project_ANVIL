@@ -50,6 +50,18 @@ class CompileTests(unittest.TestCase):
         self.assertEqual(r["entries"], ["a"])
         self.assertEqual(r["sinks"], ["c:out"])
 
+    def test_start_box_that_also_gets_pieces_sent_back(self):
+        # a takes new pieces on "new" and pieces sent back by b on "back": a is still where a run starts
+        r = compile_flow(flow([box("a", ins=("new", "back")), box("b", outs=("out", "again"))],
+                              [edge("e1", "a", "out", "b", "in"), edge("e2", "b", "again", "a", "back", maxHops=2)]))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(r["entries"], ["a"])
+        self.assertEqual(r["entry_ports"], ["a:new"])
+        # a box waiting for all its ports ("join") with one port piped is not a start box
+        r = compile_flow(flow([box("s"), box("j", ins=("x", "y"), trigger="join")], [edge("e1", "s", "out", "j", "x")]))
+        self.assertEqual(r["entries"], ["s"])
+        self.assertEqual(r["entry_ports"], ["s:in"])
+
     def test_group_to_group_flattens_to_inner_first_and_last_boxes(self):
         # A (group: a1 -> a2) -> B (group: b1 -> ... -> b20) -> x
         nodes = [group("A"), box("a1", "A"), box("a2", "A"), group("B")]

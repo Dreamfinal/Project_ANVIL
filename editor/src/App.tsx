@@ -85,6 +85,10 @@ function draftDiffers(n: string, saved: Flow, isProject: boolean): boolean {
   if (!d || d.name !== n) return false;
   if (isProject ? !(d.project === n || d.project == null) : !!d.project) return false;
   if (d.project === n && d.dirty === false) return false;
+  // another flow that only had the same name (e.g. an old flow replaced by a new one): not its draft
+  const ids = new Set(saved.nodes.map((x) => x.id));
+  const shared = d.flow.nodes.filter((x) => ids.has(x.id)).length;
+  if (saved.nodes.length && shared * 2 < Math.max(saved.nodes.length, d.flow.nodes.length)) return false;
   return stableKey(toFlow(n, fromFlow(d.flow).nodes, fromFlow(d.flow).edges)) !== stableKey(saved);
 }
 /** the files that differ between two fingerprints, as the user sees them in the folder */
@@ -485,7 +489,9 @@ function Editor() {
     const first = p.settings.from && p.settings.to ? [p.settings.from] : result?.entries ?? [];
     const ports: PortInput[] = first.flatMap((bid) => {
       const n = nodes.find((m) => m.id === bid);
-      return n && n.type === "box" && n.data.inputs[0] ? [{ box: bid, port: n.data.inputs[0].id, lines: "", files: [], count: p.settings.perSet || 1 }] : [];
+      // the first port that takes new pieces (a start box may also get pieces sent back on another port)
+      const port = n && n.type === "box" ? n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || result.entry_ports.includes(`${bid}:${q.id}`)) : undefined;
+      return n && n.type === "box" && port ? [{ box: bid, port: port.id, lines: "", files: [], count: p.settings.perSet || 1 }] : [];
     }).slice(0, 1);
     if (!ports.length) { say("ผังนี้ไม่มีกล่องเริ่มต้น"); return; }
     say(`รันด้วย "${p.name}"`);
@@ -1116,7 +1122,7 @@ function Editor() {
           statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
 
         {runOpen && result && (
-          <RunDialog entries={result.entries} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+          <RunDialog entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} />
         )}

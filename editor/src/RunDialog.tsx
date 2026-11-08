@@ -7,6 +7,7 @@ export type PortInput = { box: string; port: string; lines: string; files: File[
 
 type Props = {
   entries: string[];
+  entryPorts?: string[];
   nodes: AnvilNode[];
   workers: WorkersState | null;
   colors: Record<string, string>;
@@ -47,7 +48,7 @@ export function toSettings(s: SavedRun, workers?: string[]): RunSettings {
 const fmt = (n: number) => n.toLocaleString("th-TH");
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export default function RunDialog({ entries, nodes, workers, colors, busy, presets, onSavePreset, onDeletePreset, onStart, onStartLocalWorker, onClose }: Props) {
+export default function RunDialog({ entries, entryPorts, nodes, workers, colors, busy, presets, onSavePreset, onDeletePreset, onStart, onStartLocalWorker, onClose }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
   const [s, setS] = useState<SavedRun>(DEFAULT_RUN);
@@ -64,7 +65,9 @@ export default function RunDialog({ entries, nodes, workers, colors, busy, prese
   const startBoxes = part && from ? [from] : entries;
   const ports = startBoxes.flatMap((bid) => {
     const n = nodes.find((m) => m.id === bid);
-    return n && n.type === "box" ? n.data.inputs.map((p) => ({ box: bid, boxLabel: n.data.label, port: p.id, portName: p.name })) : [];
+    // a start box that also gets pieces sent back on another port: only its ports with no pipe take new pieces
+    const open = (pid: string) => part || !entryPorts || entryPorts.includes(`${bid}:${pid}`);
+    return n && n.type === "box" ? n.data.inputs.filter((p) => open(p.id)).map((p) => ({ box: bid, boxLabel: n.data.label, port: p.id, portName: p.name })) : [];
   });
   const valOf = (key: string, i: number, box: string, port: string): PortInput =>
     vals[key] ?? { box, port, lines: "", files: [], count: i === 0 ? s.perSet : 0 };

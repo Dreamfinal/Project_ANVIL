@@ -149,6 +149,8 @@ export type CompileResult = {
   gates?: Record<string, { label: string; type: GateType }>;
   routes: Record<string, { box: string; port: string; via: string[]; maxHops: number | null }[]>;
   entries: string[];
+  /** "box:port" of the start boxes' ports with no pipe into them (where a run puts its pieces) */
+  entry_ports?: string[];
   sinks: string[];
   issues: Issue[];
 };

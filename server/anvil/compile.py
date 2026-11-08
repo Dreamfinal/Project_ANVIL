@@ -53,7 +53,7 @@ def _key(node: str, port: str) -> str:
 
 def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     issues = Issues()
-    empty = {"boxes": {}, "routes": {}, "entries": [], "sinks": [], "issues": issues.items, "ok": False}
+    empty = {"boxes": {}, "routes": {}, "entries": [], "entry_ports": [], "sinks": [], "issues": issues.items, "ok": False}
 
     if not isinstance(flow, dict):
         issues.add("error", "NOT_OBJECT", "ไฟล์ผังต้องเป็น JSON object")
@@ -294,8 +294,13 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 sinks.append(k)
 
     # ---- entries, unused ports, join readiness ------------------------------
+    # a start box: no pipe into any of its ports, or (a box that works on each piece) a port with no pipe into
+    # it, e.g. box 1 of a flow takes new leads on one port and pieces sent back to it on another
+    def _open(bid: str, b: dict[str, Any]) -> list[str]:
+        return [p["id"] for p in b["inputs"] if _key(bid, p["id"]) not in incoming_box_ports]
     entries = [bid for bid, b in boxes.items()
-               if not any(_key(bid, p["id"]) in incoming_box_ports for p in b["inputs"])]
+               if len(_open(bid, b)) == len(b["inputs"]) or (b["trigger"] != "join" and _open(bid, b))]
+    entry_ports = [_key(bid, pid) for bid in entries for pid in _open(bid, boxes[bid])]
     for bid, b in boxes.items():
         if bid in entries or b["trigger"] != "join":
             continue
@@ -384,6 +389,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         "routes": routes,
         "upstream": upstream,
         "entries": sorted(entries),
+        "entry_ports": sorted(entry_ports),
         "sinks": sorted(sinks),
         "issues": issues.items,
         "ok": not issues.has_error,
