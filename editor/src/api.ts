@@ -89,6 +89,11 @@ export type Gateway = { open: boolean; status: "off" | "starting" | "ready" | "u
   since: string | null; error: string | null; google: boolean; cloudflared: boolean;
   sheet: { ok: boolean | null; at: string | null; error: string | null; status?: string; expires_at?: string } };
 export type Backups = { dir: string; every_hours: number; keep_auto: number; backups: BackupInfo[] };
+/** how readable a panel is (server panel.panel_health): score 100 = every control readable, explained, with examples */
+export type PanelHealth = { count: number; score: number; groups: number; max_groups: number; problems: number;
+  names_ok: number; help_ok: number; examples_ok: number;
+  samples: Record<"names" | "help" | "examples", { id: string; name: string; why: string }[]> };
+export type ImproveJob = { status: string; tries: number; wrong: number; error: string | null };
 
 async function sha256(file: Blob): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -173,6 +178,19 @@ export const api = {
   panelAnalyze: (box: { label: string; executor: Executor; requires: string[] }, level: string, existing: { id: string; name: string; type: string }[],
                  model: string, effort: string) =>
     call<{ run_id: string; parts: { part: number; from: number; to: number }[] }>("POST", "/api/panels/analyze", { box, level, existing, model, effort }),
+  /** "ปรับปรุงแผง" (8 Nov 2026): the free health check, the improvement, and how it goes */
+  panelHealth: (controls: PanelDoc) => call<PanelHealth>("POST", "/api/panels/health", { controls }),
+  panelImprove: (box: { label: string; executor: Executor; requires: string[] }, controls: PanelDoc, model: string, effort: string,
+                 force = false) =>
+    call<{ state: "started" | "fine"; run_id?: string; health: PanelHealth }>("POST", "/api/panels/improve",
+      { box, controls, model, effort, force }),
+  panelImproveResult: (runId: string) => call<{
+    state: "reviewing" | "polishing" | "finished" | "failed" | "cancelled"; error?: string;
+    health_before: PanelHealth; health_after?: PanelHealth; panel?: PanelDoc; better?: boolean; why_not?: string[];
+    review_jobs: ImproveJob[]; polish_jobs?: (ImproveJob & { chunk: number | null })[];
+    review?: { before: number; kept: number; groups: number; removed: { id: string; name: string; why: string }[] };
+    filled?: { names: number; help: number; examples: number };
+  }>("GET", `/api/panels/improve/${encodeURIComponent(runId)}`),
   /** the models the Codex of this PC offers (owner's request 8 Nov 2026: the analysis asks which one) */
   aiModels: () => call<{ models: { id: string; name: string; efforts: string[]; default_effort: string | null }[];
     default_model: string | null; default_effort: string | null }>("GET", "/api/ai-models"),

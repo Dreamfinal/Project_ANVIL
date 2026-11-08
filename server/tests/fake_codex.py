@@ -47,6 +47,30 @@ if "ตรวจทานแผงควบคุมทั้งแผง" in pr
     (work / out_dir / "ผลตรวจทาน.json").write_text(json.dumps(review, ensure_ascii=False), encoding="utf-8")
     sys.stdout.write("tokens used\n700\n")
     sys.exit(0)
+if "เติมชื่อ คำอธิบาย และตัวอย่างผลงาน" in prompt:  # "ปรับปรุงแผง" step 2: write exactly what each control needs
+    chunk = json.loads(next((work / "in").rglob("ปุ่มที่ต้องเติม.json")).read_text(encoding="utf-8"))
+    first_bad = "BAD_PANEL_ONCE" in prompt and work.name.endswith("-1")  # first try: an example line starting with #
+    answers = []
+    for c in chunk["controls"]:
+        need, r = chunk["needs"][c["id"]], {"id": c["id"]}
+        for k in need:
+            ex = ("# " if first_bad else "") + f"ตัวอย่าง {c['id']} {k}"
+            if k == "name":
+                r["name"] = f"ปุ่ม {c['id']}"
+            elif k == "help":
+                r["help"] = "เปิด = เข้มขึ้น · ปิด = ตามต้นฉบับ" if c["type"] == "switch" else "ค่ามากขึ้น = ละเอียดขึ้น"
+            elif k.startswith("option:"):
+                r.setdefault("options", {})[k[7:]] = ex
+            elif k == "examples":
+                r["examples"] = [{"at": c["min"], "text": ex + " ต่ำ"}, {"at": c["max"], "text": ex + " สูง"}]
+            else:
+                r[k] = ex
+        answers.append(r)
+    out_dir = re.search(r"เขียนผลเป็นไฟล์ (\S+)/ผลเติม\.json", prompt).group(1)
+    (work / out_dir).mkdir(parents=True, exist_ok=True)
+    (work / out_dir / "ผลเติม.json").write_text(json.dumps(answers, ensure_ascii=False), encoding="utf-8")
+    sys.stdout.write("tokens used\n600\n")
+    sys.exit(0)
 if "เพื่อสร้างแผงควบคุม" in prompt:  # "ให้ AI วิเคราะห์": one switch per content line under a heading in the part
     a, b = (int(x) for x in re.search(r"ดูเฉพาะบรรทัด (\d+) ถึง (\d+)", prompt).groups())
     controls, heading = [], None

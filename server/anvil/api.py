@@ -457,6 +457,157 @@ def panel_analyze_result(run_id: str) -> dict[str, Any]:
     return {"state": "finished", "parts": parts, "panel": merged, "review": review}  # skipped / failed: unreviewed
 
 
+@app.post("/api/panels/health", dependencies=[Depends(require_admin)])
+def panel_health_check(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"ปรับปรุงแผง", before any AI: how readable the panel is (free)."""
+    from .panel import PanelError, panel_health
+    try:
+        return panel_health(body.get("controls"))
+    except PanelError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+def _ai_executor(box: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    """The AI settings a panel job runs with: the box's AGENTS.md and AI tool, the model / effort picked in the
+    dialog (empty = the machine's own default)."""
+    from .aimodels import bad_choice
+    ex = box.get("executor") if isinstance(box, dict) else None
+    if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python") or not (ex.get("agents_md") or "").strip():
+        raise HTTPException(422, "ใช้ได้เฉพาะ Agent ที่มี AGENTS.md")
+    model = body["model"] if "model" in body else ex.get("model")
+    effort = body["effort"] if "effort" in body else ex.get("effort")
+    if why := bad_choice(model, effort):
+        raise HTTPException(422, why)
+    return {"type": "agent", "agents_md": ex["agents_md"], "provider": ex.get("provider") or "codex",
+            **({"model": model} if model else {}), **({"effort": effort} if effort else {}),
+            "timeout": ex.get("timeout") or 1800}
+
+
+def _one_box_flow(db, name: str, box_id: str, label: str, executor: dict[str, Any], requires: list[str]) -> str:
+    node = {"id": box_id, "kind": "box", "parent": None, "label": label, "x": 0, "y": 0,
+            "inputs": [{"id": "in", "name": "รายการ"}], "outputs": [{"id": "out", "name": "ผล"}],
+            "executor": executor, "requires": requires}
+    return q.publish(db, name, {"schema": "anvil-flow/1", "name": name, "nodes": [node], "edges": []})["version_id"]
+
+
+@app.post("/api/panels/improve", dependencies=[Depends(require_admin)])
+def panel_improve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"ปรับปรุงแผง" (owner's request 8 Nov 2026): the panel there is now, made to read better, the way the news
+    factory's box 1 panel was fixed by hand. Step 1 (this run): the whole-panel review keeps / removes each
+    control and gives it a readable name, group and help. Step 2 (started by the first poll after it): help and
+    examples for what still lacks them, cut at groups. The result is offered only when it is better (why_not_better)."""
+    from .panel import REVIEW_INPUT, PanelError, panel_health, without_examples
+    from .panelstore import put_blob
+    db = get_db()
+    box = body.get("box") or {}
+    executor = _ai_executor(box, body)
+    doc = body.get("controls")
+    try:
+        health = panel_health(doc)
+    except PanelError as e:
+        raise HTTPException(422, str(e)) from None
+    if not health["count"]:
+        raise HTTPException(422, "แผงนี้ยังไม่มีปุ่ม ใช้ \"ให้ AI วิเคราะห์\" สร้างปุ่มก่อน")
+    if health["score"] >= 100 and not body.get("force"):
+        return {"state": "fine", "health": health}
+    label = str(box.get("label") or "แผง")
+    requires = [str(t) for t in box.get("requires") or []]
+    before = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+    review_in = put_blob(db, json.dumps(without_examples(doc), ensure_ascii=False).encode("utf-8"))
+    vid = _one_box_flow(db, "ปรับปรุงแผง", "ตรวจทาน", f"{label} (ปรับปรุงแผง: ตรวจทาน)",
+                        {**executor, "panel_review": "improve"}, requires)
+    rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **review_in}], "data": None}],
+                      max_attempts=3)["run_id"]
+    db.runs.update_one({"_id": rid}, {"$set": {"improve": {
+        "label": label, "executor": executor, "requires": requires, "before": before, "health_before": health}}})
+    return {"state": "started", "run_id": rid, "health": health}
+
+
+def _job_list(db, run_id: str, key: str) -> list[dict[str, Any]]:
+    """The jobs of a panel run, each with the number its input carried in data[key] (part / chunk)."""
+    num = {p["_id"]: (p.get("data") or {}).get(key)
+           for p in db.packets.find({"run_id": run_id, f"data.{key}": {"$exists": True}}, {"data": 1})}
+    out = []
+    for j in db.jobs.find({"run_id": run_id}, {"inputs": 1, "status": 1, "error": 1, "attempt": 1, "panel_fails": 1}):
+        out.append({key: next((num.get(i) for ids in j.get("inputs", {}).values() for i in ids), None),
+                    "status": j["status"], "tries": j.get("attempt", 0), "wrong": j.get("panel_fails", 0),
+                    "error": (j.get("error") or "")[:500] if j["status"] in ("FAILED", "DEAD") else None})
+    return sorted(out, key=lambda x: x[key] or 0)
+
+
+def _sink_all(db, run_id: str, name: str) -> list[Any]:
+    """Every JSON file called name among a run's results."""
+    from .panelstore import read_blob
+    out = []
+    for p in db.packets.find({"run_id": run_id, "sink": True}):
+        for it in p.get("items") or []:
+            if it.get("name") == name:
+                try:
+                    out.append(json.loads(read_blob(db, it["sha256"]).decode("utf-8")))
+                except Exception:
+                    pass
+    return out
+
+
+@app.get("/api/panels/improve/{run_id}", dependencies=[Depends(require_admin)])
+def panel_improve_result(run_id: str) -> dict[str, Any]:
+    from .panel import POLISH_FILE, POLISH_INPUT, REVIEW_FILE, apply_polish, apply_review, panel_health, \
+        polish_chunks, why_not_better
+    from .panelstore import load_json, put_blob
+    db = get_db()
+    run = db.runs.find_one({"_id": run_id}, {"improve": 1}) or {}
+    imp = run.get("improve")
+    if not imp:
+        raise HTTPException(404, "ไม่พบงานปรับปรุงแผงนี้")
+    base = {"health_before": imp["health_before"], "review_jobs": _job_list(db, run_id, "part")}
+    st = q.run_status(db, run_id)
+    if st["state"] == "cancelled":
+        return {**base, "state": "cancelled"}
+    if st["state"] != "finished":
+        return {**base, "state": "reviewing"}
+    review = _sink_json(db, run_id, REVIEW_FILE)
+    if not isinstance(review, list):
+        err = (st.get("errors") or [{}])[0].get("error") or "ไม่ได้ผลตรวจทาน"
+        return {**base, "state": "failed", "error": err[:500]}
+    before = load_json(db, imp["before"])
+    reviewed, summary = apply_review(before, review)
+    base["review"] = summary
+    pid = imp.get("polish")
+    if not pid:
+        chunks = polish_chunks(reviewed)
+        if not chunks:
+            db.runs.update_one({"_id": run_id}, {"$set": {"improve.polish": "none"}})
+            pid = "none"
+        else:
+            if not db.runs.find_one_and_update({"_id": run_id, "improve.polish": {"$exists": False}},
+                                               {"$set": {"improve.polish": "starting"}}):
+                return {**base, "state": "polishing", "polish_jobs": []}
+            vid = _one_box_flow(db, "ปรับปรุงแผง", "เติม", f"{imp['label']} (ปรับปรุงแผง: เติม)",
+                                {**imp["executor"], "panel_polish": True}, imp.get("requires") or [])
+            inputs = [{"box": "เติม", "port": "in", "data": {"chunk": i + 1, "of": len(chunks), "count": len(ch["controls"])},
+                       "items": [{"name": POLISH_INPUT, **put_blob(db, json.dumps(ch, ensure_ascii=False).encode("utf-8"))}]}
+                      for i, ch in enumerate(chunks)]
+            pid = q.start_run(db, vid, inputs, max_attempts=3)["run_id"]
+            db.runs.update_one({"_id": run_id}, {"$set": {"improve.polish": pid}})
+            return {**base, "state": "polishing", "polish_jobs": _job_list(db, pid, "chunk")}
+    if pid == "starting":
+        return {**base, "state": "polishing", "polish_jobs": []}
+    answers: list[Any] = []
+    if pid != "none":
+        base["polish_jobs"] = _job_list(db, pid, "chunk")
+        pst = q.run_status(db, pid)
+        if pst["state"] == "cancelled":
+            return {**base, "state": "cancelled"}
+        if pst["state"] != "finished":
+            return {**base, "state": "polishing"}
+        for a in _sink_all(db, pid, POLISH_FILE):
+            answers += a if isinstance(a, list) else []
+    final, filled = apply_polish(reviewed, answers)
+    why = why_not_better(before, final)
+    return {**base, "state": "finished", "panel": final, "filled": filled, "health_after": panel_health(final),
+            "better": not why, "why_not": why}
+
+
 @app.post("/api/panels/fake", dependencies=[Depends(require_admin)])
 def panel_fake(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """A fake panel of n controls (every type, every place) and the AGENTS.md it fits, stored as blobs:
@@ -573,13 +724,14 @@ def run_status(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/runs/{run_id}/cancel", dependencies=[Depends(require_admin)])
 def cancel_run(run_id: str) -> dict[str, Any]:
-    run = get_db().runs.find_one({"_id": run_id}, {"panel_review": 1}) or {}
-    rid = run.get("panel_review")
-    if rid and rid != "starting":  # an analysis being cancelled takes its review step along
-        try:
-            q.cancel_run(get_db(), rid)
-        except q.QueueError:
-            pass
+    run = get_db().runs.find_one({"_id": run_id}, {"panel_review": 1, "improve.polish": 1}) or {}
+    # an analysis being cancelled takes its review step along; an improvement its polish step
+    for rid in (run.get("panel_review"), (run.get("improve") or {}).get("polish")):
+        if rid and rid not in ("starting", "none"):
+            try:
+                q.cancel_run(get_db(), rid)
+            except q.QueueError:
+                pass
     return q.cancel_run(get_db(), run_id)
 
 

@@ -112,15 +112,21 @@ def analysis_block(part: dict[str, Any], level: str, existing: list[dict[str, An
     )
 
 
-def review_block(out: str) -> str:
+def review_block(out: str, improve: bool = False) -> str:
     """The prompt part for the review step of "ให้ AI วิเคราะห์": after every part was analysed on its own, one
     job sees the whole panel and decides each control (8 Nov 2026: parts done apart gave duplicates, 82 groups
-    and names nobody could read)."""
+    and names nobody could read). improve = the first step of "ปรับปรุงแผง" on a panel that already exists."""
     from .panel import MAX_GROUPS, REVIEW_FILE, REVIEW_INPUT
-    return (
-        f"\nงานนี้คือ **ตรวจทานแผงควบคุมทั้งแผง** ของ AGENTS.md ข้างบน ไม่ใช่ทำงานตาม AGENTS.md ห้ามทำงานจริง ห้ามรันสคริปต์\n"
+    where = (
+        f"ปุ่มทั้งหมดของแผงที่ใช้อยู่ตอนนี้อยู่ในไฟล์ {REVIEW_INPUT} ในโฟลเดอร์ in/ (JSON รูปแบบ anvil-panel/1 ไม่รวมตัวอย่าง) "
+        "เจ้าของอ่านแผงนี้แล้วงง ให้ทำให้อ่านรู้เรื่อง: ปุ่มที่ชื่อ หมวด และคำอธิบายดีอยู่แล้วให้คงไว้ตามเดิม\n"
+    ) if improve else (
         f"ปุ่มทั้งหมดที่ AI วิเคราะห์มาทีละช่วงอยู่ในไฟล์ {REVIEW_INPUT} ในโฟลเดอร์ in/ (JSON รูปแบบ anvil-panel/1) "
         "แต่ละช่วงทำแยกกัน จึงมีปุ่มซ้ำ หมวดซ้ำ และชื่อที่อ่านไม่เข้าใจ\n"
+    )
+    return (
+        f"\nงานนี้คือ **ตรวจทานแผงควบคุมทั้งแผง** ของ AGENTS.md ข้างบน ไม่ใช่ทำงานตาม AGENTS.md ห้ามทำงานจริง ห้ามรันสคริปต์\n"
+        + where +
         "อ่านทุกปุ่ม (ดูช่อง on / off / options / text ว่าแต่ละค่าทำให้ Agent ทำอะไรจริง) แล้วตัดสินทีละปุ่ม: เก็บ (keep) หรือเอาออก (remove)\n"
         + PANEL_KEEP_RULES + PANEL_OWNER_RULES +
         f"- รวมหมวดทั้งแผงให้เหลือไม่เกิน {MAX_GROUPS} หมวด ตั้งชื่อหมวดเดียวกันตรงทุกตัวอักษรเมื่อเป็นเรื่องเดียวกัน\n"
@@ -129,6 +135,37 @@ def review_block(out: str) -> str:
         '[{"id": "...", "action": "keep", "name": "...", "group": "...", "help": "..."}, {"id": "...", "action": "remove", "why": "..."}]\n'
         "ห้ามแก้ช่องอื่นของปุ่ม (ข้อความที่ส่งให้ Agent ตำแหน่ง ค่าเริ่มต้น ตัวอย่าง) ระบบใช้ของเดิม\n"
         "ANVIL ตรวจไฟล์นี้: ขาดปุ่มไหน ชื่อขึ้นต้นด้วยคำปฏิเสธ สวิตช์ไม่มี \"เปิด = … · ปิด = …\" หรือหมวดเกิน = งานนี้ล้มเหลวแล้วต้องทำใหม่\n"
+    )
+
+
+def polish_block(out: str) -> str:
+    """The prompt part for the second step of "ปรับปรุงแผง" (8 Nov 2026): write what some controls still lack
+    (a readable name, help that says what the values do, an example of every value), like the examples written
+    by hand for the news factory's box 1 panel."""
+    from .panel import MAX_NAME, MAX_POLISH_EXAMPLE, POLISH_FILE, POLISH_INPUT
+    return (
+        "\nงานนี้คือ **เติมชื่อ คำอธิบาย และตัวอย่างผลงาน ให้ปุ่มบนแผงควบคุม** ของ AGENTS.md ข้างบน "
+        "ไม่ใช่ทำงานตาม AGENTS.md ห้ามทำงานจริง ห้ามรันสคริปต์\n"
+        f"ปุ่มที่ต้องเติมอยู่ในไฟล์ {POLISH_INPUT} ในโฟลเดอร์ in/: \"controls\" = ปุ่ม (อ่าน on / off / options / text "
+        "ว่าแต่ละค่าทำให้ Agent ทำอะไรต่างกัน) · \"needs\" = สิ่งที่แต่ละปุ่มยังขาด เขียน**เฉพาะที่ขาด**:\n"
+        f"- name: ชื่อสั้น ไม่เกิน {MAX_NAME} ตัวอักษร บอกเรื่องที่ปุ่มคุมตรงๆ ห้ามขึ้นต้นด้วย \"ห้าม\" \"ไม่\" \"อย่า\"\n"
+        "- help: ผลที่เจ้าของจะเห็นในงาน ไม่ทวนคำสั่ง ไม่เกิน 2 ประโยค · switch ต้องเป็น \"เปิด = … · ปิด = …\"\n"
+        "- on / off / hit / miss / option:<ป้าย> / examples / example: ตัวอย่างผลงานเมื่อใช้ค่านั้น\n"
+        + PANEL_EXAMPLE_RULES +
+        "เจ้าของอ่านไทย ไม่ใช่โปรแกรมเมอร์ ใช้ตัวอย่างเทียบกันเพื่อเลือกค่า ดังนั้น:\n"
+        "- เลือกเรื่องสมมติ 1 เรื่องต่อปุ่ม (เช่น เทศบาลขึ้นค่าเก็บขยะ · ชุมชนริมคลองถูกให้ย้ายออก · โรงเรียนปิดเพราะฝุ่น) "
+        "ใช้เรื่องเดียวกันทุกค่าของปุ่มนั้น ให้เห็นความต่างจากค่าอย่างเดียว\n"
+        "- ตัวอย่างเป็นท่อนหนึ่งของไฟล์ที่กล่องนี้ส่งจริง (ดูแบบไฟล์ใน AGENTS.md) ไม่ใช่คำอธิบายปุ่ม\n"
+        "- ค่าที่ทำให้ Agent ไม่ทำบางอย่าง ให้ตัวอย่างแสดงผลที่ไม่มีสิ่งนั้น (เช่น \"(ไม่ประเมินด้านนี้)\")\n"
+        f"- ตัวอย่างละ 1–4 บรรทัด ไม่เกิน {MAX_POLISH_EXAMPLE} ตัวอักษร · number: 2 จุด ที่ค่าต่ำและค่าสูง (at อยู่ในช่วง min–max)\n"
+        f"เขียนผลเป็นไฟล์ {out}/{POLISH_FILE} (JSON แบบ UTF-8) เป็นรายการ **ครบทุกปุ่มในไฟล์** หนึ่งรายการต่อปุ่ม:\n"
+        '[{"id": "...", "help": "เปิด = … · ปิด = …", "on": "ตัวอย่างตอนเปิด", "off": "ตัวอย่างตอนปิด"},\n'
+        ' {"id": "...", "options": {"<ป้ายตัวเลือก>": "ตัวอย่าง", "...": "..."}},\n'
+        ' {"id": "...", "examples": [{"at": 1, "text": "..."}, {"at": 10, "text": "..."}]},\n'
+        ' {"id": "...", "example": "ตัวอย่างเมื่อพิมพ์ใส่"}]\n'
+        "ห้ามแก้ช่องอื่นของปุ่ม (ข้อความที่ส่งให้ Agent ตำแหน่ง ค่าเริ่มต้น หมวด) ระบบใช้ของเดิม\n"
+        "ANVIL ตรวจไฟล์นี้: ขาดปุ่มหรือค่าไหน ป้ายตัวเลือกไม่ตรง ชื่อขึ้นต้นด้วยคำปฏิเสธ หรือมีบรรทัดขึ้นต้นด้วย # "
+        "= งานนี้ล้มเหลวแล้วต้องทำใหม่\n"
     )
 
 
@@ -611,12 +648,12 @@ class Job:
         elif t in ("llm-cli", "agent", "agent-python"):
             tools = self._place_tools(ex) if t == "agent-python" else {}
             # a read test ("ทดสอบอ่าน") checks AGENTS.md alone: no examples
-            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")) else []
+            examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")) else []
             self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
         outputs = self._collect(out_dirs)
-        if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")):
+        if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")):
             check_qc_scores(outputs)  # a QC box that gives no score fails and is tried again
         return outputs
 
@@ -803,7 +840,11 @@ class Job:
         elif ex.get("panel_review"):
             # the review step of "ให้ AI วิเคราะห์": the whole panel at once (in/รายการปุ่ม.json)
             out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
-            task = agents_md_block(ex.get("agents_md") or "") + review_block(out)
+            task = agents_md_block(ex.get("agents_md") or "") + review_block(out, improve=ex["panel_review"] == "improve")
+        elif ex.get("panel_polish"):
+            # "ปรับปรุงแผง" step 2: names / help / examples for the controls of in/ปุ่มที่ต้องเติม.json
+            out = out_dirs[box["outputs"][0]["id"]].relative_to(self.dir).as_posix()
+            task = agents_md_block(ex.get("agents_md") or "") + polish_block(out)
         else:
             text = self._agents_md(ex)
             task = agents_md_block(text)
@@ -823,7 +864,7 @@ class Job:
                 check = pick_check_lines(md, prefer=self.panel_lines)
                 task += receipt_block(check, bool(md_headings(md)))
         provider = ex.get("provider") or "codex"
-        if tools and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")):
+        if tools and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")):
             # Claude may only run commands it is allowed to (below: python); Codex runs anything in its sandbox,
             # but on Windows only a Python the sandbox user may open (see sandbox_python)
             if provider == "claude":
@@ -844,9 +885,9 @@ class Job:
         images = [e["path"] for e in examples if e["image"]] if provider != "claude" else []
         if examples:
             task += examples_block(examples, images_attached=bool(images))
-        if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review")):
+        if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")):
             task += QC_BLOCK
-        internet = bool(ex.get("internet")) and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review"))
+        internet = bool(ex.get("internet")) and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish"))
         if internet:
             task += INTERNET_BLOCK
         guide = (
@@ -936,6 +977,20 @@ class Job:
             bad = check_review(doc, controls)
             if bad:
                 raise PanelCheckFailed(f"ผลตรวจทานใช้ไม่ได้ {len(bad)} ข้อ: " + " · ".join(bad[:5]))
+        if ex.get("panel_polish"):
+            from .panel import POLISH_FILE, POLISH_INPUT, check_polish
+            src = next((p for p in (self.dir / "in").rglob(POLISH_INPUT)), None)
+            path = out_dirs[box["outputs"][0]["id"]] / POLISH_FILE
+            if not path.exists():
+                raise PanelCheckFailed(f"เติมไม่ครบ: Agent ไม่ได้เขียน {POLISH_FILE}")
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8-sig"))
+                chunk = json.loads(src.read_text(encoding="utf-8")) if src else {}
+            except ValueError:
+                raise PanelCheckFailed(f"เติมไม่ครบ: {POLISH_FILE} ไม่ใช่ JSON ที่ถูกต้อง") from None
+            bad = check_polish(doc, chunk)
+            if bad:
+                raise PanelCheckFailed(f"ผลเติมใช้ไม่ได้ {len(bad)} ข้อ: " + " · ".join(bad[:5]))
 
     def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
         """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`

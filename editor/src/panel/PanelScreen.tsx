@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { BlobRef, Control, Executor, PanelBuild, PanelDoc, PanelRef, ValuesDoc } from "../types";
 import ControlCard from "./ControlCard";
 import AnalyzeDialog from "./AnalyzeDialog";
+import ImproveDialog from "./ImproveDialog";
 import PresetBar from "./PresetBar";
 import ControlEditor from "./ControlEditor";
 import { DEFAULT_GROUP, TYPE_LABEL, exampleChoices, exampleOf, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
@@ -38,6 +39,16 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   executor?: Executor; requires?: string[];
 }) {
   const [analyzing, setAnalyzing] = useState(false);
+  const [improving, setImproving] = useState(false);
+  // "ปรับปรุงแผง" keeps the panel it replaced (the two blob refs) so "↺ ย้อนกลับแผงเดิม" can bring it back
+  const UNDO_KEY = `anvil.improve.undo.${label}`;
+  const [undo, setUndo] = useState<{ controls: PanelRef["controls"]; values: PanelRef["values"]; count: number } | null>(() => {
+    try { return JSON.parse(localStorage.getItem(UNDO_KEY) || "null"); } catch { return null; }
+  });
+  const keepUndo = (u: typeof undo) => {
+    setUndo(u);
+    try { if (u) localStorage.setItem(UNDO_KEY, JSON.stringify(u)); else localStorage.removeItem(UNDO_KEY); } catch { /* ignore */ }
+  };
   const opened = useRef(performance.now());
   const [openMs, setOpenMs] = useState<number | null>(null);
   const [doc, setDoc] = useState<PanelDoc | null>(null);
@@ -144,6 +155,14 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       setCtrlRef(ref);
       saved.current({ controls: ref, values: vref, count: next.controls.length, preset: (nextVals ?? vals)?.preset ?? null });
     } catch (e) { setSaveErr(`บันทึกปุ่มไม่ได้: ${(e as Error).message}`); }
+  };
+  const undoImprove = async () => {
+    if (!undo || !window.confirm(`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม) พร้อมค่าที่ตั้งไว้ตอนนั้น?\nสิ่งที่แก้บนแผงหลังจากนั้นจะหายไปด้วย`)) return;
+    try {
+      const [d, v] = await Promise.all([load<PanelDoc>(undo.controls), load<ValuesDoc>(undo.values)]);
+      await saveDoc(d, { schema: "anvil-panel-values/1", values: { ...(v.values ?? {}) }, presets: v.presets ?? [], preset: v.preset ?? null });
+      keepUndo(null);
+    } catch (e) { setSaveErr(`ย้อนกลับไม่ได้: ${(e as Error).message}`); }
   };
   const byId = useMemo(() => new Map(controls.map((c) => [c.id, c])), [controls]);
   const edit = useCallback((id: string) => setEditing(byId.get(id) ?? null), [byId]);
@@ -263,6 +282,9 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         <span className={`small ${saveErr ? "lv-error" : dirty ? "lv-warning" : "muted"}`}>{saveErr || (dirty ? "● ยังไม่บันทึก" : "✓ บันทึกแล้ว")}</span>
         {!locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
           title={agentsMd.trim() ? "ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้" : "ยังไม่มี AGENTS.md"}>🤖 ให้ AI วิเคราะห์</button>}
+        {!locked && executor && controls.length > 0 && <button onClick={() => setImproving(true)} disabled={!doc || !agentsMd.trim()}
+          title="เอาแผงที่มีอยู่มาทำให้อ่านรู้เรื่องขึ้น: ชื่อชัด คำอธิบายบอกผล มีตัวอย่างทุกค่า ไม่ทำแผงใหม่">✨ ปรับปรุงแผง</button>}
+        {!locked && undo && <button onClick={undoImprove} title={`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม)`}>↺ ย้อนกลับแผงเดิม</button>}
         {!locked && <button onClick={() => setEditing("new")}>+ เพิ่มปุ่ม</button>}
         {!locked && <button onClick={resetAll} disabled={!changedCount}>↺ คืนค่าทั้งแผง</button>}
         <button onClick={onClose}>ปิด</button>
@@ -419,6 +441,16 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
             if (nv) for (const id of removed) delete nv.values[id];
             saveDoc({ ...doc, controls }, nv);
             setAnalyzing(false);
+          }} />
+      )}
+      {improving && executor && doc && (
+        <ImproveDialog label={label} executor={executor} requires={requires} doc={doc} onClose={() => setImproving(false)}
+          onApply={(next, removed) => {
+            keepUndo({ controls: ctrlRef, values: valRef, count: doc.controls.length });
+            const nv = vals ? { ...vals, values: { ...vals.values } } : undefined;
+            if (nv) for (const id of removed) delete nv.values[id];
+            saveDoc({ ...doc, controls: next }, nv);
+            setImproving(false);
           }} />
       )}
       {editing && (

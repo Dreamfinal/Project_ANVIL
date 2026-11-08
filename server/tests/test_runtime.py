@@ -1093,6 +1093,61 @@ class RuntimeTests(unittest.TestCase):
                     "type": "agent", "provider": "codex", "agents_md": md}}, **bad})
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k7_improve_panel_review_then_polish_and_only_better(self):
+        """"ปรับปรุงแผง" (8 Nov 2026): review the panel there is, then write help / examples for what lacks them;
+        the result is better on every measure and says nothing new to the Agent."""
+        t = "k7"
+        md = "# ทั่วไป\nเขียนสั้น\nใช้ภาษาง่าย\n# ข้อห้าม\nห้ามแต่งข้อมูล\nBAD_PANEL_ONCE\n"
+        def sw(cid, group, text, **kw):  # noqa: E306
+            return {"id": cid, "type": "switch", "name": f"เรื่อง {cid}", "group": group, "help": "กำหนดว่า…", "default": False,
+                    "off": {"text": text}, "on": {"text": text + " (เข้มขึ้น)"}, "place": {"replace": text}, **kw}
+        controls = {"schema": "anvil-panel/1", "controls": [
+            sw("a", "ทั่วไป", "เขียนสั้น", on={"text": "เขียนสั้น (เข้มขึ้น)", "example": "ของเดิมที่เจ้าของเขียน"}),
+            sw("b", "ทั่วไป", "ใช้ภาษาง่าย"),
+            sw("x", "ข้อห้าม", "ห้ามแต่งข้อมูล"),
+            {"id": "n", "type": "number", "name": "จำนวนย่อหน้า", "group": "ทั่วไป", "help": "", "default": 3, "min": 1, "max": 9,
+             "text": "เขียน {ค่า} ย่อหน้า"},
+            {"id": "s", "type": "select", "name": "น้ำเสียง", "group": "ทั่วไป", "help": "เลือกน้ำเสียง", "default": "กลาง",
+             "options": [{"label": "กลาง", "text": "น้ำเสียงกลาง", "example": "มีอยู่แล้ว"}, {"label": "สนุก", "text": "น้ำเสียงสนุก"}]},
+        ]}
+        from anvil.panel import agent_part
+        box = {"label": "นักข่าว", "requires": [t], "executor": {"type": "agent", "provider": "codex", "agents_md": md}}
+        h = self.admin.json("POST", "/api/panels/health", {"controls": controls})
+        self.assertEqual((h["count"], h["help_ok"], h["examples_ok"]), (5, 1, 0))
+        self.assertLess(h["score"], 100)
+        self.workers(1, [t], slots=2, env=self.FAKE)
+        r = self.admin.json("POST", "/api/panels/improve", {"box": box, "controls": controls, "model": "gpt-test", "effort": "high"})
+        self.assertEqual(r["state"], "started")
+        deadline, res = time.time() + 150, {"state": "reviewing"}
+        while res["state"] in ("reviewing", "polishing") and time.time() < deadline:
+            time.sleep(0.5)
+            res = self.admin.json("GET", f"/api/panels/improve/{r['run_id']}")
+        self.assertEqual(res["state"], "finished", res)
+        self.assertEqual([x["id"] for x in res["review"]["removed"]], ["x"], "the review removed the ข้อห้าม control")
+        self.assertTrue(res["better"], res["why_not"])
+        self.assertEqual(res["health_after"]["score"], 100)
+        self.assertTrue(all(j["status"] == "DONE" and j["wrong"] == 1 for j in res["polish_jobs"]),
+                        f"the first polish answer (a line starting with #) was refused and done again: {res['polish_jobs']}")
+        after = {c["id"]: c for c in res["panel"]["controls"]}
+        before = {c["id"]: c for c in controls["controls"]}
+        self.assertEqual(sorted(after), ["a", "b", "n", "s"])
+        for cid, c in after.items():
+            self.assertEqual(agent_part(c), agent_part(before[cid]), f"{cid}: what the Agent gets is the same")
+        self.assertEqual(after["a"]["on"]["example"], "ของเดิมที่เจ้าของเขียน", "an example already there is kept")
+        self.assertTrue(after["a"]["off"]["example"].startswith("ตัวอย่าง a off"))
+        self.assertEqual(after["s"]["options"][0]["example"], "มีอยู่แล้ว")
+        self.assertEqual([e["at"] for e in after["n"]["examples"]], [1, 9])
+        self.assertTrue(after["b"]["help"].startswith("เปิด ="), "help from the review")
+        # both steps ran on the model and effort picked
+        for rid in (r["run_id"], self.db.runs.find_one({"_id": r["run_id"]})["improve"]["polish"]):
+            v = self.db.flow_versions.find_one({"_id": self.db.runs.find_one({"_id": rid})["version_id"]})
+            ex = next(iter(v["compiled"]["boxes"].values()))["executor"]
+            self.assertEqual((ex.get("model"), ex.get("effort")), ("gpt-test", "high"))
+        # a panel that is fine already costs nothing
+        fine = self.admin.json("POST", "/api/panels/improve", {"box": box, "controls": res["panel"]})
+        self.assertEqual(fine["state"], "fine")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k6_a_started_run_keeps_the_panel_values_of_its_start(self):
         t = "k6"
         controls = self.put_json("แผง.json", self.PANEL)

@@ -667,6 +667,248 @@ def apply_review(panel_doc: dict[str, Any], review: list[dict[str, Any]]) -> tup
                                                   "groups": len(order), "removed": removed}
 
 
+# --------------------------------------------------------------------------- "ปรับปรุงแผง" (owner's request 8 Nov 2026)
+# Take a panel that exists and make it read better, the way the news factory's box 1 panel was fixed by hand
+# (375 → 199 controls): a free health check, the whole-panel review, then help and examples written for what
+# still lacks them. The result is taken only when it is better on every measure and no control says anything
+# new to the Agent.
+
+MAX_NAME = 40
+POLISH_INPUT = "ปุ่มที่ต้องเติม.json"
+POLISH_FILE = "ผลเติม.json"
+POLISH_CHUNK = 50  # controls per job (the hand version used 15–70 per piece, cut at groups)
+MAX_POLISH_EXAMPLE = 600  # a polish example is a short sample (1–4 lines)
+OWNER_KEYS = ("name", "group", "help", "example", "examples")  # what the owner reads; the rest is the Agent's
+
+
+def _has_example(h: Any) -> bool:
+    return isinstance(h, dict) and _str(h.get("example")) and bool(h["example"].strip())
+
+
+def missing_examples(c: dict[str, Any]) -> list[str]:
+    """The values of a control without an example yet: on / off, hit / miss, option:<label>, examples (a number
+    needs two, at different values), example (text)."""
+    t = c.get("type")
+    if t == "switch":
+        return [k for k in ("on", "off") if not _has_example(c.get(k))]
+    if t == "chance":
+        return [k for k in ("hit", "miss") if not _has_example(c.get(k))]
+    if t in ("steps", "select", "multi", "weighted"):
+        return [f"option:{o.get('label')}" for o in c.get("options") or [] if isinstance(o, dict) and not _has_example(o)]
+    if t == "number":
+        ats = {e["at"] for e in c.get("examples") or []
+               if isinstance(e, dict) and _num(e.get("at")) and _str(e.get("text")) and e["text"].strip()}
+        return [] if len(ats) >= 2 else ["examples"]
+    if t == "text":
+        return [] if _has_example(c) else ["example"]
+    return []
+
+
+def name_ok(c: dict[str, Any]) -> bool:
+    n = str(c.get("name") or "").strip()
+    return bool(n) and len(n) <= MAX_NAME and not n.startswith(BAD_NAME_START)
+
+
+def help_ok(c: dict[str, Any]) -> bool:
+    h = str(c.get("help") or "").strip()
+    return ("เปิด =" in h and "ปิด =" in h) if c.get("type") == "switch" else bool(h)
+
+
+def polish_needs(c: dict[str, Any]) -> list[str]:
+    """What the polish step writes for this control: name / help when they do not read well, every missing example."""
+    return (["name"] if not name_ok(c) else []) + (["help"] if not help_ok(c) else []) + missing_examples(c)
+
+
+def panel_health(doc: Any) -> dict[str, Any]:
+    """The free check before "ปรับปรุงแผง" (no AI): how many controls have a readable name, help that says what
+    the values do, an example for every value; how many groups; how many cannot be used. score 100 = all of it."""
+    report = check_panel(doc)
+    cs = [c for c in doc.get("controls") or [] if isinstance(c, dict)]
+    n = len(cs)
+    names = [c for c in cs if not name_ok(c)]
+    helps = [c for c in cs if not help_ok(c)]
+    exs = [c for c in cs if missing_examples(c)]
+    groups = len({c.get("group") or DEFAULT_GROUP for c in cs})
+    problems = len(report["problems"])
+    if n:
+        parts = [1 - len(names) / n, 1 - len(helps) / n, 1 - len(exs) / n,
+                 1.0 if groups <= MAX_GROUPS else MAX_GROUPS / groups, 1 - min(problems, n) / n]
+        score = int(100 * sum(parts) / len(parts) + 1e-9)  # rounded down: 100 only when nothing is left
+    else:
+        score = 100
+
+    def sample(bad: list[dict[str, Any]], why) -> list[dict[str, str]]:
+        return [{"id": str(c.get("id")), "name": str(c.get("name") or ""), "why": why(c)} for c in bad[:3]]
+    return {
+        "count": n, "score": score, "groups": groups, "max_groups": MAX_GROUPS, "problems": problems,
+        "names_ok": n - len(names), "help_ok": n - len(helps), "examples_ok": n - len(exs),
+        "samples": {
+            "names": sample(names, lambda c: "ขึ้นต้นด้วยคำปฏิเสธ" if str(c.get("name") or "").strip().startswith(BAD_NAME_START)
+                            else f"ยาวเกิน {MAX_NAME} ตัวอักษร" if c.get("name") else "ไม่มีชื่อ"),
+            "help": sample(helps, lambda c: str(c.get("help") or "") or "ไม่มีคำอธิบาย"),
+            "examples": sample(exs, lambda c: f"ขาดตัวอย่าง {len(missing_examples(c))} ค่า"),
+        },
+    }
+
+
+def agent_part(c: dict[str, Any]) -> dict[str, Any]:
+    """A control without what only the owner reads: what the Agent gets, where, and the default."""
+    out = {k: v for k, v in c.items() if k not in OWNER_KEYS}
+    for k in ("on", "off", "hit", "miss"):
+        if isinstance(out.get(k), dict):
+            out[k] = {a: b for a, b in out[k].items() if a != "example"}
+    if isinstance(out.get("options"), list):
+        out["options"] = [{a: b for a, b in o.items() if a != "example"} if isinstance(o, dict) else o for o in out["options"]]
+    return out
+
+
+def without_examples(doc: dict[str, Any]) -> dict[str, Any]:
+    """The panel for the review job: examples left out (they are long and the review never changes them)."""
+    def strip(c: dict[str, Any]) -> dict[str, Any]:
+        keep = {k: v for k, v in agent_part(c).items()}
+        return {**keep, **{k: c[k] for k in ("name", "group", "help") if k in c}}
+    return {"schema": SCHEMA, "controls": [strip(c) for c in doc.get("controls") or [] if isinstance(c, dict)]}
+
+
+def polish_chunks(doc: dict[str, Any], size: int = POLISH_CHUNK) -> list[dict[str, Any]]:
+    """The controls that still need something, cut into jobs of about `size` at group boundaries (a group much
+    bigger than that is cut too). Each: {"controls": [...], "needs": {id: [...]}}."""
+    chunks: list[dict[str, Any]] = []
+    cur: list[dict[str, Any]] = []
+    group = None
+    for c in doc.get("controls") or []:
+        need = polish_needs(c) if isinstance(c, dict) else []
+        if not need:
+            continue
+        g = c.get("group") or DEFAULT_GROUP
+        if cur and ((len(cur) >= size and g != group) or len(cur) >= 2 * size):
+            chunks.append(cur)
+            cur = []
+        cur.append(c)
+        group = g
+    if cur:
+        chunks.append(cur)
+    return [{"schema": "anvil-panel-polish/1", "controls": ch, "needs": {c["id"]: polish_needs(c) for c in ch}}
+            for ch in chunks]
+
+
+def _example_bad(ex: Any) -> str | None:
+    if not _str(ex) or not ex.strip():
+        return "ไม่มีตัวอย่าง"
+    if len(ex) > MAX_POLISH_EXAMPLE:
+        return f"ตัวอย่างยาวเกิน {MAX_POLISH_EXAMPLE} ตัวอักษร"
+    if any(line.lstrip().startswith("#") for line in ex.splitlines()):
+        return "ตัวอย่างห้ามมีบรรทัดขึ้นต้นด้วย #"
+    return None
+
+
+def _polish_value(c: dict[str, Any], r: dict[str, Any], need: str) -> tuple[Any, str | None]:
+    """The value an answer gives for one need of a control, or why it cannot be used."""
+    if need == "name":
+        v = str(r.get("name") or "").strip()
+        return v, None if name_ok({"name": v}) else f"ชื่อต้องไม่ว่าง ไม่เกิน {MAX_NAME} ตัวอักษร ไม่ขึ้นต้นด้วย ห้าม/ไม่/อย่า"
+    if need == "help":
+        v = str(r.get("help") or "").strip()
+        return v, None if help_ok({**c, "help": v}) else (
+            "คำอธิบายสวิตช์ต้องมีรูปแบบ \"เปิด = … · ปิด = …\"" if c.get("type") == "switch" else "ไม่มีคำอธิบาย")
+    if need.startswith("option:"):
+        v = (r.get("options") or {}).get(need[7:]) if isinstance(r.get("options"), dict) else None
+        why = _example_bad(v)
+        return v, why and f"ตัวเลือก \"{need[7:]}\": {why}"
+    if need == "examples":
+        exs = r.get("examples")
+        if not isinstance(exs, list) or len(exs) < 2:
+            return None, "ปุ่มตัวเลขต้องมีตัวอย่างอย่างน้อย 2 จุด (examples: [{at, text}, …])"
+        lo, hi = c.get("min"), c.get("max")
+        for e in exs:
+            if not isinstance(e, dict) or not _num(e.get("at")) or not (_num(lo) and _num(hi) and lo <= e["at"] <= hi):
+                return None, f"ค่า at ของตัวอย่างต้องอยู่ระหว่าง {lo}–{hi}"
+            if why := _example_bad(e.get("text")):
+                return None, why
+        if len({e["at"] for e in exs}) < 2:
+            return None, "ตัวอย่าง 2 จุดต้องเป็นค่าต่างกัน (ต่ำและสูง)"
+        return [{"at": e["at"], "text": e["text"]} for e in exs], None
+    v = r.get(need)  # on / off / hit / miss / example
+    why = _example_bad(v)
+    return v, why and f"{need}: {why}"
+
+
+def check_polish(doc: Any, chunk: dict[str, Any]) -> list[str]:
+    """Why a polish answer cannot be taken: a list with one entry per control of the job, writing every need."""
+    if not isinstance(doc, list):
+        return [f"{POLISH_FILE} ต้องเป็นรายการ (JSON array)"]
+    by_id = {c["id"]: c for c in chunk.get("controls") or [] if isinstance(c, dict)}
+    needs = chunk.get("needs") or {}
+    got = {r["id"]: r for r in doc if isinstance(r, dict) and r.get("id") in needs}
+    bad = [f"รายการ {str(r)[:60]}: ไม่มีปุ่มรหัสนี้ในงานนี้" for r in doc if not (isinstance(r, dict) and r.get("id") in needs)]
+    for cid, need in needs.items():
+        r = got.get(cid)
+        if r is None:
+            bad.append(f"{cid}: ยังไม่ได้เขียน")
+            continue
+        bad += [f"{cid}: {why}" for k in need if (why := _polish_value(by_id[cid], r, k)[1])]
+    return bad
+
+
+def apply_polish(doc: dict[str, Any], answers: list[Any]) -> tuple[dict[str, Any], dict[str, int]]:
+    """Fill what each control still needs from the answers (only what was missing: a name, help or example that
+    was there already is never replaced; an answer that does not pass is skipped)."""
+    by_id = {r["id"]: r for r in answers if isinstance(r, dict) and r.get("id") is not None}
+    count = {"names": 0, "help": 0, "examples": 0}
+    out = []
+    for c in doc.get("controls") or []:
+        r = by_id.get(c.get("id")) if isinstance(c, dict) else None
+        if not r:
+            out.append(c)
+            continue
+        c = json.loads(json.dumps(c))  # a copy: the panel given is not changed
+        filled = False
+        for need in polish_needs(c):
+            v, why = _polish_value(c, r, need)
+            if why:
+                continue
+            if need in ("name", "help"):
+                c[need] = v
+                count["names" if need == "name" else "help"] += 1
+            elif need.startswith("option:"):
+                next(o for o in c["options"] if isinstance(o, dict) and o.get("label") == need[7:])["example"] = v
+                filled = True
+            elif need in ("examples", "example"):
+                c[need] = v
+                filled = True
+            else:
+                c[need] = {**(c.get(need) or {}), "example": v}
+                filled = True
+        count["examples"] += filled
+        out.append(c)
+    return {"schema": SCHEMA, "controls": out}, count
+
+
+def why_not_better(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """Empty when the improved panel is better: every measure at least as good, the score higher (unless it was
+    100 already), and every control that is left says exactly what it said to the Agent before."""
+    hb, ha = panel_health(before), panel_health(after)
+    bad = []
+    nb, na = max(hb["count"], 1), max(ha["count"], 1)
+    for k, what in (("names_ok", "ชื่ออ่านรู้เรื่อง"), ("help_ok", "คำอธิบาย"), ("examples_ok", "ตัวอย่าง")):
+        if ha[k] / na < hb[k] / nb - 1e-9:
+            bad.append(f"{what}แย่ลง ({hb[k]}/{hb['count']} → {ha[k]}/{ha['count']})")
+    if ha["groups"] > max(hb["groups"], MAX_GROUPS):
+        bad.append(f"หมวดเพิ่มขึ้น ({hb['groups']} → {ha['groups']})")
+    if ha["problems"] > hb["problems"]:
+        bad.append(f"ปุ่มที่ใช้ไม่ได้เพิ่มขึ้น ({hb['problems']} → {ha['problems']})")
+    if ha["score"] < hb["score"] or (hb["score"] < 100 and ha["score"] == hb["score"]):
+        bad.append(f"คะแนนไม่ดีขึ้น ({hb['score']}% → {ha['score']}%)")
+    old = {c.get("id"): c for c in before.get("controls") or [] if isinstance(c, dict)}
+    for c in after.get("controls") or []:
+        o = old.get(c.get("id"))
+        if o is None:
+            bad.append(f"มีปุ่มใหม่ที่แผงเดิมไม่มี ({c.get('id')})")
+        elif agent_part(o) != agent_part(c):
+            bad.append(f"ข้อความถึง Agent ของ \"{c.get('name')}\" เปลี่ยน")
+    return bad
+
+
 def merge_parts(parts: list[dict[str, Any]]) -> dict[str, Any]:
     """The controls of every analysed part as one panel, in order; an id used twice gets -2, -3 …"""
     out: list[dict[str, Any]] = []

@@ -347,6 +347,52 @@ class SpeedTests(unittest.TestCase):
         self.assertLess(took, 1.5, f"{took:.2f}s (measured 0.29s on this machine)")
 
 
+class ImproveTests(unittest.TestCase):
+    """"ปรับปรุงแผง" (8 Nov 2026): health, what to write, and the result taken only when better."""
+
+    def panel(self):
+        return {"schema": "anvil-panel/1", "controls": [
+            {"id": "a", "type": "switch", "name": "ห้ามเขียนยาว", "group": "g", "help": "", "default": False,
+             "off": {"text": "x"}, "on": {"text": "y"}},
+            {"id": "n", "type": "number", "name": "จำนวน", "group": "g", "help": "มากขึ้น = ยาวขึ้น", "default": 2, "min": 1,
+             "max": 5, "text": "{ค่า} ข้อ", "examples": [{"at": 1, "text": "หนึ่ง"}, {"at": 5, "text": "ห้า"}]},
+        ]}
+
+    def test_health_and_needs(self):
+        from anvil.panel import panel_health, polish_chunks, polish_needs
+        doc = self.panel()
+        h = panel_health(doc)
+        self.assertEqual((h["names_ok"], h["help_ok"], h["examples_ok"], h["groups"]), (1, 1, 1, 1))
+        self.assertLess(h["score"], 100)
+        self.assertEqual(polish_needs(doc["controls"][0]), ["name", "help", "on", "off"])
+        self.assertEqual(polish_needs(doc["controls"][1]), [], "a number with two examples needs nothing")
+        self.assertEqual([list(c["needs"]) for c in polish_chunks(doc)], [["a"]])
+        many = {"schema": "anvil-panel/1", "controls": [{**doc["controls"][0], "id": f"c{i}", "group": f"g{i // 30}"}
+                                                       for i in range(120)]}
+        self.assertEqual([len(c["controls"]) for c in polish_chunks(many)], [60, 60], "cut at groups, about 50 each")
+
+    def test_polish_is_checked_and_fills_only_what_lacks(self):
+        from anvil.panel import apply_polish, check_polish, polish_chunks, why_not_better
+        doc = self.panel()
+        chunk = polish_chunks(doc)[0]
+        good = [{"id": "a", "name": "ความยาวของข่าว", "help": "เปิด = สั้น · ปิด = ยาว", "on": "สั้น", "off": "ยาว"}]
+        self.assertEqual(check_polish(good, chunk), [])
+        bad = check_polish([{"id": "a", "name": "ไม่ยาว", "help": "สั้น", "on": "# หัวข้อ", "off": ""}], chunk)
+        self.assertEqual(len(bad), 4, bad)
+        self.assertTrue(check_polish([], chunk), "a control left out")
+        after, n = apply_polish(doc, good + [{"id": "n", "examples": [{"at": 2, "text": "แทน"}, {"at": 3, "text": "แทน"}]}])
+        self.assertEqual(n, {"names": 1, "help": 1, "examples": 1})
+        self.assertEqual(after["controls"][1]["examples"][0]["text"], "หนึ่ง", "examples already there are never replaced")
+        self.assertEqual(doc["controls"][0]["name"], "ห้ามเขียนยาว", "the panel given is not changed")
+        self.assertEqual(why_not_better(doc, after), [])
+        # worse or saying something new to the Agent: refused
+        changed = {"schema": "anvil-panel/1", "controls": [{**after["controls"][0], "on": {"text": "อื่น", "example": "สั้น"}},
+                                                           after["controls"][1]]}
+        self.assertTrue(any("Agent" in w for w in why_not_better(doc, changed)))
+        self.assertTrue(why_not_better(after, doc), "going back to the old panel is worse")
+        self.assertTrue(why_not_better(doc, doc), "the same panel is not better")
+
+
 class AiModelTests(unittest.TestCase):
     """"ให้ AI วิเคราะห์" asks which model and how hard to think (owner's request 8 Nov 2026)."""
 
