@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api, type LiveJobs, type WorkersState, type WorkerInfo } from "./api";
+import { useEffect, useState } from "react";
+import { api, type Backups, type LiveJobs, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 
 type Props = {
@@ -27,6 +27,22 @@ const ago = (iso: string | null) => {
 export default function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [backups, setBackups] = useState<Backups | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
+  useEffect(() => {
+    if (server !== "online") return;
+    api.backups().then(setBackups, () => setBackups(null));
+  }, [server]);
+  const backupNow = async () => {
+    setBackingUp(true);
+    try {
+      const b = await api.backupNow();
+      say(`สำรองข้อมูลแล้ว ${b.name} (${(b.size / 1048576).toFixed(1)} MB)`);
+      setBackups(await api.backups());
+    } catch (e) { say(`สำรองไม่ได้: ${(e as Error).message}`); }
+    setBackingUp(false);
+  };
+  const lastBackup = backups?.backups[0];
   const list = workers?.workers ?? [];
   const pending = list.filter((w) => !w.approved);
   const machines = list.filter((w) => w.approved);
@@ -56,6 +72,17 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
     if (token) { setToken(null); return; }
     try { setToken((await api.joinToken()).join_token); } catch (e) { say(`เปิดรหัสไม่ได้: ${(e as Error).message}`); }
   };
+  const askTwice = (id: string) => {
+    setConfirm(id);
+    window.setTimeout(() => setConfirm((x) => (x === id ? null : x)), 3000);
+  };
+  const newToken = async () => {
+    setConfirm(null);
+    try {
+      setToken((await api.newJoinToken()).join_token);
+      say("เปลี่ยนรหัสเข้าร่วมแล้ว รหัสเก่าใช้เพิ่มเครื่องใหม่ไม่ได้อีก เครื่องที่เข้าร่วมแล้วใช้ต่อได้ตามเดิม");
+    } catch (e) { say(`เปลี่ยนรหัสไม่ได้: ${(e as Error).message}`); }
+  };
   const lacks = (w: WorkerInfo) => !!focus && focus.needs.some((t) => !w.tags.includes(t));
 
   return (
@@ -83,8 +110,20 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
         <div><span className="k">รหัสเข้าร่วม</span> <span className="addr">{token ?? "••••••••"}</span>{" "}
           <button className="link small" onClick={showToken}>{token ? "ซ่อน" : "แสดง"}</button>
           {token && <button className="link small" onClick={() => { navigator.clipboard?.writeText(token).then(() => say("คัดลอกรหัสแล้ว"), () => {}); }}>คัดลอก</button>}
+          {token && (confirm === "token"
+            ? <button className="link small danger-link" onClick={newToken}>แน่ใจ? กดอีกครั้งเพื่อเปลี่ยน</button>
+            : <button className="link small" onClick={() => askTwice("token")}>เปลี่ยนรหัส</button>)}
           <div className="muted small">ให้เจ้าของเครื่องอื่นใส่ตอนเปิด Worker แล้วรอคุณกดอนุมัติที่นี่</div>
         </div>
+        {backups && (
+          <div><span className="k">สำรองข้อมูล</span>{" "}
+            {lastBackup ? <>ล่าสุด {ago(lastBackup.created_at)}</> : <span className="muted">ยังไม่มี</span>}{" "}
+            <button className="link small" disabled={backingUp} onClick={backupNow}>{backingUp ? "กำลังสำรอง…" : "สำรองตอนนี้"}</button>
+            <div className="muted small" title={backups.dir}>
+              {backups.every_hours > 0 ? `สำรองเองทุก ${backups.every_hours} ชม. เก็บ ${backups.keep_auto} ชุดล่าสุด · ` : ""}
+              มี {backups.backups.length} ชุดใน data\backups</div>
+          </div>
+        )}
       </div>
 
       {pending.length > 0 && <>
@@ -140,7 +179,7 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
                 {w.paused ? "ให้รับงานต่อ" : "พักเครื่อง"}</button>}
               {!isLocal && (confirm === w.worker_id
                 ? <button className="link danger-link" onClick={() => { setConfirm(null); act(w, "revoke", undefined, `ถอนสิทธิ์ ${w.name} แล้ว งานที่ทำอยู่คืนเข้าคิวให้เครื่องอื่น`); }}>แน่ใจ? กดอีกครั้งเพื่อถอนสิทธิ์</button>
-                : <button className="link danger-link" onClick={() => { setConfirm(w.worker_id); window.setTimeout(() => setConfirm((x) => (x === w.worker_id ? null : x)), 3000); }}>ถอนสิทธิ์</button>)}
+                : <button className="link danger-link" onClick={() => askTwice(w.worker_id)}>ถอนสิทธิ์</button>)}
             </div>
           </div>
         );

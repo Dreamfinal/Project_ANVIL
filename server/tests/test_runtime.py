@@ -87,7 +87,7 @@ class RuntimeTests(unittest.TestCase):
         cls.port = free_port()
         cls.url = f"http://127.0.0.1:{cls.port}"
         env = {**os.environ, "ANVIL_DB": cls.dbname, "ANVIL_PORT": str(cls.port), "ANVIL_DATA_DIR": str(cls.tmp),
-               "ANVIL_REAP_SECONDS": "0.5", "ANVIL_JOIN_TOKEN": JOIN, "ANVIL_MONGO_URI": MONGO_URI,
+               "ANVIL_REAP_SECONDS": "0.5", "ANVIL_JOIN_TOKEN": JOIN, "ANVIL_MONGO_URI": MONGO_URI, "ANVIL_BACKUP_HOURS": "0",
                "PYTHONIOENCODING": "utf-8"}
         cls.server_log = open(cls.tmp / "server.log", "wb")
         cls.server = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_api.py")], env=env,
@@ -1310,6 +1310,230 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual([x["name"] for x in self.admin.json("GET", "/api/flows/t/run-presets")], ["ผลิตจริง"])
         self.admin.json("DELETE", f"/api/flows/t/run-presets/{p['id']}")
         self.assertEqual(self.admin.json("GET", "/api/flows/t/run-presets"), [])
+
+
+# ---- phase 5 group 1: tests that start and stop their own Server ------------------------------
+class OwnServer:
+    """A Server process on a fixed port and data folder, so a test can kill it and start it again."""
+
+    def __init__(self, tmp: Path, dbname: str, port: int, env: dict[str, str] | None = None):
+        self.tmp, self.dbname, self.port, self.extra = tmp, dbname, port, env or {}
+        self.url = f"http://127.0.0.1:{port}"
+        self.proc = None
+        self.n = 0
+
+    def start(self) -> "OwnServer":
+        self.n += 1
+        env = {k: v for k, v in os.environ.items() if k not in ("ANVIL_JOIN_TOKEN", "ANVIL_ADMIN_TOKEN")}
+        env.update({"ANVIL_DB": self.dbname, "ANVIL_PORT": str(self.port), "ANVIL_DATA_DIR": str(self.tmp),
+                    "ANVIL_REAP_SECONDS": "0.5", "ANVIL_MONGO_URI": MONGO_URI, "PYTHONIOENCODING": "utf-8", "ANVIL_BACKUP_HOURS": "0",
+                    **self.extra})
+        self.log = open(self.tmp / f"server-{self.n}.log", "wb")
+        self.proc = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_api.py")], env=env,
+                                     stdout=self.log, stderr=subprocess.STDOUT)
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                urllib.request.urlopen(self.url + "/api/health", timeout=1)
+                return self
+            except Exception:
+                time.sleep(0.2)
+        raise RuntimeError("server did not start: " + (self.tmp / f"server-{self.n}.log").read_text("utf-8", "replace"))
+
+    def kill(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.kill()  # like pulling the plug: no shutdown code runs
+            self.proc.wait()
+        if self.proc:
+            self.log.close()
+        self.proc = None
+
+
+@unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
+class ServerLifeTests(unittest.TestCase):
+    def setUp(self):
+        from pymongo import MongoClient
+        self.tmp = Path(tempfile.mkdtemp(prefix="anvil-life-"))
+        self.dbname = f"anvil_test_{uuid.uuid4().hex[:8]}"
+        self.db = MongoClient(MONGO_URI, tz_aware=True)[self.dbname]
+        self.addCleanup(lambda: (self.db.client.drop_database(self.dbname), self.db.client.close()))
+
+    def server(self, **env) -> OwnServer:
+        s = OwnServer(self.tmp, self.dbname, free_port(), env)
+        self.addCleanup(s.kill)
+        return s.start()
+
+    @unittest.skipUnless(os.name == "nt", "DPAPI is Windows only")
+    def test_s1_server_secrets_are_protected(self):
+        """Phase 5 C8: the old plain token files are moved into a protected file and deleted, the join code is
+        read from the machines tab, a new code stops the old one, and plain worker key files get protected."""
+        (self.tmp / "join_token.txt").write_text("old-join-123", encoding="utf-8")
+        (self.tmp / "admin_token.txt").write_text("old-admin-456", encoding="utf-8")
+        (self.tmp / "x-worker.json").write_text(json.dumps({"server": "http://x", "worker_id": "w_x", "key": "wk_plain"}),
+                                                encoding="utf-8")
+        s = self.server()
+        self.assertFalse((self.tmp / "join_token.txt").exists())
+        self.assertFalse((self.tmp / "admin_token.txt").exists())
+        raw = (self.tmp / "server-secrets.json").read_text(encoding="utf-8")
+        self.assertNotIn("old-join-123", raw)
+        self.assertNotIn("old-admin-456", raw)
+        self.assertEqual(set(json.loads(raw)), {"join_token", "admin_token"})
+        self.assertIn("dpapi", json.loads(raw)["join_token"])
+        kf = json.loads((self.tmp / "x-worker.json").read_text(encoding="utf-8"))
+        self.assertNotIn("key", kf)
+        self.assertIn("key_dpapi", kf)
+
+        admin = Client(s.url)
+        self.assertEqual(admin.json("GET", "/api/join-token")["join_token"], "old-join-123", "the same code as before")
+        far = {"X-Forwarded-For": "203.0.113.9"}
+        with self.assertRaises(ApiError) as e:
+            Client(s.url).json("GET", "/api/join-token", headers=far)
+        self.assertEqual(e.exception.status, 403, "only this machine (or the admin token) can see the code")
+        self.assertEqual(Client(s.url).json("GET", "/api/join-token", headers={**far, "X-Admin-Token": "old-admin-456"})
+                         ["join_token"], "old-join-123", "the admin token still works after the move")
+        reg = Client(s.url).json("POST", "/api/workers/register", {"name": "s1-a", "tags": ["s1"]},
+                                 headers={"X-Join-Token": "old-join-123"})
+        new = admin.json("POST", "/api/join-token")["join_token"]
+        self.assertNotEqual(new, "old-join-123")
+        with self.assertRaises(ApiError) as e:
+            Client(s.url).json("POST", "/api/workers/register", {"name": "s1-b", "tags": ["s1"]},
+                               headers={"X-Join-Token": "old-join-123"})
+        self.assertEqual(e.exception.status, 403, "the old code cannot add machines any more")
+        Client(s.url).json("POST", "/api/workers/register", {"name": "s1-b", "tags": ["s1"]}, headers={"X-Join-Token": new})
+        self.assertIsNone(Client(s.url, reg["key"]).json("POST", "/api/worker/claim", {"tags": ["s1"]})["job"],
+                          "a machine that joined with the old code keeps working")
+        s.kill()
+        s.start()
+        self.assertEqual(admin.json("GET", "/api/join-token")["join_token"], new, "the new code survives a restart")
+
+    def test_s2_timers_survive_a_server_restart(self):
+        """Phase 5 B (moved from phase 2): pull the Server's plug while a delay, a timeout and a clock count down.
+        Whatever came due while it was off fires once when it is back; whatever is not due yet fires on time."""
+        from datetime import datetime, timedelta, timezone
+        s = self.server(ANVIL_JOIN_TOKEN=JOIN)
+        admin = Client(s.url)
+        t = "s2"
+        f = flow([box("S", requires=[t]),
+                  gate("d1", "delay", ["in"], ["out"], seconds=5), box("C1", requires=[t]),
+                  gate("d2", "delay", ["in"], ["out"], seconds=22), box("C2", requires=[t]),
+                  box("slow", requires=[t], executor={"type": "passthrough", "delay": 25}),
+                  gate("late", "timeout", ["start", "arrived"], ["late"], seconds=5), box("L", requires=[t])],
+                 [edge("S", "out", "d1", "in"), edge("d1", "out", "C1", "in"),
+                  edge("S", "out", "d2", "in"), edge("d2", "out", "C2", "in"),
+                  edge("S", "out", "slow", "in"), edge("S", "out", "late", "start"), edge("slow", "out", "late", "arrived"),
+                  edge("late", "late", "L", "in")])
+        clock = flow([gate("clk", "clock", [], ["tick"], every_minutes=60), box("K", requires=[t])],
+                     [edge("clk", "tick", "K", "in")])
+        admin.json("PUT", "/api/flows/clock-s2", {**clock, "name": "clock-s2"})
+        admin.json("POST", "/api/flows/clock-s2/schedule", {"active": True})
+        log = open(self.tmp / "worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", s.url, "--join-token", JOIN,
+                              "--name", "s2", "--tags", t, "--slots", "4", "--key-file", str(self.tmp / "s2.json"),
+                              "--workdir", str(self.tmp / "work")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        v = admin.json("POST", "/api/flows/t/publish", f)
+        run = admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": [{"box": "S", "port": "in", "data": {"n": 1}}]})["run_id"]
+        deadline = time.time() + 30
+        while not self.db.gate_timers.count_documents({"run_id": run}) == 3 and time.time() < deadline:
+            time.sleep(0.2)
+        self.assertEqual(self.db.gate_timers.count_documents({"run_id": run}), 3, "two delays and a timeout counting")
+        s_done = self.db.jobs.find_one({"run_id": run, "box": "S"})["finished_at"]
+        self.db.flow_schedules.update_one({"_id": "clock-s2"},
+                                          {"$set": {"next.clk": datetime.now(timezone.utc) + timedelta(seconds=2)}})
+
+        s.kill()
+        off = datetime.now(timezone.utc)
+        time.sleep(9)  # d1, the timeout and the clock all come due while the Server is off
+        self.assertEqual(self.db.jobs.count_documents({"run_id": run, "box": {"$in": ["C1", "L"]}}), 0)
+        self.assertIsNone(self.db.runs.find_one({"name": "clock-s2"}))
+        s.start()
+        back = datetime.now(timezone.utc)
+        self.assertGreater(back - off, timedelta(seconds=8))
+
+        def wait_job(b, secs=20):
+            end = time.time() + secs
+            while time.time() < end:
+                j = self.db.jobs.find_one({"run_id": run, "box": b})
+                if j:
+                    return j
+                time.sleep(0.2)
+            self.fail(f"{b} never got its piece")
+
+        self.assertGreaterEqual(wait_job("C1")["created_at"], back, "the delay that came due while off moved on")
+        self.assertGreaterEqual(wait_job("L")["created_at"], back, "the timeout that came due while off fired 'late'")
+        c2 = wait_job("C2", 40)
+        self.assertGreaterEqual(c2["created_at"] - s_done, timedelta(seconds=21), "the delay not due yet waited its full time")
+        self.assertLess(c2["created_at"] - s_done, timedelta(seconds=28), "…and not much longer")
+        end = time.time() + 20
+        while time.time() < end and not self.db.runs.find_one({"name": "clock-s2"}):
+            time.sleep(0.2)
+        time.sleep(2)
+        self.assertEqual(self.db.runs.count_documents({"name": "clock-s2"}), 1, "the missed tick fired once, not twice")
+        nxt = self.db.flow_schedules.find_one({"_id": "clock-s2"})["next"]["clk"]
+        self.assertGreater(nxt, datetime.now(timezone.utc) + timedelta(minutes=50), "the next tick is an hour on")
+        for b in ("C1", "C2", "L"):
+            self.assertEqual(self.db.jobs.count_documents({"run_id": run, "box": b}), 1, f"{b} got its piece once")
+        admin.json("POST", f"/api/runs/{run}/cancel")
+
+    def cli(self, *args, server_url):
+        env = {**os.environ, "ANVIL_DB": self.dbname, "ANVIL_DATA_DIR": str(self.tmp), "ANVIL_MONGO_URI": MONGO_URI,
+               "PYTHONIOENCODING": "utf-8"}
+        return subprocess.run([sys.executable, str(SERVER_DIR / "anvil_cli.py"), "--server", server_url, *args],
+                              env=env, capture_output=True, text=True, encoding="utf-8", timeout=120)
+
+    def test_s3_backup_and_restore(self):
+        """Phase 5 B: back up while the Server runs (by itself and from the button), change things, restore with the
+        Server off: runs, files in packets, machines and flow drafts come back; what was there is backed up first."""
+        s = self.server(ANVIL_JOIN_TOKEN=JOIN, ANVIL_BACKUP_HOURS="24")
+        admin = Client(s.url)
+        end = time.time() + 20
+        while time.time() < end and not list((self.tmp / "backups").glob("anvil-auto-*.zip")):
+            time.sleep(0.3)
+        self.assertEqual(len(list((self.tmp / "backups").glob("anvil-auto-*.zip"))), 1, "the first automatic backup")
+
+        f = flow([box("S", requires=["s3"])], [])
+        admin.json("PUT", "/api/flows/ผังสำรอง", {**f, "name": "ผังสำรอง"})
+        src = self.tmp / "ข่าว.txt"
+        src.write_bytes("ข่าวที่ต้องอยู่หลังกู้คืน".encode("utf-8") * 50)
+        item = admin.put_file(src)
+        Client(s.url).json("POST", "/api/workers/register", {"name": "s3-pc", "tags": ["s3"]}, headers={"X-Join-Token": JOIN})
+        v = admin.json("POST", "/api/flows/t/publish", f)
+        run1 = admin.json("POST", "/api/runs", {"version_id": v["version_id"],
+                                                 "inputs": [{"box": "S", "port": "in", "items": [item], "data": None}]})["run_id"]
+        b = admin.json("POST", "/api/backups")
+        self.assertEqual(b["kind"], "manual")
+        listed = admin.json("GET", "/api/backups")["backups"]
+        self.assertEqual(listed[0]["name"], b["name"], "newest first")
+        self.assertEqual(listed[0]["runs"], 1)
+        counts = {c: self.db[c].count_documents({}) for c in ("runs", "jobs", "packets", "workers", "flow_versions", "blobs.files")}
+
+        # things change after the backup
+        admin.json("PUT", "/api/flows/ผังใหม่", {**f, "name": "ผังใหม่"})
+        (self.tmp / "flows" / "ผังสำรอง.json").unlink()
+        run2 = admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": [{"box": "S", "port": "in", "data": {"n": 2}}]})["run_id"]
+
+        r = self.cli("restore", b["name"], "--yes", server_url=s.url)
+        self.assertNotEqual(r.returncode, 0, "no restore while the Server runs")
+        self.assertIn("ปิด Server ก่อน", r.stderr)
+        s.kill()
+        r = self.cli("restore", b["name"], "--yes", server_url=s.url)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual({c: self.db[c].count_documents({}) for c in counts}, counts, "the database is as it was")
+        self.assertIsNotNone(self.db.runs.find_one({"_id": run1}))
+        self.assertIsNone(self.db.runs.find_one({"_id": run2}), "the run started after the backup is gone")
+        self.assertEqual(sorted(p.name for p in (self.tmp / "flows").glob("*.json")), ["ผังสำรอง.json"])
+        old = [p for p in self.tmp.iterdir() if p.name.startswith("flows.before-restore-")]
+        self.assertEqual([sorted(x.name for x in old[0].glob("*.json"))], [["ผังใหม่.json"]], "the drafts before the restore are kept")
+        self.assertEqual(len(list((self.tmp / "backups").glob("anvil-before-restore-*.zip"))), 1, "a backup of what was there")
+
+        s.start()
+        self.assertEqual(urllib.request.urlopen(f"{s.url}/api/blobs/{item['sha256']}").read(), src.read_bytes(),
+                         "the file in the packet came back byte for byte")
+        self.assertEqual(admin.json("GET", "/api/flows/ผังสำรอง")["name"], "ผังสำรอง")
+        self.assertIn("state", admin.json("GET", f"/api/runs/{run1}"))
+        listed = admin.json("GET", "/api/backups")["backups"]
+        self.assertEqual(sorted(x["kind"] for x in listed), ["auto", "before-restore", "manual"])
 
 
 if __name__ == "__main__":

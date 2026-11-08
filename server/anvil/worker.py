@@ -933,47 +933,20 @@ def process_alive(pid: int) -> bool:
         return False
 
 
-def _dpapi(data: bytes, protect: bool) -> bytes:
-    """Windows DPAPI for the current user. Tested 7 Nov 2026: the Codex sandbox can read the worker's files
-    but cannot unprotect DPAPI data ("The system cannot find the file specified"), so an agent cannot
-    read the worker key even though it can open the key file."""
-    import ctypes
-    from ctypes import wintypes
-
-    class Blob(ctypes.Structure):
-        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
-
-    buf = ctypes.create_string_buffer(data, len(data))
-    src, out = Blob(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_char))), Blob()
-    crypt = ctypes.windll.crypt32
-    fn = crypt.CryptProtectData if protect else crypt.CryptUnprotectData
-    ok = fn(ctypes.byref(src), None if not protect else "ANVIL worker key", None, None, None, 0x1, ctypes.byref(out))
-    if not ok:
-        raise OSError(ctypes.GetLastError(), "DPAPI ใช้ไม่ได้")
-    try:
-        return ctypes.string_at(out.pbData, out.cbData)
-    finally:
-        ctypes.windll.kernel32.LocalFree(out.pbData)
-
-
 def save_key(key_file: Path, doc: dict[str, Any]) -> None:
-    """The key file: on Windows the key is DPAPI-protected (key_dpapi), elsewhere readable by this user only."""
-    import base64
+    """The key file: on Windows the key is DPAPI-protected (key_dpapi), elsewhere readable by this user only.
+    Tested 7 Nov 2026: the Codex sandbox can open the key file but cannot unprotect the key (see secretbox)."""
+    from .secretbox import seal, write_private
     doc = dict(doc)
     if os.name == "nt":
-        doc["key_dpapi"] = base64.b64encode(_dpapi(doc.pop("key").encode("utf-8"), True)).decode("ascii")
-    key_file.parent.mkdir(parents=True, exist_ok=True)
-    tmp = key_file.with_name(key_file.name + ".part")
-    tmp.write_text(json.dumps(doc, indent=2), encoding="utf-8")
-    if os.name != "nt":
-        os.chmod(tmp, 0o600)
-    os.replace(tmp, key_file)
+        doc["key_dpapi"] = seal(doc.pop("key"), "ANVIL worker key")["dpapi"]
+    write_private(key_file, doc)
 
 
 def read_key(doc: dict[str, Any]) -> str:
-    import base64
+    from .secretbox import reveal
     if doc.get("key_dpapi"):
-        return _dpapi(base64.b64decode(doc["key_dpapi"]), False).decode("utf-8")
+        return reveal({"dpapi": doc["key_dpapi"]})
     return doc["key"]
 
 
@@ -987,7 +960,7 @@ def load_or_register(server: str, name: str, tags: list[str], slots: int, join_t
                 save_key(key_file, {**k, "key": key})  # an older plain-text key file: protect it now
             return k["worker_id"], key
     if not join_token:
-        raise SystemExit("เครื่องนี้ยังไม่ได้ลงทะเบียน ใส่ --join-token (ดูไฟล์ data/join_token.txt บนเครื่อง Server)")
+        raise SystemExit("เครื่องนี้ยังไม่ได้ลงทะเบียน ใส่ --join-token (ดูรหัสเข้าร่วมในแท็บ \"เครื่อง\" บนหน้าจอของเครื่อง Server)")
     r = Client(server).json("POST", "/api/workers/register", {"name": name, "tags": tags, "slots": slots},
                             headers={"X-Join-Token": join_token})
     save_key(key_file, {"server": server, **r})

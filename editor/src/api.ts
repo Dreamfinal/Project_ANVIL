@@ -81,6 +81,10 @@ export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: 
   /** approved = may take work (false: waiting for the owner); local = registered from the server's own machine */
   approved: boolean; paused: boolean; local: boolean; created_at: string | null };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
+/** phase 5 B: a backup zip in data/backups (auto = once a day, manual = the button, before-restore = made by a restore) */
+export type BackupInfo = { name: string; path: string; size: number; kind: "auto" | "manual" | "before-restore" | "?";
+  created_at: string | null; flows: number | null; blobs: number | null; runs: number | null };
+export type Backups = { dir: string; every_hours: number; keep_auto: number; backups: BackupInfo[] };
 
 async function sha256(file: Blob): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -105,6 +109,9 @@ export const api = {
   manageWorker: (id: string, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean) =>
     call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`, paused == null ? {} : { paused }),
   joinToken: () => call<{ join_token: string }>("GET", "/api/join-token"),
+  newJoinToken: () => call<{ join_token: string }>("POST", "/api/join-token"),
+  backups: () => call<Backups>("GET", "/api/backups"),
+  backupNow: () => call<BackupInfo>("POST", "/api/backups"),
   runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),

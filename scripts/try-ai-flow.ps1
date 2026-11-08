@@ -4,7 +4,8 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $env:PYTHONIOENCODING = "utf-8"
 $py = "server\.venv\Scripts\python.exe"
-$tok = (Get-Content data\join_token.txt -Raw).Trim()
+# the join token is kept protected (phase 5 C8); this machine asks the Server for it
+$tok = (Invoke-RestMethod "http://127.0.0.1:8790/api/join-token").join_token
 $work = "data\ai-work"
 New-Item -ItemType Directory -Force $work, "data\flows" | Out-Null
 # the sample flow ships in examples\ (data\ is not in Git); copy it in on a fresh machine

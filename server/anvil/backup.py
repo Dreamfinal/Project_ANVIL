@@ -1,0 +1,194 @@
+"""Backups of everything the Server keeps (phase 5 B): the database (flows' versions, runs, jobs, results,
+machines, presets, files in packets) and the flow drafts in data/flows.
+
+One backup = one zip in data/backups:
+    manifest.json            what is inside (counts per collection, number of files)
+    db/<collection>.jsonl    one document per line (MongoDB extended JSON, so dates and bytes survive)
+    blobs/<sha256>           the files in packets / panels / scripts, as they are (GridFS bucket "blobs")
+    flows/<name>.json        the drafts on the canvas
+
+The server's secrets (data/server-secrets.json, worker key files) are NOT in a backup: on Windows they only
+open for this user on this machine. Machines that joined keep working after a restore (their keys are checked
+against the workers collection, which is in the backup); a restore on a new PC makes a new join code.
+
+Restore runs from the command line with the Server off (anvil_cli.py restore <zip>), and first makes a
+backup of what is there now, so a restore can itself be undone.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from bson import json_util
+from pymongo.database import Database
+
+FORMAT = "anvil-backup/1"
+AUTO_KEEP = int(os.environ.get("ANVIL_BACKUP_KEEP", "7"))
+NAME_RE = re.compile(r"^anvil-(auto|manual|before-restore)-(\d{8}-\d{6})(-\d+)?\.zip$")
+BLOB_COLLECTIONS = ("blobs.files", "blobs.chunks")
+
+
+def backup_dir(data_dir: Path) -> Path:
+    return Path(os.environ.get("ANVIL_BACKUP_DIR", data_dir / "backups"))
+
+
+def _stamp() -> str:
+    return datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manual") -> dict[str, Any]:
+    """Safe while the Server runs: everything is read from one snapshot of the database (falls back to a plain
+    read if the snapshot is too old to keep, e.g. a very large database)."""
+    from pymongo.errors import OperationFailure
+    dest = backup_dir(data_dir)
+    dest.mkdir(parents=True, exist_ok=True)
+    stamp = _stamp()
+    name, n = f"anvil-{kind}-{stamp}.zip", 1
+    while (dest / name).exists():  # two backups in the same second
+        n += 1
+        name = f"anvil-{kind}-{stamp}-{n}.zip"
+    part = dest / (name + ".part")
+    try:
+        with db.client.start_session(snapshot=True) as s:
+            _write(db, part, flow_dir, kind, s)
+    except OperationFailure:
+        _write(db, part, flow_dir, kind, None)
+    os.replace(part, dest / name)
+    if kind == "auto":
+        prune(data_dir)
+    return describe(dest / name)
+
+
+def _write(db: Database, part: Path, flow_dir: Path, kind: str, s) -> None:
+    import gridfs
+    counts: dict[str, int] = {}
+    files = 0
+    with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for coll in sorted(db.list_collection_names(session=s)):
+            if coll in BLOB_COLLECTIONS or coll.startswith("system."):
+                continue
+            c = 0
+            with z.open(f"db/{coll}.jsonl", "w") as f:
+                for doc in db[coll].find({}, batch_size=500, session=s):
+                    f.write(json_util.dumps(doc, json_options=json_util.CANONICAL_JSON_OPTIONS).encode("utf-8") + b"\n")
+                    c += 1
+            counts[coll] = c
+        bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+        seen: set[str] = set()
+        for fdoc in db["blobs.files"].find({}, {"filename": 1}, session=s):
+            fn = fdoc["filename"]
+            if fn in seen:
+                continue
+            seen.add(fn)
+            with bucket.open_download_stream(fdoc["_id"], session=s) as src, \
+                    z.open(zipfile.ZipInfo(f"blobs/{fn}", date_time=(2020, 1, 1, 0, 0, 0)), "w") as out:
+                while chunk := src.read(1 << 20):
+                    out.write(chunk)
+            files += 1
+        flows = 0
+        if flow_dir.exists():
+            for p in sorted(flow_dir.glob("*.json")):
+                z.write(p, f"flows/{p.name}")
+                flows += 1
+        manifest = {"format": FORMAT, "created_at": datetime.now(timezone.utc).isoformat(), "kind": kind,
+                    "collections": counts, "blobs": files, "flows": flows}
+        z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+
+
+def describe(p: Path) -> dict[str, Any]:
+    m = NAME_RE.match(p.name)
+    try:
+        with zipfile.ZipFile(p) as z:
+            man = json.loads(z.read("manifest.json"))
+    except Exception:
+        man = {}
+    return {"name": p.name, "path": str(p), "size": p.stat().st_size, "kind": m.group(1) if m else "?",
+            "created_at": man.get("created_at"), "flows": man.get("flows"), "blobs": man.get("blobs"),
+            "runs": (man.get("collections") or {}).get("runs")}
+
+
+def list_backups(data_dir: Path) -> list[dict[str, Any]]:
+    d = backup_dir(data_dir)
+    if not d.exists():
+        return []
+    return [describe(p) for p in sorted(d.glob("anvil-*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)]
+
+
+def prune(data_dir: Path) -> None:
+    """Keep the newest AUTO_KEEP automatic backups; ones made by hand or before a restore are never removed."""
+    autos = sorted(backup_dir(data_dir).glob("anvil-auto-*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for p in autos[AUTO_KEEP:]:
+        p.unlink(missing_ok=True)
+
+
+def last_auto_age_hours(data_dir: Path) -> float | None:
+    autos = list(backup_dir(data_dir).glob("anvil-auto-*.zip")) if backup_dir(data_dir).exists() else []
+    if not autos:
+        return None
+    newest = max(p.stat().st_mtime for p in autos)
+    return (datetime.now().timestamp() - newest) / 3600
+
+
+def check(zip_path: Path) -> dict[str, Any]:
+    """Open a backup and check every part reads (CRC); returns its manifest."""
+    with zipfile.ZipFile(zip_path) as z:
+        man = json.loads(z.read("manifest.json"))
+        if man.get("format") != FORMAT:
+            raise ValueError(f"ไม่ใช่ไฟล์สำรองของ ANVIL ({man.get('format')!r})")
+        bad = z.testzip()
+        if bad:
+            raise ValueError(f"ไฟล์สำรองเสีย: {bad}")
+    return man
+
+
+def restore(db: Database, zip_path: Path, data_dir: Path, flow_dir: Path) -> dict[str, Any]:
+    """Put a backup back: every collection is replaced by the one in the backup (collections the backup does not
+    have are emptied), files are re-stored, and data/flows is replaced (the old folder is kept beside it).
+    The caller makes sure the Server is off."""
+    import gridfs
+    from .db import ensure_indexes
+    man = check(zip_path)
+    before = make_backup(db, data_dir, flow_dir, kind="before-restore")
+    with zipfile.ZipFile(zip_path) as z:
+        names = z.namelist()
+        in_backup = {n[3:-6] for n in names if n.startswith("db/") and n.endswith(".jsonl")}
+        for coll in db.list_collection_names():
+            if not coll.startswith("system.") and (coll in BLOB_COLLECTIONS or coll not in in_backup):
+                db.drop_collection(coll)
+        for coll in sorted(in_backup):
+            db.drop_collection(coll)
+            batch: list[dict[str, Any]] = []
+            with z.open(f"db/{coll}.jsonl") as f:
+                for line in f:
+                    if line.strip():
+                        batch.append(json_util.loads(line.decode("utf-8")))
+                    if len(batch) >= 500:
+                        db[coll].insert_many(batch, ordered=False)
+                        batch = []
+            if batch:
+                db[coll].insert_many(batch, ordered=False)
+        bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+        for n in names:
+            if n.startswith("blobs/") and len(n) > 6:
+                with z.open(n) as src:
+                    bucket.upload_from_stream(n[6:], src)
+        flows = [n for n in names if n.startswith("flows/") and n.endswith(".json")]
+        kept = None
+        if flow_dir.exists() and any(flow_dir.iterdir()):
+            kept = flow_dir.with_name(f"{flow_dir.name}.before-restore-{_stamp()}")
+            flow_dir.rename(kept)
+        flow_dir.mkdir(parents=True, exist_ok=True)
+        for n in flows:
+            name = Path(n).name
+            if name and "/" not in n[6:] and ".." not in name:
+                (flow_dir / name).write_bytes(z.read(n))
+    ensure_indexes(db)
+    return {"restored": zip_path.name, "created_at": man.get("created_at"), "collections": man.get("collections"),
+            "blobs": man.get("blobs"), "flows": len(flows), "before": before["path"],
+            "old_flows": str(kept) if kept else None}

@@ -3,7 +3,7 @@
 Run: python server/run_api.py   (listens on 127.0.0.1:8790 by default)
 
 Admin endpoints (flows, publish, runs) accept requests from this machine only, or with the
-X-Admin-Token header (token in data/admin_token.txt). Worker endpoints need the worker's own key.
+X-Admin-Token header (kept protected in data/server-secrets.json). Worker endpoints need the worker's own key.
 """
 
 from __future__ import annotations
@@ -50,14 +50,67 @@ def get_db():
     return _db
 
 
+# The server's own secrets (phase 5 C8): the join token helper machines type once, and the admin token for
+# admin calls from another machine. Kept in data/server-secrets.json, DPAPI-protected on Windows (secretbox),
+# so an agent on this machine that can read files still cannot read them. The owner sees the join token on
+# the machines tab. Older installs had plain data/join_token.txt / admin_token.txt: moved in, then deleted.
+SECRETS_FILE = "server-secrets.json"
+_secrets: dict[str, str] = {}
+_secrets_lock = threading.Lock()
+
+
+def _secret_store() -> dict[str, Any]:
+    p = DATA_DIR / SECRETS_FILE
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
 def _secret(name: str, env: str) -> str:
+    from .secretbox import reveal, seal, write_private
     if os.environ.get(env):
         return os.environ[env]
-    p = DATA_DIR / name
-    if not p.exists():
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        p.write_text(secrets.token_urlsafe(24), encoding="utf-8")
-    return p.read_text(encoding="utf-8").strip()
+    with _secrets_lock:
+        if name in _secrets:
+            return _secrets[name]
+        store = _secret_store()
+        legacy = DATA_DIR / f"{name}.txt"
+        if name in store:
+            val = reveal(store[name])
+        else:
+            val = legacy.read_text(encoding="utf-8").strip() if legacy.exists() else secrets.token_urlsafe(24)
+            store[name] = seal(val, f"ANVIL {name}")
+            write_private(DATA_DIR / SECRETS_FILE, store)
+        if legacy.exists():
+            legacy.unlink()  # only once the protected copy is on disk
+        _secrets[name] = val
+        return val
+
+
+def _new_secret(name: str, env: str) -> str:
+    """A fresh value (the "เปลี่ยนรหัส" button). Machines that already joined keep their own keys."""
+    from .secretbox import seal, write_private
+    if os.environ.get(env):
+        raise HTTPException(409, f"รหัสนี้ตั้งไว้ใน {env} ของ Server เปลี่ยนจากหน้าจอไม่ได้")
+    with _secrets_lock:
+        val = secrets.token_urlsafe(24)
+        store = _secret_store()
+        store[name] = seal(val, f"ANVIL {name}")
+        write_private(DATA_DIR / SECRETS_FILE, store)
+        _secrets[name] = val
+        return val
+
+
+def _protect_old_key_files() -> None:
+    """Worker key files in data/ written before keys were protected (e.g. a test worker): protect them now."""
+    if os.name != "nt" or not DATA_DIR.exists():
+        return
+    from .worker import save_key
+    for p in DATA_DIR.glob("*.json"):
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and doc.get("key") and doc.get("worker_id"):
+                save_key(p, doc)
+        except Exception as e:
+            print(f"[anvil] could not protect {p.name}: {e!r}", flush=True)
 
 
 def _reaper(stop: threading.Event) -> None:
@@ -77,14 +130,36 @@ def _reaper(stop: threading.Event) -> None:
             print(f"[anvil] run targets: {e!r}", flush=True)
 
 
+BACKUP_HOURS = float(os.environ.get("ANVIL_BACKUP_HOURS", "24"))  # 0 = no automatic backups
+
+
+def _backup_loop(stop: threading.Event) -> None:
+    """An automatic backup when the last one is BACKUP_HOURS old (checked every 10 minutes, and at start).
+    Its own thread, so a long backup never holds up the timers."""
+    from . import backup
+    wait = 5.0
+    while not stop.wait(wait):
+        wait = 600.0
+        try:
+            age = backup.last_auto_age_hours(DATA_DIR)
+            if age is None or age >= BACKUP_HOURS:
+                b = backup.make_backup(get_db(), DATA_DIR, FLOW_DIR, kind="auto")
+                print(f"[anvil] automatic backup {b['name']} ({b['size'] // 1024} KB)", flush=True)
+        except Exception as e:
+            print(f"[anvil] automatic backup: {e!r}", flush=True)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # create the tokens up front so the owner can hand the join token to helper machines
-    _secret("join_token.txt", "ANVIL_JOIN_TOKEN")
-    _secret("admin_token.txt", "ANVIL_ADMIN_TOKEN")
+    _secret("join_token", "ANVIL_JOIN_TOKEN")
+    _secret("admin_token", "ANVIL_ADMIN_TOKEN")
+    _protect_old_key_files()
     stop = threading.Event()
     t = threading.Thread(target=_reaper, args=(stop,), daemon=True, name="anvil-reaper")
     t.start()
+    if BACKUP_HOURS > 0:
+        threading.Thread(target=_backup_loop, args=(stop,), daemon=True, name="anvil-backup").start()
     yield
     stop.set()
     _stop_local_worker()
@@ -110,7 +185,7 @@ def is_local(request: Request) -> bool:
 def require_admin(request: Request, x_admin_token: str | None = Header(default=None)) -> None:
     if is_local(request):
         return
-    if x_admin_token and secrets.compare_digest(x_admin_token, _secret("admin_token.txt", "ANVIL_ADMIN_TOKEN")):
+    if x_admin_token and secrets.compare_digest(x_admin_token, _secret("admin_token", "ANVIL_ADMIN_TOKEN")):
         return
     raise HTTPException(403, "ต้องเรียกจากเครื่อง Server หรือใส่ X-Admin-Token")
 
@@ -493,7 +568,35 @@ def manage_worker(wid: str, action: str, body: dict[str, Any] = Body(default={})
 @app.get("/api/join-token", dependencies=[Depends(require_admin)])
 def join_token() -> dict[str, Any]:
     """The code helper machines type to join, shown on the machines tab (only to this machine / the admin)."""
-    return {"join_token": _secret("join_token.txt", "ANVIL_JOIN_TOKEN")}
+    return {"join_token": _secret("join_token", "ANVIL_JOIN_TOKEN")}
+
+
+@app.get("/api/backups", dependencies=[Depends(require_admin)])
+def backups() -> dict[str, Any]:
+    """Backups in data/backups, newest first (machines tab, Server card)."""
+    from . import backup
+    return {"dir": str(backup.backup_dir(DATA_DIR)), "every_hours": BACKUP_HOURS, "keep_auto": backup.AUTO_KEEP,
+            "backups": backup.list_backups(DATA_DIR)}
+
+
+_backup_lock = threading.Lock()
+
+
+@app.post("/api/backups", dependencies=[Depends(require_admin)])
+def backup_now() -> dict[str, Any]:
+    from . import backup
+    if not _backup_lock.acquire(blocking=False):
+        raise HTTPException(409, "กำลังสำรองอยู่ รอสักครู่")
+    try:
+        return backup.make_backup(get_db(), DATA_DIR, FLOW_DIR, kind="manual")
+    finally:
+        _backup_lock.release()
+
+
+@app.post("/api/join-token", dependencies=[Depends(require_admin)])
+def new_join_token() -> dict[str, Any]:
+    """A new join code: the old one can no longer register machines; machines that joined keep working."""
+    return {"join_token": _new_secret("join_token", "ANVIL_JOIN_TOKEN")}
 
 
 # ---------------------------------------------------------------- a helper worker on this machine
@@ -538,9 +641,10 @@ def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
             proc = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve().parents[1] / "run_worker.py"),
                  "--server", f"http://127.0.0.1:{port}", "--name", name, "--slots", str(slots),
-                 "--join-token", _secret("join_token.txt", "ANVIL_JOIN_TOKEN"),
                  "--key-file", str(DATA_DIR / "local-worker.json"), "--parent-pid", str(os.getpid())],
-                stdout=log, stderr=subprocess.STDOUT, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+                # the join token goes in the environment, not the command line, which any program can list
+                stdout=log, stderr=subprocess.STDOUT,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8", "ANVIL_JOIN_TOKEN": _secret("join_token", "ANVIL_JOIN_TOKEN")})
             _local.update(proc=proc, slots=slots, log=log)
     return _local_worker_state()
 
@@ -682,7 +786,7 @@ def get_blob(digest: str):
 @app.post("/api/workers/register")
 def register_worker(request: Request, body: dict[str, Any] = Body(...),
                     x_join_token: str | None = Header(default=None)) -> dict[str, Any]:
-    if not x_join_token or not secrets.compare_digest(x_join_token, _secret("join_token.txt", "ANVIL_JOIN_TOKEN")):
+    if not x_join_token or not secrets.compare_digest(x_join_token, _secret("join_token", "ANVIL_JOIN_TOKEN")):
         raise HTTPException(403, "รหัสเข้าร่วม (join token) ไม่ถูกต้อง")
     tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]
     # a machine from elsewhere waits for the owner to approve it; this machine itself is trusted
