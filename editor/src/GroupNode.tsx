@@ -1,6 +1,6 @@
 import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
-import { GROUP_HEAD, ROW, groupPortsHeight } from "./model";
+import { GROUP_HEAD, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW, groupPortsHeight } from "./model";
 import type { GroupNode as GroupNodeType } from "./types";
 import { EditorContext } from "./context";
 import LiveBadge from "./LiveBadge";
@@ -9,7 +9,10 @@ import { CrewBadge } from "./CrewView";
 function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   const ctx = useContext(EditorContext);
   const counts = ctx.live?.boxes[id];
-  const top = (i: number) => GROUP_HEAD + 8 + i * ROW + ROW / 2;
+  // the port rows start under the head and the fixed "ขาเข้า / ขาออก" heading row
+  const COL_TOP = GROUP_HEAD + 8;
+  const top = (i: number) => COL_TOP + PORT_HEAD + i * ROW + ROW / 2;
+  const open = !data.collapsed;
   return (
     <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`}>
       {!data.collapsed && (
@@ -27,30 +30,32 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
           : <span className="muted small">{data.collapsed ? `${ctx.countInside(id)} กล่องข้างใน` : "กรุ๊ป"}</span>}
       </div>
 
-      {data.inputs.map((p, i) => (
-        <div key={p.id} className="gport-label in" style={{ top: top(i) }}>
-          {data.collapsed ? p.name : <>▸ {p.name}</>}
-        </div>
-      ))}
-      {data.outputs.map((p, i) => (
-        <div key={p.id} className="gport-label out" style={{ top: top(i) }}>
-          {data.collapsed ? p.name : <>{p.name} ▸</>}
-        </div>
-      ))}
+      {/* the names of the ports, one column per side under a fixed heading. Open, the inner ends of the ports
+          sit on the inner side of the column (all at one line), so pipes inside never run over a name
+          (owner 9 Nov 2026: "เส้นมันทับคำอธิบาย") */}
+      <div className="gport-col in" style={{ top: COL_TOP }}>
+        <div className="gport-head">{IN_HEAD}</div>
+        {data.inputs.map((p) => (
+          <div key={p.id} className="gport-row">
+            {open ? <>▸ {p.name}</> : p.name}
+            {open && <Handle id={`gin:${p.id}:inner`} type="source" position={Position.Right} className="h h-out h-inner" />}
+          </div>
+        ))}
+      </div>
+      <div className="gport-col out" style={{ top: COL_TOP }}>
+        <div className="gport-head">{OUT_HEAD}</div>
+        {data.outputs.map((p) => (
+          <div key={p.id} className="gport-row">
+            {open && <Handle id={`gout:${p.id}:inner`} type="target" position={Position.Left} className="h h-in h-inner" />}
+            {open ? <>{p.name} ▸</> : p.name}
+          </div>
+        ))}
+      </div>
 
-      {/* group input: outside pipes arrive on the left edge, inside pipes leave just inside it */}
+      {/* outside pipes arrive on the left edge and leave from the right edge, level with the names */}
       {data.inputs.map((p, i) => (
         <Handle key={`o${p.id}`} id={`gin:${p.id}`} type="target" position={Position.Left}
           className="h h-in h-group" style={{ top: top(i) }} />
-      ))}
-      {!data.collapsed && data.inputs.map((p, i) => (
-        <Handle key={`i${p.id}`} id={`gin:${p.id}:inner`} type="source" position={Position.Right}
-          className="h h-out h-inner" style={{ top: top(i), left: 12, right: "auto" }} />
-      ))}
-      {/* group output: inside pipes arrive just inside the right edge, outside pipes leave from the edge */}
-      {!data.collapsed && data.outputs.map((p, i) => (
-        <Handle key={`i${p.id}`} id={`gout:${p.id}:inner`} type="target" position={Position.Left}
-          className="h h-in h-inner" style={{ top: top(i), right: 12, left: "auto" }} />
       ))}
       {data.outputs.map((p, i) => (
         <Handle key={`o${p.id}`} id={`gout:${p.id}`} type="source" position={Position.Right}

@@ -60,11 +60,16 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
       watch(r.run_id);
     } catch (e) { setErr((e as Error).message); }
   };
-  const close = () => {
+  // "ยกเลิกงาน" / "ไม่ใช้ผลนี้": the only ways to throw the run away
+  const cancel = () => {
     if (runId && res?.state !== "finished") api.cancelRun(runId).catch(() => {});
     remember(null);
     onClose();
   };
+  // closing the window (or a click beside it) only hides it (owner 9 Nov 2026: a click beside the window
+  // cancelled box 2's analysis just as the review began, and the paid AI work was lost): the run goes on,
+  // and a finished result waits until it is used or turned down
+  const hide = () => { if (!runId) remember(null); onClose(); };
 
   // what the new list means for the panel as it is
   const plan = useMemo(() => {
@@ -91,7 +96,7 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
   const parts = res?.parts ?? [];
 
   return (
-    <div className="modal-back" onClick={close}>
+    <div className="modal-back" onClick={hide}>
       <div className="modal wide analyze" onClick={(e) => e.stopPropagation()}>
         <h3>🤖 ให้ AI วิเคราะห์ · {label}</h3>
         {!runId && (
@@ -107,7 +112,7 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
               <div className="muted small">{LEVELS.find(([v]) => v === level)?.[1]}</div>
             </div>
             <ModelPick pick={pick} note="ใช้ทั้งตอนวิเคราะห์และตอนตรวจทานทั้งแผง" />
-            <div className="row-btns end"><button onClick={close}>ยกเลิก</button>
+            <div className="row-btns end"><button onClick={hide}>ยกเลิก</button>
               <button className="primary" disabled={!pick.models} onClick={start}>เริ่มวิเคราะห์</button></div>
           </>
         )}
@@ -162,7 +167,8 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
             )}
             {err && <div className="form-error">{err}</div>}
             <div className="row-btns end">
-              <button onClick={close}>{plan ? "ไม่ใช้ผลนี้" : "ยกเลิก"}</button>
+              <button onClick={cancel}>{plan ? "ไม่ใช้ผลนี้" : "ยกเลิกงาน"}</button>
+              <button onClick={hide}>{plan ? "ไว้ทีหลัง" : "ซ่อนไว้ (ทำต่อ)"}</button>
               {plan && <button className="primary" disabled={!plan.controls.length && !plan.missing.length} onClick={apply}>ใช้ผลนี้กับแผง</button>}
             </div>
           </>

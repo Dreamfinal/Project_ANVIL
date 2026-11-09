@@ -24,8 +24,8 @@ function FlowEdgeView(p: EdgeProps) {
   const { live } = useContext(EditorContext);
   const route = useStore(useCallback((s: ReactFlowState) => routeOf(s, p.id), [p.id]), sameRoute);
   // the route is planned from the same handle positions; snap its ends to the exact ones given here
-  const pts = route && [p.sourceX, p.sourceY, ...route.slice(2, -2), p.targetX, p.targetY];
-  const [path, lx, ly] = pts ? railPath(pts) : getBezierPath(p);
+  const pts = route && [p.sourceX, p.sourceY, ...route.pts.slice(2, -2), p.targetX, p.targetY];
+  const [path, lx, ly] = pts && route ? railPath(pts, route.hops) : getBezierPath(p);
   const pulses = live?.pulses[p.id] ?? [];
   const shown = pulses.slice(-MAX_DOTS);
   const extra = pulses.length - shown.length;

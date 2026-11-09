@@ -6,6 +6,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BoxNode from "./BoxNode";
+import MeasureFix from "./MeasureFix";
 import GateNode from "./GateNode";
 import GroupNode from "./GroupNode";
 import Inspector from "./Inspector";
@@ -1059,6 +1060,7 @@ function Editor() {
               <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
               <MiniMap pannable zoomable nodeStrokeWidth={2} />
               <Controls />
+              <MeasureFix />
             </ReactFlow>
             {toast && <div className="toast">{toast}</div>}
             <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>

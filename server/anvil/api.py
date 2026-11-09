@@ -854,12 +854,14 @@ def panel_analyze_result(run_id: str) -> dict[str, Any]:
                       "error": (j.get("error") or "")[:500] if j["status"] in ("FAILED", "DEAD") else None,
                       "controls": len((found.get(part) or {}).get("controls") or [])})
     parts.sort(key=lambda x: x["part"] or 0)
-    done = st["state"] in ("finished", "cancelled")
-    if not done:
+    # cancelled after every part was done (9 Nov 2026: box 2's window was closed as the review began): the AI
+    # work is paid for, so the result still counts
+    complete = bool(jobs) and all(j["status"] == "DONE" for j in jobs) and len(found) == len(jobs)
+    if st["state"] == "cancelled" and not complete:
+        return {"state": "cancelled", "parts": parts, "panel": merge_parts([found[k] for k in sorted(found)])}
+    if st["state"] not in ("finished", "cancelled"):
         return {"state": st["state"], "parts": parts, "panel": None}
     merged = merge_parts([found[k] for k in sorted(found)])
-    if st["state"] == "cancelled":
-        return {"state": "cancelled", "parts": parts, "panel": merged}
     review = _panel_review(db, run_id, merged)
     if review["state"] == "running":  # the parts are done, the whole-panel review is not yet
         return {"state": "reviewing", "parts": parts, "panel": None, "review": review}

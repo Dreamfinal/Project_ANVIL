@@ -1084,6 +1084,12 @@ class RuntimeTests(unittest.TestCase):
                          "the review step is started once")
         rex = ver(rv["run_id"])["compiled"]["boxes"]["ตรวจทาน"]["executor"]
         self.assertEqual((rex.get("model"), rex.get("effort")), ("gpt-test-astra", "xhigh"), "the review uses the same pick")
+        # cancelled after every part was done (owner 9 Nov 2026: the window closed as the review began):
+        # the paid work still gives its result
+        self.admin.json("POST", f"/api/runs/{r['run_id']}/cancel")
+        again = self.admin.json("GET", f"/api/panels/analyze/{r['run_id']}")
+        self.assertEqual((again["state"], len(again["panel"]["controls"]), again["review"]["run_id"]),
+                         ("finished", 24, rv["run_id"]))
         # what the analysis made really builds into the AGENTS.md
         cref = self.put_json("แผง.json", res["panel"])
         b = self.admin.json("POST", "/api/panels/build", {"agents_md": md, "controls": cref,

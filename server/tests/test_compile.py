@@ -468,13 +468,29 @@ class ReadReceiptTests(unittest.TestCase):
         with self.assertRaisesRegex(self.w.ReadCheckFailed, "ไม่ได้เขียน"):
             self.w.check_receipt(self.path, self.lines, check)
 
-    def test_file_without_headings_needs_an_empty_list(self):
+    def test_file_without_headings_needs_no_heading(self):
         lines = ["ทำงาน", "ส่งผล"]
         self.write({"1": "ทำงาน"}, [])
         self.assertTrue(self.w.check_receipt(self.path, lines, [1])["ok"])
-        self.write({"1": "ทำงาน"}, ["ทำงาน"])
-        with self.assertRaises(self.w.ReadCheckFailed):
+        self.write({"1": "ทำงาน"}, ["หน้าที่"])
+        with self.assertRaisesRegex(self.w.ReadCheckFailed, "ไม่มีในไฟล์ หน้าที่"):
             self.w.check_receipt(self.path, lines, [1])
+
+    def test_a_real_line_listed_as_a_heading_is_no_reason_to_redo(self):
+        # owner 9 Nov 2026: Codex listed the label line "กติกาของแฟ้ม" as a heading 3 times, each one a paid retry
+        lines = self.w.md_lines("# หน้าที่\nสรุปข่าว\n\nกติกาของแฟ้ม\n- ส่งไฟล์เดียว\n\n**ต้องทำ**\n- ตรวจ\n"
+                                "```markdown\n# แฟ้มเรื่อง: <หัวเรื่อง>\n```\n## ขั้นตอน\nข้อ 1\n")
+        heads = ["หน้าที่", "กติกาของแฟ้ม", "ต้องทำ", "แฟ้มเรื่อง: <หัวเรื่อง>", "ขั้นตอน"]
+        self.write({"2": "สรุปข่าว"}, heads)
+        r = self.w.check_receipt(self.path, lines, [2])
+        self.assertEqual((r["ok"], r["headings"], r["extra"]), (True, 3, ["กติกาของแฟ้ม", "ต้องทำ"]))
+        # still caught: a heading left out, or a "heading" that is nowhere in the file
+        self.write({"2": "สรุปข่าว"}, ["หน้าที่", "กติกาของแฟ้ม"])
+        with self.assertRaisesRegex(self.w.ReadCheckFailed, "ขาด ขั้นตอน"):
+            self.w.check_receipt(self.path, lines, [2])
+        self.write({"2": "สรุปข่าว"}, [*heads, "บทสรุป"])
+        with self.assertRaisesRegex(self.w.ReadCheckFailed, "ไม่มีในไฟล์ บทสรุป"):
+            self.w.check_receipt(self.path, lines, [2])
 
 
 class TimerNextFire(unittest.TestCase):

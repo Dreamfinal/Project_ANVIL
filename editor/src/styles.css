@@ -169,11 +169,19 @@ label.check input { width: auto; margin: 0; }
 }
 .group.collapsed .group-head { border-bottom-style: solid; }
 .group-title { font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gport-label { position: absolute; font-size: 12px; transform: translateY(-50%); color: var(--muted); white-space: nowrap; }
-.gport-label.in { left: 26px; }
-.gport-label.out { right: 26px; }
-.group.collapsed .gport-label.in { left: 12px; }
-.group.collapsed .gport-label.out { right: 12px; }
+/* port names of a group: a column per side under the fixed heading; the inner ends sit on the column's inner side */
+.gport-col { position: absolute; display: flex; flex-direction: column; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.gport-col.in { left: 22px; text-align: left; }
+.gport-col.out { right: 22px; text-align: right; }
+.group.collapsed .gport-col.in { left: 12px; }
+.group.collapsed .gport-col.out { right: 12px; }
+.gport-head, .port-head { height: 20px; line-height: 20px; font-size: 11px; font-weight: 600; color: #5f5d55; letter-spacing: 0.2px; }
+.gport-row { position: relative; height: 24px; line-height: 24px; }
+.group:not(.collapsed) .gport-col.in .gport-row { padding-right: 14px; }
+.group:not(.collapsed) .gport-col.out .gport-row { padding-left: 14px; }
+.port-head { position: absolute; top: 0; max-width: 48%; white-space: nowrap; overflow: hidden; }
+.port-head.in { left: 12px; }
+.port-head.out { right: 12px; text-align: right; }
 .resize-line { border-color: var(--accent) !important; }
 .resize-handle { background: var(--accent) !important; width: 9px !important; height: 9px !important; border-radius: 2px; }
 

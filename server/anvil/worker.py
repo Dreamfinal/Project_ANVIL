@@ -312,13 +312,21 @@ def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, A
     if not isinstance(have_h, list):
         raise ReadCheckFailed("อ่าน AGENTS.md ไม่ครบ: \"หัวข้อ\" ต้องเป็นรายการ")
     have_h = sorted(norm(re.sub(r"^#+\s*", "", str(h))) for h in have_h)
-    if have_h != want_h:
-        missing = [h for h in want_h if h not in have_h]
-        extra = [h for h in have_h if h not in want_h]
-        detail = (f"ขาด {', '.join(missing[:5])}" if missing else "") + (" · " if missing and extra else "") + \
-                 (f"มีเกิน {', '.join(extra[:5])}" if extra else "")
-        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: รายชื่อหัวข้อไม่ตรง ({detail or 'ลำดับหรือจำนวนไม่ตรง'})")
-    return {"ok": True, "lines": check, "headings": len(want_h)}
+    # every heading must be there. A line listed on top that really is in AGENTS.md (a label like "ต้องทำ" or
+    # "กติกาของแฟ้ม" that looks like a heading) still proves the file was read, so it is no reason to redo
+    # paid work (owner 9 Nov 2026: station 1 of the news factory was sent back 3 times for "กติกาของแฟ้ม").
+    # Only a heading left out, or a line that is nowhere in the file, fails
+    def plain(s: str) -> str:
+        return norm(re.sub(r"^(#+|[-*+]|\d+[.)])\s*", "", s.replace("**", "").replace("`", "").strip()))
+    real = {plain(ln) for ln in lines if ln.strip()}
+    missing = [h for h in dict.fromkeys(want_h) if h not in have_h]
+    made_up = [h for h in dict.fromkeys(have_h) if h not in want_h and plain(h) not in real]
+    if missing or made_up:
+        detail = (f"ขาด {', '.join(missing[:5])}" if missing else "") + (" · " if missing and made_up else "") + \
+                 (f"ไม่มีในไฟล์ {', '.join(made_up[:5])}" if made_up else "")
+        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: รายชื่อหัวข้อไม่ตรง ({detail})")
+    extra = [h for h in dict.fromkeys(have_h) if h not in want_h]
+    return {"ok": True, "lines": check, "headings": len(want_h), **({"extra": extra} if extra else {})}
 
 
 SOURCES = "_แหล่งที่มา.md"  # links an internet box used, written next to ports.json (not sent along)

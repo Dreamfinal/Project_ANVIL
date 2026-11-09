@@ -3,12 +3,14 @@ import { memo, useContext } from "react";
 import { EditorContext } from "./context";
 import { CrewBadge, SessionBars } from "./CrewView";
 import LiveBadge from "./LiveBadge";
-import { ATTACH_LABEL, BOX_HEAD, BOX_W, ROW } from "./model";
+import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW } from "./model";
 import StatsLine from "./StatsLine";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
 import type { BoxNode as BoxNodeType } from "./types";
 
 const ROLE_TYPES = new Set(["agent", "python", "agent-python"]);
+// the ports start under the box head, its 5px margin, and the fixed "ขาเข้า / ขาออก" heading row
+const PORT_TOP = BOX_HEAD + 5 + PORT_HEAD;
 
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const { live, startAgentDrag } = useContext(EditorContext);
@@ -39,14 +41,16 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>
-      <div className="ports" style={{ height: rows * ROW }}>
+      <div className="ports" style={{ height: PORT_HEAD + rows * ROW }}>
+        <div className="port-head in">{IN_HEAD}</div>
+        <div className="port-head out">{OUT_HEAD}</div>
         {data.inputs.map((p, i) => (
-          <div key={p.id} className="port-label in" style={{ top: i * ROW }}>
+          <div key={p.id} className="port-label in" style={{ top: PORT_HEAD + i * ROW }}>
             {p.name}{p.required === false ? <span className="muted"> (ไม่บังคับ)</span> : null}
           </div>
         ))}
         {data.outputs.map((p, i) => (
-          <div key={p.id} className="port-label out" style={{ top: i * ROW }}>{p.name}</div>
+          <div key={p.id} className="port-label out" style={{ top: PORT_HEAD + i * ROW }}>{p.name}</div>
         ))}
       </div>
       {data.executor.agent ? (
@@ -63,11 +67,11 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       {live && <StatsLine s={live.stats[id]} qc={qc} />}
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left}
-          className="h h-in" style={{ top: BOX_HEAD + i * ROW + ROW / 2 }} />
+          className="h h-in" style={{ top: PORT_TOP + i * ROW + ROW / 2 }} />
       ))}
       {data.outputs.map((p, i) => (
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right}
-          className="h h-out" style={{ top: BOX_HEAD + i * ROW + ROW / 2 }} />
+          className="h h-out" style={{ top: PORT_TOP + i * ROW + ROW / 2 }} />
       ))}
     </div>
   );

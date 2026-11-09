@@ -10,12 +10,16 @@ export const ROW = 24;
 export const GROUP_HEAD = 38;
 export const GROUP_PAD = 30;
 export const COLLAPSED_W = 230;
+/** the fixed heading row over the ports of boxes and groups: "ขาเข้า (input)" · "ขาออก (output)" (owner 9 Nov 2026) */
+export const PORT_HEAD = 20;
+export const IN_HEAD = "ขาเข้า (input)";
+export const OUT_HEAD = "ขาออก (output)";
 
 export function boxHeight(d: BoxData) {
-  return BOX_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 10;
+  return BOX_HEAD + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 10;
 }
 export function groupPortsHeight(d: GroupData) {
-  return GROUP_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
+  return GROUP_HEAD + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
 }
 export const GATE_W = 150;
 export const GATE_HEAD = 52;
