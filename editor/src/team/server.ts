@@ -1,0 +1,258 @@
+/** The team web's "server" (phase 6): every /api/... call the editor makes is answered here, inside the
+ *  browser, from IndexedDB (team/store.ts) and the server's own Python checks (team/py.ts).
+ *  Running, machines and AI jobs do not exist here: those calls get a polite "not here". */
+import type { LibAgent } from "../api";
+import { sha256Hex } from "../share/bundle";
+import type { Flow, PanelRef } from "../types";
+import { TEAM_PLACE } from "./mode";
+import { python } from "./py";
+import * as store from "./store";
+
+const NOT_HERE = "เว็บทีมทำส่วนนี้ไม่ได้ (รันและใช้ AI ได้เฉพาะบน ANVIL ของหัวหน้า)";
+const SHA = /^[0-9a-f]{64}$/;
+
+class Fail extends Error { constructor(public status: number, msg: string) { super(msg); } }
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+const pyOut = (s: string) => { if (s.startsWith("error:")) throw new Fail(422, s.slice(6)); return JSON.parse(s); };
+
+const now = () => new Date().toISOString();
+const newAgentId = () => "ag_" + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// ---------------------------------------------------------------- files the Python side needs
+
+const sent = new Set<string>();
+async function giveBlobs(shas: string[]) {
+  const py = await python();
+  for (const sha of shas) {
+    if (!SHA.test(sha) || sent.has(sha)) continue;
+    const data = await store.getBlob(sha);
+    if (!data) continue; // the check itself says the file is missing
+    py.put_blob(sha, data);
+    sent.add(sha);
+  }
+}
+const panelShas = (p: PanelRef | undefined) => (p ? [p.controls?.sha256, p.values?.sha256].filter(Boolean) as string[] : []);
+
+// ---------------------------------------------------------------- Agents
+
+async function agentUses(): Promise<Record<string, Record<string, number>>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const p of await store.listProjects()) {
+    for (const n of p.flow.nodes) {
+      const id = n.kind === "box" ? n.executor?.agent?.id : undefined;
+      if (id) { out[id] ??= {}; out[id][p.name] = (out[id][p.name] ?? 0) + 1; }
+    }
+  }
+  return out;
+}
+function cleanDef(def: unknown) {
+  if (!def || typeof def !== "object" || !["agent", "python", "agent-python"].includes((def as { type?: string }).type ?? "")) {
+    throw new Fail(422, "Agent ต้องเป็นแบบ agent, python หรือ agent-python");
+  }
+  const { agent: _a, ...rest } = def as Record<string, unknown>;
+  return rest as LibAgent["def"];
+}
+const cleanName = (n: unknown) => {
+  const s = String(n ?? "").trim();
+  if (!s || s.length > 80) throw new Fail(422, "ชื่อ Agent ต้องมี 1–80 ตัวอักษร");
+  return s;
+};
+const cleanTotal = (t: unknown) => {
+  if (typeof t !== "number" || !Number.isInteger(t) || t < 1 || t > 1000) throw new Fail(422, "จำนวนตัวต้องเป็น 1–1000");
+  return t;
+};
+
+// ---------------------------------------------------------------- flows
+
+async function project(name: string) {
+  const p = await store.getProject(name);
+  if (!p) throw new Fail(404, `ไม่พบผัง "${name}" ในเบราว์เซอร์นี้`);
+  return p;
+}
+const stampOf = (p: store.TeamProject) => ({ stamp: p.saved_at, files: {} as Record<string, string> });
+
+// ---------------------------------------------------------------- the routes
+
+async function route(method: string, path: string, body: () => Promise<unknown>, raw: () => Promise<Uint8Array>): Promise<Response> {
+  const seg = path.split("?")[0].split("/").slice(2).map(decodeURIComponent); // after "/api/"
+  const [a, b, c] = seg;
+  const is = (m: string, ...parts: (string | null)[]) => method === m && parts.length === seg.length && parts.every((x, i) => x === null || x === seg[i]);
+
+  if (is("GET", "health")) return json({ ok: true, service: "anvil", version: "team", team: true });
+
+  // ---- checks (the server's Python, in this browser)
+  if (is("POST", "compile")) {
+    const flow = (await body()) as Flow;
+    const lib = await store.listAgents();
+    const ids = new Set(flow.nodes.map((n) => n.executor?.agent?.id).filter(Boolean));
+    await giveBlobs([...flow.nodes.flatMap((n) => panelShas(n.executor?.panel)), ...lib.filter((x) => ids.has(x.id)).flatMap((x) => panelShas(x.def.panel))]);
+    const py = await python();
+    return json(JSON.parse(py.compile_json(JSON.stringify(flow), JSON.stringify(lib.filter((x) => ids.has(x.id))))));
+  }
+  if (is("POST", "panels", "build")) {
+    const q = (await body()) as { controls?: { sha256?: string }; values?: { sha256?: string } };
+    await giveBlobs([q.controls?.sha256, q.values?.sha256].filter(Boolean) as string[]);
+    return json(pyOut((await python()).build_json(JSON.stringify(q))));
+  }
+  if (is("POST", "panels", "health")) {
+    const q = (await body()) as { controls?: unknown };
+    return json(pyOut((await python()).health_json(JSON.stringify(q.controls ?? null))));
+  }
+  if (is("POST", "scripts", "packages")) {
+    const q = (await body()) as { scripts?: { name: string; sha256: string }[] };
+    const sources: Record<string, string> = {};
+    for (const s of q.scripts ?? []) {
+      const data = await store.getBlob(s.sha256);
+      if (!data) throw new Fail(404, `ยังไม่ได้อัปโหลดสคริปต์ ${s.name}`);
+      sources[s.name] = new TextDecoder().decode(data);
+    }
+    return json(JSON.parse((await python()).packages_json(JSON.stringify(sources))));
+  }
+  if (is("POST", "examples", "pdf-text")) throw new Fail(501, "เว็บทีมอ่านข้อความใน PDF ไม่ได้ ANVIL ของหัวหน้าจะอ่านให้ตอนนำเข้า");
+
+  // ---- stored files
+  if (method === "PUT" && a === "blobs" && seg.length === 2) {
+    if (!SHA.test(b)) throw new Fail(400, "ชื่อไฟล์ต้องเป็น sha256 ตัวพิมพ์เล็ก");
+    const data = await raw();
+    if ((await sha256Hex(data)) !== b) throw new Fail(422, "เนื้อไฟล์ไม่ตรงกับ sha256 ที่ระบุ");
+    const had = await store.hasBlob(b);
+    if (!had) await store.putBlob(b, data);
+    return json({ sha256: b, stored: !had });
+  }
+  if (method === "GET" && a === "blobs" && seg.length === 2) {
+    const data = SHA.test(b) ? await store.getBlob(b) : null;
+    if (!data) throw new Fail(404, "ไม่พบไฟล์");
+    return new Response(data.slice().buffer, { headers: { "Content-Type": "application/octet-stream" } });
+  }
+
+  // ---- the Agent library
+  if (is("GET", "agents")) return json({ agents: await store.listAgents(), uses: await agentUses() });
+  if (is("POST", "agents")) {
+    const q = (await body()) as Partial<LibAgent>;
+    let id = q.id;
+    if (id != null) {
+      if (!/^ag_[0-9A-Za-z]{6,40}$/.test(id)) throw new Fail(422, "รหัส Agent ไม่ถูกต้อง");
+      if (await store.getAgent(id)) throw new Fail(409, "มี Agent รหัสนี้ในคลังแล้ว");
+    } else id = newAgentId();
+    const ag: LibAgent = { id, name: cleanName(q.name), category: String(q.category ?? "").slice(0, 80),
+      total: cleanTotal(q.total ?? 1), def: cleanDef(q.def), updated_at: now() };
+    await store.putAgent(ag);
+    return json(ag);
+  }
+  if (method === "PUT" && a === "agents" && seg.length === 2) {
+    const cur = await store.getAgent(b);
+    if (!cur) throw new Fail(404, "ไม่พบ Agent นี้ในคลัง");
+    const q = (await body()) as Partial<LibAgent>;
+    const next: LibAgent = { ...cur, updated_at: now(),
+      ...("name" in q ? { name: cleanName(q.name) } : {}), ...("category" in q ? { category: String(q.category ?? "").slice(0, 80) } : {}),
+      ...("total" in q ? { total: cleanTotal(q.total) } : {}), ...("def" in q ? { def: cleanDef(q.def) } : {}) };
+    await store.putAgent(next);
+    return json(next);
+  }
+  if (is("POST", "agents", null, "copy")) {
+    const cur = await store.getAgent(b);
+    if (!cur) throw new Fail(404, "ไม่พบ Agent นี้ในคลัง");
+    const ag: LibAgent = { ...cur, id: newAgentId(), name: `${cur.name} (สำเนา)`.slice(0, 80), total: 1, updated_at: now() };
+    await store.putAgent(ag);
+    return json(ag);
+  }
+  if (method === "DELETE" && a === "agents" && seg.length === 2) {
+    const used = (await agentUses())[b];
+    if (used && Object.keys(used).length) throw new Fail(409, `Agent นี้ยังแปะอยู่ในกล่องของผัง ${Object.entries(used).map(([f, n]) => `${f} (${n})`).join(", ")} เอาออกจากกล่องก่อนจึงลบได้`);
+    await store.deleteAgent(b);
+    return json({ deleted: b });
+  }
+
+  // ---- flows kept in this browser (the "projects" of the team web)
+  if (is("GET", "projects")) {
+    const ps = await store.listProjects();
+    return json({ root: TEAM_PLACE, local: false, legacy: [], projects: ps.map((p) => ({ name: p.name, path: TEAM_PLACE, opened_at: p.saved_at,
+      missing: false, boxes: p.flow.nodes.filter((n) => n.kind === "box").length, saved_at: p.saved_at })) });
+  }
+  if (is("GET", "projects", null, "load")) {
+    const p = await project(b);
+    return json({ flow: p.flow, path: TEAM_PLACE, warnings: [], changed: [], synced: 0, ...stampOf(p) });
+  }
+  if (is("GET", "projects", null, "stamp")) return json(stampOf(await project(b)));
+  if (method === "PUT" && a === "flows" && seg.length === 2) {
+    const flow = (await body()) as Flow;
+    if (flow?.schema !== "anvil-flow/1") throw new Fail(422, "ไม่ใช่ผัง ANVIL");
+    const p = (await store.getProject(b)) ?? { name: b, flow, base: null, from: null, created_at: now(), saved_at: now(), sent_at: null, sent_key: null };
+    const next = { ...p, flow: { ...flow, name: b }, saved_at: now() };
+    await store.putProject(next);
+    return json({ saved: b, ok: true, path: TEAM_PLACE, ...stampOf(next) });
+  }
+  if (is("POST", "projects", null, "panel")) {
+    const p = await project(b);
+    const q = (await body()) as { box: string; panel: PanelRef | null };
+    const was = stampOf(p);
+    const nodes = p.flow.nodes.map((n) => {
+      if (n.id !== q.box || n.kind !== "box" || !n.executor) return n;
+      const { panel: _old, ...rest } = n.executor;
+      return { ...n, executor: q.panel ? { ...rest, panel: q.panel } : rest };
+    });
+    const next = { ...p, flow: { ...p.flow, nodes }, saved_at: now() };
+    await store.putProject(next);
+    return json({ ...stampOf(next), was, written: [] });
+  }
+  if (is("POST", "projects", null, "rename")) {
+    const p = await project(b);
+    const q = (await body()) as { new_name: string };
+    const to = String(q.new_name ?? "").trim();
+    if (!to) throw new Fail(422, "ตั้งชื่อก่อน");
+    if (to !== b && (await store.getProject(to))) throw new Fail(409, `มีผังชื่อ "${to}" ในเบราว์เซอร์นี้แล้ว`);
+    const next = { ...p, name: to, flow: { ...p.flow, name: to }, saved_at: now() };
+    await store.putProject(next);
+    if (to !== b) await store.deleteProject(b);
+    return json({ name: to, path: TEAM_PLACE, ...stampOf(next) });
+  }
+  if (method === "DELETE" && a === "projects" && seg.length === 2) { await store.deleteProject(b); return json({ removed: b }); }
+
+  // ---- asked for every few seconds by the full editor: nothing of that here
+  if (is("GET", "workers")) return json({ workers: [], local: { running: false, slots: 0, pid: null, name: "เว็บทีม" } });
+  if (is("GET", "valves")) return json({});
+  if (is("GET", "flows", null, "schedule")) return json({ active: false, next: {} });
+  if (is("GET", "flows", null, "run-presets")) return json([]);
+  if (is("GET", "flows")) return json([]);
+  void c;
+  throw new Fail(404, NOT_HERE);
+}
+
+/** answer /api/... inside the browser; everything else goes out as usual */
+export function installTeamServer() {
+  const real = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.pathname + input.search : input.url;
+    const path = url.startsWith(location.origin) ? url.slice(location.origin.length) : url;
+    if (!path.startsWith("/api/")) return real(input, init);
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    const bodyOf = init?.body;
+    const raw = async () => {
+      if (bodyOf instanceof Blob) return new Uint8Array(await bodyOf.arrayBuffer());
+      if (typeof bodyOf === "string") return new TextEncoder().encode(bodyOf);
+      if (bodyOf instanceof ArrayBuffer) return new Uint8Array(bodyOf);
+      return new Uint8Array();
+    };
+    const body = async () => JSON.parse(new TextDecoder().decode(await raw()) || "null");
+    try {
+      return await route(method, path, body, raw);
+    } catch (e) {
+      const status = e instanceof Fail ? e.status : 500;
+      return json({ detail: (e as Error).message || String(e) }, status);
+    }
+  };
+  // downloads by link (<a href="/api/blobs/…" download>) do not go through fetch: fetch them here
+  document.addEventListener("click", async (ev) => {
+    const el = (ev.target as HTMLElement | null)?.closest?.("a[href^='/api/blobs/']") as HTMLAnchorElement | null;
+    if (!el) return;
+    ev.preventDefault();
+    const r = await window.fetch(el.getAttribute("href")!);
+    if (!r.ok) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = el.getAttribute("download") || "ไฟล์";
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, true);
+}

@@ -48,7 +48,17 @@ select + textarea, select + select { margin-top: 6px; }
   display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--panel);
   border-bottom: 1px solid var(--line); flex-wrap: wrap;
 }
-.brand { font-weight: 700; letter-spacing: 0.12em; margin-right: 6px; }
+.brand { font-weight: 700; letter-spacing: 0.12em; margin-right: 6px; position: relative; cursor: default; outline: none; }
+.brand-full {
+  display: none; position: absolute; left: 0; top: calc(100% + 8px); z-index: 1000;
+  flex-direction: column; gap: 2px; padding: 8px 12px; white-space: nowrap;
+  font-weight: 400; letter-spacing: normal; font-size: 13px;
+  background: #222; color: #fff; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.18);
+}
+.brand-full b { font-weight: 600; }
+.brand-full u { text-decoration: none; color: #9cc2ff; font-weight: 700; }
+.brand-full > span { font-size: 12px; opacity: 0.75; }
+.brand:hover .brand-full, .brand:focus .brand-full { display: flex; }
 .flow-name { width: 180px; }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .grow { flex: 1; }
@@ -730,3 +740,43 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .diff-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .diff-cols pre { white-space: pre-wrap; font-size: 12px; background: #fafaf7; border-radius: 6px; padding: 6px 8px; max-height: 320px; overflow: auto; margin: 4px 0 0; }
 .row-line label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: normal; }
+
+/* phase 6: the team web and the .anvil file */
+.team-bar, .import-bar { flex: 1 0 100%; margin: 6px -12px -8px; padding: 5px 12px; font-size: 12.5px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.team-bar { background: #e6f6f3; border-top: 1px solid #b9e4dd; color: #0b5f57; }
+.import-bar { background: #e3f3e8; border-top: 1px solid #bfe3cc; color: var(--ok); }
+.import-bar button { padding: 1px 10px; }
+button.send-btn { background: #0f8a7e; border-color: #0f8a7e; color: #fff; font-weight: 600; }
+button.send-btn:hover { background: #0b6f65; }
+button.primary.team { background: #0f8a7e; border-color: #0f8a7e; }
+.react-flow__node.imported > * { box-shadow: 0 0 0 3px #7fd3c6; border-radius: 8px; }
+.modal.share-dialog { width: min(680px, 94vw); max-height: 90vh; }
+.share-file { display: flex; gap: 10px; align-items: center; border: 1px dashed var(--line-strong); border-radius: 10px; padding: 9px 12px; background: #faf9f5; margin: 10px 0; }
+.share-file .ic { font-size: 26px; }
+.share-file .grow { flex: 1; min-width: 0; word-break: break-word; }
+.share-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
+.share-card > b { display: block; margin-bottom: 3px; }
+.share-bad { background: var(--error-soft); border: 1px solid #efc0bb; border-radius: 10px; padding: 9px 12px; font-size: 13px; margin: 10px 0; }
+.share-drop { border: 2px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; cursor: pointer; margin: 10px 0; background: #faf9f5; }
+.share-drop.over, .share-drop:hover { border-color: #0f8a7e; background: #e6f6f3; }
+.share-drop .ic { font-size: 30px; }
+.share-drop b { display: block; }
+table.share-diff { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 4px; }
+table.share-diff td { border-top: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+table.share-diff td:first-child { width: 46px; white-space: nowrap; }
+table.share-diff td:nth-child(2) { width: 34%; }
+.share-diff .plus { color: var(--ok); font-weight: 700; }
+.share-diff .minus { color: var(--error); font-weight: 700; }
+.share-diff .edit { color: var(--warn); font-weight: 700; }
+.share-ul { margin: 4px 0 0; padding-left: 18px; }
+.pre { white-space: pre-wrap; }
+.lv-info { color: var(--muted); }
+.team-sub { color: #0f8a7e; font-size: 14px; font-weight: 600; }
+.team-big { display: grid; gap: 8px; margin: 12px 0; }
+.team-big button.big { display: flex; gap: 12px; align-items: center; text-align: left; padding: 11px 14px; border-radius: 12px; font-size: 15px; }
+.team-big button.big .ic { font-size: 26px; }
+.team-big button.big span:last-child { display: flex; flex-direction: column; }
+.team-big button.big:hover { border-color: #0f8a7e; background: #e6f6f3; }
+.team-name { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line-strong); border-radius: 12px; padding: 8px 10px; }
+.team-name input { flex: 1; }
+.team-home.over { outline: 3px dashed #0f8a7e; }

@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
+import { TEAM } from "../team/mode";
 import type { BlobRef, Control, Executor, PanelBuild, PanelDoc, PanelRef, ValuesDoc } from "../types";
 import ControlCard from "./ControlCard";
 import AnalyzeDialog from "./AnalyzeDialog";
@@ -280,9 +281,10 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         {vals && <PresetBar vals={vals} locked={locked} onChange={(next) => { setVals(next); setDirty(true); }} />}
         <span className="grow" />
         <span className={`small ${saveErr ? "lv-error" : dirty ? "lv-warning" : "muted"}`}>{saveErr || (dirty ? "● ยังไม่บันทึก" : "✓ บันทึกแล้ว")}</span>
-        {!locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
+        {/* the team web has no AI (phase 6): its members make the controls by hand */}
+        {!TEAM && !locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
           title={agentsMd.trim() ? "ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้" : "ยังไม่มี AGENTS.md"}>🤖 ให้ AI วิเคราะห์</button>}
-        {!locked && executor && controls.length > 0 && <button onClick={() => setImproving(true)} disabled={!doc || !agentsMd.trim()}
+        {!TEAM && !locked && executor && controls.length > 0 && <button onClick={() => setImproving(true)} disabled={!doc || !agentsMd.trim()}
           title="เอาแผงที่มีอยู่มาทำให้อ่านรู้เรื่องขึ้น: ชื่อชัด คำอธิบายบอกผล มีตัวอย่างทุกค่า ไม่ทำแผงใหม่">✨ ปรับปรุงแผง</button>}
         {!locked && undo && <button onClick={undoImprove} title={`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม)`}>↺ ย้อนกลับแผงเดิม</button>}
         {!locked && <button onClick={() => setEditing("new")}>+ เพิ่มปุ่ม</button>}
@@ -319,7 +321,8 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         </div>
         <div className="ps-board">
           {!doc && !loadErr && <div className="muted ps-empty">กำลังเปิดแผง…</div>}
-          {doc && controls.length === 0 && <div className="muted ps-empty">ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง</div>}
+          {doc && controls.length === 0 && <div className="muted ps-empty">{TEAM ? 'ยังไม่มีปุ่ม กด "+ เพิ่มปุ่ม" เพื่อเริ่ม'
+            : 'ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง'}</div>}
           {doc && controls.length > 0 && shown.length === 0 && <div className="muted ps-empty">ไม่มีปุ่มที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
           {doc && shown.length > 0 && <VirtualList ref={list} heights={heights} render={renderRow} onWidth={setWidth} />}
         </div>

@@ -88,7 +88,9 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
           {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
           {held > 0 && <span className="lv-warning">เก็บไว้ {held}</span>}
           {bad > 0 && <span className="lv-error">พัง {bad}</span>}
-          {waitingFor.length > 0 && <span className="lv-warning">⏳ รอเครื่อง</span>}
+          {waitingFor.length > 0 && (waitingFor.some((w) => !w.machines)
+            ? <><b className="lv-error" title="งานรออยู่ในคิว แต่ไม่มีเครื่องไหนออนไลน์มาหยิบ">⚠ ไม่มีเครื่องรับงาน งานไม่เดิน</b><StartWorker note={false} /></>
+            : <span className="lv-warning" title={waitingFor.map((w) => `${w.label}: รอเครื่องที่มี ${w.missing.map(need).join(", ")}`).join("\n")}>⏳ รอเครื่องที่มี {[...new Set(waitingFor.flatMap((w) => w.missing))].map(need).join(", ")}</span>)}
           {tokens > 0 && <span>🪙 {tokText(tokens)}</span>}
           <span className="grow" />
           <button className="small" onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>

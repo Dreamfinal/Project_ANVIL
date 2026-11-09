@@ -435,6 +435,31 @@ class ServerTests(unittest.TestCase):
         self.assertIn("บีบ/ผัง.anvil.json", names)
         self.assertIn("บีบ/อ่านก่อน.txt", names)
 
+    def test_7_team_imports_history_and_storing_a_file_twice(self):
+        """Phase 6: work brought in from the team web is recorded (newest first) with its backup; a stored
+        file sent again is read to the end before the answer (the sender is not cut off)."""
+        import hashlib
+        data = ("x" * 3_000_000).encode()
+        sha = hashlib.sha256(data).hexdigest()
+        for stored in (True, False):
+            r = urllib.request.Request(f"{self.url}/api/blobs/{sha}", data=data, method="PUT",
+                                       headers={"Content-Type": "application/octet-stream"})
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                self.assertEqual(json.loads(resp.read())["stored"], stored)
+        p = "/api/projects/" + urllib.parse.quote("โรงงานทีม") + "/imports"
+        s, r = self.req("POST", p, {"backup": "nope"})
+        self.assertEqual(s, 422, r)
+        s, first = self.req("POST", p, {"backup": sha, "received": sha, "by": "สมชาย", "note": "แก้สถานี 3",
+                                        "changes": ["3 ตั้งคำถาม: AGENTS.md (+2 −0 บรรทัด)"]})
+        self.assertEqual(s, 200, first)
+        s, second = self.req("POST", p, {"backup": sha, "kind": "undo", "by": "หัวหน้า"})
+        self.assertEqual(s, 200, second)
+        s, items = self.req("GET", p)
+        self.assertEqual([i["kind"] for i in items], ["undo", "import"])
+        self.assertEqual(items[1]["by"], "สมชาย")
+        self.assertEqual(items[1]["changes"], ["3 ตั้งคำถาม: AGENTS.md (+2 −0 บรรทัด)"])
+        self.assertEqual(self.req("GET", "/api/projects/" + urllib.parse.quote("อื่น") + "/imports"), (200, []))
+
 
 if __name__ == "__main__":
     unittest.main()

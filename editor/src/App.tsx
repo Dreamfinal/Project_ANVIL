@@ -30,6 +30,15 @@ import AgentEditor from "./agents/AgentEditor";
 import AgentShelf from "./agents/AgentShelf";
 import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgent } from "./api";
+import { changes as shareChanges, makeBundle, type Bundle } from "./share/bundle";
+import HistoryDialog from "./share/HistoryDialog";
+import ImportDialog, { type ImportPlan } from "./share/ImportDialog";
+import ShareDialog from "./share/ShareDialog";
+import { bringIn, controlCounter, getBlob, importsApi, loadBundle, shareState, storeBundle, type ImportRecord } from "./share/state";
+import { TEAM, TEAM_PLACE } from "./team/mode";
+import SendDialog from "./team/SendDialog";
+import * as teamStore from "./team/store";
+import TeamHome from "./team/TeamHome";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 // every pipe: the usual bezier, plus dots running along it while a run is watched (phase 5 D)
@@ -160,6 +169,20 @@ function Editor() {
   const [legendOpen, setLegendOpen] = useState(false);
   const legendSeen = useRef<boolean>((() => { try { return !!localStorage.getItem("anvil.legend.v1"); } catch { return false; } })());
   useEffect(() => { if (legendOpen) try { localStorage.setItem("anvil.legend.v1", "1"); } catch { /* ignore */ } }, [legendOpen]);
+  // phase 6: the .anvil file between the owner's ANVIL and the team web
+  const [shareOpen, setShareOpen] = useState(false); // owner: ส่งผังให้ทีม
+  const [importOpen, setImportOpen] = useState(false); // owner: นำเข้างานจากทีม
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false); // team: ส่งให้หัวหน้า
+  const [teamChanged, setTeamChanged] = useState<number | null>(null); // team: things changed since the file was opened
+  // owner: what the last import brought (its boxes are marked until the next run)
+  const [imported, setImportedState] = useState<{ project: string; nodes: string[]; by: string; count: number; kind: "import" | "undo"; rec: ImportRecord | null; show: boolean } | null>(() => {
+    try { const j = JSON.parse(localStorage.getItem("anvil.imported.v1") || "null"); return j ? { ...j, show: false } : null; } catch { return null; }
+  });
+  const setImported = (v: typeof imported) => {
+    setImportedState(v);
+    try { if (v) localStorage.setItem("anvil.imported.v1", JSON.stringify({ ...v, show: false })); else localStorage.removeItem("anvil.imported.v1"); } catch { /* ignore */ }
+  };
   const [valves, setValves] = useState<Record<string, boolean>>({});
   const [schedule, setScheduleState] = useState<{ active: boolean; next: Record<string, string> } | null>(null);
   const lastProblem = useRef<string | null>(null);
@@ -242,15 +265,17 @@ function Editor() {
     return m;
   }, [result]);
 
+  const importedSet = useMemo(() => new Set(imported && imported.project === name ? imported.nodes : []), [imported, name]);
   const displayNodes = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     return nodes.map((n) => {
       const d = depthOf(n.id, byId);
       const flag = issueByNode.get(n.id);
       const target = agentDrag?.moved && agentDrag.over === n.id ? " agent-drop" : "";
-      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: (flag ? `issue-${flag}` : "") + target || undefined };
+      const fresh = importedSet.has(n.id) ? " imported" : "";
+      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: (flag ? `issue-${flag}` : "") + target + fresh || undefined };
     });
-  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved]);
+  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved, importedSet]);
 
   // the machines' colours (phase 5 D), by the order they joined
   const colors = useMemo(() => colorMap(workers?.workers), [workers]);
@@ -386,6 +411,7 @@ function Editor() {
   // ---------- runs ----------
   const refreshWorkers = useCallback(async () => { try { setWorkers(await api.workers()); } catch { /* server offline */ } }, []);
   useEffect(() => {
+    if (TEAM) return; // the team web has no machines
     refreshWorkers();
     const t = window.setInterval(refreshWorkers, 3000);
     return () => window.clearInterval(t);
@@ -393,7 +419,10 @@ function Editor() {
 
   // saved run settings ("แบบการรัน") of this flow, phase 5 E
   const [presets, setPresets] = useState<RunPreset[]>([]);
-  const loadPresets = useCallback(async () => { try { setPresets(await api.runPresets(name)); } catch { setPresets([]); } }, [name]);
+  const loadPresets = useCallback(async () => {
+    if (TEAM) return;
+    try { setPresets(await api.runPresets(name)); } catch { setPresets([]); }
+  }, [name]);
   useEffect(() => { loadPresets(); }, [loadPresets]);
   const savePreset = async (title: string, s: SavedRun) => {
     try { await api.addRunPreset(name, title, s); await loadPresets(); say(`บันทึกแบบการรัน "${title}" แล้ว · อยู่ในเมนู ▾ ข้างปุ่มรันด้วย`); }
@@ -404,6 +433,7 @@ function Editor() {
   };
 
   useEffect(() => {
+    if (TEAM) return; // valves and clocks act on runs: none in the team web
     let alive = true;
     const tick = async () => {
       try {
@@ -417,7 +447,7 @@ function Editor() {
   }, [name]);
 
   useEffect(() => {
-    if (!runId) { setRun(null); return; }
+    if (!runId || TEAM) { setRun(null); return; }
     let alive = true;
     let timer = 0;
     const tick = async () => {
@@ -453,6 +483,19 @@ function Editor() {
     catch (e) { say(`ปิด Worker ไม่ได้: ${(e as Error).message}`); }
   };
 
+  /** a run (or a resumed one) with no machine online to take its jobs: turn the worker of this machine on
+   *  by itself, so ▶ รัน never sits still waiting for a machine nobody started (owner 9 Nov 2026) */
+  const workerForRun = async (): Promise<string> => {
+    try {
+      const w = await api.workers();
+      const free = w.workers.some((x) => x.online && x.approved && !x.paused);
+      if (free || w.local.running) return "";
+      await api.localWorker("start", 2);
+      setWorkers(await api.workers());
+      return " · ยังไม่มีเครื่องรับงาน เลยเปิด Worker เครื่องนี้ให้แล้ว";
+    } catch (e) { return ` · ⚠ ยังไม่มีเครื่องรับงาน และเปิด Worker เครื่องนี้ไม่ได้: ${(e as Error).message}`; }
+  };
+
   const runActive = run && ["running", "waiting", "stopping"].includes(run.state);
   const canRun = () => {
     if (server !== "online") { say("ต่อ Server ไม่ได้ เปิด Server ก่อน"); return false; }
@@ -477,7 +520,9 @@ function Editor() {
       seenDone.current = new Set();
       writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
       setIssuesOpen(false);
-      say(r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด` : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`);
+      if (imported) setImported(null); // boxes brought in from the team are marked until the next run
+      const note = await workerForRun();
+      say((r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด` : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + note);
       if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
     } catch (e) {
       say(`เริ่มรันไม่ได้: ${(e as Error).message}`);
@@ -514,7 +559,11 @@ function Editor() {
   };
   const resumeRun = async () => {
     if (!runId) return;
-    try { const r = await api.resumeRun(runId); say(`รันต่อแล้ว ${r.resumed_jobs} งาน`); setRun((x) => (x ? { ...x, state: "running" } : x)); }
+    try {
+      const r = await api.resumeRun(runId);
+      setRun((x) => (x ? { ...x, state: "running" } : x));
+      say(`รันต่อแล้ว ${r.resumed_jobs} งาน${await workerForRun()}`);
+    }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
   const closeRun = () => { writeRunId(null); setRunId(null); setPulses({}); };
@@ -530,12 +579,16 @@ function Editor() {
     return g?.type === "gate" ? g.data.config.open !== false : true;
   }, [valves, nodes]);
   const setValve = useCallback(async (gid: string, open: boolean) => {
+    if (TEAM) { // no run to hold pieces: the switch sets how the valve starts (the owner's ANVIL uses it)
+      setNodes((ns) => ns.map((n) => (n.id === gid && n.type === "gate" ? { ...n, data: { ...n.data, config: { ...n.data.config, open } } } : n)));
+      return;
+    }
     try {
       const r = await api.setValve(name, gid, open);
       setValves((v) => ({ ...v, [gid]: open }));
       say(open ? `เปิดวาล์วแล้ว${r.released ? ` ปล่อยของที่ถือไว้ ${r.released} ชิ้น` : ""}` : "ปิดวาล์วแล้ว ของที่มาถึงจะถูกถือไว้");
     } catch (e) { say(`สั่งวาล์วไม่ได้: ${(e as Error).message}`); }
-  }, [name, say]);
+  }, [name, say, setNodes]);
   const fireClock = async (gid: string) => {
     if (!result?.ok) { say("ผังยังมีจุดผิด แก้ก่อนทดสอบนาฬิกา"); return; }
     try {
@@ -895,20 +948,20 @@ function Editor() {
       setDiff(out.length ? out : "other");
     } catch (e) { say(`ดูความต่างไม่ได้: ${(e as Error).message}`); }
   };
-  const doRename = async (folder: boolean) => {
-    const next = renaming?.trim();
+  const doRename = async (folder: boolean, to?: string) => {
+    const next = (to ?? renaming)?.trim();
     if (!proj || !next) return;
     try {
       const r = await projectsApi.rename(proj.name, next, folder);
       setProj({ name: r.name, path: r.path, stamp: r.stamp, files: r.files }); projRef.current = { name: r.name, path: r.path, stamp: r.stamp, files: r.files };
       setName(r.name); setNameDraft(r.name); setRenaming(null);
-      say(folder ? `เปลี่ยนชื่อโปรเจกต์และโฟลเดอร์เป็น "${r.name}" แล้ว` : `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
-    } catch (e) { say(`เปลี่ยนชื่อไม่ได้: ${(e as Error).message}`); }
+      say(TEAM ? `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว` : folder ? `เปลี่ยนชื่อโปรเจกต์และโฟลเดอร์เป็น "${r.name}" แล้ว` : `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
+    } catch (e) { say(`เปลี่ยนชื่อไม่ได้: ${(e as Error).message}`); setNameDraft(proj.name); }
   };
   const commitName = () => {
     const v = nameDraft.trim();
     if (!proj) { if (v) setName(v); return; }
-    if (v && v !== proj.name) setRenaming(v); else setNameDraft(proj.name);
+    if (v && v !== proj.name) { if (TEAM) doRename(true, v); else setRenaming(v); } else setNameDraft(proj.name);
   };
   const shortPath = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-3).join("\\");
   const loadFlowObject = (f: Flow, n: string) => {
@@ -929,6 +982,65 @@ function Editor() {
   const importJson = (file: File) => {
     file.text().then((t) => loadFlowObject(JSON.parse(t), file.name.replace(/\.anvil\.json$|\.json$/i, ""))).catch(() => say("อ่านไฟล์ไม่ได้"));
   };
+
+  // ---------- phase 6: work from the team web (.anvil files) ----------
+  /** overwrite the open project with a .anvil file: the flow on screen is kept as a backup first,
+   *  then the file's files and Agents go in, the flow is written to the folder and opened from there */
+  const applyBundle = async (bundle: Bundle, chg: string[], kind: "import" | "undo", nodesChanged: string[]) => {
+    const p = projRef.current;
+    if (!p) throw new Error("เปิดโปรเจกต์ที่จะทับก่อน");
+    const by = bundle.made_by.side === "boss" ? "หัวหน้า" : bundle.made_by.name;
+    const { bundle: backup, missing } = await makeBundle(shareState(flow, library.lib),
+      { project: p.name, by: { name: "หัวหน้า", side: "boss" }, note: kind === "undo" ? "สำรองก่อนย้อนกลับ" : `สำรองก่อนนำเข้างานของ ${by}`, base: null }, getBlob);
+    if (missing.length) throw new Error(`สำรองผังเดิมไม่ได้: หาไฟล์แนบไม่เจอ ${missing.length} ไฟล์`);
+    const backupSha = await storeBundle(backup);
+    const receivedSha = kind === "import" ? await storeBundle(bundle) : null;
+    saving.current = true;
+    try {
+      const incoming = await bringIn(bundle, library.lib, { readPdfs: true });
+      await library.refresh();
+      await projectsApi.save(p.name, { ...incoming, name: p.name }, p.stamp, true);
+    } finally { saving.current = false; }
+    const rec = await importsApi.add(p.name, { kind, by, note: bundle.note, made_at: bundle.made_at, backup: backupSha, received: receivedSha, changes: chg })
+      .catch(() => null);
+    await openProject(p.name, { reload: true });
+    setImported({ project: p.name, nodes: nodesChanged, by, count: chg.length, kind, rec, show: true });
+  };
+  const importPlan = async ({ bundle, changes: chg }: ImportPlan) => {
+    await applyBundle(bundle, chg.map((c) => `${c.label ? `${c.label}: ` : ""}${c.text}`), "import",
+      [...new Set(chg.map((c) => c.node).filter((x): x is string => !!x))]);
+    say(`นำเข้างานของ ${bundle.made_by.side === "boss" ? "ไฟล์นี้" : bundle.made_by.name} แล้ว · สำรองผังเดิมไว้แล้ว`);
+  };
+  /** back to the flow as it was before an import (its backup); the flow now is kept as a backup too */
+  const undoImport = async (r: ImportRecord) => {
+    const backup = await loadBundle(r.backup);
+    const now = shareState(flow, library.lib);
+    const chg = await shareChanges(now, { flow: backup.flow, agents: backup.agents }, controlCounter(backup.blobs));
+    await applyBundle({ ...backup, note: `ย้อนกลับเป็นก่อน${r.kind === "undo" ? "ย้อนกลับ" : `นำเข้างานของ ${r.by}`}` },
+      chg.map((c) => `${c.label ? `${c.label}: ` : ""}${c.text}`), "undo", [...new Set(chg.map((c) => c.node).filter((x): x is string => !!x))]);
+    say("ย้อนกลับแล้ว · ผังก่อนย้อนก็สำรองไว้ ดูได้ในประวัติการนำเข้า");
+  };
+
+  // the team web keeps the work by itself a moment after each change (there is no บันทึก button)
+  useEffect(() => {
+    if (!TEAM || !dirty || !proj) return;
+    const t = window.setTimeout(() => { persist().catch((e) => say(`เก็บงานในเบราว์เซอร์ไม่ได้: ${(e as Error).message}`)); }, 1200);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [TEAM && dirty, flow, proj?.name]);
+  // … and says how much changed since the file from the owner was opened
+  useEffect(() => {
+    if (!TEAM || !proj) { setTeamChanged(null); return; }
+    let alive = true;
+    const t = window.setTimeout(async () => {
+      const p = await teamStore.getProject(proj.name);
+      if (!p?.base || !alive) { if (alive) setTeamChanged(null); return; }
+      const c = await shareChanges(p.base, shareState(flow, library.lib));
+      if (alive) setTeamChanged(c.length);
+    }, 1500);
+    return () => { alive = false; window.clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow, proj?.name, library.lib]);
 
   const counts = useMemo(() => ({
     boxes: nodes.filter((n) => n.type === "box").length,
@@ -951,11 +1063,20 @@ function Editor() {
     <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve, startAgentDrag }}>
       <div className="app">
         <header className="toolbar">
-          <div className="brand">ANVIL</div>
+          <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
+            ANVIL
+            <span className="brand-full" role="tooltip">
+              <b><u>A</u>gent <u>N</u>etwork <u>V</u>isual <u>I</u>ntegration <u>L</u>ayer</b>
+              <span>โรงงานสร้างโรงงาน</span>
+            </span>
+          </div>
           <input className="flow-name" value={nameDraft} title={proj ? "ชื่อโปรเจกต์ (กด Enter เพื่อเปลี่ยน)" : "ชื่อผัง"}
             onChange={(e) => { setNameDraft(e.target.value); if (!proj) setName(e.target.value); }}
             onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setNameDraft(name); } }} />
-          {proj ? (
+          {TEAM ? (
+            proj && <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`} title={`งานเก็บอยู่ใน${TEAM_PLACE}เครื่องเดียว`}>
+              {dirty ? "● กำลังเก็บ…" : `✓ เก็บใน${TEAM_PLACE}แล้ว`}</span>
+          ) : proj ? (
             <Menu button={(open, toggle) => <button className={`folder-chip${open ? " on" : ""}`} onClick={toggle} title={proj.path}>📁 {shortPath(proj.path)} ▾</button>} items={[
               { title: proj.path },
               { label: "📂 เปิดใน File Explorer", onClick: () => projectsApi.reveal(proj.name).catch((e) => say(`เปิดไม่ได้: ${(e as Error).message}`)) },
@@ -970,7 +1091,7 @@ function Editor() {
               { label: "📦 ย้ายเข้าโฟลเดอร์", hint: "พร้อมแผงและชุดค่ารัน", onClick: migrateThis },
             ]} />
           ) : null}
-          {(proj || legacy) && (
+          {!TEAM && (proj || legacy) && (
             <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`}>
               {dirty ? "● มีที่ยังไม่บันทึก" : savedAt ? `✓ บันทึก${proj ? "ลงโฟลเดอร์" : ""}แล้ว ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "✓ ตรงกับที่บันทึกไว้"}
             </span>
@@ -980,18 +1101,29 @@ function Editor() {
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <div className="sep" />
           {/* phase 5: the file buttons in one menu; บันทึก stays outside because it is used all the time */}
-          <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={[
+          <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={TEAM ? [
+            { label: "หน้าแรก", hint: "เปิดผังอื่น · เปิดไฟล์จากหัวหน้า · เริ่มผังเปล่า", onClick: () => setScreen({ k: "home" }) },
+            "sep",
+            { label: "📤 ส่งให้หัวหน้า…", onClick: () => (proj ? setSendOpen(true) : say("เปิดผังก่อน")) },
+          ] : [
             { label: "+ โปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create" }) },
             { label: "เปิดโปรเจกต์…", hint: "รายการในเครื่องนี้", onClick: () => setScreen({ k: "home" }) },
             { label: "เปิดโฟลเดอร์…", hint: "เช่น ที่ก๊อบมาจากเครื่องอื่น", onClick: () => setScreen({ k: "open" }) },
             "sep",
+            { label: "📤 ส่งผังให้ทีม…", hint: "ไฟล์ .anvil สำหรับเว็บทีม", onClick: () => setShareOpen(true) },
+            { label: "📥 นำเข้างานจากทีม…", hint: "ทับผังที่เปิดอยู่", onClick: () => setImportOpen(true) },
+            ...(proj ? [{ label: "ประวัติการนำเข้า…", hint: "ย้อนกลับได้", onClick: () => setHistoryOpen(true) }] : []),
+            "sep",
             { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
             { label: "ส่งออก JSON", onClick: exportJson },
           ]} />
-          <button className="primary" onClick={save}>บันทึก</button>
+          {!TEAM && <button className="primary" onClick={save}>บันทึก</button>}
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
-          <span className="split">
+          {TEAM ? <>
+            <button className="send-btn" onClick={() => (proj ? setSendOpen(true) : say("เปิดผังก่อน"))} title="ทำไฟล์ .anvil ส่งให้หัวหน้าไปรัน">📤 ส่งให้หัวหน้า</button>
+            {teamChanged != null && <span className="muted small">{teamChanged ? `แก้ ${teamChanged} อย่างตั้งแต่เปิดไฟล์` : "ยังไม่ได้แก้จากไฟล์ของหัวหน้า"}</span>}
+          </> : <span className="split">
             <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
               { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
@@ -999,17 +1131,31 @@ function Editor() {
               "sep",
               { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: openRun },
             ]} />
-          </span>
+          </span>}
           <div className="grow" />
           {/* phase 5: one status button instead of the Worker chip, the local-worker link and the Server chip */}
-          <button className={`status-btn ${server !== "online" ? "bad" : onlineWorkers.length ? "" : "warn"}`}
+          {!TEAM && <button className={`status-btn ${server !== "online" ? "bad" : onlineWorkers.length ? "" : "warn"}`}
             onClick={() => { setPanels({ right: true }); setSideTab("mac"); }}
             title={onlineWorkers.map((w) => `${w.name}: ทำอยู่ ${w.busy}/${w.slots}`).join("\n") || "ยังไม่มีเครื่องออนไลน์"}>
             <span className={`sv ${server}`}>{server === "online" ? "Server" : server === "offline" ? "Server ต่อไม่ได้" : "กำลังเชื่อม…"}</span>
             <span className="bar-sep" />
             {onlineWorkers.length ? `🖥 ${onlineWorkers.length} เครื่อง · ${onlineSlots} ช่องงาน` : "ยังไม่มีเครื่องรับงาน"}
             {pendingWorkers.length > 0 && <span className="pend-dot">{pendingWorkers.length} รออนุมัติ</span>}
-          </button>
+          </button>}
+          {/* bars inside the header (a row of their own): the page grid keeps its rows */}
+          {TEAM && (
+            <div className="team-bar">🌐 เว็บออกแบบ ไม่มีการรัน · กด "📤 ส่งให้หัวหน้า" เพื่อส่งไฟล์ไปรัน · งานอยู่ใน{TEAM_PLACE}เท่านั้น ส่งให้หัวหน้าบ่อยๆ</div>
+          )}
+        {imported?.show && imported.project === name && (
+          <div className="import-bar">
+            ✓ <b>{imported.kind === "undo" ? "ย้อนกลับแล้ว" : `นำเข้างานของ ${imported.by} แล้ว`}</b> · เปลี่ยน {imported.count} อย่าง · สำรองผังเดิมไว้แล้ว
+            {imported.rec && <button onClick={() => undoImport(imported.rec!).catch((e) => say(`ย้อนกลับไม่ได้: ${(e as Error).message}`))}>↶ ย้อนกลับ</button>}
+            <button className="link small" onClick={() => setHistoryOpen(true)}>ประวัติการนำเข้า</button>
+            <span className="muted small">{imported.nodes.length ? "กล่องที่เปลี่ยนมีขอบสีเขียวจนกว่าจะรัน" : ""}</span>
+            <span className="grow" />
+            <button className="link small" onClick={() => setImportedState({ ...imported, show: false })}>✕</button>
+          </div>
+        )}
         </header>
         {renaming && proj && (
           <div className="warnbar">
@@ -1073,7 +1219,7 @@ function Editor() {
               <MeasureFix />
             </ReactFlow>
             {toast && <div className="toast">{toast}</div>}
-            <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>
+            {!TEAM && <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>}
             {legendOpen && (
               <div className="legend" onClick={() => setLegendOpen(false)}>
                 <div className="lg-row"><b>อ่านภาพตอนรัน</b><span className="grow" /><button className="link small">ปิด</button></div>
@@ -1098,11 +1244,11 @@ function Editor() {
               <div className="panel-head side-head side-tabs">
                 <button className="icon-btn panel-toggle" onClick={() => setPanels({ right: false })}
                   title="หุบแผงขวา" aria-label="หุบแผงขวา">»</button>
-                <button className={`tab${sideTab === "set" ? " on" : ""}`} onClick={() => setSideTab("set")}>ตั้งค่า</button>
-                <button className={`tab${sideTab === "mac" ? " on" : ""}`} onClick={() => setSideTab("mac")}>
-                  เครื่อง{pendingWorkers.length > 0 && <span className="tdot" title="เครื่องรออนุมัติ">{pendingWorkers.length}</span>}</button>
+                <button className={`tab${sideTab === "set" || TEAM ? " on" : ""}`} onClick={() => setSideTab("set")}>ตั้งค่า</button>
+                {!TEAM && <button className={`tab${sideTab === "mac" ? " on" : ""}`} onClick={() => setSideTab("mac")}>
+                  เครื่อง{pendingWorkers.length > 0 && <span className="tdot" title="เครื่องรออนุมัติ">{pendingWorkers.length}</span>}</button>}
               </div>
-              {sideTab === "set" ? <>
+              {sideTab === "set" || TEAM ? <>
                 {selectedCrew && (
                   <div className="runnow">ตอนรัน: {selectedCrew.sessions.length
                     ? <><b>{selectedCrew.machines.length}</b> เครื่อง ทำพร้อมกัน <b>{selectedCrew.sessions.length}</b> session</> : "ไม่มีเครื่องทำกล่องนี้อยู่"}
@@ -1123,7 +1269,7 @@ function Editor() {
           ) : (
             <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงขวา">
               <span className="strip-arrow">«</span>
-              <span className="strip-text">ตั้งค่า · เครื่อง{pendingWorkers.length ? ` · ${pendingWorkers.length} รออนุมัติ` : ""}{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
+              <span className="strip-text">{TEAM ? "ตั้งค่า" : "ตั้งค่า · เครื่อง"}{pendingWorkers.length ? ` · ${pendingWorkers.length} รออนุมัติ` : ""}{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
             </button>
           )}
         </div>
@@ -1154,7 +1300,10 @@ function Editor() {
             )}
           </div>
           <div className="issues-list">
-            {server === "offline" && <div className="issue lv-error">ต่อ Server ไม่ได้ เปิด Server ก่อน (ดู README) ระหว่างนี้แก้ผังได้ตามปกติ</div>}
+            {server === "offline" && <div className="issue lv-error">{TEAM
+              ? "ตัวตรวจผังในเบราว์เซอร์นี้เปิดไม่ได้ ลองโหลดหน้าใหม่ ระหว่างนี้แก้ผังได้ตามปกติ"
+              : "ต่อ Server ไม่ได้ เปิด Server ก่อน (ดู README) ระหว่างนี้แก้ผังได้ตามปกติ"}</div>}
+            {TEAM && server === "unknown" && <div className="issue lv-info">กำลังเตรียมตัวตรวจผังในเบราว์เซอร์ (ครั้งแรกใช้เวลาสักครู่)…</div>}
             {issues.map((i, k) => (
               <button key={k} className={`issue lv-${i.level}`} onClick={() => focusOn(i.node, i.edge)}>
                 <span className="lv">{i.level === "error" ? "ผิด" : i.level === "warning" ? "เตือน" : "ข้อมูล"}</span> {i.message}
@@ -1163,7 +1312,23 @@ function Editor() {
           </div>
         </footer>
 
-        {screen?.k === "home" && (
+        {TEAM && screen?.k === "home" && (
+          <TeamHome current={proj?.name ?? null} say={say}
+            onOpen={(n) => { setScreen(null); openProject(n); }} onClose={proj ? () => setScreen(null) : null} />
+        )}
+        {sendOpen && proj && (
+          <SendDialog project={proj.name} flow={flow} lib={library.lib} persist={persist} say={say} onClose={() => setSendOpen(false)} />
+        )}
+        {shareOpen && (
+          <ShareDialog project={name} flow={flow} lib={library.lib} dirty={dirty && !!(proj || legacy)} say={say}
+            persist={() => persist()} onClose={() => setShareOpen(false)} />
+        )}
+        {importOpen && (
+          <ImportDialog project={proj?.name ?? null} flow={flow} lib={library.lib} usedIn={library.usedIn} dirty={dirty}
+            onApply={importPlan} onShareInstead={() => setShareOpen(true)} onClose={() => setImportOpen(false)} />
+        )}
+        {historyOpen && proj && <HistoryDialog project={proj.name} onUndo={undoImport} onClose={() => setHistoryOpen(false)} />}
+        {!TEAM && screen?.k === "home" && (
           <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say}
             onOpen={(n) => { setScreen(null); openProject(n); }} onOpenLegacy={(n) => { setScreen(null); openLegacy(n); }}
             onCreate={() => setScreen({ k: "create" })} onOpenFolder={(start) => setScreen({ k: "open", start })}

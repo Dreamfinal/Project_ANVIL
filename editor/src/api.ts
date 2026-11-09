@@ -1,3 +1,4 @@
+import { TEAM } from "./team/mode";
 import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, PanelBuild, PanelDoc, ValuesDoc } from "./types";
 
 /** an Agent in the library: total = units; every box using it takes one; def = all its work settings */
@@ -286,7 +287,10 @@ export const api = {
   /** an uploaded file as an example: a PDF also gets its text read out on the server */
   toExample: async (ref: FileRef): Promise<ExampleRef> => {
     const ex: ExampleRef = { name: exampleName(ref.name), sha256: ref.sha256, size: ref.size };
-    if (/\.pdf$/i.test(ex.name)) ex.text = await api.pdfText(ref.sha256);
+    if (/\.pdf$/i.test(ex.name)) {
+      // the team web cannot read PDFs: the owner's ANVIL reads it when the work is brought in (phase 6)
+      try { ex.text = await api.pdfText(ref.sha256); } catch (e) { if (!TEAM) throw e; }
+    }
     return ex;
   },
 };

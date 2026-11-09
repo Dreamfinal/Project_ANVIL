@@ -156,6 +156,17 @@ async def lifespan(_app: FastAPI):
             gateway().open()  # the way in from other houses stays open across restarts until closed
         except Exception as e:
             print(f"[anvil] gateway: {e}", flush=True)
+    slots = _local_wanted()
+    if slots:
+        # the worker of this machine was on when the server stopped: on again, once the server is listening
+        def _again() -> None:
+            if not stop.wait(1.5):
+                try:
+                    _set_local_worker(slots)
+                    print(f"[anvil] worker of this machine on again ({slots} slots)", flush=True)
+                except Exception as e:
+                    print(f"[anvil] worker of this machine: {e!r}", flush=True)
+        threading.Thread(target=_again, daemon=True, name="anvil-local-worker").start()
     yield
     if _gw is not None:
         _gw.close(remember=False)
@@ -561,6 +572,32 @@ def project_panel(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]
         node["executor"] = {**ex, "panel": panel} if panel else ex
         r = write_project(get_db(), folder, {**flow, "name": name})
     return {"was": was, "stamp": r["stamp"], "files": r["files"], "written": r["written"]}
+
+
+@app.get("/api/projects/{name}/imports", dependencies=[Depends(require_admin)])
+def project_imports(name: str) -> list[dict[str, Any]]:
+    """Work brought in from the team web (phase 6), newest first: who, when, what changed, and the backup
+    of the flow before it (a stored .anvil file) to go back to."""
+    out = []
+    for d in get_db().share_imports.find({"project": name}).sort("at", -1).limit(100):
+        out.append({"id": d["_id"], "project": d["project"], "at": d["at"].isoformat(), "kind": d.get("kind", "import"),
+                    "by": d.get("by", ""), "note": d.get("note", ""), "made_at": d.get("made_at"),
+                    "backup": d["backup"], "received": d.get("received"), "changes": d.get("changes", [])})
+    return out
+
+
+@app.post("/api/projects/{name}/imports", dependencies=[Depends(require_admin)])
+def project_import_add(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    backup, received = str(body.get("backup") or ""), body.get("received")
+    if not SHA_RE.match(backup) or (received is not None and not SHA_RE.match(str(received))):
+        raise HTTPException(422, "ต้องมีไฟล์สำรอง (sha256)")
+    doc = {"_id": "im_" + secrets.token_hex(8), "project": name, "at": datetime.now(timezone.utc),
+           "kind": "undo" if body.get("kind") == "undo" else "import", "by": str(body.get("by") or "")[:80],
+           "note": str(body.get("note") or "")[:4000], "made_at": str(body.get("made_at") or "")[:40] or None,
+           "backup": backup, "received": received,
+           "changes": [str(c)[:300] for c in (body.get("changes") or [])][:500]}
+    get_db().share_imports.insert_one(doc)
+    return {**doc, "id": doc.pop("_id"), "at": doc["at"].isoformat()}
 
 
 @app.get("/api/projects/{name}/stamp", dependencies=[Depends(require_admin)])
@@ -1317,11 +1354,36 @@ def _local_name() -> str:
     return f"{os.environ.get('COMPUTERNAME', 'server')}-local"
 
 
+def _local_wanted_file() -> Path:
+    # "the owner turned the worker of this machine on": kept across server restarts (9 Nov 2026: a restart
+    # took the worker down silently and a real run sat 40 minutes with no machine to take its job)
+    return DATA_DIR / "local-worker-wanted.json"
+
+
+def _local_wanted() -> int | None:
+    try:
+        return max(1, min(int(json.loads(_local_wanted_file().read_text(encoding="utf-8"))["slots"]), 32))
+    except Exception:
+        return None
+
+
 @app.post("/api/local-worker", dependencies=[Depends(require_admin)])
 def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    action = body.get("action")
+    if action == "start":
+        slots = max(1, min(int(body.get("slots") or 2), 32))
+        _set_local_worker(slots)
+        _local_wanted_file().write_text(json.dumps({"slots": slots}), encoding="utf-8")
+    else:
+        _set_local_worker(None)
+        _local_wanted_file().unlink(missing_ok=True)
+    return _local_worker_state()
+
+
+def _set_local_worker(slots: int | None) -> None:
+    """Stop the worker of this machine, then start it again with `slots` (None = leave it off)."""
     import subprocess
     import sys
-    action = body.get("action")
     with _local_lock:
         p = _local["proc"]
         if p and p.poll() is None:
@@ -1333,8 +1395,7 @@ def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         if _local["log"]:
             _local["log"].close()
         _local.update(proc=None, slots=0, log=None)
-        if action == "start":
-            slots = max(1, min(int(body.get("slots") or 2), 32))
+        if slots is not None:
             port = os.environ.get("ANVIL_PORT", "8790")
             name = _local_name()
             log = open(DATA_DIR / "local-worker.log", "ab")
@@ -1346,7 +1407,6 @@ def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
                 stdout=log, stderr=subprocess.STDOUT,
                 env={**os.environ, "PYTHONIOENCODING": "utf-8", "ANVIL_JOIN_TOKEN": _secret("join_token", "ANVIL_JOIN_TOKEN")})
             _local.update(proc=proc, slots=slots, log=log)
-    return _local_worker_state()
 
 
 def _stop_local_worker() -> None:
@@ -1447,6 +1507,10 @@ async def put_blob(digest: str, request: Request) -> dict[str, Any]:
     import gridfs
     db = get_db()
     if db["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
+        # read the body anyway: answering before it is all in cuts the sender off ("Failed to fetch" through
+        # a proxy, 9 Nov 2026: a .anvil file stored twice)
+        async for _chunk in request.stream():
+            pass
         return {"sha256": digest, "stored": False}
     bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     h, size = hashlib.sha256(), 0

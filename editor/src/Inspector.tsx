@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
+import { TEAM } from "./team/mode";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import PanelScreen from "./panel/PanelScreen";
@@ -168,11 +169,11 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       )}
 
       {d.gtype === "valve" && (
-        <div className="field"><label>สถานะตอนนี้</label>
+        <div className="field">{!TEAM && <><label>สถานะตอนนี้</label>
           <div className="row-btns">
             <span className={`light-text ${actions.valveOpen(id) ? "on" : "off"}`}>{actions.valveOpen(id) ? "● เปิดอยู่" : "● ปิดอยู่"}</span>
             <button onClick={() => actions.setValve(id, !actions.valveOpen(id))}>{actions.valveOpen(id) ? "ปิดวาล์ว" : "เปิดวาล์ว"}</button>
-          </div>
+          </div></>}
           <label className="small" style={{ marginTop: 8, display: "block" }}>
             <input type="checkbox" style={{ width: "auto" }} checked={c.open !== false} onChange={(e) => cfg({ open: e.target.checked })} /> ค่าเริ่มต้นเมื่อยังไม่เคยสั่ง: เปิด
           </label></div>
@@ -206,7 +207,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
             <button onClick={() => setDays([])}>ทุกวัน</button>
             <button onClick={() => setDays([0, 1, 2, 3, 4])}>จ–ศ</button>
           </div>
-          <div className="row-btns">
+          {TEAM ? <div className="muted small">การเปิดใช้งานตามเวลาทำบน ANVIL ของหัวหน้า</div> : <><div className="row-btns">
             <button onClick={() => actions.fireClock(id)}>ทดสอบเดี๋ยวนี้</button>
             <button className={actions.schedule?.active ? "danger" : "primary"} onClick={() => actions.setSchedule(!actions.schedule?.active)}>
               {actions.schedule?.active ? "หยุดทำงานตามเวลา" : "เปิดใช้งานตามเวลา"}</button>
@@ -215,7 +216,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
             {actions.schedule?.active
               ? <>ทำงานตามเวลาอยู่ · ครั้งถัดไป {actions.schedule.next[id] ? new Date(actions.schedule.next[id]).toLocaleString("th-TH") : "—"}</>
               : "ยังไม่ทำงานตามเวลา กด 'เปิดใช้งานตามเวลา' แล้ว Server จะเริ่มรอบให้เองตามที่ตั้ง (ใช้ผังที่บันทึกล่าสุด)"}
-          </div></div>
+          </div></>}</div>
       )}
 
       <button className="danger" onClick={onDelete}>ลบเกต</button>
@@ -326,7 +327,7 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
       ) : (
         <>
           <div className="muted small">ยังไม่มีแผง · แผงให้ปรับพฤติกรรมของ Agent ด้วยปุ่ม (ปิด/เปิด น้อย/มาก สุ่ม ฯลฯ) โดยไม่ต้องแก้ AGENTS.md เอง
-            · สร้างแผงแล้วกด 🤖 ให้ AI วิเคราะห์ ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้</div>
+            {TEAM ? " · สร้างแผงเปล่าแล้วเพิ่มปุ่มเอง" : " · สร้างแผงแล้วกด 🤖 ให้ AI วิเคราะห์ ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้"}</div>
           <div className="row-btns">
             <button onClick={() => create(emptyPanel())} disabled={!!busy}>สร้างแผงเปล่า</button>
             <label className="link-btn">นำเข้าไฟล์แผง (.json)<input type="file" accept=".json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
@@ -543,10 +544,10 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
           )}
           <div className="muted small">ทุกบรรทัดถูกส่งให้ Agent ในคำสั่งงานโดยตรง พร้อมเลขบรรทัด และทุกงาน Agent ต้องเขียน
             ใบยืนยันการอ่าน (คัดลอกบรรทัดที่ระบบสุ่ม + รายชื่อหัวข้อ) ไม่ตรง = งานล้มเหลวแล้วทำใหม่</div>
-          <div className="row-btns">
+          {!TEAM && <div className="row-btns">
             <button disabled={!text.trim()} onClick={() => setReadTest(true)}
               title="ให้ Agent อ่านแล้วสรุปทุกหัวข้อ โดยไม่ทำงานจริง">ทดสอบอ่าน</button>
-          </div>
+          </div>}
           {readTest && <ReadTestDialog box={{ label: box.label, executor: ex, requires: box.requires }} onClose={() => setReadTest(false)} />}
         </div>
       )}

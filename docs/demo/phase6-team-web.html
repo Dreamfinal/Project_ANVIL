@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เดโม เว็บทีม</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fff; --line:#e4e2da; --line-strong:#cfccc1; --text:#2b2a26; --muted:#77746b;
+    --accent:#2f6fde; --ok:#2e7d4f; --bad:#c0392b; --warn:#b26b00; --team:#0f8a7e; --soft:#eef4ff; --teamsoft:#e6f6f3; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font-family:"Sarabun","Leelawadee UI","Segoe UI",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  .note { background:#fff8e6; border-bottom:1px solid #f0dca8; padding:8px 16px; font-size:13px; }
+  .steps { display:flex; gap:6px; padding:10px 14px; flex-wrap:wrap; align-items:center; }
+  .steps .who { font-size:12px; color:var(--muted); margin:0 2px 0 8px; }
+  .steps button { border:1px solid var(--line-strong); background:#fff; border-radius:16px; padding:3px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .steps button.on { background:var(--text); color:#fff; border-color:var(--text); }
+  .steps button.t { border-color:#9fd8cf; }
+  .steps button.t.on { background:var(--team); border-color:var(--team); }
+  .stage { padding:6px 14px 30px; display:flex; justify-content:center; }
+  .side-label { font-size:12px; font-weight:700; border-radius:10px; padding:2px 10px; display:inline-block; margin-bottom:8px; }
+  .side-label.boss { background:#e8efff; color:var(--accent); }
+  .side-label.team { background:var(--teamsoft); color:var(--team); }
+  .modal { background:#fff; border-radius:14px; padding:16px 18px; width:min(760px,100%); box-shadow:0 6px 30px rgba(0,0,0,.12); }
+  .modal h3 { margin:0 0 6px; font-size:18px; }
+  .small { font-size:13px; } .muted { color:var(--muted); font-size:12.5px; }
+  .grow { flex:1; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .row-btns { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .btn { border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:5px 12px; font:inherit; cursor:pointer; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn.team { background:var(--team); color:#fff; border-color:var(--team); font-weight:700; }
+  .btn.danger { color:var(--bad); border-color:#e3b3ad; }
+  .btn.big { padding:12px 16px; font-size:15px; border-radius:12px; text-align:left; display:flex; gap:12px; align-items:center; width:100%; }
+  .btn.big .ic { font-size:26px; }
+  .field { margin:12px 0; } .field > label { display:block; font-weight:700; font-size:13px; margin-bottom:5px; }
+  input.txt, textarea.txt { width:100%; border:1px solid var(--line-strong); border-radius:8px; padding:7px 10px; font:inherit; }
+  textarea.txt { min-height:64px; resize:vertical; }
+  .card { border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin:10px 0; }
+  .card h4 { margin:0 0 4px; font-size:14px; }
+  .file { display:flex; gap:10px; align-items:center; border:1px dashed var(--line-strong); border-radius:10px; padding:10px 12px; background:#faf9f5; margin:10px 0; }
+  .file .ic { font-size:28px; }
+  .warn { background:#fff4e0; border:1px solid #f0d49a; border-radius:10px; padding:9px 12px; font-size:13px; margin:10px 0; }
+  .bad { background:#fdeceb; border:1px solid #efc0bb; border-radius:10px; padding:9px 12px; font-size:13px; margin:10px 0; }
+  .good { background:#e9f6ee; border:1px solid #bfe3cc; border-radius:10px; padding:9px 12px; font-size:13px; margin:10px 0; }
+  .tealbar { background:var(--teamsoft); border-bottom:1px solid #b9e4dd; padding:6px 12px; font-size:12.5px; color:#0b5f57; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  ul.ch { margin:4px 0 0; padding-left:20px; } ul.ch li { margin:3px 0; }
+  .plus { color:var(--ok); font-weight:700; } .minus { color:var(--bad); font-weight:700; } .edit { color:var(--warn); font-weight:700; }
+  .proj { display:flex; gap:12px; align-items:center; border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:8px 0; background:#fff; cursor:pointer; }
+  .proj:hover { border-color:var(--team); background:var(--teamsoft); }
+  .proj .ic { font-size:24px; } .proj .name { font-weight:700; font-size:15px; }
+  /* editor look */
+  .ed { width:min(1120px,100%); background:#fff; border-radius:14px; box-shadow:0 6px 30px rgba(0,0,0,.12); overflow:hidden; }
+  .ed .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .brand { font-weight:800; letter-spacing:.12em; }
+  .brand small { letter-spacing:normal; font-weight:700; color:var(--team); margin-left:6px; font-size:11.5px; border:1px solid #9fd8cf; border-radius:8px; padding:0 6px; }
+  .ed .bar input { border:1px solid var(--line-strong); border-radius:6px; padding:4px 8px; font:inherit; width:170px; }
+  .menu-btn { border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:4px 10px; font:inherit; cursor:pointer; position:relative; }
+  .saved { color:var(--ok); font-size:12.5px; }
+  .ed .body { display:grid; grid-template-columns:150px minmax(0,1fr) 270px; min-height:380px; }
+  .left { border-right:1px solid var(--line); padding:8px; font-size:12.5px; }
+  .left .t { font-weight:700; color:var(--muted); margin:6px 0 4px; font-size:12px; }
+  .left .p { border:1px solid var(--line); border-radius:7px; padding:4px 7px; margin:4px 0; background:#fff; }
+  .canvas { background:radial-gradient(#ddd 1px,transparent 1px) 0 0/16px 16px; position:relative; min-height:380px; overflow:hidden; }
+  .bx { position:absolute; background:#fff; border:1.5px solid var(--line-strong); border-radius:8px; padding:5px 9px; font-size:12px; width:150px; }
+  .bx b { display:block; font-size:12.5px; }
+  .bx.sel { border-color:var(--team); box-shadow:0 0 0 3px #bfe8e1; }
+  .bx .chip { font-size:11px; color:#7b3fe4; }
+  .frame { position:absolute; border:1.5px dashed #b9b5a8; border-radius:12px; }
+  .frame span { position:absolute; top:-10px; left:10px; background:#f6f5f1; padding:0 6px; font-size:11.5px; color:var(--muted); }
+  svg.pipes { position:absolute; inset:0; pointer-events:none; }
+  .right { border-left:1px solid var(--line); padding:10px 12px; font-size:12.5px; }
+  .right h4 { margin:0 0 6px; font-size:13.5px; }
+  .right .sec { border-top:1px solid var(--line); padding-top:8px; margin-top:8px; }
+  .right pre { background:#faf9f5; border:1px solid var(--line); border-radius:7px; padding:6px 8px; font-size:11.5px; white-space:pre-wrap; margin:4px 0; max-height:92px; overflow:hidden; }
+  .gone { color:var(--muted); text-decoration:line-through; font-size:12px; }
+  .issues { border-top:1px solid var(--line); padding:6px 12px; font-size:12.5px; display:flex; gap:10px; background:#fbfbf9; }
+  .dd { position:absolute; top:34px; left:0; background:#fff; border:1px solid var(--line-strong); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:4px 0; z-index:5; min-width:230px; font-size:13.5px; text-align:left; }
+  .dd div { padding:5px 14px; } .dd div:hover { background:var(--soft); }
+  .dd .new { color:var(--team); font-weight:700; }
+  .dd hr { border:0; border-top:1px solid var(--line); margin:4px 0; }
+  table.diff { width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; }
+  table.diff td { border-top:1px solid var(--line); padding:5px 6px; vertical-align:top; }
+  @media (max-width:820px) { .ed .body { grid-template-columns:1fr; } .left,.right { border:0; border-top:1px solid var(--line); } .canvas { min-height:330px; } }
+</style>
+</head>
+<body>
+<div class="note">เดโม (ยังไม่ใช่ของจริง) · <b>เว็บออกแบบสำหรับทีม</b>: ทีมจัดผังบนเว็บ ไม่มีการรัน ส่งงานกันเป็นไฟล์ <b>.anvil</b> ไฟล์เดียว แล้วหัวหน้านำเข้ามารันบนเครื่องตัวเอง · กดหัวข้อด้านล่างตามลำดับ</div>
+
+<div class="steps">
+  <span class="who">หัวหน้า</span><button data-s="1" onclick="go(1)">1 · ส่งผังให้ทีม</button>
+  <span class="who">ทีม</span>
+  <button class="t" data-s="2" onclick="go(2)">2 · หน้าแรกเว็บทีม</button>
+  <button class="t" data-s="3" onclick="go(3)">3 · จัดผัง (ไม่มีปุ่มรัน)</button>
+  <button class="t" data-s="4" onclick="go(4)">4 · ส่งให้หัวหน้า</button>
+  <span class="who">หัวหน้า</span>
+  <button data-s="5" onclick="go(5)">5 · นำเข้างานจากทีม</button>
+  <button data-s="6" onclick="go(6)">6 · ไฟล์ชนกัน</button>
+  <button data-s="7" onclick="go(7)">7 · นำเข้าแล้ว</button>
+</div>
+
+<div class="stage">
+
+  <!-- 1 boss: send to team -->
+  <div id="s1" style="width:min(1120px,100%)">
+    <span class="side-label boss">🖥 เครื่องหัวหน้า · ANVIL เต็ม</span>
+    <div class="ed">
+      <div class="bar">
+        <span class="brand">ANVIL</span>
+        <span style="position:relative"><button class="menu-btn">ไฟล์ ▾</button>
+          <div class="dd">
+            <div>📁 เปิดโปรเจกต์…</div><div>💾 บันทึก</div><div>⬇ ดาวน์โหลด zip</div><hr>
+            <div class="new" onclick="go(1.5)">📤 ส่งผังให้ทีม…</div>
+            <div class="new" onclick="go(5)">📥 นำเข้างานจากทีม…</div>
+          </div></span>
+        <input value="โรงงานหาข่าว"><span class="saved">✓ บันทึกแล้ว</span><span class="grow"></span>
+        <button class="btn primary">▶ รัน</button>
+      </div>
+      <div style="height:300px;background:radial-gradient(#ddd 1px,transparent 1px) 0 0/16px 16px"></div>
+    </div>
+    <div class="muted" style="margin-top:8px">เมนู <b>ไฟล์ ▾</b> มี 2 ปุ่มใหม่ (สีเขียว) กด "📤 ส่งผังให้ทีม…"</div>
+  </div>
+
+  <div class="modal" id="s1_5" hidden>
+    <span class="side-label boss">🖥 เครื่องหัวหน้า</span>
+    <h3>📤 ส่งผังให้ทีม</h3>
+    <div class="small">ANVIL รวมทุกอย่างของผังนี้เป็นไฟล์เดียว ทีมเปิดไฟล์นี้ในเว็บทีมแล้วแก้ต่อได้เลย</div>
+    <div class="file"><div class="ic">📦</div><div class="grow"><b>โรงงานหาข่าว.anvil</b>
+      <div class="muted">16 กล่อง · AGENTS.md 12 ไฟล์ · ไฟล์ตัวอย่าง 3 · แผงควบคุม 2 · Agent ในคลัง 12 · 1.4 MB</div></div></div>
+    <div class="card"><h4>ข้างในมี</h4>
+      <div class="small">ผัง กล่อง ท่อ กรอบ เกต · AGENTS.md · ไฟล์ตัวอย่าง · สคริปต์ Python · แผงควบคุมและชุดค่า · Agent ที่ผังนี้ใช้</div>
+      <div class="muted" style="margin-top:4px">ไม่มี: ผลการรัน · รหัสเข้าร่วม · รหัสผู้ดูแล · ข้อมูลเครื่อง</div></div>
+    <div class="card"><h4>ส่งให้ทีมพร้อมลิงก์เว็บ</h4>
+      <div class="row"><code style="background:#faf9f5;border:1px solid var(--line);border-radius:6px;padding:4px 8px">https://anvil-team.pages.dev</code>
+        <button class="btn">คัดลอกลิงก์</button></div>
+      <div class="muted" style="margin-top:4px">ส่งไฟล์ทาง LINE หรือ Google Drive ก็ได้</div></div>
+    <div class="row-btns"><button class="btn" onclick="go(1)">ยกเลิก</button><button class="btn team" onclick="go(2)">⬇ ดาวน์โหลดไฟล์ .anvil</button></div>
+  </div>
+
+  <!-- 2 team home -->
+  <div class="modal" id="s2" hidden>
+    <span class="side-label team">🌐 เว็บทีม · anvil-team.pages.dev</span>
+    <h3>ANVIL <span style="color:var(--team);font-size:14px">สำหรับทีม · ออกแบบอย่างเดียว ไม่มีการรัน</span></h3>
+    <div class="small">จัดผัง เขียน AGENTS.md ทำปุ่มควบคุม แล้วส่งไฟล์ให้หัวหน้าไปรัน</div>
+    <div style="display:grid;gap:8px;margin:14px 0">
+      <button class="btn big" onclick="go(3)"><span class="ic">📂</span><span><b>เปิดไฟล์จากหัวหน้า</b><br><span class="muted">เลือกไฟล์ .anvil ที่หัวหน้าส่งมา หรือลากไฟล์มาวางตรงนี้</span></span></button>
+      <button class="btn big"><span class="ic">➕</span><span><b>เริ่มผังเปล่า</b><br><span class="muted">ออกแบบโรงงานใหม่ตั้งแต่ต้น</span></span></button>
+    </div>
+    <div class="muted">ทำค้างไว้ในเบราว์เซอร์นี้</div>
+    <div class="proj" onclick="go(3)"><div class="ic">🏭</div><div class="grow"><div class="name">โรงงานหาข่าว</div>
+      <div class="muted">จากไฟล์ของหัวหน้า 9 พ.ย. 10:20 · แก้ล่าสุดวันนี้ 14:05 · <span style="color:var(--warn)">ยังไม่ได้ส่งให้หัวหน้า</span></div></div>
+      <button class="btn" onclick="event.stopPropagation()">ลบ</button></div>
+    <div class="warn">⚠ <b>งานเก็บอยู่ในเบราว์เซอร์นี้เครื่องเดียว</b> ล้างประวัติเบราว์เซอร์ เปิดโหมดไม่ระบุตัวตน หรือเปลี่ยนเครื่อง = งานหาย · ส่งให้หัวหน้าบ่อยๆ</div>
+  </div>
+
+  <!-- 3 team editor -->
+  <div id="s3" hidden style="width:min(1120px,100%)">
+    <span class="side-label team">🌐 เว็บทีม · หน้าจัดผัง</span>
+    <div class="ed">
+      <div class="bar">
+        <span class="brand">ANVIL<small>ทีม</small></span>
+        <button class="menu-btn">ไฟล์ ▾</button>
+        <input value="โรงงานหาข่าว"><span class="saved">✓ เก็บในเบราว์เซอร์แล้ว</span>
+        <span class="grow"></span>
+        <span class="muted">แก้ 3 กล่องตั้งแต่เปิดไฟล์</span>
+        <button class="btn team" onclick="go(4)">📤 ส่งให้หัวหน้า</button>
+      </div>
+      <div class="tealbar">🌐 เว็บออกแบบ ไม่มีการรัน · ส่งไฟล์ให้หัวหน้าเพื่อรัน · งานอยู่ในเบราว์เซอร์นี้เท่านั้น</div>
+      <div class="body">
+        <div class="left">
+          <div class="t">ชิ้นส่วน</div><div class="p">▭ กล่อง</div><div class="p">⬚ กรอบ</div><div class="p">◇ เกต</div>
+          <div class="t">คลัง Agent</div><div class="p">👤 บันทึกเบาะแส</div><div class="p">👤 เลือกคนอ่าน</div><div class="p">👤 ตั้งคำถาม</div>
+        </div>
+        <div class="canvas">
+          <div class="frame" style="left:14px;top:22px;width:380px;height:150px"><span>ตั้งเรื่อง</span></div>
+          <div class="bx" style="left:30px;top:48px"><b>1 บันทึกเบาะแส</b><span class="chip">👤 Agent · 🎛 6 ปุ่ม</span></div>
+          <div class="bx sel" style="left:224px;top:48px"><b>2 เลือกคนอ่าน</b><span class="chip">👤 Agent · 🎛 4 ปุ่ม</span></div>
+          <div class="bx" style="left:224px;top:112px"><b>3 ตั้งคำถาม</b><span class="chip">👤 Agent</span></div>
+          <div class="bx" style="left:430px;top:200px"><b>กล่องเสีย</b><span class="muted">กล่องเปล่า</span></div>
+          <svg class="pipes"><path d="M180 64 H224" stroke="#8a877c" stroke-width="2" fill="none"/>
+            <path d="M300 82 V112" stroke="#8a877c" stroke-width="2" fill="none"/>
+            <path d="M374 128 H404 V216 H430" stroke="#c0392b" stroke-width="2" fill="none" stroke-dasharray="5 4"/></svg>
+        </div>
+        <div class="right">
+          <h4>2 เลือกคนอ่านและผลที่มีต่อเขา</h4>
+          <div class="muted">Agent: เลือกคนอ่าน · Codex</div>
+          <div class="sec"><b>AGENTS.md</b> <button class="btn" style="padding:1px 8px;font-size:12px">แก้</button>
+            <pre># 02 เลือกคนอ่านและผลที่มีต่อเขา
+รับแฟ้มเรื่องจากสถานี 1 ...</pre></div>
+          <div class="sec"><b>🎛 แผงควบคุม 4 ปุ่ม</b> <button class="btn" style="padding:1px 8px;font-size:12px">เปิดแผง</button>
+            <div class="muted">เพิ่ม/แก้ปุ่มเองได้ · ดู "AGENTS.md ที่ใช้จริง" ได้</div>
+            <div class="gone">🤖 ให้ AI วิเคราะห์</div></div>
+          <div class="sec"><b>ไฟล์ตัวอย่าง</b> 1 ไฟล์ · <b>สคริปต์</b> ไม่มี</div>
+          <div class="sec gone">▶ ทดสอบอ่าน · ตัวเลขเวลา / token / คะแนน</div>
+        </div>
+      </div>
+      <div class="issues"><span style="color:var(--ok)">✓ ผังถูกต้อง</span><span class="muted">ตัวตรวจผังตัวเดียวกับบนเครื่องหัวหน้า</span></div>
+    </div>
+    <div class="muted" style="margin-top:8px">เหมือน ANVIL บนเครื่องหัวหน้าทุกอย่าง ต่างแค่: ไม่มี ▶ รัน แท็บเครื่อง แถบรอบรัน ทดสอบอ่าน และ 🤖 ให้ AI วิเคราะห์ (ขีดฆ่าไว้ให้ดูว่าหายไป) · ปุ่มเขียว "📤 ส่งให้หัวหน้า" อยู่ที่เดิมของ ▶ รัน</div>
+  </div>
+
+  <!-- 4 team: send to boss -->
+  <div class="modal" id="s4" hidden>
+    <span class="side-label team">🌐 เว็บทีม</span>
+    <h3>📤 ส่งให้หัวหน้า</h3>
+    <div class="field"><label>ชื่อคุณ</label><input class="txt" value="สมชาย">
+      <div class="muted" style="margin-top:3px">ใส่ครั้งแรกครั้งเดียว ครั้งหน้าจำไว้ให้</div></div>
+    <div class="field"><label>แก้อะไรไปบ้าง (บอกหัวหน้าสั้นๆ)</label>
+      <textarea class="txt">เพิ่มปุ่มเลือกกลุ่มคนอ่านในสถานี 2 · แก้ AGENTS.md สถานี 3 ให้ถามคำถามสั้นลง</textarea></div>
+    <div class="card"><h4>ANVIL เห็นว่าแก้</h4>
+      <ul class="ch small">
+        <li><span class="edit">แก้</span> 2 เลือกคนอ่าน: แผงควบคุม (+1 ปุ่ม "กลุ่มคนอ่าน")</li>
+        <li><span class="edit">แก้</span> 3 ตั้งคำถาม: AGENTS.md (12 บรรทัด)</li>
+        <li><span class="plus">เพิ่ม</span> ท่อ 3 ตั้งคำถาม → กล่องเสีย</li>
+      </ul></div>
+    <div class="file"><div class="ic">📦</div><div class="grow"><b>โรงงานหาข่าว · สมชาย · 9 พ.ย. 14-10.anvil</b><div class="muted">1.4 MB</div></div></div>
+    <div class="row-btns"><button class="btn" onclick="go(3)">ยกเลิก</button><button class="btn team" onclick="go(5)">⬇ ดาวน์โหลดไฟล์ แล้วส่งให้หัวหน้า</button></div>
+  </div>
+
+  <!-- 5 boss: import -->
+  <div class="modal" id="s5" hidden>
+    <span class="side-label boss">🖥 เครื่องหัวหน้า</span>
+    <h3>📥 นำเข้างานจากทีม</h3>
+    <div class="file"><div class="ic">📦</div><div class="grow"><b>โรงงานหาข่าว · สมชาย · 9 พ.ย. 14-10.anvil</b>
+      <div class="muted">จาก <b>สมชาย</b> · ส่งเมื่อ 9 พ.ย. 14:10 · แก้ต่อจากฉบับที่คุณส่งไป 9 พ.ย. 10:20</div></div>
+      <button class="btn">เลือกไฟล์อื่น</button></div>
+    <div class="card"><h4>💬 สมชายบอกว่า</h4><div class="small">เพิ่มปุ่มเลือกกลุ่มคนอ่านในสถานี 2 · แก้ AGENTS.md สถานี 3 ให้ถามคำถามสั้นลง</div></div>
+    <div class="card"><h4>เทียบกับผัง "โรงงานหาข่าว" บนเครื่องนี้</h4>
+      <table class="diff">
+        <tr><td><span class="edit">แก้</span></td><td>2 เลือกคนอ่าน</td><td>แผงควบคุม +1 ปุ่ม "กลุ่มคนอ่าน" <button class="btn" style="padding:0 8px;font-size:12px">ดู</button></td></tr>
+        <tr><td><span class="edit">แก้</span></td><td>3 ตั้งคำถาม</td><td>AGENTS.md 12 บรรทัด <button class="btn" style="padding:0 8px;font-size:12px">ดูเทียบ</button></td></tr>
+        <tr><td><span class="plus">เพิ่ม</span></td><td>ท่อ</td><td>3 ตั้งคำถาม → กล่องเสีย</td></tr>
+        <tr><td></td><td class="muted" colspan="2">กล่องอื่นอีก 13 กล่องเหมือนเดิม</td></tr>
+      </table></div>
+    <div class="warn">Agent "เลือกคนอ่าน" ในคลังจะเปลี่ยนตาม ผังอื่นที่ใช้ Agent นี้: <b>ไม่มี</b></div>
+    <div class="good">✓ ผังบนเครื่องนี้ไม่ได้เปลี่ยนเลยตั้งแต่ส่งไป ทับได้โดยไม่มีอะไรหาย · ANVIL สำรองผังเดิมไว้ก่อนให้เอง</div>
+    <div class="row-btns"><button class="btn" onclick="go(1)">ยกเลิก</button><button class="btn primary" onclick="go(7)">ทับผังเดิมด้วยงานของสมชาย</button></div>
+  </div>
+
+  <!-- 6 boss: conflict -->
+  <div class="modal" id="s6" hidden>
+    <span class="side-label boss">🖥 เครื่องหัวหน้า</span>
+    <h3>📥 นำเข้างานจากทีม</h3>
+    <div class="file"><div class="ic">📦</div><div class="grow"><b>โรงงานหาข่าว · แนน · 9 พ.ย. 15-40.anvil</b>
+      <div class="muted">จาก <b>แนน</b> · ส่งเมื่อ 9 พ.ย. 15:40 · แก้ต่อจากฉบับที่คุณส่งไป 9 พ.ย. 10:20</div></div></div>
+    <div class="bad">⚠ <b>หลังจากส่งไฟล์ให้แนน ผังบนเครื่องนี้เปลี่ยนไปแล้ว</b> (นำเข้างานของสมชายเมื่อ 14:30)<br>
+      ถ้าทับด้วยงานของแนน สิ่งที่สมชายแก้จะหาย:
+      <ul class="ch">
+        <li><span class="minus">หาย</span> 2 เลือกคนอ่าน: ปุ่ม "กลุ่มคนอ่าน"</li>
+        <li><span class="minus">หาย</span> 3 ตั้งคำถาม: AGENTS.md ที่สมชายแก้</li>
+        <li><span class="minus">หาย</span> ท่อ 3 ตั้งคำถาม → กล่องเสีย</li>
+      </ul>
+      <div class="muted" style="margin-top:4px">ทางที่ดี: ส่งผังฉบับล่าสุดให้แนนแก้ต่อ แล้วให้แนนส่งกลับมาใหม่</div></div>
+    <div class="card"><h4>แนนแก้</h4><ul class="ch small"><li><span class="edit">แก้</span> 8 เติมบริบท: AGENTS.md 30 บรรทัด</li></ul></div>
+    <div class="row-btns"><button class="btn" onclick="go(1.5)">📤 ส่งผังล่าสุดให้แนนแทน</button>
+      <button class="btn danger" onclick="go(7)">ทับอยู่ดี (งานของสมชายหาย แต่ย้อนกลับได้)</button></div>
+  </div>
+
+  <!-- 7 boss: done -->
+  <div id="s7" hidden style="width:min(1120px,100%)">
+    <span class="side-label boss">🖥 เครื่องหัวหน้า</span>
+    <div class="ed">
+      <div class="bar">
+        <span class="brand">ANVIL</span><button class="menu-btn">ไฟล์ ▾</button>
+        <input value="โรงงานหาข่าว"><span class="saved">✓ บันทึกแล้ว</span><span class="grow"></span>
+        <button class="btn primary">▶ รัน</button>
+      </div>
+      <div class="good" style="margin:10px 12px">✓ <b>นำเข้างานของสมชายแล้ว</b> · แก้ 2 กล่อง เพิ่ม 1 ท่อ · สำรองผังเดิมไว้แล้ว
+        <button class="btn" style="padding:1px 10px;margin-left:6px">↶ ย้อนกลับ</button>
+        <span class="muted">กล่องที่เปลี่ยนมีขอบสีเขียวจนกว่าจะรัน</span></div>
+      <div class="canvas" style="min-height:260px">
+        <div class="bx" style="left:30px;top:40px"><b>1 บันทึกเบาะแส</b><span class="chip">🎛 6 ปุ่ม</span></div>
+        <div class="bx" style="left:224px;top:40px;border-color:var(--team);box-shadow:0 0 0 3px #bfe8e1"><b>2 เลือกคนอ่าน</b><span class="chip">🎛 5 ปุ่ม</span></div>
+        <div class="bx" style="left:224px;top:104px;border-color:var(--team);box-shadow:0 0 0 3px #bfe8e1"><b>3 ตั้งคำถาม</b><span class="chip">👤 Agent</span></div>
+        <svg class="pipes"><path d="M180 56 H224" stroke="#8a877c" stroke-width="2" fill="none"/><path d="M300 74 V104" stroke="#8a877c" stroke-width="2" fill="none"/></svg>
+      </div>
+    </div>
+    <div class="muted" style="margin-top:8px">รันได้ทันที · ประวัติการนำเข้าเก็บไว้ (ใคร เมื่อไร แก้อะไร) ดูได้จากเมนูไฟล์</div>
+  </div>
+
+</div>
+
+<script>
+  function go(n) {
+    document.querySelectorAll('.stage > [id^="s"]').forEach(el => el.hidden = el.id !== 's' + String(n).replace('.', '_'));
+    const main = Math.floor(n);
+    document.querySelectorAll('.steps button').forEach(b => b.classList.toggle('on', Number(b.dataset.s) === main));
+    window.scrollTo(0, 0);
+  }
+  go(1);
+</script>
+</body>
+</html>
