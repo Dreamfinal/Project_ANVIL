@@ -2,6 +2,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
 import { CrewBadge, SessionBars } from "./CrewView";
+import DonePeek from "./DonePeek";
 import LiveBadge from "./LiveBadge";
 import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW } from "./model";
 import StatsLine from "./StatsLine";
@@ -46,11 +47,11 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         <div className="port-head out">{OUT_HEAD}</div>
         {data.inputs.map((p, i) => (
           <div key={p.id} className="port-label in" style={{ top: PORT_HEAD + i * ROW }}>
-            {p.name}{p.required === false ? <span className="muted"> (ไม่บังคับ)</span> : null}
+            {p.name}{p.format && <span className="port-fmt">.{p.format}</span>}{p.required === false ? <span className="muted"> (ไม่บังคับ)</span> : null}
           </div>
         ))}
         {data.outputs.map((p, i) => (
-          <div key={p.id} className="port-label out" style={{ top: PORT_HEAD + i * ROW }}>{p.name}</div>
+          <div key={p.id} className="port-label out" style={{ top: PORT_HEAD + i * ROW }}>{p.name}{p.format && <span className="port-fmt">.{p.format}</span>}</div>
         ))}
       </div>
       {data.executor.agent ? (
@@ -63,8 +64,12 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         <div className="box-empty" title="ยังไม่มี Agent ตอนรันจะส่งของผ่านไปเฉยๆ · ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้">⚠ ยังไม่มี Agent</div>
       )}
       {live && <SessionBars crew={live.crew[id]} colors={live.colors} names={live.names} avg={live.avg[id]} />}
-      {live && <LiveBadge c={counts} />}
-      {live && <StatsLine s={live.stats[id]} qc={qc} />}
+      {live && (
+        <DonePeek runId={live.runId} box={id} done={counts?.DONE ?? 0}>
+          <LiveBadge c={counts} />
+          <StatsLine s={live.stats[id]} qc={qc} />
+        </DonePeek>
+      )}
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left}
           className="h h-in" style={{ top: PORT_TOP + i * ROW + ROW / 2 }} />

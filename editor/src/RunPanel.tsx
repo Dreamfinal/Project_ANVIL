@@ -32,6 +32,8 @@ const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python
 export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, onStop, onResume, useAsExample, canTakeExamples,
   statsMode = "run", setStatsMode, flowRuns }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
+  const [mini, setMiniState] = useState(() => { try { return localStorage.getItem("anvil.runpanel.full") !== "1"; } catch { return true; } });
+  const setMini = (v: boolean) => { setMiniState(v); try { localStorage.setItem("anvil.runpanel.full", v ? "0" : "1"); } catch { /* ignore */ } };
   const [used, setUsed] = useState<Record<string, string>>({});
   const asExample = async (key: string, box: string, it: FileRef) => {
     if (!useAsExample) return;
@@ -74,8 +76,25 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
   const lost = all.reduce((a, s) => ({ tries: a.tries + (s.wasted?.tries ?? 0), tokens: a.tokens + (s.wasted?.tokens ?? 0),
     seconds: a.seconds + (s.wasted?.seconds ?? 0) }), { tries: 0, tokens: 0, seconds: 0 });
 
+  const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS));
   return (
-    <div className={`run-panel ${run.state}`}>
+    <div className={`run-panel ${run.state}${mini ? " mini" : ""}`}>
+      {mini ? (
+        // folded (the default): one line, so the board keeps its room (owner 9 Nov 2026)
+        <div className="run-line">
+          <b>{STATE[run.state]}</b>
+          <div className="bar"><div style={{ width: `${pct}%` }} /></div>
+          <span>งานเสร็จ {done}/{total}</span>
+          {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
+          {held > 0 && <span className="lv-warning">เก็บไว้ {held}</span>}
+          {bad > 0 && <span className="lv-error">พัง {bad}</span>}
+          {waitingFor.length > 0 && <span className="lv-warning">⏳ รอเครื่อง</span>}
+          {tokens > 0 && <span>🪙 {tokText(tokens)}</span>}
+          <span className="grow" />
+          <button className="small" onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
+          <button className="link small" onClick={() => setMini(false)} title="แสดงตัวเลขและปุ่มทั้งหมดของรอบนี้">▴ ขยาย</button>
+        </div>
+      ) : <>
       <div className="run-line">
         <b>{STATE[run.state]}</b>
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
@@ -104,14 +123,14 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
           </span>
         )}
         <span className="grow" />
-        <button onClick={open} disabled={run.results === 0 && errors.length === 0 && done + bad === 0 &&
-          !Object.values(run.boxes).some((b) => b.READ_FAILS)}>ดูผลลัพธ์</button>
+        <button onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
         {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
         {run.state === "stopped" && held > 0 && <button onClick={onResume} title="ทำของที่เก็บไว้ให้จบ ไม่เริ่มชุดใหม่">รันต่อจนของที่ค้างหมด</button>}
         {goes && <button onClick={() => onStop("finish")} title="ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือเก็บไว้ รันต่อได้">หยุดรับงานใหม่</button>}
         {run.state === "stopping" && <button onClick={() => onStop("now")} title="ตัดงานที่ทำอยู่ด้วย เก็บไว้ทำใหม่ตอนรันต่อ">หยุดทันที</button>}
         {(goes || run.state === "stopped") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
         <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
+        <button className="link small" onClick={() => setMini(true)} title="เหลือบรรทัดเดียว">▾ ย่อ</button>
       </div>
       {ser && (
         <div className="run-line small targets">
@@ -136,6 +155,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
           {!w.machines && <StartWorker note={false} />}
         </div>
       ))}
+      </>}
 
       {results && (
         <div className="modal-back" onClick={() => setResults(null)}>

@@ -155,7 +155,8 @@ function Editor() {
   };
   // phase 5: the right panel's tab, the issues bar folded to one line while a run goes, the "? อ่านภาพตอนรัน" card
   const [sideTab, setSideTab] = useState<"set" | "mac">("set");
-  const [issuesOpen, setIssuesOpen] = useState(true);
+  // the list of issues starts folded: one line, the board gets the room; it opens itself when there is an error
+  const [issuesOpen, setIssuesOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const legendSeen = useRef<boolean>((() => { try { return !!localStorage.getItem("anvil.legend.v1"); } catch { return false; } })());
   useEffect(() => { if (legendOpen) try { localStorage.setItem("anvil.legend.v1", "1"); } catch { /* ignore */ } }, [legendOpen]);
@@ -294,7 +295,7 @@ function Editor() {
     const stats = statsMode === "all" ? flowStats?.stats ?? {} : run.stats ?? {};
     const avg: Record<string, number> = {};
     for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
-    return { running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
+    return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
       crew, colors, names: run.live?.workers ?? {}, avg, pulses };
   }, [run, nodes, statsMode, flowStats, colors, pulses]);
 
@@ -516,7 +517,7 @@ function Editor() {
     try { const r = await api.resumeRun(runId); say(`รันต่อแล้ว ${r.resumed_jobs} งาน`); setRun((x) => (x ? { ...x, state: "running" } : x)); }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
-  const closeRun = () => { writeRunId(null); setRunId(null); setIssuesOpen(true); setPulses({}); };
+  const closeRun = () => { writeRunId(null); setRunId(null); setPulses({}); };
 
   const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online && w.approved);
   const pendingWorkers = (workers?.workers ?? []).filter((w) => !w.approved);
@@ -937,6 +938,7 @@ function Editor() {
   const issues = result?.issues ?? [];
   const errors = issues.filter((i) => i.level === "error").length;
   const warnings = issues.filter((i) => i.level === "warning").length;
+  useEffect(() => { if (errors > 0) setIssuesOpen(true); }, [errors]);
   const label = (id: string) => result?.boxes[id]?.label ?? nodes.find((n) => n.id === id)?.data.label ?? id;
   const portLabel = (key: string) => {
     const [nid, pid] = key.split(":");
@@ -1030,11 +1032,19 @@ function Editor() {
           )
         )}
 
-        <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 52}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
-          <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
-            collapsed={!leftOpen} onToggle={() => setPanels({ left: !leftOpen })}>
-            <AgentShelf library={library} flowName={name} onGrab={grabFromShelf} onEdit={setEditAgent} />
-          </Palette>
+        <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 30}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
+          {/* hidden: a thin strip like the right one, so the board gets the room (owner 9 Nov 2026) */}
+          {leftOpen ? (
+            <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
+              collapsed={false} onToggle={() => setPanels({ left: false })}>
+              <AgentShelf library={library} flowName={name} onGrab={grabFromShelf} onEdit={setEditAgent} />
+            </Palette>
+          ) : (
+            <button className="side-strip left" onClick={() => setPanels({ left: true })} title="ขยายแถบชิ้นส่วน">
+              <span className="strip-arrow">»</span>
+              <span className="strip-text">ชิ้นส่วน · เกต · คลัง Agent</span>
+            </button>
+          )}
           <div className="canvas" ref={canvasRef}>
             <ReactFlow<AnvilNode, AnvilEdge>
               nodes={displayNodes}
@@ -1135,8 +1145,10 @@ function Editor() {
             <span>กล่อง {counts.boxes} · กรุ๊ป {counts.groups} · ท่อ {edges.length} · เส้นทางจริงหลังคลี่กรุ๊ป {counts.routes}</span>
             <span className={errors ? "lv-error" : "lv-ok"}>{errors ? `ผิด ${errors}` : "ไม่มีจุดผิด"}</span>
             {warnings > 0 && <span className="lv-warning">เตือน {warnings}</span>}
-            {result && <span className="muted">จุดเริ่ม: {result.entries.map(label).join(", ") || "—"} · ปลายทาง: {result.sinks.map(portLabel).join(", ") || "—"}</span>}
-            <span className="grow" />
+            {result && (() => {
+              const t = `จุดเริ่ม: ${result.entries.map(label).join(", ") || "—"} · ปลายทาง: ${result.sinks.map(portLabel).join(", ") || "—"}`;
+              return <span className="muted issues-ends" title={t}>{t}</span>;
+            })()}
             {(issues.length > 0 || server === "offline") && (
               <button className="link small" onClick={() => setIssuesOpen((o) => !o)}>{issuesOpen ? "▾ ย่อ" : "▸ แสดงรายการ"}</button>
             )}

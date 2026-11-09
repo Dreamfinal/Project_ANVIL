@@ -116,6 +116,18 @@ class CompileTests(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertEqual(r["entries"], ["a", "b"])
 
+    def test_port_file_format(self):
+        # owner 9 Nov 2026: a port says what kind of file goes through it (md, pdf, jpg …); none = any
+        b = box("a")
+        b["outputs"] = [{"id": "out", "name": "รายงาน", "format": "PDF"}, {"id": "o2", "name": "อื่น"}]
+        b["inputs"] = [{"id": "in", "name": "เบาะแส", "format": "md"}]
+        r = compile_flow(flow([b], []))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual([p.get("format") for p in r["boxes"]["a"]["outputs"]], ["pdf", None])
+        self.assertEqual(r["boxes"]["a"]["inputs"][0]["format"], "md")
+        b["outputs"][0]["format"] = "p d f"
+        self.assertIn("PORT_FORMAT", codes(compile_flow(flow([b], [])), "error"))
+
     def test_group_pass_through_inside(self):
         nodes = [box("a"), group("G"), box("b")]
         edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "G", "gout"),
@@ -483,7 +495,10 @@ class ReadReceiptTests(unittest.TestCase):
         heads = ["หน้าที่", "กติกาของแฟ้ม", "ต้องทำ", "แฟ้มเรื่อง: <หัวเรื่อง>", "ขั้นตอน"]
         self.write({"2": "สรุปข่าว"}, heads)
         r = self.w.check_receipt(self.path, lines, [2])
-        self.assertEqual((r["ok"], r["headings"], r["extra"]), (True, 3, ["กติกาของแฟ้ม", "ต้องทำ"]))
+        # a "# …" line inside a ``` block is a form template, not a heading: listed = a real line, left out = fine
+        self.assertEqual((r["ok"], r["headings"], r["extra"]), (True, 2, ["กติกาของแฟ้ม", "ต้องทำ", "แฟ้มเรื่อง: <หัวเรื่อง>"]))
+        self.write({"2": "สรุปข่าว"}, ["หน้าที่", "ขั้นตอน"])
+        self.assertTrue(self.w.check_receipt(self.path, lines, [2])["ok"], "the template line may be left out")
         # still caught: a heading left out, or a "heading" that is nowhere in the file
         self.write({"2": "สรุปข่าว"}, ["หน้าที่", "กติกาของแฟ้ม"])
         with self.assertRaisesRegex(self.w.ReadCheckFailed, "ขาด ขั้นตอน"):

@@ -245,7 +245,16 @@ def md_lines(text: str) -> list[str]:
 
 
 def md_headings(lines: list[str]) -> list[str]:
-    return [re.sub(r"^#+\s*", "", ln).strip() for ln in lines if HEADING.match(ln)]
+    """The headings of AGENTS.md: lines starting with #, but not inside a ``` code block (9 Nov 2026: a "# งานเสีย:
+    <รหัสเรื่อง>" line in a form template counted as a heading, and an agent that rightly left it out was sent back)."""
+    out, fence = [], False
+    for ln in lines:
+        if ln.lstrip().startswith("```"):
+            fence = not fence
+            continue
+        if not fence and HEADING.match(ln):
+            out.append(re.sub(r"^#+\s*", "", ln).strip())
+    return out
 
 
 def pick_check_lines(lines: list[str], rng=None, prefer: set[int] | None = None) -> list[int]:
@@ -281,7 +290,8 @@ def receipt_block(check: list[int], has_headings: bool) -> str:
         f'{{"บรรทัด": {{{example}}}, "หัวข้อ": [<ทุกหัวข้อ>]}}\n'
         f"- \"บรรทัด\": คัดลอกข้อความของบรรทัด {', '.join(map(str, check))} ของ AGENTS.md ตามต้นฉบับทุกตัวอักษร "
         "ไม่ต้องใส่เลขบรรทัดและเครื่องหมาย |\n"
-        + ("- \"หัวข้อ\": ทุกบรรทัดของ AGENTS.md ที่ขึ้นต้นด้วย # เรียงตามลำดับ ไม่ต้องใส่ # ข้างหน้า\n" if has_headings
+        + ("- \"หัวข้อ\": ทุกบรรทัดของ AGENTS.md ที่ขึ้นต้นด้วย # เรียงตามลำดับ ไม่ต้องใส่ # ข้างหน้า "
+           "(ไม่นับบรรทัดที่อยู่ในกล่องโค้ด ``` ซึ่งเป็นแบบฟอร์มตัวอย่าง)\n" if has_headings
            else "- \"หัวข้อ\": AGENTS.md นี้ไม่มีบรรทัดที่ขึ้นต้นด้วย # ให้ใส่ []\n")
     )
 
@@ -676,7 +686,7 @@ class Job:
             self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
-        outputs = self._collect(out_dirs)
+        outputs = self._collect(out_dirs, {p["id"]: (p["name"], p["format"]) for p in box["outputs"] if p.get("format")})
         if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")):
             check_qc_scores(outputs)  # a QC box that gives no score fails and is tried again
         return outputs
@@ -799,6 +809,9 @@ class Job:
         (self.dir / "ports.json").write_text(json.dumps({
             "inputs": {p["name"]: str(in_dirs[p["id"]].relative_to(self.dir)) for p in box["inputs"]},
             "outputs": {p["name"]: str(out_dirs[p["id"]].relative_to(self.dir)) for p in box["outputs"]},
+            # the file format each port takes, when the box sets one (scripts can read it too)
+            **({"formats": {p["name"]: p["format"] for p in [*box["inputs"], *box["outputs"]] if p.get("format")}}
+               if any(p.get("format") for p in [*box["inputs"], *box["outputs"]]) else {}),
         }, ensure_ascii=False, indent=2), encoding="utf-8")
         return in_dirs, out_dirs
 
@@ -842,6 +855,7 @@ class Job:
                 d = dirs[p["id"]]
                 files = [str(f.relative_to(self.dir)).replace("\\", "/") for f in sorted(d.rglob("*")) if f.is_file()]
                 lines.append(f"- พอร์ต \"{p['name']}\" → โฟลเดอร์ {str(d.relative_to(self.dir)).replace(chr(92), '/')}/"
+                             + (f" · ไฟล์ .{p['format']} เท่านั้น" if p.get("format") else "")
                              + (f" มีไฟล์: {', '.join(files)}" if files else " (ว่าง)"))
             return "\n".join(lines)
 
@@ -1016,10 +1030,18 @@ class Job:
             if bad:
                 raise PanelCheckFailed(f"ผลเติมใช้ไม่ได้ {len(bad)} ข้อ: " + " · ".join(bad[:5]))
 
-    def _collect(self, out_dirs: dict[str, Path]) -> dict[str, list[dict[str, Any]]]:
+    def _collect(self, out_dirs: dict[str, Path], formats: dict[str, tuple[str, str]] | None = None) -> dict[str, list[dict[str, Any]]]:
         """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`
-        attaches values to the piece `<name>` (read by filter gates); it is not sent as a file."""
+        attaches values to the piece `<name>` (read by filter gates); it is not sent as a file.
+        formats = port id → (name, extension): a file of another kind in that port fails the job (tried again)."""
         outputs: dict[str, list[dict[str, Any]]] = {}
+        for port, (pname, ext) in (formats or {}).items():
+            d = out_dirs.get(port)
+            ok = (f".{ext}",) + ((".jpeg",) if ext == "jpg" else (".jpg",) if ext == "jpeg" else ())
+            wrong = [str(f.relative_to(d)).replace("\\", "/") for f in sorted(d.rglob("*")) if d
+                     and f.is_file() and not f.name.endswith(".values.json") and not f.name.lower().endswith(ok)] if d else []
+            if wrong:
+                raise RuntimeError(f"พอร์ต \"{pname}\" รับเฉพาะไฟล์ .{ext} แต่ได้ {', '.join(wrong[:5])}")
         for port, d in out_dirs.items():
             packets = []
             entries = sorted(d.iterdir(), key=lambda p: p.name)

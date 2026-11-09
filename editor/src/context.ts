@@ -6,7 +6,7 @@ export type GateLive = { label: string; type: string; held: number; light: "gree
 /** stats: time · tokens · score per box, of the run being watched or of every run of the flow ·
  *  crew: which machines work on each box / group right now (phase 5 D) · colors / names: per machine id ·
  *  avg: average seconds of a job per box (to fill the session bars) · pulses: dots running along each drawn pipe */
-export type LiveView = { running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive>;
+export type LiveView = { runId: string; running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive>;
   stats: Record<string, BoxStats>; crew: Record<string, Crew>; colors: Record<string, string>; names: Record<string, string>;
   avg: Record<string, number>; pulses: Record<string, Pulse[]> } | null;
 export type Pulse = { key: string; color: string };

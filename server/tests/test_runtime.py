@@ -1104,6 +1104,23 @@ class RuntimeTests(unittest.TestCase):
                     "type": "agent", "provider": "codex", "agents_md": md}}, **bad})
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k8_port_file_format_is_checked(self):
+        # owner 9 Nov 2026: a port says what kind of file goes through it; the fake agent writes answer.md
+        t = "k8"
+        self.workers(1, [t], env=self.FAKE)
+        for fmt, ok in (("md", True), ("pdf", False)):
+            b = box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "# งาน\nเขียนคำตอบ\n"})
+            b["outputs"] = [{"id": "out", "name": "รายงาน", "format": fmt}]
+            run = self.start(flow([b], []), [{"box": "ag", "port": "in", "data": {"text": "x"}}], max_attempts=1)
+            st = self.wait(run, timeout=60)
+            job = self.db.jobs.find_one({"run_id": run})
+            if ok:
+                self.assertEqual(st["jobs"], {"DONE": 1})
+            else:
+                self.assertNotEqual(job["status"], "DONE")
+                self.assertIn("รับเฉพาะไฟล์ .pdf แต่ได้ answer.md", job.get("error") or "")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k7_improve_panel_review_then_polish_and_only_better(self):
         """"ปรับปรุงแผง" (8 Nov 2026): review the panel there is, then write help / examples for what lacks them;
         the result is better on every measure and says nothing new to the Agent."""

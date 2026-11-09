@@ -1356,8 +1356,8 @@ def _stop_local_worker() -> None:
 
 
 @app.get("/api/runs/{run_id}/results", dependencies=[Depends(require_admin)])
-def run_results(run_id: str, limit: int = 1000) -> list[dict[str, Any]]:
-    return q.run_results(get_db(), run_id, min(max(limit, 1), 10000))
+def run_results(run_id: str, limit: int = 1000, box: str | None = None) -> list[dict[str, Any]]:
+    return q.run_results(get_db(), run_id, min(max(limit, 1), 10000), box)
 
 
 @app.get("/api/runs/{run_id}/read-checks", dependencies=[Depends(require_admin)])

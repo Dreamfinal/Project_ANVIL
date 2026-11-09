@@ -1,6 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
-export type Port = { id: string; name: string; required?: boolean };
+/** format = the kind of file that goes through the port (an extension: md, pdf, jpg …); none = any */
+export type Port = { id: string; name: string; required?: boolean; format?: string };
 
 /** What a box has attached: none (not chosen yet, passes pieces through), agent (AGENTS.md),
  * python (uploaded .py), agent-python (both). passthrough / script / llm-cli are the older kinds:

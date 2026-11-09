@@ -18,6 +18,7 @@ SCHEMA = "anvil-flow/1"
 # just passes pieces through. passthrough / script / llm-cli are the older kinds: hidden from the
 # editor's menu but old flows keep running.
 EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli"}
+FORMAT_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")  # a port's file format: an extension like md, pdf, jpg
 AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
 SCRIPT_TYPES = {"python", "agent-python"}
 ROLES = {None, "work", "qc"}  # box kind: Work makes things, QC checks and gives a score (phase 3 step 5)
@@ -143,12 +144,21 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         conc = raw.get("concurrency")
         if conc is not None and (not isinstance(conc, int) or conc < 1):
             issues.add("error", "CONCURRENCY", f"กล่อง {n['label']} ตั้งงานพร้อมกันต้องเป็นจำนวนเต็มตั้งแต่ 1", node=nid)
+        # a port may say what kind of file goes through it (owner 9 Nov 2026): md, pdf, jpg … (no format = any)
+        def fmt(p: dict[str, Any], side: str) -> dict[str, str]:
+            f = p.get("format")
+            if f in (None, ""):
+                return {}
+            if not isinstance(f, str) or not FORMAT_RE.match(f):
+                issues.add("error", "PORT_FORMAT", f"กล่อง {n['label']} พอร์ต{side} \"{p.get('name')}\": รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg", node=nid)
+                return {}
+            return {"format": f.lower()}
         boxes[nid] = {
             "label": n["label"],
             "path": path_of(nid),
-            "inputs": [{"id": pid, "name": p.get("name") or pid, "required": bool(p.get("required", True))}
+            "inputs": [{"id": pid, "name": p.get("name") or pid, "required": bool(p.get("required", True)), **fmt(p, "รับ")}
                        for pid, p in n["ports"]["in"].items()],
-            "outputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["out"].items()],
+            "outputs": [{"id": pid, "name": p.get("name") or pid, **fmt(p, "ส่ง")} for pid, p in n["ports"]["out"].items()],
             "executor": executor,
             "trigger": trigger,
             "concurrency": conc,

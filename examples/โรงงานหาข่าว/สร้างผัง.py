@@ -6,7 +6,7 @@
 
 หน้าผัง: เรียงเป็นแถวเดียวซ้ายไปขวาแบบเวิร์กโฟลว์ · 5 กรอบตาม 5 ช่วง สถานีในกรอบเรียงซ้ายไปขวาระดับเดียวกัน
 ท่อหลักเป็นเส้นตรง ทางแยก (พัก ข้ามไปตัดสิน งานเสีย) เดินเป็นรางใต้สถานี · ท้ายแถวเป็นกรอบสำเร็จ (ส่งต่อโรงงานอื่น)
-สถานีพักกับกล่องเสีย (รวมงานเสียทุกสถานี) อยู่ท้ายแถวด้านล่าง
+กล่องเสีย (รวมงานเสียและงานที่หยุดกลางทางทุกสถานี) อยู่ท้ายแถวด้านล่าง
 ยุบกรอบ (▾ บนหัวกรอบ) = เห็นภาพรวม 5 ช่วง
 
     server\\.venv\\Scripts\\python examples\\โรงงานหาข่าว\\สร้างผัง.py           # ตรวจผังอย่างเดียว
@@ -41,9 +41,10 @@ def station(nid, n, label, ins, outs, parent=None, internet=True, check=True):
     """check = a QC station: checks the previous station's work first, wrong work leaves on "งานเสีย"."""
     NUM[nid] = n
     outs = [*outs, BAD] if check else outs
+    # every file that moves through the factory is one markdown file (แฟ้มเรื่อง / ใบงานเสีย)
     return {"id": nid, "kind": "box", "parent": parent, "label": label, "x": 0, "y": 0,
-            "inputs": [{"id": f"i{k}", "name": p, "required": True} for k, p in enumerate(ins)],
-            "outputs": [{"id": f"o{k}", "name": p} for k, p in enumerate(outs)],
+            "inputs": [{"id": f"i{k}", "name": p, "required": True, "format": "md"} for k, p in enumerate(ins)],
+            "outputs": [{"id": f"o{k}", "name": p, "format": "md"} for k, p in enumerate(outs)],
             "executor": {"type": "agent", "provider": "codex", "agents_md": md(n), "internet": internet,
                          "role": "qc" if check else "work", "effort": "medium"},
             "trigger": "each", "concurrency": None, "requires": []}
@@ -53,8 +54,8 @@ def empty(nid, label, ins, outs, parent=None):
     """A box with nothing attached: it passes what it gets through to its one way out (no AI, no token).
     The owner attaches an Agent or Python later if the box should do more."""
     return {"id": nid, "kind": "box", "parent": parent, "label": label, "x": 0, "y": 0,
-            "inputs": [{"id": f"i{k}", "name": p, "required": True} for k, p in enumerate(ins)],
-            "outputs": [{"id": f"o{k}", "name": p} for k, p in enumerate(outs)],
+            "inputs": [{"id": f"i{k}", "name": p, "required": True, "format": "md"} for k, p in enumerate(ins)],
+            "outputs": [{"id": f"o{k}", "name": p, "format": "md"} for k, p in enumerate(outs)],
             "executor": {"type": "none"}, "trigger": "each", "concurrency": None, "requires": []}
 
 
@@ -66,12 +67,12 @@ def frame(gid, label, ins, outs):
 
 # ---- the 5 phases (frames) and their stations, top to bottom
 PHASES = [
-    (frame("g1", "ช่วงที่ 1 · ตั้งประเด็น", [], ["ไปวางแผนและค้น", "พัก", BAD]), [
+    (frame("g1", "ช่วงที่ 1 · ตั้งประเด็น", [], ["ไปวางแผนและค้น", "หยุดกลางทาง", BAD]), [
         station("s1", "01", "1 บันทึกเบาะแส", ["เบาะแส"], ["มีร่องรอยให้ตาม", "ตามต้นทางไม่ได้"], "g1", check=False),
         station("s2", "02", "2 เลือกคนอ่านและผลที่มีต่อเขา", [F], ["เห็นผลต่อผู้อ่าน", "ยังไม่เห็นผล"], "g1", internet=False),
         station("s3", "03", "3 ตั้งคำถามที่คำตอบเปลี่ยนได้", [F], ["ทดสอบได้", "ไม่มีช่องว่างใหม่"], "g1"),
     ]),
-    (frame("g2", "ช่วงที่ 2 · วางแผนและค้น", [F], ["ได้หลักฐานใหม่", "ไปตัดสิน", "พัก", BAD]), [
+    (frame("g2", "ช่วงที่ 2 · วางแผนและค้น", [F], ["ได้หลักฐานใหม่", "ไปตัดสิน", "หยุดกลางทาง", BAD]), [
         station("s4", "04", "4 เลือกหลักฐานชิ้นถัดไป", [F], ["ค้นจากระยะไกลได้", "ต้องใช้คนหรือหลักฐานเฉพาะ", "ไม่มีทางตรวจ"], "g2"),
         station("s5", "05", "5 ค้นการทำงานจริงจากระยะไกล", [F], ["ได้หลักฐานใหม่", "หาไม่พบหรือเข้าไม่ถึง"], "g2"),
     ]),
@@ -80,23 +81,31 @@ PHASES = [
         station("s7", "07", "7 เทียบสิ่งที่พบกับคำอธิบายอื่น", [F], ["รู้ว่าส่วนใดใช้ได้", "ข้อขัดแย้งยังค้าง"], "g3"),
         station("s8", "08", "8 เติมบริบทที่เปลี่ยนความหมาย", [F], ["ขอบเขตชัด"], "g3"),
     ]),
-    (frame("g4", "ช่วงที่ 4 · ตัดสินทีละประโยค", [F], ["พร้อมส่ง", "พัก", BAD]), [
+    (frame("g4", "ช่วงที่ 4 · ตัดสินทีละประโยค", [F], ["พร้อมส่ง", "หยุดกลางทาง", BAD]), [
         station("s9", "09", "9 เลือกประโยคที่หลักฐานพอรองรับ", [F], ["เขียนตามเดิม", "ลดขอบเขต", "พักข้อนี้"], "g4", internet=False),
         station("s10", "10", "10 ลองอ่านพาดหัวแล้วทวนความหมาย", [F], ["เข้าใจตรงกัน"], "g4", internet=False),
     ]),
-    (frame("g5", "ช่วงที่ 5 · ส่งต่อและติดตาม", [F], ["จบรอบงาน", "พบเหตุเปิดตรวจ", "พัก", BAD]), [
+    (frame("g5", "ช่วงที่ 5 · ส่งต่อและติดตาม", [F], ["จบรอบงาน", "พบเหตุเปิดตรวจ", "หยุดกลางทาง", BAD]), [
         station("s11", "11", "11 ส่งแฟ้มให้คนเขียนและผู้ตรวจ", [F], ["รับแฟ้ม", "มีข้อมูลใหม่กระทบข้อสรุป"], "g5"),
         station("s12", "12", "12 ติดตามเมื่อข้อมูลเปลี่ยน", [F], ["จบรอบงาน", "พบเหตุเปิดตรวจ"], "g5"),
     ]),
 ]
-PARK = station("sp", "13", "พักเรื่องหรือพักข้ออ้าง", [F], ["บันทึกพัก"])
+# owner 9 Nov 2026: the first station needs nothing put in (no lead = the agent finds one itself)
+PHASES[0][1][0]["inputs"][0]["required"] = False
+PHASES[0][1][0]["inputs"][0].pop("format")  # a lead can be any kind of file (text, a picture, a PDF)
+# owner 9 Nov 2026: the parking station is an empty box (the station that parks a story writes its own note)
+# owner 9 Nov 2026: a story that stops halfway (no way on, evidence not enough) is wrong work too: it goes to the
+# box for wrong work, on its own port, so there is one place for everything that did not get through
+FORCE_EMPTY = {"sp"}  # the old parking station (an Agent box, then an empty one): gone
 # owner 9 Nov 2026: one box that gathers the wrong work of every station, and a "success" frame at the end
 # of the line whose open ports will lead to the next factories. Empty boxes for now (they pass work through);
 # an empty box has one way out, so the success frame holds two: ready to go on / waiting for a person
 DONE = frame("g6", "สำเร็จ · ส่งต่อโรงงานอื่น", ["พร้อมส่งต่อ", "รอคนตัดสิน"], [])
 DONE_BOXES = [empty("ok", "พร้อมส่งต่อ", [F], ["ส่งต่อโรงงานถัดไป"], "g6"),
               empty("hold", "รอคนตัดสินก่อนส่งต่อ", [F], ["รอคนตัดสิน"], "g6")]
-TRASH = empty("bad", "กล่องเสีย · รวมงานเสียทุกสถานี", [BAD], ["ใบงานเสีย"])
+TRASH = empty("bad", "กล่องเสีย · งานเสียและงานที่หยุดกลางทาง", [BAD, "หยุดกลางทาง"], ["ใบงานเสีย"])
+for _p in TRASH["inputs"]:
+    _p["required"] = False  # either port alone starts the box
 
 # ---- layout: one line left to right like a workflow. Frames side by side, the same height; stations in
 # a row inside, all at the same height, so the main pipe is one straight line. Side exits (พัก, ข้าม)
@@ -128,9 +137,8 @@ for k, b in enumerate(DONE_BOXES):
 # the parking station and the box for wrong work sit under the end of the line, side by side:
 # the พัก and งานเสีย rails run under all the frames into them
 UNDER_Y = DONE["h"] + 60
-PARK.update(x=x - FRAME_GAP + 120, y=UNDER_Y)
-TRASH.update(x=PARK["x"] + BOX_W + GAP_IN, y=UNDER_Y)
-nodes += [PARK, TRASH]
+TRASH.update(x=x - FRAME_GAP + 120, y=UNDER_Y)
+nodes += [TRASH]
 
 by_id = {n["id"]: n for n in nodes}
 E = []
@@ -154,7 +162,7 @@ pipe("s1", "มีร่องรอยให้ตาม", "s2")
 pipe("s2", "เห็นผลต่อผู้อ่าน", "s3")
 pipe("s3", "ทดสอบได้", "g1", "ไปวางแผนและค้น")
 for s, o in (("s1", "ตามต้นทางไม่ได้"), ("s2", "ยังไม่เห็นผล"), ("s3", "ไม่มีช่องว่างใหม่")):
-    pipe(s, o, "g1", "พัก")
+    pipe(s, o, "g1", "หยุดกลางทาง")
 # ช่วงที่ 2
 pipe("g1", "ไปวางแผนและค้น", "g2")
 pipe("g2", F, "s4")
@@ -162,7 +170,7 @@ pipe("s4", "ค้นจากระยะไกลได้", "s5")
 pipe("s5", "ได้หลักฐานใหม่", "g2", "ได้หลักฐานใหม่")
 pipe("s4", "ต้องใช้คนหรือหลักฐานเฉพาะ", "g2", "ไปตัดสิน")
 pipe("s5", "หาไม่พบหรือเข้าไม่ถึง", "g2", "ไปตัดสิน")
-pipe("s4", "ไม่มีทางตรวจ", "g2", "พัก")
+pipe("s4", "ไม่มีทางตรวจ", "g2", "หยุดกลางทาง")
 # ช่วงที่ 3
 pipe("g2", "ได้หลักฐานใหม่", "g3", "หลักฐาน")
 pipe("g3", "หลักฐาน", "s6")
@@ -177,30 +185,29 @@ pipe("g4", F, "s9")
 pipe("s9", "เขียนตามเดิม", "s10")
 pipe("s9", "ลดขอบเขต", "s10")
 pipe("s10", "เข้าใจตรงกัน", "g4", "พร้อมส่ง")
-pipe("s9", "พักข้อนี้", "g4", "พัก")
+pipe("s9", "พักข้อนี้", "g4", "หยุดกลางทาง")
 # ช่วงที่ 5
 pipe("g4", "พร้อมส่ง", "g5")
 pipe("g5", F, "s11")
 pipe("s11", "รับแฟ้ม", "s12")
-pipe("s11", "มีข้อมูลใหม่กระทบข้อสรุป", "g5", "พัก")
+pipe("s11", "มีข้อมูลใหม่กระทบข้อสรุป", "g5", "หยุดกลางทาง")
 pipe("s12", "จบรอบงาน", "g5", "จบรอบงาน")
 pipe("s12", "พบเหตุเปิดตรวจ", "g5", "พบเหตุเปิดตรวจ")
-# ทางพัก
+# หยุดกลางทาง: ไปกล่องเสีย ทางพอร์ตของตัวเอง
 for g in ("g1", "g2", "g4", "g5"):
-    pipe(g, "พัก", "sp")
+    pipe(g, "หยุดกลางทาง", "bad", "หยุดกลางทาง")
 # สำเร็จ: แฟ้มพร้อมส่งต่อ กับแฟ้มที่ต้องให้คนตัดสินก่อน แยกกล่องกัน
 pipe("g5", "จบรอบงาน", "g6", "พร้อมส่งต่อ")
 pipe("g5", "พบเหตุเปิดตรวจ", "g6", "รอคนตัดสิน")
 pipe("g6", "พร้อมส่งต่อ", "ok")
 pipe("g6", "รอคนตัดสิน", "hold")
-# งานเสีย: ทุกสถานีที่ตรวจงาน (2–12 และสถานีพัก) ส่งใบงานเสียเข้ากล่องเสียกล่องเดียว ผ่านพอร์ตงานเสียของกรอบ
+# งานเสีย: ทุกสถานีที่ตรวจงาน (2–12) ส่งใบงานเสียเข้ากล่องเสียกล่องเดียว ผ่านพอร์ตงานเสียของกรอบ
 for g, inner in PHASES:
     for s in inner:
         if any(p["name"] == BAD for p in s["outputs"]):
             pipe(s["id"], BAD, g["id"], BAD)
     pipe(g["id"], BAD, "bad", BAD)
-pipe("sp", BAD, "bad", BAD)
-# "ส่งต่อโรงงานถัดไป" "รอคนตัดสิน" ของกรอบสำเร็จ "บันทึกพัก" ของสถานีพัก และ "ใบงานเสีย" ของกล่องเสีย
+# "ส่งต่อโรงงานถัดไป" "รอคนตัดสิน" ของกรอบสำเร็จ และ "ใบงานเสีย" ของกล่องเสีย
 # ไม่ต่อท่อ = ผลงานที่ออกจากโรงงาน (ดูในหน้า "ดูผลลัพธ์") · ท่อไปโรงงานอื่นต่อที่ "ส่งต่อโรงงานถัดไป" ภายหลัง
 
 flow = {"schema": "anvil-flow/1", "name": NAME, "nodes": nodes, "edges": E}
@@ -250,7 +257,7 @@ if "--save" in sys.argv:
     had = {k: ex.get("agent") for k, ex in old_ex.items()}
     for n in boxes:
         if n["id"] not in NUM:  # an empty box: keeps whatever the owner attached to it in the editor
-            if old_ex.get(n["id"], {}).get("type", "none") != "none":
+            if n["id"] not in FORCE_EMPTY and old_ex.get(n["id"], {}).get("type", "none") != "none":
                 n["executor"] = old_ex[n["id"]]
             continue
         before = old_ex.get(n["id"], {}).get("panel")

@@ -34,6 +34,28 @@ type Props = {
   library?: AgentLibrary;
 };
 
+// the kinds of file a port can be set to (owner 9 Nov 2026: "มีร่องรอยให้ตาม format เป็นอะไร md/pdf/jpg/อื่นๆ")
+const FORMATS = ["md", "txt", "pdf", "jpg", "png", "json", "csv", "docx", "xlsx", "html"];
+function PortFormat({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+  const other = !!value && !FORMATS.includes(value);
+  const [typing, setTyping] = useState(other);
+  if (typing || other) {
+    return (
+      <input className="port-format" value={value ?? ""} placeholder="นามสกุล" maxLength={8} title="นามสกุลไฟล์ เช่น mp4 · ลบให้ว่าง = ทุกแบบ"
+        onChange={(e) => onChange(e.target.value.replace(/[^A-Za-z0-9]/g, "").toLowerCase() || undefined)}
+        onBlur={() => { if (!value) setTyping(false); }} />
+    );
+  }
+  return (
+    <select className="port-format" value={value ?? ""} title="ไฟล์แบบไหนผ่านพอร์ตนี้ (ส่งผิดแบบ = งานล้มเหลวแล้วทำใหม่)"
+      onChange={(e) => { if (e.target.value === "*other") { setTyping(true); onChange(undefined); } else onChange(e.target.value || undefined); }}>
+      <option value="">ทุกแบบ</option>
+      {FORMATS.map((f) => <option key={f} value={f}>.{f}</option>)}
+      <option value="*other">อื่นๆ…</option>
+    </select>
+  );
+}
+
 function PortList({ title, ports, showRequired, onChange, onRemove }: {
   title: string; ports: Port[]; showRequired?: boolean;
   onChange: (ports: Port[]) => void; onRemove: (portId: string) => void;
@@ -48,6 +70,7 @@ function PortList({ title, ports, showRequired, onChange, onRemove }: {
       {ports.map((p, i) => (
         <div key={p.id} className="port-row">
           <input value={p.name} onChange={(e) => onChange(ports.map((q, j) => j === i ? { ...q, name: e.target.value } : q))} />
+          <PortFormat value={p.format} onChange={(format) => onChange(ports.map((q, j) => j === i ? { ...q, format } : q))} />
           {showRequired && (
             <label className="small" title="ต้องมีของเข้าพอร์ตนี้ก่อน (ใช้กับโหมดรอครบ)">
               <input type="checkbox" checked={p.required !== false}

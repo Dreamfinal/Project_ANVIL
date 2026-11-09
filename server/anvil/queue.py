@@ -1220,11 +1220,20 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
     return out
 
 
-def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, Any]]:
-    pkts = list(db.packets.find({"run_id": run_id, "sink": True}).sort("created_at", 1).limit(limit))
+def run_results(db: Database, run_id: str, limit: int = 1000, box: str | None = None) -> list[dict[str, Any]]:
+    """What came out of the flow's ends; or, with box, everything that box made in this run, wherever it went
+    (owner 9 Nov 2026: the work of every station can be looked at, not only of the last one)."""
+    query: dict[str, Any] = {"run_id": run_id, "origin.box": box} if box else {"run_id": run_id, "sink": True}
+    pkts = list(db.packets.find(query).sort("created_at", 1).limit(limit))
     # every piece carries the time and tokens of the job that made it, and its score (golden triangle)
     jobs = {j["_id"]: j for j in db.jobs.find({"_id": {"$in": list({(p.get("origin") or {}).get("job") for p in pkts} - {None})}},
-                                               {"metrics": 1, "score": 1, "sources": 1, "box": 1})}
+                                               {"metrics": 1, "score": 1, "sources": 1, "box": 1, "inputs": 1})}
+    # with box: the files each job got, so the editor can show what this box itself added to them
+    got: dict[str, list[dict[str, Any]]] = {}
+    if box:
+        ids = [i for j in jobs.values() for ids in (j.get("inputs") or {}).values() for i in ids]
+        items = {p["_id"]: p.get("items") or [] for p in db.packets.find({"_id": {"$in": ids}}, {"items": 1})}
+        got = {jid: [it for ids in (j.get("inputs") or {}).values() for i in ids for it in items.get(i, [])] for jid, j in jobs.items()}
     run = db.runs.find_one({"_id": run_id}, {"version_id": 1})
     boxes = _version(db, run["version_id"])["compiled"]["boxes"] if run else {}
     out = []
@@ -1233,9 +1242,15 @@ def run_results(db: Database, run_id: str, limit: int = 1000) -> list[dict[str, 
         values = (p.get("data") or {}).get("values") if isinstance(p.get("data"), dict) else None
         own = values.get("score") if isinstance(values, dict) else None
         score = p.get("score", own if isinstance(own, (int, float)) and not isinstance(own, bool) else None)
+        origin = p.get("origin") or {}
+        made = boxes.get(origin.get("box")) or {}
+        port_name = next((o.get("name") for o in made.get("outputs") or [] if o.get("id") == origin.get("port")), origin.get("port"))
         out.append({"packet": p["_id"], "trace": p["trace"], "port": p.get("sink_port"),
                     "items": p.get("items") or [], "data": p.get("data"),
                     "metrics": j.get("metrics"), "score": score,
+                    **({"box": origin.get("box"), "out_port": port_name, "scored_by": p.get("scored_by"),
+                        "input_items": got.get(origin.get("job"), []),
+                        "at": p["created_at"].isoformat() if p.get("created_at") else None} if box else {}),
                     # internet boxes: the links the agent used (_แหล่งที่มา.md), or None when it wrote none
                     **({"internet": True, "sources": j.get("sources")}
                        if ((boxes.get(j.get("box")) or {}).get("executor") or {}).get("internet") else {})})

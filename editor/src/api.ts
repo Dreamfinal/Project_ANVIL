@@ -73,6 +73,9 @@ export type LogRef = { attempt: number; ok: boolean; sha256: string; size: numbe
 export type BoxRolls = { box: string; label: string; jobs: number;
   controls: { id: string; name: string; type: string; set: Record<string, number>; counts: Record<string, number> }[] };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
+export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: string | null; at: string | null;
+  /** the files the job that made this piece got (to show what the box itself added) */
+  input_items: { name: string; sha256: string; size: number }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
@@ -200,6 +203,8 @@ export const api = {
   backupNow: () => call<BackupInfo>("POST", "/api/backups"),
   runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
+  /** everything one box made in a run, wherever it went: port, files, the score the next box gave */
+  boxResults: (id: string, box: string) => call<BoxPiece[]>("GET", `/api/runs/${id}/results?box=${encodeURIComponent(box)}`),
   cancelRun: (id: string) => call<{ cancelled_jobs: number }>("POST", `/api/runs/${id}/cancel`),
   readChecks: (id: string) => call<ReadCheck[]>("GET", `/api/runs/${id}/read-checks`),
   runLogs: (id: string) => call<BoxLogs[]>("GET", `/api/runs/${id}/logs`),
