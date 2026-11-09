@@ -28,6 +28,7 @@ sys.path.insert(0, str(HERE))
 
 from anvil import projects as pj  # noqa: E402
 from anvil.worker import Client  # noqa: E402
+from fan import drop_all  # noqa: E402
 from test_runtime import JOIN, MONGO_URI, free_port, mongo_ok  # noqa: E402
 
 
@@ -56,7 +57,7 @@ class FolderTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.client.drop_database(cls.dbname)
+        drop_all(cls.client, cls.dbname)
         cls.client.close()
 
     def setUp(self):
@@ -135,7 +136,7 @@ class FolderTests(unittest.TestCase):
         copy = self.tmp / "b" / "โรงงาน"
         shutil.copytree(folder, copy)
         other = self.client[self.dbname + "_b"]
-        self.addCleanup(self.client.drop_database, self.dbname + "_b")
+        self.addCleanup(drop_all, self.client, self.dbname + "_b")
         r2 = pj.read_project(other, copy)
         self.assertEqual(r2["warnings"], [])
         for n in r2["flow"]["nodes"]:
@@ -165,7 +166,7 @@ class FolderTests(unittest.TestCase):
         # a file deleted by hand, on a machine that does not have it either
         (new / "ตัวอย่าง" / "ตัวอย่าง.md").unlink()
         other = self.client[self.dbname + "_c"]
-        self.addCleanup(self.client.drop_database, self.dbname + "_c")
+        self.addCleanup(drop_all, self.client, self.dbname + "_c")
         back = pj.read_project(other, folder)
         self.assertEqual(back["flow"]["nodes"][0]["executor"]["examples"], [])
         self.assertTrue(any("ตัวอย่าง.md" in w for w in back["warnings"]))
@@ -229,7 +230,7 @@ class ServerTests(unittest.TestCase):
         cls.server.kill()
         cls.server.wait()
         cls.log.close()
-        cls.db.client.drop_database(cls.dbname)
+        drop_all(cls.db.client, cls.dbname)
         cls.db.client.close()
         shutil.rmtree(cls.tmp, True)
 

@@ -90,6 +90,22 @@ def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Pat
                     f.write(json_util.dumps(doc, json_options=json_util.CANONICAL_JSON_OPTIONS).encode("utf-8") + b"\n")
                     c += 1
             counts[coll] = c
+        # every factory's own database (phase 7 10D): factories/<key>/<collection>.jsonl
+        from .store import REGISTRY, db_name
+        factories: dict[str, dict[str, Any]] = {}
+        for reg in db[REGISTRY].find({}, session=s):
+            fdb = db.client[db_name(db, reg["_id"])]
+            fc: dict[str, int] = {}
+            for coll in sorted(fdb.list_collection_names(session=s)):
+                if coll.startswith("system."):
+                    continue
+                c = 0
+                with z.open(f"factories/{reg['_id']}/{coll}.jsonl", "w") as f:
+                    for doc in fdb[coll].find({}, batch_size=500, session=s):
+                        f.write(json_util.dumps(doc, json_options=json_util.CANONICAL_JSON_OPTIONS).encode("utf-8") + b"\n")
+                        c += 1
+                fc[coll] = c
+            factories[reg["_id"]] = {"name": reg.get("name"), "collections": fc}
         bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
         seen: set[str] = set()
         for fdoc in db["blobs.files"].find({}, {"filename": 1}, session=s):
@@ -118,7 +134,7 @@ def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Pat
                         z.write(p, f"projects/{name}/{p.relative_to(folder).as_posix()}")
                 projects += 1
         manifest = {"format": FORMAT, "created_at": datetime.now(timezone.utc).isoformat(), "kind": kind,
-                    "collections": counts, "blobs": files, "flows": flows, "projects": projects}
+                    "collections": counts, "factories": factories, "blobs": files, "flows": flows, "projects": projects}
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
@@ -132,7 +148,16 @@ def describe(p: Path) -> dict[str, Any]:
     return {"name": p.name, "path": str(p), "size": p.stat().st_size, "kind": m.group(1) if m else "?",
             "created_at": man.get("created_at"), "flows": man.get("flows"), "blobs": man.get("blobs"),
             "projects": man.get("projects"),
-            "runs": (man.get("collections") or {}).get("runs")}
+            "runs": _runs_in(man)}
+
+
+def _runs_in(man: dict[str, Any]) -> int | None:
+    """Runs in a backup: in the one shared database (before phase 7 10D) or in every factory's own."""
+    old = (man.get("collections") or {}).get("runs")
+    per = [(f.get("collections") or {}).get("runs") or 0 for f in (man.get("factories") or {}).values()]
+    if old is None and not per:
+        return None
+    return (old or 0) + sum(per)
 
 
 def list_backups(data_dir: Path) -> list[dict[str, Any]]:
@@ -177,6 +202,8 @@ def restore(db: Database, zip_path: Path, data_dir: Path, flow_dir: Path) -> dic
     from .db import ensure_indexes
     man = check(zip_path)
     before = make_backup(db, data_dir, flow_dir, kind="before-restore")
+    from .store import drop_all
+    drop_all(db)  # every factory's own database goes; the backup's come back below
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()
         in_backup = {n[3:-6] for n in names if n.startswith("db/") and n.endswith(".jsonl")}
@@ -195,6 +222,29 @@ def restore(db: Database, zip_path: Path, data_dir: Path, flow_dir: Path) -> dic
                         batch = []
             if batch:
                 db[coll].insert_many(batch, ordered=False)
+        # the factories' own databases (phase 7 10D). A backup from before has none: its runs are in the shared
+        # collections restored above, and the Server moves them into factories when it next starts.
+        from .store import db_name, ensure_factory_indexes
+        if not any(n.startswith("factories/") for n in names):
+            db.settings.delete_one({"_id": "split_10d"})
+        for n in sorted(names):
+            parts = n.split("/")
+            if len(parts) != 3 or parts[0] != "factories" or not parts[2].endswith(".jsonl"):
+                continue
+            fdb = db.client[db_name(db, parts[1])]
+            coll = parts[2][:-6]
+            batch = []
+            with z.open(n) as f:
+                for line in f:
+                    if line.strip():
+                        batch.append(json_util.loads(line.decode("utf-8")))
+                    if len(batch) >= 500:
+                        fdb[coll].insert_many(batch, ordered=False)
+                        batch = []
+            if batch:
+                fdb[coll].insert_many(batch, ordered=False)
+        for key in {n.split("/")[1] for n in names if n.startswith("factories/") and n.count("/") == 2}:
+            ensure_factory_indexes(db.client[db_name(db, key)])
         bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
         for n in names:
             if n.startswith("blobs/") and len(n) > 6:

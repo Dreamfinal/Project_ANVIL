@@ -7,14 +7,21 @@ import LiveBadge from "./LiveBadge";
 import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW } from "./model";
 import StatsLine from "./StatsLine";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
+import { useMainCount } from "./panel/mainCount";
 import type { BoxNode as BoxNodeType } from "./types";
 
 const ROLE_TYPES = new Set(["agent", "python", "agent-python"]);
 // the ports start under the box head, its 5px margin, and the fixed "ขาเข้า / ขาออก" heading row
 const PORT_TOP = BOX_HEAD + 5 + PORT_HEAD;
 
+/** the badge counts the Main group too: every Agent has those controls */
+const panelTitle = (own: number, main: number) => main > 0
+  ? `แผงควบคุม: ของ Agent นี้ ${own.toLocaleString()} ปุ่ม + หมวด Main ${main.toLocaleString()} ปุ่ม (ทุก Agent มีเหมือนกัน)`
+  : "กล่องนี้มีแผงควบคุม";
+
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const { live, startAgentDrag } = useContext(EditorContext);
+  const main = useMainCount();
   const qc = data.executor.role === "qc";
   const counts = live?.boxes[id];
   const active = !!live?.running && (counts?.CLAIMED ?? 0) > 0;
@@ -35,9 +42,10 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           {data.executor.internet && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
             <span className="badge net" title="กล่องนี้อนุญาตให้ออกเน็ต (ค้นเว็บได้)">🌐</span>
           )}
-          {data.executor.panel && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
-            <span className="badge panel-badge" title="กล่องนี้มีแผงควบคุม">🎛 {data.executor.panel.count.toLocaleString()} ปุ่ม
-              {data.executor.panel.preset ? ` · ${data.executor.panel.preset}` : ""}</span>
+          {(data.executor.panel || main > 0) && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
+            <span className="badge panel-badge" title={panelTitle(data.executor.panel?.count ?? 0, main)}>
+              🎛 {((data.executor.panel?.count ?? 0) + main).toLocaleString()} ปุ่ม
+              {data.executor.panel?.preset ? ` · ${data.executor.panel.preset}` : ""}</span>
           )}
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>

@@ -24,6 +24,7 @@ sys.path.insert(0, str(SERVER_DIR))
 sys.path.insert(0, str(HERE))  # pdf_helper
 
 from anvil.worker import ApiError, Client  # noqa: E402
+from fan import FanDB, drop_all  # noqa: E402
 from pdf_helper import tiny_pdf  # noqa: E402
 
 MONGO_URI = os.environ.get("ANVIL_MONGO_URI", "mongodb://127.0.0.1:27027/?directConnection=true")
@@ -102,14 +103,14 @@ class RuntimeTests(unittest.TestCase):
         else:
             raise RuntimeError("server did not start: " + (cls.tmp / "server.log").read_text("utf-8", "replace"))
         cls.admin = Client(cls.url)
-        cls.db = MongoClient(MONGO_URI, tz_aware=True)[cls.dbname]
+        cls.db = FanDB(MongoClient(MONGO_URI, tz_aware=True)[cls.dbname])
 
     @classmethod
     def tearDownClass(cls):
         cls.server.kill()
         cls.server.wait()
         cls.server_log.close()
-        cls.db.client.drop_database(cls.dbname)
+        drop_all(cls.db.client, cls.dbname)
         cls.db.client.close()
 
     # -- helpers
@@ -958,6 +959,38 @@ class RuntimeTests(unittest.TestCase):
         {"id": "crypto", "type": "chance", "name": "ข่าวคริปโต", "default": 100, "hit": {"text": "หาข่าวคริปโตด้วย"},
          "miss": {"text": ""}, "place": {"under": "หน้าที่"}}]}
 
+    def test_k1m_the_main_group_is_on_every_agent(self):
+        """phase 7 10B: one set of Main controls on every Agent; each box keeps its own values."""
+        from anvil import panelstore
+        main = self.put_json("main.json", {"schema": "anvil-panel/1", "controls": [
+            {"id": "m_lang", "type": "select", "name": "ภาษา", "default": "ไทย", "options": [
+                {"label": "ไทย", "text": "ตอบเป็นภาษาไทย"}, {"label": "อังกฤษ", "text": "ตอบเป็นภาษาอังกฤษ"}]}]})
+        try:
+            self.assertEqual(self.admin.json("GET", "/api/panel-main")["count"], 0, "no Main group to start with")
+            with self.assertRaises(ApiError, msg="a file that is not a panel"):
+                self.admin.json("PUT", "/api/panel-main", {"controls": self.put_json("x.json", {"hello": 1})})
+            self.assertEqual(self.admin.json("PUT", "/api/panel-main", {"controls": main})["count"], 1)
+            controls = self.put_json("แผง.json", self.PANEL)
+            vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {"m_lang": "อังกฤษ"}})
+            b = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls, "values": vals})
+            self.assertEqual(b["count"], 4, "3 of the box + 1 of Main")
+            self.assertIn("ตอบเป็นภาษาอังกฤษ", b["text"], "this box set Main's control to English")
+            self.assertIn("หาข่าว 5 ข่าว", b["text"], "the box's own controls still build")
+            # at publish: a box without its own panel still gets Main (at its starting value)
+            f = {"nodes": [
+                {"id": "a", "kind": "box", "label": "a", "executor": {"type": "agent", "agents_md": "# หน้าที่\nช่วย\n"}},
+                {"id": "b", "kind": "box", "label": "b", "executor": {"type": "agent", "agents_md": self.PANEL_MD,
+                                                                     "panel": {"controls": controls, "values": vals}}},
+                {"id": "p", "kind": "box", "label": "p", "executor": {"type": "python", "scripts": []}}]}
+            compiled = {"boxes": {n["id"]: {"executor": dict(n["executor"]), "files": {}} for n in f["nodes"]}, "issues": []}
+            panelstore.attach_built(self.db.central, f, compiled)
+            text = lambda k: json.loads(panelstore.read_blob(self.db.central, compiled["boxes"][k]["executor"]["built"]["sha256"]))["text"]  # noqa: E731
+            self.assertIn("ตอบเป็นภาษาไทย", text("a"))
+            self.assertIn("ตอบเป็นภาษาอังกฤษ", text("b"))
+            self.assertNotIn("built", compiled["boxes"]["p"]["executor"], "a Python box has no AGENTS.md")
+        finally:
+            self.db.settings.delete_one({"_id": panelstore.MAIN_SETTING})
+
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k1_agent_gets_the_agents_md_built_from_the_panel(self):
         t = "k1"
@@ -1437,6 +1470,103 @@ class RuntimeTests(unittest.TestCase):
         self.admin.json("DELETE", f"/api/flows/t/run-presets/{p['id']}")
         self.assertEqual(self.admin.json("GET", "/api/flows/t/run-presets"), [])
 
+    # ---- phase 7 10C: pipes to other factories
+    def _factories(self, tag, a, b, autostart=False, slow=0.0):
+        """Factory a: box A → send gate → inbox "ib" of factory b. Factory b: receive gate ib → box B (→ result);
+        box K of b is a second start box that keeps a run of b going while slow > 0."""
+        fa = {**flow([box("A", requires=[tag]), gate("S", "send", ["in"], [], factory=b, inbox="ib")],
+                     [edge("A", "out", "S", "in")]), "name": a}
+        fb = {**flow([gate("ib", "receive", [], ["out"], autostart=autostart), box("B", requires=[tag]),
+                      box("K", requires=[tag], executor={"type": "passthrough", "delay": slow})],
+                     [edge("ib", "out", "B", "in")]), "name": b}
+        return fa, fb
+
+    def _run_as(self, name, f, inputs, **kw):
+        v = self.admin.json("POST", f"/api/flows/{name}/publish", f)
+        return self.admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": inputs, **kw})
+
+    def test_fac1_pieces_wait_in_the_other_factory_until_its_run_takes_them(self):
+        tag = "x1"
+        fa, fb = self._factories(tag, "x1-ส่ง", "x1-รับ")
+        self.workers(1, [tag], slots=2)
+        st = self.wait(self._run_as("x1-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(3)])["run_id"])
+        self.assertEqual(st["results"], 0, "what went to the other factory is not a result here")
+        self.assertIn("ส่งไป x1-รับ 3 ชิ้น", st["gates"]["S"]["detail"])
+        self.assertEqual(self.admin.json("GET", "/api/flows/x1-รับ/inbox")["waiting"], {"ib": 3})
+        # a run of the other factory without "เอาของที่รออยู่" leaves them waiting
+        r0 = self._run_as("x1-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}])
+        self.wait(r0["run_id"])
+        self.assertEqual(self.admin.json("GET", "/api/flows/x1-รับ/inbox")["waiting"], {"ib": 3})
+        r = self._run_as("x1-รับ", fb, [], inbox=True)
+        self.assertEqual(r["from_inbox"], 3)
+        st = self.wait(r["run_id"])
+        got = sorted(x["data"]["n"] for x in self.admin.json("GET", f"/api/runs/{r['run_id']}/results"))
+        self.assertEqual(got, [0, 1, 2], "each piece arrives once, with what it carried")
+        self.assertEqual(st["jobs"], {"DONE": 3})
+        self.assertEqual(self.admin.json("GET", "/api/flows/x1-รับ/inbox")["waiting"], {})
+
+    def test_fac2_a_going_run_of_the_other_factory_takes_pieces_at_once(self):
+        tag = "x2"
+        fa, fb = self._factories(tag, "x2-ส่ง", "x2-รับ", slow=6)
+        self.workers(1, [tag], slots=3)
+        rb = self._run_as("x2-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}])["run_id"]
+        deadline = time.time() + 30
+        while self.admin.json("GET", f"/api/runs/{rb}")["jobs"].get("CLAIMED", 0) < 1 and time.time() < deadline:
+            time.sleep(0.2)
+        st = self.wait(self._run_as("x2-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(2)])["run_id"])
+        self.assertEqual(self.admin.json("GET", "/api/flows/x2-รับ/inbox")["waiting"], {}, "nothing waits")
+        st = self.wait(rb)
+        got = sorted(x["data"]["n"] for x in self.admin.json("GET", f"/api/runs/{rb}/results") if "n" in (x["data"] or {}))
+        self.assertEqual(got, [0, 1])
+        self.assertIn("รับมา 2 ชิ้น", st["gates"]["ib"]["detail"])
+        # phase 7 10D: each factory keeps its runs in its own database; the pieces crossed in one transaction
+        da, db_ = self.db.factory("x2-ส่ง"), self.db.factory("x2-รับ")
+        self.assertNotEqual(da.name, db_.name)
+        self.assertIsNone(da.runs.find_one({"_id": rb}))
+        self.assertEqual(db_.runs.find_one({"_id": rb})["name"], "x2-รับ")
+        self.assertEqual(db_.jobs.count_documents({"run_id": rb, "box": "B"}), 2)
+        self.assertEqual(da.jobs.count_documents({"box": "B"}), 0, "nothing of the other factory is mixed in")
+        self.assertNotIn("jobs", self.db.central.list_collection_names(), "the central database keeps no jobs")
+        key = self.db.central.factory_dbs.find_one({"name": "x2-รับ"})["_id"]
+        self.assertTrue(rb.startswith(f"run_{key}_"), "a run's id says which factory it is in")
+
+    def test_fac3_an_inbox_can_start_its_factory_by_itself(self):
+        tag = "x3"
+        fa, fb = self._factories(tag, "x3-ส่ง", "x3-รับ", autostart=True)
+        self.admin.json("PUT", "/api/flows/x3-รับ", fb)  # what starts is the saved flow
+        self.workers(1, [tag], slots=2)
+        self.wait(self._run_as("x3-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 7}}])["run_id"])
+        deadline = time.time() + 30
+        run = None
+        while time.time() < deadline and not run:
+            run = self.db.runs.find_one({"name": "x3-รับ", "trigger.inbox": "ib"})
+            time.sleep(0.3)
+        self.assertIsNotNone(run, "the Server started a run of the other factory")
+        self.wait(run["_id"])
+        self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{run['_id']}/results")], [{"n": 7}])
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3-รับ/inbox")["waiting"], {})
+
+    def test_fac4_the_flow_check_knows_the_other_factory(self):
+        fa, fb = self._factories("x4", "x4-ส่ง", "x4-รับ")
+        codes = lambda f: {i["code"] for i in self.admin.json("POST", "/api/compile", f)["issues"]}  # noqa: E731
+        self.assertIn("FACTORY_MISSING", codes(fa))
+        self.admin.json("PUT", "/api/flows/x4-รับ", fb)
+        self.assertNotIn("FACTORY_MISSING", codes(fa))
+        self.assertNotIn("INBOX_MISSING", codes(fa))
+        fa["nodes"][1]["gate"]["inbox"] = "nope"
+        self.assertIn("INBOX_MISSING", codes(fa))
+        fa["nodes"][1]["gate"]["inbox"] = "ib"
+        fb["nodes"][0]["gate"]["format"] = "pdf"
+        self.admin.json("PUT", "/api/flows/x4-รับ", fb)
+        fa["nodes"][0]["outputs"][0]["format"] = "md"
+        self.assertIn("INBOX_FORMAT", codes(fa))
+        listed = self.admin.json("GET", "/api/factories")
+        mine = next(x for x in listed["factories"] if x["name"] == "x4-รับ")
+        self.assertEqual([i["id"] for i in mine["inboxes"]], ["ib"])
+        fa["name"] = "x4-รับ"
+        fa["nodes"][1]["gate"]["factory"] = "x4-รับ"
+        self.assertIn("SEND_TO_SELF", codes(fa))
+
 
 # ---- phase 5 group 1: tests that start and stop their own Server ------------------------------
 class OwnServer:
@@ -1481,8 +1611,8 @@ class ServerLifeTests(unittest.TestCase):
         from pymongo import MongoClient
         self.tmp = Path(tempfile.mkdtemp(prefix="anvil-life-"))
         self.dbname = f"anvil_test_{uuid.uuid4().hex[:8]}"
-        self.db = MongoClient(MONGO_URI, tz_aware=True)[self.dbname]
-        self.addCleanup(lambda: (self.db.client.drop_database(self.dbname), self.db.client.close()))
+        self.db = FanDB(MongoClient(MONGO_URI, tz_aware=True)[self.dbname])
+        self.addCleanup(lambda: (drop_all(self.db.client, self.dbname), self.db.client.close()))
 
     def server(self, **env) -> OwnServer:
         s = OwnServer(self.tmp, self.dbname, free_port(), env)
@@ -1532,6 +1662,38 @@ class ServerLifeTests(unittest.TestCase):
         s.start()
         self.assertEqual(admin.json("GET", "/api/join-token")["join_token"], new, "the new code survives a restart")
 
+    def test_s5_old_runs_move_into_their_factories_once(self):
+        """Phase 7 10D: a database from before (every run in one shared database) is moved on the first start of
+        the new Server: each run, its jobs and packets go into its factory's own database, the counts are checked,
+        and the old collections are kept as before10d_*. Old ids keep working; a second start moves nothing."""
+        from datetime import datetime, timezone
+        c = self.db.central
+        t0 = datetime.now(timezone.utc)
+        for name, rid in (("ข่าว", "run_aaaaaaaaaaaaaaaaaaaa"), ("ข่าว", "run_bbbbbbbbbbbbbbbbbbbb"), ("สรุป", "run_cccccccccccccccccccc")):
+            vid = "v_" + rid[4:]
+            c.flow_versions.insert_one({"_id": vid, "name": name, "created_at": t0,
+                                        "compiled": {"ok": True, "boxes": {"S": {"label": "S", "inputs": [], "outputs": []}},
+                                                     "routes": {}, "gates": {}, "entries": []}})
+            c.runs.insert_one({"_id": rid, "version_id": vid, "name": name, "created_at": t0, "inputs": 1})
+            c.jobs.insert_one({"_id": "job_" + rid[4:], "run_id": rid, "version_id": vid, "box": "S", "status": "DONE",
+                               "inputs": {}, "trace": "tr_x", "created_at": t0})
+            c.packets.insert_one({"_id": "pk_" + rid[4:], "run_id": rid, "trace": "tr_x", "items": [], "data": {"n": rid},
+                                  "sink": True, "sink_port": "S:out", "created_at": t0})
+        s = self.server()
+        admin = Client(s.url)
+        names = sorted(r["name"] for r in c.factory_dbs.find())
+        self.assertEqual(names, ["ข่าว", "สรุป"], "one database per factory")
+        self.assertEqual(self.db.factory("ข่าว").runs.count_documents({}), 2)
+        self.assertEqual(self.db.factory("สรุป").packets.count_documents({}), 1)
+        self.assertNotIn("runs", c.list_collection_names(), "the shared collection is put aside")
+        self.assertEqual(c.before10d_runs.count_documents({}), 3, "and kept, not deleted")
+        st = admin.json("GET", "/api/runs/run_cccccccccccccccccccc")
+        self.assertEqual((st["name"], st["state"], st["results"]), ("สรุป", "finished", 1), "an old id still opens its run")
+        self.assertEqual(admin.json("GET", "/api/flows/ข่าว/stats")["runs"], 2)
+        s.kill()
+        s.start()
+        self.assertEqual(self.db.factory("ข่าว").runs.count_documents({}), 2, "the second start moves nothing")
+
     def test_s2_timers_survive_a_server_restart(self):
         """Phase 5 B (moved from phase 2): pull the Server's plug while a delay, a timeout and a clock count down.
         Whatever came due while it was off fires once when it is back; whatever is not due yet fires on time."""
@@ -1573,6 +1735,9 @@ class ServerLifeTests(unittest.TestCase):
         time.sleep(9)  # d1, the timeout and the clock all come due while the Server is off
         self.assertEqual(self.db.jobs.count_documents({"run_id": run, "box": {"$in": ["C1", "L"]}}), 0)
         self.assertIsNone(self.db.runs.find_one({"name": "clock-s2"}))
+        # 9 Nov 2026: the Server can fire what came due before start() sees it answering (C1 was made 81 ms
+        # before 'back'), so "after it came back" means after the restart began; nothing ran while it was off (above)
+        restarting = datetime.now(timezone.utc)
         s.start()
         back = datetime.now(timezone.utc)
         self.assertGreater(back - off, timedelta(seconds=8))
@@ -1586,8 +1751,8 @@ class ServerLifeTests(unittest.TestCase):
                 time.sleep(0.2)
             self.fail(f"{b} never got its piece")
 
-        self.assertGreaterEqual(wait_job("C1")["created_at"], back, "the delay that came due while off moved on")
-        self.assertGreaterEqual(wait_job("L")["created_at"], back, "the timeout that came due while off fired 'late'")
+        self.assertGreaterEqual(wait_job("C1")["created_at"], restarting, "the delay that came due while off moved on")
+        self.assertGreaterEqual(wait_job("L")["created_at"], restarting, "the timeout that came due while off fired 'late'")
         c2 = wait_job("C2", 40)
         self.assertGreaterEqual(c2["created_at"] - s_done, timedelta(seconds=21), "the delay not due yet waited its full time")
         self.assertLess(c2["created_at"] - s_done, timedelta(seconds=28), "…and not much longer")
@@ -1709,7 +1874,7 @@ class ServerLifeTests(unittest.TestCase):
         kf = json.loads((self.tmp / "k3.json").read_text(encoding="utf-8"))
         self.assertEqual(kf["server_id"], Client(a.url).json("GET", "/api/health")["server_id"], "the machine remembers its Server")
         other = OwnServer(Path(tempfile.mkdtemp(prefix="anvil-other-")), self.dbname + "_b", free_port(), {"ANVIL_JOIN_TOKEN": JOIN})
-        self.addCleanup(lambda: self.db.client.drop_database(self.dbname + "_b"))
+        self.addCleanup(lambda: drop_all(self.db.client, self.dbname + "_b"))
         self.addCleanup(other.kill)
         other.start()
         r = self.run_worker(other.url, self.tmp / "k3.json", "--join-token", JOIN)

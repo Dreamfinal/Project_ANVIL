@@ -18,6 +18,8 @@ type Props = {
   onStart: (inputs: PortInput[], settings: RunSettings) => void;
   onStartLocalWorker: () => void;
   onClose: () => void;
+  /** phase 7 10C: pieces other factories sent while this one was not running, per inbox (receive gate) */
+  inboxWaiting?: Record<string, number>;
 };
 
 export const DEFAULT_RUN: SavedRun = { perSet: 1, conc: 1, rounds: 1, forever: false, stOut: false, nOut: 25, stTok: false, nTok: 600000,
@@ -48,7 +50,11 @@ export function toSettings(s: SavedRun, workers?: string[]): RunSettings {
 const fmt = (n: number) => n.toLocaleString("th-TH");
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export default function RunDialog({ entries, entryPorts, nodes, workers, colors, busy, presets, onSavePreset, onDeletePreset, onStart, onStartLocalWorker, onClose }: Props) {
+export default function RunDialog({ entries, entryPorts, nodes, workers, colors, busy, presets, onSavePreset, onDeletePreset, onStart, onStartLocalWorker, onClose, inboxWaiting = {} }: Props) {
+  const inboxes = nodes.flatMap((n) => (n.type === "gate" && n.data.gtype === "receive" ? [{ id: n.id, label: n.data.label, n: inboxWaiting[n.id] ?? 0 }] : []));
+  const waitingAll = inboxes.reduce((a, x) => a + x.n, 0);
+  const [takeInbox, setTakeInbox] = useState(true);
+  const fromInbox = takeInbox && waitingAll > 0;
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
   const [s, setS] = useState<SavedRun>(DEFAULT_RUN);
@@ -83,8 +89,13 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
   const slots = used.filter((w) => w.online && !w.paused).reduce((a, w) => a + w.slots, 0);
 
   const problems: string[] = [];
-  if (ports.length === 0) problems.push(part ? "กล่องแรกของช่วงไม่มีพอร์ตรับ" : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า)");
-  if (perSet === 0) problems.push("ใส่ของอย่างน้อย 1 ซองต่อชุด");
+  // only what waits in the inboxes: one plain run, no sets
+  const onlyInbox = fromInbox && perSet === 0 && !part;
+  if (ports.length === 0 && !onlyInbox) problems.push(part ? "กล่องแรกของช่วงไม่มีพอร์ตรับ"
+    : inboxes.length ? "ผังนี้เริ่มจากช่องรับของโรงงานอื่น แต่ยังไม่มีของรออยู่ (ตั้งที่ช่องรับให้เริ่มรันเองเมื่อมีของเข้าได้)"
+    : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า)");
+  if (perSet === 0 && ports.length > 0 && !onlyInbox) problems.push("ใส่ของอย่างน้อย 1 ซองต่อชุด");
+  if (part && fromInbox) problems.push("ของที่รออยู่เข้าทางช่องรับ ใช้กับ \"รันเฉพาะบางกล่อง\" ไม่ได้ เอาติ๊ก \"เอาของที่รออยู่\" ออกก่อน");
   if (part && fi > ti) problems.push("กล่องสุดท้ายต้องอยู่หลังกล่องแรก");
   if (s.forever && !s.stOut && !s.stTok && !s.stTime) problems.push("วนไปเรื่อยๆ ต้องติ๊กเป้าหยุดอย่างน้อย 1 ข้อ ไม่อย่างนั้นจะไม่หยุดเลย");
   if (machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
@@ -108,7 +119,8 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
   const submit = () => {
     if (problems.length) { setError(problems[0]); return; }
     const workersList = off.size ? used.map((w) => w.worker_id) : undefined;
-    onStart(current.filter((v) => packetsOf(v) > 0), toSettings(saved(), workersList));
+    if (onlyInbox) { onStart([], { inbox: true, ...(workersList ? { workers: workersList } : {}) }); return; }
+    onStart(current.filter((v) => packetsOf(v) > 0), { ...toSettings(saved(), workersList), ...(fromInbox ? { inbox: true } : {}) });
   };
   const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
 
@@ -129,6 +141,16 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
                 onKeyDown={(e) => { if (e.key === "Enter" && naming.trim()) { onSavePreset(naming.trim(), saved()); setNaming(null); } if (e.key === "Escape") setNaming(null); }} />
                 <button className="small" disabled={!naming.trim()} onClick={() => { onSavePreset(naming.trim(), saved()); setNaming(null); }}>บันทึก</button></span>}
         </div>
+
+        {inboxes.length > 0 && (
+          <div className="rd-sec rd-inbox">
+            <div className="rd-head"><span className="rd-num">📥</span><b>ของที่โรงงานอื่นส่งมา</b>
+              <span className="hint">{waitingAll ? inboxes.filter((x) => x.n).map((x) => `${x.label} ${fmt(x.n)} ชิ้น`).join(" · ") : "ยังไม่มีของรออยู่"}</span></div>
+            {waitingAll > 0 && <div className="rd-line"><label className="small"><input type="checkbox" checked={takeInbox} onChange={(e) => setTakeInbox(e.target.checked)} />
+              {" "}เอาของที่รออยู่ {fmt(waitingAll)} ชิ้นเข้ารอบนี้ (เข้าครั้งเดียว ไม่ซ้ำทุกชุด)</label></div>}
+            <div className="hint">ระหว่างรอบนี้รันอยู่ ของที่โรงงานอื่นส่งมาใหม่เข้ารอบนี้ทันที</div>
+          </div>
+        )}
 
         <div className="rd-sec">
           <div className="rd-head"><span className="rd-num">1</span><b>ใส่ของ</b><span className="hint">1 บรรทัด / 1 ไฟล์ / 1 ซองทดสอบ = 1 เรื่องที่ไหลไปตามท่อ · ทุกชุดได้ของชุดนี้เหมือนกัน</span></div>
@@ -210,14 +232,16 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
           )}
         </div>
 
-        <div className={`rd-summary${problems.length ? " bad" : ""}`}>{problems.length ? <>⚠ {problems.join(" · ")}</> : summary}</div>
+        <div className={`rd-summary${problems.length ? " bad" : ""}`}>{problems.length ? <>⚠ {problems.join(" · ")}</>
+          : onlyInbox ? <>รันของที่รออยู่ <b>{fmt(waitingAll)} ชิ้น</b> 1 รอบ (ข้อ 2 และ 4 ไม่ใช้) · ใช้ {used.filter((w) => w.online).length} เครื่อง {fmt(slots)} ช่องงาน</>
+          : <>{summary}{fromInbox && <> · บวกของที่รออยู่ {fmt(waitingAll)} ชิ้น</>}</>}</div>
         {slots === 0 && <div className="worker-note warn">ยังไม่มีเครื่องที่เลือกออนไลน์ งานจะรอในคิว
           {!workers?.local.running && <button className="link" onClick={onStartLocalWorker}>เปิด Worker บนเครื่องนี้</button>}</div>}
         {error && <div className="form-error">{error}</div>}
         <div className="row-btns end">
           <button onClick={onClose}>ยกเลิก</button>
           <button className="primary" disabled={busy || problems.length > 0} onClick={submit}>
-            {busy ? "กำลังเริ่ม…" : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
+            {busy ? "กำลังเริ่ม…" : onlyInbox ? `▶ รันของที่รออยู่ ${fmt(waitingAll)} ชิ้น` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
         </div>
       </div>
     </div>

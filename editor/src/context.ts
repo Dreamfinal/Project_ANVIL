@@ -19,6 +19,10 @@ export type EditorApi = {
   setValve: (gateId: string, open: boolean) => void;
   /** start dragging the Agent out of a box (to another box, or back to the library) */
   startAgentDrag?: (e: React.PointerEvent, boxId: string) => void;
+  /** phase 7 10C: pieces from other factories waiting in each inbox (receive gate) of this flow */
+  inboxWaiting?: Record<string, number>;
+  /** double-click on "ส่งไปโรงงานอื่น": open that factory */
+  openFactory?: (name: string) => void;
 };
 
 export const EditorContext = createContext<EditorApi>({

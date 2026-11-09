@@ -119,6 +119,12 @@ def _reaper(stop: threading.Event) -> None:
             q.tick_series(get_db())  # runs with a time target ("หยุดเมื่อเวลาผ่านไป n นาที")
         except Exception as e:
             print(f"[anvil] run targets: {e!r}", flush=True)
+        try:  # inboxes set to "เริ่มรันเองเมื่อมีของเข้า" (phase 7 10C)
+            from .factories import autostart
+            autostart(get_db(), _saved_flow_or_fail,
+                      lambda name, flow: q.publish(get_db(), name, get_flow(name))["version_id"])
+        except Exception as e:
+            print(f"[anvil] factory inboxes: {e!r}", flush=True)
 
 
 BACKUP_HOURS = float(os.environ.get("ANVIL_BACKUP_HOURS", "24"))  # 0 = no automatic backups
@@ -146,6 +152,10 @@ async def lifespan(_app: FastAPI):
     _secret("join_token", "ANVIL_JOIN_TOKEN")
     _secret("admin_token", "ANVIL_ADMIN_TOKEN")
     _protect_old_key_files()
+    try:  # connect now: a database from before phase 7 10D is moved into one database per factory before any work
+        get_db()
+    except Exception as e:  # MongoDB not up yet: the first request connects (and moves) instead
+        print(f"[anvil] database: {e!r}", flush=True)
     stop = threading.Event()
     t = threading.Thread(target=_reaper, args=(stop,), daemon=True, name="anvil-reaper")
     t.start()
@@ -348,13 +358,34 @@ def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
     if any(box_agent(n) for n in flow.get("nodes") or []):
         flow = resolve(get_db(), flow)  # check the Agents as the library has them
     r = compile_flow(flow)
-    if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []):
+    from .panelstore import main_ref, panel_issues
+    if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []) or main_ref(get_db()):
         # control panels live in stored files: check what they build into (cached, so cheap on every edit)
-        from .panelstore import panel_issues
         extra = panel_issues(get_db(), flow)
         r["issues"] += extra
         r["ok"] = r["ok"] and not any(i["level"] == "error" for i in extra)
+    if any((n.get("gate") or {}).get("type") == "send" for n in flow.get("nodes") or []):
+        # pipes to other factories (phase 7 10C): is the other factory and its inbox still there
+        from .factories import link_issues
+        r["issues"] += link_issues(flow, r, _saved_flow)
     return r
+
+
+def _saved_flow(name: str) -> dict[str, Any] | None:
+    """A factory's flow as saved (its ผัง.anvil.json only, no files read): for checks across factories."""
+    from .projects import read_doc
+    folder = _project_folder(name) if registry().get(name) else None
+    if folder is not None:
+        return read_doc(folder)
+    p = _path(name)
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def _saved_flow_or_fail(name: str) -> dict[str, Any]:
+    doc = _saved_flow(name)
+    if doc is None:
+        raise ProjectError(404, f"ไม่พบโรงงาน {name}", "MISSING")
+    return doc
 
 
 # ---------------------------------------------------------------- projects: one folder each (phase 4)
@@ -640,6 +671,8 @@ def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
         _write_atomic(target / FLOW_FILE, json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
         registry().rename(name, new, target)
         db = get_db()
+        from .store import rename as rename_factory
+        rename_factory(db, name, new)  # its own database goes with it (phase 7 10D)
         for d in list(db.gate_controls.find({"_id": {"$regex": "^" + re.escape(name) + ":"}})):  # valves go along
             db.gate_controls.replace_one({"_id": new + d["_id"][len(name):]}, {**d, "_id": new + d["_id"][len(name):]}, upsert=True)
             db.gate_controls.delete_one({"_id": d["_id"]})
@@ -806,7 +839,7 @@ def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
               for i, (a, b) in enumerate(parts)]
     run = q.start_run(get_db(), vid, inputs, max_attempts=3)
     # kept for the review step, which runs on the same AI and machines once every part is done
-    get_db().runs.update_one({"_id": run["run_id"]}, {"$set": {"panel_box": {
+    q.on_run(get_db(), run["run_id"]).runs.update_one({"_id": run["run_id"]}, {"$set": {"panel_box": {
         "label": node["label"], "executor": {k: v for k, v in executor.items() if k != "panel_analyze"},
         "requires": node["requires"]}}})
     return {"run_id": run["run_id"], "parts": [{"part": i + 1, "from": a, "to": b} for i, (a, b) in enumerate(parts)]}
@@ -815,6 +848,7 @@ def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 def _sink_json(db, run_id: str, name: str) -> Any:
     """The JSON file called name among a run's results (None when there is none)."""
     import gridfs
+    db = q.on_run(db, run_id)  # its factory's database (phase 7 10D)
     bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     for p in db.packets.find({"run_id": run_id, "sink": True}):
         item = next((it for it in p.get("items") or [] if it.get("name") == name), None)
@@ -832,6 +866,7 @@ def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
     (the first poll that finds the parts done wins); its result is applied to the merged panel."""
     from .panel import REVIEW_FILE, REVIEW_INPUT, apply_review
     from .panelstore import put_blob
+    db = q.on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id}) or {}
     box = run.get("panel_box")
     if not box or not merged["controls"]:
@@ -869,7 +904,7 @@ def panel_analyze_result(run_id: str) -> dict[str, Any]:
     import gridfs
     from .panel import ANALYSIS_FILE, merge_parts
     st = q.run_status(get_db(), run_id)
-    db = get_db()
+    db = q.on_run(get_db(), run_id)
     jobs = list(db.jobs.find({"run_id": run_id}, {"inputs": 1, "status": 1, "error": 1, "attempt": 1, "panel_fails": 1}))
     pkt_part = {p["_id"]: (p.get("data") or {}).get("part")
                 for p in db.packets.find({"run_id": run_id, "data.part": {"$exists": True}}, {"data": 1})}
@@ -968,13 +1003,14 @@ def panel_improve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
                         {**executor, "panel_review": "improve"}, requires)
     rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **review_in}], "data": None}],
                       max_attempts=3)["run_id"]
-    db.runs.update_one({"_id": rid}, {"$set": {"improve": {
+    q.on_run(db, rid).runs.update_one({"_id": rid}, {"$set": {"improve": {
         "label": label, "executor": executor, "requires": requires, "before": before, "health_before": health}}})
     return {"state": "started", "run_id": rid, "health": health}
 
 
 def _job_list(db, run_id: str, key: str) -> list[dict[str, Any]]:
     """The jobs of a panel run, each with the number its input carried in data[key] (part / chunk)."""
+    db = q.on_run(db, run_id)
     num = {p["_id"]: (p.get("data") or {}).get(key)
            for p in db.packets.find({"run_id": run_id, f"data.{key}": {"$exists": True}}, {"data": 1})}
     out = []
@@ -988,6 +1024,7 @@ def _job_list(db, run_id: str, key: str) -> list[dict[str, Any]]:
 def _sink_all(db, run_id: str, name: str) -> list[Any]:
     """Every JSON file called name among a run's results."""
     from .panelstore import read_blob
+    db = q.on_run(db, run_id)
     out = []
     for p in db.packets.find({"run_id": run_id, "sink": True}):
         for it in p.get("items") or []:
@@ -1004,7 +1041,10 @@ def panel_improve_result(run_id: str) -> dict[str, Any]:
     from .panel import POLISH_FILE, POLISH_INPUT, REVIEW_FILE, apply_polish, apply_review, panel_health, \
         polish_chunks, why_not_better
     from .panelstore import load_json, put_blob
-    db = get_db()
+    try:
+        db = q.on_run(get_db(), run_id)
+    except q.QueueError:
+        raise HTTPException(404, "ไม่พบงานปรับปรุงแผงนี้") from None
     run = db.runs.find_one({"_id": run_id}, {"improve": 1}) or {}
     imp = run.get("improve")
     if not imp:
@@ -1075,6 +1115,35 @@ def panel_fake(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "values": put_blob(db, json.dumps(values, ensure_ascii=False).encode("utf-8"))}
 
 
+@app.get("/api/panel-main", dependencies=[Depends(require_admin)])
+def get_panel_main() -> dict[str, Any]:
+    """The Main group (phase 7 10B): one controls file every Agent's panel shows first."""
+    from .panelstore import MAIN_SETTING
+    doc = get_db()["settings"].find_one({"_id": MAIN_SETTING}) or {}
+    return {"controls": doc.get("controls"), "count": int(doc.get("count") or 0), "updated_at": doc.get("updated_at")}
+
+
+@app.put("/api/panel-main", dependencies=[Depends(require_admin)])
+def put_panel_main(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """{controls: {sha256, size}}: a stored anvil-panel/1 file. Every Agent changes with it."""
+    from .panel import PanelError, check_panel
+    from .panelstore import MAIN_SETTING, load_json
+    ref = body.get("controls")
+    if not (isinstance(ref, dict) and SHA_RE.match(str(ref.get("sha256") or ""))):
+        raise HTTPException(422, "ต้องระบุไฟล์รายการปุ่ม (controls.sha256)")
+    db = get_db()
+    try:
+        doc = load_json(db, ref)
+        checked = check_panel(doc)
+    except PanelError as e:
+        raise HTTPException(422, str(e))
+    now = datetime.now(timezone.utc)
+    db["settings"].update_one({"_id": MAIN_SETTING}, {"$set": {
+        "controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now}},
+        upsert=True)
+    return {"controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now}
+
+
 @app.post("/api/panels/build", dependencies=[Depends(require_admin)])
 def panel_build(body: dict[str, Any] = Body(...)) -> Response:
     """Preview "AGENTS.md ที่ใช้จริง": {agents_md, controls: {sha256}, values: {sha256} or values_doc (not saved)}.
@@ -1119,7 +1188,39 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(422, "ต้องระบุ version_id หรือ flow")
     return q.start_run(get_db(), vid, body.get("inputs") or [],
                        max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"),
-                       series=body.get("series"), range_=body.get("range"), workers=body.get("workers"))
+                       series=body.get("series"), range_=body.get("range"), workers=body.get("workers"),
+                       inbox=bool(body.get("inbox")))
+
+
+# ---------------------------------------------------------------- pipes to other factories (phase 7 10C)
+
+@app.get("/api/factories", dependencies=[Depends(require_admin)])
+def factories_list() -> dict[str, Any]:
+    """Every factory with its inboxes (for a send gate to choose from) and which factory sends to which."""
+    from .factories import inboxes_of, links
+    flows: dict[str, dict[str, Any]] = {}
+    for f in list_flows():
+        try:
+            doc = _saved_flow(f["name"])
+        except Exception:  # noqa: BLE001 - a folder that cannot be read is left out
+            doc = None
+        if doc:
+            flows[f["name"]] = doc
+    return {"factories": [{"name": n, "inboxes": inboxes_of(d)} for n, d in flows.items()], "links": links(flows)}
+
+
+@app.get("/api/flows/{name}/inbox", dependencies=[Depends(require_admin)])
+def flow_inbox(name: str) -> dict[str, Any]:
+    """Pieces from other factories waiting in this factory's inboxes: {waiting: {gate id: n}}."""
+    from .factories import waiting
+    return {"waiting": waiting(get_db(), name)}
+
+
+@app.post("/api/flows/{name}/inbox/clear", dependencies=[Depends(require_admin)])
+def flow_inbox_clear(name: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """"ทิ้งของที่รออยู่" of one inbox (or all): kept in the database, marked thrown away."""
+    from .factories import clear_waiting
+    return {"thrown": clear_waiting(get_db(), name, str(body.get("inbox") or "") or None)}
 
 
 @app.post("/api/runs/{run_id}/stop", dependencies=[Depends(require_admin)])
@@ -1187,7 +1288,7 @@ def run_status(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/runs/{run_id}/cancel", dependencies=[Depends(require_admin)])
 def cancel_run(run_id: str) -> dict[str, Any]:
-    run = get_db().runs.find_one({"_id": run_id}, {"panel_review": 1, "improve.polish": 1}) or {}
+    run = q.on_run(get_db(), run_id).runs.find_one({"_id": run_id}, {"panel_review": 1, "improve.polish": 1}) or {}
     # an analysis being cancelled takes its review step along; an improvement its polish step
     for rid in (run.get("panel_review"), (run.get("improve") or {}).get("polish")):
         if rid and rid not in ("starting", "none"):

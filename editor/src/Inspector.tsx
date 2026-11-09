@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { EXAMPLE_FILE, api, type WorkerInfo } from "./api";
+import { EXAMPLE_FILE, api, type FactoryInfo, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { TEAM } from "./team/mode";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import PanelScreen from "./panel/PanelScreen";
 import { emptyPanel, emptyValues } from "./panel/model";
+import { useMainCount } from "./panel/mainCount";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
 
 export type GateActions = {
@@ -14,7 +15,80 @@ export type GateActions = {
   fireClock: (gid: string) => void;
   schedule: { active: boolean; next: Record<string, string> } | null;
   setSchedule: (active: boolean) => void;
+  /** phase 7 10C: the open factory's name, what waits in its inboxes, and the factory pipes */
+  flowName?: string;
+  inboxWaiting?: Record<string, number>;
+  clearInbox?: (gid: string) => void;
+  openFactory?: (name: string) => void;
 };
+
+/** "ส่งไปโรงงานอื่น": choose the factory and its inbox (from the saved flows on this machine) */
+function SendFields({ c, cfg, actions }: { c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
+  const [list, setList] = useState<FactoryInfo[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    api.factories().then((r) => { if (alive) setList(r.factories); }).catch((e) => { if (alive) setErr((e as Error).message); });
+    return () => { alive = false; };
+  }, []);
+  const others = (list ?? []).filter((f) => f.name !== actions.flowName);
+  const target = others.find((f) => f.name === c.factory);
+  const inbox = target?.inboxes.find((i) => i.id === c.inbox);
+  return (
+    <div className="field"><label>ส่งไปโรงงาน</label>
+      {list == null && !err ? <div className="muted small">กำลังโหลดรายชื่อโรงงาน…</div> : err ? (
+        <input value={c.factory ?? ""} placeholder="ชื่อโรงงานปลายทาง" onChange={(e) => cfg({ factory: e.target.value, inbox: undefined })} />
+      ) : (
+        <select value={c.factory ?? ""} onChange={(e) => {
+          const f = others.find((x) => x.name === e.target.value);
+          cfg({ factory: e.target.value || undefined, inbox: f?.inboxes.length === 1 ? f.inboxes[0].id : undefined });
+        }}>
+          <option value="">— เลือกโรงงาน —</option>
+          {c.factory && !target && <option value={c.factory}>{c.factory} (ไม่พบแล้ว)</option>}
+          {others.map((f) => <option key={f.name} value={f.name}>{f.name}{f.inboxes.length ? "" : " (ยังไม่มีช่องรับ)"}</option>)}
+        </select>
+      )}
+      {c.factory && (<>
+        <label style={{ marginTop: 10 }}>ช่องรับของโรงงานนั้น</label>
+        {target && target.inboxes.length === 0 ? (
+          <div className="muted small">โรงงาน {c.factory} ยังไม่มีช่องรับ เปิดโรงงานนั้นแล้ววางชิ้นส่วน "รับจากโรงงานอื่น" ก่อน (บันทึกด้วย)</div>
+        ) : (
+          <select value={c.inbox ?? ""} onChange={(e) => cfg({ inbox: e.target.value || undefined })}>
+            <option value="">— เลือกช่องรับ —</option>
+            {c.inbox && !inbox && <option value={c.inbox}>{c.inbox} (ไม่พบแล้ว)</option>}
+            {(target?.inboxes ?? []).map((i) => <option key={i.id} value={i.id}>{i.label}{i.format ? ` · .${i.format}` : ""}{i.autostart ? " · เริ่มรันเอง" : ""}</option>)}
+          </select>
+        )}
+        {actions.openFactory && <div className="row-btns"><button onClick={() => actions.openFactory!(c.factory!)}>เปิดโรงงาน {c.factory}</button></div>}
+      </>)}
+      <div className="muted small">ของที่ไหลมาถึงชิ้นนี้ไปรอในช่องรับของโรงงานนั้น ถ้าโรงงานนั้นกำลังรันอยู่ เข้าทำต่อทันที · ของที่ส่งไปไม่นับเป็นผลลัพธ์ของโรงงานนี้</div>
+    </div>
+  );
+}
+
+/** "รับจากโรงงานอื่น": this factory's inbox */
+function ReceiveFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
+  const n = actions.inboxWaiting?.[id] ?? 0;
+  return (
+    <div className="field">
+      <label>รับไฟล์แบบไหน</label>
+      <PortFormat value={c.format} onChange={(format) => cfg({ format })} />
+      <label className="small" style={{ marginTop: 8, display: "block" }}>
+        <input type="checkbox" style={{ width: "auto" }} checked={!!c.autostart} onChange={(e) => cfg({ autostart: e.target.checked })} /> เริ่มรันเองเมื่อมีของเข้า
+      </label>
+      <div className="muted small">{c.autostart
+        ? "มีของเข้ามาตอนโรงงานนี้ไม่ได้รัน Server เริ่มรอบใหม่ให้เอง (ใช้ผังที่บันทึกล่าสุด) ภายในไม่กี่วินาที"
+        : "มีของเข้ามาตอนโรงงานนี้ไม่ได้รัน ของรออยู่ที่นี่ ตอนกดรันเลือกได้ว่าจะเอาของที่รออยู่"}</div>
+      {!TEAM && <div className="row-btns">
+        <span className="small">{n ? `📥 ${n.toLocaleString()} ชิ้นรออยู่` : "ไม่มีของรออยู่"}</span>
+        {n > 0 && actions.clearInbox && <button className="link danger" onClick={() => {
+          if (window.confirm(`ทิ้งของ ${n.toLocaleString()} ชิ้นที่รออยู่ในช่องรับนี้?\nของที่ทิ้งจะไม่เข้ารอบรันไหนอีก`)) actions.clearInbox!(id);
+        }}>ทิ้งของที่รออยู่</button>}
+      </div>}
+      <div className="muted small">ชื่อบนผัง คือชื่อที่โรงงานอื่นเห็นตอนเลือกช่องรับ · ต้องบันทึกผังก่อน โรงงานอื่นถึงจะเห็นช่องรับนี้</div>
+    </div>
+  );
+}
 
 type Props = {
   nodes: AnvilNode[];
@@ -219,6 +293,9 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
           </div></>}</div>
       )}
 
+      {d.gtype === "send" && <SendFields c={c} cfg={cfg} actions={actions} />}
+      {d.gtype === "receive" && <ReceiveFields id={id} c={c} cfg={cfg} actions={actions} />}
+
       <button className="danger" onClick={onDelete}>ลบเกต</button>
     </div>
   );
@@ -291,6 +368,7 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const p = ex.panel;
+  const main = useMainCount();
   const create = async (doc: PanelDoc, values?: ValuesDoc) => {
     setBusy("กำลังสร้างแผง…"); setErr("");
     try {
@@ -312,7 +390,8 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
   return (
     <div className="field">
       <div className="field-head">
-        <span>🎛 แผงควบคุม{p ? ` (${p.count.toLocaleString()} ปุ่ม)` : ""}</span>
+        <span>🎛 แผงควบคุม{p ? ` (${p.count.toLocaleString()} ปุ่ม${main > 0 ? ` + Main ${main.toLocaleString()}` : ""})`
+          : main > 0 ? ` (มีหมวด Main ${main.toLocaleString()} ปุ่ม)` : ""}</span>
         {p && <a className="link-btn" href={`/api/blobs/${p.controls.sha256}`} download="แผงควบคุม.json" title="ดาวน์โหลดรายการปุ่ม">ดาวน์โหลด</a>}
       </div>
       {p ? (

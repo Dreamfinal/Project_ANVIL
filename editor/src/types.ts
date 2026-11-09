@@ -85,7 +85,7 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
-export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not";
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not" | "send" | "receive";
 export type GateConfig = {
   mode?: "pair" | "all";
   seconds?: number;
@@ -99,6 +99,12 @@ export type GateConfig = {
   daily?: string;
   /** Timer weekdays, 0 = Monday … 6 = Sunday; missing = every day. */
   days?: number[];
+  /** send (phase 7 10C): the other factory (its name) and its inbox (the id of a receive gate there) */
+  factory?: string;
+  inbox?: string;
+  /** receive: what kind of file it takes (none = any), and whether a piece arriving starts a run by itself */
+  format?: string;
+  autostart?: boolean;
 };
 export type GateData = {
   label: string;

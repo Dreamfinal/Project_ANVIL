@@ -115,6 +115,11 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
                  "$setOnInsert": {"run_id": run["_id"], "flow": _flow_name(db, s, run), "gate": gid, "kind": "valve"}},
                 upsert=True, session=s)
 
+    elif t == "send":
+        # phase 7 10C: to the inbox of another factory (into its going run at once, or waiting there)
+        from .factories import arrive
+        arrive(db, s, run, compiled, gid, pkt)
+
     elif t == "delay":
         # count down per piece; the server's timer loop sends it on when the time is up
         db.gate_timers.insert_one({"_id": f"d:{pkt['_id']}", "kind": "delay", "run_id": run["_id"], "gate": gid,
@@ -230,7 +235,10 @@ def valve_open(db: Database, s, flow: str, gid: str, cfg: dict[str, Any]) -> boo
 def set_valve(db: Database, flow: str, gid: str, open_: bool) -> dict[str, Any]:
     db.gate_controls.update_one({"_id": f"{flow}:{gid}"}, {"$set": {"open": open_, "at": q.now()}}, upsert=True)
     released = 0
-    if open_:
+    from .store import for_flow
+    fdb = for_flow(db, flow, create=False)  # the valve's pieces are in that factory's own database (10D)
+    if open_ and fdb is not None:
+        db = fdb
         for doc in list(db.gate_held.find({"kind": "valve", "flow": flow, "gate": gid})):
             def txn(s, doc=doc):
                 cur = db.gate_held.find_one({"_id": doc["_id"]}, session=s)
@@ -296,10 +304,12 @@ def schedule_info(db: Database, flow: str) -> dict[str, Any]:
 
 def fire_clock(db: Database, version_id: str, gid: str) -> str:
     """Start a new run whose first piece is the clock's tick."""
+    from .store import scoped_id
+    db = q.on_version(db, version_id)
     v = q._version(db, version_id)
     compiled = v["compiled"]
     g = compiled["gates"][gid]
-    run_id = q.new_id("run")
+    run_id = scoped_id("run", db)
 
     def txn(s):
         db.runs.insert_one({"_id": run_id, "version_id": version_id, "name": v["name"], "created_at": q.now(),
@@ -316,23 +326,10 @@ def fire_clock(db: Database, version_id: str, gid: str) -> str:
 
 def tick(db: Database) -> dict[str, int]:
     """Called every few seconds by the server: fire due timeouts and due clocks."""
+    from .store import all_factories
     fired = {"timeouts": 0, "clocks": 0}
-    for t in list(db.gate_timers.find({"due_at": {"$lte": q.now()}}).limit(200)):
-        def txn(s, t=t):
-            cur = db.gate_timers.find_one_and_delete({"_id": t["_id"]}, session=s)
-            if not cur:
-                return 0
-            run = db.runs.find_one({"_id": cur["run_id"]}, session=s)
-            if not run or run.get("cancelled"):
-                return 0
-            compiled = q._version(db, run["version_id"], s)["compiled"]
-            pk = _pkts(db, s, [cur["packet"]])
-            if pk:
-                port = "out" if cur.get("kind") == "delay" else "late"
-                q.send(db, s, run, compiled, cur["gate"], port, [_piece(pk[0])])
-            sweep(db, s, run, compiled, [cur["trace"]])
-            return 1
-        fired["timeouts"] += q.in_txn(db, txn)
+    for f in all_factories(db):
+        fired["timeouts"] += _due_timers(f)
     for sch in list(db.flow_schedules.find({"active": True})):
         for gid, due in (sch.get("next") or {}).items():
             if due > q.now():
@@ -350,11 +347,37 @@ def tick(db: Database) -> dict[str, int]:
     return fired
 
 
+def _due_timers(db: Database) -> int:
+    """Due timeouts and delays of one factory."""
+    n = 0
+    for t in list(db.gate_timers.find({"due_at": {"$lte": q.now()}}).limit(200)):
+        def txn(s, t=t):
+            cur = db.gate_timers.find_one_and_delete({"_id": t["_id"]}, session=s)
+            if not cur:
+                return 0
+            run = db.runs.find_one({"_id": cur["run_id"]}, session=s)
+            if not run or run.get("cancelled"):
+                return 0
+            compiled = q._version(db, run["version_id"], s)["compiled"]
+            pk = _pkts(db, s, [cur["packet"]])
+            if pk:
+                port = "out" if cur.get("kind") == "delay" else "late"
+                q.send(db, s, run, compiled, cur["gate"], port, [_piece(pk[0])])
+            sweep(db, s, run, compiled, [cur["trace"]])
+            return 1
+        n += q.in_txn(db, txn)
+    return n
+
+
 # --------------------------------------------------------------------------- views
 
 def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     flow = run.get("name") or ""
+    moved: dict[str, int] = {}
+    if any(g["type"] in ("send", "receive") for g in compiled.get("gates", {}).values()):
+        from .factories import run_counts
+        moved = run_counts(db, run, compiled)
     for gid, g in compiled.get("gates", {}).items():
         t, cfg = g["type"], g["config"]
         info: dict[str, Any] = {"label": g["label"], "type": t, "held": 0, "light": "green", "detail": ""}
@@ -383,6 +406,12 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
             n = db.packets.count_documents({"run_id": run["_id"], "drop_reason": "XOR_LATE",
                                             "route": {"$regex": f">{gid}:"}})
             info.update(detail=f"ทิ้ง {n}" if n else "")
+        elif t == "send":
+            n = moved.get(gid, 0)
+            info.update(held=0, detail=f"ส่งไป {cfg.get('factory')} {n:,} ชิ้น" if n else "")
+        elif t == "receive":
+            n = moved.get(gid, 0)
+            info.update(held=0, detail=f"รับมา {n:,} ชิ้น" if n else "")
         out[gid] = info
     return out
 

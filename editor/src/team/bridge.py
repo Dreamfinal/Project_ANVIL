@@ -34,6 +34,16 @@ def _read_blob(_db, digest: str) -> bytes:
 
 panelstore.read_blob = _read_blob
 
+# the Main group (phase 7 10B): the team web keeps its controls file in the browser and says which one
+MAIN: dict = {"ref": None}
+
+
+def set_main(sha: str) -> None:
+    MAIN["ref"] = {"sha256": sha} if sha else None
+
+
+panelstore.main_ref = lambda _db: MAIN["ref"]
+
 
 class _Agents:
     def __init__(self, lib):
@@ -56,7 +66,7 @@ def compile_json(flow_json: str, agents_json: str) -> str:
     if any(agents_mod.box_agent(n) for n in flow.get("nodes") or []):
         flow = agents_mod.resolve(db, flow)
     r = compile_flow(flow)
-    if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []):
+    if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []) or MAIN["ref"]:
         extra = panelstore.panel_issues(db, flow)
         r["issues"] += extra
         r["ok"] = r["ok"] and not any(i["level"] == "error" for i in extra)

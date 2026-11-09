@@ -19,6 +19,9 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     filter: <path {...p} d="M4 5 H30 L20 16 V25 L14 27 V16 Z" />,
     valve: <><path {...p} d="M4 8 L17 15 L4 22 Z M30 8 L17 15 L30 22 Z" /><path {...p} d="M17 15 V5 M12 5 H22" /></>,
     clock: <><circle {...p} cx="17" cy="15" r="11" /><path {...p} d="M17 8 V15 L23 15" /></>,
+    // a little factory (roof with a chimney) with an arrow leaving it / coming into it
+    send: <><path {...p} d="M3 26 V14 L9 10 V14 L15 10 V26 Z M5 10 V5 H8 V8" /><path {...p} d="M18 18 H31 M26 13 L31 18 L26 23" /></>,
+    receive: <><path {...p} d="M19 26 V14 L25 10 V14 L31 10 V26 Z M21 10 V5 H24 V8" /><path {...p} d="M2 18 H15 M10 13 L15 18 L10 23" /></>,
   };
   return <svg width={size} height={size * 0.88} viewBox="0 0 34 30" aria-hidden="true">{body[kind] ?? body.or}</svg>;
 }
@@ -35,6 +38,8 @@ function summary(d: GateData): string {
     case "and": return c.mode === "all" ? "ครบทุกชิ้น" : "ขาละ 1 ชิ้น";
     case "delay": return `หน่วง ${Math.max(1, Math.round((c.seconds ?? 60) / 60))} นาที`;
     case "not": return "ยังไม่เปิดใช้";
+    case "send": return c.factory ? `→ 🏭 ${c.factory}` : "ยังไม่ได้เลือกโรงงาน";
+    case "receive": return [c.format ? `.${c.format}` : "", c.autostart ? "เริ่มรันเองเมื่อมีของเข้า" : ""].filter(Boolean).join(" · ") || "รอของจากโรงงานอื่น";
     default: return "";
   }
 }
@@ -49,9 +54,13 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   // light: shown while a run is watched; a valve always shows whether it is open
   const light = live ? live.light : isValve ? (valveOpen ? "green" : "red") : null;
+  const waiting = data.gtype === "receive" ? ctx.inboxWaiting?.[id] ?? 0 : 0;
+  const target = data.gtype === "send" ? data.config.factory : undefined;
   return (
     <div className={`gate gate-${data.gtype}${selected ? " selected" : ""}`} style={{ width: GATE_W }}
-      title={info?.hint}>
+      title={target ? `${info?.hint}\nดับเบิลคลิกเพื่อเปิดโรงงาน ${target}` : info?.hint}
+      onDoubleClick={target && ctx.openFactory ? (e) => { e.stopPropagation(); ctx.openFactory!(target); } : undefined}>
+      {waiting > 0 && <span className="inbox-badge" title="ของที่โรงงานอื่นส่งมาตอนโรงงานนี้ไม่ได้รัน · ตอนกดรันเลือกได้ว่าจะเอาไหม">📥 {waiting.toLocaleString()} ชิ้นรออยู่</span>}
       {light && <span className={`lamp ${light}`} title={live?.detail || (light === "green" ? "ทำงาน / เงื่อนไขครบ" : "รอ / เงื่อนไขยังไม่ครบ")} />}
       <div className="gate-head" style={{ height: GATE_HEAD }}>
         <span className="gate-sym"><GateSymbol kind={kind} /></span>

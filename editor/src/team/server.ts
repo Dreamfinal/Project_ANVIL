@@ -72,6 +72,23 @@ async function project(name: string) {
 }
 const stampOf = (p: store.TeamProject) => ({ stamp: p.saved_at, files: {} as Record<string, string> });
 
+// ---------------------------------------------------------------- the Main group of every panel (phase 7 10B)
+
+const MAIN_KEY = "anvil.team.main";
+type MainDoc = { controls: { sha256: string; size: number } | null; count: number; updated_at: string | null };
+export function teamMain(): MainDoc {
+  try { const v = JSON.parse(localStorage.getItem(MAIN_KEY) || "null"); if (v && typeof v === "object") return v as MainDoc; } catch { /* ignore */ }
+  return { controls: null, count: 0, updated_at: null };
+}
+export function setTeamMain(m: MainDoc) { try { localStorage.setItem(MAIN_KEY, JSON.stringify(m)); } catch { /* ignore */ } }
+/** hand the Main group's file to Python before a check or a build */
+async function withMain(py: Awaited<ReturnType<typeof python>>) {
+  const m = teamMain();
+  const sha = m.count ? m.controls?.sha256 ?? "" : "";
+  if (sha) await giveBlobs([sha]);
+  py.set_main(sha);
+}
+
 // ---------------------------------------------------------------- the routes
 
 async function route(method: string, path: string, body: () => Promise<unknown>, raw: () => Promise<Uint8Array>): Promise<Response> {
@@ -88,12 +105,28 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     const ids = new Set(flow.nodes.map((n) => n.executor?.agent?.id).filter(Boolean));
     await giveBlobs([...flow.nodes.flatMap((n) => panelShas(n.executor?.panel)), ...lib.filter((x) => ids.has(x.id)).flatMap((x) => panelShas(x.def.panel))]);
     const py = await python();
+    await withMain(py);
     return json(JSON.parse(py.compile_json(JSON.stringify(flow), JSON.stringify(lib.filter((x) => ids.has(x.id))))));
   }
   if (is("POST", "panels", "build")) {
     const q = (await body()) as { controls?: { sha256?: string }; values?: { sha256?: string } };
     await giveBlobs([q.controls?.sha256, q.values?.sha256].filter(Boolean) as string[]);
-    return json(pyOut((await python()).build_json(JSON.stringify(q))));
+    const py = await python();
+    await withMain(py);
+    return json(pyOut(py.build_json(JSON.stringify(q))));
+  }
+  if (is("GET", "panel-main")) return json(teamMain());
+  if (is("PUT", "panel-main")) {
+    const q = (await body()) as { controls?: { sha256?: string; size?: number } };
+    const sha = String(q.controls?.sha256 ?? "");
+    const data = /^[0-9a-f]{64}$/.test(sha) ? await store.getBlob(sha) : null;
+    if (!data) throw new Fail(422, "ต้องระบุไฟล์รายการปุ่ม (controls.sha256)");
+    let count = 0;
+    try { count = (JSON.parse(new TextDecoder().decode(data)) as { controls: unknown[] }).controls.length; }
+    catch { throw new Fail(422, "ไม่ใช่ไฟล์แผงควบคุม (anvil-panel/1)"); }
+    const m: MainDoc = { controls: { sha256: sha, size: data.length }, count, updated_at: new Date().toISOString() };
+    setTeamMain(m);
+    return json(m);
   }
   if (is("POST", "panels", "health")) {
     const q = (await body()) as { controls?: unknown };

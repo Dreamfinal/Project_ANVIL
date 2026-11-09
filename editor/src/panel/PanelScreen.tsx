@@ -8,8 +8,9 @@ import AnalyzeDialog from "./AnalyzeDialog";
 import ImproveDialog from "./ImproveDialog";
 import PresetBar from "./PresetBar";
 import ControlEditor from "./ControlEditor";
-import { DEFAULT_GROUP, TYPE_LABEL, exampleChoices, exampleOf, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
+import { DEFAULT_GROUP, MAIN_GROUP, TYPE_LABEL, emptyPanel, exampleChoices, exampleOf, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
 import VirtualList, { type VirtualListHandle } from "./VirtualList";
+import { setMainCount } from "./mainCount";
 
 // card rows sit inside a dashed group frame (12 px margin + 10 px padding each side), cards 236 px or wider
 const CARD_MIN = 236, CARD_GAP = 10, FRAME_X = 44, CARD_H = 168, HEAD_H = 40, GAP_H = 14, LINE_H = 18;
@@ -53,6 +54,9 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   const opened = useRef(performance.now());
   const [openMs, setOpenMs] = useState<number | null>(null);
   const [doc, setDoc] = useState<PanelDoc | null>(null);
+  // the Main group (phase 7 10B): the same controls on every Agent, kept once on the server
+  const [mainDoc, setMainDoc] = useState<PanelDoc | null>(null);
+  const [mainRef, setMainRef] = useState<BlobRef | null>(null);
   const [vals, setVals] = useState<ValuesDoc | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [ctrlRef, setCtrlRef] = useState(panel.controls);
@@ -81,9 +85,16 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   // ---- load the two files when the panel opens (never before)
   useEffect(() => {
     let alive = true;
-    Promise.all([load<PanelDoc>(panel.controls), load<ValuesDoc>(panel.values)])
-      .then(([d, v]) => {
+    // a Main group that cannot be read must not keep the box's own panel closed
+    const main = api.panelMain()
+      .then(async (m) => (m.controls && m.count ? { d: await load<PanelDoc>(m.controls), ref: m.controls } : { d: emptyPanel(), ref: null }))
+      .catch(() => ({ d: emptyPanel(), ref: null as BlobRef | null }));
+    Promise.all([load<PanelDoc>(panel.controls), load<ValuesDoc>(panel.values), main])
+      .then(([d, v, m]) => {
         if (alive) {
+          setMainDoc(m.d);
+          setMainCount(m.d.controls.length);
+          setMainRef(m.ref);
           setDoc(d);
           setVals({ schema: "anvil-panel-values/1", values: { ...(v.values ?? {}) }, presets: v.presets ?? [], preset: v.preset ?? null });
         }
@@ -101,7 +112,11 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   }, [doc, openMs]);
 
   const values = vals?.values ?? {};
-  const controls = doc?.controls ?? [];
+  const own = useMemo(() => doc?.controls ?? [], [doc]);
+  const mainIds = useMemo(() => new Set((mainDoc?.controls ?? []).map((c) => c.id)), [mainDoc]);
+  // Main first, then the box's own controls (a box control with a Main control's id is left out, like the server)
+  const controls = useMemo(() => [...(mainDoc?.controls ?? []).map((c) => ({ ...c, group: MAIN_GROUP })),
+    ...own.filter((c) => !mainIds.has(c.id))], [mainDoc, own, mainIds]);
 
   // ---- AGENTS.md ที่ใช้จริง, built by the server a moment after the last change
   // (the whole text only while it is shown: for 20,000 controls it is about 1 MB)
@@ -112,7 +127,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         .catch((e) => setBuildErr((e as Error).message));
     }, showText ? 150 : 60); // without the text the answer is small, so ask sooner
     return () => window.clearTimeout(t);
-  }, [vals, ctrlRef, agentsMd, showText]);
+  }, [vals, ctrlRef, agentsMd, showText, mainRef]);
 
   // ---- values are saved a moment after you stop turning (section 7, method 7)
   useEffect(() => {
@@ -123,11 +138,11 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         setValRef(ref);
         setDirty(false);
         setSaveErr("");
-        saved.current({ controls: ctrlRef, values: ref, count: controls.length, preset: vals.preset });
+        saved.current({ controls: ctrlRef, values: ref, count: own.length, preset: vals.preset });
       } catch (e) { setSaveErr(`บันทึกไม่ได้: ${(e as Error).message}`); }
     }, 700);
     return () => window.clearTimeout(t);
-  }, [vals, dirty, ctrlRef, controls.length]);
+  }, [vals, dirty, ctrlRef, own.length]);
 
   const change = useCallback((id: string, v: unknown) => {
     setVals((cur) => (cur ? { ...cur, values: { ...cur.values, [id]: v } } : cur));
@@ -157,6 +172,17 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       saved.current({ controls: ref, values: vref, count: next.controls.length, preset: (nextVals ?? vals)?.preset ?? null });
     } catch (e) { setSaveErr(`บันทึกปุ่มไม่ได้: ${(e as Error).message}`); }
   };
+  /** the Main group changed: every Agent's panel changes with it */
+  const saveMain = async (next: PanelDoc) => {
+    setMainDoc(next);
+    try {
+      const ref = await api.putJson(next);
+      cache.set(ref.sha256, next);
+      const m = await api.setPanelMain(ref);
+      setMainRef(m.controls);
+      setMainCount(m.count || 0);
+    } catch (e) { setSaveErr(`บันทึกหมวด Main ไม่ได้: ${(e as Error).message}`); }
+  };
   const undoImprove = async () => {
     if (!undo || !window.confirm(`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม) พร้อมค่าที่ตั้งไว้ตอนนั้น?\nสิ่งที่แก้บนแผงหลังจากนั้นจะหายไปด้วย`)) return;
     try {
@@ -168,10 +194,17 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   const byId = useMemo(() => new Map(controls.map((c) => [c.id, c])), [controls]);
   const edit = useCallback((id: string) => setEditing(byId.get(id) ?? null), [byId]);
   // the latest panel, for callbacks that must stay the same function (so cards are not redrawn)
-  const latest = useRef({ doc, vals, saveDoc });
-  latest.current = { doc, vals, saveDoc };
+  const latest = useRef({ doc, vals, saveDoc, mainDoc, saveMain });
+  latest.current = { doc, vals, saveDoc, mainDoc, saveMain };
   const del = useCallback((id: string) => {
-    const { doc: d, vals: v, saveDoc: save } = latest.current;
+    const { doc: d, vals: v, saveDoc: save, mainDoc: m, saveMain: saveM } = latest.current;
+    const mc = m?.controls.find((x) => x.id === id);
+    if (mc && m) {
+      if (!window.confirm(`ลบปุ่ม "${mc.name}" ออกจากหมวด Main?\nทุก Agent ทุกผังจะไม่มีปุ่มนี้แล้ว`)) return;
+      saveM({ ...m, controls: m.controls.filter((x) => x.id !== id) });
+      if (v && id in v.values) { const n = { ...v.values }; delete n[id]; setVals({ ...v, values: n }); setDirty(true); }
+      return;
+    }
     const c = d?.controls.find((x) => x.id === id);
     if (!c || !d || !window.confirm(`ลบปุ่ม "${c.name}"?`)) return;
     const nv = v ? { ...v, values: { ...v.values } } : undefined;
@@ -180,12 +213,26 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   }, []);
   const saveControl = (c: Control) => {
     if (!doc) return;
-    const exists = doc.controls.some((x) => x.id === c.id);
+    const wasMain = mainIds.has(c.id);
+    const toMain = (c.group ?? "").trim() === MAIN_GROUP;
+    if (toMain && !window.confirm(`ปุ่ม "${c.name}" อยู่ในหมวด Main: ทุก Agent ทุกผังจะมีปุ่มนี้เหมือนกัน\nบันทึก?`)) return;
+    if (wasMain && !toMain && !window.confirm(`ย้ายปุ่ม "${c.name}" ออกจากหมวด Main?\nปุ่มนี้จะเหลือแค่กล่องนี้ Agent อื่นจะไม่มีแล้ว`)) return;
     const old = byId.get(c.id);
     const nv = vals ? { ...vals, values: { ...vals.values } } : undefined;
     // a changed type or options may make the old value meaningless: start again from the default
     if (nv && old && (old.type !== c.type || JSON.stringify(old.options) !== JSON.stringify(c.options))) delete nv.values[c.id];
-    saveDoc({ ...doc, controls: exists ? doc.controls.map((x) => (x.id === c.id ? c : x)) : [...doc.controls, c] }, nv);
+    const m = mainDoc ?? emptyPanel();
+    if (toMain) {
+      const mc = { ...c, group: MAIN_GROUP };
+      saveMain({ ...m, controls: wasMain ? m.controls.map((x) => (x.id === c.id ? mc : x)) : [...m.controls, mc] });
+      // a control of this box moved into Main: it leaves the box's own panel
+      if (doc.controls.some((x) => x.id === c.id)) saveDoc({ ...doc, controls: doc.controls.filter((x) => x.id !== c.id) }, nv);
+      else if (nv) { setVals(nv); setDirty(true); }
+    } else {
+      if (wasMain) saveMain({ ...m, controls: m.controls.filter((x) => x.id !== c.id) });
+      const exists = doc.controls.some((x) => x.id === c.id);
+      saveDoc({ ...doc, controls: exists ? doc.controls.map((x) => (x.id === c.id ? c : x)) : [...doc.controls, c] }, nv);
+    }
     setEditing(null);
   };
 
@@ -245,7 +292,8 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       return (
         <div className={`ps-ghead${r.closed ? " closed" : ""}`} onClick={() => toggle(r.group)}>
           <span className="ps-gtoggle">{r.closed ? "▸" : "▾"}</span>
-          <b className="ps-gtitle">{r.group}</b>
+          <b className="ps-gtitle">{r.group === MAIN_GROUP ? "⭐ Main" : r.group}</b>
+          {r.group === MAIN_GROUP && <span className="ps-main-tag" title="ปุ่มในหมวดนี้เป็นชุดเดียวกันทุก Agent ทุกผัง แก้ที่นี่ ทุก Agent เปลี่ยนตาม · ค่าที่ตั้งแยกกันแต่ละกล่อง">ใช้ร่วมกันทุก Agent</span>}
           <span className="small muted">{r.n.toLocaleString()} ปุ่ม{r.changed ? ` · ปรับแล้ว ${r.changed.toLocaleString()}` : ""}</span>
           <span className="grow" />
           {r.changed > 0 && !locked && <button className="link small" onClick={(e) => { e.stopPropagation(); resetGroup(r.group); }}>↺ คืนค่าหมวดนี้</button>}
@@ -296,6 +344,9 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       <div className="ps-main">
         <div className="ps-side">
           <div className="palette-title">หมวด ({groups.size.toLocaleString()})</div>
+          {mainDoc && mainDoc.controls.length === 0 && (
+            <div className="ps-main-empty small muted">⭐ <b>Main</b> ยังไม่มีปุ่ม · ปุ่มในหมวดนี้ทุก Agent ใช้ร่วมกัน · ตอน "+ เพิ่มปุ่ม" ใส่หมวดเป็น Main</div>
+          )}
           {[...groups].map(([g, cs]) => (
             <button key={g} className="ps-grp" title={g} onClick={() => { setCollapsed((s) => { const n = new Set(s); n.delete(g); return n; }); window.setTimeout(() => list.current?.scrollToIndex(headAt.get(g) ?? 0), 0); }}>
               <span className={`ps-dot${changedByGroup.get(g) ? " on" : ""}`} /><span className="ps-grp-name">{g}</span><span className="ps-grp-n">{cs.length.toLocaleString()}</span>
@@ -340,7 +391,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
                   <h3>{selC.name}</h3>
                   <div className="ps-badges">
                     <span className={`badge${isRandom(selC) ? " rnd" : ""}`}>{knownType(selC.type) ? TYPE_LABEL[selC.type] : `ยังไม่รองรับ: ${selC.type}`}</span>
-                    <span className="badge">หมวด {selC.group || DEFAULT_GROUP}</span>
+                    <span className={`badge${mainIds.has(selC.id) ? " main" : ""}`}>หมวด {selC.group || DEFAULT_GROUP}{mainIds.has(selC.id) ? " · ใช้ร่วมทุก Agent" : ""}</span>
                     {changedIds.has(selC.id) && <span className="badge changed">ปรับแล้ว</span>}
                   </div>
                   {selC.help && <p className="small muted ps-help">{selC.help}</p>}
@@ -457,7 +508,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
           }} />
       )}
       {editing && (
-        <ControlEditor initial={editing === "new" ? null : editing} groups={[...new Set(controls.map((c) => c.group || DEFAULT_GROUP))]}
+        <ControlEditor initial={editing === "new" ? null : editing} groups={[...new Set([MAIN_GROUP, ...controls.map((c) => c.group || DEFAULT_GROUP)])]}
           headings={headings} onSave={saveControl} onClose={() => setEditing(null)} />
       )}
     </div>,

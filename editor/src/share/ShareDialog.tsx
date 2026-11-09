@@ -5,7 +5,7 @@ import type { Flow } from "../types";
 import { bundleName, download, makeBundle, type Bundle } from "./bundle";
 import { getBlob, shareState, stateSummary } from "./state";
 
-const mb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+const mb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
 
 /** "📤 ส่งผังให้ทีม…" on the owner's ANVIL (phase 6): the whole flow as one .anvil file for the team web */
 export default function ShareDialog({ project, flow, lib, dirty, persist, onClose, say }: {

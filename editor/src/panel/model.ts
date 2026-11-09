@@ -6,6 +6,8 @@ export const TYPE_LABEL: Record<ControlType, string> = {
 };
 export const TYPES = Object.keys(TYPE_LABEL) as ControlType[];
 export const DEFAULT_GROUP = "ทั่วไป";
+/** phase 7 10B: the group every Agent has, the same controls everywhere (server: panelstore.MAIN_GROUP) */
+export const MAIN_GROUP = "Main";
 export const VALUE_MARK = "{ค่า}";
 
 export const emptyPanel = (): PanelDoc => ({ schema: "anvil-panel/1", controls: [] });

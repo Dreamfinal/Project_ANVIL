@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { projectNameProblem, projectsApi, type FsList, type ProjectCheck, type ProjectsList } from "../api";
+import { api, projectNameProblem, projectsApi, type FactoryLink, type FsList, type ProjectCheck, type ProjectsList } from "../api";
 
 /** หน้าโปรเจกต์, สร้างโปรเจกต์ใหม่, เปิดโฟลเดอร์ (phase 4 "โปรเจกต์ = โฟลเดอร์", demo project-folder.html) */
 
@@ -23,6 +23,9 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   const [busy, setBusy] = useState(false);
   const refresh = () => projectsApi.list().then((l) => { setList(l); setErr(""); }).catch((e) => setErr((e as Error).message));
   useEffect(() => { refresh(); }, []);
+  // phase 7 10C: which factory sends to which (from the saved flows)
+  const [links, setLinks] = useState<FactoryLink[]>([]);
+  useEffect(() => { api.factories().then((r) => setLinks(r.links)).catch(() => {}); }, []);
   const migrate = async () => {
     setBusy(true);
     try {
@@ -70,6 +73,20 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
             </>}
           </div>
         ))}
+        {links.length > 0 && (
+          <div className="proj-links">
+            <div className="muted small" style={{ marginTop: 12 }}>ท่อระหว่างโรงงาน</div>
+            {links.map((l) => (
+              <div key={`${l.from}:${l.gate}`} className={`proj-link small${l.ok ? "" : " bad"}`}>
+                <button className="link" onClick={() => onOpen(l.from)}>🏭 {l.from}</button>
+                <span className="muted"> · {l.label} → </span>
+                <button className="link" onClick={() => onOpen(l.to)}>🏭 {l.to}</button>
+                <span className="muted"> · ช่องรับ {l.inbox_label ?? "?"}</span>
+                {!l.ok && <span className="lv-error"> · หาช่องรับไม่เจอ</span>}
+              </div>
+            ))}
+          </div>
+        )}
         {list && list.projects.length === 0 && list.legacy.length === 0 && (
           <div className="muted small" style={{ marginTop: 12 }}>ยังไม่มีโปรเจกต์ · กด "+ สร้างโปรเจกต์ใหม่" เพื่อเริ่ม</div>
         )}

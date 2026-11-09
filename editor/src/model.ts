@@ -53,7 +53,11 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   clock: { name: "Timer นาฬิกา", hint: "ส่งสัญญาณตามเวลา (ตามเวลา HH:MM หรือทุก N นาที เลือกวันในสัปดาห์ได้) ใช้เริ่มผังหรือสั่งปล่อย Buffer" },
   delay: { name: "Delay หน่วงเวลา", hint: "ของเข้ามาแล้วถือไว้ตามเวลาที่ตั้ง (นับถอยหลัง) ครบเวลาค่อยส่งต่อ" },
   not: { name: "NOT", hint: "ยังทำไม่เสร็จ: ยังหากรณีใช้งานจริงไม่ได้" },
+  send: { name: "ส่งไปโรงงานอื่น", hint: "ต่อท่อเข้า แล้วเลือกโรงงานปลายทางกับช่องรับของโรงงานนั้น ของที่ไหลมาถึงไปรอในช่องรับของโรงงานนั้น (ถ้าโรงงานนั้นรันอยู่ เข้าทำต่อทันที)" },
+  receive: { name: "รับจากโรงงานอื่น", hint: "ช่องรับของโรงงานนี้ โรงงานอื่นส่งของมาที่นี่ได้ ต่อท่อออกไปกล่องแรก · ตั้งให้เริ่มรันเองเมื่อมีของเข้าได้" },
 };
+/** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
+export const FACTORY_GATES = new Set(["send", "receive"]);
 
 export function gateKey(d: GateData) {
   return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
@@ -76,6 +80,8 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
     clock: { gtype: "clock", config: { daily: "06:00" }, inputs: [], outputs: [{ id: "tick", name: "ถึงเวลา" }] },
     delay: { gtype: "delay", config: { seconds: 300 }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
     not: { gtype: "not", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
+    send: { gtype: "send", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [] },
+    receive: { gtype: "receive", config: { autostart: false }, inputs: [], outputs: [{ id: "out", name: "ออก" }] },
   };
   const s = spec[kind] ?? spec.or;
   return {

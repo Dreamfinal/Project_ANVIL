@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Control, ControlOption, ControlType } from "../types";
-import { DEFAULT_GROUP, TYPE_LABEL, TYPES, VALUE_MARK, knownType, newId } from "./model";
+import { DEFAULT_GROUP, MAIN_GROUP, TYPE_LABEL, TYPES, VALUE_MARK, knownType, newId } from "./model";
 
 const optLines = (opts: ControlOption[] | undefined, weights: boolean) =>
   (opts ?? []).map((o) => [o.label, o.text, ...(weights ? [String(o.weight ?? 1)] : [])].join(" | ")).join("\n");
@@ -103,6 +103,9 @@ export default function ControlEditor({ initial, groups, headings, onSave, onClo
             placeholder={type === "switch" ? "เปิด = … · ปิด = …" : "ปรับแล้วงานเปลี่ยนอย่างไร"} /></label>
         </div>
         <datalist id="ctl-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+        {group.trim() === MAIN_GROUP && (
+          <div className="ps-main-note">⭐ ปุ่มในหมวด <b>Main</b> ใช้ร่วมกันทุก Agent ทุกผัง บันทึกแล้วทุก Agent จะมีปุ่มนี้เหมือนกัน (ค่าที่ตั้งยังแยกกันแต่ละกล่อง)</div>
+        )}
 
         <div className="field">
           <label>ข้อความไปอยู่ตรงไหนใน AGENTS.md</label>

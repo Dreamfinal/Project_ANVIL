@@ -27,7 +27,8 @@ import {
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData } from "./types";
 import AgentEditor from "./agents/AgentEditor";
-import AgentShelf from "./agents/AgentShelf";
+import AgentDrawer, { AgentShelfButton } from "./agents/AgentShelf";
+import { useUndo } from "./undo";
 import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgent } from "./api";
 import { changes as shareChanges, makeBundle, type Bundle } from "./share/bundle";
@@ -51,6 +52,17 @@ function readRunId(): string | null {
 }
 function writeRunId(id: string | null) {
   try { if (id) localStorage.setItem(RUN_KEY, id); else localStorage.removeItem(RUN_KEY); } catch { /* ignore */ }
+}
+/** the run each flow was showing when another flow was opened, so its bar comes back with it */
+const RUNS_BY_FLOW = "anvil.run.byFlow";
+function runsByFlow(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(RUNS_BY_FLOW) || "{}") ?? {}; } catch { return {}; }
+}
+const runOf = (flow: string): string | null => runsByFlow()[flow] ?? null;
+function keepRunOf(flow: string, id: string | null) {
+  const m = runsByFlow();
+  if (id) m[flow] = id; else delete m[flow];
+  try { localStorage.setItem(RUNS_BY_FLOW, JSON.stringify(m)); } catch { /* ignore */ }
 }
 
 /** the work on the canvas, kept in this browser between visits: project = the project it belongs to,
@@ -200,6 +212,25 @@ function Editor() {
   const libraryRef = useRef(library);
   libraryRef.current = library;
   const [editAgent, setEditAgent] = useState<string | null>(null);
+  const history = useUndo({ nodes, edges, setNodes, setEdges, resetKey: loadSeq, say });
+  // Ctrl+A on the board selects every box and pipe on it, not the text of the page (owner's wet test, 9 Nov 2026).
+  // In a field it still selects the letters; over the panel screen or a dialog the board is left alone.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "a") return;
+      const t = e.target as HTMLElement | null;
+      if (t && t.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return;
+      if (document.querySelector(".panel-screen, .modal-back, .agent-editor")) return;
+      e.preventDefault();
+      setNodes((ns) => ns.map((n) => (n.hidden || n.selected ? n : { ...n, selected: true })));
+      setEdges((es) => es.map((x) => (x.hidden || x.selected ? x : { ...x, selected: true })));
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [setNodes, setEdges]);
+  // the library slides up from the bottom of the board (owner 9 Nov 2026), open or not is remembered
+  const [drawerOpen, setDrawerOpenState] = useState(() => { try { return localStorage.getItem("anvil.drawer.open") === "1"; } catch { return false; } });
+  const setDrawerOpen = (o: boolean) => { setDrawerOpenState(o); try { localStorage.setItem("anvil.drawer.open", o ? "1" : "0"); } catch { /* ignore */ } };
   type AgentDrag = { agentId: string | null; fromBox: string | null; label: string; x: number; y: number; sx: number; sy: number; moved: boolean; over: string | null };
   const [agentDrag, setAgentDragState] = useState<AgentDrag | null>(null);
   const agentDragRef = useRef<AgentDrag | null>(null);
@@ -208,7 +239,7 @@ function Editor() {
   // the shelf itself never counts as a box
   const boxAt = (x: number, y: number) => {
     for (const el of document.elementsFromPoint(x, y)) {
-      if (el.closest(".palette")) return null;
+      if (el.closest(".palette, .agent-drawer")) return null;
       const id = (el.closest(".react-flow__node") as HTMLElement | null)?.getAttribute("data-id");
       if (id && nodesRef.current.find((n) => n.id === id && n.type === "box")) return id;
     }
@@ -448,6 +479,7 @@ function Editor() {
 
   useEffect(() => {
     if (!runId || TEAM) { setRun(null); return; }
+    setRun((r) => (r && r.run_id === runId ? r : null)); // another run: the old one's bar does not linger
     let alive = true;
     let timer = 0;
     const tick = async () => {
@@ -522,7 +554,10 @@ function Editor() {
       setIssuesOpen(false);
       if (imported) setImported(null); // boxes brought in from the team are marked until the next run
       const note = await workerForRun();
-      say((r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด` : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + note);
+      const fromInbox = r.from_inbox ? ` · เอาของที่รออยู่ ${r.from_inbox.toLocaleString()} ชิ้น` : "";
+      if (r.from_inbox) setInboxWaiting({});
+      say((!settings.series ? "เริ่มรันของที่รออยู่แล้ว" : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
+        : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + fromInbox + note);
       if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
     } catch (e) {
       say(`เริ่มรันไม่ได้: ${(e as Error).message}`);
@@ -566,7 +601,20 @@ function Editor() {
     }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
-  const closeRun = () => { writeRunId(null); setRunId(null); setPulses({}); };
+  const closeRun = () => { if (run) keepRunOf(run.name, null); writeRunId(null); setRunId(null); setPulses({}); };
+  // another flow was opened: the bar of a run of the old one is put away with that flow (the run itself goes on
+  // at the Server) and comes back when that flow is opened again · owner's wet test 9 Nov 2026
+  useEffect(() => {
+    if (run && run.name !== name) {
+      keepRunOf(run.name, run.run_id);
+      writeRunId(null); setRunId(null); setPulses({});
+      const back = runOf(name);
+      if (back) { writeRunId(back); setRunId(back); }
+      return;
+    }
+    if (!runId) { const back = runOf(name); if (back) { writeRunId(back); setRunId(back); } }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadSeq, run?.run_id]);
 
   const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online && w.approved);
   const pendingWorkers = (workers?.workers ?? []).filter((w) => !w.approved);
@@ -605,6 +653,26 @@ function Editor() {
       say(active ? "เปิดใช้งานตามเวลาแล้ว Server จะเริ่มรอบให้เองตามนาฬิกา" : "หยุดทำงานตามเวลาแล้ว");
     } catch (e) { say(`ตั้งเวลาไม่ได้: ${(e as Error).message}`); }
   };
+  // ---------- pipes to other factories (phase 7 10C) ----------
+  const receiveIds = useMemo(() => nodes.filter((n) => n.type === "gate" && n.data.gtype === "receive").map((n) => n.id).join(","), [nodes]);
+  const [inboxWaiting, setInboxWaiting] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (TEAM || !receiveIds) { setInboxWaiting({}); return; }
+    let alive = true;
+    const tick = () => api.inbox(name).then((r) => { if (alive) setInboxWaiting(r.waiting); }).catch(() => {});
+    tick();
+    const t = window.setInterval(tick, 5000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [name, receiveIds, runId, runOpen]);
+  const clearInbox = async (gid: string) => {
+    try {
+      const r = await api.clearInbox(name, gid);
+      setInboxWaiting((w) => ({ ...w, [gid]: 0 }));
+      say(`ทิ้งของที่รออยู่แล้ว ${r.thrown.toLocaleString()} ชิ้น`);
+    } catch (e) { say(`ทิ้งไม่ได้: ${(e as Error).message}`); }
+  };
+  const openFactory = (n: string) => { if (!TEAM && n && n !== name) openProject(n); };
+
   const addGate = (kind: string) => {
     const { parentId, position } = placeFor();
     const g = { ...newGate(kind, position, parentId), selected: true };
@@ -1060,7 +1128,7 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve, startAgentDrag }}>
+    <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -1097,6 +1165,8 @@ function Editor() {
             </span>
           )}
           <div className="sep" />
+          <button onClick={history.undo} disabled={!history.canUndo} title="ย้อน (Ctrl+Z)" aria-label="ย้อน">↶</button>
+          <button onClick={history.redo} disabled={!history.canRedo} title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ">↷</button>
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <div className="sep" />
@@ -1183,7 +1253,7 @@ function Editor() {
           {leftOpen ? (
             <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
               collapsed={false} onToggle={() => setPanels({ left: false })}>
-              <AgentShelf library={library} flowName={name} onGrab={grabFromShelf} onEdit={setEditAgent} />
+              <AgentShelfButton count={library.lib?.length ?? null} open={drawerOpen} onToggle={() => setDrawerOpen(!drawerOpen)} />
             </Palette>
           ) : (
             <button className="side-strip left" onClick={() => setPanels({ left: true })} title="ขยายแถบชิ้นส่วน">
@@ -1237,6 +1307,12 @@ function Editor() {
                 {agentDrag.label}{agentDrag.over ? " · ปล่อยเพื่อแปะ" : agentDrag.fromBox ? " · ปล่อยนอกกล่อง = คืนเข้าคลัง" : " · ปล่อยบนกล่องงาน"}
               </div>
             )}
+            {drawerOpen ? (
+              <AgentDrawer library={library} flowName={name} ducking={!!agentDrag?.moved && !agentDrag.fromBox}
+                onGrab={grabFromShelf} onEdit={setEditAgent} onClose={() => setDrawerOpen(false)} />
+            ) : (
+              <button className="drawer-tab" onClick={() => setDrawerOpen(true)} title="เปิดคลัง Agent จากข้างล่าง">📚 คลัง Agent ▴</button>
+            )}
             {editAgent && <AgentEditor id={editAgent} library={library} lock={panelLock} onClose={() => setEditAgent(null)} />}
           </div>
           {rightOpen ? (
@@ -1255,7 +1331,7 @@ function Editor() {
                     {" · "}<button className="link small" onClick={() => setSideTab("mac")}>ดูในแท็บเครื่อง</button></div>
                 )}
                 <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
-                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule }}
+                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, openFactory }}
                   onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
                   onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
                   onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
@@ -1282,7 +1358,7 @@ function Editor() {
         {runOpen && result && (
           <RunDialog entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
-            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} />
+            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} inboxWaiting={inboxWaiting} />
         )}
 
         <footer className={`issues${issuesOpen ? "" : " min"}`}>

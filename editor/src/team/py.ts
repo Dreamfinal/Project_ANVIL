@@ -19,6 +19,7 @@ type Bridge = {
   packages_json(sources: string): string;
   put_blob(sha: string, data: Uint8Array): void;
   has_blob(sha: string): boolean;
+  set_main(sha: string): void;
 };
 
 let ready: Promise<Bridge> | null = null;

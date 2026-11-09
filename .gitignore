@@ -8,3 +8,4 @@ data/
 .vite/
 *.log
 dist-team/
+*.tsbuildinfo

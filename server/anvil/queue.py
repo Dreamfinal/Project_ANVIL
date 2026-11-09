@@ -25,6 +25,7 @@ from typing import Any, Callable
 from pymongo import ReturnDocument
 from pymongo.database import Database
 
+from . import store
 from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, file_refs
 
 LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "60"))
@@ -62,10 +63,35 @@ def in_txn(db: Database, fn: Callable[[Any], Any]) -> Any:
         return s.with_transaction(lambda sess: fn(sess))
 
 
+# --------------------------------------------------------------------------- which factory (phase 7 10D)
+
+def on_run(db: Database, run_id: str) -> store.FactoryDB:
+    """The database of the factory this run belongs to."""
+    f = store.on(db, "runs", str(run_id or ""))
+    if f is None:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    return f
+
+
+def on_job(db: Database, job_id: str) -> store.FactoryDB:
+    f = store.on(db, "jobs", str(job_id or ""))
+    if f is None:
+        raise QueueError(409, "LEASE_LOST", "ไม่พบงานนี้แล้ว")
+    return f
+
+
+def on_version(db: Database, vid: str) -> store.FactoryDB:
+    f = store.on(db, "flow_versions", str(vid or ""))
+    if f is None:
+        raise QueueError(404, "VERSION_NOT_FOUND", f"ไม่พบผังเวอร์ชัน {vid}")
+    return f
+
+
 # --------------------------------------------------------------------------- publish / runs
 
 def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
     from .agents import resolve
+    db = store.for_flow(db, name)  # the factory's own database (made the first time)
     flow = resolve(db, flow)  # every box gets its Agent as the library has it now
     compiled = compile_flow(flow)
     if not compiled["ok"]:
@@ -85,13 +111,15 @@ def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
         attach_built(db, flow, compiled)
     except PanelError as e:
         raise QueueError(422, "PANEL_BROKEN", str(e)) from None
-    vid = new_id("v")
+    vid = store.scoped_id("v", db)
     db.flow_versions.insert_one({"_id": vid, "name": name, "flow": flow, "compiled": compiled, "created_at": now()})
     return {"version_id": vid, "name": name, "boxes": len(compiled["boxes"]),
             "routes": sum(len(r) for r in compiled["routes"].values()), "entries": compiled["entries"]}
 
 
 def _version(db: Database, vid: str, s=None) -> dict[str, Any]:
+    if not (isinstance(db, store.FactoryDB) and store.ID_RE.match(vid or "") and vid.split("_")[1] == db.key):
+        db = on_version(db, vid)
     v = db.flow_versions.find_one({"_id": vid}, session=s)
     if not v:
         raise QueueError(404, "VERSION_NOT_FOUND", f"ไม่พบผังเวอร์ชัน {vid}")
@@ -170,7 +198,10 @@ def _clean_series(series: Any) -> dict[str, Any] | None:
 
 def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               max_attempts: int | None = None, lease_seconds: int | None = None,
-              series: Any = None, range_: Any = None, workers: Any = None) -> dict[str, Any]:
+              series: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
+              trigger: dict[str, Any] | None = None) -> dict[str, Any]:
+    """inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่")."""
+    db = on_version(db, version_id)
     v = _version(db, version_id)
     compiled = v["compiled"]
     prepared = []
@@ -191,12 +222,14 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     wlist = sorted({str(w) for w in workers})[:500] if isinstance(workers, list) and workers else None
     if ser and ser["conc"] * max(1, len(prepared)) > MAX_SET_PACKETS:
         raise QueueError(422, "TOO_MANY", f"ชุดพร้อมกัน × ของต่อชุด ต้องไม่เกิน {MAX_SET_PACKETS:,} ซอง")
-    run_id = new_id("run")
+    run_id = store.scoped_id("run", db)
     t0 = now()
     run = {"_id": run_id, "version_id": version_id, "name": v["name"], "created_at": t0,
            "max_attempts": max_attempts or MAX_ATTEMPTS, "lease_seconds": lease_seconds or LEASE_SECONDS,
            "inputs": len(prepared),
-           **({"range": rng} if rng else {}), **({"workers": wlist} if wlist else {})}
+           **({"range": rng} if rng else {}), **({"workers": wlist} if wlist else {}),
+           **({"trigger": trigger} if trigger else {})}
+    taken = [0]
     if ser:
         ser["until"] = t0 + timedelta(minutes=ser["targets"]["minutes"]) if ser["targets"].get("minutes") else None
         run.update(series=ser, counters={"results": 0, "tokens": 0},
@@ -204,6 +237,11 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
 
     def txn(s):
         db.runs.insert_one(run, session=s)
+        if inbox:
+            from .factories import take_waiting
+            taken[0] = take_waiting(db, s, run, compiled)
+            if taken[0]:
+                db.runs.update_one({"_id": run_id}, {"$set": {"from_inbox": taken[0]}}, session=s)
         if ser:
             for _ in range(min(ser["conc"], ser["total"] or ser["conc"])):
                 _launch_set(db, s, run_id, compiled)
@@ -216,7 +254,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         return run_id
 
     in_txn(db, txn)
-    return {"run_id": run_id, "inputs": len(prepared), **({"sets": ser["total"]} if ser else {})}
+    return {"run_id": run_id, "inputs": len(prepared), **({"sets": ser["total"]} if ser else {}),
+            **({"from_inbox": taken[0]} if inbox else {})}
 
 
 # --------------------------------------------------------------------------- sets (ชุด) of a run — phase 5 E
@@ -327,6 +366,7 @@ def hold_run(db: Database, s, run_id: str, why: str, how: str) -> dict[str, Any]
 
 def stop_run(db: Database, run_id: str, how: str) -> dict[str, Any]:
     """"หยุดรับงานใหม่" (finish) / "หยุดทันที" (now) from the run bar."""
+    db = on_run(db, run_id)
     if not db.runs.find_one({"_id": run_id}, {"_id": 1}):
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
     return in_txn(db, lambda s: hold_run(db, s, run_id, "คุณสั่งหยุด", "now" if how == "now" else "finish"))
@@ -334,6 +374,8 @@ def stop_run(db: Database, run_id: str, how: str) -> dict[str, Any]:
 
 def resume_run(db: Database, run_id: str) -> dict[str, Any]:
     """"รันต่อจนของที่ค้างหมด": held jobs go back to the queue; no new sets start and the stop targets are off."""
+    db = on_run(db, run_id)
+
     def txn(s):
         run = db.runs.find_one({"_id": run_id}, session=s)
         if not run:
@@ -351,13 +393,14 @@ def resume_run(db: Database, run_id: str) -> dict[str, Any]:
 def tick_series(db: Database) -> int:
     """The time target ("หยุดเมื่อเวลาผ่านไป n นาที"), checked by the server's timer loop."""
     n = 0
-    for run in db.runs.find({"series.until": {"$lte": now()}, "held": {"$ne": True}, "cancelled": {"$ne": True}}, {"_id": 1}).limit(100):
-        def txn(s, rid=run["_id"]):
-            cur = db.runs.find_one({"_id": rid}, session=s)
-            if cur and cur.get("series"):
-                _check_targets(db, s, cur)
-        in_txn(db, txn)
-        n += 1
+    for f in store.all_factories(db):
+        for run in f.runs.find({"series.until": {"$lte": now()}, "held": {"$ne": True}, "cancelled": {"$ne": True}}, {"_id": 1}).limit(100):
+            def txn(s, rid=run["_id"], f=f):
+                cur = f.runs.find_one({"_id": rid}, session=s)
+                if cur and cur.get("series"):
+                    _check_targets(f, s, cur)
+            in_txn(f, txn)
+            n += 1
     return n
 
 
@@ -429,7 +472,7 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
     # a stopped (held) run keeps new work aside, not lost: "รันต่อ" picks it up
     held = bool((db.runs.find_one({"_id": run["_id"]}, {"held": 1}, session=s) or {}).get("held")) if run.get("series") or run.get("held") else False
     db.jobs.insert_one({
-        "_id": new_id("job"), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
+        "_id": store.scoped_id("job", db), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
         "inputs": inputs, "trace": trace, "status": "HELD" if held else "READY", "attempt": 0,
         **({"workers": run["workers"]} if run.get("workers") else {}),
         "max_attempts": run.get("max_attempts", MAX_ATTEMPTS), "lease_seconds": run.get("lease_seconds", LEASE_SECONDS),
@@ -544,17 +587,18 @@ def _give_back_jobs(db: Database, wid: str, event: str) -> int:
     """Jobs a machine holds go back to the queue now (another machine does them), instead of waiting
     for the lease to run out. The machine's own late result is refused (its lease is gone)."""
     n = 0
-    for job in db.jobs.find({"status": "CLAIMED", "lease.worker": wid}, {"_id": 1, "lease": 1}):
-        def txn(s, job=job):
-            cur = db.jobs.find_one({"_id": job["_id"], "status": "CLAIMED", "lease.worker": wid}, session=s)
-            if not cur:
-                return 0
-            db.jobs.update_one({"_id": cur["_id"]}, {
-                "$set": {"status": "READY", "lease": None, "updated_at": now(), "not_before": now()},
-                "$push": {"history": {"$each": [{"at": now(), "worker": wid, "event": event}], "$slice": -20}}}, session=s)
-            _release_counter(db, s, cur)
-            return 1
-        n += in_txn(db, txn)
+    for f in store.all_factories(db):
+        for job in f.jobs.find({"status": "CLAIMED", "lease.worker": wid}, {"_id": 1, "lease": 1}):
+            def txn(s, job=job, f=f):
+                cur = f.jobs.find_one({"_id": job["_id"], "status": "CLAIMED", "lease.worker": wid}, session=s)
+                if not cur:
+                    return 0
+                f.jobs.update_one({"_id": cur["_id"]}, {
+                    "$set": {"status": "READY", "lease": None, "updated_at": now(), "not_before": now()},
+                    "$push": {"history": {"$each": [{"at": now(), "worker": wid, "event": event}], "$slice": -20}}}, session=s)
+                _release_counter(f, s, cur)
+                return 1
+            n += in_txn(f, txn)
     return n
 
 
@@ -609,13 +653,14 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
                                                                 **({"py": py} if py is not None else {})}})
         return None
 
-    def txn(s):
-        t = now()
+    def ready(t):
         # a run may be limited to some machines ("ใช้เครื่องไหน"): jobs without a list go to anyone
-        cands = db.jobs.find({"status": "READY", "not_before": {"$lte": t},
-                              "requires": {"$not": {"$elemMatch": {"$nin": offers}}},
-                              "$or": [{"workers": None}, {"workers": worker["_id"]}]},
-                             session=s).sort("created_at", 1).limit(25)
+        return {"status": "READY", "not_before": {"$lte": t}, "requires": {"$not": {"$elemMatch": {"$nin": offers}}},
+                "$or": [{"workers": None}, {"workers": worker["_id"]}]}
+
+    def txn(s, db):
+        t = now()
+        cands = db.jobs.find(ready(t), session=s).sort("created_at", 1).limit(25)
         for job in cands:
             limit = job.get("concurrency")
             ckey = f"{job['version_id']}:{job['box']}"
@@ -638,7 +683,19 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
             return got
         return None
 
-    job = in_txn(db, txn)
+    # every factory has its own queue (phase 7 10D): the oldest job any factory has waiting goes first
+    t0 = now()
+    heads = []
+    for f in store.all_factories(db):
+        head = f.jobs.find_one(ready(t0), {"created_at": 1}, sort=[("created_at", 1)])
+        if head:
+            heads.append((head["created_at"], f))
+    job = None
+    for _, f in sorted(heads, key=lambda h: h[0]):
+        job = in_txn(f, lambda s, f=f: txn(s, f))
+        if job:
+            db = f
+            break
     # the tags a machine claims with are what it really has now (e.g. codex installed later): show those
     db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now(), "tags": tags,
                                                             **({"py": py} if py is not None else {})}})
@@ -669,6 +726,7 @@ def _owned_filter(job_id: str, worker: dict[str, Any], token: str) -> dict[str, 
 
 
 def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str) -> dict[str, Any]:
+    db = on_job(db, job_id)
     job = db.jobs.find_one({"_id": job_id}, {"lease_seconds": 1})
     secs = (job or {}).get("lease_seconds", LEASE_SECONDS)
     exp = now() + timedelta(seconds=secs)
@@ -764,6 +822,7 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
              metrics: Any = None, sources: Any = None, rolls: Any = None) -> dict[str, Any]:
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
+    db = on_job(db, job_id)
     for items in outputs.values():
         for it in items:
             _check_items(db, it.get("items") or [])
@@ -823,6 +882,7 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
          error: str, retryable: bool = True, kind: str | None = None, log: Any = None,
          metrics: Any = None, sources: Any = None, rolls: Any = None) -> dict[str, Any]:
     kind = kind if kind in FAIL_KINDS else None
+    db = on_job(db, job_id)
     lg = _clean_log(db, log)
     mt = _clean_metrics(metrics)
     src = _clean_log(db, sources)
@@ -865,6 +925,13 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
 
 def reap_expired(db: Database, limit: int = 200) -> int:
     """Put jobs whose lease expired back in the queue (or DEAD after too many attempts)."""
+    n = 0
+    for f in store.all_factories(db):
+        n += _reap(f, limit)
+    return n
+
+
+def _reap(db: Database, limit: int) -> int:
     t = now()
     n = 0
     for job in db.jobs.find({"status": "CLAIMED", "lease.expires_at": {"$lte": t}},
@@ -903,6 +970,7 @@ def _after_terminal(db: Database, s, job: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------- views
 
 def run_status(db: Database, run_id: str) -> dict[str, Any]:
+    db = on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1071,8 +1139,11 @@ def box_stats(db: Database, run_ids: list[str]) -> dict[str, dict[str, Any]]:
 
 def flow_stats(db: Database, name: str) -> dict[str, Any]:
     """box_stats over every run of the flow with this name (all versions): the "สะสมทุกรอบ" view."""
-    run_ids = [r["_id"] for r in db.runs.find({"name": name}, {"_id": 1})]
-    return {"name": name, "runs": len(run_ids), "stats": box_stats(db, run_ids)}
+    f = store.for_flow(db, name, create=False)
+    if f is None:
+        return {"name": name, "runs": 0, "stats": {}}
+    run_ids = [r["_id"] for r in f.runs.find({}, {"_id": 1})]  # its own database: every run is of this factory
+    return {"name": name, "runs": len(run_ids), "stats": box_stats(f, run_ids)}
 
 
 def _public_log(e: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -1108,6 +1179,7 @@ def _waiting_for(db: Database, compiled: dict[str, Any], box_ids: list[str]) -> 
 def run_rolls(db: Database, run_id: str) -> list[dict[str, Any]]:
     """What the random controls of each box's control panel rolled in a run, against what was set:
     e.g. ข่าวคริปโต ติด 12 · ไม่ติด 38 (ตั้งไว้ 30%). Counted once per job (its last try)."""
+    db = on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1145,6 +1217,7 @@ def _shares(weights: dict[str, float]) -> dict[str, float]:
 
 def job_logs(db: Database, run_id: str, per_box: int = 30) -> list[dict[str, Any]]:
     """log.txt of the jobs in a run (what each script / agent printed), newest first, per box."""
+    db = on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1166,6 +1239,7 @@ def job_logs(db: Database, run_id: str, per_box: int = 30) -> list[dict[str, Any
 
 def read_checks(db: Database, run_id: str) -> list[dict[str, Any]]:
     """Read receipts of every Agent box in a run: jobs that passed, wrong receipts (retried), last reason."""
+    db = on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1187,6 +1261,7 @@ def read_checks(db: Database, run_id: str) -> list[dict[str, Any]]:
 
 
 def cancel_run(db: Database, run_id: str) -> dict[str, Any]:
+    db = on_run(db, run_id)
     run = db.runs.find_one_and_update({"_id": run_id}, {"$set": {"cancelled": True, "cancelled_at": now()}})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1199,16 +1274,20 @@ def cancel_run(db: Database, run_id: str) -> dict[str, Any]:
 
 
 def list_runs(db: Database, limit: int = 20) -> list[dict[str, Any]]:
+    runs = [r for f in store.all_factories(db) for r in f.runs.find().sort("created_at", -1).limit(limit)]
+    runs.sort(key=lambda r: r["created_at"], reverse=True)
     return [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
              "inputs": r.get("inputs", 0), "cancelled": bool(r.get("cancelled"))}
-            for r in db.runs.find().sort("created_at", -1).limit(limit)]
+            for r in runs[:limit]]
 
 
 def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]:
     t = now()
     out = []
-    busy_by = {r["_id"]: r["n"] for r in db.jobs.aggregate([{"$match": {"status": "CLAIMED"}},
-                                                             {"$group": {"_id": "$lease.worker", "n": {"$sum": 1}}}])}
+    busy_by: dict[str, int] = {}
+    for f in store.all_factories(db):
+        for r in f.jobs.aggregate([{"$match": {"status": "CLAIMED"}}, {"$group": {"_id": "$lease.worker", "n": {"$sum": 1}}}]):
+            busy_by[r["_id"]] = busy_by.get(r["_id"], 0) + r["n"]
     for w in db.workers.find({"revoked": {"$ne": True}}).sort("created_at", 1).limit(200):
         seen = w.get("last_seen")
         out.append({"worker_id": w["_id"], "name": w["name"], "tags": w.get("tags", []), "py": w.get("py") or [],
@@ -1223,6 +1302,7 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
 def run_results(db: Database, run_id: str, limit: int = 1000, box: str | None = None) -> list[dict[str, Any]]:
     """What came out of the flow's ends; or, with box, everything that box made in this run, wherever it went
     (owner 9 Nov 2026: the work of every station can be looked at, not only of the last one)."""
+    db = on_run(db, run_id)
     query: dict[str, Any] = {"run_id": run_id, "origin.box": box} if box else {"run_id": run_id, "sink": True}
     pkts = list(db.packets.find(query).sort("created_at", 1).limit(limit))
     # every piece carries the time and tokens of the job that made it, and its score (golden triangle)

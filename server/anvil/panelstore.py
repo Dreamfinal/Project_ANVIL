@@ -10,9 +10,23 @@ from collections import OrderedDict
 from typing import Any
 
 from .compile import AGENTS_MD_LONG
-from .panel import MAX_BYTES, Builder, PanelError, check_panel
+from .panel import MAX_BYTES, SCHEMA, Builder, PanelError, check_panel
 
 BUILT_SCHEMA = "anvil-built/1"
+# phase 7 10B: the "Main" group, one set of controls every Agent has (owner 9 Nov 2026: "เป็นหมวดที่ทุก
+# Agents มีเหมือนกันหมด ใช้ร่วมกันทุกตัว"). Kept once in settings; each box keeps its own values for them.
+MAIN_GROUP = "Main"
+MAIN_SETTING = "panel_main"
+
+
+def main_ref(db) -> dict[str, Any] | None:
+    """The controls file of the Main group, or None when it has none (the team web replaces this)."""
+    try:
+        doc = db["settings"].find_one({"_id": MAIN_SETTING})
+    except Exception:  # noqa: BLE001 - no database: no Main group
+        return None
+    ref = (doc or {}).get("controls")
+    return ref if isinstance(ref, dict) and ref.get("sha256") and (doc or {}).get("count", 1) else None
 _cache: "OrderedDict[str, dict[str, Any]]" = OrderedDict()  # a few recent builds: compile runs on every edit
 _cache_lock = threading.Lock()
 CACHE_SIZE = 16
@@ -47,16 +61,29 @@ def load_json(db, ref: dict[str, Any]) -> Any:
 _checked_cache: "OrderedDict[str, tuple[dict[str, Any], dict[str, Any]]]" = OrderedDict()
 
 
-def _checked(db, ref: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """A controls file, read and checked once (by sha256) and kept for the next builds of that panel."""
+def _sha(ref: dict[str, Any] | None) -> str:
+    return str((ref or {}).get("sha256") or "")
+
+
+def _checked(db, ref: dict[str, Any] | None, main: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A controls file (with the Main group's controls first), read and checked once and kept for the next
+    builds of that panel. ref None = a box without its own panel (it still has the Main group)."""
+    key = _sha(main) + "|" + _sha(ref)
     with _cache_lock:
-        if ref["sha256"] in _checked_cache:
-            _checked_cache.move_to_end(ref["sha256"])
-            return _checked_cache[ref["sha256"]]
-    doc = load_json(db, ref)
+        if key in _checked_cache:
+            _checked_cache.move_to_end(key)
+            return _checked_cache[key]
+    doc = load_json(db, ref) if _sha(ref) else {"schema": SCHEMA, "controls": []}
+    if _sha(main):
+        mdoc = load_json(db, main)
+        mine = [c for c in (mdoc.get("controls") or []) if isinstance(c, dict)] if isinstance(mdoc, dict) else []
+        ids = {c.get("id") for c in mine}
+        own = [c for c in doc.get("controls") or [] if not (isinstance(c, dict) and c.get("id") in ids)] \
+            if isinstance(doc, dict) and isinstance(doc.get("controls"), list) else doc.get("controls")
+        doc = {**doc, "controls": [{**c, "group": MAIN_GROUP} for c in mine] + (own if isinstance(own, list) else [])}
     item = (doc, check_panel(doc))
     with _cache_lock:
-        _checked_cache[ref["sha256"]] = item
+        _checked_cache[key] = item
         while len(_checked_cache) > 4:
             _checked_cache.popitem(last=False)
     return item
@@ -65,14 +92,14 @@ def _checked(db, ref: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
 _builders: "OrderedDict[str, Builder]" = OrderedDict()
 
 
-def _builder(db, agents_md: str, ref: dict[str, Any]) -> Builder:
+def _builder(db, agents_md: str, ref: dict[str, Any] | None, main: dict[str, Any] | None = None) -> Builder:
     """One Builder per original + controls file, kept: turning a knob only redoes that control's text."""
-    key = hashlib.sha256(agents_md.encode("utf-8")).hexdigest() + "|" + ref["sha256"]
+    key = hashlib.sha256(agents_md.encode("utf-8")).hexdigest() + "|" + _sha(ref) + "|" + _sha(main)
     with _cache_lock:
         if key in _builders:
             _builders.move_to_end(key)
             return _builders[key]
-    controls, checked = _checked(db, ref)
+    controls, checked = _checked(db, ref, main)
     b = Builder(agents_md, controls, checked)
     with _cache_lock:
         b = _builders.setdefault(key, b)
@@ -81,20 +108,24 @@ def _builder(db, agents_md: str, ref: dict[str, Any]) -> Builder:
     return b
 
 
-def build_box(db, agents_md: str, panel: dict[str, Any], values_doc: dict[str, Any] | None = None,
+def build_box(db, agents_md: str, panel: dict[str, Any] | None, values_doc: dict[str, Any] | None = None,
               summary: bool = False) -> dict[str, Any]:
     """Build for a box. values_doc (not saved yet, from the editor) overrides the saved values blob.
-    summary = problems and sizes only, no text (panel.build summary)."""
+    summary = problems and sizes only, no text (panel.build summary). panel None = a box without its own
+    panel: only the Main group's controls, at their starting values."""
+    panel = panel or {}
+    main = main_ref(db)
     key_values = hashlib.sha256(json.dumps(values_doc, sort_keys=True, ensure_ascii=False).encode()).hexdigest() \
-        if values_doc is not None else panel["values"]["sha256"]
-    key = "|".join([hashlib.sha256(agents_md.encode("utf-8")).hexdigest(), panel["controls"]["sha256"], key_values,
-                    "s" if summary else "t"])
+        if values_doc is not None else _sha(panel.get("values"))
+    key = "|".join([hashlib.sha256(agents_md.encode("utf-8")).hexdigest(), _sha(panel.get("controls")), key_values,
+                    _sha(main), "s" if summary else "t"])
     with _cache_lock:
         if key in _cache:
             _cache.move_to_end(key)
             return _cache[key]
-    values = values_doc if values_doc is not None else load_json(db, panel["values"])
-    result = _builder(db, agents_md, panel["controls"]).build(values, summary=summary)
+    values = values_doc if values_doc is not None else (
+        load_json(db, panel["values"]) if _sha(panel.get("values")) else {"schema": "anvil-panel-values/1", "values": {}})
+    result = _builder(db, agents_md, panel.get("controls"), main).build(values, summary=summary)
     with _cache_lock:
         _cache[key] = result
         while len(_cache) > CACHE_SIZE:
@@ -102,11 +133,16 @@ def build_box(db, agents_md: str, panel: dict[str, Any], values_doc: dict[str, A
     return result
 
 
-def _panel_boxes(flow: dict[str, Any]):
+def _panel_boxes(flow: dict[str, Any], with_main: bool = False):
+    """Agent boxes with a control panel; with_main: every Agent box (they all have the Main group)."""
     for n in flow.get("nodes") or []:
         ex = n.get("executor") or {}
-        if n.get("kind") == "box" and ex.get("type") in ("agent", "agent-python") and isinstance(ex.get("panel"), dict):
+        if n.get("kind") == "box" and ex.get("type") in ("agent", "agent-python") and (with_main or isinstance(ex.get("panel"), dict)):
             yield n, ex
+
+
+def _box_panel(ex: dict[str, Any]) -> dict[str, Any] | None:
+    return ex["panel"] if isinstance(ex.get("panel"), dict) else None
 
 
 def _issues_for(label: str, nid: str, b: dict[str, Any]) -> list[dict[str, Any]]:
@@ -127,10 +163,10 @@ def _issues_for(label: str, nid: str, b: dict[str, Any]) -> list[dict[str, Any]]
 def panel_issues(db, flow: dict[str, Any]) -> list[dict[str, Any]]:
     """Problems of every panel in a flow, for the flow check (needs the stored panel files)."""
     out = []
-    for n, ex in _panel_boxes(flow):
+    for n, ex in _panel_boxes(flow, main_ref(db) is not None):
         label = n.get("label") or n.get("id")
         try:
-            out += _issues_for(label, n.get("id"), build_box(db, ex.get("agents_md") or "", ex["panel"]))
+            out += _issues_for(label, n.get("id"), build_box(db, ex.get("agents_md") or "", _box_panel(ex)))
         except (PanelError, KeyError, TypeError) as e:
             out.append({"level": "error", "code": "PANEL_BROKEN", "message": f"แผงควบคุมของกล่อง {label} ใช้ไม่ได้: {e}",
                         "node": n.get("id"), "edge": None})
@@ -140,10 +176,12 @@ def panel_issues(db, flow: dict[str, Any]) -> list[dict[str, Any]]:
 def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any]) -> None:
     """At publish: build every panel box once, store the result by sha256 (workers fetch and cache it),
     and point the box's executor at it. Raises PanelError when a panel cannot be used."""
-    for n, ex in _panel_boxes(flow):
+    for n, ex in _panel_boxes(flow, main_ref(db) is not None):
         label = n.get("label") or n.get("id")
+        if n["id"] not in compiled.get("boxes", {}):
+            continue
         try:
-            b = build_box(db, ex.get("agents_md") or "", ex["panel"])
+            b = build_box(db, ex.get("agents_md") or "", _box_panel(ex))
         except (KeyError, TypeError) as e:
             raise PanelError(f"กล่อง {label}: แผงควบคุมใช้ไม่ได้ ({e})") from None
         except PanelError as e:
@@ -153,7 +191,7 @@ def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any]) -> None:
         ref = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
         box = compiled["boxes"][n["id"]]
         box["executor"] = {**box["executor"], "built": ref}
-        box["files"]["AGENTS.md (ใช้จริง)"] = ref["sha256"]
+        box.setdefault("files", {})["AGENTS.md (ใช้จริง)"] = ref["sha256"]
         box["panel"] = {"count": b["count"], "usable": b["usable"], "problems": len(b["problems"]),
                         "random": len(b["slots"]), "chars": b["chars"]}
         compiled["issues"] += _issues_for(label, n["id"], b)

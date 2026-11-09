@@ -388,8 +388,13 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             else:
                 issues.add("info", "NOT_UNFINISHED", f"เกต NOT ({g['label']}) วางไว้ลองไอเดียได้ แต่ยังใช้งานจริงไม่ได้", node=gid)
             continue
-        if g["type"] != "clock" and not connected:
+        if g["type"] not in ("clock", "receive") and not connected:
             issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
+        if g["type"] == "receive" and f"{gid}:out" not in routes:
+            issues.add("warning", "GATE_UNUSED", f"ช่องรับ {g['label']} ยังไม่ได้ต่อท่อออกไปกล่องไหน ของที่รับมาจะเป็นผลลัพธ์ทันที", node=gid)
+        if g["type"] == "send" and str(g["config"].get("factory") or "").strip() == str(flow.get("name") or "").strip() \
+                and flow.get("name"):
+            issues.add("error", "SEND_TO_SELF", f"{g['label']} ส่งกลับเข้าโรงงานตัวเอง ใช้ท่อธรรมดาต่อแทน", node=gid)
         if g["type"] == "timeout" and len(connected) < 2:
             issues.add("warning", "GATE_TIMEOUT_HALF", f"เกตจับเวลา {g['label']} ต้องต่อทั้งขา 'เริ่มนับ' และ 'มาแล้ว'", node=gid)
 
@@ -582,6 +587,10 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     "clock": ([], ["tick"]),
     "delay": (["in"], ["out"]),
     "not": (["in"], ["out"]),  # placeholder: can be drawn, cannot run while connected
+    # phase 7 10C, pipes to other factories (owner 9 Nov 2026: "ควรมีท่อที่ต่อ input output ไปโรงงานอื่นได้ด้วยนะ"):
+    # send = what flows in goes to the inbox of another factory · receive = that inbox, a start of this flow
+    "send": (["in"], []),
+    "receive": ([], ["out"]),
 }
 FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists"}
 
@@ -622,6 +631,17 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
                 return "วันที่ทำงานต้องเป็นเลข 0 (จันทร์) ถึง 6 (อาทิตย์)"
             if not days:
                 return "ต้องเลือกวันที่ทำงานอย่างน้อย 1 วัน (หรือไม่ระบุเลย = ทุกวัน)"
+    if gtype == "send":
+        if not (isinstance(cfg.get("factory"), str) and cfg["factory"].strip()):
+            return "ยังไม่ได้เลือกโรงงานปลายทาง"
+        if not (isinstance(cfg.get("inbox"), str) and cfg["inbox"].strip()):
+            return "ยังไม่ได้เลือกช่องรับของโรงงานปลายทาง"
+    if gtype == "receive":
+        if not isinstance(cfg.get("autostart", False), bool):
+            return "เริ่มรันเองต้องเป็นเปิดหรือปิด"
+        f = cfg.get("format")
+        if f not in (None, "") and not (isinstance(f, str) and FORMAT_RE.match(f)):
+            return "รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg"
     return None
 
 

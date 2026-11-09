@@ -243,7 +243,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
                     const can = useAsExample && EXAMPLE_FILE.test(it.name) && (canTakeExamples?.(box) ?? true);
                     return (
                       <div key={it.sha256}>
-                        <a href={`/api/blobs/${it.sha256}`} download={it.name}>{it.name} ({Math.ceil(it.size / 1024)} KB)</a>
+                        <a href={`/api/blobs/${it.sha256}`} download={it.name}>{it.name} ({sizeText(it.size)})</a>
                         {can && !used[key] && (
                           <button className="link use-example small" onClick={() => asExample(key, box, it)}
                             title="คัดลอกไฟล์นี้เป็นไฟล์ตัวอย่างของกล่องที่ทำผลนี้ (ในผังที่เปิดอยู่)">ใช้ผลนี้เป็นตัวอย่าง</button>

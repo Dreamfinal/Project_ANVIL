@@ -37,27 +37,15 @@ def ensure_replica_set(client: MongoClient, uri: str) -> None:
 
 
 def ensure_indexes(db: Database) -> None:
-    db.jobs.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
-    db.jobs.create_index([("status", ASCENDING), ("lease.expires_at", ASCENDING)])
-    db.jobs.create_index([("run_id", ASCENDING), ("box", ASCENDING), ("status", ASCENDING)])
-    db.packets.create_index([("run_id", ASCENDING), ("sink", ASCENDING)])
-    db.packets.create_index([("run_id", ASCENDING), ("dropped", ASCENDING)])
-    db.join_buffers.create_index([("run_id", ASCENDING)])
+    """The central database. Runs, jobs, packets … live in each factory's own database (store.py, phase 7 10D)."""
     db.workers.create_index([("key_hash", ASCENDING)], unique=True)
-    db.flow_versions.create_index([("name", ASCENDING), ("created_at", ASCENDING)])
-    db.packets.create_index([("run_id", ASCENDING), ("drop_reason", ASCENDING)])
-    db.gate_held.create_index([("run_id", ASCENDING), ("kind", ASCENDING), ("trace", ASCENDING)])
-    db.gate_held.create_index([("gate", ASCENDING), ("traces", ASCENDING)])
-    db.gate_held.create_index([("runs", ASCENDING)])
-    db.gate_held.create_index([("kind", ASCENDING), ("flow", ASCENDING), ("gate", ASCENDING)])
-    db.gate_timers.create_index([("due_at", ASCENDING)])
-    db.gate_timers.create_index([("run_id", ASCENDING), ("gate", ASCENDING), ("trace", ASCENDING)])
     db.flow_schedules.create_index([("active", ASCENDING)])
-    db.jobs.create_index([("run_id", ASCENDING), ("trace", ASCENDING), ("status", ASCENDING)])
-    db.jobs.create_index([("run_id", ASCENDING), ("status", ASCENDING), ("finished_at", ASCENDING)])  # live picture
-    db.jobs.create_index([("status", ASCENDING), ("lease.worker", ASCENDING)])
-    db.runs.create_index([("series.until", ASCENDING)], sparse=True)
     db.run_presets.create_index([("flow", ASCENDING)])
+    db.factory_dbs.create_index([("name", ASCENDING)], unique=True)
+    # pipes to other factories (phase 7 10C); made here so the collection exists before a transaction writes it
+    db.factory_inbox.create_index([("status", ASCENDING), ("flow", ASCENDING), ("inbox", ASCENDING), ("at", ASCENDING)])
+    db.factory_inbox.create_index([("from.run", ASCENDING), ("from.gate", ASCENDING)])
+    db.factory_inbox.create_index([("run_id", ASCENDING), ("inbox", ASCENDING)])
 
 
 def connect(uri: str | None = None, db_name: str | None = None) -> Database:
@@ -73,4 +61,6 @@ def connect(uri: str | None = None, db_name: str | None = None) -> Database:
     client = MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=5000)
     db = client[db_name or DB_NAME]
     ensure_indexes(db)
+    from .store import migrate
+    migrate(db)  # once, from before every factory had its own database (phase 7 10D)
     return db

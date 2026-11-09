@@ -2,7 +2,8 @@ import { TEAM } from "./team/mode";
 import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, PanelBuild, PanelDoc, ValuesDoc } from "./types";
 
 /** an Agent in the library: total = units; every box using it takes one; def = all its work settings */
-export type LibAgent = { id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null };
+export type PanelMain = { controls: BlobRef | null; count: number; updated_at: string | null };
+export type LibAgent ={ id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null };
 
 /** the kinds of example file an agent box takes (same list as the server's compile.EXAMPLE_EXT) */
 export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
@@ -37,10 +38,16 @@ export type SeriesView = { conc: number; rounds: number | null; total: number | 
   targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now"; results: number; tokens: number; minutes: number };
 /** what the run dialog sends besides the inputs */
 export type RunSettings = {
-  series: { conc: number; rounds: number; forever: boolean; targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now" };
+  /** missing: one plain run (only what waits in the inboxes, phase 7 10C) */
+  series?: { conc: number; rounds: number; forever: boolean; targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now" };
   range?: { from: string; to: string };
   workers?: string[];
+  /** "เอาของที่รออยู่": take what other factories sent while this one was not running */
+  inbox?: boolean;
 };
+/** phase 7 10C: a factory and the inboxes (receive gates) other factories can send to */
+export type FactoryInfo = { name: string; inboxes: { id: string; label: string; format: string | null; autostart: boolean }[] };
+export type FactoryLink = { from: string; gate: string; label: string; to: string; inbox: string; inbox_label: string | null; ok: boolean };
 /** a saved run setting ("แบบการรัน") of a flow */
 export type RunPreset = { id: string; name: string; settings: SavedRun };
 export type SavedRun = { perSet: number; conc: number; rounds: number; forever: boolean;
@@ -187,7 +194,7 @@ export const api = {
   compile: (flow: Flow) => call<CompileResult>("POST", "/api/compile", flow),
   publish: (name: string, flow: Flow) => call<{ version_id: string }>("POST", `/api/flows/${encodeURIComponent(name)}/publish`, flow),
   startRun: (version_id: string, inputs: RunInput[], settings?: RunSettings) =>
-    call<{ run_id: string; inputs: number; sets?: number | null }>("POST", "/api/runs", { version_id, inputs, ...settings }),
+    call<{ run_id: string; inputs: number; sets?: number | null; from_inbox?: number }>("POST", "/api/runs", { version_id, inputs, ...settings }),
   stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),
   resumeRun: (id: string) => call<{ resumed_jobs: number }>("POST", `/api/runs/${id}/resume`),
   runPresets: (flow: string) => call<RunPreset[]>("GET", `/api/flows/${encodeURIComponent(flow)}/run-presets`),
@@ -220,6 +227,10 @@ export const api = {
   setValve: (flow: string, gate: string, open: boolean) =>
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
   flowStats: (flow: string) => call<{ name: string; runs: number; stats: Record<string, BoxStats> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats`),
+  factories: () => call<{ factories: FactoryInfo[]; links: FactoryLink[] }>("GET", "/api/factories"),
+  inbox: (flow: string) => call<{ waiting: Record<string, number> }>("GET", `/api/flows/${encodeURIComponent(flow)}/inbox`),
+  clearInbox: (flow: string, inbox?: string) =>
+    call<{ thrown: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/clear`, { inbox }),
   schedule: (flow: string) => call<{ active: boolean; next: Record<string, string> }>("GET", `/api/flows/${encodeURIComponent(flow)}/schedule`),
   setSchedule: (flow: string, active: boolean, doc?: Flow) =>
     call<{ active: boolean; next: Record<string, string> }>("POST", `/api/flows/${encodeURIComponent(flow)}/schedule`, { active, flow: doc }),
@@ -255,6 +266,9 @@ export const api = {
   /** "AGENTS.md ที่ใช้จริง" built on the server from the original + the panel (values not saved yet allowed) */
   panelBuild: (agents_md: string, controls: BlobRef, values_doc: ValuesDoc, with_text = true) =>
     call<PanelBuild>("POST", "/api/panels/build", { agents_md, controls, values_doc, with_text }),
+  /** the Main group (phase 7 10B): one controls file every Agent's panel has */
+  panelMain: () => call<PanelMain>("GET", "/api/panel-main"),
+  setPanelMain: (controls: BlobRef) => call<PanelMain>("PUT", "/api/panel-main", { controls }),
   /** "ให้ AI วิเคราะห์": the Agent's AGENTS.md cut into parts, one AI job each */
   panelAnalyze: (box: { label: string; executor: Executor; requires: string[] }, level: string, existing: { id: string; name: string; type: string }[],
                  model: string, effort: string) =>
