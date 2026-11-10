@@ -93,13 +93,15 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const [error, setError] = useState<string | null>(null);
   // where the pieces come from: box/range = what waits in front of the first box and/or new ones; else both ticks
   const [src, setSrc] = useState<"stock" | "new" | "both" | null>(null);
-  const [useNew, setUseNew] = useState(true);
-  const [useStock, setUseStock] = useState(false);
+  // a flow that starts only at an inbox (no start box to put new pieces in): what waits there is the work
+  const [useNew, setUseNew] = useState(entries.length > 0);
+  const [useStock, setUseStock] = useState(entries.length === 0);
   const [onward, setOnward] = useState<"wait" | "go">("wait");
   const [facs, setFacs] = useState<ProjectRow[] | null>(null);
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [others, setOthers] = useState<Record<string, Record<string, StockBox>>>({});
-  const [moreOpen, setMoreOpen] = useState(false);
+  // the parts that fold (เครื่องที่รัน · จำนวนชุดและเป้าหยุด): folded, their head says what is set
+  const [openSec, setOpenSec] = useState<Record<string, boolean>>({});
   // 🤖 the AI model / effort of this run (owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่ม
   // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
   const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
@@ -252,213 +254,170 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     <label className={`rd-opt${srcNow === v ? " on" : ""}`}><input type="radio" checked={srcNow === v} onChange={() => { setSrc(v); setError(null); }} />
       <span>{title}{sub && <div className="hint">{sub}</div>}</span></label>
   );
+  const fold = (k: string) => ({ open: !!openSec[k], onToggle: () => setOpenSec((o) => ({ ...o, [k]: !o[k] })) });
+
+  // the one-line "what is set" shown on a folded section's head
+  const online = used.filter((w) => w.online).length;
+  const machineSide = team
+    ? (team.worker ? `${team.worker.name} · ${team.worker.online ? "● ออนไลน์" : "○ ปิดอยู่"}` : "ยังไม่ได้ติดตั้งเครื่องรับงาน")
+    : `${machines.length === 0 ? "ยังไม่มีเครื่อง" : `ใช้ ${fmt(online)} เครื่อง`}${boxesPicked ? ` · เลือกเครื่องให้ ${fmt(boxesPicked)} กล่อง` : ""}`;
+  const amountSide = newOn
+    ? `${s.forever ? "วนไปเรื่อยๆ" : `${fmt(s.conc)} ชุดพร้อมกัน × ${fmt(s.rounds)} รอบ`} · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "หยุดเมื่อครบ"}`
+    : "ใช้กับของใหม่เท่านั้น (ของที่คาเข้าครั้งเดียว)";
 
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal run-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>รันผังนี้</h3>
-        <div className="rd-preset">
-          <span className="small muted">แบบการรันที่บันทึกไว้</span>
-          <select value={presetId} onChange={(e) => usePreset(e.target.value)}>
-            <option value="">— ตั้งเอง —</option>
-            {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          {presetId && <button className="link small danger-link" onClick={() => { onDeletePreset(presetId); setPresetId(""); }}>ลบแบบนี้</button>}
-          {naming == null
-            ? <button className="link small" onClick={() => setNaming("")}>บันทึกแบบนี้</button>
-            : <span className="rd-name"><input autoFocus placeholder="ชื่อแบบการรัน" value={naming} onChange={(e) => setNaming(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && naming.trim()) { onSavePreset(naming.trim(), saved()); setNaming(null); } if (e.key === "Escape") setNaming(null); }} />
-                <button className="small" disabled={!naming.trim()} onClick={() => { onSavePreset(naming.trim(), saved()); setNaming(null); }}>บันทึก</button></span>}
-        </div>
-
-        <div className="rd-sec">
-          <div className="rd-head"><span className="rd-num">1</span><b>รันอะไร</b></div>
-          <div className="rd-scopes">
-            {SCOPES.map((x) => (
-              <button key={x.k} className={`rd-scope${scope === x.k ? " on" : ""}`} onClick={() => setScope(x.k)}
-                disabled={(x.k === "multi" || x.k === "all") && (facs?.length ?? 0) < 2}
-                title={(x.k === "multi" || x.k === "all") && (facs?.length ?? 0) < 2 ? "มีโรงงานเดียว" : x.hint}>
-                <span className="rd-scope-ic">{x.ic}</span>{x.t}</button>
-            ))}
+        <header className="rd-top">
+          <h3>▶ รัน <span className="rd-flow">{flowName}</span></h3>
+          <div className="rd-preset">
+            <select value={presetId} onChange={(e) => usePreset(e.target.value)} title="แบบการรันที่บันทึกไว้">
+              <option value="">แบบการรัน: ตั้งเอง</option>
+              {presets.map((p) => <option key={p.id} value={p.id}>แบบการรัน: {p.name}</option>)}
+            </select>
+            {presetId && <button className="link small danger-link" onClick={() => { onDeletePreset(presetId); setPresetId(""); }}>ลบ</button>}
+            {naming == null
+              ? <button className="link small" onClick={() => setNaming("")}>บันทึกแบบนี้</button>
+              : <span className="rd-name"><input autoFocus placeholder="ชื่อแบบการรัน" value={naming} onChange={(e) => setNaming(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && naming.trim()) { onSavePreset(naming.trim(), saved()); setNaming(null); } if (e.key === "Escape") setNaming(null); }} />
+                  <button className="small" disabled={!naming.trim()} onClick={() => { onSavePreset(naming.trim(), saved()); setNaming(null); }}>บันทึก</button></span>}
           </div>
-          <div className="hint">{SCOPES.find((x) => x.k === scope)!.hint}</div>
-          {single && <>
-            <div className="rd-strip pick">{order.map((n, i) => {
-              const r = stock[n.id]?.ready ?? 0;
-              return (
-                <button key={n.id} className={`${i >= fi && i <= ti ? "in" : ""}${n.id === from || n.id === to ? " end" : ""}`} onClick={() => pickBox(n.id)}
-                  title={r ? `มีของรอให้กล่องนี้ทำ ${r} ชิ้น` : undefined}>
-                  {n.type === "box" ? n.data.label : n.id}{r > 0 && <span className="rd-ready">▶ {fmt(r)}</span>}
-                </button>
-              );
-            })}</div>
-            {scope === "range" && <div className="hint">ตั้งแต่ <b>{from ? label(from) : "-"}</b> ถึง <b>{to ? label(to) : "-"}</b> · กล่องนอกช่วงไม่รัน · ของที่ออกจากกล่องสุดท้ายคาไว้ที่กล่องนั้น</div>}
-          </>}
-          {scope === "fac" && sendsOf(flowName).length > 0 && (
-            <div className="rd-line col">
-              <span className="small"><b>ของที่ส่งออกไป {sendsOf(flowName).join(", ")}</b></span>
-              <label className="small"><input type="radio" checked={onward === "wait"} onChange={() => setOnward("wait")} /> ส่งไปรอที่โรงงานนั้น <span className="muted">(ไม่รันต่อ)</span></label>
-              <label className="small"><input type="radio" checked={onward === "go"} onChange={() => setOnward("go")} /> รันต่อที่โรงงานนั้นด้วย ตามท่อจนสุด <span className="muted">({chain.join(" → ")})</span></label>
-            </div>
-          )}
-          {scope === "multi" && (
-            <div className="rd-facs">{(facs ?? []).map((f) => {
-              const on = chosen.includes(f.name);
-              const n = waiting(f.name === flowName ? stock : others[f.name]);
-              return (
-                <label key={f.name} className="small">
-                  <input type="checkbox" checked={on} disabled={f.name === flowName}
-                    onChange={(e) => setPicked(() => { const x = new Set(chosen); if (e.target.checked) x.add(f.name); else x.delete(f.name); return x; })} />
-                  {" "}🏭 {f.name}{f.name === flowName && <span className="muted"> (เปิดอยู่)</span>}
-                  {f.sends.length > 0 && <span className="muted"> → {f.sends.join(", ")}</span>}
-                  {on && n > 0 && <span className="rd-ready">📦 {fmt(n)}</span>}
-                </label>
-              );
-            })}</div>
-          )}
-          {scope === "all" && <div className="hint">{chosen.join(" · ")}</div>}
-        </div>
+        </header>
 
-        <div className="rd-sec">
-          <div className="rd-head"><span className="rd-num">2</span><b>ของที่จะทำ</b></div>
-          {single ? <>
-            {opt("stock", <>ทำต่อของที่คาอยู่ก่อน {from ? label(from) : "กล่องนี้"} <b>({fmt(firstReady)} ชิ้น)</b></>,
-              firstReady ? "ของที่กล่องก่อนหน้าทำไว้แล้ว งานที่หยุดไว้ และของที่โรงงานอื่นส่งมา" : "ไม่มีของรออยู่ที่กล่องนี้")}
-            {opt("new", `ใส่ของใหม่เข้า ${from ? label(from) : "กล่องนี้"}`, "พิมพ์ / แนบไฟล์ / ซองทดสอบ")}
-            {opt("both", "ทั้งสองอย่าง", "")}
-          </> : <>
-            <label className={`rd-opt${useNew ? " on" : ""}`}><input type="checkbox" checked={useNew} onChange={(e) => { setUseNew(e.target.checked); setError(null); }} />
-              <span>ใส่ของใหม่ที่กล่องเริ่มของ <b>{flowName}</b><div className="hint">พิมพ์ / แนบไฟล์ / ซองทดสอบ · ทุกชุดได้ของชุดนี้เหมือนกัน</div></span></label>
-            <label className={`rd-opt${useStock ? " on" : ""}`}><input type="checkbox" checked={useStock} onChange={(e) => { setUseStock(e.target.checked); setError(null); }} />
-              <span>ทำต่อของที่คาอยู่{chosen.length > 1 ? "ในทุกโรงงานที่รัน" : "ในโรงงานนี้"} <b>({fmt(stockAll)} ชิ้น)</b>
-                <div className="hint">ของที่หยุดไว้กลางทาง · ของที่กล่องทำเสร็จแล้วยังไม่ได้ส่งต่อ · ของที่โรงงานอื่นส่งมารอใน 📥 (เข้าครั้งเดียว ไม่ซ้ำทุกชุด)</div></span></label>
-          </>}
-          {ports.map((p, i) => {
-            const key = `${p.box}:${p.port}`;
-            const v = valOf(key, i, p.box, p.port);
-            return (
-              <div key={key} className="run-port">
-                <div className="run-port-head"><b>{p.boxLabel}</b> <span className="muted">· พอร์ต {p.portName}</span>
-                  <span className="grow" /><span className="muted small">{packetsOf(v)} ซอง</span></div>
-                <textarea rows={2} placeholder="พิมพ์ข้อความ หนึ่งบรรทัดต่อหนึ่งซอง" value={v.lines} onChange={(e) => set(key, v, { lines: e.target.value })} />
-                <div className="run-port-row">
-                  <label className="file-btn">แนบไฟล์
-                    <input type="file" multiple hidden onChange={(e) => { set(key, v, { files: [...v.files, ...Array.from(e.target.files ?? [])] }); e.target.value = ""; }} />
-                  </label>
-                  {v.files.length > 0 && <span className="small">{v.files.map((f) => f.name).join(", ")} <button className="link" onClick={() => set(key, v, { files: [] })}>ล้าง</button></span>}
-                  <span className="grow" />
-                  <label className="small">ซองทดสอบ
-                    <input type="number" min={0} max={10000} value={v.count} style={{ width: 80, marginLeft: 6 }}
-                      onChange={(e) => set(key, v, { count: num(e.target.value, 0, 10000) })} />
-                  </label>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {aiBoxes > 0 && (
-          <div className="rd-sec">
-            <div className="rd-head"><span className="rd-num">🤖</span><b>AI ที่ใช้รอบนี้</b>
-              <span className="hint">กล่อง AI {fmt(aiBoxes)} กล่อง{team ? ` · ใช้โควตา ${ai.provider === "claude" ? "Claude" : "Codex"} ของคุณ` : ""}</span></div>
-            <div className="rd-line">
-              <label className="small">ค่าย AI{" "}
-                <select value={ai.provider} onChange={(e) => pickAi({ provider: e.target.value, model: "", effort: "" })}>
-                  <option value="">ตามที่ตั้งในแต่ละกล่อง</option>
-                  {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </label>
-              <label className="small">โมเดล{" "}
-                {ai.provider === "claude" ? (
-                  <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
-                    <option value="">ค่าประจำของ Claude Code ในเครื่องที่รัน</option>
-                    {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select>
-                ) : models && models.models.length > 0 ? (
-                  <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
-                    <option value="">ตามที่ตั้งในแต่ละกล่อง{models.default_model ? ` (ค่าประจำ: ${nameOf(models.default_model)})` : ""}</option>
-                    {models.models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === models.default_model ? " · ค่าประจำ" : ""}</option>)}
-                  </select>
-                ) : (
-                  <input style={{ width: 180 }} placeholder="ว่าง = ตามที่ตั้งในกล่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
-                )}
-              </label>
-              <label className="small">ความคิดลึก{" "}
-                <select value={ai.effort} onChange={(e) => pickAi({ effort: e.target.value })}>
-                  {ai.provider === "claude"
-                    ? <option value="">ค่าประจำของ Claude Code</option>
-                    : <option value="">ตามที่ตั้งในแต่ละกล่อง{models?.default_effort ? ` (ค่าประจำ: ${EFFORT_TH[models.default_effort] ?? models.default_effort})` : ""}</option>}
-                  {(ai.provider === "claude" ? CLAUDE_EFFORTS : effortsFor(ai.model)).map((e) => <option key={e} value={e}>{EFFORT_TH[e] ?? e} ({e})</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="hint">{ai.provider === "claude"
-              ? <>ทุกกล่อง AI ในรอบนี้ใช้ <b>Claude Code</b> แทน Codex (ไม่แก้ที่ตั้งในกล่อง) · งานไปที่เครื่องที่ลง Claude Code ไว้เท่านั้น{team ? " (เครื่องรับงานของคุณต้องมี Claude Code และล็อกอินแล้ว)" : ""} · ใช้โควตา Claude ของเครื่องนั้น · คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น</>
-              : ai.provider || ai.model || ai.effort
-              ? "ทุกกล่อง AI ในรอบนี้ใช้ค่านี้ แทนที่ตั้งไว้ในกล่อง (ไม่แก้ที่ตั้งในกล่อง) · คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น"
-              : "แต่ละกล่องใช้ตามที่ตั้งไว้ในกล่อง กล่องที่ไม่ได้ตั้ง ใช้ค่าประจำของ Codex ในเครื่องที่รัน"}</div>
-            {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
-              <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>
-            )}
-          </div>
-        )}
-
-        {!team && everyMachine.length > 1 && scopeBoxes.length > 0 && (
-          <div className="rd-sec">
-            <div className="rd-head"><span className="rd-num">🖥</span><b>กล่องไหนรันเครื่องไหน</b>
-              <span className="hint">{boxesPicked ? `เลือกเครื่องไว้ ${fmt(boxesPicked)} กล่อง · กล่องอื่นเครื่องไหนก็ได้` : "ทุกกล่อง: เครื่องไหนก็ได้"}</span>
-              {boxesPicked > 0 && <button className="link small" onClick={() => setBoxOn({})}>ล้างทั้งหมด</button>}</div>
-            <div className="rd-boxmachines">
-              {scopeBoxes.map((n) => (
-                <label key={n.id} className="rd-bm small">
-                  <span className="rd-bm-name" title={label(n.id)}>{label(n.id)}</span>
-                  <select value={boxOn[n.id] ?? ""} onChange={(e) => setBoxOn((b) => ({ ...b, [n.id]: e.target.value }))}>
-                    <option value="">เครื่องไหนก็ได้</option>
-                    {everyMachine.map((w) => (
-                      <option key={w.worker_id} value={w.worker_id}>
-                        {w.online ? "● " : "○ "}{isHere(w) ? "เครื่องนี้ (Server)" : w.name}{w.member ? " · เครื่องของน้อง" : ""}{w.online ? "" : " (ปิดอยู่)"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+        <div className="rd-scroll">
+          <Sec n={1} title="รันอะไร">
+            <div className="rd-scopes">
+              {SCOPES.map((x) => (
+                <button key={x.k} className={`rd-scope${scope === x.k ? " on" : ""}`} onClick={() => setScope(x.k)}
+                  disabled={(x.k === "multi" || x.k === "all") && (facs?.length ?? 0) < 2}
+                  title={(x.k === "multi" || x.k === "all") && (facs?.length ?? 0) < 2 ? "มีโรงงานเดียว" : x.hint}>
+                  <span className="rd-scope-ic">{x.ic}</span>{x.t}</button>
               ))}
             </div>
-            <div className="hint">เลือกเครื่องให้กล่องไหน งานของกล่องนั้นไปที่เครื่องนั้นเท่านั้น · เครื่องของน้องใช้โควตา Codex / Claude ของน้องคนนั้น
-              · กล่องที่ไม่ได้เลือก ใช้เครื่องตาม "ใช้เครื่องไหน" ในตั้งค่าเพิ่ม (เครื่องของหัวหน้า)</div>
-            {offPicked.length > 0 && <div className="worker-note warn">
-              เครื่องที่เลือกให้ {offPicked.map((n) => label(n.id)).join(", ")} ปิดอยู่ · งานของกล่องนั้นจะรอจนกว่าเครื่องนั้นเปิด</div>}
-          </div>
-        )}
+            <div className="hint">{SCOPES.find((x) => x.k === scope)!.hint}</div>
+            {single && <>
+              <div className="rd-strip pick">{order.map((n, i) => {
+                const r = stock[n.id]?.ready ?? 0;
+                return (
+                  <button key={n.id} className={`${i >= fi && i <= ti ? "in" : ""}${n.id === from || n.id === to ? " end" : ""}`} onClick={() => pickBox(n.id)}
+                    title={r ? `มีของรอให้กล่องนี้ทำ ${r} ชิ้น` : undefined}>
+                    {n.type === "box" ? n.data.label : n.id}{r > 0 && <span className="rd-ready">▶ {fmt(r)}</span>}
+                  </button>
+                );
+              })}</div>
+              {scope === "range" && <div className="hint">ตั้งแต่ <b>{from ? label(from) : "-"}</b> ถึง <b>{to ? label(to) : "-"}</b> · กล่องนอกช่วงไม่รัน</div>}
+            </>}
+            {scope === "fac" && sendsOf(flowName).length > 0 && (
+              <div className="rd-choice">
+                <span className="small">ของที่ส่งออกไป <b>{sendsOf(flowName).join(", ")}</b></span>
+                <label className="small"><input type="radio" checked={onward === "wait"} onChange={() => setOnward("wait")} /> ไปรอที่โรงงานนั้น <span className="muted">(ไม่รันต่อ)</span></label>
+                <label className="small"><input type="radio" checked={onward === "go"} onChange={() => setOnward("go")} /> รันต่อตามท่อจนสุด <span className="muted">({chain.join(" → ")})</span></label>
+              </div>
+            )}
+            {scope === "multi" && (
+              <div className="rd-facs">{(facs ?? []).map((f) => {
+                const on = chosen.includes(f.name);
+                const n = waiting(f.name === flowName ? stock : others[f.name]);
+                return (
+                  <label key={f.name} className={`rd-fac small${on ? " on" : ""}`}>
+                    <input type="checkbox" checked={on} disabled={f.name === flowName}
+                      onChange={(e) => setPicked(() => { const x = new Set(chosen); if (e.target.checked) x.add(f.name); else x.delete(f.name); return x; })} />
+                    <span className="rd-fac-name">🏭 {f.name}{f.name === flowName && <span className="muted"> (เปิดอยู่)</span>}</span>
+                    {f.sends.length > 0 && <span className="muted">→ {f.sends.join(", ")}</span>}
+                    {on && n > 0 && <span className="rd-ready">📦 {fmt(n)}</span>}
+                  </label>
+                );
+              })}</div>
+            )}
+            {scope === "all" && <div className="hint">{chosen.join(" · ")}</div>}
+          </Sec>
 
-        <div className="rd-sec">
-          <div className="rd-head rd-more" role="button" tabIndex={0} onClick={() => setMoreOpen((o) => !o)}
-            onKeyDown={(e) => { if (e.key === "Enter") setMoreOpen((o) => !o); }}>
-            <span className="rd-num">3</span><b>ตั้งค่าเพิ่ม</b>
-            <span className="hint">{newOn ? `${s.forever ? "วนไปเรื่อยๆ" : `${fmt(s.conc)} ชุดพร้อมกัน × ${fmt(s.rounds)} รอบ`}${stops.length ? ` · หยุดเมื่อ${stops.join(" หรือ ")}` : ""}` : "ของที่คาเข้าครั้งเดียว"}
-              {!team && ` · ${used.filter((w) => w.online).length} เครื่อง`}</span>
-            <span className="grow" /><span className="muted small">{moreOpen ? "▴ ซ่อน" : "▾ ดู / แก้"}</span>
-          </div>
-          {moreOpen && <>
-            <div className="rd-sub"><b className="small">รันกี่ชุด</b><span className="hint"> 1 ชุด = ของใหม่ในข้อ 2 ไหลผ่านจนจบ 1 ครั้ง (ใช้กับของใหม่เท่านั้น)</span></div>
-            <div className="rd-line">
-              <label>รันพร้อมกัน <input type="number" min={1} max={10000} value={s.conc} onChange={(e) => change({ conc: num(e.target.value, 1, 10000) })} /> ชุด</label>
-              <label>ชุดละ <input type="number" min={1} max={100000} value={s.rounds} disabled={s.forever} onChange={(e) => change({ rounds: num(e.target.value, 1, 100000) })} /> รอบ</label>
-              <label className="small"><input type="checkbox" checked={s.forever} onChange={(e) => change({ forever: e.target.checked })} /> วนไปเรื่อยๆ จนถึงเป้าหยุด</label>
-            </div>
-            <div className="rd-sub"><b className="small">หยุดเมื่อ</b><span className="hint"> ติ๊กได้หลายข้อ อันไหนถึงก่อนหยุดอันนั้น · ไม่ติ๊กเลย = หยุดเมื่อครบทุกชุด</span></div>
-            <div className="rd-line"><label><input type="checkbox" checked={s.stOut} onChange={(e) => change({ stOut: e.target.checked })} /> ได้ชิ้นงาน (ผลลัพธ์) ครบ</label>
-              <input type="number" min={1} value={s.nOut} onChange={(e) => change({ nOut: num(e.target.value, 1, 1e9) })} /> ชิ้น</div>
-            <div className="rd-line"><label><input type="checkbox" checked={s.stTok} onChange={(e) => change({ stTok: e.target.checked })} /> ใช้ token ครบ</label>
-              <input type="number" min={1000} step={1000} style={{ width: 120 }} value={s.nTok} onChange={(e) => change({ nTok: num(e.target.value, 1, 1e13) })} /> token</div>
-            <div className="rd-line"><label><input type="checkbox" checked={s.stTime} onChange={(e) => change({ stTime: e.target.checked })} /> เวลาผ่านไป</label>
-              <input type="number" min={1} value={s.nTime} onChange={(e) => change({ nTime: num(e.target.value, 1, 1e6) })} /> นาที</div>
-            <div className="rd-line"><span className="small">ถึงเป้าแล้ว</span>
-              <label className="small"><input type="radio" checked={s.how === "finish"} onChange={() => change({ how: "finish" })} /> ทำงานที่กำลังทำอยู่ให้จบ แล้วหยุด</label>
-              <label className="small"><input type="radio" checked={s.how === "now"} onChange={() => change({ how: "now" })} /> หยุดทันที <span className="muted">(งานที่ทำค้างเสีย token ไปเปล่า)</span></label>
-            </div>
-            <div className="hint">ของที่ยังไม่ได้ทำตอนหยุดไม่หาย คาไว้ที่กล่อง ทำต่อได้ทีหลัง</div>
+          <Sec n={2} title="ของที่จะทำ">
+            {single ? <div className="rd-opts">
+              {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
+                firstReady ? `ของที่รอ ${from ? label(from) : "กล่องนี้"} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : "ไม่มีของรออยู่ที่กล่องนี้")}
+              {opt("new", "ใส่ของใหม่", `เข้า ${from ? label(from) : "กล่องนี้"} · พิมพ์ / แนบไฟล์ / ซองทดสอบ`)}
+              {opt("both", "ทั้งสองอย่าง", "")}
+            </div> : <div className="rd-opts">
+              <label className={`rd-opt${useNew ? " on" : ""}${entries.length ? "" : " dim"}`}>
+                <input type="checkbox" checked={useNew} disabled={!entries.length && !useNew} onChange={(e) => { setUseNew(e.target.checked); setError(null); }} />
+                <span>ใส่ของใหม่<div className="hint">{entries.length ? `ที่กล่องเริ่มของ ${flowName} · ทุกชุดได้ของชุดนี้เหมือนกัน`
+                  : "ผังนี้ไม่มีกล่องเริ่มต้น เริ่มจากช่องรับเท่านั้น · ใส่ของที่ช่องรับ (นำเข้าไฟล์ / โฟลเดอร์)"}</div></span></label>
+              <label className={`rd-opt${useStock ? " on" : ""}`}><input type="checkbox" checked={useStock} onChange={(e) => { setUseStock(e.target.checked); setError(null); }} />
+                <span>ทำต่อของที่คาอยู่ <b>({fmt(stockAll)} ชิ้น)</b>
+                  <div className="hint" title="ของที่หยุดไว้กลางทาง · ของที่กล่องทำเสร็จแล้วยังไม่ได้ส่งต่อ · ของที่โรงงานอื่นส่งมาหรือนำเข้าไว้ใน 📥 (เข้าครั้งเดียว ไม่ซ้ำทุกชุด)">
+                    {chosen.length > 1 ? "ในทุกโรงงานที่รัน" : "ในโรงงานนี้"} · เข้าครั้งเดียว ไม่ซ้ำทุกชุด</div></span></label>
+            </div>}
+            {ports.map((p, i) => {
+              const key = `${p.box}:${p.port}`;
+              const v = valOf(key, i, p.box, p.port);
+              return (
+                <div key={key} className="run-port">
+                  <div className="run-port-head"><b>{p.boxLabel}</b> <span className="muted">· พอร์ต {p.portName}</span>
+                    <span className="grow" /><span className="rd-count">{packetsOf(v)} ซอง</span></div>
+                  <textarea rows={2} placeholder="พิมพ์ข้อความ หนึ่งบรรทัดต่อหนึ่งซอง" value={v.lines} onChange={(e) => set(key, v, { lines: e.target.value })} />
+                  <div className="run-port-row">
+                    <label className="file-btn">📎 แนบไฟล์
+                      <input type="file" multiple hidden onChange={(e) => { set(key, v, { files: [...v.files, ...Array.from(e.target.files ?? [])] }); e.target.value = ""; }} />
+                    </label>
+                    {v.files.length > 0 && <span className="small rd-files">{v.files.map((f) => f.name).join(", ")} <button className="link" onClick={() => set(key, v, { files: [] })}>ล้าง</button></span>}
+                    <span className="grow" />
+                    <label className="small rd-test">ซองทดสอบ
+                      <input type="number" min={0} max={10000} value={v.count} onChange={(e) => set(key, v, { count: num(e.target.value, 0, 10000) })} />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </Sec>
+
+          {aiBoxes > 0 && (
+            <Sec n={3} title="AI ที่ใช้" side={`กล่อง AI ${fmt(aiBoxes)} กล่อง${team ? ` · โควตา ${ai.provider === "claude" ? "Claude" : "Codex"} ของคุณ` : ""}`}>
+              <div className="rd-ai">
+                <label><span className="rd-lbl">ค่าย</span>
+                  <select value={ai.provider} onChange={(e) => pickAi({ provider: e.target.value, model: "", effort: "" })}>
+                    <option value="">ตามที่ตั้งในแต่ละกล่อง</option>
+                    {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+                <label><span className="rd-lbl">โมเดล</span>
+                  {ai.provider === "claude" ? (
+                    <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
+                      <option value="">ค่าประจำของ Claude Code</option>
+                      {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </select>
+                  ) : models && models.models.length > 0 ? (
+                    <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
+                      <option value="">ตามกล่อง{models.default_model ? ` (ค่าประจำ: ${nameOf(models.default_model)})` : ""}</option>
+                      {models.models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === models.default_model ? " · ค่าประจำ" : ""}</option>)}
+                    </select>
+                  ) : (
+                    <input placeholder="ว่าง = ตามที่ตั้งในกล่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
+                  )}
+                </label>
+                <label title="คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น"><span className="rd-lbl">ความคิดลึก</span>
+                  <select value={ai.effort} onChange={(e) => pickAi({ effort: e.target.value })}>
+                    {ai.provider === "claude"
+                      ? <option value="">ค่าประจำของ Claude Code</option>
+                      : <option value="">ตามกล่อง{models?.default_effort ? ` (ค่าประจำ: ${EFFORT_TH[models.default_effort] ?? models.default_effort})` : ""}</option>}
+                    {(ai.provider === "claude" ? CLAUDE_EFFORTS : effortsFor(ai.model)).map((e) => <option key={e} value={e}>{EFFORT_TH[e] ?? e} ({e})</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="hint">{ai.provider === "claude"
+                ? <>รอบนี้ทุกกล่อง AI ใช้ <b>Claude Code</b> แทน Codex (ที่ตั้งในกล่องไม่เปลี่ยน) · งานไปที่เครื่องที่ลง Claude Code และล็อกอินไว้ · ใช้โควตา Claude ของเครื่องนั้น</>
+                : ai.provider || ai.model || ai.effort
+                ? "รอบนี้ทุกกล่อง AI ใช้ค่านี้ (ที่ตั้งในกล่องไม่เปลี่ยน)"
+                : "แต่ละกล่องใช้ตามที่ตั้งไว้ในกล่อง · กล่องที่ไม่ได้ตั้ง ใช้ค่าประจำของเครื่องที่รัน"}</div>
+              {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
+                <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>
+              )}
+            </Sec>
+          )}
+
+          <Sec n={aiBoxes > 0 ? 4 : 3} title="เครื่องที่รัน" side={machineSide} {...fold("machines")}>
             {team ? (<>
-              <div className="rd-sub"><b className="small">รันบนเครื่องของคุณ</b><span className="hint"> ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า</span></div>
+              <div className="hint">รันบนเครื่องของคุณ ใช้โควตา Codex / Claude ของคุณ ผลเก็บที่เครื่องหัวหน้า</div>
               {team.worker ? <div>{team.worker.name} {team.worker.online ? <span className="lv-ok">● ออนไลน์</span>
                 : <span className="lv-warning">○ ปิดอยู่ · กดรันแล้วเครื่องรับงานเปิดเอง (ถ้าเบราว์เซอร์ถาม ให้กด "เปิด") · ถ้าไม่ขึ้น: ติดตั้งใหม่ครั้งเดียวที่หน้าแรก หรือเปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" (Mac ต้องเปิดจากไอคอน)</span>}</div>
                 : <div className="lv-warning">ยังไม่ได้ติดตั้งเครื่องรับงาน · งานจะรอจนกว่าเครื่องของคุณต่อเข้ามา (หน้าแรก → ต่อเครื่องหัวหน้า → โหลดตัวติดตั้ง)</div>}
@@ -471,22 +430,87 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
                     <i style={{ background: colorOf(colors, w.worker_id) }} />{w.name} · {w.slots} ช่อง{w.paused ? " (พักอยู่)" : ""}
                   </span>
                 ))}
-                {machines.some((w) => !w.online) && <span className="hint">· ออฟไลน์อยู่ {machines.filter((w) => !w.online).length} เครื่อง ต่อเข้ามาเมื่อไรก็ช่วยรันได้</span>}</div>
+                {machines.some((w) => !w.online) && <span className="hint">· ออฟไลน์อยู่ {machines.filter((w) => !w.online).length} เครื่อง</span>}</div>
               )}
+              {everyMachine.length > 1 && scopeBoxes.length > 0 && (<>
+                <div className="rd-sub"><b className="small">กล่องไหนรันเครื่องไหน</b>
+                  <span className="hint"> {boxesPicked ? `เลือกไว้ ${fmt(boxesPicked)} กล่อง` : "ไม่เลือก = เครื่องไหนก็ได้"} · เครื่องของน้องใช้โควตาของน้องคนนั้น</span>
+                  {boxesPicked > 0 && <button className="link small" onClick={() => setBoxOn({})}>ล้าง</button>}</div>
+                <div className="rd-boxmachines">
+                  {scopeBoxes.map((n) => (
+                    <label key={n.id} className="rd-bm small">
+                      <span className="rd-bm-name" title={label(n.id)}>{label(n.id)}</span>
+                      <select value={boxOn[n.id] ?? ""} onChange={(e) => setBoxOn((b) => ({ ...b, [n.id]: e.target.value }))}>
+                        <option value="">เครื่องไหนก็ได้</option>
+                        {everyMachine.map((w) => (
+                          <option key={w.worker_id} value={w.worker_id}>
+                            {w.online ? "● " : "○ "}{isHere(w) ? "เครื่องนี้ (Server)" : w.name}{w.member ? " · เครื่องของน้อง" : ""}{w.online ? "" : " (ปิดอยู่)"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              </>)}
             </>)}
-          </>}
+          </Sec>
+
+          <Sec n={aiBoxes > 0 ? 5 : 4} title="จำนวนชุดและเป้าหยุด" side={amountSide} {...fold("amount")}>
+            <div className="rd-sub first"><b className="small">รันกี่ชุด</b><span className="hint"> 1 ชุด = ของใหม่ในข้อ 2 ไหลผ่านจนจบ 1 ครั้ง</span></div>
+            <div className="rd-line">
+              <label>รันพร้อมกัน <input type="number" min={1} max={10000} value={s.conc} onChange={(e) => change({ conc: num(e.target.value, 1, 10000) })} /> ชุด</label>
+              <label>ชุดละ <input type="number" min={1} max={100000} value={s.rounds} disabled={s.forever} onChange={(e) => change({ rounds: num(e.target.value, 1, 100000) })} /> รอบ</label>
+              <label className="small"><input type="checkbox" checked={s.forever} onChange={(e) => change({ forever: e.target.checked })} /> วนไปเรื่อยๆ จนถึงเป้าหยุด</label>
+            </div>
+            <div className="rd-sub"><b className="small">หยุดเมื่อ</b><span className="hint"> อันไหนถึงก่อนหยุดอันนั้น · ไม่ติ๊กเลย = หยุดเมื่อครบทุกชุด</span></div>
+            <div className="rd-stops">
+              <label><input type="checkbox" checked={s.stOut} onChange={(e) => change({ stOut: e.target.checked })} /> ได้ผลลัพธ์ครบ</label>
+              <span><input type="number" min={1} value={s.nOut} onChange={(e) => change({ nOut: num(e.target.value, 1, 1e9) })} /> ชิ้น</span>
+              <label><input type="checkbox" checked={s.stTok} onChange={(e) => change({ stTok: e.target.checked })} /> ใช้ token ครบ</label>
+              <span><input type="number" min={1000} step={1000} value={s.nTok} onChange={(e) => change({ nTok: num(e.target.value, 1, 1e13) })} /> token</span>
+              <label><input type="checkbox" checked={s.stTime} onChange={(e) => change({ stTime: e.target.checked })} /> เวลาผ่านไป</label>
+              <span><input type="number" min={1} value={s.nTime} onChange={(e) => change({ nTime: num(e.target.value, 1, 1e6) })} /> นาที</span>
+            </div>
+            <div className="rd-line"><span className="small">ถึงเป้าแล้ว</span>
+              <label className="small"><input type="radio" checked={s.how === "finish"} onChange={() => change({ how: "finish" })} /> ทำงานที่ค้างให้จบ แล้วหยุด</label>
+              <label className="small"><input type="radio" checked={s.how === "now"} onChange={() => change({ how: "now" })} /> หยุดทันที <span className="muted">(งานที่ค้างเสีย token เปล่า)</span></label>
+            </div>
+            <div className="hint">ของที่ยังไม่ได้ทำตอนหยุดไม่หาย คาไว้ที่กล่อง ทำต่อได้ทีหลัง</div>
+          </Sec>
         </div>
 
-        <div className={`rd-summary${problems.length ? " bad" : ""}`}>{problems.length ? <>⚠ {problems.join(" · ")}</> : summary}</div>
-        {slots === 0 && !team && <div className="worker-note warn">ยังไม่มีเครื่องที่เลือกออนไลน์ งานจะรอในคิว
-          {!workers?.local.running && <button className="link" onClick={onStartLocalWorker}>เปิด Worker บนเครื่องนี้</button>}</div>}
-        {error && <div className="form-error">{error}</div>}
-        <div className="row-btns end">
-          <button onClick={onClose}>ยกเลิก</button>
-          <button className="primary" disabled={busy || problems.length > 0} onClick={submit}>
-            {busy ? "กำลังเริ่ม…" : !newOn ? `▶ ทำของที่คา ${fmt(single ? firstReady : stockAll)} ชิ้น` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
-        </div>
+        <footer className="rd-foot">
+          <div className={`rd-summary${problems.length ? " bad" : ""}`}>{problems.length ? <>⚠ {problems.join(" · ")}</> : summary}</div>
+          {offPicked.length > 0 && !team && <div className="worker-note warn">
+            เครื่องที่เลือกให้ {offPicked.map((n) => label(n.id)).join(", ")} ปิดอยู่ · งานของกล่องนั้นจะรอจนกว่าเครื่องนั้นเปิด</div>}
+          {slots === 0 && !team && <div className="worker-note warn">ยังไม่มีเครื่องที่เลือกออนไลน์ งานจะรอในคิว
+            {!workers?.local.running && <button className="link" onClick={onStartLocalWorker}>เปิด Worker บนเครื่องนี้</button>}</div>}
+          {error && <div className="form-error">{error}</div>}
+          <div className="row-btns end">
+            <button onClick={onClose}>ยกเลิก</button>
+            <button className="primary" disabled={busy || problems.length > 0} onClick={submit}>
+              {busy ? "กำลังเริ่ม…" : !newOn ? `▶ ทำของที่คา ${fmt(single ? firstReady : stockAll)} ชิ้น` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
+          </div>
+        </footer>
       </div>
     </div>
+  );
+}
+
+/** one numbered part of the run dialog; onToggle: it folds, its head then says what is set (side) */
+function Sec({ n, title, side, open, onToggle, children }: { n: number; title: string; side?: React.ReactNode; open?: boolean;
+  onToggle?: () => void; children: React.ReactNode }) {
+  const folds = !!onToggle;
+  const shown = !folds || open;
+  return (
+    <section className={`rd-sec${folds ? " folds" : ""}${shown ? "" : " shut"}`}>
+      <div className="rd-head" {...(folds ? { role: "button", tabIndex: 0, "aria-expanded": shown, onClick: onToggle,
+        onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle!(); } } } : {})}>
+        <span className="rd-num">{n}</span><b>{title}</b>
+        {side && <span className="rd-side" title={typeof side === "string" ? side : undefined}>{side}</span>}
+        {folds && <span className="rd-caret">{shown ? "ซ่อน ▴" : "แก้ ▾"}</span>}
+      </div>
+      {shown && <div className="rd-in">{children}</div>}
+    </section>
   );
 }

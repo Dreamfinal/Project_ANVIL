@@ -47,6 +47,9 @@ export type EditorApi = {
     off: (boxId: string, noteId: string) => void;
   };
   openNote?: (noteId: string) => void;
+  /** a pipe's look: lane = laid by hand (null: back to the auto layout) · color (null: the usual grey);
+   *  undefined: may not edit */
+  setPipe?: (edgeId: string, look: { lane?: number[] | null; color?: string | null }) => void;
 };
 
 export const EditorContext = createContext<EditorApi>({

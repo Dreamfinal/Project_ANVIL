@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from anvil.fakepanel import generate  # noqa: E402
-from anvil.panel import END_HEADING, MAX_CONTROLS, Builder, PanelError, build, check_panel, roll  # noqa: E402
+from anvil.panel import END_HEADING, MAX_CONTROLS, PRIORITY_LINE, Builder, PanelError, build, check_panel, roll  # noqa: E402
 
 MD = "# หน้าที่\nหาข่าวจาก CNN\nเขียนสรุป\n\n# ขั้นตอน\n1. ค้น\n\n## ย่อย\nรายละเอียด\n\n# ข้อห้าม\nห้ามเดา\n"
 
@@ -52,7 +52,7 @@ class BuildTests(unittest.TestCase):
         t = b["text"]
         self.assertIn("1. ค้น\n- ข่าวไม่เกิน 1 ชั่วโมง\n\n## ย่อย", t, "under a heading: its own text, before sub-headings")
         self.assertIn("เขียนสรุป\n- เน้นคำว่า ทองคำ\n", t)
-        self.assertTrue(t.endswith(f"# {END_HEADING}\n\n## ทั่วไป\n- หาข่าว 12 ข่าว\n- รวมข่าวการเมือง\n- รวมข่าวกีฬา\n\n"
+        self.assertTrue(t.endswith(f"# {END_HEADING}\n{PRIORITY_LINE}\n## ทั่วไป\n- หาข่าว 12 ข่าว\n- รวมข่าวการเมือง\n- รวมข่าวกีฬา\n\n"
                                    "## ภาษา\n- เขียนภาษาไทย\n"), t)
         lines = t.split("\n")
         marked = [lines[i - 1] for a, z in b["marks"] for i in range(a, z + 1)]
@@ -101,6 +101,47 @@ class BuildTests(unittest.TestCase):
             check_panel(panel(*[{**SWITCH, "id": str(i)} for i in range(MAX_CONTROLS + 1)]))
         with self.assertRaises(PanelError):
             check_panel(panel(), size=21 * 1024 * 1024)
+
+
+class OffAndOrderTests(unittest.TestCase):
+    """Owner 10 Nov 2026: every card can be switched off · groups sorted by importance, top first."""
+    CTRLS = (
+        SWITCH,
+        {"id": "n", "type": "number", "name": "จำนวน", "group": "ก", "min": 1, "max": 50, "default": 5, "text": "หาข่าว {ค่า} ข่าว"},
+        {"id": "tone", "type": "steps", "name": "น้ำเสียง", "group": "ข", "default": "กลาง",
+         "options": [{"label": "สุภาพ", "text": "เขียนสุภาพ"}, {"label": "กลาง", "text": "เขียนกลางๆ"}]},
+        {"id": "luck", "type": "chance", "name": "แทรกมุก", "group": "ข", "default": 100, "hit": {"text": "แทรกมุก 1 มุก"}, "miss": {"text": ""}},
+    )
+
+    def test_off_controls_add_nothing_and_keep_the_original(self):
+        on = build(MD, panel(*self.CTRLS), values(src=True, n=9))
+        self.assertIn("หาข่าวจาก Bloomberg", on["text"])
+        self.assertIn("- หาข่าว 9 ข่าว", on["text"])
+        b = Builder(MD, panel(*self.CTRLS))
+        off = b.build({**values(src=True, n=9), "off": ["src", "n", "luck"]})
+        t = off["text"]
+        self.assertIn("หาข่าวจาก CNN\n", t, "a replacing control switched off leaves the original text")
+        self.assertNotIn("Bloomberg", t)
+        self.assertNotIn("หาข่าว 9", t)
+        self.assertNotIn("⟦สุ่ม", t, "a random control switched off is not rolled")
+        self.assertEqual(roll(off)[0].count("มุก"), 0)
+        self.assertEqual(off["values"]["n"], 9, "the value is kept for when it is switched on again")
+        self.assertEqual(sorted(off["off"]), ["luck", "n", "src"])
+        self.assertNotIn(PRIORITY_LINE, t, "only one group left in the end section: no priority line")
+        back = b.build(values(src=True, n=9))  # the same Builder: switched on again
+        self.assertEqual(back["text"], on["text"])
+        self.assertIn("แทรกมุก 1 มุก", roll(back)[0])
+        everything_off = b.build({**values(), "off": [c["id"] for c in self.CTRLS]})
+        self.assertEqual(everything_off["text"], MD, "every card off = the original AGENTS.md")
+
+    def test_group_order_is_the_priority(self):
+        doc = panel(*self.CTRLS)
+        t = build(MD, doc, values())["text"]
+        self.assertLess(t.index("## ก"), t.index("## ข"))
+        self.assertIn(f"# {END_HEADING}\n{PRIORITY_LINE}", t)
+        t2 = build(MD, {**doc, "group_order": ["ข", "ก"]}, values())["text"]
+        self.assertLess(t2.index("## ข"), t2.index("## ก"), "the group moved up comes first")
+        self.assertEqual(sorted(t2.split("\n")), sorted(t.split("\n")), "same lines, only the order changes")
 
 
 class RollTests(unittest.TestCase):

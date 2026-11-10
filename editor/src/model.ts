@@ -7,7 +7,8 @@ import type {
 export const BOX_W = 210;
 export const BOX_HEAD = 46;
 export const ROW = 24;
-export const GROUP_HEAD = 38;
+/** a group's head: tall, its name big (owner 10 Nov 2026: "ชื่อกรุ๊ปอะ มันควรใหญ่ๆเด่นๆนะ แบบอ่านกวาดละรู้เลยว่าเกี่ยวกับอะไร") */
+export const GROUP_HEAD = 56;
 export const GROUP_PAD = 30;
 export const COLLAPSED_W = 230;
 /** the fixed heading row over the ports of boxes and groups: "ขาเข้า (input)" · "ขาออก (output)" (owner 9 Nov 2026) */
@@ -57,7 +58,7 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   delay: { name: "Delay หน่วงเวลา", hint: "ของเข้ามาแล้วถือไว้ตามเวลาที่ตั้ง (นับถอยหลัง) ครบเวลาค่อยส่งต่อ" },
   not: { name: "NOT", hint: "ยังทำไม่เสร็จ: ยังหากรณีใช้งานจริงไม่ได้" },
   send: { name: "ส่งไปโรงงานอื่น", hint: "ต่อท่อเข้า แล้วเลือกโรงงานปลายทางกับช่องรับของโรงงานนั้น ของที่ไหลมาถึงไปรอในช่องรับของโรงงานนั้น (ถ้าโรงงานนั้นรันอยู่ เข้าทำต่อทันที)" },
-  receive: { name: "รับจากโรงงานอื่น", hint: "ช่องรับของโรงงานนี้ โรงงานอื่นส่งของมาที่นี่ได้ ต่อท่อออกไปกล่องแรก · ตั้งให้เริ่มรันเองเมื่อมีของเข้าได้" },
+  receive: { name: "รับจากโรงงานอื่น", hint: "ช่องรับของโรงงานนี้ โรงงานอื่นส่งของมาที่นี่ได้ หรือนำเข้าไฟล์ / โฟลเดอร์จากเครื่องเองก็ได้ ต่อท่อออกไปกล่องแรก · ตั้งให้เริ่มรันเองเมื่อมีของเข้าได้" },
 };
 /** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
 export const FACTORY_GATES = new Set(["send", "receive"]);
@@ -469,7 +470,8 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
     const sh = parseHandle(e.sourceHandle), th = parseHandle(e.targetHandle);
     if (!sh || !th || !byId.has(e.source) || !byId.has(e.target)) continue;
     fe.push({ id: e.id, from: { node: e.source, port: sh.port }, to: { node: e.target, port: th.port },
-      ...(e.data?.maxHops ? { maxHops: e.data.maxHops } : {}) });
+      ...(e.data?.maxHops ? { maxHops: e.data.maxHops } : {}),
+      ...(e.data?.color ? { color: e.data.color } : {}), ...(e.data?.lane ? { lane: e.data.lane.map(Math.round) } : {}) });
   }
   return { schema: "anvil-flow/1", name, nodes: out, edges: fe };
 }
@@ -511,7 +513,9 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
     const s = byId.get(e.from.node), t = byId.get(e.to.node);
     if (!s || !t) continue;
     edges.push({ id: e.id, source: s.id, target: t.id, sourceHandle: sourceHandleFor(s, e.from.port),
-      targetHandle: targetHandleFor(t, e.to.port), data: { maxHops: e.maxHops ?? null } });
+      targetHandle: targetHandleFor(t, e.to.port), data: { maxHops: e.maxHops ?? null,
+        ...(typeof e.color === "string" && e.color ? { color: e.color } : {}),
+        ...(Array.isArray(e.lane) && e.lane.length % 2 === 1 && e.lane.every((v) => typeof v === "number") ? { lane: e.lane } : {}) } });
   }
   const migrated = migrateWaitingBoxes(nodes, edges);
   return { nodes: applyVisibility(sortByDepth(migrated.nodes)), edges: migrated.edges, migrated: migrated.count, agents };

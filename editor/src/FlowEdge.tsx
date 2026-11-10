@@ -1,10 +1,13 @@
-import { BaseEdge, getBezierPath, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import { memo, useCallback, useContext, useEffect, useRef } from "react";
+import { BaseEdge, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
+import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { EditorContext } from "./context";
-import { railPath, routeOf, sameRoute } from "./route";
+import { laneOf, lanePoints, railPath, routeOf, sameRoute } from "./route";
 
 const MAX_DOTS = 10;
 const TRAVEL = "0.9s";
+const STUB = 14;  // as route.ts: straight out of / into a port
+const SNAP = 5;   // a dragged piece lands on a multiple of this
+const MIN_GRIP = 14; // pieces shorter than this get no handle
 
 /** A dot that runs once along the pipe (SVG animateMotion), started when it appears. */
 function Dot({ path, color }: { path: string; color: string }) {
@@ -17,18 +20,85 @@ function Dot({ path, color }: { path: string; color: string }) {
   );
 }
 
+/** The pieces of a pipe laid by lane (before merging), each with what dragging it changes:
+ *  i = that lane value · "first" / "last" = the level piece at a port (dragging it up or down adds a step) */
+type Piece = { ax: number; ay: number; bx: number; by: number; level: boolean; what: number | "first" | "last" };
+function pieces(sx: number, sy: number, tx: number, ty: number, lane: number[]): Piece[] {
+  const raw = [[sx, sy]];
+  let x = sx, y = sy;
+  lane.forEach((v, i) => { if (i % 2 === 0) x = sx + v; else y = sy + v; raw.push([x, y]); });
+  if (lane.length) raw.push([x, ty]);
+  raw.push([tx, ty]);
+  const out: Piece[] = [];
+  for (let k = 0; k + 1 < raw.length; k++) {
+    const [[ax, ay], [bx, by]] = [raw[k], raw[k + 1]];
+    const what = k === 0 ? "first" : k === raw.length - 2 ? "last" : k - 1;
+    out.push({ ax, ay, bx, by, level: Math.abs(ay - by) < 0.5, what });
+  }
+  return out;
+}
+
 /** The usual pipe (right-angled rail, see route.ts; a curve when it runs backwards), label, arrow, plus the
  *  pieces that just left the box flowing along it in the colour of the machine that made them (phase 5 D).
- *  More than 10 at once: the rest as a "+n" bubble. */
+ *  More than 10 at once: the rest as a "+n" bubble.
+ *  Selected, it has a handle on each piece: drag it up / down (a level piece) or left / right (an upright one)
+ *  and the pipe is laid by hand from then on (owner 10 Nov 2026: "แบบลากขึ้นลากลงได้"). */
 function FlowEdgeView(p: EdgeProps) {
-  const { live } = useContext(EditorContext);
+  const { live, setPipe } = useContext(EditorContext);
+  const rf = useReactFlow();
   const route = useStore(useCallback((s: ReactFlowState) => routeOf(s, p.id), [p.id]), sameRoute);
+  const [drag, setDrag] = useState<number[] | null>(null);
+  const mine = (p.data as { lane?: number[] } | undefined)?.lane;
+  const { sourceX: sx, sourceY: sy, targetX: tx, targetY: ty } = p;
   // the route is planned from the same handle positions; snap its ends to the exact ones given here
-  const pts = route && [p.sourceX, p.sourceY, ...route.pts.slice(2, -2), p.targetX, p.targetY];
-  const [path, lx, ly] = pts && route ? railPath(pts, route.hops) : getBezierPath(p);
+  const auto = route && [sx, sy, ...route.pts.slice(2, -2), tx, ty];
+  const lane = drag ?? mine ?? null;
+  const pts = lane ? lanePoints(sx, sy, tx, ty, lane) : auto;
+  const [path, lx, ly] = pts ? railPath(pts, lane ? [] : route?.hops ?? []) : getBezierPath(p);
   const pulses = live?.pulses[p.id] ?? [];
   const shown = pulses.slice(-MAX_DOTS);
   const extra = pulses.length - shown.length;
+
+  // handles: only on the selected pipe, when it may be edited and is right-angled
+  const base = lane ?? (auto ? laneOf(auto) : null);
+  const grips = p.selected && setPipe && base ? pieces(sx, sy, tx, ty, base) : [];
+  const grab = (e: React.PointerEvent, piece: Piece) => {
+    if (!base || !setPipe) return;
+    e.stopPropagation(); e.preventDefault();
+    // a level piece at a port: lifting it puts a step in (up from just after the start / down to just before the end)
+    let start = [...base], idx: number;
+    const along = tx - sx;
+    if (piece.what === "first" || piece.what === "last") {
+      if (!start.length) { start = [Math.min(STUB * 2, along / 3), 0, Math.max(along - STUB * 2, (along * 2) / 3)]; idx = 1; }
+      else if (piece.what === "first") { start = [Math.min(STUB * 2, start[0] / 2), 0, ...start]; idx = 1; }
+      else {
+        const lastX = start[start.length - 1];
+        start = [...start, ty - sy, Math.max(along - STUB * 2, (lastX + along) / 2)]; idx = start.length - 2;
+      }
+    } else idx = piece.what;
+    const x0 = sx, y0 = sy;
+    let cur = start, moved = false;
+    setDrag(start);
+    const move = (ev: PointerEvent) => {
+      const f = rf.screenToFlowPosition({ x: ev.clientX, y: ev.clientY });
+      const v = Math.round((idx % 2 === 0 ? f.x - x0 : f.y - y0) / SNAP) * SNAP;
+      if (v === cur[idx]) return;
+      moved = true;
+      cur = cur.map((x, k) => (k === idx ? v : x));
+      setDrag(cur);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      setDrag(null);
+      if (moved) setPipe(p.id, { lane: cur.map(Math.round) });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
   // drawn even when Windows has "animation effects" off (prefers-reduced-motion): the moving pieces are how the
   // owner sees that a run is working (owner 10 Nov 2026: "กดรันแล้ว ไม่มีอนิเมชั่นวิ่งๆอะ")
   return (
@@ -43,6 +113,22 @@ function FlowEdgeView(p: EdgeProps) {
           <text textAnchor="middle" y={4}>+{extra}</text>
         </g>
       )}
+      {grips.map((g, k) => {
+        const len = Math.abs(g.bx - g.ax) + Math.abs(g.by - g.ay);
+        if (len < MIN_GRIP) return null;
+        // the port pieces only go up / down; an upright piece left / right
+        const mx = (g.ax + g.bx) / 2, my = (g.ay + g.by) / 2;
+        const tip = g.level ? "ลากขึ้น / ลงเพื่อย้ายเส้นช่วงนี้" : "ลากซ้าย / ขวาเพื่อย้ายเส้นช่วงนี้";
+        return (
+          <g key={k} className={`pipe-grip nodrag nopan ${g.level ? "ns" : "ew"}`} onPointerDown={(e) => grab(e, g)}>
+            <title>{tip}</title>
+            <line x1={g.ax} y1={g.ay} x2={g.bx} y2={g.by} className="pipe-grip-hit" />
+            {g.level
+              ? <rect x={mx - 9} y={my - 4} width={18} height={8} rx={4} className="pipe-grip-knob" />
+              : <rect x={mx - 4} y={my - 9} width={8} height={18} rx={4} className="pipe-grip-knob" />}
+          </g>
+        );
+      })}
     </>
   );
 }

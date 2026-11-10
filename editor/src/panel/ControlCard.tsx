@@ -4,6 +4,8 @@ import { TYPE_LABEL, hasExamples, isRandom, knownType, sayOf, shares } from "./m
 
 type Props = {
   c: Control; value: unknown; changed: boolean; problem?: string; locked: boolean; selected: boolean;
+  /** switched off in the card's corner: nothing goes into AGENTS.md */
+  off: boolean; onToggleOff: (id: string) => void;
   onChange: (id: string, v: unknown) => void; onReset: (id: string) => void;
   onEdit: (id: string) => void; onDelete: (id: string) => void; onSelect: (id: string) => void;
 };
@@ -73,7 +75,9 @@ function WeightBar({ c, value, locked, set }: { c: Control; value: Record<string
 /** One control on the panel, drawn like a box on the flow: a white card with a coloured strip on the left
  *  (grey = default, blue = changed, gold dashed = rolled on every job, red = cannot be used).
  *  memo: turning one control redraws that card only (section 7, method 4). */
-function ControlCard({ c, value, changed, problem, locked, selected, onChange, onReset, onEdit, onDelete, onSelect }: Props) {
+function ControlCard({ c, value, changed, problem, locked: lockedAll, selected, off, onToggleOff, onChange, onReset, onEdit, onDelete, onSelect }: Props) {
+  // a card switched off cannot be turned until it is switched on again (so nobody thinks the turn does something)
+  const locked = lockedAll || off;
   const set = (v: unknown) => onChange(c.id, v);
   const opts = c.options ?? [];
   const labels = opts.map((o) => o.label);
@@ -175,7 +179,7 @@ function ControlCard({ c, value, changed, problem, locked, selected, onChange, o
   // the instruction the Agent gets stays in the side bar ("ข้อความที่ Agent จะได้รับ") and in the tooltip
   const tip = c.help?.trim();
   return (
-    <div className={`ps-card${random ? " random" : ""}${changed ? " changed" : ""}${problem ? " bad" : ""}${selected ? " selected" : ""}`}
+    <div className={`ps-card${random ? " random" : ""}${changed ? " changed" : ""}${problem ? " bad" : ""}${selected ? " selected" : ""}${off ? " is-off" : ""}`}
       onClick={() => onSelect(c.id)}
       onDoubleClick={(e) => { if (!locked && changed && (e.target as HTMLElement).closest(".ps-card-head")) onReset(c.id); }}>
       <div className="ps-card-head">
@@ -186,16 +190,25 @@ function ControlCard({ c, value, changed, problem, locked, selected, onChange, o
         {known && hasExamples(c) && <span className="badge ex" title="มีตัวอย่างผลงานของแต่ละค่า กดการ์ดแล้วดูในแถบขวา">ตัวอย่าง</span>}
         <span className="grow" />
         {changed && !locked && <button className="icon-btn reset" title="คืนค่าเริ่มต้น (หรือดับเบิลคลิกหัวการ์ด)" onClick={(e) => { e.stopPropagation(); onReset(c.id); }}>↺</button>}
-        {!locked && <button className="icon-btn tool" title="แก้ปุ่ม" onClick={(e) => { e.stopPropagation(); onEdit(c.id); }}>✎</button>}
-        {!locked && <button className="icon-btn tool" title="ลบปุ่ม" onClick={(e) => { e.stopPropagation(); onDelete(c.id); }}>✕</button>}
+        {!lockedAll && <button className="icon-btn tool" title="แก้ปุ่ม" onClick={(e) => { e.stopPropagation(); onEdit(c.id); }}>✎</button>}
+        {!lockedAll && <button className="icon-btn tool" title="ลบปุ่ม" onClick={(e) => { e.stopPropagation(); onDelete(c.id); }}>✕</button>}
+        <button className={`card-use${off ? "" : " on"}`} disabled={lockedAll} role="switch" aria-checked={!off}
+          title={off ? "ปุ่มนี้ปิดอยู่: ไม่ใส่อะไรลง AGENTS.md · กดเพื่อเปิดใช้" : "ปุ่มนี้เปิดใช้อยู่ · กดเพื่อปิด (ไม่ใส่อะไรลง AGENTS.md ค่าที่ตั้งยังจำไว้)"}
+          onClick={(e) => { e.stopPropagation(); onToggleOff(c.id); }} onDoubleClick={(e) => e.stopPropagation()}>
+          <span className="card-use-track" /><span className="card-use-text">{off ? "ปิด" : "ใช้"}</span>
+        </button>
       </div>
       <div className="ps-card-body" onPointerDown={() => onSelect(c.id)}>
         {known ? body : <span className="muted small">ชนิดที่ยังไม่รองรับ: {c.type}</span>}
       </div>
-      <div className={`ps-card-say${problem ? " bad" : tip ? " help" : say ? "" : " off"}`}
-        title={problem ?? (tip ? `${tip}\n\nAgent จะได้รับ: ${say || "(ไม่ใส่อะไรใน AGENTS.md)"}` : say)}>
-        {problem ? `⚠ ${problem}` : tip ? tip : say ? `→ ${say}` : "→ (ไม่ใส่อะไรใน AGENTS.md)"}
-      </div>
+      {off ? (
+        <div className="ps-card-say off" title="เปิดที่สวิตช์มุมขวาบนของการ์ด">⏸ ปิดอยู่ · ไม่ใส่อะไรลง AGENTS.md</div>
+      ) : (
+        <div className={`ps-card-say${problem ? " bad" : tip ? " help" : say ? "" : " off"}`}
+          title={problem ?? (tip ? `${tip}\n\nAgent จะได้รับ: ${say || "(ไม่ใส่อะไรใน AGENTS.md)"}` : say)}>
+          {problem ? `⚠ ${problem}` : tip ? tip : say ? `→ ${say}` : "→ (ไม่ใส่อะไรใน AGENTS.md)"}
+        </div>
+      )}
     </div>
   );
 }

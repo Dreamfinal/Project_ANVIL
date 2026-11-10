@@ -11,6 +11,18 @@ export const MAIN_GROUP = "Main";
 export const VALUE_MARK = "{ค่า}";
 
 export const emptyPanel = (): PanelDoc => ({ schema: "anvil-panel/1", controls: [] });
+
+/** Controls sorted by the box's group order (same rule as the server's panel.order_groups): listed groups first,
+ *  top = most important; the rest in the order they first appear; the order inside a group is kept. */
+export function orderGroups(controls: Control[], order?: string[]): Control[] {
+  if (!order?.length) return controls;
+  const rank = new Map(order.map((g, k) => [g, k]));
+  const first = new Map<string, number>();
+  for (const c of controls) { const g = c.group || DEFAULT_GROUP; if (!first.has(g)) first.set(g, first.size); }
+  const key = (c: Control) => { const g = c.group || DEFAULT_GROUP; return rank.has(g) ? [rank.get(g)!, 0] : [rank.size, first.get(g)!]; };
+  return controls.map((c, i) => ({ c, i, k: key(c) }))
+    .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i).map((x) => x.c);
+}
 export const emptyValues = (): ValuesDoc => ({ schema: "anvil-panel-values/1", values: {}, presets: [], preset: null });
 
 /** the value a control has when nobody changed it (same rule as the server's panel.default_value) */

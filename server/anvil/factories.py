@@ -157,6 +157,45 @@ def arrive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: 
                           session=s)
 
 
+IMPORT_MAX = 5_000  # pieces one "นำเข้าไฟล์ / โฟลเดอร์" adds at once
+
+
+def import_pieces(db: Database, flow: str, inbox: str, pieces: list[dict[str, Any]], label: str = "") -> dict[str, int]:
+    """"นำเข้าไฟล์ / โฟลเดอร์" on a receive gate (owner 10 Nov 2026: "บางทีมันเป็นแบบ รับ import ไฟล์ หรือ folder
+    อันนึงมา แล้วเอาจาก folder นั้นมาใช้ต่อ"): the owner puts pieces into the inbox by hand. They are like pieces
+    another factory sent: a going run of this factory takes them at once, else they wait (the run dialog's
+    "ทำต่อของที่คาอยู่", ▶ on the box after the inbox, or "เริ่มรันเองเมื่อมีของเข้า"). A piece: {items, data}."""
+    flow, inbox = str(flow or "").strip(), str(inbox or "").strip()
+    if not flow or not inbox:
+        raise q.QueueError(422, "INBOX_IMPORT", "ต้องระบุโรงงานและช่องรับ")
+    clean = []
+    for p in pieces[:IMPORT_MAX]:
+        items = [{"name": str(it.get("name") or it["sha256"][:12]), "sha256": str(it["sha256"]), "size": int(it.get("size") or 0)}
+                 for it in (p.get("items") or []) if isinstance(it, dict) and it.get("sha256")]
+        if items:
+            clean.append({"items": items, "data": p.get("data") if isinstance(p.get("data"), dict) else None})
+    if not clean:
+        raise q.QueueError(422, "INBOX_IMPORT", "ไม่มีไฟล์ให้นำเข้า")
+    out = {"waiting": 0, "taken": 0}
+
+    def put(s):
+        out.update(waiting=0, taken=0)  # a retried transaction counts again from 0
+        live = live_run(db, s, flow, inbox)
+        for p in clean:
+            doc = {"_id": q.new_id("ib"), "flow": flow, "inbox": inbox, "items": p["items"], "data": p["data"],
+                   "from": {"flow": "", "run": None, "gate": None, "label": label or "นำเข้าเอง", "imported": True},
+                   "at": q.now(), "status": "waiting"}
+            if live:
+                _deliver(live[2], s, live[0], live[1], doc)
+                doc.update(status="taken", run_id=live[0]["_id"], taken_at=q.now())
+                out["taken"] += 1
+            else:
+                out["waiting"] += 1
+            db[INBOX].insert_one(doc, session=s)
+    q.in_txn(db, put)
+    return out
+
+
 def take_waiting(db: Database, s, run: dict[str, Any], compiled: dict[str, Any]) -> int:
     """"เอาของที่รออยู่": every piece waiting in this factory's inboxes goes into this run."""
     n = 0

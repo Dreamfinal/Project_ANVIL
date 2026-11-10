@@ -1957,6 +1957,30 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{run['_id']}/results")], [{"n": 7}])
         self.assertEqual(self.admin.json("GET", "/api/flows/x3-รับ/inbox")["waiting"], {})
 
+    def test_fac3b_files_and_a_folder_imported_into_an_inbox(self):
+        """"นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: each file one piece, or a folder as one piece; they wait,
+        then a run that takes what waits works on them (no sending factory at all)."""
+        tag = "x3b"
+        _, fb = self._factories(tag, "x3b-ส่ง", "x3b-รับ")
+        self.workers(1, [tag], slots=2)
+        a, b = self.upload("a.md", "หนึ่ง"), self.upload("b.md", "สอง")
+        sub = self.upload("c.md", "สาม")
+        imp = lambda pieces: self.admin.json("POST", "/api/flows/x3b-รับ/inbox/import", {"inbox": "ib", "pieces": pieces})  # noqa: E731
+        self.assertEqual(imp([{"items": [a]}, {"items": [b]}]), {"waiting": 2, "taken": 0})
+        self.assertEqual(imp([{"items": [{**a, "name": "ชุด/a.md"}, {**sub, "name": "ชุด/ย่อย/c.md"}], "data": {"folder": "ชุด"}}]),
+                         {"waiting": 1, "taken": 0})
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3b-รับ/inbox")["waiting"], {"ib": 3})
+        with self.assertRaises(ApiError):
+            imp([{"items": [{"name": "x.md", "sha256": "0" * 64, "size": 1}]}])  # never uploaded
+        with self.assertRaises(ApiError):
+            imp([])
+        r = self._run_as("x3b-รับ", fb, [], inbox=True)
+        self.assertEqual(r["from_inbox"], 3)
+        self.wait(r["run_id"])
+        res = self.admin.json("GET", f"/api/runs/{r['run_id']}/results")
+        self.assertEqual(sorted(len(x["items"]) for x in res), [1, 1, 2], "the folder stayed one piece")
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3b-รับ/inbox")["waiting"], {})
+
     def test_fac4_the_flow_check_knows_the_other_factory(self):
         fa, fb = self._factories("x4", "x4-ส่ง", "x4-รับ")
         codes = lambda f: {i["code"] for i in self.admin.json("POST", "/api/compile", f)["issues"]}  # noqa: E731

@@ -1761,7 +1761,7 @@ def panel_build(body: dict[str, Any] = Body(...)) -> Response:
     # the whole text, which is about 1 MB for 20,000 controls
     keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.get("with_text", True) else ())
     out = {k: b[k] for k in keys} | {
-        "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"]]}
+        "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"] if not s.get("off")]}
     # sent as it is: FastAPI's own encoder walks every value in Python, slow for 1 MB of text + 20,000 rows
     return Response(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), media_type="application/json")
 
@@ -1855,6 +1855,23 @@ def flow_inbox_clear(name: str, body: dict[str, Any] = Body(default={})) -> dict
     """"ทิ้งของที่รออยู่" of one inbox (or all): kept in the database, marked thrown away."""
     from .factories import clear_waiting
     return {"thrown": clear_waiting(get_db(), name, str(body.get("inbox") or "") or None)}
+
+
+@app.post("/api/flows/{name}/inbox/import", dependencies=[Depends(require_admin)])
+def flow_inbox_import(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: {inbox, pieces: [{items, data}], label?} (the files already
+    uploaded as blobs). A going run takes them at once ({taken}), else they wait ({waiting})."""
+    from .factories import import_pieces
+    pieces = body.get("pieces")
+    if not isinstance(pieces, list):
+        raise HTTPException(422, "pieces ต้องเป็นรายการ")
+    db = get_db()
+    refs = [it for p in pieces if isinstance(p, dict) for it in (p.get("items") or []) if isinstance(it, dict) and it.get("sha256")]
+    have = {d["filename"] for d in db["blobs.files"].find({"filename": {"$in": list({str(it["sha256"]) for it in refs})}}, {"filename": 1})}
+    lost = [it for it in refs if str(it["sha256"]) not in have]
+    if lost:
+        raise HTTPException(422, f"ไม่พบไฟล์ {lost[0].get('name') or lost[0]['sha256'][:12]} บน Server (อัปโหลดไม่ครบ)")
+    return import_pieces(db, name, str(body.get("inbox") or ""), pieces, str(body.get("label") or "")[:80])
 
 
 @app.post("/api/runs/{run_id}/stop", dependencies=[Depends(require_admin)])

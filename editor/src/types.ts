@@ -30,9 +30,11 @@ export type Control = {
   /** number: examples at some values (the Agent gets the nearest) · text: one example */
   examples?: { at: number; text: string }[]; example?: string;
 };
-export type PanelDoc = { schema: "anvil-panel/1"; controls: Control[] };
+/** group_order: the box's group names top to bottom = most important first (Main too); others follow as they appear */
+export type PanelDoc = { schema: "anvil-panel/1"; controls: Control[]; group_order?: string[] };
 export type PanelPreset = { name: string; values: Record<string, unknown> };
-export type ValuesDoc = { schema: "anvil-panel-values/1"; values: Record<string, unknown>; presets: PanelPreset[]; preset: string | null };
+/** off: controls switched off on their card (value kept, nothing goes into AGENTS.md) */
+export type ValuesDoc = { schema: "anvil-panel-values/1"; values: Record<string, unknown>; presets: PanelPreset[]; preset: string | null; off?: string[] };
 export type PanelBuild = {
   /** text and marks are missing when asked without the text (the preview pane is closed) */
   text?: string; marks?: [number, number][]; problems: Record<string, string>;
@@ -123,7 +125,13 @@ export type BoxNode = Node<BoxData, "box">;
 export type GroupNode = Node<GroupData, "group">;
 export type GateNode = Node<GateData, "gate">;
 export type AnvilNode = BoxNode | GroupNode | GateNode;
-export type AnvilEdge = Edge<{ maxHops?: number | null }>;
+/** a pipe's look (owner 10 Nov 2026: "ตัวเส้นที่เชื่อมแต่ละอันอะ ควร customize ได้นะ แบบลากขึ้นลากลงได้ หรือเติมสีได้"):
+ *  color = its colour (missing: the usual grey) · lane = laid by hand (missing: laid by route.ts by itself,
+ *  never on top of another pipe). lane: the pipe's free coordinates in turn, x of its first upright piece, y of the level piece
+ *  after it, x of the next upright piece … (always an odd count), each relative to where the pipe starts, so
+ *  moving the whole thing keeps the shape */
+export type PipeLook = { color?: string; lane?: number[] };
+export type AnvilEdge = Edge<{ maxHops?: number | null } & PipeLook>;
 
 // ---- file format anvil-flow/1 (see docs/flow-format.md) ----
 export type FlowEndpoint = { node: string; port: string };
@@ -146,7 +154,7 @@ export type FlowNode = {
   h?: number;
   collapsed?: boolean;
 };
-export type FlowEdge = { id: string; from: FlowEndpoint; to: FlowEndpoint; maxHops?: number | null };
+export type FlowEdge = { id: string; from: FlowEndpoint; to: FlowEndpoint; maxHops?: number | null } & PipeLook;
 export type Flow = { schema: "anvil-flow/1"; name: string; nodes: FlowNode[]; edges: FlowEdge[] };
 
 export type Issue = {

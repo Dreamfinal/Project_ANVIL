@@ -10,7 +10,7 @@ from collections import OrderedDict
 from typing import Any
 
 from .compile import AGENTS_MD_LONG
-from .panel import MAX_BYTES, SCHEMA, Builder, PanelError, check_panel
+from .panel import MAX_BYTES, SCHEMA, Builder, PanelError, check_panel, order_groups
 
 BUILT_SCHEMA = "anvil-built/1"
 # phase 7 10B: the "Main" group, one set of controls every Agent has (owner 9 Nov 2026: "เป็นหมวดที่ทุก
@@ -81,6 +81,7 @@ def _checked(db, ref: dict[str, Any] | None, main: dict[str, Any] | None = None)
         own = [c for c in doc.get("controls") or [] if not (isinstance(c, dict) and c.get("id") in ids)] \
             if isinstance(doc, dict) and isinstance(doc.get("controls"), list) else doc.get("controls")
         doc = {**doc, "controls": [{**c, "group": MAIN_GROUP} for c in mine] + (own if isinstance(own, list) else [])}
+    doc = order_groups(doc)  # the box's own group order, Main included (Main is first until the box moves it)
     item = (doc, check_panel(doc))
     with _cache_lock:
         _checked_cache[key] = item
@@ -187,7 +188,8 @@ def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any]) -> None:
         except PanelError as e:
             raise PanelError(f"กล่อง {label}: {e}") from None
         # values: what each control is set to, for ค่าตั้ง.json (Agent + Python scripts read it)
-        doc = {"schema": BUILT_SCHEMA, "text": b["text"], "slots": b["slots"], "marks": b["marks"], "values": b["values"]}
+        doc = {"schema": BUILT_SCHEMA, "text": b["text"], "slots": b["slots"], "marks": b["marks"], "values": b["values"],
+               "off": b["off"]}
         ref = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
         box = compiled["boxes"][n["id"]]
         box["executor"] = {**box["executor"], "built": ref}

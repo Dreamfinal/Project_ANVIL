@@ -19,6 +19,8 @@ export type GateActions = {
   flowName?: string;
   inboxWaiting?: Record<string, number>;
   clearInbox?: (gid: string) => void;
+  /** "นำเข้าไฟล์ / โฟลเดอร์": folder = the folder's name when it goes in as one piece (null: each file one piece) */
+  importInbox?: (gid: string, files: { file: File; path: string }[], folder: string | null) => Promise<{ waiting: number; taken: number }>;
   openFactory?: (name: string) => void;
 };
 
@@ -66,10 +68,68 @@ function SendFields({ c, cfg, actions }: { c: GateConfig; cfg: (p: Partial<GateC
   );
 }
 
+/** files the system makes by itself (not the owner's work): left out of an import */
+const JUNK = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$/i;
+const IMPORT_MAX = 5000;
+
+/** "นำเข้าไฟล์ / โฟลเดอร์" (owner 10 Nov 2026: "บางทีมันเป็นแบบ รับ import ไฟล์ หรือ folder อันนึงมา แล้วเอาจาก folder
+ *  นั้นมาใช้ต่อ"): the owner puts files into this inbox by hand; they wait like pieces another factory sent */
+function ImportFields({ id, c, actions }: { id: string; c: GateConfig; actions: GateActions }) {
+  const [whole, setWhole] = useState(true); // a folder goes in as one piece (else each file one piece)
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
+  const ext = (n: string) => n.split(".").pop()?.toLowerCase() ?? "";
+  const fits = (n: string) => !c.format || ext(n) === c.format || (c.format === "jpg" && ext(n) === "jpeg");
+  const go = async (list: FileList | null, fromFolder: boolean) => {
+    const all = Array.from(list ?? []).filter((f) => !JUNK.test(f.name) && !(f.webkitRelativePath || "").split("/").some((s) => s.startsWith(".")));
+    if (!all.length) { setNote("ไม่มีไฟล์ให้นำเข้า"); return; }
+    const folder = fromFolder && whole ? (all[0].webkitRelativePath.split("/")[0] || "โฟลเดอร์") : null;
+    // one piece per file: only the kind this inbox takes · a whole folder: everything in it
+    const take = folder ? all : all.filter((f) => fits(f.name));
+    const skipped = all.length - take.length;
+    if (!take.length) { setNote(`ไม่มีไฟล์ .${c.format} ในที่เลือก (ช่องรับนี้รับเฉพาะ .${c.format})`); return; }
+    if (take.length > IMPORT_MAX) { setNote(`ไฟล์เยอะเกินไป (${take.length.toLocaleString()} ไฟล์) นำเข้าได้ครั้งละไม่เกิน ${IMPORT_MAX.toLocaleString()} ไฟล์`); return; }
+    const what = folder ? `โฟลเดอร์ "${folder}" (${take.length.toLocaleString()} ไฟล์) เป็นของ 1 ชิ้น` : `${take.length.toLocaleString()} ไฟล์ เป็นของ ${take.length.toLocaleString()} ชิ้น`;
+    if (!window.confirm(`นำเข้า ${what} ไว้ในช่องรับนี้?${skipped ? `\n(ข้าม ${skipped.toLocaleString()} ไฟล์ที่ไม่ใช่ .${c.format})` : ""}`)) return;
+    setNote(""); setBusy(`กำลังนำเข้า ${take.length.toLocaleString()} ไฟล์…`);
+    try {
+      const files = take.map((f) => ({ file: f, path: folder ? f.webkitRelativePath.split("/").slice(1).join("/") || f.name : f.name }));
+      const r = await actions.importInbox!(id, files, folder);
+      setNote(`✓ นำเข้าแล้ว ${(r.waiting + r.taken).toLocaleString()} ชิ้น${r.taken ? " · รอบที่รันอยู่รับไปทำต่อแล้ว" : ""}${skipped ? ` · ข้าม ${skipped.toLocaleString()} ไฟล์ที่ไม่ใช่ .${c.format}` : ""}`);
+    } catch (e) { setNote(`นำเข้าไม่ได้: ${(e as Error).message}`); }
+    finally { setBusy(""); }
+  };
+  return (
+    <div className="field import-box">
+      <label>📂 นำเข้าไฟล์ / โฟลเดอร์เอง</label>
+      <div className="muted small">ไม่ต้องมีโรงงานอื่นส่งมา ใส่ไฟล์จากเครื่องนี้ไว้ในช่องรับได้เลย ของจะรอเหมือนของที่โรงงานอื่นส่งมา</div>
+      <div className="row-btns">
+        <label className={`file-btn${busy ? " disabled" : ""}`}>📄 เลือกไฟล์
+          <input type="file" multiple hidden disabled={!!busy} onChange={(e) => { const l = e.target.files; go(l, false); e.target.value = ""; }} />
+        </label>
+        <label className={`file-btn${busy ? " disabled" : ""}`}>📁 เลือกโฟลเดอร์
+          <input type="file" hidden disabled={!!busy} {...{ webkitdirectory: "", directory: "" }}
+            onChange={(e) => { const l = e.target.files; go(l, true); e.target.value = ""; }} />
+        </label>
+      </div>
+      <div className="import-how small">
+        <span className="muted">เลือกโฟลเดอร์แล้ว</span>
+        <label><input type="radio" checked={whole} onChange={() => setWhole(true)} /> ทั้งโฟลเดอร์ = ของ 1 ชิ้น</label>
+        <label><input type="radio" checked={!whole} onChange={() => setWhole(false)} /> แต่ละไฟล์ = ของ 1 ชิ้น</label>
+      </div>
+      <div className="muted small">{whole
+        ? "ทั้งโฟลเดอร์ = กล่องถัดไปได้ไฟล์ทั้งโฟลเดอร์ไปทำในงานเดียว"
+        : "แต่ละไฟล์ = กล่องถัดไปทำทีละไฟล์ (ไฟล์ละ 1 งาน)"}{c.format ? ` · ทีละไฟล์รับเฉพาะ .${c.format}` : ""}</div>
+      {busy && <div className="small">{busy}</div>}
+      {note && <div className={`small${note.startsWith("✓") ? " lv-ok" : " lv-warning"}`}>{note}</div>}
+    </div>
+  );
+}
+
 /** "รับจากโรงงานอื่น": this factory's inbox */
 function ReceiveFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
   const n = actions.inboxWaiting?.[id] ?? 0;
-  return (
+  return (<>
     <div className="field">
       <label>รับไฟล์แบบไหน</label>
       <PortFormat value={c.format} onChange={(format) => cfg({ format })} />
@@ -87,7 +147,8 @@ function ReceiveFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg
       </div>}
       <div className="muted small">ชื่อบนผัง คือชื่อที่โรงงานอื่นเห็นตอนเลือกช่องรับ · ต้องบันทึกผังก่อน โรงงานอื่นถึงจะเห็นช่องรับนี้</div>
     </div>
-  );
+    {!TEAM && actions.importInbox && <ImportFields id={id} c={c} actions={actions} />}
+  </>);
 }
 
 type Props = {
@@ -100,6 +161,8 @@ type Props = {
   onNodeData: (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => void;
   onRemovePort: (id: string, portId: string) => void;
   onEdgeData: (id: string, maxHops: number | null) => void;
+  /** a pipe's colour / laid by hand (undefined: may not edit) */
+  onPipe?: (id: string, look: { lane?: number[] | null; color?: string | null }) => void;
   onDeleteEdge: (id: string) => void;
   onDeleteNode: (id: string) => void;
   onUngroup: (id: string) => void;
@@ -110,6 +173,13 @@ type Props = {
   /** the Agent library (phase 3 section 10) */
   library?: AgentLibrary;
 };
+
+/** the colours a pipe can have (owner 10 Nov 2026: "เติมสีได้"): strong enough to tell apart on the dotted canvas */
+const PIPE_COLORS = [
+  { v: "#2f6fdb", name: "ฟ้า" }, { v: "#2e9d5b", name: "เขียว" }, { v: "#d0602a", name: "ส้ม" }, { v: "#c23b30", name: "แดง" },
+  { v: "#7a4fd0", name: "ม่วง" }, { v: "#c79a12", name: "เหลือง" }, { v: "#2a9aa8", name: "เขียวน้ำทะเล" }, { v: "#d14b93", name: "ชมพู" },
+  { v: "#3d3b36", name: "ดำ" },
+];
 
 // the kinds of file a port can be set to (owner 9 Nov 2026: "มีร่องรอยให้ตาม format เป็นอะไร md/pdf/jpg/อื่นๆ")
 const FORMATS = ["md", "txt", "pdf", "jpg", "png", "json", "csv", "docx", "xlsx", "html"];
@@ -782,6 +852,22 @@ export default function Inspector(p: Props) {
               (หรือถ้าตั้งใจให้ของจบตรงนั้น ไม่ต้องทำอะไร)</div>}
           </div>
         ))}
+        {p.onPipe && <div className="field">
+          <label>สีเส้น</label>
+          <div className="pipe-colors">
+            <button className={`pipe-sw none${!e.data?.color ? " on" : ""}`} title="สีปกติ (เทา)" onClick={() => p.onPipe!(e.id, { color: null })}>ปกติ</button>
+            {PIPE_COLORS.map((c) => (
+              <button key={c.v} className={`pipe-sw${e.data?.color === c.v ? " on" : ""}`} style={{ background: c.v }} title={c.name}
+                aria-label={c.name} onClick={() => p.onPipe!(e.id, { color: c.v })} />
+            ))}
+          </div>
+          <label style={{ marginTop: 12 }}>ทางเดินของเส้น</label>
+          {e.data?.lane ? (<>
+            <div className="small"><b>ลากเองอยู่</b> · เส้นอื่นจะหลบเส้นนี้</div>
+            <div className="row-btns"><button onClick={() => p.onPipe!(e.id, { lane: null })}>↺ ให้ระบบจัดเส้นนี้เอง</button></div>
+          </>) : <div className="small"><b>อัตโนมัติ</b> · ระบบวางให้เอง ไม่ทับเส้นอื่น ไม่ทับกล่อง</div>}
+          <div className="muted small">ลากปุ่มเล็กสีขาวบนเส้น (ขึ้นลง หรือซ้ายขวา) เพื่อย้ายเส้นช่วงนั้น · ลากช่วงที่ติดพอร์ตขึ้นลง = เพิ่มขั้นบันไดให้เส้น</div>
+        </div>}
         <details className="field edge-more" open={!!e.data?.maxHops}>
           <summary className="small">ท่อวนกลับ (ใช้เฉพาะท่อที่ส่งย้อนไปกล่องก่อนหน้า · ท่อปกติไม่ต้องตั้ง)</summary>
           <label>เพดานรอบ</label>

@@ -84,7 +84,7 @@ def build_json(body_json: str) -> str:
         return "error:" + str(e)
     keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.get("with_text", True) else ())
     out = {k: b[k] for k in keys}
-    out["random"] = [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"]]
+    out["random"] = [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"] if not s.get("off")]
     return json.dumps(out, ensure_ascii=False)
 
 

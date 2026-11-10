@@ -40,7 +40,7 @@ function summary(d: GateData): string {
     case "delay": return `หน่วง ${Math.max(1, Math.round((c.seconds ?? 60) / 60))} นาที`;
     case "not": return "ยังไม่เปิดใช้";
     case "send": return c.factory ? `→ 🏭 ${c.factory}` : "ยังไม่ได้เลือกโรงงาน";
-    case "receive": return [c.format ? `.${c.format}` : "", c.autostart ? "เริ่มรันเองเมื่อมีของเข้า" : ""].filter(Boolean).join(" · ") || "รอของจากโรงงานอื่น";
+    case "receive": return [c.format ? `.${c.format}` : "", c.autostart ? "เริ่มรันเองเมื่อมีของเข้า" : ""].filter(Boolean).join(" · ") || "รอของจากโรงงานอื่น / นำเข้าไฟล์";
     default: return "";
   }
 }

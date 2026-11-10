@@ -32,7 +32,55 @@ const MARGIN = 300;   // room around everything for pipes that go round
 const LIMIT = 600000; // grid steps one pipe may look at
 
 type Rect = { x: number; y: number; r: number; b: number; skipBy?: string };
-type Plan = { id: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number };
+/** fixed: the corners of a pipe laid by hand (it is not routed, the others go round it) */
+type Plan = { id: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number; fixed?: number[] };
+
+// ---------- pipes laid by hand (owner 10 Nov 2026: "แบบลากขึ้นลากลงได้") ----------
+
+/** The points of a pipe laid by hand: out of its port level, then each lane value in turn moves the pipe to
+ *  that x (an upright piece) or that y (a level piece), and last level into its target port. */
+export function lanePoints(sx: number, sy: number, tx: number, ty: number, lane: number[]): number[] {
+  const pts = [sx, sy];
+  let x = sx, y = sy;
+  if (!lane.length) {
+    if (Math.abs(sy - ty) < 0.5) return [sx, sy, tx, ty];
+    x = (sx + tx) / 2; return [sx, sy, x, sy, x, ty, tx, ty];
+  }
+  lane.forEach((v, i) => { if (i % 2 === 0) x = sx + v; else y = sy + v; pts.push(x, y); });
+  pts.push(x, ty, tx, ty);
+  return dedupe(pts);
+}
+
+/** drop points on a straight line and pieces of no length */
+function dedupe(pts: number[]): number[] {
+  const out = [pts[0], pts[1]];
+  for (let k = 2; k < pts.length; k += 2) {
+    const [x, y] = [pts[k], pts[k + 1]];
+    const [px, py] = [out[out.length - 2], out[out.length - 1]];
+    if (Math.abs(x - px) < 0.5 && Math.abs(y - py) < 0.5) continue;
+    if (out.length >= 4 && k + 2 < pts.length) {
+      const [qx, qy] = [out[out.length - 4], out[out.length - 3]];
+      if ((Math.abs(qx - px) < 0.5 && Math.abs(px - x) < 0.5) || (Math.abs(qy - py) < 0.5 && Math.abs(py - y) < 0.5)) { out[out.length - 2] = x; out[out.length - 1] = y; continue; }
+    }
+    out.push(x, y);
+  }
+  return out;
+}
+
+/** The lane of a right-angled route (to start laying it by hand from where the auto layout put it), or null
+ *  when the route is not level out of and into its ports. */
+export function laneOf(pts: number[]): number[] | null {
+  const n = pts.length / 2;
+  if (n < 2) return null;
+  const sx = pts[0], sy = pts[1];
+  const corners: [number, number][] = [];
+  for (let k = 1; k < n - 1; k++) corners.push([pts[2 * k], pts[2 * k + 1]]);
+  if (!corners.length) return [];
+  if (corners.length % 2 || Math.abs(corners[0][1] - sy) > 0.5) return null;
+  const lane: number[] = [];
+  for (let i = 0; i < corners.length - 1; i++) lane.push(i % 2 === 0 ? corners[i][0] - sx : corners[i + 1][1] - sy);
+  return lane;
+}
 
 function rectOf(n: InternalNode): Rect {
   const { x, y } = n.internals.positionAbsolute;
@@ -159,16 +207,22 @@ export function computeRoutes(s: ReactFlowState): Map<string, Route | null> {
     const key = find(`T:${e.target}|${e.targetHandle ?? ""}`);
     if (!busId.has(key)) busId.set(key, busId.size + 1);
     const { sourceX: sx, sourceY: sy, targetX: tx, targetY: ty } = pos;
+    const lane = (e.data as { lane?: number[] } | undefined)?.lane;
     plans.push({ id: e.id, sx, sy, tx, ty, bus: busId.get(key)!, home: home(sn, e.sourceHandle) ?? home(tn, e.targetHandle),
-      len: Math.abs(tx - sx) + Math.abs(ty - sy) });
+      len: Math.abs(tx - sx) + Math.abs(ty - sy), ...(lane ? { fixed: lanePoints(sx, sy, tx, ty, lane) } : {}) });
   }
   if (!plans.length) return out;
 
   // the grid
   const minX = Math.min(...visible.map((n) => rectOf(n).x)) - MARGIN, maxX = Math.max(...visible.map((n) => rectOf(n).r)) + MARGIN;
   const minY = Math.min(...visible.map((n) => rectOf(n).y)) - MARGIN, maxY = Math.max(...visible.map((n) => rectOf(n).b)) + MARGIN;
-  const xs = lines(plans.flatMap((p) => [p.sx + STUB, p.tx - STUB]), obs.flatMap((o) => [o.x - PAD, o.r + PAD]), minX, maxX);
-  const ys = lines(plans.flatMap((p) => [p.sy, p.ty]), obs.flatMap((o) => [o.y - PAD, o.b + PAD]), minY, maxY);
+  // the corners of pipes laid by hand are grid lines too, so they can be marked as taken exactly
+  const fixedXs = plans.flatMap((p) => (p.fixed ?? []).filter((_, k) => k % 2 === 0));
+  const fixedYs = plans.flatMap((p) => (p.fixed ?? []).filter((_, k) => k % 2 === 1));
+  const xs = lines([...plans.flatMap((p) => [p.sx + STUB, p.tx - STUB]), ...fixedXs], obs.flatMap((o) => [o.x - PAD, o.r + PAD]),
+    Math.min(minX, ...fixedXs), Math.max(maxX, ...fixedXs));
+  const ys = lines([...plans.flatMap((p) => [p.sy, p.ty]), ...fixedYs], obs.flatMap((o) => [o.y - PAD, o.b + PAD]),
+    Math.min(minY, ...fixedYs), Math.max(maxY, ...fixedYs));
   const NX = xs.length, NY = ys.length, N = NX * NY;
   const at = (i: number, j: number) => i * NY + j;
   // the obstacles over each grid column, to test points fast
@@ -218,7 +272,19 @@ export function computeRoutes(s: ReactFlowState): Map<string, Route | null> {
       for (let x = a; x < b; x++) { mark(segH, at(x, j), bus); mark(nodeH, at(x, j), bus); mark(nodeH, at(x + 1, j), bus); }
     };
     for (const p of order) { const e = ends.get(p)!; reserve(p.sx, xs[e.si], e.sj, p.bus); reserve(xs[e.ti], p.tx, e.tj, p.bus); }
+    // pipes laid by hand are where they are: taken first, the others go round them (or bridge over them)
     for (const p of order) {
+      if (!p.fixed) continue;
+      const f = p.fixed;
+      for (let k = 0; k + 3 < f.length; k += 2) {
+        const ai = nearest(xs, f[k]), aj = nearest(ys, f[k + 1]), bi = nearest(xs, f[k + 2]), bj = nearest(ys, f[k + 3]);
+        if (aj === bj) { for (let x = Math.min(ai, bi); x < Math.max(ai, bi); x++) { mark(segH, at(x, aj), p.bus); mark(nodeH, at(x, aj), p.bus); mark(nodeH, at(x + 1, aj), p.bus); } }
+        else if (ai === bi) { for (let y = Math.min(aj, bj); y < Math.max(aj, bj); y++) { mark(segV, at(ai, y), p.bus); mark(nodeV, at(ai, y), p.bus); mark(nodeV, at(ai, y + 1), p.bus); } }
+      }
+      routes.set(p.id, { pts: f, hops: [] });
+    }
+    for (const p of order) {
+    if (p.fixed) continue;
     round++;
     const skip = ancestors(lookup, p.home);
     const box = p.home ? lookup.get(p.home) : null;
@@ -322,7 +388,10 @@ function layoutKey(s: ReactFlowState) {
     for (const h of [...(hb?.source ?? []), ...(hb?.target ?? [])]) k += `|${h.id}@${Math.round(h.x)},${Math.round(h.y)}`;
     k += ";";
   }
-  for (const e of s.edges) k += `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0};`;
+  for (const e of s.edges) {
+    const lane = (e.data as { lane?: number[] } | undefined)?.lane;
+    k += `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""};`;
+  }
   return k;
 }
 let memo: { nodes: unknown; edges: unknown; lookup: unknown; key: string; routes: Map<string, Route | null> } | null = null;

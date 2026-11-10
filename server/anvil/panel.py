@@ -186,6 +186,33 @@ def check_panel(doc: Any, size: int | None = None) -> dict[str, Any]:
             "_usable": usable}
 
 
+def order_groups(doc: Any) -> Any:
+    """The controls file with its controls sorted by the box's group order (owner 10 Nov 2026: "เรียงลำดับความสำคัญได้"):
+    "group_order" lists group names, top = most important; groups it does not list follow in the order they first
+    appear. Controls keep their order inside a group. The end section of AGENTS.md follows this order."""
+    if not (isinstance(doc, dict) and isinstance(doc.get("controls"), list) and isinstance(doc.get("group_order"), list)):
+        return doc
+    rank = {g: k for k, g in enumerate(x for x in doc["group_order"] if isinstance(x, str))}
+    first: dict[str, int] = {}
+    for c in doc["controls"]:
+        if isinstance(c, dict):
+            first.setdefault(c.get("group") or DEFAULT_GROUP, len(first))
+    def key(c: Any) -> tuple[int, int]:
+        g = (c.get("group") if isinstance(c, dict) else None) or DEFAULT_GROUP
+        return (rank[g], 0) if g in rank else (len(rank), first.get(g, 0))
+    return {**doc, "controls": sorted(doc["controls"], key=key)}
+
+
+def off_ids(values_doc: Any) -> set[str]:
+    """Controls switched off on the card (owner 10 Nov 2026: "ทุกเมนู ควรมีเปิดปิดด้วยนะ"): their value is kept,
+    but they add nothing (a replacing control leaves the original text, a random one is not rolled)."""
+    off = (values_doc or {}).get("off") if isinstance(values_doc, dict) else None
+    return {x for x in off if isinstance(x, str)} if isinstance(off, list) else set()
+
+
+PRIORITY_LINE = "หมวดด้านล่างเรียงตามความสำคัญ ถ้าค่าในหมวดต่างๆ ขัดกัน ให้ถือหมวดที่อยู่ข้างบนเป็นหลัก\n"
+
+
 def default_value(c: dict[str, Any]) -> Any:
     if c["type"] == "weighted":
         return c.get("default") or {o["label"]: o.get("weight", 1) for o in c["options"]}
@@ -312,6 +339,8 @@ class Builder:
     asks again after every turn of a knob, so a 20,000-control panel answers in a fraction of the time."""
 
     def __init__(self, original: str, controls_doc: dict[str, Any], checked: dict[str, Any] | None = None):
+        if checked is None:
+            controls_doc = order_groups(controls_doc)
         report = dict(checked if checked is not None else check_panel(controls_doc))
         self.controls = report.pop("_usable")
         self.report = report
@@ -426,7 +455,7 @@ class Builder:
         self._slots: list[Any] = [None] * len(self._slot_no)
         self._x = {i for i, p in enumerate(self.places) if p[0] == "x"}  # no place for these in the original
 
-    def _set(self, i: int, given: Any) -> None:
+    def _set(self, i: int, given: Any, off: bool = False) -> None:
         c = self.controls[i]
         v, ok = clean_value(c, given)
         self._used[i] = v
@@ -434,7 +463,21 @@ class Builder:
         place = self.places[i]
         if place[0] == "x":
             return
+        p = self._piece[i]
+        if off:  # switched off on its card: nothing from this control (a replaced snippet stays as in the original)
+            if place[0] == "r":
+                self._pieces[p], self._owner[p] = self._orig[i], None
+            else:
+                self._pieces[p] = ""
+            if i in self._slot_no:  # its mark is gone; the slot stays (numbers are fixed) and says nothing
+                self._slots[self._slot_no[i]] = {"control": c["id"], "name": c["name"], "type": "chance", "chance": 0,
+                                                 "hit": "", "miss": "", "off": True}
+            return
         if i in self._slot_no:  # a slot the worker fills on every job (each result with its example)
+            k = self._slot_no[i]
+            mark = f"⟦สุ่ม:{k}⟧"
+            self._pieces[p] = mark if place[0] == "r" else f"- {mark}\n"
+            self._owner[p] = c["id"]
             ind = "" if place[0] == "r" else "  "
             inline = place[0] == "r" and not self._eol.get(i, True)
             wx = lambda h: (inline_example if inline else lambda t, e: with_example(t, e, ind))(  # noqa: E731
@@ -468,28 +511,32 @@ class Builder:
 
     def _build(self, values_doc: dict[str, Any] | None, summary: bool) -> dict[str, Any]:
         given = (values_doc or {}).get("values") or {}
+        off = off_ids(values_doc)
         last = self._last
         for i, c in enumerate(self.controls):
             g = given.get(c["id"])
+            o = c["id"] in off
             was = last[i]
-            if was is _MISSING or type(was) is not type(g) or was != g:
-                self._set(i, g)
-                last[i] = g
+            if was is _MISSING or was[0] != o or type(was[1]) is not type(g) or was[1] != g:
+                self._set(i, g, o)
+                last[i] = (o, g)
         pieces = self._pieces
         if self._groups is not None:
-            any_group = False
+            shown = 0
             for head, title, items in self._groups:
                 on = any(pieces[p] for p in items)
                 pieces[head] = title if on else ""
-                any_group = any_group or on
-            pieces[self._end_head[0]] = self._end_head[1] if any_group else ""
+                shown += on
+            # two or more groups: the order is the priority (the owner sorts them on the panel)
+            pieces[self._end_head[0]] = (self._end_head[1] + (PRIORITY_LINE if shown > 1 else "")) if shown else ""
         problems = dict(self.report["problems"])
         for i in sorted(self._bad | self._x):
             cid = self.controls[i]["id"]
             problems[cid] = self.places[i][1] if self.places[i][0] == "x" else "ค่าที่ตั้งไว้ใช้ไม่ได้ ใช้ค่าเริ่มต้นแทน"
         used = {c["id"]: v for c, v in zip(self.controls, self._used)}
         out = {"problems": problems, "unsupported": self.report["unsupported"], "count": self.report["count"],
-               "usable": self.report["usable"], "values": used, "slots": list(self._slots)}
+               "usable": self.report["usable"], "values": used, "slots": list(self._slots),
+               "off": [c["id"] for c in self.controls if c["id"] in off]}
         if summary:
             out["chars"] = sum(map(len, pieces))
             return out
@@ -1004,6 +1051,9 @@ def roll_full(built: dict[str, Any], rng: random.Random | None = None) -> tuple[
     results: dict[str, str] = {}
     texts: list[str] = []
     for s in built.get("slots") or []:
+        if s.get("off"):  # switched off on its card: keeps its number, rolls nothing
+            texts.append("")
+            continue
         if s["type"] == "chance":
             hit = rng.random() * 100 < float(s["chance"])
             results[s["control"]] = "ติด" if hit else "ไม่ติด"

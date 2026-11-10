@@ -332,6 +332,9 @@ export const api = {
   inbox: (flow: string) => call<{ waiting: Record<string, number> }>("GET", `/api/flows/${encodeURIComponent(flow)}/inbox`),
   clearInbox: (flow: string, inbox?: string) =>
     call<{ thrown: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/clear`, { inbox }),
+  /** "นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: pieces of files already uploaded */
+  importInbox: (flow: string, inbox: string, pieces: { items: { name: string; sha256: string; size: number }[]; data?: unknown }[], label?: string) =>
+    call<{ waiting: number; taken: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/import`, { inbox, pieces, label }),
   schedule: (flow: string) => call<{ active: boolean; next: Record<string, string> }>("GET", `/api/flows/${encodeURIComponent(flow)}/schedule`),
   setSchedule: (flow: string, active: boolean, doc?: Flow) =>
     call<{ active: boolean; next: Record<string, string> }>("POST", `/api/flows/${encodeURIComponent(flow)}/schedule`, { active, flow: doc }),

@@ -389,10 +389,14 @@ function Editor() {
       const label = run
         ? (flowed ? `${flowed} ซอง` : undefined)
         : loop ? `วนได้ ${e.data?.maxHops} รอบ` : undefined;
+      // a pipe given a colour: that colour, the arrow too (red for a problem, blue when selected still win)
+      const color = e.data?.color;
       return {
         ...e, hidden, zIndex: depth * 10 + 3,
         animated: !!(run?.state === "running" && flowed),
-        className: [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : ""].join(" ").trim() || undefined,
+        className: [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : "",
+          color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : ""].join(" ").trim() || undefined,
+        ...(color ? { style: { ...e.style, ["--pipe" as string]: color }, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color } } : {}),
         label,
       };
     });
@@ -724,6 +728,18 @@ function Editor() {
       setInboxWaiting((w) => ({ ...w, [gid]: 0 }));
       say(`ทิ้งของที่รออยู่แล้ว ${r.thrown.toLocaleString()} ชิ้น`);
     } catch (e) { say(`ทิ้งไม่ได้: ${(e as Error).message}`); }
+  };
+  /** "นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: upload, then each file (or the whole folder) waits as a piece */
+  const importInbox = async (gid: string, files: { file: File; path: string }[], folder: string | null) => {
+    const items = [];
+    for (const f of files) items.push({ ...(await api.upload(f.file)), name: f.path });
+    const pieces = folder ? [{ items, data: { folder } }] : items.map((it) => ({ items: [it], data: null }));
+    const r = await api.importInbox(name, gid, pieces, folder ? `โฟลเดอร์ ${folder}` : "นำเข้าไฟล์");
+    if (r.waiting) setInboxWaiting((w) => ({ ...w, [gid]: (w[gid] ?? 0) + r.waiting }));
+    setStockSeq((x) => x + 1);
+    say(r.taken ? `นำเข้าแล้ว ${r.taken.toLocaleString()} ชิ้น · รอบที่รันอยู่รับไปทำต่อทันที`
+      : `นำเข้าแล้ว ${r.waiting.toLocaleString()} ชิ้น รออยู่ในช่องรับ · กด ▶ รัน แล้วเลือก "ทำต่อของที่คาอยู่" (หรือเปิด "เริ่มรันเองเมื่อมีของเข้า")`);
+    return r;
   };
   const openFactory = (n: string) => { if (!TEAM && n && n !== name) openProject(n); };
 
@@ -1090,6 +1106,21 @@ function Editor() {
   };
   const onEdgeData = (id: string, maxHops: number | null) =>
     setEdges((es) => es.map((e) => (e.id === id ? { ...e, data: { ...e.data, maxHops } } : e)));
+  /** a pipe's look (owner 10 Nov 2026: "ลากขึ้นลากลงได้ หรือเติมสีได้ หรือกด auto ระบบจะตั้งเส้นให้เอง") */
+  const setPipe = (id: string, look: { lane?: number[] | null; color?: string | null }) =>
+    setEdges((es) => es.map((e) => {
+      if (e.id !== id) return e;
+      const data = { ...e.data };
+      if (look.lane !== undefined) { if (look.lane) data.lane = look.lane; else delete data.lane; }
+      if (look.color !== undefined) { if (look.color) data.color = look.color; else delete data.color; }
+      return { ...e, data };
+    }));
+  const handLaid = edges.filter((e) => e.data?.lane).length;
+  const autoAllPipes = () => {
+    if (!handLaid || !window.confirm(`ให้ระบบจัดเส้นใหม่ทั้งผัง?\nเส้นที่ลากเองไว้ ${handLaid} เส้นจะกลับไปเป็นเส้นอัตโนมัติ (สีที่ตั้งไว้ยังอยู่)`)) return;
+    setEdges((es) => es.map((e) => { if (!e.data?.lane) return e; const data = { ...e.data }; delete data.lane; return { ...e, data }; }));
+    say(`จัดเส้นอัตโนมัติแล้ว ${handLaid} เส้น · กดบันทึกเพื่อเก็บ`);
+  };
 
   const focusOn = (nodeId: string | null, edgeId: string | null) => {
     const target = nodeId ?? (edgeId ? edges.find((e) => e.id === edgeId)?.source : null);
@@ -1332,7 +1363,7 @@ function Editor() {
     <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
       stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runActive && !runBusy ? runBox : undefined,
-      notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen }}>
+      notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -1377,6 +1408,9 @@ function Editor() {
           )}
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
+          <button onClick={autoAllPipes} disabled={!handLaid || viewOnly}
+            title={handLaid ? `เส้นที่ลากเองไว้ ${handLaid} เส้น กลับไปให้ระบบจัดเอง (ไม่ทับกัน ไม่ทับกล่อง)` : "ตอนนี้ทุกเส้นระบบจัดให้เองอยู่แล้ว (ไม่ทับกัน) · เลือกท่อแล้วลากปุ่มบนเส้นเพื่อจัดเอง"}>
+            〰 จัดเส้นอัตโนมัติ{handLaid ? ` (${handLaid})` : ""}</button>
           <div className="sep" />
           {/* phase 5: the file buttons in one menu; บันทึก stays outside because it is used all the time */}
           <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={TEAM ? [
@@ -1574,8 +1608,8 @@ function Editor() {
                 <fieldset className="live-fs" disabled={!!live.lockOf(selectedNode) || viewOnly}>
                 <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
                   edgeIssues={selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined}
-                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, openFactory }}
-                  onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
+                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory }}
+                  onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData} onPipe={viewOnly ? undefined : setPipe}
                   onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
                   onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
                   onExecutor={onExecutor} library={library}

@@ -1,4 +1,4 @@
-import { Handle, NodeResizer, Position, type NodeProps } from "@xyflow/react";
+import { Handle, NodeResizer, Position, useStore, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { GROUP_HEAD, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW, groupPortsHeight } from "./model";
 import type { GroupNode as GroupNodeType } from "./types";
@@ -7,8 +7,30 @@ import PresenceMark from "./PresenceMark";
 import LiveBadge from "./LiveBadge";
 import { CrewBadge } from "./CrewView";
 
-function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
+/** "ช่วงที่ 1 · ตั้งประเด็น": the part before "·" (or ":") is a small tag, what the group is about is big */
+function GroupTitle({ label }: { label: string }) {
+  const m = /^\s*([^·:]{1,24}?)\s*[·:]\s*(.+)$/.exec(label);
+  return (
+    <span className="group-title" title={label}>
+      {m && <span className="group-tag">{m[1]}</span>}
+      <span className="group-name">{m ? m[2] : label}</span>
+    </span>
+  );
+}
+
+/** zoomed far out the head is too small to read: the name then also stands over the frame, as big on the
+ *  screen as a heading ("อ่านกวาดละรู้เลยว่าเกี่ยวกับอะไร"); in steps, so zooming does not redraw every group */
+const FAR = 0.6;
+const farScale = (z: number) => (z >= FAR ? 0 : Math.max(0.05, Math.round(z * 40) / 40));
+
+/** the part of the name that shows big (after "ช่วงที่ 1 ·") */
+const bigPart = (label: string) => /^\s*[^·:]{1,24}?\s*[·:]\s*(.+)$/.exec(label)?.[1] ?? label;
+
+function GroupNodeView({ id, data, selected, width }: NodeProps<GroupNodeType>) {
   const ctx = useContext(EditorContext);
+  const far = useStore((s) => farScale(s.transform[2]));
+  // far label: 14px on the screen, smaller when a long name would not fit the frame's width on one line
+  const farFont = far ? Math.max(7 / far, Math.min(14 / far, ((width ?? 300) - 40) / (Math.max(4, [...bigPart(data.label)].length) * 0.75))) : 0;
   const counts = ctx.live?.boxes[id];
   // the port rows start under the head and the fixed "ขาเข้า / ขาออก" heading row
   const COL_TOP = GROUP_HEAD + 8;
@@ -17,6 +39,11 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   return (
     <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`}>
       <PresenceMark id={id} />
+      {far > 0 && (
+        <div className="group-far" style={{ fontSize: farFont, borderRadius: 8 / far, padding: `${2 / far}px ${8 / far}px`, marginBottom: 4 / far }}>
+          <GroupTitle label={data.label} />
+        </div>
+      )}
       {!data.collapsed && (
         <NodeResizer isVisible={!!selected} minWidth={240} minHeight={groupPortsHeight(data) + 40}
           lineClassName="resize-line" handleClassName="resize-handle" />
@@ -26,7 +53,7 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
           onClick={(e) => { e.stopPropagation(); ctx.toggleCollapse(id); }}>
           {data.collapsed ? "▸" : "▾"}
         </button>
-        <span className="group-title" title={data.label}>{data.label}</span>
+        <GroupTitle label={data.label} />
         {/* boxes / gates lying on the frame but not in the group (owner 10 Nov 2026: "ควรมีปุ่มที่รวมทุกอย่างเข้ากรุ๊ป") */}
         {open && !!ctx.lyingOn?.(id) && (
           <button className="group-adopt nodrag" onClick={(e) => { e.stopPropagation(); ctx.adoptInto?.(id); }}
