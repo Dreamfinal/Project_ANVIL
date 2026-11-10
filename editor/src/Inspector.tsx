@@ -799,7 +799,10 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
             ใบยืนยันการอ่าน (คัดลอกบรรทัดที่ระบบสุ่ม + รายชื่อหัวข้อ) ไม่ตรง = งานล้มเหลวแล้วทำใหม่</div>
           {!TEAM && <div className="row-btns">
             <button disabled={!text.trim()} onClick={() => setReadTest(true)}
-              title="ให้ Agent อ่านแล้วสรุปทุกหัวข้อ โดยไม่ทำงานจริง">ทดสอบอ่าน</button>
+              title={"เช็กว่า Agent เข้าใจคำสั่งที่คุณเขียนถูกไหม ก่อนให้ทำงานจริง\n"
+                + "Agent อ่าน AGENTS.md แล้วสรุปทุกหัวข้อ ให้คุณอ่านเทียบกับที่เขียนไว้\n"
+                + "ไม่ได้ทำงานจริง · ใช้โควตา AI 1 ครั้งต่อการกด"}>ทดสอบอ่าน</button>
+            <span className="muted small">เช็กว่า Agent เข้าใจคำสั่งถูกไหม ก่อนทำงานจริง · ไม่ทำงานจริง · ใช้โควตา AI 1 ครั้ง</span>
           </div>}
           {readTest && <ReadTestDialog box={{ label: box.label, executor: ex, requires: box.requires }} onClose={() => setReadTest(false)} />}
         </div>
@@ -873,43 +876,30 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
         </div>
       )}
 
-      {(agent || t === "llm-cli") && (
+      {/* no provider / model / effort in the box: one place, the run dialog (owner 10 Nov 2026), and no notes about it
+          either (owner 11 Nov 2026: "ตั้งแต่ตรงเนี้ยลงไป ไม่มีอะไรที่มีประโยชน์เลย ยกเว้นปุ่มลบ กับปุ่มอนุญาตให้ออกเนท") */}
+      {t === "llm-cli" && (
         <div className="field">
-          {/* no provider / model / effort in the box (owner 10 Nov 2026: "ตรงกล่อง มีการตั้งค่า Agent model ที่ใช้ได้ด้วย
-              อันนี้แปลกๆ ในเมื่อเราเลือกจะรันด้วยโมเดลอะไร ตอนจะกดรันนิ"): one place, the run dialog */}
-          <label>AI ที่ใช้</label>
-          {t === "llm-cli" && (
-            <textarea rows={6} value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
-          )}
-          <div className="ai-at-run small">🤖 ค่าย AI (Codex / Claude) · โมเดล · ความคิดลึก <b>เลือกตอนกด ▶ รัน</b> ที่เดียว
-            ทุกกล่อง AI ในรอบนั้นใช้ตามที่เลือก · ไม่เลือก = Codex ค่าประจำของเครื่องที่รัน</div>
+          <label>คำสั่งให้ AI</label>
+          <textarea rows={6} value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
         </div>
       )}
 
       {agent && (
         <div className="field">
-          <label className="check">
+          <label className="check" title={"Agent ค้นเว็บและอ่านหน้าเว็บได้ และเขียน _แหล่งที่มา.md บอกทุกลิงก์ที่ใช้\n"
+            + "ความเสี่ยง: หน้าเว็บอาจมีข้อความหลอกให้ Agent ทำอย่างอื่น และ Agent อ่านไฟล์บนเครื่อง Worker ได้ (เขียนไม่ได้)\n"
+            + "อย่าใส่ข้อมูลลับใน AGENTS.md หรือไฟล์ตัวอย่างของกล่องนี้ · เปิดเฉพาะกล่องที่ต้องใช้ เช่น กล่องหาข่าว"}>
             <input type="checkbox" checked={!!ex.internet} onChange={(e) => setEx({ internet: e.target.checked })} />
             🌐 อนุญาตให้ออกเน็ต
           </label>
-          {ex.internet
-            ? <div className="warn-note small">Agent ค้นเว็บและอ่านหน้าเว็บได้ และต้องเขียน <code>_แหล่งที่มา.md</code> บอกทุกลิงก์ที่ใช้ (ดูในหน้าผลลัพธ์)
-                · <b>ความเสี่ยง:</b> หน้าเว็บอาจมีข้อความหลอกให้ Agent ทำอย่างอื่น และ Agent อ่านไฟล์บนเครื่อง Worker ได้ (เขียนไม่ได้)
-                อย่าใส่ข้อมูลลับใน AGENTS.md หรือไฟล์ตัวอย่างของกล่องนี้ · Codex บน Windows: ค้นเว็บได้ แต่คำสั่งในเครื่องยังดาวน์โหลดไฟล์ไม่ได้</div>
-            : <div className="muted small">ปิดอยู่ (ค่าเริ่มต้น): Agent ออกเน็ตไม่ได้ เปิดเฉพาะกล่องที่ต้องใช้ เช่น กล่องหาข่าว</div>}
         </div>
-      )}
-
-      {t !== "none" && t !== "passthrough" && (
-        <div className="muted small field">อ่านของจาก in/&lt;พอร์ตรับ&gt;/ แล้วเขียนผลลง out/&lt;พอร์ตส่ง&gt;/ ไฟล์ในพอร์ตไหนจะไหลไปตามท่อของพอร์ตนั้น</div>
       )}
     </>
   );
 }
 
 export default function Inspector(p: Props) {
-  const [tags, setTags] = useState<string | null>(null);
-
   if (p.edge) {
     const e = p.edge;
     return (
@@ -1013,20 +1003,16 @@ export default function Inspector(p: Props) {
           setPanel: (panel) => p.onExecutor(n.id, (cur) => { const { panel: _old, ...rest } = cur; return panel ? { ...rest, panel } : rest; }) }} />
       )}
 
-      <div className="muted small field">กล่องเริ่มทำงานทันทีที่มีของเข้า ถ้าอยากให้รอ (รอครบ, สะสม, รอเวลา ฯลฯ) ให้วางเกตไว้หน้ากล่อง</div>
-
-      <div className="field">
-        <label>ทำพร้อมกันได้สูงสุด (รวมทุกเครื่อง)</label>
-        <input type="number" min={1} placeholder="ไม่จำกัด" value={d.concurrency ?? ""}
-          onChange={(e) => set({ concurrency: e.target.value === "" ? null : Math.max(1, parseInt(e.target.value, 10) || 1) })} />
-      </div>
-
-      <div className="field">
-        <label>ต้องใช้เครื่องที่มีแท็ก</label>
-        <input placeholder="เช่น codex, gpu" value={tags ?? d.requires.join(", ")}
-          onChange={(e) => setTags(e.target.value)}
-          onBlur={() => { if (tags !== null) { set({ requires: tags.split(",").map((t) => t.trim()).filter(Boolean) }); setTags(null); } }} />
-      </div>
+      {/* the limit and machine tags are no longer set here (owner 11 Nov 2026); a box that already has one still works by it,
+          shown as one line with a way to clear it */}
+      {(d.concurrency || d.requires.length > 0) && (
+        <div className="muted small field">
+          {d.concurrency ? <div>ทำพร้อมกันได้ไม่เกิน {d.concurrency} งาน{" "}
+            <button className="link" onClick={() => set({ concurrency: null })}>เอาออก</button></div> : null}
+          {d.requires.length > 0 && <div>ต้องใช้เครื่องที่มีแท็ก {d.requires.join(", ")}{" "}
+            <button className="link" onClick={() => set({ requires: [] })}>เอาออก</button></div>}
+        </div>
+      )}
 
       <button className="danger" onClick={() => p.onDeleteNode(n.id)}>ลบกล่อง</button>
     </div>

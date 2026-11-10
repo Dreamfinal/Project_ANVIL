@@ -177,6 +177,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const valOf = (key: string, i: number, box: string, port: string): PortInput =>
     vals[key] ?? { box, port, lines: "", files: [], count: port === "" ? 1 : i === 0 ? s.perSet : 0 };
   const set = (key: string, cur: PortInput, patch: Partial<PortInput>) => { setError(null); setPresetId(""); setVals((v) => ({ ...v, [key]: { ...cur, ...patch } })); };
+  // typing a line or attaching a file replaces the blank piece the box starts with (else 1 line = 2 pieces),
+  // until the owner sets the blank count by hand (owner 11 Nov 2026: "ปรับให้อ่านง่าย")
+  const [countSet, setCountSet] = useState<Record<string, boolean>>({});
+  const setContent = (key: string, cur: PortInput, i: number, patch: { lines?: string; files?: File[] }) => {
+    const next = { ...cur, ...patch };
+    const has = next.lines.split("\n").some((l) => l.trim()) || next.files.length > 0;
+    set(key, cur, countSet[key] ? patch : { ...patch, count: has ? 0 : i === 0 ? s.perSet : 0 });
+  };
   const change = (patch: Partial<SavedRun>) => { setError(null); setPresetId(""); setS((x) => ({ ...x, ...patch })); };
   const setScope = (k: Scope) => { setError(null); setPresetId(""); setScopeState(k); setVals({}); };
   const pickBox = (id: string) => {
@@ -211,16 +219,16 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   if (scope === "multi" && chosen.length < 2) problems.push("ติ๊กโรงงานอย่างน้อย 2 โรงงาน (โรงงานเดียวใช้ \"โรงงานเดียว\")");
   const something = newOn || (wantStock && (single ? firstReady : stockAll) > 0);
   if (!something) problems.push(single
-    ? (srcNow === "stock" ? `ไม่มีของรออยู่ก่อน ${from ? label(from) : "กล่องนี้"} · เลือก "ใส่ของใหม่" หรือเลือกกล่องอื่น` : "ใส่ของอย่างน้อย 1 ซอง")
-    : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 ซอง หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
+    ? (srcNow === "stock" ? `ไม่มีของรออยู่ก่อน ${from ? label(from) : "กล่องนี้"} · เลือก "ใส่ของใหม่" หรือเลือกกล่องอื่น` : "ใส่ของอย่างน้อย 1 ชิ้นงาน")
+    : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 ชิ้นงาน หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
   if (newOn && s.forever && !s.stOut && !s.stTok && !s.stTime) problems.push("วนไปเรื่อยๆ ต้องติ๊กเป้าหยุดอย่างน้อย 1 ข้อ ไม่อย่างนั้นจะไม่หยุดเลย");
   if (!team && machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
-  if (newOn && Number.isFinite(total) && total * perSet > 1_000_000) problems.push("รวมแล้วเกิน 1,000,000 ซอง");
+  if (newOn && Number.isFinite(total) && total * perSet > 1_000_000) problems.push("รวมแล้วเกิน 1,000,000 ชิ้นงาน");
 
   const stops = [s.stOut && `ได้ชิ้นงานครบ ${fmt(s.nOut)} ชิ้น`, s.stTok && `ใช้ token ครบ ${tok(s.nTok)}`, s.stTime && `ผ่านไป ${fmt(s.nTime)} นาที`].filter(Boolean) as string[];
   const what = scope === "box" ? `กล่อง ${from ? label(from) : ""}` : scope === "range" ? `${from ? label(from) : ""} → ${to ? label(to) : ""}`
     : chosen.length > 1 ? `${fmt(chosen.length)} โรงงาน (${chosen.join(" · ")})` : "ทั้งผัง";
-  const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ซอง</>,
+  const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ชิ้นงาน</>,
     wantStock && <>ของที่คา <b>{fmt(single ? firstReady : stockAll)} ชิ้น</b></>].filter(Boolean);
   // the machines take as many at once as the run asks for ("รันพร้อมกัน n ชุด", owner 10 Nov 2026: "ถ้าเลือกจะรัน 10 session
   // มันก็ต้องรันพร้อมกันได้ 10 session"), shared among the machines that are on
@@ -340,7 +348,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
             {single ? <div className="rd-opts">
               {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
                 firstReady ? `ของที่รอ ${from ? label(from) : "กล่องนี้"} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : "ไม่มีของรออยู่ที่กล่องนี้")}
-              {opt("new", "ใส่ของใหม่", `เข้า ${from ? label(from) : "กล่องนี้"} · พิมพ์ / แนบไฟล์ / ซองทดสอบ`)}
+              {opt("new", "ใส่ของใหม่", `เข้า ${from ? label(from) : "กล่องนี้"} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
               {opt("both", "ทั้งสองอย่าง", "")}
             </div> : <div className="rd-opts">
               <label className={`rd-opt${useNew ? " on" : ""}${entries.length ? "" : " dim"}`}>
@@ -367,19 +375,28 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
                   </div>
                 </div>
               );
+              // plain words (owner 11 Nov 2026: "ตรงกำหนดรอบข่าวนั่นคืออะไร เป็นคำสั่งที่ฉันไม่เข้าใจ" · "ปรับให้อ่านง่าย"):
+              // the heading is the box the pieces go into; the port shows only when that box takes new pieces at more than one
+              const manyPorts = ports.filter((q) => q.box === p.box).length > 1;
               return (
                 <div key={key} className="run-port">
-                  <div className="run-port-head"><b>{p.boxLabel}</b> <span className="muted">· พอร์ต {p.portName}</span>
-                    <span className="grow" /><span className="rd-count">{packetsOf(v)} ซอง</span></div>
-                  <textarea rows={2} placeholder="พิมพ์ข้อความ หนึ่งบรรทัดต่อหนึ่งซอง" value={v.lines} onChange={(e) => set(key, v, { lines: e.target.value })} />
+                  <div className="run-port-head"><span className="muted">ของเข้ากล่อง</span> <b>{p.boxLabel}</b>
+                    {manyPorts && <span className="muted"> · ช่อง {p.portName}</span>}
+                    <span className="grow" /><span className="rd-count">{packetsOf(v)} ชิ้นงาน</span></div>
+                  <div className="small muted rd-how">ไม่ต้องพิมพ์ก็ได้ กล่องจะทำตามที่ตั้งไว้ในกล่อง (AGENTS.md / แผงควบคุม)
+                    · ถ้าอยากสั่งเพิ่มรอบนี้ พิมพ์เป็นภาษาธรรมดา · <b>1 บรรทัด = 1 ชิ้นงาน</b> แยกกันทำ · ไฟล์ที่แนบ 1 ไฟล์ = 1 ชิ้นงาน</div>
+                  <textarea rows={2} placeholder="เช่น วันนี้ติดตามเฉพาะหุ้นกลุ่มธนาคาร" value={v.lines}
+                    onChange={(e) => setContent(key, v, i, { lines: e.target.value })} />
                   <div className="run-port-row">
                     <label className="file-btn">📎 แนบไฟล์
-                      <input type="file" multiple hidden onChange={(e) => { set(key, v, { files: [...v.files, ...Array.from(e.target.files ?? [])] }); e.target.value = ""; }} />
+                      <input type="file" multiple hidden onChange={(e) => { setContent(key, v, i, { files: [...v.files, ...Array.from(e.target.files ?? [])] }); e.target.value = ""; }} />
                     </label>
-                    {v.files.length > 0 && <span className="small rd-files">{v.files.map((f) => f.name).join(", ")} <button className="link" onClick={() => set(key, v, { files: [] })}>ล้าง</button></span>}
+                    {v.files.length > 0 && <span className="small rd-files">{v.files.map((f) => f.name).join(", ")} <button className="link" onClick={() => setContent(key, v, i, { files: [] })}>ล้าง</button></span>}
                     <span className="grow" />
-                    <label className="small rd-test">ซองทดสอบ
-                      <input type="number" min={0} max={10000} value={v.count} onChange={(e) => set(key, v, { count: num(e.target.value, 0, 10000) })} />
+                    <label className="small rd-test" title={"ชิ้นงานที่ไม่มีข้อความ กล่องทำตามที่ตั้งไว้ในกล่องอย่างเดียว\n"
+                      + "ไม่พิมพ์อะไร = ใส่ 1 ไว้ให้ (ทำ 1 ครั้ง) · พิมพ์หรือแนบไฟล์แล้ว = เหลือ 0 ให้เอง"}>ชิ้นงานเปล่า (ไม่มีข้อความ)
+                      <input type="number" min={0} max={10000} value={v.count}
+                        onChange={(e) => { setCountSet((c) => ({ ...c, [key]: true })); set(key, v, { count: num(e.target.value, 0, 10000) }); }} />
                     </label>
                   </div>
                 </div>

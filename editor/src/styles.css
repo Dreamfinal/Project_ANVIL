@@ -352,7 +352,6 @@ label.check input { width: auto; margin: 0; }
 .gate-memory .gate-title { color: #04342c; }
 .gate-memory .gate-sub, .gate-memory .port-label { color: #0f6e56; }
 .gate-memory.selected { outline-offset: 3px; }
-.ai-at-run { background: #eef5fc; color: #1f4f7f; border-radius: 6px; padding: 6px 8px; line-height: 1.5; }
 .if-age-help { margin-top: 6px; line-height: 1.6; background: #f6f5f0; border-radius: 6px; padding: 6px 8px; }
 .mem-modal.wide { width: min(720px, 92vw); max-height: 86vh; position: relative; }
 .mem-modal h4 { margin: 16px 0 6px; font-size: 14px; }
@@ -423,6 +422,8 @@ textarea.agents-md { font-size: 13px; line-height: 1.5; min-height: 180px; margi
 .md-heads summary { cursor: pointer; }
 .md-heads ol { margin: 4px 0 0; padding-left: 22px; color: var(--ink); }
 .read-test.modal { width: min(860px, 94vw); max-height: 85vh; }
+.read-test-how { background: #eef5fc; border-radius: 6px; padding: 8px 12px; line-height: 1.6; margin-bottom: 8px; }
+.read-test-how ol { margin: 4px 0; padding-left: 22px; }
 .read-test-cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; margin-top: 8px; }
 .read-test-cols ol { margin: 0; padding-left: 22px; line-height: 1.6; }
 .read-test-summary { white-space: pre-wrap; font: inherit; font-size: 13px; background: #f6f5f1; padding: 8px 10px;
@@ -994,6 +995,7 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .rd-files { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
 .rd-test { display: inline-flex; align-items: center; gap: 6px; }
 .rd-test input { width: 76px; }
+.rd-how { line-height: 1.5; margin: -2px 0 6px; }
 /* 3 AI */
 .rd-ai { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .rd-ai label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }

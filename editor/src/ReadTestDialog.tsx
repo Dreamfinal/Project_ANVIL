@@ -71,8 +71,16 @@ export default function ReadTestDialog({ box, onClose }: Props) {
     <div className="modal-back" onClick={close}>
       <div className="modal wide read-test" onClick={(e) => e.stopPropagation()}>
         <h3>ทดสอบอ่าน · {box.label}</h3>
-        <p className="muted small">ให้ {provider} อ่าน AGENTS.md แล้วสรุปทุกหัวข้อ หัวข้อละ 1 บรรทัด และบอกว่าจะทำงานอย่างไร
-          ไม่ได้ทำงานจริง ใช้โควตา AI 1 งาน · อ่านเทียบกับไฟล์ว่า Agent เข้าใจถูกไหม</p>
+        {/* plain words (owner 11 Nov 2026: "คำอธิบายปุ่มนี้ควรเขียนให้เข้าใจง่าย") */}
+        <div className="small read-test-how">
+          <b>ใช้เช็กว่า Agent เข้าใจคำสั่งที่คุณเขียนถูกไหม ก่อนให้ทำงานจริง</b>
+          <ol>
+            <li>{provider} อ่าน AGENTS.md ของกล่องนี้ (ฉบับที่ใช้จริง รวมค่าจากแผงควบคุมแล้ว)</li>
+            <li>สรุปทุกหัวข้อ หัวข้อละ 1 บรรทัด แล้วบอกว่าจะทำงานอย่างไร</li>
+            <li>คุณอ่านเทียบสองฝั่งด้านล่าง ถ้าหัวข้อไหนหายหรือเข้าใจผิด ให้แก้ AGENTS.md ตรงนั้น</li>
+          </ol>
+          <div className="muted">ไม่ได้ทำงานจริง ไม่มีของไหลในผัง · ใช้โควตา AI 1 ครั้งต่อการกด</div>
+        </div>
         {!finished && (
           <div className={`worker-note ${noMachine ? "warn" : "ok"}`}>
             {noMachine
@@ -86,12 +94,12 @@ export default function ReadTestDialog({ box, onClose }: Props) {
         )}
         <div className="read-test-cols">
           <div>
-            <div className="field-head"><span>หัวข้อในไฟล์ ({heads.length})</span></div>
+            <div className="field-head"><span>หัวข้อที่คุณเขียน ({heads.length})</span></div>
             {heads.length ? <ol className="small">{heads.map((h, i) => <li key={i}>{h}</li>)}</ol>
               : <div className="muted small">ไฟล์นี้ไม่มีหัวข้อ (บรรทัดที่ขึ้นต้นด้วย #)</div>}
           </div>
           <div>
-            <div className="field-head"><span>Agent สรุป</span></div>
+            <div className="field-head"><span>สิ่งที่ Agent เข้าใจ</span></div>
             {summary !== null ? <pre className="read-test-summary">{summary}</pre>
               : <div className="muted small">{error ? "—" : "รอผล…"}</div>}
           </div>
