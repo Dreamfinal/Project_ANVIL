@@ -24,7 +24,7 @@ import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
-  groupPortsHeight, groupSelection, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+  arrangeNodes, asStore, groupPortsHeight, groupSelection, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef } from "./types";
 import AgentEditor from "./agents/AgentEditor";
@@ -545,7 +545,7 @@ function Editor() {
   }, [run?.name, doneJobs, run?.state]);
 
   const startLocalWorker = async () => {
-    try { const l = await api.localWorker("start"); setWorkers(await api.workers()); say(`เปิด Worker บนเครื่องนี้แล้ว (${l.slots} ช่องงาน) · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์`); }
+    try { await api.localWorker("start"); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
     catch (e) { say(`เปิด Worker ไม่ได้: ${(e as Error).message}`); }
   };
   const stopLocalWorker = async () => {
@@ -629,8 +629,10 @@ function Editor() {
     const ports: PortInput[] = first.flatMap((bid) => {
       const n = nodes.find((m) => m.id === bid);
       // the first port that takes new pieces (a start box may also get pieces sent back on another port)
-      const port = n && n.type === "box" ? n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || result.entry_ports.includes(`${bid}:${q.id}`)) : undefined;
-      return n && n.type === "box" && port ? [{ box: bid, port: port.id, lines: "", files: [], count: p.settings.perSet || 1 }] : [];
+      // a first box with no input at all just starts (port "")
+      const port = n && n.type === "box" ? (n.data.inputs.length === 0 ? { id: "" }
+        : n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || result.entry_ports.includes(`${bid}:${q.id}`))) : undefined;
+      return n && n.type === "box" && port ? [{ box: bid, port: port.id, lines: "", files: [], count: port.id === "" ? 1 : p.settings.perSet || 1 }] : [];
     }).slice(0, 1);
     if (!ports.length) { say("ผังนี้ไม่มีกล่องเริ่มต้น"); return; }
     say(`รันด้วย "${p.name}"`);
@@ -676,15 +678,18 @@ function Editor() {
   // a team member's machine only works on that member's runs: not one of the machines for the owner's runs
   const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online && w.approved && !w.member);
   const pendingCount = (workers?.workers ?? []).filter((w) => !w.approved && !w.member).length + pendingMembers;
-  const onlineSlots = onlineWorkers.filter((w) => !w.paused).reduce((a, w) => a + w.slots, 0);
+  const onlineBusy = onlineWorkers.reduce((a, w) => a + (w.busy ?? 0), 0);
 
   // ---------- gates ----------
   const valveOpen = useCallback((gid: string) => {
     if (gid in valves) return valves[gid];
     const g = nodes.find((n) => n.id === gid);
-    return g?.type === "gate" ? g.data.config.open !== false : true;
+    if (g?.type !== "gate") return true;
+    // a 📥 กล่องเก็บของ's way out starts closed (owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว")
+    return g.data.gtype === "store" ? g.data.config.open === true : g.data.config.open !== false;
   }, [valves, nodes]);
   const setValve = useCallback(async (gid: string, open: boolean) => {
+    const isStore = nodes.some((n) => n.id === gid && n.type === "gate" && n.data.gtype === "store");
     if (TEAM) { // no run to hold pieces: the switch sets how the valve starts (the owner's ANVIL uses it)
       setNodes((ns) => ns.map((n) => (n.id === gid && n.type === "gate" ? { ...n, data: { ...n.data, config: { ...n.data.config, open } } } : n)));
       return;
@@ -692,9 +697,10 @@ function Editor() {
     try {
       const r = await api.setValve(name, gid, open);
       setValves((v) => ({ ...v, [gid]: open }));
-      say(open ? `เปิดวาล์วแล้ว${r.released ? ` ปล่อยของที่ถือไว้ ${r.released} ชิ้น` : ""}` : "ปิดวาล์วแล้ว ของที่มาถึงจะถูกถือไว้");
-    } catch (e) { say(`สั่งวาล์วไม่ได้: ${(e as Error).message}`); }
-  }, [name, say, setNodes]);
+      say(isStore ? (open ? "เปิดช่องออกแล้ว กด ▶ ปล่อยออก เมื่อจะส่งของออกไปใช้" : "ปิดช่องออกแล้ว ของเก็บไว้ในกล่อง ยังไม่ออกไปไหน")
+        : open ? `เปิดวาล์วแล้ว${r.released ? ` ปล่อยของที่ถือไว้ ${r.released} ชิ้น` : ""}` : "ปิดวาล์วแล้ว ของที่มาถึงจะถูกถือไว้");
+    } catch (e) { say(`สั่ง${isStore ? "ช่องออก" : "วาล์ว"}ไม่ได้: ${(e as Error).message}`); }
+  }, [name, say, setNodes, nodes]);
   const fireClock = async (gid: string) => {
     if (!result?.ok) { say("ผังยังมีจุดผิด แก้ก่อนทดสอบนาฬิกา"); return; }
     try {
@@ -865,6 +871,43 @@ function Editor() {
     }
   };
 
+  /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49): what is kept there goes along its pipe to the end of the flow */
+  const releaseStore = async (gate: string) => {
+    if (!canRun()) return;
+    const label = nodes.find((n) => n.id === gate)?.data.label ?? gate;
+    const kept = stock[gate]?.release ?? 0;
+    if (!window.confirm(`ปล่อยของ ${kept.toLocaleString()} ชิ้นออกจาก ${label}?\nของจะไหลไปตามท่อ "ปล่อยออก" จนสุดผัง (กล่อง Agent ต่อจากนี้จะใช้โควตา AI) และหายจากกล่องนี้`)) return;
+    setRunBusy(true);
+    const waking = wakeIfOff();
+    try {
+      await persist();
+      const v = await api.publish(name, flow);
+      const r = await api.releaseStore(v.version_id, gate);
+      seenDone.current = new Set();
+      writeRunId(r.run_id); setRunId(r.run_id);
+      setIssuesOpen(false);
+      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
+        : await workerForRun();
+      say(`▶ ปล่อยของออกจาก ${label} ${r.inputs.toLocaleString()} ชิ้น${note}`);
+      setStockSeq((x) => x + 1);
+    } catch (e) {
+      say(`ปล่อยไม่ได้: ${(e as Error).message}`);
+    } finally {
+      setRunBusy(false);
+    }
+  };
+  /** a gate at the end (valve, OR) becomes a 📥 กล่องเก็บของ, same id: what sits there stays with it */
+  const makeStore = (gate: string) => {
+    const r = asStore(nodes, edges, gate);
+    replaceAll(r.nodes, r.edges);
+    window.setTimeout(() => updateInternals(gate), 0);
+    if (!TEAM && gate in valves) { // a valve's old switch would carry over: the new box starts with its way out closed
+      setValves((v) => ({ ...v, [gate]: false }));
+      api.setValve(name, gate, false).catch(() => {});
+    }
+    say("เปลี่ยนเป็นกล่องเก็บของแล้ว · ของที่เคยคาอยู่ยังอยู่ · ช่องออกปิดไว้ · กดบันทึกเพื่อเก็บผัง");
+  };
+
   const addGate = (kind: string) => {
     const { parentId, position } = placeFor();
     const g = { ...newGate(kind, position, parentId), selected: true };
@@ -979,6 +1022,13 @@ function Editor() {
     if ("error" in r) { say(r.error); return; }
     replaceAll(r.nodes, r.edges);
     say("จับกรุ๊ปแล้ว ท่อที่ข้ามขอบถูกต่อผ่านพอร์ตของกรุ๊ปให้อัตโนมัติ");
+  };
+  const canArrange = sel.nodes.length >= 2 || (selectedNode?.type === "group" && !selectedNode.data.collapsed);
+  const doArrange = () => {
+    const r = arrangeNodes(nodes, edges, sel.nodes);
+    if ("error" in r) { say(r.error); return; }
+    replaceAll(r.nodes, edges);
+    say(`จัดเรียงแล้ว ${r.moved} ชิ้น ตามลำดับงานจากซ้ายไปขวา · ไม่ชอบกด Ctrl+Z ย้อนได้`);
   };
   const doUngroup = (gid?: string) => {
     const id = gid ?? (selectedNode?.type === "group" ? selectedNode.id : null);
@@ -1313,7 +1363,6 @@ function Editor() {
     if (v && v !== proj.name && TEAM && sharedFlow) { say("ผังที่แก้ร่วมกับหัวหน้าเปลี่ยนชื่อไม่ได้ ให้หัวหน้าเปลี่ยน"); setNameDraft(proj.name); return; }
     if (v && v !== proj.name) { if (TEAM) doRename(true, v); else setRenaming(v); } else setNameDraft(proj.name);
   };
-  const shortPath = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-3).join("\\");
   const loadFlowObject = (f: Flow, n: string) => {
     if (f?.schema !== "anvil-flow/1") { say("ไฟล์นี้ไม่ใช่ผัง ANVIL"); return; }
     // into the project that is open (its name stays); without one, the file's name
@@ -1363,6 +1412,7 @@ function Editor() {
     <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
       stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runActive && !runBusy ? runBox : undefined,
+      releaseStore: canRunBox && !runActive && !runBusy ? releaseStore : undefined,
       notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe }}>
       <div className="app">
         <header className="toolbar">
@@ -1376,24 +1426,10 @@ function Editor() {
           <input className="flow-name" value={nameDraft} title={proj ? "ชื่อโปรเจกต์ (กด Enter เพื่อเปลี่ยน)" : "ชื่อผัง"}
             onChange={(e) => { setNameDraft(e.target.value); if (!proj) setName(e.target.value); }}
             onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setNameDraft(name); } }} />
-          {TEAM ? null : proj ? (
-            <Menu button={(open, toggle) => <button className={`folder-chip${open ? " on" : ""}`} onClick={toggle} title={proj.path}>📁 {shortPath(proj.path)} ▾</button>} items={[
-              { title: proj.path },
-              { label: "📂 เปิดใน File Explorer", onClick: () => projectsApi.reveal(proj.name).catch((e) => say(`เปิดไม่ได้: ${(e as Error).message}`)) },
-              { label: "📋 ก๊อบที่อยู่โฟลเดอร์", onClick: () => navigator.clipboard.writeText(proj.path).then(() => say("ก๊อบที่อยู่แล้ว"), () => say(proj.path)) },
-              "sep",
-              { label: "📦 บีบเป็น .zip เพื่อส่งต่อ", hint: "ทั้งโฟลเดอร์", onClick: () => { const a = document.createElement("a"); a.href = projectsApi.zipUrl(proj.name); a.click(); } },
-              { label: "📑 ทำสำเนาเป็นโปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create", copyFrom: proj.name }) },
-            ]} />
-          ) : legacy ? (
-            <Menu button={(open, toggle) => <button className={`folder-chip old${open ? " on" : ""}`} onClick={toggle}>แบบเก่า · ยังไม่อยู่ในโฟลเดอร์ ▾</button>} items={[
-              { title: "ผังนี้ยังเก็บแบบเก่าใน ANVIL\\data" },
-              { label: "📦 ย้ายเข้าโฟลเดอร์", hint: "พร้อมแผงและชุดค่ารัน", onClick: migrateThis },
-            ]} />
-          ) : null}
           {!TEAM && (proj || legacy) && (
-            <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`}>
-              {dirty ? "● มีที่ยังไม่บันทึก" : savedAt ? `✓ บันทึก${proj ? "ลงโฟลเดอร์" : ""}แล้ว ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "✓ ตรงกับที่บันทึกไว้"}
+            <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`}
+              title={dirty ? "มีที่แก้แต่ยังไม่บันทึก" : savedAt ? `บันทึก${proj ? "ลงโฟลเดอร์" : ""}แล้ว ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "ตรงกับที่บันทึกไว้"}>
+              {dirty ? "● ยังไม่บันทึก" : savedAt ? `✓ บันทึก ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "✓ บันทึกแล้ว"}
             </span>
           )}
           <div className="sep" />
@@ -1406,21 +1442,40 @@ function Editor() {
                 {live.status === "joining" ? "กำลังเชื่อม…" : `แก้ร่วมกัน ${live.people.length} คน`}{viewOnly ? " · ดูอย่างเดียว" : ""}</>}
             </span>
           )}
+          {/* shown only while there is something to arrange, so the bar stays one row */}
+          {canArrange && !viewOnly && <button onClick={doArrange}
+            title={sel.nodes.length >= 2 ? "จัดชิ้นที่เลือกเรียงจากซ้ายไปขวาตามลำดับงาน (ท่อตรง ไม่ทับกัน) · Ctrl+Z ย้อนได้"
+              : "จัดทุกอย่างในกรุ๊ปนี้เรียงจากซ้ายไปขวาตามลำดับงาน กรุ๊ปขยาย/หดให้พอดี · Ctrl+Z ย้อนได้"}>▦ จัดเรียง</button>}
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <button onClick={autoAllPipes} disabled={!handLaid || viewOnly}
             title={handLaid ? `เส้นที่ลากเองไว้ ${handLaid} เส้น กลับไปให้ระบบจัดเอง (ไม่ทับกัน ไม่ทับกล่อง)` : "ตอนนี้ทุกเส้นระบบจัดให้เองอยู่แล้ว (ไม่ทับกัน) · เลือกท่อแล้วลากปุ่มบนเส้นเพื่อจัดเอง"}>
-            〰 จัดเส้นอัตโนมัติ{handLaid ? ` (${handLaid})` : ""}</button>
+            〰 จัดเส้น{handLaid ? ` (${handLaid})` : ""}</button>
           <div className="sep" />
-          {/* phase 5: the file buttons in one menu; บันทึก stays outside because it is used all the time */}
-          <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={TEAM ? [
+          {/* everything about files and folders in ONE menu (owner 10 Nov 2026: "ไอคอนโฟเดอร์ กับ ไฟล์ ตรงแถบบน มันทำงาน
+              ซ้ำซ้อนกันปะ … เอาให้มันอยู่ที่เดียวกัน"): the old 📁 chip is gone, its items are here under "โปรเจกต์นี้".
+              บันทึก stays outside because it is used all the time */}
+          <Menu right button={(open, toggle) => <button className={`${open ? "on" : ""}${legacy && !TEAM ? " lv-warning" : ""}`} onClick={toggle}
+            title={proj && !TEAM ? `โฟลเดอร์: ${proj.path}` : legacy && !TEAM ? "ผังนี้ยังเก็บแบบเก่า ยังไม่อยู่ในโฟลเดอร์" : undefined}>ไฟล์ ▾</button>} items={TEAM ? [
             { label: "หน้าแรก", hint: "ผังของทีม · เครื่องรับงาน", onClick: () => setScreen({ k: "home" }) },
             ...(proj && liveRun ? ["sep" as const, { label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร", onClick: () => setEditsOpen(true) }] : []),
           ] : [
             { label: "+ โปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create" }) },
             { label: "เปิดโปรเจกต์…", hint: "รายการในเครื่องนี้", onClick: () => setScreen({ k: "home" }) },
             { label: "เปิดโฟลเดอร์…", hint: "เช่น ที่ก๊อบมาจากเครื่องอื่น", onClick: () => setScreen({ k: "open" }) },
-            ...(proj ? ["sep" as const, { label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร · ย้อนผังไปจุดเก่า", onClick: () => setEditsOpen(true) }] : []),
+            ...(proj ? [
+              "sep" as const,
+              { title: `โปรเจกต์นี้ · ${proj.path}` },
+              { label: "📂 เปิดโฟลเดอร์ใน File Explorer", onClick: () => projectsApi.reveal(proj.name).catch((e) => say(`เปิดไม่ได้: ${(e as Error).message}`)) },
+              { label: "📋 ก๊อบที่อยู่โฟลเดอร์", onClick: () => navigator.clipboard.writeText(proj.path).then(() => say("ก๊อบที่อยู่แล้ว"), () => say(proj.path)) },
+              { label: "📦 บีบเป็น .zip เพื่อส่งต่อ", hint: "ทั้งโฟลเดอร์", onClick: () => { const a = document.createElement("a"); a.href = projectsApi.zipUrl(proj.name); a.click(); } },
+              { label: "📑 ทำสำเนาเป็นโปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create", copyFrom: proj.name }) },
+              { label: "🕘 ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร · ย้อนผังไปจุดเก่า", onClick: () => setEditsOpen(true) },
+            ] : legacy ? [
+              "sep" as const,
+              { title: "ผังนี้ยังเก็บแบบเก่าใน ANVIL\\data" },
+              { label: "📦 ย้ายเข้าโฟลเดอร์", hint: "พร้อมแผงและชุดค่ารัน", onClick: migrateThis },
+            ] : []),
             "sep",
             { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
             { label: "ส่งออก JSON", onClick: exportJson },
@@ -1471,10 +1526,11 @@ function Editor() {
           {/* phase 5: one status button instead of the Worker chip, the local-worker link and the Server chip */}
           {!TEAM && <button className={`status-btn ${server !== "online" ? "bad" : onlineWorkers.length ? "" : "warn"}`}
             onClick={() => { setPanels({ right: true }); setSideTab("mac"); }}
-            title={onlineWorkers.map((w) => `${w.name}: ทำอยู่ ${w.busy}/${w.slots}`).join("\n") || "ยังไม่มีเครื่องออนไลน์"}>
+            title={onlineWorkers.map((w) => `${w.name}: ทำอยู่ ${w.busy} งาน`).join("\n") || "ยังไม่มีเครื่องออนไลน์"}>
             <span className={`sv ${server}`}>{server === "online" ? "Server" : server === "offline" ? "Server ต่อไม่ได้" : "กำลังเชื่อม…"}</span>
             <span className="bar-sep" />
-            {onlineWorkers.length ? `🖥 ${onlineWorkers.length} เครื่อง · ${onlineSlots} ช่องงาน` : "ยังไม่มีเครื่องรับงาน"}
+            {/* no slot count (owner 10 Nov 2026): how many run at once is picked in the run dialog, not by the machine */}
+            {onlineWorkers.length ? `🖥 ${onlineWorkers.length} เครื่อง${onlineBusy ? ` · ทำอยู่ ${onlineBusy} งาน` : ""}` : "ยังไม่มีเครื่องรับงาน"}
             {pendingCount > 0 && <span className="pend-dot">{pendingCount} รออนุมัติ</span>}
           </button>}
           {/* bars inside the header (a row of their own): the page grid keeps its rows */}
@@ -1608,7 +1664,11 @@ function Editor() {
                 <fieldset className="live-fs" disabled={!!live.lockOf(selectedNode) || viewOnly}>
                 <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
                   edgeIssues={selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined}
-                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory }}
+                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory,
+                    stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
+                    releaseStore: canRunBox && !runActive && !runBusy ? releaseStore : undefined,
+                    makeStore: viewOnly ? undefined : makeStore,
+                    outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") }}
                   onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData} onPipe={viewOnly ? undefined : setPipe}
                   onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
                   onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
@@ -1650,6 +1710,8 @@ function Editor() {
         {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}`} waiting={stockWaiting} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
           onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); runBox(b); } : undefined}
+          store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
+          onRelease={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           onChanged={() => setStockSeq((x) => x + 1)} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}

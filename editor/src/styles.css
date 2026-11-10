@@ -45,9 +45,14 @@ select + textarea, select + select { margin-top: 6px; }
 
 .app { display: grid; grid-template-rows: auto 1fr auto auto; height: 100%; }
 .toolbar {
-  display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--panel);
+  display: flex; align-items: center; gap: 5px; padding: 6px 10px; background: var(--panel);
   border-bottom: 1px solid var(--line); flex-wrap: wrap;
 }
+/* one row (owner 10 Nov 2026: "พื้นที่แทปด้านบน กินที่มากๆ"): the name box gives way first, nothing else wraps inside */
+.toolbar > * { flex-shrink: 0; white-space: nowrap; }
+.toolbar > .flow-name { flex: 0 1 170px; min-width: 90px; }
+.toolbar > .grow { flex: 1 1 0; min-width: 0; }
+.toolbar > .team-bar, .toolbar > .warnbar { white-space: normal; }
 .brand { font-weight: 700; letter-spacing: 0.12em; margin-right: 6px; position: relative; cursor: default; outline: none; }
 .brand-full {
   display: none; position: absolute; left: 0; top: calc(100% + 8px); z-index: 1000;
@@ -59,7 +64,7 @@ select + textarea, select + select { margin-top: 6px; }
 .brand-full u { text-decoration: none; color: #9cc2ff; font-weight: 700; }
 .brand-full > span { font-size: 12px; opacity: 0.75; }
 .brand:hover .brand-full, .brand:focus .brand-full { display: flex; }
-.flow-name { width: 180px; }
+.flow-name { width: 170px; }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .grow { flex: 1; }
 .server { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: #eee; }
@@ -140,6 +145,10 @@ select + textarea, select + select { margin-top: 6px; }
 .badge.attach-agent-python { background: linear-gradient(90deg, #fbe9df 50%, #ece7fa 50%); color: #6b3a57; }
 .badge.role-work { background: #e6f0fb; color: #2a5d9a; }
 .badge.role-qc { background: #fdf0d8; color: #8a5a00; font-weight: 600; }
+/* a QC box is light yellow all over (owner 10 Nov 2026: "Work กับ QC มันดูกลืนกันไปหมดเลย … กล่อง QC ควรเป็นสีเหลืองอ่อนๆ") */
+.box.role-qc-box { background: #fff8dc; border-top-color: #ecd58a; border-right-color: #ecd58a; border-bottom-color: #ecd58a; }
+.box.role-qc-box .box-head { border-bottom-color: #f0dfa6; }
+.box.role-qc-box .badge.role-qc { background: #f6dc8a; color: #6b4600; }
 .badge.net { background: #e3f4ea; padding: 0 4px; }
 label.check { display: flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
 label.check input { width: auto; margin: 0; }
@@ -180,6 +189,7 @@ label.check input { width: auto; margin: 0; }
 .react-flow__handle.h { width: 11px; height: 11px; border: 2px solid #fff; }
 .react-flow__handle.h-in { background: #7d7b72; }
 .react-flow__handle.h-out { background: var(--accent); }
+.react-flow__handle.h-out.h-shut { background: var(--error); } /* a 📥 กล่องเก็บของ with its way out closed */
 .react-flow__handle.h-inner { width: 9px; height: 9px; opacity: 0.85; }
 .react-flow__handle.connectingto { background: var(--ok); }
 .react-flow__handle.valid { background: var(--ok); }
@@ -210,7 +220,8 @@ label.check input { width: auto; margin: 0; }
   background: rgba(255,255,255,0.93); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .group-far .group-title { flex-direction: column; align-items: flex-start; gap: .1em; white-space: normal; }
 .group-far .group-tag { font-size: .55em; padding: 0; border: 0; background: none; }
-.group-far .group-name { font-size: 1em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.group-far .group-name { font-size: 1em; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .rd-boxmachines { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 14px; margin: 6px 0; }
 .rd-bm { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rd-bm-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -228,6 +239,7 @@ label.check input { width: auto; margin: 0; }
 .group:not(.collapsed) .gport-col.in .gport-row { padding-right: 14px; }
 .group:not(.collapsed) .gport-col.out .gport-row { padding-left: 14px; }
 .port-fmt { margin-left: 4px; padding: 0 4px; border-radius: 4px; background: #efeee9; color: #6b6960; font-size: 10px; }
+.port-fmt.out { margin: 0 4px 0 0; }
 .port-format { width: 74px; flex: none; font-size: 12px; }
 .port-head { position: absolute; top: 0; max-width: 48%; white-space: nowrap; overflow: hidden; }
 .port-head.in { left: 12px; }
@@ -243,6 +255,15 @@ label.check input { width: auto; margin: 0; }
 .pipe-sw { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line-strong); }
 .pipe-sw.none { width: auto; border-radius: 99px; padding: 0 8px; font-size: 12px; background: #fff; border-color: #fff; color: #8f8d84; }
 .pipe-sw.on { box-shadow: 0 0 0 2px var(--ink); }
+/* 🎨 pick any colour: the round swatch opens the system colour picker */
+.pipe-sw.custom { position: relative; display: inline-flex; align-items: center; justify-content: center; font-size: 13px;
+  background: #fff; cursor: pointer; overflow: hidden; }
+.pipe-sw.custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+/* 📥 a กล่องเก็บของ in the colour picked for it (phase 7 item 49) */
+.gate.gate-tinted { background: color-mix(in srgb, var(--gc) 13%, #fff); border-color: var(--gc); border-width: 2px; }
+.gate-tinted .gate-sym { color: var(--gc); }
+.gate-tinted .gate-title { color: color-mix(in srgb, var(--gc) 55%, #000); }
+.gate-tinted .gate-sub, .gate-tinted .port-label { color: color-mix(in srgb, var(--gc) 70%, #333); }
 .pipe-grip { pointer-events: all; }
 .pipe-grip.ns { cursor: ns-resize; }
 .pipe-grip.ew { cursor: ew-resize; }
@@ -320,6 +341,51 @@ label.check input { width: auto; margin: 0; }
 .gate-send .gate-sub, .gate-receive .gate-sub { color: #3d5d93; }
 .gate-send .port-label, .gate-receive .port-label { color: #1f3f73; }
 .gate-send.gate { cursor: pointer; }
+/* phase 7 item 43, 🛢 ถังจำ: a database drawn as a cylinder (owner 10 Nov 2026: "รูป database (รูปทรงกลมกระบอก)"):
+   a lid standing over the top edge and a rounded bottom; the ports keep their places */
+.gate-memory.gate { background: #e9f6f0; border-color: #1d9e75; color: #085041; border-radius: 0 0 50% 50% / 0 0 14px 14px; border-top: none; }
+.gate-memory.gate::before { content: ""; position: absolute; left: -1.5px; right: -1.5px; top: -10px; height: 20px; border-radius: 50%;
+  background: #d3eee3; border: 1.5px solid #1d9e75; box-sizing: border-box; pointer-events: none; }
+.gate-memory .gate-head { position: relative; padding-top: 12px; }
+.gate-memory .ports { margin-bottom: 14px; }
+.gate-memory .gate-sym { color: #0f6e56; }
+.gate-memory .gate-title { color: #04342c; }
+.gate-memory .gate-sub, .gate-memory .port-label { color: #0f6e56; }
+.gate-memory.selected { outline-offset: 3px; }
+.ai-at-run { background: #eef5fc; color: #1f4f7f; border-radius: 6px; padding: 6px 8px; line-height: 1.5; }
+.if-age-help { margin-top: 6px; line-height: 1.6; background: #f6f5f0; border-radius: 6px; padding: 6px 8px; }
+.mem-modal.wide { width: min(720px, 92vw); max-height: 86vh; position: relative; }
+.mem-modal h4 { margin: 16px 0 6px; font-size: 14px; }
+.mem-close { position: absolute; top: 10px; right: 10px; }
+.mem-pic { width: 100%; height: auto; background: #f6f5f0; border-radius: 10px; margin: 6px 0 2px; }
+.mem-pic-box { fill: #fff; stroke: #b8b6ab; stroke-width: 1.2; }
+.mem-pic-box.dup { fill: #faece7; stroke: #d85a30; }
+.mem-pic-can { fill: #e1f5ee; stroke: #1d9e75; stroke-width: 1.6; }
+.mem-pic-t { font-size: 14px; font-weight: 600; fill: #2c2c2a; }
+.mem-pic-s { font-size: 11.5px; fill: #5f5e5a; }
+.mem-steps li, .mem-limits li { margin-bottom: 6px; line-height: 1.55; }
+.mem-steps ul { margin: 4px 0; padding-left: 18px; }
+.mem-table { border-collapse: collapse; width: 100%; }
+.mem-table td { border-top: 1px solid var(--line); padding: 5px 6px; vertical-align: top; }
+.mem-table td:first-child { white-space: nowrap; font-weight: 600; width: 1%; }
+.mem-code { background: #f6f5f0; border-radius: 8px; padding: 8px 10px; font-size: 12px; overflow-x: auto; margin: 4px 0; }
+.mem-limit-title { color: #a32d2d; }
+.mem-limits { background: #fcf4f4; border: 1px solid #f0c9c9; border-radius: 8px; padding: 8px 10px 4px 26px; }
+.mem-bucket-row { display: flex; gap: 6px; align-items: center; }
+.mem-bucket-row > select, .mem-bucket-row > input { flex: 1; min-width: 0; }
+.mem-bucket-row > input[type="number"] { flex: 0 0 90px; }
+.mem-key { display: flex; gap: 4px; align-items: center; margin-bottom: 6px; }
+.mem-key select { flex: 0 0 auto; width: auto; }
+.mem-key input { flex: 1; min-width: 0; }
+.mem-pct { display: flex; align-items: center; gap: 2px; font-size: 12px; }
+.mem-pct input { width: 52px; flex: none; }
+.mem-list { border: 1px solid var(--line); border-radius: 8px; max-height: 46vh; overflow: auto; margin-bottom: 8px; }
+.mem-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.mem-row:last-child { border-bottom: none; }
+.mem-row input { width: auto; margin-top: 3px; }
+.mem-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mem-row-label { font-size: 13px; word-break: break-word; }
+.mem-row-when { text-align: right; white-space: nowrap; }
 .proj-link { padding: 3px 0; }
 .proj-link .link { padding: 0; }
 .proj-link.bad { opacity: 0.85; }
@@ -711,12 +777,12 @@ label.improve-chg { display: flex; gap: 8px; align-items: flex-start; }
 .tb-menu button:hover:not(:disabled) { background: #f3f2ee; }
 .tb-menu .k { margin-left: auto; color: var(--muted); font-size: 12px; }
 .tb-menu .msep { height: 1px; background: var(--line); margin: 4px 6px; }
-.tb-menu .mtitle { font-size: 11px; color: var(--muted); padding: 4px 10px 2px; letter-spacing: .03em; }
+.tb-menu .mtitle { font-size: 11px; color: var(--muted); padding: 4px 10px 2px; letter-spacing: .03em; max-width: 340px; overflow-wrap: anywhere; }
 .toolbar button.on { background: #efeee9; }
 .split { display: inline-flex; }
 .split > .run-btn { border-radius: 7px 0 0 7px; }
 .split .menu-wrap .run-btn.caret { border-radius: 0 7px 7px 0; border-left: 1px solid rgba(255,255,255,.45); padding: 5px 8px; }
-/* one status button: Server · machines · slots · waiting for approval */
+/* one status button: Server · machines · jobs going · waiting for approval */
 .status-btn { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid #cfe5d7; background: #f2faf5; color: var(--ok); }
 .status-btn:hover:not(:disabled) { background: #e3f3e8; }
 .status-btn.warn { border-color: #ecd3a3; background: var(--warn-soft); color: var(--warn); }

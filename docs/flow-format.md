@@ -52,12 +52,12 @@
 | `type` | ชื่อบนหน้าจอ | ช่องอื่น |
 |---|---|---|
 | `none` | ยังไม่แปะ (ค่าเริ่มต้นของกล่องใหม่) | — · ตอนรันส่งของผ่านไปเฉยๆ ตรวจผังเตือน `NOTHING_ATTACHED` |
-| `agent` | Agent | `agents_md` (ข้อความ `AGENTS.md` ทั้งไฟล์ ต้องมี) · `examples`: `[{name, sha256, size, text?}]` ไฟล์ตัวอย่าง md / txt / pdf / jpg / png ที่อัปโหลดแล้ว (ไม่บังคับ ไม่เกิน 50 ไฟล์ ชื่อห้ามมี `,` `/` `\`) · PDF มี `text: {sha256, size, pages, words}` = ข้อความที่ Server อ่านออกมา (`POST /api/examples/pdf-text`) วางข้างไฟล์เป็น `ตัวอย่าง/<ชื่อ>.pdf.txt` · `provider`: `codex` / `claude` · `model` · `effort`: `low` / `medium` / `high` (Codex) · `timeout` วินาที |
+| `agent` | Agent | `agents_md` (ข้อความ `AGENTS.md` ทั้งไฟล์ ต้องมี) · `examples`: `[{name, sha256, size, text?}]` ไฟล์ตัวอย่าง md / txt / pdf / jpg / png ที่อัปโหลดแล้ว (ไม่บังคับ ไม่เกิน 50 ไฟล์ ชื่อห้ามมี `,` `/` `\`) · PDF มี `text: {sha256, size, pages, words}` = ข้อความที่ Server อ่านออกมา (`POST /api/examples/pdf-text`) วางข้างไฟล์เป็น `ตัวอย่าง/<ชื่อ>.pdf.txt` · `provider` / `model` / `effort`: ผังเก่ามี แต่ไม่ถูกใช้แล้ว (10 พ.ย. 2569: ค่าย โมเดล ความคิดลึก มาจากหน้าต่างรันเท่านั้น ส่งเป็น `ai` ตอนเริ่มรอบ · ไม่เลือก = Codex ค่าประจำของเครื่อง) · `timeout` วินาที |
 | `python` | Python | `scripts`: `[{name, sha256, size}]` ไฟล์ `.py` ที่อัปโหลดแล้ว (ต้องมี) · `main`: ชื่อไฟล์หลัก (ต้องอยู่ใน `scripts`) · `packages`: ชื่อแพ็กเกจตอน import ที่สคริปต์ใช้ เช่น `["PIL"]` (หน้าจอหาให้เองจากบรรทัด `import` ตอนอัปโหลด ตอนเผยแพร่กลายเป็น `py:<ชื่อ>` ใน `requires` ของกล่อง) · `timeout` |
 | `agent-python` | Agent + Python | ช่องของ `agent` ทั้งหมด + `scripts` + `packages` (ไม่มี `main` เพราะ Agent เลือกรันเอง) |
 | `passthrough` | ส่งผ่าน (แบบเดิม) | `port`, `delay` · ซ่อนจากหน้าจอ ใช้ในชุดทดสอบ |
 | `script` | คำสั่งแบบข้อความ (แบบเดิม) | `command` · ซ่อนจากหน้าจอ ผังเก่ายังรันได้ |
-| `llm-cli` | AI คำสั่งงาน (แบบเดิม) | `prompt`, `provider`, `model`, `effort` · หน้าจอแปลงเป็น `agent` ให้ตอนเปิด (`prompt` → `agents_md`) Server ยังรันแบบเดิมได้ |
+| `llm-cli` | AI คำสั่งงาน (แบบเดิม) | `prompt` (`provider`, `model`, `effort` ไม่ถูกใช้แล้ว เหมือน `agent`) · หน้าจอแปลงเป็น `agent` ให้ตอนเปิด (`prompt` → `agents_md`) Server ยังรันแบบเดิมได้ |
 
 ช่อง `agent` (ไม่บังคับ) = `{"id": "ag_…", "name": "…"}` Agent จากคลังที่กล่องนี้ถือ ([เฟส 3 ข้อ 10](DESIGN-phase3.md)) · ช่องอื่นของ `executor` คือค่าของ Agent ตัวนั้น (สำเนา) · ตอนเปิดผังและตอนเผยแพร่ ANVIL ใช้ค่าล่าสุดจากคลังแทนสำเนา · กล่องที่ไม่มี Agent = `{"type": "none"}`
 
@@ -85,13 +85,15 @@
 | `xor` | XOR มาก่อนได้ทำก่อน | 2 ขาขึ้นไป | `out` | — |
 | `timeout` | จับเวลา (ซ่อนจากแถบชิ้นส่วน) | `start`, `arrived` | `late` | `seconds` |
 | `buffer` | Buffer สะสมให้ครบ แล้วทำ | `in`, `release` | `out` | `size`, `scope`: `run` / `flow` (ข้ามรอบ) |
-| `filter` | IF ถ้า… | `in` | `pass` (จริง), `fail` (ไม่จริง) | `field`, `op` (`= != > >= < <= contains exists`), `value` |
+| `filter` | IF ถ้า… | `in` | `pass` (จริง), `fail` (ไม่จริง) | `field`, `op` (`= != > >= < <= contains exists newer older`), `value` · `newer` / `older` = วันที่ในค่านั้นอายุไม่เกิน / เก่ากว่า `value` วัน (อ่านไม่ออก = ไม่จริง) · ค่าที่ไม่ได้แนบมา ดูจากช่องในไฟล์ `.json` ของชิ้นนั้นด้วย |
 | `valve` | Valve วาล์ว | `in` | `out` | `open` (ค่าเริ่มต้น; การกดเปิดปิดจริงเก็บบน Server) |
 | `clock` | Timer นาฬิกา | (ไม่มี) | `tick` | `daily: "HH:MM"` หรือ `every_minutes` · `days` (ไม่บังคับ) วันที่ทำงาน `0` = จันทร์ … `6` = อาทิตย์ เช่น `[0,1,2,3,4]` = จ–ศ ไม่ใส่ = ทุกวัน ใส่ `[]` ไม่ได้ · เวลาเป็นเวลาท้องถิ่นของเครื่อง Server |
 | `delay` | Delay หน่วงเวลา | `in` | `out` | `seconds` |
 | `not` | NOT (เร็วๆ นี้) | `in` | `out` | — · ต่อท่อเข้าแล้วผังรันไม่ได้ (`NOT_UNFINISHED`) |
 | `send` | ส่งไปโรงงานอื่น | `in` | (ไม่มี) | `factory` ชื่อโรงงานปลายทาง · `inbox` id ของเกต `receive` ในผังนั้น (เฟส 7 10C) |
 | `receive` | รับจากโรงงานอื่น | (ไม่มี) | `out` | `autostart` (เริ่มรันเองเมื่อมีของเข้า ค่าเริ่มต้น `false`) · `format` (ไม่บังคับ) เช่น `"md"` · ของเข้าได้ 2 ทาง: เกต `send` ของโรงงานอื่น หรือนำเข้าไฟล์ / โฟลเดอร์เอง (`POST /api/flows/{name}/inbox/import`) |
+| `memory` | 🛢 ถังจำ (เช็กซ้ำ) | `in` | `new` · `dup` | `bucket` ชื่อถัง (ใช้ร่วมกันข้ามเกต/โรงงาน) · `keys` 1–5 อย่าง `[{from: "value"\|"first_line"\|"file", field?, match: "exact"\|"similar", percent?: 50–100}]` ซ้ำอย่างใดอย่างหนึ่ง = ซ้ำ · `within_days` (ค่าเริ่มต้น 30, 0 = ตลอด) · `record` (ค่าเริ่มต้น `true` = ของใหม่จดลงถัง) · `near` 0–10 (ค่าเริ่มต้น 3) · ของที่ออกมี `data["ถังจำ"]` = {ผล, ซ้ำเพราะ, ชนกับ, ของเก่าที่ใกล้เคียง, เตือน} (เฟส 7 ข้อ 43, `server/anvil/memory.py`) |
+| `store` | 📥 กล่องเก็บของ | `in` | `out` | ไม่มี · ของที่เข้ามาเก็บไว้ที่ `out` ข้ามรอบ ไม่ไหลต่อเองแม้มีท่อออก · ไหลออกเมื่อเริ่มรอบด้วย `POST /api/runs {version_id, release: "<id เกต>"}` (ปุ่ม ▶ ปล่อยออก) · ช่องออกมีสวิตช์แบบวาล์ว (`open`, ค่าเริ่มต้น `false` = ปิด · สั่งด้วย `POST /api/valves`) ปิดอยู่ปล่อยไม่ได้ (STORE_CLOSED) · `color` (ไม่บังคับ, `#rrggbb`) = สีกล่องบนผัง ไม่มีผลกับการทำงาน (เฟส 7 ข้อ 49) |
 
 รหัส `gate.type` ในไฟล์ไม่เปลี่ยนตามชื่อบนหน้าจอ เช่น IF ถ้า… ยังเป็น `filter` เพื่อให้ไฟล์ผังเก่าเปิดได้
 

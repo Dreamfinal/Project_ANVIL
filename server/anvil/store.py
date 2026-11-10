@@ -125,6 +125,7 @@ def ensure_factory_indexes(db: Database) -> None:
     db.gate_timers.create_index([("run_id", ASCENDING), ("gate", ASCENDING), ("trace", ASCENDING)])
     db.runs.create_index([("series.until", ASCENDING)], sparse=True)
     db.runs.create_index([("created_at", ASCENDING)])
+    db.memory_hits.create_index([("run_id", ASCENDING), ("gate", ASCENDING)])  # 🛢 ถังจำ (phase 7 item 43)
     # made here so they exist before a transaction writes them
     for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist"):
         if name not in db.list_collection_names():

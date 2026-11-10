@@ -1147,6 +1147,9 @@ def team_start_run(body: dict[str, Any] = Body(...), member: dict[str, Any] = De
     if body.get("stock"):  # "▶" on a box (phase 7 10E), on the member's own machine like any run of theirs
         from .stock import run_box
         return run_box(db, vid, str(body["stock"]), member=member)
+    if body.get("release"):  # "ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49), on the member's own machine
+        from .stock import release_store
+        return release_store(db, vid, str(body["release"]), member=member, ai=body.get("ai"))
     if _group_names(body):  # several factories (phase 7 10F): every one open to the team, all on their machine
         for n in _group_names(body):
             check_open(db, n)
@@ -1785,6 +1788,9 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     if body.get("stock"):  # "▶" on a box: what waits for it (phase 7 10E)
         from .stock import run_box
         return run_box(get_db(), vid, str(body["stock"]))
+    if body.get("release"):  # "ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49)
+        from .stock import release_store
+        return release_store(get_db(), vid, str(body["release"]), workers=body.get("workers"), ai=body.get("ai"))
     if _group_names(body):  # "หลายโรงงาน / ทุกโรงงาน" (phase 7 10F)
         return _start_group(vid, body, None)
     return q.start_run(get_db(), vid, body.get("inputs") or [],
@@ -1824,6 +1830,47 @@ def _with_group(run_id: str, act: Callable[[str], dict[str, Any]]) -> dict[str, 
         except q.QueueError:
             pass
     return r
+
+
+# ---------------------------------------------------------------- 🛢 ถังจำ, the memory gate's buckets (phase 7 item 43)
+
+def _memory_call(fn):
+    try:
+        return fn()
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/memory", dependencies=[Depends(require_admin)])
+def memory_buckets() -> dict[str, Any]:
+    from .memory import buckets
+    return {"buckets": buckets(get_db())}
+
+
+@app.post("/api/memory", dependencies=[Depends(require_admin)])
+def memory_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    from .memory import create
+    return _memory_call(lambda: create(get_db(), str(body.get("name") or ""), "หัวหน้า"))
+
+
+@app.get("/api/memory/{bucket}/entries", dependencies=[Depends(require_admin)])
+def memory_entries(bucket: str, q: str = "", skip: int = 0, limit: int = 100) -> dict[str, Any]:
+    from .memory import entries
+    return entries(get_db(), bucket, q, skip, limit)
+
+
+@app.post("/api/memory/{bucket}/delete", dependencies=[Depends(require_admin)])
+def memory_delete(bucket: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """ids = take those out · all = empty the bucket · drop = delete the bucket itself (with what is in it)"""
+    from .memory import remove
+    return remove(get_db(), bucket, body.get("ids"), bool(body.get("all")), bool(body.get("drop")))
+
+
+@app.get("/api/team/memory")
+def team_memory_buckets(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """the names of the buckets, for a member setting up a memory gate (looking into them is the owner's)"""
+    from .memory import buckets
+    return {"buckets": buckets(get_db())}
 
 
 # ---------------------------------------------------------------- pipes to other factories (phase 7 10C)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GateSymbol } from "./GateNode";
-import { FACTORY_GATES, GATE_INFO } from "./model";
+import { DATA_GATES, FACTORY_GATES, GATE_INFO } from "./model";
 
 type Props = {
   /** dropped on the canvas at this screen point */
@@ -110,8 +110,10 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
       {item(PARTS[0].kind, PARTS[0].name, PARTS[0].hint, <BoxIcon />)}
       {item(PARTS[1].kind, PARTS[1].name, PARTS[1].hint, <GroupIcon />)}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เกต</div>}
-      {Object.entries(GATE_INFO).filter(([k]) => !HIDDEN_GATES.has(k) && !FACTORY_GATES.has(k))
+      {Object.entries(GATE_INFO).filter(([k]) => !HIDDEN_GATES.has(k) && !FACTORY_GATES.has(k) && !DATA_GATES.has(k))
         .map(([k, info]) => item(k, info.name, info.hint, <GateSymbol kind={k} size={26} />, true))}
+      {collapsed ? <div className="palette-sep" /> : <div className="palette-title">ข้อมูล</div>}
+      {[...DATA_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">โรงงานอื่น</div>}
       {[...FACTORY_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เร็วๆ นี้</div>}

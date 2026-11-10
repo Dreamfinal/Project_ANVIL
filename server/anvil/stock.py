@@ -60,6 +60,12 @@ def _visible(p: dict[str, Any], routes: dict[str, list[dict[str, Any]]]) -> bool
     return bool(_where(p, routes)[2])
 
 
+def _stores(compiled: dict[str, Any]) -> set[str]:
+    """📥 กล่องเก็บของ (phase 7 item 49): what sits there leaves only by its own "ปล่อยออก", never by "▶" on a box
+    after it or by "ทำต่อของที่คาอยู่"."""
+    return {g for g, s in (compiled.get("gates") or {}).items() if s.get("type") == "store"}
+
+
 def _gates_before(compiled: dict[str, Any], box: str) -> set[str]:
     """The gates a piece passes on its way into this box (through gates only, no other box in between)."""
     gates = compiled.get("gates") or {}
@@ -108,11 +114,12 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         compiled = compile_flow(doc)
     routes = compiled["routes"]
     into = _goes_into(compiled)
+    stores = _stores(compiled)
     boxes: dict[str, dict[str, int]] = {}
 
     def add(node: str, key: str, n: int) -> None:
         b = boxes.setdefault(node, {"here": 0, "held": 0, "ready": 0})
-        b[key] += n
+        b[key] = b.get(key, 0) + n
 
     group = {"sink": "$sink", "sink_port": "$sink_port", "route": "$route", "taken": "$taken"}
     for row in (f.packets.aggregate([{"$match": PARKED}, {"$group": {"_id": group, "n": {"$sum": 1}}}]) if f is not None else []):
@@ -121,6 +128,10 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
             continue
         node, _, pending = _where(p, routes)
         add(node, "here", row["n"])
+        if node in stores:
+            if pending:  # a pipe leaves it: "ปล่อยออก" can send these on
+                add(node, "release", row["n"])
+            continue
         for d, _ in pending:
             for b in into.get(d, ()):
                 add(b, "ready", row["n"])
@@ -157,9 +168,10 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     got = lambda j: [it for ids in (j.get("inputs") or {}).values() for i in ids for it in items.get(i, [])]  # noqa: E731
     runs = {r["_id"]: r for r in f.runs.find({"_id": {"$in": list({p["run_id"] for p in pkts} | {j["run_id"] for j in held})}},
                                              {"by": 1, "member": 1})}
-    spec = compiled["boxes"].get(node) or {}
+    spec = compiled["boxes"].get(node) or (compiled.get("gates") or {}).get(node) or {}
     out_name = {o["id"]: o["name"] for o in spec.get("outputs") or []}
     into = _goes_into(compiled)
+    kept = node in _stores(compiled)  # 📥 กล่องเก็บของ: kept, whether or not a pipe leaves it
 
     def who(run_id: str) -> str | None:
         r = runs.get(run_id) or {}
@@ -171,11 +183,11 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
         _, port, pending = _where(p, routes)
         values = (p.get("data") or {}).get("values") if isinstance(p.get("data"), dict) else None
         own = values.get("score") if isinstance(values, dict) else None
-        out.append({"id": p["_id"], "kind": "on" if pending else "result", "run_id": p["run_id"], "trace": p["trace"],
+        out.append({"id": p["_id"], "kind": "kept" if kept else "on" if pending else "result", "run_id": p["run_id"], "trace": p["trace"],
                     "items": p.get("items") or [], "data": p.get("data"), "metrics": j.get("metrics"),
                     "score": p.get("score", own if isinstance(own, (int, float)) and not isinstance(own, bool) else None),
                     # the boxes it goes to (through the gates in between): where "▶" takes it
-                    "out_port": out_name.get(port, port),
+                    "out_port": None if kept else out_name.get(port, port),
                     "to": sorted({labels.get(b, b) for d, _ in pending for b in (into.get(d) or {d})}),
                     "input_items": got(j), "at": p["created_at"].isoformat() if p.get("created_at") else None,
                     **({"by": who(p["run_id"])} if who(p["run_id"]) else {})})
@@ -201,6 +213,7 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
     compiled = v["compiled"]
     routes = compiled["routes"]
     into = _goes_into(compiled)
+    stores = _stores(compiled)
     labels = {**{b: s["label"] for b, s in compiled["boxes"].items()},
               **{g: s.get("label") or g for g, s in (compiled.get("gates") or {}).items()}}
     found: list[dict[str, Any]] = []
@@ -208,6 +221,8 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
         if not _visible(p, routes):
             continue
         at, port, pending = _where(p, routes)
+        if at in stores:
+            continue
         if not any(node in (into.get(d) or {d}) for d, _ in pending):
             continue
         found.append(p)
@@ -274,18 +289,25 @@ def delete(db: Database, name: str, ids: list[str] | None = None, node: str | No
 
 # --------------------------------------------------------------------------- taking what waits into a run
 
-def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], first: str | None) -> int:
+def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], first: str | None,
+         source: str | None = None) -> int:
     """Inside a run's start transaction: what waits goes into this run (phase 7 10E/10F "ทำต่อของที่คาอยู่").
     first = a box: what waits for that box (pieces the boxes before it finished, through the gates in between;
     the run's stopped work at that box; pieces other factories sent to an inbox in front of it).
     None = everything waiting anywhere in this factory. Whoever starts the run has its machine work on them
-    ("ใครกด ก็รันที่เครื่องคนนั้น"), so pieces any team member sent are taken too. Returns how many."""
+    ("ใครกด ก็รันที่เครื่องคนนั้น"), so pieces any team member sent are taken too. Returns how many.
+    source = a 📥 กล่องเก็บของ: "ปล่อยออก", only what is kept there goes along its pipe (phase 7 item 49); what is
+    kept in a store never goes otherwise."""
     from .factories import INBOX, _deliver as inbox_deliver
     routes = compiled["routes"]
     run_id = run["_id"]
-    if first is not None:
+    stores = _stores(compiled)
+    if source is not None:
+        targets = None
+        held_q: dict[str, Any] = {"_id": None}  # no stopped work, no inboxes: only the store
+    elif first is not None:
         targets = {first} | _gates_before(compiled, first)
-        held_q: dict[str, Any] = {"box": first, "status": "HELD"}
+        held_q = {"box": first, "status": "HELD"}
     else:
         targets = None
         held_q = {"status": "HELD"}
@@ -296,9 +318,14 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
                 "from_stock": src, "created_at": q.now()}
 
     n = 0
-    for p in list(f.packets.find(PARKED, session=s)):
+    where = {**PARKED, "sink": True, "sink_port": f"{source}:out"} if source is not None else PARKED
+    for p in list(f.packets.find(where, session=s)):
         if not _visible(p, routes):
             continue
+        at = _where(p, routes)[0]
+        if (source is None) == (at in stores):  # a store's pieces: only its own "ปล่อยออก"; it: only those
+            continue
+        went = False
         for d, port in _where(p, routes)[2]:
             if (targets is not None and d not in targets) or (d not in compiled["boxes"] and d not in (compiled.get("gates") or {})):
                 continue
@@ -309,7 +336,9 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
             pkt = copy(p, p["_id"])
             f.packets.insert_one(pkt, session=s)
             q._deliver(f, s, run, compiled, pkt, d, port)
-            n += 1
+            if source is None or not went:  # a released piece counts once, however many pipes leave the store
+                n += 1
+            went = True
     for jid in [j["_id"] for j in f.jobs.find(held_q, {"_id": 1}, session=s)]:
         j = f.jobs.find_one_and_update({"_id": jid, "status": "HELD"},
                                        {"$set": {"status": "CANCELLED", "moved_to": run_id, "updated_at": q.now()}}, session=s)
@@ -329,6 +358,8 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         n += 1
     # pieces other factories sent, waiting in an inbox of this factory (in front of the box, or any)
     for gid, g in (compiled.get("gates") or {}).items():
+        if source is not None:
+            break
         if g.get("type") != "receive" or (targets is not None and not (_goes_into(compiled).get(gid, set()) & targets)):
             continue
         for doc in list(f[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting"}, session=s).sort("at", 1).limit(10_000)):
@@ -342,5 +373,21 @@ def run_box(db: Database, version_id: str, box: str, member: dict[str, Any] | No
     """"▶" on a box: a run of that box alone with everything waiting for it. What it makes sits at the box."""
     r = q.start_run(db, version_id, [], range_={"from": box, "to": box}, take="first", member=member)
     return {"run_id": r["run_id"], "inputs": r.get("taken", 0), "box": box}
+
+
+def release_store(db: Database, version_id: str, gate: str, member: dict[str, Any] | None = None,
+                  workers: Any = None, ai: Any = None) -> dict[str, Any]:
+    """"ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49, owner 11 Nov 2026: "ถ้าฉันอยากใช้ของในกล่องนั้นอะ ต่อวาว แล้ว
+    กดเปิดออกมา มันควรไหลออกไปได้นะ"): a run of the rest of the flow with everything kept there.
+    Its way out has a switch like a valve (owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว"), closed
+    unless opened: a closed one lets nothing out."""
+    from .gates import valve_open
+    v = q._version(q.on_version(db, version_id), version_id)
+    g = (v["compiled"].get("gates") or {}).get(gate) or {}
+    if (g.get("type") == "store" and f"{gate}:out" in v["compiled"]["routes"]
+            and not valve_open(db, None, v["name"], gate, {"open": bool(g.get("config", {}).get("open"))})):
+        raise q.QueueError(422, "STORE_CLOSED", f"ช่องออกของ {g['label']} ปิดอยู่ เปิดช่องออกก่อนแล้วค่อยปล่อย")
+    r = q.start_run(db, version_id, [], member=member, workers=workers, ai=ai, release=gate)
+    return {"run_id": r["run_id"], "inputs": r.get("taken", 0), "gate": gate}
 
 

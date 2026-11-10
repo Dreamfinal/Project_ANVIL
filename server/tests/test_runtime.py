@@ -433,6 +433,100 @@ class RuntimeTests(unittest.TestCase):
         self.wait(run, timeout=60)
         self.assertEqual((len(self.job_sizes(run, "P")), len(self.job_sizes(run, "F"))), (5, 5))
 
+    # ---- 🛢 ถังจำ, the memory gate (phase 7 item 43)
+    def mem_flow(self, t, **cfg):
+        return flow([box("S", requires=[t]), gate("mem", "memory", ["in"], ["new", "dup"], **cfg),
+                     box("N", requires=[t]), box("D", requires=[t])],
+                    [edge("S", "out", "mem", "in"), edge("mem", "new", "N", "in"), edge("mem", "dup", "D", "in")])
+
+    def mem_notes(self, run, box_id):
+        out = []
+        for j in self.db.jobs.find({"run_id": run, "box": box_id}):
+            for p in self.db.packets.find({"_id": {"$in": j["inputs"]["in"]}}):
+                out.append(p["data"]["ถังจำ"])
+        return out
+
+    def test_g7m_memory_gate_catches_news_seen_before(self):
+        """Owner 10 Nov 2026 ("เชคข่าวซ้ำ"): the same link (written a little differently) is "dup", in the same run and
+        in a later one; what it clashed with goes along for the next box to read."""
+        t = "g7m"
+        f = self.mem_flow(t, bucket="ข่าว-g7m", keys=[{"from": "value", "field": "url", "match": "exact"}], within_days=30, record=True)
+        self.workers(1, [t])
+        urls = ["https://a.com/x", "https://b.com/y", "http://www.a.com/x/?utm_source=fb", "https://b.com/y#top"]
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"url": u, "title": f"ข่าว {i}"}} for i, u in enumerate(urls)])
+        self.wait(run, timeout=60)
+        self.assertEqual((len(self.job_sizes(run, "N")), len(self.job_sizes(run, "D"))), (2, 2))
+        dups = self.mem_notes(run, "D")
+        self.assertTrue(all(n["ผล"] == "ซ้ำ" and n["ซ้ำเพราะ"] == "url ตรงกัน" and n["ชนกับ"]["label"] for n in dups))
+        self.assertTrue(all(n.get("จดลงถังแล้ว") for n in self.mem_notes(run, "N")))
+        st = self.admin.json("GET", f"/api/runs/{run}")
+        self.assertEqual(st["gates"]["mem"]["detail"], "ใหม่ 2 · ซ้ำ 2")
+        # a later run remembers
+        run2 = self.start(f, [{"box": "S", "port": "in", "data": {"url": "https://a.com/x"}},
+                              {"box": "S", "port": "in", "data": {"url": "https://c.com/z"}}])
+        self.wait(run2, timeout=60)
+        self.assertEqual((len(self.job_sizes(run2, "N")), len(self.job_sizes(run2, "D"))), (1, 1))
+        b = {x["name"]: x for x in self.admin.json("GET", "/api/memory")["buckets"]}
+        self.assertEqual(b["ข่าว-g7m"]["count"], 3)
+        ents = self.admin.json("GET", "/api/memory/" + urllib.request.quote("ข่าว-g7m") + "/entries")
+        self.assertEqual(ents["total"], 3)
+        # taking an entry out forgets it
+        gone = [e["id"] for e in ents["entries"] if "c.com" in e["fields"].get("value:url", "")]
+        self.assertEqual(self.admin.json("POST", "/api/memory/" + urllib.request.quote("ข่าว-g7m") + "/delete", {"ids": gone})["deleted"], 1)
+        run3 = self.start(f, [{"box": "S", "port": "in", "data": {"url": "https://c.com/z"}}])
+        self.wait(run3, timeout=60)
+        self.assertEqual(len(self.job_sizes(run3, "N")), 1)
+
+    def test_g7n_memory_gate_similar_titles_check_only_and_missing(self):
+        """"เชคหัวข้อข่าวซ้ำ": a title much like one in the bucket is "dup"; a gate that only checks writes nothing;
+        a piece without the value goes "new" with a warning and is not written."""
+        t = "g7n"
+        rec = self.mem_flow(t, bucket="หัวข้อ-g7n", keys=[{"from": "value", "field": "title", "match": "similar", "percent": 80}],
+                            within_days=0, record=True, near=3)
+        self.workers(1, [t])
+        run = self.start(rec, [{"box": "S", "port": "in", "data": {"title": "น้ำท่วมหนักที่เชียงใหม่ ทหารเร่งช่วยชาวบ้าน"}}])
+        self.wait(run, timeout=60)
+        chk = self.mem_flow(t, bucket="หัวข้อ-g7n", keys=[{"from": "value", "field": "title", "match": "similar", "percent": 80}],
+                            within_days=0, record=False, near=3)
+        run2 = self.start(chk, [{"box": "S", "port": "in", "data": {"title": "น้ำท่วมหนักที่เชียงใหม่ ทหารเร่งช่วยชาวบ้านแล้ว"}},
+                                {"box": "S", "port": "in", "data": {"title": "ราคาทองวันนี้ขึ้นอีก 200 บาท"}},
+                                {"box": "S", "port": "in", "data": {"other": 1}}])
+        self.wait(run2, timeout=60)
+        self.assertEqual((len(self.job_sizes(run2, "N")), len(self.job_sizes(run2, "D"))), (2, 1))
+        dup = self.mem_notes(run2, "D")[0]
+        self.assertTrue(dup["ซ้ำเพราะ"].startswith("title คล้ายกัน"))
+        news = self.mem_notes(run2, "N")
+        self.assertEqual(sum(1 for n in news if "เตือน" in n), 1)
+        self.assertFalse(any(n.get("จดลงถังแล้ว") for n in news))
+        self.assertEqual(self.admin.json("GET", "/api/memory/" + urllib.request.quote("หัวข้อ-g7n") + "/entries")["total"], 1)
+
+    def test_g7p_if_checks_how_old_the_news_is(self):
+        """Owner 10 Nov 2026 ("เชควันที่ข่าว"): IF "อายุไม่เกิน N วัน" reads the date as sites write it (Thai year and
+        months too); not a date = "ไม่จริง"; a date inside the piece's .json file counts as well."""
+        from datetime import datetime, timedelta, timezone
+        t = "g7p"
+        now = datetime.now(timezone(timedelta(hours=7)))
+        thai_m = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."]
+        d2, d3, d40 = now - timedelta(days=2), now - timedelta(days=3), now - timedelta(days=40)
+        f = flow([box("S", requires=[t]), gate("age", "filter", ["in"], ["pass", "fail"], field="วันที่", op="newer", value=7),
+                  box("P", requires=[t]), box("F", requires=[t])],
+                 [edge("S", "out", "age", "in"), edge("age", "pass", "P", "in"), edge("age", "fail", "F", "in")])
+        self.workers(1, [t])
+        in_file = self.upload("ข่าว.json", json.dumps({"หัวข้อ": "x", "วันที่": d3.strftime("%Y-%m-%dT%H:%M:%S+07:00")}, ensure_ascii=False))
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"วันที่": d2.strftime("%Y-%m-%d")}},
+                             {"box": "S", "port": "in", "data": {"วันที่": f"{d2.day} {thai_m[d2.month - 1]} {d2.year + 543}"}},
+                             {"box": "S", "port": "in", "data": {"วันที่": d40.strftime("%d/%m/") + str(d40.year + 543)}},
+                             {"box": "S", "port": "in", "data": {"วันที่": "เมื่อวาน"}},
+                             {"box": "S", "port": "in", "items": [in_file], "data": None}])
+        self.wait(run, timeout=60)
+        self.assertEqual((len(self.job_sizes(run, "P")), len(self.job_sizes(run, "F"))), (3, 2))
+        r = self.admin.json("POST", "/api/compile", flow([gate("a2", "filter", ["in"], ["pass", "fail"], field="วันที่", op="older", value="x")], []))
+        self.assertTrue(any(i["code"] == "GATE_CONFIG" and "จำนวนวัน" in i["message"] for i in r["issues"]))
+
+    def test_g7o_memory_gate_needs_a_bucket(self):
+        r = self.admin.json("POST", "/api/compile", self.mem_flow("g7o", bucket="", keys=[{"from": "value", "field": "url"}]))
+        self.assertTrue(any(i["code"] == "GATE_CONFIG" and "ถัง" in i["message"] for i in r["issues"]))
+
     def test_g8_valve_holds_until_opened(self):
         t = "g8"
         f = flow([box("S", requires=[t]), gate("valve8", "valve", ["in"], ["out"], open=False), box("C", requires=[t])],
@@ -652,7 +746,7 @@ class RuntimeTests(unittest.TestCase):
     def test_r5_the_run_dialog_picks_the_model_and_effort(self):
         """Owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่มให้ปรับก่อนกดรันนะ": the model /
         effort picked in the run dialog reaches Codex for every AI box of the run (not the box's own); without a pick
-        the box's own; a bad pick is refused."""
+        the machine's defaults (never what an older flow still has in the box); a bad pick is refused."""
         t = "r5"
         f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "ARGS",
                                                      "model": "gpt-box-own", "effort": "low"})], [])
@@ -664,7 +758,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["ai"], {"model": "gpt-picked", "effort": "xhigh"})
         run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
         self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
-        self.assertIn("model=gpt-box-own effort=low", answer(run), "no pick: the box's own")
+        # owner 10 Nov 2026: the model is picked when you press run, not in the box: an older flow's box model is not used
+        self.assertRegex(answer(run), r"model= effort=\r?\n", "no pick: the machine's own defaults, not the box's")
         with self.assertRaises(ApiError) as e:
             self.start(f, [{"box": "ag", "port": "in", "data": {}}], ai={"effort": "a lot"})
         self.assertEqual(e.exception.status, 422)
@@ -1695,6 +1790,69 @@ class RuntimeTests(unittest.TestCase):
         st = self.admin.json("GET", f"/api/runs/{run2}")
         self.assertEqual((st["state"], st["jobs"], st["results"]), ("cancelled", {"CANCELLED": 1}, 0), "no late DONE")
 
+    def test_p14_a_store_keeps_until_let_out(self):
+        """Phase 7 item 49, 📥 กล่องเก็บของ (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้" · "ถ้าฉันอยากใช้ของในกล่องนั้น
+        … มันควรไหลออกไปได้นะ"): what comes in stays there over the run even with a pipe out of it; "▶" on the box after
+        it does not take it; its way out is closed until opened; "ปล่อยออก" sends all of it along the pipe (through the
+        valve) and on to the end."""
+        t, name = "p14", "เก็บของ-p14"
+        f = flow([box("A", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("v14", "valve", ["in"], ["out"], open=True),
+                  box("C", requires=[t]), gate("sx", "store", ["in"], ["out"])],
+                 [edge("A", "out", "st", "in"), edge("st", "out", "v14", "in"), edge("v14", "out", "C", "in"),
+                  edge("C", "out", "sx", "in")])
+        stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        release = lambda g: self.admin.json("POST", "/api/runs", {"version_id": vid, "release": g})  # noqa: E731
+        self.workers(1, [t])
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)])
+        st = self.wait(run)
+        self.assertEqual((st["jobs"], st["results"]), ({"DONE": 2}, 2), "A ran; C did not: kept in the store")
+        s = stock()
+        self.assertEqual((s["st"]["here"], s["st"].get("release"), s.get("C", {}).get("ready", 0)), (2, 2, 0))
+        kept = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
+        self.assertEqual([(p["kind"], p["to"]) for p in kept], [("kept", ["C"])] * 2, "the list of what is kept, and where it would go")
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock/C?waiting=1")["pieces"], [], "not waiting for C")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "C"})
+        self.assertEqual(e.exception.code, "NOTHING_WAITING", "▶ on C does not empty the store")
+        with self.assertRaises(ApiError) as e:  # owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว"
+            release("st")
+        self.assertEqual(e.exception.code, "STORE_CLOSED", "its way out starts closed")
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
+
+        r = release("st")
+        self.assertEqual(r["inputs"], 2)
+        st = self.wait(r["run_id"])
+        self.assertEqual(st["jobs"], {"DONE": 2}, "both went through the valve into C")
+        s = stock()
+        self.assertEqual((s.get("st", {}).get("here", 0), s["sx"]["here"], s["sx"].get("release", 0)), (0, 2, 0),
+                         "out of the first store, kept in the one at the end")
+        self.assertEqual(sorted(p["data"]["n"] for p in self.admin.json("GET", f"/api/runs/{r['run_id']}/results")), [1, 2])
+        for g, code in (("st", "NOTHING_KEPT"), ("sx", "STORE_NO_PIPE"), ("A", "NOT_A_STORE")):
+            with self.assertRaises(ApiError) as e:
+                release(g)
+            self.assertEqual(e.exception.code, code)
+
+    def test_p13_a_first_box_with_no_input_just_starts(self):
+        """Owner 10 Nov 2026: "กล่องแรก สถานีแรก มันเป็นจุดเริ่มต้น มันไม่ต้องมี input ก็ได้นิ": a box with no input port
+        at all is started with port "" (nothing goes in): one job per set, with no inputs; the wrong way round is
+        refused (port "" on a box that has inputs, a made-up port on one that has none)."""
+        t = "p13"
+        self.workers(1, [t])
+        f = flow([box("S", ins=(), requires=[t]), box("B", requires=[t])], [edge("S", "out", "B", "in")])
+        run = self.start(f, [{"box": "S", "port": "", "data": {"n": 0}}], series={"conc": 2, "rounds": 2})
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["state"], "finished")
+        jobs = list(self.db.jobs.find({"run_id": run}))
+        self.assertEqual(len(jobs), 4, "4 sets, one start each")
+        self.assertTrue(all(j["box"] == "S" and j["inputs"] == {} and j["status"] == "DONE" for j in jobs))
+        run = self.start(f, [{"box": "S", "port": "", "data": None}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        for bad in ([{"box": "B", "port": "", "data": None}], [{"box": "S", "port": "in", "data": None}]):
+            with self.assertRaises(ApiError) as e:
+                self.start(f, bad)
+            self.assertEqual(e.exception.status, 422)
+
     def test_p12_run_ten_at_once_on_a_two_slot_machine(self):
         """Owner 10 Nov 2026: "ฉันตั้งให้มันรัน 3 session พร้อมกัน แต่พอรันจริงมันรันแค่ 2" · "ช่องงานไม่ควรไปอยู่ที่อื่น มันควร
         อยู่ตอนจะกดรัน … ถ้าเลือกจะรัน 10 session มันก็ต้องรันพร้อมกันได้ 10 session": a machine set to 2 slots works on
@@ -1799,10 +1957,11 @@ class RuntimeTests(unittest.TestCase):
         t = "p6"
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 0.1})], [])
         self.workers(2, [t], slots=2)
-        deadline = time.time() + 20
-        while self.db.workers.count_documents({"name": {"$regex": "^test_p6"}}) < 2 and time.time() < deadline:
+        deadline = time.time() + 60  # the second machine can take a while to join when the whole suite is running
+        while not (w1 := self.db.workers.find_one({"name": {"$regex": "^test_p6.*-1$"}})) and time.time() < deadline:
             time.sleep(0.1)
-        chosen = self.db.workers.find_one({"name": {"$regex": "^test_p6.*-1$"}})["_id"]
+        self.assertIsNotNone(w1, "the second machine joined")
+        chosen = w1["_id"]
         run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(8)],
                          series={"conc": 1, "rounds": 1}, workers=[chosen])
         self.wait(run)

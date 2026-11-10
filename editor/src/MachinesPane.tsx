@@ -257,7 +257,7 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
         {pending.map((w) => (
           <div key={w.worker_id} className="pend">
             <b>{w.name}</b> ขอเข้าร่วม <span className="muted small">· {ago(w.created_at)}</span>
-            <div className="small">{w.slots} ช่องงาน · {w.tags.filter((t) => TOOL_TAGS.includes(t)).join(", ") || "ไม่มี Codex / Claude"}{w.online ? "" : " · ตอนนี้ออฟไลน์"}</div>
+            <div className="small">{w.tags.filter((t) => TOOL_TAGS.includes(t)).join(", ") || "ไม่มี Codex / Claude"}{w.online ? "" : " · ตอนนี้ออฟไลน์"}</div>
             <div className="small muted">ใส่รหัสเข้าร่วมถูก แต่ยังรับงานไม่ได้จนกว่าคุณจะอนุมัติ</div>
             <div className="row-btns">
               <button className="primary" onClick={() => act(w, "approve", undefined, `อนุมัติ ${w.name} แล้ว เริ่มรับงานได้เลย`)}>อนุมัติ</button>
@@ -294,8 +294,9 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
               {w.tags.filter((t) => !TOOL_TAGS.includes(t)).slice(0, 4).map((t) => <span key={t} className="badge">{t}</span>)}
             </div>
             {w.online && <>
-              <div className="m-load"><span className="mbar"><div style={{ width: `${Math.min(100, (w.busy / Math.max(1, w.slots)) * 100)}%` }} /></span>
-                <span>{w.busy}/{w.slots} ช่อง</span></div>              <div className="m-doing">{d ? `ทำอยู่: ${d}` : w.paused ? "ไม่หยิบงานใหม่" : "ว่าง"}</div>
+              {/* no "busy/slots" bar (owner 10 Nov 2026): how many at once is set when you press run, the machine follows */}
+              {w.busy > 0 && <div className="m-load"><span>ทำอยู่ {w.busy} งาน</span></div>}
+              <div className="m-doing">{d ? `ทำอยู่: ${d}` : w.paused ? "ไม่หยิบงานใหม่" : "ว่าง"}</div>
             </>}
             <div className="m-acts">
               {isLocal && (workers?.local.running

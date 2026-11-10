@@ -28,6 +28,7 @@ const BACK = 1.5;     // going right to left costs this much more: pipes do not 
 const EARLY = 0.02;   // a little for every unit run along the row it leaves on: pipes turn soon after leaving,
                       // which leaves the room near the ports for the pipes laid after
 const SHARE = 0.25;   // along a pipe into the same port: cheap, so they join
+const NEAR = 3;       // second try only: every unit run closer than PAD to a box or a name costs this much more
 const MARGIN = 300;   // room around everything for pipes that go round
 const LIMIT = 600000; // grid steps one pipe may look at
 
@@ -219,7 +220,8 @@ export function computeRoutes(s: ReactFlowState): Map<string, Route | null> {
   // the corners of pipes laid by hand are grid lines too, so they can be marked as taken exactly
   const fixedXs = plans.flatMap((p) => (p.fixed ?? []).filter((_, k) => k % 2 === 0));
   const fixedYs = plans.flatMap((p) => (p.fixed ?? []).filter((_, k) => k % 2 === 1));
-  const xs = lines([...plans.flatMap((p) => [p.sx + STUB, p.tx - STUB]), ...fixedXs], obs.flatMap((o) => [o.x - PAD, o.r + PAD]),
+  // (and a line just beside every port: the second try may turn there when a box leaves no room for the stub)
+  const xs = lines([...plans.flatMap((p) => [p.sx + STUB, p.tx - STUB, p.sx + 3, p.tx - 3]), ...fixedXs], obs.flatMap((o) => [o.x - PAD, o.r + PAD]),
     Math.min(minX, ...fixedXs), Math.max(maxX, ...fixedXs));
   const ys = lines([...plans.flatMap((p) => [p.sy, p.ty]), ...fixedYs], obs.flatMap((o) => [o.y - PAD, o.b + PAD]),
     Math.min(minY, ...fixedYs), Math.max(maxY, ...fixedYs));
@@ -285,60 +287,94 @@ export function computeRoutes(s: ReactFlowState): Map<string, Route | null> {
     }
     for (const p of order) {
     if (p.fixed) continue;
-    round++;
     const skip = ancestors(lookup, p.home);
     const box = p.home ? lookup.get(p.home) : null;
     const reg = box ? (() => { const r = rectOf(box); return { x: r.x + 2, y: r.y + GROUP_HEAD + 2, r: r.r - 2, b: r.b - 2 }; })()
       : { x: minX, y: minY, r: maxX, b: maxY };
-    const blocked = (i: number, j: number) => {
+    // 0 = free · 1 = within PAD of a box or a name · 2 = in a box / name, or out of the group the pipe lives in
+    const where = (i: number, j: number) => {
       const x = xs[i], y = ys[j];
-      if (x < reg.x || x > reg.r || y < reg.y || y > reg.b) return true;
-      for (const o of overX[i]) if (y > o.y - PAD && y < o.b + PAD && !(o.skipBy && skip.has(o.skipBy))) return true;
-      return false;
+      if (x < reg.x || x > reg.r || y < reg.y || y > reg.b) return 2;
+      let w = 0;
+      for (const o of overX[i]) {
+        if ((o.skipBy && skip.has(o.skipBy)) || y <= o.y - PAD || y >= o.b + PAD) continue;
+        if (x > o.x && x < o.r && y > o.y && y < o.b) return 2;
+        w = 1;
+      }
+      return w;
     };
     const { si, sj, ti, tj } = ends.get(p)!;
-    const S = at(si, sj), T = at(ti, tj);
+    const T = at(ti, tj);
     // its own straight bits: not walked again (no doubling back over them)
     const own = (i: number, j: number) => (j === sj && xs[i] < xs[si] - 0.5 && xs[i] > p.sx - 1)
       || (j === tj && xs[i] > xs[ti] + 0.5 && xs[i] < p.tx + 1);
     const h = (i: number, j: number) => Math.abs(xs[i] - xs[ti]) + Math.abs(ys[j] - ys[tj]);
-    const heap = new Heap();
-    const start = S * 2;
-    g[start] = 0; from[start] = -1; stamp[start] = round;
-    heap.push(h(si, sj), start);
-    let found = -1, looked = 0;
-    while (heap.size && looked++ < LIMIT) {
-      const st = heap.pop(), node = st >> 1, d = st & 1, gi = g[st];
-      if (node === T && d === 0) { found = st; break; } // into the port level, never from straight above or below
-      const i = (node / NY) | 0, j = node - i * NY;
-      for (let k = 0; k < 4; k++) {
-        const ni = k === 0 ? i + 1 : k === 1 ? i - 1 : i, nj = k === 2 ? j + 1 : k === 3 ? j - 1 : j;
-        if (ni < 0 || ni >= NX || nj < 0 || nj >= NY) continue;
-        const nd = k < 2 ? 0 : 1, nb = at(ni, nj);
-        if (nb !== T && (blocked(ni, nj) || own(ni, nj))) continue;
-        const seg = nd === 0 ? segH[at(Math.min(i, ni), j)] : segV[at(i, Math.min(j, nj))];
-        if (other(seg, p.bus)) continue;                                    // never along another pipe
-        if (other(nd === 0 ? nodeH[nb] : nodeV[nb], p.bus)) continue;       // nor onto its end or turn
-        const len = nd === 0 ? Math.abs(xs[ni] - xs[i]) : Math.abs(ys[nj] - ys[j]);
-        let c = (seg === p.bus ? len * SHARE : len) * (k === 1 ? BACK : 1);
-        if (nd === 0 && j === sj) c += len * EARLY;
-        if (nd !== d) {
-          if (other(nodeH[node], p.bus) || other(nodeV[node], p.bus)) continue; // no turning on another pipe
-          c += BEND;
+    /** close = the second try: it may run close to boxes and names (never through one), paying for it, and it
+     *  may leave / reach its port's straight bit anywhere along it, from above or below (the stub gets shorter) */
+    const onStub = (i: number, j: number, which: "s" | "t") => which === "s"
+      ? j === sj && xs[i] > p.sx + 0.5 && xs[i] <= xs[si] + 0.5
+      : j === tj && xs[i] >= xs[ti] - 0.5 && xs[i] < p.tx - 0.5;
+    const search = (close: boolean): { cost: number; way: number[] } | null => {
+      round++;
+      const heap = new Heap();
+      const begin = (i: number, cost: number) => {
+        const st = at(i, sj) * 2;
+        g[st] = cost; from[st] = -1; stamp[st] = round;
+        heap.push(cost + h(i, sj), st);
+      };
+      if (!close) begin(si, 0);
+      else for (let i = 0; i < NX; i++) if (onStub(i, sj, "s") && where(i, sj) !== 2) begin(i, (xs[si] - xs[i]) * 2); // the full stub if it can
+      const goal = (node: number, d: number) => {
+        if (!close) return node === T && d === 0; // into the port level, never from straight above or below
+        const i = (node / NY) | 0, j = node - i * NY;
+        return onStub(i, j, "t") && where(i, j) !== 2;
+      };
+      let found = -1, looked = 0;
+      while (heap.size && looked++ < LIMIT) {
+        const st = heap.pop(), node = st >> 1, d = st & 1, gi = g[st];
+        if (goal(node, d)) { found = st; break; }
+        const i = (node / NY) | 0, j = node - i * NY;
+        for (let k = 0; k < 4; k++) {
+          const ni = k === 0 ? i + 1 : k === 1 ? i - 1 : i, nj = k === 2 ? j + 1 : k === 3 ? j - 1 : j;
+          if (ni < 0 || ni >= NX || nj < 0 || nj >= NY) continue;
+          const nd = k < 2 ? 0 : 1, nb = at(ni, nj);
+          const end = close ? onStub(ni, nj, "t") : nb === T;
+          const w = end && !close ? 0 : where(ni, nj);
+          if (w === 2 || (!end && ((w === 1 && !close) || own(ni, nj)))) continue;
+          const seg = nd === 0 ? segH[at(Math.min(i, ni), j)] : segV[at(i, Math.min(j, nj))];
+          if (other(seg, p.bus)) continue;                                    // never along another pipe
+          if (other(nd === 0 ? nodeH[nb] : nodeV[nb], p.bus)) continue;       // nor onto its end or turn
+          const len = nd === 0 ? Math.abs(xs[ni] - xs[i]) : Math.abs(ys[nj] - ys[j]);
+          let c = (seg === p.bus ? len * SHARE : len) * (k === 1 ? BACK : 1);
+          if (nd === 0 && j === sj) c += len * EARLY;
+          if (w === 1) c += len * NEAR;
+          if (nd !== d) {
+            if (other(nodeH[node], p.bus) || other(nodeV[node], p.bus)) continue; // no turning on another pipe
+            c += BEND;
+          }
+          if (other(nd === 0 ? nodeV[nb] : nodeH[nb], p.bus)) c += CROSS;
+          const ns = nb * 2 + nd, ng = gi + c;
+          if (stamp[ns] === round && g[ns] <= ng) continue;
+          stamp[ns] = round; g[ns] = ng; from[ns] = st;
+          heap.push(ng + h(ni, nj), ns);
         }
-        if (other(nd === 0 ? nodeV[nb] : nodeH[nb], p.bus)) c += CROSS;
-        const ns = nb * 2 + nd, ng = gi + c;
-        if (stamp[ns] === round && g[ns] <= ng) continue;
-        stamp[ns] = round; g[ns] = ng; from[ns] = st;
-        heap.push(ng + h(ni, nj), ns);
       }
+      if (found < 0) return null;
+      const way: number[] = [];
+      for (let st = found; st >= 0; st = from[st]) way.push(st >> 1);
+      return { cost: g[found], way: way.reverse() };
+    };
+    // a box put right up against the port its pipe goes to (a group's exit names, owner 10 Nov 2026: "ทำไมสายมัน
+    // เป็นแบบนี้อะ จูนก็ไม่ได้ แถมทับกล่องอีก") leaves no way clear by PAD: that pipe was a curve over the boxes,
+    // or went all the way round. Then a second try close to the boxes: still right-angled, never through a box,
+    // and it can be dragged like any other
+    let best = search(false);
+    if (!best || best.cost > 2 * (p.len + 4 * BEND) + 200) {
+      const near = search(true);
+      if (near && (!best || near.cost < best.cost)) best = near;
     }
-    if (found < 0) { routes.set(p.id, null); continue; }
-
-    // the grid points of the way, then the corners only
-    const way: number[] = [];
-    for (let st = found; st >= 0; st = from[st]) way.push(st >> 1);
-    way.reverse();
+    if (!best) { routes.set(p.id, null); continue; }
+    const way = best.way;
     // where it crosses a pipe laid before it: a bridge (looked up before this pipe is laid itself)
     const hops: number[] = [];
     for (let k = 1; k < way.length; k++) {

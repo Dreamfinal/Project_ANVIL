@@ -102,7 +102,14 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
             doc = _buffer_release(db, s, run, compiled, gid, doc, size)
 
     elif t == "filter":
-        out = "pass" if matches(pkt.get("data"), cfg) else "fail"
+        # a value not sent with the piece is looked for in its .json file too (phase 7 item 43)
+        def json_fields() -> dict[str, Any]:
+            from . import store
+            from .memory import Piece
+            p = Piece(store.central(db), pkt)
+            p._json_fields()
+            return p.values
+        out = "pass" if matches(pkt.get("data"), cfg, json_fields) else "fail"
         q.send(db, s, run, compiled, gid, out, [_piece(pkt)])
 
     elif t == "valve":
@@ -119,6 +126,15 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
         # phase 7 10C: to the inbox of another factory (into its going run at once, or waiting there)
         from .factories import arrive
         arrive(db, s, run, compiled, gid, pkt)
+
+    elif t == "store":
+        # phase 7 item 49, 📥 กล่องเก็บของ: kept here (a result at this gate's "out", pipe or no pipe), until "ปล่อยออก"
+        q.keep(db, s, run, gid, "out", _piece(pkt))
+
+    elif t == "memory":
+        # phase 7 item 43, 🛢 ถังจำ: seen before = "dup", else "new" (and written into the bucket when set to)
+        from .memory import gate as memory_gate
+        memory_gate(db, s, run, compiled, gid, pkt, _flow_name(db, s, run))
 
     elif t == "delay":
         # count down per piece; the server's timer loop sends it on when the time is up
@@ -216,16 +232,93 @@ def _and_out(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid
 
 # --------------------------------------------------------------------------- filter
 
-def matches(data: Any, cfg: dict[str, Any]) -> bool:
+THAI_MONTHS = {m: i + 1 for i, names in enumerate([
+    ("มกราคม", "ม.ค."), ("กุมภาพันธ์", "ก.พ."), ("มีนาคม", "มี.ค."), ("เมษายน", "เม.ย."), ("พฤษภาคม", "พ.ค."), ("มิถุนายน", "มิ.ย."),
+    ("กรกฎาคม", "ก.ค."), ("สิงหาคม", "ส.ค."), ("กันยายน", "ก.ย."), ("ตุลาคม", "ต.ค."), ("พฤศจิกายน", "พ.ย."), ("ธันวาคม", "ธ.ค.")])
+    for m in names}
+EN_MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+THAI_TZ = timezone(timedelta(hours=7))  # a date without a time zone is a Thai date
+
+
+def read_date(v: Any) -> datetime | None:
+    """A news date as people and sites write it: 2026-11-10 · 2026-11-10T08:30:00Z · 10/11/2569 (or 2026) ·
+    10 พ.ย. 2569 · 10 พฤศจิกายน 2569 · Nov 10, 2026 · 10 Nov 2026 · Mon, 10 Nov 2026 08:30:00 GMT · a unix time.
+    A Buddhist year (> 2400) is made Christian. None = not a date."""
+    import re
+    from email.utils import parsedate_to_datetime
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        t = float(v) / (1000 if v > 1e11 else 1)  # milliseconds too
+        try:
+            return datetime.fromtimestamp(t, tz=timezone.utc) if 1e8 < t < 1e10 else None
+        except (OverflowError, OSError, ValueError):
+            return None
+    s = str(v).strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d{9,13}", s):
+        return read_date(int(s))
+
+    def made(y: int, mo: int, d: int, hh: int = 0, mm: int = 0, ss: int = 0, tz=THAI_TZ) -> datetime | None:
+        y = y - 543 if y > 2400 else y
+        try:
+            return datetime(y, mo, d, hh, mm, ss, tzinfo=tz)
+        except ValueError:
+            return None
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?)?", s)
+    if m:
+        tz = THAI_TZ
+        if m.group(7):
+            z = m.group(7)
+            tz = timezone.utc if z == "Z" else timezone((1 if z[0] == "+" else -1) * timedelta(hours=int(z[1:3]), minutes=int(z[-2:])))
+        return made(int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0), tz)
+    m = re.match(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(\d{1,2})[:.](\d{2}))?", s)  # day first, as in Thailand
+    if m:
+        return made(int(m.group(3)), int(m.group(2)), int(m.group(1)), int(m.group(4) or 0), int(m.group(5) or 0))
+    m = re.match(r"^(?:วัน\S*\s+)?(?:ที่\s*)?(\d{1,2})\s*([ก-๙.]+)\s*(?:พ\.ศ\.|ค\.ศ\.)?\s*(\d{4})(?:\s+(?:เวลา\s*)?(\d{1,2})[:.](\d{2}))?", s)
+    if m and m.group(2).strip() in THAI_MONTHS:
+        return made(int(m.group(3)), THAI_MONTHS[m.group(2).strip()], int(m.group(1)), int(m.group(4) or 0), int(m.group(5) or 0))
+    try:
+        d = parsedate_to_datetime(s)  # Mon, 10 Nov 2026 08:30:00 GMT (RSS)
+        if d:
+            return d if d.tzinfo else d.replace(tzinfo=THAI_TZ)
+    except (TypeError, ValueError, IndexError):
+        pass
+    low = s.lower().replace(",", " ")
+    m = re.match(r"^(?:[a-z]+\s+)?([a-z]{3})[a-z]*\.?\s+(\d{1,2})\s+(\d{4})", low) or None
+    if m and m.group(1) in EN_MONTHS:
+        return made(int(m.group(3)), EN_MONTHS[m.group(1)], int(m.group(2)))
+    m = re.match(r"^(\d{1,2})\s+([a-z]{3})[a-z]*\.?\s+(\d{4})", low)
+    if m and m.group(2) in EN_MONTHS:
+        return made(int(m.group(3)), EN_MONTHS[m.group(2)], int(m.group(1)))
+    return None
+
+
+def matches(data: Any, cfg: dict[str, Any], more: Any = None) -> bool:
+    """more() = the fields of the piece's .json file, asked for only when the value was not sent with it"""
     values = data.get("values") if isinstance(data, dict) and isinstance(data.get("values"), dict) else data
-    if not isinstance(values, dict):
-        values = {}
+    values = dict(values) if isinstance(values, dict) else {}
     field, op, want = str(cfg.get("field", "")).strip(), cfg.get("op", "="), cfg.get("value")
+    if field not in values and more is not None:
+        for k, v in (more() or {}).items():
+            values.setdefault(k, v)
     if op == "exists":
         return field in values
     if field not in values:
         return False
     have = values[field]
+    if op in ("newer", "older"):
+        # phase 7 item 43: how old the news is ("อายุไม่เกิน N วัน" / "เก่ากว่า N วัน"); not a date = not true
+        when = read_date(have)
+        try:
+            days = float(want)
+        except (TypeError, ValueError):
+            return False
+        if when is None:
+            return False
+        age = (datetime.now(timezone.utc) - when).total_seconds() / 86400
+        return age <= days if op == "newer" else age > days
     if op == "contains":
         return str(want) in str(have)
     try:
@@ -422,6 +515,12 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
         elif t == "receive":
             n = moved.get(gid, 0)
             info.update(held=0, detail=f"รับมา {n:,} ชิ้น" if n else "")
+        elif t == "store":
+            n = db.packets.count_documents({"run_id": run["_id"], "sink": True, "sink_port": f"{gid}:out"})
+            info.update(detail=f"เก็บเข้า {n:,} ชิ้น" if n else "")
+        elif t == "memory":
+            from .memory import run_detail
+            info.update(detail=run_detail(db, run["_id"], gid))
         out[gid] = info
     return out
 

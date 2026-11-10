@@ -1,6 +1,6 @@
 import type { Connection } from "@xyflow/react";
 import type {
-  AnvilEdge, AnvilNode, BoxData, BoxNode, Executor, Flow, FlowEdge, FlowNode, GateData, GateNode, GroupData, GroupNode,
+  AnvilEdge, AnvilNode, BoxData, BoxNode, Executor, Flow, FlowEdge, FlowNode, GateData, GateNode, GroupData, GroupNode, MemoryKey,
 } from "./types";
 
 // ---------- sizes ----------
@@ -52,16 +52,28 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   xor: { name: "XOR มาก่อนได้ทำก่อน", hint: "ชิ้นที่มาถึงก่อนได้ไปต่อ ชิ้นที่มาทีหลังของข่าวเดียวกันถูกทิ้ง" },
   timeout: { name: "จับเวลา", hint: "ถ้า 'มาแล้ว' ไม่มาในเวลาที่ตั้ง ส่งออกขาเกินเวลา (ซ่อนจากแถบชิ้นส่วนชั่วคราว)" },
   buffer: { name: "Buffer สะสมให้ครบ แล้วทำ", hint: "สะสมให้ครบ N ชิ้นแล้วส่งต่อรวมกัน หรือส่งทันทีเมื่อมีของเข้าขาสั่งปล่อย" },
-  filter: { name: "IF ถ้า…", hint: "ตรวจค่าที่แนบมากับชิ้นงาน ถ้าจริงไปขา 'จริง' ถ้าไม่จริงไปขา 'ไม่จริง'" },
+  filter: { name: "IF ถ้า…", hint: "ตรวจค่าที่แนบมากับชิ้นงาน ถ้าจริงไปขา 'จริง' ถ้าไม่จริงไปขา 'ไม่จริง' · เช็กอายุข่าวได้ (อายุไม่เกิน / เก่ากว่า N วัน)" },
   valve: { name: "Valve วาล์ว", hint: "เปิด/ปิดท่อด้วยมือ ตอนปิดของถูกถือไว้ ไม่หาย" },
   clock: { name: "Timer นาฬิกา", hint: "ส่งสัญญาณตามเวลา (ตามเวลา HH:MM หรือทุก N นาที เลือกวันในสัปดาห์ได้) ใช้เริ่มผังหรือสั่งปล่อย Buffer" },
   delay: { name: "Delay หน่วงเวลา", hint: "ของเข้ามาแล้วถือไว้ตามเวลาที่ตั้ง (นับถอยหลัง) ครบเวลาค่อยส่งต่อ" },
   not: { name: "NOT", hint: "ยังทำไม่เสร็จ: ยังหากรณีใช้งานจริงไม่ได้" },
   send: { name: "ส่งไปโรงงานอื่น", hint: "ต่อท่อเข้า แล้วเลือกโรงงานปลายทางกับช่องรับของโรงงานนั้น ของที่ไหลมาถึงไปรอในช่องรับของโรงงานนั้น (ถ้าโรงงานนั้นรันอยู่ เข้าทำต่อทันที)" },
   receive: { name: "รับจากโรงงานอื่น", hint: "ช่องรับของโรงงานนี้ โรงงานอื่นส่งของมาที่นี่ได้ หรือนำเข้าไฟล์ / โฟลเดอร์จากเครื่องเองก็ได้ ต่อท่อออกไปกล่องแรก · ตั้งให้เริ่มรันเองเมื่อมีของเข้าได้" },
+  memory: { name: "ถังจำ (เช็กซ้ำ)", hint: "จำของที่เคยผ่านมาแล้ว ของที่เคยเห็น (ลิงก์ตรงกัน หัวข้อคล้ายกัน ฯลฯ) ออกขา 'ซ้ำ' ของที่ไม่เคยเห็นออกขา 'ใหม่' แล้วจดลงถัง · ถังใช้ร่วมกันข้ามโรงงานได้ · ทำที่ Server ไม่ใช้ AI · กด 📖 วิธีใช้ ในแถบตั้งค่า" },
+  // phase 7 item 49 (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้ เป็น database ชนิดนึง" · "ถ้าฉันอยากใช้ของในกล่องนั้นอะ
+  // … มันควรไหลออกไปได้นะ")
+  store: { name: "กล่องเก็บของ", hint: "ของที่ไหลมาถึงเก็บไว้ที่นี่ ข้ามรอบ ไม่หาย กด 📦 เพื่อดู อ่านไฟล์ หรือลบ · ช่องออกมีสวิตช์ในตัว เริ่มต้นปิด (ยังไม่เอาไปใช้) ไม่ต้องต่อวาล์ว · เปิดช่องออกแล้วกด ▶ ปล่อยออก ของจึงไหลไปตามท่อ · ใช้เป็นปลายทางของผลงาน หรือที่พักของเสียก็ได้" },
 };
 /** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
 export const FACTORY_GATES = new Set(["send", "receive"]);
+/** gates listed under "ข้อมูล" (phase 7 items 43, 49) */
+export const DATA_GATES = new Set(["store", "memory"]);
+
+/** 🛢 one key of a memory gate in words: "url ตรงกัน" · "title คล้าย 85%" · "บรรทัดแรก ตรงกัน" */
+export function memoryKeyText(k: MemoryKey) {
+  const what = k.from === "first_line" ? "บรรทัดแรก" : k.from === "file" ? "ทั้งไฟล์" : (k.field?.trim() || "?");
+  return k.match === "similar" ? `${what} คล้าย ${k.percent ?? 85}%` : `${what} ตรงกัน`;
+}
 
 export function gateKey(d: GateData) {
   return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
@@ -94,6 +106,9 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
     not: { gtype: "not", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
     send: { gtype: "send", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [] },
     receive: { gtype: "receive", config: { autostart: false }, inputs: [], outputs: [{ id: "out", name: "ออก" }] },
+    memory: { gtype: "memory", config: { bucket: "", keys: [{ from: "value", field: "url", match: "exact" }], within_days: 30, record: true, near: 3 },
+      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "new", name: "ใหม่" }, { id: "dup", name: "ซ้ำ" }] },
+    store: { gtype: "store", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ปล่อยออก" }] },
   };
   const s = spec[kind] ?? spec.or;
   return {
@@ -289,6 +304,109 @@ export function groupSelection(nodes: AnvilNode[], edges: AnvilEdge[], ids: stri
         position: { x: n.position.x - gx, y: n.position.y - gy } }
     : n);
   return { nodes: sortByDepth([...nextNodes, { ...group, selected: true }]), edges: nextEdges, groupId: group.id };
+}
+
+/** "▦ จัดเรียง" (owner 10 Nov 2026: "ตอนที่กด ctrl+คลิก เลือกกล่อง มันน่าจะมีปุ่มจัดระเบียบอัตโนมัตินะ แทนที่ฉันจะต้อง
+ *  จัดด้วยมือ"): the picked boxes / gates / groups (one level), or everything inside the one picked group, laid out
+ *  left to right in the order the work flows: a column per step, a box beside the one it takes from (so the pipe
+ *  runs straight), the rest stacked under it. The group that holds them grows to fit (an arranged group fits its
+ *  inside exactly, room left for the names of its ports). */
+export function arrangeNodes(nodes: AnvilNode[], edges: AnvilEdge[], ids: string[]):
+  { nodes: AnvilNode[]; moved: number } | { error: string } {
+  const GAP_X = 90, GAP_Y = 50;
+  const picked = nodes.filter((n) => ids.includes(n.id) && !n.hidden);
+  let inside: AnvilNode | null = null; // the group whose inside is arranged
+  let set = picked;
+  if (picked.length === 1 && picked[0].type === "group") {
+    inside = picked[0];
+    if (inside.data.collapsed) return { error: "ขยายกรุ๊ปก่อนจัดเรียง" };
+    set = nodes.filter((n) => n.parentId === inside!.id);
+    if (set.length < 2) return { error: "ในกรุ๊ปนี้มีไม่ถึง 2 ชิ้น ไม่มีอะไรให้จัด" };
+  } else {
+    if (picked.length < 2) return { error: "เลือกอย่างน้อย 2 ชิ้น (Ctrl + คลิก) หรือเลือกกรุ๊ปเดียวเพื่อจัดข้างใน" };
+    const parent = picked[0].parentId ?? null;
+    if (picked.some((n) => (n.parentId ?? null) !== parent)) return { error: "ชิ้นที่เลือกต้องอยู่ชั้นเดียวกัน (ในกรุ๊ปเดียวกัน)" };
+  }
+  const ids2 = new Set(set.map((n) => n.id));
+  const pos = new Map(set.map((n) => [n.id, n.position]));
+  // pipes between them (not the inner ends of a group's own ports)
+  const links = edges.filter((e) => ids2.has(e.source) && ids2.has(e.target) && e.source !== e.target);
+  const outs = new Map<string, string[]>(), ins = new Map<string, string[]>();
+  for (const e of links) {
+    outs.set(e.source, [...(outs.get(e.source) ?? []), e.target]);
+    ins.set(e.target, [...(ins.get(e.target) ?? []), e.source]);
+  }
+  // the order the work flows: depth-first from the leftmost, a pipe back to one still open is a loop and not followed
+  const byPlace = [...set].sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y);
+  const state = new Map<string, 1 | 2>(), order: string[] = [], back = new Set<string>();
+  const visit = (id: string) => {
+    state.set(id, 1);
+    for (const t of outs.get(id) ?? []) {
+      if (state.get(t) === 1) back.add(`${id}>${t}`);
+      else if (!state.has(t)) visit(t);
+    }
+    state.set(id, 2); order.push(id);
+  };
+  for (const n of byPlace) if (!(ins.get(n.id) ?? []).length && !state.has(n.id)) visit(n.id);
+  for (const n of byPlace) if (!state.has(n.id)) visit(n.id);
+  order.reverse();
+  // a column per step: one after the furthest box it takes from
+  const col = new Map<string, number>();
+  for (const id of order) {
+    const from = (ins.get(id) ?? []).filter((s) => !back.has(`${s}>${id}`));
+    col.set(id, from.length ? Math.max(...from.map((s) => (col.get(s) ?? 0) + 1)) : 0);
+  }
+  const cols: string[][] = [];
+  for (const id of order) (cols[col.get(id)!] ??= []).push(id);
+  // where it starts: the top left of what was picked, or inside the group under its port names
+  const size = new Map(set.map((n) => [n.id, nodeSize(n)]));
+  const nameW = (list: { name: string }[]) => Math.max(0, ...list.map((p) => [...p.name].length)) * 7 + 40;
+  const x0 = inside ? Math.max(GROUP_PAD + 40, nameW(inside.data.inputs) + 30) : Math.min(...set.map((n) => n.position.x));
+  const y0 = inside ? groupPortsHeight(inside.data) + 10 : Math.min(...set.map((n) => n.position.y));
+  const place = new Map<string, { x: number; y: number }>();
+  let x = x0;
+  cols.forEach((list, c) => {
+    // beside the box it takes from (the highest one), in the order of those boxes
+    const want = (id: string) => {
+      const from = (ins.get(id) ?? []).map((s) => place.get(s)).filter(Boolean) as { y: number }[];
+      return from.length ? Math.min(...from.map((p) => p.y)) : c === 0 ? (pos.get(id)?.y ?? 0) : y0;
+    };
+    const sorted = [...list].sort((a, b) => want(a) - want(b) || (pos.get(a)?.y ?? 0) - (pos.get(b)?.y ?? 0));
+    let bottom = -Infinity;
+    for (const id of sorted) {
+      const y = Math.max(c === 0 ? -Infinity : want(id), bottom === -Infinity ? y0 : bottom + GAP_Y);
+      place.set(id, { x: Math.round(x), y: Math.round(y) });
+      bottom = y + size.get(id)!.h;
+    }
+    x += Math.max(...list.map((id) => size.get(id)!.w)) + GAP_X;
+  });
+  const right = Math.max(...set.map((n) => place.get(n.id)!.x + size.get(n.id)!.w));
+  const lowest = Math.max(...set.map((n) => place.get(n.id)!.y + size.get(n.id)!.h));
+  // the group that holds them: fits an arranged inside exactly, grows for picked ones
+  const holder = inside ?? (set[0].parentId ? nodes.find((n) => n.id === set[0].parentId) ?? null : null);
+  const fit = holder?.type === "group" ? {
+    w: right + GAP_X / 2 + nameW(holder.data.outputs), h: lowest + GROUP_PAD,
+  } : null;
+  let grow: { w: number; h: number } | null = null;
+  if (fit && holder?.type === "group") {
+    const s = nodeSize(holder);
+    // whole pixels: a fraction would come back measured and count as a second step for Ctrl+Z
+    grow = { w: Math.ceil(Math.max(240, inside ? fit.w : Math.max(s.w, fit.w))),
+      h: Math.ceil(Math.max(groupPortsHeight(holder.data) + 40, inside ? fit.h : Math.max(s.h, fit.h))) };
+  }
+  // a group that got wider pushes what stands to its right (same level) along, so it does not land on the next group
+  const old = holder ? nodeSize(holder) : null;
+  const dw = grow && old ? grow.w - old.w : 0;
+  const edgeX = holder && old ? holder.position.x + old.w - 1 : 0;
+  const out = nodes.map((n) => {
+    const p = place.get(n.id);
+    if (p) return { ...n, position: p } as AnvilNode;
+    if (grow && n.id === holder!.id) return { ...n, width: grow.w, height: grow.h } as AnvilNode;
+    if (dw > 0 && holder && n.id !== holder.id && (n.parentId ?? null) === (holder.parentId ?? null) && n.position.x >= edgeX)
+      return { ...n, position: { x: n.position.x + dw, y: n.position.y } } as AnvilNode;
+    return n;
+  });
+  return { nodes: out, moved: set.length };
 }
 
 /** The group (open, at the same level) a node dropped here lands in: its middle is inside the group's frame.
@@ -593,6 +711,28 @@ export function migrateWaitingBoxes(nodes: AnvilNode[], edges: AnvilEdge[]) {
 export function removePortEdges(edges: AnvilEdge[], nodeId: string, portId: string) {
   return edges.filter((e) => !((e.source === nodeId && parseHandle(e.sourceHandle)?.port === portId) ||
     (e.target === nodeId && parseHandle(e.targetHandle)?.port === portId)));
+}
+
+/** "เปลี่ยนเป็นกล่องเก็บของ" (phase 7 item 49): a gate at the end of the flow (a valve, an OR collecting the ends)
+ *  becomes a 📥 กล่องเก็บของ with the same id, so what already sits at it stays with it. Every pipe into it goes
+ *  into its one way in; pipes out of any way out but "out" are dropped (one pipe per start and end). */
+export function asStore(nodes: AnvilNode[], edges: AnvilEdge[], id: string): { nodes: AnvilNode[]; edges: AnvilEdge[] } {
+  const seen = new Set<string>();
+  const out: AnvilEdge[] = [];
+  for (const e of edges) {
+    let x = e;
+    if (e.target === id) x = { ...e, targetHandle: "in:in" };
+    if (e.source === id && parseHandle(e.sourceHandle)?.port !== "out") continue;
+    const k = `${x.source}|${x.sourceHandle}|${x.target}|${x.targetHandle}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(x);
+  }
+  return {
+    nodes: nodes.map((n) => n.id !== id || n.type !== "gate" ? n : ({ ...n, data: { ...n.data, gtype: "store", config: {},
+      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ปล่อยออก" }] } } as AnvilNode)),
+    edges: out,
+  };
 }
 
 export function describeEnd(nodes: AnvilNode[], nodeId: string, handle: string | null | undefined) {

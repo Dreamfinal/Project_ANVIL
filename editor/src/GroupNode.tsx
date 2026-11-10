@@ -23,14 +23,12 @@ function GroupTitle({ label }: { label: string }) {
 const FAR = 0.6;
 const farScale = (z: number) => (z >= FAR ? 0 : Math.max(0.05, Math.round(z * 40) / 40));
 
-/** the part of the name that shows big (after "ช่วงที่ 1 ·") */
-const bigPart = (label: string) => /^\s*[^·:]{1,24}?\s*[·:]\s*(.+)$/.exec(label)?.[1] ?? label;
-
-function GroupNodeView({ id, data, selected, width }: NodeProps<GroupNodeType>) {
+function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   const ctx = useContext(EditorContext);
   const far = useStore((s) => farScale(s.transform[2]));
-  // far label: 14px on the screen, smaller when a long name would not fit the frame's width on one line
-  const farFont = far ? Math.max(7 / far, Math.min(14 / far, ((width ?? 300) - 40) / (Math.max(4, [...bigPart(data.label)].length) * 0.75))) : 0;
+  // far label: always 14px on the screen, the same for every group (owner 10 Nov 2026: "ตัวหัวข้อกรุ๊ป มันดันมีขนาด
+  // ไม่เท่ากันอะ"); a name longer than a narrow frame goes onto a second line instead of getting smaller
+  const farFont = far ? 14 / far : 0;
   const counts = ctx.live?.boxes[id];
   // the port rows start under the head and the fixed "ขาเข้า / ขาออก" heading row
   const COL_TOP = GROUP_HEAD + 8;
@@ -69,19 +67,22 @@ function GroupNodeView({ id, data, selected, width }: NodeProps<GroupNodeType>) 
           sit on the inner side of the column (all at one line), so pipes inside never run over a name
           (owner 9 Nov 2026: "เส้นมันทับคำอธิบาย") */}
       <div className="gport-col in" style={{ top: COL_TOP }}>
-        <div className="gport-head">{IN_HEAD}</div>
+        {/* a side with no ports says nothing (owner 10 Nov 2026) */}
+        {data.inputs.length > 0 && <div className="gport-head">{IN_HEAD}</div>}
         {data.inputs.map((p) => (
-          <div key={p.id} className="gport-row">
+          <div key={p.id} className="gport-row" title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
             {open ? <>▸ {p.name}</> : p.name}
+            {p.format && <span className="port-fmt">.{p.format}</span>}
             {open && <Handle id={`gin:${p.id}:inner`} type="source" position={Position.Right} className="h h-out h-inner" />}
           </div>
         ))}
       </div>
       <div className="gport-col out" style={{ top: COL_TOP }}>
-        <div className="gport-head">{OUT_HEAD}</div>
+        {data.outputs.length > 0 && <div className="gport-head">{OUT_HEAD}</div>}
         {data.outputs.map((p) => (
-          <div key={p.id} className="gport-row">
+          <div key={p.id} className="gport-row" title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
             {open && <Handle id={`gout:${p.id}:inner`} type="target" position={Position.Left} className="h h-in h-inner" />}
+            {p.format && <span className="port-fmt out">.{p.format}</span>}
             {open ? <>{p.name} ▸</> : p.name}
           </div>
         ))}

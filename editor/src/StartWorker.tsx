@@ -33,7 +33,7 @@ export default function StartWorker({ note = true }: { note?: boolean }) {
     if (!note) return null;
     return <span className="muted small start-worker">
       {st.slots && st.busy >= st.slots
-        ? `เครื่องนี้กำลังทำงานอื่นอยู่เต็ม ${st.slots} ช่อง งานนี้จะเริ่มทันทีที่งานก่อนหน้าเสร็จ`
+        ? "เครื่องนี้กำลังทำงานอื่นอยู่ งานนี้จะเริ่มทันทีที่งานก่อนหน้าเสร็จ"
         : "Worker เครื่องนี้เปิดอยู่ กำลังจะหยิบงานนี้"}
     </span>;
   }

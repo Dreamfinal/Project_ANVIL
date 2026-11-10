@@ -11,16 +11,19 @@ type Props = {
   canDelete: boolean;
   /** "▶" on this box (undefined: a run is being watched, nothing waits, or not allowed) */
   onRun?: () => void;
+  /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49; undefined: not a store, nothing to let out, or not now) */
+  onRelease?: () => void;
+  store?: boolean;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
 };
 
-const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ" };
+const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ", kept: "📥 เก็บไว้" };
 const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
 const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json") && it.size < 2_000_000;
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
-export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onChanged, onClose, say }: Props) {
+export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, onChanged, onClose, say }: Props) {
   const [pieces, setPieces] = useState<StockPiece[] | null>(null);
   const [more, setMore] = useState(0);
   const [err, setErr] = useState("");
@@ -71,9 +74,10 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal wide stock-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>{waiting ? `⏳ ของที่รอให้ ${label} ทำ` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
+        <h3>{waiting ? `⏳ ของที่รอให้ ${label} ทำ` : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
         <div className="small muted">{waiting
           ? "ดูก่อนได้ ยังไม่รัน · แต่ละชิ้นบอกว่ามาจากกล่องไหน ออกทางไหน · กด ▶ ข้างล่างเมื่อจะให้กล่องนี้ทำ"
+          : store ? "เก็บไว้ข้ามรอบ ไม่หาย และไม่ไหลต่อเอง · ต่อท่อจากขา 'ปล่อยออก' แล้วกด ▶ ปล่อยออก เมื่อจะใช้ของ"
           : "งานเป็นของโรงงาน ไม่หายเมื่อเริ่มรอบใหม่ · ของที่เสร็จแล้วอยู่ที่นี่จนกว่ากล่องถัดไปจะหยิบไป (กด ▶ ที่กล่องนั้น)"}</div>
         <div className="stock-bar">
           {waiting
@@ -82,6 +86,8 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
           <span className="grow" />
           {onRun && <button className="primary" onClick={onRun} title="กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
             ▶ ทำของที่รออยู่ {(stock?.ready ?? 0).toLocaleString()} ชิ้น</button>}
+          {onRelease && <button className="primary" onClick={onRelease} title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อจนสุดผัง">
+            ▶ ปล่อยออก {(stock?.release ?? 0).toLocaleString()} ชิ้น</button>}
           {!waiting && canDelete && total > 0 && <button className="danger" disabled={busy}
             onClick={() => remove({ node: box }, `ลบของทั้งหมด ${total.toLocaleString()} ชิ้นที่คาอยู่ที่ ${label}?\nกู้คืนไม่ได้ · ตัวเลขสะสมของกล่องจะไม่นับชิ้นที่ลบ`)}>
             🗑 ลบทั้งหมด</button>}
@@ -96,8 +102,9 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
           {pieces?.map((p) => (
             <div key={p.id} className={`peek-piece stock-${p.kind}`}>
               <div className="peek-line">
-                <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
+                <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" || p.kind === "kept" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
                 {p.kind === "on" && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
+                {p.kind === "kept" && p.to.length > 0 && <span className="muted small">ปล่อยออกแล้วไป {p.to.join(", ")}</span>}
                 {p.kind === "waiting" && p.from && <span className="small">มาจาก <b>{p.from}</b>{p.out_port ? <> · ออกทาง <b>{p.out_port}</b></> : ""}</span>}
                 {p.kind !== "waiting" && p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}

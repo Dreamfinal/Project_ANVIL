@@ -324,6 +324,25 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             elif not out_edges.get(k):
                 sinks.append(k)
 
+    finish_boxes = set()
+    for gid, gate in gates.items():
+        cfg = gate["config"]
+        if gate["type"] != "memory" or "finish_at" not in cfg:
+            continue
+        final = cfg["finish_at"]
+        if not isinstance(final, dict) or not all(isinstance(final.get(k), str) for k in ("box", "in", "out", "hold")):
+            issues.add("error", "MEMORY_FINISH", "ต้องระบุกล่องและพอร์ตปิดการจอง", node=gid)
+            continue
+        box = boxes.get(final["box"]) or {}
+        outs = {x["id"] for x in box.get("outputs", [])}
+        if (not cfg.get("record", True) or cfg.get("within_days", 30) != 0 or
+                cfg.get("keys") != [{"from": "value", "field": "event_key", "match": "exact"}] or
+                final["box"] in finish_boxes or final["hold"] == final["out"] or
+                not {final["hold"], final["out"]} <= outs or
+                [(r["box"], r["port"]) for r in routes.get(_key(gid, "new"), [])] != [(final["box"], final["in"])]):
+            issues.add("error", "MEMORY_FINISH", "ถังจองต้องใช้ event_key ตลอดอายุ และต่อขาใหม่กับสถานีปิดงานโดยตรง", node=gid)
+        finish_boxes.add(final["box"])
+
     # ---- entries, unused ports, join readiness ------------------------------
     # a start box: no pipe into any of its ports, or (a box that works on each piece) a port with no pipe into
     # it, e.g. box 1 of a flow takes new leads on one port and pieces sent back to it on another
@@ -617,8 +636,15 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     # send = what flows in goes to the inbox of another factory · receive = that inbox, a start of this flow
     "send": (["in"], []),
     "receive": ([], ["out"]),
+    # phase 7 item 43, 🛢 ถังจำ: seen before (by the keys set) = "dup", else "new" (memory.py)
+    "memory": (["in"], ["new", "dup"]),
+    # phase 7 item 49, 📥 กล่องเก็บของ (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้ เป็น database ชนิดนึง" ·
+    # "ถ้าฉันอยากใช้ของในกล่องนั้นอะ … มันควรไหลออกไปได้นะ"): what comes in stays here over every run; it leaves by
+    # "out" only when someone presses "ปล่อยออก" (stock.take with source = this gate)
+    "store": (["in"], ["out"]),
 }
-FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists"}
+# newer / older: how old a date is, in days ("อายุไม่เกิน N วัน" / "เก่ากว่า N วัน", phase 7 item 43)
+FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "older"}
 
 
 def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
@@ -638,6 +664,10 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
             return "ต้องระบุชื่อค่าที่จะตรวจ"
         if cfg.get("op", "=") not in FILTER_OPS:
             return "ตัวเปรียบเทียบไม่ถูกต้อง"
+        if cfg.get("op") in ("newer", "older"):
+            v = cfg.get("value")
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+                return "จำนวนวันต้องเป็นเลข 0 ขึ้นไป"
     if gtype == "valve" and not isinstance(cfg.get("open", True), bool):
         return "สถานะเริ่มต้นต้องเป็นเปิดหรือปิด"
     if gtype == "clock":
@@ -668,6 +698,9 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
         f = cfg.get("format")
         if f not in (None, "") and not (isinstance(f, str) and FORMAT_RE.match(f)):
             return "รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg"
+    if gtype == "memory":
+        from .memory import config_problem
+        return config_problem(cfg)
     return None
 
 

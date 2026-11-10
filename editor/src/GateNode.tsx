@@ -2,7 +2,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
 import PresenceMark from "./PresenceMark";
-import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey } from "./model";
+import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText } from "./model";
 import type { GateData, GateNode as GateNodeType } from "./types";
 
 /** Logic-gate style symbols, drawn with the current text colour. */
@@ -23,6 +23,12 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     // a little factory (roof with a chimney) with an arrow leaving it / coming into it
     send: <><path {...p} d="M3 26 V14 L9 10 V14 L15 10 V26 Z M5 10 V5 H8 V8" /><path {...p} d="M18 18 H31 M26 13 L31 18 L26 23" /></>,
     receive: <><path {...p} d="M19 26 V14 L25 10 V14 L31 10 V26 Z M21 10 V5 H24 V8" /><path {...p} d="M2 18 H15 M10 13 L15 18 L10 23" /></>,
+    // a database: a cylinder (owner 10 Nov 2026: "รูป database (รูปทรงกลมกระบอก)")
+    memory: <><ellipse {...p} cx="17" cy="7" rx="11" ry="4" /><path {...p} d="M6 7 V23 A11 4 0 0 0 28 23 V7" />
+      <path {...p} d="M6 15 A11 4 0 0 0 28 15" opacity="0.6" /></>,
+    // 📥 an open box with something going into it (phase 7 item 49)
+    store: <><path {...p} d="M4 13 H30 V27 H4 Z M4 13 L8 8 H26 L30 13" /><path {...p} d="M17 2 V11 M13 7 L17 11 L21 7" />
+      <path {...p} d="M12 19 H22" opacity="0.6" /></>,
   };
   return <svg width={size} height={size * 0.88} viewBox="0 0 34 30" aria-hidden="true">{body[kind] ?? body.or}</svg>;
 }
@@ -32,7 +38,10 @@ function summary(d: GateData): string {
   switch (d.gtype) {
     case "buffer": return `ครบ ${c.size ?? "?"} ชิ้น${c.scope === "flow" ? " · ข้ามรอบ" : ""}`;
     case "timeout": return `รอ ${Math.round((c.seconds ?? 0) / 60)} นาที`;
-    case "filter": return c.op === "exists" ? `มีค่า ${c.field}` : `${c.field} ${c.op === "contains" ? "มีคำ" : c.op} ${c.value ?? ""}`;
+    case "filter": return c.op === "exists" ? `มีค่า ${c.field}`
+      : c.op === "newer" ? `${c.field} อายุไม่เกิน ${c.value ?? "?"} วัน`
+      : c.op === "older" ? `${c.field} เก่ากว่า ${c.value ?? "?"} วัน`
+      : `${c.field} ${c.op === "contains" ? "มีคำ" : c.op} ${c.value ?? ""}`;
     case "clock": return c.every_minutes
       ? `ทุก ${c.every_minutes} นาที${c.days?.length && c.days.length < 7 ? ` · ${daysText(c.days)}` : ""}`
       : `${daysText(c.days)} ${c.daily}`;
@@ -41,6 +50,10 @@ function summary(d: GateData): string {
     case "not": return "ยังไม่เปิดใช้";
     case "send": return c.factory ? `→ 🏭 ${c.factory}` : "ยังไม่ได้เลือกโรงงาน";
     case "receive": return [c.format ? `.${c.format}` : "", c.autostart ? "เริ่มรันเองเมื่อมีของเข้า" : ""].filter(Boolean).join(" · ") || "รอของจากโรงงานอื่น / นำเข้าไฟล์";
+    case "memory": return c.bucket?.trim()
+      ? `🛢 ${c.bucket.trim()} · ${(c.keys ?? []).map(memoryKeyText).join(" / ") || "?"}${c.record === false ? " · เช็กอย่างเดียว" : ""}`
+      : "ยังไม่ได้เลือกถัง";
+    case "store": return "เก็บไว้ข้ามรอบ · ไม่ไหลเอง";
     default: return "";
   }
 }
@@ -51,14 +64,19 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   const info = GATE_INFO[kind];
   const live = ctx.live?.gates?.[id];
   const isValve = data.gtype === "valve";
-  const valveOpen = isValve ? ctx.valveOpen(id) : true;
+  const isStore = data.gtype === "store";
+  const hasSwitch = isValve || isStore; // a 📥 กล่องเก็บของ has its own valve on the way out
+  const valveOpen = hasSwitch ? ctx.valveOpen(id) : true;
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   // light: shown while a run is watched; a valve always shows whether it is open
   const light = live ? live.light : isValve ? (valveOpen ? "green" : "red") : null;
   const waiting = data.gtype === "receive" ? ctx.inboxWaiting?.[id] ?? 0 : 0;
   const target = data.gtype === "send" ? data.config.factory : undefined;
+  // 📥 the colour the owner picked for this box (owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง")
+  const tint = isStore && /^#[0-9a-fA-F]{6}$/.test(data.config.color ?? "") ? data.config.color : undefined;
   return (
-    <div className={`gate gate-${data.gtype}${selected ? " selected" : ""}`} style={{ width: GATE_W }}
+    <div className={`gate gate-${data.gtype}${tint ? " gate-tinted" : ""}${selected ? " selected" : ""}`}
+      style={tint ? { width: GATE_W, ["--gc" as string]: tint } : { width: GATE_W }}
       title={target ? `${info?.hint}\nดับเบิลคลิกเพื่อเปิดโรงงาน ${target}` : info?.hint}
       onDoubleClick={target && ctx.openFactory ? (e) => { e.stopPropagation(); ctx.openFactory!(target); } : undefined}>
       {waiting > 0 && <span className="inbox-badge" title="ของที่โรงงานอื่นส่งมาตอนโรงงานนี้ไม่ได้รัน · ตอนกดรันเลือกได้ว่าจะเอาไหม">📥 {waiting.toLocaleString()} ชิ้นรออยู่</span>}
@@ -76,18 +94,50 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
           {valveOpen ? "เปิดอยู่ · กดเพื่อปิด" : "ปิดอยู่ · กดเพื่อเปิด"}
         </button>
       )}
+      {isStore && (
+        <button className={`valve-btn nodrag ${valveOpen ? "on" : "off"}`} onClick={(e) => { e.stopPropagation(); ctx.setValve(id, !valveOpen); }}
+          title={valveOpen ? "ช่องออกเปิดอยู่ · กด ▶ ปล่อยออก เพื่อส่งของออกไปใช้ · กดเพื่อปิดช่องออก"
+            : "ช่องออกปิดอยู่ · ยังไม่เอาของไปใช้ ของเก็บไว้ในกล่อง · กดเพื่อเปิด"}>
+          {valveOpen ? "🔓 ช่องออกเปิด · กดปิด" : "🔒 ช่องออกปิด · กดเปิด"}
+        </button>
+      )}
       <div className="ports" style={{ height: rows * ROW }}>
         {data.inputs.map((p, i) => <div key={p.id} className="port-label in" style={{ top: i * ROW }}>{p.name}</div>)}
-        {data.outputs.map((p, i) => <div key={p.id} className="port-label out" style={{ top: i * ROW }}>{p.name}</div>)}
+        {data.outputs.map((p, i) => <div key={p.id} className="port-label out" style={{ top: i * ROW }}>{isStore && !valveOpen ? `🔒 ${p.name}` : p.name}</div>)}
       </div>
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left} className="h h-in"
-          style={{ top: GATE_HEAD + (isValve ? 30 : 0) + i * ROW + ROW / 2 }} />
+          style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + i * ROW + ROW / 2 }} />
       ))}
       {data.outputs.map((p, i) => (
-        <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className="h h-out"
-          style={{ top: GATE_HEAD + (isValve ? 30 : 0) + i * ROW + ROW / 2 }} />
+        <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className={`h h-out${isStore && !valveOpen ? " h-shut" : ""}`}
+          style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + i * ROW + ROW / 2 }} />
       ))}
+      <GateStock id={id} store={isStore} open={valveOpen} />
+    </div>
+  );
+}
+
+/** What sits at a gate over every run (phase 7 item 49, owner 11 Nov 2026: "ข้อมูลจะไหลไปทีวาว แล้วเป็นยังต่อ … แล้วจะกดดู
+ *  output ได้ไหม"): a gate at the end keeps what came out of the flow; 📦 opens it (read, delete). A 📥 กล่องเก็บของ
+ *  with a pipe out of it also has "▶ ปล่อยออก". */
+function GateStock({ id, store, open }: { id: string; store: boolean; open: boolean }) {
+  const { stock, openStock, releaseStore } = useContext(EditorContext);
+  const st = stock?.[id];
+  const n = st ? st.here + st.held : 0;
+  if (!n && !store) return null;
+  const out = st?.release ?? 0;
+  return (
+    <div className="box-stock gate-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
+      {n > 0 ? (
+        <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
+          title="ของที่เก็บอยู่ที่นี่ (รวมทุกรอบ) · กดเพื่อดู อ่านไฟล์ หรือลบ">
+          📦 {store ? "เก็บไว้" : "คา"} {n.toLocaleString()} ชิ้น</button>
+      ) : <span className="muted">ยังว่าง</span>}
+      {store && out > 0 && open && (releaseStore
+        ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}
+            title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อไปจนสุดผัง (ถ้ามีวาล์วปิดอยู่ ของรอที่วาล์ว)">▶ ปล่อยออก</button>
+        : <span className="stock-wait" title="กดปล่อยได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
     </div>
   );
 }

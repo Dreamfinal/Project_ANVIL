@@ -92,14 +92,18 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
-export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not" | "send" | "receive";
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "store";
+/** 🛢 ถังจำ (phase 7 item 43): one thing a piece is looked up by. from: a value sent with it (field) · the first
+ *  line of its file · the whole file; match: the same, or alike by at least `percent` % */
+export type MemoryKey = { from: "value" | "first_line" | "file"; field?: string; match?: "exact" | "similar"; percent?: number };
 export type GateConfig = {
   mode?: "pair" | "all";
   seconds?: number;
   size?: number;
   scope?: "run" | "flow";
   field?: string;
-  op?: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "exists";
+  /** newer / older: a date's age in days, value = the days (phase 7 item 43: "เชควันที่ข่าว") */
+  op?: "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "exists" | "newer" | "older";
   value?: string | number;
   open?: boolean;
   every_minutes?: number;
@@ -112,6 +116,15 @@ export type GateConfig = {
   /** receive: what kind of file it takes (none = any), and whether a piece arriving starts a run by itself */
   format?: string;
   autostart?: boolean;
+  /** memory: the bucket's name, what tells a piece seen before, how many days back count (0 = always), whether a
+   *  new piece is written into the bucket, how many alike old ones go along for the next box */
+  bucket?: string;
+  keys?: MemoryKey[];
+  within_days?: number;
+  record?: boolean;
+  near?: number;
+  /** store (phase 7 item 49): the box's colour on the canvas (#rrggbb; none = the usual gold) */
+  color?: string;
 };
 export type GateData = {
   label: string;

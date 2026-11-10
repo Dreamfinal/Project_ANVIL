@@ -168,10 +168,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     const n = nodes.find((m) => m.id === bid);
     // a start box that also gets pieces sent back on another port: only its ports with no pipe take new pieces
     const open = (pid: string) => single || !entryPorts || entryPorts.includes(`${bid}:${pid}`);
-    return n && n.type === "box" ? n.data.inputs.filter((p) => open(p.id)).map((p) => ({ box: bid, boxLabel: n.data.label, port: p.id, portName: p.name })) : [];
+    if (!n || n.type !== "box") return [];
+    // a first box with no input at all (owner 10 Nov 2026: "กล่องแรก สถานีแรก มันเป็นจุดเริ่มต้น มันไม่ต้องมี input ก็ได้นิ"):
+    // nothing to put in, it just starts (port "" = start it)
+    if (n.data.inputs.length === 0) return [{ box: bid, boxLabel: n.data.label, port: "", portName: "" }];
+    return n.data.inputs.filter((p) => open(p.id)).map((p) => ({ box: bid, boxLabel: n.data.label, port: p.id, portName: p.name }));
   }) : [];
   const valOf = (key: string, i: number, box: string, port: string): PortInput =>
-    vals[key] ?? { box, port, lines: "", files: [], count: i === 0 ? s.perSet : 0 };
+    vals[key] ?? { box, port, lines: "", files: [], count: port === "" ? 1 : i === 0 ? s.perSet : 0 };
   const set = (key: string, cur: PortInput, patch: Partial<PortInput>) => { setError(null); setPresetId(""); setVals((v) => ({ ...v, [key]: { ...cur, ...patch } })); };
   const change = (patch: Partial<SavedRun>) => { setError(null); setPresetId(""); setS((x) => ({ ...x, ...patch })); };
   const setScope = (k: Scope) => { setError(null); setPresetId(""); setScopeState(k); setVals({}); };
@@ -351,6 +355,18 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
             {ports.map((p, i) => {
               const key = `${p.box}:${p.port}`;
               const v = valOf(key, i, p.box, p.port);
+              if (p.port === "") return (
+                <div key={key} className="run-port">
+                  <div className="run-port-head"><b>{p.boxLabel}</b> <span className="muted">· ไม่มีขาเข้า ไม่ต้องใส่ของ เริ่มทำงานเองทุกชุด</span></div>
+                  <div className="run-port-row">
+                    <span className="small muted">กล่องนี้เป็นสถานีแรก ทำงานได้เลยจาก AGENTS.md / แผงควบคุมของมัน</span>
+                    <span className="grow" />
+                    <label className="small rd-test">เริ่มกี่ครั้งต่อชุด
+                      <input type="number" min={1} max={10000} value={v.count} onChange={(e) => set(key, v, { count: num(e.target.value, 1, 10000) })} />
+                    </label>
+                  </div>
+                </div>
+              );
               return (
                 <div key={key} className="run-port">
                   <div className="run-port-head"><b>{p.boxLabel}</b> <span className="muted">· พอร์ต {p.portName}</span>
@@ -376,7 +392,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
               <div className="rd-ai">
                 <label><span className="rd-lbl">ค่าย</span>
                   <select value={ai.provider} onChange={(e) => pickAi({ provider: e.target.value, model: "", effort: "" })}>
-                    <option value="">ตามที่ตั้งในแต่ละกล่อง</option>
+                    <option value="">Codex (ค่าประจำ)</option>
                     {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </label>
@@ -388,27 +404,28 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
                     </select>
                   ) : models && models.models.length > 0 ? (
                     <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
-                      <option value="">ตามกล่อง{models.default_model ? ` (ค่าประจำ: ${nameOf(models.default_model)})` : ""}</option>
+                      <option value="">ค่าประจำของเครื่อง{models.default_model ? ` (${nameOf(models.default_model)})` : ""}</option>
                       {models.models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === models.default_model ? " · ค่าประจำ" : ""}</option>)}
                     </select>
                   ) : (
-                    <input placeholder="ว่าง = ตามที่ตั้งในกล่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
+                    <input placeholder="ว่าง = ค่าประจำของเครื่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
                   )}
                 </label>
                 <label title="คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น"><span className="rd-lbl">ความคิดลึก</span>
                   <select value={ai.effort} onChange={(e) => pickAi({ effort: e.target.value })}>
                     {ai.provider === "claude"
                       ? <option value="">ค่าประจำของ Claude Code</option>
-                      : <option value="">ตามกล่อง{models?.default_effort ? ` (ค่าประจำ: ${EFFORT_TH[models.default_effort] ?? models.default_effort})` : ""}</option>}
+                      : <option value="">ค่าประจำของเครื่อง{models?.default_effort ? ` (${EFFORT_TH[models.default_effort] ?? models.default_effort})` : ""}</option>}
                     {(ai.provider === "claude" ? CLAUDE_EFFORTS : effortsFor(ai.model)).map((e) => <option key={e} value={e}>{EFFORT_TH[e] ?? e} ({e})</option>)}
                   </select>
                 </label>
               </div>
               <div className="hint">{ai.provider === "claude"
-                ? <>รอบนี้ทุกกล่อง AI ใช้ <b>Claude Code</b> แทน Codex (ที่ตั้งในกล่องไม่เปลี่ยน) · งานไปที่เครื่องที่ลง Claude Code และล็อกอินไว้ · ใช้โควตา Claude ของเครื่องนั้น</>
+                ? <>รอบนี้ทุกกล่อง AI ใช้ <b>Claude Code</b> · งานไปที่เครื่องที่ลง Claude Code และล็อกอินไว้ · ใช้โควตา Claude ของเครื่องนั้น</>
                 : ai.provider || ai.model || ai.effort
-                ? "รอบนี้ทุกกล่อง AI ใช้ค่านี้ (ที่ตั้งในกล่องไม่เปลี่ยน)"
-                : "แต่ละกล่องใช้ตามที่ตั้งไว้ในกล่อง · กล่องที่ไม่ได้ตั้ง ใช้ค่าประจำของเครื่องที่รัน"}</div>
+                ? "รอบนี้ทุกกล่อง AI ใช้ค่านี้"
+                : "รอบนี้ทุกกล่อง AI ใช้ Codex ค่าประจำของเครื่องที่รัน"}
+                {" "}· เลือกค่าย AI โมเดล และความคิดลึกที่นี่ที่เดียว (ในกล่องไม่มีให้ตั้ง)</div>
               {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
                 <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>
               )}
@@ -427,7 +444,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
                 <div className="mchips">{machines.filter((w) => w.online).map((w) => (
                   <span key={w.worker_id} className={`mchip${off.has(w.worker_id) ? " off" : ""}`} role="button" tabIndex={0}
                     onClick={() => setOff((o) => { const n = new Set(o); if (n.has(w.worker_id)) n.delete(w.worker_id); else n.add(w.worker_id); return n; })}>
-                    <i style={{ background: colorOf(colors, w.worker_id) }} />{w.name} · {w.slots} ช่อง{w.paused ? " (พักอยู่)" : ""}
+                    <i style={{ background: colorOf(colors, w.worker_id) }} />{w.name}{w.paused ? " (พักอยู่)" : ""}
                   </span>
                 ))}
                 {machines.some((w) => !w.online) && <span className="hint">· ออฟไลน์อยู่ {machines.filter((w) => !w.online).length} เครื่อง</span>}</div>

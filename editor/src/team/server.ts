@@ -291,17 +291,19 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     }
     if (is("POST", "runs")) {
       const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown;
-        range?: unknown; stock?: string; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string } };
+        range?: unknown; stock?: string; release?: string; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string } };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
       const r = await pass<{ run_id: string }>("POST", "/api/team/runs",
         { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range, stock: q.stock,
-          take: q.take, factories: q.factories, ai: q.ai });
+          release: q.release, take: q.take, factories: q.factories, ai: q.ai });
       return r;
     }
     // ---- the left tab's project list (phase 7 10F): the flows opened to the team
     if (is("GET", "projects", "overview")) return pass("GET", "/api/team/overview");
     // ---- the AI models Codex offers (the run dialog's "AI ที่ใช้รอบนี้", the panel's "ให้ AI วิเคราะห์")
     if (is("GET", "ai-models")) return pass("GET", "/api/team/ai-models");
+    // ---- 🛢 ถังจำ (phase 7 item 43): the names of the buckets, for setting up a memory gate
+    if (is("GET", "memory")) return pass("GET", "/api/team/memory");
     // ---- 🤖 ให้ AI วิเคราะห์ (owner 10 Nov 2026): on the member's own machine, with their Codex quota
     if (is("POST", "panels", "analyze")) return pass("POST", "/api/team/panels/analyze", await body());
     if (is("GET", "panels", "analyze", null)) return pass("GET", `/api/team/panels/analyze/${encodeURIComponent(c)}`);

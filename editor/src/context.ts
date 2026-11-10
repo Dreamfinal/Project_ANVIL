@@ -37,6 +37,8 @@ export type EditorApi = {
   /** look at what waits for a box before "▶ ทำต่อ" (owner 10 Nov 2026: "กดดูไม่ได้ … มันจะรันโรงงานทันทีเลย") */
   openWaiting?: (boxId: string) => void;
   runBox?: (boxId: string) => void;
+  /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49; undefined like runBox) */
+  releaseStore?: (gateId: string) => void;
   /** 📝 phase 7 item 17: the factory's Notes (names for the strip on a box) · the one pointed at in the left tab ·
    *  stick / change / take off a Note on a box (undefined: may not edit) · open one */
   notes?: NoteDoc[];

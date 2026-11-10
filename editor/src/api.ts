@@ -113,12 +113,13 @@ export type ProjectRow = { name: string; missing: boolean; team: boolean; runnin
   made_by?: string | null };
 /** phase 7 10E: work sitting at a box over every run · here = finished pieces / results sitting there ·
  *  held = pieces of a stopped run not worked on yet · ready = what "▶" on the box would work on now */
-export type StockBox = { here: number; held: number; ready: number };
+/** release: 📥 กล่องเก็บของ only, what "ปล่อยออก" sends along its pipe (phase 7 item 49) */
+export type StockBox = { here: number; held: number; ready: number; release?: number };
 /** 📝 a Note of a factory (phase 7 item 17): free text the Agents of the boxes it is stuck on read before every job */
 export type NoteDoc = { id: string; name: string; text: string; rev: number; at: string | null; by: string };
 export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
 /** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet */
-export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting"; run_id: string; trace: string;
+export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting" | "kept"; run_id: string; trace: string;
   /** waiting for a box: the box it came from */
   from?: string | null;
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
@@ -243,6 +244,11 @@ async function sha256(file: Blob): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// ---- 🛢 ถังจำ, the memory gate's buckets (phase 7 item 43)
+export type MemoryBucket = { name: string; count: number; last: string | null };
+/** fields: what was written for each key ("value:url", "first_line", "file") */
+export type MemoryEntry = { id: string; label: string; at: string | null; flow: string; fields: Record<string, string> };
+
 // ---- ประวัติการแก้ (phase 7 item 7, server anvil/history.py)
 export type EditEntry = { id: string; at: string; who: string; side: string; text: string; n: number };
 export type EditPoint = { id: string; at: string; why: string; why_text: string; by: string; boxes: number; edges: number };
@@ -280,6 +286,8 @@ export const api = {
   projectsOverview: () => call<{ projects: ProjectRow[] }>("GET", "/api/projects/overview"),
   /** "▶" on a box: a run of that box alone with what waits for it (phase 7 10E) */
   runBox: (version_id: string, box: string) => call<{ run_id: string; inputs: number; box: string }>("POST", "/api/runs", { version_id, stock: box }),
+  /** "ปล่อยออก" on a 📥 กล่องเก็บของ: what is kept there goes along its pipe, on through the rest of the flow */
+  releaseStore: (version_id: string, gate: string) => call<{ run_id: string; inputs: number; gate: string }>("POST", "/api/runs", { version_id, release: gate }),
   stock: (flow: string) => call<{ boxes: Record<string, StockBox> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock`),
   /** waiting = what waits for the box ("▶ ทำต่อ"), to look at before running; else what sits at it */
   stockPieces: (flow: string, node: string, waiting = false) =>
@@ -329,6 +337,13 @@ export const api = {
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
   flowStats: (flow: string) => call<{ name: string; runs: number; stats: Record<string, BoxStats> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats`),
   factories: () => call<{ factories: FactoryInfo[]; links: FactoryLink[] }>("GET", "/api/factories"),
+  /** 🛢 ถังจำ (phase 7 item 43, server anvil/memory.py) */
+  buckets: () => call<{ buckets: MemoryBucket[] }>("GET", "/api/memory"),
+  createBucket: (name: string) => call<{ name: string }>("POST", "/api/memory", { name }),
+  bucketEntries: (bucket: string, q = "", skip = 0) =>
+    call<{ total: number; entries: MemoryEntry[] }>("GET", `/api/memory/${encodeURIComponent(bucket)}/entries?q=${encodeURIComponent(q)}&skip=${skip}&limit=100`),
+  bucketDelete: (bucket: string, what: { ids?: string[]; all?: boolean; drop?: boolean }) =>
+    call<{ deleted: number }>("POST", `/api/memory/${encodeURIComponent(bucket)}/delete`, what),
   inbox: (flow: string) => call<{ waiting: Record<string, number> }>("GET", `/api/flows/${encodeURIComponent(flow)}/inbox`),
   clearInbox: (flow: string, inbox?: string) =>
     call<{ thrown: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/clear`, { inbox }),

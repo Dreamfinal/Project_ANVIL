@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { EXAMPLE_FILE, api, type FactoryInfo, type WorkerInfo } from "./api";
+import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { TEAM } from "./team/mode";
+import { MemoryFields } from "./MemoryGate";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import PanelScreen from "./panel/PanelScreen";
@@ -22,7 +23,66 @@ export type GateActions = {
   /** "นำเข้าไฟล์ / โฟลเดอร์": folder = the folder's name when it goes in as one piece (null: each file one piece) */
   importInbox?: (gid: string, files: { file: File; path: string }[], folder: string | null) => Promise<{ waiting: number; taken: number }>;
   openFactory?: (name: string) => void;
+  /** phase 7 item 49, 📥 กล่องเก็บของ: what sits at each gate · open it · "▶ ปล่อยออก" (undefined: not now) ·
+   *  turn an end gate into a store (undefined: may not edit) · a pipe leaves its "out" */
+  stock?: Record<string, StockBox>;
+  openStock?: (gid: string) => void;
+  releaseStore?: (gid: string) => void;
+  makeStore?: (gid: string) => void;
+  outWired?: (gid: string) => boolean;
 };
+
+/** 📥 กล่องเก็บของ (phase 7 item 49) */
+function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
+  const st = actions.stock?.[id];
+  const n = st ? st.here + st.held : 0;
+  const wired = actions.outWired?.(id) ?? false;
+  const open = actions.valveOpen(id);
+  const color = c.color;
+  const custom = !!color && !PIPE_COLORS.some((p) => p.v === color);
+  return (<>
+    {/* owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง … ฉันจะได้ปรับสีเองได้" */}
+    <div className="field"><label>สีกล่อง</label>
+      <div className="pipe-colors">
+        <button className={`pipe-sw none${!color ? " on" : ""}`} title="สีปกติ (เหลืองทอง)" onClick={() => cfg({ color: undefined })}>ปกติ</button>
+        {PIPE_COLORS.map((p) => (
+          <button key={p.v} className={`pipe-sw${color === p.v ? " on" : ""}`} style={{ background: p.v }} title={p.name}
+            aria-label={p.name} onClick={() => cfg({ color: p.v })} />
+        ))}
+        <label className={`pipe-sw custom${custom ? " on" : ""}`} title="เลือกสีเอง" style={custom ? { background: color } : undefined}>
+          {custom ? "" : "🎨"}
+          <input type="color" value={color ?? "#2f6fdb"} onChange={(e) => cfg({ color: e.target.value })} />
+        </label>
+      </div>
+      <div className="muted small">เช่น กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง · 🎨 = เลือกสีเองได้ทุกสี</div>
+    </div>
+    <div className="field"><label>ช่องออก</label>
+      <div className="row-btns">
+        <span className={`light-text ${open ? "on" : "off"}`}>{open ? "🔓 เปิดอยู่" : "🔒 ปิดอยู่"}</span>
+        <button onClick={() => actions.setValve(id, !open)}>{open ? "ปิดช่องออก" : "เปิดช่องออก"}</button>
+      </div>
+      <div className="muted small">
+        {open ? <>เปิดอยู่: กด <b>▶ ปล่อยออก</b> เมื่อจะส่งของออกไปใช้ · ไม่ต้องต่อวาล์วเพิ่ม</>
+          : <>ปิดไว้ = ยังไม่เอาของไปใช้ ของเก็บไว้ในกล่อง ต่อท่อออกทิ้งไว้ก่อนได้ · เปิดเมื่อพร้อมใช้ (ไม่ต้องต่อวาล์วเพิ่ม)</>}
+      </div>
+    </div>
+    <div className="field"><label>ของที่เก็บไว้</label>
+      <div className="row-btns">
+        <span><b>{n.toLocaleString()}</b> ชิ้น</span>
+        {n > 0 && actions.openStock && <button onClick={() => actions.openStock!(id)}>📦 ดู / ลบ</button>}
+        {wired && open && (st?.release ?? 0) > 0 && (actions.releaseStore
+          ? <button className="primary" onClick={() => actions.releaseStore!(id)}>▶ ปล่อยออก</button>
+          : <span className="muted small">ปล่อยได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>)}
+      </div>
+      <div className="muted small">
+        ของที่ไหลเข้ามาเก็บอยู่ที่นี่ทุกรอบ ไม่หายเมื่อเริ่มรอบใหม่ และไม่ไหลต่อเอง ·{" "}
+        {!wired ? <>อยากใช้ของ: ต่อท่อจากขา <b>ปล่อยออก</b> ไปกล่องถัดไป เปิดช่องออก แล้วกด ▶ ปล่อยออก</>
+          : open ? <>กด <b>▶ ปล่อยออก</b> ของทั้งหมดจะไหลไปตามท่อจนสุดผัง</>
+          : <>ต่อท่อออกไว้แล้ว แต่ช่องออกปิดอยู่ ของจึงยังไม่ออกไปไหน</>}
+      </div>
+    </div>
+  </>);
+}
 
 /** "ส่งไปโรงงานอื่น": choose the factory and its inbox (from the saved flows on this machine) */
 function SendFields({ c, cfg, actions }: { c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
@@ -231,6 +291,10 @@ function PortList({ title, ports, showRequired, onChange, onRemove }: {
   );
 }
 
+const FILTER_OP_WORDS: Record<string, string> = {
+  contains: "มีคำว่า", exists: "มีค่านี้", newer: "อายุไม่เกิน (วัน)", older: "เก่ากว่า (วัน)",
+};
+
 function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
   id: string; d: GateData; set: (patch: Partial<GateData>) => void; actions: GateActions;
   onRemovePort: (pid: string) => void; onDelete: () => void;
@@ -318,14 +382,28 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
         <div className="field"><label>เงื่อนไข</label>
           <div className="filter-row">
             <input placeholder="ชื่อค่า เช่น คะแนน" value={c.field ?? ""} onChange={(e) => cfg({ field: e.target.value })} />
-            <select value={c.op ?? ">="} onChange={(e) => cfg({ op: e.target.value as GateConfig["op"] })}>
-              {["=", "!=", ">", ">=", "<", "<=", "contains", "exists"].map((o) => (
-                <option key={o} value={o}>{o === "contains" ? "มีคำว่า" : o === "exists" ? "มีค่านี้" : o}</option>))}
+            <select value={c.op ?? ">="} onChange={(e) => {
+              const op = e.target.value as GateConfig["op"];
+              const age = op === "newer" || op === "older";
+              cfg({ op, ...(age && typeof c.value !== "number" ? { value: 7 } : {}) });
+            }}>
+              {["=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "older"].map((o) => (
+                <option key={o} value={o}>{FILTER_OP_WORDS[o] ?? o}</option>))}
             </select>
-            {c.op !== "exists" && <input placeholder="ค่า" value={String(c.value ?? "")}
+            {c.op === "newer" || c.op === "older" ? (
+              <span className="mem-pct"><input type="number" min={0} value={typeof c.value === "number" ? c.value : 7}
+                onChange={(e) => cfg({ value: Math.max(0, Number(e.target.value) || 0) })} />วัน</span>
+            ) : c.op !== "exists" && <input placeholder="ค่า" value={String(c.value ?? "")}
               onChange={(e) => cfg({ value: e.target.value !== "" && !isNaN(Number(e.target.value)) ? Number(e.target.value) : e.target.value })} />}
           </div>
-          <div className="muted small">กล่องก่อนหน้าแนบค่าได้ด้วยไฟล์คู่ <code>ชื่อไฟล์.values.json</code> เช่น {"{\"คะแนน\": 8}"}</div></div>
+          <div className="muted small">กล่องก่อนหน้าแนบค่าได้ด้วยไฟล์คู่ <code>ชื่อไฟล์.values.json</code> เช่น {"{\"คะแนน\": 8}"} · ถ้าไม่ได้แนบ ดูจากช่องในไฟล์ <code>.json</code> ของชิ้นนั้นด้วย</div>
+          {(c.op === "newer" || c.op === "older") && (
+            <div className="muted small if-age-help">
+              <b>เช็กอายุข่าว:</b> {c.op === "newer" ? `ข่าวที่ลงไม่เกิน ${c.value ?? 7} วันไปขา "จริง"` : `ข่าวที่เก่ากว่า ${c.value ?? 7} วันไปขา "จริง"`} นับจากตอนที่ของมาถึงเกต
+              <br />อ่านวันที่ได้หลายแบบ: <code>2026-11-10</code> · <code>2026-11-10T08:30:00Z</code> · <code>10/11/2569</code> (วันก่อนเดือน ปี พ.ศ. หรือ ค.ศ.) · <code>10 พ.ย. 2569</code> · <code>10 พฤศจิกายน 2569</code> · <code>Nov 10, 2026</code> · <code>Mon, 10 Nov 2026 08:30:00 GMT</code> (RSS)
+              <br /><b>⚠ ข้อจำกัด:</b> อ่านคำอย่าง "เมื่อวาน" หรือ "2 ชั่วโมงที่แล้ว" ไม่ได้ · วันที่ที่อ่านไม่ออกหรือไม่มีค่านี้ ไปขา "ไม่จริง" · <code>10/11</code> อ่านเป็นวันที่ 10 เดือน 11 เสมอ (ไม่ใช่แบบอเมริกัน) · วันที่ไม่มีเวลาโซน ถือเป็นเวลาไทย
+            </div>
+          )}</div>
       )}
 
       {d.gtype === "valve" && (
@@ -381,6 +459,16 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
 
       {d.gtype === "send" && <SendFields c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "receive" && <ReceiveFields id={id} c={c} cfg={cfg} actions={actions} />}
+      {d.gtype === "memory" && <MemoryFields c={c} cfg={cfg} />}
+      {d.gtype === "store" && <StoreFields id={id} c={c} cfg={cfg} actions={actions} />}
+      {(d.gtype === "valve" || d.gtype === "or" || d.gtype === "xor") && actions.makeStore && !(actions.outWired?.(id) ?? true) && (
+        <div className="field">
+          <label>เกตนี้อยู่ปลายผัง</label>
+          <div className="muted small">ของที่ไหลมาถึงตอนนี้คาไว้ที่เกตนี้ {((actions.stock?.[id]?.here ?? 0)).toLocaleString()} ชิ้น ·
+            เปลี่ยนเป็น <b>📥 กล่องเก็บของ</b> ได้ ของเดิมยังอยู่ ท่อที่เข้ามาทุกเส้นย้ายเข้าขาเดียว แล้วใช้ ▶ ปล่อยออก ได้ภายหลัง</div>
+          <div className="row-btns"><button onClick={() => actions.makeStore!(id)}>📥 เปลี่ยนเป็นกล่องเก็บของ</button></div>
+        </div>
+      )}
 
       <button className="danger" onClick={onDelete}>ลบเกต</button>
     </div>
@@ -787,29 +875,14 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
 
       {(agent || t === "llm-cli") && (
         <div className="field">
+          {/* no provider / model / effort in the box (owner 10 Nov 2026: "ตรงกล่อง มีการตั้งค่า Agent model ที่ใช้ได้ด้วย
+              อันนี้แปลกๆ ในเมื่อเราเลือกจะรันด้วยโมเดลอะไร ตอนจะกดรันนิ"): one place, the run dialog */}
           <label>AI ที่ใช้</label>
-          <select value={ex.provider ?? "codex"} onChange={(e) => setEx({ provider: e.target.value as "codex" | "claude" })}>
-            <option value="codex">Codex</option>
-            <option value="claude">Claude</option>
-          </select>
           {t === "llm-cli" && (
             <textarea rows={6} value={ex.prompt ?? ""} onChange={(e) => setEx({ prompt: e.target.value })} />
           )}
-          <div className="two-col">
-            <input placeholder="รุ่นโมเดล (ว่าง = ค่าเริ่มต้น)" value={ex.model ?? ""} onChange={(e) => setEx({ model: e.target.value || undefined })} />
-            {(ex.provider ?? "codex") === "codex" && (
-              <select value={ex.effort ?? ""} onChange={(e) => setEx({ effort: (e.target.value || undefined) as Executor["effort"] })}>
-                <option value="">ความคิดลึก: ค่าเริ่มต้น</option>
-                <option value="low">คิดน้อย (เร็ว ประหยัด)</option>
-                <option value="medium">คิดปานกลาง</option>
-                <option value="high">คิดลึก</option>
-                <option value="xhigh">คิดลึกมาก (xhigh)</option>
-                <option value="max">คิดสูงสุด (max)</option>
-                <option value="ultra">อัลตรา (ultra · บางโมเดลเท่านั้น)</option>
-              </select>
-            )}
-          </div>
-          <div className="muted small">กล่องนี้จะไปรันเฉพาะเครื่องที่มี {ex.provider ?? "codex"} ติดตั้งและล็อกอินไว้</div>
+          <div className="ai-at-run small">🤖 ค่าย AI (Codex / Claude) · โมเดล · ความคิดลึก <b>เลือกตอนกด ▶ รัน</b> ที่เดียว
+            ทุกกล่อง AI ในรอบนั้นใช้ตามที่เลือก · ไม่เลือก = Codex ค่าประจำของเครื่องที่รัน</div>
         </div>
       )}
 

@@ -33,7 +33,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const active = !!live?.running && (counts?.CLAIMED ?? 0) > 0;
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   return (
-    <div className={`box exec-${data.executor.type}${selected ? " selected" : ""}${active ? " live-active" : ""}${noteOver ? " note-drop" : ""}${lit ? " note-lit" : ""}`}
+    <div className={`box exec-${data.executor.type}${qc ? " role-qc-box" : ""}${selected ? " selected" : ""}${active ? " live-active" : ""}${noteOver ? " note-drop" : ""}${lit ? " note-lit" : ""}`}
       style={{ width: BOX_W }}
       onDragOver={notesEdit ? (e) => { if (e.dataTransfer.types.includes(NOTE_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setNoteOver(true); } } : undefined}
       onDragLeave={() => setNoteOver(false)}
@@ -63,8 +63,10 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       </div>
       {noteH > 0 && <NoteStrip boxId={id} refs={data.notes ?? []} />}
       <div className="ports" style={{ height: PORT_HEAD + rows * ROW }}>
-        <div className="port-head in">{IN_HEAD}</div>
-        <div className="port-head out">{OUT_HEAD}</div>
+        {/* a side with no ports says nothing: the first box has no input, the last no output
+            (owner 10 Nov 2026: "มันเป็นกล่องที่เริ่มต้นสายผลิต ไม่ต้องโชวขาเข้า") */}
+        {data.inputs.length > 0 && <div className="port-head in">{IN_HEAD}</div>}
+        {data.outputs.length > 0 && <div className="port-head out">{OUT_HEAD}</div>}
         {data.inputs.map((p, i) => (
           <div key={p.id} className="port-label in" style={{ top: PORT_HEAD + i * ROW }}
             title={`${p.name}${p.format ? ` .${p.format}` : ""}${p.required === false ? " (ไม่บังคับ)" : ""}`}>
