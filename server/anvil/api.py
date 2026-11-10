@@ -505,6 +505,9 @@ def projects_list(request: Request) -> dict[str, Any]:
             "local": is_local(request)}
 
 
+TEAM_MADE = "team_made"  # the factories a member made from the team web: {_id: name, member, by, at}
+
+
 def _overview(only: set[str] | None) -> dict[str, Any]:
     """The project list of the left tab (phase 7 10F): per project who has it open, whether a run of it is
     working (jobs waiting or being worked on), and which projects it sends to. In a steady order (by name),
@@ -516,6 +519,7 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
     db = get_db()
     team = set(shared(db))
     people = people_in()
+    made = {d["_id"]: d.get("by") for d in db[TEAM_MADE].find({}, {"by": 1})}
     out = []
     for name in registry().load()["projects"]:
         if only is not None and name not in only:
@@ -527,8 +531,8 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
         f = store.for_flow(db, name, create=False)
         running = bool(f is not None and f.jobs.find_one({"status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}))
         out.append({"name": name, "missing": doc is None, "team": name in team, "running": running,
-                    "people": people.get(name, []),
-                    "sends": sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]})})
+                    "people": people.get(name, []), "made_by": made.get(name),
+                    "sends":sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]})})
     out.sort(key=lambda x: x["name"])
     return {"projects": out}
 
@@ -542,16 +546,18 @@ def projects_overview() -> dict[str, Any]:
 def projects_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """สร้างโปรเจกต์ใหม่: <root>/<name>, empty or a copy of another project (its flow, panels and run settings;
     the run history starts fresh)."""
+    return _create_project(body.get("name"), _abs_folder(body.get("root") or registry().root()), str(body.get("copy_from") or ""))
+
+
+def _create_project(name: Any, root: Path, src: str) -> dict[str, Any]:
     from .projects import add_preset, check_name, is_project, list_presets, write_project
-    name = check_name(body.get("name"))
-    root = _abs_folder(body.get("root") or registry().root())
+    name = check_name(name)
     if _name_taken(name):
         raise ProjectError(409, f"มีโปรเจกต์ชื่อ {name} ในเครื่องนี้แล้ว", "NAME_TAKEN", {"path": _name_taken(name)})
     folder = root / name
     if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
         raise ProjectError(409, f"มีโฟลเดอร์ชื่อนี้แล้ว: {folder}", "FOLDER_EXISTS",
                            {"path": str(folder), "project": is_project(folder)})
-    src = str(body.get("copy_from") or "")
     if src:
         from .agents import resolve
         flow = resolve(get_db(), get_flow(src))
@@ -842,6 +848,108 @@ def project_forget(name: str) -> dict[str, Any]:
     return {"removed": name}
 
 
+def _delete_info(name: str) -> dict[str, Any]:
+    """What deleting this factory takes away, for the question before it."""
+    from . import store
+    from .factories import INBOX, sends_of
+    from .gates import schedule_info
+    from .live import people_in
+    from .stock import summary
+    from .teamshare import shared
+    db = get_db()
+    f = store.for_flow(db, name, create=False)
+    running = f.jobs.count_documents({"status": {"$in": ["READY", "CLAIMED"]}}) if f is not None else 0
+    pieces = 0
+    if f is not None:
+        try:
+            pieces = sum(b.get("here", 0) + b.get("held", 0) for b in summary(db, name)["boxes"].values())
+        except Exception:  # noqa: BLE001 - only for the question
+            pieces = 0
+    senders = []
+    for other in registry().load()["projects"]:
+        if other == name:
+            continue
+        try:
+            if any(s["factory"] == name for s in sends_of(_saved_flow(other) or {})):
+                senders.append(other)
+        except Exception:  # noqa: BLE001 - an unreadable folder sends nothing
+            pass
+    return {"name": name, "running": running, "pieces": pieces,
+            "runs": f.runs.count_documents({}) if f is not None else 0,
+            "notes": f.notes.count_documents({}) if f is not None else 0,
+            "waiting": db[INBOX].count_documents({"flow": name, "status": "waiting"}),
+            "people": [p["name"] for p in people_in().get(name, [])], "team": name in shared(db),
+            "senders": sorted(senders), "scheduled": bool(schedule_info(db, name).get("active")),
+            "folder": str(_project_folder(name) or "")}
+
+
+TRASH_ENV = "ANVIL_TRASH_DIR"  # (tests) move deleted folders here instead of the Windows Recycle Bin
+
+
+def _to_trash(folder: Path) -> str:
+    """The folder goes to the Windows Recycle Bin (put back from there if it was a mistake). Not on Windows, on a
+    network folder (no Recycle Bin there: it would be gone for good) or in tests: moved into a trash folder."""
+    alt = os.environ.get(TRASH_ENV)
+    if os.name == "nt" and not alt and not str(folder).startswith("\\\\"):
+        import ctypes
+        from ctypes import wintypes
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", ctypes.c_uint), ("pFrom", wintypes.LPCWSTR),
+                        ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                        ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+        FO_DELETE, FOF_SILENT, FOF_NOCONFIRMATION, FOF_ALLOWUNDO, FOF_NOERRORUI = 3, 0x4, 0x10, 0x40, 0x400
+        op = SHFILEOPSTRUCTW(None, FO_DELETE, str(folder) + "\0", None,
+                             FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI, False, None, None)
+        r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+        if r or op.fAnyOperationsAborted or folder.exists():
+            raise ProjectError(409, "ย้ายโฟลเดอร์ไปถังขยะไม่ได้ อาจมีโปรแกรมอื่นเปิดไฟล์ในโฟลเดอร์ค้างไว้ ปิดโปรแกรมนั้นแล้วลองใหม่", "FOLDER_BUSY")
+        return "ถังขยะ (Recycle Bin)"
+    import shutil
+    from datetime import datetime
+    root = Path(alt) if alt else folder.parent / "ANVIL ถังขยะ"
+    root.mkdir(parents=True, exist_ok=True)
+    dest = root / f"{folder.name} {datetime.now().strftime('%Y-%m-%d %H%M%S')}"
+    try:
+        shutil.move(str(folder), str(dest))
+    except OSError:
+        raise ProjectError(409, "ย้ายโฟลเดอร์ไม่ได้ อาจมีโปรแกรมอื่นเปิดไฟล์ในโฟลเดอร์ค้างไว้ ปิดโปรแกรมนั้นแล้วลองใหม่", "FOLDER_BUSY") from None
+    return str(dest)
+
+
+@app.post("/api/projects/{name}/delete", dependencies=[Depends(require_admin)])
+def project_delete(name: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """ลบโรงงาน (owner only; owner 10 Nov 2026: "ฉันสามารถลบโรงงานได้ไหม" → "ทำเลย"). dry = only what it would take
+    away. Not while it runs or works on a schedule. The folder goes to the Recycle Bin; the factory is closed to
+    the team, off the list; its database is taken off the name (kept, nobody sees it); its valves and the
+    pieces other factories sent it that nobody took yet go."""
+    from . import store
+    from .factories import INBOX
+    from .live import close as live_close
+    from .teamshare import forget
+    if registry().get(name) is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    info = _delete_info(name)
+    if body.get("dry"):
+        return info
+    if info["running"]:
+        raise ProjectError(409, f"โรงงานนี้กำลังรันอยู่ ({info['running']} งาน) หยุดหรือยกเลิกรอบก่อนจึงลบได้", "RUNNING")
+    if info["scheduled"]:
+        raise ProjectError(409, "โรงงานนี้เปิดทำงานตามเวลาอยู่ ปิดการทำงานตามเวลาก่อนจึงลบได้", "SCHEDULED")
+    db = get_db()
+    live_close(db, name, _project_lock)  # whoever has it open is told
+    forget(db, name)  # closed to the team
+    folder = _project_folder(name)
+    with _project_lock:
+        where = _to_trash(folder) if folder is not None and folder.exists() else ""
+        registry().remove(name)
+    store.retire(db, name)
+    db.gate_controls.delete_many({"_id": {"$regex": "^" + re.escape(name) + ":"}})
+    dropped = db[INBOX].delete_many({"flow": name, "status": "waiting"}).deleted_count
+    db[TEAM_MADE].delete_one({"_id": name})
+    return {"deleted": name, "trash": where, "inbox_dropped": dropped}
+
+
 @app.post("/api/projects/{name}/team", dependencies=[Depends(require_admin)])
 def project_team(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """เปิดผังนี้ให้ทีม (phase 7 item 3): approved members may open it from the team web. Off by default."""
@@ -943,6 +1051,35 @@ def team_flows(member: dict[str, Any] = Depends(require_member)) -> dict[str, An
     return {"flows": flows, "role": member.get("role"), "name": member["name"]}
 
 
+@app.post("/api/team/flows")
+def team_flow_create(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """+ โรงงานใหม่ from the team web (owner 10 Nov 2026: "ลูกทีมฉันไม่สามารถ new โรงงานใหม่ได้"): a member who may
+    edit and run makes a factory in the owner's projects folder, empty or a copy of one opened to the team. It is
+    opened to the team at once (or its maker could not see it). Renaming, deleting, closing it stay the owner's."""
+    from .projects import now_iso
+    from .teamshare import check_open, set_shared
+    db = get_db()
+    src = str(body.get("copy_from") or "")
+    if src:
+        check_open(db, src)
+    try:
+        r = _create_project(body.get("name"), registry().root(), src)
+    except ProjectError as e:  # the owner's folders are not the member's business
+        if e.code in ("NAME_TAKEN", "FOLDER_EXISTS"):
+            raise ProjectError(409, f"มีโรงงานชื่อ {str(body.get('name')).strip()} แล้ว · ตั้งชื่ออื่น", e.code) from None
+        raise
+    set_shared(db, r["name"], True)
+    db[TEAM_MADE].update_one({"_id": r["name"]}, {"$set": {"member": member["_id"], "by": member["name"], "at": now_iso()}}, upsert=True)
+    return {"name": r["name"], "by": member["name"]}
+
+
+@app.get("/api/team/ai-models")
+def team_ai_models(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The AI models Codex offers (as on the owner's machine), for the team web's model pick."""
+    from .aimodels import codex_models
+    return codex_models()
+
+
 @app.get("/api/team/overview")
 def team_overview(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The left tab's project list in the team web (phase 7 10F): only the flows opened to the team."""
@@ -1015,7 +1152,7 @@ def team_start_run(body: dict[str, Any] = Body(...), member: dict[str, Any] = De
             check_open(db, n)
         return _start_group(vid, body, member)
     return q.start_run(db, vid, body.get("inputs") or [], max_attempts=body.get("max_attempts"),
-                       series=body.get("series"), range_=body.get("range"), member=member, take=_take(body))
+                       series=body.get("series"), range_=body.get("range"), member=member, take=_take(body), ai=body.get("ai"))
 
 
 @app.get("/api/team/flows/{name}/notes")
@@ -1069,11 +1206,11 @@ def team_stock(name: str, member: dict[str, Any] = Depends(require_member)) -> d
 
 
 @app.get("/api/team/flows/{name}/stock/{node}")
-def team_stock_pieces(name: str, node: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    from .stock import pieces
+def team_stock_pieces(name: str, node: str, waiting: int = 0, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .stock import pieces, waiting as waiting_for
     from .teamshare import check_open
     check_open(get_db(), name)
-    return pieces(get_db(), name, node)
+    return waiting_for(get_db(), name, node) if waiting else pieces(get_db(), name, node)
 
 
 @app.post("/api/team/flows/{name}/stock/delete")
@@ -1245,6 +1382,29 @@ def ai_models() -> dict[str, Any]:
 def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """"ให้ AI วิเคราะห์": the AGENTS.md is cut into parts by heading and every part becomes its own job (spread over
     the machines like any job). Each job writes แผงควบคุม.json, which the worker checks; a bad one is done again."""
+    return _panel_analyze(body, None)
+
+
+@app.post("/api/team/panels/analyze")
+def team_panel_analyze(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"ให้ AI วิเคราะห์" from the team web (owner 10 Nov 2026: "เปิดให้ลูกทีมใช้ได้ด้วย แต่จะใช้โควต้า codex ในเครื่อง
+    เขานะ"): every job, the review too, goes to the member's own machine only."""
+    return _panel_analyze(body, member)
+
+
+@app.get("/api/team/panels/analyze/{run_id}")
+def team_panel_analyze_result(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """How a member's own analysis is going (only theirs)."""
+    try:
+        run = q.on_run(get_db(), run_id).runs.find_one({"_id": run_id}, {"member": 1})
+    except q.QueueError:
+        run = None
+    if not run or run.get("member") != member["_id"]:
+        raise HTTPException(404, "ไม่พบงานวิเคราะห์นี้")
+    return panel_analyze_result(run_id)
+
+
+def _panel_analyze(body: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
     from .panel import LEVELS, split_parts
     box = body.get("box") or {}
     ex = box.get("executor") if isinstance(box, dict) else None
@@ -1271,7 +1431,7 @@ def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     vid = q.publish(get_db(), "วิเคราะห์แผง", flow)["version_id"]
     inputs = [{"box": "วิเคราะห์", "port": "in", "data": {"part": i + 1, "of": len(parts), "from": a, "to": b}}
               for i, (a, b) in enumerate(parts)]
-    run = q.start_run(get_db(), vid, inputs, max_attempts=3)
+    run = q.start_run(get_db(), vid, inputs, max_attempts=3, member=member)
     # kept for the review step, which runs on the same AI and machines once every part is done
     q.on_run(get_db(), run["run_id"]).runs.update_one({"_id": run["run_id"]}, {"$set": {"panel_box": {
         "label": node["label"], "executor": {k: v for k, v in executor.items() if k != "panel_analyze"},
@@ -1315,8 +1475,10 @@ def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
                 "inputs": [{"id": "in", "name": "รายการ"}], "outputs": [{"id": "out", "name": "ผล"}],
                 "executor": {**box["executor"], "panel_review": True}, "requires": box.get("requires") or []}
         vid = q.publish(db, "ตรวจทานแผง", {"schema": "anvil-flow/1", "name": "ตรวจทานแผง", "nodes": [node], "edges": []})["version_id"]
+        # a member's analysis: its review is theirs too (their machine, their Codex quota)
+        who = {"_id": run["member"], "name": run.get("by") or ""} if run.get("member") else None
         rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **blob}], "data": None}],
-                          max_attempts=3)["run_id"]
+                          max_attempts=3, member=who)["run_id"]
         db.runs.update_one({"_id": run_id}, {"$set": {"panel_review": rid}})
         return {"state": "running", "run_id": rid}
     if rid == "starting":
@@ -1628,7 +1790,7 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return q.start_run(get_db(), vid, body.get("inputs") or [],
                        max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"),
                        series=body.get("series"), range_=body.get("range"), workers=body.get("workers"),
-                       inbox=bool(body.get("inbox")), take=_take(body))
+                       inbox=bool(body.get("inbox")), take=_take(body), ai=body.get("ai"), box_workers=body.get("box_workers"))
 
 
 def _take(body: dict[str, Any]) -> str | None:
@@ -1647,7 +1809,8 @@ def _start_group(vid: str, body: dict[str, Any], member: dict[str, Any] | None) 
     db = get_db()
     return start_group(db, vid, _group_names(body),
                        {"inputs": body.get("inputs") or [], "series": body.get("series"), "max_attempts": body.get("max_attempts"),
-                        "workers": None if member else body.get("workers"), "take": _take(body) == "all"},
+                        "workers": None if member else body.get("workers"), "take": _take(body) == "all", "ai": body.get("ai"),
+                        "box_workers": None if member else body.get("box_workers")},
                        member, load=_saved_flow_or_fail, publish=lambda n, f: q.publish(db, n, f)["version_id"])
 
 
@@ -1790,9 +1953,10 @@ def get_stock(name: str) -> dict[str, Any]:
 
 
 @app.get("/api/flows/{name}/stock/{node}", dependencies=[Depends(require_admin)])
-def get_stock_pieces(name: str, node: str) -> dict[str, Any]:
-    from .stock import pieces
-    return pieces(get_db(), name, node)
+def get_stock_pieces(name: str, node: str, waiting: int = 0) -> dict[str, Any]:
+    """The pieces sitting at a box, or (waiting=1) the pieces waiting for it ("▶ ทำต่อ"), to look at before running."""
+    from .stock import pieces, waiting as waiting_for
+    return waiting_for(get_db(), name, node) if waiting else pieces(get_db(), name, node)
 
 
 @app.post("/api/flows/{name}/stock/delete", dependencies=[Depends(require_admin)])
@@ -2073,7 +2237,7 @@ def _local_wanted() -> int | None:
 def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     action = body.get("action")
     if action == "start":
-        slots = max(1, min(int(body.get("slots") or 2), 32))
+        slots = max(1, min(int(body.get("slots") or _local_wanted() or 2), 32))
         _set_local_worker(slots)
         _local_wanted_file().write_text(json.dumps({"slots": slots}), encoding="utf-8")
     else:
@@ -2271,12 +2435,14 @@ def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require
     tags = body.get("tags")
     tags = [str(t)[:100] for t in tags][:200] if isinstance(tags, list) else None
     job = q.claim(get_db(), worker, tags, q.clean_packages(body.get("py")))
-    return {"job": job}
+    # how many at once: follows the work waiting for this machine ("รันพร้อมกัน n ชุด")
+    return {"job": job, "slots": q.want_slots(get_db(), {**worker, **({"tags": tags} if tags is not None else {})})}
 
 
 @app.post("/api/worker/jobs/{job_id}/heartbeat")
 def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
-    return q.heartbeat(get_db(), worker, job_id, str(body.get("token", "")), body.get("progress"))
+    r = q.heartbeat(get_db(), worker, job_id, str(body.get("token", "")), body.get("progress"))
+    return {**r, "slots": q.want_slots(get_db(), worker)}  # a busy machine hears about more work waiting here
 
 
 @app.post("/api/worker/jobs/{job_id}/complete")

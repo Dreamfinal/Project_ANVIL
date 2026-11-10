@@ -98,11 +98,13 @@ def start_group(db: Database, version_id: str, names: list[str], opts: dict[str,
     gid = q.new_id("grp")
     db[GROUPS].insert_one({"_id": gid, "runs": [], "created_at": q.now(), **({"member": member["_id"]} if member else {})})
     take = "all" if opts.get("take") else None
-    common = {"max_attempts": opts.get("max_attempts"), "workers": opts.get("workers"), "member": member, "group": gid}
+    common = {"max_attempts": opts.get("max_attempts"), "workers": opts.get("workers"), "member": member, "group": gid,
+              "ai": opts.get("ai")}  # the model / effort picked in the run dialog: every factory of the group
     runs, first = [], None
     for n in order:
         if n == cur:
-            r = q.start_run(db, version_id, opts.get("inputs") or [], series=opts.get("series"), take=take, **common)
+            r = q.start_run(db, version_id, opts.get("inputs") or [], series=opts.get("series"), take=take,
+                            box_workers=opts.get("box_workers"), **common)  # the boxes picked are this factory's
             first = r
         else:
             r = q.start_run(db, publish(n, flows[n]), [], take=take, **common)

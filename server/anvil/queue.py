@@ -198,12 +198,70 @@ def _clean_series(series: Any) -> dict[str, Any] | None:
             "launched": 0, "finished": 0}
 
 
+AI_TYPES = ("agent", "agent-python", "llm-cli")
+
+
+PROVIDERS = ("codex", "claude")  # the AI tools a machine may run (worker.find_cli)
+
+
+def clean_ai(ai: Any) -> dict[str, str] | None:
+    """The run dialog's pick: provider (owner 10 Nov 2026: "ให้เลือกโมเดลเป็น claude ได้ด้วย … ในอนาคตจะได้ใช้ค่ายไหน
+    ก็ได้"), model, effort; a bad one is refused (the worker would refuse it anyway)."""
+    if not isinstance(ai, dict):
+        return None
+    from .aimodels import bad_choice
+    provider = str(ai.get("provider") or "").strip()
+    model = str(ai.get("model") or "").strip()
+    effort = str(ai.get("effort") or "").strip()
+    if provider and provider not in PROVIDERS:
+        raise QueueError(422, "BAD_AI", f"ไม่รู้จักค่าย AI: {provider}")
+    if provider == "claude" and effort == "ultra":
+        effort = "max"  # Claude Code's deepest is "max" (claude --effort low|medium|high|xhigh|max)
+    if why := bad_choice(model or None, effort or None):
+        raise QueueError(422, "BAD_AI", why)
+    out = {**({"provider": provider} if provider else {}), **({"model": model} if model else {}),
+           **({"effort": effort} if effort else {})}
+    return out or None
+
+
+def picked(executor: Any, ai: dict[str, Any] | None) -> Any:
+    """An AI box's executor with its run's pick. Another provider than the box's own: the box's model and effort
+    (names of the other provider) are left out unless the pick names its own."""
+    if not ai or not isinstance(executor, dict) or executor.get("type") not in AI_TYPES:
+        return executor
+    ex = dict(executor)
+    if ai.get("provider") and ai["provider"] != (ex.get("provider") or "codex"):
+        ex["provider"] = ai["provider"]
+        ex.pop("model", None)
+        ex.pop("effort", None)
+    return {**ex, **{k: v for k, v in ai.items() if k != "provider"}}
+
+
+def _needs(spec: dict[str, Any], ai: dict[str, Any] | None) -> list[str]:
+    """What a machine must have for this box's job: the picked provider instead of the box's own."""
+    req = list(spec.get("requires") or [])
+    ex = spec.get("executor") or {}
+    if ai and ai.get("provider") and isinstance(ex, dict) and ex.get("type") in AI_TYPES:
+        req = [t for t in req if t not in PROVIDERS] + [ai["provider"]]
+    return req
+
+
+def _with_pick(db: Database, job: dict[str, Any], executor: Any) -> Any:
+    """An AI box's executor with the model / effort picked for its run (if any)."""
+    if not isinstance(executor, dict) or executor.get("type") not in AI_TYPES:
+        return executor
+    run = db.runs.find_one({"_id": job["run_id"]}, {"ai": 1}) or {}
+    return picked(executor, run.get("ai"))
+
+
 def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               max_attempts: int | None = None, lease_seconds: int | None = None,
               series: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
               trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None,
-              take: str | None = None, group: str | None = None) -> dict[str, Any]:
-    """inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่").
+              take: str | None = None, group: str | None = None, ai: Any = None, box_workers: Any = None) -> dict[str, Any]:
+    """ai = {model, effort} picked in the run dialog (owner 10 Nov 2026: "มันต้องมีปุ่มให้ปรับก่อนกดรันนะ"): every
+    AI box of this run uses it instead of its own setting (empty = the box's own / the machine's default).
+    inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่").
     member = the team member who started it from the team web (phase 7 item 5): every job of the run is theirs.
     take = "ทำต่อของที่คาอยู่" (phase 7 10E/10F): "first" = what waits for the first box of the range, "all" = what
     waits anywhere in this factory (stock.take). group = runs of several factories started together: pieces one
@@ -235,14 +293,30 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     if take and not prepared:
         ser = None  # sets repeat what was put in; what waits goes in once
     wlist = sorted({str(w) for w in workers})[:500] if isinstance(workers, list) and workers else None
+    # "กล่องไหนรันเครื่องไหน" (owner 10 Nov 2026: "เลือกเครื่องTop ให้เครื่องTopรันกล่อง 1 … เลือกเครื่องนี้ รันกล่อง 2"):
+    # {box: [machine ids]}; a box not listed goes to the run's machines (or any). The owner's runs only.
+    bw: dict[str, list[str]] = {}
+    if isinstance(box_workers, dict) and not member:
+        for b, ws in list(box_workers.items())[:2000]:
+            ids = sorted({str(w) for w in (ws if isinstance(ws, list) else [ws]) if w})[:50]
+            if not ids:
+                continue
+            bid = _resolve_box(compiled, str(b))
+            known = {d["_id"] for d in db.workers.find({"_id": {"$in": ids}, "revoked": {"$ne": True}}, {"_id": 1})}
+            if set(ids) - known:
+                raise QueueError(422, "NO_SUCH_MACHINE", f"ไม่พบเครื่องที่เลือกให้กล่อง {compiled['boxes'][bid]['label']} (ถูกถอนสิทธิ์หรือลบไปแล้ว)")
+            bw[bid] = ids
     if ser and ser["conc"] * max(1, len(prepared)) > MAX_SET_PACKETS:
         raise QueueError(422, "TOO_MANY", f"ชุดพร้อมกัน × ของต่อชุด ต้องไม่เกิน {MAX_SET_PACKETS:,} ซอง")
+    pick = clean_ai(ai)
     run_id = store.scoped_id("run", db)
     t0 = now()
     run = {"_id": run_id, "version_id": version_id, "name": v["name"], "created_at": t0,
+           **({"ai": pick} if pick else {}),
            "max_attempts": max_attempts or MAX_ATTEMPTS, "lease_seconds": lease_seconds or LEASE_SECONDS,
            "inputs": len(prepared),
            **({"range": rng} if rng else {}), **({"workers": wlist} if wlist else {}),
+           **({"box_workers": bw} if bw else {}),
            **({"trigger": trigger} if trigger else {}), **({"group": group} if group else {}),
            **({"member": member["_id"], "by": member.get("name") or ""} if member else {})}
     taken = [0]
@@ -371,8 +445,12 @@ def hold_run(db: Database, s, run_id: str, why: str, how: str) -> dict[str, Any]
     """Stop a run without losing anything: jobs not started yet are held (HELD), not cancelled, so
     "รันต่อ" can pick them up again. how = "now" also takes back the jobs being worked on (the machine's
     late result is refused because its lease is gone; the job is done again from the start)."""
-    r = db.runs.update_one({"_id": run_id, "held": {"$ne": True}},
-                           {"$set": {"held": True, "stop": {"why": why, "how": how, "at": now()}}}, session=s)
+    # "หยุดทันที" after "หยุดรับงานใหม่" still takes back the jobs being worked on (10 Nov 2026: a member pressed
+    # it on a run already stopping and the job went on to the end; the button stayed red)
+    cond: dict[str, Any] = {"_id": run_id, "held": {"$ne": True}}
+    if how == "now":
+        cond = {"_id": run_id, "$or": [{"held": {"$ne": True}}, {"stop.how": {"$ne": "now"}}]}
+    r = db.runs.update_one(cond, {"$set": {"held": True, "stop": {"why": why, "how": how, "at": now()}}}, session=s)
     if not r.modified_count:
         return {"run_id": run_id, "held": 0, "taken_back": 0}
     held = db.jobs.update_many({"run_id": run_id, "status": "READY"}, {"$set": {"status": "HELD", "updated_at": now()}},
@@ -499,11 +577,12 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
     db.jobs.insert_one({
         "_id": store.scoped_id("job", db), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
         "inputs": inputs, "trace": trace, "status": "HELD" if held else "READY", "attempt": 0,
-        **({"workers": run["workers"]} if run.get("workers") else {}),
+        # the machines this box was sent to (กล่องไหนรันเครื่องไหน), else the run's
+        **({"workers": (run.get("box_workers") or {}).get(box) or run["workers"]} if (run.get("box_workers") or {}).get(box) or run.get("workers") else {}),
         # a team member's run: only that member's machine takes it (claim), never the owner's (phase 7 item 5)
         **({"member": run["member"]} if run.get("member") else {}),
         "max_attempts": run.get("max_attempts", MAX_ATTEMPTS), "lease_seconds": run.get("lease_seconds", LEASE_SECONDS),
-        "requires": spec.get("requires") or [], "concurrency": spec.get("concurrency"),
+        "requires": _needs(spec, run.get("ai")), "concurrency": spec.get("concurrency"),
         "not_before": t, "created_at": t, "updated_at": t, "lease": None, "history": [],
     }, session=s)
 
@@ -710,6 +789,46 @@ def worker_tags(tags: list[str], py: list[str]) -> list[str]:
     return sorted(set(tags) | {f"py:{p}" for p in py})
 
 
+def _may_take(worker: dict[str, Any], offers: list[str]) -> dict[str, Any]:
+    """The jobs this machine may work on (what it has, whose runs)."""
+    base: dict[str, Any] = {"requires": {"$not": {"$elemMatch": {"$nin": offers}}}}
+    if worker.get("member"):
+        # a team member's machine (phase 7 item 2) takes jobs of runs that member started, and the owner's jobs
+        # of a box the owner sent to this very machine (owner 10 Nov 2026: "ให้เครื่องเซิบเว่อคุมเครื่องลูก และสั่ง
+        # รันได้ทุกเครื่อง" · "หัวหน้าใช้ได้เลย"): never anyone else's, never the owner's that were not sent here
+        return {**base, "$or": [{"member": worker["member"]}, {"member": None, "workers": worker["_id"]}]}
+    # a run may be limited to some machines ("ใช้เครื่องไหน"): jobs without a list go to anyone
+    return {**base, "member": None, "$or": [{"workers": None}, {"workers": worker["_id"]}]}
+
+
+SLOTS_MAX = 32
+
+
+def want_slots(db: Database, worker: dict[str, Any]) -> int:
+    """How many jobs at once this machine should work on now (owner 10 Nov 2026: "ช่องงานไม่ควรไปอยู่ที่อื่น มันควรอยู่
+    ตอนจะกดรัน … ถ้าเลือกจะรัน 10 session มันก็ต้องรันพร้อมกันได้ 10 session"): the jobs waiting that it may take plus
+    those it works on, so "รันพร้อมกัน n ชุด" in the run dialog decides it. The machine never goes below its own setting."""
+    if worker.get("paused"):
+        return 0
+    offers = worker_tags(sorted(set(worker.get("tags") or [])), worker.get("py") or [])
+    waiting = mine = 0
+    t = now()
+    for f in store.all_factories(db):
+        waiting += f.jobs.count_documents({"status": "READY", "not_before": {"$lte": t}, **_may_take(worker, offers)})
+        mine += f.jobs.count_documents({"status": "CLAIMED", "lease.worker": worker["_id"]})
+        if waiting + mine >= SLOTS_MAX * 4:
+            break
+    # what waits is shared with the other machines that are on and may take it (the owner's machines share the
+    # owner's work; a member's machine has its member's work to itself), so no machine takes everything
+    if worker.get("member"):
+        others = 0
+    else:
+        others = db.workers.count_documents({"_id": {"$ne": worker["_id"]}, "member": None, "approved": True, "revoked": {"$ne": True},
+                                             "paused": {"$ne": True}, "last_seen": {"$gte": t - timedelta(seconds=20)}})
+    share = -(-waiting // (others + 1))  # rounded up
+    return min(SLOTS_MAX, mine + share)
+
+
 def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
           py: list[str] | None = None) -> dict[str, Any] | None:
     tags = sorted(set(tags if tags is not None else worker.get("tags") or []))
@@ -724,13 +843,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
         return None
 
     def ready(t):
-        base = {"status": "READY", "not_before": {"$lte": t}, "requires": {"$not": {"$elemMatch": {"$nin": offers}}}}
-        if worker.get("member"):
-            # a team member's machine (phase 7 item 2) only takes jobs of runs that member started: their Codex quota
-            # is never used for anyone else's work
-            return {**base, "member": worker["member"]}
-        # a run may be limited to some machines ("ใช้เครื่องไหน"): jobs without a list go to anyone
-        return {**base, "member": None, "$or": [{"workers": None}, {"workers": worker["_id"]}]}
+        return {"status": "READY", "not_before": {"$lte": t}, **_may_take(worker, offers)}
 
     def txn(s, db):
         t = now()
@@ -790,7 +903,8 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
                      for pid in ids if pid in pkts] for port, ids in job["inputs"].items()}
     return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
-            "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "executor", "trigger")}},
+            "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "trigger")},
+                    "executor": _with_pick(db, job, spec["executor"])},
             "inputs": inputs, "trace": job["trace"],
             # 📝 Notes stuck on the box (phase 7 item 17): their latest text, read before the job
             "notes": _job_notes(db, spec)}
@@ -981,9 +1095,40 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
 FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails", "PANEL_CHECK": "panel_fails"}
 
 
+_MODEL_REFUSED = re.compile(r"The '([^']{1,80})' model is not supported|\"code\"\s*:\s*\"model_not_found\"|model_not_found")
+
+
+_LOGIN_GONE = [  # the AI tool on the machine is not logged in (any more): (pattern, tool, how to log in again)
+    # only the tool's own answer, never the job's text (the error carries the end of the log, AGENTS.md and all)
+    (re.compile(r'"result"\s*:\s*"(Failed to authenticate|OAuth [^"]*expired|Invalid API key|[^"]{0,80}/login)', re.I),
+     "Claude Code", "พิมพ์ claude แล้วกด Enter จากนั้นพิมพ์ /login"),
+    (re.compile(r"^(ERROR|Error):[^\n]{0,300}(401 Unauthorized|not logged in|token could not be refreshed|codex login)", re.I | re.M),
+     "Codex", "พิมพ์ codex login แล้วกด Enter"),
+]
+
+
+def model_refused(error: str, machine: str) -> str | None:
+    """Codex said the model cannot be used with this machine's account (10 Nov 2026: Top's ChatGPT account and
+    gpt-6-luna, the default of Codex on that machine), or the AI tool there is not logged in (Top's Claude Code:
+    "OAuth session expired"): a clear reason, and no retry (every try fails the same)."""
+    for pat, tool, how in _LOGIN_GONE:
+        if pat.search(error or ""):
+            return (f"{tool} ในเครื่อง {machine} ยังไม่ได้ล็อกอิน หรือการล็อกอินหมดอายุ · บนเครื่องนั้น เปิด Command Prompt (Mac: Terminal) "
+                    f"{how} แล้วล็อกอินด้วยบัญชีของเจ้าของเครื่อง · แล้วกดรันใหม่ · ไม่ลองซ้ำ เพราะลองกี่ครั้งก็ไม่ผ่าน\n\n" + error)
+    m = _MODEL_REFUSED.search(error or "")
+    if not m:
+        return None
+    name = next((g for g in m.groups() if g), None) or "ที่ตั้งไว้"
+    return (f"โมเดล {name} ใช้กับบัญชี Codex ของเครื่อง {machine} ไม่ได้ (บัญชีนี้ไม่รองรับโมเดลนี้) · "
+            "เลือกโมเดลอื่นที่ \"🤖 AI ที่ใช้รอบนี้\" ในหน้าต่างรัน หรือตั้งโมเดลในกล่อง · ไม่ลองซ้ำ เพราะลองกี่ครั้งก็ไม่ผ่าน\n\n"
+            + error)
+
+
 def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
          error: str, retryable: bool = True, kind: str | None = None, log: Any = None,
          metrics: Any = None, sources: Any = None, rolls: Any = None) -> dict[str, Any]:
+    if (why := model_refused(error, str(worker.get("name") or worker.get("_id") or ""))):
+        error, retryable = why, False
     kind = kind if kind in FAIL_KINDS else None
     db = on_job(db, job_id)
     lg = _clean_log(db, log)
@@ -1162,6 +1307,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         **({"workers": run["workers"]} if run.get("workers") else {}),
         **({"group": group} if run.get("group") else {}),
         **({"taken": run["taken"]} if run.get("taken") else {}),
+        **({"ai": run["ai"]} if run.get("ai") else {}),  # the model / effort picked in the run dialog
         # started by a team member (phase 7 item 5): runs only on their machine, with their Codex quota
         # machine = the member has set up a machine at all (no: the installer is the next step, not an icon)
         **({"by": {"member_id": run["member"], "name": run.get("by") or "",
@@ -1423,10 +1569,21 @@ def cancel_run(db: Database, run_id: str) -> dict[str, Any]:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
     r = db.jobs.update_many({"run_id": run_id, "status": {"$in": ["READY", "HELD"]}},
                             {"$set": {"status": "CANCELLED", "lease": None, "updated_at": now()}})
+    # the jobs being worked on stop too: the machine's next heartbeat is refused and it kills the work (10 Nov
+    # 2026: a cancelled run's job went on for another minute and came back DONE)
+    working = 0
+    for job in list(db.jobs.find({"run_id": run_id, "status": "CLAIMED"})):
+        w = db.jobs.update_one({"_id": job["_id"], "status": "CLAIMED"}, {
+            "$set": {"status": "CANCELLED", "lease": None, "updated_at": now()},
+            "$push": {"history": {"$each": [{"at": now(), "worker": (job.get("lease") or {}).get("worker"), "event": "cancelled"}],
+                                  "$slice": -20}}})
+        if w.modified_count:
+            in_txn(db, lambda s, j=job: _release_counter(db, s, j))
+            working += 1
     db.join_buffers.delete_many({"run_id": run_id})
     from .gates import forget_run
     forget_run(db, run_id)
-    return {"run_id": run_id, "cancelled_jobs": r.modified_count}
+    return {"run_id": run_id, "cancelled_jobs": r.modified_count + working}
 
 
 def list_runs(db: Database, limit: int = 20) -> list[dict[str, Any]]:
@@ -1448,7 +1605,8 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
     for w in db.workers.find({"revoked": {"$ne": True}}).sort("created_at", 1).limit(200):
         seen = w.get("last_seen")
         out.append({"worker_id": w["_id"], "name": w["name"], "tags": w.get("tags", []), "py": w.get("py") or [],
-                    "slots": w.get("slots", 1),
+                    # its own setting, or more while a run asks for more at once (want_slots)
+                    "slots": max(w.get("slots", 1), busy_by.get(w["_id"], 0)),
                     "busy": busy_by.get(w["_id"], 0), "online": bool(seen and (t - seen).total_seconds() < online_seconds),
                     "last_seen": seen.isoformat() if seen else None,
                     "approved": bool(w.get("approved")), "paused": bool(w.get("paused")), "local": bool(w.get("local")),

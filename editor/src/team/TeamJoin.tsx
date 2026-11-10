@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { myName, setMyName } from "./mode";
-import { clearMember, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, requestAccess, myState, teamFlow, teamFlows,
+import { clearMember, createTeamFlow, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, requestAccess, myState, teamFlow, teamFlows,
   type InstallOs, type MemberState, type Membership, type TeamFlow, type TeamPackage } from "./member";
 
 const when = (iso: string | null | undefined) => {
@@ -89,6 +89,24 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
     setOpening(null);
   };
 
+  // + โรงงานใหม่ (owner 10 Nov 2026: "ลูกทีมฉันไม่สามารถ new โรงงานใหม่ได้"): members who may edit and run
+  const [made, setMade] = useState<{ name: string; from: string } | null>(null);
+  const [making, setMaking] = useState(false);
+  const make = async () => {
+    if (!mem || !made || making) return;
+    const name = made.name.trim();
+    if (!name) return;
+    setMaking(true); setFlowsErr("");
+    try {
+      const r = await createTeamFlow(mem, name, made.from);
+      setMade(null);
+      say(`สร้างโรงงาน "${r.name}" แล้ว · เปิดให้ทีมเห็นแล้ว`);
+      await loadFlows();
+      await onOpenFlow(await teamFlow(mem, r.name));
+    } catch (e) { setFlowsErr((e as Error).message); }
+    setMaking(false);
+  };
+
   const submit = async () => {
     if (!form) return;
     const name = form.name.trim();
@@ -164,6 +182,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
 
   // ---------------------------------------------------------------- ② เครื่องรับงาน
   const viewOnly = approved && st?.role === "view";
+  const canMake = approved && st?.role === "edit";
   const w = st?.worker;
   const machine = !(status === "pending" || status === "approved")
     ? step(2, "เครื่องรับงาน", "later", <div className="small muted">ทำหลังเข้าทีม · เครื่องที่ใช้รันงานของคุณ ติดตั้งครั้งเดียว</div>)
@@ -191,7 +210,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
   const list = !approved ? step(3, "ผังของทีม", "later", <div className="small muted">เห็นหลังหัวหน้าอนุมัติ</div>)
     : step(3, "ผังของทีม", "now", <>
       {flows === null && !flowsErr && <div className="muted small">กำลังโหลด…</div>}
-      {flows?.length === 0 && <div className="muted small">ยังไม่มี · บอกหัวหน้าให้กด "เปิดให้ทีม" ที่ผังในหน้าโปรเจกต์</div>}
+      {flows?.length === 0 && <div className="muted small">ยังไม่มี · {canMake ? "กด + โรงงานใหม่ หรือ" : ""}บอกหัวหน้าให้กด "เปิดให้ทีม" ที่ผังในหน้าโปรเจกต์</div>}
       {flows?.map((f) => (
         <div key={f.name} className="proj-item" role="button" tabIndex={0} onClick={() => open(f)}
           onKeyDown={(e) => { if (e.key === "Enter") open(f); }}>
@@ -204,6 +223,27 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
             {opening === f.name ? "กำลังเปิด…" : "เปิด"}</button>
         </div>
       ))}
+      {canMake && flows && (made ? (
+        <div className="team-new-flow">
+          <div className="small">ชื่อโรงงานใหม่</div>
+          <input autoFocus value={made.name} maxLength={64} placeholder="เช่น โรงงานสรุปข่าว"
+            onChange={(e) => setMade({ ...made, name: e.target.value })}
+            onKeyDown={(e) => { if (e.key === "Enter") make(); if (e.key === "Escape") setMade(null); }} />
+          {flows.length > 0 && (
+            <label className="small">เริ่มจาก{" "}
+              <select value={made.from} onChange={(e) => setMade({ ...made, from: e.target.value })}>
+                <option value="">ผังว่าง</option>
+                {flows.map((f) => <option key={f.name} value={f.name}>คัดลอก {f.name}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="muted small">เก็บในเครื่องหัวหน้า · ทุกคนในทีมเห็นทันที · เปลี่ยนชื่อ/ลบ ให้หัวหน้าทำ</div>
+          <div className="row-btns">
+            <button className="primary" disabled={making || !made.name.trim()} onClick={make}>{making ? "กำลังสร้าง…" : "สร้าง"}</button>
+            <button className="link small" disabled={making} onClick={() => setMade(null)}>ยกเลิก</button>
+          </div>
+        </div>
+      ) : <div className="row-btns"><button onClick={() => setMade({ name: "", from: "" })}>+ โรงงานใหม่</button></div>)}
       {flowsErr && <div className="small lv-warning">{flowsErr}</div>}
       {flows && flows.length > 0 && <div className="muted small">แก้พร้อมกันกับหัวหน้าและเพื่อนได้ เห็นกันภายใน 1–2 วินาที บันทึกเอง</div>}
       {err && <div className="small lv-warning">⚠ {err}</div>}

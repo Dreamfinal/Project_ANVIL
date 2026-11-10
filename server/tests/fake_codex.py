@@ -23,6 +23,11 @@ session = str(uuid.uuid4())
 sys.stdout.write(f"session id: {session}\n")
 sys.stdout.flush()
 prompt = sys.stdin.buffer.read().decode("utf-8")
+if "MODEL_REFUSED" in prompt:  # like Codex on a ChatGPT account that may not use the model (10 Nov 2026)
+    sys.stdout.write("warning: Model metadata for `gpt-6-luna` not found.\n"
+                     'ERROR: {"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The '
+                     "'gpt-6-luna' model is not supported when using Codex with a ChatGPT account.\",\"code\":\"model_not_found\"}}\n")
+    sys.exit(1)
 if "PROGRESS" in prompt:  # like the real Codex while it works: its header, a search, a command, slowly
     import time
     sys.stdout.write("--------\nmodel: gpt-fake-luna\nprovider: openai\nreasoning effort: high\n--------\n")
@@ -134,6 +139,10 @@ if "EXAMPLES" in prompt:
     pdf_text = sorted((work / "ตัวอย่าง").glob("*.pdf.txt"))
     if pdf_text:
         answer += "pdf-text=" + pdf_text[0].read_text(encoding="utf-8").replace("\n", " ") + "\n"
+if "ARGS" in prompt:  # report the model / effort Codex was started with
+    m = args[args.index("-m") + 1] if "-m" in args else ""
+    e = next((a.split("=", 1)[1].strip('"') for a in args if a.startswith("model_reasoning_effort=")), "")
+    answer += f"model={m} effort={e}\n"
 if "NET" in prompt:  # report the internet switch as Codex saw it
     answer += f"search={'--search' in args[:args.index('exec')]} network={'sandbox_workspace_write.network_access=true' in args}\n"
 if "SOURCES" in prompt:  # an internet box listing the links it used

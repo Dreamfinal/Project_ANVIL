@@ -120,12 +120,16 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
 
   // ---- AGENTS.md ที่ใช้จริง, built by the server a moment after the last change
   // (the whole text only while it is shown: for 20,000 controls it is about 1 MB)
+  // only the answer to the latest ask is shown (owner 10 Nov 2026: the line count "บางทีมันอัพเดท … บางทีก็นิ่งแบบเดิม":
+  // an older, slower answer came back after a newer one and put the old text back)
+  const buildSeq = useRef(0);
   useEffect(() => {
     if (!vals) return;
     const t = window.setTimeout(() => {
-      api.panelBuild(agentsMd, ctrlRef, vals, showText).then((b) => { setBuild(b); setBuildErr(""); })
-        .catch((e) => setBuildErr((e as Error).message));
-    }, showText ? 150 : 60); // without the text the answer is small, so ask sooner
+      const my = ++buildSeq.current;
+      api.panelBuild(agentsMd, ctrlRef, vals, showText).then((b) => { if (my === buildSeq.current) { setBuild(b); setBuildErr(""); } })
+        .catch((e) => { if (my === buildSeq.current) setBuildErr((e as Error).message); });
+    }, showText ? 60 : 40); // without the text the answer is small, so ask sooner
     return () => window.clearTimeout(t);
   }, [vals, ctrlRef, agentsMd, showText, mainRef]);
 
@@ -144,18 +148,23 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
     return () => window.clearTimeout(t);
   }, [vals, dirty, ctrlRef, own.length]);
 
+  // a press or a turn on the panel: the next AGENTS.md is compared with this one and the change shown
+  const pressed = useRef(false);
   const change = useCallback((id: string, v: unknown) => {
+    pressed.current = true;
     setVals((cur) => (cur ? { ...cur, values: { ...cur.values, [id]: v } } : cur));
     setDirty(true);
     setSel(id);
   }, []);
   const select = useCallback((id: string) => setSel(id), []);
   const reset = useCallback((id: string) => {
+    pressed.current = true;
     setVals((cur) => { if (!cur) return cur; const n = { ...cur.values }; delete n[id]; return { ...cur, values: n }; });
     setDirty(true);
   }, []);
   const resetAll = () => {
     if (!window.confirm("คืนค่าเริ่มต้นทุกปุ่มบนแผง?")) return;
+    pressed.current = true;
     setVals((cur) => (cur ? { ...cur, values: {} } : cur));
     setDirty(true);
   };
@@ -320,6 +329,29 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
     return s;
   }, [build]);
   const lineHeights = useMemo(() => lines.map(() => LINE_H), [lines]);
+  // what the last press changed in AGENTS.md (owner 10 Nov 2026: "เวลากดปุ่ม หรือกดจูน ไฟล์ agents.md ต้องเปลี่ยนแบบ
+  // เรียลไทม์แบบเห็นๆเลย"): the lines, shown in orange and scrolled to at once; "ไม่เปลี่ยน" when the text is the same
+  const mdList = useRef<VirtualListHandle>(null);
+  const before = useRef<string[] | null>(null);
+  const [lastChange, setLastChange] = useState<{ from: number; to: number; added: number; removed: number; at: number } | "same" | null>(null);
+  useEffect(() => { before.current = null; setLastChange(null); }, [showText]);
+  useEffect(() => {
+    if (!build?.text && build?.text !== "") return;
+    const old = before.current;
+    before.current = lines;
+    if (!old || !pressed.current) return;
+    pressed.current = false;
+    let p = 0;
+    while (p < old.length && p < lines.length && old[p] === lines[p]) p++;
+    if (p === old.length && p === lines.length) { setLastChange("same"); return; }
+    let s = 0;
+    while (s < old.length - p && s < lines.length - p && old[old.length - 1 - s] === lines[lines.length - 1 - s]) s++;
+    const added = lines.length - p - s, removed = old.length - p - s;
+    const from = p + 1, to = Math.max(from, p + added);
+    setLastChange({ from, to, added, removed, at: Date.now() });
+    requestAnimationFrame(() => mdList.current?.scrollToIndex(Math.max(0, p - 4)));
+  }, [build]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = lastChange && lastChange !== "same" ? lastChange : null;
 
   return createPortal(
     <div className="panel-screen">
@@ -329,9 +361,9 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         {vals && <PresetBar vals={vals} locked={locked} onChange={(next) => { setVals(next); setDirty(true); }} />}
         <span className="grow" />
         <span className={`small ${saveErr ? "lv-error" : dirty ? "lv-warning" : "muted"}`}>{saveErr || (dirty ? "● ยังไม่บันทึก" : "✓ บันทึกแล้ว")}</span>
-        {/* the team web has no AI (phase 6): its members make the controls by hand */}
-        {!TEAM && !locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
-          title={agentsMd.trim() ? "ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้" : "ยังไม่มี AGENTS.md"}>🤖 ให้ AI วิเคราะห์</button>}
+        {/* the team web too (owner 10 Nov 2026): on the member's own machine, with their Codex quota */}
+        {!locked && executor && <button onClick={() => setAnalyzing(true)} disabled={!doc || !agentsMd.trim()}
+          title={agentsMd.trim() ? `ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้${TEAM ? " · ทำบนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ" : ""}` : "ยังไม่มี AGENTS.md"}>🤖 ให้ AI วิเคราะห์</button>}
         {!TEAM && !locked && executor && controls.length > 0 && <button onClick={() => setImproving(true)} disabled={!doc || !agentsMd.trim()}
           title="เอาแผงที่มีอยู่มาทำให้อ่านรู้เรื่องขึ้น: ชื่อชัด คำอธิบายบอกผล มีตัวอย่างทุกค่า ไม่ทำแผงใหม่">✨ ปรับปรุงแผง</button>}
         {!locked && undo && <button onClick={undoImprove} title={`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม)`}>↺ ย้อนกลับแผงเดิม</button>}
@@ -372,7 +404,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         </div>
         <div className="ps-board">
           {!doc && !loadErr && <div className="muted ps-empty">กำลังเปิดแผง…</div>}
-          {doc && controls.length === 0 && <div className="muted ps-empty">{TEAM ? 'ยังไม่มีปุ่ม กด "+ เพิ่มปุ่ม" เพื่อเริ่ม'
+          {doc && controls.length === 0 && <div className="muted ps-empty">{locked ? "ยังไม่มีปุ่ม"
             : 'ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง'}</div>}
           {doc && controls.length > 0 && shown.length === 0 && <div className="muted ps-empty">ไม่มีปุ่มที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
           {doc && shown.length > 0 && <VirtualList ref={list} heights={heights} render={renderRow} onWidth={setWidth} />}
@@ -470,11 +502,25 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
             <div className="ps-text">
               <div className="muted small ps-text-head">
                 {lines.length.toLocaleString()} บรรทัด · <span className="from-panel">ส่วนที่มาจากแผง</span>
+                {" · "}<span className="just-changed-key">ที่เพิ่งเปลี่ยน</span>
                 {build && build.random.length > 0 && " · ⟦สุ่ม:n⟧ = Worker ทอยแล้วเติมทุกงาน"}
               </div>
-              <VirtualList heights={lineHeights} render={(i) => (
-                <div className={`md-line${marked.has(i + 1) ? " from-panel" : ""}`}><span className="ln">{i + 1}</span>{lines[i] || " "}</div>
-              )} />
+              {lastChange && (
+                <div key={fresh?.at ?? "same"} className={`ps-change small${fresh ? " on" : ""}`}>
+                  {fresh ? <>
+                    เพิ่งเปลี่ยน{fresh.added > 0 || fresh.removed === 0 ? ` บรรทัด ${fresh.from.toLocaleString()}${fresh.to > fresh.from ? `–${fresh.to.toLocaleString()}` : ""}` : ` ตรงบรรทัด ${fresh.from.toLocaleString()}`}
+                    {fresh.added !== fresh.removed && <> · {fresh.added > fresh.removed ? `เพิ่ม ${(fresh.added - fresh.removed).toLocaleString()}` : `หด ${(fresh.removed - fresh.added).toLocaleString()}`} บรรทัด</>}
+                    {fresh.added === fresh.removed && " · จำนวนบรรทัดเท่าเดิม (แก้ข้อความในบรรทัด)"}
+                    <button className="link small" onClick={() => mdList.current?.scrollToIndex(Math.max(0, fresh.from - 5))}>ไปที่บรรทัดนี้</button>
+                  </> : "ปุ่มที่เพิ่งกดไม่ทำให้ข้อความเปลี่ยน (ค่านี้ได้ข้อความเดียวกับค่าเดิม)"}
+                </div>
+              )}
+              <VirtualList ref={mdList} heights={lineHeights} render={(i) => {
+                const n = i + 1;
+                const now = !!fresh && n >= fresh.from && n <= fresh.to && (fresh.added > 0 || n === fresh.from);
+                return <div className={`md-line${now ? (fresh!.added > 0 ? " just-changed" : " just-cut") : marked.has(n) ? " from-panel" : ""}`}
+                  key={now ? `c${fresh!.at}` : undefined}><span className="ln">{n}</span>{lines[i] || " "}</div>;
+              }} />
             </div>
           )}
         </div>

@@ -27,6 +27,12 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
           {data.collapsed ? "▸" : "▾"}
         </button>
         <span className="group-title" title={data.label}>{data.label}</span>
+        {/* boxes / gates lying on the frame but not in the group (owner 10 Nov 2026: "ควรมีปุ่มที่รวมทุกอย่างเข้ากรุ๊ป") */}
+        {open && !!ctx.lyingOn?.(id) && (
+          <button className="group-adopt nodrag" onClick={(e) => { e.stopPropagation(); ctx.adoptInto?.(id); }}
+            title="กล่องและเกตที่วางทับกรุ๊ปนี้ ยังไม่ได้อยู่ในกรุ๊ป · กดเพื่อรวมเข้ากรุ๊ป (ยุบหรือลากกรุ๊ปแล้วไปด้วยกัน)">
+            ⤵ รวมเข้ากรุ๊ป {ctx.lyingOn(id)} ชิ้น</button>
+        )}
         {ctx.live
           ? <><CrewBadge crew={ctx.live.crew[id]} colors={ctx.live.colors} names={ctx.live.names} inline /><LiveBadge c={counts} compact /></>
           : <span className="muted small">{data.collapsed ? `${ctx.countInside(id)} กล่องข้างใน` : "กรุ๊ป"}</span>}

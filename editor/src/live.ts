@@ -102,6 +102,9 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
   // suspended: the team link then turns `on` off, and the reason must not vanish with it)
   const [closed, setClosed] = useState<{ why: string; key: string } | null>(null);
   const openedKey = `${name}:${loadSeq}`;
+  // which flow the board (nodesRef) holds right now: set in the same render as the board's new boxes
+  const boardKey = useRef(openedKey);
+  boardKey.current = openedKey;
   const closedWhy = closed?.key === openedKey ? closed.why : "";
   const [, bump] = useState(0);
   const cid = useRef(`c${Math.random().toString(36).slice(2, 12)}`).current;
@@ -362,10 +365,14 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
     setClosed(null);
     setConflicts([]);
     canEditRef.current = true;
+    const myKey = `${name}:${loadSeq}`;
     tick(st);
     return () => {
-      // what was done just before leaving still goes up; locks are let go
-      const pending = st.joined && !st.offline && !st.paused && canEditRef.current ? diffOps(st.base, toFlow(name, nodesRef.current, edgesRef.current)) : [];
+      // what was done just before leaving still goes up; locks are let go. When another flow is opened, the
+      // board already holds THAT flow's boxes here: what goes up is this flow's board as last looked at, never
+      // the new one (10 Nov 2026 this sent "delete every box" to the news factory when an empty one was opened)
+      const board = boardKey.current === myKey ? toFlow(name, nodesRef.current, edgesRef.current) : flowOf(name, st.prev);
+      const pending = st.joined && !st.offline && !st.paused && canEditRef.current ? diffOps(st.base, board) : [];
       st.alive = false;
       window.clearTimeout(st.timer);
       if (st.joined) api.liveSync(name, { cid, epoch: st.epoch, since: st.rev, ops: pending, selected: [], want: [] }).catch(() => {});

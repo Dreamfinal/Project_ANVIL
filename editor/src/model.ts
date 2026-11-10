@@ -290,6 +290,121 @@ export function groupSelection(nodes: AnvilNode[], edges: AnvilEdge[], ids: stri
   return { nodes: sortByDepth([...nextNodes, { ...group, selected: true }]), edges: nextEdges, groupId: group.id };
 }
 
+/** The group (open, at the same level) a node dropped here lands in: its middle is inside the group's frame.
+ *  The smallest one wins (a group inside another group). */
+export function groupUnder(nodes: AnvilNode[], node: AnvilNode): string | null {
+  const { w, h } = nodeSize(node);
+  const cx = node.position.x + w / 2, cy = node.position.y + h / 2;
+  const mine = node.type === "group" ? descendants(node.id, nodes) : new Set<string>();
+  let best: { id: string; area: number } | null = null;
+  for (const g of nodes) {
+    if (g.type !== "group" || g.id === node.id || mine.has(g.id) || g.data.collapsed || g.hidden) continue;
+    if ((g.parentId ?? null) !== (node.parentId ?? null)) continue;
+    const s = nodeSize(g);
+    if (cx < g.position.x || cy < g.position.y + GROUP_HEAD || cx > g.position.x + s.w || cy > g.position.y + s.h) continue;
+    if (!best || s.w * s.h < best.area) best = { id: g.id, area: s.w * s.h };
+  }
+  return best?.id ?? null;
+}
+
+/** What sits on an open group's frame without being in it (same level, middle inside the frame). */
+export function lyingOn(nodes: AnvilNode[], gid: string): string[] {
+  return nodes.filter((n) => n.id !== gid && !n.hidden && (n.parentId ?? null) === (nodes.find((g) => g.id === gid)?.parentId ?? null)
+    && groupUnder(nodes, n) === gid).map((n) => n.id);
+}
+
+/** Put boxes, gates or groups (at the group's own level) into an existing group (owner 10 Nov 2026: "ลากเอากล่องไปใส่
+ *  แต่พอลากกรุ๊ปออก กล่องไม่ตามด้วย … ถ้ากดหุบกรุ๊ป กล่องไม่หุบตาม"): they become its children, so they move and
+ *  collapse with it. Pipes that now cross the frame go through new ports of the group (like จับกรุ๊ป); a pipe
+ *  between such a node and the group's own port is joined straight through. The frame grows to fit. */
+export function moveIntoGroup(nodes: AnvilNode[], edges: AnvilEdge[], ids: string[], gid: string):
+  { nodes: AnvilNode[]; edges: AnvilEdge[]; moved: number } | { error: string } {
+  const g = nodes.find((n) => n.id === gid);
+  if (!g || g.type !== "group") return { error: "ไม่พบกรุ๊ป" };
+  if (g.data.collapsed) return { error: "ขยายกรุ๊ปก่อน" };
+  const level = g.parentId ?? null;
+  const ancestors = new Set<string>();
+  for (let p = g.parentId; p; p = nodes.find((n) => n.id === p)?.parentId) ancestors.add(p);
+  const movers = nodes.filter((n) => ids.includes(n.id) && n.id !== gid && !ancestors.has(n.id) && (n.parentId ?? null) === level);
+  if (!movers.length) return { error: "ไม่มีอะไรจะย้ายเข้ากรุ๊ปนี้" };
+  const M = new Set(movers.map((n) => n.id));
+  const inside = descendants(gid, nodes);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const data = { ...g.data, inputs: [...g.data.inputs], outputs: [...g.data.outputs] };
+  const inMap = new Map<string, string>(), outMap = new Map<string, string>();
+  const next: AnvilEdge[] = [];
+  const innerFrom = (port: string) => edges.filter((x) => x.source === gid && x.sourceHandle === `gin:${port}:inner`);
+  const innerTo = (port: string) => edges.filter((x) => x.target === gid && x.targetHandle === `gout:${port}:inner`);
+  const lostIn = new Set<string>(), lostOut = new Set<string>(); // ports whose outside end went inside
+  for (const e of edges) {
+    const sM = M.has(e.source), tM = M.has(e.target);
+    if (sM === tM) { next.push(e); continue; }
+    const other = sM ? e.target : e.source;
+    if (inside.has(other)) { next.push(e); continue; }
+    if (other === gid) {
+      // it used the group's own outer port: now inside, it goes straight to where that port led
+      if (sM) {
+        const h = parseHandle(e.targetHandle);
+        if (h) lostIn.add(h.port);
+        for (const x of h ? innerFrom(h.port) : []) next.push({ id: uid("e"), source: e.source, sourceHandle: e.sourceHandle, target: x.target, targetHandle: x.targetHandle, data: e.data });
+      } else {
+        const h = parseHandle(e.sourceHandle);
+        if (h) lostOut.add(h.port);
+        for (const x of h ? innerTo(h.port) : []) next.push({ id: uid("e"), source: x.source, sourceHandle: x.sourceHandle, target: e.target, targetHandle: e.targetHandle, data: e.data });
+      }
+      continue;
+    }
+    const key = `${e.source}|${e.sourceHandle}`;
+    if (tM) { // from outside in
+      let pid = inMap.get(key);
+      if (!pid) {
+        pid = uid("p"); inMap.set(key, pid);
+        data.inputs.push({ id: pid, name: portName(byId.get(e.source), parseHandle(e.sourceHandle)?.port ?? "") });
+        next.push({ id: uid("e"), source: e.source, sourceHandle: e.sourceHandle, target: gid, targetHandle: `gin:${pid}`, data: e.data });
+      }
+      next.push({ id: uid("e"), source: gid, sourceHandle: `gin:${pid}:inner`, target: e.target, targetHandle: e.targetHandle });
+    } else { // from inside out
+      let pid = outMap.get(key);
+      if (!pid) {
+        pid = uid("p"); outMap.set(key, pid);
+        data.outputs.push({ id: pid, name: portName(byId.get(e.source), parseHandle(e.sourceHandle)?.port ?? "") });
+        next.push({ id: uid("e"), source: e.source, sourceHandle: e.sourceHandle, target: gid, targetHandle: `gout:${pid}:inner` });
+      }
+      next.push({ id: uid("e"), source: gid, sourceHandle: `gout:${pid}`, target: e.target, targetHandle: e.targetHandle, data: e.data });
+    }
+  }
+  // a port with nothing outside any more (what used it came inside) goes, with its inner pipes
+  let kept = next;
+  for (const p of lostIn) if (!kept.some((x) => x.target === gid && x.targetHandle === `gin:${p}`)) {
+    data.inputs = data.inputs.filter((q) => q.id !== p);
+    kept = kept.filter((x) => !(x.source === gid && x.sourceHandle === `gin:${p}:inner`));
+  }
+  for (const p of lostOut) if (!kept.some((x) => x.source === gid && x.sourceHandle === `gout:${p}`)) {
+    data.outputs = data.outputs.filter((q) => q.id !== p);
+    kept = kept.filter((x) => !(x.target === gid && x.targetHandle === `gout:${p}:inner`));
+  }
+  if (data.inputs.length === 0) data.inputs.push({ id: uid("p"), name: "เข้า" });
+  if (data.outputs.length === 0) data.outputs.push({ id: uid("p"), name: "ออก" });
+  // places inside the frame: under the band of port names, clear of the port columns; the frame grows to fit
+  const band = groupPortsHeight(data) + 10;
+  const size = nodeSize(g);
+  let w = size.w, h = size.h;
+  const placed = new Map<string, { x: number; y: number }>();
+  for (const n of movers) {
+    const s = nodeSize(n);
+    const x = Math.max(GROUP_PAD + 40, n.position.x - g.position.x), y = Math.max(band, n.position.y - g.position.y);
+    placed.set(n.id, { x, y });
+    w = Math.max(w, x + s.w + GROUP_PAD + 40);
+    h = Math.max(h, y + s.h + GROUP_PAD);
+  }
+  const out = nodes.map((n) => {
+    if (n.id === gid) return { ...n, width: w, height: h, data } as AnvilNode;
+    const p = placed.get(n.id);
+    return p ? { ...n, parentId: gid, extent: "parent" as const, position: p, selected: false } as AnvilNode : n;
+  });
+  return { nodes: sortByDepth(out), edges: kept, moved: movers.length };
+}
+
 export function ungroup(nodes: AnvilNode[], edges: AnvilEdge[], gid: string): { nodes: AnvilNode[]; edges: AnvilEdge[] } {
   const g = nodes.find((n) => n.id === gid);
   if (!g || g.type !== "group") return { nodes, edges };

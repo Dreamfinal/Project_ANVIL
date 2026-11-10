@@ -95,7 +95,7 @@ try {
     -OutFile $zip -MaximumRedirection 0 -TimeoutSec 120
 } catch {
   $why = "$($_.Exception.Message)"
-  if ($why -match '403') { Fail "ตั๋วในตัวติดตั้งนี้ใช้ไม่ได้แล้ว (ใช้ไปแล้ว หมดอายุ หรือถูกระงับ)`nโหลดตัวติดตั้งใหม่จากเว็บทีม" }
+  if ($why -match '403') { Fail "ไฟล์ติดตั้งนี้ใช้ไม่ได้แล้ว (เป็นไฟล์เก่า ใช้ติดตั้งไปแล้ว หมดอายุ หรือถูกระงับ)`nถ้าเครื่องนี้ติดตั้งเสร็จแล้ว ไม่ต้องติดตั้งซ้ำ: เปิดจากไอคอน `"เปิดเครื่องรับงาน ANVIL`" บนเดสก์ท็อป`nถ้ายังไม่เคยติดตั้ง: ลบไฟล์ติดตั้งเก่าในโฟลเดอร์ Downloads แล้วกด `"⬇ ติดตั้ง`" ที่เว็บทีม 1 ครั้ง แล้วเปิดไฟล์ที่เพิ่งโหลดเลย" }
   Fail "โหลดโปรแกรมเครื่องรับงานจากเครื่องหัวหน้าไม่ได้: $why"
 }
 if (Test-Path $App) { Remove-Item $App -Recurse -Force }
@@ -114,7 +114,11 @@ function Find-Codex {
   return $null
 }
 function Codex-LoggedIn([string]$exe) {
-  try { & $exe login status *> $null; return $LASTEXITCODE -eq 0 } catch { return $false }
+  # "codex login status" answers on stderr ("Logged in using ChatGPT"): with 'Stop' PowerShell 5.1 takes that line
+  # for an error and throws, so the exit code alone decides here
+  $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { & $exe login status 2>&1 | Out-Null; return $LASTEXITCODE -eq 0 } catch { return $false }
+  finally { $ErrorActionPreference = $old }
 }
 if (-not $env:ANVIL_INSTALL_NO_CODEX) {
   Step 'Codex'
@@ -149,42 +153,117 @@ if (-not $env:ANVIL_INSTALL_NO_CODEX) {
 # ---------------------------------------------------------------- 5. how to open it next time
 Step 'ไอคอนเปิดเครื่องรับงาน'
 $pc = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'PC' }
-$run = "& $(Q $Py) $(Q (Join-Path $App 'run_worker.py')) --server $(Q $Spec) --name $(Q $pc) --slots 1 --key-file $(Q $KeyFile)"
+# start-worker.ps1: from the desktop icon a window (closing it stops the machine); with -Auto (the team web's
+# "anvil-worker://" link, owner 10 Nov 2026: "แค่กดรันมันก็ควรจะเปิดให้โดยอัติโนมัติ พอเลิกรันก็ปิดไป") no window,
+# and it closes itself after 10 minutes without work. Only one runs at a time (worker.pid).
 $startText = @(
+  "param([switch]`$Auto)",
   "`$Host.UI.RawUI.WindowTitle = 'ANVIL เครื่องรับงาน'",
   "try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}",
   "`$env:PYTHONIOENCODING = 'utf-8'",
-  "Write-Host 'เครื่องรับงาน ANVIL ของ $($Member.Replace("'", "''")) · ปิดหน้าต่างนี้ = หยุดรับงาน'",
-  $run,
-  "Read-Host 'เครื่องรับงานหยุดแล้ว กด Enter เพื่อปิด'"
+  "`$pidFile = $(Q (Join-Path $Dir 'worker.pid'))",
+  "if (Test-Path `$pidFile) {",
+  "  `$old = `$null; try { `$old = Get-Process -Id ([int](Get-Content `$pidFile -Raw)) -ErrorAction Stop } catch {}",
+  "  if (`$old -and `$old.ProcessName -like 'python*') { if (-not `$Auto) { Write-Host 'เครื่องรับงานเปิดอยู่แล้ว (ทำงานอยู่เบื้องหลัง)'; Start-Sleep -Seconds 4 }; exit 0 }",
+  "}",
+  "`$wargs = @($(Q (Join-Path $App 'run_worker.py')), '--server', $(Q $Spec), '--name', $(Q $pc), '--slots', '1', '--key-file', $(Q $KeyFile))",
+  "if (`$Auto) { `$wargs += @('--idle-exit', `$(if (`$env:ANVIL_AUTO_IDLE) { `$env:ANVIL_AUTO_IDLE } else { '600' })) }",
+  "`$line = (`$wargs | ForEach-Object { '`"' + `$_ + '`"' }) -join ' '",
+  "if (`$Auto) {",
+  "  `$p = Start-Process -FilePath $(Q $Py) -ArgumentList `$line -WindowStyle Hidden -PassThru -RedirectStandardOutput $(Q (Join-Path $Dir 'worker-log.txt')) -RedirectStandardError $(Q (Join-Path $Dir 'worker-error.txt'))",
+  "} else {",
+  "  Write-Host 'เครื่องรับงาน ANVIL ของ $($Member.Replace("'", "''")) · ปิดหน้าต่างนี้ = หยุดรับงาน'",
+  "  `$p = Start-Process -FilePath $(Q $Py) -ArgumentList `$line -NoNewWindow -PassThru",
+  "}",
+  "Set-Content -Path `$pidFile -Value `$p.Id",
+  "`$p.WaitForExit()",
+  "Remove-Item `$pidFile -ErrorAction SilentlyContinue",
+  "if (-not `$Auto) { Read-Host 'เครื่องรับงานหยุดแล้ว กด Enter เพื่อปิด' }"
 ) -join "`r`n"
 [IO.File]::WriteAllText($Start, $startText, (New-Object Text.UTF8Encoding $true))
+# The icon is written with the Unicode shell-link call: WScript.Shell turns a Thai name (or a Thai desktop folder,
+# e.g. OneDrive\เดสก์ท็อป) into "????" on a Windows whose language for non-Unicode programs is not Thai, and fails.
+$LinkCode = @'
+using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
+public static class AnvilLink {
+  [ComImport, Guid("00021401-0000-0000-C000-000000000046")] class CShellLink {}
+  [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+  interface IShellLinkW {
+    void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder f, int n, IntPtr fd, uint fl);
+    void GetIDList(out IntPtr p); void SetIDList(IntPtr p);
+    void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder s, int n);
+    void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder s, int n);
+    void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder s, int n);
+    void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string s);
+    void GetHotkey(out short k); void SetHotkey(short k);
+    void GetShowCmd(out int c); void SetShowCmd(int c);
+    void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] System.Text.StringBuilder s, int n, out int i);
+    void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string s, int i);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string s, uint r);
+    void Resolve(IntPtr h, uint f);
+    void SetPath([MarshalAs(UnmanagedType.LPWStr)] string s);
+  }
+  public static void Save(string lnk, string target, string args, string dir, string desc, int show) {
+    IShellLinkW l = (IShellLinkW)new CShellLink();
+    l.SetPath(target); l.SetArguments(args); l.SetWorkingDirectory(dir); l.SetDescription(desc); l.SetShowCmd(show);
+    ((IPersistFile)l).Save(lnk, true);
+  }
+}
+'@
 function Make-Shortcut([string]$path, [int]$style) {
-  $ws = New-Object -ComObject WScript.Shell
-  $l = $ws.CreateShortcut($path)
-  $l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-  $l.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$Start`""
-  $l.WorkingDirectory = $Dir
-  $l.WindowStyle = $style
-  $l.Description = 'ANVIL เครื่องรับงาน'
-  $l.Save()
+  if (-not ('AnvilLink' -as [type])) { Add-Type -TypeDefinition $LinkCode -Language CSharp }
+  # the same numbers as WScript.Shell's WindowStyle: 1 = a normal window, 7 = minimised (starting with Windows)
+  [AnvilLink]::Save($path, "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe",
+    "-NoProfile -ExecutionPolicy Bypass -File `"$Start`"", $Dir, 'ANVIL เครื่องรับงาน', $style)
+  if (-not (Test-Path -LiteralPath $path)) { throw "ไม่มีไฟล์ $path" }
+}
+# an icon that cannot be made is not a reason to stop: the machine still joins and starts below
+function Try-Shortcut([string]$folder, [int]$style) {
+  try {
+    $where = if ($env:ANVIL_INSTALL_LINK_DIR) { $env:ANVIL_INSTALL_LINK_DIR } else { [Environment]::GetFolderPath($folder) }  # tests
+    if (-not $where) { throw "ไม่พบโฟลเดอร์ $folder" }
+    Make-Shortcut (Join-Path $where 'เปิดเครื่องรับงาน ANVIL.lnk') $style
+    return $true
+  } catch {
+    Write-Host "! ทำไอคอนไม่ได้ ($($_.Exception.Message))" -ForegroundColor Yellow
+    Say "  เปิดเครื่องรับงานครั้งต่อไปได้โดยคลิกขวาที่ไฟล์ $Start → Run with PowerShell"
+    return $false
+  }
 }
 if (-not $env:ANVIL_INSTALL_NO_SHORTCUTS) {
-  Make-Shortcut (Join-Path ([Environment]::GetFolderPath('Desktop')) 'เปิดเครื่องรับงาน ANVIL.lnk') 1
-  Say 'ทำไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อปแล้ว'
+  if (Try-Shortcut 'Desktop' 1) { Say 'ทำไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อปแล้ว' }
   if (Ask "ให้เครื่องรับงานเปิดเองทุกครั้งที่เปิดเครื่อง (ล็อกอิน Windows) ไหม?`n`nเปิดเองแล้วรับเฉพาะงานที่คุณสั่ง ปิดได้ทุกเมื่อด้วยการลบไอคอนในโฟลเดอร์ Startup") {
-    Make-Shortcut (Join-Path ([Environment]::GetFolderPath('Startup')) 'เปิดเครื่องรับงาน ANVIL.lnk') 7
-    Say 'ตั้งให้เปิดเองตอนเปิดเครื่องแล้ว'
+    if (Try-Shortcut 'Startup' 7) { Say 'ตั้งให้เปิดเองตอนเปิดเครื่องแล้ว' }
   }
+}
+# the team web opens this machine by itself when you press ▶ รัน (a link "anvil-worker://start", for this Windows
+# user only: no administrator needed). Tests (ANVIL_WORKER_HOME) leave the machine they run on alone.
+if (-not $env:ANVIL_WORKER_HOME) {
+  try {
+    $k = 'HKCU:\Software\Classes\anvil-worker'
+    New-Item -Path "$k\shell\open\command" -Force | Out-Null
+    Set-ItemProperty -Path $k -Name '(default)' -Value 'URL:ANVIL เครื่องรับงาน'
+    Set-ItemProperty -Path $k -Name 'URL Protocol' -Value ''
+    Set-ItemProperty -Path "$k\shell\open\command" -Name '(default)' -Value ("`"$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Start`" -Auto")
+    Say 'ตั้งให้เว็บทีมเปิดเครื่องรับงานให้เองตอนกดรันแล้ว (เปิดแบบไม่มีหน้าต่าง ปิดเองเมื่อว่าง 10 นาที)'
+  } catch { Write-Host "! ตั้งให้เว็บทีมเปิดเครื่องรับงานเองไม่ได้ ($($_.Exception.Message)) · ยังเปิดจากไอคอนได้" -ForegroundColor Yellow }
 }
 
 # ---------------------------------------------------------------- 6. join with the ticket and start
 Step 'เปิดเครื่องรับงาน'
 if (Test-Path $KeyFile) { Remove-Item $KeyFile -Force }   # this installer's ticket decides which machine is the member's
 Say "รหัสจับคู่ของคุณ: $Code (ต้องตรงกับหน้าเว็บทีม) · หัวหน้าอนุมัติแล้วเครื่องเริ่มรับงานเอง"
-Say 'ปิดหน้าต่างนี้ = หยุดรับงาน · ครั้งต่อไปเปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อป'
+Say 'ปิดหน้าต่างนี้ = หยุดรับงาน · ครั้งต่อไปกด ▶ รัน ในเว็บทีมแล้วเครื่องรับงานเปิดเอง (หรือเปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อป)'
 $env:PYTHONIOENCODING = 'utf-8'
 $wargs = @((Join-Path $App 'run_worker.py'), '--server', $Spec, '--ticket', $Ticket, '--name', $pc, '--slots', '1', '--key-file', $KeyFile)
 if ($env:ANVIL_INSTALL_IDLE_EXIT) { $wargs += @('--idle-exit', $env:ANVIL_INSTALL_IDLE_EXIT) }
-& $Py @wargs
-exit $LASTEXITCODE
+# this window is the machine now: the team web's "open it" finds it open and does not start a second one
+$pidFile = Join-Path $Dir 'worker.pid'
+$line = ($wargs | ForEach-Object { '"' + $_ + '"' }) -join ' '
+$p = Start-Process -FilePath $Py -ArgumentList $line -NoNewWindow -PassThru
+Set-Content -Path $pidFile -Value $p.Id
+$p.WaitForExit()
+Remove-Item $pidFile -ErrorAction SilentlyContinue
+exit $p.ExitCode

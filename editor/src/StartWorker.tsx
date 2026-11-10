@@ -7,7 +7,7 @@ import { api } from "./api";
 export async function ensureLocalWorker(): Promise<void> {
   try {
     const w = await api.workers();
-    if (!w.local.running) await api.localWorker("start", 2);
+    if (!w.local.running) await api.localWorker("start");
   } catch { /* the dialog shows the button instead */ }
 }
 
@@ -41,7 +41,7 @@ export default function StartWorker({ note = true }: { note?: boolean }) {
     setBusy(true);
     setErr("");
     try {
-      await api.localWorker("start", 2);
+      await api.localWorker("start");
       setSt({ running: true, busy: 0, slots: 2 });
     } catch (e) { setErr((e as Error).message); }
     setBusy(false);

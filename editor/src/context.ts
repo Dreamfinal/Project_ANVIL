@@ -16,6 +16,9 @@ export type Pulse = { key: string; color: string };
 export type EditorApi = {
   toggleCollapse: (groupId: string) => void;
   countInside: (groupId: string) => number;
+  /** what sits on a group's frame without being in it, and taking it in (owner 10 Nov 2026: "ควรมีปุ่มที่รวมทุกอย่างเข้ากรุ๊ป") */
+  lyingOn?: (groupId: string) => number;
+  adoptInto?: (groupId: string) => void;
   live: LiveView;
   valveOpen: (gateId: string) => boolean;
   setValve: (gateId: string, open: boolean) => void;
@@ -31,6 +34,8 @@ export type EditorApi = {
    *  (undefined while a run is being watched, or for someone who may not run) */
   stock?: Record<string, StockBox>;
   openStock?: (boxId: string) => void;
+  /** look at what waits for a box before "▶ ทำต่อ" (owner 10 Nov 2026: "กดดูไม่ได้ … มันจะรันโรงงานทันทีเลย") */
+  openWaiting?: (boxId: string) => void;
   runBox?: (boxId: string) => void;
   /** 📝 phase 7 item 17: the factory's Notes (names for the strip on a box) · the one pointed at in the left tab ·
    *  stick / change / take off a Note on a box (undefined: may not edit) · open one */

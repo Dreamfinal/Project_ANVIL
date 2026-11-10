@@ -209,7 +209,7 @@ class ServerTests(unittest.TestCase):
         cls.url = f"http://127.0.0.1:{cls.port}"
         env = {**os.environ, "ANVIL_DB": cls.dbname, "ANVIL_PORT": str(cls.port), "ANVIL_DATA_DIR": str(cls.tmp / "data"),
                "ANVIL_PROJECTS_DIR": str(cls.root), "ANVIL_JOIN_TOKEN": JOIN, "ANVIL_MONGO_URI": MONGO_URI,
-               "ANVIL_BACKUP_HOURS": "0", "PYTHONIOENCODING": "utf-8"}
+               "ANVIL_BACKUP_HOURS": "0", "PYTHONIOENCODING": "utf-8", "ANVIL_TRASH_DIR": str(cls.tmp / "trash")}
         (cls.tmp / "data").mkdir()
         cls.log = open(cls.tmp / "server.log", "wb")
         cls.server = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_api.py")], env=env, stdout=cls.log,
@@ -539,6 +539,134 @@ class ServerTests(unittest.TestCase):
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
         self.assertEqual(self.req("GET", f"/api/team/flows/{q2}", headers=key)[0], 403)
 
+    def test_92_a_member_makes_a_new_factory(self):  # (runs after test_1, which counts the projects)
+        """+ โรงงานใหม่ from the team web (owner 10 Nov 2026: "ลูกทีมฉันไม่สามารถ new โรงงานใหม่ได้"): a member who
+        may edit and run makes one (empty or a copy of a flow open to the team); it is open to the team at once and
+        the owner sees who made it. View-only members, names taken and closed flows are refused."""
+        far = {"X-Forwarded-For": "203.0.113.50"}
+        keys = {}
+        for who, role in (("ต้น", "edit"), ("ดู", "view")):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            keys[who] = {**far, "X-Member-Key": m["key"]}
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": role})
+        edit, view = keys["ต้น"], keys["ดู"]
+
+        self.assertEqual(self.req("POST", "/api/team/flows", {"name": "ของดู"}, view)[0], 403, "view only: no")
+        s, r = self.req("POST", "/api/team/flows", {"name": "โรงงานของต้น"}, edit)
+        self.assertEqual((s, r.get("name"), r.get("by")), (200, "โรงงานของต้น", "ต้น"), r)
+        self.assertNotIn("path", r, "nothing about the owner's folders")
+        names = [f["name"] for f in self.req("GET", "/api/team/flows", headers=view)[1]["flows"]]
+        self.assertIn("โรงงานของต้น", names, "open to the team at once: everyone sees it")
+        q = urllib.parse.quote("โรงงานของต้น")
+        s, pkg = self.req("GET", f"/api/team/flows/{q}", headers=edit)
+        self.assertEqual((s, pkg["flow"]["nodes"]), (200, []), "an empty flow")
+        row = next(p for p in self.req("GET", "/api/projects/overview")[1]["projects"] if p["name"] == "โรงงานของต้น")
+        self.assertEqual((row["team"], row["made_by"]), (True, "ต้น"))
+
+        # a copy of a flow open to the team keeps its boxes
+        f = self.flow("โรงงานของต้น")
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        s, r = self.req("POST", "/api/team/flows", {"name": "สำเนาของต้น", "copy_from": "โรงงานของต้น"}, edit)
+        self.assertEqual(s, 200, r)
+        s, pkg = self.req("GET", f"/api/team/flows/{urllib.parse.quote('สำเนาของต้น')}", headers=edit)
+        self.assertEqual([n["id"] for n in pkg["flow"]["nodes"]], [n["id"] for n in f["nodes"]])
+
+        # refused: a name taken (without the owner's folder in the message), a bad name, a closed flow to copy
+        s, r = self.req("POST", "/api/team/flows", {"name": "โรงงานของต้น"}, edit)
+        self.assertEqual(s, 409, r)
+        self.assertNotIn(":\\", json.dumps(r, ensure_ascii=False))
+        self.assertNotIn("/tmp", json.dumps(r, ensure_ascii=False))
+        self.assertEqual(self.req("POST", "/api/team/flows", {"name": "../หนี"}, edit)[0], 400)
+        self.req("POST", "/api/projects", {"name": "ลับของหัวหน้า"})
+        self.assertEqual(self.req("POST", "/api/team/flows", {"name": "แอบคัดลอก", "copy_from": "ลับของหัวหน้า"}, edit)[0], 404)
+        self.assertNotIn("แอบคัดลอก", [p["name"] for p in self.req("GET", "/api/projects")[1]["projects"]])
+
+    def test_93_one_page_cannot_wipe_a_flow_edited_together(self):  # (runs after test_1, which counts the projects)
+        """10 Nov 2026: a member's page opened a new empty factory and, leaving the news factory, sent "delete every
+        box" to it. One request taking away nearly the whole flow is refused (everything stays, the page is told);
+        deleting a part still works."""
+        name = "กันผังหาย"
+        q = urllib.parse.quote(name)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        f = self.flow(name)
+        for i in range(2, 9):
+            f["nodes"].append(agent_box(f"b{i}", f"{i} กล่อง", {"type": "none"}))
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        far = {"X-Forwarded-For": "203.0.113.60"}
+        s, m = self.req("POST", "/api/members/request", {"name": "บิ๊ก"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        sync = lambda **b: self.req("POST", f"/api/team/live/{q}/sync", {"cid": "big1", **b}, key)  # noqa: E731
+        s, j = sync()
+        self.assertEqual(s, 200, j)
+        ids = [n["id"] for n in j["doc"]["nodes"]]
+        self.assertEqual(len(ids), 8)
+
+        s, r = sync(epoch=j["epoch"], since=j["rev"], ops=[{"k": "node", "id": i, "del": True} for i in ids])
+        self.assertEqual(s, 200, r)
+        self.assertEqual(sorted(x["id"] for x in r["fix"]), sorted(ids), "every delete is sent back")
+        self.assertIn("กันผังหาย", r["fix"][0]["why"])
+        s, again = self.req("POST", f"/api/team/live/{q}/sync", {"cid": "other"}, key)
+        self.assertEqual(len(again["doc"]["nodes"]), 8, "nothing was taken away")
+
+        s, r = sync(epoch=r["epoch"], since=r["rev"], ops=[{"k": "node", "id": i, "del": True} for i in ids[:3]])
+        self.assertEqual(r["fix"], [], "a part may be deleted")
+        s, again = self.req("POST", f"/api/team/live/{q}/sync", {"cid": "other2"}, key)
+        self.assertEqual(len(again["doc"]["nodes"]), 5)
+        self.req("POST", f"/api/projects/{q}/team", {"open": False})
+
+    def test_94_the_owner_deletes_a_factory(self):  # (runs after test_1, which counts the projects)
+        """🗑 ลบโรงงาน (owner 10 Nov 2026): asked first with what it takes away; members cannot; the folder goes to the
+        trash (kept, put back from there); off the list, closed to the team; a new factory of that name starts empty."""
+        from anvil import store
+        name = "โรงงานจะลบ"
+        q = urllib.parse.quote(name)
+        s, r = self.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        folder = Path(r["path"])
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow(name))[0], 200)
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        s, n = self.req("POST", f"/api/flows/{q}/notes", {"name": "จดไว้", "text": "- [ ] ข้อ 1"})
+        self.assertEqual(s, 200, n)
+        # another factory sends to it
+        other = "ส่งไปที่จะลบ"
+        self.assertEqual(self.req("POST", "/api/projects", {"name": other})[0], 200)
+        f2 = self.flow(other)
+        f2["nodes"].append({"id": "s1", "kind": "gate", "label": "ส่ง", "x": 400, "y": 0,
+                            "gate": {"type": "send", "factory": name, "inbox": "in1"}})
+        self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote(other)}", f2)[0], 200)
+
+        far = {"X-Forwarded-For": "203.0.113.70"}
+        s, m = self.req("POST", "/api/members/request", {"name": "ลบไม่ได้"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/delete", {}, key)[0], 403, "the owner's only")
+
+        s, info = self.req("POST", f"/api/projects/{q}/delete", {"dry": True})
+        self.assertEqual(s, 200, info)
+        self.assertEqual((info["running"], info["notes"], info["team"], info["senders"]), (0, 1, True, [other]))
+        self.assertTrue(folder.is_dir(), "a question takes nothing away")
+        self.assertIsNotNone(store.for_flow(self.db, name, create=False))
+
+        s, r = self.req("POST", f"/api/projects/{q}/delete", {})
+        self.assertEqual(s, 200, r)
+        self.assertFalse(folder.exists())
+        trashed = Path(r["trash"])
+        self.assertTrue((trashed / "ผัง.anvil.json").is_file(), "the folder is kept in the trash")
+        names = [p["name"] for p in self.req("GET", "/api/projects")[1]["projects"]]
+        self.assertNotIn(name, names)
+        self.assertIn(other, names)
+        self.assertNotIn(name, [f["name"] for f in self.req("GET", "/api/team/flows", headers=key)[1]["flows"]])
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}", headers=key)[0], 404)
+        store.forget_cache()
+        self.assertIsNone(store.for_flow(self.db, name, create=False), "the database is off the name")
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/delete", {})[0], 404)
+
+        # the same name again: a new, empty factory (no Notes of the old one)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/notes")[1]["notes"], [])
+
     def test_91_editing_a_flow_together(self):  # (runs after test_1, which counts the projects)
         """Phase 7 item 6: two people in one room see each other's changes in order, locks hold, the folder follows."""
         name = "แก้ร่วมกัน"
@@ -805,11 +933,14 @@ class ServerTests(unittest.TestCase):
         self.assertGreater(int(r.stdout.splitlines()[1]), 0, "the public keys go along")
         if os.name != "nt":
             return
-        # the installer itself, as the member runs it (test mode: no questions, no Codex, no shortcuts)
+        # the installer itself, as the member runs it (test mode: no questions, no Codex). The icon goes into a Thai
+        # folder (a member's OneDrive\เดสก์ท็อป, 10 Nov 2026): it failed there on a Windows not set to Thai
         cmd = self.tmp / "ติดตั้งเครื่องรับงาน ANVIL.cmd"
         cmd.write_bytes(raw)
         home = self.tmp / "member-home"
-        env = {**os.environ, "ANVIL_INSTALL_YES": "1", "ANVIL_INSTALL_NO_CODEX": "1", "ANVIL_INSTALL_NO_SHORTCUTS": "1",
+        desk = self.tmp / "OneDrive" / "เดสก์ท็อป"
+        desk.mkdir(parents=True)
+        env = {**os.environ, "ANVIL_INSTALL_YES": "1", "ANVIL_INSTALL_NO_CODEX": "1", "ANVIL_INSTALL_LINK_DIR": str(desk),
                "ANVIL_WORKER_HOME": str(home), "ANVIL_PYTHON": sys.executable, "ANVIL_INSTALL_IDLE_EXIT": "3",
                "COMPUTERNAME": "PC-TON"}
         log = open(self.tmp / "installer.log", "wb")
@@ -830,8 +961,60 @@ class ServerTests(unittest.TestCase):
         start = (home / "start-worker.ps1").read_text("utf-8-sig")
         self.assertIn("--server", start)
         self.assertNotIn(inst["ticket"], start, "the ticket is not kept for later starts")
+        self.assertTrue((desk / "เปิดเครื่องรับงาน ANVIL.lnk").is_file(), out())
+        self.assertNotIn("ทำไอคอนไม่ได้", out())
+        self.assertFalse((home / "worker.pid").exists(), "the installer's window let go when its machine stopped")
+
+        # opened by the team web (anvil-worker:// → start-worker.ps1 -Auto, owner 10 Nov 2026: "แค่กดรันมันก็ควรจะเปิดให้
+        # โดยอัติโนมัติ พอเลิกรันก็ปิดไป"): no window, one at a time, closes itself when idle (3 s here, 10 min for real)
+        ps = [os.path.join(os.environ.get("SystemRoot", "C:\\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+              "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(home / "start-worker.ps1"), "-Auto"]
+        aenv = {**os.environ, "ANVIL_AUTO_IDLE": "6"}
+        alog = open(self.tmp / "auto.log", "wb")
+        first = subprocess.Popen(ps, env=aenv, stdin=subprocess.DEVNULL, stdout=alog, stderr=subprocess.STDOUT)
+        self.addCleanup(lambda: (first.poll() is None and first.kill(), alog.close()))
+        deadline = time.time() + 30
+        while time.time() < deadline and not (home / "worker.pid").is_file() and first.poll() is None:
+            time.sleep(0.3)
+        why = lambda: "\n".join(f.read_text("utf-8", "replace")[-1500:] for f in (self.tmp / "auto.log", home / "worker-error.txt",  # noqa: E731
+                                                                                   home / "start-worker.ps1") if f.exists())
+        self.assertTrue((home / "worker.pid").is_file(), why())
+        deadline = time.time() + 30
+        while time.time() < deadline and not (me()["worker"] or {}).get("online"):
+            time.sleep(0.5)
+        self.assertTrue((me()["worker"] or {}).get("online"), "the machine came on by itself")
+        second = subprocess.run(ps, env=aenv, stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+        self.assertEqual(second.returncode, 0)
+        self.assertEqual(first.poll(), None, "a second open does not start a second machine")
+        first.wait(timeout=60)  # no work for 6 s: it closes itself
+        self.assertFalse((home / "worker.pid").exists(), "closed, and says so")
+        self.assertTrue((home / "worker-log.txt").is_file(), "what it did is in a file (there is no window)")
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
         self.assertEqual(self.req("POST", "/api/members/installer", {"server": self.url}, key)[0], 403)
+
+    def test_9c_an_older_installer_still_works_until_one_is_used(self):
+        """10 Nov 2026: Big pressed "⬇ ติดตั้ง" more than once and opened an older file; its ticket had been cancelled
+        by the newer download. Now the last few downloads work until one of them joins a machine; then none does."""
+        far = {"X-Forwarded-For": "203.0.113.31"}
+        s, m = self.req("POST", "/api/members/request", {"name": "บิ๊กติดตั้ง"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+
+        def kit(ticket):
+            r = urllib.request.Request(self.url + "/api/members/worker-kit", headers={**far, "X-Member-Ticket": ticket})
+            try:
+                with urllib.request.urlopen(r, timeout=30) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as e:
+                return e.code
+        tickets = [self.req("POST", "/api/members/installer", {"server": self.url}, key)[1]["ticket"] for _ in range(4)]
+        self.assertEqual([kit(t) for t in tickets], [403, 200, 200, 200], "the last 3 downloads work, an older one not")
+        s, w = self.req("POST", "/api/workers/register", {"name": "PC-บิ๊ก", "tags": [], "slots": 1},
+                        {**far, "X-Member-Ticket": tickets[1]})
+        self.assertEqual(s, 200, w)
+        self.assertEqual([kit(t) for t in tickets[1:]], [403, 403, 403], "one machine joined: every installer is used up")
+        s, w2 = self.req("POST", "/api/workers/register", {"name": "PC-อีกเครื่อง", "tags": [], "slots": 1},
+                         {**far, "X-Member-Ticket": tickets[3]})
+        self.assertEqual(s, 403, w2)
 
     def test_9b_the_mac_installer(self):
         """Phase 7 item 9 (a member on a Mac): the bash installer joins the machine the same way. Run here with

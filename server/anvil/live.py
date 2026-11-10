@@ -215,6 +215,18 @@ def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], sha
     return None
 
 
+WIPE_MIN = 5  # a flow this small may be cleared at once
+WIPE_WHY = "ไม่รับ: ลบเกือบทั้งผังในครั้งเดียว (กันผังหาย) · ถ้าตั้งใจลบ ให้ลบทีละส่วน"
+
+
+def _wipes(room: Room, ops: list[Any]) -> bool:
+    """Does this one request delete (nearly) every box, group and gate of the flow?"""
+    if len(room.nodes) < WIPE_MIN:
+        return False
+    gone = {o["id"] for o in ops if isinstance(o, dict) and o.get("k") == "node" and o.get("del") and o.get("id") in room.nodes}
+    return len(gone) >= WIPE_MIN and len(gone) >= 0.8 * len(room.nodes)
+
+
 def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[str, Any], project_lock: Any,
          uses: Callable[[], dict[str, dict[str, int]]], shared: list[str]) -> dict[str, Any]:
     """who = {id, name, side, edit (may change things), boss}. See the top of this file."""
@@ -238,6 +250,15 @@ def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[
         fix: list[dict[str, Any]] = []
         if who["edit"]:
             ops_in = (body.get("ops") or [])[:MAX_OPS]
+            if _wipes(room, ops_in):
+                # (10 Nov 2026 a page switching to a new empty factory sent "delete everything" to the one it left,
+                # and the news factory lost every box) one page taking away nearly the whole flow in one go is
+                # not taken: everything stays as it is, and that page is told so
+                fix += [{"k": o.get("k"), "id": o["id"], "v": (room.nodes if o.get("k") == "node" else room.edges).get(o["id"])}
+                        for o in ops_in if isinstance(o, dict) and isinstance(o.get("id"), str)]
+                if fix:
+                    fix[0]["why"] = WIPE_WHY
+                ops_in = []
             if ops_in and t - room.point_checked >= 30:  # every 10 minutes of work: the flow as it was before this change
                 room.point_checked = t
                 if history.due(db, name):

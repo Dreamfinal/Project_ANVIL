@@ -41,6 +41,17 @@ export function boxesInOrder(nodes: AnvilNode[]): AnvilNode[] {
     .sort((a, b) => a.p.x - b.p.x || a.p.y - b.p.y).map((x) => x.n);
 }
 
+const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
+const AI_PICK = "anvil.run.ai"; // the run dialog's last provider / model / effort pick
+/** the AI tools a machine may run (owner 10 Nov 2026: "ในอนาคตจะได้ใช้ค่ายไหนก็ได้ในการรันโรงงาน") */
+const PROVIDERS = [{ id: "codex", name: "Codex (OpenAI)" }, { id: "claude", name: "Claude Code (Anthropic)" }];
+/** Claude Code's model names that always mean the newest of their kind */
+const CLAUDE_MODELS = [{ id: "fable", name: "Fable (เก่งสุด)" }, { id: "opus", name: "Opus (เก่งมาก)" },
+  { id: "sonnet", name: "Sonnet (สมดุล)" }, { id: "haiku", name: "Haiku (เร็ว ประหยัด)" }];
+/** claude --effort (Claude Code 2.1.321 on the owner's machine, 10 Nov 2026) */
+const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const EFFORT_TH: Record<string, string> = { low: "น้อย", medium: "กลาง", high: "ลึก", xhigh: "ลึกมาก", max: "สูงสุด", ultra: "อัลตรา" };
+
 /** what a saved run setting means for the server */
 export function toSettings(s: SavedRun, workers?: string[]): RunSettings {
   return {
@@ -89,6 +100,29 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const [others, setOthers] = useState<Record<string, Record<string, StockBox>>>({});
   const [moreOpen, setMoreOpen] = useState(false);
+  // 🤖 the AI model / effort of this run (owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่ม
+  // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
+  const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
+  const [models, setModels] = useState<Awaited<ReturnType<typeof api.aiModels>> | null>(null);
+  useEffect(() => { if (aiBoxes) api.aiModels().then(setModels).catch(() => setModels({ models: [], default_model: null, default_effort: null })); }, [aiBoxes > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [ai, setAi] = useState<{ provider: string; model: string; effort: string }>(() => {
+    try {
+      const j = JSON.parse(localStorage.getItem(AI_PICK) || "{}");
+      return { provider: PROVIDERS.some((p) => p.id === j.provider) ? j.provider : "", model: String(j.model || ""), effort: String(j.effort || "") };
+    } catch { return { provider: "", model: "", effort: "" }; }
+  });
+  const effortsFor = (m: string) => models?.models.find((x) => x.id === (m || models.default_model))?.efforts ?? ["low", "medium", "high", "xhigh"];
+  const nameOf = (id: string) => models?.models.find((x) => x.id === id)?.name ?? id;
+  const pickAi = (p: Partial<{ provider: string; model: string; effort: string }>) => {
+    setAi((a) => {
+      const n = { ...a, ...p };
+      // a model that does not offer the level picked: back to the box's own
+      if (n.provider !== "claude" && p.model !== undefined && n.effort && !effortsFor(n.model).includes(n.effort)) n.effort = "";
+      if (n.provider === "claude" && n.effort && !CLAUDE_EFFORTS.includes(n.effort)) n.effort = "";
+      try { localStorage.setItem(AI_PICK, JSON.stringify(n)); } catch { /* private window */ }
+      return n;
+    });
+  };
 
   // the factories and their pipes (for "หลายโรงงาน / ทุกโรงงาน" and "รันต่อตามท่อ"); the team web: only those open to the team
   useEffect(() => {
@@ -152,6 +186,16 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const perSet = current.reduce((a, v) => a + packetsOf(v), 0);
   const total = s.forever ? Infinity : s.conc * s.rounds;
   const used = machines.filter((w) => !off.has(w.worker_id));
+  // 🖥 กล่องไหนรันเครื่องไหน (owner 10 Nov 2026: "เลือกเครื่องTop ให้เครื่องTopรันกล่อง 1 … เลือกเครื่องนี้ รันกล่อง 2" ·
+  // "หัวหน้าใช้ได้เลย"): every machine, a team member's too (their Codex / Claude quota)
+  const everyMachine = (workers?.workers ?? []).filter((w) => w.approved)
+    .sort((a, b) => Number(b.online) - Number(a.online) || Number(!!a.member) - Number(!!b.member));
+  const isHere = (w: { local: boolean; name: string }) => w.local || w.name === workers?.local.name;
+  const scopeBoxes = single && fi >= 0 && ti >= 0 ? order.slice(fi, ti + 1) : order;
+  const [boxOn, setBoxOn] = useState<Record<string, string>>({});
+  const boxWorkers = Object.fromEntries(scopeBoxes.filter((n) => boxOn[n.id]).map((n) => [n.id, [boxOn[n.id]]]));
+  const boxesPicked = Object.keys(boxWorkers).length;
+  const offPicked = scopeBoxes.filter((n) => boxOn[n.id] && !everyMachine.find((w) => w.worker_id === boxOn[n.id])?.online);
   const slots = used.filter((w) => w.online && !w.paused).reduce((a, w) => a + w.slots, 0);
   const newOn = wantNew && perSet > 0;
 
@@ -172,7 +216,10 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     : chosen.length > 1 ? `${fmt(chosen.length)} โรงงาน (${chosen.join(" · ")})` : "ทั้งผัง";
   const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ซอง</>,
     wantStock && <>ของที่คา <b>{fmt(single ? firstReady : stockAll)} ชิ้น</b></>].filter(Boolean);
-  const where = team ? (chosen.length > 1 ? "บนเครื่องของคุณ ทุกโรงงานในรอบนี้" : "บนเครื่องของคุณ") : `ใช้ ${used.filter((w) => w.online).length} เครื่อง ${fmt(slots)} ช่องงาน`;
+  // the machines take as many at once as the run asks for ("รันพร้อมกัน n ชุด", owner 10 Nov 2026: "ถ้าเลือกจะรัน 10 session
+  // มันก็ต้องรันพร้อมกันได้ 10 session"), shared among the machines that are on
+  const where = team ? (chosen.length > 1 ? "บนเครื่องของคุณ ทุกโรงงานในรอบนี้" : "บนเครื่องของคุณ")
+    : `ใช้ ${used.filter((w) => w.online).length} เครื่อง${newOn && s.conc > 1 ? ` · ทำพร้อมกัน ${fmt(s.conc)} ชุดจริง (เครื่องเพิ่มช่องให้เอง)` : ""}`;
   const summary = <>รัน <b>{what}</b> · {pieces.map((p, i) => <span key={i}>{i ? " + " : ""}{p}</span>)}
     {newOn && <> · {stops.length ? <><b>หยุดเมื่อ</b>{stops.join(" หรือ ")} แล้ว{s.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</> : "หยุดเมื่อครบทุกชุด"}</>}
     {" "}· {where}
@@ -195,6 +242,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
       ...base,
       ...(wantStock ? { take: single ? "first" : "all" } : {}),
       ...(chosen.length > 1 ? { factories: chosen.filter((n) => n !== flowName) } : {}),
+      ...(!team && boxesPicked ? { box_workers: boxWorkers } : {}),
+      ...(ai.provider || ai.model || ai.effort ? { ai: { ...(ai.provider ? { provider: ai.provider } : {}), ...(ai.model ? { model: ai.model } : {}),
+        ...(ai.effort ? { effort: ai.effort } : {}) } } : {}),
     });
   };
   const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
@@ -307,6 +357,79 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
           })}
         </div>
 
+        {aiBoxes > 0 && (
+          <div className="rd-sec">
+            <div className="rd-head"><span className="rd-num">🤖</span><b>AI ที่ใช้รอบนี้</b>
+              <span className="hint">กล่อง AI {fmt(aiBoxes)} กล่อง{team ? ` · ใช้โควตา ${ai.provider === "claude" ? "Claude" : "Codex"} ของคุณ` : ""}</span></div>
+            <div className="rd-line">
+              <label className="small">ค่าย AI{" "}
+                <select value={ai.provider} onChange={(e) => pickAi({ provider: e.target.value, model: "", effort: "" })}>
+                  <option value="">ตามที่ตั้งในแต่ละกล่อง</option>
+                  {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label className="small">โมเดล{" "}
+                {ai.provider === "claude" ? (
+                  <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
+                    <option value="">ค่าประจำของ Claude Code ในเครื่องที่รัน</option>
+                    {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                ) : models && models.models.length > 0 ? (
+                  <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
+                    <option value="">ตามที่ตั้งในแต่ละกล่อง{models.default_model ? ` (ค่าประจำ: ${nameOf(models.default_model)})` : ""}</option>
+                    {models.models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === models.default_model ? " · ค่าประจำ" : ""}</option>)}
+                  </select>
+                ) : (
+                  <input style={{ width: 180 }} placeholder="ว่าง = ตามที่ตั้งในกล่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
+                )}
+              </label>
+              <label className="small">ความคิดลึก{" "}
+                <select value={ai.effort} onChange={(e) => pickAi({ effort: e.target.value })}>
+                  {ai.provider === "claude"
+                    ? <option value="">ค่าประจำของ Claude Code</option>
+                    : <option value="">ตามที่ตั้งในแต่ละกล่อง{models?.default_effort ? ` (ค่าประจำ: ${EFFORT_TH[models.default_effort] ?? models.default_effort})` : ""}</option>}
+                  {(ai.provider === "claude" ? CLAUDE_EFFORTS : effortsFor(ai.model)).map((e) => <option key={e} value={e}>{EFFORT_TH[e] ?? e} ({e})</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="hint">{ai.provider === "claude"
+              ? <>ทุกกล่อง AI ในรอบนี้ใช้ <b>Claude Code</b> แทน Codex (ไม่แก้ที่ตั้งในกล่อง) · งานไปที่เครื่องที่ลง Claude Code ไว้เท่านั้น{team ? " (เครื่องรับงานของคุณต้องมี Claude Code และล็อกอินแล้ว)" : ""} · ใช้โควตา Claude ของเครื่องนั้น · คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น</>
+              : ai.provider || ai.model || ai.effort
+              ? "ทุกกล่อง AI ในรอบนี้ใช้ค่านี้ แทนที่ตั้งไว้ในกล่อง (ไม่แก้ที่ตั้งในกล่อง) · คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น"
+              : "แต่ละกล่องใช้ตามที่ตั้งไว้ในกล่อง กล่องที่ไม่ได้ตั้ง ใช้ค่าประจำของ Codex ในเครื่องที่รัน"}</div>
+            {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
+              <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>
+            )}
+          </div>
+        )}
+
+        {!team && everyMachine.length > 1 && scopeBoxes.length > 0 && (
+          <div className="rd-sec">
+            <div className="rd-head"><span className="rd-num">🖥</span><b>กล่องไหนรันเครื่องไหน</b>
+              <span className="hint">{boxesPicked ? `เลือกเครื่องไว้ ${fmt(boxesPicked)} กล่อง · กล่องอื่นเครื่องไหนก็ได้` : "ทุกกล่อง: เครื่องไหนก็ได้"}</span>
+              {boxesPicked > 0 && <button className="link small" onClick={() => setBoxOn({})}>ล้างทั้งหมด</button>}</div>
+            <div className="rd-boxmachines">
+              {scopeBoxes.map((n) => (
+                <label key={n.id} className="rd-bm small">
+                  <span className="rd-bm-name" title={label(n.id)}>{label(n.id)}</span>
+                  <select value={boxOn[n.id] ?? ""} onChange={(e) => setBoxOn((b) => ({ ...b, [n.id]: e.target.value }))}>
+                    <option value="">เครื่องไหนก็ได้</option>
+                    {everyMachine.map((w) => (
+                      <option key={w.worker_id} value={w.worker_id}>
+                        {w.online ? "● " : "○ "}{isHere(w) ? "เครื่องนี้ (Server)" : w.name}{w.member ? " · เครื่องของน้อง" : ""}{w.online ? "" : " (ปิดอยู่)"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </div>
+            <div className="hint">เลือกเครื่องให้กล่องไหน งานของกล่องนั้นไปที่เครื่องนั้นเท่านั้น · เครื่องของน้องใช้โควตา Codex / Claude ของน้องคนนั้น
+              · กล่องที่ไม่ได้เลือก ใช้เครื่องตาม "ใช้เครื่องไหน" ในตั้งค่าเพิ่ม (เครื่องของหัวหน้า)</div>
+            {offPicked.length > 0 && <div className="worker-note warn">
+              เครื่องที่เลือกให้ {offPicked.map((n) => label(n.id)).join(", ")} ปิดอยู่ · งานของกล่องนั้นจะรอจนกว่าเครื่องนั้นเปิด</div>}
+          </div>
+        )}
+
         <div className="rd-sec">
           <div className="rd-head rd-more" role="button" tabIndex={0} onClick={() => setMoreOpen((o) => !o)}
             onKeyDown={(e) => { if (e.key === "Enter") setMoreOpen((o) => !o); }}>
@@ -337,7 +460,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
             {team ? (<>
               <div className="rd-sub"><b className="small">รันบนเครื่องของคุณ</b><span className="hint"> ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า</span></div>
               {team.worker ? <div>{team.worker.name} {team.worker.online ? <span className="lv-ok">● ออนไลน์</span>
-                : <span className="lv-warning">○ ปิดอยู่ · งานจะรอจนกว่าคุณเปิดเครื่องรับงาน (ไอคอน "เปิดเครื่องรับงาน ANVIL")</span>}</div>
+                : <span className="lv-warning">○ ปิดอยู่ · กดรันแล้วเครื่องรับงานเปิดเอง (ถ้าเบราว์เซอร์ถาม ให้กด "เปิด") · ถ้าไม่ขึ้น: ติดตั้งใหม่ครั้งเดียวที่หน้าแรก หรือเปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" (Mac ต้องเปิดจากไอคอน)</span>}</div>
                 : <div className="lv-warning">ยังไม่ได้ติดตั้งเครื่องรับงาน · งานจะรอจนกว่าเครื่องของคุณต่อเข้ามา (หน้าแรก → ต่อเครื่องหัวหน้า → โหลดตัวติดตั้ง)</div>}
             </>) : (<>
               <div className="rd-sub"><b className="small">ใช้เครื่องไหน</b><span className="hint"> กดเพื่อไม่ใช้เครื่องนั้นในรอบนี้</span></div>

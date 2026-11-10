@@ -5,6 +5,8 @@ import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 
 type Props = {
   flow: string; box: string; label: string; stock: StockBox | undefined;
+  /** what waits for this box ("👁 รอทำ"), not what sits at it */
+  waiting?: boolean;
   /** a team member with "ดูอย่างเดียว" looks, does not delete */
   canDelete: boolean;
   /** "▶" on this box (undefined: a run is being watched, nothing waits, or not allowed) */
@@ -12,13 +14,13 @@ type Props = {
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
 };
 
-const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)" };
+const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ" };
 const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
 const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json") && it.size < 2_000_000;
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
-export default function StockDialog({ flow, box, label, stock, canDelete, onRun, onChanged, onClose, say }: Props) {
+export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onChanged, onClose, say }: Props) {
   const [pieces, setPieces] = useState<StockPiece[] | null>(null);
   const [more, setMore] = useState(0);
   const [err, setErr] = useState("");
@@ -30,7 +32,7 @@ export default function StockDialog({ flow, box, label, stock, canDelete, onRun,
   const load = useCallback(async () => {
     setErr("");
     try {
-      const r = await api.stockPieces(flow, box);
+      const r = await api.stockPieces(flow, box, waiting);
       setPieces(r.pieces);
       setMore(r.more);
       // the start of what this box itself wrote, for the newest few (a file that travels the flow is long)
@@ -43,7 +45,7 @@ export default function StockDialog({ flow, box, label, stock, canDelete, onRun,
       }));
       setHeads(firsts);
     } catch (e) { setErr((e as Error).message); }
-  }, [flow, box]);
+  }, [flow, box, waiting]);
   useEffect(() => { load(); }, [load]);
 
   const remove = async (what: { ids?: string[]; node?: string }, ask: string) => {
@@ -69,29 +71,35 @@ export default function StockDialog({ flow, box, label, stock, canDelete, onRun,
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal wide stock-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>📦 ของที่คาอยู่ที่ {label}</h3>
-        <div className="small muted">งานเป็นของโรงงาน ไม่หายเมื่อเริ่มรอบใหม่ · ของที่เสร็จแล้วอยู่ที่นี่จนกว่ากล่องถัดไปจะหยิบไป (กด ▶ ที่กล่องนั้น)</div>
+        <h3>{waiting ? `⏳ ของที่รอให้ ${label} ทำ` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
+        <div className="small muted">{waiting
+          ? "ดูก่อนได้ ยังไม่รัน · แต่ละชิ้นบอกว่ามาจากกล่องไหน ออกทางไหน · กด ▶ ข้างล่างเมื่อจะให้กล่องนี้ทำ"
+          : "งานเป็นของโรงงาน ไม่หายเมื่อเริ่มรอบใหม่ · ของที่เสร็จแล้วอยู่ที่นี่จนกว่ากล่องถัดไปจะหยิบไป (กด ▶ ที่กล่องนั้น)"}</div>
         <div className="stock-bar">
-          <span>เสร็จแล้ว/ผล <b>{(stock?.here ?? 0).toLocaleString()}</b> · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>
+          {waiting
+            ? <span>รอให้กล่องนี้ทำ <b>{(stock?.ready ?? 0).toLocaleString()}</b> ชิ้น</span>
+            : <span>เสร็จแล้ว/ผล <b>{(stock?.here ?? 0).toLocaleString()}</b> · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>}
           <span className="grow" />
           {onRun && <button className="primary" onClick={onRun} title="กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
             ▶ ทำของที่รออยู่ {(stock?.ready ?? 0).toLocaleString()} ชิ้น</button>}
-          {canDelete && total > 0 && <button className="danger" disabled={busy}
+          {!waiting && canDelete && total > 0 && <button className="danger" disabled={busy}
             onClick={() => remove({ node: box }, `ลบของทั้งหมด ${total.toLocaleString()} ชิ้นที่คาอยู่ที่ ${label}?\nกู้คืนไม่ได้ · ตัวเลขสะสมของกล่องจะไม่นับชิ้นที่ลบ`)}>
             🗑 ลบทั้งหมด</button>}
         </div>
-        {(stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
+        {!waiting && (stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
           {!onRun && <span className="muted"> · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>}</div>}
+        {waiting && !onRun && (stock?.ready ?? 0) > 0 && <div className="small muted">กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</div>}
         {err && <div className="form-error">{err}</div>}
         {!pieces && !err && <div className="muted small">กำลังโหลด…</div>}
-        {pieces?.length === 0 && <div className="muted small">ไม่มีของคาอยู่ที่กล่องนี้</div>}
+        {pieces?.length === 0 && <div className="muted small">{waiting ? "ไม่มีของรอให้กล่องนี้ทำ" : "ไม่มีของคาอยู่ที่กล่องนี้"}</div>}
         <div className="stock-list">
           {pieces?.map((p) => (
             <div key={p.id} className={`peek-piece stock-${p.kind}`}>
               <div className="peek-line">
                 <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
                 {p.kind === "on" && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
-                {p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
+                {p.kind === "waiting" && p.from && <span className="small">มาจาก <b>{p.from}</b>{p.out_port ? <> · ออกทาง <b>{p.out_port}</b></> : ""}</span>}
+                {p.kind !== "waiting" && p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                 <span className="muted small">เรื่อง {p.trace.slice(-6)} · {when(p.at)}{p.by ? ` · 👤 ${p.by}` : ""}</span>
@@ -111,6 +119,7 @@ export default function StockDialog({ flow, box, label, stock, canDelete, onRun,
               {p.items.length === 0 && p.data != null && <pre className="peek-text">{JSON.stringify(p.data, null, 1).slice(0, 600)}</pre>}
               {heads[p.id] && <>
                 {p.input_items.length > 0 && <div className="muted small">ส่วนที่สถานีนี้เขียนเพิ่ม:</div>}
+                {p.kind === "waiting" && <div className="muted small">ต้นไฟล์ (กดชื่อไฟล์เพื่ออ่านทั้งหมด):</div>}
                 <pre className="peek-text">{heads[p.id]}{heads[p.id].length >= 1200 ? " …" : ""}</pre>
               </>}
             </div>

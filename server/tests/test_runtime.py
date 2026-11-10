@@ -297,7 +297,9 @@ class RuntimeTests(unittest.TestCase):
 
     def test_9_ai_box_waits_for_a_machine_that_has_the_tool(self):
         f = flow([box("ai", requires=["t9"], executor={"type": "llm-cli", "provider": "claude", "prompt": "x"})], [])
-        self.workers(1, ["t9"], env={"ANVIL_CLAUDE": "", "PATH": os.environ.get("SystemRoot", "C:\\Windows")}, slots=1)
+        (self.tmp / "no-apps-t9").mkdir(exist_ok=True)  # nor the Claude Code the Claude app keeps
+        self.workers(1, ["t9"], env={"ANVIL_CLAUDE": "", "PATH": os.environ.get("SystemRoot", "C:\\Windows"),
+                                     "LOCALAPPDATA": str(self.tmp / "no-apps-t9")}, slots=1)
         run = self.start(f, [{"box": "ai", "port": "in", "data": {"text": "x"}}])
         time.sleep(4)
         st = self.admin.json("GET", f"/api/runs/{run}")
@@ -646,6 +648,100 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(seen["last"].startswith("รันคำสั่ง:"), seen)
         self.assertLess(seen["age"], 15)
         self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+
+    def test_r5_the_run_dialog_picks_the_model_and_effort(self):
+        """Owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่มให้ปรับก่อนกดรันนะ": the model /
+        effort picked in the run dialog reaches Codex for every AI box of the run (not the box's own); without a pick
+        the box's own; a bad pick is refused."""
+        t = "r5"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "ARGS",
+                                                     "model": "gpt-box-own", "effort": "low"})], [])
+        self.workers(1, [t], env=self.FAKE)
+        answer = lambda run: self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])  # noqa: E731
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], ai={"model": "gpt-picked", "effort": "xhigh"})
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        self.assertIn("model=gpt-picked effort=xhigh", answer(run))
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["ai"], {"model": "gpt-picked", "effort": "xhigh"})
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        self.assertIn("model=gpt-box-own effort=low", answer(run), "no pick: the box's own")
+        with self.assertRaises(ApiError) as e:
+            self.start(f, [{"box": "ag", "port": "in", "data": {}}], ai={"effort": "a lot"})
+        self.assertEqual(e.exception.status, 422)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r7_the_run_dialog_picks_claude_instead_of_codex(self):
+        """Owner 10 Nov 2026: "ตอนรัน ให้เลือกโมเดลเป็น claude ได้ด้วย … ในอนาคตจะได้ใช้ค่ายไหนก็ได้": a box set to Codex
+        runs on Claude Code when the run picks Claude: only a machine with Claude takes it, the box's Codex model is not
+        passed to Claude, the picked Claude model is; without the pick it stays Codex."""
+        t = "r7"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "ARGS",
+                                                     "model": "gpt-box-own", "effort": "low"})], [])
+        # a machine with Claude Code only: no Codex on PATH, none from the Codex desktop app
+        (self.tmp / "no-apps").mkdir(exist_ok=True)
+        claude_only = {"ANVIL_CLAUDE": str(HERE / "fake_claude.cmd"), "ANVIL_CODEX": "", "ANVIL_TEST_PYTHON": sys.executable,
+                       "PATH": os.environ.get("SystemRoot", "C:\\Windows") + "\\System32", "LOCALAPPDATA": str(self.tmp / "no-apps")}
+        self.workers(1, [t], env=claude_only, label="-claude")
+        answer = lambda run: self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])  # noqa: E731
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], ai={"provider": "claude", "model": "fable", "effort": "high"})
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1}, (self.db.jobs.find_one({"run_id": run}) or {}).get("error"))
+        self.assertIn("ตอบจาก fake claude\nmodel=fable\neffort=high", answer(run), "claude --model fable --effort high")
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertIn("claude", job["requires"])
+        self.assertNotIn("codex", job["requires"], "no Codex needed for this run")
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["ai"], {"provider": "claude", "model": "fable", "effort": "high"})
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], ai={"provider": "claude"})
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        self.assertIn("model=\n", answer(run), "the box's Codex model is not given to Claude")
+        # no pick: still Codex, which this machine does not have, so it waits for one that has
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        time.sleep(3)
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["jobs"], {"READY": 1}, "Codex jobs wait for a Codex machine")
+        self.assertIn("codex", self.db.jobs.find_one({"run_id": run})["requires"])
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+        with self.assertRaises(ApiError):
+            self.start(f, [{"box": "ag", "port": "in", "data": {}}], ai={"provider": "gemini-cli"})
+        # while Claude works the canvas sees its steps (owner 10 Nov 2026: "ไม่มี%คืบหน้าเลย … รันอยู่จริงๆหรือมันค้าง"):
+        # Claude Code runs with --output-format stream-json, one event per line; the tokens still come from its result
+        slow = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "PROGRESS ทำงานช้าๆ"})], [])
+        run = self.start(slow, [{"box": "ag", "port": "in", "data": {"text": "x"}}], ai={"provider": "claude", "model": "haiku"})
+        deadline, seen = time.time() + 40, None
+        while time.time() < deadline:
+            claimed = (self.admin.json("GET", f"/api/runs/{run}").get("live") or {}).get("claimed", {}).get("ag") or []
+            p = (claimed[0].get("p") if claimed else None) or {}
+            if p.get("steps", 0) >= 2:
+                seen = p
+                break
+            time.sleep(0.5)
+        self.assertIsNotNone(seen, "Claude's steps reached the canvas while the job ran")
+        self.assertEqual(seen["model"], "haiku")
+        self.assertTrue(seen["last"].startswith("รันคำสั่ง: dir in"), seen)
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        self.assertEqual((self.db.jobs.find_one({"run_id": run}).get("metrics") or {}).get("tokens"), 345,
+                         "300 in + 45 out, from the result event")
+        # Claude Code whose login ran out (Top's machine): said plainly, tried once
+        gone = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "LOGIN_GONE"})], [])
+        run = self.start(gone, [{"box": "ag", "port": "in", "data": {"text": "x"}}], ai={"provider": "claude"}, max_attempts=3)
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"FAILED": 1})
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertEqual(job["attempt"], 1)
+        self.assertTrue(job["error"].startswith("Claude Code ในเครื่อง "), job["error"][:120])
+        self.assertIn("/login", job["error"])
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r6_a_model_the_account_cannot_use_says_so_and_is_not_tried_again(self):
+        """10 Nov 2026 (owner: "ทำไมมันรันแล้วพังอะ"): Top's Codex defaulted to gpt-6-luna, which a ChatGPT account may
+        not use; every one of 3 tries failed with a long log. Now: one try, and a reason a person can act on."""
+        t = "r6"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "MODEL_REFUSED"})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], max_attempts=3)
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"FAILED": 1})
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertEqual(job["attempt"], 1, "not tried again")
+        self.assertTrue(job["error"].startswith("โมเดล gpt-6-luna ใช้กับบัญชี Codex ของเครื่อง "), job["error"][:200])
+        self.assertIn("AI ที่ใช้รอบนี้", job["error"])
 
     def test_p1_python_box_runs_uploaded_scripts(self):
         t = "p1"
@@ -1244,6 +1340,94 @@ class RuntimeTests(unittest.TestCase):
                     "type": "agent", "provider": "codex", "agents_md": md}}, **bad})
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_k5b_a_member_analyses_a_panel_on_their_own_machine(self):
+        """Owner 10 Nov 2026: "ปุ่ม 'ให้ AI วิเคราะห์' เปิดให้ลูกทีมใช้ได้ด้วย แต่จะใช้โควต้า codex ในเครื่องเขานะ": every job
+        (the parts and the review) is the member's, on their machine; only they see it; a view-only member cannot."""
+        t = "k5b"
+        md = "# หน้าที่\nหน้าที่ ข้อ 1 เขียนข่าว\nหน้าที่ ข้อ 2 ตรวจข่าว\n# ข้อห้าม\nข้อห้าม ข้อ 1 ห้ามเดา\n"
+        far = {"X-Forwarded-For": "203.0.113.15"}
+        web = Client(self.url)
+        keys = {}
+        for who, role in (("ฝน", "edit"), ("ดูเฉยๆ", "view")):
+            r = web.json("POST", "/api/members/request", {"name": who}, headers=far)
+            keys[who] = ({**far, "X-Member-Key": r["key"]}, r)
+            self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": role})
+        key, me = keys["ฝน"]
+        log = open(self.tmp / "k5b-worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url, "--ticket", me["ticket"],
+                              "--name", "k5b-pc", "--tags", t, "--slots", "2", "--key-file", str(self.tmp / "k5b.json"),
+                              "--workdir", str(self.tmp / "work" / "k5b")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8", **self.FAKE})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        self.workers(1, [t], env=self.FAKE, label="-owner")  # the owner's machine must not get any of it
+        body = {"box": {"label": "นักข่าวของฝน", "requires": [t], "executor": {"type": "agent", "provider": "codex", "agents_md": md}},
+                "level": "กลาง"}
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/team/panels/analyze", body, headers=keys["ดูเฉยๆ"][0])
+        self.assertEqual(e.exception.status, 403, "view only: no")
+        r = web.json("POST", "/api/team/panels/analyze", body, headers=key)
+        deadline = time.time() + 120
+        res = web.json("GET", f"/api/team/panels/analyze/{r['run_id']}", headers=key)
+        while res["state"] != "finished" and time.time() < deadline:
+            time.sleep(0.5)
+            res = web.json("GET", f"/api/team/panels/analyze/{r['run_id']}", headers=key)
+        self.assertEqual(res["state"], "finished", res)
+        self.assertEqual(res["review"]["state"], "done")
+        self.assertGreater(len(res["panel"]["controls"]), 0)
+        mine = self.db.workers.find_one({"member": me["member_id"]})["_id"]
+        for rid in (r["run_id"], res["review"]["run_id"]):
+            jobs = list(self.db.jobs.find({"run_id": rid}))
+            self.assertTrue(jobs)
+            self.assertTrue(all(j.get("member") == me["member_id"] and j["lease"]["worker"] == mine for j in jobs),
+                            "parts and review: the member's jobs, on the member's machine")
+        with self.assertRaises(ApiError) as e:
+            web.json("GET", f"/api/team/panels/analyze/{r['run_id']}", headers=keys["ดูเฉยๆ"][0])
+        self.assertEqual(e.exception.status, 404, "someone else's analysis is not shown")
+
+    def test_m6_the_owner_sends_a_box_to_a_members_machine(self):
+        """Owner 10 Nov 2026: "เลือกเครื่องTop ให้เครื่องTopรันกล่อง 1 … เลือกเครื่องนี้ รันกล่อง 2 … ให้เครื่องเซิบเว่อคุม
+        เครื่องลูก" · "หัวหน้าใช้ได้เลย": in the run dialog each box may get its machine, a member's machine too. A box sent
+        to the member's machine runs there only; the owner's other work never goes there."""
+        t = "m6"
+        far = {"X-Forwarded-For": "203.0.113.16"}
+        web = Client(self.url)
+        r = web.json("POST", "/api/members/request", {"name": "ท็อป"}, headers=far)
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "edit"})
+        log = open(self.tmp / "m6-worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url, "--ticket", r["ticket"],
+                              "--name", "m6-top", "--tags", t, "--slots", "1", "--key-file", str(self.tmp / "m6.json"),
+                              "--workdir", str(self.tmp / "work" / "m6")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        self.workers(1, [t], label="-owner")
+        deadline = time.time() + 30
+        while time.time() < deadline and self.db.workers.count_documents({"member": r["member_id"]}) == 0:
+            time.sleep(0.3)
+        top = self.db.workers.find_one({"member": r["member_id"]})["_id"]
+        mine = self.db.workers.find_one({"name": {"$regex": "^test_m6_the_owner_se.*-owner-0$"}})["_id"]
+        f = flow([box("A", requires=[t], executor={"type": "passthrough", "delay": 0.3}),
+                  box("B", requires=[t], executor={"type": "passthrough", "delay": 0.3})], [edge("A", "out", "B", "in")])
+        ins = [{"box": "A", "port": "in", "data": {"n": i}} for i in range(3)]
+
+        run = self.start(f, ins, box_workers={"A": [top], "B": [mine]})
+        st = self.wait(run, timeout=90)
+        self.assertEqual(st["jobs"], {"DONE": 6}, st)
+        by_box = {}
+        for j in self.db.jobs.find({"run_id": run}):
+            by_box.setdefault(j["box"], set()).add(j["lease"]["worker"])
+        self.assertEqual(by_box, {"A": {top}, "B": {mine}}, "box A on the member's machine, box B on the owner's")
+        a = self.db.jobs.find_one({"run_id": run, "box": "A"})
+        self.assertIsNone(a.get("member"), "still the owner's run (the owner's results)")
+
+        # nothing picked: the member's machine takes none of the owner's work
+        run = self.start(f, ins)
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 6})
+        self.assertEqual({j["lease"]["worker"] for j in self.db.jobs.find({"run_id": run})}, {mine})
+        with self.assertRaises(ApiError) as e:
+            self.start(f, ins, box_workers={"A": ["w_nope"]})
+        self.assertEqual(e.exception.status, 422)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k8_port_file_format_is_checked(self):
         # owner 9 Nov 2026: a port says what kind of file goes through it; the fake agent writes answer.md
         t = "k8"
@@ -1482,6 +1666,55 @@ class RuntimeTests(unittest.TestCase):
         st = self.wait(run, timeout=60)
         self.assertEqual((st["state"], st["results"]), ("finished", 2))
 
+    def test_p4b_stop_now_after_stop_new_and_cancel_take_back_the_running_job(self):
+        """10 Nov 2026 (owner: "น้องฉันกดหยุดงานแล้ว งานไม่ยอมหยุด ปุ่มยังแดงอยู่เลย"): "หยุดรับงานใหม่" first, then
+        "หยุดทันที", takes back the job being worked on; "ยกเลิกรอบ" stops a job being worked on too (no late DONE)."""
+        t = "p4b"
+        f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 6})], [])
+        self.workers(1, [t], slots=1)
+        claimed = lambda run: self.db.jobs.count_documents({"run_id": run, "status": "CLAIMED"})  # noqa: E731
+
+        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], lease_seconds=3)
+        deadline = time.time() + 30
+        while claimed(run) < 1 and time.time() < deadline:
+            time.sleep(0.1)
+        self.admin.json("POST", f"/api/runs/{run}/stop", {"how": "finish"})
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["jobs"], {"CLAIMED": 1}, "finishing: it goes on")
+        self.admin.json("POST", f"/api/runs/{run}/stop", {"how": "now"})
+        st = self.admin.json("GET", f"/api/runs/{run}")
+        self.assertEqual((st["state"], st["jobs"]), ("stopped", {"HELD": 1}), "now: taken back after all")
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+
+        run2 = self.start(f, [{"box": "S", "port": "in", "data": {}}], lease_seconds=3)
+        deadline = time.time() + 30
+        while claimed(run2) < 1 and time.time() < deadline:
+            time.sleep(0.1)
+        r = self.admin.json("POST", f"/api/runs/{run2}/cancel")
+        self.assertEqual(r["cancelled_jobs"], 1)
+        time.sleep(8)  # longer than the job: the machine was told on its heartbeat and dropped it
+        st = self.admin.json("GET", f"/api/runs/{run2}")
+        self.assertEqual((st["state"], st["jobs"], st["results"]), ("cancelled", {"CANCELLED": 1}, 0), "no late DONE")
+
+    def test_p12_run_ten_at_once_on_a_two_slot_machine(self):
+        """Owner 10 Nov 2026: "ฉันตั้งให้มันรัน 3 session พร้อมกัน แต่พอรันจริงมันรันแค่ 2" · "ช่องงานไม่ควรไปอยู่ที่อื่น มันควร
+        อยู่ตอนจะกดรัน … ถ้าเลือกจะรัน 10 session มันก็ต้องรันพร้อมกันได้ 10 session": a machine set to 2 slots works on
+        10 at once when the run asks for 10 sets at once, and goes back to 2 after."""
+        t = "p12"
+        self.workers(1, [t], slots=2)
+        f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 5})], [])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 10, "rounds": 1})
+        top, deadline = 0, time.time() + 40
+        while time.time() < deadline:
+            top = max(top, self.db.jobs.count_documents({"run_id": run, "status": "CLAIMED"}))
+            if top >= 10:
+                break
+            time.sleep(0.2)
+        self.assertEqual(top, 10, "10 at once on one machine set to 2 slots")
+        machines = [w for w in self.admin.json("GET", "/api/workers")["workers"] if w["name"].startswith("test_p12")]
+        self.assertEqual((machines[0]["busy"], machines[0]["slots"]), (10, 10), "the machines tab says 10/10")
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["jobs"], {"DONE": 10})
+
     def test_p10_work_sits_at_the_boxes(self):
         """Phase 7 10E (owner 10 Nov 2026): work belongs to the factory, not to a run. What a box finished and did
         not pass on sits at that box; "▶" on the next box takes it (and only it); a stopped run's work waits at its
@@ -1521,6 +1754,14 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((s["B"]["here"], s["C"]["ready"]), (2, 2))
         on_b = self.admin.json("GET", f"/api/flows/{name}/stock/B")["pieces"]
         self.assertEqual({(p["kind"], tuple(p["to"])) for p in on_b}, {("on", ("C",))})
+        # 👁 what waits for C can be looked at first (owner 10 Nov 2026: "กดดูไม่ได้เพราะ … มันจะรันโรงงานทันทีเลย"):
+        # B's 2 pieces, with where they came from; nothing is run by looking
+        for_c = self.admin.json("GET", f"/api/flows/{name}/stock/C?waiting=1")["pieces"]
+        self.assertEqual(sorted((p["kind"], p["from"], p["out_port"]) for p in for_c), [("waiting", "B", "out")] * 2)
+        self.assertTrue(all(p["items"] or p["data"] is not None for p in for_c))
+        self.assertEqual(stock()["C"]["ready"], 2, "looking took nothing")
+        self.assertEqual([p["from"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/B?waiting=1")["pieces"]], ["A"],
+                         "A's piece waits for B")
         # "▶" on C: works on B's 2 pieces (through the valve), not on A's one; nothing from box 1 again
         r = box_run("C")
         self.assertEqual(r["inputs"], 2)
@@ -1986,6 +2227,11 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual([x["flow"] for x in res["runs"]], ["m4-รับ", "m4-ส่ง"], "the end of the pipe first")
         rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "m4-รับ")
         st = self.wait(rb, timeout=60)
+        # (under load the piece may still be on its way from m4-ส่ง when m4-รับ first looks finished)
+        deadline = time.time() + 30
+        while time.time() < deadline and not self.admin.json("GET", f"/api/runs/{rb}/results"):
+            time.sleep(0.5)
+            st = self.wait(rb, timeout=60)
         self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{rb}/results")], [{"n": 5}])
         self.assertEqual(st["by"]["name"], "เบน")
         self.assertEqual(workers_of(rb), {mine}, "worked on by the member's machine")

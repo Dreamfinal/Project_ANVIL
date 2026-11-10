@@ -20,7 +20,7 @@ export default function NotesTab({ notes, error, usesOf, canEdit, onOpen, onCrea
 }) {
   return (
     <div className="notes-tab">
-      <div className="muted small" style={{ margin: "6px 2px 8px" }}>Note ของโรงงานนี้ · {canEdit ? "ลากไปวางบนกล่อง" : "ดูได้อย่างเดียว"}</div>
+      <div className="muted small" style={{ margin: "0 2px 6px" }}>{canEdit ? "ลากไปวางบนกล่อง Agent จะอ่านทุกงาน" : "ดูได้อย่างเดียว"}</div>
       {error && <div className="form-error small">{error}</div>}
       {!notes && !error && <div className="muted small">กำลังโหลด…</div>}
       {notes?.length === 0 && <div className="muted small">ยังไม่มี Note</div>}
@@ -93,7 +93,7 @@ export function NoteDialog({ flow, note, uses, canEdit, onSetMode, onDetach, onS
         </div>
         <div className="field">
           <label>แปะอยู่ที่กล่อง</label>
-          {uses.length === 0 ? <div className="muted small">ยังไม่ได้แปะ · ลาก Note จากแท็บ 📝 Note ไปวางบนกล่อง</div>
+          {uses.length === 0 ? <div className="muted small">ยังไม่ได้แปะ · ลาก Note จากแท็บชิ้นส่วน (ล่างสุด) ไปวางบนกล่อง</div>
             : uses.map((u) => (
               <div key={u.box} className="note-use">
                 <span>▸ {u.label}</span>

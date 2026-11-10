@@ -51,6 +51,10 @@ export type RunSettings = {
   take?: "first" | "all";
   /** phase 7 10F "หลายโรงงาน / ทุกโรงงาน": the other factories run with this one, as a group */
   factories?: string[];
+  /** the AI model / effort every AI box of this run uses (missing = each box's own setting) */
+  ai?: { provider?: string; model?: string; effort?: string };
+  /** "กล่องไหนรันเครื่องไหน" (owner only): box id → the machines it runs on (a team member's machine too) */
+  box_workers?: Record<string, string[]>;
 };
 /** phase 7 10C: a factory and the inboxes (receive gates) other factories can send to */
 export type FactoryInfo = { name: string; inboxes: { id: string; label: string; format: string | null; autostart: boolean }[] };
@@ -100,8 +104,13 @@ export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: 
   input_items: { name: string; sha256: string; size: number }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 /** phase 7 10F: a row of the left tab's project list */
+/** what deleting a factory takes away (the question before it) */
+export type DeleteInfo = { name: string; running: number; pieces: number; runs: number; notes: number; waiting: number;
+  people: string[]; team: boolean; senders: string[]; scheduled: boolean; folder: string };
 export type ProjectRow = { name: string; missing: boolean; team: boolean; running: boolean;
-  people: { name: string; side: string; color: string }[]; sends: string[] };
+  people: { name: string; side: string; color: string }[]; sends: string[];
+  /** a member made it from the team web (+ โรงงานใหม่) */
+  made_by?: string | null };
 /** phase 7 10E: work sitting at a box over every run · here = finished pieces / results sitting there ·
  *  held = pieces of a stopped run not worked on yet · ready = what "▶" on the box would work on now */
 export type StockBox = { here: number; held: number; ready: number };
@@ -109,7 +118,9 @@ export type StockBox = { here: number; held: number; ready: number };
 export type NoteDoc = { id: string; name: string; text: string; rev: number; at: string | null; by: string };
 export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
 /** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet */
-export type StockPiece = { id: string; kind: "on" | "result" | "held"; run_id: string; trace: string;
+export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting"; run_id: string; trace: string;
+  /** waiting for a box: the box it came from */
+  from?: string | null;
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
   out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
@@ -179,6 +190,9 @@ export const projectsApi = {
     call<FolderStamp & { name: string; path: string }>("POST", `/api/projects/${q(name)}/rename`, { new_name, folder }),
   reveal: (name: string) => call<{ opened: string }>("POST", `/api/projects/${q(name)}/reveal`),
   forget: (name: string) => call<{ removed: string }>("DELETE", `/api/projects/${q(name)}`),
+  /** ลบโรงงาน: dry = only what it would take away; else the folder goes to the Recycle Bin */
+  deleteInfo: (name: string) => call<DeleteInfo>("POST", `/api/projects/${q(name)}/delete`, { dry: true }),
+  deleteProject: (name: string) => call<{ deleted: string; trash: string; inbox_dropped: number }>("POST", `/api/projects/${q(name)}/delete`, {}),
   /** phase 7 item 7: ประวัติการแก้, and going back to a point (dry = only what would change) */
   edits: (name: string) => call<{ entries: EditEntry[]; points: EditPoint[] }>("GET", `/api/projects/${q(name)}/edits`),
   restore: (name: string, point: string, dry: boolean) =>
@@ -267,8 +281,9 @@ export const api = {
   /** "▶" on a box: a run of that box alone with what waits for it (phase 7 10E) */
   runBox: (version_id: string, box: string) => call<{ run_id: string; inputs: number; box: string }>("POST", "/api/runs", { version_id, stock: box }),
   stock: (flow: string) => call<{ boxes: Record<string, StockBox> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock`),
-  stockPieces: (flow: string, node: string) =>
-    call<{ pieces: StockPiece[]; more: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}`),
+  /** waiting = what waits for the box ("▶ ทำต่อ"), to look at before running; else what sits at it */
+  stockPieces: (flow: string, node: string, waiting = false) =>
+    call<{ pieces: StockPiece[]; more: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}${waiting ? "?waiting=1" : ""}`),
   notes: (flow: string) => call<{ notes: NoteDoc[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes`),
   createNote: (flow: string, name: string, text = "") => call<NoteDoc>("POST", `/api/flows/${encodeURIComponent(flow)}/notes`, { name, text }),
   saveNote: (flow: string, id: string, patch: { name?: string; text?: string }) =>
@@ -322,7 +337,9 @@ export const api = {
     call<{ active: boolean; next: Record<string, string> }>("POST", `/api/flows/${encodeURIComponent(flow)}/schedule`, { active, flow: doc }),
   fireClock: (flow: string, gate: string, doc: Flow) =>
     call<{ run_id: string }>("POST", "/api/clocks/fire", { flow, gate, flow_doc: doc }),
-  localWorker: (action: "start" | "stop", slots = 2) => call<WorkersState["local"]>("POST", "/api/local-worker", { action, slots }),
+  /** start (slots missing: the number last set, else 2) / stop / slots = change how many at once without stopping it */
+  localWorker: (action: "start" | "stop" | "slots", slots?: number) =>
+    call<WorkersState["local"]>("POST", "/api/local-worker", { action, ...(slots ? { slots } : {}) }),
   upload: async (file: File) => {
     const digest = await sha256(file);
     await call("PUT", `/api/blobs/${digest}`, undefined, file);

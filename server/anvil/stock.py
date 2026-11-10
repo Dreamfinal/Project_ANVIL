@@ -190,6 +190,52 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     return {"pieces": out, "more": max(0, total.get("here", 0) + total.get("held", 0) - len(out))}
 
 
+def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
+    """What waits for one box ("▶ ทำต่อ n ชิ้น"), to look at before running it (owner 10 Nov 2026: "งานเสีย มันลงมา
+    กล่องเสีย ฉันอยากดูว่ามันเสียเพราะอะไร แต่กดดูไม่ได้เพราะถ้ากดที่ตัวผลงาน มันจะรันโรงงานทันทีเลย"): the pieces a box
+    before it finished (with which box and which way out they came), a stopped run's work for it, newest first."""
+    f = _factory(db, name)
+    v = _latest(f) if f is not None else None
+    if f is None or v is None:
+        return {"pieces": [], "more": 0}
+    compiled = v["compiled"]
+    routes = compiled["routes"]
+    into = _goes_into(compiled)
+    labels = {**{b: s["label"] for b, s in compiled["boxes"].items()},
+              **{g: s.get("label") or g for g, s in (compiled.get("gates") or {}).items()}}
+    found: list[dict[str, Any]] = []
+    for p in f.packets.find(PARKED).sort("created_at", -1).limit(MAX_LIST * 40):
+        if not _visible(p, routes):
+            continue
+        at, port, pending = _where(p, routes)
+        if not any(node in (into.get(d) or {d}) for d, _ in pending):
+            continue
+        found.append(p)
+        if len(found) >= MAX_LIST:
+            break
+    job_ids = list({(p.get("origin") or {}).get("job") for p in found} - {None})
+    jobs = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": job_ids}}, {"metrics": 1, "error": 1})}
+    out: list[dict[str, Any]] = []
+    for p in found:
+        at, port, _ = _where(p, routes)
+        spec = compiled["boxes"].get(at) or {}
+        out_name = {o["id"]: o["name"] for o in spec.get("outputs") or []}
+        j = jobs.get((p.get("origin") or {}).get("job")) or {}
+        out.append({"id": p["_id"], "kind": "waiting", "run_id": p["run_id"], "trace": p["trace"],
+                    "items": p.get("items") or [], "data": p.get("data"), "metrics": j.get("metrics"), "score": p.get("score"),
+                    "out_port": out_name.get(port, port), "to": [labels.get(node, node)], "input_items": [],
+                    "from": labels.get(at, at), "at": p["created_at"].isoformat() if p.get("created_at") else None})
+    for j in f.jobs.find({"box": node, "status": "HELD"}).sort("created_at", -1).limit(MAX_LIST):
+        ids = [i for ids in (j.get("inputs") or {}).values() for i in ids]
+        items = [it for pk in f.packets.find({"_id": {"$in": ids}}, {"items": 1}) for it in pk.get("items") or []]
+        out.append({"id": j["_id"], "kind": "held", "run_id": j["run_id"], "trace": j["trace"], "items": items, "data": None,
+                    "metrics": None, "score": None, "out_port": None, "to": [], "input_items": items, "from": None,
+                    "at": j["created_at"].isoformat() if j.get("created_at") else None})
+    out.sort(key=lambda x: x["at"] or "", reverse=True)
+    total = summary(db, name)["boxes"].get(node, {}).get("ready", 0)
+    return {"pieces": out[:MAX_LIST], "more": max(0, total - len(out[:MAX_LIST]))}
+
+
 # --------------------------------------------------------------------------- delete
 
 def delete(db: Database, name: str, ids: list[str] | None = None, node: str | None = None) -> dict[str, Any]:

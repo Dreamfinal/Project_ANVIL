@@ -225,6 +225,23 @@ def rename(db: Database, old: str, new: str) -> None:
         f.real[ABOUT].update_one({"_id": "factory"}, {"$set": {"name": new}}, upsert=True)
 
 
+def retire(db: Database, name: str) -> str | None:
+    """ลบโรงงาน: its database is taken off the name (kept, under a name nobody uses, in case the folder is put back
+    from the Recycle Bin and its history is wanted again); a new factory of that name starts empty."""
+    c = central(db)
+    doc = c[REGISTRY].find_one({"name": name})
+    if not doc:
+        return None
+    gone = f"{name} · ลบแล้ว {doc['_id']}"
+    c[REGISTRY].update_one({"_id": doc["_id"]}, {"$set": {"name": gone, "deleted_at": _now()}})
+    with _lock:
+        _by_name.pop((c.name, name), None)
+        for k in [k for k, f in _dbs.items() if k[0] == c.name and f.flow == name]:
+            _dbs.pop(k, None)
+    c.client[doc["db"]][ABOUT].update_one({"_id": "factory"}, {"$set": {"name": gone}}, upsert=True)
+    return doc["db"]
+
+
 def forget_cache() -> None:
     with _lock:
         _by_name.clear()

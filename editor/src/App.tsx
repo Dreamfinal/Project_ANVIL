@@ -24,7 +24,7 @@ import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
-  groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+  groupPortsHeight, groupSelection, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef } from "./types";
 import AgentEditor from "./agents/AgentEditor";
@@ -38,7 +38,7 @@ import type { LibAgent } from "./api";
 import EditHistory from "./share/EditHistory";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
-import { loadMember, useTeamLink } from "./team/member";
+import { loadMember, useTeamLink, wakeMachine } from "./team/member";
 import { useLive } from "./live";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
@@ -46,6 +46,8 @@ const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 const edgeTypes = { default: FlowEdge };
 const LOCAL_KEY = "anvil.draft.v1";
 const RUN_KEY = "anvil.run.v1";
+/** team web: the run was started and the member's receiving machine is being opened (anvil-worker://) */
+const WAKING_NOTE = " · กำลังเปิดเครื่องรับงานของคุณ (ถ้าเบราว์เซอร์ถาม ให้กด \"เปิด\") ถ้าไม่ขึ้นใน 1 นาที กด ติดตั้งใหม่ ที่หน้าแรกครั้งเดียว";
 
 function readRunId(): string | null {
   try { return localStorage.getItem(RUN_KEY); } catch { return null; }
@@ -539,7 +541,7 @@ function Editor() {
   }, [run?.name, doneJobs, run?.state]);
 
   const startLocalWorker = async () => {
-    try { await api.localWorker("start", 2); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว (2 ช่องงาน) · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
+    try { const l = await api.localWorker("start"); setWorkers(await api.workers()); say(`เปิด Worker บนเครื่องนี้แล้ว (${l.slots} ช่องงาน) · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์`); }
     catch (e) { say(`เปิด Worker ไม่ได้: ${(e as Error).message}`); }
   };
   const stopLocalWorker = async () => {
@@ -554,7 +556,7 @@ function Editor() {
       const w = await api.workers();
       const free = w.workers.some((x) => x.online && x.approved && !x.paused && !x.member);
       if (free || w.local.running) return "";
-      await api.localWorker("start", 2);
+      await api.localWorker("start");
       setWorkers(await api.workers());
       return " · ยังไม่มีเครื่องรับงาน เลยเปิด Worker เครื่องนี้ให้แล้ว";
     } catch (e) { return ` · ⚠ ยังไม่มีเครื่องรับงาน และเปิด Worker เครื่องนี้ไม่ได้: ${(e as Error).message}`; }
@@ -574,8 +576,18 @@ function Editor() {
   };
   const openRun = () => { if (canRun()) { if (TEAM) refreshTeamLink(); setRunOpen(true); } };
 
+  /** team web: the member's receiving machine is installed but off → open it (anvil-worker://), and look again soon */
+  const wakeIfOff = () => {
+    if (!TEAM || !teamLink?.worker || teamLink.worker.online) return false;
+    wakeMachine();
+    window.setTimeout(refreshTeamLink, 6000);
+    window.setTimeout(refreshTeamLink, 15000);
+    return true;
+  };
   const startRun = async (ports: PortInput[], settings: RunSettings) => {
     setRunBusy(true);
+    // the member's receiving machine is off: open it (right away, while the press still counts for the browser)
+    const waking = wakeIfOff();
     try {
       await persist();
       const v = await api.publish(name, flow);
@@ -589,7 +601,7 @@ function Editor() {
       seenDone.current = new Set();
       writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
       setIssuesOpen(false);
-      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
+      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
         : await workerForRun();
       const fromInbox = r.from_inbox ? ` · เอาของที่รออยู่ ${r.from_inbox.toLocaleString()} ชิ้น` : "";
       if (r.from_inbox) setInboxWaiting({});
@@ -761,9 +773,9 @@ function Editor() {
     catch (e) { say(`สร้าง Note ไม่ได้: ${(e as Error).message}`); }
   };
 
-  // ---------- the left tab: projects | parts | notes (phase 7 10F, 17) ----------
+  // ---------- the left tab: projects | parts (phase 7 10F; the Notes are the last part of "ชิ้นส่วน") ----------
   const [leftTab, setLeftTabState] = useState<SideTab>(() => {
-    try { const v = localStorage.getItem("anvil.left.tab"); return v === "parts" || v === "notes" ? v : "projects"; } catch { return "projects"; }
+    try { const v = localStorage.getItem("anvil.left.tab"); return v === "parts" || v === "notes" ? "parts" : "projects"; } catch { return "projects"; }
   });
   const setLeftTab = (t: SideTab) => { setLeftTabState(t); try { localStorage.setItem("anvil.left.tab", t); } catch { /* private window */ } };
   const [overview, setOverview] = useState<ProjectRow[] | null>(null);
@@ -795,6 +807,8 @@ function Editor() {
   // ---------- work sitting at the boxes over every run (phase 7 10E, owner 10 Nov 2026: "งานเรามันเป็นงานต่อเนื่อง") ----------
   const [stock, setStock] = useState<Record<string, StockBox>>({});
   const [stockOpen, setStockOpen] = useState<string | null>(null);
+  // the window shows what waits for the box ("👁 ดู" next to "▶ ทำต่อ"), not what sits at it
+  const [stockWaiting, setStockWaiting] = useState(false);
   const [stockSeq, setStockSeq] = useState(0);
   const stockFor = useRef("");
   // asked again whenever the watched run moves on (a box finished, a run stopped), else every 10 s
@@ -816,6 +830,7 @@ function Editor() {
     if (!canRun()) return;
     const label = nodes.find((n) => n.id === box)?.data.label ?? box;
     setRunBusy(true);
+    const waking = wakeIfOff();
     try {
       await persist();
       const v = await api.publish(name, flow);
@@ -823,7 +838,7 @@ function Editor() {
       seenDone.current = new Set();
       writeRunId(r.run_id); setRunId(r.run_id);
       setIssuesOpen(false);
-      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
+      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
         : await workerForRun();
       say(`▶ ${label} ทำของที่รออยู่ ${r.inputs.toLocaleString()} ชิ้น · ผลคาไว้ที่กล่องนี้${note}`);
       setStockSeq((x) => x + 1);
@@ -987,6 +1002,33 @@ function Editor() {
   const countInside = useCallback((gid: string) =>
     [...descendants(gid, nodes)].filter((id) => nodes.find((n) => n.id === id)?.type === "box").length, [nodes]);
 
+  // ---- into a group (owner 10 Nov 2026: a box dragged onto a group did not move or collapse with it)
+  const nameOf = (id: string) => nodes.find((n) => n.id === id)?.data.label ?? "";
+  const putInto = (ids: string[], gid: string) => {
+    if (viewOnly) return;
+    const r = moveIntoGroup(nodes, edges, ids, gid);
+    if ("error" in r) { say(r.error); return; }
+    replaceAll(r.nodes, r.edges);
+    window.setTimeout(() => updateInternals([gid, ...ids]), 0);
+    say(`ย้าย${r.moved > 1 ? ` ${r.moved} ชิ้น` : ` "${nameOf(ids[0])}"`} เข้ากรุ๊ป "${nameOf(gid)}" แล้ว · ยุบหรือลากกรุ๊ป ของข้างในไปด้วย`
+      + (edges.length !== r.edges.length ? " · ท่อที่ข้ามขอบต่อผ่านพอร์ตของกรุ๊ปให้แล้ว" : ""));
+  };
+  const lyingCount = useCallback((gid: string) => lyingOn(nodes, gid).length, [nodes]);
+  const adoptInto = (gid: string) => {
+    const ids = lyingOn(nodes, gid);
+    if (!ids.length) { say("ไม่มีกล่องหรือเกตที่วางทับกรุ๊ปนี้อยู่"); return; }
+    putInto(ids, gid);
+  };
+  /** a drag ended: what was dropped onto an open group goes into it */
+  const onNodeDragStop = (_e: unknown, _n: AnvilNode, dragged: AnvilNode[]) => {
+    if (viewOnly || !dragged.length) return;
+    const now = dragged.map((d) => nodes.find((n) => n.id === d.id)).filter((n): n is AnvilNode => !!n);
+    const target = now.length ? groupUnder(nodes, { ...now[0], position: dragged[0].position } as AnvilNode) : null;
+    if (!target) return;
+    const ids = now.filter((n) => (n.parentId ?? null) === (now[0].parentId ?? null)).map((n) => n.id);
+    putInto(ids, target);
+  };
+
   const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
     liveRef.current.touch(id); // editing together: this box is locked for this person from the first change
     // a box's work settings are its Agent's settings: change the Agent (every box holding it follows)
@@ -1134,6 +1176,18 @@ function Editor() {
       if (notes.length) say(notes.join(" · "));
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
+  /** 🗑 the factory open on the canvas was deleted: the canvas lets go of it (an empty, unnamed board; the
+   *  projects page stays up) */
+  const closeDeleted = (n: string) => {
+    keepRunOf(n, null);
+    if (projRef.current?.name !== n) return;
+    setProj(null); projRef.current = null; setSharedFlow(false); setLegacy(false); setOutside(null); setSavedAt(null);
+    setRunId(null);
+    const blank: Flow = { schema: "anvil-flow/1", name: "ไม่มีชื่อ", nodes: [], edges: [] };
+    setSnap(blank);
+    showFlow(blank, "ไม่มีชื่อ", false);
+    setDirty(false);
+  };
   const openLegacy = async (n: string) => {
     if (!leaveOk(n)) return;
     try {
@@ -1213,6 +1267,15 @@ function Editor() {
       say(TEAM ? `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว` : folder ? `เปลี่ยนชื่อโปรเจกต์และโฟลเดอร์เป็น "${r.name}" แล้ว` : `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
     } catch (e) { say(`เปลี่ยนชื่อไม่ได้: ${(e as Error).message}`); setNameDraft(proj.name); }
   };
+  /** ✎ renamed from the projects page: the canvas follows when it is the one open */
+  const followRename = (from: string, r: FolderStamp & { name: string; path: string }) => {
+    const run = runOf(from);
+    if (run) { keepRunOf(r.name, run); keepRunOf(from, null); }
+    if (projRef.current?.name !== from) return;
+    const p = { name: r.name, path: r.path, stamp: r.stamp, files: r.files };
+    setProj(p); projRef.current = p;
+    setName(r.name); setNameDraft(r.name); setRenaming(null);
+  };
   const commitName = () => {
     const v = nameDraft.trim();
     if (!proj) { if (v) setName(v); return; }
@@ -1266,8 +1329,9 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
-      stock, openStock: setStockOpen, runBox: canRunBox && !runActive && !runBusy ? runBox : undefined,
+    <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
+      stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
+      openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runActive && !runBusy ? runBox : undefined,
       notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen }}>
       <div className="app">
         <header className="toolbar">
@@ -1383,7 +1447,12 @@ function Editor() {
           {TEAM && (
             <div className="team-bar">{teamLinked
               ? <>👤 {teamLink?.name}
-                {teamLink?.worker ? (teamLink.worker.online ? " · เครื่องรับงาน ● ออนไลน์" : " · ⚠ เครื่องรับงานปิดอยู่ (เปิดจากไอคอน \"เปิดเครื่องรับงาน ANVIL\")")
+                {teamLink?.worker ? (teamLink.worker.online ? " · เครื่องรับงาน ● ออนไลน์ (ว่าง 10 นาทีปิดเอง กดรันแล้วเปิดเอง)" : <>
+                  {" · ⚠ เครื่องรับงานปิดอยู่ "}
+                  <button className="link small" onClick={() => { wakeIfOff(); say(WAKING_NOTE.slice(3)); }}
+                    title="เปิดเครื่องรับงานของคุณแบบไม่มีหน้าต่าง (กดรันก็เปิดให้เอง) · ถ้ากดแล้วไม่ขึ้น: ติดตั้งใหม่ครั้งเดียวที่หน้าแรก หรือเปิดจากไอคอนบนเดสก์ท็อป">
+                    ▶ เปิดเครื่องรับงาน</button>
+                </>)
                   : " · ⚠ ยังไม่ได้ติดตั้งเครื่องรับงาน (ไฟล์ ▾ → หน้าแรก)"}
                 {liveRun ? " · แก้ร่วมกัน บันทึกที่เครื่องหัวหน้าเอง" : ""}</>
               : <>ยังไม่ได้เข้าทีม · ไฟล์ ▾ → หน้าแรก</>}</div>
@@ -1418,7 +1487,7 @@ function Editor() {
             <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
               collapsed={false} onToggle={() => setPanels({ left: false })} tab={leftTab} onTab={setLeftTab}
               projects={<ProjectsTab rows={overview} error={overviewErr} current={proj?.name ?? null} onOpen={openFromTab}
-                onMore={() => setScreen({ k: "home" })} moreLabel={TEAM ? "หน้าแรกของทีม" : "+ โปรเจกต์ใหม่ / เปิดโฟลเดอร์…"} />}
+                onMore={() => setScreen({ k: "home" })} moreLabel={TEAM ? (teamCanRun ? "+ โรงงานใหม่ / หน้าแรกของทีม" : "หน้าแรกของทีม") : "+ โปรเจกต์ใหม่ / เปิดโฟลเดอร์…"} />}
               notes={<NotesTab notes={notes} error={notesErr} usesOf={noteUses} canEdit={canEditNotes}
                 onOpen={setNoteOpen} onCreate={createNote} onPoint={setNoteLit} />} />
           ) : (
@@ -1438,6 +1507,7 @@ function Editor() {
               onConnect={onConnect}
               onConnectEnd={onConnectEnd}
               onNodesDelete={onNodesDelete}
+              onNodeDragStop={onNodeDragStop}
               isValidConnection={isValidConnection}
               defaultEdgeOptions={{ markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } }}
               deleteKeyCode={viewOnly ? null : ["Delete", "Backspace"]}
@@ -1503,6 +1573,7 @@ function Editor() {
                 {viewOnly && (selectedNode || selectedEdge) && <div className="live-lock">สิทธิ์ของคุณดูได้อย่างเดียว</div>}
                 <fieldset className="live-fs" disabled={!!live.lockOf(selectedNode) || viewOnly}>
                 <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
+                  edgeIssues={selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined}
                   gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, openFactory }}
                   onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
                   onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
@@ -1542,7 +1613,7 @@ function Editor() {
             }}
             onClose={() => setNoteOpen(null)} />;
         })()}
-        {stockOpen && <StockDialog flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
+        {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}`} waiting={stockWaiting} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
           onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); runBox(b); } : undefined}
           onChanged={() => setStockSeq((x) => x + 1)} onClose={() => setStockOpen(null)} />}
@@ -1607,7 +1678,7 @@ function Editor() {
           <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say}
             onOpen={(n) => { setScreen(null); openProject(n); }} onOpenLegacy={(n) => { setScreen(null); openLegacy(n); }}
             onCreate={() => setScreen({ k: "create" })} onOpenFolder={(start) => setScreen({ k: "open", start })}
-            onClose={proj || legacy ? () => setScreen(null) : null} />
+            onClose={proj || legacy ? () => setScreen(null) : null} onDeleted={closeDeleted} onRenamed={followRename} />
         )}
         {screen?.k === "create" && (
           <CreateProject root={screen.root} copyFrom={screen.copyFrom} say={say}

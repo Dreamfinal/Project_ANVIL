@@ -1,0 +1,49 @@
+"""Stand-in for `claude -p` used by the tests: reads the prompt from stdin, writes one answer file into the first
+output port (in the job folder it is started in), and prints what Claude Code prints: with --output-format
+stream-json one event per line (system/init with the model, assistant events with the tools it uses, then the
+result with the tokens), else one JSON result. PROGRESS in the prompt: a few tool steps, slowly."""
+
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+args = sys.argv[1:]
+prompt = sys.stdin.buffer.read().decode("utf-8")
+work = Path.cwd()
+stream = "stream-json" in args
+model = args[args.index("--model") + 1] if "--model" in args else ""
+effort = args[args.index("--effort") + 1] if "--effort" in args else ""
+
+
+def say(ev):
+    sys.stdout.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+if stream:
+    say({"type": "system", "subtype": "init", "model": model or "claude-fake-default", "cwd": str(work)})
+if "LOGIN_GONE" in prompt:  # like Claude Code whose login ran out (Top's machine, 10 Nov 2026)
+    say({"type": "result", "subtype": "success", "is_error": True,
+         "result": "Failed to authenticate: OAuth session expired and could not be refreshed"})
+    sys.exit(1)
+if "PROGRESS" in prompt and stream:  # like the real one while it works: a search, a command, slowly
+    say({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "ข่าวน้ำท่วม"}}]}})
+    time.sleep(3)
+    say({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "dir in"}}]}})
+    time.sleep(9)
+    say({"type": "assistant", "message": {"content": [{"type": "text", "text": "เสร็จแล้ว"}]}})
+ports = json.loads((work / "ports.json").read_text(encoding="utf-8"))
+target = work / list(ports["outputs"].values())[0]
+target.mkdir(parents=True, exist_ok=True)
+# the AGENTS.md read receipt, as a well-behaved agent writes it (same as fake_codex)
+md = {int(m.group(1)): m.group(2) for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M)}
+heads = [re.sub(r"^#+\s*", "", t).strip() for _, t in sorted(md.items()) if re.match(r"^#{1,6}\s+\S", t)]
+if "_ยืนยันการอ่าน.json" in prompt:
+    asked = [int(n) for n in re.findall(r'"(\d+)": "<ข้อความของบรรทัด', prompt)]
+    (work / "_ยืนยันการอ่าน.json").write_text(json.dumps({"บรรทัด": {str(n): md[n] for n in asked}, "หัวข้อ": heads},
+                                                         ensure_ascii=False), encoding="utf-8")
+(target / "answer.md").write_text(f"ตอบจาก fake claude\nmodel={model}\neffort={effort}\nprompt-has-box={'ANVIL' in prompt}\n", encoding="utf-8",
+                                  newline="\n")
+say({"type": "result", "subtype": "success", "result": "done", "usage": {"input_tokens": 300, "output_tokens": 45}})

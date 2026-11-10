@@ -88,7 +88,8 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         <div className="box-empty" title="ยังไม่มี Agent ตอนรันจะส่งของผ่านไปเฉยๆ · ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้">⚠ ยังไม่มี Agent</div>
       )}
       <StockStrip id={id} />
-      {live && <SessionBars crew={live.crew[id]} colors={live.colors} names={live.names} avg={live.avg[id]} />}
+      {live && <SessionBars crew={live.crew[id]} colors={live.colors} names={live.names} avg={live.avg[id]}
+        ai={["agent", "agent-python", "llm-cli"].includes(data.executor.type)} />}
       {live && (
         <DonePeek runId={live.runId} box={id} done={counts?.DONE ?? 0}>
           <LiveBadge c={counts} />
@@ -149,7 +150,7 @@ function NoteStrip({ boxId, refs }: { boxId: string; refs: NonNullable<BoxNodeTy
 /** phase 7 10E: the work sitting at this box over every run (click to look at it or delete it), and "▶" when
  *  something waits for this box to work on (pieces the box before it finished, or a stopped run's work) */
 function StockStrip({ id }: { id: string }) {
-  const { stock, openStock, runBox } = useContext(EditorContext);
+  const { stock, openStock, openWaiting, runBox } = useContext(EditorContext);
   const st = stock?.[id];
   if (!st) return null;
   const sits = st.here + st.held;
@@ -161,11 +162,18 @@ function StockStrip({ id }: { id: string }) {
           title="ของที่คาอยู่ที่กล่องนี้ (รวมทุกรอบ) · กดเพื่อดูหรือลบ">
           📦 คา {sits.toLocaleString()}{st.held ? ` · ยังไม่ได้ทำ ${st.held.toLocaleString()}` : ""}</button>
       )}
+      {/* what waits can be looked at first (owner 10 Nov 2026: "อยากดูว่ามันเสียเพราะอะไร แต่กดดูไม่ได้เพราะ … มันจะรัน
+          โรงงานทันทีเลย"): 👁 opens it, ▶ runs it */}
+      {st.ready > 0 && (
+        <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openWaiting?.(id); }}
+          title="ดูของที่รอให้กล่องนี้ทำ (มาจากกล่องไหน ทางออกไหน อ่านไฟล์ได้) · ไม่รัน">
+          👁 รอทำ {st.ready.toLocaleString()} ชิ้น</button>
+      )}
       {st.ready > 0 && (runBox
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); runBox(id); }}
             title="กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้) · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
-            ▶ ทำต่อ {st.ready.toLocaleString()} ชิ้น</button>
-        : <span className="stock-wait" title="มีของรอให้กล่องนี้ทำ · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳ รอทำ {st.ready.toLocaleString()}</span>)}
+            ▶ ทำ</button>
+        : <span className="stock-wait" title="กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
     </div>
   );
 }

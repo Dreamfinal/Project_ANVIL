@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, projectNameProblem, projectsApi, type FactoryLink, type FsList, type ProjectCheck, type ProjectsList } from "../api";
+import { api, projectNameProblem, projectsApi, type DeleteInfo, type FactoryLink, type FolderStamp, type FsList, type ProjectCheck, type ProjectsList } from "../api";
 
 /** หน้าโปรเจกต์, สร้างโปรเจกต์ใหม่, เปิดโฟลเดอร์ (phase 4 "โปรเจกต์ = โฟลเดอร์", demo project-folder.html) */
 
@@ -13,11 +13,51 @@ const when = (iso: string | null | undefined) => {
 };
 const parentOf = (p: string) => p.replace(/[\\/][^\\/]+[\\/]?$/, "") || p;
 
-export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate, onOpenFolder, onClose, say }: {
+export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate, onOpenFolder, onClose, onDeleted, onRenamed, say }: {
   current: string | null; unsaved: string | null;
   onOpen: (name: string) => void; onOpenLegacy: (name: string) => void;
-  onCreate: () => void; onOpenFolder: (start?: string) => void; onClose: (() => void) | null; say: (m: string) => void;
+  onCreate: () => void; onOpenFolder: (start?: string) => void; onClose: (() => void) | null;
+  /** a factory was deleted (the canvas lets go of it when it was the one open) */
+  onDeleted: (name: string) => void;
+  /** a factory got a new name (the canvas follows when it is the one open) */
+  onRenamed: (from: string, r: FolderStamp & { name: string; path: string }) => void;
+  say: (m: string) => void;
 }) {
+  // ✎ เปลี่ยนชื่อ (owner 10 Nov 2026: "นอกจากลบ แล้ว อยากให้มีปุ่มเปลี่ยนชื่อโรงงานด้วย")
+  const [ren, setRen] = useState<{ from: string; to: string; folder: boolean; err: string; busy: boolean } | null>(null);
+  const doRename = async () => {
+    if (!ren) return;
+    const to = ren.to.trim();
+    const bad = projectNameProblem(to, (list?.projects ?? []).map((p) => p.name).filter((n) => n !== ren.from));
+    if (bad) { setRen({ ...ren, err: bad }); return; }
+    if (to === ren.from) { setRen(null); return; }
+    setRen({ ...ren, busy: true, err: "" });
+    try {
+      const r = await projectsApi.rename(ren.from, to, ren.folder);
+      setRen(null);
+      say(ren.folder ? `เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว · ชื่อโฟลเดอร์เปลี่ยนตาม` : `เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
+      onRenamed(ren.from, r);
+      await refresh();
+    } catch (e) { setRen((x) => (x ? { ...x, busy: false, err: (e as Error).message } : x)); }
+  };
+  // 🗑 ลบโรงงาน (owner 10 Nov 2026: "ฉันสามารถลบโรงงานได้ไหม" → "ทำเลย"): asked first, with what it takes away
+  const [del, setDel] = useState<{ name: string; info: DeleteInfo | null; err: string; busy: boolean } | null>(null);
+  const askDelete = async (name: string) => {
+    setDel({ name, info: null, err: "", busy: false });
+    try { const info = await projectsApi.deleteInfo(name); setDel((d) => (d?.name === name ? { ...d, info } : d)); }
+    catch (e) { setDel((d) => (d?.name === name ? { ...d, err: (e as Error).message } : d)); }
+  };
+  const doDelete = async () => {
+    if (!del) return;
+    setDel({ ...del, busy: true, err: "" });
+    try {
+      const r = await projectsApi.deleteProject(del.name);
+      setDel(null);
+      say(`ลบ "${r.deleted}" แล้ว${r.trash ? ` · โฟลเดอร์อยู่ใน${r.trash.includes("Recycle") ? r.trash : ` ${r.trash}`} กู้คืนได้จากที่นั่น` : ""}`);
+      onDeleted(r.deleted);
+      await refresh();
+    } catch (e) { setDel((d) => (d ? { ...d, busy: false, err: (e as Error).message } : d)); }
+  };
   const [list, setList] = useState<ProjectsList | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -79,6 +119,14 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
                 title={p.team ? "สมาชิกที่อนุมัติแล้วเปิดผังนี้จากเว็บทีมได้ · กดเพื่อปิด" : "ทีมยังมองไม่เห็นผังนี้ · กดเพื่อให้สมาชิกที่อนุมัติแล้วเปิดจากเว็บทีมได้"}>
                 {p.team ? "👥 ทีมเห็นอยู่" : "เปิดให้ทีม"}</button>
             )}
+            {!p.missing && (
+              <button className="proj-ren" onClick={(e) => { e.stopPropagation(); setRen({ from: p.name, to: p.name, folder: true, err: "", busy: false }); }}
+                title="เปลี่ยนชื่อโรงงานนี้" aria-label={`เปลี่ยนชื่อ ${p.name}`}>✎</button>
+            )}
+            {!p.missing && (
+              <button className="proj-del" onClick={(e) => { e.stopPropagation(); askDelete(p.name); }}
+                title="ลบโรงงานนี้ (ถามก่อน · โฟลเดอร์ไปอยู่ในถังขยะ กู้คืนได้)" aria-label={`ลบ ${p.name}`}>🗑</button>
+            )}
             {p.missing && <>
               <button onClick={(e) => { e.stopPropagation(); onOpenFolder(parentOf(p.path)); }}>หาใหม่…</button>
               <button onClick={(e) => { e.stopPropagation(); forget(p.name); }} title="ไม่ลบอะไรในเครื่อง แค่เอาออกจากรายการนี้">เอาออกจากรายการ</button>
@@ -114,6 +162,69 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
             </div>
           </div>
         )}
+      </div>
+      {del && <DeleteAsk del={del} onYes={doDelete} onNo={() => setDel(null)} />}
+      {ren && (
+        <div className="modal-back" onClick={(e) => { e.stopPropagation(); if (!ren.busy) setRen(null); }}>
+          <div className="modal del-ask" onClick={(e) => e.stopPropagation()}>
+            <h3>✎ เปลี่ยนชื่อโรงงาน "{ren.from}"</h3>
+            <div className="field">
+              <label>ชื่อใหม่</label>
+              <input autoFocus value={ren.to} maxLength={64} disabled={ren.busy}
+                onChange={(e) => setRen({ ...ren, to: e.target.value, err: "" })}
+                onFocus={(e) => e.target.select()}
+                onKeyDown={(e) => { if (e.key === "Enter") doRename(); if (e.key === "Escape") setRen(null); }} />
+            </div>
+            <label className="small"><input type="checkbox" checked={ren.folder} disabled={ren.busy}
+              onChange={(e) => setRen({ ...ren, folder: e.target.checked })} /> เปลี่ยนชื่อโฟลเดอร์ตามด้วย</label>
+            <div className="muted small" style={{ marginTop: 6 }}>
+              ประวัติการรัน ของที่คาตามกล่อง และ Note ไปกับชื่อใหม่ · ถ้าเปิดให้ทีมอยู่ ทีมยังเห็นต่อในชื่อใหม่ · คนที่เปิดอยู่จะถูกปิดหน้าผังนี้ แล้วเปิดใหม่ได้
+              · โรงงานอื่นที่ส่งของมาที่นี่ ต้องแก้ชื่อปลายทางที่เกตส่งเอง</div>
+            {ren.err && <div className="form-error">{ren.err}</div>}
+            <div className="row-btns">
+              <span className="grow" />
+              <button onClick={() => setRen(null)} disabled={ren.busy}>ยกเลิก</button>
+              <button className="primary" onClick={doRename} disabled={ren.busy || !ren.to.trim() || ren.to.trim() === ren.from}>
+                {ren.busy ? "กำลังเปลี่ยน…" : "เปลี่ยนชื่อ"}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** the question before deleting a factory: what goes with it, and that the folder can be put back */
+function DeleteAsk({ del, onYes, onNo }: {
+  del: { name: string; info: DeleteInfo | null; err: string; busy: boolean }; onYes: () => void; onNo: () => void;
+}) {
+  const i = del.info;
+  const blocked = !!i && (i.running > 0 || i.scheduled);
+  return (
+    <div className="modal-back" onClick={(e) => { e.stopPropagation(); if (!del.busy) onNo(); }}>
+      <div className="modal del-ask" onClick={(e) => e.stopPropagation()}>
+        <h3>🗑 ลบโรงงาน "{del.name}"?</h3>
+        {!i && !del.err && <div className="muted small">กำลังดูว่ามีอะไรอยู่ในโรงงานนี้…</div>}
+        {i && <>
+          {i.running > 0 && <div className="lv-error">⛔ กำลังรันอยู่ {i.running.toLocaleString()} งาน · หยุดหรือยกเลิกรอบก่อนจึงลบได้</div>}
+          {i.scheduled && <div className="lv-error">⛔ เปิดทำงานตามเวลาอยู่ · ปิดการทำงานตามเวลาก่อนจึงลบได้</div>}
+          <ul className="del-list">
+            <li>โฟลเดอร์ <code>{i.folder || "(หาไม่เจอ)"}</code> ย้ายไป<b>ถังขยะ</b> · ลบผิด กู้คืนจากถังขยะได้</li>
+            {i.pieces > 0 && <li>📦 งานที่คาอยู่ตามกล่อง <b>{i.pieces.toLocaleString()} ชิ้น</b> หายไปด้วย</li>}
+            {i.runs > 0 && <li>ประวัติการรัน {i.runs.toLocaleString()} รอบ หายจากหน้าจอ</li>}
+            {i.notes > 0 && <li>📝 Note {i.notes.toLocaleString()} ใบของโรงงานนี้หายไปด้วย</li>}
+            {i.waiting > 0 && <li>📥 ของที่โรงงานอื่นส่งมารออยู่ {i.waiting.toLocaleString()} ชิ้น ถูกทิ้ง</li>}
+            {i.team && <li>👥 ปิดจากทีม{i.people.length ? ` · ตอนนี้ ${i.people.join(", ")} เปิดอยู่ จะถูกปิดหน้าผังนี้` : ""}</li>}
+            {!i.team && i.people.length > 0 && <li>ตอนนี้ {i.people.join(", ")} เปิดอยู่ จะถูกปิดหน้าผังนี้</li>}
+            {i.senders.length > 0 && <li className="lv-warning">⚠ {i.senders.join(", ")} ส่งของมาที่นี่ · หลังลบ ท่อนั้นจะหาปลายทางไม่เจอ (แก้ที่โรงงานนั้นเอง)</li>}
+          </ul>
+        </>}
+        {del.err && <div className="form-error">{del.err}</div>}
+        <div className="row-btns">
+          <span className="grow" />
+          <button onClick={onNo} disabled={del.busy}>ไม่ลบ</button>
+          <button className="danger" onClick={onYes} disabled={!i || blocked || del.busy}>{del.busy ? "กำลังลบ…" : "ลบ ย้ายไปถังขยะ"}</button>
+        </div>
       </div>
     </div>
   );

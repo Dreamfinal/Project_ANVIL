@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import StartWorker, { ensureLocalWorker } from "../StartWorker";
+import { TEAM } from "../team/mode";
+import { wakeMachine } from "../team/member";
 import type { Control, Executor } from "../types";
 import ModelPick, { useModelPick } from "./ModelPick";
 
@@ -51,7 +53,8 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
   const start = async () => {
     setErr("");
     try {
-      await ensureLocalWorker(); // the Codex of this PC does it, no need to turn the worker on first
+      if (TEAM) wakeMachine(); // the member's receiving machine opens by itself (if it is off; a second one does not start)
+      else await ensureLocalWorker(); // the Codex of this PC does it, no need to turn the worker on first
       pick.remember();
       const r = await api.panelAnalyze({ label, executor, requires }, level, current.map((c) => ({ id: c.id, name: c.name, type: String(c.type) })),
         pick.model, pick.effort);
@@ -103,7 +106,8 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
           <>
             <p className="small">AI อ่าน AGENTS.md ต้นฉบับ แล้วหาสิ่งที่คุณอาจอยากปรับ มาทำเป็นปุ่ม พร้อมคำอธิบายเปิด/ปิด และตัวอย่างผลงานของแต่ละค่า ·
               ไฟล์ยาวจะแบ่งเป็นช่วงตามหัวข้อ ส่งไปหลายงานพร้อมกัน แล้ว<b>ตรวจทานทั้งแผงอีก 1 งาน</b> (รวมปุ่มซ้ำ จัดหมวด เอาปุ่มที่ไม่ควรมีออก) ·
-              ใช้โควตา AI ช่วงละ 1 งาน + ตรวจทาน 1 งาน · รายการที่ผิดรูปแบบ ระบบให้ทำใหม่เอง</p>
+              ใช้โควตา AI ช่วงละ 1 งาน + ตรวจทาน 1 งาน · รายการที่ผิดรูปแบบ ระบบให้ทำใหม่เอง
+              {TEAM && <> · <b>ทำบนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ</b></>}</p>
             <div className="field">
               <label>ความละเอียด</label>
               <div className="seg">
@@ -146,7 +150,9 @@ export default function AnalyzeDialog({ label, executor, requires, current, onAp
               <div className="worker-note warn">ตรวจทานทั้งแผงไม่สำเร็จ ({res.review.error}) · ผลนี้ยังไม่ได้ตรวจทาน อาจมีปุ่มซ้ำหรือชื่อที่อ่านยาก</div>
             )}
             {parts.some((p) => p.status === "READY") && (
-              <div className="worker-note warn">มีช่วงที่ยังรอคิว <StartWorker /></div>
+              <div className="worker-note warn">มีช่วงที่ยังรอคิว {TEAM
+                ? <span className="small">· งานนี้ทำบนเครื่องรับงานของคุณเท่านั้น ถ้าปิดอยู่ เปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL"</span>
+                : <StartWorker />}</div>
             )}
             {plan && (
               <div className="field">

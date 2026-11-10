@@ -175,5 +175,21 @@ export function useTeamLink(on: boolean): [TeamLink, () => void] {
 export const myState = (m: Membership) => withBoss(m, (s) => call<MemberState>(s, "GET", "/api/members/me", undefined, m.key));
 export const teamFlows = (m: Membership) =>
   withBoss(m, (s) => call<{ flows: TeamFlow[]; role: string; name: string }>(s, "GET", "/api/team/flows", undefined, m.key));
+/** Open this person's receiving machine (owner 10 Nov 2026: "แค่กดรันมันก็ควรจะเปิดให้โดยอัติโนมัติ พอเลิกรันก็ปิดไป"):
+ *  the installer registers "anvil-worker://" for this Windows user; it starts the machine without a window, and it
+ *  closes itself after 10 minutes without work. The browser asks the first time ("เปิด ANVIL เครื่องรับงาน?").
+ *  Nothing happens on a machine installed before (it needs "ติดตั้งใหม่" once) or on a Mac. */
+export function wakeMachine(): void {
+  try {
+    const a = document.createElement("a");
+    a.href = "anvil-worker://start";
+    a.rel = "noopener";
+    a.click();
+  } catch { /* the browser said no: the icon on the desktop still works */ }
+}
+
+/** + โรงงานใหม่ (members who may edit and run): empty, or a copy of a flow opened to the team; opened to the team at once */
+export const createTeamFlow = (m: Membership, name: string, copyFrom?: string) =>
+  withBoss(m, (s) => call<{ name: string; by: string }>(s, "POST", "/api/team/flows", { name, copy_from: copyFrom || undefined }, m.key));
 export const teamFlow = (m: Membership, name: string) =>
   withBoss(m, (s) => call<TeamPackage>(s, "GET", `/api/team/flows/${encodeURIComponent(name)}`, undefined, m.key));

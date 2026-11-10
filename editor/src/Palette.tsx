@@ -17,7 +17,7 @@ type Props = {
   onTab: (t: SideTab) => void;
   /** the project list, shown on the "โปรเจกต์" tab */
   projects: React.ReactNode;
-  /** 📝 the factory's Notes (phase 7 item 17), shown on the "Note" tab */
+  /** 📝 the factory's Notes (phase 7 item 17), the last section of the "ชิ้นส่วน" tab */
   notes: React.ReactNode;
 };
 
@@ -43,7 +43,7 @@ function GroupIcon() {
 }
 
 /** The parts shelf on the left: drag a part onto the canvas (or into a group), or click to add it. */
-export type SideTab = "projects" | "parts" | "notes";
+export type SideTab = "projects" | "parts";
 
 export default function Palette({ onDrop, onClick, overCanvas, collapsed, onToggle, tab, onTab, projects, notes }: Props) {
   type Drag = { kind: string; label: string; x: number; y: number; moved: boolean; over: boolean };
@@ -98,7 +98,6 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
           <span className="side-tabs" role="tablist">
             <button role="tab" aria-selected={tab === "projects"} className={tab === "projects" ? "on" : ""} onClick={() => onTab("projects")}>โปรเจกต์</button>
             <button role="tab" aria-selected={tab === "parts"} className={tab === "parts" ? "on" : ""} onClick={() => onTab("parts")}>ชิ้นส่วน</button>
-            <button role="tab" aria-selected={tab === "notes"} className={tab === "notes" ? "on" : ""} onClick={() => onTab("notes")}>📝 Note</button>
           </span>
         )}
         <button className="icon-btn panel-toggle" onClick={onToggle}
@@ -106,7 +105,7 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
           {collapsed ? "»" : "«"}
         </button>
       </div>
-      {!collapsed && tab === "projects" ? projects : !collapsed && tab === "notes" ? notes : <>
+      {!collapsed && tab === "projects" ? projects : <>
       {!collapsed && <div className="muted small palette-tip">ลากไปวางบนผัง หรือลากลงในกรุ๊ป</div>}
       {item(PARTS[0].kind, PARTS[0].name, PARTS[0].hint, <BoxIcon />)}
       {item(PARTS[1].kind, PARTS[1].name, PARTS[1].hint, <GroupIcon />)}
@@ -117,6 +116,8 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
       {[...FACTORY_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เร็วๆ นี้</div>}
       {COMING_SOON.map((c) => item(c.kind, c.name, c.hint, <GateSymbol kind={c.kind} size={26} />, true, true))}
+      {/* 📝 the Notes come right after "เร็วๆ นี้" in the same list (owner 10 Nov 2026: "ไม่ควรแยกออกมา มันจะเยอะไป") */}
+      {!collapsed && <><div className="palette-title">📝 Note</div>{notes}</>}
       </>}
       {drag?.moved && (
         <div className={`drag-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>

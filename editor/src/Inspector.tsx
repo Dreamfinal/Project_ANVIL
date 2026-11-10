@@ -94,6 +94,8 @@ type Props = {
   nodes: AnvilNode[];
   node: AnvilNode | null;
   edge: AnvilEdge | null;
+  /** what the flow check says about the selected pipe (why it is red) */
+  edgeIssues?: { level: string; code: string; message: string }[];
   gateActions: GateActions;
   onNodeData: (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => void;
   onRemovePort: (id: string, portId: string) => void;
@@ -420,7 +422,7 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
       ) : (
         <>
           <div className="muted small">ยังไม่มีแผง · แผงให้ปรับพฤติกรรมของ Agent ด้วยปุ่ม (ปิด/เปิด น้อย/มาก สุ่ม ฯลฯ) โดยไม่ต้องแก้ AGENTS.md เอง
-            {TEAM ? " · สร้างแผงเปล่าแล้วเพิ่มปุ่มเอง" : " · สร้างแผงแล้วกด 🤖 ให้ AI วิเคราะห์ ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้"}</div>
+            {" · สร้างแผงแล้วกด 🤖 ให้ AI วิเคราะห์ ให้ AI อ่าน AGENTS.md แล้วสร้างปุ่มให้"}{TEAM ? " (ทำบนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ)" : ""}</div>
           <div className="row-btns">
             <button onClick={() => create(emptyPanel())} disabled={!!busy}>สร้างแผงเปล่า</button>
             <label className="link-btn">นำเข้าไฟล์แผง (.json)<input type="file" accept=".json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
@@ -772,12 +774,21 @@ export default function Inspector(p: Props) {
         <h3>ท่อ</h3>
         <div className="kv"><span>จาก</span><b>{describeEnd(p.nodes, e.source, e.sourceHandle)}</b></div>
         <div className="kv"><span>ไป</span><b>{describeEnd(p.nodes, e.target, e.targetHandle)}</b></div>
-        <div className="field">
-          <label>เพดานรอบ (สำหรับท่อวนกลับ)</label>
+        {/* why the pipe is red (owner 10 Nov 2026: a pipe into a group's exit that led nowhere looked like "forced to loop back") */}
+        {(p.edgeIssues ?? []).filter((i) => i.level !== "info").map((i, k) => (
+          <div key={k} className={i.level === "error" ? "form-error small" : "warn-note small"}>
+            ⚠ <b>ท่อนี้เป็นสีแดงเพราะ:</b> {i.message}
+            {i.code === "DEAD_END" && <div>วิธีแก้: ที่ขอบขวาด้านนอกของกรุ๊ป ลากจากจุดของพอร์ตนั้นไปต่อกับกล่องหรือเกตถัดไป
+              (หรือถ้าตั้งใจให้ของจบตรงนั้น ไม่ต้องทำอะไร)</div>}
+          </div>
+        ))}
+        <details className="field edge-more" open={!!e.data?.maxHops}>
+          <summary className="small">ท่อวนกลับ (ใช้เฉพาะท่อที่ส่งย้อนไปกล่องก่อนหน้า · ท่อปกติไม่ต้องตั้ง)</summary>
+          <label>เพดานรอบ</label>
           <input type="number" min={1} placeholder="ไม่จำกัด" value={e.data?.maxHops ?? ""}
             onChange={(ev) => p.onEdgeData(e.id, ev.target.value === "" ? null : Math.max(1, parseInt(ev.target.value, 10) || 1))} />
-          <div className="muted small">ของเรื่องเดียวกันวิ่งผ่านท่อนี้ได้ไม่เกินกี่รอบ</div>
-        </div>
+          <div className="muted small">ของเรื่องเดียวกันวิ่งผ่านท่อนี้ได้ไม่เกินกี่รอบ (กันวนไม่รู้จบ) · ท่อวนกลับจะเป็นเส้นประสีส้ม</div>
+        </details>
         <button className="danger" onClick={() => p.onDeleteEdge(e.id)}>ลบท่อ</button>
       </div>
     );

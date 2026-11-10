@@ -291,15 +291,20 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     }
     if (is("POST", "runs")) {
       const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown;
-        range?: unknown; stock?: string; take?: string; factories?: string[] };
+        range?: unknown; stock?: string; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string } };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
       const r = await pass<{ run_id: string }>("POST", "/api/team/runs",
         { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range, stock: q.stock,
-          take: q.take, factories: q.factories });
+          take: q.take, factories: q.factories, ai: q.ai });
       return r;
     }
     // ---- the left tab's project list (phase 7 10F): the flows opened to the team
     if (is("GET", "projects", "overview")) return pass("GET", "/api/team/overview");
+    // ---- the AI models Codex offers (the run dialog's "AI ที่ใช้รอบนี้", the panel's "ให้ AI วิเคราะห์")
+    if (is("GET", "ai-models")) return pass("GET", "/api/team/ai-models");
+    // ---- 🤖 ให้ AI วิเคราะห์ (owner 10 Nov 2026): on the member's own machine, with their Codex quota
+    if (is("POST", "panels", "analyze")) return pass("POST", "/api/team/panels/analyze", await body());
+    if (is("GET", "panels", "analyze", null)) return pass("GET", `/api/team/panels/analyze/${encodeURIComponent(c)}`);
     // ---- 📝 Notes (phase 7 item 17): kept on the owner's machine, the same for everyone
     if (a === "flows" && c === "notes" && seg.length >= 3 && seg.length <= 5) {
       const rest = seg.slice(3).map(encodeURIComponent).join("/");
@@ -309,7 +314,8 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     // ---- the work sitting at the boxes (phase 7 10E): the same for everyone, kept on the owner's machine
     if (method === "GET" && a === "flows" && c === "stock" && (seg.length === 3 || seg.length === 4)) {
       stockFlows.add(b);
-      return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}` : ""}`);
+      const query = path.includes("?") ? path.slice(path.indexOf("?")) : ""; // ?waiting=1: what waits for the box
+      return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}${query}` : ""}`);
     }
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {

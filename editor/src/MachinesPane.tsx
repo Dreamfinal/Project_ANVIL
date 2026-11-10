@@ -29,8 +29,7 @@ const ago = (iso: string | null) => {
  *  with its load and what it works on. */
 export default function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say, onWatchRun }: Props) {
   const [token, setToken] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
-  const [backups, setBackups] = useState<Backups | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);  const [backups, setBackups] = useState<Backups | null>(null);
   const [backingUp, setBackingUp] = useState(false);
   useEffect(() => {
     if (server !== "online") return;
@@ -296,8 +295,7 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
             </div>
             {w.online && <>
               <div className="m-load"><span className="mbar"><div style={{ width: `${Math.min(100, (w.busy / Math.max(1, w.slots)) * 100)}%` }} /></span>
-                <span>{w.busy}/{w.slots} ช่อง</span></div>
-              <div className="m-doing">{d ? `ทำอยู่: ${d}` : w.paused ? "ไม่หยิบงานใหม่" : "ว่าง"}</div>
+                <span>{w.busy}/{w.slots} ช่อง</span></div>              <div className="m-doing">{d ? `ทำอยู่: ${d}` : w.paused ? "ไม่หยิบงานใหม่" : "ว่าง"}</div>
             </>}
             <div className="m-acts">
               {isLocal && (workers?.local.running

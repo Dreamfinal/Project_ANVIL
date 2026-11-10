@@ -36,6 +36,7 @@ export default function ProjectsTab({ rows, error, current, onOpen, onMore, more
               </span>
             )}
             {p.sends.length > 0 && <span className="proj-row-sends" title="ส่งของไปโปรเจกต์นี้">→ {p.sends.join(", ")}</span>}
+            {p.made_by && <span className="proj-row-sends" title="สมาชิกทีมสร้างโรงงานนี้จากเว็บทีม">สร้างโดย {p.made_by}</span>}
           </button>
         );
       })}

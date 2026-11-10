@@ -226,12 +226,24 @@ def codex_tokens(log_text: str) -> int | None:
 
 
 def claude_tokens(log_text: str) -> int | None:
-    """Claude with --output-format json prints one JSON object with usage (not tested with a real Claude yet)."""
-    try:
-        start = log_text.index("{")
-        u = json.loads(log_text[start:]).get("usage") or {}
-    except (ValueError, AttributeError):
-        return None
+    """The tokens Claude used: from its result event (stream-json: the last line of type "result"; json: the one
+    object it printed)."""
+    u = None
+    for line in reversed(log_text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and '"result"' in line:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if ev.get("type") == "result" or "usage" in ev:
+                u = ev.get("usage") or {}
+                break
+    if u is None:
+        try:
+            u = json.loads(log_text[log_text.index("{"):]).get("usage") or {}
+        except (ValueError, AttributeError):
+            return None
     keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
     n = [u.get(k) for k in keys if isinstance(u.get(k), int)]
     return sum(n) if n else None
@@ -529,6 +541,10 @@ def port_dir(name: str, pid: str, used: set[str]) -> str:
     return d
 
 
+SLOTS_MAX = 32  # jobs at once, whatever the work waiting asks for
+WANT = {"slots": 0}  # how many jobs at once the Server last asked for (claim / heartbeat answers)
+
+
 class LogWatch:
     """Reads log.txt of a job while the AI tool writes it (owner 10 Nov 2026: "มันรันจริงป่าวเนี่ย … รันด้วยโมเดลอะไร
     effort อะไร"): Codex prints the model and the reasoning effort at the top ("model: …", "reasoning effort: …"),
@@ -562,6 +578,9 @@ class LogWatch:
     def _line(self, s: str) -> None:
         if not s:
             return
+        if s.startswith("{") and '"type"' in s:  # Claude Code --output-format stream-json: one event per line
+            self._claude(s)
+            return
         if self.want_cmd:  # the line after "exec" is the command
             self.want_cmd = False
             self.last = "รันคำสั่ง: " + s[:120]
@@ -584,6 +603,35 @@ class LogWatch:
         elif s == "tokens used":
             self.last = "ส่งงาน"
 
+    def _claude(self, s: str) -> None:
+        """Claude Code's live events (owner 10 Nov 2026: "ไม่มี%คืบหน้าเลย … จะได้รู้ว่ามันรันอยู่จริงๆหรือมันค้าง"):
+        system/init names the model; each tool it uses is a step; text = writing; result = done."""
+        try:
+            ev = json.loads(s)
+        except ValueError:
+            return
+        kind = ev.get("type")
+        if kind == "system" and ev.get("model"):
+            self.model = str(ev["model"])[:60]
+        elif kind == "assistant":
+            for c in ((ev.get("message") or {}).get("content") or []):
+                if not isinstance(c, dict):
+                    continue
+                if c.get("type") == "tool_use":
+                    self.steps += 1
+                    inp = c.get("input") or {}
+                    what = inp.get("command") or inp.get("file_path") or inp.get("query") or inp.get("url") or inp.get("pattern") or ""
+                    name = str(c.get("name") or "เครื่องมือ")
+                    word = {"Bash": "รันคำสั่ง", "Read": "อ่านไฟล์", "Write": "เขียนไฟล์", "Edit": "แก้ไฟล์", "WebSearch": "ค้นเว็บ",
+                            "WebFetch": "อ่านหน้าเว็บ", "Glob": "หาไฟล์", "Grep": "ค้นในไฟล์"}.get(name, name)
+                    self.last = f"{word}: {str(what)[:120]}" if what else word
+                elif c.get("type") == "thinking":
+                    self.last = "กำลังคิด"
+                elif c.get("type") == "text":
+                    self.last = "เขียนคำตอบ"
+        elif kind == "result":
+            self.last = "ส่งงาน"
+
 
 class Job:
     def __init__(self, client: Client, job: dict[str, Any], workdir: Path, log):
@@ -602,7 +650,9 @@ class Job:
             if self.watch is not None:
                 body["progress"] = self.watch.look()
             try:
-                self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", body)
+                hb = self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", body)
+                if isinstance(hb, dict) and isinstance(hb.get("slots"), int):
+                    WANT["slots"] = hb["slots"]  # a busy machine hears about more work waiting for it here
             except ApiError as e:
                 if e.code in ("LEASE_LOST", "WORKER_REVOKED"):  # stopped / taken back: kill the work now
                     self.lost.set()
@@ -1061,10 +1111,14 @@ class Job:
         self.tokens = None  # unknown until the AI tool says
         self.watch = LogWatch(self.dir / "log.txt", ex)  # what the canvas shows while it works
         if provider == "claude":
-            # json: the answer plus the tokens used (golden triangle)
-            cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "json"]
+            # stream-json: one event per line while it works (the canvas shows its steps, LogWatch), the last line
+            # the result with the tokens used (golden triangle); in --print mode it needs --verbose
+            cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "stream-json", "--verbose"]
             if ex.get("model"):
                 cmd += ["--model", ex["model"]]
+            # thinking depth (Claude Code 2.1: --effort low|medium|high|xhigh|max; it has no "ultra")
+            if ex.get("effort") in CLAUDE_EFFORTS:
+                cmd += ["--effort", ex["effort"]]
             allowed = (["Bash(python:*)"] if tools else []) + (["WebSearch", "WebFetch"] if internet else [])
             if allowed:
                 cmd += ["--allowedTools", *allowed]
@@ -1176,21 +1230,30 @@ class Job:
         return outputs
 
 
+CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")  # claude --effort (Claude Code 2.1.321, 10 Nov 2026)
+
+
 def find_cli(provider: str) -> str | None:
-    """Locate the Codex / Claude command line: ANVIL_CODEX / ANVIL_CLAUDE, then PATH, then (Codex only)
-    the copy the Codex desktop app installs. The Claude copy inside the Claude desktop app is internal to
-    that app, so Claude must be installed on PATH or pointed to with ANVIL_CLAUDE."""
+    """Locate the Codex / Claude command line: ANVIL_CODEX / ANVIL_CLAUDE, then PATH, then the copy the desktop
+    app keeps (Codex: LOCALAPPDATA\\OpenAI\\Codex\\bin; Claude: the Claude Code the Claude app keeps in
+    LOCALAPPDATA\\Claude-Data\\…\\claude-code\\<version>\\…\\claude.exe, owner 10 Nov 2026: "เครื่องนาย ก็มี claude")."""
     env = os.environ.get(f"ANVIL_{provider.upper()}")
     if env and Path(env).exists():
         return env
     found = shutil.which(provider)
     if found:
         return found
+    local = Path(os.environ.get("LOCALAPPDATA", ""))
     if provider == "codex":
-        base = Path(os.environ.get("LOCALAPPDATA", "")) / "OpenAI" / "Codex" / "bin"
+        base = local / "OpenAI" / "Codex" / "bin"
         cands = list(base.rglob("codex.exe")) if base.exists() else []
-        if cands:
-            return str(max(cands, key=lambda p: p.stat().st_mtime))
+    elif provider == "claude":
+        base = local / "Claude-Data"
+        cands = [p for p in base.glob("*/claude-code/*/*/claude.exe")] if base.exists() else []
+    else:
+        cands = []
+    if cands:
+        return str(max(cands, key=lambda p: p.stat().st_mtime))
     return None
 
 
@@ -1358,6 +1421,7 @@ def main(argv: list[str] | None = None) -> None:
     idle_since = time.time()
     backoff = 0.2
     last_parent_check = 0.0
+    shown_slots = a.slots
     while not stop.is_set():
         if a.parent_pid and time.time() - last_parent_check > 2:
             last_parent_check = time.time()
@@ -1365,7 +1429,13 @@ def main(argv: list[str] | None = None) -> None:
                 log("Server ที่เปิด Worker นี้ปิดไปแล้ว หยุดทำงาน")
                 break
         running = [t for t in running if t.is_alive()]
-        if len(running) >= a.slots:
+        # the number of jobs at once follows the work waiting for this machine (owner 10 Nov 2026: "ถ้าเลือกจะรัน 10
+        # session มันก็ต้องรันพร้อมกันได้ 10 session"): the Server says how many with each claim and heartbeat
+        slots = max(a.slots, min(SLOTS_MAX, WANT["slots"]))
+        if slots != shown_slots:
+            log(f"  ทำพร้อมกันได้ {slots} งาน" + (f" (ตามงานที่รอ เครื่องตั้งไว้ {a.slots})" if slots > a.slots else ""))
+            shown_slots = slots
+        if len(running) >= slots:
             time.sleep(0.05)
             continue
         if time.time() - packages_at > PACKAGES_EVERY:
@@ -1378,7 +1448,10 @@ def main(argv: list[str] | None = None) -> None:
             body: dict[str, Any] = {"tags": tags}
             if packages != packages_sent:
                 body["py"] = packages
-            job = c.json("POST", "/api/worker/claim", body)["job"]
+            got = c.json("POST", "/api/worker/claim", body)
+            if isinstance(got.get("slots"), int):
+                WANT["slots"] = got["slots"]
+            job = got["job"]
             packages_sent = packages
             down_since = None
         except ApiError as e:

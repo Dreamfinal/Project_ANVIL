@@ -28,6 +28,7 @@ STATUSES = ("pending", "approved", "rejected", "suspended")
 ROLES = {"edit": "แก้และรันได้", "view": "ดูอย่างเดียว"}
 PENDING_HOURS = 24  # a request nobody answered goes away after this
 TICKET_DAYS = 7  # a worker ticket not used by then no longer works
+TICKETS_KEPT = 3  # the last installers downloaded that still work (until one of them is used)
 MAX_PENDING = 20  # requests waiting at once (the request page is open to anyone who has the address)
 ONLINE_SECONDS = 60  # the member's web page asks every ~20 s
 
@@ -101,7 +102,10 @@ def worker_ticket(db: Database, ticket: str | None) -> dict[str, Any]:
     """A worker joining with a member's ticket (instead of the join code): the member it belongs to."""
     if not ticket or not ticket.startswith("mt_"):
         raise MemberError(403, "TICKET_BAD", "ตั๋วเครื่องรับงานไม่ถูกต้อง")
-    m = db.members.find_one({"ticket_hash": q.sha(ticket)})
+    h = q.sha(ticket)
+    # the newest ticket, or one of the last few installers downloaded and not used yet (10 Nov 2026: Big pressed
+    # "⬇ ติดตั้ง" twice and opened the first file, whose ticket the second press had cancelled)
+    m = db.members.find_one({"$or": [{"ticket_hash": h}, {"ticket_hashes": h}]})
     if not m:
         raise MemberError(403, "TICKET_BAD", "ตั๋วเครื่องรับงานไม่ถูกต้อง หรือใช้ไปแล้ว")
     if m["status"] not in ("pending", "approved"):
@@ -112,8 +116,9 @@ def worker_ticket(db: Database, ticket: str | None) -> dict[str, Any]:
 
 
 def new_ticket(db: Database, key: str | None) -> tuple[dict[str, Any], str]:
-    """A fresh one-time worker ticket for the member's installer (phase 7 item 4). The ticket from before stops
-    working; a machine joining with the new one takes the place of the member's old machine."""
+    """A fresh one-time worker ticket for the member's installer (phase 7 item 4). The last few installers
+    downloaded keep working until one of them is used (then none does); a machine joining takes the place of the
+    member's old machine."""
     m = by_key(db, key)
     if not m:
         raise MemberError(401, "MEMBER_UNKNOWN", "คำขอนี้ไม่มีแล้ว ขอสิทธิ์ใหม่ได้")
@@ -122,15 +127,17 @@ def new_ticket(db: Database, key: str | None) -> tuple[dict[str, Any], str]:
                           "หัวหน้าระงับสิทธิ์ของคุณแล้ว" if m["status"] == "suspended" else "หัวหน้าไม่รับคำขอนี้")
     ticket = "mt_" + secrets.token_urlsafe(24)
     db.members.update_one({"_id": m["_id"]}, {"$set": {"ticket_hash": q.sha(ticket),
-                                                       "ticket_until": q.now() + timedelta(days=TICKET_DAYS)}})
+                                                       "ticket_until": q.now() + timedelta(days=TICKET_DAYS)},
+                                              "$push": {"ticket_hashes": {"$each": [q.sha(ticket)], "$slice": -TICKETS_KEPT}}})
     return m, ticket
 
 
 def join_worker(db: Database, ticket: str | None, name: str, tags: list[str], slots: int) -> dict[str, Any]:
     """Register the member's machine. It waits with the member; when the member is approved already, it is in."""
     m = worker_ticket(db, ticket)
-    r = db.members.find_one_and_update({"_id": m["_id"], "ticket_hash": m["ticket_hash"]},
-                                       {"$set": {"ticket_hash": None}})  # one machine per ticket
+    h = q.sha(ticket or "")
+    r = db.members.find_one_and_update({"_id": m["_id"], "$or": [{"ticket_hash": h}, {"ticket_hashes": h}]},
+                                       {"$set": {"ticket_hash": None, "ticket_hashes": []}})  # one machine: every ticket is used up
     if not r:
         raise MemberError(403, "TICKET_BAD", "ตั๋วนี้ใช้ไปแล้ว")
     out = q.register_worker(db, f"{name} ({m['name']})"[:80], tags, slots, approved=m["status"] == "approved")
@@ -171,7 +178,7 @@ def reject(db: Database, mid: str) -> dict[str, Any]:
         raise MemberError(409, "MEMBER_APPROVED", "สมาชิกนี้อนุมัติไปแล้ว ใช้ระงับสิทธิ์แทน")
     if m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"]}, {"_id": 1}):
         q.revoke_worker(db, m["worker_id"])  # the machine is told and stops
-    db.members.update_one({"_id": mid}, {"$set": {"status": "rejected", "ticket_hash": None, "rejected_at": q.now()}})
+    db.members.update_one({"_id": mid}, {"$set": {"status": "rejected", "ticket_hash": None, "ticket_hashes": [], "rejected_at": q.now()}})
     return {"member_id": mid, "status": "rejected"}
 
 
