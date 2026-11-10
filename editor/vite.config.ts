@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
   const outDir = team ? "dist-team" : "dist";
   return {
     plugins: [react(), ...(team ? [copyPyodide(outDir)] : [])],
+    // team-public/privacy.html: the privacy page Google asks for before the Server's Sheet login can be "in production"
+    publicDir: team ? "team-public" : false,
     build: { outDir, emptyOutDir: true },
     optimizeDeps: { exclude: ["pyodide"] },
     server: {

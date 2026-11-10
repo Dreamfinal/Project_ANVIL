@@ -41,6 +41,12 @@
       "port": 8791
     },
     {
+      "name": "anvil-team-built",
+      "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8798", "--bind", "127.0.0.1", "--directory", "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\dist-team"],
+      "port": 8798
+    },
+    {
       "name": "anvil-demo",
       "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
       "runtimeArgs": ["-m", "http.server", "8799", "--bind", "127.0.0.1", "--directory", "C:\\Users\\win11\\Desktop\\ANVIL\\docs\\demo"],

@@ -43,7 +43,8 @@ cd editor && npm run build:team
 
 ### 1.5 อัปเดตเว็บทีม (หลังผมแก้โค้ด)
 
-Workers & Pages → โปรเจกต์ `anvil-team` → **Create new deployment** → ลากโฟลเดอร์ `editor\dist-team` ใหม่มาวาง
+Workers & Pages → `mute-recipe-fe57` → แท็บ Deployments → **New deployment** → กด "folder" เลือกโฟลเดอร์ `editor\dist-team` (หรือลากมาวาง) → **Deploy**
+(เว็บทีมจริงเป็น Worker ชื่อ `mute-recipe-fe57` ไม่ใช่ Pages ตามข้อ 1.3 · ถ้าจอแคบจะไม่เห็นปุ่ม New deployment ให้ขยายหน้าต่าง)
 ลิงก์เดิม ทีมกดโหลดหน้าใหม่ก็ได้ของใหม่ งานที่ทีมทำค้างในเบราว์เซอร์ไม่หาย
 
 ### ความปลอดภัย
