@@ -13,6 +13,21 @@ from collections import defaultdict
 from typing import Any
 
 SCHEMA = "anvil-flow/1"
+
+
+NOTE_MODES = ("r", "rw")
+
+
+def clean_box_notes(raw: Any) -> list[dict[str, str]]:
+    """📝 Notes stuck on a box (phase 7 item 17) as the flow has them: [{id, mode}], mode "r" = read, "rw" = the
+    Agent may change it; each note once. Plain Python on purpose: this file also runs in the team web."""
+    out: list[dict[str, str]] = []
+    for x in raw if isinstance(raw, list) else []:
+        if isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"] and x["id"] not in {o["id"] for o in out}:
+            out.append({"id": x["id"][:64], "mode": x.get("mode") if x.get("mode") in NOTE_MODES else "r"})
+    return out[:20]
+
+
 # what a box can have attached (phase 3): agent = AGENTS.md, python = uploaded .py scripts,
 # agent-python = both (the agent runs the scripts itself). "none" = nothing attached yet, the box
 # just passes pieces through. passthrough / script / llm-cli are the older kinds: hidden from the
@@ -163,6 +178,8 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "trigger": trigger,
             "concurrency": conc,
             "requires": requires,
+            # 📝 Notes stuck on the box (phase 7 item 17): read before every job, "rw" = the Agent may change it
+            "notes": clean_box_notes(raw.get("notes")),
             # sha256 of every file attached to the box (AGENTS.md, scripts): the version this run uses
             "files": files,
         }
@@ -185,13 +202,17 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 issues.add("error", "GATE_INPUTS", f"เกต {label} ต้องมีขาเข้าอย่างน้อย 2 ขา", node=nid)
         elif sorted(ins) != sorted(need_in):
             issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาเข้า {', '.join(need_in) or '(ไม่มี)'}", node=nid)
-        if sorted(outs) != sorted(need_out):
-            issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาออก {', '.join(need_out)}", node=nid)
+        # AND: one way out per way in (phase 7, owner 10 Nov 2026: "AND มันควรกำหนดขาออกได้"): leg "in1" leaves by
+        # "o_in1", so text and picture reach their own ports of the next box, still as one job. One "out" = as before.
+        split = gtype == "and" and sorted(outs) == sorted(f"o_{i}" for i in ins) and len(ins) >= 2
+        if sorted(outs) != sorted(need_out) and not split:
+            issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาออก {', '.join(need_out)}"
+                       + (" หรือขาออกตามขาเข้าทุกขา" if gtype == "and" else ""), node=nid)
         cfg = {k: v for k, v in g.items() if k != "type"}
         problem = _gate_config_problem(gtype, cfg)
         if problem:
             issues.add("error", "GATE_CONFIG", f"เกต {label}: {problem}", node=nid)
-        gates[nid] = {"label": label, "path": path_of(nid), "type": gtype, "config": cfg,
+        gates[nid] = {"label": label, "path": path_of(nid), "type": gtype, "config": cfg, **({"split": True} if split else {}),
                       "inputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["in"].items()],
                       "outputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["out"].items()]}
 
@@ -390,6 +411,11 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             continue
         if g["type"] not in ("clock", "receive") and not connected:
             issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
+        if g.get("split") and connected:
+            loose = [p["name"] for p in g["inputs"] if f"{gid}:o_{p['id']}" not in routes]
+            if loose:
+                issues.add("warning", "AND_OUT_LOOSE", f"เกต {g['label']}: ขาออก {', '.join(loose)} ยังไม่ได้ต่อท่อ "
+                                                       "ของที่มาทางขานั้นจะไม่ไปกล่องถัดไป (เป็นผลลัพธ์ที่เกต)", node=gid)
         if g["type"] == "receive" and f"{gid}:out" not in routes:
             issues.add("warning", "GATE_UNUSED", f"ช่องรับ {g['label']} ยังไม่ได้ต่อท่อออกไปกล่องไหน ของที่รับมาจะเป็นผลลัพธ์ทันที", node=gid)
         if g["type"] == "send" and str(g["config"].get("factory") or "").strip() == str(flow.get("name") or "").strip() \

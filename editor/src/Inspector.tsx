@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type FactoryInfo, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { TEAM } from "./team/mode";
-import { DAY_NAMES, GATE_INFO, agentsMdInfo, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
+import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import PanelScreen from "./panel/PanelScreen";
 import { emptyPanel, emptyValues } from "./panel/model";
@@ -190,18 +190,32 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
           </select></div>
       )}
 
-      {many && (
-        <div className="field">
-          <div className="field-head"><span>ขาเข้า ({d.inputs.length})</span>
-            <button className="link" onClick={() => set({ inputs: [...d.inputs, { id: uid("in"), name: String(d.inputs.length + 1) }] })}>+ เพิ่มขา</button></div>
-          {d.inputs.map((pt) => (
-            <div key={pt.id} className="port-row">
-              <input value={pt.name} onChange={(e) => set({ inputs: d.inputs.map((q) => q.id === pt.id ? { ...q, name: e.target.value } : q) })} />
-              <button className="icon-btn" disabled={d.inputs.length <= 2} title="ลบขานี้ (ต้องเหลืออย่างน้อย 2)" onClick={() => onRemovePort(pt.id)}>✕</button>
-            </div>
-          ))}
-        </div>
-      )}
+      {many && (() => {
+        // AND: each leg has its own way out with the same name (phase 7, owner 10 Nov 2026); kept in step here
+        const split = d.gtype === "and" && !andOneOut(d);
+        const legs = (inputs: GateData["inputs"]) => set(split ? { inputs, outputs: andOutputs(inputs) } : { inputs });
+        return (
+          <div className="field">
+            <div className="field-head"><span>{split ? `ขาเข้า → ขาออก (${d.inputs.length})` : `ขาเข้า (${d.inputs.length})`}</span>
+              <button className="link" onClick={() => legs([...d.inputs, { id: uid("in"), name: String(d.inputs.length + 1) }])}>+ เพิ่มขา</button></div>
+            {d.inputs.map((pt) => (
+              <div key={pt.id} className="port-row">
+                <input value={pt.name} onChange={(e) => legs(d.inputs.map((q) => q.id === pt.id ? { ...q, name: e.target.value } : q))} />
+                <button className="icon-btn" disabled={d.inputs.length <= 2} title="ลบขานี้ (ต้องเหลืออย่างน้อย 2)"
+                  onClick={() => { onRemovePort(pt.id); if (split) onRemovePort(`o_${pt.id}`); }}>✕</button>
+              </div>
+            ))}
+            {split && <div className="muted small">ของที่เข้าขาไหน ออกขาที่ชื่อเดียวกัน · ต่อขาออกแต่ละขาเข้าช่องของกล่องถัดไปได้ตรงช่อง (เช่น ข้อความ → ข้อความ, รูป → รูป) ครบแล้วกล่องได้ทุกชิ้นในงานเดียวกัน</div>}
+            {d.gtype === "and" && !split && (
+              <div className="and-old small">
+                เกตนี้มีขาออกเดียว (แบบเดิม) · ทุกชิ้นออกทาง "ออก" เข้ากล่องถัดไปช่องเดียว แยกเป็นโฟลเดอร์ตามชื่อขา
+                <button className="small" onClick={() => { onRemovePort("out"); set({ outputs: andOutputs(d.inputs) }); }}
+                  title="ท่อที่ต่อจาก 'ออก' จะถูกลบ ต้องต่อขาออกใหม่">แยกขาออกตามขาเข้า</button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {d.gtype === "delay" && (
         <div className="field"><label>หน่วงไว้กี่นาที (นับถอยหลังทีละชิ้น)</label>

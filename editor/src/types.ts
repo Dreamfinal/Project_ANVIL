@@ -75,7 +75,12 @@ export type BoxData = {
   trigger: "each" | "join";
   concurrency: number | null;
   requires: string[];
+  /** 📝 Notes stuck on the box (phase 7 item 17): read by its Agent before every job · rw = it may change them */
+  notes?: NoteRef[];
 };
+
+/** a Note of the factory stuck on a box: r = read · rw = read and change */
+export type NoteRef = { id: string; mode: "r" | "rw" };
 
 export type GroupData = {
   label: string;
@@ -136,6 +141,7 @@ export type FlowNode = {
   trigger?: "each" | "join";
   concurrency?: number | null;
   requires?: string[];
+  notes?: NoteRef[];
   w?: number;
   h?: number;
   collapsed?: boolean;

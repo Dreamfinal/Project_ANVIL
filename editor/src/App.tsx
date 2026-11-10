@@ -17,7 +17,8 @@ import FlowEdge from "./FlowEdge";
 import MachinesPane from "./MachinesPane";
 import Menu from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
-import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type RunSettings, type RunStatus, type SavedRun, type WorkersState } from "./api";
+import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState } from "./api";
+import StockDialog from "./StockDialog";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
@@ -25,23 +26,19 @@ import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
   groupPortsHeight, groupSelection, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef } from "./types";
 import AgentEditor from "./agents/AgentEditor";
-import AgentDrawer, { AgentShelfButton } from "./agents/AgentShelf";
+import AgentDrawer from "./agents/AgentShelf";
+import ProjectsTab from "./ProjectsTab";
+import NotesTab, { NoteDialog } from "./NotesTab";
+import type { SideTab } from "./Palette";
 import { useUndo } from "./undo";
 import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgent } from "./api";
-import { changes as shareChanges, makeBundle, type Bundle } from "./share/bundle";
 import EditHistory from "./share/EditHistory";
-import HistoryDialog from "./share/HistoryDialog";
-import ImportDialog, { type ImportPlan } from "./share/ImportDialog";
-import ShareDialog from "./share/ShareDialog";
-import { bringIn, controlCounter, getBlob, importsApi, loadBundle, shareState, storeBundle, type ImportRecord } from "./share/state";
-import { TEAM, TEAM_PLACE } from "./team/mode";
-import SendDialog from "./team/SendDialog";
-import * as teamStore from "./team/store";
-import TeamHome from "./team/TeamHome";
-import { useTeamLink } from "./team/member";
+import { TEAM } from "./team/mode";
+import TeamHome, { openTeamFlow } from "./team/TeamHome";
+import { loadMember, useTeamLink } from "./team/member";
 import { useLive } from "./live";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
@@ -144,7 +141,9 @@ function Editor() {
   const projRef = useRef<Proj | null>(null);
   projRef.current = proj;
   const [legacy, setLegacy] = useState(false);
-  const [screen, setScreen] = useState<Screen>({ k: "home" });
+  // a page that loads again (the computer woke up, the dev server reconnected) goes back into the project that was
+  // open, not to the projects page (owner 10 Nov 2026: "เวลาพับจอ … พอย้อนกลับมาดู มันจะเด้งกลับมาหน้านี้เสมอเลย")
+  const [screen, setScreen] = useState<Screen>(() => (readDraft()?.project && (!TEAM || loadMember()) ? null : { k: "home" }));
   const [unsavedOf] = useState<string | null>(() => { const d = readDraft(); return d?.dirty && d.project ? d.project : null; });
   const snap = useRef<string | null>(null); // the flow as it is in the folder (stableKey)
   const snapFlow = useRef<Flow | null>(null); // … and as a flow (a panel's own autosave patches it)
@@ -190,21 +189,8 @@ function Editor() {
   const [legendOpen, setLegendOpen] = useState(false);
   const legendSeen = useRef<boolean>((() => { try { return !!localStorage.getItem("anvil.legend.v1"); } catch { return false; } })());
   useEffect(() => { if (legendOpen) try { localStorage.setItem("anvil.legend.v1", "1"); } catch { /* ignore */ } }, [legendOpen]);
-  // phase 6: the .anvil file between the owner's ANVIL and the team web
-  const [shareOpen, setShareOpen] = useState(false); // owner: ส่งผังให้ทีม
-  const [importOpen, setImportOpen] = useState(false); // owner: นำเข้างานจากทีม
-  const [historyOpen, setHistoryOpen] = useState(false);
+  // the team works on the owner's flows through the web (phase 7): no .anvil files to send or import (owner 10 Nov 2026)
   const [editsOpen, setEditsOpen] = useState(false); // ประวัติการแก้ (phase 7 item 7)
-  const [sendOpen, setSendOpen] = useState(false); // team: ส่งให้หัวหน้า
-  const [teamChanged, setTeamChanged] = useState<number | null>(null); // team: things changed since the file was opened
-  // owner: what the last import brought (its boxes are marked until the next run)
-  const [imported, setImportedState] = useState<{ project: string; nodes: string[]; by: string; count: number; kind: "import" | "undo"; rec: ImportRecord | null; show: boolean } | null>(() => {
-    try { const j = JSON.parse(localStorage.getItem("anvil.imported.v1") || "null"); return j ? { ...j, show: false } : null; } catch { return null; }
-  });
-  const setImported = (v: typeof imported) => {
-    setImportedState(v);
-    try { if (v) localStorage.setItem("anvil.imported.v1", JSON.stringify({ ...v, show: false })); else localStorage.removeItem("anvil.imported.v1"); } catch { /* ignore */ }
-  };
   const [valves, setValves] = useState<Record<string, boolean>>({});
   const [schedule, setScheduleState] = useState<{ active: boolean; next: Record<string, string> } | null>(null);
   const lastProblem = useRef<string | null>(null);
@@ -329,17 +315,15 @@ function Editor() {
     return m;
   }, [result]);
 
-  const importedSet = useMemo(() => new Set(imported && imported.project === name ? imported.nodes : []), [imported, name]);
   const displayNodes = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
     return nodes.map((n) => {
       const d = depthOf(n.id, byId);
       const flag = issueByNode.get(n.id);
       const target = agentDrag?.moved && agentDrag.over === n.id ? " agent-drop" : "";
-      const fresh = importedSet.has(n.id) ? " imported" : "";
-      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: (flag ? `issue-${flag}` : "") + target + fresh || undefined };
+      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: (flag ? `issue-${flag}` : "") + target || undefined };
     });
-  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved, importedSet]);
+  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved]);
 
   // the machines' colours (phase 5 D), by the order they joined
   const colors = useMemo(() => colorMap(workers?.workers), [workers]);
@@ -417,9 +401,15 @@ function Editor() {
   const structureKey = useMemo(() => JSON.stringify({
     n: flow.nodes.map(({ x, y, w, h, ...rest }) => rest), e: flow.edges,
   }), [flow]);
+  // only the answer to the newest check counts: while editing together changes come in bursts and the checks
+  // overlap; an older answer arriving last showed problems already fixed (10 Nov 2026: "ยังไม่มี AGENTS.md"
+  // on a box whose Agent had just been put in from another screen)
+  const checkSeq = useRef(0);
   useEffect(() => {
     const t = window.setTimeout(async () => {
-      try { setResult(await api.compile(flow)); setServer("online"); } catch { setServer("offline"); }
+      const mine = ++checkSeq.current;
+      try { const r = await api.compile(flow); if (mine === checkSeq.current) { setResult(r); setServer("online"); } }
+      catch { if (mine === checkSeq.current) setServer("offline"); }
     }, 400);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -539,12 +529,14 @@ function Editor() {
 
   // "สะสมทุกรอบ": every run of the flow the watched run belongs to, refreshed as the run moves on
   const doneJobs = run?.jobs.DONE ?? 0;
+  // asked whatever the stats mode: a box's average time over every run is what "~%" of a job in progress is
+  // measured against (owner 10 Nov 2026: "มันน่าจะมี % ขยับนะ"), also for the first job of a run
   useEffect(() => {
-    if (statsMode !== "all" || !run?.name) { setFlowStats(null); return; }
+    if (!run?.name) { setFlowStats(null); return; }
     let alive = true;
     api.flowStats(run.name).then((r) => { if (alive) setFlowStats(r); }).catch(() => {});
     return () => { alive = false; };
-  }, [statsMode, run?.name, doneJobs, run?.state]);
+  }, [run?.name, doneJobs, run?.state]);
 
   const startLocalWorker = async () => {
     try { await api.localWorker("start", 2); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว (2 ช่องงาน) · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
@@ -597,13 +589,16 @@ function Editor() {
       seenDone.current = new Set();
       writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
       setIssuesOpen(false);
-      if (imported) setImported(null); // boxes brought in from the team are marked until the next run
       const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
         : await workerForRun();
       const fromInbox = r.from_inbox ? ` · เอาของที่รออยู่ ${r.from_inbox.toLocaleString()} ชิ้น` : "";
       if (r.from_inbox) setInboxWaiting({});
-      say((!settings.series ? "เริ่มรันของที่รออยู่แล้ว" : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
-        : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + fromInbox + note);
+      const taken = r.runs ? r.runs.reduce((a, x) => a + x.taken, 0) : r.taken ?? 0;
+      const facs = r.runs && r.runs.length > 1 ? ` · ${r.runs.length} โรงงาน (${r.runs.map((x) => x.flow).join(" · ")})` : "";
+      say((!settings.series ? `เริ่มทำของที่คาอยู่ ${taken.toLocaleString()} ชิ้นแล้ว` : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
+        : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + (settings.series && taken ? ` + ของที่คา ${taken.toLocaleString()} ชิ้น` : "")
+        + facs + fromInbox + note);
+      setStockSeq((x) => x + 1);
       if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
     } catch (e) {
       say(`เริ่มรันไม่ได้: ${(e as Error).message}`);
@@ -719,6 +714,125 @@ function Editor() {
     } catch (e) { say(`ทิ้งไม่ได้: ${(e as Error).message}`); }
   };
   const openFactory = (n: string) => { if (!TEAM && n && n !== name) openProject(n); };
+
+  // ---------- 📝 Notes of the factory (phase 7 item 17) ----------
+  const [notes, setNotes] = useState<NoteDoc[] | null>(null);
+  const [notesErr, setNotesErr] = useState("");
+  const [noteOpen, setNoteOpen] = useState<string | null>(null);
+  const [noteLit, setNoteLit] = useState<string | null>(null);
+  const [notesSeq, setNotesSeq] = useState(0);
+  const notesFor = useRef("");
+  useEffect(() => {
+    if (notesFor.current !== name) { notesFor.current = name; setNotes(null); setNoteOpen(null); }
+    if (TEAM && !teamLinked) { setNotes([]); return; }
+    let alive = true;
+    // asked again every 15 s: an Agent may have changed one during a run, someone else may have saved one
+    const tick = () => api.notes(name).then((r) => { if (alive) { setNotes(r.notes); setNotesErr(""); } })
+      .catch((e) => { if (alive) setNotesErr(`โหลด Note ไม่ได้: ${(e as Error).message}`); });
+    tick();
+    const t = window.setInterval(tick, 15000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [name, teamLinked, notesSeq, run?.jobs.DONE]);
+  const canEditNotes = !viewOnly && (TEAM ? !!teamCanRun : true);
+  const noteUses = (nid: string) => nodes.flatMap((n) => (n.type === "box" && n.data.notes?.some((r) => r.id === nid)
+    ? [{ box: n.id, label: n.data.label, mode: n.data.notes.find((r) => r.id === nid)!.mode }] : []));
+  const setBoxNotes = (boxId: string, f: (refs: NoteRef[]) => NoteRef[]) => {
+    const box = nodes.find((n) => n.id === boxId);
+    if (box?.type !== "box") return;
+    onNodeData(boxId, { notes: f(box.data.notes ?? []) });
+  };
+  const notesEdit = canEditNotes ? {
+    stick: (boxId: string, nid: string) => {
+      const box = nodes.find((n) => n.id === boxId);
+      const nm = notes?.find((x) => x.id === nid)?.name ?? "Note";
+      if (box?.type !== "box") return;
+      if (box.data.notes?.some((r) => r.id === nid)) { say(`"${nm}" แปะที่ ${box.data.label} อยู่แล้ว`); return; }
+      setBoxNotes(boxId, (refs) => [...refs, { id: nid, mode: "r" }]);
+      say(`แปะ Note "${nm}" ที่ ${box.data.label} แล้ว · Agent อ่านอย่างเดียว (กดป้ายเพื่อให้แก้ได้)`);
+    },
+    mode: (boxId: string, nid: string, mode: NoteRef["mode"]) => setBoxNotes(boxId, (refs) => refs.map((r) => (r.id === nid ? { ...r, mode } : r))),
+    off: (boxId: string, nid: string) => setBoxNotes(boxId, (refs) => refs.filter((r) => r.id !== nid)),
+  } : undefined;
+  const createNote = async () => {
+    const taken = new Set((notes ?? []).map((n) => n.name));
+    let k = (notes?.length ?? 0) + 1;
+    while (taken.has(`Note ${k}`)) k++;
+    try { const n = await api.createNote(name, `Note ${k}`, ""); setNotes((x) => [...(x ?? []), n]); setNoteOpen(n.id); }
+    catch (e) { say(`สร้าง Note ไม่ได้: ${(e as Error).message}`); }
+  };
+
+  // ---------- the left tab: projects | parts | notes (phase 7 10F, 17) ----------
+  const [leftTab, setLeftTabState] = useState<SideTab>(() => {
+    try { const v = localStorage.getItem("anvil.left.tab"); return v === "parts" || v === "notes" ? v : "projects"; } catch { return "projects"; }
+  });
+  const setLeftTab = (t: SideTab) => { setLeftTabState(t); try { localStorage.setItem("anvil.left.tab", t); } catch { /* private window */ } };
+  const [overview, setOverview] = useState<ProjectRow[] | null>(null);
+  const [overviewErr, setOverviewErr] = useState("");
+  const showList = leftOpen && leftTab === "projects" && (!TEAM || teamLinked);
+  useEffect(() => {
+    if (!showList) return; // asked only while the list is on screen
+    let alive = true;
+    const tick = () => api.projectsOverview()
+      .then((r) => { if (alive) { setOverview(r.projects); setOverviewErr(""); } })
+      .catch((e) => { if (alive) setOverviewErr(`โหลดรายการไม่ได้: ${(e as Error).message}`); });
+    tick();
+    const t = window.setInterval(tick, 6000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [showList, name]);
+  /** another project from the left tab: one flow at a time, the one open now is closed first (openProject
+   *  replaces it and asks about unsaved changes; the team web fetches the owner's flow first) */
+  const openFromTab = async (n: string) => {
+    setStockOpen(null);
+    if (!TEAM) { openProject(n); return; }
+    try {
+      const r = await openTeamFlow(n);
+      refreshTeamLink();
+      openProject(r.name);
+      if (r.missing) say(`ไฟล์แนบหาย ${r.missing} ไฟล์ (ที่เครื่องหัวหน้าหาไม่เจอ)`);
+    } catch (e) { say(`เปิดไม่ได้: ${(e as Error).message}`); }
+  };
+
+  // ---------- work sitting at the boxes over every run (phase 7 10E, owner 10 Nov 2026: "งานเรามันเป็นงานต่อเนื่อง") ----------
+  const [stock, setStock] = useState<Record<string, StockBox>>({});
+  const [stockOpen, setStockOpen] = useState<string | null>(null);
+  const [stockSeq, setStockSeq] = useState(0);
+  const stockFor = useRef("");
+  // asked again whenever the watched run moves on (a box finished, a run stopped), else every 10 s
+  const stockKey = `${run?.run_id}|${run?.state}|${run?.jobs.DONE ?? 0}|${run?.jobs.HELD ?? 0}|${run?.jobs.CANCELLED ?? 0}`;
+  useEffect(() => {
+    if (stockFor.current !== name) { stockFor.current = name; setStock({}); }
+    if (TEAM && !teamLinked) { setStock({}); return; }
+    let alive = true;
+    const tick = () => api.stock(name).then((r) => { if (alive) setStock(r.boxes); }).catch(() => {});
+    tick();
+    const t = window.setInterval(tick, 10000);
+    return () => { alive = false; window.clearInterval(t); };
+  }, [name, teamLinked, stockKey, stockSeq]);
+  const canRunBox = TEAM ? teamCanRun : true;
+  /** the run being watched is one this person may stop (the owner: any · a team member: their own) */
+  const ownRun = !!run && run.name === name && (TEAM ? !!teamCanRun && run.mine !== false : true);
+  /** "▶" on a box: that box alone works on what waits for it; what it makes stays at the box */
+  const runBox = async (box: string) => {
+    if (!canRun()) return;
+    const label = nodes.find((n) => n.id === box)?.data.label ?? box;
+    setRunBusy(true);
+    try {
+      await persist();
+      const v = await api.publish(name, flow);
+      const r = await api.runBox(v.version_id, box);
+      seenDone.current = new Set();
+      writeRunId(r.run_id); setRunId(r.run_id);
+      setIssuesOpen(false);
+      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
+        : await workerForRun();
+      say(`▶ ${label} ทำของที่รออยู่ ${r.inputs.toLocaleString()} ชิ้น · ผลคาไว้ที่กล่องนี้${note}`);
+      setStockSeq((x) => x + 1);
+    } catch (e) {
+      say(`เริ่มไม่ได้: ${(e as Error).message}`);
+    } finally {
+      setRunBusy(false);
+    }
+  };
 
   const addGate = (kind: string) => {
     const { parentId, position } = placeFor();
@@ -997,8 +1111,8 @@ function Editor() {
     !dirtyRef.current || next === projRef.current?.name ||
     window.confirm(`"${name}" ยังมีที่ยังไม่บันทึก เปิด "${next}" เลยไหม? ที่ยังไม่บันทึกจะหายไป`);
   /** open a project from its folder; reload = the folder changed (keep the view, no questions) */
-  const openProject = async (n: string, opts: { note?: string; reload?: boolean } = {}) => {
-    if (!opts.reload && !leaveOk(n)) return;
+  const openProject = async (n: string, opts: { note?: string; reload?: boolean; restore?: boolean } = {}) => {
+    if (!opts.reload && !opts.restore && !leaveOk(n)) return;
     try {
       const r = await projectsApi.load(n);
       const folderFlow = toFlow(n, fromFlow(r.flow).nodes, fromFlow(r.flow).edges);
@@ -1034,6 +1148,17 @@ function Editor() {
       showFlow(draft ? draft.flow : f, n); setDirty(!!draft);
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
+  // the page loaded again: open the project the canvas was on (a draft not saved yet is offered as usual);
+  // gone or unreadable: the projects page after all
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const last = readDraft()?.project;
+    if (!last || (TEAM && !loadMember())) return;
+    openProject(last, { restore: true }).then(() => { if (!projRef.current) setScreen({ k: "home" }); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const migrateThis = async () => {
     if (dirtyRef.current) { try { await persist(); } catch (e) { say(`บันทึกก่อนย้ายไม่ได้: ${(e as Error).message}`); return; } }
     try {
@@ -1114,64 +1239,14 @@ function Editor() {
     file.text().then((t) => loadFlowObject(JSON.parse(t), file.name.replace(/\.anvil\.json$|\.json$/i, ""))).catch(() => say("อ่านไฟล์ไม่ได้"));
   };
 
-  // ---------- phase 6: work from the team web (.anvil files) ----------
-  /** overwrite the open project with a .anvil file: the flow on screen is kept as a backup first,
-   *  then the file's files and Agents go in, the flow is written to the folder and opened from there */
-  const applyBundle = async (bundle: Bundle, chg: string[], kind: "import" | "undo", nodesChanged: string[]) => {
-    const p = projRef.current;
-    if (!p) throw new Error("เปิดโปรเจกต์ที่จะทับก่อน");
-    const by = bundle.made_by.side === "boss" ? "หัวหน้า" : bundle.made_by.name;
-    const { bundle: backup, missing } = await makeBundle(shareState(flow, library.lib),
-      { project: p.name, by: { name: "หัวหน้า", side: "boss" }, note: kind === "undo" ? "สำรองก่อนย้อนกลับ" : `สำรองก่อนนำเข้างานของ ${by}`, base: null }, getBlob);
-    if (missing.length) throw new Error(`สำรองผังเดิมไม่ได้: หาไฟล์แนบไม่เจอ ${missing.length} ไฟล์`);
-    const backupSha = await storeBundle(backup);
-    const receivedSha = kind === "import" ? await storeBundle(bundle) : null;
-    saving.current = true;
-    try {
-      const incoming = await bringIn(bundle, library.lib, { readPdfs: true });
-      await library.refresh();
-      await projectsApi.save(p.name, { ...incoming, name: p.name }, p.stamp, true);
-    } finally { saving.current = false; }
-    const rec = await importsApi.add(p.name, { kind, by, note: bundle.note, made_at: bundle.made_at, backup: backupSha, received: receivedSha, changes: chg })
-      .catch(() => null);
-    await openProject(p.name, { reload: true });
-    setImported({ project: p.name, nodes: nodesChanged, by, count: chg.length, kind, rec, show: true });
-  };
-  const importPlan = async ({ bundle, changes: chg }: ImportPlan) => {
-    await applyBundle(bundle, chg.map((c) => `${c.label ? `${c.label}: ` : ""}${c.text}`), "import",
-      [...new Set(chg.map((c) => c.node).filter((x): x is string => !!x))]);
-    say(`นำเข้างานของ ${bundle.made_by.side === "boss" ? "ไฟล์นี้" : bundle.made_by.name} แล้ว · สำรองผังเดิมไว้แล้ว`);
-  };
-  /** back to the flow as it was before an import (its backup); the flow now is kept as a backup too */
-  const undoImport = async (r: ImportRecord) => {
-    const backup = await loadBundle(r.backup);
-    const now = shareState(flow, library.lib);
-    const chg = await shareChanges(now, { flow: backup.flow, agents: backup.agents }, controlCounter(backup.blobs));
-    await applyBundle({ ...backup, note: `ย้อนกลับเป็นก่อน${r.kind === "undo" ? "ย้อนกลับ" : `นำเข้างานของ ${r.by}`}` },
-      chg.map((c) => `${c.label ? `${c.label}: ` : ""}${c.text}`), "undo", [...new Set(chg.map((c) => c.node).filter((x): x is string => !!x))]);
-    say("ย้อนกลับแล้ว · ผังก่อนย้อนก็สำรองไว้ ดูได้ในประวัติการนำเข้า");
-  };
-
-  // the team web keeps the work by itself a moment after each change (there is no บันทึก button)
+  // the team web keeps a copy by itself a moment after each change (there is no บันทึก button; the flow
+  // itself goes to the owner's machine through the live sync)
   useEffect(() => {
     if (!TEAM || !dirty || !proj) return;
     const t = window.setTimeout(() => { persist().catch((e) => say(`เก็บงานในเบราว์เซอร์ไม่ได้: ${(e as Error).message}`)); }, 1200);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [TEAM && dirty, flow, proj?.name]);
-  // … and says how much changed since the file from the owner was opened
-  useEffect(() => {
-    if (!TEAM || !proj) { setTeamChanged(null); return; }
-    let alive = true;
-    const t = window.setTimeout(async () => {
-      const p = await teamStore.getProject(proj.name);
-      if (!p?.base || !alive) { if (alive) setTeamChanged(null); return; }
-      const c = await shareChanges(p.base, shareState(flow, library.lib));
-      if (alive) setTeamChanged(c.length);
-    }, 1500);
-    return () => { alive = false; window.clearTimeout(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flow, proj?.name, library.lib]);
 
   const counts = useMemo(() => ({
     boxes: nodes.filter((n) => n.type === "box").length,
@@ -1191,7 +1266,9 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks }}>
+    <EditorContext.Provider value={{ toggleCollapse, countInside, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
+      stock, openStock: setStockOpen, runBox: canRunBox && !runActive && !runBusy ? runBox : undefined,
+      notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -1204,10 +1281,7 @@ function Editor() {
           <input className="flow-name" value={nameDraft} title={proj ? "ชื่อโปรเจกต์ (กด Enter เพื่อเปลี่ยน)" : "ชื่อผัง"}
             onChange={(e) => { setNameDraft(e.target.value); if (!proj) setName(e.target.value); }}
             onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setNameDraft(name); } }} />
-          {TEAM ? (
-            proj && <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`} title={`งานเก็บอยู่ใน${TEAM_PLACE}เครื่องเดียว`}>
-              {dirty ? "● กำลังเก็บ…" : `✓ เก็บใน${TEAM_PLACE}แล้ว`}</span>
-          ) : proj ? (
+          {TEAM ? null : proj ? (
             <Menu button={(open, toggle) => <button className={`folder-chip${open ? " on" : ""}`} onClick={toggle} title={proj.path}>📁 {shortPath(proj.path)} ▾</button>} items={[
               { title: proj.path },
               { label: "📂 เปิดใน File Explorer", onClick: () => projectsApi.reveal(proj.name).catch((e) => say(`เปิดไม่ได้: ${(e as Error).message}`)) },
@@ -1242,19 +1316,13 @@ function Editor() {
           <div className="sep" />
           {/* phase 5: the file buttons in one menu; บันทึก stays outside because it is used all the time */}
           <Menu button={(open, toggle) => <button className={open ? "on" : ""} onClick={toggle}>ไฟล์ ▾</button>} items={TEAM ? [
-            { label: "หน้าแรก", hint: "เปิดผังอื่น · เปิดไฟล์จากหัวหน้า · เริ่มผังเปล่า", onClick: () => setScreen({ k: "home" }) },
-            "sep",
-            { label: "📤 ส่งให้หัวหน้า…", onClick: () => (proj ? setSendOpen(true) : say("เปิดผังก่อน")) },
-            ...(proj && liveRun ? [{ label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร", onClick: () => setEditsOpen(true) }] : []),
+            { label: "หน้าแรก", hint: "ผังของทีม · เครื่องรับงาน", onClick: () => setScreen({ k: "home" }) },
+            ...(proj && liveRun ? ["sep" as const, { label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร", onClick: () => setEditsOpen(true) }] : []),
           ] : [
             { label: "+ โปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create" }) },
             { label: "เปิดโปรเจกต์…", hint: "รายการในเครื่องนี้", onClick: () => setScreen({ k: "home" }) },
             { label: "เปิดโฟลเดอร์…", hint: "เช่น ที่ก๊อบมาจากเครื่องอื่น", onClick: () => setScreen({ k: "open" }) },
-            "sep",
-            { label: "📤 ส่งผังให้ทีม…", hint: "ไฟล์ .anvil สำหรับเว็บทีม", onClick: () => setShareOpen(true) },
-            { label: "📥 นำเข้างานจากทีม…", hint: "ทับผังที่เปิดอยู่", onClick: () => setImportOpen(true) },
-            ...(proj ? [{ label: "ประวัติการนำเข้า…", hint: "ย้อนกลับได้", onClick: () => setHistoryOpen(true) },
-              { label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร · ย้อนผังไปจุดเก่า", onClick: () => setEditsOpen(true) }] : []),
+            ...(proj ? ["sep" as const, { label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร · ย้อนผังไปจุดเก่า", onClick: () => setEditsOpen(true) }] : []),
             "sep",
             { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
             { label: "ส่งออก JSON", onClick: exportJson },
@@ -1262,11 +1330,36 @@ function Editor() {
           {!TEAM && <button className="primary" onClick={save}>บันทึก</button>}
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
-          {TEAM ? <>
+          {/* while the run being watched goes, ▶ รัน turns into its opposite (owner 10 Nov 2026: "เมื่อกดรันแล้ว ปุ่มรัน
+              ข้างบนควรเปลี่ยนเป็นหยุด หรืออะไรที่มันตรงกันข้าม") · a team member: only for their own run */}
+          {ownRun && (run!.state === "running" || run!.state === "waiting" || run!.state === "stopping") ? (
+            <span className="split">
+              <button className="run-btn stop" onClick={() => stopRun(run!.state === "stopping" ? "now" : "finish")}
+                title={run!.state === "stopping" ? "ตัดงานที่กำลังทำอยู่ด้วย ของที่ยังไม่ได้ทำคาไว้ที่กล่อง ทำต่อได้"
+                  : "ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง ทำต่อได้"}>
+                {run!.state === "stopping" ? "⏹ หยุดทันที" : "⏹ หยุด"}</button>
+              <Menu title="หยุดรอบนี้" button={(_o, toggle) => <button className="run-btn stop caret" onClick={toggle}>▾</button>} items={[
+                { title: run!.state === "stopping" ? "กำลังหยุด รองานที่ทำอยู่ให้จบ" : "รอบนี้กำลังรัน" },
+                ...(run!.state !== "stopping" ? [{ label: "⏹ หยุดรับงานใหม่", hint: "งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง", onClick: () => stopRun("finish") }] : []),
+                { label: "⏹ หยุดทันที", hint: "ตัดงานที่ทำอยู่ด้วย (token ที่ใช้ไปแล้วเสียเปล่า) ของคาไว้ที่กล่อง", onClick: () => stopRun("now") },
+                "sep",
+                { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: cancelRun },
+              ]} />
+            </span>
+          ) : ownRun && run!.state === "stopped" && (run!.jobs.HELD ?? 0) > 0 ? (
+            <span className="split">
+              <button className="run-btn" onClick={resumeRun} title="ทำของที่หยุดไว้ให้จบ ไม่เริ่มชุดใหม่">▶ รันต่อ ({run!.jobs.HELD})</button>
+              <Menu title="รอบที่หยุดไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
+                { title: `หยุดไว้ · ของที่ยังไม่ได้ทำ ${run!.jobs.HELD} ชิ้น` },
+                { label: "▶ รันต่อจนของที่ค้างหมด", onClick: resumeRun },
+                { label: "▶ รันใหม่…", hint: "เปิดหน้าต่างรัน (ของที่หยุดไว้ยังคาที่กล่อง)", onClick: openRun },
+                "sep",
+                { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: cancelRun },
+              ]} />
+            </span>
+          ) : TEAM ? <>
             {teamCanRun && <button className="run-btn" onClick={openRun}
-              title="ส่งผังนี้ (ตามที่อยู่ในเบราว์เซอร์นี้) ขึ้นเครื่องหัวหน้า แล้วรันบนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ">▶ รัน</button>}
-            <button className="send-btn" onClick={() => (proj ? setSendOpen(true) : say("เปิดผังก่อน"))} title="ทำไฟล์ .anvil ส่งให้หัวหน้าไปรัน">📤 ส่งให้หัวหน้า</button>
-            {teamChanged != null && <span className="muted small">{teamChanged ? `แก้ ${teamChanged} อย่างตั้งแต่เปิดผัง` : "ยังไม่ได้แก้จากฉบับของหัวหน้า"}</span>}
+              title="รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า">▶ รัน</button>}
           </> : <span className="split">
             <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
@@ -1288,24 +1381,15 @@ function Editor() {
           </button>}
           {/* bars inside the header (a row of their own): the page grid keeps its rows */}
           {TEAM && (
-            <div className="team-bar">{teamCanRun
-              ? <>🔗 ต่อเครื่องหัวหน้าแล้ว ({teamLink?.name}) · ▶ รัน ใช้เครื่องรับงานและโควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า
-                {teamLink?.worker ? (teamLink.worker.online ? " · เครื่องรับงานของคุณ ● ออนไลน์" : " · ⚠ เครื่องรับงานของคุณปิดอยู่") : " · ⚠ ยังไม่ได้ติดตั้งเครื่องรับงาน"}
-                {liveRun ? " · ผังนี้แก้ร่วมกัน บันทึกที่เครื่องหัวหน้าเอง" : ` · ผังที่แก้ยังอยู่ใน${TEAM_PLACE}เท่านั้น ส่งให้หัวหน้าบ่อยๆ`}</>
-              : <>🌐 เว็บออกแบบ ไม่มีการรัน · กด "📤 ส่งให้หัวหน้า" เพื่อส่งไฟล์ไปรัน · งานอยู่ใน{TEAM_PLACE}เท่านั้น ส่งให้หัวหน้าบ่อยๆ</>}</div>
+            <div className="team-bar">{teamLinked
+              ? <>👤 {teamLink?.name}
+                {teamLink?.worker ? (teamLink.worker.online ? " · เครื่องรับงาน ● ออนไลน์" : " · ⚠ เครื่องรับงานปิดอยู่ (เปิดจากไอคอน \"เปิดเครื่องรับงาน ANVIL\")")
+                  : " · ⚠ ยังไม่ได้ติดตั้งเครื่องรับงาน (ไฟล์ ▾ → หน้าแรก)"}
+                {liveRun ? " · แก้ร่วมกัน บันทึกที่เครื่องหัวหน้าเอง" : ""}</>
+              : <>ยังไม่ได้เข้าทีม · ไฟล์ ▾ → หน้าแรก</>}</div>
           )}
         {live.status === "offline" && <div className="warnbar"><span>⚠ ต่อเครื่องหัวหน้าไม่ได้ · แก้ต่อได้ งานเก็บไว้ที่นี่ พอต่อกลับจะส่งขึ้นไปเอง ถ้าชนกับของคนอื่นจะถามก่อนทับ</span></div>}
         {live.closedWhy && <div className="warnbar"><span>⚠ เลิกแก้ร่วมกันแล้ว: {live.closedWhy} · ผังนี้ยังอยู่ที่นี่ แต่การแก้ไม่ถูกส่งขึ้นไปอีก</span></div>}
-        {imported?.show && imported.project === name && (
-          <div className="import-bar">
-            ✓ <b>{imported.kind === "undo" ? "ย้อนกลับแล้ว" : `นำเข้างานของ ${imported.by} แล้ว`}</b> · เปลี่ยน {imported.count} อย่าง · สำรองผังเดิมไว้แล้ว
-            {imported.rec && <button onClick={() => undoImport(imported.rec!).catch((e) => say(`ย้อนกลับไม่ได้: ${(e as Error).message}`))}>↶ ย้อนกลับ</button>}
-            <button className="link small" onClick={() => setHistoryOpen(true)}>ประวัติการนำเข้า</button>
-            <span className="muted small">{imported.nodes.length ? "กล่องที่เปลี่ยนมีขอบสีเขียวจนกว่าจะรัน" : ""}</span>
-            <span className="grow" />
-            <button className="link small" onClick={() => setImportedState({ ...imported, show: false })}>✕</button>
-          </div>
-        )}
         </header>
         {renaming && proj && (
           <div className="warnbar">
@@ -1328,17 +1412,19 @@ function Editor() {
           )
         )}
 
-        <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 172 : 30}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
+        <div className="main" style={{ gridTemplateColumns: `${leftOpen ? 208 : 30}px minmax(0, 1fr) ${rightOpen ? 320 : 30}px` }}>
           {/* hidden: a thin strip like the right one, so the board gets the room (owner 9 Nov 2026) */}
           {leftOpen ? (
             <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
-              collapsed={false} onToggle={() => setPanels({ left: false })}>
-              <AgentShelfButton count={library.lib?.length ?? null} open={drawerOpen} onToggle={() => setDrawerOpen(!drawerOpen)} />
-            </Palette>
+              collapsed={false} onToggle={() => setPanels({ left: false })} tab={leftTab} onTab={setLeftTab}
+              projects={<ProjectsTab rows={overview} error={overviewErr} current={proj?.name ?? null} onOpen={openFromTab}
+                onMore={() => setScreen({ k: "home" })} moreLabel={TEAM ? "หน้าแรกของทีม" : "+ โปรเจกต์ใหม่ / เปิดโฟลเดอร์…"} />}
+              notes={<NotesTab notes={notes} error={notesErr} usesOf={noteUses} canEdit={canEditNotes}
+                onOpen={setNoteOpen} onCreate={createNote} onPoint={setNoteLit} />} />
           ) : (
-            <button className="side-strip left" onClick={() => setPanels({ left: true })} title="ขยายแถบชิ้นส่วน">
+            <button className="side-strip left" onClick={() => setPanels({ left: true })} title="ขยายแถบซ้าย">
               <span className="strip-arrow">»</span>
-              <span className="strip-text">ชิ้นส่วน · เกต · คลัง Agent</span>
+              <span className="strip-text">โปรเจกต์ · ชิ้นส่วน</span>
             </button>
           )}
           <div className="canvas" ref={canvasRef}>
@@ -1442,10 +1528,24 @@ function Editor() {
           )}
         </div>
 
-        {run && <RunPanel run={run} portLabel={portLabel} boxLabel={label} onCancel={cancelRun} onClose={closeRun}
-          onStop={stopRun} onResume={resumeRun}
+        {run && <RunPanel run={run} portLabel={portLabel} boxLabel={label} onClose={closeRun}
           useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)}
           statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
+        {noteOpen && notes?.find((n) => n.id === noteOpen) && (() => {
+          const n = notes.find((x) => x.id === noteOpen)!;
+          return <NoteDialog flow={name} note={n} uses={noteUses(n.id)} canEdit={canEditNotes} say={say}
+            onSetMode={(box, mode) => notesEdit?.mode(box, n.id, mode)} onDetach={(box) => notesEdit?.off(box, n.id)}
+            onSaved={(x) => setNotes((list) => (list ?? []).map((y) => (y.id === x.id ? x : y)))}
+            onDeleted={() => {
+              for (const u of noteUses(n.id)) notesEdit?.off(u.box, n.id);
+              setNotes((list) => (list ?? []).filter((y) => y.id !== n.id)); setNoteOpen(null); setNotesSeq((s) => s + 1);
+            }}
+            onClose={() => setNoteOpen(null)} />;
+        })()}
+        {stockOpen && <StockDialog flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
+          canDelete={TEAM ? !!teamCanRun : true} say={say}
+          onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); runBox(b); } : undefined}
+          onChanged={() => setStockSeq((x) => x + 1)} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}
           beforeRestore={async () => { if (dirtyRef.current || liveRunRef.current) await persist(); }}
@@ -1466,9 +1566,9 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+          <RunDialog flowName={name} stock={stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
-            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} inboxWaiting={inboxWaiting}
+            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />
         )}
 
@@ -1501,20 +1601,8 @@ function Editor() {
 
         {TEAM && screen?.k === "home" && (
           <TeamHome current={proj?.name ?? null} say={say}
-            onOpen={(n) => { setScreen(null); openProject(n); }} onClose={proj ? () => setScreen(null) : null} />
+            onOpen={(n) => { setScreen(null); refreshTeamLink(); openProject(n); }} onClose={proj ? () => { setScreen(null); refreshTeamLink(); } : null} />
         )}
-        {sendOpen && proj && (
-          <SendDialog project={proj.name} flow={flow} lib={library.lib} persist={persist} say={say} onClose={() => setSendOpen(false)} />
-        )}
-        {shareOpen && (
-          <ShareDialog project={name} flow={flow} lib={library.lib} dirty={dirty && !!(proj || legacy)} say={say}
-            persist={() => persist()} onClose={() => setShareOpen(false)} />
-        )}
-        {importOpen && (
-          <ImportDialog project={proj?.name ?? null} flow={flow} lib={library.lib} usedIn={library.usedIn} dirty={dirty}
-            onApply={importPlan} onShareInstead={() => setShareOpen(true)} onClose={() => setImportOpen(false)} />
-        )}
-        {historyOpen && proj && <HistoryDialog project={proj.name} onUndo={undoImport} onClose={() => setHistoryOpen(false)} />}
         {!TEAM && screen?.k === "home" && (
           <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say}
             onOpen={(n) => { setScreen(null); openProject(n); }} onOpenLegacy={(n) => { setScreen(null); openLegacy(n); }}

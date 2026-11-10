@@ -1,4 +1,4 @@
-import type { LiveJobs, WorkerInfo } from "./api";
+import type { JobProgress, LiveJobs, WorkerInfo } from "./api";
 
 /** Every machine gets its own colour (phase 5 D): its sessions in a box, and the dots it sends along the pipes.
  *  Machines keep their colour by the order they joined; one not in the list gets one from its id. */
@@ -20,7 +20,7 @@ export function colorOf(map: Record<string, string>, id: string): string {
 
 /** one box (or group) at the moment: which machines, how many sessions each, the sessions themselves,
  *  and jobs that finished a moment ago (shown as ✓) */
-export type Crew = { machines: { id: string; n: number }[]; sessions: { w: string; s: number }[]; done: { id: string; w: string }[] };
+export type Crew = { machines: { id: string; n: number }[]; sessions: { w: string; s: number; p?: JobProgress }[]; done: { id: string; w: string }[] };
 
 export function crewOf(live: LiveJobs | undefined, boxIds: string[]): Crew {
   const per = new Map<string, number>();

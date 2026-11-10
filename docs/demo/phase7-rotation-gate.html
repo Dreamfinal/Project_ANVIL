@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เดโม เกตทีละรายการ</title>
+<style>
+  :root { --bg:#f6f5f1; --panel:#fff; --line:#e4e2da; --line-strong:#cfccc1; --text:#2b2a26; --muted:#77746b;
+    --accent:#2f6fde; --soft:#eef4ff; --ok:#2e7d4f; --oksoft:#e3f3e8; --warn:#b26b00; --warnsoft:#fff3dc;
+    --gate:#c98a1a; --gatesoft:#fdf8ec; --bad:#c0392b; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font-family:"Sarabun","Leelawadee UI","Segoe UI",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  .note { background:#fff8e6; border-bottom:1px solid #f0dca8; padding:8px 16px; font-size:13px; line-height:1.6; }
+  .wrap { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(320px,0.9fr); gap:16px; padding:14px 16px 40px; max-width:1400px; margin:0 auto; }
+  @media (max-width:980px) { .wrap { grid-template-columns:1fr; } }
+  h2 { font-size:15px; margin:0 0 8px; }
+  .muted { color:var(--muted); font-size:12.5px; } .small { font-size:13px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  /* the canvas */
+  .canvas { background-image:radial-gradient(#d9d6cc 1px, transparent 1px); background-size:18px 18px; background-color:#f3f2ed;
+    border:1px solid var(--line); border-radius:12px; padding:22px 18px; display:flex; align-items:center; gap:0; overflow-x:auto; min-height:230px; }
+  .node { background:#fff; border:1.5px solid var(--line-strong); border-radius:12px; min-width:150px; flex:none; position:relative; }
+  .node .hd { padding:8px 10px 4px; font-weight:700; }
+  .node .sub { font-size:11.5px; color:var(--muted); padding:0 10px 6px; }
+  .node .ports { display:flex; justify-content:space-between; gap:14px; padding:6px 10px 10px; font-size:12px; border-top:1px solid var(--line); }
+  .node .ports div { display:flex; flex-direction:column; gap:6px; }
+  .node .ports .o { text-align:right; }
+  .gate { background:var(--gatesoft); border-color:#e2b866; min-width:190px; cursor:pointer; }
+  .gate.sel { box-shadow:0 0 0 3px var(--accent); border-color:var(--accent); }
+  .gate .hd { display:flex; gap:8px; align-items:center; color:#6b4a0f; }
+  .gate .sym { width:28px; height:28px; border:2px solid var(--gate); border-radius:7px; display:grid; place-items:center; font-size:14px; color:var(--gate); font-weight:800; }
+  .meter { margin:0 10px 8px; height:8px; background:#efe6cf; border-radius:99px; overflow:hidden; }
+  .meter > i { display:block; height:100%; background:var(--gate); transition:width .4s; }
+  .box { border-color:#d9d6cc; }
+  .box .tag { font-size:11px; padding:0 7px; border-radius:99px; background:#fbe7e2; color:#a9442f; margin-left:6px; font-weight:600; }
+  .timer .hd { color:#6b4a0f; }
+  .wire { width:46px; height:2px; background:#a9a69c; position:relative; flex:none; }
+  .wire::after { content:""; position:absolute; right:-1px; top:-4px; border-left:7px solid #a9a69c; border-top:5px solid transparent; border-bottom:5px solid transparent; }
+  .wire.go { background:var(--accent); } .wire.go::after { border-left-color:var(--accent); }
+  .branch { display:flex; flex-direction:column; gap:26px; }
+  .branch .row { display:flex; align-items:center; }
+  .pill { font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--line-strong); background:#fff; }
+  .pill.on { border-color:var(--accent); background:var(--soft); color:var(--accent); font-weight:700; }
+  /* the run log */
+  .sim { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .btn { border:1px solid var(--line-strong); background:#fff; border-radius:8px; padding:6px 13px; font:inherit; cursor:pointer; }
+  .btn.primary { background:var(--ok); color:#fff; border-color:var(--ok); font-weight:700; }
+  .btn.sm { padding:2px 9px; font-size:12.5px; }
+  .btn.danger { color:var(--bad); border-color:#e3b3ad; }
+  .log { margin-top:10px; display:flex; flex-direction:column; gap:6px; max-height:300px; overflow:auto; }
+  .ev { border:1px solid var(--line); border-radius:9px; padding:7px 10px; background:#fff; font-size:13px; line-height:1.55; }
+  .ev.done { background:var(--warnsoft); border-color:#f0d39a; }
+  .ev .f { font-family:Consolas,monospace; font-size:12px; background:#faf9f5; border:1px solid var(--line); border-radius:6px; padding:4px 7px; margin-top:4px; white-space:pre-wrap; }
+  /* the inspector */
+  .insp h3 { margin:0 0 4px; font-size:16px; }
+  .field { margin:12px 0; }
+  .field > label, .field .lb { display:block; font-weight:700; font-size:13px; margin-bottom:5px; }
+  input.txt, textarea { width:100%; border:1px solid var(--line-strong); border-radius:8px; padding:6px 9px; font:inherit; font-size:13px; }
+  .items { display:flex; flex-direction:column; gap:3px; }
+  .item { display:flex; gap:8px; align-items:center; padding:4px 7px; border-radius:7px; font-size:13px; }
+  .item.next { background:var(--soft); outline:1.5px solid var(--accent); }
+  .item.used { color:var(--muted); }
+  .item.used .t { text-decoration:line-through; }
+  .item .n { width:22px; text-align:right; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .item .t { flex:1; overflow-wrap:anywhere; }
+  .item .w { font-size:11.5px; color:var(--muted); white-space:nowrap; }
+  .opt { display:flex; gap:8px; align-items:flex-start; padding:6px 8px; border:1px solid var(--line); border-radius:8px; margin:5px 0; cursor:pointer; font-size:13px; }
+  .opt.on { border-color:var(--accent); background:#f7faff; }
+  .opt input { margin-top:3px; }
+  .hint { font-size:12.5px; color:var(--muted); line-height:1.55; margin-top:4px; }
+  .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#2b2a26; color:#fff; border-radius:10px; padding:8px 14px; font-size:13px; }
+</style>
+</head>
+<body>
+<div class="note">
+  <b>เดโม เกต "ทีละรายการ"</b> (ยังไม่ได้ทำจริง) · ทีมใส่รายการ 10 เว็บไว้ในเกต ทุกครั้งที่มีงานผ่าน เกตแนบ <b>เว็บถัดไปที่ยังไม่เคยใช้</b> ให้กล่องหาข่าว แล้วจดเองว่าใช้ไปแล้ว
+  · จำข้ามทุกรอบ ไม่ซ้ำแม้รันพร้อมกันหลายงาน · Agent ไม่ต้องจำอะไร
+  · <b>ลองกด</b> "▶ รัน 1 ครั้ง" / "▶ รันพร้อมกัน 3 งาน" ด้านล่าง และแก้ค่าในแผงทางขวา
+</div>
+<div class="wrap">
+  <div>
+    <h2>ผัง</h2>
+    <div class="canvas">
+      <div class="node timer">
+        <div class="hd">⏰ Timer นาฬิกา</div>
+        <div class="sub">ทุกวัน 06:00</div>
+        <div class="ports"><div></div><div class="o">ถึงเวลา</div></div>
+      </div>
+      <div class="wire" id="w1"></div>
+      <div class="node gate sel" id="gateNode">
+        <div class="hd"><span class="sym">≡</span><span><span id="gName">ทีละรายการ</span><div class="muted" style="font-weight:400" id="gSub"></div></span></div>
+        <div class="meter"><i id="gMeter"></i></div>
+        <div class="ports"><div><span>เข้า</span></div><div class="o"><span>ถัดไป</span><span>ครบแล้ว</span></div></div>
+      </div>
+      <div class="branch">
+        <div class="row"><div class="wire" id="w2"></div>
+          <div class="node box"><div class="hd">หาข่าว<span class="tag">Agent</span></div>
+            <div class="ports"><div><span>เว็บ <span class="pill">.md</span></span></div><div class="o"><span>ข่าว <span class="pill">.md</span></span></div></div></div>
+        </div>
+        <div class="row"><div class="wire" id="w3"></div>
+          <div class="node box"><div class="hd">แจ้งทีม<span class="tag">Agent</span></div>
+            <div class="sub">"ครบ 10 เว็บแล้ว"</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="sim">
+      <button class="btn primary" id="once">▶ รัน 1 ครั้ง</button>
+      <button class="btn" id="three">▶ รันพร้อมกัน 3 งาน</button>
+      <span class="muted">= จำลองว่า Timer ถึงเวลา / มีคนกดรัน · ปิดเดโมแล้วเปิดใหม่ = รอบใหม่ แต่เกตยังจำได้ (เก็บใน localStorage ของเดโม)</span>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <b class="small">ที่เกิดขึ้นแต่ละครั้ง</b> <span class="muted">(ล่าสุดอยู่บน)</span>
+      <div class="log" id="log"><div class="muted">ยังไม่ได้รัน</div></div>
+    </div>
+  </div>
+
+  <div class="card insp">
+    <h3>เกต · ทีละรายการ</h3>
+    <div class="hint">ทุกครั้งที่มีของเข้า ส่งต่อพร้อม "รายการถัดไปที่ยังไม่เคยใช้" 1 รายการ แล้วขีดรายการนั้นทิ้ง · จำข้ามทุกรอบของโรงงานนี้</div>
+    <div class="field"><label>ชื่อบนผัง</label><input class="txt" id="name" value="ทีละรายการ"></div>
+    <div class="field">
+      <div class="lb">รายการ <span class="muted" id="cnt"></span></div>
+      <textarea id="list" rows="5"></textarea>
+      <div class="hint">หนึ่งบรรทัดต่อหนึ่งรายการ · แก้แล้วรายการที่เคยใช้ (ชื่อเดิม) ยังนับว่าใช้แล้ว</div>
+    </div>
+    <div class="field">
+      <div class="lb">ความคืบหน้า</div>
+      <div class="items" id="items"></div>
+      <div class="sim" style="margin-top:8px">
+        <button class="btn sm" id="skip">ข้ามรายการถัดไป</button>
+        <button class="btn sm danger" id="reset">↺ เริ่มใหม่ที่รายการแรก</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="lb">เมื่อใช้ครบทุกรายการ</div>
+      <label class="opt" id="oLoop"><input type="radio" name="end" value="loop"> <span>เริ่มรอบใหม่ที่รายการแรกเอง<div class="hint">ไม่หยุด วนไปเรื่อยๆ · ไม่มีอะไรออกขา "ครบแล้ว"</div></span></label>
+      <label class="opt" id="oStop"><input type="radio" name="end" value="stop"> <span>หยุด แล้วส่งออกขา "ครบแล้ว"<div class="hint">งานที่มาหลังจากนั้นไม่ไปกล่องหาข่าว · ต่อขา "ครบแล้ว" ไปแจ้งทีมได้ · กด ↺ เพื่อเริ่มใหม่</div></span></label>
+    </div>
+    <div class="field">
+      <div class="lb">กล่องถัดไปได้อะไร</div>
+      <div class="hint">ไฟล์ <code>in/เว็บ/รายการ.md</code> หนึ่งไฟล์ ข้างในคือรายการที่ได้ เช่น <code>https://www.thairath.co.th</code> และบรรทัด "รายการที่ 4 จาก 10" · AGENTS.md ของกล่องหาข่าวเขียนแค่ "เข้าเว็บในไฟล์รายการ แล้วหาข่าว"</div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script>
+const KEY = "anvil-demo-rotation";
+const DEFAULT = ["https://www.thairath.co.th", "https://www.khaosod.co.th", "https://www.matichon.co.th", "https://www.bangkokbiznews.com",
+  "https://www.thaipbs.or.th", "https://www.prachachat.net", "https://www.posttoday.com", "https://www.dailynews.co.th",
+  "https://www.springnews.co.th", "https://www.nationtv.tv"];
+let st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } })()
+  || { list: DEFAULT, used: {}, end: "stop", name: "ทีละรายการ", log: [], round: 1 };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* demo */ } };
+const $ = (id) => document.getElementById(id);
+const now = () => new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const nextIdx = () => st.list.findIndex((x) => !st.used[x]);
+const usedCount = () => st.list.filter((x) => st.used[x]).length;
+
+function take(job) {
+  let i = nextIdx();
+  if (i < 0 && st.end === "loop") { st.used = {}; st.round += 1; i = 0; }
+  if (i < 0) return { done: true, job };
+  const item = st.list[i];
+  st.used[item] = { at: now(), job };
+  return { item, n: i + 1, job };
+}
+function run(k) {
+  const res = [];
+  for (let j = 0; j < k; j++) res.push(take(`งาน ${st.log.length + j + 1}`));
+  // the same moment for every job of this press: the gate hands out one item each, in order, never twice
+  for (const r of res) st.log.unshift({ ...r, at: now() });
+  st.log = st.log.slice(0, 40);
+  save(); render(res);
+}
+function render(flash) {
+  const used = usedCount(), total = st.list.length, ni = nextIdx();
+  $("gName").textContent = st.name;
+  $("gSub").textContent = ni < 0 ? `ครบ ${total}/${total}${st.end === "stop" ? " · หยุดแล้ว" : ""}` : `ใช้ไป ${used}/${total} · ถัดไป: รายการที่ ${ni + 1}`;
+  $("gMeter").style.width = `${total ? (used / total) * 100 : 0}%`;
+  $("cnt").textContent = `(${total} รายการ)`;
+  if (document.activeElement !== $("list")) $("list").value = st.list.join("\n");
+  if (document.activeElement !== $("name")) $("name").value = st.name;
+  $("items").innerHTML = st.list.map((x, i) => {
+    const u = st.used[x];
+    return `<div class="item ${u ? "used" : ""} ${i === ni ? "next" : ""}"><span class="n">${i + 1}</span><span class="t">${x}</span>
+      <span class="w">${u ? `✓ ${u.job} · ${u.at}` : i === ni ? "← ถัดไป" : ""}</span></div>`;
+  }).join("");
+  $("oLoop").className = "opt" + (st.end === "loop" ? " on" : ""); $("oStop").className = "opt" + (st.end === "stop" ? " on" : "");
+  $("oLoop").querySelector("input").checked = st.end === "loop"; $("oStop").querySelector("input").checked = st.end === "stop";
+  $("log").innerHTML = st.log.length ? st.log.map((e) => e.done
+    ? `<div class="ev done"><b>${e.job}</b> · ${e.at} · ครบทุกรายการแล้ว → ออกขา <b>ครบแล้ว</b> ไปกล่อง "แจ้งทีม" (ไม่ไปกล่องหาข่าว)</div>`
+    : `<div class="ev"><b>${e.job}</b> · ${e.at} · เกตให้ <b>รายการที่ ${e.n}</b> → กล่องหาข่าวได้ไฟล์
+        <div class="f">in/เว็บ/รายการ.md\n${e.item}\nรายการที่ ${e.n} จาก ${st.list.length}</div></div>`).join("")
+    : `<div class="muted">ยังไม่ได้รัน</div>`;
+  const anyDone = flash?.some((r) => r.done), anyItem = flash?.some((r) => !r.done);
+  $("w1").className = "wire" + (flash ? " go" : ""); $("w2").className = "wire" + (anyItem ? " go" : ""); $("w3").className = "wire" + (anyDone ? " go" : "");
+  if (flash) setTimeout(() => { $("w1").className = $("w2").className = $("w3").className = "wire"; }, 900);
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; setTimeout(() => (el.hidden = true), 1800); }
+
+$("once").onclick = () => run(1);
+$("three").onclick = () => run(3);
+$("skip").onclick = () => { const i = nextIdx(); if (i < 0) return toast("ครบทุกรายการแล้ว"); st.used[st.list[i]] = { at: now(), job: "ข้าม (คนกด)" }; save(); render(); };
+$("reset").onclick = () => { st.used = {}; st.round += 1; st.log = []; save(); render(); toast("เริ่มใหม่ที่รายการแรกแล้ว"); };
+$("list").oninput = (e) => { st.list = e.target.value.split("\n").map((s) => s.trim()).filter(Boolean); save(); render(); };
+$("name").oninput = (e) => { st.name = e.target.value || "ทีละรายการ"; save(); render(); };
+document.querySelectorAll("input[name=end]").forEach((r) => r.onchange = () => { st.end = r.value; save(); render(); });
+render();
+</script>
+</body>
+</html>

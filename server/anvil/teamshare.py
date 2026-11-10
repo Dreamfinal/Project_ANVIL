@@ -109,16 +109,19 @@ def flow_agents(db: Database, flow: dict[str, Any]) -> list[dict[str, Any]]:
 
 def member_flow(db: Database, name: str, flow: Any, agents: Any) -> dict[str, Any]:
     """The flow a member runs, as they have it in the team web: their boxes with the Agents they carry
-    (bundle.ts ShareState), never the owner's library. Only a flow opened to the team, and nothing that
-    reaches past the member's own run: a pipe to another factory would start work on the owner's machines."""
+    (bundle.ts ShareState), never the owner's library. Only a flow opened to the team. A pipe to another factory
+    is fine when that factory is open to the team too (phase 7 10F, owner 10 Nov 2026: "ใครกด ก็รันที่เครื่องคนนั้น"):
+    what it sends is worked on there by a run of the same member, on their machine (factories._member_runs)."""
     check_open(db, name)
     if not isinstance(flow, dict) or flow.get("schema") != "anvil-flow/1" or not isinstance(flow.get("nodes"), list):
         raise ShareError(422, "NOT_A_FLOW", "ไม่ใช่ผัง ANVIL")
-    sends = [n.get("label") or n.get("id") for n in flow["nodes"]
-             if isinstance(n, dict) and (n.get("gate") or {}).get("type") == "send"]
-    if sends:
-        raise ShareError(422, "MEMBER_SEND", f"ผังนี้มีท่อส่งไปโรงงานอื่น ({', '.join(map(str, sends))}) "
-                                             "สมาชิกทีมรันผังที่ส่งของไปโรงงานอื่นไม่ได้ เพราะจะไปเริ่มงานบนเครื่องหัวหน้า ให้หัวหน้ารันแทน")
+    team = set(shared(db))
+    closed = [f"{n.get('label') or n.get('id')} → {(n.get('gate') or {}).get('factory') or '?'}" for n in flow["nodes"]
+              if isinstance(n, dict) and (n.get("gate") or {}).get("type") == "send"
+              and str((n.get("gate") or {}).get("factory") or "").strip() not in team]
+    if closed:
+        raise ShareError(422, "MEMBER_SEND", f"ท่อส่งไปโรงงานที่ยังไม่ได้เปิดให้ทีม ({', '.join(closed)}) "
+                                             "ให้หัวหน้าเปิดโรงงานปลายทางให้ทีมก่อน แล้วรันได้")
     defs = {a["id"]: a for a in agents or [] if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("def"), dict)}
     nodes = []
     for n in flow["nodes"]:

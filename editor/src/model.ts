@@ -15,8 +15,11 @@ export const PORT_HEAD = 20;
 export const IN_HEAD = "ขาเข้า (input)";
 export const OUT_HEAD = "ขาออก (output)";
 
+/** the row of 📝 Notes stuck on a box (phase 7 item 17), between its head and its ports: a fixed height, so
+ *  the port handles keep their places */
+export const NOTE_ROW = 26;
 export function boxHeight(d: BoxData) {
-  return BOX_HEAD + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 10;
+  return BOX_HEAD + (d.notes?.length ? NOTE_ROW : 0) + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 10;
 }
 export function groupPortsHeight(d: GroupData) {
   return GROUP_HEAD + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
@@ -63,12 +66,20 @@ export function gateKey(d: GateData) {
   return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
 }
 
+/** AND: one way out per way in (owner 10 Nov 2026: "ข้อความ+รูป … AND มันควรกำหนดขาออกได้"): leg "in1" leaves by
+ *  "o_in1" with the same name, so text and picture reach their own ports of the next box (still as one job) */
+export function andOutputs(inputs: { id: string; name: string }[]) {
+  return inputs.map((p) => ({ id: `o_${p.id}`, name: p.name }));
+}
+/** an AND gate drawn before 10 Nov 2026: one "ออก" carrying every leg */
+export const andOneOut = (d: GateData) => d.gtype === "and" && d.outputs.length === 1 && d.outputs[0].id === "out";
+
 export function newGate(kind: string, position: { x: number; y: number }, parentId?: string): GateNode {
   const two = () => [{ id: "in1", name: "1" }, { id: "in2", name: "2" }];
   const spec: Record<string, Pick<GateData, "gtype" | "config" | "inputs" | "outputs">> = {
     or: { gtype: "or", config: {}, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
-    and: { gtype: "and", config: { mode: "pair" }, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
-    and_all: { gtype: "and", config: { mode: "all" }, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
+    and: { gtype: "and", config: { mode: "pair" }, inputs: two(), outputs: andOutputs(two()) },
+    and_all: { gtype: "and", config: { mode: "all" }, inputs: two(), outputs: andOutputs(two()) },
     xor: { gtype: "xor", config: {}, inputs: two(), outputs: [{ id: "out", name: "ออก" }] },
     timeout: { gtype: "timeout", config: { seconds: 1800 },
       inputs: [{ id: "start", name: "เริ่มนับ" }, { id: "arrived", name: "มาแล้ว" }], outputs: [{ id: "late", name: "เกินเวลา" }] },
@@ -329,7 +340,8 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
       inputs: n.data.inputs, outputs: n.data.outputs };
     if (n.type === "box") {
       const d = n.data;
-      return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires };
+      return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires,
+        ...(d.notes?.length ? { notes: d.notes } : {}) };
     }
     if (n.type === "gate") {
       return { ...base, kind: "gate", gate: { type: n.data.gtype, ...n.data.config } };
@@ -363,7 +375,7 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
       const n: BoxNode = { ...common, type: "box", data: {
         label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [],
         executor: migrateExecutor(f.executor ?? { type: "passthrough" }), trigger: f.trigger ?? "each",
-        concurrency: f.concurrency ?? null, requires: f.requires ?? [] } };
+        concurrency: f.concurrency ?? null, requires: f.requires ?? [], ...(f.notes?.length ? { notes: f.notes } : {}) } };
       return n;
     }
     if (f.kind === "gate") {
@@ -433,7 +445,7 @@ export const ATTACH_LABEL: Record<string, string> = {
 };
 
 /** Boxes no longer wait by themselves: a box set to "wait for all ports" (old files) becomes an
- * AND gate in front of the box, one gate leg per old port, and the box keeps a single input. */
+ * AND gate in front of the box, one gate leg per old port, each leg out to the box's own port again. */
 export function migrateWaitingBoxes(nodes: AnvilNode[], edges: AnvilEdge[]) {
   let count = 0;
   const outNodes: AnvilNode[] = [];
@@ -444,16 +456,17 @@ export function migrateWaitingBoxes(nodes: AnvilNode[], edges: AnvilEdge[]) {
     const ports = n.data.inputs;
     if (ports.length < 2) { outNodes.push({ ...n, data: { ...n.data, trigger: "each" } }); continue; }
     const gate = newGate("and", { x: n.position.x - GATE_W - 60, y: n.position.y }, n.parentId);
-    gate.data = { ...gate.data, label: `รอครบ · ${n.data.label}`,
-      inputs: ports.map((p) => ({ id: `l_${p.id}`, name: p.name })) };
-    const first = ports[0];
+    const legs = ports.map((p) => ({ id: `l_${p.id}`, name: p.name }));
+    gate.data = { ...gate.data, label: `รอครบ · ${n.data.label}`, inputs: legs, outputs: andOutputs(legs) };
     outEdges = outEdges.map((e) => {
       const h = parseHandle(e.targetHandle);
       return e.target === n.id && h ? { ...e, target: gate.id, targetHandle: `in:l_${h.port}` } : e;
     });
-    outEdges.push({ id: uid("e"), source: gate.id, sourceHandle: "out:out", target: n.id, targetHandle: `in:${first.id}`,
-      data: { maxHops: null } });
-    outNodes.push(gate, { ...n, data: { ...n.data, trigger: "each", inputs: [{ id: first.id, name: "ชิ้นส่วน", required: true }] } });
+    for (const p of ports) {
+      outEdges.push({ id: uid("e"), source: gate.id, sourceHandle: `out:o_l_${p.id}`, target: n.id, targetHandle: `in:${p.id}`,
+        data: { maxHops: null } });
+    }
+    outNodes.push(gate, { ...n, data: { ...n.data, trigger: "each" } });
   }
   return { nodes: outNodes, edges: outEdges, count };
 }

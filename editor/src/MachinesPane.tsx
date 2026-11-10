@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
+import { teamUrl } from "./team/mode";
 
 type Props = {
   workers: WorkersState | null;
@@ -173,6 +174,11 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
             ? <button className="link small danger-link" onClick={newToken}>แน่ใจ? กดอีกครั้งเพื่อเปลี่ยน</button>
             : <button className="link small" onClick={() => askTwice("token")}>เปลี่ยนรหัส</button>)}
           <div className="muted small">ให้เจ้าของเครื่องอื่นใส่ตอนเปิด Worker แล้วรอคุณกดอนุมัติที่นี่</div>
+        </div>
+        <div><span className="k">เว็บทีม</span>{" "}
+          <span className="addr">{teamUrl() || "ยังไม่ได้ตั้ง"}</span>{" "}
+          {teamUrl() && <button className="link small" onClick={() => { navigator.clipboard?.writeText(teamUrl()).then(() => say("คัดลอกลิงก์เว็บทีมแล้ว"), () => {}); }}>คัดลอก</button>}
+          <div className="muted small">ส่งลิงก์นี้ให้ทีม · เขากด "ขอเข้าทีม" แล้วคุณอนุมัติที่นี่ · ผังที่ทีมเห็นคือผังที่กด "เปิดให้ทีม" ในหน้าโปรเจกต์</div>
         </div>
         {backups && (
           <div><span className="k">สำรองข้อมูล</span>{" "}

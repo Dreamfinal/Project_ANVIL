@@ -28,8 +28,11 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
 export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "HELD" | "READ_FAILS" | "QC_FAILS", number>>;
 /** who works on what right now (phase 5 D): per box the jobs being worked on (machine, seconds so far),
  *  jobs that finished in the last few seconds, and the machines' names */
+/** what the machine says about a job it works on, from the AI tool's log: model · effort · steps taken (web
+ *  searches, commands) · the latest step · seconds since the log last grew (quiet) · age of this note (s) */
+export type JobProgress = { model?: string; effort?: string; steps?: number; last?: string; quiet?: number; age?: number };
 export type LiveJobs = {
-  claimed: Record<string, { w: string; s: number }[]>;
+  claimed: Record<string, { w: string; s: number; p?: JobProgress }[]>;
   recent: { id: string; box: string; w: string; ago: number }[];
   workers: Record<string, string>;
 };
@@ -44,6 +47,10 @@ export type RunSettings = {
   workers?: string[];
   /** "เอาของที่รออยู่": take what other factories sent while this one was not running */
   inbox?: boolean;
+  /** phase 7 10F "ทำต่อของที่คาอยู่": first = in front of the first box of the range, all = anywhere in the factory */
+  take?: "first" | "all";
+  /** phase 7 10F "หลายโรงงาน / ทุกโรงงาน": the other factories run with this one, as a group */
+  factories?: string[];
 };
 /** phase 7 10C: a factory and the inboxes (receive gates) other factories can send to */
 export type FactoryInfo = { name: string; inboxes: { id: string; label: string; format: string | null; autostart: boolean }[] };
@@ -67,8 +74,11 @@ export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled" | "stopping" | "stopped";
   live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" };
   range?: { from: string; to: string; out_of_range: number }; workers?: string[];
+  /** phase 7 10F: the other factories' runs started with this one · pieces taken from what waited */
+  group?: { flow: string; run_id: string; state: "running" | "stopped" | "cancelled" | "finished" }[]; taken?: number;
   /** phase 7 item 5: started by a team member (runs only on their machine, their Codex quota) */
-  by?: { member_id: string; name: string };
+  /** machine = that member has set up a receiving machine at all (false: the installer comes first) */
+  by?: { member_id: string; name: string; machine?: boolean };
   /** team web only: the member's own machine, and whether this run is theirs */
   my_worker?: { name: string; online: boolean } | null; mine?: boolean;
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
@@ -89,6 +99,19 @@ export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: 
   /** the files the job that made this piece got (to show what the box itself added) */
   input_items: { name: string; sha256: string; size: number }[] };
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
+/** phase 7 10F: a row of the left tab's project list */
+export type ProjectRow = { name: string; missing: boolean; team: boolean; running: boolean;
+  people: { name: string; side: string; color: string }[]; sends: string[] };
+/** phase 7 10E: work sitting at a box over every run · here = finished pieces / results sitting there ·
+ *  held = pieces of a stopped run not worked on yet · ready = what "▶" on the box would work on now */
+export type StockBox = { here: number; held: number; ready: number };
+/** 📝 a Note of a factory (phase 7 item 17): free text the Agents of the boxes it is stuck on read before every job */
+export type NoteDoc = { id: string; name: string; text: string; rev: number; at: string | null; by: string };
+export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
+/** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet */
+export type StockPiece = { id: string; kind: "on" | "result" | "held"; run_id: string; trace: string;
+  items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
+  out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
@@ -237,7 +260,24 @@ export const api = {
   compile: (flow: Flow) => call<CompileResult>("POST", "/api/compile", flow),
   publish: (name: string, flow: Flow) => call<{ version_id: string }>("POST", `/api/flows/${encodeURIComponent(name)}/publish`, flow),
   startRun: (version_id: string, inputs: RunInput[], settings?: RunSettings) =>
-    call<{ run_id: string; inputs: number; sets?: number | null; from_inbox?: number }>("POST", "/api/runs", { version_id, inputs, ...settings }),
+    call<{ run_id: string; inputs: number; sets?: number | null; from_inbox?: number; taken?: number;
+      group?: string; runs?: { flow: string; run_id: string; taken: number }[] }>("POST", "/api/runs", { version_id, inputs, ...settings }),
+  /** the left tab's project list: who has each open, running, sends to (phase 7 10F) */
+  projectsOverview: () => call<{ projects: ProjectRow[] }>("GET", "/api/projects/overview"),
+  /** "▶" on a box: a run of that box alone with what waits for it (phase 7 10E) */
+  runBox: (version_id: string, box: string) => call<{ run_id: string; inputs: number; box: string }>("POST", "/api/runs", { version_id, stock: box }),
+  stock: (flow: string) => call<{ boxes: Record<string, StockBox> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock`),
+  stockPieces: (flow: string, node: string) =>
+    call<{ pieces: StockPiece[]; more: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}`),
+  notes: (flow: string) => call<{ notes: NoteDoc[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes`),
+  createNote: (flow: string, name: string, text = "") => call<NoteDoc>("POST", `/api/flows/${encodeURIComponent(flow)}/notes`, { name, text }),
+  saveNote: (flow: string, id: string, patch: { name?: string; text?: string }) =>
+    call<NoteDoc>("PUT", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}`, patch),
+  deleteNote: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}`),
+  noteHistory: (flow: string, id: string) =>
+    call<{ versions: NoteVersion[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}/history`),
+  stockDelete: (flow: string, what: { ids?: string[]; node?: string }) =>
+    call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),
   stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),
   resumeRun: (id: string) => call<{ resumed_jobs: number }>("POST", `/api/runs/${id}/resume`),
   runPresets: (flow: string) => call<RunPreset[]>("GET", `/api/flows/${encodeURIComponent(flow)}/run-presets`),

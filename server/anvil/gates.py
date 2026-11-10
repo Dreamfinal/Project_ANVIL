@@ -151,7 +151,7 @@ def _and_pair_fire(db, s, run, compiled, gid, doc) -> None:
         doc = db.gate_held.find_one_and_update({"_id": doc["_id"]}, {"$set": rest},
                                                return_document=ReturnDocument.AFTER, session=s)
         by = {pk["_id"]: pk for pk in _pkts(db, s, [i for _, i in take])}
-        q.send(db, s, run, compiled, gid, "out", [_piece(by[i], legs.get(p)) for p, i in take if i in by], batch=True)
+        _and_out(db, s, run, compiled, gid, [(p, _piece(by[i], legs.get(p))) for p, i in take if i in by])
     if doc and not any((doc.get("ports") or {}).values()):
         db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
 
@@ -200,8 +200,18 @@ def sweep(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], traces
             db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
             if pairs:
                 by = {pk["_id"]: pk for pk in _pkts(db, s, [i for _, i in pairs])}
-                q.send(db, s, run, compiled, gid, "out",
-                       [_piece(by[i], legs.get(port)) for port, i in pairs if i in by], batch=True)
+                _and_out(db, s, run, compiled, gid, [(port, _piece(by[i], legs.get(port))) for port, i in pairs if i in by])
+
+
+def _and_out(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str,
+             legs: list[tuple[str, dict[str, Any]]]) -> None:
+    """What an AND gate lets go, together: legs = [(input leg, piece)]. One way out per way in ("o_<leg>"): each
+    piece by its own output, one job per next box (queue.send_together). One "out" (as before): all of them in
+    one job into the port that pipe goes to, in folders by leg name."""
+    if compiled["gates"][gid].get("split"):
+        q.send_together(db, s, run, compiled, gid, [(f"o_{leg}", pc) for leg, pc in legs])
+    else:
+        q.send(db, s, run, compiled, gid, "out", [pc for _, pc in legs], batch=True)
 
 
 # --------------------------------------------------------------------------- filter

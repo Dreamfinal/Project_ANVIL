@@ -333,6 +333,43 @@ class RuntimeTests(unittest.TestCase):
             traces = {p["trace"] for p in self.db.packets.find({"_id": {"$in": j["inputs"]["in"]}})}
             self.assertEqual((len(j["inputs"]["in"]), len(traces)), (2, 1), "one piece from each leg, same story")
 
+    def test_g2b_and_with_one_way_out_per_way_in(self):
+        """Owner 10 Nov 2026 ("ข้อความ+รูป … AND มันควรกำหนดขาออกได้"): leg x leaves by o_x, leg y by o_y; the next box
+        gets both in ONE job, each in its own port. "AND ครบทุกชิ้น" the same, with every piece of a leg."""
+        t = "g2b"
+        f = flow([box("S", requires=[t]), box("a", requires=[t]), box("b", requires=[t], executor={"type": "passthrough", "delay": 0.4}),
+                  gate("and2b", "and", ["x", "y"], ["o_x", "o_y"], mode="pair"), box("J", ins=("txt", "pic"), requires=[t])],
+                 [edge("S", "out", "a", "in"), edge("S", "out", "b", "in"), edge("a", "out", "and2b", "x"), edge("b", "out", "and2b", "y"),
+                  edge("and2b", "o_x", "J", "txt"), edge("and2b", "o_y", "J", "pic")])
+        self.workers(1, [t], slots=2)
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        self.wait(run, timeout=60)
+        jobs = list(self.db.jobs.find({"run_id": run, "box": "J"}))
+        self.assertEqual(len(jobs), 3)
+        for j in jobs:
+            self.assertEqual({p: len(ids) for p, ids in j["inputs"].items()}, {"txt": 1, "pic": 1}, "text and picture in their own ports")
+            traces = {p["trace"] for p in self.db.packets.find({"_id": {"$in": j["inputs"]["txt"] + j["inputs"]["pic"]}})}
+            self.assertEqual(len(traces), 1, "the same story")
+        # AND ครบทุกชิ้น: 3 translations + 1 picture, still one job, by port
+        nodes = [box("S", requires=[t]), box("img", requires=[t]), gate("all2b", "and", ["text", "pic"], ["o_text", "o_pic"], mode="all"),
+                 box("asm", ins=("txt", "pic"), requires=[t])]
+        edges = [edge("S", "out", "img", "in"), edge("img", "out", "all2b", "pic"),
+                 edge("all2b", "o_text", "asm", "txt"), edge("all2b", "o_pic", "asm", "pic")]
+        for i in range(3):
+            nodes.append(box(f"tr{i}", requires=[t], executor={"type": "passthrough", "delay": 0.2 * i}))
+            edges += [edge("S", "out", f"tr{i}", "in"), edge(f"tr{i}", "out", "all2b", "text")]
+        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "data": {"n": 9}}])
+        self.wait(run, timeout=60)
+        j = self.db.jobs.find_one({"run_id": run, "box": "asm"})
+        self.assertEqual({p: len(ids) for p, ids in j["inputs"].items()}, {"txt": 3, "pic": 1})
+        # the outputs must follow the legs; one left without a pipe is a warning
+        bad = flow([box("S"), gate("g", "and", ["x", "y"], ["o_x"]), box("J")], [edge("S", "out", "g", "x"), edge("g", "o_x", "J", "in")])
+        codes = {i["code"] for i in self.admin.json("POST", "/api/compile", bad)["issues"] if i["level"] == "error"}
+        self.assertIn("GATE_PORTS", codes)
+        loose = flow([box("S"), box("S2"), gate("g", "and", ["x", "y"], ["o_x", "o_y"]), box("J")],
+                     [edge("S", "out", "g", "x"), edge("S2", "out", "g", "y"), edge("g", "o_x", "J", "in")])
+        self.assertIn("AND_OUT_LOOSE", {i["code"] for i in self.admin.json("POST", "/api/compile", loose)["issues"]})
+
     def test_g3_and_all_waits_until_upstream_is_quiet(self):
         t = "g3"
         nodes = [box("S", requires=[t]), box("img", requires=[t]), gate("all", "and", ["text", "pic"], ["out"], mode="all"),
@@ -588,6 +625,28 @@ class RuntimeTests(unittest.TestCase):
 
     FAKE = {"ANVIL_CODEX": str(HERE / "fake_codex.cmd"), "ANVIL_TEST_PYTHON": sys.executable}
 
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r4_the_canvas_sees_model_effort_and_steps_while_an_agent_works(self):
+        """Owner 10 Nov 2026: "มันรันจริงป่าวเนี่ย … รันด้วยโมเดลอะไร effort อะไร": while Codex works, the machine reads
+        its log and says (with each heartbeat) the model and effort, how many steps, and the latest one."""
+        t = "r4"
+        f = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "PROGRESS ทำงานช้าๆ"})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
+        deadline, seen = time.time() + 40, None
+        while time.time() < deadline:
+            claimed = (self.admin.json("GET", f"/api/runs/{run}").get("live") or {}).get("claimed", {}).get("ag") or []
+            p = (claimed[0].get("p") if claimed else None) or {}
+            if p.get("steps", 0) >= 2:
+                seen = p
+                break
+            time.sleep(0.5)
+        self.assertIsNotNone(seen, "the progress reached the canvas while the job ran")
+        self.assertEqual((seen["model"], seen["effort"]), ("gpt-fake-luna", "high"))
+        self.assertTrue(seen["last"].startswith("รันคำสั่ง:"), seen)
+        self.assertLess(seen["age"], 15)
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+
     def test_p1_python_box_runs_uploaded_scripts(self):
         t = "p1"
         helper = self.upload("helper.py", "def shout(s):\n    return s.upper() + ' !'\n")
@@ -622,6 +681,54 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(job["attempt"], 2, "tried again before giving up")
         self.assertIn("รหัส 3", job["error"])
         self.assertIn("สคริปต์เสีย", job["error"], "what the script printed is kept")
+
+    def test_n1_notes_are_read_every_job_and_editable_ones_come_back(self):
+        """Phase 7 item 17 (owner 10 Nov 2026: "ถ้าเอา note ใส่ input agent จะอ่านมันเสมอ และถ้ามีการแก้โน๊ต รอบหน้าก็ต้อง
+        อ่านใหม่"): a note stuck on a box reaches every job in its latest text; a box allowed to change it sends its
+        change back (two jobs at once: both changes kept, merged); a read-only box cannot change it."""
+        t, name = "n1", "โน้ต-n1"
+        web = self.admin.json("POST", f"/api/flows/{urllib.parse.quote(name)}/notes", {"name": "เว็บข่าว", "text": "- [ ] a.com\n- [ ] b.com\n"})
+        rule = self.admin.json("POST", f"/api/flows/{urllib.parse.quote(name)}/notes", {"name": "กฎ", "text": "ห้ามเดา\n"})
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/flows/{urllib.parse.quote(name)}/notes", {"name": "กฎ", "text": ""})
+        self.assertEqual(e.exception.status, 409, "one name once")
+        # the box reads both notes, writes what it read as its result, and ticks one line of the note it may change
+        script = self.upload("note.py", """
+            import json, pathlib, os
+            p = json.load(open("ports.json", encoding="utf-8"))
+            web = pathlib.Path(p["notes"]["เว็บข่าว"]["file"])
+            rule = pathlib.Path(p["notes"]["กฎ"]["file"])
+            seen = web.read_text(encoding="utf-8") + "|" + rule.read_text(encoding="utf-8")
+            tag = os.environ["ANVIL_TRACE"][-4:]
+            web.write_text(web.read_text(encoding="utf-8") + f"- [x] {tag}\\n", encoding="utf-8")
+            rule.write_text("แก้ไม่ได้\\n", encoding="utf-8")
+            out = pathlib.Path(list(p["outputs"].values())[0])
+            (out / "seen.txt").write_text(seen, encoding="utf-8")
+        """)
+        f = {**flow([box("B", requires=[t], executor={"type": "python", "scripts": [script], "main": "note.py"},
+                         notes=[{"id": web["id"], "mode": "rw"}, {"id": rule["id"], "mode": "r"}])], []), "name": name}
+        self.workers(1, [t], slots=2)
+        run = self.start_named(name, f, [{"box": "B", "port": "in", "data": {"n": i}} for i in range(2)])
+        self.wait(run, timeout=60)
+        notes = {n["name"]: n for n in self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes")["notes"]}
+        ticked = [l for l in notes["เว็บข่าว"]["text"].split("\n") if l.startswith("- [x]")]
+        self.assertEqual(len(ticked), 2, "both jobs' lines kept, even when they read the same version")
+        self.assertTrue(notes["เว็บข่าว"]["by"].startswith("Agent (B"))
+        self.assertEqual(notes["กฎ"]["text"], "ห้ามเดา\n", "a read-only note is not changed by the box")
+        seen = [self.body(r["items"][0]) for r in self.admin.json("GET", f"/api/runs/{run}/results")]
+        self.assertTrue(all("- [ ] a.com" in s and "ห้ามเดา" in s for s in seen), "every job read the notes")
+        # the team changes the note: the next job reads the new text; the old one is kept to go back to
+        self.admin.json("PUT", f"/api/flows/{urllib.parse.quote(name)}/notes/{web['id']}", {"text": "- [ ] c.com\n"})
+        run2 = self.start_named(name, f, [{"box": "B", "port": "in", "data": {"n": 9}}])
+        self.wait(run2, timeout=60)
+        seen2 = self.body(self.admin.json("GET", f"/api/runs/{run2}/results")[0]["items"][0]).replace(chr(13) + chr(10), chr(10))
+        self.assertTrue(seen2.startswith("- [ ] c.com\n") and "a.com" not in seen2, f"the latest text, always: {seen2!r}")
+        hist = self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes/{web['id']}/history")["versions"]
+        self.assertGreaterEqual(len(hist), 3)
+        self.assertEqual(hist[-1]["text"], "- [ ] a.com\n- [ ] b.com\n", "the first version is still there")
+        self.assertEqual(self.admin.json("DELETE", f"/api/flows/{urllib.parse.quote(name)}/notes/{rule['id']}")["deleted"], rule["id"])
+        run3 = self.start_named(name, f, [{"box": "B", "port": "in", "data": {"n": 10}}])
+        self.assertEqual(self.wait(run3, timeout=60)["jobs"], {"FAILED": 1}, "a deleted note is no longer given (the script expected it)")
 
     def test_p3_publish_needs_scripts_to_be_uploaded(self):
         f = flow([box("py", executor={"type": "python", "main": "x.py",
@@ -1375,6 +1482,69 @@ class RuntimeTests(unittest.TestCase):
         st = self.wait(run, timeout=60)
         self.assertEqual((st["state"], st["results"]), ("finished", 2))
 
+    def test_p10_work_sits_at_the_boxes(self):
+        """Phase 7 10E (owner 10 Nov 2026): work belongs to the factory, not to a run. What a box finished and did
+        not pass on sits at that box; "▶" on the next box takes it (and only it); a stopped run's work waits at its
+        box; any piece can be deleted and then no longer counts."""
+        t, name = "p10", "สายพาน-p10"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("v10", "valve", ["in"], ["out"], open=True),
+                  box("C", requires=[t])],
+                 [edge("A", "out", "B", "in"), edge("B", "out", "v10", "in"), edge("v10", "out", "C", "in")])
+        stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
+        box_run = lambda b: self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": b})  # noqa: E731
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+
+        # a stopped run before any machine is on: its work waits at box A
+        old = self.admin.json("POST", "/api/runs", {"version_id": vid, "series": {"conc": 2, "rounds": 1},
+                                                     "inputs": [{"box": "A", "port": "in", "data": {"n": 0}}]})["run_id"]
+        self.admin.json("POST", f"/api/runs/{old}/stop", {"how": "finish"})
+        self.assertEqual(stock()["A"], {"here": 0, "held": 2, "ready": 2})
+        pcs = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
+        self.assertEqual([p["kind"] for p in pcs], ["held", "held"])
+        # delete one of them; "▶" on A takes the other one into a run of A alone
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": [pcs[0]["id"]]})["deleted"], 1)
+        self.assertEqual(stock()["A"]["held"], 1)
+        self.workers(1, [t])
+        r = box_run("A")
+        self.assertEqual(r["inputs"], 1)
+        st = self.wait(r["run_id"])
+        self.assertEqual(st["jobs"], {"DONE": 1}, "box A alone")
+        self.assertEqual(self.db.jobs.count_documents({"run_id": old, "status": "CANCELLED"}), 2, "moved / deleted, not done twice")
+        s = stock()
+        self.assertEqual((s["A"]["here"], s["A"]["held"], s["B"]["ready"]), (1, 0, 1), "A's piece sits at A, waits for B")
+
+        # a run of A → B: what B made sits at B, waiting for C through the valve
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+                               range={"from": "A", "to": "B"})
+        self.wait(run)
+        s = stock()
+        self.assertEqual((s["B"]["here"], s["C"]["ready"]), (2, 2))
+        on_b = self.admin.json("GET", f"/api/flows/{name}/stock/B")["pieces"]
+        self.assertEqual({(p["kind"], tuple(p["to"])) for p in on_b}, {("on", ("C",))})
+        # "▶" on C: works on B's 2 pieces (through the valve), not on A's one; nothing from box 1 again
+        r = box_run("C")
+        self.assertEqual(r["inputs"], 2)
+        st = self.wait(r["run_id"])
+        self.assertEqual((st["jobs"], st["results"]), ({"DONE": 2}, 2))
+        s = stock()
+        self.assertEqual((s["B"]["here"], s["C"]["here"], s["C"]["ready"], s["A"]["here"]), (0, 2, 0, 1),
+                         "like a conveyor: C took them from B; the results sit at C")
+        with self.assertRaises(ApiError) as e:
+            box_run("C")
+        self.assertEqual(e.exception.code, "NOTHING_WAITING")
+
+        # delete a result: gone from the box, from the run's results and from the box's numbers
+        res = self.admin.json("GET", f"/api/flows/{name}/stock/C")["pieces"]
+        self.assertEqual([p["kind"] for p in res], ["result", "result"])
+        seconds = lambda: (self.admin.json("GET", f"/api/flows/{name}/stats")["stats"].get("C", {}).get("seconds") or {}).get("n", 0)  # noqa: E731
+        self.assertEqual(seconds(), 2)
+        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": [res[0]["id"]]})
+        self.assertEqual(stock()["C"]["here"], 1)
+        self.assertEqual(len(self.admin.json("GET", f"/api/runs/{r['run_id']}/results")), 1)
+        self.assertEqual(seconds(), 1, "a deleted piece no longer counts")
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "C"})["deleted"], 1, "all of box C")
+        self.assertEqual(stock().get("C", {}).get("here", 0), 0)
+
     def test_p5_time_target_and_tokens_counted(self):
         t = "p5"
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 0.2})], [])
@@ -1720,7 +1890,7 @@ class RuntimeTests(unittest.TestCase):
                 break
             time.sleep(0.3)
         self.assertEqual(st["state"], "finished", st)
-        self.assertEqual((st["by"]["name"], st["mine"]), ("มิ้นท์", True))
+        self.assertEqual((st["by"]["name"], st["mine"], st["by"]["machine"]), ("มิ้นท์", True, True))
         self.assertEqual(st["my_worker"]["name"], "m3-pc (มิ้นท์)")
         self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["by"]["name"], "มิ้นท์", "the owner sees who ran it")
         res = web.json("GET", f"/api/team/runs/{run}/results", headers=key)
@@ -1732,6 +1902,20 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(he.exception.code, 404, "only files of that run")
         for what in ("logs", "read-checks", "rolls"):
             web.json("GET", f"/api/team/runs/{run}/{what}", headers=key)
+        # the work sitting at the boxes (phase 7 10E): the member sees it, reads its files and may delete it
+        qn = urllib.parse.quote(name)
+        self.assertEqual(web.json("GET", f"/api/team/flows/{qn}/stock", headers=key)["boxes"]["A"]["here"], 1)
+        pc = web.json("GET", f"/api/team/flows/{qn}/stock/A", headers=key)["pieces"]
+        self.assertEqual((pc[0]["kind"], pc[0]["by"]), ("result", "มิ้นท์"))
+        with urllib.request.urlopen(urllib.request.Request(f"{self.url}/api/team/flows/{qn}/blobs/{digest}", headers=key)) as resp:
+            self.assertEqual(resp.read(), data, "a file of a piece sitting at a box")
+        self.assertEqual(web.json("POST", f"/api/team/flows/{qn}/stock/delete", {"ids": [pc[0]["id"]]}, headers=key)["deleted"], 1)
+        self.assertEqual(web.json("GET", f"/api/team/flows/{qn}/stock", headers=key)["boxes"].get("A", {}).get("here", 0), 0)
+        # 📝 Notes (phase 7 item 17): a member who may edit writes one; the save says who
+        nt = web.json("POST", f"/api/team/flows/{qn}/notes", {"name": "ของทีม", "text": "- [ ] 1\n"}, headers=key)
+        nt = web.json("PUT", f"/api/team/flows/{qn}/notes/{nt['id']}", {"text": "- [x] 1\n"}, headers=key)
+        self.assertEqual((nt["by"], [n["name"] for n in web.json("GET", f"/api/team/flows/{qn}/notes", headers=key)["notes"]]),
+                         ("มิ้นท์", ["ของทีม"]))
 
         # the owner's runs: seen, not stopped by a member · runs of flows not opened: not there
         own = self.start({**f, "name": "t"}, [{"box": "A", "port": "in", "data": {"n": 1}}])
@@ -1758,7 +1942,101 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ApiError) as e:
             web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": []}, headers=key)
         self.assertEqual(e.exception.status, 403)
+        web.json("GET", f"/api/team/flows/{qn}/stock", headers=key)
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", f"/api/team/flows/{qn}/stock/delete", {"node": "A"}, headers=key)
+        self.assertEqual(e.exception.status, 403, "view only: may look at the work, not delete it")
+        web.json("GET", f"/api/team/flows/{qn}/notes", headers=key)
+        with self.assertRaises(ApiError) as e:
+            web.json("PUT", f"/api/team/flows/{qn}/notes/{nt['id']}", {"text": "x"}, headers=key)
+        self.assertEqual(e.exception.status, 403, "view only: may read the notes, not change them")
         self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
+
+    def test_m4_a_member_sends_to_another_factory_and_it_runs_on_their_machine(self):
+        """Phase 7 10F (owner 10 Nov 2026: "ใครกด ก็รันที่เครื่องคนนั้น"): a member's run that sends to another
+        factory open to the team makes a run of theirs there, on their machine; the owner's inbox is not touched."""
+        far = {"X-Forwarded-For": "203.0.113.12"}
+        web = Client(self.url)
+        r = web.json("POST", "/api/members/request", {"name": "เบน"}, headers=far)
+        key = {**far, "X-Member-Key": r["key"]}
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "edit"})
+        tag = "m4"
+        log = open(self.tmp / "m4-worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url, "--ticket", r["ticket"],
+                              "--name", "m4-mac", "--tags", tag, "--slots", "1", "--key-file", str(self.tmp / "m4.json"),
+                              "--workdir", str(self.tmp / "work" / "m4")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        fa, fb = self._factories(tag, "m4-ส่ง", "m4-รับ")  # the inbox does not start by itself: a member's pieces do
+        self.admin.json("PUT", "/api/flows/m4-รับ", fb)
+        share = lambda n: self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": n}}, upsert=True)  # noqa: E731
+        share("m4-ส่ง")
+        qa = urllib.parse.quote("m4-ส่ง")
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", f"/api/team/flows/{qa}/publish", {"flow": fa, "agents": []}, headers=key)
+        self.assertEqual(e.exception.code, "MEMBER_SEND", "the other factory is not open to the team yet")
+        share("m4-รับ")
+        v = web.json("POST", f"/api/team/flows/{qa}/publish", {"flow": fa, "agents": []}, headers=key)
+        mine = self.db.central.members.find_one({"_id": r["member_id"]})["worker_id"]
+        workers_of = lambda rid: {(j.get("lease") or {}).get("worker") for j in self.db.factory("m4-รับ").jobs.find({"run_id": rid})}  # noqa: E731
+
+        # "หลายโรงงาน": one press of ▶, a run in each factory, both the member's, on their machine
+        res = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "factories": ["m4-ส่ง", "m4-รับ"],
+                                                  "inputs": [{"box": "A", "port": "in", "data": {"n": 5}}]}, headers=key)
+        self.assertEqual([x["flow"] for x in res["runs"]], ["m4-รับ", "m4-ส่ง"], "the end of the pipe first")
+        rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "m4-รับ")
+        st = self.wait(rb, timeout=60)
+        self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{rb}/results")], [{"n": 5}])
+        self.assertEqual(st["by"]["name"], "เบน")
+        self.assertEqual(workers_of(rb), {mine}, "worked on by the member's machine")
+        self.assertEqual({g["flow"] for g in self.admin.json("GET", f"/api/runs/{res['run_id']}")["group"]}, {"m4-รับ"})
+
+        # one factory only: what it sends waits at the other one (not in the owner's inbox), until taken
+        run = web.json("POST", "/api/team/runs", {"version_id": v["version_id"],
+                                                  "inputs": [{"box": "A", "port": "in", "data": {"n": 6}}]}, headers=key)["run_id"]
+        self.wait(run, timeout=60)
+        self.assertEqual(self.admin.json("GET", "/api/flows/m4-รับ/inbox")["waiting"], {}, "not in the owner's inbox")
+        qb = urllib.parse.quote("m4-รับ")
+        self.assertEqual(web.json("GET", f"/api/team/flows/{qb}/stock", headers=key)["boxes"]["B"]["ready"], 1)
+        vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb, "agents": []}, headers=key)
+        r2 = web.json("POST", "/api/team/runs", {"version_id": vb["version_id"], "stock": "B"}, headers=key)
+        self.assertEqual(r2["inputs"], 1)
+        self.wait(r2["run_id"], timeout=60)
+        self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{r2['run_id']}/results")], [{"n": 6}])
+        self.assertEqual(workers_of(r2["run_id"]), {mine})
+        self.assertIn("projects", web.json("GET", "/api/team/overview", headers=key))
+        self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
+
+    def test_p11_run_several_factories_and_take_what_waits(self):
+        """Phase 7 10F run dialog: "หลายโรงงาน" makes a group of runs that pieces cross into; "ทำต่อของที่คาอยู่" of a
+        whole factory takes what waits there (an inbox too); with nothing anywhere a run is refused."""
+        tag = "p11"
+        fa, fb = self._factories(tag, "p11-ส่ง", "p11-รับ")
+        self.admin.json("PUT", "/api/flows/p11-รับ", fb)
+        self.workers(1, [tag], slots=2)
+        st = self.wait(self._run_as("p11-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 1}}])["run_id"])
+        self.assertEqual(self.admin.json("GET", "/api/flows/p11-รับ/stock")["boxes"]["B"]["ready"], 1, "waits in the inbox, for B")
+        va = self.admin.json("POST", "/api/flows/p11-ส่ง/publish", fa)["version_id"]
+        res = self.admin.json("POST", "/api/runs", {"version_id": va, "factories": ["p11-รับ"],
+                                                    "inputs": [{"box": "A", "port": "in", "data": {"n": 2}}]})
+        rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "p11-รับ")
+        self.wait(res["run_id"])
+        self.wait(rb)
+        self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{rb}/results")], [{"n": 2}],
+                         "the group's run took the piece of its group, not the one waiting")
+        vb = self.admin.json("POST", "/api/flows/p11-รับ/publish", fb)["version_id"]
+        r = self.admin.json("POST", "/api/runs", {"version_id": vb, "inputs": [], "take": "all"})
+        self.assertEqual(r["taken"], 1)
+        self.wait(r["run_id"])
+        self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{r['run_id']}/results")], [{"n": 1}])
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vb, "inputs": [], "take": "all"})
+        self.assertEqual(e.exception.code, "NOTHING_WAITING")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": va, "factories": ["p11-รับ"], "inputs": [], "take": "all"})
+        self.assertEqual(e.exception.code, "NOTHING_WAITING", "a group with nothing to do anywhere")
+        self.assertFalse(list(self.db.factory("p11-รับ").runs.find({"group": {"$exists": True}, "cancelled": {"$ne": True}}))[1:],
+                         "the refused group left no run behind")
 
 
 # ---- phase 5 group 1: tests that start and stop their own Server ------------------------------

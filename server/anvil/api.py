@@ -18,7 +18,7 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -505,6 +505,39 @@ def projects_list(request: Request) -> dict[str, Any]:
             "local": is_local(request)}
 
 
+def _overview(only: set[str] | None) -> dict[str, Any]:
+    """The project list of the left tab (phase 7 10F): per project who has it open, whether a run of it is
+    working (jobs waiting or being worked on), and which projects it sends to. In a steady order (by name),
+    so the list does not jump when someone opens another project."""
+    from . import store
+    from .factories import sends_of
+    from .live import people_in
+    from .teamshare import shared
+    db = get_db()
+    team = set(shared(db))
+    people = people_in()
+    out = []
+    for name in registry().load()["projects"]:
+        if only is not None and name not in only:
+            continue
+        try:
+            doc = _saved_flow(name)
+        except Exception:  # noqa: BLE001 - a folder that cannot be read: listed, marked missing
+            doc = None
+        f = store.for_flow(db, name, create=False)
+        running = bool(f is not None and f.jobs.find_one({"status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}))
+        out.append({"name": name, "missing": doc is None, "team": name in team, "running": running,
+                    "people": people.get(name, []),
+                    "sends": sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]})})
+    out.sort(key=lambda x: x["name"])
+    return {"projects": out}
+
+
+@app.get("/api/projects/overview", dependencies=[Depends(require_admin)])
+def projects_overview() -> dict[str, Any]:
+    return _overview(None)
+
+
 @app.post("/api/projects", dependencies=[Depends(require_admin)])
 def projects_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """สร้างโปรเจกต์ใหม่: <root>/<name>, empty or a copy of another project (its flow, panels and run settings;
@@ -872,12 +905,18 @@ def team_flow_blob(name: str, digest: str, member: dict[str, Any] = Depends(requ
     db = get_db()
     check_open(db, name)
     flow = flow_of(name)
-    if flow is None or not SHA_RE.match(digest):
+    if not SHA_RE.match(digest):
         raise HTTPException(404, "ไม่พบไฟล์")
-    refs = {s for n in flow["nodes"] for s in executor_refs(n.get("executor"))}
-    refs |= {s for a in flow_agents(db, flow) for s in executor_refs(a["def"])}
+    refs: set[str] = set()
+    if flow is not None:
+        refs = {s for n in flow["nodes"] for s in executor_refs(n.get("executor"))}
+        refs |= {s for a in flow_agents(db, flow) for s in executor_refs(a["def"])}
     if digest not in refs:
-        raise HTTPException(404, "ไม่พบไฟล์")
+        # or a file a piece of this factory carries (the work sitting at its boxes, phase 7 10E)
+        from . import store
+        f = store.for_flow(db, name, create=False)
+        if f is None or not f.packets.find_one({"items.sha256": digest}, {"_id": 1}):
+            raise HTTPException(404, "ไม่พบไฟล์")
     return get_blob(digest)
 
 
@@ -902,6 +941,13 @@ def team_flows(member: dict[str, Any] = Depends(require_member)) -> dict[str, An
     flows = [i for i in (_team_flow_info(n) for n in shared(get_db())) if i]
     flows.sort(key=lambda x: x.get("saved_at") or "", reverse=True)
     return {"flows": flows, "role": member.get("role"), "name": member["name"]}
+
+
+@app.get("/api/team/overview")
+def team_overview(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The left tab's project list in the team web (phase 7 10F): only the flows opened to the team."""
+    from .teamshare import shared
+    return _overview(set(shared(get_db())))
 
 
 @app.get("/api/team/flows/{name}")
@@ -961,8 +1007,84 @@ def team_start_run(body: dict[str, Any] = Body(...), member: dict[str, Any] = De
     except q.QueueError:
         raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
     check_open(db, v["name"])
+    if body.get("stock"):  # "▶" on a box (phase 7 10E), on the member's own machine like any run of theirs
+        from .stock import run_box
+        return run_box(db, vid, str(body["stock"]), member=member)
+    if _group_names(body):  # several factories (phase 7 10F): every one open to the team, all on their machine
+        for n in _group_names(body):
+            check_open(db, n)
+        return _start_group(vid, body, member)
     return q.start_run(db, vid, body.get("inputs") or [], max_attempts=body.get("max_attempts"),
-                       series=body.get("series"), range_=body.get("range"), member=member)
+                       series=body.get("series"), range_=body.get("range"), member=member, take=_take(body))
+
+
+@app.get("/api/team/flows/{name}/notes")
+def team_notes_list(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The Notes of a flow opened to the team (phase 7 item 17): everyone sees the same."""
+    from .notes import list_notes
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return {"notes": list_notes(get_db(), name)}
+
+
+@app.post("/api/team/flows/{name}/notes")
+def team_notes_create(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .notes import create
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _notes_call(lambda: create(get_db(), name, body.get("name"), body.get("text"), member["name"]))
+
+
+@app.put("/api/team/flows/{name}/notes/{nid}")
+def team_notes_save(name: str, nid: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .notes import save
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _notes_call(lambda: save(get_db(), name, nid, member["name"], body.get("name"), body.get("text")))
+
+
+@app.delete("/api/team/flows/{name}/notes/{nid}")
+def team_notes_delete(name: str, nid: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .notes import remove
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _notes_call(lambda: remove(get_db(), name, nid))
+
+
+@app.get("/api/team/flows/{name}/notes/{nid}/history")
+def team_notes_history(name: str, nid: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .notes import history
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return {"versions": history(get_db(), name, nid)}
+
+
+@app.get("/api/team/flows/{name}/stock")
+def team_stock(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """Work sitting at each box of a flow opened to the team (phase 7 10E): everyone sees the same."""
+    from .stock import summary
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return summary(get_db(), name, lambda: _saved_flow(name))
+
+
+@app.get("/api/team/flows/{name}/stock/{node}")
+def team_stock_pieces(name: str, node: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .stock import pieces
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return pieces(get_db(), name, node)
+
+
+@app.post("/api/team/flows/{name}/stock/delete")
+def team_stock_delete(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """A member who may edit and run throws away pieces too (owner: the team deletes work that is not good
+    enough and tries again)."""
+    from .stock import delete
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return delete(get_db(), name, ids=body.get("ids") if isinstance(body.get("ids"), list) else None,
+                  node=str(body.get("node") or "") or None)
 
 
 @app.get("/api/team/runs/{run_id}")
@@ -1014,12 +1136,13 @@ def team_run_action(run_id: str, action: str, body: dict[str, Any] = Body(defaul
     from .teamshare import own_run
     db = get_db()
     own_run(db, run_id, member)
+    # the other runs of a group are the member's too (started with the same press of ▶)
     if action == "stop":
-        return q.stop_run(db, run_id, str(body.get("how") or "finish"))
+        return _with_group(run_id, lambda r: q.stop_run(db, r, str(body.get("how") or "finish")))
     if action == "resume":
-        return q.resume_run(db, run_id)
+        return _with_group(run_id, lambda r: q.resume_run(db, r))
     if action == "cancel":
-        return q.cancel_run(db, run_id)
+        return _with_group(run_id, lambda r: q.cancel_run(db, r))
     raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
 
 
@@ -1497,10 +1620,47 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         vid = q.publish(get_db(), body["flow"], get_flow(body["flow"]))["version_id"]
     if not vid:
         raise HTTPException(422, "ต้องระบุ version_id หรือ flow")
+    if body.get("stock"):  # "▶" on a box: what waits for it (phase 7 10E)
+        from .stock import run_box
+        return run_box(get_db(), vid, str(body["stock"]))
+    if _group_names(body):  # "หลายโรงงาน / ทุกโรงงาน" (phase 7 10F)
+        return _start_group(vid, body, None)
     return q.start_run(get_db(), vid, body.get("inputs") or [],
                        max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"),
                        series=body.get("series"), range_=body.get("range"), workers=body.get("workers"),
-                       inbox=bool(body.get("inbox")))
+                       inbox=bool(body.get("inbox")), take=_take(body))
+
+
+def _take(body: dict[str, Any]) -> str | None:
+    """"ทำต่อของที่คาอยู่" in the run dialog: first = in front of the first box of the range, all = the whole factory."""
+    t = body.get("take")
+    return t if t in ("first", "all") else None
+
+
+def _group_names(body: dict[str, Any]) -> list[str]:
+    names = body.get("factories")
+    return [str(n) for n in names[:50] if isinstance(n, str) and n.strip()] if isinstance(names, list) else []
+
+
+def _start_group(vid: str, body: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
+    from .factories import start_group
+    db = get_db()
+    return start_group(db, vid, _group_names(body),
+                       {"inputs": body.get("inputs") or [], "series": body.get("series"), "max_attempts": body.get("max_attempts"),
+                        "workers": None if member else body.get("workers"), "take": _take(body) == "all"},
+                       member, load=_saved_flow_or_fail, publish=lambda n, f: q.publish(db, n, f)["version_id"])
+
+
+def _with_group(run_id: str, act: Callable[[str], dict[str, Any]]) -> dict[str, Any]:
+    """Stop / go on / cancel a run of a group (phase 7 10F): the others of the group too."""
+    from .factories import group_of
+    r = act(run_id)
+    for x in group_of(get_db(), run_id):
+        try:
+            act(x["run_id"])
+        except q.QueueError:
+            pass
+    return r
 
 
 # ---------------------------------------------------------------- pipes to other factories (phase 7 10C)
@@ -1537,12 +1697,12 @@ def flow_inbox_clear(name: str, body: dict[str, Any] = Body(default={})) -> dict
 @app.post("/api/runs/{run_id}/stop", dependencies=[Depends(require_admin)])
 def stop_run(run_id: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
     """"หยุดรับงานใหม่" (how=finish) or "หยุดทันที" (how=now): nothing is lost, "รันต่อ" carries on."""
-    return q.stop_run(get_db(), run_id, str(body.get("how") or "finish"))
+    return _with_group(run_id, lambda r: q.stop_run(get_db(), r, str(body.get("how") or "finish")))
 
 
 @app.post("/api/runs/{run_id}/resume", dependencies=[Depends(require_admin)])
 def resume_run(run_id: str) -> dict[str, Any]:
-    return q.resume_run(get_db(), run_id)
+    return _with_group(run_id, lambda r: q.resume_run(get_db(), r))
 
 
 # saved run settings ("แบบการรัน") per flow, phase 5 E
@@ -1607,7 +1767,7 @@ def cancel_run(run_id: str) -> dict[str, Any]:
                 q.cancel_run(get_db(), rid)
             except q.QueueError:
                 pass
-    return q.cancel_run(get_db(), run_id)
+    return _with_group(run_id, lambda r: q.cancel_run(get_db(), r))
 
 
 @app.post("/api/valves", dependencies=[Depends(require_admin)])
@@ -1620,6 +1780,69 @@ def set_valve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 def get_valves(flow: str) -> dict[str, bool]:
     return {d["_id"].split(":", 1)[1]: bool(d["open"])
             for d in get_db().gate_controls.find({"_id": {"$regex": "^" + re.escape(flow) + ":"}})}
+
+
+@app.get("/api/flows/{name}/stock", dependencies=[Depends(require_admin)])
+def get_stock(name: str) -> dict[str, Any]:
+    """Work sitting at each box over every run (phase 7 10E): {boxes: {id: {here, held, ready}}}."""
+    from .stock import summary
+    return summary(get_db(), name, lambda: _saved_flow(name))
+
+
+@app.get("/api/flows/{name}/stock/{node}", dependencies=[Depends(require_admin)])
+def get_stock_pieces(name: str, node: str) -> dict[str, Any]:
+    from .stock import pieces
+    return pieces(get_db(), name, node)
+
+
+@app.post("/api/flows/{name}/stock/delete", dependencies=[Depends(require_admin)])
+def delete_stock(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Throw away pieces sitting at a box: {ids: [...]} or {node: box id} for all of that box."""
+    from .stock import delete
+    return delete(get_db(), name, ids=body.get("ids") if isinstance(body.get("ids"), list) else None,
+                  node=str(body.get("node") or "") or None)
+
+
+# ---------------------------------------------------------------- 📝 Note (phase 7 item 17)
+
+def _notes_call(fn):
+    from .notes import NoteError
+    try:
+        return fn()
+    except NoteError as e:
+        raise HTTPException(e.status, e.message) from None
+
+
+@app.get("/api/flows/{name}/notes", dependencies=[Depends(require_admin)])
+def notes_list(name: str) -> dict[str, Any]:
+    """The Notes of a factory: free text the Agents of the boxes they are stuck on read before every job."""
+    from .notes import list_notes
+    return {"notes": list_notes(get_db(), name)}
+
+
+@app.post("/api/flows/{name}/notes", dependencies=[Depends(require_admin)])
+def notes_create(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    from .notes import create
+    return _notes_call(lambda: create(get_db(), name, body.get("name"), body.get("text"), "หัวหน้า"))
+
+
+@app.put("/api/flows/{name}/notes/{nid}", dependencies=[Depends(require_admin)])
+def notes_save(name: str, nid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Save (or bring back an old version: text = that version's text). The text before is kept."""
+    from .notes import save
+    return _notes_call(lambda: save(get_db(), name, nid, "หัวหน้า", body.get("name"), body.get("text")))
+
+
+@app.delete("/api/flows/{name}/notes/{nid}", dependencies=[Depends(require_admin)])
+def notes_delete(name: str, nid: str) -> dict[str, Any]:
+    from .notes import remove
+    return _notes_call(lambda: remove(get_db(), name, nid))
+
+
+@app.get("/api/flows/{name}/notes/{nid}/history", dependencies=[Depends(require_admin)])
+def notes_history(name: str, nid: str) -> dict[str, Any]:
+    from .notes import history
+    return {"versions": history(get_db(), name, nid)}
 
 
 @app.get("/api/flows/{name}/stats", dependencies=[Depends(require_admin)])
@@ -1705,15 +1928,18 @@ def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str 
     ticket (the one before stops working). server = the address the web reached this Server at; the installer
     checks it is this Server (server_id) before it sends the ticket anywhere."""
     from .discovery import DiscoveryError, check_url
-    from .installer import make
+    from .installer import MAC_FILENAME, make, make_mac
     from .members import new_ticket
     try:
         server = check_url(str(body.get("server") or ""))
     except DiscoveryError as e:
         raise HTTPException(422, e.message)
     m, ticket = new_ticket(get_db(), x_member_key)
+    if body.get("os") == "mac":  # a member on a Mac: a bash script they run in Terminal
+        text = make_mac(server, server_id(), ticket, m["name"], m["code"], bool(body.get("sheet")))
+        return {"filename": MAC_FILENAME, "text": text.decode("utf-8"), "ticket": ticket, "os": "mac"}
     text = make(server, server_id(), ticket, m["name"], m["code"], bool(body.get("sheet")))
-    return {"filename": "ติดตั้งเครื่องรับงาน ANVIL.cmd", "text": text.decode("utf-8"), "ticket": ticket}
+    return {"filename": "ติดตั้งเครื่องรับงาน ANVIL.cmd", "text": text.decode("utf-8"), "ticket": ticket, "os": "windows"}
 
 
 @app.get("/api/members/worker-kit")
@@ -2050,14 +2276,14 @@ def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require
 
 @app.post("/api/worker/jobs/{job_id}/heartbeat")
 def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
-    return q.heartbeat(get_db(), worker, job_id, str(body.get("token", "")))
+    return q.heartbeat(get_db(), worker, job_id, str(body.get("token", "")), body.get("progress"))
 
 
 @app.post("/api/worker/jobs/{job_id}/complete")
 def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
     return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
                       body.get("outputs") or {}, body.get("read_check"), body.get("log"), body.get("metrics"),
-                      body.get("sources"), body.get("rolls"))
+                      body.get("sources"), body.get("rolls"), body.get("notes"))
 
 
 @app.post("/api/worker/jobs/{job_id}/fail")

@@ -38,7 +38,7 @@ export function SessionBars({ crew, colors, names, avg }: { crew: Crew | undefin
   const done = crew?.done ?? [];
   if (!sessions.length && !done.length) return null;
   const shown = sessions.slice(0, MAX_BARS);
-  return (
+  return (<>
     <div className="slots">
       {shown.map((j, i) => {
         const c = colorOf(colors, j.w);
@@ -53,6 +53,36 @@ export function SessionBars({ crew, colors, names, avg }: { crew: Crew | undefin
       })}
       {sessions.length > MAX_BARS && <span className="more">+{sessions.length - MAX_BARS}</span>}
       {done.slice(0, 6).map((d) => <span key={d.id} className="slot done" title={`เสร็จ · ${names[d.w] ?? "เครื่อง"}`} />)}
+    </div>
+    {sessions.length > 0 && <JobNow j={sessions.reduce((a, b) => (b.s > a.s ? b : a))} more={sessions.length - 1} avg={avg} />}
+  </>);
+}
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const ago = (s: number) => (s < 60 ? `${Math.round(s)} วิ` : `${Math.round(s / 60)} นาที`);
+
+/** The job a box has worked on longest (owner 10 Nov 2026: "มันน่าจะมี % ขยับนะ จะได้รู้ความคืบหน้า … น่าจะบอก
+ *  ก็ยังดีนะว่าปัจจุบันรันด้วย Luna high"): time so far and about how far against the box's average, the AI model
+ *  and effort, how many steps it took and the latest one, as the machine read them from the AI tool's log. */
+function JobNow({ j, more, avg }: { j: { s: number; p?: import("./api").JobProgress }; more: number; avg: number | undefined }) {
+  const p = j.p;
+  const pct = avg ? Math.min(99, Math.round((j.s / avg) * 100)) : null;
+  // the log has not grown for a while (the note is fresh, so the machine is alive but the AI tool is quiet)
+  const quiet = p?.quiet != null ? p.quiet + (p.age ?? 0) : null;
+  return (
+    <div className="job-now">
+      <div className="job-now-line">
+        <span title={avg ? `ทำมา ${clock(j.s)} · กล่องนี้ใช้เวลาเฉลี่ย ${clock(avg)} (เปอร์เซ็นต์ประมาณจากเวลาเฉลี่ย)` : "ยังไม่มีเวลาเฉลี่ยของกล่องนี้"}>
+          ⏱ {clock(j.s)}{pct != null && <b className={j.s > avg! ? "over" : ""}> · ~{pct}%</b>}{avg && j.s > avg ? " (เกินเวลาเฉลี่ย)" : ""}</span>
+        {(p?.model || p?.effort) && <span className="job-model" title="โมเดลและ effort ที่ใช้จริง (อ่านจาก log ของ AI)">🤖 {p.model ?? "ค่าเริ่มของเครื่อง"}{p.effort ? ` · ${p.effort}` : ""}</span>}
+        {more > 0 && <span className="muted">+{more} งาน</span>}
+      </div>
+      {p && (p.last || p.steps) ? (
+        <div className="job-now-last" title={p.last}>
+          {p.steps ? `${p.steps} ขั้น · ` : ""}ล่าสุด: {p.last ?? "เริ่มงาน"}
+          {quiet != null && quiet >= 120 ? <span className="lv-warning"> · เงียบมา {ago(quiet)}</span> : quiet != null ? <span className="muted"> · {ago(quiet)}ที่แล้ว</span> : null}
+        </div>
+      ) : !p && j.s > 15 ? <div className="job-now-last muted">เครื่องรุ่นเก่ายังไม่ส่งรายละเอียด (อัปเดตเครื่องรับงานแล้วจะเห็น)</div> : null}
     </div>
   );
 }

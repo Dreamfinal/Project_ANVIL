@@ -33,6 +33,7 @@ FACTORY_COLLECTIONS = frozenset({
     "runs", "jobs", "packets", "join_buffers", "gate_held", "gate_timers", "gate_seen",
     "series_locks", "series_done", "receipts", "box_counters", "flow_versions",
     "edit_log", "edit_points",  # ประวัติการแก้ (phase 7 item 7)
+    "notes", "note_hist",  # 📝 Note of the factory (phase 7 item 17)
 })
 REGISTRY = "factory_dbs"
 ABOUT = "about"
@@ -111,6 +112,9 @@ def ensure_factory_indexes(db: Database) -> None:
     db.packets.create_index([("run_id", ASCENDING), ("sink", ASCENDING)])
     db.packets.create_index([("run_id", ASCENDING), ("dropped", ASCENDING)])
     db.packets.create_index([("run_id", ASCENDING), ("drop_reason", ASCENDING)])
+    # work sitting at the boxes over every run (phase 7 10E)
+    db.packets.create_index([("sink", ASCENDING), ("sink_port", ASCENDING)], sparse=True)
+    db.packets.create_index([("drop_reason", ASCENDING), ("route", ASCENDING)], sparse=True)
     db.join_buffers.create_index([("run_id", ASCENDING)])
     db.flow_versions.create_index([("name", ASCENDING), ("created_at", ASCENDING)])
     db.gate_held.create_index([("run_id", ASCENDING), ("kind", ASCENDING), ("trace", ASCENDING)])
@@ -122,7 +126,7 @@ def ensure_factory_indexes(db: Database) -> None:
     db.runs.create_index([("series.until", ASCENDING)], sparse=True)
     db.runs.create_index([("created_at", ASCENDING)])
     # made here so they exist before a transaction writes them
-    for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters"):
+    for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist"):
         if name not in db.list_collection_names():
             try:
                 db.create_collection(name)

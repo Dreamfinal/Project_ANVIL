@@ -201,9 +201,13 @@ def _clean_series(series: Any) -> dict[str, Any] | None:
 def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               max_attempts: int | None = None, lease_seconds: int | None = None,
               series: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
-              trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None) -> dict[str, Any]:
+              trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None,
+              take: str | None = None, group: str | None = None) -> dict[str, Any]:
     """inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่").
-    member = the team member who started it from the team web (phase 7 item 5): every job of the run is theirs."""
+    member = the team member who started it from the team web (phase 7 item 5): every job of the run is theirs.
+    take = "ทำต่อของที่คาอยู่" (phase 7 10E/10F): "first" = what waits for the first box of the range, "all" = what
+    waits anywhere in this factory (stock.take). group = runs of several factories started together: pieces one
+    sends to another factory of the group go into that factory's run of the group (factories.arrive)."""
     db = on_version(db, version_id)
     v = _version(db, version_id)
     compiled = v["compiled"]
@@ -219,9 +223,17 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     if isinstance(range_, dict) and (range_.get("from") or range_.get("to")):
         first = _resolve_box(compiled, str(range_.get("from") or ""))
         last = _resolve_box(compiled, str(range_.get("to") or ""))
-        rng = {"from": first, "to": last, "allowed": box_range(compiled, first, last)}
+        allowed = set(box_range(compiled, first, last))
+        if take == "first":  # what waits in front of the first box comes through the gates before it
+            from .stock import _gates_before
+            allowed |= _gates_before(compiled, first)
+        rng = {"from": first, "to": last, "allowed": sorted(allowed)}
         if any(bid != first for bid, *_ in prepared):
             raise QueueError(422, "RANGE_INPUT", f"ของที่ใส่ต้องเข้ากล่องแรกของช่วง ({compiled['boxes'][first]['label']})")
+    if take == "first" and not rng:
+        raise QueueError(422, "TAKE_NEEDS_BOX", "ทำต่อของที่คาก่อนกล่องแรก ต้องเลือกกล่อง")
+    if take and not prepared:
+        ser = None  # sets repeat what was put in; what waits goes in once
     wlist = sorted({str(w) for w in workers})[:500] if isinstance(workers, list) and workers else None
     if ser and ser["conc"] * max(1, len(prepared)) > MAX_SET_PACKETS:
         raise QueueError(422, "TOO_MANY", f"ชุดพร้อมกัน × ของต่อชุด ต้องไม่เกิน {MAX_SET_PACKETS:,} ซอง")
@@ -231,9 +243,10 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
            "max_attempts": max_attempts or MAX_ATTEMPTS, "lease_seconds": lease_seconds or LEASE_SECONDS,
            "inputs": len(prepared),
            **({"range": rng} if rng else {}), **({"workers": wlist} if wlist else {}),
-           **({"trigger": trigger} if trigger else {}),
+           **({"trigger": trigger} if trigger else {}), **({"group": group} if group else {}),
            **({"member": member["_id"], "by": member.get("name") or ""} if member else {})}
     taken = [0]
+    stocked = [0]
     if ser:
         ser["until"] = t0 + timedelta(minutes=ser["targets"]["minutes"]) if ser["targets"].get("minutes") else None
         run.update(series=ser, counters={"results": 0, "tokens": 0},
@@ -246,6 +259,14 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             taken[0] = take_waiting(db, s, run, compiled)
             if taken[0]:
                 db.runs.update_one({"_id": run_id}, {"$set": {"from_inbox": taken[0]}}, session=s)
+        if take:
+            from .stock import take as take_stock
+            stocked[0] = take_stock(db, s, run, compiled, rng["from"] if take == "first" and rng else None)
+            if stocked[0]:
+                db.runs.update_one({"_id": run_id}, {"$set": {"taken": stocked[0]}}, session=s)
+            elif not prepared and not taken[0] and not group:
+                what = f"กล่อง {compiled['boxes'][rng['from']]['label']}" if take == "first" and rng else "โรงงานนี้"
+                raise QueueError(422, "NOTHING_WAITING", f"ไม่มีของรอให้{what}ทำ")
         if ser:
             for _ in range(min(ser["conc"], ser["total"] or ser["conc"])):
                 _launch_set(db, s, run_id, compiled)
@@ -259,7 +280,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
 
     in_txn(db, txn)
     return {"run_id": run_id, "inputs": len(prepared), **({"sets": ser["total"]} if ser else {}),
-            **({"from_inbox": taken[0]} if inbox else {})}
+            **({"from_inbox": taken[0]} if inbox else {}), **({"taken": stocked[0]} if take else {})}
 
 
 # --------------------------------------------------------------------------- sets (ชุด) of a run — phase 5 E
@@ -531,6 +552,49 @@ def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: st
     return stats
 
 
+def send_together(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: str,
+                  parts: list[tuple[str, dict[str, Any]]]) -> dict[str, int]:
+    """An AND gate with one way out per way in (owner 10 Nov 2026: "ข้อความ+รูป … AND มันควรกำหนดขาออกได้"): each
+    piece leaves by its own output port, and a box that gets several of them gets them in ONE job, each in the port
+    its pipe goes to (text in "ข้อความ", picture in "รูป"). parts = [(output port, piece)]. A gate after it gets
+    each piece on its own; an output with no pipe makes the piece a result there."""
+    stats = {"packets": 0, "routed": 0, "sinks": 0, "dropped": 0}
+    to_box: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for port, pc in parts:
+        stats["packets"] += 1
+        routes = compiled["routes"].get(f"{src}:{port}", [])
+        if not routes:
+            db.packets.insert_one({"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
+                                   "items": pc.get("items") or [], "data": pc.get("data"), "hops": pc.get("hops") or {},
+                                   "sink": True, "sink_port": f"{src}:{port}", "created_at": now()}, session=s)
+            stats["sinks"] += 1
+            continue
+        for r in routes:
+            rk = f"{src}:{port}>{r['box']}:{r['port']}"
+            hops = pc.get("hops") or {}
+            n = hops.get(rk, 0) + 1
+            pkt = {"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
+                   "items": pc.get("items") or [], "data": pc.get("data"), "hops": {**hops, rk: n}, "route": rk,
+                   "created_at": now(), **({"leg": pc["leg"]} if pc.get("leg") else {})}
+            if n > (r.get("maxHops") or DEFAULT_MAX_HOPS):
+                pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
+                db.packets.insert_one(pkt, session=s)
+                stats["dropped"] += 1
+                continue
+            db.packets.insert_one(pkt, session=s)
+            stats["routed"] += 1
+            if r["box"] in compiled["boxes"]:
+                to_box.setdefault(r["box"], {}).setdefault(r["port"], []).append(pkt)
+            else:
+                _deliver(db, s, run, compiled, pkt, r["box"], r["port"])
+    for box, ports in to_box.items():
+        every = [p for lst in ports.values() for p in lst]
+        if _out_of_range(db, s, run, every, box):
+            continue
+        _new_job(db, s, run, compiled["boxes"][box], box, {p: [x["_id"] for x in lst] for p, lst in ports.items()}, every[0]["trace"])
+    return stats
+
+
 def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], job: dict[str, Any],
                    outputs: dict[str, list[dict[str, Any]]], hops: dict[str, int]) -> dict[str, int]:
     spec = compiled["boxes"][job["box"]]
@@ -727,7 +791,14 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
             "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "executor", "trigger")}},
-            "inputs": inputs, "trace": job["trace"]}
+            "inputs": inputs, "trace": job["trace"],
+            # 📝 Notes stuck on the box (phase 7 item 17): their latest text, read before the job
+            "notes": _job_notes(db, spec)}
+
+
+def _job_notes(db: Database, spec: dict[str, Any]) -> list[dict[str, Any]]:
+    from .notes import for_job
+    return for_job(db, spec.get("notes") or [])
 
 
 def _owned_filter(job_id: str, worker: dict[str, Any], token: str) -> dict[str, Any]:
@@ -735,12 +806,27 @@ def _owned_filter(job_id: str, worker: dict[str, Any], token: str) -> dict[str, 
             "lease.token_hash": sha(token), "lease.expires_at": {"$gt": now()}}
 
 
-def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str) -> dict[str, Any]:
+def clean_progress(p: Any) -> dict[str, Any] | None:
+    """What a machine says about the job it works on (owner 10 Nov 2026: "มันรันจริงป่าวเนี่ย … รันด้วยโมเดลอะไร
+    effort อะไร"): the AI model and effort from the AI tool's own log, how many steps it took (web searches,
+    commands), its latest step, and how many seconds since it last wrote anything."""
+    if not isinstance(p, dict):
+        return None
+    txt = lambda v, n: str(v)[:n] if isinstance(v, str) and v.strip() else None  # noqa: E731
+    num = lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 10**7 else None  # noqa: E731
+    out = {"model": txt(p.get("model"), 60), "effort": txt(p.get("effort"), 20), "steps": num(p.get("steps")),
+           "last": txt(p.get("last"), 160), "quiet": num(p.get("quiet"))}
+    return {k: v for k, v in out.items() if v is not None} or None
+
+
+def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, progress: Any = None) -> dict[str, Any]:
     db = on_job(db, job_id)
     job = db.jobs.find_one({"_id": job_id}, {"lease_seconds": 1})
     secs = (job or {}).get("lease_seconds", LEASE_SECONDS)
     exp = now() + timedelta(seconds=secs)
-    r = db.jobs.update_one(_owned_filter(job_id, worker, token), {"$set": {"lease.expires_at": exp, "updated_at": now()}})
+    p = clean_progress(progress)
+    r = db.jobs.update_one(_owned_filter(job_id, worker, token),
+                           {"$set": {"lease.expires_at": exp, "updated_at": now(), **({"progress": {**p, "at": now()}} if p else {})}})
     if r.matched_count != 1:
         raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว หยุดงานนี้")
     # a machine busy with long jobs (every slot full) does not come to claim, but it is online: its
@@ -829,7 +915,8 @@ def _log_entry(job: dict[str, Any], log: dict[str, Any], ok: bool, t: datetime) 
 
 def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, request_id: str,
              outputs: dict[str, list[dict[str, Any]]], read_check: Any = None, log: Any = None,
-             metrics: Any = None, sources: Any = None, rolls: Any = None) -> dict[str, Any]:
+             metrics: Any = None, sources: Any = None, rolls: Any = None, notes: Any = None) -> dict[str, Any]:
+    """notes = 📝 Notes the box may change (rw), as the job left them: [{id, text, rev, base}] (phase 7 item 17)."""
     if not isinstance(outputs, dict):
         raise QueueError(422, "BAD_OUTPUTS", "outputs ต้องเป็น {port: [ {items, data} ]}")
     db = on_job(db, job_id)
@@ -842,7 +929,7 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
     src = _clean_log(db, sources)  # _แหล่งที่มา.md of an internet box, uploaded like log.txt
     rl = _clean_rolls(rolls)
     fp = fingerprint({"outputs": outputs, "read_check": rc, "log": lg, "metrics": mt, "sources": src, "rolls": rl,
-                      "token": sha(token)})
+                      "notes": notes, "token": sha(token)})
 
     def body(s):
         t = now()
@@ -861,6 +948,12 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
         v = _version(db, job["version_id"], s)
         run = db.runs.find_one({"_id": job["run_id"]}, session=s)
         pkt_ids = [pid for ids in job["inputs"].values() for pid in ids]
+        spec = v["compiled"]["boxes"].get(job["box"]) or {}
+        if notes and spec.get("notes"):
+            from .notes import from_job
+            changed = from_job(db, s, spec["notes"], notes, f"Agent ({spec.get('label') or job['box']} · งาน {job_id[-6:]})")
+            if changed:
+                db.jobs.update_one({"_id": job_id}, {"$set": {"notes_changed": changed}}, session=s)
         if ((v["compiled"]["boxes"].get(job["box"]) or {}).get("executor") or {}).get("role") == "qc":
             # a QC box's score goes back onto the pieces it checked, so it counts for the box that made them
             score = _qc_score(outputs)
@@ -1005,7 +1098,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
               for j in db.jobs.find({"run_id": run_id, "status": {"$in": ["FAILED", "DEAD"]}},
                                     {"box": 1, "status": 1, "error": 1, "logs": 1}).limit(5)]
     waiting_for = _waiting_for(db, v["compiled"], [b for b, c in boxes.items() if c.get("READY")], run.get("member"))
-    sinks = db.packets.count_documents({"run_id": run_id, "sink": True})
+    sinks = db.packets.count_documents({"run_id": run_id, "sink": True, "deleted": {"$ne": True}})
     dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
     active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
@@ -1041,8 +1134,16 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         state = "waiting"  # nothing to do right now, but gates are holding pieces (buffer, valve, AND, timer)
     else:
         state = "finished"
+    # several factories run as one group (phase 7 10F): the others' state; this one waits while one of them works
+    # (a piece may still come through a pipe)
+    group: list[dict[str, Any]] = []
+    if run.get("group"):
+        from .factories import group_of
+        group = [{**x, "state": _light_state(db, x["run_id"])} for x in group_of(db, run_id)]
+        if state == "finished" and any(x["state"] == "running" for x in group):
+            state = "waiting"
     labels = v["compiled"]["boxes"]
-    out_of_range = db.packets.count_documents({"run_id": run_id, "drop_reason": "OUT_OF_RANGE"}) if run.get("range") else 0
+    out_of_range =db.packets.count_documents({"run_id": run_id, "drop_reason": "OUT_OF_RANGE"}) if run.get("range") else 0
     if run.get("series"):
         # read again after the jobs: a job finishing meanwhile commits its set count with it, so the
         # numbers never show "finished" with one set short
@@ -1059,9 +1160,35 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),
         **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range}} if run.get("range") else {}),
         **({"workers": run["workers"]} if run.get("workers") else {}),
+        **({"group": group} if run.get("group") else {}),
+        **({"taken": run["taken"]} if run.get("taken") else {}),
         # started by a team member (phase 7 item 5): runs only on their machine, with their Codex quota
-        **({"by": {"member_id": run["member"], "name": run.get("by") or ""}} if run.get("member") else {}),
+        # machine = the member has set up a machine at all (no: the installer is the next step, not an icon)
+        **({"by": {"member_id": run["member"], "name": run.get("by") or "",
+                   "machine": _member_has_machine(db, run["member"])}} if run.get("member") else {}),
     }
+
+
+def _light_state(db: Database, run_id: str) -> str:
+    """A run's state in a few reads (for the other runs of a group): running / stopped / cancelled / finished."""
+    try:
+        f = on_run(db, run_id)
+    except QueueError:
+        return "finished"
+    run = f.runs.find_one({"_id": run_id}, {"held": 1, "cancelled": 1}) or {}
+    if run.get("cancelled"):
+        return "cancelled"
+    if f.jobs.find_one({"run_id": run_id, "status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}):
+        return "running"
+    if run.get("held"):
+        return "stopped"
+    from .gates import held_anything
+    return "running" if held_anything(f, run_id) else "finished"
+
+
+def _member_has_machine(db: Database, member: str) -> bool:
+    m = db.members.find_one({"_id": member}, {"worker_id": 1}) or {}
+    return bool(m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"], "revoked": {"$ne": True}}, {"_id": 1}))
 
 
 def _series_view(run: dict[str, Any], results: int) -> dict[str, Any]:
@@ -1082,11 +1209,18 @@ def live_view(db: Database, run_id: str) -> dict[str, Any]:
     t = now()
     claimed: dict[str, list[dict[str, Any]]] = {}
     wids: set[str] = set()
-    for j in db.jobs.find({"run_id": run_id, "status": "CLAIMED"}, {"box": 1, "lease": 1}).limit(2000):
+    for j in db.jobs.find({"run_id": run_id, "status": "CLAIMED"}, {"box": 1, "lease": 1, "progress": 1}).limit(2000):
         lease = j.get("lease") or {}
         w = lease.get("worker")
         since = lease.get("claimed_at")
-        claimed.setdefault(j["box"], []).append({"w": w, "s": round((t - since).total_seconds(), 1) if since else 0})
+        pr = j.get("progress") or {}
+        # what the machine last said (model · effort · steps · latest step), with its age; an older try's note is not shown
+        if pr.get("at") and since and pr["at"] >= since:
+            pr = {**{k: v for k, v in pr.items() if k != "at"}, "age": round((t - pr["at"]).total_seconds())}
+        else:
+            pr = None
+        claimed.setdefault(j["box"], []).append({"w": w, "s": round((t - since).total_seconds(), 1) if since else 0,
+                                                 **({"p": pr} if pr else {})})
         wids.add(w)
     recent = []
     for j in db.jobs.find({"run_id": run_id, "status": "DONE", "finished_at": {"$gte": t - timedelta(seconds=RECENT_SECONDS)}},
@@ -1115,7 +1249,11 @@ def box_stats(db: Database, run_ids: list[str]) -> dict[str, dict[str, Any]]:
     and what failed tries cost ("wasted")."""
     if not run_ids:
         return {}
-    match = {"run_id": run_ids[0]} if len(run_ids) == 1 else {"run_id": {"$in": run_ids}}
+    match: dict[str, Any] = {"run_id": run_ids[0]} if len(run_ids) == 1 else {"run_id": {"$in": run_ids}}
+    # a piece someone deleted (phase 7 10E) no longer counts: neither the job that made it nor its score
+    match["stats_off"] = {"$ne": True}
+    pmatch = {**match, "deleted": {"$ne": True}}
+    del pmatch["stats_off"]
     out: dict[str, dict[str, Any]] = {}
 
     def spread(field: str, key: str) -> dict[str, Any]:
@@ -1134,7 +1272,7 @@ def box_stats(db: Database, run_ids: list[str]) -> dict[str, dict[str, Any]]:
     for row in db.jobs.aggregate([{"$match": {**match, "score": {"$exists": True}}},
                                   {"$group": {"_id": "$box", **spread("score", "g")}}]):
         out.setdefault(row["_id"], {})["given"] = _spread(row, "g")
-    for row in db.packets.aggregate([{"$match": {**match, "score": {"$exists": True}, "origin.box": {"$exists": True}}},
+    for row in db.packets.aggregate([{"$match": {**pmatch, "score": {"$exists": True}, "origin.box": {"$exists": True}}},
                                      {"$group": {"_id": "$origin.box", **spread("score", "q"),
                                                  "failed": {"$sum": {"$cond": [{"$lt": ["$score", FAIL_BELOW]}, 1, 0]}}}}]):
         b = out.setdefault(row["_id"], {})
@@ -1325,6 +1463,7 @@ def run_results(db: Database, run_id: str, limit: int = 1000, box: str | None = 
     (owner 9 Nov 2026: the work of every station can be looked at, not only of the last one)."""
     db = on_run(db, run_id)
     query: dict[str, Any] = {"run_id": run_id, "origin.box": box} if box else {"run_id": run_id, "sink": True}
+    query["deleted"] = {"$ne": True}  # thrown away from the box it sat at (phase 7 10E)
     pkts = list(db.packets.find(query).sort("created_at", 1).limit(limit))
     # every piece carries the time and tokens of the job that made it, and its score (golden triangle)
     jobs = {j["_id"]: j for j in db.jobs.find({"_id": {"$in": list({(p.get("origin") or {}).get("job") for p in pkts} - {None})}},

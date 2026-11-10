@@ -29,13 +29,14 @@ function FlowEdgeView(p: EdgeProps) {
   const pulses = live?.pulses[p.id] ?? [];
   const shown = pulses.slice(-MAX_DOTS);
   const extra = pulses.length - shown.length;
-  const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  // drawn even when Windows has "animation effects" off (prefers-reduced-motion): the moving pieces are how the
+  // owner sees that a run is working (owner 10 Nov 2026: "กดรันแล้ว ไม่มีอนิเมชั่นวิ่งๆอะ")
   return (
     <>
       <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} style={p.style} label={p.label} labelX={lx} labelY={ly}
         labelStyle={p.labelStyle} labelShowBg={p.labelShowBg} labelBgStyle={p.labelBgStyle}
         labelBgPadding={p.labelBgPadding} labelBgBorderRadius={p.labelBgBorderRadius} interactionWidth={p.interactionWidth} />
-      {!reduced && shown.map((d) => <Dot key={d.key} path={path} color={d.color} />)}
+      {shown.map((d) => <Dot key={d.key} path={path} color={d.color} />)}
       {extra > 0 && (
         <g className="pkt-more" transform={`translate(${lx}, ${ly + 16})`}>
           <rect x={-17} y={-8} width={34} height={16} rx={8} />

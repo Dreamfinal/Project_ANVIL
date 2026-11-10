@@ -39,19 +39,91 @@ def _going(db: Database, s, run_id: str) -> bool:
                 or db.gate_timers.find_one({"run_id": run_id}, {"_id": 1}, session=s))
 
 
-def live_run(db: Database, s, flow: str, inbox: str) -> tuple[dict[str, Any], dict[str, Any], Database] | None:
+def live_run(db: Database, s, flow: str, inbox: str, member: str | None = None) -> tuple[dict[str, Any], dict[str, Any], Database] | None:
     """The newest run of that factory that is going and has this inbox (stopped and cancelled runs do not count),
-    with that factory's database (phase 7 10D: every run in it is of this factory)."""
+    with that factory's database (phase 7 10D: every run in it is of this factory). member: only a run of that
+    team member (phase 7 10F: what a member sends is worked on by their own machine); None: only the owner's."""
     f = store.for_flow(db, flow, create=False)
     if f is None:
         return None  # it never ran: nothing going
-    for run in f.runs.find({"cancelled": {"$ne": True}, "held": {"$ne": True}},
+    for run in f.runs.find({"cancelled": {"$ne": True}, "held": {"$ne": True}, "member": member},
                            session=s).sort("created_at", -1).limit(5):
         v = f.flow_versions.find_one({"_id": run["version_id"]}, {"compiled": 1}, session=s)
         compiled = (v or {}).get("compiled") or {}
         if _gate_cfg(compiled, inbox) and _going(f, s, run["_id"]):
             return run, compiled, f
     return None
+
+
+def group_run(db: Database, s, flow: str, inbox: str, group: str) -> tuple[dict[str, Any], dict[str, Any], Database] | None:
+    """That factory's run of the same group (phase 7 10F "หลายโรงงาน / ทุกโรงงาน"): it takes the piece even when it
+    has nothing else to do yet, as long as it is not cancelled."""
+    f = store.for_flow(db, flow, create=False)
+    if f is None:
+        return None
+    run = f.runs.find_one({"group": group, "cancelled": {"$ne": True}}, session=s)
+    if not run:
+        return None
+    v = f.flow_versions.find_one({"_id": run["version_id"]}, {"compiled": 1}, session=s)
+    compiled = (v or {}).get("compiled") or {}
+    return (run, compiled, f) if _gate_cfg(compiled, inbox) else None
+
+
+# --------------------------------------------------------------------------- several factories in one run (10F)
+
+GROUPS = "run_groups"
+
+
+def start_group(db: Database, version_id: str, names: list[str], opts: dict[str, Any], member: dict[str, Any] | None,
+                load: Callable[[str], dict[str, Any]], publish: Callable[[str, dict[str, Any]], str]) -> dict[str, Any]:
+    """"หลายโรงงาน / ทุกโรงงาน" (owner 10 Nov 2026): one run in each of these factories, as a group. The open
+    factory (version_id, as it is in the editor) gets what was put in; the others run their saved flow. What one
+    sends through a pipe to another of the group goes straight into that one's run. take ("all") = each also works
+    on what waits in it. Runs are made from the end of the pipes back, so a run exists before a piece reaches it."""
+    v = q._version(db, version_id)
+    cur = v["name"]
+    names = list(dict.fromkeys([cur] + [n for n in names if n and n != cur]))
+    flows = {cur: v.get("flow") or {}}
+    for n in names[1:]:
+        flows[n] = load(n)
+    feeds = {n: {s["factory"] for s in sends_of(flows[n]) if s["factory"] in flows and s["factory"] != n} for n in names}
+    order: list[str] = []
+    left = set(names)
+    while left:  # those whose targets in the group already have a run come next (a loop: any order)
+        ready = sorted(n for n in left if feeds[n] <= set(order)) or sorted(left)
+        for n in ready:
+            if n not in order:
+                order.append(n)
+        left -= set(ready)
+    gid = q.new_id("grp")
+    db[GROUPS].insert_one({"_id": gid, "runs": [], "created_at": q.now(), **({"member": member["_id"]} if member else {})})
+    take = "all" if opts.get("take") else None
+    common = {"max_attempts": opts.get("max_attempts"), "workers": opts.get("workers"), "member": member, "group": gid}
+    runs, first = [], None
+    for n in order:
+        if n == cur:
+            r = q.start_run(db, version_id, opts.get("inputs") or [], series=opts.get("series"), take=take, **common)
+            first = r
+        else:
+            r = q.start_run(db, publish(n, flows[n]), [], take=take, **common)
+        runs.append({"flow": n, "run_id": r["run_id"], "taken": r.get("taken", 0)})
+        db[GROUPS].update_one({"_id": gid}, {"$push": {"runs": {"flow": n, "run_id": r["run_id"]}}})
+    assert first is not None
+    if not (opts.get("inputs") or sum(x["taken"] for x in runs)):
+        for x in runs:  # nothing to do anywhere: no empty runs left behind
+            q.cancel_run(db, x["run_id"])
+        raise q.QueueError(422, "NOTHING_WAITING", "ไม่มีของให้ทำ: ใส่ของใหม่ หรือติ๊กทำต่อของที่คาอยู่ (โรงงานที่เลือกยังไม่มีของคา)")
+    return {**first, "group": gid, "runs": runs}
+
+
+def group_of(db: Database, run_id: str) -> list[dict[str, Any]]:
+    """The other runs of the group this run belongs to ([] = not in a group)."""
+    f = q.on_run(db, run_id)
+    run = f.runs.find_one({"_id": run_id}, {"group": 1}) or {}
+    if not run.get("group"):
+        return []
+    g = db[GROUPS].find_one({"_id": run["group"]}) or {}
+    return [x for x in g.get("runs") or [] if x["run_id"] != run_id]
 
 
 def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], doc: dict[str, Any]) -> None:
@@ -66,10 +138,15 @@ def arrive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: 
     cfg = g["config"]
     target, inbox = str(cfg.get("factory") or "").strip(), str(cfg.get("inbox") or "").strip()
     me = run.get("name") or (db.runs.find_one({"_id": run["_id"]}, {"name": 1}, session=s) or {}).get("name") or ""
+    member = run.get("member")
     doc = {"_id": q.new_id("ib"), "flow": target, "inbox": inbox, "items": pkt.get("items") or [], "data": pkt.get("data"),
            "from": {"flow": me, "run": run["_id"], "gate": gid, "label": g["label"]},
-           "at": q.now(), "status": "waiting"}
-    live = live_run(db, s, target, inbox)
+           "at": q.now(), "status": "waiting",
+           # sent by a team member's run (phase 7 10F, owner: "ใครกด ก็รันที่เครื่องคนนั้น"): only a run of
+           # theirs takes it; the Server's timer starts one by itself if none is going
+           **({"member": member} if member else {})}
+    live = group_run(db, s, target, inbox, run["group"]) if run.get("group") else None
+    live = live or live_run(db, s, target, inbox, member)
     if live:
         _deliver(live[2], s, live[0], live[1], doc)  # into the other factory's database, same transaction
         doc.update(status="taken", run_id=live[0]["_id"], taken_at=q.now())
@@ -84,7 +161,8 @@ def take_waiting(db: Database, s, run: dict[str, Any], compiled: dict[str, Any])
     for gid, g in (compiled.get("gates") or {}).items():
         if g.get("type") != "receive":
             continue
-        for doc in list(db[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting"},
+        # the owner's runs take the owner's pieces; a member's run only what that member sent
+        for doc in list(db[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting", "member": run.get("member")},
                                        session=s).sort("at", 1).limit(TAKE_MAX - n)):
             _deliver(db, s, run, compiled, doc)
             db[INBOX].update_one({"_id": doc["_id"]}, {"$set": {"status": "taken", "run_id": run["_id"], "taken_at": q.now()}},
@@ -96,12 +174,12 @@ def take_waiting(db: Database, s, run: dict[str, Any], compiled: dict[str, Any])
 def waiting(db: Database, flow: str) -> dict[str, int]:
     """{inbox gate id: pieces waiting} of a factory (for "📥 12 ชิ้นรออยู่")."""
     return {row["_id"]: row["n"] for row in db[INBOX].aggregate([
-        {"$match": {"flow": flow, "status": "waiting"}}, {"$group": {"_id": "$inbox", "n": {"$sum": 1}}}])}
+        {"$match": {"flow": flow, "status": "waiting", "member": None}}, {"$group": {"_id": "$inbox", "n": {"$sum": 1}}}])}
 
 
 def clear_waiting(db: Database, flow: str, inbox: str | None = None) -> int:
-    """"ทิ้งของที่รออยู่" (they are kept, marked thrown away, not deleted)."""
-    cond: dict[str, Any] = {"flow": flow, "status": "waiting", **({"inbox": inbox} if inbox else {})}
+    """"ทิ้งของที่รออยู่" (they are kept, marked thrown away, not deleted). The owner's pieces only."""
+    cond: dict[str, Any] = {"flow": flow, "status": "waiting", "member": None, **({"inbox": inbox} if inbox else {})}
     return db[INBOX].update_many(cond, {"$set": {"status": "thrown", "taken_at": q.now()}}).modified_count
 
 
@@ -197,9 +275,9 @@ def autostart(db: Database, load: Callable[[str], dict[str, Any]],
               publish: Callable[[str, dict[str, Any]], str]) -> list[str]:
     """Called by the Server's timer loop. For each factory with pieces waiting in an inbox set to start by
     itself: put them into its going run, or publish its saved flow and start a run that takes them."""
-    started = []
+    started = _member_runs(db, load, publish)
     pairs = {(r["_id"]["flow"], r["_id"]["inbox"]) for r in db[INBOX].aggregate([
-        {"$match": {"status": "waiting"}}, {"$group": {"_id": {"flow": "$flow", "inbox": "$inbox"}}}])}
+        {"$match": {"status": "waiting", "member": None}}, {"$group": {"_id": {"flow": "$flow", "inbox": "$inbox"}}}])}
     for flow in sorted({f for f, _ in pairs}):
         if time.time() - _failed.get(flow, 0) < RETRY_SECONDS:
             continue
@@ -225,4 +303,56 @@ def autostart(db: Database, load: Callable[[str], dict[str, Any]],
         except Exception as e:  # noqa: BLE001 - e.g. the flow has errors: try again later, say why in the log
             _failed[flow] = time.time()
             print(f"[anvil] factory {flow}: could not start by itself: {e!r}", flush=True)
+    return started
+
+
+def _member_runs(db: Database, load: Callable[[str], dict[str, Any]],
+                 publish: Callable[[str, dict[str, Any]], str]) -> list[str]:
+    """Pieces a team member's run sent to another factory (phase 7 10F, owner 10 Nov 2026: "ใครกด ก็รันที่เครื่อง
+    คนนั้น"), waiting in an inbox set to start by itself: into a going run of that member there, or a new run of
+    theirs (their machine, their Codex quota) — never the owner's. Not set to start by itself: they wait, and
+    "ทำต่อของที่คาอยู่" or ▶ on the box after the inbox takes them (the run dialog's "หลายโรงงาน" runs both at once)."""
+    from .teamshare import shared
+    started = []
+    rows = {(r["_id"]["flow"], r["_id"]["member"], r["_id"]["inbox"]) for r in db[INBOX].aggregate([
+        {"$match": {"status": "waiting", "member": {"$ne": None}}},
+        {"$group": {"_id": {"flow": "$flow", "member": "$member", "inbox": "$inbox"}}}])}
+    if not rows:
+        return started
+    team = set(shared(db))
+    loaded: dict[str, set[str]] = {}
+    groups = set()
+    for flow, mid, ib in rows:
+        if flow not in loaded:
+            try:
+                loaded[flow] = {i["id"] for i in inboxes_of(load(flow)) if i["autostart"]}
+            except Exception:  # noqa: BLE001 - no such factory: the pieces wait
+                loaded[flow] = set()
+        if ib in loaded[flow]:
+            groups.add((flow, mid))
+    for flow, mid in sorted(groups):
+        key = f"{flow}\x00{mid}"
+        if time.time() - _failed.get(key, 0) < RETRY_SECONDS:
+            continue
+        member = db.members.find_one({"_id": mid, "status": "approved"})
+        if not member or flow not in team:
+            continue  # suspended, or the factory is no longer open to the team: the pieces wait
+        try:
+            saved = load(flow)
+            boxes = loaded[flow]
+
+            def into_live(s, flow=flow, mid=mid, boxes=boxes):
+                for ib in boxes:
+                    live = live_run(db, s, flow, ib, mid)
+                    if live:
+                        return take_waiting(live[2], s, live[0], live[1])
+                return None
+            if q.in_txn(db, into_live) is not None:
+                continue
+            vid = publish(flow, saved)
+            r = q.start_run(db, vid, [], inbox=True, trigger={"inbox": sorted(boxes)}, member=member)
+            started.append(r["run_id"])
+        except Exception as e:  # noqa: BLE001 - e.g. the flow has errors: try again later, say why in the log
+            _failed[key] = time.time()
+            print(f"[anvil] factory {flow}: could not start a run for member {mid}: {e!r}", flush=True)
     return started

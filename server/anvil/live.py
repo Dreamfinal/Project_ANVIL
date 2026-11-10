@@ -38,7 +38,7 @@ from pymongo.database import Database
 from . import history
 from . import queue as q
 
-NODE_FIELDS = {"id", "kind", "parent", "label", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger",
+NODE_FIELDS = {"id", "kind", "parent", "label", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger", "notes",
                "concurrency", "requires", "gate"}
 FREE_FIELDS = {"x", "y", "parent"}  # moving a box is allowed while someone else has its settings open
 COLORS = ["#2f7ed8", "#d9483b", "#2e9e5b", "#c77d0a", "#8e4ec6", "#0e9aa7", "#d6336c", "#5c7c1f"]
@@ -499,6 +499,19 @@ def author_next(name: str, who: str) -> bool:
             return False
         room.next_author = who
         return True
+
+
+def people_in() -> dict[str, list[dict[str, str]]]:
+    """Who has each flow open right now (phase 7 10F: the project list says who works on what), once per person."""
+    out: dict[str, list[dict[str, str]]] = {}
+    with _lock:
+        for name, room in _rooms.items():
+            seen: dict[str, dict[str, str]] = {}
+            for p in room.people.values():
+                seen.setdefault(p["who"], {"name": p["name"], "side": p["side"], "color": p["color"]})
+            if seen:
+                out[name] = list(seen.values())
+    return out
 
 
 def flow_of(name: str) -> dict[str, Any] | None:

@@ -101,6 +101,8 @@ function seenRun(id: string) {
   recentRuns.push(id);
   if (recentRuns.length > 10) recentRuns.shift();
 }
+/** flows whose work sitting at the boxes was looked at here (phase 7 10E): their pieces' files come from there */
+const stockFlows = new Set<string>();
 
 // ---------------------------------------------------------------- the routes
 
@@ -175,6 +177,10 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       for (const rid of [...recentRuns].reverse()) {
         const r = await runBlob(m, rid, b);
         if (r) return new Response(await r.arrayBuffer(), { headers: { "Content-Type": "application/octet-stream" } });
+      }
+      for (const flow of stockFlows) {
+        const d = await flowBlob(m, flow, b);
+        if (d) return new Response(d.slice().buffer, { headers: { "Content-Type": "application/octet-stream" } });
       }
     }
     throw new Fail(404, "ไม่พบไฟล์");
@@ -284,12 +290,28 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b }, agents: state.agents });
     }
     if (is("POST", "runs")) {
-      const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown; range?: unknown };
+      const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown;
+        range?: unknown; stock?: string; take?: string; factories?: string[] };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
       const r = await pass<{ run_id: string }>("POST", "/api/team/runs",
-        { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range });
+        { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range, stock: q.stock,
+          take: q.take, factories: q.factories });
       return r;
     }
+    // ---- the left tab's project list (phase 7 10F): the flows opened to the team
+    if (is("GET", "projects", "overview")) return pass("GET", "/api/team/overview");
+    // ---- 📝 Notes (phase 7 item 17): kept on the owner's machine, the same for everyone
+    if (a === "flows" && c === "notes" && seg.length >= 3 && seg.length <= 5) {
+      const rest = seg.slice(3).map(encodeURIComponent).join("/");
+      const p = `/api/team/flows/${encodeURIComponent(b)}/notes${rest ? `/${rest}` : ""}`;
+      return pass(method, p, method === "GET" || method === "DELETE" ? undefined : await body());
+    }
+    // ---- the work sitting at the boxes (phase 7 10E): the same for everyone, kept on the owner's machine
+    if (method === "GET" && a === "flows" && c === "stock" && (seg.length === 3 || seg.length === 4)) {
+      stockFlows.add(b);
+      return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}` : ""}`);
+    }
+    if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
@@ -329,6 +351,9 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   if (is("GET", "valves")) return json({});
   if (is("GET", "flows", null, "schedule")) return json({ active: false, next: {} });
   if (is("GET", "flows", null, "run-presets")) return json([]);
+  if (is("GET", "flows", null, "stock")) return json({ boxes: {} }); // not in the team yet: nothing to show
+  if (is("GET", "projects", "overview")) return json({ projects: [] });
+  if (is("GET", "flows", null, "notes")) return json({ notes: [] });
   if (is("GET", "flows")) return json([]);
   void c;
   throw new Fail(404, NOT_HERE);

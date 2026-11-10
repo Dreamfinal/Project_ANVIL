@@ -1,5 +1,6 @@
 import { createContext } from "react";
-import type { BoxStats, Counts } from "./api";
+import type { BoxStats, Counts, NoteDoc, StockBox } from "./api";
+import type { NoteRef } from "./types";
 import type { LiveMark } from "./live";
 import type { Crew } from "./machines";
 
@@ -26,6 +27,21 @@ export type EditorApi = {
   openFactory?: (name: string) => void;
   /** editing together (phase 7 item 6): per box, who else has it selected and who holds its lock */
   marks?: Record<string, LiveMark>;
+  /** phase 7 10E: the work sitting at each box over every run · open the box's pieces · "▶" on a box
+   *  (undefined while a run is being watched, or for someone who may not run) */
+  stock?: Record<string, StockBox>;
+  openStock?: (boxId: string) => void;
+  runBox?: (boxId: string) => void;
+  /** 📝 phase 7 item 17: the factory's Notes (names for the strip on a box) · the one pointed at in the left tab ·
+   *  stick / change / take off a Note on a box (undefined: may not edit) · open one */
+  notes?: NoteDoc[];
+  noteLit?: string | null;
+  notesEdit?: {
+    stick: (boxId: string, noteId: string) => void;
+    mode: (boxId: string, noteId: string, mode: NoteRef["mode"]) => void;
+    off: (boxId: string, noteId: string) => void;
+  };
+  openNote?: (noteId: string) => void;
 };
 
 export const EditorContext = createContext<EditorApi>({

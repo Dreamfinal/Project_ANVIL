@@ -60,3 +60,21 @@ def make(server: str, server_id: str, ticket: str, member: str, code: str, sheet
         body = body.replace(k, v)
     text = LAUNCHER + MARKER + "\n" + body
     return text.replace("\r\n", "\n").replace("\n", "\r\n").encode("utf-8")
+
+
+def _sh(s: str) -> str:
+    """inside a bash single-quoted string: no line breaks or control characters, ' closed and reopened"""
+    return "".join(ch for ch in str(s) if ch >= " ").replace("'", "'\\''")
+
+
+MAC_FILENAME = "anvil-worker-install.command"  # plain letters: the member types this name in Terminal
+
+
+def make_mac(server: str, server_id: str, ticket: str, member: str, code: str, sheet: bool) -> bytes:
+    """The Mac installer for one member (phase 7 item 9, a member on a Mac): installer_mac.sh with their values,
+    UTF-8, LF only. Run in Terminal with bash (a downloaded file is not executable on a Mac)."""
+    body = (HERE / "installer_mac.sh").read_text(encoding="utf-8")
+    for k, v in {"__SERVER__": _sh(server), "__SERVER_ID__": _sh(server_id), "__TICKET__": _sh(ticket),
+                 "__MEMBER__": _sh(member), "__CODE__": _sh(code), "__SHEET__": "1" if sheet else "0"}.items():
+        body = body.replace(k, v)
+    return body.replace("\r\n", "\n").encode("utf-8")

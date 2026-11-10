@@ -1,11 +1,12 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { memo, useContext } from "react";
+import { memo, useContext, useEffect, useState } from "react";
 import { EditorContext } from "./context";
 import PresenceMark from "./PresenceMark";
 import { CrewBadge, SessionBars } from "./CrewView";
 import DonePeek from "./DonePeek";
 import LiveBadge from "./LiveBadge";
-import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW } from "./model";
+import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, NOTE_ROW, OUT_HEAD, PORT_HEAD, ROW } from "./model";
+import { NOTE_DRAG } from "./NotesTab";
 import StatsLine from "./StatsLine";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
 import { useMainCount } from "./panel/mainCount";
@@ -21,14 +22,22 @@ const panelTitle = (own: number, main: number) => main > 0
   : "กล่องนี้มีแผงควบคุม";
 
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
-  const { live, startAgentDrag } = useContext(EditorContext);
+  const { live, startAgentDrag, notesEdit, noteLit } = useContext(EditorContext);
   const main = useMainCount();
+  // 📝 a Note dragged from the left tab onto this box sticks it here (phase 7 item 17)
+  const [noteOver, setNoteOver] = useState(false);
+  const noteH = data.notes?.length ? NOTE_ROW : 0;
+  const lit = !!noteLit && !!data.notes?.some((n) => n.id === noteLit);
   const qc = data.executor.role === "qc";
   const counts = live?.boxes[id];
   const active = !!live?.running && (counts?.CLAIMED ?? 0) > 0;
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   return (
-    <div className={`box exec-${data.executor.type}${selected ? " selected" : ""}${active ? " live-active" : ""}`} style={{ width: BOX_W }}>
+    <div className={`box exec-${data.executor.type}${selected ? " selected" : ""}${active ? " live-active" : ""}${noteOver ? " note-drop" : ""}${lit ? " note-lit" : ""}`}
+      style={{ width: BOX_W }}
+      onDragOver={notesEdit ? (e) => { if (e.dataTransfer.types.includes(NOTE_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setNoteOver(true); } } : undefined}
+      onDragLeave={() => setNoteOver(false)}
+      onDrop={notesEdit ? (e) => { const nid = e.dataTransfer.getData(NOTE_DRAG); setNoteOver(false); if (nid) { e.preventDefault(); notesEdit.stick(id, nid); } } : undefined}>
       <PresenceMark id={id} />
       {live && <span className={`lamp ${active ? "green" : "red"}`}
         title={active ? "มีเครื่องกำลังทำงานของกล่องนี้" : (counts?.READY ? "มีงานรอคิว ยังไม่มีเครื่องหยิบ" : (counts?.FAILED || counts?.DEAD) ? "มีงานพัง" : "ว่าง ไม่มีงานกำลังทำ")} />}
@@ -52,16 +61,21 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
         </div>
       </div>
+      {noteH > 0 && <NoteStrip boxId={id} refs={data.notes ?? []} />}
       <div className="ports" style={{ height: PORT_HEAD + rows * ROW }}>
         <div className="port-head in">{IN_HEAD}</div>
         <div className="port-head out">{OUT_HEAD}</div>
         {data.inputs.map((p, i) => (
-          <div key={p.id} className="port-label in" style={{ top: PORT_HEAD + i * ROW }}>
-            {p.name}{p.format && <span className="port-fmt">.{p.format}</span>}{p.required === false ? <span className="muted"> (ไม่บังคับ)</span> : null}
+          <div key={p.id} className="port-label in" style={{ top: PORT_HEAD + i * ROW }}
+            title={`${p.name}${p.format ? ` .${p.format}` : ""}${p.required === false ? " (ไม่บังคับ)" : ""}`}>
+            {/* a long name is cut short, the file type never is (owner 10 Nov 2026: "ย่อชื่อได้แต่อย่าซ่อนนามสกุล") */}
+            <span className="port-name">{p.name}{p.required === false ? <span className="muted"> (ไม่บังคับ)</span> : null}</span>
+            {p.format && <span className="port-fmt">.{p.format}</span>}
           </div>
         ))}
         {data.outputs.map((p, i) => (
-          <div key={p.id} className="port-label out" style={{ top: PORT_HEAD + i * ROW }}>{p.name}{p.format && <span className="port-fmt">.{p.format}</span>}</div>
+          <div key={p.id} className="port-label out" style={{ top: PORT_HEAD + i * ROW }} title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
+            <span className="port-name">{p.name}</span>{p.format && <span className="port-fmt">.{p.format}</span>}</div>
         ))}
       </div>
       {data.executor.agent ? (
@@ -73,6 +87,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       ) : data.executor.type === "none" && (
         <div className="box-empty" title="ยังไม่มี Agent ตอนรันจะส่งของผ่านไปเฉยๆ · ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้">⚠ ยังไม่มี Agent</div>
       )}
+      <StockStrip id={id} />
       {live && <SessionBars crew={live.crew[id]} colors={live.colors} names={live.names} avg={live.avg[id]} />}
       {live && (
         <DonePeek runId={live.runId} box={id} done={counts?.DONE ?? 0}>
@@ -82,12 +97,75 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       )}
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left}
-          className="h h-in" style={{ top: PORT_TOP + i * ROW + ROW / 2 }} />
+          className="h h-in" style={{ top: PORT_TOP + noteH + i * ROW + ROW / 2 }} />
       ))}
       {data.outputs.map((p, i) => (
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right}
-          className="h h-out" style={{ top: PORT_TOP + i * ROW + ROW / 2 }} />
+          className="h h-out" style={{ top: PORT_TOP + noteH + i * ROW + ROW / 2 }} />
       ))}
+    </div>
+  );
+}
+
+/** 📝 The Notes stuck on a box (phase 7 item 17, owner 10 Nov 2026: "note มันอยู่บนสุดได้"): one row under the head,
+ *  like the Agent stuck in the box · 📝 = its Agent reads it · 📝✎ = it may change it · click: open / read-write / take off */
+function NoteStrip({ boxId, refs }: { boxId: string; refs: NonNullable<BoxNodeType["data"]["notes"]> }) {
+  const { notes, notesEdit, openNote } = useContext(EditorContext);
+  const [menu, setMenu] = useState<string | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, [menu]);
+  const nameOf = (nid: string) => notes?.find((n) => n.id === nid)?.name;
+  return (
+    <div className="note-strip nodrag" style={{ height: NOTE_ROW }} onDoubleClick={(e) => e.stopPropagation()}>
+      {refs.map((r) => {
+        const name = nameOf(r.id);
+        return (
+          <span key={r.id} className={`note-chip ${r.mode}${name ? "" : " gone"}`}
+            title={name ? (r.mode === "rw" ? `Agent อ่านและแก้ Note "${name}" ได้` : `Agent อ่าน Note "${name}" ก่อนทุกงาน`) : "Note นี้ถูกลบแล้ว (ถอดออกได้)"}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); setMenu(menu === r.id ? null : r.id); }}>
+            📝 <span className="note-name">{name ?? "(ถูกลบ)"}</span>{r.mode === "rw" ? " ✎" : ""}
+            {menu === r.id && (
+              <span className="note-menu" onPointerDown={(e) => e.stopPropagation()}>
+                {name && <button onClick={() => { setMenu(null); openNote?.(r.id); }}>📝 เปิด Note</button>}
+                {notesEdit && <>
+                  <button onClick={() => { setMenu(null); notesEdit.mode(boxId, r.id, "r"); }}>{r.mode === "r" ? "● " : "○ "}อ่านอย่างเดียว</button>
+                  <button onClick={() => { setMenu(null); notesEdit.mode(boxId, r.id, "rw"); }}>{r.mode === "rw" ? "● " : "○ "}อ่าน + แก้ได้ ✎</button>
+                  <button className="danger-link" onClick={() => { setMenu(null); notesEdit.off(boxId, r.id); }}>ถอดออกจากกล่องนี้</button>
+                </>}
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/** phase 7 10E: the work sitting at this box over every run (click to look at it or delete it), and "▶" when
+ *  something waits for this box to work on (pieces the box before it finished, or a stopped run's work) */
+function StockStrip({ id }: { id: string }) {
+  const { stock, openStock, runBox } = useContext(EditorContext);
+  const st = stock?.[id];
+  if (!st) return null;
+  const sits = st.here + st.held;
+  if (!sits && !st.ready) return null;
+  return (
+    <div className="box-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
+      {sits > 0 && (
+        <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
+          title="ของที่คาอยู่ที่กล่องนี้ (รวมทุกรอบ) · กดเพื่อดูหรือลบ">
+          📦 คา {sits.toLocaleString()}{st.held ? ` · ยังไม่ได้ทำ ${st.held.toLocaleString()}` : ""}</button>
+      )}
+      {st.ready > 0 && (runBox
+        ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); runBox(id); }}
+            title="กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้) · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
+            ▶ ทำต่อ {st.ready.toLocaleString()} ชิ้น</button>
+        : <span className="stock-wait" title="มีของรอให้กล่องนี้ทำ · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳ รอทำ {st.ready.toLocaleString()}</span>)}
     </div>
   );
 }

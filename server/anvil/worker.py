@@ -529,19 +529,80 @@ def port_dir(name: str, pid: str, used: set[str]) -> str:
     return d
 
 
+class LogWatch:
+    """Reads log.txt of a job while the AI tool writes it (owner 10 Nov 2026: "มันรันจริงป่าวเนี่ย … รันด้วยโมเดลอะไร
+    effort อะไร"): Codex prints the model and the reasoning effort at the top ("model: …", "reasoning effort: …"),
+    then a line "exec" before each command it runs and "web search: …" for each search. Only what was added since
+    the last look is read."""
+
+    def __init__(self, path: Path, ex: dict[str, Any]):
+        self.path, self.off, self.rest = path, 0, b""
+        self.model: str | None = ex.get("model") or None
+        self.effort: str | None = ex.get("effort") or None
+        self.steps, self.last, self.want_cmd = 0, None, False
+        self.grew = time.time()
+
+    def look(self) -> dict[str, Any]:
+        try:
+            size = self.path.stat().st_size
+            if size > self.off:
+                with open(self.path, "rb") as f:
+                    f.seek(self.off)
+                    data = f.read(min(size - self.off, 2_000_000))
+                self.off += len(data)
+                self.grew = time.time()
+                *lines, self.rest = (self.rest + data).split(b"\n")
+                for raw in lines:
+                    self._line(raw.decode("utf-8", "replace").strip())
+        except OSError:
+            pass
+        return {"model": self.model, "effort": self.effort, "steps": self.steps, "last": self.last,
+                "quiet": int(time.time() - self.grew)}
+
+    def _line(self, s: str) -> None:
+        if not s:
+            return
+        if self.want_cmd:  # the line after "exec" is the command
+            self.want_cmd = False
+            self.last = "รันคำสั่ง: " + s[:120]
+            return
+        low = s.lower()
+        if low.startswith("model:") and len(s) < 80:
+            self.model = s.split(":", 1)[1].strip() or self.model
+        elif low.startswith("reasoning effort:") and len(s) < 60:
+            self.effort = s.split(":", 1)[1].strip() or self.effort
+        elif s == "exec":
+            self.steps += 1
+            self.want_cmd = True
+        elif low.startswith("web search:"):
+            self.steps += 1
+            self.last = "ค้นเว็บ: " + s.split(":", 1)[1].strip()[:120]
+        elif s == "codex":
+            self.last = "เขียนคำตอบ"
+        elif s == "thinking":
+            self.last = "กำลังคิด"
+        elif s == "tokens used":
+            self.last = "ส่งงาน"
+
+
 class Job:
     def __init__(self, client: Client, job: dict[str, Any], workdir: Path, log):
         self.c, self.j, self.log = client, job, log
         self.dir = workdir / f"{job['job_id']}-{job['attempt']}"
         self.lost = threading.Event()
         self.done = threading.Event()
+        self.watch: LogWatch | None = None  # set when an AI tool starts writing its log
 
     # -- lease keeping
     def _beat(self) -> None:
-        every = max(1.0, self.j["lease_seconds"] / 3)
+        # the lease needs a beat every lease/3 s; the progress on the canvas is sent every 5 s with it
+        every = min(5.0, max(1.0, self.j["lease_seconds"] / 3))
         while not self.done.wait(every):
+            body: dict[str, Any] = {"token": self.j["token"]}
+            if self.watch is not None:
+                body["progress"] = self.watch.look()
             try:
-                self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", {"token": self.j["token"]})
+                self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", body)
             except ApiError as e:
                 if e.code in ("LEASE_LOST", "WORKER_REVOKED"):  # stopped / taken back: kill the work now
                     self.lost.set()
@@ -634,6 +695,7 @@ class Job:
             if self.lost.is_set():
                 return
             r = self._send("complete", {"outputs": outputs, **self._log_ref(), **self._metrics(started), **self._sources_ref(), **self._rolls_ref(),
+                                        **self._notes_back(),
                                         **({"read_check": self.read_check} if self.read_check else {})})
             if r:
                 ok = True
@@ -806,7 +868,18 @@ class Job:
                 elif data is not None:
                     (base / ("_data.json" if many else f"_data-{i + 1}.json")).write_text(
                         json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        # 📝 Notes stuck on the box (phase 7 item 17): the latest text of each, read before the job; a note the box
+        # may change (rw) is read back when the job is done and sent with its result
+        self.note_files = []
+        used = set()
+        for n in self.j.get("notes") or []:
+            path = self.dir / "_note" / f"{port_dir(n['name'], n['id'], used)}.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((n.get("text") or "").encode("utf-8"))  # as written, no line-ending change
+            self.note_files.append((n, path))
         (self.dir / "ports.json").write_text(json.dumps({
+            **({"notes": {n["name"]: {"file": str(pth.relative_to(self.dir)), "editable": n.get("mode") == "rw"}
+                          for n, pth in self.note_files}} if self.note_files else {}),
             "inputs": {p["name"]: str(in_dirs[p["id"]].relative_to(self.dir)) for p in box["inputs"]},
             "outputs": {p["name"]: str(out_dirs[p["id"]].relative_to(self.dir)) for p in box["outputs"]},
             # the file format each port takes, when the box sets one (scripts can read it too)
@@ -814,6 +887,35 @@ class Job:
                if any(p.get("format") for p in [*box["inputs"], *box["outputs"]]) else {}),
         }, ensure_ascii=False, indent=2), encoding="utf-8")
         return in_dirs, out_dirs
+
+    note_files: list = []
+
+    def _notes_block(self) -> str:
+        """📝 The notes of the box, for the prompt: read them all first; the editable ones are changed in place."""
+        if not self.note_files:
+            return ""
+        lines = []
+        for n, path in self.note_files:
+            rel = path.relative_to(self.dir).as_posix()
+            lines.append(f"- {rel} · " + ("แก้ได้: ถ้างานบอกให้จด ขีด หรือแก้ข้อมูลใน Note นี้ ให้แก้ไฟล์นี้ตรงที่เดิม "
+                                         "(ข้อยกเว้นของกติกาข้อ 4) ระบบเก็บให้เองตอนงานเสร็จ งานถัดไปจะเห็น"
+                                         if n.get("mode") == "rw" else "อ่านอย่างเดียว ห้ามแก้"))
+        return ("📝 Note ของทีม (อ่านทุกไฟล์ให้จบก่อนเริ่มงานเสมอ เป็นข้อมูลล่าสุด ใช้ประกอบคำสั่งด้านล่าง):\n"
+                + "\n".join(lines) + "\n\n")
+
+    def _notes_back(self) -> dict[str, Any]:
+        """Editable notes the job changed: sent with the result (the Server merges if someone saved meanwhile)."""
+        back = []
+        for n, path in self.note_files:
+            if n.get("mode") != "rw":
+                continue
+            try:
+                text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+            except OSError:
+                continue
+            if text != (n.get("text") or ""):
+                back.append({"id": n["id"], "text": text, "rev": n.get("rev", 0), "base": n.get("text") or ""})
+        return {"notes": back} if back else {}
 
     def _log_text(self) -> str:
         """The end of log.txt (where the AI tool reports the tokens it used)."""
@@ -932,7 +1034,8 @@ class Job:
             f"คุณคือกล่อง \"{box['label']}\" ในสายงานอัตโนมัติ ANVIL ทำงานในโฟลเดอร์ปัจจุบันเท่านั้น\n\n"
             f"ของที่ได้รับ (อ่านอย่างเดียว):\n{listing(in_dirs, box['inputs'])}\n\n"
             f"ที่ส่งผล (เขียนไฟล์ลงที่นี่):\n{listing(out_dirs, box['outputs'])}\n\n"
-            "กติกา:\n"
+            + self._notes_block()
+            + "กติกา:\n"
             "1. หนึ่งไฟล์ในโฟลเดอร์ของพอร์ตส่ง = งานหนึ่งชิ้นที่จะถูกส่งต่อตามท่อของพอร์ตนั้น\n"
             "2. เลือกพอร์ตส่งตามความหมายของงาน ถ้ามีหลายพอร์ต (เช่น ผ่าน / ไม่ผ่าน) ให้เขียนลงพอร์ตที่ถูกเท่านั้น\n"
             "3. ตั้งชื่อไฟล์ให้สื่อความ ใช้ .md หรือ .txt สำหรับข้อความ ไฟล์ทั้งหมดเป็น UTF-8 "
@@ -956,6 +1059,7 @@ class Job:
         if why := bad_choice(ex.get("model"), ex.get("effort")):
             raise RuntimeError(why)
         self.tokens = None  # unknown until the AI tool says
+        self.watch = LogWatch(self.dir / "log.txt", ex)  # what the canvas shows while it works
         if provider == "claude":
             # json: the answer plus the tokens used (golden triangle)
             cmd = [exe, "-p", "--permission-mode", "acceptEdits", "--output-format", "json"]

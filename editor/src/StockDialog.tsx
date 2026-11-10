@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useState } from "react";
+import { api, type StockBox, type StockPiece } from "./api";
+import { addedPart } from "./DonePeek";
+import { ImageThumb, ImageViewer, isImage } from "./ImageView";
+
+type Props = {
+  flow: string; box: string; label: string; stock: StockBox | undefined;
+  /** a team member with "ดูอย่างเดียว" looks, does not delete */
+  canDelete: boolean;
+  /** "▶" on this box (undefined: a run is being watched, nothing waits, or not allowed) */
+  onRun?: () => void;
+  onChanged: () => void; onClose: () => void; say: (m: string) => void;
+};
+
+const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)" };
+const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
+const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json") && it.size < 2_000_000;
+
+/** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
+ *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
+export default function StockDialog({ flow, box, label, stock, canDelete, onRun, onChanged, onClose, say }: Props) {
+  const [pieces, setPieces] = useState<StockPiece[] | null>(null);
+  const [more, setMore] = useState(0);
+  const [err, setErr] = useState("");
+  const [heads, setHeads] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState<{ name: string; sha256: string; text: string | null; added: string | null; whole: boolean } | null>(null);
+  const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
+
+  const load = useCallback(async () => {
+    setErr("");
+    try {
+      const r = await api.stockPieces(flow, box);
+      setPieces(r.pieces);
+      setMore(r.more);
+      // the start of what this box itself wrote, for the newest few (a file that travels the flow is long)
+      const firsts: Record<string, string> = {};
+      await Promise.all(r.pieces.filter((p) => p.kind !== "held").slice(0, 6).map(async (p) => {
+        const main = p.items.find(textFile);
+        if (!main) return;
+        const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(p, main.name)]);
+        firsts[p.id] = addedPart(out, inp).slice(0, 1200);
+      }));
+      setHeads(firsts);
+    } catch (e) { setErr((e as Error).message); }
+  }, [flow, box]);
+  useEffect(() => { load(); }, [load]);
+
+  const remove = async (what: { ids?: string[]; node?: string }, ask: string) => {
+    if (!window.confirm(ask)) return;
+    setBusy(true);
+    try {
+      const r = await api.stockDelete(flow, what);
+      say(`ลบแล้ว ${r.deleted.toLocaleString()} ชิ้น`);
+      onChanged();
+      await load();
+    } catch (e) { say(`ลบไม่ได้: ${(e as Error).message}`); }
+    finally { setBusy(false); }
+  };
+  const read = async (p: StockPiece, name: string, sha256: string) => {
+    setReading({ name, sha256, text: null, added: null, whole: false });
+    const [text, inp] = await Promise.all([api.text(sha256).catch((e) => `อ่านไฟล์ไม่ได้: ${(e as Error).message}`),
+      p.kind === "held" ? Promise.resolve(null) : inputText(p, name)]);
+    const added = inp ? addedPart(text, inp) : null;
+    setReading({ name, sha256, text, added, whole: !added });
+  };
+
+  const total = (stock?.here ?? 0) + (stock?.held ?? 0);
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal wide stock-dialog" onClick={(e) => e.stopPropagation()}>
+        <h3>📦 ของที่คาอยู่ที่ {label}</h3>
+        <div className="small muted">งานเป็นของโรงงาน ไม่หายเมื่อเริ่มรอบใหม่ · ของที่เสร็จแล้วอยู่ที่นี่จนกว่ากล่องถัดไปจะหยิบไป (กด ▶ ที่กล่องนั้น)</div>
+        <div className="stock-bar">
+          <span>เสร็จแล้ว/ผล <b>{(stock?.here ?? 0).toLocaleString()}</b> · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>
+          <span className="grow" />
+          {onRun && <button className="primary" onClick={onRun} title="กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
+            ▶ ทำของที่รออยู่ {(stock?.ready ?? 0).toLocaleString()} ชิ้น</button>}
+          {canDelete && total > 0 && <button className="danger" disabled={busy}
+            onClick={() => remove({ node: box }, `ลบของทั้งหมด ${total.toLocaleString()} ชิ้นที่คาอยู่ที่ ${label}?\nกู้คืนไม่ได้ · ตัวเลขสะสมของกล่องจะไม่นับชิ้นที่ลบ`)}>
+            🗑 ลบทั้งหมด</button>}
+        </div>
+        {(stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
+          {!onRun && <span className="muted"> · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>}</div>}
+        {err && <div className="form-error">{err}</div>}
+        {!pieces && !err && <div className="muted small">กำลังโหลด…</div>}
+        {pieces?.length === 0 && <div className="muted small">ไม่มีของคาอยู่ที่กล่องนี้</div>}
+        <div className="stock-list">
+          {pieces?.map((p) => (
+            <div key={p.id} className={`peek-piece stock-${p.kind}`}>
+              <div className="peek-line">
+                <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
+                {p.kind === "on" && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
+                {p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
+                {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
+                {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
+                <span className="muted small">เรื่อง {p.trace.slice(-6)} · {when(p.at)}{p.by ? ` · 👤 ${p.by}` : ""}</span>
+                <span className="grow" />
+                {canDelete && <button className="link small danger-link" disabled={busy}
+                  onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้ (เรื่อง ${p.trace.slice(-6)}) ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
+              </div>
+              {p.kind === "held" && <div className="muted small">ของที่จะเข้ากล่องนี้ (กด ▶ เพื่อทำ):</div>}
+              {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
+                ? <ImageThumb key={it.sha256 + it.name} item={it} onOpen={setPicture} />
+                : (
+                <span key={it.sha256 + it.name} className="stock-file">
+                  <button className="link peek-file" onClick={() => read(p, it.name, it.sha256)}>📄 {it.name}</button>
+                  <a className="link small" href={`/api/blobs/${it.sha256}`} download={it.name}>ดาวน์โหลด</a>
+                </span>
+              ))}
+              {p.items.length === 0 && p.data != null && <pre className="peek-text">{JSON.stringify(p.data, null, 1).slice(0, 600)}</pre>}
+              {heads[p.id] && <>
+                {p.input_items.length > 0 && <div className="muted small">ส่วนที่สถานีนี้เขียนเพิ่ม:</div>}
+                <pre className="peek-text">{heads[p.id]}{heads[p.id].length >= 1200 ? " …" : ""}</pre>
+              </>}
+            </div>
+          ))}
+          {more > 0 && <div className="muted small">และอีก {more.toLocaleString()} ชิ้น (แสดงล่าสุด {pieces?.length ?? 0} ชิ้น)</div>}
+        </div>
+        <div className="row-btns end"><button onClick={onClose}>ปิด</button></div>
+      </div>
+      {reading && (
+        <div className="modal-back" onClick={(e) => { e.stopPropagation(); setReading(null); }}>
+          <div className="modal wide peek-read" onClick={(e) => e.stopPropagation()}>
+            <div className="peek-read-head">
+              <h3>📄 {reading.name}</h3>
+              {reading.added && (
+                <span className="seg small">
+                  <button className={reading.whole ? "" : "on"} onClick={() => setReading({ ...reading, whole: false })}>เฉพาะที่สถานีนี้เขียน</button>
+                  <button className={reading.whole ? "on" : ""} onClick={() => setReading({ ...reading, whole: true })}>ทั้งไฟล์</button>
+                </span>
+              )}
+              <a className="link-btn" href={`/api/blobs/${reading.sha256}`} download={reading.name}>ดาวน์โหลด</a>
+              <button onClick={() => setReading(null)}>ปิด</button>
+            </div>
+            {reading.text == null ? <div className="muted">กำลังโหลด…</div>
+              : <pre className="peek-full">{reading.whole || !reading.added ? reading.text : reading.added}</pre>}
+          </div>
+        </div>
+      )}
+      <ImageViewer item={picture} onClose={() => setPicture(null)} />
+    </div>
+  );
+}
+
+/** The text of the file this piece's job got under the same name (or its first text file), or null. */
+async function inputText(p: StockPiece, name: string): Promise<string | null> {
+  const ins = p.input_items.filter(textFile);
+  const same = ins.find((it) => it.name === name) ?? ins[0];
+  return same ? api.text(same.sha256).catch(() => null) : null;
+}

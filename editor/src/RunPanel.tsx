@@ -2,13 +2,12 @@ import { useState } from "react";
 import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
 import StartWorker from "./StartWorker";
+import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 import { TEAM } from "./team/mode";
 import type { FileRef } from "./types";
 
 type Props = {
-  run: RunStatus; portLabel: (key: string) => string; boxLabel: (id: string) => string; onCancel: () => void; onClose: () => void;
-  /** phase 5 E: "หยุดรับงานใหม่" / "หยุดทันที" (nothing is lost) and "รันต่อจนของที่ค้างหมด" */
-  onStop: (how: "finish" | "now") => void; onResume: () => void;
+  run: RunStatus; portLabel: (key: string) => string; boxLabel: (id: string) => string; onClose: () => void;
   /** "ใช้ผลนี้เป็นตัวอย่าง": copy a result file into the example files of the box that made it;
    *  returns what happened, in words, or null when that box cannot take examples */
   useAsExample?: (box: string, item: FileRef) => Promise<string>;
@@ -21,6 +20,8 @@ const STATE: Record<RunStatus["state"], string> = {
   running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
   stopping: "กำลังหยุด", stopped: "หยุดแล้ว",
 };
+/** the other factories of a run group (phase 7 10F) */
+const GROUP_STATE: Record<string, string> = { running: "กำลังทำ", stopped: "หยุดแล้ว", cancelled: "ยกเลิกแล้ว", finished: "เสร็จแล้ว" };
 const kTok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 function Target({ name, v, max, text }: { name: string; v: number; max: number; text: string }) {
   const p = Math.min(100, (v / max) * 100);
@@ -30,7 +31,7 @@ function Target({ name, v, max, text }: { name: string; v: number; max: number; 
 /** a requirement as people read it: py:PIL → แพ็กเกจ Python PIL */
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
-export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, onStop, onResume, useAsExample, canTakeExamples,
+export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExamples,
   statsMode = "run", setStatsMode, flowRuns }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const [mini, setMiniState] = useState(() => { try { return localStorage.getItem("anvil.runpanel.full") !== "1"; } catch { return true; } });
@@ -47,6 +48,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
   const [logs, setLogs] = useState<BoxLogs[]>([]);
   const [rolls, setRolls] = useState<BoxRolls[]>([]);
   const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null; file: string } | null>(null);
+  const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
   const errors = run.errors ?? [];
   const waitingFor = run.waiting_for ?? [];
   const open = async () => {
@@ -82,16 +84,22 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
     👤 {run.mine ? "รอบของคุณ" : `รันโดย ${run.by.name}`} · โควตา Codex ของ{run.mine ? "คุณ" : ` ${run.by.name}`}</span> : null;
   const noMachine = run.by
     ? <b className="lv-error" title="งานของรอบนี้ไปได้เฉพาะเครื่องของคนที่สั่งรัน">
-      ⚠ {run.mine ? "เครื่องรับงานของคุณปิดอยู่ งานรอเครื่องของคุณ (เปิดจากไอคอน \"เปิดเครื่องรับงาน ANVIL\")" : `เครื่องของ ${run.by.name} ปิดอยู่ งานรออยู่`}</b>
+      ⚠ {run.mine
+        ? run.by.machine === false
+          ? "คุณยังไม่ได้ติดตั้งเครื่องรับงาน งานรอเครื่องของคุณ (ไฟล์ ▾ → หน้าแรก → 🔗 ต่อเครื่องหัวหน้า → ⬇ โหลดตัวติดตั้งเครื่องรับงาน)"
+          : "เครื่องรับงานของคุณปิดอยู่ งานรอเครื่องของคุณ (เปิดจากไอคอน \"เปิดเครื่องรับงาน ANVIL\")"
+        : run.by.machine === false ? `${run.by.name} ยังไม่ได้ติดตั้งเครื่องรับงาน งานรออยู่` : `เครื่องของ ${run.by.name} ปิดอยู่ งานรออยู่`}</b>
     : <><b className="lv-error" title="งานรออยู่ในคิว แต่ไม่มีเครื่องไหนออนไลน์มาหยิบ">⚠ ไม่มีเครื่องรับงาน งานไม่เดิน</b>{!TEAM && <StartWorker note={false} />}</>;
   const canAct = run.mine !== false; // in the team web: only the member's own run is stopped from here
+  // a factory of a group with nothing to do yet waits for what the others send through the pipes (phase 7 10F)
+  const stateText = run.state === "waiting" && run.group?.some((g) => g.state === "running") ? "รอของจากโรงงานอื่นในรอบ" : STATE[run.state];
   const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS));
   return (
     <div className={`run-panel ${run.state}${mini ? " mini" : ""}`}>
       {mini ? (
         // folded (the default): one line, so the board keeps its room (owner 9 Nov 2026)
         <div className="run-line">
-          <b>{STATE[run.state]}</b>
+          <b>{stateText}</b>
           <div className="bar"><div style={{ width: `${pct}%` }} /></div>
           <span>งานเสร็จ {done}/{total}</span>
           {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
@@ -108,7 +116,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
         </div>
       ) : <>
       <div className="run-line">
-        <b>{STATE[run.state]}</b>
+        <b>{stateText}</b>
         {by}
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
         <span className="muted small">{ser ? `พร้อมกัน ${ser.conc.toLocaleString()} ชุด${ser.rounds == null && ser.total == null ? " · วนไปเรื่อยๆ" : ""} · ชุดละ ${run.inputs} ซอง`
@@ -138,10 +146,9 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
         <span className="grow" />
         <button onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
         {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
-        {canAct && run.state === "stopped" && held > 0 && <button onClick={onResume} title="ทำของที่เก็บไว้ให้จบ ไม่เริ่มชุดใหม่">รันต่อจนของที่ค้างหมด</button>}
-        {canAct && goes && <button onClick={() => onStop("finish")} title="ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือเก็บไว้ รันต่อได้">หยุดรับงานใหม่</button>}
-        {canAct && run.state === "stopping" && <button onClick={() => onStop("now")} title="ตัดงานที่ทำอยู่ด้วย เก็บไว้ทำใหม่ตอนรันต่อ">หยุดทันที</button>}
-        {canAct && (goes || run.state === "stopped") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
+        {/* หยุด / รันต่อ / ยกเลิกรอบ live on the ▶ รัน button at the top, which turns into them while a run goes
+            (owner 10 Nov 2026: "ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด … ไม่ใช่เอาปุ่มหยุด มาไว้แทปล่าง") */}
+        {canAct && (goes || run.state === "stopping") && <span className="muted small">หยุด / ยกเลิก ที่ปุ่มบนสุด</span>}
         <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
         <button className="link small" onClick={() => setMini(true)} title="เหลือบรรทัดเดียว">▾ ย่อ</button>
       </div>
@@ -155,6 +162,17 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
           {run.range && <span className="muted">· รันเฉพาะ {boxLabel(run.range.from)} → {boxLabel(run.range.to)}
             {run.range.out_of_range > 0 && ` (ไม่ทำ ${run.range.out_of_range} ซองที่ไหลออกนอกช่วง)`}</span>}
           {run.workers && <span className="muted">· ใช้ {run.workers.length} เครื่องที่เลือก</span>}
+        </div>
+      )}
+      {run.group && run.group.length > 0 && (
+        <div className="run-line small">
+          <span className="muted">🏭 รอบนี้รันหลายโรงงานพร้อมกัน:</span>
+          <span><b>{run.name}</b> (ที่เปิดอยู่)</span>
+          {run.group.map((g) => (
+            <span key={g.run_id}>· {g.flow} <span className={g.state === "running" ? "lv-ok" : g.state === "stopped" ? "lv-warning" : "muted"}>
+              {GROUP_STATE[g.state] ?? g.state}</span></span>
+          ))}
+          <span className="muted">· หยุด/รันต่อ/ยกเลิก มีผลทุกโรงงานในรอบนี้ · เปิดโรงงานนั้นจากแถบซ้ายเพื่อดูกล่อง</span>
         </div>
       )}
       {run.by && waitingFor.some((w) => !w.machines) ? <div className="run-line waiting-for small">{noMachine}</div>
@@ -255,6 +273,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
                     const can = useAsExample && EXAMPLE_FILE.test(it.name) && (canTakeExamples?.(box) ?? true);
                     return (
                       <div key={it.sha256}>
+                        {isImage(it.name) && <ImageThumb item={it} onOpen={setPicture} />}
                         <a href={`/api/blobs/${it.sha256}`} download={it.name}>{it.name} ({sizeText(it.size)})</a>
                         {can && !used[key] && (
                           <button className="link use-example small" onClick={() => asExample(key, box, it)}
@@ -272,6 +291,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
         </div>
       )}
 
+      <ImageViewer item={picture} onClose={() => setPicture(null)} />
       {viewing && (
         <div className="modal-back" onClick={() => setViewing(null)}>
           <div className="modal wide" onClick={(e) => e.stopPropagation()}>

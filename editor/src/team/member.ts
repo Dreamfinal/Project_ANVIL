@@ -87,11 +87,16 @@ async function withBoss<T>(m: Membership, go: (server: string) => Promise<T>): P
   }
 }
 
+/** which installer: Windows (.cmd) or Mac (a bash script run in Terminal) */
+export type InstallOs = "windows" | "mac";
+export const MAC_INSTALLER = "anvil-worker-install.command";
+export const onMac = () => /Mac/i.test(navigator.platform || "") || /Mac OS X/.test(navigator.userAgent);
+
 /** "⬇ โหลดตัวติดตั้งเครื่องรับงาน" (phase 7 item 4): the owner's machine makes a .cmd with a fresh one-time
  *  ticket for this member (the ticket kept before stops working) and the web saves it as a download */
-export async function downloadInstaller(m: Membership): Promise<string> {
+export async function downloadInstaller(m: Membership, os: InstallOs = "windows"): Promise<string> {
   const r = await withBoss(m, (s) => call<{ filename: string; text: string; ticket: string }>(s, "POST", "/api/members/installer",
-    { server: s, sheet: !!m.found }, m.key));
+    { server: s, sheet: !!m.found, os }, m.key));
   m.ticket = r.ticket;
   saveMember(m);
   const a = document.createElement("a");

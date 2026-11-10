@@ -833,6 +833,54 @@ class ServerTests(unittest.TestCase):
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
         self.assertEqual(self.req("POST", "/api/members/installer", {"server": self.url}, key)[0], 403)
 
+    def test_9b_the_mac_installer(self):
+        """Phase 7 item 9 (a member on a Mac): the bash installer joins the machine the same way. Run here with
+        bash (Git Bash on Windows); the Mac-only parts (python.org, Homebrew, icons) are not reached in test mode."""
+        import shutil
+        far = {"X-Forwarded-For": "203.0.113.31"}
+        s, m = self.req("POST", "/api/members/request", {"name": "เบ'น"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        s, inst = self.req("POST", "/api/members/installer", {"server": self.url, "os": "mac"}, key)
+        self.assertEqual(s, 200, inst)
+        self.assertEqual((inst["filename"], inst["os"]), ("anvil-worker-install.command", "mac"))
+        text = inst["text"]
+        self.assertTrue(text.startswith("#!/bin/bash\n"))
+        self.assertNotIn("\r", text, "LF only")
+        self.assertIn(inst["ticket"], text)
+        self.assertIn("MEMBER='เบ'\\''น'", text, "a quote in the name cannot break out of the value")
+        for ph in ("__SERVER__", "__SERVER_ID__", "__TICKET__", "__MEMBER__", "__CODE__", "__SHEET__"):
+            self.assertNotIn(ph, text, "every value filled in")
+        bash = shutil.which("bash") if os.name != "nt" else r"C:\Program Files\Git\bin\bash.exe"
+        if not bash or not os.path.exists(bash):
+            self.skipTest("no bash here")
+        script = self.tmp / "anvil-worker-install.command"
+        script.write_bytes(text.encode("utf-8"))
+        home = self.tmp / "mac-home"
+        fwd = lambda p: str(p).replace("\\", "/")  # noqa: E731
+        env = {**os.environ, "ANVIL_INSTALL_YES": "1", "ANVIL_INSTALL_NO_CODEX": "1", "ANVIL_INSTALL_NO_SHORTCUTS": "1",
+               "ANVIL_WORKER_HOME": fwd(home), "ANVIL_PYTHON": fwd(sys.executable), "ANVIL_INSTALL_IDLE_EXIT": "3",
+               "ANVIL_PC_NAME": "MacBook", "TMPDIR": fwd(self.tmp)}
+        log = open(self.tmp / "mac-installer.log", "wb")
+        p = subprocess.Popen([bash, fwd(script)], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), log.close()))
+        me = lambda: self.req("GET", "/api/members/me", headers=key)[1]  # noqa: E731
+        deadline = time.time() + 90
+        while time.time() < deadline and not me()["worker"] and p.poll() is None:
+            time.sleep(0.5)
+        out = lambda: (self.tmp / "mac-installer.log").read_text("utf-8", "replace")  # noqa: E731
+        self.assertEqual((me()["worker"] or {}).get("name"), "MacBook (เบ'น)", out())
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        p.wait(timeout=60)
+        self.assertIn(m["code"], out())
+        for f in ("app/run_worker.py", "app/anvil/worker.py", "worker-key.json", "start-worker.sh"):
+            self.assertTrue((home / f).is_file(), f)
+        start = (home / "start-worker.sh").read_text("utf-8")
+        self.assertIn("--server", start)
+        self.assertNotIn(inst["ticket"], start, "the ticket is not kept for later starts")
+        r = subprocess.run([bash, "-n", fwd(home / "start-worker.sh")], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, "the start script is valid bash: " + r.stderr)
+        self.req("POST", f"/api/members/{m['member_id']}/suspend")
+
 
 if __name__ == "__main__":
     unittest.main()

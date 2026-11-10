@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type BoxPiece } from "./api";
+import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 
 /** The work a box finished in the run being watched (owner 9 Nov 2026: "งานเสร็จ ฉันจะต้องดูได้ … เอาเม้าท์ไปชี้แล้ว
  *  ดูได้ว่ามันเป็นยังไง … มันต้องดูได้ทุกสถานี"): point at the box's counters to see every piece it made, which
@@ -12,6 +13,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
   const [err, setErr] = useState("");
   const [heads, setHeads] = useState<Record<string, string>>({});
   const [reading, setReading] = useState<{ name: string; sha256: string; text: string | null; added: string | null; whole: boolean } | null>(null);
+  const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
   const loadedFor = useRef("");
   const closeTimer = useRef<number>();
 
@@ -69,9 +71,9 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
                     : <span className="badge" title="ยังไม่มีกล่องตรวจให้คะแนนชิ้นนี้">ยังไม่ถูกตรวจ</span>}
                   {p.metrics && <span className="muted small">⏱ {Math.round((p.metrics.seconds ?? 0) / 60 * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                 </div>
-                {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => (
-                  <button key={it.sha256 + it.name} className="link peek-file" onClick={() => read(p, it.name, it.sha256)}>📄 {it.name}</button>
-                ))}
+                {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
+                  ? <ImageThumb key={it.sha256 + it.name} item={it} onOpen={setPicture} />
+                  : <button key={it.sha256 + it.name} className="link peek-file" onClick={() => read(p, it.name, it.sha256)}>📄 {it.name}</button>)}
                 {main && heads[main.sha256] && <>
                   {p.input_items?.length > 0 && <div className="muted small">ส่วนที่สถานีนี้เขียนเพิ่ม:</div>}
                   <pre className="peek-text">{heads[main.sha256]}{heads[main.sha256].length >= 1200 ? " …" : ""}</pre>
@@ -98,6 +100,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
               : <pre className="peek-full">{reading.whole || !reading.added ? reading.text : reading.added}</pre>}
           </div>
         </div>, document.body)}
+      <ImageViewer item={picture} onClose={() => setPicture(null)} />
     </div>
   );
 }

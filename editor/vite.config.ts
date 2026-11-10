@@ -31,6 +31,9 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       // the team web reads the server's Python files (../server/anvil) to run them in the browser
       fs: { allow: [resolve(__dirname, ".."), resolve(__dirname)] },
+      // the built webs are not source: watching them while a build rewrites them crashed the dev server
+      // (EBUSY on Windows, 10 Nov 2026, twice: the owner's screen lost its connection mid-run)
+      watch: { ignored: ["**/dist/**", "**/dist-team/**"] },
       // team dev only: /__boss = this machine's server, to try a .anvil file both ways in tests (not in the built web)
       proxy: team ? { "/__boss": { target: "http://127.0.0.1:8790", rewrite: (p) => p.replace(/^\/__boss/, "/api") } }
         : { "/api": "http://127.0.0.1:8790" },
