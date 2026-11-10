@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type LibAgent } from "../api";
+import { TEAM } from "../team/mode";
 import type { AnvilNode, BoxNode, Executor } from "../types";
 
 /** the three kinds of bullet; old kinds (passthrough / script / llm-cli) stay in their boxes */
@@ -84,6 +85,23 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
   }, [spread, say]);
   /** a box's settings changed (from the right panel): they are the Agent's settings */
   const updateFromBox = useCallback((id: string, ex: Executor) => update(id, { def: ex }), [update]);
+
+  /** someone else changed a box that holds this Agent (editing together, phase 7 item 6): the library here follows.
+   *  On the owner's ANVIL the Server's library has it already; the team web keeps its own in the browser. */
+  const absorb = useCallback((id: string, name: string, ex: Executor) => {
+    const def = settings(ex);
+    const cur = libRef.current?.find((a) => a.id === id);
+    if (cur && cur.name === name && JSON.stringify(cur.def) === JSON.stringify(def)) return;
+    if (!cur) {
+      if (TEAM) api.createAgent({ id, name, category: flowName, total: 1, def }).then(() => refresh()).catch(() => {});
+      else refresh();
+      return;
+    }
+    const next = { ...cur, name, def };
+    setLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
+    libRef.current = libRef.current?.map((a) => (a.id === id ? next : a)) ?? null;
+    if (TEAM) api.updateAgent(id, { name, def }).catch(() => {});
+  }, [flowName, refresh]);
 
   const create = useCallback(async (kind: Kind, name: string, category = flowName, def?: Executor, total = 1) => {
     try {
@@ -183,6 +201,6 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     })();
   }, [lib, loadSeq, flowName, refresh, setNodes, say]);
 
-  return { lib, uses, inDraft, remaining, usedIn, refresh, update, updateFromBox, create, copy, remove, attach, detach, move };
+  return { lib, uses, inDraft, remaining, usedIn, refresh, update, updateFromBox, absorb, create, copy, remove, attach, detach, move };
 }
 export type AgentLibrary = ReturnType<typeof useAgentLibrary>;

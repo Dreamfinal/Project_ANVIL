@@ -4,8 +4,10 @@ import { NO_CATEGORY, type AgentLibrary } from "./useLibrary";
 
 /** Edit an Agent of the library: its name, group, units, and all its work settings. Every box that holds
  *  it changes with it (all units are the same Agent). */
-export default function AgentEditor({ id, library, lock, onClose }: {
-  id: string; library: AgentLibrary; lock: string | null; onClose: () => void;
+export default function AgentEditor({ id, library, lock, lockedBy, onClose }: {
+  id: string; library: AgentLibrary; lock: string | null;
+  /** editing together (phase 7 item 6): someone else is working on this Agent; the page shows why, read only */
+  lockedBy?: React.ReactNode; onClose: () => void;
 }) {
   const a = library.lib?.find((x) => x.id === id);
   if (!a) return null;
@@ -20,6 +22,8 @@ export default function AgentEditor({ id, library, lock, onClose }: {
     <div className="modal-back" onClick={onClose}>
       <div className="modal agent-editor" onClick={(e) => e.stopPropagation()}>
         <h3>แก้ Agent</h3>
+        {lockedBy}
+        <fieldset className="live-fs" disabled={!!lockedBy}>
         <div className="two-col">
           <label>ชื่อ<input value={a.name} onChange={(e) => library.update(id, { name: e.target.value })} /></label>
           <label>หมวด<input list="agent-cats" value={a.category} placeholder={NO_CATEGORY}
@@ -34,6 +38,7 @@ export default function AgentEditor({ id, library, lock, onClose }: {
         <AttachPanel ex={a.def} setEx={setDef} kindsOnly
           box={{ label: a.name, requires: [], lock,
             setPanel: (panel) => { const { panel: _p, ...rest } = library.lib?.find((x) => x.id === id)?.def ?? a.def; library.update(id, { def: panel ? { ...rest, panel } : rest }); } }} />
+        </fieldset>
         <div className="row-btns end"><button className="primary" onClick={onClose}>เสร็จ</button></div>
       </div>
     </div>

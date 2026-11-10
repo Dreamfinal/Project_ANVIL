@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import type { BoxStats, Counts } from "./api";
+import type { LiveMark } from "./live";
 import type { Crew } from "./machines";
 
 export type GateLive = { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean };
@@ -23,6 +24,8 @@ export type EditorApi = {
   inboxWaiting?: Record<string, number>;
   /** double-click on "ส่งไปโรงงานอื่น": open that factory */
   openFactory?: (name: string) => void;
+  /** editing together (phase 7 item 6): per box, who else has it selected and who holds its lock */
+  marks?: Record<string, LiveMark>;
 };
 
 export const EditorContext = createContext<EditorApi>({

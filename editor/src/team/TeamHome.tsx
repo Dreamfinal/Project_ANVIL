@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { fingerprint, readBundle, type Bundle } from "../share/bundle";
+import { fingerprint, fromBase64, makeBundle, readBundle, type Bundle } from "../share/bundle";
 import { bringIn } from "../share/state";
 import type { Flow } from "../types";
+import { loadMember, type TeamPackage } from "./member";
 import * as store from "./store";
+import TeamJoin from "./TeamJoin";
 
 const when = (iso: string | null | undefined) => {
   if (!iso) return "";
@@ -15,18 +17,29 @@ const when = (iso: string | null | undefined) => {
 export const flowKey = (flow: Flow) => fingerprint({ flow, agents: [] });
 
 /** open a .anvil file into this browser: its files and Agents, and the flow as a team project */
-export async function openBundle(b: Bundle): Promise<string> {
+export async function openBundle(b: Bundle, live = false): Promise<string> {
   const flow = await bringIn(b, await store.listAgents(), { readPdfs: false });
   const base = b.base ?? { fingerprint: b.fingerprint, made_at: b.made_at, flow: b.flow, agents: b.agents };
   const t = new Date().toISOString();
   const old = await store.getProject(b.project);
   await store.putProject({ name: b.project, flow: { ...flow, name: b.project }, base,
-    from: { by: b.made_by.name, side: b.made_by.side, made_at: b.made_at },
+    from: { by: b.made_by.name, side: b.made_by.side, made_at: b.made_at, ...(live ? { live: true } : {}) },
     created_at: old?.created_at ?? t, saved_at: t, sent_at: null, sent_key: await flowKey({ ...flow, name: b.project }) });
   return b.project;
 }
 
-type Row = store.TeamProject & { unsent: boolean };
+/** a flow the owner opened to the team, straight from their machine (phase 7 item 3): made into the same
+ *  bundle a .anvil file from the owner would be, so from here on it is the same */
+async function openPackage(p: TeamPackage): Promise<{ name: string; missing: number }> {
+  const { bundle, missing } = await makeBundle({ flow: p.flow, agents: p.agents },
+    { project: p.project, by: { name: "หัวหน้า", side: "boss" }, base: null },
+    async (sha) => (p.blobs[sha] ? fromBase64(p.blobs[sha]) : null));
+  return { name: await openBundle(bundle, true), missing: missing.length + p.missing.length };
+}
+
+type Row = store.TeamProject & { unsent: boolean; together: boolean };
+type Tab = "boss" | "file";
+const TAB_KEY = "anvil.team.tab";
 
 /** the first page of the team web (phase 6, demo step 2) */
 export default function TeamHome({ current, onOpen, onClose, say }: {
@@ -41,10 +54,33 @@ export default function TeamHome({ current, onOpen, onClose, say }: {
   const refresh = async () => {
     try {
       const ps = await store.listProjects();
-      setRows(await Promise.all(ps.map(async (p) => ({ ...p, unsent: !!p.sent_key && (await flowKey(p.flow)) !== p.sent_key || (!p.sent_key && p.flow.nodes.length > 0) }))));
+      setRows(await Promise.all(ps.map(async (p) => {
+        const key = await flowKey(p.flow);
+        // edited together (phase 7 item 6): what the owner's machine last had is what counts, not a file sent
+        const together = !!p.from?.live && !!p.live_base;
+        const unsent = together ? key !== await flowKey({ ...p.live_base!, name: p.flow.name })
+          : p.sent_key ? key !== p.sent_key : p.flow.nodes.length > 0;
+        return { ...p, unsent, together };
+      })));
     } catch (e) { setErr((e as Error).message); }
   };
   useEffect(() => { refresh(); store.keepStorage(); }, []);
+  // ต่อเครื่องหัวหน้า / ส่งไฟล์ (phase 7 item 3): the last one chosen; at first, connected once asked for access
+  const [tab, setTabState] = useState<Tab>(() => {
+    try { const t = localStorage.getItem(TAB_KEY); if (t === "boss" || t === "file") return t; } catch { /* ignore */ }
+    return loadMember() ? "boss" : "file";
+  });
+  const setTab = (t: Tab) => { setTabState(t); setErr(""); try { localStorage.setItem(TAB_KEY, t); } catch { /* ignore */ } };
+
+  /** a flow from the owner's machine; false = the person chose to keep what they have */
+  const fromBoss = async (p: TeamPackage): Promise<boolean> => {
+    const old = rows?.find((r) => r.name === p.project);
+    if (old?.unsent && !window.confirm(`ผัง "${p.project}" ในเบราว์เซอร์นี้มีงานที่ยังไม่ได้ส่งให้หัวหน้า\nเปิดฉบับจากเครื่องหัวหน้าแล้วงานนั้นจะหาย เปิดเลยไหม?`)) return false;
+    const { name, missing } = await openPackage(p);
+    say(`เปิด "${name}" จากเครื่องหัวหน้าแล้ว${missing ? ` · ไฟล์แนบหาย ${missing} ไฟล์ (ที่เครื่องหัวหน้าหาไม่เจอ)` : ""}`);
+    onOpen(name);
+    return true;
+  };
 
   const openFile = async (f: File | undefined) => {
     if (!f) return;
@@ -84,7 +120,14 @@ export default function TeamHome({ current, onOpen, onClose, say }: {
           <h3>ANVIL <span className="team-sub">สำหรับทีม · ออกแบบอย่างเดียว ไม่มีการรัน</span></h3>
           {onClose && <button className="link" onClick={onClose} title="กลับไปที่ผังที่เปิดอยู่">✕</button>}
         </div>
-        <div className="small">จัดผัง เขียน AGENTS.md ทำปุ่มควบคุม แล้วส่งไฟล์ให้หัวหน้าไปรัน</div>
+        <div className="small">จัดผัง เขียน AGENTS.md ทำปุ่มควบคุม แล้วส่งให้หัวหน้าไปรัน</div>
+        <div className="team-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "boss"} className={tab === "boss" ? "on" : ""} onClick={() => setTab("boss")}>
+            🔗 ต่อเครื่องหัวหน้า</button>
+          <button role="tab" aria-selected={tab === "file"} className={tab === "file" ? "on" : ""} onClick={() => setTab("file")}>
+            📂 ส่งไฟล์</button>
+        </div>
+        {tab === "boss" ? <TeamJoin say={say} onOpenFlow={fromBoss} current={current} /> : <>
         <div className="team-big">
           <button className="big" disabled={busy} onClick={() => input.current?.click()}>
             <span className="ic">📂</span><span><b>{busy ? "กำลังเปิด…" : "เปิดไฟล์จากหัวหน้า"}</b>
@@ -101,6 +144,8 @@ export default function TeamHome({ current, onOpen, onClose, say }: {
             </div>
           )}
         </div>
+        <div className="muted small" style={{ marginTop: 6 }}>ใช้เมื่อยังไม่ได้ขอสิทธิ์ หรือเครื่องหัวหน้าปิดอยู่: หัวหน้าส่งไฟล์ .anvil มา แก้แล้วส่งไฟล์กลับ</div>
+        </>}
         <input ref={input} type="file" accept=".anvil" hidden onChange={(e) => { openFile(e.target.files?.[0]); e.target.value = ""; }} />
         {err && <div className="form-error">{err}</div>}
         {rows && rows.length > 0 && <div className="muted small" style={{ marginTop: 10 }}>ทำค้างไว้ในเบราว์เซอร์นี้</div>}
@@ -111,9 +156,10 @@ export default function TeamHome({ current, onOpen, onClose, say }: {
             <div className="grow">
               <div className="name">{r.name}{r.name === current && <span className="tag">เปิดอยู่</span>}</div>
               <div className="muted small">
-                {r.from ? `จากไฟล์ของ${r.from.side === "boss" ? "หัวหน้า" : ` ${r.from.by}`} ${when(r.from.made_at)}` : "เริ่มในเบราว์เซอร์นี้"}
+                {r.from ? r.from.live ? `จากเครื่องหัวหน้า ${when(r.from.made_at)}`
+                  : `จากไฟล์ของ${r.from.side === "boss" ? "หัวหน้า" : ` ${r.from.by}`} ${when(r.from.made_at)}` : "เริ่มในเบราว์เซอร์นี้"}
                 {" · "}{r.flow.nodes.filter((n) => n.kind === "box").length} กล่อง · แก้ล่าสุด {when(r.saved_at)}
-                {" · "}{r.unsent ? <span className="lv-warning">ยังไม่ได้ส่งให้หัวหน้า</span> : r.sent_at ? <span className="lv-ok">ส่งแล้ว {when(r.sent_at)}</span> : "ยังไม่ได้แก้"}
+                {" · "}{r.unsent ? <span className="lv-warning">ยังไม่ได้ส่งให้หัวหน้า</span> : r.together ? <span className="lv-ok">แก้ร่วมกัน · อยู่ที่เครื่องหัวหน้าแล้ว</span> : r.sent_at ? <span className="lv-ok">ส่งแล้ว {when(r.sent_at)}</span> : "ยังไม่ได้แก้"}
               </div>
             </div>
             <button onClick={(e) => { e.stopPropagation(); remove(r); }}>ลบ</button>

@@ -39,6 +39,13 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   const forget = async (name: string) => {
     try { await projectsApi.forget(name); await refresh(); } catch (e) { say((e as Error).message); }
   };
+  const setTeam = async (name: string, open: boolean) => {
+    try {
+      await projectsApi.setTeam(name, open);
+      say(open ? `เปิด "${name}" ให้ทีมแล้ว · สมาชิกที่อนุมัติแล้วเปิดจากเว็บทีมได้` : `ปิด "${name}" จากทีมแล้ว · ทีมมองไม่เห็นผังนี้`);
+      await refresh();
+    } catch (e) { say((e as Error).message); }
+  };
   return (
     <div className="modal-back">
       <div className="modal proj-home" onClick={(e) => e.stopPropagation()}>
@@ -67,6 +74,11 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
                   : <> · {p.boxes ?? "?"} กล่อง{p.saved_at ? ` · บันทึกล่าสุด ${when(p.saved_at)}` : ""}</>}
                 {p.error && <span className="lv-error"> · {p.error}</span>}</div>
             </div>
+            {!p.missing && (
+              <button className={p.team ? "team-on" : "team-off"} onClick={(e) => { e.stopPropagation(); setTeam(p.name, !p.team); }}
+                title={p.team ? "สมาชิกที่อนุมัติแล้วเปิดผังนี้จากเว็บทีมได้ · กดเพื่อปิด" : "ทีมยังมองไม่เห็นผังนี้ · กดเพื่อให้สมาชิกที่อนุมัติแล้วเปิดจากเว็บทีมได้"}>
+                {p.team ? "👥 ทีมเห็นอยู่" : "เปิดให้ทีม"}</button>
+            )}
             {p.missing && <>
               <button onClick={(e) => { e.stopPropagation(); onOpenFolder(parentOf(p.path)); }}>หาใหม่…</button>
               <button onClick={(e) => { e.stopPropagation(); forget(p.name); }} title="ไม่ลบอะไรในเครื่อง แค่เอาออกจากรายการนี้">เอาออกจากรายการ</button>

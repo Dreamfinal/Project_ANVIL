@@ -89,10 +89,12 @@ def on_version(db: Database, vid: str) -> store.FactoryDB:
 
 # --------------------------------------------------------------------------- publish / runs
 
-def publish(db: Database, name: str, flow: dict[str, Any]) -> dict[str, Any]:
+def publish(db: Database, name: str, flow: dict[str, Any], library: bool = True) -> dict[str, Any]:
+    """library=False: the boxes keep the Agents they carry (a team member's run of the flow as they have it)."""
     from .agents import resolve
     db = store.for_flow(db, name)  # the factory's own database (made the first time)
-    flow = resolve(db, flow)  # every box gets its Agent as the library has it now
+    if library:
+        flow = resolve(db, flow)  # every box gets its Agent as the library has it now
     compiled = compile_flow(flow)
     if not compiled["ok"]:
         raise QueueError(422, "FLOW_HAS_ERRORS", "ผังยังมีจุดผิด เผยแพร่ไม่ได้",
@@ -199,8 +201,9 @@ def _clean_series(series: Any) -> dict[str, Any] | None:
 def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               max_attempts: int | None = None, lease_seconds: int | None = None,
               series: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
-              trigger: dict[str, Any] | None = None) -> dict[str, Any]:
-    """inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่")."""
+              trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None) -> dict[str, Any]:
+    """inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่").
+    member = the team member who started it from the team web (phase 7 item 5): every job of the run is theirs."""
     db = on_version(db, version_id)
     v = _version(db, version_id)
     compiled = v["compiled"]
@@ -228,7 +231,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
            "max_attempts": max_attempts or MAX_ATTEMPTS, "lease_seconds": lease_seconds or LEASE_SECONDS,
            "inputs": len(prepared),
            **({"range": rng} if rng else {}), **({"workers": wlist} if wlist else {}),
-           **({"trigger": trigger} if trigger else {})}
+           **({"trigger": trigger} if trigger else {}),
+           **({"member": member["_id"], "by": member.get("name") or ""} if member else {})}
     taken = [0]
     if ser:
         ser["until"] = t0 + timedelta(minutes=ser["targets"]["minutes"]) if ser["targets"].get("minutes") else None
@@ -475,6 +479,8 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
         "_id": store.scoped_id("job", db), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
         "inputs": inputs, "trace": trace, "status": "HELD" if held else "READY", "attempt": 0,
         **({"workers": run["workers"]} if run.get("workers") else {}),
+        # a team member's run: only that member's machine takes it (claim), never the owner's (phase 7 item 5)
+        **({"member": run["member"]} if run.get("member") else {}),
         "max_attempts": run.get("max_attempts", MAX_ATTEMPTS), "lease_seconds": run.get("lease_seconds", LEASE_SECONDS),
         "requires": spec.get("requires") or [], "concurrency": spec.get("concurrency"),
         "not_before": t, "created_at": t, "updated_at": t, "lease": None, "history": [],
@@ -654,9 +660,13 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
         return None
 
     def ready(t):
+        base = {"status": "READY", "not_before": {"$lte": t}, "requires": {"$not": {"$elemMatch": {"$nin": offers}}}}
+        if worker.get("member"):
+            # a team member's machine (phase 7 item 2) only takes jobs of runs that member started: their Codex quota
+            # is never used for anyone else's work
+            return {**base, "member": worker["member"]}
         # a run may be limited to some machines ("ใช้เครื่องไหน"): jobs without a list go to anyone
-        return {"status": "READY", "not_before": {"$lte": t}, "requires": {"$not": {"$elemMatch": {"$nin": offers}}},
-                "$or": [{"workers": None}, {"workers": worker["_id"]}]}
+        return {**base, "member": None, "$or": [{"workers": None}, {"workers": worker["_id"]}]}
 
     def txn(s, db):
         t = now()
@@ -994,7 +1004,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
                "log": _public_log((j.get("logs") or [None])[-1])}
               for j in db.jobs.find({"run_id": run_id, "status": {"$in": ["FAILED", "DEAD"]}},
                                     {"box": 1, "status": 1, "error": 1, "logs": 1}).limit(5)]
-    waiting_for = _waiting_for(db, v["compiled"], [b for b, c in boxes.items() if c.get("READY")])
+    waiting_for = _waiting_for(db, v["compiled"], [b for b, c in boxes.items() if c.get("READY")], run.get("member"))
     sinks = db.packets.count_documents({"run_id": run_id, "sink": True})
     dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
@@ -1049,6 +1059,8 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),
         **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range}} if run.get("range") else {}),
         **({"workers": run["workers"]} if run.get("workers") else {}),
+        # started by a team member (phase 7 item 5): runs only on their machine, with their Codex quota
+        **({"by": {"member_id": run["member"], "name": run.get("by") or ""}} if run.get("member") else {}),
     }
 
 
@@ -1153,22 +1165,28 @@ def _public_log(e: dict[str, Any] | None) -> dict[str, Any] | None:
             "truncated": bool(e.get("truncated")), "at": e["at"].isoformat() if e.get("at") else None}
 
 
-def _online_offers(db: Database, online_seconds: int = 20) -> list[set[str]]:
+def _online_offers(db: Database, online_seconds: int = 20, member: str | None = None) -> list[set[str]]:
+    """What the machines online can do: for a member's run only that member's machine counts, for the owner's
+    runs only the owner's machines (phase 7: a member's machine never takes the owner's work)."""
     t = now()
     return [set(worker_tags(w.get("tags") or [], w.get("py") or []))
-            for w in db.workers.find({"last_seen": {"$gte": t - timedelta(seconds=online_seconds)}}, {"tags": 1, "py": 1})]
+            for w in db.workers.find({"last_seen": {"$gte": t - timedelta(seconds=online_seconds)}, "member": member},
+                                     {"tags": 1, "py": 1})]
 
 
-def _waiting_for(db: Database, compiled: dict[str, Any], box_ids: list[str]) -> list[dict[str, Any]]:
+def _waiting_for(db: Database, compiled: dict[str, Any], box_ids: list[str], member: str | None = None) -> list[dict[str, Any]]:
     """Boxes with queued jobs that no machine online right now can take: what is missing
     (an AI tool, a tag, or a Python package py:<name>), counted against the machine that is closest."""
     if not box_ids:
         return []
-    offers = _online_offers(db)
+    offers = _online_offers(db, member=member)
     out = []
     for b in box_ids:
         spec = compiled["boxes"].get(b) or {}
         need = set(spec.get("requires") or [])
+        if member and not offers:  # the member's own machine is off: their work waits for it, nowhere else
+            out.append({"box": b, "label": spec.get("label", b), "missing": sorted(need), "machines": 0})
+            continue
         if not need or any(need <= o for o in offers):
             continue
         missing = min((sorted(need - o) for o in offers), key=len) if offers else sorted(need)
@@ -1277,7 +1295,8 @@ def list_runs(db: Database, limit: int = 20) -> list[dict[str, Any]]:
     runs = [r for f in store.all_factories(db) for r in f.runs.find().sort("created_at", -1).limit(limit)]
     runs.sort(key=lambda r: r["created_at"], reverse=True)
     return [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
-             "inputs": r.get("inputs", 0), "cancelled": bool(r.get("cancelled"))}
+             "inputs": r.get("inputs", 0), "cancelled": bool(r.get("cancelled")),
+             **({"by": r.get("by") or ""} if r.get("member") else {})}
             for r in runs[:limit]]
 
 
@@ -1295,6 +1314,8 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
                     "busy": busy_by.get(w["_id"], 0), "online": bool(seen and (t - seen).total_seconds() < online_seconds),
                     "last_seen": seen.isoformat() if seen else None,
                     "approved": bool(w.get("approved")), "paused": bool(w.get("paused")), "local": bool(w.get("local")),
+                    # a team member's machine: only works on runs that member starts (phase 7 item 2)
+                    **({"member": {"member_id": w["member"], "name": w.get("member_name") or ""}} if w.get("member") else {}),
                     "created_at": w["created_at"].isoformat() if w.get("created_at") else None})
     return out
 

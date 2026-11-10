@@ -14,6 +14,33 @@
       "port": 5173
     },
     {
+      "name": "anvil-team",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--mode", "team"],
+      "port": 5174
+    },
+    {
+      "name": "anvil-team-b",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--mode", "team", "--host", "127.0.0.1", "--port", "5175", "--strictPort"],
+      "port": 5175,
+      "autoPort": false,
+      "url": "http://127.0.0.1:5175"
+    },
+    {
+      "name": "anvil-server-two-webs",
+      "runtimeExecutable": "C:\\Windows\\System32\\cmd.exe",
+      "runtimeArgs": ["/c", "set ANVIL_TEAM_ORIGINS=http://localhost:5174,http://127.0.0.1:5175&& C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"],
+      "port": 8790,
+      "autoPort": false
+    },
+    {
+      "name": "anvil-far-house",
+      "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\scripts\\far_house_proxy.py"],
+      "port": 8791
+    },
+    {
       "name": "anvil-demo",
       "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
       "runtimeArgs": ["-m", "http.server", "8799", "--bind", "127.0.0.1", "--directory", "C:\\Users\\win11\\Desktop\\ANVIL\\docs\\demo"],

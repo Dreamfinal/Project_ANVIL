@@ -67,6 +67,10 @@ export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled" | "stopping" | "stopped";
   live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" };
   range?: { from: string; to: string; out_of_range: number }; workers?: string[];
+  /** phase 7 item 5: started by a team member (runs only on their machine, their Codex quota) */
+  by?: { member_id: string; name: string };
+  /** team web only: the member's own machine, and whether this run is theirs */
+  my_worker?: { name: string; online: boolean } | null; mine?: boolean;
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
   gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
@@ -92,7 +96,15 @@ export type ResultItem = { packet: string; trace: string; port: string; items: {
 /** py = Python packages (import names) the machine has, e.g. PIL */
 export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: string[]; slots: number; busy: number; online: boolean; last_seen: string | null;
   /** approved = may take work (false: waiting for the owner); local = registered from the server's own machine */
-  approved: boolean; paused: boolean; local: boolean; created_at: string | null };
+  approved: boolean; paused: boolean; local: boolean; created_at: string | null;
+  /** a team member's machine (phase 7 item 2): it only works on runs that member starts */
+  member?: { member_id: string; name: string } };
+/** phase 7 item 2: a request from the team web, or a member the owner let in */
+export type MemberInfo = { member_id: string; name: string; code: string; status: "pending" | "approved" | "suspended";
+  role: "edit" | "view"; created_at: string; approved_at: string | null; last_seen: string | null; online: boolean;
+  worker: { worker_id: string; name: string; online: boolean; slots: number; tools: string[] } | null;
+  /** phase 7 item 5: the runs they started from the team web, newest first (up to 3) */
+  runs?: { run_id: string; name: string; created_at: string; cancelled: boolean }[] };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
 /** phase 5 B: a backup zip in data/backups (auto = once a day, manual = the button, before-restore = made by a restore) */
 export type BackupInfo = { name: string; path: string; size: number; kind: "auto" | "manual" | "before-restore" | "?";
@@ -111,11 +123,13 @@ export type ImproveJob = { status: string; tries: number; wrong: number; error: 
 
 /** a project = one folder (server projects.py): this machine's list, and what a folder holds */
 export type ProjectItem = { name: string; path: string; opened_at: string | null; missing: boolean; boxes: number | null;
-  saved_at: string | null; error?: string };
+  saved_at: string | null; error?: string; /** opened to the team (phase 7 item 3) */ team?: boolean };
 export type ProjectsList = { root: string; projects: ProjectItem[]; legacy: string[]; local: boolean };
 /** the folder's fingerprint: files ANVIL keeps there (path → last change), to notice other programs' edits */
 export type FolderStamp = { stamp: string; files: Record<string, string> };
-export type ProjectLoad = FolderStamp & { flow: Flow; path: string; warnings: string[]; changed: string[]; synced: number };
+export type ProjectLoad = FolderStamp & { flow: Flow; path: string; warnings: string[]; changed: string[]; synced: number;
+  /** phase 7 item 6: edited together with the team (owner's ANVIL) · opened from the owner's machine (team web) */
+  team?: boolean; live?: boolean; live_base?: Flow | null };
 export type ProjectCheck = { name: string; id: string | null; saved_at: string | null; path: string; boxes: number; edges: number;
   agents: number; panels: { box: string; count: number }[]; presets: number; schedule_active: boolean; clocks: number;
   missing: string[]; known: string | null; other_machine: boolean; name_ok: boolean;
@@ -137,11 +151,17 @@ export const projectsApi = {
   open: (path: string, mode: "open" | "replace" | "new", new_name?: string) =>
     call<{ name: string; other_machine: boolean }>("POST", "/api/projects/open", { path, mode, new_name }),
   load: (name: string) => call<ProjectLoad>("GET", `/api/projects/${q(name)}/load`),
-  stamp: (name: string) => call<FolderStamp>("GET", `/api/projects/${q(name)}/stamp`),
+  stamp: (name: string) => call<FolderStamp & { team?: boolean }>("GET", `/api/projects/${q(name)}/stamp`),
   rename: (name: string, new_name: string, folder: boolean) =>
     call<FolderStamp & { name: string; path: string }>("POST", `/api/projects/${q(name)}/rename`, { new_name, folder }),
   reveal: (name: string) => call<{ opened: string }>("POST", `/api/projects/${q(name)}/reveal`),
   forget: (name: string) => call<{ removed: string }>("DELETE", `/api/projects/${q(name)}`),
+  /** phase 7 item 7: ประวัติการแก้, and going back to a point (dry = only what would change) */
+  edits: (name: string) => call<{ entries: EditEntry[]; points: EditPoint[] }>("GET", `/api/projects/${q(name)}/edits`),
+  restore: (name: string, point: string, dry: boolean) =>
+    call<{ changes: string[]; n: number; restored: boolean; before?: string; live?: boolean }>("POST", `/api/projects/${q(name)}/edits/${point}/restore`, { dry }),
+  /** phase 7 item 3: open a flow to approved team members (or close it) */
+  setTeam: (name: string, open: boolean) => call<{ name: string; team: boolean }>("POST", `/api/projects/${q(name)}/team`, { open }),
   migrate: () => call<{ moved: { name: string; path: string }[]; failed: { name: string; error: string }[]; root: string }>("POST", "/api/projects/migrate", {}),
   fs: (path?: string) => call<FsList>("GET", `/api/fs${path ? `?path=${q(path)}` : ""}`),
   zipUrl: (name: string) => `/api/projects/${q(name)}/zip`,
@@ -186,7 +206,30 @@ async function sha256(file: Blob): Promise<string> {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// ---- ประวัติการแก้ (phase 7 item 7, server anvil/history.py)
+export type EditEntry = { id: string; at: string; who: string; side: string; text: string; n: number };
+export type EditPoint = { id: string; at: string; why: string; why_text: string; by: string; boxes: number; edges: number };
+
+// ---- editing a flow together (phase 7 item 6, server anvil/live.py)
+export type LiveOp = { k: "node" | "edge"; id: string; set?: Record<string, unknown>; unset?: string[]; new?: boolean; del?: boolean; v?: unknown; rev?: number; who?: string };
+export type LivePerson = { cid: string; name: string; side: "boss" | "team"; color: string; selected: string[] };
+export type LiveLock = { key: string; cid: string; name: string; color: string };
+export type LiveReply = { epoch: string; rev: number; ops?: LiveOp[]; doc?: { nodes: Flow["nodes"]; edges: Flow["edges"] }; fix: { k: "node" | "edge"; id: string; v: unknown; why?: string }[];
+  notes: { type: string; key?: string; text: string }[]; me: { color: string }; people: LivePerson[]; locks: LiveLock[]; can_edit: boolean; error?: string; stamp?: string };
+/** the flow is not open to the team any more (or this person may not come in): stop trying */
+export class LiveGone extends Error {}
+
 export const api = {
+  liveSync: async (name: string, body: unknown): Promise<LiveReply> => {
+    const res = await fetch(`/api/live/${encodeURIComponent(name)}/sync`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (res.ok) return res.json();
+    const j = await res.json().catch(() => null);
+    const msg = typeof j?.detail === "string" ? j.detail : `${res.status}`;
+    throw [401, 403, 404, 409].includes(res.status) ? new LiveGone(msg) : new Error(msg);
+  },
+  liveFlush: (name: string) => call<{ stamp: string | null; error: string | null }>("POST", `/api/live/${encodeURIComponent(name)}/flush`, {}),
+  /** team web: what the owner's Server had, for next time (kept in this browser) */
+  liveBase: (name: string, flow: Flow) => call<{ ok: boolean }>("POST", `/api/live/${encodeURIComponent(name)}/base`, flow),
   health: () => call<{ ok: boolean; version: string }>("GET", "/api/health"),
   list: () => call<{ name: string; updated_at: string }[]>("GET", "/api/flows"),
   load: (name: string) => call<Flow>("GET", `/api/flows/${encodeURIComponent(name)}`),
@@ -203,6 +246,9 @@ export const api = {
   deleteRunPreset: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`),
   manageWorker: (id: string, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean) =>
     call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`, paused == null ? {} : { paused }),
+  members: () => call<{ members: MemberInfo[] }>("GET", "/api/members"),
+  manageMember: (id: string, action: "approve" | "reject" | "suspend" | "remove", role?: "edit" | "view") =>
+    call<Record<string, unknown>>("POST", `/api/members/${id}/${action}`, role ? { role } : {}),
   joinToken: () => call<{ join_token: string }>("GET", "/api/join-token"),
   newJoinToken: () => call<{ join_token: string }>("POST", "/api/join-token"),
   gateway: () => call<Gateway>("GET", "/api/gateway"),

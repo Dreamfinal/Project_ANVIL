@@ -42,6 +42,9 @@ def ensure_indexes(db: Database) -> None:
     db.flow_schedules.create_index([("active", ASCENDING)])
     db.run_presets.create_index([("flow", ASCENDING)])
     db.factory_dbs.create_index([("name", ASCENDING)], unique=True)
+    db.members.create_index([("key_hash", ASCENDING)])  # team members (phase 7 item 2)
+    db.members.create_index([("ticket_hash", ASCENDING)], sparse=True)
+    db.members.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
     # pipes to other factories (phase 7 10C); made here so the collection exists before a transaction writes it
     db.factory_inbox.create_index([("status", ASCENDING), ("flow", ASCENDING), ("inbox", ASCENDING), ("at", ASCENDING)])
     db.factory_inbox.create_index([("from.run", ASCENDING), ("from.gate", ASCENDING)])

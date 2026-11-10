@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
+import PresenceMark from "./PresenceMark";
 import { CrewBadge, SessionBars } from "./CrewView";
 import DonePeek from "./DonePeek";
 import LiveBadge from "./LiveBadge";
@@ -28,6 +29,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   return (
     <div className={`box exec-${data.executor.type}${selected ? " selected" : ""}${active ? " live-active" : ""}`} style={{ width: BOX_W }}>
+      <PresenceMark id={id} />
       {live && <span className={`lamp ${active ? "green" : "red"}`}
         title={active ? "มีเครื่องกำลังทำงานของกล่องนี้" : (counts?.READY ? "มีงานรอคิว ยังไม่มีเครื่องหยิบ" : (counts?.FAILED || counts?.DEAD) ? "มีงานพัง" : "ว่าง ไม่มีงานกำลังทำ")} />}
       {live && <CrewBadge crew={live.crew[id]} colors={live.colors} names={live.names} />}

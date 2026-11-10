@@ -19,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -460,6 +461,377 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(items[1]["by"], "สมชาย")
         self.assertEqual(items[1]["changes"], ["3 ตั้งคำถาม: AGENTS.md (+2 −0 บรรทัด)"])
         self.assertEqual(self.req("GET", "/api/projects/" + urllib.parse.quote("อื่น") + "/imports"), (200, []))
+
+    def test_8_the_owner_opens_flows_to_the_team(self):
+        """Phase 7 item 3: an approved member sees only the flows the owner opened (none at first), gets one
+        with its library Agents and files, and loses it when it is closed, renamed away or they are suspended."""
+        import base64
+        far = {"X-Forwarded-For": "203.0.113.20"}  # through the tunnel, from another house
+        controls = put(self.db, b'{"controls": [{"id": "a"}]}')
+        values = put(self.db, b'{"values": {"a": 1}}')
+        s, ag = self.req("POST", "/api/agents", {"name": "นักข่าว", "category": "ข่าว", "total": 1, "def": {
+            "type": "agent", "provider": "codex", "agents_md": "# จากคลัง\n", "panel": {"controls": controls, "values": values, "count": 1}}})
+        self.assertEqual(s, 200, ag)
+        for name in ("เปิดให้ทีม", "ลับ"):
+            s, r = self.req("POST", "/api/projects", {"name": name})
+            self.assertEqual(s, 200, r)
+            f = self.flow(name, "# จากคลัง\n")
+            f["nodes"][0]["executor"] = {**f["nodes"][0]["executor"], "agent": {"id": ag["id"], "name": "นักข่าว"},
+                                         "panel": {"controls": controls, "values": values, "count": 1}}
+            self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote(name)}", f)[0], 200)
+
+        s, m = self.req("POST", "/api/members/request", {"name": "แนน"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=key)[0], 403, "not before the owner approves")
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=key)[1]["flows"], [], "none is open at first")
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=far)[0], 401, "no key, nothing")
+        q = urllib.parse.quote("เปิดให้ทีม")
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}", headers=key)[0], 404)
+        # only the owner opens a flow: not a member, not from another house
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/team", {"open": True}, key)[0], 403)
+        s, r = self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        self.assertEqual((s, r["team"]), (200, True), r)
+        self.assertEqual(self.req("POST", f"/api/projects/{urllib.parse.quote('ไม่มี')}/team", {"open": True})[0], 404)
+        listed = {p["name"]: p["team"] for p in self.req("GET", "/api/projects")[1]["projects"]}
+        self.assertEqual((listed["เปิดให้ทีม"], listed["ลับ"]), (True, False))
+
+        s, r = self.req("GET", "/api/team/flows", headers=key)
+        self.assertEqual([(f["name"], f["boxes"]) for f in r["flows"]], [("เปิดให้ทีม", 1)], "the closed one is not mentioned")
+        self.assertEqual(r["role"], "view")
+        self.assertEqual(self.req("GET", f"/api/team/flows/{urllib.parse.quote('ลับ')}", headers=key)[0], 404)
+        s, pkg = self.req("GET", f"/api/team/flows/{q}", headers=key)
+        self.assertEqual(s, 200, pkg)
+        self.assertEqual((pkg["project"], pkg["flow"]["name"], pkg["missing"]), ("เปิดให้ทีม", "เปิดให้ทีม", []))
+        self.assertEqual([(a["id"], a["name"], a["def"]["agents_md"]) for a in pkg["agents"]], [(ag["id"], "นักข่าว", "# จากคลัง\n")])
+        ex = pkg["flow"]["nodes"][0]["executor"]
+        for ref in (ex["panel"]["controls"], ex["panel"]["values"]):
+            self.assertIn(ref["sha256"], pkg["blobs"], "the files the flow names go along")
+        for digest, b64 in pkg["blobs"].items():
+            self.assertEqual(sha(base64.b64decode(b64)), digest)
+        self.assertNotIn("folder", pkg["flow"]["nodes"][0], "nothing about the owner's folders")
+
+        # the team web may call these from its own address; the owner's switch stays closed to it
+        def preflight(path):
+            req = urllib.request.Request(self.url + path, method="OPTIONS", headers={
+                "Origin": "http://localhost:5174", "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-member-key"})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    return resp.headers.get("Access-Control-Allow-Origin")
+            except urllib.error.HTTPError as e:
+                return e.headers.get("Access-Control-Allow-Origin")
+        self.assertEqual(preflight(f"/api/team/flows/{q}"), "http://localhost:5174")
+        self.assertIsNone(preflight(f"/api/projects/{q}/team"))
+
+        # renamed: still open, under the new name only
+        s, r = self.req("POST", f"/api/projects/{q}/rename", {"new_name": "เปิดให้ทีม2", "folder": False})
+        self.assertEqual(s, 200, r)
+        self.assertEqual([f["name"] for f in self.req("GET", "/api/team/flows", headers=key)[1]["flows"]], ["เปิดให้ทีม2"])
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}", headers=key)[0], 404)
+        q2 = urllib.parse.quote("เปิดให้ทีม2")
+        # closed again: gone for the team
+        self.req("POST", f"/api/projects/{q2}/team", {"open": False})
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=key)[1]["flows"], [])
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q2}", headers=key)[0], 404)
+        # suspended: nothing at all
+        self.req("POST", f"/api/projects/{q2}/team", {"open": True})
+        self.req("POST", f"/api/members/{m['member_id']}/suspend")
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q2}", headers=key)[0], 403)
+
+    def test_91_editing_a_flow_together(self):  # (runs after test_1, which counts the projects)
+        """Phase 7 item 6: two people in one room see each other's changes in order, locks hold, the folder follows."""
+        name = "แก้ร่วมกัน"
+        q = urllib.parse.quote(name)
+        s, r = self.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        folder = Path(r["path"])
+        f = self.flow(name)
+        f["nodes"].append(agent_box("b2", "2 เขียน", {"type": "none"}))
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        far = {"X-Forwarded-For": "203.0.113.40"}
+        s, m = self.req("POST", "/api/members/request", {"name": "แนน"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        boss = lambda **b: self.req("POST", f"/api/live/{q}/sync", {"cid": "boss1", **b})  # noqa: E731
+        nan = lambda **b: self.req("POST", f"/api/team/live/{q}/sync", {"cid": "nan1", **b}, key)  # noqa: E731
+
+        # only a flow opened to the team
+        self.assertEqual(boss()[0], 404)
+        self.assertEqual(nan()[0], 404)
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        self.assertTrue(self.req("GET", f"/api/projects/{q}/stamp")[1]["team"])
+
+        s, a = boss()
+        self.assertEqual(s, 200, a)
+        self.assertEqual(sorted(n["id"] for n in a["doc"]["nodes"]), ["b1", "b2"], "joining gives the whole flow")
+        s, b = nan()
+        self.assertEqual(s, 200, b)
+        self.assertEqual({p["name"] for p in b["people"]}, {"หัวหน้า", "แนน"})
+        self.assertEqual(len({p["color"] for p in b["people"]}), 2, "each has a colour of their own")
+        ea, ra, eb, rb = a["epoch"], a["rev"], b["epoch"], b["rev"]
+
+        # a change reaches the other, not the one who made it
+        s, a2 = boss(epoch=ea, since=ra, ops=[{"k": "node", "id": "b1", "set": {"x": 500}}])
+        self.assertEqual(a2["ops"], [])
+        s, b2 = nan(epoch=eb, since=rb, selected=["b2"])
+        self.assertEqual([(o["id"], o["set"]) for o in b2["ops"]], [("b1", {"x": 500})])
+        self.assertEqual(b2["ops"][0]["who"], "หัวหน้า")
+        rb = b2["rev"]
+        # the last one to let go wins, position by position; a new box and a pipe arrive too
+        _, x = nan(epoch=eb, since=rb, selected=["b2"], ops=[
+            {"k": "node", "id": "n9", "new": True, "set": {"kind": "box", "label": "ใหม่", "x": 1, "y": 2, "executor": {"type": "none"}, "inputs": [], "outputs": []}},
+            {"k": "edge", "id": "e9", "v": {"from": {"node": "b1", "port": "out"}, "to": {"node": "b2", "port": "in"}}}])
+        rb = x["rev"]
+        _, a3 = boss(epoch=ea, since=a2["rev"])
+        self.assertEqual({(o["k"], o["id"]) for o in a3["ops"]}, {("node", "n9"), ("edge", "e9")})
+        ra = a3["rev"]
+        self.assertEqual(next(p for p in a3["people"] if p["name"] == "แนน")["selected"], ["b2"], "who has what selected")
+
+        # a lock: the settings wait, moving does not; deleting does not go through; the holder gets told when taken over
+        _, x = nan(epoch=eb, since=rb, want=["b2"])
+        rb = x["rev"]
+        self.assertEqual([(l["key"], l["name"]) for l in x["locks"]], [("b2", "แนน")])
+        _, a4 = boss(epoch=ea, since=ra, ops=[{"k": "node", "id": "b2", "set": {"label": "ทับ"}}, {"k": "node", "id": "b2", "set": {"x": 77}},
+                                              {"k": "node", "id": "b2", "del": True}])
+        self.assertEqual(len(a4["fix"]), 2, "the label and the delete are refused, the move is not")
+        self.assertIn("แนน", a4["fix"][0]["why"])
+        self.assertEqual((a4["fix"][1]["v"]["label"], a4["fix"][1]["v"]["x"]), ("2 เขียน", 77))
+        ra = a4["rev"]
+        _, a5 = boss(epoch=ea, since=ra, takeover="b2", want=["b2"])
+        self.assertEqual([(l["key"], l["name"]) for l in a5["locks"]], [("b2", "หัวหน้า")], "the owner may take it over")
+        _, x = nan(epoch=eb, since=rb, want=["b2"])
+        self.assertEqual([n["key"] for n in x["notes"]], ["b2"])
+        rb = x["rev"]
+        boss(epoch=ea, since=a5["rev"], want=[])
+
+        # the folder follows by itself, and a file changed by another program comes back in
+        deadline = time.time() + 15
+        while time.time() < deadline and "n9" not in {n["id"] for n in pj.read_doc(folder)["nodes"]}:
+            time.sleep(0.2)
+        doc = pj.read_doc(folder)
+        self.assertIn("n9", {n["id"] for n in doc["nodes"]})
+        self.assertEqual(next(n for n in doc["nodes"] if n["id"] == "b1")["x"], 500)
+        self.assertEqual(len(doc["edges"]), 1)
+        time.sleep(0.2)
+        agents = folder / "กล่อง" / "01-คัดประเด็น" / "AGENTS.md"
+        agents.write_text("# แก้ด้วยโปรแกรมอื่น\n", "utf-8")
+        deadline = time.time() + 15
+        got = []
+        while time.time() < deadline and not got:
+            _, x = nan(epoch=eb, since=rb)
+            rb = x["rev"]
+            got = [o for o in x["ops"] if o["id"] == "b1" and "executor" in o.get("set", {})]
+            time.sleep(0.3)
+        self.assertEqual(got[0]["set"]["executor"]["agents_md"], "# แก้ด้วยโปรแกรมอื่น\n")
+        self.assertEqual(got[0]["who"], "โปรแกรมอื่น")
+
+        # an old "since" or another epoch gets the whole flow; someone who may only look changes nothing
+        self.assertIn("doc", nan(epoch="other", since=0)[1])
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
+        _, x = nan(epoch=eb, since=rb, ops=[{"k": "node", "id": "b1", "set": {"x": 1}}], want=["b1"])
+        self.assertFalse(x["can_edit"])
+        self.assertEqual(x["locks"], [])
+        self.assertEqual(x["rev"], rb, "nothing changed")
+
+        # a member may not change an Agent that a flow not opened to the team also uses
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        s, ag = self.req("POST", "/api/agents", {"name": "ใช้ร่วม", "category": "x", "total": 2, "def": {"type": "agent", "provider": "codex", "agents_md": "# เดิม\n"}})
+        s, r2 = self.req("POST", "/api/projects", {"name": "ลับ2"})
+        f2 = self.flow("ลับ2", "# เดิม\n")
+        f2["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ใช้ร่วม"}
+        self.assertEqual(self.req("PUT", "/api/flows/" + urllib.parse.quote("ลับ2"), f2)[0], 200)
+        ex = {"type": "agent", "provider": "codex", "agents_md": "# น้องแก้\n", "agent": {"id": ag["id"], "name": "ใช้ร่วม"}}
+        _, x = nan(epoch=eb, since=rb, ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
+        self.assertEqual(len(x["fix"]), 1)
+        self.assertIn("ไม่ได้เปิดให้ทีม", x["fix"][0]["why"])
+        lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
+        self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# เดิม\n")
+        # … and an Agent only this flow uses goes to the library with the box
+        s, solo = self.req("POST", "/api/agents", {"name": "เฉพาะผังนี้", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n"}})
+        ex = {"type": "agent", "provider": "codex", "agents_md": "# หลัง\n", "agent": {"id": solo["id"], "name": "เฉพาะผังนี้"}}
+        _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
+        self.assertEqual(x["fix"], [])
+        lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
+        self.assertEqual(lib[solo["id"]]["def"]["agents_md"], "# หลัง\n")
+        rb = x["rev"]
+
+        # suspended (phase 7 item 8): out of the room and their locks let go at once, not after 30 seconds
+        _, x = nan(epoch=eb, since=rb, want=["b1"])
+        rb = x["rev"]
+        self.assertIn(("b1", "แนน"), [(l["key"], l["name"]) for l in boss(epoch=ea, since=x["rev"])[1]["locks"]])
+        self.req("POST", f"/api/members/{m['member_id']}/suspend")
+        _, a6 = boss(epoch=ea, since=rb)
+        self.assertEqual(a6["locks"], [])
+        self.assertEqual([p["name"] for p in a6["people"]], ["หัวหน้า"])
+        self.assertIn(nan(epoch=eb, since=rb)[0], (401, 403), "and they cannot come back in")
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+
+        # closed to the team: the room ends with its work written
+        boss(epoch=ea, since=rb, ops=[{"k": "node", "id": "b1", "set": {"y": 321}}])
+        self.req("POST", f"/api/projects/{q}/team", {"open": False})
+        self.assertEqual(next(n for n in pj.read_doc(folder)["nodes"] if n["id"] == "b1")["y"], 321)
+        self.assertEqual(nan(epoch=eb, since=rb)[0], 404)
+
+    def test_92_history_and_going_back(self):
+        """Phase 7 item 7: who changed what, points to go back to, and going back can itself be undone."""
+        name = "ย้อนได้"
+        q = urllib.parse.quote(name)
+        s, r = self.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        folder = Path(r["path"])
+        edits = lambda: self.req("GET", f"/api/projects/{q}/edits")[1]  # noqa: E731
+        f = self.flow(name, "# ฉบับแรก\n")
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        e = edits()
+        self.assertIn("เพิ่มกล่อง 1 คัดประเด็น", [x["text"] for x in e["entries"]])
+        self.assertEqual(e["entries"][0]["who"], "หัวหน้า")
+        first = e["points"][0]["id"]
+        self.assertEqual(e["points"][0]["boxes"], 1)
+
+        # a save that changes nothing says nothing; a change says what changed
+        n = len(e["entries"])
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        self.assertEqual(len(edits()["entries"]), n, "the same flow again is not a change")
+
+        # edited together: each person's changes, typing and dragging as one row
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        far = {"X-Forwarded-For": "203.0.113.50"}
+        s, m = self.req("POST", "/api/members/request", {"name": "ต้น"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        _, a = self.req("POST", f"/api/team/live/{q}/sync", {"cid": "t1"}, key)
+        ep, rev = a["epoch"], a["rev"]
+        for label, x in (("1 ค", 50), ("1 คั", 60), ("1 คัด", 70)):
+            _, a = self.req("POST", f"/api/team/live/{q}/sync", {"cid": "t1", "epoch": ep, "since": rev, "ops": [{"k": "node", "id": "b1", "set": {"label": label, "x": x}}]}, key)
+            rev = a["rev"]
+        deadline = time.time() + 10
+        while time.time() < deadline and sum(x["n"] for x in edits()["entries"] if x["who"] == "ต้น") < 6:
+            time.sleep(0.2)
+        mine = [x for x in edits()["entries"] if x["who"] == "ต้น"]
+        self.assertEqual(sorted(x["text"] for x in mine), sorted(["เปลี่ยนชื่อกล่อง 1 คัดประเด็น → 1 คัด", "ย้ายกล่อง 1 คัดประเด็น"]), mine)
+        self.assertEqual({x["n"] for x in mine}, {3}, "three changes, one row each")
+        # a member can read it, and cannot go back
+        s, seen = self.req("GET", f"/api/team/flows/{q}/edits", headers=key)
+        self.assertEqual((s, len(seen["entries"]) > 0), (200, True))
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/edits/{first}/restore", {}, key)[0], 403)
+
+        # going back: what would change is said first, and nothing happens yet
+        s, dry = self.req("POST", f"/api/projects/{q}/edits/{first}/restore", {"dry": True})
+        self.assertEqual(s, 200, dry)
+        self.assertEqual(dry["restored"], False)
+        self.assertTrue(any("เปลี่ยนชื่อ" in c for c in dry["changes"]), dry)
+        self.assertEqual(self.req("POST", f"/api/team/live/{q}/sync", {"cid": "t1", "epoch": ep, "since": rev}, key)[1]["ops"], [])
+        # the room hears about it, the folder has it, the lock is let go
+        self.req("POST", f"/api/team/live/{q}/sync", {"cid": "t1", "epoch": ep, "since": rev, "want": ["b1"]}, key)
+        s, back = self.req("POST", f"/api/projects/{q}/edits/{first}/restore", {})
+        self.assertEqual((s, back["restored"], back["live"]), (200, True, True), back)
+        _, a = self.req("POST", f"/api/team/live/{q}/sync", {"cid": "t1", "epoch": ep, "since": rev, "want": ["b1"]}, key)
+        got = [o for o in a["ops"] if o["id"] == "b1"]
+        self.assertEqual((got[0]["set"]["label"], got[0]["set"]["x"]), ("1 คัดประเด็น", 10))
+        self.assertTrue(any("ย้อนผัง" in x["text"] for x in a["notes"]), a["notes"])
+        self.assertEqual(a["locks"], [], "the note lets the lock go")
+        self.assertEqual(next(n for n in pj.read_doc(folder)["nodes"] if n["id"] == "b1")["label"], "1 คัดประเด็น")
+        e = edits()
+        self.assertEqual(e["points"][1]["why"], "before-restore", [p["why"] for p in e["points"]])
+
+        # … and back again to before going back
+        s, again = self.req("POST", f"/api/projects/{q}/edits/{back['before']}/restore", {})
+        self.assertEqual((s, again["restored"]), (200, True), again)
+        self.assertEqual(next(n for n in pj.read_doc(folder)["nodes"] if n["id"] == "b1")["label"], "1 คัด")
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/edits/pt_0000000000000000/restore", {})[0], 404)
+
+        # not opened to the team: the same, straight in the folder; the library's Agent goes back with the box
+        self.req("POST", f"/api/projects/{q}/team", {"open": False})
+        s, ag = self.req("POST", "/api/agents", {"name": "ย้อนคลัง", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# แรก\n"}})
+        f2 = self.flow(name, "# แรก\n")
+        f2["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ย้อนคลัง"}
+        reg = self.db["factory_dbs"].find_one({"name": name})  # as if the last point were more than 10 minutes old
+        self.db.client[reg["db"]].edit_points.update_many({}, {"$set": {"at": datetime(2026, 1, 1, tzinfo=timezone.utc)}})
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f2)[0], 200)
+        p1 = edits()["points"][0]["id"]
+        self.req("PUT", f"/api/agents/{ag['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# สอง\n"}})
+        f3 = self.flow(name, "# สอง\n")
+        f3["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ย้อนคลัง"}
+        f3["nodes"][0]["label"] = "ชื่อใหม่"
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f3)[0], 200)
+        self.assertIn("แก้ AGENTS.md ของกล่อง 1 คัดประเด็น", [x["text"] for x in edits()["entries"]])
+        s, back = self.req("POST", f"/api/projects/{q}/edits/{p1}/restore", {})
+        self.assertEqual((s, back["restored"], back["live"]), (200, True, False), back)
+        self.assertEqual(next(n for n in pj.read_doc(folder)["nodes"] if n["id"] == "b1")["label"], "1 คัดประเด็น")
+        lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
+        self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# แรก\n")
+
+    def test_9_the_member_installer(self):
+        """Phase 7 item 4: the installer a member downloads joins their machine with a fresh one-time ticket,
+        after fetching the Worker's files from this Server; the files are all a Worker needs."""
+        import io
+        import zipfile
+        from anvil.installer import KIT_FILES
+        far = {"X-Forwarded-For": "203.0.113.30"}
+        s, m = self.req("POST", "/api/members/request", {"name": "ต้น"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.assertEqual(self.req("POST", "/api/members/installer", {"server": "http://example.com"}, key)[0], 422,
+                         "plain http only on this machine or the home network")
+        s, inst = self.req("POST", "/api/members/installer", {"server": self.url}, key)
+        self.assertEqual(s, 200, inst)
+        raw = inst["text"].encode("utf-8")
+        self.assertTrue(raw.startswith(b"@echo off\r\n"), "no BOM before the cmd lines")
+        self.assertNotIn(b"\n", raw.replace(b"\r\n", b""), "CRLF only")
+        self.assertIn(m["code"], inst["text"])
+        self.assertIn(inst["ticket"], inst["text"])
+        self.assertNotIn("__", inst["text"].split("##ANVIL-PS##", 1)[1].split("$UseSheet", 1)[0], "every value filled in")
+
+        def kit(ticket):
+            r = urllib.request.Request(self.url + "/api/members/worker-kit", headers={**far, "X-Member-Ticket": ticket})
+            try:
+                with urllib.request.urlopen(r, timeout=30) as resp:
+                    return resp.status, resp.read()
+            except urllib.error.HTTPError as e:
+                return e.code, b""
+        self.assertEqual(kit(m["ticket"])[0], 403, "the ticket from before stops working")
+        s, data = kit(inst["ticket"])
+        self.assertEqual(s, 200)
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            self.assertEqual(sorted(z.namelist()), sorted(["run_worker.py"] + [f"anvil/{f}" for f in KIT_FILES]))
+            z.extractall(self.tmp / "kit")
+        # the files are enough: a Worker's modules import with nothing else around
+        r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                            "import anvil.worker, anvil.discovery, anvil.secretbox, anvil.pyscan, anvil.panel; "
+                            "print(anvil.worker.__file__); print(len(anvil.discovery.trusted_keys()))", str(self.tmp / "kit")],
+                           capture_output=True, text=True, cwd=str(self.tmp), timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(r.stdout.splitlines()[0].startswith(str(self.tmp / "kit")), r.stdout)
+        self.assertGreater(int(r.stdout.splitlines()[1]), 0, "the public keys go along")
+        if os.name != "nt":
+            return
+        # the installer itself, as the member runs it (test mode: no questions, no Codex, no shortcuts)
+        cmd = self.tmp / "ติดตั้งเครื่องรับงาน ANVIL.cmd"
+        cmd.write_bytes(raw)
+        home = self.tmp / "member-home"
+        env = {**os.environ, "ANVIL_INSTALL_YES": "1", "ANVIL_INSTALL_NO_CODEX": "1", "ANVIL_INSTALL_NO_SHORTCUTS": "1",
+               "ANVIL_WORKER_HOME": str(home), "ANVIL_PYTHON": sys.executable, "ANVIL_INSTALL_IDLE_EXIT": "3",
+               "COMPUTERNAME": "PC-TON"}
+        log = open(self.tmp / "installer.log", "wb")
+        p = subprocess.Popen(["cmd", "/c", str(cmd)], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), log.close()))
+        me = lambda: self.req("GET", "/api/members/me", headers=key)[1]  # noqa: E731
+        deadline = time.time() + 90
+        while time.time() < deadline and not me()["worker"] and p.poll() is None:
+            time.sleep(0.5)
+        out = lambda: (self.tmp / "installer.log").read_text("utf-8", "replace")  # noqa: E731
+        self.assertEqual((me()["worker"] or {}).get("name"), "PC-TON (ต้น)", out())
+        self.assertEqual(kit(inst["ticket"])[0], 403, "the ticket is used up once the machine joined")
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        p.wait(timeout=60)  # approved, no work for 3 s: the test Worker stops
+        self.assertIn(m["code"], out())
+        for f in ("app/run_worker.py", "app/anvil/worker.py", "worker-key.json", "start-worker.ps1"):
+            self.assertTrue((home / f).is_file(), f)
+        start = (home / "start-worker.ps1").read_text("utf-8-sig")
+        self.assertIn("--server", start)
+        self.assertNotIn(inst["ticket"], start, "the ticket is not kept for later starts")
+        self.req("POST", f"/api/members/{m['member_id']}/suspend")
+        self.assertEqual(self.req("POST", "/api/members/installer", {"server": self.url}, key)[0], 403)
 
 
 if __name__ == "__main__":

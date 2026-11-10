@@ -32,6 +32,7 @@ from pymongo.errors import BulkWriteError, DuplicateKeyError
 FACTORY_COLLECTIONS = frozenset({
     "runs", "jobs", "packets", "join_buffers", "gate_held", "gate_timers", "gate_seen",
     "series_locks", "series_done", "receipts", "box_counters", "flow_versions",
+    "edit_log", "edit_points",  # ประวัติการแก้ (phase 7 item 7)
 })
 REGISTRY = "factory_dbs"
 ABOUT = "about"

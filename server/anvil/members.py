@@ -1,0 +1,227 @@
+"""Team members (phase 7 item 2; design: docs/DESIGN-phase7.md section 4).
+
+Someone on the team web asks for access ("ขอสิทธิ์รัน") with their name. They get:
+  - a pairing code of 4 digits, shown on their web page and on their worker, that the owner checks with them
+    (e.g. over LINE) before approving: a stranger who found the link cannot slip in
+  - a member key (kept in their browser), useless until the owner approves
+  - a one-time ticket their worker joins with instead of the join code (phase 7 item 4 puts it in the installer)
+One approval lets both in: the person (web) and their machine (worker). Suspending stops both at once.
+
+    members: {_id: "m_…", name, code, status: pending | approved | rejected | suspended, role: edit | view,
+              key_hash, ticket_hash, ticket_until, worker_id?, created_at, approved_at?, last_seen?}
+
+A member key never counts as the owner: the owner's calls stay "this machine or X-Admin-Token" (api.require_admin).
+A member's machine only takes jobs of runs that member started (queue.claim; runs from the web come in item 5).
+"""
+
+from __future__ import annotations
+
+import secrets
+from datetime import timedelta
+from typing import Any
+
+from pymongo.database import Database
+
+from . import queue as q
+
+STATUSES = ("pending", "approved", "rejected", "suspended")
+ROLES = {"edit": "แก้และรันได้", "view": "ดูอย่างเดียว"}
+PENDING_HOURS = 24  # a request nobody answered goes away after this
+TICKET_DAYS = 7  # a worker ticket not used by then no longer works
+MAX_PENDING = 20  # requests waiting at once (the request page is open to anyone who has the address)
+ONLINE_SECONDS = 60  # the member's web page asks every ~20 s
+
+
+class MemberError(q.QueueError):
+    pass
+
+
+def _clean_name(name: Any) -> str:
+    n = " ".join(str(name or "").split())[:40]
+    if not n:
+        raise MemberError(422, "NAME_EMPTY", "ใส่ชื่อของคุณก่อน")
+    return n
+
+
+def _expire(db: Database) -> None:
+    db.members.delete_many({"status": "pending", "created_at": {"$lt": q.now() - timedelta(hours=PENDING_HOURS)}})
+
+
+def request(db: Database, name: Any) -> dict[str, Any]:
+    """"ขอสิทธิ์รัน" from the team web: a pending request, its pairing code, the member key and the worker ticket."""
+    _expire(db)
+    if db.members.count_documents({"status": "pending"}) >= MAX_PENDING:
+        raise MemberError(429, "TOO_MANY_REQUESTS", "มีคำขอรออนุมัติมากเกินไป บอกหัวหน้าให้ดูคำขอที่ค้างอยู่ก่อน")
+    taken = {m["code"] for m in db.members.find({"status": "pending"}, {"code": 1})}
+    code = next(c for c in iter(lambda: f"{secrets.randbelow(10000):04d}", None) if c not in taken)
+    key, ticket = "mk_" + secrets.token_urlsafe(32), "mt_" + secrets.token_urlsafe(24)
+    mid = q.new_id("m")
+    t = q.now()
+    db.members.insert_one({"_id": mid, "name": _clean_name(name), "code": code, "status": "pending", "role": "edit",
+                           "key_hash": q.sha(key), "ticket_hash": q.sha(ticket), "ticket_until": t + timedelta(days=TICKET_DAYS),
+                           "worker_id": None, "created_at": t, "last_seen": t})
+    return {"member_id": mid, "code": code, "key": key, "ticket": ticket, "status": "pending"}
+
+
+def by_key(db: Database, key: str | None) -> dict[str, Any] | None:
+    if not key or not key.startswith("mk_"):
+        return None
+    return db.members.find_one({"key_hash": q.sha(key)})
+
+
+def me(db: Database, key: str | None) -> dict[str, Any]:
+    """What the member's web page shows: still waiting, approved (and how much), refused, suspended."""
+    m = by_key(db, key)
+    if not m:
+        raise MemberError(401, "MEMBER_UNKNOWN", "คำขอนี้ไม่มีแล้ว (หมดเวลาหรือหัวหน้าไม่รับ) ขอสิทธิ์ใหม่ได้")
+    db.members.update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
+    w = db.workers.find_one({"_id": m.get("worker_id")}, {"name": 1, "last_seen": 1}) if m.get("worker_id") else None
+    return {"member_id": m["_id"], "name": m["name"], "code": m["code"], "status": m["status"], "role": m.get("role"),
+            "role_label": ROLES.get(m.get("role") or "", ""),
+            "worker": {"name": w["name"], "online": _online(w.get("last_seen"), 20)} if w else None}
+
+
+def check(db: Database, key: str | None, need: str = "view") -> dict[str, Any]:
+    """Every member request: an approved member, with "edit" when the call changes something."""
+    m = by_key(db, key)
+    if not m:
+        raise MemberError(401, "MEMBER_UNKNOWN", "ต้องขอสิทธิ์จากหัวหน้าก่อน")
+    if m["status"] == "pending":
+        raise MemberError(403, "MEMBER_PENDING", "รอหัวหน้าอนุมัติ")
+    if m["status"] != "approved":
+        raise MemberError(403, "MEMBER_SUSPENDED" if m["status"] == "suspended" else "MEMBER_REJECTED",
+                          "หัวหน้าระงับสิทธิ์ของคุณแล้ว" if m["status"] == "suspended" else "หัวหน้าไม่รับคำขอนี้")
+    if need == "edit" and m.get("role") != "edit":
+        raise MemberError(403, "MEMBER_VIEW_ONLY", "สิทธิ์ของคุณดูได้อย่างเดียว")
+    db.members.update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
+    return m
+
+
+def worker_ticket(db: Database, ticket: str | None) -> dict[str, Any]:
+    """A worker joining with a member's ticket (instead of the join code): the member it belongs to."""
+    if not ticket or not ticket.startswith("mt_"):
+        raise MemberError(403, "TICKET_BAD", "ตั๋วเครื่องรับงานไม่ถูกต้อง")
+    m = db.members.find_one({"ticket_hash": q.sha(ticket)})
+    if not m:
+        raise MemberError(403, "TICKET_BAD", "ตั๋วเครื่องรับงานไม่ถูกต้อง หรือใช้ไปแล้ว")
+    if m["status"] not in ("pending", "approved"):
+        raise MemberError(403, "TICKET_BAD", "คำขอนี้ถูกปฏิเสธหรือระงับแล้ว")
+    if m.get("ticket_until") and q.now() > m["ticket_until"]:
+        raise MemberError(403, "TICKET_OLD", "ตั๋วเครื่องรับงานหมดอายุแล้ว ขอสิทธิ์ใหม่จากเว็บทีม")
+    return m
+
+
+def new_ticket(db: Database, key: str | None) -> tuple[dict[str, Any], str]:
+    """A fresh one-time worker ticket for the member's installer (phase 7 item 4). The ticket from before stops
+    working; a machine joining with the new one takes the place of the member's old machine."""
+    m = by_key(db, key)
+    if not m:
+        raise MemberError(401, "MEMBER_UNKNOWN", "คำขอนี้ไม่มีแล้ว ขอสิทธิ์ใหม่ได้")
+    if m["status"] not in ("pending", "approved"):
+        raise MemberError(403, "MEMBER_SUSPENDED" if m["status"] == "suspended" else "MEMBER_REJECTED",
+                          "หัวหน้าระงับสิทธิ์ของคุณแล้ว" if m["status"] == "suspended" else "หัวหน้าไม่รับคำขอนี้")
+    ticket = "mt_" + secrets.token_urlsafe(24)
+    db.members.update_one({"_id": m["_id"]}, {"$set": {"ticket_hash": q.sha(ticket),
+                                                       "ticket_until": q.now() + timedelta(days=TICKET_DAYS)}})
+    return m, ticket
+
+
+def join_worker(db: Database, ticket: str | None, name: str, tags: list[str], slots: int) -> dict[str, Any]:
+    """Register the member's machine. It waits with the member; when the member is approved already, it is in."""
+    m = worker_ticket(db, ticket)
+    r = db.members.find_one_and_update({"_id": m["_id"], "ticket_hash": m["ticket_hash"]},
+                                       {"$set": {"ticket_hash": None}})  # one machine per ticket
+    if not r:
+        raise MemberError(403, "TICKET_BAD", "ตั๋วนี้ใช้ไปแล้ว")
+    out = q.register_worker(db, f"{name} ({m['name']})"[:80], tags, slots, approved=m["status"] == "approved")
+    db.workers.update_one({"_id": out["worker_id"]}, {"$set": {"member": m["_id"], "member_name": m["name"]}})
+    if m.get("worker_id"):
+        q.revoke_worker(db, m["worker_id"])  # cannot happen with one ticket, but never two machines on one member
+    db.members.update_one({"_id": m["_id"]}, {"$set": {"worker_id": out["worker_id"]}})
+    return {**out, "code": m["code"], "member": m["name"]}
+
+
+def _online(seen, seconds: int = ONLINE_SECONDS) -> bool:
+    return bool(seen and (q.now() - seen).total_seconds() < seconds)
+
+
+def _get(db: Database, mid: str) -> dict[str, Any]:
+    m = db.members.find_one({"_id": mid})
+    if not m:
+        raise MemberError(404, "MEMBER_NOT_FOUND", "ไม่พบสมาชิกนี้")
+    return m
+
+
+def approve(db: Database, mid: str, role: str = "edit") -> dict[str, Any]:
+    """Owner: let the person and their machine in (also gives back access that was suspended)."""
+    m = _get(db, mid)
+    if m["status"] == "rejected":
+        raise MemberError(409, "MEMBER_REJECTED", "คำขอนี้ถูกปฏิเสธไปแล้ว ให้ขอใหม่")
+    role = role if role in ROLES else "edit"
+    db.members.update_one({"_id": mid}, {"$set": {"status": "approved", "role": role, "approved_at": q.now()}})
+    if m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"]}, {"_id": 1}):
+        q.approve_worker(db, m["worker_id"])
+    return {"member_id": mid, "status": "approved", "role": role}
+
+
+def reject(db: Database, mid: str) -> dict[str, Any]:
+    """Owner: not this one (a stranger, a wrong code). The request goes away; its machine too."""
+    m = _get(db, mid)
+    if m["status"] == "approved":
+        raise MemberError(409, "MEMBER_APPROVED", "สมาชิกนี้อนุมัติไปแล้ว ใช้ระงับสิทธิ์แทน")
+    if m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"]}, {"_id": 1}):
+        q.revoke_worker(db, m["worker_id"])  # the machine is told and stops
+    db.members.update_one({"_id": mid}, {"$set": {"status": "rejected", "ticket_hash": None, "rejected_at": q.now()}})
+    return {"member_id": mid, "status": "rejected"}
+
+
+def suspend(db: Database, mid: str) -> dict[str, Any]:
+    """Owner: at once, the member's web key and machine key stop working; jobs their machine holds go back."""
+    m = _get(db, mid)
+    db.members.update_one({"_id": mid}, {"$set": {"status": "suspended", "suspended_at": q.now()}})
+    returned = 0
+    if m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"]}, {"_id": 1}):
+        returned = q.revoke_worker(db, m["worker_id"])["returned_jobs"]
+    return {"member_id": mid, "status": "suspended", "returned_jobs": returned}
+
+
+def remove(db: Database, mid: str) -> dict[str, Any]:
+    """Owner: off the list (a suspended or refused member). Asking again makes a new request."""
+    m = _get(db, mid)
+    if m["status"] in ("approved", "pending"):
+        raise MemberError(409, "MEMBER_ACTIVE", "ระงับสิทธิ์หรือไม่รับคำขอก่อน แล้วค่อยลบ")
+    db.members.delete_one({"_id": mid})
+    return {"member_id": mid, "removed": True}
+
+
+def listing(db: Database) -> list[dict[str, Any]]:
+    """Machines tab: requests waiting (newest first), then members."""
+    _expire(db)
+    out = []
+    order = {"pending": 0, "approved": 1, "suspended": 2, "rejected": 3}
+    docs = sorted(db.members.find({"status": {"$ne": "rejected"}}),
+                  key=lambda m: (order.get(m["status"], 9), -m["created_at"].timestamp()))
+    wids = [m["worker_id"] for m in docs if m.get("worker_id")]
+    ws = {w["_id"]: w for w in db.workers.find({"_id": {"$in": wids}}, {"name": 1, "last_seen": 1, "tags": 1, "slots": 1})}
+    # the runs each member started from the team web (phase 7 item 5), newest first: the owner can look at them
+    from . import store
+    runs: dict[str, list[dict[str, Any]]] = {}
+    mids = [m["_id"] for m in docs if m["status"] != "pending"]
+    if mids:
+        for f in store.all_factories(db):
+            for r in f.runs.find({"member": {"$in": mids}}, {"name": 1, "member": 1, "created_at": 1, "cancelled": 1}).sort("created_at", -1).limit(30):
+                runs.setdefault(r["member"], []).append(r)
+    for m in docs:
+        w = ws.get(m.get("worker_id"))
+        mine = sorted(runs.get(m["_id"], []), key=lambda r: r["created_at"], reverse=True)[:3]
+        out.append({"member_id": m["_id"], "name": m["name"], "code": m["code"], "status": m["status"],
+                    "role": m.get("role"), "created_at": m["created_at"].isoformat(),
+                    "approved_at": m["approved_at"].isoformat() if m.get("approved_at") else None,
+                    "last_seen": m["last_seen"].isoformat() if m.get("last_seen") else None,
+                    "online": _online(m.get("last_seen")),
+                    "worker": {"worker_id": w["_id"], "name": w["name"], "online": _online(w.get("last_seen"), 20),
+                               "slots": w.get("slots", 1),
+                               "tools": [t for t in w.get("tags") or [] if t in ("codex", "claude")]} if w else None,
+                    "runs": [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
+                              "cancelled": bool(r.get("cancelled"))} for r in mine]})
+    return out

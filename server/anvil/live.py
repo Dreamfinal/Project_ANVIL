@@ -1,0 +1,513 @@
+"""Editing a flow together (phase 7 item 6; design: docs/DESIGN-phase7.md section 6).
+
+A flow opened to the team has one "room" on the owner's Server while anybody has it open. The room holds the
+flow in memory; every open editor (the owner's ANVIL and the team web) calls sync about once a second:
+
+    in:  cid (this open page) · epoch + since (what it has seen) · ops (its changes) · selected · want (locks)
+    out: the changes of the others since then (or the whole flow) · who is here · who holds which lock
+
+A change is a small op on one thing, last writer wins, field by field:
+
+    {k: "node", id, set: {field: value}, unset: [field], new: true}   {k: "node", id, del: true}
+    {k: "edge", id, v: {...} | null}
+
+Ops are applied under one lock, so everybody sees them in the same order (rev). The room writes the flow into
+the project's folder by itself a moment after the last change (what "บันทึกเองทันที" means). A file in the folder
+changed by another program comes in as ops by "โปรแกรมอื่น".
+
+Locks: whoever is working on a box's settings (AGENTS.md, scripts, panel, ports, its name) holds it; the others
+may still drag it but not change or delete it. A lock ends with the editor closing, 30 s of silence, or 5 minutes
+without a change. The owner may take a lock over ("ขอแก้แทน").
+
+An op on a box with a library Agent also changes that Agent in the library (all units are the same Agent),
+except a member's change to an Agent that a flow not opened to the team also uses.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+import uuid
+from collections import deque
+from pathlib import Path
+from typing import Any, Callable
+
+from pymongo.database import Database
+
+from . import history
+from . import queue as q
+
+NODE_FIELDS = {"id", "kind", "parent", "label", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger",
+               "concurrency", "requires", "gate"}
+FREE_FIELDS = {"x", "y", "parent"}  # moving a box is allowed while someone else has its settings open
+COLORS = ["#2f7ed8", "#d9483b", "#2e9e5b", "#c77d0a", "#8e4ec6", "#0e9aa7", "#d6336c", "#5c7c1f"]
+MAX_LOG = 5000
+MAX_OPS = 500
+MAX_OP_BYTES = 6 * 1024 * 1024
+HEARTBEAT = 30      # seconds without a sync: that person left, their locks end
+IDLE_LOCK = 300     # seconds without a change: the lock ends
+QUIET = 1.2         # write the folder this long after the last change …
+MAX_WAIT = 5.0      # … or at least this often while changes keep coming
+CHECK_FOLDER = 3.0  # how often the folder is compared for changes by other programs
+FORGET = 60.0       # a room nobody has open is dropped after this (the next one starts from the folder)
+USES_SECONDS = 10.0
+
+
+class Room:
+    def __init__(self, name: str, folder: Path, flow: dict[str, Any], stamp: str):
+        self.name, self.folder, self.stamp = name, folder, stamp
+        self.epoch = uuid.uuid4().hex[:12]
+        self.rev = 0
+        self.meta = {k: v for k, v in flow.items() if k not in ("nodes", "edges")}
+        self.nodes: dict[str, dict[str, Any]] = {n["id"]: n for n in flow.get("nodes") or [] if isinstance(n, dict) and n.get("id")}
+        self.edges: dict[str, dict[str, Any]] = {e["id"]: e for e in flow.get("edges") or [] if isinstance(e, dict) and e.get("id")}
+        self.log: deque[dict[str, Any]] = deque(maxlen=MAX_LOG)
+        self.people: dict[str, dict[str, Any]] = {}
+        self.locks: dict[str, dict[str, Any]] = {}
+        self.notes: dict[str, list[dict[str, Any]]] = {}
+        self.dirty, self.changed_at, self.written_at, self.checked_at = False, 0.0, 0.0, time.time()
+        self.empty_since = time.time()
+        self.error: str | None = None
+        # ประวัติการแก้ (phase 7 item 7): written to Mongo by the tick, not while people wait
+        self.labels: dict[str, str] = {i: str(n.get("label") or i) for i, n in self.nodes.items()}
+        self.words: list[tuple[str, str, list[dict[str, Any]]]] = []
+        self.point_checked = time.time()
+        self.next_author: str | None = None  # who wrote the folder next (a save that did not come through the room)
+
+    def flow(self) -> dict[str, Any]:
+        return {**self.meta, "name": self.name, "nodes": list(self.nodes.values()), "edges": list(self.edges.values())}
+
+    def color(self) -> str:
+        used = [p["color"] for p in self.people.values()]
+        return min(COLORS, key=lambda c: (used.count(c), COLORS.index(c)))
+
+    def add(self, op: dict[str, Any], cid: str, who: str) -> None:
+        self.rev += 1
+        self.log.append({**op, "rev": self.rev, "by": cid, "who": who})
+
+    # ---- locks
+    def keys_of(self, node: dict[str, Any]) -> list[str]:
+        aid = ((node.get("executor") or {}).get("agent") or {}).get("id")
+        return [node["id"]] + ([f"agent:{aid}"] if aid else [])
+
+    def holder(self, node: dict[str, Any], cid: str) -> dict[str, Any] | None:
+        """Someone else's lock on this box, if any."""
+        for k in self.keys_of(node):
+            lock = self.locks.get(k)
+            if lock and lock["cid"] != cid:
+                return lock
+        return None
+
+    def touch(self, node: dict[str, Any], cid: str, t: float) -> None:
+        for k in self.keys_of(node):
+            if self.locks.get(k, {}).get("cid") == cid:
+                self.locks[k]["touched"] = t
+
+    def note(self, cid: str, note: dict[str, Any]) -> None:
+        self.notes.setdefault(cid, []).append(note)
+
+
+_rooms: dict[str, Room] = {}
+_lock = threading.RLock()
+_uses: tuple[float, dict[str, dict[str, int]]] = (0.0, {})
+
+
+def _load(db: Database, name: str, folder: Path, project_lock: Any) -> Room:
+    from .agents import resolve
+    from .projects import read_project, stamp
+    with project_lock:
+        flow = read_project(db, folder)["flow"]
+        st = stamp(folder)["stamp"]
+    return Room(name, folder, resolve(db, {**flow, "name": name}), st)
+
+
+def _room(db: Database, name: str, folder: Path, project_lock: Any) -> Room:
+    room = _rooms.get(name)
+    if room is None or room.folder != folder:
+        room = _rooms[name] = _load(db, name, folder, project_lock)
+        history.point(db, name, room.flow())  # what it was when the room opened
+    return room
+
+
+def _agent_ok(db: Database, room: Room, node: dict[str, Any], shared: list[str], uses: Callable[[], dict[str, dict[str, int]]]) -> str | None:
+    """A member's change to a box that holds a library Agent: bring it to the library. Returns why not, or None."""
+    from .agents import AgentError, create, update
+    ex = node.get("executor")
+    ref = ex.get("agent") if isinstance(ex, dict) else None
+    aid = ref.get("id") if isinstance(ref, dict) else None
+    if not isinstance(aid, str):
+        return None
+    d = {k: v for k, v in ex.items() if k != "agent"}
+    name = str(ref.get("name") or aid)
+    cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
+    try:
+        if not cur:
+            create(db, {"id": aid, "name": name, "category": room.name, "total": 1, "def": d})
+        elif cur.get("def") != d or cur.get("name") != name:
+            global _uses
+            t = time.time()
+            if t - _uses[0] > USES_SECONDS:
+                _uses = (t, uses())
+            others = [f for f in (_uses[1].get(aid) or {}) if f not in shared]
+            if others:
+                return f"Agent {cur.get('name')} ใช้ในผังที่ไม่ได้เปิดให้ทีมด้วย ({', '.join(others)}) ให้หัวหน้าแก้ หรือทำสำเนา Agent ก่อน"
+            update(db, aid, {"def": d, "name": name})
+    except AgentError as e:
+        return str(e)
+    return None
+
+
+def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], shared: list[str],
+           uses: Callable[[], dict[str, dict[str, int]]], t: float) -> dict[str, Any] | None:
+    """One op; returns a fix (what the thing really is, and why) when it was refused."""
+    if not isinstance(op, dict) or not isinstance(op.get("id"), str):
+        return None
+    oid, kind = op["id"], op.get("k")
+    if len(json.dumps(op, ensure_ascii=False)) > MAX_OP_BYTES:
+        return {"k": kind, "id": oid, "v": (room.nodes if kind == "node" else room.edges).get(oid), "why": "การแก้นี้ใหญ่เกินกำหนด"}
+    if kind == "edge":
+        if op.get("v") is None:
+            if room.edges.pop(oid, None) is not None:
+                room.add({"k": "edge", "id": oid, "v": None}, cid, who["name"])
+            else:
+                return None
+        elif isinstance(op["v"], dict):
+            room.edges[oid] = {**op["v"], "id": oid}
+            room.add({"k": "edge", "id": oid, "v": room.edges[oid]}, cid, who["name"])
+        else:
+            return None
+        room.dirty, room.changed_at = True, t
+        return None
+    if kind != "node":
+        return None
+    cur = room.nodes.get(oid)
+    if op.get("del"):
+        if cur is None:
+            return None
+        lock = room.holder(cur, cid)
+        if lock:
+            return {"k": "node", "id": oid, "v": cur, "why": f"ลบไม่ได้: {lock['name']} กำลังแก้กล่องนี้อยู่"}
+        del room.nodes[oid]
+        room.add({"k": "node", "id": oid, "del": True}, cid, who["name"])
+        room.dirty, room.changed_at = True, t
+        return None
+    fields = {k: v for k, v in (op.get("set") or {}).items() if k in NODE_FIELDS and k != "id"}
+    unset = [k for k in (op.get("unset") or []) if k in NODE_FIELDS and k not in ("id", "kind")]
+    if cur is None:
+        if not op.get("new") or fields.get("kind") not in ("box", "group", "gate"):
+            return {"k": "node", "id": oid, "v": None, "why": "สิ่งนี้ถูกคนอื่นลบไปแล้ว"}
+        next_node = {"id": oid, **fields}
+    else:
+        settings = {k for k in [*fields, *unset] if k not in FREE_FIELDS}
+        lock = room.holder(cur, cid) if settings else None
+        if lock:
+            return {"k": "node", "id": oid, "v": cur, "why": f"{lock['name']} กำลังแก้กล่องนี้อยู่ แก้ไม่ได้ตอนนี้"}
+        next_node = {k: v for k, v in {**cur, **fields}.items() if k not in unset}
+    if not who["boss"] and "executor" in fields:
+        why = _agent_ok(db, room, next_node, shared, uses)
+        if why:
+            return {"k": "node", "id": oid, "v": cur, "why": why}
+    room.nodes[oid] = next_node
+    room.touch(next_node, cid, t)
+    room.add({"k": "node", "id": oid, "set": fields, "unset": unset, **({"new": True} if cur is None else {})}, cid, who["name"])
+    room.dirty, room.changed_at = True, t
+    return None
+
+
+def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[str, Any], project_lock: Any,
+         uses: Callable[[], dict[str, dict[str, int]]], shared: list[str]) -> dict[str, Any]:
+    """who = {id, name, side, edit (may change things), boss}. See the top of this file."""
+    cid = str(body.get("cid") or "")[:40]
+    if not cid:
+        raise q.QueueError(422, "NO_CID", "ต้องมีรหัสหน้าจอ")
+    t = time.time()
+    with _lock:
+        room = _room(db, name, folder, project_lock)
+        p = room.people.get(cid)
+        if p is None:
+            p = room.people[cid] = {"cid": cid, "who": who["id"], "name": who["name"], "side": who["side"], "color": room.color(), "selected": []}
+        p["seen"] = t
+        p["selected"] = [str(s) for s in (body.get("selected") or [])][:200]
+        room.empty_since = t
+        epoch, since = body.get("epoch"), body.get("since")
+        # what the others did, before this page's own changes go in (they are the newest of this round)
+        ops: list[dict[str, Any]] | None = None
+        if epoch == room.epoch and isinstance(since, int) and 0 <= since <= room.rev and (since == room.rev or (room.log and room.log[0]["rev"] <= since + 1)):
+            ops = [o for o in room.log if o["rev"] > since and o["by"] != cid]
+        fix: list[dict[str, Any]] = []
+        if who["edit"]:
+            ops_in = (body.get("ops") or [])[:MAX_OPS]
+            if ops_in and t - room.point_checked >= 30:  # every 10 minutes of work: the flow as it was before this change
+                room.point_checked = t
+                if history.due(db, name):
+                    history.point(db, name, room.flow())
+            for op in ops_in:
+                try:
+                    words = history.describe(op, room.nodes, room.edges, room.labels) if isinstance(op, dict) else []
+                except (AttributeError, TypeError):
+                    words = []
+                f = _apply(db, room, op, cid, who, shared, uses, t)
+                if f:
+                    fix.append(f)
+                elif words:
+                    room.words.append((who["name"], who["side"], words))
+        notes = room.notes.pop(cid, [])
+        # locks: what this page wants now; one that was just taken from it is not asked for again
+        want = {str(k) for k in (body.get("want") or [])} if who["edit"] else set()
+        want -= {n["key"] for n in notes if n.get("key")}
+        for key, lock in list(room.locks.items()):
+            if lock["cid"] == cid and key not in want:
+                del room.locks[key]
+        for key in sorted(want)[:50]:
+            if key not in room.locks:
+                room.locks[key] = {"cid": cid, "name": who["name"], "color": p["color"], "since": t, "touched": t}
+        take = body.get("takeover")
+        if who["boss"] and isinstance(take, str) and take in room.locks and room.locks[take]["cid"] != cid:
+            room.note(room.locks[take]["cid"], {"type": "lock_lost", "key": take, "text": "หัวหน้าขอแก้แทน กล่องนี้ล็อกให้หัวหน้าแล้ว"})
+            room.locks[take] = {"cid": cid, "name": who["name"], "color": p["color"], "since": t, "touched": t}
+        out: dict[str, Any] = {
+            "epoch": room.epoch, "rev": room.rev, "fix": fix, "notes": notes, "me": {"color": p["color"]},
+            "people": [{k: x[k] for k in ("cid", "name", "side", "color", "selected")} for x in room.people.values()],
+            "locks": [{"key": k, "cid": x["cid"], "name": x["name"], "color": x["color"]} for k, x in room.locks.items()],
+            "can_edit": who["edit"],
+            **({"error": room.error} if room.error else {}), **({"stamp": room.stamp} if who["boss"] else {}),
+        }
+        if ops is None:
+            out["doc"] = {"nodes": list(room.nodes.values()), "edges": list(room.edges.values())}
+        else:
+            out["ops"] = [{k: v for k, v in o.items() if k != "by"} for o in ops]
+        return out
+
+
+# ---------------------------------------------------------------- the folder
+
+def _diff_in(room: Room, flow: dict[str, Any], t: float, who: str = "โปรแกรมอื่น", log: bool = True) -> int:
+    """A whole flow (the folder changed by another program, or going back to a point): into the room as ops."""
+    n = 0
+    now_nodes = {x["id"]: x for x in flow.get("nodes") or [] if isinstance(x, dict) and x.get("id")}
+    now_edges = {x["id"]: x for x in flow.get("edges") or [] if isinstance(x, dict) and x.get("id")}
+    if log:
+        words = history.words_between(room.flow(), flow)
+        if words:
+            room.words.append((who, "boss" if who == "หัวหน้า" else "", words))
+    for oid in list(room.nodes):
+        if oid not in now_nodes:
+            del room.nodes[oid]
+            room.add({"k": "node", "id": oid, "del": True}, "", who)
+            n += 1
+    for oid, node in now_nodes.items():
+        cur = room.nodes.get(oid)
+        if cur == node:
+            continue
+        s = {k: v for k, v in node.items() if k != "id" and (cur is None or cur.get(k) != v)}
+        u = [k for k in (cur or {}) if k not in node]
+        room.nodes[oid] = node
+        room.add({"k": "node", "id": oid, "set": s, "unset": u, **({"new": True} if cur is None else {})}, "", who)
+        n += 1
+    for oid in list(room.edges):
+        if oid not in now_edges:
+            del room.edges[oid]
+            room.add({"k": "edge", "id": oid, "v": None}, "", who)
+            n += 1
+    for oid, edge in now_edges.items():
+        if room.edges.get(oid) != edge:
+            room.edges[oid] = edge
+            room.add({"k": "edge", "id": oid, "v": edge}, "", who)
+            n += 1
+    return n
+
+
+def _merge_folder(db: Database, room: Room, project_lock: Any, t: float) -> None:
+    from .agents import resolve
+    from .projects import read_project, stamp
+    with project_lock:
+        now = stamp(room.folder)["stamp"]
+        if not now or now == room.stamp:
+            room.checked_at = t
+            return
+        flow = read_project(db, room.folder)["flow"]
+    room.stamp = now
+    room.checked_at = t
+    who, room.next_author = room.next_author or "โปรแกรมอื่น", None
+    _diff_in(room, resolve(db, {**flow, "name": room.name}), t, who)
+
+
+def _write(db: Database, room: Room, project_lock: Any) -> None:
+    from .compile import compile_flow
+    from .projects import stamp, write_project
+    t = time.time()
+    try:
+        flow = room.flow()
+        if any(i["code"] in ("NOT_OBJECT", "SCHEMA", "SHAPE") for i in compile_flow(flow)["issues"]):
+            raise ValueError("ผังเสียรูปแบบ")
+        with project_lock:
+            if stamp(room.folder)["stamp"] != room.stamp:  # another program got there first: its changes come in first
+                _merge_folder(db, room, project_lock, t)
+                flow = room.flow()
+            r = write_project(db, room.folder, flow)
+        room.stamp, room.dirty, room.written_at, room.error = r["stamp"], False, t, None
+    except Exception as e:  # noqa: BLE001 (the room keeps the work; everybody is told, the next tick tries again)
+        room.error = f"บันทึกลงโฟลเดอร์ไม่ได้: {e}"
+        room.written_at = t
+        print(f"[anvil] live {room.name}: {e!r}", flush=True)
+
+
+def _write_words(db: Database, room: Room) -> None:
+    words, room.words = room.words, []
+    for who, side, entries in words:
+        history.record(db, room.name, who, side, entries)
+
+
+def tick(db: Database, project_lock: Any) -> None:
+    """Every second: people who left, locks that ended, the folder written and checked."""
+    t = time.time()
+    with _lock:
+        for name, room in list(_rooms.items()):
+            for cid, p in list(room.people.items()):
+                if t - p["seen"] > HEARTBEAT:
+                    del room.people[cid]
+                    room.notes.pop(cid, None)
+            for key, lock in list(room.locks.items()):
+                if lock["cid"] not in room.people:
+                    del room.locks[key]
+                elif t - lock["touched"] > IDLE_LOCK:
+                    del room.locks[key]
+                    room.note(lock["cid"], {"type": "lock_lost", "key": key, "text": "ไม่ได้แก้มา 5 นาที ปลดล็อกกล่องให้แล้ว"})
+            if room.words:
+                try:
+                    _write_words(db, room)
+                except Exception as e:  # noqa: BLE001 (the history must never stop the editing)
+                    print(f"[anvil] live history {name}: {e!r}", flush=True)
+            if room.dirty and (t - room.changed_at >= QUIET or t - room.written_at >= MAX_WAIT):
+                _write(db, room, project_lock)
+            elif not room.dirty and t - room.checked_at >= CHECK_FOLDER:
+                try:
+                    _merge_folder(db, room, project_lock, t)
+                except Exception as e:  # noqa: BLE001
+                    room.checked_at = t
+                    print(f"[anvil] live {name}: {e!r}", flush=True)
+            if not room.people and not room.dirty and t - room.empty_since > FORGET:
+                del _rooms[name]
+
+
+def drop(who_id: str) -> int:
+    """A member was suspended or taken off the list (phase 7 item 8): out of every room at once, their locks
+    let go, so the others do not wait up to HEARTBEAT seconds for boxes nobody can edit any more."""
+    n = 0
+    with _lock:
+        for room in _rooms.values():
+            gone = {cid for cid, p in room.people.items() if p.get("who") == who_id}
+            for cid in gone:
+                del room.people[cid]
+                room.notes.pop(cid, None)
+            for key, lock in list(room.locks.items()):
+                if lock["cid"] in gone:
+                    del room.locks[key]
+            n += len(gone)
+    return n
+
+
+def flush(db: Database, name: str, project_lock: Any) -> dict[str, Any] | None:
+    """Write now (before someone reads the folder). The room's state afterwards, or None when there is no room."""
+    with _lock:
+        room = _rooms.get(name)
+        if room is None:
+            return None
+        if room.dirty:
+            _write(db, room, project_lock)
+        return {"stamp": room.stamp, "error": room.error}
+
+
+def close(db: Database, name: str, project_lock: Any) -> None:
+    """The flow was renamed, closed to the team or taken off the list: write what is pending and end the room."""
+    with _lock:
+        room = _rooms.pop(name, None)
+        if room is not None and room.dirty:
+            _write(db, room, project_lock)
+        if room is not None and room.words:
+            _write_words(db, room)
+
+
+def _agents_back(db: Database, flow: dict[str, Any]) -> None:
+    """Going back: the Agents the boxes hold go back in the library too (it is what a run uses)."""
+    from .agents import AgentError, create, update
+    done: set[str] = set()
+    for n in flow.get("nodes") or []:
+        ex = n.get("executor") if isinstance(n, dict) else None
+        ref = ex.get("agent") if isinstance(ex, dict) else None
+        aid = ref.get("id") if isinstance(ref, dict) else None
+        if not isinstance(aid, str) or aid in done:
+            continue
+        done.add(aid)
+        d = {k: v for k, v in ex.items() if k != "agent"}
+        try:
+            cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
+            if not cur:
+                create(db, {"id": aid, "name": str(ref.get("name") or aid), "category": flow.get("name") or "", "total": 1, "def": d})
+            elif cur.get("def") != d:
+                update(db, aid, {"def": d})
+        except AgentError as e:
+            print(f"[anvil] going back: Agent {aid}: {e}", flush=True)
+
+
+def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_lock: Any, dry: bool = False) -> dict[str, Any]:
+    """ย้อนผังไปจุดเก่า. The flow as it is now is kept first (it can be gone back to); dry = only say what would change."""
+    from .projects import read_project, write_project
+    p = history.load_point(db, name, pid)
+    if p is None:
+        raise q.QueueError(404, "POINT_NOT_FOUND", "ไม่พบจุดสำรองนี้")
+    target = {**p["flow"], "name": name}
+    when = p["at"].astimezone().strftime("%d/%m %H:%M")
+    with _lock:
+        room = _rooms.get(name)
+        if room is not None:
+            cur = room.flow()
+        else:
+            with project_lock:
+                cur = {**read_project(db, folder)["flow"], "name": name}
+        words = [history.text_of(e) for e in history.words_between(cur, target)]
+        if dry or not words:
+            return {"changes": words[:200], "n": len(words), "restored": False}
+        before = history.point(db, name, cur, "before-restore", who)
+        _agents_back(db, target)
+        t = time.time()
+        if room is not None:
+            _diff_in(room, target, t, who, log=False)
+            room.meta = {k: v for k, v in target.items() if k not in ("nodes", "edges")}
+            room.dirty, room.changed_at = True, t
+            for key, lock in room.locks.items():
+                room.note(lock["cid"], {"type": "lock_lost", "key": key, "text": f"{who}ย้อนผังไปจุดเก่า ({when}) กล่องที่แก้อยู่ถูกปลดล็อก"})
+            room.locks.clear()
+            for cid in room.people:
+                if not any(n.get("type") == "lock_lost" for n in room.notes.get(cid, [])):
+                    room.note(cid, {"type": "restored", "text": f"{who}ย้อนผังไปจุดเก่า ({when})"})
+            _write(db, room, project_lock)
+        else:
+            with project_lock:
+                write_project(db, folder, target)
+        history.point(db, name, target, "restore", who)
+        history.record(db, name, who, "boss", [{"key": f"restore:{pid}", "text": f"ย้อนผังไปจุด {when} (เปลี่ยน {len(words)} อย่าง)"}])
+        return {"changes": words[:200], "n": len(words), "restored": True, "before": before["_id"], "live": room is not None}
+
+
+def author_next(name: str, who: str) -> bool:
+    """The next change of the folder is this person's save. False = there is no room for this flow."""
+    with _lock:
+        room = _rooms.get(name)
+        if room is None:
+            return False
+        room.next_author = who
+        return True
+
+
+def flow_of(name: str) -> dict[str, Any] | None:
+    with _lock:
+        room = _rooms.get(name)
+        return json.loads(json.dumps(room.flow(), ensure_ascii=False)) if room else None
+
+
+def reset() -> None:
+    """Tests: forget every room."""
+    with _lock:
+        _rooms.clear()

@@ -104,6 +104,16 @@ def _protect_old_key_files() -> None:
             print(f"[anvil] could not protect {p.name}: {e!r}", flush=True)
 
 
+def _live_loop(stop: threading.Event) -> None:
+    """Flows being edited together (phase 7 item 6): who left, locks that ended, writing the folder."""
+    from .live import tick
+    while not stop.wait(1.0):
+        try:
+            tick(get_db(), _project_lock)
+        except Exception as e:
+            print(f"[anvil] live editing: {e!r}", flush=True)
+
+
 def _reaper(stop: threading.Event) -> None:
     from .gates import tick
     while not stop.wait(REAP_SECONDS):
@@ -159,6 +169,7 @@ async def lifespan(_app: FastAPI):
     stop = threading.Event()
     t = threading.Thread(target=_reaper, args=(stop,), daemon=True, name="anvil-reaper")
     t.start()
+    threading.Thread(target=_live_loop, args=(stop,), daemon=True, name="anvil-live").start()
     if BACKUP_HOURS > 0:
         threading.Thread(target=_backup_loop, args=(stop,), daemon=True, name="anvil-backup").start()
     if gateway().wanted():
@@ -218,6 +229,43 @@ def require_worker(authorization: str | None = Header(default=None)) -> dict[str
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "ต้องมีกุญแจของเครื่อง (Authorization: Bearer ...)")
     return q.authenticate(get_db(), authorization[7:].strip())
+
+
+def require_member(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """A team member approved by the owner (phase 7 item 2). Never counts as the owner (require_admin)."""
+    from .members import check
+    return check(get_db(), x_member_key, "view")
+
+
+def require_member_edit(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
+    from .members import check
+    return check(get_db(), x_member_key, "edit")
+
+
+# The team web lives on another address (Cloudflare): only the member calls may be called from there.
+TEAM_ORIGINS = {o.strip().rstrip("/") for o in os.environ.get(
+    "ANVIL_TEAM_ORIGINS", "https://mute-recipe-fe57.toptop666.workers.dev,http://localhost:5174,http://127.0.0.1:5174").split(",")
+    if o.strip()}
+TEAM_PATHS = {"/api/members/request", "/api/members/me", "/api/members/installer", "/api/health"}
+TEAM_PREFIX = "/api/team/"  # member-only calls (phase 7 items 3–6); never an owner's call
+
+
+@app.middleware("http")
+async def _team_cors(request: Request, call_next):
+    origin = request.headers.get("origin", "").rstrip("/")
+    path = request.url.path
+    team = origin in TEAM_ORIGINS and (path in TEAM_PATHS or path.startswith(TEAM_PREFIX))
+    if team and request.method == "OPTIONS":
+        resp = Response(status_code=204)
+    else:
+        resp = await call_next(request)
+    if team:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Member-Key"
+        resp.headers["Access-Control-Max-Age"] = "600"
+        resp.headers["Vary"] = "Origin"
+    return resp
 
 
 def worker_or_admin(request: Request, authorization: str | None = Header(default=None),
@@ -329,13 +377,27 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...), x_anvil_stamp: str | 
     if any(i["code"] in ("NOT_OBJECT", "SCHEMA", "SHAPE") for i in result["issues"]):
         raise HTTPException(422, "ไฟล์ผังไม่ใช่รูปแบบ anvil-flow/1")
     if folder is not None:
-        from .projects import stamp, write_project
+        from .projects import read_project, stamp, write_project
         with _project_lock:
             if x_anvil_stamp and not x_anvil_force:
                 now = stamp(folder)
                 if now["stamp"] != x_anvil_stamp:
                     raise ProjectError(409, "ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก", "CHANGED_OUTSIDE", now)
+            from .live import author_next
+            in_room = author_next(name, "หัวหน้า")  # the room notices the folder and keeps the history itself
+            old = None
+            if not in_room:
+                try:
+                    old = read_project(get_db(), folder)["flow"]
+                except ProjectError:
+                    old = None
             r = write_project(get_db(), folder, {**flow, "name": name})
+        if not in_room:
+            try:
+                from .history import saved as history_saved
+                history_saved(get_db(), name, old, {**flow, "name": name})
+            except Exception as e:  # the save itself is done
+                print(f"[anvil] history {name}: {e!r}", flush=True)
         return {"saved": name, "bytes": len(data), "ok": result["ok"], "issues": len(result["issues"]),
                 "stamp": r["stamp"], "files": r["files"], "path": str(folder)}
     FLOW_DIR.mkdir(parents=True, exist_ok=True)
@@ -421,12 +483,14 @@ def _boxes(doc: dict[str, Any]) -> int:
 def projects_list(request: Request) -> dict[str, Any]:
     """หน้าโปรเจกต์: the projects this machine knows (newest first) and old-style flows not moved yet."""
     from .projects import is_project, project_info, read_doc
+    from .teamshare import shared
     j = registry().load()
+    team = set(shared(get_db()))
     out = []
     for name, e in j["projects"].items():
         folder = Path(e["path"])
         item: dict[str, Any] = {"name": name, "path": e["path"], "opened_at": e.get("opened_at"),
-                                "missing": not is_project(folder), "boxes": None, "saved_at": None}
+                                "missing": not is_project(folder), "boxes": None, "saved_at": None, "team": name in team}
         if not item["missing"]:
             try:
                 doc = read_doc(folder)
@@ -571,13 +635,16 @@ def project_load(name: str) -> Response:
     folder = _project_folder(name)
     if folder is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    from .live import flush as live_flush
+    from .teamshare import shared
+    live_flush(get_db(), name, _project_lock)  # edited together: what the others just did is in the folder first
     with _project_lock:
         r = read_project(get_db(), folder)
         st = stamp(folder)
     synced = _sync_agents(get_db(), r)
     registry().touch(name)
     out = {"flow": {**r["flow"], "name": name}, "path": str(folder), "warnings": r["warnings"],
-           "changed": r["changed"], "synced": synced, **st}
+           "changed": r["changed"], "synced": synced, "team": name in shared(get_db()), **st}
     return Response(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), media_type="application/json")
 
 
@@ -602,7 +669,28 @@ def project_panel(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]
         ex = {k: v for k, v in node["executor"].items() if k != "panel"}
         node["executor"] = {**ex, "panel": panel} if panel else ex
         r = write_project(get_db(), folder, {**flow, "name": name})
+    from .history import record
+    record(get_db(), name, "หัวหน้า", "boss", [{"key": f"panel:{box}", "text": f"ปรับแผงควบคุมของกล่อง {node.get('label') or box}"}])
     return {"was": was, "stamp": r["stamp"], "files": r["files"], "written": r["written"]}
+
+
+@app.get("/api/projects/{name}/edits", dependencies=[Depends(require_admin)])
+def project_edits(name: str) -> dict[str, Any]:
+    """ประวัติการแก้ (phase 7 item 7): who changed what, and the points the flow can go back to."""
+    from .history import listing
+    if _project_folder(name) is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return listing(get_db(), name)
+
+
+@app.post("/api/projects/{name}/edits/{point}/restore", dependencies=[Depends(require_admin)])
+def project_restore(name: str, point: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """ย้อนผังไปตอนนี้. dry = only what would change. The flow as it is now is kept first, so this can be undone."""
+    from .live import restore
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return restore(get_db(), name, folder, point, "หัวหน้า", _project_lock, dry=bool(body.get("dry")))
 
 
 @app.get("/api/projects/{name}/imports", dependencies=[Depends(require_admin)])
@@ -637,7 +725,8 @@ def project_stamp(name: str) -> dict[str, Any]:
     folder = _project_folder(name)
     if folder is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
-    return stamp(folder)
+    from .teamshare import shared
+    return {**stamp(folder), "team": name in shared(get_db())}
 
 
 @app.post("/api/projects/{name}/rename", dependencies=[Depends(require_admin)])
@@ -655,6 +744,8 @@ def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
         raise ProjectError(409, f"มีโปรเจกต์ชื่อ {new} ในเครื่องนี้แล้ว", "NAME_TAKEN")
     if schedule_info(get_db(), name).get("active"):
         raise ProjectError(409, "ผังนี้เปิดใช้งานตามเวลาอยู่ ปิดการทำงานตามเวลาก่อนจึงเปลี่ยนชื่อได้", "SCHEDULED")
+    from .live import close as live_close
+    live_close(get_db(), name, _project_lock)  # whoever has it open is told; what they did is in the folder
     with _project_lock:
         target = folder
         if body.get("folder"):
@@ -672,7 +763,9 @@ def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
         registry().rename(name, new, target)
         db = get_db()
         from .store import rename as rename_factory
+        from .teamshare import renamed as rename_shared
         rename_factory(db, name, new)  # its own database goes with it (phase 7 10D)
+        rename_shared(db, name, new)  # still open to the team (phase 7 item 3)
         for d in list(db.gate_controls.find({"_id": {"$regex": "^" + re.escape(name) + ":"}})):  # valves go along
             db.gate_controls.replace_one({"_id": new + d["_id"][len(name):]}, {**d, "_id": new + d["_id"][len(name):]}, upsert=True)
             db.gate_controls.delete_one({"_id": d["_id"]})
@@ -709,7 +802,225 @@ def project_forget(name: str) -> dict[str, Any]:
     """เอาออกจากรายการ: the folder itself is not touched."""
     if not registry().remove(name):
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    from .live import close as live_close
+    from .teamshare import forget
+    live_close(get_db(), name, _project_lock)
+    forget(get_db(), name)
     return {"removed": name}
+
+
+@app.post("/api/projects/{name}/team", dependencies=[Depends(require_admin)])
+def project_team(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """เปิดผังนี้ให้ทีม (phase 7 item 3): approved members may open it from the team web. Off by default."""
+    from .teamshare import set_shared
+    if _project_folder(name) is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name} (เปิดให้ทีมได้เฉพาะผังที่อยู่ในโฟลเดอร์)", "NOT_FOUND")
+    on = bool(body.get("open"))
+    if not on:
+        from .live import close as live_close
+        live_close(get_db(), name, _project_lock)
+    set_shared(get_db(), name, on)
+    return {"name": name, "team": on}
+
+
+# ---- editing a flow together (phase 7 item 6): the owner's ANVIL and the team web, about once a second
+
+def _live_sync(name: str, who: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    from .agents import uses
+    from .live import sync
+    from .teamshare import check_open, shared
+    db = get_db()
+    check_open(db, name)
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return sync(db, name, folder, who, body, _project_lock, lambda: uses(FLOW_DIR, _project_files()), shared(db))
+
+
+@app.post("/api/live/{name}/sync", dependencies=[Depends(require_admin)])
+def live_sync_owner(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    return _live_sync(name, {"id": "owner", "name": "หัวหน้า", "side": "boss", "edit": True, "boss": True}, body)
+
+
+@app.post("/api/live/{name}/flush", dependencies=[Depends(require_admin)])
+def live_flush_now(name: str) -> dict[str, Any]:
+    """บันทึก on a flow edited together: the folder has it now."""
+    from .live import flush
+    return flush(get_db(), name, _project_lock) or {"stamp": None, "error": None}
+
+
+@app.post("/api/team/live/{name}/sync")
+def live_sync_member(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    return _live_sync(name, {"id": member["_id"], "name": member["name"], "side": "team", "edit": member.get("role") == "edit", "boss": False}, body)
+
+
+@app.get("/api/team/flows/{name}/edits")
+def team_flow_edits(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """ประวัติการแก้ of a flow opened to the team (reading it; going back is the owner's)."""
+    from .history import listing
+    from .teamshare import check_open
+    db = get_db()
+    check_open(db, name)
+    return listing(db, name)
+
+
+@app.get("/api/team/flows/{name}/blobs/{digest}")
+def team_flow_blob(name: str, digest: str, member: dict[str, Any] = Depends(require_member)):
+    """A file a flow opened to the team holds (someone just attached it while editing together)."""
+    from .live import flow_of
+    from .teamshare import check_open, executor_refs, flow_agents
+    db = get_db()
+    check_open(db, name)
+    flow = flow_of(name)
+    if flow is None or not SHA_RE.match(digest):
+        raise HTTPException(404, "ไม่พบไฟล์")
+    refs = {s for n in flow["nodes"] for s in executor_refs(n.get("executor"))}
+    refs |= {s for a in flow_agents(db, flow) for s in executor_refs(a["def"])}
+    if digest not in refs:
+        raise HTTPException(404, "ไม่พบไฟล์")
+    return get_blob(digest)
+
+
+# ---------------------------------------------------------------- the team web, for approved members (phase 7)
+
+def _team_flow_info(name: str) -> dict[str, Any] | None:
+    from .projects import is_project, project_info, read_doc
+    e = registry().get(name)
+    if not e or not is_project(Path(e["path"])):
+        return None
+    try:
+        doc = read_doc(Path(e["path"]))
+    except ProjectError:
+        return None
+    return {"name": name, "boxes": _boxes(doc), "saved_at": project_info(doc).get("saved_at")}
+
+
+@app.get("/api/team/flows")
+def team_flows(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The flows the owner opened to the team (only those; a closed one is not mentioned at all)."""
+    from .teamshare import shared
+    flows = [i for i in (_team_flow_info(n) for n in shared(get_db())) if i]
+    flows.sort(key=lambda x: x.get("saved_at") or "", reverse=True)
+    return {"flows": flows, "role": member.get("role"), "name": member["name"]}
+
+
+@app.get("/api/team/flows/{name}")
+def team_flow(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """One flow opened to the team, with its Agents and files: the team web makes a ".anvil" bundle of it."""
+    from .projects import project_info, read_doc, read_project
+    from .teamshare import check_open, package
+    db = get_db()
+    check_open(db, name)
+    folder = _project_folder(name)
+    if folder is None:
+        raise HTTPException(404, "ไม่พบผังนี้")
+    from .live import flush as live_flush
+    live_flush(db, name, _project_lock)  # being edited together: the latest
+    with _project_lock:
+        flow = read_project(db, folder)["flow"]
+        saved_at = project_info(read_doc(folder)).get("saved_at")
+    return package(db, name, flow, saved_at)
+
+
+# ---- a member's run from the team web (phase 7 item 5): on their own machine only, with their Codex quota
+
+MAX_MEMBER_SHAS = 5000
+
+
+@app.post("/api/team/blobs/missing")
+def team_blobs_missing(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """Which of these files this machine does not have yet (the team web uploads only those)."""
+    shas = [s for s in (body.get("shas") or [])[:MAX_MEMBER_SHAS] if isinstance(s, str) and SHA_RE.match(s)]
+    have = {d["filename"] for d in get_db()["blobs.files"].find({"filename": {"$in": shas}}, {"filename": 1})}
+    return {"missing": [s for s in dict.fromkeys(shas) if s not in have]}
+
+
+@app.put("/api/team/blobs/{digest}")
+async def team_blob_put(digest: str, request: Request, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """A file of the member's flow or run (checked against its sha256, size limited as any upload)."""
+    return await put_blob(digest, request)
+
+
+@app.post("/api/team/flows/{name}/publish")
+def team_publish(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """The flow as the member has it in the team web, with the Agents it carries: a version to run."""
+    from .teamshare import member_flow
+    db = get_db()
+    return q.publish(db, name, member_flow(db, name, body.get("flow"), body.get("agents")), library=False)
+
+
+@app.post("/api/team/runs")
+def team_start_run(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """▶ รัน from the team web: every job goes to the member's own machine. Not the factory's inbox (that is
+    the owner's), not a choice of machines."""
+    from .teamshare import check_open
+    db = get_db()
+    vid = str(body.get("version_id") or "")
+    try:
+        v = q._version(db, vid)
+    except q.QueueError:
+        raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
+    check_open(db, v["name"])
+    return q.start_run(db, vid, body.get("inputs") or [], max_attempts=body.get("max_attempts"),
+                       series=body.get("series"), range_=body.get("range"), member=member)
+
+
+@app.get("/api/team/runs/{run_id}")
+def team_run_status(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """A run of a flow opened to the team, as the run bar shows it; with the member's own machine, so the bar
+    can say when it is off and the work is waiting for it."""
+    from .teamshare import open_run
+    db = get_db()
+    open_run(db, run_id)
+    st = q.run_status(db, run_id)
+    w = db.workers.find_one({"_id": member.get("worker_id")}, {"name": 1, "last_seen": 1, "revoked": 1}) if member.get("worker_id") else None
+    st["my_worker"] = ({"name": w["name"], "online": bool(w.get("last_seen") and (q.now() - w["last_seen"]).total_seconds() < 20)}
+                       if w and not w.get("revoked") else None)
+    st["mine"] = st.get("by", {}).get("member_id") == member["_id"]
+    return st
+
+
+@app.get("/api/team/runs/{run_id}/blobs/{digest}")
+def team_run_blob(run_id: str, digest: str, member: dict[str, Any] = Depends(require_member)):
+    """A file a run made (or a job's log), for a member looking at that run."""
+    from .teamshare import open_run, run_has_blob
+    db = get_db()
+    open_run(db, run_id)
+    if not SHA_RE.match(digest) or not run_has_blob(db, run_id, digest):
+        raise HTTPException(404, "ไม่พบไฟล์")
+    return get_blob(digest)
+
+
+@app.get("/api/team/runs/{run_id}/{what}")
+def team_run_detail(run_id: str, what: str, box: str | None = None, member: dict[str, Any] = Depends(require_member)) -> Any:
+    from .teamshare import open_run
+    db = get_db()
+    open_run(db, run_id)
+    if what == "results":
+        return q.run_results(db, run_id, box=box)
+    if what == "read-checks":
+        return q.read_checks(db, run_id)
+    if what == "logs":
+        return q.job_logs(db, run_id)
+    if what == "rolls":
+        return q.run_rolls(db, run_id)
+    raise HTTPException(404, "ไม่รู้จักคำขอนี้")
+
+
+@app.post("/api/team/runs/{run_id}/{action}")
+def team_run_action(run_id: str, action: str, body: dict[str, Any] = Body(default={}),
+                    member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """หยุด / รันต่อ / ยกเลิก: only the member's own run."""
+    from .teamshare import own_run
+    db = get_db()
+    own_run(db, run_id, member)
+    if action == "stop":
+        return q.stop_run(db, run_id, str(body.get("how") or "finish"))
+    if action == "resume":
+        return q.resume_run(db, run_id)
+    if action == "cancel":
+        return q.cancel_run(db, run_id)
+    raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
 
 
 @app.post("/api/projects/migrate", dependencies=[Depends(require_admin)])
@@ -1374,6 +1685,70 @@ def manage_worker(wid: str, action: str, body: dict[str, Any] = Body(default={})
     raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
 
 
+@app.post("/api/members/request")
+def member_request(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"ขอสิทธิ์รัน" from the team web (anyone with the address may ask; only the owner lets them in)."""
+    from .members import request
+    return request(get_db(), body.get("name"))
+
+
+@app.get("/api/members/me")
+def member_me(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """The member's own state, asked by their web page every few seconds (also counts as online)."""
+    from .members import me
+    return me(get_db(), x_member_key)
+
+
+@app.post("/api/members/installer")
+def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """"⬇ โหลดตัวติดตั้ง" on the team web (phase 7 item 4): a .cmd for the member's machine with a fresh one-time
+    ticket (the one before stops working). server = the address the web reached this Server at; the installer
+    checks it is this Server (server_id) before it sends the ticket anywhere."""
+    from .discovery import DiscoveryError, check_url
+    from .installer import make
+    from .members import new_ticket
+    try:
+        server = check_url(str(body.get("server") or ""))
+    except DiscoveryError as e:
+        raise HTTPException(422, e.message)
+    m, ticket = new_ticket(get_db(), x_member_key)
+    text = make(server, server_id(), ticket, m["name"], m["code"], bool(body.get("sheet")))
+    return {"filename": "ติดตั้งเครื่องรับงาน ANVIL.cmd", "text": text.decode("utf-8"), "ticket": ticket}
+
+
+@app.get("/api/members/worker-kit")
+def member_worker_kit(x_member_ticket: str | None = Header(default=None)) -> Response:
+    """The Worker's files for the member installer (only with a ticket that still works; it is not used up here)."""
+    from .installer import worker_kit
+    from .members import worker_ticket
+    worker_ticket(get_db(), x_member_ticket)
+    return Response(worker_kit(), media_type="application/zip",
+                    headers={"Content-Disposition": "attachment; filename=\"anvil-worker.zip\""})
+
+
+@app.get("/api/members", dependencies=[Depends(require_admin)])
+def members_list() -> dict[str, Any]:
+    from .members import listing
+    return {"members": listing(get_db())}
+
+
+@app.post("/api/members/{mid}/{action}", dependencies=[Depends(require_admin)])
+def member_manage(mid: str, action: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """Machines tab: approve (with a role) / reject a request, suspend a member, take them off the list."""
+    from . import members as m
+    db = get_db()
+    if action == "approve":
+        return m.approve(db, mid, str(body.get("role") or "edit"))
+    if action == "reject":
+        return m.reject(db, mid)
+    if action in ("suspend", "remove"):
+        r = m.suspend(db, mid) if action == "suspend" else m.remove(db, mid)
+        from . import live
+        live.drop(mid)  # out of the flows being edited together at once, their locks let go
+        return r
+    raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
+
+
 @app.get("/api/join-token", dependencies=[Depends(require_admin)])
 def join_token() -> dict[str, Any]:
     """The code helper machines type to join, shown on the machines tab (only to this machine / the admin)."""
@@ -1650,7 +2025,12 @@ def get_blob(digest: str):
 
 @app.post("/api/workers/register")
 def register_worker(request: Request, body: dict[str, Any] = Body(...),
-                    x_join_token: str | None = Header(default=None)) -> dict[str, Any]:
+                    x_join_token: str | None = Header(default=None),
+                    x_member_ticket: str | None = Header(default=None)) -> dict[str, Any]:
+    if x_member_ticket:  # a team member's machine (phase 7 item 2): approved together with the member
+        from .members import join_worker
+        tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]
+        return join_worker(get_db(), x_member_ticket, str(body.get("name") or "worker"), tags, int(body.get("slots") or 1))
     if not x_join_token or not secrets.compare_digest(x_join_token, _secret("join_token", "ANVIL_JOIN_TOKEN")):
         raise HTTPException(403, "รหัสเข้าร่วม (join token) ไม่ถูกต้อง")
     tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]

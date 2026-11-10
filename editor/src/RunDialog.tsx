@@ -20,6 +20,8 @@ type Props = {
   onClose: () => void;
   /** phase 7 10C: pieces other factories sent while this one was not running, per inbox (receive gate) */
   inboxWaiting?: Record<string, number>;
+  /** phase 7 item 5: run from the team web, on the member's own machine only */
+  team?: { worker: { name: string; online: boolean } | null };
 };
 
 export const DEFAULT_RUN: SavedRun = { perSet: 1, conc: 1, rounds: 1, forever: false, stOut: false, nOut: 25, stTok: false, nTok: 600000,
@@ -50,7 +52,7 @@ export function toSettings(s: SavedRun, workers?: string[]): RunSettings {
 const fmt = (n: number) => n.toLocaleString("th-TH");
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-export default function RunDialog({ entries, entryPorts, nodes, workers, colors, busy, presets, onSavePreset, onDeletePreset, onStart, onStartLocalWorker, onClose, inboxWaiting = {} }: Props) {
+export default function RunDialog({ entries, entryPorts, nodes, workers, colors, busy, presets, onSavePreset, onDeletePreset, onStart, onStartLocalWorker, onClose, inboxWaiting = {}, team }: Props) {
   const inboxes = nodes.flatMap((n) => (n.type === "gate" && n.data.gtype === "receive" ? [{ id: n.id, label: n.data.label, n: inboxWaiting[n.id] ?? 0 }] : []));
   const waitingAll = inboxes.reduce((a, x) => a + x.n, 0);
   const [takeInbox, setTakeInbox] = useState(true);
@@ -61,7 +63,8 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
   const [presetId, setPresetId] = useState("");
   const [part, setPart] = useState(false); // "รันเฉพาะบางกล่อง"
   const [naming, setNaming] = useState<string | null>(null);
-  const machines = (workers?.workers ?? []).filter((w) => w.approved);
+  // a team member's machine only takes runs that member starts (phase 7 item 2): not offered here
+  const machines = (workers?.workers ?? []).filter((w) => w.approved && !w.member);
   const [off, setOff] = useState<Set<string>>(new Set()); // machines not used this time
   const [vals, setVals] = useState<Record<string, PortInput>>({});
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +108,7 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
   const range = part && from && to ? `เฉพาะ ${label(from)} → ${label(to)}` : "ทั้งผัง";
   const summary = <>รัน{range} <b>พร้อมกัน {fmt(s.conc)} ชุด</b>{s.forever ? <> <b>วนไปเรื่อยๆ</b></> : <> <b>ชุดละ {fmt(s.rounds)} รอบ</b> (รวม {fmt(total)} ชุด)</>}
     {" "}ชุดละ {fmt(perSet)} ซอง · {stops.length ? <><b>หยุดเมื่อ</b>{stops.join(" หรือ ")}{stops.length > 1 ? " (อันไหนถึงก่อน)" : ""} แล้ว{s.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</> : "หยุดเมื่อครบทุกชุด"}
-    {" "}· ใช้ {used.filter((w) => w.online).length} เครื่อง {fmt(slots)} ช่องงาน</>;
+    {" "}· {team ? "บนเครื่องของคุณ" : <>ใช้ {used.filter((w) => w.online).length} เครื่อง {fmt(slots)} ช่องงาน</>}</>;
 
   const usePreset = (id: string) => {
     setPresetId(id);
@@ -219,7 +222,15 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
           <div className="hint">ของที่ยังไม่ได้ทำตอนหยุดไม่หาย เก็บไว้ กด "รันต่อ" ได้ทีหลัง</div>
         </div>
 
-        <div className="rd-sec">
+        {team ? (
+          <div className="rd-sec">
+            <div className="rd-head"><span className="rd-num">5</span><b>รันบนเครื่องของคุณ</b><span className="hint">ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า</span></div>
+            {team.worker ? <div>{team.worker.name} {team.worker.online ? <span className="lv-ok">● ออนไลน์</span>
+              : <span className="lv-warning">○ ปิดอยู่ · งานจะรอจนกว่าคุณเปิดเครื่องรับงาน (ไอคอน "เปิดเครื่องรับงาน ANVIL")</span>}</div>
+              : <div className="lv-warning">ยังไม่ได้ติดตั้งเครื่องรับงาน · งานจะรอจนกว่าเครื่องของคุณต่อเข้ามา (หน้าแรก → ต่อเครื่องหัวหน้า → โหลดตัวติดตั้ง)</div>}
+            <div className="hint">งานรอบนี้ไม่ไปเครื่องอื่น ทั้งของหัวหน้าและของเพื่อน</div>
+          </div>
+        ) : <div className="rd-sec">
           <div className="rd-head"><span className="rd-num">5</span><b>ใช้เครื่องไหน</b><span className="hint">กดเพื่อไม่ใช้เครื่องนั้นในรอบนี้</span></div>
           {machines.length === 0 ? <div className="hint">ยังไม่มีเครื่อง งานจะรอในคิวจนกว่าจะมีเครื่องมาหยิบ</div> : (
             <div className="mchips">{machines.filter((w) => w.online).map((w) => (
@@ -230,12 +241,12 @@ export default function RunDialog({ entries, entryPorts, nodes, workers, colors,
             ))}
             {machines.some((w) => !w.online) && <span className="hint">· ออฟไลน์อยู่ {machines.filter((w) => !w.online).length} เครื่อง ต่อเข้ามาเมื่อไรก็ช่วยรันได้</span>}</div>
           )}
-        </div>
+        </div>}
 
         <div className={`rd-summary${problems.length ? " bad" : ""}`}>{problems.length ? <>⚠ {problems.join(" · ")}</>
           : onlyInbox ? <>รันของที่รออยู่ <b>{fmt(waitingAll)} ชิ้น</b> 1 รอบ (ข้อ 2 และ 4 ไม่ใช้) · ใช้ {used.filter((w) => w.online).length} เครื่อง {fmt(slots)} ช่องงาน</>
           : <>{summary}{fromInbox && <> · บวกของที่รออยู่ {fmt(waitingAll)} ชิ้น</>}</>}</div>
-        {slots === 0 && <div className="worker-note warn">ยังไม่มีเครื่องที่เลือกออนไลน์ งานจะรอในคิว
+        {slots === 0 && !team && <div className="worker-note warn">ยังไม่มีเครื่องที่เลือกออนไลน์ งานจะรอในคิว
           {!workers?.local.running && <button className="link" onClick={onStartLocalWorker}>เปิด Worker บนเครื่องนี้</button>}</div>}
         {error && <div className="form-error">{error}</div>}
         <div className="row-btns end">

@@ -3,6 +3,7 @@ import { memo, useContext } from "react";
 import { GROUP_HEAD, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW, groupPortsHeight } from "./model";
 import type { GroupNode as GroupNodeType } from "./types";
 import { EditorContext } from "./context";
+import PresenceMark from "./PresenceMark";
 import LiveBadge from "./LiveBadge";
 import { CrewBadge } from "./CrewView";
 
@@ -15,6 +16,7 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   const open = !data.collapsed;
   return (
     <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`}>
+      <PresenceMark id={id} />
       {!data.collapsed && (
         <NodeResizer isVisible={!!selected} minWidth={240} minHeight={groupPortsHeight(data) + 40}
           lineClassName="resize-line" handleClassName="resize-handle" />

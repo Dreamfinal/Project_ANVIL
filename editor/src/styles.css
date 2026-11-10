@@ -629,6 +629,45 @@ label.improve-chg { display: flex; gap: 8px; align-items: flex-start; }
 .addr { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 .pend { border: 1px solid #ecd3a3; background: var(--warn-soft); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; line-height: 1.6; }
 .pend .row-btns { margin-top: 6px; }
+/* phase 7 item 2: a team member asking for access, with the pairing code to check with them */
+.pair-code { font: 700 26px/1.2 ui-monospace, Consolas, monospace; letter-spacing: 6px; color: #1f5f99; margin: 4px 0; }
+.member-ask select { padding: 3px 6px; }
+.team-join { border: 1px solid #c9dcef; background: #f3f8fd; border-radius: 10px; padding: 10px 12px; margin-top: 12px; line-height: 1.6; }
+.team-join input { width: 100%; box-sizing: border-box; margin: 3px 0 6px; }
+.team-join .pair-code { font-size: 34px; }
+.team-join code { word-break: break-all; font-size: 12px; background: #fff; padding: 2px 4px; border-radius: 4px; }
+/* phase 7 item 3: ต่อเครื่องหัวหน้า / ส่งไฟล์ on the team web, flows opened to the team */
+.team-tabs { display: flex; gap: 4px; margin: 12px 0 0; border-bottom: 1px solid var(--line); }
+.team-tabs button { border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: none; padding: 6px 14px;
+  margin-bottom: -1px; color: var(--muted); cursor: pointer; }
+.team-tabs button.on { border-color: var(--line); background: var(--panel); color: var(--ink); font-weight: 600; }
+.team-tabs + .team-join, .team-tabs + .team-big { margin-top: 12px; }
+/* phase 7 item 7: ประวัติการแก้ */
+.edit-history { max-height: 86vh; display: flex; flex-direction: column; }
+.eh-list { overflow-y: auto; min-height: 0; flex: 1; margin-top: 8px; }
+.eh-point { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: #f3f8fd; border: 1px solid #c9dcef; border-radius: 8px; margin: 6px 0; }
+.eh-group { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.eh-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; cursor: pointer; }
+.eh-ask { border-color: #f0c98a; background: #fffaf2; }
+/* phase 7 item 6: editing together */
+.live-ring { position: absolute; inset: -4px; border: 2px solid; border-radius: 14px; pointer-events: none; z-index: 2; }
+.live-tag { position: absolute; left: 0; top: -21px; color: #fff; font-size: 11px; line-height: 1; padding: 3px 7px; border-radius: 6px 6px 6px 0; white-space: nowrap;
+  max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 3; }
+.live-bar { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #eef5fc; color: #1f5f99; white-space: nowrap; }
+.live-bar.offline, .live-bar.closed { background: #fff3e0; color: #9a5b00; }
+.live-dot { width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.live-lock button { margin-left: 8px; }
+.live-lock { background: #fff3e0; border: 1px solid #f0c98a; color: #7a4a00; border-radius: 8px; padding: 6px 10px; margin: 8px 10px 0; font-size: 13px; }
+.live-fs { border: 0; padding: 0; margin: 0; min-width: 0; }
+.live-fs:disabled { opacity: .75; }
+.team-flows { margin-top: 8px; }
+.team-worker { margin-top: 8px; }
+.team-worker .row-btns { margin: 4px 0; }
+.team-worker details { margin-top: 4px; }
+.team-worker summary { cursor: pointer; }
+.team-flows .proj-item { background: #fff; margin: 4px 0; }
+.proj-item button.team-off { color: var(--muted); }
+.proj-item button.team-on { background: #e8f2fb; border-color: #9cc3e6; color: #1f5f99; }
 .mrow { border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 10px; padding: 7px 10px; margin-bottom: 8px; }
 .mrow.cant { opacity: .45; }
 .mrow.offline { background: #f7f6f2; color: var(--muted); }
@@ -767,6 +806,8 @@ button.primary.team { background: #0f8a7e; border-color: #0f8a7e; }
 .share-file .grow { flex: 1; min-width: 0; word-break: break-word; }
 .share-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; }
 .share-card > b { display: block; margin-bottom: 3px; }
+.share-card label.opt { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.share-card label.opt input { width: auto; margin: 0; }
 .share-bad { background: var(--error-soft); border: 1px solid #efc0bb; border-radius: 10px; padding: 9px 12px; font-size: 13px; margin: 10px 0; }
 .share-drop { border: 2px dashed var(--line-strong); border-radius: 12px; padding: 22px; text-align: center; cursor: pointer; margin: 10px 0; background: #faf9f5; }
 .share-drop.over, .share-drop:hover { border-color: #0f8a7e; background: #e6f6f3; }

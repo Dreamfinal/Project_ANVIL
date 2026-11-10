@@ -2,6 +2,7 @@ import { useState } from "react";
 import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
 import StartWorker from "./StartWorker";
+import { TEAM } from "./team/mode";
 import type { FileRef } from "./types";
 
 type Props = {
@@ -76,6 +77,14 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
   const lost = all.reduce((a, s) => ({ tries: a.tries + (s.wasted?.tries ?? 0), tokens: a.tokens + (s.wasted?.tokens ?? 0),
     seconds: a.seconds + (s.wasted?.seconds ?? 0) }), { tries: 0, tokens: 0, seconds: 0 });
 
+  // phase 7 item 5: a team member's run goes only to that member's machine, with their Codex quota
+  const by = run.by ? <span className="muted small" title={`รันบนเครื่องของ ${run.by.name} เท่านั้น ใช้โควตา Codex ของ ${run.by.name}`}>
+    👤 {run.mine ? "รอบของคุณ" : `รันโดย ${run.by.name}`} · โควตา Codex ของ{run.mine ? "คุณ" : ` ${run.by.name}`}</span> : null;
+  const noMachine = run.by
+    ? <b className="lv-error" title="งานของรอบนี้ไปได้เฉพาะเครื่องของคนที่สั่งรัน">
+      ⚠ {run.mine ? "เครื่องรับงานของคุณปิดอยู่ งานรอเครื่องของคุณ (เปิดจากไอคอน \"เปิดเครื่องรับงาน ANVIL\")" : `เครื่องของ ${run.by.name} ปิดอยู่ งานรออยู่`}</b>
+    : <><b className="lv-error" title="งานรออยู่ในคิว แต่ไม่มีเครื่องไหนออนไลน์มาหยิบ">⚠ ไม่มีเครื่องรับงาน งานไม่เดิน</b>{!TEAM && <StartWorker note={false} />}</>;
+  const canAct = run.mine !== false; // in the team web: only the member's own run is stopped from here
   const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS));
   return (
     <div className={`run-panel ${run.state}${mini ? " mini" : ""}`}>
@@ -88,8 +97,9 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
           {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
           {held > 0 && <span className="lv-warning">เก็บไว้ {held}</span>}
           {bad > 0 && <span className="lv-error">พัง {bad}</span>}
+          {by}
           {waitingFor.length > 0 && (waitingFor.some((w) => !w.machines)
-            ? <><b className="lv-error" title="งานรออยู่ในคิว แต่ไม่มีเครื่องไหนออนไลน์มาหยิบ">⚠ ไม่มีเครื่องรับงาน งานไม่เดิน</b><StartWorker note={false} /></>
+            ? noMachine
             : <span className="lv-warning" title={waitingFor.map((w) => `${w.label}: รอเครื่องที่มี ${w.missing.map(need).join(", ")}`).join("\n")}>⏳ รอเครื่องที่มี {[...new Set(waitingFor.flatMap((w) => w.missing))].map(need).join(", ")}</span>)}
           {tokens > 0 && <span>🪙 {tokText(tokens)}</span>}
           <span className="grow" />
@@ -99,6 +109,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
       ) : <>
       <div className="run-line">
         <b>{STATE[run.state]}</b>
+        {by}
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
         <span className="muted small">{ser ? `พร้อมกัน ${ser.conc.toLocaleString()} ชุด${ser.rounds == null && ser.total == null ? " · วนไปเรื่อยๆ" : ""} · ชุดละ ${run.inputs} ซอง`
           : `${run.run_id} · ใส่ของ ${run.inputs} ซอง`}</span>
@@ -127,10 +138,10 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
         <span className="grow" />
         <button onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
         {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
-        {run.state === "stopped" && held > 0 && <button onClick={onResume} title="ทำของที่เก็บไว้ให้จบ ไม่เริ่มชุดใหม่">รันต่อจนของที่ค้างหมด</button>}
-        {goes && <button onClick={() => onStop("finish")} title="ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือเก็บไว้ รันต่อได้">หยุดรับงานใหม่</button>}
-        {run.state === "stopping" && <button onClick={() => onStop("now")} title="ตัดงานที่ทำอยู่ด้วย เก็บไว้ทำใหม่ตอนรันต่อ">หยุดทันที</button>}
-        {(goes || run.state === "stopped") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
+        {canAct && run.state === "stopped" && held > 0 && <button onClick={onResume} title="ทำของที่เก็บไว้ให้จบ ไม่เริ่มชุดใหม่">รันต่อจนของที่ค้างหมด</button>}
+        {canAct && goes && <button onClick={() => onStop("finish")} title="ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือเก็บไว้ รันต่อได้">หยุดรับงานใหม่</button>}
+        {canAct && run.state === "stopping" && <button onClick={() => onStop("now")} title="ตัดงานที่ทำอยู่ด้วย เก็บไว้ทำใหม่ตอนรันต่อ">หยุดทันที</button>}
+        {canAct && (goes || run.state === "stopped") && <button className="danger" onClick={onCancel}>ยกเลิกรอบ</button>}
         <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
         <button className="link small" onClick={() => setMini(true)} title="เหลือบรรทัดเดียว">▾ ย่อ</button>
       </div>
@@ -146,15 +157,16 @@ export default function RunPanel({ run, portLabel, boxLabel, onCancel, onClose, 
           {run.workers && <span className="muted">· ใช้ {run.workers.length} เครื่องที่เลือก</span>}
         </div>
       )}
-      {waitingFor.map((w) => (
+      {run.by && waitingFor.some((w) => !w.machines) ? <div className="run-line waiting-for small">{noMachine}</div>
+        : waitingFor.map((w) => (
         <div key={w.box} className="run-line waiting-for small">
           <span className="lv-warning">⏳ {w.label}</span>
           <span>รอเครื่องที่มี {w.missing.map(need).join(", ")}</span>
           <span className="muted">
-            {w.machines ? `เครื่องที่ออนไลน์ ${w.machines} เครื่องยังไม่มี` : "ยังไม่มีเครื่องไหนออนไลน์"}
+            {w.machines ? (run.by ? `เครื่องของ${run.mine ? "คุณ" : ` ${run.by.name}`}ยังไม่มี` : `เครื่องที่ออนไลน์ ${w.machines} เครื่องยังไม่มี`) : "ยังไม่มีเครื่องไหนออนไลน์"}
             {w.missing.some((m) => m.startsWith("py:")) && " · ติดตั้งแพ็กเกจบนเครื่อง Worker แล้วเครื่องรู้เองภายใน 1 นาที"}
           </span>
-          {!w.machines && <StartWorker note={false} />}
+          {!w.machines && !TEAM && <StartWorker note={false} />}
         </div>
       ))}
       </>}

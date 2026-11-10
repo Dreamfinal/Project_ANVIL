@@ -1,0 +1,185 @@
+"""Flows the owner opens to the team (phase 7 item 3; design: docs/DESIGN-phase7.md sections 3 and 4).
+
+The owner chooses, flow by flow, which ones approved members may open from the team web (by default: none).
+A flow not opened to the team does not exist for a member: listing leaves it out and asking for it by name
+answers "not found", the same as a name that is not there at all.
+
+    settings {_id: "team_share", names: [flow name, ...]}
+
+What a member gets for a flow is what a ".anvil" file from the owner holds (phase 6): the flow, the library
+Agents its boxes hold, and every stored file they name. The team web makes the same bundle out of it, so a
+flow opened from the owner's machine and one opened from a file behave the same from there on.
+"""
+
+from __future__ import annotations
+
+import base64
+import re
+from typing import Any
+
+from pymongo.database import Database
+
+from . import queue as q
+
+SETTING = "team_share"
+SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+MAX_BYTES = 60 * 1024 * 1024  # what one flow may carry to the team web through the tunnel
+
+
+class ShareError(q.QueueError):
+    pass
+
+
+def shared(db: Database) -> list[str]:
+    doc = db.settings.find_one({"_id": SETTING}) or {}
+    return [n for n in doc.get("names") or [] if isinstance(n, str)]
+
+
+def set_shared(db: Database, name: str, on: bool) -> list[str]:
+    """Owner: open a flow to the team, or close it again."""
+    if on:
+        db.settings.update_one({"_id": SETTING}, {"$addToSet": {"names": name}}, upsert=True)
+    else:
+        db.settings.update_one({"_id": SETTING}, {"$pull": {"names": name}})
+    return shared(db)
+
+
+def renamed(db: Database, old: str, new: str) -> None:
+    """A renamed flow stays open to the team under its new name."""
+    if old in shared(db):
+        db.settings.update_one({"_id": SETTING}, {"$pull": {"names": old}})
+        db.settings.update_one({"_id": SETTING}, {"$addToSet": {"names": new}}, upsert=True)
+
+
+def forget(db: Database, name: str) -> None:
+    db.settings.update_one({"_id": SETTING}, {"$pull": {"names": name}})
+
+
+def check_open(db: Database, name: str) -> None:
+    if name not in shared(db):
+        raise ShareError(404, "NOT_SHARED", "ไม่พบผังนี้ (หัวหน้าไม่ได้เปิดให้ทีม หรือปิดไปแล้ว)")
+
+
+# ---------------------------------------------------------------- what a flow carries (as bundle.ts)
+
+def executor_refs(ex: Any) -> list[str]:
+    """sha256 of every stored file one box's work holds (bundle.ts executorRefs)."""
+    if not isinstance(ex, dict):
+        return []
+    out: list[Any] = []
+    panel = ex.get("panel")
+    if isinstance(panel, dict):
+        out += [(panel.get("controls") or {}).get("sha256"), (panel.get("values") or {}).get("sha256")]
+    for f in ex.get("examples") or []:
+        if isinstance(f, dict):
+            out.append(f.get("sha256"))
+            if isinstance(f.get("text"), dict):
+                out.append(f["text"].get("sha256"))
+    for f in ex.get("scripts") or []:
+        if isinstance(f, dict):
+            out.append(f.get("sha256"))
+    return [s for s in out if isinstance(s, str) and SHA_RE.match(s)]
+
+
+def flow_agents(db: Database, flow: dict[str, Any]) -> list[dict[str, Any]]:
+    """The library Agents the boxes hold (share/state.ts shareState): the library's copy, or the box's own."""
+    nodes = [n for n in flow.get("nodes") or [] if isinstance(n, dict)]
+    ids: list[str] = []
+    for n in nodes:
+        aid = ((n.get("executor") or {}).get("agent") or {}).get("id")
+        if isinstance(aid, str) and aid not in ids:
+            ids.append(aid)
+    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": ids}})}
+    out = []
+    for aid in ids:
+        a = lib.get(aid)
+        if a:
+            out.append({"id": aid, "name": a["name"], "category": a.get("category") or "", "total": a["total"], "def": a["def"]})
+            continue
+        box = next(n for n in nodes if ((n.get("executor") or {}).get("agent") or {}).get("id") == aid)
+        ex = dict(box["executor"])
+        agent = ex.pop("agent")
+        out.append({"id": aid, "name": agent.get("name") or aid, "category": flow.get("name") or "",
+                    "total": sum(1 for n in nodes if ((n.get("executor") or {}).get("agent") or {}).get("id") == aid),
+                    "def": ex})
+    return out
+
+
+# ---------------------------------------------------------------- a member's run (phase 7 item 5)
+
+def member_flow(db: Database, name: str, flow: Any, agents: Any) -> dict[str, Any]:
+    """The flow a member runs, as they have it in the team web: their boxes with the Agents they carry
+    (bundle.ts ShareState), never the owner's library. Only a flow opened to the team, and nothing that
+    reaches past the member's own run: a pipe to another factory would start work on the owner's machines."""
+    check_open(db, name)
+    if not isinstance(flow, dict) or flow.get("schema") != "anvil-flow/1" or not isinstance(flow.get("nodes"), list):
+        raise ShareError(422, "NOT_A_FLOW", "ไม่ใช่ผัง ANVIL")
+    sends = [n.get("label") or n.get("id") for n in flow["nodes"]
+             if isinstance(n, dict) and (n.get("gate") or {}).get("type") == "send"]
+    if sends:
+        raise ShareError(422, "MEMBER_SEND", f"ผังนี้มีท่อส่งไปโรงงานอื่น ({', '.join(map(str, sends))}) "
+                                             "สมาชิกทีมรันผังที่ส่งของไปโรงงานอื่นไม่ได้ เพราะจะไปเริ่มงานบนเครื่องหัวหน้า ให้หัวหน้ารันแทน")
+    defs = {a["id"]: a for a in agents or [] if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("def"), dict)}
+    nodes = []
+    for n in flow["nodes"]:
+        aid = ((n.get("executor") or {}).get("agent") or {}).get("id") if isinstance(n, dict) else None
+        if aid in defs:
+            d = {k: v for k, v in defs[aid]["def"].items() if k != "agent"}
+            n = {**n, "executor": {**d, "agent": {"id": aid, "name": str(defs[aid].get("name") or aid)}}}
+        nodes.append(n)
+    return {**flow, "name": name, "nodes": nodes}
+
+
+def open_run(db: Database, run_id: str) -> dict[str, Any]:
+    """A run a member may look at: any run of a flow opened to the team (the design: everyone sees them)."""
+    try:
+        f = q.on_run(db, run_id)
+        run = f.runs.find_one({"_id": run_id})
+    except q.QueueError:
+        run = None
+    if not run or run.get("name") not in shared(db):
+        raise ShareError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    return run
+
+
+def own_run(db: Database, run_id: str, member: dict[str, Any]) -> dict[str, Any]:
+    """Stopping / going on / cancelling: only the member's own runs (the owner stops any run on their ANVIL)."""
+    run = open_run(db, run_id)
+    if run.get("member") != member["_id"]:
+        raise ShareError(403, "NOT_YOUR_RUN", "หยุดได้เฉพาะรอบที่คุณสั่งเอง รอบนี้ให้คนที่สั่งหรือหัวหน้าหยุด")
+    return run
+
+
+def run_has_blob(db: Database, run_id: str, sha: str) -> bool:
+    """A stored file a member may download from a run: what its pieces carry, or a log of one of its jobs."""
+    f = q.on_run(db, run_id)
+    return bool(f.packets.find_one({"run_id": run_id, "items.sha256": sha}, {"_id": 1})
+                or f.jobs.find_one({"run_id": run_id, "logs.sha256": sha}, {"_id": 1}))
+
+
+def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None) -> dict[str, Any]:
+    """Everything the team web needs to open a flow: as a ".anvil" file from the owner, before it is signed."""
+    import gridfs
+    agents = flow_agents(db, flow)
+    refs: list[str] = []
+    for ex in [n.get("executor") for n in flow.get("nodes") or [] if isinstance(n, dict)] + [a["def"] for a in agents]:
+        for s in executor_refs(ex):
+            if s not in refs:
+                refs.append(s)
+    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+    blobs: dict[str, str] = {}
+    missing: list[str] = []
+    total = 0
+    for sha in refs:
+        try:
+            data = bucket.open_download_stream_by_name(sha).read()
+        except gridfs.errors.NoFile:
+            missing.append(sha)
+            continue
+        total += len(data)
+        if total > MAX_BYTES:
+            raise ShareError(413, "TOO_BIG", f"ผังนี้มีไฟล์แนบรวมเกิน {MAX_BYTES // 1024 // 1024} MB ส่งผ่านทางเข้าจากบ้านอื่นไม่ไหว "
+                                             "ให้หัวหน้าส่งเป็นไฟล์ .anvil แทน")
+        blobs[sha] = base64.b64encode(data).decode("ascii")
+    return {"project": name, "saved_at": saved_at, "flow": {**flow, "name": name}, "agents": agents,
+            "blobs": blobs, "missing": missing}

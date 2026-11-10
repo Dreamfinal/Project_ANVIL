@@ -32,6 +32,7 @@ import { useUndo } from "./undo";
 import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgent } from "./api";
 import { changes as shareChanges, makeBundle, type Bundle } from "./share/bundle";
+import EditHistory from "./share/EditHistory";
 import HistoryDialog from "./share/HistoryDialog";
 import ImportDialog, { type ImportPlan } from "./share/ImportDialog";
 import ShareDialog from "./share/ShareDialog";
@@ -40,6 +41,8 @@ import { TEAM, TEAM_PLACE } from "./team/mode";
 import SendDialog from "./team/SendDialog";
 import * as teamStore from "./team/store";
 import TeamHome from "./team/TeamHome";
+import { useTeamLink } from "./team/member";
+import { useLive } from "./live";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 // every pipe: the usual bezier, plus dots running along it while a run is watched (phase 5 D)
@@ -118,6 +121,8 @@ function changedFiles(a: Record<string, string>, b: Record<string, string>): str
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   return [...keys].filter((k) => a[k] !== b[k]).map((k) => k.replace(/^กล่อง\//, "").replace(/\//g, "\\"));
 }
+/** a box's parts as people call them (the "งานชนกัน" window) */
+const FIELD_WORDS: Record<string, string> = { label: "ชื่อ", x: "ตำแหน่ง", y: "ตำแหน่ง", parent: "กรุ๊ปที่อยู่", inputs: "พอร์ต", outputs: "พอร์ต", executor: "งานของกล่อง", gate: "ค่าของเกต", w: "ขนาด", h: "ขนาด", collapsed: "ยุบ/ขยาย" };
 type Proj = { name: string; path: string; stamp: string; files: Record<string, string> };
 type Screen = null | { k: "home" } | { k: "create"; root?: string; copyFrom?: string } | { k: "open"; start?: string };
 
@@ -157,6 +162,10 @@ function Editor() {
   const [runBusy, setRunBusy] = useState(false);
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
+  // phase 7 item 5: a member the owner approved ("แก้และรันได้") runs from the team web on their own machine
+  const [teamLink, refreshTeamLink] = useTeamLink(TEAM);
+  const teamLinked = TEAM && teamLink?.status === "approved";
+  const teamCanRun = teamLinked && teamLink?.role === "edit";
   // numbers on boxes (time · tokens · score): of the run being watched, or added up over every run of the flow
   const [statsMode, setStatsMode] = useState<"run" | "all">("run");
   const [flowStats, setFlowStats] = useState<{ runs: number; stats: Record<string, BoxStats> } | null>(null);
@@ -185,6 +194,7 @@ function Editor() {
   const [shareOpen, setShareOpen] = useState(false); // owner: ส่งผังให้ทีม
   const [importOpen, setImportOpen] = useState(false); // owner: นำเข้างานจากทีม
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [editsOpen, setEditsOpen] = useState(false); // ประวัติการแก้ (phase 7 item 7)
   const [sendOpen, setSendOpen] = useState(false); // team: ส่งให้หัวหน้า
   const [teamChanged, setTeamChanged] = useState<number | null>(null); // team: things changed since the file was opened
   // owner: what the last import brought (its boxes are marked until the next run)
@@ -212,7 +222,30 @@ function Editor() {
   const libraryRef = useRef(library);
   libraryRef.current = library;
   const [editAgent, setEditAgent] = useState<string | null>(null);
-  const history = useUndo({ nodes, edges, setNodes, setEdges, resetKey: loadSeq, say });
+  // ---------- editing together (phase 7 item 6): a flow opened to the team, on the owner's ANVIL and the team web ----------
+  const [sharedFlow, setSharedFlow] = useState(false); // owner: opened to the team · team web: opened from the owner's machine
+  const liveBase = useRef<Flow | null>(null); // the flow as the owner's Server last had it, as far as this page knows
+  const live = useLive({ on: !!proj && sharedFlow && (!TEAM || teamLinked), name, loadSeq, nodes, edges, selected: sel.nodes, nodesRef, setNodes, setEdges,
+    getBase: () => liveBase.current,
+    onBase: TEAM ? (f) => { api.liveBase(name, f).catch(() => {}); } : undefined,
+    onAgent: (id, n, ex) => libraryRef.current.absorb(id, n, ex),
+    onStamp: (stamp) => { const p = projRef.current; if (p && p.stamp !== stamp) { const next = { ...p, stamp }; projRef.current = next; setProj(next); } },
+    updateInternals: (ids) => { if (ids.length) updateInternals(ids); }, say });
+  const liveRun = live.status === "joining" || live.status === "on" || live.status === "offline";
+  // team web: the owner's machine stopped the editing (suspended, flow closed to the team): ask about the
+  // standing now, so ▶ รัน and "ต่อเครื่องหัวหน้าแล้ว" go away at once instead of within 30 seconds
+  useEffect(() => { if (TEAM && live.status === "closed") refreshTeamLink(); }, [live.status, refreshTeamLink]);
+  const liveRunRef = useRef(false);
+  liveRunRef.current = liveRun;
+  const liveRef = useRef(live);
+  liveRef.current = live;
+  const viewOnly = liveRun && !live.canEdit;
+  const sharedUndo = useRef<{ undo: () => void; redo: () => void } | null>(null);
+  sharedUndo.current = liveRun ? { undo: live.undo, redo: live.redo } : null;
+  const selectedId = sel.nodes.length === 1 && !sel.edges.length ? sel.nodes[0] : null;
+  useEffect(() => { liveRef.current.clearBox(); }, [selectedId]); // a box's lock ends when something else is selected
+  useEffect(() => { liveRef.current.holdAgent(editAgent); }, [editAgent, liveRun]);
+  const history = useUndo({ nodes, edges, setNodes, setEdges, resetKey: loadSeq, say, shared: sharedUndo });
   // Ctrl+A on the board selects every box and pipe on it, not the text of the page (owner's wet test, 9 Nov 2026).
   // In a field it still selects the letters; over the panel screen or a dialog the board is left alone.
   useEffect(() => {
@@ -337,7 +370,7 @@ function Editor() {
   }, [run]);
 
   // live numbers from the run being watched; a group shows the sum of every box inside it
-  const live: LiveView = useMemo(() => {
+  const liveView: LiveView = useMemo(() => {
     if (!run) return null;
     const boxes: Record<string, NonNullable<LiveView>["boxes"][string]> = {};
     for (const [bid, c] of Object.entries(run.boxes)) { const { label: _l, ...counts } = c; boxes[bid] = counts; }
@@ -395,7 +428,8 @@ function Editor() {
   useEffect(() => {
     const t = window.setTimeout(() => {
       if (snap.current === null) return; // nothing opened yet: the work kept from last time stays as it is
-      const d = stableKey(flow) !== snap.current;
+      // edited together on the owner's ANVIL: the Server keeps the folder up to date by itself
+      const d = !(liveRunRef.current && !TEAM) && stableKey(flow) !== snap.current;
       setDirty(d);
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ name, flow, project: projRef.current?.name ?? null, dirty: d })); } catch { /* ignore */ }
     }, 400);
@@ -406,8 +440,9 @@ function Editor() {
   const flowRef = useRef(flow);
   flowRef.current = flow;
   useEffect(() => {
-    if (!projRef.current || !snapFlow.current) return;
+    if (!projRef.current || !snapFlow.current || liveRunRef.current) return; // edited together: the Server writes the folder
     const t = window.setTimeout(async () => {
+      if (liveRunRef.current) return;
       const p = projRef.current, base = snapFlow.current;
       if (!p || !base) return;
       const before = new Map(base.nodes.map((n) => [n.id, n]));
@@ -440,7 +475,12 @@ function Editor() {
   }, [flow]);
 
   // ---------- runs ----------
-  const refreshWorkers = useCallback(async () => { try { setWorkers(await api.workers()); } catch { /* server offline */ } }, []);
+  // team members asking for access (phase 7 item 2) count with the machines waiting for approval
+  const [pendingMembers, setPendingMembers] = useState(0);
+  const refreshWorkers = useCallback(async () => {
+    try { setWorkers(await api.workers()); } catch { /* server offline */ }
+    try { setPendingMembers((await api.members()).members.filter((m) => m.status === "pending").length); } catch { /* older server */ }
+  }, []);
   useEffect(() => {
     if (TEAM) return; // the team web has no machines
     refreshWorkers();
@@ -478,7 +518,7 @@ function Editor() {
   }, [name]);
 
   useEffect(() => {
-    if (!runId || TEAM) { setRun(null); return; }
+    if (!runId || (TEAM && !teamLinked)) { setRun(null); return; }
     setRun((r) => (r && r.run_id === runId ? r : null)); // another run: the old one's bar does not linger
     let alive = true;
     let timer = 0;
@@ -495,7 +535,7 @@ function Editor() {
     };
     tick();
     return () => { alive = false; window.clearTimeout(timer); };
-  }, [runId]);
+  }, [runId, teamLinked]);
 
   // "สะสมทุกรอบ": every run of the flow the watched run belongs to, refreshed as the run moves on
   const doneJobs = run?.jobs.DONE ?? 0;
@@ -520,7 +560,7 @@ function Editor() {
   const workerForRun = async (): Promise<string> => {
     try {
       const w = await api.workers();
-      const free = w.workers.some((x) => x.online && x.approved && !x.paused);
+      const free = w.workers.some((x) => x.online && x.approved && !x.paused && !x.member);
       if (free || w.local.running) return "";
       await api.localWorker("start", 2);
       setWorkers(await api.workers());
@@ -528,6 +568,11 @@ function Editor() {
     } catch (e) { return ` · ⚠ ยังไม่มีเครื่องรับงาน และเปิด Worker เครื่องนี้ไม่ได้: ${(e as Error).message}`; }
   };
 
+  /** someone else is working on this box or Agent: read only, and the owner may take it over */
+  const lockNote = (l: { key: string; name: string } | null) => (l ? (
+    <div className="live-lock">🔒 <b>{l.name}</b> กำลังแก้อยู่ · ดูได้ แก้ไม่ได้จนกว่าจะเสร็จ
+      {!TEAM && <button className="small" onClick={() => live.takeover(l.key)} title="คนที่แก้อยู่จะเห็นข้อความเตือน">ขอแก้แทน</button>}</div>
+  ) : null);
   const runActive = run && ["running", "waiting", "stopping"].includes(run.state);
   const canRun = () => {
     if (server !== "online") { say("ต่อ Server ไม่ได้ เปิด Server ก่อน"); return false; }
@@ -535,7 +580,7 @@ function Editor() {
     if (runActive) { say("รอบที่ดูอยู่ยังรันอยู่ กดหยุดหรือรอให้จบก่อน (หรือกดปิดแถบรอบรันเพื่อเลิกดู)"); return false; }
     return true;
   };
-  const openRun = () => { if (canRun()) setRunOpen(true); };
+  const openRun = () => { if (canRun()) { if (TEAM) refreshTeamLink(); setRunOpen(true); } };
 
   const startRun = async (ports: PortInput[], settings: RunSettings) => {
     setRunBusy(true);
@@ -553,7 +598,8 @@ function Editor() {
       writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
       setIssuesOpen(false);
       if (imported) setImported(null); // boxes brought in from the team are marked until the next run
-      const note = await workerForRun();
+      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
+        : await workerForRun();
       const fromInbox = r.from_inbox ? ` · เอาของที่รออยู่ ${r.from_inbox.toLocaleString()} ชิ้น` : "";
       if (r.from_inbox) setInboxWaiting({});
       say((!settings.series ? "เริ่มรันของที่รออยู่แล้ว" : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
@@ -597,7 +643,7 @@ function Editor() {
     try {
       const r = await api.resumeRun(runId);
       setRun((x) => (x ? { ...x, state: "running" } : x));
-      say(`รันต่อแล้ว ${r.resumed_jobs} งาน${await workerForRun()}`);
+      say(`รันต่อแล้ว ${r.resumed_jobs} งาน${TEAM ? "" : await workerForRun()}`);
     }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
@@ -616,8 +662,9 @@ function Editor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadSeq, run?.run_id]);
 
-  const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online && w.approved);
-  const pendingWorkers = (workers?.workers ?? []).filter((w) => !w.approved);
+  // a team member's machine only works on that member's runs: not one of the machines for the owner's runs
+  const onlineWorkers = (workers?.workers ?? []).filter((w) => w.online && w.approved && !w.member);
+  const pendingCount = (workers?.workers ?? []).filter((w) => !w.approved && !w.member).length + pendingMembers;
   const onlineSlots = onlineWorkers.filter((w) => !w.paused).reduce((a, w) => a + w.slots, 0);
 
   // ---------- gates ----------
@@ -723,7 +770,7 @@ function Editor() {
   const selectedNode = sel.nodes.length === 1 && sel.edges.length === 0 ? nodes.find((n) => n.id === sel.nodes[0]) ?? null : null;
   const selectedEdge = sel.edges.length === 1 && sel.nodes.length === 0 ? edges.find((e) => e.id === sel.edges[0]) ?? null : null;
   // phase 5: who works on the selected box / group now, and what a machine needs to take it
-  const selectedCrew = live && selectedNode && selectedNode.type !== "gate" ? live.crew[selectedNode.id] : undefined;
+  const selectedCrew = liveView && selectedNode && selectedNode.type !== "gate" ? liveView.crew[selectedNode.id] : undefined;
   const machinesFocus = selectedNode && selectedNode.type !== "gate" ? {
     label: selectedNode.data.label,
     needs: selectedNode.type === "box" ? [...new Set([...(selectedNode.data.requires ?? []),
@@ -827,6 +874,7 @@ function Editor() {
     [...descendants(gid, nodes)].filter((id) => nodes.find((n) => n.id === id)?.type === "box").length, [nodes]);
 
   const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
+    liveRef.current.touch(id); // editing together: this box is locked for this person from the first change
     // a box's work settings are its Agent's settings: change the Agent (every box holding it follows)
     const box = nodes.find((n) => n.id === id);
     const agentId = box?.type === "box" ? box.data.executor.agent?.id : undefined;
@@ -846,6 +894,7 @@ function Editor() {
     window.setTimeout(() => updateInternals(id), 0);
   };
   const onExecutor = useCallback((id: string, fn: (ex: Executor) => Executor) => {
+    liveRef.current.touch(id);
     const box = nodesRef.current.find((n) => n.id === id);
     const agentId = box?.type === "box" ? box.data.executor.agent?.id : undefined;
     if (box?.type === "box" && agentId) { libraryRef.current.updateFromBox(agentId, fn(box.data.executor)); return; }
@@ -904,6 +953,14 @@ function Editor() {
     const p = projRef.current;
     saving.current = true;
     try {
+      if (p && liveRunRef.current && !TEAM && live.status !== "offline") {
+        // edited together: everything goes up first, then the Server writes the folder now
+        await live.flushNow();
+        const r = await api.liveFlush(name);
+        if (r.error) throw new Error(r.error);
+        setSnap(flow); setDirty(false); setSavedAt(new Date());
+        return result?.ok ?? true;
+      }
       if (p) {
         try {
           const r = await projectsApi.save(name, flow, p.stamp, force);
@@ -951,6 +1008,8 @@ function Editor() {
       setProj({ name: n, path: r.path, stamp: r.stamp, files: r.files }); projRef.current = { name: n, path: r.path, stamp: r.stamp, files: r.files };
       setLegacy(false); setOutside(null); setRenaming(null); setSavedAt(null);
       setSnap(folderFlow);
+      setSharedFlow(!!(TEAM ? r.live : r.team));
+      liveBase.current = TEAM ? r.live_base ?? null : folderFlow;
       // the boxes take their Agents from the library when shown: it must already have what the folder
       // just gave it (an AGENTS.md edited with another program)
       await library.refresh();
@@ -970,6 +1029,7 @@ function Editor() {
         window.confirm(`มีงานที่ยังไม่บันทึกของ "${n}" ค้างอยู่ในเบราว์เซอร์นี้ ใช้ต่อไหม?\n\nตกลง = ใช้งานที่ค้างไว้ (ยังไม่บันทึก)\nยกเลิก = เปิดตามที่บันทึกไว้`);
       const draft = useDraft ? readDraft() : null;
       setProj(null); projRef.current = null; setLegacy(true); setOutside(null); setSavedAt(null);
+      setSharedFlow(false);
       setSnap(fileFlow);
       showFlow(draft ? draft.flow : f, n); setDirty(!!draft);
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
@@ -992,6 +1052,8 @@ function Editor() {
       try {
         const now = await projectsApi.stamp(pname);
         const p = projRef.current;
+        if (!TEAM && p?.name === pname) setSharedFlow((was) => { if (!was && now.team) liveBase.current = snapFlow.current; return !!now.team; });
+        if (liveRunRef.current) return; // edited together: the Server watches the folder
         if (!p || p.name !== pname || saving.current || now.stamp === p.stamp) return;
         const files = changedFiles(p.files, now.files);
         if (!dirtyRef.current) openProject(pname, { reload: true, note: `โหลดใหม่แล้ว: ${files.join(", ") || "ผัง"} ถูกแก้จากโปรแกรมอื่น` });
@@ -1029,6 +1091,7 @@ function Editor() {
   const commitName = () => {
     const v = nameDraft.trim();
     if (!proj) { if (v) setName(v); return; }
+    if (v && v !== proj.name && TEAM && sharedFlow) { say("ผังที่แก้ร่วมกับหัวหน้าเปลี่ยนชื่อไม่ได้ ให้หัวหน้าเปลี่ยน"); setNameDraft(proj.name); return; }
     if (v && v !== proj.name) { if (TEAM) doRename(true, v); else setRenaming(v); } else setNameDraft(proj.name);
   };
   const shortPath = (p: string) => p.split(/[\\/]/).filter(Boolean).slice(-3).join("\\");
@@ -1128,7 +1191,7 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, live, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory }}>
+    <EditorContext.Provider value={{ toggleCollapse, countInside, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -1165,8 +1228,15 @@ function Editor() {
             </span>
           )}
           <div className="sep" />
-          <button onClick={history.undo} disabled={!history.canUndo} title="ย้อน (Ctrl+Z)" aria-label="ย้อน">↶</button>
-          <button onClick={history.redo} disabled={!history.canRedo} title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ">↷</button>
+          <button onClick={history.undo} disabled={!(liveRun ? live.canUndo : history.canUndo)} title={liveRun ? "ย้อนเฉพาะที่คุณแก้ (Ctrl+Z)" : "ย้อน (Ctrl+Z)"} aria-label="ย้อน">↶</button>
+          <button onClick={history.redo} disabled={!(liveRun ? live.canRedo : history.canRedo)} title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ">↷</button>
+          {live.active && (
+            <span className={`live-bar ${live.status}`} title={live.people.map((p) => `${p.name}${p.cid === live.me ? " (คุณ)" : ""}`).join("\n")}>
+              {live.status === "offline" ? "⚠ ต่อไม่ได้" : live.status === "closed" ? "⚠ เลิกแก้ร่วมกันแล้ว" : <>
+                {live.people.map((p) => <span key={p.cid} className="live-dot" style={{ background: p.color }}>{p.name.slice(0, 1)}</span>)}
+                {live.status === "joining" ? "กำลังเชื่อม…" : `แก้ร่วมกัน ${live.people.length} คน`}{viewOnly ? " · ดูอย่างเดียว" : ""}</>}
+            </span>
+          )}
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
           <div className="sep" />
@@ -1175,6 +1245,7 @@ function Editor() {
             { label: "หน้าแรก", hint: "เปิดผังอื่น · เปิดไฟล์จากหัวหน้า · เริ่มผังเปล่า", onClick: () => setScreen({ k: "home" }) },
             "sep",
             { label: "📤 ส่งให้หัวหน้า…", onClick: () => (proj ? setSendOpen(true) : say("เปิดผังก่อน")) },
+            ...(proj && liveRun ? [{ label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร", onClick: () => setEditsOpen(true) }] : []),
           ] : [
             { label: "+ โปรเจกต์ใหม่…", onClick: () => setScreen({ k: "create" }) },
             { label: "เปิดโปรเจกต์…", hint: "รายการในเครื่องนี้", onClick: () => setScreen({ k: "home" }) },
@@ -1182,7 +1253,8 @@ function Editor() {
             "sep",
             { label: "📤 ส่งผังให้ทีม…", hint: "ไฟล์ .anvil สำหรับเว็บทีม", onClick: () => setShareOpen(true) },
             { label: "📥 นำเข้างานจากทีม…", hint: "ทับผังที่เปิดอยู่", onClick: () => setImportOpen(true) },
-            ...(proj ? [{ label: "ประวัติการนำเข้า…", hint: "ย้อนกลับได้", onClick: () => setHistoryOpen(true) }] : []),
+            ...(proj ? [{ label: "ประวัติการนำเข้า…", hint: "ย้อนกลับได้", onClick: () => setHistoryOpen(true) },
+              { label: "ประวัติการแก้…", hint: "ใครแก้อะไรเมื่อไร · ย้อนผังไปจุดเก่า", onClick: () => setEditsOpen(true) }] : []),
             "sep",
             { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
             { label: "ส่งออก JSON", onClick: exportJson },
@@ -1191,8 +1263,10 @@ function Editor() {
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
           {TEAM ? <>
+            {teamCanRun && <button className="run-btn" onClick={openRun}
+              title="ส่งผังนี้ (ตามที่อยู่ในเบราว์เซอร์นี้) ขึ้นเครื่องหัวหน้า แล้วรันบนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ">▶ รัน</button>}
             <button className="send-btn" onClick={() => (proj ? setSendOpen(true) : say("เปิดผังก่อน"))} title="ทำไฟล์ .anvil ส่งให้หัวหน้าไปรัน">📤 ส่งให้หัวหน้า</button>
-            {teamChanged != null && <span className="muted small">{teamChanged ? `แก้ ${teamChanged} อย่างตั้งแต่เปิดไฟล์` : "ยังไม่ได้แก้จากไฟล์ของหัวหน้า"}</span>}
+            {teamChanged != null && <span className="muted small">{teamChanged ? `แก้ ${teamChanged} อย่างตั้งแต่เปิดผัง` : "ยังไม่ได้แก้จากฉบับของหัวหน้า"}</span>}
           </> : <span className="split">
             <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
@@ -1210,12 +1284,18 @@ function Editor() {
             <span className={`sv ${server}`}>{server === "online" ? "Server" : server === "offline" ? "Server ต่อไม่ได้" : "กำลังเชื่อม…"}</span>
             <span className="bar-sep" />
             {onlineWorkers.length ? `🖥 ${onlineWorkers.length} เครื่อง · ${onlineSlots} ช่องงาน` : "ยังไม่มีเครื่องรับงาน"}
-            {pendingWorkers.length > 0 && <span className="pend-dot">{pendingWorkers.length} รออนุมัติ</span>}
+            {pendingCount > 0 && <span className="pend-dot">{pendingCount} รออนุมัติ</span>}
           </button>}
           {/* bars inside the header (a row of their own): the page grid keeps its rows */}
           {TEAM && (
-            <div className="team-bar">🌐 เว็บออกแบบ ไม่มีการรัน · กด "📤 ส่งให้หัวหน้า" เพื่อส่งไฟล์ไปรัน · งานอยู่ใน{TEAM_PLACE}เท่านั้น ส่งให้หัวหน้าบ่อยๆ</div>
+            <div className="team-bar">{teamCanRun
+              ? <>🔗 ต่อเครื่องหัวหน้าแล้ว ({teamLink?.name}) · ▶ รัน ใช้เครื่องรับงานและโควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า
+                {teamLink?.worker ? (teamLink.worker.online ? " · เครื่องรับงานของคุณ ● ออนไลน์" : " · ⚠ เครื่องรับงานของคุณปิดอยู่") : " · ⚠ ยังไม่ได้ติดตั้งเครื่องรับงาน"}
+                {liveRun ? " · ผังนี้แก้ร่วมกัน บันทึกที่เครื่องหัวหน้าเอง" : ` · ผังที่แก้ยังอยู่ใน${TEAM_PLACE}เท่านั้น ส่งให้หัวหน้าบ่อยๆ`}</>
+              : <>🌐 เว็บออกแบบ ไม่มีการรัน · กด "📤 ส่งให้หัวหน้า" เพื่อส่งไฟล์ไปรัน · งานอยู่ใน{TEAM_PLACE}เท่านั้น ส่งให้หัวหน้าบ่อยๆ</>}</div>
           )}
+        {live.status === "offline" && <div className="warnbar"><span>⚠ ต่อเครื่องหัวหน้าไม่ได้ · แก้ต่อได้ งานเก็บไว้ที่นี่ พอต่อกลับจะส่งขึ้นไปเอง ถ้าชนกับของคนอื่นจะถามก่อนทับ</span></div>}
+        {live.closedWhy && <div className="warnbar"><span>⚠ เลิกแก้ร่วมกันแล้ว: {live.closedWhy} · ผังนี้ยังอยู่ที่นี่ แต่การแก้ไม่ถูกส่งขึ้นไปอีก</span></div>}
         {imported?.show && imported.project === name && (
           <div className="import-bar">
             ✓ <b>{imported.kind === "undo" ? "ย้อนกลับแล้ว" : `นำเข้างานของ ${imported.by} แล้ว`}</b> · เปลี่ยน {imported.count} อย่าง · สำรองผังเดิมไว้แล้ว
@@ -1274,7 +1354,9 @@ function Editor() {
               onNodesDelete={onNodesDelete}
               isValidConnection={isValidConnection}
               defaultEdgeOptions={{ markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } }}
-              deleteKeyCode={["Delete", "Backspace"]}
+              deleteKeyCode={viewOnly ? null : ["Delete", "Backspace"]}
+              nodesDraggable={!viewOnly}
+              nodesConnectable={!viewOnly}
               multiSelectionKeyCode={["Control", "Meta"]}
               selectionKeyCode="Shift"
               elevateNodesOnSelect={false}
@@ -1313,7 +1395,8 @@ function Editor() {
             ) : (
               <button className="drawer-tab" onClick={() => setDrawerOpen(true)} title="เปิดคลัง Agent จากข้างล่าง">📚 คลัง Agent ▴</button>
             )}
-            {editAgent && <AgentEditor id={editAgent} library={library} lock={panelLock} onClose={() => setEditAgent(null)} />}
+            {editAgent && <AgentEditor id={editAgent} library={library} lock={panelLock} onClose={() => setEditAgent(null)}
+              lockedBy={lockNote(live.lockOfAgent(editAgent)) ?? (viewOnly ? <div className="live-lock">สิทธิ์ของคุณดูได้อย่างเดียว</div> : undefined)} />}
           </div>
           {rightOpen ? (
             <aside className="side">
@@ -1322,7 +1405,7 @@ function Editor() {
                   title="หุบแผงขวา" aria-label="หุบแผงขวา">»</button>
                 <button className={`tab${sideTab === "set" || TEAM ? " on" : ""}`} onClick={() => setSideTab("set")}>ตั้งค่า</button>
                 {!TEAM && <button className={`tab${sideTab === "mac" ? " on" : ""}`} onClick={() => setSideTab("mac")}>
-                  เครื่อง{pendingWorkers.length > 0 && <span className="tdot" title="เครื่องรออนุมัติ">{pendingWorkers.length}</span>}</button>}
+                  เครื่อง{pendingCount > 0 && <span className="tdot" title="เครื่องรออนุมัติ">{pendingCount}</span>}</button>}
               </div>
               {sideTab === "set" || TEAM ? <>
                 {selectedCrew && (
@@ -1330,22 +1413,31 @@ function Editor() {
                     ? <><b>{selectedCrew.machines.length}</b> เครื่อง ทำพร้อมกัน <b>{selectedCrew.sessions.length}</b> session</> : "ไม่มีเครื่องทำกล่องนี้อยู่"}
                     {" · "}<button className="link small" onClick={() => setSideTab("mac")}>ดูในแท็บเครื่อง</button></div>
                 )}
+                {lockNote(live.lockOf(selectedNode))}
+                {viewOnly && (selectedNode || selectedEdge) && <div className="live-lock">สิทธิ์ของคุณดูได้อย่างเดียว</div>}
+                <fieldset className="live-fs" disabled={!!live.lockOf(selectedNode) || viewOnly}>
                 <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
                   gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, openFactory }}
                   onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData}
                   onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
                   onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
-                  onExecutor={onExecutor} panelLock={panelLock} library={library} />
+                  onExecutor={onExecutor} library={library}
+                  panelLock={live.lockOf(selectedNode) ? `${live.lockOf(selectedNode)!.name} กำลังแก้กล่องนี้อยู่` : viewOnly ? "สิทธิ์ของคุณดูได้อย่างเดียว" : panelLock} />
+                </fieldset>
               </> : (
                 <MachinesPane workers={workers} server={server === "unknown" ? "checking" : server} live={run?.live} colors={colors}
                   boxLabel={label} focus={machinesFocus} say={say} onChanged={refreshWorkers}
+                  onWatchRun={(flowName, rid) => {
+                    if (flowName === name) { writeRunId(rid); setRunId(rid); return; }
+                    keepRunOf(flowName, rid); openProject(flowName); // its bar comes back with the flow
+                  }}
                   onLocal={(a) => (a === "start" ? startLocalWorker() : stopLocalWorker())} />
               )}
             </aside>
           ) : (
             <button className="side-strip" onClick={() => setPanels({ right: true })} title="ขยายแผงขวา">
               <span className="strip-arrow">«</span>
-              <span className="strip-text">{TEAM ? "ตั้งค่า" : "ตั้งค่า · เครื่อง"}{pendingWorkers.length ? ` · ${pendingWorkers.length} รออนุมัติ` : ""}{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
+              <span className="strip-text">{TEAM ? "ตั้งค่า" : "ตั้งค่า · เครื่อง"}{pendingCount ? ` · ${pendingCount} รออนุมัติ` : ""}{selectedNode || selectedEdge ? " · มีสิ่งที่เลือก" : ""}</span>
             </button>
           )}
         </div>
@@ -1355,10 +1447,29 @@ function Editor() {
           useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)}
           statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
 
+        {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}
+          beforeRestore={async () => { if (dirtyRef.current || liveRunRef.current) await persist(); }}
+          onRestored={(wasLive) => { if (!wasLive) openProject(proj.name, { reload: true }); else library.refresh(); }} />}
+        {live.conflicts.length > 0 && (
+          <div className="modal-back">
+            <div className="modal">
+              <h3>งานชนกับของคนอื่น {live.conflicts.length} จุด</h3>
+              <div className="small">ระหว่างที่ต่อไม่ได้ คุณกับคนอื่นแก้สิ่งเดียวกัน จุดอื่นรวมกันให้แล้ว เหลือจุดเหล่านี้ที่ต้องเลือก</div>
+              <ul className="small">{live.conflicts.slice(0, 12).map((c) => <li key={`${c.k}:${c.id}`}>{c.label}{c.fields ? ` (${[...new Set(c.fields.map((f) => FIELD_WORDS[f] ?? "ค่าตั้ง"))].join(", ")})` : " (ถูกลบที่ฝั่งหนึ่ง)"}</li>)}</ul>
+              {live.conflicts.length > 12 && <div className="muted small">และอีก {live.conflicts.length - 12} จุด</div>}
+              <div className="row-btns end">
+                <button onClick={() => live.resolve(false)}>ใช้ของคนอื่น (ทิ้งที่ฉันแก้ตรงนี้)</button>
+                <button className="primary" onClick={() => live.resolve(true)}>ใช้ของฉัน (ส่งทับ)</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {runOpen && result && (
           <RunDialog entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
-            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} inboxWaiting={inboxWaiting} />
+            onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)} inboxWaiting={inboxWaiting}
+            team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />
         )}
 
         <footer className={`issues${issuesOpen ? "" : " min"}`}>

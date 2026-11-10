@@ -1,9 +1,11 @@
 /** The team web's "server" (phase 6): every /api/... call the editor makes is answered here, inside the
  *  browser, from IndexedDB (team/store.ts) and the server's own Python checks (team/py.ts).
  *  Running, machines and AI jobs do not exist here: those calls get a polite "not here". */
-import type { LibAgent } from "../api";
-import { sha256Hex } from "../share/bundle";
-import type { Flow, PanelRef } from "../types";
+import type { LibAgent, LiveOp, LiveReply } from "../api";
+import { executorRefs, sha256Hex, stateRefs } from "../share/bundle";
+import { shareState } from "../share/state";
+import { flowBlob, loadMember, memberCall, runBlob, uploadMissing, type MemberCallError } from "./member";
+import type { Executor, Flow, PanelRef } from "../types";
 import { TEAM_PLACE } from "./mode";
 import { python } from "./py";
 import * as store from "./store";
@@ -89,6 +91,17 @@ async function withMain(py: Awaited<ReturnType<typeof python>>) {
   py.set_main(sha);
 }
 
+// ---------------------------------------------------------------- runs looked at in this web (phase 7 item 5)
+
+/** the runs looked at here, newest last: where a result file not in this browser is asked for */
+const recentRuns: string[] = [];
+function seenRun(id: string) {
+  const i = recentRuns.indexOf(id);
+  if (i >= 0) recentRuns.splice(i, 1);
+  recentRuns.push(id);
+  if (recentRuns.length > 10) recentRuns.shift();
+}
+
 // ---------------------------------------------------------------- the routes
 
 async function route(method: string, path: string, body: () => Promise<unknown>, raw: () => Promise<Uint8Array>): Promise<Response> {
@@ -155,8 +168,16 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   }
   if (method === "GET" && a === "blobs" && seg.length === 2) {
     const data = SHA.test(b) ? await store.getBlob(b) : null;
-    if (!data) throw new Fail(404, "ไม่พบไฟล์");
-    return new Response(data.slice().buffer, { headers: { "Content-Type": "application/octet-stream" } });
+    if (data) return new Response(data.slice().buffer, { headers: { "Content-Type": "application/octet-stream" } });
+    // not in this browser: a file a run made on the owner's machine (results, logs of the runs looked at here)
+    const m = loadMember();
+    if (m && SHA.test(b)) {
+      for (const rid of [...recentRuns].reverse()) {
+        const r = await runBlob(m, rid, b);
+        if (r) return new Response(await r.arrayBuffer(), { headers: { "Content-Type": "application/octet-stream" } });
+      }
+    }
+    throw new Fail(404, "ไม่พบไฟล์");
   }
 
   // ---- the Agent library
@@ -205,7 +226,8 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   }
   if (is("GET", "projects", null, "load")) {
     const p = await project(b);
-    return json({ flow: p.flow, path: TEAM_PLACE, warnings: [], changed: [], synced: 0, ...stampOf(p) });
+    return json({ flow: p.flow, path: TEAM_PLACE, warnings: [], changed: [], synced: 0, ...stampOf(p),
+      live: !!p.from?.live, live_base: p.live_base ?? p.base?.flow ?? null });
   }
   if (is("GET", "projects", null, "stamp")) return json(stampOf(await project(b)));
   if (method === "PUT" && a === "flows" && seg.length === 2) {
@@ -241,6 +263,66 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     return json({ name: to, path: TEAM_PLACE, ...stampOf(next) });
   }
   if (method === "DELETE" && a === "projects" && seg.length === 2) { await store.deleteProject(b); return json({ removed: b }); }
+
+  // ---- runs, on the owner's machine (phase 7 item 5): passed on with the member key; the owner's Server
+  //      decides who may (approved, "แก้และรันได้", a flow opened to the team, stop only your own run)
+  const mem = loadMember();
+  if (mem) {
+    const pass = async <T,>(m: string, p: string, b?: unknown) => {
+      try { return json(await memberCall<T>(mem, m, p, b)); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+    };
+    const up = async (shas: string[]) => {
+      try { await uploadMissing(mem, shas, store.getBlob); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+    };
+    if (is("POST", "flows", null, "publish")) {
+      // the flow as it is in this browser, with the Agents its boxes hold and every file they name
+      const flow = (await body()) as Flow;
+      const state = shareState(flow, await store.listAgents());
+      await up(stateRefs(state));
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b }, agents: state.agents });
+    }
+    if (is("POST", "runs")) {
+      const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown; range?: unknown };
+      await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
+      const r = await pass<{ run_id: string }>("POST", "/api/team/runs",
+        { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range });
+      return r;
+    }
+    if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
+      seenRun(b);
+      const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
+      return pass("GET", `/api/team/runs/${encodeURIComponent(b)}${c ? `/${c}${query}` : ""}`);
+    }
+    if (method === "POST" && a === "runs" && seg.length === 3) return pass("POST", `/api/team/runs/${encodeURIComponent(b)}/${c}`, (await body()) ?? {});
+
+    // ---- editing together (phase 7 item 6): the files changes hold go up first; the files the others'
+    //      changes hold come down before the editor needs them
+    if (is("POST", "live", null, "sync")) {
+      const q = (await body()) as { ops?: LiveOp[] };
+      await up([...new Set((q.ops ?? []).flatMap((o) => executorRefs(o.set?.executor as Executor | undefined)))]);
+      let r: LiveReply;
+      try { r = await memberCall<LiveReply>(mem, "POST", `/api/team/live/${encodeURIComponent(b)}/sync`, q); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+      const refs = [...(r.ops ?? []).flatMap((o) => executorRefs(o.set?.executor as Executor | undefined)),
+        ...(r.doc?.nodes ?? []).flatMap((n) => executorRefs(n.executor)),
+        ...r.fix.flatMap((f) => executorRefs((f.v as { executor?: Executor } | null)?.executor))];
+      for (const sha of new Set(refs)) {
+        if (await store.hasBlob(sha)) continue;
+        const data = await flowBlob(mem, b, sha);
+        if (data) await store.putBlob(sha, data);
+      }
+      return json(r);
+    }
+    if (is("POST", "live", null, "base")) {
+      const p = await store.getProject(b);
+      if (p) await store.putProject({ ...p, live_base: (await body()) as Flow });
+      return json({ ok: true });
+    }
+    if (is("POST", "live", null, "flush")) return json({ stamp: null, error: null });
+    if (is("GET", "projects", null, "edits")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/edits`); // read only: going back is the owner's
+  }
 
   // ---- asked for every few seconds by the full editor: nothing of that here
   if (is("GET", "workers")) return json({ workers: [], local: { running: false, slots: 0, pid: null, name: "เว็บทีม" } });

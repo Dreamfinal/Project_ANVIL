@@ -1,6 +1,7 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
+import PresenceMark from "./PresenceMark";
 import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey } from "./model";
 import type { GateData, GateNode as GateNodeType } from "./types";
 
@@ -62,6 +63,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
       onDoubleClick={target && ctx.openFactory ? (e) => { e.stopPropagation(); ctx.openFactory!(target); } : undefined}>
       {waiting > 0 && <span className="inbox-badge" title="ของที่โรงงานอื่นส่งมาตอนโรงงานนี้ไม่ได้รัน · ตอนกดรันเลือกได้ว่าจะเอาไหม">📥 {waiting.toLocaleString()} ชิ้นรออยู่</span>}
       {light && <span className={`lamp ${light}`} title={live?.detail || (light === "green" ? "ทำงาน / เงื่อนไขครบ" : "รอ / เงื่อนไขยังไม่ครบ")} />}
+      <PresenceMark id={id} />
       <div className="gate-head" style={{ height: GATE_HEAD }}>
         <span className="gate-sym"><GateSymbol kind={kind} /></span>
         <div className="gate-text">

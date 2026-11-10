@@ -11,7 +11,10 @@ export type TeamProject = {
   /** the owner's version this was opened from (null = started here) */
   base: Bundle["base"];
   /** the file it was opened from */
-  from: { by: string; side: "boss" | "team"; made_at: string } | null;
+  /** edited together (phase 7 item 6): the flow as the owner's Server last had it */
+  live_base?: Flow | null;
+  /** live = opened straight from the owner's machine (phase 7 item 3), not from a file */
+  from: { by: string; side: "boss" | "team"; made_at: string; live?: boolean } | null;
   created_at: string;
   saved_at: string;
   /** when it was last sent to the owner, and the flow as it was then */

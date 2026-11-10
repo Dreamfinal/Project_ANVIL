@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import type { LibAgent } from "../api";
+import { useEffect, useMemo, useState } from "react";
+import { projectsApi, type LibAgent } from "../api";
 import { setTeamUrl, teamUrl } from "../team/mode";
 import type { Flow } from "../types";
 import { bundleName, download, makeBundle, type Bundle } from "./bundle";
@@ -27,6 +27,24 @@ export default function ShareDialog({ project, flow, lib, dirty, persist, onClos
     }
     return Math.round(n * 1.34);
   }, [flow]);
+
+  // phase 7 item 3: approved members open it from the team web, no file needed
+  const [team, setTeam] = useState<boolean | null>(null);
+  const [teamBusy, setTeamBusy] = useState(false);
+  useEffect(() => {
+    projectsApi.list().then((l) => { const p = l.projects.find((x) => x.name === project); setTeam(p && !p.missing ? !!p.team : null); })
+      .catch(() => setTeam(null));
+  }, [project]);
+  const switchTeam = async (open: boolean) => {
+    setTeamBusy(true);
+    try {
+      if (open && dirty) await persist();
+      const r = await projectsApi.setTeam(project, open);
+      setTeam(r.team);
+      say(r.team ? `เปิด "${project}" ให้ทีมแล้ว` : `ปิด "${project}" จากทีมแล้ว`);
+    } catch (e) { setErr((e as Error).message); }
+    setTeamBusy(false);
+  };
 
   const go = async () => {
     setBusy(true); setErr("");
@@ -58,6 +76,14 @@ export default function ShareDialog({ project, flow, lib, dirty, persist, onClos
           <div className="small">ผัง กล่อง ท่อ กรอบ เกต · AGENTS.md · ไฟล์ตัวอย่าง · สคริปต์ Python · แผงควบคุมและชุดค่า · Agent ที่ผังนี้ใช้</div>
           <div className="muted small">ไม่มี: ผลการรัน · รหัสเข้าร่วม · รหัสผู้ดูแล · ข้อมูลเครื่อง</div>
         </div>
+        {team !== null && (
+          <div className="share-card">
+            <label className="opt"><input type="checkbox" checked={team} disabled={teamBusy} onChange={(e) => switchTeam(e.target.checked)} />
+              {" "}<b>เปิดผังนี้ให้ทีม</b> <span className="small">ไม่ต้องส่งไฟล์</span></label>
+            <div className="muted small">สมาชิกที่คุณอนุมัติแล้ว (แท็บเครื่อง → สมาชิกทีม) เปิดผังนี้จากเว็บทีมได้เลย ได้ฉบับที่บันทึกล่าสุดเสมอ
+              · ต้องเปิดทางเข้าจากบ้านอื่นไว้ · ผังที่ไม่ได้เปิด ทีมมองไม่เห็น</div>
+          </div>
+        )}
         <div className="share-card">
           <b>ลิงก์เว็บทีม</b>
           <div className="row-btns" style={{ marginTop: 4 }}>

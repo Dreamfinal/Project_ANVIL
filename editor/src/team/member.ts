@@ -1,0 +1,174 @@
+/** The team web asking the owner's Server for access (phase 7 item 2, design section 4) and opening the flows
+ *  the owner opened to the team (item 3). These calls go to the owner's machine itself (through its https way
+ *  in), not to the in-browser server of the design-only web. The address is found in the signed Google Sheet
+ *  (team/discover.ts) and found again when the owner's tunnel opens on a new address. */
+import { useCallback, useEffect, useState } from "react";
+import { FindError, findBoss, health } from "./discover";
+
+const KEY = "anvil.team.member";
+
+/** what this browser keeps after "ขอสิทธิ์รัน": the member key is useless until the owner approves.
+ *  found = the address came from the Sheet (look it up again when it stops answering) */
+export type Membership = { server: string; server_id?: string; found?: boolean; member_id: string; key: string; code: string;
+  ticket: string; name: string; at: string };
+export type MemberState = { member_id: string; name: string; code: string; status: "pending" | "approved" | "rejected" | "suspended";
+  role: "edit" | "view" | null; role_label: string; worker: { name: string; online: boolean } | null };
+export type TeamFlow = { name: string; boxes: number; saved_at: string | null };
+/** a flow opened to the team, as the owner's machine sends it (server teamshare.package) */
+export type TeamPackage = { project: string; saved_at: string | null; flow: import("../types").Flow;
+  agents: import("../share/bundle").ShareAgent[]; blobs: Record<string, string>; missing: string[] };
+
+export const loadMember = (): Membership | null => {
+  try { const v = localStorage.getItem(KEY); return v ? JSON.parse(v) as Membership : null; } catch { return null; }
+};
+export const saveMember = (m: Membership) => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* private window */ } };
+export const clearMember = () => { try { localStorage.removeItem(KEY); } catch { /* ignore */ } };
+
+/** "abc.trycloudflare.com" → https://abc.trycloudflare.com · this machine keeps http */
+export function serverUrl(raw: string): string {
+  let s = raw.trim().replace(/\/+$/, "");
+  if (!s) return "";
+  if (!/^https?:\/\//i.test(s)) s = (/^(localhost|127\.0\.0\.1)(:|$)/.test(s) ? "http://" : "https://") + s;
+  return s;
+}
+
+export class MemberCallError extends Error {
+  constructor(message: string, public status: number, public code: string) { super(message); }
+}
+
+async function call<T>(server: string, method: string, path: string, body?: unknown, key?: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(server + path, {
+      method, cache: "no-store", redirect: "error",
+      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(key ? { "X-Member-Key": key } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new MemberCallError("ต่อเครื่องหัวหน้าไม่ได้ (เครื่องหัวหน้าปิดอยู่ ทางเข้าปิดอยู่ หรือที่อยู่ผิด)", 0, "UNREACHABLE");
+  }
+  const j = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
+  }
+  return j as T;
+}
+
+const asCallError = (e: unknown) => (e instanceof FindError ? new MemberCallError(e.message, 0, e.code) : e);
+
+/** "ขอสิทธิ์รัน": the owner's machine from the Sheet (or the address typed in), checked first, then ask */
+export async function requestAccess(rawServer: string, name: string): Promise<Membership> {
+  let server = serverUrl(rawServer);
+  let server_id: string;
+  const found = !server;
+  try {
+    if (found) ({ origin: server, server_id } = await findBoss());
+    else ({ server_id } = await health(server));
+  } catch (e) { throw asCallError(e); }
+  const r = await call<{ member_id: string; code: string; key: string; ticket: string }>(server, "POST", "/api/members/request", { name });
+  const m: Membership = { server, server_id, found, ...r, name: name.trim(), at: new Date().toISOString() };
+  saveMember(m);
+  return m;
+}
+
+/** a member call; when the owner's machine stopped answering on the address the Sheet gave, look it up again
+ *  (the tunnel opens on a new address each time) and try once more there */
+async function withBoss<T>(m: Membership, go: (server: string) => Promise<T>): Promise<T> {
+  try {
+    return await go(m.server);
+  } catch (e) {
+    if (!(e instanceof MemberCallError) || e.status !== 0 || !m.found) throw e;
+    let f;
+    try { f = await findBoss(m.server_id); } catch (e2) { throw asCallError(e2); }
+    if (f.origin === m.server) throw e;
+    m.server = f.origin;
+    saveMember(m);
+    return go(m.server);
+  }
+}
+
+/** "⬇ โหลดตัวติดตั้งเครื่องรับงาน" (phase 7 item 4): the owner's machine makes a .cmd with a fresh one-time
+ *  ticket for this member (the ticket kept before stops working) and the web saves it as a download */
+export async function downloadInstaller(m: Membership): Promise<string> {
+  const r = await withBoss(m, (s) => call<{ filename: string; text: string; ticket: string }>(s, "POST", "/api/members/installer",
+    { server: s, sheet: !!m.found }, m.key));
+  m.ticket = r.ticket;
+  saveMember(m);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([new TextEncoder().encode(r.text)], { type: "application/octet-stream" }));
+  a.download = r.filename;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return r.filename;
+}
+
+// ---------------------------------------------------------------- runs on the owner's machine (phase 7 item 5)
+
+/** a member call to the owner's machine (the team web's /api/... runs are passed on with this) */
+export const memberCall = <T,>(m: Membership, method: string, path: string, body?: unknown) =>
+  withBoss(m, (s) => call<T>(s, method, path, body, m.key));
+
+/** the owner's machine gets the files it does not have yet (by sha256), from this browser's store */
+export async function uploadMissing(m: Membership, shas: string[], get: (sha: string) => Promise<Uint8Array | null>): Promise<number> {
+  if (!shas.length) return 0;
+  const { missing } = await memberCall<{ missing: string[] }>(m, "POST", "/api/team/blobs/missing", { shas });
+  for (const sha of missing) {
+    const data = await get(sha);
+    if (!data) throw new MemberCallError("ไฟล์แนบบางไฟล์หายจากเบราว์เซอร์นี้ (เปิดผังจากเครื่องหัวหน้าใหม่ หรือแนบไฟล์ใหม่)", 0, "BLOB_LOST");
+    let res: Response;
+    try {
+      res = await fetch(`${m.server}/api/team/blobs/${sha}`, { method: "PUT", redirect: "error",
+        headers: { "Content-Type": "application/octet-stream", "X-Member-Key": m.key }, body: new Blob([data.slice().buffer]) });
+    } catch { throw new MemberCallError("ส่งไฟล์ขึ้นเครื่องหัวหน้าไม่ได้ (เน็ตหลุด?)", 0, "UNREACHABLE"); }
+    if (!res.ok) {
+      const j = await res.json().catch(() => null);
+      throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
+    }
+  }
+  return missing.length;
+}
+
+/** a file a run made, from the owner's machine */
+export async function runBlob(m: Membership, runId: string, sha: string): Promise<Response | null> {
+  try {
+    const r = await fetch(`${m.server}/api/team/runs/${encodeURIComponent(runId)}/blobs/${sha}`, { headers: { "X-Member-Key": m.key }, redirect: "error" });
+    return r.ok ? r : null;
+  } catch { return null; }
+}
+
+/** a file a flow opened to the team holds (someone attached it while editing together) */
+export async function flowBlob(m: Membership, flow: string, sha: string): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(`${m.server}/api/team/flows/${encodeURIComponent(flow)}/blobs/${sha}`, { headers: { "X-Member-Key": m.key }, redirect: "error" });
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch { return null; }
+}
+
+/** the member's standing as the editor needs it (▶ รัน shows for "แก้และรันได้"): asked every 30 s */
+export type TeamLink = { status: MemberState["status"]; role: MemberState["role"]; name: string; worker: MemberState["worker"] } | null;
+export function useTeamLink(on: boolean): [TeamLink, () => void] {
+  const [link, setLink] = useState<TeamLink>(null);
+  const [nudge, setNudge] = useState(0);
+  useEffect(() => {
+    if (!on) { setLink(null); return; }
+    let alive = true;
+    const ask = async () => {
+      const m = loadMember();
+      if (!m) { if (alive) setLink(null); return; }
+      try { const s = await myState(m); if (alive) setLink({ status: s.status, role: s.role, name: s.name, worker: s.worker }); }
+      catch (e) { if (alive && (e as MemberCallError).status === 401) setLink(null); }
+    };
+    ask();
+    const t = window.setInterval(ask, 30000);
+    window.addEventListener("focus", ask);
+    return () => { alive = false; window.clearInterval(t); window.removeEventListener("focus", ask); };
+  }, [on, nudge]);
+  const again = useCallback(() => setNudge((n) => n + 1), []);
+  return [link, again];
+}
+
+export const myState = (m: Membership) => withBoss(m, (s) => call<MemberState>(s, "GET", "/api/members/me", undefined, m.key));
+export const teamFlows = (m: Membership) =>
+  withBoss(m, (s) => call<{ flows: TeamFlow[]; role: string; name: string }>(s, "GET", "/api/team/flows", undefined, m.key));
+export const teamFlow = (m: Membership, name: string) =>
+  withBoss(m, (s) => call<TeamPackage>(s, "GET", `/api/team/flows/${encodeURIComponent(name)}`, undefined, m.key));

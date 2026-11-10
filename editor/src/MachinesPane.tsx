@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Backups, type Gateway, type LiveJobs, type WorkersState, type WorkerInfo } from "./api";
+import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
   onLocal: (action: "start" | "stop") => void;
   onChanged: () => void;
   say: (msg: string) => void;
+  /** phase 7 item 5: open a team member's run (its flow, then its run bar) */
+  onWatchRun?: (flow: string, runId: string) => void;
 };
 
 const TOOL_TAGS = ["codex", "claude"];
@@ -24,7 +26,7 @@ const ago = (iso: string | null) => {
 
 /** The "เครื่อง" tab of the right panel (phase 5): the server, machines waiting for approval, and every machine
  *  with its load and what it works on. */
-export default function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say }: Props) {
+export default function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say, onWatchRun }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [backups, setBackups] = useState<Backups | null>(null);
@@ -60,8 +62,26 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
     catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
     setGwBusy(false);
   };
+  // team members (phase 7 item 2): requests from the team web and the people let in, asked every 5 s
+  const [members, setMembers] = useState<MemberInfo[] | null>(null);
+  const [roles, setRoles] = useState<Record<string, "edit" | "view">>({});
+  const loadMembers = () => api.members().then((r) => setMembers(r.members), () => setMembers(null));
+  useEffect(() => {
+    if (server !== "online") return;
+    loadMembers();
+    const t = window.setInterval(loadMembers, 5000);
+    return () => window.clearInterval(t);
+  }, [server]);
+  const memberAct = async (m: MemberInfo, action: "approve" | "reject" | "suspend" | "remove", msg: string) => {
+    try {
+      await api.manageMember(m.member_id, action, action === "approve" ? roles[m.member_id] ?? m.role ?? "edit" : undefined);
+      say(msg); loadMembers(); onChanged();
+    } catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
+  };
+  const asking = (members ?? []).filter((m) => m.status === "pending");
+  const people = (members ?? []).filter((m) => m.status !== "pending");
   const list = workers?.workers ?? [];
-  const pending = list.filter((w) => !w.approved);
+  const pending = list.filter((w) => !w.approved && !w.member); // a member's machine is approved with the member
   const machines = list.filter((w) => w.approved);
   const online = machines.filter((w) => w.online);
   const localName = workers?.local.name;
@@ -165,6 +185,68 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
         )}
       </div>
 
+      {asking.length > 0 && <>
+        <div className="m-title">ทีมขอสิทธิ์รัน ({asking.length})</div>
+        {asking.map((m) => (
+          <div key={m.member_id} className="pend member-ask">
+            <b>{m.name}</b> ขอสิทธิ์จากเว็บทีม <span className="muted small">· {ago(m.created_at)}</span>
+            <div className="pair-code" title="รหัสจับคู่">{m.code}</div>
+            <div className="small">ทักถาม {m.name} ก่อนว่าเห็นรหัส <b>{m.code}</b> บนเว็บทีมตรงกันไหม ถ้าไม่ตรงหรือไม่รู้จัก กด "ไม่รับ"</div>
+            <div className="small muted">{m.worker
+              ? <>เครื่องรับงาน: {m.worker.name} · {m.worker.tools.length ? m.worker.tools.map((t) => (t === "codex" ? "Codex" : "Claude")).join(", ") : "ไม่มี Codex / Claude"}{m.worker.online ? "" : " · ออฟไลน์"}</>
+              : "ยังไม่ได้เปิดเครื่องรับงาน (อนุมัติก่อนได้ เครื่องต่อมาทีหลังก็เข้าได้เลย)"}</div>
+            <div className="row-btns">
+              <select value={roles[m.member_id] ?? "edit"} onChange={(e) => setRoles((r) => ({ ...r, [m.member_id]: e.target.value as "edit" | "view" }))}
+                title="สิทธิ์ของคนนี้">
+                <option value="edit">แก้และรันได้</option>
+                <option value="view">ดูอย่างเดียว</option>
+              </select>
+              <button className="primary" onClick={() => memberAct(m, "approve", `อนุมัติ ${m.name} แล้ว`)}>อนุมัติ</button>
+              <button onClick={() => memberAct(m, "reject", `ไม่รับคำขอของ ${m.name}`)}>ไม่รับ</button>
+            </div>
+          </div>
+        ))}
+      </>}
+
+      {people.length > 0 && <>
+        <div className="m-title">สมาชิกทีม ({people.filter((m) => m.status === "approved").length})</div>
+        {people.map((m) => (
+          <div key={m.member_id} className={`mrow member${m.status === "suspended" ? " paused" : m.online ? "" : " offline"}`}
+            style={{ ["--c" as string]: m.status === "approved" && m.online ? "#3b82c4" : "#c9c7be" }}>
+            <div className="m-top">
+              <span className="m-name">{m.name}</span><span className="grow" />
+              {m.status === "suspended" ? <span className="small lv-warning">⛔ ระงับสิทธิ์</span>
+                : m.online ? <span className="small lv-ok">● ออนไลน์</span>
+                : <span className="small muted">○ {m.last_seen ? `เข้าล่าสุด ${ago(m.last_seen)}` : "ยังไม่เคยเข้า"}</span>}
+            </div>
+            <div className="m-tags">
+              <span className="badge">{m.role === "view" ? "ดูอย่างเดียว" : "แก้และรันได้"}</span>
+              {m.worker ? <span className="badge tool" title="เครื่องนี้รับเฉพาะงานที่คนนี้สั่ง ใช้โควตา Codex ของเขาเอง">
+                🖥 {m.worker.name}{m.worker.online ? " · ออนไลน์" : ""}</span>
+                : <span className="badge">ยังไม่มีเครื่องรับงาน</span>}
+            </div>
+            {!!m.runs?.length && onWatchRun && (
+              <div className="small m-runs">รันล่าสุด:{" "}
+                {m.runs.map((r, i) => <span key={r.run_id}>{i > 0 && " · "}
+                  <button className="link small" onClick={() => onWatchRun(r.name, r.run_id)} title="เปิดผังนี้แล้วดูแถบรันของรอบนี้">
+                    {r.name} {ago(r.created_at)}{r.cancelled ? " (ยกเลิก)" : ""}</button></span>)}
+              </div>
+            )}
+            <div className="m-acts">
+              {m.status === "approved" ? (confirm === m.member_id
+                ? <button className="link danger-link" onClick={() => { setConfirm(null); memberAct(m, "suspend", `ระงับสิทธิ์ ${m.name} แล้ว เว็บและเครื่องของเขาใช้ไม่ได้ทันที`); }}>แน่ใจ? กดอีกครั้งเพื่อระงับ</button>
+                : <button className="link danger-link" onClick={() => askTwice(m.member_id)}>ระงับสิทธิ์</button>)
+                : <>
+                  <button className="link" onClick={() => memberAct(m, "approve", `คืนสิทธิ์ ${m.name} แล้ว`)}>คืนสิทธิ์</button>
+                  {confirm === m.member_id
+                    ? <button className="link danger-link" onClick={() => { setConfirm(null); memberAct(m, "remove", `ลบ ${m.name} ออกจากรายชื่อแล้ว`); }}>แน่ใจ? กดอีกครั้งเพื่อลบ</button>
+                    : <button className="link danger-link" onClick={() => askTwice(m.member_id)}>ลบออกจากรายชื่อ</button>}
+                </>}
+            </div>
+          </div>
+        ))}
+      </>}
+
       {pending.length > 0 && <>
         <div className="m-title">รออนุมัติ ({pending.length})</div>
         {pending.map((w) => (
@@ -196,7 +278,8 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
           <div key={w.worker_id} className={`mrow${w.online ? "" : " offline"}${w.paused ? " paused" : ""}${lacks(w) ? " cant" : ""}`}
             style={{ ["--c" as string]: w.online ? c : "#c9c7be" }}>
             <div className="m-top">
-              <span className="m-name" title={w.name}>{isLocal ? "เครื่องนี้ (Server)" : w.name}</span><span className="grow" />
+              <span className="m-name" title={w.member ? `เครื่องของ ${w.member.name}: รับเฉพาะงานที่ ${w.member.name} สั่ง` : w.name}>
+                {isLocal ? "เครื่องนี้ (Server)" : w.name}</span><span className="grow" />
               {!w.online ? <span className="small muted">○ ออฟไลน์ {ago(w.last_seen)}</span>
                 : w.paused ? <span className="small lv-warning">❚❚ พักไว้</span> : <span className="small lv-ok">● ออนไลน์</span>}
             </div>

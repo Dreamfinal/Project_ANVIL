@@ -1567,6 +1567,199 @@ class RuntimeTests(unittest.TestCase):
         fa["nodes"][1]["gate"]["factory"] = "x4-รับ"
         self.assertIn("SEND_TO_SELF", codes(fa))
 
+    # ---- phase 7 item 2: team members
+    def test_m1_a_member_asks_the_owner_checks_the_code_approves_and_suspends(self):
+        far = {"X-Forwarded-For": "203.0.113.9"}  # as if through the tunnel, from another house
+        web = Client(self.url)
+        r = web.json("POST", "/api/members/request", {"name": "  สมชาย  "}, headers=far)
+        self.assertRegex(r["code"], r"^\d{4}$", "a pairing code of 4 digits")
+        key, ticket = r["key"], r["ticket"]
+        me = lambda: web.json("GET", "/api/members/me", headers={**far, "X-Member-Key": key})  # noqa: E731
+        self.assertEqual((me()["status"], me()["name"]), ("pending", "สมชาย"))
+        # a member key is never the owner: owner calls from outside are refused with it
+        for method, path in (("GET", "/api/members"), ("GET", "/api/workers"), ("GET", "/api/join-token"),
+                             ("POST", f"/api/members/{r['member_id']}/approve")):
+            with self.assertRaises(ApiError) as e:
+                web.json(method, path, {} if method == "POST" else None, headers={**far, "X-Member-Key": key})
+            self.assertEqual(e.exception.status, 403, path)
+        listed = self.admin.json("GET", "/api/members")["members"]
+        ask = next(m for m in listed if m["member_id"] == r["member_id"])
+        self.assertEqual((ask["status"], ask["code"], ask["worker"]), ("pending", r["code"], None), "the owner sees the same code")
+
+        # the member's machine joins with the ticket (once), waits with the member
+        tag = "m1"
+        log = open(self.tmp / "m1-worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url, "--ticket", ticket,
+                              "--name", "m1-pc", "--tags", tag, "--slots", "1", "--key-file", str(self.tmp / "m1.json"),
+                              "--workdir", str(self.tmp / "work" / "m1")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        deadline = time.time() + 30
+        while time.time() < deadline and not me()["worker"]:
+            time.sleep(0.3)
+        self.assertEqual(me()["worker"]["name"], "m1-pc (สมชาย)")
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/workers/register", {"name": "again"}, headers={**far, "X-Member-Ticket": ticket})
+        self.assertEqual(e.exception.status, 403, "a ticket works once")
+        wk = next(x for x in self.admin.json("GET", "/api/workers")["workers"] if x["name"] == "m1-pc (สมชาย)")
+        self.assertFalse(wk["approved"])
+        self.assertEqual(wk["member"]["name"], "สมชาย")
+
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "view"})
+        self.assertEqual((me()["status"], me()["role"]), ("approved", "view"))
+        wk = next(x for x in self.admin.json("GET", "/api/workers")["workers"] if x["worker_id"] == wk["worker_id"])
+        self.assertTrue(wk["approved"], "one approval lets the person and the machine in")
+        # the owner's run is never done on the member's machine (their Codex quota is theirs)
+        run = self.start(flow([box("A", requires=[tag])], []), [{"box": "A", "port": "in", "data": {"n": 1}}])
+        deadline = time.time() + 30
+        while time.time() < deadline and not next(x for x in self.admin.json("GET", "/api/workers")["workers"]
+                                                  if x["worker_id"] == wk["worker_id"])["online"]:
+            time.sleep(0.3)
+        time.sleep(12)  # a waiting machine asks every 10 s: by now it has asked for work as an approved one
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["jobs"], {"READY": 1}, "the member's machine left it")
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+
+        # the team web may call the member calls (and only those) from its own address
+        def preflight(path):
+            req = urllib.request.Request(self.url + path, method="OPTIONS", headers={
+                "Origin": "http://localhost:5174", "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "x-member-key"})
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    return resp.headers.get("Access-Control-Allow-Origin")
+            except urllib.error.HTTPError as e:
+                return e.headers.get("Access-Control-Allow-Origin")
+        self.assertEqual(preflight("/api/members/me"), "http://localhost:5174")
+        self.assertIsNone(preflight("/api/members"), "owner calls are not open to the team web")
+        self.assertIsNone(preflight("/api/workers"))
+
+        # suspended: the web key and the machine stop at once
+        self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
+        self.assertEqual(me()["status"], "suspended")
+        w.wait(timeout=30)
+        self.assertIn("ระงับสิทธิ์", (self.tmp / "m1-worker.log").read_text("utf-8", "replace"), "the machine says why it stopped")
+        self.assertNotIn(wk["worker_id"], [x["worker_id"] for x in self.admin.json("GET", "/api/workers")["workers"]])
+        self.admin.json("POST", f"/api/members/{r['member_id']}/remove")
+        with self.assertRaises(ApiError) as e:
+            me()
+        self.assertEqual(e.exception.status, 401)
+
+    def test_m2_strangers_are_refused_and_requests_are_limited(self):
+        web = Client(self.url)
+        far = {"X-Forwarded-For": "203.0.113.10"}
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/members/request", {"name": "   "}, headers=far)
+        self.assertEqual(e.exception.status, 422)
+        r = web.json("POST", "/api/members/request", {"name": "คนแปลกหน้า"}, headers=far)
+        self.admin.json("POST", f"/api/members/{r['member_id']}/reject")
+        self.assertEqual(web.json("GET", "/api/members/me", headers={"X-Member-Key": r["key"]})["status"], "rejected")
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/workers/register", {"name": "x"}, headers={"X-Member-Ticket": r["ticket"]})
+        self.assertEqual(e.exception.status, 403, "a refused request's ticket does not work")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/members/{r['member_id']}/approve")
+        self.assertEqual(e.exception.status, 409, "a refused request is not approved later by mistake")
+        for _ in range(25):
+            try:
+                web.json("POST", "/api/members/request", {"name": "สแปม"}, headers=far)
+            except ApiError as e:
+                self.assertEqual(e.status, 429)
+                break
+        else:
+            self.fail("requests waiting at once are limited")
+        for m in self.admin.json("GET", "/api/members")["members"]:
+            if m["name"] == "สแปม":
+                self.admin.json("POST", f"/api/members/{m['member_id']}/reject")
+
+    # ---- phase 7 item 5: a member runs from the team web, on their own machine
+    def test_m3_a_member_runs_their_flow_on_their_own_machine(self):
+        import hashlib
+        far = {"X-Forwarded-For": "203.0.113.11"}
+        web = Client(self.url)
+        r = web.json("POST", "/api/members/request", {"name": "มิ้นท์"}, headers=far)
+        key = {**far, "X-Member-Key": r["key"]}
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "edit"})
+        tag = "m3"
+        log = open(self.tmp / "m3-worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url, "--ticket", r["ticket"],
+                              "--name", "m3-pc", "--tags", tag, "--slots", "1", "--key-file", str(self.tmp / "m3.json"),
+                              "--workdir", str(self.tmp / "work" / "m3")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        name = "m3-ทีม"
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": name}}, upsert=True)
+        f = {**flow([box("A", requires=[tag])], []), "name": name}
+
+        # only a flow opened to the team, nothing that reaches other factories
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/team/flows/" + urllib.parse.quote("ลับ") + "/publish", {"flow": f, "agents": []}, headers=key)
+        self.assertEqual(e.exception.status, 404)
+        sending = {**f, "nodes": f["nodes"] + [gate("S", "send", ["in"], [], factory="x", inbox="y")]}
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": sending, "agents": []}, headers=key)
+        self.assertEqual((e.exception.status, e.exception.code), (422, "MEMBER_SEND"))
+
+        # the member's files go up first (only what is missing), then the run
+        data = "ข่าวจากน้อง".encode("utf-8")
+        digest = hashlib.sha256(data).hexdigest()
+        self.assertEqual(web.json("POST", "/api/team/blobs/missing", {"shas": [digest, "nope"]}, headers=key)["missing"], [digest])
+        req = urllib.request.Request(f"{self.url}/api/team/blobs/{digest}", data=data, method="PUT",
+                                     headers={**key, "Content-Type": "application/octet-stream"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            self.assertTrue(json.loads(resp.read())["stored"])
+        self.assertEqual(web.json("POST", "/api/team/blobs/missing", {"shas": [digest]}, headers=key)["missing"], [])
+        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f, "agents": []}, headers=key)
+        run = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": [
+            {"box": "A", "port": "in", "items": [{"name": "ข่าว.txt", "sha256": digest, "size": len(data)}], "data": None}]},
+            headers=key)["run_id"]
+        self.assertTrue(all(j.get("member") == r["member_id"] for j in self.db.jobs.find({"run_id": run})), "every job is the member's")
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            st = web.json("GET", f"/api/team/runs/{run}", headers=key)
+            if st["state"] == "finished":
+                break
+            time.sleep(0.3)
+        self.assertEqual(st["state"], "finished", st)
+        self.assertEqual((st["by"]["name"], st["mine"]), ("มิ้นท์", True))
+        self.assertEqual(st["my_worker"]["name"], "m3-pc (มิ้นท์)")
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["by"]["name"], "มิ้นท์", "the owner sees who ran it")
+        res = web.json("GET", f"/api/team/runs/{run}/results", headers=key)
+        self.assertEqual(res[0]["items"][0]["sha256"], digest)
+        with urllib.request.urlopen(urllib.request.Request(f"{self.url}/api/team/runs/{run}/blobs/{digest}", headers=key)) as resp:
+            self.assertEqual(resp.read(), data)
+        with self.assertRaises(urllib.error.HTTPError) as he:
+            urllib.request.urlopen(urllib.request.Request(f"{self.url}/api/team/runs/{run}/blobs/{'0' * 64}", headers=key))
+        self.assertEqual(he.exception.code, 404, "only files of that run")
+        for what in ("logs", "read-checks", "rolls"):
+            web.json("GET", f"/api/team/runs/{run}/{what}", headers=key)
+
+        # the owner's runs: seen, not stopped by a member · runs of flows not opened: not there
+        own = self.start({**f, "name": "t"}, [{"box": "A", "port": "in", "data": {"n": 1}}])
+        with self.assertRaises(ApiError) as e:
+            web.json("GET", f"/api/team/runs/{own}", headers=key)
+        self.assertEqual(e.exception.status, 404, "a run of a flow not opened to the team")
+        v2 = self.admin.json("POST", "/api/flows/" + urllib.parse.quote(name) + "/publish", f)
+        boss = self.admin.json("POST", "/api/runs", {"version_id": v2["version_id"], "inputs": [{"box": "A", "port": "in", "data": {"n": 2}}]})["run_id"]
+        st = web.json("GET", f"/api/team/runs/{boss}", headers=key)
+        self.assertFalse(st["mine"])
+        self.assertNotIn("by", st)
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", f"/api/team/runs/{boss}/cancel", {}, headers=key)
+        self.assertEqual(e.exception.status, 403)
+        self.admin.json("POST", f"/api/runs/{boss}/cancel")
+        self.admin.json("POST", f"/api/runs/{own}/cancel")
+        # the member stops their own run
+        run2 = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": [{"box": "A", "port": "in", "data": {"n": 3}}]},
+                        headers=key)["run_id"]
+        web.json("POST", f"/api/team/runs/{run2}/cancel", {}, headers=key)
+        # view only: may look, may not run
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "view"})
+        web.json("GET", f"/api/team/runs/{run}", headers=key)
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": []}, headers=key)
+        self.assertEqual(e.exception.status, 403)
+        self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
+
 
 # ---- phase 5 group 1: tests that start and stop their own Server ------------------------------
 class OwnServer:

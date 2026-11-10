@@ -40,12 +40,14 @@ function whatChanged(a: Snap, b: Snap): string {
   return words.join(" · ") || "แก้ผัง";
 }
 
-export function useUndo({ nodes, edges, setNodes, setEdges, resetKey, say }: {
+export function useUndo({ nodes, edges, setNodes, setEdges, resetKey, say, shared }: {
   nodes: AnvilNode[]; edges: AnvilEdge[];
   setNodes: (ns: AnvilNode[]) => void; setEdges: (es: AnvilEdge[]) => void;
   /** changes when another flow is opened: the history starts again */
   resetKey: unknown;
   say: (m: string) => void;
+  /** a flow edited together (phase 7 item 6): Ctrl+Z undoes only this person's changes (live.ts does it) */
+  shared?: React.MutableRefObject<{ undo: () => void; redo: () => void } | null>;
 }) {
   const h = useRef<{ past: Snap[]; future: Snap[]; last: Snap | null; applying: boolean }>({ past: [], future: [], last: null, applying: false });
   const [, bump] = useState(0);
@@ -85,8 +87,8 @@ export function useUndo({ nodes, edges, setNodes, setEdges, resetKey, say }: {
     setEdges(to.edges);
     bump((x) => x + 1);
   }, [setNodes, setEdges, say]);
-  const undo = useCallback(() => go(true), [go]);
-  const redo = useCallback(() => go(false), [go]);
+  const undo = useCallback(() => { if (shared?.current) shared.current.undo(); else go(true); }, [go, shared]);
+  const redo = useCallback(() => { if (shared?.current) shared.current.redo(); else go(false); }, [go, shared]);
 
   // the keys: only on the board, never while typing in a field (there Ctrl+Z undoes letters, as usual)
   useEffect(() => {

@@ -1139,7 +1139,7 @@ def find_server(spec: str, expected_id: str | None) -> tuple[str, str]:
 
 
 def load_or_register(server: str, server_id: str, name: str, tags: list[str], slots: int, join_token: str | None,
-                     key_file: Path) -> tuple[str, str]:
+                     key_file: Path, ticket: str | None = None) -> tuple[str, str]:
     if key_file.exists():
         k = json.loads(key_file.read_text(encoding="utf-8"))
         # a key belongs to one Server: by its id (the address changes with every tunnel), or by address for
@@ -1149,6 +1149,13 @@ def load_or_register(server: str, server_id: str, name: str, tags: list[str], sl
             if (os.name == "nt" and "key" in k) or not k.get("server_id"):
                 save_key(key_file, {**k, "key": key, "server_id": server_id})  # protect / pin an older key file
             return k["worker_id"], key
+    if ticket:  # a team member's machine (phase 7 item 2): the ticket from "ขอสิทธิ์รัน" on the team web
+        r = Client(server).json("POST", "/api/workers/register", {"name": name, "tags": tags, "slots": slots},
+                                headers={"X-Member-Ticket": ticket})
+        save_key(key_file, {"server": server, "server_id": server_id, **r})
+        print(f"  เครื่องของ {r.get('member')} · รหัสจับคู่ {r.get('code')} (ต้องตรงกับหน้าเว็บทีม)"
+              + ("" if r.get("approved") else " · รอหัวหน้าอนุมัติ"), flush=True)
+        return r["worker_id"], r["key"]
     if not join_token:
         raise SystemExit("เครื่องนี้ยังไม่ได้ลงทะเบียน ใส่ --join-token (ดูรหัสเข้าร่วมในแท็บ \"เครื่อง\" บนหน้าจอของเครื่อง Server)")
     r = Client(server).json("POST", "/api/workers/register", {"name": name, "tags": tags, "slots": slots},
@@ -1171,6 +1178,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--tags", default="", help="comma list, e.g. codex,gpu")
     ap.add_argument("--slots", type=int, default=1, help="jobs at the same time")
     ap.add_argument("--join-token", default=os.environ.get("ANVIL_JOIN_TOKEN"))
+    ap.add_argument("--ticket", default=os.environ.get("ANVIL_MEMBER_TICKET"),
+                    help="a team member's worker ticket (from ขอสิทธิ์รัน on the team web), instead of --join-token")
     ap.add_argument("--key-file", default=None)
     ap.add_argument("--workdir", default=None)
     ap.add_argument("--idle-exit", type=float, default=0, help="exit after N seconds without work (tests)")
@@ -1202,7 +1211,7 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"  หา Server ไม่เจอ: {e.message} · ลองใหม่ทุก 30 วินาที", flush=True)
                 said = e.message
             time.sleep(30)
-    wid, key = load_or_register(server, sid, a.name, tags, a.slots, a.join_token, key_file)
+    wid, key = load_or_register(server, sid, a.name, tags, a.slots, a.join_token, key_file, a.ticket)
     c = Client(server, key)
     # absolute: tools are started inside the job folder and get these paths again (codex -C / -o)
     workdir = (Path(a.workdir) if a.workdir else Path(tempfile.gettempdir()) / "anvil-work" / wid).resolve()
@@ -1271,12 +1280,13 @@ def main(argv: list[str] | None = None) -> None:
         except ApiError as e:
             if e.code == "WORKER_PENDING":
                 if backoff < 10:
-                    log("  รอเจ้าของ Server กดอนุมัติเครื่องนี้ (แท็บ \"เครื่อง\" ในหน้าผัง) แล้วจะเริ่มรับงานเอง")
+                    log("  รอหัวหน้าอนุมัติคำขอของคุณ แล้วจะเริ่มรับงานเอง" if a.ticket else
+                        "  รอเจ้าของ Server กดอนุมัติเครื่องนี้ (แท็บ \"เครื่อง\" ในหน้าผัง) แล้วจะเริ่มรับงานเอง")
                 time.sleep(10)
                 backoff = 10
                 continue
             if e.code == "WORKER_REVOKED":
-                log("  เจ้าของ Server ถอนสิทธิ์เครื่องนี้แล้ว หยุดทำงาน")
+                log("  หัวหน้าระงับสิทธิ์ของคุณแล้ว หยุดทำงาน" if a.ticket else "  เจ้าของ Server ถอนสิทธิ์เครื่องนี้แล้ว หยุดทำงาน")
                 break
             log(f"  ต่อ Server ไม่ได้: {e}")
             if not isinstance(e.body, dict):  # not ANVIL answering (e.g. Cloudflare's page for a closed tunnel)
