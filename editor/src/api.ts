@@ -127,7 +127,9 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
   out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string;
   /** in a 📥 กล่องเก็บของ by "ดูด" / "ก๊อปปี้" (phase 7 item 53), not by a run */
-  copy?: boolean };
+  copy?: boolean;
+  /** a copy: the story it was copied from (the copy has a story id of its own) */
+  copy_of?: string };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */

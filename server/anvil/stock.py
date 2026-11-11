@@ -207,7 +207,8 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     "to": sorted({labels.get(b, b) for d, _ in pending for b in _ends(compiled, into, d)}),
                     "input_items": got(j), "at": p["created_at"].isoformat() if p.get("created_at") else None,
                     **({"by": who(p.get("run_id") or p.get("from_run"))} if who(p.get("run_id") or p.get("from_run")) else {}),
-                    **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {})})
+                    **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {}),
+                    **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {})})
     for j in held:
         ins = got(j)
         out.append({"id": j["_id"], "kind": "held", "run_id": j["run_id"], "trace": j["trace"], "items": ins, "data": None,
@@ -365,6 +366,12 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
                                        {"$set": {"status": "CANCELLED", "moved_to": run_id, "updated_at": q.now()}}, session=s)
         if not j or j["box"] not in compiled["boxes"]:
             continue
+        if not j.get("inputs"):
+            # a first box with no input ports (owner 12 Nov 2026: "▶ ทำ" on 1.1 กำหนดรอบข่าว started "งานเสร็จ 0/0"):
+            # nothing to carry over, the job starts again as it was
+            q._new_job(f, s, run, compiled["boxes"][j["box"]], j["box"], {}, j["trace"])
+            n += 1
+            continue
         join = compiled["boxes"][j["box"]].get("trigger", "each") == "join"
         ins = {p["_id"]: p for p in f.packets.find({"_id": {"$in": [i for ids in j["inputs"].values() for i in ids]}}, session=s)}
         for port, ids in j["inputs"].items():
@@ -505,8 +512,13 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
                 continue  # its other pipe's copy: gone from here too, but in the store once
             put.add(same(p))
             # run_id None: not a result of the run that made it (that run's results stay as they were)
+            # a copy is a story of its own from now on (owner 12 Nov 2026: "ไอดีมันเหมือนกันเป๊ะเลย มันจะมีปัญหาในอนาคตไหม"):
+            # two pieces with one story id in a run are taken as one (a box waiting for all its inputs, AND, XOR "first
+            # wins"); it remembers the story it was copied from. A pulled piece keeps its id: the original is gone.
             f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id") or p.get("from_run"),
-                                  "trace": p["trace"], "origin": p.get("origin"), "items": p.get("items") or [],
+                                  "trace": p["trace"] if move else q.new_id("tr"),
+                                  **({} if move else {"copied_trace": p["trace"]}),
+                                  "origin": p.get("origin"), "items": p.get("items") or [],
                                   "data": p.get("data"), "hops": p.get("hops") or {}, "sink": True,
                                   "sink_port": f"{gate}:out", "kept": True, ("moved_from" if move else "copied_from"): p["_id"],
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)

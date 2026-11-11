@@ -24,6 +24,9 @@ type Props = {
   onClose: () => void;
   /** phase 7 item 5: run from the team web, on the member's own machine only */
   team?: { worker: { name: string; online: boolean } | null };
+  /** "▶ ทำ" on a box (owner 12 Nov 2026: "ถ้ารันจากตรงนี้ มันจะใช้ astra สูงสุดเลย แทนที่จะเลือกโมเดลได้"): open set to
+   *  that box alone, working on what waits for it, so the AI can be picked like any run */
+  startBox?: string;
 };
 
 export const DEFAULT_RUN: SavedRun = { perSet: 1, conc: 1, rounds: 1, forever: false, stOut: false, nOut: 25, stTok: false, nTok: 600000,
@@ -79,12 +82,12 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready, 0);
 
 export default function RunDialog({ flowName, entries, entryPorts, nodes, workers, colors, busy, presets, stock, onSavePreset, onDeletePreset,
-  onStart, onStartLocalWorker, onClose, team }: Props) {
+  onStart, onStartLocalWorker, onClose, team, startBox }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
-  const [s, setS] = useState<SavedRun>(DEFAULT_RUN);
+  const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox } : DEFAULT_RUN));
   const [presetId, setPresetId] = useState("");
-  const [scope, setScopeState] = useState<Scope>("fac");
+  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : "fac");
   const [naming, setNaming] = useState<string | null>(null);
   // a team member's machine only takes runs that member starts (phase 7 item 2): not offered here
   const machines = (workers?.workers ?? []).filter((w) => w.approved && !w.member);
@@ -92,7 +95,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const [vals, setVals] = useState<Record<string, PortInput>>({});
   const [error, setError] = useState<string | null>(null);
   // where the pieces come from: box/range = what waits in front of the first box and/or new ones; else both ticks
-  const [src, setSrc] = useState<"stock" | "new" | "both" | null>(null);
+  const [src, setSrc] = useState<"stock" | "new" | "both" | null>(startBox ? "stock" : null);
   // a flow that starts only at an inbox (no start box to put new pieces in): what waits there is the work
   const [useNew, setUseNew] = useState(entries.length > 0);
   const [useStock, setUseStock] = useState(entries.length === 0);

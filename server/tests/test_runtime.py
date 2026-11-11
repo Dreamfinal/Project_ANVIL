@@ -1895,6 +1895,14 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((s["A"]["here"], s["st"]["here"], s["B"]["ready"]), (3, 1, 3), "a copy: still at A, still for B")
         kept = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
         self.assertEqual([(p["kind"], p["data"], p.get("copy")) for p in kept], [("kept", at_a[0]["data"], True)])
+        # a copy is a story of its own (owner 12 Nov 2026: "ไอดีมันเหมือนกันเป๊ะเลย มันจะมีปัญหาในอนาคตไหม"), and says where from
+        self.assertNotEqual(kept[0]["trace"], at_a[0]["trace"])
+        self.assertEqual(kept[0]["copy_of"], at_a[0]["trace"])
+        # copied twice: two stories, so a gate after the store never takes them for one
+        self.assertEqual(put(store="st", ids=[at_a[0]["id"]], move=False)["copied"], 1)
+        two = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
+        self.assertEqual(len({p["trace"] for p in two}), 2)
+        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": [two[0]["id"]]})
         self.assertEqual(len(self.admin.json("GET", f"/api/runs/{run}/results")), 3, "the copy is not one more result of the run that made it")
 
         # a closed valve on the way: nothing goes
@@ -1939,6 +1947,22 @@ class RuntimeTests(unittest.TestCase):
             self.admin.json("POST", "/api/runs", {"version_id": vid, "release": "st"})
         self.assertEqual(e.exception.code, "VALVE_CLOSED")
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["st"]["here"], 1, "still kept")
+
+    def test_p13b_stopped_work_of_a_first_box_with_no_input_is_done_by_its_play(self):
+        """Owner 12 Nov 2026 (a stopped run left one piece at 1.1 กำหนดรอบข่าว, a first box with no input; "▶ ทำ" on it
+        started a run with "งานเสร็จ 0/0"): the stopped job of a box with no input ports is worked on again, not dropped."""
+        t, name = "p13b", "กล่องแรก-p13b"
+        f = flow([box("S", ins=(), requires=[t])], [])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        old = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "S", "port": "", "data": None}],
+                                                     "series": {"conc": 1, "rounds": 1}})["run_id"]
+        self.admin.json("POST", f"/api/runs/{old}/stop", {"how": "finish"})
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["S"]["ready"], 1)
+        self.workers(1, [t])
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "S"})
+        self.assertEqual(r["inputs"], 1)
+        st = self.wait(r["run_id"], timeout=60)
+        self.assertEqual(st["jobs"], {"DONE": 1}, "the stopped piece is done, not lost")
 
     def test_p13_a_first_box_with_no_input_just_starts(self):
         """Owner 10 Nov 2026: "กล่องแรก สถานีแรก มันเป็นจุดเริ่มต้น มันไม่ต้องมี input ก็ได้นิ": a box with no input port

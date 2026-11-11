@@ -104,7 +104,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             ? <span>รอให้กล่องนี้ทำ <b>{(stock?.ready ?? 0).toLocaleString()}</b> ชิ้น</span>
             : <span>เสร็จแล้ว/ผล <b>{(stock?.here ?? 0).toLocaleString()}</b> · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>}
           <span className="grow" />
-          {onRun && <button className="primary" onClick={onRun} title="กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
+          {onRun && <button className="primary" onClick={onRun} title="เปิดหน้าต่างรัน (เลือก AI ได้) ให้กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
             ▶ ทำของที่รออยู่ {(stock?.ready ?? 0).toLocaleString()} ชิ้น</button>}
           {onRelease && <button className="primary" onClick={onRelease} title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อจนสุดผัง">
             ▶ ปล่อยออก {(stock?.release ?? 0).toLocaleString()} ชิ้น</button>}
@@ -151,7 +151,9 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                 <span className="muted small">เรื่อง {p.trace.slice(-6)} · {when(p.at)}{p.by ? ` · 👤 ${p.by}` : ""}</span>
-                {p.copy && <span className="muted small" title="เข้ามาด้วยปุ่มดูด/ก๊อปปี้ ไม่ได้มาจากการรัน">· ดูด/ก๊อปมา</span>}
+                {p.copy && (p.copy_of
+                  ? <span className="muted small" title="สำเนา ได้เลขเรื่องใหม่ของตัวเอง ระบบจะไม่นับเป็นเรื่องเดียวกับต้นฉบับ">· ก๊อปจาก เรื่อง {p.copy_of.slice(-6)}</span>
+                  : <span className="muted small" title="เข้ามาด้วยปุ่มดูด ไม่ได้มาจากการรัน">· ดูดมา</span>)}
                 <span className="grow" />
                 {p.kind === "on" && onToStore && dest && <>
                   <button className="link small" disabled={!canPut} title={putTitle(true)} onClick={() => put([p.id], true, 1)}>📥 ดูด</button>

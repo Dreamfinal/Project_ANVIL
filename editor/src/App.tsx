@@ -170,6 +170,8 @@ function Editor() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [diff, setDiff] = useState<{ box: string; mine: string; theirs: string }[] | "other" | null>(null);
   const [runOpen, setRunOpen] = useState(false);
+  /** the run dialog opened by "▶ ทำ" on a box: set to that box alone (null: the usual ▶ รัน) */
+  const [runFor, setRunFor] = useState<string | null>(null);
   const [runBusy, setRunBusy] = useState(false);
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
@@ -590,7 +592,7 @@ function Editor() {
     if (runActive) { say("รอบที่ดูอยู่ยังรันอยู่ กดหยุดหรือรอให้จบก่อน (หรือกดปิดแถบรอบรันเพื่อเลิกดู)"); return false; }
     return true;
   };
-  const openRun = () => { if (canRun()) { if (TEAM) refreshTeamLink(); setRunOpen(true); } };
+  const openRun = (box?: string) => { if (canRun()) { if (TEAM) refreshTeamLink(); setRunFor(box ?? null); setRunOpen(true); } };
 
   /** team web: the member's receiving machine is installed but off → open it (anvil-worker://), and look again soon */
   const wakeIfOff = () => {
@@ -872,29 +874,8 @@ function Editor() {
   const canRunBox = TEAM ? teamCanRun : true;
   /** the run being watched is one this person may stop (the owner: any · a team member: their own) */
   const ownRun = !!run && run.name === name && (TEAM ? !!teamCanRun && run.mine !== false : true);
-  /** "▶" on a box: that box alone works on what waits for it; what it makes stays at the box */
-  const runBox = async (box: string) => {
-    if (!canRun()) return;
-    const label = nodes.find((n) => n.id === box)?.data.label ?? box;
-    setRunBusy(true);
-    const waking = wakeIfOff();
-    try {
-      await persist();
-      const v = await api.publish(name, flow);
-      const r = await api.runBox(v.version_id, box);
-      seenDone.current = new Set();
-      writeRunId(r.run_id); setRunId(r.run_id);
-      setIssuesOpen(false);
-      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
-        : await workerForRun();
-      say(`▶ ${label} ทำของที่รออยู่ ${r.inputs.toLocaleString()} ชิ้น · ผลคาไว้ที่กล่องนี้${note}`);
-      setStockSeq((x) => x + 1);
-    } catch (e) {
-      say(`เริ่มไม่ได้: ${(e as Error).message}`);
-    } finally {
-      setRunBusy(false);
-    }
-  };
+  /** "▶" on a box opens the run dialog set to that box alone, working on what waits for it, so the AI is picked like any
+   *  run (owner 12 Nov 2026: "ถ้ารันจากตรงนี้ มันจะใช้ astra สูงสุดเลย แทนที่จะเลือกโมเดลได้") · see openRun */
 
   /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49): what is kept there goes along its pipe to the end of the flow */
   const releaseStore = async (gate: string) => {
@@ -1489,7 +1470,7 @@ function Editor() {
   return (
     <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
       stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
-      openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runActive && !runBusy ? runBox : undefined,
+      openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runActive && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runActive && !runBusy ? releaseStore : undefined,
       notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe }}>
       <div className="app">
@@ -1583,29 +1564,29 @@ function Editor() {
               <Menu title="รอบที่หยุดไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
                 { title: `หยุดไว้ · ของที่ยังไม่ได้ทำ ${run!.jobs.HELD} ชิ้น` },
                 { label: "▶ รันต่อจนของที่ค้างหมด", onClick: resumeRun },
-                { label: "▶ รันใหม่…", hint: "เปิดหน้าต่างรัน (ของที่หยุดไว้ยังคาที่กล่อง)", onClick: openRun },
+                { label: "▶ รันใหม่…", hint: "เปิดหน้าต่างรัน (ของที่หยุดไว้ยังคาที่กล่อง)", onClick: () => openRun() },
                 "sep",
                 { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: cancelRun },
               ]} />
             </span>
           ) : TEAM ? <>
             {teamCanRun && <span className="split">
-              <button className="run-btn" onClick={openRun}
+              <button className="run-btn" onClick={() => openRun()}
                 title="รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า">▶ รัน</button>
               <Menu right title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
                 { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้ · บนเครื่องของคุณ" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
                 ...presets.map((p) => ({ label: `▶ ${p.name}`, onClick: () => quickRun(p) })),
                 "sep",
-                { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: openRun },
+                { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: () => openRun() },
               ]} />
             </span>}
           </> : <span className="split">
-            <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
+            <button className="run-btn" onClick={() => openRun()} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
               { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
               ...presets.map((p) => ({ label: `▶ ${p.name}`, onClick: () => quickRun(p) })),
               "sep",
-              { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: openRun },
+              { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: () => openRun() },
             ]} />
           </span>}
           <div className="grow" />
@@ -1796,7 +1777,7 @@ function Editor() {
         })()}
         {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}`} waiting={stockWaiting} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
-          onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); runBox(b); } : undefined}
+          onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); } : undefined}
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
           onRelease={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
@@ -1822,7 +1803,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog flowName={name} stock={stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+          <RunDialog key={runFor ?? ""} startBox={runFor ?? undefined} flowName={name} stock={stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />

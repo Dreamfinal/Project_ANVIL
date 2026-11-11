@@ -175,7 +175,7 @@ function StockStrip({ id }: { id: string }) {
       )}
       {st.ready > 0 && (runBox
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); runBox(id); }}
-            title="กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้) · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
+            title="กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้) · เปิดหน้าต่างรันให้เลือก AI ก่อนเริ่ม · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
             ▶ ทำ</button>
         : <span className="stock-wait" title="กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
     </div>
