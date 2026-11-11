@@ -2217,6 +2217,26 @@ def backups() -> dict[str, Any]:
             "backups": backup.list_backups(DATA_DIR)}
 
 
+@app.post("/api/backups/reveal", dependencies=[Depends(require_admin)])
+def backups_reveal(request: Request) -> dict[str, Any]:
+    """Open data/backups in File Explorer with the newest backup picked (on the Server's machine; owner 11 Nov 2026:
+    "ไอปุ่มสำรองเนี่ย พอกดแล้ว มันสำรองที่ไหนอะ น่าจะมีให้กด expoler ได้นะ")."""
+    from . import backup
+    _local_only(request)
+    if os.name != "nt":
+        raise HTTPException(501, "เปิดโฟลเดอร์ได้เฉพาะบน Windows")
+    folder = backup.backup_dir(DATA_DIR)
+    folder.mkdir(parents=True, exist_ok=True)
+    newest = backup.list_backups(DATA_DIR)
+    target = folder / newest[0]["name"] if newest else None
+    if target is not None and target.is_file():
+        import subprocess
+        subprocess.Popen(["explorer", f"/select,{target}"])  # noqa: S603,S607 (a file in this Server's own folder)
+    else:
+        os.startfile(str(folder))  # noqa: S606
+    return {"opened": str(folder), "picked": target.name if target is not None else None}
+
+
 _backup_lock = threading.Lock()
 
 

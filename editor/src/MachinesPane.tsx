@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
-import { teamUrl } from "./team/mode";
+import { TEAM, teamUrl } from "./team/mode";
 
 type Props = {
   workers: WorkersState | null;
@@ -183,9 +183,14 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
           <div><span className="k">สำรองข้อมูล</span>{" "}
             {lastBackup ? <>ล่าสุด {ago(lastBackup.created_at)}</> : <span className="muted">ยังไม่มี</span>}{" "}
             <button className="link small" disabled={backingUp} onClick={backupNow}>{backingUp ? "กำลังสำรอง…" : "สำรองตอนนี้"}</button>
-            <div className="muted small" title={backups.dir}>
+            {/* where the backups are: File Explorer on the Server's machine, the newest one picked (owner 11 Nov 2026) */}
+            {!TEAM && <button className="link small" onClick={() => api.revealBackups().then(
+              (r) => say(r.picked ? `เปิดโฟลเดอร์สำรองแล้ว · เลือกชุดล่าสุด ${r.picked} ไว้ให้` : "เปิดโฟลเดอร์สำรองแล้ว"),
+              (e) => say(`เปิดไม่ได้: ${(e as Error).message}`))}>📂 เปิดโฟลเดอร์</button>}
+            <div className="muted small">
               {backups.every_hours > 0 ? `สำรองเองทุก ${backups.every_hours} ชม. เก็บ ${backups.keep_auto} ชุดล่าสุด · ` : ""}
-              มี {backups.backups.length} ชุดใน data\backups</div>
+              มี {backups.backups.length} ชุด (ไฟล์ .zip) อยู่ที่</div>
+            <div className="small backup-dir"><span className="addr">{backups.dir}</span></div>
           </div>
         )}
       </div>

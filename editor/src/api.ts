@@ -318,6 +318,7 @@ export const api = {
   setGateway: (open: boolean) => call<Gateway>("POST", "/api/gateway", { open }),
   backups: () => call<Backups>("GET", "/api/backups"),
   backupNow: () => call<BackupInfo>("POST", "/api/backups"),
+  revealBackups: () => call<{ opened: string; picked: string | null }>("POST", "/api/backups/reveal"),
   runStatus: (id: string) => call<RunStatus>("GET", `/api/runs/${id}`),
   runResults: (id: string) => call<ResultItem[]>("GET", `/api/runs/${id}/results`),
   /** everything one box made in a run, wherever it went: port, files, the score the next box gave */

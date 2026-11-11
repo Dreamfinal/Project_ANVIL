@@ -1152,3 +1152,6 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .snap-guides line { stroke-width: 1.5; }
 .snap-guides .snap-pipe { stroke: #19a35b; stroke-width: 3; opacity: 0.55; }
 .snap-guides .snap-line { stroke: #e0368a; stroke-dasharray: 4 3; }
+
+/* backups folder path in the Server card: wraps instead of running out of the panel */
+.backup-dir .addr { display: inline-block; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; }
