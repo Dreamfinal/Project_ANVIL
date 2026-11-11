@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Control, ControlOption, ControlType } from "../types";
+import { TEAM } from "../team/mode";
 import { DEFAULT_GROUP, MAIN_GROUP, TYPE_LABEL, TYPES, VALUE_MARK, knownType, newId } from "./model";
 
 const optLines = (opts: ControlOption[] | undefined, weights: boolean) =>
@@ -104,7 +105,7 @@ export default function ControlEditor({ initial, groups, headings, onSave, onClo
         </div>
         <datalist id="ctl-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
         {group.trim() === MAIN_GROUP && (
-          <div className="ps-main-note">⭐ ปุ่มในหมวด <b>Main</b> ใช้ร่วมกันทุก Agent ทุกผัง บันทึกแล้วทุก Agent จะมีปุ่มนี้เหมือนกัน (ค่าที่ตั้งยังแยกกันแต่ละกล่อง)</div>
+          <div className="ps-main-note">⭐ ปุ่มในหมวด <b>Main</b> ใช้ร่วมกันทุก Agent ทุกผัง{TEAM ? " ของหัวหน้าและทั้งทีม" : " (รวมทีมที่ใช้เว็บทีม)"} บันทึกแล้วทุก Agent จะมีปุ่มนี้เหมือนกัน (ค่าที่ตั้งยังแยกกันแต่ละกล่อง)</div>
         )}
 
         <div className="field">

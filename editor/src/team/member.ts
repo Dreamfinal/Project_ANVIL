@@ -149,6 +149,14 @@ export async function flowBlob(m: Membership, flow: string, sha: string): Promis
   } catch { return null; }
 }
 
+/** the owner's Main group file (phase 7 10B: one Main for the whole team) */
+export async function mainBlob(m: Membership): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(`${m.server}/api/team/panel-main/file`, { headers: { "X-Member-Key": m.key }, redirect: "error" });
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch { return null; }
+}
+
 /** the member's standing as the editor needs it (▶ รัน shows for "แก้และรันได้"): asked every 30 s */
 export type TeamLink = { status: MemberState["status"]; role: MemberState["role"]; name: string; worker: MemberState["worker"] } | null;
 export function useTeamLink(on: boolean): [TeamLink, () => void] {

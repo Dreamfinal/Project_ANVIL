@@ -4,7 +4,7 @@
 import type { LibAgent, LiveOp, LiveReply } from "../api";
 import { executorRefs, sha256Hex, stateRefs } from "../share/bundle";
 import { shareState } from "../share/state";
-import { flowBlob, loadMember, memberCall, runBlob, uploadMissing, type MemberCallError } from "./member";
+import { flowBlob, loadMember, mainBlob, memberCall, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
 import type { Executor, Flow, PanelRef } from "../types";
 import { TEAM_PLACE } from "./mode";
 import { python } from "./py";
@@ -77,14 +77,33 @@ const stampOf = (p: store.TeamProject) => ({ stamp: p.saved_at, files: {} as Rec
 // ---------------------------------------------------------------- the Main group of every panel (phase 7 10B)
 
 const MAIN_KEY = "anvil.team.main";
-type MainDoc = { controls: { sha256: string; size: number } | null; count: number; updated_at: string | null };
+type MainDoc = { controls: { sha256: string; size: number } | null; count: number; updated_at: string | null; updated_by?: string | null };
 export function teamMain(): MainDoc {
   try { const v = JSON.parse(localStorage.getItem(MAIN_KEY) || "null"); if (v && typeof v === "object") return v as MainDoc; } catch { /* ignore */ }
   return { controls: null, count: 0, updated_at: null };
 }
 export function setTeamMain(m: MainDoc) { try { localStorage.setItem(MAIN_KEY, JSON.stringify(m)); } catch { /* ignore */ } }
+/** a member linked to the owner uses the owner's Main (owner 11 Nov 2026: one Main for the whole team,
+ *  members with "แก้และรันได้" change it): asked from there, its file kept in this browser for the checks */
+async function ownerMain(mem: Membership): Promise<MainDoc> {
+  let m: MainDoc;
+  try { m = await memberCall<MainDoc>(mem, "GET", "/api/team/panel-main"); }
+  catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+  const sha = m.count ? m.controls?.sha256 ?? "" : "";
+  if (sha && !(await store.hasBlob(sha))) {
+    const data = await mainBlob(mem);
+    if (!data || (await sha256Hex(data)) !== sha) throw new Fail(502, "โหลดหมวด Main จากเครื่องหัวหน้าไม่ได้");
+    await store.putBlob(sha, data);
+  }
+  setTeamMain(m);
+  mainAsked = Date.now();
+  return m;
+}
+let mainAsked = 0;
 /** hand the Main group's file to Python before a check or a build */
 async function withMain(py: Awaited<ReturnType<typeof python>>) {
+  const mem = loadMember();
+  if (mem && Date.now() - mainAsked > 60_000) await ownerMain(mem).catch(() => { mainAsked = Date.now(); }); // the owner may have changed it
   const m = teamMain();
   const sha = m.count ? m.controls?.sha256 ?? "" : "";
   if (sha) await giveBlobs([sha]);
@@ -130,12 +149,23 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     await withMain(py);
     return json(pyOut(py.build_json(JSON.stringify(q))));
   }
-  if (is("GET", "panel-main")) return json(teamMain());
+  if (is("GET", "panel-main")) { const mem = loadMember(); return json(mem ? await ownerMain(mem).catch(() => teamMain()) : teamMain()); }
   if (is("PUT", "panel-main")) {
     const q = (await body()) as { controls?: { sha256?: string; size?: number } };
     const sha = String(q.controls?.sha256 ?? "");
     const data = /^[0-9a-f]{64}$/.test(sha) ? await store.getBlob(sha) : null;
     if (!data) throw new Fail(422, "ต้องระบุไฟล์รายการปุ่ม (controls.sha256)");
+    const mem = loadMember();
+    if (mem) { // the owner's Main: every Agent of the team changes with it (the owner's Server checks "แก้และรันได้")
+      let m: MainDoc;
+      try {
+        await uploadMissing(mem, [sha], store.getBlob);
+        m = await memberCall<MainDoc>(mem, "PUT", "/api/team/panel-main", { controls: { sha256: sha, size: data.length } });
+      } catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+      setTeamMain(m);
+      mainAsked = Date.now();
+      return json(m);
+    }
     let count = 0;
     try { count = (JSON.parse(new TextDecoder().decode(data)) as { controls: unknown[] }).controls.length; }
     catch { throw new Fail(422, "ไม่ใช่ไฟล์แผงควบคุม (anvil-panel/1)"); }

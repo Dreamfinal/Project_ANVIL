@@ -4,7 +4,7 @@ import type {
 } from "./types";
 
 // ---------- sizes ----------
-export const BOX_W = 210;
+export const BOX_W = 231; // 210 + 10% (owner 11 Nov 2026: "ลองยืด แนวนอน ให้มากขึ้นอีกซัก 10% ดู")
 export const BOX_HEAD = 46;
 export const ROW = 24;
 /** a group's head: tall, its name big (owner 10 Nov 2026: "ชื่อกรุ๊ปอะ มันควรใหญ่ๆเด่นๆนะ แบบอ่านกวาดละรู้เลยว่าเกี่ยวกับอะไร") */
@@ -25,7 +25,7 @@ export function boxHeight(d: BoxData) {
 export function groupPortsHeight(d: GroupData) {
   return GROUP_HEAD + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
 }
-export const GATE_W = 150;
+export const GATE_W = 165; // 150 + 10%, with the boxes
 export const GATE_HEAD = 52;
 export function gateHeight(d: GateData) {
   return GATE_HEAD + portRows(d.inputs, d.outputs, GATE_W).rows * ROW + 6;

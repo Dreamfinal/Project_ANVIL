@@ -1776,12 +1776,18 @@ def get_panel_main() -> dict[str, Any]:
     """The Main group (phase 7 10B): one controls file every Agent's panel shows first."""
     from .panelstore import MAIN_SETTING
     doc = get_db()["settings"].find_one({"_id": MAIN_SETTING}) or {}
-    return {"controls": doc.get("controls"), "count": int(doc.get("count") or 0), "updated_at": doc.get("updated_at")}
+    return {"controls": doc.get("controls"), "count": int(doc.get("count") or 0), "updated_at": doc.get("updated_at"),
+            "updated_by": doc.get("updated_by")}
 
 
 @app.put("/api/panel-main", dependencies=[Depends(require_admin)])
 def put_panel_main(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """{controls: {sha256, size}}: a stored anvil-panel/1 file. Every Agent changes with it."""
+    return _set_panel_main(body, None)
+
+
+def _set_panel_main(body: dict[str, Any], by: str | None) -> dict[str, Any]:
+    """by: the member who changed it from the team web (None = the owner)."""
     from .panel import PanelError, check_panel
     from .panelstore import MAIN_SETTING, load_json
     ref = body.get("controls")
@@ -1795,9 +1801,36 @@ def put_panel_main(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
         raise HTTPException(422, str(e))
     now = datetime.now(timezone.utc)
     db["settings"].update_one({"_id": MAIN_SETTING}, {"$set": {
-        "controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now}},
-        upsert=True)
-    return {"controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now}
+        "controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now,
+        "updated_by": by}}, upsert=True)
+    return {"controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now,
+            "updated_by": by}
+
+
+# one Main group for the whole team (owner 11 Nov 2026: "ใช้ของหัวหน้า น้องแก้ได้ด้วย"): the team web shows
+# the owner's, members with "แก้และรันได้" change it, and their runs use it like the owner's
+@app.get("/api/team/panel-main")
+def team_panel_main(member=Depends(require_member)) -> dict[str, Any]:
+    return get_panel_main()
+
+
+@app.get("/api/team/panel-main/file")
+def team_panel_main_file(member=Depends(require_member)) -> Response:
+    """The Main group's controls file, so the team web can show and check it."""
+    from .panelstore import main_ref, read_blob
+    from .panel import PanelError
+    ref = main_ref(get_db())
+    if not ref:
+        raise HTTPException(404, "หมวด Main ยังไม่มีปุ่ม")
+    try:
+        return Response(read_blob(get_db(), ref["sha256"]), media_type="application/octet-stream")
+    except PanelError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.put("/api/team/panel-main")
+def team_put_panel_main(body: dict[str, Any] = Body(...), member=Depends(require_member_edit)) -> dict[str, Any]:
+    return _set_panel_main(body, str(member.get("name") or "") or None)
 
 
 @app.post("/api/panels/build", dependencies=[Depends(require_admin)])

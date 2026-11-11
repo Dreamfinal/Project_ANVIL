@@ -2462,6 +2462,67 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("projects", web.json("GET", "/api/team/overview", headers=key))
         self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
 
+    def test_m7_one_main_group_for_the_whole_team(self):
+        """phase 7 10B (owner 11 Nov 2026 "ใช้ของหัวหน้า น้องแก้ได้ด้วย"): the team web shows the owner's Main, a member
+        with "แก้และรันได้" changes it for everyone, a "ดูอย่างเดียว" member cannot, and a member's run uses it."""
+        import hashlib
+        from anvil import panelstore, queue as qq
+        far = {"X-Forwarded-For": "203.0.113.17"}
+        web = Client(self.url)
+        keys = {}
+        for who, role in (("มิ้นท์", "edit"), ("ดูเฉย", "view")):
+            r = web.json("POST", "/api/members/request", {"name": who}, headers=far)
+            self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": role})
+            keys[role] = {**far, "X-Member-Key": r["key"]}
+        name = "m7-ทีม"
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": name}}, upsert=True)
+        self.addCleanup(lambda: self.db.central.settings.update_one({"_id": "team_share"}, {"$pull": {"names": name}}))
+        self.addCleanup(lambda: self.db.settings.delete_one({"_id": panelstore.MAIN_SETTING}))
+        self.db.settings.delete_one({"_id": panelstore.MAIN_SETTING})
+
+        self.assertEqual(web.json("GET", "/api/team/panel-main", headers=keys["view"])["count"], 0, "no Main to start with")
+        with self.assertRaises(ApiError) as e:
+            web.json("GET", "/api/team/panel-main/file", headers=keys["view"])
+        self.assertEqual(e.exception.status, 404)
+        with self.assertRaises(ApiError) as e:
+            web.json("GET", "/api/team/panel-main")
+        self.assertEqual(e.exception.status, 401, "only members")
+
+        # the member's Main file goes up like any file of theirs, then becomes the one Main
+        data = json.dumps({"schema": "anvil-panel/1", "controls": [
+            {"id": "m_lang", "type": "select", "name": "ภาษา", "default": "อังกฤษ", "options": [
+                {"label": "ไทย", "text": "ตอบเป็นภาษาไทย"}, {"label": "อังกฤษ", "text": "ตอบเป็นภาษาอังกฤษ"}]}]},
+            ensure_ascii=False).encode("utf-8")
+        digest = hashlib.sha256(data).hexdigest()
+        req = urllib.request.Request(f"{self.url}/api/team/blobs/{digest}", data=data, method="PUT",
+                                     headers={**keys["edit"], "Content-Type": "application/octet-stream"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            resp.read()
+        ref = {"sha256": digest, "size": len(data)}
+        with self.assertRaises(ApiError) as e:
+            web.json("PUT", "/api/team/panel-main", {"controls": ref}, headers=keys["view"])
+        self.assertEqual(e.exception.status, 403, "ดูอย่างเดียว cannot change Main")
+        self.assertEqual(self.admin.json("GET", "/api/panel-main")["count"], 0)
+        m = web.json("PUT", "/api/team/panel-main", {"controls": ref}, headers=keys["edit"])
+        self.assertEqual((m["count"], m["updated_by"]), (1, "มิ้นท์"))
+        owner = self.admin.json("GET", "/api/panel-main")
+        self.assertEqual((owner["controls"]["sha256"], owner["updated_by"]), (digest, "มิ้นท์"), "the owner has the member's Main")
+        seen = web.json("GET", "/api/team/panel-main", headers=keys["view"])
+        self.assertEqual(seen["controls"]["sha256"], digest, "every member sees the same Main")
+        got = urllib.request.urlopen(urllib.request.Request(f"{self.url}/api/team/panel-main/file", headers=keys["view"]), timeout=30).read()
+        self.assertEqual(got, data, "the team web gets the file to show and check it")
+
+        # a member's run: every Agent box gets that Main
+        f = {**flow([box("A", executor={"type": "agent", "agents_md": "# หน้าที่\nช่วย\n"})], []), "name": name}
+        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f, "agents": []}, headers=keys["edit"])
+        built = qq._version(self.db.central, v["version_id"])["compiled"]["boxes"]["A"]["executor"]["built"]
+        self.assertIn("ตอบเป็นภาษาอังกฤษ", json.loads(panelstore.read_blob(self.db.central, built["sha256"]))["text"])
+
+        # the owner changes it back: the members see that one
+        self.admin.json("PUT", "/api/panel-main", {"controls": self.put_json("main2.json", {"schema": "anvil-panel/1", "controls": []})})
+        self.assertIsNone(self.admin.json("GET", "/api/panel-main")["updated_by"], "the owner's own change")
+        self.assertEqual(web.json("GET", "/api/team/panel-main", headers=keys["edit"])["count"], 0)
+
     def test_p11_run_several_factories_and_take_what_waits(self):
         """Phase 7 10F run dialog: "หลายโรงงาน" makes a group of runs that pieces cross into; "ทำต่อของที่คาอยู่" of a
         whole factory takes what waits there (an inbox too); with nothing anywhere a run is refused."""
