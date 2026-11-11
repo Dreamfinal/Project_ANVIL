@@ -1,12 +1,14 @@
 import {
   Background, BackgroundVariant, Controls, MarkerType, MiniMap, ReactFlow, ReactFlowProvider,
-  addEdge, useEdgesState, useNodesState, useReactFlow, useUpdateNodeInternals,
-  type Connection,
+  addEdge, useEdgesState, useNodesState, useReactFlow, useStoreApi, useUpdateNodeInternals,
+  type Connection, type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import BoxNode from "./BoxNode";
 import MeasureFix from "./MeasureFix";
+import SnapGuides from "./SnapGuides";
+import { snapDrag, type Guide } from "./snap";
 import GateNode from "./GateNode";
 import GroupNode from "./GroupNode";
 import Inspector from "./Inspector";
@@ -1087,6 +1089,8 @@ function Editor() {
   };
   /** a drag ended: what was dropped onto an open group goes into it */
   const onNodeDragStop = (_e: unknown, _n: AnvilNode, dragged: AnvilNode[]) => {
+    setGuides((g) => (g.length ? [] : g));
+    dragActive.current = false;
     if (viewOnly || !dragged.length) return;
     const now = dragged.map((d) => nodes.find((n) => n.id === d.id)).filter((n): n is AnvilNode => !!n);
     const target = now.length ? groupUnder(nodes, { ...now[0], position: dragged[0].position } as AnvilNode) : null;
@@ -1094,6 +1098,38 @@ function Editor() {
     const ids = now.filter((n) => (n.parentId ?? null) === (now[0].parentId ?? null)).map((n) => n.id);
     putInto(ids, target);
   };
+
+  // ---- soft snap while dragging (snap.ts): a weak pull toward a straight pipe or a lined-up edge; Alt = no pull
+  const flowStore = useStoreApi<AnvilNode, AnvilEdge>();
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const altDown = useRef(false);
+  const dragActive = useRef(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { altDown.current = e.altKey; };
+    const blur = () => { altDown.current = false; };
+    window.addEventListener("keydown", key); window.addEventListener("keyup", key); window.addEventListener("blur", blur);
+    return () => { window.removeEventListener("keydown", key); window.removeEventListener("keyup", key); window.removeEventListener("blur", blur); };
+  }, []);
+  const onNodesChangeSnap = useCallback((changes: NodeChange<AnvilNode>[]) => {
+    const dragMoves = changes.filter((c) => c.type === "position" && c.position);
+    const dragging = dragMoves.some((c) => c.type === "position" && c.dragging);
+    // only a mouse drag pulls (and the last step of one, so the piece stays where it was pulled to);
+    // a nudge with the arrow keys moves by the step asked for
+    const inDrag = dragging || dragActive.current;
+    dragActive.current = dragging;
+    if (!dragMoves.length || !inDrag || altDown.current) {
+      if (dragMoves.length) setGuides((g) => (g.length ? [] : g));
+      onNodesChange(changes);
+      return;
+    }
+    const st = flowStore.getState();
+    const r = canvasRef.current?.getBoundingClientRect();
+    const [tx, ty, zoom] = st.transform;
+    const view = r ? { x: -tx / zoom, y: -ty / zoom, w: r.width / zoom, h: r.height / zoom } : { x: -1e9, y: -1e9, w: 2e9, h: 2e9 };
+    const snapped = snapDrag(changes, st.nodeLookup, displayEdges, zoom, view);
+    setGuides(dragging ? snapped.guides : []);
+    onNodesChange(snapped.changes);
+  }, [onNodesChange, flowStore, displayEdges]);
 
   const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
     liveRef.current.touch(id); // editing together: this box is locked for this person from the first change
@@ -1592,7 +1628,7 @@ function Editor() {
               edges={displayEdges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
-              onNodesChange={onNodesChange}
+              onNodesChange={onNodesChangeSnap}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
               onConnectEnd={onConnectEnd}
@@ -1615,6 +1651,7 @@ function Editor() {
               <MiniMap pannable zoomable nodeStrokeWidth={2} />
               <Controls />
               <MeasureFix />
+              <SnapGuides guides={guides} />
             </ReactFlow>
             {toast && <div className="toast">{toast}</div>}
             {!TEAM && <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>}

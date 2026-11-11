@@ -1147,3 +1147,8 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .note-use select { width: auto; }
 .note-hist { margin-top: 6px; font-size: 13px; }
 .note-ver { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+
+/* soft snap while dragging (snap.ts): green = this pipe is straight, pink = lined up with a piece */
+.snap-guides line { stroke-width: 1.5; }
+.snap-guides .snap-pipe { stroke: #19a35b; stroke-width: 3; opacity: 0.55; }
+.snap-guides .snap-line { stroke: #e0368a; stroke-dasharray: 4 3; }
