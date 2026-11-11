@@ -12,7 +12,13 @@ $log = Join-Path $data "start-anvil.log"
 New-Item -ItemType Directory -Force $data | Out-Null
 
 function Note($text) { Add-Content -Path $log -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $text) -Encoding utf8 }
-function Listening($port) { [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) }
+# ฟังอยู่ที่ที่อยู่ที่ ANVIL ใช้ (127.0.0.1 หรือทุกที่อยู่) เท่านั้น: การส่งต่อพอร์ตของ Windows (netsh portproxy) ที่ฟัง
+# 10.0.0.29:8790 แล้วส่งเข้า 127.0.0.1:8790 ให้เครื่องในวงแลนเข้าถึงได้ ไม่ใช่โปรแกรมอื่นแย่งพอร์ต (12 พ.ย. 2569: เคยขึ้นว่า
+# "พอร์ต 8790 มีโปรแกรมอื่นใช้อยู่" แล้ว Server ไม่เปิด)
+function Listening($port) {
+  [bool](Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalAddress -in @("127.0.0.1", "0.0.0.0", "::", "::1") })
+}
 function Spawn($cmd) {
   $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $root }
   if ($r.ReturnValue -ne 0) { throw "Windows ไม่ยอมเปิด (รหัส $($r.ReturnValue))" }
