@@ -2116,6 +2116,32 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{run['_id']}/results")], [{"n": 7}])
         self.assertEqual(self.admin.json("GET", "/api/flows/x3-รับ/inbox")["waiting"], {})
 
+    def test_fac3c_the_layout_page_finds_the_run_the_server_started(self):
+        """The run bar of a run the Server started by itself (pieces came in, "start by itself" on): the layout page
+        asks GET /api/flows/{name}/server-run and gets it while it still goes · not a run the owner started ·
+        nothing once it is cancelled."""
+        tag = "x3c"  # no machine has this tag: the run stays going
+        _, fb = self._factories(tag, "x3c-ส่ง", "x3c-รับ", autostart=True)
+        self.admin.json("PUT", "/api/flows/x3c-รับ", fb)
+        ask = lambda: self.admin.json("GET", "/api/flows/x3c-รับ/server-run")["run"]  # noqa: E731
+        self.assertIsNone(ask())
+        a = self.upload("a.md", "หนึ่ง")
+        self.admin.json("POST", "/api/flows/x3c-รับ/inbox/import", {"inbox": "ib", "pieces": [{"items": [a]}]})
+        deadline, got = time.time() + 30, None
+        while time.time() < deadline and not got:
+            got = ask()
+            time.sleep(0.3)
+        self.assertIsNotNone(got, "the Server started a run by itself and the page finds it")
+        self.assertEqual(got["why"], "inbox")
+        # (a run that still goes takes what comes in, so the owner's own run is started only now)
+        mine = self._run_as("x3c-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}])
+        self.assertEqual(ask()["run_id"], got["run_id"], "not the run the owner started: that one has its bar already")
+        self.assertEqual(self.db.runs.find_one({"_id": got["run_id"]})["trigger"], {"inbox": ["ib"]})
+        self.assertIsNone(self.admin.json("GET", "/api/flows/ไม่มีโรงงานนี้/server-run")["run"])
+        self.admin.json("POST", f"/api/runs/{got['run_id']}/cancel", {})
+        self.assertIsNone(ask(), "a cancelled run has no bar to bring up (the owner's run still goes)")
+        self.admin.json("POST", f"/api/runs/{mine['run_id']}/cancel", {})
+
     def test_fac3b_files_and_a_folder_imported_into_an_inbox(self):
         """"นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: each file one piece, or a folder as one piece; they wait,
         then a run that takes what waits works on them (no sending factory at all)."""

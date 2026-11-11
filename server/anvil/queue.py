@@ -1641,6 +1641,22 @@ def list_runs(db: Database, limit: int = 20) -> list[dict[str, Any]]:
             for r in runs[:limit]]
 
 
+def server_started_run(db: Database, flow: str) -> dict[str, Any] | None:
+    """The newest run of this factory that the Server started by itself (pieces came in from another factory,
+    or the clock's time came) and that is still going, so the owner's layout page can show its run bar.
+    A team member's runs are theirs: not shown here."""
+    f = store.for_flow(db, flow, create=False)
+    if f is None:
+        return None
+    for r in f.runs.find({"name": flow, "trigger": {"$exists": True}, "member": {"$exists": False},
+                          "cancelled": {"$ne": True}}, {"trigger": 1, "created_at": 1}).sort("created_at", -1).limit(5):
+        if _light_state(db, r["_id"]) == "running":
+            t = r.get("trigger") or {}
+            return {"run_id": r["_id"], "created_at": r["created_at"].isoformat(),
+                    "why": "inbox" if t.get("inbox") else "clock" if t.get("clock") else "other"}
+    return None
+
+
 def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]:
     t = now()
     out = []

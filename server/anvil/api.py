@@ -1987,6 +1987,12 @@ def flow_inbox(name: str) -> dict[str, Any]:
     return {"waiting": waiting(get_db(), name)}
 
 
+@app.get("/api/flows/{name}/server-run", dependencies=[Depends(require_admin)])
+def flow_server_run(name: str) -> dict[str, Any]:
+    """A run the Server started by itself for this factory that is still going: {run: {run_id, created_at, why} | None}."""
+    return {"run": q.server_started_run(get_db(), name)}
+
+
 @app.post("/api/flows/{name}/inbox/clear", dependencies=[Depends(require_admin)])
 def flow_inbox_clear(name: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
     """"ทิ้งของที่รออยู่" of one inbox (or all): kept in the database, marked thrown away."""

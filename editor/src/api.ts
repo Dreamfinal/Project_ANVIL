@@ -346,6 +346,9 @@ export const api = {
   bucketDelete: (bucket: string, what: { ids?: string[]; all?: boolean; drop?: boolean }) =>
     call<{ deleted: number }>("POST", `/api/memory/${encodeURIComponent(bucket)}/delete`, what),
   inbox: (flow: string) => call<{ waiting: Record<string, number> }>("GET", `/api/flows/${encodeURIComponent(flow)}/inbox`),
+  /** a run the Server started by itself for this factory (pieces from another factory · the clock) that is still going */
+  serverRun: (flow: string) => call<{ run: { run_id: string; created_at: string; why: "inbox" | "clock" | "other" } | null }>(
+    "GET", `/api/flows/${encodeURIComponent(flow)}/server-run`),
   clearInbox: (flow: string, inbox?: string) =>
     call<{ thrown: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/clear`, { inbox }),
   /** "นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: pieces of files already uploaded */

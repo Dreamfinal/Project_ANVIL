@@ -68,6 +68,14 @@ function keepRunOf(flow: string, id: string | null) {
   if (id) m[flow] = id; else delete m[flow];
   try { localStorage.setItem(RUNS_BY_FLOW, JSON.stringify(m)); } catch { /* ignore */ }
 }
+/** runs whose bar was closed with ✕: a run the Server started by itself does not bring its bar back after that */
+const CLOSED_RUNS = "anvil.run.closed";
+function closedRuns(): string[] {
+  try { const j = JSON.parse(localStorage.getItem(CLOSED_RUNS) || "[]"); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+function markClosed(id: string) {
+  try { localStorage.setItem(CLOSED_RUNS, JSON.stringify([id, ...closedRuns().filter((x) => x !== id)].slice(0, 30))); } catch { /* ignore */ }
+}
 
 /** the work on the canvas, kept in this browser between visits: project = the project it belongs to,
  *  dirty = it had changes not saved into the folder yet */
@@ -662,7 +670,7 @@ function Editor() {
     }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
-  const closeRun = () => { if (run) keepRunOf(run.name, null); writeRunId(null); setRunId(null); setPulses({}); };
+  const closeRun = () => { if (run) { keepRunOf(run.name, null); markClosed(run.run_id); } writeRunId(null); setRunId(null); setPulses({}); };
   // another flow was opened: the bar of a run of the old one is put away with that flow (the run itself goes on
   // at the Server) and comes back when that flow is opened again · owner's wet test 9 Nov 2026
   useEffect(() => {
@@ -730,6 +738,25 @@ function Editor() {
     const t = window.setInterval(tick, 5000);
     return () => { alive = false; window.clearInterval(t); };
   }, [name, receiveIds, runId, runOpen]);
+  // a run the Server started by itself for this factory (pieces came in from another factory with "start by itself" on,
+  // or the clock's time came): its run bar comes up here too, when no other run is being watched here and the bar
+  // was not closed with ✕ before · phase 7 10C
+  const runState = run && run.run_id === runId ? run.state : null;
+  useEffect(() => {
+    if (TEAM || !name) return;
+    if (runId && runState !== "finished" && runState !== "cancelled") return; // watching a run that still goes (or loading it)
+    let alive = true;
+    const tick = () => api.serverRun(name).then(({ run: sr }) => {
+      if (!alive || !sr || sr.run_id === runId || closedRuns().includes(sr.run_id)) return;
+      writeRunId(sr.run_id); setRunId(sr.run_id);
+      say(sr.why === "clock" ? "ถึงเวลาตามนาฬิกา Server เริ่มรอบให้เองแล้ว" : sr.why === "inbox"
+        ? "มีของจากโรงงานอื่นเข้ามา Server เริ่มรอบให้เองแล้ว" : "Server เริ่มรอบให้เองแล้ว");
+    }).catch(() => {});
+    tick();
+    const t = window.setInterval(tick, 5000);
+    return () => { alive = false; window.clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, runId, runState]);
   const clearInbox = async (gid: string) => {
     try {
       const r = await api.clearInbox(name, gid);
