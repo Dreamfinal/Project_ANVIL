@@ -1159,3 +1159,13 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 
 /* backups folder path in the Server card: wraps instead of running out of the panel */
 .backup-dir .addr { display: inline-block; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; }
+
+/* a pipe a closed valve shuts (and a 📥 กล่องเก็บของ's way out while shut): faded (owner 11 Nov 2026: "เส้นนี้ ที่ถูกวาวปิด
+   มันจะจางลง ให้รู้ว่าสายนี้ถูกปิด") */
+.react-flow__edge.edge-off { opacity: 0.28; }
+.react-flow__edge.edge-off.selected { opacity: 0.6; }
+/* "ดูด / ก๊อปปี้" into a 📥 กล่องเก็บของ (phase 7 item 53) */
+.stock-put { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px;
+  background: #fdf6e3; border: 1px solid #ecd9a4; }
+.stock-put select { width: auto; }
+.stock-put-note { flex-basis: 100%; }

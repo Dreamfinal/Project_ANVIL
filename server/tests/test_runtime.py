@@ -527,20 +527,47 @@ class RuntimeTests(unittest.TestCase):
         r = self.admin.json("POST", "/api/compile", self.mem_flow("g7o", bucket="", keys=[{"from": "value", "field": "url"}]))
         self.assertTrue(any(i["code"] == "GATE_CONFIG" and "ถัง" in i["message"] for i in r["issues"]))
 
-    def test_g8_valve_holds_until_opened(self):
-        t = "g8"
+    def test_g8_a_closed_valve_is_a_pipe_taken_off(self):
+        """Owner 11 Nov 2026: "วาว์ลอะ ควรมีพฤติกรรมที่ว่า ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย" · "วาว์ล จะไม่มีของมากองอีก":
+        nothing goes down a closed valve's line and nothing waits in front of it; with another pipe the piece goes
+        that way only; with none it sits at the box before the valve (not lost), and opening the valve lets nothing
+        out by itself: "▶" on the box behind it takes it."""
+        t, name = "g8", "วาล์ว-g8"
+        self.workers(1, [t])
+        f = flow([box("S", requires=[t]), gate("valve8", "valve", ["in"], ["out"], open=False), box("C", requires=[t]),
+                  box("D", requires=[t])],
+                 [edge("S", "out", "valve8", "in"), edge("valve8", "out", "C", "in"), edge("S", "out", "D", "in")])
+        run = self.start_named(name, f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        st = self.wait(run, timeout=60)
+        self.assertEqual(st["state"], "finished", "nothing held: the run ends")
+        # owner 12 Nov 2026: "นายลืมบอกเวลารวมอะ": the run's time, from its start to its last job, not growing after
+        self.assertGreater(st["elapsed"], 0)
+        time.sleep(1.5)
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["elapsed"], st["elapsed"], "a finished run's time stays")
+        self.assertEqual((st["gates"]["valve8"]["light"], st["gates"]["valve8"]["held"]), ("red", 0))
+        self.assertEqual((self.job_sizes(run, "C"), self.job_sizes(run, "D")), ([], [1, 1, 1]), "only along the open pipe")
+        stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
+        self.assertEqual(stock().get("S", {}).get("here", 0), 0, "nothing sits for the closed line")
+
+        name = "วาล์ว-g8b"
         f = flow([box("S", requires=[t]), gate("valve8", "valve", ["in"], ["out"], open=False), box("C", requires=[t])],
                  [edge("S", "out", "valve8", "in"), edge("valve8", "out", "C", "in")])
-        self.workers(1, [t])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
-        st = self.wait(run, timeout=60, states=("waiting",))
-        self.assertEqual((st["gates"]["valve8"]["light"], st["gates"]["valve8"]["held"]), ("red", 3))
-        self.assertEqual(self.job_sizes(run, "C"), [])
-        r = self.admin.json("POST", "/api/valves", {"flow": "t", "gate": "valve8", "open": True})
-        self.assertEqual(r["released"], 3)
-        self.wait(run, timeout=60)
-        self.assertEqual(self.job_sizes(run, "C"), [1, 1, 1])
-        self.admin.json("POST", "/api/valves", {"flow": "t", "gate": "valve8", "open": False})
+        run = self.start_named(name, f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        st = self.wait(run, timeout=60)
+        self.assertEqual((st["state"], self.job_sizes(run, "C")), ("finished", []))
+        s = stock()
+        self.assertEqual((s["S"]["here"], s["C"]["ready"]), (3, 3), "the only way on is shut: the pieces sit at S")
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "C"})
+        self.assertEqual(e.exception.code, "NOTHING_WAITING", "▶ on C takes nothing through a closed valve")
+        r = self.admin.json("POST", "/api/valves", {"flow": name, "gate": "valve8", "open": True})
+        self.assertEqual(r["released"], 0, "opening lets nothing out by itself")
+        self.assertEqual(stock()["S"]["here"], 3)
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "C"})
+        self.assertEqual(r["inputs"], 3)
+        self.assertEqual(self.wait(r["run_id"], timeout=60)["jobs"], {"DONE": 3}, "taken through the open valve")
+        self.assertEqual(stock().get("S", {}).get("here", 0), 0)
 
     def test_g9_timeout_fires_only_when_late(self):
         t = "g9"
@@ -1832,6 +1859,86 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaises(ApiError) as e:
                 release(g)
             self.assertEqual(e.exception.code, code)
+
+    def test_p15_pull_or_copy_finished_work_into_a_store(self):
+        """Phase 7 item 53 (owner 11 Nov 2026: "งานที่มันทำเสร็จแล้ว แล้วคาอยู่ บางทีฉันอยากทำสำเนา มันไว้ก่อน" · "กดดูดไปได้เลย
+        โดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้" · "วันดีคืนดี … ต่อสายจากกล่องเก็บให้ไหลไป 1.2 เลย โดยไม่ต้องต่อโรงงาน 1.1"):
+        finished pieces at a box go into a 📥 กล่องเก็บของ its pipe leads to (through a valve), with no run. Copy keeps
+        them at the box; pull takes them away (the box after it no longer gets them). Not through a closed valve, not
+        into a store with no pipe from the box. Later the store lets them out into the next box."""
+        t, name = "p15", "ดูดก๊อป-p15"
+        f = flow([box("A", requires=[t]), box("B", requires=[t])], [edge("A", "out", "B", "in")])
+        self.workers(1, [t])
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)],
+                               range={"from": "A", "to": "A"})
+        self.wait(run)
+        stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
+        self.assertEqual(stock()["A"]["here"], 3, "A's 3 pieces sit at A, waiting for B")
+        # now a store is wired from A (through a valve), and a store that is not
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("v", "valve", ["in"], ["out"], open=True),
+                  gate("st", "store", ["in"], ["out"]), gate("far", "store", ["in"], ["out"])],
+                 [edge("A", "out", "B", "in"), edge("A", "out", "v", "in"), edge("v", "out", "st", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        put = lambda **b: self.admin.json("POST", f"/api/flows/{name}/stock/to-store", {"version_id": vid, "node": "A", **b})  # noqa: E731
+        at_a = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
+        self.assertEqual(len(at_a), 3)
+        with self.assertRaises(ApiError) as e:
+            put(store="far", move=False)
+        self.assertEqual(e.exception.code, "STORE_NOT_CONNECTED")
+        with self.assertRaises(ApiError) as e:
+            put(store="B", move=False)
+        self.assertEqual(e.exception.code, "NOT_A_STORE")
+
+        # copy one: it is in the store, still at A
+        self.assertEqual(put(store="st", ids=[at_a[0]["id"]], move=False)["copied"], 1)
+        s = stock()
+        self.assertEqual((s["A"]["here"], s["st"]["here"], s["B"]["ready"]), (3, 1, 3), "a copy: still at A, still for B")
+        kept = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
+        self.assertEqual([(p["kind"], p["data"], p.get("copy")) for p in kept], [("kept", at_a[0]["data"], True)])
+        self.assertEqual(len(self.admin.json("GET", f"/api/runs/{run}/results")), 3, "the copy is not one more result of the run that made it")
+
+        # a closed valve on the way: nothing goes
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": False})
+        with self.assertRaises(ApiError) as e:
+            put(store="st", move=True)
+        self.assertEqual(e.exception.code, "VALVE_CLOSED")
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": True})
+
+        # pull all: gone from A, B gets nothing; the store has the copy + 3
+        self.assertEqual(put(store="st", move=True)["moved"], 3)
+        s = stock()
+        self.assertEqual((s.get("A", {}).get("here", 0), s.get("B", {}).get("ready", 0), s["st"]["here"]), (0, 0, 4))
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "B"})
+        self.assertEqual(e.exception.code, "NOTHING_WAITING", "pulled: B no longer gets them")
+        self.assertEqual(put(store="st", move=True)["moved"], 0, "nothing left to pull")
+
+        # one day: the store is wired into B instead of A → B, and lets its pieces out into B
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"])],
+                 [edge("st", "out", "B", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "release": "st"})
+        self.assertEqual(r["inputs"], 4)
+        st = self.wait(r["run_id"])
+        self.assertEqual(st["jobs"], {"DONE": 4}, "B worked on them without A")
+        self.assertEqual(sorted(p["data"]["n"] for p in self.admin.json("GET", f"/api/runs/{r['run_id']}/results")),
+                         sorted([at_a[0]["data"]["n"], 1, 2, 3]))
+
+    def test_p15b_a_store_lets_nothing_out_through_a_closed_valve(self):
+        """"▶ ปล่อยออก" with the store's only way out through a closed valve: refused, nothing taken out."""
+        t, name = "p15b", "ปล่อยวาล์ว-p15b"
+        f = flow([box("A", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("v", "valve", ["in"], ["out"], open=False),
+                  box("C", requires=[t])],
+                 [edge("A", "out", "st", "in"), edge("st", "out", "v", "in"), edge("v", "out", "C", "in")])
+        self.workers(1, [t])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}]))
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "release": "st"})
+        self.assertEqual(e.exception.code, "VALVE_CLOSED")
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["st"]["here"], 1, "still kept")
 
     def test_p13_a_first_box_with_no_input_just_starts(self):
         """Owner 10 Nov 2026: "กล่องแรก สถานีแรก มันเป็นจุดเริ่มต้น มันไม่ต้องมี input ก็ได้นิ": a box with no input port

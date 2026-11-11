@@ -350,6 +350,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}${query}` : ""}`);
     }
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
+    if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";

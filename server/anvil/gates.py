@@ -116,11 +116,11 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
         if valve_open(db, s, _flow_name(db, s, run), gid, cfg):
             q.send(db, s, run, compiled, gid, "out", [_piece(pkt)])
         else:
-            db.gate_held.update_one(
-                {"_id": f"v:{run['_id']}:{gid}"},
-                {"$push": {"items": pkt["_id"], "traces": trace}, "$set": {"updated_at": q.now()},
-                 "$setOnInsert": {"run_id": run["_id"], "flow": _flow_name(db, s, run), "gate": gid, "kind": "valve"}},
-                upsert=True, session=s)
+            # shut: nothing waits in front of a valve (owner 11 Nov 2026: "วาว์ล จะไม่มีของมากองอีก"). Pipes into a
+            # closed valve are skipped when pieces are sent (queue.open_routes); one that still got here (taken from
+            # the stock, or the valve shut a moment ago) stays at the node before it, like a piece outside a run's range
+            db.packets.update_one({"_id": pkt["_id"]}, {"$set": {"dropped": True, "drop_reason": "VALVE_CLOSED",
+                                                                "drop_node": gid}}, session=s)
 
     elif t == "send":
         # phase 7 10C: to the inbox of another factory (into its going run at once, or waiting there)
@@ -336,28 +336,11 @@ def valve_open(db: Database, s, flow: str, gid: str, cfg: dict[str, Any]) -> boo
 
 
 def set_valve(db: Database, flow: str, gid: str, open_: bool) -> dict[str, Any]:
+    """Open or shut a valve (or the way out of a 📥 กล่องเก็บของ). Nothing waits at a valve any more (owner 11 Nov
+    2026: "วาว์ล จะไม่มีของมากองอีก"), so opening lets nothing out by itself: what was finished while it was shut sits
+    at the box before it, for "▶" on the box behind the valve."""
     db.gate_controls.update_one({"_id": f"{flow}:{gid}"}, {"$set": {"open": open_, "at": q.now()}}, upsert=True)
-    released = 0
-    from .store import for_flow
-    fdb = for_flow(db, flow, create=False)  # the valve's pieces are in that factory's own database (10D)
-    if open_ and fdb is not None:
-        db = fdb
-        for doc in list(db.gate_held.find({"kind": "valve", "flow": flow, "gate": gid})):
-            def txn(s, doc=doc):
-                cur = db.gate_held.find_one({"_id": doc["_id"]}, session=s)
-                if not cur:
-                    return 0
-                run = db.runs.find_one({"_id": cur["run_id"]}, session=s)
-                db.gate_held.delete_one({"_id": cur["_id"]}, session=s)
-                if not run or run.get("cancelled"):
-                    return 0
-                compiled = q._version(db, run["version_id"], s)["compiled"]
-                pk = _pkts(db, s, cur.get("items") or [])
-                q.send(db, s, run, compiled, gid, "out", [_piece(p) for p in pk])
-                sweep(db, s, run, compiled, sorted({p["trace"] for p in pk}))
-                return len(pk)
-            released += q.in_txn(db, txn)
-    return {"flow": flow, "gate": gid, "open": open_, "released": released}
+    return {"flow": flow, "gate": gid, "open": open_, "released": 0}
 
 
 # --------------------------------------------------------------------------- timers and clocks
@@ -495,10 +478,7 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
             info.update(held=n, detail=f"รอ {len(docs)} เรื่อง" if docs else "", light="red" if docs else "green")
         elif t == "valve":
             is_open = valve_open(db, None, flow, gid, cfg)
-            doc = db.gate_held.find_one({"_id": f"v:{run['_id']}:{gid}"}) or {}
-            n = len(doc.get("items") or [])
-            info.update(held=n, open=is_open, light="green" if is_open else "red",
-                        detail=("เปิด" if is_open else "ปิด") + (f" · ถือ {n}" if n else ""))
+            info.update(open=is_open, light="green" if is_open else "red", detail="เปิด" if is_open else "ปิด")
         elif t == "timeout":
             n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})
             info.update(held=n, detail=f"จับเวลา {n} เรื่อง" if n else "", light="red" if n else "green")

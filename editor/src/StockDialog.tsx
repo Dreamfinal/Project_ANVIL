@@ -14,6 +14,10 @@ type Props = {
   /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49; undefined: not a store, nothing to let out, or not now) */
   onRelease?: () => void;
   store?: boolean;
+  /** "ดูด / ก๊อปปี้" (phase 7 item 53): the 📥 กล่องเก็บของ a pipe from this box leads to (shut: the closed valve on the way) */
+  stores?: { id: string; label: string; shut: string | null }[];
+  /** move = "ดูด" (gone from this box), else "ก๊อปปี้" (stays here too); ids: these pieces, else all · undefined: not allowed */
+  onToStore?: (store: string, ids: string[] | undefined, move: boolean) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
 };
 
@@ -23,7 +27,7 @@ const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
-export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, onChanged, onClose, say }: Props) {
+export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, onChanged, onClose, say }: Props) {
   const [pieces, setPieces] = useState<StockPiece[] | null>(null);
   const [more, setMore] = useState(0);
   const [err, setErr] = useState("");
@@ -70,6 +74,22 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
     setReading({ name, sha256, text, added, whole: !added });
   };
 
+  // ดูด / ก๊อปปี้: into which store (the first open one; a choice when several)
+  const [target, setTarget] = useState(() => (stores.find((s) => !s.shut) ?? stores[0])?.id ?? "");
+  const dest = stores.find((s) => s.id === target) ?? stores[0];
+  const canPut = !!onToStore && !!dest && !dest.shut && !busy;
+  const putTitle = (move: boolean) => !dest ? "" : dest.shut ? `วาล์ว ${dest.shut} ที่อยู่ระหว่างทางไป ${dest.label} ปิดอยู่ · เปิดวาล์วก่อน`
+    : move ? `ย้ายเข้า ${dest.label} ไม่ต้องรัน · หายจากกล่องนี้ กล่องถัดไปจะไม่ได้ชิ้นนี้` : `ทำสำเนาเข้า ${dest.label} ไม่ต้องรัน · ของเดิมยังอยู่ที่กล่องนี้`;
+  const put = async (ids: string[] | undefined, move: boolean, n: number) => {
+    if (!onToStore || !dest) return;
+    if (move && !ids && !window.confirm(`ดูดของที่เสร็จแล้ว ${n.toLocaleString()} ชิ้นจาก ${label} เข้า ${dest.label}?\nของจะหายจากกล่องนี้ กล่องถัดไปจะไม่ได้ของพวกนี้ (ปล่อยออกจากกล่องเก็บของได้ภายหลัง)`)) return;
+    setBusy(true);
+    try {
+      if (await onToStore(dest.id, ids, move)) await load();
+    } finally { setBusy(false); }
+  };
+  const finished = pieces?.filter((p) => p.kind === "on").length ?? 0;
+
   const total = (stock?.here ?? 0) + (stock?.held ?? 0);
   return (
     <div className="modal-back" onClick={onClose}>
@@ -92,6 +112,27 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             onClick={() => remove({ node: box }, `ลบของทั้งหมด ${total.toLocaleString()} ชิ้นที่คาอยู่ที่ ${label}?\nกู้คืนไม่ได้ · ตัวเลขสะสมของกล่องจะไม่นับชิ้นที่ลบ`)}>
             🗑 ลบทั้งหมด</button>}
         </div>
+        {!waiting && onToStore && dest && (
+          <div className="stock-put">
+            <span>📥 ส่งเข้ากล่องเก็บของ ไม่ต้องรัน:</span>
+            {stores.length > 1
+              ? <select value={dest.id} onChange={(e) => setTarget(e.target.value)}>
+                  {stores.map((s) => <option key={s.id} value={s.id}>{s.label}{s.shut ? " (วาล์วปิด)" : ""}</option>)}
+                </select>
+              : <b>{dest.label}</b>}
+            <span className="grow" />
+            <button disabled={!canPut || finished === 0} title={putTitle(true)} onClick={() => put(undefined, true, stock?.here ?? finished)}>
+              📥 ดูดทั้งหมด</button>
+            <button disabled={!canPut || finished === 0} title={putTitle(false)} onClick={() => put(undefined, false, stock?.here ?? finished)}>
+              📋 ก๊อปปี้ทั้งหมด</button>
+            <div className="small muted stock-put-note">{dest.shut
+              ? <>⚠ วาล์ว <b>{dest.shut}</b> ที่อยู่ระหว่างทางปิดอยู่ ของจึงส่งเข้าไม่ได้ · เปิดวาล์วก่อน แล้วค่อยกด</>
+              : <><b>ดูด</b> = ย้ายเข้ากล่องเก็บของ หายจากกล่องนี้ · <b>ก๊อปปี้</b> = ทำสำเนาเข้าไป ของเดิมยังอยู่ · ทั้งสองแบบไม่ใช้ AI ไม่เสียโควตา</>}</div>
+          </div>
+        )}
+        {!waiting && !store && onToStore && !dest && finished > 0 && (
+          <div className="small muted">💡 อยากเก็บงานพวกนี้ไว้ก่อน: ต่อท่อจากขาออกของกล่องนี้ไป 📥 กล่องเก็บของ (ผ่านวาล์วได้) แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
+        )}
         {!waiting && (stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
           {!onRun && <span className="muted"> · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>}</div>}
         {waiting && !onRun && (stock?.ready ?? 0) > 0 && <div className="small muted">กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</div>}
@@ -110,7 +151,12 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                 <span className="muted small">เรื่อง {p.trace.slice(-6)} · {when(p.at)}{p.by ? ` · 👤 ${p.by}` : ""}</span>
+                {p.copy && <span className="muted small" title="เข้ามาด้วยปุ่มดูด/ก๊อปปี้ ไม่ได้มาจากการรัน">· ดูด/ก๊อปมา</span>}
                 <span className="grow" />
+                {p.kind === "on" && onToStore && dest && <>
+                  <button className="link small" disabled={!canPut} title={putTitle(true)} onClick={() => put([p.id], true, 1)}>📥 ดูด</button>
+                  <button className="link small" disabled={!canPut} title={putTitle(false)} onClick={() => put([p.id], false, 1)}>📋 ก๊อปปี้</button>
+                </>}
                 {canDelete && <button className="link small danger-link" disabled={busy}
                   onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้ (เรื่อง ${p.trace.slice(-6)}) ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
               </div>

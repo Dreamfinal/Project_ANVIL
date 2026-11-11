@@ -76,6 +76,11 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
   // golden triangle of the whole run: tokens of finished jobs, and what failed tries cost
   const all = Object.values(run.stats ?? {});
   const tokens = all.reduce((a, s) => a + (s.tokens?.sum ?? 0), 0);
+  // owner 12 Nov 2026: "ตรงนี้นายมีบอก token รวม แต่นายลืมบอกเวลารวมอะ": start of the run → now (still going) or its last job
+  const work = all.reduce((a, s) => a + (s.seconds?.sum ?? 0), 0);
+  const timeTitle = `เวลารวมของรอบนี้ ตั้งแต่เริ่มรอบ${goes ? "จนถึงตอนนี้" : "จนงานสุดท้ายเสร็จ"}`
+    + (work > 0 ? ` · ถ้านับเวลาทำงานทุกกล่องบวกกัน ${secText(work)} (หลายงานทำพร้อมกันได้ จึงมากกว่าเวลาจริง)` : "");
+  const timeChip = run.elapsed != null && (done + bad > 0 || goes) ? <span title={timeTitle}>⏱ {secText(run.elapsed)}</span> : null;
   const lost = all.reduce((a, s) => ({ tries: a.tries + (s.wasted?.tries ?? 0), tokens: a.tokens + (s.wasted?.tokens ?? 0),
     seconds: a.seconds + (s.wasted?.seconds ?? 0) }), { tries: 0, tokens: 0, seconds: 0 });
 
@@ -109,6 +114,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
           {waitingFor.length > 0 && (waitingFor.some((w) => !w.machines)
             ? noMachine
             : <span className="lv-warning" title={waitingFor.map((w) => `${w.label}: รอเครื่องที่มี ${w.missing.map(need).join(", ")}`).join("\n")}>⏳ รอเครื่องที่มี {[...new Set(waitingFor.flatMap((w) => w.missing))].map(need).join(", ")}</span>)}
+          {timeChip}
           {tokens > 0 && <span>🪙 {tokText(tokens)}</span>}
           <span className="grow" />
           <button className="small" onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
@@ -131,6 +137,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
         {run.dropped > 0 && <span className="lv-warning" title="ซองที่วนเกินเพดานรอบ">ทิ้งเพราะวนเกิน {run.dropped}</span>}
         {run.waiting_joins > 0 && <span className="muted" title="กล่องที่ตั้งให้รอครบยังรอของอีกฝั่ง">รอรวม {run.waiting_joins}</span>}
         <span>ผลลัพธ์ <b>{run.results}</b></span>
+        {timeChip}
         {tokens > 0 && <span title={`token ของงานที่สำเร็จในรอบนี้ ${tokens.toLocaleString()}`}>🪙 {tokText(tokens)}</span>}
         {lost.tries > 0 && (
           <span className="lv-warning" title={`รอบที่ล้มเหลว ${lost.tries} ครั้ง เสียเวลา ${secText(lost.seconds)} และ ${lost.tokens.toLocaleString()} token (ไม่นับรวมในตัวเลขเฉลี่ยของกล่อง)`}>

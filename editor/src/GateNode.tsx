@@ -141,7 +141,7 @@ function GateStock({ id, store, open }: { id: string; store: boolean; open: bool
       ) : <span className="muted">ยังว่าง</span>}
       {store && out > 0 && open && (releaseStore
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}
-            title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อไปจนสุดผัง (ถ้ามีวาล์วปิดอยู่ ของรอที่วาล์ว)">▶ ปล่อยออก</button>
+            title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อไปจนสุดผัง (ไม่ผ่านวาล์วที่ปิดอยู่)">▶ ปล่อยออก</button>
         : <span className="stock-wait" title="กดปล่อยได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
     </div>
   );

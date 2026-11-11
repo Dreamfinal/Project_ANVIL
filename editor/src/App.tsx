@@ -401,16 +401,18 @@ function Editor() {
         : loop ? `วนได้ ${e.data?.maxHops} รอบ` : undefined;
       // a pipe given a colour: that colour, the arrow too (red for a problem, blue when selected still win)
       const color = e.data?.color;
+      // owner 11 Nov 2026: "เส้นนี้ ที่ถูกวาวปิด มันจะจางลง ให้รู้ว่าสายนี้ถูกปิด"
+      const off = shutValve(s, valves) || shutValve(t, valves) || (s?.type === "gate" && s.data.gtype === "store" && !gateOpen(s, valves));
       return {
         ...e, hidden, zIndex: depth * 10 + 3,
         animated: !!(run?.state === "running" && flowed),
         className: [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : "",
-          color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : ""].join(" ").trim() || undefined,
+          color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : "", off ? "edge-off" : ""].join(" ").trim() || undefined,
         ...(color ? { style: { ...e.style, ["--pipe" as string]: color }, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color } } : {}),
         label,
       };
     });
-  }, [edges, nodes, result, run]);
+  }, [edges, nodes, result, run, valves]);
 
   // ---------- live validation via server ----------
   const flow = useMemo(() => toFlow(name, nodes, edges), [name, nodes, edges]);
@@ -691,13 +693,7 @@ function Editor() {
   const onlineBusy = onlineWorkers.reduce((a, w) => a + (w.busy ?? 0), 0);
 
   // ---------- gates ----------
-  const valveOpen = useCallback((gid: string) => {
-    if (gid in valves) return valves[gid];
-    const g = nodes.find((n) => n.id === gid);
-    if (g?.type !== "gate") return true;
-    // a 📥 กล่องเก็บของ's way out starts closed (owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว")
-    return g.data.gtype === "store" ? g.data.config.open === true : g.data.config.open !== false;
-  }, [valves, nodes]);
+  const valveOpen = useCallback((gid: string) => gateOpen(nodes.find((n) => n.id === gid), valves), [valves, nodes]);
   const setValve = useCallback(async (gid: string, open: boolean) => {
     const isStore = nodes.some((n) => n.id === gid && n.type === "gate" && n.data.gtype === "store");
     if (TEAM) { // no run to hold pieces: the switch sets how the valve starts (the owner's ANVIL uses it)
@@ -708,7 +704,7 @@ function Editor() {
       const r = await api.setValve(name, gid, open);
       setValves((v) => ({ ...v, [gid]: open }));
       say(isStore ? (open ? "เปิดช่องออกแล้ว กด ▶ ปล่อยออก เมื่อจะส่งของออกไปใช้" : "ปิดช่องออกแล้ว ของเก็บไว้ในกล่อง ยังไม่ออกไปไหน")
-        : open ? `เปิดวาล์วแล้ว${r.released ? ` ปล่อยของที่ถือไว้ ${r.released} ชิ้น` : ""}` : "ปิดวาล์วแล้ว ของที่มาถึงจะถูกถือไว้");
+        : open ? `เปิดวาล์วแล้ว ของไหลเส้นนี้ได้${r.released ? ` (ปล่อย ${r.released} ชิ้น)` : ""}` : "ปิดวาล์วแล้ว ของจะไม่ไหลเส้นนี้ · ท่อจางลงให้รู้ว่าปิดอยู่");
     } catch (e) { say(`สั่ง${isStore ? "ช่องออก" : "วาล์ว"}ไม่ได้: ${(e as Error).message}`); }
   }, [name, say, setNodes, nodes]);
   const fireClock = async (gid: string) => {
@@ -923,6 +919,25 @@ function Editor() {
       say(`ปล่อยไม่ได้: ${(e as Error).message}`);
     } finally {
       setRunBusy(false);
+    }
+  };
+  /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, with no run (phase 7
+   *  item 53, owner 11 Nov 2026: "กดดูดไปได้เลยโดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้"). The flow as it is now (the new pipe
+   *  to the store) is saved and made a version first, like ▶ ปล่อยออก. ids: these pieces, else all that can go. */
+  const toStore = async (node: string, store: string, ids: string[] | undefined, move: boolean): Promise<boolean> => {
+    const what = move ? "ดูด" : "ก๊อปปี้";
+    try {
+      await persist();
+      const v = await api.publish(name, flow);
+      const r = await api.stockToStore(name, { version_id: v.version_id, node, store, ids, move });
+      const n = (move ? r.moved : r.copied) ?? 0;
+      say(n ? `${what}เข้า ${label(store)} แล้ว ${n.toLocaleString()} ชิ้น${move ? " · หายจากกล่องนี้แล้ว" : " · ของเดิมยังอยู่ที่กล่องนี้"}`
+        : `ไม่มีชิ้นที่${what}ได้ (ต้องเป็นของที่เสร็จแล้ว และออกทางขาที่ต่อไป ${label(store)})`);
+      setStockSeq((x) => x + 1);
+      return true;
+    } catch (e) {
+      say(`${what}ไม่ได้: ${(e as Error).message}`);
+      return false;
     }
   };
   /** a gate at the end (valve, OR) becomes a 📥 กล่องเก็บของ, same id: what sits there stays with it */
@@ -1784,6 +1799,8 @@ function Editor() {
           onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); runBox(b); } : undefined}
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
           onRelease={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
+          stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
+          onToStore={(TEAM ? teamCanRun : true) ? (store, ids, move) => toStore(stockOpen, store, ids, move) : undefined}
           onChanged={() => setStockSeq((x) => x + 1)} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}
@@ -1886,4 +1903,36 @@ export default function App() {
       <Editor />
     </ReactFlowProvider>
   );
+}
+
+/** a valve / a 📥 กล่องเก็บของ's way out: open now? (the switch as set, else how it starts) */
+function gateOpen(g: AnvilNode | undefined, valves: Record<string, boolean>): boolean {
+  if (g?.type !== "gate") return true;
+  if (g.id in valves) return valves[g.id];
+  // a 📥 กล่องเก็บของ's way out starts closed (owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว")
+  return g.data.gtype === "store" ? g.data.config.open === true : g.data.config.open !== false;
+}
+const shutValve = (g: AnvilNode | undefined, valves: Record<string, boolean>) => g?.type === "gate" && g.data.gtype === "valve" && !gateOpen(g, valves);
+
+/** "ดูด / ก๊อปปี้" (phase 7 item 53): the 📥 กล่องเก็บของ a pipe from this node leads to, straight or through valves / OR,
+ *  and why not now (a closed valve on every way there) */
+function storesFrom(node: string, nodes: AnvilNode[], edges: AnvilEdge[], valves: Record<string, boolean>): { id: string; label: string; shut: string | null }[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const found = new Map<string, { label: string; shut: string | null }>();
+  const walk = (from: string, closed: string | null, seen: Set<string>) => {
+    for (const e of edges) {
+      if (e.source !== from) continue;
+      const t = byId.get(e.target);
+      if (t?.type !== "gate" || seen.has(t.id) || t.id === node) continue;
+      const g = t.data.gtype;
+      if (g === "store") {
+        const had = found.get(t.id);
+        if (!had || (had.shut && !closed)) found.set(t.id, { label: t.data.label, shut: closed });
+      } else if (g === "valve" || g === "or") {
+        walk(t.id, closed ?? (g === "valve" && !gateOpen(t, valves) ? t.data.label : null), new Set([...seen, t.id]));
+      }
+    }
+  };
+  walk(node, null, new Set());
+  return [...found].map(([id, v]) => ({ id, ...v }));
 }

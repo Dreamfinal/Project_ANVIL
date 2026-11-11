@@ -1242,6 +1242,27 @@ def team_stock_delete(name: str, body: dict[str, Any] = Body(...), member: dict[
                   node=str(body.get("node") or "") or None)
 
 
+@app.post("/api/team/flows/{name}/stock/to-store")
+def team_stock_to_store(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"ดูด" / "ก๊อปปี้" into a 📥 กล่องเก็บของ (phase 7 item 53), from the team web: a member who may edit and run."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _to_store(name, body)
+
+
+def _to_store(name: str, body: dict[str, Any]) -> dict[str, Any]:
+    from .stock import to_store
+    vid = str(body.get("version_id") or "")
+    try:
+        v = q._version(get_db(), vid)
+    except q.QueueError:
+        raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
+    if v["name"] != name:
+        raise HTTPException(422, "ผังเวอร์ชันนี้เป็นของโรงงานอื่น")
+    return to_store(get_db(), vid, str(body.get("node") or ""), str(body.get("store") or ""),
+                    body.get("ids") if isinstance(body.get("ids"), list) else None, bool(body.get("move")))
+
+
 @app.get("/api/team/factories")
 def team_factories(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The send gate's factory list in the team web: only the factories opened to the team (the names of the
@@ -2125,6 +2146,13 @@ def delete_stock(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     from .stock import delete
     return delete(get_db(), name, ids=body.get("ids") if isinstance(body.get("ids"), list) else None,
                   node=str(body.get("node") or "") or None)
+
+
+@app.post("/api/flows/{name}/stock/to-store", dependencies=[Depends(require_admin)])
+def stock_to_store(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"ดูด" (move: true) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, without a run:
+    {version_id, node, store, ids?: [...], move}."""
+    return _to_store(name, body)
 
 
 # ---------------------------------------------------------------- 📝 Note (phase 7 item 17)

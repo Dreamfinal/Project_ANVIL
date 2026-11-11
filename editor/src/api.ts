@@ -86,6 +86,8 @@ export type RunStatus = {
   /** team web only: the member's own machine, and whether this run is theirs */
   my_worker?: { name: string; online: boolean } | null; mine?: boolean;
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
+  /** seconds from the start of the run to now (still going) or to its last job (older Servers: missing) */
+  elapsed?: number;
   gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
   errors?: { box: string; label: string; status: string; error: string; log?: LogRef | null }[];
@@ -123,7 +125,9 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   /** waiting for a box: the box it came from */
   from?: string | null;
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
-  out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string };
+  out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string;
+  /** in a 📥 กล่องเก็บของ by "ดูด" / "ก๊อปปี้" (phase 7 item 53), not by a run */
+  copy?: boolean };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
@@ -299,6 +303,9 @@ export const api = {
   deleteNote: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}`),
   noteHistory: (flow: string, id: string) =>
     call<{ versions: NoteVersion[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}/history`),
+  /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, no run (phase 7 item 53) */
+  stockToStore: (flow: string, body: { version_id: string; node: string; store: string; ids?: string[]; move: boolean }) =>
+    call<{ moved?: number; copied?: number; store: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/to-store`, body),
   stockDelete: (flow: string, what: { ids?: string[]; node?: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),
   stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),

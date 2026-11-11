@@ -609,6 +609,21 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
     }, session=s)
 
 
+def open_routes(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
+                routes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The pipes a piece can take now: not the ones into a closed valve. Owner 11 Nov 2026: "วาว์ลอะ ควรมีพฤติกรรมที่ว่า
+    ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย" · "วาว์ล จะไม่มีของมากองอีก": a closed valve is a pipe taken off for now, nothing
+    waits in front of it. When every pipe of a port is shut the piece sits at that port (finished, still on its way
+    to what is behind the valve), so nothing is lost; "▶" on the box behind the valve takes it once the valve is open."""
+    gates = compiled.get("gates") or {}
+    if not any((gates.get(r["box"]) or {}).get("type") == "valve" for r in routes):
+        return routes
+    from .gates import _flow_name, valve_open
+    flow = _flow_name(db, s, run)
+    return [r for r in routes if (gates.get(r["box"]) or {}).get("type") != "valve"
+            or valve_open(db, s, flow, r["box"], gates[r["box"]].get("config") or {})]
+
+
 def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: str, port: str,
          pieces: list[dict[str, Any]], batch: bool = False, stats: dict[str, int] | None = None) -> dict[str, int]:
     """Send pieces leaving src:port along every pipe of that port.
@@ -617,7 +632,7 @@ def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: st
     job (used by AND / Buffer); otherwise every piece is its own delivery.
     """
     stats = stats if stats is not None else {"packets": 0, "routed": 0, "sinks": 0, "dropped": 0}
-    routes = compiled["routes"].get(f"{src}:{port}", [])
+    routes = open_routes(db, s, run, compiled, compiled["routes"].get(f"{src}:{port}", []))
     for pc in pieces:
         stats["packets"] += 1
         if not routes:
@@ -671,7 +686,7 @@ def send_together(db: Database, s, run: dict[str, Any], compiled: dict[str, Any]
     to_box: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for port, pc in parts:
         stats["packets"] += 1
-        routes = compiled["routes"].get(f"{src}:{port}", [])
+        routes = open_routes(db, s, run, compiled, compiled["routes"].get(f"{src}:{port}", []))
         if not routes:
             db.packets.insert_one({"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
                                    "items": pc.get("items") or [], "data": pc.get("data"), "hops": pc.get("hops") or {},
@@ -1342,7 +1357,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
     return {
         "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"), "state": state,
         "created_at": run["created_at"].isoformat(), "inputs": run.get("inputs", 0),
-        "jobs": totals, "boxes": {b: {"label": labels.get(b, {}).get("label", b), **c} for b, c in boxes.items()},
+        "elapsed": _elapsed(db, run, state), "jobs": totals, "boxes": {b: {"label": labels.get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
         "errors": errors, "waiting_for": waiting_for, "stats": box_stats(db, [run_id]),
@@ -1381,6 +1396,19 @@ def _light_state(db: Database, run_id: str) -> str:
 def _member_has_machine(db: Database, member: str) -> bool:
     m = db.members.find_one({"_id": member}, {"worker_id": 1}) or {}
     return bool(m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"], "revoked": {"$ne": True}}, {"_id": 1}))
+
+
+def _elapsed(db: Database, run: dict[str, Any], state: str) -> float:
+    """Seconds from the start of the run to now while it goes, else to when its last job ended (owner 12 Nov 2026:
+    "ตรงนี้นายมีบอก token รวม แต่นายลืมบอกเวลารวมอะ")."""
+    end = now()
+    if state not in ("running", "waiting", "stopping"):
+        # the last job that ended (a stopped run's work taken into another run later does not count)
+        done = db.jobs.find_one({"run_id": run["_id"], "finished_at": {"$exists": True}}, {"finished_at": 1}, sort=[("finished_at", -1)])
+        last = None if done else db.jobs.find_one({"run_id": run["_id"], "moved_to": {"$exists": False}}, {"updated_at": 1},
+                                                  sort=[("updated_at", -1)])
+        end = (done or {}).get("finished_at") or (last or {}).get("updated_at") or run["created_at"]
+    return round(max(0.0, (end - run["created_at"]).total_seconds()), 1)
 
 
 def _series_view(run: dict[str, Any], results: int) -> dict[str, Any]:
