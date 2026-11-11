@@ -20,7 +20,7 @@ export const OUT_HEAD = "ขาออก (output)";
  *  the port handles keep their places */
 export const NOTE_ROW = 26;
 export function boxHeight(d: BoxData) {
-  return BOX_HEAD + (d.notes?.length ? NOTE_ROW : 0) + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 10;
+  return BOX_HEAD + (d.notes?.length ? NOTE_ROW : 0) + PORT_HEAD + portRows(d.inputs, d.outputs, BOX_W).rows * ROW + 10;
 }
 export function groupPortsHeight(d: GroupData) {
   return GROUP_HEAD + PORT_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 12;
@@ -28,7 +28,49 @@ export function groupPortsHeight(d: GroupData) {
 export const GATE_W = 150;
 export const GATE_HEAD = 52;
 export function gateHeight(d: GateData) {
-  return GATE_HEAD + Math.max(d.inputs.length, d.outputs.length, 1) * ROW + 6;
+  return GATE_HEAD + portRows(d.inputs, d.outputs, GATE_W).rows * ROW + 6;
+}
+
+// ---------- port rows ----------
+// Input i and output i share a row while both names fit whole. When one pair does not, the node stacks them:
+// every input on a row of its own, then every output, so each name gets the node's whole width
+// (owner 11 Nov 2026: "พอคำมันยาวแล้วมันล้นเงี้ย ทำยังไงให้มันยังอ่านได้").
+type PortLike = { name: string; format?: string; required?: boolean };
+let measureCtx: CanvasRenderingContext2D | null | undefined;
+let measureFamily = "";
+/** Width in px of `s` at `px` in the canvas font; a rough guess where there is no canvas (tests). */
+export function textWidth(s: string, px = 12): number {
+  if (measureCtx === undefined) {
+    measureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+  }
+  if (!measureCtx) return s.length * px * 0.6;
+  if (!measureFamily && document.body) measureFamily = getComputedStyle(document.body).fontFamily || "sans-serif";
+  measureCtx.font = `${px}px ${measureFamily || "sans-serif"}`;
+  return measureCtx.measureText(s).width;
+}
+/** a port label as drawn: its name, "(ไม่บังคับ)", and the file-type chip (10px text + 4px padding each side + 4px gap) */
+export function portLabelWidth(p: PortLike, extra = ""): number {
+  let w = textWidth(extra + p.name) + (p.required === false ? textWidth(" (ไม่บังคับ)") : 0);
+  if (p.format) w += textWidth(`.${p.format}`, 10) + 12;
+  return w;
+}
+export type PortRows = { stacked: boolean; rows: number; inRow: (i: number) => number; outRow: (i: number) => number;
+  /** the label has its row to itself, so it may use the whole width */
+  inWide: (i: number) => boolean; outWide: (i: number) => boolean };
+/** Rows of a node `width` px wide, its labels 12px in from each edge with at least 10px between a pair. */
+export function portRows(inputs: PortLike[], outputs: PortLike[], width: number, outExtra = ""): PortRows {
+  const room = width - 24 - 10;
+  const n = Math.max(inputs.length, outputs.length);
+  let fits = true;
+  for (let i = 0; i < n && fits; i++) {
+    const a = inputs[i] ? portLabelWidth(inputs[i]) : 0;
+    const b = outputs[i] ? portLabelWidth(outputs[i], outExtra) : 0;
+    if (a && b && a + b > room) fits = false;
+  }
+  if (fits) return { stacked: false, rows: Math.max(n, 1), inRow: (i) => i, outRow: (i) => i,
+    inWide: (i) => !outputs[i], outWide: (i) => !inputs[i] };
+  return { stacked: true, rows: inputs.length + outputs.length, inRow: (i) => i, outRow: (i) => inputs.length + i,
+    inWide: () => true, outWide: () => true };
 }
 
 // ---------- gates ----------

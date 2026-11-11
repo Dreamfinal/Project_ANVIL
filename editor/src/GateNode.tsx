@@ -2,7 +2,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo, useContext } from "react";
 import { EditorContext } from "./context";
 import PresenceMark from "./PresenceMark";
-import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText } from "./model";
+import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText, portRows } from "./model";
 import type { GateData, GateNode as GateNodeType } from "./types";
 
 /** Logic-gate style symbols, drawn with the current text colour. */
@@ -67,7 +67,10 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   const isStore = data.gtype === "store";
   const hasSwitch = isValve || isStore; // a 📥 กล่องเก็บของ has its own valve on the way out
   const valveOpen = hasSwitch ? ctx.valveOpen(id) : true;
-  const rows = Math.max(data.inputs.length, data.outputs.length, 1);
+  const shut = isStore && !valveOpen ? "🔒 " : "";
+  // long names: inputs and outputs on rows of their own instead of side by side (model.portRows)
+  const pr = portRows(data.inputs, data.outputs, GATE_W, shut);
+  const rows = pr.rows;
   // light: shown while a run is watched; a valve always shows whether it is open
   const light = live ? live.light : isValve ? (valveOpen ? "green" : "red") : null;
   const waiting = data.gtype === "receive" ? ctx.inboxWaiting?.[id] ?? 0 : 0;
@@ -102,16 +105,18 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
         </button>
       )}
       <div className="ports" style={{ height: rows * ROW }}>
-        {data.inputs.map((p, i) => <div key={p.id} className="port-label in" style={{ top: i * ROW }}>{p.name}</div>)}
-        {data.outputs.map((p, i) => <div key={p.id} className="port-label out" style={{ top: i * ROW }}>{isStore && !valveOpen ? `🔒 ${p.name}` : p.name}</div>)}
+        {data.inputs.map((p, i) => <div key={p.id} className={`port-label in${pr.inWide(i) ? " wide" : ""}`} style={{ top: pr.inRow(i) * ROW }}
+          title={p.name}><span className="port-name">{p.name}</span></div>)}
+        {data.outputs.map((p, i) => <div key={p.id} className={`port-label out${pr.outWide(i) ? " wide" : ""}`} style={{ top: pr.outRow(i) * ROW }}
+          title={p.name}><span className="port-name">{shut}{p.name}</span></div>)}
       </div>
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left} className="h h-in"
-          style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + i * ROW + ROW / 2 }} />
+          style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + pr.inRow(i) * ROW + ROW / 2 }} />
       ))}
       {data.outputs.map((p, i) => (
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className={`h h-out${isStore && !valveOpen ? " h-shut" : ""}`}
-          style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + i * ROW + ROW / 2 }} />
+          style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + pr.outRow(i) * ROW + ROW / 2 }} />
       ))}
       <GateStock id={id} store={isStore} open={valveOpen} />
     </div>

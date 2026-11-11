@@ -187,6 +187,8 @@ label.check input { width: auto; margin: 0; }
 /* the name gives way, the file type (.md) always shows whole */
 .port-label .port-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .port-label .port-fmt { flex: none; }
+/* stacked rows (model.portRows): a label alone on its row may use the whole width */
+.port-label.wide { max-width: calc(100% - 24px); }
 
 /* ---------- handles ---------- */
 .react-flow__handle.h { width: 11px; height: 11px; border: 2px solid #fff; }

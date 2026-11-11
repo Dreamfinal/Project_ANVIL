@@ -5,7 +5,7 @@ import PresenceMark from "./PresenceMark";
 import { CrewBadge, SessionBars } from "./CrewView";
 import DonePeek from "./DonePeek";
 import LiveBadge from "./LiveBadge";
-import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, NOTE_ROW, OUT_HEAD, PORT_HEAD, ROW } from "./model";
+import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, NOTE_ROW, OUT_HEAD, PORT_HEAD, ROW, portRows } from "./model";
 import { NOTE_DRAG } from "./NotesTab";
 import StatsLine from "./StatsLine";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
@@ -31,7 +31,9 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const qc = data.executor.role === "qc";
   const counts = live?.boxes[id];
   const active = !!live?.running && (counts?.CLAIMED ?? 0) > 0;
-  const rows = Math.max(data.inputs.length, data.outputs.length, 1);
+  // long names: inputs and outputs on rows of their own instead of side by side (model.portRows)
+  const pr = portRows(data.inputs, data.outputs, BOX_W);
+  const rows = pr.rows;
   return (
     <div className={`box exec-${data.executor.type}${qc ? " role-qc-box" : ""}${selected ? " selected" : ""}${active ? " live-active" : ""}${noteOver ? " note-drop" : ""}${lit ? " note-lit" : ""}`}
       style={{ width: BOX_W }}
@@ -68,7 +70,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         {data.inputs.length > 0 && <div className="port-head in">{IN_HEAD}</div>}
         {data.outputs.length > 0 && <div className="port-head out">{OUT_HEAD}</div>}
         {data.inputs.map((p, i) => (
-          <div key={p.id} className="port-label in" style={{ top: PORT_HEAD + i * ROW }}
+          <div key={p.id} className={`port-label in${pr.inWide(i) ? " wide" : ""}`} style={{ top: PORT_HEAD + pr.inRow(i) * ROW }}
             title={`${p.name}${p.format ? ` .${p.format}` : ""}${p.required === false ? " (ไม่บังคับ)" : ""}`}>
             {/* a long name is cut short, the file type never is (owner 10 Nov 2026: "ย่อชื่อได้แต่อย่าซ่อนนามสกุล") */}
             <span className="port-name">{p.name}{p.required === false ? <span className="muted"> (ไม่บังคับ)</span> : null}</span>
@@ -76,7 +78,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           </div>
         ))}
         {data.outputs.map((p, i) => (
-          <div key={p.id} className="port-label out" style={{ top: PORT_HEAD + i * ROW }} title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
+          <div key={p.id} className={`port-label out${pr.outWide(i) ? " wide" : ""}`} style={{ top: PORT_HEAD + pr.outRow(i) * ROW }} title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
             <span className="port-name">{p.name}</span>{p.format && <span className="port-fmt">.{p.format}</span>}</div>
         ))}
       </div>
@@ -100,11 +102,11 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       )}
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left}
-          className="h h-in" style={{ top: PORT_TOP + noteH + i * ROW + ROW / 2 }} />
+          className="h h-in" style={{ top: PORT_TOP + noteH + pr.inRow(i) * ROW + ROW / 2 }} />
       ))}
       {data.outputs.map((p, i) => (
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right}
-          className="h h-out" style={{ top: PORT_TOP + noteH + i * ROW + ROW / 2 }} />
+          className="h h-out" style={{ top: PORT_TOP + noteH + pr.outRow(i) * ROW + ROW / 2 }} />
       ))}
     </div>
   );
