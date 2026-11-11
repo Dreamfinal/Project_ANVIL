@@ -170,7 +170,10 @@ label.check input { width: auto; margin: 0; }
 .issue-warning .box, .issue-warning .group { box-shadow: 0 0 0 2px #e2a33c; }
 .box-head { padding: 6px 10px 0 10px; border-bottom: 1px solid var(--line); }
 .box-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.box-meta { display: flex; gap: 4px; margin-top: 2px; }
+/* one row only: a long panel name is cut with "…", never wraps into the ports (owner 11 Nov 2026: "พอชื่อยาวแล้วมันเละเลย") */
+.box-meta { display: flex; gap: 4px; margin-top: 2px; align-items: center; overflow: hidden; min-width: 0; }
+.box-meta .badge { white-space: nowrap; flex-shrink: 0; line-height: 18px; }
+.box-meta .badge.panel-badge { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .badge { font-size: 11px; padding: 0 6px; border-radius: 99px; background: #efeee9; color: var(--muted); }
 .badge.warn { background: #fdf0d8; color: #8a5a00; }
 .script-name a { color: inherit; text-decoration: none; }
@@ -422,8 +425,9 @@ textarea.agents-md { font-size: 13px; line-height: 1.5; min-height: 180px; margi
 .md-heads summary { cursor: pointer; }
 .md-heads ol { margin: 4px 0 0; padding-left: 22px; color: var(--ink); }
 .read-test.modal { width: min(860px, 94vw); max-height: 85vh; }
-.read-test-how { background: #eef5fc; border-radius: 6px; padding: 8px 12px; line-height: 1.6; margin-bottom: 8px; }
-.read-test-how ol { margin: 4px 0; padding-left: 22px; }
+.read-test-how, .how-box { background: #eef5fc; border-radius: 6px; padding: 8px 12px; line-height: 1.6; margin-bottom: 8px; }
+.read-test-how ol, .how-box ul { margin: 4px 0; padding-left: 22px; }
+.how-box { margin-top: 10px; color: var(--ink, #333); }
 .read-test-cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; margin-top: 8px; }
 .read-test-cols ol { margin: 0; padding-left: 22px; line-height: 1.6; }
 .read-test-summary { white-space: pre-wrap; font: inherit; font-size: 13px; background: #f6f5f1; padding: 8px 10px;

@@ -54,7 +54,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
             <span className="badge net" title="กล่องนี้อนุญาตให้ออกเน็ต (ค้นเว็บได้)">🌐</span>
           )}
           {(data.executor.panel || main > 0) && (data.executor.type === "agent" || data.executor.type === "agent-python") && (
-            <span className="badge panel-badge" title={panelTitle(data.executor.panel?.count ?? 0, main)}>
+            <span className="badge panel-badge" title={`${data.executor.panel?.preset ? `ชุดปุ่ม: ${data.executor.panel.preset}\n` : ""}${panelTitle(data.executor.panel?.count ?? 0, main)}`}>
               🎛 {((data.executor.panel?.count ?? 0) + main).toLocaleString()} ปุ่ม
               {data.executor.panel?.preset ? ` · ${data.executor.panel.preset}` : ""}</span>
           )}
