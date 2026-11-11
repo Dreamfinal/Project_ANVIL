@@ -1948,6 +1948,32 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(e.exception.code, "VALVE_CLOSED")
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["st"]["here"], 1, "still kept")
 
+    def test_p16_waiting_counted_as_drawn_and_dots_only_where_pieces_went(self):
+        """Owner 12 Nov 2026: "ฉันรัน 1.2 แล้ว งานยังคา 1.1 อยู่เลย" (1.1 re-piped to 1.2 since the last publish: the run
+        window saw nothing waiting for 1.2) · "มันวิ่งไปทั้งสองเส้น ไปทั้เส้นกล่องทิ้ง และไปทั้ง 1.3" (a finished piece
+        flowed along every pipe of its box)."""
+        t, name = "p16", "นับตามผัง-p16"
+        A = box("A", outs=("out", "rej"), requires=[t])
+        to_b = flow([A, box("B", requires=[t]), box("C", requires=[t]), box("D", requires=[t])],
+                    [edge("A", "out", "B", "in"), edge("A", "rej", "D", "in")])
+        to_c = flow(to_b["nodes"], [edge("A", "out", "C", "in"), edge("A", "rej", "D", "in")])
+        self.workers(1, [t])
+        st = self.wait(self.start_named(name, to_c, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+                                        range={"from": "A", "to": "A"}))
+        self.assertEqual(st["results"], 2)
+        s = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
+        self.assertEqual((s["A"]["here"], s.get("B", {}).get("ready", 0), s["C"]["ready"]), (2, 0, 2), "as published")
+        s = self.admin.json("POST", f"/api/flows/{name}/stock/as-drawn", to_b)["boxes"]
+        self.assertEqual((s.get("B", {}).get("ready", 0), s.get("C", {}).get("ready", 0)), (2, 0), "as drawn now: for B")
+        s = self.admin.json("POST", f"/api/flows/{name}/stock/as-drawn", {"nodes": "?"})["boxes"]
+        self.assertEqual(s["C"]["ready"], 2, "not a flow: as published")
+        # the last box of the run's range keeps what it made: no dot leaves it
+        self.assertTrue(st["live"]["recent"])
+        self.assertEqual({tuple(r["ports"]) for r in st["live"]["recent"]}, {()}, "stayed at A")
+        # a whole run: A's piece goes out of "out" only, so only that pipe shows it
+        st = self.wait(self.start_named(name, to_b, [{"box": "A", "port": "in", "data": {"n": 3}}]))
+        self.assertEqual({tuple(r["ports"]) for r in st["live"]["recent"] if r["box"] == "A"}, {("out",)})
+
     def test_p13b_stopped_work_of_a_first_box_with_no_input_is_done_by_its_play(self):
         """Owner 12 Nov 2026 (a stopped run left one piece at 1.1 กำหนดรอบข่าว, a first box with no input; "▶ ทำ" on it
         started a run with "งานเสร็จ 0/0"): the stopped job of a box with no input ports is worked on again, not dropped."""
@@ -2168,6 +2194,9 @@ class RuntimeTests(unittest.TestCase):
     def test_p9_run_presets_saved_per_flow(self):
         p = self.admin.json("POST", "/api/flows/t/run-presets", {"name": "ผลิตจริง", "settings": {"conc": 10, "rounds": 3}})
         self.assertEqual([x["name"] for x in self.admin.json("GET", "/api/flows/t/run-presets")], ["ผลิตจริง"])
+        self.admin.json("PUT", f"/api/flows/t/run-presets/{p['id']}", {"name": "ผลิตจริง 2", "settings": {"conc": 4, "rounds": 1}})
+        self.assertEqual([(x["id"], x["name"], x["settings"]["conc"]) for x in self.admin.json("GET", "/api/flows/t/run-presets")],
+                         [(p["id"], "ผลิตจริง 2", 4)], "saved over, same id")
         self.admin.json("DELETE", f"/api/flows/t/run-presets/{p['id']}")
         self.assertEqual(self.admin.json("GET", "/api/flows/t/run-presets"), [])
 

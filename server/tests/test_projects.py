@@ -188,6 +188,11 @@ class FolderTests(unittest.TestCase):
         b = pj.add_preset(folder, "ข่าวด่วน", {"perSet": 2})
         self.assertEqual(sorted(p.name for p in (folder / "ชุดค่ารัน").iterdir()), ["ข่าวด่วน (2).json", "ข่าวด่วน.json"])
         self.assertEqual([x["id"] for x in pj.list_presets(folder)], [a["id"], b["id"]])
+        # ⚙ ปรับแต่ง (owner 12 Nov 2026): saved over, same id, file and place in the list
+        self.assertEqual(pj.update_preset(folder, a["id"], "ข่าวด่วนมาก", {"perSet": 5})["name"], "ข่าวด่วนมาก")
+        self.assertEqual([(x["id"], x["name"], x["settings"]) for x in pj.list_presets(folder)][0], (a["id"], "ข่าวด่วนมาก", {"perSet": 5}))
+        self.assertEqual(len(list((folder / "ชุดค่ารัน").iterdir())), 2)
+        self.assertIsNone(pj.update_preset(folder, "rp_none", "x", {}))
         self.assertTrue(pj.delete_preset(folder, a["id"]))
         self.assertEqual([x["settings"] for x in pj.list_presets(folder)], [{"perSet": 2}])
         self.assertEqual(pj.read_schedule(folder), {})

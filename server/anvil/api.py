@@ -1290,6 +1290,13 @@ def team_add_run_preset(name: str, body: dict[str, Any] = Body(...), member: dic
     return add_run_preset(name, body)
 
 
+@app.put("/api/team/flows/{name}/run-presets/{pid}")
+def team_update_run_preset(name: str, pid: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return update_run_preset(name, pid, body)
+
+
 @app.delete("/api/team/flows/{name}/run-presets/{pid}")
 def team_delete_run_preset(name: str, pid: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
@@ -2080,6 +2087,26 @@ def add_run_preset(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
     return {"id": pid, "name": title, "settings": settings}
 
 
+@app.put("/api/flows/{name}/run-presets/{pid}", dependencies=[Depends(require_admin)])
+def update_run_preset(name: str, pid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """⚙ ปรับแต่ง a saved run setting: save over it (its name and settings), it keeps its id."""
+    _path(name)
+    title = str(body.get("name") or "").strip()[:80]
+    settings = body.get("settings")
+    if not title or not isinstance(settings, dict) or len(json.dumps(settings)) > 20000:
+        raise HTTPException(422, "ต้องมีชื่อและค่าตั้งของแบบการรัน")
+    folder = _project_folder(name)
+    if folder is not None:
+        from .projects import update_preset
+        r = update_preset(folder, pid, title, settings)
+    else:
+        n = get_db().run_presets.update_one({"_id": pid, "flow": name}, {"$set": {"name": title, "settings": settings}}).matched_count
+        r = {"id": pid, "name": title, "settings": settings} if n else None
+    if r is None:
+        raise HTTPException(404, "ไม่พบแบบการรันนี้ (อาจถูกลบไปแล้ว)")
+    return r
+
+
 @app.delete("/api/flows/{name}/run-presets/{pid}", dependencies=[Depends(require_admin)])
 def delete_run_preset(name: str, pid: str) -> dict[str, Any]:
     folder = _project_folder(name)
@@ -2131,6 +2158,32 @@ def get_stock(name: str) -> dict[str, Any]:
     """Work sitting at each box over every run (phase 7 10E): {boxes: {id: {here, held, ready}}}."""
     from .stock import summary
     return summary(get_db(), name, lambda: _saved_flow(name))
+
+
+def _stock_as_drawn(name: str, body: Any) -> dict[str, Any]:
+    """What waits at each box counted with the pipes of the flow as drawn now (the run dialog, before the run
+    publishes it); a flow that does not compile is counted as last published."""
+    from .compile import compile_flow
+    from .stock import summary
+    drawn = None
+    if isinstance(body, dict) and isinstance(body.get("nodes"), list):
+        try:
+            drawn = compile_flow(body)
+        except Exception:  # noqa: BLE001 - not runnable as drawn: the run will say why
+            drawn = None
+    return summary(get_db(), name, lambda: _saved_flow(name), drawn=drawn)
+
+
+@app.post("/api/flows/{name}/stock/as-drawn", dependencies=[Depends(require_admin)])
+def get_stock_as_drawn(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    return _stock_as_drawn(name, body)
+
+
+@app.post("/api/team/flows/{name}/stock/as-drawn")
+def team_stock_as_drawn(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _stock_as_drawn(name, body)
 
 
 @app.get("/api/flows/{name}/stock/{node}", dependencies=[Depends(require_admin)])

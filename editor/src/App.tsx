@@ -172,6 +172,8 @@ function Editor() {
   const [runOpen, setRunOpen] = useState(false);
   /** the run dialog opened by "▶ ทำ" on a box: set to that box alone (null: the usual ▶ รัน) */
   const [runFor, setRunFor] = useState<string | null>(null);
+  /** the run dialog opened by ⚙ ปรับแต่ง on a saved run: that one loaded (null: none) */
+  const [runPreset, setRunPreset] = useState<string | null>(null);
   const [runBusy, setRunBusy] = useState(false);
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
@@ -353,7 +355,12 @@ function Editor() {
       if (seenDone.current.has(r.id)) continue;
       seenDone.current.add(r.id);
       if (r.ago > 1.5) continue; // opened the page in the middle of a run: older ones are not drawn
-      for (const e of edges) if (e.source === r.box) (add[e.id] ??= []).push({ key: `${r.id}:${e.id}`, color: colorOf(colors, r.w) });
+      // only the pipes of the ways out its pieces went (owner 12 Nov 2026: "มันวิ่งไปทั้งสองเส้น ไปทั้เส้นกล่องทิ้ง และไปทั้ง 1.3")
+      for (const e of edges) {
+        if (e.source !== r.box) continue;
+        if (r.ports && !r.ports.includes(parseHandle(e.sourceHandle)?.port ?? "")) continue;
+        (add[e.id] ??= []).push({ key: `${r.id}:${e.id}`, color: colorOf(colors, r.w) });
+      }
     }
     if (seenDone.current.size > 5000) seenDone.current = new Set([...seenDone.current].slice(-2000));
     const keys = new Set(Object.values(add).flat().map((p) => p.key));
@@ -512,6 +519,10 @@ function Editor() {
   const deletePreset = async (id: string) => {
     try { await api.deleteRunPreset(name, id); await loadPresets(); say("ลบแบบการรันแล้ว"); } catch (e) { say(`ลบไม่ได้: ${(e as Error).message}`); }
   };
+  const updatePreset = async (id: string, title: string, s: SavedRun) => {
+    try { await api.updateRunPreset(name, id, title, s); await loadPresets(); say(`บันทึกทับแบบการรัน "${title}" แล้ว`); }
+    catch (e) { say(`บันทึกไม่ได้: ${(e as Error).message}`); }
+  };
 
   useEffect(() => {
     if (TEAM) return; // valves and clocks act on runs: none in the team web
@@ -592,7 +603,28 @@ function Editor() {
     if (runActive) { say("รอบที่ดูอยู่ยังรันอยู่ กดหยุดหรือรอให้จบก่อน (หรือกดปิดแถบรอบรันเพื่อเลิกดู)"); return false; }
     return true;
   };
-  const openRun = (box?: string) => { if (canRun()) { if (TEAM) refreshTeamLink(); setRunFor(box ?? null); setRunOpen(true); } };
+  // what waits, counted with the pipes as drawn now: a pipe moved since the last publish counts as the run will take
+  // it (owner 12 Nov 2026: "ฉันรัน 1.2 แล้ว งานยังคา 1.1 อยู่เลย" · 1.1 re-piped to 1.2, the window saw nothing
+  // waiting and put a blank piece in)
+  const [runStock, setRunStock] = useState<Record<string, StockBox> | null>(null);
+  const openRun = async (box?: string, preset?: string) => {
+    if (!canRun()) return;
+    if (TEAM) refreshTeamLink();
+    setRunBusy(true);
+    try {
+      const r = await Promise.race([api.stockAsDrawn(name, flow), new Promise<null>((ok) => window.setTimeout(() => ok(null), 4000))]);
+      setRunStock(r ? r.boxes : null);
+    } catch { setRunStock(null); } finally { setRunBusy(false); }
+    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunOpen(true);
+  };
+  /** a saved run in the ▾ menu: ▶ runs it at once · ⚙ ปรับแต่ง (the run dialog with it loaded) / ลบ */
+  const presetItem = (p: RunPreset) => ({
+    label: `▶ ${p.name}`, onClick: () => quickRun(p), moreTitle: `ปรับแต่ง หรือลบ "${p.name}"`,
+    more: [
+      { label: "⚙ ปรับแต่ง…", onClick: () => openRun(undefined, p.id) },
+      { label: "🗑 ลบ", danger: true, onClick: () => { if (window.confirm(`ลบแบบการรัน "${p.name}"?`)) deletePreset(p.id); } },
+    ],
+  });
 
   /** team web: the member's receiving machine is installed but off → open it (anvil-worker://), and look again soon */
   const wakeIfOff = () => {
@@ -1575,7 +1607,7 @@ function Editor() {
                 title="รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า">▶ รัน</button>
               <Menu right title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
                 { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้ · บนเครื่องของคุณ" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
-                ...presets.map((p) => ({ label: `▶ ${p.name}`, onClick: () => quickRun(p) })),
+                ...presets.map((p) => presetItem(p)),
                 "sep",
                 { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: () => openRun() },
               ]} />
@@ -1584,7 +1616,7 @@ function Editor() {
             <button className="run-btn" onClick={() => openRun()} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
               { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
-              ...presets.map((p) => ({ label: `▶ ${p.name}`, onClick: () => quickRun(p) })),
+              ...presets.map((p) => presetItem(p)),
               "sep",
               { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: () => openRun() },
             ]} />
@@ -1803,7 +1835,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog key={runFor ?? ""} startBox={runFor ?? undefined} flowName={name} stock={stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />

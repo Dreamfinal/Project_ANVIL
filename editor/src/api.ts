@@ -33,7 +33,8 @@ export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "D
 export type JobProgress = { model?: string; effort?: string; steps?: number; last?: string; quiet?: number; age?: number };
 export type LiveJobs = {
   claimed: Record<string, { w: string; s: number; p?: JobProgress }[]>;
-  recent: { id: string; box: string; w: string; ago: number }[];
+  /** ports: the ways out its pieces went (only those pipes show a piece flowing) */
+  recent: { id: string; box: string; w: string; ago: number; ports?: string[] }[];
   workers: Record<string, string>;
 };
 /** a run in sets (phase 5 E) */
@@ -295,6 +296,9 @@ export const api = {
   /** "ปล่อยออก" on a 📥 กล่องเก็บของ: what is kept there goes along its pipe, on through the rest of the flow */
   releaseStore: (version_id: string, gate: string) => call<{ run_id: string; inputs: number; gate: string }>("POST", "/api/runs", { version_id, release: gate }),
   stock: (flow: string) => call<{ boxes: Record<string, StockBox> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock`),
+  /** the same, counted with the pipes as drawn now (not yet published): what the run about to start will take */
+  stockAsDrawn: (name: string, flow: Flow) =>
+    call<{ boxes: Record<string, StockBox> }>("POST", `/api/flows/${encodeURIComponent(name)}/stock/as-drawn`, flow),
   /** waiting = what waits for the box ("▶ ทำต่อ"), to look at before running; else what sits at it */
   stockPieces: (flow: string, node: string, waiting = false) =>
     call<{ pieces: StockPiece[]; more: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}${waiting ? "?waiting=1" : ""}`),
@@ -315,6 +319,9 @@ export const api = {
   runPresets: (flow: string) => call<RunPreset[]>("GET", `/api/flows/${encodeURIComponent(flow)}/run-presets`),
   addRunPreset: (flow: string, name: string, settings: SavedRun) =>
     call<RunPreset>("POST", `/api/flows/${encodeURIComponent(flow)}/run-presets`, { name, settings }),
+  /** ⚙ ปรับแต่ง: save over a saved run setting (same id) */
+  updateRunPreset: (flow: string, id: string, name: string, settings: SavedRun) =>
+    call<RunPreset>("PUT", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`, { name, settings }),
   deleteRunPreset: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`),
   manageWorker: (id: string, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean) =>
     call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`, paused == null ? {} : { paused }),

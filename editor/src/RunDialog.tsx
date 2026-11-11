@@ -27,6 +27,9 @@ type Props = {
   /** "▶ ทำ" on a box (owner 12 Nov 2026: "ถ้ารันจากตรงนี้ มันจะใช้ astra สูงสุดเลย แทนที่จะเลือกโมเดลได้"): open set to
    *  that box alone, working on what waits for it, so the AI can be picked like any run */
   startBox?: string;
+  /** ⚙ ปรับแต่ง on a saved run in the ▾ menu: open with it loaded, to change and save over */
+  startPreset?: string;
+  onUpdatePreset?: (id: string, name: string, s: SavedRun) => void;
 };
 
 export const DEFAULT_RUN: SavedRun = { perSet: 1, conc: 1, rounds: 1, forever: false, stOut: false, nOut: 25, stTok: false, nTok: 600000,
@@ -82,7 +85,7 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready, 0);
 
 export default function RunDialog({ flowName, entries, entryPorts, nodes, workers, colors, busy, presets, stock, onSavePreset, onDeletePreset,
-  onStart, onStartLocalWorker, onClose, team, startBox }: Props) {
+  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
   const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox } : DEFAULT_RUN));
@@ -242,8 +245,13 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     {" "}· {where}
     {scope === "fac" && onward === "wait" && sendsOf(flowName).length > 0 && <> · ของที่ส่งไป {sendsOf(flowName).join(", ")} รอที่นั่น</>}</>;
 
+  // the saved run being changed (kept while its settings are changed, so it can be saved over)
+  const [base, setBase] = useState<string>("");
+  const baseP = presets.find((x) => x.id === base);
+  useEffect(() => { if (startPreset) usePreset(startPreset); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const usePreset = (id: string) => {
     setPresetId(id);
+    setBase(id);
     const p = presets.find((x) => x.id === id);
     if (!p) return;
     setS({ ...DEFAULT_RUN, ...p.settings });
@@ -290,7 +298,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
               <option value="">แบบการรัน: ตั้งเอง</option>
               {presets.map((p) => <option key={p.id} value={p.id}>แบบการรัน: {p.name}</option>)}
             </select>
-            {presetId && <button className="link small danger-link" onClick={() => { onDeletePreset(presetId); setPresetId(""); }}>ลบ</button>}
+            {baseP && onUpdatePreset && presetId !== base && (
+              <button className="link small" title={`เก็บค่าที่ตั้งตอนนี้แทนของเดิมใน "${baseP.name}"`}
+                onClick={() => { onUpdatePreset(baseP.id, baseP.name, saved()); setPresetId(baseP.id); }}>บันทึกทับ "{baseP.name}"</button>)}
+            {presetId && <button className="link small danger-link" onClick={() => {
+              const p = presets.find((x) => x.id === presetId);
+              if (!window.confirm(`ลบแบบการรัน "${p?.name ?? ""}"?`)) return;
+              onDeletePreset(presetId); setPresetId(""); setBase("");
+            }}>ลบ</button>}
             {naming == null
               ? <button className="link small" onClick={() => setNaming("")}>บันทึกแบบนี้</button>
               : <span className="rd-name"><input autoFocus placeholder="ชื่อแบบการรัน" value={naming} onChange={(e) => setNaming(e.target.value)}

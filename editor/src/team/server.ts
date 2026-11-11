@@ -349,6 +349,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : ""; // ?waiting=1: what waits for the box
       return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}${query}` : ""}`);
     }
+    if (is("POST", "flows", null, "stock", "as-drawn")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/as-drawn`, await body());
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
@@ -362,6 +363,9 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     // ---- "แบบการรัน" (one list for everyone, kept on the owner's machine) · "สะสมทุกรอบ"
     if (is("GET", "flows", null, "run-presets")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/run-presets`);
     if (is("POST", "flows", null, "run-presets")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/run-presets`, await body());
+    if (is("PUT", "flows", null, "run-presets", null)) {
+      return pass("PUT", `/api/team/flows/${encodeURIComponent(b)}/run-presets/${encodeURIComponent(seg[3])}`, await body());
+    }
     if (is("DELETE", "flows", null, "run-presets", null)) {
       return pass("DELETE", `/api/team/flows/${encodeURIComponent(b)}/run-presets/${encodeURIComponent(seg[3])}`);
     }

@@ -481,6 +481,17 @@ def add_preset(folder: Path, title: str, settings: dict[str, Any], pid: str | No
     return {"id": pid, "name": title, "settings": settings}
 
 
+def update_preset(folder: Path, pid: str, title: str, settings: dict[str, Any]) -> dict[str, Any] | None:
+    """Save over a run setting (owner 12 Nov 2026: "ควรมีปุ่มฟันเฟือง ให้กดแล้วปรับแต่ง หรือลบทิ้งได้"): same id, same
+    file, same place in the list; the new name and settings."""
+    for x in list_presets(folder):
+        if x["id"] == pid:
+            doc = {"id": pid, "name": title, "settings": settings, "created_at": x["created_at"] or now_iso()}
+            _write_atomic(folder / PRESETS / x["file"], json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
+            return {"id": pid, "name": title, "settings": settings}
+    return None
+
+
 def delete_preset(folder: Path, pid: str) -> bool:
     for x in list_presets(folder):
         if x["id"] == pid:

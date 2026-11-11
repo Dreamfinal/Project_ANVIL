@@ -111,14 +111,20 @@ def _ends(compiled: dict[str, Any], into: dict[str, set[str]], d: str) -> set[st
 
 # --------------------------------------------------------------------------- what the canvas shows
 
-def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] | None = None) -> dict[str, Any]:
+def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] | None = None,
+            drawn: dict[str, Any] | None = None) -> dict[str, Any]:
     """Per node: here = pieces sitting there (finished, or results) · held = pieces of stopped runs waiting
     for it · ready = what "▶" on that box would work on now. saved = the flow as saved, for a factory that never
-    ran yet (no version of its own) while other factories already sent it pieces."""
+    ran yet (no version of its own) while other factories already sent it pieces.
+    drawn = the flow as drawn now, not yet published: counted with its pipes, as the run about to start will take
+    them (owner 12 Nov 2026: "ฉันรัน 1.2 แล้ว งานยังคา 1.1 อยู่เลย", 1.1 had been re-piped to 1.2 since the last
+    publish, so the run window saw nothing waiting for 1.2 and put a blank piece in instead)."""
     from .factories import INBOX
     f = _factory(db, name)
     v = _latest(f) if f is not None else None
-    if v is not None:
+    if drawn is not None:
+        compiled = drawn
+    elif v is not None:
         compiled = v["compiled"]
     else:
         if saved is None or not store.central(db)[INBOX].find_one({"flow": name, "status": "waiting"}, {"_id": 1}):

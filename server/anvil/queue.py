@@ -1443,10 +1443,22 @@ def live_view(db: Database, run_id: str) -> dict[str, Any]:
                                                  **({"p": pr} if pr else {})})
         wids.add(w)
     recent = []
-    for j in db.jobs.find({"run_id": run_id, "status": "DONE", "finished_at": {"$gte": t - timedelta(seconds=RECENT_SECONDS)}},
-                          {"box": 1, "lease": 1, "finished_at": 1}).sort("finished_at", -1).limit(300):
+    done = list(db.jobs.find({"run_id": run_id, "status": "DONE", "finished_at": {"$gte": t - timedelta(seconds=RECENT_SECONDS)}},
+                             {"box": 1, "lease": 1, "finished_at": 1}).sort("finished_at", -1).limit(300))
+    # the ways out each one's pieces went: only those pipes show a piece flowing (owner 12 Nov 2026: "มันวิ่งไปทั้ง
+    # สองเส้น … ทำให้สับสนมากว่าสรุปงานมันเสร็จหรือเสีย"); a piece that stays at the box (the run's last box, a box
+    # out of the run's range, a shut valve) flows nowhere
+    ports: dict[str, set[str]] = {}
+    if done:
+        for p in db.packets.find({"run_id": run_id, "origin.job": {"$in": [j["_id"] for j in done]},
+                                  "sink": {"$ne": True}, "drop_reason": {"$nin": ["OUT_OF_RANGE", "VALVE_CLOSED"]}},
+                                 {"origin": 1}):
+            o = p.get("origin") or {}
+            ports.setdefault(o.get("job"), set()).add(o.get("port"))
+    for j in done:
         w = (j.get("lease") or {}).get("worker")
-        recent.append({"id": j["_id"], "box": j["box"], "w": w, "ago": round((t - j["finished_at"]).total_seconds(), 2)})
+        recent.append({"id": j["_id"], "box": j["box"], "w": w, "ago": round((t - j["finished_at"]).total_seconds(), 2),
+                       "ports": sorted(ports.get(j["_id"], set()) - {None})})
         wids.add(w)
     names = {w["_id"]: w["name"] for w in db.workers.find({"_id": {"$in": [w for w in wids if w]}}, {"name": 1})}
     return {"claimed": claimed, "recent": recent, "workers": names}

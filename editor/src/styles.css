@@ -1169,3 +1169,12 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
   background: #fdf6e3; border: 1px solid #ecd9a4; }
 .stock-put select { width: auto; }
 .stock-put-note { flex-basis: 100%; }
+
+/* ⚙ on a saved run in the ▾ menu: ปรับแต่ง / ลบ (owner 12 Nov 2026) */
+.tb-menu .mrow { display: flex; align-items: center; gap: 2px; }
+.tb-menu .mrow .mmain { flex: 1; }
+.tb-menu .mgear { padding: 4px 8px; color: var(--muted); font-size: 15px; }
+.tb-menu .mgear:hover, .tb-menu .mgear.on { color: var(--ink, #333); background: #f3f2ee; }
+.tb-menu .mmore { display: flex; gap: 4px; padding: 2px 8px 6px 22px; }
+.tb-menu .mmore button { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); }
+.tb-menu .mmore .danger-text { color: #c0392b; }
