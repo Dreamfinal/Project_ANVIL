@@ -274,7 +274,7 @@ async def _team_cors(request: Request, call_next):
         resp = await call_next(request)
     if team:
         resp.headers["Access-Control-Allow-Origin"] = origin
-        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, OPTIONS"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"  # DELETE: notes, run settings
         resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Member-Key"
         resp.headers["Access-Control-Max-Age"] = "600"
         resp.headers["Vary"] = "Origin"
@@ -1240,6 +1240,48 @@ def team_stock_delete(name: str, body: dict[str, Any] = Body(...), member: dict[
     check_open(get_db(), name)
     return delete(get_db(), name, ids=body.get("ids") if isinstance(body.get("ids"), list) else None,
                   node=str(body.get("node") or "") or None)
+
+
+@app.get("/api/team/factories")
+def team_factories(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The send gate's factory list in the team web: only the factories opened to the team (the names of the
+    owner's other factories stay on the owner's machine)."""
+    from .teamshare import shared
+    open_ = set(shared(get_db()))
+    out = factories_list()
+    return {"factories": [f for f in out["factories"] if f["name"] in open_],
+            "links": [x for x in out["links"] if x["from"] in open_ and x["to"] in open_]}
+
+
+# "แบบการรัน" of a flow opened to the team: one list for everyone (the owner's and the team's), kept where the
+# owner's are; members who may edit and run add and delete them
+@app.get("/api/team/flows/{name}/run-presets")
+def team_run_presets(name: str, member: dict[str, Any] = Depends(require_member)) -> list[dict[str, Any]]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return get_run_presets(name)
+
+
+@app.post("/api/team/flows/{name}/run-presets")
+def team_add_run_preset(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return add_run_preset(name, body)
+
+
+@app.delete("/api/team/flows/{name}/run-presets/{pid}")
+def team_delete_run_preset(name: str, pid: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return delete_run_preset(name, pid)
+
+
+@app.get("/api/team/flows/{name}/stats")
+def team_flow_stats(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """"สะสมทุกรอบ" in the team web: every run of a flow opened to the team (everyone sees those runs)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return q.flow_stats(get_db(), name)
 
 
 @app.get("/api/team/runs/{run_id}")

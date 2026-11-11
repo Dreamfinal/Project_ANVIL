@@ -2214,16 +2214,18 @@ class RuntimeTests(unittest.TestCase):
         self.admin.json("POST", f"/api/runs/{run}/cancel")
 
         # the team web may call the member calls (and only those) from its own address
-        def preflight(path):
+        def preflight(path, header="Access-Control-Allow-Origin"):
             req = urllib.request.Request(self.url + path, method="OPTIONS", headers={
                 "Origin": "http://localhost:5174", "Access-Control-Request-Method": "GET",
                 "Access-Control-Request-Headers": "x-member-key"})
             try:
                 with urllib.request.urlopen(req, timeout=5) as resp:
-                    return resp.headers.get("Access-Control-Allow-Origin")
+                    return resp.headers.get(header)
             except urllib.error.HTTPError as e:
-                return e.headers.get("Access-Control-Allow-Origin")
+                return e.headers.get(header)
         self.assertEqual(preflight("/api/members/me"), "http://localhost:5174")
+        self.assertIn("DELETE", preflight("/api/team/flows/x/notes/y", "Access-Control-Allow-Methods"),
+                      "the team web deletes notes and run settings")
         self.assertIsNone(preflight("/api/members"), "owner calls are not open to the team web")
         self.assertIsNone(preflight("/api/workers"))
 
@@ -2328,6 +2330,9 @@ class RuntimeTests(unittest.TestCase):
             web.json("GET", f"/api/team/runs/{run}/{what}", headers=key)
         # the work sitting at the boxes (phase 7 10E): the member sees it, reads its files and may delete it
         qn = urllib.parse.quote(name)
+        # "สะสมทุกรอบ" in the team web: every run of the flow
+        stats = web.json("GET", f"/api/team/flows/{qn}/stats", headers=key)
+        self.assertEqual((stats["runs"], stats["stats"]["A"]["seconds"]["n"]), (1, 1))
         self.assertEqual(web.json("GET", f"/api/team/flows/{qn}/stock", headers=key)["boxes"]["A"]["here"], 1)
         pc = web.json("GET", f"/api/team/flows/{qn}/stock/A", headers=key)["pieces"]
         self.assertEqual((pc[0]["kind"], pc[0]["by"]), ("result", "มิ้นท์"))
@@ -2340,6 +2345,27 @@ class RuntimeTests(unittest.TestCase):
         nt = web.json("PUT", f"/api/team/flows/{qn}/notes/{nt['id']}", {"text": "- [x] 1\n"}, headers=key)
         self.assertEqual((nt["by"], [n["name"] for n in web.json("GET", f"/api/team/flows/{qn}/notes", headers=key)["notes"]]),
                          ("มิ้นท์", ["ของทีม"]))
+        # "แบบการรัน": one list for the owner and the team
+        pr = web.json("POST", f"/api/team/flows/{qn}/run-presets", {"name": "ชุดน้อง", "settings": {"perSet": 2}}, headers=key)
+        self.assertEqual([x["name"] for x in self.admin.json("GET", f"/api/flows/{qn}/run-presets")], ["ชุดน้อง"], "the owner sees it")
+        self.admin.json("POST", f"/api/flows/{qn}/run-presets", {"name": "ชุดหัวหน้า", "settings": {"perSet": 5}})
+        self.assertEqual([x["name"] for x in web.json("GET", f"/api/team/flows/{qn}/run-presets", headers=key)], ["ชุดน้อง", "ชุดหัวหน้า"])
+        web.json("DELETE", f"/api/team/flows/{qn}/run-presets/{pr['id']}", headers=key)
+        self.assertEqual([x["name"] for x in self.admin.json("GET", f"/api/flows/{qn}/run-presets")], ["ชุดหัวหน้า"])
+        for path in ("stats", "run-presets"):
+            with self.assertRaises(ApiError) as e:
+                web.json("GET", f"/api/team/flows/{urllib.parse.quote('ลับ')}/{path}", headers=key)
+            self.assertEqual(e.exception.status, 404, "only flows opened to the team")
+        # "ส่งไปโรงงาน": only the factories opened to the team
+        for fname in ("m3-รับ", "m3-ลับ"):
+            self.admin.json("PUT", "/api/flows/" + urllib.parse.quote(fname),
+                            {**flow([gate("ib", "receive", [], ["out"]), box("B", requires=[tag])], [edge("ib", "out", "B", "in")]), "name": fname})
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": "m3-รับ"}})
+        listed = web.json("GET", "/api/team/factories", headers=key)
+        self.assertIn("m3-รับ", [x["name"] for x in listed["factories"]])
+        self.assertNotIn("m3-ลับ", [x["name"] for x in listed["factories"]], "a factory not opened to the team stays unseen")
+        self.assertEqual(next(x for x in listed["factories"] if x["name"] == "m3-รับ")["inboxes"][0]["id"], "ib")
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$pull": {"names": "m3-รับ"}})
 
         # the owner's runs: seen, not stopped by a member · runs of flows not opened: not there
         own = self.start({**f, "name": "t"}, [{"box": "A", "port": "in", "data": {"n": 1}}])

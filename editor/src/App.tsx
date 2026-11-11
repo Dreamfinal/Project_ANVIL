@@ -489,9 +489,9 @@ function Editor() {
   // saved run settings ("แบบการรัน") of this flow, phase 5 E
   const [presets, setPresets] = useState<RunPreset[]>([]);
   const loadPresets = useCallback(async () => {
-    if (TEAM) return;
+    if (TEAM && !teamLinked) { setPresets([]); return; } // the team web: the owner's machine keeps them (one list for everyone)
     try { setPresets(await api.runPresets(name)); } catch { setPresets([]); }
-  }, [name]);
+  }, [name, teamLinked]);
   useEffect(() => { loadPresets(); }, [loadPresets]);
   const savePreset = async (title: string, s: SavedRun) => {
     try { await api.addRunPreset(name, title, s); await loadPresets(); say(`บันทึกแบบการรัน "${title}" แล้ว · อยู่ในเมนู ▾ ข้างปุ่มรันด้วย`); }
@@ -1547,8 +1547,16 @@ function Editor() {
               ]} />
             </span>
           ) : TEAM ? <>
-            {teamCanRun && <button className="run-btn" onClick={openRun}
-              title="รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า">▶ รัน</button>}
+            {teamCanRun && <span className="split">
+              <button className="run-btn" onClick={openRun}
+                title="รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า">▶ รัน</button>
+              <Menu right title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
+                { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้ · บนเครื่องของคุณ" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
+                ...presets.map((p) => ({ label: `▶ ${p.name}`, onClick: () => quickRun(p) })),
+                "sep",
+                { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: openRun },
+              ]} />
+            </span>}
           </> : <span className="split">
             <button className="run-btn" onClick={openRun} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[

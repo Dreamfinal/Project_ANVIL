@@ -106,7 +106,7 @@ function SendFields({ c, cfg, actions }: { c: GateConfig; cfg: (p: Partial<GateC
           cfg({ factory: e.target.value || undefined, inbox: f?.inboxes.length === 1 ? f.inboxes[0].id : undefined });
         }}>
           <option value="">— เลือกโรงงาน —</option>
-          {c.factory && !target && <option value={c.factory}>{c.factory} (ไม่พบแล้ว)</option>}
+          {c.factory && !target && <option value={c.factory}>{c.factory} ({TEAM ? "หัวหน้าไม่ได้เปิดให้ทีม" : "ไม่พบแล้ว"})</option>}
           {others.map((f) => <option key={f.name} value={f.name}>{f.name}{f.inboxes.length ? "" : " (ยังไม่มีช่องรับ)"}</option>)}
         </select>
       )}

@@ -326,6 +326,15 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       return pass("GET", `/api/team/runs/${encodeURIComponent(b)}${c ? `/${c}${query}` : ""}`);
     }
     if (method === "POST" && a === "runs" && seg.length === 3) return pass("POST", `/api/team/runs/${encodeURIComponent(b)}/${c}`, (await body()) ?? {});
+    // ---- "ส่งไปโรงงานอื่น": the factories opened to the team, with their inboxes
+    if (is("GET", "factories")) return pass("GET", "/api/team/factories");
+    // ---- "แบบการรัน" (one list for everyone, kept on the owner's machine) · "สะสมทุกรอบ"
+    if (is("GET", "flows", null, "run-presets")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/run-presets`);
+    if (is("POST", "flows", null, "run-presets")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/run-presets`, await body());
+    if (is("DELETE", "flows", null, "run-presets", null)) {
+      return pass("DELETE", `/api/team/flows/${encodeURIComponent(b)}/run-presets/${encodeURIComponent(seg[3])}`);
+    }
+    if (is("GET", "flows", null, "stats")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stats`);
 
     // ---- editing together (phase 7 item 6): the files changes hold go up first; the files the others'
     //      changes hold come down before the editor needs them
