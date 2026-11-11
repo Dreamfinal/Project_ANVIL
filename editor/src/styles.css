@@ -278,6 +278,10 @@ label.check input { width: auto; margin: 0; }
 .pipe-grip:hover .pipe-grip-hit { stroke: rgba(47, 111, 219, .12); }
 .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent); stroke-width: 2.4; }
 .react-flow__edge.edge-loop .react-flow__edge-path { stroke: #c98a1b; stroke-dasharray: 6 4; }
+/* a loop pipe given a colour: that colour, still dashed (owner 11 Nov 2026: "ลองเปลี่ยนสีเป็นสีเขียว แต่สีเส้นมันไม่เปลี่ยน") */
+.react-flow__edge.edge-loop:where(.edge-colored) .react-flow__edge-path { stroke: var(--pipe); }
+/* like every other pipe: blue while selected (green while things flow along it in a run comes later in this file) */
+.react-flow__edge.selected:where(.edge-loop) .react-flow__edge-path { stroke: var(--accent); }
 .react-flow__edge.edge-issue .react-flow__edge-path { stroke: var(--error); }
 .react-flow__edge-text { font-size: 11px; fill: #8a5b00; }
 
