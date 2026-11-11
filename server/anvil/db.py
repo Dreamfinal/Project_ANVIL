@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import os
+import socket
+import subprocess
+import threading
 import time
+from pathlib import Path
 from urllib.parse import urlparse
 
 from pymongo import ASCENDING, MongoClient
@@ -12,6 +16,64 @@ from pymongo.errors import OperationFailure
 
 MONGO_URI = os.environ.get("ANVIL_MONGO_URI", "mongodb://127.0.0.1:27027/?directConnection=true")
 DB_NAME = os.environ.get("ANVIL_DB", "anvil")
+
+# ---------- this machine's MongoDB, kept running by the Server ----------
+# On 11 Nov 2026 the MongoDB of this machine stopped at 10:41 with no word in its log, and nothing started it
+# again: the Server kept answering /api/health while every real request failed, and the team web could not get in.
+# So the Server starts it when it is not running (at start and every few seconds after), as its own process
+# outside the Server's, so stopping or restarting the Server never takes the database with it.
+ROOT = Path(__file__).resolve().parents[2]
+MONGOD = ROOT / ".runtime" / "mongodb" / "bin" / "mongod.exe"
+LOCAL_PORT = 27027
+_start_lock = threading.Lock()
+
+
+def _address(uri: str) -> tuple[str, int]:
+    u = urlparse(uri)
+    return u.hostname or "127.0.0.1", u.port or 27017
+
+
+def reachable(uri: str | None = None, timeout: float = 0.5) -> bool:
+    """Something is listening where the database should be (cheap: no login, no query)."""
+    try:
+        with socket.create_connection(_address(uri or MONGO_URI), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _ours(uri: str) -> bool:
+    """The database is the one this Server looks after: the default one on this machine, with mongod.exe here."""
+    return not os.environ.get("ANVIL_MONGO_URI") and uri == MONGO_URI and MONGOD.is_file() \
+        and _address(uri) == ("127.0.0.1", LOCAL_PORT)
+
+
+def ensure_local_mongo(uri: str | None = None, wait: float = 20.0) -> bool:
+    """Start this machine's MongoDB when it is not running. True when it had to be started now."""
+    uri = uri or MONGO_URI
+    if not _ours(uri) or reachable(uri):
+        return False
+    with _start_lock:
+        if reachable(uri):
+            return False
+        data = Path(os.environ.get("ANVIL_DATA_DIR", ROOT / "data"))
+        (data / "db").mkdir(parents=True, exist_ok=True)
+        args = [str(MONGOD), "--replSet", "rs0", "--port", str(LOCAL_PORT), "--bind_ip", "127.0.0.1",
+                "--dbpath", str(data / "db"), "--logpath", str(data / "mongod.log"), "--logappend"]
+        quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
+                 "close_fds": True, "cwd": str(ROOT)}
+        detached = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0)
+        try:  # out of whatever job the Server was started in, so closing that window does not stop the database
+            subprocess.Popen(args, creationflags=detached | breakaway, **quiet)  # noqa: S603 (our own mongod.exe)
+        except OSError:  # that job does not let a process leave it
+            subprocess.Popen(args, creationflags=detached, **quiet)  # noqa: S603
+        deadline = time.time() + wait
+        while time.time() < deadline:
+            if reachable(uri):
+                return True
+            time.sleep(0.3)
+        raise RuntimeError(f"MongoDB ไม่ขึ้นภายใน {wait:.0f} วินาที ดู {data / 'mongod.log'}")
 
 
 def ensure_replica_set(client: MongoClient, uri: str) -> None:
@@ -57,6 +119,7 @@ def ensure_indexes(db: Database) -> None:
 
 def connect(uri: str | None = None, db_name: str | None = None) -> Database:
     uri = uri or MONGO_URI
+    ensure_local_mongo(uri)
     # Initialise the replica set with a throw-away client. Connections opened before the node became
     # primary were handshaken without session support and would stay in the pool, failing transactions
     # at random later ("Sessions are not supported by this MongoDB deployment").

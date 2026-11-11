@@ -137,6 +137,18 @@ def _reaper(stop: threading.Event) -> None:
             print(f"[anvil] factory inboxes: {e!r}", flush=True)
 
 
+def _db_guard(stop: threading.Event) -> None:
+    """This machine's MongoDB stopped once with nothing to start it again (11 Nov 2026): look every 10 s."""
+    from .db import ensure_local_mongo
+    while not stop.wait(10):
+        try:
+            if ensure_local_mongo():
+                print(f"[anvil] {datetime.now():%Y-%m-%d %H:%M:%S} the database had stopped: started it again",
+                      flush=True)
+        except Exception as e:
+            print(f"[anvil] database guard: {e!r}", flush=True)
+
+
 BACKUP_HOURS = float(os.environ.get("ANVIL_BACKUP_HOURS", "24"))  # 0 = no automatic backups
 
 
@@ -170,6 +182,7 @@ async def lifespan(_app: FastAPI):
     t = threading.Thread(target=_reaper, args=(stop,), daemon=True, name="anvil-reaper")
     t.start()
     threading.Thread(target=_live_loop, args=(stop,), daemon=True, name="anvil-live").start()
+    threading.Thread(target=_db_guard, args=(stop,), daemon=True, name="anvil-db-guard").start()
     if BACKUP_HOURS > 0:
         threading.Thread(target=_backup_loop, args=(stop,), daemon=True, name="anvil-backup").start()
     if gateway().wanted():
@@ -318,7 +331,9 @@ def _project_files() -> dict[str, Path]:
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     # no key needed: a Worker asks this first, to be sure it talks to this ANVIL Server before sending its key
-    return {"ok": True, "service": "anvil", "version": __version__, "server_id": server_id()}
+    # "db": the database answers too (11 Nov 2026 it was down while this still said ok)
+    from .db import reachable
+    return {"ok": True, "service": "anvil", "version": __version__, "server_id": server_id(), "db": reachable()}
 
 
 def server_id() -> str:
@@ -2548,7 +2563,12 @@ def main() -> None:
 
     host = os.environ.get("ANVIL_HOST", "127.0.0.1")
     port = int(os.environ.get("ANVIL_PORT", "8790"))
-    uvicorn.run(app, host=host, port=port, reload=False, log_level=os.environ.get("ANVIL_LOG", "warning"))
+    # the Cloudflare tunnel keeps an idle connection to the Server open far longer than uvicorn's 5 s default; when
+    # the Server closed one first, the tunnel's next request on it failed ("server closed idle connection",
+    # owner saw the team web drop for ~2 min on 11 Nov 2026). Hold idle connections longer than the tunnel does
+    # (90 s), as WCB does.
+    uvicorn.run(app, host=host, port=port, reload=False, log_level=os.environ.get("ANVIL_LOG", "warning"),
+                timeout_keep_alive=120)
 
 
 if __name__ == "__main__":
