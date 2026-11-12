@@ -110,12 +110,47 @@ if "นี่คือการทดสอบอ่าน" in prompt:  # the "�
     (target / "สรุปการอ่าน.md").write_text("หัวข้อ\n" + "\n".join(f"- {h}: สรุป" for h in heads) + "\nจะทำงานอย่างไร: ทดสอบ\n",
                                          encoding="utf-8")
     sys.exit(0)
+live_seen = []  # LIVE_*: what the worker said of the receipt while this agent worked
+
+
+def live_result(after: int) -> str:
+    """Wait for the worker's result file to answer receipt number `after` (or say there is none)."""
+    import time
+    path = work / "_ผลตรวจใบยืนยัน.txt"
+    for _ in range(100):
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        m = re.match(r"^(ผ่าน|ไม่ผ่าน) \(ครั้งที่ (\d+)\)", text)
+        if (after == 0 and text.startswith("ยังไม่ได้รับ")) or (m and int(m.group(2)) >= after):
+            live_seen.append(text.splitlines()[0])
+            return text
+        time.sleep(0.1)
+    live_seen.append("ไม่มีผลตรวจ")
+    return ""
+
+
 if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" not in prompt:
     asked = [int(n) for n in re.findall(r'"(\d+)": "<ข้อความของบรรทัด', prompt)]
     lines = {str(n): ("ผิด" if "WRONG_RECEIPT" in prompt else md[n]) for n in asked}
-    (work / "_ยืนยันการอ่าน.json").write_text(json.dumps({"บรรทัด": lines, "หัวข้อ": heads}, ensure_ascii=False),
-                                              encoding="utf-8")
+    receipt = work / "_ยืนยันการอ่าน.json"
+    if "LIVE_MISSING_ONCE" in prompt:  # like 12 Nov 2026: the command that should write it failed; it reads the result
+        live_result(0)
+    tries = 0
+    if "LIVE_WRONG_ONCE" in prompt:  # like 12 Nov 2026: one line copied wrong ("D4" for "D5"); fix the line it names
+        bad = dict(lines)
+        bad[str(asked[-1])] = md[asked[-1]].replace("D5", "D4") if "D5" in md[asked[-1]] else "D4"
+        receipt.write_text(json.dumps({"บรรทัด": bad, "หัวข้อ": heads}, ensure_ascii=False), encoding="utf-8")
+        tries += 1
+        said = live_result(tries)
+        wrong = [int(n) for n in re.findall(r"บรรทัด (\d+) ที่คุณเขียนมา", said)]
+        live_seen.append(f"แก้บรรทัด {wrong}")
+    receipt.write_text(json.dumps({"บรรทัด": lines, "หัวข้อ": heads}, ensure_ascii=False), encoding="utf-8")
+    if "LIVE" in prompt:
+        live_result(tries + 1)
+if "LIVE" in prompt:
+    sys.stdout.write("web search: ประกาศ SET\n")  # the paid work starts only now
+    sys.stdout.flush()
 answer = "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\nfiles={paths}\n"
+answer += "".join(f"live: {s}\n" for s in live_seen)
 if "RUN_TOOL" in prompt:
     # use the Python the prompt names (on Windows: the worker's copy that the Codex sandbox may run)
     m = re.search(r'"([^"]+python[^"]*\.exe)" -X utf8', prompt) or re.search(r'"([^"]*python[^"]*)" -X utf8', prompt)

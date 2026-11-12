@@ -1691,6 +1691,73 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(st["results"], 0, "nothing flows on from a box that did not read its AGENTS.md")
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_r4_receipt_is_checked_in_session_before_the_first_web_search(self):
+        """Owner 12 Nov 2026 (run_30419940, station 1.2): a missing receipt and "D4" for "D5" were caught only after
+        the web search. Now the agent reads the result while it works, fixes it in the same session (one try,
+        one session id) and searches only after "ยืนยันการอ่านผ่าน"; a right receipt goes straight on."""
+        md = "# หน้าที่\nค้นประกาศ\n## ขั้นตอน\n" + "\n".join(f'"D5", ข้อ {i}' for i in range(1, 20)) + "\n# ข้อห้าม\nห้ามเดา\n"
+        cases = {"ok": ("", ["ผ่าน (ครั้งที่ 1)"], 1),
+                 "missing": ("LIVE_MISSING_ONCE\n", ["ยังไม่ได้รับใบยืนยัน", "ผ่าน (ครั้งที่ 1)"], 1),
+                 "wrong": ("LIVE_WRONG_ONCE\n", ["ไม่ผ่าน (ครั้งที่ 1)", "แก้บรรทัด", "ผ่าน (ครั้งที่ 2)"], 2)}
+        self.workers(1, ["r4"], env=self.FAKE)
+        for name, (word, said, tries) in cases.items():
+            with self.subTest(name):
+                f = flow([box("ag", requires=["r4"], executor={"type": "agent", "provider": "codex",
+                                                               "agents_md": md + "LIVE\n" + word})], [])
+                run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], max_attempts=1)
+                st = self.wait(run, timeout=60)
+                self.assertEqual(st["jobs"], {"DONE": 1}, "fixed in the same try: not sent back")
+                job = self.db.jobs.find_one({"run_id": run})
+                self.assertEqual(job["attempt"], 1)
+                self.assertEqual(job["read_check"]["live"], {"tries": tries, "passed": True, "searches_before": 0})
+                got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+                lives = [ln[6:] for ln in got.splitlines() if ln.startswith("live: ")]
+                self.assertEqual(len(lives), len(said), lives)
+                for want, have in zip(said, lives):
+                    self.assertTrue(have.startswith(want), (want, have))
+                if name == "missing":
+                    self.assertIn("_ยืนยันการอ่าน.json", got, "says the file name")
+                if name == "wrong":
+                    self.assertNotIn("แก้บรรทัด []", got, "the result names the wrong line")
+                log = self.body(self.admin.json("GET", f"/api/runs/{run}/logs")[0]["jobs"][0]["logs"][0])
+                self.assertEqual(len(re.findall(r"session id:", log)), 1, "one session")
+                passed, search = log.index("[ANVIL] ยืนยันการอ่านผ่าน"), log.index("web search:")
+                self.assertLess(passed, search, "the receipt passed before the first web search")
+                self.assertIn("[ANVIL] ลำดับ: ยืนยันการอ่านผ่าน → เริ่มค้นเว็บ", log)
+
+    def test_r5_live_receipt_check_and_search_order(self):
+        """ReceiptWatch on its own: the same lines as the end check, a write is checked once it stops changing,
+        and search_order counts searches before the pass."""
+        import tempfile
+        from anvil import worker as w
+        md = w.md_lines("# หน้าที่\nก\n## ขั้นตอน\n\"D5\",\nข\n")
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            rw = w.ReceiptWatch(d, md, [4])
+            self.assertTrue((d / w.RECEIPT_RESULT).read_text(encoding="utf-8").startswith("ยังไม่ได้รับใบยืนยัน"))
+            self.assertIsNone(rw.look())
+            (d / w.RECEIPT).write_text(json.dumps({"บรรทัด": {"4": "\"D4\","}, "หัวข้อ": ["หน้าที่", "ขั้นตอน"]}), encoding="utf-8")
+            self.assertIsNone(rw.look(), "just written: wait one look")
+            note = rw.look()
+            self.assertIn("ไม่ผ่าน", note)
+            said = (d / w.RECEIPT_RESULT).read_text(encoding="utf-8")
+            self.assertTrue(said.startswith("ไม่ผ่าน (ครั้งที่ 1): บรรทัด 4"), said)
+            self.assertIn('"\\"D4\\","', said, "shows what it wrote, not the answer")
+            self.assertNotIn("D5", said)
+            (d / w.RECEIPT).write_text(json.dumps({"บรรทัด": {"4": "\"D5\","}, "หัวข้อ": ["หน้าที่"]}), encoding="utf-8")
+            rw.look()
+            said = (d / w.RECEIPT_RESULT).read_text(encoding="utf-8")
+            self.assertIn("ขาด 1 หัวข้อ", rw.look() or said, "headings left out are counted, not named")
+            self.assertNotIn("ขั้นตอน", (d / w.RECEIPT_RESULT).read_text(encoding="utf-8"))
+            (d / w.RECEIPT).write_text(json.dumps({"บรรทัด": {"4": "\"D5\","}, "หัวข้อ": ["หน้าที่", "ขั้นตอน"]}), encoding="utf-8")
+            rw.look()
+            self.assertEqual(rw.look(), "[ANVIL] ยืนยันการอ่านผ่าน (ครั้งที่ 3)")
+            self.assertTrue(rw.passed)
+        log = ("web search: ก\n[ANVIL] ยืนยันการอ่านผ่าน (ครั้งที่ 1)\nweb search: ข\n"
+               + json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebFetch"}]}}) + "\n")
+        self.assertEqual(w.search_order(log), {"passed": True, "searches_before": 1, "searches": 3})
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_r3_read_test_button_returns_a_summary(self):
         t = "r3"
         node = box("ag", requires=[t], executor={"type": "agent-python", "provider": "codex", "agents_md": self.MD,

@@ -45,6 +45,8 @@ PACKAGES_EVERY = 60  # seconds between re-checks of the Python packages this mac
 
 
 RECEIPT = "_ยืนยันการอ่าน.json"  # read receipt, written by the agent next to ports.json (not sent along)
+RECEIPT_RESULT = "_ผลตรวจใบยืนยัน.txt"  # what the worker says of the receipt while the agent still works
+MARK = "[ANVIL] "  # lines the worker itself adds to log.txt (between what the AI tool prints)
 HEADING = re.compile(r"^#{1,6}\s+\S")
 
 
@@ -305,11 +307,21 @@ def receipt_block(check: list[int], has_headings: bool) -> str:
         + ("- \"หัวข้อ\": ทุกบรรทัดของ AGENTS.md ที่ขึ้นต้นด้วย # เรียงตามลำดับ ไม่ต้องใส่ # ข้างหน้า "
            "(ไม่นับบรรทัดที่อยู่ในกล่องโค้ด ``` ซึ่งเป็นแบบฟอร์มตัวอย่าง)\n" if has_headings
            else "- \"หัวข้อ\": AGENTS.md นี้ไม่มีบรรทัดที่ขึ้นต้นด้วย # ให้ใส่ []\n")
+        + f"- ทำใบยืนยันนี้เป็นอย่างแรก ก่อนค้นเว็บ รันสคริปต์ หรือเริ่มงานอื่น เครื่องจะตรวจให้ภายในไม่กี่วินาทีหลังเขียน "
+        f"แล้วเขียนผลไว้ที่ไฟล์ {RECEIPT_RESULT} ที่โฟลเดอร์งาน ให้อ่านไฟล์ผลนั้นทุกครั้งหลังเขียนใบยืนยัน "
+        "(ห้ามถือว่าเขียนสำเร็จจนกว่าผลจะบอกว่าผ่าน):\n"
+        "  · ขึ้นต้นด้วย \"ผ่าน\" = เริ่มงานได้เลย\n"
+        "  · ขึ้นต้นด้วย \"ไม่ผ่าน\" = กลับไปอ่านบรรทัดที่บอกใน AGENTS.md แก้ใบยืนยันแล้วเขียนใหม่ทั้งไฟล์ จากนั้นอ่านผลอีกครั้ง\n"
+        "  · ขึ้นต้นด้วย \"ยังไม่ได้รับ\" = ไม่มีไฟล์ใบยืนยันที่โฟลเดอร์งาน (คำสั่งที่ใช้เขียนอาจล้มเหลว) "
+        "ให้เขียนใหม่ด้วยวิธีอื่น เช่น เครื่องมือเขียนไฟล์โดยตรง แล้วอ่านผลอีกครั้ง\n"
+        "  · ถ้าผลยังเป็นของใบเก่า (เลขครั้งที่ไม่เปลี่ยน) ให้รอสักครู่แล้วอ่านใหม่\n"
     )
 
 
-def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, Any]:
-    """Compare the agent's receipt with the real AGENTS.md; raise ReadCheckFailed when it does not match."""
+def check_receipt(path: Path, lines: list[str], check: list[int], live: bool = False) -> dict[str, Any]:
+    """Compare the agent's receipt with the real AGENTS.md; raise ReadCheckFailed when it does not match.
+    live = the check the agent reads while it still works (ReceiptWatch): headings left out are counted, not named,
+    so the answer is not handed over; a wrong line carries .bad / .got so the agent sees what it wrote."""
     def norm(s: Any) -> str:
         return " ".join(str(s).split())
     if not path.exists():
@@ -328,7 +340,9 @@ def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, A
         if have != want and re.sub(r"^\d+\s*\|\s*", "", have) != want:  # also accept a copied "12 | " prefix
             bad.append(n)
     if bad:
-        raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: บรรทัด {', '.join(map(str, bad))} ไม่ตรงกับต้นฉบับ")
+        e = ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: บรรทัด {', '.join(map(str, bad))} ไม่ตรงกับต้นฉบับ")
+        e.bad, e.got = bad, {n: got.get(str(n)) for n in bad}
+        raise e
     want_h = sorted(norm(h) for h in md_headings(lines))
     have_h = r.get("หัวข้อ", [])
     if not isinstance(have_h, list):
@@ -344,11 +358,105 @@ def check_receipt(path: Path, lines: list[str], check: list[int]) -> dict[str, A
     missing = [h for h in dict.fromkeys(want_h) if h not in have_h]
     made_up = [h for h in dict.fromkeys(have_h) if h not in want_h and plain(h) not in real]
     if missing or made_up:
-        detail = (f"ขาด {', '.join(missing[:5])}" if missing else "") + (" · " if missing and made_up else "") + \
+        left_out = f"ขาด {len(missing)} หัวข้อ" if live else f"ขาด {', '.join(missing[:5])}"
+        detail = (left_out if missing else "") + (" · " if missing and made_up else "") + \
                  (f"ไม่มีในไฟล์ {', '.join(made_up[:5])}" if made_up else "")
         raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: รายชื่อหัวข้อไม่ตรง ({detail})")
     extra = [h for h in dict.fromkeys(have_h) if h not in want_h]
     return {"ok": True, "lines": check, "headings": len(want_h), **({"extra": extra} if extra else {})}
+
+
+class ReceiptWatch:
+    """Checks the read receipt while the agent still works (owner 12 Nov 2026, run_30419940 of โรงงานหาข่าว สูตร2:
+    two jobs of station 1.2 were sent back for a receipt that was missing / had "D4" for "D5" only after they had
+    searched the web, ~120k tokens redone). The same lines and the same AGENTS.md text as the check at the end:
+    the agent writes the receipt, reads RECEIPT_RESULT, fixes it in the same session and only then starts work.
+    The check at the end stays (a receipt changed after it passed still fails the job)."""
+
+    def __init__(self, folder: Path, lines: list[str], check: list[int]):
+        self.path, self.out = folder / RECEIPT, folder / RECEIPT_RESULT
+        self.lines, self.check = lines, check
+        self.seen: bytes | None = None  # the receipt as last checked (None = there was none)
+        self.pending: bytes | None = None  # as seen on the last look: checked once it stays the same for a look
+        self.tries, self.passed, self.unsent = 0, False, None
+        self._say(self._none())
+
+    def _none(self) -> str:
+        return (f"ยังไม่ได้รับใบยืนยัน: ไม่พบไฟล์ {RECEIPT} ที่โฟลเดอร์งาน ({self.path})\n"
+                f"เขียนไฟล์นี้ไว้ที่โฟลเดอร์งาน (ที่เดียวกับ ports.json ไม่ใช่ใน out/) แล้วอ่าน {RECEIPT_RESULT} อีกครั้ง\n")
+
+    def _say(self, text: str | None = None) -> None:
+        """Write the result file whole (a half-written one is never read); a file held open is tried next look."""
+        if text is not None:
+            self.unsent = text
+        if self.unsent is None:
+            return
+        tmp = self.out.with_name(self.out.name + ".tmp")
+        try:
+            tmp.write_text(self.unsent, encoding="utf-8")
+            os.replace(tmp, self.out)
+            self.unsent = None
+        except OSError:
+            pass
+
+    def look(self) -> str | None:
+        """Called a few times a second while the agent runs; returns a line for log.txt when the result changed."""
+        self._say()
+        try:
+            data = self.path.read_bytes() if self.path.is_file() else None
+        except OSError:
+            return None
+        if data == self.seen:
+            self.pending = data
+            return None
+        if data != self.pending:  # still being written: look again next time
+            self.pending = data
+            return None
+        self.seen = data
+        if data is None:
+            self.passed = False
+            self._say(self._none())
+            return MARK + f"ใบยืนยันการอ่านหายไป ({RECEIPT})"
+        self.tries += 1
+        try:
+            check_receipt(self.path, self.lines, self.check, live=True)
+        except ReadCheckFailed as e:
+            self.passed = False
+            why = str(e).replace("อ่าน AGENTS.md ไม่ครบ: ", "")
+            echo = "".join(f"- บรรทัด {n} ที่คุณเขียนมา: {json.dumps(v, ensure_ascii=False)}\n"
+                           for n, v in (getattr(e, "got", None) or {}).items())
+            self._say(f"ไม่ผ่าน (ครั้งที่ {self.tries}): {why}\n{echo}"
+                      f"กลับไปอ่านบรรทัดที่บอกใน AGENTS.md แล้วแก้ {RECEIPT} (เขียนใหม่ทั้งไฟล์) "
+                      f"จากนั้นอ่านไฟล์นี้อีกครั้ง ยังไม่ต้องเริ่มงาน\n")
+            return MARK + f"ใบยืนยันการอ่าน ครั้งที่ {self.tries}: ไม่ผ่าน ({why})"
+        self.passed = True
+        self._say(f"ผ่าน (ครั้งที่ {self.tries}): ใบยืนยันการอ่านตรงกับ AGENTS.md เริ่มทำงานได้เลย\n")
+        return MARK + f"ยืนยันการอ่านผ่าน (ครั้งที่ {self.tries})"
+
+
+def search_order(log_text: str) -> dict[str, Any]:
+    """In log.txt: how many web searches / page reads came before the first "ยืนยันการอ่านผ่าน" line, and in all
+    (Codex prints "web search: …"; Claude's stream-json has WebSearch / WebFetch tool uses)."""
+    before, total, passed = 0, 0, False
+    for s in log_text.splitlines():
+        s = s.strip()
+        if s.startswith(MARK + "ยืนยันการอ่านผ่าน"):
+            passed = True
+            continue
+        n = 0
+        if s.lower().startswith("web search:"):
+            n = 1
+        elif s.startswith("{") and ('"WebSearch"' in s or '"WebFetch"' in s):
+            try:
+                ev = json.loads(s)
+            except ValueError:
+                ev = {}
+            if ev.get("type") == "assistant":
+                n = sum(1 for c in ((ev.get("message") or {}).get("content") or [])
+                        if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") in ("WebSearch", "WebFetch"))
+        total += n
+        before += 0 if passed else n
+    return {"passed": passed, "searches_before": before, "searches": total}
 
 
 SOURCES = "_แหล่งที่มา.md"  # links an internet box used, written next to ports.json (not sent along)
@@ -577,6 +685,9 @@ class LogWatch:
 
     def _line(self, s: str) -> None:
         if not s:
+            return
+        if s.startswith(MARK):  # the worker's own line (e.g. the read receipt passed)
+            self.last = s[len(MARK):][:120]
             return
         if s.startswith("{") and '"type"' in s:  # Claude Code --output-format stream-json: one event per line
             self._claude(s)
@@ -978,7 +1089,29 @@ class Job:
         except OSError:
             return ""
 
-    def _run_process(self, cmd, shell: bool, timeout: float, stdin: str | None = None) -> None:
+    receipt_live: dict[str, Any] | None = None  # the read receipt as checked while the agent worked
+
+    def _receipt_order(self, receipt: "ReceiptWatch | None") -> None:
+        """After the agent: one line at the end of log.txt that says whether the receipt passed before the first
+        web search (what the owner looks for: "ยืนยันการอ่านผ่าน → เริ่มค้นเว็บ")."""
+        if receipt is None:
+            return
+        order = search_order(self._log_text())
+        self.receipt_live = {"tries": receipt.tries, "passed": order["passed"], "searches_before": order["searches_before"]}
+        if not order["passed"]:
+            note = f"ใบยืนยันการอ่านไม่ผ่านจนจบงาน (ส่งมา {receipt.tries} ครั้ง)"
+        elif order["searches_before"]:
+            note = f"คำเตือน: ค้นเว็บ {order['searches_before']} ครั้งก่อนยืนยันการอ่านผ่าน"
+        else:
+            note = "ลำดับ: ยืนยันการอ่านผ่าน → " + ("เริ่มค้นเว็บ" if order["searches"] else "เริ่มงาน")
+        try:
+            with open(self.dir / "log.txt", "ab") as f:
+                f.write(f"\n{MARK}{note}\n".encode("utf-8"))
+        except OSError:
+            pass
+
+    def _run_process(self, cmd, shell: bool, timeout: float, stdin: str | None = None,
+                     receipt: "ReceiptWatch | None" = None) -> None:
         env = {**os.environ, "ANVIL_IN": str(self.dir / "in"), "ANVIL_OUT": str(self.dir / "out"),
                "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8"}
         log_path = self.dir / "log.txt"
@@ -995,6 +1128,10 @@ class Job:
                     p.kill()
                     p.wait()
                     raise RuntimeError("หมดเวลา" if not self.lost.is_set() else "ใบจองหลุด หยุดงาน")
+                if receipt is not None and (note := receipt.look()):
+                    # the same file handle as the tool's output (one shared position), so the line lands in order
+                    log.write(f"\n{note}\n".encode("utf-8"))
+                    log.flush()
                 time.sleep(0.2)
         if p.returncode != 0:
             tail = log_path.read_bytes()[-1500:].decode("utf-8", "replace")
@@ -1110,6 +1247,7 @@ class Job:
             raise RuntimeError(why)
         self.tokens = None  # unknown until the AI tool says
         self.watch = LogWatch(self.dir / "log.txt", ex)  # what the canvas shows while it works
+        receipt = ReceiptWatch(self.dir, md, check) if check else None
         if provider == "claude":
             # stream-json: one event per line while it works (the canvas shows its steps, LogWatch), the last line
             # the result with the tokens used (golden triangle); in --print mode it needs --verbose
@@ -1123,9 +1261,10 @@ class Job:
             if allowed:
                 cmd += ["--allowedTools", *allowed]
             try:
-                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt)
             finally:
                 self.tokens = claude_tokens(self._log_text())
+                self._receipt_order(receipt)
         else:
             # example pictures go with the prompt itself (--image takes several values, so it comes
             # before another option, never right before the "-" that means "prompt from stdin")
@@ -1142,11 +1281,14 @@ class Job:
                 cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
             cmd.append("-")
             try:
-                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide)
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt)
             finally:
                 self.tokens = codex_tokens(self._log_text())  # a failed try costs tokens too
+                self._receipt_order(receipt)
         if check:
-            self.read_check = check_receipt(self.dir / RECEIPT, md, check)
+            # the check at the end stays: a receipt changed after it passed (or never passed) still fails the job
+            self.read_check = {**check_receipt(self.dir / RECEIPT, md, check),
+                               **({"live": self.receipt_live} if self.receipt_live else {})}
         if ex.get("panel_analyze"):
             from .panel import ANALYSIS_FILE, check_analysis
             path = out_dirs[box["outputs"][0]["id"]] / ANALYSIS_FILE

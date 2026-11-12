@@ -1024,7 +1024,13 @@ def _clean_read_check(rc: Any) -> dict[str, Any] | None:
         return None
     lines = [int(n) for n in (rc.get("lines") or []) if isinstance(n, int) and not isinstance(n, bool)][:10]
     heads = rc.get("headings")
-    return {"ok": bool(rc.get("ok")), "lines": lines, "headings": heads if isinstance(heads, int) else None}
+    out = {"ok": bool(rc.get("ok")), "lines": lines, "headings": heads if isinstance(heads, int) else None}
+    live = rc.get("live")  # checked while the agent worked: receipts sent, passed, web searches before it passed
+    if isinstance(live, dict):
+        num = lambda v: v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 10_000 else 0  # noqa: E731
+        out["live"] = {"tries": num(live.get("tries")), "passed": bool(live.get("passed")),
+                       "searches_before": num(live.get("searches_before"))}
+    return out
 
 
 def _clean_log(db: Database, log: Any) -> dict[str, Any] | None:
