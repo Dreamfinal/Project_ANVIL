@@ -1946,6 +1946,8 @@ function storesFrom(node: string, nodes: AnvilNode[], edges: AnvilEdge[], valves
       }
     }
   };
-  walk(node, null, new Set());
+  // from a 📥 กล่องเก็บของ (owner 12 Nov 2026: "ดูดของจากกล่องไปใส่อีกกล่องนึง"): its way out is a switch like a valve
+  const self = byId.get(node);
+  walk(node, self?.type === "gate" && self.data.gtype === "store" && !gateOpen(self, valves) ? `ช่องออกของ ${self.data.label}` : null, new Set());
   return [...found].map(([id, v]) => ({ id, ...v }));
 }

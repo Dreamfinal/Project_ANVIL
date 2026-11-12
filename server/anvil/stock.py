@@ -466,7 +466,8 @@ def store_paths(compiled: dict[str, Any], node: str) -> dict[str, list[tuple[str
 def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str] | None, move: bool) -> dict[str, Any]:
     """"ดูด" / "ก๊อปปี้" (phase 7 item 53, owner 11 Nov 2026: "งานที่มันทำเสร็จแล้ว แล้วคาอยู่ บางทีฉันอยากทำสำเนา มันไว้ก่อน
     … กดดูดไปได้เลยโดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้"): finished pieces sitting at a node go into a 📥 กล่องเก็บของ
-    its pipe leads to, with no run and no AI. move = they leave the node (gone from here, as if the store took
+    its pipe leads to, with no run and no AI; the node may be a store itself (what it keeps goes into the next one).
+    move = they leave the node (gone from here, as if the store took
     them); copy = they stay here too. The pipe must be open: a closed valve on the way means nothing goes (owner:
     "ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย"). ids = these pieces; None = every finished piece of the node that can go."""
     from .gates import valve_open
@@ -481,6 +482,11 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
     paths = store_paths(compiled, node).get(gate)
     if not paths:
         raise q.QueueError(422, "STORE_NOT_CONNECTED", f"ยังไม่ได้ต่อท่อจากกล่องนี้ไป {label}")
+    # from one 📥 กล่องเก็บของ into another (owner 12 Nov 2026: "ฉันอยากดูดของจากกล่องไปใส่อีกกล่องนึง (ฉันจะแบ๊คอัพมันไว้)"):
+    # its way out is a switch like a valve, so a closed one lets nothing go this way either
+    src = gates.get(node) or {}
+    if src.get("type") == "store" and not valve_open(f, None, flow, node, {"open": bool((src.get("config") or {}).get("open"))}):
+        raise q.QueueError(422, "STORE_CLOSED", f"ช่องออกของ {src.get('label') or node} ปิดอยู่ เปิดช่องออกก่อน")
     shut = {x for _, vs in paths for x in vs
             if not valve_open(f, None, flow, x, gates[x].get("config") or {})}
     ports = {p for p, vs in paths if not set(vs) & shut}

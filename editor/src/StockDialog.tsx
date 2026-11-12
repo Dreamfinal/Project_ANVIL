@@ -78,17 +78,25 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const [target, setTarget] = useState(() => (stores.find((s) => !s.shut) ?? stores[0])?.id ?? "");
   const dest = stores.find((s) => s.id === target) ?? stores[0];
   const canPut = !!onToStore && !!dest && !dest.shut && !busy;
-  const putTitle = (move: boolean) => !dest ? "" : dest.shut ? `วาล์ว ${dest.shut} ที่อยู่ระหว่างทางไป ${dest.label} ปิดอยู่ · เปิดวาล์วก่อน`
-    : move ? `ย้ายเข้า ${dest.label} ไม่ต้องรัน · หายจากกล่องนี้ กล่องถัดไปจะไม่ได้ชิ้นนี้` : `ทำสำเนาเข้า ${dest.label} ไม่ต้องรัน · ของเดิมยังอยู่ที่กล่องนี้`;
+  // shut: a valve on the way, or (from a store) its own way out, "ช่องออกของ …"
+  const ownExit = !!dest?.shut?.startsWith("ช่องออกของ");
+  const shutWhy = !dest?.shut ? "" : ownExit ? `${dest.shut} ปิดอยู่ · กดเปิดช่องออกที่กล่องนี้ก่อน`
+    : `วาล์ว ${dest.shut} ที่อยู่ระหว่างทางไป ${dest.label} ปิดอยู่ · เปิดวาล์วก่อน`;
+  const putTitle = (move: boolean) => !dest ? "" : dest.shut ? shutWhy
+    : move ? `ย้ายเข้า ${dest.label} ไม่ต้องรัน · หายจากกล่องนี้${store ? "" : " กล่องถัดไปจะไม่ได้ชิ้นนี้"}` : `ทำสำเนาเข้า ${dest.label} ไม่ต้องรัน · ของเดิมยังอยู่ที่กล่องนี้`;
   const put = async (ids: string[] | undefined, move: boolean, n: number) => {
     if (!onToStore || !dest) return;
-    if (move && !ids && !window.confirm(`ดูดของที่เสร็จแล้ว ${n.toLocaleString()} ชิ้นจาก ${label} เข้า ${dest.label}?\nของจะหายจากกล่องนี้ กล่องถัดไปจะไม่ได้ของพวกนี้ (ปล่อยออกจากกล่องเก็บของได้ภายหลัง)`)) return;
+    if (move && !ids && !window.confirm(store
+      ? `ดูดของที่เก็บไว้ ${n.toLocaleString()} ชิ้นจาก ${label} เข้า ${dest.label}?\nของจะย้ายไปอยู่ที่ ${dest.label} หายจากกล่องนี้ (อยากให้ยังอยู่ที่นี่ด้วย ใช้ ก๊อปปี้)`
+      : `ดูดของที่เสร็จแล้ว ${n.toLocaleString()} ชิ้นจาก ${label} เข้า ${dest.label}?\nของจะหายจากกล่องนี้ กล่องถัดไปจะไม่ได้ของพวกนี้ (ปล่อยออกจากกล่องเก็บของได้ภายหลัง)`)) return;
     setBusy(true);
     try {
       if (await onToStore(dest.id, ids, move)) await load();
     } finally { setBusy(false); }
   };
-  const finished = pieces?.filter((p) => p.kind === "on").length ?? 0;
+  // what can go: a box's finished pieces, or what a store keeps (into the next store, owner 12 Nov 2026)
+  const movable = (p: StockPiece) => p.kind === "on" || p.kind === "kept";
+  const finished = pieces?.filter(movable).length ?? 0;
 
   const total = (stock?.here ?? 0) + (stock?.held ?? 0);
   return (
@@ -126,12 +134,16 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             <button disabled={!canPut || finished === 0} title={putTitle(false)} onClick={() => put(undefined, false, stock?.here ?? finished)}>
               📋 ก๊อปปี้ทั้งหมด</button>
             <div className="small muted stock-put-note">{dest.shut
-              ? <>⚠ วาล์ว <b>{dest.shut}</b> ที่อยู่ระหว่างทางปิดอยู่ ของจึงส่งเข้าไม่ได้ · เปิดวาล์วก่อน แล้วค่อยกด</>
+              ? ownExit ? <>⚠ <b>{dest.shut}</b> ปิดอยู่ ของจึงส่งเข้าไม่ได้ · กดเปิดช่องออกที่กล่องนี้ก่อน แล้วค่อยกด</>
+                : <>⚠ วาล์ว <b>{dest.shut}</b> ที่อยู่ระหว่างทางปิดอยู่ ของจึงส่งเข้าไม่ได้ · เปิดวาล์วก่อน แล้วค่อยกด</>
               : <><b>ดูด</b> = ย้ายเข้ากล่องเก็บของ หายจากกล่องนี้ · <b>ก๊อปปี้</b> = ทำสำเนาเข้าไป ของเดิมยังอยู่ · ทั้งสองแบบไม่ใช้ AI ไม่เสียโควตา</>}</div>
           </div>
         )}
         {!waiting && !store && onToStore && !dest && finished > 0 && (
           <div className="small muted">💡 อยากเก็บงานพวกนี้ไว้ก่อน: ต่อท่อจากขาออกของกล่องนี้ไป 📥 กล่องเก็บของ (ผ่านวาล์วได้) แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
+        )}
+        {!waiting && store && onToStore && !dest && finished > 0 && (
+          <div className="small muted">💡 อยากแบ็กอัปของพวกนี้ไว้อีกที่: ต่อท่อจากขา 'ปล่อยออก' ไป 📥 กล่องเก็บของอีกกล่อง เปิดช่องออก แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
         )}
         {!waiting && (stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
           {!onRun && <span className="muted"> · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>}</div>}
@@ -155,7 +167,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                   ? <span className="muted small" title="สำเนา ได้เลขเรื่องใหม่ของตัวเอง ระบบจะไม่นับเป็นเรื่องเดียวกับต้นฉบับ">· ก๊อปจาก เรื่อง {p.copy_of.slice(-6)}</span>
                   : <span className="muted small" title="เข้ามาด้วยปุ่มดูด ไม่ได้มาจากการรัน">· ดูดมา</span>)}
                 <span className="grow" />
-                {p.kind === "on" && onToStore && dest && <>
+                {movable(p) && onToStore && dest && <>
                   <button className="link small" disabled={!canPut} title={putTitle(true)} onClick={() => put([p.id], true, 1)}>📥 ดูด</button>
                   <button className="link small" disabled={!canPut} title={putTitle(false)} onClick={() => put([p.id], false, 1)}>📋 ก๊อปปี้</button>
                 </>}

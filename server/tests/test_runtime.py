@@ -1933,6 +1933,33 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(sorted(p["data"]["n"] for p in self.admin.json("GET", f"/api/runs/{r['run_id']}/results")),
                          sorted([at_a[0]["data"]["n"], 1, 2, 3]))
 
+    def test_p15c_pull_or_copy_from_one_store_into_another(self):
+        """Owner 12 Nov 2026: "ฉันอยากดูดของจากกล่องไปใส่อีกกล่องนึง (ฉันจะแบ๊คอัพมันไว้) แต่มันดูดจากกล่องเก็บของใส่กล่องเก็บ
+        ของไม่ได้" · "ก๊อปปี้ด้วย": what a store keeps is copied / pulled into the store its pipe leads to, only while
+        its way out is open."""
+        t, name = "p15c", "เก็บต่อเก็บ-p15c"
+        f = flow([box("A", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("bk", "store", ["in"], ["out"])],
+                 [edge("A", "out", "st", "in"), edge("st", "out", "bk", "in")])
+        self.workers(1, [t])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)]))
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        put = lambda **b: self.admin.json("POST", f"/api/flows/{name}/stock/to-store", {"version_id": vid, "node": "st", "store": "bk", **b})  # noqa: E731
+        here = lambda g: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(g, {}).get("here", 0)  # noqa: E731
+        self.assertEqual((here("st"), here("bk")), (3, 0))
+        with self.assertRaises(ApiError) as e:
+            put(move=False)
+        self.assertEqual(e.exception.code, "STORE_CLOSED", "its way out starts closed")
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
+        kept = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
+        self.assertEqual(put(ids=[kept[0]["id"]], move=False)["copied"], 1)
+        self.assertEqual((here("st"), here("bk")), (3, 1), "a copy: still in the first store")
+        self.assertEqual(put(move=False)["copied"], 3)
+        self.assertEqual((here("st"), here("bk")), (3, 4))
+        self.assertEqual(put(move=True)["moved"], 3)
+        self.assertEqual((here("st"), here("bk")), (0, 7), "pulled: all in the backup")
+        self.assertEqual(sorted(p["data"]["n"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"]),
+                         sorted([kept[0]["data"]["n"], 1, 2, 3, 1, 2, 3]))
+
     def test_p15b_a_store_lets_nothing_out_through_a_closed_valve(self):
         """"▶ ปล่อยออก" with the store's only way out through a closed valve: refused, nothing taken out."""
         t, name = "p15b", "ปล่อยวาล์ว-p15b"
