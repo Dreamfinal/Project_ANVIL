@@ -75,6 +75,13 @@ export type BoxStats = { seconds?: Stat | null; tokens?: Stat | null; score?: St
   wasted?: { tries: number; seconds: number; tokens: number } };
 export type Metrics = { seconds: number | null; tokens: number | null };
 export type ReadCheck = { box: string; label: string; passed: number; wrong: number; last_wrong: string | null };
+/** the read test window's view of its job (server api._read_test_view) */
+export type ReadTestView = {
+  state: string; status: string | null; tries: number; max_tries: number;
+  session: { w: string; s: number; p?: JobProgress; name: string } | null;
+  avg: number | null; ai: { provider?: string; model?: string; effort?: string } | null;
+  waiting: string | null; summary: string | null; error: string | null; rolls: string[];
+};
 export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled" | "stopping" | "stopped";
   live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" };
@@ -130,7 +137,9 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   /** in a 📥 กล่องเก็บของ by "ดูด" / "ก๊อปปี้" (phase 7 item 53), not by a run */
   copy?: boolean;
   /** a copy: the story it was copied from (the copy has a story id of its own) */
-  copy_of?: string };
+  copy_of?: string;
+  /** kept in a 📥 กล่องเก็บของ: the box that made it and its way out there, where "↩ คืนกลับ" puts it back */
+  home?: { box: string; label: string; port: string } };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
@@ -312,6 +321,10 @@ export const api = {
   /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, no run (phase 7 item 53) */
   stockToStore: (flow: string, body: { version_id: string; node: string; store: string; ids?: string[]; move: boolean }) =>
     call<{ moved?: number; copied?: number; store: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/to-store`, body),
+  /** "↩ คืนกลับ": what a 📥 กล่องเก็บของ keeps goes back to the box that made it, finished again (no run, no pipe) ·
+   *  keep: the backup stays in the store too */
+  stockRestore: (flow: string, body: { version_id: string; store: string; ids?: string[]; keep: boolean }) =>
+    call<{ restored: number; stayed: number; kept: boolean }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
   stockDelete: (flow: string, what: { ids?: string[]; node?: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),
   stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),
@@ -345,8 +358,11 @@ export const api = {
   runRolls: (id: string) => call<BoxRolls[]>("GET", `/api/runs/${id}/rolls`),
   scriptPackages: (scripts: { name: string; sha256: string }[]) =>
     call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages", { scripts }),
-  readTest: (box: { label: string; executor: unknown; requires: string[] }) =>
-    call<{ run_id: string }>("POST", "/api/read-test", { box }),
+  readTest: (box: { label: string; executor: unknown; requires: string[] }, ai?: { provider?: string; model?: string; effort?: string }) =>
+    call<{ run_id: string }>("POST", "/api/read-test", { box, ...(ai ? { ai } : {}) }),
+  /** where a read test is (owner 12 Nov 2026: "ไม่รู้เลยว่าต้องรอไปอีกนานแค่ไหน และมันค้างหรือเปล่า") */
+  readTestView: (runId: string) => call<ReadTestView>("GET", `/api/read-test/${encodeURIComponent(runId)}`),
+  readTestCancel: (runId: string) => call<{ cancelled_jobs: number }>("POST", `/api/read-test/${encodeURIComponent(runId)}/cancel`),
   text: async (sha256: string) => { const r = await fetch(`/api/blobs/${sha256}`); if (!r.ok) throw new Error(`${r.status}`); return r.text(); },
   workers: () => call<WorkersState>("GET", "/api/workers"),
   valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),

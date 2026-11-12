@@ -5,7 +5,7 @@ export default function LiveBadge({ c, compact }: { c: Counts | undefined; compa
   const ready = c?.READY ?? 0, busy = c?.CLAIMED ?? 0, done = c?.DONE ?? 0;
   const bad = (c?.FAILED ?? 0) + (c?.DEAD ?? 0);
   const unread = c?.READ_FAILS ?? 0;
-  if (!c || ready + busy + done + bad === 0) return <div className="live idle">ยังไม่มีงาน</div>;
+  if (!c || ready + busy + done + bad === 0) return <div className="live idle" title="นับเฉพาะรอบที่กำลังดูอยู่ · ของที่คาจากรอบก่อนดูที่ 📦">รอบนี้ยังไม่มีงาน</div>;
   return (
     <div className="live">
       {ready > 0 && <span className="lc ready" title="รอในคิว">รอ {ready}</span>}

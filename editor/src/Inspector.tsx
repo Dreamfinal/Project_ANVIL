@@ -840,13 +840,14 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
           )}
           <div className="muted small">ทุกบรรทัดถูกส่งให้ Agent ในคำสั่งงานโดยตรง พร้อมเลขบรรทัด และทุกงาน Agent ต้องเขียน
             ใบยืนยันการอ่าน (คัดลอกบรรทัดที่ระบบสุ่ม + รายชื่อหัวข้อ) ไม่ตรง = งานล้มเหลวแล้วทำใหม่</div>
-          {!TEAM && <div className="row-btns">
+          {/* the team web too (owner 12 Nov 2026: "น้องๆฉันใช้ปุ่มทดลองอ่านไม่ได้"): on the member's own machine */}
+          <div className="row-btns">
             <button disabled={!text.trim()} onClick={() => setReadTest(true)}
               title={"เช็กว่า Agent เข้าใจคำสั่งที่คุณเขียนถูกไหม ก่อนให้ทำงานจริง\n"
                 + "Agent อ่าน AGENTS.md แล้วสรุปทุกหัวข้อ ให้คุณอ่านเทียบกับที่เขียนไว้\n"
                 + "ไม่ได้ทำงานจริง · ใช้โควตา AI 1 ครั้งต่อการกด"}>ทดสอบอ่าน</button>
-            <span className="muted small">เช็กว่า Agent เข้าใจคำสั่งถูกไหม ก่อนทำงานจริง · ไม่ทำงานจริง · ใช้โควตา AI 1 ครั้ง</span>
-          </div>}
+            <span className="muted small">เช็กว่า Agent เข้าใจคำสั่งถูกไหม ก่อนทำงานจริง · ไม่ทำงานจริง · ใช้โควตา AI 1 ครั้ง{TEAM ? " (ของเครื่องคุณ)" : ""}</span>
+          </div>
           {readTest && <ReadTestDialog box={{ label: box.label, executor: ex, requires: box.requires }} onClose={() => setReadTest(false)} />}
         </div>
       )}

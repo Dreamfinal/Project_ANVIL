@@ -944,12 +944,31 @@ function Editor() {
       const v = await api.publish(name, flow);
       const r = await api.stockToStore(name, { version_id: v.version_id, node, store, ids, move });
       const n = (move ? r.moved : r.copied) ?? 0;
-      say(n ? `${what}เข้า ${label(store)} แล้ว ${n.toLocaleString()} ชิ้น${move ? " · หายจากกล่องนี้แล้ว" : " · ของเดิมยังอยู่ที่กล่องนี้"}`
+      const toBox = nodes.find((x) => x.id === store)?.type === "box";
+      say(n && toBox ? `${what}ไปรอที่ ${label(store)} แล้ว ${n.toLocaleString()} ชิ้น · กด ▶ ที่ ${label(store)} เมื่อจะให้ทำ${move ? " · หายจากกล่องนี้แล้ว" : " · ของเดิมยังเก็บไว้"}`
+        : n ? `${what}เข้า ${label(store)} แล้ว ${n.toLocaleString()} ชิ้น${move ? " · หายจากกล่องนี้แล้ว" : " · ของเดิมยังอยู่ที่กล่องนี้"}`
         : `ไม่มีชิ้นที่${what}ได้ (ต้องเป็นของที่เสร็จแล้ว และออกทางขาที่ต่อไป ${label(store)})`);
       setStockSeq((x) => x + 1);
       return true;
     } catch (e) {
       say(`${what}ไม่ได้: ${(e as Error).message}`);
+      return false;
+    }
+  };
+  /** "↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box that made it, finished again at its way out, no run and no pipe
+   *  (owner 12 Nov 2026: a backup of 1.1, "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ"). The flow as it is now is saved and made a
+   *  version first, like ดูด / ก๊อปปี้. keep: the backup stays in the store too. */
+  const restoreStock = async (store: string, ids: string[] | undefined, keep: boolean): Promise<boolean> => {
+    try {
+      await persist();
+      const v = await api.publish(name, flow);
+      const r = await api.stockRestore(name, { version_id: v.version_id, store, ids, keep });
+      say(r.restored ? `คืนกลับแล้ว ${r.restored.toLocaleString()} ชิ้น · ขึ้นเป็นงานที่เสร็จแล้วของกล่องเดิม รอกล่องถัดไปหยิบ${keep ? " · ของสำรองยังเก็บไว้" : " · หายจากกล่องเก็บของแล้ว"}${r.stayed ? ` · ${r.stayed} ชิ้นคืนไม่ได้ (กล่องหรือขาออกเดิมไม่มีในผังแล้ว)` : ""}`
+        : r.stayed ? `คืนกลับไม่ได้ ${r.stayed} ชิ้น: กล่องหรือขาออกที่มันมาไม่มีในผังแล้ว` : "ไม่มีชิ้นที่คืนกลับได้");
+      setStockSeq((x) => x + 1);
+      return true;
+    } catch (e) {
+      say(`คืนกลับไม่ได้: ${(e as Error).message}`);
       return false;
     }
   };
@@ -1814,6 +1833,7 @@ function Editor() {
           onRelease={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
           onToStore={(TEAM ? teamCanRun : true) ? (store, ids, move) => toStore(stockOpen, store, ids, move) : undefined}
+          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (ids, keep) => restoreStock(stockOpen, ids, keep) : undefined}
           onChanged={() => setStockSeq((x) => x + 1)} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}
@@ -1927,27 +1947,35 @@ function gateOpen(g: AnvilNode | undefined, valves: Record<string, boolean>): bo
 }
 const shutValve = (g: AnvilNode | undefined, valves: Record<string, boolean>) => g?.type === "gate" && g.data.gtype === "valve" && !gateOpen(g, valves);
 
-/** "ดูด / ก๊อปปี้" (phase 7 item 53): the 📥 กล่องเก็บของ a pipe from this node leads to, straight or through valves / OR,
- *  and why not now (a closed valve on every way there) */
-function storesFrom(node: string, nodes: AnvilNode[], edges: AnvilEdge[], valves: Record<string, boolean>): { id: string; label: string; shut: string | null }[] {
+/** "ดูด / ก๊อปปี้" (phase 7 item 53): the 📥 กล่องเก็บของ a pipe from this node leads to, straight or through valves / OR
+ *  (and the edge of a group), and why not now (a closed valve on every way there). From a store, the boxes as well
+ *  (owner 12 Nov 2026: "ทำไมนายไม่ทำให้มันดูด/ก๊อบโดยอิงจากเส้นทางล่ะ"): what goes there waits for "▶" on that box. */
+function storesFrom(node: string, nodes: AnvilNode[], edges: AnvilEdge[], valves: Record<string, boolean>): { id: string; label: string; shut: string | null; box?: boolean }[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const found = new Map<string, { label: string; shut: string | null }>();
-  const walk = (from: string, closed: string | null, seen: Set<string>) => {
+  const self = byId.get(node);
+  const fromStore = self?.type === "gate" && self.data.gtype === "store";
+  const found = new Map<string, { label: string; shut: string | null; box?: boolean }>();
+  const keep = (id: string, v: { label: string; shut: string | null; box?: boolean }) => {
+    const had = found.get(id);
+    if (!had || (had.shut && !v.shut)) found.set(id, v);
+  };
+  // handle: through a group's edge, only the pipes on the other side of that same port
+  const walk = (from: string, handle: string | null, closed: string | null, seen: Set<string>) => {
     for (const e of edges) {
-      if (e.source !== from) continue;
+      if (e.source !== from || (handle !== null && e.sourceHandle !== handle)) continue;
       const t = byId.get(e.target);
-      if (t?.type !== "gate" || seen.has(t.id) || t.id === node) continue;
+      if (!t || seen.has(t.id) || t.id === node) continue;
+      if (t.type === "group") { walk(t.id, e.targetHandle ?? null, closed, new Set([...seen, t.id])); continue; }
+      if (t.type === "box") { if (fromStore) keep(t.id, { label: t.data.label, shut: closed, box: true }); continue; }
+      if (t.type !== "gate") continue;
       const g = t.data.gtype;
-      if (g === "store") {
-        const had = found.get(t.id);
-        if (!had || (had.shut && !closed)) found.set(t.id, { label: t.data.label, shut: closed });
-      } else if (g === "valve" || g === "or") {
-        walk(t.id, closed ?? (g === "valve" && !gateOpen(t, valves) ? t.data.label : null), new Set([...seen, t.id]));
+      if (g === "store") keep(t.id, { label: t.data.label, shut: closed });
+      else if (g === "valve" || g === "or") {
+        walk(t.id, null, closed ?? (g === "valve" && !gateOpen(t, valves) ? t.data.label : null), new Set([...seen, t.id]));
       }
     }
   };
   // from a 📥 กล่องเก็บของ (owner 12 Nov 2026: "ดูดของจากกล่องไปใส่อีกกล่องนึง"): its way out is a switch like a valve
-  const self = byId.get(node);
-  walk(node, self?.type === "gate" && self.data.gtype === "store" && !gateOpen(self, valves) ? `ช่องออกของ ${self.data.label}` : null, new Set());
+  walk(node, null, fromStore && !gateOpen(self, valves) ? `ช่องออกของ ${self.data.label}` : null, new Set());
   return [...found].map(([id, v]) => ({ id, ...v }));
 }

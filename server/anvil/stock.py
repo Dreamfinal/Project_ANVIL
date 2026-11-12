@@ -31,7 +31,10 @@ MAX_LIST = 300  # pieces of one box listed at a time (newest first)
 # (VALVE_CLOSED: it reached a valve that was shut, so it stays at the node before the valve, owner 11 Nov 2026:
 # "วาว์ล จะไม่มีของมากองอีก") · moved_to: "ดูด" took it into a 📥 กล่องเก็บของ (phase 7 item 53)
 STOPPED: dict[str, Any] = {"$in": ["OUT_OF_RANGE", "VALVE_CLOSED"]}
-PARKED: dict[str, Any] = {"$or": [{"sink": True}, {"drop_reason": STOPPED}],
+# SENT_IN: "ดูด" / "ก๊อปปี้" sent it out of a 📥 กล่องเก็บของ along its pipe to a box (owner 12 Nov 2026: "ทำไมนายไม่ทำให้มัน
+# ดูด/ก๊อบโดยอิงจากเส้นทางล่ะ"): it waits at that box's way in (sent_in = the box) for "▶" there, no longer kept in the store
+SENT = "SENT_IN"
+PARKED: dict[str, Any] = {"$or": [{"sink": True}, {"drop_reason": STOPPED}, {"drop_reason": SENT}],
                           "deleted": {"$ne": True}, "sent_to": {"$exists": False}, "moved_to": {"$exists": False}}
 
 
@@ -71,7 +74,9 @@ def _stores(compiled: dict[str, Any]) -> set[str]:
 
 
 def _gates_before(compiled: dict[str, Any], box: str) -> set[str]:
-    """The gates a piece passes on its way into this box (through gates only, no other box in between)."""
+    """The gates a piece passes on its way into this box (through gates only, no other box in between). Not through a
+    📥 กล่องเก็บของ: what goes into one stays there (owner 12 Nov 2026, a store piped back into 1.1: what 1.1 made on its
+    way into the store counted as "รอทำ" for 1.1 and 1.2, and "▶" there would only have put it into the store)."""
     gates = compiled.get("gates") or {}
     back: dict[str, set[str]] = {}
     for src, lst in compiled["routes"].items():
@@ -81,7 +86,7 @@ def _gates_before(compiled: dict[str, Any], box: str) -> set[str]:
     todo = [box]
     while todo:
         for a in back.get(todo.pop(), ()):
-            if a in gates and a not in seen:
+            if a in gates and a not in seen and gates[a].get("type") != "store":
                 seen.add(a)
                 todo.append(a)
     return seen
@@ -143,12 +148,16 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         b = boxes.setdefault(node, {"here": 0, "held": 0, "ready": 0})
         b[key] = b.get(key, 0) + n
 
-    group = {"sink": "$sink", "sink_port": "$sink_port", "route": "$route", "taken": "$taken"}
+    group = {"sink": "$sink", "sink_port": "$sink_port", "route": "$route", "taken": "$taken", "sent_in": "$sent_in"}
     for row in (f.packets.aggregate([{"$match": PARKED}, {"$group": {"_id": group, "n": {"$sum": 1}}}]) if f is not None else []):
         p = {k: v for k, v in row["_id"].items() if v is not None}
         if not _visible(p, routes):
             continue
         node, _, pending = _where(p, routes)
+        if p.get("sent_in"):  # sent out of a store to one box: it waits for that box only
+            if pending:
+                add(p["sent_in"], "ready", row["n"])
+            continue
         add(node, "here", row["n"])
         if node in stores:
             if pending:  # a pipe leaves it: "ปล่อยออก" can send these on
@@ -195,6 +204,13 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     into = _goes_into(compiled)
     kept = node in _stores(compiled)  # 📥 กล่องเก็บของ: kept, whether or not a pipe leaves it
 
+    def home(p: dict[str, Any]) -> dict[str, Any]:
+        """kept in a store: the box it came from and its way out there, for "↩ คืนกลับ" (none: that box is gone)"""
+        o = p.get("origin") or {}
+        b = compiled["boxes"].get(o.get("box") or "")
+        names = {x["id"]: x["name"] for x in (b or {}).get("outputs") or []}
+        return {"home": {"box": o["box"], "label": b["label"], "port": names[o["port"]]}} if b and o.get("port") in names else {}
+
     def who(run_id: str | None) -> str | None:
         r = runs.get(run_id) or {}
         return (r.get("by") or "สมาชิก") if r.get("member") else None
@@ -214,7 +230,8 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     "input_items": got(j), "at": p["created_at"].isoformat() if p.get("created_at") else None,
                     **({"by": who(p.get("run_id") or p.get("from_run"))} if who(p.get("run_id") or p.get("from_run")) else {}),
                     **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {}),
-                    **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {})})
+                    **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {}),
+                    **(home(p) if kept else {})})
     for j in held:
         ins = got(j)
         out.append({"id": j["_id"], "kind": "held", "run_id": j["run_id"], "trace": j["trace"], "items": ins, "data": None,
@@ -245,9 +262,10 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
         if not _visible(p, routes):
             continue
         at, port, pending = _where(p, routes)
-        if at in stores:
-            continue
-        if not any(node in (into.get(d) or {d}) for d, _ in pending):
+        if p.get("sent_in"):
+            if p["sent_in"] != node or not pending:
+                continue
+        elif at in stores or not any(node in (into.get(d) or {d}) for d, _ in pending):
             continue
         found.append(p)
         if len(found) >= MAX_LIST:
@@ -257,7 +275,7 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
     out: list[dict[str, Any]] = []
     for p in found:
         at, port, _ = _where(p, routes)
-        spec = compiled["boxes"].get(at) or {}
+        spec = compiled["boxes"].get(at) or (compiled.get("gates") or {}).get(at) or {}
         out_name = {o["id"]: o["name"] for o in spec.get("outputs") or []}
         j = jobs.get((p.get("origin") or {}).get("job")) or {}
         out.append({"id": p["_id"], "kind": "waiting", "run_id": p["run_id"], "trace": p["trace"],
@@ -351,8 +369,11 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         if not _visible(p, routes):
             continue
         at = _where(p, routes)[0]
-        if (source is None) == (at in stores):  # a store's pieces: only its own "ปล่อยออก"; it: only those
+        kept = at in stores and not p.get("sent_in")  # sent out of a store along its pipe: it waits for that box
+        if (source is None) == kept:  # a store's pieces: only its own "ปล่อยออก"; it: only those
             continue
+        if p.get("sent_in") and first is not None and p["sent_in"] != first:
+            continue  # for that box alone, even through an OR in front of several
         went = False
         for d, port in _where(p, routes)[2]:
             if (targets is not None and d not in targets) or (d not in compiled["boxes"] and d not in gates) or d in shut:
@@ -438,29 +459,43 @@ def release_store(db: Database, version_id: str, gate: str, member: dict[str, An
 PASS_GATES = ("valve", "or")  # a piece goes straight through these to the store behind them
 
 
-def store_paths(compiled: dict[str, Any], node: str) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
-    """The 📥 กล่องเก็บของ a pipe from this node leads to (straight, or through valves / OR): store → [(the node's
-    output port, the valves on the way)]."""
+Path = tuple[str, tuple[str, ...], tuple[str, str]]  # the node's output port, the valves on the way, the first hop (node, port)
+
+
+def pipe_paths(compiled: dict[str, Any], node: str) -> dict[str, list[Path]]:
+    """Where a pipe from this node leads (straight, or through valves / OR): the 📥 กล่องเก็บของ and the boxes →
+    [(the node's output port, the valves on the way, the first hop)]."""
     gates = compiled.get("gates") or {}
     routes = compiled["routes"]
     spec = compiled["boxes"].get(node) or gates.get(node) or {}
-    out: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+    out: dict[str, list[Path]] = {}
     for o in spec.get("outputs") or []:
-        todo = [(r["box"], ()) for r in routes.get(f"{node}:{o['id']}", [])]
+        todo = [(r["box"], (), (r["box"], r["port"])) for r in routes.get(f"{node}:{o['id']}", [])]
         seen: set[str] = set()
         while todo:
-            d, valves = todo.pop()
-            g = gates.get(d)
-            if not g or d in seen or d == node:
+            d, valves, hop = todo.pop()
+            if d in seen or d == node:
                 continue
             seen.add(d)
+            if d in compiled["boxes"]:
+                out.setdefault(d, []).append((o["id"], valves, hop))
+                continue
+            g = gates.get(d)
+            if not g:
+                continue
             if g.get("type") == "store":
-                out.setdefault(d, []).append((o["id"], valves))
+                out.setdefault(d, []).append((o["id"], valves, hop))
             elif g.get("type") in PASS_GATES:
                 more = valves + ((d,) if g["type"] == "valve" else ())
                 for gp in g.get("outputs") or [{"id": "out"}]:
-                    todo += [(r["box"], more) for r in routes.get(f"{d}:{gp['id']}", [])]
+                    todo += [(r["box"], more, hop) for r in routes.get(f"{d}:{gp['id']}", [])]
     return out
+
+
+def store_paths(compiled: dict[str, Any], node: str) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
+    """The 📥 กล่องเก็บของ a pipe from this node leads to: store → [(the node's output port, the valves on the way)]."""
+    stores = _stores(compiled)
+    return {d: [(port, vs) for port, vs, _ in ps] for d, ps in pipe_paths(compiled, node).items() if d in stores}
 
 
 def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str] | None, move: bool) -> dict[str, Any]:
@@ -476,20 +511,25 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
     compiled, flow = v["compiled"], v["name"]
     gates = compiled.get("gates") or {}
     g = gates.get(gate) or {}
-    if g.get("type") != "store":
-        raise q.QueueError(422, "NOT_A_STORE", "ย้ายหรือก๊อปปี้ได้เฉพาะเข้ากล่องเก็บของ")
-    label = g.get("label") or gate
-    paths = store_paths(compiled, node).get(gate)
+    src = gates.get(node) or {}
+    from_store = src.get("type") == "store"
+    # from a store, along its pipe to a box too (owner 12 Nov 2026: "ทำไมนายไม่ทำให้มันดูด/ก๊อบโดยอิงจากเส้นทางล่ะ"): it waits
+    # at that box's way in for "▶" there. A box's own finished pieces already wait for the box after it.
+    to_box = from_store and gate in compiled["boxes"]
+    if g.get("type") != "store" and not to_box:
+        raise q.QueueError(422, "NOT_A_STORE", "ย้ายหรือก๊อปปี้ได้เฉพาะเข้ากล่องเก็บของ หรือจากกล่องเก็บของไปกล่องที่ท่อต่อถึง")
+    label = (compiled["boxes"][gate].get("label") if to_box else g.get("label")) or gate
+    paths = pipe_paths(compiled, node).get(gate)
     if not paths:
         raise q.QueueError(422, "STORE_NOT_CONNECTED", f"ยังไม่ได้ต่อท่อจากกล่องนี้ไป {label}")
     # from one 📥 กล่องเก็บของ into another (owner 12 Nov 2026: "ฉันอยากดูดของจากกล่องไปใส่อีกกล่องนึง (ฉันจะแบ๊คอัพมันไว้)"):
     # its way out is a switch like a valve, so a closed one lets nothing go this way either
-    src = gates.get(node) or {}
-    if src.get("type") == "store" and not valve_open(f, None, flow, node, {"open": bool((src.get("config") or {}).get("open"))}):
+    if from_store and not valve_open(f, None, flow, node, {"open": bool((src.get("config") or {}).get("open"))}):
         raise q.QueueError(422, "STORE_CLOSED", f"ช่องออกของ {src.get('label') or node} ปิดอยู่ เปิดช่องออกก่อน")
-    shut = {x for _, vs in paths for x in vs
+    shut = {x for _, vs, _ in paths for x in vs
             if not valve_open(f, None, flow, x, gates[x].get("config") or {})}
-    ports = {p for p, vs in paths if not set(vs) & shut}
+    open_paths = [(p, hop) for p, vs, hop in paths if not set(vs) & shut]
+    ports = {p for p, _ in open_paths}
     if not ports:
         names = ", ".join(gates[x].get("label") or x for x in sorted(shut))
         raise q.QueueError(422, "VALVE_CLOSED", f"วาล์ว {names} ที่อยู่ระหว่างทางไป {label} ปิดอยู่ เปิดวาล์วก่อน")
@@ -506,6 +546,9 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
         n, port, _ = _where(p, routes)
         if n == node and port in ports:
             pkts.append(p)
+
+    def p_port(p: dict[str, Any]) -> str:
+        return _where(p, routes)[1]
 
     def same(p: dict[str, Any]) -> str:
         """One piece a box made, whichever pipes it went along (a box run alone keeps one copy per pipe of its way out)."""
@@ -527,14 +570,83 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
             # a copy is a story of its own from now on (owner 12 Nov 2026: "ไอดีมันเหมือนกันเป๊ะเลย มันจะมีปัญหาในอนาคตไหม"):
             # two pieces with one story id in a run are taken as one (a box waiting for all its inputs, AND, XOR "first
             # wins"); it remembers the story it was copied from. A pulled piece keeps its id: the original is gone.
+            # into a box: on its way along the pipe (its first hop), waiting there for "▶" on that box
+            hop = next(h for pt, h in open_paths if pt == p_port(p))
+            where = ({"route": f"{node}:{p_port(p)}>{hop[0]}:{hop[1]}", "drop_reason": SENT, "sent_in": gate} if to_box
+                     else {"sink": True, "sink_port": f"{gate}:out", "kept": True})
             f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id") or p.get("from_run"),
                                   "trace": p["trace"] if move else q.new_id("tr"),
                                   **({} if move else {"copied_trace": p["trace"]}),
                                   "origin": p.get("origin"), "items": p.get("items") or [],
-                                  "data": p.get("data"), "hops": p.get("hops") or {}, "sink": True,
-                                  "sink_port": f"{gate}:out", "kept": True, ("moved_from" if move else "copied_from"): p["_id"],
+                                  "data": p.get("data"), "hops": p.get("hops") or {}, **where,
+                                  ("moved_from" if move else "copied_from"): p["_id"],
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
         return n
     done = q.in_txn(f, txn) if pkts else 0
     return {"moved" if move else "copied": done, "store": gate}
+
+
+# --------------------------------------------------------------------------- back to the box it came from, without a run
+
+def restore(db: Database, version_id: str, store_id: str, ids: list[str] | None, keep: bool) -> dict[str, Any]:
+    """"↩ คืนกลับ" (owner 12 Nov 2026: a backup of 1.1's finished work in a 📥 กล่องเก็บของ, "ฉันอยากก๊อบงานจากกล่องเก็บของเอา
+    ไปใส่ 1.1" · "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ" → no pipe needed): what a store keeps goes back to the box that made it,
+    finished again at the way out it left by, waiting for the box after it as before the backup. No run, no AI, no pipe:
+    each piece remembers where it came from. keep = the backup stays in the store too (the piece back at the box is a
+    story of its own, like a copy); else it leaves the store. ids = these pieces; None = every one that can go back.
+    A piece whose box or way out is no longer in the flow stays where it is (counted in "stayed")."""
+    f = q.on_version(db, version_id)
+    v = q._version(f, version_id)
+    compiled = v["compiled"]
+    g = (compiled.get("gates") or {}).get(store_id) or {}
+    if g.get("type") != "store":
+        raise q.QueueError(422, "NOT_A_STORE", "คืนกลับได้เฉพาะของในกล่องเก็บของ")
+    find: dict[str, Any] = {**PARKED, "sink": True, "sink_port": f"{store_id}:out"}
+    if ids is not None:
+        find["_id"] = {"$in": [str(i) for i in ids][:5000]}
+    routes = compiled["routes"]
+    pkts, stayed = [], 0
+    for p in f.packets.find(find).sort("created_at", 1):
+        if not _visible(p, routes):
+            continue
+        o = p.get("origin") or {}
+        spec = compiled["boxes"].get(o.get("box") or "")
+        if not spec or o.get("port") not in {x["id"] for x in spec.get("outputs") or []}:
+            stayed += 1
+            continue
+        pkts.append(p)
+    # not back into the store it came from (owner 12 Nov 2026, 1.1's way out piped to 1.2.1 and through a valve into
+    # backup1.1: after "▶" on 1.2.1 the restored pieces still sat at 1.1 "คา 5", waiting for the closed valve, and
+    # opening it would have kept them twice): the first hops from that way out that lead only into this store count
+    # as taken already
+    reach: dict[tuple[str, str, str], set[str]] = {}  # (box, way out, first hop) → where that hop leads
+    for b in {p["origin"]["box"] for p in pkts}:
+        for d, ps in pipe_paths(compiled, b).items():
+            for port, _, hop in ps:
+                reach.setdefault((b, port, hop[0]), set()).add(d)
+    skip: dict[tuple[str, str], list[str]] = {}
+    for (b, port, hop), ds in reach.items():
+        if ds == {store_id}:
+            skip.setdefault((b, port), []).append(hop)
+
+    def txn(s):
+        n = 0
+        for p in pkts:
+            o = p["origin"]
+            passed = skip.get((o["box"], o["port"])) or []
+            if not keep and not f.packets.find_one_and_update(
+                    {"_id": p["_id"], "moved_to": {"$exists": False}, "deleted": {"$ne": True}},
+                    {"$set": {"moved_to": o["box"], "moved_at": q.now()}}, session=s):
+                continue  # taken a moment ago
+            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id") or p.get("from_run"),
+                                  "trace": q.new_id("tr") if keep else p["trace"],
+                                  **({"copied_trace": p["trace"]} if keep else {}),
+                                  "origin": o, "items": p.get("items") or [], "data": p.get("data"), "hops": p.get("hops") or {},
+                                  "sink": True, "sink_port": f"{o['box']}:{o['port']}", **({"taken": passed} if passed else {}),
+                                  "restored_from": p["_id"], ("copied_from" if keep else "moved_from"): p["_id"],
+                                  **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
+            n += 1
+        return n
+    done = q.in_txn(f, txn) if pkts else 0
+    return {"restored": done, "stayed": stayed, "kept": keep}

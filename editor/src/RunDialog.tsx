@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AiSelects, aiBody, useAiPick } from "./AiPick";
 import { api, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type WorkersState } from "./api";
 import { colorOf } from "./machines";
 import type { AnvilNode } from "./types";
@@ -49,14 +50,6 @@ export function boxesInOrder(nodes: AnvilNode[]): AnvilNode[] {
 
 const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
 const AI_PICK = "anvil.run.ai"; // the run dialog's last provider / model / effort pick
-/** the AI tools a machine may run (owner 10 Nov 2026: "ในอนาคตจะได้ใช้ค่ายไหนก็ได้ในการรันโรงงาน") */
-const PROVIDERS = [{ id: "codex", name: "Codex (OpenAI)" }, { id: "claude", name: "Claude Code (Anthropic)" }];
-/** Claude Code's model names that always mean the newest of their kind */
-const CLAUDE_MODELS = [{ id: "fable", name: "Fable (เก่งสุด)" }, { id: "opus", name: "Opus (เก่งมาก)" },
-  { id: "sonnet", name: "Sonnet (สมดุล)" }, { id: "haiku", name: "Haiku (เร็ว ประหยัด)" }];
-/** claude --effort (Claude Code 2.1.321 on the owner's machine, 10 Nov 2026) */
-const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
-const EFFORT_TH: Record<string, string> = { low: "น้อย", medium: "กลาง", high: "ลึก", xhigh: "ลึกมาก", max: "สูงสุด", ultra: "อัลตรา" };
 
 /** what a saved run setting means for the server */
 export function toSettings(s: SavedRun, workers?: string[]): RunSettings {
@@ -111,26 +104,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   // 🤖 the AI model / effort of this run (owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่ม
   // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
   const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
-  const [models, setModels] = useState<Awaited<ReturnType<typeof api.aiModels>> | null>(null);
-  useEffect(() => { if (aiBoxes) api.aiModels().then(setModels).catch(() => setModels({ models: [], default_model: null, default_effort: null })); }, [aiBoxes > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [ai, setAi] = useState<{ provider: string; model: string; effort: string }>(() => {
-    try {
-      const j = JSON.parse(localStorage.getItem(AI_PICK) || "{}");
-      return { provider: PROVIDERS.some((p) => p.id === j.provider) ? j.provider : "", model: String(j.model || ""), effort: String(j.effort || "") };
-    } catch { return { provider: "", model: "", effort: "" }; }
-  });
-  const effortsFor = (m: string) => models?.models.find((x) => x.id === (m || models.default_model))?.efforts ?? ["low", "medium", "high", "xhigh"];
-  const nameOf = (id: string) => models?.models.find((x) => x.id === id)?.name ?? id;
-  const pickAi = (p: Partial<{ provider: string; model: string; effort: string }>) => {
-    setAi((a) => {
-      const n = { ...a, ...p };
-      // a model that does not offer the level picked: back to the box's own
-      if (n.provider !== "claude" && p.model !== undefined && n.effort && !effortsFor(n.model).includes(n.effort)) n.effort = "";
-      if (n.provider === "claude" && n.effort && !CLAUDE_EFFORTS.includes(n.effort)) n.effort = "";
-      try { localStorage.setItem(AI_PICK, JSON.stringify(n)); } catch { /* private window */ }
-      return n;
-    });
-  };
+  const aiPick = useAiPick(AI_PICK, aiBoxes > 0);
+  const { ai } = aiPick;
 
   // the factories and their pipes (for "หลายโรงงาน / ทุกโรงงาน" and "รันต่อตามท่อ"); the team web: only those open to the team
   useEffect(() => {
@@ -268,8 +243,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
       ...(wantStock ? { take: single ? "first" : "all" } : {}),
       ...(chosen.length > 1 ? { factories: chosen.filter((n) => n !== flowName) } : {}),
       ...(!team && boxesPicked ? { box_workers: boxWorkers } : {}),
-      ...(ai.provider || ai.model || ai.effort ? { ai: { ...(ai.provider ? { provider: ai.provider } : {}), ...(ai.model ? { model: ai.model } : {}),
-        ...(ai.effort ? { effort: ai.effort } : {}) } } : {}),
+      ...(aiBody(ai) ? { ai: aiBody(ai) } : {}),
     });
   };
   const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
@@ -424,37 +398,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
 
           {aiBoxes > 0 && (
             <Sec n={3} title="AI ที่ใช้" side={`กล่อง AI ${fmt(aiBoxes)} กล่อง${team ? ` · โควตา ${ai.provider === "claude" ? "Claude" : "Codex"} ของคุณ` : ""}`}>
-              <div className="rd-ai">
-                <label><span className="rd-lbl">ค่าย</span>
-                  <select value={ai.provider} onChange={(e) => pickAi({ provider: e.target.value, model: "", effort: "" })}>
-                    <option value="">Codex (ค่าประจำ)</option>
-                    {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                </label>
-                <label><span className="rd-lbl">โมเดล</span>
-                  {ai.provider === "claude" ? (
-                    <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
-                      <option value="">ค่าประจำของ Claude Code</option>
-                      {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                    </select>
-                  ) : models && models.models.length > 0 ? (
-                    <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
-                      <option value="">ค่าประจำของเครื่อง{models.default_model ? ` (${nameOf(models.default_model)})` : ""}</option>
-                      {models.models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === models.default_model ? " · ค่าประจำ" : ""}</option>)}
-                    </select>
-                  ) : (
-                    <input placeholder="ว่าง = ค่าประจำของเครื่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
-                  )}
-                </label>
-                <label title="คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น"><span className="rd-lbl">ความคิดลึก</span>
-                  <select value={ai.effort} onChange={(e) => pickAi({ effort: e.target.value })}>
-                    {ai.provider === "claude"
-                      ? <option value="">ค่าประจำของ Claude Code</option>
-                      : <option value="">ค่าประจำของเครื่อง{models?.default_effort ? ` (${EFFORT_TH[models.default_effort] ?? models.default_effort})` : ""}</option>}
-                    {(ai.provider === "claude" ? CLAUDE_EFFORTS : effortsFor(ai.model)).map((e) => <option key={e} value={e}>{EFFORT_TH[e] ?? e} ({e})</option>)}
-                  </select>
-                </label>
-              </div>
+              <AiSelects pick={aiPick} />
               <div className="hint">{ai.provider === "claude"
                 ? <>รอบนี้ทุกกล่อง AI ใช้ <b>Claude Code</b> · งานไปที่เครื่องที่ลง Claude Code และล็อกอินไว้ · ใช้โควตา Claude ของเครื่องนั้น</>
                 : ai.provider || ai.model || ai.effort

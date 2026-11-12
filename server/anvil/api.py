@@ -16,7 +16,7 @@ import secrets
 import tempfile
 import threading
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -1263,6 +1263,27 @@ def _to_store(name: str, body: dict[str, Any]) -> dict[str, Any]:
                     body.get("ids") if isinstance(body.get("ids"), list) else None, bool(body.get("move")))
 
 
+@app.post("/api/team/flows/{name}/stock/restore")
+def team_stock_restore(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box it came from, from the team web: a member who may edit and run."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _restore(name, body)
+
+
+def _restore(name: str, body: dict[str, Any]) -> dict[str, Any]:
+    from .stock import restore
+    vid = str(body.get("version_id") or "")
+    try:
+        v = q._version(get_db(), vid)
+    except q.QueueError:
+        raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
+    if v["name"] != name:
+        raise HTTPException(422, "ผังเวอร์ชันนี้เป็นของโรงงานอื่น")
+    return restore(get_db(), vid, str(body.get("store") or ""),
+                   body.get("ids") if isinstance(body.get("ids"), list) else None, bool(body.get("keep", True)))
+
+
 @app.get("/api/team/factories")
 def team_factories(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The send gate's factory list in the team web: only the factories opened to the team (the names of the
@@ -2208,6 +2229,13 @@ def stock_to_store(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
     return _to_store(name, body)
 
 
+@app.post("/api/flows/{name}/stock/restore", dependencies=[Depends(require_admin)])
+def stock_restore(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box that made it, finished again at its way out, without a run or
+    a pipe: {version_id, store, ids?: [...], keep (true: the backup stays in the store too)}."""
+    return _restore(name, body)
+
+
 # ---------------------------------------------------------------- 📝 Note (phase 7 item 17)
 
 def _notes_call(fn):
@@ -2608,21 +2636,131 @@ def example_pdf_text(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return {"sha256": text_sha, "size": len(raw), "pages": r["pages"], "words": r["words"]}
 
 
+READ_TEST = "ทดสอบอ่าน"  # the flow (and its one box) every read test runs in
+
+
 @app.post("/api/read-test", dependencies=[Depends(require_admin)])
 def read_test(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """The "ทดสอบอ่าน" button: run one Agent box alone, asking it to summarise its AGENTS.md
     heading by heading instead of doing the real work (read check, layer 4)."""
+    return _read_test(body, None)
+
+
+@app.get("/api/read-test/{run_id}", dependencies=[Depends(require_admin)])
+def read_test_view(run_id: str) -> dict[str, Any]:
+    return _read_test_view(run_id, None)
+
+
+@app.post("/api/read-test/{run_id}/cancel", dependencies=[Depends(require_admin)])
+def read_test_cancel(run_id: str) -> dict[str, Any]:
+    _read_test_run(run_id, None)
+    return q.cancel_run(get_db(), run_id)
+
+
+@app.post("/api/team/read-test")
+def team_read_test(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"ทดสอบอ่าน" from the team web (owner 12 Nov 2026: "น้องๆฉันใช้ปุ่มทดลองอ่านไม่ได้"): like "ให้ AI วิเคราะห์",
+    the job goes to the member's own machine only, with their own AI quota."""
+    return _read_test(body, member)
+
+
+@app.get("/api/team/read-test/{run_id}")
+def team_read_test_view(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """How a member's own read test is going (only theirs)."""
+    return _read_test_view(run_id, member)
+
+
+@app.post("/api/team/read-test/{run_id}/cancel")
+def team_read_test_cancel(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """Closing the window before the summary is in: the member's own read test only."""
+    _read_test_run(run_id, member)
+    return q.cancel_run(get_db(), run_id)
+
+
+def _read_test(body: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
     box = body.get("box")
     ex = (box or {}).get("executor") if isinstance(box, dict) else None
     if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python"):
         raise HTTPException(422, "ทดสอบอ่านได้เฉพาะกล่องที่แปะ Agent")
-    node = {"id": "ทดสอบอ่าน", "kind": "box", "parent": None, "label": str(box.get("label") or "กล่อง"),
+    node = {"id": READ_TEST, "kind": "box", "parent": None, "label": str(box.get("label") or "กล่อง"),
             "x": 0, "y": 0, "inputs": [{"id": "in", "name": "รับ"}], "outputs": [{"id": "out", "name": "สรุป"}],
             "executor": {**ex, "read_test": True}, "requires": [str(t) for t in box.get("requires") or []]}
-    flow = {"schema": "anvil-flow/1", "name": "ทดสอบอ่าน", "nodes": [node], "edges": []}
-    vid = q.publish(get_db(), "ทดสอบอ่าน", flow)["version_id"]
-    run = q.start_run(get_db(), vid, [{"box": node["id"], "port": "in", "data": {"text": "ทดสอบอ่าน"}}], max_attempts=2)
+    flow = {"schema": "anvil-flow/1", "name": READ_TEST, "nodes": [node], "edges": []}
+    vid = q.publish(get_db(), READ_TEST, flow)["version_id"]
+    # the AI the person picked in the window (owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ"), as in the run
+    # dialog: nothing picked = Codex with the defaults of the machine that takes it
+    run = q.start_run(get_db(), vid, [{"box": node["id"], "port": "in", "data": {"text": READ_TEST}}], max_attempts=2,
+                      member=member, ai=body.get("ai"))
     return {"run_id": run["run_id"], "version_id": vid}
+
+
+def _read_test_run(run_id: str, member: dict[str, Any] | None) -> dict[str, Any]:
+    try:
+        run = q.on_run(get_db(), run_id).runs.find_one({"_id": run_id})
+    except q.QueueError:
+        run = None
+    if not run or run.get("name") != READ_TEST or (member is not None and run.get("member") != member["_id"]):
+        raise HTTPException(404, "ไม่พบการทดสอบอ่านนี้")
+    return run
+
+
+def _read_test_view(run_id: str, member: dict[str, Any] | None) -> dict[str, Any]:
+    """Everything the read test window shows (owner 12 Nov 2026: "มันขึ้นว่ารอผล ซึ่งฉันไม่รู้เลยว่าต้องรอไปอีกนานแค่ไหน
+    และมันค้างหรือเปล่า"): where the job is (waiting and why, worked on by which machine for how long, the model,
+    the steps and the latest one as the machine reports them), the time earlier read tests took, and at the
+    end the summary itself or why there is none."""
+    import gridfs
+    db = get_db()
+    run = _read_test_run(run_id, member)
+    st = q.run_status(db, run_id)
+    f = q.on_run(db, run_id)
+    job = f.jobs.find_one({"run_id": run_id}, {"status": 1, "attempt": 1, "max_attempts": 1, "requires": 1, "error": 1}) or {}
+    session = next(iter(((st.get("live") or {}).get("claimed") or {}).get(READ_TEST) or []), None)
+    if session:
+        session = {**session, "name": ((st.get("live") or {}).get("workers") or {}).get(session.get("w")) or "เครื่อง"}
+    # the time earlier read tests took (finished ones, on any box, any person)
+    avg = ((q.flow_stats(db, READ_TEST).get("stats") or {}).get(READ_TEST) or {}).get("seconds", {}).get("avg")
+    out: dict[str, Any] = {"state": st["state"], "status": job.get("status"), "tries": job.get("attempt", 0),
+                           "max_tries": job.get("max_attempts") or 2, "session": session, "avg": avg, "ai": run.get("ai"),
+                           "waiting": None, "summary": None, "error": None, "rolls": []}
+    if job.get("status") == "READY":
+        out["waiting"] = _read_test_waiting(db, list(job.get("requires") or []), run.get("member"))
+    if st["state"] in ("finished", "cancelled"):
+        bucket = gridfs.GridFSBucket(f, bucket_name="blobs")
+        item = next((it for r in q.run_results(db, run_id) for it in r.get("items") or []), None)
+        if item:
+            try:
+                out["summary"] = bucket.open_download_stream_by_name(item["sha256"]).read().decode("utf-8", "replace")
+            except Exception:
+                out["error"] = "เปิดไฟล์สรุปไม่ได้"
+        else:
+            out["error"] = (st.get("errors") or [{}])[0].get("error") or ("ยกเลิกแล้ว" if st["state"] == "cancelled"
+                                                                         else "Agent ไม่ได้เขียนสรุปออกมา")
+        try:
+            out["rolls"] = [f"{c['name']} = {next(iter(c.get('counts') or {}), '—')}"
+                            for b in q.run_rolls(db, run_id) for c in b.get("controls") or []]
+        except Exception:
+            pass
+    return out
+
+
+def _read_test_waiting(db, need: list[str], member: str | None) -> str:
+    """Why nobody has taken the read test yet, in plain words."""
+    t = q.now()
+    online = list(db.workers.find({"member": member, "revoked": {"$ne": True},
+                                   "last_seen": {"$gte": t - timedelta(seconds=20)}}, {"tags": 1, "py": 1, "paused": 1, "approved": 1}))
+    who = "เครื่องรับงานของคุณ" if member else "เครื่องรับงาน"
+    if not online:
+        return f"{who}ยังไม่ได้เปิด งานรอในคิวจนกว่าจะเปิด"
+    able = [w for w in online if set(need) <= set(q.worker_tags(sorted(set(w.get("tags") or [])), w.get("py") or []))]
+    if not able:
+        tools = " ".join("Claude Code" if n == "claude" else "Codex" if n == "codex" else n for n in need)
+        return f"{who}ที่เปิดอยู่ไม่มี {tools} งานรอในคิวจนกว่าจะมีเครื่องที่มี"
+    if not any(w.get("approved", True) for w in able):
+        return f"{who}ยังไม่ได้รับอนุมัติ"
+    if all(w.get("paused") for w in able):
+        return f"{who}หยุดรับงานอยู่ กดรับงานต่อในแท็บเครื่องก่อน"
+    return "รอเครื่องหยิบงาน ปกติไม่เกิน 10 วินาที"
 
 
 # ---------------------------------------------------------------- blobs (files in packets)

@@ -434,6 +434,14 @@ textarea.agents-md { font-size: 13px; line-height: 1.5; min-height: 180px; margi
 .read-test-how, .how-box { background: #eef5fc; border-radius: 6px; padding: 8px 12px; line-height: 1.6; margin-bottom: 8px; }
 .read-test-how ol, .how-box ul { margin: 4px 0; padding-left: 22px; }
 .how-box { margin-top: 10px; color: var(--ink, #333); }
+.rt-pick { margin: 6px 0 10px; }
+.rt-progress { background: #e3f3e8; border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; font-size: 13px; display: grid; gap: 6px; }
+.rt-progress.stuck { background: var(--warn-soft); }
+.rt-progress .row-btns { margin: 0; }
+.rt-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; }
+.rt-bar { position: relative; height: 18px; border-radius: 6px; background: #fff; border: 1.5px solid var(--ok); overflow: hidden; }
+.rt-bar .f { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ok); opacity: .8; transition: width 1s linear; }
+.rt-bar .n { position: relative; display: block; text-align: center; font-size: 12px; line-height: 15px; font-weight: 600; }
 .read-test-cols { display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px; margin-top: 8px; }
 .read-test-cols ol { margin: 0; padding-left: 22px; line-height: 1.6; }
 .read-test-summary { white-space: pre-wrap; font: inherit; font-size: 13px; background: #f6f5f1; padding: 8px 10px;

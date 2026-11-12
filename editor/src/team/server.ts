@@ -337,6 +337,15 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     // ---- 🤖 ให้ AI วิเคราะห์ (owner 10 Nov 2026): on the member's own machine, with their Codex quota
     if (is("POST", "panels", "analyze")) return pass("POST", "/api/team/panels/analyze", await body());
     if (is("GET", "panels", "analyze", null)) return pass("GET", `/api/team/panels/analyze/${encodeURIComponent(c)}`);
+    // ---- ทดสอบอ่าน (owner 12 Nov 2026: "น้องๆฉันใช้ปุ่มทดลองอ่านไม่ได้"): on the member's own machine, with their quota;
+    //      the files the box's panel holds go up first (the Server builds the AGENTS.md as used from them)
+    if (is("POST", "read-test")) {
+      const q = (await body()) as { box?: { executor?: Executor } };
+      await up(executorRefs(q.box?.executor));
+      return pass("POST", "/api/team/read-test", q);
+    }
+    if (is("GET", "read-test", null)) return pass("GET", `/api/team/read-test/${encodeURIComponent(b)}`);
+    if (is("POST", "read-test", null, "cancel")) return pass("POST", `/api/team/read-test/${encodeURIComponent(b)}/cancel`, {});
     // ---- 📝 Notes (phase 7 item 17): kept on the owner's machine, the same for everyone
     if (a === "flows" && c === "notes" && seg.length >= 3 && seg.length <= 5) {
       const rest = seg.slice(3).map(encodeURIComponent).join("/");
@@ -352,6 +361,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("POST", "flows", null, "stock", "as-drawn")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/as-drawn`, await body());
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());
+    if (is("POST", "flows", null, "stock", "restore")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/restore`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
