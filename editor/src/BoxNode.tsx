@@ -1,13 +1,12 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { memo, useContext, useEffect, useState } from "react";
+import { memo, useContext, useEffect, useRef, useState } from "react";
 import { EditorContext } from "./context";
 import PresenceMark from "./PresenceMark";
-import { CrewBadge, SessionBars } from "./CrewView";
+import { CrewBadge } from "./CrewView";
 import DonePeek from "./DonePeek";
-import LiveBadge from "./LiveBadge";
+import { LiveCard, LiveLine } from "./LiveCard";
 import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, NOTE_ROW, OUT_HEAD, PORT_HEAD, ROW, portRows } from "./model";
 import { NOTE_DRAG } from "./NotesTab";
-import StatsLine from "./StatsLine";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
 import { useMainCount } from "./panel/mainCount";
 import type { BoxNode as BoxNodeType } from "./types";
@@ -22,10 +21,13 @@ const panelTitle = (own: number, main: number) => main > 0
   : "กล่องนี้มีแผงควบคุม";
 
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
-  const { live, startAgentDrag, notesEdit, noteLit } = useContext(EditorContext);
+  const { live, boardStats, startAgentDrag, notesEdit, noteLit, openBoxStats } = useContext(EditorContext);
+  const openStats = openBoxStats ? () => openBoxStats(id, data.label, qc) : undefined;
   const main = useMainCount();
   // 📝 a Note dragged from the left tab onto this box sticks it here (phase 7 item 17)
   const [noteOver, setNoteOver] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState(false);
   const noteH = data.notes?.length ? NOTE_ROW : 0;
   const lit = !!noteLit && !!data.notes?.some((n) => n.id === noteLit);
   const qc = data.executor.role === "qc";
@@ -35,8 +37,8 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const pr = portRows(data.inputs, data.outputs, BOX_W);
   const rows = pr.rows;
   return (
-    <div className={`box exec-${data.executor.type}${qc ? " role-qc-box" : ""}${selected ? " selected" : ""}${active ? " live-active" : ""}${noteOver ? " note-drop" : ""}${lit ? " note-lit" : ""}`}
-      style={{ width: BOX_W }}
+    <div ref={root} className={`box exec-${data.executor.type}${qc ? " role-qc-box" : ""}${selected ? " selected" : ""}${active ? " live-active" : ""}${noteOver ? " note-drop" : ""}${lit ? " note-lit" : ""}`}
+      style={{ width: BOX_W }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       onDragOver={notesEdit ? (e) => { if (e.dataTransfer.types.includes(NOTE_DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setNoteOver(true); } } : undefined}
       onDragLeave={() => setNoteOver(false)}
       onDrop={notesEdit ? (e) => { const nid = e.dataTransfer.getData(NOTE_DRAG); setNoteOver(false); if (nid) { e.preventDefault(); notesEdit.stick(id, nid); } } : undefined}>
@@ -92,14 +94,19 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         <div className="box-empty" title="ยังไม่มี Agent ตอนรันจะส่งของผ่านไปเฉยๆ · ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้">⚠ ยังไม่มี Agent</div>
       )}
       <StockStrip id={id} />
-      {live && <SessionBars crew={live.crew[id]} colors={live.colors} names={live.names} avg={live.avg[id]}
-        ai={["agent", "agent-python", "llm-cli"].includes(data.executor.type)} />}
-      {live && (
+      {/* one line while a run is watched, the rest in a card beside the box (item 74): the box never grows */}
+      {live ? (
         <DonePeek runId={live.runId} box={id} done={counts?.DONE ?? 0}>
-          <LiveBadge c={counts} />
-          <StatsLine s={live.stats[id]} qc={qc} />
+          <LiveLine c={counts} crew={live.crew[id]} colors={live.colors} avg={live.avg[id]} stats={live.stats[id]} qc={qc} watching onStats={openStats} />
         </DonePeek>
+      ) : (
+        <div className="done-peek idle-line">
+          <LiveLine c={undefined} crew={undefined} colors={{}} avg={undefined} stats={boardStats?.[id]} qc={qc} watching={false} onStats={openStats} />
+        </div>
       )}
+      {live && <LiveCard anchor={root} open={hover || !!selected} label={data.label} c={counts} crew={live.crew[id]}
+        colors={live.colors} names={live.names} avg={live.avg[id]} ai={["agent", "agent-python", "llm-cli"].includes(data.executor.type)}
+        stats={live.stats[id]} qc={qc} />}
       {data.inputs.map((p, i) => (
         <Handle key={p.id} id={`in:${p.id}`} type="target" position={Position.Left}
           className="h h-in" style={{ top: PORT_TOP + noteH + pr.inRow(i) * ROW + ROW / 2 }} />
@@ -177,7 +184,7 @@ function StockStrip({ id }: { id: string }) {
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); runBox(id); }}
             title="กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้) · เปิดหน้าต่างรันให้เลือก AI ก่อนเริ่ม · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
             ▶ ทำ</button>
-        : <span className="stock-wait" title="กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
+        : <span className="stock-wait" title="กำลังเริ่มรอบ รอสักครู่ (หรือคุณยังไม่มีสิทธิ์รัน)">⏳</span>)}
     </div>
   );
 }

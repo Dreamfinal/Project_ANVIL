@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { myName, setMyName } from "./mode";
-import { clearMember, createTeamFlow, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, requestAccess, myState, teamFlow, teamFlows,
+import { clearMember, createTeamFlow, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, requestAccess, myState, takeViewLink,
+  teamFlow, teamFlows, viewKeyInLink,
   type InstallOs, type MemberState, type Membership, type TeamFlow, type TeamPackage } from "./member";
 
 const when = (iso: string | null | undefined) => {
@@ -40,6 +41,20 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
   const [flows, setFlows] = useState<TeamFlow[] | null>(null);
   const [flowsErr, setFlowsErr] = useState("");
   const [opening, setOpening] = useState<string | null>(null);
+  // 👁 opened with a view-only link (phase 7 item 76): no name, no code, no approval
+  const [linking, setLinking] = useState(() => !!viewKeyInLink());
+  useEffect(() => {
+    if (!viewKeyInLink()) return;
+    takeViewLink().then((r) => {
+      if (r === "member") say("เบราว์เซอร์นี้เข้าทีมอยู่แล้ว ใช้สิทธิ์ของคุณเอง (ไม่ต้องใช้ลิงก์ดูอย่างเดียว)");
+      else if (r) { setMem(r); setForm(null); }
+    }, (e) => {
+      const ce = e as MemberCallError;
+      setErr(ce.status === 401 ? "ลิงก์ดูอย่างเดียวนี้ถูกปิดหรือเปลี่ยนแล้ว ขอลิงก์ใหม่จากหัวหน้า" : ce.message);
+    }).finally(() => setLinking(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const guest = !!mem?.guest;
 
   useEffect(() => {
     if (!mem) { setSt(null); return; }
@@ -128,7 +143,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
   };
   const again = () => { clearMember(); setMem(null); setSt(null); setErr(""); setForm(blankForm()); };
   const forget = () => {
-    if (!window.confirm(st?.status === "pending" ? "ยกเลิกคำขอนี้? (ขอใหม่จะได้รหัสจับคู่ใหม่)" : "ออกจากทีมในเบราว์เซอร์นี้? (กลับเข้าต้องขอใหม่ และหัวหน้าต้องอนุมัติอีกครั้ง)")) return;
+    if (!window.confirm(guest ? "ออกจากโหมดดูอย่างเดียวในเบราว์เซอร์นี้? (กลับมาดูใหม่ เปิดลิงก์จากหัวหน้าอีกครั้ง)" : st?.status === "pending" ? "ยกเลิกคำขอนี้? (ขอใหม่จะได้รหัสจับคู่ใหม่)" : "ออกจากทีมในเบราว์เซอร์นี้? (กลับเข้าต้องขอใหม่ และหัวหน้าต้องอนุมัติอีกครั้ง)")) return;
     again();
   };
 
@@ -150,7 +165,14 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
 
   // ---------------------------------------------------------------- ① เข้าทีม
   const status = mem ? st?.status ?? "pending" : null;
-  const join = !mem ? step(1, "เข้าทีม", "now", form && <>
+  const join = linking ? step(1, "เข้าทีม", "now", <div className="small">👁 กำลังเปิดลิงก์ดูอย่างเดียว…</div>)
+    : guest && status === "approved" ? step(1, "ดูอย่างเดียว", "done", null, <span className="small">👁 เปิดจากลิงก์ของหัวหน้า · แก้ไม่ได้ รันไม่ได้</span>)
+    : guest && !st ? step(1, "ดูอย่างเดียว", "now", <div className="small">{err ? <span className="lv-warning">{err}</span> : "👁 กำลังต่อเครื่องหัวหน้า…"}</div>)
+    : guest ? step(1, "ดูอย่างเดียว", "now", <>
+      <div className="small lv-warning">ลิงก์ดูอย่างเดียวนี้ถูกปิดหรือเปลี่ยนแล้ว ขอลิงก์ใหม่จากหัวหน้า</div>
+      <div className="row-btns"><button onClick={again}>ขอเข้าทีมแทน</button></div>
+    </>)
+    : !mem ? step(1, "เข้าทีม", "now", form && <>
     <div className="small">ชื่อของคุณ (หัวหน้าจะเห็นชื่อนี้)</div>
     <input autoFocus value={form.name} maxLength={40} placeholder="เช่น สมชาย" onChange={(e) => setForm({ ...form, name: e.target.value })}
       onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
@@ -186,7 +208,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
   const w = st?.worker;
   const machine = !(status === "pending" || status === "approved")
     ? step(2, "เครื่องรับงาน", "later", <div className="small muted">ทำหลังเข้าทีม · เครื่องที่ใช้รันงานของคุณ ติดตั้งครั้งเดียว</div>)
-    : viewOnly ? step(2, "เครื่องรับงาน", "later", <div className="small muted">สิทธิ์ของคุณคือดูอย่างเดียว ไม่ต้องใช้เครื่องรับงาน</div>)
+    : viewOnly ? step(2, "เครื่องรับงาน", "later", <div className="small muted">{guest ? "ดูอย่างเดียว" : "สิทธิ์ของคุณคือดูอย่างเดียว"} ไม่ต้องใช้เครื่องรับงาน</div>)
     : w ? step(2, "เครื่องรับงาน", w.online ? "done" : "now", w.online ? null
         : <div className="small">เครื่องรับงานปิดอยู่ · เปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อปของเครื่องนั้น</div>,
       <span className="small">{w.name} · {w.online ? <span className="lv-ok">● ออนไลน์</span> : <span className="muted">○ ปิดอยู่</span>}
@@ -245,7 +267,8 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
         </div>
       ) : <div className="row-btns"><button onClick={() => setMade({ name: "", from: "" })}>+ โรงงานใหม่</button></div>)}
       {flowsErr && <div className="small lv-warning">{flowsErr}</div>}
-      {flows && flows.length > 0 && <div className="muted small">แก้พร้อมกันกับหัวหน้าและเพื่อนได้ เห็นกันภายใน 1–2 วินาที บันทึกเอง</div>}
+      {flows && flows.length > 0 && <div className="muted small">{viewOnly ? "เห็นที่หัวหน้าและทีมแก้ภายใน 1–2 วินาที · ดูอย่างเดียว แก้ไม่ได้ รันไม่ได้"
+        : "แก้พร้อมกันกับหัวหน้าและเพื่อนได้ เห็นกันภายใน 1–2 วินาที บันทึกเอง"}</div>}
       {err && <div className="small lv-warning">⚠ {err}</div>}
     </>);
 
@@ -254,7 +277,8 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
       {join}
       {machine}
       {list}
-      {approved && <div className="row-btns end"><button className="link small" onClick={forget}>ออกจากทีมในเบราว์เซอร์นี้</button></div>}
+      {approved && <div className="row-btns end"><button className="link small" onClick={forget}>
+        {guest ? "ออกจากโหมดดูอย่างเดียว" : "ออกจากทีมในเบราว์เซอร์นี้"}</button></div>}
     </div>
   );
 }

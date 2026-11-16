@@ -1333,6 +1333,23 @@ def team_flow_stats(name: str, member: dict[str, Any] = Depends(require_member))
     return q.flow_stats(get_db(), name)
 
 
+@app.get("/api/team/flows/{name}/stats/{box}")
+def team_box_rounds(name: str, box: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return q.box_rounds(get_db(), name, box)
+
+
+@app.post("/api/team/flows/{name}/stats/{box}/clear")
+def team_box_clear(name: str, box: str, body: dict[str, Any] = Body(default={}),
+                   member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    if body.get("undo"):
+        return q.unclear_box_stats(get_db(), name, box)
+    return q.clear_box_stats(get_db(), name, box, body.get("run_id") or None)
+
+
 @app.get("/api/team/runs/{run_id}")
 def team_run_status(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """A run of a flow opened to the team, as the run bar shows it; with the member's own machine, so the bar
@@ -2284,6 +2301,20 @@ def get_flow_stats(name: str) -> dict[str, Any]:
     return q.flow_stats(get_db(), name)
 
 
+@app.get("/api/flows/{name}/stats/{box}", dependencies=[Depends(require_admin)])
+def get_box_rounds(name: str, box: str) -> dict[str, Any]:
+    """One box's time · tokens · score run by run, with its jobs (phase 7 item 77)."""
+    return q.box_rounds(get_db(), name, box)
+
+
+@app.post("/api/flows/{name}/stats/{box}/clear", dependencies=[Depends(require_admin)])
+def post_box_clear(name: str, box: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """Clear a box's numbers ({run_id} for one run), or {undo: true} to bring back what was cleared."""
+    if body.get("undo"):
+        return q.unclear_box_stats(get_db(), name, box)
+    return q.clear_box_stats(get_db(), name, box, body.get("run_id") or None)
+
+
 @app.get("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
 def get_schedule(name: str) -> dict[str, Any]:
     from .gates import schedule_info
@@ -2389,6 +2420,26 @@ def member_worker_kit(x_member_ticket: str | None = Header(default=None)) -> Res
 def members_list() -> dict[str, Any]:
     from .members import listing
     return {"members": listing(get_db())}
+
+
+@app.get("/api/view-link", dependencies=[Depends(require_admin)])
+def view_link_get() -> dict[str, Any]:
+    """The team web's view-only link (phase 7 item 76): on or off, its key for the owner to copy."""
+    from .members import view_link
+    return view_link(get_db())
+
+
+@app.post("/api/view-link", dependencies=[Depends(require_admin)])
+def view_link_set(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """"new" a link (the old one stops at once) or "off"."""
+    from . import live
+    from .members import GUEST_ID, view_link
+    action = str(body.get("action") or "")
+    if action not in ("new", "off"):
+        raise HTTPException(422, "action: new หรือ off")
+    r = view_link(get_db(), action)
+    live.drop(GUEST_ID)  # whoever looks with the old link is out of the boards at once
+    return r
 
 
 @app.post("/api/members/{mid}/{action}", dependencies=[Depends(require_admin)])
@@ -2764,6 +2815,182 @@ def _read_test_waiting(db, need: list[str], member: str | None) -> str:
 
 
 # ---------------------------------------------------------------- blobs (files in packets)
+
+# ---------------------------------------------------------------- 📄 คลังเอกสาร, the document store (phase 7 item 81)
+
+def _doc_call(fn):
+    try:
+        return fn()
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/worker/docs")
+def worker_doc_lookup(url: str, worker=Depends(require_worker)) -> dict[str, Any]:
+    from .docstore import lookup
+    return {"doc": lookup(get_db(), url)}
+
+
+@app.post("/api/worker/docs")
+def worker_doc_record(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    """The original was uploaded as a blob first (PUT /api/blobs/<sha256>): keep it as the newest version of the URL."""
+    from .docstore import record
+    digest, url = str(body.get("sha256") or ""), str(body.get("url") or "")
+    if not SHA_RE.match(digest) or not get_db()["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
+        raise HTTPException(400, "ยังไม่ได้ส่งไฟล์ต้นฉบับขึ้นมา")
+    if not re.match(r"^https?://", url, re.I):
+        raise HTTPException(400, "URL ต้องขึ้นต้นด้วย http:// หรือ https://")
+    return {"doc": _doc_call(lambda: record(get_db(), url, digest, str(body.get("content_type") or ""),
+                                            str(body.get("final_url") or url), body.get("last_modified"), "fetch",
+                                            str(worker.get("name") or "")))}
+
+
+@app.post("/api/worker/docs/wanted")
+def worker_doc_wanted(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    from .docstore import want
+    url = str(body.get("url") or "")
+    if not re.match(r"^https?://", url, re.I):
+        raise HTTPException(400, "URL ต้องขึ้นต้นด้วย http:// หรือ https://")
+    req = body.get("request") if isinstance(body.get("request"), dict) else {}
+    want(get_db(), url, str(body.get("status") or "")[:40], str(body.get("note") or "")[:500],
+         {k: (str(v)[:500] if not isinstance(v, list) else [str(x)[:100] for x in v][:20]) for k, v in req.items()},
+         str(body.get("flow") or "")[:200], str(body.get("run") or "")[:80], str(body.get("box") or "")[:200])
+    return {"ok": True}
+
+
+@app.get("/api/docs", dependencies=[Depends(require_admin)])
+def docs_wanted(all: bool = False) -> dict[str, Any]:
+    from .docstore import wanted
+    return {"wanted": wanted(get_db(), all)}
+
+
+@app.get("/api/docs/lookup", dependencies=[Depends(require_admin)])
+def docs_lookup(url: str) -> dict[str, Any]:
+    from .docstore import lookup
+    return {"doc": lookup(get_db(), url)}
+
+
+@app.post("/api/docs/upload", dependencies=[Depends(require_admin)])
+async def docs_upload(url: str, request: Request) -> dict[str, Any]:
+    from .docstore import upload
+    data = await request.body()
+    return {"doc": _doc_call(lambda: upload(get_db(), url, data, request.headers.get("content-type") or "", "หัวหน้า"))}
+
+
+@app.get("/api/team/docs")
+def team_docs_wanted(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .docstore import wanted
+    return {"wanted": wanted(get_db())}
+
+
+@app.post("/api/team/docs/upload")
+async def team_docs_upload(url: str, request: Request, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """a member opened the document in their own browser and drops the file in for everyone"""
+    from .docstore import upload
+    data = await request.body()
+    return {"doc": _doc_call(lambda: upload(get_db(), url, data, request.headers.get("content-type") or "", member["name"]))}
+
+
+# ---- 💬 คำขอคำชี้แจง (phase 7 item 82): the queue the two 💬 boxes work with; people send, ANVIL keeps the record
+
+def _comment_call(fn):
+    from .comments import CommentError
+    try:
+        return fn()
+    except CommentError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+def _comment_where(body: dict[str, Any]) -> dict[str, Any]:
+    """the factory, its version and the box of the job, from the run (not from what the worker says)"""
+    run_id = str(body.get("run") or "")
+    where: dict[str, Any] = {"run_id": run_id, "box": str(body.get("box") or "")[:200],
+                             "late_port": str(body.get("late_port") or "")[:200],
+                             "news_version": str(body.get("news_version") or "")[:200]}
+    try:
+        f = q.on_run(get_db(), run_id)
+        run = f.runs.find_one({"_id": run_id}, {"version_id": 1, "name": 1}) or {}
+        where.update(flow=run.get("name") or f.flow, version_id=run.get("version_id") or "")
+    except q.QueueError:
+        pass
+    return where
+
+
+def _comment_reqs(body: dict[str, Any]) -> list[Any]:
+    reqs = body.get("requests")
+    if not isinstance(reqs, list) or len(reqs) > 500:
+        raise HTTPException(400, "requests ต้องเป็นรายการ (ไม่เกิน 500)")
+    return reqs
+
+
+@app.post("/api/worker/comments/open")
+def worker_comments_open(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    from .comments import open_requests
+    return open_requests(get_db(), _comment_reqs(body), str(body.get("case_id") or ""), _comment_where(body))
+
+
+@app.post("/api/worker/comments/check")
+def worker_comments_check(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    """💬 เปิดคำขอ (item 83): who the desk assigned in must_ask[] that has no request or deferral yet. Nothing is
+    written: the box opens nothing while anything is short."""
+    from .comments import must_ask_gaps
+    file = body.get("file") if isinstance(body.get("file"), dict) else {}
+    return {"gaps": must_ask_gaps(body.get("must_ask"), _comment_reqs(body), body.get("deferred"),
+                                  str(body.get("case_id") or ""), file)}
+
+
+@app.post("/api/worker/comments/collect")
+def worker_comments_collect(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+    from .comments import collect, deferred_results, public_results
+    case_id = str(body.get("case_id") or "")
+    return {"results": collect(get_db(), _comment_reqs(body), case_id, _comment_where(body))
+            + deferred_results(body.get("deferred"), case_id) + public_results(body.get("file"), case_id)}
+
+
+def _comment_action(cid: str, action: str, body: dict[str, Any], by: str) -> dict[str, Any]:
+    from . import comments as c
+    fn = {"sent": c.mark_sent, "answer": c.add_answer, "unreachable": c.mark_unreachable}.get(action)
+    if fn is None:
+        raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
+    return {"request": _comment_call(lambda: fn(get_db(), cid, body, by))}
+
+
+@app.get("/api/comments", dependencies=[Depends(require_admin)])
+def comments_list(all: bool = False) -> dict[str, Any]:
+    from .comments import listing
+    return {"requests": listing(get_db(), all)}
+
+
+@app.post("/api/comments/file", dependencies=[Depends(require_admin)])
+async def comments_file(request: Request, name: str = "") -> dict[str, Any]:
+    from .comments import save_file
+    data = await request.body()
+    return {"file": _comment_call(lambda: save_file(get_db(), data, name, request.headers.get("content-type") or ""))}
+
+
+@app.post("/api/comments/{cid}/{action}", dependencies=[Depends(require_admin)])
+def comments_action(cid: str, action: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    return _comment_action(cid, action, body, "หัวหน้า")
+
+
+@app.get("/api/team/comments")
+def team_comments_list(all: bool = False, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .comments import listing
+    return {"requests": listing(get_db(), all)}
+
+
+@app.post("/api/team/comments/file")
+async def team_comments_file(request: Request, name: str = "", member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .comments import save_file
+    data = await request.body()
+    return {"file": _comment_call(lambda: save_file(get_db(), data, name, request.headers.get("content-type") or ""))}
+
+
+@app.post("/api/team/comments/{cid}/{action}")
+def team_comments_action(cid: str, action: str, body: dict[str, Any] = Body(...),
+                         member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    return _comment_action(cid, action, body, member["name"])
+
 
 @app.put("/api/blobs/{digest}", dependencies=[Depends(worker_or_admin)])
 async def put_blob(digest: str, request: Request) -> dict[str, Any]:

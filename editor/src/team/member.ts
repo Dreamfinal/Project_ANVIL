@@ -10,9 +10,36 @@ const KEY = "anvil.team.member";
 /** what this browser keeps after "ขอสิทธิ์รัน": the member key is useless until the owner approves.
  *  found = the address came from the Sheet (look it up again when it stops answering) */
 export type Membership = { server: string; server_id?: string; found?: boolean; member_id: string; key: string; code: string;
-  ticket: string; name: string; at: string };
+  ticket: string; name: string; at: string; guest?: boolean };
 export type MemberState = { member_id: string; name: string; code: string; status: "pending" | "approved" | "rejected" | "suspended";
-  role: "edit" | "view" | null; role_label: string; worker: { name: string; online: boolean } | null };
+  role: "edit" | "view" | null; role_label: string; worker: { name: string; online: boolean } | null; guest?: boolean };
+
+/** 👁 the view-only link (phase 7 item 76): "…workers.dev/#view=mk_…" (after "#", so it never reaches any server's log) */
+export const viewKeyInLink = (): string | null => {
+  const m = /[#&]view=(mk_[A-Za-z0-9_-]{20,})/.exec(window.location.hash);
+  return m ? m[1] : null;
+};
+const dropViewKey = () => {
+  try { window.history.replaceState(null, "", window.location.pathname + window.location.search); } catch { /* ignore */ }
+};
+
+/** open the team web with a view-only link: the owner's machine from the Sheet, the link's key kept in this browser.
+ *  null = no link; a browser that already joined the team keeps its own membership (the link is not needed there) */
+export async function takeViewLink(): Promise<Membership | "member" | null> {
+  const key = viewKeyInLink();
+  if (!key) return null;
+  const old = loadMember();
+  if (old && !old.guest) { dropViewKey(); return "member"; }
+  if (old?.guest && old.key === key) { dropViewKey(); return old; }
+  let found;
+  try { found = await findBoss(); } catch (e) { throw asCallError(e); }
+  const st = await call<MemberState>(found.origin, "GET", "/api/members/me", undefined, key);
+  const m: Membership = { server: found.origin, server_id: found.server_id, found: true, member_id: st.member_id, key, code: "",
+    ticket: "", name: st.name, at: new Date().toISOString(), guest: true };
+  saveMember(m);
+  dropViewKey();
+  return m;
+}
 export type TeamFlow = { name: string; boxes: number; saved_at: string | null };
 /** a flow opened to the team, as the owner's machine sends it (server teamshare.package) */
 export type TeamPackage = { project: string; saved_at: string | null; flow: import("../types").Flow;
@@ -112,6 +139,30 @@ export async function downloadInstaller(m: Membership, os: InstallOs = "windows"
 /** a member call to the owner's machine (the team web's /api/... runs are passed on with this) */
 export const memberCall = <T,>(m: Membership, method: string, path: string, body?: unknown) =>
   withBoss(m, (s) => call<T>(s, method, path, body, m.key));
+
+/** 📄 a file a member opened in their own browser, dropped into the owner's document store (phase 7 item 81) */
+export async function memberDocUpload(m: Membership, url: string, data: Uint8Array, type: string): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(`${m.server}/api/team/docs/upload?url=${encodeURIComponent(url)}`, { method: "POST", redirect: "error",
+      headers: { "Content-Type": type || "application/octet-stream", "X-Member-Key": m.key }, body: new Blob([data.slice().buffer]) });
+  } catch { throw new MemberCallError("ส่งไฟล์ขึ้นเครื่องหัวหน้าไม่ได้ (เน็ตหลุด?)", 0, "UNREACHABLE"); }
+  const j = await res.json().catch(() => null);
+  if (!res.ok) throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
+  return j;
+}
+
+/** 💬 a proof of contact or an answer's original, into the owner's comment queue (phase 7 item 82) */
+export async function memberCommentFile(m: Membership, name: string, data: Uint8Array): Promise<unknown> {
+  let res: Response;
+  try {
+    res = await fetch(`${m.server}/api/team/comments/file?name=${encodeURIComponent(name)}`, { method: "POST", redirect: "error",
+      headers: { "Content-Type": "application/octet-stream", "X-Member-Key": m.key }, body: new Blob([data.slice().buffer]) });
+  } catch { throw new MemberCallError("ส่งไฟล์ขึ้นเครื่องหัวหน้าไม่ได้ (เน็ตหลุด?)", 0, "UNREACHABLE"); }
+  const j = await res.json().catch(() => null);
+  if (!res.ok) throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
+  return j;
+}
 
 /** the owner's machine gets the files it does not have yet (by sha256), from this browser's store */
 export async function uploadMissing(m: Membership, shas: string[], get: (sha: string) => Promise<Uint8Array | null>): Promise<number> {

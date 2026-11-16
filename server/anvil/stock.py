@@ -19,6 +19,7 @@ import json
 import re
 from typing import Any, Callable
 
+from pymongo import ReturnDocument
 from pymongo.database import Database
 
 from . import queue as q
@@ -34,8 +35,10 @@ STOPPED: dict[str, Any] = {"$in": ["OUT_OF_RANGE", "VALVE_CLOSED"]}
 # SENT_IN: "ดูด" / "ก๊อปปี้" sent it out of a 📥 กล่องเก็บของ along its pipe to a box (owner 12 Nov 2026: "ทำไมนายไม่ทำให้มัน
 # ดูด/ก๊อบโดยอิงจากเส้นทางล่ะ"): it waits at that box's way in (sent_in = the box) for "▶" there, no longer kept in the store
 SENT = "SENT_IN"
+# passed: every pipe its box had took it (stock.take): it stays gone even when a new pipe is drawn from that box
 PARKED: dict[str, Any] = {"$or": [{"sink": True}, {"drop_reason": STOPPED}, {"drop_reason": SENT}],
-                          "deleted": {"$ne": True}, "sent_to": {"$exists": False}, "moved_to": {"$exists": False}}
+                          "deleted": {"$ne": True}, "sent_to": {"$exists": False}, "moved_to": {"$exists": False},
+                          "passed": {"$ne": True}}
 
 
 def _factory(db: Database, name: str) -> store.FactoryDB | None:
@@ -65,6 +68,28 @@ def _visible(p: dict[str, Any], routes: dict[str, list[dict[str, Any]]]) -> bool
     if p.get("sink") and not routes.get(p.get("sink_port") or ""):
         return True
     return bool(_where(p, routes)[2])
+
+
+def _open_routes(f: store.FactoryDB | None, flow: str, compiled: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """The pipes as they are now, for what is shown waiting: a pipe into a closed valve is taken off for now while
+    another pipe of the same way out is open, as for a piece leaving the box in a run (queue.open_routes, owner 11 Nov
+    2026: "ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย"). Owner 13 Nov 2026, 1.3 piped to 2.1 and through a closed valve into a backup
+    store: "งานที่ข้ามกรุ๊ป พอกดรัน มันไม่ยอมเดรนหายไป มันยังคาอยู่ 5" (2.1 took them, the closed line kept them at 1.3).
+    When every pipe is shut the piece still waits at the box (nothing lost); opening the valve shows it on its way again."""
+    routes = compiled["routes"]
+    gates = compiled.get("gates") or {}
+    valves = [g for g, sp in gates.items() if sp.get("type") == "valve"]
+    if f is None or not valves:
+        return routes
+    from .gates import valve_open
+    shut = {g for g in valves if not valve_open(f, None, flow, g, gates[g].get("config") or {})}
+    if not shut:
+        return routes
+    out: dict[str, list[dict[str, Any]]] = {}
+    for k, lst in routes.items():
+        keep = [r for r in lst if r["box"] not in shut]
+        out[k] = keep or lst
+    return out
 
 
 def _stores(compiled: dict[str, Any]) -> set[str]:
@@ -139,7 +164,7 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         if not doc:
             return {"boxes": {}}
         compiled = compile_flow(doc)
-    routes = compiled["routes"]
+    routes = _open_routes(f, name, compiled)
     into = _goes_into(compiled)
     stores = _stores(compiled)
     boxes: dict[str, dict[str, int]] = {}
@@ -184,7 +209,7 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     if f is None or v is None:
         return {"pieces": [], "more": 0}
     compiled = v["compiled"]
-    routes = compiled["routes"]
+    routes = _open_routes(f, name, compiled)
     labels = {**{b: s["label"] for b, s in compiled["boxes"].items()},
               **{g: s.get("label") or g for g, s in (compiled.get("gates") or {}).items()}}
     at = f"^{re.escape(node)}:"
@@ -252,7 +277,7 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
     if f is None or v is None:
         return {"pieces": [], "more": 0}
     compiled = v["compiled"]
-    routes = compiled["routes"]
+    routes = _open_routes(f, name, compiled)
     into = _goes_into(compiled)
     stores = _stores(compiled)
     labels = {**{b: s["label"] for b, s in compiled["boxes"].items()},
@@ -303,7 +328,7 @@ def delete(db: Database, name: str, ids: list[str] | None = None, node: str | No
     v = _latest(f) if f is not None else None
     if f is None or v is None:
         return {"deleted": 0}
-    routes = v["compiled"]["routes"]
+    routes = _open_routes(f, name, v["compiled"])
     if node:
         at = f"^{re.escape(node)}:"
         cand = list(f.packets.find({**PARKED, "$or": [{"sink": True, "sink_port": {"$regex": at}},
@@ -331,15 +356,18 @@ def delete(db: Database, name: str, ids: list[str] | None = None, node: str | No
 
 # --------------------------------------------------------------------------- taking what waits into a run
 
+@q.sending()
 def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], first: str | None,
-         source: str | None = None) -> int:
+         source: str | None = None, limit: int | None = None) -> int:
     """Inside a run's start transaction: what waits goes into this run (phase 7 10E/10F "ทำต่อของที่คาอยู่").
     first = a box: what waits for that box (pieces the boxes before it finished, through the gates in between;
     the run's stopped work at that box; pieces other factories sent to an inbox in front of it).
     None = everything waiting anywhere in this factory. Whoever starts the run has its machine work on them
     ("ใครกด ก็รันที่เครื่องคนนั้น"), so pieces any team member sent are taken too. Returns how many.
     source = a 📥 กล่องเก็บของ: "ปล่อยออก", only what is kept there goes along its pipe (phase 7 item 49); what is
-    kept in a store never goes otherwise."""
+    kept in a store never goes otherwise.
+    limit = take no more than this many, the oldest first (the run dialog's "พร้อมกัน × รอบ", phase 7 item 75); the
+    rest stay where they wait."""
     from .factories import INBOX, _deliver as inbox_deliver
     routes = compiled["routes"]
     run_id = run["_id"]
@@ -364,8 +392,12 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     shut = {g for g, sp in gates.items() if sp.get("type") == "valve"
             and not valve_open(f, s, run.get("name") or "", g, sp.get("config") or {})}  # nothing goes into a closed valve
     n = 0
+    full = lambda: limit is not None and n >= limit  # noqa: E731
     where = {**PARKED, "sink": True, "sink_port": f"{source}:out"} if source is not None else PARKED
-    for p in list(f.packets.find(where, session=s)):
+    found = f.packets.find(where, session=s)
+    for p in list(found.sort("created_at", 1) if limit is not None else found):
+        if full():
+            break
         if not _visible(p, routes):
             continue
         at = _where(p, routes)[0]
@@ -376,11 +408,14 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
             continue  # for that box alone, even through an OR in front of several
         went = False
         for d, port in _where(p, routes)[2]:
+            if full():
+                break
             if (targets is not None and d not in targets) or (d not in compiled["boxes"] and d not in gates) or d in shut:
                 continue
             # taken by that box once: two runs started at the same moment cannot both take it
-            if not f.packets.find_one_and_update({"_id": p["_id"], "taken": {"$ne": d}, "deleted": {"$ne": True}},
-                                                 {"$addToSet": {"taken": d}}, session=s):
+            now = f.packets.find_one_and_update({"_id": p["_id"], "taken": {"$ne": d}, "deleted": {"$ne": True}},
+                                                {"$addToSet": {"taken": d}}, session=s, return_document=ReturnDocument.AFTER)
+            if not now:
                 continue
             pkt = copy(p, p["_id"])
             f.packets.insert_one(pkt, session=s)
@@ -388,7 +423,13 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
             if source is None or not went:  # a released piece counts once, however many pipes leave the store
                 n += 1
             went = True
-    for jid in [j["_id"] for j in f.jobs.find(held_q, {"_id": 1}, session=s)]:
+            if p.get("sink") and not _where(now, routes)[2]:
+                # every pipe it had took it: done here, a pipe drawn later does not bring it back (owner 12 Nov 2026:
+                # 1.1 piped to a new box, 15 pieces 1.2.1 had already done counted again as "คา")
+                f.packets.update_one({"_id": p["_id"]}, {"$set": {"passed": True}}, session=s)
+    for jid in [j["_id"] for j in f.jobs.find(held_q, {"_id": 1}, session=s).sort("created_at", 1)]:
+        if full():
+            break
         j = f.jobs.find_one_and_update({"_id": jid, "status": "HELD"},
                                        {"$set": {"status": "CANCELLED", "moved_to": run_id, "updated_at": q.now()}}, session=s)
         if not j or j["box"] not in compiled["boxes"]:
@@ -418,6 +459,8 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         if g.get("type") != "receive" or (targets is not None and not (_goes_into(compiled).get(gid, set()) & targets)):
             continue
         for doc in list(f[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting"}, session=s).sort("at", 1).limit(10_000)):
+            if full():
+                break
             inbox_deliver(f, s, run, compiled, doc)
             f[INBOX].update_one({"_id": doc["_id"]}, {"$set": {"status": "taken", "run_id": run_id, "taken_at": q.now()}}, session=s)
             n += 1
@@ -629,6 +672,9 @@ def restore(db: Database, version_id: str, store_id: str, ids: list[str] | None,
     for (b, port, hop), ds in reach.items():
         if ds == {store_id}:
             skip.setdefault((b, port), []).append(hop)
+    for (b, port), hops in list(skip.items()):
+        if not {r["box"] for r in routes.get(f"{b}:{port}", [])} - set(hops):
+            del skip[(b, port)]  # the store is its only pipe: it waits for it, as before (else it would be gone at once)
 
     def txn(s):
         n = 0

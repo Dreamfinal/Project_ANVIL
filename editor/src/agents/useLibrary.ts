@@ -13,8 +13,8 @@ export const NO_CATEGORY = "ไม่มีหมวด";
 
 const blankDef = (kind: Kind): Executor =>
   kind === "python" ? { type: "python", scripts: [] }
-    : kind === "agent" ? { type: "agent", provider: "codex", agents_md: "" }
-      : { type: "agent-python", provider: "codex", agents_md: "", scripts: [] };
+    : kind === "agent" ? { type: "agent", provider: "codex", agents_md: "", extras: [] }  // item 73: a new Agent starts with no extras
+      : { type: "agent-python", provider: "codex", agents_md: "", scripts: [], extras: [] };
 
 const settings = (ex: Executor): Executor => { const { agent: _a, ...rest } = ex; return rest; };
 const agentOf = (n: AnvilNode) => (n.type === "box" ? n.data.executor.agent?.id ?? null : null);

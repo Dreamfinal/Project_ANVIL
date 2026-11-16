@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type WorkersState, type WorkerInfo } from "./api";
+import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type ViewLink, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 import { TEAM, teamUrl } from "./team/mode";
 
@@ -76,6 +76,25 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
     try {
       await api.manageMember(m.member_id, action, action === "approve" ? roles[m.member_id] ?? m.role ?? "edit" : undefined);
       say(msg); loadMembers(); onChanged();
+    } catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
+  };
+  // 👁 the view-only link (phase 7 item 76, owner 13 Nov 2026: "เขาแค่อยากดูโรงงาน แต่ไม่ได้อยากแก้ไขหรือรันอะไร … แบบที่
+  // ไม่ต้องลงทะเบียน"): no sign-up, sees what a "ดูอย่างเดียว" member sees
+  const [view, setView] = useState<ViewLink | null>(null);
+  useEffect(() => {
+    if (server !== "online" || TEAM) return;
+    api.viewLink().then(setView, () => setView(null));
+  }, [server]);
+  const viewUrl = view?.on && teamUrl() ? `${teamUrl().replace(/[#/]+$/, "")}/#view=${view.key}` : "";
+  const copyView = (url: string) => navigator.clipboard?.writeText(url).then(() => say("คัดลอกลิงก์ดูอย่างเดียวแล้ว"), () => {});
+  const changeView = async (action: "new" | "off") => {
+    setConfirm(null);
+    try {
+      const v = await api.setViewLink(action);
+      setView(v);
+      if (v.on && teamUrl()) copyView(`${teamUrl().replace(/[#/]+$/, "")}/#view=${v.key}`);
+      say(action === "off" ? "ปิดลิงก์ดูอย่างเดียวแล้ว คนที่เปิดอยู่ดูต่อไม่ได้"
+        : view?.on ? "สร้างลิงก์ใหม่แล้ว (คัดลอกให้แล้ว) · ลิงก์เก่าใช้ไม่ได้อีก" : "สร้างลิงก์ดูอย่างเดียวแล้ว (คัดลอกให้แล้ว)");
     } catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
   };
   const asking = (members ?? []).filter((m) => m.status === "pending");
@@ -179,6 +198,27 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
           {teamUrl() && <button className="link small" onClick={() => { navigator.clipboard?.writeText(teamUrl()).then(() => say("คัดลอกลิงก์เว็บทีมแล้ว"), () => {}); }}>คัดลอก</button>}
           <div className="muted small">ส่งลิงก์นี้ให้ทีม · เขากด "ขอเข้าทีม" แล้วคุณอนุมัติที่นี่ · ผังที่ทีมเห็นคือผังที่กด "เปิดให้ทีม" ในหน้าโปรเจกต์</div>
         </div>
+        {!TEAM && view && teamUrl() && (
+          <div><span className="k">👁 ลิงก์ดูอย่างเดียว</span>{" "}
+            {view.on ? <>
+              <span className="addr" title={viewUrl}>{viewUrl.slice(0, 48)}…</span>{" "}
+              <button className="link small" onClick={() => copyView(viewUrl)}>คัดลอก</button>
+              {confirm === "view-new"
+                ? <button className="link small danger-link" onClick={() => changeView("new")}>แน่ใจ? ลิงก์เก่าจะใช้ไม่ได้</button>
+                : <button className="link small" onClick={() => askTwice("view-new")}>สร้างใหม่</button>}
+              {confirm === "view-off"
+                ? <button className="link small danger-link" onClick={() => changeView("off")}>แน่ใจ? กดอีกครั้งเพื่อปิด</button>
+                : <button className="link small" onClick={() => askTwice("view-off")}>ปิดลิงก์</button>}
+              <div className="muted small">ใครได้ลิงก์นี้ เปิดดูได้เลยไม่ต้องขอเข้าทีม · เห็นผัง การตั้งค่าในกล่อง สถานะรอบรัน และงานที่เสร็จ
+                ของทุกผังที่ "เปิดให้ทีม" · แก้ไม่ได้ รันไม่ได้ · ส่งต่อกันได้ ถ้าไม่อยากให้ใครดูแล้ว กด "สร้างใหม่" หรือ "ปิดลิงก์"
+                {view.last_seen ? ` · มีคนเปิดดูล่าสุด ${ago(view.last_seen)}` : " · ยังไม่มีใครเปิด"}</div>
+            </> : <>
+              <span className="muted">ปิดอยู่</span>{" "}
+              <button className="link small" onClick={() => changeView("new")}>สร้างลิงก์</button>
+              <div className="muted small">สำหรับคนที่แค่อยากดูโรงงาน ไม่ต้องลงทะเบียน แก้ไม่ได้ รันไม่ได้</div>
+            </>}
+          </div>
+        )}
         {backups && (
           <div><span className="k">สำรองข้อมูล</span>{" "}
             {lastBackup ? <>ล่าสุด {ago(lastBackup.created_at)}</> : <span className="muted">ยังไม่มี</span>}{" "}

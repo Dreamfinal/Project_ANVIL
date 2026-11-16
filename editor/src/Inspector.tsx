@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
 import ReadTestDialog from "./ReadTestDialog";
 import { TEAM } from "./team/mode";
+import DocsDialog from "./DocsDialog";
+import CommentsDialog from "./CommentsDialog";
 import { MemoryFields } from "./MemoryGate";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import PanelScreen from "./panel/PanelScreen";
 import { emptyPanel, emptyValues } from "./panel/model";
 import { useMainCount } from "./panel/mainCount";
-import type { AnvilEdge, AnvilNode, BoxData, Executor, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
+import { EXTRAS } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
 
 export type GateActions = {
   valveOpen: (gid: string) => boolean;
@@ -523,6 +526,9 @@ const ATTACH_OPTIONS: [Executor["type"], string][] = [
   ["agent", "Agent · AGENTS.md"],
   ["python", "Python · สคริปต์ .py (ไม่ใช้ AI)"],
   ["agent-python", "Agent + Python · Agent คุมสคริปต์เอง"],
+  ["docs", "📄 คลังเอกสาร · โหลดเอกสารที่แฟ้มขอ (ไม่ใช้ AI)"],
+  ["comments-open", "💬 เปิดคำขอ · ลงคิวคำขอคำชี้แจง (ไม่ใช้ AI)"],
+  ["comments-collect", "💬 รวมคำตอบ · เติมผลคำชี้แจงลงแฟ้ม (ไม่ใช้ AI)"],
 ];
 const OLD_KINDS: Partial<Record<Executor["type"], string>> = {
   passthrough: "ส่งผ่าน (แบบเดิม ใช้ทดสอบท่อ)", script: "คำสั่งแบบข้อความ (แบบเดิม)", "llm-cli": "AI คำสั่งงาน (แบบเดิม)",
@@ -705,6 +711,122 @@ function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Exe
   );
 }
 
+const EXTRA_TEXT: Record<Extra, [string, string]> = {
+  image: ["🎨 สร้างภาพ", "AI สร้างรูปเองได้ เช่น ภาพประกอบบทความ (รูปต้องบันทึกลง out/ ตามกติกาข้อ 8)"],
+  plugins: ["🧩 ปลั๊กอินและ MCP ของเครื่อง",
+    "ที่ติดตั้งไว้ในแอป Codex ของเครื่องที่รับงาน เช่น PDF · Word · Excel · สไลด์ · เบราว์เซอร์ · Google Drive · ควบคุมคอม\n"
+    + "Codex เปิดได้ทั้งชุดเท่านั้น เลือกทีละตัวไม่ได้ · เปิดลิงก์ PDF บนเว็บใช้การค้นเว็บ (สวิตช์ออกเน็ต) ไม่ต้องติ๊กช่องนี้"],
+  subagents: ["👥 แตกงานให้ AI ตัวย่อย", "AI เปิด AI ตัวช่วยมาทำงานย่อยพร้อมกันได้ (กิน token เพิ่ม)"],
+};
+
+/** "เครื่องมือเสริมของ AI" (phase 7 item 73, owner 13 Nov 2026: "ถ้าเราเลือกเครื่องมือเองได้ มันน่าจะไวขึ้นนะ"): every job
+ *  used to carry all the extras of the machine's Codex; only the ticked ones go now */
+function ExtrasField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const cur = ex.extras ?? EXTRAS;
+  const flip = (e: Extra, on: boolean) => setEx({ extras: EXTRAS.filter((x) => (x === e ? on : cur.includes(x))) });
+  return (
+    <div className="field">
+      <label>🧰 เครื่องมือเสริมของ AI</label>
+      {EXTRAS.map((e) => (
+        <label key={e} className="check" title={EXTRA_TEXT[e][1]}>
+          <input type="checkbox" checked={cur.includes(e)} onChange={(v) => flip(e, v.target.checked)} />
+          {EXTRA_TEXT[e][0]}
+        </label>
+      ))}
+      <div className="muted small">ได้เสมอ: รันคำสั่งในโฟลเดอร์งาน · ดูรูป · ค้นเว็บ (เมื่อเปิดออกเน็ต) · ติ๊กเฉพาะที่งานใช้ งานจะเบาและเร็วขึ้น
+        {ex.extras === undefined && <> · <b>กล่องนี้ทำก่อนมีช่องนี้ จึงยังได้ทุกอย่างของเครื่องแบบเดิม</b></>}
+        {" "}· ใช้กับ Codex (Claude ได้แค่เครื่องมือพื้นฐานอยู่แล้ว)</div>
+    </div>
+  );
+}
+
+/** "📋 ตอบเป็นแบบฟอร์ม" (phase 7 item 80, round 2; owner 14 Nov 2026: "แต่ละกล่องยังทำงาน 5นาที ++ อยู่เลย"): the agent
+ *  reads everything from the prompt and answers once, the worker writes the files. Codex only, boxes without internet */
+function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const on = ex.answer === "form";
+  const form = ex.form ?? {};
+  const can = (ex.provider ?? "codex") === "codex" && !ex.internet;
+  const put = async (key: "schema" | "rules", f: File | undefined) => {
+    if (!f) return;
+    const ext = key === "schema" ? ".json" : ".py";
+    if (!f.name.toLowerCase().endsWith(ext)) { setErr(`ไฟล์ ${key === "schema" ? "แบบฟอร์ม" : "กติกา"} ต้องเป็น ${ext}`); return; }
+    setErr("");
+    if (key === "schema") {
+      try { JSON.parse(await f.text()); } catch { setErr(`${f.name} ไม่ใช่ JSON ที่ถูกต้อง`); return; }
+    }
+    setBusy("กำลังอัปโหลด…");
+    try {
+      const ref = await api.upload(f);
+      setEx({ form: { ...form, [key]: ref } });
+    } catch (e) {
+      setErr(`อัปโหลดไม่สำเร็จ: ${(e as Error).message} (Server ต้องเปิดอยู่)`);
+    } finally { setBusy(""); }
+  };
+  const drop = (key: "schema" | "rules") => {
+    const next = { ...form };
+    delete next[key];
+    setEx({ form: next });
+  };
+  const row = (key: "schema" | "rules", title: string, ext: string) => (
+    <div className="script-row">
+      <span>{title}:</span>
+      {form[key]
+        ? <><span className="script-name" title={form[key]!.sha256}>{form[key]!.name}</span>
+          <span className="muted small">{sizeText(form[key]!.size)}</span>
+          <button className="icon-btn" title="เอาไฟล์นี้ออก" onClick={() => drop(key)}>✕</button></>
+        : <span className="muted small">{key === "schema" ? "ยังไม่มี (ต้องมี)" : "ไม่มี (ANVIL เก็บคำตอบเป็นไฟล์เดียว ส่งตามท่อที่ AI เลือก)"}</span>}
+      <label className="link-btn">{form[key] ? "เปลี่ยน" : "+ อัปโหลด"} {ext}
+        <input type="file" accept={ext} hidden onChange={(e) => { put(key, e.target.files?.[0]); e.target.value = ""; }} /></label>
+    </div>
+  );
+  return (
+    <div className="field">
+      <label className="check" title={"AI อ่านแฟ้มจากคำสั่งงานแล้วตอบครั้งเดียว ไม่ต้องเปิดไฟล์ รันคำสั่ง หรือเขียนไฟล์เอง\n"
+        + "ANVIL ตรวจคำตอบ ทำไฟล์ผลงาน และส่งต่อตามท่อให้ · โมเดลและระดับคิดเหมือนเดิม"}>
+        <input type="checkbox" checked={on} disabled={!on && !can}
+          onChange={(e) => setEx(e.target.checked ? { answer: "form" } : { answer: undefined })} />
+        📋 ตอบเป็นแบบฟอร์ม
+      </label>
+      <div className="muted small">ได้อะไร: งานเร็วขึ้นมาก (กล่อง 3.4 ที่ทดลอง จากราว 12 นาทีเหลือราว 1 นาที) เพราะ AI อ่านแล้วตอบทีเดียว
+        ไม่ต้องเปิดไฟล์หรือรันคำสั่งเอง · ต้องมีไฟล์แบบฟอร์มที่ผู้ออกแบบผังเตรียมให้</div>
+      {!on && !can && <div className="muted small">ใช้ได้เฉพาะกล่องที่ใช้ Codex และไม่ได้เปิดออกเน็ต</div>}
+      {on && <>
+        {row("schema", "แบบฟอร์มคำตอบ", ".json")}
+        {row("rules", "กติกาของกล่อง", ".py")}
+        {busy && <div className="muted small">{busy}</div>}
+        {err && <div className="form-error">{err}</div>}
+        {!can && <div className="form-error">โหมดนี้ใช้ได้เฉพาะกล่องที่ใช้ Codex และไม่ได้เปิดออกเน็ต</div>}
+        <div className="muted small">แบบฟอร์มคำตอบ = บอกว่า AI ต้องตอบช่องอะไรบ้าง · กติกาของกล่อง = ตรวจว่าตอบครบ เลือกท่อที่จะส่งต่อ
+          และทำไฟล์ผลงาน (ไม่มีก็ได้) · ในโหมดนี้ไม่มีใบยืนยันการอ่าน และไม่ใช้ไฟล์ตัวอย่าง · คู่มือ (AGENTS.md) เขียนแค่เรื่องเนื้องาน</div>
+      </>}
+    </div>
+  );
+}
+
+/** "แนบเนื้อแฟ้มที่ได้รับ" (phase 7 item 80): the input files' text goes into the prompt, so the agent need not open them */
+function AttachField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const def = ex.answer === "form" ? 600 : 200;
+  const cur = ex.attach_kb ?? def;
+  return (
+    <div className="field">
+      <label title={"แฟ้มข้อความที่กล่องได้รับ (.json .md .txt .csv …) ANVIL ใส่ให้ AI อ่านในคำสั่งงานเลย\n"
+        + "ใช้ได้กับแฟ้มที่ขนาดรวมไม่เกินตัวเลขนี้ · ใส่ 0 = ปิด"}>📎 ส่งแฟ้มให้ AI อ่านทันที · ขนาดรวมไม่เกิน (KB)</label>
+      <input type="number" min={0} max={2000} step={50} value={cur}
+        onChange={(e) => {
+          const v = Number(e.target.value);
+          if (Number.isFinite(v) && v >= 0 && v <= 2000) setEx({ attach_kb: v === def ? undefined : v });
+        }} />
+      <div className="muted small">{cur === 0
+        ? "ปิดอยู่: AI ต้องเปิดไฟล์เองทีละไฟล์ (ช้ากว่า)"
+        : ex.answer === "form"
+          ? `ได้อะไร: AI เห็นแฟ้มทั้งหมดทันที · ถ้าแฟ้มใหญ่กว่านี้ งานจะหยุดเลยโดยไม่เสียโควตา ให้เพิ่มตัวเลขนี้ · ค่าเริ่มต้น ${def} KB`
+          : `ได้อะไร: AI ไม่ต้องเสียเวลาเปิดไฟล์เอง งานเร็วขึ้น · แฟ้มที่ใหญ่กว่านี้ AI เปิดเองเหมือนเดิม · ค่าเริ่มต้น ${def} KB · ใส่ 0 = ปิด`}</div>
+    </div>
+  );
+}
+
 /** The settings of an Agent (or of an old box kind): its kind and the files that go with it (phase 3).
  *  kindsOnly: an Agent from the library, which is always Agent / Python / Agent + Python. */
 export function AttachPanel({ ex, setEx, box, kindsOnly }: {
@@ -716,6 +838,8 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
   const [err, setErr] = useState("");
   const [pip, setPip] = useState<Record<string, string>>({});
   const [online, setOnline] = useState<WorkerInfo[] | null>(null);
+  const [docsOpen, setDocsOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const t = ex.type;
   const agent = t === "agent" || t === "agent-python";
   const scripted = t === "python" || t === "agent-python";
@@ -727,6 +851,8 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
     // switching keeps what was typed or uploaded, so switching back loses nothing
     const patch: Partial<Executor> = { type };
     if (type === "python" && !ex.main && scripts.length) patch.main = scripts[0].name;
+    // a new AI box starts with no extras (item 73); a box made before keeps everything until someone unticks
+    if ((type === "agent" || type === "agent-python") && t === "none" && ex.extras === undefined) patch.extras = [];
     setEx(patch);
   };
   const loadMd = async (f: File | undefined) => {
@@ -795,6 +921,51 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
         {t === "none" && <div className="muted small">ยังไม่ได้แปะ Agent หรือสคริปต์ ตอนรันกล่องนี้จะส่งของผ่านไปเฉยๆ (ใช้ทดสอบท่อได้)</div>}
         {t === "python" && <div className="muted small">เครื่อง Worker รันสคริปต์ตรงๆ ไม่ใช้ AI ไม่เสีย token · รันด้วยสิทธิ์ของเครื่องนั้น ไม่มี sandbox</div>}
         {t === "agent-python" && <div className="muted small">Agent อ่าน AGENTS.md แล้วตัดสินใจเองว่าจะรันสคริปต์ไหน เมื่อไร</div>}
+        {t === "docs" && (
+          <div className="muted small">
+            ได้อะไร: กล่องถัดไปได้เนื้อเอกสารที่ขอไว้เป็นข้อความแยกหน้า อ่านได้โดยไม่ต้องออกเน็ต ไม่ใช้ AI ไม่เสียโควตา
+            · แฟ้มที่เข้ามาบอกเอกสารที่ต้องการในช่อง <code>document_requests</code> (มี <code>request_id</code> และ <code>url</code>)
+            · ผลอยู่ในช่อง <code>document_results</code> ของแฟ้มเดิม และไฟล์ข้อความในโฟลเดอร์ <code>เอกสาร/</code>
+            · เว็บที่กันโปรแกรมอัตโนมัติ ANVIL จะไม่ฝ่า แต่จดไว้ให้ทีมเปิดในเบราว์เซอร์แล้ววางไฟล์ลงคลัง
+            · ต่อช่องออกชื่อ <code>missing</code> ไว้ ถ้าอยากแยกแฟ้มที่ยังขาดเอกสาร
+          </div>
+        )}
+        {t === "docs" && (
+          <select value={ex.refresh ?? "missing"} onChange={(e) => setEx({ refresh: e.target.value as Executor["refresh"] })}
+            title="เอกสารที่เคยเก็บไว้แล้ว ใช้ของในคลังเลย หรือโหลดใหม่ทุกครั้ง (โหลดใหม่แล้วเนื้อเปลี่ยน = เก็บเป็นรุ่นใหม่ รุ่นเดิมยังอยู่)">
+            <option value="missing">ใช้ของในคลังถ้ามีแล้ว · โหลดเฉพาะที่ยังไม่มี (แนะนำ)</option>
+            <option value="always">โหลดใหม่ทุกครั้ง · ใช้กับหน้าเว็บที่เนื้อเปลี่ยนบ่อย</option>
+          </select>
+        )}
+        {t === "docs" && (
+          <div className="row-btns">
+            <button onClick={() => setDocsOpen(true)} title="เอกสารที่กล่องโหลดเองไม่ได้ (เช่น เว็บ SET กันโปรแกรมอัตโนมัติ) · เปิดลิงก์ในเบราว์เซอร์แล้ววางไฟล์ลงคลัง">
+              📄 เอกสารที่รอ · วางไฟล์</button>
+          </div>
+        )}
+        {docsOpen && <DocsDialog onClose={() => setDocsOpen(false)} />}
+        {t === "comments-open" && (
+          <div className="muted small">
+            ได้อะไร: คำขอคำชี้แจงทุกข้อในแฟ้มลงคิวกลาง ให้คนในทีมส่งถึงผู้เกี่ยวข้อง · ANVIL ไม่ส่งอีเมลหรือข้อความเอง
+            · แฟ้มบอกคำขอในช่อง <code>comment_requests</code> (มี <code>request_id</code> <code>case_id</code> <code>recipient</code> คนเดียว
+            และ <code>question</code>) · แฟ้มเดิมผ่านซ้ำ ไม่เปิดคำขอซ้ำ · แฟ้มไปต่อทันที ไม่ต้องรอ
+          </div>
+        )}
+        {t === "comments-collect" && (
+          <div className="muted small">
+            ได้อะไร: ผลคำชี้แจงของแต่ละข้อ ณ ตอนนี้ ในช่อง <code>comment_results</code> ของแฟ้ม และไฟล์คำตอบในโฟลเดอร์ <code>คำชี้แจง/</code>
+            · ไม่มีหลักฐานการส่ง = "รอคนส่ง" เสมอ
+            · ต่อช่องออกชื่อ <code>pending</code> ไว้ ถ้าอยากแยกแฟ้มที่ยังมีข้ออ้างรอคำตอบ
+            · ต่อช่องออกชื่อ <code>late</code> ไปที่ 7.1: คำตอบที่มาหลังกล่องนี้ปิดรอบ จะไปรอที่ 7.1 ให้บรรณาธิการกด ▶ เอง
+          </div>
+        )}
+        {(t === "comments-open" || t === "comments-collect") && (
+          <div className="row-btns">
+            <button onClick={() => setCommentsOpen(true)} title="คำขอที่รอคนส่ง · บันทึกการส่งพร้อมหลักฐาน · บันทึกคำตอบ">
+              💬 คำขอคำชี้แจง</button>
+          </div>
+        )}
+        {commentsOpen && <CommentsDialog onClose={() => setCommentsOpen(false)} />}
         {t === "script" && (
           <textarea rows={3} placeholder="python my_step.py" value={ex.command ?? ""} onChange={(e) => setEx({ command: e.target.value })} />
         )}
@@ -939,6 +1110,12 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
           </label>
         </div>
       )}
+
+      {agent && <ExtrasField ex={ex} setEx={setEx} />}
+
+      {agent && <AttachField ex={ex} setEx={setEx} />}
+
+      {agent && <FormField ex={ex} setEx={setEx} />}
     </>
   );
 }

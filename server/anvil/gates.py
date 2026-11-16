@@ -80,7 +80,7 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
             upsert=True, return_document=ReturnDocument.AFTER, session=s)
         if cfg.get("mode", "pair") == "pair":
             _and_pair_fire(db, s, run, compiled, gid, doc)
-        else:
+        elif not q.sweep_soon(db, s, run, compiled, [trace]):  # once the rest of this send has arrived too
             sweep(db, s, run, compiled, [trace])
 
     elif t == "buffer":

@@ -4,7 +4,7 @@
 import type { LibAgent, LiveOp, LiveReply } from "../api";
 import { executorRefs, sha256Hex, stateRefs } from "../share/bundle";
 import { shareState } from "../share/state";
-import { flowBlob, loadMember, mainBlob, memberCall, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
+import { flowBlob, loadMember, mainBlob, memberCall, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
 import type { Executor, Flow, PanelRef } from "../types";
 import { TEAM_PLACE } from "./mode";
 import { python } from "./py";
@@ -334,6 +334,21 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("GET", "ai-models")) return pass("GET", "/api/team/ai-models");
     // ---- 🛢 ถังจำ (phase 7 item 43): the names of the buckets, for setting up a memory gate
     if (is("GET", "memory")) return pass("GET", "/api/team/memory");
+    // ---- 📄 คลังเอกสาร (phase 7 item 81): the documents boxes could not fetch; a member drops in what they opened
+    if (is("GET", "docs")) return pass("GET", "/api/team/docs");
+    if (is("POST", "docs", "upload")) {
+      const url = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "").get("url") ?? "";
+      try { return json(await memberDocUpload(mem, url, await raw(), "")); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+    }
+    // ---- 💬 คำขอคำชี้แจง (phase 7 item 82): the owner's queue; a member records a send or an answer under their name
+    if (is("GET", "comments")) return pass("GET", `/api/team/comments${path.includes("all=true") ? "?all=true" : ""}`);
+    if (is("POST", "comments", "file")) {
+      const name = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?")) : "").get("name") ?? "";
+      try { return json(await memberCommentFile(mem, name, await raw())); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+    }
+    if (is("POST", "comments", null, null)) return pass("POST", `/api/team/comments/${encodeURIComponent(b)}/${encodeURIComponent(c)}`, await body());
     // ---- 🤖 ให้ AI วิเคราะห์ (owner 10 Nov 2026): on the member's own machine, with their Codex quota
     if (is("POST", "panels", "analyze")) return pass("POST", "/api/team/panels/analyze", await body());
     if (is("GET", "panels", "analyze", null)) return pass("GET", `/api/team/panels/analyze/${encodeURIComponent(c)}`);
@@ -380,6 +395,12 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       return pass("DELETE", `/api/team/flows/${encodeURIComponent(b)}/run-presets/${encodeURIComponent(seg[3])}`);
     }
     if (is("GET", "flows", null, "stats")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stats`);
+    if (is("GET", "flows", null, "stats", null)) {
+      return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stats/${encodeURIComponent(seg[3])}`);
+    }
+    if (is("POST", "flows", null, "stats", null, "clear")) {
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stats/${encodeURIComponent(seg[3])}/clear`, (await body()) ?? {});
+    }
 
     // ---- editing together (phase 7 item 6): the files changes hold go up first; the files the others'
     //      changes hold come down before the editor needs them

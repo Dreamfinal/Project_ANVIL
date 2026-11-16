@@ -20,6 +20,11 @@ export type EditorApi = {
   lyingOn?: (groupId: string) => number;
   adoptInto?: (groupId: string) => void;
   live: LiveView;
+  /** time / tokens / score per box over every run of the open flow, also with no run open (phase 7 item 74, owner
+   *  13 Nov 2026: "ฉันชอบที่มันโชวเวลาเฉลี่ย กับโทเคนที่ใช้นะ พอกดปิด มันดันหายไปเลยนี่สิ โชวค้างไว้เลยไม่ได้เหรอ") */
+  boardStats?: Record<string, BoxStats>;
+  /** click the box's ⏱ 🪙 ★: its numbers run by run, and clearing them (phase 7 item 77) */
+  openBoxStats?: (boxId: string, label: string, qc: boolean) => void;
   valveOpen: (gateId: string) => boolean;
   setValve: (gateId: string, open: boolean) => void;
   /** start dragging the Agent out of a box (to another box, or back to the library) */

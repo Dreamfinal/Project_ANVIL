@@ -15,6 +15,10 @@ import sys
 from pathlib import Path
 
 args = sys.argv[1:]
+if args[:2] == ["features", "list"]:  # like `codex features list` (0.167): the worker asks which switches exist
+    for name in ("apps", "goals", "hooks", "image_generation", "multi_agent", "plugins", "shell_tool"):
+        sys.stdout.write(f"{name:<40} stable             true\n")
+    sys.exit(0)
 work = Path(args[args.index("-C") + 1])
 # like the real Codex: the session id near the start of its output (pictures go to generated_images/<id>/)
 import os
@@ -37,6 +41,33 @@ if "PROGRESS" in prompt:  # like the real Codex while it works: its header, a se
     sys.stdout.write("exec\n\"powershell\" -Command Get-ChildItem in\n in C:\\work\n")
     sys.stdout.flush()
     time.sleep(9)
+if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answer into the -o file, no files of its own
+    rows = list(dict.fromkeys(re.findall(r"ROW:(\S+)", prompt)))
+    if "FORM_MISS_ONCE" in prompt and "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" not in prompt:
+        rows = rows[:-1]  # the first try leaves out the last row
+    if "FORM_TOOL" in prompt:  # an agent that runs a command anyway
+        sys.stdout.write("exec\n\"powershell\" -Command Get-Content in\n succeeded in 200ms:\nok\n")
+    m = re.search(r"PORT=(\S+)", prompt)
+    envelope = {"port": "ไม่มีพอร์ตนี้" if "FORM_BAD_PORT" in prompt else (m.group(1) if m else "ผ่าน"),
+                "record": {"assessments": [{"input_row_id": r, "verdict": "ใช้ได้", "score": 10} for r in rows],
+                           "saw_input": "----- ไฟล์ in/" in prompt,
+                           "sandbox": args[args.index("-s") + 1],
+                           "disabled": [args[i + 1] for i, x in enumerate(args) if x == "--disable"],
+                           "retold": "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" in prompt,
+                           "has_receipt": "_ยืนยันการอ่าน.json" in prompt},
+                "values": {}}
+    if "FORM_NOT_SCHEMA" in prompt:
+        envelope["extra"] = 1
+    text = json.dumps(envelope, ensure_ascii=False)
+    sys.stdout.write(f"codex\n{text}\ntokens used\n1,234\n")
+    Path(args[args.index("-o") + 1]).write_text(text, encoding="utf-8")
+    sys.exit(0)
+if "TIMED" in prompt:  # like the real Codex log: a step header, a command and how long it took, a pause for the model
+    import time
+    for ms in (300, 700):
+        time.sleep(1)
+        sys.stdout.write(f"codex\nดูของก่อน\nexec\n\"powershell\" -Command Get-ChildItem in\n succeeded in {ms}ms:\nok\n")
+        sys.stdout.flush()
 ports = json.loads((work / "ports.json").read_text(encoding="utf-8"))
 outs = list(ports["outputs"].values())
 target = work / (outs[1] if "FAIL" in prompt and len(outs) > 1 else outs[0])
@@ -143,14 +174,34 @@ if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" no
         said = live_result(tries)
         wrong = [int(n) for n in re.findall(r"บรรทัด (\d+) ที่คุณเขียนมา", said)]
         live_seen.append(f"แก้บรรทัด {wrong}")
+    if "LIVE_DASH_ONCE" in prompt:  # like 14 Nov 2026: a "-" put in front of a line; the result names the file and line
+        bad = dict(lines)
+        bad[str(asked[1])] = "- " + md[asked[1]]
+        receipt.write_text(json.dumps({"บรรทัด": bad, "หัวข้อ": heads}, ensure_ascii=False), encoding="utf-8")
+        tries += 1
+        said = live_result(tries)
+        m = re.search(r"เปิดไฟล์ (.+?) แล้วดูบรรทัด ([\d, ]+)", said)
+        guide = Path(m.group(1)) if m else None
+        if guide and guide.is_file():  # open the file it names, take the line from there
+            nums = [int(n) for n in re.findall(r"\d+", m.group(2))]
+            text = guide.read_text(encoding="utf-8").split("\n")
+            lines = {**lines, **{str(n): text[n - 1] for n in nums}}
+            live_seen.append(f"เปิด {guide.name} บรรทัด {nums}")
+        else:
+            live_seen.append(f"ไม่พบไฟล์ที่บอก: {said[:200]}")
     receipt.write_text(json.dumps({"บรรทัด": lines, "หัวข้อ": heads}, ensure_ascii=False), encoding="utf-8")
     if "LIVE" in prompt:
         live_result(tries + 1)
 if "LIVE" in prompt:
     sys.stdout.write("web search: ประกาศ SET\n")  # the paid work starts only now
     sys.stdout.flush()
+if "BIG_LOG" in prompt:  # a long job: far more than 200 KB of output after the receipt passed
+    sys.stdout.write(("ข่าว" * 30 + "\n") * 1500)
+    sys.stdout.flush()
 answer = "ตอบจาก fake codex\n" + "\n".join(seen) + f"\nprompt-has-task={'TASK:' in prompt}\nfiles={paths}\n"
 answer += "".join(f"live: {s}\n" for s in live_seen)
+if "SHOW_ARGS" in prompt:  # the options the worker gave (phase 7 item 73: the extras a box did not tick)
+    answer += "args=" + " ".join(args[:args.index("-C")]) + "\n"
 if "RUN_TOOL" in prompt:
     # use the Python the prompt names (on Windows: the worker's copy that the Codex sandbox may run)
     m = re.search(r'"([^"]+python[^"]*\.exe)" -X utf8', prompt) or re.search(r'"([^"]*python[^"]*)" -X utf8', prompt)

@@ -31,11 +31,19 @@ def clean_box_notes(raw: Any) -> list[dict[str, str]]:
 # what a box can have attached (phase 3): agent = AGENTS.md, python = uploaded .py scripts,
 # agent-python = both (the agent runs the scripts itself). "none" = nothing attached yet, the box
 # just passes pieces through. passthrough / script / llm-cli are the older kinds: hidden from the
-# editor's menu but old flows keep running.
-EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli"}
+# editor's menu but old flows keep running. docs = 📄 คลังเอกสาร (phase 7 item 81): code only, fetches or finds in the
+# store the documents the files ask for in document_requests[]. comments-open / comments-collect = 💬 เปิดคำขอ /
+# 💬 รวมคำตอบ (phase 7 item 82): code only, the comment requests of the files into the queue, and what came back.
+EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli", "docs",
+                  "comments-open", "comments-collect"}
+COMMENTS_LATE = {"late", "คำตอบช้า"}  # 💬 รวมคำตอบ: the way out for an answer after the cutoff (worker.COMMENTS_LATE)
+COMMENTS_PENDING = {"pending", "รอคำตอบ"}  # … for a story whose claims still wait for an answer
+COMMENTS_SHORT = {"missing", "ขาดผู้รับ"}  # 💬 เปิดคำขอ: a recipient the desk assigned has no request (item 83)
 FORMAT_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")  # a port's file format: an extension like md, pdf, jpg
 AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
 SCRIPT_TYPES = {"python", "agent-python"}
+TOOLS_FORM = "เครื่องมือ"  # where a form box's schema and rules go in the job folder (worker.TOOLS_DIR)
+EXTRAS = ("image", "plugins", "subagents")  # what of the machine's Codex a box may use (worker.CODEX_EXTRAS, item 73)
 ROLES = {None, "work", "qc"}  # box kind: Work makes things, QC checks and gives a score (phase 3 step 5)
 AGENTS_MD_LONG = 60_000  # characters; longer files tend to make agents forget the middle
 SCRIPT_NAME_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -156,6 +164,18 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             issues.add("error", "TRIGGER", f"กล่อง {n['label']} ตั้งโหมดรับงานผิด: {trigger}", node=nid)
         requires = [str(t) for t in (raw.get("requires") or [])]
         files = _check_executor(executor, n["label"], nid, requires, issues)
+        if executor.get("type") == "comments-open" and executor.get("require_must_ask"):  # item 83
+            outs = {x for p in raw.get("outputs") or [] if isinstance(p, dict) for x in (p.get("id"), p.get("name"))}
+            if not outs & COMMENTS_SHORT:
+                issues.add("error", "COMMENTS_NO_SHORT",
+                           f"กล่อง {n['label']}: ตั้งให้ต้องมีคำมอบหมาย แต่ไม่มีช่องออก \"ขาดผู้รับ\" (missing) "
+                           "แฟ้มที่ขาดผู้รับจะไปต่อไม่ได้", node=nid)
+        if executor.get("type") == "comments-collect":  # 💬 รวมคำตอบ (phase 7 item 82)
+            outs = {x for p in raw.get("outputs") or [] if isinstance(p, dict) for x in (p.get("id"), p.get("name"))}
+            if not outs & COMMENTS_LATE:
+                issues.add("warning", "COMMENTS_NO_LATE",
+                           f"กล่อง {n['label']}: ไม่มีช่องออก late · คำตอบที่มาหลังปิดรอบจะอยู่ในหน้าต่าง 💬 เท่านั้น "
+                           "ไม่ไปถึงบรรณาธิการ (7.1)", node=nid)
         conc = raw.get("concurrency")
         if conc is not None and (not isinstance(conc, int) or conc < 1):
             issues.add("error", "CONCURRENCY", f"กล่อง {n['label']} ตั้งงานพร้อมกันต้องเป็นจำนวนเต็มตั้งแต่ 1", node=nid)
@@ -489,6 +509,8 @@ def file_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
     refs = [f for f in executor.get("scripts") or [] if isinstance(f, dict)] if t in SCRIPT_TYPES else []
     if t in ("agent", "agent-python"):
         refs += panel_refs(executor)
+        if executor.get("answer") == "form":  # the form mode's schema and rules (phase 7 item 80)
+            refs += [f for f in ((executor.get("form") or {}).get(k) for k in ("schema", "rules")) if isinstance(f, dict)]
         for f in executor.get("examples") or []:
             if isinstance(f, dict):
                 refs.append(f)
@@ -559,6 +581,39 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         issues.add("error", "INTERNET", f"กล่อง {label}: สวิตช์ออกเน็ตต้องเป็นเปิดหรือปิด", node=nid)
     elif internet and t not in ("agent", "agent-python"):
         issues.add("warning", "INTERNET_UNUSED", f"กล่อง {label} เปิดสวิตช์ออกเน็ต แต่ไม่ได้แปะ Agent (สวิตช์ไม่มีผล)", node=nid)
+    # "เครื่องมือเสริมของ AI" (phase 7 item 73): absent = everything of the machine (boxes made before), a list = only those
+    extras = ex.get("extras")
+    if extras is not None and (not isinstance(extras, list) or any(e not in EXTRAS for e in extras)):
+        issues.add("error", "EXTRAS", f"กล่อง {label}: เครื่องมือเสริมต้องเป็น {', '.join(EXTRAS)} ({extras})", node=nid)
+    # how many KB of the input files go into the prompt (phase 7 item 80; 0 = none)
+    kb = ex.get("attach_kb")
+    if kb is not None and (not isinstance(kb, (int, float)) or isinstance(kb, bool) or not 0 <= kb <= 2000):
+        issues.add("error", "ATTACH_KB", f"กล่อง {label}: งบแนบแฟ้มรับเข้าต้องเป็นตัวเลข 0–2000 KB ({kb})", node=nid)
+    # "ตอบเป็นแบบฟอร์ม" (phase 7 item 80, round 2): one answer that fits the box's schema, no tools, files by the worker
+    answer = ex.get("answer")
+    if answer is not None and answer != "form":
+        issues.add("error", "ANSWER", f"กล่อง {label}: วิธีตอบต้องเป็น form หรือไม่ตั้ง ({answer})", node=nid)
+    elif answer == "form":
+        form = ex.get("form") if isinstance(ex.get("form"), dict) else {}
+        if t not in ("agent", "agent-python"):
+            issues.add("error", "FORM_KIND", f"กล่อง {label}: ตอบเป็นแบบฟอร์มได้เฉพาะกล่อง Agent", node=nid)
+        if (ex.get("provider") or "codex") != "codex":
+            issues.add("error", "FORM_PROVIDER", f"กล่อง {label}: ตอบเป็นแบบฟอร์มใช้ได้กับ Codex เท่านั้น", node=nid)
+        if internet:
+            issues.add("error", "FORM_INTERNET", f"กล่อง {label}: ตอบเป็นแบบฟอร์มยังใช้กับกล่องที่ออกเน็ตไม่ได้", node=nid)
+        if ex.get("examples"):
+            issues.add("warning", "FORM_EXAMPLES",
+                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: AI เปิดไฟล์ตัวอย่างไม่ได้ในโหมดนี้ (ไม่ได้ส่งไป)", node=nid)
+        for key, ext in (("schema", ".json"), ("rules", ".py")):
+            ref = form.get(key)
+            if ref is None and key == "rules":
+                continue
+            name = ref.get("name") if isinstance(ref, dict) else None
+            digest = ref.get("sha256") if isinstance(ref, dict) else None
+            if not isinstance(name, str) or not name.lower().endswith(ext) or SCRIPT_NAME_BAD.search(name) or name.strip(" .") != name                     or not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
+                issues.add("error", "FORM_FILE", f"กล่อง {label}: ตอบเป็นแบบฟอร์มต้องมีไฟล์ {key} ({ext})", node=nid)
+            else:
+                files[f"{TOOLS_FORM}/{name}"] = digest
     if t == "none":
         issues.add("warning", "NOTHING_ATTACHED",
                    f"กล่อง {label} ยังไม่มี Agent (ปืนไม่มีกระสุน) ตอนรันจะส่งของผ่านไปเฉยๆ", node=nid)
@@ -581,6 +636,9 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
                            f"AGENTS.md ของกล่อง {label} ยาว {len(text):,} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง", node=nid)
         _check_examples(ex, label, nid, files, issues)
         _check_panel_ref(ex, label, nid, files, issues)
+    if t == "docs":
+        if ex.get("refresh") not in (None, "missing", "always"):
+            issues.add("error", "DOCS_REFRESH", f"กล่อง {label}: การโหลดซ้ำต้องเป็น missing หรือ always ({ex.get('refresh')})", node=nid)
     if t in SCRIPT_TYPES:
         scripts = ex.get("scripts")
         if not isinstance(scripts, list) or not scripts:

@@ -251,6 +251,20 @@ class AttachedTests(unittest.TestCase):
         self.assertTrue(r["ok"])
         self.assertIn("NOTHING_ATTACHED", codes(r, "warning"))
 
+    def test_comment_boxes_are_code_only_and_collect_says_when_late_answers_have_nowhere_to_go(self):
+        """💬 (phase 7 item 82)"""
+        r = self.one({"type": "comments-open"})
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(r["boxes"]["b"]["requires"], [], "no AI tool needed")
+        self.assertIn("COMMENTS_NO_LATE", codes(self.one({"type": "comments-collect"}), "warning"))
+        r = compile_flow(flow([box("b", outs=("out", "pending", "late"), executor={"type": "comments-collect"})], []))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertNotIn("COMMENTS_NO_LATE", codes(r))
+        # item 83: set to need the desk's must_ask, a box with no "ขาดผู้รับ" way out cannot be published
+        self.assertIn("COMMENTS_NO_SHORT", codes(self.one({"type": "comments-open", "require_must_ask": True}), "error"))
+        r = compile_flow(flow([box("b", outs=("out", "ขาดผู้รับ"), executor={"type": "comments-open", "require_must_ask": True})], []))
+        self.assertNotIn("COMMENTS_NO_SHORT", codes(r))
+
     def test_agent_needs_agents_md(self):
         self.assertIn("AGENTS_MD_EMPTY", codes(self.one({"type": "agent", "agents_md": "  \n"}), "error"))
         r = self.one({"type": "agent", "agents_md": "# หน้าที่\nสรุปข่าว\n"})
@@ -316,6 +330,49 @@ class RoleTests(unittest.TestCase):
                                                                                "internet": "yes"})], [])), "error"))
         self.assertIn("INTERNET_UNUSED", codes(compile_flow(flow([box("b", executor={"type": "none", "internet": True})], [])),
                                                 "warning"))
+
+    def test_extras_a_box_may_use(self):
+        """Phase 7 item 73: "เครื่องมือเสริมของ AI" absent (boxes made before) = everything; a list = only those."""
+        for ex in ({"type": "agent", "agents_md": "x"}, {"type": "agent", "agents_md": "x", "extras": []},
+                   {"type": "agent", "agents_md": "x", "extras": ["image", "plugins", "subagents"]}):
+            r = compile_flow(flow([box("b", executor=ex)], []))
+            self.assertTrue(r["ok"], (ex, r["issues"]))
+        for bad in ("image", ["browser"], [1]):
+            self.assertIn("EXTRAS", codes(compile_flow(flow([box("b", executor={"type": "agent", "agents_md": "x",
+                                                                                  "extras": bad})], [])), "error"), bad)
+
+    def test_form_answer_settings(self):
+        """Phase 7 item 80, round 2: a form box needs a schema (.json), may have rules (.py), Codex only, no internet;
+        its two files are part of the version; attach_kb is 0-2000."""
+        ref = lambda n: {"name": n, "sha256": "a" * 64, "size": 1}  # noqa: E731
+        ok = {"type": "agent", "agents_md": "x", "answer": "form", "form": {"schema": ref("f.schema.json"), "rules": ref("f.rules.py")}}
+        r = compile_flow(flow([box("b", executor=ok)], []))
+        self.assertTrue(r["ok"], r["issues"])
+        from anvil.compile import file_refs
+        self.assertEqual([f["name"] for f in file_refs(ok)], ["f.schema.json", "f.rules.py"])
+        self.assertTrue(compile_flow(flow([box("b", executor={**ok, "form": {"schema": ref("f.schema.json")}})], []))["ok"],
+                        "rules are optional")
+        for bad, code in (({**ok, "form": {}}, "FORM_FILE"), ({**ok, "form": {"schema": ref("f.txt")}}, "FORM_FILE"),
+                          ({**ok, "provider": "claude"}, "FORM_PROVIDER"), ({**ok, "internet": True}, "FORM_INTERNET"),
+                          ({**ok, "type": "python", "scripts": [ref("a.py")], "main": "a.py"}, "FORM_KIND"),
+                          ({**ok, "answer": "text"}, "ANSWER"), ({"type": "agent", "agents_md": "x", "attach_kb": -1}, "ATTACH_KB")):
+            self.assertIn(code, codes(compile_flow(flow([box("b", executor=bad)], [])), "error"), bad)
+
+    def test_codex_options_for_the_extras_not_ticked(self):
+        from anvil.worker import codex_extras_args
+        feats = {"plugins", "apps", "browser_use", "computer_use", "image_generation", "multi_agent", "goals", "hooks"}
+        self.assertEqual(codex_extras_args(None, feats, ["node_repl"]), [], "no list: everything, as before")
+        self.assertEqual(codex_extras_args([], None, ["node_repl"]), [], "could not tell what this Codex knows")
+        none = codex_extras_args([], feats, ["node_repl"])
+        self.assertEqual({none[i + 1] for i in range(0, len(none), 2) if none[i] == "--disable"}, feats)
+        self.assertEqual(none[-2:], ["-c", "mcp_servers.node_repl.enabled=false"])
+        some = codex_extras_args(["image", "plugins"], feats, ["node_repl"])
+        self.assertNotIn("image_generation", some)
+        self.assertNotIn("plugins", some)
+        self.assertNotIn("-c", some, "plugins ticked: the MCP servers stay")
+        self.assertIn("multi_agent", some)
+        # an older Codex without some of the names: only the names it knows (an unknown one would stop it)
+        self.assertEqual(codex_extras_args([], {"hooks", "plugins"}, []), ["--disable", "hooks", "--disable", "plugins"])
 
     def test_reading_the_tokens_an_ai_tool_used(self):
         from anvil.worker import check_qc_scores, claude_tokens, codex_tokens, QcNoScore

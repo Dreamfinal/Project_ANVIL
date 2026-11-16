@@ -30,22 +30,60 @@ type Props = {
   startBox?: string;
   /** ⚙ ปรับแต่ง on a saved run in the ▾ menu: open with it loaded, to change and save over */
   startPreset?: string;
+  /** what was selected on the board when ▶ รัน was pressed (owner 12 Nov 2026: "ถ้ากดกล่องไหนคาไว้ พอกดรัน มันจะติ๊กกล่องนั้น
+   *  ให้เป็นค่าเริ่ม"): a box opens set to that box, several boxes or a group to ตั้งแต่ the first ถึง the last */
+  pick?: string[];
   onUpdatePreset?: (id: string, name: string, s: SavedRun) => void;
 };
 
 export const DEFAULT_RUN: SavedRun = { perSet: 1, conc: 1, rounds: 1, forever: false, stOut: false, nOut: 25, stTok: false, nTok: 600000,
   stTime: false, nTime: 60, how: "finish" };
 
-/** boxes left to right as drawn (inside groups too): the order of "ตั้งแต่กล่อง…ถึงกล่อง…" */
+/** boxes in the order drawn, group by group: the groups (and boxes outside any) left to right, then top to bottom,
+ *  and inside a group its boxes the same way; the order of "ตั้งแต่กล่อง…ถึงกล่อง…". Owner 12 Nov 2026: "ตัวกรุ๊ปมีหลายอัน
+ *  แต่เวลาจะกดรัน มันยังเรียงแบบซ้ายไปขวาอยู่ … อยากให้กล่องเวลาเลือกตอนรันมันเรียงตรงกับผังหน่อย" (before, every box by x
+ *  alone: กรุ๊ป 1F drawn under กรุ๊ป 1 had its boxes mixed in with 1's) */
 export function boxesInOrder(nodes: AnvilNode[]): AnvilNode[] {
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const abs = (n: AnvilNode): { x: number; y: number } => {
-    const p = n.parentId ? byId.get(n.parentId) : undefined;
-    const o = p ? abs(p) : { x: 0, y: 0 };
-    return { x: o.x + n.position.x, y: o.y + n.position.y };
+  const groups = new Set(nodes.filter((n) => n.type === "group").map((n) => n.id));
+  const kids = new Map<string, AnvilNode[]>();
+  for (const n of nodes) if (n.type === "box" || n.type === "group") {
+    const k = n.parentId && groups.has(n.parentId) ? n.parentId : "";
+    kids.set(k, [...(kids.get(k) ?? []), n]);
+  }
+  const out: AnvilNode[] = [];
+  const walk = (pid: string) => {
+    for (const n of [...(kids.get(pid) ?? [])].sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y)) {
+      if (n.type === "box") out.push(n); else walk(n.id);
+    }
   };
-  return nodes.filter((n) => n.type === "box").map((n) => ({ n, p: abs(n) }))
-    .sort((a, b) => a.p.x - b.p.x || a.p.y - b.p.y).map((x) => x.n);
+  walk("");
+  return out;
+}
+
+/** the boxes in order cut into the groups drawn at the top of the board (boxes outside any group together): the rows of
+ *  the run window's box strip, each with its group's name */
+function rowsOf(order: AnvilNode[], nodes: AnvilNode[]): { key: string; label: string | null; boxes: AnvilNode[] }[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const top = (n: AnvilNode): AnvilNode => { const p = n.parentId ? byId.get(n.parentId) : undefined; return p && p.type === "group" ? top(p) : n; };
+  const rows: { key: string; label: string | null; boxes: AnvilNode[] }[] = [];
+  for (const n of order) {
+    const t = top(n), g = t.type === "group" ? t : null, key = g ? g.id : "";
+    const last = rows[rows.length - 1];
+    if (last && last.key === key) last.boxes.push(n);
+    else rows.push({ key: key || `loose${rows.length}`, label: g && g.type === "group" ? g.data.label : null, boxes: [n] });
+  }
+  for (const r of rows) if (r.key.startsWith("loose")) r.key = `${r.key}:${r.boxes[0].id}`;
+  return rows;
+}
+
+/** what was selected on the board when ▶ รัน was pressed (boxes, groups: the boxes inside): first and last in order */
+function pickedRange(order: AnvilNode[], nodes: AnvilNode[], pick: string[] | undefined): { from: string; to: string } | null {
+  if (!pick?.length) return null;
+  const inside = (gid: string): string[] => nodes.filter((n) => n.parentId === gid).flatMap((n) => (n.type === "group" ? inside(n.id) : [n.id]));
+  const ids = new Set(pick.flatMap((id) => { const n = nodes.find((m) => m.id === id); return n?.type === "group" ? inside(id) : [id]; }));
+  const at = order.map((n, i) => (ids.has(n.id) ? i : -1)).filter((i) => i >= 0);
+  if (!at.length) return null;
+  return { from: order[Math.min(...at)].id, to: order[Math.max(...at)].id };
 }
 
 const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
@@ -78,12 +116,15 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready, 0);
 
 export default function RunDialog({ flowName, entries, entryPorts, nodes, workers, colors, busy, presets, stock, onSavePreset, onDeletePreset,
-  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset }: Props) {
+  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
+  const rows = useMemo(() => rowsOf(order, nodes), [order, nodes]);
+  const idx = useMemo(() => new Map(order.map((n, i) => [n.id, i])), [order]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
-  const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox } : DEFAULT_RUN));
+  const [picked0] = useState(() => (startBox ? null : pickedRange(order, nodes, pick)));
+  const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox } : picked0 ? { ...DEFAULT_RUN, ...picked0 } : DEFAULT_RUN));
   const [presetId, setPresetId] = useState("");
-  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : "fac");
+  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : picked0 ? (picked0.from === picked0.to ? "box" : "range") : "fac");
   const [naming, setNaming] = useState<string | null>(null);
   // a team member's machine only takes runs that member starts (phase 7 item 2): not offered here
   const machines = (workers?.workers ?? []).filter((w) => w.approved && !w.member);
@@ -134,7 +175,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const to = scope === "box" ? from : scope === "range" ? (s.to ?? order[order.length - 1]?.id) : undefined;
   // the box picked is brought into view in the strip (a long flow scrolls sideways)
   useEffect(() => {
-    document.querySelector(".rd-strip.pick button.end")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    document.querySelector(".rd-rows button.end")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [from, to, scope]);
   const fi = from ? order.findIndex((n) => n.id === from) : 0;
   const ti = to ? order.findIndex((n) => n.id === to) : order.length - 1;
@@ -209,14 +250,21 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const stops = [s.stOut && `ได้ชิ้นงานครบ ${fmt(s.nOut)} ชิ้น`, s.stTok && `ใช้ token ครบ ${tok(s.nTok)}`, s.stTime && `ผ่านไป ${fmt(s.nTime)} นาที`].filter(Boolean) as string[];
   const what = scope === "box" ? `กล่อง ${from ? label(from) : ""}` : scope === "range" ? `${from ? label(from) : ""} → ${to ? label(to) : ""}`
     : chosen.length > 1 ? `${fmt(chosen.length)} โรงงาน (${chosen.join(" · ")})` : "ทั้งผัง";
+  // only what waits (phase 7 item 75, owner 13 Nov 2026: "1 session รัน 5 รอบ" · "นายตัด ทำตามเวลา ทำตามโทเคนที่กำหนด"):
+  // a piece is done once, like a set: "พร้อมกัน n" at a time, "× รอบ" pieces in all (or all of them), the stop targets too
+  const waitingN = single ? firstReady : stockAll;
+  const onlyStock = !newOn && wantStock;
+  const stockDo = onlyStock && !s.forever ? Math.min(waitingN, s.conc * s.rounds) : waitingN;
   const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ชิ้นงาน</>,
-    wantStock && <>ของที่คา <b>{fmt(single ? firstReady : stockAll)} ชิ้น</b></>].filter(Boolean);
+    wantStock && <>ของที่คา <b>{stockDo < waitingN ? `${fmt(stockDo)} จาก ${fmt(waitingN)} ชิ้น` : `${fmt(waitingN)} ชิ้น`}</b></>].filter(Boolean);
   // the machines take as many at once as the run asks for ("รันพร้อมกัน n ชุด", owner 10 Nov 2026: "ถ้าเลือกจะรัน 10 session
   // มันก็ต้องรันพร้อมกันได้ 10 session"), shared among the machines that are on
   const where = team ? (chosen.length > 1 ? "บนเครื่องของคุณ ทุกโรงงานในรอบนี้" : "บนเครื่องของคุณ")
     : `ใช้ ${used.filter((w) => w.online).length} เครื่อง${newOn && s.conc > 1 ? ` · ทำพร้อมกัน ${fmt(s.conc)} ชุดจริง (เครื่องเพิ่มช่องให้เอง)` : ""}`;
   const summary = <>รัน <b>{what}</b> · {pieces.map((p, i) => <span key={i}>{i ? " + " : ""}{p}</span>)}
-    {newOn && <> · {stops.length ? <><b>หยุดเมื่อ</b>{stops.join(" หรือ ")} แล้ว{s.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</> : "หยุดเมื่อครบทุกชุด"}</>}
+    {onlyStock && <> · <b>ทีละ {fmt(s.conc)} งาน</b></>}
+    {(newOn || onlyStock) && <> · {stops.length ? <><b>หยุดเมื่อ</b>{stops.join(" หรือ ")} แล้ว{s.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</> : newOn ? "หยุดเมื่อครบทุกชุด" : "หยุดเมื่อทำครบ"}</>}
+    {stockDo < waitingN && <> · ที่เหลือคาไว้ทำทีหลัง</>}
     {" "}· {where}
     {scope === "fac" && onward === "wait" && sendsOf(flowName).length > 0 && <> · ของที่ส่งไป {sendsOf(flowName).join(", ")} รอที่นั่น</>}</>;
 
@@ -237,7 +285,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const submit = () => {
     if (problems.length) { setError(problems[0]); return; }
     const workersList = !team && off.size ? used.map((w) => w.worker_id) : undefined;
-    const base: RunSettings = newOn ? toSettings(saved(), workersList) : { ...(single && from && to ? { range: { from, to } } : {}), ...(workersList ? { workers: workersList } : {}) };
+    // only what waits goes with the same settings too (phase 7 item 75): at once, how many, the stop targets
+    const base: RunSettings = toSettings(saved(), workersList);
     onStart(newOn ? current.filter((v) => packetsOf(v) > 0) : [], {
       ...base,
       ...(wantStock ? { take: single ? "first" : "all" } : {}),
@@ -260,7 +309,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     : `${machines.length === 0 ? "ยังไม่มีเครื่อง" : `ใช้ ${fmt(online)} เครื่อง`}${boxesPicked ? ` · เลือกเครื่องให้ ${fmt(boxesPicked)} กล่อง` : ""}`;
   const amountSide = newOn
     ? `${s.forever ? "วนไปเรื่อยๆ" : `${fmt(s.conc)} ชุดพร้อมกัน × ${fmt(s.rounds)} รอบ`} · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "หยุดเมื่อครบ"}`
-    : "ใช้กับของใหม่เท่านั้น (ของที่คาเข้าครั้งเดียว)";
+    : `ทำ ${fmt(stockDo)}${stockDo < waitingN ? ` จาก ${fmt(waitingN)}` : ""} ชิ้น · ทีละ ${fmt(s.conc)} งาน · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "หยุดเมื่อทำครบ"}`;
 
   return (
     <div className="modal-back" onClick={onClose}>
@@ -300,15 +349,21 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
             </div>
             <div className="hint">{SCOPES.find((x) => x.k === scope)!.hint}</div>
             {single && <>
-              <div className="rd-strip pick">{order.map((n, i) => {
-                const r = stock[n.id]?.ready ?? 0;
-                return (
-                  <button key={n.id} className={`${i >= fi && i <= ti ? "in" : ""}${n.id === from || n.id === to ? " end" : ""}`} onClick={() => pickBox(n.id)}
-                    title={r ? `มีของรอให้กล่องนี้ทำ ${r} ชิ้น` : undefined}>
-                    {n.type === "box" ? n.data.label : n.id}{r > 0 && <span className="rd-ready">▶ {fmt(r)}</span>}
-                  </button>
-                );
-              })}</div>
+              <div className="rd-rows">{rows.map((row) => (
+                <div key={row.key} className="rd-row">
+                  {row.label && <div className="rd-glabel">▢ {row.label}</div>}
+                  <div className="rd-strip pick">{row.boxes.map((n) => {
+                    const i = idx.get(n.id) ?? -1;
+                    const r = stock[n.id]?.ready ?? 0;
+                    return (
+                      <button key={n.id} className={`${i >= fi && i <= ti ? "in" : ""}${n.id === from || n.id === to ? " end" : ""}`} onClick={() => pickBox(n.id)}
+                        title={r ? `มีของรอให้กล่องนี้ทำ ${r} ชิ้น` : undefined}>
+                        {n.type === "box" ? n.data.label : n.id}{r > 0 && <span className="rd-ready">▶ {fmt(r)}</span>}
+                      </button>
+                    );
+                  })}</div>
+                </div>
+              ))}</div>
               {scope === "range" && <div className="hint">ตั้งแต่ <b>{from ? label(from) : "-"}</b> ถึง <b>{to ? label(to) : "-"}</b> · กล่องนอกช่วงไม่รัน</div>}
             </>}
             {scope === "fac" && sendsOf(flowName).length > 0 && (
@@ -452,12 +507,15 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
           </Sec>
 
           <Sec n={aiBoxes > 0 ? 5 : 4} title="จำนวนชุดและเป้าหยุด" side={amountSide} {...fold("amount")}>
-            <div className="rd-sub first"><b className="small">รันกี่ชุด</b><span className="hint"> 1 ชุด = ของใหม่ในข้อ 2 ไหลผ่านจนจบ 1 ครั้ง</span></div>
+            <div className="rd-sub first"><b className="small">รันกี่ชุด</b><span className="hint">{onlyStock
+              ? ` ของที่คา ${fmt(waitingN)} ชิ้น · 1 ชิ้น = 1 ชุด ทำครั้งเดียว · พร้อมกัน × รอบ = ทำกี่ชิ้น ที่เหลือคาไว้ทำทีหลัง`
+              : " 1 ชุด = ของใหม่ในข้อ 2 ไหลผ่านจนจบ 1 ครั้ง"}</span></div>
             <div className="rd-line">
               <label>รันพร้อมกัน <input type="number" min={1} max={10000} value={s.conc} onChange={(e) => change({ conc: num(e.target.value, 1, 10000) })} /> ชุด</label>
               <label>ชุดละ <input type="number" min={1} max={100000} value={s.rounds} disabled={s.forever} onChange={(e) => change({ rounds: num(e.target.value, 1, 100000) })} /> รอบ</label>
-              <label className="small"><input type="checkbox" checked={s.forever} onChange={(e) => change({ forever: e.target.checked })} /> วนไปเรื่อยๆ จนถึงเป้าหยุด</label>
+              <label className="small"><input type="checkbox" checked={s.forever} onChange={(e) => change({ forever: e.target.checked })} /> {onlyStock ? "ทำจนหมดหรือจนถึงเป้าหยุด" : "วนไปเรื่อยๆ จนถึงเป้าหยุด"}</label>
             </div>
+            {onlyStock && <div className="hint">→ ทำ <b>{fmt(stockDo)}</b>{stockDo < waitingN ? ` จาก ${fmt(waitingN)}` : ""} ชิ้น ทีละ {fmt(s.conc)} งาน</div>}
             <div className="rd-sub"><b className="small">หยุดเมื่อ</b><span className="hint"> อันไหนถึงก่อนหยุดอันนั้น · ไม่ติ๊กเลย = หยุดเมื่อครบทุกชุด</span></div>
             <div className="rd-stops">
               <label><input type="checkbox" checked={s.stOut} onChange={(e) => change({ stOut: e.target.checked })} /> ได้ผลลัพธ์ครบ</label>
@@ -485,7 +543,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
           <div className="row-btns end">
             <button onClick={onClose}>ยกเลิก</button>
             <button className="primary" disabled={busy || problems.length > 0} onClick={submit}>
-              {busy ? "กำลังเริ่ม…" : !newOn ? `▶ ทำของที่คา ${fmt(single ? firstReady : stockAll)} ชิ้น` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
+              {busy ? "กำลังเริ่ม…" : !newOn ? `▶ ทำของที่คา ${fmt(stockDo)} ชิ้น · ทีละ ${fmt(s.conc)}` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
           </div>
         </footer>
       </div>

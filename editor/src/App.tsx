@@ -17,10 +17,11 @@ import RunDialog, { toSettings, type PortInput } from "./RunDialog";
 import RunPanel from "./RunPanel";
 import FlowEdge from "./FlowEdge";
 import MachinesPane from "./MachinesPane";
-import Menu from "./Menu";
+import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
-import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState } from "./api";
+import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type LiveJobs, type SavedRun, type StockBox, type WorkersState } from "./api";
 import StockDialog from "./StockDialog";
+import BoxStatsDialog from "./BoxStatsDialog";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
@@ -40,7 +41,7 @@ import type { LibAgent } from "./api";
 import EditHistory from "./share/EditHistory";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
-import { loadMember, useTeamLink, wakeMachine } from "./team/member";
+import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
 import { useLive } from "./live";
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
@@ -75,6 +76,45 @@ function closedRuns(): string[] {
 }
 function markClosed(id: string) {
   try { localStorage.setItem(CLOSED_RUNS, JSON.stringify([id, ...closedRuns().filter((x) => x !== id)].slice(0, 30))); } catch { /* ignore */ }
+}
+
+/** owner 12 Nov 2026 ("ฉันอยากกดรันอีก 10 session กล่องอื่นๆ … ปุ่มรันควรงอกออกมาเพิ่มได้ ถ้ารันอันแรกอยู่" · "ปุ่มหยุด
+ *  ก็ต้องแยกกัน เป็นชุดๆ"): more runs of a flow go at once. The run bar shows one of them (runId); the others that
+ *  still go are kept here per flow, are drawn on the canvas with it, and each has its own stop in the toolbar. */
+const ALSO_RUNS = "anvil.run.also";
+function alsoRunsOf(flow: string): string[] {
+  try { const m = JSON.parse(localStorage.getItem(ALSO_RUNS) || "{}") ?? {}; return Array.isArray(m[flow]) ? m[flow] : []; } catch { return []; }
+}
+function keepAlsoRuns(flow: string, ids: string[]) {
+  try {
+    const m = JSON.parse(localStorage.getItem(ALSO_RUNS) || "{}") ?? {};
+    if (ids.length) m[flow] = ids; else delete m[flow];
+    localStorage.setItem(ALSO_RUNS, JSON.stringify(m));
+  } catch { /* ignore */ }
+}
+const goingState = (st: RunStatus["state"] | undefined) => st === "running" || st === "waiting" || st === "stopping";
+/** what the canvas draws: the run on the bar with the other runs of the flow that still go, added up */
+function mergeRuns(main: RunStatus | null, more: RunStatus[]): RunStatus | null {
+  if (!main || !more.length) return main;
+  const boxes: RunStatus["boxes"] = { ...main.boxes };
+  const edges: RunStatus["edges"] = { ...main.edges };
+  const gates: RunStatus["gates"] = { ...main.gates };
+  const live: LiveJobs = { claimed: { ...(main.live?.claimed ?? {}) }, recent: [...(main.live?.recent ?? [])], workers: { ...(main.live?.workers ?? {}) } };
+  for (const r of more) {
+    for (const [b, c] of Object.entries(r.boxes)) {
+      const was = boxes[b];
+      boxes[b] = was ? { ...sumCounts([was, c]), label: was.label } : c;
+    }
+    for (const [e, n] of Object.entries(r.edges)) edges[e] = (edges[e] ?? 0) + n;
+    for (const [g, x] of Object.entries(r.gates ?? {})) {
+      const was = gates[g];
+      gates[g] = was ? { ...was, held: was.held + x.held, light: was.light === "green" || x.light === "green" ? "green" : was.light } : x;
+    }
+    for (const [b, js] of Object.entries(r.live?.claimed ?? {})) live.claimed[b] = [...(live.claimed[b] ?? []), ...js];
+    live.recent.push(...(r.live?.recent ?? []));
+    Object.assign(live.workers, r.live?.workers ?? {});
+  }
+  return { ...main, boxes, edges, gates, live, state: goingState(main.state) ? main.state : "running" };
 }
 
 /** the work on the canvas, kept in this browser between visits: project = the project it belongs to,
@@ -155,7 +195,8 @@ function Editor() {
   const [legacy, setLegacy] = useState(false);
   // a page that loads again (the computer woke up, the dev server reconnected) goes back into the project that was
   // open, not to the projects page (owner 10 Nov 2026: "เวลาพับจอ … พอย้อนกลับมาดู มันจะเด้งกลับมาหน้านี้เสมอเลย")
-  const [screen, setScreen] = useState<Screen>(() => (readDraft()?.project && (!TEAM || loadMember()) ? null : { k: "home" }));
+  // a view-only link opened (phase 7 item 76): the team page takes it first
+  const [screen, setScreen] = useState<Screen>(() => (readDraft()?.project && (!TEAM || (loadMember() && !viewKeyInLink())) ? null : { k: "home" }));
   const [unsavedOf] = useState<string | null>(() => { const d = readDraft(); return d?.dirty && d.project ? d.project : null; });
   const snap = useRef<string | null>(null); // the flow as it is in the folder (stableKey)
   const snapFlow = useRef<Flow | null>(null); // … and as a flow (a panel's own autosave patches it)
@@ -183,7 +224,10 @@ function Editor() {
   const teamCanRun = teamLinked && teamLink?.role === "edit";
   // numbers on boxes (time · tokens · score): of the run being watched, or added up over every run of the flow
   const [statsMode, setStatsMode] = useState<"run" | "all">("run");
-  const [flowStats, setFlowStats] = useState<{ runs: number; stats: Record<string, BoxStats> } | null>(null);
+  const [flowStats, setFlowStats] = useState<{ name?: string; runs: number; stats: Record<string, BoxStats> } | null>(null);
+  // item 77: a box's numbers run by run (opened from its bottom line); statsSeq refetches after clearing
+  const [boxStatsOf, setBoxStatsOf] = useState<{ box: string; label: string; qc: boolean } | null>(null);
+  const [statsSeq, setStatsSeq] = useState(0);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
   // side panels can be folded away to give the canvas more room; remembered in this browser
   const [panels, setPanelsState] = useState<{ left: boolean; right: boolean }>(() => {
@@ -344,11 +388,56 @@ function Editor() {
   // the machines' colours (phase 5 D), by the order they joined
   const colors = useMemo(() => colorMap(workers?.workers), [workers]);
 
+  // the other runs of this flow that go at the same time (see ALSO_RUNS): asked every 1.5 s while they go
+  const [alsoIds, setAlsoIdsState] = useState<string[]>(() => alsoRunsOf(initial.name));
+  const [alsoRuns, setAlsoRuns] = useState<Record<string, RunStatus>>({});
+  const alsoFlow = useRef(name);
+  alsoFlow.current = name;
+  const setAlsoIds = useCallback((fn: (ids: string[]) => string[]) => {
+    setAlsoIdsState((ids) => { const next = fn(ids); keepAlsoRuns(alsoFlow.current, next); return next; });
+  }, []);
+  useEffect(() => { setAlsoIdsState(alsoRunsOf(name)); setAlsoRuns({}); }, [name]);
+  const alsoKey = alsoIds.join(",");
+  useEffect(() => {
+    if (!alsoIds.length || (TEAM && !teamLinked)) { setAlsoRuns({}); return; }
+    let alive = true;
+    let timer = 0;
+    const tick = async () => {
+      const got: Record<string, RunStatus> = {};
+      const over: string[] = [];
+      await Promise.all(alsoIds.map(async (id) => {
+        try {
+          const st = await api.runStatus(id);
+          if (goingState(st.state) || (st.state === "stopped" && (st.jobs.HELD ?? 0) > 0)) got[id] = st; else over.push(id);
+        } catch { /* asked again next time */ }
+      }));
+      if (!alive) return;
+      setAlsoRuns(got);
+      if (over.length) setAlsoIds((ids) => ids.filter((x) => !over.includes(x))); // finished or cancelled: off the list
+      timer = window.setTimeout(tick, 1500);
+    };
+    tick();
+    return () => { alive = false; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alsoKey, teamLinked]);
+  /** a run comes onto the run bar: the one there, if it still goes, keeps going beside it (and on the canvas) */
+  const watchRun = (id: string) => {
+    // one that has finished drops off the list by itself at the next look (the 1.5 s ask)
+    const keep = runId && runId !== id && !(run?.run_id === runId && (run.state === "finished" || run.state === "cancelled")) ? runId : null;
+    setAlsoIds((ids) => [...ids.filter((x) => x !== id && x !== keep), ...(keep ? [keep] : [])]);
+    writeRunId(id); setRunId(id);
+  };
+  const alsoList = alsoIds.map((id) => alsoRuns[id]).filter((r): r is RunStatus => !!r && r.name === name && r.run_id !== runId);
+  /** the runs drawn on the canvas: the one on the bar and the others that still go */
+  const viewRun = useMemo(() => mergeRuns(run, alsoList.filter((r) => goingState(r.state))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [run, alsoRuns, alsoKey, runId, name]);
+
   // pieces that just left a box run along its pipes as dots in the colour of the machine that made them
   const [pulses, setPulses] = useState<Record<string, Pulse[]>>({});
   const seenDone = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const recent = run?.live?.recent;
+    const recent = viewRun?.live?.recent;
     if (!recent?.length) return;
     const add: Record<string, Pulse[]> = {};
     for (const r of recent) {
@@ -372,10 +461,11 @@ function Editor() {
       return n;
     }), 1000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run]);
+  }, [viewRun]);
 
-  // live numbers from the run being watched; a group shows the sum of every box inside it
+  // live numbers from the runs being watched; a group shows the sum of every box inside it
   const liveView: LiveView = useMemo(() => {
+    const run = viewRun;
     if (!run) return null;
     const boxes: Record<string, NonNullable<LiveView>["boxes"][string]> = {};
     for (const [bid, c] of Object.entries(run.boxes)) { const { label: _l, ...counts } = c; boxes[bid] = counts; }
@@ -391,7 +481,7 @@ function Editor() {
     for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
     return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
       crew, colors, names: run.live?.workers ?? {}, avg, pulses };
-  }, [run, nodes, statsMode, flowStats, colors, pulses]);
+  }, [viewRun, nodes, statsMode, flowStats, colors, pulses]);
 
   const displayEdges = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -562,12 +652,14 @@ function Editor() {
   const doneJobs = run?.jobs.DONE ?? 0;
   // asked whatever the stats mode: a box's average time over every run is what "~%" of a job in progress is
   // measured against (owner 10 Nov 2026: "มันน่าจะมี % ขยับนะ"), also for the first job of a run
+  // with no run open: the flow on the board, so each box keeps its averages after the run is closed (item 74)
+  const statsFlow = run?.name ?? name;
   useEffect(() => {
-    if (!run?.name) { setFlowStats(null); return; }
+    if (!statsFlow) { setFlowStats(null); return; }
     let alive = true;
-    api.flowStats(run.name).then((r) => { if (alive) setFlowStats(r); }).catch(() => {});
+    api.flowStats(statsFlow).then((r) => { if (alive) setFlowStats({ ...r, name: statsFlow }); }).catch(() => { if (alive) setFlowStats(null); });
     return () => { alive = false; };
-  }, [run?.name, doneJobs, run?.state]);
+  }, [statsFlow, doneJobs, run?.state, statsSeq]);
 
   const startLocalWorker = async () => {
     try { await api.localWorker("start"); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
@@ -596,17 +688,17 @@ function Editor() {
     <div className="live-lock">🔒 <b>{l.name}</b> กำลังแก้อยู่ · ดูได้ แก้ไม่ได้จนกว่าจะเสร็จ
       {!TEAM && <button className="small" onClick={() => live.takeover(l.key)} title="คนที่แก้อยู่จะเห็นข้อความเตือน">ขอแก้แทน</button>}</div>
   ) : null);
-  const runActive = run && ["running", "waiting", "stopping"].includes(run.state);
   const canRun = () => {
     if (server !== "online") { say("ต่อ Server ไม่ได้ เปิด Server ก่อน"); return false; }
     if (!result?.ok) { say("ผังยังมีจุดผิด แก้ตามแถบตรวจผังด้านล่างก่อนรัน"); return false; }
-    if (runActive) { say("รอบที่ดูอยู่ยังรันอยู่ กดหยุดหรือรอให้จบก่อน (หรือกดปิดแถบรอบรันเพื่อเลิกดู)"); return false; }
     return true;
   };
   // what waits, counted with the pipes as drawn now: a pipe moved since the last publish counts as the run will take
   // it (owner 12 Nov 2026: "ฉันรัน 1.2 แล้ว งานยังคา 1.1 อยู่เลย" · 1.1 re-piped to 1.2, the window saw nothing
   // waiting and put a blank piece in)
   const [runStock, setRunStock] = useState<Record<string, StockBox> | null>(null);
+  // the boxes / groups selected on the board when ▶ รัน was pressed: the run window opens with them ticked (item 71)
+  const [runPick, setRunPick] = useState<string[]>([]);
   const openRun = async (box?: string, preset?: string) => {
     if (!canRun()) return;
     if (TEAM) refreshTeamLink();
@@ -615,7 +707,7 @@ function Editor() {
       const r = await Promise.race([api.stockAsDrawn(name, flow), new Promise<null>((ok) => window.setTimeout(() => ok(null), 4000))]);
       setRunStock(r ? r.boxes : null);
     } catch { setRunStock(null); } finally { setRunBusy(false); }
-    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunOpen(true);
+    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunPick(box || preset ? [] : sel.nodes); setRunOpen(true);
   };
   /** a saved run in the ▾ menu: ▶ runs it at once · ⚙ ปรับแต่ง (the run dialog with it loaded) / ลบ */
   const presetItem = (p: RunPreset) => ({
@@ -648,8 +740,7 @@ function Editor() {
         for (let i = 0; i < p.count; i++) inputs.push({ box: p.box, port: p.port, data: { n: i } });
       }
       const r = await api.startRun(v.version_id, inputs, settings);
-      seenDone.current = new Set();
-      writeRunId(r.run_id); setRunId(r.run_id); setRunOpen(false);
+      watchRun(r.run_id); setRunOpen(false);
       setIssuesOpen(false);
       const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
         : await workerForRun();
@@ -657,8 +748,11 @@ function Editor() {
       if (r.from_inbox) setInboxWaiting({});
       const taken = r.runs ? r.runs.reduce((a, x) => a + x.taken, 0) : r.taken ?? 0;
       const facs = r.runs && r.runs.length > 1 ? ` · ${r.runs.length} โรงงาน (${r.runs.map((x) => x.flow).join(" · ")})` : "";
-      say((!settings.series ? `เริ่มทำของที่คาอยู่ ${taken.toLocaleString()} ชิ้นแล้ว` : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
-        : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + (settings.series && taken ? ` + ของที่คา ${taken.toLocaleString()} ชิ้น` : "")
+      // only what waits also goes with the run's settings now (phase 7 item 75): told by "no new pieces", not "no settings"
+      const stockOnly = !settings.series || inputs.length === 0;
+      say((stockOnly ? `เริ่มทำของที่คาอยู่ ${taken.toLocaleString()} ชิ้นแล้ว${settings.series ? ` · ทีละ ${settings.series.conc.toLocaleString()} งาน` : ""}`
+        : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
+        : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + (!stockOnly && taken ? ` + ของที่คา ${taken.toLocaleString()} ชิ้น` : "")
         + facs + fromInbox + note);
       setStockSeq((x) => x + 1);
       if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
@@ -685,23 +779,23 @@ function Editor() {
     startRun(ports, toSettings(p.settings));
   };
 
-  const cancelRun = async () => {
-    if (!runId || !window.confirm("ยกเลิกรอบนี้? ของที่ยังไม่ได้ทำจะถูกทิ้ง (ถ้าอยากเก็บไว้รันต่อทีหลัง ใช้ \"หยุดรับงานใหม่\" แทน)")) return;
-    try { const r = await api.cancelRun(runId); say(`ยกเลิกแล้ว ตัดงานที่รออยู่ ${r.cancelled_jobs} งาน`); }
+  const cancelRun = async (id: string | null = runId) => {
+    if (!id || !window.confirm("ยกเลิกรอบนี้? ของที่ยังไม่ได้ทำจะถูกทิ้ง (ถ้าอยากเก็บไว้รันต่อทีหลัง ใช้ \"หยุดรับงานใหม่\" แทน)")) return;
+    try { const r = await api.cancelRun(id); say(`ยกเลิกแล้ว ตัดงานที่รออยู่ ${r.cancelled_jobs} งาน`); }
     catch (e) { say(`ยกเลิกไม่ได้: ${(e as Error).message}`); }
   };
-  const stopRun = async (how: "finish" | "now") => {
-    if (!runId) return;
+  const stopRun = async (how: "finish" | "now", id: string | null = runId) => {
+    if (!id) return;
     try {
-      const r = await api.stopRun(runId, how);
+      const r = await api.stopRun(id, how);
       say(how === "now" ? `หยุดทันทีแล้ว · เก็บงานไว้ ${r.held + r.taken_back} งาน กดรันต่อได้` : `หยุดรับงานใหม่แล้ว · งานที่ทำอยู่ทำต่อจนจบ เก็บไว้ ${r.held} งาน`);
     } catch (e) { say(`หยุดไม่ได้: ${(e as Error).message}`); }
   };
-  const resumeRun = async () => {
-    if (!runId) return;
+  const resumeRun = async (id: string | null = runId) => {
+    if (!id) return;
     try {
-      const r = await api.resumeRun(runId);
-      setRun((x) => (x ? { ...x, state: "running" } : x));
+      const r = await api.resumeRun(id);
+      if (id === runId) setRun((x) => (x ? { ...x, state: "running" } : x));
       say(`รันต่อแล้ว ${r.resumed_jobs} งาน${TEAM ? "" : await workerForRun()}`);
     }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
@@ -746,7 +840,7 @@ function Editor() {
     try {
       await persist();
       const r = await api.fireClock(name, gid, flow);
-      writeRunId(r.run_id); setRunId(r.run_id); say("ยิงนาฬิกาแล้ว เริ่มรอบใหม่");
+      watchRun(r.run_id); say("ยิงนาฬิกาแล้ว เริ่มรอบใหม่");
     } catch (e) { say(`ทดสอบนาฬิกาไม่ได้: ${(e as Error).message}`); }
   };
   const setSchedule = async (active: boolean) => {
@@ -906,6 +1000,15 @@ function Editor() {
   const canRunBox = TEAM ? teamCanRun : true;
   /** the run being watched is one this person may stop (the owner: any · a team member: their own) */
   const ownRun = !!run && run.name === name && (TEAM ? !!teamCanRun && run.mine !== false : true);
+  /** the runs of this flow this person may stop that still go (or wait stopped, with work kept): the one on the run
+   *  bar and the others (see ALSO_RUNS), in the order they started */
+  const stoppable = (r: RunStatus) => goingState(r.state) || (r.state === "stopped" && (r.jobs.HELD ?? 0) > 0);
+  const myRuns = [...(ownRun && stoppable(run!) ? [run!] : []),
+    ...alsoList.filter((r) => stoppable(r) && (TEAM ? !!teamCanRun && r.mine !== false : true))]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at)); // รอบ 1 = the one started first
+  const runWhat = (r: RunStatus) => (r.range ? (r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}` : `${label(r.range.from)} → ${label(r.range.to)}`) : "ทั้งผัง");
+  const runProgress = (r: RunStatus) => (r.state === "stopped" ? `หยุดไว้ ${r.jobs.HELD ?? 0} งาน` : r.state === "stopping" ? "กำลังหยุด"
+    : `ทำอยู่ ${r.jobs.CLAIMED ?? 0} · รอ ${r.jobs.READY ?? 0} · เสร็จ ${r.jobs.DONE ?? 0}`);
   /** "▶" on a box opens the run dialog set to that box alone, working on what waits for it, so the AI is picked like any
    *  run (owner 12 Nov 2026: "ถ้ารันจากตรงนี้ มันจะใช้ astra สูงสุดเลย แทนที่จะเลือกโมเดลได้") · see openRun */
 
@@ -921,8 +1024,7 @@ function Editor() {
       await persist();
       const v = await api.publish(name, flow);
       const r = await api.releaseStore(v.version_id, gate);
-      seenDone.current = new Set();
-      writeRunId(r.run_id); setRunId(r.run_id);
+      watchRun(r.run_id);
       setIssuesOpen(false);
       const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
         : await workerForRun();
@@ -1519,11 +1621,12 @@ function Editor() {
   };
 
   return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
+    <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, boardStats: flowStats?.name === name ? flowStats.stats : undefined, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
       stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
-      openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runActive && !runBusy ? (b: string) => openRun(b) : undefined,
-      releaseStore: canRunBox && !runActive && !runBusy ? releaseStore : undefined,
-      notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe }}>
+      openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
+      releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
+      notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
+      openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined }}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -1593,37 +1696,59 @@ function Editor() {
           {!TEAM && <button className="primary" onClick={save}>บันทึก</button>}
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
-          {/* while the run being watched goes, ▶ รัน turns into its opposite (owner 10 Nov 2026: "เมื่อกดรันแล้ว ปุ่มรัน
-              ข้างบนควรเปลี่ยนเป็นหยุด หรืออะไรที่มันตรงกันข้าม") · a team member: only for their own run */}
-          {ownRun && (run!.state === "running" || run!.state === "waiting" || run!.state === "stopping") ? (
-            <span className="split">
-              <button className="run-btn stop" onClick={() => stopRun(run!.state === "stopping" ? "now" : "finish")}
-                title={run!.state === "stopping" ? "ตัดงานที่กำลังทำอยู่ด้วย ของที่ยังไม่ได้ทำคาไว้ที่กล่อง ทำต่อได้"
-                  : "ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง ทำต่อได้"}>
-                {run!.state === "stopping" ? "⏹ หยุดทันที" : "⏹ หยุด"}</button>
-              <Menu title="หยุดรอบนี้" button={(_o, toggle) => <button className="run-btn stop caret" onClick={toggle}>▾</button>} items={[
-                { title: run!.state === "stopping" ? "กำลังหยุด รองานที่ทำอยู่ให้จบ" : "รอบนี้กำลังรัน" },
-                ...(run!.state !== "stopping" ? [{ label: "⏹ หยุดรับงานใหม่", hint: "งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง", onClick: () => stopRun("finish") }] : []),
-                { label: "⏹ หยุดทันที", hint: "ตัดงานที่ทำอยู่ด้วย (token ที่ใช้ไปแล้วเสียเปล่า) ของคาไว้ที่กล่อง", onClick: () => stopRun("now") },
+          {/* each run that goes has its own stop (owner 10 Nov 2026: "เมื่อกดรันแล้ว ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด" · 12 Nov:
+              "ปุ่มหยุดก็ต้องแยกกัน เป็นชุดๆ ไม่งั้นถ้ากดหยุดมันหยุดหมดเลยแน่ๆ"), and ▶ รัน stays to start one more beside
+              them (owner 12 Nov 2026: "ปุ่มรันควรงอกออกมาเพิ่มได้ ถ้ารันอันแรกอยู่") · a team member: only their own runs */}
+          {myRuns.length === 1 ? (() => {
+            const r = myRuns[0];
+            return goingState(r.state) ? (
+              <span className="split">
+                <button className="run-btn stop" onClick={() => stopRun(r.state === "stopping" ? "now" : "finish", r.run_id)}
+                  title={(r.state === "stopping" ? "ตัดงานที่กำลังทำอยู่ด้วย ของที่ยังไม่ได้ทำคาไว้ที่กล่อง ทำต่อได้"
+                    : "ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง ทำต่อได้") + ` · ${runWhat(r)}`}>
+                  {r.state === "stopping" ? "⏹ หยุดทันที" : "⏹ หยุด"}</button>
+                <Menu title="หยุดรอบนี้" button={(_o, toggle) => <button className="run-btn stop caret" onClick={toggle}>▾</button>} items={[
+                  { title: `${r.state === "stopping" ? "กำลังหยุด รองานที่ทำอยู่ให้จบ" : "รอบนี้กำลังรัน"} · ${runWhat(r)}` },
+                  ...(r.state !== "stopping" ? [{ label: "⏹ หยุดรับงานใหม่", hint: "งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง", onClick: () => stopRun("finish", r.run_id) }] : []),
+                  { label: "⏹ หยุดทันที", hint: "ตัดงานที่ทำอยู่ด้วย (token ที่ใช้ไปแล้วเสียเปล่า) ของคาไว้ที่กล่อง", onClick: () => stopRun("now", r.run_id) },
+                  "sep",
+                  { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: () => cancelRun(r.run_id) },
+                ]} />
+              </span>
+            ) : (
+              <span className="split">
+                <button className="run-btn" onClick={() => resumeRun(r.run_id)} title={`ทำของที่หยุดไว้ให้จบ ไม่เริ่มชุดใหม่ · ${runWhat(r)}`}>▶ รันต่อ ({r.jobs.HELD})</button>
+                <Menu title="รอบที่หยุดไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
+                  { title: `หยุดไว้ · ${runWhat(r)} · ของที่ยังไม่ได้ทำ ${r.jobs.HELD} ชิ้น` },
+                  { label: "▶ รันต่อจนของที่ค้างหมด", onClick: () => resumeRun(r.run_id) },
+                  "sep",
+                  { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: () => cancelRun(r.run_id) },
+                ]} />
+              </span>
+            );
+          })() : myRuns.length > 1 ? (
+            <Menu title={`${myRuns.length} รอบของโรงงานนี้ · หยุดได้ทีละรอบ`} button={(_o, toggle) => (
+              <button className="run-btn stop" onClick={toggle} title="แต่ละรอบหยุดแยกกัน กดเพื่อเลือกรอบที่จะหยุด">
+                ⏹ หยุด… ({myRuns.length} รอบ) ▾</button>
+            )} items={[
+              ...myRuns.flatMap((r, i): MenuItem[] => [
+                { title: `รอบ ${i + 1} · ${runWhat(r)} · ${runProgress(r)}${r.run_id === runId ? " · แถบล่าง" : ""}` },
+                ...(r.run_id !== runId ? [{ label: "👁 ดูรอบนี้ที่แถบล่าง", hint: "ตัวเลขบนผังยังรวมทุกรอบที่รันอยู่", onClick: () => watchRun(r.run_id) }] : []),
+                ...(goingState(r.state) ? [
+                  ...(r.state !== "stopping" ? [{ label: "⏹ หยุดรับงานใหม่", hint: "เฉพาะรอบนี้ · งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง", onClick: () => stopRun("finish", r.run_id) }] : []),
+                  { label: "⏹ หยุดทันที", hint: "เฉพาะรอบนี้ · ตัดงานที่ทำอยู่ด้วย ของคาไว้ที่กล่อง", onClick: () => stopRun("now", r.run_id) },
+                ] : [{ label: `▶ รันต่อ (${r.jobs.HELD})`, hint: "ทำของที่หยุดไว้ของรอบนี้ให้จบ", onClick: () => resumeRun(r.run_id) }]),
+                { label: <span className="lv-error">✕ ยกเลิกรอบนี้</span>, hint: "ทิ้งของที่ยังไม่ได้ทำของรอบนี้", onClick: () => cancelRun(r.run_id) },
                 "sep",
-                { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: cancelRun },
-              ]} />
-            </span>
-          ) : ownRun && run!.state === "stopped" && (run!.jobs.HELD ?? 0) > 0 ? (
-            <span className="split">
-              <button className="run-btn" onClick={resumeRun} title="ทำของที่หยุดไว้ให้จบ ไม่เริ่มชุดใหม่">▶ รันต่อ ({run!.jobs.HELD})</button>
-              <Menu title="รอบที่หยุดไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
-                { title: `หยุดไว้ · ของที่ยังไม่ได้ทำ ${run!.jobs.HELD} ชิ้น` },
-                { label: "▶ รันต่อจนของที่ค้างหมด", onClick: resumeRun },
-                { label: "▶ รันใหม่…", hint: "เปิดหน้าต่างรัน (ของที่หยุดไว้ยังคาที่กล่อง)", onClick: () => openRun() },
-                "sep",
-                { label: <span className="lv-error">✕ ยกเลิกรอบ</span>, hint: "ทิ้งของที่ยังไม่ได้ทำ", onClick: cancelRun },
-              ]} />
-            </span>
-          ) : TEAM ? <>
+              ]),
+              { label: "⏹ หยุดรับงานใหม่ทุกรอบ", hint: "งานที่ทำอยู่ของทุกรอบทำต่อจนจบ", onClick: () => { for (const r of myRuns) if (goingState(r.state) && r.state !== "stopping") stopRun("finish", r.run_id); } },
+            ]} />
+          ) : null}
+          {TEAM ? <>
             {teamCanRun && <span className="split">
               <button className="run-btn" onClick={() => openRun()}
-                title="รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า">▶ รัน</button>
+                title={myRuns.length ? "เริ่มอีกรอบ รันคู่กับรอบที่รันอยู่ · บนเครื่องรับงานของคุณ" : "รันผังนี้บนเครื่องรับงานของคุณ ใช้โควตา Codex ของคุณ ผลเก็บที่เครื่องหัวหน้า"}>
+                {myRuns.length ? "▶ รันเพิ่ม" : "▶ รัน"}</button>
               <Menu right title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
                 { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้ · บนเครื่องของคุณ" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
                 ...presets.map((p) => presetItem(p)),
@@ -1632,7 +1757,9 @@ function Editor() {
               ]} />
             </span>}
           </> : <span className="split">
-            <button className="run-btn" onClick={() => openRun()} title="บันทึก เผยแพร่ แล้วเริ่มรันผังนี้">▶ รัน</button>
+            <button className="run-btn" onClick={() => openRun()}
+              title={myRuns.length ? "เริ่มอีกรอบ รันคู่กับรอบที่รันอยู่ (บันทึก เผยแพร่ แล้วเริ่ม)" : "บันทึก เผยแพร่ แล้วเริ่มรันผังนี้"}>
+              {myRuns.length ? "▶ รันเพิ่ม" : "▶ รัน"}</button>
             <Menu title="รันด้วยแบบการรันที่บันทึกไว้" button={(_o, toggle) => <button className="run-btn caret" onClick={toggle}>▾</button>} items={[
               { title: presets.length ? "รันเลยด้วยแบบที่บันทึกไว้" : "ยังไม่มีแบบการรันที่บันทึกไว้" },
               ...presets.map((p) => presetItem(p)),
@@ -1785,7 +1912,7 @@ function Editor() {
                   edgeIssues={selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined}
                   gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory,
                     stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
-                    releaseStore: canRunBox && !runActive && !runBusy ? releaseStore : undefined,
+                    releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
                     makeStore: viewOnly ? undefined : makeStore,
                     outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") }}
                   onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData} onPipe={viewOnly ? undefined : setPipe}
@@ -1826,15 +1953,18 @@ function Editor() {
             }}
             onClose={() => setNoteOpen(null)} />;
         })()}
+        {boxStatsOf && statsFlow && <BoxStatsDialog flow={statsFlow} box={boxStatsOf.box} label={boxStatsOf.label} qc={boxStatsOf.qc}
+          canClear={canEditNotes} onClose={() => setBoxStatsOf(null)}
+          onChanged={() => { setStatsSeq((x) => x + 1); if (runId) api.runStatus(runId).then((st) => setRun((r) => (r && r.run_id === st.run_id ? st : r))).catch(() => {}); }} />}
         {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}`} waiting={stockWaiting} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
-          onRun={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); } : undefined}
+          onRun={canRunBox && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); } : undefined}
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
-          onRelease={canRunBox && !runActive && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
+          onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
           onToStore={(TEAM ? teamCanRun : true) ? (store, ids, move) => toStore(stockOpen, store, ids, move) : undefined}
           onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (ids, keep) => restoreStock(stockOpen, ids, keep) : undefined}
-          onChanged={() => setStockSeq((x) => x + 1)} onClose={() => setStockOpen(null)} />}
+          onChanged={() => { setStockSeq((x) => x + 1); setStatsSeq((x) => x + 1); /* deleting pieces takes their numbers away (10E) */ }} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}
           beforeRestore={async () => { if (dirtyRef.current || liveRunRef.current) await persist(); }}
@@ -1855,7 +1985,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />

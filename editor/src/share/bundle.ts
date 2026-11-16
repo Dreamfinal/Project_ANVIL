@@ -121,7 +121,7 @@ export async function fingerprint(s: ShareState): Promise<string> {
 export type Change = { key: string; kind: "add" | "remove" | "edit"; node: string | null; label: string; text: string };
 
 const EXEC_NAME: Record<string, string> = {
-  type: "ชนิดงาน", provider: "เครื่องมือ AI", model: "โมเดล", effort: "ระดับการคิด", internet: "สวิตช์ออกเน็ต",
+  type: "ชนิดงาน", provider: "เครื่องมือ AI", model: "โมเดล", effort: "ระดับการคิด", internet: "สวิตช์ออกเน็ต", extras: "เครื่องมือเสริมของ AI",
   role: "Work / QC", timeout: "เวลาสูงสุด", main: "สคริปต์หลัก", command: "คำสั่ง", prompt: "ข้อความสั่ง",
 };
 

@@ -721,7 +721,7 @@ export function sizeText(bytes: number) {
 }
 export const ATTACH_LABEL: Record<string, string> = {
   none: "ยังไม่แปะ", agent: "Agent", python: "Python", "agent-python": "Agent + Python",
-  passthrough: "ส่งผ่าน", script: "คำสั่ง", "llm-cli": "AI",
+  passthrough: "ส่งผ่าน", script: "คำสั่ง", "llm-cli": "AI", docs: "📄 คลังเอกสาร",
 };
 
 /** Boxes no longer wait by themselves: a box set to "wait for all ports" (old files) becomes an

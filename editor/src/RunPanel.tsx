@@ -125,10 +125,11 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
         <b>{stateText}</b>
         {by}
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
-        <span className="muted small">{ser ? `พร้อมกัน ${ser.conc.toLocaleString()} ชุด${ser.rounds == null && ser.total == null ? " · วนไปเรื่อยๆ" : ""} · ชุดละ ${run.inputs} ซอง`
+        <span className="muted small">{ser?.waiting ? `ของที่คา ${(run.taken ?? 0).toLocaleString()} ชิ้น · ทีละ ${ser.conc.toLocaleString()} งาน`
+          : ser ? `พร้อมกัน ${ser.conc.toLocaleString()} ชุด${ser.rounds == null && ser.total == null ? " · วนไปเรื่อยๆ" : ""} · ชุดละ ${run.inputs} ซอง`
           : `${run.run_id} · ใส่ของ ${run.inputs} ซอง`}</span>
         <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-        {ser && <span>ชุดเสร็จ <b>{ser.finished.toLocaleString()}</b>/{ser.total == null ? "∞" : ser.total.toLocaleString()}</span>}
+        {ser && !ser.waiting && <span>ชุดเสร็จ <b>{ser.finished.toLocaleString()}</b>/{ser.total == null ? "∞" : ser.total.toLocaleString()}</span>}
         <span>งานเสร็จ {done}/{total}</span>
         {held > 0 && <span className="lv-warning" title="ของที่ยังไม่ได้ทำตอนหยุด เก็บไว้ไม่หาย">เก็บไว้ {held}</span>}
         {(j.READY ?? 0) > 0 && <span className="muted">รอ {j.READY}</span>}

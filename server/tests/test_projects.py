@@ -586,6 +586,47 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/team/flows", {"name": "แอบคัดลอก", "copy_from": "ลับของหัวหน้า"}, edit)[0], 404)
         self.assertNotIn("แอบคัดลอก", [p["name"] for p in self.req("GET", "/api/projects")[1]["projects"]])
 
+    def test_92b_the_view_only_link(self):  # (runs after test_1, which counts the projects)
+        """Owner 13 Nov 2026 (phase 7 item 76): "เขาแค่อยากดูโรงงาน แต่ไม่ได้อยากแก้ไขหรือรันอะไร มันควรมีโหมดดูอย่างเดียว
+        นะ แบบที่ไม่ต้องลงทะเบียนอะ": a link with a key, no request, no approval; sees what a view-only member sees,
+        every flow opened to the team; never edits, runs or gets an installer; a new link or "off" stops it at once."""
+        far = {"X-Forwarded-For": "203.0.113.55"}
+        for name, open_ in (("ให้ผู้ชมดู", True), ("ลับจากผู้ชม", False)):
+            self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+            self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote(name)}", self.flow(name))[0], 200)
+            if open_:
+                self.req("POST", f"/api/projects/{urllib.parse.quote(name)}/team", {"open": True})
+        self.assertEqual(self.req("GET", "/api/view-link")[1], {"on": False})
+        self.assertEqual(self.req("POST", "/api/view-link", {"action": "new"}, far)[0], 403, "only the owner makes one")
+        s, v = self.req("POST", "/api/view-link", {"action": "new"})
+        self.assertTrue(s == 200 and v["on"] and v["key"].startswith("mk_"), v)
+        self.assertEqual(self.req("GET", "/api/view-link")[1]["key"], v["key"], "the owner copies it again later")
+        key = {**far, "X-Member-Key": v["key"]}
+        s, me = self.req("GET", "/api/members/me", headers=key)
+        self.assertEqual((s, me["status"], me["role"], me.get("guest")), (200, "approved", "view", True), me)
+        names = [f["name"] for f in self.req("GET", "/api/team/flows", headers=key)[1]["flows"]]
+        self.assertIn("ให้ผู้ชมดู", names)
+        self.assertNotIn("ลับจากผู้ชม", names)
+        q = urllib.parse.quote("ให้ผู้ชมดู")
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}", headers=key)[0], 200)
+        self.assertEqual(self.req("GET", f"/api/team/flows/{urllib.parse.quote('ลับจากผู้ชม')}", headers=key)[0], 404)
+        # looks only
+        self.assertEqual(self.req("POST", "/api/team/flows", {"name": "ผู้ชมสร้าง"}, key)[0], 403)
+        self.assertEqual(self.req("POST", "/api/team/runs", {"version_id": "x", "inputs": []}, key)[0], 403)
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/notes", {"name": "n", "text": "t"}, key)[0], 403)
+        self.assertEqual(self.req("POST", "/api/members/installer", {"server": self.url}, key)[0], 403, "no machine")
+        self.assertNotIn(v["key"], json.dumps(self.req("GET", "/api/members")[1]), "not in the members list")
+        self.assertIsNotNone(self.req("GET", "/api/view-link")[1]["last_seen"], "the owner sees someone looked")
+        # a new link: the old one stops at once
+        s, v2 = self.req("POST", "/api/view-link", {"action": "new"})
+        self.assertNotEqual(v2["key"], v["key"])
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=key)[0], 401)
+        key2 = {**far, "X-Member-Key": v2["key"]}
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=key2)[0], 200)
+        # off: nothing at all
+        self.assertEqual(self.req("POST", "/api/view-link", {"action": "off"})[1], {"on": False})
+        self.assertEqual(self.req("GET", "/api/team/flows", headers=key2)[0], 401)
+
     def test_93_one_page_cannot_wipe_a_flow_edited_together(self):  # (runs after test_1, which counts the projects)
         """10 Nov 2026: a member's page opened a new empty factory and, leaving the news factory, sent "delete every
         box" to it. One request taking away nearly the whole flow is refused (everything stays, the page is told);

@@ -166,8 +166,13 @@ def panel_issues(db, flow: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     for n, ex in _panel_boxes(flow, main_ref(db) is not None):
         label = n.get("label") or n.get("id")
+        md = ex.get("agents_md")
+        if md is not None and not isinstance(md, str):
+            # a flow file as it is on disk ({"file": "AGENTS.md"}, not read yet): the flow check already says the box
+            # has no AGENTS.md; building its panel would only fail (15 Nov 2026: it was a 500 on the check)
+            continue
         try:
-            out += _issues_for(label, n.get("id"), build_box(db, ex.get("agents_md") or "", _box_panel(ex)))
+            out += _issues_for(label, n.get("id"), build_box(db, md or "", _box_panel(ex)))
         except (PanelError, KeyError, TypeError) as e:
             out.append({"level": "error", "code": "PANEL_BROKEN", "message": f"แผงควบคุมของกล่อง {label} ใช้ไม่ได้: {e}",
                         "node": n.get("id"), "edge": None})

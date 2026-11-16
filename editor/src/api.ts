@@ -24,6 +24,28 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
   return res.json() as Promise<T>;
 }
 
+/** 📄 a document a 📄 box could not fetch (a bot-check page, 403, an error) */
+export type DocWanted = { url: string; status: string; note: string; reason?: string; box?: string; flow?: string;
+  last_at: string | null; asks: number; filled?: string };
+/** one stored version of a document */
+export type DocStored = { sha256: string; kind: string; pages: number; version: number; source: string; by: string;
+  captured_at: string | null; published_at: string | null; published_from: string | null;
+  text_quality: { status: string; note: string; words?: number; thai_fixed?: number } | null; error?: string };
+
+/** 💬 a comment request in the queue (phase 7 item 82): what was asked, the send, the answers */
+export type CommentFile = { sha256: string; name: string; size?: number | null; content_type?: string; path?: string };
+export type CommentAnswer = { answer_id: string; version: number; kind: "full" | "partial" | "declined"; received_at: string | null;
+  responder: string; role: string; text: string; file: CommentFile | null; attribution: string; answered_points: string[];
+  unanswered_points: string[]; claim_ids: string[]; recorded_by: string; recorded_at: string | null };
+export type CommentRequest = {
+  id: string; request_id: string; case_id: string; claim_ids: string[]; status: string; status_code: string; waiting: boolean;
+  recipient: Record<string, string> | null; question: string; deadline_at: string | null;
+  sent_at: string | null; sent_by: string | null; channel: string | null; proof: { note: string; file: CommentFile | null } | null;
+  answers: CommentAnswer[]; note: string | null; flow?: string; box?: string; opened_at: string | null; collected_at: string | null;
+  request: { claim?: string; sentence?: string; evidence?: unknown; cutoff_at?: string; if_answered?: string; timezone?: string } | null;
+  changed_after_send?: unknown; late: { answer_id: string; version: number; to?: string; packet?: string; why?: string; at: string | null }[];
+  history: { at: string | null; by: string; what: string }[] };
+
 /** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts (each was retried). */
 export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "HELD" | "READ_FAILS" | "QC_FAILS", number>>;
 /** who works on what right now (phase 5 D): per box the jobs being worked on (machine, seconds so far),
@@ -39,7 +61,10 @@ export type LiveJobs = {
 };
 /** a run in sets (phase 5 E) */
 export type SeriesView = { conc: number; rounds: number | null; total: number | null; launched: number; finished: number;
-  targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now"; results: number; tokens: number; minutes: number };
+  targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now"; results: number; tokens: number; minutes: number;
+  /** only what waited (phase 7 item 75): the pieces taken, no sets */
+  waiting?: boolean };
+export type ViewLink = { on: false } | { on: true; key: string; created_at: string; last_seen: string | null };
 /** what the run dialog sends besides the inputs */
 export type RunSettings = {
   /** missing: one plain run (only what waits in the inboxes, phase 7 10C) */
@@ -73,6 +98,13 @@ export type BoxStats = { seconds?: Stat | null; tokens?: Stat | null; score?: St
   /** pieces of this box that the next (QC) box checked, and how many it threw out ("งานเสีย": score under 50) */
   checked?: { n: number; failed: number };
   wasted?: { tries: number; seconds: number; tokens: number } };
+/** one box's numbers in one run (phase 7 item 77, server queue.box_rounds): n = the run's number in the flow */
+export type BoxRoundJob = { id: string; at: string | null; status: string; seconds: number | null; tokens: number | null;
+  given: number | null; score: number | null };
+export type BoxRound = { run_id: string; n: number | null; at: string | null; jobs: number;
+  seconds: number | null; seconds_sum: number | null; tokens: number | null; tokens_sum: number | null;
+  score: number | null; given: number | null; wasted?: { tries: number; seconds: number; tokens: number };
+  list: BoxRoundJob[]; more: number };
 export type Metrics = { seconds: number | null; tokens: number | null };
 export type ReadCheck = { box: string; label: string; passed: number; wrong: number; last_wrong: string | null };
 /** the read test window's view of its job (server api._read_test_view) */
@@ -341,6 +373,9 @@ export const api = {
   members: () => call<{ members: MemberInfo[] }>("GET", "/api/members"),
   manageMember: (id: string, action: "approve" | "reject" | "suspend" | "remove", role?: "edit" | "view") =>
     call<Record<string, unknown>>("POST", `/api/members/${id}/${action}`, role ? { role } : {}),
+  /** the team web's view-only link (phase 7 item 76): anyone with it sees the factories opened to the team */
+  viewLink: () => call<ViewLink>("GET", "/api/view-link"),
+  setViewLink: (action: "new" | "off") => call<ViewLink>("POST", "/api/view-link", { action }),
   joinToken: () => call<{ join_token: string }>("GET", "/api/join-token"),
   newJoinToken: () => call<{ join_token: string }>("POST", "/api/join-token"),
   gateway: () => call<Gateway>("GET", "/api/gateway"),
@@ -368,10 +403,25 @@ export const api = {
   valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),
   setValve: (flow: string, gate: string, open: boolean) =>
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
+  boxRounds: (flow: string, box: string) =>
+    call<{ box: string; runs: BoxRound[]; cleared: number; removed?: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}`),
+  /** clear a box's numbers (one run, or every run) · undo: bring back what was cleared; the pieces always stay */
+  clearBoxStats: (flow: string, box: string, how: { run_id?: string; undo?: boolean } = {}) =>
+    call<{ cleared?: number; restored?: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/clear`, how),
   flowStats: (flow: string) => call<{ name: string; runs: number; stats: Record<string, BoxStats> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats`),
   factories: () => call<{ factories: FactoryInfo[]; links: FactoryLink[] }>("GET", "/api/factories"),
   /** 🛢 ถังจำ (phase 7 item 43, server anvil/memory.py) */
   buckets: () => call<{ buckets: MemoryBucket[] }>("GET", "/api/memory"),
+  /** 📄 คลังเอกสาร (phase 7 item 81): what boxes asked for and could not fetch, for someone to bring in by hand */
+  docsWanted: () => call<{ wanted: DocWanted[] }>("GET", "/api/docs"),
+  docsUpload: (url: string, file: Blob) =>
+    call<{ doc: DocStored }>("POST", `/api/docs/upload?url=${encodeURIComponent(url)}`, undefined, file),
+  /** 💬 คำขอคำชี้แจง (phase 7 item 82, server anvil/comments.py): people send, ANVIL keeps the record */
+  comments: (all = false) => call<{ requests: CommentRequest[] }>("GET", `/api/comments${all ? "?all=true" : ""}`),
+  commentFile: (file: File) =>
+    call<{ file: CommentFile }>("POST", `/api/comments/file?name=${encodeURIComponent(file.name)}`, undefined, file),
+  commentAction: (id: string, action: "sent" | "answer" | "unreachable", body: Record<string, unknown>) =>
+    call<{ request: CommentRequest & { late?: CommentRequest["late"][number] | null } }>("POST", `/api/comments/${encodeURIComponent(id)}/${action}`, body),
   createBucket: (name: string) => call<{ name: string }>("POST", "/api/memory", { name }),
   bucketEntries: (bucket: string, q = "", skip = 0) =>
     call<{ total: number; entries: MemoryEntry[] }>("GET", `/api/memory/${encodeURIComponent(bucket)}/entries?q=${encodeURIComponent(q)}&skip=${skip}&limit=100`),

@@ -44,6 +44,8 @@ if "_ยืนยันการอ่าน.json" in prompt:
     asked = [int(n) for n in re.findall(r'"(\d+)": "<ข้อความของบรรทัด', prompt)]
     (work / "_ยืนยันการอ่าน.json").write_text(json.dumps({"บรรทัด": {str(n): md[n] for n in asked}, "หัวข้อ": heads},
                                                          ensure_ascii=False), encoding="utf-8")
-(target / "answer.md").write_text(f"ตอบจาก fake claude\nmodel={model}\neffort={effort}\nprompt-has-box={'ANVIL' in prompt}\n", encoding="utf-8",
-                                  newline="\n")
+offered = args[args.index("--tools") + 1] if "--tools" in args else ""
+(target / "answer.md").write_text(f"ตอบจาก fake claude\nmodel={model}\neffort={effort}\nprompt-has-box={'ANVIL' in prompt}\n"
+                                  f"tools={offered}\nstrict-mcp={'--strict-mcp-config' in args}\nno-skills={'--disable-slash-commands' in args}\n",
+                                  encoding="utf-8", newline="\n")
 say({"type": "result", "subtype": "success", "result": "done", "usage": {"input_tokens": 300, "output_tokens": 45}})

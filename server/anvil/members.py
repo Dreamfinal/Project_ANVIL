@@ -64,6 +64,33 @@ def request(db: Database, name: Any) -> dict[str, Any]:
     return {"member_id": mid, "code": code, "key": key, "ticket": ticket, "status": "pending"}
 
 
+# ---------------------------------------------------------------- the view-only link (phase 7 item 76)
+# Owner 13 Nov 2026: "ฉันส่งลิ้งให้คนอื่น ทีนี้คนอื่นอะ เขาแค่อยากดูโรงงาน แต่ไม่ได้อยากแก้ไขหรือรันอะไร มันควรมีโหมดดู
+# อย่างเดียวนะ แบบที่ไม่ต้องลงทะเบียนอะ" · sees what a "ดูอย่างเดียว" member sees, every factory opened to the team.
+# One member that is always "view", with no name to type, no code to check, no machine; its key is in the link. The
+# owner copies it again any time (kept here), makes a new one (the old link stops at once) or turns it off.
+
+GUEST_ID = "m_viewlink"
+GUEST_NAME = "ผู้ชม (ลิงก์ดูอย่างเดียว)"
+
+
+def view_link(db: Database, action: str = "get") -> dict[str, Any]:
+    """Owner: "get" what is on, "new" a new link (the old one stops), "off" no link."""
+    if action == "off":
+        db.members.delete_one({"_id": GUEST_ID})
+    elif action == "new":
+        key, t = "mk_" + secrets.token_urlsafe(32), q.now()
+        db.members.replace_one({"_id": GUEST_ID}, {
+            "_id": GUEST_ID, "name": GUEST_NAME, "code": "", "status": "approved", "role": "view", "guest": True,
+            "key_hash": q.sha(key), "link_key": key, "ticket_hash": None, "ticket_hashes": [], "worker_id": None,
+            "created_at": t, "approved_at": t, "last_seen": None}, upsert=True)
+    m = db.members.find_one({"_id": GUEST_ID})
+    if not m:
+        return {"on": False}
+    return {"on": True, "key": m["link_key"], "created_at": m["created_at"].isoformat(),
+            "last_seen": m["last_seen"].isoformat() if m.get("last_seen") else None}
+
+
 def by_key(db: Database, key: str | None) -> dict[str, Any] | None:
     if not key or not key.startswith("mk_"):
         return None
@@ -78,7 +105,7 @@ def me(db: Database, key: str | None) -> dict[str, Any]:
     db.members.update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
     w = db.workers.find_one({"_id": m.get("worker_id")}, {"name": 1, "last_seen": 1}) if m.get("worker_id") else None
     return {"member_id": m["_id"], "name": m["name"], "code": m["code"], "status": m["status"], "role": m.get("role"),
-            "role_label": ROLES.get(m.get("role") or "", ""),
+            "role_label": ROLES.get(m.get("role") or "", ""), **({"guest": True} if m.get("guest") else {}),
             "worker": {"name": w["name"], "online": _online(w.get("last_seen"), 20)} if w else None}
 
 
@@ -122,6 +149,8 @@ def new_ticket(db: Database, key: str | None) -> tuple[dict[str, Any], str]:
     m = by_key(db, key)
     if not m:
         raise MemberError(401, "MEMBER_UNKNOWN", "คำขอนี้ไม่มีแล้ว ขอสิทธิ์ใหม่ได้")
+    if m.get("guest"):
+        raise MemberError(403, "MEMBER_VIEW_ONLY", "ลิงก์ดูอย่างเดียวติดตั้งเครื่องรับงานไม่ได้ · ขอสิทธิ์จากหัวหน้าก่อน")
     if m["status"] not in ("pending", "approved"):
         raise MemberError(403, "MEMBER_SUSPENDED" if m["status"] == "suspended" else "MEMBER_REJECTED",
                           "หัวหน้าระงับสิทธิ์ของคุณแล้ว" if m["status"] == "suspended" else "หัวหน้าไม่รับคำขอนี้")
@@ -206,7 +235,7 @@ def listing(db: Database) -> list[dict[str, Any]]:
     _expire(db)
     out = []
     order = {"pending": 0, "approved": 1, "suspended": 2, "rejected": 3}
-    docs = sorted(db.members.find({"status": {"$ne": "rejected"}}),
+    docs = sorted(db.members.find({"status": {"$ne": "rejected"}, "guest": {"$ne": True}}),  # the view link: its own place
                   key=lambda m: (order.get(m["status"], 9), -m["created_at"].timestamp()))
     wids = [m["worker_id"] for m in docs if m.get("worker_id")]
     ws = {w["_id"]: w for w in db.workers.find({"_id": {"$in": wids}}, {"name": 1, "last_seen": 1, "tags": 1, "slots": 1})}

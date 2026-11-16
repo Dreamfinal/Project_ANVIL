@@ -6,7 +6,8 @@ export type Port = { id: string; name: string; required?: boolean; format?: stri
 /** What a box has attached: none (not chosen yet, passes pieces through), agent (AGENTS.md),
  * python (uploaded .py), agent-python (both). passthrough / script / llm-cli are the older kinds:
  * hidden from the menu, old flows still run. */
-export type ExecutorType = "none" | "agent" | "python" | "agent-python" | "passthrough" | "script" | "llm-cli";
+export type ExecutorType = "none" | "agent" | "python" | "agent-python" | "passthrough" | "script" | "llm-cli" | "docs"
+  | "comments-open" | "comments-collect";
 export type FileRef = { name: string; sha256: string; size: number };
 /** an example file for an agent; a PDF also carries the text the server read out of it
  *  (words = 0: nothing readable, e.g. a scanned PDF) */
@@ -41,6 +42,8 @@ export type PanelBuild = {
   unsupported: { id: string; name?: string; type?: string }[]; count: number; usable: number; chars: number;
   random: { control: string; name: string; type: string }[];
 };
+export type Extra = "image" | "plugins" | "subagents";
+export const EXTRAS: Extra[] = ["image", "plugins", "subagents"];
 export type Executor = {
   type: ExecutorType;
   /** the library Agent this box holds (phase 3 section 10); the other fields are its settings */
@@ -49,6 +52,10 @@ export type Executor = {
   role?: "work" | "qc";
   /** "อนุญาตให้ออกเน็ต" (off by default): web search for this box's agent; it writes _แหล่งที่มา.md */
   internet?: boolean;
+  /** "เครื่องมือเสริมของ AI" (phase 7 item 73): what of the machine's own Codex this box may use besides the plain tools
+   *  (commands, look at a picture, web search with the internet switch). Absent = everything (boxes made before);
+   *  a new AI box starts with none */
+  extras?: Extra[];
   command?: string;
   provider?: "codex" | "claude";
   /** older AI boxes only; new boxes use agents_md */
@@ -67,6 +74,14 @@ export type Executor = {
   model?: string;
   effort?: "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
   timeout?: number;
+  /** KB of the input files' text put into the prompt (phase 7 item 80; absent = 200, a form box 600; 0 = none) */
+  attach_kb?: number;
+  /** 📄 คลังเอกสาร (phase 7 item 81): missing (default) = use the store's copy when there is one · always = fetch again */
+  refresh?: "missing" | "always";
+  /** "ตอบเป็นแบบฟอร์ม" (phase 7 item 80, round 2): the agent answers one JSON that fits `form.schema`, with no tools;
+   *  the box's rules (`form.rules`, before / after) say what to ask and make the files; the worker sends them on */
+  answer?: "form";
+  form?: { schema?: FileRef; rules?: FileRef };
 };
 
 export type BoxData = {
