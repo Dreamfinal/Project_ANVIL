@@ -729,6 +729,47 @@ class DiscoveryTests(unittest.TestCase):
         finally:
             d.NO_REDIRECT = orig
 
+    def test_the_fixed_address_first_and_the_sheet_only_when_it_is_down(self):
+        """Owner 16 Nov 2026: "ใช้ของทีม dev เสมอ แต่ถ้าของ dev ล่มระบบ google sheet จะเป็นระบบสำรอง … อย่าให้มันอ่านสองอัน"."""
+        from unittest import mock
+        from anvil import discovery
+        calls = []
+
+        def health(url, expected_id=None, timeout=15):
+            calls.append(("health", url))
+            if "down" in url:
+                raise discovery.DiscoveryError("UNREACHABLE", "ต่อไม่ได้")
+            return {"service": "anvil", "server_id": expected_id or "S1"}
+
+        def sheet(csv_url=discovery.CSV_URL, expected_id=None):
+            calls.append(("sheet", csv_url))
+            return {"origin": "https://from-sheet.example.com", "server_id": "S1"}
+        with mock.patch.object(discovery, "server_health", health), mock.patch.object(discovery, "resolve", sheet):
+            got = discovery.locate("S1", primary="https://fixed.example.com")
+            self.assertEqual((got["origin"], got["via"]), ("https://fixed.example.com", "primary"))
+            self.assertNotIn("sheet", [c[0] for c in calls], "the Sheet is not read while the fixed address answers")
+            calls.clear()
+            got = discovery.locate("S1", primary="https://down.example.com")
+            self.assertEqual((got["origin"], got["via"]), ("https://from-sheet.example.com", "sheet"))
+            self.assertEqual([c[0] for c in calls], ["health", "sheet"])
+        # off for now (owner 16 Nov 2026: "พักทางdevไปก่อน"): the Sheet alone, no fixed address asked
+        self.assertEqual(discovery.PRIMARY_URL, "")
+        calls.clear()
+        with mock.patch.object(discovery, "server_health", health), mock.patch.object(discovery, "resolve", sheet):
+            self.assertEqual(discovery.locate("S1")["via"], "sheet")
+        self.assertEqual([c[0] for c in calls], ["sheet"], "nothing else is asked first")
+
+    def test_a_closed_tunnel_is_not_taken_for_anvil(self):
+        """16 Nov 2026: after the Server reopened its tunnel, Cloudflare answered the old address with 530 and a JSON
+        body (error 1016); the machine took it for ANVIL and never read the new address from the Sheet."""
+        from anvil.worker import ApiError
+        self.assertFalse(ApiError(530, {"title": "Error 1016: Origin DNS error", "error_code": 1016}).from_anvil)
+        self.assertFalse(ApiError(530, {"detail": "x"}).from_anvil, "52x/530 come from Cloudflare, never from ANVIL")
+        self.assertFalse(ApiError(404, {"error_code": 1016, "cloudflare_error": True}).from_anvil)
+        self.assertFalse(ApiError(502, None).from_anvil, "a page that is not JSON")
+        self.assertTrue(ApiError(409, {"detail": "ใบจองหมดอายุ", "code": "LEASE_LOST"}).from_anvil)
+        self.assertTrue(ApiError(401, {"detail": "Not authenticated"}).from_anvil)
+
     def test_requests_with_a_key_never_follow_redirects(self):
         import http.server
         import threading

@@ -82,6 +82,9 @@ export type Executor = {
    *  the box's rules (`form.rules`, before / after) say what to ask and make the files; the worker sends them on */
   answer?: "form";
   form?: { schema?: FileRef; rules?: FileRef };
+  /** 🔎 ตัวตรวจหลังงาน (phase 7 item 85): an ordinary Agent box's code check, `python <file> after <job folder>` once the
+   *  agent is done, before anything goes on; it writes `_check_result.json` = {} (passed) or {error, retry} */
+  check?: FileRef;
 };
 
 export type BoxData = {

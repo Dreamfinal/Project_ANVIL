@@ -583,6 +583,10 @@ FORM_RESULT = "_form_result.json"  # from `after`: {port, files: [{name, json | 
 FORM_ATTACH_KB = 600  # a form box gets all it needs in the prompt: a bigger budget (executor.attach_kb sets its own)
 FORM_RULES_TIMEOUT = 120
 FORM_TAG = "แบบฟอร์ม: "  # the start of a form check's error: the next try of the job is told what was wrong
+# 🔎 ตัวตรวจหลังงาน of an ordinary Agent box (phase 7 item 85): `python <check>.py after <job folder>` once the agent is done
+CHECK_JOB = "_check_job.json"  # for the check: the box, its ports and their folders, the input and output files, the attempt
+CHECK_RESULT = "_check_result.json"  # from the check: {} or {note?} = passed · {error, retry} = not passed
+CHECK_TAG = "ตัวตรวจหลังงาน: "  # the start of its error: the next try of the job is told what was wrong
 NO_TOOLS = ("shell_tool", "unified_exec", "view_image")  # Codex 0.167 features switched off in this mode
 
 
@@ -592,6 +596,15 @@ class FormFailed(Exception):
 
     def __init__(self, message: str, retry: bool = True):
         super().__init__(FORM_TAG + message)
+        self.retry = retry
+
+
+class CheckFailed(FormFailed):
+    """🔎 ตัวตรวจหลังงาน (phase 7 item 85, Codex 16 Nov 2026: 5.4 rewrote a draft and dropped a fact that had passed):
+    the box's own code said the agent's work does not pass. retry = what the check said."""
+
+    def __init__(self, message: str, retry: bool = True):
+        Exception.__init__(self, CHECK_TAG + message)
         self.retry = retry
 
 
@@ -814,6 +827,17 @@ class ApiError(Exception):
     @property
     def code(self) -> str:
         return (self.body or {}).get("code", "") if isinstance(self.body, dict) else ""
+
+    @property
+    def from_anvil(self) -> bool:
+        """ANVIL itself answered (its errors are JSON with "detail"). Not ANVIL: a page that is not JSON, or Cloudflare's
+        answer for a closed tunnel, which can be JSON too (16 Nov 2026: 530 / error 1016 after the Server reopened its
+        tunnel on a new address; the machine kept calling the old one, so the team's runs had no machine)."""
+        if not isinstance(self.body, dict) or 520 <= self.status <= 530:
+            return False
+        if self.body.get("cloudflare_error") or ("error_code" in self.body and "code" not in self.body):
+            return False
+        return "detail" in self.body
 
 
 class Client:
@@ -1097,8 +1121,9 @@ class Job:
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except FormFailed as e:
             if not self.lost.is_set():
-                self._send("fail", {"error": str(e), "retryable": e.retry, "kind": "FORM_CHECK", **self._log_ref(),
-                                    **self._metrics(started), **self._rolls_ref()})
+                self._send("fail", {"error": str(e), "retryable": e.retry,
+                                    "kind": "AFTER_CHECK" if isinstance(e, CheckFailed) else "FORM_CHECK", **self._log_ref(),
+                                    **self._metrics(started), **self._sources_ref(), **self._rolls_ref()})
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except Exception as e:
             if not self.lost.is_set():
@@ -1147,7 +1172,11 @@ class Job:
             tools = self._place_tools(ex) if t == "agent-python" else {}
             # a read test ("ทดสอบอ่าน") checks AGENTS.md alone: no examples
             examples = self._place_examples(ex) if t != "llm-cli" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")) else []
+            check = self._place_check(ex) if t != "llm-cli" and not ex.get("read_test") \
+                and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")) else None
             self._run_llm(box, ex, in_dirs, out_dirs, tools, examples)
+            if check:
+                self._after_check(check, box, in_dirs, out_dirs)
         else:
             raise RuntimeError(f"ไม่รู้จักตัวทำงาน {t}")
         outputs = self._collect(out_dirs, {p["id"]: (p["name"], p["format"]) for p in box["outputs"] if p.get("format")})
@@ -1510,6 +1539,11 @@ class Job:
             task += examples_block(examples, images_attached=bool(images))
         if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")):
             task += QC_BLOCK
+        checked = isinstance(ex.get("check"), dict) and ex.get("type") != "llm-cli" and not ex.get("read_test") \
+            and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish"))
+        if checked:
+            task += (f"\n🔎 ตัวตรวจหลังงาน: เมื่อคุณจบงาน ANVIL จะรัน {TOOLS_DIR}/{ex['check'].get('name')} ตรวจไฟล์ที่คุณเขียนใน out/ "
+                     "ก่อนส่งต่อ ถ้าไม่ผ่าน งานนี้จะถูกทำใหม่พร้อมเหตุผล · เปิดอ่านไฟล์นั้นได้เพื่อรู้ว่าตรวจอะไร (ห้ามแก้)\n")
         internet = bool(ex.get("internet")) and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish"))
         if internet:
             task += INTERNET_BLOCK
@@ -1533,6 +1567,8 @@ class Job:
                              + (f" · ไฟล์ .{p['format']} เท่านั้น" if p.get("format") else "")
                              + (f" มีไฟล์: {', '.join(names)}" if names else " (ว่าง)"))
             return "\n".join(lines)
+        retold = (self.j.get("previous_error") or "") if checked else ""
+        retold = retold if retold.startswith(CHECK_TAG) else ""
         guide = (
             f"คุณคือกล่อง \"{box['label']}\" ในสายงานอัตโนมัติ ANVIL ทำงานในโฟลเดอร์ปัจจุบันเท่านั้น "
             "(ของที่ได้รับบอกไว้ท้ายคำสั่งนี้)\n\n"
@@ -1553,6 +1589,7 @@ class Job:
             + task
             + ("\n" + self._notes_block() if self.note_files else "")
             + receipt_text
+            + (f"\nครั้งก่อนของงานนี้ ผลไม่ผ่านตัวตรวจหลังงาน: {retold[len(CHECK_TAG):][:2000]}\nทำใหม่ให้ผ่าน\n" if retold else "")
             + f"\nของที่ได้รับ (อ่านอย่างเดียว):\n{in_listing()}\n"
             + attached_text
         )
@@ -1682,9 +1719,10 @@ class Job:
             placed.append(dest)
         return placed[0], placed[1]
 
-    def _rules(self, rules: Path, stage: str, out_file: str, notes: list[str]) -> dict[str, Any]:
+    def _rules(self, rules: Path, stage: str, out_file: str, notes: list[str],
+               title: str = "กติกาของกล่อง", fail: type[FormFailed] = FormFailed) -> dict[str, Any]:
         """Run the box's rules (`python rules.py before|after <job folder>`): the exit code and the JSON file it
-        writes say how it went; what it prints only goes to the log."""
+        writes say how it went; what it prints only goes to the log. The 🔎 check of an Agent box runs the same way."""
         out = self.dir / out_file
         out.unlink(missing_ok=True)
         try:
@@ -1692,25 +1730,68 @@ class Job:
                                cwd=self.dir, capture_output=True, timeout=FORM_RULES_TIMEOUT,
                                env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         except subprocess.TimeoutExpired:
-            raise FormFailed(f"กติกาของกล่อง ({rules.name} {stage}) ทำงานเกิน {FORM_RULES_TIMEOUT} วินาที",
+            raise fail(f"{title} ({rules.name} {stage}) ทำงานเกิน {FORM_RULES_TIMEOUT} วินาที",
                              retry=stage == "after") from None
         said = (r.stdout + r.stderr).decode("utf-8", "replace").strip()
         if said:
-            notes.append(f"{MARK}กติกาของกล่อง {stage} พิมพ์ว่า:\n{said[-3000:]}")
+            notes.append(f"{MARK}{title} {stage} พิมพ์ว่า:\n{said[-3000:]}")
         if r.returncode != 0:
             # `before` sees only the input (the same next time); `after` also sees the answer, which can differ
-            raise FormFailed(f"กติกาของกล่อง ({rules.name} {stage}) จบด้วยรหัส {r.returncode}: {said[-800:]}",
+            raise fail(f"{title} ({rules.name} {stage}) จบด้วยรหัส {r.returncode}: {said[-800:]}",
                              retry=stage == "after")
         try:
             doc = json.loads(out.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
-            raise FormFailed(f"กติกาของกล่อง ({rules.name} {stage}) ไม่ได้เขียน {out_file} เป็น JSON",
+            raise fail(f"{title} ({rules.name} {stage}) ไม่ได้เขียน {out_file} เป็น JSON",
                              retry=stage == "after") from None
         if not isinstance(doc, dict):
-            raise FormFailed(f"{out_file} ต้องเป็น JSON object", retry=stage == "after")
+            raise fail(f"{out_file} ต้องเป็น JSON object", retry=stage == "after")
         if doc.get("error"):
-            raise FormFailed(f"กติกาของกล่อง {stage}: {str(doc['error'])[:2000]}", retry=bool(doc.get("retry")))
+            raise fail(f"{title} {stage}: {str(doc['error'])[:2000]}", retry=bool(doc.get("retry")))
         return doc
+
+    # -- 🔎 ตัวตรวจหลังงาน of an ordinary Agent box (phase 7 item 85)
+    def _place_check(self, ex: dict[str, Any]) -> Path | None:
+        """The box's check (.py) into <job>/เครื่องมือ/, read-only: the agent may read what it checks."""
+        ref = ex.get("check")
+        if not isinstance(ref, dict) or not ref.get("sha256"):
+            return None
+        name = str(ref.get("name") or "check.py")
+        if SAFE.search(name) or name.strip(" .") != name or not name.lower().endswith(".py"):
+            raise CheckFailed(f"ชื่อไฟล์ตัวตรวจหลังงานไม่ถูกต้อง: {name}", retry=False)
+        tools = self.dir / TOOLS_DIR
+        tools.mkdir(parents=True, exist_ok=True)
+        dest = tools / name
+        if dest.exists():
+            os.chmod(dest, stat.S_IWRITE)
+        shutil.copyfile(self._cached(ref), dest)
+        os.chmod(dest, stat.S_IREAD)
+        return dest
+
+    def _after_check(self, check: Path, box: dict[str, Any], in_dirs, out_dirs) -> None:
+        """The agent is done: the box's code checks what it wrote, before anything is sent on. Not passed = the job
+        fails with the reason (tried again, and told why, when the check says retry)."""
+        def rel(f: Path) -> str:
+            return f.relative_to(self.dir).as_posix()
+        (self.dir / CHECK_JOB).write_text(json.dumps({
+            "box_id": box["id"], "box_label": box["label"], "attempt": self.j.get("attempt"),
+            "ports_in": {p["name"]: rel(in_dirs[p["id"]]) for p in box["inputs"]},
+            "ports_out": {p["name"]: rel(out_dirs[p["id"]]) for p in box["outputs"]},
+            "inputs": [rel(f) for p in box["inputs"] for f in sorted(in_dirs[p["id"]].rglob("*")) if f.is_file()],
+            "outputs": {p["name"]: [rel(f) for f in sorted(out_dirs[p["id"]].rglob("*")) if f.is_file()]
+                        for p in box["outputs"]},
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+        notes: list[str] = []
+        try:
+            doc = self._rules(check, "after", CHECK_RESULT, notes, title=check.name, fail=CheckFailed)
+            notes.append(f"{MARK}🔎 ตัวตรวจหลังงาน ({check.name}) ผ่าน"
+                         + (f" · {str(doc['note'])[:500]}" if doc.get("note") else ""))
+        except CheckFailed as e:
+            notes.append(f"{MARK}🔎 ไม่ผ่าน · {e}")
+            raise
+        finally:
+            with open(self.dir / "log.txt", "ab") as f:
+                f.write(("\n" + "\n".join(notes) + "\n").encode("utf-8"))
 
     def _run_docs(self, box: dict[str, Any], ex: dict[str, Any], in_dirs, out_dirs) -> None:
         """📄 คลังเอกสาร (phase 7 item 81), code only: every `document_requests[]` entry in the files that came in gets a
@@ -2337,12 +2418,13 @@ def read_key(doc: dict[str, Any]) -> str:
 
 def find_server(spec: str, expected_id: str | None) -> tuple[str, str]:
     """(address, server_id) of the Server, checked before any key is sent (phase 5 C5 / C6).
-    spec "sheet" = read the signed address from the Google Sheet; otherwise the address typed in.
+    spec "sheet" = the fixed address (discovery.PRIMARY_URL), and only when it does not answer the signed address
+    from the Google Sheet (owner 16 Nov 2026); otherwise the address typed in.
     Either way the address must be https (http only on this machine / home network) and its /api/health
     must say it is ANVIL, and the same Server this machine joined (when it has joined before)."""
-    from .discovery import resolve, server_health
+    from .discovery import locate, server_health
     if spec == "sheet":
-        found = resolve(expected_id=expected_id)
+        found = locate(expected_id=expected_id)
         return found["origin"], found["server_id"]
     h = server_health(spec, expected_id)
     return spec.rstrip("/"), h["server_id"]
@@ -2444,8 +2526,25 @@ def main(argv: list[str] | None = None) -> None:
     down_since: float | None = None
     last_lookup = 0.0
 
+    from .discovery import PRIMARY_URL, PRIMARY_TIMEOUT, server_health
+    primary_at = time.time()
+
+    def back_to_primary() -> None:
+        """On the Sheet's address (the fixed one did not answer): every 5 minutes ask the fixed one again, and go back."""
+        nonlocal primary_at
+        if not sheet or not PRIMARY_URL or c.server == PRIMARY_URL.rstrip("/") or time.time() - primary_at < 300:
+            return
+        primary_at = time.time()
+        try:
+            server_health(PRIMARY_URL, sid, timeout=PRIMARY_TIMEOUT)
+        except DiscoveryError:
+            return
+        log(f"  กลับไปใช้ที่อยู่หลัก {PRIMARY_URL}")
+        c.server = PRIMARY_URL.rstrip("/")
+
     def follow_sheet() -> None:
-        """The tunnel's address changes when the Server reopens it: read the signed Sheet again and move over."""
+        """The address stopped answering: the fixed address again, else the signed Sheet (the tunnel's address
+        changes when the Server reopens it), and move over."""
         nonlocal last_lookup
         if not sheet or time.time() - last_lookup < 30:
             return
@@ -2481,6 +2580,7 @@ def main(argv: list[str] | None = None) -> None:
         if len(running) >= slots:
             time.sleep(0.05)
             continue
+        back_to_primary()
         if time.time() - packages_at > PACKAGES_EVERY:
             packages_at = time.time()
             try:
@@ -2509,7 +2609,7 @@ def main(argv: list[str] | None = None) -> None:
                 log("  หัวหน้าระงับสิทธิ์ของคุณแล้ว หยุดทำงาน" if a.ticket else "  เจ้าของ Server ถอนสิทธิ์เครื่องนี้แล้ว หยุดทำงาน")
                 break
             log(f"  ต่อ Server ไม่ได้: {e}")
-            if not isinstance(e.body, dict):  # not ANVIL answering (e.g. Cloudflare's page for a closed tunnel)
+            if not e.from_anvil:  # not ANVIL answering (Cloudflare's page or JSON for a closed tunnel): the Sheet says where
                 down_since = down_since or time.time()
                 if time.time() - down_since > 20:
                     follow_sheet()

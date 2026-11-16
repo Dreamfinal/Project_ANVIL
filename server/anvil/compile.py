@@ -511,6 +511,8 @@ def file_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
         refs += panel_refs(executor)
         if executor.get("answer") == "form":  # the form mode's schema and rules (phase 7 item 80)
             refs += [f for f in ((executor.get("form") or {}).get(k) for k in ("schema", "rules")) if isinstance(f, dict)]
+        if isinstance(executor.get("check"), dict):  # 🔎 ตัวตรวจหลังงาน (phase 7 item 85)
+            refs.append(executor["check"])
         for f in executor.get("examples") or []:
             if isinstance(f, dict):
                 refs.append(f)
@@ -675,6 +677,23 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
                 issues.add("error", "SCRIPT_MAIN", f"กล่อง {label} ยังไม่ได้เลือกไฟล์หลัก", node=nid)
             elif main not in files:
                 issues.add("error", "SCRIPT_MAIN", f"กล่อง {label}: ไม่พบไฟล์หลัก {main} ในสคริปต์ที่อัปโหลด", node=nid)
+    # 🔎 ตัวตรวจหลังงาน (phase 7 item 85, Codex 16 Nov 2026): code that checks an ordinary Agent box's work before it goes on
+    chk = ex.get("check")
+    if chk is not None:
+        name = chk.get("name") if isinstance(chk, dict) else None
+        digest = chk.get("sha256") if isinstance(chk, dict) else None
+        if t not in ("agent", "agent-python"):
+            issues.add("error", "CHECK_KIND", f"กล่อง {label}: ตัวตรวจหลังงานใช้ได้เฉพาะกล่อง Agent", node=nid)
+        elif ex.get("answer") == "form":
+            issues.add("error", "CHECK_FORM",
+                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: ใช้กติกาของกล่อง (after) ตรวจแทนตัวตรวจหลังงาน", node=nid)
+        elif not isinstance(name, str) or not name.lower().endswith(".py") or SCRIPT_NAME_BAD.search(name) \
+                or name.strip(" .") != name or not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
+            issues.add("error", "CHECK_FILE", f"กล่อง {label}: ตัวตรวจหลังงานต้องเป็นไฟล์ .py ที่อัปโหลดแล้ว ({name})", node=nid)
+        elif name.lower() in {k.lower() for k in files}:
+            issues.add("error", "CHECK_DUP", f"กล่อง {label}: ตัวตรวจหลังงานชื่อซ้ำกับสคริปต์ของกล่อง ({name})", node=nid)
+        else:
+            files[f"{TOOLS_FORM}/{name}"] = digest
     return files
 
 

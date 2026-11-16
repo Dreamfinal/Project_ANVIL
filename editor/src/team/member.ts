@@ -3,7 +3,7 @@
  *  in), not to the in-browser server of the design-only web. The address is found in the signed Google Sheet
  *  (team/discover.ts) and found again when the owner's tunnel opens on a new address. */
 import { useCallback, useEffect, useState } from "react";
-import { FindError, findBoss, health } from "./discover";
+import { atPrimary, FindError, findBoss, health, PRIMARY } from "./discover";
 
 const KEY = "anvil.team.member";
 
@@ -100,7 +100,13 @@ export async function requestAccess(rawServer: string, name: string): Promise<Me
 
 /** a member call; when the owner's machine stopped answering on the address the Sheet gave, look it up again
  *  (the tunnel opens on a new address each time) and try once more there */
+let primaryAsked = false;
 async function withBoss<T>(m: Membership, go: (server: string) => Promise<T>): Promise<T> {
+  // on the Sheet's address (the fixed one was down): once per page, the fixed one again (owner 16 Nov 2026)
+  if (PRIMARY && m.found && m.server !== PRIMARY && !primaryAsked) {
+    primaryAsked = true;
+    if (await atPrimary(m.server_id)) { m.server = PRIMARY; saveMember(m); }
+  }
   try {
     return await go(m.server);
   } catch (e) {

@@ -1268,7 +1268,7 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
 
 
 # failures that are counted on the box: READ_CHECK = AGENTS.md read receipt wrong, QC_SCORE = a QC box gave no score
-FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails", "PANEL_CHECK": "panel_fails"}
+FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails", "PANEL_CHECK": "panel_fails", "AFTER_CHECK": "check_fails"}
 
 
 _MODEL_REFUSED = re.compile(r"The '([^']{1,80})' model is not supported|\"code\"\s*:\s*\"model_not_found\"|model_not_found")

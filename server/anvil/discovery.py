@@ -40,6 +40,12 @@ DOMAIN = b"anvil-discovery/1\0"
 KEYS_FILE = Path(__file__).with_name("discovery_keys.json")
 MAX_BYTES = 262144
 VALIDITY = 300      # a row is good for 5 minutes; the Server signs a fresh one every minute
+# the fixed address (owner 16 Nov 2026: "ใช้ของทีม dev เสมอ แต่ถ้าของ dev ล่มระบบ google sheet จะเป็นระบบสำรอง ดังนั้น
+# อย่าให้ client อ่านระบบสำรอง ถ้าระบบหลักมันไม่ล่ม"): asked first; the Sheet is read only when it does not answer.
+# Off for now (owner 16 Nov 2026: "กลับมาใช้ท่าเราก่อนละกัน พักทางdevไปก่อน" · its Cloudflare turns programs away,
+# error 1010): "" = the Sheet alone, as before. Put "https://anvil-api.suptewa.com" back to use it.
+PRIMARY_URL = ""
+PRIMARY_TIMEOUT = 8
 CLOCK_SKEW = 120
 
 
@@ -178,11 +184,11 @@ def _get(url: str, sheet: bool = False, timeout: float = 15) -> bytes:
     return data
 
 
-def server_health(url: str, expected_id: str | None = None) -> dict[str, Any]:
+def server_health(url: str, expected_id: str | None = None, timeout: float = 15) -> dict[str, Any]:
     """Ask the Server who it is, before sending any key: must be ANVIL, and the expected one."""
     url = check_url(url)
     try:
-        h = json.loads(_get(url + "/api/health"))
+        h = json.loads(_get(url + "/api/health", timeout=timeout))
     except DiscoveryError:
         raise
     except ValueError:
@@ -244,3 +250,17 @@ def resolve(csv_url: str = CSV_URL, expected_id: str | None = None) -> dict[str,
         raise DiscoveryError("OTHER_SERVER", "Sheet ประกาศ Server ANVIL เครื่องอื่น ไม่ใช่เครื่องที่เข้าร่วมไว้")
     server_health(found["origin"], found["server_id"])
     return found
+
+
+def locate(expected_id: str | None = None, csv_url: str = CSV_URL, primary: str | None = None) -> dict[str, Any]:
+    """Where the Server is now: the fixed address first (PRIMARY_URL), checked the same way (/api/health says it is
+    this ANVIL); only when it does not answer as this Server, the signed Sheet (resolve). Never both when the fixed
+    one works. "via" says which."""
+    primary = PRIMARY_URL if primary is None else primary
+    if primary:
+        try:
+            h = server_health(primary, expected_id, timeout=PRIMARY_TIMEOUT)
+            return {"origin": check_url(primary).rstrip("/"), "server_id": h["server_id"], "via": "primary"}
+        except DiscoveryError:
+            pass
+    return {**resolve(csv_url, expected_id), "via": "sheet"}

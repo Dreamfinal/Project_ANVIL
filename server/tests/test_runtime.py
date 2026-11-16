@@ -1523,6 +1523,63 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(pk["items"][0]["name"], "ผล.json")
         self.assertEqual(json.loads(self.body(pk["items"][0]))["assessments"][0]["input_row_id"], "X")
 
+    CHECK_PY = """import json, sys
+from pathlib import Path
+stage, job = sys.argv[1], Path(sys.argv[2])
+info = json.loads((job / "_check_job.json").read_text(encoding="utf-8"))
+text = "".join((job / f).read_text(encoding="utf-8") for fs in info["outputs"].values() for f in fs)
+print("ตัวตรวจ: อ่าน", sum(len(fs) for fs in info["outputs"].values()), "ไฟล์ ครั้งที่", info["attempt"])
+if "NO_RETRY" in text:
+    res = {"error": "ไฟล์รับเข้าผิดรูป แก้ด้วยการทำใหม่ไม่ได้", "retry": False}
+elif "ครั้งก่อนของงานนี้ ผลไม่ผ่านตัวตรวจหลังงาน" in text:
+    res = {"note": "ข้อหลักครบ"}
+else:
+    res = {"error": "rows[0].attributed ขาดยอดลูกหนี้เข้าเกณฑ์ 1,529.02 ล้านบาท", "retry": True}
+(job / "_check_result.json").write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+"""
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_f7_an_agent_box_check_after_the_work_sends_it_back_with_the_reason(self):
+        """🔎 ตัวตรวจหลังงาน (phase 7 item 85, Codex 16 Nov 2026: 5.4 rewrote a draft and dropped 1,529.02 from
+        `attributed`, a fact that had passed): an ordinary Agent box's own code checks what the agent wrote before it
+        goes on; not passed = the job is done again and told why; a check that says no retry stops the job. The agent
+        is told there is a check and may read it. A form box uses its rules instead."""
+        from anvil.compile import compile_flow
+        t = "f7"
+        chk = self.upload("ตรวจข้อหลัก.py", self.CHECK_PY)
+        ag = lambda md: flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": md,
+                                                              "check": chk})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(ag("# งาน\nเขียนร่างใหม่\n"), [{"box": "ag", "port": "in", "data": {"text": "ร่าง"}}], max_attempts=2)
+        self.assertEqual(self.wait(run, timeout=120)["jobs"], {"DONE": 1})
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertEqual(job["attempt"], 2)
+        self.assertEqual(job.get("check_fails"), 1)
+        first = next(h for h in job["history"] if h.get("error"))
+        self.assertEqual(first.get("kind"), "AFTER_CHECK")
+        self.assertIn("ตัวตรวจหลังงาน: ตรวจข้อหลัก.py after: rows[0].attributed ขาดยอดลูกหนี้เข้าเกณฑ์ 1,529.02", first["error"])
+        got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        self.assertIn("🔎 ตัวตรวจหลังงาน: เมื่อคุณจบงาน ANVIL จะรัน เครื่องมือ/ตรวจข้อหลัก.py", got, "the agent is told")
+        self.assertIn("ครั้งก่อนของงานนี้ ผลไม่ผ่านตัวตรวจหลังงาน: ตรวจข้อหลัก.py after: rows[0].attributed ขาดยอด", got,
+                      "the second try is told why")
+        log = "".join(self.body(x) for x in self.admin.json("GET", f"/api/runs/{run}/logs")[0]["jobs"][0]["logs"])
+        self.assertIn("ตรวจข้อหลัก.py after พิมพ์ว่า:\nตัวตรวจ: อ่าน 1 ไฟล์ ครั้งที่ 2", log)
+        self.assertIn("[ANVIL] 🔎 ตัวตรวจหลังงาน (ตรวจข้อหลัก.py) ผ่าน · ข้อหลักครบ", log)
+
+        run = self.start(ag("# งาน\nNO_RETRY\n"), [{"box": "ag", "port": "in", "data": {"text": "ร่าง"}}], max_attempts=3)
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"FAILED": 1})
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertEqual(job["attempt"], 1, "the check said trying again gives the same")
+        self.assertIn("แก้ด้วยการทำใหม่ไม่ได้", job["error"])
+        self.assertEqual(self.db.packets.count_documents({"run_id": run, "origin.box": "ag"}), 0, "nothing went on")
+
+        def codes(ex):
+            out = compile_flow(flow([box("ag", executor={"type": "agent", "provider": "codex", "agents_md": "x", **ex})], []))
+            return {i["code"] for i in out["issues"] if i["level"] == "error"}
+        self.assertNotIn("CHECK_FILE", codes({"check": chk}))
+        self.assertIn("CHECK_FORM", codes({"check": chk, "answer": "form", "form": {}}))
+        self.assertIn("CHECK_FILE", codes({"check": {"name": "ตรวจ.txt", "sha256": chk["sha256"]}}))
+
     def test_p4c_a_box_can_keep_its_inputs_out_of_the_prompt(self):
         f = flow([box("ag", requires=["p4c"], executor={"type": "agent", "provider": "codex", "agents_md": "ตอบ\n", "attach_kb": 0})], [])
         self.workers(1, ["p4c"], env=self.FAKE)

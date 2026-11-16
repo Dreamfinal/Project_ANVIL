@@ -15,6 +15,13 @@ const CLOCK_SKEW = 120_000;
 const TRUSTED: Record<string, string> = JSON.parse(keysJson);
 
 export type Found = { origin: string; server_id: string };
+/** the fixed address (owner 16 Nov 2026: "ใช้ของทีม dev เสมอ แต่ถ้าของ dev ล่มระบบ google sheet จะเป็นระบบสำรอง ดังนั้น
+ *  อย่าให้ client อ่านระบบสำรอง ถ้าระบบหลักมันไม่ล่ม"): asked first, the Sheet only when it does not answer
+ *  (the same as discovery.PRIMARY_URL) */
+// off for now (owner 16 Nov 2026: "กลับมาใช้ท่าเราก่อนละกัน พักทางdevไปก่อน"): "" = the Sheet alone, as before;
+// put "https://anvil-api.suptewa.com" back to use it
+export const PRIMARY: string = "";
+const PRIMARY_MS = 8000;
 export class FindError extends Error {
   constructor(message: string, public code: string) { super(message); }
 }
@@ -105,10 +112,10 @@ export async function checkRow(row: Row, trusted = TRUSTED, now = Date.now()): P
 }
 
 /** "is this address the owner's ANVIL?" before any key goes there */
-export async function health(origin: string, expectedId?: string): Promise<{ server_id: string }> {
+export async function health(origin: string, expectedId?: string, ms?: number): Promise<{ server_id: string }> {
   let h: { service?: string; server_id?: string } | null = null;
   try {
-    const r = await fetch(`${origin}/api/health`, { cache: "no-store", redirect: "error" });
+    const r = await fetch(`${origin}/api/health`, { cache: "no-store", redirect: "error", ...(ms ? { signal: AbortSignal.timeout(ms) } : {}) });
     h = await r.json().catch(() => null);
   } catch {
     throw new FindError("ต่อเครื่องหัวหน้าไม่ได้ (เครื่องหัวหน้าปิดอยู่ ทางเข้าปิดอยู่ หรือที่อยู่ผิด)", "UNREACHABLE");
@@ -118,8 +125,19 @@ export async function health(origin: string, expectedId?: string): Promise<{ ser
   return { server_id: h.server_id };
 }
 
-/** the owner's machine now, from the signed Sheet, checked end to end */
+/** the owner's machine now: the fixed address when it answers as that machine, else the signed Sheet */
 export async function findBoss(expectedId?: string): Promise<Found> {
+  const p = await atPrimary(expectedId);
+  return p ?? fromSheet(expectedId);
+}
+/** the fixed address, when it answers as the owner's ANVIL (null when it does not) */
+export async function atPrimary(expectedId?: string): Promise<Found | null> {
+  if (!PRIMARY) return null;
+  try { return { origin: PRIMARY, server_id: (await health(PRIMARY, expectedId, PRIMARY_MS)).server_id }; }
+  catch { return null; }
+}
+/** the owner's machine now, from the signed Sheet, checked end to end */
+async function fromSheet(expectedId?: string): Promise<Found> {
   let text: string;
   try {
     const r = await fetch(`${CSV_URL}&_anvil=${crypto.randomUUID().replace(/-/g, "")}`, { cache: "no-store" });

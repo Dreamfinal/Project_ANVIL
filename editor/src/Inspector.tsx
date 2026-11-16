@@ -805,6 +805,44 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
   );
 }
 
+/** "🔎 ตัวตรวจหลังงาน" (phase 7 item 85, Codex 16 Nov 2026: 5.4 rewrote a draft and dropped a fact that had passed):
+ *  code the flow's designer writes checks what the agent wrote before it goes on; not passed = done again, told why */
+function CheckField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const put = async (f: File | undefined) => {
+    if (!f) return;
+    if (!f.name.toLowerCase().endsWith(".py")) { setErr("ตัวตรวจหลังงานต้องเป็นไฟล์ .py"); return; }
+    setErr("");
+    setBusy("กำลังอัปโหลด…");
+    try {
+      setEx({ check: await api.upload(f) });
+    } catch (e) {
+      setErr(`อัปโหลดไม่สำเร็จ: ${(e as Error).message} (Server ต้องเปิดอยู่)`);
+    } finally { setBusy(""); }
+  };
+  return (
+    <div className="field">
+      <label title={"โค้ด Python ที่ผู้ออกแบบผังเขียน ANVIL รันหลัง AI จบงาน ก่อนส่งต่อ (ไม่ใช้ AI)\n"
+        + "ไม่ผ่าน = งานนี้ทำใหม่ และ AI ได้รู้เหตุผล · ใช้กับกล่อง Agent ปกติ (กล่องตอบเป็นแบบฟอร์มใช้กติกาของกล่องแทน)"}>
+        🔎 ตัวตรวจหลังงาน</label>
+      <div className="script-row">
+        {ex.check
+          ? <><span className="script-name" title={ex.check.sha256}>{ex.check.name}</span>
+            <span className="muted small">{sizeText(ex.check.size)}</span>
+            <button className="icon-btn" title="เอาตัวตรวจออก" onClick={() => setEx({ check: undefined })}>✕</button></>
+          : <span className="muted small">ไม่มี (ส่งต่อทันทีที่ AI จบงาน)</span>}
+        <label className="link-btn">{ex.check ? "เปลี่ยน" : "+ อัปโหลด"} .py
+          <input type="file" accept=".py" hidden onChange={(e) => { put(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>
+      {busy && <div className="muted small">{busy}</div>}
+      {err && <div className="form-error">{err}</div>}
+      <div className="muted small">ANVIL รัน <code>python ไฟล์นี้ after โฟลเดอร์งาน</code> · ไฟล์เขียน <code>_check_result.json</code>
+        {" "}เป็น {"{}"} = ผ่าน หรือ {"{\"error\": \"เหตุผล\", \"retry\": true}"} = ไม่ผ่าน ทำใหม่ · AI เห็นไฟล์นี้ (อ่านอย่างเดียว)</div>
+    </div>
+  );
+}
+
 /** "แนบเนื้อแฟ้มที่ได้รับ" (phase 7 item 80): the input files' text goes into the prompt, so the agent need not open them */
 function AttachField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
   const def = ex.answer === "form" ? 600 : 200;
@@ -1116,6 +1154,7 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
       {agent && <AttachField ex={ex} setEx={setEx} />}
 
       {agent && <FormField ex={ex} setEx={setEx} />}
+      {agent && ex.answer !== "form" && <CheckField ex={ex} setEx={setEx} />}
     </>
   );
 }
