@@ -357,11 +357,12 @@ def delete(db: Database, name: str, ids: list[str] | None = None, node: str | No
 # --------------------------------------------------------------------------- taking what waits into a run
 
 @q.sending()
-def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], first: str | None,
+def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], first: str | set[str] | None,
          source: str | None = None, limit: int | None = None) -> int:
     """Inside a run's start transaction: what waits goes into this run (phase 7 10E/10F "ทำต่อของที่คาอยู่").
     first = a box: what waits for that box (pieces the boxes before it finished, through the gates in between;
     the run's stopped work at that box; pieces other factories sent to an inbox in front of it).
+    A set of boxes = what waits for any of them ("รันเฉพาะกรุ๊ป", phase 7 item 101).
     None = everything waiting anywhere in this factory. Whoever starts the run has its machine work on them
     ("ใครกด ก็รันที่เครื่องคนนั้น"), so pieces any team member sent are taken too. Returns how many.
     source = a 📥 กล่องเก็บของ: "ปล่อยออก", only what is kept there goes along its pipe (phase 7 item 49); what is
@@ -376,8 +377,11 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         targets = None
         held_q: dict[str, Any] = {"_id": None}  # no stopped work, no inboxes: only the store
     elif first is not None:
-        targets = {first} | _gates_before(compiled, first)
-        held_q = {"box": first, "status": "HELD"}
+        firsts = {first} if isinstance(first, str) else set(first)
+        targets = set(firsts)
+        for b in firsts:
+            targets |= _gates_before(compiled, b)
+        held_q = {"box": {"$in": sorted(firsts)}, "status": "HELD"}
     else:
         targets = None
         held_q = {"status": "HELD"}
@@ -404,7 +408,7 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         kept = at in stores and not p.get("sent_in")  # sent out of a store along its pipe: it waits for that box
         if (source is None) == kept:  # a store's pieces: only its own "ปล่อยออก"; it: only those
             continue
-        if p.get("sent_in") and first is not None and p["sent_in"] != first:
+        if p.get("sent_in") and first is not None and p["sent_in"] not in firsts:
             continue  # for that box alone, even through an OR in front of several
         went = False
         for d, port in _where(p, routes)[2]:

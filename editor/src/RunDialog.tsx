@@ -4,7 +4,7 @@ import { api, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, 
 import { colorOf } from "./machines";
 import type { AnvilNode } from "./types";
 
-import { toSettings, type PortInput } from "./runSettings";
+import { groupEntries, toSettings, type PortInput } from "./runSettings";
 export { toSettings, type PortInput };
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
   entries: string[];
   entryPorts?: string[];
   nodes: AnvilNode[];
+  /** the pipes (for "รันเฉพาะกรุ๊ป": which boxes of the group new pieces go into) */
+  edges: { source: string; target: string }[];
   workers: WorkersState | null;
   colors: Record<string, string>;
   busy: boolean;
@@ -98,10 +100,13 @@ const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/,
 
 /** phase 7 10F (owner's choice from docs/demo/phase7-run-scope.html, 10 Nov 2026): "รันกล่องเดียว รันหลายกล่อง
  *  รันโรงงานเดียว รันหลายโรงงาน รันทุกโรงงานพร้อมกัน" */
-type Scope = "box" | "range" | "fac" | "multi" | "all";
+type Scope = "box" | "range" | "group" | "fac" | "multi" | "all";
 const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
   { k: "box", ic: "▣", t: "กล่องเดียว", hint: "กดชื่อกล่องในแถบข้างล่าง · กล่องนั้นทำงานกล่องเดียว ผลคาไว้ที่กล่องนั้น (เหมือนปุ่ม ▶ ทำต่อ บนกล่อง)" },
   { k: "range", ic: "▭▭", t: "หลายกล่อง", hint: "กดกล่องแรก แล้วกดกล่องสุดท้าย · ทำตั้งแต่กล่องแรกถึงกล่องสุดท้าย ผลคาไว้ที่กล่องสุดท้าย" },
+  // phase 7 item 101 (owner 17 Nov 2026: "จริงๆมันคือโหมดรันหลายกล่องนั่นแหละ แต่แทนที่ user จะกดเลือกกล่องไหนถึงกล่องไหน
+  // ก็เป็นเลือกกรุ๊ปแทนไง")
+  { k: "group", ic: "▢", t: "กรุ๊ปเดียว", hint: "กดชื่อกรุ๊ป (หรือกล่องไหนก็ได้ในกรุ๊ป) ในแถบข้างล่าง · ทุกกล่องในกรุ๊ปทำงาน ของที่ไหลออกนอกกรุ๊ปคาไว้รอกล่องถัดไป" },
   { k: "fac", ic: "🏭", t: "โรงงานเดียว", hint: "ทั้งผังที่เปิดอยู่" },
   { k: "multi", ic: "🏭🏭", t: "หลายโรงงาน", hint: "ติ๊กโรงงานที่จะรัน · ของไหลข้ามท่อแล้วทำต่อที่โรงงานถัดไปในรอบเดียวกัน" },
   { k: "all", ic: "🌐", t: "ทุกโรงงาน", hint: "ทุกโรงงานพร้อมกัน · ใส่ของใหม่ที่โรงงานนี้ และ/หรือ ทำต่อของที่คาอยู่ในทุกโรงงาน" },
@@ -109,16 +114,19 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 /** what waits in a factory: pieces any box there would take (a piece going to two boxes counts twice) */
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready, 0);
 
-export default function RunDialog({ flowName, entries, entryPorts, nodes, workers, colors, busy, failed, presets, stock, onSavePreset, onDeletePreset,
+export default function RunDialog({ flowName, entries, entryPorts, nodes, edges, workers, colors, busy, failed, presets, stock, onSavePreset, onDeletePreset,
   onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const rows = useMemo(() => rowsOf(order, nodes), [order, nodes]);
   const idx = useMemo(() => new Map(order.map((n, i) => [n.id, i])), [order]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
-  const [picked0] = useState(() => (startBox ? null : pickedRange(order, nodes, pick)));
+  // one group selected on the board when ▶ รัน was pressed: open set to that group (phase 7 item 101)
+  const [pickedGroup] = useState(() => (!startBox && pick?.length === 1 && rows.some((r) => r.label != null && r.key === pick[0]) ? pick[0] : null));
+  const [picked0] = useState(() => (startBox || pickedGroup ? null : pickedRange(order, nodes, pick)));
   const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox } : picked0 ? { ...DEFAULT_RUN, ...picked0 } : DEFAULT_RUN));
   const [presetId, setPresetId] = useState("");
-  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : picked0 ? (picked0.from === picked0.to ? "box" : "range") : "fac");
+  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : pickedGroup ? "group" : picked0 ? (picked0.from === picked0.to ? "box" : "range") : "fac");
+  const [gid, setGid] = useState<string | null>(pickedGroup);
   const [naming, setNaming] = useState<string | null>(null);
   // a team member's machine only takes runs that member starts (phase 7 item 2): not offered here
   const machines = (workers?.workers ?? []).filter((w) => w.approved && !w.member);
@@ -165,25 +173,33 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   }, [chosen.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const single = scope === "box" || scope === "range";
+  // "รันเฉพาะกรุ๊ป" (phase 7 item 101): like หลายกล่อง, the group picked instead of a first and a last box
+  const grp = scope === "group";
+  const groupRows = rows.filter((r) => r.label != null);
+  const gRow = grp ? groupRows.find((r) => r.key === gid) ?? null : null;
+  const gIds = useMemo(() => gRow?.boxes.map((n) => n.id) ?? [], [gRow]);
+  const gEntries = useMemo(() => groupEntries(gIds, nodes, edges), [gIds, nodes, edges]);
+  const boxy = single || grp; // what waits in front of the boxes picked, new pieces into the first of them
   const from = single ? (s.from ?? order.find((n) => (stock[n.id]?.ready ?? 0) > 0)?.id ?? entries[0] ?? order[0]?.id) : undefined;
   const to = scope === "box" ? from : scope === "range" ? (s.to ?? order[order.length - 1]?.id) : undefined;
   // the box picked is brought into view in the strip (a long flow scrolls sideways)
   useEffect(() => {
     document.querySelector(".rd-rows button.end")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [from, to, scope]);
+  }, [from, to, scope, gid]);
   const fi = from ? order.findIndex((n) => n.id === from) : 0;
   const ti = to ? order.findIndex((n) => n.id === to) : order.length - 1;
-  const firstReady = from ? stock[from]?.ready ?? 0 : 0;
+  const firstReady = grp ? gIds.reduce((a, b) => a + (stock[b]?.ready ?? 0), 0) : from ? stock[from]?.ready ?? 0 : 0;
+  const firstName = grp ? `กรุ๊ป ${gRow?.label ?? ""}` : from ? label(from) : "กล่องนี้";
   const srcNow = src ?? (firstReady > 0 ? "stock" : "new");
-  const wantNew = single ? srcNow !== "stock" : useNew;
-  const wantStock = single ? srcNow !== "new" : useStock;
+  const wantNew = boxy ? srcNow !== "stock" : useNew;
+  const wantStock = boxy ? srcNow !== "new" : useStock;
   const stockAll = chosen.reduce((a, n) => a + waiting(n === flowName ? stock : others[n]), 0);
 
-  const startBoxes = single && from ? [from] : entries;
+  const startBoxes = single && from ? [from] : grp ? gEntries : entries;
   const ports = wantNew ? startBoxes.flatMap((bid) => {
     const n = nodes.find((m) => m.id === bid);
     // a start box that also gets pieces sent back on another port: only its ports with no pipe take new pieces
-    const open = (pid: string) => single || !entryPorts || entryPorts.includes(`${bid}:${pid}`);
+    const open = (pid: string) => boxy || !entryPorts || entryPorts.includes(`${bid}:${pid}`);
     if (!n || n.type !== "box") return [];
     // a first box with no input at all (owner 10 Nov 2026: "กล่องแรก สถานีแรก มันเป็นจุดเริ่มต้น มันไม่ต้องมี input ก็ได้นิ"):
     // nothing to put in, it just starts (port "" = start it)
@@ -202,7 +218,12 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     set(key, cur, countSet[key] ? patch : { ...patch, count: has ? 0 : i === 0 ? s.perSet : 0 });
   };
   const change = (patch: Partial<SavedRun>) => { setError(null); setPresetId(""); setS((x) => ({ ...x, ...patch })); };
-  const setScope = (k: Scope) => { setError(null); setPresetId(""); setScopeState(k); setVals({}); };
+  const setScope = (k: Scope) => {
+    setError(null); setPresetId(""); setScopeState(k); setVals({});
+    // the group of the box picked so far, or the first group
+    if (k === "group" && !groupRows.some((r) => r.key === gid)) setGid((groupRows.find((r) => r.boxes.some((n) => n.id === from)) ?? groupRows[0])?.key ?? null);
+  };
+  const pickGroup = (key: string) => { setError(null); setPresetId(""); setVals({}); setGid(key); };
   const pickBox = (id: string) => {
     setError(null); setVals({});
     if (scope === "range" && from && to && from === to && id !== from) {
@@ -221,7 +242,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const everyMachine = (workers?.workers ?? []).filter((w) => w.approved)
     .sort((a, b) => Number(b.online) - Number(a.online) || Number(!!a.member) - Number(!!b.member));
   const isHere = (w: { local: boolean; name: string }) => w.local || w.name === workers?.local.name;
-  const scopeBoxes = single && fi >= 0 && ti >= 0 ? order.slice(fi, ti + 1) : order;
+  const scopeBoxes = single && fi >= 0 && ti >= 0 ? order.slice(fi, ti + 1) : grp ? gRow?.boxes ?? [] : order;
   const [boxOn, setBoxOn] = useState<Record<string, string>>({});
   const boxWorkers = Object.fromEntries(scopeBoxes.filter((n) => boxOn[n.id]).map((n) => [n.id, [boxOn[n.id]]]));
   const boxesPicked = Object.keys(boxWorkers).length;
@@ -232,10 +253,11 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
   const problems: string[] = [];
   if (wantNew && ports.length === 0 && !wantStock) problems.push(single ? "กล่องนี้ไม่มีพอร์ตรับ" : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า) · ติ๊ก \"ทำต่อของที่คาอยู่\" แทน");
   if (single && fi > ti) problems.push("กล่องสุดท้ายต้องอยู่หลังกล่องแรก");
+  if (grp && !gRow) problems.push(groupRows.length ? "กดชื่อกรุ๊ปที่จะรัน" : "ผังนี้ยังไม่มีกรุ๊ป");
   if (scope === "multi" && chosen.length < 2) problems.push("ติ๊กโรงงานอย่างน้อย 2 โรงงาน (โรงงานเดียวใช้ \"โรงงานเดียว\")");
-  const something = newOn || (wantStock && (single ? firstReady : stockAll) > 0);
-  if (!something) problems.push(single
-    ? (srcNow === "stock" ? `ไม่มีของรออยู่ก่อน ${from ? label(from) : "กล่องนี้"} · เลือก "ใส่ของใหม่" หรือเลือกกล่องอื่น` : "ใส่ของอย่างน้อย 1 ชิ้นงาน")
+  const something = newOn || (wantStock && (boxy ? firstReady : stockAll) > 0);
+  if (!something) problems.push(boxy
+    ? (srcNow === "stock" ? `ไม่มีของรออยู่${grp ? "ที่" : "ก่อน "}${firstName} · เลือก "ใส่ของใหม่" หรือเลือก${grp ? "กรุ๊ป" : "กล่อง"}อื่น` : "ใส่ของอย่างน้อย 1 ชิ้นงาน")
     : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 ชิ้นงาน หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
   if (newOn && s.forever && !s.stOut && !s.stTok && !s.stTime) problems.push("วนไปเรื่อยๆ ต้องติ๊กเป้าหยุดอย่างน้อย 1 ข้อ ไม่อย่างนั้นจะไม่หยุดเลย");
   if (!team && machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
@@ -243,10 +265,11 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
 
   const stops = [s.stOut && `ได้ชิ้นงานครบ ${fmt(s.nOut)} ชิ้น`, s.stTok && `ใช้ token ครบ ${tok(s.nTok)}`, s.stTime && `ผ่านไป ${fmt(s.nTime)} นาที`].filter(Boolean) as string[];
   const what = scope === "box" ? `กล่อง ${from ? label(from) : ""}` : scope === "range" ? `${from ? label(from) : ""} → ${to ? label(to) : ""}`
+    : grp ? `${firstName} (${fmt(gIds.length)} กล่อง)`
     : chosen.length > 1 ? `${fmt(chosen.length)} โรงงาน (${chosen.join(" · ")})` : "ทั้งผัง";
   // only what waits (phase 7 item 75, owner 13 Nov 2026: "1 session รัน 5 รอบ" · "นายตัด ทำตามเวลา ทำตามโทเคนที่กำหนด"):
   // a piece is done once, like a set: "พร้อมกัน n" at a time, "× รอบ" pieces in all (or all of them), the stop targets too
-  const waitingN = single ? firstReady : stockAll;
+  const waitingN = boxy ? firstReady : stockAll;
   const onlyStock = !newOn && wantStock;
   const stockDo = onlyStock && !s.forever ? Math.min(waitingN, s.conc * s.rounds) : waitingN;
   const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ชิ้นงาน</>,
@@ -272,18 +295,20 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
     const p = presets.find((x) => x.id === id);
     if (!p) return;
     setS({ ...DEFAULT_RUN, ...p.settings });
-    setScopeState(p.settings.from && p.settings.to ? (p.settings.from === p.settings.to ? "box" : "range") : "fac");
+    if (p.settings.group) setGid(p.settings.group);
+    setScopeState(p.settings.group ? "group" : p.settings.from && p.settings.to ? (p.settings.from === p.settings.to ? "box" : "range") : "fac");
     setVals({});
   };
-  const saved = (): SavedRun => ({ ...s, perSet, ...(single && from && to ? { from, to } : { from: undefined, to: undefined }) });
+  const saved = (): SavedRun => ({ ...s, perSet, group: grp && gRow ? gRow.key : undefined,
+    ...(single && from && to ? { from, to } : { from: undefined, to: undefined }) });
   const submit = () => {
     if (problems.length) { setError(problems[0]); return; }
     const workersList = !team && off.size ? used.map((w) => w.worker_id) : undefined;
     // only what waits goes with the same settings too (phase 7 item 75): at once, how many, the stop targets
-    const base: RunSettings = toSettings(saved(), workersList);
+    const base: RunSettings = toSettings(saved(), workersList, grp && gRow ? { boxes: gIds, label: gRow.label ?? "" } : undefined);
     onStart(newOn ? current.filter((v) => packetsOf(v) > 0) : [], {
       ...base,
-      ...(wantStock ? { take: single ? "first" : "all" } : {}),
+      ...(wantStock ? { take: boxy ? "first" : "all" } : {}),
       ...(chosen.length > 1 ? { factories: chosen.filter((n) => n !== flowName) } : {}),
       ...(!team && boxesPicked ? { box_workers: boxWorkers } : {}),
       ...(aiBody(ai) ? { ai: aiBody(ai) } : {}),
@@ -342,15 +367,20 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
               ))}
             </div>
             <div className="hint">{SCOPES.find((x) => x.k === scope)!.hint}</div>
-            {single && <>
+            {boxy && <>
               <div className="rd-rows">{rows.map((row) => (
-                <div key={row.key} className="rd-row">
-                  {row.label && <div className="rd-glabel">▢ {row.label}</div>}
-                  <div className="rd-strip pick">{row.boxes.map((n) => {
+                <div key={row.key} className={`rd-row${grp && row.label == null ? " off" : ""}`}>
+                  {row.label != null && (grp
+                    ? <button className={`rd-glabel pick${row.key === gid ? " on" : ""}`} onClick={() => pickGroup(row.key)}>▢ {row.label}</button>
+                    : <div className="rd-glabel">▢ {row.label}</div>)}
+                  <div className="rd-strip pick">{row.boxes.map((n, k) => {
                     const i = idx.get(n.id) ?? -1;
                     const r = stock[n.id]?.ready ?? 0;
+                    const on = grp ? row.key === gid : i >= fi && i <= ti;
+                    const end = grp ? on && k === 0 : n.id === from || n.id === to;
                     return (
-                      <button key={n.id} className={`${i >= fi && i <= ti ? "in" : ""}${n.id === from || n.id === to ? " end" : ""}`} onClick={() => pickBox(n.id)}
+                      <button key={n.id} className={`${on ? "in" : ""}${end ? " end" : ""}`}
+                        onClick={() => (grp ? row.label != null && pickGroup(row.key) : pickBox(n.id))} disabled={grp && row.label == null}
                         title={r ? `มีของรอให้กล่องนี้ทำ ${r} ชิ้น` : undefined}>
                         {n.type === "box" ? n.data.label : n.id}{r > 0 && <span className="rd-ready">▶ {fmt(r)}</span>}
                       </button>
@@ -359,6 +389,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
                 </div>
               ))}</div>
               {scope === "range" && <div className="hint">ตั้งแต่ <b>{from ? label(from) : "-"}</b> ถึง <b>{to ? label(to) : "-"}</b> · กล่องนอกช่วงไม่รัน</div>}
+              {grp && gRow && <div className="hint">กรุ๊ป <b>{gRow.label}</b> · {fmt(gIds.length)} กล่อง · ของใหม่เข้า <b>{gEntries.map(label).join(", ") || "-"}</b> · กล่องนอกกรุ๊ปไม่รัน ของที่ไหลออกนอกกรุ๊ปคาไว้รอกล่องถัดไป</div>}
             </>}
             {scope === "fac" && sendsOf(flowName).length > 0 && (
               <div className="rd-choice">
@@ -386,10 +417,10 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
           </Sec>
 
           <Sec n={2} title="ของที่จะทำ">
-            {single ? <div className="rd-opts">
+            {boxy ? <div className="rd-opts">
               {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
-                firstReady ? `ของที่รอ ${from ? label(from) : "กล่องนี้"} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : "ไม่มีของรออยู่ที่กล่องนี้")}
-              {opt("new", "ใส่ของใหม่", `เข้า ${from ? label(from) : "กล่องนี้"} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
+                firstReady ? `ของที่รอ${grp ? "กล่องใน" : ""} ${firstName} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : `ไม่มีของรออยู่ที่${grp ? firstName : "กล่องนี้"}`)}
+              {opt("new", "ใส่ของใหม่", `เข้า ${grp ? gEntries.map(label).join(", ") || firstName : firstName} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
               {opt("both", "ทั้งสองอย่าง", "")}
             </div> : <div className="rd-opts">
               <label className={`rd-opt${useNew ? " on" : ""}${entries.length ? "" : " dim"}`}>

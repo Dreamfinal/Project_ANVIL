@@ -2660,6 +2660,38 @@ else:
             self.start(f, [{"box": "A", "port": "in", "data": {}}], range={"from": "B", "to": "C"})
         self.assertEqual(e.exception.code, "RANGE_INPUT")
 
+    def test_p2c_run_one_group(self):
+        """Phase 7 item 101 (owner 17 Nov 2026: "จริงๆมันคือโหมดรันหลายกล่องนั่นแหละ แต่แทนที่ user จะกดเลือกกล่องไหนถึงกล่องไหน
+        ก็เป็นเลือกกรุ๊ปแทนไง"): a group A, B, C that branches (A to B, A through an open valve to C). Every box of the group
+        works, B too (from A to C alone would leave B out); what C sends to D outside the group waits at D."""
+        t, name = "p2c", "รันกรุ๊ป-p2c"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("v", "valve", ["in"], ["out"], open=True),
+                  box("C", requires=[t]), box("D", requires=[t])],
+                 [edge("A", "out", "B", "in"), edge("A", "out", "v", "in"), edge("v", "out", "C", "in"), edge("C", "out", "D", "in")])
+        self.workers(1, [t])
+        grp = {"boxes": ["A", "B", "C"], "label": "กรุ๊ป 1"}
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}], series={"conc": 1, "rounds": 1}, range=grp)
+        st = self.wait(run)
+        self.assertEqual(st["jobs"], {"DONE": 3}, "A, B and C work, D is outside the group")
+        self.assertEqual((st["range"]["group"], st["range"]["boxes"], st["range"]["out_of_range"]), ("กรุ๊ป 1", 3, 1))
+        self.assertEqual(sorted(st["boxes"]), ["A", "B", "C"])
+        self.assertIn("v", self.db.runs.find_one({"_id": run})["range"]["allowed"], "the valve between A and C is in")
+        stock = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
+        self.assertEqual(stock["D"]["ready"], 1, "what left the group waits for D")
+        with self.assertRaises(ApiError) as e:
+            self.start_named(name, f, [{"box": "B", "port": "in", "data": {}}], range=grp)
+        self.assertEqual(e.exception.code, "RANGE_INPUT", "new pieces go into the group's first box")
+        vid = self.db.runs.find_one({"_id": run})["version_id"]
+        with self.assertRaises(ApiError) as e:  # nothing waits for A, B or C: only for D, outside
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": grp, "take": "first"})
+        self.assertEqual(e.exception.code, "NOTHING_WAITING")
+        self.assertIn("กรุ๊ป 1", str(e.exception))
+        # what waits inside the group is taken: a piece stopped in front of C
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"boxes": ["D"], "label": "ปลาย"},
+                                                  "take": "first"})
+        self.assertEqual(r["taken"], 1, "D's piece, taken by a group of D alone")
+        self.wait(r["run_id"])
+
     def test_p2b_a_store_the_range_pipes_into_keeps_what_comes(self):
         """Owner 14 Nov 2026: "มันมีข่าวเสียพยายามจะไหลลงกล่องเสีย แต่ว่ากล่องเสียไม่เห็นมีงานงอกขึ้นมาเลย": a run of A–B,
         A also pipes into a 📥 store (its way out shut, leading on to C): the piece goes into the store, not "out of range"."""

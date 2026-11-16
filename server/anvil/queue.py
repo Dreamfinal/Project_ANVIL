@@ -226,6 +226,44 @@ def box_range(compiled: dict[str, Any], first: str, last: str) -> list[str]:
     return sorted(allowed)
 
 
+def group_range(compiled: dict[str, Any], boxes: list[str]) -> tuple[list[str], list[str]]:
+    """"รันเฉพาะกรุ๊ป" (phase 7 item 101, owner 17 Nov 2026: "จริงๆมันคือโหมดรันหลายกล่องนั่นแหละ แต่แทนที่ user จะกดเลือก
+    กล่องไหนถึงกล่องไหน ก็เป็นเลือกกรุ๊ปแทนไง"): every box of the group, not only those on a path from one box to
+    another (a group that branches would lose a branch), the gates between them (through gates only, no box outside the
+    group in between) and the 📥 กล่องเก็บของ they pipe into, as box_range. Returns (allowed, entries): the entries are
+    the boxes of the group that no other box of the group sends to, where new pieces go in."""
+    fwd, back = _graph(compiled)
+    gates = compiled.get("gates") or {}
+    inside = set(boxes)
+
+    def through_gates(start: str, nxt: dict[str, set[str]]) -> tuple[set[str], set[str]]:
+        """(gates passed, boxes met) from a box, going through gates only"""
+        seen: set[str] = set()
+        met: set[str] = set()
+        todo = [start]
+        while todo:
+            for b in nxt.get(todo.pop(), ()):
+                if b in gates and b not in seen:
+                    seen.add(b)
+                    todo.append(b)
+                elif b in compiled["boxes"]:
+                    met.add(b)
+        return seen, met
+
+    after: set[str] = set()
+    for b in inside:
+        after |= through_gates(b, fwd)[0]
+    allowed = set(inside)
+    entries = []
+    for b in sorted(inside):
+        before, senders = through_gates(b, back)
+        allowed |= before & after  # a gate between two boxes of the group
+        if not senders & inside:
+            entries.append(b)
+    allowed |= {g for a in allowed for g in fwd.get(a, ()) if (gates.get(g) or {}).get("type") == "store"}
+    return sorted(allowed), entries
+
+
 def _clean_series(series: Any) -> dict[str, Any] | None:
     """The run settings of phase 5 E: sets at the same time, rounds (or None = until a target), stop targets."""
     if not isinstance(series, dict):
@@ -327,7 +365,22 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         _check_items(db, items)
     ser = _clean_series(series)
     rng = None
-    if isinstance(range_, dict) and (range_.get("from") or range_.get("to")):
+    if isinstance(range_, dict) and isinstance(range_.get("boxes"), list) and range_["boxes"]:
+        # "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group, by name
+        boxes = sorted({_resolve_box(compiled, str(b)) for b in range_["boxes"][:2000]})
+        allowed_l, entries = group_range(compiled, boxes)
+        allowed = set(allowed_l)
+        if take == "first":  # what waits in front of any box of the group comes through the gates before it
+            from .stock import _gates_before
+            for b in boxes:
+                allowed |= _gates_before(compiled, b)
+        label = str(range_.get("label") or "")[:200]
+        rng = {"boxes": boxes, "entries": entries, "label": label, "from": (entries or boxes)[0], "to": None,
+               "allowed": sorted(allowed)}
+        if any(bid not in entries for bid, *_ in prepared):
+            raise QueueError(422, "RANGE_INPUT", "ของที่ใส่ต้องเข้ากล่องแรกของกรุ๊ป ("
+                             + ", ".join(compiled["boxes"][b]["label"] for b in entries) + ")")
+    elif isinstance(range_, dict) and (range_.get("from") or range_.get("to")):
         first = _resolve_box(compiled, str(range_.get("from") or ""))
         last = _resolve_box(compiled, str(range_.get("to") or ""))
         allowed = set(box_range(compiled, first, last))
@@ -399,7 +452,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
                 db.runs.update_one({"_id": run_id}, {"$set": {"from_inbox": taken[0]}}, session=s)
         if take or release is not None:
             from .stock import take as take_stock
-            stocked[0] = take_stock(db, s, run, compiled, rng["from"] if take == "first" and rng else None, source=release,
+            first = (set(rng["boxes"]) if rng.get("boxes") else rng["from"]) if take == "first" and rng else None
+            stocked[0] = take_stock(db, s, run, compiled, first, source=release,
                                     limit=ser["total"] if ser and ser.get("waiting") else None)
             if stocked[0]:
                 db.runs.update_one({"_id": run_id}, {"$set": {"taken": stocked[0], **({"released": release} if release else {}),
@@ -408,7 +462,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             elif release is not None:
                 raise QueueError(422, "NOTHING_KEPT", f"ไม่มีของใน {compiled['gates'][release]['label']} ให้ปล่อยออก")
             elif not prepared and not taken[0] and not group:
-                what = f"กล่อง {compiled['boxes'][rng['from']]['label']}" if take == "first" and rng else "โรงงานนี้"
+                what = ("กรุ๊ป " + (rng["label"] or "นี้") if rng.get("boxes") else f"กล่อง {compiled['boxes'][rng['from']]['label']}")                     if take == "first" and rng else "โรงงานนี้"
                 raise QueueError(422, "NOTHING_WAITING", f"ไม่มีของรอให้{what}ทำ")
         if ser and ser.get("waiting"):
             return run_id
@@ -1473,7 +1527,9 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         "live": live_view(db, run_id),
         **({"series": _series_view(run, sinks)} if run.get("series") else {}),
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),
-        **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range}} if run.get("range") else {}),
+        **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range,
+                      **({"group": run["range"]["label"], "boxes": len(run["range"]["boxes"])} if run["range"].get("boxes") else {})}}
+           if run.get("range") else {}),
         **({"workers": run["workers"]} if run.get("workers") else {}),
         **({"group": group} if run.get("group") else {}),
         **({"taken": run["taken"]} if run.get("taken") else {}),

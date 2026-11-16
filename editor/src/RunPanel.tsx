@@ -167,8 +167,11 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
           {t.tokens != null && <Target name="token" v={ser.tokens} max={t.tokens} text={`${kTok(ser.tokens)}/${kTok(t.tokens)}`} />}
           {t.minutes != null && <Target name="เวลา" v={ser.minutes} max={t.minutes} text={`${mm}:${String(ss).padStart(2, "0")}/${t.minutes}:00 นาที`} />}
           {Object.keys(t).length > 0 && <span className="muted">ถึงแล้ว{ser.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</span>}
-          {run.range && <span className="muted">· รันเฉพาะ {boxLabel(run.range.from)} → {boxLabel(run.range.to)}
-            {run.range.out_of_range > 0 && ` (ไม่ทำ ${run.range.out_of_range} ซองที่ไหลออกนอกช่วง)`}</span>}
+          {run.range && (run.range.group != null
+            ? <span className="muted">· รันเฉพาะกรุ๊ป {run.range.group} ({run.range.boxes} กล่อง)
+              {run.range.out_of_range > 0 && ` · ${run.range.out_of_range} ซองไหลออกนอกกรุ๊ป คาไว้รอกล่องถัดไป`}</span>
+            : <span className="muted">· รันเฉพาะ {boxLabel(run.range.from)} → {boxLabel(run.range.to ?? "")}
+              {run.range.out_of_range > 0 && ` (ไม่ทำ ${run.range.out_of_range} ซองที่ไหลออกนอกช่วง)`}</span>)}
           {run.workers && <span className="muted">· ใช้ {run.workers.length} เครื่องที่เลือก</span>}
         </div>
       )}

@@ -15,7 +15,7 @@ import GateNode from "./GateNode";
 import GroupNode, { GROUP_DRAG } from "./GroupNode";
 import Inspector from "./Inspector";
 import Palette from "./Palette";
-import { toSettings, type PortInput } from "./runSettings";
+import { groupBoxes, groupEntries, toSettings, type PortInput } from "./runSettings";
 import { later, warm } from "./later";
 import Toast, { sayToast } from "./Toast";
 import RunLegend from "./RunLegend";
@@ -794,18 +794,22 @@ function Editor() {
   // ▾ next to ▶ รัน: run right away with a saved setting, its test packets into the first box
   const quickRun = (p: RunPreset) => {
     if (!canRun()) return;
-    const first = p.settings.from && p.settings.to ? [p.settings.from] : result?.entries ?? [];
+    // "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group's boxes as they are now
+    const gNode = p.settings.group ? nodes.find((n) => n.id === p.settings.group && n.type === "group") : undefined;
+    if (p.settings.group && !gNode) { say(`"${p.name}" รันกรุ๊ปที่ไม่มีในผังแล้ว · เปิดหน้าต่างรันแล้วเลือกกรุ๊ปใหม่`); return; }
+    const gBoxes = gNode ? groupBoxes(nodes, gNode.id) : [];
+    const first = gNode ? groupEntries(gBoxes, nodes, edges) : p.settings.from && p.settings.to ? [p.settings.from] : result?.entries ?? [];
     const ports: PortInput[] = first.flatMap((bid) => {
       const n = nodes.find((m) => m.id === bid);
       // the first port that takes new pieces (a start box may also get pieces sent back on another port)
       // a first box with no input at all just starts (port "")
       const port = n && n.type === "box" ? (n.data.inputs.length === 0 ? { id: "" }
-        : n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || result.entry_ports.includes(`${bid}:${q.id}`))) : undefined;
+        : n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || gNode || result.entry_ports.includes(`${bid}:${q.id}`))) : undefined;
       return n && n.type === "box" && port ? [{ box: bid, port: port.id, lines: "", files: [], count: port.id === "" ? 1 : p.settings.perSet || 1 }] : [];
     }).slice(0, 1);
     if (!ports.length) { say("ผังนี้ไม่มีกล่องเริ่มต้น"); return; }
     say(`รันด้วย "${p.name}"`);
-    startRun(ports, toSettings(p.settings));
+    startRun(ports, toSettings(p.settings, undefined, gNode && gNode.type === "group" ? { boxes: gBoxes, label: gNode.data.label } : undefined));
   };
 
   const cancelRun = async (id: string | null = runId) => {
@@ -1100,7 +1104,8 @@ function Editor() {
   const myRuns = [...(ownRun && stoppable(run!) ? [run!] : []),
     ...alsoList.filter((r) => stoppable(r) && (TEAM ? !!teamCanRun && r.mine !== false : true))]
     .sort((a, b) => a.created_at.localeCompare(b.created_at)); // รอบ 1 = the one started first
-  const runWhat = (r: RunStatus) => (r.range ? (r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}` : `${label(r.range.from)} → ${label(r.range.to)}`) : "ทั้งผัง");
+  const runWhat = (r: RunStatus) => (r.range ? (r.range.group != null ? `กรุ๊ป ${r.range.group}` : r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}`
+    : `${label(r.range.from)} → ${label(r.range.to ?? "")}`) : "ทั้งผัง");
   const runProgress = (r: RunStatus) => (r.state === "stopped" ? `หยุดไว้ ${r.jobs.HELD ?? 0} งาน` : r.state === "stopping" ? "กำลังหยุด"
     : `ทำอยู่ ${r.jobs.CLAIMED ?? 0} · รอ ${r.jobs.READY ?? 0} · เสร็จ ${r.jobs.DONE ?? 0}`);
   /** "▶" on a box opens the run dialog set to that box alone, working on what waits for it, so the AI is picked like any
@@ -2103,7 +2108,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
+          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} edges={edges} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />

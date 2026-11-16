@@ -69,7 +69,8 @@ export type ViewLink = { on: false } | { on: true; key: string; created_at: stri
 export type RunSettings = {
   /** missing: one plain run (only what waits in the inboxes, phase 7 10C) */
   series?: { conc: number; rounds: number; forever: boolean; targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now" };
-  range?: { from: string; to: string };
+  /** from–to boxes, or "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group */
+  range?: { from: string; to: string } | { boxes: string[]; label: string };
   workers?: string[];
   /** "เอาของที่รออยู่": take what other factories sent while this one was not running */
   inbox?: boolean;
@@ -89,7 +90,9 @@ export type FactoryLink = { from: string; gate: string; label: string; to: strin
 export type RunPreset = { id: string; name: string; settings: SavedRun };
 export type SavedRun = { perSet: number; conc: number; rounds: number; forever: boolean;
   stOut: boolean; nOut: number; stTok: boolean; nTok: number; stTime: boolean; nTime: number; how: "finish" | "now";
-  from?: string; to?: string };
+  from?: string; to?: string;
+  /** "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group node picked; its boxes are worked out when it runs */
+  group?: string };
 /** average / lowest / highest over n values (sum: tokens only) */
 export type Stat = { avg: number; min: number; max: number; n: number; sum?: number };
 /** golden triangle of one box: time and tokens of finished jobs, scores QC gave to its pieces (score),
@@ -117,7 +120,7 @@ export type ReadTestView = {
 export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled" | "stopping" | "stopped";
   live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" };
-  range?: { from: string; to: string; out_of_range: number }; workers?: string[];
+  range?: { from: string; to: string | null; out_of_range: number; group?: string; boxes?: number }; workers?: string[];
   /** phase 7 10F: the other factories' runs started with this one · pieces taken from what waited */
   group?: { flow: string; run_id: string; state: "running" | "stopped" | "cancelled" | "finished" }[]; taken?: number;
   /** phase 7 item 5: started by a team member (runs only on their machine, their Codex quota) */
