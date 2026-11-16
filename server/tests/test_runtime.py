@@ -150,6 +150,31 @@ class RuntimeTests(unittest.TestCase):
         self.fail(f"run did not finish: {st}")
 
     # -- tests
+    def test_pulse_one_question_for_the_board(self):
+        """Phase 7 item 98: what the owner's board asked on six clocks comes in one question, the same answers as the
+        six; asked again with the fingerprint of an answer and nothing changed, only "same" comes back."""
+        name = "pulse-test"
+        parts = "workers,valves,inbox,server_run"
+        p = self.admin.json("GET", f"/api/flows/{name}/pulse?parts={parts}")
+        self.assertEqual(set(p) - {"v"}, {"workers", "pending_members", "valves", "schedule", "inbox", "server_run"})
+        self.assertEqual(p["valves"], self.admin.json("GET", f"/api/valves?flow={name}"))
+        self.assertEqual(p["schedule"], self.admin.json("GET", f"/api/flows/{name}/schedule"))
+        self.assertEqual(p["inbox"], self.admin.json("GET", f"/api/flows/{name}/inbox"))
+        self.assertEqual(p["server_run"], self.admin.json("GET", f"/api/flows/{name}/server-run"))
+        self.assertEqual(sorted(w["worker_id"] for w in p["workers"]["workers"]),
+                         sorted(w["worker_id"] for w in self.admin.json("GET", "/api/workers")["workers"]))
+        # only what is asked for
+        only = self.admin.json("GET", f"/api/flows/{name}/pulse?parts=valves")
+        self.assertEqual(set(only) - {"v"}, {"valves", "schedule"})
+        # nothing changed: "same"; a valve turned: the new answer
+        again = self.admin.json("GET", f"/api/flows/{name}/pulse?parts=valves&v={only['v']}")
+        self.assertEqual(again, {"v": only["v"], "same": True})
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "valve1", "open": False})
+        moved = self.admin.json("GET", f"/api/flows/{name}/pulse?parts=valves&v={only['v']}")
+        self.assertNotIn("same", moved)
+        self.assertEqual(moved["valves"], {"valve1": False})
+        self.assertNotEqual(moved["v"], only["v"])
+
     def test_1_hundred_packets_through_group_of_twenty(self):
         tag = "t1"
         nodes = [box("A", requires=[tag]), group("G"), box("C", requires=[tag])]

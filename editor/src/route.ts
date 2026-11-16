@@ -34,8 +34,11 @@ export function snapshot(s: ReactFlowState): Layout {
       return out;
     };
     const group = n.type === "group";
+    // the box's own outputs, top to bottom (which half a pipe leaves from, phase 7 item 92)
+    const outs = group ? [] : (hb?.source ?? []).filter((h) => !h.id?.endsWith(":inner")).map((h) => ({ id: h.id ?? "", y: at.y + h.y + h.height / 2 }))
+      .sort((a, b) => a.y - b.y).map((h) => h.id);
     nodes.push({ id: n.id, type: n.type, hidden: !!n.hidden, parentId: n.parentId ?? null, x: at.x, y: at.y,
-      w: n.measured.width ?? 0, h: n.measured.height ?? 0, innerIn: group ? inner(hb?.source) : [], innerOut: group ? inner(hb?.target) : [] });
+      w: n.measured.width ?? 0, h: n.measured.height ?? 0, innerIn: group ? inner(hb?.source) : [], innerOut: group ? inner(hb?.target) : [], outs });
   }
   // where the pipe lives: inside the group whose inner port it uses, else beside its box
   const home = (n: InternalNode, h: string | null | undefined) => (h?.endsWith(":inner") ? n.id : n.parentId ?? null);
@@ -65,7 +68,7 @@ export const computeRoutes = (s: ReactFlowState) => layRoutes(snapshot(s));
 // What was laid is kept in this browser, by where everything is: opened again as it was, no laying at all.
 
 /** bump when the way pipes are laid changes: routes kept in this browser from before are then not used */
-const LAYING = 1;
+const LAYING = 2; // 2: the upper outputs go up, the lower ones down (phase 7 item 92)
 const KEPT = "anvil.routes.v1";
 const KEEP = 6;                // the last 6 layouts
 const KEEP_CHARS = 1_500_000;  // and no more than this much of the browser's storage
@@ -159,17 +162,32 @@ function meanwhile(prev: Map<string, Route | null> | undefined, L: Layout) {
 // it is let go, the others stay where they were
 // The plan is redone only when where things are changes (not when a box is selected or its data edited):
 // the key is every node's place, size and ports, and every pipe's ends.
+// Each node's and pipe's part of the key is kept with it (phase 7 item 98): React Flow keeps the same object for
+// what did not change, so after a click on one box only that box's part is written again, not every part.
+const nodePart = new WeakMap<object, string>();
+const edgePart = new WeakMap<object, string>();
 function layoutKey(s: ReactFlowState) {
   let k = "";
   for (const n of s.nodeLookup.values()) {
-    const p = n.internals.positionAbsolute, hb = n.internals.handleBounds;
-    k += `${n.id}:${n.hidden ? 1 : 0}:${Math.round(p.x)},${Math.round(p.y)},${Math.round(n.measured.width ?? 0)},${Math.round(n.measured.height ?? 0)}`;
-    for (const h of [...(hb?.source ?? []), ...(hb?.target ?? [])]) k += `|${h.id}@${Math.round(h.x)},${Math.round(h.y)}`;
-    k += ";";
+    let part = nodePart.get(n);
+    if (part === undefined) {
+      const p = n.internals.positionAbsolute, hb = n.internals.handleBounds;
+      part = `${n.id}:${n.hidden ? 1 : 0}:${Math.round(p.x)},${Math.round(p.y)},${Math.round(n.measured.width ?? 0)},${Math.round(n.measured.height ?? 0)}`;
+      for (const h of [...(hb?.source ?? []), ...(hb?.target ?? [])]) part += `|${h.id}@${Math.round(h.x)},${Math.round(h.y)}`;
+      part += ";";
+      // an internal node is changed in place when it is measured: kept only once it has its ports
+      if (hb) nodePart.set(n, part);
+    }
+    k += part;
   }
   for (const e of s.edges) {
-    const lane = (e.data as { lane?: number[] } | undefined)?.lane;
-    k += `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""};`;
+    let part = edgePart.get(e);
+    if (part === undefined) {
+      const lane = (e.data as { lane?: number[] } | undefined)?.lane;
+      part = `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""};`;
+      edgePart.set(e, part);
+    }
+    k += part;
   }
   return k;
 }

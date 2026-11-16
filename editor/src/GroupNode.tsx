@@ -1,8 +1,8 @@
-import { Handle, NodeResizer, Position, useStore, type NodeProps } from "@xyflow/react";
-import { memo, useContext } from "react";
+import { Handle, NodeResizer, Position, useReactFlow, useStore, type NodeProps } from "@xyflow/react";
+import { memo, type PointerEvent as ReactPointerEvent } from "react";
 import { GROUP_HEAD, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW, groupPortsHeight } from "./model";
 import type { GroupNode as GroupNodeType } from "./types";
-import { EditorContext } from "./context";
+import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import LiveBadge from "./LiveBadge";
 import { CrewBadge } from "./CrewView";
@@ -18,27 +18,71 @@ function GroupTitle({ label }: { label: string }) {
   );
 }
 
+/** what moves an open group: its head, and its name over the frame when zoomed far out (phase 7 item 95) */
+export const GROUP_DRAG = "group-drag";
+
 /** zoomed far out the head is too small to read: the name then also stands over the frame, as big on the
  *  screen as a heading ("อ่านกวาดละรู้เลยว่าเกี่ยวกับอะไร"); in steps, so zooming does not redraw every group */
 const FAR = 0.6;
 const farScale = (z: number) => (z >= FAR ? 0 : Math.max(0.05, Math.round(z * 40) / 40));
 
 function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
-  const ctx = useContext(EditorContext);
+  // only this group's part (phase 7 item 97); counted inside the selector, so it follows the boxes
+  const live = useEditor((s) => s.live && { c: s.live.boxes[id], crew: s.live.crew[id], colors: s.live.colors, names: s.live.names }, alike);
+  const inside = useEditor((s) => (data.collapsed ? s.countInside(id) : 0));
+  const lying = useEditor((s) => (data.collapsed ? 0 : s.lyingOn?.(id) ?? 0));
+  const ctx = { toggleCollapse: useEditor((s) => s.toggleCollapse), adoptInto: useEditor((s) => s.adoptInto) };
   const far = useStore((s) => farScale(s.transform[2]));
   // far label: always 14px on the screen, the same for every group (owner 10 Nov 2026: "ตัวหัวข้อกรุ๊ป มันดันมีขนาด
   // ไม่เท่ากันอะ"); a name longer than a narrow frame goes onto a second line instead of getting smaller
   const farFont = far ? 14 / far : 0;
-  const counts = ctx.live?.boxes[id];
+  const counts = live?.c;
   // the port rows start under the head and the fixed "ขาเข้า / ขาออก" heading row
   const COL_TOP = GROUP_HEAD + 8;
   const top = (i: number) => COL_TOP + PORT_HEAD + i * ROW + ROW / 2;
   const open = !data.collapsed;
+  const rf = useReactFlow();
+  // the empty room of an open group moves the view, as the empty canvas does (phase 7 item 95, owner 16 Nov 2026:
+  // "คลิกที่กรุ๊ปจะแพนกล้องไม่ได้ ต้องซูมเอ้าออกมาแล้วหาที่ว่างเพื่อแพนกล้อง"): the group itself moves by its head
+  // (App gives open groups dragHandle GROUP_DRAG). A click without moving still picks the group
+  const pan = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const t = e.target as HTMLElement;
+    if (!open || e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey
+      || t.closest(`.${GROUP_DRAG}, .nodrag, .react-flow__handle, .react-flow__resize-control`)) return;
+    // a group that cannot be dragged (view only) is no "nopan": the canvas moves the view itself there
+    if (!e.currentTarget.closest(".react-flow__node")?.classList.contains("nopan")) return;
+    const el = e.currentTarget, pid = e.pointerId, x0 = e.clientX, y0 = e.clientY, v = rf.getViewport();
+    let moved = false;
+    el.setPointerCapture(pid);
+    el.classList.add("panning");
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 3) return;
+      moved = true;
+      rf.setViewport({ x: v.x + ev.clientX - x0, y: v.y + ev.clientY - y0, zoom: v.zoom });
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.classList.remove("panning");
+      if (el.hasPointerCapture(pid)) el.releasePointerCapture(pid);
+      // moved: the click that follows is not a click on the group
+      // (only that click: it comes in the same turn as the pointerup, so the catch goes right after)
+      if (moved) {
+        const eat = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
+        window.addEventListener("click", eat, { capture: true, once: true });
+        window.setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
+      }
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
   return (
-    <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`}>
+    <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`} onPointerDown={pan}>
       <PresenceMark id={id} />
       {far > 0 && (
-        <div className="group-far" style={{ fontSize: farFont, borderRadius: 8 / far, padding: `${2 / far}px ${8 / far}px`, marginBottom: 4 / far }}>
+        <div className={`group-far ${GROUP_DRAG}`} title="ลากเพื่อย้ายกรุ๊ป" style={{ fontSize: farFont, borderRadius: 8 / far, padding: `${2 / far}px ${8 / far}px`, marginBottom: 4 / far }}>
           <GroupTitle label={data.label} />
         </div>
       )}
@@ -46,21 +90,21 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
         <NodeResizer isVisible={!!selected} minWidth={240} minHeight={groupPortsHeight(data) + 40}
           lineClassName="resize-line" handleClassName="resize-handle" />
       )}
-      <div className="group-head" style={{ height: GROUP_HEAD }}>
+      <div className={`group-head ${GROUP_DRAG}`} style={{ height: GROUP_HEAD }} title={open ? "ลากหัวกรุ๊ปเพื่อย้ายกรุ๊ป · ลากที่ว่างในกรุ๊ปเพื่อเลื่อนผัง" : undefined}>
         <button className="icon-btn nodrag" title={data.collapsed ? "ขยายกรุ๊ป" : "ยุบกรุ๊ป"}
           onClick={(e) => { e.stopPropagation(); ctx.toggleCollapse(id); }}>
           {data.collapsed ? "▸" : "▾"}
         </button>
         <GroupTitle label={data.label} />
         {/* boxes / gates lying on the frame but not in the group (owner 10 Nov 2026: "ควรมีปุ่มที่รวมทุกอย่างเข้ากรุ๊ป") */}
-        {open && !!ctx.lyingOn?.(id) && (
+        {open && lying > 0 && (
           <button className="group-adopt nodrag" onClick={(e) => { e.stopPropagation(); ctx.adoptInto?.(id); }}
             title="กล่องและเกตที่วางทับกรุ๊ปนี้ ยังไม่ได้อยู่ในกรุ๊ป · กดเพื่อรวมเข้ากรุ๊ป (ยุบหรือลากกรุ๊ปแล้วไปด้วยกัน)">
-            ⤵ รวมเข้ากรุ๊ป {ctx.lyingOn(id)} ชิ้น</button>
+            ⤵ รวมเข้ากรุ๊ป {lying} ชิ้น</button>
         )}
-        {ctx.live
-          ? <><CrewBadge crew={ctx.live.crew[id]} colors={ctx.live.colors} names={ctx.live.names} inline /><LiveBadge c={counts} compact /></>
-          : <span className="muted small">{data.collapsed ? `${ctx.countInside(id)} กล่องข้างใน` : "กรุ๊ป"}</span>}
+        {live
+          ? <><CrewBadge crew={live.crew} colors={live.colors} names={live.names} inline /><LiveBadge c={counts} compact /></>
+          : <span className="muted small">{data.collapsed ? `${inside} กล่องข้างใน` : "กรุ๊ป"}</span>}
       </div>
 
       {/* the names of the ports, one column per side under a fixed heading. Open, the inner ends of the ports

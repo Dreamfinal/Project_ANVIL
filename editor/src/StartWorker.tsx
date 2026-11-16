@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { every, ifNew } from "./poll";
 
 /** Before an AI helper job the owner asked for on the screen ("ให้ AI วิเคราะห์", "ทดสอบอ่าน"): turn on the
  *  worker of this machine if it is off, so the Codex of this PC picks the job up without a trip to the
@@ -22,11 +23,11 @@ export default function StartWorker({ note = true }: { note?: boolean }) {
     const load = () => api.workers().then((w) => {
       if (!alive) return;
       const row = w.workers.find((x) => x.name === w.local.name);
-      setSt({ running: w.local.running, busy: row?.busy ?? 0, slots: w.local.slots || row?.slots || 0 });
+      setSt(ifNew<typeof st>({ running: w.local.running, busy: row?.busy ?? 0, slots: w.local.slots || row?.slots || 0 }));
     }, () => {});
     load();
-    const t = window.setInterval(load, 4000);
-    return () => { alive = false; window.clearInterval(t); };
+    const stop = every(load, 4000);
+    return () => { alive = false; stop(); };
   }, []);
   if (!st) return null;
   if (st.running) {

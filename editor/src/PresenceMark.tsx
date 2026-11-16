@@ -1,10 +1,9 @@
-import { useContext } from "react";
-import { EditorContext } from "./context";
+import { alike, useEditor } from "./context";
 
 /** Editing together (phase 7 item 6): on a box someone else has selected, a ring in their colour with their
  *  name; on a box someone else is working on, 🔒 and their name. */
 export default function PresenceMark({ id }: { id: string }) {
-  const m = useContext(EditorContext).marks?.[id];
+  const m = useEditor((s) => s.marks?.[id], alike);
   if (!m) return null;
   const color = m.lock?.color ?? m.people[0]?.color;
   if (!color) return null;

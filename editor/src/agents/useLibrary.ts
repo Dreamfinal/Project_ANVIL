@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type LibAgent } from "../api";
 import { TEAM } from "../team/mode";
 import type { AnvilNode, BoxNode, Executor } from "../types";
+import { every } from "../poll";
 
 /** the three kinds of bullet; old kinds (passthrough / script / llm-cli) stay in their boxes */
 export const KINDS = ["agent", "python", "agent-python"] as const;
@@ -38,8 +39,7 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { // not loaded yet (the server was not up): try again every few seconds
     if (lib !== null) return;
-    const t = window.setInterval(refresh, 3000);
-    return () => window.clearInterval(t);
+    return every(refresh, 3000);
   }, [lib, refresh]);
 
   const inDraft = useMemo(() => {

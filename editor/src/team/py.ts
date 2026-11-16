@@ -15,8 +15,8 @@ export type Bridge = {
 
 let ready: Promise<Bridge> | null = null;
 
-/** where the Pyodide files are: node_modules while developing, /pyodide/ in the built web */
-const INDEX_URL = import.meta.env.DEV ? "/node_modules/pyodide/" : `${import.meta.env.BASE_URL}pyodide/`;
+/** where the Pyodide files are: node_modules while developing, /py/<version>/ in the built web (vite.config.ts) */
+const INDEX_URL = import.meta.env.DEV ? "/node_modules/pyodide/" : `${import.meta.env.BASE_URL}${__PYODIDE_DIR__}/`;
 
 export function python(): Promise<Bridge> {
   ready ??= (async () => {

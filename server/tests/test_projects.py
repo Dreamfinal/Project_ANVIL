@@ -47,6 +47,60 @@ def agent_box(nid: str, label: str, executor: dict) -> dict:
             "executor": executor}
 
 
+class RegistryWriteTests(unittest.TestCase):
+    """data/projects.json on Windows (16-17 Nov 2026: opening a project failed with "Access is denied")."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="anvil-reg-"))
+        self.reg = pj.Registry(self.tmp / "projects.json")
+        self.reg.put("a", self.tmp / "a", "id-a")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_reads_and_opens_at_the_same_time(self):
+        import threading
+        errors: list[BaseException] = []
+
+        def work(i: int) -> None:
+            try:
+                for _ in range(40):
+                    if i % 2:
+                        self.reg.touch("a")
+                    else:
+                        self.assertIsNotNone(self.reg.get("a"))
+            except BaseException as e:  # noqa: BLE001
+                errors.append(e)
+        ts = [threading.Thread(target=work, args=(i,)) for i in range(8)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(self.reg.get("a")["id"], "id-a")
+
+    def test_held_open_by_another_program_for_a_moment(self):
+        import threading
+        f = open(self.tmp / "projects.json", "rb")  # as a scan or backup would: Windows will not replace it meanwhile
+        threading.Timer(0.3, f.close).start()
+        self.reg.put("b", self.tmp / "b", "id-b")  # waits for the file, then writes
+        self.assertIsNotNone(self.reg.get("b"))
+
+    def test_opening_is_not_stopped_by_a_list_that_cannot_be_written(self):
+        old = pj._REPLACE_TRIES
+        pj._REPLACE_TRIES = 2
+        f = open(self.tmp / "projects.json", "rb")
+        try:
+            if os.name == "nt":
+                with self.assertRaises(PermissionError):
+                    self.reg.put("c", self.tmp / "c", "id-c")
+            self.reg.touch("a")  # no error: only the "opened at" note is lost
+        finally:
+            f.close()
+            pj._REPLACE_TRIES = old
+        self.assertEqual([p.name for p in self.tmp.glob(".tmp-*")], [], "no half-written files left behind")
+
+
 @unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
 class FolderTests(unittest.TestCase):
     @classmethod

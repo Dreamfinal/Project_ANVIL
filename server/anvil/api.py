@@ -2538,6 +2538,36 @@ def members_list() -> dict[str, Any]:
     return {"members": listing(get_db())}
 
 
+PULSE_PARTS = {"workers", "valves", "inbox", "server_run"}
+
+
+@app.get("/api/flows/{name}/pulse", dependencies=[Depends(require_admin)])
+def flow_pulse(name: str, parts: str = "", v: str = "") -> dict[str, Any]:
+    """What the owner's board asks every few seconds, in one question (phase 7 item 98, owner 17 Nov 2026: "ลงมือ
+    ทุกข้อเลย" on making the app smoother): it asked six things on six clocks (machines, members waiting, valves,
+    clocks, inboxes, a run the Server started). `parts` names what this board needs now (workers, valves, inbox,
+    server_run); `v` is the fingerprint of the last answer it got: when nothing changed only {v, same: true} comes back.
+    The answers are the very ones of /api/workers, /api/members, /api/valves, …/schedule, …/inbox, …/server-run."""
+    want = {p for p in parts.split(",") if p in PULSE_PARTS}
+    out: dict[str, Any] = {}
+    if "workers" in want:
+        out["workers"] = list_workers()
+        from .members import listing
+        out["pending_members"] = sum(1 for m in listing(get_db()) if m.get("status") == "pending")
+    if "valves" in want:
+        out["valves"] = get_valves(name)
+        out["schedule"] = get_schedule(name)
+    if "inbox" in want:
+        out["inbox"] = flow_inbox(name)
+    if "server_run" in want:
+        out["server_run"] = flow_server_run(name)
+    fp = hashlib.sha1(json.dumps(out, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
+    if v and v == fp:
+        return {"v": fp, "same": True}
+    out["v"] = fp
+    return out
+
+
 @app.get("/api/view-link", dependencies=[Depends(require_admin)])
 def view_link_get() -> dict[str, Any]:
     """The team web's view-only link (phase 7 item 76): on or off, its key for the owner to copy."""

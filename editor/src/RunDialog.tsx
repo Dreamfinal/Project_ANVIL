@@ -4,7 +4,8 @@ import { api, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, 
 import { colorOf } from "./machines";
 import type { AnvilNode } from "./types";
 
-export type PortInput = { box: string; port: string; lines: string; files: File[]; count: number };
+import { toSettings, type PortInput } from "./runSettings";
+export { toSettings, type PortInput };
 
 type Props = {
   /** the factory open in the editor */
@@ -91,15 +92,6 @@ function pickedRange(order: AnvilNode[], nodes: AnvilNode[], pick: string[] | un
 const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
 const AI_PICK = "anvil.run.ai"; // the run dialog's last provider / model / effort pick
 
-/** what a saved run setting means for the server */
-export function toSettings(s: SavedRun, workers?: string[]): RunSettings {
-  return {
-    series: { conc: s.conc, rounds: s.rounds, forever: s.forever, how: s.how,
-      targets: { ...(s.stOut ? { results: s.nOut } : {}), ...(s.stTok ? { tokens: s.nTok } : {}), ...(s.stTime ? { minutes: s.nTime } : {}) } },
-    ...(s.from && s.to ? { range: { from: s.from, to: s.to } } : {}),
-    ...(workers ? { workers } : {}),
-  };
-}
 
 const fmt = (n: number) => n.toLocaleString("th-TH");
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));

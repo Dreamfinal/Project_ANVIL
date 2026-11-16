@@ -5,14 +5,33 @@ import type { AnvilEdge, AnvilNode } from "./types";
  *  The board is remembered a moment after each change (not while a box is being dragged), up to 100 steps
  *  per flow. Selecting things is not a change. Opening another flow starts the history again. */
 
-type Snap = { nodes: AnvilNode[]; edges: AnvilEdge[]; key: string };
+type Snap = { nodes: AnvilNode[]; edges: AnvilEdge[] };
 const MAX = 100;
 const WAIT_MS = 350;
 
-// what counts as a change: where things are and what they hold, not which one is selected
-const nodeKey = (n: AnvilNode) => JSON.stringify([n.id, n.type, n.position, n.parentId ?? null, n.data, n.style ?? null, n.width ?? null, n.height ?? null]);
-const edgeKey = (e: AnvilEdge) => JSON.stringify([e.id, e.source, e.target, e.sourceHandle ?? null, e.targetHandle ?? null, e.data ?? null]);
-const keyOf = (nodes: AnvilNode[], edges: AnvilEdge[]) => nodes.map(nodeKey).join("\n") + "\u0000" + edges.map(edgeKey).join("\n");
+/** the same value: a key whose value is undefined counts as not there (as it would in JSON) */
+export function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const A = a as Record<string, unknown>, B = b as Record<string, unknown>;
+  if (Array.isArray(a) && a.length !== (b as unknown[]).length) return false;
+  for (const k in A) if (A[k] !== undefined && !same(A[k], B[k])) return false;
+  for (const k in B) if (B[k] !== undefined && A[k] === undefined) return false;
+  return true;
+}
+// what counts as a change: where things are and what they hold, not which one is selected.
+// Compared piece by piece: what did not change is the very same object, so a big factory is no longer turned into
+// text a moment after every click (phase 7 item 98: 171 boxes, about 40 ms each time)
+const sameNode = (a: AnvilNode, b: AnvilNode) => a === b || (a.id === b.id && a.type === b.type
+  && a.position.x === b.position.x && a.position.y === b.position.y && (a.parentId ?? null) === (b.parentId ?? null)
+  && (a.width ?? null) === (b.width ?? null) && (a.height ?? null) === (b.height ?? null)
+  && same(a.data, b.data) && same(a.style ?? null, b.style ?? null));
+const sameEdge = (a: AnvilEdge, b: AnvilEdge) => a === b || (a.id === b.id && a.source === b.source && a.target === b.target
+  && (a.sourceHandle ?? null) === (b.sourceHandle ?? null) && (a.targetHandle ?? null) === (b.targetHandle ?? null)
+  && same(a.data ?? null, b.data ?? null));
+const sameBoard = (s: Snap, nodes: AnvilNode[], edges: AnvilEdge[]) =>
+  s.nodes.length === nodes.length && s.edges.length === edges.length
+  && nodes.every((n, i) => sameNode(s.nodes[i], n)) && edges.every((e, i) => sameEdge(s.edges[i], e));
 const plain = <T extends { selected?: boolean; dragging?: boolean }>(x: T): T => ({ ...x, selected: false, dragging: false });
 
 /** a few words on what one step changed, for the note at the bottom */
@@ -32,7 +51,7 @@ function whatChanged(a: Snap, b: Snap): string {
       const o = an.get(n.id);
       if (!o) continue;
       if (o.position.x !== n.position.x || o.position.y !== n.position.y) moved++;
-      if (JSON.stringify(o.data) !== JSON.stringify(n.data)) edited++;
+      if (!same(o.data, n.data)) edited++;
     }
     if (moved) words.push(`ย้าย ${moved} ชิ้น`);
     if (edited) words.push(`แก้ ${edited} ชิ้น`);
@@ -60,9 +79,8 @@ export function useUndo({ nodes, edges, setNodes, setEdges, resetKey, say, share
     if (s.applying) { s.applying = false; return; }
     if (nodes.some((n) => n.dragging)) return; // remembered when the box is let go
     const t = window.setTimeout(() => {
-      const key = keyOf(nodes, edges);
-      if (s.last && s.last.key === key) return;
-      const snap: Snap = { nodes: nodes.map(plain), edges: edges.map(plain), key };
+      if (s.last && sameBoard(s.last, nodes, edges)) return;
+      const snap: Snap = { nodes: nodes.map(plain), edges: edges.map(plain) };
       if (s.last) {
         s.past.push(s.last);
         if (s.past.length > MAX) s.past.shift();

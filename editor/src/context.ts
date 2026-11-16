@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, useContext, useLayoutEffect, useReducer, useRef } from "react";
 import type { BoxStats, Counts, NoteDoc, StockBox } from "./api";
 import type { NoteRef } from "./types";
 import type { LiveMark } from "./live";
@@ -59,13 +59,81 @@ export type EditorApi = {
   setPipe?: (edgeId: string, look: { lane?: number[] | null; color?: string | null }) => void;
 };
 
-export const EditorContext = createContext<EditorApi>({
+/** What the board reads, kept outside React's props (phase 7 item 97, owner 16 Nov 2026: "ทำให้แอพของเราลื่นขึ้น
+ *  เร็วขึ้น"). The context used to hand every box the whole object, made new at every redraw of the page: a message
+ *  coming up, a look at the Server every few seconds, one number of a run moving, and all 200 boxes and pipes were
+ *  drawn again. Now each one picks what it shows (useEditor) and is drawn again only when that has changed. */
+export type EditorStore = { get: () => EditorApi; put: (v: EditorApi) => void; tell: () => void; listen: (f: () => void) => () => void };
+export function editorStore(first: EditorApi): EditorStore {
+  let now = first;
+  const subs = new Set<() => void>();
+  return {
+    get: () => now,
+    put: (v) => { now = v; },
+    tell: () => { for (const f of [...subs]) f(); },
+    listen: (f) => { subs.add(f); return () => { subs.delete(f); }; },
+  };
+}
+export const EditorContext = createContext<EditorStore>(editorStore({
   toggleCollapse: () => {},
   countInside: () => 0,
   live: null,
   valveOpen: () => true,
   setValve: () => {},
-});
+}));
+
+/** the part of the board's data this box / pipe shows; drawn again only when `same` says it changed */
+export function useEditor<T>(pick: (s: EditorApi) => T, same: (a: T, b: T) => boolean = Object.is): T {
+  const store = useContext(EditorContext);
+  const [, redraw] = useReducer((x: number) => x + 1, 0);
+  const value = pick(store.get());
+  const mine = useRef({ pick, same, value });
+  mine.current = { pick, same, value };
+  useLayoutEffect(() => store.listen(() => {
+    const m = mine.current;
+    if (!m.same(m.value, m.pick(store.get()))) redraw();
+  }), [store]);
+  return value;
+}
+
+/** equal by what is in them (small objects: a box's counts, a machine list) */
+export function alike(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) if (!alike((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;
+  return true;
+}
+
+/** The page's handlers as stable functions: the same function every time (it calls the newest one), so a box that
+ *  holds one is not drawn again because the page was. One that is not given (may not edit, a run is watched) stays
+ *  undefined, so a box still sees that it is gone. */
+export function useSteadyApi(api: EditorApi): EditorApi {
+  const latest = useRef(api);
+  latest.current = api;
+  const fns = useRef(new Map<string, (...a: unknown[]) => unknown>());
+  const steady = (key: string, get: () => unknown) => {
+    let f = fns.current.get(key);
+    if (!f) { f = (...a: unknown[]) => (get() as ((...x: unknown[]) => unknown) | undefined)?.(...a); fns.current.set(key, f); }
+    return f;
+  };
+  const notes = useRef<EditorApi["notesEdit"]>(undefined);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(api)) {
+    if (typeof v === "function") out[k] = steady(k, () => (latest.current as Record<string, unknown>)[k]);
+    else if (k === "notesEdit" && v) {
+      notes.current ??= {
+        stick: steady("notes.stick", () => latest.current.notesEdit?.stick) as NonNullable<EditorApi["notesEdit"]>["stick"],
+        mode: steady("notes.mode", () => latest.current.notesEdit?.mode) as NonNullable<EditorApi["notesEdit"]>["mode"],
+        off: steady("notes.off", () => latest.current.notesEdit?.off) as NonNullable<EditorApi["notesEdit"]>["off"],
+      };
+      out[k] = notes.current;
+    } else out[k] = v;
+  }
+  return out as EditorApi;
+}
 
 export function sumCounts(list: Counts[]): Counts {
   const out: Counts = {};

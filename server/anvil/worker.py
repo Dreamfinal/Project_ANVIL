@@ -775,16 +775,90 @@ def agents_md_block(text: str) -> str:
 
 
 _SANDBOX_PY_LOCK = threading.Lock()
+_SANDBOX_PY_OK: dict[Path, float] = {}  # copies that started fine, and when (time.monotonic)
+SANDBOX_PY_RECHECK = 600.0  # seconds a good start counts for, before the next job tries the copy again
+PY_FILES = ".anvil-files"  # in the copy: every file it was made with, one path a line
+PY_START_TIMEOUT = 60
 
 
-def sandbox_python(workdir: Path) -> Path:
+class WorkerPythonBroken(RuntimeError):
+    """The Python an agent would run its scripts with does not start, and a fresh copy did not either: the job
+    stops on this machine before any AI is asked (no quota used), with the path and the reason in its log."""
+
+
+def _python_trouble(dest: Path) -> str | None:
+    """What is wrong with a copy of Python, or None when it is whole and starts.
+
+    17 Nov 2026 (job_8b0fed7b_7d84c983c5514a45ae1c, box 5.2): the copy in %TEMP% still had python.exe but only
+    138 of its ~3,460 files (Windows' clean-up of old temporary files took the rest), so it stopped at
+    "No module named 'encodings'" and the agent spent its turns hunting for another Python."""
+    exe = dest / "python.exe"
+    if not exe.is_file():
+        return f"ไม่มี {exe}"
+    try:
+        names = (dest / PY_FILES).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return f"ไม่มีรายชื่อไฟล์ {PY_FILES} (สำเนารุ่นก่อน ตรวจไม่ได้ว่าครบ)"
+    missing = [n for n in names if n and not (dest / n).is_file()]
+    if missing:
+        return f"ไฟล์หายไป {len(missing):,} จาก {len(names):,} ไฟล์ เช่น {', '.join(missing[:3])}"
+    try:
+        p = subprocess.run([str(exe), "-X", "utf8", "-B", "-c", "import encodings, json"], cwd=dest,
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=PY_START_TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"เปิด {exe} ไม่ขึ้น: {e}"
+    if p.returncode:
+        tail = (p.stderr or p.stdout).decode("utf-8", "replace").strip().splitlines()[-3:]
+        return f"{exe} -c \"import encodings, json\" จบด้วยรหัส {p.returncode}: {' / '.join(tail)}"
+    try:
+        os.utime(dest / PY_FILES)  # a fresh date: clean-up of old temporary files leaves the list itself alone
+    except OSError:
+        pass
+    return None
+
+
+def _copy_python(base: Path, dest: Path) -> None:
+    """A fresh copy of the Python at base, made beside dest and then put in its place."""
+    if not (base / "Lib" / "encodings" / "__init__.py").is_file():
+        raise WorkerPythonBroken(f"Python ต้นทาง {base} เองก็ไม่ครบ (ไม่มี Lib\\encodings\\__init__.py) ทำสำเนาใหม่ไม่ได้")
+    tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:6]}.part")
+    tmp.mkdir(parents=True)
+    try:
+        for f in base.iterdir():
+            if f.is_file() and f.suffix.lower() in (".exe", ".dll", ".zip"):  # .zip: a python3XX.zip, where there is one
+                shutil.copy(f, tmp / f.name)  # copy, not copy2: today's date, so the files do not look old in %TEMP%
+        if (base / "DLLs").is_dir():
+            shutil.copytree(base / "DLLs", tmp / "DLLs", copy_function=shutil.copy)
+
+        def skip(folder: str, names: list[str]) -> list[str]:
+            top = Path(folder).resolve() == (base / "Lib").resolve()
+            return [n for n in names if n == "__pycache__" or (top and n in ("test", "site-packages", "idlelib"))]
+        shutil.copytree(base / "Lib", tmp / "Lib", ignore=skip, copy_function=shutil.copy)
+        (tmp / "Lib" / "site-packages").mkdir()
+        files = sorted(p.relative_to(tmp).as_posix() for p in tmp.rglob("*") if p.is_file())
+        (tmp / PY_FILES).write_text("\n".join(files) + "\n", encoding="utf-8")
+        if dest.exists():  # the broken copy: moved aside first (an open file in it only keeps the old one from going)
+            old = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:6]}.old")
+            os.replace(dest, old)
+            remove_tree(old)
+        os.replace(tmp, dest)
+    except BaseException:
+        remove_tree(tmp)
+        raise
+
+
+def sandbox_python(workdir: Path, say=None) -> Path:
     """The Python an agent box runs its scripts with, when the agent is Codex on Windows.
 
     Codex runs commands as a sandbox user that may not open a Python installed in the user's own folder
     (tested 7 Nov 2026: AppData\\Local\\Programs\\Python → "Access is denied", and `python` / `py` are not
     on its PATH). It may use %TEMP%, where the worker folder is, so the worker keeps one copy of its own
     Python there (about 36 MB, made once per machine), and anvil.pth points it at this machine's packages
-    so scripts find the same packages the worker reports (pyscan.installed_packages)."""
+    so scripts find the same packages the worker reports (pyscan.installed_packages).
+
+    Before an agent is given it, the copy must be whole (every file in .anvil-files) and must start
+    (`import encodings, json`); a broken one is made again and tried again, and when that does not help either
+    WorkerPythonBroken is raised, before any AI is asked. say(text) hears what was found and done."""
     import site
     base = Path(getattr(sys, "_base_executable", sys.executable)).resolve().parent
     tag = f"{sys.version_info.major}{sys.version_info.minor}-{hashlib.sha256(str(base).lower().encode()).hexdigest()[:8]}"
@@ -798,21 +872,27 @@ def sandbox_python(workdir: Path) -> Path:
                          *os.environ.get("PYTHONPATH", "").split(os.pathsep)] if p and Path(p).is_dir()]
     pth = "\n".join(dict.fromkeys(str(Path(p).resolve()) for p in paths)) + "\n"
     with _SANDBOX_PY_LOCK:
-        if not exe.exists():
-            tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:6]}.part")
-            tmp.mkdir(parents=True)
-            for f in base.iterdir():
-                if f.is_file() and f.suffix.lower() in (".exe", ".dll"):
-                    shutil.copy2(f, tmp / f.name)
-            if (base / "DLLs").is_dir():
-                shutil.copytree(base / "DLLs", tmp / "DLLs")
-
-            def skip(folder: str, names: list[str]) -> list[str]:
-                top = Path(folder).resolve() == (base / "Lib").resolve()
-                return [n for n in names if n == "__pycache__" or (top and n in ("test", "site-packages", "idlelib"))]
-            shutil.copytree(base / "Lib", tmp / "Lib", ignore=skip)
-            (tmp / "Lib" / "site-packages").mkdir()
-            os.replace(tmp, dest)
+        seen = _SANDBOX_PY_OK.get(dest)
+        if seen is None or time.monotonic() - seen > SANDBOX_PY_RECHECK or not exe.is_file():
+            _SANDBOX_PY_OK.pop(dest, None)
+            trouble = _python_trouble(dest) if dest.exists() else "ยังไม่มีสำเนา"
+            if trouble:
+                if dest.exists() and say:
+                    say(f"Python ของ Agent ที่ {exe} ใช้ไม่ได้: {trouble} · ทำสำเนาใหม่จาก {base}")
+                try:
+                    _copy_python(base, dest)
+                except WorkerPythonBroken:
+                    raise
+                except OSError as e:
+                    raise WorkerPythonBroken(f"Python ของ Agent ที่ {exe} ใช้ไม่ได้ ({trouble}) "
+                                             f"และทำสำเนาใหม่จาก {base} ไม่สำเร็จ: {e}") from e
+                again = _python_trouble(dest)
+                if again:
+                    raise WorkerPythonBroken(f"Python ของ Agent ที่ {exe} ใช้ไม่ได้: {again} "
+                                             f"(ทำสำเนาใหม่จาก {base} แล้วก็ยังไม่ได้)")
+                if say:
+                    say(f"ทำสำเนา Python ของ Agent ใหม่แล้ว: {exe} เปิดได้และ import encodings, json ผ่าน")
+            _SANDBOX_PY_OK[dest] = time.monotonic()
         target = dest / "Lib" / "site-packages" / "anvil.pth"
         if not target.exists() or target.read_text(encoding="utf-8") != pth:
             target.write_text(pth, encoding="utf-8")
@@ -1077,6 +1157,7 @@ class Job:
             return {}  # a missing log must never cost the job its result
 
     tokens: int | None = 0  # AI tokens this try used (None = the AI tool did not say); scripts use none
+    py_note = ""  # what the worker found and did about the agent's Python (sandbox_python), first in log.txt
 
     def _rolls_ref(self) -> dict[str, Any]:
         """What the panel's random controls rolled for this try (summed up on the results page)."""
@@ -1133,6 +1214,12 @@ class Job:
                 kind = {ReadCheckFailed: "READ_CHECK", QcNoScore: "QC_SCORE", PanelCheckFailed: "PANEL_CHECK"}[type(e)]
                 self._send("fail", {"error": str(e), "retryable": True, "kind": kind, **self._log_ref(), **self._metrics(started), **self._sources_ref(), **self._rolls_ref()})
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
+        except WorkerPythonBroken as e:
+            # this machine's own trouble, found before any AI was asked: trying again here would only find it again
+            if not self.lost.is_set():
+                self._send("fail", {"error": str(e), "retryable": False, "kind": "WORKER_PYTHON", **self._log_ref(),
+                                    **self._metrics(started), **self._rolls_ref()})
+                self.log(f"  ✗ {box['label']}: {e}  (ยังไม่ได้เรียก AI · เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except FormFailed as e:
             if not self.lost.is_set():
                 self._send("fail", {"error": str(e), "retryable": e.retry,
@@ -1536,7 +1623,14 @@ class Job:
             if provider == "claude":
                 py = "python"
             elif os.name == "nt":
-                py = str(sandbox_python(self.dir.parent))
+                def heard(text: str) -> None:
+                    self.log(f"  · {text}")
+                    self.py_note += f"{MARK}{text}\n"
+                try:
+                    py = str(sandbox_python(self.dir.parent, say=heard))
+                except WorkerPythonBroken as e:
+                    (self.dir / "log.txt").write_text(f"{self.py_note}{MARK}{e}\n{MARK}ยังไม่ได้เรียก AI\n", encoding="utf-8")
+                    raise
             else:
                 py = sys.executable
             task += (
@@ -1637,7 +1731,7 @@ class Job:
             if allowed:
                 cmd += ["--allowedTools", *allowed]
             try:
-                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt, timed=True)
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt, timed=True, head=self.py_note)
             finally:
                 self.tokens = claude_tokens(self._log_text())
                 self._receipt_order(receipt)
@@ -1659,7 +1753,7 @@ class Job:
                 cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
             cmd.append("-")
             try:
-                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt, timed=True)
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt, timed=True, head=self.py_note)
             finally:
                 self.tokens = codex_tokens(self._log_text())  # a failed try costs tokens too
                 self._receipt_order(receipt)

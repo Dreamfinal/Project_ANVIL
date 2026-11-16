@@ -32,6 +32,7 @@ import re
 import secrets
 import tempfile
 import threading
+import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -134,6 +135,23 @@ def _sha_file(p: Path) -> str | None:
         return None
 
 
+# Windows will not put a new file in place of one that something has open, even only to read it (a scan by the
+# antivirus, a backup, OneDrive, another request reading it): "Access is denied" (data/server-err.log 16-17 Nov 2026,
+# projects.json while a project was being opened). Such a hold lasts a moment: the swap is tried again for ~2 s.
+_REPLACE_TRIES = 12
+
+
+def _replace(tmp: str, p: Path) -> None:
+    for i in range(_REPLACE_TRIES):
+        try:
+            os.replace(tmp, p)
+            return
+        except PermissionError:
+            if i == _REPLACE_TRIES - 1:
+                raise
+            time.sleep(min(0.02 * (i + 1), 0.3))
+
+
 def _write_atomic(p: Path, data: bytes) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=p.parent, prefix=".tmp-", suffix=p.suffix)
@@ -142,7 +160,7 @@ def _write_atomic(p: Path, data: bytes) -> None:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, p)
+        _replace(tmp, p)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
@@ -524,10 +542,13 @@ class Registry:
         self.lock = threading.RLock()
 
     def load(self) -> dict[str, Any]:
-        try:
-            j = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            j = {}
+        # read under the same lock as the writes: a request reading the list holds the file open for a moment, and
+        # on Windows the write of another request could not put the new list in its place meanwhile
+        with self.lock:
+            try:
+                j = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                j = {}
         j.setdefault("projects", {})
         j.setdefault("seen", [])
         return j
@@ -557,11 +578,16 @@ class Registry:
             self.save(j)
 
     def touch(self, name: str) -> None:
+        """When a project was last opened (the projects page's order). Only a note: a list that cannot be written
+        right now does not stop the project from opening (it failed the opening before, 16-17 Nov 2026)."""
         with self.lock:
             j = self.load()
             if name in j["projects"]:
                 j["projects"][name]["opened_at"] = now_iso()
-                self.save(j)
+                try:
+                    self.save(j)
+                except OSError:
+                    pass
 
     def remove(self, name: str) -> bool:
         with self.lock:

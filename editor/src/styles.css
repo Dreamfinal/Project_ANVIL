@@ -209,6 +209,13 @@ label.check input { width: auto; margin: 0; }
   background: rgba(250, 249, 245, 0.75); position: relative;
 }
 .group.selected { border-color: var(--accent); border-style: solid; }
+/* phase 7 item 95: the empty room of an open group moves the view (a hand), its head moves the group */
+.group:not(.collapsed) { cursor: grab; }
+.group.panning { cursor: grabbing; }
+.group:not(.collapsed) .group-head { cursor: move; }
+.group-far.group-drag { pointer-events: auto; cursor: move; }
+/* phase 7 item 94: the map is clicked to go somewhere */
+.anvil-map { cursor: pointer; border: 1px solid var(--group-line); border-radius: 8px; overflow: hidden; }
 .group.collapsed { border-style: solid; background: var(--group); }
 .group-head {
   display: flex; align-items: center; gap: 6px; padding: 0 12px 0 6px;
@@ -279,8 +286,12 @@ label.check input { width: auto; margin: 0; }
 .pipe-grip:hover .pipe-grip-knob { fill: var(--accent); }
 .pipe-grip:hover .pipe-grip-hit { stroke: rgba(47, 111, 219, .12); }
 .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent); stroke-width: 2.4; }
+/* a way back: orange, dashed and still, "↺" on its label. The dashes say "a side way, not the main line"
+   (owner 16 Nov 2026: "เอาเส้นประออกเลยเหรอ … ความสำคัญในการมอง ว่าอันไหนเส้นหลักเส้นรองมันก็หายไป"); nothing on a
+   pipe moves except the dots (phase 7 item 96) */
 .react-flow__edge.edge-loop .react-flow__edge-path { stroke: #c98a1b; stroke-dasharray: 6 4; }
-/* a loop pipe given a colour: that colour, still dashed (owner 11 Nov 2026: "ลองเปลี่ยนสีเป็นสีเขียว แต่สีเส้นมันไม่เปลี่ยน") */
+.react-flow__edge.edge-loop .react-flow__edge-text { fill: #8a5b00; font-weight: 600; }
+/* a loop pipe given a colour: that colour (owner 11 Nov 2026: "ลองเปลี่ยนสีเป็นสีเขียว แต่สีเส้นมันไม่เปลี่ยน") */
 .react-flow__edge.edge-loop:where(.edge-colored) .react-flow__edge-path { stroke: var(--pipe); }
 /* like every other pipe: blue while selected (green while things flow along it in a run comes later in this file) */
 .react-flow__edge.selected:where(.edge-loop) .react-flow__edge-path { stroke: var(--accent); }
@@ -557,12 +568,23 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .stock-file .peek-file { display: inline; }
 .lc.bad { background: var(--error-soft); color: var(--error); font-weight: 600; }
 .lc.warn { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
-.box.live-active { animation: pulse 1.2s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(47,111,219,0.0); } 50% { box-shadow: 0 0 0 4px rgba(47,111,219,0.25); } }
+/* a box at work glows: a ring that fades in and out (opacity only, phase 7 item 98: an animated box-shadow made the
+   page paint the box again on every frame; a fade is done by the graphics card alone) */
+.box.live-active::after { content: ""; position: absolute; top: -1px; right: -1px; bottom: -1px; left: -5px; border-radius: 10px;
+  box-shadow: 0 0 0 4px rgba(47,111,219,0.25); pointer-events: none; opacity: 0; will-change: opacity;
+  animation: pulse 1.2s ease-in-out infinite; }
+.box.live-active.exec-agent-python::after { left: -7px; }
+@keyframes pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 /* the run's moving signs stay on even with Windows "animation effects" off (prefers-reduced-motion): they are how
    a run is seen working (owner 10 Nov 2026: "กดรันแล้ว ไม่มีอนิเมชั่นวิ่งๆอะ") */
 .react-flow__edge.edge-flowed .react-flow__edge-path { stroke: var(--ok); stroke-width: 2; }
 .react-flow__edge.edge-flowed .react-flow__edge-text { fill: var(--ok); font-weight: 600; }
+/* a way back stays orange in a run, its label says how much went back */
+.react-flow__edge.edge-loop.edge-flowed:not(.edge-colored) .react-flow__edge-path { stroke: #c98a1b; }
+.react-flow__edge.edge-loop.edge-flowed .react-flow__edge-text { fill: #8a5b00; }
+.pipe-tip { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
+.legend .lg-sub { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.lg-pipe { flex-shrink: 0; }
 
 .run-panel { background: #f7fbf8; border-top: 1px solid #cfe5d7; padding: 6px 12px; font-size: 13px; }
 .run-panel.cancelled { background: #faf6ee; border-top-color: #ecdcc0; }
@@ -947,17 +969,20 @@ button.link.danger-link { color: var(--error); }
 .crew .s { color: var(--accent); }
 .slots { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 8px; border-top: 1px dashed var(--line); align-items: center; }
 .slot { position: relative; display: inline-block; width: 24px; height: 12px; border-radius: 4px; border: 1.5px solid var(--c); background: #fff; overflow: hidden; vertical-align: middle; flex-shrink: 0; }
-.slot .f { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--c); opacity: .85; transition: width 1s linear; }
+.slot .f { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--c); opacity: .85; transition: width 1s linear; overflow: hidden; }
 /* a session at work: a loading bar with its % (owner 10 Nov 2026: "ทำ% เหมือนโหลดเกมส์"), a light sweeping over it
    while the machine is at it */
 .slot:not(.done) { width: 74px; height: 16px; border-radius: 5px; }
-.slot:not(.done) .f::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
-  background-size: 40px 100%; background-repeat: no-repeat; animation: slot-sweep 1.6s linear infinite; }
-@keyframes slot-sweep { from { background-position: -40px 0; } to { background-position: 80px 0; } }
+/* the light moves by transform (phase 7 item 98: a moving background-position was painted again every frame) */
+.slot:not(.done) .f::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); will-change: transform;
+  animation: slot-sweep 1.6s linear infinite; }
+@keyframes slot-sweep { from { transform: translateX(-40px); } to { transform: translateX(80px); } }
 .slot-pct { position: absolute; inset: 0; font-size: 10.5px; line-height: 13px; text-align: center; font-weight: 700; color: #222;
   text-shadow: 0 0 2px #fff, 0 0 2px #fff; pointer-events: none; }
-.slot.unknown .f { width: 40%; animation: slot-run 1.4s ease-in-out infinite alternate; }
-@keyframes slot-run { from { left: 0; } to { left: 60%; } }
+.slot.unknown .f { width: 40%; will-change: transform; animation: slot-run 1.4s ease-in-out infinite alternate; }
+/* 40% wide, to the far end of the slot: 60% of the slot is 150% of itself (transform, not left: item 98) */
+@keyframes slot-run { from { transform: translateX(0); } to { transform: translateX(150%); } }
 .slot.done { border-color: #2fb35a; background: #2fb35a; animation: slot-pop .45s ease-out; }
 .slot.done::after { content: "✓"; position: absolute; inset: 0; color: #fff; font-size: 10px; line-height: 10px; text-align: center; font-weight: 700; }
 @keyframes slot-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
@@ -1263,3 +1288,17 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .cm-pre { white-space: pre-wrap; font-size: 11px; max-height: 160px; overflow-y: auto; background: #f6f6f3; padding: 4px 6px; border-radius: 6px; margin: 0; }
 .cm-check { display: flex; gap: 6px; align-items: center; }
 .cm-check input { width: auto; margin: 0; }
+
+/* ---------- zoomed far out (farView.ts, phase 7 item 98) ----------
+   the small print of boxes and gates is hidden (it keeps its room: the box keeps its size, the pipes stay) and the
+   box's name stands big over it, about 14px on the screen; nothing to paint that could not be read anyway */
+.box-far { display: none; }
+.react-flow.far .box > :not(.react-flow__handle):not(.lamp):not(.box-far) { visibility: hidden; }
+.react-flow.far .box { box-shadow: none; }
+.react-flow.far .box-far { display: block; position: absolute; inset: 0; padding: 0.15em 0.3em 0 0.35em; overflow: hidden;
+  font-size: min(calc(14px / var(--far, 1)), 90px); line-height: 1.12; font-weight: 700; color: var(--ink, #1d1d1b);
+  pointer-events: none; }
+/* farther still the boxes are dots: only the groups' names are read there */
+.react-flow.farthest .box-far { visibility: hidden; }
+.react-flow.far .gate .port-label, .react-flow.far .gate .gate-sub, .react-flow.far .group .gport-head, .react-flow.far .group .gport-row { visibility: hidden; }
+.react-flow.far .group .gport-row .react-flow__handle { visibility: visible; }

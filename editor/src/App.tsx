@@ -4,118 +4,70 @@ import {
   type Connection, type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { onCanvasRender, perfHooks } from "./perfClock";
+import FarView from "./farView";
 import BoxNode from "./BoxNode";
 import MeasureFix from "./MeasureFix";
 import SnapGuides from "./SnapGuides";
 import { snapDrag, type Guide } from "./snap";
 import GateNode from "./GateNode";
-import GroupNode from "./GroupNode";
+import GroupNode, { GROUP_DRAG } from "./GroupNode";
 import Inspector from "./Inspector";
 import Palette from "./Palette";
-import RunDialog, { toSettings, type PortInput } from "./RunDialog";
+import { toSettings, type PortInput } from "./runSettings";
+import { later, warm } from "./later";
+import Toast, { sayToast } from "./Toast";
+import RunLegend from "./RunLegend";
 import RunPanel from "./RunPanel";
 import FlowEdge from "./FlowEdge";
-import MachinesPane from "./MachinesPane";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
-import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type LiveJobs, type SavedRun, type StockBox, type WorkersState } from "./api";
-import StockDialog from "./StockDialog";
-import BoxStatsDialog from "./BoxStatsDialog";
+import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
-import { EditorContext, sumCounts, type LiveView, type Pulse } from "./context";
+import { EditorContext, editorStore, sumCounts, useSteadyApi, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
   arrangeNodes, asStore, groupPortsHeight, groupSelection, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef } from "./types";
-import AgentEditor from "./agents/AgentEditor";
 import AgentDrawer from "./agents/AgentShelf";
 import ProjectsTab from "./ProjectsTab";
 import NotesTab, { NoteDialog } from "./NotesTab";
 import type { SideTab } from "./Palette";
-import { useUndo } from "./undo";
+import { same, useUndo } from "./undo";
 import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgent } from "./api";
-import EditHistory from "./share/EditHistory";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
 import { useLive } from "./live";
+import { every, ifNew } from "./poll";
+import { alsoRunsOf, closedRuns, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
+
+// fetched the first time they are opened, or once the page has settled (later.tsx, phase 7 item 97)
+const RunDialog = later(() => import("./RunDialog"));
+const MachinesPane = later(() => import("./MachinesPane"));
+const StockDialog = later(() => import("./StockDialog"));
+const BoxStatsDialog = later(() => import("./BoxStatsDialog"));
+const AgentEditor = later(() => import("./agents/AgentEditor"));
+const EditHistory = later(() => import("./share/EditHistory"));
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
+// what the canvas is given that never changes: made once, so React Flow and its mini map are not set up again at every
+// redraw of the page (phase 7 item 97: the map's colour functions, made anew each time, redrew every box on it)
+const EDGE_OPTIONS = { markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } };
+const FIT_OPTIONS = { padding: 0.15 };
+const DELETE_KEYS = ["Delete", "Backspace"];
+const MULTI_KEYS = ["Control", "Meta"];
+const mapColor = (n: AnvilNode) => (n.type === "group" ? "rgba(225, 222, 212, 0.55)" : n.type === "gate" ? "#8a8f98" : "#4f6fae");
+const mapStroke = (n: AnvilNode) => (n.type === "group" ? "#9a958a" : "transparent");
 // every pipe: the usual bezier, plus dots running along it while a run is watched (phase 5 D)
 const edgeTypes = { default: FlowEdge };
 const LOCAL_KEY = "anvil.draft.v1";
-const RUN_KEY = "anvil.run.v1";
 /** team web: the run was started and the member's receiving machine is being opened (anvil-worker://) */
 const WAKING_NOTE = " · กำลังเปิดเครื่องรับงานของคุณ (ถ้าเบราว์เซอร์ถาม ให้กด \"เปิด\") ถ้าไม่ขึ้นใน 1 นาที กด ติดตั้งใหม่ ที่หน้าแรกครั้งเดียว";
-
-function readRunId(): string | null {
-  try { return localStorage.getItem(RUN_KEY); } catch { return null; }
-}
-function writeRunId(id: string | null) {
-  try { if (id) localStorage.setItem(RUN_KEY, id); else localStorage.removeItem(RUN_KEY); } catch { /* ignore */ }
-}
-/** the run each flow was showing when another flow was opened, so its bar comes back with it */
-const RUNS_BY_FLOW = "anvil.run.byFlow";
-function runsByFlow(): Record<string, string> {
-  try { return JSON.parse(localStorage.getItem(RUNS_BY_FLOW) || "{}") ?? {}; } catch { return {}; }
-}
-const runOf = (flow: string): string | null => runsByFlow()[flow] ?? null;
-function keepRunOf(flow: string, id: string | null) {
-  const m = runsByFlow();
-  if (id) m[flow] = id; else delete m[flow];
-  try { localStorage.setItem(RUNS_BY_FLOW, JSON.stringify(m)); } catch { /* ignore */ }
-}
-/** runs whose bar was closed with ✕: a run the Server started by itself does not bring its bar back after that */
-const CLOSED_RUNS = "anvil.run.closed";
-function closedRuns(): string[] {
-  try { const j = JSON.parse(localStorage.getItem(CLOSED_RUNS) || "[]"); return Array.isArray(j) ? j : []; } catch { return []; }
-}
-function markClosed(id: string) {
-  try { localStorage.setItem(CLOSED_RUNS, JSON.stringify([id, ...closedRuns().filter((x) => x !== id)].slice(0, 30))); } catch { /* ignore */ }
-}
-
-/** owner 12 Nov 2026 ("ฉันอยากกดรันอีก 10 session กล่องอื่นๆ … ปุ่มรันควรงอกออกมาเพิ่มได้ ถ้ารันอันแรกอยู่" · "ปุ่มหยุด
- *  ก็ต้องแยกกัน เป็นชุดๆ"): more runs of a flow go at once. The run bar shows one of them (runId); the others that
- *  still go are kept here per flow, are drawn on the canvas with it, and each has its own stop in the toolbar. */
-const ALSO_RUNS = "anvil.run.also";
-function alsoRunsOf(flow: string): string[] {
-  try { const m = JSON.parse(localStorage.getItem(ALSO_RUNS) || "{}") ?? {}; return Array.isArray(m[flow]) ? m[flow] : []; } catch { return []; }
-}
-function keepAlsoRuns(flow: string, ids: string[]) {
-  try {
-    const m = JSON.parse(localStorage.getItem(ALSO_RUNS) || "{}") ?? {};
-    if (ids.length) m[flow] = ids; else delete m[flow];
-    localStorage.setItem(ALSO_RUNS, JSON.stringify(m));
-  } catch { /* ignore */ }
-}
-const goingState = (st: RunStatus["state"] | undefined) => st === "running" || st === "waiting" || st === "stopping";
-/** what the canvas draws: the run on the bar with the other runs of the flow that still go, added up */
-function mergeRuns(main: RunStatus | null, more: RunStatus[]): RunStatus | null {
-  if (!main || !more.length) return main;
-  const boxes: RunStatus["boxes"] = { ...main.boxes };
-  const edges: RunStatus["edges"] = { ...main.edges };
-  const gates: RunStatus["gates"] = { ...main.gates };
-  const live: LiveJobs = { claimed: { ...(main.live?.claimed ?? {}) }, recent: [...(main.live?.recent ?? [])], workers: { ...(main.live?.workers ?? {}) } };
-  for (const r of more) {
-    for (const [b, c] of Object.entries(r.boxes)) {
-      const was = boxes[b];
-      boxes[b] = was ? { ...sumCounts([was, c]), label: was.label } : c;
-    }
-    for (const [e, n] of Object.entries(r.edges)) edges[e] = (edges[e] ?? 0) + n;
-    for (const [g, x] of Object.entries(r.gates ?? {})) {
-      const was = gates[g];
-      gates[g] = was ? { ...was, held: was.held + x.held, light: was.light === "green" || x.light === "green" ? "green" : was.light } : x;
-    }
-    for (const [b, js] of Object.entries(r.live?.claimed ?? {})) live.claimed[b] = [...(live.claimed[b] ?? []), ...js];
-    live.recent.push(...(r.live?.recent ?? []));
-    Object.assign(live.workers, r.live?.workers ?? {});
-  }
-  return { ...main, boxes, edges, gates, live, state: goingState(main.state) ? main.state : "running" };
-}
 
 /** the work on the canvas, kept in this browser between visits: project = the project it belongs to,
  *  dirty = it had changes not saved into the folder yet */
@@ -181,13 +133,22 @@ function Editor() {
   const [nodes, setNodes, onNodesChange] = useNodesState<AnvilNode>(start.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<AnvilEdge>(start.edges);
   const [name, setName] = useState(initial.name);
-  const sel = useMemo(() => ({
-    nodes: nodes.filter((n) => n.selected).map((n) => n.id),
-    edges: edges.filter((e) => e.selected).map((e) => e.id),
-  }), [nodes, edges]);
+  // while a box is being dragged the board changes every frame, but only where it is: what is worked out from the
+  // whole flow (the check, the draft kept in this browser, the Agent library, the run's numbers, the pipes' looks)
+  // waits for the box to be let go and keeps the flow from before the drag (phase 7 item 97)
+  const calmRef = useRef(nodes);
+  if (!nodes.some((n) => n.dragging)) calmRef.current = nodes;
+  const calmNodes = calmRef.current;
+  // the same lists while the selection is the same, so what depends on it is not worked out again every frame
+  const selRef = useRef<{ nodes: string[]; edges: string[] }>({ nodes: [], edges: [] });
+  const sel = useMemo(() => {
+    const next = { nodes: nodes.filter((n) => n.selected).map((n) => n.id), edges: edges.filter((e) => e.selected).map((e) => e.id) };
+    const was = selRef.current;
+    if (next.nodes.join("\n") === was.nodes.join("\n") && next.edges.join("\n") === was.edges.join("\n")) return was;
+    return (selRef.current = next);
+  }, [nodes, edges]);
   const [result, setResult] = useState<CompileResult | null>(null);
   const [server, setServer] = useState<"unknown" | "online" | "offline">("unknown");
-  const [toast, setToast] = useState<string | null>(null);
   // ---- the project (folder) this canvas belongs to; legacy = an old-style flow in data/flows
   const [proj, setProj] = useState<Proj | null>(null);
   const projRef = useRef<Proj | null>(null);
@@ -198,9 +159,16 @@ function Editor() {
   // a view-only link opened (phase 7 item 76): the team page takes it first
   const [screen, setScreen] = useState<Screen>(() => (readDraft()?.project && (!TEAM || (loadMember() && !viewKeyInLink())) ? null : { k: "home" }));
   const [unsavedOf] = useState<string | null>(() => { const d = readDraft(); return d?.dirty && d.project ? d.project : null; });
-  const snap = useRef<string | null>(null); // the flow as it is in the folder (stableKey)
-  const snapFlow = useRef<Flow | null>(null); // … and as a flow (a panel's own autosave patches it)
-  const setSnap = (f: Flow) => { snapFlow.current = f; snap.current = stableKey(f); };
+  const snapFlow = useRef<Flow | null>(null); // the flow as it is in the folder (a panel's own autosave patches it)
+  const setSnap = (f: Flow) => { snapFlow.current = f; };
+  /** the board differs from what is in the folder (the name aside). Compared piece by piece, not as text: a big
+   *  factory turned into text took about 30 ms a moment after every change (phase 7 item 98) */
+  const unsaved = (f: Flow) => {
+    const b = snapFlow.current;
+    if (!b) return true;
+    const { name: _a, ...x } = f; const { name: _b, ...y } = b;
+    return !same(x, y);
+  };
   const [dirty, setDirty] = useState(false);
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
@@ -260,20 +228,20 @@ function Editor() {
   const rf = useReactFlow<AnvilNode, AnvilEdge>();
   const updateInternals = useUpdateNodeInternals();
 
-  const say = useCallback((msg: string) => { setToast(msg); window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3500); }, []);
+  const say = useCallback((msg: string) => sayToast(msg), []); // Toast.tsx: only the message line is drawn again
 
   // ---------- Agent library: a box is the gun, the Agent is the bullet (phase 3 section 10) ----------
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const [loadSeq, setLoadSeq] = useState(0); // a flow was opened: boxes take their Agents from the library
-  const library = useAgentLibrary({ flowName: name, nodes, setNodes, loadSeq, say });
+  const library = useAgentLibrary({ flowName: name, nodes: calmNodes, setNodes, loadSeq, say });
   const libraryRef = useRef(library);
   libraryRef.current = library;
   const [editAgent, setEditAgent] = useState<string | null>(null);
   // ---------- editing together (phase 7 item 6): a flow opened to the team, on the owner's ANVIL and the team web ----------
   const [sharedFlow, setSharedFlow] = useState(false); // owner: opened to the team · team web: opened from the owner's machine
   const liveBase = useRef<Flow | null>(null); // the flow as the owner's Server last had it, as far as this page knows
-  const live = useLive({ on: !!proj && sharedFlow && (!TEAM || teamLinked), name, loadSeq, nodes, edges, selected: sel.nodes, nodesRef, setNodes, setEdges,
+  const live = useLive({ on: !!proj && sharedFlow && (!TEAM || teamLinked), name, loadSeq, nodes: calmNodes, edges, selected: sel.nodes, nodesRef, setNodes, setEdges,
     getBase: () => liveBase.current,
     onBase: TEAM ? (f) => { api.liveBase(name, f).catch(() => {}); } : undefined,
     onAgent: (id, n, ex) => libraryRef.current.absorb(id, n, ex),
@@ -316,6 +284,9 @@ function Editor() {
   const [agentDrag, setAgentDragState] = useState<AgentDrag | null>(null);
   const agentDragRef = useRef<AgentDrag | null>(null);
   const setAgentDrag = (d: AgentDrag | null) => { agentDragRef.current = d; setAgentDragState(d); };
+  // the label that follows the pointer is moved by hand: the page is drawn again only when what is under it changes
+  // (phase 7 item 97: every move of the mouse drew the whole page)
+  const ghostRef = useRef<HTMLDivElement>(null);
   // the box under the pointer, looking through every layer (the mini map or a label may be drawn on top);
   // the shelf itself never counts as a box
   const boxAt = (x: number, y: number) => {
@@ -345,7 +316,13 @@ function Editor() {
       const d = agentDragRef.current;
       if (!d) return;
       const moved = d.moved || Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5;
-      setAgentDrag({ ...d, x: e.clientX, y: e.clientY, moved, over: moved ? boxAt(e.clientX, e.clientY) : null });
+      const next = { ...d, x: e.clientX, y: e.clientY, moved, over: moved ? boxAt(e.clientX, e.clientY) : null };
+      if (next.moved !== d.moved || next.over !== d.over) setAgentDrag(next);
+      else {
+        agentDragRef.current = next;
+        const g = ghostRef.current;
+        if (g) { g.style.left = `${next.x + 12}px`; g.style.top = `${next.y + 8}px`; }
+      }
     };
     const up = (e: PointerEvent) => {
       const d = agentDragRef.current;
@@ -377,14 +354,27 @@ function Editor() {
     return m;
   }, [result]);
 
+  // a box whose look did not change is handed over as the very same object as before, so React Flow keeps it as it
+  // is instead of making all of them again (phase 7 item 97: dragging one box made every box over at each frame)
+  const shownNodes = useRef(new Map<string, { from: AnvilNode; z: number; cls?: string; grip: boolean; out: AnvilNode }>());
   const displayNodes = useMemo(() => {
     const byId = new Map(nodes.map((n) => [n.id, n]));
-    return nodes.map((n) => {
+    const next = new Map<string, { from: AnvilNode; z: number; cls?: string; grip: boolean; out: AnvilNode }>();
+    const out = nodes.map((n) => {
       const d = depthOf(n.id, byId);
       const flag = issueByNode.get(n.id);
       const target = agentDrag?.moved && agentDrag.over === n.id ? " agent-drop" : "";
-      return { ...n, zIndex: n.type === "group" ? d * 10 : d * 10 + 5, className: (flag ? `issue-${flag}` : "") + target || undefined };
+      // an open group moves by its head; its empty room moves the view (phase 7 item 95)
+      const grip = n.type === "group" && !(n.data as { collapsed?: boolean }).collapsed;
+      const z = n.type === "group" ? d * 10 : d * 10 + 5, cls = (flag ? `issue-${flag}` : "") + target || undefined;
+      const had = shownNodes.current.get(n.id);
+      const o = had && had.from === n && had.z === z && had.cls === cls && had.grip === grip ? had.out
+        : { ...n, ...(grip ? { dragHandle: `.${GROUP_DRAG}` } : {}), zIndex: z, className: cls };
+      next.set(n.id, { from: n, z, cls, grip, out: o });
+      return o;
     });
+    shownNodes.current = next;
+    return out;
   }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved]);
 
   // the machines' colours (phase 5 D), by the order they joined
@@ -405,6 +395,8 @@ function Editor() {
     let alive = true;
     let timer = 0;
     const tick = async () => {
+      // the page is not on the screen: asked again as soon as it is (phase 7 item 97)
+      if (document.hidden) { timer = window.setTimeout(tick, 1000); return; }
       const got: Record<string, RunStatus> = {};
       const over: string[] = [];
       await Promise.all(alsoIds.map(async (id) => {
@@ -414,7 +406,7 @@ function Editor() {
         } catch { /* asked again next time */ }
       }));
       if (!alive) return;
-      setAlsoRuns(got);
+      setAlsoRuns(ifNew(got));
       if (over.length) setAlsoIds((ids) => ids.filter((x) => !over.includes(x))); // finished or cancelled: off the list
       timer = window.setTimeout(tick, 1500);
     };
@@ -438,10 +430,24 @@ function Editor() {
   // pieces that just left a box run along its pipes as dots in the colour of the machine that made them
   const [pulses, setPulses] = useState<Record<string, Pulse[]>>({});
   const seenDone = useRef<Set<string>>(new Set());
+  // what each pipe had carried at the last look of this run (phase 7 item 96): a pipe that does not start at a box
+  // (an input, a gate, a group's way out) has no finished job to start its dots, so its count going up does
+  const seenEdges = useRef<{ run: string; n: Record<string, number> }>({ run: "", n: {} });
   useEffect(() => {
-    const recent = viewRun?.live?.recent;
-    if (!recent?.length) return;
+    if (!viewRun) return;
+    const recent = viewRun.live?.recent ?? [];
     const add: Record<string, Pulse[]> = {};
+    const counts = viewRun.edges ?? {};
+    if (seenEdges.current.run !== viewRun.run_id) seenEdges.current = { run: viewRun.run_id, n: { ...counts } };
+    else {
+      const kind = new Map(nodes.map((n) => [n.id, n.type]));
+      for (const e of edges) {
+        const now = counts[e.id] ?? 0, more = now - (seenEdges.current.n[e.id] ?? 0);
+        if (more <= 0 || kind.get(e.source) === "box") continue;
+        for (let k = 0; k < Math.min(more, 3); k++) (add[e.id] ??= []).push({ key: `e:${e.id}:${now}:${k}`, color: "#2e7d4f" });
+      }
+      seenEdges.current.n = { ...counts };
+    }
     for (const r of recent) {
       if (seenDone.current.has(r.id)) continue;
       seenDone.current.add(r.id);
@@ -472,6 +478,7 @@ function Editor() {
     const boxes: Record<string, NonNullable<LiveView>["boxes"][string]> = {};
     for (const [bid, c] of Object.entries(run.boxes)) { const { label: _l, ...counts } = c; boxes[bid] = counts; }
     const crew: Record<string, Crew> = {};
+    const nodes = calmNodes;
     for (const n of nodes) if (n.type === "box") crew[n.id] = crewOf(run.live, [n.id]);
     for (const g of nodes) if (g.type === "group") {
       const inside = [...descendants(g.id, nodes)];
@@ -483,12 +490,16 @@ function Editor() {
     for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
     return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
       crew, colors, names: run.live?.workers ?? {}, avg, pulses };
-  }, [viewRun, nodes, statsMode, flowStats, colors, pulses]);
+  }, [viewRun, calmNodes, statsMode, flowStats, colors, pulses]);
 
+  // like the boxes: a pipe whose look did not change is the same object as before (phase 7 item 97)
+  const shownEdges = useRef(new Map<string, { from: AnvilEdge; key: string; out: AnvilEdge }>());
   const displayEdges = useMemo(() => {
+    const nodes = calmNodes;
     const byId = new Map(nodes.map((n) => [n.id, n]));
+    const next = new Map<string, { from: AnvilEdge; key: string; out: AnvilEdge }>();
     const issueEdges = new Set((result?.issues ?? []).filter((i) => i.edge && i.level !== "info").map((i) => i.edge));
-    return edges.map((e) => {
+    const out = edges.map((e) => {
       const s = byId.get(e.source), t = byId.get(e.target);
       const sh = parseHandle(e.sourceHandle), th = parseHandle(e.targetHandle);
       const innerOfCollapsed = s?.type === "group" && s.data.collapsed && (sh?.inner || th?.inner) && e.source === e.target;
@@ -497,29 +508,59 @@ function Editor() {
       const depth = scope ? depthOf(scope, byId) + 1 : 0;
       const loop = e.data?.maxHops != null;
       const flowed = run?.edges[e.id];
-      const label = run
-        ? (flowed ? `${flowed} ซอง` : undefined)
-        : loop ? `วนได้ ${e.data?.maxHops} รอบ` : undefined;
+      // phase 7 item 96 (owner 16 Nov 2026: "เส้นวิ่งๆแบบนี้ ทำไมถึงมีแค่บางกล่อง และบางชนิดที่เป็นเส้นประอะ"): each look
+      // means one thing. Moving = a dot that just left (FlowEdge), green and still = carried this run, orange dashed
+      // still ↺ = a way back (a side line, not the main one), faded = valve shut. The old moving dashes are gone
+      const label = loop
+        ? `↺ วนได้ ${e.data?.maxHops} รอบ${run && flowed ? ` · ${flowed} ซอง` : ""}`
+        : run && flowed ? `${flowed} ซอง` : undefined;
       // a pipe given a colour: that colour, the arrow too (red for a problem, blue when selected still win)
       const color = e.data?.color;
       // owner 11 Nov 2026: "เส้นนี้ ที่ถูกวาวปิด มันจะจางลง ให้รู้ว่าสายนี้ถูกปิด"
       const off = shutValve(s, valves) || shutValve(t, valves) || (s?.type === "gate" && s.data.gtype === "store" && !gateOpen(s, valves));
-      return {
-        ...e, hidden, zIndex: depth * 10 + 3,
-        animated: !!(run?.state === "running" && flowed),
-        className: [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : "",
-          color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : "", off ? "edge-off" : ""].join(" ").trim() || undefined,
+      // what the pipe is, said when the mouse is on it
+      const tip = off ? "วาล์วปิดอยู่ · ไม่มีอะไรผ่านท่อนี้"
+        : loop ? `↺ ท่อวนกลับ: ส่งงานย้อนไปทำใหม่ได้สูงสุด ${e.data?.maxHops} รอบ${run ? (flowed ? ` · รอบนี้ส่งไปแล้ว ${flowed} ซอง` : " · รอบนี้ยังไม่มีอะไรวนกลับ") : ""}`
+        : run ? (flowed ? `รอบนี้ส่งไปแล้ว ${flowed} ซอง · จุดวิ่ง = ซองที่เพิ่งออกไปตอนนี้` : "รอบนี้ยังไม่มีอะไรผ่านท่อนี้")
+        : undefined;
+      const className = [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : "",
+        color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : "", off ? "edge-off" : ""].join(" ").trim() || undefined;
+      const z = depth * 10 + 3;
+      const key = `${hidden}|${z}|${className}|${label}|${tip}`;
+      const had = shownEdges.current.get(e.id);
+      const o = had && had.from === e && had.key === key ? had.out : {
+        ...e, hidden, zIndex: z, className,
         ...(color ? { style: { ...e.style, ["--pipe" as string]: color }, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color } } : {}),
-        label,
-      };
+        label, data: { ...e.data, tip },
+      } as AnvilEdge;
+      next.set(e.id, { from: e, key, out: o });
+      return o;
     });
-  }, [edges, nodes, result, run, valves]);
+    shownEdges.current = next;
+    return out;
+  }, [edges, calmNodes, result, run, valves]);
 
   // ---------- live validation via server ----------
-  const flow = useMemo(() => toFlow(name, nodes, edges), [name, nodes, edges]);
-  const structureKey = useMemo(() => JSON.stringify({
-    n: flow.nodes.map(({ x, y, w, h, ...rest }) => rest), e: flow.edges,
-  }), [flow]);
+  // the same flow object while nothing in it changed: selecting a box, a box measured again, or the board drawn again
+  // for any other reason does not count as an edit, so the check, the draft and the unsaved mark below do not run
+  // (phase 7 item 98: a click on a box of a 171-box factory took about 240 ms, half of it the flow turned into text)
+  const flowPrev = useRef<Flow | null>(null);
+  const flow = useMemo(() => {
+    const f = toFlow(name, calmNodes, edges), p = flowPrev.current;
+    if (p && same(p, f)) return p;
+    flowPrev.current = f;
+    return f;
+  }, [name, calmNodes, edges]);
+  // the check is asked again only when what is in the flow changed, not where things are
+  const structPrev = useRef<Flow | null>(null);
+  const structSeq = useRef(0);
+  const structureKey = useMemo(() => {
+    const p = structPrev.current;
+    structPrev.current = flow;
+    const bare = (f: Flow) => f.nodes.map(({ x: _x, y: _y, w: _w, h: _h, ...rest }) => rest);
+    if (p && (p === flow || (same(p.edges, flow.edges) && same(bare(p), bare(flow))))) return structSeq.current;
+    return ++structSeq.current;
+  }, [flow]);
   // only the answer to the newest check counts: while editing together changes come in bursts and the checks
   // overlap; an older answer arriving last showed problems already fixed (10 Nov 2026: "ยังไม่มี AGENTS.md"
   // on a box whose Agent had just been put in from another screen)
@@ -536,9 +577,9 @@ function Editor() {
   // "● มีที่ยังไม่บันทึก": the canvas differs from what is in the folder (checked a moment after a change)
   useEffect(() => {
     const t = window.setTimeout(() => {
-      if (snap.current === null) return; // nothing opened yet: the work kept from last time stays as it is
+      if (snapFlow.current === null) return; // nothing opened yet: the work kept from last time stays as it is
       // edited together on the owner's ANVIL: the Server keeps the folder up to date by itself
-      const d = !(liveRunRef.current && !TEAM) && stableKey(flow) !== snap.current;
+      const d = !(liveRunRef.current && !TEAM) && unsaved(flow);
       setDirty(d);
       try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ name, flow, project: projRef.current?.name ?? null, dirty: d })); } catch { /* ignore */ }
     }, 400);
@@ -574,7 +615,7 @@ function Editor() {
             const next = { ...now, stamp: r.stamp, files: r.files };
             projRef.current = next; setProj(next);
           }
-          setDirty(stableKey(flowRef.current) !== snap.current);
+          setDirty(unsaved(flowRef.current));
         } catch (e) { say(`บันทึกแผงของ ${n.label} ลงโฟลเดอร์ไม่ได้: ${(e as Error).message}`); }
         finally { saving.current = false; }
       }
@@ -587,15 +628,10 @@ function Editor() {
   // team members asking for access (phase 7 item 2) count with the machines waiting for approval
   const [pendingMembers, setPendingMembers] = useState(0);
   const refreshWorkers = useCallback(async () => {
-    try { setWorkers(await api.workers()); } catch { /* server offline */ }
+    try { const w = await api.workers(); setWorkers(ifNew<WorkersState | null>(w)); } catch { /* server offline */ }
     try { setPendingMembers((await api.members()).members.filter((m) => m.status === "pending").length); } catch { /* older server */ }
   }, []);
-  useEffect(() => {
-    if (TEAM) return; // the team web has no machines
-    refreshWorkers();
-    const t = window.setInterval(refreshWorkers, 3000);
-    return () => window.clearInterval(t);
-  }, [refreshWorkers]);
+  // (asked every few seconds with the rest: "pulse" below; refreshWorkers is for right after a change)
 
   // saved run settings ("แบบการรัน") of this flow, phase 5 E
   const [presets, setPresets] = useState<RunPreset[]>([]);
@@ -616,19 +652,7 @@ function Editor() {
     catch (e) { say(`บันทึกไม่ได้: ${(e as Error).message}`); }
   };
 
-  useEffect(() => {
-    if (TEAM) return; // valves and clocks act on runs: none in the team web
-    let alive = true;
-    const tick = async () => {
-      try {
-        const [v, sch] = await Promise.all([api.valves(name), api.schedule(name)]);
-        if (alive) { setValves(v); setScheduleState(sch); }
-      } catch { /* server offline */ }
-    };
-    tick();
-    const t = window.setInterval(tick, 4000);
-    return () => { alive = false; window.clearInterval(t); };
-  }, [name]);
+  // (valves and clocks: asked with the rest, "pulse" below; none in the team web, they act on runs)
 
   useEffect(() => {
     if (!runId || (TEAM && !teamLinked)) { setRun(null); return; }
@@ -636,10 +660,11 @@ function Editor() {
     let alive = true;
     let timer = 0;
     const tick = async () => {
+      if (document.hidden) { timer = window.setTimeout(tick, 1000); return; } // asked again once it is on the screen
       try {
         const st = await api.runStatus(runId);
         if (!alive) return;
-        setRun(st);
+        setRun(ifNew<RunStatus | null>(st));
         if (st.state === "running" || st.state === "stopping") timer = window.setTimeout(tick, 1000);
         else if (st.state === "waiting" || st.state === "stopped") timer = window.setTimeout(tick, 2000);
       } catch {
@@ -659,7 +684,7 @@ function Editor() {
   useEffect(() => {
     if (!statsFlow) { setFlowStats(null); return; }
     let alive = true;
-    api.flowStats(statsFlow).then((r) => { if (alive) setFlowStats({ ...r, name: statsFlow }); }).catch(() => { if (alive) setFlowStats(null); });
+    api.flowStats(statsFlow).then((r) => { if (alive) setFlowStats(ifNew<typeof flowStats>({ ...r, name: statsFlow })); }).catch(() => { if (alive) setFlowStats(null); });
     return () => { alive = false; };
   }, [statsFlow, doneJobs, run?.state, statsSeq]);
 
@@ -858,33 +883,89 @@ function Editor() {
   // ---------- pipes to other factories (phase 7 10C) ----------
   const receiveIds = useMemo(() => nodes.filter((n) => n.type === "gate" && n.data.gtype === "receive").map((n) => n.id).join(","), [nodes]);
   const [inboxWaiting, setInboxWaiting] = useState<Record<string, number>>({});
-  useEffect(() => {
-    if (TEAM || !receiveIds) { setInboxWaiting({}); return; }
-    let alive = true;
-    const tick = () => api.inbox(name).then((r) => { if (alive) setInboxWaiting(r.waiting); }).catch(() => {});
-    tick();
-    const t = window.setInterval(tick, 5000);
-    return () => { alive = false; window.clearInterval(t); };
-  }, [name, receiveIds, runId, runOpen]);
+  useEffect(() => { if (TEAM || !receiveIds) setInboxWaiting({}); }, [receiveIds]); // asked with the rest: "pulse"
   // a run the Server started by itself for this factory (pieces came in from another factory with "start by itself" on,
   // or the clock's time came): its run bar comes up here too, when no other run is being watched here and the bar
   // was not closed with ✕ before · phase 7 10C
   const runState = run && run.run_id === runId ? run.state : null;
+  // asked only while no run that still goes is watched here (or being loaded)
+  const wantsServerRun = !(runId && runState !== "finished" && runState !== "cancelled");
+  const onServerRun = useRef<(sr: ServerRun) => void>(() => {});
+  onServerRun.current = (sr) => {
+    if (!sr || !wantsServerRun || sr.run_id === runId || closedRuns().includes(sr.run_id)) return;
+    writeRunId(sr.run_id); setRunId(sr.run_id);
+    say(sr.why === "clock" ? "ถึงเวลาตามนาฬิกา Server เริ่มรอบให้เองแล้ว" : sr.why === "inbox"
+      ? "มีของจากโรงงานอื่นเข้ามา Server เริ่มรอบให้เองแล้ว" : "Server เริ่มรอบให้เองแล้ว");
+  };
+
+  // ---------- what the board asks the Server every few seconds (phase 7 item 98) ----------
+  // One question every 3 s instead of six on six clocks: machines and members waiting, valves and clocks, pieces
+  // waiting in inboxes, a run the Server started by itself. When nothing changed the Server says only "same" and
+  // the last answer stands (put again, so a value changed here meanwhile is set back to what the Server has).
+  // A Server from before item 98 (not started again yet) does not know the question: then the six are asked one by one.
+  const pulseWants = useRef({ inbox: false, serverRun: false });
+  pulseWants.current = { inbox: !!receiveIds, serverRun: wantsServerRun };
+  const pulseNow = useRef<() => void>(() => {});
   useEffect(() => {
-    if (TEAM || !name) return;
-    if (runId && runState !== "finished" && runState !== "cancelled") return; // watching a run that still goes (or loading it)
-    let alive = true;
-    const tick = () => api.serverRun(name).then(({ run: sr }) => {
-      if (!alive || !sr || sr.run_id === runId || closedRuns().includes(sr.run_id)) return;
-      writeRunId(sr.run_id); setRunId(sr.run_id);
-      say(sr.why === "clock" ? "ถึงเวลาตามนาฬิกา Server เริ่มรอบให้เองแล้ว" : sr.why === "inbox"
-        ? "มีของจากโรงงานอื่นเข้ามา Server เริ่มรอบให้เองแล้ว" : "Server เริ่มรอบให้เองแล้ว");
-    }).catch(() => {});
+    if (TEAM) return; // the team web has no machines, valves or runs of its own
+    let alive = true, legacy = false, busy = false;
+    let last: BoardPulse | null = null;
+    const put = (r: BoardPulse) => {
+      if (r.workers) setWorkers(ifNew<WorkersState | null>(r.workers));
+      if (r.pending_members !== undefined) setPendingMembers(r.pending_members);
+      if (r.valves) setValves(ifNew(r.valves));
+      if (r.schedule) setScheduleState(ifNew<{ active: boolean; next: Record<string, string> } | null>(r.schedule));
+      if (r.inbox) setInboxWaiting(ifNew(r.inbox.waiting));
+      if (r.server_run) onServerRun.current(r.server_run.run);
+    };
+    const oneByOne = async (parts: PulsePart[]): Promise<BoardPulse> => {
+      const r: BoardPulse = { v: "" };
+      const ask = async <T,>(want: boolean, f: () => Promise<T>, keep: (x: T) => void) => {
+        if (!want) return;
+        try { keep(await f()); } catch { /* server offline */ }
+      };
+      await Promise.all([
+        ask(parts.includes("workers"), () => api.workers(), (x) => { r.workers = x; }),
+        ask(parts.includes("workers"), () => api.members(), (x) => { r.pending_members = x.members.filter((m) => m.status === "pending").length; }),
+        ask(parts.includes("valves"), () => api.valves(name), (x) => { r.valves = x; }),
+        ask(parts.includes("valves"), () => api.schedule(name), (x) => { r.schedule = x; }),
+        ask(parts.includes("inbox"), () => api.inbox(name), (x) => { r.inbox = x; }),
+        ask(parts.includes("server_run"), () => api.serverRun(name), (x) => { r.server_run = x; }),
+      ]);
+      return r;
+    };
+    const tick = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const w = pulseWants.current;
+        const parts: PulsePart[] = ["workers", ...(name ? ["valves" as const] : []), ...(name && w.inbox ? ["inbox" as const] : []),
+          ...(name && w.serverRun ? ["server_run" as const] : [])];
+        let r: BoardPulse;
+        if (legacy) r = await oneByOne(parts);
+        else {
+          try {
+            r = await api.pulse(name || "-", parts, last?.v ?? "");
+            if (r.same && last) r = last;
+          } catch (e) {
+            if (!/not found|^404$/i.test((e as Error).message)) return; // offline: asked again on the next tick
+            legacy = true;
+            r = await oneByOne(parts);
+          }
+        }
+        if (!alive) return;
+        last = r.v ? r : null;
+        put(r);
+      } finally { busy = false; }
+    };
+    pulseNow.current = () => { void tick(); };
     tick();
-    const t = window.setInterval(tick, 5000);
-    return () => { alive = false; window.clearInterval(t); };
+    const stop = every(tick, 3000);
+    return () => { alive = false; stop(); pulseNow.current = () => {}; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, runId, runState]);
+  }, [name]);
+  // asked again at once when what it needs changed: a receive gate added, a run started, opened or ended
+  useEffect(() => { pulseNow.current(); }, [receiveIds, runId, runOpen, runState]);
   const clearInbox = async (gid: string) => {
     try {
       const r = await api.clearInbox(name, gid);
@@ -918,11 +999,11 @@ function Editor() {
     if (TEAM && !teamLinked) { setNotes([]); return; }
     let alive = true;
     // asked again every 15 s: an Agent may have changed one during a run, someone else may have saved one
-    const tick = () => api.notes(name).then((r) => { if (alive) { setNotes(r.notes); setNotesErr(""); } })
+    const tick = () => api.notes(name).then((r) => { if (alive) { setNotes(ifNew<NoteDoc[] | null>(r.notes)); setNotesErr(""); } })
       .catch((e) => { if (alive) setNotesErr(`โหลด Note ไม่ได้: ${(e as Error).message}`); });
     tick();
-    const t = window.setInterval(tick, 15000);
-    return () => { alive = false; window.clearInterval(t); };
+    const stop = every(tick, 15000);
+    return () => { alive = false; stop(); };
   }, [name, teamLinked, notesSeq, run?.jobs.DONE]);
   const canEditNotes = !viewOnly && (TEAM ? !!teamCanRun : true);
   const noteUses = (nid: string) => nodes.flatMap((n) => (n.type === "box" && n.data.notes?.some((r) => r.id === nid)
@@ -964,11 +1045,11 @@ function Editor() {
     if (!showList) return; // asked only while the list is on screen
     let alive = true;
     const tick = () => api.projectsOverview()
-      .then((r) => { if (alive) { setOverview(r.projects); setOverviewErr(""); } })
+      .then((r) => { if (alive) { setOverview(ifNew<ProjectRow[] | null>(r.projects)); setOverviewErr(""); } })
       .catch((e) => { if (alive) setOverviewErr(`โหลดรายการไม่ได้: ${(e as Error).message}`); });
     tick();
-    const t = window.setInterval(tick, 6000);
-    return () => { alive = false; window.clearInterval(t); };
+    const stop = every(tick, 6000);
+    return () => { alive = false; stop(); };
   }, [showList, name]);
   /** another project from the left tab: one flow at a time, the one open now is closed first (openProject
    *  replaces it and asks about unsaved changes; the team web fetches the owner's flow first) */
@@ -1005,10 +1086,10 @@ function Editor() {
     if (stockFor.current !== name) { stockFor.current = name; setStock({}); }
     if (TEAM && !teamLinked) { setStock({}); return; }
     let alive = true;
-    const tick = () => api.stock(name).then((r) => { if (alive) setStock(r.boxes); }).catch(() => {});
+    const tick = () => api.stock(name).then((r) => { if (alive) setStock(ifNew(r.boxes)); }).catch(() => {});
     tick();
-    const t = window.setInterval(tick, 10000);
-    return () => { alive = false; window.clearInterval(t); };
+    const stop = every(tick, 10000);
+    return () => { alive = false; stop(); };
   }, [name, teamLinked, stockKey, stockSeq]);
   const canRunBox = TEAM ? teamCanRun : true;
   /** the run being watched is one this person may stop (the owner: any · a team member: their own) */
@@ -1256,8 +1337,17 @@ function Editor() {
     window.setTimeout(() => updateInternals(gid), 0);
   }, [setNodes, updateInternals]);
 
-  const countInside = useCallback((gid: string) =>
-    [...descendants(gid, nodes)].filter((id) => nodes.find((n) => n.id === id)?.type === "box").length, [nodes]);
+  // counted once per change of the board (each group reads its number at every look, phase 7 item 97)
+  const groupCounts = useMemo(() => {
+    const kind = new Map(calmNodes.map((n) => [n.id, n.type]));
+    const inside = new Map<string, number>(), lying = new Map<string, number>();
+    for (const g of calmNodes) if (g.type === "group") {
+      if (g.data.collapsed) inside.set(g.id, [...descendants(g.id, calmNodes)].filter((id) => kind.get(id) === "box").length);
+      else lying.set(g.id, lyingOn(calmNodes, g.id).length);
+    }
+    return { inside, lying };
+  }, [calmNodes]);
+  const countInside = useCallback((gid: string) => groupCounts.inside.get(gid) ?? 0, [groupCounts]);
 
   // ---- into a group (owner 10 Nov 2026: a box dragged onto a group did not move or collapse with it)
   const nameOf = (id: string) => nodes.find((n) => n.id === id)?.data.label ?? "";
@@ -1270,14 +1360,18 @@ function Editor() {
     say(`ย้าย${r.moved > 1 ? ` ${r.moved} ชิ้น` : ` "${nameOf(ids[0])}"`} เข้ากรุ๊ป "${nameOf(gid)}" แล้ว · ยุบหรือลากกรุ๊ป ของข้างในไปด้วย`
       + (edges.length !== r.edges.length ? " · ท่อที่ข้ามขอบต่อผ่านพอร์ตของกรุ๊ปให้แล้ว" : ""));
   };
-  const lyingCount = useCallback((gid: string) => lyingOn(nodes, gid).length, [nodes]);
+  const lyingCount = useCallback((gid: string) => groupCounts.lying.get(gid) ?? 0, [groupCounts]);
   const adoptInto = (gid: string) => {
     const ids = lyingOn(nodes, gid);
     if (!ids.length) { say("ไม่มีกล่องหรือเกตที่วางทับกรุ๊ปนี้อยู่"); return; }
     putInto(ids, gid);
   };
   /** a drag ended: what was dropped onto an open group goes into it */
-  const onNodeDragStop = (_e: unknown, _n: AnvilNode, dragged: AnvilNode[]) => {
+  const mapClick = useCallback((_: unknown, p: { x: number; y: number }) => { rf.setCenter(p.x, p.y, { zoom: rf.getZoom(), duration: 300 }); }, [rf]);
+  // the same function at every redraw (it calls the newest one), so the canvas is not set up again (item 97)
+  const dragStopRef = useRef<(e: unknown, n: AnvilNode, d: AnvilNode[]) => void>(() => {});
+  const onNodeDragStop = useCallback((e: unknown, n: AnvilNode, d: AnvilNode[]) => dragStopRef.current(e, n, d), []);
+  dragStopRef.current = (_e: unknown, _n: AnvilNode, dragged: AnvilNode[]) => {
     setGuides((g) => (g.length ? [] : g));
     dragActive.current = false;
     if (viewOnly || !dragged.length) return;
@@ -1632,13 +1726,26 @@ function Editor() {
     return `${label(nid)} · ${p?.name ?? pid}`;
   };
 
-  return (
-    <EditorContext.Provider value={{ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, boardStats: flowStats?.name === name ? flowStats.stats : undefined, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
+  // what the boxes and pipes read (context.ts): put in while the page is drawn, the boxes told once it is on screen,
+  // each drawn again only if its own part changed (phase 7 item 97)
+  const boardApi = useSteadyApi({ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, boardStats: flowStats?.name === name ? flowStats.stats : undefined, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
       stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
       notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
-      openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined }}>
+      openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined });
+  const [board] = useState(() => editorStore(boardApi));
+  board.put(boardApi);
+  useLayoutEffect(() => board.tell());
+  useEffect(() => { warm(); }, []);
+  // the speed checks (perf.ts) reach the board through these, in the dev server only
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    perfHooks({ show: (f) => { setScreen(null); setProj(null); projRef.current = null; setLegacy(false); showFlow(f, f.name); },
+      change: onNodesChangeSnap, rf, say, setRun, name: () => name });
+  });
+  return (
+    <EditorContext.Provider value={board}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -1651,12 +1758,6 @@ function Editor() {
           <input className="flow-name" value={nameDraft} title={proj ? "ชื่อโปรเจกต์ (กด Enter เพื่อเปลี่ยน)" : "ชื่อผัง"}
             onChange={(e) => { setNameDraft(e.target.value); if (!proj) setName(e.target.value); }}
             onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setNameDraft(name); } }} />
-          {!TEAM && (proj || legacy) && (
-            <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`}
-              title={dirty ? "มีที่แก้แต่ยังไม่บันทึก" : savedAt ? `บันทึก${proj ? "ลงโฟลเดอร์" : ""}แล้ว ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "ตรงกับที่บันทึกไว้"}>
-              {dirty ? "● ยังไม่บันทึก" : savedAt ? `✓ บันทึก ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "✓ บันทึกแล้ว"}
-            </span>
-          )}
           <div className="sep" />
           <button onClick={history.undo} disabled={!(liveRun ? live.canUndo : history.canUndo)} title={liveRun ? "ย้อนเฉพาะที่คุณแก้ (Ctrl+Z)" : "ย้อน (Ctrl+Z)"} aria-label="ย้อน">↶</button>
           <button onClick={history.redo} disabled={!(liveRun ? live.canRedo : history.canRedo)} title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ">↷</button>
@@ -1705,6 +1806,14 @@ function Editor() {
             { label: "นำเข้า JSON…", onClick: () => fileInput.current?.click() },
             { label: "ส่งออก JSON", onClick: exportJson },
           ]} />
+          {/* right beside its button (phase 7 item 93, owner 16 Nov 2026: "จุดที่เขียนว่าบันทึกแล้ว กับปุ่มบันทึก อยู่ห่างกัน
+              คนละฝากเลย"): what is saved and the button that saves it are read together */}
+          {!TEAM && (proj || legacy) && (
+            <span className={`save-state small ${dirty ? "lv-warning" : "lv-ok"}`}
+              title={dirty ? "มีที่แก้แต่ยังไม่บันทึก" : savedAt ? `บันทึก${proj ? "ลงโฟลเดอร์" : ""}แล้ว ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "ตรงกับที่บันทึกไว้"}>
+              {dirty ? "● ยังไม่บันทึก" : savedAt ? `✓ บันทึก ${savedAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "✓ บันทึกแล้ว"}
+            </span>
+          )}
           {!TEAM && <button className="primary" onClick={save}>บันทึก</button>}
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
@@ -1844,6 +1953,7 @@ function Editor() {
             </button>
           )}
           <div className="canvas" ref={canvasRef}>
+            <Profiler id="canvas" onRender={onCanvasRender}>
             <ReactFlow<AnvilNode, AnvilEdge>
               nodes={displayNodes}
               edges={displayEdges}
@@ -1856,40 +1966,36 @@ function Editor() {
               onNodesDelete={onNodesDelete}
               onNodeDragStop={onNodeDragStop}
               isValidConnection={isValidConnection}
-              defaultEdgeOptions={{ markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } }}
-              deleteKeyCode={viewOnly ? null : ["Delete", "Backspace"]}
+              defaultEdgeOptions={EDGE_OPTIONS}
+              deleteKeyCode={viewOnly ? null : DELETE_KEYS}
               nodesDraggable={!viewOnly}
               nodesConnectable={!viewOnly}
-              multiSelectionKeyCode={["Control", "Meta"]}
+              multiSelectionKeyCode={MULTI_KEYS}
               selectionKeyCode="Shift"
               elevateNodesOnSelect={false}
               connectionRadius={28}
               fitView
-              fitViewOptions={{ padding: 0.15 }}
+              fitViewOptions={FIT_OPTIONS}
               minZoom={0.05}
             >
               <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
-              <MiniMap pannable zoomable nodeStrokeWidth={2} />
+              <FarView />
+              {/* a click on the map takes the view there, at the same zoom (phase 7 item 94, owner 16 Nov 2026: "map ตรงมุม
+                  ขวาล่างของนายจะมีไปทำไม ถ้ามันกดอะไรไม่ได้เลย จริงๆเวลาคลิีกแมพ ผังควรจะมูฟไปตรงนั้นนะ") · dragging it still
+                  moves the view, the wheel on it zooms · groups are frames on it, boxes are solid, so it can be read */}
+              <MiniMap pannable zoomable nodeStrokeWidth={2} className="anvil-map" ariaLabel="แผนที่ผัง · คลิกเพื่อไปตรงนั้น"
+                onClick={mapClick} nodeColor={mapColor} nodeStrokeColor={mapStroke}
+                maskColor="rgba(40, 40, 40, 0.18)" maskStrokeColor="#2f6fe4" maskStrokeWidth={3} />
               <Controls />
               <MeasureFix />
               <SnapGuides guides={guides} />
             </ReactFlow>
-            {toast && <div className="toast">{toast}</div>}
+            </Profiler>
+            <Toast />
             {!TEAM && <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>}
-            {legendOpen && (
-              <div className="legend" onClick={() => setLegendOpen(false)}>
-                <div className="lg-row"><b>อ่านภาพตอนรัน</b><span className="grow" /><button className="link small">ปิด</button></div>
-                <div className="lg-row"><span className="crew inline"><span className="dots"><i style={{ background: "#168a7a" }} /><i style={{ background: "#3557c4" }} /></span><b>2</b><span className="s">⚡<b>3</b></span></span>
-                  ป้ายบนกล่อง: กี่เครื่อง (จุดสี = เครื่องไหน) และกี่ session ที่ทำพร้อมกันอยู่</div>
-                <div className="lg-row"><span className="slot" style={{ ["--c" as string]: "#3557c4" }}><span className="f" style={{ width: "55%" }} /></span>
-                  ① กำลังทำ: 1 แถบ = 1 session สีของเครื่องที่ทำ แถบเต็มเมื่อใกล้เวลาเฉลี่ยของกล่อง</div>
-                <div className="lg-row"><span className="slot done" /> ② ทำเสร็จ: ขึ้น ✓ เขียว</div>
-                <div className="lg-row"><span className="lg-dot" /> ③ ไหลไปกล่องถัดไป: จุดวิ่งตามท่อ สีเดียวกับเครื่องที่ทำ</div>
-                <div className="lg-row muted">สีของแต่ละเครื่องดูได้ในแท็บ "เครื่อง" ทางขวา</div>
-              </div>
-            )}
+            {legendOpen && <RunLegend onClose={() => setLegendOpen(false)} />}
             {agentDrag?.moved && (
-              <div className={`drag-ghost agent-ghost${agentDrag.over ? " ok" : ""}`} style={{ left: agentDrag.x + 12, top: agentDrag.y + 8 }}>
+              <div ref={ghostRef} className={`drag-ghost agent-ghost${agentDrag.over ? " ok" : ""}`} style={{ left: agentDrag.x + 12, top: agentDrag.y + 8 }}>
                 {agentDrag.label}{agentDrag.over ? " · ปล่อยเพื่อแปะ" : agentDrag.fromBox ? " · ปล่อยนอกกล่อง = คืนเข้าคลัง" : " · ปล่อยบนกล่องงาน"}
               </div>
             )}

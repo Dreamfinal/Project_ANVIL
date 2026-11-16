@@ -313,6 +313,12 @@ export class LiveGone extends Error {
   constructor(message: string, public renamedTo?: string) { super(message); }
 }
 
+export type PulsePart = "workers" | "valves" | "inbox" | "server_run";
+export type ServerRun = { run_id: string; created_at: string; why: "inbox" | "clock" | "other" } | null;
+export type BoardPulse = { v: string; same?: boolean; workers?: WorkersState; pending_members?: number;
+  valves?: Record<string, boolean>; schedule?: { active: boolean; next: Record<string, string> };
+  inbox?: { waiting: Record<string, number> }; server_run?: { run: ServerRun } };
+
 export const api = {
   liveSync: async (name: string, body: unknown): Promise<LiveReply> => {
     const res = await fetch(`/api/live/${encodeURIComponent(name)}/sync`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -432,6 +438,10 @@ export const api = {
   bucketDelete: (bucket: string, what: { ids?: string[]; all?: boolean; drop?: boolean }) =>
     call<{ deleted: number }>("POST", `/api/memory/${encodeURIComponent(bucket)}/delete`, what),
   inbox: (flow: string) => call<{ waiting: Record<string, number> }>("GET", `/api/flows/${encodeURIComponent(flow)}/inbox`),
+  /** what the owner's board asks every few seconds, in one question (phase 7 item 98): only the parts asked for;
+   *  {v, same: true} when nothing changed since the answer whose fingerprint is v */
+  pulse: (flow: string, parts: PulsePart[], v: string) => call<BoardPulse>("GET",
+    `/api/flows/${encodeURIComponent(flow)}/pulse?parts=${parts.join(",")}&v=${encodeURIComponent(v)}`),
   /** a run the Server started by itself for this factory (pieces from another factory · the clock) that is still going */
   serverRun: (flow: string) => call<{ run: { run_id: string; created_at: string; why: "inbox" | "clock" | "other" } | null }>(
     "GET", `/api/flows/${encodeURIComponent(flow)}/server-run`),

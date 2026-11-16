@@ -1,6 +1,6 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { memo, useContext } from "react";
-import { EditorContext } from "./context";
+import { memo } from "react";
+import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText, portRows } from "./model";
 import type { GateData, GateNode as GateNodeType } from "./types";
@@ -59,21 +59,23 @@ function summary(d: GateData): string {
 }
 
 function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
-  const ctx = useContext(EditorContext);
   const kind = gateKey(data);
   const info = GATE_INFO[kind];
-  const live = ctx.live?.gates?.[id];
+  // only this gate's part (phase 7 item 97)
+  const live = useEditor((s) => s.live?.gates?.[id], alike);
   const isValve = data.gtype === "valve";
   const isStore = data.gtype === "store";
   const hasSwitch = isValve || isStore; // a 📥 กล่องเก็บของ has its own valve on the way out
-  const valveOpen = hasSwitch ? ctx.valveOpen(id) : true;
+  const valveOpen = useEditor((s) => (hasSwitch ? s.valveOpen(id) : true));
+  const ctx = { setValve: useEditor((s) => s.setValve), openFactory: useEditor((s) => s.openFactory) };
+  const inbox = useEditor((s) => s.inboxWaiting?.[id] ?? 0);
   const shut = isStore && !valveOpen ? "🔒 " : "";
   // long names: inputs and outputs on rows of their own instead of side by side (model.portRows)
   const pr = portRows(data.inputs, data.outputs, GATE_W, shut);
   const rows = pr.rows;
   // light: shown while a run is watched; a valve always shows whether it is open
   const light = live ? live.light : isValve ? (valveOpen ? "green" : "red") : null;
-  const waiting = data.gtype === "receive" ? ctx.inboxWaiting?.[id] ?? 0 : 0;
+  const waiting = data.gtype === "receive" ? inbox : 0;
   const target = data.gtype === "send" ? data.config.factory : undefined;
   // 📥 the colour the owner picked for this box (owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง")
   const tint = isStore && /^#[0-9a-fA-F]{6}$/.test(data.config.color ?? "") ? data.config.color : undefined;
@@ -127,8 +129,9 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
  *  output ได้ไหม"): a gate at the end keeps what came out of the flow; 📦 opens it (read, delete). A 📥 กล่องเก็บของ
  *  with a pipe out of it also has "▶ ปล่อยออก". */
 function GateStock({ id, store, open }: { id: string; store: boolean; open: boolean }) {
-  const { stock, openStock, releaseStore } = useContext(EditorContext);
-  const st = stock?.[id];
+  const st = useEditor((s) => s.stock?.[id], alike);
+  const openStock = useEditor((s) => s.openStock);
+  const releaseStore = useEditor((s) => s.releaseStore);
   const n = st ? st.here + st.held : 0;
   if (!n && !store) return null;
   const out = st?.release ?? 0;

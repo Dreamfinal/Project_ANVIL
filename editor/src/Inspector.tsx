@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
-import ReadTestDialog from "./ReadTestDialog";
+import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
-import CommentsDialog from "./CommentsDialog";
 import { MemoryFields } from "./MemoryGate";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
-import PanelScreen from "./panel/PanelScreen";
 import { emptyPanel, emptyValues } from "./panel/model";
 import { useMainCount } from "./panel/mainCount";
 import { EXTRAS } from "./types";
 import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
+
+// opened from here now and then: fetched the first time (later.tsx, phase 7 item 97)
+const ReadTestDialog = later(() => import("./ReadTestDialog"));
+const CommentsDialog = later(() => import("./CommentsDialog"));
+const PanelScreen = later(() => import("./panel/PanelScreen"));
 
 export type GateActions = {
   valveOpen: (gid: string) => boolean;
@@ -1212,7 +1215,8 @@ export default function Inspector(p: Props) {
           <li>ลากจาก <b>จุดขวา</b> (ส่ง) ไป <b>จุดซ้าย</b> (รับ) เพื่อต่อท่อ</li>
           <li>เลือกหลายกล่อง (Ctrl + คลิก หรือกด Shift ค้างแล้วลากกรอบ) แล้วกด <b>จับกรุ๊ป</b></li>
           <li>ในกรุ๊ป: จุดซ้ายด้านนอกคือทางเข้า จุดที่อยู่ข้างในคือทางส่งต่อให้กล่องแรก</li>
-          <li>กด ▾ บนหัวกรุ๊ปเพื่อยุบ/ขยาย</li>
+          <li>กด ▾ บนหัวกรุ๊ปเพื่อยุบ/ขยาย · ลาก<b>หัวกรุ๊ป</b>เพื่อย้ายกรุ๊ป · ลาก<b>ที่ว่างในกรุ๊ป</b>เพื่อเลื่อนผัง เหมือนลากที่ว่างนอกกรุ๊ป</li>
+          <li>คลิกที่<b>แผนที่</b>มุมขวาล่าง ผังจะเลื่อนไปตรงนั้น</li>
           <li>เลือกกรุ๊ปแล้วคลิกชิ้นส่วนในแถบซ้าย จะเพิ่มชิ้นนั้นเข้าไปในกรุ๊ป</li>
           <li>ลากกล่อง กรุ๊ป หรือเกตจาก<b>แถบชิ้นส่วนด้านซ้าย</b>มาวางบนผัง หรือวางลงในกรุ๊ปได้เลย</li>
           <li>กล่องทำงานทันทีที่มีของเข้า ถ้าต้องการเงื่อนไข (รอครบ, สะสม, รอเวลา) ให้วาง<b>เกต</b>ไว้หน้ากล่อง</li>

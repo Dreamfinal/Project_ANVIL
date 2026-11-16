@@ -1,9 +1,10 @@
 import { BaseEdge, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import { memo, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { EditorContext } from "./context";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEditor, type Pulse } from "./context";
 import { laneOf, lanePoints, railPath, routeOf, routesReady, sameRoute } from "./route";
 
 const MAX_DOTS = 10;
+const NO_DOTS: Pulse[] = [];
 const TRAVEL = "0.9s";
 const STUB = 14;  // as route.ts: straight out of / into a port
 const SNAP = 5;   // a dragged piece lands on a multiple of this
@@ -44,7 +45,9 @@ function pieces(sx: number, sy: number, tx: number, ty: number, lane: number[]):
  *  Selected, it has a handle on each piece: drag it up / down (a level piece) or left / right (an upright one)
  *  and the pipe is laid by hand from then on (owner 10 Nov 2026: "แบบลากขึ้นลากลงได้"). */
 function FlowEdgeView(p: EdgeProps) {
-  const { live, setPipe } = useContext(EditorContext);
+  // only this pipe's dots (phase 7 item 97)
+  const pulses = useEditor((s) => s.live?.pulses[p.id] ?? NO_DOTS);
+  const setPipe = useEditor((s) => s.setPipe);
   const rf = useReactFlow();
   // laid beside the page (phase 7 item 88): drawn again when they are ready
   const laid = useSyncExternalStore(routesReady.subscribe, routesReady.version);
@@ -57,7 +60,7 @@ function FlowEdgeView(p: EdgeProps) {
   const lane = drag ?? mine ?? null;
   const pts = lane ? lanePoints(sx, sy, tx, ty, lane) : auto;
   const [path, lx, ly] = pts ? railPath(pts, lane ? [] : route?.hops ?? []) : getBezierPath(p);
-  const pulses = live?.pulses[p.id] ?? [];
+  const tip = (p.data as { tip?: string } | undefined)?.tip;
   const shown = pulses.slice(-MAX_DOTS);
   const extra = pulses.length - shown.length;
 
@@ -108,6 +111,8 @@ function FlowEdgeView(p: EdgeProps) {
       <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} style={p.style} label={p.label} labelX={lx} labelY={ly}
         labelStyle={p.labelStyle} labelShowBg={p.labelShowBg} labelBgStyle={p.labelBgStyle}
         labelBgPadding={p.labelBgPadding} labelBgBorderRadius={p.labelBgBorderRadius} interactionWidth={p.interactionWidth} />
+      {/* what this pipe is, when the mouse is on it (phase 7 item 96) */}
+      {tip && <path d={path} className="pipe-tip"><title>{tip}</title></path>}
       {shown.map((d) => <Dot key={d.key} path={path} color={d.color} />)}
       {extra > 0 && (
         <g className="pkt-more" transform={`translate(${lx}, ${ly + 16})`}>

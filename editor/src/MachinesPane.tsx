@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type ViewLink, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 import { TEAM, teamUrl } from "./team/mode";
+import { every, ifNew } from "./poll";
 
 type Props = {
   workers: WorkersState | null;
@@ -51,10 +52,10 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
   useEffect(() => {
     if (server !== "online") return;
     let alive = true;
-    const load = () => api.gateway().then((g) => { if (alive) setGw(g); }, () => {});
+    const load = () => api.gateway().then((g) => { if (alive) setGw(ifNew<Gateway | null>(g)); }, () => {});
     load();
-    const t = window.setInterval(load, 5000);
-    return () => { alive = false; window.clearInterval(t); };
+    const stop = every(load, 5000);
+    return () => { alive = false; stop(); };
   }, [server]);
   const switchGateway = async (open: boolean) => {
     setGwBusy(true);
@@ -65,12 +66,11 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
   // team members (phase 7 item 2): requests from the team web and the people let in, asked every 5 s
   const [members, setMembers] = useState<MemberInfo[] | null>(null);
   const [roles, setRoles] = useState<Record<string, "edit" | "view">>({});
-  const loadMembers = () => api.members().then((r) => setMembers(r.members), () => setMembers(null));
+  const loadMembers = () => api.members().then((r) => setMembers(ifNew<MemberInfo[] | null>(r.members)), () => setMembers(null));
   useEffect(() => {
     if (server !== "online") return;
     loadMembers();
-    const t = window.setInterval(loadMembers, 5000);
-    return () => window.clearInterval(t);
+    return every(loadMembers, 5000);
   }, [server]);
   const memberAct = async (m: MemberInfo, action: "approve" | "reject" | "suspend" | "remove", msg: string) => {
     try {

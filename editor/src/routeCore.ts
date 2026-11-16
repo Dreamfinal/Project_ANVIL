@@ -30,17 +30,26 @@ const EARLY = 0.02;   // a little for every unit run along the row it leaves on:
                       // which leaves the room near the ports for the pipes laid after
 const SHARE = 0.25;   // along a pipe into the same port: cheap, so they join
 const NEAR = 3;       // second try only: every unit run closer than PAD to a box or a name costs this much more
+const SIDE = 600;     // turning first the other way from its half of the box (see `side` below): more than two
+                      // crossings, so a pipe goes round rather than across the box's other pipes
+const EXIT = 600;     // crossing another pipe just where this one leaves its box (EXIT_W beside it): on top of CROSS
+const EXIT_W = 60;
 const MARGIN = 300;   // room around everything for pipes that go round
 const LIMIT = 600000; // grid steps one pipe may look at
 
 type Rect = { x: number; y: number; r: number; b: number; skipBy?: string };
 /** fixed: the corners of a pipe laid by hand (it is not routed, the others go round it) */
-type Plan = { id: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number; fixed?: number[] };
+/** side: which way the pipe should first turn (-1 up, 1 down, 0 either), from where its port is on the box */
+type Plan = { id: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number; side: number;
+  /** the band just right of the box it leaves (x, y, r, b) */
+  exit: number[] | null; fixed?: number[] };
 
 /** What the pipes are laid from, as plain data (route.ts `snapshot` makes it from the canvas) */
 export type LayoutNode = { id: string; type?: string; hidden: boolean; parentId: string | null; x: number; y: number; w: number; h: number;
   /** a group's inner ports, centres as x, y, x, y…: ins (its source handles) and outs (its target handles) */
-  innerIn: number[]; innerOut: number[] };
+  innerIn: number[]; innerOut: number[];
+  /** the box's outputs (handle ids), top to bottom; none for a group */
+  outs?: string[] };
 /** pos = where the pipe leaves and enters (null: not out to the right and in from the left: a curve);
  *  home = the group it lives in: the one whose inner port it uses, else its box's */
 export type LayoutEdge = { id: string; hidden: boolean; source: string; target: string; sourceHandle: string; targetHandle: string;
@@ -193,6 +202,22 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     if (!parent.has(tk)) parent.set(tk, tk);
     join(sk, tk);
   }
+  // Which way a pipe first turns, from where its port is on the box (phase 7 item 92, owner 16 Nov 2026: "output
+  // แรกหรือถ้ามีหลายอัน output ครึ่งบน ควรวิ่งเส้นบน output ที่อยู่ครึ่งล่างลงมา ควรวิ่งเส้นล่าง มันจะได้ไม่ตัดกัน"):
+  // the outputs in the upper half of the box (the only one, or the first, too) go up, those in the lower half go
+  // down, the middle one of an odd number either way. Before, the cheapest way decided, and an upper port that
+  // went down crossed the lower ports that went up (4.4 and 4.5 of ทดลองมุมข่าว). A pipe to a port the other way
+  // that is not behind the box (right of it, or straight below / above) turns that way as before: it nests
+  // outside the box's other pipes (`nest` below). It is a price, not a wall: where the right way is blocked or
+  // crosses much more, the pipe still goes the other way
+  function side(e: LayoutEdge, pos: NonNullable<LayoutEdge["pos"]>): number {
+    const outs = lookup.get(e.source)?.outs;
+    const k = outs ? outs.indexOf(e.sourceHandle) : -1;
+    if (k < 0) return 0;
+    const n = outs!.length, s = n === 1 ? -1 : 2 * k + 1 < n ? -1 : 2 * k + 1 > n ? 1 : 0;
+    const ahead = pos.tx >= pos.sx - 0.5, other = s < 0 ? pos.ty > pos.sy + 0.5 : pos.ty < pos.sy - 0.5;
+    return s && ahead && other ? 0 : s;
+  }
   const plans: Plan[] = [];
   const busId = new Map<string, number>();
   for (const e of L.edges) {
@@ -203,7 +228,9 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     if (!busId.has(key)) busId.set(key, busId.size + 1);
     const { sx, sy, tx, ty } = pos;
     const lane = e.lane;
-    plans.push({ id: e.id, sx, sy, tx, ty, bus: busId.get(key)!, home: e.home,
+    const sn = lookup.get(e.source);
+    plans.push({ id: e.id, sx, sy, tx, ty, bus: busId.get(key)!, home: e.home, side: side(e, pos),
+      exit: sn && sn.type !== "group" ? [sn.x + sn.w, sn.y, sn.x + sn.w + EXIT_W, sn.y + sn.h] : null,
       len: Math.abs(tx - sx) + Math.abs(ty - sy), ...(lane ? { fixed: lanePoints(sx, sy, tx, ty, lane) } : {}) });
   }
   if (!plans.length) return out;
@@ -252,7 +279,7 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     }
     return order;
   };
-  const guess = (p: Plan) => (p.ty < p.sy - 0.5 ? -1 : p.ty > p.sy + 0.5 ? 1 : 0);
+  const guess = (p: Plan) => p.side || (p.ty < p.sy - 0.5 ? -1 : p.ty > p.sy + 0.5 ? 1 : 0);
   // where each grid point is (see `where` below) depends only on the group a pipe lives in: worked out once for
   // all the pipes of that group, on both tries (phase 7 item 88: the same answers, much faster)
   const whereAt = new Map<string, Int8Array>();
@@ -360,12 +387,18 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
           let c = (seg === bus ? len * SHARE : len) * (k === 1 ? BACK : 1);
           if (nd === 0 && j === sj) c += len * EARLY;
           if (w === 1) c += len * NEAR;
+          if (nd === 1 && j === sj && p.side && (nj - j) !== p.side) c += SIDE; // leaving its row the other way
           if (nd !== d) {
             if (turnBlocked) continue;
             c += BEND;
           }
           const across = nd === 0 ? nodeV[nb] : nodeH[nb];
-          if (across !== 0 && across !== bus) c += CROSS;
+          if (across !== 0 && across !== bus) {
+            c += CROSS;
+            // right where it leaves its box, over that box's other pipes: what makes a box's pipes a tangle
+            const ex = p.exit, x = xs[ni], y = ys[nj];
+            if (ex && x >= ex[0] && x <= ex[2] && y >= ex[1] && y <= ex[3]) c += EXIT;
+          }
           const ns = nb * 2 + nd, ng = gi + c;
           if (stamp[ns] === round && g[ns] <= ng) continue;
           stamp[ns] = round; g[ns] = ng; from[ns] = st;
