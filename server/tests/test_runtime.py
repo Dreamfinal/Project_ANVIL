@@ -1868,7 +1868,7 @@ else:
         self.wait(self.start_named(name, f, inputs[:1]), timeout=60)
         fs = self.admin.json("GET", f"/api/flows/{name}/stats")
         self.assertEqual((fs["runs"], fs["stats"]["work"]["tokens"]["n"], fs["stats"]["work"]["score"]["n"]), (2, 4, 4))
-        # item 77: the box's numbers run by run (newest first), and clearing them (one run, all, and back)
+        # phase 7 item 77: the box's numbers run by run (newest first), and clearing them (one run, all, and back)
         rounds = self.admin.json("GET", f"/api/flows/{name}/stats/work")["runs"]
         self.assertEqual([(r["n"], r["jobs"], r["tokens"], r["tokens_sum"], r["score"]) for r in rounds],
                          [(2, 1, 5000, 5000, 90), (1, 3, 5000, 15000, 71.67)])

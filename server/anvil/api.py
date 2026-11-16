@@ -2714,7 +2714,7 @@ def _local_wanted_file() -> Path:
 
 def _local_wanted() -> int | None:
     try:
-        return max(1, min(int(json.loads(_local_wanted_file().read_text(encoding="utf-8"))["slots"]), 32))
+        return max(1, int(json.loads(_local_wanted_file().read_text(encoding="utf-8"))["slots"]))
     except Exception:
         return None
 
@@ -2723,7 +2723,7 @@ def _local_wanted() -> int | None:
 def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     action = body.get("action")
     if action == "start":
-        slots = max(1, min(int(body.get("slots") or _local_wanted() or 2), 32))
+        slots = max(1, int(body.get("slots") or _local_wanted() or 2))  # no ceiling (owner 17 Nov 2026)
         _set_local_worker(slots)
         _local_wanted_file().write_text(json.dumps({"slots": slots}), encoding="utf-8")
     else:

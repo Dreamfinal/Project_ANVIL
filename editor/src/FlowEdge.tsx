@@ -45,7 +45,7 @@ function pieces(sx: number, sy: number, tx: number, ty: number, lane: number[]):
  *  Selected, it has a handle on each piece: drag it up / down (a level piece) or left / right (an upright one)
  *  and the pipe is laid by hand from then on (owner 10 Nov 2026: "แบบลากขึ้นลากลงได้"). */
 function FlowEdgeView(p: EdgeProps) {
-  // only this pipe's dots (phase 7 item 97)
+  // only this pipe's dots: a dot moving on another pipe does not draw this one again (phase 7 item 97)
   const pulses = useEditor((s) => s.live?.pulses[p.id] ?? NO_DOTS);
   const setPipe = useEditor((s) => s.setPipe);
   const rf = useReactFlow();

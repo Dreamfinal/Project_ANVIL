@@ -43,7 +43,7 @@ FORMAT_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")  # a port's file format: an extens
 AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
 SCRIPT_TYPES = {"python", "agent-python"}
 TOOLS_FORM = "เครื่องมือ"  # where a form box's schema and rules go in the job folder (worker.TOOLS_DIR)
-EXTRAS = ("image", "plugins", "subagents")  # what of the machine's Codex a box may use (worker.CODEX_EXTRAS, item 73)
+EXTRAS = ("image", "plugins", "subagents")  # what of the machine's Codex a box may use (worker.CODEX_EXTRAS, phase 7 item 73)
 ROLES = {None, "work", "qc"}  # box kind: Work makes things, QC checks and gives a score (phase 3 step 5)
 AGENTS_MD_LONG = 60_000  # characters; longer files tend to make agents forget the middle
 SCRIPT_NAME_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -164,7 +164,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             issues.add("error", "TRIGGER", f"กล่อง {n['label']} ตั้งโหมดรับงานผิด: {trigger}", node=nid)
         requires = [str(t) for t in (raw.get("requires") or [])]
         files = _check_executor(executor, n["label"], nid, requires, issues)
-        if executor.get("type") == "comments-open" and executor.get("require_must_ask"):  # item 83
+        if executor.get("type") == "comments-open" and executor.get("require_must_ask"):  # phase 7 item 83: needs the "ขาดผู้รับ" way out
             outs = {x for p in raw.get("outputs") or [] if isinstance(p, dict) for x in (p.get("id"), p.get("name"))}
             if not outs & COMMENTS_SHORT:
                 issues.add("error", "COMMENTS_NO_SHORT",

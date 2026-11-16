@@ -995,7 +995,6 @@ def port_dir(name: str, pid: str, used: set[str]) -> str:
     return d
 
 
-SLOTS_MAX = 200  # jobs at once, whatever the work waiting asks for (the Server's queue.SLOTS_MAX)
 WANT = {"slots": 0}  # how many jobs at once the Server last asked for (claim / heartbeat answers)
 
 
@@ -2066,7 +2065,7 @@ class Job:
         port_of = lambda names: next((p["id"] for p in box["outputs"] if {p["id"], p["name"]} & names), None)
         pending_port = port_of(COMMENTS_PENDING) if collect else None
         late_port = port_of(COMMENTS_LATE) if collect else None
-        short_port = None if collect else port_of(COMMENTS_SHORT)  # item 83: "ขาดผู้รับ"
+        short_port = None if collect else port_of(COMMENTS_SHORT)  # phase 7 item 83: "ขาดผู้รับ"
         main_port = next((p["id"] for p in box["outputs"] if p["id"] not in (pending_port, late_port, short_port)), None)
         if main_port is None:
             raise RuntimeError("กล่อง 💬 ต้องมีช่องออกหลักอย่างน้อยหนึ่งช่อง (นอกจาก pending / late)")
@@ -2074,7 +2073,7 @@ class Job:
                  for f in sorted(in_dirs[p["id"]].rglob("*")) if f.is_file()]
         side = re.compile(r"_data(-\d+)?b?\.json")
 
-        old_reqs: dict[Path, list[dict[str, Any]]] = {}  # item 83: files heard through documents
+        old_reqs: dict[Path, list[dict[str, Any]]] = {}  # phase 7 item 83: files heard through documents
 
         def found(node, acc):
             if isinstance(node, dict):
@@ -2717,8 +2716,9 @@ def main(argv: list[str] | None = None) -> None:
                 break
         running = [t for t in running if t.is_alive()]
         # the number of jobs at once follows the work waiting for this machine (owner 10 Nov 2026: "ถ้าเลือกจะรัน 10
-        # session มันก็ต้องรันพร้อมกันได้ 10 session"): the Server says how many with each claim and heartbeat
-        slots = max(a.slots, min(SLOTS_MAX, WANT["slots"]))
+        # session มันก็ต้องรันพร้อมกันได้ 10 session"): the Server says how many with each claim and heartbeat · no
+        # ceiling here either (owner 17 Nov 2026: "ถ้าฉันรันแล้วค้างนั่นแหละเพดานที่ฉันต้องรู้ด้วยตัวฉันเอง")
+        slots = max(a.slots, WANT["slots"])
         if slots != shown_slots:
             log(f"  ทำพร้อมกันได้ {slots} งาน" + (f" (ตามงานที่รอ เครื่องตั้งไว้ {a.slots})" if slots > a.slots else ""))
             shown_slots = slots

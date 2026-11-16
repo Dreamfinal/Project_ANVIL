@@ -34,7 +34,7 @@ STATUS = {
     "declined": "ปฏิเสธชัดแจ้ง",
     "no_reply": "ครบกำหนดโดยไม่มีคำตอบ",
     "unreachable": "ติดต่อไม่สำเร็จ",
-    "deferred": "เลื่อนถาม",  # item 83: in deferred[], no request yet: still owed a chance to answer
+    "deferred": "เลื่อนถาม",  # phase 7 item 83: in deferred[], no request yet: still owed a chance to answer
     "public_statement": "คำชี้แจงจากเอกสาร",  # item 83 (owner 16 Nov 2026): heard through what the party published
     "no_public_statement": "ไม่พบคำชี้แจงที่เปิดเผย",  # ... searched readable documents and found nothing
 }
@@ -145,7 +145,7 @@ def check(r: Any, case_id: str = "") -> tuple[dict[str, Any] | None, str]:
         return None, f"กำหนดรอ {deadline!r} ไม่ใช่เวลาแบบ ISO (เช่น 2026-11-20T17:00+07:00)"
     return {
         "request_id": rid, "case_id": cid, "claim_ids": _claims(r), "claim": _text(r.get("claim")),
-        # item 83: who the desk assigned (must_ask[].recipient_id), so the box can tell who was asked; only when given,
+        # phase 7 item 83: who the desk assigned (must_ask[].recipient_id), so the box can tell who was asked; only when given,
         # so a request already in the queue is not taken as changed
         **({"recipient_id": x} if (x := _text(r.get("recipient_id") or who.get("id"), 200)) else {}),
         "sentence": _text(r.get("sentence") or r.get("draft_sentence")),

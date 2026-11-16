@@ -195,7 +195,7 @@ function Editor() {
   // numbers on boxes (time · tokens · score): of the run being watched, or added up over every run of the flow
   const [statsMode, setStatsMode] = useState<"run" | "all">("run");
   const [flowStats, setFlowStats] = useState<{ name?: string; runs: number; stats: Record<string, BoxStats> } | null>(null);
-  // item 77: a box's numbers run by run (opened from its bottom line); statsSeq refetches after clearing
+  // phase 7 item 77: a box's numbers run by run (opened from its bottom line); statsSeq refetches after clearing
   const [boxStatsOf, setBoxStatsOf] = useState<{ box: string; label: string; qc: boolean } | null>(null);
   const [statsSeq, setStatsSeq] = useState(0);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
@@ -1131,7 +1131,7 @@ function Editor() {
     }
   };
   /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, with no run (phase 7
-   *  item 53, owner 11 Nov 2026: "กดดูดไปได้เลยโดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้"). The flow as it is now (the new pipe
+   *  phase 7 item 53, owner 11 Nov 2026: "กดดูดไปได้เลยโดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้"). The flow as it is now (the new pipe
    *  to the store) is saved and made a version first, like ▶ ปล่อยออก. ids: these pieces, else all that can go. */
   const toStore = async (node: string, store: string, ids: string[] | undefined, move: boolean): Promise<boolean> => {
     const what = move ? "ดูด" : "ก๊อปปี้";

@@ -262,7 +262,7 @@ export const renameTeamFlow = (m: Membership, name: string, newName: string) =>
   withBoss(m, (s) => call<{ name: string; by: string; senders: string[] }>(s, "POST", `/api/team/flows/${encodeURIComponent(name)}/rename`,
     { new_name: newName }, m.key));
 /** a flow opened to the team. `light`: without the files and Agents' work this browser already holds (phase 7
- *  item 87); an owner's machine from before that answers the whole flow */
+ *  phase 7 item 87); an owner's machine from before that answers the whole flow */
 export async function teamFlow(m: Membership, name: string, light = true): Promise<TeamPackage> {
   const path = `/api/team/flows/${encodeURIComponent(name)}`;
   if (light) {

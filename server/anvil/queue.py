@@ -907,16 +907,12 @@ def _may_take(worker: dict[str, Any], offers: list[str]) -> dict[str, Any]:
     return {**base, "member": None, "$or": [{"workers": None}, {"workers": worker["_id"]}]}
 
 
-# jobs at once on one machine, whatever the work waiting asks for. 32 was the helper's own guess (phase 7 item 35);
-# owner 12 Nov 2026: "ใครเป็นคนกำหนดว่า 32 งาน ฉันรัน 100งานไม่ได้เหรอไง" · "ถ้าฉันเซทว่าเครื่อง A รัน 50 ตัวมันก้ต้องรันได้
-# 50ตัวพร้อมกัน": what the run asks for decides; this only stops a mistake from opening thousands of AI at once
-SLOTS_MAX = 200
-
-
 def want_slots(db: Database, worker: dict[str, Any]) -> int:
     """How many jobs at once this machine should work on now (owner 10 Nov 2026: "ช่องงานไม่ควรไปอยู่ที่อื่น มันควรอยู่
     ตอนจะกดรัน … ถ้าเลือกจะรัน 10 session มันก็ต้องรันพร้อมกันได้ 10 session"): the jobs waiting that it may take plus
-    those it works on, so "รันพร้อมกัน n ชุด" in the run dialog decides it. The machine never goes below its own setting."""
+    those it works on, so "รันพร้อมกัน n ชุด" in the run dialog decides it. The machine never goes below its own setting.
+    There is no ceiling (owner 17 Nov 2026: "เพดานมันไม่มีสิ ถ้าฉันรันแล้วค้างนั่นแหละเพดานที่ฉันต้องรู้ด้วยตัวฉันเอง"):
+    32, then 200, were the helper's own guesses; how much one machine can take is the owner's to find out."""
     if worker.get("paused"):
         return 0
     offers = worker_tags(sorted(set(worker.get("tags") or [])), worker.get("py") or [])
@@ -938,8 +934,6 @@ def want_slots(db: Database, worker: dict[str, Any]) -> int:
             waiting -= extra
             alone -= min(g["alone"], extra)
         mine += f.jobs.count_documents({"status": "CLAIMED", "lease.worker": worker["_id"]})
-        if waiting + mine >= SLOTS_MAX * 4:
-            break
     # the rest is shared with the other machines that are on and may take it (the owner's machines share the
     # owner's work; a member's machine has its member's work to itself), so no machine takes everything
     if worker.get("member"):
@@ -948,7 +942,7 @@ def want_slots(db: Database, worker: dict[str, Any]) -> int:
         others = db.workers.count_documents({"_id": {"$ne": worker["_id"]}, "member": None, "approved": True, "revoked": {"$ne": True},
                                              "paused": {"$ne": True}, "last_seen": {"$gte": t - timedelta(seconds=20)}})
     share = -(-(waiting - alone) // (others + 1))  # rounded up
-    return min(SLOTS_MAX, mine + alone + share)
+    return mine + alone + share
 
 
 def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,

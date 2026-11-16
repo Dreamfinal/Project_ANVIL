@@ -11,7 +11,7 @@ One approval lets both in: the person (web) and their machine (worker). Suspendi
               key_hash, ticket_hash, ticket_until, worker_id?, created_at, approved_at?, last_seen?}
 
 A member key never counts as the owner: the owner's calls stay "this machine or X-Admin-Token" (api.require_admin).
-A member's machine only takes jobs of runs that member started (queue.claim; runs from the web come in item 5).
+A member's machine only takes jobs of runs that member started (queue.claim; runs from the web come in phase 7 item 5).
 """
 
 from __future__ import annotations

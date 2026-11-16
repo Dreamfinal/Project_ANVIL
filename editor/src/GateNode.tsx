@@ -61,7 +61,7 @@ function summary(d: GateData): string {
 function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   const kind = gateKey(data);
   const info = GATE_INFO[kind];
-  // only this gate's part (phase 7 item 97)
+  // only this gate's part of the live run: other gates and boxes changing do not draw this one again (phase 7 item 97)
   const live = useEditor((s) => s.live?.gates?.[id], alike);
   const isValve = data.gtype === "valve";
   const isStore = data.gtype === "store";

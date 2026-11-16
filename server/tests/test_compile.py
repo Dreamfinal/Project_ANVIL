@@ -252,7 +252,8 @@ class AttachedTests(unittest.TestCase):
         self.assertIn("NOTHING_ATTACHED", codes(r, "warning"))
 
     def test_comment_boxes_are_code_only_and_collect_says_when_late_answers_have_nowhere_to_go(self):
-        """💬 (phase 7 item 82)"""
+        """💬 เปิดคำขอ / รวมคำตอบ (phase 7 item 82): code only, no AI tool needed · รวมคำตอบ without a "late" way out
+        is warned that late answers have nowhere to go."""
         r = self.one({"type": "comments-open"})
         self.assertTrue(r["ok"], r["issues"])
         self.assertEqual(r["boxes"]["b"]["requires"], [], "no AI tool needed")
@@ -260,7 +261,7 @@ class AttachedTests(unittest.TestCase):
         r = compile_flow(flow([box("b", outs=("out", "pending", "late"), executor={"type": "comments-collect"})], []))
         self.assertTrue(r["ok"], r["issues"])
         self.assertNotIn("COMMENTS_NO_LATE", codes(r))
-        # item 83: set to need the desk's must_ask, a box with no "ขาดผู้รับ" way out cannot be published
+        # phase 7 item 83: set to need the desk's must_ask, a box with no "ขาดผู้รับ" way out cannot be published
         self.assertIn("COMMENTS_NO_SHORT", codes(self.one({"type": "comments-open", "require_must_ask": True}), "error"))
         r = compile_flow(flow([box("b", outs=("out", "ขาดผู้รับ"), executor={"type": "comments-open", "require_must_ask": True})], []))
         self.assertNotIn("COMMENTS_NO_SHORT", codes(r))
