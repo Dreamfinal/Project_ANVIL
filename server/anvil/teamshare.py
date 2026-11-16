@@ -14,6 +14,8 @@ flow opened from the owner's machine and one opened from a file behave the same 
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import re
 from typing import Any
 
@@ -100,6 +102,12 @@ def executor_refs(ex: Any) -> list[str]:
     for f in ex.get("scripts") or []:
         if isinstance(f, dict):
             out.append(f.get("sha256"))
+    # the form mode's schema and rules (phase 7 item 80), the code check after the work (item 85): phase 7 item 91
+    form = ex.get("form")
+    if isinstance(form, dict):
+        out += [(form.get(k) or {}).get("sha256") for k in ("schema", "rules") if isinstance(form.get(k), dict)]
+    if isinstance(ex.get("check"), dict):
+        out.append(ex["check"].get("sha256"))
     return [s for s in out if isinstance(s, str) and SHA_RE.match(s)]
 
 
@@ -182,10 +190,26 @@ def run_has_blob(db: Database, run_id: str, sha: str) -> bool:
                 or f.jobs.find_one({"run_id": run_id, "logs.sha256": sha}, {"_id": 1}))
 
 
-def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None) -> dict[str, Any]:
-    """Everything the team web needs to open a flow: as a ".anvil" file from the owner, before it is signed."""
+def def_digest(d: Any) -> str:
+    """An Agent's work as one sha256 (the team web keeps it, to say "I have this one" next time)."""
+    return hashlib.sha256(json.dumps(d, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None,
+            have: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Everything the team web needs to open a flow: as a ".anvil" file from the owner, before it is signed.
+
+    `have` (phase 7 item 87, POST .../open): what the browser already holds from the last time, so it is not sent
+    again through the owner's home internet: {"blobs": [sha256, ...], "agents": {id: def_digest}}. An Agent whose
+    work is the same comes as {id, name, category, total, digest, same: true} without its work; every Agent says
+    its digest. Stored files the browser has are left out of "blobs" (and are not "missing")."""
     import gridfs
     agents = flow_agents(db, flow)
+    have_blobs: set[str] = set()
+    if have is not None:
+        have_blobs = {s for s in have.get("blobs") or [] if isinstance(s, str) and SHA_RE.match(s)}
+        for a in agents:
+            a["digest"] = def_digest(a["def"])
     refs: list[str] = []
     for ex in [n.get("executor") for n in flow.get("nodes") or [] if isinstance(n, dict)] + [a["def"] for a in agents]:
         for s in executor_refs(ex):
@@ -196,6 +220,8 @@ def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None)
     missing: list[str] = []
     total = 0
     for sha in refs:
+        if sha in have_blobs:
+            continue
         try:
             data = bucket.open_download_stream_by_name(sha).read()
         except gridfs.errors.NoFile:
@@ -206,5 +232,9 @@ def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None)
             raise ShareError(413, "TOO_BIG", f"ผังนี้มีไฟล์แนบรวมเกิน {MAX_BYTES // 1024 // 1024} MB ส่งผ่านทางเข้าจากบ้านอื่นไม่ไหว "
                                              "ให้หัวหน้าส่งเป็นไฟล์ .anvil แทน")
         blobs[sha] = base64.b64encode(data).decode("ascii")
+    if have is not None:
+        known = have.get("agents") if isinstance(have.get("agents"), dict) else {}
+        agents = [a if known.get(a["id"]) != a["digest"] else {k: v for k, v in a.items() if k != "def"} | {"same": True}
+                  for a in agents]
     return {"project": name, "saved_at": saved_at, "flow": {**flow, "name": name}, "agents": agents,
             "blobs": blobs, "missing": missing}

@@ -8,7 +8,7 @@ import json
 
 from anvil import agents as agents_mod
 from anvil import panelstore
-from anvil.compile import compile_flow
+from anvil.compile import compile_flow, for_editor
 from anvil.panel import MAX_BYTES, PanelError, panel_health
 from anvil.pyscan import needed_packages, pip_name
 
@@ -59,10 +59,18 @@ class _DB:
         self.agents = _Agents(lib)
 
 
-def compile_json(flow_json: str, agents_json: str) -> str:
-    """POST /api/compile, as api.compile_endpoint does it."""
+# the library Agents handed in so far (phase 7 item 87): the page sends only the ones changed since
+AGENTS: dict = {}
+
+
+def compile_json(flow_json: str, agents_json: str, ids_json: str = "null") -> str:
+    """POST /api/compile, as api.compile_endpoint does it. `agents_json` = the library Agents changed since the
+    last call; `ids_json` = every library Agent the flow holds (one deleted from the library is not used)."""
     flow = json.loads(flow_json)
-    db = _DB(json.loads(agents_json))
+    for a in json.loads(agents_json):
+        AGENTS[a["id"]] = a
+    ids = json.loads(ids_json)
+    db = _DB([AGENTS[i] for i in ids if i in AGENTS] if isinstance(ids, list) else json.loads(agents_json))
     if any(agents_mod.box_agent(n) for n in flow.get("nodes") or []):
         flow = agents_mod.resolve(db, flow)
     r = compile_flow(flow)
@@ -70,7 +78,7 @@ def compile_json(flow_json: str, agents_json: str) -> str:
         extra = panelstore.panel_issues(db, flow)
         r["issues"] += extra
         r["ok"] = r["ok"] and not any(i["level"] == "error" for i in extra)
-    return json.dumps(r, ensure_ascii=False)
+    return json.dumps(for_editor(r), ensure_ascii=False)
 
 
 def build_json(body_json: str) -> str:

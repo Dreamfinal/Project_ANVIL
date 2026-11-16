@@ -68,6 +68,9 @@ export function executorRefs(ex: Executor | undefined): string[] {
   if (ex.panel) { out.push(ex.panel.controls.sha256, ex.panel.values.sha256); }
   for (const f of ex.examples ?? []) { out.push(f.sha256); if (f.text) out.push(f.text.sha256); }
   for (const f of ex.scripts ?? []) out.push(f.sha256);
+  // the form mode's schema and rules (phase 7 item 80) and the code check after the work (item 85): left out here,
+  // a member's browser never sent them up, and nobody else could run the factory (phase 7 item 91, Big 16 Nov 2026)
+  out.push(ex.form?.schema?.sha256 ?? "", ex.form?.rules?.sha256 ?? "", ex.check?.sha256 ?? "");
   return out.filter((s) => typeof s === "string" && /^[0-9a-f]{64}$/.test(s));
 }
 export function stateRefs(s: ShareState): string[] {

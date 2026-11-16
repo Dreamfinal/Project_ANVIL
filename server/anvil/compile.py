@@ -476,6 +476,26 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def for_editor(r: dict[str, Any]) -> dict[str, Any]:
+    """The check as the editor shows it (POST /api/compile, and the team web's own check): each box's name and
+    place only, not its whole work. A box's work holds its Agent's AGENTS.md, so a big factory's answer was ~3 MB
+    of text on every edit (phase 7 item 87, owner 16 Nov 2026: big factories load slowly on the team web)."""
+    return {**r, "boxes": {k: {"label": b["label"], "path": b["path"]} for k, b in r["boxes"].items()}}
+
+
+_MD_SHA: dict[str, str] = {}
+
+
+def _md_digest(text: str) -> str:
+    """sha256 of an AGENTS.md: the same texts come back on every edit's check (126 of ~50 KB on a big factory)."""
+    d = _MD_SHA.get(text)
+    if d is None:
+        if len(_MD_SHA) > 2000:
+            _MD_SHA.clear()
+        d = _MD_SHA[text] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return d
+
+
 def panel_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
     """The two blobs of a box's control panel (phase 4): the controls, and the values + presets."""
     p = executor.get("panel")
@@ -632,7 +652,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         if not isinstance(text, str) or not text.strip():
             issues.add("error", "AGENTS_MD_EMPTY", f"กล่อง {label} ยังไม่มี AGENTS.md", node=nid)
         else:
-            files["AGENTS.md"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
+            files["AGENTS.md"] = _md_digest(text)
             if len(text) > AGENTS_MD_LONG:
                 issues.add("warning", "AGENTS_MD_LONG",
                            f"AGENTS.md ของกล่อง {label} ยาว {len(text):,} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง", node=nid)

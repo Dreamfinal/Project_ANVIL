@@ -998,6 +998,80 @@ class ServerTests(unittest.TestCase):
         lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
         self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# แรก\n")
 
+    def test_8z_a_big_factory_opens_light_on_the_team_web(self):
+        """Phase 7 item 87 (owner 16 Nov 2026: big factories load slowly on the team web; a member: slow when
+        opening a flow to look at): the team calls go out squeezed for a browser that asks; opening again leaves
+        out the files and Agents' work the browser already holds; the check answers each box's name and place only."""
+        import base64
+        import gzip
+        far = {"X-Forwarded-For": "203.0.113.87"}
+        script = put(self.db, b"print('hi')\n")
+        md = "# งานยาว\n" + "ข่าว " * 4000
+        s, ag = self.req("POST", "/api/agents", {"name": "นักข่าวยาว", "category": "ข่าว", "total": 1, "def": {
+            "type": "agent-python", "provider": "codex", "agents_md": md, "scripts": [{"name": "a.py", **script}]}})
+        self.assertEqual(s, 200, ag)
+        name = "โรงงานใหญ่เบา"
+        q = urllib.parse.quote(name)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        f = self.flow(name)  # a library Agent's box: its long AGENTS.md is in the library, not in the flow
+        f["nodes"][0]["executor"] = {**f["nodes"][0]["executor"], "type": "agent-python",
+                                     "scripts": [{"name": "a.py", **script}], "agent": {"id": ag["id"], "name": "นักข่าวยาว"}}
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/team", {"open": True})[0], 200)
+        s, m = self.req("POST", "/api/members/request", {"name": "เบา"}, far)
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
+        key = {**far, "X-Member-Key": m["key"]}
+
+        # the first time: everything, each Agent with its digest
+        s, first = self.req("POST", f"/api/team/flows/{q}/open", {}, key)
+        self.assertEqual(s, 200, first)
+        a = first["agents"][0]
+        self.assertEqual((a["id"], a["def"]["agents_md"], a.get("same")), (ag["id"], md, None))
+        self.assertEqual(len(a["digest"]), 64)
+        self.assertIn(script["sha256"], first["blobs"])
+        self.assertEqual(sha(base64.b64decode(first["blobs"][script["sha256"]])), script["sha256"])
+        # again, holding them: no work, no file, nothing missing
+        s, again = self.req("POST", f"/api/team/flows/{q}/open", {"blobs": [script["sha256"]], "agents": {ag["id"]: a["digest"]}}, key)
+        self.assertEqual(s, 200, again)
+        b = again["agents"][0]
+        self.assertEqual((b["id"], b["name"], b["same"], b["digest"]), (ag["id"], "นักข่าวยาว", True, a["digest"]))
+        self.assertNotIn("def", b)
+        self.assertEqual((again["blobs"], again["missing"]), ({}, []))
+        self.assertLess(len(json.dumps(again, ensure_ascii=False)), len(json.dumps(first, ensure_ascii=False)) // 3)
+        # an Agent changed on the owner's side: its work comes again
+        self.assertEqual(self.req("PUT", f"/api/agents/{ag['id']}", {"def": {**a["def"], "agents_md": md + "เพิ่ม\n"}})[0], 200)
+        s, changed = self.req("POST", f"/api/team/flows/{q}/open", {"blobs": [script["sha256"]], "agents": {ag["id"]: a["digest"]}}, key)
+        self.assertEqual(changed["agents"][0]["def"]["agents_md"], md + "เพิ่ม\n")
+        self.assertNotEqual(changed["agents"][0]["digest"], a["digest"])
+        # the whole flow as before, for a team web from before this
+        s, old = self.req("GET", f"/api/team/flows/{q}", headers=key)
+        self.assertEqual((s, "digest" in old["agents"][0], "same" in old["agents"][0]), (200, False, False))
+        # not opened to the team: not found, light or not
+        self.assertEqual(self.req("POST", f"/api/team/flows/{urllib.parse.quote('ไม่มีผังนี้')}/open", {}, key)[0], 404)
+
+        # squeezed for a browser that asks; the same answer
+        r = urllib.request.Request(self.url + f"/api/team/flows/{q}", headers={**key, "Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            self.assertEqual(resp.headers.get("Content-Encoding"), "gzip")
+            body = resp.read()
+        self.assertEqual(json.loads(gzip.decompress(body)), old)
+        self.assertLess(len(body), len(json.dumps(old, ensure_ascii=False).encode("utf-8")) // 3)
+        # a stored file never is (workers and downloads read it as it is)
+        r = urllib.request.Request(self.url + f"/api/blobs/{script['sha256']}", headers={"Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            self.assertIsNone(resp.headers.get("Content-Encoding"))
+            self.assertEqual(resp.read(), b"print('hi')\n")
+        # a program that does not ask gets it plain
+        with urllib.request.urlopen(urllib.request.Request(self.url + f"/api/team/flows/{q}", headers=key), timeout=30) as resp:
+            self.assertIsNone(resp.headers.get("Content-Encoding"))
+
+        # the check: each box's name and place, not its whole work (its AGENTS.md)
+        s, c = self.req("POST", "/api/compile", f)
+        self.assertEqual(s, 200, c)
+        self.assertEqual(c["boxes"]["b1"], {"label": "1 คัดประเด็น", "path": c["boxes"]["b1"]["path"]})
+        self.assertNotIn(md[:40], json.dumps(c, ensure_ascii=False))
+        self.assertTrue(c["ok"], c["issues"])
+
     def test_9_the_member_installer(self):
         """Phase 7 item 4: the installer a member downloads joins their machine with a fresh one-time ticket,
         after fetching the Worker's files from this Server; the files are all a Worker needs."""

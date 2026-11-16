@@ -7,7 +7,7 @@ import { shareState } from "../share/state";
 import { flowBlob, loadMember, mainBlob, memberCall, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
 import type { Executor, Flow, PanelRef } from "../types";
 import { TEAM_PLACE } from "./mode";
-import { python } from "./py";
+import { python, type Bridge } from "./py";
 import * as store from "./store";
 
 const NOT_HERE = "เว็บทีมทำส่วนนี้ไม่ได้ (รันและใช้ AI ได้เฉพาะบน ANVIL ของหัวหน้า)";
@@ -23,14 +23,18 @@ const newAgentId = () => "ag_" + [...crypto.getRandomValues(new Uint8Array(8))].
 
 // ---------------------------------------------------------------- files the Python side needs
 
-const sent = new Set<string>();
+// what each Python (a new one starts if it stopped) already holds: files by sha256, Agents by id → updated_at
+const sentBlobs = new WeakMap<Bridge, Set<string>>();
+const sentAgents = new WeakMap<Bridge, Map<string, string>>();
 async function giveBlobs(shas: string[]) {
   const py = await python();
+  const sent = sentBlobs.get(py) ?? new Set<string>();
+  sentBlobs.set(py, sent);
   for (const sha of shas) {
     if (!SHA.test(sha) || sent.has(sha)) continue;
     const data = await store.getBlob(sha);
     if (!data) continue; // the check itself says the file is missing
-    py.put_blob(sha, data);
+    await py.put_blob(sha, data);
     sent.add(sha);
   }
 }
@@ -107,7 +111,7 @@ async function withMain(py: Awaited<ReturnType<typeof python>>) {
   const m = teamMain();
   const sha = m.count ? m.controls?.sha256 ?? "" : "";
   if (sha) await giveBlobs([sha]);
-  py.set_main(sha);
+  await py.set_main(sha);
 }
 
 // ---------------------------------------------------------------- runs looked at in this web (phase 7 item 5)
@@ -140,14 +144,22 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     await giveBlobs([...flow.nodes.flatMap((n) => panelShas(n.executor?.panel)), ...lib.filter((x) => ids.has(x.id)).flatMap((x) => panelShas(x.def.panel))]);
     const py = await python();
     await withMain(py);
-    return json(JSON.parse(py.compile_json(JSON.stringify(flow), JSON.stringify(lib.filter((x) => ids.has(x.id))))));
+    // the library goes to Python once; after that only the Agents changed since (phase 7 item 87: a big factory's
+    // ~3 MB of AGENTS.md was sent and read again on every edit)
+    const held = sentAgents.get(py) ?? new Map<string, string>();
+    sentAgents.set(py, held);
+    const used = lib.filter((x) => ids.has(x.id));
+    const fresh = used.filter((x) => held.get(x.id) !== `${x.updated_at}|${x.name}`);
+    const answer = await py.compile_json(JSON.stringify(flow), JSON.stringify(fresh), JSON.stringify(used.map((x) => x.id)));
+    for (const x of fresh) held.set(x.id, `${x.updated_at}|${x.name}`);
+    return json(JSON.parse(answer));
   }
   if (is("POST", "panels", "build")) {
     const q = (await body()) as { controls?: { sha256?: string }; values?: { sha256?: string } };
     await giveBlobs([q.controls?.sha256, q.values?.sha256].filter(Boolean) as string[]);
     const py = await python();
     await withMain(py);
-    return json(pyOut(py.build_json(JSON.stringify(q))));
+    return json(pyOut(await py.build_json(JSON.stringify(q))));
   }
   if (is("GET", "panel-main")) { const mem = loadMember(); return json(mem ? await ownerMain(mem).catch(() => teamMain()) : teamMain()); }
   if (is("PUT", "panel-main")) {
@@ -175,7 +187,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   }
   if (is("POST", "panels", "health")) {
     const q = (await body()) as { controls?: unknown };
-    return json(pyOut((await python()).health_json(JSON.stringify(q.controls ?? null))));
+    return json(pyOut(await (await python()).health_json(JSON.stringify(q.controls ?? null))));
   }
   if (is("POST", "scripts", "packages")) {
     const q = (await body()) as { scripts?: { name: string; sha256: string }[] };
@@ -185,7 +197,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       if (!data) throw new Fail(404, `ยังไม่ได้อัปโหลดสคริปต์ ${s.name}`);
       sources[s.name] = new TextDecoder().decode(data);
     }
-    return json(JSON.parse((await python()).packages_json(JSON.stringify(sources))));
+    return json(JSON.parse(await (await python()).packages_json(JSON.stringify(sources))));
   }
   if (is("POST", "examples", "pdf-text")) throw new Fail(501, "เว็บทีมอ่านข้อความใน PDF ไม่ได้ ANVIL ของหัวหน้าจะอ่านให้ตอนนำเข้า");
 

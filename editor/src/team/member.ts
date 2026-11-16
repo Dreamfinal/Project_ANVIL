@@ -4,6 +4,7 @@
  *  (team/discover.ts) and found again when the owner's tunnel opens on a new address. */
 import { useCallback, useEffect, useState } from "react";
 import { atPrimary, FindError, findBoss, health, PRIMARY } from "./discover";
+import { haveFor, type SentAgent } from "./open";
 
 const KEY = "anvil.team.member";
 
@@ -43,7 +44,7 @@ export async function takeViewLink(): Promise<Membership | "member" | null> {
 export type TeamFlow = { name: string; boxes: number; saved_at: string | null };
 /** a flow opened to the team, as the owner's machine sends it (server teamshare.package) */
 export type TeamPackage = { project: string; saved_at: string | null; flow: import("../types").Flow;
-  agents: import("../share/bundle").ShareAgent[]; blobs: Record<string, string>; missing: string[] };
+  agents: SentAgent[]; blobs: Record<string, string>; missing: string[] };
 
 export const loadMember = (): Membership | null => {
   try { const v = localStorage.getItem(KEY); return v ? JSON.parse(v) as Membership : null; } catch { return null; }
@@ -260,5 +261,16 @@ export const createTeamFlow = (m: Membership, name: string, copyFrom?: string) =
 export const renameTeamFlow = (m: Membership, name: string, newName: string) =>
   withBoss(m, (s) => call<{ name: string; by: string; senders: string[] }>(s, "POST", `/api/team/flows/${encodeURIComponent(name)}/rename`,
     { new_name: newName }, m.key));
-export const teamFlow = (m: Membership, name: string) =>
-  withBoss(m, (s) => call<TeamPackage>(s, "GET", `/api/team/flows/${encodeURIComponent(name)}`, undefined, m.key));
+/** a flow opened to the team. `light`: without the files and Agents' work this browser already holds (phase 7
+ *  item 87); an owner's machine from before that answers the whole flow */
+export async function teamFlow(m: Membership, name: string, light = true): Promise<TeamPackage> {
+  const path = `/api/team/flows/${encodeURIComponent(name)}`;
+  if (light) {
+    const have = await haveFor(name).catch(() => null);
+    if (have) {
+      try { return await withBoss(m, (s) => call<TeamPackage>(s, "POST", `${path}/open`, have, m.key)); }
+      catch (e) { if (!(e instanceof MemberCallError) || (e.status !== 404 && e.status !== 405)) throw e; }
+    }
+  }
+  return withBoss(m, (s) => call<TeamPackage>(s, "GET", path, undefined, m.key));
+}

@@ -54,7 +54,9 @@ if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answe
                            "sandbox": args[args.index("-s") + 1],
                            "disabled": [args[i + 1] for i, x in enumerate(args) if x == "--disable"],
                            "retold": "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" in prompt,
-                           "has_receipt": "_ยืนยันการอ่าน.json" in prompt},
+                           "has_receipt": "_ยืนยันการอ่าน.json" in prompt,
+                           "images": [Path(args[i + 1]).name for i, x in enumerate(args) if x in ("--image", "-i")],
+                           "image_order_in_prompt": re.findall(r"^ภาพที่ \d+: (.+)$", prompt, re.M)},
                 "values": {}}
     if "FORM_NOT_SCHEMA" in prompt:
         envelope["extra"] = 1

@@ -514,6 +514,39 @@ class ReadReceiptTests(unittest.TestCase):
             self.assertGreater(got[2], n // 2)
         self.assertEqual(self.w.pick_check_lines(["a", "", "b"]), [1, 3], "short files: every filled line")
 
+    def test_a_line_repeated_elsewhere_is_not_picked(self):
+        """Phase 7 item 89 (Codex 16 Nov 2026): a label on many lines ("ตัวอย่างผลที่ต้องการ …") is not asked
+        while its third has other lines; a file of only such lines still gets three."""
+        import random
+        label = "  ตัวอย่างผลที่ต้องการ (เรื่องสมมติ):"
+        lines = []
+        for i in range(1, 31):
+            lines += [f"- ข้อที่ {i}", label, f"  > ตัวอย่างที่ {i}", ""]
+        for seed in range(100):
+            got = self.w.pick_check_lines(lines, random.Random(seed))
+            self.assertEqual(len(got), 3)
+            self.assertFalse(any(" ".join(lines[n - 1].split()) == " ".join(label.split()) for n in got), got)
+        self.assertEqual(len(self.w.pick_check_lines([label] * 9 + ["x"] * 0, random.Random(1))), 3,
+                         "nothing but the same line: still three")
+        # a panel line wanted: one that is not repeated, when there is one
+        lines2 = lines + ["ค่า: 1", "ค่า: 1", "ค่า: 2"]
+        for seed in range(50):
+            got = self.w.pick_check_lines(lines2, random.Random(seed), prefer={len(lines) + 1, len(lines) + 2, len(lines) + 3})
+            self.assertIn(len(lines) + 3, got)
+        # the live result says how many lines the file has, blank ones too
+        from pathlib import Path
+        import tempfile
+        md = self.w.md_lines("# หัว\nก\n\nข\n\nค\n")
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            rw = self.w.ReceiptWatch(d, md, [4])
+            import json
+            (d / self.w.RECEIPT).write_text(json.dumps({"บรรทัด": {"4": "ค"}, "หัวข้อ": ["หัว"]}, ensure_ascii=False), encoding="utf-8")
+            rw.look()
+            rw.look()
+            said = (d / self.w.RECEIPT_RESULT).read_text(encoding="utf-8")
+            self.assertIn(f"ไฟล์นี้มี {len(md)} บรรทัด นับบรรทัดว่างด้วย", said)
+
     def test_matching_receipt_passes(self):
         check = [2, 15, 32]
         self.write({str(n): self.lines[n - 1] for n in check}, ["หน้าที่", "ขั้นตอน", "ข้อห้าม"])
@@ -797,6 +830,24 @@ class DiscoveryTests(unittest.TestCase):
             srv.server_close()
         self.assertEqual([p for p, _ in seen], ["/api/worker/claim"], "the key was not sent on to /stolen")
 
+
+
+class TeamFilesTests(unittest.TestCase):
+    def test_the_team_carries_every_file_a_box_needs(self):
+        """Phase 7 item 91 (Big 16 Nov 2026): a box's code check (item 85) and its form's schema and rules (item
+        80) were not among the files a flow opened to the team carries, so a member's browser never sent them up
+        and nobody else could run it. Every file the Server asks for at publish is one the team carries."""
+        from anvil.compile import file_refs
+        from anvil.teamshare import executor_refs
+        h = lambda c: c * 64
+        ex = {"type": "agent", "agents_md": "x", "answer": "form",
+              "form": {"schema": {"name": "a.schema.json", "sha256": h("1")}, "rules": {"name": "a.rules.py", "sha256": h("2")}},
+              "check": {"name": "evidence_check.py", "sha256": h("3")},
+              "examples": [{"name": "e.md", "sha256": h("4")}],
+              "panel": {"controls": {"sha256": h("5")}, "values": {"sha256": h("6")}}}
+        want = {f["sha256"] for f in file_refs(ex)}
+        self.assertEqual(want, {h(c) for c in "123456"})
+        self.assertTrue(want <= set(executor_refs(ex)), want - set(executor_refs(ex)))
 
 if __name__ == "__main__":
     unittest.main()

@@ -281,6 +281,29 @@ async def _team_cors(request: Request, call_next):
     return resp
 
 
+class _TeamGzip:
+    """Phase 7 item 87 (owner 16 Nov 2026: big factories open slowly on the team web): what the team web asks for
+    goes out through the owner's home internet, and its JSON squeezes to a third or less (a 7 MB factory to
+    1–4 MB). Only the team calls and the check, only for a browser that asks for gzip; never a stored file."""
+
+    def __init__(self, app):
+        from starlette.middleware.gzip import GZipMiddleware
+        self.app = app
+        self.gz = GZipMiddleware(app, minimum_size=4096, compresslevel=6, exclude_content_types=(
+            "application/octet-stream", "application/zip", "application/gzip", "image/*", "audio/*", "video/*",
+            "text/event-stream"))
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if (path.startswith(TEAM_PREFIX) or path == "/api/compile") and "/blobs" not in path:
+            await self.gz(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(_TeamGzip)
+
+
 def worker_or_admin(request: Request, authorization: str | None = Header(default=None),
                     x_admin_token: str | None = Header(default=None)) -> None:
     if authorization:
@@ -450,7 +473,8 @@ def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
         # pipes to other factories (phase 7 10C): is the other factory and its inbox still there
         from .factories import link_issues
         r["issues"] += link_issues(flow, r, _saved_flow)
-    return r
+    from .compile import for_editor
+    return for_editor(r)
 
 
 def _saved_flow(name: str) -> dict[str, Any] | None:
@@ -1185,6 +1209,18 @@ def team_overview(member: dict[str, Any] = Depends(require_member)) -> dict[str,
 @app.get("/api/team/flows/{name}")
 def team_flow(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """One flow opened to the team, with its Agents and files: the team web makes a ".anvil" bundle of it."""
+    return _team_package(name, None)
+
+
+@app.post("/api/team/flows/{name}/open")
+def team_flow_open(name: str, body: dict[str, Any] = Body(default={}),
+                   member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The same, without what the browser already has (phase 7 item 87): body {"blobs": [...], "agents": {id: digest}}
+    (teamshare.package)."""
+    return _team_package(name, body if isinstance(body, dict) else {})
+
+
+def _team_package(name: str, have: dict[str, Any] | None) -> dict[str, Any]:
     from .projects import project_info, read_doc, read_project
     from .teamshare import check_open, package
     db = get_db()
@@ -1197,7 +1233,7 @@ def team_flow(name: str, member: dict[str, Any] = Depends(require_member)) -> di
     with _project_lock:
         flow = read_project(db, folder)["flow"]
         saved_at = project_info(read_doc(folder)).get("saved_at")
-    return package(db, name, flow, saved_at)
+    return package(db, name, flow, saved_at, have)
 
 
 # ---- a member's run from the team web (phase 7 item 5): on their own machine only, with their Codex quota

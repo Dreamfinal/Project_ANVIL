@@ -1,7 +1,7 @@
 import { BaseEdge, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EditorContext } from "./context";
-import { laneOf, lanePoints, railPath, routeOf, sameRoute } from "./route";
+import { laneOf, lanePoints, railPath, routeOf, routesReady, sameRoute } from "./route";
 
 const MAX_DOTS = 10;
 const TRAVEL = "0.9s";
@@ -46,7 +46,9 @@ function pieces(sx: number, sy: number, tx: number, ty: number, lane: number[]):
 function FlowEdgeView(p: EdgeProps) {
   const { live, setPipe } = useContext(EditorContext);
   const rf = useReactFlow();
-  const route = useStore(useCallback((s: ReactFlowState) => routeOf(s, p.id), [p.id]), sameRoute);
+  // laid beside the page (phase 7 item 88): drawn again when they are ready
+  const laid = useSyncExternalStore(routesReady.subscribe, routesReady.version);
+  const route = useStore(useCallback((s: ReactFlowState) => routeOf(s, p.id), [p.id, laid]), sameRoute);
   const [drag, setDrag] = useState<number[] | null>(null);
   const mine = (p.data as { lane?: number[] } | undefined)?.lane;
   const { sourceX: sx, sourceY: sy, targetX: tx, targetY: ty } = p;

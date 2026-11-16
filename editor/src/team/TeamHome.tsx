@@ -1,7 +1,8 @@
 import { fingerprint, fromBase64, makeBundle, type Bundle } from "../share/bundle";
 import { bringIn } from "../share/state";
 import type { Flow } from "../types";
-import { loadMember, teamFlow, type TeamPackage } from "./member";
+import { loadMember, teamFlow, type Membership, type TeamPackage } from "./member";
+import { remember, withWork } from "./open";
 import * as store from "./store";
 import TeamJoin from "./TeamJoin";
 
@@ -20,19 +21,27 @@ async function keep(b: Bundle): Promise<string> {
   return b.project;
 }
 
-/** a flow the owner opened to the team, straight from their machine (phase 7 item 3) */
-async function openPackage(p: TeamPackage): Promise<{ name: string; missing: number }> {
-  const { bundle, missing } = await makeBundle({ flow: p.flow, agents: p.agents },
+/** a flow the owner opened to the team, straight from their machine (phase 7 item 3). Files and Agents' work this
+ *  browser already held were not sent again (phase 7 item 87): they are taken from here */
+async function openPackage(p: TeamPackage, m: Membership | null): Promise<{ name: string; missing: number }> {
+  let agents = await withWork(p.agents);
+  if (!agents && m) { p = await teamFlow(m, p.project, false); agents = await withWork(p.agents); } // gone from here meanwhile
+  if (!agents) throw new Error("Agent บางตัวของผังนี้ไม่อยู่ในเบราว์เซอร์นี้แล้ว ลองเปิดใหม่อีกครั้ง");
+  const { bundle, missing } = await makeBundle({ flow: p.flow, agents },
     { project: p.project, by: { name: "หัวหน้า", side: "boss" }, base: null },
     async (sha) => (p.blobs[sha] ? fromBase64(p.blobs[sha]) : null));
-  return { name: await keep(bundle), missing: missing.length + p.missing.length };
+  const lacking = [];
+  for (const sha of missing) if (!(await store.hasBlob(sha))) lacking.push(sha); // held here: not sent, not missing
+  const name = await keep(bundle);
+  await remember(p.agents);
+  return { name, missing: lacking.length + p.missing.length };
 }
 
 /** open a flow the owner opened to the team, by name (the left tab's project list, phase 7 10F) */
 export async function openTeamFlow(name: string): Promise<{ name: string; missing: number }> {
   const m = loadMember();
   if (!m) throw new Error("ยังไม่ได้เข้าทีม");
-  return openPackage(await teamFlow(m, name));
+  return openPackage(await teamFlow(m, name), m);
 }
 
 /** the first page of the team web: ① เข้าทีม ② เครื่องรับงาน ③ ผังของทีม (owner 10 Nov 2026: no files any more,
@@ -41,7 +50,7 @@ export default function TeamHome({ current, onOpen, onClose, say }: {
   current: string | null; onOpen: (name: string) => void; onClose: (() => void) | null; say: (m: string) => void;
 }) {
   const fromBoss = async (p: TeamPackage): Promise<boolean> => {
-    const { name, missing } = await openPackage(p);
+    const { name, missing } = await openPackage(p, loadMember());
     say(`เปิด "${name}" แล้ว${missing ? ` · ไฟล์แนบหาย ${missing} ไฟล์ (ที่เครื่องหัวหน้าหาไม่เจอ)` : ""}`);
     onOpen(name);
     return true;

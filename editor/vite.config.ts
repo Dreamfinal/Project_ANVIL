@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
     publicDir: team ? "team-public" : false,
     build: { outDir, emptyOutDir: true },
     optimizeDeps: { exclude: ["pyodide"] },
+    // the team web's Python runs in a Worker (team/py.worker.ts, phase 7 item 87): as a module, like the page
+    worker: { format: "es" },
     server: {
       port: team ? 5174 : 5173,
       strictPort: true,

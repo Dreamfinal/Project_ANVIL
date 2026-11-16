@@ -15,6 +15,8 @@ type Props = {
   workers: WorkersState | null;
   colors: Record<string, string>;
   busy: boolean;
+  /** why the last ▶ did not start (phase 7 item 91: said only in the toast, under this window, gone in 3.5 s) */
+  failed?: string | null;
   presets: RunPreset[];
   /** phase 7 10E: what waits at each box of this factory */
   stock: Record<string, StockBox>;
@@ -115,7 +117,7 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 /** what waits in a factory: pieces any box there would take (a piece going to two boxes counts twice) */
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready, 0);
 
-export default function RunDialog({ flowName, entries, entryPorts, nodes, workers, colors, busy, presets, stock, onSavePreset, onDeletePreset,
+export default function RunDialog({ flowName, entries, entryPorts, nodes, workers, colors, busy, failed, presets, stock, onSavePreset, onDeletePreset,
   onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const rows = useMemo(() => rowsOf(order, nodes), [order, nodes]);
@@ -540,6 +542,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, worker
           {slots === 0 && !team && <div className="worker-note warn">ยังไม่มีเครื่องที่เลือกออนไลน์ งานจะรอในคิว
             {!workers?.local.running && <button className="link" onClick={onStartLocalWorker}>เปิด Worker บนเครื่องนี้</button>}</div>}
           {error && <div className="form-error">{error}</div>}
+          {failed && !busy && <div className="form-error">⚠ {failed}</div>}
           <div className="row-btns end">
             <button onClick={onClose}>ยกเลิก</button>
             <button className="primary" disabled={busy || problems.length > 0} onClick={submit}>

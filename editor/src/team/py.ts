@@ -1,25 +1,16 @@
 /** Pyodide for the team web: the server's Python checks, run in this browser (team/bridge.py).
- *  Loaded once, on first use; the files come with the web (no other site is asked). */
-import bridge from "./bridge.py?raw";
-import agentsPy from "../../../server/anvil/agents.py?raw";
-import compilePy from "../../../server/anvil/compile.py?raw";
-import panelPy from "../../../server/anvil/panel.py?raw";
-import panelstorePy from "../../../server/anvil/panelstore.py?raw";
-import pyscanPy from "../../../server/anvil/pyscan.py?raw";
+ *  Loaded once, on first use; the files come with the web (no other site is asked). It runs in a Worker
+ *  (py.worker.ts, phase 7 item 87): every call here answers later, the page is never held while Python works. */
 
-type Py = {
-  FS: { mkdirTree(p: string): void; writeFile(p: string, d: string): void };
-  runPython(code: string): unknown;
-  globals: { get(name: string): unknown };
-};
-type Bridge = {
-  compile_json(flow: string, agents: string): string;
-  build_json(body: string): string;
-  health_json(controls: string): string;
-  packages_json(sources: string): string;
-  put_blob(sha: string, data: Uint8Array): void;
-  has_blob(sha: string): boolean;
-  set_main(sha: string): void;
+export type Bridge = {
+  /** `agents` = only the library Agents changed since the last call; `ids` = every library Agent the flow holds */
+  compile_json(flow: string, agents: string, ids: string): Promise<string>;
+  build_json(body: string): Promise<string>;
+  health_json(controls: string): Promise<string>;
+  packages_json(sources: string): Promise<string>;
+  put_blob(sha: string, data: Uint8Array): Promise<void>;
+  has_blob(sha: string): Promise<boolean>;
+  set_main(sha: string): Promise<void>;
 };
 
 let ready: Promise<Bridge> | null = null;
@@ -29,17 +20,42 @@ const INDEX_URL = import.meta.env.DEV ? "/node_modules/pyodide/" : `${import.met
 
 export function python(): Promise<Bridge> {
   ready ??= (async () => {
-    const { loadPyodide } = await import("pyodide");
-    const py = (await loadPyodide({ indexURL: INDEX_URL })) as unknown as Py;
-    py.FS.mkdirTree("/anvilpkg/anvil");
-    py.FS.writeFile("/anvilpkg/anvil/__init__.py", "");
-    const files: Record<string, string> = { "agents.py": agentsPy, "compile.py": compilePy, "panel.py": panelPy,
-      "panelstore.py": panelstorePy, "pyscan.py": pyscanPy };
-    for (const [n, src] of Object.entries(files)) py.FS.writeFile(`/anvilpkg/anvil/${n}`, src);
-    py.FS.writeFile("/anvilpkg/anvil_bridge.py", bridge);
-    py.runPython("import sys\nsys.path.insert(0, '/anvilpkg')\nimport anvil_bridge");
-    const mod = py.globals.get("anvil_bridge") as Bridge;
-    return mod;
+    const w = new Worker(new URL("./py.worker.ts", import.meta.url), { type: "module" });
+    const waiting = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
+    let seq = 0;
+    let dead: Error | null = null;
+    const fail = (e: Error) => {
+      dead = e;
+      for (const p of waiting.values()) p.no(e);
+      waiting.clear();
+      ready = null; // the next call starts a new one
+      w.terminate();
+    };
+    w.onmessage = (e: MessageEvent<{ id: number; ok: boolean; value?: unknown; error?: string }>) => {
+      const p = waiting.get(e.data.id);
+      if (!p) return;
+      waiting.delete(e.data.id);
+      if (e.data.ok) p.ok(e.data.value); else p.no(new Error(e.data.error || "ตัวตรวจผังในเบราว์เซอร์ตอบผิดพลาด"));
+    };
+    w.onerror = (e) => { e.preventDefault(); fail(new Error(e.message || "ตัวตรวจผังในเบราว์เซอร์หยุดทำงาน")); };
+    const call = <T,>(fn: string, ...args: unknown[]) => new Promise<T>((ok, no) => {
+      if (dead) { no(dead); return; }
+      const id = ++seq;
+      waiting.set(id, { ok: ok as (v: unknown) => void, no });
+      w.postMessage({ id, fn, args });
+    });
+    try { await call<boolean>("start", new URL(INDEX_URL, location.href).href); }
+    catch (e) { fail(e as Error); throw e; }
+    const bridge: Bridge = {
+      compile_json: (flow, agents, ids) => call("compile_json", flow, agents, ids),
+      build_json: (body) => call("build_json", body),
+      health_json: (controls) => call("health_json", controls),
+      packages_json: (sources) => call("packages_json", sources),
+      put_blob: (sha, data) => call("put_blob", sha, data),
+      has_blob: (sha) => call("has_blob", sha),
+      set_main: (sha) => call("set_main", sha),
+    };
+    return bridge;
   })();
   ready.catch(() => { ready = null; });
   return ready;

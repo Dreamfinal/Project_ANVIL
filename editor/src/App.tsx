@@ -216,6 +216,8 @@ function Editor() {
   /** the run dialog opened by ⚙ ปรับแต่ง on a saved run: that one loaded (null: none) */
   const [runPreset, setRunPreset] = useState<string | null>(null);
   const [runBusy, setRunBusy] = useState(false);
+  /** why the last start from the run window failed: shown in the window itself (phase 7 item 91) */
+  const [runFailed, setRunFailed] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(readRunId);
   const [run, setRun] = useState<RunStatus | null>(null);
   // phase 7 item 5: a member the owner approved ("แก้และรันได้") runs from the team web on their own machine
@@ -707,7 +709,7 @@ function Editor() {
       const r = await Promise.race([api.stockAsDrawn(name, flow), new Promise<null>((ok) => window.setTimeout(() => ok(null), 4000))]);
       setRunStock(r ? r.boxes : null);
     } catch { setRunStock(null); } finally { setRunBusy(false); }
-    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunPick(box || preset ? [] : sel.nodes); setRunOpen(true);
+    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunPick(box || preset ? [] : sel.nodes); setRunFailed(null); setRunOpen(true);
   };
   /** a saved run in the ▾ menu: ▶ runs it at once · ⚙ ปรับแต่ง (the run dialog with it loaded) / ลบ */
   const presetItem = (p: RunPreset) => ({
@@ -728,6 +730,7 @@ function Editor() {
   };
   const startRun = async (ports: PortInput[], settings: RunSettings) => {
     setRunBusy(true);
+    setRunFailed(null);
     // the member's receiving machine is off: open it (right away, while the press still counts for the browser)
     const waking = wakeIfOff();
     try {
@@ -758,6 +761,7 @@ function Editor() {
       if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
     } catch (e) {
       say(`เริ่มรันไม่ได้: ${(e as Error).message}`);
+      setRunFailed(`เริ่มรันไม่ได้: ${(e as Error).message}`);
     } finally {
       setRunBusy(false);
     }
@@ -1993,7 +1997,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy}
+          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />

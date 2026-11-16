@@ -1523,6 +1523,79 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(pk["items"][0]["name"], "ผล.json")
         self.assertEqual(json.loads(self.body(pk["items"][0]))["assessments"][0]["input_row_id"], "X")
 
+    IMAGE_RULES = """import hashlib, json, sys
+from pathlib import Path
+stage, job = sys.argv[1], Path(sys.argv[2])
+info = json.loads((job / "_form_job.json").read_text(encoding="utf-8"))
+def write(name, doc):
+    (job / name).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+if stage == "before":
+    if not (info.get("capabilities") or {}).get("form_input_images"):
+        write("_form_before.json", {"error": "เครื่องรับงานรุ่นนี้ยังส่งภาพไม่ได้", "retry": False})
+        sys.exit(0)
+    main = next(p for p in info["inputs"] if p.endswith(".json"))
+    mode = json.loads((job / main).read_text(encoding="utf-8-sig"))["mode"]
+    page = lambda p: int(Path(p).stem.split("-")[1])
+    pics = sorted((p for p in info["inputs"] if p.endswith(".png")), key=page)
+    images = [{"source_id": "D4", "page": page(p), "path": p, "sha256": hashlib.sha256((job / p).read_bytes()).hexdigest(),
+               "original_sha256": "a" * 64} for p in pics]
+    if mode == "bad_hash":
+        images[5]["sha256"] = "0" * 64
+    if mode == "missing":
+        images[5]["path"] = images[5]["path"].replace("D4-17", "D4-18")
+    write("_form_before.json", {"prompt": "ตรวจตัวเลข คำยก และผู้พูดกับภาพหน้า", "attach": [], "images": images})
+    sys.exit(0)
+answer = json.loads((job / "_form_answer.json").read_text(encoding="utf-8"))
+write("_form_result.json", {"port": answer["port"], "files": [{"name": "ผล.json", "json": answer["record"]}]})
+"""
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_f8_a_form_box_sends_the_pictures_of_the_input_pages(self):
+        """Phase 7 item 90 (Codex 16 Nov 2026): the rules list pictures of the input's pages (`images` in
+        _form_before.json); each is checked to be an input file of the job with that sha256 and goes with the prompt
+        (codex --image) in that order, said in the log and in the prompt. One missing or with another sha256: the job
+        stops before the AI is called (not tried again), and says which source and page."""
+        t = "f8"
+        self.workers(1, [t], env=self.FAKE)
+        form = {"schema": self.upload("แบบฟอร์ม.schema.json", self.FORM_SCHEMA),
+                "rules": self.upload("ภาพ.rules.py", self.IMAGE_RULES)}
+        f = flow([box("fm", outs=("ผ่าน", "กลับแก้", "พัก"), requires=[t],
+                      executor={"type": "agent", "provider": "codex", "agents_md": "ตรวจ FMT\n", "answer": "form", "form": form})], [])
+        pages = (22, 12, 13, 19, 14, 15, 16, 17)  # put in out of order: the rules say the order
+        pics = [self.upload_bytes(f"D4-{n}.png", b"\x89PNG\r\n\x1a\nfake-page-" + str(n).encode()) for n in pages]
+
+        def once(mode):
+            main = self.upload("แฟ้ม.json", json.dumps({"mode": mode}))
+            run = self.start(f, [{"box": "fm", "port": "in", "items": [main, *pics], "data": None}], max_attempts=2)
+            st = self.wait(run, timeout=90)
+            job = self.db.jobs.find_one({"run_id": run})
+            log = self.body(self.admin.json("GET", f"/api/runs/{run}/logs")[0]["jobs"][0]["logs"][-1])
+            return st, job, log, run
+
+        st, job, log, run = once("ok")
+        self.assertEqual(st["jobs"], {"DONE": 1}, job.get("error"))
+        pk = self.db.packets.find_one({"run_id": run, "origin.box": "fm"})
+        rec = json.loads(self.body(pk["items"][0]))
+        order = [f"D4-{n}.png" for n in (12, 13, 14, 15, 16, 17, 19, 22)]
+        self.assertEqual(rec["images"], order, "all 8 pictures, in the rules' order")
+        self.assertEqual([x.split(" (")[0] for x in rec["image_order_in_prompt"]], [f"D4 หน้า {n}" for n in (12, 13, 14, 15, 16, 17, 19, 22)])
+        self.assertIn("[ANVIL] ภาพที่แนบกับคำสั่ง 8 ภาพ ตามลำดับ: 1. D4 หน้า 12 sha256 ", log)
+        self.assertIn("· 8. D4 หน้า 22 sha256 ", log)
+        self.assertIn("(ต้นฉบับ " + "a" * 64 + ")", log)
+        not_seen = next((x for x in log.splitlines() if "ไฟล์ที่ไม่ได้แนบ" in x), "")
+        self.assertNotIn(".png", not_seen, "a picture sent is not listed as one the AI does not see")
+        self.assertIn("session id:", log, "the AI was called")
+
+        for mode, why in (("bad_hash", "sha256 ไม่ตรง"), ("missing", "ไม่มีไฟล์นี้ในแฟ้มรับเข้าของงาน")):
+            st, job, log, run = once(mode)
+            self.assertEqual(st["jobs"], {"FAILED": 1}, mode)
+            self.assertEqual(job["attempt"], 1, f"{mode}: not tried again")
+            self.assertIn("ภาพที่กติกาของกล่องขอให้แนบ ใช้ไม่ได้ 1 ภาพ จึงไม่ได้เรียก AI", job["error"])
+            self.assertIn("ภาพที่ 6 (D4 หน้า 17 · ", job["error"])
+            self.assertIn(why, job["error"])
+            self.assertIn("ภาพที่ 6 (D4 หน้า 17 · ", log)
+            self.assertNotIn("session id:", log, f"{mode}: the AI was not called")
+
     CHECK_PY = """import json, sys
 from pathlib import Path
 stage, job = sys.argv[1], Path(sys.argv[2])
