@@ -384,6 +384,11 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...), x_anvil_stamp: str | 
     """A project is written into its folder. With X-Anvil-Stamp (what the editor last read or wrote) the save
     is refused when another program changed the folder since (409 CHANGED_OUTSIDE), unless X-Anvil-Force."""
     folder = _project_folder(name)
+    if folder is None:
+        from .teamshare import renamed_to
+        to = renamed_to(get_db(), name)
+        if to and registry().get(to):
+            raise ProjectError(409, f"โรงงานนี้เปลี่ยนชื่อเป็น \"{to}\" แล้ว · เปิดชื่อใหม่จากหน้าโปรเจกต์", "RENAMED", {"new_name": to})
     p = _path(name) if folder is None else None
     data = json.dumps(flow, ensure_ascii=False, indent=2).encode("utf-8")
     if len(data) > MAX_FLOW_BYTES:
@@ -584,6 +589,8 @@ def _create_project(name: Any, root: Path, src: str) -> dict[str, Any]:
             for x in get_run_presets(src):
                 add_preset(folder, x["name"], x["settings"])
         registry().put(name, folder, r["id"], root=root)
+    from .teamshare import name_back
+    name_back(get_db(), name)
     return {"name": name, "path": str(folder), "presets": len(list_presets(folder))}
 
 
@@ -783,26 +790,49 @@ def project_stamp(name: str) -> dict[str, Any]:
     return {**stamp(folder), "team": name in shared(get_db())}
 
 
-@app.post("/api/projects/{name}/rename", dependencies=[Depends(require_admin)])
-def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    """New name; folder = true also renames the folder (fails while another program holds a file in it)."""
+def _sends_to(other: str, name: str) -> bool:
+    from .factories import sends_of
+    try:
+        return any(s["factory"] == name for s in sends_of(_saved_flow(other) or {}))
+    except Exception:  # noqa: BLE001 - an unreadable folder sends nothing
+        return False
+
+
+def _rename_project(name: str, new_name: Any, folder_too: bool, by: str = "หัวหน้า", side: str = "boss") -> dict[str, Any]:
+    """A factory's new name (the owner, or a team member from the team web: phase 7 item 84). folder_too also
+    renames the folder (fails while another program holds a file in it). Not while it runs or works on a
+    schedule. What is kept under the name goes along: its database, the team share, valves, saved run settings,
+    pieces waiting in its inboxes, who made it, and the "ส่งไปโรงงานอื่น" pipes of other factories that send to
+    it; whoever had it open is told its new name."""
+    from . import store
+    from .factories import INBOX
     from .gates import schedule_info
+    from .history import record as history_record
     from .projects import FLOW_FILE, _write_atomic, check_name, read_doc, stamp
-    new = check_name(body.get("new_name"))
+    from .teamshare import rename_note
+    new = check_name(new_name)
     folder = _project_folder(name)
     if folder is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
     if new == name:
-        return {"name": name, "path": str(folder), **stamp(folder)}
+        return {"name": name, "path": str(folder), **stamp(folder), "senders": []}
     if _name_taken(new):
         raise ProjectError(409, f"มีโปรเจกต์ชื่อ {new} ในเครื่องนี้แล้ว", "NAME_TAKEN")
-    if schedule_info(get_db(), name).get("active"):
+    db = get_db()
+    if schedule_info(db, name).get("active"):
         raise ProjectError(409, "ผังนี้เปิดใช้งานตามเวลาอยู่ ปิดการทำงานตามเวลาก่อนจึงเปลี่ยนชื่อได้", "SCHEDULED")
+    f = store.for_flow(db, name, create=False)
+    running = f.jobs.count_documents({"status": {"$in": ["READY", "CLAIMED"]}}) if f is not None else 0
+    if running:
+        raise ProjectError(409, f"โรงงานนี้กำลังรันอยู่ ({running} งาน) หยุดหรือยกเลิกรอบก่อนจึงเปลี่ยนชื่อได้", "RUNNING")
+    senders = [o for o in registry().load()["projects"] if o != name and _sends_to(o, name)]
     from .live import close as live_close
-    live_close(get_db(), name, _project_lock)  # whoever has it open is told; what they did is in the folder
+    for n in [name, *senders]:
+        live_close(db, n, _project_lock)  # whoever has it open is told; what they did is in the folder
+    fixed: list[str] = []
     with _project_lock:
         target = folder
-        if body.get("folder"):
+        if folder_too:
             target = folder.with_name(new)
             if target.exists() and os.path.normcase(str(target)) != os.path.normcase(str(folder)):
                 raise ProjectError(409, f"มีโฟลเดอร์ชื่อนี้แล้ว: {target}", "FOLDER_EXISTS")
@@ -815,7 +845,6 @@ def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
         doc["name"] = new
         _write_atomic(target / FLOW_FILE, json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
         registry().rename(name, new, target)
-        db = get_db()
         from .store import rename as rename_factory
         from .teamshare import renamed as rename_shared
         rename_factory(db, name, new)  # its own database goes with it (phase 7 10D)
@@ -823,7 +852,42 @@ def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
         for d in list(db.gate_controls.find({"_id": {"$regex": "^" + re.escape(name) + ":"}})):  # valves go along
             db.gate_controls.replace_one({"_id": new + d["_id"][len(name):]}, {**d, "_id": new + d["_id"][len(name):]}, upsert=True)
             db.gate_controls.delete_one({"_id": d["_id"]})
-    return {"name": new, "path": str(target), **stamp(target)}
+        db.run_presets.update_many({"flow": name}, {"$set": {"flow": new}})  # ⚙ saved run settings
+        db[INBOX].update_many({"flow": name}, {"$set": {"flow": new}})  # pieces other factories sent it
+        db[INBOX].update_many({"from.flow": name}, {"$set": {"from.flow": new}})
+        made = db[TEAM_MADE].find_one({"_id": name})
+        if made:
+            db[TEAM_MADE].replace_one({"_id": new}, {**made, "_id": new}, upsert=True)
+            db[TEAM_MADE].delete_one({"_id": name})
+        rename_note(db, name, new, by)
+        for o in senders:  # their "ส่งไปโรงงานอื่น" pipes point at the new name
+            of = _project_folder(o)
+            if of is None:
+                continue
+            odoc = read_doc(of)
+            n = 0
+            for node in odoc.get("nodes") or []:
+                g = node.get("gate") if isinstance(node, dict) else None
+                if node.get("kind") == "gate" and isinstance(g, dict) and g.get("type") == "send" \
+                        and str(g.get("factory") or "").strip() == name:
+                    g["factory"] = new
+                    n += 1
+            if n:
+                _write_atomic(of / FLOW_FILE, json.dumps(odoc, ensure_ascii=False, indent=2).encode("utf-8"))
+                fixed.append(o)
+    try:  # in the edit history: who renamed it
+        history_record(db, new, by, side, [{"key": "flow-name", "text": f"เปลี่ยนชื่อโรงงาน {name} → {new}"}])
+        for o in fixed:
+            history_record(db, o, by, side, [{"key": f"send-to:{new}", "text": f"ท่อส่งไปโรงงานอื่น: ปลายทางเปลี่ยนชื่อ {name} → {new}"}])
+    except Exception as e:  # noqa: BLE001 - the rename itself is done
+        print(f"[anvil] history rename {name}: {e!r}", flush=True)
+    return {"name": new, "path": str(target), **stamp(target), "senders": fixed}
+
+
+@app.post("/api/projects/{name}/rename", dependencies=[Depends(require_admin)])
+def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """New name; folder = true also renames the folder (fails while another program holds a file in it)."""
+    return _rename_project(name, body.get("new_name"), bool(body.get("folder")))
 
 
 @app.post("/api/projects/{name}/reveal", dependencies=[Depends(require_admin)])
@@ -1086,6 +1150,22 @@ def team_flow_create(body: dict[str, Any] = Body(...), member: dict[str, Any] = 
     set_shared(db, r["name"], True)
     db[TEAM_MADE].update_one({"_id": r["name"]}, {"$set": {"member": member["_id"], "by": member["name"], "at": now_iso()}}, upsert=True)
     return {"name": r["name"], "by": member["name"]}
+
+
+@app.post("/api/team/flows/{name}/rename")
+def team_flow_rename(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """✏️ from the team web (owner 16 Nov 2026: "อยากให้ทีมสามารถเปลี่ยนชื่อโรงงานได้"): a member who may edit and run
+    renames a factory opened to the team. Its name only: the folder on the owner's machine keeps its name (it may
+    be open there). Deleting stays the owner's."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    try:
+        r = _rename_project(name, body.get("new_name"), False, member["name"], "team")
+    except ProjectError as e:  # the owner's folders are not the member's business
+        if e.code in ("NAME_TAKEN", "FOLDER_EXISTS"):
+            raise ProjectError(409, f"มีโรงงานชื่อ {str(body.get('new_name')).strip()} แล้ว · ตั้งชื่ออื่น", e.code) from None
+        raise
+    return {"name": r["name"], "by": member["name"], "senders": r["senders"]}
 
 
 @app.get("/api/team/ai-models")

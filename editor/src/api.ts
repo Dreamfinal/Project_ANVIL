@@ -308,7 +308,10 @@ export type LiveLock = { key: string; cid: string; name: string; color: string }
 export type LiveReply = { epoch: string; rev: number; ops?: LiveOp[]; doc?: { nodes: Flow["nodes"]; edges: Flow["edges"] }; fix: { k: "node" | "edge"; id: string; v: unknown; why?: string }[];
   notes: { type: string; key?: string; text: string }[]; me: { color: string }; people: LivePerson[]; locks: LiveLock[]; can_edit: boolean; error?: string; stamp?: string };
 /** the flow is not open to the team any more (or this person may not come in): stop trying */
-export class LiveGone extends Error {}
+export class LiveGone extends Error {
+  /** the factory got a new name (phase 7 item 84): the editor goes along with it */
+  constructor(message: string, public renamedTo?: string) { super(message); }
+}
 
 export const api = {
   liveSync: async (name: string, body: unknown): Promise<LiveReply> => {
@@ -316,7 +319,8 @@ export const api = {
     if (res.ok) return res.json();
     const j = await res.json().catch(() => null);
     const msg = typeof j?.detail === "string" ? j.detail : `${res.status}`;
-    throw [401, 403, 404, 409].includes(res.status) ? new LiveGone(msg) : new Error(msg);
+    const to = typeof j?.issues?.new_name === "string" ? j.issues.new_name : undefined;
+    throw [401, 403, 404, 409].includes(res.status) ? new LiveGone(msg, to) : new Error(msg);
   },
   liveFlush: (name: string) => call<{ stamp: string | null; error: string | null }>("POST", `/api/live/${encodeURIComponent(name)}/flush`, {}),
   /** team web: what the owner's Server had, for next time (kept in this browser) */

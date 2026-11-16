@@ -60,7 +60,7 @@ export function serverUrl(raw: string): string {
 }
 
 export class MemberCallError extends Error {
-  constructor(message: string, public status: number, public code: string) { super(message); }
+  constructor(message: string, public status: number, public code: string, public body?: unknown) { super(message); }
 }
 
 async function call<T>(server: string, method: string, path: string, body?: unknown, key?: string): Promise<T> {
@@ -76,7 +76,7 @@ async function call<T>(server: string, method: string, path: string, body?: unkn
   }
   const j = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
+    throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "", j);
   }
   return j as T;
 }
@@ -250,5 +250,9 @@ export function wakeMachine(): void {
 /** + โรงงานใหม่ (members who may edit and run): empty, or a copy of a flow opened to the team; opened to the team at once */
 export const createTeamFlow = (m: Membership, name: string, copyFrom?: string) =>
   withBoss(m, (s) => call<{ name: string; by: string }>(s, "POST", "/api/team/flows", { name, copy_from: copyFrom || undefined }, m.key));
+/** ✏️ เปลี่ยนชื่อ (phase 7 item 84, members who may edit and run): a factory opened to the team; everyone sees the new name */
+export const renameTeamFlow = (m: Membership, name: string, newName: string) =>
+  withBoss(m, (s) => call<{ name: string; by: string; senders: string[] }>(s, "POST", `/api/team/flows/${encodeURIComponent(name)}/rename`,
+    { new_name: newName }, m.key));
 export const teamFlow = (m: Membership, name: string) =>
   withBoss(m, (s) => call<TeamPackage>(s, "GET", `/api/team/flows/${encodeURIComponent(name)}`, undefined, m.key));

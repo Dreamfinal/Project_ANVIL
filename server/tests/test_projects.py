@@ -586,6 +586,68 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/team/flows", {"name": "แอบคัดลอก", "copy_from": "ลับของหัวหน้า"}, edit)[0], 404)
         self.assertNotIn("แอบคัดลอก", [p["name"] for p in self.req("GET", "/api/projects")[1]["projects"]])
 
+    def test_93_a_member_renames_a_factory_open_to_the_team(self):  # (runs after test_1, which counts the projects)
+        """✏️ from the team web (owner 16 Nov 2026, phase 7 item 84: "อยากให้ทีมสามารถเปลี่ยนชื่อโรงงานได้ … ทุกคนในทีม
+        รวมเรา จะเห็นชื่อเปลี่ยนไป"): a member who may edit and run renames a factory open to the team; everyone sees
+        the new name, whoever asks for the old one is told where it went, other factories' pipes to it follow, the
+        history says who. View-only members, closed flows, names taken and a factory that runs are refused."""
+        from anvil import store
+        far = {"X-Forwarded-For": "203.0.113.60"}
+        keys = {}
+        for who, role in (("ฝน", "edit"), ("ดูเฉยๆ", "view")):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            keys[who] = {**far, "X-Member-Key": m["key"]}
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": role})
+        edit, view = keys["ฝน"], keys["ดูเฉยๆ"]
+        for name in ("ชื่อเก่าของทีม", "ส่งให้ชื่อเก่า", "ลับไม่ให้ทีม"):
+            self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote('ชื่อเก่าของทีม')}", self.flow("ชื่อเก่าของทีม"))[0], 200)
+        sender = {"schema": "anvil-flow/1", "name": "ส่งให้ชื่อเก่า", "nodes": [
+            {"id": "g1", "kind": "gate", "label": "ส่งต่อ", "x": 400, "y": 0,
+             "gate": {"type": "send", "factory": "ชื่อเก่าของทีม", "inbox": "in1"}}], "edges": []}
+        self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote('ส่งให้ชื่อเก่า')}", sender)[0], 200)
+        q = urllib.parse.quote("ชื่อเก่าของทีม")
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/rename", {"new_name": "x"}, view)[0], 403, "view only: no")
+        self.assertEqual(self.req("POST", f"/api/team/flows/{urllib.parse.quote('ลับไม่ให้ทีม')}/rename",
+                                  {"new_name": "เห็นแล้ว"}, edit)[0], 404, "not open to the team: not theirs to rename")
+        s, r = self.req("POST", f"/api/team/flows/{q}/rename", {"new_name": "ลับไม่ให้ทีม"}, edit)
+        self.assertEqual(s, 409, r)
+        self.assertNotIn(":\\", json.dumps(r, ensure_ascii=False), "nothing about the owner's folders")
+        job = store.for_flow(self.db, "ชื่อเก่าของทีม").jobs.insert_one({"_id": "job_rename_test", "status": "READY"})
+        s, r = self.req("POST", f"/api/team/flows/{q}/rename", {"new_name": "ชื่อใหม่ของทีม"}, edit)
+        self.assertEqual((s, r.get("code")), (409, "RUNNING"), r)
+        store.for_flow(self.db, "ชื่อเก่าของทีม").jobs.delete_one({"_id": job.inserted_id})
+
+        s, r = self.req("POST", f"/api/team/flows/{q}/rename", {"new_name": "ชื่อใหม่ของทีม"}, edit)
+        self.assertEqual((s, r.get("name"), r.get("by"), r.get("senders")), (200, "ชื่อใหม่ของทีม", "ฝน", ["ส่งให้ชื่อเก่า"]), r)
+        self.assertNotIn("path", r)
+        # everyone sees the new name: the team, and the owner (the folder keeps its name)
+        self.assertIn("ชื่อใหม่ของทีม", [f["name"] for f in self.req("GET", "/api/team/flows", headers=view)[1]["flows"]])
+        row = next(p for p in self.req("GET", "/api/projects")[1]["projects"] if p["name"] == "ชื่อใหม่ของทีม")
+        self.assertTrue(row["path"].endswith("ชื่อเก่าของทีม"), row)
+        self.assertNotIn("ชื่อเก่าของทีม", [p["name"] for p in self.req("GET", "/api/projects")[1]["projects"]])
+        # the old name says where it went (an editor still open on it follows)
+        s, r = self.req("GET", f"/api/team/flows/{q}", headers=view)
+        self.assertEqual((s, r.get("code"), (r.get("issues") or {}).get("new_name")), (404, "RENAMED", "ชื่อใหม่ของทีม"), r)
+        self.assertIn("(โดย ฝน)", r["detail"])
+        s, r = self.req("PUT", f"/api/flows/{q}", self.flow("ชื่อเก่าของทีม"))
+        self.assertEqual((s, r.get("code")), (409, "RENAMED"), "no stray file under the old name")
+        # the pipe of the other factory points at the new name; the history says who did both
+        got = self.req("GET", f"/api/flows/{urllib.parse.quote('ส่งให้ชื่อเก่า')}")[1]
+        self.assertEqual(next(n for n in got["nodes"] if n["id"] == "g1")["gate"]["factory"], "ชื่อใหม่ของทีม")
+        q2 = urllib.parse.quote("ชื่อใหม่ของทีม")
+        self.assertIn("เปลี่ยนชื่อโรงงาน ชื่อเก่าของทีม → ชื่อใหม่ของทีม", json.dumps(self.req("GET", f"/api/projects/{q2}/edits")[1], ensure_ascii=False))
+        self.assertIn("ฝน", json.dumps(self.req("GET", f"/api/projects/{q2}/edits")[1], ensure_ascii=False))
+        self.assertIn("ปลายทางเปลี่ยนชื่อ", json.dumps(self.req("GET", f"/api/projects/{urllib.parse.quote('ส่งให้ชื่อเก่า')}/edits")[1],
+                                                         ensure_ascii=False))
+        # another factory given the old name has it for itself: the old name no longer points at the renamed one
+        s, r = self.req("POST", f"/api/projects/{urllib.parse.quote('ลับไม่ให้ทีม')}/rename", {"new_name": "ชื่อเก่าของทีม", "folder": False})
+        self.assertEqual(s, 200, r)
+        s, r = self.req("GET", f"/api/team/flows/{q}", headers=view)
+        self.assertEqual((s, r.get("code")), (404, "NOT_SHARED"), r)
+
     def test_92b_the_view_only_link(self):  # (runs after test_1, which counts the projects)
         """Owner 13 Nov 2026 (phase 7 item 76): "เขาแค่อยากดูโรงงาน แต่ไม่ได้อยากแก้ไขหรือรันอะไร มันควรมีโหมดดูอย่างเดียว
         นะ แบบที่ไม่ต้องลงทะเบียนอะ": a link with a key, no request, no approval; sees what a view-only member sees,

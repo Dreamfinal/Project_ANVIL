@@ -100,12 +100,14 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
   const [conflicts, setConflicts] = useState<LiveConflict[]>([]);
   // why editing together ended, for this opened flow; it stays after the page stops asking (e.g. the member was
   // suspended: the team link then turns `on` off, and the reason must not vanish with it)
-  const [closed, setClosed] = useState<{ why: string; key: string } | null>(null);
+  const [closed, setClosed] = useState<{ why: string; key: string; to?: string } | null>(null);
   const openedKey = `${name}:${loadSeq}`;
   // which flow the board (nodesRef) holds right now: set in the same render as the board's new boxes
   const boardKey = useRef(openedKey);
   boardKey.current = openedKey;
   const closedWhy = closed?.key === openedKey ? closed.why : "";
+  /** the factory open here got a new name (phase 7 item 84) */
+  const closedTo = closed?.key === openedKey ? closed.to ?? "" : "";
   const [, bump] = useState(0);
   const cid = useRef(`c${Math.random().toString(36).slice(2, 12)}`).current;
   const edgesRef = useRef(edges);
@@ -327,7 +329,7 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
       if (e instanceof LiveGone) {
         st.alive = false;
         setStatus("closed");
-        setClosed({ why: e.message, key: `${name}:${loadSeq}` });
+        setClosed({ why: e.message, key: `${name}:${loadSeq}`, to: e.renamedTo });
         setPeople([]); // no longer in the room: nobody's marks or locks are known here
         setLocks([]);
         return;
@@ -513,7 +515,7 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
   }, [tick]);
 
   const st = s.current;
-  return { status, active: status !== "off", people, others, me: cid, canEdit, closedWhy, conflicts, resolve, marks, lockOf, lockOfAgent, touch, clearBox, holdAgent, takeover, flushNow,
+  return { status, active: status !== "off", people, others, me: cid, canEdit, closedWhy, closedTo, conflicts, resolve, marks, lockOf, lockOfAgent, touch, clearBox, holdAgent, takeover, flushNow,
     undo: useCallback(() => step(true), [step]), redo: useCallback(() => step(false), [step]),
     canUndo: !!st?.undo.length, canRedo: !!st?.redo.length };
 }

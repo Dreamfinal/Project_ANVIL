@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { myName, setMyName } from "./mode";
-import { clearMember, createTeamFlow, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, requestAccess, myState, takeViewLink,
-  teamFlow, teamFlows, viewKeyInLink,
+import { clearMember, createTeamFlow, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, renameTeamFlow, requestAccess, myState,
+  takeViewLink, teamFlow, teamFlows, viewKeyInLink,
   type InstallOs, type MemberState, type Membership, type TeamFlow, type TeamPackage } from "./member";
 
 const when = (iso: string | null | undefined) => {
@@ -120,6 +120,24 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
       await onOpenFlow(await teamFlow(mem, r.name));
     } catch (e) { setFlowsErr((e as Error).message); }
     setMaking(false);
+  };
+
+  // ✏️ เปลี่ยนชื่อ (owner 16 Nov 2026: "อยากให้ทีมสามารถเปลี่ยนชื่อโรงงานได้ … ทุกคนในทีม รวมเรา จะเห็นชื่อเปลี่ยนไป")
+  const [ren, setRen] = useState<{ from: string; to: string; err: string } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const rename = async () => {
+    if (!mem || !ren || renaming) return;
+    const to = ren.to.trim();
+    if (!to || to === ren.from) { setRen(null); return; }
+    setRenaming(true);
+    try {
+      const r = await renameTeamFlow(mem, ren.from, to);
+      setRen(null);
+      say(`เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว · ทุกคนในทีมและหัวหน้าเห็นชื่อใหม่`
+        + (r.senders.length ? ` · ท่อส่งของ ${r.senders.join(", ")} ชี้ชื่อใหม่แล้ว` : ""));
+      await loadFlows();
+    } catch (e) { setRen((x) => (x ? { ...x, err: (e as Error).message } : x)); }
+    setRenaming(false);
   };
 
   const submit = async () => {
@@ -241,10 +259,26 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
             <div className="name">{f.name}{f.name === current && <span className="tag">เปิดอยู่</span>}</div>
             <div className="muted small">{f.boxes} กล่อง{f.saved_at ? ` · แก้ล่าสุด ${when(f.saved_at)}` : ""}</div>
           </div>
+          {canMake && <button className="link" title="เปลี่ยนชื่อโรงงาน (ทุกคนในทีมและหัวหน้าเห็นชื่อใหม่)" disabled={renaming}
+            onClick={(e) => { e.stopPropagation(); setRen({ from: f.name, to: f.name, err: "" }); }}>✏️</button>}
           <button className="primary" disabled={!!opening} onClick={(e) => { e.stopPropagation(); open(f); }}>
             {opening === f.name ? "กำลังเปิด…" : "เปิด"}</button>
         </div>
       ))}
+      {ren && (
+        <div className="team-new-flow">
+          <div className="small">เปลี่ยนชื่อ "{ren.from}" เป็น</div>
+          <input autoFocus value={ren.to} maxLength={64}
+            onChange={(e) => setRen({ ...ren, to: e.target.value, err: "" })}
+            onKeyDown={(e) => { if (e.key === "Enter") rename(); if (e.key === "Escape") setRen(null); }} />
+          <div className="muted small">ทุกคนในทีมและหัวหน้าเห็นชื่อใหม่ · คนที่เปิดอยู่ไปที่ชื่อใหม่เอง · โฟลเดอร์ในเครื่องหัวหน้าชื่อเดิม · เปลี่ยนตอนกำลังรันไม่ได้</div>
+          {ren.err && <div className="small lv-warning">{ren.err}</div>}
+          <div className="row-btns">
+            <button className="primary" disabled={renaming || !ren.to.trim()} onClick={rename}>{renaming ? "กำลังเปลี่ยน…" : "เปลี่ยนชื่อ"}</button>
+            <button className="link small" disabled={renaming} onClick={() => setRen(null)}>ยกเลิก</button>
+          </div>
+        </div>
+      )}
       {canMake && flows && (made ? (
         <div className="team-new-flow">
           <div className="small">ชื่อโรงงานใหม่</div>
@@ -259,7 +293,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
               </select>
             </label>
           )}
-          <div className="muted small">เก็บในเครื่องหัวหน้า · ทุกคนในทีมเห็นทันที · เปลี่ยนชื่อ/ลบ ให้หัวหน้าทำ</div>
+          <div className="muted small">เก็บในเครื่องหัวหน้า · ทุกคนในทีมเห็นทันที · เปลี่ยนชื่อได้ที่ ✏️ · ลบ ให้หัวหน้าทำ</div>
           <div className="row-btns">
             <button className="primary" disabled={making || !made.name.trim()} onClick={make}>{making ? "กำลังสร้าง…" : "สร้าง"}</button>
             <button className="link small" disabled={making} onClick={() => setMade(null)}>ยกเลิก</button>

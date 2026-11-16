@@ -979,6 +979,15 @@ function Editor() {
     } catch (e) { say(`เปิดไม่ได้: ${(e as Error).message}`); }
   };
 
+  // renamed while open here (phase 7 item 84: by the owner or by someone in the team): go along with it
+  useEffect(() => {
+    const to = live.closedTo;
+    if (!to) return;
+    say(`โรงงานนี้เปลี่ยนชื่อเป็น "${to}" แล้ว · เปิดชื่อใหม่ให้แล้ว`);
+    openFromTab(to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.closedTo]);
+
   // ---------- work sitting at the boxes over every run (phase 7 10E, owner 10 Nov 2026: "งานเรามันเป็นงานต่อเนื่อง") ----------
   const [stock, setStock] = useState<Record<string, StockBox>>({});
   const [stockOpen, setStockOpen] = useState<string | null>(null);
@@ -1572,7 +1581,6 @@ function Editor() {
   const commitName = () => {
     const v = nameDraft.trim();
     if (!proj) { if (v) setName(v); return; }
-    if (v && v !== proj.name && TEAM && sharedFlow) { say("ผังที่แก้ร่วมกับหัวหน้าเปลี่ยนชื่อไม่ได้ ให้หัวหน้าเปลี่ยน"); setNameDraft(proj.name); return; }
     if (v && v !== proj.name) { if (TEAM) doRename(true, v); else setRenaming(v); } else setNameDraft(proj.name);
   };
   const loadFlowObject = (f: Flow, n: string) => {

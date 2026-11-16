@@ -22,6 +22,7 @@ from pymongo.database import Database
 from . import queue as q
 
 SETTING = "team_share"
+RENAMES = "flow_renames"  # a factory's old name → its new one (phase 7 item 84): whoever had it open is told where
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_BYTES = 60 * 1024 * 1024  # what one flow may carry to the team web through the tunnel
 
@@ -55,8 +56,29 @@ def forget(db: Database, name: str) -> None:
     db.settings.update_one({"_id": SETTING}, {"$pull": {"names": name}})
 
 
+def rename_note(db: Database, old: str, new: str, by: str) -> None:
+    """Remember where a renamed factory went (names it had before follow along to the newest)."""
+    db[RENAMES].delete_many({"_id": new})  # the new name is a factory now, not an old name
+    db[RENAMES].update_many({"to": old}, {"$set": {"to": new}})
+    db[RENAMES].replace_one({"_id": old}, {"_id": old, "to": new, "by": by, "at": q.now()}, upsert=True)
+
+
+def renamed_to(db: Database, name: str, session: Any = None) -> str | None:
+    d = db[RENAMES].find_one({"_id": name}, session=session)
+    return d["to"] if d else None
+
+
+def name_back(db: Database, name: str) -> None:
+    """A factory is made under a name another one had before: the name is that factory's now."""
+    db[RENAMES].delete_one({"_id": name})
+
+
 def check_open(db: Database, name: str) -> None:
     if name not in shared(db):
+        d = db[RENAMES].find_one({"_id": name})
+        if d and d["to"] in shared(db):
+            raise ShareError(404, "RENAMED", f"โรงงานนี้เปลี่ยนชื่อเป็น \"{d['to']}\" แล้ว" + (f" (โดย {d['by']})" if d.get("by") else ""),
+                             {"new_name": d["to"]})
         raise ShareError(404, "NOT_SHARED", "ไม่พบผังนี้ (หัวหน้าไม่ได้เปิดให้ทีม หรือปิดไปแล้ว)")
 
 

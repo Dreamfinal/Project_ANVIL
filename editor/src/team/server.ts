@@ -13,7 +13,7 @@ import * as store from "./store";
 const NOT_HERE = "เว็บทีมทำส่วนนี้ไม่ได้ (รันและใช้ AI ได้เฉพาะบน ANVIL ของหัวหน้า)";
 const SHA = /^[0-9a-f]{64}$/;
 
-class Fail extends Error { constructor(public status: number, msg: string) { super(msg); } }
+class Fail extends Error { constructor(public status: number, msg: string, public extra?: Record<string, unknown>) { super(msg); } }
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 const pyOut = (s: string) => { if (s.startsWith("error:")) throw new Fail(422, s.slice(6)); return JSON.parse(s); };
@@ -292,7 +292,15 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     const q = (await body()) as { new_name: string };
     const to = String(q.new_name ?? "").trim();
     if (!to) throw new Fail(422, "ตั้งชื่อก่อน");
-    if (to !== b && (await store.getProject(to))) throw new Fail(409, `มีผังชื่อ "${to}" ในเบราว์เซอร์นี้แล้ว`);
+    const fromBoss = !!p.from?.live && to !== b;
+    if (fromBoss) {
+      // a factory opened to the team (phase 7 item 84): renamed on the owner's machine, everyone sees it
+      const mem = loadMember();
+      if (!mem) throw new Fail(403, "ยังไม่ได้เข้าทีม");
+      try { await memberCall(mem, "POST", `/api/team/flows/${encodeURIComponent(b)}/rename`, { new_name: to }); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+      if (await store.getProject(to)) await store.deleteProject(to); // an old copy in this browser under that name
+    } else if (to !== b && (await store.getProject(to))) throw new Fail(409, `มีผังชื่อ "${to}" ในเบราว์เซอร์นี้แล้ว`);
     const next = { ...p, name: to, flow: { ...p.flow, name: to }, saved_at: now() };
     await store.putProject(next);
     if (to !== b) await store.deleteProject(b);
@@ -409,7 +417,11 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       await up([...new Set((q.ops ?? []).flatMap((o) => executorRefs(o.set?.executor as Executor | undefined)))]);
       let r: LiveReply;
       try { r = await memberCall<LiveReply>(mem, "POST", `/api/team/live/${encodeURIComponent(b)}/sync`, q); }
-      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+      catch (e) {
+        const ce = e as MemberCallError;
+        // renamed (phase 7 item 84): the new name goes along, the editor opens it
+        throw new Fail(ce.status || 502, ce.message, ce.code === "RENAMED" ? { code: ce.code, issues: (ce.body as { issues?: unknown } | undefined)?.issues } : undefined);
+      }
       const refs = [...(r.ops ?? []).flatMap((o) => executorRefs(o.set?.executor as Executor | undefined)),
         ...(r.doc?.nodes ?? []).flatMap((n) => executorRefs(n.executor)),
         ...r.fix.flatMap((f) => executorRefs((f.v as { executor?: Executor } | null)?.executor))];
@@ -462,7 +474,7 @@ export function installTeamServer() {
       return await route(method, path, body, raw);
     } catch (e) {
       const status = e instanceof Fail ? e.status : 500;
-      return json({ detail: (e as Error).message || String(e) }, status);
+      return json({ detail: (e as Error).message || String(e), ...(e instanceof Fail ? e.extra : {}) }, status);
     }
   };
   // downloads by link (<a href="/api/blobs/…" download>) do not go through fetch: fetch them here

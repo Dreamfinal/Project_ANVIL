@@ -139,6 +139,8 @@ def arrive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: 
     g = compiled["gates"][gid]
     cfg = g["config"]
     target, inbox = str(cfg.get("factory") or "").strip(), str(cfg.get("inbox") or "").strip()
+    from .teamshare import renamed_to
+    target = renamed_to(db, target, s) or target  # renamed while this run was going (phase 7 item 84)
     me = run.get("name") or (db.runs.find_one({"_id": run["_id"]}, {"name": 1}, session=s) or {}).get("name") or ""
     member = run.get("member")
     doc = {"_id": q.new_id("ib"), "flow": target, "inbox": inbox, "items": pkt.get("items") or [], "data": pkt.get("data"),
