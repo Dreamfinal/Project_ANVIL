@@ -3057,10 +3057,10 @@ else:
         self.assertEqual(r["taken"], 4)
         self.wait(r["run_id"])
         self.assertEqual((at("C", "ready"), at("C", "here")), (0, 4))
-        # what A makes on its way into the store waits for nobody behind the store (it would only go into the store)
+        # what A makes goes into the store and waits for nobody behind it (▶ on A alone fills its store, item 115)
         self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "data": {"n": 9}}],
                                                         "range": {"from": "A", "to": "A"}})["run_id"])
-        self.assertEqual((at("A", "here"), at("C", "ready"), at("D", "ready")), (1, 0, 0))
+        self.assertEqual((at("A", "here"), at("st", "here"), at("C", "ready"), at("D", "ready")), (0, 1, 0, 0))
         with self.assertRaises(ApiError) as e:
             put(node="A", to="C", move=False)
         self.assertEqual(e.exception.code, "NOT_A_STORE", "a box's own pieces already wait for the box after it")
@@ -3076,9 +3076,7 @@ else:
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
-        self.assertEqual((at("A", "here"), at("B", "ready")), (3, 3))
-        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/to-store",
-                                         {"version_id": vid, "node": "A", "store": "st", "move": False})["copied"], 3)
+        self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (3, 3, 3), "▶ on A alone keeps a copy (item 115)")
         self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A"})
         self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (0, 0, 3), "1.1's own work deleted, the backup kept")
         # no pipe back to A, and the store's way out closed: neither is needed
@@ -3163,8 +3161,9 @@ else:
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
-        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/to-store",
-                                         {"version_id": vid, "node": "A", "store": "st", "move": True})["moved"], 3)
+        # the store behind the valve got its copy in that run (item 121); A's own pieces deleted, as if moved there
+        self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (3, 3, 3))
+        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A"})
         self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (0, 0, 3))
         self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/restore",
                                          {"version_id": vid, "store": "st", "keep": True})["restored"], 3)
@@ -3344,6 +3343,31 @@ else:
         self.assertEqual(r["taken"], 1)
         self.wait(r["run_id"])
         self.assertEqual((at("A", "here"), at("st", "here")), (0, 1), "B took it; the store keeps its copy")
+
+    def test_p15l_the_last_group_flows_through_its_gates_to_the_end(self):
+        """17 Nov 2026 (owner: "งานตรงกรุ๊ปสุดท้าย พอทำเสร็จ มันจะต้องไหลไปกล่องสุดท้าย หรือถ้า ต่อ"ไปโรงงานอื่น" มันจะต้อง
+        ไหลไปต่อได้ แต่ปัจุบันมันไม่ไหลอะ มันคาอยู่ในที่งานสุดท้ายในกรุ๊ป"): the last box B of the flow pipes through an
+        open valve into the 📥 store at the end, and through another open valve into a send gate to another factory.
+        Run as the group of B, as ▶ on B alone, and as a range A to B: every time the piece reaches the store and the
+        other factory, nothing stays at B, nothing is out of range. Gates are not work; no box after B is run."""
+        tag, name, other = "p15l", "กรุ๊ปสุดท้าย-p15l", "กรุ๊ปสุดท้าย-p15l-รับ"
+        _, fb = self._factories(tag, "x", other)
+        self.admin.json("POST", f"/api/flows/{other}/publish", fb)
+        f = {**flow([box("A", requires=[tag]), box("B", requires=[tag]),
+                     gate("v", "valve", ["in"], ["out"], open=True), gate("st", "store", ["in"], ["out"]),
+                     gate("v2", "valve", ["in"], ["out"], open=True), gate("S", "send", ["in"], [], factory=other, inbox="ib")],
+                    [edge("A", "out", "B", "in"), edge("B", "out", "v", "in"), edge("v", "out", "st", "in"),
+                     edge("B", "out", "v2", "in"), edge("v2", "out", "S", "in")]), "name": name}
+        self.workers(1, [tag])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        at = lambda n, k: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
+        sent = lambda: self.admin.json("GET", f"/api/flows/{other}/inbox")["waiting"].get("ib", 0)  # noqa: E731
+        for n, (how, into) in enumerate([({"boxes": ["B"], "label": "ปลาย"}, "B"), ({"from": "B", "to": "B"}, "B"),
+                                         ({"from": "A", "to": "B"}, "A")], start=1):
+            st = self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "range": how,
+                                                                 "inputs": [{"box": into, "port": "in", "data": {"n": n}}]})["run_id"])
+            self.assertEqual(st["range"]["out_of_range"], 0, (how, st["range"]))
+            self.assertEqual((at("B", "here"), at("st", "here"), sent()), (0, n, n), how)
 
     def test_p15k_a_box_that_gives_up_sends_its_file_down_its_fail_pipe(self):
         """Phase 7 item 116 (17 Nov 2026, 6.2 เขียนเนื้อข่าว failed 3 times, 6.4 พักงาน stayed empty; owner: "ถ้างานเสร็จไป

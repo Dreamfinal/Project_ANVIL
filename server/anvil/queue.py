@@ -221,9 +221,7 @@ def box_range(compiled: dict[str, Any], first: str, last: str) -> list[str]:
     # a 📥 กล่องเก็บของ a box of the range pipes into is in the range too: it does no work, it only keeps what comes
     # (owner 14 Nov 2026: "มันมีข่าวเสียพยายามจะไหลลงกล่องเสีย แต่ว่ากล่องเสียไม่เห็นมีงานงอกขึ้นมาเลย" — a run of
     # 3.1–3.4: what 3.2 threw out stayed at 3.2 as "out of range" instead of going into 3.6 พักงาน)
-    gates = compiled.get("gates") or {}
-    allowed |= {b for a in allowed for b in fwd.get(a, ()) if (gates.get(b) or {}).get("type") == "store"}
-    return sorted(allowed | sends_after(compiled, allowed, fwd))
+    return sorted(allowed | ends_after(compiled, allowed, fwd))
 
 
 def group_range(compiled: dict[str, Any], boxes: list[str]) -> tuple[list[str], list[str]]:
@@ -260,32 +258,37 @@ def group_range(compiled: dict[str, Any], boxes: list[str]) -> tuple[list[str], 
         allowed |= before & after  # a gate between two boxes of the group
         if not senders & inside:
             entries.append(b)
-    allowed |= {g for a in allowed for g in fwd.get(a, ()) if (gates.get(g) or {}).get("type") == "store"}
-    return sorted(allowed | sends_after(compiled, allowed, fwd)), entries
+    return sorted(allowed | ends_after(compiled, allowed, fwd)), entries
 
 
-def sends_after(compiled: dict[str, Any], allowed: set[str], fwd: dict[str, set[str]]) -> set[str]:
-    """The "ส่งไปโรงงานอื่น" gates right after the range (through gates only, no box in between) and the gates on the
-    way: a piece the range finished goes on to the other factory (phase 7 item 112, 17 Nov 2026: Big ran the group
-    "เขียนบทความ" of บทความทั่วไป Part 1, ART001 stopped in front of "ส่งไป Part 2" as out of the range and Part 2 never
-    got it). Sending is not work: no box outside the range runs."""
+def ends_after(compiled: dict[str, Any], allowed: set[str], fwd: dict[str, set[str]]) -> set[str]:
+    """Where a piece the range finished ends up without more work: the 📥 กล่องเก็บของ and the "ส่งไปโรงงานอื่น" gates
+    right after the range, through gates only (a valve, an IF, …, no box in between), and the gates on the way.
+    Phase 7 item 112 (17 Nov 2026: Big ran the group "เขียนบทความ" of บทความทั่วไป Part 1, ART001 stopped in front of
+    "ส่งไป Part 2" as out of the range and Part 2 never got it) and item 121 (owner 17 Nov 2026: "งานตรงกรุ๊ปสุดท้าย
+    พอทำเสร็จ มันจะต้องไหลไปกล่องสุดท้าย … มันคาอยู่ในที่งานสุดท้ายในกรุ๊ป": a store behind a valve was out of the
+    range, so the piece stopped at the valve). Keeping and sending are not work: no box outside the range runs."""
     gates = compiled.get("gates") or {}
     reach: set[str] = set()
+    ends: set[str] = set()
     todo = list(allowed)
     while todo:
         for b in fwd.get(todo.pop(), ()):
-            if b in gates and b not in reach and b not in allowed and (gates[b].get("type") != "store"):
+            if b not in gates or b in allowed:
+                continue
+            if gates[b].get("type") in ("store", "send"):
+                ends.add(b)  # the piece stops here: a store keeps it, a send gate passes it to the other factory
+            elif b not in reach:
                 reach.add(b)
                 todo.append(b)
-    sends = {g for g in reach if gates[g].get("type") == "send"}
-    if not sends:
+    if not ends:
         return set()
     back: dict[str, set[str]] = {}
     for a, nxt in fwd.items():
         for b in nxt:
             back.setdefault(b, set()).add(a)
-    out = set(sends)
-    todo = list(sends)
+    out = set(ends)
+    todo = list(ends)
     while todo:
         for a in back.get(todo.pop(), ()):
             if a in reach and a not in out:
@@ -924,15 +927,13 @@ def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any
     # "…ถึงกล่อง X": what leaves the last box of the run's range is a result, wherever its pipes go to boxes. Into the
     # 📥 กล่องเก็บของ it pipes into, and on to a "ส่งไปโรงงานอื่น" gate after it, it still goes (phase 7 item 115,
     # 17 Nov 2026: ▶ on 8.1 จัดหน้าข่าว HTML alone, the page stayed at 8.1 as "คา 1", the store หน้าอ่านข่าว HTML
-    # behind it stayed empty, though the run had it in its range)
+    # behind it stayed empty, though the run had it in its range); through a valve or other gates too (item 121)
     rng = run.get("range") or {}
     last = rng.get("to") == job["box"]
     onward: set[str] = set()
     if last:
-        gates = compiled.get("gates") or {}
         fwd = _graph(compiled)[0]
-        onward = ({g for g in fwd.get(job["box"], ()) if (gates.get(g) or {}).get("type") == "store"}
-                  | sends_after(compiled, {job["box"]}, fwd)) & set(rng.get("allowed") or [])
+        onward = ends_after(compiled, {job["box"]}, fwd) & set(rng.get("allowed") or [])
     for port, items in outputs.items():
         if port not in out_ids:
             raise QueueError(422, "UNKNOWN_OUTPUT_PORT", f"กล่อง {spec['label']} ไม่มีพอร์ตส่ง {port}")
