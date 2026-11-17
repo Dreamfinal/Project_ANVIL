@@ -829,6 +829,46 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
         self.assertEqual(self.req("GET", f"/api/flows/{q}/notes")[1]["notes"], [])
 
+    def test_95_saving_while_edited_together_does_not_freeze_the_server(self):  # (runs after test_1)
+        """Phase 7 item 103 (17 Nov 2026: every page and ▶ รัน hung): the owner's save held the project lock and
+        asked the room, while the room held its own lock and wanted the project lock. Saves and room syncs at
+        the same time must all come back, and the Server still answers after."""
+        import threading
+        name = "บันทึกระหว่างแก้ร่วม"
+        q = urllib.parse.quote(name)
+        s, r = self.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow(name))[0], 200)
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        self.assertEqual(self.req("POST", f"/api/live/{q}/sync", {"cid": "boss1"})[0], 200)
+        stuck: list[str] = []
+
+        def saves():
+            for i in range(60):
+                try:
+                    self.req("PUT", f"/api/flows/{q}", self.flow(name, f"# รอบ {i}\n"))
+                except Exception as e:  # noqa: BLE001
+                    stuck.append(f"save {i}: {e!r}")
+                    return
+
+        def syncs(cid):
+            for i in range(120):
+                try:
+                    self.req("POST", f"/api/live/{q}/sync", {"cid": cid})
+                except Exception as e:  # noqa: BLE001
+                    stuck.append(f"sync {cid} {i}: {e!r}")
+                    return
+
+        ts = [threading.Thread(target=saves), threading.Thread(target=saves), threading.Thread(target=syncs, args=("a",)),
+              threading.Thread(target=syncs, args=("b",))]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join(120)
+        self.assertEqual(stuck, [])
+        self.assertFalse(any(t.is_alive() for t in ts), "a save or a sync never came back")
+        self.assertEqual(self.req("GET", "/api/health")[0], 200)
+
     def test_91_editing_a_flow_together(self):  # (runs after test_1, which counts the projects)
         """Phase 7 item 6: two people in one room see each other's changes in order, locks hold, the folder follows."""
         name = "แก้ร่วมกัน"

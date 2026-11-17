@@ -512,8 +512,10 @@ def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_l
         return {"changes": words[:200], "n": len(words), "restored": True, "before": before["_id"], "live": room is not None}
 
 
-def author_next(name: str, who: str) -> bool:
-    """The next change of the folder is this person's save. False = there is no room for this flow."""
+def author_next(name: str, who: str | None) -> bool:
+    """The next change of the folder is this person's save (None = nobody's, the save did not happen).
+    False = there is no room for this flow. Never call it holding the project lock: this file takes `_lock`
+    first and the project lock inside it, the other order freezes the Server (phase 7 item 103)."""
     with _lock:
         room = _rooms.get(name)
         if room is None:

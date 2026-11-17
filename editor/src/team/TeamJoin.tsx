@@ -167,19 +167,32 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
 
   const [installing, setInstalling] = useState(false);
   const [os, setOs] = useState<InstallOs>(() => (onMac() ? "mac" : "windows"));
-  const macCmd = `bash ~/Downloads/${MAC_INSTALLER}`;
+  // the newest installer in Downloads: a browser names a second download "anvil-worker-install (1).command", and
+  // the plain name would run the old one (phase 7 item 102)
+  const macCmd = `bash "$(ls -t ~/Downloads/${MAC_INSTALLER.replace(".command", "")}*.command | head -1)"`;
+  const [macGot, setMacGot] = useState(false);
   const install = async (replace: boolean) => {
     if (!mem) return;
     if (replace && !window.confirm(`ติดตั้งใหม่?\nเครื่องที่ติดตั้งครั้งนี้จะแทน "${st?.worker?.name ?? "เครื่องเดิม"}" (เครื่องเดิมหยุดรับงาน)`)) return;
     setInstalling(true);
     try {
       const f = await downloadInstaller(mem, os);
-      say(os === "mac" ? `โหลด "${f}" แล้ว · เปิดแอป Terminal แล้ววางคำสั่ง ${macCmd}` : `โหลด "${f}" แล้ว · ดับเบิลคลิกเปิดไฟล์นี้`);
+      if (os === "mac") setMacGot(true);
+      say(os === "mac" ? `โหลด "${f}" แล้ว · อย่าดับเบิลคลิก · เปิดแอป Terminal แล้ววางคำสั่งที่อยู่ในหน้านี้` : `โหลด "${f}" แล้ว · ดับเบิลคลิกเปิดไฟล์นี้`);
     }
     catch (e) { say(`ทำตัวติดตั้งไม่ได้: ${(e as Error).message}`); }
     setInstalling(false);
   };
   const copy = (text: string, what: string) => navigator.clipboard?.writeText(text).then(() => say(`คัดลอก${what}แล้ว`), () => {});
+  // how to open the Mac installer (phase 7 item 102: a double-click gets Apple's "cannot verify" warning, since the
+  // installer is not signed with Apple; Terminal runs it without the warning)
+  const macHelp = <div className="small muted">
+    โหลดแล้ว <b>อย่าดับเบิลคลิกไฟล์</b> ให้เปิดแอป <b>Terminal</b> (⌘ + Space พิมพ์ Terminal กด Enter) วางคำสั่งนี้แล้วกด Enter:
+    <div><code>{macCmd}</code> <button className="link small" onClick={() => copy(macCmd, "คำสั่ง")}>คัดลอก</button></div>
+    คำสั่งนี้เปิดตัวติดตั้งที่โหลดล่าสุดเอง (ตัวเก่าในโฟลเดอร์ดาวน์โหลดไม่ต้องลบ) · ตอบคำถามในหน้าต่าง Terminal แล้วล็อกอิน Codex ด้วยบัญชีของคุณ
+    <div>ถ้าเผลอดับเบิลคลิกแล้วขึ้น "Apple ไม่สามารถตรวจสอบ…" กด <b>เสร็จสิ้น</b> (ไม่ใช่ย้ายไปถังขยะ) แล้วใช้คำสั่งข้างบน
+      หรือไปที่ การตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย → เลื่อนลงล่าง กด <b>เปิดอยู่ดี</b></div>
+  </div>;
 
   // ---------------------------------------------------------------- ① เข้าทีม
   const status = mem ? st?.status ?? "pending" : null;
@@ -227,8 +240,10 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
   const machine = !(status === "pending" || status === "approved")
     ? step(2, "เครื่องรับงาน", "later", <div className="small muted">ทำหลังเข้าทีม · เครื่องที่ใช้รันงานของคุณ ติดตั้งครั้งเดียว</div>)
     : viewOnly ? step(2, "เครื่องรับงาน", "later", <div className="small muted">{guest ? "ดูอย่างเดียว" : "สิทธิ์ของคุณคือดูอย่างเดียว"} ไม่ต้องใช้เครื่องรับงาน</div>)
-    : w ? step(2, "เครื่องรับงาน", w.online ? "done" : "now", w.online ? null
-        : <div className="small">เครื่องรับงานปิดอยู่ · เปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อปของเครื่องนั้น</div>,
+    : w ? step(2, "เครื่องรับงาน", w.online && !macGot ? "done" : "now", w.online && !macGot ? null : <>
+        {!w.online && <div className="small">เครื่องรับงานปิดอยู่ · เปิดจากไอคอน "เปิดเครื่องรับงาน ANVIL" บนเดสก์ท็อปของเครื่องนั้น</div>}
+        {macGot && macHelp}
+      </>,
       <span className="small">{w.name} · {w.online ? <span className="lv-ok">● ออนไลน์</span> : <span className="muted">○ ปิดอยู่</span>}
         {" "}<button className="link small" disabled={installing} onClick={() => install(true)}>ติดตั้งใหม่</button></span>)
     : step(2, "เครื่องรับงาน", "now", <>
@@ -238,11 +253,8 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
           {installing ? "กำลังทำตัวติดตั้ง…" : `⬇ ติดตั้ง (${os === "mac" ? "Mac" : "Windows"})`}</button>
         <button className="link small" onClick={() => setOs(os === "mac" ? "windows" : "mac")}>{os === "mac" ? "ใช้ Windows?" : "ใช้ Mac?"}</button>
       </div>
-      {os === "mac" ? <div className="small muted">
-        โหลดแล้ว เปิดแอป <b>Terminal</b> (⌘ + Space พิมพ์ Terminal กด Enter) วางคำสั่งนี้แล้วกด Enter:
-        <div><code>{macCmd}</code> <button className="link small" onClick={() => copy(macCmd, "คำสั่ง")}>คัดลอก</button></div>
-        ตอบคำถามในหน้าต่าง Terminal แล้วล็อกอิน Codex ด้วยบัญชีของคุณ</div>
-        : <div className="small muted">โหลดแล้วดับเบิลคลิกเปิดไฟล์ · ถ้าขึ้น "Windows protected your PC" กด More info → Run anyway · แล้วล็อกอิน Codex ด้วยบัญชีของคุณ</div>}
+      {os === "mac" ? macHelp
+        :<div className="small muted">โหลดแล้วดับเบิลคลิกเปิดไฟล์ · ถ้าขึ้น "Windows protected your PC" กด More info → Run anyway · แล้วล็อกอิน Codex ด้วยบัญชีของคุณ</div>}
       <div className="small muted">ติดตั้งเสร็จ ข้อนี้ขึ้น ✓ เอง</div>
     </>);
 

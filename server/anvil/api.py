@@ -421,13 +421,18 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...), x_anvil_stamp: str | 
         raise HTTPException(422, "ไฟล์ผังไม่ใช่รูปแบบ anvil-flow/1")
     if folder is not None:
         from .projects import read_project, stamp, write_project
+        from .live import author_next
+        # the room notices the folder and keeps the history itself. Told BEFORE the project lock: the room takes
+        # its own lock first and the project lock inside it (sync, tick, restore), so asking the room while
+        # holding the project lock froze the whole Server (phase 7 item 103)
+        in_room = author_next(name, "หัวหน้า")
         with _project_lock:
             if x_anvil_stamp and not x_anvil_force:
                 now = stamp(folder)
                 if now["stamp"] != x_anvil_stamp:
+                    if in_room:
+                        author_next(name, None)  # nothing written: the next change is not the owner's
                     raise ProjectError(409, "ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก", "CHANGED_OUTSIDE", now)
-            from .live import author_next
-            in_room = author_next(name, "หัวหน้า")  # the room notices the folder and keeps the history itself
             old = None
             if not in_room:
                 try:
