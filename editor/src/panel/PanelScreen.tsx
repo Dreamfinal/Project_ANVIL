@@ -7,7 +7,7 @@ import ControlCard from "./ControlCard";
 import AnalyzeDialog from "./AnalyzeDialog";
 import ImproveDialog from "./ImproveDialog";
 import PresetBar from "./PresetBar";
-import ControlEditor from "./ControlEditor";
+import ControlEditor, { selectedSource } from "./ControlEditor";
 import { DEFAULT_GROUP, MAIN_GROUP, TYPE_LABEL, emptyPanel, exampleChoices, orderGroups, exampleOf, isChanged, isRandom, knownType, rollOnce, sayOf, valueOf, valueText, whereOf } from "./model";
 import VirtualList, { type VirtualListHandle } from "./VirtualList";
 import { setMainCount } from "./mainCount";
@@ -78,6 +78,9 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   const [sel, setSel] = useState<string | null>(null);
   const [rolls, setRolls] = useState<Roll[]>([]);
   const [editing, setEditing] = useState<Control | "new" | null>(null);
+  // "ทำปุ่มจากข้อความ" (owner 17 Nov 2026): text chosen with the mouse in AGENTS.md ที่ใช้จริง; found in the original = can become a control
+  const [picked, setPicked] = useState<{ text: string; ok: boolean } | null>(null);
+  const [pickFor, setPickFor] = useState<string | undefined>(undefined);
   const [width, setWidth] = useState(1000);
   const list = useRef<VirtualListHandle>(null);
   const saved = useRef(onSaved);
@@ -264,6 +267,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       saveDoc({ ...doc, controls: exists ? doc.controls.map((x) => (x.id === c.id ? c : x)) : [...doc.controls, c] }, nv);
     }
     setEditing(null);
+    setPickFor(undefined);
   };
 
   // ---- groups (owner 10 Nov 2026): sorted by importance (the Agent reads top to bottom) and renamed on the left
@@ -337,7 +341,6 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
     const take = randoms.slice(0, 8);
     setRolls((rs) => [{ n: (rs[0]?.n ?? 0) + 1, items: take.map((c) => [c.name, rollOnce(c, valueOf(c, values))] as [string, string]), more: randoms.length - take.length }, ...rs].slice(0, 5));
   };
-  const headings = useMemo(() => agentsMd.split("\n").map((l) => /^#{1,6}\s+(.*\S)/.exec(l)?.[1]).filter(Boolean) as string[], [agentsMd]);
   const toggle = (g: string) => setCollapsed((s) => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n; });
 
   const renderRow = (i: number) => {
@@ -474,7 +477,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         <div className="ps-board">
           {!doc && !loadErr && <div className="muted ps-empty">กำลังเปิดแผง…</div>}
           {doc && controls.length === 0 && <div className="muted ps-empty">{locked ? "ยังไม่มีปุ่ม"
-            : 'ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง'}</div>}
+            : 'ยังไม่มีปุ่ม กด "🤖 ให้ AI วิเคราะห์" ให้ AI สร้างปุ่มจาก AGENTS.md หรือกด "+ เพิ่มปุ่ม" เอง หรือเปิดแถบ "AGENTS.md ที่ใช้จริง" ทางขวา แล้วลากคลุมประโยคที่อยากปรับ'}</div>}
           {doc && controls.length > 0 && shown.length === 0 && <div className="muted ps-empty">ไม่มีปุ่มที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
           {doc && shown.length > 0 && <VirtualList ref={list} heights={heights} render={renderRow} onWidth={setWidth} />}
         </div>
@@ -571,6 +574,15 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
           )}
           {tab === "md" && (
             <div className="ps-text">
+              {!locked && (picked ? (
+                <div className={`ps-pick${picked.ok ? "" : " bad"}`}>
+                  <span className="ps-pick-text">เลือกไว้: <q>{picked.text.length > 90 ? `${picked.text.slice(0, 90)}…` : picked.text}</q></span>
+                  {picked.ok
+                    ? <button className="primary" onClick={() => { setPickFor(picked.text); setEditing("new"); setPicked(null); }}>🎛 ทำเป็นปุ่ม</button>
+                    : <span className="small">ข้อความนี้มาจากปุ่มบนแผง ไม่ใช่คำสั่งเดิม · เลือกส่วนที่ไม่มีพื้นสีเหลือง</span>}
+                  <button className="link small" onClick={() => { setPicked(null); window.getSelection()?.removeAllRanges(); }}>ยกเลิก</button>
+                </div>
+              ) : <div className="ps-pick hint small">✋ ลากคลุมประโยคไหนก็ได้ด้านล่าง แล้วกด "ทำเป็นปุ่ม" เพื่อให้ประโยคนั้นปรับได้จากแผง</div>)}
               <div className="muted small ps-text-head">
                 {lines.length.toLocaleString()} บรรทัด · <span className="from-panel">ส่วนที่มาจากแผง</span>
                 {" · "}<span className="just-changed-key">ที่เพิ่งเปลี่ยน</span>
@@ -586,12 +598,19 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
                   </> : "ปุ่มที่เพิ่งกดไม่ทำให้ข้อความเปลี่ยน (ค่านี้ได้ข้อความเดียวกับค่าเดิม)"}
                 </div>
               )}
+              <div className="ps-md-body" onMouseUp={(e) => {
+                if (locked) return;
+                const t = selectedSource(e.currentTarget, lines).trim();
+                if (!t.trim()) return;
+                setPicked({ text: t, ok: agentsMd.replace(/\r\n?/g, "\n").includes(t) });
+              }}>
               <VirtualList ref={mdList} heights={lineHeights} render={(i) => {
                 const n = i + 1;
                 const now = !!fresh && n >= fresh.from && n <= fresh.to && (fresh.added > 0 || n === fresh.from);
                 return <div className={`md-line${now ? (fresh!.added > 0 ? " just-changed" : " just-cut") : marked.has(n) ? " from-panel" : ""}`}
-                  key={now ? `c${fresh!.at}` : undefined}><span className="ln">{n}</span>{lines[i] || " "}</div>;
+                  key={now ? `c${fresh!.at}` : undefined} data-ln={i}><span className="ln">{n}</span>{lines[i]}</div>;
               }} />
+              </div>
             </div>
           )}
         </div>
@@ -626,7 +645,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
       )}
       {editing && (
         <ControlEditor initial={editing === "new" ? null : editing} groups={[...new Set([MAIN_GROUP, ...controls.map((c) => c.group || DEFAULT_GROUP)])]}
-          headings={headings} onSave={saveControl} onClose={() => setEditing(null)} />
+          agentsMd={agentsMd} pick={editing === "new" ? pickFor : undefined} onSave={saveControl} onClose={() => { setEditing(null); setPickFor(undefined); }} />
       )}
     </div>,
     document.body,

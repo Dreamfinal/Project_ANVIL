@@ -807,8 +807,67 @@ label.improve-chg { display: flex; gap: 8px; align-items: flex-start; }
 @keyframes ps-change { 0% { background: #ffd29a; } 100% { background: #fff0dd; } }
 @media (prefers-reduced-motion: reduce) { .md-line.just-changed, .ps-change.on { animation-duration: 1.2s; } }
 .ps-foot { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 7px 12px; font-size: 13px; background: var(--panel); border-top: 1px solid var(--line); }
-.ctl-editor { width: min(720px, 92vw); max-height: 88vh; overflow: auto; }
+/* the control editor, redesigned for people who are not programmers (17 Nov 2026): 4 steps on the left, the card to try on the right */
+.modal.ctl-editor { width: min(1180px, 96vw); height: min(900px, 92vh); max-height: none; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 .ctl-editor label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.ce-top { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.ce-top h3 { margin: 0; }
+.ce-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 380px); }
+.ce-form { overflow: auto; padding: 6px 18px 30px; }
+.ce-step { padding: 12px 0 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.ce-step:last-child { border-bottom: none; }
+.ce-step-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.ce-no { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; flex-shrink: 0; }
+.ce-note { margin-top: -2px; }
+.ce-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ce-kind { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px; border-radius: 10px; text-align: center; line-height: 1.3; }
+.ce-kind-icon { font-size: 18px; height: 24px; color: var(--muted); }
+.ce-kind.on { border: 2px solid var(--accent); background: var(--accent-soft); padding: 7px 5px; }
+.ce-kind.on .ce-kind-icon, .ce-kind.on b { color: var(--accent); }
+.ce-choice { border: 1px solid var(--line-strong); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: #fff; }
+.ce-choice.def { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.ce-choice-head { display: flex; align-items: center; gap: 6px; }
+.ce-choice-head .icon-btn { padding: 0 4px; }
+.ce-label { flex: 1; font-weight: 600; }
+.ctl-editor label.ce-star { flex-direction: row; align-items: center; gap: 4px; white-space: nowrap; color: var(--muted); }
+.ce-star input[type=radio], .ce-star input[type=checkbox] { width: auto; margin: 0; }
+.ce-w { width: 70px; padding: 2px 6px; }
+.ce-choice textarea { margin-top: 0; }
+.ce-exbtn { align-self: flex-start; }
+.ce-ex textarea { background: #fafaf7; }
+.ce-add { align-self: flex-start; border-style: dashed; }
+.ce-inline { display: flex; align-items: center; gap: 8px; }
+.ce-inline input[type=range] { width: 200px; padding: 0; border: none; accent-color: #b07812; }
+.ce-sentence { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+.ce-slot { padding: 4px 10px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.ce-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ce-grid.two { grid-template-columns: 1fr 1fr; }
+.ce-numex { display: flex; flex-direction: column; gap: 6px; }
+.ce-where { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ce-where button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; border-radius: 10px; text-align: left; }
+.ce-where button .small { color: var(--muted); }
+.ce-where button.on { border: 2px solid var(--accent); background: var(--accent-soft); padding: 6px 9px; }
+.ce-where button.on b { color: var(--accent); }
+.ce-src { position: relative; max-height: 300px; overflow: auto; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; background: #fcfcfa; font-size: 13px; line-height: 1.55; }
+.ce-src > div { white-space: pre-wrap; min-height: 1.55em; border-radius: 3px; }
+.ce-src > div.h { font-weight: 700; }
+.ce-src.pick-head > div.h { cursor: pointer; color: var(--accent); }
+.ce-src.pick-head > div.h:hover { background: var(--accent-soft); }
+.ce-src > div.on { background: #fff1a8; box-shadow: inset 3px 0 0 #d9a441; }
+.ce-pickbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--accent-soft); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.ce-status { font-size: 13px; }
+.ce-raw summary { cursor: pointer; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.ce-try { border-left: 1px solid var(--line); background: var(--bg); padding: 14px 16px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+.ce-card .ps-card { cursor: default; }
+.ce-try-lab { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.ce-was { text-decoration: line-through; }
+.ce-check { margin-top: 12px; font-size: 13px; font-weight: 600; }
+/* "ทำปุ่มจากข้อความ" in AGENTS.md ที่ใช้จริง */
+.ps-md-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ps-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--accent-soft); font-size: 13px; }
+.ps-pick.bad { background: var(--warn-soft); color: var(--warn); }
+.ps-pick.hint { background: #f6f6f2; color: var(--muted); }
+.ps-pick-text { flex: 1 1 200px; min-width: 0; }
 
 /* ---- Agent library (phase 3 section 10): a plain first version; the owner designs the real look ---- */
 .agent-shelf { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
