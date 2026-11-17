@@ -145,6 +145,8 @@ export type GateConfig = {
   near?: number;
   /** store (phase 7 item 49): the box's colour on the canvas (#rrggbb; none = the usual gold) */
   color?: string;
+  /** store: ✋ ใช้เก็บสำเนาด้วยมือ, no pipe in on purpose (phase 7 item 120): the check says so as information */
+  manual?: boolean;
 };
 export type GateData = {
   label: string;

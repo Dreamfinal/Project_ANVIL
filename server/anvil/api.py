@@ -1186,15 +1186,25 @@ def _shelf_args() -> tuple[list[str], Callable[[str], Path | None]]:
     return shared(get_db()), _project_folder
 
 
+def _not_the_view_link(member: dict[str, Any]) -> None:
+    """The 👁 view-only link (one shared guest for whoever has it) puts nothing on the shelf the team sees (phase 7
+    item 119, owner 17 Nov 2026: "ปิดให้ด้วย"). A member the owner let in keeps their own shelf (item 111)."""
+    if member.get("guest"):
+        from .members import MemberError
+        raise MemberError(403, "MEMBER_VIEW_ONLY", "ลิงก์ดูอย่างเดียววาง Agent ลงคลังที่ทีมเห็นไม่ได้ · ขอเข้าทีมจากหัวหน้าก่อน")
+
+
 @app.post("/api/team/shelf/sync")
 def team_shelf_sync(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The member's whole shelf now ({have: [{id, updated_at}]}): the ones that went are taken away; want = send these."""
+    _not_the_view_link(member)
     from .shelves import sync
     return {"want": _shelf(lambda: sync(get_db(), member, body.get("have")))}
 
 
 @app.post("/api/team/shelf/put")
 def team_shelf_put(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    _not_the_view_link(member)
     from .shelves import put
     return {"stored": _shelf(lambda: put(get_db(), member, body.get("agents")))}
 

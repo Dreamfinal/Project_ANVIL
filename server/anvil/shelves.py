@@ -102,7 +102,8 @@ def machines(db: Database, me: str | None, with_server: bool) -> list[dict[str, 
     """The other machines that have a shelf here: "เครื่อง Server" first (for a member), then the members by name."""
     out: list[dict[str, Any]] = []
     rows = db[COLL].aggregate([{"$group": {"_id": "$member", "n": {"$sum": 1}, "at": {"$max": "$at"}}}])
-    names = {m["_id"]: m.get("name") or "" for m in db.members.find({"status": "approved"}, {"name": 1})}
+    # not the 👁 view link's (phase 7 item 119): it puts nothing there, and an old one is not shown
+    names = {m["_id"]: m.get("name") or "" for m in db.members.find({"status": "approved", "guest": {"$ne": True}}, {"name": 1})}
     for r in rows:
         if r["_id"] == me or r["_id"] not in names:
             continue

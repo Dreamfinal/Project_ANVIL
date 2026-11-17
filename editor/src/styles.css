@@ -34,6 +34,19 @@ button.primary:hover { background: #255fc0; }
 button.danger { color: var(--error); border-color: #e3b3ad; }
 button.link { border: none; background: none; color: var(--accent); padding: 0 2px; }
 button.icon-btn { border: none; background: none; padding: 0 6px; color: var(--muted); }
+/* a button that only reads (Inspector ReadButton): an <a>, so a view-only <fieldset disabled> leaves it working */
+a.read-btn {
+  display: inline-block; font: inherit; padding: 5px 11px; border-radius: 7px; border: 1px solid var(--line-strong);
+  background: var(--panel); color: var(--ink); cursor: pointer; text-decoration: none; user-select: none;
+}
+a.read-btn:hover { background: #efeee9; }
+a.read-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.read-btn.primary:hover { background: #255fc0; }
+a.read-btn.link { border: none; background: none; color: var(--accent); padding: 0 2px; }
+a.read-btn.link:hover { text-decoration: underline; }
+a.read-btn.off { opacity: 0.45; cursor: default; pointer-events: none; }
+/* an upload that looks like a link ("อัปโหลด", "นำเข้าไฟล์แผง"): read-only = greyed like a disabled button */
+.live-fs:disabled label.link-btn { opacity: 0.45; cursor: default; text-decoration: none; }
 input, select, textarea {
   font: inherit; width: 100%; padding: 5px 8px; border: 1px solid var(--line-strong); border-radius: 7px; background: #fff;
 }
@@ -1429,3 +1442,8 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .fail-to { margin-left: 18px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .port-fail { flex: none; margin-right: 4px; padding: 0 4px; border-radius: 4px; background: #fde8e6; color: #b3261e; font-size: 10px; font-weight: 600; }
 .peek-piece.focus { outline: 2px solid #e8833a; outline-offset: 2px; }
+/* the flow check: one row per kind, open to each box (phase 7 item 120) */
+.issue-group { display: flex; flex-direction: column; gap: 2px; }
+.issue-caret { color: var(--muted); }
+.issue.issue-sub { margin-left: 22px; font-size: 12px; background: transparent; border-left: 2px solid var(--line); border-radius: 0 6px 6px 0; }
+.issue.issue-sub:hover { background: #f3f2ee; }

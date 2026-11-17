@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
 import { later } from "./later";
 import { TEAM } from "./team/mode";
@@ -61,6 +61,18 @@ function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: 
         </label>
       </div>
       <div className="muted small">เช่น กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง · 🎨 = เลือกสีเองได้ทุกสี</div>
+    </div>
+    {/* phase 7 item 120 (Codex 17 Nov 2026): a store filled by hand has no pipe in, on purpose; the check says it as
+        information instead of "ยังไม่มีท่อเข้า" */}
+    <div className="field">
+      <label className="check">
+        <input type="checkbox" checked={!!c.manual} onChange={(e) => cfg({ manual: e.target.checked || undefined })} />
+        ✋ ใช้เก็บสำเนาด้วยมือ (ไม่ต่อท่อเข้า)
+      </label>
+      <div className="muted small">
+        {c.manual ? "ตัวตรวจผังจะบอกเป็นข้อมูลว่ากล่องนี้ตั้งใจไม่มีท่อเข้า ไม่ขึ้นเตือน · ถ้าต่อท่อเข้าภายหลัง ของที่ไหลมาก็เก็บเหมือนเดิม"
+          : "ติ๊กเมื่อกล่องนี้เก็บของที่วางเอง (เช่น backup) ไม่ได้รับงานจากท่อตอนรัน · ไม่ติ๊ก = ถ้ายังไม่มีท่อเข้า ตัวตรวจผังจะเตือน"}
+      </div>
     </div>
     <div className="field"><label>ช่องออก</label>
       <div className="row-btns">
@@ -544,6 +556,21 @@ function download(name: string, text: string) {
   URL.revokeObjectURL(a.href);
 }
 
+/** A button that only reads (opens the panel, downloads a file). It is an <a>, so it still works inside a
+ *  <fieldset disabled>: the team web's 👁 view-only link and a box someone else is editing put the whole Inspector
+ *  in one (owner 17 Nov 2026: "อยากให้มันกดดูได้ กดดาวโหลด agent.md ได้ แค่ห้ามเปลี่ยนเซท"). Never for a change. */
+function ReadButton({ className, title, off, onClick, children }: {
+  className?: string; title?: string; off?: boolean; onClick: () => void; children: ReactNode;
+}) {
+  const go = () => { if (!off) onClick(); };
+  return (
+    <a role="button" tabIndex={off ? -1 : 0} aria-disabled={off || undefined} title={title}
+      className={`read-btn${className ? ` ${className}` : ""}${off ? " off" : ""}`}
+      onClick={(e) => { e.preventDefault(); go(); }}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }}>{children}</a>
+  );
+}
+
 /** The Agent loaded in a box (the bullet in the gun, phase 3 section 10). */
 function AgentSlot({ boxId, agentRef, library }: { boxId: string; agentRef: { id: string; name: string }; library: AgentLibrary }) {
   const a = library.lib?.find((x) => x.id === agentRef.id);
@@ -623,7 +650,8 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
       {p ? (
         <>
           <div className="row-btns">
-            <button className="primary" onClick={() => setOpen(true)}>เปิดแผงควบคุม</button>
+            <ReadButton className="primary" onClick={() => setOpen(true)}
+              title={lock ? `เปิดดูได้ ปรับไม่ได้ · ${lock}` : undefined}>{lock ? "เปิดดูแผงควบคุม" : "เปิดแผงควบคุม"}</ReadButton>
             <label className="link-btn">นำเข้าไฟล์แผง<input type="file" accept=".json" hidden onChange={(e) => { importFile(e.target.files?.[0]); e.target.value = ""; }} /></label>
             <button className="link danger" onClick={() => { if (window.confirm("เอาแผงควบคุมออกจากกล่องนี้? Agent จะได้ AGENTS.md ต้นฉบับ")) setPanel(undefined); }}>เอาแผงออก</button>
           </div>
@@ -1075,7 +1103,7 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
               <label className="link-btn">อัปโหลด
                 <input type="file" accept=".md,.txt,text/markdown,text/plain" hidden
                   onChange={(e) => { loadMd(e.target.files?.[0]); e.target.value = ""; }} /></label>
-              <button className="link" disabled={!text} onClick={() => download("AGENTS.md", text)}>ดาวน์โหลด</button>
+              <ReadButton className="link" off={!text} onClick={() => download("AGENTS.md", text)}>ดาวน์โหลด</ReadButton>
             </span>
           </div>
           <textarea className="agents-md" rows={12} value={text} onChange={(e) => setEx({ agents_md: e.target.value })}

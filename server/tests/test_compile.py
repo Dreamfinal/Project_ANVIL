@@ -359,6 +359,25 @@ class RoleTests(unittest.TestCase):
                           ({**ok, "answer": "text"}, "ANSWER"), ({"type": "agent", "agents_md": "x", "attach_kb": -1}, "ATTACH_KB")):
             self.assertIn(code, codes(compile_flow(flow([box("b", executor=bad)], [])), "error"), bad)
 
+    def test_item120_manual_stores_and_the_example_files_not_sent(self):
+        """Phase 7 item 120 (Codex 17 Nov 2026): a store set "✋ ใช้เก็บสำเนาด้วยมือ" with no pipe in is information,
+        not a warning; a store that takes work as it runs and has no pipe in still warns; the form mode names the
+        example files it does not send."""
+        def store(nid, **cfg):
+            return {"id": nid, "kind": "gate", "parent": None, "label": nid, "x": 0, "y": 0,
+                    "gate": {"type": "store", **cfg}, "inputs": [{"id": "in", "name": "in"}], "outputs": [{"id": "out", "name": "out"}]}
+        r = compile_flow(flow([box("a"), store("bk", manual=True), store("auto")], []))
+        self.assertEqual([(i["level"], i["code"], i["node"]) for i in r["issues"] if i["node"] in ("bk", "auto")],
+                         [("info", "STORE_MANUAL", "bk"), ("warning", "GATE_UNUSED", "auto")])
+        piped = compile_flow(flow([box("a"), store("bk", manual=True)], [edge("e1", "a", "out", "bk", "in")]))
+        self.assertNotIn("STORE_MANUAL", codes(piped), "a pipe in: nothing to say")
+        self.assertIn("GATE_CONFIG", codes(compile_flow(flow([store("bk", manual="yes")], [])), "error"))
+        ref = lambda n: {"name": n, "sha256": "a" * 64, "size": 1}  # noqa: E731
+        ex = {"type": "agent", "agents_md": "x", "answer": "form", "form": {"schema": ref("f.schema.json")},
+              "examples": [ref("ตัวอย่าง1.md"), ref("ภาพ.png")]}
+        msg = next(i["message"] for i in compile_flow(flow([box("b", executor=ex)], []))["issues"] if i["code"] == "FORM_EXAMPLES")
+        self.assertIn("ไม่ได้ส่งไป 2 ไฟล์: ตัวอย่าง1.md, ภาพ.png", msg)
+
     def test_one_set_of_switches_for_codex_and_claude(self):
         """Phase 7 item 105: the form mode is for Codex and Claude both, the run picks the AI (a box that still says
         provider claude is fine); a run with Claude keeps the box's internet and form switches."""

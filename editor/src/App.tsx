@@ -20,6 +20,7 @@ import { later, warm } from "./later";
 import Toast, { sayToast } from "./Toast";
 import RunLegend from "./RunLegend";
 import RunPanel from "./RunPanel";
+import IssueList from "./IssueList";
 import FlowEdge from "./FlowEdge";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
@@ -2155,11 +2156,7 @@ function Editor() {
               ? "ตัวตรวจผังในเบราว์เซอร์นี้เปิดไม่ได้ ลองโหลดหน้าใหม่ ระหว่างนี้แก้ผังได้ตามปกติ"
               : "ต่อ Server ไม่ได้ เปิด Server ก่อน (ดู README) ระหว่างนี้แก้ผังได้ตามปกติ"}</div>}
             {TEAM && server === "unknown" && <div className="issue lv-info">กำลังเตรียมตัวตรวจผังในเบราว์เซอร์ (ครั้งแรกใช้เวลาสักครู่)…</div>}
-            {issues.map((i, k) => (
-              <button key={k} className={`issue lv-${i.level}`} onClick={() => focusOn(i.node, i.edge)}>
-                <span className="lv">{i.level === "error" ? "ผิด" : i.level === "warning" ? "เตือน" : "ข้อมูล"}</span> {i.message}
-              </button>
-            ))}
+            <IssueList issues={issues} focusOn={focusOn} />
           </div>
         </footer>
 

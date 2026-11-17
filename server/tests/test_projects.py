@@ -743,6 +743,69 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("POST", "/api/view-link", {"action": "off"})[1], {"on": False})
         self.assertEqual(self.req("GET", "/api/team/flows", headers=key2)[0], 401)
 
+    # POSTs a view-only key may make: they read, or touch only the viewer's own things, never the owner's factory
+    # (the 📚 shelf calls are not here: what the view link put there the whole team would see, phase 7 item 119)
+    VIEW_MAY_POST = {
+        "/api/team/live/{name}/sync",          # editing together: a viewer gets the others' changes; its own are dropped (edit=False)
+        "/api/team/flows/{name}/open",         # opening a flow = reading it (the body says what the browser has)
+        "/api/team/agents/names",              # reads names
+        "/api/team/flows/{name}/stock/as-drawn",  # reads what waits at the boxes as the page draws them
+        "/api/team/read-test/{run_id}/cancel",    # the member's own read test only
+    }
+
+    def test_92h_the_view_only_link_reads_the_panel_never_writes(self):  # (runs after test_1, which counts the projects)
+        """Owner 17 Nov 2026: "ลิ้ง ดูอย่างเดียว มันดูอย่างเดียวเกินไป มันกดดูแผงควบคุม agent ไม่ได้ ... อยากให้มันกดดูได้
+        กดดาวโหลด agent.md ได้ แค่ห้ามเปลี่ยนเซท": the 👁 link gets a box's AGENTS.md and both panel files (so the panel
+        opens read only on the team web), and every call of the team that changes something still refuses it."""
+        import base64
+        import re
+        name = "แผงให้ผู้ชมดู"
+        q = urllib.parse.quote(name)
+        controls = json.dumps({"schema": "anvil-panel/1", "controls": [
+            {"id": "tone", "name": "น้ำเสียง", "type": "switch", "default": True, "text_on": "สุภาพ", "text_off": ""}]}).encode()
+        values = json.dumps({"schema": "anvil-panel-values/1", "values": {"tone": False}}).encode()
+        panel = {"controls": put(self.db, controls), "values": put(self.db, values), "count": 1, "preset": None}
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        f = self.flow(name, "# งาน\nเขียนข่าวสั้น\n")
+        f["nodes"][0]["executor"]["panel"] = panel
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", f)[0], 200)
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        s, v = self.req("POST", "/api/view-link", {"action": "new"})
+        self.assertEqual(s, 200, v)
+        self.addCleanup(self.req, "POST", "/api/view-link", {"action": "off"})
+        key = {"X-Forwarded-For": "203.0.113.77", "X-Member-Key": v["key"]}
+        # reads: the box with its AGENTS.md and panel, the panel's two files, the Main group
+        s, pkg = self.req("GET", f"/api/team/flows/{q}", headers=key)
+        self.assertEqual(s, 200, pkg)
+        box = next(n for n in pkg["flow"]["nodes"] if n["id"] == "b1")
+        self.assertIn("เขียนข่าวสั้น", box["executor"]["agents_md"])
+        self.assertEqual(box["executor"]["panel"]["controls"]["sha256"], panel["controls"]["sha256"])
+        for ref in (panel["controls"], panel["values"]):
+            self.assertIn(ref["sha256"], pkg["blobs"], "the panel's files come with the flow")
+            self.assertEqual(sha(base64.b64decode(pkg["blobs"][ref["sha256"]])), ref["sha256"])
+        self.assertEqual(self.req("GET", "/api/team/panel-main", headers=key)[0], 200)
+        # writes: every POST / PUT / DELETE of the team the Server has, found in its source (a new one is checked too)
+        src = (SERVER_DIR / "anvil" / "api.py").read_text("utf-8")
+        routes = re.findall(r'@app\.(post|put|delete)\("(/api/team/[^"]+)"', src)
+        self.assertGreater(len(routes), 20, "found the team's calls")
+        self.assertTrue(self.VIEW_MAY_POST <= {p for _, p in routes}, "the list of reads is up to date")
+        fill = {"name": q, "n": "1", "point": "x", "nid": "x", "pid": "x", "box": "b1", "run_id": "r_x", "action": "cancel",
+                "cid": "x", "digest": sha(b"x")}
+        refused = []
+        for method, path in routes:
+            if path in self.VIEW_MAY_POST:
+                continue
+            url = re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
+            s, r = self.req(method.upper(), url, {}, key)
+            self.assertEqual((s, (r or {}).get("code")), (403, "MEMBER_VIEW_ONLY"), f"{method.upper()} {path}: {r}")
+            refused.append(path)
+        self.assertGreater(len(refused), 20)
+        self.assertTrue({"/api/team/shelf/sync", "/api/team/shelf/put"} <= set(refused),
+                        "the view link puts no Agent on the shelf the team sees (item 119)")
+        # nothing changed: the box's panel is as it was
+        s, pkg2 = self.req("GET", f"/api/team/flows/{q}", headers=key)
+        self.assertEqual(next(n for n in pkg2["flow"]["nodes"] if n["id"] == "b1")["executor"]["panel"], box["executor"]["panel"])
+
     def test_93_one_page_cannot_wipe_a_flow_edited_together(self):  # (runs after test_1, which counts the projects)
         """10 Nov 2026: a member's page opened a new empty factory and, leaving the news factory, sent "delete every
         box" to it. One request taking away nearly the whole flow is refused (everything stays, the page is told);

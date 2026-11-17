@@ -34,6 +34,15 @@ type Row =
 type Roll = { n: number; items: [string, string][]; more: number };
 
 /** The control panel of one box, full screen over the flow (phase 4 section 5). */
+/** a text file to the viewer's computer (the box's name may hold characters a file name cannot) */
+function saveMd(name: string, text: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+  a.download = name.replace(/[\\/:*?"<>|]+/g, "-");
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 export default function PanelScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [] }: {
   label: string; agentsMd: string; panel: PanelRef; locked: boolean; lockReason: string;
   onSaved: (ref: PanelRef) => void; onClose: () => void;
@@ -587,6 +596,10 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
                 {lines.length.toLocaleString()} บรรทัด · <span className="from-panel">ส่วนที่มาจากแผง</span>
                 {" · "}<span className="just-changed-key">ที่เพิ่งเปลี่ยน</span>
                 {build && build.random.length > 0 && " · ⟦สุ่ม:n⟧ = Worker ทอยแล้วเติมทุกงาน"}
+                {/* owner 17 Nov 2026 ("กดดาวโหลด agent.md ได้"): the text as the Agent gets it, also on the 👁 view-only link
+                    (the panel is portaled out of the read-only side panel, and a download changes nothing) */}
+                {" · "}<button className="link small" disabled={!build?.text} onClick={() => saveMd(`AGENTS (ที่ใช้จริง · ${label}).md`, build?.text ?? "")}
+                  title={build && build.random.length > 0 ? "ฉบับที่รวมค่าจากแผงแล้ว · ช่อง ⟦สุ่ม:n⟧ ยังเป็นช่อง (Worker ทอยทุกงาน)" : "ฉบับที่รวมค่าจากแผงแล้ว"}>⬇ ดาวน์โหลด</button>
               </div>
               {lastChange && (
                 <div key={fresh?.at ?? "same"} className={`ps-change small${fresh ? " on" : ""}`}>

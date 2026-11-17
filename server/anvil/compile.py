@@ -455,7 +455,11 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             else:
                 issues.add("info", "NOT_UNFINISHED", f"เกต NOT ({g['label']}) วางไว้ลองไอเดียได้ แต่ยังใช้งานจริงไม่ได้", node=gid)
             continue
-        if g["type"] not in ("clock", "receive") and not connected:
+        if g["type"] == "store" and g["config"].get("manual") and not connected:
+            # ✋ ใช้เก็บสำเนาด้วยมือ (phase 7 item 120, Codex 17 Nov 2026: 26 backup stores, each "ยังไม่มีท่อเข้า"): no
+            # pipe in on purpose, said as information; a store that takes work as it runs still warns
+            issues.add("info", "STORE_MANUAL", f"📥 {g['label']} ใช้เก็บสำเนาด้วยมือ ไม่ต้องมีท่อเข้า", node=gid)
+        elif g["type"] not in ("clock", "receive") and not connected:
             issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
         if g.get("split") and connected:
             loose = [p["name"] for p in g["inputs"] if f"{gid}:o_{p['id']}" not in routes]
@@ -631,8 +635,12 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         if internet:
             issues.add("error", "FORM_INTERNET", f"กล่อง {label}: ตอบเป็นแบบฟอร์มยังใช้กับกล่องที่ออกเน็ตไม่ได้", node=nid)
         if ex.get("examples"):
+            # which files (phase 7 item 120, Codex: "แสดงชื่อไฟล์ตัวอย่างที่ไม่ได้ส่ง จะได้ตรวจได้ตรงไฟล์")
+            names = [str(f.get("name")) for f in ex["examples"] if isinstance(f, dict) and f.get("name")]                 if isinstance(ex["examples"], list) else []
+            shown = ", ".join(names[:6]) + (f" และอีก {len(names) - 6} ไฟล์" if len(names) > 6 else "")
             issues.add("warning", "FORM_EXAMPLES",
-                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: AI เปิดไฟล์ตัวอย่างไม่ได้ในโหมดนี้ (ไม่ได้ส่งไป)", node=nid)
+                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: AI เปิดไฟล์ตัวอย่างไม่ได้ในโหมดนี้ ไม่ได้ส่งไป {len(names)} ไฟล์"
+                       + (f": {shown}" if shown else ""), node=nid)
         for key, ext in (("schema", ".json"), ("rules", ".py")):
             ref = form.get(key)
             if ref is None and key == "rules":
@@ -754,6 +762,8 @@ FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "o
 def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
     def pos_int(v):
         return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+    if gtype == "store" and not isinstance(cfg.get("manual", False), bool):
+        return "ใช้เก็บสำเนาด้วยมือ ต้องเป็นใช่หรือไม่ใช่"
     if gtype == "and" and cfg.get("mode", "pair") not in ("pair", "all"):
         return "โหมดต้องเป็น pair (คู่) หรือ all (ครบทุกชิ้น)"
     if gtype in ("timeout", "delay") and not pos_int(cfg.get("seconds")):
