@@ -90,6 +90,55 @@ class StockRestore(Pick):
     keep: bool
 
 
+# ---------------------------------------------------------------- 🖥 machines and members (phase 7 item 124)
+
+class MemberApprove(Strict):
+    """Let a member in with the rights picked on the machines tab. Never guessed: a role left out or mistyped was
+    taken as "edit", the larger right."""
+    role: Literal["edit", "view"]
+
+
+class WorkerPause(Strict):
+    """⏸ / ▶ a machine: paused true = it takes no new work, false = it takes work again."""
+    paused: bool
+
+
+# ---------------------------------------------------------------- ▶ runs and gates (phase 7 item 124)
+
+class RunStop(Strict):
+    """"หยุดรับงานใหม่" (finish: what was started goes on to the end) or "หยุดทันที" (now)."""
+    how: Literal["finish", "now"]
+
+
+class ValveSet(Strict):
+    """Open (true) or shut (false) a valve, or the way out of a 📥 กล่องเก็บของ. The text "false" is not false."""
+    flow: Text
+    gate: Text
+    open: bool
+
+
+class InboxClear(Strict):
+    """"ทิ้งของที่รออยู่" of one 📥 ช่องรับ. No inbox given was every inbox of the factory."""
+    inbox: Text
+
+
+class BoxStatsClear(Strict):
+    """Clear a box's time · tokens · score: one run (run_id) or every run (all: true). Exactly one of the two.
+    Bringing them back is a route of its own (…/stats/{box}/restore)."""
+    run_id: Text | None = None
+    all: Literal[True] | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        one_of(self, "run_id", "all", say="บอกรอบที่จะล้าง (run_id) หรือบอกว่าทุกรอบ (all: true) อย่างใดอย่างหนึ่ง")
+        return self
+
+    def chosen(self):
+        """What queue.clear_box_stats takes: the run id, or stock.ALL."""
+        from .stock import ALL
+        return ALL if self.all else self.run_id
+
+
 # ---------------------------------------------------------------- refusals in Thai
 
 _SAY = {
@@ -118,7 +167,8 @@ def thai_errors(errors: list[dict[str, Any]]) -> str:
         if e.get("type") == "value_error":  # a model's own rule (one_of …): its message is already Thai
             say = str((e.get("ctx") or {}).get("error") or e.get("msg", ""))
         elif e.get("type") == "literal_error":
-            expected = str((e.get("ctx") or {}).get("expected", "")).replace("True", "true").replace("False", "false")
+            expected = (str((e.get("ctx") or {}).get("expected", "")).replace("True", "true").replace("False", "false")
+                        .replace("'", "").replace(" or ", " หรือ "))
             say = f"ต้องเป็น {expected}".strip()
         else:
             say = _SAY.get(str(e.get("type")), str(e.get("msg", "")))

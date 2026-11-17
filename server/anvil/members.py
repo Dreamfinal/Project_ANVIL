@@ -188,12 +188,14 @@ def _get(db: Database, mid: str) -> dict[str, Any]:
     return m
 
 
-def approve(db: Database, mid: str, role: str = "edit") -> dict[str, Any]:
-    """Owner: let the person and their machine in (also gives back access that was suspended)."""
+def approve(db: Database, mid: str, role: str) -> dict[str, Any]:
+    """Owner: let the person and their machine in (also gives back access that was suspended). The role is said
+    every time: a role left out or mistyped is refused, never taken as "edit" (phase 7 item 124)."""
+    if role not in ROLES:
+        raise MemberError(422, "BAD_ROLE", f"สิทธิ์ต้องเป็น {' หรือ '.join(ROLES)}")
     m = _get(db, mid)
     if m["status"] == "rejected":
         raise MemberError(409, "MEMBER_REJECTED", "คำขอนี้ถูกปฏิเสธไปแล้ว ให้ขอใหม่")
-    role = role if role in ROLES else "edit"
     db.members.update_one({"_id": mid}, {"$set": {"status": "approved", "role": role, "approved_at": q.now()}})
     if m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"]}, {"_id": 1}):
         q.approve_worker(db, m["worker_id"])

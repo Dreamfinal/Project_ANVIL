@@ -488,6 +488,9 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("POST", "flows", null, "stats", null, "clear")) {
       return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stats/${encodeURIComponent(seg[3])}/clear`, (await body()) ?? {});
     }
+    if (is("POST", "flows", null, "stats", null, "restore")) {
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stats/${encodeURIComponent(seg[3])}/restore`);
+    }
 
     // ---- editing together (phase 7 item 6): the files changes hold go up first; the files the others'
     //      changes hold come down before the editor needs them

@@ -26,7 +26,8 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import queue as q
-from .bodies import StockDelete, StockOrder, StockRestore, StockToStore, thai_errors
+from .bodies import (BoxStatsClear, InboxClear, MemberApprove, RunStop, StockDelete, StockOrder, StockRestore,
+                     StockToStore, ValveSet, WorkerPause, thai_errors)
 from .compile import compile_flow
 from .projects import ProjectError
 
@@ -1682,13 +1683,18 @@ def team_box_rounds(name: str, box: str, member: dict[str, Any] = Depends(requir
 
 
 @app.post("/api/team/flows/{name}/stats/{box}/clear")
-def team_box_clear(name: str, box: str, body: dict[str, Any] = Body(default={}),
+def team_box_clear(name: str, box: str, body: BoxStatsClear,
                    member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
-    if body.get("undo"):
-        return q.unclear_box_stats(get_db(), name, box)
-    return q.clear_box_stats(get_db(), name, box, body.get("run_id") or None)
+    return _box_clear(name, box, body)
+
+
+@app.post("/api/team/flows/{name}/stats/{box}/restore")
+def team_box_restore(name: str, box: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _box_restore(name, box)
 
 
 @app.get("/api/team/runs/{run_id}")
@@ -1733,21 +1739,29 @@ def team_run_detail(run_id: str, what: str, box: str | None = None, member: dict
     raise HTTPException(404, "ไม่รู้จักคำขอนี้")
 
 
-@app.post("/api/team/runs/{run_id}/{action}")
-def team_run_action(run_id: str, action: str, body: dict[str, Any] = Body(default={}),
-                    member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    """หยุด / รันต่อ / ยกเลิก: only the member's own run."""
+# หยุด / รันต่อ / ยกเลิก in the team web: only the member's own run; the other runs of its group are the member's
+# too (started with the same press of ▶)
+@app.post("/api/team/runs/{run_id}/stop")
+def team_run_stop(run_id: str, body: RunStop, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import own_run
+    own_run(get_db(), run_id, member)
+    return _stop_run(run_id, body)
+
+
+@app.post("/api/team/runs/{run_id}/resume")
+def team_run_resume(run_id: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import own_run
     db = get_db()
     own_run(db, run_id, member)
-    # the other runs of a group are the member's too (started with the same press of ▶)
-    if action == "stop":
-        return _with_group(run_id, lambda r: q.stop_run(db, r, str(body.get("how") or "finish")))
-    if action == "resume":
-        return _with_group(run_id, lambda r: q.resume_run(db, r))
-    if action == "cancel":
-        return _with_group(run_id, lambda r: q.cancel_run(db, r))
-    raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
+    return _with_group(run_id, lambda r: q.resume_run(db, r))
+
+
+@app.post("/api/team/runs/{run_id}/cancel")
+def team_run_cancel(run_id: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import own_run
+    db = get_db()
+    own_run(db, run_id, member)
+    return _with_group(run_id, lambda r: q.cancel_run(db, r))
 
 
 @app.post("/api/projects/migrate", dependencies=[Depends(require_admin)])
@@ -2402,10 +2416,10 @@ def flow_server_run(name: str) -> dict[str, Any]:
 
 
 @app.post("/api/flows/{name}/inbox/clear", dependencies=[Depends(require_admin)])
-def flow_inbox_clear(name: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    """"ทิ้งของที่รออยู่" of one inbox (or all): kept in the database, marked thrown away."""
+def flow_inbox_clear(name: str, body: InboxClear) -> dict[str, Any]:
+    """"ทิ้งของที่รออยู่" of one inbox: kept in the database, marked thrown away."""
     from .factories import clear_waiting
-    return {"thrown": clear_waiting(get_db(), name, str(body.get("inbox") or "") or None)}
+    return {"thrown": clear_waiting(get_db(), name, body.inbox)}
 
 
 @app.post("/api/flows/{name}/inbox/import", dependencies=[Depends(require_admin)])
@@ -2426,9 +2440,14 @@ def flow_inbox_import(name: str, body: dict[str, Any] = Body(...)) -> dict[str, 
 
 
 @app.post("/api/runs/{run_id}/stop", dependencies=[Depends(require_admin)])
-def stop_run(run_id: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    """"หยุดรับงานใหม่" (how=finish) or "หยุดทันที" (how=now): nothing is lost, "รันต่อ" carries on."""
-    return _with_group(run_id, lambda r: q.stop_run(get_db(), r, str(body.get("how") or "finish")))
+def stop_run(run_id: str, body: RunStop) -> dict[str, Any]:
+    return _stop_run(run_id, body)
+
+
+def _stop_run(run_id: str, body: RunStop) -> dict[str, Any]:
+    """"หยุดรับงานใหม่" (how=finish) or "หยุดทันที" (how=now), the run and the rest of its group (the owner and
+    the team web): nothing is lost, "รันต่อ" carries on."""
+    return _with_group(run_id, lambda r: q.stop_run(get_db(), r, body.how))
 
 
 @app.post("/api/runs/{run_id}/resume", dependencies=[Depends(require_admin)])
@@ -2522,9 +2541,9 @@ def cancel_run(run_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/valves", dependencies=[Depends(require_admin)])
-def set_valve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def set_valve(body: ValveSet) -> dict[str, Any]:
     from .gates import set_valve as sv
-    return sv(get_db(), str(body.get("flow", "")), str(body.get("gate", "")), bool(body.get("open")))
+    return sv(get_db(), body.flow, body.gate, body.open)
 
 
 @app.get("/api/valves", dependencies=[Depends(require_admin)])
@@ -2654,11 +2673,23 @@ def get_box_rounds(name: str, box: str) -> dict[str, Any]:
 
 
 @app.post("/api/flows/{name}/stats/{box}/clear", dependencies=[Depends(require_admin)])
-def post_box_clear(name: str, box: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    """Clear a box's numbers ({run_id} for one run), or {undo: true} to bring back what was cleared."""
-    if body.get("undo"):
-        return q.unclear_box_stats(get_db(), name, box)
-    return q.clear_box_stats(get_db(), name, box, body.get("run_id") or None)
+def post_box_clear(name: str, box: str, body: BoxStatsClear) -> dict[str, Any]:
+    return _box_clear(name, box, body)
+
+
+@app.post("/api/flows/{name}/stats/{box}/restore", dependencies=[Depends(require_admin)])
+def post_box_restore(name: str, box: str) -> dict[str, Any]:
+    return _box_restore(name, box)
+
+
+def _box_clear(name: str, box: str, body: BoxStatsClear) -> dict[str, Any]:
+    """Clear a box's numbers: {run_id} = one run, {all: true} = every run (the owner and the team web)."""
+    return q.clear_box_stats(get_db(), name, box, body.chosen())
+
+
+def _box_restore(name: str, box: str) -> dict[str, Any]:
+    """Bring back what was cleared from a box (every run)."""
+    return q.unclear_box_stats(get_db(), name, box)
 
 
 @app.get("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
@@ -2703,19 +2734,25 @@ def list_workers() -> dict[str, Any]:
     return {"workers": q.list_workers(get_db()), "local": _local_worker_state()}
 
 
-@app.post("/api/workers/{wid}/{action}", dependencies=[Depends(require_admin)])
-def manage_worker(wid: str, action: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    """Machines tab (phase 5 C4): approve / reject a waiting machine, pause / unpause, revoke."""
-    db = get_db()
-    if action == "approve":
-        return q.approve_worker(db, wid)
-    if action == "reject":
-        return q.reject_worker(db, wid)
-    if action == "pause":
-        return q.pause_worker(db, wid, bool(body.get("paused", True)))
-    if action == "revoke":
-        return q.revoke_worker(db, wid)
-    raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
+# Machines tab (phase 5 C4): approve / reject a waiting machine, pause / unpause, revoke · a route each
+@app.post("/api/workers/{wid}/approve", dependencies=[Depends(require_admin)])
+def worker_approve(wid: str) -> dict[str, Any]:
+    return q.approve_worker(get_db(), wid)
+
+
+@app.post("/api/workers/{wid}/reject", dependencies=[Depends(require_admin)])
+def worker_reject(wid: str) -> dict[str, Any]:
+    return q.reject_worker(get_db(), wid)
+
+
+@app.post("/api/workers/{wid}/pause", dependencies=[Depends(require_admin)])
+def worker_pause(wid: str, body: WorkerPause) -> dict[str, Any]:
+    return q.pause_worker(get_db(), wid, body.paused)
+
+
+@app.post("/api/workers/{wid}/revoke", dependencies=[Depends(require_admin)])
+def worker_revoke(wid: str) -> dict[str, Any]:
+    return q.revoke_worker(get_db(), wid)
 
 
 @app.post("/api/members/request")
@@ -2822,21 +2859,36 @@ def view_link_set(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
     return r
 
 
-@app.post("/api/members/{mid}/{action}", dependencies=[Depends(require_admin)])
-def member_manage(mid: str, action: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    """Machines tab: approve (with a role) / reject a request, suspend a member, take them off the list."""
+# Machines tab: approve (with the role picked) / reject a request, suspend a member, take them off the list
+@app.post("/api/members/{mid}/approve", dependencies=[Depends(require_admin)])
+def member_approve(mid: str, body: MemberApprove) -> dict[str, Any]:
     from . import members as m
-    db = get_db()
-    if action == "approve":
-        return m.approve(db, mid, str(body.get("role") or "edit"))
-    if action == "reject":
-        return m.reject(db, mid)
-    if action in ("suspend", "remove"):
-        r = m.suspend(db, mid) if action == "suspend" else m.remove(db, mid)
-        from . import live
-        live.drop(mid)  # out of the flows being edited together at once, their locks let go
-        return r
-    raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
+    return m.approve(get_db(), mid, body.role)
+
+
+@app.post("/api/members/{mid}/reject", dependencies=[Depends(require_admin)])
+def member_reject(mid: str) -> dict[str, Any]:
+    from . import members as m
+    return m.reject(get_db(), mid)
+
+
+@app.post("/api/members/{mid}/suspend", dependencies=[Depends(require_admin)])
+def member_suspend(mid: str) -> dict[str, Any]:
+    from . import members as m
+    return _member_out(mid, m.suspend(get_db(), mid))
+
+
+@app.post("/api/members/{mid}/remove", dependencies=[Depends(require_admin)])
+def member_remove(mid: str) -> dict[str, Any]:
+    from . import members as m
+    return _member_out(mid, m.remove(get_db(), mid))
+
+
+def _member_out(mid: str, r: dict[str, Any]) -> dict[str, Any]:
+    """A member suspended or taken off: out of the flows being edited together at once, their locks let go."""
+    from . import live
+    live.drop(mid)
+    return r
 
 
 @app.get("/api/join-token", dependencies=[Depends(require_admin)])

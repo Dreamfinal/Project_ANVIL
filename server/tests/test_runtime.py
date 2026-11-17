@@ -1918,11 +1918,11 @@ else:
         self.assertEqual(fs["qc"]["given"]["n"], 4, "the QC box keeps its own numbers")
         self.assertNotIn("work", self.admin.json("GET", f"/api/runs/{run}")["stats"], "nor in that run's own view")
         self.assertEqual(len(self.admin.json("GET", f"/api/runs/{run}/results")), 3, "the pieces stay")
-        self.admin.json("POST", f"/api/flows/{name}/stats/work/clear", {})
+        self.admin.json("POST", f"/api/flows/{name}/stats/work/clear", {"all": True})
         after = self.admin.json("GET", f"/api/flows/{name}/stats/work")
         self.assertEqual((after["runs"], after["cleared"]), ([], 4))
         self.assertNotIn("work", self.admin.json("GET", f"/api/flows/{name}/stats")["stats"])
-        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stats/work/clear", {"undo": True})["restored"], 4)
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stats/work/restore")["restored"], 4)
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stats")["stats"]["work"]["score"]["n"], 4)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
@@ -3137,6 +3137,54 @@ else:
         self.assertEqual((at("A"), at("st")), before, "nothing moved, nothing thrown away")
         self.assertEqual(put({"move": False, "all": True})["copied"], 2, "said out loud: every piece")
 
+    def test_p124_the_risky_routes_refuse_a_wrong_or_missing_value(self):
+        """Phase 7 item 124 (step 2 of item 122's plan): the routes that guessed the larger thing take a model now.
+        A role left out or mistyped was "edit", the text "false" opened a valve, a missing inbox threw away every
+        inbox, a missing run cleared every run's numbers, a missing "paused" paused a machine. Each is refused with
+        a Thai line and nothing changes; said out loud, each still works."""
+        name = "ใช้ผิดยาก-p124"
+        f = flow([box("A", requires=["p124"]), gate("v", "valve", ["in"], ["out"])], [edge("A", "out", "v", "in")])
+        self.admin.json("POST", f"/api/flows/{name}/publish", f)
+
+        def refused(call, says):
+            with self.assertRaises(ApiError) as e:
+                call()
+            self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"))
+            self.assertIn(says, e.exception.body["detail"])
+
+        post = lambda path, body=None: self.admin.json("POST", path, body)  # noqa: E731
+        # 👥 a member: no role, a mistyped role, an unknown key; then the role picked
+        m = Client(self.url).json("POST", "/api/members/request", {"name": "p124"}, headers={"X-Forwarded-For": "203.0.113.24"})
+        mid = m["member_id"]
+        refused(lambda: post(f"/api/members/{mid}/approve", {}), "role: ต้องระบุ")
+        refused(lambda: post(f"/api/members/{mid}/approve", {"role": "admin"}), "role: ต้องเป็น")
+        refused(lambda: post(f"/api/members/{mid}/approve", {"role": "edit", "rol": "view"}), "rol: ไม่รู้จักช่องนี้")
+        mine = lambda: next(x for x in self.admin.json("GET", "/api/members")["members"] if x["member_id"] == mid)  # noqa: E731
+        self.assertEqual(mine()["status"], "pending", "not let in by a guess")
+        self.assertEqual(post(f"/api/members/{mid}/approve", {"role": "view"})["role"], "view")
+        # 🚰 a valve: the text "false", a number, nothing
+        refused(lambda: post("/api/valves", {"flow": name, "gate": "v", "open": "false"}), "open: ต้องเป็น true หรือ false")
+        refused(lambda: post("/api/valves", {"flow": name, "gate": "v", "open": 0}), "open: ต้องเป็น true หรือ false")
+        refused(lambda: post("/api/valves", {"flow": name, "gate": "v"}), "open: ต้องระบุ")
+        self.assertEqual(self.admin.json("GET", f"/api/valves?flow={name}"), {}, "the valve was not touched")
+        self.assertEqual(post("/api/valves", {"flow": name, "gate": "v", "open": False})["open"], False)
+        # ⏹ a stop: no how, a mistyped how (the route and the queue both refuse)
+        refused(lambda: post("/api/runs/r_none/stop", {}), "how: ต้องระบุ")
+        refused(lambda: post("/api/runs/r_none/stop", {"how": "later"}), "how: ต้องเป็น")
+        # 📥 throw away what waits: which inbox is said
+        refused(lambda: post(f"/api/flows/{name}/inbox/clear", {}), "inbox: ต้องระบุ")
+        refused(lambda: post(f"/api/flows/{name}/inbox/clear", {"inbox": ""}), "inbox: ห้ามว่าง")
+        self.assertEqual(post(f"/api/flows/{name}/inbox/clear", {"inbox": "rx"})["thrown"], 0)
+        # 📊 a box's numbers: one run or all, never both, never neither; bringing back is its own route
+        refused(lambda: post(f"/api/flows/{name}/stats/A/clear", {}), "(all: true)")
+        refused(lambda: post(f"/api/flows/{name}/stats/A/clear", {"run_id": "r1", "all": True}), "อย่างใดอย่างหนึ่ง")
+        refused(lambda: post(f"/api/flows/{name}/stats/A/clear", {"undo": True}), "undo: ไม่รู้จักช่องนี้")
+        self.assertEqual(post(f"/api/flows/{name}/stats/A/clear", {"all": True})["cleared"], 0)
+        self.assertEqual(post(f"/api/flows/{name}/stats/A/restore")["restored"], 0)
+        # 🖥 a machine: paused is said
+        refused(lambda: post("/api/workers/w_none/pause", {}), "paused: ต้องระบุ")
+        refused(lambda: post("/api/workers/w_none/pause", {"paused": "true"}), "paused: ต้องเป็น true หรือ false")
+
     def test_p15g_waiting_pieces_no_more_at_once_than_asked(self):
         """Owner 13 Nov 2026 (phase 7 item 75): "ฉันตั้งค่าการรัน ว่า 1 session รัน 5 รอบ แต่พอกดรัน มันกลายเป็นรัน 5 session
         พร้อมๆกันอะ": "▶" on a box with pieces waiting, "รันพร้อมกัน 1" → one job at a time, the rest wait their turn."""
@@ -4053,7 +4101,7 @@ else:
             web.json("POST", "/api/workers/register", {"name": "x"}, headers={"X-Member-Ticket": r["ticket"]})
         self.assertEqual(e.exception.status, 403, "a refused request's ticket does not work")
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", f"/api/members/{r['member_id']}/approve")
+            self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "view"})
         self.assertEqual(e.exception.status, 409, "a refused request is not approved later by mistake")
         for _ in range(25):
             try:

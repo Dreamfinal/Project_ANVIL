@@ -35,9 +35,10 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const act = async (how: { run_id?: string; undo?: boolean }) => {
+  /** clear one run, every run ({all: true}), or bring back what was cleared */
+  const act = async (what: { run_id: string } | { all: true } | "restore") => {
     setBusy(true);
-    try { await api.clearBoxStats(flow, box, how); load(); onChanged(); }
+    try { await (what === "restore" ? api.restoreBoxStats(flow, box) : api.clearBoxStats(flow, box, what)); load(); onChanged(); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -45,7 +46,7 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
     if (window.confirm(`ล้างตัวเลขของรอบที่ ${r.n ?? "?"} (${r.jobs} งาน) ออกจากค่าเฉลี่ยของกล่องนี้?\nชิ้นงานยังอยู่ครบ ล้างแค่เวลา / token / คะแนน`)) act({ run_id: r.run_id });
   };
   const clearAll = () => {
-    if (window.confirm(`ล้างตัวเลขทุกรอบของกล่อง "${label}"?\nแถบล่างของกล่องจะเริ่มนับใหม่จากรอบถัดไป · ชิ้นงานยังอยู่ครบ · เอาคืนได้ทีหลัง`)) act({});
+    if (window.confirm(`ล้างตัวเลขทุกรอบของกล่อง "${label}"?\nแถบล่างของกล่องจะเริ่มนับใหม่จากรอบถัดไป · ชิ้นงานยังอยู่ครบ · เอาคืนได้ทีหลัง`)) act({ all: true });
   };
 
   const score = (r: { score: number | null; given: number | null }) => (qc ? r.given : r.score);
@@ -133,7 +134,7 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
           <span className="muted small">ล้างแค่ตัวเลข · ชิ้นงานและรอบรันยังอยู่ครบ · งานที่ยังทำอยู่ไม่ถูกล้าง</span>
           <span className="grow" />
           {canClear && cleared > 0 && (
-            <button disabled={busy} onClick={() => act({ undo: true })} title="เอาตัวเลขที่ล้างไปกลับมานับอีก">↺ เอาที่ล้างคืน ({cleared} งาน)</button>
+            <button disabled={busy} onClick={() => act("restore")} title="เอาตัวเลขที่ล้างไปกลับมานับอีก">↺ เอาที่ล้างคืน ({cleared} งาน)</button>
           )}
           {canClear && all.length > 0 && <button className="danger" disabled={busy} onClick={clearAll}>🧹 ล้างทุกรอบ</button>}
         </div>

@@ -72,9 +72,12 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
     loadMembers();
     return every(loadMembers, 5000);
   }, [server]);
-  const memberAct = async (m: MemberInfo, action: "approve" | "reject" | "suspend" | "remove", msg: string) => {
+  /** the role the request's drop-down shows: what is approved is what the owner saw */
+  const shownRole = (m: MemberInfo) => roles[m.member_id] ?? "edit";
+  /** approve: with the role given (the shown one for a request, the one they had when access comes back) */
+  const memberAct = async (m: MemberInfo, act: { approve: "edit" | "view" } | "reject" | "suspend" | "remove", msg: string) => {
     try {
-      await api.manageMember(m.member_id, action, action === "approve" ? roles[m.member_id] ?? m.role ?? "edit" : undefined);
+      await (typeof act === "string" ? api.manageMember(m.member_id, act) : api.approveMember(m.member_id, act.approve));
       say(msg); loadMembers(); onChanged();
     } catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
   };
@@ -111,9 +114,12 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
   const rows = [...machines.filter((w) => w.name === localName), ...machines.filter((w) => w.online && w.name !== localName),
     ...(showAway ? away : [])];
 
-  const act = async (w: WorkerInfo, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean, msg?: string) => {
-    try { await api.manageWorker(w.worker_id, action, paused); if (msg) say(msg); onChanged(); }
-    catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
+  /** a machine: approve / reject / revoke, or { paused } to pause (true) or let it take work again (false) */
+  const act = async (w: WorkerInfo, action: "approve" | "reject" | "revoke" | { paused: boolean }, msg?: string) => {
+    try {
+      await (typeof action === "string" ? api.manageWorker(w.worker_id, action) : api.pauseWorker(w.worker_id, action.paused));
+      if (msg) say(msg); onChanged();
+    } catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
   };
   const doing = (id: string) => {
     if (!live) return "";
@@ -246,12 +252,12 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
               ? <>เครื่องรับงาน: {m.worker.name} · {m.worker.tools.length ? m.worker.tools.map((t) => (t === "codex" ? "Codex" : "Claude")).join(", ") : "ไม่มี Codex / Claude"}{m.worker.online ? "" : " · ออฟไลน์"}</>
               : "ยังไม่ได้เปิดเครื่องรับงาน (อนุมัติก่อนได้ เครื่องต่อมาทีหลังก็เข้าได้เลย)"}</div>
             <div className="row-btns">
-              <select value={roles[m.member_id] ?? "edit"} onChange={(e) => setRoles((r) => ({ ...r, [m.member_id]: e.target.value as "edit" | "view" }))}
+              <select value={shownRole(m)} onChange={(e) => setRoles((r) => ({ ...r, [m.member_id]: e.target.value as "edit" | "view" }))}
                 title="สิทธิ์ของคนนี้">
                 <option value="edit">แก้และรันได้</option>
                 <option value="view">ดูอย่างเดียว</option>
               </select>
-              <button className="primary" onClick={() => memberAct(m, "approve", `อนุมัติ ${m.name} แล้ว`)}>อนุมัติ</button>
+              <button className="primary" onClick={() => memberAct(m, { approve: shownRole(m) }, `อนุมัติ ${m.name} แล้ว`)}>อนุมัติ</button>
               <button onClick={() => memberAct(m, "reject", `ไม่รับคำขอของ ${m.name}`)}>ไม่รับ</button>
             </div>
           </div>
@@ -287,7 +293,7 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
                 ? <button className="link danger-link" onClick={() => { setConfirm(null); memberAct(m, "suspend", `ระงับสิทธิ์ ${m.name} แล้ว เว็บและเครื่องของเขาใช้ไม่ได้ทันที`); }}>แน่ใจ? กดอีกครั้งเพื่อระงับ</button>
                 : <button className="link danger-link" onClick={() => askTwice(m.member_id)}>ระงับสิทธิ์</button>)
                 : <>
-                  <button className="link" onClick={() => memberAct(m, "approve", `คืนสิทธิ์ ${m.name} แล้ว`)}>คืนสิทธิ์</button>
+                  <button className="link" onClick={() => memberAct(m, { approve: m.role }, `คืนสิทธิ์ ${m.name} แล้ว`)}>คืนสิทธิ์</button>
                   {confirm === m.member_id
                     ? <button className="link danger-link" onClick={() => { setConfirm(null); memberAct(m, "remove", `ลบ ${m.name} ออกจากรายชื่อแล้ว`); }}>แน่ใจ? กดอีกครั้งเพื่อลบ</button>
                     : <button className="link danger-link" onClick={() => askTwice(m.member_id)}>ลบออกจากรายชื่อ</button>}
@@ -305,8 +311,8 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
             <div className="small">{w.tags.filter((t) => TOOL_TAGS.includes(t)).join(", ") || "ไม่มี Codex / Claude"}{w.online ? "" : " · ตอนนี้ออฟไลน์"}</div>
             <div className="small muted">ใส่รหัสเข้าร่วมถูก แต่ยังรับงานไม่ได้จนกว่าคุณจะอนุมัติ</div>
             <div className="row-btns">
-              <button className="primary" onClick={() => act(w, "approve", undefined, `อนุมัติ ${w.name} แล้ว เริ่มรับงานได้เลย`)}>อนุมัติ</button>
-              <button onClick={() => act(w, "reject", undefined, `ไม่รับ ${w.name}`)}>ไม่รับ</button>
+              <button className="primary" onClick={() => act(w, "approve", `อนุมัติ ${w.name} แล้ว เริ่มรับงานได้เลย`)}>อนุมัติ</button>
+              <button onClick={() => act(w, "reject", `ไม่รับ ${w.name}`)}>ไม่รับ</button>
             </div>
           </div>
         ))}
@@ -347,10 +353,10 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
               {isLocal && (workers?.local.running
                 ? <button className="link" onClick={() => onLocal("stop")}>ปิด Worker เครื่องนี้</button>
                 : !w.online && <button className="link" onClick={() => onLocal("start")}>เปิด Worker เครื่องนี้</button>)}
-              {w.online && <button className="link" onClick={() => act(w, "pause", !w.paused, w.paused ? `${w.name} รับงานต่อแล้ว` : `พัก ${w.name}: งานที่ทำอยู่ทำต่อจนจบ แต่ไม่หยิบงานใหม่`)}>
+              {w.online && <button className="link" onClick={() => act(w, { paused: !w.paused }, w.paused ? `${w.name} รับงานต่อแล้ว` : `พัก ${w.name}: งานที่ทำอยู่ทำต่อจนจบ แต่ไม่หยิบงานใหม่`)}>
                 {w.paused ? "ให้รับงานต่อ" : "พักเครื่อง"}</button>}
               {!isLocal && (confirm === w.worker_id
-                ? <button className="link danger-link" onClick={() => { setConfirm(null); act(w, "revoke", undefined, `ถอนสิทธิ์ ${w.name} แล้ว งานที่ทำอยู่คืนเข้าคิวให้เครื่องอื่น`); }}>แน่ใจ? กดอีกครั้งเพื่อถอนสิทธิ์</button>
+                ? <button className="link danger-link" onClick={() => { setConfirm(null); act(w, "revoke", `ถอนสิทธิ์ ${w.name} แล้ว งานที่ทำอยู่คืนเข้าคิวให้เครื่องอื่น`); }}>แน่ใจ? กดอีกครั้งเพื่อถอนสิทธิ์</button>
                 : <button className="link danger-link" onClick={() => askTwice(w.worker_id)}>ถอนสิทธิ์</button>)}
             </div>
           </div>

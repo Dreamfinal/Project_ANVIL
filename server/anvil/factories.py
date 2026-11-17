@@ -220,9 +220,12 @@ def waiting(db: Database, flow: str) -> dict[str, int]:
         {"$match": {"flow": flow, "status": "waiting", "member": None}}, {"$group": {"_id": "$inbox", "n": {"$sum": 1}}}])}
 
 
-def clear_waiting(db: Database, flow: str, inbox: str | None = None) -> int:
-    """"ทิ้งของที่รออยู่" (they are kept, marked thrown away, not deleted). The owner's pieces only."""
-    cond: dict[str, Any] = {"flow": flow, "status": "waiting", "member": None, **({"inbox": inbox} if inbox else {})}
+def clear_waiting(db: Database, flow: str, inbox: str) -> int:
+    """"ทิ้งของที่รออยู่" of one 📥 ช่องรับ (they are kept, marked thrown away, not deleted). The owner's pieces only.
+    No inbox is a mistake in the caller: it used to mean every inbox of the factory (phase 7 item 124)."""
+    if not (isinstance(inbox, str) and inbox):
+        raise TypeError("inbox: the id of one 📥 ช่องรับ")
+    cond: dict[str, Any] = {"flow": flow, "status": "waiting", "member": None, "inbox": inbox}
     return db[INBOX].update_many(cond, {"$set": {"status": "thrown", "taken_at": q.now()}}).modified_count
 
 

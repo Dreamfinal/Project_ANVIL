@@ -665,7 +665,10 @@ def hold_run(db: Database, s, run_id: str, why: str, how: str) -> dict[str, Any]
 
 
 def stop_run(db: Database, run_id: str, how: str) -> dict[str, Any]:
-    """"หยุดรับงานใหม่" (finish) / "หยุดทันที" (now) from the run bar."""
+    """"หยุดรับงานใหม่" (finish) / "หยุดทันที" (now) from the run bar. Any other how is refused, never taken as one
+    of the two (phase 7 item 124)."""
+    if how not in ("finish", "now"):
+        raise QueueError(422, "BAD_REQUEST", "วิธีหยุดต้องเป็น finish หรือ now")
     db = on_run(db, run_id)
     if not db.runs.find_one({"_id": run_id}, {"_id": 1}):
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1925,13 +1928,17 @@ def box_rounds(db: Database, name: str, box: str, jobs_per_run: int = 60) -> dic
     return {"box": box, "runs": out, "cleared": cleared, "removed": removed}
 
 
-def clear_box_stats(db: Database, name: str, box: str, run_id: str | None = None) -> dict[str, Any]:
-    """Clear a box's time · tokens · score (all its runs, or one): the jobs and pieces stay, they only stop counting
-    in the box's line and card. A job still to finish is left, so what it does next counts."""
+def clear_box_stats(db: Database, name: str, box: str, run_id: Any) -> dict[str, Any]:
+    """Clear a box's time · tokens · score (one run by its id, or every run: stock.ALL): the jobs and pieces stay,
+    they only stop counting in the box's line and card. A job still to finish is left, so what it does next counts.
+    No run given is a mistake in the caller, not "every run" (phase 7 item 124)."""
+    from .stock import ALL
+    if run_id is not ALL and not (isinstance(run_id, str) and run_id):
+        raise TypeError("run_id: a run id, or stock.ALL")
     f = store.for_flow(db, name, create=False)
     if f is None:
         raise QueueError(404, "FLOW_NOT_FOUND", "ไม่พบโรงงานนี้")
-    one = {"run_id": run_id} if run_id else {}
+    one = {} if run_id is ALL else {"run_id": run_id}
     n = f.jobs.update_many({"box": box, **one, "status": {"$nin": BUSY}, "stats_cleared": {"$ne": True}},
                            {"$set": {"stats_cleared": True}}).modified_count
     f.packets.update_many({"origin.box": box, **one, "score": {"$exists": True}, "stats_cleared": {"$ne": True}},

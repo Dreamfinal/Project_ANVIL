@@ -424,11 +424,15 @@ export const api = {
   updateRunPreset: (flow: string, id: string, name: string, settings: SavedRun) =>
     call<RunPreset>("PUT", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`, { name, settings }),
   deleteRunPreset: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`),
-  manageWorker: (id: string, action: "approve" | "reject" | "pause" | "revoke", paused?: boolean) =>
-    call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`, paused == null ? {} : { paused }),
+  manageWorker: (id: string, action: "approve" | "reject" | "revoke") =>
+    call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`),
+  /** ⏸ / ▶ a machine: paused is said every time (true = takes no new work) */
+  pauseWorker: (id: string, paused: boolean) => call<Record<string, unknown>>("POST", `/api/workers/${id}/pause`, { paused }),
   members: () => call<{ members: MemberInfo[] }>("GET", "/api/members"),
-  manageMember: (id: string, action: "approve" | "reject" | "suspend" | "remove", role?: "edit" | "view") =>
-    call<Record<string, unknown>>("POST", `/api/members/${id}/${action}`, role ? { role } : {}),
+  /** let a member in (or give back what was suspended) with the role picked: never left to the Server to guess */
+  approveMember: (id: string, role: "edit" | "view") => call<Record<string, unknown>>("POST", `/api/members/${id}/approve`, { role }),
+  manageMember: (id: string, action: "reject" | "suspend" | "remove") =>
+    call<Record<string, unknown>>("POST", `/api/members/${id}/${action}`),
   /** the team web's view-only link (phase 7 item 76): anyone with it sees the factories opened to the team */
   viewLink: () => call<ViewLink>("GET", "/api/view-link"),
   setViewLink: (action: "new" | "off") => call<ViewLink>("POST", "/api/view-link", { action }),
@@ -461,9 +465,12 @@ export const api = {
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
   boxRounds: (flow: string, box: string) =>
     call<{ box: string; runs: BoxRound[]; cleared: number; removed?: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}`),
-  /** clear a box's numbers (one run, or every run) · undo: bring back what was cleared; the pieces always stay */
-  clearBoxStats: (flow: string, box: string, how: { run_id?: string; undo?: boolean } = {}) =>
-    call<{ cleared?: number; restored?: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/clear`, how),
+  /** clear a box's numbers: one run, or every run said out loud ({all: true}); the pieces always stay */
+  clearBoxStats: (flow: string, box: string, which: { run_id: string } | { all: true }) =>
+    call<{ cleared: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/clear`, which),
+  /** bring back what was cleared from a box (every run) */
+  restoreBoxStats: (flow: string, box: string) =>
+    call<{ restored: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/restore`),
   flowStats: (flow: string) => call<{ name: string; runs: number; stats: Record<string, BoxStats> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats`),
   factories: () => call<{ factories: FactoryInfo[]; links: FactoryLink[] }>("GET", "/api/factories"),
   /** 🛢 ถังจำ (phase 7 item 43, server anvil/memory.py) */
@@ -491,7 +498,8 @@ export const api = {
   /** a run the Server started by itself for this factory (pieces from another factory · the clock) that is still going */
   serverRun: (flow: string) => call<{ run: { run_id: string; created_at: string; why: "inbox" | "clock" | "other" } | null }>(
     "GET", `/api/flows/${encodeURIComponent(flow)}/server-run`),
-  clearInbox: (flow: string, inbox?: string) =>
+  /** "ทิ้งของที่รออยู่" of one 📥 ช่องรับ */
+  clearInbox: (flow: string, inbox: string) =>
     call<{ thrown: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/clear`, { inbox }),
   /** "นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: pieces of files already uploaded */
   importInbox: (flow: string, inbox: string, pieces: { items: { name: string; sha256: string; size: number }[]; data?: unknown }[], label?: string) =>

@@ -76,7 +76,12 @@ target = work / (outs[1] if "FAIL" in prompt and len(outs) > 1 else outs[0])
 seen = sorted(p.read_text(encoding="utf-8") for p in (work / "in").rglob("*") if p.is_file() and p.suffix in (".txt", ".md"))
 target.mkdir(parents=True, exist_ok=True)
 paths = sorted(str(p.relative_to(work / "in")).replace("\\", "/") for p in (work / "in").rglob("*") if p.is_file())
-md = {int(m.group(1)): m.group(2) for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M)}
+# this box's AGENTS.md lines: the first "N | …" of each number. A prompt can carry more numbered lines further down:
+# a QC box is shown the piece before it, and this fake copies its whole prompt into what it writes, so the work
+# box's "1 | …" comes again inside the piece (s1 failed on that line 1 from 17 Nov 2026)
+md: dict[int, str] = {}
+for m in re.finditer(r"^\s*(\d+) \| (.*)$", prompt, re.M):
+    md.setdefault(int(m.group(1)), m.group(2))
 heads = [re.sub(r"^#+\s*", "", t).strip() for _, t in sorted(md.items()) if re.match(r"^#{1,6}\s+\S", t)]
 if "ตรวจทานแผงควบคุมทั้งแผง" in prompt:  # the review step: keep everything but the ข้อห้าม controls, one group per heading
     src = next((work / "in").rglob("รายการปุ่ม.json"))
@@ -253,6 +258,7 @@ if "QC_SCORE" in prompt:  # a QC box: the score comes from "score=N" in what it 
 if "QC_TEXT" in prompt:  # a QC box whose score is not a number
     (target / "answer.md.values.json").write_text('{"score": "ดี"}', encoding="utf-8")
 (work / "_last_message.txt").write_text("done", encoding="utf-8")
-# like the real Codex: the total at the end of its output (TOKENS=N in AGENTS.md sets it)
-t = re.search(r"TOKENS=(\d+)", prompt)
+# like the real Codex: the total at the end of its output (TOKENS=N in this box's AGENTS.md sets it, not one in a
+# piece it was given)
+t = re.search(r"TOKENS=(\d+)", "\n".join(md.values()) if md else prompt)
 sys.stdout.write(f"tokens used\n{int(t.group(1)) if t else 1234:,}\n")
