@@ -304,6 +304,15 @@ label.check input { width: auto; margin: 0; }
 .field { margin-bottom: 14px; }
 .field > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .field-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+/* a box's "🤖 ตั้งค่า AI", folded or open (phase 7 item 105) */
+.ai-sec { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; background: var(--panel); }
+.ai-sec-head { display: flex; align-items: baseline; gap: 6px; width: 100%; text-align: left; border: none; background: none;
+  padding: 7px 9px; border-radius: 8px; flex-wrap: wrap; }
+.ai-sec-head:hover { background: rgba(0, 0, 0, 0.03); }
+.ai-sec-caret { width: 10px; color: var(--muted); }
+.ai-sec-body { padding: 2px 10px 8px; border-top: 1px solid var(--line); }
+.ai-sec-body > .field:first-child { margin-top: 8px; }
+.ai-sec-body .field { margin-bottom: 10px; }
 .port-row { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
 /* an AND gate drawn before it had one way out per way in */
 .and-old { margin-top: 6px; padding: 7px 9px; border-radius: 8px; background: var(--warn-soft); color: #6b4a0f; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
@@ -564,6 +573,13 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .stock-dialog { max-width: min(860px, 94vw); }
 .stock-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 6px; }
 .stock-list { max-height: 60vh; overflow: auto; font-size: 12px; }
+/* "⏳ รอทำ" in work order, ↑↓ (phase 7 item 104) */
+.stock-order-note { font-size: 12px; padding: 6px 9px; margin: 4px 0 6px; border-radius: 8px; background: var(--accent-soft); }
+.stock-pos { min-width: 22px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff;
+  font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.stock-move { display: inline-flex; gap: 1px; }
+.stock-move button { font-size: 13px; padding: 0 4px; }
+.stock-move button:disabled { opacity: .3; }
 .stock-file { display: flex; gap: 8px; align-items: baseline; }
 .stock-file .peek-file { display: inline; }
 .lc.bad { background: var(--error-soft); color: var(--error); font-weight: 600; }
@@ -981,6 +997,28 @@ label.improve-chg { display: flex; gap: 8px; align-items: flex-start; }
 .eh-group { padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .eh-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; cursor: pointer; }
 .eh-ask { border-color: #f0c98a; background: #fffaf2; }
+/* 💾 save slots and the days to jump to (phase 7 item 107) */
+.eh-slots { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0 8px; }
+.eh-slots-head { margin-bottom: 4px; }
+.eh-slot { background: #f4fbf4; border-color: #bfe0c0; }
+.eh-save { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.eh-save select { flex: 0 1 220px; min-width: 0; }
+.eh-save input { flex: 1 1 160px; min-width: 0; }
+/* 💾 ช่องบันทึก beside บันทึก (phase 7 item 109) */
+.slot-pop { position: absolute; top: 36px; right: 0; z-index: 60; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px;
+  padding: 10px; width: min(460px, calc(100vw - 24px)); box-shadow: 0 8px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 6px; }
+.slot-pop-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.slot-pop .slot-name { width: 100%; box-sizing: border-box; }
+.slot-list { display: flex; flex-direction: column; gap: 3px; max-height: min(420px, 60vh); overflow-y: auto; }
+.slot-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px; }
+.slot-row.full { background: #f4fbf4; border-color: #bfe0c0; }
+.slot-row .slot-n { flex: 0 0 22px; height: 22px; border-radius: 6px; background: #efeee9; text-align: center; line-height: 22px; font-weight: 700; font-size: 12px; }
+.slot-row .slot-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-row button { flex-shrink: 0; }
+.slot-pop .eh-ask { display: flex; flex-direction: column; gap: 4px; }
+.eh-days { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
+.eh-day { position: sticky; top: 0; z-index: 1; background: var(--panel); font-weight: 600; font-size: 13px; padding: 6px 2px 4px;
+  border-bottom: 1px solid var(--line-strong); }
 /* phase 7 item 6: editing together */
 .live-ring { position: absolute; inset: -4px; border: 2px solid; border-radius: 14px; pointer-events: none; z-index: 2; }
 .live-tag { position: absolute; left: 0; top: -21px; color: #fff; font-size: 11px; line-height: 1; padding: 3px 7px; border-radius: 6px 6px 6px 0; white-space: nowrap;
@@ -1136,6 +1174,16 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .rd-opt.on { border-color: var(--accent); background: #f7faff; }
 .rd-opt.dim { opacity: .6; cursor: default; }
 .rd-opt input { margin-top: 3px !important; }
+/* 🎯 โหมดโฟกัส: only the pieces ticked (phase 7 item 104) */
+.rd-focus { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.rd-focus.on { border-color: var(--accent); }
+.rd-focus-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.rd-focus-head label { display: flex; gap: 6px; align-items: center; margin: 0; cursor: pointer; }
+.rd-focus-list { max-height: 240px; overflow: auto; margin-top: 6px; display: grid; gap: 2px; }
+.rd-focus-row { display: flex; gap: 8px; align-items: center; font-size: 12px; padding: 3px 6px; border-radius: 6px; margin: 0; cursor: pointer; }
+.rd-focus-row:hover { background: var(--accent-soft); }
+.rd-focus-row.on { background: var(--accent-soft); }
+.rd-focus-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-opt .hint { margin-top: 1px; }
 .rd-sec .run-port { margin: 8px 0 0; background: #fcfbf8; }
 .rd-count { font-size: 12px; font-weight: 600; color: var(--accent); }
@@ -1245,6 +1293,14 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .drawer-cats button .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .drawer-cats button .here { color: var(--accent); font-size: 11.5px; }
 .drawer-cats button.on { background: var(--accent-soft); font-weight: 600; }
+/* 📚 whose shelf (phase 7 item 111) */
+.shelf-machines { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.shelf-machines button { font-weight: 600; }
+.shelf-machines button.on { background: #e8f0fb; color: #1f4f8f; }
+.shelf-of { color: #1f4f8f; }
+.shelf-note { grid-column: 1 / -1; background: #f4fbf4; border: 1px solid #bfe0c0; border-radius: 8px; padding: 6px 10px; }
+.agent-card.other { border-style: dashed; }
+.agent-card.other .agent-tools { display: flex; }
 .drawer-grid { overflow: auto; padding: 8px 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; align-content: start; }
 .drawer-empty { grid-column: 1 / -1; padding: 18px 4px; }
 .agent-card.big { margin: 0; padding: 7px 8px; cursor: grab; }
@@ -1366,3 +1422,10 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .react-flow.farthest .box-far { visibility: hidden; }
 .react-flow.far .gate .port-label, .react-flow.far .gate .gate-sub, .react-flow.far .group .gport-head, .react-flow.far .group .gport-row { visibility: hidden; }
 .react-flow.far .group .gport-row .react-flow__handle { visibility: visible; }
+
+/* phase 7 item 116: what failed, live in the run window */
+.fail-strip { padding: 4px 10px 6px; border-top: 1px solid #f0d6d2; max-height: 150px; overflow: auto; }
+.fail-row { padding: 2px 0; line-height: 1.45; }
+.fail-to { margin-left: 18px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.port-fail { flex: none; margin-right: 4px; padding: 0 4px; border-radius: 4px; background: #fde8e6; color: #b3261e; font-size: 10px; font-weight: 600; }
+.peek-piece.focus { outline: 2px solid #e8833a; outline-offset: 2px; }

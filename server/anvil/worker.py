@@ -15,6 +15,7 @@ Only files placed under an output port flow along that port's pipes.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -253,6 +254,33 @@ def claude_tokens(log_text: str) -> int | None:
     keys = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
     n = [u.get(k) for k in keys if isinstance(u.get(k), int)]
     return sum(n) if n else None
+
+
+def claude_result(log_text: str) -> dict[str, Any] | None:
+    """Claude's last event of type "result" (stream-json), or None."""
+    for line in reversed(log_text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and '"result"' in line:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(ev, dict) and ev.get("type") == "result":
+                return ev
+    return None
+
+
+IMAGE_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+
+
+def claude_form_input(prompt: str, images: list[Path]) -> str:
+    """The one message a Claude form job gets on stdin (--input-format stream-json): the prompt, then the pictures
+    of the input's pages in order (phase 7 item 105: what `codex --image` does for Codex)."""
+    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+    for f in images:
+        content.append({"type": "image", "source": {"type": "base64", "media_type": IMAGE_TYPES[f.suffix.lower()],
+                                                    "data": base64.b64encode(f.read_bytes()).decode("ascii")}})
+    return json.dumps({"type": "user", "message": {"role": "user", "content": content}}, ensure_ascii=False) + "\n"
 
 
 def md_lines(text: str) -> list[str]:
@@ -2214,8 +2242,10 @@ class Job:
             fh.write(("\n".join(lines) + "\n").encode("utf-8"))
 
     def _run_form(self, box: dict[str, Any], ex: dict[str, Any], in_dirs, out_dirs) -> None:
-        if (ex.get("provider") or "codex") != "codex":
-            raise FormFailed("โหมดตอบเป็นแบบฟอร์มใช้ได้กับ Codex เท่านั้น", retry=False)
+        # Codex and Claude both (phase 7 item 105, owner 17 Nov 2026: "อยากให้คอนเซป "AIคิดอย่างเดียว" claudeมันใช้ได้ด้วย")
+        provider = ex.get("provider") or "codex"
+        if provider not in ("codex", "claude"):
+            raise FormFailed(f"โหมดตอบเป็นแบบฟอร์มไม่รู้จัก AI {provider}", retry=False)
         schema_path, rules = self._place_form(ex)
         try:
             schema = json.loads(schema_path.read_text(encoding="utf-8-sig"))
@@ -2320,32 +2350,60 @@ class Job:
             + ("\n".join(parts) if parts else "(ไม่มี)\n")
         )
         (self.dir / "_prompt.txt").write_text(prompt, encoding="utf-8")
-        exe = find_cli("codex")
+        exe = find_cli(provider)
         if not exe:
-            raise RuntimeError("เครื่องนี้ไม่มี codex CLI")
+            raise RuntimeError(f"เครื่องนี้ไม่มี {provider} CLI")
         if why := bad_choice(ex.get("model"), ex.get("effort")):
             raise RuntimeError(why)
-        features, servers = _codex_machine(exe)
-        extras = codex_extras_args(ex.get("extras"), features, servers) if "extras" in ex else []
-        off = [a for f in NO_TOOLS if features is None or f in features for a in ("--disable", f)]
         answer_path = self.dir / FORM_ANSWER
-        # the pictures before another option (--image takes several values), never right before "-"
-        cmd = [exe, "exec", *extras, *off, *[a for _, f, _ in images for a in ("--image", str(f))],
-               "--skip-git-repo-check", "--ephemeral", "--color", "never", "-s", "read-only", "-C", str(self.dir), "--output-schema", str(schema_path), "-o", str(answer_path)]
-        if ex.get("model"):
-            cmd += ["-m", ex["model"]]
-        if ex.get("effort"):
-            cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
-        cmd.append("-")
+        answer_path.unlink(missing_ok=True)
         self.tokens = None
         self.watch = LogWatch(self.dir / "log.txt", ex)
-        try:
-            self._run_process(cmd, shell=False, timeout=ex.get("timeout") or 1800, stdin=prompt, timed=True,
-                              head="\n".join(notes) + "\n")
-        finally:
-            self.tokens = codex_tokens(self._log_text())
+        if provider == "claude":
+            # the same "AI thinks only" for Claude Code (2.1.325): no tools at all but the one that hands in the answer
+            # (--json-schema gives it a StructuredOutput tool), the pictures in the one message on stdin; the answer
+            # is in the result event's structured_output, written to the same file Codex writes (-o)
+            text = json.dumps(schema, ensure_ascii=False)
+            if len(text) > 24000:  # it goes on the command line (Windows: 32,767 characters for all of it)
+                fail(FormFailed(f"แบบฟอร์ม {schema_path.name} ยาวเกินที่ Claude รับทางคำสั่งได้ ({len(text):,} ตัวอักษร ได้ไม่เกิน 24,000) "
+                                "ย่อแบบฟอร์ม หรือรันกล่องนี้ด้วย Codex", retry=False))
+            cmd = [exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+                   "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--json-schema", text]
+            if ex.get("model"):
+                cmd += ["--model", ex["model"]]
+            if ex.get("effort") in CLAUDE_EFFORTS:
+                cmd += ["--effort", ex["effort"]]
+            try:
+                self._run_process(cmd, shell=False, timeout=ex.get("timeout") or 1800,
+                                  stdin=claude_form_input(prompt, [f for _, f, _ in images]), timed=True,
+                                  head="\n".join(notes) + "\n")
+            finally:
+                self.tokens = claude_tokens(self._log_text())
+            got = claude_result(self._log_text())
+            if got is not None and "structured_output" in got:
+                answer_path.write_text(json.dumps(got["structured_output"], ensure_ascii=False, indent=2), encoding="utf-8")
+            elif got is not None and got.get("is_error"):
+                raise RuntimeError(f"Claude: {str(got.get('result') or got.get('subtype'))[:500]}")
+        else:
+            features, servers = _codex_machine(exe)
+            extras = codex_extras_args(ex.get("extras"), features, servers) if "extras" in ex else []
+            off = [a for f in NO_TOOLS if features is None or f in features for a in ("--disable", f)]
+            # the pictures before another option (--image takes several values), never right before "-"
+            cmd = [exe, "exec", *extras, *off, *[a for _, f, _ in images for a in ("--image", str(f))],
+                   "--skip-git-repo-check", "--ephemeral", "--color", "never", "-s", "read-only", "-C", str(self.dir), "--output-schema", str(schema_path), "-o", str(answer_path)]
+            if ex.get("model"):
+                cmd += ["-m", ex["model"]]
+            if ex.get("effort"):
+                cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
+            cmd.append("-")
+            try:
+                self._run_process(cmd, shell=False, timeout=ex.get("timeout") or 1800, stdin=prompt, timed=True,
+                                  head="\n".join(notes) + "\n")
+            finally:
+                self.tokens = codex_tokens(self._log_text())
         notes = []
-        calls = (self.timing or {}).get("tool_calls") or 0
+        # Claude hands in its answer with a tool call (StructuredOutput): that one is not a step of work
+        calls = max(0, ((self.timing or {}).get("tool_calls") or 0) - (1 if provider == "claude" else 0))
         searches = len(re.findall(r"^web search:", self._log_text(whole=True), re.M))
         notes.append(f"{MARK}โหมดแบบฟอร์ม: " + (f"เรียกเครื่องมือ {calls} ครั้ง ค้นเว็บ {searches} ครั้ง (เป้าคือ 0)"
                                               if calls or searches else "ไม่พบการเรียกเครื่องมือใน log"))

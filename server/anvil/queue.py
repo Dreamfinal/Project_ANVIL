@@ -223,7 +223,7 @@ def box_range(compiled: dict[str, Any], first: str, last: str) -> list[str]:
     # 3.1–3.4: what 3.2 threw out stayed at 3.2 as "out of range" instead of going into 3.6 พักงาน)
     gates = compiled.get("gates") or {}
     allowed |= {b for a in allowed for b in fwd.get(a, ()) if (gates.get(b) or {}).get("type") == "store"}
-    return sorted(allowed)
+    return sorted(allowed | sends_after(compiled, allowed, fwd))
 
 
 def group_range(compiled: dict[str, Any], boxes: list[str]) -> tuple[list[str], list[str]]:
@@ -261,7 +261,37 @@ def group_range(compiled: dict[str, Any], boxes: list[str]) -> tuple[list[str], 
         if not senders & inside:
             entries.append(b)
     allowed |= {g for a in allowed for g in fwd.get(a, ()) if (gates.get(g) or {}).get("type") == "store"}
-    return sorted(allowed), entries
+    return sorted(allowed | sends_after(compiled, allowed, fwd)), entries
+
+
+def sends_after(compiled: dict[str, Any], allowed: set[str], fwd: dict[str, set[str]]) -> set[str]:
+    """The "ส่งไปโรงงานอื่น" gates right after the range (through gates only, no box in between) and the gates on the
+    way: a piece the range finished goes on to the other factory (phase 7 item 112, 17 Nov 2026: Big ran the group
+    "เขียนบทความ" of บทความทั่วไป Part 1, ART001 stopped in front of "ส่งไป Part 2" as out of the range and Part 2 never
+    got it). Sending is not work: no box outside the range runs."""
+    gates = compiled.get("gates") or {}
+    reach: set[str] = set()
+    todo = list(allowed)
+    while todo:
+        for b in fwd.get(todo.pop(), ()):
+            if b in gates and b not in reach and b not in allowed and (gates[b].get("type") != "store"):
+                reach.add(b)
+                todo.append(b)
+    sends = {g for g in reach if gates[g].get("type") == "send"}
+    if not sends:
+        return set()
+    back: dict[str, set[str]] = {}
+    for a, nxt in fwd.items():
+        for b in nxt:
+            back.setdefault(b, set()).add(a)
+    out = set(sends)
+    todo = list(sends)
+    while todo:
+        for a in back.get(todo.pop(), ()):
+            if a in reach and a not in out:
+                out.add(a)
+                todo.append(a)
+    return out
 
 
 def _clean_series(series: Any) -> dict[str, Any] | None:
@@ -315,6 +345,8 @@ def picked(executor: Any, ai: dict[str, Any] | None) -> Any:
     machine that runs it."""
     if not isinstance(executor, dict) or executor.get("type") not in AI_TYPES:
         return executor
+    # one set of switches for both AIs (phase 7 item 105): internet and "ตอบเป็นแบบฟอร์ม" work the same with Codex
+    # and Claude; the extras are Codex's own (the worker gives Claude none)
     ex = {k: v for k, v in executor.items() if k not in ("model", "effort")}
     ex["provider"] = (ai or {}).get("provider") or "codex"
     return {**ex, **{k: v for k, v in (ai or {}).items() if k != "provider"}}
@@ -343,8 +375,10 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               series: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
               trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None,
               take: str | None = None, group: str | None = None, ai: Any = None, box_workers: Any = None,
-              release: str | None = None) -> dict[str, Any]:
-    """release = a 📥 กล่องเก็บของ: "ปล่อยออก" (phase 7 item 49), what is kept there goes along its pipe, on through
+              release: str | None = None, pick: Any = None) -> dict[str, Any]:
+    """pick = with take, only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 เลือกชิ้นที่จะรัน"
+    (phase 7 item 104, owner 17 Nov 2026: "เขาอาจจะเลือกรันงานที่ 1 3 4 6 จากทั้งหมด 10 งาน").
+    release = a 📥 กล่องเก็บของ: "ปล่อยออก" (phase 7 item 49), what is kept there goes along its pipe, on through
     the rest of the flow (a closed valve after it holds them as usual).
     ai = {model, effort} picked in the run dialog (owner 10 Nov 2026: "มันต้องมีปุ่มให้ปรับก่อนกดรันนะ"): every
     AI box of this run uses it instead of its own setting (empty = the box's own / the machine's default).
@@ -392,6 +426,9 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             raise QueueError(422, "RANGE_INPUT", f"ของที่ใส่ต้องเข้ากล่องแรกของช่วง ({compiled['boxes'][first]['label']})")
     if take == "first" and not rng:
         raise QueueError(422, "TAKE_NEEDS_BOX", "ทำต่อของที่คาก่อนกล่องแรก ต้องเลือกกล่อง")
+    picked = {str(i) for i in pick[:5000]} if isinstance(pick, list) and pick else None
+    if picked and not take:
+        raise QueueError(422, "PICK_NEEDS_TAKE", "เลือกชิ้นที่จะรันได้เฉพาะตอนทำต่อของที่คาอยู่")
     if release is not None:
         g = (compiled.get("gates") or {}).get(release)
         if not g or g.get("type") != "store":
@@ -435,6 +472,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
            **({"range": rng} if rng else {}), **({"workers": wlist} if wlist else {}),
            **({"box_workers": bw} if bw else {}),
            **({"trigger": trigger} if trigger else {}), **({"group": group} if group else {}),
+           **({"picked": len(picked)} if picked else {}),
            **({"member": member["_id"], "by": member.get("name") or ""} if member else {})}
     taken = [0]
     stocked = [0]
@@ -453,14 +491,22 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         if take or release is not None:
             from .stock import take as take_stock
             first = (set(rng["boxes"]) if rng.get("boxes") else rng["from"]) if take == "first" and rng else None
+            short: list[dict[str, Any]] = []
             stocked[0] = take_stock(db, s, run, compiled, first, source=release,
-                                    limit=ser["total"] if ser and ser.get("waiting") else None)
+                                    # picked pieces: all of them, "พร้อมกัน n" still holds (run_cap)
+                                    limit=ser["total"] if ser and ser.get("waiting") and not picked else None, pick=picked,
+                                    short=short)
+            if short and not stocked[0] and not prepared and not taken[0] and not group:
+                # an AND gate "จับคู่" in front: no story is whole, nothing moves (phase 7 item 113)
+                raise QueueError(422, "PAIR_NOT_WHOLE", _pair_short_text(compiled, short))
             if stocked[0]:
                 db.runs.update_one({"_id": run_id}, {"$set": {"taken": stocked[0], **({"released": release} if release else {}),
                                                               **({"series.launched": stocked[0]} if ser and ser.get("waiting") else {})}},
                                    session=s)
             elif release is not None:
                 raise QueueError(422, "NOTHING_KEPT", f"ไม่มีของใน {compiled['gates'][release]['label']} ให้ปล่อยออก")
+            elif not prepared and not taken[0] and not group and picked:
+                raise QueueError(422, "NOTHING_WAITING", "ชิ้นที่เลือกไม่ได้รออยู่แล้ว (ทำไปแล้ว หรือถูกลบ) · เปิดหน้าต่างรันใหม่แล้วเลือกอีกครั้ง")
             elif not prepared and not taken[0] and not group:
                 what = ("กรุ๊ป " + (rng["label"] or "นี้") if rng.get("boxes") else f"กล่อง {compiled['boxes'][rng['from']]['label']}")                     if take == "first" and rng else "โรงงานนี้"
                 raise QueueError(422, "NOTHING_WAITING", f"ไม่มีของรอให้{what}ทำ")
@@ -568,6 +614,25 @@ def _check_targets(db: Database, s, run: dict[str, Any]) -> None:
         why = f"ครบเวลา {t.get('minutes')} นาที"
     if why:
         hold_run(db, s, run["_id"], why, ser.get("how") or "finish")
+
+
+def _pair_short_text(compiled: dict[str, Any], short: list[dict[str, Any]]) -> str:
+    """Why "▶" after an AND gate "จับคู่" took nothing (phase 7 item 113): which leg each story still misses, or that
+    both pieces of the story have to be picked. Everything stays where it waits."""
+    from .stock import _legs_text
+    by: dict[tuple[str, tuple[str, ...], bool], int] = {}
+    for x in short:
+        k = (x["gate"], tuple(x["missing"]), bool(x.get("pick")))
+        by[k] = by.get(k, 0) + 1
+    parts = []
+    for (gid, missing, pick), n in sorted(by.items(), key=lambda kv: -kv[1])[:4]:
+        label = compiled["gates"][gid].get("label") or gid
+        legs = _legs_text(compiled, gid, list(missing))
+        if pick:
+            parts.append(f"{label}: {n:,} เรื่องเลือกไว้ไม่ครบคู่ ต้องเลือกชิ้นขา {legs} ของเรื่องเดียวกันด้วย")
+        else:
+            parts.append(f"{label}: {n:,} เรื่องยังขาดขา {legs}")
+    return "ยังจับคู่ไม่ได้ จึงยังไม่เริ่มรัน · " + " · ".join(parts) + " · ทุกชิ้นยังอยู่ที่เดิม"
 
 
 def hold_run(db: Database, s, run_id: str, why: str, how: str) -> dict[str, Any]:
@@ -700,11 +765,27 @@ def _deliver_box(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
     _new_job(db, s, run, spec, box, take, pkt["trace"])
 
 
+_made = threading.local()
+
+
+def _job_time() -> datetime:
+    """A new job's time, later than the job this thread made before it. Jobs are claimed oldest first, and the
+    database keeps milliseconds, so jobs made in one go (a run taking what waits, in the order set in "⏳ รอทำ",
+    phase 7 item 104) are worked on in the order they were made, not at random among the same millisecond."""
+    t = now()
+    t = t.replace(microsecond=t.microsecond // 1000 * 1000)
+    last = getattr(_made, "t", None)
+    if last is not None and t <= last:
+        t = last + timedelta(milliseconds=1)
+    _made.t = t
+    return t
+
+
 def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: str,
              inputs: dict[str, list[str]], trace: str) -> None:
     if run.get("cancelled"):
         return  # a cancelled run lets running jobs finish but starts nothing new
-    t = now()
+    t = _job_time()
     # a stopped (held) run keeps new work aside, not lost: "รันต่อ" picks it up
     held = bool((db.runs.find_one({"_id": run["_id"]}, {"held": 1}, session=s) or {}).get("held")) if run.get("series") or run.get("held") else False
     db.jobs.insert_one({
@@ -738,14 +819,15 @@ def open_routes(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
 
 @sending()
 def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: str, port: str,
-         pieces: list[dict[str, Any]], batch: bool = False, stats: dict[str, int] | None = None) -> dict[str, int]:
-    """Send pieces leaving src:port along every pipe of that port.
+         pieces: list[dict[str, Any]], batch: bool = False, stats: dict[str, int] | None = None,
+         only: list[dict[str, Any]] | None = None) -> dict[str, int]:
+    """Send pieces leaving src:port along every pipe of that port (only = along these pipes of it).
 
     A piece is {items, data, trace, hops, origin}. With batch=True each target box gets all pieces in ONE
     job (used by AND / Buffer); otherwise every piece is its own delivery.
     """
     stats = stats if stats is not None else {"packets": 0, "routed": 0, "sinks": 0, "dropped": 0}
-    routes = open_routes(db, s, run, compiled, compiled["routes"].get(f"{src}:{port}", []))
+    routes = open_routes(db, s, run, compiled, only if only is not None else compiled["routes"].get(f"{src}:{port}", []))
     for pc in pieces:
         stats["packets"] += 1
         if not routes:
@@ -839,20 +921,39 @@ def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any
     spec = compiled["boxes"][job["box"]]
     out_ids = {p["id"] for p in spec["outputs"]}
     stats = {"packets": 0, "routed": 0, "sinks": 0, "dropped": 0}
-    # "…ถึงกล่อง X": what leaves the last box of the run's range is a result, wherever its pipes go
-    last = (run.get("range") or {}).get("to") == job["box"]
+    # "…ถึงกล่อง X": what leaves the last box of the run's range is a result, wherever its pipes go to boxes. Into the
+    # 📥 กล่องเก็บของ it pipes into, and on to a "ส่งไปโรงงานอื่น" gate after it, it still goes (phase 7 item 115,
+    # 17 Nov 2026: ▶ on 8.1 จัดหน้าข่าว HTML alone, the page stayed at 8.1 as "คา 1", the store หน้าอ่านข่าว HTML
+    # behind it stayed empty, though the run had it in its range)
+    rng = run.get("range") or {}
+    last = rng.get("to") == job["box"]
+    onward: set[str] = set()
+    if last:
+        gates = compiled.get("gates") or {}
+        fwd = _graph(compiled)[0]
+        onward = ({g for g in fwd.get(job["box"], ()) if (gates.get(g) or {}).get("type") == "store"}
+                  | sends_after(compiled, {job["box"]}, fwd)) & set(rng.get("allowed") or [])
     for port, items in outputs.items():
         if port not in out_ids:
             raise QueueError(422, "UNKNOWN_OUTPUT_PORT", f"กล่อง {spec['label']} ไม่มีพอร์ตส่ง {port}")
         pieces = [{"items": it.get("items") or [], "data": it.get("data"), "trace": job["trace"], "hops": hops,
                    "origin": {"box": job["box"], "port": port, "job": job["_id"]}} for it in items]
         if last:
-            for pc in pieces:
-                db.packets.insert_one({"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc["origin"],
-                                       "items": pc["items"], "data": pc["data"], "hops": hops, "sink": True,
-                                       "sink_port": f"{job['box']}:{port}", "created_at": now()}, session=s)
-                stats["packets"] += 1
-                stats["sinks"] += 1
+            pipes = compiled["routes"].get(f"{job['box']}:{port}", [])
+            on = open_routes(db, s, run, compiled, [r for r in pipes if r["box"] in onward])
+            if on:
+                send(db, s, run, compiled, job["box"], port, pieces, stats=stats, only=on)
+                stats["packets"] -= len(pieces) if len(on) < len(pipes) else 0  # counted once below
+            if not on or len(on) < len(pipes):
+                # the rest of its pipes go to boxes outside the range: it waits for them here
+                gone = sorted({r["box"] for r in on})
+                for pc in pieces:
+                    db.packets.insert_one({"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc["origin"],
+                                           "items": pc["items"], "data": pc["data"], "hops": hops, "sink": True,
+                                           "sink_port": f"{job['box']}:{port}", "created_at": now(),
+                                           **({"taken": gone} if gone else {})}, session=s)
+                    stats["packets"] += 1
+                    stats["sinks"] += 1
             continue
         send(db, s, run, compiled, job["box"], port, pieces, stats=stats)
     return stats
@@ -1389,7 +1490,7 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
                       **(_log_entry(job, lg, False, t)["$push"] if lg else {})}}, session=s)
         _release_counter(db, s, job)
         if status == "FAILED":
-            _after_terminal(db, s, job)
+            _after_terminal(db, s, job, error)
         return {"job_id": job_id, "status": status}
 
     return _with_receipt(db, worker, "fail", job_id, request_id, fp, body)
@@ -1422,21 +1523,71 @@ def _reap(db: Database, limit: int) -> int:
                                       "$slice": -20}}}, session=s)
             _release_counter(db, s, cur)
             if dead:
-                _after_terminal(db, s, cur)
+                _after_terminal(db, s, cur, "LEASE_EXPIRED: เครื่องหายไประหว่างทำ ลองครบแล้ว")
             return 1
         n += in_txn(db, txn)
     return n
 
 
-def _after_terminal(db: Database, s, job: dict[str, Any]) -> None:
-    """A job gave up for good: an "AND (all pieces)" gate waiting on it may now be able to go."""
+def _after_terminal(db: Database, s, job: dict[str, Any], error: str = "") -> None:
+    """A job gave up for good: what came in leaves by the box's ⚠ ทางของงานพัง when it has one (phase 7 item 116),
+    and an "AND (all pieces)" gate waiting on it may now be able to go."""
     run = db.runs.find_one({"_id": job["run_id"]}, session=s)
     if run:
         from .gates import sweep
         compiled = _version(db, run["version_id"], s)["compiled"]
+        _send_failed(db, s, run, compiled, job, error)
         sweep(db, s, run, compiled, [job["trace"]])
         if run.get("series"):
             _series_after(db, s, run["_id"], compiled, job["trace"])
+
+
+def _send_failed(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], job: dict[str, Any], error: str) -> None:
+    """⚠ ทางของงานพัง (phase 7 item 116, owner 17 Nov 2026: "ถ้างานเสร็จไปท่อนี้ ถ้างานพังไปอีกท่อนี้ ฉันจะต้องเห็นใน
+    หน้า uxui จริงๆว่ามันไหลไปไหน"): the files the job was given leave by that output, along its pipes like any piece,
+    marked with why the box gave up. No such output = they stay with the failed job, as before."""
+    port = (compiled["boxes"].get(job["box"]) or {}).get("on_fail")
+    if not port or run.get("cancelled"):
+        return
+    ids = [pid for xs in (job.get("inputs") or {}).values() for pid in xs]
+    pkts = {p["_id"]: p for p in db.packets.find({"_id": {"$in": ids}}, session=s)}
+    hops: dict[str, int] = {}
+    for p in pkts.values():
+        for k, n in (p.get("hops") or {}).items():
+            hops[k] = max(hops.get(k, 0), n)
+    why = {"box": job["box"], "job": job["_id"], "tries": job.get("attempt") or 0, "error": (error or job.get("error") or "")[:500]}
+    pieces = [{"items": p.get("items") or [],
+               "data": {**(p["data"] if isinstance(p.get("data"), dict) else {}), "status": "FAILED", "failed": why}}
+              for pid in ids if (p := pkts.get(pid))]
+    if pieces:
+        _route_outputs(db, s, run, compiled, job, {port: pieces}, hops)
+        db.jobs.update_one({"_id": job["_id"]}, {"$set": {"failed_to": port}}, session=s)
+
+
+def _failed_where(db: Database, compiled: dict[str, Any], job: dict[str, Any]) -> dict[str, Any] | None:
+    """Where a failed job's files went (phase 7 item 116), read from the pieces themselves, so the run window says
+    only what the Server has done: kept in a 📥 store (with the piece, to open it), sent to a box, or left at the box."""
+    port = job.get("failed_to")
+    spec = compiled["boxes"].get(job["box"]) or {}
+    if not port:
+        return {"port": None} if not spec.get("on_fail") else None
+    names = {p["id"]: p["name"] for p in spec.get("outputs") or []}
+    gates, boxes = compiled.get("gates") or {}, compiled["boxes"]
+    to: list[dict[str, Any]] = []
+    for p in db.packets.find({"origin.job": job["_id"], "origin.port": port, "deleted": {"$ne": True}},
+                             {"sink": 1, "sink_port": 1, "kept": 1, "route": 1, "dropped": 1, "drop_reason": 1}):
+        if p.get("kept") and p.get("sink_port"):
+            node = p["sink_port"].split(":")[0]
+            to.append({"kind": "store", "node": node, "label": (gates.get(node) or {}).get("label", node), "packet": p["_id"]})
+        elif p.get("sink"):
+            to.append({"kind": "here", "node": job["box"], "label": spec.get("label", job["box"]), "packet": p["_id"]})
+        elif p.get("route") and not p.get("dropped"):
+            node = p["route"].split(">")[1].split(":")[0]
+            if (gates.get(node) or {}).get("type") == "store":
+                continue  # on its way into a store: the piece kept there (above) says it
+            to.append({"kind": "box" if node in boxes else "gate", "node": node,
+                       "label": (boxes.get(node) or gates.get(node) or {}).get("label", node), "packet": p["_id"]})
+    return {"port": port, "port_name": names.get(port, port), "to": to}
 
 
 # --------------------------------------------------------------------------- views
@@ -1461,11 +1612,24 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
             boxes.setdefault(row["_id"], {})["READ_FAILS"] = row["n"]
         if row["q"]:
             boxes.setdefault(row["_id"], {})["QC_FAILS"] = row["q"]  # a QC box gave no score (each was retried)
+    # what gave up, after how many tries, and where its files went (phase 7 item 116)
     errors = [{"box": j["box"], "label": v["compiled"]["boxes"].get(j["box"], {}).get("label", j["box"]),
                "status": j["status"], "error": (j.get("error") or "")[:1000],
-               "log": _public_log((j.get("logs") or [None])[-1])}
+               "log": _public_log((j.get("logs") or [None])[-1]), "job_id": j["_id"], "trace": j.get("trace"),
+               "tries": j.get("attempt") or 0, "max": j.get("max_attempts") or 0,
+               **({"went": w} if (w := _failed_where(db, v["compiled"], j)) else {})}
               for j in db.jobs.find({"run_id": run_id, "status": {"$in": ["FAILED", "DEAD"]}},
-                                    {"box": 1, "status": 1, "error": 1, "logs": 1}).limit(5)]
+                                    {"box": 1, "status": 1, "error": 1, "logs": 1, "attempt": 1, "max_attempts": 1,
+                                     "failed_to": 1, "trace": 1}).limit(5)]
+    # a job that failed a try and goes again: which try is next, and why the last one failed
+    retrying = [{"box": j["box"], "label": v["compiled"]["boxes"].get(j["box"], {}).get("label", j["box"]),
+                 "job_id": j["_id"], "trace": j.get("trace"), "doing": j["status"] == "CLAIMED",
+                 "try": (j.get("attempt") or 0) + (0 if j["status"] == "CLAIMED" else 1), "max": j.get("max_attempts") or 0,
+                 "error": (j.get("error") or "")[:500],
+                 **({"on_fail": (v["compiled"]["boxes"].get(j["box"]) or {}).get("on_fail")}
+                    if (v["compiled"]["boxes"].get(j["box"]) or {}).get("on_fail") else {})}
+                for j in db.jobs.find({"run_id": run_id, "status": {"$in": ["READY", "CLAIMED"]}, "error": {"$nin": [None, ""]}},
+                                      {"box": 1, "status": 1, "error": 1, "attempt": 1, "max_attempts": 1, "trace": 1}).limit(5)]
     waiting_for = _waiting_for(db, v["compiled"], [b for b, c in boxes.items() if c.get("READY")], run.get("member"))
     sinks = db.packets.count_documents({"run_id": run_id, "sink": True, "deleted": {"$ne": True}})
     dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
@@ -1523,7 +1687,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         "elapsed": _elapsed(db, run, state), "jobs": totals, "boxes": {b: {"label": labels.get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
-        "errors": errors, "waiting_for": waiting_for, "stats": box_stats(db, [run_id]),
+        "errors": errors, "retrying": retrying, "waiting_for": waiting_for, "stats": box_stats(db, [run_id]),
         "live": live_view(db, run_id),
         **({"series": _series_view(run, sinks)} if run.get("series") else {}),
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),

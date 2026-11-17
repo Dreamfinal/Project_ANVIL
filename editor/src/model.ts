@@ -618,7 +618,8 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
     if (n.type === "box") {
       const d = n.data;
       return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires,
-        ...(d.notes?.length ? { notes: d.notes } : {}) };
+        ...(d.notes?.length ? { notes: d.notes } : {}),
+        ...(d.on_fail && d.outputs.some((p) => p.id === d.on_fail) ? { on_fail: d.on_fail } : {}) };
     }
     if (n.type === "gate") {
       return { ...base, kind: "gate", gate: { type: n.data.gtype, ...n.data.config } };
@@ -653,7 +654,8 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
       const n: BoxNode = { ...common, type: "box", data: {
         label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [],
         executor: migrateExecutor(f.executor ?? { type: "passthrough" }), trigger: f.trigger ?? "each",
-        concurrency: f.concurrency ?? null, requires: f.requires ?? [], ...(f.notes?.length ? { notes: f.notes } : {}) } };
+        concurrency: f.concurrency ?? null, requires: f.requires ?? [], ...(f.notes?.length ? { notes: f.notes } : {}),
+        ...(f.on_fail ? { on_fail: f.on_fail } : {}) } };
       return n;
     }
     if (f.kind === "gate") {

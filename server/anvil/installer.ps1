@@ -11,6 +11,7 @@ $Ticket   = '__TICKET__'
 $Member   = '__MEMBER__'
 $Code     = '__CODE__'
 $UseSheet = __SHEET__
+$Finder   = '__FINDER__'   # finds the owner's new address (installer.finder), base64 of a zip
 $Spec     = if ($UseSheet) { 'sheet' } else { $Server }
 $Dir      = if ($env:ANVIL_WORKER_HOME) { $env:ANVIL_WORKER_HOME } else { Join-Path $env:LOCALAPPDATA 'ANVIL-Worker' }
 $App      = Join-Path $Dir 'app'
@@ -47,14 +48,7 @@ $intro = "ติดตั้งเครื่องรับงาน ANVIL ข
   "งานที่รันมาจากผังของหัวหน้า: สคริปต์ Python ในผังรันบนเครื่องนี้ได้ ใช้เฉพาะกับหัวหน้าที่ไว้ใจ`n`nเริ่มเลยไหม?"
 if (-not (Ask $intro)) { Say 'ยกเลิกแล้ว ไม่ได้ลงอะไร'; exit 0 }
 
-# ---------------------------------------------------------------- 1. the owner's machine, before the ticket goes there
-Step 'ตรวจเครื่องหัวหน้า'
-try { $h = Invoke-RestMethod -UseBasicParsing -Uri "$Server/api/health" -MaximumRedirection 0 -TimeoutSec 30 }
-catch { Fail "ต่อเครื่องหัวหน้าไม่ได้ ($Server)`nเครื่องหัวหน้าปิดอยู่ หรือเปิดทางเข้าใหม่จนที่อยู่เปลี่ยน`nให้โหลดตัวติดตั้งใหม่จากเว็บทีม แล้วเปิดอีกครั้ง" }
-if ($h.service -ne 'anvil' -or $h.server_id -ne $ServerId) { Fail "ที่อยู่ $Server ไม่ใช่เครื่อง ANVIL ของหัวหน้าคนนี้ ไม่ทำต่อ" }
-Say "เครื่องหัวหน้า: $Server"
-
-# ---------------------------------------------------------------- 2. Python
+# ---------------------------------------------------------------- 1. Python (first: it also finds a new address)
 Step 'Python'
 function Test-Python([string]$exe, [string[]]$pre) {
   try {
@@ -85,6 +79,35 @@ if (-not $Py) {
   if (-not $Py) { Fail 'ลง Python แล้วแต่ยังหาไม่เจอ ปิดหน้าต่างนี้แล้วเปิดตัวติดตั้งอีกครั้ง' }
 }
 Say "ใช้ $Py"
+
+# ---------------------------------------------------------------- 2. the owner's machine, before the ticket goes there
+Step 'ตรวจเครื่องหัวหน้า'
+function Health([string]$url) {
+  # only an answer from ANVIL counts (a closed tunnel answers with an error page)
+  try { $r = Invoke-RestMethod -UseBasicParsing -Uri "$url/api/health" -MaximumRedirection 0 -TimeoutSec 30 } catch { return $null }
+  if ($r -and $r.service -eq 'anvil') { return $r }
+  return $null
+}
+$h = Health $Server
+if (-not $h -and $UseSheet) {
+  # the address in this file no longer answers: the owner's machine was opened again and got a new one (phase 7
+  # item 107). The new address the owner's machine signed into the Google Sheet, checked like a Worker checks it
+  Say "ที่อยู่ในไฟล์ติดตั้ง ($Server) ต่อไม่ได้แล้ว · กำลังหาที่อยู่ใหม่ของเครื่องหัวหน้า …"
+  $fz = Join-Path $env:TEMP ("anvil-find-" + [guid]::NewGuid().ToString('N') + '.zip')
+  $new = $null
+  try {
+    [IO.File]::WriteAllBytes($fz, [Convert]::FromBase64String($Finder))
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $out = @(& $Py $fz $ServerId)
+    $ErrorActionPreference = $old
+    if ($LASTEXITCODE -eq 0 -and $out.Count -ge 1) { $new = "$($out[-1])".Trim() }
+  } catch {}
+  Remove-Item $fz -Force -ErrorAction SilentlyContinue
+  if ($new) { $h = Health $new; if ($h) { $Server = $new; Say "เจอที่อยู่ใหม่: $Server" } }
+}
+if (-not $h) { Fail "ต่อเครื่องหัวหน้าไม่ได้ ($Server)`nเครื่องหัวหน้าปิดอยู่ หรือยังไม่ได้เปิดทางเข้าจากบ้านอื่น`nให้หัวหน้าเปิดเครื่อง แล้วเปิดตัวติดตั้งนี้อีกครั้ง" }
+if ($h.service -ne 'anvil' -or $h.server_id -ne $ServerId) { Fail "ที่อยู่ $Server ไม่ใช่เครื่อง ANVIL ของหัวหน้าคนนี้ ไม่ทำต่อ" }
+Say "เครื่องหัวหน้า: $Server"
 
 # ---------------------------------------------------------------- 3. the Worker's files, from the owner's machine
 Step 'โปรแกรมเครื่องรับงาน'
@@ -251,6 +274,7 @@ if (-not $env:ANVIL_WORKER_HOME) {
   } catch { Write-Host "! ตั้งให้เว็บทีมเปิดเครื่องรับงานเองไม่ได้ ($($_.Exception.Message)) · ยังเปิดจากไอคอนได้" -ForegroundColor Yellow }
 }
 
+if ($env:ANVIL_INSTALL_STOP_BEFORE_START) { Say "หยุดก่อนเปิดเครื่องรับงาน (ทดสอบ) · เครื่องหัวหน้า: $Server"; exit 0 }   # tests
 # ---------------------------------------------------------------- 6. join with the ticket and start
 Step 'เปิดเครื่องรับงาน'
 if (Test-Path $KeyFile) { Remove-Item $KeyFile -Force }   # this installer's ticket decides which machine is the member's

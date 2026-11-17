@@ -715,7 +715,7 @@ function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Exe
 }
 
 const EXTRA_TEXT: Record<Extra, [string, string]> = {
-  image: ["🎨 สร้างภาพ", "AI สร้างรูปเองได้ เช่น ภาพประกอบบทความ (รูปต้องบันทึกลง out/ ตามกติกาข้อ 8)"],
+  image: ["🎨 สร้างภาพ", "AI สร้างรูปเองได้ เช่น ภาพประกอบบทความ (รูปต้องบันทึกลง out/ ตามกติกาข้อ 8)\nClaude สร้างภาพไม่ได้"],
   plugins: ["🧩 ปลั๊กอินและ MCP ของเครื่อง",
     "ที่ติดตั้งไว้ในแอป Codex ของเครื่องที่รับงาน เช่น PDF · Word · Excel · สไลด์ · เบราว์เซอร์ · Google Drive · ควบคุมคอม\n"
     + "Codex เปิดได้ทั้งชุดเท่านั้น เลือกทีละตัวไม่ได้ · เปิดลิงก์ PDF บนเว็บใช้การค้นเว็บ (สวิตช์ออกเน็ต) ไม่ต้องติ๊กช่องนี้"],
@@ -733,24 +733,64 @@ function ExtrasField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execu
       {EXTRAS.map((e) => (
         <label key={e} className="check" title={EXTRA_TEXT[e][1]}>
           <input type="checkbox" checked={cur.includes(e)} onChange={(v) => flip(e, v.target.checked)} />
-          {EXTRA_TEXT[e][0]}
+          {EXTRA_TEXT[e][0]} <span className="muted small">เฉพาะ Codex</span>
         </label>
       ))}
       <div className="muted small">ได้เสมอ: รันคำสั่งในโฟลเดอร์งาน · ดูรูป · ค้นเว็บ (เมื่อเปิดออกเน็ต) · ติ๊กเฉพาะที่งานใช้ งานจะเบาและเร็วขึ้น
-        {ex.extras === undefined && <> · <b>กล่องนี้ทำก่อนมีช่องนี้ จึงยังได้ทุกอย่างของเครื่องแบบเดิม</b></>}
-        {" "}· ใช้กับ Codex (Claude ได้แค่เครื่องมือพื้นฐานอยู่แล้ว)</div>
+        {ex.extras === undefined && <> · <b>กล่องนี้ทำก่อนมีช่องนี้ จึงยังได้ทุกอย่างของเครื่องแบบเดิม</b></>}</div>
+      {cur.length > 0 && <div className="warn-note small">รันด้วย Claude: งานยังทำได้ แต่ไม่มี{cur.map((e) => EXTRA_TEXT[e][0].split(" ").slice(1).join(" ")).join(" · ")}
+        {cur.includes("image") && <> · <b>Claude สร้างภาพไม่ได้</b> กล่องที่ต้องได้รูปให้รันด้วย Codex</>}</div>}
+    </div>
+  );
+}
+
+/** The box's AI settings in one fold (phase 7 item 105, owner 17 Nov 2026: "หรือว่าไม่ต้องแยกหมวด??? รวมไปเลยเซทง่ายดี
+ *  แค่มีคำเตือนเรื่องภาพก็พอว่า claude มันเจนภาพไม่ได้นะ" · before: "หมวดควรย่อ/ขยายได้นะ จะได้ไม่กินพื้นที่"). One set of
+ *  switches for Codex and Claude, the AI is picked in the run dialog; what only Codex has says so. Folded, the head
+ *  still says what is ticked; open or folded is remembered in this browser. */
+function AiSettings({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
+  const key = "anvil.inspector.ai";
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== "0"; } catch { return true; } });
+  const flip = () => {
+    const v = !open;
+    setOpen(v);
+    try { localStorage.setItem(key, v ? "1" : "0"); } catch { /* private window */ }
+  };
+  const extras = ex.extras === undefined ? ["เครื่องมือเสริมทุกอย่าง (กล่องเก่า)"] : ex.extras.map((e) => EXTRA_TEXT[e][0].split(" ").slice(1).join(" "));
+  const summary = [ex.internet && "ออกเน็ต", ...extras, ex.answer === "form" && "ตอบเป็นแบบฟอร์ม"].filter(Boolean).join(" · ");
+  return (
+    <div className={`field ai-sec${open ? " open" : ""}`}>
+      <button className="ai-sec-head" onClick={flip} aria-expanded={open}>
+        <span className="ai-sec-caret">{open ? "▾" : "▸"}</span>
+        <b>🤖 ตั้งค่า AI</b>
+        <span className="muted small">{summary || "ไม่ได้ติ๊กอะไร"}</span>
+      </button>
+      {open && <div className="ai-sec-body">
+        <div className="muted small">ใช้ได้ทั้ง Codex และ Claude (เลือกค่ายตอนกด ▶ รัน) ยกเว้นที่เขียนว่าเฉพาะ Codex</div>
+        <div className="field">
+          <label className="check" title={"Agent ค้นเว็บและอ่านหน้าเว็บได้ และเขียน _แหล่งที่มา.md บอกทุกลิงก์ที่ใช้\n"
+            + "ความเสี่ยง: หน้าเว็บอาจมีข้อความหลอกให้ Agent ทำอย่างอื่น และ Agent อ่านไฟล์บนเครื่อง Worker ได้ (เขียนไม่ได้)\n"
+            + "อย่าใส่ข้อมูลลับใน AGENTS.md หรือไฟล์ตัวอย่างของกล่องนี้ · เปิดเฉพาะกล่องที่ต้องใช้ เช่น กล่องหาข่าว"}>
+            <input type="checkbox" checked={!!ex.internet} onChange={(e) => setEx({ internet: e.target.checked })} />
+            🌐 อนุญาตให้ออกเน็ต
+          </label>
+        </div>
+        <ExtrasField ex={ex} setEx={setEx} />
+        <FormField ex={ex} setEx={setEx} />
+      </div>}
     </div>
   );
 }
 
 /** "📋 ตอบเป็นแบบฟอร์ม" (phase 7 item 80, round 2; owner 14 Nov 2026: "แต่ละกล่องยังทำงาน 5นาที ++ อยู่เลย"): the agent
- *  reads everything from the prompt and answers once, the worker writes the files. Codex only, boxes without internet */
+ *  reads everything from the prompt and answers once, the worker writes the files. Codex and Claude (item 105), boxes
+ *  without internet */
 function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const on = ex.answer === "form";
   const form = ex.form ?? {};
-  const can = (ex.provider ?? "codex") === "codex" && !ex.internet;
+  const can = !ex.internet; // Codex or Claude, the run picks (phase 7 item 105)
   const put = async (key: "schema" | "rules", f: File | undefined) => {
     if (!f) return;
     const ext = key === "schema" ? ".json" : ".py";
@@ -793,14 +833,14 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
         📋 ตอบเป็นแบบฟอร์ม
       </label>
       <div className="muted small">ได้อะไร: งานเร็วขึ้นมาก (กล่อง 3.4 ที่ทดลอง จากราว 12 นาทีเหลือราว 1 นาที) เพราะ AI อ่านแล้วตอบทีเดียว
-        ไม่ต้องเปิดไฟล์หรือรันคำสั่งเอง · ต้องมีไฟล์แบบฟอร์มที่ผู้ออกแบบผังเตรียมให้</div>
-      {!on && !can && <div className="muted small">ใช้ได้เฉพาะกล่องที่ใช้ Codex และไม่ได้เปิดออกเน็ต</div>}
+        ไม่ต้องเปิดไฟล์หรือรันคำสั่งเอง · ต้องมีไฟล์แบบฟอร์มที่ผู้ออกแบบผังเตรียมให้ · ใช้ได้ทั้ง Codex และ Claude</div>
+      {!on && !can && <div className="muted small">ใช้ไม่ได้ตอนเปิดออกเน็ต (ข้างบน)</div>}
       {on && <>
         {row("schema", "แบบฟอร์มคำตอบ", ".json")}
         {row("rules", "กติกาของกล่อง", ".py")}
         {busy && <div className="muted small">{busy}</div>}
         {err && <div className="form-error">{err}</div>}
-        {!can && <div className="form-error">โหมดนี้ใช้ได้เฉพาะกล่องที่ใช้ Codex และไม่ได้เปิดออกเน็ต</div>}
+        {!can && <div className="form-error">โหมดนี้ใช้กับออกเน็ตไม่ได้ ปิดออกเน็ตข้างบน หรือเอาติ๊กแบบฟอร์มออก</div>}
         <div className="muted small">แบบฟอร์มคำตอบ = บอกว่า AI ต้องตอบช่องอะไรบ้าง · กติกาของกล่อง = ตรวจว่าตอบครบ เลือกท่อที่จะส่งต่อ
           และทำไฟล์ผลงาน (ไม่มีก็ได้) · ในโหมดนี้ไม่มีใบยืนยันการอ่าน และไม่ใช้ไฟล์ตัวอย่าง · คู่มือ (AGENTS.md) เขียนแค่เรื่องเนื้องาน</div>
       </>}
@@ -1141,22 +1181,9 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
         </div>
       )}
 
-      {agent && (
-        <div className="field">
-          <label className="check" title={"Agent ค้นเว็บและอ่านหน้าเว็บได้ และเขียน _แหล่งที่มา.md บอกทุกลิงก์ที่ใช้\n"
-            + "ความเสี่ยง: หน้าเว็บอาจมีข้อความหลอกให้ Agent ทำอย่างอื่น และ Agent อ่านไฟล์บนเครื่อง Worker ได้ (เขียนไม่ได้)\n"
-            + "อย่าใส่ข้อมูลลับใน AGENTS.md หรือไฟล์ตัวอย่างของกล่องนี้ · เปิดเฉพาะกล่องที่ต้องใช้ เช่น กล่องหาข่าว"}>
-            <input type="checkbox" checked={!!ex.internet} onChange={(e) => setEx({ internet: e.target.checked })} />
-            🌐 อนุญาตให้ออกเน็ต
-          </label>
-        </div>
-      )}
-
-      {agent && <ExtrasField ex={ex} setEx={setEx} />}
+      {agent && <AiSettings ex={ex} setEx={setEx} />}
 
       {agent && <AttachField ex={ex} setEx={setEx} />}
-
-      {agent && <FormField ex={ex} setEx={setEx} />}
       {agent && ex.answer !== "form" && <CheckField ex={ex} setEx={setEx} />}
     </>
   );
@@ -1258,6 +1285,23 @@ export default function Inspector(p: Props) {
       <div className="field"><label>ชื่อ</label><input value={d.label} onChange={(e) => set({ label: e.target.value })} /></div>
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
+      {/* ⚠ ทางของงานพัง (phase 7 item 116, owner 17 Nov 2026: "ถ้างานเสร็จไปท่อนี้ ถ้างานพังไปอีกท่อนี้ ฉันจะต้องเห็นใน
+          หน้า uxui จริงๆว่ามันไหลไปไหน") */}
+      {d.outputs.length > 0 && (
+        <div className="field">
+          <label>⚠ ถ้างานพัง (ลองครบแล้วยังไม่ผ่าน)</label>
+          <select value={d.on_fail && d.outputs.some((o) => o.id === d.on_fail) ? d.on_fail : ""}
+            onChange={(e) => set({ on_fail: e.target.value || undefined })}>
+            <option value="">ค้างที่กล่องนี้ ไม่ส่งต่อ</option>
+            {d.outputs.map((o) => <option key={o.id} value={o.id}>ส่งแฟ้มที่รับมาออกทาง "{o.name}"</option>)}
+          </select>
+          <div className="muted small">
+            {d.on_fail && d.outputs.some((o) => o.id === d.on_fail)
+              ? <>ทางนี้มีป้าย <span className="port-fail">⚠ งานพัง</span> บนกล่อง · แฟ้มที่กล่องรับมาจะไหลไปตามท่อของทางนั้น พร้อมบอกว่าพังเพราะอะไร · ทางนี้ยังใช้ส่งงานปกติได้ด้วย (เช่น Agent สั่งพักเอง)</>
+              : "งานที่พังจะค้างที่กล่องนี้ ขึ้นว่า \"พัง\" ในหน้ารัน · เลือกทางส่งออก ถ้าอยากให้แฟ้มไหลไปกล่องพักงาน"}
+          </div>
+        </div>
+      )}
 
       {ex.agent && p.library && <AgentSlot boxId={n.id} agentRef={ex.agent} library={p.library} />}
       {ex.type === "none" && !ex.agent && <EmptySlot boxId={n.id} label={d.label} library={p.library} />}

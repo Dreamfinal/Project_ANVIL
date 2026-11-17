@@ -2,7 +2,7 @@
  *  browser, from IndexedDB (team/store.ts) and the server's own Python checks (team/py.ts).
  *  Running, machines and AI jobs do not exist here: those calls get a polite "not here". */
 import type { LibAgent, LiveOp, LiveReply } from "../api";
-import { executorRefs, sha256Hex, stateRefs } from "../share/bundle";
+import { executorRefs, fromBase64, sha256Hex, stateRefs } from "../share/bundle";
 import { shareState } from "../share/state";
 import { flowBlob, loadMember, mainBlob, memberCall, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
 import type { Executor, Flow, PanelRef } from "../types";
@@ -127,6 +127,58 @@ function seenRun(id: string) {
 /** flows whose work sitting at the boxes was looked at here (phase 7 10E): their pieces' files come from there */
 const stockFlows = new Set<string>();
 
+/** the owner's library is the main one (phase 7 item 110, owner 17 Nov 2026: "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน"
+ *  · "มันจะอิงของใครเป้นหลัก"): once a visit, the Agents this browser holds take the owner's name and category now.
+ *  Agents only this browser has stay as they are; the owner's machine away = next visit. updated_at is kept, so the
+ *  Agents' work is still known as the same (phase 7 item 87) */
+let namesFollowed = false;
+/** the ids of this browser's Agents that are the owner's (they show under เครื่อง Server, phase 7 item 111) */
+const ownerIds = new Set<string>();
+async function followOwnerNames(): Promise<void> {
+  const mem = loadMember();
+  if (namesFollowed || !mem) return;
+  namesFollowed = true;
+  try {
+    const mine = await store.listAgents();
+    if (!mine.length) return;
+    const { agents } = await memberCall<{ agents: Record<string, { name: string; category: string }> }>(mem, "POST", "/api/team/agents/names", { ids: mine.map((a) => a.id) });
+    for (const id of Object.keys(agents)) ownerIds.add(id);
+    for (const a of mine) {
+      const o = agents[a.id];
+      if (o && (o.name !== a.name || (o.category || "") !== (a.category || ""))) await store.putAgent({ ...a, name: o.name, category: o.category || a.category });
+    }
+  } catch { namesFollowed = false; /* the owner's machine is away: try again next time the library loads */ }
+}
+
+/** 📚 this browser's own shelf goes to the owner's machine, for the others to see and copy from (phase 7 item 111,
+ *  owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมันของเครื่องตัวเอง แต่เราจะเห็นคลังของเครื่องคนอื่นได้ และก๊อบ agent
+ *  มาใส่เครื่องเราเองได้"): the Agents that are not the owner's, a few seconds after a change and once a visit */
+let shareTimer: ReturnType<typeof setTimeout> | null = null;
+function shareShelfSoon(ms = 3000) {
+  if (shareTimer) clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => { shareTimer = null; shareShelf().catch(() => { /* next change, or next visit */ }); }, ms);
+}
+async function shareShelf(): Promise<void> {
+  const mem = loadMember();
+  if (!mem || !namesFollowed) return;
+  const mine = (await store.listAgents()).filter((a) => !ownerIds.has(a.id));
+  const { want } = await memberCall<{ want: string[] }>(mem, "POST", "/api/team/shelf/sync", { have: mine.map((a) => ({ id: a.id, updated_at: a.updated_at })) });
+  const send = mine.filter((a) => want.includes(a.id));
+  if (!send.length) return;
+  try { await uploadMissing(mem, [...new Set(send.flatMap((a) => executorRefs(a.def)))], store.getBlob); } catch { /* a view-only member, or a file lost here: the work goes without it */ }
+  for (let i = 0; i < send.length; i += 50) await memberCall(mem, "POST", "/api/team/shelf/put", { agents: send.slice(i, i + 50) });
+}
+/** one Agent of another machine, with the files it names kept in this browser */
+async function shelfAgent(key: string, id: string): Promise<unknown> {
+  const mem = loadMember();
+  if (!mem) throw new Fail(403, "ยังไม่ได้เข้าทีม");
+  let r: { agent: unknown; blobs: Record<string, string> };
+  try { r = await memberCall(mem, "GET", `/api/team/shelves/${encodeURIComponent(key)}/${encodeURIComponent(id)}`); }
+  catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+  for (const [sha, b64] of Object.entries(r.blobs ?? {})) if (!(await store.hasBlob(sha))) await store.putBlob(sha, fromBase64(b64));
+  return { agent: r.agent };
+}
+
 // ---------------------------------------------------------------- the routes
 
 async function route(method: string, path: string, body: () => Promise<unknown>, raw: () => Promise<Uint8Array>): Promise<Response> {
@@ -229,7 +281,20 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   }
 
   // ---- the Agent library
-  if (is("GET", "agents")) return json({ agents: await store.listAgents(), uses: await agentUses() });
+  if (is("GET", "agents")) {
+    await followOwnerNames();
+    shareShelfSoon(1500);
+    return json({ agents: (await store.listAgents()).map((a) => (ownerIds.has(a.id) ? { ...a, server: true } : a)), uses: await agentUses() });
+  }
+  if (a === "agents" && method !== "GET") shareShelfSoon(); // made, changed, copied, deleted: the others see it soon
+  // 📚 the other machines' shelves (phase 7 item 111)
+  if (is("GET", "shelves") || is("GET", "shelves", null)) {
+    const mem = loadMember();
+    if (!mem) return json(is("GET", "shelves") ? { machines: [] } : { agents: [] });
+    try { return json(await memberCall(mem, "GET", `/api/team/${seg.map(encodeURIComponent).join("/")}`)); }
+    catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+  }
+  if (is("GET", "shelves", null, null)) return json(await shelfAgent(b, c));
   if (is("POST", "agents")) {
     const q = (await body()) as Partial<LibAgent>;
     let id = q.id;
@@ -341,11 +406,12 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     }
     if (is("POST", "runs")) {
       const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown;
-        range?: unknown; stock?: string; release?: string; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string } };
+        range?: unknown; stock?: string; release?: string; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string };
+        pick?: string[] };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
       const r = await pass<{ run_id: string }>("POST", "/api/team/runs",
         { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range, stock: q.stock,
-          release: q.release, take: q.take, factories: q.factories, ai: q.ai });
+          release: q.release, take: q.take, factories: q.factories, ai: q.ai, pick: q.pick });
       return r;
     }
     // ---- the left tab's project list (phase 7 10F): the flows opened to the team
@@ -394,6 +460,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}${query}` : ""}`);
     }
     if (is("POST", "flows", null, "stock", "as-drawn")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/as-drawn`, await body());
+    if (is("POST", "flows", null, "stock", "order")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/order`, await body());
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());
     if (is("POST", "flows", null, "stock", "restore")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/restore`, await body());
@@ -450,7 +517,14 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       return json({ ok: true });
     }
     if (is("POST", "live", null, "flush")) return json({ stamp: null, error: null });
-    if (is("GET", "projects", null, "edits")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/edits`); // read only: going back is the owner's
+    if (is("GET", "projects", null, "edits")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/edits`);
+    // 📥 what waits in this flow's inboxes (phase 7 item 112): to see; "ทำต่อของที่คาอยู่" takes it
+    if (is("GET", "flows", null, "inbox")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/inbox`);
+    // 💾 the save slots (phase 7 item 109): a member who may edit saves, goes back to a slot, deletes their own ·
+    //    going back to the history's other points stays the owner's (the Server refuses those)
+    if (is("POST", "projects", null, "slots", null)) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/slots/${encodeURIComponent(seg[3])}`, await body());
+    if (is("DELETE", "projects", null, "slots", null)) return pass("DELETE", `/api/team/flows/${encodeURIComponent(b)}/slots/${encodeURIComponent(seg[3])}`);
+    if (is("POST", "projects", null, "edits", null, "restore")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/edits/${encodeURIComponent(seg[3])}/restore`, await body());
   }
 
   // ---- asked for every few seconds by the full editor: nothing of that here

@@ -97,6 +97,8 @@ export type BoxData = {
   requires: string[];
   /** 📝 Notes stuck on the box (phase 7 item 17): read by its Agent before every job · rw = it may change them */
   notes?: NoteRef[];
+  /** ⚠ ทางของงานพัง (phase 7 item 116): the output a job's files leave by when the box gives up after its last try */
+  on_fail?: string;
 };
 
 /** a Note of the factory stuck on a box: r = read · rw = read and change */
@@ -181,6 +183,7 @@ export type FlowNode = {
   concurrency?: number | null;
   requires?: string[];
   notes?: NoteRef[];
+  on_fail?: string;
   w?: number;
   h?: number;
   collapsed?: boolean;

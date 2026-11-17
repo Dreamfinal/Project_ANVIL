@@ -1092,6 +1092,214 @@ class ServerTests(unittest.TestCase):
         lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
         self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# แรก\n")
 
+    def test_92c_every_day_kept_and_save_slots(self):  # (runs after test_1, which counts the projects)
+        """Phase 7 item 107 (owner 17 Nov 2026): any day can be gone back to (the last point of every day stays, every
+        point of the last 2 days); 💾 a slot keeps what was saved in it until a person deletes it."""
+        from datetime import timedelta
+        name = "ย้อนรายวัน"
+        q = urllib.parse.quote(name)
+        s, r = self.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow(name, "# วันนี้\n"))[0], 200)
+        edits = lambda: self.req("GET", f"/api/projects/{q}/edits")[1]  # noqa: E731
+        e = edits()
+        self.assertEqual(e["slots"], 10)
+        reg = self.db["factory_dbs"].find_one({"name": name})
+        pts = self.db.client[reg["db"]].edit_points
+        real = pts.find_one()
+        local = datetime.now().astimezone()
+        made = []
+        for d in range(3, 11):  # 3..10 days ago: three points a day
+            for h in (9, 12, 18):
+                at = (local - timedelta(days=d)).replace(hour=h, minute=0, second=0, microsecond=0)
+                made.append({**real, "_id": f"pt_{d:02d}{h:02d}" + "0" * 10, "at": at.astimezone(timezone.utc)})
+        for k in range(4):  # today, a few hours ago
+            made.append({**real, "_id": f"pt_99{k:02d}" + "0" * 10, "at": (local - timedelta(minutes=30 + k)).astimezone(timezone.utc)})
+        pts.insert_many(made)
+
+        # saving into a slot keeps the flow, and takes away only what nobody can need
+        s, sl = self.req("POST", f"/api/projects/{q}/slots/1", {"label": "  ก่อนแก้ใหญ่  "})
+        self.assertEqual((s, sl["slot"], sl["label"]), (200, 1, "ก่อนแก้ใหญ่"), sl)
+        left = {p["id"] for p in edits()["points"]}
+        for d in range(3, 11):
+            self.assertIn(f"pt_{d:02d}18" + "0" * 10, left, f"{d} days ago: the last point of the day stays")
+            self.assertFalse({f"pt_{d:02d}09" + "0" * 10, f"pt_{d:02d}12" + "0" * 10} & left, f"{d} days ago: the others go")
+        self.assertTrue({f"pt_99{k:02d}" + "0" * 10 for k in range(4)} <= left, "today: every point")
+        slot = [p for p in edits()["points"] if p.get("slot") == 1]
+        self.assertEqual([(p["label"], p["why"]) for p in slot], [("ก่อนแก้ใหญ่", "slot")])
+
+        # a slot is never taken away by the system, however old
+        pts.update_one({"slot": 1}, {"$set": {"at": datetime(2025, 1, 1, tzinfo=timezone.utc)}})
+        pts.insert_one({**real, "_id": "pt_2025010100000000", "at": datetime(2025, 1, 1, 5, tzinfo=timezone.utc)})
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/slots/2", {})[0], 200)
+        self.assertEqual(pts.count_documents({"slot": 1}), 1)
+        # going back to a slot, and to today afterwards
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow(name, "# แก้หลังบันทึก\n"))[0], 200)
+        s, back = self.req("POST", f"/api/projects/{q}/edits/{slot[0]['id']}/restore", {})
+        self.assertEqual((s, back["restored"]), (200, True), back)
+        s, again = self.req("POST", f"/api/projects/{q}/edits/{back['before']}/restore", {})
+        self.assertEqual((s, again["restored"]), (200, True), again)
+
+        # saving into a slot that has something: the new one is the slot's, the old one an ordinary point
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/slots/1", {"label": "ใหม่"})[0], 200)
+        self.assertEqual([p["label"] for p in edits()["points"] if p.get("slot") == 1], ["ใหม่"])
+        # only a person deletes; an empty slot, a slot that does not exist, a member: refused
+        self.assertEqual(self.req("DELETE", f"/api/projects/{q}/slots/2")[0], 200)
+        self.assertFalse(any(p.get("slot") == 2 for p in edits()["points"]))
+        self.assertEqual(self.req("DELETE", f"/api/projects/{q}/slots/2")[0], 404)
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/slots/11", {})[0], 422)
+        far = {"X-Forwarded-For": "203.0.113.51"}
+        s, m = self.req("POST", "/api/members/request", {"name": "ช่อง"}, far)
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/slots/3", {}, {**far, "X-Member-Key": m["key"]})[0], 403)
+        self.assertIn("บันทึกผังลงช่อง 1 (ใหม่)", [x["text"] for x in edits()["entries"]])
+
+    def test_92d_the_team_uses_the_save_slots(self):  # (runs after test_1, which counts the projects)
+        """Phase 7 item 109 (owner 17 Nov 2026: "ฉันอยากให้ทีมใช้งานฟังค์ชั่นนี้ได้ด้วยนะ"): a member who may edit saves
+        into a 💾 slot, goes back to any slot, saves over or deletes only their own; the owner, any slot. View-only
+        members, flows not open to the team and the history's other points are refused."""
+        name = "ช่องของทีม"
+        q = urllib.parse.quote(name)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow(name, "# แรก\n"))[0], 200)
+        far = {"X-Forwarded-For": "203.0.113.52"}
+        keys, ids = {}, {}
+        for who, role in (("ช่องฝน", "edit"), ("ช่องเมฆ", "edit"), ("ช่องดู", "view")):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            keys[who], ids[who] = {**far, "X-Member-Key": m["key"]}, m["member_id"]
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": role})
+        rain, cloud, view = keys["ช่องฝน"], keys["ช่องเมฆ"], keys["ช่องดู"]
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/slots/1", {}, rain)[0], 404, "not open to the team yet")
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        edits = lambda k=None: self.req("GET", f"/api/team/flows/{q}/edits", None, k)[1] if k else self.req("GET", f"/api/projects/{q}/edits")[1]  # noqa: E731
+        slot = lambda e, n: next((p for p in e["points"] if p.get("slot") == n), None)  # noqa: E731
+
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/slots/1", {}, view)[0], 403, "view only: no")
+        s, r = self.req("POST", f"/api/team/flows/{q}/slots/1", {"label": "ของฝน"}, rain)
+        self.assertEqual((s, r.get("slot"), r.get("label")), (200, 1, "ของฝน"), r)
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/slots/2", {"label": "ของหัวหน้า"})[0], 200)
+        # who saved it, and which are mine
+        e = edits(rain)
+        self.assertEqual((slot(e, 1)["by"], slot(e, 1)["mine"], slot(e, 2)["mine"]), ("ช่องฝน", True, False))
+        self.assertFalse(slot(edits(cloud), 1)["mine"])
+        self.assertTrue(slot(edits(), 1)["mine"], "the owner: every slot")
+        self.assertIn("บันทึกผังลงช่อง 1 (ของฝน)", [x["text"] for x in edits()["entries"] if x["who"] == "ช่องฝน" and x["side"] == "team"])
+
+        # someone else's slot: not saved over, not deleted
+        s, r = self.req("POST", f"/api/team/flows/{q}/slots/1", {}, cloud)
+        self.assertEqual(s, 403, r)
+        self.assertIn("ช่องฝน", json.dumps(r, ensure_ascii=False))
+        self.assertEqual(self.req("DELETE", f"/api/team/flows/{q}/slots/2", None, rain)[0], 403)
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/slots/1", {"label": "ฝนใหม่"}, rain)[0], 200, "their own: yes")
+        self.assertEqual(slot(edits(), 1)["label"], "ฝนใหม่")
+
+        # going back to a slot from the team web (any slot), never to the history's other points
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow(name, "# แก้ทีหลัง\n"))[0], 200)
+        owner_slot = slot(edits(cloud), 2)["id"]
+        s, dry = self.req("POST", f"/api/team/flows/{q}/edits/{owner_slot}/restore", {"dry": True}, cloud)
+        self.assertEqual((s, dry["restored"]), (200, False), dry)
+        self.assertGreater(dry["n"], 0)
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/edits/{owner_slot}/restore", {}, view)[0], 403)
+        s, back = self.req("POST", f"/api/team/flows/{q}/edits/{owner_slot}/restore", {}, cloud)
+        self.assertEqual((s, back["restored"]), (200, True), back)
+        self.assertIn("ช่องเมฆ", [x["who"] for x in edits()["entries"] if x["text"].startswith("ย้อนผังไปจุด")])
+        s, r = self.req("POST", f"/api/team/flows/{q}/edits/{back['before']}/restore", {}, cloud)
+        self.assertEqual(s, 403, "an ordinary point: the owner's")
+
+        # deleting: their own, and the owner any
+        self.assertEqual(self.req("DELETE", f"/api/team/flows/{q}/slots/1", None, rain)[0], 200)
+        self.assertEqual(self.req("DELETE", f"/api/team/flows/{q}/slots/1", None, rain)[0], 404)
+        self.assertEqual(self.req("POST", f"/api/team/flows/{q}/slots/3", {}, cloud)[0], 200)
+        self.assertEqual(self.req("DELETE", f"/api/projects/{q}/slots/3")[0], 200)
+        self.assertEqual([p["slot"] for p in edits()["points"] if p.get("slot")], [2])
+
+    def test_92e_the_team_shelf_follows_the_owners_names(self):
+        """Phase 7 item 110 (owner 17 Nov 2026: "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน" · "มันจะอิงของใครเป้นหลัก"): the
+        owner's library is the main one; a member's browser asks for the name and category now of the Agents it holds."""
+        s, a = self.req("POST", "/api/agents", {"name": "ตัวเดิม", "category": "หมวดเก่า", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# x"}})
+        self.assertEqual(s, 200, a)
+        self.assertEqual(self.req("PUT", f"/api/agents/{a['id']}", {"category": "หมวดรวมแล้ว", "name": "ตัวใหม่"})[0], 200)
+        far = {"X-Forwarded-For": "203.0.113.53"}
+        s, m = self.req("POST", "/api/members/request", {"name": "ชั้นวาง"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.assertEqual(self.req("POST", "/api/team/agents/names", {"ids": [a["id"]]}, key)[0], 403, "not approved yet")
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
+        s, r = self.req("POST", "/api/team/agents/names", {"ids": [a["id"], "ag_only_in_my_browser", 5]}, key)
+        self.assertEqual((s, r["agents"]), (200, {a["id"]: {"name": "ตัวใหม่", "category": "หมวดรวมแล้ว"}}), r)
+
+    def test_92f_each_machine_has_its_own_shelf_and_the_others_see_it(self):
+        """Phase 7 item 111 (owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมันของเครื่องตัวเอง แต่เราจะเห็นคลังของเครื่องคนอื่นได้
+        และก๊อบ agent มาใส่เครื่องเราเองได้"): a member's browser sends its shelf; the others and the owner see it by machine;
+        "เครื่อง Server" = only the owner's Agents in flows opened to the team; one Agent comes with its files to copy."""
+        import base64, hashlib
+        far = {"X-Forwarded-For": "203.0.113.54"}
+        keys, ids = {}, {}
+        for who in ("ชั้นบิ๊ก", "ชั้นนุ"):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            keys[who], ids[who] = {**far, "X-Member-Key": m["key"]}, m["member_id"]
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        big, nu = keys["ชั้นบิ๊ก"], keys["ชั้นนุ"]
+        data = "ตัวอย่างงาน".encode("utf-8")
+        sha = hashlib.sha256(data).hexdigest()
+        self.assertEqual(self.req("POST", "/api/team/blobs/missing", {"shas": [sha]}, big)[1]["missing"], [sha])
+        r = urllib.request.Request(self.url + f"/api/team/blobs/{sha}", data=data, method="PUT", headers={**big, "Content-Type": "application/octet-stream"})
+        urllib.request.urlopen(r, timeout=30).read()
+        mine = [{"id": "ag_big_1", "name": "นักเขียนของบิ๊ก", "category": "ของบิ๊ก", "total": 2, "updated_at": "t1",
+                 "def": {"type": "agent", "provider": "codex", "agents_md": "# บิ๊ก", "examples": [{"name": "ตัวอย่าง.txt", "sha256": sha, "size": len(data)}]}},
+                {"id": "ag_big_2", "name": "ตัวที่สอง", "category": "ของบิ๊ก", "total": 1, "updated_at": "t1", "def": {"type": "agent", "provider": "codex", "agents_md": "# 2"}}]
+        s, r = self.req("POST", "/api/team/shelf/sync", {"have": [{"id": a["id"], "updated_at": a["updated_at"]} for a in mine]}, big)
+        self.assertEqual((s, r["want"]), (200, ["ag_big_1", "ag_big_2"]), r)
+        self.assertEqual(self.req("POST", "/api/team/shelf/put", {"agents": mine}, big)[1]["stored"], 2)
+        self.assertEqual(self.req("POST", "/api/team/shelf/sync", {"have": [{"id": a["id"], "updated_at": a["updated_at"]} for a in mine]}, big)[1]["want"], [],
+                         "nothing changed: nothing to send")
+        # nu sees big's machine, and the owner's Server; big does not see his own
+        s, r = self.req("GET", "/api/team/shelves", None, nu)
+        names = [x["name"] for x in r["machines"]]
+        self.assertEqual(names[0], "เครื่อง Server")
+        self.assertIn("เครื่องชั้นบิ๊ก", names)
+        self.assertNotIn("เครื่องชั้นบิ๊ก", [x["name"] for x in self.req("GET", "/api/team/shelves", None, big)[1]["machines"]])
+        s, r = self.req("GET", f"/api/team/shelves/{ids['ชั้นบิ๊ก']}", None, nu)
+        self.assertEqual(sorted(a["name"] for a in r["agents"]), ["ตัวที่สอง", "นักเขียนของบิ๊ก"])
+        s, r = self.req("GET", f"/api/team/shelves/{ids['ชั้นบิ๊ก']}/ag_big_1", None, nu)
+        self.assertEqual((s, r["agent"]["def"]["agents_md"], base64.b64decode(r["blobs"][sha])), (200, "# บิ๊ก", data), r)
+        # the owner looks too
+        self.assertIn("เครื่องชั้นบิ๊ก", [x["name"] for x in self.req("GET", "/api/shelves")[1]["machines"]])
+        self.assertEqual(self.req("GET", f"/api/shelves/{ids['ชั้นบิ๊ก']}/ag_big_2")[1]["agent"]["name"], "ตัวที่สอง")
+        # a shelf that lost one: it goes from here too
+        self.req("POST", "/api/team/shelf/sync", {"have": [{"id": "ag_big_1", "updated_at": "t1"}]}, big)
+        self.assertEqual([a["id"] for a in self.req("GET", f"/api/team/shelves/{ids['ชั้นบิ๊ก']}", None, nu)[1]["agents"]], ["ag_big_1"])
+        # เครื่อง Server: only the Agents in flows opened to the team
+        s, a1 = self.req("POST", "/api/agents", {"name": "ของทีม", "category": "ทีม", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ทีม"}})
+        s, a2 = self.req("POST", "/api/agents", {"name": "ลับ", "category": "ลับ", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ลับ"}})
+        for name, ag in (("ชั้นเปิดทีม", a1), ("ชั้นไม่เปิด", a2)):
+            self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+            flow = {"schema": "anvil-flow/1", "name": name, "nodes": [agent_box("b1", "1 งาน", {"type": "agent", "provider": "codex", "agents_md": ag["def"]["agents_md"]})], "edges": []}
+            flow["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": ag["name"]}
+            self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote(name)}", flow)[0], 200)
+        self.req("POST", f"/api/projects/{urllib.parse.quote('ชั้นเปิดทีม')}/team", {"open": True})
+        server = [a["name"] for a in self.req("GET", "/api/team/shelves/server", None, nu)[1]["agents"]]
+        self.assertIn("ของทีม", server)
+        self.assertNotIn("ลับ", server)
+        self.assertEqual(self.req("GET", f"/api/team/shelves/server/{a2['id']}", None, nu)[0], 404)
+        self.assertEqual(self.req("GET", f"/api/team/shelves/server/{a1['id']}", None, nu)[1]["agent"]["def"]["agents_md"], "# ทีม")
+        self.assertEqual(self.req("GET", "/api/shelves/server")[0], 404, "the owner's own is เครื่องฉัน")
+
+    def test_92g_the_team_sees_what_waits_in_an_inbox(self):
+        """Phase 7 item 112 (the team's report 17 Nov 2026: "ป้าย 📥 N ชิ้นรออยู่ บนช่องรับไม่ขึ้นเลย"): a member sees how many
+        pieces wait in each inbox of a flow open to the team; a flow not open: 404."""
+        name = "ช่องรับของทีม"
+        q = urllib.parse.quote(name)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        self.db["factory_inbox"].insert_many([{"_id": f"ib_team_{k}", "flow": name, "inbox": "t_in", "items": [], "status": "waiting",
+                                              "at": datetime.now(timezone.utc)} for k in range(2)])
+        far = {"X-Forwarded-For": "203.0.113.55"}
+        s, m = self.req("POST", "/api/members/request", {"name": "ดูช่องรับ"}, far)
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
+        key = {**far, "X-Member-Key": m["key"]}
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/inbox", None, key)[0], 404, "not open to the team")
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/inbox", None, key), (200, {"waiting": {"t_in": 2}}))
+
     def test_8z_a_big_factory_opens_light_on_the_team_web(self):
         """Phase 7 item 87 (owner 16 Nov 2026: big factories load slowly on the team web; a member: slow when
         opening a flow to look at): the team calls go out squeezed for a browser that asks; opening again leaves
@@ -1184,7 +1392,8 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(b"\n", raw.replace(b"\r\n", b""), "CRLF only")
         self.assertIn(m["code"], inst["text"])
         self.assertIn(inst["ticket"], inst["text"])
-        self.assertNotIn("__", inst["text"].split("##ANVIL-PS##", 1)[1].split("$UseSheet", 1)[0], "every value filled in")
+        for ph in ("__SERVER__", "__SERVER_ID__", "__TICKET__", "__MEMBER__", "__CODE__", "__SHEET__", "__FINDER__"):
+            self.assertNotIn(ph, inst["text"], "every value filled in")  # (a random ticket may hold "__" itself)
 
         def kit(ticket):
             r = urllib.request.Request(self.url + "/api/members/worker-kit", headers={**far, "X-Member-Ticket": ticket})
@@ -1307,7 +1516,7 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn("\r", text, "LF only")
         self.assertIn(inst["ticket"], text)
         self.assertIn("MEMBER='เบ'\\''น'", text, "a quote in the name cannot break out of the value")
-        for ph in ("__SERVER__", "__SERVER_ID__", "__TICKET__", "__MEMBER__", "__CODE__", "__SHEET__"):
+        for ph in ("__SERVER__", "__SERVER_ID__", "__TICKET__", "__MEMBER__", "__CODE__", "__SHEET__", "__FINDER__"):
             self.assertNotIn(ph, text, "every value filled in")
         bash = shutil.which("bash") if os.name != "nt" else r"C:\Program Files\Git\bin\bash.exe"
         if not bash or not os.path.exists(bash):
@@ -1338,6 +1547,73 @@ class ServerTests(unittest.TestCase):
         self.assertNotIn(inst["ticket"], start, "the ticket is not kept for later starts")
         r = subprocess.run([bash, "-n", fwd(home / "start-worker.sh")], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, "the start script is valid bash: " + r.stderr)
+        self.req("POST", f"/api/members/{m['member_id']}/suspend")
+
+    def test_9e_an_installer_finds_the_owners_new_address(self):
+        """Phase 7 item 107 (owner 17 Nov 2026, a member's Mac: "ต่อเครื่องหัวหน้าไม่ได้ (https://mixing-picnic-micro-baker
+        .trycloudflare.com)"): the owner's machine was opened again and its address changed after the installer was
+        made. The installer finds the new address the way a Worker does (the finder it carries, then /api/health
+        says it is this ANVIL), and goes on with it. Here the address in the file is dead and the finder is told
+        the test Server's address first (ANVIL_INSTALL_PRIMARY), so the real Sheet is never read."""
+        import base64
+        import re as _re
+        import shutil
+        sid = self.req("GET", "/api/health")[1]["server_id"]
+        far = {"X-Forwarded-For": "203.0.113.32"}
+        s, m = self.req("POST", "/api/members/request", {"name": "เบน"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        dead = "http://127.0.0.1:9"
+        fwd = lambda p: str(p).replace("\\", "/")  # noqa: E731
+
+        # the finder alone: a zip Python runs, standard library only
+        s, inst = self.req("POST", "/api/members/installer", {"server": dead, "os": "mac", "sheet": True}, key)
+        self.assertEqual(s, 200, inst)
+        finder = _re.search(r"^FINDER='([A-Za-z0-9+/=]+)'", inst["text"], _re.M).group(1)
+        fz = self.tmp / "finder.zip"
+        fz.write_bytes(base64.b64decode(finder))
+        r = subprocess.run([sys.executable, "-I", str(fz), sid], capture_output=True, text=True, timeout=60,
+                           env={**os.environ, "ANVIL_INSTALL_PRIMARY": self.url}, cwd=str(self.tmp))
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, self.url.rstrip("/")), r.stderr)
+
+        env = {**os.environ, "ANVIL_INSTALL_YES": "1", "ANVIL_INSTALL_NO_CODEX": "1", "ANVIL_INSTALL_NO_SHORTCUTS": "1",
+               "ANVIL_PYTHON": fwd(sys.executable), "ANVIL_INSTALL_PRIMARY": self.url, "ANVIL_INSTALL_STOP_BEFORE_START": "1",
+               "ANVIL_PC_NAME": "MacBook", "TMPDIR": fwd(self.tmp)}
+        bash = shutil.which("bash") if os.name != "nt" else r"C:\Program Files\Git\bin\bash.exe"
+        if bash and os.path.exists(bash):
+            script = self.tmp / "find-mac.command"
+            script.write_bytes(inst["text"].encode("utf-8"))
+            home = self.tmp / "find-mac-home"
+            r = subprocess.run([bash, fwd(script)], env={**env, "ANVIL_WORKER_HOME": fwd(home)}, stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=180)
+            out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
+            self.assertEqual(r.returncode, 0, out)
+            self.assertIn(f"เจอที่อยู่ใหม่: {self.url.rstrip('/')}", out)
+            self.assertTrue((home / "app" / "run_worker.py").is_file(), "the Worker's files came from the new address: " + out)
+            self.assertIn("--server 'sheet'", (home / "start-worker.sh").read_text("utf-8"), "later starts follow the Sheet")
+        if os.name == "nt":
+            s, inst = self.req("POST", "/api/members/installer", {"server": dead, "sheet": True}, key)
+            self.assertEqual(s, 200, inst)
+            cmd = self.tmp / "find-win.cmd"
+            cmd.write_bytes(inst["text"].encode("utf-8"))
+            home = self.tmp / "find-win-home"
+            r = subprocess.run(["cmd", "/c", str(cmd)], env={**env, "ANVIL_WORKER_HOME": str(home), "ANVIL_PYTHON": sys.executable,
+                                                             "ANVIL_INSTALL_LINK_DIR": str(self.tmp / "find-win-desk")},
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=180)
+            out = r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace")
+            self.assertEqual(r.returncode, 0, out)
+            self.assertIn(f"เจอที่อยู่ใหม่: {self.url.rstrip('/')}", out)
+            self.assertTrue((home / "app" / "run_worker.py").is_file(), "the Worker's files came from the new address: " + out)
+        # the address in the file is dead and nothing else is found: the plain message, no ticket sent anywhere
+        s, inst = self.req("POST", "/api/members/installer", {"server": dead, "os": "mac"}, key)
+        if bash and os.path.exists(bash):
+            script = self.tmp / "dead-mac.command"
+            script.write_bytes(inst["text"].encode("utf-8"))
+            r = subprocess.run([bash, fwd(script)], env={**env, "ANVIL_WORKER_HOME": fwd(self.tmp / "dead-home")},
+                               stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+            out = r.stdout.decode("utf-8", "replace")
+            self.assertEqual(r.returncode, 1, out)
+            self.assertIn("ต่อเครื่องหัวหน้าไม่ได้", out)
+            self.assertNotIn("เจอที่อยู่ใหม่", out, "an installer for a typed address does not look elsewhere")
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
 
 

@@ -85,8 +85,11 @@ export async function bringIn(b: Bundle, lib: LibAgent[] | null, opts: { readPdf
     const cur = have.get(a.id);
     if (cur) {
       const total = Math.max(cur.total, a.total, used, 1);
-      if (canon(cur.def) !== canon(def) || cur.name !== a.name || cur.total !== total) {
-        await api.updateAgent(a.id, { name: a.name, def, total, ...(cur.category ? {} : { category: a.category }) });
+      // the category follows the owner's (phase 7 item 110, owner 17 Nov 2026: "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่
+      // ตรงกัน"): the owner merged categories, and a browser that held the Agents from before kept the old names
+      const category = a.category || cur.category;
+      if (canon(cur.def) !== canon(def) || cur.name !== a.name || cur.total !== total || (cur.category ?? "") !== (category ?? "")) {
+        await api.updateAgent(a.id, { name: a.name, def, total, category });
       }
     } else {
       await api.createAgent({ id: a.id, name: a.name, category: a.category, total: Math.max(a.total, used, 1), def });

@@ -783,6 +783,64 @@ def project_restore(name: str, point: str, body: dict[str, Any] = Body(default={
     return restore(get_db(), name, folder, point, "หัวหน้า", _project_lock, dry=bool(body.get("dry")))
 
 
+@app.post("/api/projects/{name}/slots/{n}", dependencies=[Depends(require_admin)])
+def project_slot_save(name: str, n: int, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """💾 บันทึกลงช่อง n (phase 7 item 107, owner 17 Nov 2026: "กดบันทึกแล้วเลือก slot ได้ว่าจะ save slot ไหน save ที่อยู่ใน
+    slot นี้ระบบจะไม่ลบให้ มีแค่คนเท่านั้นที่เข้ามาลบเอง"): the flow in the folder now (what the others just did first)."""
+    return _slot_save(name, n, body, "หัวหน้า", "boss", None)
+
+
+@app.delete("/api/projects/{name}/slots/{n}", dependencies=[Depends(require_admin)])
+def project_slot_delete(name: str, n: int) -> dict[str, Any]:
+    """A person deletes what is in slot n (the system never does). The owner: any slot."""
+    return _slot_delete(name, n, "หัวหน้า", "boss", None)
+
+
+def _slot_folder(name: str) -> Path:
+    folder = _project_folder(name)
+    if folder is None:
+        raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
+    return folder
+
+
+def _slot_not_yours(name: str, n: int, member: dict[str, Any] | None, doing: str) -> None:
+    """A member saves over or deletes only a slot they saved themselves (phase 7 item 109, owner 17 Nov 2026: the team
+    uses the slots too · "ลบได้เฉพาะคนกด"); the owner, any slot."""
+    from .history import slot_point
+    if member is None:
+        return
+    p = slot_point(get_db(), name, n)
+    if p is not None and p.get("by_id") != member["_id"]:
+        raise HTTPException(403, f"ช่อง {n} เป็นของ {p.get('by') or 'คนอื่น'} {doing}ไม่ได้ · ใช้ช่องที่ว่างหรือช่องของคุณ")
+
+
+def _slot_save(name: str, n: int, body: dict[str, Any], who: str, side: str, member: dict[str, Any] | None) -> dict[str, Any]:
+    from .history import SlotError, record, save_slot
+    from .live import flush as live_flush
+    from .projects import read_project
+    folder = _slot_folder(name)
+    _slot_not_yours(name, n, member, "บันทึกทับ")
+    live_flush(get_db(), name, _project_lock)
+    with _project_lock:
+        flow = {**read_project(get_db(), folder)["flow"], "name": name}
+    try:
+        doc = save_slot(get_db(), name, flow, n, str(body.get("label") or ""), who, by_id=member["_id"] if member else "boss")
+    except SlotError as e:
+        raise HTTPException(422, str(e)) from None
+    record(get_db(), name, who, side, [{"key": f"slot:{doc['_id']}", "text": f"บันทึกผังลงช่อง {n}" + (f" ({doc['label']})" if doc.get("label") else "")}])
+    return {"slot": n, "id": doc["_id"], "at": doc["at"].isoformat(), "label": doc.get("label", "")}
+
+
+def _slot_delete(name: str, n: int, who: str, side: str, member: dict[str, Any] | None) -> dict[str, Any]:
+    from .history import delete_slot, record
+    _slot_folder(name)
+    _slot_not_yours(name, n, member, "ลบ")
+    if not delete_slot(get_db(), name, n):
+        raise HTTPException(404, f"ช่อง {n} ว่างอยู่แล้ว")
+    record(get_db(), name, who, side, [{"key": f"slot-del:{n}", "text": f"ลบที่บันทึกในช่อง {n}"}])
+    return {"slot": n, "deleted": True}
+
+
 @app.get("/api/projects/{name}/imports", dependencies=[Depends(require_admin)])
 def project_imports(name: str) -> list[dict[str, Any]]:
     """Work brought in from the team web (phase 6), newest first: who, when, what changed, and the backup
@@ -1110,7 +1168,127 @@ def team_flow_edits(name: str, member: dict[str, Any] = Depends(require_member))
     from .teamshare import check_open
     db = get_db()
     check_open(db, name)
-    return listing(db, name)
+    return listing(db, name, me=member["_id"])
+
+
+# 📚 each machine's own shelf, seen by the others (phase 7 item 111, owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมัน
+# ของเครื่องตัวเอง แต่เราจะเห็นคลังของเครื่องคนอื่นได้ และก๊อบ agent มาใส่เครื่องเราเองได้") · anvil/shelves.py
+def _shelf(f: Callable[[], Any]) -> Any:
+    from .shelves import ShelfError
+    try:
+        return f()
+    except ShelfError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
+def _shelf_args() -> tuple[list[str], Callable[[str], Path | None]]:
+    from .teamshare import shared
+    return shared(get_db()), _project_folder
+
+
+@app.post("/api/team/shelf/sync")
+def team_shelf_sync(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The member's whole shelf now ({have: [{id, updated_at}]}): the ones that went are taken away; want = send these."""
+    from .shelves import sync
+    return {"want": _shelf(lambda: sync(get_db(), member, body.get("have")))}
+
+
+@app.post("/api/team/shelf/put")
+def team_shelf_put(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .shelves import put
+    return {"stored": _shelf(lambda: put(get_db(), member, body.get("agents")))}
+
+
+@app.get("/api/team/shelves")
+def team_shelves(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .shelves import machines
+    return {"machines": machines(get_db(), member["_id"], True)}
+
+
+@app.get("/api/team/shelves/{key}")
+def team_shelf_list(key: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .shelves import listing
+    return {"agents": _shelf(lambda: listing(get_db(), key, *_shelf_args()))}
+
+
+@app.get("/api/team/shelves/{key}/{aid}")
+def team_shelf_one(key: str, aid: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .shelves import one
+    return _shelf(lambda: one(get_db(), key, aid, *_shelf_args()))
+
+
+@app.get("/api/shelves", dependencies=[Depends(require_admin)])
+def shelves() -> dict[str, Any]:
+    """The owner looks at the members' shelves (their own library is "เครื่องฉัน")."""
+    from .shelves import machines
+    return {"machines": machines(get_db(), None, False)}
+
+
+@app.get("/api/shelves/{key}", dependencies=[Depends(require_admin)])
+def shelf_list(key: str) -> dict[str, Any]:
+    from .shelves import SERVER, listing
+    if key == SERVER:
+        raise HTTPException(404, "ไม่พบเครื่องนี้")
+    return {"agents": _shelf(lambda: listing(get_db(), key, *_shelf_args()))}
+
+
+@app.get("/api/shelves/{key}/{aid}", dependencies=[Depends(require_admin)])
+def shelf_one(key: str, aid: str) -> dict[str, Any]:
+    from .shelves import SERVER, one
+    if key == SERVER:
+        raise HTTPException(404, "ไม่พบเครื่องนี้")
+    return _shelf(lambda: one(get_db(), key, aid, *_shelf_args()))
+
+
+@app.get("/api/team/flows/{name}/inbox")
+def team_flow_inbox(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """📥 how many pieces from other factories wait in each inbox of a flow open to the team (phase 7 item 112, the
+    team's report 17 Nov 2026: "ป้าย 📥 N ชิ้นรออยู่ บนช่องรับไม่ขึ้นเลย"). Looking only: "ทำต่อของที่คาอยู่" takes them."""
+    from .factories import waiting
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return {"waiting": waiting(get_db(), name)}
+
+
+@app.post("/api/team/agents/names")
+def team_agent_names(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The owner's name and category now of the Agents a member's browser holds (phase 7 item 110, owner 17 Nov 2026:
+    "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน"): the owner's library is the main one, the team web's shelf follows it
+    every time it loads. Only ids the browser already has; ones gone from the owner's library are left out."""
+    ids = [str(i) for i in (body.get("ids") or [])[:5000] if isinstance(i, str)]
+    out = {d["_id"]: {"name": d.get("name") or d["_id"], "category": d.get("category") or ""}
+           for d in get_db().agents.find({"_id": {"$in": ids}}, {"name": 1, "category": 1})} if ids else {}
+    return {"agents": out}
+
+
+# 💾 the save slots from the team web (phase 7 item 109, owner 17 Nov 2026: "ฉันอยากให้ทีมใช้งานฟังค์ชั่นนี้ได้ด้วยนะ"):
+# a member who may edit saves into a slot, goes back to any slot, and saves over or deletes only their own slots
+@app.post("/api/team/flows/{name}/slots/{n}")
+def team_slot_save(name: str, n: int, body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _slot_save(name, n, body, member["name"], "team", member)
+
+
+@app.delete("/api/team/flows/{name}/slots/{n}")
+def team_slot_delete(name: str, n: int, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _slot_delete(name, n, member["name"], "team", member)
+
+
+@app.post("/api/team/flows/{name}/edits/{point}/restore")
+def team_flow_restore(name: str, point: str, body: dict[str, Any] = Body(default={}),
+                      member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """ย้อนผังไปช่องบันทึก from the team web: only a 💾 slot's point (the other points stay the owner's)."""
+    from .history import is_slot_point
+    from .live import restore
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    folder = _slot_folder(name)
+    if not is_slot_point(get_db(), name, point):
+        raise HTTPException(403, "ทีมย้อนผังได้เฉพาะไปที่ช่องบันทึก 💾 · จุดอื่นในประวัติให้หัวหน้าย้อน")
+    return restore(get_db(), name, folder, point, member["name"], _project_lock, dry=bool(body.get("dry")), side="team")
 
 
 @app.get("/api/team/flows/{name}/blobs/{digest}")
@@ -1291,7 +1469,8 @@ def team_start_run(body: dict[str, Any] = Body(...), member: dict[str, Any] = De
             check_open(db, n)
         return _start_group(vid, body, member)
     return q.start_run(db, vid, body.get("inputs") or [], max_attempts=body.get("max_attempts"),
-                       series=body.get("series"), range_=body.get("range"), member=member, take=_take(body), ai=body.get("ai"))
+                       series=body.get("series"), range_=body.get("range"), member=member, take=_take(body), ai=body.get("ai"),
+                       pick=body.get("pick"))
 
 
 @app.get("/api/team/flows/{name}/notes")
@@ -1350,6 +1529,15 @@ def team_stock_pieces(name: str, node: str, waiting: int = 0, member: dict[str, 
     from .teamshare import check_open
     check_open(get_db(), name)
     return waiting_for(get_db(), name, node) if waiting else pieces(get_db(), name, node)
+
+
+@app.post("/api/team/flows/{name}/stock/order")
+def team_stock_order(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"⏳ รอทำ" ↑↓ from the team web (phase 7 item 104): a member who may edit and run sets the order too."""
+    from .stock import reorder
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return reorder(get_db(), name, body.get("ids") if isinstance(body.get("ids"), list) else [])
 
 
 @app.post("/api/team/flows/{name}/stock/delete")
@@ -2073,7 +2261,8 @@ def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     return q.start_run(get_db(), vid, body.get("inputs") or [],
                        max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"),
                        series=body.get("series"), range_=body.get("range"), workers=body.get("workers"),
-                       inbox=bool(body.get("inbox")), take=_take(body), ai=body.get("ai"), box_workers=body.get("box_workers"))
+                       inbox=bool(body.get("inbox")), take=_take(body), ai=body.get("ai"), box_workers=body.get("box_workers"),
+                       pick=body.get("pick"))
 
 
 def _take(body: dict[str, Any]) -> str | None:
@@ -2350,6 +2539,13 @@ def get_stock_pieces(name: str, node: str, waiting: int = 0) -> dict[str, Any]:
     """The pieces sitting at a box, or (waiting=1) the pieces waiting for it ("▶ ทำต่อ"), to look at before running."""
     from .stock import pieces, waiting as waiting_for
     return waiting_for(get_db(), name, node) if waiting else pieces(get_db(), name, node)
+
+
+@app.post("/api/flows/{name}/stock/order", dependencies=[Depends(require_admin)])
+def order_stock(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """"⏳ รอทำ" ↑↓ (phase 7 item 104): {ids: [...]} top first = the order these waiting pieces are worked on."""
+    from .stock import reorder
+    return reorder(get_db(), name, body.get("ids") if isinstance(body.get("ids"), list) else [])
 
 
 @app.post("/api/flows/{name}/stock/delete", dependencies=[Depends(require_admin)])

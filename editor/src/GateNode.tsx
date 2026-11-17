@@ -120,7 +120,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className={`h h-out${isStore && !valveOpen ? " h-shut" : ""}`}
           style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + pr.outRow(i) * ROW + ROW / 2 }} />
       ))}
-      <GateStock id={id} store={isStore} open={valveOpen} />
+      <GateStock id={id} store={isStore} open={valveOpen} gtype={data.gtype} />
     </div>
   );
 }
@@ -128,20 +128,30 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
 /** What sits at a gate over every run (phase 7 item 49, owner 11 Nov 2026: "ข้อมูลจะไหลไปทีวาว แล้วเป็นยังต่อ … แล้วจะกดดู
  *  output ได้ไหม"): a gate at the end keeps what came out of the flow; 📦 opens it (read, delete). A 📥 กล่องเก็บของ
  *  with a pipe out of it also has "▶ ปล่อยออก". */
-function GateStock({ id, store, open }: { id: string; store: boolean; open: boolean }) {
+function GateStock({ id, store, open, gtype }: { id: string; store: boolean; open: boolean; gtype: string }) {
   const st = useEditor((s) => s.stock?.[id], alike);
   const openStock = useEditor((s) => s.openStock);
+  const openWaiting = useEditor((s) => s.openWaiting);
   const releaseStore = useEditor((s) => s.releaseStore);
   const n = st ? st.here + st.held : 0;
-  if (!n && !store) return null;
+  // a gate that chooses the way (🛢 ถังจำ / IF, phase 7 item 114): what waits for it to look counts here once, not at
+  // the boxes of both ways ("▶" on a box behind it takes it through)
+  const check = st?.check ?? 0;
+  if (!n && !store && !check) return null;
   const out = st?.release ?? 0;
+  const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : "รอคัดกรอง";
   return (
     <div className="box-stock gate-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
+      {check > 0 && (
+        <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openWaiting?.(id); }}
+          title="ของที่รอประตูนี้ตรวจ ยังไม่รู้ว่าจะไปทางไหน จึงนับที่นี่จุดเดียว · กดดูได้ ไม่รัน · กด ▶ ที่กล่องหลังประตูนี้ (หรือรันกรุ๊ป) เพื่อให้ตรวจแล้วไปต่อ">
+          🔎 {checkText} {check.toLocaleString()} ชิ้น</button>
+      )}
       {n > 0 ? (
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
           title="ของที่เก็บอยู่ที่นี่ (รวมทุกรอบ) · กดเพื่อดู อ่านไฟล์ หรือลบ">
           📦 {store ? "เก็บไว้" : "คา"} {n.toLocaleString()} ชิ้น</button>
-      ) : <span className="muted">ยังว่าง</span>}
+      ) : !check && <span className="muted">ยังว่าง</span>}
       {store && out > 0 && open && (releaseStore
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}
             title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อไปจนสุดผัง (ไม่ผ่านวาล์วที่ปิดอยู่)">▶ ปล่อยออก</button>

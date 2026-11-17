@@ -51,6 +51,8 @@ export function snapshot(s: ReactFlowState): Layout {
     const ok = !!(sn && tn && pos && pos.sourcePosition === Position.Right && pos.targetPosition === Position.Left);
     return { id: e.id, hidden: !!e.hidden, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? "", targetHandle: e.targetHandle ?? "",
       lane: (e.data as { lane?: number[] } | undefined)?.lane ?? null,
+      // the yellow dashed ↺ fix-work pipe runs under the boxes (phase 7 item 106)
+      under: (e.data as { maxHops?: number | null } | undefined)?.maxHops != null,
       pos: ok ? { sx: pos!.sourceX, sy: pos!.sourceY, tx: pos!.targetX, ty: pos!.targetY } : null,
       home: ok ? home(sn!, e.sourceHandle) ?? home(tn!, e.targetHandle) : null };
   });
@@ -184,7 +186,8 @@ function layoutKey(s: ReactFlowState) {
     let part = edgePart.get(e);
     if (part === undefined) {
       const lane = (e.data as { lane?: number[] } | undefined)?.lane;
-      part = `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""};`;
+      const under = (e.data as { maxHops?: number | null } | undefined)?.maxHops != null;
+      part = `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""}:${under ? "u" : ""};`;
       edgePart.set(e, part);
     }
     k += part;

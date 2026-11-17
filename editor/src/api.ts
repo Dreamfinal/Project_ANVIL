@@ -3,7 +3,12 @@ import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, Panel
 
 /** an Agent in the library: total = units; every box using it takes one; def = all its work settings */
 export type PanelMain = { controls: BlobRef | null; count: number; updated_at: string | null };
-export type LibAgent ={ id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null };
+export type LibAgent ={ id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null;
+  /** team web: the owner's Agent this browser holds for a flow opened to the team (shown under เครื่อง Server, phase 7 item 111) */
+  server?: boolean };
+/** 📚 another machine's shelf (phase 7 item 111, server anvil/shelves.py) */
+export type ShelfMachine = { key: string; name: string; count: number | null; at: string | null };
+export type ShelfAgent = { id: string; name: string; category: string; total: number; kind: string; updated_at: string | null };
 
 /** the kinds of example file an agent box takes (same list as the server's compile.EXAMPLE_EXT) */
 export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
@@ -82,6 +87,8 @@ export type RunSettings = {
   ai?: { provider?: string; model?: string; effort?: string };
   /** "กล่องไหนรันเครื่องไหน" (owner only): box id → the machines it runs on (a team member's machine too) */
   box_workers?: Record<string, string[]>;
+  /** with take: only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 โหมดโฟกัส" (phase 7 item 104) */
+  pick?: string[];
 };
 /** phase 7 10C: a factory and the inboxes (receive gates) other factories can send to */
 export type FactoryInfo = { name: string; inboxes: { id: string; label: string; format: string | null; autostart: boolean }[] };
@@ -133,11 +140,20 @@ export type RunStatus = {
   elapsed?: number;
   gates: Record<string, { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean }>;
   edges: Record<string, number>; results: number; dropped: number; waiting_joins: number;
-  errors?: { box: string; label: string; status: string; error: string; log?: LogRef | null }[];
+  errors?: { box: string; label: string; status: string; error: string; log?: LogRef | null;
+    /** phase 7 item 116: after how many tries it gave up, and where its files went (older Servers: missing) */
+    job_id?: string; trace?: string; tries?: number; max?: number; went?: FailedWent }[];
+  /** jobs that failed a try and go again: the try that comes next and why the last one failed (phase 7 item 116) */
+  retrying?: { box: string; label: string; job_id: string; trace?: string; doing: boolean; try: number; max: number; error: string; on_fail?: string }[];
   /** boxes with queued jobs that no machine online can take, and what is missing (py:<name> = a Python package) */
   waiting_for?: { box: string; label: string; missing: string[]; machines: number }[];
   stats?: Record<string, BoxStats>;
 };
+/** where the files of a job that gave up went (phase 7 item 116): port null = the box has no ⚠ ทางของงานพัง, they
+ *  stay with the failed job · to = what the Server has done with each piece: kept in a store (packet = the piece to
+ *  open there), sent on to a box or gate, or left at the box for a box outside the run */
+export type FailedWent = { port: string | null; port_name?: string;
+  to?: { kind: "store" | "box" | "gate" | "here"; node: string; label: string; packet: string }[] };
 /** log.txt of one try of a job: what the script or agent printed */
 export type LogRef = { attempt: number; ok: boolean; sha256: string; size: number; truncated: boolean; at: string | null };
 /** what each random control of a box's panel rolled in a run (counts), against what was set (% shares) */
@@ -159,7 +175,19 @@ export type ProjectRow = { name: string; missing: boolean; team: boolean; runnin
 /** phase 7 10E: work sitting at a box over every run · here = finished pieces / results sitting there ·
  *  held = pieces of a stopped run not worked on yet · ready = what "▶" on the box would work on now */
 /** release: 📥 กล่องเก็บของ only, what "ปล่อยออก" sends along its pipe (phase 7 item 49) */
-export type StockBox = { here: number; held: number; ready: number; release?: number };
+export type StockBox = { here: number; held: number; ready: number; release?: number; short?: number;
+  /** at a gate that chooses the way (🛢 ถังจำ / IF): pieces waiting for it to look, counted here once */
+  check?: number;
+  /** at a box behind such a gate: {gate: n} that may come through it ("▶" here takes them through the gate) */
+  checks?: Record<string, number> };
+/** what "▶" on this box would take: ready, and what waits at a check in front of it (phase 7 item 114) */
+export const runnable = (b?: StockBox) => (b?.ready ?? 0) + Object.values(b?.checks ?? {}).reduce((a, x) => a + x, 0);
+/** what a group's run would take: ready at its boxes, and what waits at each check in front of them once */
+export const runnableAll = (bs: (StockBox | undefined)[]) => {
+  const at: Record<string, number> = {};
+  for (const b of bs) for (const [g, n] of Object.entries(b?.checks ?? {})) at[g] = Math.max(at[g] ?? 0, n);
+  return bs.reduce((a, b) => a + (b?.ready ?? 0), 0) + Object.values(at).reduce((a, x) => a + x, 0);
+};
 /** 📝 a Note of a factory (phase 7 item 17): free text the Agents of the boxes it is stuck on read before every job */
 export type NoteDoc = { id: string; name: string; text: string; rev: number; at: string | null; by: string };
 export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
@@ -246,9 +274,13 @@ export const projectsApi = {
   deleteInfo: (name: string) => call<DeleteInfo>("POST", `/api/projects/${q(name)}/delete`, { dry: true }),
   deleteProject: (name: string) => call<{ deleted: string; trash: string; inbox_dropped: number }>("POST", `/api/projects/${q(name)}/delete`, {}),
   /** phase 7 item 7: ประวัติการแก้, and going back to a point (dry = only what would change) */
-  edits: (name: string) => call<{ entries: EditEntry[]; points: EditPoint[] }>("GET", `/api/projects/${q(name)}/edits`),
+  edits: (name: string) => call<{ entries: EditEntry[]; points: EditPoint[]; slots?: number }>("GET", `/api/projects/${q(name)}/edits`),
   restore: (name: string, point: string, dry: boolean) =>
     call<{ changes: string[]; n: number; restored: boolean; before?: string; live?: boolean }>("POST", `/api/projects/${q(name)}/edits/${point}/restore`, { dry }),
+  /** 💾 ช่องบันทึก (phase 7 item 107): kept until a person deletes it */
+  saveSlot: (name: string, n: number, label: string) =>
+    call<{ slot: number; id: string; at: string; label: string }>("POST", `/api/projects/${q(name)}/slots/${n}`, { label }),
+  deleteSlot: (name: string, n: number) => call<{ slot: number; deleted: boolean }>("DELETE", `/api/projects/${q(name)}/slots/${n}`),
   /** phase 7 item 3: open a flow to approved team members (or close it) */
   setTeam: (name: string, open: boolean) => call<{ name: string; team: boolean }>("POST", `/api/projects/${q(name)}/team`, { open }),
   migrate: () => call<{ moved: { name: string; path: string }[]; failed: { name: string; error: string }[]; root: string }>("POST", "/api/projects/migrate", {}),
@@ -302,7 +334,9 @@ export type MemoryEntry = { id: string; label: string; at: string | null; flow: 
 
 // ---- ประวัติการแก้ (phase 7 item 7, server anvil/history.py)
 export type EditEntry = { id: string; at: string; who: string; side: string; text: string; n: number };
-export type EditPoint = { id: string; at: string; why: string; why_text: string; by: string; boxes: number; edges: number };
+export type EditPoint = { id: string; at: string; why: string; why_text: string; by: string; boxes: number; edges: number;
+  /** 💾 in this save slot (phase 7 item 107) · mine: the one asking saved it (item 109: a member saves over or deletes only theirs) */
+  slot?: number; label?: string; mine?: boolean };
 
 // ---- editing a flow together (phase 7 item 6, server anvil/live.py)
 export type LiveOp = { k: "node" | "edge"; id: string; set?: Record<string, unknown>; unset?: string[]; new?: boolean; del?: boolean; v?: unknown; rev?: number; who?: string };
@@ -353,9 +387,13 @@ export const api = {
   /** the same, counted with the pipes as drawn now (not yet published): what the run about to start will take */
   stockAsDrawn: (name: string, flow: Flow) =>
     call<{ boxes: Record<string, StockBox> }>("POST", `/api/flows/${encodeURIComponent(name)}/stock/as-drawn`, flow),
-  /** waiting = what waits for the box ("▶ ทำต่อ"), to look at before running; else what sits at it */
+  /** waiting = what waits for the box ("▶ ทำต่อ"), to look at before running, in the order it is worked on (top
+   *  first, phase 7 item 104); else what sits at it, newest first */
   stockPieces: (flow: string, node: string, waiting = false) =>
     call<{ pieces: StockPiece[]; more: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}${waiting ? "?waiting=1" : ""}`),
+  /** "⏳ รอทำ" ↑↓ (phase 7 item 104): these waiting pieces, top first, are worked on in this order */
+  stockOrder: (flow: string, ids: string[]) =>
+    call<{ ordered: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/order`, { ids }),
   notes: (flow: string) => call<{ notes: NoteDoc[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes`),
   createNote: (flow: string, name: string, text = "") => call<NoteDoc>("POST", `/api/flows/${encodeURIComponent(flow)}/notes`, { name, text }),
   saveNote: (flow: string, id: string, patch: { name?: string; text?: string }) =>
@@ -474,6 +512,10 @@ export const api = {
     call<LibAgent>("PUT", `/api/agents/${id}`, body),
   copyAgent: (id: string) => call<LibAgent>("POST", `/api/agents/${id}/copy`),
   deleteAgent: (id: string) => call<{ deleted: string }>("DELETE", `/api/agents/${id}`),
+  /** 📚 the other machines' shelves (phase 7 item 111): look, and take one Agent with its work to copy */
+  shelves: () => call<{ machines: ShelfMachine[] }>("GET", "/api/shelves"),
+  shelf: (key: string) => call<{ agents: ShelfAgent[] }>("GET", `/api/shelves/${encodeURIComponent(key)}`),
+  shelfAgent: (key: string, id: string) => call<{ agent: ShelfAgent & { def: Executor } }>("GET", `/api/shelves/${encodeURIComponent(key)}/${encodeURIComponent(id)}`),
   /** a stored JSON file (panel controls / values) by sha256 */
   json: async <T,>(sha256: string): Promise<T> => {
     const r = await fetch(`/api/blobs/${sha256}`);

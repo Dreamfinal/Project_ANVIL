@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { LibAgent } from "../api";
+import { api, type LibAgent, type ShelfAgent, type ShelfMachine } from "../api";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./useLibrary";
 
 /** The button on the left shelf that opens the library from the bottom (owner 9 Nov 2026: "ถ้ากดคลัง agents
@@ -43,6 +43,36 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
   const [sort, setSort] = useState<"name" | "recent">("name");
   const [adding, setAdding] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  // 📚 whose shelf (phase 7 item 111, owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมันของเครื่องตัวเอง แต่เราจะเห็นคลังของ
+  // เครื่องคนอื่นได้ และก๊อบ agent มาใส่เครื่องเราเองได้"): "me" = this machine's own; another = look and copy
+  const [where, setWhere] = useState("me");
+  const [machines, setMachines] = useState<ShelfMachine[]>([]);
+  const [other, setOther] = useState<ShelfAgent[] | null>(null);
+  const [note, setNote] = useState("");
+  const [copying, setCopying] = useState<string | null>(null);
+  useEffect(() => { api.shelves().then((r) => setMachines(r.machines), () => { /* the owner's machine away: only mine */ }); }, []);
+  useEffect(() => {
+    setOther(null); setNote("");
+    if (where === "me") return;
+    let live = true;
+    api.shelf(where).then((r) => { if (live) setOther(r.agents); }, (e) => { if (live) { setOther([]); setNote((e as Error).message); } });
+    return () => { live = false; };
+  }, [where]);
+  // the team web: the owner's Agents this browser holds show under เครื่อง Server, not as mine
+  const mine = useMemo(() => (lib ?? []).filter((a) => !a.server), [lib]);
+  const localById = useMemo(() => new Map((lib ?? []).map((a) => [a.id, a])), [lib]);
+  const pool: { name: string; category: string }[] | null = where === "me" ? (lib ? mine : null) : other;
+  const machineName = machines.find((m) => m.key === where)?.name ?? "";
+  const take = async (s: ShelfAgent) => {
+    setCopying(s.id); setNote("");
+    try {
+      const { agent } = await api.shelfAgent(where, s.id);
+      const k = isKind(agent.def.type) ? agent.def.type : "agent";
+      const a = await create(k, agent.name, agent.category || machineName, agent.def, agent.total);
+      if (a) setNote(`ก๊อบ "${a.name}" มาไว้ในเครื่องฉันแล้ว (หมวด ${a.category || NO_CATEGORY}) · แก้ได้เลย ไม่กระทบของ${machineName}`);
+    } catch (e) { setNote(`ก๊อบไม่ได้: ${(e as Error).message}`); }
+    setCopying(null);
+  };
 
   useEffect(() => { searchRef.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
@@ -59,14 +89,22 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
   // categories with their numbers: this flow first, then the others by name
   const cats = useMemo(() => {
     const m = new Map<string, number>();
-    for (const a of lib ?? []) { const c = a.category || NO_CATEGORY; m.set(c, (m.get(c) ?? 0) + 1); }
+    for (const a of pool ?? []) { const c = a.category || NO_CATEGORY; m.set(c, (m.get(c) ?? 0) + 1); }
     return [...m].sort(([a], [b]) => (a === flowName ? -1 : b === flowName ? 1 : a.localeCompare(b, "th")));
-  }, [lib, flowName]);
-  useEffect(() => { if (cat !== ALL && lib && !cats.some(([c]) => c === cat)) setCat(ALL); }, [cats, cat, lib]);
+  }, [pool, flowName]);
+  useEffect(() => { if (cat !== ALL && pool && !cats.some(([c]) => c === cat)) setCat(ALL); }, [cats, cat, pool]);
+
+  // another machine's shelf: the same search, kind and order (what is used here is about mine only)
+  const shownOther = useMemo(() => {
+    const words = q.trim().toLowerCase();
+    return (other ?? []).filter((a) => (cat === ALL || (a.category || NO_CATEGORY) === cat) && (kind === "all" || (isKind(a.kind) ? a.kind : "agent") === kind)
+      && (!words || `${a.name} ${a.category}`.toLowerCase().includes(words)))
+      .sort(sort === "recent" ? (a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? "") : (a, b) => a.name.localeCompare(b.name, "th"));
+  }, [other, cat, kind, q, sort]);
 
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase();
-    const list = (lib ?? []).filter((a) => {
+    const list = mine.filter((a) => {
       if (cat !== ALL && (a.category || NO_CATEGORY) !== cat) return false;
       const k = isKind(a.def.type) ? a.def.type : "agent";
       if (kind !== "all" && k !== kind) return false;
@@ -79,7 +117,7 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
     return list.sort(sort === "recent"
       ? (a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? "")
       : (a, b) => a.name.localeCompare(b.name, "th"));
-  }, [lib, cat, kind, q, use, sort, inDraft, usedIn, remaining]);
+  }, [mine, cat, kind, q, use, sort, inDraft, usedIn, remaining]);
 
   const make = async (k: Kind) => {
     setAdding(false);
@@ -107,7 +145,8 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
       <div className="drawer-grip" onPointerDown={resize} title="ลากขึ้นลงเพื่อปรับความสูง" />
       <div className="drawer-head">
         <b>📚 คลัง Agent</b>
-        <span className="muted small">{lib ? `${lib.length.toLocaleString()} ตัว · ${cats.length} หมวด` : "กำลังโหลด…"}</span>
+        {where !== "me" && <b className="shelf-of">· {machineName}</b>}
+        <span className="muted small">{pool ? `${pool.length.toLocaleString()} ตัว · ${cats.length} หมวด` : "กำลังโหลด…"}</span>
         <input ref={searchRef} className="drawer-search" placeholder="ค้นหาชื่อหรือหมวด" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={kind} onChange={(e) => setKind(e.target.value as Kind | "all")} title="ชนิด">
           <option value="all">ทุกชนิด</option>
@@ -122,19 +161,29 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
         </select>
         {filtered && <button className="link small" onClick={() => { setQ(""); setKind("all"); setUse("all"); }}>ล้างตัวกรอง</button>}
         <span className="grow" />
-        <span className="drawer-new">
+        {where === "me" && <span className="drawer-new">
           <button className="primary" onClick={() => setAdding(!adding)} title={`สร้าง Agent ใหม่ในหมวด ${cat === ALL ? flowName : cat}`}>+ สร้าง</button>
           {adding && (
             <div className="drawer-new-menu">
               {KINDS.map((k) => <button key={k} onClick={() => make(k)}>{KIND_ICON[k]} {KIND_LABEL[k]}</button>)}
             </div>
           )}
-        </span>
+        </span>}
         <button className="icon-btn" onClick={onClose} title="เก็บคลังลง (Esc)" aria-label="เก็บคลังลง">✕</button>
       </div>
       <div className="drawer-body">
         <div className="drawer-cats">
-          <button className={cat === ALL ? "on" : ""} onClick={() => pickCat(ALL)}><span>ทุกหมวด</span><span className="n">{lib?.length ?? 0}</span></button>
+          {machines.length > 0 && (
+            <div className="shelf-machines" title="คลังของใครของมัน · ดูคลังของเครื่องอื่น แล้วก๊อบ Agent มาไว้ที่เครื่องฉันได้">
+              <button className={where === "me" ? "on" : ""} onClick={() => setWhere("me")}><span>💻 เครื่องฉัน</span><span className="n">{mine.length}</span></button>
+              {machines.map((m) => (
+                <button key={m.key} className={where === m.key ? "on" : ""} onClick={() => setWhere(m.key)} title={m.key === "server" ? "Agent ในผังที่หัวหน้าเปิดให้ทีม" : `คลังของ${m.name.replace(/^เครื่อง/, "")}`}>
+                  <span className="nm">🖥 {m.name}</span>{m.count != null && <span className="n">{m.count}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className={cat === ALL ? "on" : ""} onClick={() => pickCat(ALL)}><span>ทุกหมวด</span><span className="n">{pool?.length ?? 0}</span></button>
           {cats.map(([c, n]) => (
             <button key={c} className={cat === c ? "on" : ""} onClick={() => pickCat(c)} title={c}>
               <span className="nm">{c}{c === flowName && <span className="here"> · ผังนี้</span>}</span><span className="n">{n}</span>
@@ -142,9 +191,29 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
           ))}
         </div>
         <div className="drawer-grid">
-          {lib && lib.length === 0 && <div className="muted drawer-empty">ยังไม่มี Agent · กด "+ สร้าง"</div>}
-          {lib && lib.length > 0 && shown.length === 0 && <div className="muted drawer-empty">ไม่มี Agent ที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
-          {shown.map((a) => {
+          {note && <div className="small shelf-note">{note}</div>}
+          {where !== "me" && other && other.length === 0 && !note && <div className="muted drawer-empty">{machineName} ยังไม่มี Agent ให้ดู</div>}
+          {where !== "me" && other && other.length > 0 && shownOther.length === 0 && <div className="muted drawer-empty">ไม่มี Agent ที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
+          {where !== "me" && shownOther.map((s) => {
+            const k = isKind(s.kind) ? s.kind : "agent";
+            const here = localById.get(s.id); // the owner's Agent this browser holds: it can go into a box as it is
+            return (
+              <div key={s.id} className="agent-card big other"
+                title={`${s.name} · ${KIND_LABEL[k]} · ${machineName}${here ? "\nลากไปวางที่กล่องงานได้ · " : "\n"}กด ⧉ เพื่อก๊อบมาไว้ที่เครื่องฉัน แล้วแก้ได้เอง`}
+                onPointerDown={(e) => { if (here && e.button === 0 && !(e.target as HTMLElement).closest("button")) onGrab(e, here); }}>
+                <span className="agent-icon">{KIND_ICON[k]}</span>
+                <span className="agent-name">{s.name}</span>
+                <span className="agent-left muted">{s.total} ตัว</span>
+                <span className="agent-where muted">{s.category || NO_CATEGORY}</span>
+                <span className="agent-tools">
+                  <button className="small" disabled={copying !== null} onClick={() => take(s)}>{copying === s.id ? "กำลังก๊อบ…" : "⧉ ก๊อบมาเครื่องฉัน"}</button>
+                </span>
+              </div>
+            );
+          })}
+          {where === "me" && lib && mine.length === 0 && <div className="muted drawer-empty">ยังไม่มี Agent ในเครื่องฉัน · กด "+ สร้าง"{machines.length ? " หรือไปก๊อบจากเครื่องอื่นทางซ้าย" : ""}</div>}
+          {where === "me" && mine.length > 0 && shown.length === 0 && <div className="muted drawer-empty">ไม่มี Agent ที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
+          {where === "me" && shown.map((a) => {
             const left = remaining(a);
             const k = isKind(a.def.type) ? a.def.type : "agent";
             const where = Object.entries(usedIn(a.id)).map(([f, n]) => `${f} ${n} กล่อง`).join(", ");

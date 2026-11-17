@@ -188,6 +188,12 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 issues.add("error", "PORT_FORMAT", f"กล่อง {n['label']} พอร์ต{side} \"{p.get('name')}\": รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg", node=nid)
                 return {}
             return {"format": f.lower()}
+        # ⚠ ทางของงานพัง (phase 7 item 116, owner 17 Nov 2026: "ถ้างานเสร็จไปท่อนี้ ถ้างานพังไปอีกท่อนี้ ฉันจะต้องเห็น
+        # ในหน้า uxui จริงๆว่ามันไหลไปไหน"): when the box gives up after its last try, what came in leaves by this output
+        on_fail = raw.get("on_fail")
+        if on_fail not in (None, "") and on_fail not in n["ports"]["out"]:
+            issues.add("error", "ON_FAIL_PORT", f"กล่อง {n['label']}: ทางของงานพังชี้ไปช่องออกที่ไม่มีแล้ว เลือกช่องออกใหม่", node=nid)
+            on_fail = None
         boxes[nid] = {
             "label": n["label"],
             "path": path_of(nid),
@@ -202,6 +208,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "notes": clean_box_notes(raw.get("notes")),
             # sha256 of every file attached to the box (AGENTS.md, scripts): the version this run uses
             "files": files,
+            **({"on_fail": on_fail} if on_fail else {}),
         }
 
     # ---- gate settings -----------------------------------------------------
@@ -619,8 +626,8 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         form = ex.get("form") if isinstance(ex.get("form"), dict) else {}
         if t not in ("agent", "agent-python"):
             issues.add("error", "FORM_KIND", f"กล่อง {label}: ตอบเป็นแบบฟอร์มได้เฉพาะกล่อง Agent", node=nid)
-        if (ex.get("provider") or "codex") != "codex":
-            issues.add("error", "FORM_PROVIDER", f"กล่อง {label}: ตอบเป็นแบบฟอร์มใช้ได้กับ Codex เท่านั้น", node=nid)
+        # (no check of the box's provider: the run picks the AI, and the form mode works with Codex and Claude,
+        # phase 7 item 105)
         if internet:
             issues.add("error", "FORM_INTERNET", f"กล่อง {label}: ตอบเป็นแบบฟอร์มยังใช้กับกล่องที่ออกเน็ตไม่ได้", node=nid)
         if ex.get("examples"):

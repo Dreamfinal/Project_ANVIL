@@ -23,7 +23,7 @@ import RunPanel from "./RunPanel";
 import FlowEdge from "./FlowEdge";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
-import { api, ChangedOutside, projectsApi, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
+import { api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import { EditorContext, editorStore, sumCounts, useSteadyApi, type LiveView, type Pulse } from "./context";
 import { demoFlow } from "./demo";
@@ -53,6 +53,7 @@ const StockDialog = later(() => import("./StockDialog"));
 const BoxStatsDialog = later(() => import("./BoxStatsDialog"));
 const AgentEditor = later(() => import("./agents/AgentEditor"));
 const EditHistory = later(() => import("./share/EditHistory"));
+const SaveSlots = later(() => import("./share/SaveSlots"));
 
 const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
 // what the canvas is given that never changes: made once, so React Flow and its mini map are not set up again at every
@@ -910,6 +911,16 @@ function Editor() {
   const pulseWants = useRef({ inbox: false, serverRun: false });
   pulseWants.current = { inbox: !!receiveIds, serverRun: wantsServerRun };
   const pulseNow = useRef<() => void>(() => {});
+  // the team web: 📥 what waits in this flow's inboxes, every 5 s while it has one (phase 7 item 112, the team's report
+  // 17 Nov 2026: "ป้าย 📥 N ชิ้นรออยู่ บนช่องรับไม่ขึ้นเลย แม้มีของรอ"); the Server of before item 112 does not know it: nothing shows
+  useEffect(() => {
+    if (!TEAM || !name || !receiveIds) return;
+    let alive = true;
+    const look = () => api.inbox(name).then((r) => { if (alive) setInboxWaiting(ifNew(r.waiting)); }, () => { /* offline or an older Server */ });
+    look();
+    const t = setInterval(look, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [name, receiveIds]);
   useEffect(() => {
     if (TEAM) return; // the team web has no machines, valves or runs of its own
     let alive = true, legacy = false, busy = false;
@@ -1082,10 +1093,13 @@ function Editor() {
   const [stockOpen, setStockOpen] = useState<string | null>(null);
   // the window shows what waits for the box ("👁 ดู" next to "▶ ทำต่อ"), not what sits at it
   const [stockWaiting, setStockWaiting] = useState(false);
+  /** the piece "ดูแฟ้มใน 6.4" in the run window opens the store at (phase 7 item 116) */
+  const [stockFocus, setStockFocus] = useState<string | undefined>(undefined);
   const [stockSeq, setStockSeq] = useState(0);
   const stockFor = useRef("");
   // asked again whenever the watched run moves on (a box finished, a run stopped), else every 10 s
-  const stockKey = `${run?.run_id}|${run?.state}|${run?.jobs.DONE ?? 0}|${run?.jobs.HELD ?? 0}|${run?.jobs.CANCELLED ?? 0}`;
+  // … and when a job gives up: its files may have gone down its ⚠ ทางของงานพัง into a store (phase 7 item 116)
+  const stockKey = `${run?.run_id}|${run?.state}|${run?.jobs.DONE ?? 0}|${run?.jobs.HELD ?? 0}|${run?.jobs.CANCELLED ?? 0}|${(run?.jobs.FAILED ?? 0) + (run?.jobs.DEAD ?? 0)}`;
   useEffect(() => {
     if (stockFor.current !== name) { stockFor.current = name; setStock({}); }
     if (TEAM && !teamLinked) { setStock({}); return; }
@@ -1734,8 +1748,8 @@ function Editor() {
   // what the boxes and pipes read (context.ts): put in while the page is drawn, the boxes told once it is on screen,
   // each drawn again only if its own part changed (phase 7 item 97)
   const boardApi = useSteadyApi({ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, boardStats: flowStats?.name === name ? flowStats.stats : undefined, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
-      stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
-      openWaiting: (id: string) => { setStockWaiting(true); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
+      stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
+      openWaiting: (id: string) => { setStockWaiting(true); setStockFocus(undefined); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
       notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
       openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined });
@@ -1820,6 +1834,13 @@ function Editor() {
             </span>
           )}
           {!TEAM && <button className="primary" onClick={save}>บันทึก</button>}
+          {/* 💾 ช่องบันทึก right beside บันทึก, the team too (phase 7 item 109, owner 17 Nov 2026: "ฟังค์ชั่น save ควรไปอยู่ข้างๆ
+              ปุ่มบันทึก และฉันอยากให้ทีมใช้งานฟังค์ชั่นนี้ได้ด้วยนะ") · a project in a folder; the team: a flow edited together */}
+          {proj && (!TEAM || liveRun) && (
+            <SaveSlots project={proj.name} canSave={TEAM ? teamCanRun && !viewOnly : true} shared={liveRun} say={say}
+              beforeSave={async () => { if (TEAM) await live.flushNow(); else if (dirtyRef.current || liveRunRef.current) await persist(); }}
+              onRestored={(wasLive) => { if (!wasLive) openProject(proj.name, { reload: true }); else library.refresh(); }} />
+          )}
           <input ref={fileInput} type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
           <div className="sep" />
           {/* each run that goes has its own stop (owner 10 Nov 2026: "เมื่อกดรันแล้ว ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด" · 12 Nov:
@@ -2034,7 +2055,7 @@ function Editor() {
                 <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
                   edgeIssues={selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined}
                   gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory,
-                    stock, openStock: (id: string) => { setStockWaiting(false); setStockOpen(id); },
+                    stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
                     releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
                     makeStore: viewOnly ? undefined : makeStore,
                     outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") }}
@@ -2063,6 +2084,7 @@ function Editor() {
         </div>
 
         {run && <RunPanel run={run} portLabel={portLabel} boxLabel={label} onClose={closeRun}
+          openPiece={(node, piece) => { setStockWaiting(false); setStockFocus(piece); setStockOpen(node); }}
           useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)}
           statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
         {noteOpen && notes?.find((n) => n.id === noteOpen) && (() => {
@@ -2079,9 +2101,9 @@ function Editor() {
         {boxStatsOf && statsFlow && <BoxStatsDialog flow={statsFlow} box={boxStatsOf.box} label={boxStatsOf.label} qc={boxStatsOf.qc}
           canClear={canEditNotes} onClose={() => setBoxStatsOf(null)}
           onChanged={() => { setStatsSeq((x) => x + 1); if (runId) api.runStatus(runId).then((st) => setRun((r) => (r && r.run_id === st.run_id ? st : r))).catch(() => {}); }} />}
-        {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}`} waiting={stockWaiting} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
+        {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}:${stockFocus ?? ""}`} waiting={stockWaiting} focus={stockFocus} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
-          onRun={canRunBox && !runBusy && (stock[stockOpen]?.ready ?? 0) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); } : undefined}
+          onRun={canRunBox && !runBusy && runnable(stock[stockOpen]) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); } : undefined}
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
           onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}

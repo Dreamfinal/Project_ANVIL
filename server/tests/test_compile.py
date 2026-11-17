@@ -354,10 +354,21 @@ class RoleTests(unittest.TestCase):
         self.assertTrue(compile_flow(flow([box("b", executor={**ok, "form": {"schema": ref("f.schema.json")}})], []))["ok"],
                         "rules are optional")
         for bad, code in (({**ok, "form": {}}, "FORM_FILE"), ({**ok, "form": {"schema": ref("f.txt")}}, "FORM_FILE"),
-                          ({**ok, "provider": "claude"}, "FORM_PROVIDER"), ({**ok, "internet": True}, "FORM_INTERNET"),
+                          ({**ok, "internet": True}, "FORM_INTERNET"),
                           ({**ok, "type": "python", "scripts": [ref("a.py")], "main": "a.py"}, "FORM_KIND"),
                           ({**ok, "answer": "text"}, "ANSWER"), ({"type": "agent", "agents_md": "x", "attach_kb": -1}, "ATTACH_KB")):
             self.assertIn(code, codes(compile_flow(flow([box("b", executor=bad)], [])), "error"), bad)
+
+    def test_one_set_of_switches_for_codex_and_claude(self):
+        """Phase 7 item 105: the form mode is for Codex and Claude both, the run picks the AI (a box that still says
+        provider claude is fine); a run with Claude keeps the box's internet and form switches."""
+        from anvil.queue import picked
+        ref = lambda n: {"name": n, "sha256": "a" * 64, "size": 1}  # noqa: E731
+        ex = {"type": "agent", "agents_md": "x", "answer": "form", "form": {"schema": ref("f.json")}, "provider": "claude", "model": "old"}
+        self.assertTrue(compile_flow(flow([box("b", executor=ex)], []))["ok"], "no FORM_PROVIDER any more")
+        cl = picked({**ex, "internet": True}, {"provider": "claude", "model": "m"})
+        self.assertEqual((cl["provider"], cl["answer"], cl["internet"], cl["model"]), ("claude", "form", True, "m"))
+        self.assertEqual(picked(ex, None)["provider"], "codex", "nothing picked: Codex, whatever the box says")
 
     def test_codex_options_for_the_extras_not_ticked(self):
         from anvil.worker import codex_extras_args

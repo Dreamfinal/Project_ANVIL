@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AiSelects, aiBody, useAiPick } from "./AiPick";
-import { api, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type WorkersState } from "./api";
+import { api, runnable, runnableAll, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type StockPiece, type WorkersState } from "./api";
 import { colorOf } from "./machines";
 import type { AnvilNode } from "./types";
 
@@ -111,8 +111,9 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
   { k: "multi", ic: "🏭🏭", t: "หลายโรงงาน", hint: "ติ๊กโรงงานที่จะรัน · ของไหลข้ามท่อแล้วทำต่อที่โรงงานถัดไปในรอบเดียวกัน" },
   { k: "all", ic: "🌐", t: "ทุกโรงงาน", hint: "ทุกโรงงานพร้อมกัน · ใส่ของใหม่ที่โรงงานนี้ และ/หรือ ทำต่อของที่คาอยู่ในทุกโรงงาน" },
 ];
-/** what waits in a factory: pieces any box there would take (a piece going to two boxes counts twice) */
-const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready, 0);
+/** what waits in a factory: pieces any box there would take (a piece going to two boxes counts twice; one waiting for a
+ *  gate that chooses the way counts once, at that gate) */
+const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready + (b.check ?? 0), 0);
 
 export default function RunDialog({ flowName, entries, entryPorts, nodes, edges, workers, colors, busy, failed, presets, stock, onSavePreset, onDeletePreset,
   onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick }: Props) {
@@ -180,7 +181,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const gIds = useMemo(() => gRow?.boxes.map((n) => n.id) ?? [], [gRow]);
   const gEntries = useMemo(() => groupEntries(gIds, nodes, edges), [gIds, nodes, edges]);
   const boxy = single || grp; // what waits in front of the boxes picked, new pieces into the first of them
-  const from = single ? (s.from ?? order.find((n) => (stock[n.id]?.ready ?? 0) > 0)?.id ?? entries[0] ?? order[0]?.id) : undefined;
+  const from = single ? (s.from ?? order.find((n) => runnable(stock[n.id]) > 0)?.id ?? entries[0] ?? order[0]?.id) : undefined;
   const to = scope === "box" ? from : scope === "range" ? (s.to ?? order[order.length - 1]?.id) : undefined;
   // the box picked is brought into view in the strip (a long flow scrolls sideways)
   useEffect(() => {
@@ -188,12 +189,44 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   }, [from, to, scope, gid]);
   const fi = from ? order.findIndex((n) => n.id === from) : 0;
   const ti = to ? order.findIndex((n) => n.id === to) : order.length - 1;
-  const firstReady = grp ? gIds.reduce((a, b) => a + (stock[b]?.ready ?? 0), 0) : from ? stock[from]?.ready ?? 0 : 0;
+  // with what waits at a check in front of them (🛢 ถังจำ / IF, phase 7 item 114): "▶" takes it through the check
+  const firstReady = grp ? runnableAll(gIds.map((b) => stock[b])) : from ? runnable(stock[from]) : 0;
+  // stories in front of an AND gate "จับคู่" still missing a leg (phase 7 item 113): ▶ does not take them
+  const firstShort = grp ? gIds.reduce((a, b) => a + (stock[b]?.short ?? 0), 0) : from ? stock[from]?.short ?? 0 : 0;
   const firstName = grp ? `กรุ๊ป ${gRow?.label ?? ""}` : from ? label(from) : "กล่องนี้";
   const srcNow = src ?? (firstReady > 0 ? "stock" : "new");
   const wantNew = boxy ? srcNow !== "stock" : useNew;
   const wantStock = boxy ? srcNow !== "new" : useStock;
   const stockAll = chosen.reduce((a, n) => a + waiting(n === flowName ? stock : others[n]), 0);
+
+  // 🎯 โหมดโฟกัส (phase 7 item 104, owner 17 Nov 2026: "ตอนรันจะมีเมนูให้เลือกเป็นโหมดโฟกัส ว่าอยากจะรันงานไหน เป็นพิเศษ ถ้าเลือกมันจะ
+  // รันแค่งานที่เราเลือก · เช่นเขาอาจจะเลือกรันงานที่ 1 3 4 6 จากทั้งหมด 10 งาน"): what waits for the box (or the group's boxes),
+  // in the order it is worked on, ticked one by one; only those are taken
+  const [focus, setFocus] = useState(false);
+  const [focusList, setFocusList] = useState<{ box: string; p: StockPiece; n: number }[] | null>(null);
+  const [focusMore, setFocusMore] = useState(0);
+  const [focusOn, setFocusOn] = useState<Set<string>>(new Set());
+  const focusBoxes = grp ? gIds.filter((b) => runnable(stock[b]) > 0) : from ? [from] : [];
+  const focusKey = focusBoxes.join("|");
+  const canFocus = boxy && srcNow !== "new" && firstReady > 0;
+  useEffect(() => {
+    if (!focus || !canFocus) return;
+    let alive = true;
+    setFocusList(null); setFocusOn(new Set());
+    Promise.all(focusBoxes.map((b) => api.stockPieces(flowName, b, true).then((r) => ({ b, r }))))
+      .then((all) => {
+        if (!alive) return;
+        const seen = new Set<string>();
+        const list: { box: string; p: StockPiece; n: number }[] = [];
+        for (const { b, r } of all) r.pieces.forEach((p, i) => { if (!seen.has(p.id)) { seen.add(p.id); list.push({ box: b, p, n: i + 1 }); } });
+        setFocusList(list);
+        setFocusMore(all.reduce((a, x) => a + x.r.more, 0));
+      })
+      .catch((e) => { if (alive) { setFocusList([]); setError(`โหลดของที่รอไม่ได้: ${(e as Error).message}`); } });
+    return () => { alive = false; };
+  }, [focus, canFocus, focusKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const focusing = focus && canFocus;
+  const tick = (id: string, on: boolean) => { setError(null); setFocusOn((x) => { const y = new Set(x); if (on) y.add(id); else y.delete(id); return y; }); };
 
   const startBoxes = single && from ? [from] : grp ? gEntries : entries;
   const ports = wantNew ? startBoxes.flatMap((bid) => {
@@ -254,6 +287,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   if (wantNew && ports.length === 0 && !wantStock) problems.push(single ? "กล่องนี้ไม่มีพอร์ตรับ" : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า) · ติ๊ก \"ทำต่อของที่คาอยู่\" แทน");
   if (single && fi > ti) problems.push("กล่องสุดท้ายต้องอยู่หลังกล่องแรก");
   if (grp && !gRow) problems.push(groupRows.length ? "กดชื่อกรุ๊ปที่จะรัน" : "ผังนี้ยังไม่มีกรุ๊ป");
+  if (focusing && focusOn.size === 0) problems.push(focusList ? "โหมดโฟกัส: ติ๊กชิ้นที่จะรันอย่างน้อย 1 ชิ้น (หรือเอาโหมดโฟกัสออก)" : "กำลังโหลดของที่รอ…");
   if (scope === "multi" && chosen.length < 2) problems.push("ติ๊กโรงงานอย่างน้อย 2 โรงงาน (โรงงานเดียวใช้ \"โรงงานเดียว\")");
   const something = newOn || (wantStock && (boxy ? firstReady : stockAll) > 0);
   if (!something) problems.push(boxy
@@ -271,9 +305,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // a piece is done once, like a set: "พร้อมกัน n" at a time, "× รอบ" pieces in all (or all of them), the stop targets too
   const waitingN = boxy ? firstReady : stockAll;
   const onlyStock = !newOn && wantStock;
-  const stockDo = onlyStock && !s.forever ? Math.min(waitingN, s.conc * s.rounds) : waitingN;
+  const stockDo = focusing ? focusOn.size : onlyStock && !s.forever ? Math.min(waitingN, s.conc * s.rounds) : waitingN;
   const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ชิ้นงาน</>,
-    wantStock && <>ของที่คา <b>{stockDo < waitingN ? `${fmt(stockDo)} จาก ${fmt(waitingN)} ชิ้น` : `${fmt(waitingN)} ชิ้น`}</b></>].filter(Boolean);
+    wantStock && <>{focusing ? "🎯 " : ""}ของที่คา <b>{stockDo < waitingN ? `${fmt(stockDo)} จาก ${fmt(waitingN)} ชิ้น` : `${fmt(waitingN)} ชิ้น`}</b>{focusing ? " ที่เลือก" : ""}</>].filter(Boolean);
   // the machines take as many at once as the run asks for ("รันพร้อมกัน n ชุด", owner 10 Nov 2026: "ถ้าเลือกจะรัน 10 session
   // มันก็ต้องรันพร้อมกันได้ 10 session"), shared among the machines that are on
   const where = team ? (chosen.length > 1 ? "บนเครื่องของคุณ ทุกโรงงานในรอบนี้" : "บนเครื่องของคุณ")
@@ -309,6 +343,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     onStart(newOn ? current.filter((v) => packetsOf(v) > 0) : [], {
       ...base,
       ...(wantStock ? { take: boxy ? "first" : "all" } : {}),
+      // top first, as they are worked on
+      ...(wantStock && focusing ? { pick: (focusList ?? []).map((x) => x.p.id).filter((id) => focusOn.has(id)) } : {}),
       ...(chosen.length > 1 ? { factories: chosen.filter((n) => n !== flowName) } : {}),
       ...(!team && boxesPicked ? { box_workers: boxWorkers } : {}),
       ...(aiBody(ai) ? { ai: aiBody(ai) } : {}),
@@ -375,7 +411,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                     : <div className="rd-glabel">▢ {row.label}</div>)}
                   <div className="rd-strip pick">{row.boxes.map((n, k) => {
                     const i = idx.get(n.id) ?? -1;
-                    const r = stock[n.id]?.ready ?? 0;
+                    const r = runnable(stock[n.id]);
                     const on = grp ? row.key === gid : i >= fi && i <= ti;
                     const end = grp ? on && k === 0 : n.id === from || n.id === to;
                     return (
@@ -420,6 +456,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
             {boxy ? <div className="rd-opts">
               {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
                 firstReady ? `ของที่รอ${grp ? "กล่องใน" : ""} ${firstName} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : `ไม่มีของรออยู่ที่${grp ? firstName : "กล่องนี้"}`)}
+              {firstShort > 0 && <div className="warn-note">⚠ {fmt(firstShort)} เรื่องยังไม่ครบคู่ที่ประตู AND (จับคู่) · ▶ ไม่รับเรื่องนั้น ทุกชิ้นของเรื่องนั้นยังอยู่ที่เดิม</div>}
               {opt("new", "ใส่ของใหม่", `เข้า ${grp ? gEntries.map(label).join(", ") || firstName : firstName} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
               {opt("both", "ทั้งสองอย่าง", "")}
             </div> : <div className="rd-opts">
@@ -431,6 +468,37 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                 <span>ทำต่อของที่คาอยู่ <b>({fmt(stockAll)} ชิ้น)</b>
                   <div className="hint" title="ของที่หยุดไว้กลางทาง · ของที่กล่องทำเสร็จแล้วยังไม่ได้ส่งต่อ · ของที่โรงงานอื่นส่งมาหรือนำเข้าไว้ใน 📥 (เข้าครั้งเดียว ไม่ซ้ำทุกชุด)">
                     {chosen.length > 1 ? "ในทุกโรงงานที่รัน" : "ในโรงงานนี้"} · เข้าครั้งเดียว ไม่ซ้ำทุกชุด</div></span></label>
+            </div>}
+            {canFocus && <div className={`rd-focus${focus ? " on" : ""}`}>
+              <div className="rd-focus-head">
+                <label><input type="checkbox" checked={focus} onChange={(e) => { setFocus(e.target.checked); setError(null); }} />
+                  <span>🎯 <b>โหมดโฟกัส</b> · เลือกเฉพาะชิ้นที่จะรัน</span></label>
+                {focus && focusList && focusList.length > 0 && <>
+                  <span className="grow" />
+                  <span className="small muted">เลือก {fmt(focusOn.size)} จาก {fmt(focusList.length)} ชิ้น</span>
+                  <button className="link small" onClick={() => { setError(null); setFocusOn(new Set(focusList.map((x) => x.p.id))); }}>เลือกทั้งหมด</button>
+                  <button className="link small" onClick={() => setFocusOn(new Set())}>ไม่เลือกเลย</button>
+                </>}
+              </div>
+              {!focus && <div className="hint">ไม่ติ๊ก = ทำทุกชิ้นที่รอ ตามลำดับใน ⏳ รอทำ (บนลงล่าง)</div>}
+              {focus && !focusList && <div className="small muted">กำลังโหลดของที่รอ…</div>}
+              {focus && focusList && <>
+                <div className="hint">ติ๊กชิ้นที่จะรัน ชิ้นที่ไม่ติ๊กคาไว้เหมือนเดิม · ทำจากบนลงล่าง (เลื่อนลำดับได้ที่ ⏳ รอทำ ของกล่อง)</div>
+                <div className="rd-focus-list">{focusList.map(({ box: b, p, n }) => {
+                  const file = p.items.find((it) => !it.name.endsWith(".values.json"))?.name;
+                  const on = focusOn.has(p.id);
+                  return (
+                    <label key={p.id} className={`rd-focus-row${on ? " on" : ""}`}>
+                      <input type="checkbox" checked={on} onChange={(e) => tick(p.id, e.target.checked)} />
+                      <span className="stock-pos">{n}</span>
+                      {grp && <span className="small muted">{label(b)}</span>}
+                      <span className="name">{p.kind === "held" ? "ยังไม่ได้ทำ (หยุดไว้)" : p.from ? `มาจาก ${p.from}` : ""}{file ? ` · ${file}` : ""}</span>
+                      <span className="small muted">เรื่อง {p.trace.slice(-6)}{p.at ? ` · ${new Date(p.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
+                    </label>
+                  );
+                })}</div>
+                {focusMore > 0 && <div className="small muted">และอีก {fmt(focusMore)} ชิ้นที่ไม่ได้แสดง (เลือกได้เฉพาะชิ้นที่แสดง)</div>}
+              </>}
             </div>}
             {ports.map((p, i) => {
               const key = `${p.box}:${p.port}`;

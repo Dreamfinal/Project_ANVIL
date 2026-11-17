@@ -12,6 +12,11 @@ from pathlib import Path
 args = sys.argv[1:]
 prompt = sys.stdin.buffer.read().decode("utf-8")
 work = Path.cwd()
+pictures: list[str] = []  # media types of the pictures sent with the prompt (--input-format stream-json)
+if "--input-format" in args and args[args.index("--input-format") + 1] == "stream-json":
+    msg = json.loads(prompt.splitlines()[0])["message"]
+    prompt = "".join(c["text"] for c in msg["content"] if c["type"] == "text")
+    pictures = [c["source"]["media_type"] for c in msg["content"] if c["type"] == "image"]
 stream = "stream-json" in args
 model = args[args.index("--model") + 1] if "--model" in args else ""
 effort = args[args.index("--effort") + 1] if "--effort" in args else ""
@@ -28,6 +33,28 @@ if "LOGIN_GONE" in prompt:  # like Claude Code whose login ran out (Top's machin
     say({"type": "result", "subtype": "success", "is_error": True,
          "result": "Failed to authenticate: OAuth session expired and could not be refreshed"})
     sys.exit(1)
+if "--json-schema" in args:  # the form mode (phase 7 item 105): the answer in the result's structured_output
+    schema = json.loads(args[args.index("--json-schema") + 1])
+    rows = list(dict.fromkeys(re.findall(r"ROW:(\S+)", prompt)))
+    if "FORM_MISS_ONCE" in prompt and "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" not in prompt:
+        rows = rows[:-1]
+    m = re.search(r"PORT=(\S+)", prompt)
+    say({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "StructuredOutput", "input": {}}]}})
+    say({"type": "result", "subtype": "success", "is_error": False, "result": "",
+         "structured_output": {
+             "port": m.group(1) if m else "ผ่าน",
+             "record": {"assessments": [{"input_row_id": r, "verdict": "ใช้ได้", "score": 10} for r in rows],
+                        "saw_input": "----- ไฟล์ in/" in prompt,
+                        "tools": args[args.index("--tools") + 1] if "--tools" in args else None,
+                        "strict_mcp": "--strict-mcp-config" in args,
+                        "schema_required": schema.get("required"),
+                        "retold": "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" in prompt,
+                        "has_receipt": "_ยืนยันการอ่าน.json" in prompt,
+                        "pictures": pictures,
+                        "image_order_in_prompt": re.findall(r"^ภาพที่ \d+: (.+)$", prompt, re.M)},
+             "values": {}},
+         "usage": {"input_tokens": 500, "output_tokens": 60}})
+    sys.exit(0)
 if "PROGRESS" in prompt and stream:  # like the real one while it works: a search, a command, slowly
     say({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "WebSearch", "input": {"query": "ข่าวน้ำท่วม"}}]}})
     time.sleep(3)

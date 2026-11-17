@@ -1,6 +1,7 @@
 import { Handle, Position, useStore, type NodeProps } from "@xyflow/react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { awayHeight } from "./onScreen";
+import { runnable } from "./api";
 import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import { CrewBadge } from "./CrewView";
@@ -103,6 +104,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
         ))}
         {data.outputs.map((p, i) => (
           <div key={p.id} className={`port-label out${pr.outWide(i) ? " wide" : ""}`} style={{ top: PORT_HEAD + pr.outRow(i) * ROW }} title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
+            {p.id === data.on_fail && <span className="port-fail" title="ถ้ากล่องนี้ลองครบแล้วยังพัง แฟ้มที่รับมาจะไหลออกทางนี้">⚠ งานพัง</span>}
             <span className="port-name">{p.name}</span>{p.format && <span className="port-fmt">.{p.format}</span>}</div>
         ))}
       </div>
@@ -184,7 +186,10 @@ function StockStrip({ id }: { id: string }) {
   const runBox = useEditor((s) => s.runBox);
   if (!st) return null;
   const sits = st.here + st.held;
-  if (!sits && !st.ready) return null;
+  // what waits at a check in front (🛢 ถังจำ / IF) counts there, not here: the way is not known yet (phase 7 item 114),
+  // "▶" here still takes it through that check
+  const later = runnable(st) - st.ready;
+  if (!sits && !st.ready && !later) return null;
   return (
     <div className="box-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
       {sits > 0 && (
@@ -199,9 +204,11 @@ function StockStrip({ id }: { id: string }) {
           title="ดูของที่รอให้กล่องนี้ทำ (มาจากกล่องไหน ทางออกไหน อ่านไฟล์ได้) · ไม่รัน">
           👁 รอทำ {st.ready.toLocaleString()} ชิ้น</button>
       )}
-      {st.ready > 0 && (runBox
+      {(st.ready > 0 || later > 0) && (runBox
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); runBox(id); }}
-            title="กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้) · เปิดหน้าต่างรันให้เลือก AI ก่อนเริ่ม · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
+            title={(st.ready > 0 ? "กล่องนี้ทำของที่รออยู่ (จากกล่องก่อนหน้า หรืองานที่หยุดไว้)" : "")
+              + (later > 0 ? `${st.ready > 0 ? " · " : ""}มีของ ${later.toLocaleString()} ชิ้นรอตรวจที่ประตูก่อนหน้า (นับที่ประตูนั้น) ▶ จะส่งผ่านประตูก่อน ชิ้นที่ไปทางนี้กล่องนี้ทำ ชิ้นที่ไปอีกทางรอที่กล่องทางนั้น` : "")
+              + " · เปิดหน้าต่างรันให้เลือก AI ก่อนเริ่ม · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง"}>
             ▶ ทำ</button>
         : <span className="stock-wait" title="กำลังเริ่มรอบ รอสักครู่ (หรือคุณยังไม่มีสิทธิ์รัน)">⏳</span>)}
     </div>

@@ -39,7 +39,7 @@ from . import history
 from . import queue as q
 
 NODE_FIELDS = {"id", "kind", "parent", "label", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger", "notes",
-               "concurrency", "requires", "gate"}
+               "concurrency", "requires", "gate", "on_fail"}
 FREE_FIELDS = {"x", "y", "parent"}  # moving a box is allowed while someone else has its settings open
 COLORS = ["#2f7ed8", "#d9483b", "#2e9e5b", "#c77d0a", "#8e4ec6", "#0e9aa7", "#d6336c", "#5c7c1f"]
 MAX_LOG = 5000
@@ -472,7 +472,8 @@ def _agents_back(db: Database, flow: dict[str, Any]) -> None:
             print(f"[anvil] going back: Agent {aid}: {e}", flush=True)
 
 
-def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_lock: Any, dry: bool = False) -> dict[str, Any]:
+def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_lock: Any, dry: bool = False,
+            side: str = "boss") -> dict[str, Any]:
     """ย้อนผังไปจุดเก่า. The flow as it is now is kept first (it can be gone back to); dry = only say what would change."""
     from .projects import read_project, write_project
     p = history.load_point(db, name, pid)
@@ -508,7 +509,7 @@ def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_l
             with project_lock:
                 write_project(db, folder, target)
         history.point(db, name, target, "restore", who)
-        history.record(db, name, who, "boss", [{"key": f"restore:{pid}", "text": f"ย้อนผังไปจุด {when} (เปลี่ยน {len(words)} อย่าง)"}])
+        history.record(db, name, who, side, [{"key": f"restore:{pid}", "text": f"ย้อนผังไปจุด {when} (เปลี่ยน {len(words)} อย่าง)"}])
         return {"changes": words[:200], "n": len(words), "restored": True, "before": before["_id"], "live": room is not None}
 
 

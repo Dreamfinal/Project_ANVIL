@@ -4,9 +4,15 @@ In the factory's own database (phase 7 10D):
 
     edit_log    {_id, at, who, side, key, text, n}          who changed what; the same change by the same person
                                                             a moment later adds to one row (a drag, typing)
-    edit_points {_id, at, why, by, sha, boxes, edges, size} the whole flow as a stored file, at most every 10
-                                                            minutes while it is being changed, and around every
+    edit_points {_id, at, why, by, sha, boxes, edges, size, the whole flow as a stored file, at most every 10
+                 slot?, label?}                             minutes while it is being changed, and around every
                                                             going-back, so going back can itself be undone
+
+Which points stay (phase 7 item 107, owner 17 Nov 2026: "ฉันอยากให้เป็นวันเวลา เช่น จะย้อนไปจันทร์ อังคาร พุธ ได้หมด
+อยู่ๆเปลี่ยนใจอยากย้อน จันทร์ แล้วกลับมา พุธ ก็ได้หมด"): every point of the last KEEP_ALL_DAYS days (at most
+MAX_RECENT), and for every day before that the last point of the day, never taken away. A point in a save slot
+("💾 ช่องบันทึก", same day: "save ที่อยู่ใน slot นี้ระบบจะไม่ลบให้ มีแค่คนเท่านั้นที่เข้ามาลบเอง") is never taken away by
+the system; only a person deletes it (delete_slot).
 
 Plain Python apart from Mongo; the wording is what the owner reads in "ประวัติการแก้".
 """
@@ -28,9 +34,12 @@ from . import store
 GAP = 600  # seconds between automatic points
 MERGE = 90  # seconds in which the same change by the same person is one row
 MAX_ROWS = 5000
-MAX_POINTS = 200
+KEEP_ALL_DAYS = 2  # today and yesterday: every point; before that, the last point of each day
+MAX_RECENT = 300  # at most this many points of those days (a day of editing is ~50)
+SLOTS = 10  # 💾 ช่องบันทึก per factory
+LABEL_MAX = 60
 WORD = {"box": "กล่อง", "gate": "เกต", "group": "กรุ๊ป"}
-WHY = {"auto": "จุดสำรองอัตโนมัติ", "before-restore": "ก่อนย้อนผัง", "restore": "หลังย้อนผัง"}
+WHY = {"auto": "จุดสำรองอัตโนมัติ", "before-restore": "ก่อนย้อนผัง", "restore": "หลังย้อนผัง", "slot": "บันทึกลงช่อง"}
 _indexed: set[str] = set()
 
 
@@ -119,7 +128,7 @@ def describe(op: dict[str, Any], nodes: dict[str, dict[str, Any]], edges: dict[s
         out.append({"key": f"gate:{oid}", "text": f"ตั้งค่า{title}"})
     if changed & {"w", "h", "collapsed"}:
         out.append({"key": f"size:{oid}", "text": f"ปรับขนาด{title}"})
-    if changed & {"trigger", "concurrency", "requires"}:
+    if changed & {"trigger", "concurrency", "requires", "on_fail"}:
         out.append({"key": f"work:{oid}", "text": f"ตั้งค่างานของ{title}"})
     return out
 
@@ -200,7 +209,6 @@ def _bytes(flow: dict[str, Any]) -> bytes:
 
 def point(db: Database, name: str, flow: dict[str, Any], why: str = "auto", by: str = "") -> dict[str, Any]:
     """Keep the flow as it is now. The same flow as the newest point is that point."""
-    from .projects import blob_put
     c = store.central(db)
     f = store.for_flow(c, name)
     _ready(f)
@@ -209,21 +217,98 @@ def point(db: Database, name: str, flow: dict[str, Any], why: str = "auto", by: 
     latest = f.edit_points.find_one(sort=[("at", DESCENDING)])
     if latest and latest["sha"] == sha:
         return latest
+    doc = _insert(c, f, flow, raw, sha, why, by)
+    trim(c, f)
+    return doc
+
+
+def _insert(c: Database, f: store.FactoryDB, flow: dict[str, Any], raw: bytes, sha: str, why: str, by: str,
+            **more: Any) -> dict[str, Any]:
+    from .projects import blob_put
     blob_put(c, raw)
     doc = {"_id": "pt_" + secrets.token_hex(8), "at": now(), "why": why, "by": by, "sha": sha, "size": len(raw),
            "boxes": sum(1 for n in flow.get("nodes") or [] if isinstance(n, dict) and n.get("kind") == "box"),
-           "edges": len(flow.get("edges") or [])}
+           "edges": len(flow.get("edges") or []), **more}
     f.edit_points.insert_one(doc)
-    over = f.edit_points.count_documents({}) - MAX_POINTS
-    if over > 0:
-        import gridfs
-        bucket = gridfs.GridFSBucket(c, bucket_name="blobs")
-        for old in list(f.edit_points.find().sort("at", ASCENDING).limit(over)):
-            f.edit_points.delete_one({"_id": old["_id"]})
-            if not f.edit_points.find_one({"sha": old["sha"]}, {"_id": 1}):
-                for fl in c["blobs.files"].find({"filename": old["sha"]}, {"_id": 1}):
-                    bucket.delete(fl["_id"])
     return doc
+
+
+def _aware(at: datetime) -> datetime:
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+def trim(c: Database, f: store.FactoryDB, at: datetime | None = None) -> int:
+    """Take away the points nobody can need (see the top of this file): slot points never; the last point of each
+    day (this machine's clock) never; of the last KEEP_ALL_DAYS days, the newest MAX_RECENT. Returns how many went."""
+    cutoff = (at or now()) - timedelta(days=KEEP_ALL_DAYS)
+    days: set[Any] = set()
+    recent = 0
+    drop = []
+    for p in f.edit_points.find({"slot": {"$exists": False}}, {"_id": 1, "at": 1, "sha": 1}).sort("at", DESCENDING):
+        when = _aware(p["at"])
+        day = when.astimezone().date()
+        last_of_day = day not in days
+        days.add(day)
+        if when >= cutoff and recent < MAX_RECENT:
+            recent += 1
+        elif not last_of_day:
+            drop.append(p)
+    for p in drop:
+        _drop(c, f, p)
+    return len(drop)
+
+
+def _drop(c: Database, f: store.FactoryDB, p: dict[str, Any]) -> None:
+    """One point and, when no other point holds the same flow, its stored file."""
+    import gridfs
+    f.edit_points.delete_one({"_id": p["_id"]})
+    if not f.edit_points.find_one({"sha": p["sha"]}, {"_id": 1}):
+        bucket = gridfs.GridFSBucket(c, bucket_name="blobs")
+        for fl in c["blobs.files"].find({"filename": p["sha"]}, {"_id": 1}):
+            bucket.delete(fl["_id"])
+
+
+class SlotError(ValueError):
+    pass
+
+
+def save_slot(db: Database, name: str, flow: dict[str, Any], n: int, label: str, by: str, by_id: str = "boss") -> dict[str, Any]:
+    """💾 บันทึกลงช่อง n (1..SLOTS): the flow as it is now, kept until a person deletes it. What was in the slot before
+    stops being a slot point (an ordinary point then, kept by the day rule if it is the last of its day).
+    by_id: who saved it ("boss", or the member's id: a member saves over or deletes only their own, item 109)."""
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= SLOTS:
+        raise SlotError(f"ช่องบันทึกมี 1–{SLOTS}")
+    label = " ".join(str(label or "").split())[:LABEL_MAX]
+    c = store.central(db)
+    f = store.for_flow(c, name)
+    _ready(f)
+    raw = _bytes(flow)
+    f.edit_points.update_many({"slot": n}, {"$unset": {"slot": "", "label": ""}})
+    doc = _insert(c, f, flow, raw, hashlib.sha256(raw).hexdigest(), "slot", by, slot=n, label=label, by_id=by_id)
+    trim(c, f)
+    return doc
+
+
+def slot_point(db: Database, name: str, n: int) -> dict[str, Any] | None:
+    """What is in slot n now (None = empty)."""
+    f = store.for_flow(store.central(db), name, create=False)
+    return f.edit_points.find_one({"slot": n}, {"flow": 0}) if f is not None else None
+
+
+def is_slot_point(db: Database, name: str, pid: str) -> bool:
+    f = store.for_flow(store.central(db), name, create=False)
+    return f is not None and f.edit_points.count_documents({"_id": pid, "slot": {"$exists": True}}, limit=1) > 0
+
+
+def delete_slot(db: Database, name: str, n: int) -> bool:
+    """A person deletes what is in slot n. False = the slot was empty."""
+    c = store.central(db)
+    f = store.for_flow(c, name, create=False)
+    p = f.edit_points.find_one({"slot": n}, {"_id": 1, "sha": 1}) if f is not None else None
+    if not p:
+        return False
+    _drop(c, f, p)
+    return True
 
 
 def due(db: Database, name: str) -> bool:
@@ -265,13 +350,16 @@ def saved(db: Database, name: str, old: dict[str, Any] | None, new: dict[str, An
     record(db, name, who, side, entries)
 
 
-def listing(db: Database, name: str, rows: int = 500) -> dict[str, Any]:
-    """"ประวัติการแก้": newest first."""
+def listing(db: Database, name: str, rows: int = 500, me: str | None = None) -> dict[str, Any]:
+    """"ประวัติการแก้": newest first. me: a member asking (their own slots say mine; the owner's listing: all mine)."""
     f = store.for_flow(store.central(db), name, create=False)
     if f is None:
-        return {"entries": [], "points": []}
+        return {"entries": [], "points": [], "slots": SLOTS}
     return {"entries": [{"id": d["_id"], "at": d["at"].isoformat(), "who": d["who"], "side": d.get("side", ""), "text": d["text"], "n": d.get("n", 1)}
                         for d in f.edit_log.find().sort("at", DESCENDING).limit(rows)],
             "points": [{"id": d["_id"], "at": d["at"].isoformat(), "why": d["why"], "why_text": WHY.get(d["why"], d["why"]), "by": d.get("by", ""),
-                        "boxes": d.get("boxes", 0), "edges": d.get("edges", 0)}
-                       for d in f.edit_points.find().sort("at", DESCENDING).limit(MAX_POINTS)]}
+                        "boxes": d.get("boxes", 0), "edges": d.get("edges", 0),
+                        **({"slot": d["slot"], "label": d.get("label", ""), "mine": me is None or d.get("by_id") == me}
+                           if d.get("slot") is not None else {})}
+                       for d in f.edit_points.find().sort("at", DESCENDING).limit(MAX_RECENT + 5000)],
+            "slots": SLOTS}

@@ -33,6 +33,7 @@ const NEAR = 3;       // second try only: every unit run closer than PAD to a bo
 const SIDE = 600;     // turning first the other way from its half of the box (see `side` below): more than two
                       // crossings, so a pipe goes round rather than across the box's other pipes
 const EXIT = 600;     // crossing another pipe just where this one leaves its box (EXIT_W beside it): on top of CROSS
+const UNDER = 20;     // a ↺ fix-work pipe (see `under` below): every unit run above both its ports, so it goes under
 const EXIT_W = 60;
 const MARGIN = 300;   // room around everything for pipes that go round
 const LIMIT = 600000; // grid steps one pipe may look at
@@ -40,7 +41,9 @@ const LIMIT = 600000; // grid steps one pipe may look at
 type Rect = { x: number; y: number; r: number; b: number; skipBy?: string };
 /** fixed: the corners of a pipe laid by hand (it is not routed, the others go round it) */
 /** side: which way the pipe should first turn (-1 up, 1 down, 0 either), from where its port is on the box */
+/** under: a ↺ fix-work pipe, run under the boxes (it pays UNDER for every unit above `top`, the higher of its two ports) */
 type Plan = { id: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number; side: number;
+  under: boolean; top: number;
   /** the band just right of the box it leaves (x, y, r, b) */
   exit: number[] | null; fixed?: number[] };
 
@@ -51,9 +54,10 @@ export type LayoutNode = { id: string; type?: string; hidden: boolean; parentId:
   /** the box's outputs (handle ids), top to bottom; none for a group */
   outs?: string[] };
 /** pos = where the pipe leaves and enters (null: not out to the right and in from the left: a curve);
- *  home = the group it lives in: the one whose inner port it uses, else its box's */
+ *  home = the group it lives in: the one whose inner port it uses, else its box's · under = a ↺ fix-work pipe
+ *  (the yellow dashed one, "วนได้ n รอบ"): always run under the boxes */
 export type LayoutEdge = { id: string; hidden: boolean; source: string; target: string; sourceHandle: string; targetHandle: string;
-  lane: number[] | null; pos: { sx: number; sy: number; tx: number; ty: number } | null; home: string | null };
+  lane: number[] | null; pos: { sx: number; sy: number; tx: number; ty: number } | null; home: string | null; under?: boolean };
 export type Layout = { nodes: LayoutNode[]; edges: LayoutEdge[] };
 
 // ---------- pipes laid by hand (owner 10 Nov 2026: "แบบลากขึ้นลากลงได้") ----------
@@ -210,7 +214,12 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
   // that is not behind the box (right of it, or straight below / above) turns that way as before: it nests
   // outside the box's other pipes (`nest` below). It is a price, not a wall: where the right way is blocked or
   // crosses much more, the pipe still goes the other way
+  // A ↺ fix-work pipe (phase 7 item 106, owner 17 Nov 2026: "เส้นครึ่งบนจาก output จะวิ่งบนเสมอ และเส้นครึ่งล่างจาก output
+  // จะวิ่งล่าง แต่ถ้าเป็นเส้นประเหลือง (งานแก้) มันควรวิ่งลงล่างเสมอนะ"): whatever half its port is in, it turns down and runs
+  // under the boxes, never over the top (it pays UNDER for every unit above both its ports). A price too: where under
+  // is blocked it still finds a way. One laid by hand stays where it was laid
   function side(e: LayoutEdge, pos: NonNullable<LayoutEdge["pos"]>): number {
+    if (e.under) return 1;
     const outs = lookup.get(e.source)?.outs;
     const k = outs ? outs.indexOf(e.sourceHandle) : -1;
     if (k < 0) return 0;
@@ -229,7 +238,7 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     const { sx, sy, tx, ty } = pos;
     const lane = e.lane;
     const sn = lookup.get(e.source);
-    plans.push({ id: e.id, sx, sy, tx, ty, bus: busId.get(key)!, home: e.home, side: side(e, pos),
+    plans.push({ id: e.id, sx, sy, tx, ty, bus: busId.get(key)!, home: e.home, side: side(e, pos), under: !!e.under, top: Math.min(sy, ty),
       exit: sn && sn.type !== "group" ? [sn.x + sn.w, sn.y, sn.x + sn.w + EXIT_W, sn.y + sn.h] : null,
       len: Math.abs(tx - sx) + Math.abs(ty - sy), ...(lane ? { fixed: lanePoints(sx, sy, tx, ty, lane) } : {}) });
   }
@@ -388,6 +397,10 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
           if (nd === 0 && j === sj) c += len * EARLY;
           if (w === 1) c += len * NEAR;
           if (nd === 1 && j === sj && p.side && (nj - j) !== p.side) c += SIDE; // leaving its row the other way
+          if (p.under) { // above both its ports: over the top of the boxes
+            const hi = Math.min(ys[j], ys[nj]);
+            if (hi < p.top - 0.5) c += (nd === 0 ? len : Math.min(len, p.top - hi)) * UNDER;
+          }
           if (nd !== d) {
             if (turnBlocked) continue;
             c += BEND;

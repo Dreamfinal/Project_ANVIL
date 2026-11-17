@@ -14,7 +14,55 @@ type Props = {
   canTakeExamples?: (box: string) => boolean;
   /** numbers on boxes: this run, or every run of the flow (flowRuns = how many) */
   statsMode?: "run" | "all"; setStatsMode?: (m: "run" | "all") => void; flowRuns?: number | null;
+  /** "ดูแฟ้มใน 6.4" (phase 7 item 116): open a store at the very piece a failed job left there */
+  openPiece?: (node: string, piece: string) => void;
 };
+
+/** the first line of a long error, short enough for one row (the whole text is on hover) */
+const firstLine = (e: string) => { const l = (e.split("\n").find((x) => x.trim()) ?? "").trim(); return l.length > 160 ? `${l.slice(0, 160)}…` : l; };
+
+/** What failed while the window is open (phase 7 item 116, 17 Nov 2026: 6.2 showed "พัง 1" and 6.4 looked empty until
+ *  the window was closed): the try that comes next and why the last one failed, then, once a box gives up, after how
+ *  many tries, why, and where the Server put its files, with a button to that very piece. Only what the Server says. */
+function Failing({ run, openPiece }: { run: RunStatus; openPiece?: (node: string, piece: string) => void }) {
+  const again = run.retrying ?? [];
+  const gave = (run.errors ?? []).filter((e) => e.tries != null);
+  if (!again.length && !gave.length) return null;
+  return (
+    <div className="fail-strip small">
+      {again.map((r) => (
+        <div key={r.job_id} className="fail-row" title={r.error}>
+          <span className="lv-warning">🔁 {r.label}: {r.doing ? "กำลังลองครั้งที่" : "รอลองครั้งที่"} {r.try} จาก {r.max}</span>
+          <span className="muted"> · ครั้งก่อนพังเพราะ {firstLine(r.error)}</span>
+        </div>
+      ))}
+      {gave.map((e) => {
+        const w = e.went;
+        const stores = (w?.to ?? []).filter((x) => x.kind === "store");
+        const others = (w?.to ?? []).filter((x) => x.kind !== "store");
+        return (
+          <div key={e.job_id ?? e.label} className="fail-row" title={e.error}>
+            <b className="lv-error">⛔ {e.label} ล้มเหลวหลังลอง {e.tries} ครั้ง</b>
+            <span className="muted"> · เหตุ: {firstLine(e.error)}</span>
+            {w && w.port == null && <div className="fail-to muted">แฟ้มค้างที่กล่อง {e.label} · กล่องนี้ยังไม่ได้เลือก "⚠ ทางของงานพัง" (ตั้งได้ที่แผงขวาของกล่อง)</div>}
+            {w && w.port != null && !w.to?.length && <div className="fail-to lv-warning">ส่งออกทาง "{w.port_name}" แล้ว แต่ไม่ถึงปลายทาง (ท่อปิดอยู่ หรือวนเกินเพดาน)</div>}
+            {stores.map((x) => (
+              <div key={x.packet} className="fail-to">
+                ✅ เก็บแฟ้มใน {x.label} พักงานแล้ว (ทาง "{w!.port_name}")
+                {openPiece && <button className="small" onClick={() => openPiece(x.node, x.packet)}>ดูแฟ้มใน {x.label}</button>}
+              </div>
+            ))}
+            {others.map((x) => (
+              <div key={x.packet} className="fail-to">
+                {x.kind === "here" ? `⏸ รอที่ช่อง "${w!.port_name}" ของ ${x.label} (ปลายทางอยู่นอกรอบนี้)` : `➡ ส่งต่อไป ${x.label} แล้ว (ทาง "${w!.port_name}")`}
+              </div>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const STATE: Record<RunStatus["state"], string> = {
   running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
@@ -32,7 +80,7 @@ function Target({ name, v, max, text }: { name: string; v: number; max: number; 
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
 export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExamples,
-  statsMode = "run", setStatsMode, flowRuns }: Props) {
+  statsMode = "run", setStatsMode, flowRuns, openPiece }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const [mini, setMiniState] = useState(() => { try { return localStorage.getItem("anvil.runpanel.full") !== "1"; } catch { return true; } });
   const setMini = (v: boolean) => { setMiniState(v); try { localStorage.setItem("anvil.runpanel.full", v ? "0" : "1"); } catch { /* ignore */ } };
@@ -199,6 +247,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
         </div>
       ))}
       </>}
+      <Failing run={run} openPiece={openPiece} />
 
       {results && (
         <div className="modal-back" onClick={() => setResults(null)}>

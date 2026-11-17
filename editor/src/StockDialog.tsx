@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type StockBox, type StockPiece } from "./api";
+import { api, runnable, type StockBox, type StockPiece } from "./api";
 import { addedPart } from "./DonePeek";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 
@@ -7,7 +7,7 @@ type Props = {
   flow: string; box: string; label: string; stock: StockBox | undefined;
   /** what waits for this box ("👁 รอทำ"), not what sits at it */
   waiting?: boolean;
-  /** a team member with "ดูอย่างเดียว" looks, does not delete */
+  /** a team member with "ดูอย่างเดียว" looks, does not delete (nor move what waits up or down) */
   canDelete: boolean;
   /** "▶" on this box (undefined: a run is being watched, nothing waits, or not allowed) */
   onRun?: () => void;
@@ -22,6 +22,14 @@ type Props = {
   /** "↩ คืนกลับ" (a store only): back to the box each piece came from, finished again · keep: the backup stays here too */
   onRestore?: (ids: string[] | undefined, keep: boolean) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
+  /** "ดูแฟ้มใน 6.4" from the run window (phase 7 item 116): the piece to show first, marked */
+  focus?: string;
+};
+
+/** what a box that gave up put on the piece it sent down its ⚠ ทางของงานพัง (phase 7 item 116) */
+const failedOf = (d: unknown) => {
+  const f = d && typeof d === "object" ? (d as { failed?: { box?: string; tries?: number; error?: string } }).failed : undefined;
+  return f && typeof f === "object" ? f : null;
 };
 
 const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ", kept: "📥 เก็บไว้" };
@@ -30,7 +38,7 @@ const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
-export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, onRestore, onChanged, onClose, say }: Props) {
+export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, onRestore, onChanged, onClose, say, focus }: Props) {
   const [pieces, setPieces] = useState<StockPiece[] | null>(null);
   const [more, setMore] = useState(0);
   const [err, setErr] = useState("");
@@ -68,6 +76,17 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
       await load();
     } catch (e) { say(`ลบไม่ได้: ${(e as Error).message}`); }
     finally { setBusy(false); }
+  };
+  // ↑↓ (phase 7 item 104, owner 17 Nov 2026: "เวลาทำงานจะทำงานจากบนลงล่าง คุณสามารถเลื่อนลำดับได้ ว่าอยากให้ทำงานไหนก่อนหลัง"):
+  // what waits is listed in the order it is worked on; moved here, the next run takes it in the new order
+  const move = async (i: number, to: number) => {
+    if (!pieces || to < 0 || to >= pieces.length || to === i) return;
+    const next = [...pieces];
+    const [p] = next.splice(i, 1);
+    next.splice(to, 0, p);
+    setPieces(next);
+    try { await api.stockOrder(flow, next.map((x) => x.id)); }
+    catch (e) { say(`เลื่อนลำดับไม่ได้: ${(e as Error).message}`); await load(); }
   };
   const read = async (p: StockPiece, name: string, sha256: string) => {
     setReading({ name, sha256, text: null, added: null, whole: false });
@@ -120,21 +139,26 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
   };
 
   const total = (stock?.here ?? 0) + (stock?.held ?? 0);
+  // a gate that chooses the way (phase 7 item 114): what waits for it to look · at a box: what may come through one
+  const checking = waiting && (stock?.check ?? 0) > 0 && (stock?.ready ?? 0) === 0;
+  const later = runnable(stock) - (stock?.ready ?? 0);
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal wide stock-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>{waiting ? `⏳ ของที่รอให้ ${label} ทำ` : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
+        <h3>{waiting ? (checking ? `🔎 ของที่รอ ${label} ตรวจ` : `⏳ ของที่รอให้ ${label} ทำ`) : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
         <div className="small muted">{waiting
-          ? "ดูก่อนได้ ยังไม่รัน · แต่ละชิ้นบอกว่ามาจากกล่องไหน ออกทางไหน · กด ▶ ข้างล่างเมื่อจะให้กล่องนี้ทำ"
+          ? checking ? "ยังไม่รู้ว่าจะไปทางไหน จึงนับที่นี่จุดเดียว · ดูก่อนได้ ยังไม่รัน · กด ▶ ที่กล่องหลังประตูนี้ หรือรันกรุ๊ป เพื่อให้ตรวจแล้วไปต่อตามทางที่ได้"
+            : "ดูก่อนได้ ยังไม่รัน · แต่ละชิ้นบอกว่ามาจากกล่องไหน ออกทางไหน · กด ▶ เมื่อจะให้กล่องนี้ทำ"
           : store ? "เก็บไว้ข้ามรอบ ไม่หาย และไม่ไหลต่อเอง · ต่อท่อจากขา 'ปล่อยออก' แล้วกด ▶ ปล่อยออก เมื่อจะใช้ของ"
           : "งานเป็นของโรงงาน ไม่หายเมื่อเริ่มรอบใหม่ · ของที่เสร็จแล้วอยู่ที่นี่จนกว่ากล่องถัดไปจะหยิบไป (กด ▶ ที่กล่องนั้น)"}</div>
         <div className="stock-bar">
           {waiting
-            ? <span>รอให้กล่องนี้ทำ <b>{(stock?.ready ?? 0).toLocaleString()}</b> ชิ้น</span>
+            ? checking ? <span>รอตรวจที่นี่ <b>{(stock?.check ?? 0).toLocaleString()}</b> ชิ้น</span>
+              : <span>รอให้กล่องนี้ทำ <b>{(stock?.ready ?? 0).toLocaleString()}</b> ชิ้น{later > 0 && <> · รอตรวจที่ประตูก่อนหน้า <b>{later.toLocaleString()}</b> ชิ้น (ไปทางนี้หรือทางอื่นก็ได้)</>}</span>
             : <span>เสร็จแล้ว/ผล <b>{(stock?.here ?? 0).toLocaleString()}</b> · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>}
           <span className="grow" />
           {onRun && <button className="primary" onClick={onRun} title="เปิดหน้าต่างรัน (เลือก AI ได้) ให้กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
-            ▶ ทำของที่รออยู่ {(stock?.ready ?? 0).toLocaleString()} ชิ้น</button>}
+            ▶ ทำของที่รออยู่ {runnable(stock).toLocaleString()} ชิ้น</button>}
           {onRelease && <button className="primary" onClick={onRelease} title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อจนสุดผัง">
             ▶ ปล่อยออก {(stock?.release ?? 0).toLocaleString()} ชิ้น</button>}
           {!waiting && canDelete && total > 0 && <button className="danger" disabled={busy}
@@ -181,14 +205,24 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
         )}
         {!waiting && (stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
           {!onRun && <span className="muted"> · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>}</div>}
-        {waiting && !onRun && (stock?.ready ?? 0) > 0 && <div className="small muted">กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</div>}
+        {waiting && !onRun && runnable(stock) > 0 && <div className="small muted">กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</div>}
+        {waiting && (pieces?.length ?? 0) > 1 && <div className="stock-order-note">
+          ⬇ <b>ทำจากบนลงล่าง</b> ชิ้นที่ 1 ทำก่อน · {canDelete ? <>กด <b>↑ ↓</b> เลื่อนลำดับได้ ว่าอยากให้ชิ้นไหนทำก่อนหลัง (<b>⤒</b> = ขึ้นไปบนสุด)</> : "ลำดับนี้ใช้ตอนกดรัน"}
+          {more > 0 && <span className="muted"> · เลื่อนได้ในชิ้นที่แสดง {pieces!.length.toLocaleString()} ชิ้นแรก</span>}</div>}
         {err && <div className="form-error">{err}</div>}
         {!pieces && !err && <div className="muted small">กำลังโหลด…</div>}
         {pieces?.length === 0 && <div className="muted small">{waiting ? "ไม่มีของรอให้กล่องนี้ทำ" : "ไม่มีของคาอยู่ที่กล่องนี้"}</div>}
         <div className="stock-list">
-          {pieces?.map((p) => (
-            <div key={p.id} className={`peek-piece stock-${p.kind}`}>
+          {pieces?.map((p, i) => (
+            <div key={p.id} className={`peek-piece stock-${p.kind}${p.id === focus ? " focus" : ""}`}
+              ref={p.id === focus ? (el) => { if (el && !el.dataset.seen) { el.dataset.seen = "1"; el.scrollIntoView({ block: "center" }); } } : undefined}>
               <div className="peek-line">
+                {waiting && <span className="stock-pos" title="ลำดับที่ทำ">{i + 1}</span>}
+                {waiting && canDelete && pieces.length > 1 && <span className="stock-move">
+                  <button className="link small" disabled={i === 0} title="ขึ้นไปบนสุด (ทำก่อนทุกชิ้น)" onClick={() => move(i, 0)}>⤒</button>
+                  <button className="link small" disabled={i === 0} title="เลื่อนขึ้น (ทำก่อน)" onClick={() => move(i, i - 1)}>↑</button>
+                  <button className="link small" disabled={i === pieces.length - 1} title="เลื่อนลง (ทำทีหลัง)" onClick={() => move(i, i + 1)}>↓</button>
+                </span>}
                 <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" || p.kind === "kept" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
                 {p.kind === "on" && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
                 {/* where ▶ ปล่อยออก would send it, not where it went (owner 12 Nov 2026: "มันบอกว่าปล่อยออกไปแล้ว … ทั้งที่ฉันแค่ก๊อบเอง") */}
@@ -212,6 +246,12 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
                 {canDelete && <button className="link small danger-link" disabled={busy}
                   onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้ (เรื่อง ${p.trace.slice(-6)}) ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
               </div>
+              {(() => {
+                const f = failedOf(p.data);
+                return f ? <div className="small lv-error" title={f.error}>
+                  ⛔ งานพังที่ {p.home?.label ?? f.box}{f.tries ? ` หลังลอง ${f.tries} ครั้ง` : ""} · เหตุ: {(f.error ?? "").split("\n")[0].slice(0, 200)}
+                  {p.id === focus && <b> · ชิ้นของรอบที่เพิ่งดู</b>}</div> : null;
+              })()}
               {p.kind === "held" && <div className="muted small">ของที่จะเข้ากล่องนี้ (กด ▶ เพื่อทำ):</div>}
               {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
                 ? <ImageThumb key={it.sha256 + it.name} item={it} onOpen={setPicture} />
@@ -229,7 +269,7 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
               </>}
             </div>
           ))}
-          {more > 0 && <div className="muted small">และอีก {more.toLocaleString()} ชิ้น (แสดงล่าสุด {pieces?.length ?? 0} ชิ้น)</div>}
+          {more > 0 && <div className="muted small">และอีก {more.toLocaleString()} ชิ้น ({waiting ? `แสดง ${pieces?.length ?? 0} ชิ้นแรกตามลำดับที่ทำ` : `แสดงล่าสุด ${pieces?.length ?? 0} ชิ้น`})</div>}
         </div>
         <div className="row-btns end"><button onClick={onClose}>ปิด</button></div>
       </div>

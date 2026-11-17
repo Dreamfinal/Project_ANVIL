@@ -11,6 +11,7 @@ TICKET='__TICKET__'
 MEMBER='__MEMBER__'
 CODE='__CODE__'
 USE_SHEET='__SHEET__'
+FINDER='__FINDER__'   # finds the owner's new address (installer.finder), base64 of a zip
 if [ "$USE_SHEET" = "1" ]; then SPEC='sheet'; else SPEC="$SERVER"; fi
 DIR="${ANVIL_WORKER_HOME:-$HOME/Library/Application Support/ANVIL-Worker}"
 APP="$DIR/app"
@@ -46,14 +47,7 @@ cat <<EOF
 EOF
 ask "เริ่มเลยไหม?" || { say 'ยกเลิกแล้ว ไม่ได้ลงอะไร'; exit 0; }
 
-# ---------------------------------------------------------------- 1. the owner's machine, before the ticket goes there
-step 'ตรวจเครื่องหัวหน้า'
-h=$(curl -sS --max-time 30 "$SERVER/api/health") ||
-  fail "ต่อเครื่องหัวหน้าไม่ได้ ($SERVER) เครื่องหัวหน้าปิดอยู่ หรือเปิดทางเข้าใหม่จนที่อยู่เปลี่ยน · โหลดตัวติดตั้งใหม่จากเว็บทีม แล้วรันอีกครั้ง"
-case "$h" in *'"service":"anvil"'*"\"server_id\":\"$SERVER_ID\""*) ;; *) fail "ที่อยู่ $SERVER ไม่ใช่เครื่อง ANVIL ของหัวหน้าคนนี้ ไม่ทำต่อ" ;; esac
-say "เครื่องหัวหน้า: $SERVER"
-
-# ---------------------------------------------------------------- 2. Python 3.10+
+# ---------------------------------------------------------------- 1. Python 3.10+ (first: it also finds a new address)
 step 'Python'
 test_python() {  # prints the interpreter's own path when it is 3.10 or newer
   "$1" -c 'import sys; assert sys.version_info >= (3, 10); print(sys.executable)' 2>/dev/null
@@ -90,6 +84,28 @@ if [ -z "$PY" ]; then
   PY=$(find_python) || fail 'ลง Python แล้วแต่ยังหาไม่เจอ ปิดหน้าต่างนี้แล้วรันตัวติดตั้งอีกครั้ง'
 fi
 say "ใช้ $PY"
+
+# ---------------------------------------------------------------- 2. the owner's machine, before the ticket goes there
+step 'ตรวจเครื่องหัวหน้า'
+h=$(curl -fsS --max-time 30 "$SERVER/api/health" 2>/dev/null)
+if [ -z "$h" ] && [ "$USE_SHEET" = "1" ]; then
+  # the address in this file no longer answers: the owner's machine was opened again and got a new one (phase 7
+  # item 107). The new address the owner's machine signed into the Google Sheet, checked like a Worker checks it
+  say "ที่อยู่ในไฟล์ติดตั้ง ($SERVER) ต่อไม่ได้แล้ว · กำลังหาที่อยู่ใหม่ของเครื่องหัวหน้า …"
+  fz="${TMPDIR:-/tmp}/anvil-find-$$.zip"
+  new=''
+  if "$PY" -c 'import base64, sys; open(sys.argv[1], "wb").write(base64.b64decode(sys.argv[2]))' "$fz" "$FINDER"; then
+    new=$("$PY" "$fz" "$SERVER_ID") || new=''
+  fi
+  rm -f "$fz"
+  if [ -n "$new" ]; then
+    h=$(curl -fsS --max-time 30 "$new/api/health" 2>/dev/null) && SERVER="$new" && say "เจอที่อยู่ใหม่: $SERVER"
+  fi
+fi
+[ -n "$h" ] ||
+  fail "ต่อเครื่องหัวหน้าไม่ได้ ($SERVER) เครื่องหัวหน้าปิดอยู่ หรือยังไม่ได้เปิดทางเข้าจากบ้านอื่น · ให้หัวหน้าเปิดเครื่อง แล้วรันตัวติดตั้งนี้อีกครั้ง"
+case "$h" in *'"service":"anvil"'*"\"server_id\":\"$SERVER_ID\""*) ;; *) fail "ที่อยู่ $SERVER ไม่ใช่เครื่อง ANVIL ของหัวหน้าคนนี้ ไม่ทำต่อ" ;; esac
+say "เครื่องหัวหน้า: $SERVER"
 
 # ---------------------------------------------------------------- 3. the Worker's files, from the owner's machine
 step 'โปรแกรมเครื่องรับงาน'
@@ -200,6 +216,7 @@ EOF
 fi
 
 # ---------------------------------------------------------------- 6. join with the ticket and start
+[ -n "${ANVIL_INSTALL_STOP_BEFORE_START:-}" ] && { say "หยุดก่อนเปิดเครื่องรับงาน (ทดสอบ) · เครื่องหัวหน้า: $SERVER"; exit 0; }   # tests
 step 'เปิดเครื่องรับงาน'
 rm -f "$KEY_FILE"   # this installer's ticket decides which machine is the member's
 say "รหัสจับคู่ของคุณ: $CODE (ต้องตรงกับหน้าเว็บทีม) · หัวหน้าอนุมัติแล้วเครื่องเริ่มรับงานเอง"
