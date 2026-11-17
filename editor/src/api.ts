@@ -256,6 +256,10 @@ export class ChangedOutside extends Error {
   constructor(public now: FolderStamp) { super("ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก"); }
 }
 const q = encodeURIComponent;
+/** which pieces (server anvil/bodies.py Pick, phase 7 item 122): these ids, or every one that can go said out loud.
+ *  There is no "left out = all": the Server refuses a body with neither (owner 17 Nov 2026: "ออกแบบ API ให้ใช้ผิดได้ยาก"). */
+export type Pick = { ids: string[] } | { all: true };
+export const ALL: Pick = { all: true };
 
 export const projectsApi = {
   list: () => call<ProjectsList>("GET", "/api/projects"),
@@ -402,13 +406,14 @@ export const api = {
   noteHistory: (flow: string, id: string) =>
     call<{ versions: NoteVersion[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}/history`),
   /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, no run (phase 7 item 53) */
-  stockToStore: (flow: string, body: { version_id: string; node: string; store: string; ids?: string[]; move: boolean }) =>
+  stockToStore: (flow: string, body: { version_id: string; node: string; store: string; move: boolean } & Pick) =>
     call<{ moved?: number; copied?: number; store: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/to-store`, body),
   /** "↩ คืนกลับ": what a 📥 กล่องเก็บของ keeps goes back to the box that made it, finished again (no run, no pipe) ·
    *  keep: the backup stays in the store too */
-  stockRestore: (flow: string, body: { version_id: string; store: string; ids?: string[]; keep: boolean }) =>
+  stockRestore: (flow: string, body: { version_id: string; store: string; keep: boolean } & Pick) =>
     call<{ restored: number; stayed: number; kept: boolean }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
-  stockDelete: (flow: string, what: { ids?: string[]; node?: string }) =>
+  /** these pieces, or everything sitting at one box */
+  stockDelete: (flow: string, what: { ids: string[] } | { node: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),
   stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),
   resumeRun: (id: string) => call<{ resumed_jobs: number }>("POST", `/api/runs/${id}/resume`),

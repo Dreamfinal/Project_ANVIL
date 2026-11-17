@@ -1,0 +1,18 @@
+#!/bin/sh
+# ANVIL's gate before a commit (phase 7 item 122): the Server code keeps to anvil_lint.py's rules.
+# Turned on once per clone: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)"
+cd "$root/server" || exit 1
+if [ -x .venv/Scripts/python.exe ]; then py=.venv/Scripts/python.exe
+elif [ -x .venv/bin/python ]; then py=.venv/bin/python
+elif command -v python3 >/dev/null 2>&1; then py=python3
+elif command -v python >/dev/null 2>&1; then py=python
+else
+  echo "anvil lint: no Python found, the check did not run" >&2
+  exit 1
+fi
+PYTHONIOENCODING=utf-8 "$py" anvil_lint.py || {
+  echo "" >&2
+  echo "anvil lint: the commit stopped. Fix what is listed above (each line says how); see AGENTS.md." >&2
+  exit 1
+}

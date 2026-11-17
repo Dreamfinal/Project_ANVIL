@@ -39,7 +39,7 @@ import NotesTab, { NoteDialog } from "./NotesTab";
 import type { SideTab } from "./Palette";
 import { same, useUndo } from "./undo";
 import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
-import type { LibAgent } from "./api";
+import type { LibAgent, Pick } from "./api";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
@@ -1152,13 +1152,13 @@ function Editor() {
   };
   /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, with no run (phase 7
    *  phase 7 item 53, owner 11 Nov 2026: "กดดูดไปได้เลยโดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้"). The flow as it is now (the new pipe
-   *  to the store) is saved and made a version first, like ▶ ปล่อยออก. ids: these pieces, else all that can go. */
-  const toStore = async (node: string, store: string, ids: string[] | undefined, move: boolean): Promise<boolean> => {
+   *  to the store) is saved and made a version first, like ▶ ปล่อยออก. pick: these pieces, or ALL that can go. */
+  const toStore = async (node: string, store: string, pick: Pick, move: boolean): Promise<boolean> => {
     const what = move ? "ดูด" : "ก๊อปปี้";
     try {
       await persist();
       const v = await api.publish(name, flow);
-      const r = await api.stockToStore(name, { version_id: v.version_id, node, store, ids, move });
+      const r = await api.stockToStore(name, { version_id: v.version_id, node, store, move, ...pick });
       const n = (move ? r.moved : r.copied) ?? 0;
       const toBox = nodes.find((x) => x.id === store)?.type === "box";
       say(n && toBox ? `${what}ไปรอที่ ${label(store)} แล้ว ${n.toLocaleString()} ชิ้น · กด ▶ ที่ ${label(store)} เมื่อจะให้ทำ${move ? " · หายจากกล่องนี้แล้ว" : " · ของเดิมยังเก็บไว้"}`
@@ -1174,11 +1174,11 @@ function Editor() {
   /** "↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box that made it, finished again at its way out, no run and no pipe
    *  (owner 12 Nov 2026: a backup of 1.1, "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ"). The flow as it is now is saved and made a
    *  version first, like ดูด / ก๊อปปี้. keep: the backup stays in the store too. */
-  const restoreStock = async (store: string, ids: string[] | undefined, keep: boolean): Promise<boolean> => {
+  const restoreStock = async (store: string, pick: Pick, keep: boolean): Promise<boolean> => {
     try {
       await persist();
       const v = await api.publish(name, flow);
-      const r = await api.stockRestore(name, { version_id: v.version_id, store, ids, keep });
+      const r = await api.stockRestore(name, { version_id: v.version_id, store, keep, ...pick });
       say(r.restored ? `คืนกลับแล้ว ${r.restored.toLocaleString()} ชิ้น · ขึ้นเป็นงานที่เสร็จแล้วของกล่องเดิม รอกล่องถัดไปหยิบ${keep ? " · ของสำรองยังเก็บไว้" : " · หายจากกล่องเก็บของแล้ว"}${r.stayed ? ` · ${r.stayed} ชิ้นคืนไม่ได้ (กล่องหรือขาออกเดิมไม่มีในผังแล้ว)` : ""}`
         : r.stayed ? `คืนกลับไม่ได้ ${r.stayed} ชิ้น: กล่องหรือขาออกที่มันมาไม่มีในผังแล้ว` : "ไม่มีชิ้นที่คืนกลับได้");
       setStockSeq((x) => x + 1);
@@ -2108,8 +2108,8 @@ function Editor() {
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
           onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
-          onToStore={(TEAM ? teamCanRun : true) ? (store, ids, move) => toStore(stockOpen, store, ids, move) : undefined}
-          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (ids, keep) => restoreStock(stockOpen, ids, keep) : undefined}
+          onToStore={(TEAM ? teamCanRun : true) ? (store, pick, move) => toStore(stockOpen, store, pick, move) : undefined}
+          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick, keep) => restoreStock(stockOpen, pick, keep) : undefined}
           onChanged={() => { setStockSeq((x) => x + 1); setStatsSeq((x) => x + 1); /* deleting pieces takes their numbers away (10E) */ }} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}

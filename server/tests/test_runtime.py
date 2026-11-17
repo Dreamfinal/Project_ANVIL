@@ -2941,10 +2941,10 @@ else:
         at_a = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
         self.assertEqual(len(at_a), 3)
         with self.assertRaises(ApiError) as e:
-            put(store="far", move=False)
+            put(all=True, store="far", move=False)
         self.assertEqual(e.exception.code, "STORE_NOT_CONNECTED")
         with self.assertRaises(ApiError) as e:
-            put(store="B", move=False)
+            put(all=True, store="B", move=False)
         self.assertEqual(e.exception.code, "NOT_A_STORE")
 
         # copy one: it is in the store, still at A
@@ -2966,18 +2966,18 @@ else:
         # a closed valve on the way: nothing goes
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": False})
         with self.assertRaises(ApiError) as e:
-            put(store="st", move=True)
+            put(all=True, store="st", move=True)
         self.assertEqual(e.exception.code, "VALVE_CLOSED")
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": True})
 
         # pull all: gone from A, B gets nothing; the store has the copy + 3
-        self.assertEqual(put(store="st", move=True)["moved"], 3)
+        self.assertEqual(put(all=True, store="st", move=True)["moved"], 3)
         s = stock()
         self.assertEqual((s.get("A", {}).get("here", 0), s.get("B", {}).get("ready", 0), s["st"]["here"]), (0, 0, 4))
         with self.assertRaises(ApiError) as e:
             self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "B"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING", "pulled: B no longer gets them")
-        self.assertEqual(put(store="st", move=True)["moved"], 0, "nothing left to pull")
+        self.assertEqual(put(all=True, store="st", move=True)["moved"], 0, "nothing left to pull")
 
         # one day: the store is wired into B instead of A → B, and lets its pieces out into B
         f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"])],
@@ -3005,15 +3005,15 @@ else:
         here = lambda g: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(g, {}).get("here", 0)  # noqa: E731
         self.assertEqual((here("st"), here("bk")), (3, 0))
         with self.assertRaises(ApiError) as e:
-            put(move=False)
+            put(all=True, move=False)
         self.assertEqual(e.exception.code, "STORE_CLOSED", "its way out starts closed")
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
         kept = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
         self.assertEqual(put(ids=[kept[0]["id"]], move=False)["copied"], 1)
         self.assertEqual((here("st"), here("bk")), (3, 1), "a copy: still in the first store")
-        self.assertEqual(put(move=False)["copied"], 3)
+        self.assertEqual(put(all=True, move=False)["copied"], 3)
         self.assertEqual((here("st"), here("bk")), (3, 4))
-        self.assertEqual(put(move=True)["moved"], 3)
+        self.assertEqual(put(all=True, move=True)["moved"], 3)
         self.assertEqual((here("st"), here("bk")), (0, 7), "pulled: all in the backup")
         self.assertEqual(sorted(p["data"]["n"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"]),
                          sorted([kept[0]["data"]["n"], 1, 2, 3, 1, 2, 3]))
@@ -3034,11 +3034,11 @@ else:
         at = lambda n, k: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
         self.assertEqual((at("st", "here"), at("C", "ready"), at("D", "ready")), (3, 0, 0), "kept: waits for nobody")
         with self.assertRaises(ApiError) as e:
-            put(move=False)
+            put(all=True, move=False)
         self.assertEqual(e.exception.code, "STORE_CLOSED")
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
         with self.assertRaises(ApiError) as e:
-            put(move=False)
+            put(all=True, move=False)
         self.assertEqual(e.exception.code, "VALVE_CLOSED", "the valve on the way to C is shut")
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": True})
         kept = self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]
@@ -3047,7 +3047,7 @@ else:
         w = self.admin.json("GET", f"/api/flows/{name}/stock/C?waiting=1")["pieces"]
         self.assertEqual([(p["from"], p["data"]["n"]) for p in w], [("st", kept[0]["data"]["n"])])
         self.assertEqual(len(self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]), 3, "not listed as kept twice")
-        self.assertEqual(put(move=True)["moved"], 3)
+        self.assertEqual(put(all=True, move=True)["moved"], 3)
         self.assertEqual((at("st", "here"), at("C", "ready"), at("D", "ready")), (0, 4, 0), "pulled: gone from the store")
         # "▶" on D takes none of them; "▶" on C takes them all
         with self.assertRaises(ApiError) as e:
@@ -3062,7 +3062,7 @@ else:
                                                         "range": {"from": "A", "to": "A"}})["run_id"])
         self.assertEqual((at("A", "here"), at("st", "here"), at("C", "ready"), at("D", "ready")), (0, 1, 0, 0))
         with self.assertRaises(ApiError) as e:
-            put(node="A", to="C", move=False)
+            put(all=True, node="A", to="C", move=False)
         self.assertEqual(e.exception.code, "NOT_A_STORE", "a box's own pieces already wait for the box after it")
 
     def test_p15e_restore_a_backup_to_the_box_that_made_it(self):
@@ -3090,14 +3090,52 @@ else:
         at_a = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
         self.assertEqual([(p["kind"], p["data"]["n"]) for p in at_a], [("on", kept[0]["data"]["n"])])
         self.assertNotEqual(at_a[0]["trace"], kept[0]["trace"], "a story of its own while the backup stays")
-        self.assertEqual(back(keep=False)["restored"], 3)
+        self.assertEqual(back(all=True, keep=False)["restored"], 3)
         self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (4, 4, 0), "all back, gone from the store")
         r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
         self.assertEqual(r["taken"], 4)
         self.wait(r["run_id"])
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "store": "A"})
+            self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "store": "A", "keep": True, "all": True})
         self.assertEqual(e.exception.code, "NOT_A_STORE")
+
+    def test_p122_a_wrong_or_missing_value_is_refused_not_guessed(self):
+        """Phase 7 item 122 (owner 17 Nov 2026: "ออกแบบ API ให้ใช้ผิดได้ยาก"): the 📦 stock routes take a model
+        (anvil/bodies.py). A list left out is no longer "all", the text "false" is no longer a move, an unknown key
+        (a typo) is refused: each with a Thai line, and nothing moves. The team routes take the same models."""
+        t, name = "p15i", "ใช้ผิดยาก-p15i"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"])],
+                 [edge("A", "out", "B", "in"), edge("A", "out", "st", "in")])
+        self.workers(1, [t])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+                                   range={"from": "A", "to": "A"}))
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        at = lambda n: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get("here", 0)  # noqa: E731
+        before = (at("A"), at("st"))
+        self.assertEqual(before, (2, 2), "A keeps its pieces for B, the store got a copy (item 115)")
+        put = lambda b: self.admin.json("POST", f"/api/flows/{name}/stock/to-store", {"version_id": vid, "node": "A", "store": "st", **b})  # noqa: E731
+
+        def refused(call, says):
+            with self.assertRaises(ApiError) as e:
+                call()
+            self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"))
+            self.assertIn(says, e.exception.body["detail"])
+            self.assertTrue(e.exception.body["detail"].startswith("ค่าที่ส่งมาไม่ถูก"))
+
+        refused(lambda: put({"move": True}), "ทั้งหมด (all: true)")  # no ids, no all: not "every piece"
+        refused(lambda: put({"move": "false", "all": True}), "move: ต้องเป็น true หรือ false")
+        refused(lambda: put({"all": True}), "move: ต้องระบุ")
+        refused(lambda: put({"move": True, "all": True, "ids": ["x"]}), "อย่างใดอย่างหนึ่ง")
+        refused(lambda: put({"move": True, "all": False}), "all: ต้องเป็น true")
+        refused(lambda: put({"move": True, "all": True, "idz": ["x"]}), "idz: ไม่รู้จักช่องนี้")
+        refused(lambda: put({"move": True, "ids": []}), "ids: ต้องมีอย่างน้อยหนึ่งรายการ")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "store": "st", "all": True}),
+                "keep: ต้องระบุ")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/delete", {}), "(node)")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": ["x"], "node": "A"}), "(node)")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/order", {"ids": "x"}), "ids: ต้องเป็นรายการ")
+        self.assertEqual((at("A"), at("st")), before, "nothing moved, nothing thrown away")
+        self.assertEqual(put({"move": False, "all": True})["copied"], 2, "said out loud: every piece")
 
     def test_p15g_waiting_pieces_no_more_at_once_than_asked(self):
         """Owner 13 Nov 2026 (phase 7 item 75): "ฉันตั้งค่าการรัน ว่า 1 session รัน 5 รอบ แต่พอกดรัน มันกลายเป็นรัน 5 session
@@ -3166,7 +3204,7 @@ else:
         self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A"})
         self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (0, 0, 3))
         self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/restore",
-                                         {"version_id": vid, "store": "st", "keep": True})["restored"], 3)
+                                         {"version_id": vid, "store": "st", "keep": True, "all": True})["restored"], 3)
         self.assertEqual((at("A", "here"), at("B", "ready"), at("st", "here")), (3, 3, 3), "waiting for B only")
         r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
         self.assertEqual(r["taken"], 3)
@@ -3183,7 +3221,7 @@ else:
         only = flow(f["nodes"], [edge("A", "out", "st", "in")])
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", only)["version_id"]
         self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/restore",
-                                         {"version_id": vid, "store": "st", "keep": True})["restored"], 3)
+                                         {"version_id": vid, "store": "st", "keep": True, "all": True})["restored"], 3)
         self.assertEqual(at("A", "here"), 3, "seen at A")
 
     def test_p15h_an_and_pair_story_goes_in_whole(self):
@@ -3449,7 +3487,7 @@ else:
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": True})
         self.assertEqual(at("A", "here"), 5, "the valve open: on their way to the store again")
         self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/to-store",
-                                         {"version_id": vid, "node": "A", "store": "st", "move": True})["moved"], 5)
+                                         {"version_id": vid, "node": "A", "store": "st", "move": True, "all": True})["moved"], 5)
         self.assertEqual((at("A", "here"), at("st", "here")), (0, 5))
 
     def test_p15b_a_store_lets_nothing_out_through_a_closed_valve(self):

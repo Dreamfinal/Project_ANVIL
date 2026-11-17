@@ -21,10 +21,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import queue as q
+from .bodies import StockDelete, StockOrder, StockRestore, StockToStore, thai_errors
 from .compile import compile_flow
 from .projects import ProjectError
 
@@ -221,6 +223,20 @@ async def _project_error(_req: Request, e: ProjectError):
     return JSONResponse(status_code=e.status, content={"detail": e.message, "code": e.code, "info": e.detail})
 
 
+@app.exception_handler(RequestValidationError)
+async def _bad_request(_req: Request, e: RequestValidationError):
+    """A body or a value a route's model (anvil/bodies.py) refused: one Thai line the screen shows as it is."""
+    return JSONResponse(status_code=422, content={"detail": thai_errors(list(e.errors())), "code": "BAD_REQUEST"})
+
+
+def open_route(why: str):
+    """Marks a route anyone may call (no Depends(require_...)), with the reason; anvil_lint.py L2 asks for one."""
+    def mark(fn):
+        fn.open_route = why
+        return fn
+    return mark
+
+
 # ---------------------------------------------------------------- auth
 
 def is_local(request: Request) -> bool:
@@ -352,6 +368,7 @@ def _project_files() -> dict[str, Path]:
 
 
 @app.get("/api/health")
+@open_route("a Worker or the team web asks first, before it has a key: says only that this is ANVIL")
 def health() -> dict[str, Any]:
     # no key needed: a Worker asks this first, to be sure it talks to this ANVIL Server before sending its key
     # "db": the database answers too (11 Nov 2026 it was down while this still said ok)
@@ -1541,66 +1558,71 @@ def team_stock_pieces(name: str, node: str, waiting: int = 0, member: dict[str, 
     return waiting_for(get_db(), name, node) if waiting else pieces(get_db(), name, node)
 
 
+# The owner's route and the team's route of one action share one function (_stock_*): the team route only adds
+# who may call it and check_open. Bodies are models from anvil/bodies.py (phase 7 item 122): the example to copy.
+
 @app.post("/api/team/flows/{name}/stock/order")
-def team_stock_order(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_stock_order(name: str, body: StockOrder, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """"⏳ รอทำ" ↑↓ from the team web (phase 7 item 104): a member who may edit and run sets the order too."""
-    from .stock import reorder
     from .teamshare import check_open
     check_open(get_db(), name)
-    return reorder(get_db(), name, body.get("ids") if isinstance(body.get("ids"), list) else [])
+    return _stock_order(name, body)
 
 
 @app.post("/api/team/flows/{name}/stock/delete")
-def team_stock_delete(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_stock_delete(name: str, body: StockDelete, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """A member who may edit and run throws away pieces too (owner: the team deletes work that is not good
     enough and tries again)."""
-    from .stock import delete
     from .teamshare import check_open
     check_open(get_db(), name)
-    return delete(get_db(), name, ids=body.get("ids") if isinstance(body.get("ids"), list) else None,
-                  node=str(body.get("node") or "") or None)
+    return _stock_delete(name, body)
 
 
 @app.post("/api/team/flows/{name}/stock/to-store")
-def team_stock_to_store(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_stock_to_store(name: str, body: StockToStore, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """"ดูด" / "ก๊อปปี้" into a 📥 กล่องเก็บของ (phase 7 item 53), from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _to_store(name, body)
-
-
-def _to_store(name: str, body: dict[str, Any]) -> dict[str, Any]:
-    from .stock import to_store
-    vid = str(body.get("version_id") or "")
-    try:
-        v = q._version(get_db(), vid)
-    except q.QueueError:
-        raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
-    if v["name"] != name:
-        raise HTTPException(422, "ผังเวอร์ชันนี้เป็นของโรงงานอื่น")
-    return to_store(get_db(), vid, str(body.get("node") or ""), str(body.get("store") or ""),
-                    body.get("ids") if isinstance(body.get("ids"), list) else None, bool(body.get("move")))
+    return _stock_to_store(name, body)
 
 
 @app.post("/api/team/flows/{name}/stock/restore")
-def team_stock_restore(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_stock_restore(name: str, body: StockRestore, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box it came from, from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _restore(name, body)
+    return _stock_restore(name, body)
 
 
-def _restore(name: str, body: dict[str, Any]) -> dict[str, Any]:
-    from .stock import restore
-    vid = str(body.get("version_id") or "")
+def _stock_order(name: str, body: StockOrder) -> dict[str, Any]:
+    from .stock import reorder
+    return reorder(get_db(), name, list(body.ids))
+
+
+def _stock_delete(name: str, body: StockDelete) -> dict[str, Any]:
+    from .stock import delete
+    return delete(get_db(), name, ids=list(body.ids) if body.ids else None, node=body.node)
+
+
+def _version_of(name: str, vid: str) -> str:
+    """A version of this factory (not another one's, which the same pieces' ids would not match)."""
     try:
         v = q._version(get_db(), vid)
     except q.QueueError:
         raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
     if v["name"] != name:
         raise HTTPException(422, "ผังเวอร์ชันนี้เป็นของโรงงานอื่น")
-    return restore(get_db(), vid, str(body.get("store") or ""),
-                   body.get("ids") if isinstance(body.get("ids"), list) else None, bool(body.get("keep", True)))
+    return vid
+
+
+def _stock_to_store(name: str, body: StockToStore) -> dict[str, Any]:
+    from .stock import to_store
+    return to_store(get_db(), _version_of(name, body.version_id), body.node, body.store, body.chosen(), body.move)
+
+
+def _stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
+    from .stock import restore
+    return restore(get_db(), _version_of(name, body.version_id), body.store, body.chosen(), body.keep)
 
 
 @app.get("/api/team/factories")
@@ -2552,32 +2574,29 @@ def get_stock_pieces(name: str, node: str, waiting: int = 0) -> dict[str, Any]:
 
 
 @app.post("/api/flows/{name}/stock/order", dependencies=[Depends(require_admin)])
-def order_stock(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def order_stock(name: str, body: StockOrder) -> dict[str, Any]:
     """"⏳ รอทำ" ↑↓ (phase 7 item 104): {ids: [...]} top first = the order these waiting pieces are worked on."""
-    from .stock import reorder
-    return reorder(get_db(), name, body.get("ids") if isinstance(body.get("ids"), list) else [])
+    return _stock_order(name, body)
 
 
 @app.post("/api/flows/{name}/stock/delete", dependencies=[Depends(require_admin)])
-def delete_stock(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def delete_stock(name: str, body: StockDelete) -> dict[str, Any]:
     """Throw away pieces sitting at a box: {ids: [...]} or {node: box id} for all of that box."""
-    from .stock import delete
-    return delete(get_db(), name, ids=body.get("ids") if isinstance(body.get("ids"), list) else None,
-                  node=str(body.get("node") or "") or None)
+    return _stock_delete(name, body)
 
 
 @app.post("/api/flows/{name}/stock/to-store", dependencies=[Depends(require_admin)])
-def stock_to_store(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    """"ดูด" (move: true) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, without a run:
-    {version_id, node, store, ids?: [...], move}."""
-    return _to_store(name, body)
+def stock_to_store(name: str, body: StockToStore) -> dict[str, Any]:
+    """"ดูด" (move: true) / "ก๊อปปี้" (move: false) finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to,
+    without a run: {version_id, node, store, move, ids: [...] or all: true}."""
+    return _stock_to_store(name, body)
 
 
 @app.post("/api/flows/{name}/stock/restore", dependencies=[Depends(require_admin)])
-def stock_restore(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
     """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box that made it, finished again at its way out, without a run or
-    a pipe: {version_id, store, ids?: [...], keep (true: the backup stays in the store too)}."""
-    return _restore(name, body)
+    a pipe: {version_id, store, keep (true: the backup stays in the store too), ids: [...] or all: true}."""
+    return _stock_restore(name, body)
 
 
 # ---------------------------------------------------------------- 📝 Note (phase 7 item 17)
@@ -2700,6 +2719,7 @@ def manage_worker(wid: str, action: str, body: dict[str, Any] = Body(default={})
 
 
 @app.post("/api/members/request")
+@open_route("anyone with the address may ask to join; only the owner lets them in")
 def member_request(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """"ขอสิทธิ์รัน" from the team web (anyone with the address may ask; only the owner lets them in)."""
     from .members import request
@@ -2707,6 +2727,7 @@ def member_request(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 @app.get("/api/members/me")
+@open_route("checks the X-Member-Key itself (members.me): a request still waiting has no approved key yet")
 def member_me(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
     """The member's own state, asked by their web page every few seconds (also counts as online)."""
     from .members import me
@@ -2714,6 +2735,7 @@ def member_me(x_member_key: str | None = Header(default=None)) -> dict[str, Any]
 
 
 @app.post("/api/members/installer")
+@open_route("checks the X-Member-Key itself (members.new_ticket)")
 def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
     """"⬇ โหลดตัวติดตั้ง" on the team web (phase 7 item 4): a .cmd for the member's machine with a fresh one-time
     ticket (the one before stops working). server = the address the web reached this Server at; the installer
@@ -2734,6 +2756,7 @@ def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str 
 
 
 @app.get("/api/members/worker-kit")
+@open_route("checks the X-Member-Ticket itself (members.worker_ticket)")
 def member_worker_kit(x_member_ticket: str | None = Header(default=None)) -> Response:
     """The Worker's files for the member installer (only with a ticket that still works; it is not used up here)."""
     from .installer import worker_kit
@@ -3397,6 +3420,7 @@ def get_blob(digest: str):
 # ---------------------------------------------------------------- workers
 
 @app.post("/api/workers/register")
+@open_route("checks the X-Join-Token or X-Member-Ticket itself: a machine has no key before it registers")
 def register_worker(request: Request, body: dict[str, Any] = Body(...),
                     x_join_token: str | None = Header(default=None),
                     x_member_ticket: str | None = Header(default=None)) -> dict[str, Any]:

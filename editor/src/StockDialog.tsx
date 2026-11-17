@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, runnable, type StockBox, type StockPiece } from "./api";
+import { ALL, api, runnable, type Pick, type StockBox, type StockPiece } from "./api";
 import { addedPart } from "./DonePeek";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 
@@ -18,9 +18,9 @@ type Props = {
    *  from a store, the boxes its pipe leads to as well (box: what goes there waits for "▶" on that box) */
   stores?: { id: string; label: string; shut: string | null; box?: boolean }[];
   /** move = "ดูด" (gone from this box), else "ก๊อปปี้" (stays here too); ids: these pieces, else all · undefined: not allowed */
-  onToStore?: (store: string, ids: string[] | undefined, move: boolean) => Promise<boolean>;
+  onToStore?: (store: string, pick: Pick, move: boolean) => Promise<boolean>;
   /** "↩ คืนกลับ" (a store only): back to the box each piece came from, finished again · keep: the backup stays here too */
-  onRestore?: (ids: string[] | undefined, keep: boolean) => Promise<boolean>;
+  onRestore?: (pick: Pick, keep: boolean) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
   /** "ดูแฟ้มใน 6.4" from the run window (phase 7 item 116): the piece to show first, marked */
   focus?: string;
@@ -66,7 +66,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   }, [flow, box, waiting]);
   useEffect(() => { load(); }, [load]);
 
-  const remove = async (what: { ids?: string[]; node?: string }, ask: string) => {
+  const remove = async (what: { ids: string[] } | { node: string }, ask: string) => {
     if (!window.confirm(ask)) return;
     setBusy(true);
     try {
@@ -107,9 +107,9 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const putTitle = (move: boolean) => !dest ? "" : dest.shut ? shutWhy
     : dest.box ? `${move ? "ย้าย" : "ทำสำเนา"}ไปรอที่ขาเข้าของ ${dest.label} ยังไม่รัน · กด ▶ ที่ ${dest.label} เมื่อจะให้ทำ${move ? " · หายจากกล่องนี้" : " · ของเดิมยังเก็บไว้ที่นี่"}`
     : move ? `ย้ายเข้า ${dest.label} ไม่ต้องรัน · หายจากกล่องนี้${store ? "" : " กล่องถัดไปจะไม่ได้ชิ้นนี้"}` : `ทำสำเนาเข้า ${dest.label} ไม่ต้องรัน · ของเดิมยังอยู่ที่กล่องนี้`;
-  const put = async (ids: string[] | undefined, move: boolean, n: number) => {
+  const put = async (pick: Pick, move: boolean, n: number) => {
     if (!onToStore || !dest) return;
-    if (move && !ids && !window.confirm(dest.box
+    if (move && "all" in pick && !window.confirm(dest.box
       ? `ดูดของที่เก็บไว้ ${n.toLocaleString()} ชิ้นจาก ${label} ไปรอที่ ${dest.label}?
 ของจะหายจากกล่องนี้ ไปรอให้ ${dest.label} ทำ (กด ▶ ที่ ${dest.label} เอง) · อยากเก็บสำรองไว้ที่นี่ด้วย ใช้ ก๊อปปี้`
       : store
@@ -117,7 +117,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
       : `ดูดของที่เสร็จแล้ว ${n.toLocaleString()} ชิ้นจาก ${label} เข้า ${dest.label}?\nของจะหายจากกล่องนี้ กล่องถัดไปจะไม่ได้ของพวกนี้ (ปล่อยออกจากกล่องเก็บของได้ภายหลัง)`)) return;
     setBusy(true);
     try {
-      if (await onToStore(dest.id, ids, move)) await load();
+      if (await onToStore(dest.id, pick, move)) await load();
     } finally { setBusy(false); }
   };
   // what can go: a box's finished pieces, or what a store keeps (into the next store, owner 12 Nov 2026)
@@ -128,13 +128,13 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const homes = [...new Set((pieces ?? []).filter((p) => p.kind === "kept" && p.home).map((p) => p.home!.label))];
   const canBack = store && !!onRestore && !busy;
   const backTitle = (to: string) => `กลับไปเป็นงานที่เสร็จแล้วของ ${to} ที่ขาออกเดิม รอกล่องถัดไปหยิบ · ไม่ต้องรัน ไม่ต้องต่อท่อ ไม่ใช้ AI${keepBackup ? " · ของสำรองยังเก็บไว้ที่นี่" : " · หายจากกล่องนี้"}`;
-  const restore = async (ids: string[] | undefined, n: number) => {
+  const restore = async (pick: Pick, n: number) => {
     if (!onRestore) return;
-    if (!ids && !window.confirm(`คืนของ ${n.toLocaleString()} ชิ้นกลับไปเป็นงานเสร็จของ ${homes.join(", ")}?
+    if ("all" in pick && !window.confirm(`คืนของ ${n.toLocaleString()} ชิ้นกลับไปเป็นงานเสร็จของ ${homes.join(", ")}?
 ${keepBackup ? "ของสำรองยังเก็บไว้ที่นี่ด้วย" : "ของจะหายจากกล่องนี้ (ไม่มีสำรองเหลือ)"}`)) return;
     setBusy(true);
     try {
-      if (await onRestore(ids, keepBackup)) await load();
+      if (await onRestore(pick, keepBackup)) await load();
     } finally { setBusy(false); }
   };
 
@@ -174,9 +174,9 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
                 </select>
               : <b>{dest.box ? "" : "📥 "}{dest.label}{dest.box ? " (ไปรอให้ทำ)" : ""}</b>}
             <span className="grow" />
-            <button disabled={!canPut || finished === 0} title={putTitle(true)} onClick={() => put(undefined, true, stock?.here ?? finished)}>
+            <button disabled={!canPut || finished === 0} title={putTitle(true)} onClick={() => put(ALL, true, stock?.here ?? finished)}>
               📥 ดูดทั้งหมด</button>
-            <button disabled={!canPut || finished === 0} title={putTitle(false)} onClick={() => put(undefined, false, stock?.here ?? finished)}>
+            <button disabled={!canPut || finished === 0} title={putTitle(false)} onClick={() => put(ALL, false, stock?.here ?? finished)}>
               📋 ก๊อปปี้ทั้งหมด</button>
             <div className="small muted stock-put-note">{dest.shut
               ? ownExit ? <>⚠ <b>{dest.shut}</b> ปิดอยู่ ของจึงส่งเข้าไม่ได้ · กดเปิดช่องออกที่กล่องนี้ก่อน แล้วค่อยกด</>
@@ -193,7 +193,7 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
             <span className="grow" />
             <label className="small"><input type="checkbox" checked={keepBackup} onChange={(e) => setKeepBackup(e.target.checked)} /> เก็บสำรองไว้ที่นี่ด้วย</label>
             <button disabled={!canBack} title={backTitle(homes.join(", "))}
-              onClick={() => restore(undefined, pieces?.filter((p) => p.kind === "kept" && p.home).length ?? 0)}>↩ คืนกลับทั้งหมด</button>
+              onClick={() => restore(ALL, pieces?.filter((p) => p.kind === "kept" && p.home).length ?? 0)}>↩ คืนกลับทั้งหมด</button>
             <div className="small muted stock-put-note"><b>คืนกลับ</b> = กลับไปเป็นงานที่เสร็จแล้วของกล่องที่ทำมัน (ขึ้นเป็น 📦 คา ที่ขาออกเดิม) รอกล่องถัดไปหยิบไปเหมือนก่อนแบ็กอัป · ไม่ต้องต่อท่อกลับ ไม่รัน ไม่ใช้ AI</div>
           </div>
         )}
@@ -238,11 +238,11 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
                   : <span className="muted small" title="เข้ามาด้วยปุ่มดูด ไม่ได้มาจากการรัน">· ดูดมา</span>)}
                 <span className="grow" />
                 {movable(p) && onToStore && dest && <>
-                  <button className="link small" disabled={!canPut} title={putTitle(true)} onClick={() => put([p.id], true, 1)}>📥 ดูด</button>
-                  <button className="link small" disabled={!canPut} title={putTitle(false)} onClick={() => put([p.id], false, 1)}>📋 ก๊อปปี้</button>
+                  <button className="link small" disabled={!canPut} title={putTitle(true)} onClick={() => put({ ids: [p.id] }, true, 1)}>📥 ดูด</button>
+                  <button className="link small" disabled={!canPut} title={putTitle(false)} onClick={() => put({ ids: [p.id] }, false, 1)}>📋 ก๊อปปี้</button>
                 </>}
                 {p.kind === "kept" && p.home && onRestore && <button className="link small" disabled={!canBack} title={backTitle(p.home.label)}
-                  onClick={() => restore([p.id], 1)}>↩ คืน {p.home.label}</button>}
+                  onClick={() => restore({ ids: [p.id] }, 1)}>↩ คืน {p.home.label}</button>}
                 {canDelete && <button className="link small danger-link" disabled={busy}
                   onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้ (เรื่อง ${p.trace.slice(-6)}) ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
               </div>

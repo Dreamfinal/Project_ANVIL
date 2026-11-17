@@ -26,6 +26,28 @@ from . import queue as q
 from . import store
 
 MAX_LIST = 300  # pieces of one box listed at a time (newest first)
+MAX_PICK = 5000  # pieces one press may pick
+
+
+class _Every:
+    """ALL: every piece that can go, said out loud ({"all": true} on the screen). A list left out (None) is never
+    taken as "all" (owner 17 Nov 2026: "ออกแบบ API ให้ใช้ผิดได้ยาก"): that is how a missing list emptied a whole box."""
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "ALL"
+
+
+ALL = _Every()
+
+
+def _picked(ids: list[str] | _Every) -> list[str] | None:
+    """These ids (None = ALL). Anything else is a mistake in the caller, not a request for everything."""
+    if ids is ALL:
+        return None
+    if not isinstance(ids, list) or not ids:
+        raise TypeError("ids: a list of piece ids, or stock.ALL")
+    return [str(i) for i in ids][:MAX_PICK]
 
 # a piece that stopped somewhere: at a flow's end / the end of a run's range, or headed outside a run's boxes;
 # not thrown away, not sent to another factory
@@ -468,10 +490,12 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- delete
 
-def delete(db: Database, name: str, ids: list[str] | None = None, node: str | None = None) -> dict[str, Any]:
-    """Throw away pieces sitting at boxes: these ids, or everything sitting at one box. The packet stays in the
-    database marked deleted (the run's history keeps its shape); the job that made it no longer counts in the
-    box's numbers (time · tokens · score). A held job is cancelled."""
+def delete(db: Database, name: str, *, ids: list[str] | None = None, node: str | None = None) -> dict[str, Any]:
+    """Throw away pieces sitting at boxes: these ids, or everything sitting at one box (exactly one of the two). The
+    packet stays in the database marked deleted (the run's history keeps its shape); the job that made it no longer
+    counts in the box's numbers (time · tokens · score). A held job is cancelled."""
+    if (ids is None) == (node is None):
+        raise TypeError("delete: ids or node, exactly one")
     f = _factory(db, name)
     v = _latest(f) if f is not None else None
     if f is None or v is None:
@@ -484,7 +508,7 @@ def delete(db: Database, name: str, ids: list[str] | None = None, node: str | No
                                    {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "origin": 1}))
         held_q: dict[str, Any] = {"box": node, "status": "HELD"}
     else:
-        want = [str(i) for i in (ids or [])][:5000]
+        want = _picked(ids)
         cand = list(f.packets.find({**PARKED, "_id": {"$in": want}}, {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "origin": 1}))
         held_q = {"_id": {"$in": want}, "status": "HELD"}
     pkts = [p for p in cand if _visible(p, routes)]
@@ -803,13 +827,14 @@ def store_paths(compiled: dict[str, Any], node: str) -> dict[str, list[tuple[str
     return {d: [(port, vs) for port, vs, _ in ps] for d, ps in pipe_paths(compiled, node).items() if d in stores}
 
 
-def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str] | None, move: bool) -> dict[str, Any]:
+def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str] | _Every, move: bool) -> dict[str, Any]:
     """"ดูด" / "ก๊อปปี้" (phase 7 item 53, owner 11 Nov 2026: "งานที่มันทำเสร็จแล้ว แล้วคาอยู่ บางทีฉันอยากทำสำเนา มันไว้ก่อน
     … กดดูดไปได้เลยโดยไม่ต้องรัน" · "คือมีดูด กับก๊อปปี้"): finished pieces sitting at a node go into a 📥 กล่องเก็บของ
     its pipe leads to, with no run and no AI; the node may be a store itself (what it keeps goes into the next one).
     move = they leave the node (gone from here, as if the store took
     them); copy = they stay here too. The pipe must be open: a closed valve on the way means nothing goes (owner:
-    "ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย"). ids = these pieces; None = every finished piece of the node that can go."""
+    "ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย"). ids = these pieces; ALL = every finished piece of the node that can go."""
+    ids = _picked(ids)
     from .gates import valve_open
     f = q.on_version(db, version_id)
     v = q._version(f, version_id)
@@ -894,13 +919,14 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
 
 # --------------------------------------------------------------------------- back to the box it came from, without a run
 
-def restore(db: Database, version_id: str, store_id: str, ids: list[str] | None, keep: bool) -> dict[str, Any]:
+def restore(db: Database, version_id: str, store_id: str, ids: list[str] | _Every, keep: bool) -> dict[str, Any]:
     """"↩ คืนกลับ" (owner 12 Nov 2026: a backup of 1.1's finished work in a 📥 กล่องเก็บของ, "ฉันอยากก๊อบงานจากกล่องเก็บของเอา
     ไปใส่ 1.1" · "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ" → no pipe needed): what a store keeps goes back to the box that made it,
     finished again at the way out it left by, waiting for the box after it as before the backup. No run, no AI, no pipe:
     each piece remembers where it came from. keep = the backup stays in the store too (the piece back at the box is a
-    story of its own, like a copy); else it leaves the store. ids = these pieces; None = every one that can go back.
+    story of its own, like a copy); else it leaves the store. ids = these pieces; ALL = every one that can go back.
     A piece whose box or way out is no longer in the flow stays where it is (counted in "stayed")."""
+    ids = _picked(ids)
     f = q.on_version(db, version_id)
     v = q._version(f, version_id)
     compiled = v["compiled"]
@@ -909,7 +935,7 @@ def restore(db: Database, version_id: str, store_id: str, ids: list[str] | None,
         raise q.QueueError(422, "NOT_A_STORE", "คืนกลับได้เฉพาะของในกล่องเก็บของ")
     find: dict[str, Any] = {**PARKED, "sink": True, "sink_port": f"{store_id}:out"}
     if ids is not None:
-        find["_id"] = {"$in": [str(i) for i in ids][:5000]}
+        find["_id"] = {"$in": ids}
     routes = compiled["routes"]
     pkts, stayed = [], 0
     for p in f.packets.find(find).sort("created_at", 1):
