@@ -3,7 +3,7 @@
  *  ("ถ้ามีข้อจำกัดก็ต้องเขียนบอกด้วยนะ" · "ถ้านายแนบภาพ และวิธีใช้ไปด้วยในแอพของเรา จะดีมากๆ"). Server: anvil/memory.py */
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { api, type MemoryBucket, type MemoryEntry } from "./api";
+import { ALL, api, type MemoryBucket, type MemoryEntry, type Pick } from "./api";
 import { TEAM } from "./team/mode";
 import type { GateConfig, MemoryKey } from "./types";
 
@@ -141,7 +141,7 @@ export function BucketView({ bucket, onClose }: { bucket: string; onClose: () =>
   }, [bucket, q, rows]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { const t = window.setTimeout(() => load(), 250); return () => window.clearTimeout(t); }, [bucket, q]);
-  const del = async (what: { ids?: string[]; all?: boolean }, ask: string) => {
+  const del = async (what: Pick, ask: string) => {
     if (!window.confirm(ask)) return;
     try { await api.bucketDelete(bucket, what); await load(); } catch (e) { setErr((e as Error).message); }
   };
@@ -153,7 +153,7 @@ export function BucketView({ bucket, onClose }: { bucket: string; onClose: () =>
       <div className="mem-bucket-row" style={{ margin: "10px 0" }}>
         <input value={q} placeholder="ค้นหา (คำในลิงก์ หัวข้อ หรือชื่อโรงงาน)" onChange={(e) => setQ(e.target.value)} />
         <button className="danger" disabled={!pick.size} onClick={() => del({ ids: [...pick] }, `เอา ${pick.size} รายการที่เลือกออกจากถัง?`)}>เอาที่เลือกออก ({pick.size})</button>
-        <button className="link danger" disabled={!total} onClick={() => del({ all: true }, `ล้างถัง "${bucket}" ทั้งหมด ${total.toLocaleString()} รายการ?\nเกตทุกตัวที่ใช้ถังนี้จะลืมทุกอย่าง ย้อนกลับไม่ได้`)}>ล้างถัง</button>
+        <button className="link danger" disabled={!total} onClick={() => del(ALL, `ล้างถัง "${bucket}" ทั้งหมด ${total.toLocaleString()} รายการ?\nเกตทุกตัวที่ใช้ถังนี้จะลืมทุกอย่าง ย้อนกลับไม่ได้`)}>ล้างถัง</button>
       </div>
       {err && <div className="error small">{err}</div>}
       <div className="mem-list">

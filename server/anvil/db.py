@@ -129,8 +129,8 @@ def connect(uri: str | None = None, db_name: str | None = None) -> Database:
     finally:
         setup.close()
     client = MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=5000)
-    db = client[db_name or DB_NAME]
+    from .store import guarded, migrate
+    db = guarded(client[db_name or DB_NAME])  # refuses runs, jobs, packets … (they live in each factory's database)
     ensure_indexes(db)
-    from .store import migrate
     migrate(db)  # once, from before every factory had its own database (phase 7 10D)
     return db

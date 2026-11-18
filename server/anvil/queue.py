@@ -427,6 +427,10 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         rng = {"from": first, "to": last, "allowed": sorted(allowed)}
         if any(bid != first for bid, *_ in prepared):
             raise QueueError(422, "RANGE_INPUT", f"ของที่ใส่ต้องเข้ากล่องแรกของช่วง ({compiled['boxes'][first]['label']})")
+    elif range_ is not None:
+        # a range given but empty or of no known shape was taken as no range, and the whole factory ran
+        # (phase 7 item 126): it is refused; no range at all (None) is a run of the whole flow
+        raise QueueError(422, "BAD_RANGE", "ช่วงที่จะรันว่างหรือไม่ครบ: บอกกล่องแรกและกล่องสุดท้าย หรือกล่องของกรุ๊ป")
     if take == "first" and not rng:
         raise QueueError(422, "TAKE_NEEDS_BOX", "ทำต่อของที่คาก่อนกล่องแรก ต้องเลือกกล่อง")
     picked = {str(i) for i in pick[:5000]} if isinstance(pick, list) and pick else None

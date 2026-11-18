@@ -50,6 +50,15 @@ export type CommentRequest = {
   request: { claim?: string; sentence?: string; evidence?: unknown; cutoff_at?: string; if_answered?: string; timezone?: string } | null;
   changed_after_send?: unknown; late: { answer_id: string; version: number; to?: string; packet?: string; why?: string; at: string | null }[];
   history: { at: string | null; by: string; what: string }[] };
+/** what each 💬 record sends: a route each (server bodies.CommentSent / CommentAnswer / CommentUnreachable, phase 7
+ *  item 136); a key the server does not know is refused */
+export type CommentBodies = {
+  sent: { channel: string; to?: string; by?: string; at?: string; proof_note?: string; proof_file: CommentFile | null };
+  answer: { kind: CommentAnswer["kind"]; responder: string; role?: string; received_at?: string; text?: string;
+    file: CommentFile | null; attribution?: string; answered_points?: string[]; unanswered_points?: string[];
+    answer_id?: string; claim_ids?: string[] };
+  unreachable: { note: string };
+};
 
 /** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts (each was retried). */
 export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "HELD" | "READ_FAILS" | "QC_FAILS", number>>;
@@ -266,7 +275,7 @@ export const ALL: Pick = { all: true };
 export const projectsApi = {
   list: () => call<ProjectsList>("GET", "/api/projects"),
   create: (name: string, root: string, copy_from?: string) =>
-    call<{ name: string; path: string }>("POST", "/api/projects", { name, root, ...(copy_from ? { copy_from } : {}) }),
+    call<{ name: string; path: string }>("POST", "/api/projects", { name, ...(root ? { root } : {}), ...(copy_from ? { copy_from } : {}) }),
   inspect: (path: string) => call<{ project: ProjectCheck | null; path: string }>("POST", "/api/projects/inspect", { path }),
   open: (path: string, mode: "open" | "replace" | "new", new_name?: string) =>
     call<{ name: string; other_machine: boolean }>("POST", "/api/projects/open", { path, mode, new_name }),
@@ -276,9 +285,10 @@ export const projectsApi = {
     call<FolderStamp & { name: string; path: string }>("POST", `/api/projects/${q(name)}/rename`, { new_name, folder }),
   reveal: (name: string) => call<{ opened: string }>("POST", `/api/projects/${q(name)}/reveal`),
   forget: (name: string) => call<{ removed: string }>("DELETE", `/api/projects/${q(name)}`),
-  /** ลบโรงงาน: dry = only what it would take away; else the folder goes to the Recycle Bin */
+  /** ลบโรงงาน: dry = only what it would take away; else the folder goes to the Recycle Bin. dry is said both ways
+   *  (phase 7 item 134): an empty body is refused, it no longer deletes */
   deleteInfo: (name: string) => call<DeleteInfo>("POST", `/api/projects/${q(name)}/delete`, { dry: true }),
-  deleteProject: (name: string) => call<{ deleted: string; trash: string; inbox_dropped: number }>("POST", `/api/projects/${q(name)}/delete`, {}),
+  deleteProject: (name: string) => call<{ deleted: string; trash: string; inbox_dropped: number }>("POST", `/api/projects/${q(name)}/delete`, { dry: false }),
   /** phase 7 item 7: ประวัติการแก้, and going back to a point (dry = only what would change) */
   edits: (name: string) => call<{ entries: EditEntry[]; points: EditPoint[]; slots?: number }>("GET", `/api/projects/${q(name)}/edits`),
   restore: (name: string, point: string, dry: boolean) =>
@@ -380,15 +390,21 @@ export const api = {
   save: (name: string, flow: Flow) => call<{ saved: string; ok: boolean }>("PUT", `/api/flows/${encodeURIComponent(name)}`, flow),
   compile: (flow: Flow) => call<CompileResult>("POST", "/api/compile", flow),
   publish: (name: string, flow: Flow) => call<{ version_id: string }>("POST", `/api/flows/${encodeURIComponent(name)}/publish`, flow),
-  startRun: (version_id: string, inputs: RunInput[], settings?: RunSettings) =>
-    call<{ run_id: string; inputs: number; sets?: number | null; from_inbox?: number; taken?: number;
-      group?: string; runs?: { flow: string; run_id: string; taken: number }[] }>("POST", "/api/runs", { version_id, inputs, ...settings }),
+  /** ▶ รัน: a plain run, or with factories a run of several factories as a group (a route of its own, phase 7
+   *  item 126). A group run has no range, no pick and no inbox: each factory runs whole; take "all" = each also
+   *  works on what waits in it ("first" means nothing there) */
+  startRun: (version_id: string, inputs: RunInput[], settings: RunSettings = {}) => {
+    const { factories, range: _range, pick: _pick, inbox: _inbox, take, ...rest } = settings;
+    return call<{ run_id: string; inputs: number; sets?: number | null; from_inbox?: number; taken?: number;
+      group?: string; runs?: { flow: string; run_id: string; taken: number }[] }>("POST", factories?.length ? "/api/runs/group" : "/api/runs",
+      factories?.length ? { version_id, inputs, factories, ...rest, ...(take === "all" ? { take } : {}) } : { version_id, inputs, ...settings });
+  },
   /** the left tab's project list: who has each open, running, sends to (phase 7 10F) */
   projectsOverview: () => call<{ projects: ProjectRow[] }>("GET", "/api/projects/overview"),
   /** "▶" on a box: a run of that box alone with what waits for it (phase 7 10E) */
-  runBox: (version_id: string, box: string) => call<{ run_id: string; inputs: number; box: string }>("POST", "/api/runs", { version_id, stock: box }),
+  runBox: (version_id: string, box: string) => call<{ run_id: string; inputs: number; box: string }>("POST", "/api/runs/box", { version_id, box }),
   /** "ปล่อยออก" on a 📥 กล่องเก็บของ: what is kept there goes along its pipe, on through the rest of the flow */
-  releaseStore: (version_id: string, gate: string) => call<{ run_id: string; inputs: number; gate: string }>("POST", "/api/runs", { version_id, release: gate }),
+  releaseStore: (version_id: string, gate: string) => call<{ run_id: string; inputs: number; gate: string }>("POST", "/api/runs/release", { version_id, gate }),
   stock: (flow: string) => call<{ boxes: Record<string, StockBox> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock`),
   /** the same, counted with the pipes as drawn now (not yet published): what the run about to start will take */
   stockAsDrawn: (name: string, flow: Flow) =>
@@ -455,8 +471,9 @@ export const api = {
   readChecks: (id: string) => call<ReadCheck[]>("GET", `/api/runs/${id}/read-checks`),
   runLogs: (id: string) => call<BoxLogs[]>("GET", `/api/runs/${id}/logs`),
   runRolls: (id: string) => call<BoxRolls[]>("GET", `/api/runs/${id}/rolls`),
-  scriptPackages: (scripts: { name: string; sha256: string }[]) =>
-    call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages", { scripts }),
+  scriptPackages: (scripts: FileRef[]) =>
+    call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages",
+      { scripts: scripts.map(({ name, sha256, size }) => ({ name, sha256, size })) }),  // server bodies.ScriptFile
   readTest: (box: { label: string; executor: unknown; requires: string[] }, ai?: { provider?: string; model?: string; effort?: string }) =>
     call<{ run_id: string }>("POST", "/api/read-test", { box, ...(ai ? { ai } : {}) }),
   /** where a read test is (owner 12 Nov 2026: "ไม่รู้เลยว่าต้องรอไปอีกนานแค่ไหน และมันค้างหรือเปล่า") */
@@ -487,12 +504,13 @@ export const api = {
   comments: (all = false) => call<{ requests: CommentRequest[] }>("GET", `/api/comments${all ? "?all=true" : ""}`),
   commentFile: (file: File) =>
     call<{ file: CommentFile }>("POST", `/api/comments/file?name=${encodeURIComponent(file.name)}`, undefined, file),
-  commentAction: (id: string, action: "sent" | "answer" | "unreachable", body: Record<string, unknown>) =>
+  commentAction: <A extends keyof CommentBodies>(id: string, action: A, body: CommentBodies[A]) =>
     call<{ request: CommentRequest & { late?: CommentRequest["late"][number] | null } }>("POST", `/api/comments/${encodeURIComponent(id)}/${action}`, body),
   createBucket: (name: string) => call<{ name: string }>("POST", "/api/memory", { name }),
   bucketEntries: (bucket: string, q = "", skip = 0) =>
     call<{ total: number; entries: MemoryEntry[] }>("GET", `/api/memory/${encodeURIComponent(bucket)}/entries?q=${encodeURIComponent(q)}&skip=${skip}&limit=100`),
-  bucketDelete: (bucket: string, what: { ids?: string[]; all?: boolean; drop?: boolean }) =>
+  /** take these entries out, or ALL = empty the bucket (server bodies.MemoryDelete, phase 7 item 135) */
+  bucketDelete: (bucket: string, what: Pick) =>
     call<{ deleted: number }>("POST", `/api/memory/${encodeURIComponent(bucket)}/delete`, what),
   inbox: (flow: string) => call<{ waiting: Record<string, number> }>("GET", `/api/flows/${encodeURIComponent(flow)}/inbox`),
   /** what the owner's board asks every few seconds, in one question (phase 7 item 98): only the parts asked for;
@@ -513,9 +531,10 @@ export const api = {
     call<{ active: boolean; next: Record<string, string> }>("POST", `/api/flows/${encodeURIComponent(flow)}/schedule`, { active, flow: doc }),
   fireClock: (flow: string, gate: string, doc: Flow) =>
     call<{ run_id: string }>("POST", "/api/clocks/fire", { flow, gate, flow_doc: doc }),
-  /** start (slots missing: the number last set, else 2) / stop / slots = change how many at once without stopping it */
-  localWorker: (action: "start" | "stop" | "slots", slots?: number) =>
-    call<WorkersState["local"]>("POST", "/api/local-worker", { action, ...(slots ? { slots } : {}) }),
+  /** start (slots missing: the number last set, else 2) or stop (server bodies.LocalWorkerSet, phase 7 item 136:
+   *  there was never a "slots" action; the server took any other word as stop) */
+  localWorker: (action: "start" | "stop", slots?: number) =>
+    call<WorkersState["local"]>("POST", "/api/local-worker", { action, ...(action === "start" && slots ? { slots } : {}) }),
   upload: async (file: File) => {
     const digest = await sha256(file);
     await call("PUT", `/api/blobs/${digest}`, undefined, file);

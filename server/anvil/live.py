@@ -37,13 +37,13 @@ from pymongo.database import Database
 
 from . import history
 from . import queue as q
+from .bodies import LiveSync, TeamLiveSync
 
 NODE_FIELDS = {"id", "kind", "parent", "label", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger", "notes",
                "concurrency", "requires", "gate", "on_fail"}
 FREE_FIELDS = {"x", "y", "parent"}  # moving a box is allowed while someone else has its settings open
 COLORS = ["#2f7ed8", "#d9483b", "#2e9e5b", "#c77d0a", "#8e4ec6", "#0e9aa7", "#d6336c", "#5c7c1f"]
 MAX_LOG = 5000
-MAX_OPS = 500
 MAX_OP_BYTES = 6 * 1024 * 1024
 HEARTBEAT = 30      # seconds without a sync: that person left, their locks end
 IDLE_LOCK = 300     # seconds without a change: the lock ends
@@ -227,12 +227,11 @@ def _wipes(room: Room, ops: list[Any]) -> bool:
     return len(gone) >= WIPE_MIN and len(gone) >= 0.8 * len(room.nodes)
 
 
-def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[str, Any], project_lock: Any,
+def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: TeamLiveSync, project_lock: Any,
          uses: Callable[[], dict[str, dict[str, int]]], shared: list[str]) -> dict[str, Any]:
-    """who = {id, name, side, edit (may change things), boss}. See the top of this file."""
-    cid = str(body.get("cid") or "")[:40]
-    if not cid:
-        raise q.QueueError(422, "NO_CID", "ต้องมีรหัสหน้าจอ")
+    """who = {id, name, side, edit (may change things), boss}. body = a member's TeamLiveSync, or the owner's LiveSync
+    (with takeover), checked by bodies.py. See the top of this file."""
+    cid = body.cid
     t = time.time()
     with _lock:
         room = _room(db, name, folder, project_lock)
@@ -240,16 +239,16 @@ def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[
         if p is None:
             p = room.people[cid] = {"cid": cid, "who": who["id"], "name": who["name"], "side": who["side"], "color": room.color(), "selected": []}
         p["seen"] = t
-        p["selected"] = [str(s) for s in (body.get("selected") or [])][:200]
+        p["selected"] = list(body.selected)[:200]  # shown to the others: the first 200 are plenty
         room.empty_since = t
-        epoch, since = body.get("epoch"), body.get("since")
+        epoch, since = body.epoch, body.since
         # what the others did, before this page's own changes go in (they are the newest of this round)
         ops: list[dict[str, Any]] | None = None
         if epoch == room.epoch and isinstance(since, int) and 0 <= since <= room.rev and (since == room.rev or (room.log and room.log[0]["rev"] <= since + 1)):
             ops = [o for o in room.log if o["rev"] > since and o["by"] != cid]
         fix: list[dict[str, Any]] = []
         if who["edit"]:
-            ops_in = (body.get("ops") or [])[:MAX_OPS]
+            ops_in = list(body.ops)
             if _wipes(room, ops_in):
                 # (10 Nov 2026 a page switching to a new empty factory sent "delete everything" to the one it left,
                 # and the news factory lost every box) one page taking away nearly the whole flow in one go is
@@ -275,7 +274,7 @@ def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[
                     room.words.append((who["name"], who["side"], words))
         notes = room.notes.pop(cid, [])
         # locks: what this page wants now; one that was just taken from it is not asked for again
-        want = {str(k) for k in (body.get("want") or [])} if who["edit"] else set()
+        want = set(body.want) if who["edit"] else set()
         want -= {n["key"] for n in notes if n.get("key")}
         for key, lock in list(room.locks.items()):
             if lock["cid"] == cid and key not in want:
@@ -283,8 +282,8 @@ def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: dict[
         for key in sorted(want)[:50]:
             if key not in room.locks:
                 room.locks[key] = {"cid": cid, "name": who["name"], "color": p["color"], "since": t, "touched": t}
-        take = body.get("takeover")
-        if who["boss"] and isinstance(take, str) and take in room.locks and room.locks[take]["cid"] != cid:
+        take = body.takeover if isinstance(body, LiveSync) else None
+        if who["boss"] and take is not None and take in room.locks and room.locks[take]["cid"] != cid:
             room.note(room.locks[take]["cid"], {"type": "lock_lost", "key": take, "text": "หัวหน้าขอแก้แทน กล่องนี้ล็อกให้หัวหน้าแล้ว"})
             room.locks[take] = {"cid": cid, "name": who["name"], "color": p["color"], "since": t, "touched": t}
         out: dict[str, Any] = {

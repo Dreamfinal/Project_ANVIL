@@ -21,6 +21,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from .panel import LEVELS as PANEL_LEVELS, MAX_CONTROLS  # panel.py imports nothing of ANVIL's
+
 MAX_IDS = 5000
 
 
@@ -139,45 +141,513 @@ class BoxStatsClear(Strict):
         return ALL if self.all else self.run_id
 
 
-# ---------------------------------------------------------------- refusals in Thai
-
-_SAY = {
-    "missing": "ต้องระบุ",
-    "extra_forbidden": "ไม่รู้จักช่องนี้",
-    "string_type": "ต้องเป็นข้อความ",
-    "bool_type": "ต้องเป็น true หรือ false",
-    "int_type": "ต้องเป็นจำนวนเต็ม",
-    "list_type": "ต้องเป็นรายการ",
-    "dict_type": "ต้องเป็นก้อนข้อมูล {…}",
-    "model_type": "ต้องเป็นก้อนข้อมูล {…}",
-    "literal_error": "ค่าไม่ถูก",
-    "string_too_short": "ห้ามว่าง",
-    "string_too_long": "ยาวเกินไป",
-    "too_short": "ต้องมีอย่างน้อยหนึ่งรายการ",
-    "too_long": "มีรายการมากเกินไป",
-    "json_invalid": "ไม่ใช่ JSON",
-}
-
-
-def thai_errors(errors: list[dict[str, Any]]) -> str:
-    """FastAPI's list of validation errors as one Thai line the screen can show as it is."""
-    parts = []
-    for e in errors:
-        where = ".".join(str(x) for x in e.get("loc", ()) if x not in ("body", "query", "path", "header"))
-        if e.get("type") == "value_error":  # a model's own rule (one_of …): its message is already Thai
-            say = str((e.get("ctx") or {}).get("error") or e.get("msg", ""))
-        elif e.get("type") == "literal_error":
-            expected = (str((e.get("ctx") or {}).get("expected", "")).replace("True", "true").replace("False", "false")
-                        .replace("'", "").replace(" or ", " หรือ "))
-            say = f"ต้องเป็น {expected}".strip()
-        else:
-            say = _SAY.get(str(e.get("type")), str(e.get("msg", "")))
-        parts.append(f"{where}: {say}" if where else say)
-    return "ค่าที่ส่งมาไม่ถูก · " + " · ".join(dict.fromkeys(parts))
-
+# ---------------------------------------------------------------- ▶ starting a run (phase 7 item 126)
+# POST /api/runs did four things picked by which key was sent ("stock", "release", "factories", or a plain run), and
+# a range sent empty ran the whole factory. Now a route each, and a range is whole or refused.
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+"""A label or a choice that may be left empty."""
+Machines = Annotated[list[Text], Field(min_length=1, max_length=500)]
+
+
+class RunInput(Strict):
+    """One piece put into a box's in-port: text or numbers (data), files (items already uploaded), or both."""
+    box: Text
+    port: Short  # may be empty: a first box with no in-port (test p13)
+    items: Annotated[list[dict[str, Any]], Field(max_length=1000)] = []
+    data: Any = None
+
+
+class StopTargets(Strict):
+    """Stop when this many results / tokens / minutes (any of them reached)."""
+    results: Annotated[int, Field(ge=1, le=10**9)] | None = None
+    tokens: Annotated[int, Field(ge=1, le=10**13)] | None = None
+    minutes: Annotated[int, Field(ge=1, le=10**6)] | None = None
+
+
+class RunSeries(Strict):
+    """Sets at the same time (conc), how many rounds (or forever, then a stop target is needed), how it stops."""
+    conc: Annotated[int, Field(ge=1, le=10_000)]
+    rounds: Annotated[int, Field(ge=1, le=100_000)] | None = None
+    forever: bool = False
+    targets: StopTargets = StopTargets()
+    how: Literal["finish", "now"] = "finish"
+
+
+class RunRange(Strict):
+    """Which boxes run: from–to (both said), or a list of boxes: the boxes of one group ("รันเฉพาะกรุ๊ป", label = the
+    group's name) or the boxes ticked in "หลายกล่อง" (phase 7 item 131, no label). Exactly one of the two: a range sent
+    empty was taken as no range, so the whole factory ran."""
+    from_: Text | None = Field(default=None, alias="from")
+    to: Text | None = None
+    boxes: Annotated[list[Text], Field(min_length=1, max_length=2000)] | None = None
+    label: Short | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        span, group = self.from_ is not None or self.to is not None, self.boxes is not None
+        if span == group:
+            raise ValueError("ช่วงที่จะรัน: บอกกล่องแรกและกล่องสุดท้าย (from, to) หรือรายชื่อกล่อง (boxes) อย่างใดอย่างหนึ่ง")
+        if span and (self.from_ is None or self.to is None):
+            raise ValueError("ช่วงที่จะรัน: ต้องบอกทั้งกล่องแรก (from) และกล่องสุดท้าย (to)")
+        if span and self.label is not None:
+            raise ValueError("ช่วงที่จะรัน: label ใช้กับรายชื่อกล่อง (boxes) เท่านั้น")
+        return self
+
+    def plain(self) -> dict[str, Any]:
+        """What queue.start_run takes."""
+        if self.boxes:
+            return {"boxes": list(self.boxes), **({"label": self.label} if self.label else {})}
+        return {"from": self.from_, "to": self.to}
+
+
+class AiPick(Strict):
+    """The run dialog's "AI ที่ใช้รอบนี้": left empty = each box's own setting."""
+    provider: Short | None = None
+    model: Short | None = None
+    effort: Short | None = None
+
+
+class _RunWith(Strict):
+    """What a plain run takes, the owner's and the team web's alike."""
+    inputs: Annotated[list[RunInput], Field(max_length=100_000)] = []
+    series: RunSeries | None = None
+    range: RunRange | None = None
+    take: Literal["first", "all"] | None = None
+    pick: Ids | None = None
+    ai: AiPick | None = None
+    max_attempts: Annotated[int, Field(ge=1, le=20)] | None = None
+
+    @model_validator(mode="after")
+    def _pick(self):
+        if self.pick is not None and self.take is None:
+            raise ValueError("เลือกชิ้นที่จะรัน (pick) ได้เฉพาะตอนทำต่อของที่คาอยู่ (take)")
+        return self
+
+    def run_kw(self) -> dict[str, Any]:
+        """The keyword arguments of queue.start_run besides the version and the inputs."""
+        return {"series": self.series.model_dump() if self.series else None,
+                "range_": self.range.plain() if self.range else None, "take": self.take,
+                "pick": list(self.pick) if self.pick else None, "ai": self.ai.model_dump() if self.ai else None,
+                "max_attempts": self.max_attempts}
+
+    def plain_inputs(self) -> list[dict[str, Any]]:
+        return [i.model_dump() for i in self.inputs]
+
+
+class RunStart(_RunWith):
+    """▶ รัน (the owner): the version published, or a saved flow by name (published first). Exactly one of the two.
+    workers = only these machines · box_workers = box → its machines · inbox = also what waits in the inboxes."""
+    version_id: Text | None = None
+    flow: Text | None = None
+    workers: Machines | None = None
+    box_workers: dict[Text, Machines] | None = None
+    inbox: bool = False
+    lease_seconds: Annotated[int, Field(ge=1, le=86_400)] | None = None
+
+    @model_validator(mode="after")
+    def _version(self):
+        one_of(self, "version_id", "flow", say="บอกผังที่จะรัน: version_id หรือ flow อย่างใดอย่างหนึ่ง")
+        return self
+
+
+class TeamRunStart(_RunWith):
+    """▶ รัน from the team web: every job goes to the member's own machine, so no machines to pick, no inboxes."""
+    version_id: Text
+
+
+class RunBox(Strict):
+    """"▶" on a box: that box alone, with what waits for it."""
+    version_id: Text
+    box: Text
+
+
+class TeamRunRelease(Strict):
+    """"ปล่อยออก" on a 📥 กล่องเก็บของ: what is kept there goes along its pipe through the rest of the flow."""
+    version_id: Text
+    gate: Text
+    ai: AiPick | None = None
+
+
+class RunRelease(TeamRunRelease):
+    workers: Machines | None = None
+
+
+class TeamRunGroup(Strict):
+    """"หลายโรงงาน / ทุกโรงงาน": a run in this factory and in each of these, as a group. take "all" = each also works
+    on what waits in it. A group run has no range and no pick (each factory runs whole)."""
+    version_id: Text
+    factories: Annotated[list[Text], Field(min_length=1, max_length=50)]
+    inputs: Annotated[list[RunInput], Field(max_length=100_000)] = []
+    series: RunSeries | None = None
+    take: Literal["all"] | None = None
+    ai: AiPick | None = None
+    max_attempts: Annotated[int, Field(ge=1, le=20)] | None = None
+
+    def opts(self) -> dict[str, Any]:
+        """What factories.start_group takes (workers and box_workers added for the owner)."""
+        return {"inputs": [i.model_dump() for i in self.inputs], "series": self.series.model_dump() if self.series else None,
+                "max_attempts": self.max_attempts, "take": self.take == "all", "ai": self.ai.model_dump() if self.ai else None,
+                "workers": None, "box_workers": None}
+
+
+class RunGroup(TeamRunGroup):
+    workers: Machines | None = None
+    box_workers: dict[Text, Machines] | None = None
+
+    def opts(self) -> dict[str, Any]:
+        return {**super().opts(), "workers": list(self.workers) if self.workers else None,
+                "box_workers": {k: list(v) for k, v in self.box_workers.items()} if self.box_workers else None}
+
+
+# ---------------------------------------------------------------- 🗂 flows, projects, editing together, the team's
+# shelf, Notes, run settings (phase 7 item 134)
+# Read by hand before: an empty body to /delete was the REAL delete (and to /restore the real restore), a shelf sync
+# with no `have` wiped the member's whole shelf, the text "false" opened a flow to the team. Now each is said out loud.
+
 Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+"""A stored file's sha256."""
+Note = Annotated[str, StringConstraints(max_length=1_000_000)]
+"""A Note's text (notes.py refuses one over its own limit with its own message)."""
+
+
+class FlowDoc(BaseModel):
+    """A flow document (ผัง.anvil.json): the whole body of PUT /api/flows/{name} and POST /api/compile.
+
+    The ONE model that keeps keys it does not list (extra="allow"): a flow carries more than these (anvil_project,
+    a bundle's own keys …) and its own shape, box by box, is checked by compile.compile_flow, which reports it to
+    the screen as issues. Here only "is this a flow at all": schema, and nodes / edges as lists of objects."""
+    model_config = ConfigDict(extra="allow", strict=True, frozen=True)
+    schema_: Literal["anvil-flow/1"] = Field(alias="schema")
+    name: str | None = None
+    nodes: Annotated[list[dict[str, Any]], Field(max_length=20_000)]
+    edges: Annotated[list[dict[str, Any]], Field(max_length=100_000)]
+
+    def doc(self) -> dict[str, Any]:
+        """The flow as it was sent (keys left out stay out)."""
+        return self.model_dump(by_alias=True, exclude_unset=True)
+
+
+class ProjectCreate(Strict):
+    """+ สร้างโปรเจกต์: <root>/<name>, empty or a copy of copy_from. root left out = this machine's projects folder."""
+    name: Text
+    root: Text | None = None
+    copy_from: Text | None = None
+
+
+class ProjectPath(Strict):
+    """A folder to look at before opening it (writes nothing)."""
+    path: Text
+
+
+class ProjectOpen(Strict):
+    """Put a folder on this machine's list: open (no other project of that name), replace (this folder takes the
+    other one's place) or new (a project of its own, new_name, with its own run history)."""
+    path: Text
+    mode: Literal["open", "replace", "new"] = "open"
+    new_name: Text | None = None
+
+    @model_validator(mode="after")
+    def _new(self):
+        if (self.mode == "new") != (self.new_name is not None):
+            raise ValueError("ชื่อใหม่ (new_name) ใช้กับการเปิดเป็นโปรเจกต์ใหม่ (mode: new) เท่านั้น และต้องมีเมื่อเปิดแบบนั้น")
+        return self
+
+
+class ProjectPanel(Strict):
+    """A control panel's autosave into the folder: panel = its two files, or null = the box has no panel now.
+    Required: a panel left out was taken as "remove the panel"."""
+    box: Text
+    panel: dict[str, Any] | None
+
+
+class EditRestore(Strict):
+    """ย้อนผังไปจุดนี้: dry true = only what would change, false = go back. Required: an empty body went back."""
+    dry: bool
+
+
+class SlotSave(Strict):
+    """💾 บันทึกลงช่อง: an optional label for the slot."""
+    label: Short = ""
+
+
+class ImportAdd(Strict):
+    """A record of work brought in from the team web: its backup (a stored .anvil file) to go back to."""
+    backup: Sha
+    received: Sha | None = None
+    kind: Literal["import", "undo"] = "import"
+    by: Annotated[str, StringConstraints(max_length=80)] = ""
+    note: Annotated[str, StringConstraints(max_length=4000)] = ""
+    made_at: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = None
+    changes: Annotated[list[Annotated[str, StringConstraints(max_length=300)]], Field(max_length=500)] = []
+
+
+class ProjectRename(Strict):
+    """✏️ เปลี่ยนชื่อ: folder true = the folder is renamed too, false = the name only. Required: the text "false" was true."""
+    new_name: Text
+    folder: bool
+
+
+class TeamFlowRename(Strict):
+    """✏️ from the team web: the name only (the folder on the owner's machine keeps its name)."""
+    new_name: Text
+
+
+class ProjectDelete(Strict):
+    """🗑 ลบโรงงาน: dry true = only what it would take away, false = delete. Required: an empty body deleted."""
+    dry: bool
+
+
+class ProjectTeam(Strict):
+    """เปิดผังนี้ให้ทีม (true) or close it (false)."""
+    open: bool
+
+
+class TeamFlowCreate(Strict):
+    """+ โรงงานใหม่ from the team web: empty, or a copy of a flow opened to the team."""
+    name: Text
+    copy_from: Text | None = None
+
+
+LiveKey = Annotated[str, StringConstraints(max_length=200)]
+MAX_LIVE_OPS = 500  # the editor (live.ts) sends at most this many changes in one sync, the rest the next second
+
+
+class TeamLiveSync(Strict):
+    """One sync of a page editing a flow together (live.py): who it is (cid), what it has seen (epoch + since, both
+    or neither), its changes (ops), its selection, the locks it wants now (want = [] lets go of every lock)."""
+    cid: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    epoch: Text | None = None
+    since: Annotated[int, Field(ge=0)] | None = None
+    ops: Annotated[list[dict[str, Any]], Field(max_length=MAX_LIVE_OPS)]
+    selected: Annotated[list[LiveKey], Field(max_length=MAX_IDS)]
+    want: Annotated[list[LiveKey], Field(max_length=MAX_IDS)]
+
+    @model_validator(mode="after")
+    def _seen(self):
+        if (self.epoch is None) != (self.since is None):
+            raise ValueError("บอกสิ่งที่หน้านี้เห็นแล้วทั้งสองค่า (epoch และ since) หรือไม่บอกทั้งคู่")
+        return self
+
+
+class LiveSync(TeamLiveSync):
+    """The owner's sync: also "ขอแก้แทน" (takeover = the lock to take from whoever holds it)."""
+    takeover: Text | None = None
+
+
+class ShelfHave(Strict):
+    """One Agent on the member's shelf now, and when it was last changed."""
+    id: Text
+    updated_at: str | None
+
+
+class ShelfSync(Strict):
+    """The member's WHOLE shelf now (have = [] means it is empty). Required: none sent wiped the shelf."""
+    have: Annotated[list[ShelfHave], Field(max_length=3000)]
+
+
+class ShelfAgent(Strict):
+    """One Agent of the member's shelf, whole (what team/server.ts shareShelf sends of a LibAgent)."""
+    id: Text
+    name: Annotated[str, StringConstraints(max_length=200)]
+    category: Annotated[str, StringConstraints(max_length=200)]
+    total: Annotated[int, Field(ge=0, le=100_000)]  # shelves.put keeps it between 1 and 999
+    def_: dict[str, Any] = Field(alias="def")
+    updated_at: str | None
+
+
+class ShelfPut(Strict):
+    """These Agents of the member's shelf (the ones sync asked for), up to 200 at a time."""
+    agents: Annotated[list[ShelfAgent], Field(min_length=1, max_length=200)]
+
+
+class AgentNames(Strict):
+    """The owner's name and category now of these Agents (ids the member's browser holds)."""
+    ids: Ids
+
+
+class FlowOpenHave(Strict):
+    """What the browser already holds of a flow: its stored files, and each library Agent's digest from last time."""
+    blobs: Annotated[list[Sha], Field(max_length=20_000)]
+    agents: Annotated[dict[Text, Text], Field(max_length=MAX_IDS)]
+
+
+class BlobsMissing(Strict):
+    """Which of these stored files the owner's machine does not have yet."""
+    shas: Annotated[list[Sha], Field(min_length=1, max_length=5000)]
+
+
+class PublishAgent(Strict):
+    """An Agent a member's flow carries (share/state.ts ShareAgent): its work goes into the boxes that hold it."""
+    id: Text
+    name: Annotated[str, StringConstraints(max_length=200)]
+    category: Annotated[str, StringConstraints(max_length=200)]
+    total: Annotated[int, Field(ge=0, le=100_000)]
+    def_: dict[str, Any] = Field(alias="def")
+
+
+class TeamPublish(Strict):
+    """The flow as the member has it in the team web, with the Agents it carries: a version to run."""
+    flow: FlowDoc
+    agents: Annotated[list[PublishAgent], Field(max_length=MAX_IDS)]
+
+
+class NoteCreate(Strict):
+    """+ Note: its name and text (notes.py tidies the name and refuses an empty one or a text over its limit)."""
+    name: Annotated[str, StringConstraints(max_length=1000)]
+    text: Note
+
+
+class NoteSave(Strict):
+    """Save a Note: its new name, its new text, or both (left out = stays as it is)."""
+    name: Annotated[str, StringConstraints(max_length=1000)] | None = None
+    text: Note | None = None
+
+    @model_validator(mode="after")
+    def _some(self):
+        if self.name is None and self.text is None:
+            raise ValueError("บอกชื่อ (name) หรือข้อความ (text) ของ Note ที่จะบันทึก")
+        return self
+
+
+class RunPresetSave(Strict):
+    """แบบการรัน: its name and the run settings it keeps (new, or saved over one)."""
+    name: Text
+    settings: dict[str, Any]
+
+
+# ---------------------------------------------------------------- 🤖 the Agent library, 🎛 control panels, publishing,
+# 🛢 memory, inbox import, clocks (phase 7 item 135)
+# Read by hand before: {"all": "false"} emptied a memory bucket, {"force": "false"} started a paid AI run on a panel
+# that needed none, {"active": "false"} turned the clocks ON, a mistyped level became "กลาง", requires sent as one
+# text became its letters, an Agent's category was cut at 80 without a word, more than 5000 pieces were cut silently.
+
+class FileRef(Strict):
+    """A file already stored on the Server (PUT /api/blobs/{sha256}): its sha256 and size (and its name, if it has one)."""
+    sha256: Sha
+    size: Annotated[int, Field(ge=0)]
+    name: Annotated[str, StringConstraints(max_length=1000)] | None = None
+
+
+AgentName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+AgentCategory = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
+AgentTotal = Annotated[int, Field(ge=1, le=1000)]  # = agents.MAX_TOTAL
+
+
+class AgentCreate(Strict):
+    """+ Agent in the library: id only when an old box (or a flow from elsewhere) brings the id its boxes point to.
+    def is the Agent's settings as the box holds them; agents.py checks its kind and size."""
+    id: Annotated[str, StringConstraints(pattern=r"^ag_[0-9A-Za-z]{6,40}$")] | None = None
+    name: AgentName
+    category: AgentCategory = ""
+    total: AgentTotal = 1
+    def_: dict[str, Any] = Field(alias="def")
+
+
+class AgentUpdate(Strict):
+    """Change an Agent: only the fields sent change (left out = stays). null is refused: it is not "leave it"."""
+    name: AgentName | None = None
+    category: AgentCategory | None = None
+    total: AgentTotal | None = None
+    def_: dict[str, Any] | None = Field(default=None, alias="def")
+
+    @model_validator(mode="after")
+    def _some(self):
+        if not self.model_fields_set:
+            raise ValueError("บอกสิ่งที่จะเปลี่ยนของ Agent (name, category, total หรือ def)")
+        if any(getattr(self, n) is None for n in self.model_fields_set):
+            raise ValueError("ช่องที่ไม่เปลี่ยนให้ไม่ต้องส่งมา (ส่ง null ไม่ได้)")
+        return self
+
+
+PanelLevel = Literal[tuple(PANEL_LEVELS)]  # type: ignore[valid-type]  # น้อย · กลาง · มาก (panel.LEVELS)
+
+
+class PanelBox(Strict):
+    """The box a panel job works for: its name, its settings (the Agent, with its AGENTS.md and AI tool), its machine
+    tags. requires is a list: one text was taken letter by letter."""
+    label: Short = ""
+    executor: dict[str, Any]
+    requires: Annotated[list[Text], Field(max_length=100)] = []
+
+
+class _AiChoice(Strict):
+    """The model / effort picked in the dialog. Left out = the box's own setting · sent "" = the machine's own default ·
+    sent = that one. null is refused (it said neither)."""
+    model: Short | None = None
+    effort: Short | None = None
+
+    @model_validator(mode="after")
+    def _no_null(self):
+        if any(getattr(self, n) is None for n in ("model", "effort") if n in self.model_fields_set):
+            raise ValueError("model / effort: ส่งชื่อ (\"\" = ค่าเริ่มต้นของเครื่อง) หรือไม่ส่งเลย (= ของกล่อง) ห้ามส่ง null")
+        return self
+
+    def ai(self, ex: dict[str, Any]) -> tuple[Any, Any]:
+        """(model, effort) the job runs with: the pick when sent, else the box's own."""
+        return (self.model if "model" in self.model_fields_set else ex.get("model"),
+                self.effort if "effort" in self.model_fields_set else ex.get("effort"))
+
+
+class PanelControlSeen(Strict):
+    """A control the panel has already (the analysis is told, so it does not make it again)."""
+    id: Annotated[str, StringConstraints(max_length=200)]
+    name: Annotated[str, StringConstraints(max_length=1000)]
+    type: Annotated[str, StringConstraints(max_length=40)]
+
+
+class PanelAnalyze(_AiChoice):
+    """"ให้ AI วิเคราะห์": the box, how many controls (level, a mistyped one was taken as "กลาง"), what it has now."""
+    box: PanelBox
+    level: PanelLevel
+    existing: Annotated[list[PanelControlSeen], Field(max_length=50_000)] = []
+
+
+class PanelHealth(Strict):
+    """"ปรับปรุงแผง", before any AI: the panel document (anvil-panel/1) to look at; panel.py checks its shape."""
+    controls: dict[str, Any]
+
+
+class PanelImprove(_AiChoice):
+    """"ปรับปรุงแผง": the box and its panel now. force true = even a panel that scores 100 (a paid AI run); the text
+    "false" was taken as true."""
+    box: PanelBox
+    controls: dict[str, Any]
+    force: bool = False
+
+
+class PanelFake(Strict):
+    """A fake panel of count controls, for measuring the panel screen's speed."""
+    count: Annotated[int, Field(ge=1, le=MAX_CONTROLS)]
+
+
+class PanelMainSet(Strict):
+    """The Main group's controls file (a stored anvil-panel/1): every Agent's panel changes with it."""
+    controls: FileRef
+
+
+class PanelBuild(Strict):
+    """"AGENTS.md ที่ใช้จริง": the original, the controls file, and the values (a stored file, or values_doc not saved
+    yet: exactly one). with_text false = only the problems and sizes (the preview pane is closed). Required both ways."""
+    agents_md: Annotated[str, StringConstraints(max_length=10_000_000)]
+    controls: FileRef
+    values: FileRef | None = None
+    values_doc: dict[str, Any] | None = None
+    with_text: bool
+
+    @model_validator(mode="after")
+    def _one(self):
+        one_of(self, "values", "values_doc", say="บอกค่าของแผง: ไฟล์ค่า (values) หรือค่าที่ยังไม่บันทึก (values_doc) อย่างใดอย่างหนึ่ง")
+        return self
+
+
+class MemoryCreate(Strict):
+    """+ ถังจำ: its name (memory.py checks it)."""
+    name: Text
+
+
+class MemoryDelete(Pick):
+    """Take entries out of a 🛢 bucket: these ids, or all: true = empty it. The text "false" emptied it."""
 
 
 class InboxFile(Strict):
@@ -198,3 +668,320 @@ class InboxImport(Strict):
     inbox: Text
     pieces: Annotated[list[InboxPiece], Field(min_length=1, max_length=5000)]  # = factories.IMPORT_MAX
     label: Short | None = None
+
+
+class ScheduleSet(Strict):
+    """⏰ เปิด (true, with the flow as drawn, else the saved one) or ปิด (false) the clock gates of a factory."""
+    active: bool
+    flow: FlowDoc | None = None
+
+    @model_validator(mode="after")
+    def _flow(self):
+        if self.flow is not None and not self.active:
+            raise ValueError("ส่งผัง (flow) มาได้เฉพาะตอนเปิดนาฬิกา (active: true)")
+        return self
+
+
+class ClockFire(Strict):
+    """"ทดสอบเดี๋ยวนี้" on a clock gate: the version (version_id), or a factory by name (flow, published first: as drawn
+    with flow_doc, else as saved). Exactly one way: a flow_doc with no name was published under ""."""
+    gate: Text
+    version_id: Text | None = None
+    flow: Text | None = None
+    flow_doc: FlowDoc | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        if self.flow_doc is not None and self.flow is None:
+            raise ValueError("ผังที่วาด (flow_doc) ต้องมากับชื่อโรงงาน (flow)")
+        one_of(self, "version_id", "flow", say="บอกผังของนาฬิกา: version_id หรือ flow อย่างใดอย่างหนึ่ง")
+        return self
+
+
+# ---------------------------------------------------------------- 🖥 the machines at work, 👥 joining, 💬 comment
+# requests, 📄 documents, the small tools (phase 7 item 136)
+# Read by hand before: a fail with no "retryable" (or the text "false") was tried again, a complete with no outputs
+# finished the job empty and its pieces vanished, a mistyped os gave a Windows installer, {"open": "false"} opened the
+# way in from other houses, {"action": "slots"} STOPPED this machine's worker and forgot it was wanted, tags sent as one
+# text became its letters, a script that was not an object gave a 500.
+#
+# The machine protocol (register · claim · heartbeat · complete · fail · docs · comments) is what worker.py sends, and a
+# team member's machine may run an older worker.py: every key any worker version sent stays accepted, a key added later
+# is optional. What a box or a desk file wrote (outputs, notes, read_check, a file's must_ask …) stays free-form here:
+# queue.py and comments.py check it and say what is wrong in the job's own result, where refusing the whole call would
+# fail the job (and a refused heartbeat would let its lease run out).
+
+Tag = Annotated[str, StringConstraints(min_length=1, max_length=100)]
+Tags = Annotated[list[Tag], Field(max_length=200)]
+"""What a machine has (codex, claude, gpu …): a list; one text was taken letter by letter."""
+Token = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+"""A job's lease token, or the request_id that makes a result count once."""
+Free = Annotated[str, StringConstraints(max_length=100_000)]
+"""Text a worker passes on from what a person or an AI wrote (a box's name, an error note); the route keeps its own cut."""
+
+
+class WorkerRegister(Strict):
+    """A machine joins: its name, what it has (tags), how many jobs at once (slots; left out = 1)."""
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    tags: Tags = []
+    slots: Annotated[int, Field(ge=1, le=10_000)] = 1
+
+
+class WorkerClaim(Strict):
+    """A machine asks for a job: its tags now (left out = the ones it registered with) and its Python packages (py: only
+    when the list changed since the last claim; workers before 7 Nov 2026 sent only tags)."""
+    tags: Tags | None = None
+    py: Annotated[list[Annotated[str, StringConstraints(max_length=1000)]], Field(max_length=100_000)] | None = None
+
+
+class JobProgress(Strict):
+    """How the job goes, as the AI tool's log says: the model and effort, steps taken, the latest one, seconds since it
+    last wrote anything. Any of it may be unknown (null)."""
+    model: str | None = None
+    effort: str | None = None
+    steps: int | None = None
+    last: str | None = None
+    quiet: int | None = None
+
+
+class JobBeat(Strict):
+    """The lease kept: the job's token, and how it goes (progress: left out by a script and by older workers)."""
+    token: Token
+    progress: JobProgress | None = None
+
+
+class JobFile(Strict):
+    """log.txt or _แหล่งที่มา.md of a try, already stored (PUT /api/blobs); truncated = only its end was kept."""
+    name: Annotated[str, StringConstraints(max_length=1000)]
+    sha256: Sha
+    size: Annotated[int, Field(ge=0)]
+    truncated: bool = False
+
+
+class JobMetrics(Strict):
+    """Time and cost of a try: seconds, AI tokens (null = the AI tool did not say), where the time went (timing)."""
+    seconds: float
+    tokens: int | None = None
+    timing: dict[str, Any] | None = None
+
+
+class _JobEnd(Strict):
+    """What a finished try sends either way: its lease token, its request_id (the same on every resend, so it counts
+    once), and what it left: log.txt, the time it took, an internet box's sources, the panel's random rolls."""
+    token: Token
+    request_id: Token
+    log: JobFile | None = None
+    metrics: JobMetrics | None = None
+    sources: JobFile | None = None
+    rolls: dict[str, Any] | None = None
+
+
+class JobComplete(_JobEnd):
+    """A job done: what came out of each port, required (none sent finished the job empty and its pieces vanished);
+    {} = a box with no way out. read_check and notes (📝 Notes the box may change) as the worker found them."""
+    outputs: dict[str, list[dict[str, Any]]]
+    read_check: dict[str, Any] | None = None
+    notes: list[dict[str, Any]] | None = None
+
+
+class JobFail(_JobEnd):
+    """A job failed: why, and whether to try it again, said out loud (none sent or the text "false" was tried again).
+    kind = the check that failed (READ_CHECK, QC_SCORE, PANEL_CHECK, AFTER_CHECK, WORKER_PYTHON, FORM_CHECK …): the
+    ones in queue.FAIL_KINDS are counted on the box, any other is kept as a plain failure."""
+    error: str
+    retryable: bool
+    kind: Annotated[str, StringConstraints(max_length=40)] | None = None
+
+
+class DocRecord(Strict):
+    """A document a 📄 box fetched, its original already stored (PUT /api/blobs): the URL's newest version."""
+    url: Annotated[str, StringConstraints(max_length=10_000)]
+    sha256: Sha
+    content_type: Annotated[str, StringConstraints(max_length=1000)]
+    final_url: Annotated[str, StringConstraints(max_length=10_000)]
+    last_modified: Annotated[str, StringConstraints(max_length=1000)] | None
+
+
+class DocWanted(Strict):
+    """A document a 📄 box could not get (status failed / blocked, and why): listed for the team to bring in by hand.
+    request = the box's own document request, as its file wrote it."""
+    url: Annotated[str, StringConstraints(max_length=10_000)]
+    status: Annotated[str, StringConstraints(max_length=40)]
+    note: Free
+    request: dict[str, Any]
+    run: Annotated[str, StringConstraints(max_length=200)] | None
+    box: Free
+    flow: Free | None = None
+
+
+CommentReqs = Annotated[list[dict[str, Any]], Field(max_length=500)]
+CaseId = Annotated[str, StringConstraints(max_length=1000)]
+
+
+class CommentsCheck(Strict):
+    """💬 เปิดคำขอ asks first (item 83): who the desk's must_ask[] names that the file does not hear from yet. must_ask
+    and deferred are the desk file's own, whatever it wrote: comments.must_ask_gaps reports a wrong one as a gap, so
+    the file goes out "ขาดผู้รับ" saying why (refusing it here would fail the whole job instead)."""
+    requests: CommentReqs
+    must_ask: Any
+    deferred: Any = None
+    case_id: CaseId
+    file: dict[str, Any]
+
+
+class CommentsOpen(Strict):
+    """💬 เปิดคำขอ: a file's comment_requests[] into the queue, for this case, from this run's box."""
+    requests: CommentReqs
+    case_id: CaseId
+    run: Annotated[str, StringConstraints(max_length=200)] | None
+    box: Free
+    late_port: Free
+    news_version: Free
+
+
+class CommentsCollect(CommentsOpen):
+    """💬 รวมคำตอบ: what the queue has now for these requests, with who the file defers (deferred: null for a file heard
+    through documents) and hears through documents (file). Both only for a file that is a JSON object."""
+    deferred: Any = None
+    file: dict[str, Any] | None = None
+
+
+class CommentFile(Strict):
+    """A file kept by POST /api/comments/file (a proof of contact, an answer's original), as that route gave it."""
+    sha256: Sha
+    name: Annotated[str, StringConstraints(max_length=1000)] = ""
+    size: Annotated[int, Field(ge=0)] | None = None
+    content_type: Annotated[str, StringConstraints(max_length=200)] = ""
+
+
+CommentPoints = Annotated[list[Annotated[str, StringConstraints(max_length=1000)]], Field(max_length=50)]
+
+
+class CommentSent(Strict):
+    """"บันทึกการส่ง": the channel, to whom, by whom (empty = whoever records it), when (left out = now), and the proof
+    of contact: a note, a file or both (comments.mark_sent refuses neither: no proof = still "รอคนส่ง")."""
+    channel: Annotated[str, StringConstraints(max_length=200)]
+    to: Annotated[str, StringConstraints(max_length=500)] = ""
+    by: Annotated[str, StringConstraints(max_length=200)] = ""
+    at: Annotated[str, StringConstraints(max_length=100)] | None = None
+    proof_note: Annotated[str, StringConstraints(max_length=4000)] = ""
+    proof_file: CommentFile | None = None
+
+
+class CommentAnswer(Strict):
+    """"บันทึกคำตอบ": full / partial / declined, who answered and in what role, when (left out = now), the original
+    (text, file or both), how they may be named, what was and was not answered; answer_id = a fix to that answer."""
+    kind: Literal["full", "partial", "declined"]
+    responder: Annotated[str, StringConstraints(max_length=300)]
+    role: Annotated[str, StringConstraints(max_length=300)] = ""
+    received_at: Annotated[str, StringConstraints(max_length=100)] | None = None
+    text: Annotated[str, StringConstraints(max_length=40_000)] = ""
+    file: CommentFile | None = None
+    attribution: Annotated[str, StringConstraints(max_length=1000)] = ""
+    answered_points: CommentPoints = []
+    unanswered_points: CommentPoints = []
+    answer_id: Annotated[str, StringConstraints(max_length=60)] | None = None
+    claim_ids: CommentPoints = []
+
+
+class CommentUnreachable(Strict):
+    """"ติดต่อไม่ได้": which ways were tried and failed (comments.mark_unreachable refuses an empty note)."""
+    note: Annotated[str, StringConstraints(max_length=4000)]
+
+
+class MemberRequest(Strict):
+    """"ขอสิทธิ์รัน" from the team web: the name the member types (the box on the screen takes 40 letters)."""
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
+
+
+class MemberInstaller(Strict):
+    """"⬇ โหลดตัวติดตั้ง": the address the web reached this Server at, which installer (os: a mistyped one gave the
+    Windows one), sheet = the installer finds the Server through the Google Sheet (false = at that address)."""
+    server: Annotated[str, StringConstraints(max_length=2000)]
+    os: Literal["windows", "mac"]
+    sheet: bool
+
+
+class ViewLinkSet(Strict):
+    """The team web's view-only link: "new" (the old one stops at once) or "off"."""
+    action: Literal["new", "off"]
+
+
+class GatewaySet(Strict):
+    """Open (true) or close (false) the way in from other houses. The text "false" opened it."""
+    open: bool
+
+
+class LocalWorkerSet(Strict):
+    """The worker of this machine: start (slots = jobs at once; left out = the number set last time, else 2) or stop.
+    Any other action STOPPED it and forgot it was wanted. No low ceiling on slots (owner 17 Nov 2026)."""
+    action: Literal["start", "stop"]
+    slots: Annotated[int, Field(ge=1, le=10_000)] | None = None
+
+    @model_validator(mode="after")
+    def _slots(self):
+        if self.action == "stop" and self.slots is not None:
+            raise ValueError("จำนวนงานพร้อมกัน (slots) ใช้กับการเปิด (action: start) เท่านั้น")
+        return self
+
+
+class ScriptFile(FileRef):
+    """A box's script, already stored: its name is the file's name (the packages are read per file)."""
+    name: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+
+
+class ScriptPackages(Strict):
+    """The Python packages these scripts of a box import."""
+    scripts: Annotated[list[ScriptFile], Field(max_length=1000)]
+
+
+class ExamplePdf(Strict):
+    """An uploaded example PDF whose text is read out once, for every agent."""
+    sha256: Sha
+
+
+class ReadTest(Strict):
+    """"ทดสอบอ่าน": the box (its name, Agent settings and machine tags, as the editor sends it) and the AI picked in the
+    window (left out = Codex with the defaults of the machine that takes it)."""
+    box: PanelBox
+    ai: AiPick | None = None
+
+
+# ---------------------------------------------------------------- refusals in Thai
+
+_SAY = {
+    "missing": "ต้องระบุ",
+    "extra_forbidden": "ไม่รู้จักช่องนี้",
+    "string_type": "ต้องเป็นข้อความ",
+    "bool_type": "ต้องเป็น true หรือ false",
+    "int_type": "ต้องเป็นจำนวนเต็ม",
+    "list_type": "ต้องเป็นรายการ",
+    "dict_type": "ต้องเป็นก้อนข้อมูล {…}",
+    "model_type": "ต้องเป็นก้อนข้อมูล {…}",
+    "literal_error": "ค่าไม่ถูก",
+    "string_too_short": "ห้ามว่าง",
+    "string_too_long": "ยาวเกินไป",
+    "too_short": "ต้องมีอย่างน้อยหนึ่งรายการ",
+    "too_long": "มีรายการมากเกินไป",
+    "json_invalid": "ไม่ใช่ JSON",
+    "string_pattern_mismatch": "รูปแบบไม่ถูก",
+    "greater_than_equal": "น้อยเกินไป",
+    "less_than_equal": "มากเกินไป",
+}
+
+
+def thai_errors(errors: list[dict[str, Any]]) -> str:
+    """FastAPI's list of validation errors as one Thai line the screen can show as it is."""
+    parts = []
+    for e in errors:
+        where = ".".join(str(x) for x in e.get("loc", ()) if x not in ("body", "query", "path", "header"))
+        if e.get("type") == "value_error":  # a model's own rule (one_of …): its message is already Thai
+            say = str((e.get("ctx") or {}).get("error") or e.get("msg", ""))
+        elif e.get("type") == "literal_error":
+            expected = (str((e.get("ctx") or {}).get("expected", "")).replace("True", "true").replace("False", "false")
+                        .replace("'", "").replace(" or ", " หรือ "))
+            say = f"ต้องเป็น {expected}".strip()
+        else:
+            say = _SAY.get(str(e.get("type")), str(e.get("msg", "")))
+        parts.append(f"{where}: {say}" if where else say)
+    return "ค่าที่ส่งมาไม่ถูก · " + " · ".join(dict.fromkeys(parts))

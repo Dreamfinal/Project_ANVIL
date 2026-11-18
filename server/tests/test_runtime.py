@@ -646,12 +646,12 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual((s["S"]["here"], s["C"]["ready"]), (3, 3), "the only way on is shut: the pieces sit at S")
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "C"})
+            self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "C"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING", "▶ on C takes nothing through a closed valve")
         r = self.admin.json("POST", "/api/valves", {"flow": name, "gate": "valve8", "open": True})
         self.assertEqual(r["released"], 0, "opening lets nothing out by itself")
         self.assertEqual(stock()["S"]["here"], 3)
-        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "C"})
+        r = self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "C"})
         self.assertEqual(r["inputs"], 3)
         self.assertEqual(self.wait(r["run_id"], timeout=60)["jobs"], {"DONE": 3}, "taken through the open valve")
         self.assertEqual(stock().get("S", {}).get("here", 0), 0)
@@ -2130,7 +2130,8 @@ else:
             self.assertEqual(self.admin.json("PUT", "/api/panel-main", {"controls": main})["count"], 1)
             controls = self.put_json("แผง.json", self.PANEL)
             vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {"m_lang": "อังกฤษ"}})
-            b = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls, "values": vals})
+            b = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls, "values": vals,
+                                                              "with_text": True})
             self.assertEqual(b["count"], 4, "3 of the box + 1 of Main")
             self.assertIn("ตอบเป็นภาษาอังกฤษ", b["text"], "this box set Main's control to English")
             self.assertIn("หาข่าว 5 ข่าว", b["text"], "the box's own controls still build")
@@ -2156,11 +2157,12 @@ else:
         vals = self.put_json("ค่า.json", {"schema": "anvil-panel-values/1", "values": {"src": True, "n": 12}})
         ex = {"type": "agent", "provider": "codex", "agents_md": self.PANEL_MD,
               "panel": {"controls": controls, "values": vals, "count": 3}}
-        preview = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls, "values": vals})
+        preview = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls, "values": vals,
+                                                                "with_text": True})
         self.assertIn("หาข่าวจาก Bloomberg", preview["text"])
         self.assertEqual(preview["random"], [{"control": "crypto", "name": "ข่าวคริปโต", "type": "chance"}])
         unsaved = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls,
-                                                                "values_doc": {"values": {"n": 3}}})
+                                                                "values_doc": {"values": {"n": 3}}, "with_text": True})
         self.assertIn("หาข่าว 3 ข่าว", unsaved["text"], "a preview of values not saved yet")
         light = self.admin.json("POST", "/api/panels/build", {"agents_md": self.PANEL_MD, "controls": controls,
                                                               "values_doc": {"values": {"n": 70}}, "with_text": False})
@@ -2284,15 +2286,15 @@ else:
         # what the analysis made really builds into the AGENTS.md
         cref = self.put_json("แผง.json", res["panel"])
         b = self.admin.json("POST", "/api/panels/build", {"agents_md": md, "controls": cref,
-                                                          "values_doc": {"values": {controls[0]["id"]: True}}})
+                                                          "values_doc": {"values": {controls[0]["id"]: True}}, "with_text": True})
         self.assertEqual(b["problems"], {})
         self.assertIn("(เข้มขึ้น)", b["text"])
         with self.assertRaises(ApiError):
-            self.admin.json("POST", "/api/panels/analyze", {"box": {"executor": {"type": "python"}}})
+            self.admin.json("POST", "/api/panels/analyze", {"box": {"executor": {"type": "python"}}, "level": "กลาง"})
         for bad in ({"effort": 'high" x="1'}, {"model": "gpt 6; rm"}):
             with self.assertRaises(ApiError, msg=f"refused: {bad}"):
                 self.admin.json("POST", "/api/panels/analyze", {"box": {"label": "x", "executor": {
-                    "type": "agent", "provider": "codex", "agents_md": md}}, **bad})
+                    "type": "agent", "provider": "codex", "agents_md": md}}, "level": "กลาง", **bad})
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k5b_a_member_analyses_a_panel_on_their_own_machine(self):
@@ -2628,8 +2630,8 @@ else:
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_r3_read_test_button_returns_a_summary(self):
         t = "r3"
-        node = box("ag", requires=[t], executor={"type": "agent-python", "provider": "codex", "agents_md": self.MD,
-                                                   "scripts": [self.upload("x.py", "print(1)\n")]})
+        node = {"label": "ag", "requires": [t], "executor": {"type": "agent-python", "provider": "codex", "agents_md": self.MD,
+                                                             "scripts": [self.upload("x.py", "print(1)\n")]}}  # as the editor sends it
         self.workers(1, [t], env=self.FAKE)
         run = self.admin.json("POST", "/api/read-test", {"box": node})["run_id"]
         self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
@@ -2639,7 +2641,7 @@ else:
         for h in ("หน้าที่", "ขั้นตอน", "ข้อห้าม"):
             self.assertIn(h, got)
         with self.assertRaises(ApiError):
-            self.admin.json("POST", "/api/read-test", {"box": box("p", executor={"type": "python"})})
+            self.admin.json("POST", "/api/read-test", {"box": {"label": "p", "executor": {"type": "python"}, "requires": []}})
         # owner 18 Nov 2026: "ปุ่มทดสอบอ่าน มันกดรันไม่ได้": a box that holds an Agent of the library is read as the
         # window sends it, not swapped for the library's settings (which lost read_test and did the real work)
         a = self.admin.json("POST", "/api/agents", {"name": "ทดสอบอ่านคลัง", "category": "คลังทดสอบ",
@@ -2657,7 +2659,7 @@ else:
         เปล่า": the read test takes the AI picked in its window, and its view says why it waits, who works on it
         and how far, the time earlier tests took, and the summary at the end."""
         t = "r3b"
-        node = box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": self.MD})
+        node = {"label": "ag", "requires": [t], "executor": {"type": "agent", "provider": "codex", "agents_md": self.MD}}
         pick = {"model": "gpt-test-pick", "effort": "low"}
         run = self.admin.json("POST", "/api/read-test", {"box": node, "ai": pick})["run_id"]
         v = self.admin.json("GET", f"/api/read-test/{run}")
@@ -2843,7 +2845,7 @@ else:
         self.assertEqual(e.exception.code, "NOTHING_WAITING")
         with self.assertRaises(ApiError) as e:
             self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "data": {}}], "pick": pick})
-        self.assertEqual(e.exception.code, "PICK_NEEDS_TAKE")
+        self.assertEqual(e.exception.code, "BAD_REQUEST", "the run's form refuses it before the queue (item 126)")
 
         # the rest, moved again (the last first): the jobs are made, and so claimed, in that order
         rest = [want[5], want[2], want[4]]
@@ -2956,7 +2958,7 @@ else:
                   edge("C", "out", "sx", "in")])
         stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
-        release = lambda g: self.admin.json("POST", "/api/runs", {"version_id": vid, "release": g})  # noqa: E731
+        release = lambda g: self.admin.json("POST", "/api/runs/release", {"version_id": vid, "gate": g})  # noqa: E731
         self.workers(1, [t])
         run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)])
         st = self.wait(run)
@@ -2967,7 +2969,7 @@ else:
         self.assertEqual([(p["kind"], p["to"]) for p in kept], [("kept", ["C"])] * 2, "the list of what is kept, and where it would go")
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock/C?waiting=1")["pieces"], [], "not waiting for C")
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "C"})
+            self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "C"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING", "▶ on C does not empty the store")
         with self.assertRaises(ApiError) as e:  # owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว"
             release("st")
@@ -3044,7 +3046,7 @@ else:
         s = stock()
         self.assertEqual((s.get("A", {}).get("here", 0), s.get("B", {}).get("ready", 0), s["st"]["here"]), (0, 0, 4))
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "B"})
+            self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "B"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING", "pulled: B no longer gets them")
         self.assertEqual(put(all=True, store="st", move=True)["moved"], 0, "nothing left to pull")
 
@@ -3053,7 +3055,7 @@ else:
                  [edge("st", "out", "B", "in")])
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
-        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "release": "st"})
+        r = self.admin.json("POST", "/api/runs/release", {"version_id": vid, "gate": "st"})
         self.assertEqual(r["inputs"], 4)
         st = self.wait(r["run_id"])
         self.assertEqual(st["jobs"], {"DONE": 4}, "B worked on them without A")
@@ -3253,6 +3255,193 @@ else:
         # 🖥 a machine: paused is said
         refused(lambda: post("/api/workers/w_none/pause", {}), "paused: ต้องระบุ")
         refused(lambda: post("/api/workers/w_none/pause", {"paused": "true"}), "paused: ต้องเป็น true หรือ false")
+
+    def test_p126_a_run_is_one_thing_and_an_empty_range_is_refused(self):
+        """Phase 7 item 126 (step 3 of item 122's plan): POST /api/runs did four things picked by which key came
+        ("stock", "release", "factories", or a plain run) and a range sent empty ran the whole factory. Now a route
+        each, a body of one route is refused at another, and a range is whole or refused; nothing starts."""
+        t, name = "p126", "รันอย่างเดียว-p126"
+        f = flow([box("A", requires=[t]), box("B", requires=[t])], [edge("A", "out", "B", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        put = [{"box": "A", "port": "in", "data": {"n": 1}}]
+        run = lambda b: self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": put, **b})  # noqa: E731
+
+        def refused(call, says):
+            with self.assertRaises(ApiError) as e:
+                call()
+            self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"), e.exception.body)
+            self.assertIn(says, e.exception.body["detail"])
+
+        refused(lambda: run({"range": {}}), "อย่างใดอย่างหนึ่ง")  # an empty range: not the whole factory
+        refused(lambda: run({"range": {"boxes": []}}), "range.boxes: ต้องมีอย่างน้อยหนึ่งรายการ")
+        refused(lambda: run({"range": {"from": "A"}}), "ทั้งกล่องแรก (from) และกล่องสุดท้าย (to)")
+        refused(lambda: run({"range": {"from": "", "to": "B"}}), "range.from: ห้ามว่าง")
+        refused(lambda: run({"range": {"from": "A", "to": "A", "boxes": ["A"]}}), "อย่างใดอย่างหนึ่ง")
+        refused(lambda: run({"stock": "A"}), "stock: ไม่รู้จักช่องนี้")  # ▶ on a box is /api/runs/box
+        refused(lambda: run({"release": "st"}), "release: ไม่รู้จักช่องนี้")
+        refused(lambda: run({"factories": [name]}), "factories: ไม่รู้จักช่องนี้")
+        refused(lambda: run({"take": "everything"}), "take: ต้องเป็น first หรือ all")
+        refused(lambda: run({"pick": ["x"]}), "(take)")
+        refused(lambda: run({"inbox": "false"}), "inbox: ต้องเป็น true หรือ false")
+        refused(lambda: run({"series": {"conc": 0}}), "series.conc")
+        refused(lambda: run({"series": {"conc": 2, "how": "later"}}), "series.how: ต้องเป็น finish หรือ now")
+        refused(lambda: self.admin.json("POST", "/api/runs", {"inputs": put}), "version_id หรือ flow")
+        refused(lambda: self.admin.json("POST", "/api/runs/box", {"version_id": vid}), "box: ต้องระบุ")
+        refused(lambda: self.admin.json("POST", "/api/runs/group", {"version_id": vid, "factories": []}),
+                "factories: ต้องมีอย่างน้อยหนึ่งรายการ")
+        refused(lambda: self.admin.json("POST", "/api/runs/group", {"version_id": vid, "factories": [name], "range": {"from": "A", "to": "A"}}),
+                "range: ไม่รู้จักช่องนี้")
+        with self.assertRaises(ApiError) as e:  # a box the flow does not have: the queue refuses it, nothing starts
+            self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "ไม่มีกล่องนี้"})
+        self.assertEqual(e.exception.status, 422)
+        self.assertNotEqual(e.exception.code, "BAD_REQUEST", "the form was right; the box is what is not there")
+        self.assertEqual(self.db.factory(name).runs.count_documents({}), 0, "not one run started")
+        self.workers(1, [t])
+        r = run({"range": {"from": "A", "to": "A"}})
+        self.assertEqual(self.wait(r["run_id"])["boxes"].get("B"), None, "said out loud: A alone")
+
+    def test_p135_agents_panels_memory_and_clocks_refuse_a_wrong_body(self):
+        """Phase 7 item 135 (step 5 of item 122's plan): {"all": "false"} emptied a memory bucket, {"active": "false"}
+        turned the clocks on, {"force": "false"} started a paid AI run, a mistyped level became "กลาง", requires sent
+        as one text became its letters, a flow_doc with no name was published under "". Each is refused in Thai now,
+        and nothing happens."""
+        from anvil.memory import ENTRIES
+        t, name, bucket = "p135", "นาฬิกา-p135", "ถัง-p135"
+        f = {**flow([gate("clk", "clock", [], ["tick"], every_minutes=60), box("C", requires=[t])],
+                    [edge("clk", "tick", "C", "in")]), "name": name}
+        self.admin.json("PUT", f"/api/flows/{name}", f)
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+
+        def refused(call, says):
+            with self.assertRaises(ApiError) as e:
+                call()
+            self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"), e.exception.body)
+            self.assertIn(says, e.exception.body["detail"])
+
+        # 🛢 memory: a bucket of two entries stays as it is
+        self.admin.json("POST", "/api/memory", {"name": bucket})
+        self.db.central[ENTRIES].insert_many([{"_id": f"p135-{i}", "bucket": bucket, "label": str(i)} for i in (1, 2)])
+        forget = lambda b: self.admin.json("POST", f"/api/memory/{urllib.request.quote(bucket)}/delete", b)  # noqa: E731
+        refused(lambda: forget({"all": "false"}), "all: ต้องเป็น true")
+        refused(lambda: forget({"ids": ["p135-1"], "all": True}), "อย่างใดอย่างหนึ่ง")
+        refused(lambda: forget({}), "อย่างใดอย่างหนึ่ง")
+        refused(lambda: forget({"drop": True}), "drop: ไม่รู้จักช่องนี้")
+        self.assertEqual(self.db.central[ENTRIES].count_documents({"bucket": bucket}), 2, "nothing was forgotten")
+        self.assertEqual(forget({"ids": ["p135-1"]})["deleted"], 1)
+        # ⏰ clocks: stay off, nothing published under ""
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/schedule", {"active": "false"}),
+                "active: ต้องเป็น true หรือ false")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/schedule", {"active": False, "flow": f}), "(active: true)")
+        self.assertFalse(self.admin.json("GET", f"/api/flows/{name}/schedule")["active"], "the clocks stayed off")
+        refused(lambda: self.admin.json("POST", "/api/clocks/fire", {"gate": "clk", "flow_doc": f}), "ต้องมากับชื่อโรงงาน (flow)")
+        refused(lambda: self.admin.json("POST", "/api/clocks/fire", {"gate": "clk", "version_id": vid, "flow": name}),
+                "อย่างใดอย่างหนึ่ง")
+        self.assertEqual(self.db.factory(name).runs.count_documents({}), 0, "no clock fired")
+        # 🎛 panels: no AI run starts
+        # a factory not made yet (this test run alone: no panel analysed before) has no runs
+        runs = lambda: sum(f.runs.count_documents({}) for f in map(self.db.factory, ("วิเคราะห์แผง", "ปรับปรุงแผง")) if f is not None)  # noqa: E731
+        before = runs()
+        pbox = {"label": "x", "requires": [t], "executor": {"type": "agent", "provider": "codex", "agents_md": "# หน้าที่\nช่วย\n"}}
+        refused(lambda: self.admin.json("POST", "/api/panels/improve", {"box": pbox, "controls": self.PANEL, "force": "false"}),
+                "force: ต้องเป็น true หรือ false")
+        refused(lambda: self.admin.json("POST", "/api/panels/analyze", {"box": pbox, "level": "กลาก"}),
+                "level: ต้องเป็น น้อย, กลาง หรือ มาก")
+        refused(lambda: self.admin.json("POST", "/api/panels/analyze", {"box": {**pbox, "requires": t}, "level": "กลาง"}),
+                "box.requires: ต้องเป็นรายการ")
+        refused(lambda: self.admin.json("POST", "/api/panels/analyze", {"box": pbox, "level": "กลาง", "existing": {"a": 1}}),
+                "existing: ต้องเป็นรายการ")
+        refused(lambda: self.admin.json("POST", "/api/panels/analyze", {"box": pbox, "level": "กลาง", "model": None}),
+                "ห้ามส่ง null")
+        self.assertEqual(runs(), before, "no AI run started")
+        cref = self.put_json("แผง-p135.json", self.PANEL)
+        refused(lambda: self.admin.json("POST", "/api/panels/build", {"agents_md": "#", "controls": cref, "values_doc": {},
+                                                                      "with_text": "false"}), "with_text: ต้องเป็น true หรือ false")
+        refused(lambda: self.admin.json("POST", "/api/panels/build", {"agents_md": "#", "controls": cref, "values": cref,
+                                                                      "values_doc": {}, "with_text": True}), "อย่างใดอย่างหนึ่ง")
+        refused(lambda: self.admin.json("POST", "/api/panels/fake", {"count": True}), "count: ต้องเป็นจำนวนเต็ม")
+        # 🤖 the library: an over-long category is refused, not cut; null is not "leave it"
+        d = {"type": "agent", "provider": "codex", "agents_md": "# x\n"}
+        refused(lambda: self.admin.json("POST", "/api/agents", {"name": "x", "category": "ก" * 81, "def": d}), "category: ยาวเกินไป")
+        refused(lambda: self.admin.json("POST", "/api/agents", {"name": "x", "total": True, "def": d}), "total: ต้องเป็นจำนวนเต็ม")
+        a = self.admin.json("POST", "/api/agents", {"name": "ผู้ช่วย-p135", "def": d})
+        refused(lambda: self.admin.json("PUT", f"/api/agents/{a['id']}", {"name": None}), "ส่ง null ไม่ได้")
+        refused(lambda: self.admin.json("PUT", f"/api/agents/{a['id']}", {}), "บอกสิ่งที่จะเปลี่ยน")
+        self.assertEqual(self.admin.json("PUT", f"/api/agents/{a['id']}", {"category": "หมวด-p135"})["name"], "ผู้ช่วย-p135")
+        # 📥 more than 5000 pieces at once: refused, not cut
+        up = self.upload("p135.md", "หนึ่ง")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/inbox/import",
+                                        {"inbox": "ib", "pieces": [{"items": [up]}] * 5001}), "pieces: มีรายการมากเกินไป")
+        self.admin.json("DELETE", f"/api/agents/{a['id']}")
+
+    def test_p136_machines_joining_and_comments_refuse_a_wrong_body(self):
+        """Phase 7 item 136 (the last family of item 122's plan): a fail with no "retryable" or the text "false" was
+        tried again, a complete with no outputs finished the job empty and its pieces vanished, a mistyped os gave the
+        Windows installer, {"open": "false"} opened the way in, {"action": "slots"} stopped this machine's worker, tags
+        sent as one text became their letters. Each is refused in Thai and nothing changes; what every worker version
+        sends still goes through."""
+        t = "p136"
+
+        def refused(call, says):
+            with self.assertRaises(ApiError) as e:
+                call()
+            self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"), e.exception.body)
+            self.assertIn(says, e.exception.body["detail"])
+
+        join = {"X-Join-Token": JOIN}
+        # 🖥 a machine joins: tags as one text are refused (no machine with the tags p, 1, 3, 0)
+        refused(lambda: Client(self.url).json("POST", "/api/workers/register", {"name": "p136-letters", "tags": t},
+                                              headers=join), "tags: ต้องเป็นรายการ")
+        self.assertIsNone(self.db.workers.find_one({"name": "p136-letters"}))
+        reg = Client(self.url).json("POST", "/api/workers/register", {"name": "p136-pc", "tags": [t], "slots": 1}, headers=join)
+        w = Client(self.url, reg["key"])
+        refused(lambda: w.json("POST", "/api/worker/claim", {"tags": t}), "tags: ต้องเป็นรายการ")
+        run = self.start(flow([box("A", requires=[t])], []), [{"box": "A", "port": "in", "data": {"n": 1}}])
+        job = w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]  # as a worker before 7 Nov 2026: tags only
+        self.assertEqual(job["box"]["id"], "A")
+        url = lambda op: f"/api/worker/jobs/{job['job_id']}/{op}"  # noqa: E731
+        w.json("POST", url("heartbeat"), {"token": job["token"]})  # an older worker: no progress
+        w.json("POST", url("heartbeat"), {"token": job["token"], "progress": {"model": None, "effort": None, "steps": 0,
+                                                                              "last": None, "quiet": 2}})
+        end = {"token": job["token"], "request_id": f"{job['job_id']}:1:p136"}
+        refused(lambda: w.json("POST", url("fail"), {**end, "error": "boom"}), "retryable: ต้องระบุ")
+        refused(lambda: w.json("POST", url("fail"), {**end, "error": "boom", "retryable": "false"}),
+                "retryable: ต้องเป็น true หรือ false")
+        refused(lambda: w.json("POST", url("complete"), end), "outputs: ต้องระบุ")
+        mine = self.db.jobs.find_one({"_id": job["job_id"]})
+        self.assertEqual((mine["status"], mine["attempt"]), ("CLAIMED", 1), "not tried again, not finished empty")
+        w.json("POST", url("complete"), {**end, "outputs": {"out": [{"items": [], "data": {"n": 1}}]},
+                                         "metrics": {"seconds": 1, "tokens": None}})
+        self.assertEqual(self.wait(run, timeout=30)["jobs"], {"DONE": 1})
+        # 👥 the installer: a mistyped os, or no sheet, is refused; the member's ticket stays as it was
+        far = {"X-Forwarded-For": "203.0.113.130"}
+        m = Client(self.url).json("POST", "/api/members/request", {"name": "p136"}, headers=far)
+        key = {**far, "X-Member-Key": m["key"]}
+        ticket = lambda: self.db.members.find_one({"_id": m["member_id"]})["ticket_hash"]  # noqa: E731
+        before = ticket()
+        refused(lambda: Client(self.url).json("POST", "/api/members/installer", {"server": self.url, "os": "mca", "sheet": False},
+                                              headers=key), "os: ต้องเป็น windows หรือ mac")
+        refused(lambda: Client(self.url).json("POST", "/api/members/installer", {"server": self.url, "os": "windows"},
+                                              headers=key), "sheet: ต้องระบุ")
+        self.assertEqual(ticket(), before, "no new ticket")
+        # 🌐 the way in from other houses, 🖥 this machine's worker: untouched by the text "false" or the action "slots"
+        gw, local = self.admin.json("GET", "/api/gateway"), self.admin.json("GET", "/api/workers")["local"]
+        refused(lambda: self.admin.json("POST", "/api/gateway", {"open": "false"}), "open: ต้องเป็น true หรือ false")
+        refused(lambda: self.admin.json("POST", "/api/gateway", {}), "open: ต้องระบุ")
+        refused(lambda: self.admin.json("POST", "/api/local-worker", {"action": "slots", "slots": 3}),
+                "action: ต้องเป็น start หรือ stop")
+        refused(lambda: self.admin.json("POST", "/api/local-worker", {"action": "stop", "slots": 3}), "(action: start)")
+        self.assertEqual(self.admin.json("GET", "/api/gateway"), gw, "the way in was not touched")
+        self.assertEqual(self.admin.json("GET", "/api/workers")["local"], local, "this machine's worker was not touched")
+        # 💬 a record on a request: a route each, a mistyped kind or an unknown key refused
+        refused(lambda: self.admin.json("POST", "/api/comments/cr_none/answer", {"kind": "ful", "responder": "x", "text": "y"}),
+                "kind: ต้องเป็น full, partial หรือ declined")
+        refused(lambda: self.admin.json("POST", "/api/comments/cr_none/sent", {"channel": "อีเมล", "proof": "x"}),
+                "proof: ไม่รู้จักช่องนี้")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/comments/cr_none/forget", {})
+        self.assertEqual(e.exception.status, 404, "no such record")
+        refused(lambda: self.admin.json("POST", "/api/read-test", {"box": {"label": "x", "executor": {"type": "agent"},
+                                                                          "requires": t}}), "box.requires: ต้องเป็นรายการ")
 
     def test_p15g_waiting_pieces_no_more_at_once_than_asked(self):
         """Owner 13 Nov 2026 (phase 7 item 75): "ฉันตั้งค่าการรัน ว่า 1 session รัน 5 รอบ แต่พอกดรัน มันกลายเป็นรัน 5 session
@@ -3618,7 +3807,7 @@ else:
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/runs", {"version_id": vid, "release": "st"})
+            self.admin.json("POST", "/api/runs/release", {"version_id": vid, "gate": "st"})
         self.assertEqual(e.exception.code, "VALVE_CLOSED")
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["st"]["here"], 1, "still kept")
 
@@ -3639,8 +3828,9 @@ else:
         self.assertEqual((s["A"]["here"], s.get("B", {}).get("ready", 0), s["C"]["ready"]), (2, 0, 2), "as published")
         s = self.admin.json("POST", f"/api/flows/{name}/stock/as-drawn", to_b)["boxes"]
         self.assertEqual((s.get("B", {}).get("ready", 0), s.get("C", {}).get("ready", 0)), (2, 0), "as drawn now: for B")
-        s = self.admin.json("POST", f"/api/flows/{name}/stock/as-drawn", {"nodes": "?"})["boxes"]
-        self.assertEqual(s["C"]["ready"], 2, "not a flow: as published")
+        with self.assertRaises(ApiError) as e:  # not a flow at all: refused (phase 7 item 135), not counted as published
+            self.admin.json("POST", f"/api/flows/{name}/stock/as-drawn", {"nodes": "?"})
+        self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"))
         # the last box of the run's range keeps what it made: no dot leaves it
         self.assertTrue(st["live"]["recent"])
         self.assertEqual({tuple(r["ports"]) for r in st["live"]["recent"]}, {()}, "stayed at A")
@@ -3659,7 +3849,7 @@ else:
         self.admin.json("POST", f"/api/runs/{old}/stop", {"how": "finish"})
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["S"]["ready"], 1)
         self.workers(1, [t])
-        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": "S"})
+        r = self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "S"})
         self.assertEqual(r["inputs"], 1)
         st = self.wait(r["run_id"], timeout=60)
         self.assertEqual(st["jobs"], {"DONE": 1}, "the stopped piece is done, not lost")
@@ -3740,7 +3930,7 @@ else:
                   box("C", requires=[t])],
                  [edge("A", "out", "B", "in"), edge("B", "out", "v10", "in"), edge("v10", "out", "C", "in")])
         stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
-        box_run = lambda b: self.admin.json("POST", "/api/runs", {"version_id": vid, "stock": b})  # noqa: E731
+        box_run = lambda b: self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": b})  # noqa: E731
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
 
         # a stopped run before any machine is on: its work waits at box A
@@ -4215,7 +4405,10 @@ else:
         # the member's files go up first (only what is missing), then the run
         data = "ข่าวจากน้อง".encode("utf-8")
         digest = hashlib.sha256(data).hexdigest()
-        self.assertEqual(web.json("POST", "/api/team/blobs/missing", {"shas": [digest, "nope"]}, headers=key)["missing"], [digest])
+        with self.assertRaises(ApiError) as e:  # a wrong value is refused, not skipped (phase 7 item 134)
+            web.json("POST", "/api/team/blobs/missing", {"shas": [digest, "nope"]}, headers=key)
+        self.assertEqual((e.exception.status, e.exception.code), (422, "BAD_REQUEST"))
+        self.assertEqual(web.json("POST", "/api/team/blobs/missing", {"shas": [digest]}, headers=key)["missing"], [digest])
         req = urllib.request.Request(f"{self.url}/api/team/blobs/{digest}", data=data, method="PUT",
                                      headers={**key, "Content-Type": "application/octet-stream"})
         with urllib.request.urlopen(req, timeout=30) as resp:
@@ -4348,7 +4541,7 @@ else:
         workers_of = lambda rid: {(j.get("lease") or {}).get("worker") for j in self.db.factory("m4-รับ").jobs.find({"run_id": rid})}  # noqa: E731
 
         # "หลายโรงงาน": one press of ▶, a run in each factory, both the member's, on their machine
-        res = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "factories": ["m4-ส่ง", "m4-รับ"],
+        res = web.json("POST", "/api/team/runs/group", {"version_id": v["version_id"], "factories": ["m4-ส่ง", "m4-รับ"],
                                                   "inputs": [{"box": "A", "port": "in", "data": {"n": 5}}]}, headers=key)
         self.assertEqual([x["flow"] for x in res["runs"]], ["m4-รับ", "m4-ส่ง"], "the end of the pipe first")
         rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "m4-รับ")
@@ -4371,7 +4564,7 @@ else:
         qb = urllib.parse.quote("m4-รับ")
         self.assertEqual(web.json("GET", f"/api/team/flows/{qb}/stock", headers=key)["boxes"]["B"]["ready"], 1)
         vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb, "agents": []}, headers=key)
-        r2 = web.json("POST", "/api/team/runs", {"version_id": vb["version_id"], "stock": "B"}, headers=key)
+        r2 = web.json("POST", "/api/team/runs/box", {"version_id": vb["version_id"], "box": "B"}, headers=key)
         self.assertEqual(r2["inputs"], 1)
         self.wait(r2["run_id"], timeout=60)
         self.assertEqual([x["data"] for x in self.admin.json("GET", f"/api/runs/{r2['run_id']}/results")], [{"n": 6}])
@@ -4408,7 +4601,7 @@ else:
         self.assertEqual(r0["from_inbox"], 0, "the owner's run does not take the member's piece")
         self.admin.json("POST", f"/api/runs/{r0['run_id']}/cancel", {})
         vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb, "agents": []}, headers=key)
-        r2 = web.json("POST", "/api/team/runs", {"version_id": vb["version_id"], "stock": "B"}, headers=key)
+        r2 = web.json("POST", "/api/team/runs/box", {"version_id": vb["version_id"], "box": "B"}, headers=key)
         self.assertEqual(r2["inputs"], 1)
         self.wait(r2["run_id"], timeout=60)
         self.assertEqual([len(x["items"]) for x in self.admin.json("GET", f"/api/runs/{r2['run_id']}/results")], [1])
@@ -4488,7 +4681,7 @@ else:
         st = self.wait(self._run_as("p11-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 1}}])["run_id"])
         self.assertEqual(self.admin.json("GET", "/api/flows/p11-รับ/stock")["boxes"]["B"]["ready"], 1, "waits in the inbox, for B")
         va = self.admin.json("POST", "/api/flows/p11-ส่ง/publish", fa)["version_id"]
-        res = self.admin.json("POST", "/api/runs", {"version_id": va, "factories": ["p11-รับ"],
+        res = self.admin.json("POST", "/api/runs/group", {"version_id": va, "factories": ["p11-รับ"],
                                                     "inputs": [{"box": "A", "port": "in", "data": {"n": 2}}]})
         rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "p11-รับ")
         self.wait(res["run_id"])
@@ -4504,7 +4697,7 @@ else:
             self.admin.json("POST", "/api/runs", {"version_id": vb, "inputs": [], "take": "all"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING")
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/runs", {"version_id": va, "factories": ["p11-รับ"], "inputs": [], "take": "all"})
+            self.admin.json("POST", "/api/runs/group", {"version_id": va, "factories": ["p11-รับ"], "inputs": [], "take": "all"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING", "a group with nothing to do anywhere")
         self.assertFalse(list(self.db.factory("p11-รับ").runs.find({"group": {"$exists": True}, "cancelled": {"$ne": True}}))[1:],
                          "the refused group left no run behind")

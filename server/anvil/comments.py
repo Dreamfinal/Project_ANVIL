@@ -21,7 +21,10 @@ import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .bodies import CommentAnswer, CommentFile, CommentSent, CommentUnreachable
 
 TH = timezone(timedelta(hours=7))  # a deadline written without a time zone is Bangkok time
 
@@ -514,26 +517,31 @@ def _get(db, cid: str) -> dict[str, Any]:
     return doc
 
 
-def mark_sent(db, cid: str, body: dict[str, Any], by: str) -> dict[str, Any]:
+def _kept(f: CommentFile | None) -> dict[str, Any] | None:
+    """A file the screen picked (bodies.CommentFile), as a request keeps it."""
+    return _file(f.model_dump()) if f is not None else None
+
+
+def mark_sent(db, cid: str, body: CommentSent, by: str) -> dict[str, Any]:
     """Someone sent the question. Without proof of contact it stays "รอคนส่ง"."""
     doc = _get(db, cid)
-    channel = _text(body.get("channel"), 200)
-    note = _text(body.get("proof_note"))
-    proof = _file(body.get("proof_file"))
+    channel = _text(body.channel, 200)
+    note = _text(body.proof_note)
+    proof = _kept(body.proof_file)
     if not channel:
         raise CommentError("บอกช่องทางที่ส่ง (อีเมล โทรศัพท์ LINE จดหมาย …)")
     if not note and not proof:
         raise CommentError("ต้องมีหลักฐานการติดต่อ: แนบไฟล์ (ภาพอีเมลที่ส่ง ใบส่ง) หรือเขียนรายละเอียดที่ตรวจย้อนได้ "
                            "(เลขอ้างอิงอีเมล เวลาโทรและเบอร์ปลายทาง) · ไม่มีหลักฐาน = ยังเป็น \"รอคนส่ง\"")
-    at = _when(body.get("at"))
-    if body.get("at") and at is None:
+    at = _when(body.at)
+    if body.at and at is None:
         raise CommentError("เวลาส่งไม่ถูกต้อง")
     now = _now()
     at = at or now
     if at > now + timedelta(minutes=5):
         raise CommentError("เวลาส่งอยู่ในอนาคต")
-    sent = {"at": at.isoformat(), "by": _text(body.get("by"), 200) or by, "channel": channel, "proof_note": note,
-            "proof_file": proof, "to": _text(body.get("to"), 500), "recorded_by": by, "recorded_at": now}
+    sent = {"at": at.isoformat(), "by": _text(body.by, 200) or by, "channel": channel, "proof_note": note,
+            "proof_file": proof, "to": _text(body.to, 500), "recorded_by": by, "recorded_at": now}
     new = doc["status"] if doc["status"] not in ("waiting_send", "unreachable") else "sent"
     db.comment_requests.update_one({"_id": doc["_id"]}, {
         "$set": {"sent": sent, "status": new, "updated_at": now},
@@ -541,9 +549,9 @@ def mark_sent(db, cid: str, body: dict[str, Any], by: str) -> dict[str, Any]:
     return result(_get(db, cid))
 
 
-def mark_unreachable(db, cid: str, body: dict[str, Any], by: str) -> dict[str, Any]:
+def mark_unreachable(db, cid: str, body: CommentUnreachable, by: str) -> dict[str, Any]:
     doc = _get(db, cid)
-    note = _text(body.get("note"))
+    note = _text(body.note)
     if not note:
         raise CommentError("บอกว่าติดต่อทางไหนแล้วไม่สำเร็จ (เช่น อีเมลตีกลับ เบอร์ไม่มีผู้รับ)")
     if doc.get("answers"):
@@ -555,33 +563,31 @@ def mark_unreachable(db, cid: str, body: dict[str, Any], by: str) -> dict[str, A
     return result(_get(db, cid))
 
 
-def add_answer(db, cid: str, body: dict[str, Any], by: str) -> dict[str, Any]:
+def add_answer(db, cid: str, body: CommentAnswer, by: str) -> dict[str, Any]:
     """An answer came back (or a fix to one recorded before: answer_id → its next version). An answer that comes
     after a 💬 รวมคำตอบ already took this request goes out of that box's "late" way out."""
     doc = _get(db, cid)
     if not doc.get("sent"):
         raise CommentError("บันทึกการส่งก่อน (ใคร ส่งเมื่อไร ช่องทางไหน หลักฐาน) แล้วค่อยบันทึกคำตอบ")
-    kind = body.get("kind")
-    if kind not in ANSWER_KINDS:
-        raise CommentError("บอกว่าเป็นคำตอบครบ ตอบบางส่วน หรือปฏิเสธชัดแจ้ง")
-    text = _text(body.get("text"), LONG)
-    file = _file(body.get("file"))
+    kind = body.kind  # full · partial · declined (bodies.CommentAnswer refuses anything else)
+    text = _text(body.text, LONG)
+    file = _kept(body.file)
     if not text and not file:
         raise CommentError("ใส่คำตอบตามต้นฉบับ หรือแนบไฟล์คำตอบ")
-    responder = _text(body.get("responder"), 300)
+    responder = _text(body.responder, 300)
     if not responder:
         raise CommentError("บอกผู้ตอบ (ชื่อหรือหน่วยงาน)")
-    received = _when(body.get("received_at"))
-    if body.get("received_at") and received is None:
+    received = _when(body.received_at)
+    if body.received_at and received is None:
         raise CommentError("เวลารับคำตอบไม่ถูกต้อง")
     now = _now()
     received = received or now
-    points = lambda k: [_text(x, 1000) for x in body.get(k) or [] if _text(x, 1000)][:50] if isinstance(body.get(k), list) else []
-    unanswered = points("unanswered_points")
+    points = lambda xs: [_text(x, 1000) for x in xs if _text(x, 1000)]  # noqa: E731  (the model holds the size)
+    unanswered = points(body.unanswered_points)
     if kind == "partial" and not unanswered:
         raise CommentError("ตอบบางส่วน: บอกข้อที่ยังไม่ได้ตอบ")
     answers = doc.get("answers") or []
-    fix = _text(body.get("answer_id"), 60)
+    fix = _text(body.answer_id, 60)
     if fix:
         before = next((a for a in answers if a["answer_id"] == fix and not a.get("replaced")), None)
         if before is None:
@@ -590,9 +596,9 @@ def add_answer(db, cid: str, body: dict[str, Any], by: str) -> dict[str, Any]:
     else:
         aid, version = f"ans{len({a['answer_id'] for a in answers}) + 1}", 1
     ans = {"answer_id": aid, "version": version, "kind": kind, "text": text, "file": file, "responder": responder,
-           "role": _text(body.get("role"), 300), "received_at": received.isoformat(),
-           "attribution": _text(body.get("attribution"), 1000), "answered_points": points("answered_points"),
-           "unanswered_points": unanswered, "claim_ids": [c for c in points("claim_ids")] or (doc.get("request") or {}).get("claim_ids") or [],
+           "role": _text(body.role, 300), "received_at": received.isoformat(),
+           "attribution": _text(body.attribution, 1000), "answered_points": points(body.answered_points),
+           "unanswered_points": unanswered, "claim_ids": points(body.claim_ids) or (doc.get("request") or {}).get("claim_ids") or [],
            "recorded_by": by, "recorded_at": now}
     status = ANSWER_KINDS[kind]
     upd: dict[str, Any] = {"$set": {"status": status, "updated_at": now}, "$push": {"history": {

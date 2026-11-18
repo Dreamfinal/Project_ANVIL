@@ -24,6 +24,9 @@ const fieldsOf = (a: object | null | undefined, b: object | null | undefined) =>
   [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter((k) => k !== "id");
 const val = (x: unknown, k: string) => (x as Rec | null | undefined)?.[k];
 
+/** the most changes one sync carries (server bodies.py MAX_LIVE_OPS refuses more): the rest go with the next sync */
+const MAX_OPS = 500;
+
 /** what is different between what the Server has and the board, as ops */
 function diffOps(base: Maps, f: Flow): LiveOp[] {
   const ops: LiveOp[] = [];
@@ -275,7 +278,9 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
       scan();
       // not joined, or back after no connection: ask for the whole flow first, send after
       const inStep = st.joined && !st.offline && st.epoch != null;
-      const ops = inStep && !st.paused && canEditRef.current ? diffOps(st.base, currentFlow()) : [];
+      const all = inStep && !st.paused && canEditRef.current ? diffOps(st.base, currentFlow()) : [];
+      const ops = all.slice(0, MAX_OPS);
+      // only these go into the base below: the rest are still different, and go with the sync right after this one
       const want = [...boxWant.current, ...(agentWant.current ? [agentWant.current] : [])];
       const take = takeoverKey.current;
       takeoverKey.current = null;
@@ -324,6 +329,7 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
       if (fns.current.onBase && !st.paused && Date.now() - st.baseSaved > 2000) { st.baseSaved = Date.now(); fns.current.onBase(flowOf(name, st.base)); }
       const others = r.people.some((p) => p.cid !== cid);
       delay = document.hidden ? 5000 : others ? 1000 : 2500;
+      if (all.length > ops.length) st.again = true;
     } catch (e) {
       if (!st.alive) return;
       if (e instanceof LiveGone) {
@@ -374,7 +380,7 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
       // board already holds THAT flow's boxes here: what goes up is this flow's board as last looked at, never
       // the new one (10 Nov 2026 this sent "delete every box" to the news factory when an empty one was opened)
       const board = boardKey.current === myKey ? toFlow(name, nodesRef.current, edgesRef.current) : flowOf(name, st.prev);
-      const pending = st.joined && !st.offline && !st.paused && canEditRef.current ? diffOps(st.base, board) : [];
+      const pending = st.joined && !st.offline && !st.paused && canEditRef.current ? diffOps(st.base, board).slice(0, MAX_OPS) : [];
       st.alive = false;
       window.clearTimeout(st.timer);
       if (st.joined) api.liveSync(name, { cid, epoch: st.epoch, since: st.rev, ops: pending, selected: [], want: [] }).catch(() => {});

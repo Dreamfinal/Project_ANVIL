@@ -457,16 +457,17 @@ def entries(db: Database, bucket: str, search: str = "", skip: int = 0, limit: i
     return {"total": total, "entries": rows}
 
 
-def remove(db: Database, bucket: str, ids: list[str] | None = None, everything: bool = False, drop: bool = False) -> dict[str, Any]:
-    """Take entries out of the bucket (ids), empty it (everything) or delete it with its entries (drop)."""
+def remove(db: Database, bucket: str, ids: Any) -> dict[str, Any]:
+    """Take entries out of the bucket: these ids, or stock.ALL = empty it (the bucket itself stays). Nothing else
+    is "all": a list left out is a mistake in the caller (bodies.MemoryDelete says it out loud)."""
+    from .stock import ALL
     c = store.central(db)
-    if everything or drop:
+    if ids is ALL:
         n = c[ENTRIES].delete_many({"bucket": bucket}).deleted_count
         c[KEYS].delete_many({"bucket": bucket})
-        if drop:
-            c[BUCKETS].delete_one({"_id": bucket})
         return {"deleted": n}
-    ids = [i for i in ids or [] if isinstance(i, str)][:5000]
+    if not (isinstance(ids, list) and all(isinstance(i, str) for i in ids)):
+        raise TypeError("ids: a list of entry ids, or stock.ALL")
     n = c[ENTRIES].delete_many({"bucket": bucket, "_id": {"$in": ids}}).deleted_count
     c[KEYS].delete_many({"bucket": bucket, "entry": {"$in": ids}})
     return {"deleted": n}

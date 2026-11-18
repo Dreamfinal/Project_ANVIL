@@ -162,11 +162,13 @@ async function shareShelf(): Promise<void> {
   const mem = loadMember();
   if (!mem || !namesFollowed) return;
   const mine = (await store.listAgents()).filter((a) => !ownerIds.has(a.id));
-  const { want } = await memberCall<{ want: string[] }>(mem, "POST", "/api/team/shelf/sync", { have: mine.map((a) => ({ id: a.id, updated_at: a.updated_at })) });
+  const { want } = await memberCall<{ want: string[] }>(mem, "POST", "/api/team/shelf/sync", { have: mine.map((a) => ({ id: a.id, updated_at: a.updated_at ?? null })) });
   const send = mine.filter((a) => want.includes(a.id));
   if (!send.length) return;
   try { await uploadMissing(mem, [...new Set(send.flatMap((a) => executorRefs(a.def)))], store.getBlob); } catch { /* a view-only member, or a file lost here: the work goes without it */ }
-  for (let i = 0; i < send.length; i += 50) await memberCall(mem, "POST", "/api/team/shelf/put", { agents: send.slice(i, i + 50) });
+  // exactly the keys the Server takes (bodies.py ShelfAgent, phase 7 item 134): it refuses one it does not know
+  const whole = send.map((a) => ({ id: a.id, name: a.name, category: a.category ?? "", total: a.total ?? 1, def: a.def, updated_at: a.updated_at ?? null }));
+  for (let i = 0; i < whole.length; i += 50) await memberCall(mem, "POST", "/api/team/shelf/put", { agents: whole.slice(i, i + 50) });
 }
 /** one Agent of another machine, with the files it names kept in this browser */
 async function shelfAgent(key: string, id: string): Promise<unknown> {
@@ -402,17 +404,29 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       const flow = (await body()) as Flow;
       const state = shareState(flow, await store.listAgents());
       await up(stateRefs(state));
-      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b }, agents: state.agents });
+      // each Agent with exactly the keys the Server takes (bodies.py PublishAgent, phase 7 item 134)
+      const agents = state.agents.map((a) => ({ id: a.id, name: a.name ?? a.id, category: a.category ?? "", total: a.total ?? 1, def: a.def }));
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b }, agents });
     }
-    if (is("POST", "runs")) {
+    // ▶ a plain run · "▶" on a box · "ปล่อยออก" · several factories: a route each at the Server (phase 7 item 126); the
+    // files put in go up first. Only what the team's routes take is passed on (no machines, no inboxes)
+    if (is("POST", "runs") || is("POST", "runs", "group")) {
       const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown;
-        range?: unknown; stock?: string; release?: string; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string };
-        pick?: string[] };
+        range?: unknown; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string }; pick?: string[] };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
-      const r = await pass<{ run_id: string }>("POST", "/api/team/runs",
-        { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts, series: q.series, range: q.range, stock: q.stock,
-          release: q.release, take: q.take, factories: q.factories, ai: q.ai, pick: q.pick });
-      return r;
+      return b === "group"
+        ? pass<{ run_id: string }>("POST", "/api/team/runs/group", { version_id: q.version_id, factories: q.factories, inputs: q.inputs ?? [],
+          max_attempts: q.max_attempts, series: q.series, take: q.take, ai: q.ai })
+        : pass<{ run_id: string }>("POST", "/api/team/runs", { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts,
+          series: q.series, range: q.range, take: q.take, ai: q.ai, pick: q.pick });
+    }
+    if (is("POST", "runs", "box")) {
+      const q = (await body()) as { version_id: string; box: string };
+      return pass("POST", "/api/team/runs/box", { version_id: q.version_id, box: q.box });
+    }
+    if (is("POST", "runs", "release")) {
+      const q = (await body()) as { version_id: string; gate: string; ai?: unknown };
+      return pass("POST", "/api/team/runs/release", { version_id: q.version_id, gate: q.gate, ai: q.ai });
     }
     // ---- the left tab's project list (phase 7 10F): the flows opened to the team
     if (is("GET", "projects", "overview")) return pass("GET", "/api/team/overview");

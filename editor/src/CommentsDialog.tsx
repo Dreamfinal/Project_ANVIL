@@ -4,7 +4,7 @@
  * when, how they may be named, what they did not answer). No proof of sending = "รอคนส่ง". An answer recorded after
  * 💬 รวมคำตอบ closed the round goes to 7.1 by itself (waiting there for ▶). */
 import { useEffect, useState } from "react";
-import { api, type CommentFile, type CommentRequest } from "./api";
+import { api, type CommentAnswer, type CommentFile, type CommentRequest } from "./api";
 import { TEAM } from "./team/mode";
 
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
@@ -43,19 +43,18 @@ function Act({ r, mode, done }: { r: CommentRequest; mode: Mode; done: (msg: str
   const v = (k: string) => f[k] ?? "";
   const on = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const go = async () => {
+    if (!mode) return;
     setBusy(true); setErr("");
     try {
-      let body: Record<string, unknown>;
-      if (mode === "sent") {
-        body = { channel: v("channel"), to: v("to"), by: v("by"), at: v("at") || undefined, proof_note: v("proof_note"), proof_file: file };
-      } else if (mode === "answer") {
-        body = { kind: v("kind"), responder: v("responder"), role: v("role"), received_at: v("received_at") || undefined,
-          text: v("text"), file, attribution: v("attribution"), answered_points: lines(v("answered")),
-          unanswered_points: lines(v("unanswered")), answer_id: v("answer_id") || undefined };
-      } else {
-        body = { note: v("note") };
-      }
-      const { request } = await api.commentAction(r.id, mode as "sent" | "answer" | "unreachable", body);
+      // a route each (server bodies.CommentSent / CommentAnswer / CommentUnreachable)
+      const { request } = mode === "sent"
+        ? await api.commentAction(r.id, "sent", { channel: v("channel"), to: v("to"), by: v("by"), at: v("at") || undefined,
+          proof_note: v("proof_note"), proof_file: file })
+        : mode === "answer"
+          ? await api.commentAction(r.id, "answer", { kind: v("kind") as CommentAnswer["kind"], responder: v("responder"),
+            role: v("role"), received_at: v("received_at") || undefined, text: v("text"), file, attribution: v("attribution"),
+            answered_points: lines(v("answered")), unanswered_points: lines(v("unanswered")), answer_id: v("answer_id") || undefined })
+          : await api.commentAction(r.id, "unreachable", { note: v("note") });
       const late = request.late;
       done(late?.packet ? `บันทึกแล้ว · คำตอบมาหลังปิดรอบ ส่งไปรอที่ 7.1 ในโรงงาน ${late.to} แล้ว (กด ▶ ที่กล่องนั้น)`
         : late?.why ? `บันทึกแล้ว · คำตอบมาหลังปิดรอบ: ${late.why}` : `บันทึกแล้ว · ${request.status}`);

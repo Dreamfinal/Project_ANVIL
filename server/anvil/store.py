@@ -91,6 +91,44 @@ class FactoryDB(Database):
         return hash(self.real.name)
 
 
+class WrongDatabase(RuntimeError):
+    """A factory's own collection (runs, jobs, packets … FACTORY_COLLECTIONS) asked of the central database."""
+
+
+class CentralDB(Database):
+    """The central database as the Server holds it (db.connect): it refuses the collections that live in each
+    factory's own database (phase 7 item 127, step 4 of item 122's plan). Reading db.runs from it found nothing,
+    and writing made a copy no factory reads: now it fails at once and says where to look. Lint L4 catches the
+    simple case while the code is written; this catches the rest when it runs.
+    Reach a factory with for_flow(db, name) / queue.on_run / on_version / on_job; a whole-database tool that must
+    see every collection by name (the one-time 10D move, backup) uses plain(db)."""
+
+    def __getitem__(self, name: str):
+        if name in FACTORY_COLLECTIONS:
+            raise WrongDatabase(f"{name} อยู่ในฐานข้อมูลของแต่ละโรงงาน ไม่ใช่ฐานข้อมูลกลาง: ใช้ store.for_flow(db, ชื่อโรงงาน)"
+                                " หรือ queue.on_run / on_version / on_job")
+        return super().__getitem__(name)
+
+    def get_collection(self, name: str, *a, **k):
+        self[name]  # the same refusal
+        return super().get_collection(name, *a, **k)
+
+
+def guarded(db: Database) -> CentralDB:
+    """The central database with the refusal (what db.connect hands out)."""
+    if isinstance(db, CentralDB):
+        return db
+    return CentralDB(db.client, db.name, db.codec_options, db.read_preference, db.write_concern, db.read_concern)
+
+
+def plain(db: Database) -> Database:
+    """The central database without the refusal. Only for code that walks every collection by name: the one-time
+    10D move (migrate) and backup / restore (an old backup still has runs in the central database). Never for
+    working on a run: that goes through the factory's own database."""
+    c = central(db)
+    return c.client.get_database(c.name, c.codec_options, c.read_preference, c.write_concern, c.read_concern)
+
+
 def central(db: Database) -> Database:
     return db.central if isinstance(db, FactoryDB) else db
 
@@ -312,18 +350,19 @@ def migrate(c: Database, log=print) -> dict[str, Any] | None:
     Safe to stop half way: the next start copies again (what is there already is skipped)."""
     if c.settings.find_one({"_id": MIGRATED}):
         return None
-    present = sorted(set(c.list_collection_names()) & FACTORY_COLLECTIONS)
-    used = [n for n in present if c[n].estimated_document_count()]
+    old = plain(c)  # the old shared runs, jobs … are what this moves: by name, without CentralDB's refusal
+    present = sorted(set(old.list_collection_names()) & FACTORY_COLLECTIONS)
+    used = [n for n in present if old[n].estimated_document_count()]
     if not used:
         for n in present:  # empty ones made by an older Server: not needed in the central database any more
-            c.drop_collection(n)
+            old.drop_collection(n)
         c.settings.replace_one({"_id": MIGRATED}, {"_id": MIGRATED, "at": _now(), "moved": []}, upsert=True)
         return {}
     log(f"[anvil] 10D: moving runs into one database per factory ({', '.join(used)})")
-    vname, rname = _owners(c)
+    vname, rname = _owners(old)
     moved: dict[str, dict[str, int]] = {}
     for coll in used:
-        for batch in _batches(c[coll].find({})):
+        for batch in _batches(old[coll].find({})):
             per: dict[str, list[dict[str, Any]]] = {}
             for d in batch:
                 name = _owner(coll, d, vname, rname)
@@ -343,7 +382,7 @@ def migrate(c: Database, log=print) -> dict[str, Any] | None:
     existing = set(c.list_collection_names())
     for coll in present:
         target = OLD_PREFIX + coll if OLD_PREFIX + coll not in existing else f"{OLD_PREFIX}{stamp}_{coll}"
-        c[coll].rename(target)
+        old[coll].rename(target)
     c.settings.replace_one({"_id": MIGRATED}, {"_id": MIGRATED, "at": _now(),  # a list: names may hold a "."
                                                "moved": [{"flow": n, "counts": v} for n, v in moved.items()]}, upsert=True)
     log(f"[anvil] 10D: moved {sum(sum(v.values()) for v in moved.values())} documents into {len(moved)} factories;"

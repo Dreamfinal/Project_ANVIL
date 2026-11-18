@@ -13,20 +13,22 @@ using it changes (publishing always takes the latest settings from the library).
 from __future__ import annotations
 
 import json
-import re
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
+
+from pydantic import BaseModel, ValidationError
 
 # box_agent / resolve live in agent_refs.py: the team web's browser runs them, and it has no pydantic or bodies.py
 # (owner 18 Nov 2026: with them here the team web's flow checker did not start, and ▶ รัน said "ต่อ Server ไม่ได้")
 from .agent_refs import box_agent, resolve  # noqa: F401  (agents.resolve / agents.box_agent: the Server's callers)
+from .bodies import AgentCreate, AgentUpdate, thai_errors
 
 KINDS = ("agent", "python", "agent-python")
-ID_RE = re.compile(r"^ag_[0-9A-Za-z]{6,40}$")
 MAX_DEF_BYTES = 4 * 1024 * 1024
-MAX_TOTAL = 1000
+MAX_TOTAL = 1000  # bodies.AgentTotal holds it
+M = TypeVar("M", bound=BaseModel)
 
 
 class AgentError(ValueError):
@@ -53,49 +55,48 @@ def _clean_def(d: Any) -> dict[str, Any]:
     return d
 
 
-def _clean_name(name: Any) -> str:
-    name = str(name or "").strip()
-    if not name or len(name) > 80:
-        raise AgentError(422, "ชื่อ Agent ต้องมี 1–80 ตัวอักษร")
-    return name
+def _checked(model: type[M], given: M | dict[str, Any]) -> M:
+    """The model as it is, or a dict put through it (the same refusals, in Thai, as an AgentError 422).
 
-
-def _clean_total(total: Any) -> int:
-    if not isinstance(total, int) or isinstance(total, bool) or not 1 <= total <= MAX_TOTAL:
-        raise AgentError(422, f"จำนวนตัวต้องเป็น 1–{MAX_TOTAL}")
-    return total
+    Only for live.py's two callers (_agent_ok, _agents_back), which still build a dict: that file was being edited
+    by someone else when the routes moved to models (phase 7 item 135). New code passes AgentCreate / AgentUpdate;
+    once live.py does too, the dict goes from these signatures."""
+    if isinstance(given, model):
+        return given
+    try:
+        return model.model_validate(given)
+    except ValidationError as e:
+        raise AgentError(422, thai_errors(list(e.errors()))) from None
 
 
 def list_agents(db) -> list[dict[str, Any]]:
     return [_public(a) for a in db.agents.find().sort([("category", 1), ("name", 1)])]
 
 
-def create(db, body: dict[str, Any]) -> dict[str, Any]:
-    aid = body.get("id")
+def create(db, new: AgentCreate | dict[str, Any]) -> dict[str, Any]:
+    """A new Agent in the library (its name, category, total and def already checked by AgentCreate)."""
+    new = _checked(AgentCreate, new)
+    aid = new.id
     if aid is not None:  # moving an old box (or a flow from elsewhere) in keeps the id its boxes already point to
-        if not (isinstance(aid, str) and ID_RE.match(aid)):
-            raise AgentError(422, "รหัส Agent ไม่ถูกต้อง")
         if db.agents.find_one({"_id": aid}, {"_id": 1}):
             raise AgentError(409, "มี Agent รหัสนี้ในคลังแล้ว")
     else:
         aid = "ag_" + secrets.token_hex(8)
-    doc = {"_id": aid, "name": _clean_name(body.get("name")), "category": str(body.get("category") or "")[:80],
-           "total": _clean_total(body.get("total", 1)), "def": _clean_def(body.get("def")),
+    doc = {"_id": aid, "name": new.name, "category": new.category, "total": new.total, "def": _clean_def(new.def_),
            "created_at": now(), "updated_at": now()}
     db.agents.insert_one(doc)
     return _public(doc)
 
 
-def update(db, aid: str, body: dict[str, Any]) -> dict[str, Any]:
+def update(db, aid: str, change: AgentUpdate | dict[str, Any]) -> dict[str, Any]:
+    """Change only what AgentUpdate says was sent."""
+    change = _checked(AgentUpdate, change)
     s: dict[str, Any] = {"updated_at": now()}
-    if "name" in body:
-        s["name"] = _clean_name(body["name"])
-    if "category" in body:
-        s["category"] = str(body["category"] or "")[:80]
-    if "total" in body:
-        s["total"] = _clean_total(body["total"])
-    if "def" in body:
-        s["def"] = _clean_def(body["def"])
+    for field, key in (("name", "name"), ("category", "category"), ("total", "total"), ("def_", "def")):
+        if field in change.model_fields_set:
+            s[key] = getattr(change, field)
+    if "def" in s:
+        s["def"] = _clean_def(s["def"])
     a = db.agents.find_one_and_update({"_id": aid}, {"$set": s}, return_document=True)
     if not a:
         raise AgentError(404, "ไม่พบ Agent นี้ในคลัง")
@@ -106,7 +107,8 @@ def copy(db, aid: str) -> dict[str, Any]:
     a = db.agents.find_one({"_id": aid})
     if not a:
         raise AgentError(404, "ไม่พบ Agent นี้ในคลัง")
-    return create(db, {"name": f"{a['name']} (สำเนา)"[:80], "category": a.get("category"), "total": 1, "def": a["def"]})
+    return create(db, AgentCreate.model_validate({"name": f"{a['name']} (สำเนา)"[:80], "category": a.get("category") or "",
+                                                   "total": 1, "def": a["def"]}))
 
 
 def delete(db, aid: str, flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, Any]:

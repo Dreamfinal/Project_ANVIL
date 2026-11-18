@@ -78,6 +78,8 @@ def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manua
 
 def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Path | None = None) -> None:
     import gridfs
+    from .store import plain
+    db = plain(db)  # every collection by name, whatever it is
     counts: dict[str, int] = {}
     files = 0
     with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -202,7 +204,8 @@ def restore(db: Database, zip_path: Path, data_dir: Path, flow_dir: Path) -> dic
     from .db import ensure_indexes
     man = check(zip_path)
     before = make_backup(db, data_dir, flow_dir, kind="before-restore")
-    from .store import drop_all
+    from .store import drop_all, plain
+    db = plain(db)  # every collection by name: a backup from before 10D has runs in the central database
     drop_all(db)  # every factory's own database goes; the backup's come back below
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()

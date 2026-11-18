@@ -26,8 +26,19 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import queue as q
-from .bodies import (BoxStatsClear, InboxClear, InboxImport, MemberApprove, RunStop, StockDelete, StockOrder, StockRestore,
-                     StockToStore, ValveSet, WorkerPause, thai_errors)
+from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStatsClear, ClockFire, CommentAnswer,
+                     CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable,
+                     DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
+                     FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail,
+                     LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
+                     MemoryDelete, NoteCreate, NoteSave,
+                     PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet,
+                     ProjectCreate, ProjectDelete, ProjectOpen, ProjectPanel,
+                     ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
+                     RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
+                     StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
+                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart,
+                     ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
 from .installer import KitIncomplete
 from .projects import ProjectError
@@ -428,10 +439,11 @@ def get_flow(name: str) -> dict[str, Any]:
 
 
 @app.put("/api/flows/{name}", dependencies=[Depends(require_admin)])
-def save_flow(name: str, flow: dict[str, Any] = Body(...), x_anvil_stamp: str | None = Header(default=None),
+def save_flow(name: str, body: FlowDoc, x_anvil_stamp: str | None = Header(default=None),
               x_anvil_force: str | None = Header(default=None)) -> dict[str, Any]:
     """A project is written into its folder. With X-Anvil-Stamp (what the editor last read or wrote) the save
     is refused when another program changed the folder since (409 CHANGED_OUTSIDE), unless X-Anvil-Force."""
+    flow = body.doc()
     folder = _project_folder(name)
     if folder is None:
         from .teamshare import renamed_to
@@ -489,8 +501,11 @@ def save_flow(name: str, flow: dict[str, Any] = Body(...), x_anvil_stamp: str | 
 
 
 @app.post("/api/compile", dependencies=[Depends(require_admin)])
-def compile_endpoint(flow: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def compile_endpoint(body: FlowDoc) -> dict[str, Any]:
+    """What is wrong with the flow on the screen, as issues (never refused for its content: a body that is not a
+    flow at all is)."""
     from .agents import box_agent, resolve
+    flow = body.doc()
     if any(box_agent(n) for n in flow.get("nodes") or []):
         flow = resolve(get_db(), flow)  # check the Agents as the library has them
     r = compile_flow(flow)
@@ -618,10 +633,10 @@ def projects_overview() -> dict[str, Any]:
 
 
 @app.post("/api/projects", dependencies=[Depends(require_admin)])
-def projects_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def projects_create(body: ProjectCreate) -> dict[str, Any]:
     """สร้างโปรเจกต์ใหม่: <root>/<name>, empty or a copy of another project (its flow, panels and run settings;
     the run history starts fresh)."""
-    return _create_project(body.get("name"), _abs_folder(body.get("root") or registry().root()), str(body.get("copy_from") or ""))
+    return _create_project(body.name, _abs_folder(body.root or registry().root()), body.copy_from or "")
 
 
 def _create_project(name: Any, root: Path, src: str) -> dict[str, Any]:
@@ -650,11 +665,15 @@ def _create_project(name: Any, root: Path, src: str) -> dict[str, Any]:
 
 
 @app.post("/api/projects/inspect", dependencies=[Depends(require_admin)])
-def projects_inspect(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def projects_inspect(body: ProjectPath) -> dict[str, Any]:
     """Before opening a folder: what it holds, whether it came from another machine, and whether this machine
     already has a project of that name somewhere else. Writes nothing."""
+    return _inspect_folder(_abs_folder(body.path))
+
+
+def _inspect_folder(folder: Path) -> dict[str, Any]:
+    """projects_inspect, also asked by projects_open."""
     from .projects import NAME_RE, inspect, is_project
-    folder = _abs_folder(body.get("path"))
     if not folder.is_dir():
         raise ProjectError(404, f"ไม่พบโฟลเดอร์นี้: {folder}", "NO_FOLDER")
     if not is_project(folder):
@@ -676,13 +695,13 @@ def projects_inspect(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 @app.post("/api/projects/open", dependencies=[Depends(require_admin)])
-def projects_open(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def projects_open(body: ProjectOpen) -> dict[str, Any]:
     """Put a folder on this machine's list. mode: open (no other project of that name), replace (this folder
     takes the place of the other one), new (a project of its own under new_name, its own run history)."""
     from .projects import FLOW_FILE, _write_atomic, check_name, project_info, read_doc
-    folder = _abs_folder(body.get("path"))
-    mode = str(body.get("mode") or "open")
-    info = projects_inspect({"path": str(folder)})["project"]
+    folder = _abs_folder(body.path)
+    mode = body.mode
+    info = _inspect_folder(folder)["project"]
     if info is None:
         raise ProjectError(422, "โฟลเดอร์นี้ยังไม่ใช่โปรเจกต์ ANVIL", "NOT_PROJECT")
     reg = registry()
@@ -692,7 +711,9 @@ def projects_open(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     name, pid = info["name"], info["id"]
     with _project_lock:
         if mode == "new" or not info["name_ok"]:
-            name = check_name(body.get("new_name"))
+            if body.new_name is None:
+                raise ProjectError(422, f"ชื่อโฟลเดอร์ \"{info['name']}\" ใช้เป็นชื่อโปรเจกต์ไม่ได้ · เปิดเป็นโปรเจกต์ใหม่ (mode: new) พร้อมตั้งชื่อใหม่ (new_name)", "NAME")
+            name = check_name(body.new_name)
             if _name_taken(name):
                 raise ProjectError(409, f"มีโปรเจกต์ชื่อ {name} ในเครื่องนี้แล้ว", "NAME_TAKEN")
             doc = read_doc(folder)
@@ -736,7 +757,7 @@ def _sync_agents(db, r: dict[str, Any]) -> int:
         lib_time = at.replace(tzinfo=at.tzinfo or timezone.utc).timestamp() if isinstance(at, datetime) else 0.0
         if max(saved, r["newest"].get(str(n.get("id")), 0.0)) > lib_time + 1:
             try:
-                update(db, a["_id"], {"def": mine})
+                update(db, a["_id"], AgentUpdate.model_validate({"def": mine}))
                 done += 1
             except AgentError:
                 pass
@@ -765,7 +786,7 @@ def project_load(name: str) -> Response:
 
 
 @app.post("/api/projects/{name}/panel", dependencies=[Depends(require_admin)])
-def project_panel(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def project_panel(name: str, body: ProjectPanel) -> dict[str, Any]:
     """A control panel saves itself as you turn it: its two files go straight into the folder (the rest of the
     flow is left as it is in the folder). `was` = the fingerprint before, so the editor can tell whether
     another program had changed the folder meanwhile."""
@@ -773,8 +794,8 @@ def project_panel(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]
     folder = _project_folder(name)
     if folder is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
-    box, panel = str(body.get("box") or ""), body.get("panel")
-    if panel is not None and not (isinstance(panel, dict) and all(isinstance(panel.get(k), dict) for k in ("controls", "values"))):
+    box, panel = body.box, body.panel
+    if panel is not None and not all(isinstance(panel.get(k), dict) for k in ("controls", "values")):
         raise HTTPException(422, "แผงควบคุมต้องอ้างไฟล์รายการปุ่มและไฟล์ค่า")
     with _project_lock:
         was = stamp(folder)
@@ -800,17 +821,17 @@ def project_edits(name: str) -> dict[str, Any]:
 
 
 @app.post("/api/projects/{name}/edits/{point}/restore", dependencies=[Depends(require_admin)])
-def project_restore(name: str, point: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+def project_restore(name: str, point: str, body: EditRestore) -> dict[str, Any]:
     """ย้อนผังไปตอนนี้. dry = only what would change. The flow as it is now is kept first, so this can be undone."""
     from .live import restore
     folder = _project_folder(name)
     if folder is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
-    return restore(get_db(), name, folder, point, "หัวหน้า", _project_lock, dry=bool(body.get("dry")))
+    return restore(get_db(), name, folder, point, "หัวหน้า", _project_lock, dry=body.dry)
 
 
 @app.post("/api/projects/{name}/slots/{n}", dependencies=[Depends(require_admin)])
-def project_slot_save(name: str, n: int, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+def project_slot_save(name: str, n: int, body: SlotSave) -> dict[str, Any]:
     """💾 บันทึกลงช่อง n (phase 7 item 107, owner 17 Nov 2026: "กดบันทึกแล้วเลือก slot ได้ว่าจะ save slot ไหน save ที่อยู่ใน
     slot นี้ระบบจะไม่ลบให้ มีแค่คนเท่านั้นที่เข้ามาลบเอง"): the flow in the folder now (what the others just did first)."""
     return _slot_save(name, n, body, "หัวหน้า", "boss", None)
@@ -840,7 +861,7 @@ def _slot_not_yours(name: str, n: int, member: dict[str, Any] | None, doing: str
         raise HTTPException(403, f"ช่อง {n} เป็นของ {p.get('by') or 'คนอื่น'} {doing}ไม่ได้ · ใช้ช่องที่ว่างหรือช่องของคุณ")
 
 
-def _slot_save(name: str, n: int, body: dict[str, Any], who: str, side: str, member: dict[str, Any] | None) -> dict[str, Any]:
+def _slot_save(name: str, n: int, body: SlotSave, who: str, side: str, member: dict[str, Any] | None) -> dict[str, Any]:
     from .history import SlotError, record, save_slot
     from .live import flush as live_flush
     from .projects import read_project
@@ -850,7 +871,7 @@ def _slot_save(name: str, n: int, body: dict[str, Any], who: str, side: str, mem
     with _project_lock:
         flow = {**read_project(get_db(), folder)["flow"], "name": name}
     try:
-        doc = save_slot(get_db(), name, flow, n, str(body.get("label") or ""), who, by_id=member["_id"] if member else "boss")
+        doc = save_slot(get_db(), name, flow, n, body.label, who, by_id=member["_id"] if member else "boss")
     except SlotError as e:
         raise HTTPException(422, str(e)) from None
     record(get_db(), name, who, side, [{"key": f"slot:{doc['_id']}", "text": f"บันทึกผังลงช่อง {n}" + (f" ({doc['label']})" if doc.get("label") else "")}])
@@ -880,15 +901,11 @@ def project_imports(name: str) -> list[dict[str, Any]]:
 
 
 @app.post("/api/projects/{name}/imports", dependencies=[Depends(require_admin)])
-def project_import_add(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    backup, received = str(body.get("backup") or ""), body.get("received")
-    if not SHA_RE.match(backup) or (received is not None and not SHA_RE.match(str(received))):
-        raise HTTPException(422, "ต้องมีไฟล์สำรอง (sha256)")
+def project_import_add(name: str, body: ImportAdd) -> dict[str, Any]:
+    """Note down work brought in from the team web (or its undo), with the backup to go back to."""
     doc = {"_id": "im_" + secrets.token_hex(8), "project": name, "at": datetime.now(timezone.utc),
-           "kind": "undo" if body.get("kind") == "undo" else "import", "by": str(body.get("by") or "")[:80],
-           "note": str(body.get("note") or "")[:4000], "made_at": str(body.get("made_at") or "")[:40] or None,
-           "backup": backup, "received": received,
-           "changes": [str(c)[:300] for c in (body.get("changes") or [])][:500]}
+           "kind": body.kind, "by": body.by, "note": body.note, "made_at": body.made_at,
+           "backup": body.backup, "received": body.received, "changes": list(body.changes)}
     get_db().share_imports.insert_one(doc)
     return {**doc, "id": doc.pop("_id"), "at": doc["at"].isoformat()}
 
@@ -998,9 +1015,9 @@ def _rename_project(name: str, new_name: Any, folder_too: bool, by: str = "ห�
 
 
 @app.post("/api/projects/{name}/rename", dependencies=[Depends(require_admin)])
-def project_rename(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def project_rename(name: str, body: ProjectRename) -> dict[str, Any]:
     """New name; folder = true also renames the folder (fails while another program holds a file in it)."""
-    return _rename_project(name, body.get("new_name"), bool(body.get("folder")))
+    return _rename_project(name, body.new_name, body.folder)
 
 
 @app.post("/api/projects/{name}/reveal", dependencies=[Depends(require_admin)])
@@ -1110,7 +1127,7 @@ def _to_trash(folder: Path) -> str:
 
 
 @app.post("/api/projects/{name}/delete", dependencies=[Depends(require_admin)])
-def project_delete(name: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+def project_delete(name: str, body: ProjectDelete) -> dict[str, Any]:
     """ลบโรงงาน (owner only; owner 10 Nov 2026: "ฉันสามารถลบโรงงานได้ไหม" → "ทำเลย"). dry = only what it would take
     away. Not while it runs or works on a schedule. The folder goes to the Recycle Bin; the factory is closed to
     the team, off the list; its database is taken off the name (kept, nobody sees it); its valves and the
@@ -1122,7 +1139,7 @@ def project_delete(name: str, body: dict[str, Any] = Body(default={})) -> dict[s
     if registry().get(name) is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
     info = _delete_info(name)
-    if body.get("dry"):
+    if body.dry:
         return info
     if info["running"]:
         raise ProjectError(409, f"โรงงานนี้กำลังรันอยู่ ({info['running']} งาน) หยุดหรือยกเลิกรอบก่อนจึงลบได้", "RUNNING")
@@ -1143,12 +1160,12 @@ def project_delete(name: str, body: dict[str, Any] = Body(default={})) -> dict[s
 
 
 @app.post("/api/projects/{name}/team", dependencies=[Depends(require_admin)])
-def project_team(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def project_team(name: str, body: ProjectTeam) -> dict[str, Any]:
     """เปิดผังนี้ให้ทีม (phase 7 item 3): approved members may open it from the team web. Off by default."""
     from .teamshare import set_shared
     if _project_folder(name) is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name} (เปิดให้ทีมได้เฉพาะผังที่อยู่ในโฟลเดอร์)", "NOT_FOUND")
-    on = bool(body.get("open"))
+    on = body.open
     if not on:
         from .live import close as live_close
         live_close(get_db(), name, _project_lock)
@@ -1158,7 +1175,7 @@ def project_team(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 # ---- editing a flow together (phase 7 item 6): the owner's ANVIL and the team web, about once a second
 
-def _live_sync(name: str, who: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+def _live_sync(name: str, who: dict[str, Any], body: TeamLiveSync) -> dict[str, Any]:
     from .agents import uses
     from .live import sync
     from .teamshare import check_open, shared
@@ -1171,7 +1188,7 @@ def _live_sync(name: str, who: dict[str, Any], body: dict[str, Any]) -> dict[str
 
 
 @app.post("/api/live/{name}/sync", dependencies=[Depends(require_admin)])
-def live_sync_owner(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def live_sync_owner(name: str, body: LiveSync) -> dict[str, Any]:
     return _live_sync(name, {"id": "owner", "name": "หัวหน้า", "side": "boss", "edit": True, "boss": True}, body)
 
 
@@ -1183,7 +1200,7 @@ def live_flush_now(name: str) -> dict[str, Any]:
 
 
 @app.post("/api/team/live/{name}/sync")
-def live_sync_member(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+def live_sync_member(name: str, body: TeamLiveSync, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     return _live_sync(name, {"id": member["_id"], "name": member["name"], "side": "team", "edit": member.get("role") == "edit", "boss": False}, body)
 
 
@@ -1212,27 +1229,27 @@ def _shelf_args() -> tuple[list[str], Callable[[str], Path | None]]:
     return shared(get_db()), _project_folder
 
 
-def _not_the_view_link(member: dict[str, Any]) -> None:
+def _not_the_view_link(member: dict[str, Any] = Depends(require_member)) -> None:
     """The 👁 view-only link (one shared guest for whoever has it) puts nothing on the shelf the team sees (phase 7
-    item 119, owner 17 Nov 2026: "ปิดให้ด้วย"). A member the owner let in keeps their own shelf (item 111)."""
+    item 119, owner 17 Nov 2026: "ปิดให้ด้วย"). A member the owner let in keeps their own shelf (item 111).
+    A route's dependency, so the view link is refused before its body is even looked at."""
     if member.get("guest"):
         from .members import MemberError
         raise MemberError(403, "MEMBER_VIEW_ONLY", "ลิงก์ดูอย่างเดียววาง Agent ลงคลังที่ทีมเห็นไม่ได้ · ขอเข้าทีมจากหัวหน้าก่อน")
 
 
-@app.post("/api/team/shelf/sync")
-def team_shelf_sync(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+@app.post("/api/team/shelf/sync", dependencies=[Depends(_not_the_view_link)])
+def team_shelf_sync(body: ShelfSync, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The member's whole shelf now ({have: [{id, updated_at}]}): the ones that went are taken away; want = send these."""
-    _not_the_view_link(member)
     from .shelves import sync
-    return {"want": _shelf(lambda: sync(get_db(), member, body.get("have")))}
+    return {"want": _shelf(lambda: sync(get_db(), member, [x.model_dump() for x in body.have]))}
 
 
-@app.post("/api/team/shelf/put")
-def team_shelf_put(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    _not_the_view_link(member)
+@app.post("/api/team/shelf/put", dependencies=[Depends(_not_the_view_link)])
+def team_shelf_put(body: ShelfPut, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The Agents of the member's shelf that sync asked for, whole."""
     from .shelves import put
-    return {"stored": _shelf(lambda: put(get_db(), member, body.get("agents")))}
+    return {"stored": _shelf(lambda: put(get_db(), member, [a.model_dump(by_alias=True) for a in body.agents]))}
 
 
 @app.get("/api/team/shelves")
@@ -1288,20 +1305,19 @@ def team_flow_inbox(name: str, member: dict[str, Any] = Depends(require_member))
 
 
 @app.post("/api/team/agents/names")
-def team_agent_names(body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+def team_agent_names(body: AgentNames, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The owner's name and category now of the Agents a member's browser holds (phase 7 item 110, owner 17 Nov 2026:
     "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน"): the owner's library is the main one, the team web's shelf follows it
     every time it loads. Only ids the browser already has; ones gone from the owner's library are left out."""
-    ids = [str(i) for i in (body.get("ids") or [])[:5000] if isinstance(i, str)]
     out = {d["_id"]: {"name": d.get("name") or d["_id"], "category": d.get("category") or ""}
-           for d in get_db().agents.find({"_id": {"$in": ids}}, {"name": 1, "category": 1})} if ids else {}
+           for d in get_db().agents.find({"_id": {"$in": list(body.ids)}}, {"name": 1, "category": 1})}
     return {"agents": out}
 
 
 # 💾 the save slots from the team web (phase 7 item 109, owner 17 Nov 2026: "ฉันอยากให้ทีมใช้งานฟังค์ชั่นนี้ได้ด้วยนะ"):
 # a member who may edit saves into a slot, goes back to any slot, and saves over or deletes only their own slots
 @app.post("/api/team/flows/{name}/slots/{n}")
-def team_slot_save(name: str, n: int, body: dict[str, Any] = Body(default={}), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_slot_save(name: str, n: int, body: SlotSave, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
     return _slot_save(name, n, body, member["name"], "team", member)
@@ -1315,7 +1331,7 @@ def team_slot_delete(name: str, n: int, member: dict[str, Any] = Depends(require
 
 
 @app.post("/api/team/flows/{name}/edits/{point}/restore")
-def team_flow_restore(name: str, point: str, body: dict[str, Any] = Body(default={}),
+def team_flow_restore(name: str, point: str, body: EditRestore,
                       member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """ย้อนผังไปช่องบันทึก from the team web: only a 💾 slot's point (the other points stay the owner's)."""
     from .history import is_slot_point
@@ -1325,7 +1341,7 @@ def team_flow_restore(name: str, point: str, body: dict[str, Any] = Body(default
     folder = _slot_folder(name)
     if not is_slot_point(get_db(), name, point):
         raise HTTPException(403, "ทีมย้อนผังได้เฉพาะไปที่ช่องบันทึก 💾 · จุดอื่นในประวัติให้หัวหน้าย้อน")
-    return restore(get_db(), name, folder, point, member["name"], _project_lock, dry=bool(body.get("dry")), side="team")
+    return restore(get_db(), name, folder, point, member["name"], _project_lock, dry=body.dry, side="team")
 
 
 @app.get("/api/team/flows/{name}/blobs/{digest}")
@@ -1375,21 +1391,21 @@ def team_flows(member: dict[str, Any] = Depends(require_member)) -> dict[str, An
 
 
 @app.post("/api/team/flows")
-def team_flow_create(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_flow_create(body: TeamFlowCreate, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """+ โรงงานใหม่ from the team web (owner 10 Nov 2026: "ลูกทีมฉันไม่สามารถ new โรงงานใหม่ได้"): a member who may
     edit and run makes a factory in the owner's projects folder, empty or a copy of one opened to the team. It is
     opened to the team at once (or its maker could not see it). Renaming, deleting, closing it stay the owner's."""
     from .projects import now_iso
     from .teamshare import check_open, set_shared
     db = get_db()
-    src = str(body.get("copy_from") or "")
+    src = body.copy_from or ""
     if src:
         check_open(db, src)
     try:
-        r = _create_project(body.get("name"), registry().root(), src)
+        r = _create_project(body.name, registry().root(), src)
     except ProjectError as e:  # the owner's folders are not the member's business
         if e.code in ("NAME_TAKEN", "FOLDER_EXISTS"):
-            raise ProjectError(409, f"มีโรงงานชื่อ {str(body.get('name')).strip()} แล้ว · ตั้งชื่ออื่น", e.code) from None
+            raise ProjectError(409, f"มีโรงงานชื่อ {body.name} แล้ว · ตั้งชื่ออื่น", e.code) from None
         raise
     set_shared(db, r["name"], True)
     db[TEAM_MADE].update_one({"_id": r["name"]}, {"$set": {"member": member["_id"], "by": member["name"], "at": now_iso()}}, upsert=True)
@@ -1397,17 +1413,17 @@ def team_flow_create(body: dict[str, Any] = Body(...), member: dict[str, Any] = 
 
 
 @app.post("/api/team/flows/{name}/rename")
-def team_flow_rename(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_flow_rename(name: str, body: TeamFlowRename, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """✏️ from the team web (owner 16 Nov 2026: "อยากให้ทีมสามารถเปลี่ยนชื่อโรงงานได้"): a member who may edit and run
     renames a factory opened to the team. Its name only: the folder on the owner's machine keeps its name (it may
     be open there). Deleting stays the owner's."""
     from .teamshare import check_open
     check_open(get_db(), name)
     try:
-        r = _rename_project(name, body.get("new_name"), False, member["name"], "team")
+        r = _rename_project(name, body.new_name, False, member["name"], "team")
     except ProjectError as e:  # the owner's folders are not the member's business
         if e.code in ("NAME_TAKEN", "FOLDER_EXISTS"):
-            raise ProjectError(409, f"มีโรงงานชื่อ {str(body.get('new_name')).strip()} แล้ว · ตั้งชื่ออื่น", e.code) from None
+            raise ProjectError(409, f"มีโรงงานชื่อ {body.new_name} แล้ว · ตั้งชื่ออื่น", e.code) from None
         raise
     return {"name": r["name"], "by": member["name"], "senders": r["senders"]}
 
@@ -1433,11 +1449,11 @@ def team_flow(name: str, member: dict[str, Any] = Depends(require_member)) -> di
 
 
 @app.post("/api/team/flows/{name}/open")
-def team_flow_open(name: str, body: dict[str, Any] = Body(default={}),
+def team_flow_open(name: str, body: FlowOpenHave,
                    member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """The same, without what the browser already has (phase 7 item 87): body {"blobs": [...], "agents": {id: digest}}
     (teamshare.package)."""
-    return _team_package(name, body if isinstance(body, dict) else {})
+    return _team_package(name, {"blobs": list(body.blobs), "agents": dict(body.agents)})
 
 
 def _team_package(name: str, have: dict[str, Any] | None) -> dict[str, Any]:
@@ -1458,13 +1474,11 @@ def _team_package(name: str, have: dict[str, Any] | None) -> dict[str, Any]:
 
 # ---- a member's run from the team web (phase 7 item 5): on their own machine only, with their Codex quota
 
-MAX_MEMBER_SHAS = 5000
-
 
 @app.post("/api/team/blobs/missing")
-def team_blobs_missing(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_blobs_missing(body: BlobsMissing, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """Which of these files this machine does not have yet (the team web uploads only those)."""
-    shas = [s for s in (body.get("shas") or [])[:MAX_MEMBER_SHAS] if isinstance(s, str) and SHA_RE.match(s)]
+    shas = list(body.shas)
     have = {d["filename"] for d in get_db()["blobs.files"].find({"filename": {"$in": shas}}, {"filename": 1})}
     return {"missing": [s for s in dict.fromkeys(shas) if s not in have]}
 
@@ -1476,38 +1490,54 @@ async def team_blob_put(digest: str, request: Request, member: dict[str, Any] = 
 
 
 @app.post("/api/team/flows/{name}/publish")
-def team_publish(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_publish(name: str, body: TeamPublish, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """The flow as the member has it in the team web, with the Agents it carries: a version to run."""
     from .teamshare import member_flow
     db = get_db()
-    return q.publish(db, name, member_flow(db, name, body.get("flow"), body.get("agents")), library=False)
+    agents = [a.model_dump(by_alias=True) for a in body.agents]
+    return q.publish(db, name, member_flow(db, name, body.flow.doc(), agents), library=False)
+
+
+# ▶ from the team web: every job goes to the member's own machine (not the factory's inboxes, those are the
+# owner's; not a choice of machines). The flow must be open to the team: _team_version checks it.
+def _team_version(version_id: str) -> str:
+    """The version, of a flow opened to the team (404 when there is no such version)."""
+    from .teamshare import check_open
+    try:
+        v = q._version(get_db(), version_id)
+    except q.QueueError:
+        raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
+    check_open(get_db(), v["name"])
+    return version_id
 
 
 @app.post("/api/team/runs")
-def team_start_run(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    """▶ รัน from the team web: every job goes to the member's own machine. Not the factory's inbox (that is
-    the owner's), not a choice of machines."""
+def team_start_run(body: TeamRunStart, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    vid = _team_version(body.version_id)
+    return q.start_run(get_db(), vid, body.plain_inputs(), member=member, **body.run_kw())
+
+
+@app.post("/api/team/runs/box")
+def team_run_box(body: RunBox, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .stock import run_box
+    return run_box(get_db(), _team_version(body.version_id), body.box, member=member)
+
+
+@app.post("/api/team/runs/release")
+def team_run_release(body: TeamRunRelease, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .stock import release_store
+    return release_store(get_db(), _team_version(body.version_id), body.gate, member=member,
+                         ai=body.ai.model_dump() if body.ai else None)
+
+
+@app.post("/api/team/runs/group")
+def team_run_group(body: TeamRunGroup, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """Several factories: every one open to the team, all on the member's machine."""
     from .teamshare import check_open
-    db = get_db()
-    vid = str(body.get("version_id") or "")
-    try:
-        v = q._version(db, vid)
-    except q.QueueError:
-        raise HTTPException(404, "ไม่พบผังเวอร์ชันนี้")
-    check_open(db, v["name"])
-    if body.get("stock"):  # "▶" on a box (phase 7 10E), on the member's own machine like any run of theirs
-        from .stock import run_box
-        return run_box(db, vid, str(body["stock"]), member=member)
-    if body.get("release"):  # "ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49), on the member's own machine
-        from .stock import release_store
-        return release_store(db, vid, str(body["release"]), member=member, ai=body.get("ai"))
-    if _group_names(body):  # several factories (phase 7 10F): every one open to the team, all on their machine
-        for n in _group_names(body):
-            check_open(db, n)
-        return _start_group(vid, body, member)
-    return q.start_run(db, vid, body.get("inputs") or [], max_attempts=body.get("max_attempts"),
-                       series=body.get("series"), range_=body.get("range"), member=member, take=_take(body), ai=body.get("ai"),
-                       pick=body.get("pick"))
+    vid = _team_version(body.version_id)
+    for n in body.factories:
+        check_open(get_db(), n)
+    return _start_group(vid, list(body.factories), body.opts(), member)
 
 
 @app.get("/api/team/flows/{name}/notes")
@@ -1520,19 +1550,17 @@ def team_notes_list(name: str, member: dict[str, Any] = Depends(require_member))
 
 
 @app.post("/api/team/flows/{name}/notes")
-def team_notes_create(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    from .notes import create
+def team_notes_create(name: str, body: NoteCreate, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _notes_call(lambda: create(get_db(), name, body.get("name"), body.get("text"), member["name"]))
+    return _note_create(name, body, member["name"])
 
 
 @app.put("/api/team/flows/{name}/notes/{nid}")
-def team_notes_save(name: str, nid: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    from .notes import save
+def team_notes_save(name: str, nid: str, body: NoteSave, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _notes_call(lambda: save(get_db(), name, nid, member["name"], body.get("name"), body.get("text")))
+    return _note_save(name, nid, body, member["name"])
 
 
 @app.delete("/api/team/flows/{name}/notes/{nid}")
@@ -1656,17 +1684,17 @@ def team_run_presets(name: str, member: dict[str, Any] = Depends(require_member)
 
 
 @app.post("/api/team/flows/{name}/run-presets")
-def team_add_run_preset(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_add_run_preset(name: str, body: RunPresetSave, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
-    return add_run_preset(name, body)
+    return _run_preset_add(name, body)
 
 
 @app.put("/api/team/flows/{name}/run-presets/{pid}")
-def team_update_run_preset(name: str, pid: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_update_run_preset(name: str, pid: str, body: RunPresetSave, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
-    return update_run_preset(name, pid, body)
+    return _run_preset_update(name, pid, body)
 
 
 @app.delete("/api/team/flows/{name}/run-presets/{pid}")
@@ -1836,13 +1864,13 @@ def agents_list() -> dict[str, Any]:
 
 
 @app.post("/api/agents", dependencies=[Depends(require_admin)])
-def agents_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def agents_create(body: AgentCreate) -> dict[str, Any]:
     from .agents import create
     return _agents_call(create, get_db(), body)
 
 
 @app.put("/api/agents/{aid}", dependencies=[Depends(require_admin)])
-def agents_update(aid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def agents_update(aid: str, body: AgentUpdate) -> dict[str, Any]:
     from .agents import update
     return _agents_call(update, get_db(), aid, body)
 
@@ -1869,14 +1897,14 @@ def ai_models() -> dict[str, Any]:
 
 
 @app.post("/api/panels/analyze", dependencies=[Depends(require_admin)])
-def panel_analyze(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def panel_analyze(body: PanelAnalyze) -> dict[str, Any]:
     """"ให้ AI วิเคราะห์": the AGENTS.md is cut into parts by heading and every part becomes its own job (spread over
     the machines like any job). Each job writes แผงควบคุม.json, which the worker checks; a bad one is done again."""
     return _panel_analyze(body, None)
 
 
 @app.post("/api/team/panels/analyze")
-def team_panel_analyze(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_panel_analyze(body: PanelAnalyze, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """"ให้ AI วิเคราะห์" from the team web (owner 10 Nov 2026: "เปิดให้ลูกทีมใช้ได้ด้วย แต่จะใช้โควต้า codex ในเครื่อง
     เขานะ"): every job, the review too, goes to the member's own machine only."""
     return _panel_analyze(body, member)
@@ -1894,29 +1922,16 @@ def team_panel_analyze_result(run_id: str, member: dict[str, Any] = Depends(requ
     return panel_analyze_result(run_id)
 
 
-def _panel_analyze(body: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
-    from .panel import LEVELS, split_parts
-    box = body.get("box") or {}
-    ex = box.get("executor") if isinstance(box, dict) else None
-    if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python") or not (ex.get("agents_md") or "").strip():
-        raise HTTPException(422, "วิเคราะห์ได้เฉพาะ Agent ที่มี AGENTS.md")
-    level = body.get("level") if body.get("level") in LEVELS else "กลาง"
-    existing = [{"id": str(c.get("id")), "name": str(c.get("name") or ""), "type": str(c.get("type") or "")}
-                for c in (body.get("existing") or [])[:2000] if isinstance(c, dict)]
-    parts = split_parts(ex["agents_md"])
-    # the model and effort the person picked in the dialog (empty = the machine's own default); without a pick,
-    # the box's own settings
-    from .aimodels import bad_choice
-    model = body["model"] if "model" in body else ex.get("model")
-    effort = body["effort"] if "effort" in body else ex.get("effort")
-    if why := bad_choice(model, effort):
-        raise HTTPException(422, why)
-    executor = {"type": "agent", "agents_md": ex["agents_md"], "provider": ex.get("provider") or "codex",
-                **({"model": model} if model else {}), **({"effort": effort} if effort else {}),
-                "timeout": ex.get("timeout") or 1800, "panel_analyze": {"level": level, "existing": existing}}
-    node = {"id": "วิเคราะห์", "kind": "box", "parent": None, "label": str(box.get("label") or "วิเคราะห์แผง"),
+def _panel_analyze(body: PanelAnalyze, member: dict[str, Any] | None) -> dict[str, Any]:
+    from .panel import split_parts
+    # the AI settings: the model and effort picked in the dialog, or the box's own (PanelAnalyze says which)
+    executor = {**_ai_executor(body.box, body), "panel_analyze": {
+        # the AI is shown the first 2000 controls the panel has (what fits its instructions), not a guess at the body
+        "level": body.level, "existing": [c.model_dump() for c in body.existing[:2000]]}}
+    parts = split_parts(executor["agents_md"])
+    node = {"id": "วิเคราะห์", "kind": "box", "parent": None, "label": body.box.label or "วิเคราะห์แผง",
             "x": 0, "y": 0, "inputs": [{"id": "in", "name": "ส่วน"}], "outputs": [{"id": "out", "name": "แผง"}],
-            "executor": executor, "requires": [str(t) for t in box.get("requires") or []]}
+            "executor": executor, "requires": list(body.box.requires)}
     flow = {"schema": "anvil-flow/1", "name": "วิเคราะห์แผง", "nodes": [node], "edges": []}
     vid = q.publish(get_db(), "วิเคราะห์แผง", flow)["version_id"]
     inputs = [{"box": "วิเคราะห์", "port": "in", "data": {"part": i + 1, "of": len(parts), "from": a, "to": b}}
@@ -2029,24 +2044,23 @@ def panel_analyze_result(run_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/panels/health", dependencies=[Depends(require_admin)])
-def panel_health_check(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def panel_health_check(body: PanelHealth) -> dict[str, Any]:
     """"ปรับปรุงแผง", before any AI: how readable the panel is (free)."""
     from .panel import PanelError, panel_health
     try:
-        return panel_health(body.get("controls"))
+        return panel_health(body.controls)
     except PanelError as e:
         raise HTTPException(422, str(e)) from None
 
 
-def _ai_executor(box: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+def _ai_executor(box: PanelBox, pick: PanelAnalyze | PanelImprove) -> dict[str, Any]:
     """The AI settings a panel job runs with: the box's AGENTS.md and AI tool, the model / effort picked in the
-    dialog (empty = the machine's own default)."""
+    dialog ("" = the machine's own default; not sent = the box's own)."""
     from .aimodels import bad_choice
-    ex = box.get("executor") if isinstance(box, dict) else None
-    if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python") or not (ex.get("agents_md") or "").strip():
+    ex = box.executor
+    if ex.get("type") not in ("agent", "agent-python") or not isinstance(ex.get("agents_md"), str) or not ex["agents_md"].strip():
         raise HTTPException(422, "ใช้ได้เฉพาะ Agent ที่มี AGENTS.md")
-    model = body["model"] if "model" in body else ex.get("model")
-    effort = body["effort"] if "effort" in body else ex.get("effort")
+    model, effort = pick.ai(ex)
     if why := bad_choice(model, effort):
         raise HTTPException(422, why)
     return {"type": "agent", "agents_md": ex["agents_md"], "provider": ex.get("provider") or "codex",
@@ -2062,7 +2076,7 @@ def _one_box_flow(db, name: str, box_id: str, label: str, executor: dict[str, An
 
 
 @app.post("/api/panels/improve", dependencies=[Depends(require_admin)])
-def panel_improve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def panel_improve(body: PanelImprove) -> dict[str, Any]:
     """"ปรับปรุงแผง" (owner's request 8 Nov 2026): the panel there is now, made to read better, the way the news
     factory's box 1 panel was fixed by hand. Step 1 (this run): the whole-panel review keeps / removes each
     control and gives it a readable name, group and help. Step 2 (started by the first poll after it): help and
@@ -2070,19 +2084,18 @@ def panel_improve(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     from .panel import REVIEW_INPUT, PanelError, panel_health, without_examples
     from .panelstore import put_blob
     db = get_db()
-    box = body.get("box") or {}
-    executor = _ai_executor(box, body)
-    doc = body.get("controls")
+    executor = _ai_executor(body.box, body)
+    doc = body.controls
     try:
         health = panel_health(doc)
     except PanelError as e:
         raise HTTPException(422, str(e)) from None
     if not health["count"]:
         raise HTTPException(422, "แผงนี้ยังไม่มีปุ่ม ใช้ \"ให้ AI วิเคราะห์\" สร้างปุ่มก่อน")
-    if health["score"] >= 100 and not body.get("force"):
+    if health["score"] >= 100 and not body.force:
         return {"state": "fine", "health": health}
-    label = str(box.get("label") or "แผง")
-    requires = [str(t) for t in box.get("requires") or []]
+    label = body.box.label or "แผง"
+    requires = list(body.box.requires)
     before = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
     review_in = put_blob(db, json.dumps(without_examples(doc), ensure_ascii=False).encode("utf-8"))
     vid = _one_box_flow(db, "ปรับปรุงแผง", "ตรวจทาน", f"{label} (ปรับปรุงแผง: ตรวจทาน)",
@@ -2185,15 +2198,12 @@ def panel_improve_result(run_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/panels/fake", dependencies=[Depends(require_admin)])
-def panel_fake(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def panel_fake(body: PanelFake) -> dict[str, Any]:
     """A fake panel of n controls (every type, every place) and the AGENTS.md it fits, stored as blobs:
     for measuring how fast the panel screen is (phase 4 section 7)."""
     from .fakepanel import generate
-    from .panel import MAX_CONTROLS
     from .panelstore import put_blob
-    n = body.get("count")
-    if not isinstance(n, int) or not 1 <= n <= MAX_CONTROLS:
-        raise HTTPException(422, f"จำนวนปุ่มต้องเป็น 1–{MAX_CONTROLS:,}")
+    n = body.count
     md, controls, values = generate(n)
     db = get_db()
     return {"agents_md": md, "count": n,
@@ -2211,18 +2221,16 @@ def get_panel_main() -> dict[str, Any]:
 
 
 @app.put("/api/panel-main", dependencies=[Depends(require_admin)])
-def put_panel_main(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def put_panel_main(body: PanelMainSet) -> dict[str, Any]:
     """{controls: {sha256, size}}: a stored anvil-panel/1 file. Every Agent changes with it."""
     return _set_panel_main(body, None)
 
 
-def _set_panel_main(body: dict[str, Any], by: str | None) -> dict[str, Any]:
+def _set_panel_main(body: PanelMainSet, by: str | None) -> dict[str, Any]:
     """by: the member who changed it from the team web (None = the owner)."""
     from .panel import PanelError, check_panel
     from .panelstore import MAIN_SETTING, load_json
-    ref = body.get("controls")
-    if not (isinstance(ref, dict) and SHA_RE.match(str(ref.get("sha256") or ""))):
-        raise HTTPException(422, "ต้องระบุไฟล์รายการปุ่ม (controls.sha256)")
+    ref = {"sha256": body.controls.sha256, "size": body.controls.size}
     db = get_db()
     try:
         doc = load_json(db, ref)
@@ -2231,10 +2239,8 @@ def _set_panel_main(body: dict[str, Any], by: str | None) -> dict[str, Any]:
         raise HTTPException(422, str(e))
     now = datetime.now(timezone.utc)
     db["settings"].update_one({"_id": MAIN_SETTING}, {"$set": {
-        "controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now,
-        "updated_by": by}}, upsert=True)
-    return {"controls": {"sha256": ref["sha256"], "size": int(ref.get("size") or 0)}, "count": checked["count"], "updated_at": now,
-            "updated_by": by}
+        "controls": ref, "count": checked["count"], "updated_at": now, "updated_by": by}}, upsert=True)
+    return {"controls": ref, "count": checked["count"], "updated_at": now, "updated_by": by}
 
 
 # one Main group for the whole team (owner 11 Nov 2026: "ใช้ของหัวหน้า น้องแก้ได้ด้วย"): the team web shows
@@ -2259,30 +2265,26 @@ def team_panel_main_file(member=Depends(require_member)) -> Response:
 
 
 @app.put("/api/team/panel-main")
-def team_put_panel_main(body: dict[str, Any] = Body(...), member=Depends(require_member_edit)) -> dict[str, Any]:
+def team_put_panel_main(body: PanelMainSet, member=Depends(require_member_edit)) -> dict[str, Any]:
     return _set_panel_main(body, str(member.get("name") or "") or None)
 
 
 @app.post("/api/panels/build", dependencies=[Depends(require_admin)])
-def panel_build(body: dict[str, Any] = Body(...)) -> Response:
+def panel_build(body: PanelBuild) -> Response:
     """Preview "AGENTS.md ที่ใช้จริง": {agents_md, controls: {sha256}, values: {sha256} or values_doc (not saved)}.
     The same builder publishing uses."""
     from .panel import PanelError
     from .panelstore import build_box
-    controls, values = body.get("controls"), body.get("values")
-    if not (isinstance(controls, dict) and SHA_RE.match(str(controls.get("sha256") or ""))):
-        raise HTTPException(422, "ต้องระบุไฟล์รายการปุ่ม (controls.sha256)")
-    doc = body.get("values_doc")
-    if doc is None and not (isinstance(values, dict) and SHA_RE.match(str(values.get("sha256") or ""))):
-        raise HTTPException(422, "ต้องระบุค่า (values.sha256 หรือ values_doc)")
+    ref = lambda f: {"sha256": f.sha256, "size": f.size}  # noqa: E731
     try:
-        b = build_box(get_db(), str(body.get("agents_md") or ""), {"controls": controls, "values": values or {"sha256": ""}},
-                      values_doc=doc if isinstance(doc, dict) else None, summary=not body.get("with_text", True))
+        b = build_box(get_db(), body.agents_md, {"controls": ref(body.controls),
+                                                 "values": ref(body.values) if body.values else {"sha256": ""}},
+                      values_doc=body.values_doc, summary=not body.with_text)
     except PanelError as e:
         raise HTTPException(422, str(e))
     # with_text = false: the panel only needs the problems and sizes (the preview pane is closed), not
     # the whole text, which is about 1 MB for 20,000 controls
-    keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.get("with_text", True) else ())
+    keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.with_text else ())
     out = {k: b[k] for k in keys} | {
         "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"] if not s.get("off")]}
     # sent as it is: FastAPI's own encoder walks every value in Python, slow for 1 MB of text + 20,000 rows
@@ -2292,53 +2294,48 @@ def panel_build(body: dict[str, Any] = Body(...)) -> Response:
 # ---------------------------------------------------------------- publish / runs
 
 @app.post("/api/flows/{name}/publish", dependencies=[Depends(require_admin)])
-def publish_flow(name: str, flow: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
-    if flow is None:
-        flow = get_flow(name)
-    return q.publish(get_db(), name, flow)
+def publish_flow(name: str, flow: FlowDoc | None = Body(default=None)) -> dict[str, Any]:
+    """A version to run: of the flow sent (as drawn), or with no body of the flow as saved (`anvil publish`)."""
+    return q.publish(get_db(), name, flow.doc() if flow is not None else get_flow(name))
 
 
+# ▶ (the owner): a plain run, "▶" on a box, "ปล่อยออก" on a store, several factories · a route each (phase 7 item 126)
 @app.post("/api/runs", dependencies=[Depends(require_admin)])
-def start_run(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    vid = body.get("version_id")
-    if not vid and body.get("flow"):
-        vid = q.publish(get_db(), body["flow"], get_flow(body["flow"]))["version_id"]
-    if not vid:
-        raise HTTPException(422, "ต้องระบุ version_id หรือ flow")
-    if body.get("stock"):  # "▶" on a box: what waits for it (phase 7 10E)
-        from .stock import run_box
-        return run_box(get_db(), vid, str(body["stock"]))
-    if body.get("release"):  # "ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49)
-        from .stock import release_store
-        return release_store(get_db(), vid, str(body["release"]), workers=body.get("workers"), ai=body.get("ai"))
-    if _group_names(body):  # "หลายโรงงาน / ทุกโรงงาน" (phase 7 10F)
-        return _start_group(vid, body, None)
-    return q.start_run(get_db(), vid, body.get("inputs") or [],
-                       max_attempts=body.get("max_attempts"), lease_seconds=body.get("lease_seconds"),
-                       series=body.get("series"), range_=body.get("range"), workers=body.get("workers"),
-                       inbox=bool(body.get("inbox")), take=_take(body), ai=body.get("ai"), box_workers=body.get("box_workers"),
-                       pick=body.get("pick"))
+def start_run(body: RunStart) -> dict[str, Any]:
+    """A run of the version (or of a saved flow by name, published first) with the pieces put in."""
+    vid = body.version_id or q.publish(get_db(), body.flow, get_flow(body.flow))["version_id"]
+    return q.start_run(get_db(), vid, body.plain_inputs(), lease_seconds=body.lease_seconds, inbox=body.inbox,
+                       workers=list(body.workers) if body.workers else None,
+                       box_workers={k: list(v) for k, v in body.box_workers.items()} if body.box_workers else None,
+                       **body.run_kw())
 
 
-def _take(body: dict[str, Any]) -> str | None:
-    """"ทำต่อของที่คาอยู่" in the run dialog: first = in front of the first box of the range, all = the whole factory."""
-    t = body.get("take")
-    return t if t in ("first", "all") else None
+@app.post("/api/runs/box", dependencies=[Depends(require_admin)])
+def run_box_route(body: RunBox) -> dict[str, Any]:
+    """"▶" on a box: what waits for it (phase 7 10E)."""
+    from .stock import run_box
+    return run_box(get_db(), body.version_id, body.box)
 
 
-def _group_names(body: dict[str, Any]) -> list[str]:
-    names = body.get("factories")
-    return [str(n) for n in names[:50] if isinstance(n, str) and n.strip()] if isinstance(names, list) else []
+@app.post("/api/runs/release", dependencies=[Depends(require_admin)])
+def run_release(body: RunRelease) -> dict[str, Any]:
+    """"ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49)."""
+    from .stock import release_store
+    return release_store(get_db(), body.version_id, body.gate, workers=list(body.workers) if body.workers else None,
+                         ai=body.ai.model_dump() if body.ai else None)
 
 
-def _start_group(vid: str, body: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
+@app.post("/api/runs/group", dependencies=[Depends(require_admin)])
+def run_group(body: RunGroup) -> dict[str, Any]:
+    """"หลายโรงงาน / ทุกโรงงาน" (phase 7 10F)."""
+    return _start_group(body.version_id, list(body.factories), body.opts(), None)
+
+
+def _start_group(vid: str, names: list[str], opts: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
     from .factories import start_group
     db = get_db()
-    return start_group(db, vid, _group_names(body),
-                       {"inputs": body.get("inputs") or [], "series": body.get("series"), "max_attempts": body.get("max_attempts"),
-                        "workers": None if member else body.get("workers"), "take": _take(body) == "all", "ai": body.get("ai"),
-                        "box_workers": None if member else body.get("box_workers")},
-                       member, load=_saved_flow_or_fail, publish=lambda n, f: q.publish(db, n, f)["version_id"])
+    return start_group(db, vid, names, opts, member, load=_saved_flow_or_fail,
+                       publish=lambda n, f: q.publish(db, n, f)["version_id"])
 
 
 def _with_group(run_id: str, act: Callable[[str], dict[str, Any]]) -> dict[str, Any]:
@@ -2369,9 +2366,9 @@ def memory_buckets() -> dict[str, Any]:
 
 
 @app.post("/api/memory", dependencies=[Depends(require_admin)])
-def memory_create(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def memory_create(body: MemoryCreate) -> dict[str, Any]:
     from .memory import create
-    return _memory_call(lambda: create(get_db(), str(body.get("name") or ""), "หัวหน้า"))
+    return _memory_call(lambda: create(get_db(), body.name, "หัวหน้า"))
 
 
 @app.get("/api/memory/{bucket}/entries", dependencies=[Depends(require_admin)])
@@ -2381,10 +2378,10 @@ def memory_entries(bucket: str, q: str = "", skip: int = 0, limit: int = 100) ->
 
 
 @app.post("/api/memory/{bucket}/delete", dependencies=[Depends(require_admin)])
-def memory_delete(bucket: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    """ids = take those out · all = empty the bucket · drop = delete the bucket itself (with what is in it)"""
+def memory_delete(bucket: str, body: MemoryDelete) -> dict[str, Any]:
+    """ids = take those out · all: true = empty the bucket (the bucket itself stays)."""
     from .memory import remove
-    return remove(get_db(), bucket, body.get("ids"), bool(body.get("all")), bool(body.get("drop")))
+    return remove(get_db(), bucket, body.chosen())
 
 
 @app.get("/api/team/memory")
@@ -2489,12 +2486,22 @@ def get_run_presets(name: str) -> list[dict[str, Any]]:
 
 
 @app.post("/api/flows/{name}/run-presets", dependencies=[Depends(require_admin)])
-def add_run_preset(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def add_run_preset(name: str, body: RunPresetSave) -> dict[str, Any]:
+    return _run_preset_add(name, body)
+
+
+def _run_preset(body: RunPresetSave) -> tuple[str, dict[str, Any]]:
+    """The name (cut to 80 letters) and the settings of a แบบการรัน, the settings not too big."""
+    settings = dict(body.settings)
+    if len(json.dumps(settings)) > 20000:
+        raise HTTPException(422, "ค่าตั้งของแบบการรันใหญ่เกินไป")
+    return body.name[:80], settings
+
+
+def _run_preset_add(name: str, body: RunPresetSave) -> dict[str, Any]:
+    """A new แบบการรัน (the owner's and the team web's alike)."""
     _path(name)
-    title = str(body.get("name") or "").strip()[:80]
-    settings = body.get("settings")
-    if not title or not isinstance(settings, dict) or len(json.dumps(settings)) > 20000:
-        raise HTTPException(422, "ต้องมีชื่อและค่าตั้งของแบบการรัน")
+    title, settings = _run_preset(body)
     folder = _project_folder(name)
     if folder is not None:
         from .projects import add_preset
@@ -2508,13 +2515,14 @@ def add_run_preset(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any
 
 
 @app.put("/api/flows/{name}/run-presets/{pid}", dependencies=[Depends(require_admin)])
-def update_run_preset(name: str, pid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def update_run_preset(name: str, pid: str, body: RunPresetSave) -> dict[str, Any]:
     """⚙ ปรับแต่ง a saved run setting: save over it (its name and settings), it keeps its id."""
+    return _run_preset_update(name, pid, body)
+
+
+def _run_preset_update(name: str, pid: str, body: RunPresetSave) -> dict[str, Any]:
     _path(name)
-    title = str(body.get("name") or "").strip()[:80]
-    settings = body.get("settings")
-    if not title or not isinstance(settings, dict) or len(json.dumps(settings)) > 20000:
-        raise HTTPException(422, "ต้องมีชื่อและค่าตั้งของแบบการรัน")
+    title, settings = _run_preset(body)
     folder = _project_folder(name)
     if folder is not None:
         from .projects import update_preset
@@ -2580,27 +2588,25 @@ def get_stock(name: str) -> dict[str, Any]:
     return summary(get_db(), name, lambda: _saved_flow(name))
 
 
-def _stock_as_drawn(name: str, body: Any) -> dict[str, Any]:
+def _stock_as_drawn(name: str, body: FlowDoc) -> dict[str, Any]:
     """What waits at each box counted with the pipes of the flow as drawn now (the run dialog, before the run
-    publishes it); a flow that does not compile is counted as last published."""
+    publishes it); a flow that does not compile is counted as last published (a body that is no flow is refused)."""
     from .compile import compile_flow
     from .stock import summary
-    drawn = None
-    if isinstance(body, dict) and isinstance(body.get("nodes"), list):
-        try:
-            drawn = compile_flow(body)
-        except Exception:  # noqa: BLE001 - not runnable as drawn: the run will say why
-            drawn = None
+    try:
+        drawn = compile_flow(body.doc())
+    except Exception:  # noqa: BLE001 - not runnable as drawn: the run will say why
+        drawn = None
     return summary(get_db(), name, lambda: _saved_flow(name), drawn=drawn)
 
 
 @app.post("/api/flows/{name}/stock/as-drawn", dependencies=[Depends(require_admin)])
-def get_stock_as_drawn(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def get_stock_as_drawn(name: str, body: FlowDoc) -> dict[str, Any]:
     return _stock_as_drawn(name, body)
 
 
 @app.post("/api/team/flows/{name}/stock/as-drawn")
-def team_stock_as_drawn(name: str, body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+def team_stock_as_drawn(name: str, body: FlowDoc, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     from .teamshare import check_open
     check_open(get_db(), name)
     return _stock_as_drawn(name, body)
@@ -2657,16 +2663,25 @@ def notes_list(name: str) -> dict[str, Any]:
 
 
 @app.post("/api/flows/{name}/notes", dependencies=[Depends(require_admin)])
-def notes_create(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def notes_create(name: str, body: NoteCreate) -> dict[str, Any]:
+    return _note_create(name, body, "หัวหน้า")
+
+
+def _note_create(name: str, body: NoteCreate, by: str) -> dict[str, Any]:
+    """+ Note (the owner's and the team web's alike)."""
     from .notes import create
-    return _notes_call(lambda: create(get_db(), name, body.get("name"), body.get("text"), "หัวหน้า"))
+    return _notes_call(lambda: create(get_db(), name, body.name, body.text, by))
 
 
 @app.put("/api/flows/{name}/notes/{nid}", dependencies=[Depends(require_admin)])
-def notes_save(name: str, nid: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def notes_save(name: str, nid: str, body: NoteSave) -> dict[str, Any]:
     """Save (or bring back an old version: text = that version's text). The text before is kept."""
+    return _note_save(name, nid, body, "หัวหน้า")
+
+
+def _note_save(name: str, nid: str, body: NoteSave, by: str) -> dict[str, Any]:
     from .notes import save
-    return _notes_call(lambda: save(get_db(), name, nid, "หัวหน้า", body.get("name"), body.get("text")))
+    return _notes_call(lambda: save(get_db(), name, nid, by, body.name, body.text))
 
 
 @app.delete("/api/flows/{name}/notes/{nid}", dependencies=[Depends(require_admin)])
@@ -2720,13 +2735,13 @@ def get_schedule(name: str) -> dict[str, Any]:
 
 
 @app.post("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
-def set_schedule(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    """Turn clock gates on (publishes the saved flow first) or off."""
+def set_schedule(name: str, body: ScheduleSet) -> dict[str, Any]:
+    """Turn clock gates on (publishes the flow as drawn, else as saved, first) or off."""
     from .gates import set_schedule as ss
-    active = bool(body.get("active"))
+    active = body.active
     vid = None
     if active:
-        vid = q.publish(get_db(), name, body.get("flow") or get_flow(name))["version_id"]
+        vid = q.publish(get_db(), name, body.flow.doc() if body.flow is not None else get_flow(name))["version_id"]
     out = ss(get_db(), name, vid, active)
     folder = _project_folder(name)
     if folder is not None:  # ตารางเวลา.json says it was on (it starts off on another machine)
@@ -2736,15 +2751,14 @@ def set_schedule(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 @app.post("/api/clocks/fire", dependencies=[Depends(require_admin)])
-def fire_clock_now(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def fire_clock_now(body: ClockFire) -> dict[str, Any]:
     """Fire one clock gate right now (the "ทดสอบนาฬิกา" button). Publishes the given/saved flow first."""
     from .gates import fire_clock
-    vid = body.get("version_id")
-    if not vid:
-        name = str(body.get("flow", ""))
-        vid = q.publish(get_db(), name, body.get("flow_doc") or get_flow(name))["version_id"]
+    vid = body.version_id
+    if vid is None:
+        vid = q.publish(get_db(), body.flow, body.flow_doc.doc() if body.flow_doc is not None else get_flow(body.flow))["version_id"]
     v = q._version(get_db(), vid)
-    gid = str(body.get("gate", ""))
+    gid = body.gate
     if v["compiled"].get("gates", {}).get(gid, {}).get("type") != "clock":
         raise HTTPException(422, "ไม่พบเกตนาฬิกานี้ในผัง")
     return {"run_id": fire_clock(get_db(), vid, gid), "version_id": vid}
@@ -2797,10 +2811,10 @@ def team_worker_update(member: dict = Depends(require_member_edit)) -> dict[str,
 
 @app.post("/api/members/request")
 @open_route("anyone with the address may ask to join; only the owner lets them in")
-def member_request(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def member_request(body: MemberRequest) -> dict[str, Any]:
     """"ขอสิทธิ์รัน" from the team web (anyone with the address may ask; only the owner lets them in)."""
     from .members import request
-    return request(get_db(), body.get("name"))
+    return request(get_db(), body.name)
 
 
 @app.get("/api/members/me")
@@ -2813,7 +2827,7 @@ def member_me(x_member_key: str | None = Header(default=None)) -> dict[str, Any]
 
 @app.post("/api/members/installer")
 @open_route("checks the X-Member-Key itself (members.new_ticket)")
-def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
+def member_installer(body: MemberInstaller, x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
     """"⬇ โหลดตัวติดตั้ง" on the team web (phase 7 item 4): a .cmd for the member's machine with a fresh one-time
     ticket (the one before stops working). server = the address the web reached this Server at; the installer
     checks it is this Server (server_id) before it sends the ticket anywhere."""
@@ -2821,15 +2835,15 @@ def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str 
     from .installer import MAC_FILENAME, check_kit, make, make_mac
     from .members import new_ticket
     try:
-        server = check_url(str(body.get("server") or ""))
+        server = check_url(body.server)
     except DiscoveryError as e:
         raise HTTPException(422, e.message)
     check_kit()  # before a new ticket: an installer whose files cannot be fetched would only use up the old one
     m, ticket = new_ticket(get_db(), x_member_key)
-    if body.get("os") == "mac":  # a member on a Mac: a bash script they run in Terminal
-        text = make_mac(server, server_id(), ticket, m["name"], m["code"], bool(body.get("sheet")))
+    if body.os == "mac":  # a member on a Mac: a bash script they run in Terminal
+        text = make_mac(server, server_id(), ticket, m["name"], m["code"], body.sheet)
         return {"filename": MAC_FILENAME, "text": text.decode("utf-8"), "ticket": ticket, "os": "mac"}
-    text = make(server, server_id(), ticket, m["name"], m["code"], bool(body.get("sheet")))
+    text = make(server, server_id(), ticket, m["name"], m["code"], body.sheet)
     return {"filename": "ติดตั้งเครื่องรับงาน ANVIL.cmd", "text": text.decode("utf-8"), "ticket": ticket, "os": "windows"}
 
 
@@ -2888,14 +2902,11 @@ def view_link_get() -> dict[str, Any]:
 
 
 @app.post("/api/view-link", dependencies=[Depends(require_admin)])
-def view_link_set(body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+def view_link_set(body: ViewLinkSet) -> dict[str, Any]:
     """"new" a link (the old one stops at once) or "off"."""
     from . import live
     from .members import GUEST_ID, view_link
-    action = str(body.get("action") or "")
-    if action not in ("new", "off"):
-        raise HTTPException(422, "action: new หรือ off")
-    r = view_link(get_db(), action)
+    r = view_link(get_db(), body.action)
     live.drop(GUEST_ID)  # whoever looks with the old link is out of the boards at once
     return r
 
@@ -2998,13 +3009,13 @@ def gateway_state() -> dict[str, Any]:
 
 
 @app.post("/api/gateway", dependencies=[Depends(require_admin)])
-def gateway_switch(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def gateway_switch(request: Request, body: GatewaySet) -> dict[str, Any]:
     """Open / close the way in from other houses. Only from this machine: closing it through the tunnel
     itself would cut the caller off mid-answer, and opening needs nothing remote."""
     if not is_local(request):
         raise HTTPException(403, "เปิด/ปิดทางเข้าได้จากเครื่อง Server เท่านั้น")
     try:
-        return gateway().open() if body.get("open") else gateway().close()
+        return gateway().open() if body.open else gateway().close()
     except RuntimeError as e:
         raise HTTPException(409, str(e))
 
@@ -3047,10 +3058,9 @@ def _local_wanted() -> int | None:
 
 
 @app.post("/api/local-worker", dependencies=[Depends(require_admin)])
-def local_worker(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    action = body.get("action")
-    if action == "start":
-        slots = max(1, int(body.get("slots") or _local_wanted() or 2))  # no ceiling (owner 17 Nov 2026)
+def local_worker(body: LocalWorkerSet) -> dict[str, Any]:
+    if body.action == "start":
+        slots = body.slots or _local_wanted() or 2  # no low ceiling (owner 17 Nov 2026)
         _set_local_worker(slots)
         _local_wanted_file().write_text(json.dumps({"slots": slots}), encoding="utf-8")
     else:
@@ -3116,34 +3126,29 @@ def run_logs(run_id: str) -> list[dict[str, Any]]:
 
 
 @app.post("/api/scripts/packages", dependencies=[Depends(require_admin)])
-def script_packages(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def script_packages(body: ScriptPackages) -> dict[str, Any]:
     """Python packages a box's scripts import (not the standard library, not the box's own scripts),
     read from the uploaded files. The editor stores them on the box; compile turns them into py:<name> needs."""
     import gridfs
     from .pyscan import needed_packages, pip_name
     bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
     sources: dict[str, str] = {}
-    for ref in body.get("scripts") or []:
-        name, digest = str((ref or {}).get("name") or ""), str((ref or {}).get("sha256") or "")
-        if not SHA_RE.match(digest):
-            raise HTTPException(422, f"สคริปต์ {name} ไม่มี sha256")
+    for ref in body.scripts:
         try:
-            sources[name] = bucket.open_download_stream_by_name(digest).read().decode("utf-8", "replace")
+            sources[ref.name] = bucket.open_download_stream_by_name(ref.sha256).read().decode("utf-8", "replace")
         except gridfs.errors.NoFile:
-            raise HTTPException(404, f"ยังไม่ได้อัปโหลดสคริปต์ {name}")
+            raise HTTPException(404, f"ยังไม่ได้อัปโหลดสคริปต์ {ref.name}")
     packages = needed_packages(sources)
     return {"packages": packages, "pip": {p: pip_name(p) for p in packages}}
 
 
 @app.post("/api/examples/pdf-text", dependencies=[Depends(require_admin)])
-def example_pdf_text(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def example_pdf_text(body: ExamplePdf) -> dict[str, Any]:
     """Read the text out of an uploaded example PDF and store it as its own blob, so every agent
     gets the same words (placed next to the PDF as <name>.pdf.txt). words = 0: a scanned PDF."""
     import gridfs
     from .examples import pdf_text
-    digest = str(body.get("sha256") or "")
-    if not SHA_RE.match(digest):
-        raise HTTPException(422, "ต้องระบุ sha256 ของไฟล์ PDF")
+    digest = body.sha256
     bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
     try:
         data = bucket.open_download_stream_by_name(digest).read()
@@ -3164,7 +3169,7 @@ READ_TEST = "ทดสอบอ่าน"  # the flow (and its one box) every re
 
 
 @app.post("/api/read-test", dependencies=[Depends(require_admin)])
-def read_test(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def read_test(body: ReadTest) -> dict[str, Any]:
     """The "ทดสอบอ่าน" button: run one Agent box alone, asking it to summarise its AGENTS.md
     heading by heading instead of doing the real work (read check, layer 4)."""
     return _read_test(body, None)
@@ -3182,7 +3187,7 @@ def read_test_cancel(run_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/team/read-test")
-def team_read_test(body: dict[str, Any] = Body(...), member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+def team_read_test(body: ReadTest, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """"ทดสอบอ่าน" from the team web (owner 12 Nov 2026: "น้องๆฉันใช้ปุ่มทดลองอ่านไม่ได้"): like "ให้ AI วิเคราะห์",
     the job goes to the member's own machine only, with their own AI quota."""
     return _read_test(body, member)
@@ -3201,14 +3206,13 @@ def team_read_test_cancel(run_id: str, member: dict[str, Any] = Depends(require_
     return q.cancel_run(get_db(), run_id)
 
 
-def _read_test(body: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
-    box = body.get("box")
-    ex = (box or {}).get("executor") if isinstance(box, dict) else None
-    if not isinstance(ex, dict) or ex.get("type") not in ("agent", "agent-python"):
+def _read_test(body: ReadTest, member: dict[str, Any] | None) -> dict[str, Any]:
+    ex = body.box.executor
+    if ex.get("type") not in ("agent", "agent-python"):
         raise HTTPException(422, "ทดสอบอ่านได้เฉพาะกล่องที่แปะ Agent")
-    node = {"id": READ_TEST, "kind": "box", "parent": None, "label": str(box.get("label") or "กล่อง"),
+    node = {"id": READ_TEST, "kind": "box", "parent": None, "label": body.box.label or "กล่อง",
             "x": 0, "y": 0, "inputs": [{"id": "in", "name": "รับ"}], "outputs": [{"id": "out", "name": "สรุป"}],
-            "executor": {**ex, "read_test": True}, "requires": [str(t) for t in box.get("requires") or []]}
+            "executor": {**ex, "read_test": True}, "requires": list(body.box.requires)}
     flow = {"schema": "anvil-flow/1", "name": READ_TEST, "nodes": [node], "edges": []}
     # library=False: the box as the window sends it (its AGENTS.md as typed now). With the library, a box that holds
     # an Agent of the library got the library's settings in place of these, read_test went with them, and the job
@@ -3217,7 +3221,7 @@ def _read_test(body: dict[str, Any], member: dict[str, Any] | None) -> dict[str,
     # the AI the person picked in the window (owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ"), as in the run
     # dialog: nothing picked = Codex with the defaults of the machine that takes it
     run = q.start_run(get_db(), vid, [{"box": node["id"], "port": "in", "data": {"text": READ_TEST}}], max_attempts=2,
-                      member=member, ai=body.get("ai"))
+                      member=member, ai=body.ai.model_dump() if body.ai else None)
     return {"run_id": run["run_id"], "version_id": vid}
 
 
@@ -3308,29 +3312,27 @@ def worker_doc_lookup(url: str, worker=Depends(require_worker)) -> dict[str, Any
 
 
 @app.post("/api/worker/docs")
-def worker_doc_record(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+def worker_doc_record(body: DocRecord, worker=Depends(require_worker)) -> dict[str, Any]:
     """The original was uploaded as a blob first (PUT /api/blobs/<sha256>): keep it as the newest version of the URL."""
     from .docstore import record
-    digest, url = str(body.get("sha256") or ""), str(body.get("url") or "")
-    if not SHA_RE.match(digest) or not get_db()["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
+    digest, url = body.sha256, body.url
+    if not get_db()["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
         raise HTTPException(400, "ยังไม่ได้ส่งไฟล์ต้นฉบับขึ้นมา")
     if not re.match(r"^https?://", url, re.I):
         raise HTTPException(400, "URL ต้องขึ้นต้นด้วย http:// หรือ https://")
-    return {"doc": _doc_call(lambda: record(get_db(), url, digest, str(body.get("content_type") or ""),
-                                            str(body.get("final_url") or url), body.get("last_modified"), "fetch",
-                                            str(worker.get("name") or "")))}
+    return {"doc": _doc_call(lambda: record(get_db(), url, digest, body.content_type, body.final_url or url,
+                                            body.last_modified, "fetch", str(worker.get("name") or "")))}
 
 
 @app.post("/api/worker/docs/wanted")
-def worker_doc_wanted(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+def worker_doc_wanted(body: DocWanted, worker=Depends(require_worker)) -> dict[str, Any]:
     from .docstore import want
-    url = str(body.get("url") or "")
-    if not re.match(r"^https?://", url, re.I):
+    if not re.match(r"^https?://", body.url, re.I):
         raise HTTPException(400, "URL ต้องขึ้นต้นด้วย http:// หรือ https://")
-    req = body.get("request") if isinstance(body.get("request"), dict) else {}
-    want(get_db(), url, str(body.get("status") or "")[:40], str(body.get("note") or "")[:500],
-         {k: (str(v)[:500] if not isinstance(v, list) else [str(x)[:100] for x in v][:20]) for k, v in req.items()},
-         str(body.get("flow") or "")[:200], str(body.get("run") or "")[:80], str(body.get("box") or "")[:200])
+    # kept short for the list on the screen (what a box's file wrote; the worker passes it on as it is)
+    want(get_db(), body.url, body.status, body.note[:500],
+         {k: (str(v)[:500] if not isinstance(v, list) else [str(x)[:100] for x in v][:20]) for k, v in body.request.items()},
+         (body.flow or "")[:200], (body.run or "")[:80], body.box[:200])
     return {"ok": True}
 
 
@@ -3377,12 +3379,11 @@ def _comment_call(fn):
         raise HTTPException(400, str(e)) from None
 
 
-def _comment_where(body: dict[str, Any]) -> dict[str, Any]:
+def _comment_where(body: CommentsOpen) -> dict[str, Any]:
     """the factory, its version and the box of the job, from the run (not from what the worker says)"""
-    run_id = str(body.get("run") or "")
-    where: dict[str, Any] = {"run_id": run_id, "box": str(body.get("box") or "")[:200],
-                             "late_port": str(body.get("late_port") or "")[:200],
-                             "news_version": str(body.get("news_version") or "")[:200]}
+    run_id = body.run or ""
+    where: dict[str, Any] = {"run_id": run_id, "box": body.box[:200], "late_port": body.late_port[:200],
+                             "news_version": body.news_version[:200]}
     try:
         f = q.on_run(get_db(), run_id)
         run = f.runs.find_one({"_id": run_id}, {"version_id": 1, "name": 1}) or {}
@@ -3392,43 +3393,32 @@ def _comment_where(body: dict[str, Any]) -> dict[str, Any]:
     return where
 
 
-def _comment_reqs(body: dict[str, Any]) -> list[Any]:
-    reqs = body.get("requests")
-    if not isinstance(reqs, list) or len(reqs) > 500:
-        raise HTTPException(400, "requests ต้องเป็นรายการ (ไม่เกิน 500)")
-    return reqs
-
-
 @app.post("/api/worker/comments/open")
-def worker_comments_open(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+def worker_comments_open(body: CommentsOpen, worker=Depends(require_worker)) -> dict[str, Any]:
     from .comments import open_requests
-    return open_requests(get_db(), _comment_reqs(body), str(body.get("case_id") or ""), _comment_where(body))
+    return open_requests(get_db(), list(body.requests), body.case_id, _comment_where(body))
 
 
 @app.post("/api/worker/comments/check")
-def worker_comments_check(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+def worker_comments_check(body: CommentsCheck, worker=Depends(require_worker)) -> dict[str, Any]:
     """💬 เปิดคำขอ (item 83): who the desk assigned in must_ask[] that has no request or deferral yet. Nothing is
     written: the box opens nothing while anything is short."""
     from .comments import must_ask_gaps
-    file = body.get("file") if isinstance(body.get("file"), dict) else {}
-    return {"gaps": must_ask_gaps(body.get("must_ask"), _comment_reqs(body), body.get("deferred"),
-                                  str(body.get("case_id") or ""), file)}
+    return {"gaps": must_ask_gaps(body.must_ask, list(body.requests), body.deferred, body.case_id, body.file)}
 
 
 @app.post("/api/worker/comments/collect")
-def worker_comments_collect(body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
+def worker_comments_collect(body: CommentsCollect, worker=Depends(require_worker)) -> dict[str, Any]:
     from .comments import collect, deferred_results, public_results
-    case_id = str(body.get("case_id") or "")
-    return {"results": collect(get_db(), _comment_reqs(body), case_id, _comment_where(body))
-            + deferred_results(body.get("deferred"), case_id) + public_results(body.get("file"), case_id)}
+    return {"results": collect(get_db(), list(body.requests), body.case_id, _comment_where(body))
+            + deferred_results(body.deferred, body.case_id) + public_results(body.file, body.case_id)}
 
 
-def _comment_action(cid: str, action: str, body: dict[str, Any], by: str) -> dict[str, Any]:
-    from . import comments as c
-    fn = {"sent": c.mark_sent, "answer": c.add_answer, "unreachable": c.mark_unreachable}.get(action)
-    if fn is None:
-        raise HTTPException(404, "ไม่รู้จักคำสั่งนี้")
-    return {"request": _comment_call(lambda: fn(get_db(), cid, body, by))}
+def _comment_record(record: Callable[..., dict[str, Any]], cid: str,
+                    body: CommentSent | CommentAnswer | CommentUnreachable, by: str) -> dict[str, Any]:
+    """The owner's and a member's 💬 routes alike: one record on a request (sent · answer · unreachable) under who
+    recorded it. A route each: the action was a free word of the path that picked how the body was read."""
+    return {"request": _comment_call(lambda: record(get_db(), cid, body, by))}
 
 
 @app.get("/api/comments", dependencies=[Depends(require_admin)])
@@ -3444,9 +3434,22 @@ async def comments_file(request: Request, name: str = "") -> dict[str, Any]:
     return {"file": _comment_call(lambda: save_file(get_db(), data, name, request.headers.get("content-type") or ""))}
 
 
-@app.post("/api/comments/{cid}/{action}", dependencies=[Depends(require_admin)])
-def comments_action(cid: str, action: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    return _comment_action(cid, action, body, "หัวหน้า")
+@app.post("/api/comments/{cid}/sent", dependencies=[Depends(require_admin)])
+def comments_sent(cid: str, body: CommentSent) -> dict[str, Any]:
+    from .comments import mark_sent
+    return _comment_record(mark_sent, cid, body, "หัวหน้า")
+
+
+@app.post("/api/comments/{cid}/answer", dependencies=[Depends(require_admin)])
+def comments_answer(cid: str, body: CommentAnswer) -> dict[str, Any]:
+    from .comments import add_answer
+    return _comment_record(add_answer, cid, body, "หัวหน้า")
+
+
+@app.post("/api/comments/{cid}/unreachable", dependencies=[Depends(require_admin)])
+def comments_unreachable(cid: str, body: CommentUnreachable) -> dict[str, Any]:
+    from .comments import mark_unreachable
+    return _comment_record(mark_unreachable, cid, body, "หัวหน้า")
 
 
 @app.get("/api/team/comments")
@@ -3462,10 +3465,23 @@ async def team_comments_file(request: Request, name: str = "", member: dict[str,
     return {"file": _comment_call(lambda: save_file(get_db(), data, name, request.headers.get("content-type") or ""))}
 
 
-@app.post("/api/team/comments/{cid}/{action}")
-def team_comments_action(cid: str, action: str, body: dict[str, Any] = Body(...),
-                         member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    return _comment_action(cid, action, body, member["name"])
+@app.post("/api/team/comments/{cid}/sent")
+def team_comments_sent(cid: str, body: CommentSent, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .comments import mark_sent
+    return _comment_record(mark_sent, cid, body, member["name"])
+
+
+@app.post("/api/team/comments/{cid}/answer")
+def team_comments_answer(cid: str, body: CommentAnswer, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .comments import add_answer
+    return _comment_record(add_answer, cid, body, member["name"])
+
+
+@app.post("/api/team/comments/{cid}/unreachable")
+def team_comments_unreachable(cid: str, body: CommentUnreachable,
+                              member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .comments import mark_unreachable
+    return _comment_record(mark_unreachable, cid, body, member["name"])
 
 
 @app.put("/api/blobs/{digest}", dependencies=[Depends(worker_or_admin)])
@@ -3517,33 +3533,29 @@ def get_blob(digest: str):
 
 @app.post("/api/workers/register")
 @open_route("checks the X-Join-Token or X-Member-Ticket itself: a machine has no key before it registers")
-def register_worker(request: Request, body: dict[str, Any] = Body(...),
+def register_worker(request: Request, body: WorkerRegister,
                     x_join_token: str | None = Header(default=None),
                     x_member_ticket: str | None = Header(default=None)) -> dict[str, Any]:
     if x_member_ticket:  # a team member's machine (phase 7 item 2): approved together with the member
         from .members import join_worker
-        tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]
-        return join_worker(get_db(), x_member_ticket, str(body.get("name") or "worker"), tags, int(body.get("slots") or 1))
+        return join_worker(get_db(), x_member_ticket, body.name, list(body.tags), body.slots)
     if not x_join_token or not secrets.compare_digest(x_join_token, _secret("join_token", "ANVIL_JOIN_TOKEN")):
         raise HTTPException(403, "รหัสเข้าร่วม (join token) ไม่ถูกต้อง")
-    tags = [str(t)[:40] for t in (body.get("tags") or [])][:50]
     # a machine from elsewhere waits for the owner to approve it; this machine itself is trusted
     local = is_local(request)
-    return q.register_worker(get_db(), str(body.get("name") or "worker"), tags, int(body.get("slots") or 1),
-                             approved=local, local=local)
+    return q.register_worker(get_db(), body.name, list(body.tags), body.slots, approved=local, local=local)
 
 
 @app.post("/api/worker/claim")
-def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require_worker),
+def worker_claim(body: WorkerClaim, worker=Depends(require_worker),
                  x_anvil_kit: str | None = Header(default=None)) -> dict[str, Any]:
     from .installer import kit_version
     # a member's machine asked to update (⟳ อัพเดท, phase 7 item 130) takes no new job: it finishes what it holds,
     # loads the new files (/api/worker/kit) and opens itself again
     if x_anvil_kit is not None and q.note_kit(get_db(), worker, x_anvil_kit, kit_version()):
         return {"job": None, "update": True}
-    tags = body.get("tags")
-    tags = [str(t)[:100] for t in tags][:200] if isinstance(tags, list) else None
-    job = q.claim(get_db(), worker, tags, q.clean_packages(body.get("py")))
+    tags = list(body.tags) if body.tags is not None else None
+    job = q.claim(get_db(), worker, tags, q.clean_packages(body.py))
     # how many at once: follows the work waiting for this machine ("รันพร้อมกัน n ชุด")
     return {"job": job, "slots": q.want_slots(get_db(), {**worker, **({"tags": tags} if tags is not None else {})})}
 
@@ -3557,23 +3569,24 @@ def worker_kit_update(worker=Depends(require_worker)) -> Response:
 
 
 @app.post("/api/worker/jobs/{job_id}/heartbeat")
-def worker_heartbeat(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
-    r = q.heartbeat(get_db(), worker, job_id, str(body.get("token", "")), body.get("progress"))
+def worker_heartbeat(job_id: str, body: JobBeat, worker=Depends(require_worker)) -> dict[str, Any]:
+    r = q.heartbeat(get_db(), worker, job_id, body.token, body.progress.model_dump() if body.progress else None)
     return {**r, "slots": q.want_slots(get_db(), worker)}  # a busy machine hears about more work waiting here
 
 
 @app.post("/api/worker/jobs/{job_id}/complete")
-def worker_complete(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
-    return q.complete(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                      body.get("outputs") or {}, body.get("read_check"), body.get("log"), body.get("metrics"),
-                      body.get("sources"), body.get("rolls"), body.get("notes"))
+def worker_complete(job_id: str, body: JobComplete, worker=Depends(require_worker)) -> dict[str, Any]:
+    d = body.model_dump()  # queue.complete cleans each part as it did (and fingerprints the cleaned parts)
+    return q.complete(get_db(), worker, job_id, body.token, body.request_id, d["outputs"], d["read_check"], d["log"],
+                      d["metrics"], d["sources"], d["rolls"], d["notes"])
 
 
 @app.post("/api/worker/jobs/{job_id}/fail")
-def worker_fail(job_id: str, body: dict[str, Any] = Body(...), worker=Depends(require_worker)) -> dict[str, Any]:
-    return q.fail(get_db(), worker, job_id, str(body.get("token", "")), str(body.get("request_id", "")),
-                  str(body.get("error", ""))[:4000], bool(body.get("retryable", True)), body.get("kind"),
-                  body.get("log"), body.get("metrics"), body.get("sources"), body.get("rolls"))
+def worker_fail(job_id: str, body: JobFail, worker=Depends(require_worker)) -> dict[str, Any]:
+    d = body.model_dump()
+    # the error is kept to its first 4000 letters (it can carry a whole log's end)
+    return q.fail(get_db(), worker, job_id, body.token, body.request_id, body.error[:4000], body.retryable, body.kind,
+                  d["log"], d["metrics"], d["sources"], d["rolls"])
 
 
 def main() -> None:
