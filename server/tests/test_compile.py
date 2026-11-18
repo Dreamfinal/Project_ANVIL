@@ -373,10 +373,15 @@ class RoleTests(unittest.TestCase):
         self.assertNotIn("STORE_MANUAL", codes(piped), "a pipe in: nothing to say")
         self.assertIn("GATE_CONFIG", codes(compile_flow(flow([store("bk", manual="yes")], [])), "error"))
         ref = lambda n: {"name": n, "sha256": "a" * 64, "size": 1}  # noqa: E731
+        # phase 7 item 125: text, pictures and a PDF with text go with the prompt; only a PDF with no text cannot
+        read = {**ref("คู่มือ.pdf"), "text": {"sha256": "b" * 64, "size": 1, "pages": 1, "words": 5}}
         ex = {"type": "agent", "agents_md": "x", "answer": "form", "form": {"schema": ref("f.schema.json")},
-              "examples": [ref("ตัวอย่าง1.md"), ref("ภาพ.png")]}
-        msg = next(i["message"] for i in compile_flow(flow([box("b", executor=ex)], []))["issues"] if i["code"] == "FORM_EXAMPLES")
-        self.assertIn("ไม่ได้ส่งไป 2 ไฟล์: ตัวอย่าง1.md, ภาพ.png", msg)
+              "examples": [ref("ตัวอย่าง1.md"), ref("ภาพ.png"), read]}
+        self.assertNotIn("FORM_EXAMPLES", codes(compile_flow(flow([box("b", executor=ex)], []))))
+        scans = [ref("สแกน.pdf"), {**ref("สแกน2.pdf"), "text": {"sha256": "c" * 64, "size": 1, "pages": 3, "words": 0}}]
+        msg = next(i["message"] for i in compile_flow(flow([box("b", executor={**ex, "examples": ex["examples"] + scans})], []))["issues"]
+                   if i["code"] == "FORM_EXAMPLES")
+        self.assertIn("ไม่ได้ส่งไป 2 ไฟล์: สแกน.pdf, สแกน2.pdf", msg)
 
     def test_one_set_of_switches_for_codex_and_claude(self):
         """Phase 7 item 105: the form mode is for Codex and Claude both, the run picks the AI (a box that still says

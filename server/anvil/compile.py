@@ -634,13 +634,18 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         # phase 7 item 105)
         if internet:
             issues.add("error", "FORM_INTERNET", f"กล่อง {label}: ตอบเป็นแบบฟอร์มยังใช้กับกล่องที่ออกเน็ตไม่ได้", node=nid)
-        if ex.get("examples"):
-            # which files (phase 7 item 120, Codex: "แสดงชื่อไฟล์ตัวอย่างที่ไม่ได้ส่ง จะได้ตรวจได้ตรงไฟล์")
-            names = [str(f.get("name")) for f in ex["examples"] if isinstance(f, dict) and f.get("name")]                 if isinstance(ex["examples"], list) else []
+        # the example files go with the prompt: text in it, pictures with it (phase 7 item 125, worker.form_examples);
+        # only a PDF with no text read out of it (a scan) cannot go. Which files: phase 7 item 120
+        names = [str(f.get("name")) for f in ex.get("examples") or [] if isinstance(f, dict) and f.get("name")
+                 and str(f["name"]).lower().endswith(".pdf")
+                 and not (isinstance(f.get("text"), dict) and f["text"].get("words"))] \
+            if isinstance(ex.get("examples"), list) else []
+        if names:
             shown = ", ".join(names[:6]) + (f" และอีก {len(names) - 6} ไฟล์" if len(names) > 6 else "")
             issues.add("warning", "FORM_EXAMPLES",
-                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: AI เปิดไฟล์ตัวอย่างไม่ได้ในโหมดนี้ ไม่ได้ส่งไป {len(names)} ไฟล์"
-                       + (f": {shown}" if shown else ""), node=nid)
+                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: ไฟล์ตัวอย่าง PDF ที่ไม่มีข้อความอ่านออก (อาจเป็นภาพสแกน) "
+                       f"ส่งให้ AI ไม่ได้ในโหมดนี้ ไม่ได้ส่งไป {len(names)} ไฟล์: {shown} "
+                       "(แปลงเป็นภาพ .png หรือข้อความ .md แล้วแนบแทน)", node=nid)
         for key, ext in (("schema", ".json"), ("rules", ".py")):
             ref = form.get(key)
             if ref is None and key == "rules":

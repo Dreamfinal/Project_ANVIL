@@ -1621,6 +1621,45 @@ write("_form_result.json", {"port": answer["port"], "files": [{"name": "ผล.j
             self.assertIn("ภาพที่ 6 (D4 หน้า 17 · ", log)
             self.assertNotIn("session id:", log, f"{mode}: the AI was not called")
 
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_f10_a_form_box_sends_its_example_files(self):
+        """Phase 7 item 125 (owner 18 Nov 2026: "ตัวอย่างงานก็สำคัญนะ เพราะตัวอย่างจะทำให้ ai ทำงานได้ดีขึ้น"): the AI opens
+        no file in the form mode, so the worker hands over the box's example files: the text of an .md and of an example
+        PDF in the prompt (marked as examples, before the input's text), the pictures with it (codex --image) and named
+        in the prompt; a PDF with no text read out of it cannot go and the log says so; the examples count in the
+        box's budget (too big: stops, not tried again, says the examples)."""
+        t = "f10"
+        self.workers(1, [t], env=self.FAKE)
+        text = self.upload("คู่มือ.pdf.txt", "ข้อความคู่มือ EXAMPLE_PDF\n")
+        examples = [self.upload("ข่าวตัวอย่าง.md", "# ข่าวตัวอย่าง EXAMPLE_MD\n"),
+                    self.upload_bytes("ภาพตัวอย่าง.png", b"\x89PNG\r\n\x1a\nfake-example"),
+                    {**self.upload_bytes("คู่มือ.pdf", b"%PDF-fake"),
+                     "text": {"sha256": text["sha256"], "size": text["size"], "pages": 1, "words": 2}},
+                    self.upload_bytes("สแกน.pdf", b"%PDF-scan")]
+        data = {"rows": [{"id": "A"}]}
+        run = self.start(flow([self.form_box(t, "ประเมิน\n", examples=examples)], []), [{"box": "fm", "port": "in", "data": data}])
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 1})
+        job, log, pk = self.form_result(run)
+        rec = json.loads(self.body(pk["items"][0]))["history"][-1]
+        self.assertEqual(rec["examples_in_prompt"], ["ตัวอย่าง/ข่าวตัวอย่าง.md", "ตัวอย่าง/คู่มือ.pdf.txt (ข้อความที่อ่านออกจาก คู่มือ.pdf)"])
+        self.assertEqual(rec["example_texts"], ["EXAMPLE_MD", "EXAMPLE_PDF"])
+        self.assertTrue(rec["examples_before_input"])
+        self.assertTrue(rec["saw_input"])
+        self.assertEqual(rec["images"], ["ภาพตัวอย่าง.png"])
+        self.assertEqual(rec["image_order_in_prompt"], ["ตัวอย่าง/ภาพตัวอย่าง.png (ภาพตัวอย่าง แนบมากับคำสั่งนี้ ไม่ใช่ข้อมูลของงาน)"])
+        self.assertIn("[ANVIL] ไฟล์ตัวอย่างที่ส่งไปกับคำสั่ง: ข้อความ 2 ไฟล์", log)
+        self.assertIn("· ภาพ 1 ภาพ", log)
+        self.assertIn("[ANVIL] ไฟล์ตัวอย่างที่ส่งไม่ได้ (PDF ไม่มีข้อความที่อ่านออก): สแกน.pdf", log)
+
+        big = [self.upload("ตัวอย่างยาว.md", "ข" * 3000)]
+        run = self.start(flow([self.form_box(t, "ประเมิน\n", examples=big, attach_kb=2)], []),
+                         [{"box": "fm", "port": "in", "data": data}], max_attempts=3)
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"FAILED": 1})
+        job = self.db.jobs.find_one({"run_id": run})
+        self.assertEqual(job["attempt"], 1, "not tried again")
+        self.assertIn("และไฟล์ตัวอย่าง 1 ไฟล์ (8.8 KB)", job["error"])
+        self.assertIn("งบ 2 KB", job["error"])
+
     @unittest.skipUnless(os.name == "nt", "fake claude wrapper is a .cmd file")
     def test_f9_a_form_box_runs_with_claude_too(self):
         """Phase 7 item 105 (owner 17 Nov 2026: "อยากให้คอนเซป "AIคิดอย่างเดียว" claudeมันใช้ได้ด้วย"): run with Claude, a

@@ -56,7 +56,11 @@ if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answe
                            "retold": "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" in prompt,
                            "has_receipt": "_ยืนยันการอ่าน.json" in prompt,
                            "images": [Path(args[i + 1]).name for i, x in enumerate(args) if x in ("--image", "-i")],
-                           "image_order_in_prompt": re.findall(r"^ภาพที่ \d+: (.+)$", prompt, re.M)},
+                           "image_order_in_prompt": re.findall(r"^ภาพที่ \d+: (.+)$", prompt, re.M),
+                           # the box's example files (phase 7 item 125): which, and before the input's text
+                           "examples_in_prompt": re.findall(r"^----- ตัวอย่าง (.+) -----$", prompt, re.M),
+                           "example_texts": [w for w in ("EXAMPLE_MD", "EXAMPLE_PDF") if w in prompt],
+                           "examples_before_input": -1 < prompt.find("----- ตัวอย่าง ") < prompt.find("----- ไฟล์ in/")},
                 "values": {}}
     if "FORM_NOT_SCHEMA" in prompt:
         envelope["extra"] = 1
