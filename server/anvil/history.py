@@ -120,6 +120,8 @@ def describe(op: dict[str, Any], nodes: dict[str, dict[str, Any]], edges: dict[s
     if "label" in changed:
         labels[oid] = str(fields.get("label") or oid)
         out.append({"key": f"label:{oid}", "pre": f"เปลี่ยนชื่อ{WORD.get(cur.get('kind') or '', 'ชิ้น')}", "old": str(cur.get("label") or ""), "new": str(fields.get("label") or "")})
+    if "detail" in changed:  # 💬 รายละเอียด (phase 7 item 129)
+        out.append({"key": f"detail:{oid}", "text": f"แก้รายละเอียดของ{title}"})
     if changed & {"inputs", "outputs"}:
         out.append({"key": f"ports:{oid}", "text": f"แก้พอร์ตของ{title}"})
     if "executor" in changed:

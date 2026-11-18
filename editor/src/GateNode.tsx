@@ -4,6 +4,7 @@ import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText, portRows } from "./model";
 import type { GateData, GateNode as GateNodeType } from "./types";
+import NodeDetail from "./NodeDetail";
 
 /** Logic-gate style symbols, drawn with the current text colour. */
 export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number }) {
@@ -82,7 +83,8 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   return (
     <div className={`gate gate-${data.gtype}${tint ? " gate-tinted" : ""}${selected ? " selected" : ""}`}
       style={tint ? { width: GATE_W, ["--gc" as string]: tint } : { width: GATE_W }}
-      title={target ? `${info?.hint}\nดับเบิลคลิกเพื่อเปิดโรงงาน ${target}` : info?.hint}
+      // a gate with its own 💬 รายละเอียด shows that card instead of the browser's tip about the gate's kind (not both at once)
+      title={data.detail?.trim() ? undefined : target ? `${info?.hint}\nดับเบิลคลิกเพื่อเปิดโรงงาน ${target}` : info?.hint}
       onDoubleClick={target && ctx.openFactory ? (e) => { e.stopPropagation(); ctx.openFactory!(target); } : undefined}>
       {waiting > 0 && <span className="inbox-badge" title="ของที่โรงงานอื่นส่งมาตอนโรงงานนี้ไม่ได้รัน · ตอนกดรันเลือกได้ว่าจะเอาไหม">📥 {waiting.toLocaleString()} ชิ้นรออยู่</span>}
       {light && <span className={`lamp ${light}`} title={live?.detail || (light === "green" ? "ทำงาน / เงื่อนไขครบ" : "รอ / เงื่อนไขยังไม่ครบ")} />}
@@ -121,6 +123,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
           style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + pr.outRow(i) * ROW + ROW / 2 }} />
       ))}
       <GateStock id={id} store={isStore} open={valveOpen} gtype={data.gtype} />
+      <NodeDetail text={data.detail} place="below" />
     </div>
   );
 }

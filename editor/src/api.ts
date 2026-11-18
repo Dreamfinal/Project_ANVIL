@@ -83,8 +83,9 @@ export type ViewLink = { on: false } | { on: true; key: string; created_at: stri
 export type RunSettings = {
   /** missing: one plain run (only what waits in the inboxes, phase 7 10C) */
   series?: { conc: number; rounds: number; forever: boolean; targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now" };
-  /** from–to boxes, or "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group */
-  range?: { from: string; to: string } | { boxes: string[]; label: string };
+  /** from–to boxes ("กล่องเดียว": from = to), "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group with its name,
+   *  or "หลายกล่อง" (phase 7 item 131): the boxes ticked, only those run */
+  range?: { from: string; to: string } | { boxes: string[]; label: string } | { boxes: string[] };
   workers?: string[];
   /** "เอาของที่รออยู่": take what other factories sent while this one was not running */
   inbox?: boolean;
@@ -106,9 +107,12 @@ export type FactoryLink = { from: string; gate: string; label: string; to: strin
 export type RunPreset = { id: string; name: string; settings: SavedRun };
 export type SavedRun = { perSet: number; conc: number; rounds: number; forever: boolean;
   stOut: boolean; nOut: number; stTok: boolean; nTok: number; stTime: boolean; nTime: number; how: "finish" | "now";
+  /** "กล่องเดียว" (from = to); a saved run from before item 131 may have from–to of two boxes (ตั้งแต่…ถึง…) */
   from?: string; to?: string;
   /** "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group node picked; its boxes are worked out when it runs */
-  group?: string };
+  group?: string;
+  /** "หลายกล่อง" (phase 7 item 131, owner 18 Nov 2026: "ติ๊กว่า 1 3 5 มันก็จะรันกล่อง 1 3 5"): the boxes ticked */
+  boxes?: string[] };
 /** average / lowest / highest over n values (sum: tokens only) */
 export type Stat = { avg: number; min: number; max: number; n: number; sum?: number };
 /** golden triangle of one box: time and tokens of finished jobs, scores QC gave to its pieces (score),

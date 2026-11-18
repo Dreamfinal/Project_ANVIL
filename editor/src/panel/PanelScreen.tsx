@@ -153,19 +153,47 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
   }, [vals, ctrlRef, agentsMd, showText, mainRef]);
 
   // ---- values are saved a moment after you stop turning (section 7, method 7)
+  // One save at a time, always of the values on screen at that moment (owner 18 Nov 2026: a Main card switched off
+  // still went into AGENTS.md. A press made while the previous save was on its way was dropped: that save ended,
+  // said "บันทึกแล้ว", and its "not dirty" stopped the timer that would have saved the press. Closing the panel
+  // within the wait dropped the last press too.)
+  const valsNow = useRef(vals);
+  valsNow.current = vals;
+  const dirtyNow = useRef(dirty);
+  dirtyNow.current = dirty;
+  const saveTo = useRef({ ctrlRef, count: own.length });
+  saveTo.current = { ctrlRef, count: own.length };
+  const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  /** save the values on screen now, after any save still on its way (so an older one never lands last) */
+  const saveVals = useCallback((): Promise<boolean> => {
+    const run = saving.current.then(async () => {
+      const v = valsNow.current;
+      if (!v) return true;
+      try {
+        const ref = await api.putJson(v);
+        setValRef(ref);
+        setSaveErr("");
+        saved.current({ controls: saveTo.current.ctrlRef, values: ref, count: saveTo.current.count, preset: v.preset });
+        // turned again while this was saving: still unsaved, the timer of that press saves it
+        if (valsNow.current === v) { dirtyNow.current = false; setDirty(false); }
+        return true;
+      } catch (e) { setSaveErr(`บันทึกไม่ได้: ${(e as Error).message}`); return false; }
+    });
+    saving.current = run;
+    return run;
+  }, []);
   useEffect(() => {
     if (!vals || !dirty) return;
-    const t = window.setTimeout(async () => {
-      try {
-        const ref = await api.putJson(vals);
-        setValRef(ref);
-        setDirty(false);
-        setSaveErr("");
-        saved.current({ controls: ctrlRef, values: ref, count: own.length, preset: vals.preset });
-      } catch (e) { setSaveErr(`บันทึกไม่ได้: ${(e as Error).message}`); }
-    }, 700);
+    const t = window.setTimeout(saveVals, 700);
     return () => window.clearTimeout(t);
-  }, [vals, dirty, ctrlRef, own.length]);
+  }, [vals, dirty, saveVals]);
+  // the screen goes away some other way while a press waits to be saved: save it anyway
+  useEffect(() => () => { if (dirtyNow.current) void saveVals(); }, [saveVals]);
+  /** "ปิด": the last press is saved first (the panel stays open when it cannot be, so the error is seen) */
+  const close = async () => {
+    if (dirtyNow.current && !(await saveVals())) return;
+    onClose();
+  };
 
   // a press or a turn on the panel: the next AGENTS.md is compared with this one and the change shown
   const pressed = useRef(false);
@@ -429,7 +457,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         {!locked && undo && <button onClick={undoImprove} title={`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม)`}>↺ ย้อนกลับแผงเดิม</button>}
         {!locked && <button onClick={() => setEditing("new")}>+ เพิ่มปุ่ม</button>}
         {!locked && <button onClick={resetAll} disabled={!changedCount && !offCount}>↺ คืนค่าทั้งแผง</button>}
-        <button onClick={onClose}>ปิด</button>
+        <button onClick={close}>ปิด</button>
       </div>
       {locked && <div className="ps-lock">🔒 {lockReason}</div>}
       {(loadErr || buildErr) && <div className="form-error">{loadErr || `ประกอบ AGENTS.md ไม่ได้: ${buildErr}`}</div>}

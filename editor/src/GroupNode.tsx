@@ -6,6 +6,7 @@ import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import LiveBadge from "./LiveBadge";
 import { CrewBadge } from "./CrewView";
+import NodeDetail from "./NodeDetail";
 
 /** "ช่วงที่ 1 · ตั้งประเด็น": the part before "·" (or ":") is a small tag, what the group is about is big */
 function GroupTitle({ label }: { label: string }) {
@@ -108,6 +109,8 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
           ? <><CrewBadge crew={live.crew} colors={live.colors} names={live.names} inline /><LiveBadge c={counts} compact /></>
           : <span className="muted small">{data.collapsed ? `${inside} กล่องข้างใน` : "กรุ๊ป"}</span>}
       </div>
+      {/* 💬 over the group's head: the mouse resting on the head shows it, not the mouse on a box inside (phase 7 item 129) */}
+      <NodeDetail text={data.detail} place="above" />
 
       {/* the names of the ports, one column per side under a fixed heading. Open, the inner ends of the ports
           sit on the inner side of the column (all at one line), so pipes inside never run over a name

@@ -40,7 +40,8 @@ HOW = {
           "q.on_run(db, run_id), q.on_job, q.on_version, store.for_flow(db, name) or store.by_key.",
 }
 
-GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "worker_or_admin"}
+GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "worker_or_admin",
+          "require_disclosure_job"}
 VERBS = {"get", "post", "put", "delete", "patch"}
 # what reaches the central database (store.py's own helpers are where the line between the two is drawn)
 CENTRAL_CALLS = {"get_db", "central", "connect"}

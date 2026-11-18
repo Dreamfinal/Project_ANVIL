@@ -34,6 +34,7 @@ FACTORY_COLLECTIONS = frozenset({
     "series_locks", "series_done", "receipts", "box_counters", "flow_versions",
     "edit_log", "edit_points",  # ประวัติการแก้ (phase 7 item 7)
     "notes", "note_hist",  # 📝 Note of the factory (phase 7 item 17)
+    "disclosure_scans", "disclosure_rows",
 })
 REGISTRY = "factory_dbs"
 ABOUT = "about"

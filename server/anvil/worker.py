@@ -39,6 +39,8 @@ from .aimodels import bad_choice  # standard library only, like this file
 from .compile import EXAMPLES_DIR, IMAGE_EXT, pdf_text_name  # standard library only, like this file
 from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this file
 
+DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
+
 SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
 LOG_MAX = 2 * 1024 * 1024  # bytes of log.txt sent to the results page (the end of longer logs)
@@ -1388,6 +1390,8 @@ class Job:
                               shell=False, timeout=ex.get("timeout") or 1800)
         elif t == "docs":
             self._run_docs(box, ex, in_dirs, out_dirs)
+        elif t == "docs-watch":
+            self._run_watch(box, in_dirs, out_dirs)
         elif t in ("comments-open", "comments-collect"):
             self._run_comments(box, t == "comments-collect", in_dirs, out_dirs, ex)
         elif t in ("agent", "agent-python") and ex.get("answer") == "form" and not ex.get("read_test") \
@@ -1631,6 +1635,11 @@ class Job:
                      receipt: "ReceiptWatch | None" = None, timed: bool = False, head: str = "") -> None:
         env = {**os.environ, "ANVIL_IN": str(self.dir / "in"), "ANVIL_OUT": str(self.dir / "out"),
                "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8"}
+        if DISCLOSURE_TAG in (self.j.get("requires") or []):
+            # the news index boxes (phase 7 item 128): the job's own lease token, good only while this job runs
+            # and only on its factory's index routes (heartbeat / done also need this machine's key)
+            env["ANVIL_DISCLOSURE_URL"] = f"{self.c.server}/api/worker/jobs/{self.j['job_id']}/disclosures"
+            env["ANVIL_DISCLOSURE_TOKEN"] = self.j["token"]
         log_path = self.dir / "log.txt"
         # output goes straight to a file: a chatty agent would otherwise fill the pipe and hang
         t0 = time.monotonic()  # the timing of the run (phase 7 item 80): from before the process starts
@@ -2184,6 +2193,66 @@ class Job:
         port = missing_port if missing and missing_port and missing_port != main_port else main_port
         shutil.move(str(folder), str(out_dirs[port] / name))
         lines.append(f"{MARK}ส่งต่อเป็นชิ้นเดียว ทาง {next(p['name'] for p in box['outputs'] if p['id'] == port)}")
+        with open(self.dir / "log.txt", "ab") as fh:
+            fh.write(("\n".join(lines) + "\n").encode("utf-8"))
+
+    def _run_watch(self, box: dict[str, Any], in_dirs, out_dirs) -> None:
+        """📄 เฝ้าแหล่งแล้วเทียบฉบับ (phase 7 item 140), code only: every `watch_requests[]` entry of the JSON files that
+        came in gets one anvil-watch/0 sheet, sent on as its own piece (a folder: ผลเทียบ.json + the two originals in
+        ต้นฉบับ/, and <folder>.values.json for the gates), changed or not. This version takes "replay" requests: the
+        pair of originals comes in the piece (a past pair, tested without waiting for a clock), nothing is fetched and
+        nothing is written to the store or a watch history. A request that is wrong stops the job and says why."""
+        from datetime import datetime, timezone
+
+        from . import watchdiff
+        lines = [f"{MARK}📄 เฝ้าแหล่งแล้วเทียบฉบับ · ไม่ใช้ AI"]
+        if not box["outputs"]:
+            raise RuntimeError("กล่องเฝ้าแหล่งต้องมีช่องออกอย่างน้อยหนึ่งช่อง")
+        out_dir = out_dirs[box["outputs"][0]["id"]]
+        reqs = []
+        for p in box["inputs"]:
+            for f in sorted(in_dirs[p["id"]].rglob("*.json")):
+                try:
+                    data = json.loads(f.read_text(encoding="utf-8-sig"))
+                except ValueError:
+                    continue
+                asks = data.get("watch_requests") if isinstance(data, dict) else None
+                if asks is None:
+                    continue
+                if not isinstance(asks, list) or not asks:
+                    raise RuntimeError(f"{f.name}: watch_requests ต้องเป็นรายการคำขอเฝ้าอย่างน้อยหนึ่งรายการ")
+                try:
+                    reqs += [(f, watchdiff.check_request(r, f.parent)) for r in asks]
+                except watchdiff.BadRequest as e:
+                    raise RuntimeError(f"{f.name}: {e}") from None
+        if not reqs:
+            raise RuntimeError("ไม่มีแฟ้มที่ขอเฝ้า (ต้องมีไฟล์ JSON ที่มีช่อง watch_requests)")
+        sources = {r["source"] for _, r in reqs}
+        if len(sources) > 1:
+            raise RuntimeError("ชิ้นงานเดียวมีทั้งคำขอ live และ replay ปนกัน แยกเป็นคนละชิ้นงาน "
+                               "เพื่อไม่ให้คู่ทดสอบไปปนกับการเฝ้าจริง")
+        if sources == {"live"}:
+            raise RuntimeError("คำขอแบบ live (ดึงจากเว็บตอนนี้) ยังไม่เปิดในรุ่นนี้ ใช้ replay กับคู่ต้นฉบับที่แนบมาก่อน")
+        ids = [r["watch_id"] for _, r in reqs]
+        twice = sorted({i for i in ids if ids.count(i) > 1})
+        if twice:
+            raise RuntimeError(f"watch_id ซ้ำกันในชิ้นงานเดียว: {', '.join(twice)}")
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        for f, req in reqs:
+            sheet = watchdiff.replay_sheet(req, now)
+            folder = out_dir / SAFE.sub("_", req["watch_id"])
+            (folder / "ต้นฉบับ").mkdir(parents=True)
+            for side in ("before", "after"):
+                src = req["_files"][side]
+                dest = folder / "ต้นฉบับ" / f"{side}{src.suffix.lower()}"
+                shutil.copyfile(src, dest)
+                sheet["versions"][side]["file_in_piece"] = f"ต้นฉบับ/{dest.name}"
+            (folder / "ผลเทียบ.json").write_text(json.dumps(sheet, ensure_ascii=False, indent=2), encoding="utf-8")
+            (out_dir / f"{folder.name}.values.json").write_text(
+                json.dumps(watchdiff.sheet_values(sheet), ensure_ascii=False), encoding="utf-8")
+            lines.append(f"{MARK}{req['watch_id']} · replay · {sheet['status']} · {len(sheet['changes'])} จุด"
+                         + (f" · {sheet['reading']}" if sheet.get("reading") else "")
+                         + (f" · {sheet['why']}" if sheet.get("why") else ""))
         with open(self.dir / "log.txt", "ab") as fh:
             fh.write(("\n".join(lines) + "\n").encode("utf-8"))
 
@@ -2799,6 +2868,8 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip()]
+    if DISCLOSURE_TAG not in tags:
+        tags.append(DISCLOSURE_TAG)  # what this worker version can do, like a CLI it has: always offered
     if not a.no_auto_tags:
         # boxes that use an AI tool only go to machines that actually have it
         tags += [p for p in ("codex", "claude") if p not in tags and find_cli(p)]

@@ -25,10 +25,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
-from . import queue as q
+from . import disclosures, queue as q
 from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStatsClear, ClockFire, CommentAnswer,
-                     CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable,
-                     DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
+                     CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
+                     DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail,
                      LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave,
@@ -238,8 +238,8 @@ async def _project_error(_req: Request, e: ProjectError):
 
 @app.exception_handler(KitIncomplete)
 async def _kit_incomplete(_req: Request, e: KitIncomplete):
-    """The Worker files on this machine ask for a module that is not here (installer.kit_files): no installer goes
-    out until they are complete, and the member's screen says why."""
+    """The Worker files on this machine ask for a module that is not here (installer.kit_files): no installer and no
+    update goes out until they are complete, and the member's screen says why."""
     return JSONResponse(status_code=503, content={"detail": str(e), "code": "KIT_INCOMPLETE"})
 
 
@@ -3566,6 +3566,37 @@ def worker_kit_update(worker=Depends(require_worker)) -> Response:
     from .installer import worker_kit
     return Response(worker_kit(), media_type="application/zip",
                     headers={"Content-Disposition": "attachment; filename=\"anvil-worker.zip\""})
+
+
+def require_disclosure_job(job_id: str, x_anvil_job_token: str | None = Header(default=None)):
+    """The news index routes (phase 7 item 128): a job still running (its own lease token, which the worker hands
+    the box's script) of a box that asks for disclosures.TAG in its "requires"."""
+    if not x_anvil_job_token:
+        raise HTTPException(403, "ขาดรหัสของงาน (X-Anvil-Job-Token)")
+    db = q.on_job(get_db(), job_id)
+    owner = q.sha(x_anvil_job_token)
+    if not disclosures.checked(db, job_id, owner):
+        raise HTTPException(403, "ใบจองงานไม่ถูกต้องหรือหมดอายุ")
+    job = db.jobs.find_one({"_id": job_id}, {"requires": 1}) or {}
+    if disclosures.TAG not in (job.get("requires") or []):
+        raise HTTPException(403, f"กล่องนี้ไม่ได้เปิดใช้ดัชนีประกาศร่วม (ต้องมี {disclosures.TAG} ในเครื่องที่กล่องต้องการ)")
+    disclosures.ensure(db.real)
+    return db, owner
+
+
+@app.post("/api/worker/jobs/{job_id}/disclosures/lookup")
+def lookup_disclosures(body: DisclosureWindow, access=Depends(require_disclosure_job)) -> dict[str, Any]:
+    return disclosures.lookup(access[0], body)
+
+
+@app.post("/api/worker/jobs/{job_id}/disclosures/reserve")
+def reserve_disclosures(job_id: str, body: DisclosureReserve, access=Depends(require_disclosure_job)) -> dict[str, Any]:
+    return disclosures.reserve(access[0], body, job_id, access[1])
+
+
+@app.post("/api/worker/jobs/{job_id}/disclosures/save")
+def save_disclosures(job_id: str, body: DisclosureSave, access=Depends(require_disclosure_job)) -> dict[str, Any]:
+    return disclosures.save(access[0], body, job_id, access[1])
 
 
 @app.post("/api/worker/jobs/{job_id}/heartbeat")

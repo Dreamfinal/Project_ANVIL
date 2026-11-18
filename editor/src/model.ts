@@ -708,8 +708,8 @@ export function ungroup(nodes: AnvilNode[], edges: AnvilEdge[], gid: string): { 
 export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Flow {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const out: FlowNode[] = nodes.map((n) => {
-    const base = { id: n.id, parent: n.parentId ?? null, label: n.data.label, x: Math.round(n.position.x), y: Math.round(n.position.y),
-      inputs: n.data.inputs, outputs: n.data.outputs };
+    const base = { id: n.id, parent: n.parentId ?? null, label: n.data.label, ...(n.data.detail?.trim() ? { detail: n.data.detail } : {}),
+      x: Math.round(n.position.x), y: Math.round(n.position.y), inputs: n.data.inputs, outputs: n.data.outputs };
     if (n.type === "box") {
       const d = n.data;
       return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires,
@@ -741,13 +741,16 @@ export function migrationNote(r: { migrated: number; agents: number }) {
   return parts.length ? `${parts.join(" และ")} แล้ว กดบันทึกเพื่อเก็บ` : "";
 }
 
+/** 💬 a box's / gate's / group's รายละเอียด from the file: only text, and only when there is some */
+const detailOf = (f: FlowNode) => (typeof f.detail === "string" && f.detail.trim() ? { detail: f.detail } : {});
+
 export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; migrated: number; agents: number } {
   const agents = flow.nodes.filter((f) => f.kind === "box" && f.executor?.type === "llm-cli").length;
   const nodes: AnvilNode[] = flow.nodes.map((f) => {
     const common = { id: f.id, position: { x: f.x, y: f.y }, ...(f.parent ? { parentId: f.parent, extent: "parent" as const } : {}) };
     if (f.kind === "box") {
       const n: BoxNode = { ...common, type: "box", data: {
-        label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [],
+        label: f.label, ...detailOf(f), inputs: f.inputs ?? [], outputs: f.outputs ?? [],
         executor: migrateExecutor(f.executor ?? { type: "passthrough" }), trigger: f.trigger ?? "each",
         concurrency: f.concurrency ?? null, requires: f.requires ?? [], ...(f.notes?.length ? { notes: f.notes } : {}),
         ...(f.on_fail ? { on_fail: f.on_fail } : {}) } };
@@ -756,10 +759,10 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
     if (f.kind === "gate") {
       const { type, ...config } = f.gate ?? { type: "or" as const };
       const g: GateNode = { ...common, type: "gate", data: {
-        label: f.label, gtype: type, config, inputs: f.inputs ?? [], outputs: f.outputs ?? [] } };
+        label: f.label, ...detailOf(f), gtype: type, config, inputs: f.inputs ?? [], outputs: f.outputs ?? [] } };
       return g;
     }
-    const data: GroupData = { label: f.label, inputs: f.inputs ?? [], outputs: f.outputs ?? [], collapsed: !!f.collapsed,
+    const data: GroupData = { label: f.label, ...detailOf(f), inputs: f.inputs ?? [], outputs: f.outputs ?? [], collapsed: !!f.collapsed,
       expanded: { w: f.w ?? 420, h: f.h ?? 260 } };
     const g: GroupNode = { ...common, type: "group", data,
       width: data.collapsed ? COLLAPSED_W : f.w ?? 420, height: data.collapsed ? groupPortsHeight(data) : f.h ?? 260 };

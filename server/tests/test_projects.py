@@ -86,7 +86,7 @@ class KitFilesTests(unittest.TestCase):
     def test_the_real_kit_has_what_the_worker_imports(self):
         from anvil.installer import FINDER_DATA, FINDER_START, HERE, _follow, kit_files
         files = kit_files()
-        for f in ("worker.py", "compile.py", "docstore.py", "discovery_keys.json"):
+        for f in ("worker.py", "compile.py", "memory_rules.py", "docstore.py", "discovery_keys.json"):
             self.assertIn(f, files)
         self.assertNotIn("api.py", files, "the Server's own files stay home")
         self.assertEqual(_follow(HERE, FINDER_START, FINDER_DATA),

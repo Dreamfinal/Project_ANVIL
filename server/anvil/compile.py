@@ -12,6 +12,9 @@ import re
 from collections import defaultdict
 from typing import Any
 
+# the 🛢 ถังจำ rules have no database, so this check also runs in the team web (phase 7 item 130)
+from .memory_rules import config_problem as memory_config_problem
+
 SCHEMA = "anvil-flow/1"
 
 
@@ -34,8 +37,10 @@ def clean_box_notes(raw: Any) -> list[dict[str, str]]:
 # editor's menu but old flows keep running. docs = 📄 คลังเอกสาร (phase 7 item 81): code only, fetches or finds in the
 # store the documents the files ask for in document_requests[]. comments-open / comments-collect = 💬 เปิดคำขอ /
 # 💬 รวมคำตอบ (phase 7 item 82): code only, the comment requests of the files into the queue, and what came back.
+# docs-watch = 📄 เฝ้าแหล่งแล้วเทียบฉบับ (phase 7 item 140): code only, one anvil-watch/0 sheet per watch_requests[]
+# entry (watchdiff.py), each its own piece on the first way out.
 EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli", "docs",
-                  "comments-open", "comments-collect"}
+                  "docs-watch", "comments-open", "comments-collect"}
 COMMENTS_LATE = {"late", "คำตอบช้า"}  # 💬 รวมคำตอบ: the way out for an answer after the cutoff (worker.COMMENTS_LATE)
 COMMENTS_PENDING = {"pending", "รอคำตอบ"}  # … for a story whose claims still wait for an answer
 COMMENTS_SHORT = {"missing", "ขาดผู้รับ"}  # 💬 เปิดคำขอ: a recipient the desk assigned has no request (item 83)
@@ -171,6 +176,14 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 issues.add("error", "COMMENTS_NO_SHORT",
                            f"กล่อง {n['label']}: ตั้งให้ต้องมีคำมอบหมาย แต่ไม่มีช่องออก \"ขาดผู้รับ\" (missing) "
                            "แฟ้มที่ขาดผู้รับจะไปต่อไม่ได้", node=nid)
+        if executor.get("type") == "docs-watch":  # 📄 เฝ้าแหล่งแล้วเทียบฉบับ (phase 7 item 140): sheets go out the first way
+            outs = [p for p in raw.get("outputs") or [] if isinstance(p, dict)]
+            if not outs:
+                issues.add("error", "WATCH_NO_OUT", f"กล่อง {n['label']}: ต้องมีช่องออกหนึ่งช่องสำหรับผลเทียบ", node=nid)
+            elif len(outs) > 1:
+                issues.add("warning", "WATCH_MANY_OUT",
+                           f"กล่อง {n['label']}: ผลเทียบทุกแฟ้มออกช่องแรก ({outs[0].get('name') or outs[0].get('id')}) "
+                           "ช่องอื่นจะไม่มีของออก แยกทางด้วยเกตหลังกล่องแทน", node=nid)
         if executor.get("type") == "comments-collect":  # 💬 รวมคำตอบ (phase 7 item 82)
             outs = {x for p in raw.get("outputs") or [] if isinstance(p, dict) for x in (p.get("id"), p.get("name"))}
             if not outs & COMMENTS_LATE:
@@ -850,8 +863,7 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
         if f not in (None, "") and not (isinstance(f, str) and FORMAT_RE.match(f)):
             return "รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg"
     if gtype == "memory":
-        from .memory import config_problem
-        return config_problem(cfg)
+        return memory_config_problem(cfg)
     return None
 
 

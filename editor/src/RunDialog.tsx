@@ -36,7 +36,8 @@ type Props = {
   /** ⚙ ปรับแต่ง on a saved run in the ▾ menu: open with it loaded, to change and save over */
   startPreset?: string;
   /** what was selected on the board when ▶ รัน was pressed (owner 12 Nov 2026: "ถ้ากดกล่องไหนคาไว้ พอกดรัน มันจะติ๊กกล่องนั้น
-   *  ให้เป็นค่าเริ่ม"): a box opens set to that box, several boxes or a group to ตั้งแต่ the first ถึง the last */
+   *  ให้เป็นค่าเริ่ม"): a box opens set to that box, one group to that group, several boxes or groups to หลายกล่อง with
+   *  those boxes ticked (phase 7 item 131: nothing filled in between) */
   pick?: string[];
   onUpdatePreset?: (id: string, name: string, s: SavedRun) => void;
 };
@@ -81,14 +82,21 @@ function rowsOf(order: AnvilNode[], nodes: AnvilNode[]): { key: string; label: s
   return rows;
 }
 
-/** what was selected on the board when ▶ รัน was pressed (boxes, groups: the boxes inside): first and last in order */
-function pickedRange(order: AnvilNode[], nodes: AnvilNode[], pick: string[] | undefined): { from: string; to: string } | null {
-  if (!pick?.length) return null;
+/** what was selected on the board when ▶ รัน was pressed (boxes, groups: the boxes inside), in order: those boxes only,
+ *  nothing filled in between (phase 7 item 131) */
+function pickedBoxes(order: AnvilNode[], nodes: AnvilNode[], pick: string[] | undefined): string[] {
+  if (!pick?.length) return [];
   const inside = (gid: string): string[] => nodes.filter((n) => n.parentId === gid).flatMap((n) => (n.type === "group" ? inside(n.id) : [n.id]));
   const ids = new Set(pick.flatMap((id) => { const n = nodes.find((m) => m.id === id); return n?.type === "group" ? inside(id) : [id]; }));
-  const at = order.map((n, i) => (ids.has(n.id) ? i : -1)).filter((i) => i >= 0);
-  if (!at.length) return null;
-  return { from: order[Math.min(...at)].id, to: order[Math.max(...at)].id };
+  return order.filter((n) => ids.has(n.id)).map((n) => n.id);
+}
+
+/** the boxes a saved run ticked, as they are in the flow now; one from before item 131 (ตั้งแต่…ถึง…) ticks every box
+ *  between its two in the strip's order */
+function savedTicks(order: AnvilNode[], s: SavedRun): string[] {
+  if (s.boxes?.length) return order.filter((n) => s.boxes!.includes(n.id)).map((n) => n.id);
+  const a = order.findIndex((n) => n.id === s.from), b = order.findIndex((n) => n.id === s.to);
+  return a >= 0 && b >= a ? order.slice(a, b + 1).map((n) => n.id) : [];
 }
 
 const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
@@ -103,7 +111,9 @@ const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/,
 type Scope = "box" | "range" | "group" | "fac" | "multi" | "all";
 const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
   { k: "box", ic: "▣", t: "กล่องเดียว", hint: "กดชื่อกล่องในแถบข้างล่าง · กล่องนั้นทำงานกล่องเดียว ผลคาไว้ที่กล่องนั้น (เหมือนปุ่ม ▶ ทำต่อ บนกล่อง)" },
-  { k: "range", ic: "▭▭", t: "หลายกล่อง", hint: "กดกล่องแรก แล้วกดกล่องสุดท้าย · ทำตั้งแต่กล่องแรกถึงกล่องสุดท้าย ผลคาไว้ที่กล่องสุดท้าย" },
+  // phase 7 item 131 (owner 18 Nov 2026: "การเลือกหลายกล่องคือมันต้องติ๊กเลย ว่าอยากรันกล่องไหน เช่นติ๊กว่า 1 3 5 มันก็จะ
+  // รันกล่อง 1 3 5 ไม่ใช่ รัน 1 2 3 4 5"): before, the first and the last box, every box between them ran
+  { k: "range", ic: "▭▭", t: "หลายกล่อง", hint: "ติ๊กกล่องที่จะรันในแถบข้างล่าง (กดอีกครั้งเพื่อเอาออก) · รันเฉพาะกล่องที่ติ๊ก กล่องที่ไม่ติ๊กไม่รัน" },
   // phase 7 item 101 (owner 17 Nov 2026: "จริงๆมันคือโหมดรันหลายกล่องนั่นแหละ แต่แทนที่ user จะกดเลือกกล่องไหนถึงกล่องไหน
   // ก็เป็นเลือกกรุ๊ปแทนไง")
   { k: "group", ic: "▢", t: "กรุ๊ปเดียว", hint: "กดชื่อกรุ๊ป (หรือกล่องไหนก็ได้ในกรุ๊ป) ในแถบข้างล่าง · ทุกกล่องในกรุ๊ปทำงาน ของที่ไหลออกนอกกรุ๊ปคาไว้รอกล่องถัดไป" },
@@ -119,14 +129,17 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const rows = useMemo(() => rowsOf(order, nodes), [order, nodes]);
-  const idx = useMemo(() => new Map(order.map((n, i) => [n.id, i])), [order]);
   const label = (id: string) => { const n = nodes.find((m) => m.id === id); return n && n.type === "box" ? n.data.label : id; };
   // one group selected on the board when ▶ รัน was pressed: open set to that group (phase 7 item 101)
   const [pickedGroup] = useState(() => (!startBox && pick?.length === 1 && rows.some((r) => r.label != null && r.key === pick[0]) ? pick[0] : null));
-  const [picked0] = useState(() => (startBox || pickedGroup ? null : pickedRange(order, nodes, pick)));
-  const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox } : picked0 ? { ...DEFAULT_RUN, ...picked0 } : DEFAULT_RUN));
+  // one box selected: "กล่องเดียว"; several: "หลายกล่อง" with those ticked
+  const [picked0] = useState(() => (startBox || pickedGroup ? [] : pickedBoxes(order, nodes, pick)));
+  const [s, setS] = useState<SavedRun>(() => (startBox ? { ...DEFAULT_RUN, from: startBox, to: startBox }
+    : picked0.length === 1 ? { ...DEFAULT_RUN, from: picked0[0], to: picked0[0] } : DEFAULT_RUN));
+  // "หลายกล่อง" (phase 7 item 131): the boxes ticked, in the strip's order
+  const [ticked, setTicked] = useState<string[]>(picked0.length > 1 ? picked0 : []);
   const [presetId, setPresetId] = useState("");
-  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : pickedGroup ? "group" : picked0 ? (picked0.from === picked0.to ? "box" : "range") : "fac");
+  const [scope, setScopeState] = useState<Scope>(startBox ? "box" : pickedGroup ? "group" : picked0.length ? (picked0.length === 1 ? "box" : "range") : "fac");
   const [gid, setGid] = useState<string | null>(pickedGroup);
   const [naming, setNaming] = useState<string | null>(null);
   // a team member's machine only takes runs that member starts (phase 7 item 2): not offered here
@@ -173,27 +186,29 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     }
   }, [chosen.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const single = scope === "box" || scope === "range";
-  // "รันเฉพาะกรุ๊ป" (phase 7 item 101): like หลายกล่อง, the group picked instead of a first and a last box
+  const one = scope === "box";
+  // "หลายกล่อง" (phase 7 item 131): the boxes ticked, only those; "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of the
+  // group picked. Both go to the Server as a list of boxes, and run the same way (queue.group_range)
+  const many = scope === "range";
   const grp = scope === "group";
   const groupRows = rows.filter((r) => r.label != null);
   const gRow = grp ? groupRows.find((r) => r.key === gid) ?? null : null;
-  const gIds = useMemo(() => gRow?.boxes.map((n) => n.id) ?? [], [gRow]);
-  const gEntries = useMemo(() => groupEntries(gIds, nodes, edges), [gIds, nodes, edges]);
-  const boxy = single || grp; // what waits in front of the boxes picked, new pieces into the first of them
-  const from = single ? (s.from ?? order.find((n) => runnable(stock[n.id]) > 0)?.id ?? entries[0] ?? order[0]?.id) : undefined;
-  const to = scope === "box" ? from : scope === "range" ? (s.to ?? order[order.length - 1]?.id) : undefined;
-  // the box picked is brought into view in the strip (a long flow scrolls sideways)
+  const tickSet = useMemo(() => new Set(ticked), [ticked]);
+  const setIds = useMemo(() => (grp ? gRow?.boxes.map((n) => n.id) ?? [] : many ? order.filter((n) => tickSet.has(n.id)).map((n) => n.id) : []),
+    [grp, many, gRow, order, tickSet]);
+  const setEntries = useMemo(() => groupEntries(setIds, nodes, edges), [setIds, nodes, edges]);
+  const several = grp || many;
+  const boxy = one || several; // what waits in front of the boxes picked, new pieces into the first of them
+  const from = one ? (s.from ?? order.find((n) => runnable(stock[n.id]) > 0)?.id ?? entries[0] ?? order[0]?.id) : undefined;
+  // the box picked is brought into view in the strip (a long flow scrolls sideways); not on each tick, the strip stays
   useEffect(() => {
-    document.querySelector(".rd-rows button.end")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [from, to, scope, gid]);
-  const fi = from ? order.findIndex((n) => n.id === from) : 0;
-  const ti = to ? order.findIndex((n) => n.id === to) : order.length - 1;
+    document.querySelector(".rd-rows button.end, .rd-rows button.first")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [from, scope, gid]);
   // with what waits at a check in front of them (🛢 ถังจำ / IF, phase 7 item 114): "▶" takes it through the check
-  const firstReady = grp ? runnableAll(gIds.map((b) => stock[b])) : from ? runnable(stock[from]) : 0;
+  const firstReady = several ? runnableAll(setIds.map((b) => stock[b])) : from ? runnable(stock[from]) : 0;
   // stories in front of an AND gate "จับคู่" still missing a leg (phase 7 item 113): ▶ does not take them
-  const firstShort = grp ? gIds.reduce((a, b) => a + (stock[b]?.short ?? 0), 0) : from ? stock[from]?.short ?? 0 : 0;
-  const firstName = grp ? `กรุ๊ป ${gRow?.label ?? ""}` : from ? label(from) : "กล่องนี้";
+  const firstShort = several ? setIds.reduce((a, b) => a + (stock[b]?.short ?? 0), 0) : from ? stock[from]?.short ?? 0 : 0;
+  const firstName = grp ? `กรุ๊ป ${gRow?.label ?? ""}` : many ? (setIds.length ? `กล่องที่ติ๊ก (${fmt(setIds.length)} กล่อง)` : "กล่องที่ติ๊ก") : from ? label(from) : "กล่องนี้";
   const srcNow = src ?? (firstReady > 0 ? "stock" : "new");
   const wantNew = boxy ? srcNow !== "stock" : useNew;
   const wantStock = boxy ? srcNow !== "new" : useStock;
@@ -206,7 +221,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const [focusList, setFocusList] = useState<{ box: string; p: StockPiece; n: number }[] | null>(null);
   const [focusMore, setFocusMore] = useState(0);
   const [focusOn, setFocusOn] = useState<Set<string>>(new Set());
-  const focusBoxes = grp ? gIds.filter((b) => runnable(stock[b]) > 0) : from ? [from] : [];
+  const focusBoxes = several ? setIds.filter((b) => runnable(stock[b]) > 0) : from ? [from] : [];
   const focusKey = focusBoxes.join("|");
   const canFocus = boxy && srcNow !== "new" && firstReady > 0;
   useEffect(() => {
@@ -228,7 +243,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const focusing = focus && canFocus;
   const tick = (id: string, on: boolean) => { setError(null); setFocusOn((x) => { const y = new Set(x); if (on) y.add(id); else y.delete(id); return y; }); };
 
-  const startBoxes = single && from ? [from] : grp ? gEntries : entries;
+  const startBoxes = one && from ? [from] : several ? setEntries : entries;
   const ports = wantNew ? startBoxes.flatMap((bid) => {
     const n = nodes.find((m) => m.id === bid);
     // a start box that also gets pieces sent back on another port: only its ports with no pipe take new pieces
@@ -255,15 +270,20 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     setError(null); setPresetId(""); setScopeState(k); setVals({});
     // the group of the box picked so far, or the first group
     if (k === "group" && !groupRows.some((r) => r.key === gid)) setGid((groupRows.find((r) => r.boxes.some((n) => n.id === from)) ?? groupRows[0])?.key ?? null);
+    // from กล่องเดียว to หลายกล่อง with nothing ticked yet: the box picked is the first tick
+    if (k === "range" && !ticked.length && from) setTicked([from]);
   };
   const pickGroup = (key: string) => { setError(null); setPresetId(""); setVals({}); setGid(key); };
+  // กล่องเดียว: that box · หลายกล่อง: tick it, or untick it if ticked
   const pickBox = (id: string) => {
     setError(null); setVals({});
-    if (scope === "range" && from && to && from === to && id !== from) {
-      const a = order.findIndex((n) => n.id === from), b = order.findIndex((n) => n.id === id);
-      change(a <= b ? { from, to: id } : { from: id, to: from });
-    } else change({ from: id, to: id });
-    if (scope !== "box" && scope !== "range") setScopeState("box");
+    if (many) { setPresetId(""); setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : [...t, id])); }
+    else change({ from: id, to: id });
+  };
+  // หลายกล่อง: the name of a group ticks all its boxes, or unticks them when all are ticked
+  const tickRow = (ids: string[]) => {
+    setError(null); setVals({}); setPresetId("");
+    setTicked((t) => (ids.every((id) => t.includes(id)) ? t.filter((x) => !ids.includes(x)) : [...t, ...ids.filter((id) => !t.includes(id))]));
   };
   const packetsOf = (v: PortInput) => v.lines.split("\n").filter((l) => l.trim()).length + v.files.length + (v.count || 0);
   const current = ports.map((p, i) => valOf(`${p.box}:${p.port}`, i, p.box, p.port));
@@ -275,7 +295,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const everyMachine = (workers?.workers ?? []).filter((w) => w.approved)
     .sort((a, b) => Number(b.online) - Number(a.online) || Number(!!a.member) - Number(!!b.member));
   const isHere = (w: { local: boolean; name: string }) => w.local || w.name === workers?.local.name;
-  const scopeBoxes = single && fi >= 0 && ti >= 0 ? order.slice(fi, ti + 1) : grp ? gRow?.boxes ?? [] : order;
+  const scopeBoxes = one ? order.filter((n) => n.id === from) : several ? order.filter((n) => setIds.includes(n.id)) : order;
   const [boxOn, setBoxOn] = useState<Record<string, string>>({});
   const boxWorkers = Object.fromEntries(scopeBoxes.filter((n) => boxOn[n.id]).map((n) => [n.id, [boxOn[n.id]]]));
   const boxesPicked = Object.keys(boxWorkers).length;
@@ -284,22 +304,24 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const newOn = wantNew && perSet > 0;
 
   const problems: string[] = [];
-  if (wantNew && ports.length === 0 && !wantStock) problems.push(single ? "กล่องนี้ไม่มีพอร์ตรับ" : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า) · ติ๊ก \"ทำต่อของที่คาอยู่\" แทน");
-  if (single && fi > ti) problems.push("กล่องสุดท้ายต้องอยู่หลังกล่องแรก");
+  if (many && !setIds.length) problems.push("ติ๊กกล่องที่จะรันอย่างน้อย 1 กล่อง");
+  else if (wantNew && ports.length === 0 && !wantStock) problems.push(one ? "กล่องนี้ไม่มีพอร์ตรับ" : many ? "กล่องที่ติ๊กไม่มีพอร์ตรับ"
+    : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า) · ติ๊ก \"ทำต่อของที่คาอยู่\" แทน");
   if (grp && !gRow) problems.push(groupRows.length ? "กดชื่อกรุ๊ปที่จะรัน" : "ผังนี้ยังไม่มีกรุ๊ป");
   if (focusing && focusOn.size === 0) problems.push(focusList ? "โหมดโฟกัส: ติ๊กชิ้นที่จะรันอย่างน้อย 1 ชิ้น (หรือเอาโหมดโฟกัสออก)" : "กำลังโหลดของที่รอ…");
   if (scope === "multi" && chosen.length < 2) problems.push("ติ๊กโรงงานอย่างน้อย 2 โรงงาน (โรงงานเดียวใช้ \"โรงงานเดียว\")");
   const something = newOn || (wantStock && (boxy ? firstReady : stockAll) > 0);
-  if (!something) problems.push(boxy
-    ? (srcNow === "stock" ? `ไม่มีของรออยู่${grp ? "ที่" : "ก่อน "}${firstName} · เลือก "ใส่ของใหม่" หรือเลือก${grp ? "กรุ๊ป" : "กล่อง"}อื่น` : "ใส่ของอย่างน้อย 1 ชิ้นงาน")
+  if (!something && !(many && !setIds.length)) problems.push(boxy
+    ? (srcNow === "stock" ? `ไม่มีของรออยู่${several ? "ที่" : "ก่อน "}${firstName} · เลือก "ใส่ของใหม่" หรือ${grp ? "เลือกกรุ๊ป" : many ? "ติ๊กกล่อง" : "เลือกกล่อง"}อื่น` : "ใส่ของอย่างน้อย 1 ชิ้นงาน")
     : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 ชิ้นงาน หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
   if (newOn && s.forever && !s.stOut && !s.stTok && !s.stTime) problems.push("วนไปเรื่อยๆ ต้องติ๊กเป้าหยุดอย่างน้อย 1 ข้อ ไม่อย่างนั้นจะไม่หยุดเลย");
   if (!team && machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
   if (newOn && Number.isFinite(total) && total * perSet > 1_000_000) problems.push("รวมแล้วเกิน 1,000,000 ชิ้นงาน");
 
   const stops = [s.stOut && `ได้ชิ้นงานครบ ${fmt(s.nOut)} ชิ้น`, s.stTok && `ใช้ token ครบ ${tok(s.nTok)}`, s.stTime && `ผ่านไป ${fmt(s.nTime)} นาที`].filter(Boolean) as string[];
-  const what = scope === "box" ? `กล่อง ${from ? label(from) : ""}` : scope === "range" ? `${from ? label(from) : ""} → ${to ? label(to) : ""}`
-    : grp ? `${firstName} (${fmt(gIds.length)} กล่อง)`
+  const tickNames = setIds.length > 6 ? `${setIds.slice(0, 6).map(label).join(" · ")} …` : setIds.map(label).join(" · ");
+  const what = one ? `กล่อง ${from ? label(from) : ""}` : many ? `${fmt(setIds.length)} กล่อง (${tickNames})`
+    : grp ? `${firstName} (${fmt(setIds.length)} กล่อง)`
     : chosen.length > 1 ? `${fmt(chosen.length)} โรงงาน (${chosen.join(" · ")})` : "ทั้งผัง";
   // only what waits (phase 7 item 75, owner 13 Nov 2026: "1 session รัน 5 รอบ" · "นายตัด ทำตามเวลา ทำตามโทเคนที่กำหนด"):
   // a piece is done once, like a set: "พร้อมกัน n" at a time, "× รอบ" pieces in all (or all of them), the stop targets too
@@ -330,16 +352,19 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     if (!p) return;
     setS({ ...DEFAULT_RUN, ...p.settings });
     if (p.settings.group) setGid(p.settings.group);
-    setScopeState(p.settings.group ? "group" : p.settings.from && p.settings.to ? (p.settings.from === p.settings.to ? "box" : "range") : "fac");
+    // หลายกล่อง: the boxes it ticked (one from before item 131, ตั้งแต่…ถึง…: every box between its two)
+    const isMany = !p.settings.group && (!!p.settings.boxes?.length || (!!p.settings.from && !!p.settings.to && p.settings.from !== p.settings.to));
+    if (isMany) setTicked(savedTicks(order, p.settings));
+    setScopeState(p.settings.group ? "group" : isMany ? "range" : p.settings.from && p.settings.to ? "box" : "fac");
     setVals({});
   };
-  const saved = (): SavedRun => ({ ...s, perSet, group: grp && gRow ? gRow.key : undefined,
-    ...(single && from && to ? { from, to } : { from: undefined, to: undefined }) });
+  const saved = (): SavedRun => ({ ...s, perSet, group: grp && gRow ? gRow.key : undefined, boxes: many ? setIds : undefined,
+    ...(one && from ? { from, to: from } : { from: undefined, to: undefined }) });
   const submit = () => {
     if (problems.length) { setError(problems[0]); return; }
     const workersList = !team && off.size ? used.map((w) => w.worker_id) : undefined;
     // only what waits goes with the same settings too (phase 7 item 75): at once, how many, the stop targets
-    const base: RunSettings = toSettings(saved(), workersList, grp && gRow ? { boxes: gIds, label: gRow.label ?? "" } : undefined);
+    const base: RunSettings = toSettings(saved(), workersList, grp && gRow ? { boxes: setIds, label: gRow.label ?? "" } : undefined);
     onStart(newOn ? current.filter((v) => packetsOf(v) > 0) : [], {
       ...base,
       ...(wantStock ? { take: boxy ? "first" : "all" } : {}),
@@ -408,24 +433,31 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                 <div key={row.key} className={`rd-row${grp && row.label == null ? " off" : ""}`}>
                   {row.label != null && (grp
                     ? <button className={`rd-glabel pick${row.key === gid ? " on" : ""}`} onClick={() => pickGroup(row.key)}>▢ {row.label}</button>
+                    : many
+                    ? <button className={`rd-glabel pick${row.boxes.every((n) => tickSet.has(n.id)) ? " on" : ""}`} onClick={() => tickRow(row.boxes.map((n) => n.id))}
+                        title="ติ๊กทุกกล่องในกรุ๊ปนี้ (กดอีกครั้งเพื่อเอาออกทั้งหมด)">▢ {row.label}</button>
                     : <div className="rd-glabel">▢ {row.label}</div>)}
                   <div className="rd-strip pick">{row.boxes.map((n, k) => {
-                    const i = idx.get(n.id) ?? -1;
                     const r = runnable(stock[n.id]);
-                    const on = grp ? row.key === gid : i >= fi && i <= ti;
-                    const end = grp ? on && k === 0 : n.id === from || n.id === to;
+                    const on = grp ? row.key === gid : many ? tickSet.has(n.id) : n.id === from;
+                    const end = grp ? on && k === 0 : !many && n.id === from;
                     return (
-                      <button key={n.id} className={`${on ? "in" : ""}${end ? " end" : ""}`}
+                      <button key={n.id} className={`${on ? "in" : ""}${end ? " end" : ""}${many && n.id === setIds[0] ? " first" : ""}`} aria-pressed={many ? on : undefined}
                         onClick={() => (grp ? row.label != null && pickGroup(row.key) : pickBox(n.id))} disabled={grp && row.label == null}
                         title={r ? `มีของรอให้กล่องนี้ทำ ${r} ชิ้น` : undefined}>
+                        {many && <span className="rd-tick">{on ? "☑" : "☐"}</span>}
                         {n.type === "box" ? n.data.label : n.id}{r > 0 && <span className="rd-ready">▶ {fmt(r)}</span>}
                       </button>
                     );
                   })}</div>
                 </div>
               ))}</div>
-              {scope === "range" && <div className="hint">ตั้งแต่ <b>{from ? label(from) : "-"}</b> ถึง <b>{to ? label(to) : "-"}</b> · กล่องนอกช่วงไม่รัน</div>}
-              {grp && gRow && <div className="hint">กรุ๊ป <b>{gRow.label}</b> · {fmt(gIds.length)} กล่อง · ของใหม่เข้า <b>{gEntries.map(label).join(", ") || "-"}</b> · กล่องนอกกรุ๊ปไม่รัน ของที่ไหลออกนอกกรุ๊ปคาไว้รอกล่องถัดไป</div>}
+              {many && <div className="hint">{setIds.length
+                ? <>ติ๊กไว้ <b>{fmt(setIds.length)} กล่อง</b>: {tickNames} · ของใหม่เข้า <b>{setEntries.map(label).join(", ")}</b>
+                  {" "}· กล่องที่ไม่ติ๊กไม่รัน ของที่ไหลไปกล่องที่ไม่ติ๊กคาไว้รอที่กล่องนั้น{" "}
+                  <button className="link small" onClick={() => { setError(null); setVals({}); setPresetId(""); setTicked([]); }}>ไม่เลือกเลย</button></>
+                : "ยังไม่ได้ติ๊กกล่อง · กดชื่อกล่องในแถบข้างบน (กดชื่อกรุ๊ป = ติ๊กทั้งกรุ๊ป)"}</div>}
+              {grp && gRow && <div className="hint">กรุ๊ป <b>{gRow.label}</b> · {fmt(setIds.length)} กล่อง · ของใหม่เข้า <b>{setEntries.map(label).join(", ") || "-"}</b> · กล่องนอกกรุ๊ปไม่รัน ของที่ไหลออกนอกกรุ๊ปคาไว้รอกล่องถัดไป</div>}
             </>}
             {scope === "fac" && sendsOf(flowName).length > 0 && (
               <div className="rd-choice">
@@ -455,9 +487,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
           <Sec n={2} title="ของที่จะทำ">
             {boxy ? <div className="rd-opts">
               {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
-                firstReady ? `ของที่รอ${grp ? "กล่องใน" : ""} ${firstName} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : `ไม่มีของรออยู่ที่${grp ? firstName : "กล่องนี้"}`)}
+                firstReady ? `ของที่รอ${grp ? "กล่องใน" : ""} ${firstName} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : `ไม่มีของรออยู่ที่${several ? firstName : "กล่องนี้"}`)}
               {firstShort > 0 && <div className="warn-note">⚠ {fmt(firstShort)} เรื่องยังไม่ครบคู่ที่ประตู AND (จับคู่) · ▶ ไม่รับเรื่องนั้น ทุกชิ้นของเรื่องนั้นยังอยู่ที่เดิม</div>}
-              {opt("new", "ใส่ของใหม่", `เข้า ${grp ? gEntries.map(label).join(", ") || firstName : firstName} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
+              {opt("new", "ใส่ของใหม่", `เข้า ${several ? setEntries.map(label).join(", ") || firstName : firstName} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
               {opt("both", "ทั้งสองอย่าง", "")}
             </div> : <div className="rd-opts">
               <label className={`rd-opt${useNew ? " on" : ""}${entries.length ? "" : " dim"}`}>
@@ -491,7 +523,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                     <label key={p.id} className={`rd-focus-row${on ? " on" : ""}`}>
                       <input type="checkbox" checked={on} onChange={(e) => tick(p.id, e.target.checked)} />
                       <span className="stock-pos">{n}</span>
-                      {grp && <span className="small muted">{label(b)}</span>}
+                      {several && <span className="small muted">{label(b)}</span>}
                       <span className="name">{p.kind === "held" ? "ยังไม่ได้ทำ (หยุดไว้)" : p.from ? `มาจาก ${p.from}` : ""}{file ? ` · ${file}` : ""}</span>
                       <span className="small muted">เรื่อง {p.trace.slice(-6)}{p.at ? ` · ${new Date(p.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
                     </label>

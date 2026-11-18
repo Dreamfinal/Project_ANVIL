@@ -12,6 +12,7 @@ import { NOTE_DRAG } from "./NotesTab";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
 import { useMainCount } from "./panel/mainCount";
 import type { BoxNode as BoxNodeType } from "./types";
+import NodeDetail from "./NodeDetail";
 
 const ROLE_TYPES = new Set(["agent", "python", "agent-python"]);
 // the ports start under the box head, its 5px margin, and the fixed "ขาเข้า / ขาออก" heading row
@@ -131,6 +132,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       {live && <LiveCard anchor={root} open={hover || !!selected} label={data.label} c={counts} crew={live.crew}
         colors={live.colors} names={live.names} avg={live.avg} ai={["agent", "agent-python", "llm-cli"].includes(data.executor.type)}
         stats={live.stats} qc={qc} />}
+      <NodeDetail text={data.detail} place="below" />
       {handles}
     </div>
   );

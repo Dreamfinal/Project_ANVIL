@@ -17,6 +17,7 @@ The 📦 stock routes in api.py were the first done this way (phase 7 item 122):
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -35,6 +36,68 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 """A name or an id: not empty, not huge."""
 Ids = Annotated[list[Text], Field(min_length=1, max_length=MAX_IDS)]
 """Piece ids picked on the screen: at least one."""
+
+
+class DisclosureWindow(Strict):
+    key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    start: Text
+    after: Text
+    through: Text
+
+    @model_validator(mode="after")
+    def _times(self):
+        try:
+            start, after, through = map(datetime.fromisoformat, (self.start, self.after, self.through))
+            if start.utcoffset() is not None and start <= after <= through:
+                return self
+        except (ValueError, TypeError, OverflowError):
+            pass
+        raise ValueError("ระบุช่วงเวลาดัชนีตามลำดับและใส่เขตเวลาให้ครบ")
+
+
+class DisclosureReserve(DisclosureWindow):
+    resume: bool
+
+
+class DisclosureRow(Strict):
+    issuer: Text
+    title: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
+    locator: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
+    url: Annotated[str, StringConstraints(min_length=1, max_length=4000, pattern=r"^https?://[^/\s]+")]
+    first: Text | None
+    last: Text | None
+
+    @model_validator(mode="after")
+    def _times(self):
+        if self.first is None and self.last is None:
+            return self
+        try:
+            first, last = map(datetime.fromisoformat, (self.first, self.last))
+            if first.utcoffset() is not None and first <= last:
+                return self
+        except (ValueError, TypeError, OverflowError):
+            pass
+        raise ValueError("ระบุเวลาเริ่มและเวลาสิ้นสุดพร้อมเขตเวลา หรือระบุ null ทั้งคู่")
+
+
+DisclosureLines = Annotated[list[Annotated[str, StringConstraints(min_length=1, max_length=4000)]], Field(max_length=250)]
+
+
+class DisclosureSave(Strict):
+    window: DisclosureWindow
+    complete: bool
+    coverage: DisclosureLines
+    gaps: DisclosureLines
+    source_notes: Annotated[DisclosureLines, Field(min_length=1)]
+    rows: Annotated[list[DisclosureRow], Field(max_length=5000)]
+
+    @model_validator(mode="after")
+    def _coverage(self):
+        if self.complete and (not self.coverage or self.gaps):
+            raise ValueError("ผลค้นที่ครบต้องระบุหน้าที่ตรวจและไม่มีช่วงขาด")
+        if not self.complete and not self.gaps:
+            raise ValueError("ผลค้นที่ไม่ครบต้องระบุช่วงที่ขาด")
+        return self
 
 
 def one_of(model: BaseModel, *names: str, say: str) -> None:

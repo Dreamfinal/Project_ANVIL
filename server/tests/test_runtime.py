@@ -2801,6 +2801,33 @@ else:
         self.assertEqual(r["taken"], 1, "D's piece, taken by a group of D alone")
         self.wait(r["run_id"])
 
+    def test_p2e_run_the_boxes_ticked_only(self):
+        """Phase 7 item 131 (owner 18 Nov 2026: "การเลือกหลายกล่องคือมันต้องติ๊กเลย ว่าอยากรันกล่องไหน เช่นติ๊กว่า 1 3 5
+        มันก็จะรันกล่อง 1 3 5 ไม่ใช่ รัน 1 2 3 4 5"): A → B → C → D → E, with a piece waiting for C. Ticked A, C and E: A
+        works the new piece, C the one waiting for it, and B and D do not run: what A and C sent waits there."""
+        t, name = "p2e", "ติ๊กกล่อง-p2e"
+        f = flow([box(b, requires=[t]) for b in "ABCDE"],
+                 [edge("A", "out", "B", "in"), edge("B", "out", "C", "in"), edge("C", "out", "D", "in"), edge("D", "out", "E", "in")])
+        self.workers(1, [t])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 0}}], range={"from": "A", "to": "B"}))
+        stock = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
+        self.assertEqual(stock["C"]["ready"], 1, "a piece waits for C")
+        ticked = {"boxes": ["A", "C", "E"]}
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}], series={"conc": 1, "rounds": 1},
+                               range=ticked, take="first")
+        st = self.wait(run)
+        self.assertEqual(st["jobs"], {"DONE": 2}, "A and C work; B and D are not ticked, E gets nothing")
+        self.assertEqual(sorted(st["boxes"]), ["A", "C"])
+        self.assertEqual(st["range"]["boxes"], 3)
+        self.assertNotIn("group", st["range"], "ticked boxes are not a group")
+        stock = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
+        self.assertEqual((stock["B"]["ready"], stock["D"]["ready"]), (1, 1), "what A and C sent waits at B and D")
+        self.assertEqual(stock.get("C", {}).get("ready", 0), 0)
+        with self.assertRaises(ApiError) as e:  # B is not ticked: nothing new goes into it
+            self.start_named(name, f, [{"box": "B", "port": "in", "data": {}}], range=ticked)
+        self.assertEqual(e.exception.code, "RANGE_INPUT")
+        self.assertIn("กล่องที่ติ๊ก", str(e.exception))
+
     def test_p2d_waiting_order_and_picked_pieces(self):
         """Phase 7 item 104 (owner 17 Nov 2026: "เวลาทำงานจะทำงานจากบนลงล่าง คุณสามารถเลื่อนลำดับได้" · "เขาอาจจะเลือกรัน
         งานที่ 1 3 4 6 จากทั้งหมด 10 งาน"): 6 pieces wait for B. "⏳ รอทำ" lists them oldest first; moved, the list and

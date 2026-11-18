@@ -8,7 +8,7 @@ export type Port = { id: string; name: string; required?: boolean; format?: stri
  * python (uploaded .py), agent-python (both). passthrough / script / llm-cli are the older kinds:
  * hidden from the menu, old flows still run. */
 export type ExecutorType = "none" | "agent" | "python" | "agent-python" | "passthrough" | "script" | "llm-cli" | "docs"
-  | "comments-open" | "comments-collect";
+  | "docs-watch" | "comments-open" | "comments-collect";
 export type FileRef = { name: string; sha256: string; size: number };
 /** an example file for an agent; a PDF also carries the text the server read out of it
  *  (words = 0: nothing readable, e.g. a scanned PDF) */
@@ -90,6 +90,9 @@ export type Executor = {
 
 export type BoxData = {
   label: string;
+  /** 💬 รายละเอียด (phase 7 item 129): what this one is for, in the owner's words · shown when the mouse rests on it
+   *  and on every one with "💬 รายละเอียด" at the board's bottom left · read by people only: no run, no AI sees it */
+  detail?: string;
   inputs: Port[];
   outputs: Port[];
   executor: Executor;
@@ -107,6 +110,7 @@ export type NoteRef = { id: string; mode: "r" | "rw" };
 
 export type GroupData = {
   label: string;
+  detail?: string;
   inputs: Port[];
   outputs: Port[];
   collapsed: boolean;
@@ -151,6 +155,7 @@ export type GateConfig = {
 };
 export type GateData = {
   label: string;
+  detail?: string;
   gtype: GateType;
   config: GateConfig;
   inputs: Port[];
@@ -177,6 +182,7 @@ export type FlowNode = {
   gate?: { type: GateType } & GateConfig;
   parent: string | null;
   label: string;
+  detail?: string;
   x: number;
   y: number;
   inputs: Port[];

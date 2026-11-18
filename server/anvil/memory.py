@@ -29,15 +29,13 @@ from pymongo.database import Database
 
 from . import queue as q
 from . import store
+# the settings' rules live apart, with no database, so the team web can check a flow with them (phase 7 item 130)
+from .memory_rules import FROMS, MAX_KEYS, MAX_NEAR, NAME_RE, config_problem  # noqa: F401 (memory.config_problem stays)
 
 BUCKETS, ENTRIES, KEYS, HITS = "memory_buckets", "memory_entries", "memory_keys", "memory_hits"
-MAX_KEYS = 5
-MAX_NEAR = 10
 SIMILAR_SCAN = 20_000          # "คล้ายกัน" looks at this many newest entries of the bucket (in the days set)
 MAX_READ = 2 * 1024 * 1024     # a file bigger than this is not read for its content
 TEXT_EXT = (".json", ".md", ".txt", ".html", ".htm", ".csv", ".xml")
-FROMS = ("value", "first_line", "file")
-NAME_RE = re.compile(r"^[^\x00-\x1f/\\]{1,60}$")
 ZW = re.compile(r"[​-‍⁠﻿]")
 URLISH = re.compile(r"^(https?://|www\.)", re.I)
 DROP_PARAMS = re.compile(r"^(utm_.*|fbclid|gclid|igshid|mc_cid|mc_eid|ref|ref_src)$", re.I)
@@ -67,39 +65,6 @@ def key_id(k: dict[str, Any]) -> str:
 def key_word(k: dict[str, Any]) -> str:
     f = k.get("from", "value")
     return str(k.get("field") or "").strip() if f == "value" else "บรรทัดแรก" if f == "first_line" else "ทั้งไฟล์"
-
-
-def config_problem(cfg: dict[str, Any]) -> str | None:
-    b = cfg.get("bucket")
-    if not (isinstance(b, str) and b.strip()):
-        return "ยังไม่ได้เลือกถัง"
-    if not NAME_RE.match(b.strip()):
-        return "ชื่อถังยาวไม่เกิน 60 ตัวอักษร และห้ามมี / หรือ \\"
-    keys = cfg.get("keys")
-    if not isinstance(keys, list) or not keys:
-        return "ต้องเลือกอย่างน้อย 1 อย่างที่ใช้ดูว่าซ้ำ"
-    if len(keys) > MAX_KEYS:
-        return f"ดูซ้ำได้ไม่เกิน {MAX_KEYS} อย่าง"
-    for k in keys:
-        if not isinstance(k, dict) or k.get("from", "value") not in FROMS:
-            return "สิ่งที่ใช้ดูว่าซ้ำไม่ถูกต้อง"
-        if k.get("from", "value") == "value" and not str(k.get("field") or "").strip():
-            return "ต้องใส่ชื่อค่าที่ใช้ดูว่าซ้ำ (เช่น url หรือ title)"
-        if k.get("match", "exact") not in ("exact", "similar"):
-            return "แบบเทียบต้องเป็น ตรงกัน หรือ คล้ายกัน"
-        if k.get("match") == "similar":
-            p = k.get("percent", 85)
-            if not (isinstance(p, int) and not isinstance(p, bool) and 50 <= p <= 100):
-                return "คล้ายกันกี่ % ต้องเป็นเลข 50–100"
-    days = cfg.get("within_days", 30)
-    if not (isinstance(days, int) and not isinstance(days, bool) and 0 <= days <= 36500):
-        return "นับย้อนหลังกี่วัน ต้องเป็นเลข 0 ขึ้นไป (0 = ตลอด)"
-    if not isinstance(cfg.get("record", True), bool):
-        return "จดลงถังต้องเป็นเปิดหรือปิด"
-    near = cfg.get("near", 3)
-    if not (isinstance(near, int) and not isinstance(near, bool) and 0 <= near <= MAX_NEAR):
-        return f"แนบของเก่าที่ใกล้เคียงได้ 0–{MAX_NEAR} ชิ้น"
-    return None
 
 
 # --------------------------------------------------------------------------- reading a piece

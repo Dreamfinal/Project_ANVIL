@@ -222,6 +222,10 @@ function Editor() {
   const [legendOpen, setLegendOpen] = useState(false);
   const legendSeen = useRef<boolean>((() => { try { return !!localStorage.getItem("anvil.legend.v1"); } catch { return false; } })());
   useEffect(() => { if (legendOpen) try { localStorage.setItem("anvil.legend.v1", "1"); } catch { /* ignore */ } }, [legendOpen]);
+  // 💬 รายละเอียด of every box, kept open (phase 7 item 129, owner 18 Nov 2026: "เอาไว้อ่านภาพรวมของผังว่าแต่ละกล่องมันใช้ทำอะไร"):
+  // a class on the board, the cards show by the stylesheet (NodeDetail.tsx) · remembered on this computer
+  const [detailsOn, setDetailsOn] = useState<boolean>(() => { try { return localStorage.getItem("anvil.details.v1") === "1"; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem("anvil.details.v1", detailsOn ? "1" : "0"); } catch { /* ignore */ } }, [detailsOn]);
   // the team works on the owner's flows through the web (phase 7): no .anvil files to send or import (owner 10 Nov 2026)
   const [editsOpen, setEditsOpen] = useState(false); // ประวัติการแก้ (phase 7 item 7)
   const [valves, setValves] = useState<Record<string, boolean>>({});
@@ -800,14 +804,20 @@ function Editor() {
     // "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group's boxes as they are now
     const gNode = p.settings.group ? nodes.find((n) => n.id === p.settings.group && n.type === "group") : undefined;
     if (p.settings.group && !gNode) { say(`"${p.name}" รันกรุ๊ปที่ไม่มีในผังแล้ว · เปิดหน้าต่างรันแล้วเลือกกรุ๊ปใหม่`); return; }
+    // "หลายกล่อง" (phase 7 item 131): the boxes it ticked; one deleted since is not run in its place by another
+    const ticked = !gNode && p.settings.boxes?.length ? p.settings.boxes : null;
+    if (ticked && ticked.some((b) => !nodes.some((n) => n.id === b && n.type === "box"))) {
+      say(`"${p.name}" ติ๊กกล่องที่ไม่มีในผังแล้ว · เปิดหน้าต่างรันแล้วติ๊กใหม่`); return;
+    }
     const gBoxes = gNode ? groupBoxes(nodes, gNode.id) : [];
-    const first = gNode ? groupEntries(gBoxes, nodes, edges) : p.settings.from && p.settings.to ? [p.settings.from] : result?.entries ?? [];
+    const first = gNode ? groupEntries(gBoxes, nodes, edges) : ticked ? groupEntries(ticked, nodes, edges)
+      : p.settings.from && p.settings.to ? [p.settings.from] : result?.entries ?? [];
     const ports: PortInput[] = first.flatMap((bid) => {
       const n = nodes.find((m) => m.id === bid);
       // the first port that takes new pieces (a start box may also get pieces sent back on another port)
       // a first box with no input at all just starts (port "")
       const port = n && n.type === "box" ? (n.data.inputs.length === 0 ? { id: "" }
-        : n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || gNode || result.entry_ports.includes(`${bid}:${q.id}`))) : undefined;
+        : n.data.inputs.find((q) => !result?.entry_ports || p.settings.from || gNode || ticked || result.entry_ports.includes(`${bid}:${q.id}`))) : undefined;
       return n && n.type === "box" && port ? [{ box: bid, port: port.id, lines: "", files: [], count: port.id === "" ? 1 : p.settings.perSet || 1 }] : [];
     }).slice(0, 1);
     if (!ports.length) { say("ผังนี้ไม่มีกล่องเริ่มต้น"); return; }
@@ -1120,7 +1130,9 @@ function Editor() {
   const myRuns = [...(ownRun && stoppable(run!) ? [run!] : []),
     ...alsoList.filter((r) => stoppable(r) && (TEAM ? !!teamCanRun && r.mine !== false : true))]
     .sort((a, b) => a.created_at.localeCompare(b.created_at)); // รอบ 1 = the one started first
-  const runWhat = (r: RunStatus) => (r.range ? (r.range.group != null ? `กรุ๊ป ${r.range.group}` : r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}`
+  // boxes but no group: the boxes ticked in "หลายกล่อง" (phase 7 item 131)
+  const runWhat = (r: RunStatus) => (r.range ? (r.range.group != null ? `กรุ๊ป ${r.range.group}` : r.range.boxes != null ? `${r.range.boxes} กล่องที่ติ๊ก`
+    : r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}`
     : `${label(r.range.from)} → ${label(r.range.to ?? "")}`) : "ทั้งผัง");
   const runProgress = (r: RunStatus) => (r.state === "stopped" ? `หยุดไว้ ${r.jobs.HELD ?? 0} งาน` : r.state === "stopping" ? "กำลังหยุด"
     : `ทำอยู่ ${r.jobs.CLAIMED ?? 0} · รอ ${r.jobs.READY ?? 0} · เสร็จ ${r.jobs.DONE ?? 0}`);
@@ -1982,7 +1994,7 @@ function Editor() {
               <span className="strip-text">โปรเจกต์ · ชิ้นส่วน</span>
             </button>
           )}
-          <div className="canvas" ref={canvasRef}>
+          <div className={`canvas${detailsOn ? " show-details" : ""}`} ref={canvasRef}>
             <Profiler id="canvas" onRender={onCanvasRender}>
             <ReactFlow<AnvilNode, AnvilEdge>
               nodes={displayNodes}
@@ -2022,7 +2034,12 @@ function Editor() {
             </ReactFlow>
             </Profiler>
             <Toast />
-            {!TEAM && <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>}
+            <div className="board-btns">
+              {!TEAM && <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>}
+              <button className={`help-btn${detailsOn ? " on" : ""}`} aria-pressed={detailsOn} onClick={() => setDetailsOn((o) => !o)}
+                title={detailsOn ? "ซ่อนรายละเอียดของทุกกล่อง (ชี้เมาส์ค้างที่กล่องยังดูได้)" : "เปิดรายละเอียดของทุกกล่องค้างไว้ ไว้อ่านภาพรวมของผัง · ตั้งรายละเอียดได้ในแผงขวาเมื่อเลือกกล่อง · ซูมออกไกลมาก รายละเอียดจะซ่อน"}>
+                💬 รายละเอียด{detailsOn ? " · เปิดอยู่" : ""}</button>
+            </div>
             {legendOpen && <RunLegend onClose={() => setLegendOpen(false)} />}
             {agentDrag?.moved && (
               <div ref={ghostRef} className={`drag-ghost agent-ghost${agentDrag.over ? " ok" : ""}`} style={{ left: agentDrag.x + 12, top: agentDrag.y + 8 }}>

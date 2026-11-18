@@ -403,7 +403,9 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     ser = _clean_series(series)
     rng = None
     if isinstance(range_, dict) and isinstance(range_.get("boxes"), list) and range_["boxes"]:
-        # "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group, by name
+        # "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group, label = its name; or "หลายกล่อง" (phase 7 item 131,
+        # owner 18 Nov 2026: "ติ๊กว่า 1 3 5 มันก็จะรันกล่อง 1 3 5 ไม่ใช่ รัน 1 2 3 4 5"): the boxes ticked, no label.
+        # Both run the same way: only those boxes and the gates between them
         boxes = sorted({_resolve_box(compiled, str(b)) for b in range_["boxes"][:2000]})
         allowed_l, entries = group_range(compiled, boxes)
         allowed = set(allowed_l)
@@ -415,7 +417,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         rng = {"boxes": boxes, "entries": entries, "label": label, "from": (entries or boxes)[0], "to": None,
                "allowed": sorted(allowed)}
         if any(bid not in entries for bid, *_ in prepared):
-            raise QueueError(422, "RANGE_INPUT", "ของที่ใส่ต้องเข้ากล่องแรกของกรุ๊ป ("
+            raise QueueError(422, "RANGE_INPUT", ("ของที่ใส่ต้องเข้ากล่องแรกของกรุ๊ป (" if label else
+                                                  "ของที่ใส่ต้องเข้ากล่องที่ติ๊กที่ไม่มีกล่องที่ติ๊กส่งของมาให้ (")
                              + ", ".join(compiled["boxes"][b]["label"] for b in entries) + ")")
     elif isinstance(range_, dict) and (range_.get("from") or range_.get("to")):
         first = _resolve_box(compiled, str(range_.get("from") or ""))
@@ -515,7 +518,9 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             elif not prepared and not taken[0] and not group and picked:
                 raise QueueError(422, "NOTHING_WAITING", "ชิ้นที่เลือกไม่ได้รออยู่แล้ว (ทำไปแล้ว หรือถูกลบ) · เปิดหน้าต่างรันใหม่แล้วเลือกอีกครั้ง")
             elif not prepared and not taken[0] and not group:
-                what = ("กรุ๊ป " + (rng["label"] or "นี้") if rng.get("boxes") else f"กล่อง {compiled['boxes'][rng['from']]['label']}")                     if take == "first" and rng else "โรงงานนี้"
+                what = (("กรุ๊ป " + rng["label"] if rng["label"]
+                         else "กล่องที่ติ๊ก (" + ", ".join(compiled["boxes"][b]["label"] for b in rng["boxes"]) + ")")
+                        if rng.get("boxes") else f"กล่อง {compiled['boxes'][rng['from']]['label']}")                     if take == "first" and rng else "โรงงานนี้"
                 raise QueueError(422, "NOTHING_WAITING", f"ไม่มีของรอให้{what}ทำ")
         if ser and ser.get("waiting"):
             return run_id
@@ -1257,7 +1262,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
             "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "trigger")},
                     "executor": _with_pick(db, job, spec["executor"])},
-            "inputs": inputs, "trace": job["trace"],
+            "inputs": inputs, "trace": job["trace"], "requires": list(job.get("requires") or []),
             # 📝 Notes stuck on the box (phase 7 item 17): their latest text, read before the job
             "notes": _job_notes(db, spec),
             # why the try before failed (phase 7 item 80: a form box's next try is told which rows it left out)
@@ -1754,7 +1759,9 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         **({"series": _series_view(run, sinks)} if run.get("series") else {}),
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),
         **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range,
-                      **({"group": run["range"]["label"], "boxes": len(run["range"]["boxes"])} if run["range"].get("boxes") else {})}}
+                      # a group run has its name; the boxes ticked in "หลายกล่อง" (phase 7 item 131) only how many
+                      **({"boxes": len(run["range"]["boxes"]), **({"group": run["range"]["label"]} if run["range"].get("label") else {})}
+                         if run["range"].get("boxes") else {})}}
            if run.get("range") else {}),
         **({"workers": run["workers"]} if run.get("workers") else {}),
         **({"group": group} if run.get("group") else {}),

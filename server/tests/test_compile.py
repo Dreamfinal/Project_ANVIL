@@ -306,6 +306,15 @@ class AttachedTests(unittest.TestCase):
         r = compile_flow(flow([box("b", outs=("out", "ขาดผู้รับ"), executor={"type": "comments-open", "require_must_ask": True})], []))
         self.assertNotIn("COMMENTS_NO_SHORT", codes(r))
 
+    def test_watch_box_is_code_only_and_needs_a_way_out(self):
+        """📄 เฝ้าแหล่งแล้วเทียบฉบับ (phase 7 item 140): no AI tool · every sheet goes out the first way, so a box
+        with none cannot be published and a second way out is warned that nothing comes out there."""
+        r = self.one({"type": "docs-watch"})
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(r["boxes"]["b"]["requires"], [], "no AI tool needed")
+        self.assertIn("WATCH_NO_OUT", codes(compile_flow(flow([box("b", outs=(), executor={"type": "docs-watch"})], [])), "error"))
+        self.assertIn("WATCH_MANY_OUT", codes(compile_flow(flow([box("b", outs=("out", "x"), executor={"type": "docs-watch"})], [])), "warning"))
+
     def test_agent_needs_agents_md(self):
         self.assertIn("AGENTS_MD_EMPTY", codes(self.one({"type": "agent", "agents_md": "  \n"}), "error"))
         r = self.one({"type": "agent", "agents_md": "# หน้าที่\nสรุปข่าว\n"})
@@ -956,6 +965,56 @@ class TeamFilesTests(unittest.TestCase):
         want = {f["sha256"] for f in file_refs(ex)}
         self.assertEqual(want, {h(c) for c in "123456"})
         self.assertTrue(want <= set(executor_refs(ex)), want - set(executor_refs(ex)))
+
+
+class TeamWebPythonTests(unittest.TestCase):
+    """The team web checks a flow with the Server's own compile.py, run in the browser with only the files
+    editor/src/team/py.worker.ts bundles (phase 7 item 130, owner 18 Nov 2026: the team web's ▶ รัน said "ต่อ Server
+    ไม่ได้" on every factory with a 🛢 ถังจำ, because compile.py reached memory.py, which is not there)."""
+    ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
+
+    def bundled(self):
+        import re
+        src = open(os.path.join(self.ROOT, "editor", "src", "team", "py.worker.ts"), encoding="utf-8").read()
+        names = re.findall(r'server/anvil/([a-z_]+)\.py\?raw', src)
+        self.assertIn("compile", names)
+        return names
+
+    def test_the_bundled_files_import_only_each_other(self):
+        import ast
+        have = set(self.bundled())
+        for name in have:
+            tree = ast.parse(open(os.path.join(self.ROOT, "server", "anvil", f"{name}.py"), encoding="utf-8").read())
+            for node in ast.walk(tree):  # lazy imports inside functions count too: they break only when reached
+                if isinstance(node, ast.ImportFrom) and node.level == 1:
+                    wanted = [node.module] if node.module else [a.name for a in node.names]
+                    for w in wanted:
+                        self.assertIn(w.split(".")[0], have, f"{name}.py imports .{w}, which the team web does not bundle")
+
+    def test_a_flow_with_a_memory_gate_checks_with_only_the_bundled_files(self):
+        import json
+        import shutil
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "anvil"))
+            open(os.path.join(tmp, "anvil", "__init__.py"), "w").close()
+            for name in self.bundled():
+                shutil.copy(os.path.join(self.ROOT, "server", "anvil", f"{name}.py"), os.path.join(tmp, "anvil"))
+            shutil.copy(os.path.join(self.ROOT, "editor", "src", "team", "bridge.py"), os.path.join(tmp, "anvil_bridge.py"))
+            gate = {"id": "m", "kind": "gate", "parent": None, "label": "ถังจำ", "x": 0, "y": 0,
+                    "gate": {"type": "memory", "bucket": "ข่าว", "keys": [{"from": "value", "field": "url"}]},
+                    "inputs": [{"id": "in", "name": "in"}], "outputs": [{"id": "new", "name": "new"}, {"id": "dup", "name": "dup"}]}
+            flow = {"schema": "anvil-flow/1", "name": "t", "nodes": [box("a"), gate, box("b"), box("c")],
+                    "edges": [edge("e1", "a", "out", "m", "in"), edge("e2", "m", "new", "b", "in"), edge("e3", "m", "dup", "c", "in")]}
+            code = ("import json, sys; sys.path.insert(0, '.'); import anvil_bridge; "
+                    "r = json.loads(anvil_bridge.compile_json(sys.stdin.read(), '[]', '[]')); print(json.dumps(r['ok']))")
+            # -I: the real anvil package (and anything installed for it) is not on the path, like the browser
+            p = subprocess.run([sys.executable, "-I", "-c", code], cwd=tmp, input=json.dumps(flow), capture_output=True,
+                               text=True, encoding="utf-8")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(p.stdout.strip(), "true")
+
 
 if __name__ == "__main__":
     unittest.main()

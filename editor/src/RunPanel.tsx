@@ -218,6 +218,9 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
           {run.range && (run.range.group != null
             ? <span className="muted">· รันเฉพาะกรุ๊ป {run.range.group} ({run.range.boxes} กล่อง)
               {run.range.out_of_range > 0 && ` · ${run.range.out_of_range} ซองไหลออกนอกกรุ๊ป คาไว้รอกล่องถัดไป`}</span>
+            : run.range.boxes != null // the boxes ticked in "หลายกล่อง" (phase 7 item 131)
+            ? <span className="muted">· รันเฉพาะ {run.range.boxes} กล่องที่ติ๊ก
+              {run.range.out_of_range > 0 && ` · ${run.range.out_of_range} ซองไหลไปกล่องที่ไม่ติ๊ก คาไว้รอที่นั่น`}</span>
             : <span className="muted">· รันเฉพาะ {boxLabel(run.range.from)} → {boxLabel(run.range.to ?? "")}
               {run.range.out_of_range > 0 && ` (ไม่ทำ ${run.range.out_of_range} ซองที่ไหลออกนอกช่วง)`}</span>)}
           {run.workers && <span className="muted">· ใช้ {run.workers.length} เครื่องที่เลือก</span>}

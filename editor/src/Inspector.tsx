@@ -374,6 +374,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
           <small>วางบนผังเพื่อลองไอเดียได้ แต่ถ้าต่อท่อเข้า NOT ผังจะยังรันไม่ได้</small></div>
       ) : <p className="muted small">{info?.hint}</p>}
       <div className="field"><label>ชื่อบนผัง</label><input value={d.label} onChange={(e) => set({ label: e.target.value })} /></div>
+      <DetailField value={d.detail} onChange={(detail) => set({ detail })} />
 
       {d.gtype === "and" && (
         <div className="field"><label>แบบรอ</label>
@@ -555,6 +556,7 @@ const ATTACH_OPTIONS: [Executor["type"], string][] = [
   ["python", "Python · สคริปต์ .py (ไม่ใช้ AI)"],
   ["agent-python", "Agent + Python · Agent คุมสคริปต์เอง"],
   ["docs", "📄 คลังเอกสาร · โหลดเอกสารที่แฟ้มขอ (ไม่ใช้ AI)"],
+  ["docs-watch", "📄 เฝ้าแหล่งแล้วเทียบฉบับ · บอกว่าอะไรเปลี่ยน (ไม่ใช้ AI)"],
   ["comments-open", "💬 เปิดคำขอ · ลงคิวคำขอคำชี้แจง (ไม่ใช้ AI)"],
   ["comments-collect", "💬 รวมคำตอบ · เติมผลคำชี้แจงลงแฟ้ม (ไม่ใช้ AI)"],
 ];
@@ -1066,6 +1068,16 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
           </div>
         )}
         {docsOpen && <DocsDialog onClose={() => setDocsOpen(false)} />}
+        {t === "docs-watch" && (
+          <div className="muted small">
+            ได้อะไร: แฟ้มผลเทียบ (<code>anvil-watch/0</code>) หนึ่งแฟ้มต่อหนึ่งแหล่ง บอกว่าต้นฉบับสองรุ่นต่างกันตรงไหน
+            ทั้งกรณีเปลี่ยนและคงเดิม ไม่ใช้ AI ไม่เสียโควตา
+            · แฟ้มที่เข้ามาบอกสิ่งที่เฝ้าในช่อง <code>watch_requests</code> (มี <code>watch_id</code> <code>source</code> <code>mode</code>)
+            · รุ่นนี้รับ <code>source: "replay"</code> คือคู่ต้นฉบับที่แนบมาในชิ้นงาน ใช้ทดสอบย้อนหลังได้ทันที
+            ไม่ดึงเว็บ และไม่บันทึกอะไรลงคลังหรือประวัติเฝ้า
+            · ทุกแฟ้มออกช่องแรก พร้อมค่าให้เกตแยกทาง (<code>status</code> <code>cells_changed</code> <code>structure_same</code> <code>run_kind</code>)
+          </div>
+        )}
         {t === "comments-open" && (
           <div className="muted small">
             ได้อะไร: คำขอคำชี้แจงทุกข้อในแฟ้มลงคิวกลาง ให้คนในทีมส่งถึงผู้เกี่ยวข้อง · ANVIL ไม่ส่งอีเมลหรือข้อความเอง
@@ -1230,6 +1242,18 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
   );
 }
 
+/** 💬 รายละเอียด (phase 7 item 129, owner 18 Nov 2026: "อยากให้กล่องงานมันมีกล่องดีเทล เพิ่มขึ้นมาด้วย เอาไว้ใส่รายละเอียดเฉยๆ
+ *  ว่ากล่องนี้ใช้ทำอะไร"): words for people only, shown when the mouse rests on the box and with "💬 รายละเอียด" */
+function DetailField({ value, onChange }: { value: string | undefined; onChange: (v: string) => void }) {
+  return (
+    <div className="field"><label>รายละเอียด</label>
+      <textarea className="detail-input" rows={3} value={value ?? ""} placeholder="ใช้ทำอะไร ทำงานอย่างไร (ไม่ใส่ก็ได้)"
+        onChange={(e) => onChange(e.target.value)} />
+      <div className="muted small">ไว้ให้คนอ่าน AI ไม่เห็น · ชี้เมาส์ค้างไว้บนผังเพื่อดู หรือกด 💬 รายละเอียด ที่มุมซ้ายล่างของผังเพื่อเปิดดูทุกกล่อง</div>
+    </div>
+  );
+}
+
 export default function Inspector(p: Props) {
   if (p.edge) {
     const e = p.edge;
@@ -1307,6 +1331,7 @@ export default function Inspector(p: Props) {
       <div className="inspector">
         <h3>กรุ๊ป</h3>
         <div className="field"><label>ชื่อ</label><input value={d.label} onChange={(e) => set({ label: e.target.value })} /></div>
+        <DetailField value={d.detail} onChange={(detail) => set({ detail })} />
         <PortList title="พอร์ตเข้า (ด้านซ้าย)" ports={d.inputs} onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
         <PortList title="พอร์ตออก (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
         <div className="row-btns">
@@ -1324,6 +1349,7 @@ export default function Inspector(p: Props) {
     <div className="inspector">
       <h3>กล่อง</h3>
       <div className="field"><label>ชื่อ</label><input value={d.label} onChange={(e) => set({ label: e.target.value })} /></div>
+      <DetailField value={d.detail} onChange={(detail) => set({ detail })} />
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} showWhen onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       {/* ⚠ ทางของงานพัง (phase 7 item 116, owner 17 Nov 2026: "ถ้างานเสร็จไปท่อนี้ ถ้างานพังไปอีกท่อนี้ ฉันจะต้องเห็นใน

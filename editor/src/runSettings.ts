@@ -29,12 +29,13 @@ export function groupEntries(boxes: string[], nodes: AnvilNode[], edges: { sourc
 }
 
 /** what a saved run setting means for the server; group = the boxes of the group picked, worked out when it runs (a box
- *  put into the group later runs too) */
+ *  put into the group later runs too); s.boxes = the boxes ticked in "หลายกล่อง" (phase 7 item 131), only those */
 export function toSettings(s: SavedRun, workers?: string[], group?: { boxes: string[]; label: string }): RunSettings {
   return {
     series: { conc: s.conc, rounds: s.rounds, forever: s.forever, how: s.how,
       targets: { ...(s.stOut ? { results: s.nOut } : {}), ...(s.stTok ? { tokens: s.nTok } : {}), ...(s.stTime ? { minutes: s.nTime } : {}) } },
-    ...(group ? { range: { boxes: group.boxes, label: group.label } } : s.from && s.to ? { range: { from: s.from, to: s.to } } : {}),
+    ...(group ? { range: { boxes: group.boxes, label: group.label } } : s.boxes?.length ? { range: { boxes: s.boxes } }
+      : s.from && s.to ? { range: { from: s.from, to: s.to } } : {}),
     ...(workers ? { workers } : {}),
   };
 }
