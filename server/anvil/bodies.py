@@ -174,3 +174,27 @@ def thai_errors(errors: list[dict[str, Any]]) -> str:
             say = _SAY.get(str(e.get("type")), str(e.get("msg", "")))
         parts.append(f"{where}: {say}" if where else say)
     return "ค่าที่ส่งมาไม่ถูก · " + " · ".join(dict.fromkeys(parts))
+
+
+Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
+class InboxFile(Strict):
+    """A file of an imported piece, already stored; name is its path inside the folder."""
+    name: Annotated[str, StringConstraints(min_length=1, max_length=1000)]
+    sha256: Sha
+    size: Annotated[int, Field(ge=0)]
+
+
+class InboxPiece(Strict):
+    """One piece: its files (a folder = one piece of many files) and, if any, its data."""
+    items: Annotated[list[InboxFile], Field(min_length=1, max_length=20_000)]
+    data: dict[str, Any] | None = None
+
+
+class InboxImport(Strict):
+    """"นำเข้าไฟล์ / โฟลเดอร์" on a 📥 ช่องรับ: up to 5000 pieces at once (more was cut without a word)."""
+    inbox: Text
+    pieces: Annotated[list[InboxPiece], Field(min_length=1, max_length=5000)]  # = factories.IMPORT_MAX
+    label: Short | None = None

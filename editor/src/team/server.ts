@@ -523,6 +523,12 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("GET", "projects", null, "edits")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/edits`);
     // 📥 what waits in this flow's inboxes (phase 7 item 112): to see; "ทำต่อของที่คาอยู่" takes it
     if (is("GET", "flows", null, "inbox")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/inbox`);
+    // 📂 นำเข้าไฟล์ / โฟลเดอร์ (phase 7 item 137): the files go up first; the pieces are this member's (their run takes them)
+    if (is("POST", "flows", null, "inbox", "import")) {
+      const q = (await body()) as { inbox: string; pieces: { items: { sha256: string }[]; data?: unknown }[]; label?: string };
+      await up([...new Set((q.pieces ?? []).flatMap((p) => (p.items ?? []).map((x) => x.sha256)).filter((s) => SHA.test(s)))]);
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/inbox/import`, q);
+    }
     // 💾 the save slots (phase 7 item 109): a member who may edit saves, goes back to a slot, deletes their own ·
     //    going back to the history's other points stays the owner's (the Server refuses those)
     if (is("POST", "projects", null, "slots", null)) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/slots/${encodeURIComponent(seg[3])}`, await body());

@@ -162,11 +162,15 @@ def arrive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: 
 IMPORT_MAX = 5_000  # pieces one "นำเข้าไฟล์ / โฟลเดอร์" adds at once
 
 
-def import_pieces(db: Database, flow: str, inbox: str, pieces: list[dict[str, Any]], label: str = "") -> dict[str, int]:
+def import_pieces(db: Database, flow: str, inbox: str, pieces: list[dict[str, Any]], label: str = "",
+                  member: dict[str, Any] | None = None) -> dict[str, int]:
     """"นำเข้าไฟล์ / โฟลเดอร์" on a receive gate (owner 10 Nov 2026: "บางทีมันเป็นแบบ รับ import ไฟล์ หรือ folder
     อันนึงมา แล้วเอาจาก folder นั้นมาใช้ต่อ"): the owner puts pieces into the inbox by hand. They are like pieces
     another factory sent: a going run of this factory takes them at once, else they wait (the run dialog's
-    "ทำต่อของที่คาอยู่", ▶ on the box after the inbox, or "เริ่มรันเองเมื่อมีของเข้า"). A piece: {items, data}."""
+    "ทำต่อของที่คาอยู่", ▶ on the box after the inbox, or "เริ่มรันเองเมื่อมีของเข้า"). A piece: {items, data}.
+    member: a team member imported them (phase 7 item 137): like what a member's run sends, only a run of theirs
+    takes them ("ใครกด ก็รันที่เครื่องคนนั้น"); None: the owner's."""
+    mid = member["_id"] if member else None
     flow, inbox = str(flow or "").strip(), str(inbox or "").strip()
     if not flow or not inbox:
         raise q.QueueError(422, "INBOX_IMPORT", "ต้องระบุโรงงานและช่องรับ")
@@ -182,11 +186,12 @@ def import_pieces(db: Database, flow: str, inbox: str, pieces: list[dict[str, An
 
     def put(s):
         out.update(waiting=0, taken=0)  # a retried transaction counts again from 0
-        live = live_run(db, s, flow, inbox)
+        live = live_run(db, s, flow, inbox, mid)
         for p in clean:
             doc = {"_id": q.new_id("ib"), "flow": flow, "inbox": inbox, "items": p["items"], "data": p["data"],
-                   "from": {"flow": "", "run": None, "gate": None, "label": label or "นำเข้าเอง", "imported": True},
-                   "at": q.now(), "status": "waiting"}
+                   "from": {"flow": "", "run": None, "gate": None, "label": label or "นำเข้าเอง", "imported": True,
+                            **({"by": member.get("name") or ""} if member else {})},
+                   "at": q.now(), "status": "waiting", **({"member": mid} if mid else {})}
             if live:
                 _deliver(live[2], s, live[0], live[1], doc)
                 doc.update(status="taken", run_id=live[0]["_id"], taken_at=q.now())
@@ -214,10 +219,12 @@ def take_waiting(db: Database, s, run: dict[str, Any], compiled: dict[str, Any])
     return n
 
 
-def waiting(db: Database, flow: str) -> dict[str, int]:
-    """{inbox gate id: pieces waiting} of a factory (for "📥 12 ชิ้นรออยู่")."""
+def waiting(db: Database, flow: str, member: str | None = None) -> dict[str, int]:
+    """{inbox gate id: pieces waiting} of a factory (for "📥 12 ชิ้นรออยู่"): the owner's pieces, and with member
+    (the team web) that member's too, so what they imported shows (phase 7 item 137)."""
+    who: Any = {"$in": [None, member]} if member else None
     return {row["_id"]: row["n"] for row in db[INBOX].aggregate([
-        {"$match": {"flow": flow, "status": "waiting", "member": None}}, {"$group": {"_id": "$inbox", "n": {"$sum": 1}}}])}
+        {"$match": {"flow": flow, "status": "waiting", "member": who}}, {"$group": {"_id": "$inbox", "n": {"$sum": 1}}}])}
 
 
 def clear_waiting(db: Database, flow: str, inbox: str) -> int:

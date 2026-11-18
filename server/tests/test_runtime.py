@@ -4379,6 +4379,44 @@ else:
         self.assertIn("projects", web.json("GET", "/api/team/overview", headers=key))
         self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
 
+    def test_m4b_what_a_member_imports_runs_on_their_machine(self):
+        """Phase 7 item 137 (owner 18 Nov 2026: "เครื่องน้องๆ แม้จะรีเฟรสแล้ว ก็ไม่มีให้เลือกไฟล์"): a member imports a
+        file into an inbox from the team web; it waits as theirs (not in the owner's count, an owner's run that takes
+        what waits leaves it), and ▶ on the box after the inbox, pressed by them, works on it on their machine."""
+        far = {"X-Forwarded-For": "203.0.113.13"}
+        web = Client(self.url)
+        r = web.json("POST", "/api/members/request", {"name": "บิ๊ก"}, headers=far)
+        key = {**far, "X-Member-Key": r["key"]}
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "edit"})
+        tag = "m4b"
+        log = open(self.tmp / "m4b-worker.log", "wb")
+        w = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url, "--ticket", r["ticket"],
+                              "--name", "m4b-mac", "--tags", tag, "--slots", "1", "--key-file", str(self.tmp / "m4b.json"),
+                              "--workdir", str(self.tmp / "work" / "m4b")], stdout=log, stderr=subprocess.STDOUT,
+                             env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
+        _, fb = self._factories(tag, "m4b-ส่ง", "m4b-รับ")
+        self.admin.json("PUT", "/api/flows/m4b-รับ", fb)
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": "m4b-รับ"}}, upsert=True)
+        qb = urllib.parse.quote("m4b-รับ")
+        a = self.upload("a.md", "หนึ่ง")
+        self.assertEqual(web.json("POST", f"/api/team/flows/{qb}/inbox/import", {"inbox": "ib", "pieces": [{"items": [a]}]}, headers=key),
+                         {"waiting": 1, "taken": 0})
+        self.assertEqual(self.admin.json("GET", "/api/flows/m4b-รับ/inbox")["waiting"], {}, "not in the owner's count")
+        self.assertEqual(web.json("GET", f"/api/team/flows/{qb}/inbox", headers=key)["waiting"], {"ib": 1})
+        r0 = self._run_as("m4b-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}], inbox=True)
+        self.assertEqual(r0["from_inbox"], 0, "the owner's run does not take the member's piece")
+        self.admin.json("POST", f"/api/runs/{r0['run_id']}/cancel", {})
+        vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb, "agents": []}, headers=key)
+        r2 = web.json("POST", "/api/team/runs", {"version_id": vb["version_id"], "stock": "B"}, headers=key)
+        self.assertEqual(r2["inputs"], 1)
+        self.wait(r2["run_id"], timeout=60)
+        self.assertEqual([len(x["items"]) for x in self.admin.json("GET", f"/api/runs/{r2['run_id']}/results")], [1])
+        mine = self.db.central.members.find_one({"_id": r["member_id"]})["worker_id"]
+        self.assertEqual({(j.get("lease") or {}).get("worker") for j in self.db.factory("m4b-รับ").jobs.find({"run_id": r2["run_id"]})}, {mine})
+        self.assertEqual(web.json("GET", f"/api/team/flows/{qb}/inbox", headers=key)["waiting"], {})
+        self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
+
     def test_m7_one_main_group_for_the_whole_team(self):
         """phase 7 10B (owner 11 Nov 2026 "ใช้ของหัวหน้า น้องแก้ได้ด้วย"): the team web shows the owner's Main, a member
         with "แก้และรันได้" changes it for everyone, a "ดูอย่างเดียว" member cannot, and a member's run uses it."""

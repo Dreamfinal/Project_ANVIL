@@ -1405,6 +1405,34 @@ class ServerTests(unittest.TestCase):
         self.req("POST", f"/api/projects/{q}/team", {"open": True})
         self.assertEqual(self.req("GET", f"/api/team/flows/{q}/inbox", None, key), (200, {"waiting": {"t_in": 2}}))
 
+    def test_92h_a_member_imports_files_into_an_inbox(self):
+        """Phase 7 item 137 (owner 18 Nov 2026: "เครื่องนี้ มันมี ให้เลือกไฟล์ แต่เครื่องน้องๆ แม้จะรีเฟรสแล้ว ก็ไม่มีให้เลือกไฟล์"):
+        a member who may edit imports files into an inbox of a flow open to the team; the pieces are theirs (their run
+        takes them, they see them, the owner's count does not). View only: 403 · not open to the team: 404."""
+        name = "ช่องรับนำเข้าของทีม"
+        q = urllib.parse.quote(name)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        far = {"X-Forwarded-For": "203.0.113.56"}
+        key = {}
+        for who, role in (("นำเข้าได้", "edit"), ("ดูเฉยๆ", "view")):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": role})
+            key[role] = ({**far, "X-Member-Key": m["key"]}, m["member_id"])
+        doc = put(self.db, "ข่าวนำเข้า\n".encode())
+        body = {"inbox": "t_in", "pieces": [{"items": [{"name": "a.md", **doc}]}, {"items": [{"name": "b.md", **doc}]}], "label": "นำเข้าไฟล์"}
+        route = f"/api/team/flows/{q}/inbox/import"
+        self.assertEqual(self.req("POST", route, body, key["edit"][0])[0], 404, "not open to the team")
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        self.assertEqual(self.req("POST", route, body, key["view"][0])[0], 403, "view only")
+        lost = {"inbox": "t_in", "pieces": [{"items": [{"name": "c.md", "sha256": "0" * 64, "size": 1}]}]}
+        self.assertEqual(self.req("POST", route, lost, key["edit"][0])[0], 422, "a file not uploaded")
+        self.assertEqual(self.req("POST", route, body, key["edit"][0]), (200, {"waiting": 2, "taken": 0}))
+        docs = list(self.db["factory_inbox"].find({"flow": name}))
+        self.assertEqual([(d["member"], d["status"], d["from"]["by"]) for d in docs], [(key["edit"][1], "waiting", "นำเข้าได้")] * 2)
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/inbox", None, key["edit"][0]), (200, {"waiting": {"t_in": 2}}))
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/inbox", None, key["view"][0]), (200, {"waiting": {}}), "another member's")
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/inbox"), (200, {"waiting": {}}), "the owner's count: the owner's pieces")
+
     def test_8z_a_big_factory_opens_light_on_the_team_web(self):
         """Phase 7 item 87 (owner 16 Nov 2026: big factories load slowly on the team web; a member: slow when
         opening a flow to look at): the team calls go out squeezed for a browser that asks; opening again leaves

@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import queue as q
-from .bodies import (BoxStatsClear, InboxClear, MemberApprove, RunStop, StockDelete, StockOrder, StockRestore,
+from .bodies import (BoxStatsClear, InboxClear, InboxImport, MemberApprove, RunStop, StockDelete, StockOrder, StockRestore,
                      StockToStore, ValveSet, WorkerPause, thai_errors)
 from .compile import compile_flow
 from .installer import KitIncomplete
@@ -1279,11 +1279,12 @@ def shelf_one(key: str, aid: str) -> dict[str, Any]:
 @app.get("/api/team/flows/{name}/inbox")
 def team_flow_inbox(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """📥 how many pieces from other factories wait in each inbox of a flow open to the team (phase 7 item 112, the
-    team's report 17 Nov 2026: "ป้าย 📥 N ชิ้นรออยู่ บนช่องรับไม่ขึ้นเลย"). Looking only: "ทำต่อของที่คาอยู่" takes them."""
+    team's report 17 Nov 2026: "ป้าย 📥 N ชิ้นรออยู่ บนช่องรับไม่ขึ้นเลย"). Looking only: "ทำต่อของที่คาอยู่" takes them.
+    With what this member imported (phase 7 item 137)."""
     from .factories import waiting
     from .teamshare import check_open
     check_open(get_db(), name)
-    return {"waiting": waiting(get_db(), name)}
+    return {"waiting": waiting(get_db(), name, member["_id"])}
 
 
 @app.post("/api/team/agents/names")
@@ -2431,20 +2432,32 @@ def flow_inbox_clear(name: str, body: InboxClear) -> dict[str, Any]:
 
 
 @app.post("/api/flows/{name}/inbox/import", dependencies=[Depends(require_admin)])
-def flow_inbox_import(name: str, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def flow_inbox_import(name: str, body: InboxImport) -> dict[str, Any]:
     """"นำเข้าไฟล์ / โฟลเดอร์" on a receive gate: {inbox, pieces: [{items, data}], label?} (the files already
     uploaded as blobs). A going run takes them at once ({taken}), else they wait ({waiting})."""
+    return _inbox_import(name, body, None)
+
+
+@app.post("/api/team/flows/{name}/inbox/import")
+def team_flow_inbox_import(name: str, body: InboxImport, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"นำเข้าไฟล์ / โฟลเดอร์" from the team web (phase 7 item 137, owner 18 Nov 2026: "เครื่องนี้ มันมี ให้เลือกไฟล์
+    แต่เครื่องน้องๆ แม้จะรีเฟรสแล้ว ก็ไม่มีให้เลือกไฟล์"): a member who may edit and run, a flow open to the team.
+    The pieces are the member's: their run takes them, their machine works on them."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _inbox_import(name, body, member)
+
+
+def _inbox_import(name: str, body: InboxImport, member: dict[str, Any] | None) -> dict[str, Any]:
     from .factories import import_pieces
-    pieces = body.get("pieces")
-    if not isinstance(pieces, list):
-        raise HTTPException(422, "pieces ต้องเป็นรายการ")
     db = get_db()
-    refs = [it for p in pieces if isinstance(p, dict) for it in (p.get("items") or []) if isinstance(it, dict) and it.get("sha256")]
-    have = {d["filename"] for d in db["blobs.files"].find({"filename": {"$in": list({str(it["sha256"]) for it in refs})}}, {"filename": 1})}
-    lost = [it for it in refs if str(it["sha256"]) not in have]
+    pieces = [p.model_dump() for p in body.pieces]
+    refs = [it for p in pieces for it in p["items"]]
+    have = {d["filename"] for d in db["blobs.files"].find({"filename": {"$in": list({it["sha256"] for it in refs})}}, {"filename": 1})}
+    lost = [it for it in refs if it["sha256"] not in have]
     if lost:
-        raise HTTPException(422, f"ไม่พบไฟล์ {lost[0].get('name') or lost[0]['sha256'][:12]} บน Server (อัปโหลดไม่ครบ)")
-    return import_pieces(db, name, str(body.get("inbox") or ""), pieces, str(body.get("label") or "")[:80])
+        raise HTTPException(422, f"ไม่พบไฟล์ {lost[0]['name']} บน Server (อัปโหลดไม่ครบ)")
+    return import_pieces(db, name, body.inbox, pieces, body.label or "", member)
 
 
 @app.post("/api/runs/{run_id}/stop", dependencies=[Depends(require_admin)])

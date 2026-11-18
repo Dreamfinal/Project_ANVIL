@@ -251,7 +251,8 @@ function ReceiveFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg
       </div>}
       <div className="muted small">ชื่อบนผัง คือชื่อที่โรงงานอื่นเห็นตอนเลือกช่องรับ · ต้องบันทึกผังก่อน โรงงานอื่นถึงจะเห็นช่องรับนี้</div>
     </div>
-    {!TEAM && actions.importInbox && <ImportFields id={id} c={c} actions={actions} />}
+    {/* the team web too (phase 7 item 137): what a member imports is theirs, their run takes it */}
+    {actions.importInbox && <ImportFields id={id} c={c} actions={actions} />}
   </>);
 }
 

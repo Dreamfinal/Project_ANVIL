@@ -20,7 +20,6 @@
   "anvil/api.py::compile_endpoint": 4,
   "anvil/api.py::example_pdf_text": 2,
   "anvil/api.py::fire_clock_now": 5,
-  "anvil/api.py::flow_inbox_import": 3,
   "anvil/api.py::gateway_switch": 2,
   "anvil/api.py::get_stock_as_drawn": 1,
   "anvil/api.py::live_sync_member": 1,
