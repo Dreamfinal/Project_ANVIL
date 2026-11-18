@@ -10,7 +10,7 @@ import FarView from "./farView";
 import BoxNode from "./BoxNode";
 import MeasureFix from "./MeasureFix";
 import SnapGuides from "./SnapGuides";
-import { snapDrag, type Guide } from "./snap";
+import { keepOffPorts, snapDrag, type Guide } from "./snap";
 import GateNode from "./GateNode";
 import GroupNode, { GROUP_DRAG } from "./GroupNode";
 import Inspector from "./Inspector";
@@ -30,7 +30,7 @@ import { EditorContext, editorStore, sumCounts, useSteadyApi, type LiveView, typ
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
-  arrangeNodes, asStore, groupPortsHeight, groupSelection, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+  ZONE_TOP, arrangeNodes, asStore, fitGroupInside, groupPortsHeight, groupSelection, groupSides, placeInGroup, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef } from "./types";
 import AgentDrawer from "./agents/AgentShelf";
@@ -1202,7 +1202,7 @@ function Editor() {
   };
 
   const addGate = (kind: string) => {
-    const { parentId, position } = placeFor();
+    const { parentId, position } = placeFor(nodeSize(newGate(kind, { x: 0, y: 0 })));
     const g = { ...newGate(kind, position, parentId), selected: true };
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), g], edges);
   };
@@ -1237,6 +1237,8 @@ function Editor() {
     const at = { x: p.x - base.x - 60, y: p.y - base.y - 20 };
     const pid = parent?.id;
     const made = kind === "box" ? newBox(at, pid) : kind === "group" ? newGroup(at, pid) : newGate(kind, at, pid);
+    // dropped into a group: not onto its port names (item 141)
+    if (parent?.type === "group") made.position = placeInGroup(parent.data, nodeSize(parent).w, at, nodeSize(made as AnvilNode));
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), { ...made, selected: true } as AnvilNode], edges);
     if (parent) say(`วาง${kind === "box" ? "กล่อง" : kind === "group" ? "กรุ๊ป" : "เกต"}ลงในกรุ๊ป "${parent.data.label}" แล้ว`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1277,10 +1279,13 @@ function Editor() {
   }, [say]);
 
   // ---------- actions ----------
-  const placeFor = useCallback((): { parentId?: string; position: { x: number; y: number } } => {
+  const placeFor = useCallback((s: { w: number; h: number }): { parentId?: string; position: { x: number; y: number } } => {
     if (selectedNode?.type === "group" && !selectedNode.data.collapsed) {
       const inside = nodes.filter((n) => n.parentId === selectedNode.id).length;
-      return { parentId: selectedNode.id, position: { x: 60 + (inside % 3) * 30, y: GROUP_HEAD + 30 + (inside % 5) * 30 } };
+      // beside the port names, not on them (item 141)
+      const left = groupSides(selectedNode.data).left;
+      const at = { x: left + (inside % 3) * 30, y: ZONE_TOP + 18 + (inside % 5) * 30 };
+      return { parentId: selectedNode.id, position: placeInGroup(selectedNode.data, nodeSize(selectedNode).w, at, s) };
     }
     const el = document.querySelector(".react-flow");
     const r = el?.getBoundingClientRect();
@@ -1301,12 +1306,12 @@ function Editor() {
   }, [selectedNode, nodes, rf]);
 
   const addBox = () => {
-    const { parentId, position } = placeFor();
+    const { parentId, position } = placeFor(nodeSize(newBox({ x: 0, y: 0 })));
     const b = { ...newBox(position, parentId), selected: true };
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), b], edges);
   };
   const addGroup = () => {
-    const { parentId, position } = placeFor();
+    const { parentId, position } = placeFor(nodeSize(newGroup({ x: 0, y: 0 })));
     const g = { ...newGroup(position, parentId), selected: true };
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), g], edges);
   };
@@ -1421,18 +1426,19 @@ function Editor() {
     // a nudge with the arrow keys moves by the step asked for
     const inDrag = dragging || dragActive.current;
     dragActive.current = dragging;
+    const st = flowStore.getState();
     if (!dragMoves.length || !inDrag || altDown.current) {
       if (dragMoves.length) setGuides((g) => (g.length ? [] : g));
-      onNodesChange(changes);
+      // not onto a group's port names, Alt or not (item 141)
+      onNodesChange(dragMoves.length ? keepOffPorts(changes, st.nodeLookup) : changes);
       return;
     }
-    const st = flowStore.getState();
     const r = canvasRef.current?.getBoundingClientRect();
     const [tx, ty, zoom] = st.transform;
     const view = r ? { x: -tx / zoom, y: -ty / zoom, w: r.width / zoom, h: r.height / zoom } : { x: -1e9, y: -1e9, w: 2e9, h: 2e9 };
     const snapped = snapDrag(changes, st.nodeLookup, displayEdges, zoom, view);
     setGuides(dragging ? snapped.guides : []);
-    onNodesChange(snapped.changes);
+    onNodesChange(keepOffPorts(snapped.changes, st.nodeLookup));
   }, [onNodesChange, flowStore, displayEdges]);
 
   const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
@@ -1446,13 +1452,17 @@ function Editor() {
       if (!Object.keys(rest).length) return;
       patch = rest;
     }
-    setNodes((ns) => ns.map((n) => {
-      if (n.id !== id) return n;
-      const next = { ...n, data: { ...n.data, ...patch } } as AnvilNode;
-      if (next.type === "group" && next.data.collapsed) next.height = groupPortsHeight(next.data);
-      else if (next.type === "group") next.height = Math.max(nodeSize(next).h, groupPortsHeight(next.data) + 40);
-      return next;
-    }));
+    setNodes((ns) => {
+      const out = ns.map((n) => {
+        if (n.id !== id) return n;
+        const next = { ...n, data: { ...n.data, ...patch } } as AnvilNode;
+        if (next.type === "group" && next.data.collapsed) next.height = groupPortsHeight(next.data);
+        else if (next.type === "group") next.height = Math.max(nodeSize(next).h, groupPortsHeight(next.data) + 40);
+        return next;
+      });
+      // a group's ports added or renamed: its columns of names may be wider, so what stands on them moves off (item 141)
+      return "inputs" in patch || "outputs" in patch ? fitGroupInside(out, id) : out;
+    });
     window.setTimeout(() => updateInternals(id), 0);
   };
   const onExecutor = useCallback((id: string, fn: (ex: Executor) => Executor) => {
@@ -1505,13 +1515,6 @@ function Editor() {
       if (look.color !== undefined) { if (look.color) data.color = look.color; else delete data.color; }
       return { ...e, data };
     }));
-  const handLaid = edges.filter((e) => e.data?.lane).length;
-  const autoAllPipes = () => {
-    if (!handLaid || !window.confirm(`ให้ระบบจัดเส้นใหม่ทั้งผัง?\nเส้นที่ลากเองไว้ ${handLaid} เส้นจะกลับไปเป็นเส้นอัตโนมัติ (สีที่ตั้งไว้ยังอยู่)`)) return;
-    setEdges((es) => es.map((e) => { if (!e.data?.lane) return e; const data = { ...e.data }; delete data.lane; return { ...e, data }; }));
-    say(`จัดเส้นอัตโนมัติแล้ว ${handLaid} เส้น · กดบันทึกเพื่อเก็บ`);
-  };
-
   const focusOn = (nodeId: string | null, edgeId: string | null) => {
     const target = nodeId ?? (edgeId ? edges.find((e) => e.id === edgeId)?.source : null);
     if (!target) return;
@@ -1795,9 +1798,6 @@ function Editor() {
               : "จัดทุกอย่างในกรุ๊ปนี้เรียงจากซ้ายไปขวาตามลำดับงาน กรุ๊ปขยาย/หดให้พอดี · Ctrl+Z ย้อนได้"}>▦ จัดเรียง</button>}
           <button onClick={doGroup} disabled={sel.nodes.length === 0}>จับกรุ๊ป</button>
           <button onClick={() => doUngroup()} disabled={selectedNode?.type !== "group"}>แยกกรุ๊ป</button>
-          <button onClick={autoAllPipes} disabled={!handLaid || viewOnly}
-            title={handLaid ? `เส้นที่ลากเองไว้ ${handLaid} เส้น กลับไปให้ระบบจัดเอง (ไม่ทับกัน ไม่ทับกล่อง)` : "ตอนนี้ทุกเส้นระบบจัดให้เองอยู่แล้ว (ไม่ทับกัน) · เลือกท่อแล้วลากปุ่มบนเส้นเพื่อจัดเอง"}>
-            〰 จัดเส้น{handLaid ? ` (${handLaid})` : ""}</button>
           <div className="sep" />
           {/* everything about files and folders in ONE menu (owner 10 Nov 2026: "ไอคอนโฟเดอร์ กับ ไฟล์ ตรงแถบบน มันทำงาน
               ซ้ำซ้อนกันปะ … เอาให้มันอยู่ที่เดียวกัน"): the old 📁 chip is gone, its items are here under "โปรเจกต์นี้".

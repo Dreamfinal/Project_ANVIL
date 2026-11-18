@@ -1,6 +1,6 @@
 import { Handle, NodeResizer, Position, useReactFlow, useStore, type NodeProps } from "@xyflow/react";
-import { memo, type PointerEvent as ReactPointerEvent } from "react";
-import { GROUP_HEAD, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW, groupPortsHeight } from "./model";
+import { memo, useMemo, type PointerEvent as ReactPointerEvent } from "react";
+import { GROUP_HEAD, IN_HEAD, OUT_HEAD, PORT_HEAD, ROW, gportColWidth, groupPortsHeight } from "./model";
 import type { GroupNode as GroupNodeType } from "./types";
 import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
@@ -41,6 +41,8 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   const COL_TOP = GROUP_HEAD + 8;
   const top = (i: number) => COL_TOP + PORT_HEAD + i * ROW + ROW / 2;
   const open = !data.collapsed;
+  const colW = useMemo(() => ({ in: gportColWidth(data.inputs, IN_HEAD), out: gportColWidth(data.outputs, OUT_HEAD) }),
+    [data.inputs, data.outputs]);
   const rf = useReactFlow();
   // the empty room of an open group moves the view, as the empty canvas does (phase 7 item 95, owner 16 Nov 2026:
   // "คลิกที่กรุ๊ปจะแพนกล้องไม่ได้ ต้องซูมเอ้าออกมาแล้วหาที่ว่างเพื่อแพนกล้อง"): the group itself moves by its head
@@ -110,24 +112,28 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
       {/* the names of the ports, one column per side under a fixed heading. Open, the inner ends of the ports
           sit on the inner side of the column (all at one line), so pipes inside never run over a name
           (owner 9 Nov 2026: "เส้นมันทับคำอธิบาย") */}
-      <div className="gport-col in" style={{ top: COL_TOP }}>
+      {/* Open, each column is exactly as wide as model.ts counts it (gportColWidth): where boxes may stand beside it
+          is worked out from the same number (item 141). A name longer than GPORT_MAX ends in "…", whole on the mouse */}
+      <div className="gport-col in" style={{ top: COL_TOP, ...(open && colW.in ? { width: colW.in } : {}) }}>
         {/* a side with no ports says nothing (owner 10 Nov 2026) */}
         {data.inputs.length > 0 && <div className="gport-head">{IN_HEAD}</div>}
         {data.inputs.map((p) => (
           <div key={p.id} className="gport-row" title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
-            {open ? <>▸ {p.name}</> : p.name}
+            {open && <span className="gport-arrow">▸</span>}
+            <span className="gport-name">{p.name}</span>
             {p.format && <span className="port-fmt">.{p.format}</span>}
             {open && <Handle id={`gin:${p.id}:inner`} type="source" position={Position.Right} className="h h-out h-inner" />}
           </div>
         ))}
       </div>
-      <div className="gport-col out" style={{ top: COL_TOP }}>
+      <div className="gport-col out" style={{ top: COL_TOP, ...(open && colW.out ? { width: colW.out } : {}) }}>
         {data.outputs.length > 0 && <div className="gport-head">{OUT_HEAD}</div>}
         {data.outputs.map((p) => (
           <div key={p.id} className="gport-row" title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
             {open && <Handle id={`gout:${p.id}:inner`} type="target" position={Position.Left} className="h h-in h-inner" />}
             {p.format && <span className="port-fmt out">.{p.format}</span>}
-            {open ? <>{p.name} ▸</> : p.name}
+            <span className="gport-name">{p.name}</span>
+            {open && <span className="gport-arrow">▸</span>}
           </div>
         ))}
       </div>

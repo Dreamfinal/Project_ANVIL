@@ -1,5 +1,28 @@
 import type { InternalNode, NodeChange } from "@xyflow/react";
-import type { AnvilEdge, AnvilNode } from "./types";
+import { placeInGroup } from "./model";
+import type { AnvilEdge, AnvilNode, GroupData } from "./types";
+
+// ---------- the port names of a group are a wall (phase 7 item 141) ----------
+/** A piece moved inside an open group (dragged, or nudged with the arrow keys) does not stand on the group's
+ *  columns of port names nor on the lane beside them: it stops at their edge, or under them, whichever is
+ *  nearer to where the mouse put it (model.ts `placeInGroup`). Each piece on its own: several dragged together
+ *  that reach the wall at different times may close up a little. */
+export function keepOffPorts(changes: NodeChange<AnvilNode>[], lookup: Lookup): NodeChange<AnvilNode>[] {
+  let changed = false;
+  const out = changes.map((c) => {
+    if (c.type !== "position" || !c.position) return c;
+    const n = lookup.get(c.id);
+    const g = n?.parentId ? lookup.get(n.parentId) : undefined;
+    if (!n || !g || g.type !== "group") return c;
+    const gd = g.data as GroupData;
+    if (gd.collapsed) return c;
+    const at = placeInGroup(gd, sizeOf(g).w, c.position, sizeOf(n));
+    if (Math.abs(at.x - c.position.x) < 0.01 && Math.abs(at.y - c.position.y) < 0.01) return c;
+    changed = true;
+    return { ...c, position: at };
+  });
+  return changed ? out : changes;
+}
 
 // ---------- soft snap while dragging ----------
 // A dragged box, gate or group is pulled a little so a pipe comes out straight, or its edge or middle lines up

@@ -280,6 +280,105 @@ export function newGroup(position: { x: number; y: number }, parentId?: string, 
   };
 }
 
+// ---------- where boxes stand in an open group (phase 7 item 141) ----------
+// Owner 18 Nov 2026: "พอกล่องมันอยู่ใกล้ input output หรือชื่อใน input output มันยาวเกินไป มันก็เริ่มจัดเส้นมั่วๆ".
+// A box on a group's column of port names covers the inner ends of those ports: the pipes find no way in
+// (route.ts never runs through a box or over a name) and are drawn as curves across everything. So nothing stands
+// on the columns, nor on the lane beside them where their pipes run: above the bottom of the columns (`band`) a
+// piece stands only between the two lanes, below it anywhere. One rule, used by จับกรุ๊ป, putting into a group,
+// adding or dropping into a group, ▦ จัดเรียง, dragging by hand (snap.ts), and a group whose ports grew.
+
+/** a column of a group's port names is at most this wide (text and file-type chip): a longer name ends in "…",
+ *  the whole name shows on the mouse */
+export const GPORT_MAX = 180;
+const GPORT_EDGE = 22;  // the columns stand this far in from the frame (styles.css .gport-col.in / .out)
+const GPORT_GAP = 14;   // between a name and its inner port (styles.css .gport-row padding)
+const ZONE_EDGE = 20;   // pieces keep this far from the sides of the frame
+/** the highest a piece stands in a group: under the head */
+export const ZONE_TOP = GROUP_HEAD + 12;
+/** the lane beside a column, for its pipes: room for each to turn on its own line (route.ts STEP 10), plus the
+ *  straight bits out of the port and into the box (route.ts STUB 14) */
+const lane = (ports: number) => (ports ? Math.min(110, 30 + 10 * ports) : 0);
+
+/** how wide GroupNode draws an open group's column of port names, its gap to the inner ports included (0: no ports) */
+export function gportColWidth(list: { name: string; format?: string }[], head: string): number {
+  if (!list.length) return 0;
+  const arrow = textWidth("▸") + 4;
+  const text = Math.max(...list.map((p) => textWidth(p.name) + (p.format ? textWidth(`.${p.format}`, 10) + 12 : 0)));
+  // the bold heading "ขาเข้า (input)" stands in the column too
+  return Math.ceil(Math.max(arrow + Math.min(GPORT_MAX, text + 2), textWidth(head, 11) * 1.1)) + GPORT_GAP;
+}
+
+/** the room an open group keeps beside what stands in it, above `band`: from the frame's left to the first place
+ *  a piece may start, and from the last place a piece may end to the frame's right */
+export function groupSides(d: GroupData): { left: number; right: number; band: number } {
+  const inW = gportColWidth(d.inputs, IN_HEAD), outW = gportColWidth(d.outputs, OUT_HEAD);
+  return {
+    left: inW ? GPORT_EDGE + inW + lane(d.inputs.length) : ZONE_EDGE,
+    right: outW ? GPORT_EDGE + outW + lane(d.outputs.length) : ZONE_EDGE,
+    band: groupPortsHeight(d) + 10,
+  };
+}
+
+/** Where a piece `s` big, put at `p` (in the group's own coordinates) in an open group `w` wide, stands: moved the
+ *  shortest way off the port columns and their lanes (right of the inputs', left of the outputs', or under both),
+ *  never onto the head or the frame's sides. */
+export function placeInGroup(d: GroupData, w: number, p: { x: number; y: number }, s: { w: number; h: number }): { x: number; y: number } {
+  const z = groupSides(d);
+  const x = Math.max(ZONE_EDGE, p.x), y = Math.max(ZONE_TOP, p.y);
+  if (y >= z.band) return { x, y };
+  const from = z.left, to = w - z.right;
+  if (x >= from && x + s.w <= to) return { x, y };
+  const under = { x, y: z.band };
+  if (s.w > to - from) return under;
+  const mx = Math.min(Math.max(x, from), to - s.w);
+  return Math.abs(mx - x) <= z.band - y ? { x: mx, y } : under;
+}
+
+/** A group set to a new size; when it got wider, what stands to its right at its level moves along by as much,
+ *  so the group does not land on the next one. */
+function resizeGroup(nodes: AnvilNode[], gid: string, size: { w: number; h: number }): AnvilNode[] {
+  const g = nodes.find((n) => n.id === gid);
+  if (!g) return nodes;
+  const old = nodeSize(g);
+  // whole pixels: a fraction would come back measured and count as a second step for Ctrl+Z
+  const w = Math.ceil(size.w), h = Math.ceil(size.h);
+  const dw = w - old.w, edgeX = g.position.x + old.w - 1, level = g.parentId ?? null;
+  return nodes.map((n) => {
+    if (n.id === gid) return { ...n, width: w, height: h } as AnvilNode;
+    if (dw > 0 && (n.parentId ?? null) === level && n.position.x >= edgeX)
+      return { ...n, position: { x: n.position.x + dw, y: n.position.y } } as AnvilNode;
+    return n;
+  });
+}
+
+/** An open group whose inside stands on its port columns (a port was added or renamed, or an old flow): the whole
+ *  inside moves right (and down, off the head) as one, as it was laid out only clear of the names, and the frame
+ *  grows to fit. Never smaller. The same array back when nothing had to move. */
+export function fitGroupInside(nodes: AnvilNode[], gid: string): AnvilNode[] {
+  const g = nodes.find((n) => n.id === gid);
+  if (!g || g.type !== "group" || g.data.collapsed) return nodes;
+  const kids = nodes.filter((n) => n.parentId === gid);
+  const z = groupSides(g.data);
+  const size = nodeSize(g);
+  let dx = 0, dy = 0;
+  for (const n of kids) {
+    dy = Math.max(dy, ZONE_TOP - n.position.y);
+    if (n.position.y < z.band) dx = Math.max(dx, z.left - n.position.x);
+  }
+  dx = Math.ceil(dx); dy = Math.ceil(dy);
+  let w = size.w, h = Math.max(size.h, groupPortsHeight(g.data) + 40);
+  for (const n of kids) {
+    const s = nodeSize(n), x = n.position.x + dx, y = n.position.y + dy;
+    w = Math.max(w, x + s.w + (y < z.band ? z.right : ZONE_EDGE));
+    h = Math.max(h, y + s.h + GROUP_PAD);
+  }
+  if (!dx && !dy && w <= size.w && h <= size.h) return nodes;
+  const moved = dx || dy ? nodes.map((n) => (n.parentId === gid
+    ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } as AnvilNode : n)) : nodes;
+  return resizeGroup(moved, gid, { w, h });
+}
+
 // ---------- group / ungroup ----------
 function portName(n: AnvilNode | undefined, port: string) {
   if (!n) return port;
@@ -335,17 +434,28 @@ export function groupSelection(nodes: AnvilNode[], edges: AnvilEdge[], ids: stri
   }
   if (group.data.inputs.length === 0) group.data.inputs.push({ id: uid("p"), name: "เข้า" });
   if (group.data.outputs.length === 0) group.data.outputs.push({ id: uid("p"), name: "ออก" });
-  // boxes sit below the band of boundary-port labels, with room on both sides for the inner handles
-  const band = groupPortsHeight(group.data) + 10;
-  const gx = minX - GROUP_PAD - 40, gy = minY - band;
+  // the boxes keep their places among themselves, between the columns of port names and their lanes (item 141).
+  // The frame starts where the picked boxes started, less a little, so it does not cover what feeds them from the
+  // left; it grows to the right, and what stood to the right of the boxes moves along (all by the same step, so
+  // they keep their places among themselves), just far enough to stand clear of the frame
+  const z = groupSides(group.data);
+  const LEFT = GROUP_PAD + 40, CLEAR = 40;
+  const gx = minX - LEFT, gy = minY - ZONE_TOP;
+  const w = z.left + (maxX - minX) + z.right, h = Math.max(ZONE_TOP + (maxY - minY) + GROUP_PAD, groupPortsHeight(group.data) + 40);
   group.position = { x: gx, y: gy };
-  group.width = maxX - minX + 2 * (GROUP_PAD + 40);
-  group.height = maxY - minY + band + GROUP_PAD;
+  group.width = Math.ceil(w);
+  group.height = Math.ceil(h);
+  const after = (n: AnvilNode) => !selSet.has(n.id) && (n.parentId ?? null) === parent && n.position.x >= maxX;
+  const nearest = Math.min(Infinity, ...nodes.filter(after).map((n) => n.position.x));
+  const dw = Math.max(0, Math.ceil(gx + group.width + CLEAR - nearest));
 
-  const nextNodes = nodes.map((n) => selSet.has(n.id)
-    ? { ...n, parentId: group.id, extent: "parent" as const, selected: false,
-        position: { x: n.position.x - gx, y: n.position.y - gy } }
-    : n);
+  const shift = z.left - LEFT;
+  const nextNodes = nodes.map((n) => {
+    if (selSet.has(n.id)) return { ...n, parentId: group.id, extent: "parent" as const, selected: false,
+      position: { x: n.position.x - gx + shift, y: n.position.y - gy } };
+    if (dw > 0 && after(n)) return { ...n, position: { x: n.position.x + dw, y: n.position.y } };
+    return n;
+  });
   return { nodes: sortByDepth([...nextNodes, { ...group, selected: true }]), edges: nextEdges, groupId: group.id };
 }
 
@@ -403,9 +513,9 @@ export function arrangeNodes(nodes: AnvilNode[], edges: AnvilEdge[], ids: string
   for (const id of order) (cols[col.get(id)!] ??= []).push(id);
   // where it starts: the top left of what was picked, or inside the group under its port names
   const size = new Map(set.map((n) => [n.id, nodeSize(n)]));
-  const nameW = (list: { name: string }[]) => Math.max(0, ...list.map((p) => [...p.name].length)) * 7 + 40;
-  const x0 = inside ? Math.max(GROUP_PAD + 40, nameW(inside.data.inputs) + 30) : Math.min(...set.map((n) => n.position.x));
-  const y0 = inside ? groupPortsHeight(inside.data) + 10 : Math.min(...set.map((n) => n.position.y));
+  // inside a group: from the first place a piece may stand beside the port columns (item 141)
+  const x0 = inside ? groupSides(inside.data).left : Math.min(...set.map((n) => n.position.x));
+  const y0 = inside ? ZONE_TOP : Math.min(...set.map((n) => n.position.y));
   const place = new Map<string, { x: number; y: number }>();
   let x = x0;
   cols.forEach((list, c) => {
@@ -428,28 +538,19 @@ export function arrangeNodes(nodes: AnvilNode[], edges: AnvilEdge[], ids: string
   // the group that holds them: fits an arranged inside exactly, grows for picked ones
   const holder = inside ?? (set[0].parentId ? nodes.find((n) => n.id === set[0].parentId) ?? null : null);
   const fit = holder?.type === "group" ? {
-    w: right + GAP_X / 2 + nameW(holder.data.outputs), h: lowest + GROUP_PAD,
+    w: right + groupSides(holder.data).right, h: lowest + GROUP_PAD,
   } : null;
-  let grow: { w: number; h: number } | null = null;
-  if (fit && holder?.type === "group") {
-    const s = nodeSize(holder);
-    // whole pixels: a fraction would come back measured and count as a second step for Ctrl+Z
-    grow = { w: Math.ceil(Math.max(240, inside ? fit.w : Math.max(s.w, fit.w))),
-      h: Math.ceil(Math.max(groupPortsHeight(holder.data) + 40, inside ? fit.h : Math.max(s.h, fit.h))) };
-  }
-  // a group that got wider pushes what stands to its right (same level) along, so it does not land on the next group
-  const old = holder ? nodeSize(holder) : null;
-  const dw = grow && old ? grow.w - old.w : 0;
-  const edgeX = holder && old ? holder.position.x + old.w - 1 : 0;
   const out = nodes.map((n) => {
     const p = place.get(n.id);
-    if (p) return { ...n, position: p } as AnvilNode;
-    if (grow && n.id === holder!.id) return { ...n, width: grow.w, height: grow.h } as AnvilNode;
-    if (dw > 0 && holder && n.id !== holder.id && (n.parentId ?? null) === (holder.parentId ?? null) && n.position.x >= edgeX)
-      return { ...n, position: { x: n.position.x + dw, y: n.position.y } } as AnvilNode;
-    return n;
+    return p ? { ...n, position: p } as AnvilNode : n;
   });
-  return { nodes: out, moved: set.length };
+  if (!fit || holder?.type !== "group") return { nodes: out, moved: set.length };
+  const s = nodeSize(holder);
+  const grow = { w: Math.max(240, inside ? fit.w : Math.max(s.w, fit.w)),
+    h: Math.max(groupPortsHeight(holder.data) + 40, inside ? fit.h : Math.max(s.h, fit.h)) };
+  // picked pieces put where they were picked may stand on the port columns: then the whole inside moves off them
+  const sized = resizeGroup(out, holder.id, grow);
+  return { nodes: inside ? sized : fitGroupInside(sized, holder.id), moved: set.length };
 }
 
 /** The group (open, at the same level) a node dropped here lands in: its middle is inside the group's frame.
@@ -547,24 +648,18 @@ export function moveIntoGroup(nodes: AnvilNode[], edges: AnvilEdge[], ids: strin
   }
   if (data.inputs.length === 0) data.inputs.push({ id: uid("p"), name: "เข้า" });
   if (data.outputs.length === 0) data.outputs.push({ id: uid("p"), name: "ออก" });
-  // places inside the frame: under the band of port names, clear of the port columns; the frame grows to fit
-  const band = groupPortsHeight(data) + 10;
+  // places inside the frame: where they were dropped, moved off the port columns (item 141); the ports just added
+  // may have made the columns wider, so the whole inside then moves off them too, and the frame grows to fit
   const size = nodeSize(g);
-  let w = size.w, h = size.h;
   const placed = new Map<string, { x: number; y: number }>();
-  for (const n of movers) {
-    const s = nodeSize(n);
-    const x = Math.max(GROUP_PAD + 40, n.position.x - g.position.x), y = Math.max(band, n.position.y - g.position.y);
-    placed.set(n.id, { x, y });
-    w = Math.max(w, x + s.w + GROUP_PAD + 40);
-    h = Math.max(h, y + s.h + GROUP_PAD);
-  }
+  for (const n of movers)
+    placed.set(n.id, placeInGroup(data, size.w, { x: n.position.x - g.position.x, y: n.position.y - g.position.y }, nodeSize(n)));
   const out = nodes.map((n) => {
-    if (n.id === gid) return { ...n, width: w, height: h, data } as AnvilNode;
+    if (n.id === gid) return { ...n, data } as AnvilNode;
     const p = placed.get(n.id);
     return p ? { ...n, parentId: gid, extent: "parent" as const, position: p, selected: false } as AnvilNode : n;
   });
-  return { nodes: sortByDepth(out), edges: kept, moved: movers.length };
+  return { nodes: sortByDepth(fitGroupInside(out, gid)), edges: kept, moved: movers.length };
 }
 
 export function ungroup(nodes: AnvilNode[], edges: AnvilEdge[], gid: string): { nodes: AnvilNode[]; edges: AnvilEdge[] } {

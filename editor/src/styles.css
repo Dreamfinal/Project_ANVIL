@@ -262,7 +262,16 @@ label.check input { width: auto; margin: 0; }
 .group.collapsed .gport-col.in { left: 12px; }
 .group.collapsed .gport-col.out { right: 12px; }
 .gport-head, .port-head { height: 20px; line-height: 20px; font-size: 11px; font-weight: 600; color: #5f5d55; letter-spacing: 0.2px; }
-.gport-row { position: relative; height: 24px; line-height: 24px; }
+.gport-row { position: relative; height: 24px; line-height: 24px; display: flex; align-items: center; min-width: 0; }
+.gport-col.out .gport-row { justify-content: flex-end; }
+/* phase 7 item 141: a long port name ends in "…" (the whole name on the mouse); the column's width is set by
+   GroupNode from model.ts gportColWidth (open), or half the group each (collapsed: the two sides never overlap) */
+.gport-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gport-arrow { flex: none; }
+.gport-col.in .gport-arrow { margin-right: 4px; }
+.gport-col.out .gport-arrow { margin-left: 4px; }
+.gport-row .port-fmt { flex: none; }
+.group.collapsed .gport-col { max-width: calc(50% - 16px); }
 .group:not(.collapsed) .gport-col.in .gport-row { padding-right: 14px; }
 .group:not(.collapsed) .gport-col.out .gport-row { padding-left: 14px; }
 .port-fmt { margin-left: 4px; padding: 0 4px; border-radius: 4px; background: #efeee9; color: #6b6960; font-size: 10px; }
