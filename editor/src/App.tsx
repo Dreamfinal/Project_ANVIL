@@ -26,7 +26,7 @@ import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
 import { api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
-import { EditorContext, editorStore, sumCounts, useSteadyApi, type LiveView, type Pulse } from "./context";
+import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSteadyApi, useSteadyProps, type LiveView, type Pulses } from "./context";
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
@@ -45,7 +45,7 @@ import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
 import MachineUpdate from "./team/MachineUpdate";
 import { useLive } from "./live";
-import { every, ifNew } from "./poll";
+import { every, ifNew, useCalmKey } from "./poll";
 import { alsoRunsOf, closedRuns, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
 
 // fetched the first time they are opened, or once the page has settled (later.tsx, phase 7 item 97)
@@ -69,6 +69,9 @@ const mapStroke = (n: AnvilNode) => (n.type === "group" ? "#9a958a" : "transpare
 // every pipe: the usual bezier, plus dots running along it while a run is watched (phase 5 D)
 const edgeTypes = { default: FlowEdge };
 const LOCAL_KEY = "anvil.draft.v1";
+/** a run moving on asks again for the flow's stats / the work at the boxes at most this often, ms (phase 7 item 147) */
+const STATS_EVERY = 10_000;
+const STOCK_EVERY = 5_000;
 /** team web: the run was started and the member's receiving machine is being opened (anvil-worker://) */
 const WAKING_NOTE = " · กำลังเปิดเครื่องรับงานของคุณ (ถ้าเบราว์เซอร์ถาม ให้กด \"เปิด\") ถ้าไม่ขึ้นใน 1 นาที กด ติดตั้งใหม่ ที่หน้าแรกครั้งเดียว";
 
@@ -435,7 +438,8 @@ function Editor() {
     [run, alsoRuns, alsoKey, runId, name]);
 
   // pieces that just left a box run along its pipes as dots in the colour of the machine that made them
-  const [pulses, setPulses] = useState<Record<string, Pulse[]>>({});
+  const [pulseBox] = useState(pulseStore);  // the dots: drawn by their pipes, not by this page (phase 7 item 152)
+  const setPulses = pulseBox.set;
   const seenDone = useRef<Set<string>>(new Set());
   // what each pipe had carried at the last look of this run (phase 7 item 96): a pipe that does not start at a box
   // (an input, a gate, a group's way out) has no finished job to start its dots, so its count going up does
@@ -443,7 +447,7 @@ function Editor() {
   useEffect(() => {
     if (!viewRun) return;
     const recent = viewRun.live?.recent ?? [];
-    const add: Record<string, Pulse[]> = {};
+    const add: Pulses = {};
     const counts = viewRun.edges ?? {};
     if (seenEdges.current.run !== viewRun.run_id) seenEdges.current = { run: viewRun.run_id, n: { ...counts } };
     else {
@@ -471,7 +475,7 @@ function Editor() {
     if (!keys.size) return;
     setPulses((p) => { const n = { ...p }; for (const [k, v] of Object.entries(add)) n[k] = [...(n[k] ?? []), ...v]; return n; });
     window.setTimeout(() => setPulses((p) => {
-      const n: Record<string, Pulse[]> = {};
+      const n: Pulses = {};
       for (const [k, v] of Object.entries(p)) { const keep = v.filter((x) => !keys.has(x.key)); if (keep.length) n[k] = keep; }
       return n;
     }), 1000);
@@ -496,8 +500,8 @@ function Editor() {
     const avg: Record<string, number> = {};
     for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
     return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
-      crew, colors, names: run.live?.workers ?? {}, avg, pulses };
-  }, [viewRun, calmNodes, statsMode, flowStats, colors, pulses]);
+      crew, colors, names: run.live?.workers ?? {}, avg };
+  }, [viewRun, calmNodes, statsMode, flowStats, colors]);
 
   // like the boxes: a pipe whose look did not change is the same object as before (phase 7 item 97)
   const shownEdges = useRef(new Map<string, { from: AnvilEdge; key: string; out: AnvilEdge }>());
@@ -683,7 +687,9 @@ function Editor() {
   }, [runId, teamLinked]);
 
   // "สะสมทุกรอบ": every run of the flow the watched run belongs to, refreshed as the run moves on
-  const doneJobs = run?.jobs.DONE ?? 0;
+  // … at most every STATS_EVERY: a busy run finishes a job every second, and each time the stats of every run of the
+  // flow were asked for again (phase 7 item 147)
+  const doneJobs = useCalmKey(String(run?.jobs.DONE ?? 0), STATS_EVERY);
   // asked whatever the stats mode: a box's average time over every run is what "~%" of a job in progress is
   // measured against (owner 10 Nov 2026: "มันน่าจะมี % ขยับนะ"), also for the first job of a run
   // with no run open: the flow on the board, so each box keeps its averages after the run is closed (item 74)
@@ -846,13 +852,13 @@ function Editor() {
     }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
-  const closeRun = () => { if (run) { keepRunOf(run.name, null); markClosed(run.run_id); } writeRunId(null); setRunId(null); setPulses({}); };
+  const closeRun = () => { if (run) { keepRunOf(run.name, null); markClosed(run.run_id); } writeRunId(null); setRunId(null); setPulses(() => ({})); };
   // another flow was opened: the bar of a run of the old one is put away with that flow (the run itself goes on
   // at the Server) and comes back when that flow is opened again · owner's wet test 9 Nov 2026
   useEffect(() => {
     if (run && run.name !== name) {
       keepRunOf(run.name, run.run_id);
-      writeRunId(null); setRunId(null); setPulses({});
+      writeRunId(null); setRunId(null); setPulses(() => ({}));
       const back = runOf(name);
       if (back) { writeRunId(back); setRunId(back); }
       return;
@@ -867,7 +873,9 @@ function Editor() {
   const onlineBusy = onlineWorkers.reduce((a, w) => a + (w.busy ?? 0), 0);
 
   // ---------- gates ----------
-  const valveOpen = useCallback((gid: string) => gateOpen(nodes.find((n) => n.id === gid), valves), [valves, nodes]);
+  // by id, not nodes.find: every valve and store gate asks this each time the board is told (phase 7 item 152)
+  const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const valveOpen = useCallback((gid: string) => gateOpen(nodeById.get(gid), valves), [valves, nodeById]);
   const setValve = useCallback(async (gid: string, open: boolean) => {
     const isStore = nodes.some((n) => n.id === gid && n.type === "gate" && n.data.gtype === "store");
     if (TEAM) { // no run to hold pieces: the switch sets how the valve starts (the owner's ANVIL uses it)
@@ -1111,7 +1119,9 @@ function Editor() {
   const stockFor = useRef("");
   // asked again whenever the watched run moves on (a box finished, a run stopped), else every 10 s
   // … and when a job gives up: its files may have gone down its ⚠ ทางของงานพัง into a store (phase 7 item 116)
-  const stockKey = `${run?.run_id}|${run?.state}|${run?.jobs.DONE ?? 0}|${run?.jobs.HELD ?? 0}|${run?.jobs.CANCELLED ?? 0}|${(run?.jobs.FAILED ?? 0) + (run?.jobs.DEAD ?? 0)}`;
+  // (the counts at most every STOCK_EVERY, phase 7 item 147; a run that starts or stops is asked about at once)
+  const stockMoves = useCalmKey(`${run?.jobs.DONE ?? 0}|${run?.jobs.HELD ?? 0}|${run?.jobs.CANCELLED ?? 0}|${(run?.jobs.FAILED ?? 0) + (run?.jobs.DEAD ?? 0)}`, STOCK_EVERY);
+  const stockKey = `${run?.run_id}|${run?.state}|${stockMoves}`;
   useEffect(() => {
     if (stockFor.current !== name) { stockFor.current = name; setStock({}); }
     if (TEAM && !teamLinked) { setStock({}); return; }
@@ -1780,8 +1790,35 @@ function Editor() {
     perfHooks({ show: (f) => { setScreen(null); setProj(null); projRef.current = null; setLegacy(false); showFlow(f, f.name); },
       change: onNodesChangeSnap, rf, say, setRun, name: () => name });
   });
+  // the side panels are drawn again only when what they show changed (phase 7 item 152): a run's poll every second
+  // drew the Inspector, the machines tab and the run window each time
+  const edgeIssues = useMemo(() => (selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined),
+    [selectedEdge, result]);
+  const gateActions = useSteadyProps({ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory,
+    stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
+    releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
+    makeStore: viewOnly ? undefined : makeStore,
+    outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") });
+  const steadyLibrary = useSteadyProps(library);  // a new object at each draw of the page: its functions made steady
+  const inspectorProps = useSteadyProps({ nodes, node: selectedNode, edge: selectedEdge, edgeIssues, gateActions,
+    onNodeData, onRemovePort, onEdgeData, onPipe: viewOnly ? undefined : setPipe,
+    onDeleteEdge: (id: string) => setEdges((es) => es.filter((e) => e.id !== id)),
+    onDeleteNode: deleteNode, onUngroup: (id: string) => doUngroup(id),
+    onExecutor, library: steadyLibrary,
+    panelLock: live.lockOf(selectedNode) ? `${live.lockOf(selectedNode)!.name} กำลังแก้กล่องนี้อยู่` : viewOnly ? "สิทธิ์ของคุณดูได้อย่างเดียว" : panelLock });
+  const machinesProps = useSteadyProps({ workers, server: server === "unknown" ? ("checking" as const) : server, live: run?.live, colors,
+    boxLabel: label, focus: machinesFocus, say, onChanged: refreshWorkers,
+    onWatchRun: (flowName: string, rid: string) => {
+      if (flowName === name) { writeRunId(rid); setRunId(rid); return; }
+      keepRunOf(flowName, rid); openProject(flowName); // its bar comes back with the flow
+    },
+    onLocal: (a: "start" | "stop") => (a === "start" ? startLocalWorker() : stopLocalWorker()) });
+  const runPanelProps = useSteadyProps({ portLabel, boxLabel: label, onClose: closeRun,
+    openPiece: (node: string, piece: string) => { setStockWaiting(false); setStockFocus(piece); setStockOpen(node); },
+    useAsExample: addAsExample, canTakeExamples: (b: string) => !!agentBox(b),
+    statsMode, setStatsMode, flowRuns: flowStats?.runs ?? null });
   return (
-    <EditorContext.Provider value={board}>
+    <EditorContext.Provider value={board}><PulseContext.Provider value={pulseBox}>
       <div className="app">
         <header className="toolbar">
           <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
@@ -2073,27 +2110,10 @@ function Editor() {
                 {lockNote(live.lockOf(selectedNode))}
                 {viewOnly && (selectedNode || selectedEdge) && <div className="live-lock">สิทธิ์ของคุณดูได้อย่างเดียว</div>}
                 <fieldset className="live-fs" disabled={!!live.lockOf(selectedNode) || viewOnly}>
-                <Inspector nodes={nodes} node={selectedNode} edge={selectedEdge}
-                  edgeIssues={selectedEdge ? (result?.issues ?? []).filter((i) => i.edge === selectedEdge.id) : undefined}
-                  gateActions={{ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory,
-                    stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
-                    releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
-                    makeStore: viewOnly ? undefined : makeStore,
-                    outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") }}
-                  onNodeData={onNodeData} onRemovePort={onRemovePort} onEdgeData={onEdgeData} onPipe={viewOnly ? undefined : setPipe}
-                  onDeleteEdge={(id) => setEdges((es) => es.filter((e) => e.id !== id))}
-                  onDeleteNode={deleteNode} onUngroup={(id) => doUngroup(id)}
-                  onExecutor={onExecutor} library={library}
-                  panelLock={live.lockOf(selectedNode) ? `${live.lockOf(selectedNode)!.name} กำลังแก้กล่องนี้อยู่` : viewOnly ? "สิทธิ์ของคุณดูได้อย่างเดียว" : panelLock} />
+                <Inspector {...inspectorProps} />
                 </fieldset>
               </> : (
-                <MachinesPane workers={workers} server={server === "unknown" ? "checking" : server} live={run?.live} colors={colors}
-                  boxLabel={label} focus={machinesFocus} say={say} onChanged={refreshWorkers}
-                  onWatchRun={(flowName, rid) => {
-                    if (flowName === name) { writeRunId(rid); setRunId(rid); return; }
-                    keepRunOf(flowName, rid); openProject(flowName); // its bar comes back with the flow
-                  }}
-                  onLocal={(a) => (a === "start" ? startLocalWorker() : stopLocalWorker())} />
+                <MachinesPane {...machinesProps} />
               )}
             </aside>
           ) : (
@@ -2104,10 +2124,7 @@ function Editor() {
           )}
         </div>
 
-        {run && <RunPanel run={run} portLabel={portLabel} boxLabel={label} onClose={closeRun}
-          openPiece={(node, piece) => { setStockWaiting(false); setStockFocus(piece); setStockOpen(node); }}
-          useAsExample={addAsExample} canTakeExamples={(b) => !!agentBox(b)}
-          statsMode={statsMode} setStatsMode={setStatsMode} flowRuns={flowStats?.runs ?? null} />}
+        {run && <RunPanel run={run} {...runPanelProps} />}
         {noteOpen && notes?.find((n) => n.id === noteOpen) && (() => {
           const n = notes.find((x) => x.id === noteOpen)!;
           return <NoteDialog flow={name} note={n} uses={noteUses(n.id)} canEdit={canEditNotes} say={say}
@@ -2218,7 +2235,7 @@ function Editor() {
           </div>
         )}
       </div>
-    </EditorContext.Provider>
+    </PulseContext.Provider></EditorContext.Provider>
   );
 }
 

@@ -53,6 +53,14 @@
       "port": 8799
     },
     {
+      "name": "anvil-editor-perf",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--config", "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\vite.perf.config.ts"],
+      "port": 5177,
+      "autoPort": false,
+      "url": "http://127.0.0.1:5177"
+    },
+    {
       "name": "anvil-editor-trial",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
       "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--host", "127.0.0.1", "--port", "5176", "--strictPort"],

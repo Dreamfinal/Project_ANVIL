@@ -794,14 +794,24 @@ STEP_LINE = re.compile(r"^(exec|codex|thinking|tokens used)\s*$")
 TOOL_MS = re.compile(r"^\s*(?:succeeded|exited \S+|failed) in (\d+(?:\.\d+)?)(ms|s)\b")
 
 
-def timing_summary(samples: list[tuple[float, int]], sent: float, ended: float, log: bytes, base: int = 0) -> dict[str, Any]:
+def _log_lines(log: Any):
+    """(line, its length with the newline) of log.txt: bytes, or an open file read a line at a time."""
+    if isinstance(log, bytes):
+        for raw in log.split(b"\n"):
+            yield raw, len(raw) + 1
+        return
+    for raw in log:
+        yield raw.rstrip(b"\n"), len(raw)
+
+
+def timing_summary(samples: list[tuple[float, int]], sent: float, ended: float, log: Any, base: int = 0) -> dict[str, Any]:
     """Where the time of one AI run went (phase 7 item 80), from what the worker saw: `samples` are (seconds since
     the start, size of log.txt) each time the log grew. A line was printed by the first sample past its offset.
     Codex's text log: a line "exec" / "codex" / "thinking" heads each step, "succeeded in 906ms" closes a command."""
     def seen(off: int) -> float | None:
         return next((t for t, n in samples if n > off), None)
     steps, tools, calls, off = [], 0.0, 0, 0
-    for raw in log.split(b"\n"):
+    for raw, size in _log_lines(log):
         line = raw.decode("utf-8", "replace").rstrip("\r")
         if m := STEP_LINE.match(line):
             t = seen(off)
@@ -810,7 +820,7 @@ def timing_summary(samples: list[tuple[float, int]], sent: float, ended: float, 
         elif m := TOOL_MS.match(line):
             tools += float(m.group(1)) / (1000 if m.group(2) == "ms" else 1)
             calls += 1
-        off += len(raw) + 1
+        off += size
     first = next((t for k, t in steps if k != "tokens used"), None)
     total = round(ended, 1)
     return {"total": total, "prompt_sent": round(sent, 1),
@@ -971,6 +981,49 @@ def sandbox_python(workdir: Path, say=None) -> Path:
     return exe
 
 
+JOB_DIR = re.compile(r"^job_[A-Za-z0-9_]+-\d+$")
+WORK_KEEP_DAYS = 3  # a failed or lost job's folder is kept this long, to look into
+SWEEP_EVERY = 3600
+
+
+def sweep_work(workdir: Path, running: set[str], keep_work: bool, cache_bytes: int, log=None) -> tuple[int, int]:
+    """Phase 7 item 151: only a finished job's folder was removed, so failed and lost ones (and every file in
+    _cache) stayed for ever. Now job folders older than WORK_KEEP_DAYS go (not the ones working now, nor any with
+    --keep-work), and _cache keeps the files used last up to cache_bytes (none used in the last hour is removed).
+    Returns (folders removed, cache files removed)."""
+    now, folders, files = time.time(), 0, 0
+    try:
+        entries = list(os.scandir(workdir))
+    except OSError:
+        return 0, 0
+    if not keep_work:
+        for e in entries:
+            if e.is_dir() and JOB_DIR.match(e.name) and e.name not in running:
+                try:
+                    if now - e.stat().st_mtime > WORK_KEEP_DAYS * 86400:
+                        remove_tree(Path(e.path))
+                        folders += 1
+                except OSError:
+                    pass
+    cache = workdir / "_cache"
+    try:
+        kept = sorted(((f.stat().st_mtime, f.stat().st_size, f.path) for f in os.scandir(cache) if f.is_file()), reverse=True)
+    except OSError:
+        kept = []
+    total = 0
+    for at, size, path in kept:
+        total += size
+        if total > cache_bytes and now - at > 3600:
+            try:
+                os.remove(path)
+                files += 1
+            except OSError:
+                pass
+    if log and (folders or files):
+        log(f"  ล้างพื้นที่: โฟลเดอร์งานเก่า {folders} · ไฟล์ในคลังของเครื่อง {files}")
+    return folders, files
+
+
 def remove_tree(path: Path) -> None:
     """Delete a job folder, including the read-only script copies in it."""
     def again(func, p, *_):
@@ -1007,34 +1060,92 @@ class ApiError(Exception):
 
 
 class Client:
+    """Calls to the Server. Each thread keeps one connection open and uses it again (phase 7 item 150): a new one
+    per call paid a TCP + TLS handshake for every heartbeat, claim and file, and through Cloudflare that is most
+    of the call. As before: no proxy, never a redirect (the key would go along to wherever it points, phase 5 C5),
+    and files go to and from disk a megabyte at a time, never whole in memory."""
+
     def __init__(self, server: str, key: str | None = None, timeout: float = 60):
         self.server = server.rstrip("/")
         self.key = key
         self.timeout = timeout
+        self._tls = threading.local()
+
+    def _conn(self):
+        import http.client
+        c = getattr(self._tls, "conn", None)
+        if c is not None and self._tls.server != self.server:  # the Server moved (a new tunnel address)
+            self._drop()
+            c = None
+        if c is None:
+            u = urllib.parse.urlsplit(self.server)
+            kind = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+            c = self._tls.conn = kind(u.hostname, u.port, timeout=self.timeout)
+            self._tls.server, self._tls.used = self.server, False
+        return c
+
+    def _drop(self) -> None:
+        c = getattr(self._tls, "conn", None)
+        self._tls.conn = None
+        if c is not None:
+            c.close()
+
+    def _send(self, method: str, path: str, data: Any = None, headers: dict[str, str] | None = None,
+              into: Any = None) -> bytes:
+        """One call. data = bytes or an open file (sent as it is read); into = a function each piece of the answer
+        goes to (then nothing is returned)."""
+        import http.client
+        from .discovery import USER_AGENT
+        h = {"Accept": "application/json", "User-Agent": USER_AGENT, **(headers or {})}
+        if self.key:
+            h["Authorization"] = f"Bearer {self.key}"
+        # flow names may be Thai: percent-encode the path but keep its structure
+        base = urllib.parse.urlsplit(self.server).path.rstrip("/")
+        url = base + urllib.parse.quote(path, safe="/?&=:%")
+        start = data.tell() if hasattr(data, "tell") else 0
+        got: list[int] = []  # pieces already handed to `into`: then it is not sent again
+        for again in (False, True):
+            c = self._conn()
+            reused = self._tls.used
+            try:
+                if hasattr(data, "seek"):
+                    data.seek(start)
+                c.request(method, url, body=data, headers=h)
+                r = c.getresponse()
+                self._tls.used = True
+                if into is None or r.status >= 300:
+                    out = r.read()
+                else:
+                    out = b""
+                    for piece in iter(lambda: r.read(1 << 20), b""):
+                        got.append(len(piece))
+                        into(piece)
+            except (http.client.HTTPException, OSError) as e:
+                self._drop()
+                # a kept connection the Server (or Cloudflare) closed while it was not in use: once more on a new one
+                if reused and not again and not got and isinstance(e, (http.client.RemoteDisconnected, ConnectionResetError,
+                                                           BrokenPipeError, ConnectionAbortedError)):
+                    continue
+                raise e if isinstance(e, OSError) else urllib.error.URLError(e) from None
+            if r.will_close:
+                self._drop()
+            if r.status >= 300:  # 3xx too: a redirect is never followed
+                try:
+                    payload = json.loads(out.decode("utf-8"))
+                except Exception:
+                    payload = None
+                raise ApiError(r.status, payload)
+            return out
+        raise AssertionError("unreachable")
 
     def _req(self, method: str, path: str, body: Any = None, raw: bytes | None = None,
              headers: dict[str, str] | None = None):
-        h = {"Accept": "application/json", **(headers or {})}
-        if self.key:
-            h["Authorization"] = f"Bearer {self.key}"
+        h = dict(headers or {})
         data = raw
         if body is not None:
             data = json.dumps(body, ensure_ascii=False).encode("utf-8")
             h["Content-Type"] = "application/json"
-        # flow names may be Thai: percent-encode the path but keep its structure
-        req = urllib.request.Request(self.server + urllib.parse.quote(path, safe="/?&=:%"),
-                                     data=data, method=method, headers=h)
-        from .discovery import NO_REDIRECT
-        try:
-            # never follow a redirect: the key would go along to wherever it points (phase 5 C5)
-            with NO_REDIRECT.open(req, timeout=self.timeout) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            try:
-                payload = json.loads(e.read().decode("utf-8"))
-            except Exception:
-                payload = None
-            raise ApiError(e.code, payload) from None
+        return self._send(method, path, data, h)
 
     def json(self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None) -> Any:
         return json.loads(self._req(method, path, body=body, headers=headers).decode("utf-8"))
@@ -1047,19 +1158,38 @@ class Client:
         with open(path, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
                 h.update(chunk)
-        digest = h.hexdigest()
-        self._req("PUT", f"/api/blobs/{digest}", raw=path.read_bytes(),
-                  headers={"Content-Type": "application/octet-stream"})
-        return {"name": path.name, "sha256": digest, "size": path.stat().st_size}
+        digest, size = h.hexdigest(), path.stat().st_size
+        try:  # the Server keeps every file once by sha256: one it has already is not sent again
+            have = digest not in self.json("POST", "/api/blobs/missing", {"shas": [digest]})["missing"]
+        except ApiError as e:
+            if e.status not in (404, 405):
+                raise
+            have = False  # a Server from before the question: send it
+        if not have:
+            with open(path, "rb") as f:
+                self._send("PUT", f"/api/blobs/{digest}", f,
+                           {"Content-Type": "application/octet-stream", "Content-Length": str(size)})
+        return {"name": path.name, "sha256": digest, "size": size}
 
     def get_file(self, digest: str, dest: Path) -> None:
-        data = self._req("GET", f"/api/blobs/{digest}")
-        if hashlib.sha256(data).hexdigest() != digest:
-            raise RuntimeError(f"ไฟล์ {digest} เพี้ยนระหว่างทาง")
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.part")  # unique: two jobs may fetch at once
-        tmp.write_bytes(data)
-        os.replace(tmp, dest)
+        h = hashlib.sha256()
+        try:
+            with open(tmp, "wb") as f:
+                def keep(piece: bytes) -> None:
+                    h.update(piece)
+                    f.write(piece)
+                self._send("GET", f"/api/blobs/{digest}", into=keep)
+            if h.hexdigest() != digest:
+                raise RuntimeError(f"ไฟล์ {digest} เพี้ยนระหว่างทาง")
+            os.replace(tmp, dest)
+        finally:
+            if tmp.exists():
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
 
 
 def port_dir(name: str, pid: str, used: set[str]) -> str:
@@ -1216,6 +1346,89 @@ class LogWatch:
             self.last = "ส่งงาน"
 
 
+class Beats:
+    """One heartbeat for every job this machine works on (phase 7 item 150): before, each job had a thread beating
+    on its own every 5 s, and each beat had the Server work out the machine's slots again. Every BEAT_EVERY s (sooner
+    when a job's lease is short) all leases are kept in one call; a job whose lease is gone is stopped. A Server
+    from before it (no /api/worker/beat) gets one heartbeat per job, as it did."""
+
+    def __init__(self, client: Client):
+        self.c = client
+        self.jobs: dict[str, Job] = {}
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.one_by_one = False
+        self.thread: threading.Thread | None = None
+
+    @classmethod
+    def of(cls, client: Client) -> "Beats":
+        with _BEATS_LOCK:
+            b = getattr(client, "beats", None)
+            if b is None:
+                b = client.beats = cls(client)
+            return b
+
+    def add(self, job: "Job") -> None:
+        with self.lock:
+            self.jobs[job.j["job_id"]] = job
+            if self.thread is None or not self.thread.is_alive():
+                self.thread = threading.Thread(target=self._loop, daemon=True, name="anvil-beats")
+                self.thread.start()
+
+    def remove(self, job: "Job") -> None:
+        with self.lock:
+            self.jobs.pop(job.j["job_id"], None)
+
+    def _every(self, jobs: list["Job"]) -> float:
+        # the lease needs a beat every lease/3 s; the progress on the canvas is sent every 5 s with it
+        return min([BEAT_EVERY] + [max(1.0, j.j["lease_seconds"] / 3) for j in jobs])
+
+    def _loop(self) -> None:
+        while True:
+            with self.lock:
+                jobs = list(self.jobs.values())
+            if not jobs:
+                with self.lock:
+                    if not self.jobs:
+                        self.thread = None
+                        return
+                continue
+            time.sleep(self._every(jobs))
+            with self.lock:
+                jobs = [j for j in self.jobs.values() if not j.done.is_set()]
+            if jobs:
+                self._beat(jobs)
+
+    def _beat(self, jobs: list["Job"]) -> None:
+        if self.one_by_one:
+            for j in jobs:
+                j.beat_alone()
+            return
+        body = {"jobs": [{"job_id": j.j["job_id"], "token": j.j["token"],
+                          **({"progress": j.watch.look()} if j.watch is not None else {})} for j in jobs]}
+        try:
+            r = self.c.json("POST", "/api/worker/beat", body)
+        except ApiError as e:
+            if e.status in (404, 405):  # a Server from before the machine's beat
+                self.one_by_one = True
+                self._beat(jobs)
+            elif e.code == "WORKER_REVOKED":  # taken back: kill all the work now
+                for j in jobs:
+                    j.lost.set()
+            return
+        except Exception:
+            return  # network blip: try again next beat, the leases still have time
+        if isinstance(r.get("slots"), int):
+            WANT["slots"] = r["slots"]  # a busy machine hears about more work waiting for it here
+        for j in jobs:
+            if ((r.get("jobs") or {}).get(j.j["job_id"]) or {}).get("code") in ("LEASE_LOST", "WORKER_REVOKED"):
+                j.lost.set()  # stopped / taken back: kill the work now
+
+
+BEAT_EVERY = 5.0
+_BEATS_LOCK = threading.Lock()
+
+
 class Job:
     def __init__(self, client: Client, job: dict[str, Any], workdir: Path, log):
         self.c, self.j, self.log = client, job, log
@@ -1224,24 +1437,21 @@ class Job:
         self.done = threading.Event()
         self.watch: LogWatch | None = None  # set when an AI tool starts writing its log
 
-    # -- lease keeping
-    def _beat(self) -> None:
-        # the lease needs a beat every lease/3 s; the progress on the canvas is sent every 5 s with it
-        every = min(5.0, max(1.0, self.j["lease_seconds"] / 3))
-        while not self.done.wait(every):
-            body: dict[str, Any] = {"token": self.j["token"]}
-            if self.watch is not None:
-                body["progress"] = self.watch.look()
-            try:
-                hb = self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", body)
-                if isinstance(hb, dict) and isinstance(hb.get("slots"), int):
-                    WANT["slots"] = hb["slots"]  # a busy machine hears about more work waiting for it here
-            except ApiError as e:
-                if e.code in ("LEASE_LOST", "WORKER_REVOKED"):  # stopped / taken back: kill the work now
-                    self.lost.set()
-                    return
-            except Exception:
-                pass  # network blip: try again next beat, the lease still has time
+    # -- lease keeping (Beats beats for every job of the machine at once)
+    def beat_alone(self) -> None:
+        """This job's own heartbeat, for a Server from before the machine's beat (phase 7 item 150)."""
+        body: dict[str, Any] = {"token": self.j["token"]}
+        if self.watch is not None:
+            body["progress"] = self.watch.look()
+        try:
+            hb = self.c.json("POST", f"/api/worker/jobs/{self.j['job_id']}/heartbeat", body)
+            if isinstance(hb, dict) and isinstance(hb.get("slots"), int):
+                WANT["slots"] = hb["slots"]
+        except ApiError as e:
+            if e.code in ("LEASE_LOST", "WORKER_REVOKED"):  # stopped / taken back: kill the work now
+                self.lost.set()
+        except Exception:
+            pass  # network blip: try again next beat, the lease still has time
 
     def _send(self, op: str, body: dict[str, Any]) -> dict[str, Any] | None:
         body = {**body, "token": self.j["token"], "request_id": f"{self.j['job_id']}:{self.j['attempt']}:{op}:{uuid.uuid4().hex}"}
@@ -1323,8 +1533,8 @@ class Job:
         box = self.j["box"]
         ok = False
         started = time.time()
-        beat = threading.Thread(target=self._beat, daemon=True)
-        beat.start()
+        beats = Beats.of(self.c)
+        beats.add(self)
         try:
             outputs = self.execute(box)
             if self.lost.is_set():
@@ -1359,6 +1569,7 @@ class Job:
                 self.log(f"  ✗ {box['label']}: {str(e)[:300]}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         finally:
             self.done.set()
+            beats.remove(self)
             bex = box.get("executor") or {}
             if bex.get("type") in ("agent", "agent-python", "llm-cli") and (bex.get("provider") or "codex") == "codex":
                 try:
@@ -1414,7 +1625,8 @@ class Job:
         return outputs
 
     def _cached(self, ref: dict[str, Any]) -> Path:
-        """A box file by sha256: downloaded once, then reused by every job on this machine."""
+        """A file by sha256: downloaded once, then reused by every job on this machine (box files, and since phase 7
+        item 151 the pieces a job takes in: a retry or a second box on the same piece does not fetch it again)."""
         digest = ref["sha256"]
         path = (self.cache or self.dir.parent / "_cache") / digest
         if not path.exists():
@@ -1423,6 +1635,11 @@ class Job:
             except OSError:
                 if not path.exists():  # another job finished the same download first: fine
                     raise
+        else:
+            try:
+                os.utime(path)  # used now: sweep_work keeps the files used last
+            except OSError:
+                pass
         return path
 
     def _place_tools(self, ex: dict[str, Any]) -> dict[str, Path]:
@@ -1527,7 +1744,8 @@ class Job:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     if dest.exists():
                         dest = dest.with_name(f"{i}-{dest.name}")
-                    self.c.get_file(it["sha256"], dest)
+                    # a copy, not a link: what the box does to its input must not change the machine's cached file
+                    shutil.copyfile(self._cached(it), dest)
                 data = pk.get("data")
                 if isinstance(data, dict) and isinstance(data.get("text"), str):
                     # typed text from the run dialog becomes a plain file the box can read
@@ -1682,12 +1900,15 @@ class Job:
             if timed:
                 try:
                     log.flush()
-                    self.timing = timing_summary(samples, sent, ended, log_path.read_bytes(), base)
+                    with open(log_path, "rb") as whole:  # a line at a time (an agent's log can be tens of MB)
+                        self.timing = timing_summary(samples, sent, ended, whole, base)
                     log.write(("\n" + timing_line(self.timing)).encode("utf-8"))
                 except Exception:
                     self.timing = None  # the timing must never cost the job its result
         if p.returncode != 0:
-            tail = log_path.read_bytes()[-1500:].decode("utf-8", "replace")
+            with open(log_path, "rb") as f:
+                f.seek(max(0, log_path.stat().st_size - 1500))
+                tail = f.read().decode("utf-8", "replace")
             raise RuntimeError(f"คำสั่งจบด้วยรหัส {p.returncode}: {tail}")
 
     def _run_llm(self, box, ex, in_dirs, out_dirs, tools: dict[str, Path], examples: list[dict[str, Any]] | None = None) -> None:
@@ -2864,6 +3085,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--idle-exit", type=float, default=0, help="exit after N seconds without work (tests)")
     ap.add_argument("--parent-pid", type=int, default=0, help="exit when this process ends (used by the server)")
     ap.add_argument("--keep-work", action="store_true", help="keep work folders of finished jobs for inspection")
+    ap.add_argument("--cache-gb", type=float, default=5.0,
+                    help="files this machine keeps by sha256 (box files, pieces), the ones used last, up to this many GB")
     ap.add_argument("--no-auto-tags", action="store_true", help="do not add codex/claude tags automatically")
     a = ap.parse_args(argv)
 
@@ -2949,6 +3172,8 @@ def main(argv: list[str] | None = None) -> None:
     stop = threading.Event()
     signal.signal(signal.SIGINT, lambda *_: stop.set())
     running: list[threading.Thread] = []
+    doing: dict[threading.Thread, str] = {}  # the folder of each job working now (sweep_work leaves them)
+    swept_at = 0.0
     idle_since = time.time()
     backoff = 0.2
     last_parent_check = 0.0
@@ -2963,6 +3188,10 @@ def main(argv: list[str] | None = None) -> None:
                 log("Server ที่เปิด Worker นี้ปิดไปแล้ว หยุดทำงาน")
                 break
         running = [t for t in running if t.is_alive()]
+        doing = {t: d for t, d in doing.items() if t in running}
+        if time.time() - swept_at > SWEEP_EVERY:
+            swept_at = time.time()
+            sweep_work(workdir, set(doing.values()), a.keep_work, int(a.cache_gb * 1024 ** 3), log)
         if update["asked"]:
             # no new job (the Server gives none either): the jobs held finish first, then the new files, then open again
             if running:
@@ -2997,7 +3226,7 @@ def main(argv: list[str] | None = None) -> None:
             except Exception:
                 pass
         try:
-            body: dict[str, Any] = {"tags": tags}
+            body: dict[str, Any] = {"tags": tags, "n": max(1, min(64, slots - len(running)))}
             if packages != packages_sent:
                 body["py"] = packages
             got = c.json("POST", "/api/worker/claim", body, headers={"X-Anvil-Kit": kit} if kit else None)
@@ -3009,7 +3238,8 @@ def main(argv: list[str] | None = None) -> None:
                 continue
             if isinstance(got.get("slots"), int):
                 WANT["slots"] = got["slots"]
-            job = got["job"]
+            # jobs: all that were taken (phase 7 item 149); a Server from before it sends job alone
+            todo = got["jobs"] if isinstance(got.get("jobs"), list) else [got["job"]] if got.get("job") else []
             packages_sent = packages
             down_since = None
         except ApiError as e:
@@ -3039,7 +3269,7 @@ def main(argv: list[str] | None = None) -> None:
             time.sleep(min(backoff, 10))
             backoff = min(backoff * 2, 10)
             continue
-        if not job:
+        if not todo:
             if a.idle_exit and not running and time.time() - idle_since > a.idle_exit:
                 break
             time.sleep(min(backoff, 2))
@@ -3047,9 +3277,12 @@ def main(argv: list[str] | None = None) -> None:
             continue
         backoff = 0.2
         idle_since = time.time()
-        t = threading.Thread(target=Job(c, job, workdir, log).run, daemon=True)
-        t.start()
-        running.append(t)
+        for job in todo:
+            work = Job(c, job, workdir, log)
+            t = threading.Thread(target=work.run, daemon=True)
+            t.start()
+            running.append(t)
+            doing[t] = work.dir.name
     for t in running:
         t.join(timeout=30)
     if exit_code:

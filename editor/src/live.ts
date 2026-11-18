@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, LiveGone, type LiveLock, type LiveOp, type LivePerson, type LiveReply } from "./api";
 import { fromFlow, toFlow } from "./model";
-import { canon } from "./share/bundle";
+import { ifNew } from "./poll";
+import { same as alikeValue } from "./undo";
 import type { AnvilEdge, AnvilNode, Executor, Flow, FlowEdge, FlowNode } from "./types";
 
 /** Editing a flow together (phase 7 item 6; server side: anvil/live.py). The board stays the editor's own
@@ -16,7 +17,9 @@ export type LiveMark = { people: { name: string; color: string }[]; lock?: { nam
 type Change<T> = { b: T | null; a: T | null };
 type Group = { n: Map<string, Change<FlowNode>>; e: Map<string, Change<FlowEdge>>; at: number };
 
-const same = (a: unknown, b: unknown) => a === b || canon(a) === canon(b);
+// compared value by value, stopping at what is the very same object (an executor with its AGENTS.md is passed on
+// as it is): turning both sides into text (canon) every second cost every box's AGENTS.md twice (phase 7 item 153)
+const same = alikeValue;
 const mapsOf = (f: Flow): Maps => ({ nodes: new Map(f.nodes.map((n) => [n.id, n])), edges: new Map(f.edges.map((e) => [e.id, e])) });
 const normal = (f: Flow): Flow => { const r = fromFlow(f); return toFlow(f.name, r.nodes, r.edges); };
 const copyMaps = (m: Maps): Maps => ({ nodes: new Map(m.nodes), edges: new Map(m.edges) });
@@ -319,8 +322,8 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
         if (n.key) { boxWant.current.delete(n.key); if (agentWant.current === n.key) agentWant.current = null; }
         fns.current.say(n.text);
       }
-      setPeople(r.people);
-      setLocks(r.locks);
+      setPeople(ifNew(r.people));  // the same people and locks as a moment ago: nothing on the page is drawn again
+      setLocks(ifNew(r.locks));
       setStatus("on");
       if (r.error && r.error !== st.lastError) fns.current.say(`⚠ ${r.error}`);
       st.lastError = r.error ?? "";

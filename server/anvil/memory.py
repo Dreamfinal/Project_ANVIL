@@ -196,12 +196,24 @@ def _grams(s: str) -> set[str]:
     return {s[i:i + 2] for i in range(len(s) - 1)} if len(s) > 1 else {s}
 
 
-def likeness(a: str, b: str) -> float:
-    """0–1: how much two texts share (letter pairs; Thai has no spaces between words)."""
+def likeness(a: str, b: str, ga: set[str] | None = None) -> float:
+    """0–1: how much two texts share (letter pairs; Thai has no spaces between words). ga = a's pairs, when the
+    caller compares one text with many (look: the piece's value against up to SIMILAR_SCAN entries)."""
     if a == b:
         return 1.0
-    ga, gb = _grams(a), _grams(b)
+    ga = _grams(a) if ga is None else ga
+    gb = _grams(b)
     return 2 * len(ga & gb) / (len(ga) + len(gb)) if ga and gb else 0.0
+
+
+NEAR = 0.3  # what look lists as "ใกล้เคียง"; the lowest likeness look has any use for
+
+
+def _cannot_reach(ga: set[str], b: str) -> bool:
+    """b shares too few letter pairs with ga to reach NEAR, whatever they are: b has at most len(b) - 1 pairs, and
+    2·shared / (|a| + |b|) is at most 2·|b| / (|a| + |b|). Skipping these changes no result (phase 7 item 145)."""
+    nb = max(1, len(b) - b.count(" ") - 1)
+    return nb < len(ga) and 2 * nb / (len(ga) + nb) < NEAR
 
 
 def _kdoc_id(bucket: str, kid: str, normed: str) -> str:
@@ -252,16 +264,18 @@ def look(c: Database, s, cfg: dict[str, Any], piece: Piece) -> dict[str, Any]:
             flt["at"] = {"$gte": since}
         proj = {"label": 1, "at": 1, "flow": 1, "fields": 1, **{f"sims.{key_id(k)}": 1 for k in cmp_keys}}
         best: tuple[float, dict[str, Any], dict[str, Any]] | None = None
+        mine = {key_id(k): _grams(have[key_id(k)][1]) for k in cmp_keys}  # once, not once per entry
         for e in c[ENTRIES].find(flt, proj, session=s).sort("at", DESCENDING).limit(SIMILAR_SCAN):
             sims = e.get("sims") or {}
             score, hit = 0.0, None
             for k in cmp_keys:
-                old = sims.get(key_id(k))
-                if old:
-                    v = likeness(have[key_id(k)][1], old)
+                kid = key_id(k)
+                old = sims.get(kid)
+                if old and (old == have[kid][1] or not _cannot_reach(mine[kid], old)):
+                    v = likeness(have[kid][1], old, mine[kid])
                     if v > score:
                         score, hit = v, k
-            if score >= 0.3:
+            if score >= NEAR:
                 near.append((score, e))
             if hit is not None and hit.get("match") == "similar" and score * 100 >= int(hit.get("percent", 85)):
                 if best is None or score > best[0]:

@@ -80,7 +80,7 @@ def start_group(db: Database, version_id: str, names: list[str], opts: dict[str,
     factory (version_id, as it is in the editor) gets what was put in; the others run their saved flow. What one
     sends through a pipe to another of the group goes straight into that one's run. take ("all") = each also works
     on what waits in it. Runs are made from the end of the pipes back, so a run exists before a piece reaches it."""
-    v = q._version(db, version_id)
+    v = q._version(db, version_id, with_flow=True)  # the one caller that reads the saved flow (its pipes to other factories)
     cur = v["name"]
     names = list(dict.fromkeys([cur] + [n for n in names if n and n != cur]))
     flows = {cur: v.get("flow") or {}}

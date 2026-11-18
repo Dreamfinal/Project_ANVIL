@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Iterator
@@ -35,6 +36,9 @@ FACTORY_COLLECTIONS = frozenset({
     "edit_log", "edit_points",  # ประวัติการแก้ (phase 7 item 7)
     "notes", "note_hist",  # 📝 Note of the factory (phase 7 item 17)
     "disclosure_scans", "disclosure_rows",
+    # what each 🛢 ถังจำ did with each piece, read by every screen poll of the run: was in the central database (the
+    # index on it was made here, so it had none there) until phase 7 item 145 (move_memory_hits)
+    "memory_hits",
 })
 REGISTRY = "factory_dbs"
 ABOUT = "about"
@@ -174,11 +178,25 @@ def ensure_factory_indexes(db: Database) -> None:
                 pass
 
 
+_indexed: set[tuple[str, str]] = set()
+
+
 def _open(c: Database, key: str, name: str) -> FactoryDB:
     f = _dbs.get((c.name, key))
     if f is None or f.flow != name:
         f = FactoryDB(c, key, name)
         _dbs[(c.name, key)] = f
+    if (c.name, key) not in _indexed:
+        # once per factory each time the Server starts: an index added to ensure_factory_indexes reaches the
+        # factories made before it (phase 7 item 145; it ran only when a factory was made or restored)
+        with _lock:
+            first = (c.name, key) not in _indexed
+            _indexed.add((c.name, key))
+        if first:
+            try:
+                ensure_factory_indexes(f.real)
+            except Exception as e:  # noqa: BLE001 - the factory still works without a new index; tried again next start
+                print(f"[anvil] indexes of factory {name}: {e}", flush=True)
     return f
 
 
@@ -224,6 +242,48 @@ def all_factories(db: Database) -> list[FactoryDB]:
     """Every factory that has a database, in the order they were made."""
     c = central(db)
     return [_open(c, d["_id"], d["name"]) for d in c[REGISTRY].find({}, {"name": 1}).sort("created_at", 1)]
+
+
+# Factories with work waiting or in hand (phase 7 item 144). Every heartbeat and every claim went through all 58
+# factories with 4+ queries each (234 queries, 467 ms per heartbeat on 19 Nov 2026) though only a few had any work.
+# One indexed find_one per factory says which, kept BUSY_SECONDS; a factory that gets new work (mark_busy, called
+# where jobs are made or put back) counts at once, so no claim waits for the next look.
+BUSY_SECONDS = 2.0
+_busy: dict[str, tuple[float, set[str]]] = {}
+_marked: dict[tuple[str, str], float] = {}
+
+
+def mark_busy(db: Database) -> None:
+    """This factory has work now (a job was made or put back to READY)."""
+    if isinstance(db, FactoryDB):
+        with _lock:
+            _marked[(db.central.name, db.key)] = time.monotonic()
+
+
+def work_marked_at(db: Database) -> float:
+    """When work was last made or put back in any factory of this central database (time.monotonic; 0 = not yet)."""
+    c = central(db).name
+    with _lock:
+        return max((at for (cn, _k), at in _marked.items() if cn == c), default=0.0)
+
+
+def busy_factories(db: Database) -> list[FactoryDB]:
+    """The factories that have a READY or CLAIMED job (as of at most BUSY_SECONDS ago, plus those marked since)."""
+    c = central(db)
+    t = time.monotonic()
+    with _lock:
+        hit = _busy.get(c.name)
+    factories = all_factories(c)
+    if hit is None or t - hit[0] >= BUSY_SECONDS:
+        keys = {f.key for f in factories if f.real.jobs.find_one({"status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1})}
+        with _lock:
+            _busy[c.name] = hit = (t, keys)
+    with _lock:
+        # marked since a little before the last look (a job made while it was looking may not have been seen)
+        marked = {k for (cn, k), at in _marked.items() if cn == c.name and at >= hit[0] - BUSY_SECONDS}
+        for k in [k for k, at in _marked.items() if at < t - 4 * BUSY_SECONDS]:
+            _marked.pop(k, None)
+    return [f for f in factories if f.key in hit[1] or f.key in marked]
 
 
 def on(db: Database, coll: str, doc_id: str) -> FactoryDB | None:
@@ -343,6 +403,34 @@ def _put(coll, docs: list[dict[str, Any]]) -> None:
     except BulkWriteError as e:  # already there from a move that stopped half way: fine
         if any(err.get("code") != 11000 for err in e.details.get("writeErrors", [])):
             raise
+
+
+def move_memory_hits(c: Database, log=print) -> int:
+    """Phase 7 item 145, each time the Server starts while any are left: memory_hits made in the central database go
+    to the database of their run's factory; the central collection is renamed before145_memory_hits (kept, as 10D
+    kept its copies). A hit whose run no factory has stays behind in that copy. Safe to stop half way."""
+    old = plain(c)
+    if HITS_OLD not in old.list_collection_names() or not old[HITS_OLD].estimated_document_count():
+        return 0
+    moved = 0
+    by_run: dict[str, FactoryDB | None] = {}
+    for batch in _batches(old[HITS_OLD].find({})):
+        put: dict[str, list[dict[str, Any]]] = {}
+        for d in batch:
+            rid = str(d.get("run_id") or "")
+            if rid not in by_run:
+                by_run[rid] = on(c, "runs", rid) if rid else None
+            if by_run[rid] is not None:
+                put.setdefault(by_run[rid].key, []).append(d)
+        for key, docs in put.items():
+            _put(by_key(c, key).real["memory_hits"], docs)
+            moved += len(docs)
+    old[HITS_OLD].rename(f"before145_{HITS_OLD}", dropTarget=True)
+    log(f"[anvil] 145: moved {moved} 🛢 memory hits into their factories' databases")
+    return moved
+
+
+HITS_OLD = "memory_hits"
 
 
 def migrate(c: Database, log=print) -> dict[str, Any] | None:

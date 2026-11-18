@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+import anyio
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -29,7 +30,7 @@ from . import disclosures, queue as q
 from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStatsClear, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
-                     FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail,
+                     FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave,
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet,
@@ -45,6 +46,8 @@ from .projects import ProjectError
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = Path(os.environ.get("ANVIL_DATA_DIR", ROOT / "data"))
+THREADS = int(os.environ.get("ANVIL_THREADS", "100"))  # threads for the plain-def routes (phase 7 item 146)
+BLOB_WRITE_BYTES = 1024 * 1024
 FLOW_DIR = Path(os.environ.get("ANVIL_FLOW_DIR", DATA_DIR / "flows"))
 NAME_RE = re.compile(r"^[0-9A-Za-z฀-๿ _.-]{1,64}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -193,6 +196,9 @@ async def lifespan(_app: FastAPI):
         get_db()
     except Exception as e:  # MongoDB not up yet: the first request connects (and moves) instead
         print(f"[anvil] database: {e!r}", flush=True)
+    # the routes written as plain def run on these threads: 40 (AnyIO's own number) were taken by a few slow claims
+    # while the heartbeats behind them waited past their lease (phase 7 item 146)
+    anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
     stop = threading.Event()
     t = threading.Thread(target=_reaper, args=(stop,), daemon=True, name="anvil-reaper")
     t.start()
@@ -1475,12 +1481,22 @@ def _team_package(name: str, have: dict[str, Any] | None) -> dict[str, Any]:
 # ---- a member's run from the team web (phase 7 item 5): on their own machine only, with their Codex quota
 
 
-@app.post("/api/team/blobs/missing")
-def team_blobs_missing(body: BlobsMissing, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    """Which of these files this machine does not have yet (the team web uploads only those)."""
+def _blobs_missing(body: BlobsMissing) -> dict[str, Any]:
     shas = list(body.shas)
     have = {d["filename"] for d in get_db()["blobs.files"].find({"filename": {"$in": shas}}, {"filename": 1})}
     return {"missing": [s for s in dict.fromkeys(shas) if s not in have]}
+
+
+@app.post("/api/team/blobs/missing")
+def team_blobs_missing(body: BlobsMissing, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """Which of these files this machine does not have yet (the team web uploads only those)."""
+    return _blobs_missing(body)
+
+
+@app.post("/api/blobs/missing", dependencies=[Depends(worker_or_admin)])
+def blobs_missing(body: BlobsMissing) -> dict[str, Any]:
+    """The same for a worker (phase 7 item 150): a result or log the Server has already is not sent again."""
+    return _blobs_missing(body)
 
 
 @app.put("/api/team/blobs/{digest}")
@@ -3348,11 +3364,29 @@ def docs_lookup(url: str) -> dict[str, Any]:
     return {"doc": lookup(get_db(), url)}
 
 
+# The upload routes read the body as it comes (async), then hand the database work, and pypdf reading a 268-page PDF,
+# to a thread: done on the event loop it stopped every other request, the workers' heartbeats too (phase 7 item 146)
+async def _body_upto(request: Request, limit: int, what: str) -> bytes:
+    """The request's body, refused before it is read when it says it is bigger than limit."""
+    try:
+        said = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        raise HTTPException(400, "Content-Length ต้องเป็นตัวเลข") from None
+    if said > limit:
+        raise HTTPException(413, f"{what}ใหญ่เกิน {limit // 1024 // 1024} MB")
+    return await request.body()
+
+
+async def _off_loop(fn: Callable[[], Any]) -> Any:
+    return await anyio.to_thread.run_sync(fn)
+
+
 @app.post("/api/docs/upload", dependencies=[Depends(require_admin)])
 async def docs_upload(url: str, request: Request) -> dict[str, Any]:
-    from .docstore import upload
-    data = await request.body()
-    return {"doc": _doc_call(lambda: upload(get_db(), url, data, request.headers.get("content-type") or "", "หัวหน้า"))}
+    from .docstore import FETCH_MAX, upload
+    data = await _body_upto(request, FETCH_MAX, "ไฟล์")
+    ctype = request.headers.get("content-type") or ""
+    return {"doc": await _off_loop(lambda: _doc_call(lambda: upload(get_db(), url, data, ctype, "หัวหน้า")))}
 
 
 @app.get("/api/team/docs")
@@ -3364,9 +3398,10 @@ def team_docs_wanted(member: dict[str, Any] = Depends(require_member)) -> dict[s
 @app.post("/api/team/docs/upload")
 async def team_docs_upload(url: str, request: Request, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     """a member opened the document in their own browser and drops the file in for everyone"""
-    from .docstore import upload
-    data = await request.body()
-    return {"doc": _doc_call(lambda: upload(get_db(), url, data, request.headers.get("content-type") or "", member["name"]))}
+    from .docstore import FETCH_MAX, upload
+    data = await _body_upto(request, FETCH_MAX, "ไฟล์")
+    ctype = request.headers.get("content-type") or ""
+    return {"doc": await _off_loop(lambda: _doc_call(lambda: upload(get_db(), url, data, ctype, member["name"])))}
 
 
 # ---- 💬 คำขอคำชี้แจง (phase 7 item 82): the queue the two 💬 boxes work with; people send, ANVIL keeps the record
@@ -3429,9 +3464,10 @@ def comments_list(all: bool = False) -> dict[str, Any]:
 
 @app.post("/api/comments/file", dependencies=[Depends(require_admin)])
 async def comments_file(request: Request, name: str = "") -> dict[str, Any]:
-    from .comments import save_file
-    data = await request.body()
-    return {"file": _comment_call(lambda: save_file(get_db(), data, name, request.headers.get("content-type") or ""))}
+    from .comments import FILE_MAX, save_file
+    data = await _body_upto(request, FILE_MAX, "ไฟล์")
+    ctype = request.headers.get("content-type") or ""
+    return {"file": await _off_loop(lambda: _comment_call(lambda: save_file(get_db(), data, name, ctype)))}
 
 
 @app.post("/api/comments/{cid}/sent", dependencies=[Depends(require_admin)])
@@ -3460,9 +3496,10 @@ def team_comments_list(all: bool = False, member: dict[str, Any] = Depends(requi
 
 @app.post("/api/team/comments/file")
 async def team_comments_file(request: Request, name: str = "", member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    from .comments import save_file
-    data = await request.body()
-    return {"file": _comment_call(lambda: save_file(get_db(), data, name, request.headers.get("content-type") or ""))}
+    from .comments import FILE_MAX, save_file
+    data = await _body_upto(request, FILE_MAX, "ไฟล์")
+    ctype = request.headers.get("content-type") or ""
+    return {"file": await _off_loop(lambda: _comment_call(lambda: save_file(get_db(), data, name, ctype)))}
 
 
 @app.post("/api/team/comments/{cid}/sent")
@@ -3490,7 +3527,7 @@ async def put_blob(digest: str, request: Request) -> dict[str, Any]:
         raise HTTPException(400, "ชื่อไฟล์ต้องเป็น sha256 ตัวพิมพ์เล็ก")
     import gridfs
     db = get_db()
-    if db["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
+    if await _off_loop(lambda: db["blobs.files"].find_one({"filename": digest}, {"_id": 1})):
         # read the body anyway: answering before it is all in cuts the sender off ("Failed to fetch" through
         # a proxy, 9 Nov 2026: a .anvil file stored twice)
         async for _chunk in request.stream():
@@ -3498,19 +3535,24 @@ async def put_blob(digest: str, request: Request) -> dict[str, Any]:
         return {"sha256": digest, "stored": False}
     bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     h, size = hashlib.sha256(), 0
-    up = bucket.open_upload_stream(digest)
+    up = await _off_loop(lambda: bucket.open_upload_stream(digest))
+    buf = bytearray()
     try:
         async for chunk in request.stream():
             size += len(chunk)
             if size > MAX_BLOB_BYTES:
                 raise HTTPException(413, "ไฟล์ใหญ่เกินกำหนด")
             h.update(chunk)
-            up.write(chunk)
+            buf += chunk
+            if len(buf) >= BLOB_WRITE_BYTES:  # written by a thread, 1 MB at a time (phase 7 item 146)
+                part, buf = bytes(buf), bytearray()
+                await _off_loop(lambda part=part: up.write(part))
         if h.hexdigest() != digest:
             raise HTTPException(422, "เนื้อไฟล์ไม่ตรงกับ sha256 ที่ระบุ")
-        up.close()
+        rest = bytes(buf)
+        await _off_loop(lambda: (up.write(rest), up.close()))
     except BaseException:
-        up.abort()
+        up.abort()  # here, not in a thread: when the sender is gone this task is cancelled and could not wait for one
         raise
     return {"sha256": digest, "stored": True, "bytes": size}
 
@@ -3555,9 +3597,13 @@ def worker_claim(body: WorkerClaim, worker=Depends(require_worker),
     if x_anvil_kit is not None and q.note_kit(get_db(), worker, x_anvil_kit, kit_version()):
         return {"job": None, "update": True}
     tags = list(body.tags) if body.tags is not None else None
-    job = q.claim(get_db(), worker, tags, q.clean_packages(body.py))
+    jobs = q.claim_many(get_db(), worker, tags, q.clean_packages(body.py), body.n)
     # how many at once: follows the work waiting for this machine ("รันพร้อมกัน n ชุด")
-    return {"job": job, "slots": q.want_slots(get_db(), {**worker, **({"tags": tags} if tags is not None else {})})}
+    # job = the first, what a worker from before phase 7 item 149 reads; jobs = all of them (n asked for)
+    # worked out fresh here (not slots_for): what this machine just took counts at once, so the next claim asks for the
+    # rest; a claim is rare next to the beats, which use the answer of a moment ago
+    return {"job": jobs[0] if jobs else None, "jobs": jobs,
+            "slots": q.want_slots(get_db(), {**worker, **({"tags": tags} if tags is not None else {})})}
 
 
 @app.get("/api/worker/kit")
@@ -3599,10 +3645,18 @@ def save_disclosures(job_id: str, body: DisclosureSave, access=Depends(require_d
     return disclosures.save(access[0], body, job_id, access[1])
 
 
+@app.post("/api/worker/beat")
+def worker_beat(body: MachineBeat, worker=Depends(require_worker)) -> dict[str, Any]:
+    """Every job of a machine in one beat (phase 7 item 150); the heartbeat of one job below stays for the
+    workers from before it."""
+    beats = [(j.job_id, j.token, j.progress.model_dump() if j.progress else None) for j in body.jobs]
+    return {"jobs": q.machine_beat(get_db(), worker, beats), "slots": q.slots_for(get_db(), worker)}
+
+
 @app.post("/api/worker/jobs/{job_id}/heartbeat")
 def worker_heartbeat(job_id: str, body: JobBeat, worker=Depends(require_worker)) -> dict[str, Any]:
     r = q.heartbeat(get_db(), worker, job_id, body.token, body.progress.model_dump() if body.progress else None)
-    return {**r, "slots": q.want_slots(get_db(), worker)}  # a busy machine hears about more work waiting here
+    return {**r, "slots": q.slots_for(get_db(), worker)}  # a busy machine hears about more work waiting here
 
 
 @app.post("/api/worker/jobs/{job_id}/complete")

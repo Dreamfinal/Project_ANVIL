@@ -89,6 +89,7 @@ class RuntimeTests(unittest.TestCase):
         cls.url = f"http://127.0.0.1:{cls.port}"
         env = {**os.environ, "ANVIL_DB": cls.dbname, "ANVIL_PORT": str(cls.port), "ANVIL_DATA_DIR": str(cls.tmp),
                "ANVIL_REAP_SECONDS": "0.5", "ANVIL_JOIN_TOKEN": JOIN, "ANVIL_MONGO_URI": MONGO_URI, "ANVIL_BACKUP_HOURS": "0",
+               "ANVIL_CHECK_CACHE": "1",  # a saved version kept in memory must not be changed by its readers (item 143)
                "PYTHONIOENCODING": "utf-8"}
         cls.server_log = open(cls.tmp / "server.log", "wb")
         cls.server = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_api.py")], env=env,
@@ -2187,7 +2188,9 @@ else:
         spec = version["compiled"]["boxes"]["ag"]
         self.assertIn("AGENTS.md (ใช้จริง)", spec["files"])
         self.assertEqual(spec["panel"]["count"], 3)
-        self.assertEqual(version["flow"]["nodes"][0]["executor"]["agents_md"], self.PANEL_MD, "the original is kept as it was")
+        # the original is kept as it was: once, in the files, by sha256 (phase 7 item 143)
+        ref = version["flow"]["nodes"][0]["executor"]["agents_md_ref"]
+        self.assertEqual(self.body(ref), self.PANEL_MD)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k3_rolls_are_kept_summed_up_and_checked_by_the_receipt(self):
@@ -3916,7 +3919,8 @@ else:
                 break
             time.sleep(0.2)
         self.assertEqual(top, 10, "10 at once on one machine set to 2 slots")
-        machines = [w for w in self.admin.json("GET", "/api/workers")["workers"] if w["name"].startswith("test_p12")]
+        # this test's own machine: "test_p12" alone also matched those of test_p122 / p124 / p126, which run first
+        machines = [w for w in self.admin.json("GET", "/api/workers")["workers"] if w["name"].startswith("test_p12_run")]
         self.assertEqual((machines[0]["busy"], machines[0]["slots"]), (10, 10), "the machines tab says 10/10")
         st = self.wait(run, timeout=60)
         self.assertEqual(st["jobs"], {"DONE": 10})

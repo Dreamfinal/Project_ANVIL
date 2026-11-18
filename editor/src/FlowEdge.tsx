@@ -1,10 +1,9 @@
 import { BaseEdge, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useEditor, type Pulse } from "./context";
+import { useEditor, usePulses } from "./context";
 import { laneOf, lanePoints, railPath, routeOf, routesReady, sameRoute } from "./route";
 
 const MAX_DOTS = 10;
-const NO_DOTS: Pulse[] = [];
 const TRAVEL = "0.9s";
 const STUB = 14;  // as route.ts: straight out of / into a port
 const SNAP = 5;   // a dragged piece lands on a multiple of this
@@ -46,7 +45,7 @@ function pieces(sx: number, sy: number, tx: number, ty: number, lane: number[]):
  *  and the pipe is laid by hand from then on (owner 10 Nov 2026: "แบบลากขึ้นลากลงได้"). */
 function FlowEdgeView(p: EdgeProps) {
   // only this pipe's dots: a dot moving on another pipe does not draw this one again (phase 7 item 97)
-  const pulses = useEditor((s) => s.live?.pulses[p.id] ?? NO_DOTS);
+  const pulses = usePulses(p.id);
   const setPipe = useEditor((s) => s.setPipe);
   const rf = useReactFlow();
   // laid beside the page (phase 7 item 88): drawn again when they are ready

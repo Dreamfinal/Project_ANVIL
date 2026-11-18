@@ -20,6 +20,7 @@ import re
 import secrets
 import threading
 import uuid
+from collections import OrderedDict
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
@@ -150,19 +151,121 @@ def publish(db: Database, name: str, flow: dict[str, Any], library: bool = True)
         attach_built(db, flow, compiled)
     except PanelError as e:
         raise QueueError(422, "PANEL_BROKEN", str(e)) from None
+    flow, compiled = agents_out(db, flow, compiled)
     vid = store.scoped_id("v", db)
     db.flow_versions.insert_one({"_id": vid, "name": name, "flow": flow, "compiled": compiled, "created_at": now()})
     return {"version_id": vid, "name": name, "boxes": len(compiled["boxes"]),
             "routes": sum(len(r) for r in compiled["routes"].values()), "entries": compiled["entries"]}
 
 
-def _version(db: Database, vid: str, s=None) -> dict[str, Any]:
+# --------------------------------------------------------------------------- saved versions (phase 7 item 143)
+# A claim, a finished job, the gates and every screen poll read the version their run uses. The biggest was 16 MB,
+# MongoDB's ceiling (126 boxes, each AGENTS.md once in "flow" and again in "compiled"), read whole every time. Now:
+# - AGENTS.md is kept once in the files by sha256; a version holds {"agents_md_ref": {sha256, size}} in its place
+#   (agents_out), and a claim puts the text back (with_agents), so a worker gets what it always got
+# - "flow" is read only by the one caller that needs it (with_flow=True)
+# - a version never changes once written, so the newest VERSION_CACHE stay in memory. Callers only read what they
+#   get: with ANVIL_CHECK_CACHE=1 (test_runtime turns it on) every hit checks nothing changed it.
+VERSION_CACHE = int(os.environ.get("ANVIL_VERSION_CACHE", "32"))
+TEXT_CACHE_BYTES = 64 * 1024 * 1024
+_CHECK_CACHE = os.environ.get("ANVIL_CHECK_CACHE") == "1"
+_versions: OrderedDict[str, tuple[dict[str, Any], str | None]] = OrderedDict()
+_texts: OrderedDict[str, str] = OrderedDict()
+_texts_bytes = 0
+_cache_lock = threading.Lock()
+
+
+def _print(v: Any) -> str:
+    return hashlib.sha1(json.dumps(v, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _version(db: Database, vid: str, s=None, with_flow: bool = False) -> dict[str, Any]:
     if not (isinstance(db, store.FactoryDB) and store.ID_RE.match(vid or "") and vid.split("_")[1] == db.key):
         db = on_version(db, vid)
-    v = db.flow_versions.find_one({"_id": vid}, session=s)
+    if not with_flow:
+        with _cache_lock:
+            hit = _versions.get(vid)
+            if hit is not None:
+                _versions.move_to_end(vid)
+        if hit is not None:
+            if _CHECK_CACHE and _print(hit[0]) != hit[1]:
+                raise RuntimeError(f"ผังเวอร์ชัน {vid} ในหน่วยความจำถูกแก้ (ผู้เรียกต้องอ่านอย่างเดียว)")
+            return hit[0]
+    v = db.flow_versions.find_one({"_id": vid}, None if with_flow else {"flow": 0}, session=s)
     if not v:
         raise QueueError(404, "VERSION_NOT_FOUND", f"ไม่พบผังเวอร์ชัน {vid}")
+    if not with_flow:
+        with _cache_lock:
+            _versions[vid] = (v, _print(v) if _CHECK_CACHE else None)
+            _versions.move_to_end(vid)
+            while len(_versions) > VERSION_CACHE:
+                _versions.popitem(last=False)
     return v
+
+
+def _agents_ref(db: Database, ex: Any, done: dict[int, Any]) -> Any:
+    """An executor with its AGENTS.md text stored once in the files, by sha256 (the same text in another box or
+    another version is the same file)."""
+    if not isinstance(ex, dict) or not isinstance(ex.get("agents_md"), str) or not ex["agents_md"]:
+        return ex
+    if id(ex) not in done:
+        from .panelstore import put_blob
+        text = ex["agents_md"]
+        ref = put_blob(db, text.encode("utf-8"))
+        _keep_text(ref["sha256"], text)
+        done[id(ex)] = {**{k: v for k, v in ex.items() if k != "agents_md"}, "agents_md_ref": ref}
+    return done[id(ex)]
+
+
+def agents_out(db: Database, flow: dict[str, Any], compiled: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The flow and its compiled form as a version keeps them: every box's AGENTS.md as a file reference."""
+    done: dict[int, Any] = {}
+    nodes = [{**n, "executor": _agents_ref(db, n["executor"], done)} if isinstance(n, dict) and "executor" in n else n
+             for n in flow.get("nodes") or []]
+    boxes = {bid: {**b, "executor": _agents_ref(db, b["executor"], done)} if "executor" in b else b
+             for bid, b in (compiled.get("boxes") or {}).items()}
+    return {**flow, "nodes": nodes}, {**compiled, "boxes": boxes}
+
+
+def _keep_text(digest: str, text: str) -> None:
+    global _texts_bytes
+    with _cache_lock:
+        if digest in _texts:
+            _texts.move_to_end(digest)
+            return
+        _texts[digest] = text
+        _texts_bytes += len(text)
+        while _texts_bytes > TEXT_CACHE_BYTES and len(_texts) > 1:
+            _texts_bytes -= len(_texts.popitem(last=False)[1])
+
+
+def agents_text(db: Database, ex: dict[str, Any]) -> str:
+    """A box's AGENTS.md, from a version of either kind (the text itself before phase 7 item 143, a reference after)."""
+    if isinstance(ex.get("agents_md"), str):
+        return ex["agents_md"]
+    ref = ex.get("agents_md_ref")
+    if not isinstance(ref, dict) or not isinstance(ref.get("sha256"), str):
+        return ""
+    with _cache_lock:
+        text = _texts.get(ref["sha256"])
+    if text is None:
+        import gridfs
+        try:
+            raw = gridfs.GridFSBucket(db, bucket_name="blobs").open_download_stream_by_name(ref["sha256"]).read()
+        except gridfs.errors.NoFile:
+            raise QueueError(500, "AGENTS_MD_MISSING", "ไม่พบไฟล์ AGENTS.md ของกล่องนี้ในคลัง") from None
+        if hashlib.sha256(raw).hexdigest() != ref["sha256"]:
+            raise QueueError(500, "AGENTS_MD_MISSING", "ไฟล์ AGENTS.md ของกล่องนี้ในคลังไม่ตรงกับที่บันทึกไว้")
+        text = raw.decode("utf-8")
+        _keep_text(ref["sha256"], text)
+    return text
+
+
+def with_agents(db: Database, ex: Any) -> Any:
+    """An executor as a worker gets it: AGENTS.md as text."""
+    if not isinstance(ex, dict) or "agents_md_ref" not in ex:
+        return ex
+    return {**{k: v for k, v in ex.items() if k != "agents_md_ref"}, "agents_md": agents_text(db, ex)}
 
 
 def _resolve_port(box: dict[str, Any], port: str, side: str) -> str:
@@ -697,6 +800,7 @@ def resume_run(db: Database, run_id: str) -> dict[str, Any]:
                                                       **({"series.total": ser.get("launched", 0), "series.targets": {},
                                                           "series.until": None} if ser else {})},
                                              "$unset": {"stop": ""}}, session=s)
+        store.mark_busy(db)
         return db.jobs.update_many({"run_id": run_id, "status": "HELD"},
                                    {"$set": {"status": "READY", "updated_at": now(), "not_before": now()}}, session=s).modified_count
     return {"run_id": run_id, "resumed_jobs": in_txn(db, txn)}
@@ -803,6 +907,7 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
     t = _job_time()
     # a stopped (held) run keeps new work aside, not lost: "รันต่อ" picks it up
     held = bool((db.runs.find_one({"_id": run["_id"]}, {"held": 1}, session=s) or {}).get("held")) if run.get("series") or run.get("held") else False
+    store.mark_busy(db)
     db.jobs.insert_one({
         "_id": store.scoped_id("job", db), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
         "inputs": inputs, "trace": trace, "status": "HELD" if held else "READY", "attempt": 0,
@@ -1140,7 +1245,7 @@ def want_slots(db: Database, worker: dict[str, Any]) -> int:
     offers = worker_tags(sorted(set(worker.get("tags") or [])), worker.get("py") or [])
     waiting = alone = mine = 0
     t = now()
-    for f in store.all_factories(db):
+    for f in store.busy_factories(db):  # a factory with no READY / CLAIMED job adds nothing (phase 7 item 144)
         q_ready = {"status": "READY", "not_before": {"$lte": t}, **_may_take(worker, offers)}
         waiting += f.jobs.count_documents(q_ready)
         # sent to this machine alone ("ใช้เครื่องไหน" = this one): no other machine can take them, all of them are its
@@ -1167,6 +1272,44 @@ def want_slots(db: Database, worker: dict[str, Any]) -> int:
     return mine + alone + share
 
 
+CLAIM_SPREAD = 4  # a claim tried again starts at one of this many oldest jobs
+
+
+def claim_many(db: Database, worker: dict[str, Any], tags: list[str] | None = None, py: list[str] | None = None,
+               n: int = 1) -> list[dict[str, Any]]:
+    """Up to n jobs for one machine in one call (phase 7 item 149): a machine with 50 free slots asked 50 times,
+    each a round trip through Cloudflare and a look at every factory."""
+    jobs: list[dict[str, Any]] = []
+    for _ in range(max(1, n)):
+        job = claim(db, worker, tags, py)
+        if not job:
+            break
+        jobs.append(job)
+    return jobs
+
+
+SLOTS_SECONDS = 3.0
+_slots: dict[tuple[Any, ...], tuple[float, int]] = {}
+
+
+def slots_for(db: Database, worker: dict[str, Any]) -> int:
+    """want_slots as the claim and heartbeat answers carry it: worked out at most once per SLOTS_SECONDS for each
+    machine (phase 7 item 144). A machine with 50 jobs beats 10 times a second; each beat asked it again. New work
+    anywhere (store.mark_busy) makes it worked out again at once: a run that starts opens its slots straight away."""
+    import time
+    key = (store.central(db).name, worker.get("_id"), tuple(sorted(set(worker.get("tags") or []))),
+           tuple(sorted(map(str, worker.get("py") or []))), bool(worker.get("paused")), worker.get("member"))
+    t = time.monotonic()
+    hit = _slots.get(key)
+    if hit is not None and t - hit[0] < SLOTS_SECONDS and hit[0] > store.work_marked_at(db):
+        return hit[1]
+    n = want_slots(db, worker)
+    if len(_slots) > 10_000:
+        _slots.clear()
+    _slots[key] = (t, n)
+    return n
+
+
 def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
           py: list[str] | None = None) -> dict[str, Any] | None:
     tags = sorted(set(tags if tags is not None else worker.get("tags") or []))
@@ -1183,13 +1326,23 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     def ready(t):
         return {"status": "READY", "not_before": {"$lte": t}, **_may_take(worker, offers)}
 
+    tries = [0]
+
     def txn(s, db):
         t = now()
+        tries[0] += 1
         full: set[str] = set()  # runs already working on as many jobs as they allow at once
         for _ in range(4):
             q_ready = {**ready(t), **({"run_id": {"$nin": sorted(full)}} if full else {})}
             more = len(full)
-            got = take_one(s, db, t, db.jobs.find(q_ready, session=s).sort("created_at", 1).limit(25), full)
+            cands = list(db.jobs.find(q_ready, session=s).sort("created_at", 1).limit(25))
+            if tries[0] > 1 and len(cands) > 1:
+                # tried again: another machine took the same oldest job at the same moment (a write conflict). The
+                # machines then start at different ones of the few oldest, not all at the same again (item 149);
+                # the first try always takes the oldest, so the order stays "oldest first"
+                k = secrets.randbelow(min(CLAIM_SPREAD, len(cands)))
+                cands = cands[k:] + cands[:k]
+            got = take_one(s, db, t, cands, full)
             if got or len(full) == more:
                 return got
         return None
@@ -1230,7 +1383,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     # every factory has its own queue (phase 7 10D): the oldest job any factory has waiting goes first
     t0 = now()
     heads = []
-    for f in store.all_factories(db):
+    for f in store.busy_factories(db):
         head = f.jobs.find_one(ready(t0), {"created_at": 1}, sort=[("created_at", 1)])
         if head:
             heads.append((head["created_at"], f))
@@ -1261,7 +1414,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
             "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "trigger")},
-                    "executor": _with_pick(db, job, spec["executor"])},
+                    "executor": _with_pick(db, job, with_agents(db, spec["executor"]))},
             "inputs": inputs, "trace": job["trace"], "requires": list(job.get("requires") or []),
             # 📝 Notes stuck on the box (phase 7 item 17): their latest text, read before the job
             "notes": _job_notes(db, spec),
@@ -1292,7 +1445,9 @@ def clean_progress(p: Any) -> dict[str, Any] | None:
     return {k: v for k, v in out.items() if v is not None} or None
 
 
-def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, progress: Any = None) -> dict[str, Any]:
+def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, progress: Any = None,
+              seen: bool = True) -> dict[str, Any]:
+    """seen=False: the caller marks the machine seen itself (a machine's beat for all its jobs does it once)."""
     db = on_job(db, job_id)
     job = db.jobs.find_one({"_id": job_id}, {"lease_seconds": 1})
     secs = (job or {}).get("lease_seconds", LEASE_SECONDS)
@@ -1304,8 +1459,22 @@ def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, pro
         raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว หยุดงานนี้")
     # a machine busy with long jobs (every slot full) does not come to claim, but it is online: its
     # heartbeats count as seen, or the status button and machines tab would call it offline
-    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
+    if seen:
+        db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
     return {"expires_at": exp.isoformat()}
+
+
+def machine_beat(db: Database, worker: dict[str, Any], jobs: list[tuple[str, str, Any]]) -> dict[str, dict[str, Any]]:
+    """Every job a machine works on, in one beat (phase 7 item 150): [(job_id, token, progress)] -> per job what a
+    heartbeat of its own answers, or {"code", "message"} when its lease is gone."""
+    out: dict[str, dict[str, Any]] = {}
+    for job_id, token, progress in jobs:
+        try:
+            out[job_id] = heartbeat(db, worker, job_id, token, progress, seen=False)
+        except QueueError as e:
+            out[job_id] = {"code": e.code, "message": e.message}
+    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
+    return out
 
 
 def _release_counter(db: Database, s, job: dict[str, Any]) -> None:
@@ -1566,7 +1735,7 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
 def reap_expired(db: Database, limit: int = 200) -> int:
     """Put jobs whose lease expired back in the queue (or DEAD after too many attempts)."""
     n = 0
-    for f in store.all_factories(db):
+    for f in store.busy_factories(db):  # an expired lease is a CLAIMED job
         n += _reap(f, limit)
     return n
 
@@ -1659,16 +1828,60 @@ def _failed_where(db: Database, compiled: dict[str, Any], job: dict[str, Any]) -
 
 # --------------------------------------------------------------------------- views
 
+# The screen asks for a run's status every second, from every tab that shows it: 68 queries and 125 ms for one
+# run on 19 Nov 2026. Most of it (failures, pipes, gates, the golden triangle …) moves only when a job changes
+# status or a piece is made, so it is kept per run with what it was worked out from (phase 7 item 147): the jobs
+# per box and status, the number of pieces and the run's own settings. While those stay the same, a poll redoes
+# only the picture of who works on what (live) and the time; the rest is worked out again at least every
+# STATUS_FRESH seconds (a valve opened by hand moves no job).
+STATUS_FRESH = 5.0
+_status: dict[str, tuple[float, str, dict[str, Any]]] = {}
+_status_lock = threading.Lock()
+
+
 def run_status(db: Database, run_id: str) -> dict[str, Any]:
+    import time
     db = on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
     v = _version(db, run["version_id"])
+    rows = list(db.jobs.aggregate([{"$match": {"run_id": run_id}},
+                                   {"$group": {"_id": {"box": "$box", "status": "$status"}, "n": {"$sum": 1}}}]))
+    pieces = db.packets.count_documents({"run_id": run_id})
+    # what the gates hold for it: another run can take pieces from a buffer that collects across runs, which moves
+    # none of this run's jobs (test g13); a group's other runs say whether this one still waits
+    held = (db.gate_held.count_documents({"$or": [{"run_id": run_id}, {"runs": run_id}]}),
+            db.gate_timers.count_documents({"run_id": run_id}))
+    group = [_light_state(db, x["run_id"]) for x in _group_of(db, run_id)] if run.get("group") else []
+    sig = _print([sorted((r["_id"]["box"], r["_id"]["status"], r["n"]) for r in rows), pieces, held, group,
+                  {k: run.get(k) for k in ("held", "cancelled", "stop", "range", "workers", "group", "taken", "ai", "member", "by")},
+                  {k: (run.get("series") or {}).get(k) for k in ("launched", "finished", "total", "waiting", "targets")}])
+    t = time.monotonic()
+    with _status_lock:
+        hit = _status.get(run_id)
+    if hit is not None and hit[1] == sig and t - hit[0] < STATUS_FRESH:
+        out = hit[2]
+    else:
+        out = _status_of(db, run, v, rows)
+        with _status_lock:
+            if len(_status) > 2000:
+                _status.clear()
+            _status[run_id] = (t, sig, out)
+    if run.get("series"):
+        # read again after the jobs: a job finishing meanwhile commits its set count with it, so the
+        # numbers never show "finished" with one set short
+        run = db.runs.find_one({"_id": run_id}) or run
+    return {**out, "elapsed": _elapsed(db, run, out["state"]), "live": live_view(db, run_id),
+            **({"series": _series_view(run, out["results"])} if run.get("series") else {})}
+
+
+def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """What run_status keeps between polls (all but live, elapsed and series)."""
+    run_id = run["_id"]
     boxes: dict[str, dict[str, int]] = {}
     totals: dict[str, int] = {}
-    for row in db.jobs.aggregate([{"$match": {"run_id": run_id}},
-                                  {"$group": {"_id": {"box": "$box", "status": "$status"}, "n": {"$sum": 1}}}]):
+    for row in rows:
         b, st = row["_id"]["box"], row["_id"]["status"]
         boxes.setdefault(b, {})[st] = row["n"]
         totals[st] = totals.get(st, 0) + row["n"]
@@ -1744,19 +1957,13 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
             state = "waiting"
     labels = v["compiled"]["boxes"]
     out_of_range =db.packets.count_documents({"run_id": run_id, "drop_reason": "OUT_OF_RANGE"}) if run.get("range") else 0
-    if run.get("series"):
-        # read again after the jobs: a job finishing meanwhile commits its set count with it, so the
-        # numbers never show "finished" with one set short
-        run = db.runs.find_one({"_id": run_id}) or run
     return {
         "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"), "state": state,
         "created_at": run["created_at"].isoformat(), "inputs": run.get("inputs", 0),
-        "elapsed": _elapsed(db, run, state), "jobs": totals, "boxes": {b: {"label": labels.get(b, {}).get("label", b), **c} for b, c in boxes.items()},
+        "jobs": totals, "boxes": {b: {"label": labels.get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
         "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
         "errors": errors, "retrying": retrying, "waiting_for": waiting_for, "stats": box_stats(db, [run_id]),
-        "live": live_view(db, run_id),
-        **({"series": _series_view(run, sinks)} if run.get("series") else {}),
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),
         **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range,
                       # a group run has its name; the boxes ticked in "หลายกล่อง" (phase 7 item 131) only how many
@@ -1772,6 +1979,11 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         **({"by": {"member_id": run["member"], "name": run.get("by") or "",
                    "machine": _member_has_machine(db, run["member"])}} if run.get("member") else {}),
     }
+
+
+def _group_of(db: Database, run_id: str) -> list[dict[str, Any]]:
+    from .factories import group_of
+    return group_of(db, run_id)
 
 
 def _light_state(db: Database, run_id: str) -> str:
@@ -2194,7 +2406,7 @@ def list_workers(db: Database, online_seconds: int = 20) -> list[dict[str, Any]]
     t = now()
     out = []
     busy_by: dict[str, int] = {}
-    for f in store.all_factories(db):
+    for f in store.busy_factories(db):
         for r in f.jobs.aggregate([{"$match": {"status": "CLAIMED"}}, {"$group": {"_id": "$lease.worker", "n": {"$sum": 1}}}]):
             busy_by[r["_id"]] = busy_by.get(r["_id"], 0) + r["n"]
     for w in db.workers.find({"revoked": {"$ne": True}}).sort("created_at", 1).limit(200):

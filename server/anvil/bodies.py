@@ -792,9 +792,11 @@ class WorkerRegister(Strict):
 
 class WorkerClaim(Strict):
     """A machine asks for a job: its tags now (left out = the ones it registered with) and its Python packages (py: only
-    when the list changed since the last claim; workers before 7 Nov 2026 sent only tags)."""
+    when the list changed since the last claim; workers before 7 Nov 2026 sent only tags). n = how many jobs it takes
+    at most in this one call (phase 7 item 149): its free slots; left out = one, what a worker before it asks for."""
     tags: Tags | None = None
     py: Annotated[list[Annotated[str, StringConstraints(max_length=1000)]], Field(max_length=100_000)] | None = None
+    n: Annotated[int, Field(ge=1, le=64)] = 1
 
 
 class JobProgress(Strict):
@@ -811,6 +813,18 @@ class JobBeat(Strict):
     """The lease kept: the job's token, and how it goes (progress: left out by a script and by older workers)."""
     token: Token
     progress: JobProgress | None = None
+
+
+class MachineBeatJob(Strict):
+    """One job in a machine's beat: as JobBeat, with the job it is for."""
+    job_id: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    token: Token
+    progress: JobProgress | None = None
+
+
+class MachineBeat(Strict):
+    """Every job a machine works on, in one beat (phase 7 item 150): before, each job beat on its own, every 5 s."""
+    jobs: Annotated[list[MachineBeatJob], Field(min_length=1, max_length=2000)]
 
 
 class JobFile(Strict):

@@ -42,6 +42,11 @@ def reachable(uri: str | None = None, timeout: float = 0.5) -> bool:
         return False
 
 
+# MongoDB's own memory for data (phase 7 item 155): left to itself it takes about half of the machine's RAM, beside
+# the Codex / Claude sessions of this machine's worker. ANVIL's data was about 1.3 GB on 19 Nov 2026.
+CACHE_GB = float(os.environ.get("ANVIL_MONGO_CACHE_GB", "2"))
+
+
 def _ours(uri: str) -> bool:
     """The database is the one this Server looks after: the default one on this machine, with mongod.exe here."""
     return not os.environ.get("ANVIL_MONGO_URI") and uri == MONGO_URI and MONGOD.is_file() \
@@ -59,7 +64,8 @@ def ensure_local_mongo(uri: str | None = None, wait: float = 20.0) -> bool:
         data = Path(os.environ.get("ANVIL_DATA_DIR", ROOT / "data"))
         (data / "db").mkdir(parents=True, exist_ok=True)
         args = [str(MONGOD), "--replSet", "rs0", "--port", str(LOCAL_PORT), "--bind_ip", "127.0.0.1",
-                "--dbpath", str(data / "db"), "--logpath", str(data / "mongod.log"), "--logappend"]
+                "--dbpath", str(data / "db"), "--logpath", str(data / "mongod.log"), "--logappend",
+                "--wiredTigerCacheSizeGB", str(CACHE_GB)]
         quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
                  "close_fds": True, "cwd": str(ROOT)}
         detached = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -129,8 +135,15 @@ def connect(uri: str | None = None, db_name: str | None = None) -> Database:
     finally:
         setup.close()
     client = MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=5000)
+    if _ours(uri):  # a MongoDB started before CACHE_GB was set takes it now, without a restart
+        try:
+            client.admin.command("setParameter", 1, wiredTigerEngineRuntimeConfig=f"cache_size={int(CACHE_GB * 1024)}M")
+        except Exception as e:  # noqa: BLE001 - it still works with its own cache size
+            print(f"[anvil] MongoDB cache size: {e}", flush=True)
     from .store import guarded, migrate
     db = guarded(client[db_name or DB_NAME])  # refuses runs, jobs, packets … (they live in each factory's database)
     ensure_indexes(db)
     migrate(db)  # once, from before every factory had its own database (phase 7 10D)
+    from .store import move_memory_hits
+    move_memory_hits(db)  # 🛢 memory hits from the central database to their factories' (phase 7 item 145)
     return db

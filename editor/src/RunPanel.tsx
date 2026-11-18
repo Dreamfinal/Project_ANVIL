@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
 import StartWorker from "./StartWorker";
@@ -77,11 +77,17 @@ function Target({ name, v, max, text }: { name: string; v: number; max: number; 
 }
 
 /** a requirement as people read it: py:PIL → แพ็กเกจ Python PIL */
+/** results and log rows drawn at first, then this many more per click (phase 7 item 154): a run has up to 1,000
+ *  results here (the Server's default, 10,000 at most), and every one was drawn with its files at once */
+const PAGE = 50;
+
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
-export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExamples,
+function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExamples,
   statsMode = "run", setStatsMode, flowRuns, openPiece }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
+  const [shown, setShown] = useState(PAGE);  // results drawn
+  const [logsShown, setLogsShown] = useState<Record<string, number>>({});  // log rows drawn, per box
   const [mini, setMiniState] = useState(() => { try { return localStorage.getItem("anvil.runpanel.full") !== "1"; } catch { return true; } });
   const setMini = (v: boolean) => { setMiniState(v); try { localStorage.setItem("anvil.runpanel.full", v ? "0" : "1"); } catch { /* ignore */ } };
   const [used, setUsed] = useState<Record<string, string>>({});
@@ -102,7 +108,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
   const open = async () => {
     const [r, c, l, ro] = await Promise.all([api.runResults(run.run_id), api.readChecks(run.run_id).catch(() => []),
       api.runLogs(run.run_id).catch(() => []), api.runRolls(run.run_id).catch(() => [] as BoxRolls[])]);
-    setChecks(c); setLogs(l); setRolls(ro); setResults(r);
+    setChecks(c); setLogs(l); setRolls(ro); setResults(r); setShown(PAGE); setLogsShown({});
   };
   const showLog = async (title: string, log: LogRef, file = "log.txt") => {
     setViewing({ title, log, text: null, file });
@@ -303,7 +309,7 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
                   {logs.map((b) => (
                     <details key={b.box}>
                       <summary>{b.label} · {b.total} งาน{b.total > b.jobs.length ? ` (แสดงล่าสุด ${b.jobs.length})` : ""}</summary>
-                      {b.jobs.map((jb) => (
+                      {b.jobs.slice(0, logsShown[b.box] ?? PAGE).map((jb) => (
                         <div key={jb.job_id} className="log-row">
                           <span className="muted">เรื่อง {jb.trace.slice(-6)}</span>
                           {jb.logs.map((lg) => (
@@ -314,11 +320,16 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
                           ))}
                         </div>
                       ))}
+                      {b.jobs.length > (logsShown[b.box] ?? PAGE) && (
+                        <button className="link small" onClick={() => setLogsShown((m) => ({ ...m, [b.box]: (m[b.box] ?? PAGE) + PAGE }))}>
+                          แสดงอีก {Math.min(PAGE, b.jobs.length - (logsShown[b.box] ?? PAGE))} งาน (เหลือ {b.jobs.length - (logsShown[b.box] ?? PAGE)})
+                        </button>
+                      )}
                     </details>
                   ))}
                 </div>
               )}
-              {results.map((r) => (
+              {results.slice(0, shown).map((r) => (
                 <div key={r.packet} className="result">
                   <div className="muted small">ออกที่ {portLabel(r.port)} · เรื่อง {r.trace.slice(-6)}
                     {r.metrics?.seconds != null && <> · ⏱ {secText(r.metrics.seconds)}</>}
@@ -348,6 +359,13 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
                   })}
                 </div>
               ))}
+              {results.length > shown && (
+                <div className="row-btns">
+                  <button onClick={() => setShown((n) => n + PAGE)}>
+                    แสดงอีก {Math.min(PAGE, results.length - shown)} ชิ้น (แสดงอยู่ {shown} จาก {results.length})
+                  </button>
+                </div>
+              )}
             </div>
             <div className="row-btns end"><button onClick={() => setResults(null)}>ปิด</button></div>
           </div>
@@ -371,3 +389,6 @@ export default function RunPanel({ run, portLabel, boxLabel, onClose, useAsExamp
     </div>
   );
 }
+
+// drawn again only when its props change (phase 7 item 152; App hands it useSteadyProps)
+export default memo(RunPanel);

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, memo, useEffect, useState, type ReactNode } from "react";
 import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
 import { later } from "./later";
 import { TEAM } from "./team/mode";
@@ -1254,7 +1254,7 @@ function DetailField({ value, onChange }: { value: string | undefined; onChange:
   );
 }
 
-export default function Inspector(p: Props) {
+function Inspector(p: Props) {
   if (p.edge) {
     const e = p.edge;
     return (
@@ -1393,3 +1393,6 @@ export default function Inspector(p: Props) {
     </div>
   );
 }
+
+// drawn again only when its props change (phase 7 item 152; App hands it useSteadyProps)
+export default memo(Inspector);

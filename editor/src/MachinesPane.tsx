@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type ViewLink, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 import { TEAM, teamUrl } from "./team/mode";
@@ -28,7 +28,7 @@ const ago = (iso: string | null) => {
 
 /** The "เครื่อง" tab of the right panel (phase 5): the server, machines waiting for approval, and every machine
  *  with its load and what it works on. */
-export default function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say, onWatchRun }: Props) {
+function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal, onChanged, say, onWatchRun }: Props) {
   const [token, setToken] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);  const [backups, setBackups] = useState<Backups | null>(null);
   const [backingUp, setBackingUp] = useState(false);
@@ -377,3 +377,6 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
     </div>
   );
 }
+
+// drawn again only when its props change (phase 7 item 152; App hands it useSteadyProps)
+export default memo(MachinesPane);

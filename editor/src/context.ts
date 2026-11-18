@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useReducer, useRef } from "react";
+import { createContext, useContext, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import type { BoxStats, Counts, NoteDoc, StockBox } from "./api";
 import type { NoteRef } from "./types";
 import type { LiveMark } from "./live";
@@ -7,11 +7,33 @@ import type { Crew } from "./machines";
 export type GateLive = { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean };
 /** stats: time · tokens · score per box, of the run being watched or of every run of the flow ·
  *  crew: which machines work on each box / group right now (phase 5 D) · colors / names: per machine id ·
- *  avg: average seconds of a job per box (to fill the session bars) · pulses: dots running along each drawn pipe */
+ *  avg: average seconds of a job per box (to fill the session bars) · the dots on the pipes: PulseStore below */
 export type LiveView = { runId: string; running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive>;
   stats: Record<string, BoxStats>; crew: Record<string, Crew>; colors: Record<string, string>; names: Record<string, string>;
-  avg: Record<string, number>; pulses: Record<string, Pulse[]> } | null;
+  avg: Record<string, number> } | null;
 export type Pulse = { key: string; color: string };
+
+/** The dots running along the pipes (phase 7 item 152): a store of their own, read by each pipe (usePulses). They
+ *  were part of the page's state and of `live`: every dot coming and going drew the whole page again (twice per
+ *  piece) and worked out the board's live numbers again; now only the pipes it runs on are drawn. */
+export type Pulses = Record<string, Pulse[]>;
+export type PulseStore = { get: () => Pulses; set: (next: (was: Pulses) => Pulses) => void; listen: (f: () => void) => () => void };
+export function pulseStore(): PulseStore {
+  let now: Pulses = {};
+  const subs = new Set<() => void>();
+  return {
+    get: () => now,
+    set: (next) => { now = next(now); for (const f of [...subs]) f(); },
+    listen: (f) => { subs.add(f); return () => { subs.delete(f); }; },
+  };
+}
+export const PulseContext = createContext<PulseStore>(pulseStore());
+const NO_DOTS: Pulse[] = [];
+/** the dots on this pipe now (the same array while they do not change) */
+export function usePulses(edgeId: string): Pulse[] {
+  const store = useContext(PulseContext);
+  return useSyncExternalStore(store.listen, () => store.get()[edgeId] ?? NO_DOTS);
+}
 
 export type EditorApi = {
   toggleCollapse: (groupId: string) => void;
@@ -133,6 +155,33 @@ export function useSteadyApi(api: EditorApi): EditorApi {
     } else out[k] = v;
   }
   return out as EditorApi;
+}
+
+/** A side panel's props, the same object while nothing it shows changed (phase 7 item 152): its functions become
+ *  steady ones (the same function every time, calling the newest), and when every other value is what it was the
+ *  object of last time comes back, so a panel in memo() is not drawn again because the page was (a run's poll, a
+ *  sync of the flow edited together, a message). What a function gives back (a label) is read when the panel is
+ *  drawn for another reason. */
+export function useSteadyProps<T extends object>(props: T): T {
+  const latest = useRef(props);
+  latest.current = props;
+  const fns = useRef(new Map<string, (...a: unknown[]) => unknown>());
+  const last = useRef<Record<string, unknown> | null>(null);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (typeof v !== "function") { out[k] = v; continue; }
+    let f = fns.current.get(k);
+    if (!f) {
+      f = (...a: unknown[]) => ((latest.current as Record<string, unknown>)[k] as ((...x: unknown[]) => unknown) | undefined)?.(...a);
+      fns.current.set(k, f);
+    }
+    out[k] = f;
+  }
+  const prev = last.current;
+  const keys = Object.keys(out);
+  if (prev && Object.keys(prev).length === keys.length && keys.every((k) => Object.is(prev[k], out[k]))) return prev as T;
+  last.current = out;
+  return out as T;
 }
 
 export function sumCounts(list: Counts[]): Counts {
