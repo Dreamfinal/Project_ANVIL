@@ -18,9 +18,9 @@ export type Found = { origin: string; server_id: string };
 /** the fixed address (owner 16 Nov 2026: "ใช้ของทีม dev เสมอ แต่ถ้าของ dev ล่มระบบ google sheet จะเป็นระบบสำรอง ดังนั้น
  *  อย่าให้ client อ่านระบบสำรอง ถ้าระบบหลักมันไม่ล่ม"): asked first, the Sheet only when it does not answer
  *  (the same as discovery.PRIMARY_URL) */
-// off for now (owner 16 Nov 2026: "กลับมาใช้ท่าเราก่อนละกัน พักทางdevไปก่อน"): "" = the Sheet alone, as before;
-// put "https://anvil-api.suptewa.com" back to use it
-export const PRIMARY: string = "";
+// paused 16 Nov 2026 (Cloudflare error 1010 turned the Worker away), on again 18 Nov 2026 once the dev team let
+// this host's /api/* skip that check; "" = the Sheet alone
+export const PRIMARY: string = "https://anvil-api.suptewa.com";
 const PRIMARY_MS = 8000;
 export class FindError extends Error {
   constructor(message: string, public code: string) { super(message); }

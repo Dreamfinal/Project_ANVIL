@@ -42,9 +42,13 @@ MAX_BYTES = 262144
 VALIDITY = 300      # a row is good for 5 minutes; the Server signs a fresh one every minute
 # the fixed address (owner 16 Nov 2026: "ใช้ของทีม dev เสมอ แต่ถ้าของ dev ล่มระบบ google sheet จะเป็นระบบสำรอง ดังนั้น
 # อย่าให้ client อ่านระบบสำรอง ถ้าระบบหลักมันไม่ล่ม"): asked first; the Sheet is read only when it does not answer.
-# Off for now (owner 16 Nov 2026: "กลับมาใช้ท่าเราก่อนละกัน พักทางdevไปก่อน" · its Cloudflare turns programs away,
-# error 1010): "" = the Sheet alone, as before. Put "https://anvil-api.suptewa.com" back to use it.
-PRIMARY_URL = ""
+# Paused 16 Nov 2026 (Cloudflare error 1010: its Browser Integrity Check turned the default "Python-urllib" away) and
+# on again 18 Nov 2026, once the dev team set a configuration rule skipping that check for this host's /api/*
+# (owner: "ทำ รวมป้ายชื่อ"). "" = the Sheet alone.
+PRIMARY_URL = "https://anvil-api.suptewa.com"
+# what ANVIL's programs say they are on every request (not Python's default, which Cloudflare reads as a bot);
+# owner 18 Nov 2026, so the fixed address keeps working even if that rule goes away
+USER_AGENT = "ANVIL-worker/1"
 PRIMARY_TIMEOUT = 8
 CLOCK_SKEW = 120
 
@@ -163,15 +167,22 @@ class _SheetRedirect(urllib.request.HTTPRedirectHandler):
         return r
 
 
-NO_REDIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+def opener(redirects: urllib.request.HTTPRedirectHandler) -> urllib.request.OpenerDirector:
+    """Every request of a Worker goes out through one of these: no proxy, the given redirect rule, and ANVIL's own
+    name (USER_AGENT) in place of Python's default."""
+    o = urllib.request.build_opener(urllib.request.ProxyHandler({}), redirects)
+    o.addheaders = [("User-Agent", USER_AGENT)]
+    return o
+
+
+NO_REDIRECT = opener(_NoRedirect())
 
 
 def _get(url: str, sheet: bool = False, timeout: float = 15) -> bytes:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SheetRedirect() if sheet else _NoRedirect())
     req = urllib.request.Request(url, headers={"Cache-Control": "no-cache, no-store", "Pragma": "no-cache",
                                                "Accept": "application/json, text/csv"})
     try:
-        with opener.open(req, timeout=timeout) as r:
+        with opener(_SheetRedirect() if sheet else _NoRedirect()).open(req, timeout=timeout) as r:
             data = r.read(MAX_BYTES + 1)
     except DiscoveryError:
         raise

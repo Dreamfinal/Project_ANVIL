@@ -861,12 +861,44 @@ class DiscoveryTests(unittest.TestCase):
             got = discovery.locate("S1", primary="https://down.example.com")
             self.assertEqual((got["origin"], got["via"]), ("https://from-sheet.example.com", "sheet"))
             self.assertEqual([c[0] for c in calls], ["health", "sheet"])
-        # off for now (owner 16 Nov 2026: "พักทางdevไปก่อน"): the Sheet alone, no fixed address asked
-        self.assertEqual(discovery.PRIMARY_URL, "")
+        # on again 18 Nov 2026 (the dev team let /api/* skip Cloudflare's Browser Integrity Check): by default the
+        # dev team's address is asked first, and the Sheet is not read while it answers
+        self.assertEqual(discovery.PRIMARY_URL, "https://anvil-api.suptewa.com")
         calls.clear()
         with mock.patch.object(discovery, "server_health", health), mock.patch.object(discovery, "resolve", sheet):
-            self.assertEqual(discovery.locate("S1")["via"], "sheet")
-        self.assertEqual([c[0] for c in calls], ["sheet"], "nothing else is asked first")
+            self.assertEqual(discovery.locate("S1")["via"], "primary")
+        self.assertEqual(calls, [("health", discovery.PRIMARY_URL)], "the Sheet is not read")
+
+    def test_requests_say_they_are_anvil(self):
+        """18 Nov 2026: Cloudflare's Browser Integrity Check answered Python's default name ("Python-urllib") with
+        error 1010. A Worker's requests and the finder's go out with ANVIL's own name instead."""
+        import http.server
+        import threading
+        from anvil import discovery
+        from anvil.worker import Client
+        seen = []
+
+        class Note(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("User-Agent"))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Note)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{srv.server_port}"
+            Client(url).json("GET", "/api/health")
+            discovery._get(url + "/api/health")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertEqual(seen, [discovery.USER_AGENT] * 2)
+        self.assertNotIn("Python", discovery.USER_AGENT)
 
     def test_a_closed_tunnel_is_not_taken_for_anvil(self):
         """16 Nov 2026: after the Server reopened its tunnel, Cloudflare answered the old address with 530 and a JSON
