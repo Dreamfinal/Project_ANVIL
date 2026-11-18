@@ -3,6 +3,7 @@ import { api, type LibAgent } from "../api";
 import { TEAM } from "../team/mode";
 import type { AnvilNode, BoxNode, Executor } from "../types";
 import { every } from "../poll";
+import { canon } from "../share/bundle";
 
 /** the three kinds of bullet; old kinds (passthrough / script / llm-cli) stay in their boxes */
 export const KINDS = ["agent", "python", "agent-python"] as const;
@@ -19,6 +20,22 @@ const blankDef = (kind: Kind): Executor =>
 
 const settings = (ex: Executor): Executor => { const { agent: _a, ...rest } = ex; return rest; };
 const agentOf = (n: AnvilNode) => (n.type === "box" ? n.data.executor.agent?.id ?? null : null);
+
+/** The library id a box made before the library gets when its flow is opened (phase 7 item 142): the same every
+ *  time, made from the flow's name and the box's id, so opening the flow again (or in a second window) before
+ *  บันทึก finds the Agent the first open moved in instead of making another one. Four FNV-1a hashes of the UTF-8
+ *  text with different seeds = 128 bits; plain JS because the team web is not always a secure page
+ *  (crypto.subtle is missing there). The "box" in the id says where it came from. */
+export function movedInId(flowName: string, boxId: string): string {
+  const bytes = new TextEncoder().encode(`${flowName}\n${boxId}`);
+  let hex = "";
+  for (const seed of [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]) {
+    let h = seed >>> 0;
+    for (const b of bytes) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+    hex += h.toString(16).padStart(8, "0");
+  }
+  return `ag_box${hex}`;
+}
 
 /** The Agent library as the editor sees it: the server's list, plus the boxes of the flow being edited
  *  (not saved yet) when counting how many units are left. */
@@ -162,7 +179,9 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
   }, [setNodes, say]);
 
   // ---- when a flow is opened: boxes take their Agent as the library has it now, and boxes made before
-  // the library (or Agents the library does not have, e.g. a flow from another machine) are moved in
+  // the library (or Agents the library does not have, e.g. a flow from another machine) are moved in.
+  // A box made before the library has no Agent id: it is moved in under movedInId(flow, box), never a new random id
+  // (phase 7 item 142, 18 Nov 2026: each open of an unsaved flow made every box's Agent again, 94 Agents for 27 boxes).
   const synced = useRef(-1);
   useEffect(() => {
     if (!lib || synced.current === loadSeq) return;
@@ -173,26 +192,42 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
       const counts = new Map<string, number>();
       for (const n of nodesRef.current) { const id = agentOf(n); if (id) counts.set(id, (counts.get(id) ?? 0) + 1); }
       let moved = 0;
+      let followed = 0;
+      let unnamed = 0;
       for (const n of nodesRef.current) {
         if (n.type !== "box") continue;
         const ex = n.data.executor;
-        const id = ex.agent?.id;
-        if (id && byId.has(id)) {
-          const a = byId.get(id)!;
-          assign.set(n.id, { ...a.def, agent: { id: a.id, name: a.name } });
-        } else if (id || isKind(ex.type)) {
-          if (id && byId.has(id)) continue;
-          let a: LibAgent | null = null;
+        const carried = ex.agent?.id;
+        if (!carried && !isKind(ex.type)) continue; // passthrough / script / llm-cli stay in their boxes
+        if (!carried && !flowName.trim()) { unnamed += 1; continue; } // no name = no id that stays the same
+        const id = carried ?? movedInId(flowName, n.id);
+        const name = (ex.agent?.name || n.data.label || "").trim() || "Agent"; // as the library keeps it (trimmed)
+        let a = byId.get(id) ?? null;
+        if (!a) {
           try {
-            a = await api.createAgent({ ...(id ? { id } : {}), name: ex.agent?.name || n.data.label || "Agent",
-              category: flowName, total: Math.max(1, id ? counts.get(id) ?? 1 : 1), def: settings(ex) });
-          } catch { a = null; }
+            a = await api.createAgent({ id, name, category: flowName,
+              total: Math.max(1, carried ? counts.get(id) ?? 1 : 1), def: settings(ex) });
+            moved += 1;
+          } catch {
+            // refused, e.g. another window moved the same box in a moment ago ("มี Agent รหัสนี้ในคลังแล้ว"):
+            // use it only if the library really has it now
+            a = (await api.agents().catch(() => null))?.agents.find((x) => x.id === id) ?? null;
+          }
           if (!a) continue;
-          byId.set(a.id, a);
-          assign.set(n.id, { ...a.def, agent: { id: a.id, name: a.name } });
-          moved += 1;
         }
+        if (!carried && (a.name !== name || canon(a.def) !== canon(settings(ex)))) {
+          // the saved file does not hold the id yet, so its box is what was saved: it wins over the copy the last open
+          // moved in (the flow file was edited in between, e.g. by Codex, or the library copy was changed and the flow
+          // never saved). Same as before item 142, when each open made a fresh copy, minus the copy.
+          try { a = await api.updateAgent(id, { name, def: settings(ex) }); followed += 1; }
+          catch { continue; } // the box keeps its own settings and no id: the next open tries again
+        }
+        byId.set(a.id, a);
+        assign.set(n.id, { ...a.def, agent: { id: a.id, name: a.name } });
       }
+      if (unnamed) say(`ยังไม่ได้ย้าย Agent ของกล่องเดิม ${unnamed} กล่องเข้าคลัง: ตั้งชื่อผังก่อน แล้วเปิดผังใหม่`);
+      if (followed && !moved) await refresh();
+      if (followed) say(`Agent ในคลังของกล่องเดิม ${followed} กล่องเปลี่ยนตามไฟล์ผังแล้ว (ไฟล์ถูกแก้หลังเปิดครั้งก่อน)`);
       if (moved) { await refresh(); say(`ย้าย Agent ของกล่องเดิม ${moved} กล่องเข้าคลังแล้ว (หมวด ${flowName})`); }
       if (assign.size) {
         setNodes((ns) => ns.map((n) => (assign.has(n.id) && n.type === "box"
