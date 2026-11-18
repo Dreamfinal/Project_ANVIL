@@ -1,7 +1,8 @@
 import type { Edge, Node } from "@xyflow/react";
 
 /** format = the kind of file that goes through the port (an extension: md, pdf, jpg …); none = any */
-export type Port = { id: string; name: string; required?: boolean; format?: string };
+/** `when` = ➡ ส่งเมื่อ… on a box's output: when work goes out this way (the Agent reads it beside the next stop) */
+export type Port = { id: string; name: string; required?: boolean; format?: string; when?: string };
 
 /** What a box has attached: none (not chosen yet, passes pieces through), agent (AGENTS.md),
  * python (uploaded .py), agent-python (both). passthrough / script / llm-cli are the older kinds:

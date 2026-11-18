@@ -1399,6 +1399,25 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("prompt-has-task=True", got)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_p4_a_desk_head_is_told_where_each_way_out_goes(self):
+        """Owner 18 Nov 2026 (a desk head picks which reporter gets each story; the team kept the list in a Note):
+        each output in the prompt says its next stop, read off the pipes, and its ➡ ส่งเมื่อ…"""
+        t = "p4desk"
+        head = box("head", outs=("pol", "eco", "end"), requires=[t],
+                   executor={"type": "agent", "provider": "codex", "agents_md": "# งาน\nแจกข่าว\n"})
+        for p, w in zip(head["outputs"], ("ข่าวสภา เลือกตั้ง", "หุ้น ค่าเงิน", "ไม่ใช่ข่าว")):
+            p["when"] = w
+        f = flow([head, box("r1", label="นักข่าวการเมือง"), box("r2", label="นักข่าวเศรษฐกิจ")],
+                 [edge("head", "pol", "r1", "in"), edge("head", "eco", "r2", "in")])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "head", "port": "in", "data": {"text": "ข่าว"}}])
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 2})
+        got = self.body(self.admin.json("GET", f"/api/runs/{run}/results")[0]["items"][0])
+        self.assertIn("· ไปต่อที่: นักข่าวการเมือง · ส่งเมื่อ: ข่าวสภา เลือกตั้ง", got)
+        self.assertIn("· ไปต่อที่: นักข่าวเศรษฐกิจ · ส่งเมื่อ: หุ้น ค่าเงิน", got)
+        self.assertIn("· ไม่มีท่อต่อ (เป็นผลลัพธ์ของสาย) · ส่งเมื่อ: ไม่ใช่ข่าว", got)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_p4b_inputs_go_into_the_prompt_last_and_the_run_is_timed(self):
         """Phase 7 item 80 (job_30419940_2c3b8d507ae64b5a84ee, 14 Nov 2026: 282 s, of which the agent's commands took
         16 s; it opened its input four times): the text of the input files is in the prompt (JSON with every value,

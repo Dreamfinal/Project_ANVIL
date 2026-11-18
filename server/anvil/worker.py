@@ -1682,6 +1682,13 @@ class Job:
             raise RuntimeError(f"คำสั่งจบด้วยรหัส {p.returncode}: {tail}")
 
     def _run_llm(self, box, ex, in_dirs, out_dirs, tools: dict[str, Path], examples: list[dict[str, Any]] | None = None) -> None:
+        def way(p: dict[str, Any]) -> str:
+            """➡ where an output leads and when to use it (owner 18 Nov 2026: a desk head picks the reporter).
+            "to" comes from the pipes as drawn (compile; a version published before has none), "when" from the port."""
+            to = p.get("to")
+            return ((f" · ไปต่อที่: {', '.join(to)}" if to else " · ไม่มีท่อต่อ (เป็นผลลัพธ์ของสาย)") if isinstance(to, list) else "") \
+                + (f" · ส่งเมื่อ: {p['when']}" if p.get("when") else "")
+
         def listing(dirs: dict[str, Path], ports: list[dict[str, Any]]) -> str:
             lines = []
             for p in ports:
@@ -1689,7 +1696,8 @@ class Job:
                 files = [str(f.relative_to(self.dir)).replace("\\", "/") for f in sorted(d.rglob("*")) if f.is_file()]
                 lines.append(f"- พอร์ต \"{p['name']}\" → โฟลเดอร์ {str(d.relative_to(self.dir)).replace(chr(92), '/')}/"
                              + (f" · ไฟล์ .{p['format']} เท่านั้น" if p.get("format") else "")
-                             + (f" มีไฟล์: {', '.join(files)}" if files else " (ว่าง)"))
+                             + (f" มีไฟล์: {', '.join(files)}" if files else " (ว่าง)")
+                             + (way(p) if len(ports) >= 2 else ""))  # only where there is a choice to make
             return "\n".join(lines)
 
         check: list[int] = []
@@ -1807,7 +1815,8 @@ class Job:
             f"ที่ส่งผล (เขียนไฟล์ลงที่นี่):\n{listing(out_dirs, box['outputs'])}\n\n"
             + "กติกา:\n"
             "1. หนึ่งไฟล์ในโฟลเดอร์ของพอร์ตส่ง = งานหนึ่งชิ้นที่จะถูกส่งต่อตามท่อของพอร์ตนั้น\n"
-            "2. เลือกพอร์ตส่งตามความหมายของงาน ถ้ามีหลายพอร์ต (เช่น ผ่าน / ไม่ผ่าน) ให้เขียนลงพอร์ตที่ถูกเท่านั้น\n"
+            "2. เลือกพอร์ตส่งตามความหมายของงาน ถ้ามีหลายพอร์ต (เช่น ผ่าน / ไม่ผ่าน) ให้เขียนลงพอร์ตที่ถูกเท่านั้น "
+            "ถ้าพอร์ตบอก \"ส่งเมื่อ\" ไว้ ให้ใช้เป็นเกณฑ์เลือก\n"
             "3. ตั้งชื่อไฟล์ให้สื่อความ ใช้ .md หรือ .txt สำหรับข้อความ ไฟล์ทั้งหมดเป็น UTF-8 "
             "(ถ้าอ่านหรือเขียนด้วย PowerShell ให้ใส่ -Encoding UTF8 เสมอ)\n"
             "4. ห้ามแก้หรือสร้างไฟล์นอกโฟลเดอร์ out/ (ยกเว้นไฟล์ที่ด้านล่างสั่งให้เขียนไว้ที่โฟลเดอร์งาน) ห้ามลบไฟล์ใน in/\n"

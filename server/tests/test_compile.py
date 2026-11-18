@@ -128,6 +128,46 @@ class CompileTests(unittest.TestCase):
         b["outputs"][0]["format"] = "p d f"
         self.assertIn("PORT_FORMAT", codes(compile_flow(flow([b], [])), "error"))
 
+    def test_output_says_when_and_where_it_goes(self):
+        # owner 18 Nov 2026: a desk head picks which reporter gets each story (the team kept the list in a Note).
+        # An output carries its ➡ ส่งเมื่อ… and the next stops read off the pipes, through a group's ports too
+        agent = {"type": "agent", "agents_md": "# งาน\nแจกข่าว\n"}
+        head = box("head", outs=("pol", "eco", "end"), executor=agent)
+        head["outputs"][0]["when"] = "  ข่าวสภา เลือกตั้ง "
+        head["outputs"][1]["when"] = "หุ้น ค่าเงิน"
+        head["outputs"][2]["when"] = "ไม่ใช่ข่าว"
+        r1, r2 = box("r1", label="นักข่าวการเมือง"), box("r2", parent="G", label="นักข่าวเศรษฐกิจ")
+        nodes = [head, r1, group("G"), r2]
+        edges = [edge("e1", "head", "pol", "r1", "in"), edge("e2", "head", "eco", "G", "gin"), edge("e3", "G", "gin", "r2", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        outs = {p["id"]: p for p in r["boxes"]["head"]["outputs"]}
+        self.assertEqual(outs["pol"]["when"], "ข่าวสภา เลือกตั้ง", "trimmed")
+        self.assertEqual(outs["pol"]["to"], ["นักข่าวการเมือง"])
+        self.assertEqual(outs["eco"]["to"], ["นักข่าวเศรษฐกิจ"], "through the group's port")
+        self.assertEqual(outs["end"]["to"], [], "no pipe: the end of the line")
+        self.assertNotIn("PORT_WHEN_MISSING", codes(r))
+        # some ways said, one not: the AI would pick that one by its name alone
+        del head["outputs"][2]["when"]
+        r = compile_flow(flow(nodes, edges))
+        self.assertEqual([i["message"] for i in r["issues"] if i["code"] == "PORT_WHEN_MISSING"],
+                         ['กล่อง head: ช่องส่ง end ยังไม่ได้เขียน "ส่งเมื่อ…" AI จะเลือกช่องนี้จากชื่ออย่างเดียว'])
+        # … unless that one is the way broken work leaves (the box does not choose it)
+        head["on_fail"] = "end"
+        self.assertNotIn("PORT_WHEN_MISSING", codes(compile_flow(flow(nodes, edges))))
+        del head["on_fail"]
+        # no "ส่งเมื่อ" at all is as before: no warning
+        for p in head["outputs"]:
+            p.pop("when", None)
+        self.assertNotIn("PORT_WHEN_MISSING", codes(compile_flow(flow(nodes, edges))))
+        # a wrong value is refused, not guessed
+        for bad in (["ข่าว"], 5, "ก" * 301):
+            head["outputs"][0]["when"] = bad
+            self.assertIn("PORT_WHEN", codes(compile_flow(flow(nodes, edges)), "error"), bad)
+        head["outputs"][0].pop("when")
+        head["inputs"][0]["when"] = "ข่าว"
+        self.assertIn("PORT_WHEN_IN", codes(compile_flow(flow(nodes, edges)), "error"))
+
     def test_group_pass_through_inside(self):
         nodes = [box("a"), group("G"), box("b")]
         edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "G", "gout"),

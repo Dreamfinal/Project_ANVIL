@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
 import { later } from "./later";
 import { TEAM } from "./team/mode";
@@ -307,8 +307,13 @@ function PortFormat({ value, onChange }: { value?: string; onChange: (v: string 
   );
 }
 
-function PortList({ title, ports, showRequired, onChange, onRemove }: {
+/** a server-side limit too (compile.PORT_WHEN_MAX) */
+const PORT_WHEN_MAX = 300;
+
+function PortList({ title, ports, showRequired, showWhen, onChange, onRemove }: {
   title: string; ports: Port[]; showRequired?: boolean;
+  /** ➡ ส่งเมื่อ… under each output of a box, once it has two or more (owner 18 Nov 2026: a desk head picks the reporter) */
+  showWhen?: boolean;
   onChange: (ports: Port[]) => void; onRemove: (portId: string) => void;
 }) {
   return (
@@ -319,7 +324,8 @@ function PortList({ title, ports, showRequired, onChange, onRemove }: {
       </div>
       {ports.length === 0 && <div className="muted small">ยังไม่มีพอร์ต</div>}
       {ports.map((p, i) => (
-        <div key={p.id} className="port-row">
+        <Fragment key={p.id}>
+        <div className="port-row">
           <input value={p.name} onChange={(e) => onChange(ports.map((q, j) => j === i ? { ...q, name: e.target.value } : q))} />
           <PortFormat value={p.format} onChange={(format) => onChange(ports.map((q, j) => j === i ? { ...q, format } : q))} />
           {showRequired && (
@@ -330,6 +336,12 @@ function PortList({ title, ports, showRequired, onChange, onRemove }: {
           )}
           <button className="icon-btn" title="ลบพอร์ตนี้และท่อที่ต่ออยู่" onClick={() => onRemove(p.id)}>✕</button>
         </div>
+        {showWhen && (ports.length >= 2 || p.when) && (
+          <input className="port-when" value={p.when ?? ""} maxLength={PORT_WHEN_MAX} placeholder="ส่งเมื่อ… เช่น ข่าวการเมือง สภา เลือกตั้ง"
+            title="AI ของกล่องนี้อ่านข้อความนี้คู่กับชื่อกล่องที่ท่อนี้ไปถึง แล้วเลือกเองว่างานแต่ละชิ้นส่งทางไหน · ลบให้ว่าง = เลือกจากชื่อช่องอย่างเดียว"
+            onChange={(e) => onChange(ports.map((q, j) => j === i ? { ...q, when: e.target.value || undefined } : q))} />
+        )}
+        </Fragment>
       ))}
     </div>
   );
@@ -1312,7 +1324,7 @@ export default function Inspector(p: Props) {
       <h3>กล่อง</h3>
       <div className="field"><label>ชื่อ</label><input value={d.label} onChange={(e) => set({ label: e.target.value })} /></div>
       <PortList title="พอร์ตรับ (ด้านซ้าย)" ports={d.inputs} showRequired onChange={(inputs) => set({ inputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
-      <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
+      <PortList title="พอร์ตส่ง (ด้านขวา)" ports={d.outputs} showWhen onChange={(outputs) => set({ outputs })} onRemove={(pid) => p.onRemovePort(n.id, pid)} />
       {/* ⚠ ทางของงานพัง (phase 7 item 116, owner 17 Nov 2026: "ถ้างานเสร็จไปท่อนี้ ถ้างานพังไปอีกท่อนี้ ฉันจะต้องเห็นใน
           หน้า uxui จริงๆว่ามันไหลไปไหน") */}
       {d.outputs.length > 0 && (

@@ -40,6 +40,7 @@ COMMENTS_LATE = {"late", "คำตอบช้า"}  # 💬 รวมคำต�
 COMMENTS_PENDING = {"pending", "รอคำตอบ"}  # … for a story whose claims still wait for an answer
 COMMENTS_SHORT = {"missing", "ขาดผู้รับ"}  # 💬 เปิดคำขอ: a recipient the desk assigned has no request (item 83)
 FORMAT_RE = re.compile(r"^[A-Za-z0-9]{1,8}$")  # a port's file format: an extension like md, pdf, jpg
+PORT_WHEN_MAX = 300  # characters of an output's "ส่งเมื่อ…": a line or two, not a second AGENTS.md
 AGENT_TYPES = {"agent", "agent-python", "llm-cli"}
 SCRIPT_TYPES = {"python", "agent-python"}
 TOOLS_FORM = "เครื่องมือ"  # where a form box's schema and rules go in the job folder (worker.TOOLS_DIR)
@@ -188,6 +189,21 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 issues.add("error", "PORT_FORMAT", f"กล่อง {n['label']} พอร์ต{side} \"{p.get('name')}\": รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg", node=nid)
                 return {}
             return {"format": f.lower()}
+        # ➡ ส่งเมื่อ… (owner 18 Nov 2026: a desk head picks which reporter gets each story; the team kept the list
+        # in a Note): an output says when work goes out this way, and the Agent reads it beside the port's name
+        def when(p: dict[str, Any], side: str) -> dict[str, str]:
+            w = p.get("when")
+            if w is None or (isinstance(w, str) and not w.strip()):
+                return {}
+            if side == "รับ":
+                issues.add("error", "PORT_WHEN_IN", f"กล่อง {n['label']} พอร์ตรับ \"{p.get('name')}\": "
+                           "\"ส่งเมื่อ…\" ใช้กับพอร์ตส่งเท่านั้น", node=nid)
+                return {}
+            if not isinstance(w, str) or len(w.strip()) > PORT_WHEN_MAX:
+                issues.add("error", "PORT_WHEN", f"กล่อง {n['label']} พอร์ตส่ง \"{p.get('name')}\": \"ส่งเมื่อ…\" "
+                           f"ต้องเป็นข้อความไม่เกิน {PORT_WHEN_MAX} ตัวอักษร", node=nid)
+                return {}
+            return {"when": w.strip()}
         # ⚠ ทางของงานพัง (phase 7 item 116, owner 17 Nov 2026: "ถ้างานเสร็จไปท่อนี้ ถ้างานพังไปอีกท่อนี้ ฉันจะต้องเห็น
         # ในหน้า uxui จริงๆว่ามันไหลไปไหน"): when the box gives up after its last try, what came in leaves by this output
         on_fail = raw.get("on_fail")
@@ -197,9 +213,10 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         boxes[nid] = {
             "label": n["label"],
             "path": path_of(nid),
-            "inputs": [{"id": pid, "name": p.get("name") or pid, "required": bool(p.get("required", True)), **fmt(p, "รับ")}
-                       for pid, p in n["ports"]["in"].items()],
-            "outputs": [{"id": pid, "name": p.get("name") or pid, **fmt(p, "ส่ง")} for pid, p in n["ports"]["out"].items()],
+            "inputs": [{"id": pid, "name": p.get("name") or pid, "required": bool(p.get("required", True)), **fmt(p, "รับ"),
+                        **when(p, "รับ")} for pid, p in n["ports"]["in"].items()],
+            "outputs": [{"id": pid, "name": p.get("name") or pid, **fmt(p, "ส่ง"), **when(p, "ส่ง")}
+                        for pid, p in n["ports"]["out"].items()],
             "executor": executor,
             "trigger": trigger,
             "concurrency": conc,
@@ -350,6 +367,21 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 routes[k] = sorted(r, key=lambda x: (x["box"], x["port"]))
             elif not out_edges.get(k):
                 sinks.append(k)
+
+    # ➡ where each way out of a box goes, read off the pipes as drawn (owner 18 Nov 2026): the Agent sees the next
+    # stop beside "ส่งเมื่อ…", so a new reporter wired in, or a box renamed, needs no list kept by hand
+    stop_label = {**{k: b["label"] for k, b in boxes.items()}, **{k: g["label"] for k, g in gates.items()}}
+    for bid, box in boxes.items():
+        for p in box["outputs"]:
+            p["to"] = list(dict.fromkeys(stop_label[r["box"]] for r in routes.get(_key(bid, p["id"]), [])))
+        if box["executor"].get("type") not in AGENT_TYPES:
+            continue
+        choices = [p for p in box["outputs"] if p["id"] != box.get("on_fail")]  # the broken-work way is not chosen
+        bare = [p["name"] for p in choices if "when" not in p]
+        if len(choices) >= 2 and 0 < len(bare) < len(choices):
+            issues.add("warning", "PORT_WHEN_MISSING",
+                       f"กล่อง {box['label']}: ช่องส่ง {', '.join(bare)} ยังไม่ได้เขียน \"ส่งเมื่อ…\" "
+                       "AI จะเลือกช่องนี้จากชื่ออย่างเดียว", node=bid)
 
     finish_boxes = set()
     for gid, gate in gates.items():

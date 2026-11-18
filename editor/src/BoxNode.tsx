@@ -103,7 +103,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
           </div>
         ))}
         {data.outputs.map((p, i) => (
-          <div key={p.id} className={`port-label out${pr.outWide(i) ? " wide" : ""}`} style={{ top: PORT_HEAD + pr.outRow(i) * ROW }} title={`${p.name}${p.format ? ` .${p.format}` : ""}`}>
+          <div key={p.id} className={`port-label out${pr.outWide(i) ? " wide" : ""}`} style={{ top: PORT_HEAD + pr.outRow(i) * ROW }} title={`${p.name}${p.format ? ` .${p.format}` : ""}${p.when ? `\nส่งเมื่อ: ${p.when}` : ""}`}>
             {p.id === data.on_fail && <span className="port-fail" title="ถ้ากล่องนี้ลองครบแล้วยังพัง แฟ้มที่รับมาจะไหลออกทางนี้">⚠ งานพัง</span>}
             <span className="port-name">{p.name}</span>{p.format && <span className="port-fmt">.{p.format}</span>}</div>
         ))}
