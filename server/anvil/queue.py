@@ -1042,6 +1042,60 @@ def revoke_worker(db: Database, wid: str) -> dict[str, Any]:
     return {"worker_id": wid, "revoked": True, "returned_jobs": _give_back_jobs(db, wid, "revoked")}
 
 
+# ---------------------------------------------------------------- a member's Worker updates itself (phase 7 item 130)
+# "current" = the files the owner's Server would hand out now (installer.kit_version), passed in by the caller.
+KIT_RE = re.compile(r"[0-9a-f]{8,64}")
+UPDATE_WAIT = 600  # an update asked for and not done by then (machine off, download failing) is asked again by a person
+
+
+def kit_state(w: dict[str, Any], current: str) -> str | None:
+    """How a member's machine stands: "current", "old" (it can update itself: ⟳ อัพเดท), "reinstall" (installed before
+    machines could update themselves: the installer once more). None = not a member's installed machine (the owner's
+    own machines run the Server's files)."""
+    if not w.get("member"):
+        return None
+    if not w.get("kit"):
+        return "reinstall"
+    return "current" if w["kit"] == current else "old"
+
+
+def updating(w: dict[str, Any], current: str) -> bool:
+    """An update was asked for, is not done yet and has not been waiting too long."""
+    asked = w.get("update_asked")
+    return kit_state(w, current) == "old" and bool(asked) and (now() - asked).total_seconds() < UPDATE_WAIT
+
+
+def note_kit(db: Database, worker: dict[str, Any], kit: str | None, current: str) -> bool:
+    """With each claim: the version the machine says it runs. True = it should update itself now (and take no job)."""
+    if kit is None:
+        return False  # a machine from before item 130 (or the owner's own): sends none
+    if not KIT_RE.fullmatch(kit):
+        raise QueueError(422, "BAD_KIT", "เลขรุ่นของเครื่องรับงานไม่ถูกต้อง")
+    change: dict[str, Any] = {}
+    if worker.get("kit") != kit:
+        change["$set"] = {"kit": kit}
+    if kit == current and worker.get("update_asked"):
+        change["$unset"] = {"update_asked": ""}  # done: the new files answer now
+    if change:
+        db.workers.update_one({"_id": worker["_id"]}, change)
+    return updating({**worker, "kit": kit}, current)
+
+
+def ask_update(db: Database, wid: str, current: str) -> dict[str, Any]:
+    """⟳ อัพเดท (the owner on the machines tab, or the member on the team web): the machine takes no new job, finishes
+    what it holds, loads the new files from this Server and opens itself again."""
+    w = _worker_or_404(db, wid)
+    state = kit_state(w, current)
+    if state is None:
+        raise QueueError(409, "WORKER_NOT_INSTALLED", "เครื่องนี้ไม่ได้ติดตั้งจากตัวติดตั้งของทีม ใช้ไฟล์ของ Server อยู่แล้ว ไม่ต้องอัพเดท")
+    if state == "reinstall":
+        raise QueueError(409, "WORKER_TOO_OLD", "เครื่องรับงานรุ่นนี้อัพเดทเองไม่ได้ ต้องติดตั้งใหม่ครั้งเดียวจากเว็บทีม (ครั้งต่อไปกดอัพเดทได้เลย)")
+    if state == "current":
+        raise QueueError(409, "WORKER_UP_TO_DATE", "เครื่องรับงานนี้เป็นรุ่นล่าสุดแล้ว")
+    db.workers.update_one({"_id": wid}, {"$set": {"update_asked": now()}})
+    return {"worker_id": wid, "updating": True}
+
+
 def clean_packages(py: Any) -> list[str] | None:
     """The Python packages (import names) a worker says it has; None = not sent this time."""
     if not isinstance(py, list):

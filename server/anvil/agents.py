@@ -19,6 +19,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+# box_agent / resolve live in agent_refs.py: the team web's browser runs them, and it has no pydantic or bodies.py
+# (owner 18 Nov 2026: with them here the team web's flow checker did not start, and ▶ รัน said "ต่อ Server ไม่ได้")
+from .agent_refs import box_agent, resolve  # noqa: F401  (agents.resolve / agents.box_agent: the Server's callers)
+
 KINDS = ("agent", "python", "agent-python")
 ID_RE = re.compile(r"^ag_[0-9A-Za-z]{6,40}$")
 MAX_DEF_BYTES = 4 * 1024 * 1024
@@ -115,12 +119,6 @@ def delete(db, aid: str, flow_dir: Path, projects: dict[str, Path] | None = None
     return {"deleted": aid}
 
 
-def box_agent(node: dict[str, Any]) -> str | None:
-    ex = node.get("executor") if isinstance(node, dict) else None
-    ref = ex.get("agent") if isinstance(ex, dict) else None
-    return ref.get("id") if isinstance(ref, dict) and isinstance(ref.get("id"), str) else None
-
-
 def uses(flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, dict[str, int]]:
     """How many boxes of each saved flow hold each Agent: {agent id: {flow name: boxes}}.
     projects = name → the project's ผัง.anvil.json (a project hides an old-style flow of the same name)."""
@@ -138,19 +136,3 @@ def uses(flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, d
                 out.setdefault(aid, {})
                 out[aid][name] = out[aid].get(name, 0) + 1
     return out
-
-
-def resolve(db, flow: dict[str, Any]) -> dict[str, Any]:
-    """The flow with every box's Agent taken from the library as it is now (all units of an Agent are
-    the same Agent). A box whose Agent is not in the library keeps the copy it holds."""
-    ids = {aid for n in flow.get("nodes") or [] if (aid := box_agent(n))}
-    if not ids:
-        return flow
-    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": list(ids)}}, {"def": 1, "name": 1})}
-    nodes = []
-    for n in flow.get("nodes") or []:
-        aid = box_agent(n)
-        if aid in lib:
-            n = {**n, "executor": {**lib[aid]["def"], "agent": {"id": aid, "name": lib[aid]["name"]}}}
-        nodes.append(n)
-    return {**flow, "nodes": nodes}

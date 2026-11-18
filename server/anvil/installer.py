@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import base64
+import hashlib
 import io
 import zipfile
 from pathlib import Path
@@ -102,20 +103,80 @@ exit /b %ANVIL_RC%
 """
 
 
+# The kit's version (phase 7 item 130, owner 18 Nov 2026: "ตัวรันในเครื่องน้องๆ ต้องติดตั้งใหม่ทุกครั้งที่มีอัพเดท ... ถ้ามันมี
+# แจ้งเตือนว่าต้องอัพเดทก่อน พอกดปุ่มปุ๊บ มันจะอัพเดทได้เลย"): a hash of the files themselves, so it changes whenever
+# they do, with no number to remember to raise. It goes into the kit as anvil/kit_version.txt; the member's Worker
+# sends it with each claim (X-Anvil-Kit) and the Server tells which machines are behind.
+VERSION_FILE = "kit_version.txt"
+# (the paths watched, their stamp, the kit's files or why there is no kit, the version): kit_version runs on every
+# claim, so the files are read again only when a watched one changed. The folder itself is watched too: a file
+# added or removed there changes its time, so a module that was missing is seen when it arrives.
+_kit_cache: tuple[list[Path], tuple, list[tuple[Path, str]] | KitIncomplete, str] | None = None
+
+
+def _stamp(paths: list[Path]) -> tuple:
+    out = []
+    for p in paths:
+        try:
+            st = p.stat()
+            out.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append(None)
+    return tuple(out)
+
+
+def _kit() -> tuple[list[tuple[Path, str]] | KitIncomplete, str]:
+    """The kit's files (or why there is no kit) and its version, as the files on disk are now: the Server is not
+    restarted for a Worker change, so nothing here is kept from when it started."""
+    global _kit_cache
+    if _kit_cache and _stamp(_kit_cache[0]) == _kit_cache[1]:
+        return _kit_cache[2], _kit_cache[3]
+    # watched: the folder, and every file that was read (while the kit is incomplete: every .py, as any may be fixed)
+    watch = [HERE, HERE.parent / "run_worker.py", *sorted(HERE.glob("*.py")), *(HERE / d for d in KIT_DATA)]
+    stamp = _stamp(watch)
+    try:
+        sources: list[tuple[Path, str]] | KitIncomplete = (
+            [(HERE.parent / "run_worker.py", "run_worker.py")] + [(HERE / f, f"anvil/{f}") for f in kit_files()])
+    except KitIncomplete as e:
+        sources = e
+    h = hashlib.sha256()
+    if isinstance(sources, KitIncomplete):
+        h.update(b"incomplete\0" + str(sources).encode("utf-8"))  # not a version any machine has, nor will get
+    else:
+        for p, name in sources:
+            h.update(name.encode("utf-8") + b"\0" + p.read_bytes() + b"\0")
+    if not isinstance(sources, KitIncomplete):  # complete: only the folder and the kit's own files can change it
+        before = dict(zip(watch, stamp))  # the times from before the files were read: a change since is still seen
+        watch = [HERE] + [p for p, _ in sources]
+        stamp = tuple(before[p] for p in watch)
+    _kit_cache = (watch, stamp, sources, h.hexdigest()[:16])
+    return sources, _kit_cache[3]
+
+
 def check_kit() -> None:
     """Raises KitIncomplete when the Worker files on disk now could not make a kit that starts."""
-    kit_files()
+    sources = _kit()[0]
+    if isinstance(sources, KitIncomplete):
+        raise sources
+
+
+def kit_version() -> str:
+    """The version of the Worker files on this machine now (a hash of the files, so it changes whenever they do)."""
+    return _kit()[1]
 
 
 def worker_kit() -> bytes:
-    """run_worker.py and the anvil files a Worker needs, as one zip (what the installer unpacks). Raises
-    KitIncomplete instead of a kit that would not start."""
-    files = kit_files()
+    """run_worker.py and the anvil files a Worker needs, with their version, as one zip (what the installer unpacks
+    and what a Worker updates itself from: /api/worker/kit). Raises KitIncomplete instead of a kit that would not
+    start."""
+    sources, version = _kit()
+    if isinstance(sources, KitIncomplete):
+        raise sources
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(HERE.parent / "run_worker.py", "run_worker.py")
-        for f in files:
-            z.write(HERE / f, f"anvil/{f}")
+        for p, name in sources:
+            z.write(p, name)
+        z.writestr(f"anvil/{VERSION_FILE}", version)
     return buf.getvalue()
 
 

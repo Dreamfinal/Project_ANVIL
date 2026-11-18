@@ -103,10 +103,20 @@ def me(db: Database, key: str | None) -> dict[str, Any]:
     if not m:
         raise MemberError(401, "MEMBER_UNKNOWN", "คำขอนี้ไม่มีแล้ว (หมดเวลาหรือหัวหน้าไม่รับ) ขอสิทธิ์ใหม่ได้")
     db.members.update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
-    w = db.workers.find_one({"_id": m.get("worker_id")}, {"name": 1, "last_seen": 1}) if m.get("worker_id") else None
+    w = db.workers.find_one({"_id": m.get("worker_id")}, KIT_FIELDS) if m.get("worker_id") else None
     return {"member_id": m["_id"], "name": m["name"], "code": m["code"], "status": m["status"], "role": m.get("role"),
             "role_label": ROLES.get(m.get("role") or "", ""), **({"guest": True} if m.get("guest") else {}),
-            "worker": {"name": w["name"], "online": _online(w.get("last_seen"), 20)} if w else None}
+            "worker": {"name": w["name"], "online": _online(w.get("last_seen"), 20), **_kit(w)} if w else None}
+
+
+# what the team web and the machines tab show about a member's Worker files (phase 7 item 130)
+KIT_FIELDS = {"name": 1, "last_seen": 1, "tags": 1, "slots": 1, "member": 1, "kit": 1, "update_asked": 1}
+
+
+def _kit(w: dict[str, Any]) -> dict[str, Any]:
+    from .installer import kit_version
+    current = kit_version()
+    return {"kit": q.kit_state(w, current) or "current", "updating": q.updating(w, current)}
 
 
 def check(db: Database, key: str | None, need: str = "view") -> dict[str, Any]:
@@ -240,7 +250,7 @@ def listing(db: Database) -> list[dict[str, Any]]:
     docs = sorted(db.members.find({"status": {"$ne": "rejected"}, "guest": {"$ne": True}}),  # the view link: its own place
                   key=lambda m: (order.get(m["status"], 9), -m["created_at"].timestamp()))
     wids = [m["worker_id"] for m in docs if m.get("worker_id")]
-    ws = {w["_id"]: w for w in db.workers.find({"_id": {"$in": wids}}, {"name": 1, "last_seen": 1, "tags": 1, "slots": 1})}
+    ws = {w["_id"]: w for w in db.workers.find({"_id": {"$in": wids}}, KIT_FIELDS)}
     # the runs each member started from the team web (phase 7 item 5), newest first: the owner can look at them
     from . import store
     runs: dict[str, list[dict[str, Any]]] = {}
@@ -259,7 +269,7 @@ def listing(db: Database) -> list[dict[str, Any]]:
                     "online": _online(m.get("last_seen")),
                     "worker": {"worker_id": w["_id"], "name": w["name"], "online": _online(w.get("last_seen"), 20),
                                "slots": w.get("slots", 1),
-                               "tools": [t for t in w.get("tags") or [] if t in ("codex", "claude")]} if w else None,
+                               "tools": [t for t in w.get("tags") or [] if t in ("codex", "claude")], **_kit(w)} if w else None,
                     "runs": [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
                               "cancelled": bool(r.get("cancelled"))} for r in mine]})
     return out

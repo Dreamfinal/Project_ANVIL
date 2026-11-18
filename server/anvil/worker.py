@@ -43,6 +43,12 @@ SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
 LOG_MAX = 2 * 1024 * 1024  # bytes of log.txt sent to the results page (the end of longer logs)
 PACKAGES_EVERY = 60  # seconds between re-checks of the Python packages this machine has
+# a member's machine updates itself (phase 7 item 130): the version of the files it runs (written into the kit by
+# installer.worker_kit; none when it runs from the Server's own folder), and the exit code that tells the start
+# script (start-worker.ps1 / .sh, made by the installer) to open the machine again on the new files
+KIT_VERSION_FILE = Path(__file__).with_name("kit_version.txt")
+UPDATED_EXIT = 75
+UPDATE_RETRY = 60  # seconds before trying again when the new files could not be loaded
 
 
 RECEIPT = "_ยืนยันการอ่าน.json"  # read receipt, written by the agent next to ports.json (not sent along)
@@ -1031,6 +1037,9 @@ class Client:
     def json(self, method: str, path: str, body: Any = None, headers: dict[str, str] | None = None) -> Any:
         return json.loads(self._req(method, path, body=body, headers=headers).decode("utf-8"))
 
+    def get_bytes(self, path: str) -> bytes:
+        return self._req("GET", path)
+
     def put_file(self, path: Path) -> dict[str, Any]:
         h = hashlib.sha256()
         with open(path, "rb") as f:
@@ -1060,6 +1069,58 @@ def port_dir(name: str, pid: str, used: set[str]) -> str:
 
 
 WANT = {"slots": 0}  # how many jobs at once the Server last asked for (claim / heartbeat answers)
+
+
+def kit_version() -> str | None:
+    """The version of the files this machine runs (phase 7 item 130); None = the Server's own folder, not a kit."""
+    try:
+        return KIT_VERSION_FILE.read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
+def self_update(c: Client, app: Path | None = None) -> str:
+    """Replace this machine's files with the Server's current kit (⟳ อัพเดท, phase 7 item 130) and return the new
+    version. The folder is swapped whole (app → app.old, app.new → app) so a half-loaded kit is never run; where
+    Windows will not rename the folder, the new files are copied over the old ones. Raises when it could not."""
+    import io
+    import zipfile
+    app = app or Path(__file__).resolve().parent.parent  # the folder with run_worker.py (another one: tests)
+    data = c.get_bytes("/api/worker/kit")
+    new, old = app.with_name(app.name + ".new"), app.with_name(app.name + ".old")
+    shutil.rmtree(new, ignore_errors=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for n in z.namelist():
+            if n.startswith(("/", "\\")) or ".." in Path(n).parts or ":" in n:
+                raise RuntimeError(f"ไฟล์ชุดใหม่มีชื่อไฟล์แปลก ({n}) ไม่ใช้")
+        z.extractall(new)
+    version = (new / "anvil" / KIT_VERSION_FILE.name).read_text(encoding="utf-8").strip() if (new / "anvil" / KIT_VERSION_FILE.name).exists() else ""
+    if not version or not (new / "run_worker.py").exists() or not (new / "anvil" / "worker.py").exists():
+        shutil.rmtree(new, ignore_errors=True)
+        raise RuntimeError("ไฟล์ชุดใหม่ไม่ครบ")
+    # the new files must start before they replace the ones that work: a kit missing a module would otherwise stop
+    # every member's machine at once, and the machine could not update itself out of it
+    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import anvil.worker",
+                        str(new)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    if r.returncode != 0:
+        shutil.rmtree(new, ignore_errors=True)
+        raise RuntimeError("ไฟล์ชุดใหม่เปิดไม่ขึ้น: " + ((r.stderr or "").strip().splitlines() or ["?"])[-1])
+    shutil.rmtree(old, ignore_errors=True)
+    try:
+        os.replace(app, old)
+    except OSError:
+        # a file inside is still open (Windows): write the new files over the old ones instead
+        shutil.copytree(new, app, dirs_exist_ok=True)
+        shutil.rmtree(new, ignore_errors=True)
+        return version
+    try:
+        os.replace(new, app)
+    except OSError:
+        os.replace(old, app)  # put the old files back: this machine keeps working as it was
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+    return version
 
 
 class LogWatch:
@@ -2812,6 +2873,9 @@ def main(argv: list[str] | None = None) -> None:
     backoff = 0.2
     last_parent_check = 0.0
     shown_slots = a.slots
+    kit = kit_version()
+    update = {"asked": False, "next_try": 0.0}  # ⟳ อัพเดท asked by the Server (phase 7 item 130)
+    exit_code = 0
     while not stop.is_set():
         if a.parent_pid and time.time() - last_parent_check > 2:
             last_parent_check = time.time()
@@ -2819,6 +2883,22 @@ def main(argv: list[str] | None = None) -> None:
                 log("Server ที่เปิด Worker นี้ปิดไปแล้ว หยุดทำงาน")
                 break
         running = [t for t in running if t.is_alive()]
+        if update["asked"]:
+            # no new job (the Server gives none either): the jobs held finish first, then the new files, then open again
+            if running:
+                time.sleep(0.5)
+                continue
+            update["asked"] = False
+            if time.time() >= update["next_try"]:
+                log("  กำลังอัพเดทเครื่องรับงาน (โหลดไฟล์ชุดใหม่จากเครื่องหัวหน้า) …")
+                try:
+                    v = self_update(c)
+                    log(f"  อัพเดทแล้ว (รุ่น {v}) · กำลังเปิดเครื่องรับงานใหม่")
+                    exit_code = UPDATED_EXIT
+                    break
+                except Exception as e:
+                    update["next_try"] = time.time() + UPDATE_RETRY
+                    log(f"  อัพเดทไม่ได้: {e} · ใช้ไฟล์เดิมต่อ ลองใหม่ใน {UPDATE_RETRY} วินาที")
         # the number of jobs at once follows the work waiting for this machine (owner 10 Nov 2026: "ถ้าเลือกจะรัน 10
         # session มันก็ต้องรันพร้อมกันได้ 10 session"): the Server says how many with each claim and heartbeat · no
         # ceiling here either (owner 17 Nov 2026: "ถ้าฉันรันแล้วค้างนั่นแหละเพดานที่ฉันต้องรู้ด้วยตัวฉันเอง")
@@ -2840,7 +2920,13 @@ def main(argv: list[str] | None = None) -> None:
             body: dict[str, Any] = {"tags": tags}
             if packages != packages_sent:
                 body["py"] = packages
-            got = c.json("POST", "/api/worker/claim", body)
+            got = c.json("POST", "/api/worker/claim", body, headers={"X-Anvil-Kit": kit} if kit else None)
+            if got.get("update") and kit:
+                update["asked"] = True  # the package list was not stored: it goes again with the next claim
+                down_since = None
+                if time.time() < update["next_try"]:
+                    time.sleep(2)  # the last try failed a moment ago: wait (the Server holds the jobs meanwhile)
+                continue
             if isinstance(got.get("slots"), int):
                 WANT["slots"] = got["slots"]
             job = got["job"]
@@ -2886,6 +2972,8 @@ def main(argv: list[str] | None = None) -> None:
         running.append(t)
     for t in running:
         t.join(timeout=30)
+    if exit_code:
+        sys.exit(exit_code)
 
 
 if __name__ == "__main__":

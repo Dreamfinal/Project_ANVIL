@@ -1,12 +1,12 @@
 """The team web (phase 6) runs the server's own checks inside the browser (Pyodide): the same compile.py,
-panel.py, panelstore.py, agents.py and pyscan.py, so a flow that passes here passes on the owner's ANVIL.
+panel.py, panelstore.py, agent_refs.py and pyscan.py, so a flow that passes here passes on the owner's ANVIL.
 
 What the server keeps in MongoDB comes from the browser instead: stored files are handed in (BLOBS) before
 a call, and the Agent library is passed with each flow."""
 
 import json
 
-from anvil import agents as agents_mod
+from anvil import agent_refs
 from anvil import panelstore
 from anvil.compile import compile_flow, for_editor
 from anvil.panel import MAX_BYTES, PanelError, panel_health
@@ -71,8 +71,8 @@ def compile_json(flow_json: str, agents_json: str, ids_json: str = "null") -> st
         AGENTS[a["id"]] = a
     ids = json.loads(ids_json)
     db = _DB([AGENTS[i] for i in ids if i in AGENTS] if isinstance(ids, list) else json.loads(agents_json))
-    if any(agents_mod.box_agent(n) for n in flow.get("nodes") or []):
-        flow = agents_mod.resolve(db, flow)
+    if any(agent_refs.box_agent(n) for n in flow.get("nodes") or []):
+        flow = agent_refs.resolve(db, flow)
     r = compile_flow(flow)
     if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []) or MAIN["ref"]:
         extra = panelstore.panel_issues(db, flow)

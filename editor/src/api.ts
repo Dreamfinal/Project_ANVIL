@@ -216,7 +216,9 @@ export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: 
 /** phase 7 item 2: a request from the team web, or a member the owner let in */
 export type MemberInfo = { member_id: string; name: string; code: string; status: "pending" | "approved" | "suspended";
   role: "edit" | "view"; created_at: string; approved_at: string | null; last_seen: string | null; online: boolean;
-  worker: { worker_id: string; name: string; online: boolean; slots: number; tools: string[] } | null;
+  worker: { worker_id: string; name: string; online: boolean; slots: number; tools: string[];
+    /** phase 7 item 130: "old" = ⟳ อัพเดท loads the newer files · "reinstall" = the member installs once more */
+    kit?: "current" | "old" | "reinstall"; updating?: boolean } | null;
   /** phase 7 item 5: the runs they started from the team web, newest first (up to 3) */
   runs?: { run_id: string; name: string; created_at: string; cancelled: boolean }[] };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
@@ -433,6 +435,8 @@ export const api = {
   approveMember: (id: string, role: "edit" | "view") => call<Record<string, unknown>>("POST", `/api/members/${id}/approve`, { role }),
   manageMember: (id: string, action: "reject" | "suspend" | "remove") =>
     call<Record<string, unknown>>("POST", `/api/members/${id}/${action}`),
+  /** ⟳ อัพเดท a member's machine (phase 7 item 130): it finishes what it holds, loads the new files, opens again */
+  updateWorker: (wid: string) => call<{ updating: boolean }>("POST", `/api/workers/${wid}/update`),
   /** the team web's view-only link (phase 7 item 76): anyone with it sees the factories opened to the team */
   viewLink: () => call<ViewLink>("GET", "/api/view-link"),
   setViewLink: (action: "new" | "off") => call<ViewLink>("POST", "/api/view-link", { action }),

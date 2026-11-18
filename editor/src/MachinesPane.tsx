@@ -280,6 +280,14 @@ export default function MachinesPane({ workers, server, live, colors, boxLabel, 
               {m.worker ? <span className="badge tool" title="เครื่องนี้รับเฉพาะงานที่คนนี้สั่ง ใช้โควตา Codex ของเขาเอง">
                 🖥 {m.worker.name}{m.worker.online ? " · ออนไลน์" : ""}</span>
                 : <span className="badge">ยังไม่มีเครื่องรับงาน</span>}
+              {/* phase 7 item 130: the member's machine runs older files than this machine has */}
+              {m.worker?.kit === "reinstall" && <span className="badge" title="ติดตั้งไว้ก่อนที่เครื่องรับงานจะอัพเดทเองได้ ให้เขากด ติดตั้งใหม่ ที่หน้าแรกเว็บทีมครั้งเดียว ครั้งต่อไปกดอัพเดทได้เลย">
+                ⚠ รุ่นเก่า ต้องติดตั้งใหม่ครั้งเดียว</span>}
+              {m.worker?.kit === "old" && (m.worker.updating
+                ? <span className="badge" title="ทำงานที่ค้างให้เสร็จก่อน แล้วโหลดรุ่นใหม่และเปิดใหม่เอง (ถ้าเครื่องปิดอยู่ อัพเดทตอนเปิด)">⟳ กำลังอัพเดท</span>
+                : <button className="link small" title="เครื่องนี้ทำงานที่ค้างให้เสร็จก่อน แล้วโหลดรุ่นใหม่จากเครื่องนี้และเปิดใหม่เอง"
+                  onClick={() => { const w = m.worker!; api.updateWorker(w.worker_id).then(() => { say(`สั่งอัพเดทเครื่อง ${w.name} แล้ว`); loadMembers(); },
+                    (e) => say(`อัพเดทไม่ได้: ${(e as Error).message}`)); }}>⟳ อัพเดทเครื่องรับงาน</button>)}
             </div>
             {!!m.runs?.length && onWatchRun && (
               <div className="small m-runs">รันล่าสุด:{" "}

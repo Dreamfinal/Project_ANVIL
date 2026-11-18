@@ -1511,7 +1511,7 @@ class ServerTests(unittest.TestCase):
         s, data = kit(inst["ticket"])
         self.assertEqual(s, 200)
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            self.assertEqual(sorted(z.namelist()), sorted(["run_worker.py"] + [f"anvil/{f}" for f in kit_files()]))
+            self.assertEqual(sorted(z.namelist()), sorted(["run_worker.py", "anvil/kit_version.txt"] + [f"anvil/{f}" for f in kit_files()]))
             z.extractall(self.tmp / "kit")
         # the files are enough: every module in the kit imports with nothing else around (the ones worker.py loads
         # only inside a function too, e.g. docstore for 📄 คลังเอกสาร)
@@ -1722,6 +1722,93 @@ class ServerTests(unittest.TestCase):
             self.assertIn("ต่อเครื่องหัวหน้าไม่ได้", out)
             self.assertNotIn("เจอที่อยู่ใหม่", out, "an installer for a typed address does not look elsewhere")
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
+
+    def test_9f_a_members_machine_updates_itself(self):
+        """Phase 7 item 130 (owner 18 Nov 2026: "ถ้ามันมีแจ้งเตือนว่าต้องอัพเดทก่อน พอกดปุ่มปุ๊บ มันจะอัพเดทได้เลย"): a member's
+        machine running older files shows as behind on the team web and the machines tab; ⟳ อัพเดท makes it load the
+        Server's files, put them in place and end with 75 (the start script opens it again), and then it is current."""
+        import io
+        import zipfile
+        from anvil import queue as q
+        from anvil.installer import kit_version
+        far = {"X-Forwarded-For": "203.0.113.33"}
+        s, m = self.req("POST", "/api/members/request", {"name": "อัพ"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        ticket = self.req("POST", "/api/members/installer", {"server": self.url, "os": "windows", "sheet": False}, key)[1]["ticket"]
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        r = urllib.request.Request(self.url + "/api/members/worker-kit", headers={**far, "X-Member-Ticket": ticket})
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            data = resp.read()
+        home = self.tmp / "update-home"
+        app = home / "app"
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            self.assertEqual(z.read("anvil/kit_version.txt").decode(), kit_version(), "the kit says which version it is")
+            z.extractall(app)
+        (app / "anvil" / "kit_version.txt").write_text("0123456789abcdef", encoding="utf-8")  # an older machine
+        (app / "anvil" / "gone.py").write_text("# not in the new kit\n", encoding="utf-8")
+        me = lambda: self.req("GET", "/api/members/me", headers=key)[1]["worker"] or {}  # noqa: E731
+        args = [sys.executable, str(app / "run_worker.py"), "--server", self.url, "--name", "PC-อัพ", "--slots", "1",
+                "--key-file", str(home / "worker-key.json"), "--no-auto-tags", "--idle-exit", "120"]
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        log = open(self.tmp / "update.log", "wb")
+        p = subprocess.Popen(args + ["--ticket", ticket], env=env, cwd=str(home), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        self.addCleanup(lambda: (p.poll() is None and p.kill(), log.close()))
+        out = lambda: (self.tmp / "update.log").read_text("utf-8", "replace")  # noqa: E731
+        deadline = time.time() + 60
+        while time.time() < deadline and me().get("kit") != "old":
+            time.sleep(0.5)
+        self.assertEqual((me().get("kit"), me().get("updating")), ("old", False), out())
+        owner = next(x for x in self.req("GET", "/api/members")[1]["members"] if x["member_id"] == m["member_id"])
+        self.assertEqual(owner["worker"]["kit"], "old", "the owner sees it on the machines tab too")
+
+        s, r = self.req("POST", "/api/team/worker/update", None, key)  # the member's own ⟳ อัพเดท
+        self.assertEqual((s, r.get("updating")), (200, True), r)
+        self.assertTrue(me()["updating"])
+        p.wait(timeout=60)
+        self.assertEqual(p.returncode, 75, "ends with 75: the start script opens it again\n" + out())
+        self.assertIn("อัพเดทแล้ว", out())
+        self.assertEqual((app / "anvil" / "kit_version.txt").read_text(encoding="utf-8"), kit_version())
+        self.assertFalse((app / "anvil" / "gone.py").exists(), "the folder is the new kit, not old and new mixed")
+        self.assertFalse((home / "app.new").exists() or (home / "app.old").exists(), "nothing left beside it")
+
+        # a kit that would not start (a module missing) never replaces files that work
+        from anvil.worker import self_update
+        broken = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(data)) as z, zipfile.ZipFile(broken, "w") as b:
+            for n in z.namelist():
+                if n != "anvil/compile.py":
+                    b.writestr(n, z.read(n))
+        fake = type("FakeClient", (), {"get_bytes": lambda _self, path: broken.getvalue()})()
+        spare = self.tmp / "spare-home" / "app"
+        shutil.copytree(app, spare)
+        with self.assertRaisesRegex(RuntimeError, "เปิดไม่ขึ้น"):
+            self_update(fake, spare)
+        self.assertTrue((spare / "anvil" / "compile.py").is_file(), "the working files stay")
+        self.assertFalse((spare.parent / "app.new").exists())
+
+        p2 = subprocess.Popen(args, env=env, cwd=str(home), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        self.addCleanup(lambda: p2.poll() is None and p2.kill())
+        deadline = time.time() + 60
+        while time.time() < deadline and me().get("kit") != "current":
+            time.sleep(0.5)
+        self.assertEqual((me().get("kit"), me().get("updating")), ("current", False), out())
+        s, r = self.req("POST", "/api/team/worker/update", None, key)
+        self.assertEqual((s, r.get("code")), (409, "WORKER_UP_TO_DATE"), r)
+        p2.kill()
+        p2.wait(timeout=30)
+
+        # the owner's own button: another member's machine from before item 130 (no version) needs the installer once
+        s, m2 = self.req("POST", "/api/members/request", {"name": "เก่า"}, far)
+        key2 = {**far, "X-Member-Key": m2["key"]}
+        t2 = self.req("POST", "/api/members/installer", {"server": self.url, "os": "windows", "sheet": False}, key2)[1]["ticket"]
+        s, w = self.req("POST", "/api/workers/register", {"name": "PC-เก่า", "tags": [], "slots": 1}, {**far, "X-Member-Ticket": t2})
+        self.assertEqual(s, 200, w)
+        self.assertEqual(self.req("GET", "/api/members/me", headers=key2)[1]["worker"]["kit"], "reinstall")
+        s, r = self.req("POST", f"/api/workers/{w['worker_id']}/update")
+        self.assertEqual((s, r.get("code")), (409, "WORKER_TOO_OLD"), r)
+        self.assertIsNone(q.kit_state({"_id": "w"}, kit_version()), "the owner's own machines run the Server's files")
+        for mid in (m["member_id"], m2["member_id"]):
+            self.req("POST", f"/api/members/{mid}/suspend")
 
 
 if __name__ == "__main__":

@@ -185,8 +185,14 @@ PC="${ANVIL_PC_NAME:-$(scutil --get ComputerName 2>/dev/null || hostname -s 2>/d
   fi
   printf 'export PATH="$PATH":/opt/homebrew/bin:/usr/local/bin\n'
   printf 'cd %s || exit 1\n' "$(q "$DIR")"
-  printf 'exec %s %s --server %s --name %s --slots 1 --key-file %s\n' \
+  # 75 = it updated itself (⟳ อัพเดท, phase 7 item 130): open it again at once, on the new files
+  printf 'while :; do\n'
+  printf '  %s %s --server %s --name %s --slots 1 --key-file %s\n' \
     "$(q "$PY")" "$(q "$APP/run_worker.py")" "$(q "$SPEC")" "$(q "$PC")" "$(q "$KEY_FILE")"
+  printf '  rc=$?\n'
+  printf '  [ "$rc" = 75 ] || exit "$rc"\n'
+  printf '  echo "อัพเดทเครื่องรับงานแล้ว · กำลังเปิดใหม่ …"\n'
+  printf 'done\n'
 } > "$START"
 chmod +x "$START"
 if [ -z "${ANVIL_INSTALL_NO_SHORTCUTS:-}" ]; then
@@ -227,4 +233,10 @@ export PYTHONIOENCODING=utf-8
 [ -n "$CODEX" ] && export ANVIL_CODEX="$CODEX" PATH="$(dirname "$CODEX"):$PATH"
 args=("$APP/run_worker.py" --server "$SPEC" --ticket "$TICKET" --name "$PC" --slots 1 --key-file "$KEY_FILE")
 [ -n "${ANVIL_INSTALL_IDLE_EXIT:-}" ] && args+=(--idle-exit "$ANVIL_INSTALL_IDLE_EXIT")
-"$PY" "${args[@]}"
+# 75 = it updated itself (⟳ อัพเดท, phase 7 item 130): open it again on the new files (the key file is there by then)
+while :; do
+  "$PY" "${args[@]}"
+  rc=$?
+  [ "$rc" = 75 ] || exit "$rc"
+  say 'อัพเดทเครื่องรับงานแล้ว · กำลังเปิดใหม่ …'
+done

@@ -43,6 +43,7 @@ import type { LibAgent, Pick } from "./api";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
+import MachineUpdate from "./team/MachineUpdate";
 import { useLive } from "./live";
 import { every, ifNew } from "./poll";
 import { alsoRunsOf, closedRuns, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
@@ -1904,6 +1905,8 @@ function Editor() {
                 { label: "ตั้งค่าเอง…", hint: "เปิดหน้าต่างรัน", onClick: () => openRun() },
               ]} />
             </span>}
+            {/* ⟳ อัพเดท the member's machine: there only while it runs older files (phase 7 item 130) */}
+            {teamLinked && <MachineUpdate worker={teamLink?.worker} say={say} onAsked={refreshTeamLink} />}
           </> : <span className="split">
             <button className="run-btn" onClick={() => openRun()}
               title={myRuns.length ? "เริ่มอีกรอบ รันคู่กับรอบที่รันอยู่ (บันทึก เผยแพร่ แล้วเริ่ม)" : "บันทึก เผยแพร่ แล้วเริ่มรันผังนี้"}>

@@ -182,7 +182,9 @@ Step 'ไอคอนเปิดเครื่องรับงาน'
 $pc = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'PC' }
 # start-worker.ps1: from the desktop icon a window (closing it stops the machine); with -Auto (the team web's
 # "anvil-worker://" link, owner 10 Nov 2026: "แค่กดรันมันก็ควรจะเปิดให้โดยอัติโนมัติ พอเลิกรันก็ปิดไป") no window,
-# and it closes itself after 10 minutes without work. Only one runs at a time (worker.pid).
+# and it closes itself after 10 minutes without work. Only one runs at a time (worker.pid). The machine ends with
+# 75 after ⟳ อัพเดท (phase 7 item 130: it put the new files in place): opened again at once, on the new files.
+# ($p.Handle is read first: without it PowerShell 5.1 may not know a started process's exit code)
 $startText = @(
   "param([switch]`$Auto)",
   "`$Host.UI.RawUI.WindowTitle = 'ANVIL เครื่องรับงาน'",
@@ -196,14 +198,19 @@ $startText = @(
   "`$wargs = @($(Q (Join-Path $App 'run_worker.py')), '--server', $(Q $Spec), '--name', $(Q $pc), '--slots', '1', '--key-file', $(Q $KeyFile))",
   "if (`$Auto) { `$wargs += @('--idle-exit', `$(if (`$env:ANVIL_AUTO_IDLE) { `$env:ANVIL_AUTO_IDLE } else { '600' })) }",
   "`$line = (`$wargs | ForEach-Object { '`"' + `$_ + '`"' }) -join ' '",
-  "if (`$Auto) {",
-  "  `$p = Start-Process -FilePath $(Q $Py) -ArgumentList `$line -WindowStyle Hidden -PassThru -RedirectStandardOutput $(Q (Join-Path $Dir 'worker-log.txt')) -RedirectStandardError $(Q (Join-Path $Dir 'worker-error.txt'))",
-  "} else {",
-  "  Write-Host 'เครื่องรับงาน ANVIL ของ $($Member.Replace("'", "''")) · ปิดหน้าต่างนี้ = หยุดรับงาน'",
-  "  `$p = Start-Process -FilePath $(Q $Py) -ArgumentList `$line -NoNewWindow -PassThru",
-  "}",
-  "Set-Content -Path `$pidFile -Value `$p.Id",
-  "`$p.WaitForExit()",
+  "if (-not `$Auto) { Write-Host 'เครื่องรับงาน ANVIL ของ $($Member.Replace("'", "''")) · ปิดหน้าต่างนี้ = หยุดรับงาน' }",
+  "do {",
+  "  if (`$Auto) {",
+  "    `$p = Start-Process -FilePath $(Q $Py) -ArgumentList `$line -WindowStyle Hidden -PassThru -RedirectStandardOutput $(Q (Join-Path $Dir 'worker-log.txt')) -RedirectStandardError $(Q (Join-Path $Dir 'worker-error.txt'))",
+  "  } else {",
+  "    `$p = Start-Process -FilePath $(Q $Py) -ArgumentList `$line -NoNewWindow -PassThru",
+  "  }",
+  "  `$null = `$p.Handle",
+  "  Set-Content -Path `$pidFile -Value `$p.Id",
+  "  `$p.WaitForExit()",
+  "  `$rc = `$p.ExitCode",
+  "  if (`$rc -eq 75 -and -not `$Auto) { Write-Host 'อัพเดทเครื่องรับงานแล้ว · กำลังเปิดใหม่ …' }",
+  "} while (`$rc -eq 75)",
   "Remove-Item `$pidFile -ErrorAction SilentlyContinue",
   "if (-not `$Auto) { Read-Host 'เครื่องรับงานหยุดแล้ว กด Enter เพื่อปิด' }"
 ) -join "`r`n"
@@ -290,8 +297,15 @@ if ($env:ANVIL_INSTALL_IDLE_EXIT) { $wargs += @('--idle-exit', $env:ANVIL_INSTAL
 # this window is the machine now: the team web's "open it" finds it open and does not start a second one
 $pidFile = Join-Path $Dir 'worker.pid'
 $line = ($wargs | ForEach-Object { '"' + $_ + '"' }) -join ' '
-$p = Start-Process -FilePath $Py -ArgumentList $line -NoNewWindow -PassThru
-Set-Content -Path $pidFile -Value $p.Id
-$p.WaitForExit()
+# 75 = it updated itself (⟳ อัพเดท, phase 7 item 130): open it again on the new files (the key file is there by then,
+# so the ticket is not used again)
+do {
+  $p = Start-Process -FilePath $Py -ArgumentList $line -NoNewWindow -PassThru
+  $null = $p.Handle
+  Set-Content -Path $pidFile -Value $p.Id
+  $p.WaitForExit()
+  $rc = $p.ExitCode
+  if ($rc -eq 75) { Say 'อัพเดทเครื่องรับงานแล้ว · กำลังเปิดใหม่ …' }
+} while ($rc -eq 75)
 Remove-Item $pidFile -ErrorAction SilentlyContinue
-exit $p.ExitCode
+exit $rc

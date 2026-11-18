@@ -2763,6 +2763,25 @@ def worker_revoke(wid: str) -> dict[str, Any]:
     return q.revoke_worker(get_db(), wid)
 
 
+# ⟳ อัพเดท a member's machine (phase 7 item 130): the owner for any member's machine, the member for their own
+def _ask_update(wid: str) -> dict[str, Any]:
+    from .installer import check_kit, kit_version
+    check_kit()  # files that could not make a kit: the machine would stop taking jobs only to fail the update
+    return q.ask_update(get_db(), wid, kit_version())
+
+
+@app.post("/api/workers/{wid}/update", dependencies=[Depends(require_admin)])
+def worker_update(wid: str) -> dict[str, Any]:
+    return _ask_update(wid)
+
+
+@app.post("/api/team/worker/update")
+def team_worker_update(member: dict = Depends(require_member_edit)) -> dict[str, Any]:
+    if not member.get("worker_id"):
+        raise HTTPException(404, "ยังไม่ได้ติดตั้งเครื่องรับงาน")
+    return _ask_update(member["worker_id"])
+
+
 @app.post("/api/members/request")
 @open_route("anyone with the address may ask to join; only the owner lets them in")
 def member_request(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
@@ -3499,12 +3518,26 @@ def register_worker(request: Request, body: dict[str, Any] = Body(...),
 
 
 @app.post("/api/worker/claim")
-def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require_worker)) -> dict[str, Any]:
+def worker_claim(body: dict[str, Any] = Body(default={}), worker=Depends(require_worker),
+                 x_anvil_kit: str | None = Header(default=None)) -> dict[str, Any]:
+    from .installer import kit_version
+    # a member's machine asked to update (⟳ อัพเดท, phase 7 item 130) takes no new job: it finishes what it holds,
+    # loads the new files (/api/worker/kit) and opens itself again
+    if x_anvil_kit is not None and q.note_kit(get_db(), worker, x_anvil_kit, kit_version()):
+        return {"job": None, "update": True}
     tags = body.get("tags")
     tags = [str(t)[:100] for t in tags][:200] if isinstance(tags, list) else None
     job = q.claim(get_db(), worker, tags, q.clean_packages(body.get("py")))
     # how many at once: follows the work waiting for this machine ("รันพร้อมกัน n ชุด")
     return {"job": job, "slots": q.want_slots(get_db(), {**worker, **({"tags": tags} if tags is not None else {})})}
+
+
+@app.get("/api/worker/kit")
+def worker_kit_update(worker=Depends(require_worker)) -> Response:
+    """The Worker files now, for a machine updating itself (phase 7 item 130): the same zip the installer unpacks."""
+    from .installer import worker_kit
+    return Response(worker_kit(), media_type="application/zip",
+                    headers={"Content-Disposition": "attachment; filename=\"anvil-worker.zip\""})
 
 
 @app.post("/api/worker/jobs/{job_id}/heartbeat")

@@ -13,7 +13,10 @@ const KEY = "anvil.team.member";
 export type Membership = { server: string; server_id?: string; found?: boolean; member_id: string; key: string; code: string;
   ticket: string; name: string; at: string; guest?: boolean };
 export type MemberState = { member_id: string; name: string; code: string; status: "pending" | "approved" | "rejected" | "suspended";
-  role: "edit" | "view" | null; role_label: string; worker: { name: string; online: boolean } | null; guest?: boolean };
+  role: "edit" | "view" | null; role_label: string; worker: MyMachine | null; guest?: boolean };
+/** the member's own Worker. kit (phase 7 item 130): "current" · "old" = newer files on the owner's machine, ⟳ อัพเดท
+ *  loads them · "reinstall" = installed before machines could update themselves (the installer once more) */
+export type MyMachine = { name: string; online: boolean; kit?: "current" | "old" | "reinstall"; updating?: boolean };
 
 /** 👁 the view-only link (phase 7 item 76): "…workers.dev/#view=mk_…" (after "#", so it never reaches any server's log) */
 export const viewKeyInLink = (): string | null => {
@@ -239,6 +242,8 @@ export function useTeamLink(on: boolean): [TeamLink, () => void] {
 }
 
 export const myState = (m: Membership) => withBoss(m, (s) => call<MemberState>(s, "GET", "/api/members/me", undefined, m.key));
+/** ⟳ อัพเดท (phase 7 item 130): the member's machine finishes what it holds, loads the new files and opens itself again */
+export const updateMyMachine = (m: Membership) => memberCall<{ updating: boolean }>(m, "POST", "/api/team/worker/update");
 export const teamFlows = (m: Membership) =>
   withBoss(m, (s) => call<{ flows: TeamFlow[]; role: string; name: string }>(s, "GET", "/api/team/flows", undefined, m.key));
 /** Open this person's receiving machine (owner 10 Nov 2026: "แค่กดรันมันก็ควรจะเปิดให้โดยอัติโนมัติ พอเลิกรันก็ปิดไป"):
