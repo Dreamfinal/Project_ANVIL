@@ -118,6 +118,10 @@ try {
     -OutFile $zip -MaximumRedirection 0 -TimeoutSec 120
 } catch {
   $why = "$($_.Exception.Message)"
+  $detail = ''
+  try { $detail = ($_.ErrorDetails.Message | ConvertFrom-Json).detail } catch {}
+  # 503 = the files on the owner's machine are incomplete (installer.KitIncomplete): their own Thai reason
+  if ($why -match '503' -and $detail) { Fail "เครื่องหัวหน้ายังส่งโปรแกรมเครื่องรับงานให้ไม่ได้: $detail" }
   if ($why -match '403') { Fail "ไฟล์ติดตั้งนี้ใช้ไม่ได้แล้ว (เป็นไฟล์เก่า ใช้ติดตั้งไปแล้ว หมดอายุ หรือถูกระงับ)`nถ้าเครื่องนี้ติดตั้งเสร็จแล้ว ไม่ต้องติดตั้งซ้ำ: เปิดจากไอคอน `"เปิดเครื่องรับงาน ANVIL`" บนเดสก์ท็อป`nถ้ายังไม่เคยติดตั้ง: ลบไฟล์ติดตั้งเก่าในโฟลเดอร์ Downloads แล้วกด `"⬇ ติดตั้ง`" ที่เว็บทีม 1 ครั้ง แล้วเปิดไฟล์ที่เพิ่งโหลดเลย" }
   Fail "โหลดโปรแกรมเครื่องรับงานจากเครื่องหัวหน้าไม่ได้: $why"
 }

@@ -16,16 +16,80 @@ What it does on the member's machine (asking before anything is installed):
 
 from __future__ import annotations
 
+import ast
 import base64
 import io
 import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# everything a Worker imports (standard library only; tests/test_projects.py checks this list is enough)
-KIT_FILES = ["__init__.py", "worker.py", "aimodels.py", "compile.py", "panel.py", "secretbox.py", "discovery.py",
-             "ed25519.py", "pyscan.py", "discovery_keys.json"]
 MARKER = "##ANVIL-PS##"
+
+# What goes into a kit is found from the files themselves, every time (owner 18 Nov 2026, a member's machine stopped
+# at "No module named 'anvil.memory_rules'"): a hand-written list stayed in the Server's memory from when it started
+# while the files were read new from disk, so compile.py went out wanting a module the old list did not have. Now the
+# kit follows every `from .x import` (and `from . import x`) from its start file, the ones inside functions too
+# (docstore.py, which worker.py loads only for 📄 คลังเอกสาร, was never in the old list). A module that is asked
+# for but not on disk stops the kit (KitIncomplete): a member gets told why, never files that will not start.
+# Only files a module reads beside itself (Path(__file__).with_name(...)) are listed by hand: no import points at them.
+KIT_START = "worker.py"                  # what run_worker.py imports
+KIT_DATA = ["discovery_keys.json"]       # discovery.KEYS_FILE
+FINDER_START = "discovery.py"            # what FINDER_MAIN imports
+FINDER_DATA = ["discovery_keys.json"]
+
+
+class KitIncomplete(RuntimeError):
+    """A Worker file asks for a module that is not here: no kit goes out until it is (the message is for people)."""
+
+
+def _imports(path: Path) -> set[str]:
+    """The anvil modules one file imports, by file name (relative imports, and absolute `anvil.x` ones)."""
+    names: set[str] = set()
+    for n in ast.walk(ast.parse(path.read_bytes(), filename=str(path))):
+        if isinstance(n, ast.ImportFrom):
+            if n.level == 1:
+                mods = [n.module] if n.module else [a.name for a in n.names]
+            elif n.level == 0 and n.module and n.module.split(".")[0] == "anvil":
+                mods = [n.module.split(".", 1)[1]] if "." in n.module else [a.name for a in n.names]
+            elif n.level > 1:
+                raise KitIncomplete(f"{path.name} บรรทัด {n.lineno} เรียกไฟล์นอกโฟลเดอร์ anvil ซึ่งไม่ได้ไปกับชุดโปรแกรม")
+            else:
+                continue
+        elif isinstance(n, ast.Import):
+            mods = [a.name.split(".", 1)[1] for a in n.names if a.name.startswith("anvil.")]
+        else:
+            continue
+        names.update(m.split(".")[0] + ".py" for m in mods)
+    return names
+
+
+def _follow(base: Path, start: str, data: list[str]) -> list[str]:
+    """Every file (names in `base`) the start file needs: __init__.py, what it imports and what those import, and
+    `data`. Raises KitIncomplete, naming each missing file and who asked for it."""
+    missing = [f for f in ("__init__.py", start) if not (base / f).is_file()]
+    need = {"__init__.py", start} - set(missing)
+    todo = sorted(need)
+    while todo:
+        name = todo.pop()
+        for m in sorted(_imports(base / name)):
+            if m in need:
+                continue
+            if (base / m).is_file():
+                need.add(m)
+                todo.append(m)
+            else:
+                missing.append(f"{m} (ที่ {name} เรียกใช้)")
+    missing += [f"{d} (ไฟล์ข้อมูลที่ต้องไปด้วย)" for d in data if not (base / d).is_file()]
+    if missing:
+        raise KitIncomplete("ชุดโปรแกรมเครื่องรับงานยังไม่ครบ ขาดไฟล์ " + ", ".join(missing)
+                            + " · ให้หัวหน้าตรวจไฟล์ในโฟลเดอร์ server/anvil ก่อน แล้วค่อยโหลดใหม่")
+    return sorted(need) + sorted(set(data))
+
+
+def kit_files() -> list[str]:
+    """The files in anvil/ that a Worker needs now (read from disk each time; see KIT_START)."""
+    return _follow(HERE, KIT_START, KIT_DATA)
+
 
 LAUNCHER = """@echo off
 rem ANVIL: installer for a team member's machine. The part below the marker is PowerShell (UTF-8).
@@ -38,12 +102,19 @@ exit /b %ANVIL_RC%
 """
 
 
+def check_kit() -> None:
+    """Raises KitIncomplete when the Worker files on disk now could not make a kit that starts."""
+    kit_files()
+
+
 def worker_kit() -> bytes:
-    """run_worker.py and the anvil files a Worker needs, as one zip (what the installer unpacks)."""
+    """run_worker.py and the anvil files a Worker needs, as one zip (what the installer unpacks). Raises
+    KitIncomplete instead of a kit that would not start."""
+    files = kit_files()
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.write(HERE.parent / "run_worker.py", "run_worker.py")
-        for f in KIT_FILES:
+        for f in files:
             z.write(HERE / f, f"anvil/{f}")
     return buf.getvalue()
 
@@ -53,7 +124,6 @@ def worker_kit() -> bytes:
 # been opened again and its tunnel got a new address after the installer was made): the same signed Sheet a Worker
 # follows (discovery.locate: the row's Ed25519 signature, "ready", not expired, then /api/health says it is this
 # ANVIL), run with the member's Python as `python finder.zip <server_id>`. It prints the address, or why not.
-FINDER_FILES = ["__init__.py", "discovery.py", "ed25519.py", "discovery_keys.json"]
 FINDER_MAIN = """import os, sys
 from anvil.discovery import locate
 try:
@@ -70,7 +140,7 @@ def finder() -> str:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("__main__.py", FINDER_MAIN)
-        for f in FINDER_FILES:
+        for f in _follow(HERE, FINDER_START, FINDER_DATA):  # found like the kit's files (see KIT_START)
             z.write(HERE / f, f"anvil/{f}")
     return base64.b64encode(buf.getvalue()).decode("ascii")
 

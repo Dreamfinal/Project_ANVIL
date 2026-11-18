@@ -47,6 +47,48 @@ def agent_box(nid: str, label: str, executor: dict) -> dict:
             "executor": executor}
 
 
+class KitFilesTests(unittest.TestCase):
+    """The member's kit is found from the files themselves (18 Nov 2026: a kit went out with compile.py asking for
+    memory_rules.py, which the Server's list from when it started did not have)."""
+
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp(prefix="anvil-kit-"))
+        self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
+        (self.base / "__init__.py").write_text("", encoding="utf-8")
+        (self.base / "keys.json").write_text("{}", encoding="utf-8")
+
+    def write(self, name: str, text: str) -> None:
+        (self.base / name).write_text(text, encoding="utf-8")
+
+    def test_follows_every_import_and_nothing_else(self):
+        from anvil.installer import _follow
+        self.write("worker.py", "from .a import x\nfrom . import b\n\ndef later():\n    from .c import y\n")
+        self.write("a.py", "from .d import z\nimport json\n")
+        for n in ("b.py", "c.py", "d.py", "server_only.py"):
+            self.write(n, "")
+        self.assertEqual(_follow(self.base, "worker.py", ["keys.json"]),
+                         ["__init__.py", "a.py", "b.py", "c.py", "d.py", "worker.py", "keys.json"],
+                         "what is imported, inside a function too, and what that imports; not the rest of the folder")
+
+    def test_a_missing_module_stops_the_kit(self):
+        from anvil.installer import KitIncomplete, _follow
+        self.write("worker.py", "from .compile import x\n")
+        self.write("compile.py", "from .memory_rules import config_problem\n")
+        with self.assertRaises(KitIncomplete) as e:
+            _follow(self.base, "worker.py", ["keys.json", "gone.json"])
+        self.assertIn("memory_rules.py (ที่ compile.py เรียกใช้)", str(e.exception))
+        self.assertIn("gone.json", str(e.exception), "a data file that is not there counts too")
+
+    def test_the_real_kit_has_what_the_worker_imports(self):
+        from anvil.installer import FINDER_DATA, FINDER_START, HERE, _follow, kit_files
+        files = kit_files()
+        for f in ("worker.py", "compile.py", "docstore.py", "discovery_keys.json"):
+            self.assertIn(f, files)
+        self.assertNotIn("api.py", files, "the Server's own files stay home")
+        self.assertEqual(_follow(HERE, FINDER_START, FINDER_DATA),
+                         ["__init__.py", "discovery.py", "ed25519.py", "discovery_keys.json"])
+
+
 class RegistryWriteTests(unittest.TestCase):
     """data/projects.json on Windows (16-17 Nov 2026: opening a project failed with "Access is denied")."""
 
@@ -1442,7 +1484,7 @@ class ServerTests(unittest.TestCase):
         after fetching the Worker's files from this Server; the files are all a Worker needs."""
         import io
         import zipfile
-        from anvil.installer import KIT_FILES
+        from anvil.installer import kit_files
         far = {"X-Forwarded-For": "203.0.113.30"}
         s, m = self.req("POST", "/api/members/request", {"name": "ต้น"}, far)
         key = {**far, "X-Member-Key": m["key"]}
@@ -1469,11 +1511,13 @@ class ServerTests(unittest.TestCase):
         s, data = kit(inst["ticket"])
         self.assertEqual(s, 200)
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            self.assertEqual(sorted(z.namelist()), sorted(["run_worker.py"] + [f"anvil/{f}" for f in KIT_FILES]))
+            self.assertEqual(sorted(z.namelist()), sorted(["run_worker.py"] + [f"anvil/{f}" for f in kit_files()]))
             z.extractall(self.tmp / "kit")
-        # the files are enough: a Worker's modules import with nothing else around
-        r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
-                            "import anvil.worker, anvil.discovery, anvil.secretbox, anvil.pyscan, anvil.panel; "
+        # the files are enough: every module in the kit imports with nothing else around (the ones worker.py loads
+        # only inside a function too, e.g. docstore for 📄 คลังเอกสาร)
+        r = subprocess.run([sys.executable, "-I", "-c", "import importlib, pathlib, sys; sys.path.insert(0, sys.argv[1]); "
+                            "[importlib.import_module('anvil.' + p.stem) for p in pathlib.Path(sys.argv[1], 'anvil').glob('*.py')]; "
+                            "import anvil.worker, anvil.discovery; "
                             "print(anvil.worker.__file__); print(len(anvil.discovery.trusted_keys()))", str(self.tmp / "kit")],
                            capture_output=True, text=True, cwd=str(self.tmp), timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)

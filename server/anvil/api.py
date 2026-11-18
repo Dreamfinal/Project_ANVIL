@@ -29,6 +29,7 @@ from . import queue as q
 from .bodies import (BoxStatsClear, InboxClear, MemberApprove, RunStop, StockDelete, StockOrder, StockRestore,
                      StockToStore, ValveSet, WorkerPause, thai_errors)
 from .compile import compile_flow
+from .installer import KitIncomplete
 from .projects import ProjectError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -222,6 +223,13 @@ async def _queue_error(_req: Request, e: q.QueueError):
 @app.exception_handler(ProjectError)
 async def _project_error(_req: Request, e: ProjectError):
     return JSONResponse(status_code=e.status, content={"detail": e.message, "code": e.code, "info": e.detail})
+
+
+@app.exception_handler(KitIncomplete)
+async def _kit_incomplete(_req: Request, e: KitIncomplete):
+    """The Worker files on this machine ask for a module that is not here (installer.kit_files): no installer goes
+    out until they are complete, and the member's screen says why."""
+    return JSONResponse(status_code=503, content={"detail": str(e), "code": "KIT_INCOMPLETE"})
 
 
 @app.exception_handler(RequestValidationError)
@@ -2778,12 +2786,13 @@ def member_installer(body: dict[str, Any] = Body(default={}), x_member_key: str 
     ticket (the one before stops working). server = the address the web reached this Server at; the installer
     checks it is this Server (server_id) before it sends the ticket anywhere."""
     from .discovery import DiscoveryError, check_url
-    from .installer import MAC_FILENAME, make, make_mac
+    from .installer import MAC_FILENAME, check_kit, make, make_mac
     from .members import new_ticket
     try:
         server = check_url(str(body.get("server") or ""))
     except DiscoveryError as e:
         raise HTTPException(422, e.message)
+    check_kit()  # before a new ticket: an installer whose files cannot be fetched would only use up the old one
     m, ticket = new_ticket(get_db(), x_member_key)
     if body.get("os") == "mac":  # a member on a Mac: a bash script they run in Terminal
         text = make_mac(server, server_id(), ticket, m["name"], m["code"], bool(body.get("sheet")))
