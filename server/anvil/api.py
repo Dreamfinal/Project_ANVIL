@@ -3197,7 +3197,10 @@ def _read_test(body: dict[str, Any], member: dict[str, Any] | None) -> dict[str,
             "x": 0, "y": 0, "inputs": [{"id": "in", "name": "รับ"}], "outputs": [{"id": "out", "name": "สรุป"}],
             "executor": {**ex, "read_test": True}, "requires": [str(t) for t in box.get("requires") or []]}
     flow = {"schema": "anvil-flow/1", "name": READ_TEST, "nodes": [node], "edges": []}
-    vid = q.publish(get_db(), READ_TEST, flow)["version_id"]
+    # library=False: the box as the window sends it (its AGENTS.md as typed now). With the library, a box that holds
+    # an Agent of the library got the library's settings in place of these, read_test went with them, and the job
+    # did the real work (owner 18 Nov 2026: "ปุ่มทดสอบอ่าน มันกดรันไม่ได้" on 1.1, an Agent that answers as a form)
+    vid = q.publish(get_db(), READ_TEST, flow, library=False)["version_id"]
     # the AI the person picked in the window (owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ"), as in the run
     # dialog: nothing picked = Codex with the defaults of the machine that takes it
     run = q.start_run(get_db(), vid, [{"box": node["id"], "port": "in", "data": {"text": READ_TEST}}], max_attempts=2,

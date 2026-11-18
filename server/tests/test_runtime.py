@@ -2621,6 +2621,17 @@ else:
             self.assertIn(h, got)
         with self.assertRaises(ApiError):
             self.admin.json("POST", "/api/read-test", {"box": box("p", executor={"type": "python"})})
+        # owner 18 Nov 2026: "ปุ่มทดสอบอ่าน มันกดรันไม่ได้": a box that holds an Agent of the library is read as the
+        # window sends it, not swapped for the library's settings (which lost read_test and did the real work)
+        a = self.admin.json("POST", "/api/agents", {"name": "ทดสอบอ่านคลัง", "category": "คลังทดสอบ",
+                                                     "def": {"type": "agent", "provider": "codex", "agents_md": "# อื่น\nฉบับในคลัง\n"}})
+        held = {**node, "executor": {"type": "agent", "provider": "codex", "agents_md": self.MD,
+                                     "agent": {"id": a["id"], "name": "ทดสอบอ่านคลัง"}}}
+        run = self.admin.json("POST", "/api/read-test", {"box": held})["run_id"]
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
+        res = self.admin.json("GET", f"/api/runs/{run}/results")
+        self.assertEqual([i["name"] for i in res[0]["items"]], ["สรุปการอ่าน.md"])
+        self.assertIn("หน้าที่", self.body(res[0]["items"][0]), "the AGENTS.md in the window, not the library's")
 
     def test_r3b_read_test_window_picks_the_ai_and_shows_how_it_goes(self):
         """Owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ" · "มันขึ้นว่ารอผล ซึ่งฉันไม่รู้เลยว่าต้องรอไปอีกนานแค่ไหน และมันค้างหรือ
