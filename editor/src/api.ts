@@ -465,10 +465,11 @@ export const api = {
    *  pieces stay where they are · already = the backup had them */
   stockBackup: (flow: string, body: { version_id: string; node: string; backup: string } & Pick) =>
     call<{ backed_up: number; already: number; backup: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/backup`, body),
-  /** "↩ คืนที่เดิม": copies in a 🗄 กล่อง Backup go back to where each one sat (the copies stay) · already = still
+  /** "↩ คืนที่เดิม": copies in a 🗄 กล่อง Backup go back to where each one sat · move (phase 7 item 167, always
+   *  sent): a copy that went back is gone from the backup ("removed"), false: it stays there too · already = still
    *  sitting there · stayed = that place is no longer in the flow */
-  stockRestore: (flow: string, body: { version_id: string; backup: string } & Pick) =>
-    call<{ restored: number; already: number; stayed: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
+  stockRestore: (flow: string, body: { version_id: string; backup: string; move: boolean } & Pick) =>
+    call<{ restored: number; already: number; stayed: number; removed: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
   /** these pieces, or everything sitting at one box */
   stockDelete: (flow: string, what: { ids: string[] } | { node: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),

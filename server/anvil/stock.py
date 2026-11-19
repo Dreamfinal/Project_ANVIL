@@ -1031,11 +1031,15 @@ def backup(db: Database, version_id: str, node: str, bk: str, ids: list[str] | _
     return {"backed_up": done, "already": already, "backup": bk}
 
 
-def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every) -> dict[str, Any]:
+def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, move: bool) -> dict[str, Any]:
     """"↩ คืนที่เดิม": a copy in the backup box bk goes back to the place it was copied from (`home`), finished again
-    there, waiting for the boxes it waited for then. No run, no AI, no pipe. The copy stays in the backup (🗑 throws
-    it away). ids = these copies; ALL = every one. Not put back when the piece is still sitting there ("already"),
-    or when that place is no longer in the flow ("stayed")."""
+    there, waiting for the boxes it waited for then. No run, no AI, no pipe. move = False: the copy stays in the
+    backup (🗑 throws it away) · True (item 167, "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง"): a copy that went back is gone
+    from the backup, marked deleted as 🗑 does ("removed"). ids = these copies; ALL = every one. Not put back when the
+    piece is still sitting there ("already"), or when that place is no longer in the flow ("stayed"): those copies
+    stay in the backup either way, since nothing of theirs went back."""
+    if not isinstance(move, bool):
+        raise TypeError("restore: move is True or False")
     ids = _picked(ids)
     f = q.on_version(db, version_id)
     v = q._version(f, version_id)
@@ -1062,6 +1066,7 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every) -> 
 
     def txn(s):
         n = already = 0
+        back: list[str] = []
         now_there = {k: set(v) for k, v in there.items()}  # a transaction tried again starts from the same
         for p in pkts:
             h = p["home"]
@@ -1085,6 +1090,9 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every) -> 
                                   "restored_from": p["_id"], "copied_from": p["_id"],
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
-        return n, already
-    done, already = q.in_txn(f, txn) if pkts else (0, 0)
-    return {"restored": done, "already": already, "stayed": stayed}
+            back.append(p["_id"])
+        gone = f.packets.update_many({"_id": {"$in": back}, "deleted": {"$ne": True}},
+                                     {"$set": {"deleted": True, "deleted_at": q.now()}}, session=s).modified_count if move and back else 0
+        return n, already, gone
+    done, already, removed = q.in_txn(f, txn) if pkts else (0, 0, 0)
+    return {"restored": done, "already": already, "stayed": stayed, "removed": removed}

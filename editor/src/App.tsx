@@ -1222,15 +1222,17 @@ function Editor() {
     }
   };
   /** "↩ คืนที่เดิม" ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): copies in a 🗄 กล่อง Backup go back to where each one sat,
-   *  waiting for the boxes it waited for then. The copies stay in the backup. Saved and made a version first. */
-  const restoreBackup = async (backup: string, pick: Pick): Promise<boolean> => {
+   *  waiting for the boxes it waited for then. move: the copies that went back are gone from the backup (item 167),
+   *  else they stay there too. Saved and made a version first. */
+  const restoreBackup = async (backup: string, pick: Pick, move: boolean): Promise<boolean> => {
     try {
       await persist();
       const v = await api.publish(name, flow);
-      const r = await api.stockRestore(name, { version_id: v.version_id, backup, ...pick });
+      const r = await api.stockRestore(name, { version_id: v.version_id, backup, move, ...pick });
       const notes = [r.already ? `${r.already.toLocaleString()} ชิ้นยังอยู่ที่เดิม ไม่คืนซ้ำ` : "",
         r.stayed ? `${r.stayed.toLocaleString()} ชิ้นคืนไม่ได้ (กล่องหรือขาออกเดิมไม่มีในผังแล้ว)` : ""].filter(Boolean).join(" · ");
-      say(r.restored ? `คืนที่เดิมแล้ว ${r.restored.toLocaleString()} ชิ้น · รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังเก็บไว้${notes ? ` · ${notes}` : ""}`
+      const copies = r.removed ? `ลบสำเนาออกจาก ${label(backup)} แล้ว ${r.removed.toLocaleString()} ชิ้น` : "สำเนายังเก็บไว้";
+      say(r.restored ? `คืนที่เดิมแล้ว ${r.restored.toLocaleString()} ชิ้น · รอกล่องถัดไปเหมือนตอนแบ็กอัป · ${copies}${notes ? ` · ${notes}` : ""}`
         : notes ? `ไม่ได้คืน: ${notes}` : "ไม่มีชิ้นที่คืนได้");
       setStockSeq((x) => x + 1);
       return true;
@@ -2179,7 +2181,7 @@ function Editor() {
           backups={stockWaiting ? [] : nodes.filter((n) => n.type === "gate" && n.data.gtype === "backup" && n.id !== stockOpen)
             .map((n) => ({ id: n.id, label: n.data.label }))}
           onBackup={!stockWaiting && (TEAM ? teamCanRun : true) ? (backup, pick) => backupTo(stockOpen, backup, pick) : undefined}
-          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick) => restoreBackup(stockOpen, pick) : undefined}
+          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick, move) => restoreBackup(stockOpen, pick, move) : undefined}
           onChanged={() => { setStockSeq((x) => x + 1); setStatsSeq((x) => x + 1); /* deleting pieces takes their numbers away (10E) */ }} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}

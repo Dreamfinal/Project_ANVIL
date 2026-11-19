@@ -1739,7 +1739,7 @@ def _stock_backup(name: str, body: StockBackup) -> dict[str, Any]:
 
 def _stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
     from .stock import restore
-    return restore(get_db(), _version_of(name, body.version_id), body.backup, body.chosen())
+    return restore(get_db(), _version_of(name, body.version_id), body.backup, body.chosen(), move=body.move)
 
 
 @app.get("/api/team/factories")

@@ -3182,7 +3182,7 @@ else:
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k="here": self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
         put = lambda node, **b: self.admin.json("POST", f"/api/flows/{name}/stock/backup", {"version_id": vid, "node": node, "backup": "bk", **b})  # noqa: E731
-        back = lambda **b: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", **b})  # noqa: E731
+        back = lambda **b: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "move": False, **b})  # noqa: E731
         self.assertEqual((at("A"), at("B", "ready"), at("st"), at("bk")), (3, 3, 3, 0))
 
         self.assertEqual(put("A", all=True), {"backed_up": 3, "already": 0, "backup": "bk"})
@@ -3190,7 +3190,7 @@ else:
         self.assertEqual(put("A", all=True)["already"], 3, "the same pieces are not kept twice")
         copies = self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"]
         self.assertEqual({(p["kind"], p["home"]["label"], p["home"]["port"]) for p in copies}, {("backup", "A", "out")})
-        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 0}, "still sitting at A: not put back twice")
+        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 0, "removed": 0}, "still sitting at A: not put back twice")
 
         # B takes them, the copies stay in the backup (no run takes a copy)
         r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
@@ -3206,8 +3206,23 @@ else:
         self.assertEqual((at("A"), at("B", "ready"), at("bk")), (1, 1, 3))
         at_a = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
         self.assertEqual([(p["kind"], p["data"]["n"]) for p in at_a], [("on", copies[0]["data"]["n"])])
-        self.assertEqual(back(all=True), {"restored": 2, "already": 1, "stayed": 0})
+        self.assertEqual(back(all=True), {"restored": 2, "already": 1, "stayed": 0, "removed": 0})
         self.assertEqual((at("A"), at("B", "ready"), at("bk")), (3, 3, 3))
+
+        # item 167 "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง" ticked: the copy that went back is gone from the backup; one not
+        # put back (still sitting at A) stays in the backup, nothing of it went back
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
+        self.wait(r["run_id"])
+        self.assertEqual((at("A"), at("bk")), (0, 3))
+        self.assertEqual(back(ids=[copies[0]["id"]], move=True), {"restored": 1, "already": 0, "stayed": 0, "removed": 1})
+        self.assertEqual((at("A"), at("B", "ready"), at("bk")), (1, 1, 2), "back at A, gone from the backup")
+        self.assertNotIn(copies[0]["id"], [p["id"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"]])
+        self.assertEqual(back(all=True, move=True), {"restored": 2, "already": 0, "stayed": 0, "removed": 2})
+        self.assertEqual((at("A"), at("B", "ready"), at("bk")), (3, 3, 0))
+        self.assertEqual(put("A", all=True)["backed_up"], 3, "backed up again for what follows")
+        self.assertEqual(back(all=True, move=True), {"restored": 0, "already": 3, "stayed": 0, "removed": 0},
+                         "still at A: not put back, so the copies stay")
+        self.assertEqual(at("bk"), 3)
 
         # what a store keeps: backed up from the store, put back into the store
         self.assertEqual(put("st", all=True)["backed_up"], 3)
@@ -3224,7 +3239,7 @@ else:
             self.assertEqual(e.exception.code, code)
         refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/backup", {"version_id": vid, "node": "A", "backup": "st", "all": True}),
                 "NOT_A_BACKUP")
-        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "st", "all": True}),
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "st", "move": False, "all": True}),
                 "NOT_A_BACKUP")
         refused(lambda: put("bk", all=True), "FROM_BACKUP")
 
@@ -3232,7 +3247,7 @@ else:
         self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A"})
         f2 = flow([box("B", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("bk", "backup", [], [])], [])
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f2)["version_id"]
-        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 3}, "st still has its pieces · A is gone")
+        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 3, "removed": 0}, "st still has its pieces · A is gone")
         self.assertEqual(at("bk"), 6)
         gone = [p for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"] if "home" not in p]
         self.assertEqual(len(gone), 3)
@@ -3267,9 +3282,13 @@ else:
         refused(lambda: put({"move": True, "all": False}), "all: ต้องเป็น true")
         refused(lambda: put({"move": True, "all": True, "idz": ["x"]}), "idz: ไม่รู้จักช่องนี้")
         refused(lambda: put({"move": True, "ids": []}), "ids: ต้องมีอย่างน้อยหนึ่งรายการ")
-        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk"}),
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "move": False}),
                 "ทั้งหมด (all: true)")
-        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "store": "st", "all": True}),
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "all": True}),
+                "move: ต้องระบุ")  # item 167: kept or thrown away is always said
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "all": True, "move": "true"}),
+                "move: ต้องเป็น true หรือ false")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "store": "st", "move": False, "all": True}),
                 "store: ไม่รู้จักช่องนี้")  # the old "↩ คืนกลับ" of a 📥 กล่องเก็บของ (item 163: only a backup box puts back)
         refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/backup", {"version_id": vid, "node": "A", "all": True}),
                 "backup: ต้องระบุ")
@@ -3577,7 +3596,7 @@ else:
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k="here": self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
         put = lambda node: self.admin.json("POST", f"/api/flows/{name}/stock/backup", {"version_id": vid, "node": node, "backup": "bk", "all": True})  # noqa: E731
-        back = lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "all": True})  # noqa: E731
+        back = lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "move": False, "all": True})  # noqa: E731
         run = lambda b: self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": b, "to": b}, "take": "first"})["run_id"])  # noqa: E731
         self.assertEqual((at("A"), at("B", "ready"), at("C", "ready")), (2, 2, 2))
         run("B")

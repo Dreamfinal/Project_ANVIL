@@ -157,9 +157,12 @@ class StockBackup(Pick):
 
 class StockRestore(Pick):
     """"↩ คืนที่เดิม" (phase 7 item 163): copies in the 🗄 กล่อง Backup backup go back to where each one sat.
-    Only a backup box puts back (a 📥 กล่องเก็บของ no longer does: one box, one job)."""
+    Only a backup box puts back (a 📥 กล่องเก็บของ no longer does: one box, one job). move (phase 7 item 167, the
+    screen's "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง", unticked at first): true = a copy put back is gone from the backup,
+    false = it stays there too. Always said: left out is refused, not taken as either."""
     version_id: Text
     backup: Text
+    move: bool
 
 
 # ---------------------------------------------------------------- 🖥 machines and members (phase 7 item 124)

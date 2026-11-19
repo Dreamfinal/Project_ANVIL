@@ -24,8 +24,9 @@ type Props = {
   /** "🗄 แบ็กอัป": the backup boxes of this flow (no pipe needed) and putting a copy into one · undefined: not allowed */
   backups?: { id: string; label: string }[];
   onBackup?: (backup: string, pick: Pick) => Promise<boolean>;
-  /** "↩ คืนที่เดิม" (a backup box only): each copy back to where it was copied from; the copy stays here */
-  onRestore?: (pick: Pick) => Promise<boolean>;
+  /** "↩ คืนที่เดิม" (a backup box only): each copy back to where it was copied from · move: the copy is gone from
+   *  here once it went back (item 167, the box "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง"), else it stays here too */
+  onRestore?: (pick: Pick, move: boolean) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
   /** "ดูแฟ้มใน 6.4" from the run window (phase 7 item 116): the piece to show first, marked */
   focus?: string;
@@ -144,17 +145,21 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
       if (await onBackup(bk.id, pick)) await load();
     } finally { setBusy(false); }
   };
-  // ↩ คืนที่เดิม ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): each copy back to where it was copied from; it stays here too
+  // ↩ คืนที่เดิม ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): each copy back to where it was copied from. It stays here
+  // too, unless "คืนแล้วลบสำเนาทิ้ง" is ticked (item 167, owner 19 Nov 2026: "ค่าดีฟอลคือ มันจะไม่ติ๊ก คนที่อยากให้หาย
+  // ต้องมาติ๊กเอง"): unticked each time the window opens, never remembered
   const homes = [...new Set((pieces ?? []).filter((p) => p.kind === "backup" && p.home).map((p) => p.home!.label))];
   const canBack = backup && !!onRestore && !busy;
-  const backTitle = (to: string) => `กลับไปอยู่ที่ ${to} ที่เดิม รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังเก็บไว้ที่นี่ · ไม่ต้องรัน ไม่ต้องต่อท่อ ไม่ใช้ AI`;
+  const [dropCopy, setDropCopy] = useState(false);
+  const copyAfter = dropCopy ? "สำเนาที่คืนแล้วจะหายจากกล่องนี้" : "สำเนายังเก็บไว้ที่นี่";
+  const backTitle = (to: string) => `กลับไปอยู่ที่ ${to} ที่เดิม รอกล่องถัดไปเหมือนตอนแบ็กอัป · ${copyAfter} · ไม่ต้องรัน ไม่ต้องต่อท่อ ไม่ใช้ AI`;
   const restore = async (pick: Pick, n: number) => {
     if (!onRestore) return;
     if ("all" in pick && !window.confirm(`คืนสำเนา ${n.toLocaleString()} ชิ้นกลับไปที่เดิม (${homes.join(", ")})?
-แต่ละชิ้นกลับไปอยู่ที่ที่มันมา รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังเก็บไว้ที่นี่`)) return;
+แต่ละชิ้นกลับไปอยู่ที่ที่มันมา รอกล่องถัดไปเหมือนตอนแบ็กอัป · ${dropCopy ? "สำเนาที่คืนแล้วจะถูกลบจากกล่องนี้ กู้คืนไม่ได้" : "สำเนายังเก็บไว้ที่นี่"}`)) return;
     setBusy(true);
     try {
-      if (await onRestore(pick)) await load();
+      if (await onRestore(pick, dropCopy)) await load();
     } finally { setBusy(false); }
   };
 
@@ -233,8 +238,11 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             <span className="grow" />
             <button disabled={!canBack} title={backTitle(homes.join(", "))}
               onClick={() => restore(ALL, pieces?.filter((p) => p.kind === "backup" && p.home).length ?? 0)}>↩ คืนที่เดิมทั้งหมด</button>
+            <label className="small stock-put-note" title="ติ๊ก = กด ↩ คืน แล้วสำเนาชิ้นนั้นหายจากกล่องนี้ · ไม่ติ๊ก = สำเนายังเก็บไว้ที่นี่">
+              <input type="checkbox" checked={dropCopy} disabled={busy} onChange={(e) => setDropCopy(e.target.checked)} />
+              {" "}คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง</label>
             <div className="small muted stock-put-note"><b>คืนที่เดิม</b> = งานกลับไปอยู่ที่ที่มันมาเสมอ (กล่องที่คา ผลท้ายผัง หรือกล่องเก็บของ) รอกล่องถัดไปเหมือนตอนแบ็กอัป ·
-              สำเนายังเก็บไว้ที่นี่ · ชิ้นที่ยังอยู่ที่เดิมไม่คืนซ้ำ · ไม่ต้องต่อท่อ ไม่รัน ไม่ใช้ AI</div>
+              {dropCopy ? " สำเนาที่คืนแล้วหายจากกล่องนี้ (ชิ้นที่ไม่ได้คืนยังอยู่)" : " สำเนายังเก็บไว้ที่นี่"} · ชิ้นที่ยังอยู่ที่เดิมไม่คืนซ้ำ · ไม่ต้องต่อท่อ ไม่รัน ไม่ใช้ AI</div>
           </div>
         )}
         {!waiting && !store && onToStore && !dest && finished > 0 && (
