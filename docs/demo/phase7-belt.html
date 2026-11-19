@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เดโมท่อสายพาน</title>
+<style>
+:root{--bg:#f4f3ef;--panel:#fff;--ink:#1d1d1b;--muted:#6b6a64;--line:#dcdad2;--line-strong:#b9b7ad;--accent:#2f6fdb;--ok:#2e7d4f;--loop:#c98a1b;--warn:#b26a00;--gap:48px;--bead-dur:2.4s}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:"Noto Sans Thai","Segoe UI","Leelawadee UI",system-ui,sans-serif;font-size:14px;color:var(--ink)}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--muted);margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grp>span{color:var(--muted);font-size:13px}
+.grp.hide{opacity:.35;pointer-events:none}
+button{font:inherit;padding:5px 11px;border-radius:7px;border:1px solid var(--line-strong);background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:#efeee9}
+.seg{display:inline-flex}
+.seg button{border-radius:0;margin-left:-1px}
+.seg button:first-child{border-radius:7px 0 0 7px;margin-left:0}
+.seg button:last-child{border-radius:0 7px 7px 0}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff;position:relative}
+.canvas{background-color:var(--bg);background-image:radial-gradient(#d6d4cc 1px,transparent 1px);background-size:20px 20px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+svg.board{display:block;width:100%;height:auto}
+.status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.pill{padding:3px 10px;border-radius:99px;font-weight:600}
+.pill.run{background:#e6eefc;color:var(--accent)}
+.pill.end{background:#e5f2ea;color:var(--ok)}
+.pill.dead{background:#fdf1dc;color:var(--warn)}
+.meaning{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:9px 12px;margin:8px 0;line-height:1.6}
+.notes{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:12px;line-height:1.7}
+.notes h3{font-size:14px;margin:4px 0}
+.notes ul{margin:4px 0 8px;padding-left:20px}
+
+/* ---- boxes, as on the canvas ---- */
+.box rect.body{fill:#fff;stroke:var(--line-strong);stroke-width:1}
+.box .stripe{stroke:none}
+.box .title{font-size:13.5px;font-weight:600;fill:var(--ink)}
+.box .line{font-size:11.5px;fill:var(--muted)}
+.box .line.busy{fill:var(--accent);font-weight:600}
+.box .line.dead{fill:var(--warn);font-weight:600}
+.box .glow{fill:none;stroke:rgba(47,111,219,.28);stroke-width:8;opacity:0}
+.box.working .glow{animation:pulse 1.2s ease-in-out infinite}
+.box.stalled .glow{stroke:rgba(178,106,0,.3);opacity:1;animation:none}
+.box .track{fill:#ecebe6}
+.box .fill{fill:var(--accent)}
+.box.stalled .fill{fill:var(--warn)}
+.port{fill:#fff;stroke:#8f8d84;stroke-width:1.4}
+@keyframes pulse{0%,100%{opacity:0}50%{opacity:1}}
+
+/* ---- pipes, as today ---- */
+.edge{--pc:#8f8d84}
+.edge.flowed{--pc:var(--ok)}
+.edge.loop{--pc:var(--loop)}
+.pipe{fill:none;stroke:var(--pc);stroke-width:1.6}
+.edge.flowed .pipe{stroke-width:2}
+.edge.loop .pipe{stroke-dasharray:6 4}
+.elabel{font-size:11px;fill:#8a5b00;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.edge.flowed .elabel{fill:var(--ok);font-weight:600}
+.edge.counted .elabel{fill:var(--muted)}
+.edge.loop .elabel{fill:#8a5b00;font-weight:600}
+.pkt{stroke:#fff;stroke-width:1.5}
+
+/* ---- the belt: small round beads, spaced well apart, drifting along the pipe while its belt runs.
+   Drawn as a dash of length 0 with round ends = a circle every --gap px; smaller and paler than the
+   "just sent" dot (r 5, machine colour, white rim) so the two are not mixed up ---- */
+.belt{fill:none;opacity:0;transition:opacity .4s;pointer-events:none;display:none;
+  stroke:var(--pc);stroke-width:6.5;stroke-linecap:round;stroke-dasharray:0 var(--gap);
+  animation:beads var(--bead-dur) linear infinite;animation-play-state:paused}
+/* a light rim under each bead so it reads on a pipe of its own colour */
+.belt.halo{stroke:#fff;stroke-width:9.5}
+.look-belt .belt{display:inline}
+.edge.belt-on .belt{opacity:1;animation-play-state:running}
+@keyframes beads{to{stroke-dashoffset:calc(var(--gap) * -1)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>เดโม: ท่อแบบเดิม + เม็ดกลมวิ่งเรื่อยๆ ตอนกำลังรัน (รอบ 3: ทำเสร็จแล้วกลับเป็นสีเทา)</h1>
+  <p class="sub">ผังจำลอง ไม่ได้ต่อกับ Server จริง · เวลาในเดโมเร่งให้เร็ว (ของจริงกล่องหนึ่งทำเป็นนาที) · ลองสลับ "แบบตอนนี้" กับ "มีเม็ดวิ่ง" ดูช่วงที่กล่องกำลังทำนานๆ</p>
+
+  <div class="bar">
+    <div class="grp"><span>หน้าตา</span>
+      <div class="seg" data-k="look"><button data-v="old">แบบตอนนี้</button><button data-v="belt" class="on">มีเม็ดวิ่ง</button></div></div>
+    <div class="grp" id="g-style"><span>ระยะห่างของเม็ด</span>
+      <div class="seg" data-k="gap"><button data-v="36">ใกล้</button><button data-v="56">ห่าง</button><button data-v="84" class="on">ห่างมาก</button></div></div>
+    <div class="grp" id="g-rule"><span>เม็ดวิ่งที่ไหน</span>
+      <div class="seg" data-k="rule"><button data-v="feed" class="on">ท่อที่ป้อนกล่องที่กำลังทำ</button><button data-v="all">ทุกท่อตอนรัน</button></div></div>
+    <div class="grp" id="g-speed"><span>ความเร็ว</span>
+      <div class="seg" data-k="speed"><button data-v="slow">ช้า</button><button data-v="mid">กลาง</button><button data-v="fast" class="on">เร็ว</button></div></div>
+    <div class="grp">
+      <button id="restart">▶ รันใหม่</button>
+      <button id="unplug">🔌 จำลองเครื่องหลุด</button>
+    </div>
+  </div>
+
+  <div class="canvas">
+    <svg class="board look-belt" id="board" viewBox="0 0 1120 400">
+      <defs>
+        <marker id="ar-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f8d84"/></marker>
+        <marker id="ar-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2e7d4f"/></marker>
+        <marker id="ar-loop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c98a1b"/></marker>
+      </defs>
+      <g id="edges"></g>
+      <g id="boxes"></g>
+      <g id="dots"></g>
+    </svg>
+  </div>
+
+  <div class="status"><span class="pill run" id="pill">กำลังรัน</span><span id="stat"></span></div>
+  <div class="meaning" id="meaning"></div>
+
+  <div class="notes">
+    <h3>สิ่งที่อยากให้คุณTop ช่วยเลือก</h3>
+    <ul>
+      <li><b>ระยะห่าง</b> และ <b>ความเร็ว</b> ของเม็ด แบบไหนพอดีตา (ตั้งไว้ที่ "ห่าง" + "กลาง")</li>
+      <li><b>เม็ดวิ่งที่ไหน</b>
+        <ul>
+          <li><b>ท่อที่ป้อนกล่องที่กำลังทำ</b> (แนะนำ): เห็นทันทีว่างานกองอยู่ช่วงไหน ท่อที่ไม่มีอะไรรอจะนิ่ง</li>
+          <li><b>ทุกท่อตอนรัน</b>: ทั้งผังวิ่งพร้อมกัน บอกแค่ว่า "รอบนี้ยังรันอยู่" แต่ไม่บอกว่างานอยู่ตรงไหน</li>
+        </ul>
+      </li>
+    </ul>
+    <h3>เรื่องที่ควรรู้ก่อนทำของจริง</h3>
+    <ul>
+      <li><b>มีจุด 2 แบบบนท่อ:</b> เม็ดเล็กสีจางวิ่งช้าๆ เรื่อยๆ = กำลังทำอยู่ · จุดใหญ่สีเครื่องขอบขาววิ่งเร็วครั้งเดียว = เพิ่งส่งซองออกไป (แบบเดิม ยังอยู่)</li>
+      <li><b>สีเขียวเปลี่ยนความหมาย:</b> ตอนนี้ "เขียวนิ่ง = รอบนี้ส่งไปแล้ว" แบบใหม่ "เขียว = กำลังทำอยู่ตอนนี้" ทำเสร็จกลับเป็นเทา ตัวเลข "n ซอง" ยังอยู่แต่เป็นสีเทา · ของจริงต้องแก้หน้า "? อ่านภาพตอนรัน" ให้ตรงด้วย</li>
+      <li><b>เม็ดต้องหยุดเมื่อค้างจริง</b> ไม่งั้นจะหลอกตาทีมกลับด้าน ลองกด 🔌 จำลองเครื่องหลุด: เม็ดหยุด กล่องขึ้นสีส้ม "เครื่องเงียบไป" ของจริงจะผูกเม็ดวิ่งกับ "เครื่องยังส่งสัญญาณมาอยู่"</li>
+      <li><b>เมื่อ 16 พ.ย. (ข้อ 96)</b> เคยเอาเส้นประวิ่งออก เพราะไม่รู้ว่าเส้นวิ่งแปลว่าอะไร ครั้งนี้เม็ดวิ่งจึงมีความหมายเดียว และต่างจากเส้นประส้ม ↺ ที่ยังนิ่งเหมือนเดิม</li>
+      <li>ผังใหญ่ที่มีท่อหลายร้อยเส้น ต้องลองวัดความลื่นก่อน (บทเรียนจากข้อ 98 ที่ไฟกล่องเคยทำให้หน้าจอหนัก)</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+// ---------- the board ----------
+const H = 70;
+const BOXES = {
+  b1: { x: 30,  y: 165, w: 140, t: "📥 รับข่าว",     c: "#8a8880", dur: [1.2, 1.8] },
+  b2: { x: 250, y: 60,  w: 140, t: "🔎 ค้นข้อมูล",    c: "#d0602a", dur: [6, 9] },
+  b3: { x: 250, y: 270, w: 140, t: "🖼 หารูปประกอบ",  c: "#d0602a", dur: [5, 8] },
+  b4: { x: 480, y: 165, w: 150, t: "✍️ เขียนบทความ",  c: "#d0602a", dur: [10, 14] },
+  b5: { x: 720, y: 165, w: 140, t: "✅ ตรวจ",         c: "#6a4fc9", dur: [3.5, 5] },
+  b6: { x: 950, y: 165, w: 140, t: "📤 ส่งออก",       c: "#8a8880", dur: [0.8, 1.2] },
+};
+const EDGES = [
+  { id: "e1", from: "b1", to: "b2", pts: [[170,200],[210,200],[210,95],[250,95]] },
+  { id: "e2", from: "b1", to: "b3", pts: [[170,200],[210,200],[210,305],[250,305]] },
+  { id: "e3", from: "b2", to: "b4", pts: [[390,95],[435,95],[435,190],[480,190]] },
+  { id: "e4", from: "b3", to: "b4", pts: [[390,305],[435,305],[435,190],[480,190]] },
+  { id: "e5", from: "b4", to: "b5", pts: [[630,200],[720,200]] },
+  { id: "e6", from: "b5", to: "b6", pts: [[860,190],[950,190]], label: "ผ่าน" },
+  { id: "e7", from: "b5", to: "b4", pts: [[860,215],[888,215],[888,356],[455,356],[455,215],[480,215]], label: "↺ แก้", loop: true },
+];
+const PORTS_IN = { b2: [95], b3: [305], b4: [190, 215], b5: [200], b6: [190] };
+const PORTS_OUT = { b1: [200], b2: [95], b3: [305], b4: [200], b5: [190, 215] };
+const NEWS = 4, TRAVEL = 0.9;
+
+function railD(pts, r = 8) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(x - px, y - py), l2 = Math.hypot(nx - x, ny - y), rr = Math.min(r, l1 / 2, l2 / 2);
+    d += ` L${x - (x - px) / l1 * rr},${y - (y - py) / l1 * rr} Q${x},${y} ${x + (nx - x) / l2 * rr},${y + (ny - y) / l2 * rr}`;
+  }
+  const l = pts[pts.length - 1];
+  return d + ` L${l[0]},${l[1]}`;
+}
+
+const gE = document.getElementById("edges"), gB = document.getElementById("boxes"), gD = document.getElementById("dots");
+for (const e of EDGES) {
+  const d = railD(e.pts);
+  e.g = el("g", { class: "edge" + (e.loop ? " loop" : "") }, gE);
+  e.path = el("path", { d, class: "pipe", "marker-end": `url(#${e.loop ? "ar-loop" : "ar-grey"})` }, e.g);
+  el("path", { d, class: "belt halo" }, e.g);
+  el("path", { d, class: "belt" }, e.g);
+  e.len = e.path.getTotalLength();
+  // label on the middle of the longest piece
+  let best = 0, bi = 0;
+  for (let i = 0; i + 1 < e.pts.length; i++) { const L = Math.hypot(e.pts[i+1][0]-e.pts[i][0], e.pts[i+1][1]-e.pts[i][1]); if (L > best) { best = L; bi = i; } }
+  const [a, b] = [e.pts[bi], e.pts[bi + 1]], upright = a[0] === b[0];
+  e.text = el("text", { class: "elabel", x: (a[0]+b[0])/2 + (upright ? 6 : 0), y: (a[1]+b[1])/2 + (upright ? 4 : -7), "text-anchor": upright ? "start" : "middle" }, e.g);
+  e.text.textContent = e.label || "";
+}
+for (const k in BOXES) {
+  const b = BOXES[k];
+  b.g = el("g", { class: "box", transform: `translate(${b.x},${b.y})` }, gB);
+  el("rect", { class: "glow", x: -2, y: -2, width: b.w + 4, height: H + 4, rx: 10 }, b.g);
+  el("rect", { class: "body", width: b.w, height: H, rx: 8 }, b.g);
+  el("rect", { class: "stripe", width: 5, height: H, rx: 2, fill: b.c }, b.g);
+  el("text", { class: "title", x: 14, y: 26 }, b.g).textContent = b.t;
+  b.line = el("text", { class: "line", x: 14, y: 46 }, b.g);
+  el("rect", { class: "track", x: 14, y: 55, width: b.w - 28, height: 4, rx: 2 }, b.g);
+  b.fill = el("rect", { class: "fill", x: 14, y: 55, width: 0, height: 4, rx: 2 }, b.g);
+  for (const y of PORTS_IN[k] || []) el("circle", { class: "port", cx: 0, cy: y - b.y, r: 4 }, b.g);
+  for (const y of PORTS_OUT[k] || []) el("circle", { class: "port", cx: b.w, cy: y - b.y, r: 4 }, b.g);
+}
+
+// ---------- the controls ----------
+const opt = { look: "belt", gap: "84", rule: "feed", speed: "fast" };
+const SPEED = { slow: 12, mid: 20, fast: 32 }; // px per second: an easy drift, well below the "just sent" dot
+const board = document.getElementById("board");
+function applyOpt() {
+  board.setAttribute("class", `board look-${opt.look}`);
+  const gap = Number(opt.gap);
+  document.documentElement.style.setProperty("--gap", gap + "px");
+  document.documentElement.style.setProperty("--bead-dur", (gap / SPEED[opt.speed]) + "s");
+  for (const id of ["g-style", "g-rule", "g-speed"]) document.getElementById(id).classList.toggle("hide", opt.look === "old");
+  document.getElementById("meaning").innerHTML = opt.look === "old"
+    ? "<b>แบบตอนนี้:</b> ท่อขยับเฉพาะตอนที่มีจุดวิ่ง (ส่งงานออกจากกล่อง) ช่วงที่กล่องกำลังทำนานๆ ทั้งผังจะนิ่ง มีแค่ไฟกล่องกะพริบเบาๆ"
+    : opt.rule === "feed"
+      ? "<b>เขียว + เม็ดวิ่ง</b> = งานที่มาตามท่อนี้ กำลังถูกทำ หรือรอคิวอยู่ที่กล่องปลายท่อ · <b>เทา</b> = ท่อนี้ไม่มีอะไรค้าง (ทำเสร็จแล้ว หรือยังไม่มีอะไรมา) ตัวเลขสีเทาบอกว่าผ่านไปแล้วกี่ซอง · <b>ทั้งผังนิ่ง</b> = จบรอบ หรือค้างจริง"
+      : "<b>เม็ดวิ่ง</b> = รอบนี้ยังรันอยู่ (ทุกท่อวิ่งพร้อมกัน ยกเว้นท่อวน ↺) · <b>ทั้งผังนิ่ง</b> = จบรอบ หรือค้างจริง";
+}
+document.querySelectorAll(".seg").forEach((seg) => seg.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button"); if (!btn) return;
+  seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
+  opt[seg.dataset.k] = btn.dataset.v; applyOpt();
+}));
+
+// ---------- the pretend run ----------
+let S;
+const rnd = ([a, b]) => a + Math.random() * (b - a);
+function reset() {
+  S = { now: 0, ended: false, unplugged: false, done: 0, flights: [], carried: {}, fixes: {}, boxes: {} };
+  for (const k in BOXES) S.boxes[k] = { queue: [], busy: null, done: 0 };
+  for (let i = 1; i <= NEWS; i++) S.boxes.b1.queue.push({ id: i, via: null });
+  for (const e of EDGES) S.carried[e.id] = 0;
+  gD.innerHTML = "";
+  document.getElementById("unplug").textContent = "🔌 จำลองเครื่องหลุด";
+}
+function take(k) {
+  const q = S.boxes[k].queue;
+  if (k !== "b4") { const it = q.shift(); return { id: it.id, vias: it.via ? [it.via] : [] }; }
+  // writing waits for both the facts and the picture of the same news; a piece sent back to fix goes first
+  const fix = q.findIndex((it) => it.via === "e7");
+  if (fix >= 0) { const it = q.splice(fix, 1)[0]; return { id: it.id, vias: ["e7"] }; }
+  for (const it of q) {
+    const j = q.findIndex((o) => o.id === it.id && o.via !== it.via);
+    if (j >= 0) { const ids = [it.id]; const parts = q.filter((o) => o.id === it.id); S.boxes.b4.queue = q.filter((o) => o.id !== it.id); return { id: it.id, vias: parts.map((p) => p.via) }; }
+  }
+  return null;
+}
+function send(eid, id) {
+  S.carried[eid]++;
+  const e = EDGES.find((x) => x.id === eid);
+  const dot = el("circle", { r: 5, class: "pkt", fill: "#168a7a" }, gD);
+  S.flights.push({ e, id, t0: S.now, dot });
+}
+function finish(k, job) {
+  S.boxes[k].done++;
+  if (k === "b1") { send("e1", job.id); send("e2", job.id); }
+  else if (k === "b2") send("e3", job.id);
+  else if (k === "b3") send("e4", job.id);
+  else if (k === "b4") send("e5", job.id);
+  else if (k === "b5") {
+    if (!S.fixes[job.id] && Math.random() < 0.4) { S.fixes[job.id] = 1; send("e7", job.id); }
+    else send("e6", job.id);
+  } else if (k === "b6") S.done++;
+}
+function step(dt) {
+  S.now += dt;
+  for (const k in S.boxes) {
+    const bx = S.boxes[k];
+    if (bx.busy && !S.unplugged) { bx.busy.el += dt; if (bx.busy.el >= bx.busy.dur) { const j = bx.busy; bx.busy = null; finish(k, j); } }
+    if (!bx.busy && !S.unplugged && bx.queue.length) { const j = take(k); if (j) bx.busy = { ...j, el: 0, dur: rnd(BOXES[k].dur) }; }
+  }
+  S.flights = S.flights.filter((f) => {
+    if (S.now - f.t0 < TRAVEL) return true;
+    f.dot.remove(); S.boxes[f.e.to].queue.push({ id: f.id, via: f.e.id }); return false;
+  });
+  if (!S.ended && S.done >= NEWS && !S.flights.length) S.ended = true;
+}
+
+// is this pipe's belt running?
+function beltOn(e) {
+  if (S.ended || S.unplugged) return false;
+  if (opt.rule === "all") return !e.loop;
+  const to = S.boxes[e.to];
+  return (to.busy && to.busy.vias.includes(e.id)) || to.queue.some((it) => it.via === e.id);
+}
+
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(0.1, (t - last) / 1000); last = t;
+  step(dt);
+  for (const e of EDGES) {
+    const on = opt.look === "belt" && beltOn(e);
+    e.g.classList.toggle("belt-on", on);
+    // today: green once anything went through, and it stays green · the new look: green only while its beads run,
+    // back to the plain grey (as before the run) once the work on it is done; the count stays, in grey
+    const green = !e.loop && (opt.look === "old" ? S.carried[e.id] > 0 : on);
+    e.g.classList.toggle("flowed", green);
+    e.g.classList.toggle("counted", !e.loop && S.carried[e.id] > 0 && !green);
+    if (!e.loop) e.path.setAttribute("marker-end", `url(#${green ? "ar-ok" : "ar-grey"})`);
+    if (!e.loop) e.text.textContent = S.carried[e.id] ? `${S.carried[e.id]} ซอง` + (e.label ? ` · ${e.label}` : "") : (e.label || "");
+    else e.text.textContent = S.carried[e.id] ? `↺ แก้ ${S.carried[e.id]} ครั้ง` : "↺ แก้";
+  }
+  for (const f of S.flights) {
+    const p = f.e.path.getPointAtLength(Math.min(1, (S.now - f.t0) / TRAVEL) * f.e.len);
+    f.dot.setAttribute("cx", p.x); f.dot.setAttribute("cy", p.y);
+  }
+  let busy = 0, waiting = 0;
+  for (const k in BOXES) {
+    const b = BOXES[k], s = S.boxes[k];
+    const working = !!s.busy;
+    if (working) busy++;
+    waiting += s.queue.length;
+    b.g.classList.toggle("working", working && !S.unplugged);
+    b.g.classList.toggle("stalled", working && S.unplugged);
+    b.fill.setAttribute("width", working ? (b.w - 28) * Math.min(1, s.busy.el / s.busy.dur) : 0);
+    const wait = s.queue.length ? ` · รอ ${k === "b4" ? new Set(s.queue.map((q) => q.id)).size : s.queue.length}` : "";
+    b.line.textContent = working ? (S.unplugged ? "⚠ เครื่องเงียบไป" : `กำลังทำ ข่าว ${s.busy.id}${wait}`) : (s.done ? `เสร็จ ${s.done}${wait}` : `ว่าง${wait}`);
+    b.line.setAttribute("class", "line" + (working ? (S.unplugged ? " dead" : " busy") : ""));
+  }
+  const pill = document.getElementById("pill");
+  if (S.ended) { pill.className = "pill end"; pill.textContent = "จบรอบแล้ว"; }
+  else if (S.unplugged) { pill.className = "pill dead"; pill.textContent = "เครื่องเงียบไป (ค้างจริง)"; }
+  else { pill.className = "pill run"; pill.textContent = "กำลังรัน"; }
+  document.getElementById("stat").textContent = `ส่งออกแล้ว ${S.done}/${NEWS} ข่าว · กล่องที่กำลังทำ ${busy} · กำลังวิ่งในท่อ ${S.flights.length}`;
+  requestAnimationFrame(frame);
+}
+
+document.getElementById("restart").onclick = reset;
+document.getElementById("unplug").onclick = () => {
+  if (S.ended) return;
+  S.unplugged = !S.unplugged;
+  document.getElementById("unplug").textContent = S.unplugged ? "🔌 ต่อเครื่องกลับ" : "🔌 จำลองเครื่องหลุด";
+};
+reset(); applyOpt(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

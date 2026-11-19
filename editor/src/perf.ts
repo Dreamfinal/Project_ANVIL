@@ -107,6 +107,9 @@ const api = {
     h.setRun(st(0));
     return play("run numbers move", frames, (i) => h.setRun(st(i + 1))).finally(() => { if (!keep) h.setRun(null); });
   },
+  /** a made-up run put on the board as it is (null: none), to look at how the canvas draws a run
+   *  (phase 7 item 170: which pipes are green with beads, which are grey again) */
+  setRun(st: RunStatus | null) { hooks()!.setRun(st); return st ? "run shown" : "run gone"; },
   async all() {
     const out = [];
     for (const f of [api.toast, api.drag, api.pan, api.zoom, api.runTick]) out.push(await f());

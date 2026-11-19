@@ -22,6 +22,7 @@ import RunLegend from "./RunLegend";
 import RunPanel from "./RunPanel";
 import IssueList from "./IssueList";
 import FlowEdge from "./FlowEdge";
+import { beltPipes } from "./belt";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
 import { openRoutes, routesSaved, routesWritable } from "./route";
@@ -511,6 +512,8 @@ function Editor() {
       crew, colors, names: run.live?.workers ?? {}, avg };
   }, [viewRun, calmNodes, statsMode, flowStats, colors]);
 
+  // the pipes whose work is still in hand at their far end, in every run drawn on the canvas (phase 7 item 170)
+  const belt = useMemo(() => beltPipes(viewRun, calmNodes, edges), [viewRun, calmNodes, edges]);
   // like the boxes: a pipe whose look did not change is the same object as before (phase 7 item 97)
   const shownEdges = useRef(new Map<string, { from: AnvilEdge; key: string; out: AnvilEdge }>());
   const displayEdges = useMemo(() => {
@@ -528,21 +531,24 @@ function Editor() {
       const loop = e.data?.maxHops != null;
       const flowed = run?.edges[e.id];
       // phase 7 item 96 (owner 16 Nov 2026: "เส้นวิ่งๆแบบนี้ ทำไมถึงมีแค่บางกล่อง และบางชนิดที่เป็นเส้นประอะ"): each look
-      // means one thing. Moving = a dot that just left (FlowEdge), green and still = carried this run, orange dashed
-      // still ↺ = a way back (a side line, not the main one), faded = valve shut. The old moving dashes are gone
+      // means one thing. A dot running once = a piece that just left (FlowEdge) · green with beads drifting = work it
+      // brought is still in hand at its far end (item 170, belt.ts) · grey with "n ซอง" in grey = carried this run,
+      // nothing of it left there · orange dashed ↺ = a way back (a side line, not the main one) · faded = valve shut
+      const off = shutValve(s, valves) || shutValve(t, valves) || (s?.type === "gate" && s.data.gtype === "store" && !gateOpen(s, valves));
+      const busy = belt.has(e.id) && !off;
       const label = loop
         ? `↺ วนได้ ${e.data?.maxHops} รอบ${run && flowed ? ` · ${flowed} ซอง` : ""}`
         : run && flowed ? `${flowed} ซอง` : undefined;
       // a pipe given a colour: that colour, the arrow too (red for a problem, blue when selected still win)
       const color = e.data?.color;
-      // owner 11 Nov 2026: "เส้นนี้ ที่ถูกวาวปิด มันจะจางลง ให้รู้ว่าสายนี้ถูกปิด"
-      const off = shutValve(s, valves) || shutValve(t, valves) || (s?.type === "gate" && s.data.gtype === "store" && !gateOpen(s, valves));
+      // (off, above) owner 11 Nov 2026: "เส้นนี้ ที่ถูกวาวปิด มันจะจางลง ให้รู้ว่าสายนี้ถูกปิด"
       // what the pipe is, said when the mouse is on it
+      const inHand = busy ? " · เม็ดวิ่ง = งานที่มาตามท่อนี้ กำลังทำหรือรอคิวอยู่ที่ปลายท่อ" : "";
       const tip = off ? "วาล์วปิดอยู่ · ไม่มีอะไรผ่านท่อนี้"
-        : loop ? `↺ ท่อวนกลับ: ส่งงานย้อนไปทำใหม่ได้สูงสุด ${e.data?.maxHops} รอบ${run ? (flowed ? ` · รอบนี้ส่งไปแล้ว ${flowed} ซอง` : " · รอบนี้ยังไม่มีอะไรวนกลับ") : ""}`
-        : run ? (flowed ? `รอบนี้ส่งไปแล้ว ${flowed} ซอง · จุดวิ่ง = ซองที่เพิ่งออกไปตอนนี้` : "รอบนี้ยังไม่มีอะไรผ่านท่อนี้")
+        : loop ? `↺ ท่อวนกลับ: ส่งงานย้อนไปทำใหม่ได้สูงสุด ${e.data?.maxHops} รอบ${run ? (flowed ? ` · รอบนี้ส่งไปแล้ว ${flowed} ซอง` : " · รอบนี้ยังไม่มีอะไรวนกลับ") : ""}${inHand}`
+        : run ? (flowed ? `รอบนี้ส่งไปแล้ว ${flowed} ซอง${inHand || " · ที่ปลายท่อไม่มีงานจากท่อนี้ค้างแล้ว"} · จุดวิ่งครั้งเดียว = ซองที่เพิ่งออกไปตอนนี้` : `รอบนี้ยังไม่มีอะไรผ่านท่อนี้${inHand}`)
         : undefined;
-      const className = [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", run && flowed ? "edge-flowed" : "",
+      const className = [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", busy ? "edge-busy" : run && flowed ? "edge-carried" : "",
         color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : "", off ? "edge-off" : ""].join(" ").trim() || undefined;
       const z = depth * 10 + 3;
       const key = `${hidden}|${z}|${className}|${label}|${tip}`;
@@ -550,14 +556,14 @@ function Editor() {
       const o = had && had.from === e && had.key === key ? had.out : {
         ...e, hidden, zIndex: z, className,
         ...(color ? { style: { ...e.style, ["--pipe" as string]: color }, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color } } : {}),
-        label, data: { ...e.data, tip },
+        label, data: { ...e.data, tip, ...(busy ? { belt: true } : {}) },
       } as AnvilEdge;
       next.set(e.id, { from: e, key, out: o });
       return o;
     });
     shownEdges.current = next;
     return out;
-  }, [edges, calmNodes, result, run, valves]);
+  }, [edges, calmNodes, result, run, valves, belt]);
 
   // ---------- live validation via server ----------
   // the same flow object while nothing in it changed: selecting a box, a box measured again, or the board drawn again

@@ -1,5 +1,5 @@
 import { BaseEdge, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor, usePulses } from "./context";
 import { laneOf, lanePoints, railPath, routeOf, routePending, routesReady, sameRoute } from "./route";
 
@@ -17,6 +17,27 @@ function Dot({ path, color }: { path: string; color: string }) {
     <circle r={5} className="pkt" fill={color}>
       <animateMotion ref={anim} dur={TRAVEL} path={path} begin="indefinite" fill="freeze" />
     </circle>
+  );
+}
+
+const BEAD_GAP = 84;   // px between beads (owner's pick in docs/demo/phase7-belt.html: ห่างมาก)
+const BEAD_SPEED = 32; // px a second (เร็ว)
+/** The beads of work in hand (phase 7 item 170): round, drifting along the pipe. Spaced to fit its length, so a
+ *  pipe shorter than the gap still always has one on it (a short pipe with none for most of the time looked stuck) */
+function Beads({ path }: { path: string }) {
+  const ref = useRef<SVGPathElement>(null);
+  const [gap, setGap] = useState(BEAD_GAP);
+  useLayoutEffect(() => {
+    let len = 0;
+    try { len = ref.current?.getTotalLength() ?? 0; } catch { /* not drawn yet: the usual gap */ }
+    if (len > 0) setGap(len / Math.max(1, Math.round(len / BEAD_GAP)));
+  }, [path]);
+  const style = { ["--bead-gap" as string]: `${gap}px`, animationDuration: `${gap / BEAD_SPEED}s` };
+  return (
+    <g className="pipe-beads">
+      <path ref={ref} d={path} className="bead-rim" style={style} />
+      <path d={path} className="bead" style={style} />
+    </g>
   );
 }
 
@@ -62,6 +83,8 @@ function FlowEdgeView(p: EdgeProps) {
   const pts = lane ? lanePoints(sx, sy, tx, ty, lane) : auto;
   const [path, lx, ly] = pts ? railPath(pts, lane ? [] : route?.hops ?? []) : getBezierPath(p);
   const tip = (p.data as { tip?: string } | undefined)?.tip;
+  // work it brought is still in hand at its far end (phase 7 item 170, App.tsx / belt.ts): beads drift along it
+  const belt = (p.data as { belt?: boolean } | undefined)?.belt;
   const shown = pulses.slice(-MAX_DOTS);
   const extra = pulses.length - shown.length;
 
@@ -113,6 +136,8 @@ function FlowEdgeView(p: EdgeProps) {
         labelStyle={p.labelStyle} labelShowBg={p.labelShowBg} labelBgStyle={p.labelBgStyle}
         labelBgPadding={p.labelBgPadding} labelBgBorderRadius={p.labelBgBorderRadius} interactionWidth={p.interactionWidth} />
       {/* what this pipe is, when the mouse is on it (phase 7 item 96) */}
+      {/* round beads, a light rim under each so they read on a pipe of their own colour (look in styles.css) */}
+      {belt && <Beads path={path} />}
       {tip && <path d={path} className="pipe-tip"><title>{tip}</title></path>}
       {shown.map((d) => <Dot key={d.key} path={path} color={d.color} />)}
       {extra > 0 && (

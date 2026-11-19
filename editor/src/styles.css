@@ -333,13 +333,13 @@ label.check input { width: auto; margin: 0; }
 .pipe-grip:hover .pipe-grip-hit { stroke: rgba(47, 111, 219, .12); }
 .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent); stroke-width: 2.4; }
 /* a way back: orange, dashed and still, "↺" on its label. The dashes say "a side way, not the main line"
-   (owner 16 Nov 2026: "เอาเส้นประออกเลยเหรอ … ความสำคัญในการมอง ว่าอันไหนเส้นหลักเส้นรองมันก็หายไป"); nothing on a
-   pipe moves except the dots (phase 7 item 96) */
+   (owner 16 Nov 2026: "เอาเส้นประออกเลยเหรอ … ความสำคัญในการมอง ว่าอันไหนเส้นหลักเส้นรองมันก็หายไป"); the dashes
+   never move (phase 7 item 96): only the dots and the beads of work in hand (item 170) do */
 .react-flow__edge.edge-loop .react-flow__edge-path { stroke: #c98a1b; stroke-dasharray: 6 4; }
 .react-flow__edge.edge-loop .react-flow__edge-text { fill: #8a5b00; font-weight: 600; }
 /* a loop pipe given a colour: that colour (owner 11 Nov 2026: "ลองเปลี่ยนสีเป็นสีเขียว แต่สีเส้นมันไม่เปลี่ยน") */
 .react-flow__edge.edge-loop:where(.edge-colored) .react-flow__edge-path { stroke: var(--pipe); }
-/* like every other pipe: blue while selected (green while things flow along it in a run comes later in this file) */
+/* like every other pipe: blue while selected (green while work it brought is in hand comes later in this file) */
 .react-flow__edge.selected:where(.edge-loop) .react-flow__edge-path { stroke: var(--accent); }
 .react-flow__edge.edge-issue .react-flow__edge-path { stroke: var(--error); }
 .react-flow__edge-text { font-size: 11px; fill: #8a5b00; }
@@ -646,11 +646,23 @@ button.run-btn.stop:hover { background: #9e2d21; }
 @keyframes pulse { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 /* the run's moving signs stay on even with Windows "animation effects" off (prefers-reduced-motion): they are how
    a run is seen working (owner 10 Nov 2026: "กดรันแล้ว ไม่มีอนิเมชั่นวิ่งๆอะ") */
-.react-flow__edge.edge-flowed .react-flow__edge-path { stroke: var(--ok); stroke-width: 2; }
-.react-flow__edge.edge-flowed .react-flow__edge-text { fill: var(--ok); font-weight: 600; }
-/* a way back stays orange in a run, its label says how much went back */
-.react-flow__edge.edge-loop.edge-flowed:not(.edge-colored) .react-flow__edge-path { stroke: #c98a1b; }
-.react-flow__edge.edge-loop.edge-flowed .react-flow__edge-text { fill: #8a5b00; }
+/* phase 7 item 170: green = work it brought is still in hand at its far end (belt.ts), with round beads drifting
+   along it, spaced well apart (owner 19 Nov 2026: "ให้มันเป็นกลมๆวิ่งเรื่อยๆ ไม่ต้องถี่มาก จะได้ไม่เห็นว่ามันค้าง",
+   demo docs/demo/phase7-belt.html: ห่างมาก 84 px · เร็ว 32 px a second). Done = back to the plain grey, its count
+   in grey (owner: "ถ้างานไหนสายพานมันทำงานเสร็จแล้ว ให้มันกลายเป็นสีปรกติ"). The beads are smaller and slower than
+   the dot of a piece that just left (r 5, machine colour), so the two are not mixed up */
+.react-flow__edge.edge-busy .react-flow__edge-path { stroke: var(--ok); stroke-width: 2; }
+.react-flow__edge.edge-busy .react-flow__edge-text { fill: var(--ok); font-weight: 600; }
+.react-flow__edge.edge-carried .react-flow__edge-text { fill: var(--muted); }
+/* the gap and the time per gap are set on each pipe by FlowEdge (Beads: fitted to the pipe's length) */
+.pipe-beads path { fill: none; stroke-linecap: round; stroke-dasharray: 0 var(--bead-gap, 84px); animation: beads 2.625s linear infinite; pointer-events: none; }
+.pipe-beads .bead-rim { stroke: #fff; stroke-width: 9.5; }
+.pipe-beads .bead { stroke: var(--ok); stroke-width: 6.5; }
+@keyframes beads { to { stroke-dashoffset: calc(var(--bead-gap, 84px) * -1); } }
+/* a way back stays orange in a run, its beads too, its label says how much went back */
+.react-flow__edge.edge-loop.edge-busy:not(.edge-colored) .react-flow__edge-path { stroke: #c98a1b; }
+.react-flow__edge.edge-loop.edge-busy .react-flow__edge-text { fill: #8a5b00; }
+.react-flow__edge.edge-loop .pipe-beads .bead { stroke: #c98a1b; }
 .pipe-tip { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; }
 .legend .lg-sub { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
 .lg-pipe { flex-shrink: 0; }

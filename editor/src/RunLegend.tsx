@@ -13,11 +13,13 @@ export default function RunLegend({ onClose }: { onClose: () => void }) {
       {/* phase 7 item 96: the pipes, one look one meaning */}
       <div className="lg-row lg-sub"><b>ท่อ</b></div>
       <div className="lg-row"><svg className="lg-pipe" width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#b1b1b7" strokeWidth="1.5" /><circle cx="26" cy="6" r="4.5" fill="#2e7d4f" /></svg>
-        จุดวิ่ง = มีซองเพิ่งออกไป<b>ตอนนี้</b> ถ้าผังนิ่งหมด แปลว่าไม่มีอะไรวิ่งอยู่</div>
-      <div className="lg-row"><svg className="lg-pipe" width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#2e7d4f" strokeWidth="2" /></svg>
-        เขียวนิ่ง + "3 ซอง" = รอบนี้ส่งไปแล้ว 3 ซอง</div>
+        จุดใหญ่วิ่งเร็วครั้งเดียว = มีซองเพิ่งออกไป<b>ตอนนี้</b></div>
+      {/* phase 7 item 170: green with beads = work in hand, grey again once it is done */}
+      <div className="lg-row"><svg className="lg-pipe" width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#2e7d4f" strokeWidth="2" />
+        <circle cx="12" cy="6" r="4.2" fill="#2e7d4f" stroke="#fff" strokeWidth="1.5" /></svg>
+        เขียว + เม็ดวิ่งเรื่อยๆ = งานที่มาตามท่อนี้ กำลังทำหรือรอคิวอยู่ที่ปลายท่อ · ทั้งผังนิ่ง = จบรอบ หรือไม่มีเครื่องทำต่อ</div>
       <div className="lg-row"><svg className="lg-pipe" width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#b1b1b7" strokeWidth="1.5" /></svg>
-        เทา = รอบนี้ยังไม่มีอะไรผ่าน</div>
+        เทา = ไม่มีงานจากท่อนี้ค้างที่ปลายท่อ · มี "3 ซอง" สีเทา = รอบนี้ส่งไปแล้ว 3 ซอง ทำเสร็จหมดแล้ว</div>
       <div className="lg-row"><svg className="lg-pipe" width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#c98a1b" strokeWidth="1.5" strokeDasharray="6 4" /></svg>
         ส้มประ (นิ่ง) + "↺" = ท่อวนกลับ เส้นรอง ส่งงานย้อนไปทำใหม่ได้ตามจำนวนรอบที่ตั้ง</div>
       <div className="lg-row"><svg className="lg-pipe" width="40" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#b1b1b7" strokeWidth="1.5" opacity="0.28" /></svg>
