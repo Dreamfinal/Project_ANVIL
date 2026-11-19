@@ -4,6 +4,7 @@
  *  (team/discover.ts) and found again when the owner's tunnel opens on a new address. */
 import { useCallback, useEffect, useState } from "react";
 import { atPrimary, FindError, findBoss, health, PRIMARY } from "./discover";
+import { checkFresh, pageIsOld } from "./fresh";
 import { haveFor, type SentAgent } from "./open";
 
 const KEY = "anvil.team.member";
@@ -83,22 +84,51 @@ function serverUnpacks(server: string): Promise<boolean> {
   }
   return p;
 }
-async function jsonBody(server: string, body: unknown): Promise<{ data: BodyInit; gzip: boolean }> {
+/** size: the bytes that go on the way (squeezed or not), for the fixed address's ceiling (item 162) */
+async function jsonBody(server: string, body: unknown): Promise<{ data: BodyInit; gzip: boolean; size: number }> {
   const text = JSON.stringify(body);
   const plain = new Blob([text]);
   if (plain.size <= SQUEEZE_FROM || typeof CompressionStream !== "function" || !(await serverUnpacks(server))) {
-    return { data: text, gzip: false };
+    return { data: text, gzip: false, size: plain.size };
   }
   try {
-    return { data: await new Response(plain.stream().pipeThrough(new CompressionStream("gzip"))).blob(), gzip: true };
+    const squeezed = await new Response(plain.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    return { data: squeezed, gzip: true, size: squeezed.size };
   } catch {
-    return { data: text, gzip: false };
+    return { data: text, gzip: false, size: plain.size };
   }
+}
+
+/** phase 7 item 162: the fixed address cuts a request over about 10 MB (item 156 measured 8 MB through, 12 MB = 413)
+ *  with no answer the page can read, so it looked like "เครื่องหัวหน้าปิด". Over this it is not sent at all, and says why */
+const PRIMARY_TAKES = 9.5 * 1024 * 1024;
+const mb = (n: number) => (n / 1024 / 1024).toFixed(1);
+
+/** a call that got no answer (item 162): was the owner's machine off, or is it on and only this call did not get
+ *  through (too big, cut on the way, an old team web page)? The machine's /api/health is asked to tell them apart */
+async function noAnswer(server: string, size: number): Promise<MemberCallError> {
+  const [on, oldPage] = await Promise.all([
+    health(server, undefined, 6000).then(() => true, () => false),
+    checkFresh(),
+  ]);
+  if (!on) return new MemberCallError("ต่อเครื่องหัวหน้าไม่ได้ (เครื่องหัวหน้าปิดอยู่ ทางเข้าปิดอยู่ หรือที่อยู่ผิด)", 0, "UNREACHABLE");
+  if (oldPage) {
+    return new MemberCallError("เครื่องหัวหน้าเปิดอยู่ แต่คำสั่งนี้ไปไม่ถึง เพราะเว็บทีมหน้านี้เป็นรุ่นเก่า · กด Ctrl+Shift+R โหลดหน้าใหม่ แล้วกดอีกครั้ง",
+      0, "OLD_PAGE");
+  }
+  const big = size > 1024 * 1024 ? ` (ข้อมูลที่ส่ง ${mb(size)} MB อาจใหญ่เกินที่ทางเข้ารับได้)` : "";
+  return new MemberCallError(`เครื่องหัวหน้าเปิดอยู่ แต่คำสั่งนี้ไปไม่ถึง${big} · ลองกดอีกครั้ง ถ้ายังไม่ได้ กด Ctrl+Shift+R โหลดหน้าใหม่`,
+    0, "NOT_THROUGH");
 }
 
 async function call<T>(server: string, method: string, path: string, body?: unknown, key?: string): Promise<T> {
   let res: Response;
   const sent = body ? await jsonBody(server, body) : null;
+  const size = sent?.size ?? 0;
+  if (server === PRIMARY && size > PRIMARY_TAKES) {
+    throw new MemberCallError(`ข้อมูลที่จะส่ง ${mb(size)} MB ใหญ่เกินที่ทางเข้าของเครื่องหัวหน้ารับได้ (ราว 10 MB) จึงไม่ได้ส่ง`
+      + (pageIsOld() ? " · เว็บทีมหน้านี้เป็นรุ่นเก่า กด Ctrl+Shift+R โหลดหน้าใหม่ แล้วกดอีกครั้ง" : ""), 413, "TOO_BIG");
+  }
   try {
     res = await fetch(server + path, {
       method, cache: "no-store", redirect: "error",
@@ -107,7 +137,7 @@ async function call<T>(server: string, method: string, path: string, body?: unkn
       body: sent?.data,
     });
   } catch {
-    throw new MemberCallError("ต่อเครื่องหัวหน้าไม่ได้ (เครื่องหัวหน้าปิดอยู่ ทางเข้าปิดอยู่ หรือที่อยู่ผิด)", 0, "UNREACHABLE");
+    throw await noAnswer(server, size);
   }
   const j = await res.json().catch(() => null);
   if (!res.ok) {
@@ -145,7 +175,8 @@ async function withBoss<T>(m: Membership, go: (server: string) => Promise<T>): P
   try {
     return await go(m.server);
   } catch (e) {
-    if (!(e instanceof MemberCallError) || e.status !== 0 || !m.found) throw e;
+    // only when the machine did not answer at all: on but the call not through (item 162) is not a new address
+    if (!(e instanceof MemberCallError) || e.code !== "UNREACHABLE" || !m.found) throw e;
     let f;
     try { f = await findBoss(m.server_id); } catch (e2) { throw asCallError(e2); }
     if (f.origin === m.server) throw e;

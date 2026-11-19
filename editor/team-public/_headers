@@ -6,3 +6,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /py/*
   Cache-Control: public, max-age=31536000, immutable
+# version.json (phase 7 item 162): the id of the web uploaded now, asked by the open pages; never kept
+/version.json
+  Cache-Control: no-store

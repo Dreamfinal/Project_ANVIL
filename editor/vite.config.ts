@@ -20,11 +20,24 @@ function copyPyodide(outDir: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+/** phase 7 item 162 (owner 19 Nov 2026: Big and Ben's "ก๊อปปี้" did not go and Ben saw "เครื่องหัวหน้าปิด", from a team
+ *  web page left open since before the fix of item 156): each team web build has an id of its own, written in the page
+ *  and in version.json next to it. An open page asks version.json now and then (team/fresh.ts); a different id = a new
+ *  upload, this page is old and says so */
+const BUILD_ID = `${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}-${Math.random().toString(36).slice(2, 8)}`;
+function writeBuildId(): Plugin {
+  return {
+    name: "anvil-build-id",
+    apply: "build",
+    generateBundle() { this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify({ build: BUILD_ID }) }); },
+  };
+}
+
+export default defineConfig(({ mode, command }) => {
   const team = mode === "team";
   const outDir = team ? "dist-team" : "dist";
   return {
-    plugins: [react(), ...(team ? [copyPyodide(outDir)] : [])],
+    plugins: [react(), ...(team ? [copyPyodide(outDir), writeBuildId()] : [])],
     // team-public/privacy.html: the privacy page Google asks for before the Server's Sheet login can be "in production"
     publicDir: team ? "team-public" : false,
     build: {
@@ -39,7 +52,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     optimizeDeps: { exclude: ["pyodide"] },
-    define: { __PYODIDE_DIR__: JSON.stringify(PYODIDE_DIR) },
+    // "dev": the dev server, nothing to compare with (fresh.ts asks nothing)
+    define: { __PYODIDE_DIR__: JSON.stringify(PYODIDE_DIR), __BUILD_ID__: JSON.stringify(command === "build" ? BUILD_ID : "dev") },
     // the team web's Python runs in a Worker (team/py.worker.ts, phase 7 item 87): as a module, like the page
     worker: { format: "es" },
     server: {
