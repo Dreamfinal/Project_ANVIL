@@ -303,7 +303,9 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
                 : <>
                   <button className="link" onClick={() => memberAct(m, { approve: m.role }, `คืนสิทธิ์ ${m.name} แล้ว`)}>คืนสิทธิ์</button>
                   {confirm === m.member_id
-                    ? <button className="link danger-link" onClick={() => { setConfirm(null); memberAct(m, "remove", `ลบ ${m.name} ออกจากรายชื่อแล้ว`); }}>แน่ใจ? กดอีกครั้งเพื่อลบ</button>
+                    ? <button className="link danger-link" onClick={() => { setConfirm(null); memberAct(m, "remove", `ลบ ${m.name} ออกจากรายชื่อแล้ว${m.open_runs ? ` · ยกเลิกรอบที่ยังไม่จบ ${m.open_runs} รอบ` : ""}`); }}>
+                      {/* phase 7 item 161: only their machine takes those jobs, and it goes with them */}
+                      แน่ใจ? {m.open_runs ? `รอบที่ ${m.name} สั่งไว้และยังไม่จบ ${m.open_runs} รอบจะถูกยกเลิก · ` : ""}กดอีกครั้งเพื่อลบ</button>
                     : <button className="link danger-link" onClick={() => askTwice(m.member_id)}>ลบออกจากรายชื่อ</button>}
                 </>}
             </div>

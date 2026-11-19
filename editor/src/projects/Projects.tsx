@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, projectNameProblem, projectsApi, type DeleteInfo, type FactoryLink, type FolderStamp, type FsList, type ProjectCheck, type ProjectsList } from "../api";
+import { api, projectNameProblem, projectsApi, runsInTheWay, type DeleteInfo, type FactoryLink, type FolderStamp, type FsList, type ProjectCheck, type ProjectsList, type RunInTheWay } from "../api";
 
 /** หน้าโปรเจกต์, สร้างโปรเจกต์ใหม่, เปิดโฟลเดอร์ (phase 4 "โปรเจกต์ = โฟลเดอร์", demo project-folder.html) */
 
@@ -24,7 +24,9 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   say: (m: string) => void;
 }) {
   // ✎ เปลี่ยนชื่อ (owner 10 Nov 2026: "นอกจากลบ แล้ว อยากให้มีปุ่มเปลี่ยนชื่อโรงงานด้วย")
-  const [ren, setRen] = useState<{ from: string; to: string; folder: boolean; err: string; busy: boolean } | null>(null);
+  const [ren, setRen] = useState<{ from: string; to: string; folder: boolean; err: string; busy: boolean;
+    /** phase 7 item 161: the runs that refused the new name, to cancel here */
+    inTheWay?: RunInTheWay[] } | null>(null);
   const doRename = async () => {
     if (!ren) return;
     const to = ren.to.trim();
@@ -38,7 +40,10 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
       say(ren.folder ? `เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว · ชื่อโฟลเดอร์เปลี่ยนตาม` : `เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
       onRenamed(ren.from, r);
       await refresh();
-    } catch (e) { setRen((x) => (x ? { ...x, busy: false, err: (e as Error).message } : x)); }
+    } catch (e) {
+      const inTheWay = runsInTheWay(e);
+      setRen((x) => (x ? { ...x, busy: false, err: inTheWay.length ? "" : (e as Error).message, inTheWay } : x));
+    }
   };
   // 🗑 ลบโรงงาน (owner 10 Nov 2026: "ฉันสามารถลบโรงงานได้ไหม" → "ทำเลย"): asked first, with what it takes away
   const [del, setDel] = useState<{ name: string; info: DeleteInfo | null; err: string; busy: boolean } | null>(null);
@@ -163,7 +168,7 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
           </div>
         )}
       </div>
-      {del && <DeleteAsk del={del} onYes={doDelete} onNo={() => setDel(null)} />}
+      {del && <DeleteAsk del={del} onYes={doDelete} onNo={() => setDel(null)} onAgain={() => askDelete(del.name)} />}
       {ren && (
         <div className="modal-back" onClick={(e) => { e.stopPropagation(); if (!ren.busy) setRen(null); }}>
           <div className="modal del-ask" onClick={(e) => e.stopPropagation()}>
@@ -180,6 +185,8 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
             <div className="muted small" style={{ marginTop: 6 }}>
               ประวัติการรัน ของที่คาตามกล่อง และ Note ไปกับชื่อใหม่ · ถ้าเปิดให้ทีมอยู่ ทีมยังเห็นต่อในชื่อใหม่ · คนที่เปิดอยู่จะถูกปิดหน้าผังนี้ แล้วเปิดใหม่ได้
               · โรงงานอื่นที่ส่งของมาที่นี่ ต้องแก้ชื่อปลายทางที่เกตส่งเอง</div>
+            {!!ren.inTheWay?.length && <RunsInTheWay runs={ren.inTheWay} then="เปลี่ยนชื่อ"
+              onCancelled={() => setRen((x) => (x ? { ...x, inTheWay: [] } : x))} />}
             {ren.err && <div className="form-error">{ren.err}</div>}
             <div className="row-btns">
               <span className="grow" />
@@ -194,11 +201,43 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   );
 }
 
+/** phase 7 item 161: the runs that keep a factory from being deleted or renamed, whose they are, and ⏹ cancel them
+ * here (19 Nov 2026: the screen said only "กำลังรันอยู่ 1 งาน" for a run of a member taken off the team; the owner
+ * could not find it) */
+function RunsInTheWay({ runs, then, onCancelled }: { runs: RunInTheWay[]; then: string; onCancelled: () => void }) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const jobs = runs.reduce((n, r) => n + r.jobs, 0);
+  const cancel = async () => {
+    setBusy(true); setErr("");
+    try { for (const r of runs) await api.cancelRun(r.run_id); onCancelled(); }
+    catch (e) { setErr(`ยกเลิกไม่ได้: ${(e as Error).message}`); }
+    setBusy(false); setSure(false);
+  };
+  return (
+    <div className="lv-error">
+      ⛔ กำลังรันอยู่ {jobs.toLocaleString()} งาน · หยุดหรือยกเลิกรอบก่อนจึง{then}ได้
+      <ul className="del-list">
+        {runs.map((r) => <li key={r.run_id}>{r.who} · {r.jobs.toLocaleString()} งาน{r.created_at.startsWith("0001") ? "" : ` · สั่งเมื่อ ${when(r.created_at)}`}</li>)}
+      </ul>
+      {sure
+        ? <button className="danger" disabled={busy} onClick={cancel}>{busy ? "กำลังยกเลิก…" : "แน่ใจ? กดอีกครั้งเพื่อยกเลิก"}</button>
+        : <button onClick={() => setSure(true)}>⏹ ยกเลิก{runs.length > 1 ? `ทั้ง ${runs.length} รอบ` : "รอบนี้"}</button>}
+      {err && <div className="form-error">{err}</div>}
+    </div>
+  );
+}
+
 /** the question before deleting a factory: what goes with it, and that the folder can be put back */
-function DeleteAsk({ del, onYes, onNo }: {
+function DeleteAsk({ del, onYes, onNo, onAgain }: {
   del: { name: string; info: DeleteInfo | null; err: string; busy: boolean }; onYes: () => void; onNo: () => void;
+  /** look again (the runs in the way were cancelled) */
+  onAgain: () => void;
 }) {
   const i = del.info;
+  // only here: a Server not restarted since item 161 sends `running` without the list, and this page may be newer
+  const inTheWay = i?.in_the_way ?? [];
   const blocked = !!i && (i.running > 0 || i.scheduled);
   return (
     <div className="modal-back" onClick={(e) => { e.stopPropagation(); if (!del.busy) onNo(); }}>
@@ -206,7 +245,8 @@ function DeleteAsk({ del, onYes, onNo }: {
         <h3>🗑 ลบโรงงาน "{del.name}"?</h3>
         {!i && !del.err && <div className="muted small">กำลังดูว่ามีอะไรอยู่ในโรงงานนี้…</div>}
         {i && <>
-          {i.running > 0 && <div className="lv-error">⛔ กำลังรันอยู่ {i.running.toLocaleString()} งาน · หยุดหรือยกเลิกรอบก่อนจึงลบได้</div>}
+          {inTheWay.length > 0 && <RunsInTheWay runs={inTheWay} then="ลบ" onCancelled={onAgain} />}
+          {i.running > 0 && !inTheWay.length && <div className="lv-error">⛔ กำลังรันอยู่ {i.running.toLocaleString()} งาน · หยุดหรือยกเลิกรอบก่อนจึงลบได้</div>}
           {i.scheduled && <div className="lv-error">⛔ เปิดทำงานตามเวลาอยู่ · ปิดการทำงานตามเวลาก่อนจึงลบได้</div>}
           <ul className="del-list">
             <li>โฟลเดอร์ <code>{i.folder || "(หาไม่เจอ)"}</code> ย้ายไป<b>ถังขยะ</b> · ลบผิด กู้คืนจากถังขยะได้</li>

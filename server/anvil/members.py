@@ -233,13 +233,28 @@ def suspend(db: Database, mid: str) -> dict[str, Any]:
     return {"member_id": mid, "status": "suspended", "returned_jobs": returned}
 
 
+def open_runs(db: Database, mid: str) -> list[tuple[Any, str]]:
+    """The runs this member started that are not finished (a job still READY, CLAIMED or HELD), in every factory,
+    as (factory, run_id)."""
+    from . import store
+    return [(f, rid) for f in store.all_factories(db)
+            for rid in f.jobs.distinct("run_id", {"member": mid, "status": {"$in": q.BUSY}})]
+
+
 def remove(db: Database, mid: str) -> dict[str, Any]:
-    """Owner: off the list (a suspended or refused member). Asking again makes a new request."""
+    """Owner: off the list (a suspended or refused member). Asking again makes a new request.
+    Their runs not finished are cancelled first (phase 7 item 161): only their own machine takes those jobs
+    (queue._may_take), and that machine goes with them, so the runs would wait for ever and keep the factory from
+    being deleted or renamed (19 Nov 2026: "โรงงานหาข่าว-Demo" could not be deleted for a run Big started on 10 Nov).
+    Suspending does not cancel them: access can be given back, and the runs go on then."""
     m = _get(db, mid)
     if m["status"] in ("approved", "pending"):
         raise MemberError(409, "MEMBER_ACTIVE", "ระงับสิทธิ์หรือไม่รับคำขอก่อน แล้วค่อยลบ")
+    runs = open_runs(db, mid)
+    for f, rid in runs:
+        q.cancel_run(f, rid)
     db.members.delete_one({"_id": mid})
-    return {"member_id": mid, "removed": True}
+    return {"member_id": mid, "removed": True, "cancelled_runs": len(runs)}
 
 
 def listing(db: Database) -> list[dict[str, Any]]:
@@ -254,11 +269,17 @@ def listing(db: Database) -> list[dict[str, Any]]:
     # the runs each member started from the team web (phase 7 item 5), newest first: the owner can look at them
     from . import store
     runs: dict[str, list[dict[str, Any]]] = {}
+    unfinished: dict[str, int] = {}  # runs not finished, cancelled when the member is taken off (remove)
     mids = [m["_id"] for m in docs if m["status"] != "pending"]
     if mids:
         for f in store.all_factories(db):
-            for r in f.runs.find({"member": {"$in": mids}}, {"name": 1, "member": 1, "created_at": 1, "cancelled": 1}).sort("created_at", -1).limit(30):
+            theirs = list(f.runs.find({"member": {"$in": mids}}, {"name": 1, "member": 1, "created_at": 1, "cancelled": 1}).sort("created_at", -1).limit(30))
+            for r in theirs:
                 runs.setdefault(r["member"], []).append(r)
+            if theirs:  # a factory none of them ran in has none of their jobs
+                for g in f.jobs.aggregate([{"$match": {"member": {"$in": mids}, "status": {"$in": q.BUSY}}},
+                                           {"$group": {"_id": "$member", "runs": {"$addToSet": "$run_id"}}}]):
+                    unfinished[g["_id"]] = unfinished.get(g["_id"], 0) + len(g["runs"])
     for m in docs:
         w = ws.get(m.get("worker_id"))
         mine = sorted(runs.get(m["_id"], []), key=lambda r: r["created_at"], reverse=True)[:3]
@@ -271,5 +292,6 @@ def listing(db: Database) -> list[dict[str, Any]]:
                                "slots": w.get("slots", 1),
                                "tools": [t for t in w.get("tags") or [] if t in ("codex", "claude")], **_kit(w)} if w else None,
                     "runs": [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
-                              "cancelled": bool(r.get("cancelled"))} for r in mine]})
+                              "cancelled": bool(r.get("cancelled"))} for r in mine],
+                    "open_runs": unfinished.get(m["_id"], 0)})
     return out

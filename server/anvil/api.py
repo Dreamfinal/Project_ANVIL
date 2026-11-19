@@ -963,10 +963,9 @@ def _rename_project(name: str, new_name: Any, folder_too: bool, by: str = "ห�
     db = get_db()
     if schedule_info(db, name).get("active"):
         raise ProjectError(409, "ผังนี้เปิดใช้งานตามเวลาอยู่ ปิดการทำงานตามเวลาก่อนจึงเปลี่ยนชื่อได้", "SCHEDULED")
-    f = store.for_flow(db, name, create=False)
-    running = f.jobs.count_documents({"status": {"$in": ["READY", "CLAIMED"]}}) if f is not None else 0
-    if running:
-        raise ProjectError(409, f"โรงงานนี้กำลังรันอยู่ ({running} งาน) หยุดหรือยกเลิกรอบก่อนจึงเปลี่ยนชื่อได้", "RUNNING")
+    in_the_way = _runs_in_the_way(db, store.for_flow(db, name, create=False), boss_side=side == "boss")
+    if in_the_way:
+        raise _running_error(in_the_way, "เปลี่ยนชื่อ")
     senders = [o for o in registry().load()["projects"] if o != name and _sends_to(o, name)]
     from .live import close as live_close
     for n in [name, *senders]:
@@ -1069,6 +1068,37 @@ def project_forget(name: str) -> dict[str, Any]:
     return {"removed": name}
 
 
+def _runs_in_the_way(db: Any, f: Any, boss_side: bool = True) -> list[dict[str, Any]]:
+    """The runs that keep a factory from being deleted or renamed (a job READY or CLAIMED), each with who started it
+    and whether anyone can still work on it (phase 7 item 161: the screen said only "กำลังรันอยู่ 1 งาน" for a run of
+    a member taken off the team, which no machine would ever take, and the owner could not find it to cancel)."""
+    if f is None:
+        return []
+    jobs = {g["_id"]: g["n"] for g in f.jobs.aggregate([{"$match": {"status": {"$in": ["READY", "CLAIMED"]}}},
+                                                       {"$group": {"_id": "$run_id", "n": {"$sum": 1}}}])}
+    found = {r["_id"]: r for r in f.runs.find({"_id": {"$in": list(jobs)}}, {"member": 1, "by": 1, "created_at": 1})}
+    # a job whose run is not on record still counts (it would still keep the factory): shown as the owner's
+    runs = [found.get(rid) or {"_id": rid, "created_at": datetime.min.replace(tzinfo=timezone.utc)} for rid in jobs]
+    status = {m["_id"]: m["status"] for m in db.members.find({"_id": {"$in": [r["member"] for r in runs if r.get("member")]}}, {"status": 1})}
+    out = []
+    for r in sorted(runs, key=lambda r: r["created_at"]):
+        if not r.get("member"):
+            who = "รอบของคุณ" if boss_side else "รอบของหัวหน้า"  # the team web's rename asks too (item 84)
+        else:
+            by = r.get("by") or "สมาชิก"
+            who = {"approved": f"รอบของ {by}", "suspended": f"รอบของ {by} (ถูกระงับสิทธิ์อยู่ งานรอจนกว่าจะคืนสิทธิ์)"}.get(
+                status.get(r["member"]), f"รอบของ {by} (ลบออกจากทีมแล้ว ไม่มีเครื่องไหนทำให้ได้)")
+        out.append({"run_id": r["_id"], "jobs": jobs[r["_id"]], "who": who, "created_at": r["created_at"].isoformat()})
+    return out
+
+
+def _running_error(in_the_way: list[dict[str, Any]], then: str) -> ProjectError:
+    """409 RUNNING naming whose runs are in the way; info.in_the_way lets the screen cancel them."""
+    whose = " · ".join(f"{r['who']} {r['jobs']} งาน" for r in in_the_way)
+    return ProjectError(409, f"โรงงานนี้กำลังรันอยู่: {whose} · หยุดหรือยกเลิกรอบก่อนจึง{then}ได้", "RUNNING",
+                        {"in_the_way": in_the_way})
+
+
 def _delete_info(name: str) -> dict[str, Any]:
     """What deleting this factory takes away, for the question before it."""
     from . import store
@@ -1079,7 +1109,7 @@ def _delete_info(name: str) -> dict[str, Any]:
     from .teamshare import shared
     db = get_db()
     f = store.for_flow(db, name, create=False)
-    running = f.jobs.count_documents({"status": {"$in": ["READY", "CLAIMED"]}}) if f is not None else 0
+    in_the_way = _runs_in_the_way(db, f)
     pieces = 0
     if f is not None:
         try:
@@ -1095,7 +1125,7 @@ def _delete_info(name: str) -> dict[str, Any]:
                 senders.append(other)
         except Exception:  # noqa: BLE001 - an unreadable folder sends nothing
             pass
-    return {"name": name, "running": running, "pieces": pieces,
+    return {"name": name, "running": sum(r["jobs"] for r in in_the_way), "in_the_way": in_the_way, "pieces": pieces,
             "runs": f.runs.count_documents({}) if f is not None else 0,
             "notes": f.notes.count_documents({}) if f is not None else 0,
             "waiting": db[INBOX].count_documents({"flow": name, "status": "waiting"}),
@@ -1153,8 +1183,8 @@ def project_delete(name: str, body: ProjectDelete) -> dict[str, Any]:
     info = _delete_info(name)
     if body.dry:
         return info
-    if info["running"]:
-        raise ProjectError(409, f"โรงงานนี้กำลังรันอยู่ ({info['running']} งาน) หยุดหรือยกเลิกรอบก่อนจึงลบได้", "RUNNING")
+    if info["in_the_way"]:
+        raise _running_error(info["in_the_way"], "ลบ")
     if info["scheduled"]:
         raise ProjectError(409, "โรงงานนี้เปิดทำงานตามเวลาอยู่ ปิดการทำงานตามเวลาก่อนจึงลบได้", "SCHEDULED")
     db = get_db()

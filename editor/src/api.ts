@@ -15,6 +15,11 @@ export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
 /** an example's name as stored: no / \ : * ? " < > | and no comma (Codex takes pictures as a comma list) */
 export const exampleName = (n: string) => n.replace(/[,/\\:*?"<>|\x00-\x1f]/g, "_").replace(/^[ .]+|[ .]+$/g, "") || "ตัวอย่าง";
 
+/** a refused call: the Thai message, plus the Server's code and info when it gave them (e.g. RUNNING + the runs in the way) */
+export class ApiError extends Error {
+  constructor(message: string, readonly code?: string, readonly info?: unknown) { super(message); }
+}
+
 async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
   const res = await fetch(url, {
     method,
@@ -23,8 +28,15 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
   });
   if (!res.ok) {
     let msg = `${res.status}`;
-    try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j); } catch { /* keep status */ }
-    throw new Error(msg);
+    let code: string | undefined;
+    let info: unknown;
+    try {
+      const j = await res.json();
+      msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j);
+      code = typeof j.code === "string" ? j.code : undefined;
+      info = j.info;
+    } catch { /* keep status */ }
+    throw new ApiError(msg, code, info);
   }
   return res.json() as Promise<T>;
 }
@@ -179,8 +191,13 @@ export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: 
 export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
 /** phase 7 10F: a row of the left tab's project list */
 /** what deleting a factory takes away (the question before it) */
-export type DeleteInfo = { name: string; running: number; pieces: number; runs: number; notes: number; waiting: number;
+export type DeleteInfo = { name: string; running: number; in_the_way: RunInTheWay[]; pieces: number; runs: number; notes: number; waiting: number;
   people: string[]; team: boolean; senders: string[]; scheduled: boolean; folder: string };
+/** phase 7 item 161: a run that keeps a factory from being deleted or renamed, and whose it is ("รอบของ Big (ลบออกจากทีมแล้ว …)") */
+export type RunInTheWay = { run_id: string; jobs: number; who: string; created_at: string };
+/** the runs in the way, from a refused delete / rename (code RUNNING) */
+export const runsInTheWay = (e: unknown): RunInTheWay[] =>
+  e instanceof ApiError && e.code === "RUNNING" ? ((e.info as { in_the_way?: RunInTheWay[] } | null)?.in_the_way ?? []) : [];
 export type ProjectRow = { name: string; missing: boolean; team: boolean; running: boolean;
   people: { name: string; side: string; color: string }[]; sends: string[];
   /** a member made it from the team web (+ โรงงานใหม่) */
@@ -233,7 +250,9 @@ export type MemberInfo = { member_id: string; name: string; code: string; status
     /** phase 7 item 130: "old" = ⟳ อัพเดท loads the newer files · "reinstall" = the member installs once more */
     kit?: "current" | "old" | "reinstall"; updating?: boolean } | null;
   /** phase 7 item 5: the runs they started from the team web, newest first (up to 3) */
-  runs?: { run_id: string; name: string; created_at: string; cancelled: boolean }[] };
+  runs?: { run_id: string; name: string; created_at: string; cancelled: boolean }[];
+  /** phase 7 item 161: their runs not finished, cancelled when they are taken off the list */
+  open_runs?: number };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
 /** phase 5 B: a backup zip in data/backups (auto = once a day, manual = the button, before-restore = made by a restore) */
 export type BackupInfo = { name: string; path: string; size: number; kind: "auto" | "manual" | "before-restore" | "?";
