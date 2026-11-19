@@ -27,7 +27,6 @@ simply gives another sha256 when read.
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import os
 import re
@@ -105,26 +104,15 @@ def is_project(folder: Path) -> bool:
         return False
 
 
-# ---------------------------------------------------------------- blobs (GridFS bucket "blobs")
+# ---------------------------------------------------------------- stored files (storing and checking: blobs.py)
 
 def blob_bytes(db, digest: str) -> bytes | None:
-    import gridfs
+    """A stored file, or None when there is none."""
+    from . import blobs
     try:
-        return gridfs.GridFSBucket(db, bucket_name="blobs").open_download_stream_by_name(digest).read()
-    except gridfs.errors.NoFile:
+        return blobs.read(db, digest)
+    except blobs.Missing:
         return None
-
-
-def blob_has(db, digest: str) -> bool:
-    return db["blobs.files"].find_one({"filename": digest}, {"_id": 1}) is not None
-
-
-def blob_put(db, data: bytes) -> str:
-    import gridfs
-    digest = hashlib.sha256(data).hexdigest()
-    if not blob_has(db, digest):
-        gridfs.GridFSBucket(db, bucket_name="blobs").upload_from_stream(digest, io.BytesIO(data))
-    return digest
 
 
 # ---------------------------------------------------------------- files
@@ -358,6 +346,7 @@ def write_project(db, folder: Path, flow: dict[str, Any], *, project_id: str | N
 def read_project(db, folder: Path) -> dict[str, Any]:
     """The flow as the rest of ANVIL uses it: every file of the folder stored as a blob, refs filled in.
     `changed` = files that differ from what ANVIL last wrote (edited by another program, or a newer copy)."""
+    from . import blobs
     doc = read_doc(folder)
     info = project_info(doc)
     warnings: list[str] = []
@@ -392,13 +381,13 @@ def read_project(db, folder: Path) -> dict[str, Any]:
                     data = p.read_bytes()
                     times.append(p.stat().st_mtime)
                 except OSError:
-                    if isinstance(ref.get("sha256"), str) and blob_has(db, ref["sha256"]):
+                    if isinstance(ref.get("sha256"), str) and blobs.have(db, [ref["sha256"]]):
                         warnings.append(f"กล่อง {label}: ไม่พบ {base}/{rel} ใช้สำเนาที่อยู่ในเครื่องนี้แทน")
                     else:
                         warnings.append(f"กล่อง {label}: ไม่พบ {base}/{rel} (เอาออกจากกล่องแล้ว)")
                         lost.append(ref)
                     continue
-                digest = blob_put(db, data)
+                digest = blobs.put(db, data)["sha256"]
                 if digest != ref.get("sha256"):
                     changed.append(f"{base}/{rel}")
                 ref["sha256"], ref["size"] = digest, len(data)

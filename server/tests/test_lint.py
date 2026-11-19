@@ -109,6 +109,31 @@ def c():
 '''
         self.assertEqual([(h.func, h.line) for h in hits(L.rule_l4, src)], [("a", 5), ("b", 11), ("c", 15)])
 
+    def test_l5_a_file_stored_checked_or_deleted_past_blobs_py(self):
+        src = '''
+import gridfs
+NAMES = ("blobs.files", "blobs.chunks")
+
+def a(db):
+    return gridfs.GridFSBucket(db, bucket_name="blobs").open_download_stream_by_name("x").read()
+
+def b(db, h, data):
+    if not db["blobs.files"].find_one({"filename": h}):
+        gridfs.GridFSBucket(db, bucket_name="blobs").upload_from_stream(h, data)
+
+def c(db, h):
+    """says "blobs.files" in a sentence: fine"""
+    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
+    bucket.delete(h)
+    other.delete(h)
+    return blobs.have(db, [h])
+'''
+        got = [(h.func, h.line) for h in hits(L.rule_l5, src)]
+        self.assertEqual(got, [("<module>", 3), ("<module>", 3), ("b", 9), ("b", 10), ("c", 15)],
+                         "a read (a) and another object's delete are not caught")
+        self.assertEqual(L.rule_l5("anvil/blobs.py", ast.parse(src)), [], "blobs.py is where it is done")
+        self.assertEqual(L.rule_l5("anvil/backup.py", ast.parse(src)), [], "backup copies the bucket as it is")
+
     def test_the_baseline_only_goes_down(self):
         h = [L.Hit("L1", "anvil/api.py", "f", 1, ""), L.Hit("L1", "anvil/api.py", "f", 2, "")]
         new, stale = L.compare(h, {"L1": {"anvil/api.py::f": 1}})

@@ -42,7 +42,8 @@ IDLE = {"ops": [], "selected": [], "want": []}
 
 
 def put(db, data: bytes) -> dict:
-    return {"sha256": pj.blob_put(db, data), "size": len(data)}
+    from anvil import blobs
+    return blobs.put(db, data)
 
 
 def agent_box(nid: str, label: str, executor: dict) -> dict:

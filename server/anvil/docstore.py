@@ -13,7 +13,6 @@ One store for every factory: the same SET announcement is the same document wher
 
 from __future__ import annotations
 
-import hashlib
 import io
 import re
 import urllib.error
@@ -360,16 +359,13 @@ def _now() -> datetime:
 
 
 def _blob(db, data: bytes) -> str:
-    import gridfs
-    digest = hashlib.sha256(data).hexdigest()
-    if not db["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
-        gridfs.GridFSBucket(db, bucket_name="blobs").upload_from_stream(digest, data)
-    return digest
+    from . import blobs
+    return blobs.put(db, data)["sha256"]
 
 
 def _read_blob(db, digest: str) -> bytes:
-    import gridfs
-    return gridfs.GridFSBucket(db, bucket_name="blobs").open_download_stream_by_name(digest).read()
+    from . import blobs
+    return blobs.read(db, digest)
 
 
 def public(doc: dict[str, Any], version: dict[str, Any] | None = None) -> dict[str, Any]:

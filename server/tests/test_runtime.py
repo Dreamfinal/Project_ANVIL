@@ -2143,7 +2143,8 @@ else:
                                                                      "panel": {"controls": controls, "values": vals}}},
                 {"id": "p", "kind": "box", "label": "p", "executor": {"type": "python", "scripts": []}}]}
             compiled = {"boxes": {n["id"]: {"executor": dict(n["executor"]), "files": {}} for n in f["nodes"]}, "issues": []}
-            panelstore.attach_built(self.db.central, f, compiled)
+            from anvil import blobs
+            panelstore.attach_built(self.db.central, f, compiled, blobs.put)
             text = lambda k: json.loads(panelstore.read_blob(self.db.central, compiled["boxes"][k]["executor"]["built"]["sha256"]))["text"]  # noqa: E731
             self.assertIn("ตอบเป็นภาษาไทย", text("a"))
             self.assertIn("ตอบเป็นภาษาอังกฤษ", text("b"))

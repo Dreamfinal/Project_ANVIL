@@ -7,6 +7,7 @@ is told off (a person or an AI agent) can fix it from the message alone. The goo
     L2  a route with no permission check                                       → Depends(require_...) or @open_route
     L3  a team route about one factory / run that never checks it is open     → check_open / open_run / own_run
     L4  a factory's collection read through the central database               → q.on_run / store.for_flow / ...
+    L5  a file stored, checked or deleted past anvil/blobs.py                  → blobs.put / have / drop / ...
 
 Code from before these rules is listed in lint_baseline.json. That list may only get shorter: new code that
 breaks a rule fails, and so does a list that still counts something already fixed (run --shrink to update it).
@@ -38,7 +39,16 @@ HOW = {
           "does); a /api/team/runs/{run_id} route must call open_run or own_run. Example: team_stock_delete in api.py.",
     "L4": "this name is the central database; runs, jobs, packets … live in each factory's own database. Get it with "
           "q.on_run(db, run_id), q.on_job, q.on_version, store.for_flow(db, name) or store.by_key.",
+    "L5": "go through anvil/blobs.py: blobs.put(db, data) to store, blobs.have(db, shas) to check, "
+          "blobs.open_upload for an upload in parts, blobs.drop when the one user lets go (and blobs.read / "
+          "blobs.stream to read). The sweep of unused files keeps a file only when it was marked used there, so a "
+          "check of \"blobs.files\" by hand followed by a new reference could lose the file.",
 }
+# the only files that store, check or delete in the bucket itself: blobs.py, and backup.py (copies it as it is)
+L5_ALLOWED = {"anvil/blobs.py", "anvil/backup.py"}
+BUCKET_NAMES = {"blobs.files", "blobs.chunks"}
+BUCKET_WRITES = {"upload_from_stream", "upload_from_stream_with_id", "open_upload_stream", "open_upload_stream_with_id",
+                 "delete", "rename"}
 
 GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "worker_or_admin",
           "require_disclosure_job"}
@@ -234,6 +244,33 @@ def rule_l4(file: str, tree: ast.AST, factory: set[str]) -> list[Hit]:
     return hits
 
 
+def rule_l5(file: str, tree: ast.AST) -> list[Hit]:
+    """Anywhere but blobs.py / backup.py: the bucket's collections by name ("blobs.files"), an upload into the
+    bucket, or a GridFSBucket(...) that deletes / renames. Reading through a GridFSBucket is not caught (it cannot
+    lose a file); blobs.read is still the usual way."""
+    if file in L5_ALLOWED:
+        return []
+    hits = []
+    buckets = {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
+               and _name(n.value) == "GridFSBucket" for t in n.targets if isinstance(t, ast.Name)}
+
+    def is_bucket(e: ast.AST) -> bool:
+        return (isinstance(e, ast.Call) and _name(e) == "GridFSBucket") or (isinstance(e, ast.Name) and e.id in buckets)
+
+    def walk(node: ast.AST, func: str) -> None:
+        for n in ast.iter_child_nodes(node):
+            inner = n.name if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) else func
+            if isinstance(n, ast.Constant) and n.value in BUCKET_NAMES:
+                hits.append(Hit("L5", file, func, n.lineno, f"\"{n.value}\" used directly"))
+            elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in BUCKET_WRITES
+                  and (n.func.attr.startswith(("upload", "open_upload")) or is_bucket(n.func.value))):
+                hits.append(Hit("L5", file, func, n.lineno, f".{n.func.attr}(...) on the bucket directly"))
+            walk(n, inner)
+
+    walk(tree, "<module>")
+    return hits
+
+
 # ---------------------------------------------------------------- running them
 
 def check(root: Path = PACKAGE) -> list[Hit]:
@@ -247,6 +284,7 @@ def check(root: Path = PACKAGE) -> list[Hit]:
         hits += rule_l1(file, tree)
         hits += rule_l2(file, tree)
         hits += rule_l3(file, tree, reach)
+        hits += rule_l5(file, tree)
         if file != "anvil/store.py":  # where the central / factory line is drawn
             hits += rule_l4(file, tree, factory)
     # one hit per place: a nested function is walked from its parent too

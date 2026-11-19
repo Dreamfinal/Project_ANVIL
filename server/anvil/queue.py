@@ -145,10 +145,11 @@ def publish(db: Database, name: str, flow: dict[str, Any], library: bool = True)
             except QueueError as e:
                 raise QueueError(422, e.code, f"กล่อง {n.get('label') or n.get('id')}: {e.message}") from None
     # boxes with a control panel: build "AGENTS.md ที่ใช้จริง" once here, the version this run uses
+    from . import blobs
     from .panel import PanelError
     from .panelstore import attach_built
     try:
-        attach_built(db, flow, compiled)
+        attach_built(db, flow, compiled, blobs.put)
     except PanelError as e:
         raise QueueError(422, "PANEL_BROKEN", str(e)) from None
     flow, compiled = agents_out(db, flow, compiled)
@@ -209,9 +210,9 @@ def _agents_ref(db: Database, ex: Any, done: dict[int, Any]) -> Any:
     if not isinstance(ex, dict) or not isinstance(ex.get("agents_md"), str) or not ex["agents_md"]:
         return ex
     if id(ex) not in done:
-        from .panelstore import put_blob
+        from . import blobs
         text = ex["agents_md"]
-        ref = put_blob(db, text.encode("utf-8"))
+        ref = blobs.put(db, text.encode("utf-8"))
         _keep_text(ref["sha256"], text)
         done[id(ex)] = {**{k: v for k, v in ex.items() if k != "agents_md"}, "agents_md_ref": ref}
     return done[id(ex)]
@@ -249,10 +250,10 @@ def agents_text(db: Database, ex: dict[str, Any]) -> str:
     with _cache_lock:
         text = _texts.get(ref["sha256"])
     if text is None:
-        import gridfs
+        from . import blobs
         try:
-            raw = gridfs.GridFSBucket(db, bucket_name="blobs").open_download_stream_by_name(ref["sha256"]).read()
-        except gridfs.errors.NoFile:
+            raw = blobs.read(db, ref["sha256"])
+        except blobs.Missing:
             raise QueueError(500, "AGENTS_MD_MISSING", "ไม่พบไฟล์ AGENTS.md ของกล่องนี้ในคลัง") from None
         if hashlib.sha256(raw).hexdigest() != ref["sha256"]:
             raise QueueError(500, "AGENTS_MD_MISSING", "ไฟล์ AGENTS.md ของกล่องนี้ในคลังไม่ตรงกับที่บันทึกไว้")
@@ -821,12 +822,16 @@ def tick_series(db: Database) -> int:
 
 
 def _check_items(db: Database, items: list[dict[str, Any]]) -> None:
+    """Every file these refs name is stored (and marked used now: the piece that names them is written next)."""
+    from . import blobs
     for it in items:
         h = it.get("sha256")
         if not isinstance(h, str) or len(h) != 64:
             raise QueueError(422, "BAD_ITEM", "ไฟล์ในซองต้องอ้างด้วย sha256")
-        if not db["blobs.files"].find_one({"filename": h}, {"_id": 1}):
-            raise QueueError(422, "BLOB_MISSING", f"ยังไม่ได้อัปโหลดไฟล์ {it.get('name') or h}")
+    stored = blobs.have(db, [it["sha256"] for it in items])
+    for it in items:
+        if it["sha256"] not in stored:
+            raise QueueError(422, "BLOB_MISSING", f"ยังไม่ได้อัปโหลดไฟล์ {it.get('name') or it['sha256']}")
 
 
 # --------------------------------------------------------------------------- delivery / routing

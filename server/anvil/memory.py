@@ -103,10 +103,10 @@ def _dig(values: dict[str, Any], field: str) -> Any:
 
 
 def _read(c: Database, sha: str) -> bytes | None:
-    import gridfs
+    from . import blobs
     try:
-        stream = gridfs.GridFSBucket(c, bucket_name="blobs").open_download_stream_by_name(sha)
-    except gridfs.errors.NoFile:
+        stream = blobs.stream(c, sha)
+    except blobs.Missing:
         return None
     return None if stream.length > MAX_READ else stream.read()
 

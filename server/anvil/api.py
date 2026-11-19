@@ -38,7 +38,7 @@ from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStat
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
-                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart,
+                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, UnusedFilesDelete,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
 from .gunzip import GunzipBody
@@ -1531,8 +1531,9 @@ def _team_package(name: str, have: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def _blobs_missing(body: BlobsMissing) -> dict[str, Any]:
+    from . import blobs
     shas = list(body.shas)
-    have = {d["filename"] for d in get_db()["blobs.files"].find({"filename": {"$in": shas}}, {"filename": 1})}
+    have = blobs.have(get_db(), shas)  # marks the ones there as used: the sender names them next
     return {"missing": [s for s in dict.fromkeys(shas) if s not in have]}
 
 
@@ -2040,14 +2041,13 @@ def _panel_analyze(body: PanelAnalyze, member: dict[str, Any] | None) -> dict[st
 
 def _sink_json(db, run_id: str, name: str) -> Any:
     """The JSON file called name among a run's results (None when there is none)."""
-    import gridfs
+    from . import blobs
     db = q.on_run(db, run_id)  # its factory's database (phase 7 10D)
-    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     for p in db.packets.find({"run_id": run_id, "sink": True}):
         item = next((it for it in p.get("items") or [] if it.get("name") == name), None)
         if item:
             try:
-                return json.loads(bucket.open_download_stream_by_name(item["sha256"]).read().decode("utf-8"))
+                return json.loads(blobs.read(db, item["sha256"]).decode("utf-8"))
             except Exception:
                 return None
     return None
@@ -2057,8 +2057,8 @@ def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
     """The review step (8 Nov 2026): once every part is analysed, one more job sees the whole panel and keeps or
     removes each control with the owner's rules, like the hand review of the news factory's panel. Started once
     (the first poll that finds the parts done wins); its result is applied to the merged panel."""
+    from . import blobs
     from .panel import REVIEW_FILE, REVIEW_INPUT, apply_review
-    from .panelstore import put_blob
     db = q.on_run(db, run_id)
     run = db.runs.find_one({"_id": run_id}) or {}
     box = run.get("panel_box")
@@ -2069,7 +2069,7 @@ def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
         if not db.runs.find_one_and_update({"_id": run_id, "panel_review": {"$exists": False}},
                                            {"$set": {"panel_review": "starting"}}):
             return {"state": "running"}
-        blob = put_blob(db, json.dumps(merged, ensure_ascii=False).encode("utf-8"))
+        blob = blobs.put(db, json.dumps(merged, ensure_ascii=False).encode("utf-8"))
         node = {"id": "ตรวจทาน", "kind": "box", "parent": None, "label": f"{box['label']} (ตรวจทาน)", "x": 0, "y": 0,
                 "inputs": [{"id": "in", "name": "รายการ"}], "outputs": [{"id": "out", "name": "ผล"}],
                 "executor": {**box["executor"], "panel_review": True}, "requires": box.get("requires") or []}
@@ -2096,14 +2096,13 @@ def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
 @app.get("/api/panels/analyze/{run_id}", dependencies=[Depends(require_admin)])
 def panel_analyze_result(run_id: str) -> dict[str, Any]:
     """How the analysis is going, part by part, and when every part is done, the controls of all parts as one panel."""
-    import gridfs
+    from . import blobs
     from .panel import ANALYSIS_FILE, merge_parts
     st = q.run_status(get_db(), run_id)
     db = q.on_run(get_db(), run_id)
     jobs = list(db.jobs.find({"run_id": run_id}, {"inputs": 1, "status": 1, "error": 1, "attempt": 1, "panel_fails": 1}))
     pkt_part = {p["_id"]: (p.get("data") or {}).get("part")
                 for p in db.packets.find({"run_id": run_id, "data.part": {"$exists": True}}, {"data": 1})}
-    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     found: dict[int, dict[str, Any]] = {}
     for p in db.packets.find({"run_id": run_id, "sink": True}):
         job = db.jobs.find_one({"_id": (p.get("origin") or {}).get("job")}, {"inputs": 1})
@@ -2111,7 +2110,7 @@ def panel_analyze_result(run_id: str) -> dict[str, Any]:
         item = next((it for it in p.get("items") or [] if it.get("name") == ANALYSIS_FILE), None)
         if part and item:
             try:
-                found[part] = json.loads(bucket.open_download_stream_by_name(item["sha256"]).read().decode("utf-8"))
+                found[part] = json.loads(blobs.read(db, item["sha256"]).decode("utf-8"))
             except Exception:
                 pass
     parts = []
@@ -2175,8 +2174,8 @@ def panel_improve(body: PanelImprove) -> dict[str, Any]:
     factory's box 1 panel was fixed by hand. Step 1 (this run): the whole-panel review keeps / removes each
     control and gives it a readable name, group and help. Step 2 (started by the first poll after it): help and
     examples for what still lacks them, cut at groups. The result is offered only when it is better (why_not_better)."""
+    from . import blobs
     from .panel import REVIEW_INPUT, PanelError, panel_health, without_examples
-    from .panelstore import put_blob
     db = get_db()
     executor = _ai_executor(body.box, body)
     doc = body.controls
@@ -2190,8 +2189,8 @@ def panel_improve(body: PanelImprove) -> dict[str, Any]:
         return {"state": "fine", "health": health}
     label = body.box.label or "แผง"
     requires = list(body.box.requires)
-    before = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
-    review_in = put_blob(db, json.dumps(without_examples(doc), ensure_ascii=False).encode("utf-8"))
+    before = blobs.put(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+    review_in = blobs.put(db, json.dumps(without_examples(doc), ensure_ascii=False).encode("utf-8"))
     vid = _one_box_flow(db, "ปรับปรุงแผง", "ตรวจทาน", f"{label} (ปรับปรุงแผง: ตรวจทาน)",
                         {**executor, "panel_review": "improve"}, requires)
     rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **review_in}], "data": None}],
@@ -2233,7 +2232,8 @@ def _sink_all(db, run_id: str, name: str) -> list[Any]:
 def panel_improve_result(run_id: str) -> dict[str, Any]:
     from .panel import POLISH_FILE, POLISH_INPUT, REVIEW_FILE, apply_polish, apply_review, panel_health, \
         polish_chunks, why_not_better
-    from .panelstore import load_json, put_blob
+    from . import blobs
+    from .panelstore import load_json
     try:
         db = q.on_run(get_db(), run_id)
     except q.QueueError:
@@ -2268,7 +2268,7 @@ def panel_improve_result(run_id: str) -> dict[str, Any]:
             vid = _one_box_flow(db, "ปรับปรุงแผง", "เติม", f"{imp['label']} (ปรับปรุงแผง: เติม)",
                                 {**imp["executor"], "panel_polish": True}, imp.get("requires") or [])
             inputs = [{"box": "เติม", "port": "in", "data": {"chunk": i + 1, "of": len(chunks), "count": len(ch["controls"])},
-                       "items": [{"name": POLISH_INPUT, **put_blob(db, json.dumps(ch, ensure_ascii=False).encode("utf-8"))}]}
+                       "items": [{"name": POLISH_INPUT, **blobs.put(db, json.dumps(ch, ensure_ascii=False).encode("utf-8"))}]}
                       for i, ch in enumerate(chunks)]
             pid = q.start_run(db, vid, inputs, max_attempts=3)["run_id"]
             db.runs.update_one({"_id": run_id}, {"$set": {"improve.polish": pid}})
@@ -2295,14 +2295,14 @@ def panel_improve_result(run_id: str) -> dict[str, Any]:
 def panel_fake(body: PanelFake) -> dict[str, Any]:
     """A fake panel of n controls (every type, every place) and the AGENTS.md it fits, stored as blobs:
     for measuring how fast the panel screen is (phase 4 section 7)."""
+    from . import blobs
     from .fakepanel import generate
-    from .panelstore import put_blob
     n = body.count
     md, controls, values = generate(n)
     db = get_db()
     return {"agents_md": md, "count": n,
-            "controls": put_blob(db, json.dumps(controls, ensure_ascii=False).encode("utf-8")),
-            "values": put_blob(db, json.dumps(values, ensure_ascii=False).encode("utf-8"))}
+            "controls": blobs.put(db, json.dumps(controls, ensure_ascii=False).encode("utf-8")),
+            "values": blobs.put(db, json.dumps(values, ensure_ascii=False).encode("utf-8"))}
 
 
 @app.get("/api/panel-main", dependencies=[Depends(require_admin)])
@@ -2540,11 +2540,12 @@ def team_flow_inbox_import(name: str, body: InboxImport, member: dict[str, Any] 
 
 
 def _inbox_import(name: str, body: InboxImport, member: dict[str, Any] | None) -> dict[str, Any]:
+    from . import blobs
     from .factories import import_pieces
     db = get_db()
     pieces = [p.model_dump() for p in body.pieces]
     refs = [it for p in pieces for it in p["items"]]
-    have = {d["filename"] for d in db["blobs.files"].find({"filename": {"$in": list({it["sha256"] for it in refs})}}, {"filename": 1})}
+    have = blobs.have(db, [it["sha256"] for it in refs])
     lost = [it for it in refs if it["sha256"] not in have]
     if lost:
         raise HTTPException(422, f"ไม่พบไฟล์ {lost[0]['name']} บน Server (อัปโหลดไม่ครบ)")
@@ -3125,6 +3126,52 @@ def backup_now() -> dict[str, Any]:
         _backup_lock.release()
 
 
+# ---------------------------------------------------------------- 🧹 stored files nothing names (phase 7 item 166)
+
+_files_lock = threading.Lock()
+SWEEP_BACKUP_HOURS = 24  # deleting needs a backup at most this old: a deleted file comes back only from a backup
+
+
+def _file_places() -> list[Path]:
+    """Where flows on disk may name stored files: data/flows and every project folder on the list."""
+    folders = [e.get("path") for e in registry().load()["projects"].values() if isinstance(e, dict)]
+    return [FLOW_DIR] + [Path(p) for p in folders if isinstance(p, str) and p]
+
+
+def _files_call(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    from . import blobs
+    if not _files_lock.acquire(blocking=False):
+        raise HTTPException(409, "กำลังนับหรือกวาดไฟล์อยู่ รอให้เสร็จก่อน")
+    try:
+        return fn()
+    except blobs.SweepError as e:
+        raise HTTPException(503, str(e)) from None
+    finally:
+        _files_lock.release()
+
+
+@app.get("/api/files/unused", dependencies=[Depends(require_admin)])
+def files_unused() -> dict[str, Any]:
+    """How many stored files nothing names and nobody used for 7 days, and what stays (in use · unused but newer).
+    Reads only. Reads every file that may name others, so a minute or more on a big database."""
+    from . import blobs
+    return _files_call(lambda: blobs.unused(get_db(), _file_places()))
+
+
+@app.post("/api/files/unused/delete", dependencies=[Depends(require_admin)])
+def files_unused_delete(body: UnusedFilesDelete) -> dict[str, Any]:
+    """Delete the files GET /api/files/unused counts ({"all": true}). Only with a backup from the last day."""
+    from . import backup, blobs
+    ages = [(datetime.now().timestamp() - os.path.getmtime(b["path"])) / 3600 for b in backup.list_backups(DATA_DIR)]
+    if not ages or min(ages) > SWEEP_BACKUP_HOURS:
+        raise HTTPException(409, "ต้องมีชุดสำรองข้อมูลที่ใหม่กว่า 1 วันก่อนลบ (ไฟล์ที่ลบแล้วกลับมาได้จากชุดสำรองเท่านั้น) "
+                                 "กดสำรองข้อมูลตอนนี้ก่อน แล้วลองใหม่")
+    out = _files_call(lambda: blobs.sweep(get_db(), _file_places()))
+    print(f"[anvil] 🧹 deleted {out['deleted']} unused files ({out['freed'] // 1024 // 1024} MB), "
+          f"{out['kept_now']} used meanwhile kept", flush=True)
+    return out
+
+
 _gw = None
 
 
@@ -3263,14 +3310,13 @@ def run_logs(run_id: str) -> list[dict[str, Any]]:
 def script_packages(body: ScriptPackages) -> dict[str, Any]:
     """Python packages a box's scripts import (not the standard library, not the box's own scripts),
     read from the uploaded files. The editor stores them on the box; compile turns them into py:<name> needs."""
-    import gridfs
+    from . import blobs
     from .pyscan import needed_packages, pip_name
-    bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
     sources: dict[str, str] = {}
     for ref in body.scripts:
         try:
-            sources[ref.name] = bucket.open_download_stream_by_name(ref.sha256).read().decode("utf-8", "replace")
-        except gridfs.errors.NoFile:
+            sources[ref.name] = blobs.read(get_db(), ref.sha256).decode("utf-8", "replace")
+        except blobs.Missing:
             raise HTTPException(404, f"ยังไม่ได้อัปโหลดสคริปต์ {ref.name}")
     packages = needed_packages(sources)
     return {"packages": packages, "pip": {p: pip_name(p) for p in packages}}
@@ -3280,23 +3326,18 @@ def script_packages(body: ScriptPackages) -> dict[str, Any]:
 def example_pdf_text(body: ExamplePdf) -> dict[str, Any]:
     """Read the text out of an uploaded example PDF and store it as its own blob, so every agent
     gets the same words (placed next to the PDF as <name>.pdf.txt). words = 0: a scanned PDF."""
-    import gridfs
+    from . import blobs
     from .examples import pdf_text
-    digest = body.sha256
-    bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
     try:
-        data = bucket.open_download_stream_by_name(digest).read()
-    except gridfs.errors.NoFile:
+        data = blobs.read(get_db(), body.sha256)
+    except blobs.Missing:
         raise HTTPException(404, "ยังไม่ได้อัปโหลดไฟล์ PDF นี้")
     try:
         r = pdf_text(data)
     except ValueError as e:
         raise HTTPException(422, str(e))
-    raw = r["text"].encode("utf-8")
-    text_sha = hashlib.sha256(raw).hexdigest()
-    if not get_db()["blobs.files"].find_one({"filename": text_sha}, {"_id": 1}):
-        bucket.upload_from_stream(text_sha, raw)
-    return {"sha256": text_sha, "size": len(raw), "pages": r["pages"], "words": r["words"]}
+    text = blobs.put(get_db(), r["text"].encode("utf-8"))
+    return {**text, "pages": r["pages"], "words": r["words"]}
 
 
 READ_TEST = "ทดสอบอ่าน"  # the flow (and its one box) every read test runs in
@@ -3374,7 +3415,7 @@ def _read_test_view(run_id: str, member: dict[str, Any] | None) -> dict[str, Any
     และมันค้างหรือเปล่า"): where the job is (waiting and why, worked on by which machine for how long, the model,
     the steps and the latest one as the machine reports them), the time earlier read tests took, and at the
     end the summary itself or why there is none."""
-    import gridfs
+    from . import blobs
     db = get_db()
     run = _read_test_run(run_id, member)
     st = q.run_status(db, run_id)
@@ -3391,11 +3432,10 @@ def _read_test_view(run_id: str, member: dict[str, Any] | None) -> dict[str, Any
     if job.get("status") == "READY":
         out["waiting"] = _read_test_waiting(db, list(job.get("requires") or []), run.get("member"))
     if st["state"] in ("finished", "cancelled"):
-        bucket = gridfs.GridFSBucket(f, bucket_name="blobs")
         item = next((it for r in q.run_results(db, run_id) for it in r.get("items") or []), None)
         if item:
             try:
-                out["summary"] = bucket.open_download_stream_by_name(item["sha256"]).read().decode("utf-8", "replace")
+                out["summary"] = blobs.read(f, item["sha256"]).decode("utf-8", "replace")
             except Exception:
                 out["error"] = "เปิดไฟล์สรุปไม่ได้"
         else:
@@ -3448,9 +3488,10 @@ def worker_doc_lookup(url: str, worker=Depends(require_worker)) -> dict[str, Any
 @app.post("/api/worker/docs")
 def worker_doc_record(body: DocRecord, worker=Depends(require_worker)) -> dict[str, Any]:
     """The original was uploaded as a blob first (PUT /api/blobs/<sha256>): keep it as the newest version of the URL."""
+    from . import blobs
     from .docstore import record
     digest, url = body.sha256, body.url
-    if not get_db()["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
+    if not blobs.have(get_db(), [digest]):
         raise HTTPException(400, "ยังไม่ได้ส่งไฟล์ต้นฉบับขึ้นมา")
     if not re.match(r"^https?://", url, re.I):
         raise HTTPException(400, "URL ต้องขึ้นต้นด้วย http:// หรือ https://")
@@ -3643,17 +3684,16 @@ def team_comments_unreachable(cid: str, body: CommentUnreachable,
 async def put_blob(digest: str, request: Request) -> dict[str, Any]:
     if not SHA_RE.match(digest):
         raise HTTPException(400, "ชื่อไฟล์ต้องเป็น sha256 ตัวพิมพ์เล็ก")
-    import gridfs
+    from . import blobs
     db = get_db()
-    if await _off_loop(lambda: db["blobs.files"].find_one({"filename": digest}, {"_id": 1})):
+    if await _off_loop(lambda: blobs.have(db, [digest])):  # there already: marked used, as a new one would be
         # read the body anyway: answering before it is all in cuts the sender off ("Failed to fetch" through
         # a proxy, 9 Nov 2026: a .anvil file stored twice)
         async for _chunk in request.stream():
             pass
         return {"sha256": digest, "stored": False}
-    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     h, size = hashlib.sha256(), 0
-    up = await _off_loop(lambda: bucket.open_upload_stream(digest))
+    up = await _off_loop(lambda: blobs.open_upload(db, digest))
     buf = bytearray()
     try:
         async for chunk in request.stream():
@@ -3679,11 +3719,10 @@ async def put_blob(digest: str, request: Request) -> dict[str, Any]:
 def get_blob(digest: str):
     if not SHA_RE.match(digest):
         raise HTTPException(400, "ชื่อไฟล์ต้องเป็น sha256")
-    import gridfs
-    bucket = gridfs.GridFSBucket(get_db(), bucket_name="blobs")
+    from . import blobs
     try:
-        stream = bucket.open_download_stream_by_name(digest)
-    except gridfs.errors.NoFile:
+        stream = blobs.stream(get_db(), digest)
+    except blobs.Missing:
         raise HTTPException(404, "ไม่พบไฟล์")
     return StreamingResponse(iter(lambda: stream.read(1 << 20), b""), media_type="application/octet-stream",
                              headers={"Content-Length": str(stream.length)})

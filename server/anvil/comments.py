@@ -630,8 +630,7 @@ def send_late(db, doc: dict[str, Any], ans: dict[str, Any]) -> dict[str, Any] | 
         db.comment_requests.update_one({"_id": doc["_id"]}, {"$push": {"late": mark}})
         return {k: v for k, v in mark.items() if k != "at"}
     from . import queue as q
-    from . import store
-    from .panelstore import put_blob
+    from . import blobs, store
     f = store.for_flow(db, last["flow"], create=False)
     if f is None:
         mark["why"] = f"ไม่พบโรงงาน {last['flow']}"
@@ -652,7 +651,7 @@ def send_late(db, doc: dict[str, Any], ans: dict[str, Any]) -> dict[str, Any] | 
         "status_now": STATUS[status_of(doc)],
         "for_editor": "คำตอบนี้มาหลังปิดรอบของข่าวรุ่นนี้ บรรณาธิการตัดสินว่าจะทำข่าวติดตาม หรือแก้ข่าวเดิม",
     }
-    items = [{"name": "คำตอบช้า.json", **put_blob(db, json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"))}]
+    items = [{"name": "คำตอบช้า.json", **blobs.put(db, json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"))}]
     if ans.get("file"):
         items.append({"name": f"คำชี้แจง/{stem}{_ext(ans['file'])}", "sha256": ans["file"]["sha256"],
                       "size": ans["file"].get("size")})
@@ -676,9 +675,9 @@ def _ext(f: dict[str, Any] | None) -> str:
 
 def save_file(db, data: bytes, name: str, content_type: str) -> dict[str, Any]:
     """A proof of contact or an answer's original (an email as PDF, a letter, a screenshot), kept by sha256."""
-    from .panelstore import put_blob
+    from . import blobs
     if not data:
         raise CommentError("ไฟล์ว่าง")
     if len(data) > FILE_MAX:
         raise CommentError(f"ไฟล์ใหญ่เกิน {FILE_MAX // 1024 // 1024} MB")
-    return {**put_blob(db, data), "name": _text(name, 200) or "ไฟล์", "content_type": _text(content_type, 100)}
+    return {**blobs.put(db, data), "name": _text(name, 200) or "ไฟล์", "content_type": _text(content_type, 100)}

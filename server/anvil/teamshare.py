@@ -232,7 +232,7 @@ def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None,
     again through the owner's home internet: {"blobs": [sha256, ...], "agents": {id: def_digest}}. An Agent whose
     work is the same comes as {id, name, category, total, digest, same: true} without its work; every Agent says
     its digest. Stored files the browser has are left out of "blobs" (and are not "missing")."""
-    import gridfs
+    from .blobs import Missing, read as read_blob
     agents = flow_agents(db, flow)
     have_blobs: set[str] = set()
     if have is not None:
@@ -244,7 +244,6 @@ def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None,
         for s in executor_refs(ex):
             if s not in refs:
                 refs.append(s)
-    bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
     blobs: dict[str, str] = {}
     missing: list[str] = []
     total = 0
@@ -252,8 +251,8 @@ def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None,
         if sha in have_blobs:
             continue
         try:
-            data = bucket.open_download_stream_by_name(sha).read()
-        except gridfs.errors.NoFile:
+            data = read_blob(db, sha)
+        except Missing:
             missing.append(sha)
             continue
         total += len(data)

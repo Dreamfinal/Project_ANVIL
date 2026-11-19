@@ -7,7 +7,7 @@ import hashlib
 import json
 import threading
 from collections import OrderedDict
-from typing import Any
+from typing import Any, Callable
 
 from .compile import AGENTS_MD_LONG
 from .panel import MAX_BYTES, SCHEMA, Builder, PanelError, check_panel, order_groups
@@ -33,6 +33,10 @@ CACHE_SIZE = 16
 
 
 def read_blob(db, digest: str) -> bytes:
+    """A panel's file, with the panel's size limit and its own words when it is not there.
+    Read from the bucket here, not through blobs.read like everywhere else: the team web bundles this file without
+    blobs.py (test_compile: the bundled files import only each other) and puts its own read_blob in place. A read
+    is safe from the sweep of unused files; storing goes through blobs.py (attach_built's `put`)."""
     import gridfs
     try:
         stream = gridfs.GridFSBucket(db, bucket_name="blobs").open_download_stream_by_name(digest)
@@ -41,14 +45,6 @@ def read_blob(db, digest: str) -> bytes:
     if stream.length > MAX_BYTES:
         raise PanelError(f"แผงใหญ่ {stream.length / 1024 / 1024:.1f} MB เกินเพดาน {MAX_BYTES // 1024 // 1024} MB ต่อกล่อง")
     return stream.read()
-
-
-def put_blob(db, data: bytes) -> dict[str, Any]:
-    import gridfs
-    digest = hashlib.sha256(data).hexdigest()
-    if not db["blobs.files"].find_one({"filename": digest}, {"_id": 1}):
-        gridfs.GridFSBucket(db, bucket_name="blobs").upload_from_stream(digest, data)
-    return {"sha256": digest, "size": len(data)}
 
 
 def load_json(db, ref: dict[str, Any]) -> Any:
@@ -179,9 +175,10 @@ def panel_issues(db, flow: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any]) -> None:
+def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any], put: Callable[[Any, bytes], dict[str, Any]]) -> None:
     """At publish: build every panel box once, store the result by sha256 (workers fetch and cache it),
-    and point the box's executor at it. Raises PanelError when a panel cannot be used."""
+    and point the box's executor at it. Raises PanelError when a panel cannot be used.
+    put = blobs.put, handed in by the caller: the team web bundles this file without blobs.py (it never publishes)."""
     for n, ex in _panel_boxes(flow, main_ref(db) is not None):
         label = n.get("label") or n.get("id")
         if n["id"] not in compiled.get("boxes", {}):
@@ -195,7 +192,7 @@ def attach_built(db, flow: dict[str, Any], compiled: dict[str, Any]) -> None:
         # values: what each control is set to, for ค่าตั้ง.json (Agent + Python scripts read it)
         doc = {"schema": BUILT_SCHEMA, "text": b["text"], "slots": b["slots"], "marks": b["marks"], "values": b["values"],
                "off": b["off"]}
-        ref = put_blob(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+        ref = put(db, json.dumps(doc, ensure_ascii=False).encode("utf-8"))
         box = compiled["boxes"][n["id"]]
         box["executor"] = {**box["executor"], "built": ref}
         box.setdefault("files", {})["AGENTS.md (ใช้จริง)"] = ref["sha256"]

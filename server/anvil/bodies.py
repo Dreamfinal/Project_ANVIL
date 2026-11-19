@@ -578,6 +578,13 @@ class BlobsMissing(Strict):
     shas: Annotated[list[Sha], Field(min_length=1, max_length=5000)]
 
 
+class UnusedFilesDelete(Strict):
+    """🧹 Delete the stored files nothing names and nobody used for 7 days (phase 7 item 166; GET /api/files/unused
+    counts them first). Every one of them, said out loud: {"all": true}. No list of files: which ones they are is
+    worked out again at the moment of deleting, and a file used since then stays."""
+    all: Literal[True]
+
+
 class PublishAgent(Strict):
     """An Agent a member's flow carries (share/state.ts ShareAgent): its work goes into the boxes that hold it."""
     id: Text

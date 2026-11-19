@@ -226,8 +226,8 @@ def point(db: Database, name: str, flow: dict[str, Any], why: str = "auto", by: 
 
 def _insert(c: Database, f: store.FactoryDB, flow: dict[str, Any], raw: bytes, sha: str, why: str, by: str,
             **more: Any) -> dict[str, Any]:
-    from .projects import blob_put
-    blob_put(c, raw)
+    from . import blobs
+    blobs.put(c, raw)
     doc = {"_id": "pt_" + secrets.token_hex(8), "at": now(), "why": why, "by": by, "sha": sha, "size": len(raw),
            "boxes": sum(1 for n in flow.get("nodes") or [] if isinstance(n, dict) and n.get("kind") == "box"),
            "edges": len(flow.get("edges") or []), **more}
@@ -261,13 +261,12 @@ def trim(c: Database, f: store.FactoryDB, at: datetime | None = None) -> int:
 
 
 def _drop(c: Database, f: store.FactoryDB, p: dict[str, Any]) -> None:
-    """One point and, when no other point holds the same flow, its stored file."""
-    import gridfs
+    """One point and, when no other point holds the same flow, its stored file (not when it was stored again a
+    moment ago for a new point: then the sweep of blobs.py takes it if nothing names it after all)."""
+    from . import blobs
     f.edit_points.delete_one({"_id": p["_id"]})
     if not f.edit_points.find_one({"sha": p["sha"]}, {"_id": 1}):
-        bucket = gridfs.GridFSBucket(c, bucket_name="blobs")
-        for fl in c["blobs.files"].find({"filename": p["sha"]}, {"_id": 1}):
-            bucket.delete(fl["_id"])
+        blobs.drop(c, p["sha"])
 
 
 class SlotError(ValueError):
@@ -325,7 +324,7 @@ def due(db: Database, name: str) -> bool:
 
 
 def load_point(db: Database, name: str, pid: str) -> dict[str, Any] | None:
-    import gridfs
+    from . import blobs
     if not re.fullmatch(r"pt_[0-9a-f]{16}", pid or ""):
         return None
     c = store.central(db)
@@ -334,8 +333,8 @@ def load_point(db: Database, name: str, pid: str) -> dict[str, Any] | None:
     if not doc:
         return None
     try:
-        raw = gridfs.GridFSBucket(c, bucket_name="blobs").open_download_stream_by_name(doc["sha"]).read()
-    except gridfs.errors.NoFile:
+        raw = blobs.read(c, doc["sha"])
+    except blobs.Missing:
         return None
     return {**doc, "flow": json.loads(raw)}
 
