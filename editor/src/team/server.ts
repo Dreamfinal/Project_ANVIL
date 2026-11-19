@@ -507,6 +507,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("POST", "flows", null, "stock", "order")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/order`, await body());
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());
+    if (is("POST", "flows", null, "stock", "backup")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/backup`, await body());
     if (is("POST", "flows", null, "stock", "restore")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/restore`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);

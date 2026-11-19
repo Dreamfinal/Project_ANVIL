@@ -1194,20 +1194,39 @@ function Editor() {
       return false;
     }
   };
-  /** "↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box that made it, finished again at its way out, no run and no pipe
-   *  (owner 12 Nov 2026: a backup of 1.1, "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ"). The flow as it is now is saved and made a
-   *  version first, like ดูด / ก๊อปปี้. keep: the backup stays in the store too. */
-  const restoreStock = async (store: string, pick: Pick, keep: boolean): Promise<boolean> => {
+  /** "🗄 แบ็กอัป" (phase 7 item 163, owner 19 Nov 2026: "แค่เลือกว่าจะ backup ไปกล่องไหน (โดยไม่ต้องต่อท่อ …)"): a copy
+   *  of pieces sitting at node into a 🗄 กล่อง Backup of this flow. The flow as it is now (a backup box just put down)
+   *  is saved and made a version first, like ดูด / ก๊อปปี้. */
+  const backupTo = async (node: string, backup: string, pick: Pick): Promise<boolean> => {
     try {
       await persist();
       const v = await api.publish(name, flow);
-      const r = await api.stockRestore(name, { version_id: v.version_id, store, keep, ...pick });
-      say(r.restored ? `คืนกลับแล้ว ${r.restored.toLocaleString()} ชิ้น · ขึ้นเป็นงานที่เสร็จแล้วของกล่องเดิม รอกล่องถัดไปหยิบ${keep ? " · ของสำรองยังเก็บไว้" : " · หายจากกล่องเก็บของแล้ว"}${r.stayed ? ` · ${r.stayed} ชิ้นคืนไม่ได้ (กล่องหรือขาออกเดิมไม่มีในผังแล้ว)` : ""}`
-        : r.stayed ? `คืนกลับไม่ได้ ${r.stayed} ชิ้น: กล่องหรือขาออกที่มันมาไม่มีในผังแล้ว` : "ไม่มีชิ้นที่คืนกลับได้");
+      const r = await api.stockBackup(name, { version_id: v.version_id, node, backup, ...pick });
+      const also = r.already ? ` · ${r.already.toLocaleString()} ชิ้นมีใน ${label(backup)} อยู่แล้ว ไม่เก็บซ้ำ` : "";
+      say(r.backed_up ? `แบ็กอัปเข้า ${label(backup)} แล้ว ${r.backed_up.toLocaleString()} ชิ้น · ของเดิมยังอยู่ที่ ${label(node)}${also}`
+        : r.already ? `ไม่มีอะไรต้องแบ็กอัป: ${r.already.toLocaleString()} ชิ้นนี้มีใน ${label(backup)} อยู่แล้ว` : "ไม่มีชิ้นที่แบ็กอัปได้");
       setStockSeq((x) => x + 1);
       return true;
     } catch (e) {
-      say(`คืนกลับไม่ได้: ${(e as Error).message}`);
+      say(`แบ็กอัปไม่ได้: ${(e as Error).message}`);
+      return false;
+    }
+  };
+  /** "↩ คืนที่เดิม" ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): copies in a 🗄 กล่อง Backup go back to where each one sat,
+   *  waiting for the boxes it waited for then. The copies stay in the backup. Saved and made a version first. */
+  const restoreBackup = async (backup: string, pick: Pick): Promise<boolean> => {
+    try {
+      await persist();
+      const v = await api.publish(name, flow);
+      const r = await api.stockRestore(name, { version_id: v.version_id, backup, ...pick });
+      const notes = [r.already ? `${r.already.toLocaleString()} ชิ้นยังอยู่ที่เดิม ไม่คืนซ้ำ` : "",
+        r.stayed ? `${r.stayed.toLocaleString()} ชิ้นคืนไม่ได้ (กล่องหรือขาออกเดิมไม่มีในผังแล้ว)` : ""].filter(Boolean).join(" · ");
+      say(r.restored ? `คืนที่เดิมแล้ว ${r.restored.toLocaleString()} ชิ้น · รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังเก็บไว้${notes ? ` · ${notes}` : ""}`
+        : notes ? `ไม่ได้คืน: ${notes}` : "ไม่มีชิ้นที่คืนได้");
+      setStockSeq((x) => x + 1);
+      return true;
+    } catch (e) {
+      say(`คืนที่เดิมไม่ได้: ${(e as Error).message}`);
       return false;
     }
   };
@@ -2146,7 +2165,11 @@ function Editor() {
           onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
           onToStore={(TEAM ? teamCanRun : true) ? (store, pick, move) => toStore(stockOpen, store, pick, move) : undefined}
-          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick, keep) => restoreStock(stockOpen, pick, keep) : undefined}
+          backup={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "backup")}
+          backups={stockWaiting ? [] : nodes.filter((n) => n.type === "gate" && n.data.gtype === "backup" && n.id !== stockOpen)
+            .map((n) => ({ id: n.id, label: n.data.label }))}
+          onBackup={!stockWaiting && (TEAM ? teamCanRun : true) ? (backup, pick) => backupTo(stockOpen, backup, pick) : undefined}
+          onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick) => restoreBackup(stockOpen, pick) : undefined}
           onChanged={() => { setStockSeq((x) => x + 1); setStatsSeq((x) => x + 1); /* deleting pieces takes their numbers away (10E) */ }} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}

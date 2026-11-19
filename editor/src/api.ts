@@ -222,7 +222,7 @@ export const runnableAll = (bs: (StockBox | undefined)[]) => {
 export type NoteDoc = { id: string; name: string; text: string; rev: number; at: string | null; by: string };
 export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
 /** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet */
-export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting" | "kept"; run_id: string; trace: string;
+export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting" | "kept" | "backup"; run_id: string; trace: string;
   /** waiting for a box: the box it came from */
   from?: string | null;
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
@@ -231,8 +231,9 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   copy?: boolean;
   /** a copy: the story it was copied from (the copy has a story id of its own) */
   copy_of?: string;
-  /** kept in a 📥 กล่องเก็บของ: the box that made it and its way out there, where "↩ คืนกลับ" puts it back */
-  home?: { box: string; label: string; port: string } };
+  /** a copy in a 🗄 กล่อง Backup (phase 7 item 163): where it was copied from, where "↩ คืนที่เดิม" puts it back
+   *  (none: that box or its way out is no longer in the flow) */
+  home?: { node: string; label: string; port: string } };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
@@ -449,10 +450,14 @@ export const api = {
   /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, no run (phase 7 item 53) */
   stockToStore: (flow: string, body: { version_id: string; node: string; store: string; move: boolean } & Pick) =>
     call<{ moved?: number; copied?: number; store: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/to-store`, body),
-  /** "↩ คืนกลับ": what a 📥 กล่องเก็บของ keeps goes back to the box that made it, finished again (no run, no pipe) ·
-   *  keep: the backup stays in the store too */
-  stockRestore: (flow: string, body: { version_id: string; store: string; keep: boolean } & Pick) =>
-    call<{ restored: number; stayed: number; kept: boolean }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
+  /** "🗄 แบ็กอัป" (phase 7 item 163): a copy of pieces sitting at node into a 🗄 กล่อง Backup, no pipe, no run · the
+   *  pieces stay where they are · already = the backup had them */
+  stockBackup: (flow: string, body: { version_id: string; node: string; backup: string } & Pick) =>
+    call<{ backed_up: number; already: number; backup: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/backup`, body),
+  /** "↩ คืนที่เดิม": copies in a 🗄 กล่อง Backup go back to where each one sat (the copies stay) · already = still
+   *  sitting there · stayed = that place is no longer in the flow */
+  stockRestore: (flow: string, body: { version_id: string; backup: string } & Pick) =>
+    call<{ restored: number; already: number; stayed: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
   /** these pieces, or everything sitting at one box */
   stockDelete: (flow: string, what: { ids: string[] } | { node: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),

@@ -415,13 +415,15 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     into = _goes_into(compiled)
     checks = _checks_into(compiled, _deciders(compiled))
     kept = node in _stores(compiled)  # 📥 กล่องเก็บของ: kept, whether or not a pipe leaves it
+    bk = node in _backups(compiled)  # 🗄 กล่อง Backup (item 163): copies, each remembering where it sat
 
     def home(p: dict[str, Any]) -> dict[str, Any]:
-        """kept in a store: the box it came from and its way out there, for "↩ คืนกลับ" (none: that box is gone)"""
-        o = p.get("origin") or {}
-        b = compiled["boxes"].get(o.get("box") or "")
-        names = {x["id"]: x["name"] for x in (b or {}).get("outputs") or []}
-        return {"home": {"box": o["box"], "label": b["label"], "port": names[o["port"]]}} if b and o.get("port") in names else {}
+        """a copy in a backup box: the place it was copied from, for "↩ คืนที่เดิม" (none: that place is gone)"""
+        h = p.get("home") or {}
+        n = compiled["boxes"].get(h.get("node") or "") or (compiled.get("gates") or {}).get(h.get("node") or "")
+        names = {x["id"]: x["name"] for x in (n or {}).get("outputs") or []}
+        return ({"home": {"node": h["node"], "label": n.get("label") or h["node"], "port": names[h["port"]]}}
+                if n and h.get("port") in names else {})
 
     def who(run_id: str | None) -> str | None:
         r = runs.get(run_id) or {}
@@ -433,18 +435,18 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
         _, port, pending = _where(p, routes)
         values = (p.get("data") or {}).get("values") if isinstance(p.get("data"), dict) else None
         own = values.get("score") if isinstance(values, dict) else None
-        out.append({"id": p["_id"], "kind": "kept" if kept else "on" if pending else "result", "run_id": p["run_id"], "trace": p["trace"],
+        out.append({"id": p["_id"], "kind": "backup" if bk else "kept" if kept else "on" if pending else "result", "run_id": p["run_id"], "trace": p["trace"],
                     "items": p.get("items") or [], "data": p.get("data"), "metrics": j.get("metrics"),
                     "score": p.get("score", own if isinstance(own, (int, float)) and not isinstance(own, bool) else None),
                     # the boxes it goes to (through the gates in between): where "▶" takes it
-                    "out_port": None if kept else out_name.get(port, port),
+                    "out_port": None if kept or bk else out_name.get(port, port),
                     # (a gate that chooses the way first: that gate, the way is not known yet)
                     "to": sorted({labels.get(b, b) for d, _ in pending for b in (checks.get(d) or _ends(compiled, into, d))}),
                     "input_items": got(j), "at": p["created_at"].isoformat() if p.get("created_at") else None,
                     **({"by": who(p.get("run_id") or p.get("from_run"))} if who(p.get("run_id") or p.get("from_run")) else {}),
                     **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {}),
                     **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {}),
-                    **(home(p) if kept else {})})
+                    **(home(p) if bk else {})})
     for j in held:
         ins = got(j)
         out.append({"id": j["_id"], "kind": "held", "run_id": j["run_id"], "trace": j["trace"], "items": ins, "data": None,
@@ -942,70 +944,147 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
     return {"moved" if move else "copied": done, "store": gate}
 
 
-# --------------------------------------------------------------------------- back to the box it came from, without a run
+# --------------------------------------------------------------------------- 🗄 กล่อง Backup (phase 7 item 163)
+# Owner 19 Nov 2026: "กล่องเก็บของ ตอนนี้มันทำหลายหน้าที่เกิน ทั้งเก็บงานพัง เก็บงาน และ backup · ฉันอยากเพิ่มกล่อง Backup มา
+# ต่างหาก · เวลาจะแบ๊คอัพงานที่คา ก็แค่เลือกว่าจะ backup ไปกล่องไหน (โดยไม่ต้องต่อท่อ …) · เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ".
+# A backup box has no pipe at all. "🗄 แบ็กอัป" puts a copy of pieces sitting at a node (a box's finished work, a result,
+# what a 📥 กล่องเก็บของ keeps) into it; the piece itself stays where it is. Each copy remembers that place (`home`):
+# "↩ คืนที่เดิม" puts it back there, waiting for the same boxes it was waiting for, and the copy stays in the backup.
+# A copy sits at f"{backup}:out" (a result there: no pipe can leave a backup box), so a run never takes it.
 
-def restore(db: Database, version_id: str, store_id: str, ids: list[str] | _Every, keep: bool) -> dict[str, Any]:
-    """"↩ คืนกลับ" (owner 12 Nov 2026: a backup of 1.1's finished work in a 📥 กล่องเก็บของ, "ฉันอยากก๊อบงานจากกล่องเก็บของเอา
-    ไปใส่ 1.1" · "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ" → no pipe needed): what a store keeps goes back to the box that made it,
-    finished again at the way out it left by, waiting for the box after it as before the backup. No run, no AI, no pipe:
-    each piece remembers where it came from. keep = the backup stays in the store too (the piece back at the box is a
-    story of its own, like a copy); else it leaves the store. ids = these pieces; ALL = every one that can go back.
-    A piece whose box or way out is no longer in the flow stays where it is (counted in "stayed")."""
+
+def _backups(compiled: dict[str, Any]) -> set[str]:
+    return {g for g, sp in (compiled.get("gates") or {}).items() if sp.get("type") == "backup"}
+
+
+def _sitting(node: str) -> dict[str, Any]:
+    """What sits at a node (finished, a result, kept), as "📦 คา" shows it: not what waits at a box's way in."""
+    at = f"^{re.escape(node)}:"
+    return {**PARKED, "$or": [{"sink": True, "sink_port": {"$regex": at}}, {"drop_reason": STOPPED, "route": {"$regex": at}}]}
+
+
+def _story(p: dict[str, Any], node: str, port: str) -> str:
+    """One piece at one place, however many copies of it there are: a box run alone keeps one copy per pipe of its way
+    out, and a copy has a story id of its own (it remembers the first one in copied_trace)."""
+    o = p.get("origin") or {}
+    return json.dumps([node, port, o.get("job"), o.get("port"), p.get("copied_trace") or p.get("trace"), p.get("items"),
+                       p.get("data")], sort_keys=True, default=str)
+
+
+def _home_story(p: dict[str, Any]) -> str | None:
+    h = p.get("home") or {}
+    return _story(p, h["node"], h["port"]) if h.get("node") and h.get("port") else None
+
+
+def backup(db: Database, version_id: str, node: str, bk: str, ids: list[str] | _Every) -> dict[str, Any]:
+    """"🗄 แบ็กอัป": a copy of pieces sitting at node goes into the backup box bk, with no pipe, no run, no AI. The
+    pieces stay where they are. ids = these pieces; ALL = every piece sitting there. A piece the backup already has
+    (the same piece from the same place) is not put in twice (counted in "already")."""
     ids = _picked(ids)
     f = q.on_version(db, version_id)
     v = q._version(f, version_id)
-    compiled = v["compiled"]
-    g = (compiled.get("gates") or {}).get(store_id) or {}
-    if g.get("type") != "store":
-        raise q.QueueError(422, "NOT_A_STORE", "คืนกลับได้เฉพาะของในกล่องเก็บของ")
-    find: dict[str, Any] = {**PARKED, "sink": True, "sink_port": f"{store_id}:out"}
+    compiled, flow = v["compiled"], v["name"]
+    gates = compiled.get("gates") or {}
+    if (gates.get(bk) or {}).get("type") != "backup":
+        raise q.QueueError(422, "NOT_A_BACKUP", "แบ็กอัปได้เฉพาะเข้ากล่อง Backup")
+    if node not in compiled["boxes"] and node not in gates:
+        raise q.QueueError(422, "NO_SUCH_NODE", "ไม่พบกล่องนี้ในผัง")
+    if (gates.get(node) or {}).get("type") == "backup":
+        raise q.QueueError(422, "FROM_BACKUP", "ของในกล่อง Backup แบ็กอัปต่อไม่ได้ (เป็นสำเนาอยู่แล้ว)")
+    routes = compiled["routes"]
+    shown = _open_routes(f, flow, compiled)
+    find = _sitting(node)
     if ids is not None:
         find["_id"] = {"$in": ids}
+    pkts = [p for p in f.packets.find(find).sort("created_at", 1) if _visible(p, shown) and _where(p, routes)[0] == node]
+    have = {_home_story(p) for p in f.packets.find({**PARKED, "sink": True, "sink_port": f"{bk}:out"},
+                                                   {"home": 1, "origin": 1, "trace": 1, "copied_trace": 1, "items": 1, "data": 1})}
+    # where each piece sits and which boxes it still waits for: the pipes of its way out that took it already (or
+    # were inside the run) are not waited for. One piece kept once per pipe waits for all of its copies' boxes.
+    waits: dict[str, set[str]] = {}
+    for p in pkts:
+        at, port, pending = _where(p, routes)
+        waits.setdefault(_story(p, at, port), set()).update(d for d, _ in pending)
+
+    def txn(s):
+        n = already = 0
+        put: set[str] = set()
+        for p in pkts:
+            at, port, _ = _where(p, routes)
+            key = _story(p, at, port)
+            if key in put:
+                continue  # its other pipe's copy: in the backup once
+            put.add(key)
+            if key in have:
+                already += 1
+                continue
+            home = {"node": at, "port": port, "waits": sorted(waits[key]), **({"kept": True} if p.get("kept") else {})}
+            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id") or p.get("from_run"),
+                                  "trace": q.new_id("tr"), "copied_trace": p.get("copied_trace") or p["trace"],
+                                  "origin": p.get("origin"), "items": p.get("items") or [], "data": p.get("data"),
+                                  "hops": p.get("hops") or {}, "sink": True, "sink_port": f"{bk}:out", "backup": True,
+                                  "home": home, "copied_from": p["_id"],
+                                  **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
+            n += 1
+        return n, already
+    done, already = q.in_txn(f, txn) if pkts else (0, 0)
+    return {"backed_up": done, "already": already, "backup": bk}
+
+
+def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every) -> dict[str, Any]:
+    """"↩ คืนที่เดิม": a copy in the backup box bk goes back to the place it was copied from (`home`), finished again
+    there, waiting for the boxes it waited for then. No run, no AI, no pipe. The copy stays in the backup (🗑 throws
+    it away). ids = these copies; ALL = every one. Not put back when the piece is still sitting there ("already"),
+    or when that place is no longer in the flow ("stayed")."""
+    ids = _picked(ids)
+    f = q.on_version(db, version_id)
+    v = q._version(f, version_id)
+    compiled, flow = v["compiled"], v["name"]
+    gates = compiled.get("gates") or {}
+    if (gates.get(bk) or {}).get("type") != "backup":
+        raise q.QueueError(422, "NOT_A_BACKUP", "คืนที่เดิมได้เฉพาะของในกล่อง Backup")
     routes = compiled["routes"]
+    shown = _open_routes(f, flow, compiled)
+    find: dict[str, Any] = {**PARKED, "sink": True, "sink_port": f"{bk}:out"}
+    if ids is not None:
+        find["_id"] = {"$in": ids}
     pkts, stayed = [], 0
     for p in f.packets.find(find).sort("created_at", 1):
-        if not _visible(p, routes):
-            continue
-        o = p.get("origin") or {}
-        spec = compiled["boxes"].get(o.get("box") or "")
-        if not spec or o.get("port") not in {x["id"] for x in spec.get("outputs") or []}:
+        h = p.get("home") or {}
+        spec = compiled["boxes"].get(h.get("node") or "") or gates.get(h.get("node") or "") or {}
+        if not spec or h.get("port") not in {x["id"] for x in spec.get("outputs") or []}:
             stayed += 1
             continue
         pkts.append(p)
-    # not back into the store it came from (owner 12 Nov 2026, 1.1's way out piped to 1.2.1 and through a valve into
-    # backup1.1: after "▶" on 1.2.1 the restored pieces still sat at 1.1 "คา 5", waiting for the closed valve, and
-    # opening it would have kept them twice): the first hops from that way out that lead only into this store count
-    # as taken already
-    reach: dict[tuple[str, str, str], set[str]] = {}  # (box, way out, first hop) → where that hop leads
-    for b in {p["origin"]["box"] for p in pkts}:
-        for d, ps in pipe_paths(compiled, b).items():
-            for port, _, hop in ps:
-                reach.setdefault((b, port, hop[0]), set()).add(d)
-    skip: dict[tuple[str, str], list[str]] = {}
-    for (b, port, hop), ds in reach.items():
-        if ds == {store_id}:
-            skip.setdefault((b, port), []).append(hop)
-    for (b, port), hops in list(skip.items()):
-        if not {r["box"] for r in routes.get(f"{b}:{port}", [])} - set(hops):
-            del skip[(b, port)]  # the store is its only pipe: it waits for it, as before (else it would be gone at once)
+    there: dict[str, set[str]] = {}  # node → the pieces sitting there now
+    for node in {p["home"]["node"] for p in pkts}:
+        there[node] = {_story(x, *_where(x, routes)[:2]) for x in f.packets.find(_sitting(node)) if _visible(x, shown)}
 
     def txn(s):
-        n = 0
+        n = already = 0
+        now_there = {k: set(v) for k, v in there.items()}  # a transaction tried again starts from the same
         for p in pkts:
-            o = p["origin"]
-            passed = skip.get((o["box"], o["port"])) or []
-            if not keep and not f.packets.find_one_and_update(
-                    {"_id": p["_id"], "moved_to": {"$exists": False}, "deleted": {"$ne": True}},
-                    {"$set": {"moved_to": o["box"], "moved_at": q.now()}}, session=s):
-                continue  # taken a moment ago
-            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id") or p.get("from_run"),
-                                  "trace": q.new_id("tr") if keep else p["trace"],
-                                  **({"copied_trace": p["trace"]} if keep else {}),
-                                  "origin": o, "items": p.get("items") or [], "data": p.get("data"), "hops": p.get("hops") or {},
-                                  "sink": True, "sink_port": f"{o['box']}:{o['port']}", **({"taken": passed} if passed else {}),
-                                  "restored_from": p["_id"], ("copied_from" if keep else "moved_from"): p["_id"],
+            h = p["home"]
+            key = _home_story(p)
+            if key in now_there[h["node"]]:
+                already += 1
+                continue
+            now_there[h["node"]].add(key)
+            dests = {r["box"] for r in routes.get(f"{h['node']}:{h['port']}", [])}
+            # the boxes it did not wait for count as having taken it. A copy that does not say (made before item 163,
+            # in a 📥 กล่องเก็บของ) waits for every pipe; so does one whose boxes are all gone (else it would be nowhere,
+            # not a result and waiting for nobody)
+            taken = sorted(dests - set(h["waits"])) if "waits" in h else []
+            if dests and not dests - set(taken):
+                taken = []
+            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("from_run"),
+                                  "trace": q.new_id("tr"), "copied_trace": p.get("copied_trace") or p["trace"],
+                                  "origin": p.get("origin"), "items": p.get("items") or [], "data": p.get("data"),
+                                  "hops": p.get("hops") or {}, "sink": True, "sink_port": f"{h['node']}:{h['port']}",
+                                  **({"taken": taken} if taken else {}), **({"kept": True} if h.get("kept") else {}),
+                                  "restored_from": p["_id"], "copied_from": p["_id"],
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
-        return n
-    done = q.in_txn(f, txn) if pkts else 0
-    return {"restored": done, "stayed": stayed, "kept": keep}
+        return n, already
+    done, already = q.in_txn(f, txn) if pkts else (0, 0)
+    return {"restored": done, "already": already, "stayed": stayed}

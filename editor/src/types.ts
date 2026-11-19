@@ -117,7 +117,7 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
-export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "store";
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "store" | "backup";
 /** 🛢 ถังจำ (phase 7 item 43): one thing a piece is looked up by. from: a value sent with it (field) · the first
  *  line of its file · the whole file; match: the same, or alike by at least `percent` % */
 export type MemoryKey = { from: "value" | "first_line" | "file"; field?: string; match?: "exact" | "similar"; percent?: number };
@@ -148,7 +148,7 @@ export type GateConfig = {
   within_days?: number;
   record?: boolean;
   near?: number;
-  /** store (phase 7 item 49): the box's colour on the canvas (#rrggbb; none = the usual gold) */
+  /** store (phase 7 item 49) and backup (item 163): the box's colour on the canvas (#rrggbb; none = the usual one) */
   color?: string;
   /** store: ✋ ใช้เก็บสำเนาด้วยมือ, no pipe in on purpose (phase 7 item 120): the check says so as information */
   manual?: boolean;

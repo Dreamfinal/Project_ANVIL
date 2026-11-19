@@ -37,7 +37,7 @@ from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStat
                      ProjectCreate, ProjectDelete, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
-                     StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
+                     StockBackup, StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
@@ -1676,9 +1676,17 @@ def team_stock_to_store(name: str, body: StockToStore, member: dict[str, Any] = 
     return _stock_to_store(name, body)
 
 
+@app.post("/api/team/flows/{name}/stock/backup")
+def team_stock_backup(name: str, body: StockBackup, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"🗄 แบ็กอัป" into a 🗄 กล่อง Backup (phase 7 item 163), from the team web: a member who may edit and run."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _stock_backup(name, body)
+
+
 @app.post("/api/team/flows/{name}/stock/restore")
 def team_stock_restore(name: str, body: StockRestore, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box it came from, from the team web: a member who may edit and run."""
+    """"↩ คืนที่เดิม" from a 🗄 กล่อง Backup (phase 7 item 163), from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
     return _stock_restore(name, body)
@@ -1710,9 +1718,14 @@ def _stock_to_store(name: str, body: StockToStore) -> dict[str, Any]:
     return to_store(get_db(), _version_of(name, body.version_id), body.node, body.store, body.chosen(), body.move)
 
 
+def _stock_backup(name: str, body: StockBackup) -> dict[str, Any]:
+    from .stock import backup
+    return backup(get_db(), _version_of(name, body.version_id), body.node, body.backup, body.chosen())
+
+
 def _stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
     from .stock import restore
-    return restore(get_db(), _version_of(name, body.version_id), body.store, body.chosen(), body.keep)
+    return restore(get_db(), _version_of(name, body.version_id), body.backup, body.chosen())
 
 
 @app.get("/api/team/factories")
@@ -2690,10 +2703,17 @@ def stock_to_store(name: str, body: StockToStore) -> dict[str, Any]:
     return _stock_to_store(name, body)
 
 
+@app.post("/api/flows/{name}/stock/backup", dependencies=[Depends(require_admin)])
+def stock_backup(name: str, body: StockBackup) -> dict[str, Any]:
+    """"🗄 แบ็กอัป" (phase 7 item 163): a copy of pieces sitting at a node into a 🗄 กล่อง Backup of the flow, no pipe,
+    no run: {version_id, node, backup, ids: [...] or all: true}. The pieces stay where they are."""
+    return _stock_backup(name, body)
+
+
 @app.post("/api/flows/{name}/stock/restore", dependencies=[Depends(require_admin)])
 def stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
-    """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps to the box that made it, finished again at its way out, without a run or
-    a pipe: {version_id, store, keep (true: the backup stays in the store too), ids: [...] or all: true}."""
+    """"↩ คืนที่เดิม" (phase 7 item 163): copies in a 🗄 กล่อง Backup go back to the place each was copied from,
+    waiting for the boxes it waited for then: {version_id, backup, ids: [...] or all: true}. The copies stay."""
     return _stock_restore(name, body)
 
 

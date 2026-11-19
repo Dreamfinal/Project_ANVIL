@@ -504,7 +504,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             # ✋ ใช้เก็บสำเนาด้วยมือ (phase 7 item 120, Codex 17 Nov 2026: 26 backup stores, each "ยังไม่มีท่อเข้า"): no
             # pipe in on purpose, said as information; a store that takes work as it runs still warns
             issues.add("info", "STORE_MANUAL", f"📥 {g['label']} ใช้เก็บสำเนาด้วยมือ ไม่ต้องมีท่อเข้า", node=gid)
-        elif g["type"] not in ("clock", "receive") and not connected:
+        elif g["type"] not in ("clock", "receive", "backup") and not connected:
             issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
         if g.get("split") and connected:
             loose = [p["name"] for p in g["inputs"] if f"{gid}:o_{p['id']}" not in routes]
@@ -804,6 +804,10 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     # "ถ้าฉันอยากใช้ของในกล่องนั้นอะ … มันควรไหลออกไปได้นะ"): what comes in stays here over every run; it leaves by
     # "out" only when someone presses "ปล่อยออก" (stock.take with source = this gate)
     "store": (["in"], ["out"]),
+    # phase 7 item 163, 🗄 กล่อง Backup (owner 19 Nov 2026: "กล่องเก็บของ ตอนนี้มันทำหลายหน้าที่เกิน … ฉันอยากเพิ่มกล่อง
+    # Backup มาต่างหาก" · "โดยไม่ต้องต่อท่อ" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): no pipe in or out. A copy of a
+    # finished piece is put here by hand (stock.backup) and goes back to where it sat by hand (stock.restore)
+    "backup": ([], []),
 }
 # newer / older: how old a date is, in days ("อายุไม่เกิน N วัน" / "เก่ากว่า N วัน", phase 7 item 43)
 FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "older"}

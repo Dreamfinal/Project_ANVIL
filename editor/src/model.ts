@@ -105,12 +105,14 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   memory: { name: "ถังจำ (เช็กซ้ำ)", hint: "จำของที่เคยผ่านมาแล้ว ของที่เคยเห็น (ลิงก์ตรงกัน หัวข้อคล้ายกัน ฯลฯ) ออกขา 'ซ้ำ' ของที่ไม่เคยเห็นออกขา 'ใหม่' แล้วจดลงถัง · ถังใช้ร่วมกันข้ามโรงงานได้ · ทำที่ Server ไม่ใช้ AI · กด 📖 วิธีใช้ ในแถบตั้งค่า" },
   // phase 7 item 49 (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้ เป็น database ชนิดนึง" · "ถ้าฉันอยากใช้ของในกล่องนั้นอะ
   // … มันควรไหลออกไปได้นะ")
-  store: { name: "กล่องเก็บของ", hint: "ของที่ไหลมาถึงเก็บไว้ที่นี่ ข้ามรอบ ไม่หาย กด 📦 เพื่อดู อ่านไฟล์ หรือลบ · ช่องออกมีสวิตช์ในตัว เริ่มต้นปิด (ยังไม่เอาไปใช้) ไม่ต้องต่อวาล์ว · เปิดช่องออกแล้วกด ▶ ปล่อยออก ของจึงไหลไปตามท่อ · ใช้เป็นปลายทางของผลงาน หรือที่พักของเสียก็ได้" },
+  store: { name: "กล่องเก็บของ", hint: "ของที่ไหลมาถึงเก็บไว้ที่นี่ ข้ามรอบ ไม่หาย กด 📦 เพื่อดู อ่านไฟล์ หรือลบ · ช่องออกมีสวิตช์ในตัว เริ่มต้นปิด (ยังไม่เอาไปใช้) ไม่ต้องต่อวาล์ว · เปิดช่องออกแล้วกด ▶ ปล่อยออก ของจึงไหลไปตามท่อ · ใช้เป็นปลายทางของผลงาน หรือที่พักของเสียก็ได้ · อยากแบ็กอัปงาน ใช้กล่อง Backup" },
+  // phase 7 item 163 (owner 19 Nov 2026: "ฉันอยากเพิ่มกล่อง Backup มาต่างหาก … โดยไม่ต้องต่อท่อ" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ")
+  backup: { name: "กล่อง Backup", hint: "ที่เก็บสำเนางาน ไม่ต้องต่อท่อ · กด 📦 ที่กล่องที่มีงานคา แล้วเลือก 🗄 แบ็กอัป ไปกล่องนี้ (ของเดิมยังอยู่) · กด ↩ คืนที่เดิม งานกลับไปอยู่ที่ที่มันมาเสมอ รอกล่องถัดไปเหมือนตอนแบ็กอัป · ตอนรัน ไม่มีงานไหลเข้าออกกล่องนี้" },
 };
 /** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
 export const FACTORY_GATES = new Set(["send", "receive"]);
 /** gates listed under "ข้อมูล" (phase 7 items 43, 49) */
-export const DATA_GATES = new Set(["store", "memory"]);
+export const DATA_GATES = new Set(["store", "backup", "memory"]);
 
 /** 🛢 one key of a memory gate in words: "url ตรงกัน" · "title คล้าย 85%" · "บรรทัดแรก ตรงกัน" */
 export function memoryKeyText(k: MemoryKey) {
@@ -152,6 +154,7 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
     memory: { gtype: "memory", config: { bucket: "", keys: [{ from: "value", field: "url", match: "exact" }], within_days: 30, record: true, near: 3 },
       inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "new", name: "ใหม่" }, { id: "dup", name: "ซ้ำ" }] },
     store: { gtype: "store", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ปล่อยออก" }] },
+    backup: { gtype: "backup", config: {}, inputs: [], outputs: [] },
   };
   const s = spec[kind] ?? spec.or;
   return {

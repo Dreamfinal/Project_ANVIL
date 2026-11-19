@@ -432,6 +432,18 @@ class RoleTests(unittest.TestCase):
                    if i["code"] == "FORM_EXAMPLES")
         self.assertIn("ไม่ได้ส่งไป 2 ไฟล์: สแกน.pdf, สแกน2.pdf", msg)
 
+    def test_item163_a_backup_box_has_no_pipe(self):
+        """Phase 7 item 163 (owner 19 Nov 2026: "ฉันอยากเพิ่มกล่อง Backup มาต่างหาก … โดยไม่ต้องต่อท่อ"): a 🗄 กล่อง Backup
+        has no way in or out, and having no pipe is nothing to warn about."""
+        def backup(nid, ins=(), outs=()):
+            return {"id": nid, "kind": "gate", "parent": None, "label": nid, "x": 0, "y": 0, "gate": {"type": "backup"},
+                    "inputs": [{"id": p, "name": p} for p in ins], "outputs": [{"id": p, "name": p} for p in outs]}
+        r = compile_flow(flow([box("a"), backup("bk")], []))
+        self.assertTrue(r["ok"])
+        self.assertEqual([i for i in r["issues"] if i["node"] == "bk"], [], "no pipe: nothing to say")
+        self.assertIn("GATE_PORTS", codes(compile_flow(flow([box("a"), backup("bk", ins=("in",))], [])), "error"))
+        self.assertIn("GATE_PORTS", codes(compile_flow(flow([box("a"), backup("bk", outs=("out",))], [])), "error"))
+
     def test_one_set_of_switches_for_codex_and_claude(self):
         """Phase 7 item 105: the form mode is for Codex and Claude both, the run picks the AI (a box that still says
         provider claude is fine); a run with Claude keeps the box's internet and form switches."""

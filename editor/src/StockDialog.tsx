@@ -19,8 +19,13 @@ type Props = {
   stores?: { id: string; label: string; shut: string | null; box?: boolean }[];
   /** move = "ดูด" (gone from this box), else "ก๊อปปี้" (stays here too); ids: these pieces, else all · undefined: not allowed */
   onToStore?: (store: string, pick: Pick, move: boolean) => Promise<boolean>;
-  /** "↩ คืนกลับ" (a store only): back to the box each piece came from, finished again · keep: the backup stays here too */
-  onRestore?: (pick: Pick, keep: boolean) => Promise<boolean>;
+  /** this is a 🗄 กล่อง Backup (phase 7 item 163): copies, each going back to where it came from */
+  backup?: boolean;
+  /** "🗄 แบ็กอัป": the backup boxes of this flow (no pipe needed) and putting a copy into one · undefined: not allowed */
+  backups?: { id: string; label: string }[];
+  onBackup?: (backup: string, pick: Pick) => Promise<boolean>;
+  /** "↩ คืนที่เดิม" (a backup box only): each copy back to where it was copied from; the copy stays here */
+  onRestore?: (pick: Pick) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
   /** "ดูแฟ้มใน 6.4" from the run window (phase 7 item 116): the piece to show first, marked */
   focus?: string;
@@ -32,13 +37,14 @@ const failedOf = (d: unknown) => {
   return f && typeof f === "object" ? f : null;
 };
 
-const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ", kept: "📥 เก็บไว้" };
+const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ", kept: "📥 เก็บไว้",
+  backup: "🗄 สำเนา" };
 const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
 const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json") && it.size < 2_000_000;
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
-export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, onRestore, onChanged, onClose, say, focus }: Props) {
+export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, backup = false, backups = [], onBackup, onRestore, onChanged, onClose, say, focus }: Props) {
   const [pieces, setPieces] = useState<StockPiece[] | null>(null);
   const [more, setMore] = useState(0);
   const [err, setErr] = useState("");
@@ -123,18 +129,32 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   // what can go: a box's finished pieces, or what a store keeps (into the next store, owner 12 Nov 2026)
   const movable = (p: StockPiece) => p.kind === "on" || p.kind === "kept";
   const finished = pieces?.filter(movable).length ?? 0;
-  // ↩ คืนกลับ (owner 12 Nov 2026: a backup of 1.1, "ถ้าทำแบบนี้ ยังต้องต่อเส้นอยู่ปะ" → no pipe back)
-  const [keepBackup, setKeepBackup] = useState(true);
-  const homes = [...new Set((pieces ?? []).filter((p) => p.kind === "kept" && p.home).map((p) => p.home!.label))];
-  const canBack = store && !!onRestore && !busy;
-  const backTitle = (to: string) => `กลับไปเป็นงานที่เสร็จแล้วของ ${to} ที่ขาออกเดิม รอกล่องถัดไปหยิบ · ไม่ต้องรัน ไม่ต้องต่อท่อ ไม่ใช้ AI${keepBackup ? " · ของสำรองยังเก็บไว้ที่นี่" : " · หายจากกล่องนี้"}`;
-  const restore = async (pick: Pick, n: number) => {
-    if (!onRestore) return;
-    if ("all" in pick && !window.confirm(`คืนของ ${n.toLocaleString()} ชิ้นกลับไปเป็นงานเสร็จของ ${homes.join(", ")}?
-${keepBackup ? "ของสำรองยังเก็บไว้ที่นี่ด้วย" : "ของจะหายจากกล่องนี้ (ไม่มีสำรองเหลือ)"}`)) return;
+  // 🗄 แบ็กอัป (phase 7 item 163, owner 19 Nov 2026: "แค่เลือกว่าจะ backup ไปกล่องไหน (โดยไม่ต้องต่อท่อ …)"): a copy of
+  // what sits here (finished, a result, kept in a store) into a backup box of the flow; the piece stays here
+  const backable = (p: StockPiece) => p.kind === "on" || p.kind === "result" || p.kind === "kept";
+  const nBackable = pieces?.filter(backable).length ?? 0;
+  const [bkId, setBkId] = useState(() => backups[0]?.id ?? "");
+  const bk = backups.find((b) => b.id === bkId) ?? backups[0];
+  const canBackup = !!onBackup && !!bk && !busy;
+  const bkTitle = !bk ? "" : `ทำสำเนาเก็บไว้ใน ${bk.label} · ของเดิมยังอยู่ที่นี่ · ไม่ต้องต่อท่อ ไม่รัน ไม่ใช้ AI`;
+  const doBackup = async (pick: Pick) => {
+    if (!onBackup || !bk) return;
     setBusy(true);
     try {
-      if (await onRestore(pick, keepBackup)) await load();
+      if (await onBackup(bk.id, pick)) await load();
+    } finally { setBusy(false); }
+  };
+  // ↩ คืนที่เดิม ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): each copy back to where it was copied from; it stays here too
+  const homes = [...new Set((pieces ?? []).filter((p) => p.kind === "backup" && p.home).map((p) => p.home!.label))];
+  const canBack = backup && !!onRestore && !busy;
+  const backTitle = (to: string) => `กลับไปอยู่ที่ ${to} ที่เดิม รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังเก็บไว้ที่นี่ · ไม่ต้องรัน ไม่ต้องต่อท่อ ไม่ใช้ AI`;
+  const restore = async (pick: Pick, n: number) => {
+    if (!onRestore) return;
+    if ("all" in pick && !window.confirm(`คืนสำเนา ${n.toLocaleString()} ชิ้นกลับไปที่เดิม (${homes.join(", ")})?
+แต่ละชิ้นกลับไปอยู่ที่ที่มันมา รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังเก็บไว้ที่นี่`)) return;
+    setBusy(true);
+    try {
+      if (await onRestore(pick)) await load();
     } finally { setBusy(false); }
   };
 
@@ -145,16 +165,19 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal wide stock-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>{waiting ? (checking ? `🔎 ของที่รอ ${label} ตรวจ` : `⏳ ของที่รอให้ ${label} ทำ`) : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
+        <h3>{waiting ? (checking ? `🔎 ของที่รอ ${label} ตรวจ` : `⏳ ของที่รอให้ ${label} ทำ`) : backup ? `🗄 สำเนาที่เก็บไว้ใน ${label}`
+          : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
         <div className="small muted">{waiting
           ? checking ? "ยังไม่รู้ว่าจะไปทางไหน จึงนับที่นี่จุดเดียว · ดูก่อนได้ ยังไม่รัน · กด ▶ ที่กล่องหลังประตูนี้ หรือรันกรุ๊ป เพื่อให้ตรวจแล้วไปต่อตามทางที่ได้"
             : "ดูก่อนได้ ยังไม่รัน · แต่ละชิ้นบอกว่ามาจากกล่องไหน ออกทางไหน · กด ▶ เมื่อจะให้กล่องนี้ทำ"
+          : backup ? "สำเนาที่แบ็กอัปไว้ ไม่ไหลไปไหน · กด ↩ คืนที่เดิม งานกลับไปอยู่ที่ที่มันมา รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังอยู่ที่นี่"
           : store ? "เก็บไว้ข้ามรอบ ไม่หาย และไม่ไหลต่อเอง · ต่อท่อจากขา 'ปล่อยออก' แล้วกด ▶ ปล่อยออก เมื่อจะใช้ของ"
           : "งานเป็นของโรงงาน ไม่หายเมื่อเริ่มรอบใหม่ · ของที่เสร็จแล้วอยู่ที่นี่จนกว่ากล่องถัดไปจะหยิบไป (กด ▶ ที่กล่องนั้น)"}</div>
         <div className="stock-bar">
           {waiting
             ? checking ? <span>รอตรวจที่นี่ <b>{(stock?.check ?? 0).toLocaleString()}</b> ชิ้น</span>
               : <span>รอให้กล่องนี้ทำ <b>{(stock?.ready ?? 0).toLocaleString()}</b> ชิ้น{later > 0 && <> · รอตรวจที่ประตูก่อนหน้า <b>{later.toLocaleString()}</b> ชิ้น (ไปทางนี้หรือทางอื่นก็ได้)</>}</span>
+            : backup ? <span>สำเนา <b>{(stock?.here ?? 0).toLocaleString()}</b> ชิ้น</span>
             : <span>เสร็จแล้ว/ผล <b>{(stock?.here ?? 0).toLocaleString()}</b> · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>}
           <span className="grow" />
           {onRun && <button className="primary" onClick={onRun} title="เปิดหน้าต่างรัน (เลือก AI ได้) ให้กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
@@ -186,22 +209,39 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
                 : <><b>ดูด</b> = ย้ายเข้ากล่องเก็บของ หายจากกล่องนี้ · <b>ก๊อปปี้</b> = ทำสำเนาเข้าไป ของเดิมยังอยู่ · ทั้งสองแบบไม่ใช้ AI ไม่เสียโควตา</>}</div>
           </div>
         )}
-        {!waiting && store && onRestore && homes.length > 0 && (
+        {!waiting && !backup && onBackup && bk && nBackable > 0 && (
           <div className="stock-put">
-            <span>↩ คืนกลับที่เดิม ไม่ต้องรัน:</span>
+            <span>🗄 แบ็กอัปไป:</span>
+            {backups.length > 1
+              ? <select value={bk.id} onChange={(e) => setBkId(e.target.value)}>
+                  {backups.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                </select>
+              : <b>{bk.label}</b>}
+            <span className="grow" />
+            <button disabled={!canBackup} title={bkTitle} onClick={() => doBackup(ALL)}>🗄 แบ็กอัปทั้งหมด</button>
+            <div className="small muted stock-put-note"><b>แบ็กอัป</b> = ทำสำเนาเก็บไว้ในกล่อง Backup ของเดิมยังอยู่ที่นี่ · ไม่ต้องต่อท่อ ไม่รัน ไม่ใช้ AI ·
+              กด ↩ คืนที่เดิม ที่กล่อง Backup แล้วงานกลับมาอยู่ที่นี่ · ชิ้นที่แบ็กอัปไว้แล้วไม่เก็บซ้ำ</div>
+          </div>
+        )}
+        {!waiting && !backup && onBackup && !bk && nBackable > 0 && (
+          <div className="small muted">💡 อยากแบ็กอัปงานพวกนี้: วาง <b>🗄 กล่อง Backup</b> ในผัง (แถบชิ้นส่วน หมวดข้อมูล) ไม่ต้องต่อท่อ แล้วกลับมากด 🗄 แบ็กอัป ที่หน้าต่างนี้</div>
+        )}
+        {!waiting && backup && onRestore && homes.length > 0 && (
+          <div className="stock-put">
+            <span>↩ คืนที่เดิม ไม่ต้องรัน:</span>
             <b>{homes.join(", ")}</b>
             <span className="grow" />
-            <label className="small"><input type="checkbox" checked={keepBackup} onChange={(e) => setKeepBackup(e.target.checked)} /> เก็บสำรองไว้ที่นี่ด้วย</label>
             <button disabled={!canBack} title={backTitle(homes.join(", "))}
-              onClick={() => restore(ALL, pieces?.filter((p) => p.kind === "kept" && p.home).length ?? 0)}>↩ คืนกลับทั้งหมด</button>
-            <div className="small muted stock-put-note"><b>คืนกลับ</b> = กลับไปเป็นงานที่เสร็จแล้วของกล่องที่ทำมัน (ขึ้นเป็น 📦 คา ที่ขาออกเดิม) รอกล่องถัดไปหยิบไปเหมือนก่อนแบ็กอัป · ไม่ต้องต่อท่อกลับ ไม่รัน ไม่ใช้ AI</div>
+              onClick={() => restore(ALL, pieces?.filter((p) => p.kind === "backup" && p.home).length ?? 0)}>↩ คืนที่เดิมทั้งหมด</button>
+            <div className="small muted stock-put-note"><b>คืนที่เดิม</b> = งานกลับไปอยู่ที่ที่มันมาเสมอ (กล่องที่คา ผลท้ายผัง หรือกล่องเก็บของ) รอกล่องถัดไปเหมือนตอนแบ็กอัป ·
+              สำเนายังเก็บไว้ที่นี่ · ชิ้นที่ยังอยู่ที่เดิมไม่คืนซ้ำ · ไม่ต้องต่อท่อ ไม่รัน ไม่ใช้ AI</div>
           </div>
         )}
         {!waiting && !store && onToStore && !dest && finished > 0 && (
           <div className="small muted">💡 อยากเก็บงานพวกนี้ไว้ก่อน: ต่อท่อจากขาออกของกล่องนี้ไป 📥 กล่องเก็บของ (ผ่านวาล์วได้) แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
         )}
         {!waiting && store && onToStore && !dest && finished > 0 && (
-          <div className="small muted">💡 อยากส่งของพวกนี้ไปไหน (กล่องงาน หรือ 📥 กล่องเก็บของอีกกล่องเพื่อแบ็กอัป): ต่อท่อจากขา 'ปล่อยออก' ไปที่นั่น เปิดช่องออก แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
+          <div className="small muted">💡 อยากส่งของพวกนี้ไปไหน (กล่องงาน หรือ 📥 กล่องเก็บของอีกกล่อง): ต่อท่อจากขา 'ปล่อยออก' ไปที่นั่น เปิดช่องออก แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
         )}
         {!waiting && (stock?.ready ?? 0) > 0 && <div className="small">มีของจากกล่องก่อนหน้ารอให้กล่องนี้ทำ {(stock?.ready ?? 0).toLocaleString()} ชิ้น
           {!onRun && <span className="muted"> · กด ▶ ได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน</span>}</div>}
@@ -211,7 +251,8 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
           {more > 0 && <span className="muted"> · เลื่อนได้ในชิ้นที่แสดง {pieces!.length.toLocaleString()} ชิ้นแรก</span>}</div>}
         {err && <div className="form-error">{err}</div>}
         {!pieces && !err && <div className="muted small">กำลังโหลด…</div>}
-        {pieces?.length === 0 && <div className="muted small">{waiting ? "ไม่มีของรอให้กล่องนี้ทำ" : "ไม่มีของคาอยู่ที่กล่องนี้"}</div>}
+        {pieces?.length === 0 && <div className="muted small">{waiting ? "ไม่มีของรอให้กล่องนี้ทำ"
+          : backup ? "ยังไม่มีสำเนาในกล่องนี้ · กด 📦 ที่กล่องที่มีงานคา แล้วกด 🗄 แบ็กอัป" : "ไม่มีของคาอยู่ที่กล่องนี้"}</div>}
         <div className="stock-list">
           {pieces?.map((p, i) => (
             <div key={p.id} className={`peek-piece stock-${p.kind}${p.id === focus ? " focus" : ""}`}
@@ -223,11 +264,12 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
                   <button className="link small" disabled={i === 0} title="เลื่อนขึ้น (ทำก่อน)" onClick={() => move(i, i - 1)}>↑</button>
                   <button className="link small" disabled={i === pieces.length - 1} title="เลื่อนลง (ทำทีหลัง)" onClick={() => move(i, i + 1)}>↓</button>
                 </span>}
-                <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" || p.kind === "kept" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
+                <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" || p.kind === "kept" || p.kind === "backup" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
                 {p.kind === "on" && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
                 {/* where ▶ ปล่อยออก would send it, not where it went (owner 12 Nov 2026: "มันบอกว่าปล่อยออกไปแล้ว … ทั้งที่ฉันแค่ก๊อบเอง") */}
                 {p.kind === "kept" && p.to.length > 0 && <span className="muted small">ถ้ากดปล่อยออก จะไป {p.to.join(", ")}</span>}
-                {p.kind === "kept" && p.home && <span className="small">มาจาก <b>{p.home.label}</b> · ขา {p.home.port}</span>}
+                {p.kind === "backup" && (p.home ? <span className="small">มาจาก <b>{p.home.label}</b> · ขา {p.home.port}</span>
+                  : <span className="small lv-error" title="กล่องหรือขาออกที่สำเนานี้มา ไม่มีในผังแล้ว">ที่เดิมไม่มีในผังแล้ว คืนไม่ได้</span>)}
                 {p.kind === "waiting" && p.from && <span className="small">มาจาก <b>{p.from}</b>{p.out_port ? <> · ออกทาง <b>{p.out_port}</b></> : ""}</span>}
                 {p.kind !== "waiting" && p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
@@ -241,7 +283,9 @@ ${keepBackup ? "ของสำรองยังเก็บไว้ที่�
                   <button className="link small" disabled={!canPut} title={putTitle(true)} onClick={() => put({ ids: [p.id] }, true, 1)}>📥 ดูด</button>
                   <button className="link small" disabled={!canPut} title={putTitle(false)} onClick={() => put({ ids: [p.id] }, false, 1)}>📋 ก๊อปปี้</button>
                 </>}
-                {p.kind === "kept" && p.home && onRestore && <button className="link small" disabled={!canBack} title={backTitle(p.home.label)}
+                {backable(p) && onBackup && bk && <button className="link small" disabled={!canBackup} title={bkTitle}
+                  onClick={() => doBackup({ ids: [p.id] })}>🗄 แบ็กอัป</button>}
+                {p.kind === "backup" && p.home && onRestore && <button className="link small" disabled={!canBack} title={backTitle(p.home.label)}
                   onClick={() => restore({ ids: [p.id] }, 1)}>↩ คืน {p.home.label}</button>}
                 {canDelete && <button className="link small danger-link" disabled={busy}
                   onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้ (เรื่อง ${p.trace.slice(-6)}) ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}

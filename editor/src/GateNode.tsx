@@ -30,6 +30,9 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     // 📥 an open box with something going into it (phase 7 item 49)
     store: <><path {...p} d="M4 13 H30 V27 H4 Z M4 13 L8 8 H26 L30 13" /><path {...p} d="M17 2 V11 M13 7 L17 11 L21 7" />
       <path {...p} d="M12 19 H22" opacity="0.6" /></>,
+    // 🗄 a filing cabinet, two drawers (phase 7 item 163): copies kept aside, no pipe
+    backup: <><rect {...p} x="7" y="2" width="20" height="26" rx="2" /><path {...p} d="M7 15 H27" />
+      <path {...p} d="M14 8 H20 M14 21 H20" /></>,
   };
   return <svg width={size} height={size * 0.88} viewBox="0 0 34 30" aria-hidden="true">{body[kind] ?? body.or}</svg>;
 }
@@ -55,6 +58,7 @@ function summary(d: GateData): string {
       ? `🛢 ${c.bucket.trim()} · ${(c.keys ?? []).map(memoryKeyText).join(" / ") || "?"}${c.record === false ? " · เช็กอย่างเดียว" : ""}`
       : "ยังไม่ได้เลือกถัง";
     case "store": return "เก็บไว้ข้ามรอบ · ไม่ไหลเอง";
+    case "backup": return "เก็บสำเนา · ไม่ต้องต่อท่อ";
     default: return "";
   }
 }
@@ -79,7 +83,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   const waiting = data.gtype === "receive" ? inbox : 0;
   const target = data.gtype === "send" ? data.config.factory : undefined;
   // 📥 the colour the owner picked for this box (owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง")
-  const tint = isStore && /^#[0-9a-fA-F]{6}$/.test(data.config.color ?? "") ? data.config.color : undefined;
+  const tint = (isStore || data.gtype === "backup") && /^#[0-9a-fA-F]{6}$/.test(data.config.color ?? "") ? data.config.color : undefined;
   return (
     <div className={`gate gate-${data.gtype}${tint ? " gate-tinted" : ""}${selected ? " selected" : ""}`}
       style={tint ? { width: GATE_W, ["--gc" as string]: tint } : { width: GATE_W }}
@@ -122,7 +126,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className={`h h-out${isStore && !valveOpen ? " h-shut" : ""}`}
           style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + pr.outRow(i) * ROW + ROW / 2 }} />
       ))}
-      <GateStock id={id} store={isStore} open={valveOpen} gtype={data.gtype} />
+      <GateStock id={id} store={isStore} backup={data.gtype === "backup"} open={valveOpen} gtype={data.gtype} />
       <NodeDetail text={data.detail} place="below" />
     </div>
   );
@@ -131,7 +135,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
 /** What sits at a gate over every run (phase 7 item 49, owner 11 Nov 2026: "ข้อมูลจะไหลไปทีวาว แล้วเป็นยังต่อ … แล้วจะกดดู
  *  output ได้ไหม"): a gate at the end keeps what came out of the flow; 📦 opens it (read, delete). A 📥 กล่องเก็บของ
  *  with a pipe out of it also has "▶ ปล่อยออก". */
-function GateStock({ id, store, open, gtype }: { id: string; store: boolean; open: boolean; gtype: string }) {
+function GateStock({ id, store, backup, open, gtype }: { id: string; store: boolean; backup: boolean; open: boolean; gtype: string }) {
   const st = useEditor((s) => s.stock?.[id], alike);
   const openStock = useEditor((s) => s.openStock);
   const openWaiting = useEditor((s) => s.openWaiting);
@@ -140,7 +144,7 @@ function GateStock({ id, store, open, gtype }: { id: string; store: boolean; ope
   // a gate that chooses the way (🛢 ถังจำ / IF, phase 7 item 114): what waits for it to look counts here once, not at
   // the boxes of both ways ("▶" on a box behind it takes it through)
   const check = st?.check ?? 0;
-  if (!n && !store && !check) return null;
+  if (!n && !store && !backup && !check) return null;
   const out = st?.release ?? 0;
   const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : "รอคัดกรอง";
   return (
@@ -152,8 +156,8 @@ function GateStock({ id, store, open, gtype }: { id: string; store: boolean; ope
       )}
       {n > 0 ? (
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
-          title="ของที่เก็บอยู่ที่นี่ (รวมทุกรอบ) · กดเพื่อดู อ่านไฟล์ หรือลบ">
-          📦 {store ? "เก็บไว้" : "คา"} {n.toLocaleString()} ชิ้น</button>
+          title={backup ? "สำเนาที่แบ็กอัปไว้ · กดเพื่อดู อ่านไฟล์ คืนที่เดิม หรือลบ" : "ของที่เก็บอยู่ที่นี่ (รวมทุกรอบ) · กดเพื่อดู อ่านไฟล์ หรือลบ"}>
+          {backup ? "🗄 เก็บไว้" : store ? "📦 เก็บไว้" : "📦 คา"} {n.toLocaleString()} ชิ้น</button>
       ) : !check && <span className="muted">ยังว่าง</span>}
       {store && out > 0 && open && (releaseStore
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}

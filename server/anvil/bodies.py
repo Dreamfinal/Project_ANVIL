@@ -148,11 +148,18 @@ class StockToStore(Pick):
     move: bool
 
 
-class StockRestore(Pick):
-    """"↩ คืนกลับ" what a 📥 กล่องเก็บของ keeps; keep: true = the backup stays in the store too."""
+class StockBackup(Pick):
+    """"🗄 แบ็กอัป" (phase 7 item 163): a copy of pieces sitting at node into the 🗄 กล่อง Backup backup. No pipe."""
     version_id: Text
-    store: Text
-    keep: bool
+    node: Text
+    backup: Text
+
+
+class StockRestore(Pick):
+    """"↩ คืนที่เดิม" (phase 7 item 163): copies in the 🗄 กล่อง Backup backup go back to where each one sat.
+    Only a backup box puts back (a 📥 กล่องเก็บของ no longer does: one box, one job)."""
+    version_id: Text
+    backup: Text
 
 
 # ---------------------------------------------------------------- 🖥 machines and members (phase 7 item 124)

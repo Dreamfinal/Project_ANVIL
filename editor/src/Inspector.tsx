@@ -38,19 +38,15 @@ export type GateActions = {
   outWired?: (gid: string) => boolean;
 };
 
-/** 📥 กล่องเก็บของ (phase 7 item 49) */
-function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
-  const st = actions.stock?.[id];
-  const n = st ? st.here + st.held : 0;
-  const wired = actions.outWired?.(id) ?? false;
-  const open = actions.valveOpen(id);
+/** the colour of a 📥 กล่องเก็บของ or a 🗄 กล่อง Backup on the canvas (owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า
+ *  กล่องของเสียเป็นสีแดง … ฉันจะได้ปรับสีเองได้") */
+function BoxColor({ c, cfg, usual }: { c: GateConfig; cfg: (p: Partial<GateConfig>) => void; usual: string }) {
   const color = c.color;
   const custom = !!color && !PIPE_COLORS.some((p) => p.v === color);
-  return (<>
-    {/* owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง … ฉันจะได้ปรับสีเองได้" */}
+  return (
     <div className="field"><label>สีกล่อง</label>
       <div className="pipe-colors">
-        <button className={`pipe-sw none${!color ? " on" : ""}`} title="สีปกติ (เหลืองทอง)" onClick={() => cfg({ color: undefined })}>ปกติ</button>
+        <button className={`pipe-sw none${!color ? " on" : ""}`} title={`สีปกติ (${usual})`} onClick={() => cfg({ color: undefined })}>ปกติ</button>
         {PIPE_COLORS.map((p) => (
           <button key={p.v} className={`pipe-sw${color === p.v ? " on" : ""}`} style={{ background: p.v }} title={p.name}
             aria-label={p.name} onClick={() => cfg({ color: p.v })} />
@@ -62,6 +58,43 @@ function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: 
       </div>
       <div className="muted small">เช่น กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง · 🎨 = เลือกสีเองได้ทุกสี</div>
     </div>
+  );
+}
+
+/** 🗄 กล่อง Backup (phase 7 item 163, owner 19 Nov 2026: "เวลาจะแบ๊คอัพงานที่คา ก็แค่เลือกว่าจะ backup ไปกล่องไหน
+ *  (โดยไม่ต้องต่อท่อ …)" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ") */
+function BackupFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
+  const st = actions.stock?.[id];
+  const n = st ? st.here + st.held : 0;
+  return (<>
+    <BoxColor c={c} cfg={cfg} usual="ม่วง" />
+    <div className="field"><label>สำเนาที่เก็บไว้</label>
+      <div className="row-btns">
+        <span><b>{n.toLocaleString()}</b> ชิ้น</span>
+        {n > 0 && actions.openStock && <button onClick={() => actions.openStock!(id)}>🗄 ดู / คืน / ลบ</button>}
+      </div>
+    </div>
+    <div className="how-box small store-guide">
+      <b>📖 วิธีใช้กล่อง Backup</b>
+      <div>ที่เก็บสำเนางาน ไม่ต้องต่อท่อเข้าหรือออก ตอนรันไม่มีงานไหลเข้าออกกล่องนี้</div>
+      <ul>
+        <li><b>🗄 แบ็กอัป:</b> กด 📦 ที่กล่องที่มีงานคา (หรือผลท้ายผัง หรือกล่องเก็บของ) แล้วเลือกกล่อง Backup ที่จะเก็บ · ของเดิมยังอยู่ที่เดิม</li>
+        <li><b>↩ คืนที่เดิม:</b> กด 📦 ที่กล่องนี้ แล้วกดคืน · งานกลับไปอยู่ที่ที่มันมาเสมอ รอกล่องถัดไปเหมือนตอนแบ็กอัป · สำเนายังอยู่ในกล่องนี้</li>
+        <li><b>🗑 ลบ:</b> สำเนาที่ไม่ใช้แล้ว ลบได้ทีละชิ้นหรือทั้งหมด</li>
+      </ul>
+      <div>ทุกอย่างไม่ต้องรัน ไม่ใช้ AI ไม่เสียโควตา · ผังหนึ่งมีกล่อง Backup ได้หลายกล่อง เช่น แยกตามกรุ๊ป</div>
+    </div>
+  </>);
+}
+
+/** 📥 กล่องเก็บของ (phase 7 item 49) */
+function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
+  const st = actions.stock?.[id];
+  const n = st ? st.here + st.held : 0;
+  const wired = actions.outWired?.(id) ?? false;
+  const open = actions.valveOpen(id);
+  return (<>
+    <BoxColor c={c} cfg={cfg} usual="เหลืองทอง" />
     {/* phase 7 item 120 (Codex 17 Nov 2026): a store filled by hand has no pipe in, on purpose; the check says it as
         information instead of "ยังไม่มีท่อเข้า" */}
     <div className="field">
@@ -71,7 +104,7 @@ function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: 
       </label>
       <div className="muted small">
         {c.manual ? "ตัวตรวจผังจะบอกเป็นข้อมูลว่ากล่องนี้ตั้งใจไม่มีท่อเข้า ไม่ขึ้นเตือน · ถ้าต่อท่อเข้าภายหลัง ของที่ไหลมาก็เก็บเหมือนเดิม"
-          : "ติ๊กเมื่อกล่องนี้เก็บของที่วางเอง (เช่น backup) ไม่ได้รับงานจากท่อตอนรัน · ไม่ติ๊ก = ถ้ายังไม่มีท่อเข้า ตัวตรวจผังจะเตือน"}
+          : "ติ๊กเมื่อกล่องนี้เก็บของที่ดูดหรือก๊อปปี้มาเอง ไม่ได้รับงานจากท่อตอนรัน · ไม่ติ๊ก = ถ้ายังไม่มีท่อเข้า ตัวตรวจผังจะเตือน · อยากแบ็กอัปงาน ใช้ 🗄 กล่อง Backup"}
       </div>
     </div>
     <div className="field"><label>ช่องออก</label>
@@ -123,7 +156,8 @@ function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: 
       <b>ตัวอย่าง</b>
       <div>วันนี้: ต่อ 1.1 → วาล์ว → กล่องเก็บของ · เปิดวาล์ว กด 📦 ที่ 1.1 แล้วก๊อปปี้ชิ้นที่อยากเก็บ · ปิดวาล์วกลับ<br />
         วันหลัง: ต่อกล่องเก็บของ → 1.2 แล้วกด ▶ ปล่อยออก · 1.2 ได้งานไปทำเลย ไม่ต้องรัน 1.1 ใหม่</div>
-      <div style={{ marginTop: 4 }}>อื่นๆ: กด 📦 บนกล่องเพื่อดู อ่านไฟล์ หรือลบ · ใช้เป็นที่พักของเสียก็ได้ (ตั้งชื่อและสีเอง)</div>
+      <div style={{ marginTop: 4 }}>อื่นๆ: กด 📦 บนกล่องเพื่อดู อ่านไฟล์ หรือลบ · ใช้เป็นที่พักของเสียก็ได้ (ตั้งชื่อและสีเอง) ·
+        อยากเก็บสำเนางานไว้คืนทีหลัง ใช้ <b>🗄 กล่อง Backup</b> แทน ไม่ต้องต่อท่อ กดคืนแล้วกลับที่เดิม</div>
     </div>
   </>);
 }
@@ -536,6 +570,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {d.gtype === "receive" && <ReceiveFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "memory" && <MemoryFields c={c} cfg={cfg} />}
       {d.gtype === "store" && <StoreFields id={id} c={c} cfg={cfg} actions={actions} />}
+      {d.gtype === "backup" && <BackupFields id={id} c={c} cfg={cfg} actions={actions} />}
       {(d.gtype === "valve" || d.gtype === "or" || d.gtype === "xor") && actions.makeStore && !(actions.outWired?.(id) ?? true) && (
         <div className="field">
           <label>เกตนี้อยู่ปลายผัง</label>

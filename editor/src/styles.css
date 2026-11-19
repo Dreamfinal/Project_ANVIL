@@ -407,6 +407,11 @@ label.check input { width: auto; margin: 0; }
 .gate-memory .gate-title { color: #04342c; }
 .gate-memory .gate-sub, .gate-memory .port-label { color: #0f6e56; }
 .gate-memory.selected { outline-offset: 3px; }
+/* 🗄 กล่อง Backup (phase 7 item 163): dashed, it has no pipe in or out */
+.gate-backup.gate:not(.gate-tinted) { background: #f4f2fb; border-color: #7a68b3; color: #3a2f63; }
+.gate-backup.gate { border-style: dashed; }
+.gate-backup:not(.gate-tinted) .gate-sym { color: #6a58a8; }
+.gate-backup:not(.gate-tinted) .gate-sub { color: #5a4f86; }
 .if-age-help { margin-top: 6px; line-height: 1.6; background: #f6f5f0; border-radius: 6px; padding: 6px 8px; }
 .mem-modal.wide { width: min(720px, 92vw); max-height: 86vh; position: relative; }
 .mem-modal h4 { margin: 16px 0 6px; font-size: 14px; }
