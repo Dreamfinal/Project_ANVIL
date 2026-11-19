@@ -702,12 +702,19 @@ class FileRef(Strict):
 AgentName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 AgentCategory = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
 AgentTotal = Annotated[int, Field(ge=1, le=1000)]  # = agents.MAX_TOTAL
+AgentId = Annotated[str, StringConstraints(pattern=r"^ag_[0-9A-Za-z]{6,40}$")]
+
+
+class AgentFull(Strict):
+    """POST /api/agents/full (phase 7 item 178): these Agents with all their settings. The list says which ones,
+    at least one and at most 1000 a call: never "every Agent" (the 21.6 MB that made the page slow)."""
+    ids: Annotated[list[AgentId], Field(min_length=1, max_length=1000)]
 
 
 class AgentCreate(Strict):
     """+ Agent in the library: id only when an old box (or a flow from elsewhere) brings the id its boxes point to.
     def is the Agent's settings as the box holds them; agents.py checks its kind and size."""
-    id: Annotated[str, StringConstraints(pattern=r"^ag_[0-9A-Za-z]{6,40}$")] | None = None
+    id: AgentId | None = None
     name: AgentName
     category: AgentCategory = ""
     total: AgentTotal = 1

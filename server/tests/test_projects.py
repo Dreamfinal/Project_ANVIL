@@ -489,6 +489,30 @@ class ServerTests(unittest.TestCase):
         self.assertTrue((flows / "ย้ายเข้าโฟลเดอร์แล้ว" / "ผังเก่า.json").exists(), "kept, not deleted")
         self.assertNotIn("ผังเก่า", self.req("GET", "/api/projects")[1]["legacy"])
 
+    def test_4b_library_list_without_settings(self):
+        """Phase 7 item 178: the list is names only (21.6 MB with every AGENTS.md before), the settings come by id."""
+        md = "# ยาว\n" + "ก" * 50_000
+        s, a = self.req("POST", "/api/agents", {"name": "ตัวยาว", "category": "176", "total": 2,
+                                                 "def": {"type": "agent-python", "provider": "codex", "agents_md": md, "scripts": []}})
+        self.assertEqual(s, 200, a)
+        self.assertEqual(a["def"]["agents_md"], md, "made / changed / copied: the answer is still the whole Agent")
+        s, lib = self.req("GET", "/api/agents")
+        row = next(x for x in lib["agents"] if x["id"] == a["id"])
+        self.assertEqual(set(row), {"id", "name", "category", "total", "kind", "updated_at"})
+        self.assertEqual((row["name"], row["category"], row["total"], row["kind"]), ("ตัวยาว", "176", 2, "agent-python"))
+        self.assertNotIn("ก" * 100, json.dumps(lib, ensure_ascii=False))
+        s, full = self.req("POST", "/api/agents/full", {"ids": [a["id"], "ag_notthere1", a["id"]]})
+        self.assertEqual(s, 200, full)
+        self.assertEqual([x["id"] for x in full["agents"]], [a["id"]], "each one once")
+        self.assertEqual(full["agents"][0]["def"]["agents_md"], md)
+        self.assertEqual(full["missing"], ["ag_notthere1"])
+        # which ones is always said: none, "all", a bad id, a string for the list, too many, another field = refused
+        for bad in ({}, {"ids": []}, {"ids": "all"}, {"all": True}, {"ids": ["../x"]}, {"ids": [a["id"]], "all": True},
+                    {"ids": [f"ag_many{i:06d}" for i in range(1001)]}):
+            s, r = self.req("POST", "/api/agents/full", bad)
+            self.assertEqual(s, 422, (bad if len(str(bad)) < 200 else "1001 ids", r))
+        self.assertEqual(self.req("DELETE", f"/api/agents/{a['id']}")[0], 200)
+
     def test_4_agents_newer_in_the_folder_win(self):
         s, a = self.req("POST", "/api/agents", {"name": "ผู้ช่วย", "category": "x", "total": 1,
                                                  "def": {"type": "agent", "provider": "codex", "agents_md": "# คลัง\n"}})
@@ -503,7 +527,7 @@ class ServerTests(unittest.TestCase):
         agents.write_text("# แก้ด้วยโปรแกรมอื่น\n", "utf-8")  # newer than the library
         s, ld = self.req("GET", f"/api/projects/{q}/load")
         self.assertEqual(ld["synced"], 1)
-        lib = {x["id"]: x for x in self.req("GET", "/api/agents")[1]["agents"]}
+        lib = {x["id"]: x for x in self.req("POST", "/api/agents/full", {"ids": [a["id"]]})[1]["agents"]}
         self.assertEqual(lib[a["id"]]["def"]["agents_md"], "# แก้ด้วยโปรแกรมอื่น\n")
         self.assertIn("ใช้คลัง", self.req("GET", "/api/agents")[1]["uses"][a["id"]])
         # the library changed afterwards (from another flow): the library's version stays
@@ -511,7 +535,7 @@ class ServerTests(unittest.TestCase):
         self.req("PUT", f"/api/agents/{a['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# ใหม่กว่า\n"}})
         s, ld = self.req("GET", f"/api/projects/{q}/load")
         self.assertEqual(ld["synced"], 0)
-        lib = {x["id"]: x for x in self.req("GET", "/api/agents")[1]["agents"]}
+        lib = {x["id"]: x for x in self.req("POST", "/api/agents/full", {"ids": [a["id"]]})[1]["agents"]}
         self.assertEqual(lib[a["id"]]["def"]["agents_md"], "# ใหม่กว่า\n")
         # an Agent used by a project cannot be deleted
         self.assertEqual(self.req("DELETE", f"/api/agents/{a['id']}")[0], 409)
@@ -1281,14 +1305,14 @@ class ServerTests(unittest.TestCase):
         _, x = nan(epoch=eb, since=rb, ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
         self.assertEqual(len(x["fix"]), 1)
         self.assertIn("ไม่ได้เปิดให้ทีม", x["fix"][0]["why"])
-        lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
+        lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [ag["id"]]})[1]["agents"]}
         self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# เดิม\n")
         # … and an Agent only this flow uses goes to the library with the box
         s, solo = self.req("POST", "/api/agents", {"name": "เฉพาะผังนี้", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n"}})
         ex = {"type": "agent", "provider": "codex", "agents_md": "# หลัง\n", "agent": {"id": solo["id"], "name": "เฉพาะผังนี้"}}
         _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
         self.assertEqual(x["fix"], [])
-        lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
+        lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [solo["id"]]})[1]["agents"]}
         self.assertEqual(lib[solo["id"]]["def"]["agents_md"], "# หลัง\n")
         rb = x["rev"]
 
@@ -1395,7 +1419,7 @@ class ServerTests(unittest.TestCase):
         s, back = self.req("POST", f"/api/projects/{q}/edits/{p1}/restore", {"dry": False})
         self.assertEqual((s, back["restored"], back["live"]), (200, True, False), back)
         self.assertEqual(next(n for n in pj.read_doc(folder)["nodes"] if n["id"] == "b1")["label"], "1 คัดประเด็น")
-        lib = {a["id"]: a for a in self.req("GET", "/api/agents")[1]["agents"]}
+        lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [ag["id"]]})[1]["agents"]}
         self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# แรก\n")
 
     def test_92c_every_day_kept_and_save_slots(self):  # (runs after test_1, which counts the projects)

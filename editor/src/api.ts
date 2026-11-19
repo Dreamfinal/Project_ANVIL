@@ -3,9 +3,15 @@ import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, Panel
 
 /** an Agent in the library: total = units; every box using it takes one; def = all its work settings */
 export type PanelMain = { controls: BlobRef | null; count: number; updated_at: string | null };
-export type LibAgent ={ id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null;
+/** an Agent as the library's list gives it (phase 7 item 178): no settings, so it cannot be used as them by mistake ·
+ *  kind = its def.type · the settings: api.agentsFull, kept by the library hook (useLibrary.ts loadFull) */
+export type LibAgentInfo = Omit<LibAgent, "def"> & { kind: string };
+/** an Agent with all its settings */
+export type LibAgent = { id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null;
   /** team web: the owner's Agent this browser holds for a flow opened to the team (shown under เครื่อง Server, phase 7 item 111) */
   server?: boolean };
+/** the list's row of a whole Agent (what the team web's own library and the answers to make / change / copy give) */
+export const agentInfo = ({ def, ...a }: LibAgent): LibAgentInfo => ({ ...a, kind: def.type });
 /** 📚 another machine's shelf (phase 7 item 111, server anvil/shelves.py) */
 export type ShelfMachine = { key: string; name: string; count: number | null; at: string | null };
 export type ShelfAgent = { id: string; name: string; category: string; total: number; kind: string; updated_at: string | null };
@@ -597,7 +603,10 @@ export const api = {
     return { name: file.name, sha256: digest, size: file.size };
   },
   // ---- Agent library (phase 3 section 10): a box is the gun, the Agent is the bullet
-  agents: () => call<{ agents: LibAgent[]; uses: Record<string, Record<string, number>> }>("GET", "/api/agents"),
+  agents: () => call<{ agents: LibAgentInfo[]; uses: Record<string, Record<string, number>> }>("GET", "/api/agents"),
+  /** these Agents with all their settings (phase 7 item 178): at least one id, at most 1000 a call (the Server refuses
+   *  an empty list: there is no "every Agent") · missing = not in the library */
+  agentsFull: (ids: [string, ...string[]]) => call<{ agents: LibAgent[]; missing: string[] }>("POST", "/api/agents/full", { ids }),
   createAgent: (body: { id?: string; name: string; category: string; total: number; def: Executor }) =>
     call<LibAgent>("POST", "/api/agents", body),
   updateAgent: (id: string, body: Partial<{ name: string; category: string; total: number; def: Executor }>) =>

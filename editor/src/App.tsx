@@ -10,7 +10,7 @@ import FarView from "./farView";
 import BoxNode from "./BoxNode";
 import MeasureFix from "./MeasureFix";
 import SnapGuides from "./SnapGuides";
-import { keepOffPorts, snapDrag, type Guide } from "./snap";
+import { keepOffPorts, sameGuides, snapDrag, type Guide } from "./snap";
 import GateNode from "./GateNode";
 import GroupNode, { GROUP_DRAG } from "./GroupNode";
 import Inspector from "./Inspector";
@@ -41,8 +41,8 @@ import ProjectsTab from "./ProjectsTab";
 import NotesTab, { NoteDialog } from "./NotesTab";
 import type { SideTab } from "./Palette";
 import { same, useUndo } from "./undo";
-import { KIND_ICON, isKind, useAgentLibrary } from "./agents/useLibrary";
-import type { LibAgent, Pick } from "./api";
+import { KIND_ICON, forCheck, isKind, useAgentLibrary } from "./agents/useLibrary";
+import type { LibAgentInfo, Pick } from "./api";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
@@ -81,15 +81,73 @@ const WAKING_NOTE = " · กำลังเปิดเครื่องรั�
 /** the work on the canvas, kept in this browser between visits: project = the project it belongs to,
  *  dirty = it had changes not saved into the folder yet */
 type Draft = { name: string; flow: Flow; project?: string | null; dirty?: boolean };
+// The boxes' AGENTS.md are kept under a key of their own (phase 7 item 179, owner 19 Nov 2026: "ทำให้มันลื่น"): the
+// draft is written 0.4 s after every change, and "Part 2 หาข่าว" as one text was 7.7 MB, about 75 ms of a frozen page
+// each time. Now the flow without them is written each time (0.2 MB) and the texts only when one of them changed.
+// The flow's `texts` names the stamp of the texts it goes with: another stamp = not this draft's texts, and the
+// draft is not used at all (a box is never given back without its AGENTS.md). A draft from before has no `texts`.
+const TEXTS_KEY = "anvil.draft.texts.v1";
+type DraftTexts = { stamp: string; texts: Record<string, string> };
+/** what the two keys held when last read or written here (each read was a parse of up to 7.7 MB, four at a page load) */
+let draftSeen: { raw: string; draft: Draft | null } | null = null;
+let textsSeen: { raw: string; t: DraftTexts | null } | null = null;
+function readTexts(): DraftTexts | null {
+  const raw = localStorage.getItem(TEXTS_KEY);
+  if (!raw) return null;
+  if (textsSeen?.raw !== raw) {
+    let t: DraftTexts | null = null;
+    try { const j = JSON.parse(raw); if (typeof j?.stamp === "string" && j.texts && typeof j.texts === "object") t = j; } catch { /* broken */ }
+    textsSeen = { raw, t };
+  }
+  return textsSeen.t;
+}
 function readDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(LOCAL_KEY);
-    if (raw) {
-      const j = JSON.parse(raw);
-      if (j?.flow?.schema === "anvil-flow/1") return { ...j, name: j.name || "ไม่มีชื่อ" };
+    if (!raw) return null;
+    if (draftSeen?.raw === raw) return draftSeen.draft;
+    const { texts: stamp, ...j } = JSON.parse(raw) ?? {};
+    let draft: Draft | null = null;
+    if (j?.flow?.schema === "anvil-flow/1") {
+      draft = { ...j, name: j.name || "ไม่มีชื่อ" } as Draft;
+      if (typeof stamp === "string") {
+        const t = readTexts();
+        draft = t && t.stamp === stamp ? { ...draft, flow: { ...draft.flow, nodes: draft.flow.nodes.map((n) =>
+          n.executor && Object.prototype.hasOwnProperty.call(t.texts, n.id) ? { ...n, executor: { ...n.executor, agents_md: t.texts[n.id] } } : n) } } : null;
+      }
     }
+    draftSeen = { raw, draft };
+    return draft;
   } catch { /* storage may be unavailable */ }
   return null;
+}
+function writeDraft(d: Draft) {
+  try {
+    const texts: Record<string, string> = {};
+    const nodes = d.flow.nodes.map((n) => {
+      const md = n.executor?.agents_md;
+      if (typeof md !== "string" || !md) return n;
+      texts[n.id] = md;
+      return { ...n, executor: { ...n.executor!, agents_md: "" } }; // its place kept (the order of the folder's file)
+    });
+    const ids = Object.keys(texts);
+    let stamp: string | null = null;
+    if (ids.length) {
+      const had = readTexts();
+      const same = had && Object.keys(had.texts).length === ids.length && ids.every((id) => had.texts[id] === texts[id]);
+      if (same) stamp = had.stamp;
+      else {
+        const t: DraftTexts = { stamp: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, texts };
+        const raw = JSON.stringify(t);
+        localStorage.setItem(TEXTS_KEY, raw); // refused (full): the draft kept before stays, whole, as it was
+        textsSeen = { raw, t };
+        stamp = t.stamp;
+      }
+    }
+    const raw = JSON.stringify({ ...d, flow: { ...d.flow, nodes }, ...(stamp ? { texts: stamp } : {}) });
+    localStorage.setItem(LOCAL_KEY, raw);
+    draftSeen = { raw, draft: d };
+  } catch { /* storage full or unavailable */ }
 }
 function loadInitial(): { name: string; flow: Flow; project?: string | null } {
   return readDraft() ?? { name: "ตัวอย่าง", flow: demoFlow() };
@@ -316,9 +374,9 @@ function Editor() {
     }
     return null;
   };
-  const grabFromShelf = (e: React.PointerEvent, a: LibAgent) => {
+  const grabFromShelf = (e: React.PointerEvent, a: LibAgentInfo) => {
     e.preventDefault();
-    setAgentDrag({ agentId: a.id, fromBox: null, label: `${KIND_ICON[isKind(a.def.type) ? a.def.type : "agent"]} ${a.name}`,
+    setAgentDrag({ agentId: a.id, fromBox: null, label: `${KIND_ICON[isKind(a.kind) ? a.kind : "agent"]} ${a.name}`,
       x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, over: null });
   };
   const startAgentDrag = useCallback((e: React.PointerEvent, boxId: string) => {
@@ -593,7 +651,7 @@ function Editor() {
   useEffect(() => {
     const t = window.setTimeout(async () => {
       const mine = ++checkSeq.current;
-      try { const r = await api.compile(flow); if (mine === checkSeq.current) { setResult(r); setServer("online"); } }
+      try { const r = await api.compile(forCheck(flow, libraryRef.current.lib)); if (mine === checkSeq.current) { setResult(r); setServer("online"); } }
       catch { if (mine === checkSeq.current) setServer("offline"); }
     }, 400);
     return () => window.clearTimeout(t);
@@ -606,7 +664,7 @@ function Editor() {
       // edited together on the owner's ANVIL: the Server keeps the folder up to date by itself
       const d = !(liveRunRef.current && !TEAM) && unsaved(flow);
       setDirty(d);
-      try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ name, flow, project: projRef.current?.name ?? null, dirty: d })); } catch { /* ignore */ }
+      writeDraft({ name, flow, project: projRef.current?.name ?? null, dirty: d });
     }, 400);
     return () => window.clearTimeout(t);
   }, [flow, name]);
@@ -1515,7 +1573,10 @@ function Editor() {
     const [tx, ty, zoom] = st.transform;
     const view = r ? { x: -tx / zoom, y: -ty / zoom, w: r.width / zoom, h: r.height / zoom } : { x: -1e9, y: -1e9, w: 2e9, h: 2e9 };
     const snapped = snapDrag(changes, st.nodeLookup, displayEdges, zoom, view);
-    setGuides(dragging ? snapped.guides : []);
+    // the same lines as the frame before: the same list, so the page is not drawn again for them (phase 7 item 181:
+    // a drag drew the whole page three times a frame, one of them for an empty list of lines made anew each time)
+    const lines = dragging ? snapped.guides : [];
+    setGuides((g) => (sameGuides(g, lines) ? g : lines));
     onNodesChange(keepOffPorts(snapped.changes, st.nodeLookup));
   }, [onNodesChange, flowStore, displayEdges]);
 

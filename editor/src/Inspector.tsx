@@ -624,7 +624,7 @@ function ReadButton({ className, title, off, onClick, children }: {
 /** The Agent loaded in a box (the bullet in the gun, phase 3 section 10). */
 function AgentSlot({ boxId, agentRef, library }: { boxId: string; agentRef: { id: string; name: string }; library: AgentLibrary }) {
   const a = library.lib?.find((x) => x.id === agentRef.id);
-  const kind = a && isKind(a.def.type) ? a.def.type : "agent";
+  const kind = a && isKind(a.kind) ? a.kind : "agent";
   const used = Object.values(library.usedIn(agentRef.id)).reduce((s, n) => s + n, 0);
   return (
     <div className="field agent-slot">

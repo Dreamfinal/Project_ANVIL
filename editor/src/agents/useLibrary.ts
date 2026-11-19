@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type LibAgent } from "../api";
+import { agentInfo, api, type LibAgent, type LibAgentInfo } from "../api";
 import { TEAM } from "../team/mode";
-import type { AnvilNode, BoxNode, Executor } from "../types";
+import type { AnvilNode, BoxNode, Executor, Flow } from "../types";
 import { every } from "../poll";
 import { canon } from "../share/bundle";
 
@@ -37,22 +37,77 @@ export function movedInId(flowName: string, boxId: string): string {
   return `ag_box${hex}`;
 }
 
+/** The flow to send for the check a moment after each change (phase 7 item 179): a box whose Agent is in the
+ *  library goes without its AGENTS.md, because the check takes every such box's settings from the library anyway
+ *  (agent_refs.resolve, also on the team web). "Part 2 หาข่าว" went up as 7.7 MB on each change, 0.2 MB like this.
+ *  Only for the check: what is saved, published or run keeps every box whole. */
+export function forCheck(flow: Flow, lib: LibAgentInfo[] | null): Flow {
+  if (!lib?.length) return flow;
+  const listed = new Set(lib.map((a) => a.id));
+  return { ...flow, nodes: flow.nodes.map((n) => {
+    const ex = n.executor;
+    if (!ex?.agent?.id || !listed.has(ex.agent.id) || typeof ex.agents_md !== "string") return n;
+    const { agents_md: _md, ...rest } = ex;
+    return { ...n, executor: rest };
+  }) };
+}
+
 /** The Agent library as the editor sees it: the server's list, plus the boxes of the flow being edited
  *  (not saved yet) when counting how many units are left. */
 export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
   flowName: string; nodes: AnvilNode[]; loadSeq: number; say: (m: string) => void;
   setNodes: (fn: (ns: AnvilNode[]) => AnvilNode[]) => void;
 }) {
-  const [lib, setLib] = useState<LibAgent[] | null>(null);
+  const [lib, setLib] = useState<LibAgentInfo[] | null>(null);
   const [uses, setUses] = useState<Record<string, Record<string, number>>>({});
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const libRef = useRef(lib);
   libRef.current = lib;
+  /** the list changed here (also before React draws it again) */
+  const putLib = useCallback((fn: (l: LibAgentInfo[] | null) => LibAgentInfo[] | null) => {
+    libRef.current = fn(libRef.current);
+    setLib(libRef.current);
+  }, []);
+
+  // The settings of the Agents this screen has needed, by id (phase 7 item 178, owner 19 Nov 2026: "ทำให้มันลื่น โหลดไว"):
+  // the list has none (738 Agents with their AGENTS.md were 21.6 MB on every page load). Whatever puts an Agent's
+  // settings into a box or shows them asks loadFull first; the type of the list (LibAgentInfo) has no def to take.
+  const [full, setFull] = useState<ReadonlyMap<string, LibAgent>>(() => new Map());
+  const fullRef = useRef(full);
+  const keepFull = useCallback((list: LibAgent[]) => {
+    if (!list.length) return;
+    const m = new Map(fullRef.current);
+    for (const a of list) m.set(a.id, a);
+    fullRef.current = m;
+    setFull(m);
+  }, []);
+  // changes waiting to be sent (below): their Agent's settings here are newer than the Server's
+  const pending = useRef(new Map<string, { body: Partial<LibAgent>; timer: number }>());
+  /** these Agents with all their settings: the ones held here, the rest asked of the Server (1000 a call) · an id
+   *  the library does not have is left out (so is everything when the Server cannot be reached) */
+  const loadFull = useCallback(async (ids: string[]): Promise<ReadonlyMap<string, LibAgent>> => {
+    const want = [...new Set(ids)];
+    const ask = want.filter((id) => !fullRef.current.has(id));
+    for (let i = 0; i < ask.length; i += 1000) {
+      const part = ask.slice(i, i + 1000) as [string, ...string[]];
+      try { keepFull((await api.agentsFull(part)).agents.filter((a) => !fullRef.current.has(a.id))); }
+      catch { /* the Server cannot be reached: the ones not held here are left out */ }
+    }
+    return new Map(want.flatMap((id) => { const a = fullRef.current.get(id); return a ? [[id, a] as const] : []; }));
+  }, [keepFull]);
 
   const refresh = useCallback(async () => {
-    try { const r = await api.agents(); setLib(r.agents); setUses(r.uses); } catch { /* server offline: keep what we have */ }
-  }, []);
+    try {
+      const r = await api.agents();
+      putLib(() => r.agents);
+      setUses(r.uses);
+      // settings held here that the Server has changed since (another window, another flow): asked again when needed
+      const now = new Map(r.agents.map((a) => [a.id, a.updated_at]));
+      const keep = new Map([...fullRef.current].filter(([id, a]) => pending.current.has(id) || (now.has(id) && now.get(id) === a.updated_at)));
+      if (keep.size !== fullRef.current.size) { fullRef.current = keep; setFull(keep); }
+    } catch { /* server offline: keep what we have */ }
+  }, [putLib]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { // not loaded yet (the server was not up): try again every few seconds
     if (lib !== null) return;
@@ -65,7 +120,7 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     return m;
   }, [nodes]);
   /** units left: total − boxes in other saved flows − boxes in this flow (as it is on screen) */
-  const remaining = useCallback((a: LibAgent) => {
+  const remaining = useCallback((a: LibAgentInfo) => {
     const others = Object.entries(uses[a.id] ?? {}).reduce((s, [f, n]) => s + (f === flowName ? 0 : n), 0);
     return a.total - others - (inDraft.get(a.id) ?? 0);
   }, [uses, inDraft, flowName]);
@@ -76,85 +131,102 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     return m;
   }, [uses, inDraft, flowName]);
 
-  /** every box holding this Agent gets its new settings / name (all units are the same Agent) */
-  const spread = useCallback((a: LibAgent) => {
-    setNodes((ns) => ns.map((n) => (agentOf(n) === a.id && n.type === "box"
-      ? { ...n, data: { ...n.data, executor: { ...a.def, agent: { id: a.id, name: a.name } } } } as BoxNode : n)));
+  /** every box holding this Agent gets its new name, and its new settings when they changed (all units are the same Agent) */
+  const spread = useCallback((id: string, name: string, def?: Executor) => {
+    setNodes((ns) => ns.map((n) => (agentOf(n) === id && n.type === "box"
+      ? { ...n, data: { ...n.data, executor: { ...(def ?? n.data.executor), agent: { id, name } } } } as BoxNode : n)));
   }, [setNodes]);
 
   // changes are sent to the server a moment after the last one (typing in AGENTS.md changes it on every key)
-  const pending = useRef(new Map<string, { body: Partial<LibAgent>; timer: number }>());
   const update = useCallback((id: string, patch: Partial<Pick<LibAgent, "name" | "category" | "total" | "def">>) => {
     const cur = libRef.current?.find((a) => a.id === id);
     if (!cur) return;
-    const next: LibAgent = { ...cur, ...patch, ...(patch.def ? { def: settings(patch.def) } : {}) };
-    setLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
-    libRef.current = libRef.current?.map((a) => (a.id === id ? next : a)) ?? null;
-    if (patch.def || patch.name) spread(next);
+    const { def: given, ...fields } = patch;
+    const def = given ? settings(given) : undefined;
+    const next: LibAgentInfo = { ...cur, ...fields, ...(def ? { kind: def.type } : {}) };
+    putLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
+    const had = fullRef.current.get(id);
+    if (def || had) keepFull([{ ...next, def: def ?? had!.def }]);
+    if (def || patch.name) spread(id, next.name, def);
     const p = pending.current.get(id);
     if (p) window.clearTimeout(p.timer);
-    const body = { ...(p?.body ?? {}), ...patch, ...(patch.def ? { def: next.def } : {}) };
+    const body = { ...(p?.body ?? {}), ...fields, ...(def ? { def } : {}) };
     const timer = window.setTimeout(() => {
       pending.current.delete(id);
-      api.updateAgent(id, body).catch((e) => say(`บันทึก Agent ${next.name} ไม่ได้: ${(e as Error).message}`));
+      api.updateAgent(id, body).then((a) => {
+        // the Server's time of this change, so the next look at the list does not take these settings as old
+        if (pending.current.has(id)) return;
+        putLib((l) => l?.map((x) => (x.id === id ? { ...x, updated_at: a.updated_at } : x)) ?? l);
+        const mine = fullRef.current.get(id);
+        if (mine) keepFull([{ ...mine, updated_at: a.updated_at }]);
+      }).catch((e) => say(`บันทึก Agent ${next.name} ไม่ได้: ${(e as Error).message}`));
     }, 600);
     pending.current.set(id, { body, timer });
-  }, [spread, say]);
+  }, [spread, say, putLib, keepFull]);
   /** a box's settings changed (from the right panel): they are the Agent's settings */
   const updateFromBox = useCallback((id: string, ex: Executor) => update(id, { def: ex }), [update]);
 
   /** someone else changed a box that holds this Agent (editing together, phase 7 item 6): the library here follows.
    *  On the owner's ANVIL the Server's library has it already; the team web keeps its own in the browser. */
-  const absorb = useCallback((id: string, name: string, ex: Executor) => {
+  const absorb = useCallback(async (id: string, name: string, ex: Executor) => {
     const def = settings(ex);
     const cur = libRef.current?.find((a) => a.id === id);
-    if (cur && cur.name === name && JSON.stringify(cur.def) === JSON.stringify(def)) return;
     if (!cur) {
       if (TEAM) api.createAgent({ id, name, category: flowName, total: 1, def }).then(() => refresh()).catch(() => {});
       else refresh();
       return;
     }
-    const next = { ...cur, name, def };
-    setLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
-    libRef.current = libRef.current?.map((a) => (a.id === id ? next : a)) ?? null;
+    // the team web keeps its library in this browser and writes it below: its settings are read first, so an
+    // Agent that did not change is not written (and shared with the others) again
+    const had = fullRef.current.get(id) ?? (TEAM ? (await loadFull([id])).get(id) : undefined);
+    if (cur.name === name && had && JSON.stringify(had.def) === JSON.stringify(def)) return;
+    const next: LibAgentInfo = { ...cur, name, kind: def.type };
+    putLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
+    keepFull([{ ...next, def }]);
     if (TEAM) api.updateAgent(id, { name, def }).catch(() => {});
-  }, [flowName, refresh]);
+  }, [flowName, refresh, loadFull, putLib, keepFull]);
 
+  /** a whole Agent the Server just made or copied: in the list, and its settings held here */
+  const added = useCallback((a: LibAgent) => {
+    putLib((l) => [...(l ?? []), agentInfo(a)]);
+    keepFull([a]);
+  }, [putLib, keepFull]);
   const create = useCallback(async (kind: Kind, name: string, category = flowName, def?: Executor, total = 1) => {
     try {
       const a = await api.createAgent({ name, category, total, def: def ? settings(def) : blankDef(kind) });
-      setLib((l) => [...(l ?? []), a]);
-      libRef.current = [...(libRef.current ?? []), a];
+      added(a);
       return a;
     } catch (e) { say(`สร้าง Agent ไม่ได้: ${(e as Error).message}`); return null; }
-  }, [flowName, say]);
+  }, [flowName, say, added]);
   const copy = useCallback(async (id: string) => {
-    try { const a = await api.copyAgent(id); setLib((l) => [...(l ?? []), a]); say(`ทำสำเนาเป็น "${a.name}" แล้ว`); return a; }
+    try { const a = await api.copyAgent(id); added(a); say(`ทำสำเนาเป็น "${a.name}" แล้ว`); return a; }
     catch (e) { say(`ทำสำเนาไม่ได้: ${(e as Error).message}`); return null; }
-  }, [say]);
+  }, [say, added]);
   const remove = useCallback(async (id: string) => {
     const a = libRef.current?.find((x) => x.id === id);
     if (!a) return;
     if (inDraft.get(id)) { say(`"${a.name}" ยังแปะอยู่ในกล่องของผังนี้ เอาออกจากกล่องก่อนจึงลบได้`); return; }
     if (!window.confirm(`ลบ Agent "${a.name}" ออกจากคลัง? ลบแล้วกู้คืนไม่ได้`)) return;
-    try { await api.deleteAgent(id); setLib((l) => l?.filter((x) => x.id !== id) ?? l); say(`ลบ "${a.name}" แล้ว`); }
+    try { await api.deleteAgent(id); putLib((l) => l?.filter((x) => x.id !== id) ?? l); say(`ลบ "${a.name}" แล้ว`); }
     catch (e) { say((e as Error).message); }
-  }, [inDraft, say]);
+  }, [inDraft, say, putLib]);
 
   // ---- loading the gun, unloading it
-  const attach = useCallback((boxId: string, id: string) => {
+  const attach = useCallback(async (boxId: string, id: string) => {
     const a = libRef.current?.find((x) => x.id === id);
     if (!a) return false;
     const box = nodesRef.current.find((n) => n.id === boxId);
     if (!box || box.type !== "box") return false;
     if (box.data.executor.agent?.id === id) return true;
     if (remaining(a) <= 0) { say(`"${a.name}" ใช้ครบ ${a.total} ตัวแล้ว เพิ่มจำนวนในคลังก่อน`); return false; }
+    const whole = (await loadFull([id])).get(id);
+    if (!whole) { say(`อ่านค่าของ "${a.name}" จากคลังไม่ได้ ลองวางใหม่อีกครั้ง`); return false; }
     setNodes((ns) => ns.map((n) => (n.id === boxId && n.type === "box"
-      ? { ...n, data: { ...n.data, executor: { ...a.def, agent: { id: a.id, name: a.name } } } } as BoxNode : n)));
+      ? { ...n, data: { ...n.data, executor: { ...whole.def, agent: { id: a.id, name: a.name } } } } as BoxNode : n)));
     const old = box.data.executor.agent;
     say(old ? `เปลี่ยน ${old.name} เป็น ${a.name} (${old.name} กลับเข้าคลัง)` : `แปะ ${a.name} ที่กล่อง ${box.data.label} แล้ว`);
     return true;
-  }, [remaining, setNodes, say]);
+  }, [remaining, setNodes, say, loadFull]);
   const detach = useCallback((boxId: string) => {
     const box = nodesRef.current.find((n) => n.id === boxId);
     if (!box || box.type !== "box" || !box.data.executor.agent) return;
@@ -187,7 +259,14 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     if (!lib || synced.current === loadSeq) return;
     synced.current = loadSeq;
     (async () => {
-      const byId = new Map(lib.map((a) => [a.id, a]));
+      // the settings of only the Agents this flow's boxes hold (item 178)
+      const listed = new Set(lib.map((a) => a.id));
+      const held = nodesRef.current.flatMap((n) => {
+        if (n.type !== "box") return [];
+        const id = n.data.executor.agent?.id ?? (isKind(n.data.executor.type) && flowName.trim() ? movedInId(flowName, n.id) : null);
+        return id && listed.has(id) ? [id] : [];
+      });
+      const byId = new Map(await loadFull(held));
       const assign = new Map<string, Executor>(); // box id → executor
       const counts = new Map<string, number>();
       for (const n of nodesRef.current) { const id = agentOf(n); if (id) counts.set(id, (counts.get(id) ?? 0) + 1); }
@@ -211,7 +290,7 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
           } catch {
             // refused, e.g. another window moved the same box in a moment ago ("มี Agent รหัสนี้ในคลังแล้ว"):
             // use it only if the library really has it now
-            a = (await api.agents().catch(() => null))?.agents.find((x) => x.id === id) ?? null;
+            a = (await api.agentsFull([id]).catch(() => null))?.agents.find((x) => x.id === id) ?? null;
           }
           if (!a) continue;
         }
@@ -225,6 +304,7 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
         byId.set(a.id, a);
         assign.set(n.id, { ...a.def, agent: { id: a.id, name: a.name } });
       }
+      keepFull([...byId.values()].filter((a) => fullRef.current.get(a.id) !== a));
       if (unnamed) say(`ยังไม่ได้ย้าย Agent ของกล่องเดิม ${unnamed} กล่องเข้าคลัง: ตั้งชื่อผังก่อน แล้วเปิดผังใหม่`);
       if (followed && !moved) await refresh();
       if (followed) say(`Agent ในคลังของกล่องเดิม ${followed} กล่องเปลี่ยนตามไฟล์ผังแล้ว (ไฟล์ถูกแก้หลังเปิดครั้งก่อน)`);
@@ -234,8 +314,8 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
           ? { ...n, data: { ...n.data, executor: assign.get(n.id)! } } as BoxNode : n)));
       }
     })();
-  }, [lib, loadSeq, flowName, refresh, setNodes, say]);
+  }, [lib, loadSeq, flowName, refresh, setNodes, say, loadFull, keepFull]);
 
-  return { lib, uses, inDraft, remaining, usedIn, refresh, update, updateFromBox, absorb, create, copy, remove, attach, detach, move };
+  return { lib, full, loadFull, uses, inDraft, remaining, usedIn, refresh, update, updateFromBox, absorb, create, copy, remove, attach, detach, move };
 }
 export type AgentLibrary = ReturnType<typeof useAgentLibrary>;

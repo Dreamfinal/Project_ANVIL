@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type LibAgent, type ShelfAgent, type ShelfMachine } from "../api";
+import { api, type LibAgentInfo, type ShelfAgent, type ShelfMachine } from "../api";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./useLibrary";
 
 /** The button on the left shelf that opens the library from the bottom (owner 9 Nov 2026: "ถ้ากดคลัง agents
@@ -30,7 +30,7 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
   library: AgentLibrary; flowName: string;
   /** an Agent is being dragged out: the drawer gets out of the way so the boxes show */
   ducking: boolean;
-  onGrab: (e: React.PointerEvent, a: LibAgent) => void;
+  onGrab: (e: React.PointerEvent, a: LibAgentInfo) => void;
   onEdit: (id: string) => void;
   onClose: () => void;
 }) {
@@ -106,7 +106,7 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
     const words = q.trim().toLowerCase();
     const list = mine.filter((a) => {
       if (cat !== ALL && (a.category || NO_CATEGORY) !== cat) return false;
-      const k = isKind(a.def.type) ? a.def.type : "agent";
+      const k = isKind(a.kind) ? a.kind : "agent";
       if (kind !== "all" && k !== kind) return false;
       if (words && !`${a.name} ${a.category}`.toLowerCase().includes(words)) return false;
       if (use === "here" && !inDraft.get(a.id)) return false;
@@ -215,7 +215,7 @@ export default function AgentDrawer({ library, flowName, ducking, onGrab, onEdit
           {where === "me" && mine.length > 0 && shown.length === 0 && <div className="muted drawer-empty">ไม่มี Agent ที่ตรงกับที่ค้นหาหรือตัวกรอง</div>}
           {where === "me" && shown.map((a) => {
             const left = remaining(a);
-            const k = isKind(a.def.type) ? a.def.type : "agent";
+            const k = isKind(a.kind) ? a.kind : "agent";
             const where = Object.entries(usedIn(a.id)).map(([f, n]) => `${f} ${n} กล่อง`).join(", ");
             return (
               <div key={a.id} className={`agent-card big${left <= 0 ? " empty" : ""}${inDraft.get(a.id) ? " here" : ""}`}

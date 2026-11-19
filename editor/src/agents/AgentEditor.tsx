@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AttachPanel } from "../Inspector";
 import type { Executor } from "../types";
 import { NO_CATEGORY, type AgentLibrary } from "./useLibrary";
@@ -9,13 +10,34 @@ export default function AgentEditor({ id, library, lock, lockedBy, onClose }: {
   /** editing together (phase 7 item 6): someone else is working on this Agent; the page shows why, read only */
   lockedBy?: React.ReactNode; onClose: () => void;
 }) {
+  // the list has no settings (phase 7 item 178): this Agent's are asked for when the page opens
+  const [lost, setLost] = useState(false);
+  const { loadFull } = library;
+  useEffect(() => {
+    let alive = true;
+    setLost(false);
+    loadFull([id]).then((m) => { if (alive) setLost(!m.has(id)); });
+    return () => { alive = false; };
+  }, [id, loadFull]);
   const a = library.lib?.find((x) => x.id === id);
+  const whole = library.full.get(id);
   if (!a) return null;
+  if (!whole) {
+    return (
+      <div className="modal-back" onClick={onClose}>
+        <div className="modal agent-editor" onClick={(e) => e.stopPropagation()}>
+          <h3>แก้ Agent</h3>
+          <div className="muted">{lost ? `อ่านค่าของ "${a.name}" จากคลังไม่ได้ (ต่อ Server ไม่ได้ หรือ Agent ถูกลบไปแล้ว) ปิดแล้วเปิดใหม่อีกครั้ง` : `กำลังโหลด "${a.name}"…`}</div>
+          <div className="row-btns end"><button className="primary" onClick={onClose}>ปิด</button></div>
+        </div>
+      </div>
+    );
+  }
   const left = library.remaining(a);
   const used = Object.entries(library.usedIn(a.id));
   const categories = [...new Set((library.lib ?? []).map((x) => x.category).filter(Boolean))];
   const setDef = (patch: Partial<Executor>) => {
-    const cur = library.lib?.find((x) => x.id === id)?.def ?? a.def;
+    const cur = library.full.get(id)?.def ?? whole.def;
     library.update(id, { def: { ...cur, ...patch } });
   };
   return (
@@ -35,9 +57,9 @@ export default function AgentEditor({ id, library, lock, lockedBy, onClose }: {
         </div>
         <datalist id="agent-cats">{categories.map((c) => <option key={c} value={c} />)}</datalist>
         <div className="muted small">แก้ที่นี่ = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม (ผังอื่นได้ค่าใหม่ตอนเผยแพร่) · อยากได้ตัวที่ต่างออกไป กด ⧉ copy agent ในคลัง</div>
-        <AttachPanel ex={a.def} setEx={setDef} kindsOnly
+        <AttachPanel ex={whole.def} setEx={setDef} kindsOnly
           box={{ label: a.name, requires: [], lock,
-            setPanel: (panel) => { const { panel: _p, ...rest } = library.lib?.find((x) => x.id === id)?.def ?? a.def; library.update(id, { def: panel ? { ...rest, panel } : rest }); } }} />
+            setPanel: (panel) => { const { panel: _p, ...rest } = library.full.get(id)?.def ?? whole.def; library.update(id, { def: panel ? { ...rest, panel } : rest }); } }} />
         </fieldset>
         <div className="row-btns end"><button className="primary" onClick={onClose}>เสร็จ</button></div>
       </div>

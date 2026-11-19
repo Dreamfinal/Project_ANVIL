@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import disclosures, queue as q
-from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStatsClear, ClockFire, CommentAnswer,
+from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissing, BoxStatsClear, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
@@ -1957,9 +1957,17 @@ def _agents_call(fn, *args):
 
 @app.get("/api/agents", dependencies=[Depends(require_admin)])
 def agents_list() -> dict[str, Any]:
-    """Every Agent in the library, and how many boxes of each saved flow hold each one."""
+    """Every Agent in the library without its settings, and how many boxes of each saved flow hold each one.
+    The settings (AGENTS.md …) of the ones a screen needs: POST /api/agents/full (phase 7 item 178)."""
     from .agents import list_agents, uses
     return {"agents": list_agents(get_db()), "uses": uses(FLOW_DIR, _project_files())}
+
+
+@app.post("/api/agents/full", dependencies=[Depends(require_admin)])
+def agents_full(body: AgentFull) -> dict[str, Any]:
+    """These Agents with all their settings (phase 7 item 178) · missing = ids the library does not have."""
+    from .agents import full_agents
+    return full_agents(get_db(), list(body.ids))
 
 
 @app.post("/api/agents", dependencies=[Depends(require_admin)])

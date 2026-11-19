@@ -36,6 +36,11 @@ export const EDGE_PULL = 7;
 
 /** a line drawn while a snap holds, in flow coordinates */
 export type Guide = { kind: "pipe" | "line"; x1: number; y1: number; x2: number; y2: number };
+/** two lists of lines that draw the same */
+export const sameGuides = (a: Guide[], b: Guide[]) => a.length === b.length && a.every((g, i) => {
+  const h = b[i];
+  return g.kind === h.kind && g.x1 === h.x1 && g.y1 === h.y1 && g.x2 === h.x2 && g.y2 === h.y2;
+});
 
 type Box = { x: number; y: number; w: number; h: number };
 type Lookup = Map<string, InternalNode<AnvilNode>>;

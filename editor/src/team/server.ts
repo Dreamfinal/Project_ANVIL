@@ -1,7 +1,7 @@
 /** The team web's "server" (phase 6): every /api/... call the editor makes is answered here, inside the
  *  browser, from IndexedDB (team/store.ts) and the server's own Python checks (team/py.ts).
  *  Running, machines and AI jobs do not exist here: those calls get a polite "not here". */
-import type { LibAgent, LiveOp, LiveReply } from "../api";
+import { agentInfo, type LibAgent, type LiveOp, type LiveReply } from "../api";
 import { executorRefs, fromBase64, sha256Hex, stateRefs } from "../share/bundle";
 import { shareState } from "../share/state";
 import { flowBlob, loadMember, mainBlob, memberCall, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
@@ -305,7 +305,20 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   if (is("GET", "agents")) {
     await followOwnerNames();
     shareShelfSoon(1500);
-    return json({ agents: (await store.listAgents()).map((a) => (ownerIds.has(a.id) ? { ...a, server: true } : a)), uses: await agentUses() });
+    // names only, like the owner's Server (phase 7 item 178): the settings of the ones the page needs come from agents/full
+    return json({ agents: (await store.listAgents()).map((a) => agentInfo(ownerIds.has(a.id) ? { ...a, server: true } : a)), uses: await agentUses() });
+  }
+  if (is("POST", "agents", "full")) {
+    // the same checks as the Server's bodies.AgentFull: which ones is always said, at least one and at most 1000
+    const q = (await body()) as { ids?: unknown };
+    const keys = q && typeof q === "object" ? Object.keys(q) : [];
+    if (keys.length !== 1 || keys[0] !== "ids" || !Array.isArray(q.ids) || !q.ids.length || q.ids.length > 1000
+      || !q.ids.every((x) => typeof x === "string" && /^ag_[0-9A-Za-z]{6,40}$/.test(x)))
+      throw new Fail(422, "ids: บอกรหัส Agent ที่ต้องการเป็นรายการ อย่างน้อย 1 อย่างมาก 1000 รหัส");
+    const ids = [...new Set(q.ids as string[])];
+    const got = await Promise.all(ids.map((id) => store.getAgent(id)));
+    return json({ agents: got.filter((a): a is LibAgent => !!a).map((a) => (ownerIds.has(a.id) ? { ...a, server: true } : a)),
+      missing: ids.filter((_id, i) => !got[i]) });
   }
   if (a === "agents" && method !== "GET") shareShelfSoon(); // made, changed, copied, deleted: the others see it soon
   // 📚 the other machines' shelves (phase 7 item 111)

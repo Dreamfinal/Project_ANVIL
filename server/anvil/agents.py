@@ -69,8 +69,27 @@ def _checked(model: type[M], given: M | dict[str, Any]) -> M:
         raise AgentError(422, thai_errors(list(e.errors()))) from None
 
 
+def _info(a: dict[str, Any]) -> dict[str, Any]:
+    """An Agent without its settings (phase 7 item 178): what the library's list shows. Same fields as a shelf's
+    Agent (shelves._summary): the kind stands for the settings."""
+    t = (a.get("def") or {}).get("type")
+    return {"id": a["_id"], "name": a["name"], "category": a.get("category") or "", "total": a["total"],
+            "kind": t if isinstance(t, str) else "agent",
+            "updated_at": a["updated_at"].isoformat() if a.get("updated_at") else None}
+
+
 def list_agents(db) -> list[dict[str, Any]]:
-    return [_public(a) for a in db.agents.find().sort([("category", 1), ("name", 1)])]
+    """Every Agent of the library, without its settings (phase 7 item 178, owner 19 Nov 2026: "ทำให้มันลื่น โหลดไว"):
+    738 Agents with their AGENTS.md were 21.6 MB on every page load. A screen asks full_agents for the few it uses."""
+    keep = {"name": 1, "category": 1, "total": 1, "def.type": 1, "updated_at": 1}
+    return [_info(a) for a in db.agents.find({}, keep).sort([("category", 1), ("name", 1)])]
+
+
+def full_agents(db, ids: list[str]) -> dict[str, Any]:
+    """These Agents with all their settings · missing = ids the library does not have (deleted, or never there)."""
+    found = {a["_id"]: _public(a) for a in db.agents.find({"_id": {"$in": list(ids)}})}
+    return {"agents": [found[i] for i in dict.fromkeys(ids) if i in found],
+            "missing": [i for i in dict.fromkeys(ids) if i not in found]}
 
 
 def create(db, new: AgentCreate | dict[str, Any]) -> dict[str, Any]:
