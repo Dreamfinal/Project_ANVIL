@@ -3968,6 +3968,67 @@ else:
         gone = flow([box("R", requires=[t], on_fail="ไม่มี")], [])
         self.assertIn("ON_FAIL_PORT", {i["code"] for i in self.admin.json("POST", "/api/compile", gone)["issues"]})
 
+    def test_p15l_a_failed_piece_goes_back_to_the_box_that_failed(self):
+        """Phase 7 item 173 (owner 19 Nov 2026, tidying โรงงานนักหาข่าวมือโปร: "นายทำเองเลย"): that factory piped every
+        box to one store and back through a Python box with a way out to every station. "↻ ทำใหม่" in the store puts
+        a failed job's inputs, as the job got them (data without the failure mark), at the way in of the box that
+        failed, no pipe, no run; after the cause is fixed "▶" there does the work. Once only (a second press sends
+        nothing), and not when the box is gone or the job got several pieces on one port. 0 AI jobs."""
+        t, name = "p15l", "ทำใหม่ที่กล่องที่พัง-p15l"
+        bad = self.upload("พัง.py", "import sys\nprint('สคริปต์เสีย')\nsys.exit(3)\n")
+        good = self.upload("ดี.py", """
+            import json, pathlib
+            p = json.load(open("ports.json", encoding="utf-8"))
+            (pathlib.Path(p["outputs"]["out"]) / "ok.txt").write_text("ok", encoding="utf-8")
+        """)
+        py = lambda s, m: {"type": "python", "scripts": [s], "main": m}  # noqa: E731
+        shape = lambda ex: flow([box("P", requires=[t], outs=("out", "hold"), executor=ex, on_fail="hold"),  # noqa: E731
+                                 box("S", requires=[t]), gate("buf", "buffer", ["in", "release"], ["out"], size=2),
+                                 box("Q", requires=[t], outs=("out", "hold"), executor=py(bad, "พัง.py"), on_fail="hold"),
+                                 gate("st", "store", ["in"], ["out"])],
+                                [edge("P", "hold", "st", "in"), edge("S", "out", "buf", "in"), edge("buf", "out", "Q", "in"), edge("Q", "hold", "st", "in")])
+        self.workers(1, [t])
+        enc = urllib.parse.quote(name)
+        v1 = self.admin.json("POST", f"/api/flows/{enc}/publish", {**shape(py(bad, "พัง.py")), "name": name})["version_id"]
+        at = lambda n, k: self.admin.json("GET", f"/api/flows/{enc}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
+        run = self.admin.json("POST", "/api/runs", {"version_id": v1, "max_attempts": 1, "inputs": [
+            {"box": "P", "port": "in", "blank": True, "data": {"n": 7}},
+            *[{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)]]})["run_id"]
+        self.wait(run, timeout=90)
+        self.assertEqual(at("st", "here"), 3, "P's piece and the two Q got together")
+        kept = self.admin.json("GET", f"/api/flows/{enc}/stock/st")["pieces"]
+        mine = next(p for p in kept if p["data"]["n"] == 7)
+        self.assertEqual(mine["redo"], {"box": "P", "label": "P"}, "the window says where ↻ sends it")
+        self.assertTrue(all("หลายชิ้น" in p["redo"]["why"] for p in kept if p["id"] != mine["id"]), "a batch is not split")
+
+        # the cause fixed in a new version; P gets its piece back, waiting at its way in, not done yet
+        v2 = self.admin.json("POST", f"/api/flows/{enc}/publish", {**shape(py(good, "ดี.py")), "name": name})["version_id"]
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/flows/{enc}/stock/redo", {"version_id": v2, "store": "st"})
+        self.assertEqual(e.exception.status, 422, "which pieces must be said: ids, or all: true")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/flows/{enc}/stock/redo", {"version_id": v2, "store": "P", "all": True})
+        self.assertEqual(e.exception.status, 422, "only from a store")
+        r = self.admin.json("POST", f"/api/flows/{enc}/stock/redo", {"version_id": v2, "store": "st", "all": True})
+        self.assertEqual((r["jobs"], r["to"], r["already"], len(r["stayed"])), (1, {"P": 1}, 0, 1))
+        self.assertEqual((at("st", "here"), at("P", "ready")), (2, 1), "it left the store and waits at P")
+        again = self.admin.json("POST", f"/api/flows/{enc}/stock/redo", {"version_id": v2, "store": "st", "ids": [mine["id"]]})
+        self.assertEqual((again["jobs"], at("P", "ready")), (0, 1), "pressed again: nothing more is sent")
+        took = self.admin.json("POST", "/api/runs", {"version_id": v2, "inputs": [], "range": {"from": "P", "to": "P"}, "take": "first"})
+        self.assertEqual(took["taken"], 1)
+        self.wait(took["run_id"], timeout=60)
+        job = self.db.jobs.find_one({"run_id": took["run_id"], "box": "P"})
+        self.assertEqual(job["status"], "DONE")
+        got = self.db.packets.find_one({"_id": job["inputs"]["in"][0]})
+        self.assertEqual(got["data"], {"n": 7}, "the data the job got first, without the failure mark")
+        self.assertEqual((at("P", "here"), at("P", "ready"), at("st", "here")), (1, 0, 2))
+
+        # the box gone from the flow: the piece stays in the store, with why
+        v3 = self.admin.json("POST", f"/api/flows/{enc}/publish", {**flow([gate("st", "store", ["in"], ["out"])], []), "name": name})["version_id"]
+        r = self.admin.json("POST", f"/api/flows/{enc}/stock/redo", {"version_id": v3, "store": "st", "all": True})
+        self.assertEqual(r["jobs"], 0)
+        self.assertTrue(all("ไม่มีในผัง" in x["why"] for x in r["stayed"]))
+
     def test_p15g_a_closed_valve_to_a_store_keeps_nothing_waiting(self):
         """Owner 13 Nov 2026: 1.3 piped to 2.1 (in the next group) and through a closed valve into a backup store, "▶" on
         2.1: "งานที่ข้ามกรุ๊ป พอกดรัน มันไม่ยอมเดรนหายไป มันยังคาอยู่ 5". The closed line is a pipe taken off for now, as

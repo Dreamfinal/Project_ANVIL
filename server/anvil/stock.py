@@ -467,6 +467,14 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
         r = runs.get(run_id) or {}
         return (r.get("by") or "สมาชิก") if r.get("member") else None
 
+    def again(p: dict[str, Any]) -> dict[str, Any]:
+        """a failed piece kept in a store (item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot"""
+        fl = _failed(p)
+        if not fl:
+            return {}
+        box, why = redo_target(compiled, jobs.get(fl["job"]), fl)
+        return {"redo": {"box": box, "label": labels.get(box, box)}} if box else {"redo": {"why": why}}
+
     out: list[dict[str, Any]] = []
     for p in pkts:
         j = jobs.get((p.get("origin") or {}).get("job")) or {}
@@ -484,7 +492,7 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     **({"by": who(p.get("run_id") or p.get("from_run"))} if who(p.get("run_id") or p.get("from_run")) else {}),
                     **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {}),
                     **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {}),
-                    **(home(p) if bk else {})})
+                    **(home(p) if bk else {}), **(again(p) if kept else {})})
     for j in held:
         ins = got(j)
         out.append({"id": j["_id"], "kind": "held", "run_id": j["run_id"], "trace": j["trace"], "items": ins, "data": None,
@@ -1157,3 +1165,103 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
         return n, already, gone
     done, already, removed = q.in_txn(f, txn) if pkts else (0, 0, 0)
     return {"restored": done, "already": already, "stayed": stayed, "removed": removed}
+
+
+# --------------------------------------------------------------------------- ↻ ทำใหม่ที่กล่องที่พัง (phase 7 item 173)
+# Owner 19 Nov 2026, after the plan to tidy โรงงานนักหาข่าวมือโปร ("นายทำเองเลย"): a box that gave up sends the files it
+# was given down its ⚠ ทางของงานพัง into a 📥 กล่องเก็บของ (item 116), marked data.failed {box, job, tries, error}. The
+# factory had a Python box (9.2) with a way out to every station to send them back, and a pipe from every box to it.
+# This puts them back with no pipe: the inputs of the failed job, as the job got them (files, data, port), wait at the
+# way in of the box that failed, for "▶" there or a run. The pieces leave the store.
+
+def _failed(p: dict[str, Any]) -> dict[str, Any] | None:
+    d = p.get("data")
+    f = d.get("failed") if isinstance(d, dict) and d.get("status") == "FAILED" else None
+    return f if isinstance(f, dict) and isinstance(f.get("box"), str) and isinstance(f.get("job"), str) else None
+
+
+def redo_target(compiled: dict[str, Any], job: dict[str, Any] | None, failed: dict[str, Any]) -> tuple[str | None, str]:
+    """(None, why not) or (the box, "") a failed piece can go back to: the box is still in the flow with the ports the
+    job was given its files on, and the job had one piece per port (a batch a gate let out together would come back
+    as one job per piece, so it is not split: it is said, and left in the store)."""
+    spec = compiled["boxes"].get(failed["box"])
+    if not spec:
+        return None, "กล่องที่พังไม่มีในผังแล้ว"
+    if not job:
+        return None, "ไม่พบงานที่พัง"
+    ins = job.get("inputs") or {}
+    names = {x["id"] for x in spec.get("inputs") or []}
+    if not ins or set(ins) - names:
+        return None, "ขารับของกล่องนี้เปลี่ยนไปแล้ว"
+    if any(len(ids) != 1 for ids in ins.values()):
+        return None, "งานนี้รับหลายชิ้นรวมกันจากเกตเดียว ส่งกลับทีละชิ้นจะแตกชุด · ปล่อยชุดเดิมจากเกตก่อนหน้าแทน"
+    return failed["box"], ""
+
+
+def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every) -> dict[str, Any]:
+    """"↻ ทำใหม่ที่ …": failed pieces kept in the 📥 กล่องเก็บของ gate go back to the way in of the box that failed,
+    waiting for "▶" there (no run, no AI here). ids = these pieces; ALL = every failed piece it keeps. One job's
+    pieces go back together as the job got them, on one new story; the pieces leave the store, once: pressed twice at
+    the same moment, the second finds them gone ("already"). Not sent: that box or its ports are gone, the job had
+    several pieces on one port, or the job is not found ("stayed", with why)."""
+    ids = _picked(ids)
+    f = q.on_version(db, version_id)
+    v = q._version(f, version_id)
+    compiled = v["compiled"]
+    if ((compiled.get("gates") or {}).get(gate) or {}).get("type") != "store":
+        raise q.QueueError(422, "NOT_A_STORE", "ส่งกลับไปทำใหม่ได้เฉพาะงานพังที่อยู่ในกล่องเก็บของ")
+    find: dict[str, Any] = {**PARKED, "sink": True, "sink_port": f"{gate}:out"}
+    if ids is not None:
+        find["_id"] = {"$in": ids}
+    by_job: dict[str, list[dict[str, Any]]] = {}
+    for p in f.packets.find(find).sort("created_at", 1):
+        fl = _failed(p)
+        if fl:
+            by_job.setdefault(fl["job"], []).append(p)
+    jobs = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": list(by_job)}}, {"inputs": 1, "run_id": 1, "box": 1})}
+    plan: list[tuple[str, dict[str, Any], list[dict[str, Any]]]] = []
+    stayed: list[dict[str, str]] = []
+    for jid, pkts in by_job.items():
+        box, why = redo_target(compiled, jobs.get(jid), _failed(pkts[0]) or {})
+        if box is None:
+            stayed.append({"piece": pkts[0]["_id"], "why": why})
+        else:
+            plan.append((box, jobs[jid], pkts))
+    given = [i for _, j, _ in plan for xs in j["inputs"].values() for i in xs]
+    originals = {p["_id"]: p for p in f.packets.find({"_id": {"$in": given}})}
+
+    def send_back(box: str, job: dict[str, Any], pkts: list[dict[str, Any]], s) -> bool:
+        # leave the store first: a press a moment ago that moved any of them means this job went already
+        left = f.packets.update_many({"_id": {"$in": [p["_id"] for p in pkts]}, "moved_to": {"$exists": False},
+                                      "deleted": {"$ne": True}},
+                                     {"$set": {"moved_to": box, "moved_at": q.now()}}, session=s).modified_count
+        if left != len(pkts):
+            raise _Gone
+        trace = q.new_id("tr")  # one story: a box waiting for all its ports takes them as one job
+        for port, (pid,) in job["inputs"].items():
+            o = originals.get(pid)
+            if o is None:  # the job's own packet is gone: the copy the store kept, without the failure mark
+                o = {**pkts[0], "data": {k: x for k, x in (pkts[0].get("data") or {}).items() if k not in ("status", "failed")}}
+            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": job.get("run_id"),
+                                  "trace": trace, "copied_trace": o.get("copied_trace") or o.get("trace"),
+                                  "origin": o.get("origin"), "items": o.get("items") or [], "data": o.get("data"),
+                                  "hops": o.get("hops") or {}, "route": f"{gate}:out>{box}:{port}",
+                                  "drop_reason": SENT, "sent_in": box, "redo_of": job["_id"],
+                                  "created_at": q.now()}, session=s)
+        return True
+
+    labels = {b: s["label"] for b, s in compiled["boxes"].items()}
+    to: dict[str, int] = {}
+    already = 0
+    for box, job, pkts in plan:  # a transaction per job: one sent a moment ago does not stop the others
+        try:
+            q.in_txn(f, lambda s, box=box, job=job, pkts=pkts: send_back(box, job, pkts, s))
+        except _Gone:
+            already += 1
+            continue
+        to[labels.get(box, box)] = to.get(labels.get(box, box), 0) + 1
+    return {"jobs": sum(to.values()), "to": to, "already": already, "stayed": stayed}
+
+
+class _Gone(Exception):
+    """↻ ทำใหม่: the pieces of that job left the store a moment ago (another press): nothing of this job is sent."""

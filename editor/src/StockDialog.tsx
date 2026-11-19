@@ -27,6 +27,8 @@ type Props = {
   /** "↩ คืนที่เดิม" (a backup box only): each copy back to where it was copied from · move: the copy is gone from
    *  here once it went back (item 167, the box "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง"), else it stays here too */
   onRestore?: (pick: Pick, move: boolean) => Promise<boolean>;
+  /** "↻ ทำใหม่ที่ …" (a 📥 กล่องเก็บของ, phase 7 item 173): failed pieces back to the way in of the box that failed */
+  onRedo?: (pick: Pick) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
   /** "ดูแฟ้มใน 6.4" from the run window (phase 7 item 116): the piece to show first, marked */
   focus?: string;
@@ -47,7 +49,7 @@ const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
-export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, backup = false, backups = [], onBackup, onRestore, onChanged, onClose, say, focus }: Props) {
+export default function StockDialog({ flow, box, label, stock, waiting = false, canDelete, onRun, onRelease, store = false, stores = [], onToStore, backup = false, backups = [], onBackup, onRestore, onRedo, onChanged, onClose, say, focus }: Props) {
   const [pieces, setPieces] = useState<StockPiece[] | null>(null);
   const [more, setMore] = useState(0);
   const [err, setErr] = useState("");
@@ -165,6 +167,22 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
     } finally { setBusy(false); }
   };
 
+  // ↻ ทำใหม่ (item 173): a failed piece a store keeps goes back to the way in of the box that failed, as its job got it
+  const again = (p: StockPiece) => (p.redo && "box" in p.redo ? p.redo : null);
+  const nAgain = pieces?.filter(again).length ?? 0;
+  const againTo = [...new Set((pieces ?? []).map(again).filter(Boolean).map((r) => r!.label))];
+  const canAgain = store && !!onRedo && !busy;
+  const againTitle = (to: string) => `ไปรอที่ขาเข้าของ ${to} เหมือนตอนที่งานนั้นรับมา หายจากกล่องนี้ · แก้สาเหตุที่กล่องนั้นก่อน แล้วกด ▶ ที่ ${to} · ไม่ต้องต่อท่อ ยังไม่รัน`;
+  const redo = async (pick: Pick, n: number) => {
+    if (!onRedo) return;
+    if ("all" in pick && !window.confirm(`ส่งงานพัง ${n.toLocaleString()} ชิ้นกลับไปรอทำใหม่ที่กล่องที่พัง (${againTo.join(", ")})?
+แต่ละงานกลับไปรอที่ขาเข้าของกล่องนั้นเหมือนตอนที่รับมา และหายจากกล่องนี้ · ยังไม่รัน กด ▶ ที่กล่องนั้นเอง`)) return;
+    setBusy(true);
+    try {
+      if (await onRedo(pick)) await load();
+    } finally { setBusy(false); }
+  };
+
   const total = (stock?.here ?? 0) + (stock?.held ?? 0);
   // a gate that chooses the way (phase 7 item 114): what waits for it to look · at a box: what may come through one
   const checking = waiting && (stock?.check ?? 0) > 0 && (stock?.ready ?? 0) === 0;
@@ -247,6 +265,16 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
               {dropCopy ? " สำเนาที่คืนแล้วหายจากกล่องนี้ (ชิ้นที่ไม่ได้คืนยังอยู่)" : " สำเนายังเก็บไว้ที่นี่"} · ชิ้นที่ยังอยู่ที่เดิมไม่คืนซ้ำ · ไม่ต้องต่อท่อ ไม่รัน ไม่ใช้ AI</div>
           </div>
         )}
+        {!waiting && store && onRedo && nAgain > 0 && (
+          <div className="stock-put">
+            <span>↻ งานพังกลับไปทำใหม่ ไม่ต้องรัน:</span>
+            <b>{againTo.join(", ")}</b>
+            <span className="grow" />
+            <button disabled={!canAgain} title={againTitle(againTo.join(", "))} onClick={() => redo(ALL, nAgain)}>↻ ส่งงานพังทั้งหมดกลับไปทำใหม่</button>
+            <div className="small muted stock-put-note"><b>ทำใหม่</b> = งานที่พังกลับไปรอที่ขาเข้าของกล่องที่พัง พร้อมไฟล์และข้อมูลเดิม หายจากกล่องนี้ ·
+              แก้สาเหตุที่กล่องนั้นก่อน แล้วกด ▶ ที่กล่องนั้น · ไม่ต้องต่อท่อ ไม่ใช้ AI จนกว่าจะกด ▶</div>
+          </div>
+        )}
         {!waiting && !store && onToStore && !dest && finished > 0 && (
           <div className="small muted">💡 อยากเก็บงานพวกนี้ไว้ก่อน: ต่อท่อจากขาออกของกล่องนี้ไป 📥 กล่องเก็บของ (ผ่านวาล์วได้) แล้วกด <b>ดูด</b> หรือ <b>ก๊อปปี้</b> ที่หน้าต่างนี้ ไม่ต้องรัน</div>
         )}
@@ -298,6 +326,8 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                   onClick={() => doBackup({ ids: [p.id] })}>🗄 แบ็กอัป</button>}
                 {p.kind === "backup" && p.home && onRestore && <button className="link small" disabled={!canBack} title={backTitle(p.home.label)}
                   onClick={() => restore({ ids: [p.id] }, 1)}>↩ คืน {p.home.label}</button>}
+                {again(p) && onRedo && <button className="link small" disabled={!canAgain} title={againTitle(again(p)!.label)}
+                  onClick={() => redo({ ids: [p.id] }, 1)}>↻ ทำใหม่ที่ {again(p)!.label}</button>}
                 {canDelete && <button className="link small danger-link" disabled={busy}
                   onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้${story(p) ? ` (${story(p)})` : ""} ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
               </div>
@@ -305,7 +335,8 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 const f = failedOf(p.data);
                 return f ? <div className="small lv-error" title={f.error}>
                   ⛔ งานพังที่ {p.home?.label ?? f.box}{f.tries ? ` หลังลอง ${f.tries} ครั้ง` : ""} · เหตุ: {(f.error ?? "").split("\n")[0].slice(0, 200)}
-                  {p.id === focus && <b> · ชิ้นของรอบที่เพิ่งดู</b>}</div> : null;
+                  {p.id === focus && <b> · ชิ้นของรอบที่เพิ่งดู</b>}
+                  {p.redo && "why" in p.redo && <span className="muted"> · ส่งกลับไปทำใหม่ไม่ได้: {p.redo.why}</span>}</div> : null;
               })()}
               {p.kind === "held" && <div className="muted small">ของที่จะเข้ากล่องนี้ (กด ▶ เพื่อทำ):</div>}
               {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)

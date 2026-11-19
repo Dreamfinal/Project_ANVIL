@@ -165,6 +165,13 @@ class StockRestore(Pick):
     move: bool
 
 
+class StockRedo(Pick):
+    """"↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in the 📥 กล่องเก็บของ store go back to the way in of the
+    box that failed, as that job got them, waiting for "▶" there. They leave the store."""
+    version_id: Text
+    store: Text
+
+
 # ---------------------------------------------------------------- 🖥 machines and members (phase 7 item 124)
 
 class MemberApprove(Strict):

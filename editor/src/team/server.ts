@@ -522,6 +522,8 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());
     if (is("POST", "flows", null, "stock", "backup")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/backup`, await body());
     if (is("POST", "flows", null, "stock", "restore")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/restore`, await body());
+    // "↻ ทำใหม่ที่ …" (phase 7 item 173): the button was on the team web, the way to the owner's Server was not
+    if (is("POST", "flows", null, "stock", "redo")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/redo`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";

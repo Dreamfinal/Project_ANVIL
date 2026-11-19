@@ -1325,6 +1325,26 @@ function Editor() {
       return false;
     }
   };
+  /** "↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box that
+   *  failed, waiting for "▶" there. Saved and made a version first, so the box's fix is what does it again. */
+  const redoFailed = async (store: string, pick: Pick): Promise<boolean> => {
+    try {
+      await persist();
+      const v = await api.publish(name, flow);
+      const r = await api.stockRedo(name, { version_id: v.version_id, store, ...pick });
+      const sent = Object.entries(r.to).map(([b, n]) => `${b} ${n.toLocaleString()} งาน`).join(", ");
+      const notes = [r.already ? `${r.already.toLocaleString()} งานถูกส่งกลับไปก่อนหน้านี้แล้ว` : "",
+        ...[...new Set(r.stayed.map((x) => x.why))].map((why) => `${r.stayed.filter((x) => x.why === why).length.toLocaleString()} งานยังอยู่ที่นี่: ${why}`)]
+        .filter(Boolean).join(" · ");
+      say(r.jobs ? `ส่งกลับไปรอทำใหม่แล้ว: ${sent} · กด ▶ ที่กล่องนั้นเมื่อจะให้ทำ${notes ? ` · ${notes}` : ""}`
+        : notes ? `ไม่ได้ส่ง: ${notes}` : "ไม่มีงานพังที่ส่งกลับได้");
+      setStockSeq((x) => x + 1);
+      return true;
+    } catch (e) {
+      say(`ส่งกลับไปทำใหม่ไม่ได้: ${(e as Error).message}`);
+      return false;
+    }
+  };
   /** a gate at the end (valve, OR) becomes a 📥 กล่องเก็บของ, same id: what sits there stays with it */
   const makeStore = (gate: string) => {
     const r = asStore(nodes, edges, gate);
@@ -1715,29 +1735,45 @@ function Editor() {
   const leaveOk = (next: string) =>
     !dirtyRef.current || next === projRef.current?.name ||
     window.confirm(`"${name}" ยังมีที่ยังไม่บันทึก เปิด "${next}" เลยไหม? ที่ยังไม่บันทึกจะหายไป`);
+  // a project is being opened: the folder check every 3 s waits (19 Nov 2026, 22:07: while the library loaded in
+  // openProject it saw "opened to the team" and switched editing together on itself, with the canvas still showing
+  // the flow this browser kept from before; 584 changes put โรงงานนักหาข่าวมือโปร back to 111 pieces 516 pipes)
+  const opening = useRef(false);
   /** open a project from its folder; reload = the folder changed (keep the view, no questions) */
   const openProject = async (n: string, opts: { note?: string; reload?: boolean; restore?: boolean } = {}) => {
     if (!opts.reload && !opts.restore && !leaveOk(n)) return;
+    opening.current = true;
     try {
       const r = await projectsApi.load(n);
       const folderFlow = toFlow(n, fromFlow(r.flow).nodes, fromFlow(r.flow).edges);
-      const useDraft = !opts.reload && draftDiffers(n, folderFlow, true) &&
+      // a flow edited together: the room already holds every change anyone made, so what this browser kept is never
+      // offered (19 Nov 2026: a browser pane answered "ใช้ต่อไหม?" with OK by itself, and the canvas then showed a
+      // flow kept hours before; every difference went up as edits, 518 of them put โรงงานนักหาข่าวมือโปร back)
+      const shared = !!(TEAM ? r.live : r.team);
+      const keptHere = !opts.reload && draftDiffers(n, folderFlow, true);
+      const useDraft = keptHere && !shared &&
         window.confirm(`มีงานที่ยังไม่บันทึกของ "${n}" ค้างอยู่จากครั้งก่อน ใช้ต่อไหม?\n\nตกลง = ใช้งานที่ค้างไว้ (ยังไม่บันทึก)\nยกเลิก = เปิดตามที่อยู่ในโฟลเดอร์`);
       const draft = useDraft ? readDraft() : null;
       setProj({ name: n, path: r.path, stamp: r.stamp, files: r.files }); projRef.current = { name: n, path: r.path, stamp: r.stamp, files: r.files };
       setLegacy(false); setOutside(null); setRenaming(null); setSavedAt(null);
       setSnap(folderFlow);
-      setSharedFlow(!!(TEAM ? r.live : r.team));
+      // editing together starts only once the canvas shows this project's flow (19 Nov 2026: a page opened with
+      // the flow its browser kept from an earlier visit joined the room while the library loaded below, and sent
+      // that old flow as its changes: 596 of them put โรงงานนักหาข่าวมือโปร back as it was an hour before)
+      setSharedFlow(opts.reload ? shared : false);
       liveBase.current = TEAM ? r.live_base ?? null : folderFlow;
       // the boxes take their Agents from the library when shown: it must already have what the folder
       // just gave it (an AGENTS.md edited with another program)
       await library.refresh();
       showFlow(useDraft ? draft!.flow : r.flow, n, !opts.reload);
+      if (!opts.reload) setSharedFlow(shared);
       setDirty(useDraft);
-      const notes = [opts.note, r.synced ? `ใช้ Agent ที่แก้ในโฟลเดอร์ ${r.synced} กล่อง (ใหม่กว่าในคลัง)` : "",
+      const notes = [opts.note, keptHere && shared ? "ผังนี้แก้ร่วมกัน: เปิดตามห้องแก้ผัง ไม่ใช้ผังที่เบราว์เซอร์นี้จำไว้จากครั้งก่อน" : "",
+        r.synced ? `ใช้ Agent ที่แก้ในโฟลเดอร์ ${r.synced} กล่อง (ใหม่กว่าในคลัง)` : "",
         r.warnings.length ? `⚠ ${r.warnings[0]}${r.warnings.length > 1 ? ` และอีก ${r.warnings.length - 1} เรื่อง` : ""}` : ""].filter(Boolean);
       if (notes.length) say(notes.join(" · "));
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
+    finally { opening.current = false; }
   };
   /** 🗑 the factory open on the canvas was deleted: the canvas lets go of it (an empty, unnamed board; the
    *  projects page stays up) */
@@ -1790,9 +1826,10 @@ function Editor() {
     if (!proj?.name) return;
     const pname = proj.name;
     const t = window.setInterval(async () => {
-      if (document.hidden || saving.current) return;
+      if (document.hidden || saving.current || opening.current) return;
       try {
         const now = await projectsApi.stamp(pname);
+        if (opening.current) return; // opening began while this asked: what it says is for the board before
         const p = projRef.current;
         if (!TEAM && p?.name === pname) setSharedFlow((was) => { if (!was && now.team) liveBase.current = snapFlow.current; return !!now.team; });
         if (liveRunRef.current) return; // edited together: the Server watches the folder
@@ -2271,6 +2308,7 @@ function Editor() {
             .map((n) => ({ id: n.id, label: n.data.label }))}
           onBackup={!stockWaiting && (TEAM ? teamCanRun : true) ? (backup, pick) => backupTo(stockOpen, backup, pick) : undefined}
           onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick, move) => restoreBackup(stockOpen, pick, move) : undefined}
+          onRedo={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick) => redoFailed(stockOpen, pick) : undefined}
           onChanged={() => { setStockSeq((x) => x + 1); setStatsSeq((x) => x + 1); /* deleting pieces takes their numbers away (10E) */ }} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}

@@ -261,7 +261,9 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   copy_of?: string;
   /** a copy in a 🗄 กล่อง Backup (phase 7 item 163): where it was copied from, where "↩ คืนที่เดิม" puts it back
    *  (none: that box or its way out is no longer in the flow) */
-  home?: { node: string; label: string; port: string } };
+  home?: { node: string; label: string; port: string };
+  /** a failed piece kept in a 📥 กล่องเก็บของ (phase 7 item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot */
+  redo?: { box: string; label: string } | { why: string } };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
@@ -489,6 +491,12 @@ export const api = {
    *  sitting there · stayed = that place is no longer in the flow */
   stockRestore: (flow: string, body: { version_id: string; backup: string; move: boolean } & Pick) =>
     call<{ restored: number; already: number; stayed: number; removed: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
+  /** "↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box that
+   *  failed, as the job got them, waiting for "▶" there · to = jobs sent per box · already = sent a moment ago ·
+   *  stayed = left in the store, with why */
+  stockRedo: (flow: string, body: { version_id: string; store: string } & Pick) =>
+    call<{ jobs: number; to: Record<string, number>; already: number; stayed: { piece: string; why: string }[] }>(
+      "POST", `/api/flows/${encodeURIComponent(flow)}/stock/redo`, body),
   /** these pieces, or everything sitting at one box */
   stockDelete: (flow: string, what: { ids: string[] } | { node: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),

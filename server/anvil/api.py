@@ -37,7 +37,7 @@ from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissi
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
-                     StockBackup, StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
+                     StockBackup, StockDelete, StockOrder, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, UnusedFilesDelete,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
@@ -1710,6 +1710,14 @@ def team_stock_restore(name: str, body: StockRestore, member: dict[str, Any] = D
     return _stock_restore(name, body)
 
 
+@app.post("/api/team/flows/{name}/stock/redo")
+def team_stock_redo(name: str, body: StockRedo, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """"↻ ทำใหม่ที่ …" (phase 7 item 173), from the team web: a member who may edit and run."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _stock_redo(name, body)
+
+
 def _stock_order(name: str, body: StockOrder) -> dict[str, Any]:
     from .stock import reorder
     return reorder(get_db(), name, list(body.ids))
@@ -1744,6 +1752,11 @@ def _stock_backup(name: str, body: StockBackup) -> dict[str, Any]:
 def _stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
     from .stock import restore
     return restore(get_db(), _version_of(name, body.version_id), body.backup, body.chosen(), move=body.move)
+
+
+def _stock_redo(name: str, body: StockRedo) -> dict[str, Any]:
+    from .stock import redo
+    return redo(get_db(), _version_of(name, body.version_id), body.store, body.chosen())
 
 
 @app.get("/api/team/factories")
@@ -2790,6 +2803,13 @@ def stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
     """"↩ คืนที่เดิม" (phase 7 item 163): copies in a 🗄 กล่อง Backup go back to the place each was copied from,
     waiting for the boxes it waited for then: {version_id, backup, ids: [...] or all: true}. The copies stay."""
     return _stock_restore(name, body)
+
+
+@app.post("/api/flows/{name}/stock/redo", dependencies=[Depends(require_admin)])
+def stock_redo(name: str, body: StockRedo) -> dict[str, Any]:
+    """"↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box
+    that failed, as the job got them, no pipe, no run: {version_id, store, ids: [...] or all: true}."""
+    return _stock_redo(name, body)
 
 
 # ---------------------------------------------------------------- 📝 Note (phase 7 item 17)
