@@ -41,6 +41,11 @@ async function call<T>(method: string, url: string, body?: unknown, raw?: Blob):
   return res.json() as Promise<T>;
 }
 
+/** เส้นท่อ.json (phase 7 item 165): every pipe as the screen last laid it, and the boxes it was laid around.
+ *  s = what else it was laid from (a box's ports, a pipe's ends …), n = a box's place, size and port positions. */
+export type Laid = { laying: number; nodes: { id: string; s: string; n: number[] }[];
+  pipes: { id: string; s: string; pts: number[] | null; hops: number[] }[] };
+
 /** 📄 a document a 📄 box could not fetch (a bot-check page, 403, an error) */
 export type DocWanted = { url: string; status: string; note: string; reason?: string; box?: string; flow?: string;
   last_at: string | null; asks: number; filled?: string };
@@ -476,6 +481,9 @@ export const api = {
   updateRunPreset: (flow: string, id: string, name: string, settings: SavedRun) =>
     call<RunPreset>("PUT", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`, { name, settings }),
   deleteRunPreset: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/run-presets/${id}`),
+  /** 〰 the pipes as last laid, kept in the project folder (phase 7 item 165; route.ts uses them) */
+  routes: (flow: string) => call<{ laid: Laid | null }>("GET", `/api/flows/${encodeURIComponent(flow)}/routes`),
+  saveRoutes: (flow: string, laid: Laid) => call<{ saved: number }>("PUT", `/api/flows/${encodeURIComponent(flow)}/routes`, laid),
   manageWorker: (id: string, action: "approve" | "reject" | "revoke") =>
     call<Record<string, unknown>>("POST", `/api/workers/${id}/${action}`),
   /** ⏸ / ▶ a machine: paused is said every time (true = takes no new work) */

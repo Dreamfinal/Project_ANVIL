@@ -24,6 +24,7 @@ import IssueList from "./IssueList";
 import FlowEdge from "./FlowEdge";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
+import { openRoutes, routesSaved, routesWritable } from "./route";
 import { api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import GroupsDialog from "./projects/GroupsDialog";
@@ -89,7 +90,7 @@ function readDraft(): Draft | null {
   } catch { /* storage may be unavailable */ }
   return null;
 }
-function loadInitial(): { name: string; flow: Flow } {
+function loadInitial(): { name: string; flow: Flow; project?: string | null } {
   return readDraft() ?? { name: "ตัวอย่าง", flow: demoFlow() };
 }
 /** the flow as text with keys in order (and without its name), to tell "changed since saved" */
@@ -273,6 +274,12 @@ function Editor() {
   useEffect(() => { liveRef.current.clearBox(); }, [selectedId]); // a box's lock ends when something else is selected
   useEffect(() => { liveRef.current.holdAgent(editAgent); }, [editAgent, liveRun]);
   const history = useUndo({ nodes, edges, setNodes, setEdges, resetKey: loadSeq, say, shared: sharedUndo });
+  // 〰 the pipes as last laid, kept in the project folder (phase 7 item 165): drawn at once when a flow opens
+  const keepsRoutes = !viewOnly && (TEAM ? !!teamCanRun : true);
+  // before the project is found, the draft kept in this browser already says which one it is (its pipes are asked
+  // for at once, not laid on the page first)
+  useEffect(() => { openRoutes(proj?.name ?? (loadSeq === 0 ? initial.project ?? null : null), keepsRoutes); }, [loadSeq, proj?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { routesWritable(keepsRoutes); }, [keepsRoutes]);
   // Ctrl+A on the board selects every box and pipe on it, not the text of the page (owner's wet test, 9 Nov 2026).
   // In a field it still selects the letters; over the panel screen or a dialog the board is left alone.
   useEffect(() => {
@@ -1581,7 +1588,7 @@ function Editor() {
         await live.flushNow();
         const r = await api.liveFlush(name);
         if (r.error) throw new Error(r.error);
-        setSnap(flow); setDirty(false); setSavedAt(new Date());
+        setSnap(flow); setDirty(false); setSavedAt(new Date()); routesSaved();
         return result?.ok ?? true;
       }
       if (p) {
@@ -1589,7 +1596,7 @@ function Editor() {
           const r = await projectsApi.save(name, flow, p.stamp, force);
           setProj((x) => (x ? { ...x, stamp: r.stamp ?? x.stamp, files: r.files ?? x.files } : x));
           setOutside(null);
-          setSnap(flow); setDirty(false); setSavedAt(new Date());
+          setSnap(flow); setDirty(false); setSavedAt(new Date()); routesSaved();
           return r.ok;
         } catch (e) {
           if (e instanceof ChangedOutside) setOutside({ files: changedFiles(p.files, e.now.files), now: e.now });

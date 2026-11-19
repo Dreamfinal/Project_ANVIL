@@ -36,7 +36,7 @@ from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStat
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet,
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
-                     RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
+                     RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
@@ -1782,6 +1782,22 @@ def team_delete_run_preset(name: str, pid: str, member: dict[str, Any] = Depends
     return delete_run_preset(name, pid)
 
 
+@app.get("/api/team/flows/{name}/routes")
+def team_get_routes(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """〰 the pipes as last laid (phase 7 item 165): anyone the flow is open to draws them at once."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _routes_get(name)
+
+
+@app.put("/api/team/flows/{name}/routes")
+def team_save_routes(name: str, body: RoutesSave, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """Keeping them writes into the owner's folder: only a member who may edit."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _routes_put(name, body)
+
+
 @app.get("/api/team/flows/{name}/stats")
 def team_flow_stats(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """"สะสมทุกรอบ" in the team web: every run of a flow opened to the team (everyone sees those runs)."""
@@ -2622,6 +2638,39 @@ def delete_run_preset(name: str, pid: str) -> dict[str, Any]:
         return {"deleted": pid}
     get_db().run_presets.delete_one({"_id": pid, "flow": name})
     return {"deleted": pid}
+
+
+# 〰 the pipes as the screen last laid them (phase 7 item 165, owner 19 Nov 2026: "เวลาโหลดผังขึ้นมา ... เส้นโยงท่อ
+# จะยังไม่ถูกจัด มันจะโยงแบบโค้งๆ มั่วซั่วไปหมด"): kept in the project folder (เส้นท่อ.json) so a flow opened again, in
+# any browser or on the team web, draws its pipes at once. Only for drawing: never part of the flow or a run.
+@app.get("/api/flows/{name}/routes", dependencies=[Depends(require_admin)])
+def get_routes(name: str) -> dict[str, Any]:
+    return _routes_get(name)
+
+
+@app.put("/api/flows/{name}/routes", dependencies=[Depends(require_admin)])
+def save_routes(name: str, body: RoutesSave) -> dict[str, Any]:
+    return _routes_put(name, body)
+
+
+def _routes_get(name: str) -> dict[str, Any]:
+    """{laid: เส้นท่อ.json | null}: null = none kept (an old-style flow keeps none): the screen lays them."""
+    _path(name)
+    folder = _project_folder(name)
+    if folder is None:
+        return {"laid": None}
+    from .projects import read_routes
+    return {"laid": read_routes(folder)}
+
+
+def _routes_put(name: str, body: RoutesSave) -> dict[str, Any]:
+    _path(name)
+    with _project_lock:
+        folder = _project_folder(name)
+        if folder is None:
+            raise ProjectError(409, "ผังนี้ยังไม่อยู่ในโฟลเดอร์โปรเจกต์ จึงเก็บเส้นท่อไว้ไม่ได้", "NOT_PROJECT")
+        from .projects import write_routes
+        return {"saved": write_routes(folder, body.model_dump())}
 
 
 @app.get("/api/runs", dependencies=[Depends(require_admin)])

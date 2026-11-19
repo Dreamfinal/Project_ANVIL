@@ -1,5 +1,6 @@
 import { ConnectionMode, Position, type InternalNode, type ReactFlowState } from "@xyflow/react";
 import { getEdgePosition } from "@xyflow/system";
+import { api, type Laid } from "./api";
 import { ancestors, lanePoints, layRoutes, type Layout, type LayoutNode, type Route } from "./routeCore";
 
 /** How the canvas gets its pipes; laying them is routeCore.ts. */
@@ -62,53 +63,127 @@ export function snapshot(s: ReactFlowState): Layout {
 /** every pipe laid at once, here (tests, and when this browser cannot start a Worker) */
 export const computeRoutes = (s: ReactFlowState) => layRoutes(snapshot(s));
 
-// ---------------------------------------------------------------- laid beside the page, kept in this browser
+// ---------------------------------------------------------------- laid beside the page, kept with the flow
 
 // Phase 7 item 88 (owner 16 Nov 2026: "เขียนข่าว PART 1 ตอนเปิดขึ้นมาทีแรก มันจะนานมาก"): laying the 359 pipes of a
 // big factory held the page for 9 seconds, on opening and after every move. Now they are laid in a Worker: the
-// canvas shows at once (pipes not laid yet are curves, as while dragging) and they turn right-angled when ready.
-// What was laid is kept in this browser, by where everything is: opened again as it was, no laying at all.
+// canvas shows at once (pipes not laid yet are faint curves) and they turn right-angled when ready.
+// Phase 7 item 165 (owner 19 Nov 2026: "เวลาโหลดผังขึ้นมา ... เส้นโยงท่อ จะยังไม่ถูกจัด มันจะโยงแบบโค้งๆ มั่วซั่วไปหมด"):
+// what was laid is kept with the flow, in its project folder (เส้นท่อ.json, so every browser and the team web
+// have it) and in this browser (one slot per flow). A flow opened again draws its pipes at once, without laying.
+// Kept pipes are matched by where everything is give or take a pixel, not exactly: the ports are measured on the
+// page at its zoom, so the same flow measured again is off by a fraction of a pixel (an exact match missed every time).
 
-/** bump when the way pipes are laid changes: routes kept in this browser from before are then not used */
+/** bump when the way pipes are laid changes: pipes kept from before are then not used */
 const LAYING = 2; // 2: the upper outputs go up, the lower ones down (phase 7 item 92)
-const KEPT = "anvil.routes.v1";
-const KEEP = 6;                // the last 6 layouts
-const KEEP_CHARS = 1_500_000;  // and no more than this much of the browser's storage
-type Kept = { k: string; n: number; r: [string, Route | null][] };
+const SLOTS = "anvil.routes.v2";
+const SLOT_FLOWS = 20;          // the last 20 flows opened in this browser
+const SLOT_CHARS = 1_500_000;   // and no more than this much of the browser's storage
+const NEAR = 1;                 // a box or port this close to where it was is where it was
+try { localStorage.removeItem("anvil.routes.v1"); } catch { /* the old kind (by exact layout): only took room */ }
 
-/** a short fingerprint of a (long) layout key */
-function hash(str: string): string {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
+/** what a layout is compared by: each box's place, size and ports, each pipe's ends and looks */
+type Shape = { nodes: Laid["nodes"]; pipes: { id: string; s: string }[] };
+const r1 = (v: number) => Math.round(v * 10) / 10;
+function shapeOf(s: ReactFlowState): Shape {
+  const nodes: Laid["nodes"] = [];
+  for (const n of s.nodeLookup.values()) {
+    const at = n.internals.positionAbsolute, hb = n.internals.handleBounds;
+    const hs = [...(hb?.source ?? []), ...(hb?.target ?? [])];
+    // a hidden box (in a closed group) is not laid around: where it is does not count
+    nodes.push({ id: n.id, s: `${n.hidden ? 1 : 0}|${n.parentId ?? ""}|${(hb?.source ?? []).map((h) => h.id).join(",")}|${(hb?.target ?? []).map((h) => h.id).join(",")}`,
+      n: n.hidden ? [] : [at.x, at.y, n.measured.width ?? 0, n.measured.height ?? 0, ...hs.flatMap((h) => [h.x, h.y])].map(r1) });
   }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return `${LAYING}:${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
+  return { nodes, pipes: s.edges.map((e) => ({ id: e.id, s: edgeSig(e) })) };
 }
-let kept: Kept[] | null = null;
-function keptList(): Kept[] {
-  if (!kept) {
-    try { const v = JSON.parse(localStorage.getItem(KEPT) || "[]"); kept = Array.isArray(v) ? v : []; } catch { kept = []; }
+/** the same layout as the one kept, give or take a pixel */
+function sameShape(kept: Laid, now: Shape): boolean {
+  if (kept.laying !== LAYING || kept.nodes.length !== now.nodes.length || kept.pipes.length !== now.pipes.length) return false;
+  const nodes = new Map(kept.nodes.map((n) => [n.id, n]));
+  for (const n of now.nodes) {
+    const k = nodes.get(n.id);
+    if (!k || k.s !== n.s || k.n.length !== n.n.length || k.n.some((v, i) => Math.abs(v - n.n[i]) > NEAR)) return false;
   }
-  return kept!;
+  const pipes = new Map(kept.pipes.map((p) => [p.id, p.s]));
+  return now.pipes.every((p) => pipes.get(p.id) === p.s);
 }
-function keptRoutes(key: string): Map<string, Route | null> | null {
-  const h = hash(key);
-  const k = keptList().find((x) => x.k === h && x.n === key.length);
-  return k ? new Map(k.r) : null;
+const routesOfLaid = (l: Laid) => new Map<string, Route | null>(l.pipes.map((p) => [p.id, p.pts ? { pts: p.pts, hops: p.hops } : null]));
+function laidOf(shape: Shape, routes: Map<string, Route | null>): Laid {
+  return { laying: LAYING, nodes: shape.nodes, pipes: shape.pipes.map((p) => {
+    const r = routes.get(p.id);
+    return { id: p.id, s: p.s, pts: r ? r.pts.map(r1) : null, hops: r ? r.hops.map(r1) : [] };
+  }) };
 }
-function keepRoutes(key: string, routes: Map<string, Route | null>) {
-  const h = hash(key);
-  let all = [{ k: h, n: key.length, r: [...routes] }, ...keptList().filter((x) => x.k !== h)].slice(0, KEEP);
+
+// ---- this browser's slots, one per flow
+type Slot = { f: string; laid: Laid };
+let slots: Slot[] | null = null;
+function slotList(): Slot[] {
+  if (!slots) {
+    try { const v = JSON.parse(localStorage.getItem(SLOTS) || "[]"); slots = Array.isArray(v) ? v : []; } catch { slots = []; }
+  }
+  return slots!;
+}
+const slotOf = (name: string) => slotList().find((x) => x.f === name)?.laid ?? null;
+function keepInBrowser(name: string, laid: Laid) {
+  let all = [{ f: name, laid }, ...slotList().filter((x) => x.f !== name)].slice(0, SLOT_FLOWS);
   try {
     let text = JSON.stringify(all);
-    while (text.length > KEEP_CHARS && all.length > 1) { all = all.slice(0, -1); text = JSON.stringify(all); }
-    localStorage.setItem(KEPT, text);
-  } catch { /* full or private: laid again next time */ }
-  kept = all;
+    while (text.length > SLOT_CHARS && all.length > 1) { all = all.slice(0, -1); text = JSON.stringify(all); }
+    if (text.length <= SLOT_CHARS) localStorage.setItem(SLOTS, text);
+  } catch { /* full or private: the folder still has them */ }
+  slots = all;
+}
+
+// ---- the flow on the canvas (App.tsx says which), and what was kept for it
+let flow: string | null = null;     // the project's name; null: not a project (kept in memory only)
+let writable = false;               // may keep them in the folder (a view-only member may not)
+let kept: Laid | null = null;       // what was laid for this flow before (the folder's, else this browser's)
+let fromFolder: Laid | null = null; // the folder's, as it came: what it has already is not sent again
+let folderAnswered = false;         // nothing is sent before the folder says what it has
+let folderWait = false;             // opened with nothing kept in this browser: waiting for the folder's pipes
+const FOLDER_WAIT = 1500;           // ms; a slow Server (the team web, far away) does not hold the laying up longer
+let lastLaid: { key: string; laid: Laid } | null = null;
+let sendWhenLaid = false;           // opened (or saved) while the pipes were still being laid
+function redraw() { memo = null; ver++; for (const f of listeners) f(); }
+/** A flow was opened (App.tsx, on every load): what was kept for it is drawn at once when its boxes are measured.
+ *  Laid on the page instead, the pipes go to the folder once laid. */
+export function openRoutes(name: string | null, mayKeep: boolean) {
+  writable = mayKeep;
+  if (name === flow && name) return; // the same flow again (its project found, a sync): what is known stays
+  flow = name;
+  kept = name ? slotOf(name) : null;
+  fromFolder = null; folderAnswered = false; lastLaid = null; sendWhenLaid = !!name;
+  // a short wait for the folder's pipes before laying them here: none is laid only to be thrown away
+  folderWait = !!name && !kept;
+  redraw();
+  if (!name) return;
+  const answered = (laid: Laid | null) => {
+    if (flow !== name || folderAnswered) return;
+    folderAnswered = true;
+    fromFolder = laid && Array.isArray(laid.nodes) && Array.isArray(laid.pipes) ? laid : null;
+    const waited = folderWait;
+    folderWait = false;
+    if (lastLaid) { if (sendWhenLaid) send(lastLaid.laid); return; } // drawn already: the folder gets them if it lacks them
+    if (fromFolder) kept = fromFolder;
+    if (fromFolder || waited) redraw();
+  };
+  api.routes(name).then(({ laid }) => answered(laid), () => answered(null)); // no Server / not a project: laid on the page
+  window.setTimeout(() => { if (flow === name && folderWait) { folderWait = false; redraw(); } }, FOLDER_WAIT);
+}
+/** may keep them in the folder (changes with a team member's rights) */
+export function routesWritable(mayKeep: boolean) { writable = mayKeep; }
+/** The flow was saved: the pipes as laid now go to the folder too (once laid, if they are still being laid). */
+export function routesSaved() {
+  if (lastLaid && memo?.key === lastLaid.key) send(lastLaid.laid);
+  else sendWhenLaid = true;
+}
+function send(laid: Laid) {
+  if (!folderAnswered) { sendWhenLaid = true; return; }
+  sendWhenLaid = false;
+  if (!flow || !writable || (fromFolder && sameShape(fromFolder, laid))) return; // the same layout lays the same pipes
+  const name = flow;
+  api.saveRoutes(name, laid).then(() => { if (flow === name) fromFolder = laid; }, () => { /* kept in this browser still */ });
 }
 
 /** the newest pipes laid, and which layout they are for */
@@ -121,40 +196,57 @@ export const routesReady = {
   subscribe: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
   version: () => ver,
 };
-function done(key: string, routes: Map<string, Route | null>) {
+/** layouts laid this session, by key: going back (↶) to one draws it at once */
+const recent = new Map<string, Map<string, Route | null>>();
+function remember(key: string, routes: Map<string, Route | null>) {
+  recent.delete(key); recent.set(key, routes);
+  while (recent.size > 6) recent.delete(recent.keys().next().value!);
+}
+function use(key: string, routes: Map<string, Route | null>, laid: Laid) {
   ready = { key, routes };
-  keepRoutes(key, routes);
+  remember(key, routes);
+  lastLaid = { key, laid };
+  if (flow && slotOf(flow) !== laid) keepInBrowser(flow, laid);
+  if (sendWhenLaid) send(laid);
+}
+function done(key: string, shape: Shape, routes: Map<string, Route | null>) {
+  use(key, routes, laidOf(shape, routes));
   ver++;
   for (const f of listeners) f();
 }
-function lay(key: string, input: Layout) {
+function lay(key: string, input: Layout, shape: Shape) {
   if (job?.key === key) return;
-  job?.w?.terminate(); // an older layout still being laid: not wanted any more
+  stopLaying(); // an older layout still being laid: not wanted any more
   let w: Worker | null = null;
   try { w = new Worker(new URL("./route.worker.ts", import.meta.url), { type: "module" }); } catch { w = null; }
   const mine = { key, w };
   job = mine;
-  const here = () => { if (job !== mine) return; job = null; done(key, layRoutes(input)); }; // no Worker: on the page, as before
+  const here = () => { if (job !== mine) return; job = null; done(key, shape, layRoutes(input)); }; // no Worker: on the page, as before
   if (!w) { window.setTimeout(here, 0); return; }
   w.onmessage = (e: MessageEvent<[string, Route | null][]>) => {
     w!.terminate();
     if (job !== mine) return;
     job = null;
-    done(key, new Map(e.data));
+    done(key, shape, new Map(e.data));
   };
   w.onerror = (e) => { e.preventDefault(); w!.terminate(); here(); };
   w.postMessage(input);
 }
+function stopLaying() { job?.w?.terminate(); job = null; }
 const near = (a: number, b: number) => Math.abs(a - b) < 0.5;
-/** while a layout is being laid: the pipes laid before whose ends did not move; the others are curves */
-function meanwhile(prev: Map<string, Route | null> | undefined, L: Layout) {
+/** while a layout is being laid: the pipes laid before whose ends did not move (from the first that has one);
+ *  the others are faint curves */
+function meanwhile(L: Layout, ...from: (Map<string, Route | null> | null | undefined)[]) {
   const out = new Map<string, Route | null>();
-  if (!prev) return out;
   for (const e of L.edges) {
-    const r = prev.get(e.id), p = e.pos;
-    if (!r || !p) continue;
-    const n = r.pts.length;
-    if (near(r.pts[0], p.sx) && near(r.pts[1], p.sy) && near(r.pts[n - 2], p.tx) && near(r.pts[n - 1], p.ty)) out.set(e.id, r);
+    const p = e.pos;
+    if (!p) continue;
+    for (const prev of from) {
+      const r = prev?.get(e.id);
+      if (!r) continue;
+      const n = r.pts.length;
+      if (near(r.pts[0], p.sx) && near(r.pts[1], p.sy) && near(r.pts[n - 2], p.tx) && near(r.pts[n - 1], p.ty)) { out.set(e.id, r); break; }
+    }
   }
   return out;
 }
@@ -168,6 +260,12 @@ function meanwhile(prev: Map<string, Route | null> | undefined, L: Layout) {
 // what did not change, so after a click on one box only that box's part is written again, not every part.
 const nodePart = new WeakMap<object, string>();
 const edgePart = new WeakMap<object, string>();
+/** what a pipe is laid from besides where its boxes are: its ends, whether it shows, laid by hand, ↺ under */
+function edgeSig(e: ReactFlowState["edges"][number]) {
+  const lane = (e.data as { lane?: number[] } | undefined)?.lane;
+  const under = (e.data as { maxHops?: number | null } | undefined)?.maxHops != null;
+  return `${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""}:${under ? "u" : ""}`;
+}
 function layoutKey(s: ReactFlowState) {
   let k = "";
   for (const n of s.nodeLookup.values()) {
@@ -185,36 +283,58 @@ function layoutKey(s: ReactFlowState) {
   for (const e of s.edges) {
     let part = edgePart.get(e);
     if (part === undefined) {
-      const lane = (e.data as { lane?: number[] } | undefined)?.lane;
-      const under = (e.data as { maxHops?: number | null } | undefined)?.maxHops != null;
-      part = `${e.id}:${e.source}.${e.sourceHandle}>${e.target}.${e.targetHandle}:${e.hidden ? 1 : 0}:${lane ? lane.join(",") : ""}:${under ? "u" : ""};`;
+      part = `${e.id}:${edgeSig(e)};`;
       edgePart.set(e, part);
     }
     k += part;
   }
   return k;
 }
-let memo: { nodes: unknown; edges: unknown; lookup: unknown; ver: number; key: string; routes: Map<string, Route | null> } | null = null;
+/** every box that shows has been measured. Until then the pipes are not laid: what they go round is not known
+ *  yet (laying the half-measured flow, only to throw it away, kept the page busy while opening) */
+function measured(s: ReactFlowState) {
+  for (const n of s.nodeLookup.values()) if (!n.hidden && !n.internals.handleBounds) return false;
+  return true;
+}
+let memo: { nodes: unknown; edges: unknown; lookup: unknown; ver: number; key: string; routes: Map<string, Route | null>; waiting: boolean } | null = null;
 export function routeOf(s: ReactFlowState, id: string): Route | null {
   if (!memo || memo.nodes !== s.nodes || memo.edges !== s.edges || memo.lookup !== s.nodeLookup || memo.ver !== ver) {
     const moving = s.nodes.filter((n) => n.dragging).map((n) => n.id);
     const key = moving.length ? "" : layoutKey(s);
-    let routes: Map<string, Route | null>;
+    let routes: Map<string, Route | null>, waiting = false;
     if (moving.length) {
       const lookup = s.nodeLookup as Map<string, InternalNode>;
       const hit = (nid: string) => moving.some((m) => ancestors(lookup, nid).has(m));
       routes = new Map(memo?.routes ?? []);
       for (const e of s.edges) if (hit(e.source) || hit(e.target)) routes.set(e.id, null);
     } else if (ready?.key === key) routes = ready.routes;
-    else if (memo && memo.key === key) routes = memo.routes;
+    else if (memo && memo.key === key) { routes = memo.routes; waiting = memo.waiting; }
+    else if (recent.has(key)) { routes = recent.get(key)!; ready = { key, routes }; stopLaying(); }
+    else if (folderWait) { routes = meanwhile(snapshot(s), memo?.routes); waiting = true; }
     else {
-      const k = keptRoutes(key);
-      if (k) { ready = { key, routes: k }; routes = k; }
-      else { const input = snapshot(s); lay(key, input); routes = meanwhile(memo?.routes, input); }
+      const input = snapshot(s);
+      const shape = measured(s) ? shapeOf(s) : null;
+      if (shape && kept && sameShape(kept, shape)) {
+        // opened as it was laid before: drawn at once, nothing laid
+        stopLaying();
+        routes = routesOfLaid(kept);
+        use(key, routes, kept);
+      } else {
+        if (shape) lay(key, input, shape);
+        routes = meanwhile(input, memo?.routes, kept && routesOfLaid(kept));
+        waiting = true;
+      }
     }
-    memo = { nodes: s.nodes, edges: s.edges, lookup: s.nodeLookup, ver, key, routes };
+    // laid before the flow was known as a project (drawn from this browser's draft first): kept for it now
+    if (key && !waiting && flow && lastLaid?.key !== key && measured(s)) use(key, routes, laidOf(shapeOf(s), routes));
+    memo = { nodes: s.nodes, edges: s.edges, lookup: s.nodeLookup, ver, key, routes, waiting };
   }
   return memo.routes.get(id) ?? null;
+}
+/** the pipe has not been laid yet (drawn faint until it is): not the same as laid with no right-angled way */
+export function routePending(s: ReactFlowState, id: string): boolean {
+  routeOf(s, id);
+  return !!memo?.waiting && !memo.routes.has(id);
 }
 
 const close = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.5);

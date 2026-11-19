@@ -1,7 +1,7 @@
 import { BaseEdge, getBezierPath, useReactFlow, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEditor, usePulses } from "./context";
-import { laneOf, lanePoints, railPath, routeOf, routesReady, sameRoute } from "./route";
+import { laneOf, lanePoints, railPath, routeOf, routePending, routesReady, sameRoute } from "./route";
 
 const MAX_DOTS = 10;
 const TRAVEL = "0.9s";
@@ -51,6 +51,8 @@ function FlowEdgeView(p: EdgeProps) {
   // laid beside the page (phase 7 item 88): drawn again when they are ready
   const laid = useSyncExternalStore(routesReady.subscribe, routesReady.version);
   const route = useStore(useCallback((s: ReactFlowState) => routeOf(s, p.id), [p.id, laid]), sameRoute);
+  // not laid yet: a faint curve, so the page does not look tangled while they are laid (phase 7 item 165)
+  const pending = useStore(useCallback((s: ReactFlowState) => routePending(s, p.id), [p.id, laid]));
   const [drag, setDrag] = useState<number[] | null>(null);
   const mine = (p.data as { lane?: number[] } | undefined)?.lane;
   const { sourceX: sx, sourceY: sy, targetX: tx, targetY: ty } = p;
@@ -107,7 +109,7 @@ function FlowEdgeView(p: EdgeProps) {
   // owner sees that a run is working (owner 10 Nov 2026: "กดรันแล้ว ไม่มีอนิเมชั่นวิ่งๆอะ")
   return (
     <>
-      <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} style={p.style} label={p.label} labelX={lx} labelY={ly}
+      <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} style={pending && !lane ? { ...p.style, opacity: 0.25 } : p.style} label={p.label} labelX={lx} labelY={ly}
         labelStyle={p.labelStyle} labelShowBg={p.labelShowBg} labelBgStyle={p.labelBgStyle}
         labelBgPadding={p.labelBgPadding} labelBgBorderRadius={p.labelBgBorderRadius} interactionWidth={p.interactionWidth} />
       {/* what this pipe is, when the mouse is on it (phase 7 item 96) */}

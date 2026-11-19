@@ -517,6 +517,9 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (method === "POST" && a === "runs" && seg.length === 3) return pass("POST", `/api/team/runs/${encodeURIComponent(b)}/${c}`, (await body()) ?? {});
     // ---- "ส่งไปโรงงานอื่น": the factories opened to the team, with their inboxes
     if (is("GET", "factories")) return pass("GET", "/api/team/factories");
+    // ---- 〰 the pipes as last laid, in the owner's folder (phase 7 item 165): drawn at once when a flow opens
+    if (is("GET", "flows", null, "routes")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/routes`);
+    if (is("PUT", "flows", null, "routes")) return pass("PUT", `/api/team/flows/${encodeURIComponent(b)}/routes`, await body());
     // ---- "แบบการรัน" (one list for everyone, kept on the owner's machine) · "สะสมทุกรอบ"
     if (is("GET", "flows", null, "run-presets")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/run-presets`);
     if (is("POST", "flows", null, "run-presets")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/run-presets`, await body());
@@ -586,6 +589,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
   if (is("GET", "valves")) return json({});
   if (is("GET", "flows", null, "schedule")) return json({ active: false, next: {} });
   if (is("GET", "flows", null, "run-presets")) return json([]);
+  if (is("GET", "flows", null, "routes")) return json({ laid: null }); // none kept here: the pipes are laid on the page
   if (is("GET", "flows", null, "stock")) return json({ boxes: {} }); // not in the team yet: nothing to show
   if (is("GET", "projects", "overview")) return json({ projects: [] });
   if (is("GET", "flows", null, "notes")) return json({ notes: [] });

@@ -12,6 +12,8 @@ and the whole factory is there, control panels and attached files included.
             เครื่องมือ/<ชื่อ>.py    scripts
         ชุดค่ารัน/<ชื่อ>.json     saved run settings
         ตารางเวลา.json          whether the clocks were on
+        เส้นท่อ.json            the pipes as the screen last laid them (phase 7 item 165): opened again, they are
+                                drawn at once instead of laid again; lost or broken, they are simply laid again
 
 Not in the folder: results and run history (the database of the machine that ran them), passwords, keys,
 Google login, machine settings.
@@ -44,6 +46,8 @@ README = "อ่านก่อน.txt"
 BOXES = "กล่อง"
 PRESETS = "ชุดค่ารัน"
 SCHEDULE = "ตารางเวลา.json"
+ROUTES = "เส้นท่อ.json"
+MAX_ROUTES_BYTES = 4 * 1024 * 1024
 AGENTS_FILE = "AGENTS.md"
 PANEL_FILE = "แผงควบคุม.json"
 VALUES_FILE = "ค่าที่ตั้ง.json"
@@ -64,6 +68,7 @@ README_TEXT = """โฟลเดอร์นี้คือโปรเจกต
   กล่อง\\             1 โฟลเดอร์ต่อ 1 กล่อง: AGENTS.md แผงควบคุม ค่าที่ตั้ง ตัวอย่าง เครื่องมือ
   ชุดค่ารัน\\          ชุดค่าที่บันทึกไว้ตอนกดรัน
   ตารางเวลา.json      เปิด/ปิดการทำงานตามเวลา
+  เส้นท่อ.json        เส้นท่อที่จัดไว้แล้ว เปิดผังแล้วเห็นเส้นตรงทันที (ลบได้ ANVIL จะจัดเส้นใหม่เอง)
 
 แก้ AGENTS.md ด้วยโปรแกรมอื่นได้ ANVIL จะเห็นว่าไฟล์เปลี่ยนและถามก่อนเขียนทับ
 ไม่อยู่ในโฟลเดอร์: ผลงานและประวัติการรัน (อยู่ในเครื่องที่รัน) รหัสผ่าน กุญแจ ล็อกอิน Google
@@ -529,6 +534,26 @@ def read_schedule(folder: Path) -> dict[str, Any]:
 def write_schedule(folder: Path, active: bool) -> None:
     _write_atomic(folder / SCHEDULE, json.dumps({"active": bool(active), "updated_at": now_iso()},
                                                ensure_ascii=False, indent=2).encode("utf-8"))
+
+
+def read_routes(folder: Path) -> dict[str, Any] | None:
+    """The pipes as last laid (เส้นท่อ.json), or None: none yet, or a file that is not one (laid again, nothing lost)."""
+    try:
+        j = json.loads((folder / ROUTES).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return j if isinstance(j, dict) else None
+
+
+def write_routes(folder: Path, laid: dict[str, Any]) -> int:
+    """Keep the pipes as laid (checked by bodies.RoutesSave first). Not part of the flow: not in its history, not in
+    the folder's stamp (writing it is no "changed outside"). Returns the bytes written."""
+    data = json.dumps(laid, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if len(data) > MAX_ROUTES_BYTES:
+        raise ProjectError(413, f"เส้นท่อของผังนี้ใหญ่เกิน {MAX_ROUTES_BYTES // (1024 * 1024)} MB เก็บไว้ไม่ได้ (เปิดผังครั้งหน้าจะจัดเส้นใหม่)",
+                           "TOO_BIG")
+    _write_if_changed(folder / ROUTES, data)
+    return len(data)
 
 
 # ---------------------------------------------------------------- the list of projects on this machine

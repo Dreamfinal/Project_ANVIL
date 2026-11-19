@@ -299,6 +299,24 @@ class FolderTests(unittest.TestCase):
         pj.write_schedule(folder, True)
         self.assertTrue(pj.read_schedule(folder)["active"])
 
+    def test_the_pipes_as_laid(self):
+        """เส้นท่อ.json (phase 7 item 165): kept beside the flow, read back as written, never "changed outside"."""
+        folder = self.tmp / "โรงงาน"
+        pj.write_project(self.db, folder, self.factory())
+        before = pj.stamp(folder)["stamp"]
+        self.assertIsNone(pj.read_routes(folder), "none kept yet")
+        laid = {"laying": 2, "nodes": [{"id": "b1", "s": "0||out|in", "n": [0, 0, 200, 80]}],
+                "pipes": [{"id": "e1", "s": "b1.out>b2.in:0::", "pts": [1, 2, 3, 2], "hops": []}]}
+        self.assertGreater(pj.write_routes(folder, laid), 0)
+        self.assertEqual(pj.read_routes(folder), laid)
+        self.assertEqual(pj.stamp(folder)["stamp"], before, "not part of the flow: no \"changed outside\"")
+        (folder / "เส้นท่อ.json").write_text("{ไม่ใช่ json", "utf-8")
+        self.assertIsNone(pj.read_routes(folder), "a broken file is laid again, not an error")
+        big = {**laid, "pipes": [{"id": f"e{i}", "s": "x" * 4000, "pts": None, "hops": []} for i in range(1100)]}
+        with self.assertRaises(pj.ProjectError) as e:
+            pj.write_routes(folder, big)
+        self.assertEqual(e.exception.code, "TOO_BIG")
+
 
 @unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
 class ServerTests(unittest.TestCase):
@@ -643,6 +661,61 @@ class ServerTests(unittest.TestCase):
         self.req("POST", f"/api/projects/{q2}/team", {"open": True})
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
         self.assertEqual(self.req("GET", f"/api/team/flows/{q2}", headers=key)[0], 403)
+
+    def test_8r_the_pipes_as_laid(self):
+        """〰 เส้นท่อ.json (phase 7 item 165): the owner and a member who may edit keep the pipes in the folder; a
+        view-only member draws them but may not write them; a flow not open to the team is not there; a body that is
+        not the pipes, or an old-style flow, is refused in Thai."""
+        far = {"X-Forwarded-For": "203.0.113.60"}
+        keys = {}
+        for who, role in (("เส้นแก้", "edit"), ("เส้นดู", "view")):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            keys[who] = {**far, "X-Member-Key": m["key"]}
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": role})
+        edit, view = keys["เส้นแก้"], keys["เส้นดู"]
+        s, r = self.req("POST", "/api/projects", {"name": "โรงงานเส้นท่อ"})
+        self.assertEqual(s, 200, r)
+        folder = Path(r["path"])
+        q = urllib.parse.quote("โรงงานเส้นท่อ")
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow("โรงงานเส้นท่อ"))[0], 200)
+        laid = {"laying": 2, "nodes": [{"id": "b1", "s": "0||out|in", "n": [10, 20, 200.5, 80]}],
+                "pipes": [{"id": "e1", "s": "b1.out>b2.in:0::", "pts": [1, 2, 30, 2, 30, 50, 60, 50], "hops": [30, 20]},
+                          {"id": "e2", "s": "b2.out>b1.in:0::", "pts": None, "hops": []}]}
+
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/routes"), (200, {"laid": None}), "none kept yet")
+        s, r = self.req("PUT", f"/api/flows/{q}/routes", laid)
+        self.assertEqual(s, 200, r)
+        self.assertEqual(r["saved"], (folder / "เส้นท่อ.json").stat().st_size)
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/routes"), (200, {"laid": laid}))
+        stamp = self.req("GET", f"/api/projects/{q}/stamp")[1]["stamp"]
+        self.assertEqual(self.req("PUT", f"/api/flows/{q}", self.flow("โรงงานเส้นท่อ"), {"X-Anvil-Stamp": stamp})[0], 200,
+                         "keeping the pipes is no \"changed outside\"")
+        # wrong bodies: refused in Thai, nothing written
+        for bad in ({**laid, "laying": "2"}, {**laid, "extra": 1}, {"laying": 2, "nodes": []},
+                    {**laid, "pipes": [{"id": "e1", "s": "", "pts": ["1"], "hops": []}]}):
+            s, r = self.req("PUT", f"/api/flows/{q}/routes", bad)
+            self.assertEqual(s, 422, (bad, r))
+            self.assertRegex(json.dumps(r, ensure_ascii=False), "[ก-๙]")
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/routes")[1], {"laid": laid})
+        self.assertEqual(self.req("GET", f"/api/flows/{urllib.parse.quote('a/b')}/routes")[0], 404)
+        # an old-style flow (data/flows) keeps none
+        self.assertEqual(self.req("PUT", "/api/flows/old-style-pipes", self.flow("old-style-pipes"))[0], 200)
+        self.assertEqual(self.req("GET", "/api/flows/old-style-pipes/routes"), (200, {"laid": None}))
+        s, r = self.req("PUT", "/api/flows/old-style-pipes/routes", laid)
+        self.assertEqual((s, r["code"]), (409, "NOT_PROJECT"))
+
+        # the team: not open → not there; open → everyone draws them, only "edit" keeps them
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/routes", headers=view)[0], 404)
+        self.assertEqual(self.req("PUT", f"/api/team/flows/{q}/routes", laid, edit)[0], 404)
+        self.assertEqual(self.req("POST", f"/api/projects/{q}/team", {"open": True})[0], 200)
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/routes", headers=view), (200, {"laid": laid}))
+        self.assertEqual(self.req("GET", f"/api/team/flows/{q}/routes", headers=far)[0], 401, "no key, nothing")
+        moved = {**laid, "nodes": [{"id": "b1", "s": "0||out|in", "n": [90, 20, 200.5, 80]}]}
+        self.assertEqual(self.req("PUT", f"/api/team/flows/{q}/routes", moved, view)[0], 403, "view only: no")
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/routes")[1], {"laid": laid})
+        s, r = self.req("PUT", f"/api/team/flows/{q}/routes", moved, edit)
+        self.assertEqual(s, 200, r)
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/routes")[1], {"laid": moved})
 
     def test_92_a_member_makes_a_new_factory(self):  # (runs after test_1, which counts the projects)
         """+ โรงงานใหม่ from the team web (owner 10 Nov 2026: "ลูกทีมฉันไม่สามารถ new โรงงานใหม่ได้"): a member who

@@ -617,6 +617,38 @@ class RunPresetSave(Strict):
     settings: dict[str, Any]
 
 
+# ---------------------------------------------------------------- 〰 the pipes as laid (phase 7 item 165)
+
+Points = Annotated[list[float], Field(max_length=2000)]
+"""x, y, x, y … on the canvas"""
+Part = Annotated[str, StringConstraints(max_length=4000)]
+"""what else a pipe or a box is laid from (its ends, its ports …), as the screen writes it; may be empty"""
+
+
+class LaidNode(Strict):
+    """A box or group as the pipes were laid around it: its id, what it is (s) and where (n: x, y, w, h, ports)."""
+    id: Text
+    s: Part
+    n: Points
+
+
+class LaidPipe(Strict):
+    """One pipe: its id, what it is (s), and its route (pts, hops), or pts null when no right-angled way was found."""
+    id: Text
+    s: Part
+    pts: Points | None
+    hops: Points
+
+
+class RoutesSave(Strict):
+    """เส้นท่อ.json: every pipe of the flow as the screen last laid it, and the boxes it was laid around. Only kept to
+    draw them at once the next time (it never changes the flow or a run). laying = how the screen lays pipes: one
+    laid another way is not used."""
+    laying: Annotated[int, Field(ge=1)]
+    nodes: Annotated[list[LaidNode], Field(max_length=20_000)]
+    pipes: Annotated[list[LaidPipe], Field(max_length=100_000)]
+
+
 # ---------------------------------------------------------------- 🤖 the Agent library, 🎛 control panels, publishing,
 # 🛢 memory, inbox import, clocks (phase 7 item 135)
 # Read by hand before: {"all": "false"} emptied a memory bucket, {"force": "false"} started a paid AI run on a panel
