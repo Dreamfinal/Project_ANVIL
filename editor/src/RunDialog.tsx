@@ -147,8 +147,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const [off, setOff] = useState<Set<string>>(new Set()); // machines not used this time
   const [vals, setVals] = useState<Record<string, PortInput>>({});
   const [error, setError] = useState<string | null>(null);
-  // where the pieces come from: box/range = what waits in front of the first box and/or new ones; else both ticks
-  const [src, setSrc] = useState<"stock" | "new" | "both" | null>(startBox ? "stock" : null);
+  // where the pieces come from: box/range = what waits in front of the first box and/or new ones, or "⏳ รอรับงาน"
+  // (phase 7 item 172): what waits now and what comes to them later; else both ticks
+  const [src, setSrc] = useState<"stock" | "new" | "both" | "wait" | null>(startBox ? "stock" : null);
   // a flow that starts only at an inbox (no start box to put new pieces in): what waits there is the work
   const [useNew, setUseNew] = useState(entries.length > 0);
   const [useStock, setUseStock] = useState(entries.length === 0);
@@ -162,6 +163,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
   const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
   const aiPick = useAiPick(AI_PICK, aiBoxes > 0);
+  const amountN = aiBoxes > 0 ? 5 : 4; // "จำนวนชุดและเป้าหยุด": its number (no AI box = no part 3 "AI ที่ใช้")
   const { ai } = aiPick;
 
   // the factories and their pipes (for "หลายโรงงาน / ทุกโรงงาน" and "รันต่อตามท่อ"); the team web: only those open to the team
@@ -210,7 +212,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const firstShort = several ? setIds.reduce((a, b) => a + (stock[b]?.short ?? 0), 0) : from ? stock[from]?.short ?? 0 : 0;
   const firstName = grp ? `กรุ๊ป ${gRow?.label ?? ""}` : many ? (setIds.length ? `กล่องที่ติ๊ก (${fmt(setIds.length)} กล่อง)` : "กล่องที่ติ๊ก") : from ? label(from) : "กล่องนี้";
   const srcNow = src ?? (firstReady > 0 ? "stock" : "new");
-  const wantNew = boxy ? srcNow !== "stock" : useNew;
+  // ⏳ รอรับงาน: what waits now, then what comes to the boxes until a stop target (no new pieces)
+  const waitOn = boxy && srcNow === "wait";
+  const wantNew = boxy ? srcNow === "new" || srcNow === "both" : useNew;
   const wantStock = boxy ? srcNow !== "new" : useStock;
   const stockAll = chosen.reduce((a, n) => a + waiting(n === flowName ? stock : others[n]), 0);
 
@@ -223,7 +227,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const [focusOn, setFocusOn] = useState<Set<string>>(new Set());
   const focusBoxes = several ? setIds.filter((b) => runnable(stock[b]) > 0) : from ? [from] : [];
   const focusKey = focusBoxes.join("|");
-  const canFocus = boxy && srcNow !== "new" && firstReady > 0;
+  const canFocus = boxy && srcNow !== "new" && srcNow !== "wait" && firstReady > 0;
   useEffect(() => {
     if (!focus || !canFocus) return;
     let alive = true;
@@ -254,17 +258,13 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     if (n.data.inputs.length === 0) return [{ box: bid, boxLabel: n.data.label, port: "", portName: "" }];
     return n.data.inputs.filter((p) => open(p.id)).map((p) => ({ box: bid, boxLabel: n.data.label, port: p.id, portName: p.name }));
   }) : [];
+  // a box that takes pieces starts with no blank envelope (phase 7 item 172, owner 19 Nov 2026: 14 blank envelopes went
+  // into 03 บก.หาข่าว · ค่าเงิน when nothing waited there · "มันไม่ควรเกิดซองเปล่าเกิดขึ้นอีก"): one goes in only when
+  // set by hand (a saved run's blanks too); a first box with no in-port just starts, once a set
   const valOf = (key: string, i: number, box: string, port: string): PortInput =>
-    vals[key] ?? { box, port, lines: "", files: [], count: port === "" ? 1 : i === 0 ? s.perSet : 0 };
+    vals[key] ?? { box, port, lines: "", files: [], count: port === "" ? 1 : i === 0 ? s.blanks ?? 0 : 0 };
   const set = (key: string, cur: PortInput, patch: Partial<PortInput>) => { setError(null); setPresetId(""); setVals((v) => ({ ...v, [key]: { ...cur, ...patch } })); };
-  // typing a line or attaching a file replaces the blank piece the box starts with (else 1 line = 2 pieces),
-  // until the owner sets the blank count by hand (owner 11 Nov 2026: "ปรับให้อ่านง่าย")
-  const [countSet, setCountSet] = useState<Record<string, boolean>>({});
-  const setContent = (key: string, cur: PortInput, i: number, patch: { lines?: string; files?: File[] }) => {
-    const next = { ...cur, ...patch };
-    const has = next.lines.split("\n").some((l) => l.trim()) || next.files.length > 0;
-    set(key, cur, countSet[key] ? patch : { ...patch, count: has ? 0 : i === 0 ? s.perSet : 0 });
-  };
+  const setContent = (key: string, cur: PortInput, patch: { lines?: string; files?: File[] }) => set(key, cur, patch);
   const change = (patch: Partial<SavedRun>) => { setError(null); setPresetId(""); setS((x) => ({ ...x, ...patch })); };
   const setScope = (k: Scope) => {
     setError(null); setPresetId(""); setScopeState(k); setVals({});
@@ -310,10 +310,12 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   if (grp && !gRow) problems.push(groupRows.length ? "กดชื่อกรุ๊ปที่จะรัน" : "ผังนี้ยังไม่มีกรุ๊ป");
   if (focusing && focusOn.size === 0) problems.push(focusList ? "โหมดโฟกัส: ติ๊กชิ้นที่จะรันอย่างน้อย 1 ชิ้น (หรือเอาโหมดโฟกัสออก)" : "กำลังโหลดของที่รอ…");
   if (scope === "multi" && chosen.length < 2) problems.push("ติ๊กโรงงานอย่างน้อย 2 โรงงาน (โรงงานเดียวใช้ \"โรงงานเดียว\")");
-  const something = newOn || (wantStock && (boxy ? firstReady : stockAll) > 0);
+  const something = newOn || waitOn || (wantStock && (boxy ? firstReady : stockAll) > 0);
   if (!something && !(many && !setIds.length)) problems.push(boxy
-    ? (srcNow === "stock" ? `ไม่มีของรออยู่${several ? "ที่" : "ก่อน "}${firstName} · เลือก "ใส่ของใหม่" หรือ${grp ? "เลือกกรุ๊ป" : many ? "ติ๊กกล่อง" : "เลือกกล่อง"}อื่น` : "ใส่ของอย่างน้อย 1 ชิ้นงาน")
-    : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 ชิ้นงาน หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
+    ? (srcNow === "stock" ? `ไม่มีของรออยู่${several ? "ที่" : "ก่อน "}${firstName} · ถ้าจะรอของที่กล่องก่อนหน้ากำลังทำ เลือก "⏳ รอรับงาน" หรือ${grp ? "เลือกกรุ๊ป" : many ? "ติ๊กกล่อง" : "เลือกกล่อง"}อื่น`
+      : "ใส่ของอย่างน้อย 1 ชิ้นงาน (พิมพ์ หรือแนบไฟล์) · ถ้าจะรอของที่กล่องก่อนหน้ากำลังทำ เลือก \"⏳ รอรับงาน\"")
+    : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 ชิ้นงาน (พิมพ์ หรือแนบไฟล์) หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
+  if (waitOn && !s.stOut && !s.stTok && !s.stTime) problems.push(`รอรับงาน ต้องติ๊กเป้าหยุดอย่างน้อย 1 ข้อในข้อ ${amountN} (ได้ผลลัพธ์ครบ / ใช้ token ครบ / เวลาผ่านไป) ไม่อย่างนั้นจะรอไม่หยุด`);
   if (newOn && s.forever && !s.stOut && !s.stTok && !s.stTime) problems.push("วนไปเรื่อยๆ ต้องติ๊กเป้าหยุดอย่างน้อย 1 ข้อ ไม่อย่างนั้นจะไม่หยุดเลย");
   if (!team && machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
   if (newOn && Number.isFinite(total) && total * perSet > 1_000_000) problems.push("รวมแล้วเกิน 1,000,000 ชิ้นงาน");
@@ -326,7 +328,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // only what waits (phase 7 item 75, owner 13 Nov 2026: "1 session รัน 5 รอบ" · "นายตัด ทำตามเวลา ทำตามโทเคนที่กำหนด"):
   // a piece is done once, like a set: "พร้อมกัน n" at a time, "× รอบ" pieces in all (or all of them), the stop targets too
   const waitingN = boxy ? firstReady : stockAll;
-  const onlyStock = !newOn && wantStock;
+  const onlyStock = !newOn && wantStock && !waitOn;
   const stockDo = focusing ? focusOn.size : onlyStock && !s.forever ? Math.min(waitingN, s.conc * s.rounds) : waitingN;
   const pieces = [newOn && <>ของใหม่ <b>{s.forever ? "วนไปเรื่อยๆ" : `${fmt(total)} ชุด`}</b> ชุดละ {fmt(perSet)} ชิ้นงาน</>,
     wantStock && <>{focusing ? "🎯 " : ""}ของที่คา <b>{stockDo < waitingN ? `${fmt(stockDo)} จาก ${fmt(waitingN)} ชิ้น` : `${fmt(waitingN)} ชิ้น`}</b>{focusing ? " ที่เลือก" : ""}</>].filter(Boolean);
@@ -334,7 +336,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // มันก็ต้องรันพร้อมกันได้ 10 session"), shared among the machines that are on
   const where = team ? (chosen.length > 1 ? "บนเครื่องของคุณ ทุกโรงงานในรอบนี้" : "บนเครื่องของคุณ")
     : `ใช้ ${used.filter((w) => w.online).length} เครื่อง${newOn && s.conc > 1 ? ` · ทำพร้อมกัน ${fmt(s.conc)} ชุดจริง (เครื่องเพิ่มช่องให้เอง)` : ""}`;
-  const summary = <>รัน <b>{what}</b> · {pieces.map((p, i) => <span key={i}>{i ? " + " : ""}{p}</span>)}
+  const summary = waitOn ? <>รัน <b>{what}</b> · <b>⏳ รอรับงาน</b> ทำของที่คาอยู่ตอนนี้ ({fmt(firstReady)} ชิ้น) แล้วรองานที่ไหลมาถึงต่อ
+    · <b>รับทีละ {fmt(s.conc)} งาน</b> · {stops.length ? <><b>หยุดเมื่อ</b>{stops.join(" หรือ ")} แล้ว{s.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</> : "ยังไม่ได้ตั้งเป้าหยุด"}
+    {" "}· {where}</> : <>รัน <b>{what}</b> · {pieces.map((p, i) => <span key={i}>{i ? " + " : ""}{p}</span>)}
     {onlyStock && <> · <b>ทีละ {fmt(s.conc)} งาน</b></>}
     {(newOn || onlyStock) && <> · {stops.length ? <><b>หยุดเมื่อ</b>{stops.join(" หรือ ")} แล้ว{s.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</> : newOn ? "หยุดเมื่อครบทุกชุด" : "หยุดเมื่อทำครบ"}</>}
     {stockDo < waitingN && <> · ที่เหลือคาไว้ทำทีหลัง</>}
@@ -355,11 +359,18 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     // หลายกล่อง: the boxes it ticked (one from before item 131, ตั้งแต่…ถึง…: every box between its two)
     const isMany = !p.settings.group && (!!p.settings.boxes?.length || (!!p.settings.from && !!p.settings.to && p.settings.from !== p.settings.to));
     if (isMany) setTicked(savedTicks(order, p.settings));
+    const boxyP = !!p.settings.group || isMany || !!(p.settings.from && p.settings.to);
     setScopeState(p.settings.group ? "group" : isMany ? "range" : p.settings.from && p.settings.to ? "box" : "fac");
+    // what it works on (phase 7 item 172); one saved before says nothing: as the window opens
+    const ps = p.settings.src;
+    if (boxyP) setSrc(ps ?? null);
+    else if (ps && ps !== "wait") { setUseNew(ps !== "stock"); setUseStock(ps !== "new"); }
     setVals({});
   };
   const saved = (): SavedRun => ({ ...s, perSet, group: grp && gRow ? gRow.key : undefined, boxes: many ? setIds : undefined,
-    ...(one && from ? { from, to: from } : { from: undefined, to: undefined }) });
+    ...(one && from ? { from, to: from } : { from: undefined, to: undefined }),
+    src: boxy ? srcNow : useNew && useStock ? "both" : useStock ? "stock" : "new",
+    blanks: current.filter((v) => v.port !== "").reduce((a, v) => a + (v.count || 0), 0) });
   const submit = () => {
     if (problems.length) { setError(problems[0]); return; }
     const workersList = !team && off.size ? used.map((w) => w.worker_id) : undefined;
@@ -368,6 +379,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     onStart(newOn ? current.filter((v) => packetsOf(v) > 0) : [], {
       ...base,
       ...(wantStock ? { take: boxy ? "first" : "all" } : {}),
+      ...(waitOn ? { wait: true as const } : {}),
       // top first, as they are worked on
       ...(wantStock && focusing ? { pick: (focusList ?? []).map((x) => x.p.id).filter((id) => focusOn.has(id)) } : {}),
       ...(chosen.length > 1 ? { factories: chosen.filter((n) => n !== flowName) } : {}),
@@ -376,7 +388,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     });
   };
   const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, parseInt(v, 10) || 0));
-  const opt = (v: "stock" | "new" | "both", title: React.ReactNode, sub: string) => (
+  const opt = (v: "stock" | "new" | "both" | "wait", title: React.ReactNode, sub: string) => (
     <label className={`rd-opt${srcNow === v ? " on" : ""}`}><input type="radio" checked={srcNow === v} onChange={() => { setSrc(v); setError(null); }} />
       <span>{title}{sub && <div className="hint">{sub}</div>}</span></label>
   );
@@ -387,8 +399,10 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const machineSide = team
     ? (team.worker ? `${team.worker.name} · ${team.worker.online ? "● ออนไลน์" : "○ ปิดอยู่"}` : "ยังไม่ได้ติดตั้งเครื่องรับงาน")
     : `${machines.length === 0 ? "ยังไม่มีเครื่อง" : `ใช้ ${fmt(online)} เครื่อง`}${boxesPicked ? ` · เลือกเครื่องให้ ${fmt(boxesPicked)} กล่อง` : ""}`;
-  const amountSide = newOn
-    ? `${s.forever ? "วนไปเรื่อยๆ" : `${fmt(s.conc)} ชุดพร้อมกัน × ${fmt(s.rounds)} รอบ`} · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "หยุดเมื่อครบ"}`
+  const amountSide = waitOn
+    ? `⏳ รอรับงาน · รับทีละ ${fmt(s.conc)} งาน · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "ยังไม่ได้ตั้งเป้าหยุด"}`
+    : newOn
+    ?`${s.forever ? "วนไปเรื่อยๆ" : `${fmt(s.conc)} ชุดพร้อมกัน × ${fmt(s.rounds)} รอบ`} · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "หยุดเมื่อครบ"}`
     : `ทำ ${fmt(stockDo)}${stockDo < waitingN ? ` จาก ${fmt(waitingN)}` : ""} ชิ้น · ทีละ ${fmt(s.conc)} งาน · ${stops.length ? `หยุดเมื่อ${stops.join(" หรือ ")}` : "หยุดเมื่อทำครบ"}`;
 
   return (
@@ -489,8 +503,12 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
                 firstReady ? `ของที่รอ${grp ? "กล่องใน" : ""} ${firstName} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : `ไม่มีของรออยู่ที่${several ? firstName : "กล่องนี้"}`)}
               {firstShort > 0 && <div className="warn-note">⚠ {fmt(firstShort)} เรื่องยังไม่ครบคู่ที่ประตู AND (จับคู่) · ▶ ไม่รับเรื่องนั้น ทุกชิ้นของเรื่องนั้นยังอยู่ที่เดิม</div>}
-              {opt("new", "ใส่ของใหม่", `เข้า ${several ? setEntries.map(label).join(", ") || firstName : firstName} · พิมพ์สั่ง / แนบไฟล์ / หรือไม่ใส่อะไรเลย`)}
+              {opt("new", "ใส่ของใหม่", `เข้า ${several ? setEntries.map(label).join(", ") || firstName : firstName} · พิมพ์สั่ง / แนบไฟล์`)}
               {opt("both", "ทั้งสองอย่าง", "")}
+              {/* phase 7 item 172 (owner 19 Nov 2026: "pc2 ตั้งให้รันกล่อง 4 5 6 เป็นเวลา 60นาที มันก็จะรัน 4 5 6 "รอ" ได้ คือยังไม่มี
+                  งานเข้ามา แต่รันรองาน"): several machines can each wait at their own boxes, or at the same box */}
+              {opt("wait", <>⏳ รอรับงาน <b>({fmt(firstReady)} ชิ้นรออยู่ตอนนี้)</b></>,
+                `ทำของที่คาอยู่ก่อน แล้วเฝ้า${several ? firstName : "กล่องนี้"}ต่อ · งานที่กล่องก่อนหน้าส่งมาระหว่างรัน (จากเครื่องไหนหรือรอบไหนก็ได้) หยิบมาทำเอง จนถึงเป้าหยุดในข้อ ${amountN} · หลายเครื่องรอกล่องเดียวกันได้ ช่วยกันหยิบ`)}
             </div> : <div className="rd-opts">
               <label className={`rd-opt${useNew ? " on" : ""}${entries.length ? "" : " dim"}`}>
                 <input type="checkbox" checked={useNew} disabled={!entries.length && !useNew} onChange={(e) => { setUseNew(e.target.checked); setError(null); }} />
@@ -557,22 +575,24 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                   <div className="run-port-head"><span className="muted">ของเข้ากล่อง</span> <b>{p.boxLabel}</b>
                     {manyPorts && <span className="muted"> · ช่อง {p.portName}</span>}
                     <span className="grow" /><span className="rd-count">{packetsOf(v)} ชิ้นงาน</span></div>
-                  <div className="small muted rd-how">ไม่ต้องพิมพ์ก็ได้ กล่องจะทำตามที่ตั้งไว้ในกล่อง (AGENTS.md / แผงควบคุม)
-                    · ถ้าอยากสั่งเพิ่มรอบนี้ พิมพ์เป็นภาษาธรรมดา · <b>1 บรรทัด = 1 ชิ้นงาน</b> แยกกันทำ · ไฟล์ที่แนบ 1 ไฟล์ = 1 ชิ้นงาน</div>
+                  <div className="small muted rd-how">พิมพ์สั่งเป็นภาษาธรรมดา · <b>1 บรรทัด = 1 ชิ้นงาน</b> แยกกันทำ · ไฟล์ที่แนบ 1 ไฟล์ = 1 ชิ้นงาน
+                    {boxy && <> · ถ้ากล่องก่อนหน้ายังทำอยู่ ให้เลือก "⏳ รอรับงาน" แทน ไม่ต้องใส่อะไร</>}</div>
                   <textarea rows={2} placeholder="เช่น วันนี้ติดตามเฉพาะหุ้นกลุ่มธนาคาร" value={v.lines}
-                    onChange={(e) => setContent(key, v, i, { lines: e.target.value })} />
+                    onChange={(e) => setContent(key, v, { lines: e.target.value })} />
                   <div className="run-port-row">
                     <label className="file-btn">📎 แนบไฟล์
-                      <input type="file" multiple hidden onChange={(e) => { setContent(key, v, i, { files: [...v.files, ...Array.from(e.target.files ?? [])] }); e.target.value = ""; }} />
+                      <input type="file" multiple hidden onChange={(e) => { setContent(key, v, { files: [...v.files, ...Array.from(e.target.files ?? [])] }); e.target.value = ""; }} />
                     </label>
-                    {v.files.length > 0 && <span className="small rd-files">{v.files.map((f) => f.name).join(", ")} <button className="link" onClick={() => setContent(key, v, i, { files: [] })}>ล้าง</button></span>}
+                    {v.files.length > 0 && <span className="small rd-files">{v.files.map((f) => f.name).join(", ")} <button className="link" onClick={() => setContent(key, v, { files: [] })}>ล้าง</button></span>}
                     <span className="grow" />
-                    <label className="small rd-test" title={"ชิ้นงานที่ไม่มีข้อความ กล่องทำตามที่ตั้งไว้ในกล่องอย่างเดียว\n"
-                      + "ไม่พิมพ์อะไร = ใส่ 1 ไว้ให้ (ทำ 1 ครั้ง) · พิมพ์หรือแนบไฟล์แล้ว = เหลือ 0 ให้เอง"}>ชิ้นงานเปล่า (ไม่มีข้อความ)
+                    <label className="small rd-test" title={"ซองที่ไม่มีไฟล์และไม่มีข้อความ กล่องได้รับซองว่าง ทำตาม AGENTS.md ของกล่องอย่างเดียว\n"
+                      + "ใส่เองเท่านั้น ระบบไม่ใส่ให้ (ใช้ทดสอบท่อ หรือกล่องที่ไม่ต้องรับของ)"}>ส่งซองเปล่า
                       <input type="number" min={0} max={10000} value={v.count}
-                        onChange={(e) => { setCountSet((c) => ({ ...c, [key]: true })); set(key, v, { count: num(e.target.value, 0, 10000) }); }} />
+                        onChange={(e) => set(key, v, { count: num(e.target.value, 0, 10000) })} />
                     </label>
                   </div>
+                  {v.count > 0 && <div className="warn-note">⚠ ซองเปล่า {fmt(v.count)} ซองต่อชุด: {p.boxLabel} จะได้ซองที่ไม่มีอะไรเลย
+                    {aiBoxes > 0 ? " · AI ทำตาม AGENTS.md อย่างเดียวและใช้โควตาทุกซอง" : ""} · ถ้าไม่ได้ตั้งใจ ใส่ 0</div>}
                 </div>
               );
             })}
@@ -633,7 +653,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
             </>)}
           </Sec>
 
-          <Sec n={aiBoxes > 0 ? 5 : 4} title="จำนวนชุดและเป้าหยุด" side={amountSide} {...fold("amount")}>
+          <Sec n={amountN} title="จำนวนชุดและเป้าหยุด" side={amountSide} {...fold("amount")}>
+            {waitOn ? <>
+              <div className="rd-sub first"><b className="small">รับพร้อมกันกี่งาน</b><span className="hint"> รอบนี้หยิบงานที่มาถึงได้ทีละไม่เกินเท่านี้
+                · ที่เหลือรอให้เครื่องอื่นที่รอกล่องเดียวกันหยิบ หรือรอบนี้หยิบต่อเมื่อมีช่องว่าง</span></div>
+              <div className="rd-line">
+                <label>รับพร้อมกัน <input type="number" min={1} max={10000} value={s.conc} onChange={(e) => change({ conc: num(e.target.value, 1, 10000) })} /> งาน</label>
+              </div>
+            </> : <>
             <div className="rd-sub first"><b className="small">รันกี่ชุด</b><span className="hint">{onlyStock
               ? ` ของที่คา ${fmt(waitingN)} ชิ้น · 1 ชิ้น = 1 ชุด ทำครั้งเดียว · พร้อมกัน × รอบ = ทำกี่ชิ้น ที่เหลือคาไว้ทำทีหลัง`
               : " 1 ชุด = ของใหม่ในข้อ 2 ไหลผ่านจนจบ 1 ครั้ง"}</span></div>
@@ -643,7 +670,10 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               <label className="small"><input type="checkbox" checked={s.forever} onChange={(e) => change({ forever: e.target.checked })} /> {onlyStock ? "ทำจนหมดหรือจนถึงเป้าหยุด" : "วนไปเรื่อยๆ จนถึงเป้าหยุด"}</label>
             </div>
             {onlyStock && <div className="hint">→ ทำ <b>{fmt(stockDo)}</b>{stockDo < waitingN ? ` จาก ${fmt(waitingN)}` : ""} ชิ้น ทีละ {fmt(s.conc)} งาน</div>}
-            <div className="rd-sub"><b className="small">หยุดเมื่อ</b><span className="hint"> อันไหนถึงก่อนหยุดอันนั้น · ไม่ติ๊กเลย = หยุดเมื่อครบทุกชุด</span></div>
+            </>}
+            <div className="rd-sub"><b className="small">หยุดเมื่อ</b><span className="hint">{waitOn
+              ? " อันไหนถึงก่อนหยุดอันนั้น · รอรับงานต้องติ๊กอย่างน้อย 1 ข้อ (กดหยุดเองได้เสมอ)"
+              : " อันไหนถึงก่อนหยุดอันนั้น · ไม่ติ๊กเลย = หยุดเมื่อครบทุกชุด"}</span></div>
             <div className="rd-stops">
               <label><input type="checkbox" checked={s.stOut} onChange={(e) => change({ stOut: e.target.checked })} /> ได้ผลลัพธ์ครบ</label>
               <span><input type="number" min={1} value={s.nOut} onChange={(e) => change({ nOut: num(e.target.value, 1, 1e9) })} /> ชิ้น</span>
@@ -671,7 +701,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
           <div className="row-btns end">
             <button onClick={onClose}>ยกเลิก</button>
             <button className="primary" disabled={busy || problems.length > 0} onClick={submit}>
-              {busy ? "กำลังเริ่ม…" : !newOn ? `▶ ทำของที่คา ${fmt(stockDo)} ชิ้น · ทีละ ${fmt(s.conc)}` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
+              {busy ? "กำลังเริ่ม…" : waitOn ? `▶ เริ่มรอรับงาน · ทีละ ${fmt(s.conc)}` : !newOn && !wantStock ? "▶ รัน" : !newOn ? `▶ ทำของที่คา ${fmt(stockDo)} ชิ้น · ทีละ ${fmt(s.conc)}` : s.forever ? "▶ รันวนไปเรื่อยๆ" : `▶ รัน ${fmt(total)} ชุด`}</button>
           </div>
         </footer>
       </div>

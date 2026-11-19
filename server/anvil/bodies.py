@@ -224,11 +224,21 @@ Machines = Annotated[list[Text], Field(min_length=1, max_length=500)]
 
 
 class RunInput(Strict):
-    """One piece put into a box's in-port: text or numbers (data), files (items already uploaded), or both."""
+    """One piece put into a box's in-port: text or numbers (data), files (items already uploaded), or both.
+    blank = true: a blank envelope on purpose (no file, no text; at most a test number {"n": k}). A blank one sent
+    into a box that takes pieces without saying so is refused by queue.start_run (owner 19 Nov 2026: 14 blank
+    envelopes went into 03 บก.หาข่าว · ค่าเงิน, "มันไม่ควรเกิดซองเปล่าเกิดขึ้นอีก")."""
     box: Text
     port: Short  # may be empty: a first box with no in-port (test p13)
     items: Annotated[list[dict[str, Any]], Field(max_length=1000)] = []
     data: Any = None
+    blank: bool = False
+
+    @model_validator(mode="after")
+    def _blank(self):
+        if self.blank and (self.items or not (self.data is None or (isinstance(self.data, dict) and set(self.data) <= {"n"}))):
+            raise ValueError("ซองเปล่า (blank) ต้องไม่มีไฟล์และไม่มีข้อความ · ถ้ามีของให้ใส่ ไม่ต้องบอก blank")
+        return self
 
 
 class StopTargets(Strict):
@@ -290,6 +300,9 @@ class _RunWith(Strict):
     pick: Ids | None = None
     ai: AiPick | None = None
     max_attempts: Annotated[int, Field(ge=1, le=20)] | None = None
+    # "⏳ รอรับงาน" (phase 7 item 172, owner 19 Nov 2026: "pc2 ตั้งให้รันกล่อง 4 5 6 เป็นเวลา 60นาที มันก็จะรัน 4 5 6
+    # "รอ" ได้"): the run keeps taking what comes to its boxes until a stop target (queue.feed_waiting)
+    wait: bool = False
 
     @model_validator(mode="after")
     def _pick(self):
@@ -297,12 +310,26 @@ class _RunWith(Strict):
             raise ValueError("เลือกชิ้นที่จะรัน (pick) ได้เฉพาะตอนทำต่อของที่คาอยู่ (take)")
         return self
 
+    @model_validator(mode="after")
+    def _wait(self):
+        if not self.wait:
+            return self
+        if self.range is None or self.take != "first":
+            raise ValueError("รอรับงาน ต้องเลือกกล่อง หลายกล่อง หรือกรุ๊ป และทำของที่คาหน้ากล่องนั้น (take: first)")
+        if self.inputs:
+            raise ValueError("รอรับงาน ใส่ของใหม่พร้อมกันไม่ได้ · รอบนี้ทำของที่คาอยู่และของที่ไหลมาถึงเท่านั้น")
+        if self.pick is not None:
+            raise ValueError("รอรับงาน ใช้กับโหมดโฟกัสไม่ได้ (งานที่จะมาถึงยังเลือกไม่ได้)")
+        if self.series is None or not self.series.targets.model_dump(exclude_none=True):
+            raise ValueError("รอรับงาน ต้องตั้งเป้าหยุดอย่างน้อย 1 ข้อ (ได้ผลลัพธ์ครบ / ใช้ token ครบ / เวลาผ่านไป) ไม่อย่างนั้นจะรอไม่หยุด")
+        return self
+
     def run_kw(self) -> dict[str, Any]:
         """The keyword arguments of queue.start_run besides the version and the inputs."""
         return {"series": self.series.model_dump() if self.series else None,
                 "range_": self.range.plain() if self.range else None, "take": self.take,
                 "pick": list(self.pick) if self.pick else None, "ai": self.ai.model_dump() if self.ai else None,
-                "max_attempts": self.max_attempts}
+                "max_attempts": self.max_attempts, "wait": self.wait}
 
     def plain_inputs(self) -> list[dict[str, Any]]:
         return [i.model_dump() for i in self.inputs]

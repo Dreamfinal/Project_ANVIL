@@ -148,6 +148,10 @@ def _reaper(stop: threading.Event) -> None:
             q.tick_series(get_db())  # runs with a time target ("หยุดเมื่อเวลาผ่านไป n นาที")
         except Exception as e:
             print(f"[anvil] run targets: {e!r}", flush=True)
+        try:
+            q.feed_waiting(get_db())  # "⏳ รอรับงาน" (phase 7 item 172): what came to the boxes of runs that wait
+        except Exception as e:
+            print(f"[anvil] runs that wait: {e!r}", flush=True)
         try:  # inboxes set to "เริ่มรันเองเมื่อมีของเข้า" (phase 7 10C)
             from .factories import autostart
             autostart(get_db(), _saved_flow_or_fail,

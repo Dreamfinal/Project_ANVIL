@@ -477,13 +477,21 @@ def _with_pick(db: Database, job: dict[str, Any], executor: Any) -> Any:
     return picked(executor, run.get("ai"))
 
 
+def blank_piece(items: Any, data: Any) -> bool:
+    """A blank envelope: no file and no text, at most a test number {"n": k} (what the run window's "ชิ้นงานเปล่า"
+    sent until 19 Nov 2026). The box gets nothing to work on."""
+    return not items and (data is None or (isinstance(data, dict) and set(data) <= {"n"}))
+
+
 def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               max_attempts: int | None = None, lease_seconds: int | None = None,
               series: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
               trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None,
               take: str | None = None, group: str | None = None, ai: Any = None, box_workers: Any = None,
-              release: str | None = None, pick: Any = None) -> dict[str, Any]:
-    """pick = with take, only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 เลือกชิ้นที่จะรัน"
+              release: str | None = None, pick: Any = None, wait: bool = False) -> dict[str, Any]:
+    """wait = "⏳ รอรับงาน" (phase 7 item 172): with take "first" and a stop target, the run does what waits for its
+    boxes now and then keeps taking what comes to them (feed_waiting) until a target stops it.
+    pick = with take, only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 เลือกชิ้นที่จะรัน"
     (phase 7 item 104, owner 17 Nov 2026: "เขาอาจจะเลือกรันงานที่ 1 3 4 6 จากทั้งหมด 10 งาน").
     release = a 📥 กล่องเก็บของ: "ปล่อยออก" (phase 7 item 49), what is kept there goes along its pipe, on through
     the rest of the flow (a closed valve after it holds them as usual).
@@ -501,6 +509,11 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     for item in inputs:
         bid = _resolve_box(compiled, str(item.get("box", "")))
         pid = _resolve_port(compiled["boxes"][bid], str(item.get("port", "")), "inputs")
+        if pid and blank_piece(item.get("items"), item.get("data")) and item.get("blank") is not True:
+            # owner 19 Nov 2026: 14 blank envelopes went into 03 บก.หาข่าว · ค่าเงิน and the AI wrote "ไม่มีโจทย์ข่าว"
+            # 14 times · "มันไม่ควรเกิดซองเปล่าเกิดขึ้นอีก": only one said to be blank goes in
+            raise QueueError(422, "BLANK_PIECE", f"ซองเปล่า (ไม่มีไฟล์ ไม่มีข้อความ) เข้ากล่อง {compiled['boxes'][bid]['label']} ไม่ได้ · "
+                             "พิมพ์หรือแนบไฟล์ หรือถ้าตั้งใจส่งซองเปล่าจริง ให้บอก blank: true")
         prepared.append((bid, pid, item.get("items") or [], item.get("data")))
     for _, _, items, _ in prepared:
         _check_items(db, items)
@@ -540,6 +553,10 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         raise QueueError(422, "BAD_RANGE", "ช่วงที่จะรันว่างหรือไม่ครบ: บอกกล่องแรกและกล่องสุดท้าย หรือกล่องของกรุ๊ป")
     if take == "first" and not rng:
         raise QueueError(422, "TAKE_NEEDS_BOX", "ทำต่อของที่คาก่อนกล่องแรก ต้องเลือกกล่อง")
+    if wait and (take != "first" or prepared or pick or release is not None or not ser or not ser["targets"]):
+        # bodies._RunWith says which part is missing; this keeps any other caller to the same rule
+        raise QueueError(422, "BAD_WAIT", "รอรับงาน ต้องเลือกกล่องที่จะรอ (take: first) ตั้งเป้าหยุดอย่างน้อย 1 ข้อ "
+                                          "และไม่ใส่ของใหม่หรือเลือกชิ้นพร้อมกัน")
     picked = {str(i) for i in pick[:5000]} if isinstance(pick, list) and pick else None
     if picked and not take:
         raise QueueError(422, "PICK_NEEDS_TAKE", "เลือกชิ้นที่จะรันได้เฉพาะตอนทำต่อของที่คาอยู่")
@@ -560,6 +577,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         # pieces are taken (all of them for "วนไปเรื่อยๆ"; the rest stay where they wait), and the stop targets hold
         ser["waiting"] = True
         at_once = ser["conc"]
+        if wait:
+            ser["wait"] = True  # feed_waiting keeps taking until a stop target holds the run
     wlist = sorted({str(w) for w in workers})[:500] if isinstance(workers, list) and workers else None
     # "กล่องไหนรันเครื่องไหน" (owner 10 Nov 2026: "เลือกเครื่องTop ให้เครื่องTopรันกล่อง 1 … เลือกเครื่องนี้ รันกล่อง 2"):
     # {box: [machine ids]}; a box not listed goes to the run's machines (or any). The owner's runs only.
@@ -607,16 +626,20 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             first = (set(rng["boxes"]) if rng.get("boxes") else rng["from"]) if take == "first" and rng else None
             short: list[dict[str, Any]] = []
             stocked[0] = take_stock(db, s, run, compiled, first, source=release,
-                                    # picked pieces: all of them, "พร้อมกัน n" still holds (run_cap)
-                                    limit=ser["total"] if ser and ser.get("waiting") and not picked else None, pick=picked,
-                                    short=short)
-            if short and not stocked[0] and not prepared and not taken[0] and not group:
+                                    # picked pieces: all of them, "พร้อมกัน n" still holds (run_cap) · a run that
+                                    # waits takes no more than it works on at once, the rest is left for the
+                                    # other machines waiting at the same boxes (feed_waiting)
+                                    limit=ser["conc"] if wait else ser["total"] if ser and ser.get("waiting") and not picked else None,
+                                    pick=picked, short=short)
+            if short and not stocked[0] and not prepared and not taken[0] and not group and not wait:
                 # an AND gate "จับคู่" in front: no story is whole, nothing moves (phase 7 item 113)
                 raise QueueError(422, "PAIR_NOT_WHOLE", _pair_short_text(compiled, short))
             if stocked[0]:
                 db.runs.update_one({"_id": run_id}, {"$set": {"taken": stocked[0], **({"released": release} if release else {}),
                                                               **({"series.launched": stocked[0]} if ser and ser.get("waiting") else {})}},
                                    session=s)
+            elif wait:
+                pass  # nothing waits yet (or no story is whole yet): the run waits for what comes
             elif release is not None:
                 raise QueueError(422, "NOTHING_KEPT", f"ไม่มีของใน {compiled['gates'][release]['label']} ให้ปล่อยออก")
             elif not prepared and not taken[0] and not group and picked:
@@ -797,9 +820,10 @@ def resume_run(db: Database, run_id: str) -> dict[str, Any]:
         if not run:
             raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
         ser = run.get("series") or {}
+        # a run that waited (phase 7 item 172) only finishes what it holds now: it waits for nothing more
         db.runs.update_one({"_id": run_id}, {"$set": {"held": False, "resumed_at": now(),
                                                       **({"series.total": ser.get("launched", 0), "series.targets": {},
-                                                          "series.until": None} if ser else {})},
+                                                          "series.until": None, "series.wait": False} if ser else {})},
                                              "$unset": {"stop": ""}}, session=s)
         store.mark_busy(db)
         return db.jobs.update_many({"run_id": run_id, "status": "HELD"},
@@ -819,6 +843,76 @@ def tick_series(db: Database) -> int:
             in_txn(f, txn)
             n += 1
     return n
+
+
+# --------------------------------------------------------------------------- runs that wait — phase 7 item 172
+# Owner 19 Nov 2026: "ฉันสามารถใช้ pc/mac 10-20เครื่องช่วยกันรันงานได้ ไม่ว่าจะช่วยกันรันคนละกล่อง หรือช่วยกันรันกล่องเดียวกัน" ·
+# "pc1 รันกล่อง 1 2 3 รัน 60นาที … pc2 ตั้งให้รันกล่อง 4 5 6 เป็นเวลา 60นาที มันก็จะรัน 4 5 6 "รอ" ได้ … ถ้า pc1 งานไหลมาถึง 3
+# และ3ส่งoutputออกไปปุ๊บ 4เห็น 4 จะหยิบไปทำ". A run started with wait (series.wait) takes, every few seconds and right
+# after any job of its factory ends, what waits for its boxes: no more than it has room for ("รับพร้อมกัน n งาน"), so
+# several machines waiting at the same box share what comes; and only while a machine that takes its jobs is on, so
+# nothing is taken into a run that cannot work on it. A stop target ends the waiting (hold_run).
+
+WAIT_ONLINE_SECONDS = 20  # a machine seen this recently is on (as list_workers counts it)
+
+
+def _wait_machine_on(db: Database, run: dict[str, Any]) -> bool:
+    """A machine that takes this run's jobs is on and not paused: the member's own for a member's run, else the
+    owner's (the run's machines, or the ones its boxes were sent to, when it names them)."""
+    q_: dict[str, Any] = {"last_seen": {"$gte": now() - timedelta(seconds=WAIT_ONLINE_SECONDS)}, "paused": {"$ne": True},
+                          "revoked": {"$ne": True}, "approved": True}
+    named = sorted({*(run.get("workers") or []), *(w for ws in (run.get("box_workers") or {}).values() for w in ws)})
+    if run.get("member"):
+        q_["member"] = run["member"]
+    elif named:
+        q_["_id"] = {"$in": named}
+    else:
+        q_["member"] = None
+    return db.workers.find_one(q_, {"_id": 1}) is not None
+
+
+def _feed(db: store.FactoryDB, s, run_id: str) -> int:
+    """One run that waits: what waits for its boxes goes into it, as much as it has room for. Returns how many."""
+    # written first, so two feeds of the same run (the timer and a job ending) take turns, and the second counts the
+    # jobs the first made (a transaction conflict, tried again)
+    run = db.runs.find_one_and_update({"_id": run_id}, {"$set": {"series.fed_at": now()}}, session=s,
+                                      return_document=ReturnDocument.AFTER)
+    ser = (run or {}).get("series") or {}
+    if not run or not ser.get("wait") or run.get("held") or run.get("cancelled"):
+        return 0
+    _check_targets(db, s, run)  # a target reached while nothing came (the time): stop here, take nothing more
+    if (db.runs.find_one({"_id": run_id}, {"held": 1}, session=s) or {}).get("held"):
+        return 0
+    room = ser["conc"] - db.jobs.count_documents({"run_id": run_id, "status": {"$in": ["READY", "CLAIMED"]}}, session=s)
+    if room <= 0 or not _wait_machine_on(db, run):
+        return 0
+    compiled = _version(db, run["version_id"], s)["compiled"]
+    rng = run["range"]
+    from .stock import take
+    n = take(db, s, run, compiled, set(rng["boxes"]) if rng.get("boxes") else rng["from"], limit=room)
+    if n:
+        db.runs.update_one({"_id": run_id}, {"$inc": {"taken": n, "series.launched": n}}, session=s)
+    return n
+
+
+def feed_waiting(db: Database, only: store.FactoryDB | None = None) -> int:
+    """Every run that waits (of one factory, or of all): what came to its boxes goes into it. Called by the Server's
+    timer loop, and after a job ends (complete / fail), so a piece another machine just finished goes on at once."""
+    n = 0
+    for f in [only] if only is not None else store.all_factories(db):
+        for run in list(f.runs.find({"series.wait": True, "held": {"$ne": True}, "cancelled": {"$ne": True}},
+                                    {"_id": 1}).sort("created_at", 1).limit(200)):
+            n += in_txn(f, lambda s, rid=run["_id"], f=f: _feed(f, s, rid))
+    return n
+
+
+def _feed_after(db: store.FactoryDB) -> None:
+    """After a job of this factory ended: feed its runs that wait. The job's result is already kept; a feed that
+    fails here is done again by the timer loop a few seconds later."""
+    try:
+        feed_waiting(db, only=db)
+    except Exception as e:  # noqa: BLE001 - the worker's call must not fail for it; said in the Server's log
+        print(f"[anvil] runs that wait (after a job): {e!r}", flush=True)
 
 
 def _check_items(db: Database, items: list[dict[str, Any]]) -> None:
@@ -1655,7 +1749,9 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
             _series_after(db, s, run["_id"], v["compiled"], job["trace"])
         return {"job_id": job_id, "status": "DONE", **stats}
 
-    return _with_receipt(db, worker, "complete", job_id, request_id, fp, body)
+    out = _with_receipt(db, worker, "complete", job_id, request_id, fp, body)
+    _feed_after(db)  # what this job sent on may be waited for by another run (phase 7 item 172)
+    return out
 
 
 # failures that are counted on the box: READ_CHECK = AGENTS.md read receipt wrong, QC_SCORE = a QC box gave no score
@@ -1735,7 +1831,9 @@ def fail(db: Database, worker: dict[str, Any], job_id: str, token: str, request_
             _after_terminal(db, s, job, error)
         return {"job_id": job_id, "status": status}
 
-    return _with_receipt(db, worker, "fail", job_id, request_id, fp, body)
+    out = _with_receipt(db, worker, "fail", job_id, request_id, fp, body)
+    _feed_after(db)  # what this job sent on may be waited for by another run (phase 7 item 172)
+    return out
 
 
 def reap_expired(db: Database, limit: int = 200) -> int:
@@ -1862,7 +1960,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
     group = [_light_state(db, x["run_id"]) for x in _group_of(db, run_id)] if run.get("group") else []
     sig = _print([sorted((r["_id"]["box"], r["_id"]["status"], r["n"]) for r in rows), pieces, held, group,
                   {k: run.get(k) for k in ("held", "cancelled", "stop", "range", "workers", "group", "taken", "ai", "member", "by")},
-                  {k: (run.get("series") or {}).get(k) for k in ("launched", "finished", "total", "waiting", "targets")}])
+                  {k: (run.get("series") or {}).get(k) for k in ("launched", "finished", "total", "waiting", "targets", "wait")}])
     t = time.monotonic()
     with _status_lock:
         hit = _status.get(run_id)
@@ -1951,6 +2049,8 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
         state = "cancelled"
     elif held_anything(db, run_id):
         state = "waiting"  # nothing to do right now, but gates are holding pieces (buffer, valve, AND, timer)
+    elif (run.get("series") or {}).get("wait"):
+        state = "waiting"  # ⏳ รอรับงาน (phase 7 item 172): nothing to do right now, its boxes are watched
     else:
         state = "finished"
     # several factories run as one group (phase 7 10F): the others' state; this one waits while one of them works
@@ -1998,13 +2098,15 @@ def _light_state(db: Database, run_id: str) -> str:
         f = on_run(db, run_id)
     except QueueError:
         return "finished"
-    run = f.runs.find_one({"_id": run_id}, {"held": 1, "cancelled": 1}) or {}
+    run = f.runs.find_one({"_id": run_id}, {"held": 1, "cancelled": 1, "series.wait": 1}) or {}
     if run.get("cancelled"):
         return "cancelled"
     if f.jobs.find_one({"run_id": run_id, "status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}):
         return "running"
     if run.get("held"):
         return "stopped"
+    if (run.get("series") or {}).get("wait"):
+        return "running"  # waits for what comes to its boxes (phase 7 item 172)
     from .gates import held_anything
     return "running" if held_anything(f, run_id) else "finished"
 
@@ -2032,6 +2134,8 @@ def _series_view(run: dict[str, Any], results: int) -> dict[str, Any]:
     return {"conc": ser["conc"], "rounds": ser.get("rounds"), "launched": ser.get("launched", 0),
             # what waited: the pieces taken, no sets (the bar goes by the jobs)
             **({"waiting": True, "total": None} if ser.get("waiting") else {"total": ser.get("total")}),
+            # ⏳ รอรับงาน (phase 7 item 172): the run bar says it is waiting, not stuck
+            **({"wait": True} if ser.get("wait") else {}),
             "finished": ser.get("finished", 0), "targets": ser.get("targets") or {}, "how": ser.get("how", "finish"),
             "results": results, "tokens": (run.get("counters") or {}).get("tokens", 0),
             "minutes": round((now() - run["created_at"]).total_seconds() / 60, 2)}

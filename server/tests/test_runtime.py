@@ -187,7 +187,7 @@ class RuntimeTests(unittest.TestCase):
         edges += [edge("G", "gin", "g1", "in"), edge("g20", "out", "G", "gout"), edge("G", "gout", "C", "in")]
         self.workers(3, [tag], slots=2)
         t0 = time.time()
-        run = self.start(flow(nodes, edges), [{"box": "A", "port": "in", "data": {"n": i}} for i in range(100)])
+        run = self.start(flow(nodes, edges), [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(100)])
         st = self.wait(run)
         took = time.time() - t0
         results = self.admin.json("GET", f"/api/runs/{run}/results")
@@ -203,7 +203,7 @@ class RuntimeTests(unittest.TestCase):
                   box("C", requires=[tag])],
                  [edge("A", "out", "S", "in"), edge("S", "out", "C", "in")])
         procs = self.workers(3, [tag], slots=1)
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(12)], lease_seconds=3)
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(12)], lease_seconds=3)
         victim = None
         deadline = time.time() + 60
         while victim is None and time.time() < deadline:
@@ -228,7 +228,7 @@ class RuntimeTests(unittest.TestCase):
         reg = lambda n: Client(self.url).json("POST", "/api/workers/register", {"name": n, "tags": [tag]},
                                               headers={"X-Join-Token": JOIN})
         w1, w2 = Client(self.url, reg("slow")["key"]), Client(self.url, reg("fast")["key"])
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": 1}}], lease_seconds=2)
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}], lease_seconds=2)
         j1 = w1.json("POST", "/api/worker/claim", {"tags": [tag]})["job"]
         self.assertEqual(j1["box"]["id"], "A")
         time.sleep(3.2)  # lease runs out; the reaper puts the job back
@@ -255,7 +255,7 @@ class RuntimeTests(unittest.TestCase):
                   box("R", outs=("pass", "fail"), requires=[tag], executor={"type": "passthrough", "port": "fail"})],
                  [edge("W", "draft", "R", "in"), edge("R", "fail", "W", "fix", maxHops=3)])
         self.workers(1, [tag])
-        run = self.start(f, [{"box": "W", "port": "in", "data": {"n": 1}}])
+        run = self.start(f, [{"box": "W", "port": "in", "blank": True, "data": {"n": 1}}])
         st = self.wait(run, timeout=60)
         self.assertEqual(st["dropped"], 1)
         self.assertEqual(st["boxes"]["W"]["DONE"], 4)
@@ -268,7 +268,7 @@ class RuntimeTests(unittest.TestCase):
                  [edge("S", "out", "a", "in"), edge("S", "out", "b", "in"),
                   edge("a", "out", "J", "x"), edge("b", "out", "J", "y")])
         self.workers(2, [tag])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(5)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(5)])
         self.wait(run, timeout=60)
         jobs = list(self.db.jobs.find({"run_id": run, "box": "J"}))
         self.assertEqual(len(jobs), 5)
@@ -283,7 +283,7 @@ class RuntimeTests(unittest.TestCase):
                   edge("g2", "out", "G", "gout"), edge("G", "gout", "C", "in")])
         ids = [e["id"] for e in f["edges"]]
         self.workers(1, [tag])
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(5)])
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(5)])
         st = self.wait(run, timeout=60)
         self.assertEqual(st["edges"], {i: 5 for i in ids}, "every drawn pipe, including group ports, carried 5 packets")
         self.assertEqual(st["boxes"]["g1"]["DONE"], 5)
@@ -294,7 +294,7 @@ class RuntimeTests(unittest.TestCase):
                   box("C", requires=[tag])],
                  [edge("A", "out", "S", "in"), edge("S", "out", "C", "in")])
         self.workers(1, [tag], slots=1)
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(20)])
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(20)])
         time.sleep(1.5)
         r = self.admin.json("POST", f"/api/runs/{run}/cancel")
         self.assertGreater(r["cancelled_jobs"], 0)
@@ -372,8 +372,8 @@ class RuntimeTests(unittest.TestCase):
         f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("or1", "or", ["x", "y"], ["out"]), box("C", requires=[t])],
                  [edge("A", "out", "or1", "x"), edge("B", "out", "or1", "y"), edge("or1", "out", "C", "in")])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(3)]
-                         + [{"box": "B", "port": "in", "data": {"n": 10 + i}} for i in range(2)])
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)]
+                         + [{"box": "B", "port": "in", "blank": True, "data": {"n": 10 + i}} for i in range(2)])
         self.wait(run, timeout=60)
         self.assertEqual(self.job_sizes(run, "C"), [1, 1, 1, 1, 1], "every piece passes on its own")
 
@@ -384,7 +384,7 @@ class RuntimeTests(unittest.TestCase):
                  [edge("S", "out", "a", "in"), edge("S", "out", "b", "in"),
                   edge("a", "out", "and2", "x"), edge("b", "out", "and2", "y"), edge("and2", "out", "J", "in")])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(4)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(4)])
         self.wait(run, timeout=60)
         jobs = list(self.db.jobs.find({"run_id": run, "box": "J"}))
         self.assertEqual(len(jobs), 4)
@@ -401,7 +401,7 @@ class RuntimeTests(unittest.TestCase):
                  [edge("S", "out", "a", "in"), edge("S", "out", "b", "in"), edge("a", "out", "and2b", "x"), edge("b", "out", "and2b", "y"),
                   edge("and2b", "o_x", "J", "txt"), edge("and2b", "o_y", "J", "pic")])
         self.workers(1, [t], slots=2)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])
         self.wait(run, timeout=60)
         jobs = list(self.db.jobs.find({"run_id": run, "box": "J"}))
         self.assertEqual(len(jobs), 3)
@@ -417,7 +417,7 @@ class RuntimeTests(unittest.TestCase):
         for i in range(3):
             nodes.append(box(f"tr{i}", requires=[t], executor={"type": "passthrough", "delay": 0.2 * i}))
             edges += [edge("S", "out", f"tr{i}", "in"), edge(f"tr{i}", "out", "all2b", "text")]
-        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "data": {"n": 9}}])
+        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "blank": True, "data": {"n": 9}}])
         self.wait(run, timeout=60)
         j = self.db.jobs.find_one({"run_id": run, "box": "asm"})
         self.assertEqual({p: len(ids) for p, ids in j["inputs"].items()}, {"txt": 3, "pic": 1})
@@ -438,7 +438,7 @@ class RuntimeTests(unittest.TestCase):
             nodes.append(box(f"tr{i}", requires=[t], executor={"type": "passthrough", "delay": d}))
             edges += [edge("S", "out", f"tr{i}", "in"), edge(f"tr{i}", "out", "all", "text")]
         self.workers(1, [t], slots=3)
-        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])
         self.wait(run, timeout=90)
         self.assertEqual(self.job_sizes(run, "asm"), [4, 4, 4], "3 translations + 1 picture per story, in one job")
 
@@ -459,7 +459,7 @@ class RuntimeTests(unittest.TestCase):
                  edge("cat", "o_txt", "fin", "txt"), edge("cat", "o_pic", "fin", "pic"),
                  edge("fin", "o_txt", "pack", "txt"), edge("fin", "o_pic", "pack", "pic"), edge("fin", "o_brief", "pack", "brief")]
         self.workers(1, [t], slots=3)
-        run = self.start(flow(nodes[:-1], edges), [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        run = self.start(flow(nodes[:-1], edges), [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])
         self.wait(run, timeout=60)
         jobs = list(self.db.jobs.find({"run_id": run, "box": "pack"}))
         self.assertEqual(sorted(sorted((p, len(ids)) for p, ids in j["inputs"].items()) for j in jobs),
@@ -468,7 +468,7 @@ class RuntimeTests(unittest.TestCase):
         f = flow([nodes[0], nodes[2], gate("one", "and", ["txt", "pic"], ["o_txt", "o_pic"], mode="all"), nodes[-1]],
                  [edge("S", "out", "qc", "in"), edge("qc", "txt", "one", "txt"), edge("qc", "pic", "one", "pic"),
                   edge("one", "o_txt", "solo", "txt"), edge("one", "o_pic", "solo", "pic")])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": 9}}])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": 9}}])
         self.wait(run, timeout=60)
         self.assertEqual([{p: len(ids) for p, ids in j["inputs"].items()} for j in self.db.jobs.find({"run_id": run, "box": "solo"})],
                          [{"txt": 1, "pic": 1}])
@@ -480,7 +480,7 @@ class RuntimeTests(unittest.TestCase):
                  [edge("S", "out", "fast", "in"), edge("S", "out", "slow", "in"), edge("fast", "out", "x1", "a"),
                   edge("slow", "out", "x1", "b"), edge("x1", "out", "C", "in")])
         self.workers(1, [t], slots=3)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])
         st = self.wait(run, timeout=60)
         self.assertEqual(self.job_sizes(run, "C"), [1, 1, 1])
         self.assertEqual(self.db.packets.count_documents({"run_id": run, "drop_reason": "XOR_LATE"}), 3)
@@ -492,7 +492,7 @@ class RuntimeTests(unittest.TestCase):
                   gate("buf", "buffer", ["in", "release"], ["out"], size=4), box("C", requires=[t])],
                  [edge("S", "out", "buf", "in"), edge("R", "out", "buf", "release"), edge("buf", "out", "C", "in")])
         self.workers(1, [t], slots=2)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(10)]
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(10)]
                          + [{"box": "R", "port": "in", "data": {"go": 1}}])
         self.wait(run, timeout=90)
         self.assertEqual(self.job_sizes(run, "C"), [2, 4, 4], "4 + 4 when full, then the last 2 on release")
@@ -505,7 +505,7 @@ class RuntimeTests(unittest.TestCase):
         f = flow([box("S", requires=[t]), gate("buf6", "buffer", ["in", "release"], ["out"], size=4), box("C", requires=[t])],
                  [edge("S", "out", "buf6", "in"), edge("buf6", "out", "C", "in")])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(6)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(6)])
         st = self.wait(run, timeout=60, states=("waiting",))
         self.assertEqual(self.job_sizes(run, "C"), [4])
         self.assertEqual((st["gates"]["buf6"]["detail"], st["gates"]["buf6"]["light"]), ("2/4", "red"))
@@ -517,7 +517,7 @@ class RuntimeTests(unittest.TestCase):
                   box("P", requires=[t]), box("F", requires=[t])],
                  [edge("S", "out", "flt", "in"), edge("flt", "pass", "P", "in"), edge("flt", "fail", "F", "in")])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(10)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(10)])
         self.wait(run, timeout=60)
         self.assertEqual((len(self.job_sizes(run, "P")), len(self.job_sizes(run, "F"))), (5, 5))
 
@@ -625,7 +625,7 @@ class RuntimeTests(unittest.TestCase):
         f = flow([box("S", requires=[t]), gate("valve8", "valve", ["in"], ["out"], open=False), box("C", requires=[t]),
                   box("D", requires=[t])],
                  [edge("S", "out", "valve8", "in"), edge("valve8", "out", "C", "in"), edge("S", "out", "D", "in")])
-        run = self.start_named(name, f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        run = self.start_named(name, f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])
         st = self.wait(run, timeout=60)
         self.assertEqual(st["state"], "finished", "nothing held: the run ends")
         # owner 12 Nov 2026: "นายลืมบอกเวลารวมอะ": the run's time, from its start to its last job, not growing after
@@ -640,7 +640,7 @@ class RuntimeTests(unittest.TestCase):
         name = "วาล์ว-g8b"
         f = flow([box("S", requires=[t]), gate("valve8", "valve", ["in"], ["out"], open=False), box("C", requires=[t])],
                  [edge("S", "out", "valve8", "in"), edge("valve8", "out", "C", "in")])
-        run = self.start_named(name, f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        run = self.start_named(name, f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])
         st = self.wait(run, timeout=60)
         self.assertEqual((st["state"], self.job_sizes(run, "C")), ("finished", []))
         s = stock()
@@ -669,7 +669,7 @@ class RuntimeTests(unittest.TestCase):
                   edge("S", "out", "ontime", "start"), edge("S", "out", "quick", "in"), edge("quick", "out", "ontime", "arrived"),
                   edge("ontime", "late", "L2", "in")])
         self.workers(1, [t], slots=4)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])
         self.wait(run, timeout=60)
         self.assertEqual((len(self.job_sizes(run, "L")), len(self.job_sizes(run, "L2"))), (2, 0))
 
@@ -741,7 +741,7 @@ class RuntimeTests(unittest.TestCase):
                   edge("R", "pass", "all15", "text"), edge("S", "out", "img", "in"), edge("img", "out", "all15", "pic"),
                   edge("all15", "out", "asm", "in")])
         self.workers(1, [t], slots=3)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": 1}}])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": 1}}])
         st = self.wait(run, timeout=60)
         self.assertEqual(st["state"], "finished", "the AND did not hang")
         self.assertEqual((st["boxes"]["W"]["DONE"], st["boxes"]["R"]["DONE"], st["dropped"]), (4, 4, 1))
@@ -762,7 +762,7 @@ class RuntimeTests(unittest.TestCase):
                   edge("R", "pass", "all16", "text"), edge("S", "out", "img", "in"), edge("img", "out", "all16", "pic"),
                   edge("all16", "out", "asm", "in")])
         self.workers(1, [t], slots=3)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(3)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])
         self.wait(run, timeout=60)
         self.assertEqual(self.job_sizes(run, "asm"), [2, 2, 2], "text + picture for each story")
 
@@ -771,7 +771,7 @@ class RuntimeTests(unittest.TestCase):
         f = flow([box("S", requires=[t]), gate("d17", "delay", ["in"], ["out"], seconds=3), box("C", requires=[t])],
                  [edge("S", "out", "d17", "in"), edge("d17", "out", "C", "in")])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])
         st = self.wait(run, timeout=30, states=("waiting",))
         self.assertEqual((st["gates"]["d17"]["held"], st["gates"]["d17"]["light"]), (2, "red"))
         self.wait(run, timeout=30)
@@ -800,11 +800,11 @@ class RuntimeTests(unittest.TestCase):
         self.workers(1, [t])
         v = self.admin.json("POST", "/api/flows/across13/publish", f)
         run1 = self.admin.json("POST", "/api/runs", {"version_id": v["version_id"],
-                                                     "inputs": [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)]})["run_id"]
+                                                     "inputs": [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)]})["run_id"]
         st1 = self.wait(run1, timeout=60, states=("waiting",))
         self.assertEqual(st1["gates"]["buf13"]["detail"], "2/3")
         run2 = self.admin.json("POST", "/api/runs", {"version_id": v["version_id"],
-                                                     "inputs": [{"box": "S", "port": "in", "data": {"n": 9}}]})["run_id"]
+                                                     "inputs": [{"box": "S", "port": "in", "blank": True, "data": {"n": 9}}]})["run_id"]
         self.wait(run2, timeout=60)
         self.assertEqual(self.job_sizes(run2, "C"), [3], "two pieces from the first run + one from the second")
         self.assertEqual(self.admin.json("GET", f"/api/runs/{run1}")["state"], "finished", "run 1 no longer waits")
@@ -876,7 +876,7 @@ class RuntimeTests(unittest.TestCase):
         # owner 10 Nov 2026: the model is picked when you press run, not in the box: an older flow's box model is not used
         self.assertRegex(answer(run), r"model= effort=\r?\n", "no pick: the machine's own defaults, not the box's")
         with self.assertRaises(ApiError) as e:
-            self.start(f, [{"box": "ag", "port": "in", "data": {}}], ai={"effort": "a lot"})
+            self.start(f, [{"box": "ag", "port": "in", "blank": True, "data": {}}], ai={"effort": "a lot"})
         self.assertEqual(e.exception.status, 422)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
@@ -912,7 +912,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("codex", self.db.jobs.find_one({"run_id": run})["requires"])
         self.admin.json("POST", f"/api/runs/{run}/cancel")
         with self.assertRaises(ApiError):
-            self.start(f, [{"box": "ag", "port": "in", "data": {}}], ai={"provider": "gemini-cli"})
+            self.start(f, [{"box": "ag", "port": "in", "blank": True, "data": {}}], ai={"provider": "gemini-cli"})
         # while Claude works the canvas sees its steps (owner 10 Nov 2026: "ไม่มี%คืบหน้าเลย … รันอยู่จริงๆหรือมันค้าง"):
         # Claude Code runs with --output-format stream-json, one event per line; the tokens still come from its result
         slow = flow([box("ag", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "PROGRESS ทำงานช้าๆ"})], [])
@@ -1357,7 +1357,7 @@ class RuntimeTests(unittest.TestCase):
         f = {**flow([box("B", requires=[t], executor={"type": "python", "scripts": [script], "main": "note.py"},
                          notes=[{"id": web["id"], "mode": "rw"}, {"id": rule["id"], "mode": "r"}])], []), "name": name}
         self.workers(1, [t], slots=2)
-        run = self.start_named(name, f, [{"box": "B", "port": "in", "data": {"n": i}} for i in range(2)])
+        run = self.start_named(name, f, [{"box": "B", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])
         self.wait(run, timeout=60)
         notes = {n["name"]: n for n in self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes")["notes"]}
         ticked = [l for l in notes["เว็บข่าว"]["text"].split("\n") if l.startswith("- [x]")]
@@ -1368,7 +1368,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(all("- [ ] a.com" in s and "ห้ามเดา" in s for s in seen), "every job read the notes")
         # the team changes the note: the next job reads the new text; the old one is kept to go back to
         self.admin.json("PUT", f"/api/flows/{urllib.parse.quote(name)}/notes/{web['id']}", {"text": "- [ ] c.com\n"})
-        run2 = self.start_named(name, f, [{"box": "B", "port": "in", "data": {"n": 9}}])
+        run2 = self.start_named(name, f, [{"box": "B", "port": "in", "blank": True, "data": {"n": 9}}])
         self.wait(run2, timeout=60)
         seen2 = self.body(self.admin.json("GET", f"/api/runs/{run2}/results")[0]["items"][0]).replace(chr(13) + chr(10), chr(10))
         self.assertTrue(seen2.startswith("- [ ] c.com\n") and "a.com" not in seen2, f"the latest text, always: {seen2!r}")
@@ -1376,7 +1376,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertGreaterEqual(len(hist), 3)
         self.assertEqual(hist[-1]["text"], "- [ ] a.com\n- [ ] b.com\n", "the first version is still there")
         self.assertEqual(self.admin.json("DELETE", f"/api/flows/{urllib.parse.quote(name)}/notes/{rule['id']}")["deleted"], rule["id"])
-        run3 = self.start_named(name, f, [{"box": "B", "port": "in", "data": {"n": 10}}])
+        run3 = self.start_named(name, f, [{"box": "B", "port": "in", "blank": True, "data": {"n": 10}}])
         self.assertEqual(self.wait(run3, timeout=60)["jobs"], {"FAILED": 1}, "a deleted note is no longer given (the script expected it)")
 
     def test_p3_publish_needs_scripts_to_be_uploaded(self):
@@ -2368,7 +2368,7 @@ else:
         mine = self.db.workers.find_one({"name": {"$regex": "^test_m6_the_owner_se.*-owner-0$"}})["_id"]
         f = flow([box("A", requires=[t], executor={"type": "passthrough", "delay": 0.3}),
                   box("B", requires=[t], executor={"type": "passthrough", "delay": 0.3})], [edge("A", "out", "B", "in")])
-        ins = [{"box": "A", "port": "in", "data": {"n": i}} for i in range(3)]
+        ins = [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)]
 
         run = self.start(f, ins, box_workers={"A": [top], "B": [mine]})
         st = self.wait(run, timeout=90)
@@ -2682,7 +2682,7 @@ else:
             with self.assertRaises(ApiError, msg=f"refused: {bad}"):
                 self.admin.json("POST", "/api/read-test", {"box": node, "ai": bad})
         with self.assertRaises(ApiError) as e:  # a run that is not a read test
-            self.admin.json("GET", f"/api/read-test/{self.start(flow([box('x', requires=[t])], []), [{'box': 'x', 'port': 'in', 'data': {}}])}")
+            self.admin.json("GET", f"/api/read-test/{self.start(flow([box('x', requires=[t])], []), [{'box': 'x', 'port': 'in', 'blank': True, 'data': {}}])}")
         self.assertEqual(e.exception.status, 404)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
@@ -2741,7 +2741,7 @@ else:
         f = flow([box("A", requires=[t]), box("B", requires=[t], executor={"type": "passthrough", "delay": 0.2})],
                  [edge("A", "out", "B", "in")])
         self.workers(2, [t], slots=2)
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": 1}}, {"box": "A", "port": "in", "data": {"n": 2}}],
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}, {"box": "A", "port": "in", "blank": True, "data": {"n": 2}}],
                          series={"conc": 3, "rounds": 2})
         st = self.wait(run)
         self.assertEqual(st["state"], "finished")
@@ -2759,7 +2759,7 @@ else:
         f = flow([box("A", requires=[t]), box("B", requires=[t]), box("C", requires=[t]), box("D", requires=[t])],
                  [edge("A", "out", "B", "in"), edge("B", "out", "C", "in"), edge("A", "out", "D", "in")])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "A", "port": "in", "data": {"n": 1}}], series={"conc": 1, "rounds": 1},
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}], series={"conc": 1, "rounds": 1},
                          range={"from": "A", "to": "B"})
         st = self.wait(run)
         self.assertEqual(st["jobs"], {"DONE": 2}, "C and D are outside the range")
@@ -2767,10 +2767,10 @@ else:
         self.assertEqual([r["port"] for r in self.admin.json("GET", f"/api/runs/{run}/results")], ["B:out"],
                          "what leaves the last box of the range is the result")
         with self.assertRaises(ApiError) as e:
-            self.start(f, [{"box": "A", "port": "in", "data": {}}], range={"from": "D", "to": "C"})
+            self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {}}], range={"from": "D", "to": "C"})
         self.assertEqual(e.exception.code, "RANGE_NOT_CONNECTED")
         with self.assertRaises(ApiError) as e:
-            self.start(f, [{"box": "A", "port": "in", "data": {}}], range={"from": "B", "to": "C"})
+            self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {}}], range={"from": "B", "to": "C"})
         self.assertEqual(e.exception.code, "RANGE_INPUT")
 
     def test_p2c_run_one_group(self):
@@ -2783,7 +2783,7 @@ else:
                  [edge("A", "out", "B", "in"), edge("A", "out", "v", "in"), edge("v", "out", "C", "in"), edge("C", "out", "D", "in")])
         self.workers(1, [t])
         grp = {"boxes": ["A", "B", "C"], "label": "กรุ๊ป 1"}
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}], series={"conc": 1, "rounds": 1}, range=grp)
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}], series={"conc": 1, "rounds": 1}, range=grp)
         st = self.wait(run)
         self.assertEqual(st["jobs"], {"DONE": 3}, "A, B and C work, D is outside the group")
         self.assertEqual((st["range"]["group"], st["range"]["boxes"], st["range"]["out_of_range"]), ("กรุ๊ป 1", 3, 1))
@@ -2792,7 +2792,7 @@ else:
         stock = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
         self.assertEqual(stock["D"]["ready"], 1, "what left the group waits for D")
         with self.assertRaises(ApiError) as e:
-            self.start_named(name, f, [{"box": "B", "port": "in", "data": {}}], range=grp)
+            self.start_named(name, f, [{"box": "B", "port": "in", "blank": True, "data": {}}], range=grp)
         self.assertEqual(e.exception.code, "RANGE_INPUT", "new pieces go into the group's first box")
         vid = self.db.runs.find_one({"_id": run})["version_id"]
         with self.assertRaises(ApiError) as e:  # nothing waits for A, B or C: only for D, outside
@@ -2813,11 +2813,11 @@ else:
         f = flow([box(b, requires=[t]) for b in "ABCDE"],
                  [edge("A", "out", "B", "in"), edge("B", "out", "C", "in"), edge("C", "out", "D", "in"), edge("D", "out", "E", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 0}}], range={"from": "A", "to": "B"}))
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 0}}], range={"from": "A", "to": "B"}))
         stock = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
         self.assertEqual(stock["C"]["ready"], 1, "a piece waits for C")
         ticked = {"boxes": ["A", "C", "E"]}
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}], series={"conc": 1, "rounds": 1},
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}], series={"conc": 1, "rounds": 1},
                                range=ticked, take="first")
         st = self.wait(run)
         self.assertEqual(st["jobs"], {"DONE": 2}, "A and C work; B and D are not ticked, E gets nothing")
@@ -2828,7 +2828,7 @@ else:
         self.assertEqual((stock["B"]["ready"], stock["D"]["ready"]), (1, 1), "what A and C sent waits at B and D")
         self.assertEqual(stock.get("C", {}).get("ready", 0), 0)
         with self.assertRaises(ApiError) as e:  # B is not ticked: nothing new goes into it
-            self.start_named(name, f, [{"box": "B", "port": "in", "data": {}}], range=ticked)
+            self.start_named(name, f, [{"box": "B", "port": "in", "blank": True, "data": {}}], range=ticked)
         self.assertEqual(e.exception.code, "RANGE_INPUT")
         self.assertIn("กล่องที่ติ๊ก", str(e.exception))
 
@@ -2840,7 +2840,7 @@ else:
         t, name = "p2d", "ลำดับรอทำ-p2d"
         f = flow([box("A", requires=[t]), box("B", requires=[t])], [edge("A", "out", "B", "in")])
         self.workers(1, [t])
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": k}} for k in range(6)], range={"from": "A", "to": "A"})
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": k}} for k in range(6)], range={"from": "A", "to": "A"})
         self.wait(run)
         vid = self.db.runs.find_one({"_id": run})["version_id"]
         look = lambda: [p["id"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/B?waiting=1")["pieces"]]  # noqa: E731
@@ -2875,7 +2875,7 @@ else:
             self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": b, "take": "first", "pick": pick})
         self.assertEqual(e.exception.code, "NOTHING_WAITING")
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "data": {}}], "pick": pick})
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "blank": True, "data": {}}], "pick": pick})
         self.assertEqual(e.exception.code, "BAD_REQUEST", "the run's form refuses it before the queue (item 126)")
 
         # the rest, moved again (the last first): the jobs are made, and so claimed, in that order
@@ -2898,7 +2898,7 @@ else:
         f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"]), box("C", requires=[t])],
                  [edge("A", "out", "B", "in"), edge("A", "out", "st", "in"), edge("st", "out", "C", "in")])
         self.workers(1, [t])
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}], range={"from": "A", "to": "B"})
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}], range={"from": "A", "to": "B"})
         st = self.wait(run)
         self.assertEqual(st["jobs"], {"DONE": 2}, "C is outside the range")
         self.assertIn("st", self.db.runs.find_one({"_id": run})["range"]["allowed"])
@@ -2912,10 +2912,10 @@ else:
         f = flow([box("A", requires=[t], executor={"type": "passthrough", "delay": 0.3}),
                   box("B", requires=[t], executor={"type": "passthrough", "delay": 0.3})], [edge("A", "out", "B", "in")])
         with self.assertRaises(ApiError) as e:
-            self.start(f, [{"box": "A", "port": "in", "data": {}}], series={"conc": 2, "forever": True})
+            self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {}}], series={"conc": 2, "forever": True})
         self.assertEqual(e.exception.code, "SERIES_NEVER_STOPS")
         self.workers(1, [t], slots=2)
-        run = self.start(f, [{"box": "A", "port": "in", "data": {}}],
+        run = self.start(f, [{"box": "A", "port": "in", "blank": True, "data": {}}],
                          series={"conc": 2, "forever": True, "targets": {"results": 3}, "how": "finish"})
         st = self.wait_state(run, ("stopped",))
         self.assertIn("ได้ชิ้นงานครบ 3 ชิ้น", st["stop"]["why"])
@@ -2934,7 +2934,7 @@ else:
         t = "p4"
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 4})], [])
         self.workers(1, [t], slots=2)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 2, "rounds": 1}, lease_seconds=3)
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], series={"conc": 2, "rounds": 1}, lease_seconds=3)
         deadline = time.time() + 30
         while self.db.jobs.count_documents({"run_id": run, "status": "CLAIMED"}) < 2 and time.time() < deadline:
             time.sleep(0.1)
@@ -2956,7 +2956,7 @@ else:
         self.workers(1, [t], slots=1)
         claimed = lambda run: self.db.jobs.count_documents({"run_id": run, "status": "CLAIMED"})  # noqa: E731
 
-        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], lease_seconds=3)
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], lease_seconds=3)
         deadline = time.time() + 30
         while claimed(run) < 1 and time.time() < deadline:
             time.sleep(0.1)
@@ -2967,7 +2967,7 @@ else:
         self.assertEqual((st["state"], st["jobs"]), ("stopped", {"HELD": 1}), "now: taken back after all")
         self.admin.json("POST", f"/api/runs/{run}/cancel")
 
-        run2 = self.start(f, [{"box": "S", "port": "in", "data": {}}], lease_seconds=3)
+        run2 = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], lease_seconds=3)
         deadline = time.time() + 30
         while claimed(run2) < 1 and time.time() < deadline:
             time.sleep(0.1)
@@ -2991,7 +2991,7 @@ else:
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         release = lambda g: self.admin.json("POST", "/api/runs/release", {"version_id": vid, "gate": g})  # noqa: E731
         self.workers(1, [t])
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)])
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)])
         st = self.wait(run)
         self.assertEqual((st["jobs"], st["results"]), ({"DONE": 2}, 2), "A ran; C did not: kept in the store")
         s = stock()
@@ -3029,7 +3029,7 @@ else:
         t, name = "p15", "ดูดก๊อป-p15"
         f = flow([box("A", requires=[t]), box("B", requires=[t])], [edge("A", "out", "B", "in")])
         self.workers(1, [t])
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)],
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3)],
                                range={"from": "A", "to": "A"})
         self.wait(run)
         stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
@@ -3101,7 +3101,7 @@ else:
         f = flow([box("A", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("bk", "store", ["in"], ["out"])],
                  [edge("A", "out", "st", "in"), edge("st", "out", "bk", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)]))
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3)]))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         put = lambda **b: self.admin.json("POST", f"/api/flows/{name}/stock/to-store", {"version_id": vid, "node": "st", "store": "bk", **b})  # noqa: E731
         here = lambda g: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(g, {}).get("here", 0)  # noqa: E731
@@ -3129,7 +3129,7 @@ else:
                   box("C", requires=[t]), box("D", requires=[t])],
                  [edge("A", "out", "st", "in"), edge("st", "out", "v", "in"), edge("v", "out", "C", "in"), edge("st", "out", "D", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)]))
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3)]))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         put = lambda node="st", to="C", **b: self.admin.json(  # noqa: E731
             "POST", f"/api/flows/{name}/stock/to-store", {"version_id": vid, "node": node, "store": to, **b})
@@ -3160,7 +3160,7 @@ else:
         self.wait(r["run_id"])
         self.assertEqual((at("C", "ready"), at("C", "here")), (0, 4))
         # what A makes goes into the store and waits for nobody behind it (▶ on A alone fills its store, item 115)
-        self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "data": {"n": 9}}],
+        self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 9}}],
                                                         "range": {"from": "A", "to": "A"}})["run_id"])
         self.assertEqual((at("A", "here"), at("st", "here"), at("C", "ready"), at("D", "ready")), (0, 1, 0, 0))
         with self.assertRaises(ApiError) as e:
@@ -3177,7 +3177,7 @@ else:
         f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("bk", "backup", [], [])],
                  [edge("A", "out", "B", "in"), edge("A", "out", "st", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)],
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3)],
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k="here": self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
@@ -3260,7 +3260,7 @@ else:
         f = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"])],
                  [edge("A", "out", "B", "in"), edge("A", "out", "st", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)],
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get("here", 0)  # noqa: E731
@@ -3353,7 +3353,7 @@ else:
         t, name = "p126", "รันอย่างเดียว-p126"
         f = flow([box("A", requires=[t]), box("B", requires=[t])], [edge("A", "out", "B", "in")])
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
-        put = [{"box": "A", "port": "in", "data": {"n": 1}}]
+        put = [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}]
         run = lambda b: self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": put, **b})  # noqa: E731
 
         def refused(call, says):
@@ -3485,7 +3485,7 @@ else:
         reg = Client(self.url).json("POST", "/api/workers/register", {"name": "p136-pc", "tags": [t], "slots": 1}, headers=join)
         w = Client(self.url, reg["key"])
         refused(lambda: w.json("POST", "/api/worker/claim", {"tags": t}), "tags: ต้องเป็นรายการ")
-        run = self.start(flow([box("A", requires=[t])], []), [{"box": "A", "port": "in", "data": {"n": 1}}])
+        run = self.start(flow([box("A", requires=[t])], []), [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}])
         job = w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]  # as a worker before 7 Nov 2026: tags only
         self.assertEqual(job["box"]["id"], "A")
         url = lambda op: f"/api/worker/jobs/{job['job_id']}/{op}"  # noqa: E731
@@ -3539,7 +3539,7 @@ else:
         ta, tb, name = "p15g-a", "p15g-b", "ทีละงาน-p15g"
         f = flow([box("A", requires=[ta]), box("B", requires=[tb])], [edge("A", "out", "B", "in")])
         self.workers(1, [ta])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3)],
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3)],
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         reg = lambda n: Client(self.url).json("POST", "/api/workers/register", {"name": n, "tags": [tb], "slots": 5},  # noqa: E731
@@ -3568,7 +3568,7 @@ else:
         self.assertEqual(st["state"], "finished")
         self.assertTrue(st["series"]["waiting"])
         # a stop target holds too: all of them ("ทำจนหมด"), stop at 1 result; what was not started waits for later
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (4, 5)], range={"from": "A", "to": "A"}))
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (4, 5)], range={"from": "A", "to": "A"}))
         r = go(forever=True, targets={"results": 1})
         self.assertEqual(r["taken"], 3)
         finish(w1, w1.json("POST", "/api/worker/claim", {"tags": [tb]})["job"])
@@ -3583,6 +3583,114 @@ else:
         self.assertIsNotNone(w2.json("POST", "/api/worker/claim", {"tags": [tb]})["job"])
         self.admin.json("POST", f"/api/runs/{r['run_id']}/cancel")
 
+    def test_p15h_runs_that_wait_share_what_comes_to_their_box(self):
+        """Phase 7 item 172 ("pc2 ตั้งให้รันกล่อง 4 5 6 เป็นเวลา 60นาที มันก็จะรัน 4 5 6 "รอ" ได้"): two runs wait at B, each
+        taking 1 at a time. A's pieces, finished by another run later, go into them as they come, each piece once; a run
+        that reaches its target takes no more; one whose machines are all off takes nothing until one is on."""
+        from datetime import datetime, timedelta, timezone
+        ta, tb, name = "p15h-a", "p15h-b", "รอรับงาน-p15h"
+        f = flow([box("A", requires=[ta]), box("B", requires=[tb])], [edge("A", "out", "B", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        reg = lambda n: Client(self.url).json("POST", "/api/workers/register", {"name": n, "tags": [tb], "slots": 5},  # noqa: E731
+                                              headers={"X-Join-Token": JOIN})
+        r1, r3 = reg("p15h-1"), reg("p15h-3")
+        w1 = Client(self.url, r1["key"])
+        at_b = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get("B", {}).get("ready", 0)  # noqa: E731
+        wait = lambda targets, **k: self.admin.json("POST", "/api/runs", {  # noqa: E731
+            "version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first", "wait": True,
+            "series": {"conc": 1, "rounds": 1, "forever": False, "targets": targets, "how": "finish"}, **k})
+        st = lambda r: self.admin.json("GET", f"/api/runs/{r['run_id']}")  # noqa: E731
+        jobs_of = lambda r: list(self.db.jobs.find({"run_id": r["run_id"]}))  # noqa: E731
+        finish = lambda job: w1.json("POST", f"/api/worker/jobs/{job['job_id']}/complete",  # noqa: E731
+                                     {"token": job["token"], "request_id": job["job_id"], "outputs": {"out": [{"items": [], "data": {"done": 1}}]}})
+
+        def soon(check, what, timeout=15):
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if check():
+                    return
+                time.sleep(0.2)
+            self.fail(what)
+
+        # what is refused: no stop target (it would wait for ever), new pieces with it, no box
+        for bad, say in (({}, "เป้าหยุด"), ({"results": 1}, "ใส่ของใหม่")):
+            with self.assertRaises(ApiError) as e:
+                body = {"version_id": vid, "inputs": [{"box": "B", "port": "in", "data": {"text": "x"}}] if say == "ใส่ของใหม่" else [],
+                        "range": {"from": "B", "to": "B"}, "take": "first", "wait": True,
+                        "series": {"conc": 1, "rounds": 1, "forever": False, "targets": bad, "how": "finish"}}
+                self.admin.json("POST", "/api/runs", body)
+            self.assertEqual(e.exception.status, 422)
+            self.assertIn(say, str(e.exception.body))
+        # nothing waits yet: not refused, the runs wait
+        one, two = wait({"results": 1}), wait({"results": 5})
+        self.assertEqual((one["taken"], two["taken"]), (0, 0))
+        for r in (one, two):
+            s = st(r)
+            self.assertEqual(s["state"], "waiting")
+            self.assertTrue(s["series"]["wait"])
+        # three pieces finished at A by another run (another machine): one each, the third waits for room
+        self.workers(1, [ta])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3)],
+                                   range={"from": "A", "to": "A"}))
+        soon(lambda: len(jobs_of(one)) == 1 and len(jobs_of(two)) == 1, "each run that waits took one piece")
+        self.assertEqual(at_b(), 1, "no more than each has room for: the third still waits")
+        # one's job done: it reached its target (1 result), so it stops and the third stays for two
+        # (whichever of the two jobs is claimed first, the third ends up in two: one stops at 1 result)
+        for _ in range(2):
+            job = w1.json("POST", "/api/worker/claim", {"tags": [tb]})["job"]
+            self.assertIsNotNone(job)
+            finish(job)
+        soon(lambda: len(jobs_of(two)) == 2, "the third went into the run with room")
+        s1 = st(one)
+        self.assertIn("ได้ชิ้นงานครบ 1", s1["stop"]["why"])
+        self.assertEqual(len(jobs_of(one)), 1, "a run that reached its target takes no more")
+        third = w1.json("POST", "/api/worker/claim", {"tags": [tb]})["job"]
+        self.assertEqual(third["run_id"], two["run_id"])
+        finish(third)
+        self.assertEqual(at_b(), 0)
+        # each piece once: three B jobs, from three different pieces of A
+        took = [pid for r in (one, two) for j in jobs_of(r) for ids in j["inputs"].values() for pid in ids]
+        src = {self.db.packets.find_one({"_id": p})["from_stock"] for p in took}
+        self.assertEqual((len(took), len(src)), (3, 3))
+        soon(lambda: st(two)["state"] == "waiting", "two waits again when it has nothing to do")
+        self.admin.json("POST", f"/api/runs/{two['run_id']}/stop", {"how": "finish"})
+        self.assertEqual(st(two)["state"], "stopped")
+
+        # a run whose machine is off takes nothing; once the machine is on it takes what waits
+        self.db.workers.update_one({"_id": r3["worker_id"]}, {"$set": {"last_seen": datetime.now(timezone.utc) - timedelta(minutes=5)}})
+        three = wait({"results": 1}, workers=[r3["worker_id"]])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 4}}], range={"from": "A", "to": "A"}))
+        time.sleep(2)
+        self.assertEqual(len(jobs_of(three)), 0, "its machine is off: the piece waits for a machine that is on")
+        self.assertEqual(at_b(), 1)
+        self.db.workers.update_one({"_id": r3["worker_id"]}, {"$set": {"last_seen": datetime.now(timezone.utc)}})
+        soon(lambda: len(jobs_of(three)) == 1, "its machine is on: the timer gives it the piece")
+        self.admin.json("POST", f"/api/runs/{three['run_id']}/cancel")
+
+    def test_p15i_no_blank_envelope_goes_in_unless_said(self):
+        """Owner 19 Nov 2026 ("มันไม่ควรเกิดซองเปล่าเกิดขึ้นอีก"): a piece with no file and no text into a box that takes
+        pieces is refused, the team web too; blank: true lets one in on purpose; a first box with no in-port starts."""
+        name = "ซองเปล่า-p15i"
+        f = flow([box("S", ins=()), box("A")], [])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        for piece in ({"box": "A", "port": "in"}, {"box": "A", "port": "in", "data": {"n": 0}}, {"box": "A", "port": "in", "data": {}}):
+            with self.assertRaises(ApiError) as e:
+                self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [piece]})
+            self.assertEqual(e.exception.status, 422)
+            self.assertIn("ซองเปล่า", str(e.exception.body))
+        with self.assertRaises(ApiError) as e:  # 14 at once, as on 19 Nov 2026: refused before any set starts
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "data": {"n": 0}}],
+                                                  "series": {"conc": 14, "rounds": 1, "forever": False, "targets": {}, "how": "finish"}})
+        self.assertIn("ซองเปล่า", str(e.exception.body))
+        with self.assertRaises(ApiError) as e:  # blank said, but it carries text: wrong, refused
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"text": "x"}}]})
+        self.assertEqual(e.exception.status, 422)
+        ok = [self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [p]})["run_id"] for p in (
+            {"box": "A", "port": "in", "blank": True}, {"box": "A", "port": "in", "data": {"text": "งานจริง"}},
+            {"box": "S", "port": ""})]
+        for rid in ok:
+            self.admin.json("POST", f"/api/runs/{rid}/cancel")
+
     def test_p15f_a_restored_piece_waits_for_the_boxes_it_waited_for(self):
         """Phase 7 item 163 ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): A piped to B and C, B already took A's pieces, then
         they were backed up and C took them too. Put back, they wait for C again and not for B (as when backed up). A
@@ -3591,7 +3699,7 @@ else:
         f = flow([box("A", requires=[t]), box("B", requires=[t]), box("C", requires=[t]), gate("bk", "backup", [], [])],
                  [edge("A", "out", "B", "in"), edge("A", "out", "C", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)],
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k="here": self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
@@ -3631,7 +3739,7 @@ else:
                  [edge("S", "out", "A", "in"), edge("S", "out", "P", "in"), edge("A", "out", "pr", "l_a"),
                   edge("P", "out", "pr", "l_p"), edge("pr", "o_l_a", "J", "article"), edge("pr", "o_l_p", "J", "art")])
         self.workers(1, [t])
-        run = self.start_named(name, f, [{"box": "S", "port": "in", "data": {"n": k}} for k in range(3)],
+        run = self.start_named(name, f, [{"box": "S", "port": "in", "blank": True, "data": {"n": k}} for k in range(3)],
                                range={"boxes": ["S", "A", "P"], "label": "ต้นทาง"})
         self.wait(run)
         vid = self.db.runs.find_one({"_id": run})["version_id"]
@@ -3764,12 +3872,12 @@ else:
 
         # ▶ on a box that pipes only into a store (8.1 → หน้าอ่านข่าว HTML)
         self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "range": {"from": "C", "to": "C"},
-                                                        "inputs": [{"box": "C", "port": "in", "data": {"n": 1}}]})["run_id"])
+                                                        "inputs": [{"box": "C", "port": "in", "blank": True, "data": {"n": 1}}]})["run_id"])
         self.assertEqual((at("C", "here"), at("st2", "here")), (0, 1), "into the store, nothing left at C")
 
         # ▶ on a box that pipes into a store and into the next box (7.3.1 → ข่าวเสร็จ and 8.1)
         self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "range": {"from": "A", "to": "A"},
-                                                        "inputs": [{"box": "A", "port": "in", "data": {"n": 2}}]})["run_id"])
+                                                        "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 2}}]})["run_id"])
         self.assertEqual((at("st", "here"), at("A", "here"), at("B", "ready")), (1, 1, 1),
                          "a copy in the store, the piece waits at A for B")
         r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
@@ -3798,7 +3906,7 @@ else:
         for n, (how, into) in enumerate([({"boxes": ["B"], "label": "ปลาย"}, "B"), ({"from": "B", "to": "B"}, "B"),
                                          ({"from": "A", "to": "B"}, "A")], start=1):
             st = self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "range": how,
-                                                                 "inputs": [{"box": into, "port": "in", "data": {"n": n}}]})["run_id"])
+                                                                 "inputs": [{"box": into, "port": "in", "blank": True, "data": {"n": n}}]})["run_id"])
             self.assertEqual(st["range"]["out_of_range"], 0, (how, st["range"]))
             self.assertEqual((at("B", "here"), at("st", "here"), sent()), (0, n, n), how)
 
@@ -3832,7 +3940,7 @@ else:
         kept = []
         for n, rng in ((1, {"from": "P", "to": "P"}), (2, None)):  # ▶ on the box alone, then the whole flow
             run = self.admin.json("POST", "/api/runs", {"version_id": vid, "max_attempts": 3, **({"range": rng} if rng else {}),
-                                                        "inputs": [{"box": "P", "port": "in", "data": {"n": n}}]})["run_id"]
+                                                        "inputs": [{"box": "P", "port": "in", "blank": True, "data": {"n": n}}]})["run_id"]
             seen = watch(run)
             tries = sorted({r["try"] for st in seen for r in st.get("retrying") or []})
             self.assertEqual(tries[-1:], [3], f"the window said which try came next: {tries}")
@@ -3854,7 +3962,7 @@ else:
 
         # no fail pipe chosen: the file stays with the failed job, and the run says so
         f2 = flow([box("Q", requires=[t], executor={"type": "python", "scripts": [bad], "main": "พัง.py"})], [])
-        run = self.start(f2, [{"box": "Q", "port": "in", "data": {"n": 9}}], max_attempts=1)
+        run = self.start(f2, [{"box": "Q", "port": "in", "blank": True, "data": {"n": 9}}], max_attempts=1)
         self.assertEqual(self.wait(run, timeout=60)["errors"][0]["went"], {"port": None})
         # a fail pipe that points at a way out the box no longer has: said when the flow is checked
         gone = flow([box("R", requires=[t], on_fail="ไม่มี")], [])
@@ -3869,7 +3977,7 @@ else:
                   gate("st", "store", ["in"], ["out"])],
                  [edge("A", "out", "B", "in"), edge("A", "out", "v", "in"), edge("v", "out", "st", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2, 3, 4, 5)],
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2, 3, 4, 5)],
                                    range={"from": "A", "to": "A"}))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         at = lambda n, k: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
@@ -3892,7 +4000,7 @@ else:
                   box("C", requires=[t])],
                  [edge("A", "out", "st", "in"), edge("st", "out", "v", "in"), edge("v", "out", "C", "in")])
         self.workers(1, [t])
-        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": 1}}]))
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}]))
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         self.admin.json("POST", "/api/valves", {"flow": name, "gate": "st", "open": True})
         with self.assertRaises(ApiError) as e:
@@ -3910,7 +4018,7 @@ else:
                     [edge("A", "out", "B", "in"), edge("A", "rej", "D", "in")])
         to_c = flow(to_b["nodes"], [edge("A", "out", "C", "in"), edge("A", "rej", "D", "in")])
         self.workers(1, [t])
-        st = self.wait(self.start_named(name, to_c, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+        st = self.wait(self.start_named(name, to_c, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)],
                                         range={"from": "A", "to": "A"}))
         self.assertEqual(st["results"], 2)
         s = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]
@@ -3924,7 +4032,7 @@ else:
         self.assertTrue(st["live"]["recent"])
         self.assertEqual({tuple(r["ports"]) for r in st["live"]["recent"]}, {()}, "stayed at A")
         # a whole run: A's piece goes out of "out" only, so only that pipe shows it
-        st = self.wait(self.start_named(name, to_b, [{"box": "A", "port": "in", "data": {"n": 3}}]))
+        st = self.wait(self.start_named(name, to_b, [{"box": "A", "port": "in", "blank": True, "data": {"n": 3}}]))
         self.assertEqual({tuple(r["ports"]) for r in st["live"]["recent"] if r["box"] == "A"}, {("out",)})
 
     def test_p13b_stopped_work_of_a_first_box_with_no_input_is_done_by_its_play(self):
@@ -3950,7 +4058,7 @@ else:
         t = "p13"
         self.workers(1, [t])
         f = flow([box("S", ins=(), requires=[t]), box("B", requires=[t])], [edge("S", "out", "B", "in")])
-        run = self.start(f, [{"box": "S", "port": "", "data": {"n": 0}}], series={"conc": 2, "rounds": 2})
+        run = self.start(f, [{"box": "S", "port": "", "blank": True, "data": {"n": 0}}], series={"conc": 2, "rounds": 2})
         st = self.wait(run, timeout=60)
         self.assertEqual(st["state"], "finished")
         jobs = list(self.db.jobs.find({"run_id": run}))
@@ -3970,7 +4078,7 @@ else:
         t = "p12"
         self.workers(1, [t], slots=2)
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 5})], [])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 10, "rounds": 1})
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], series={"conc": 10, "rounds": 1})
         top, deadline = 0, time.time() + 40
         while time.time() < deadline:
             top = max(top, self.db.jobs.count_documents({"run_id": run, "status": "CLAIMED"}))
@@ -3998,8 +4106,8 @@ else:
             time.sleep(0.3)
         a, b = (ws[k] for k in sorted(ws))
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 25})], [])
-        ra = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 40, "rounds": 1}, workers=[a])
-        rb = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 12, "rounds": 1}, workers=[b])
+        ra = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], series={"conc": 40, "rounds": 1}, workers=[a])
+        rb = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], series={"conc": 12, "rounds": 1}, workers=[b])
         top, deadline = {a: 0, b: 0}, time.time() + 60
         while time.time() < deadline:
             for w in (a, b):
@@ -4025,7 +4133,7 @@ else:
 
         # a stopped run before any machine is on: its work waits at box A
         old = self.admin.json("POST", "/api/runs", {"version_id": vid, "series": {"conc": 2, "rounds": 1},
-                                                     "inputs": [{"box": "A", "port": "in", "data": {"n": 0}}]})["run_id"]
+                                                     "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 0}}]})["run_id"]
         self.admin.json("POST", f"/api/runs/{old}/stop", {"how": "finish"})
         self.assertEqual(stock()["A"], {"here": 0, "held": 2, "ready": 2})
         pcs = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
@@ -4043,7 +4151,7 @@ else:
         self.assertEqual((s["A"]["here"], s["A"]["held"], s["B"]["ready"]), (1, 0, 1), "A's piece sits at A, waits for B")
 
         # a run of A → B: what B made sits at B, waiting for C through the valve
-        run = self.start_named(name, f, [{"box": "A", "port": "in", "data": {"n": i}} for i in (1, 2)],
+        run = self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)],
                                range={"from": "A", "to": "B"})
         self.wait(run)
         s = stock()
@@ -4086,7 +4194,7 @@ else:
         t = "p5"
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 0.2})], [])
         self.workers(1, [t])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {}}], series={"conc": 1, "forever": True, "targets": {"minutes": 1}})
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {}}], series={"conc": 1, "forever": True, "targets": {"minutes": 1}})
         self.db.runs.update_one({"_id": run}, {"$set": {"series.until": self.db.runs.find_one({"_id": run})["created_at"]}})
         st = self.wait_state(run, ("stopped",), timeout=30)
         self.assertIn("ครบเวลา 1 นาที", st["stop"]["why"])
@@ -4100,7 +4208,7 @@ else:
             time.sleep(0.1)
         self.assertIsNotNone(w1, "the second machine joined")
         chosen = w1["_id"]
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(8)],
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(8)],
                          series={"conc": 1, "rounds": 1}, workers=[chosen])
         self.wait(run)
         self.assertEqual({j["lease"]["worker"] for j in self.db.jobs.find({"run_id": run})}, {chosen})
@@ -4109,7 +4217,7 @@ else:
         t = "p7"
         f = flow([box("S", requires=[t], executor={"type": "passthrough", "delay": 2.5})], [])
         self.workers(1, [t], slots=2)
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])
         deadline = time.time() + 30
         live = {}
         while time.time() < deadline:
@@ -4136,7 +4244,7 @@ else:
         self.assertEqual((row["approved"], row["online"]), (False, True), "the owner sees it waiting")
         self.admin.json("POST", f"/api/workers/{reg['worker_id']}/approve")
         f = flow([box("S", requires=[t])], [])
-        run = self.start(f, [{"box": "S", "port": "in", "data": {"n": i}} for i in range(2)])
+        run = self.start(f, [{"box": "S", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])
         self.admin.json("POST", f"/api/workers/{reg['worker_id']}/pause", {"paused": True})
         self.assertIsNone(w.json("POST", "/api/worker/claim", {"tags": [t]})["job"], "a paused machine takes nothing new")
         self.admin.json("POST", f"/api/workers/{reg['worker_id']}/pause", {"paused": False})
@@ -4162,7 +4270,7 @@ else:
         reg = Client(self.url).json("POST", "/api/workers/register", {"name": "p10-busy", "tags": [t], "slots": 1},
                                     headers={"X-Join-Token": JOIN})
         w = Client(self.url, reg["key"])
-        run = self.start(flow([box("S", requires=[t])], []), [{"box": "S", "port": "in", "data": {"n": 1}}])
+        run = self.start(flow([box("S", requires=[t])], []), [{"box": "S", "port": "in", "blank": True, "data": {"n": 1}}])
         job = w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]
         self.db.workers.update_one({"_id": reg["worker_id"]}, {"$set": {"last_seen": datetime.now(timezone.utc) - timedelta(minutes=10)}})
         mine = lambda: next(x for x in self.admin.json("GET", "/api/workers")["workers"] if x["worker_id"] == reg["worker_id"])  # noqa: E731
@@ -4200,7 +4308,7 @@ else:
         tag = "x1"
         fa, fb = self._factories(tag, "x1-ส่ง", "x1-รับ")
         self.workers(1, [tag], slots=2)
-        st = self.wait(self._run_as("x1-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(3)])["run_id"])
+        st = self.wait(self._run_as("x1-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(3)])["run_id"])
         self.assertEqual(st["results"], 0, "what went to the other factory is not a result here")
         self.assertIn("ส่งไป x1-รับ 3 ชิ้น", st["gates"]["S"]["detail"])
         self.assertEqual(self.admin.json("GET", "/api/flows/x1-รับ/inbox")["waiting"], {"ib": 3})
@@ -4228,14 +4336,14 @@ else:
         _, fb = self._factories(tag, "x1b-ส่ง", "x1b-รับ")
         self.admin.json("POST", "/api/flows/x1b-รับ/publish", fb)
         self.workers(1, [tag], slots=2)
-        r = self._run_as("x1b-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 1}}], range={"boxes": ["A"], "label": "เขียน"},
+        r = self._run_as("x1b-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}], range={"boxes": ["A"], "label": "เขียน"},
                          series={"conc": 1, "rounds": 1})
         st = self.wait(r["run_id"])
         self.assertEqual(st["range"]["out_of_range"], 0, st["range"])
         self.assertEqual(self.admin.json("GET", "/api/flows/x1b-รับ/inbox")["waiting"], {"ib": 1}, "the group's work went on to the other factory")
         # the way out closed: what the next run of A makes waits in front of the valve, for the send gate
         self.admin.json("POST", "/api/valves", {"flow": "x1b-ส่ง", "gate": "v", "open": False})
-        st = self.wait(self._run_as("x1b-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 2}}])["run_id"])
+        st = self.wait(self._run_as("x1b-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": 2}}])["run_id"])
         self.admin.json("POST", "/api/valves", {"flow": "x1b-ส่ง", "gate": "v", "open": True})
         stock = self.admin.json("GET", "/api/flows/x1b-ส่ง/stock")["boxes"]
         self.assertEqual(stock.get("S", {}).get("ready"), 1, stock)
@@ -4254,7 +4362,7 @@ else:
         deadline = time.time() + 30
         while self.admin.json("GET", f"/api/runs/{rb}")["jobs"].get("CLAIMED", 0) < 1 and time.time() < deadline:
             time.sleep(0.2)
-        st = self.wait(self._run_as("x2-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": i}} for i in range(2)])["run_id"])
+        st = self.wait(self._run_as("x2-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])["run_id"])
         self.assertEqual(self.admin.json("GET", "/api/flows/x2-รับ/inbox")["waiting"], {}, "nothing waits")
         st = self.wait(rb)
         got = sorted(x["data"]["n"] for x in self.admin.json("GET", f"/api/runs/{rb}/results") if "n" in (x["data"] or {}))
@@ -4276,7 +4384,7 @@ else:
         fa, fb = self._factories(tag, "x3-ส่ง", "x3-รับ", autostart=True)
         self.admin.json("PUT", "/api/flows/x3-รับ", fb)  # what starts is the saved flow
         self.workers(1, [tag], slots=2)
-        self.wait(self._run_as("x3-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 7}}])["run_id"])
+        self.wait(self._run_as("x3-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": 7}}])["run_id"])
         deadline = time.time() + 30
         run = None
         while time.time() < deadline and not run:
@@ -4432,7 +4540,7 @@ else:
         wk = next(x for x in self.admin.json("GET", "/api/workers")["workers"] if x["worker_id"] == wk["worker_id"])
         self.assertTrue(wk["approved"], "one approval lets the person and the machine in")
         # the owner's run is never done on the member's machine (their Codex quota is theirs)
-        run = self.start(flow([box("A", requires=[tag])], []), [{"box": "A", "port": "in", "data": {"n": 1}}])
+        run = self.start(flow([box("A", requires=[tag])], []), [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}])
         deadline = time.time() + 30
         while time.time() < deadline and not next(x for x in self.admin.json("GET", "/api/workers")["workers"]
                                                   if x["worker_id"] == wk["worker_id"])["online"]:
@@ -4599,12 +4707,12 @@ else:
         self.db.central.settings.update_one({"_id": "team_share"}, {"$pull": {"names": "m3-รับ"}})
 
         # the owner's runs: seen, not stopped by a member · runs of flows not opened: not there
-        own = self.start({**f, "name": "t"}, [{"box": "A", "port": "in", "data": {"n": 1}}])
+        own = self.start({**f, "name": "t"}, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}])
         with self.assertRaises(ApiError) as e:
             web.json("GET", f"/api/team/runs/{own}", headers=key)
         self.assertEqual(e.exception.status, 404, "a run of a flow not opened to the team")
         v2 = self.admin.json("POST", "/api/flows/" + urllib.parse.quote(name) + "/publish", f)
-        boss = self.admin.json("POST", "/api/runs", {"version_id": v2["version_id"], "inputs": [{"box": "A", "port": "in", "data": {"n": 2}}]})["run_id"]
+        boss = self.admin.json("POST", "/api/runs", {"version_id": v2["version_id"], "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 2}}]})["run_id"]
         st = web.json("GET", f"/api/team/runs/{boss}", headers=key)
         self.assertFalse(st["mine"])
         self.assertNotIn("by", st)
@@ -4614,7 +4722,7 @@ else:
         self.admin.json("POST", f"/api/runs/{boss}/cancel")
         self.admin.json("POST", f"/api/runs/{own}/cancel")
         # the member stops their own run
-        run2 = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": [{"box": "A", "port": "in", "data": {"n": 3}}]},
+        run2 = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 3}}]},
                         headers=key)["run_id"]
         web.json("POST", f"/api/team/runs/{run2}/cancel", {}, headers=key)
         # view only: may look, may not run
@@ -4719,7 +4827,7 @@ else:
 
         # "หลายโรงงาน": one press of ▶, a run in each factory, both the member's, on their machine
         res = web.json("POST", "/api/team/runs/group", {"version_id": v["version_id"], "factories": ["m4-ส่ง", "m4-รับ"],
-                                                  "inputs": [{"box": "A", "port": "in", "data": {"n": 5}}]}, headers=key)
+                                                  "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 5}}]}, headers=key)
         self.assertEqual([x["flow"] for x in res["runs"]], ["m4-รับ", "m4-ส่ง"], "the end of the pipe first")
         rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "m4-รับ")
         st = self.wait(rb, timeout=60)
@@ -4735,7 +4843,7 @@ else:
 
         # one factory only: what it sends waits at the other one (not in the owner's inbox), until taken
         run = web.json("POST", "/api/team/runs", {"version_id": v["version_id"],
-                                                  "inputs": [{"box": "A", "port": "in", "data": {"n": 6}}]}, headers=key)["run_id"]
+                                                  "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 6}}]}, headers=key)["run_id"]
         self.wait(run, timeout=60)
         self.assertEqual(self.admin.json("GET", "/api/flows/m4-รับ/inbox")["waiting"], {}, "not in the owner's inbox")
         qb = urllib.parse.quote("m4-รับ")
@@ -4855,11 +4963,11 @@ else:
         fa, fb = self._factories(tag, "p11-ส่ง", "p11-รับ")
         self.admin.json("PUT", "/api/flows/p11-รับ", fb)
         self.workers(1, [tag], slots=2)
-        st = self.wait(self._run_as("p11-ส่ง", fa, [{"box": "A", "port": "in", "data": {"n": 1}}])["run_id"])
+        st = self.wait(self._run_as("p11-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}])["run_id"])
         self.assertEqual(self.admin.json("GET", "/api/flows/p11-รับ/stock")["boxes"]["B"]["ready"], 1, "waits in the inbox, for B")
         va = self.admin.json("POST", "/api/flows/p11-ส่ง/publish", fa)["version_id"]
         res = self.admin.json("POST", "/api/runs/group", {"version_id": va, "factories": ["p11-รับ"],
-                                                    "inputs": [{"box": "A", "port": "in", "data": {"n": 2}}]})
+                                                    "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 2}}]})
         rb = next(x["run_id"] for x in res["runs"] if x["flow"] == "p11-รับ")
         self.wait(res["run_id"])
         self.wait(rb)
@@ -5033,7 +5141,7 @@ class ServerLifeTests(unittest.TestCase):
                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         self.addCleanup(lambda: (w.kill(), w.wait(), log.close()))
         v = admin.json("POST", "/api/flows/t/publish", f)
-        run = admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": [{"box": "S", "port": "in", "data": {"n": 1}}]})["run_id"]
+        run = admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": [{"box": "S", "port": "in", "blank": True, "data": {"n": 1}}]})["run_id"]
         deadline = time.time() + 30
         while not self.db.gate_timers.count_documents({"run_id": run}) == 3 and time.time() < deadline:
             time.sleep(0.2)
@@ -5114,7 +5222,7 @@ class ServerLifeTests(unittest.TestCase):
         # things change after the backup
         admin.json("PUT", "/api/flows/ผังใหม่", {**f, "name": "ผังใหม่"})
         (self.tmp / "flows" / "ผังสำรอง.json").unlink()
-        run2 = admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": [{"box": "S", "port": "in", "data": {"n": 2}}]})["run_id"]
+        run2 = admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": [{"box": "S", "port": "in", "blank": True, "data": {"n": 2}}]})["run_id"]
 
         r = self.cli("restore", b["name"], "--yes", server_url=s.url)
         self.assertNotEqual(r.returncode, 0, "no restore while the Server runs")

@@ -151,7 +151,19 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
     : <><b className="lv-error" title="งานรออยู่ในคิว แต่ไม่มีเครื่องไหนออนไลน์มาหยิบ">⚠ ไม่มีเครื่องรับงาน งานไม่เดิน</b>{!TEAM && <StartWorker note={false} />}</>;
   const canAct = run.mine !== false; // in the team web: only the member's own run is stopped from here
   // a factory of a group with nothing to do yet waits for what the others send through the pipes (phase 7 10F)
-  const stateText = run.state === "waiting" && run.group?.some((g) => g.state === "running") ? "รอของจากโรงงานอื่นในรอบ" : STATE[run.state];
+  const stateText = run.state === "waiting" && ser?.wait ? "⏳ กำลังรองาน"
+    : run.state === "waiting" && run.group?.some((g) => g.state === "running") ? "รอของจากโรงงานอื่นในรอบ" : STATE[run.state];
+  // ⏳ รอรับงาน (phase 7 item 172, owner 19 Nov 2026: "ไม่งั้นคนกดรันจะคิดว่าตัวเองค้าง ควรมีอะไรบางอย่างเขียนว่ากำลังรองาน"):
+  // which boxes it waits at, what it took so far, how long is left
+  const waitAt = run.range ? (run.range.group != null ? `กรุ๊ป ${run.range.group}` : run.range.boxes != null ? `${run.range.boxes} กล่องที่ติ๊ก`
+    : boxLabel(run.range.from)) : "";
+  const left = ser?.wait && t.minutes != null ? Math.max(0, t.minutes - ser.minutes) : null;
+  const waitNote = ser?.wait && (run.state === "waiting" || run.state === "running") ? (
+    <span className="lv-wait" title={`รอบนี้ไม่ได้ค้าง · งานที่กล่องก่อนหน้าส่งมาที่ ${waitAt} (จากเครื่องไหนหรือรอบไหนก็ได้) หยิบมาทำเอง ทีละไม่เกิน ${ser.conc.toLocaleString()} งาน จนถึงเป้าหยุด`}>
+      {run.state === "waiting" ? <>เฝ้า <b>{waitAt}</b> อยู่<span className="dots" /> ยังไม่มีงานเข้ามา ไม่ได้ค้าง</> : <>⏳ รอรับงานที่ <b>{waitAt}</b></>}
+      {" "}· หยิบมาแล้ว {(run.taken ?? 0).toLocaleString()} ชิ้น · ผลลัพธ์ {run.results.toLocaleString()}
+      {left != null && <> · เหลือเวลา {Math.floor(left)}:{String(Math.floor((left % 1) * 60)).padStart(2, "0")} นาที</>}
+    </span>) : null;
   const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS));
   return (
     <div className={`run-panel ${run.state}${mini ? " mini" : ""}`}>
@@ -159,6 +171,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         // folded (the default): one line, so the board keeps its room (owner 9 Nov 2026)
         <div className="run-line">
           <b>{stateText}</b>
+          {waitNote}
           <div className="bar"><div style={{ width: `${pct}%` }} /></div>
           <span>งานเสร็จ {done}/{total}</span>
           {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
@@ -179,7 +192,9 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         <b>{stateText}</b>
         {by}
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
-        <span className="muted small">{ser?.waiting ? `ของที่คา ${(run.taken ?? 0).toLocaleString()} ชิ้น · ทีละ ${ser.conc.toLocaleString()} งาน`
+        {waitNote}
+        <span className="muted small">{ser?.wait ? `รับทีละ ${ser.conc.toLocaleString()} งาน`
+          : ser?.waiting ? `ของที่คา ${(run.taken ?? 0).toLocaleString()} ชิ้น · ทีละ ${ser.conc.toLocaleString()} งาน`
           : ser ? `พร้อมกัน ${ser.conc.toLocaleString()} ชุด${ser.rounds == null && ser.total == null ? " · วนไปเรื่อยๆ" : ""} · ชุดละ ${run.inputs} ซอง`
           : `${run.run_id} · ใส่ของ ${run.inputs} ซอง`}</span>
         <div className="bar"><div style={{ width: `${pct}%` }} /></div>
@@ -207,7 +222,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         )}
         <span className="grow" />
         <button onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
-        {run.state === "waiting" && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
+        {run.state === "waiting" && !ser?.wait && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
         {/* หยุด / รันต่อ / ยกเลิกรอบ live on the ▶ รัน button at the top, which turns into them while a run goes
             (owner 10 Nov 2026: "ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด … ไม่ใช่เอาปุ่มหยุด มาไว้แทปล่าง") */}
         {canAct && (goes || run.state === "stopping") && <span className="muted small">หยุด / ยกเลิก ที่ปุ่มบนสุด</span>}

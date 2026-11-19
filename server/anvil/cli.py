@@ -31,7 +31,7 @@ def _parse_input(c: Client, spec: str, count: int) -> list[dict]:
         return [{"box": box, "port": port, "items": [item], "data": None}]
     if value:
         return [{"box": box, "port": port, "items": [], "data": {"text": value}}]
-    return [{"box": box, "port": port, "items": [], "data": {"n": i}} for i in range(count)]
+    return [{"box": box, "port": port, "items": [], "data": {"n": i}, "blank": True} for i in range(count)]  # test packets, blank on purpose
 
 
 def _server_up(c: Client) -> bool:

@@ -94,7 +94,9 @@ export type LiveJobs = {
 export type SeriesView = { conc: number; rounds: number | null; total: number | null; launched: number; finished: number;
   targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now"; results: number; tokens: number; minutes: number;
   /** only what waited (phase 7 item 75): the pieces taken, no sets */
-  waiting?: boolean };
+  waiting?: boolean;
+  /** "⏳ รอรับงาน" (phase 7 item 172): the run keeps taking what comes to its boxes until a stop target */
+  wait?: boolean };
 export type ViewLink = { on: false } | { on: true; key: string; created_at: string; last_seen: string | null };
 /** what the run dialog sends besides the inputs */
 export type RunSettings = {
@@ -116,6 +118,8 @@ export type RunSettings = {
   box_workers?: Record<string, string[]>;
   /** with take: only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 โหมดโฟกัส" (phase 7 item 104) */
   pick?: string[];
+  /** "⏳ รอรับงาน" (phase 7 item 172): with take "first" and a stop target, the run waits for what comes to its boxes */
+  wait?: true;
 };
 /** phase 7 10C: a factory and the inboxes (receive gates) other factories can send to */
 export type FactoryInfo = { name: string; inboxes: { id: string; label: string; format: string | null; autostart: boolean }[] };
@@ -129,7 +133,12 @@ export type SavedRun = { perSet: number; conc: number; rounds: number; forever: 
   /** "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group node picked; its boxes are worked out when it runs */
   group?: string;
   /** "หลายกล่อง" (phase 7 item 131, owner 18 Nov 2026: "ติ๊กว่า 1 3 5 มันก็จะรันกล่อง 1 3 5"): the boxes ticked */
-  boxes?: string[] };
+  boxes?: string[];
+  /** what the run works on (phase 7 item 172): what waits · new pieces · both · ⏳ รอรับงาน. Missing (saved before):
+   *  new pieces, as ▾ ran them then */
+  src?: "stock" | "new" | "both" | "wait";
+  /** blank envelopes put into the first box with an in-port, said by hand (phase 7 item 172: never put in by itself) */
+  blanks?: number };
 /** average / lowest / highest over n values (sum: tokens only) */
 export type Stat = { avg: number; min: number; max: number; n: number; sum?: number };
 /** golden triangle of one box: time and tokens of finished jobs, scores QC gave to its pieces (score),
@@ -193,7 +202,8 @@ export type BoxLogs = { box: string; label: string; total: number; jobs: { job_i
 export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: string | null; at: string | null;
   /** the files the job that made this piece got (to show what the box itself added) */
   input_items: { name: string; sha256: string; size: number }[] };
-export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown };
+/** blank: a blank envelope on purpose (no file, no text); the Server refuses one that does not say so (phase 7 item 172) */
+export type RunInput = { box: string; port: string; items?: { name: string; sha256: string; size: number }[]; data?: unknown; blank?: true };
 /** phase 7 10F: a row of the left tab's project list */
 /** what deleting a factory takes away (the question before it) */
 export type DeleteInfo = { name: string; running: number; in_the_way: RunInTheWay[]; pieces: number; runs: number; notes: number; waiting: number;
