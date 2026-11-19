@@ -1050,6 +1050,57 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(agents_md.read_text("utf-8"), "# ใหม่\n")
         self.req("POST", f"/api/projects/{q}/team", {"open": False})
 
+    def test_97_164_the_owner_groups_projects(self):  # (named 9x: runs after test_1, which counts the projects)
+        """🗂 Phase 7 item 164 (owner 19 Nov 2026: "โรงงานA -part1 xxx -part2 yyy … ถ้าคลิกที่โรงงาน A มันจะ ขยาย/ย่อ
+        part ได้"): the owner saves the whole layout at once; the left tab's list says it in order. A wrong layout is
+        refused with a Thai line and changes nothing. A rename keeps the project in its place, a removal takes it out.
+        The team sees only what is opened to it, and cannot arrange."""
+        names = ["กลุ่ม97 - Part1", "กลุ่ม97 - Part2", "กลุ่ม97 - Part3", "เดี่ยว97"]
+        for n in names:
+            self.assertEqual(self.req("POST", "/api/projects", {"name": n})[0], 200)
+        layout = {"groups": [{"name": "กลุ่ม97", "projects": ["กลุ่ม97 - Part2", "กลุ่ม97 - Part1", "กลุ่ม97 - Part3"]},
+                             {"name": "ว่าง97", "projects": []}]}
+        s, r = self.req("POST", "/api/projects/groups", layout)
+        self.assertEqual(s, 200, r)
+        ov = self.req("GET", "/api/projects/overview")[1]
+        self.assertEqual(ov["groups"], layout["groups"], "in the owner's order, the empty group kept")
+
+        def refused(body, status=422):
+            s, r = self.req("POST", "/api/projects/groups", body)
+            self.assertEqual(s, status, f"{body}: {r}")
+            self.assertRegex(r["detail"], "[ก-๙]", r)
+            self.assertEqual(self.req("GET", "/api/projects/overview")[1]["groups"], layout["groups"], f"{body}: nothing changed")
+
+        refused({})  # an empty body would have wiped every group
+        refused({"groups": "ทั้งหมด"})
+        refused({"groups": [{"name": "ก", "projects": ["เดี่ยว97"]}, {"name": "ข", "projects": ["เดี่ยว97"]}]})
+        refused({"groups": [{"name": "ซ้ำ", "projects": []}, {"name": "ซ้ำ ", "projects": []}]})
+        refused({"groups": [{"name": "ไม่มีกลุ่ม", "projects": []}]})
+        refused({"groups": [{"name": " ", "projects": []}]})
+        refused({"groups": [{"name": "ก", "projects": [], "open": True}]})
+        refused({"groups": [{"name": "ก", "projects": ["ไม่มีจริง97"]}]}, 409)
+
+        # ✎ a rename keeps its place; a project taken off the list leaves its group
+        q = urllib.parse.quote("กลุ่ม97 - Part1")
+        s, r = self.req("POST", f"/api/projects/{q}/rename", {"new_name": "กลุ่ม97 - Part1 ใหม่", "folder": False})
+        self.assertEqual(s, 200, r)
+        self.req("DELETE", f"/api/projects/{urllib.parse.quote('กลุ่ม97 - Part3')}")
+        g = self.req("GET", "/api/projects/overview")[1]["groups"][0]
+        self.assertEqual(g, {"name": "กลุ่ม97", "projects": ["กลุ่ม97 - Part2", "กลุ่ม97 - Part1 ใหม่"]})
+
+        # 👥 the team: only what is opened to it, no group left empty, and no arranging
+        self.assertEqual(self.req("POST", f"/api/projects/{urllib.parse.quote('กลุ่ม97 - Part2')}/team", {"open": True})[0], 200)
+        far = {"X-Forwarded-For": "203.0.113.164"}
+        s, m = self.req("POST", "/api/members/request", {"name": "จัดกลุ่ม"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        tg = self.req("GET", "/api/team/overview", headers=key)[1]["groups"]
+        self.assertIn({"name": "กลุ่ม97", "projects": ["กลุ่ม97 - Part2"]}, tg)
+        self.assertNotIn("ว่าง97", [x["name"] for x in tg])
+        self.assertIn(self.req("POST", "/api/projects/groups", {"groups": []}, key)[0], (401, 403))
+        self.assertEqual(self.req("POST", "/api/projects/groups", {"groups": []})[0], 200)
+        self.assertEqual(self.req("GET", "/api/projects/overview")[1]["groups"], [], "groups [] = no groups at all")
+
     def test_91_editing_a_flow_together(self):  # (runs after test_1, which counts the projects)
         """Phase 7 item 6: two people in one room see each other's changes in order, locks hold, the folder follows."""
         name = "แก้ร่วมกัน"

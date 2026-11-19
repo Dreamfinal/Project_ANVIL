@@ -551,6 +551,7 @@ class Registry:
                 j = {}
         j.setdefault("projects", {})
         j.setdefault("seen", [])
+        j.setdefault("groups", [])
         return j
 
     def save(self, j: dict[str, Any]) -> None:
@@ -594,6 +595,8 @@ class Registry:
             j = self.load()
             if j["projects"].pop(name, None) is None:
                 return False
+            for g in j["groups"]:  # out of its group too (the group itself stays, the owner deletes it)
+                g["projects"] = [n for n in g["projects"] if n != name]
             self.save(j)
             return True
 
@@ -602,6 +605,25 @@ class Registry:
             j = self.load()
             e = j["projects"].pop(old, None) or {}
             j["projects"][new] = {**e, "path": str(folder), "opened_at": now_iso()}
+            for g in j["groups"]:  # stays in its group, at its place
+                g["projects"] = [new if n == old else n for n in g["projects"]]
+            self.save(j)
+
+    def groups(self) -> list[dict[str, Any]]:
+        """🗂 The left tab's groups (phase 7 item 164): [{name, projects}] in the owner's order. A project in no
+        group is listed under "ไม่มีกลุ่ม"."""
+        return self.load()["groups"]
+
+    def set_groups(self, groups: list[dict[str, Any]]) -> None:
+        """The whole layout at once. A name not on this list is refused (renamed or removed meanwhile: the page
+        asks again), never kept or dropped quietly."""
+        with self.lock:
+            j = self.load()
+            unknown = [n for g in groups for n in g["projects"] if n not in j["projects"]]
+            if unknown:
+                raise ProjectError(409, f"ไม่มีโปรเจกต์ชื่อ {', '.join(unknown)} ในเครื่องนี้แล้ว (อาจถูกเปลี่ยนชื่อหรือลบ) "
+                                        "โหลดหน้าจัดกลุ่มใหม่แล้วลองอีกครั้ง", "NOT_FOUND", {"unknown": unknown})
+            j["groups"] = [{"name": g["name"], "projects": list(g["projects"])} for g in groups]
             self.save(j)
 
     def seen(self, pid: str | None) -> bool:

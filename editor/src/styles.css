@@ -120,6 +120,30 @@ select + textarea, select + select { margin-top: 6px; }
 .proj-person { font-size: 11px; padding: 0 6px; border: 1px solid; border-radius: 99px; background: #fff; }
 .proj-row-sends { font-size: 11px; color: var(--muted); padding-left: 14px; overflow-wrap: anywhere; }
 .proj-more { margin-top: 6px; text-align: left; padding: 4px 7px; }
+/* 🗂 groups of the project list (phase 7 item 164) */
+.proj-group { display: flex; flex-direction: column; gap: 2px; }
+.proj-group-head { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; width: 100%; padding: 6px 7px;
+  border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; font-size: 13px; }
+.proj-group-head:hover { background: #f4f3ee; }
+.proj-group.none .proj-group-head { color: var(--muted); }
+.proj-caret { flex: none; width: 10px; font-size: 11px; color: var(--muted); }
+.proj-count { flex: none; font-size: 11px; font-weight: 400; color: var(--muted); }
+.proj-group-rows { display: flex; flex-direction: column; gap: 2px; margin-left: 9px; padding-left: 6px; border-left: 1px solid var(--line); }
+.proj-row.in-group { font-size: 12.5px; padding: 4px 7px; }
+.proj-row.in-group .proj-row-name { font-weight: 500; }
+.modal.grp-dialog { width: min(640px, 94vw); max-height: 88vh; }
+.grp-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.grp-card { border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.grp-card.none { background: #faf9f6; }
+.grp-head { display: flex; align-items: center; gap: 6px; }
+.grp-head input { flex: 1; min-width: 0; font-weight: 600; }
+.grp-item { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 12px; border-radius: 6px; font-size: 13px; }
+.grp-item:hover { background: #f4f3ee; }
+.grp-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.grp-arrow { padding: 1px 6px; font-size: 11px; }
+.grp-del { padding: 1px 6px; }
+.grp-move { max-width: 150px; font-size: 12px; }
+.grp-empty { padding: 2px 12px; }
 .palette-tip { margin: 0 4px 6px; }
 .part { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: grab; border: 1px solid transparent;
   touch-action: none; font-size: 13px; }

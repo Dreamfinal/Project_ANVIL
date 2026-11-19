@@ -202,6 +202,10 @@ export type ProjectRow = { name: string; missing: boolean; team: boolean; runnin
   people: { name: string; side: string; color: string }[]; sends: string[];
   /** a member made it from the team web (+ โรงงานใหม่) */
   made_by?: string | null };
+/** 🗂 a group of the left tab's project list (phase 7 item 164): its projects top first. A project in no group is
+ *  listed under NO_GROUP. The owner arranges them; the team sees the groups of what is opened to it. */
+export type ProjectGroup = { name: string; projects: string[] };
+export const NO_GROUP = "ไม่มีกลุ่ม";
 /** phase 7 10E: work sitting at a box over every run · here = finished pieces / results sitting there ·
  *  held = pieces of a stopped run not worked on yet · ready = what "▶" on the box would work on now */
 /** release: 📥 กล่องเก็บของ only, what "ปล่อยออก" sends along its pipe (phase 7 item 49) */
@@ -298,6 +302,8 @@ export const ALL: Pick = { all: true };
 
 export const projectsApi = {
   list: () => call<ProjectsList>("GET", "/api/projects"),
+  /** 🗂 จัดกลุ่มโปรเจกต์: the whole layout at once ([] = no groups); the owner only */
+  saveGroups: (groups: ProjectGroup[]) => call<{ groups: ProjectGroup[] }>("POST", "/api/projects/groups", { groups }),
   create: (name: string, root: string, copy_from?: string) =>
     call<{ name: string; path: string }>("POST", "/api/projects", { name, ...(root ? { root } : {}), ...(copy_from ? { copy_from } : {}) }),
   inspect: (path: string) => call<{ project: ProjectCheck | null; path: string }>("POST", "/api/projects/inspect", { path }),
@@ -424,7 +430,7 @@ export const api = {
       factories?.length ? { version_id, inputs, factories, ...rest, ...(take === "all" ? { take } : {}) } : { version_id, inputs, ...settings });
   },
   /** the left tab's project list: who has each open, running, sends to (phase 7 10F) */
-  projectsOverview: () => call<{ projects: ProjectRow[] }>("GET", "/api/projects/overview"),
+  projectsOverview: () => call<{ projects: ProjectRow[]; groups?: ProjectGroup[] }>("GET", "/api/projects/overview"),
   /** "▶" on a box: a run of that box alone with what waits for it (phase 7 10E) */
   runBox: (version_id: string, box: string) => call<{ run_id: string; inputs: number; box: string }>("POST", "/api/runs/box", { version_id, box }),
   /** "ปล่อยออก" on a 📥 กล่องเก็บของ: what is kept there goes along its pipe, on through the rest of the flow */

@@ -473,6 +473,37 @@ class ProjectTeam(Strict):
     open: bool
 
 
+NO_GROUP = "ไม่มีกลุ่ม"
+"""Where the left tab lists a project in no group: not a name a group may take."""
+
+
+class ProjectGroup(Strict):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    projects: Annotated[list[Text], Field(max_length=MAX_IDS)]
+    """its projects, top first; [] = an empty group (kept until the owner deletes it)"""
+
+
+class ProjectGroups(Strict):
+    """🗂 จัดกลุ่มโปรเจกต์ (phase 7 item 164): the whole layout at once, groups top first. A project in no group is
+    listed under "ไม่มีกลุ่ม"; groups [] = no groups at all. Required: an empty body would have wiped every group."""
+    groups: Annotated[list[ProjectGroup], Field(max_length=500)]
+
+    @model_validator(mode="after")
+    def _once(self):
+        names = [g.name.casefold() for g in self.groups]
+        if NO_GROUP.casefold() in names:
+            raise ValueError(f'ตั้งชื่อกลุ่มว่า "{NO_GROUP}" ไม่ได้ ชื่อนี้ใช้กับโปรเจกต์ที่ยังไม่อยู่ในกลุ่มไหน')
+        twice = sorted({g.name for g in self.groups if names.count(g.name.casefold()) > 1})
+        if twice:
+            raise ValueError(f"มีกลุ่มชื่อซ้ำกัน: {', '.join(twice)}")
+        seen: set[str] = set()
+        for p in (p for g in self.groups for p in g.projects):
+            if p in seen:
+                raise ValueError(f"โปรเจกต์ {p} อยู่ได้กลุ่มเดียว")
+            seen.add(p)
+        return self
+
+
 class TeamFlowCreate(Strict):
     """+ โรงงานใหม่ from the team web: empty, or a copy of a flow opened to the team."""
     name: Text

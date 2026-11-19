@@ -13,7 +13,7 @@ const when = (iso: string | null | undefined) => {
 };
 const parentOf = (p: string) => p.replace(/[\\/][^\\/]+[\\/]?$/, "") || p;
 
-export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate, onOpenFolder, onClose, onDeleted, onRenamed, say }: {
+export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate, onOpenFolder, onClose, onDeleted, onRenamed, onArrange, say }: {
   current: string | null; unsaved: string | null;
   onOpen: (name: string) => void; onOpenLegacy: (name: string) => void;
   onCreate: () => void; onOpenFolder: (start?: string) => void; onClose: (() => void) | null;
@@ -21,6 +21,8 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   onDeleted: (name: string) => void;
   /** a factory got a new name (the canvas follows when it is the one open) */
   onRenamed: (from: string, r: FolderStamp & { name: string; path: string }) => void;
+  /** 🗂 จัดกลุ่มโปรเจกต์ (phase 7 item 164) */
+  onArrange: () => void;
   say: (m: string) => void;
 }) {
   // ✎ เปลี่ยนชื่อ (owner 10 Nov 2026: "นอกจากลบ แล้ว อยากให้มีปุ่มเปลี่ยนชื่อโรงงานด้วย")
@@ -102,6 +104,7 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
         <div className="row-btns" style={{ margin: "12px 0 4px" }}>
           <button className="proj-new" onClick={onCreate}>+ สร้างโปรเจกต์ใหม่</button>
           <button onClick={() => onOpenFolder()}>📂 เปิดโฟลเดอร์…</button>
+          <button onClick={onArrange} disabled={!list?.projects.length} title="จัดโปรเจกต์เป็นกลุ่มในแถบซ้าย">🗂 จัดกลุ่ม…</button>
         </div>
         {err && <div className="lv-error small">ต่อ Server ไม่ได้: {err}</div>}
         {!list && !err && <div className="muted small">กำลังโหลด…</div>}

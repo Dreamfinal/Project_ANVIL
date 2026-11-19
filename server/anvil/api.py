@@ -34,7 +34,7 @@ from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStat
                      LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave,
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet,
-                     ProjectCreate, ProjectDelete, ProjectOpen, ProjectPanel,
+                     ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
@@ -636,12 +636,25 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
                     "people": people.get(name, []), "made_by": made.get(name),
                     "sends":sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]})})
     out.sort(key=lambda x: x["name"])
-    return {"projects": out}
+    # 🗂 the owner's groups (phase 7 item 164); the team sees only the projects opened to it, and no group left empty
+    listed = {p["name"] for p in out}
+    groups = [{"name": g["name"], "projects": [n for n in g["projects"] if n in listed]} for g in registry().groups()]
+    if only is not None:
+        groups = [g for g in groups if g["projects"]]
+    return {"projects": out, "groups": groups}
 
 
 @app.get("/api/projects/overview", dependencies=[Depends(require_admin)])
 def projects_overview() -> dict[str, Any]:
     return _overview(None)
+
+
+@app.post("/api/projects/groups", dependencies=[Depends(require_admin)])
+def projects_groups(body: ProjectGroups) -> dict[str, Any]:
+    """🗂 จัดกลุ่มโปรเจกต์ (owner 19 Nov 2026: "โรงงานA -part1 -part2 … ถ้าคลิกที่โรงงาน A มันจะ ขยาย/ย่อ part ได้"):
+    the whole layout at once. The owner only: the team sees the groups, it does not arrange them."""
+    registry().set_groups([g.model_dump() for g in body.groups])
+    return {"groups": registry().groups()}
 
 
 @app.post("/api/projects", dependencies=[Depends(require_admin)])

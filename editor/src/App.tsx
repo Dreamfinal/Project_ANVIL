@@ -24,8 +24,9 @@ import IssueList from "./IssueList";
 import FlowEdge from "./FlowEdge";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
-import { api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
+import { api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
+import GroupsDialog from "./projects/GroupsDialog";
 import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSteadyApi, useSteadyProps, type LiveView, type Pulses } from "./context";
 import { demoFlow } from "./demo";
 import {
@@ -131,7 +132,7 @@ function changedFiles(a: Record<string, string>, b: Record<string, string>): str
 /** a box's parts as people call them (the "งานชนกัน" window) */
 const FIELD_WORDS: Record<string, string> = { label: "ชื่อ", x: "ตำแหน่ง", y: "ตำแหน่ง", parent: "กรุ๊ปที่อยู่", inputs: "พอร์ต", outputs: "พอร์ต", executor: "งานของกล่อง", gate: "ค่าของเกต", w: "ขนาด", h: "ขนาด", collapsed: "ยุบ/ขยาย" };
 type Proj = { name: string; path: string; stamp: string; files: Record<string, string> };
-type Screen = null | { k: "home" } | { k: "create"; root?: string; copyFrom?: string } | { k: "open"; start?: string };
+type Screen = null | { k: "home" } | { k: "groups"; back?: "home" } | { k: "create"; root?: string; copyFrom?: string } | { k: "open"; start?: string };
 
 function Editor() {
   const initial = useMemo(loadInitial, []);
@@ -1075,12 +1076,13 @@ function Editor() {
   const setLeftTab = (t: SideTab) => { setLeftTabState(t); try { localStorage.setItem("anvil.left.tab", t); } catch { /* private window */ } };
   const [overview, setOverview] = useState<ProjectRow[] | null>(null);
   const [overviewErr, setOverviewErr] = useState("");
+  const [overviewGroups, setOverviewGroups] = useState<ProjectGroup[]>([]);
   const showList = leftOpen && leftTab === "projects" && (!TEAM || teamLinked);
   useEffect(() => {
     if (!showList) return; // asked only while the list is on screen
     let alive = true;
     const tick = () => api.projectsOverview()
-      .then((r) => { if (alive) { setOverview(ifNew<ProjectRow[] | null>(r.projects)); setOverviewErr(""); } })
+      .then((r) => { if (alive) { setOverview(ifNew<ProjectRow[] | null>(r.projects)); setOverviewGroups(ifNew(r.groups ?? [])); setOverviewErr(""); } })
       .catch((e) => { if (alive) setOverviewErr(`โหลดรายการไม่ได้: ${(e as Error).message}`); });
     tick();
     const stop = every(tick, 6000);
@@ -2040,8 +2042,9 @@ function Editor() {
           {leftOpen ? (
             <Palette onDrop={dropPart} onClick={clickPart} overCanvas={overCanvas}
               collapsed={false} onToggle={() => setPanels({ left: false })} tab={leftTab} onTab={setLeftTab}
-              projects={<ProjectsTab rows={overview} error={overviewErr} current={proj?.name ?? null} onOpen={openFromTab}
-                onMore={() => setScreen({ k: "home" })} moreLabel={TEAM ? (teamCanRun ? "+ โรงงานใหม่ / หน้าแรกของทีม" : "หน้าแรกของทีม") : "+ โปรเจกต์ใหม่ / เปิดโฟลเดอร์…"} />}
+              projects={<ProjectsTab rows={overview} groups={overviewGroups} error={overviewErr} current={proj?.name ?? null} onOpen={openFromTab}
+                onMore={() => setScreen({ k: "home" })} moreLabel={TEAM ? (teamCanRun ? "+ โรงงานใหม่ / หน้าแรกของทีม" : "หน้าแรกของทีม") : "+ โปรเจกต์ใหม่ / เปิดโฟลเดอร์…"}
+                onArrange={TEAM ? undefined : () => setScreen({ k: "groups" })} />}
               notes={<NotesTab notes={notes} error={notesErr} usesOf={noteUses} canEdit={canEditNotes}
                 onOpen={setNoteOpen} onCreate={createNote} onPoint={setNoteLit} />} />
           ) : (
@@ -2228,7 +2231,11 @@ function Editor() {
           <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say}
             onOpen={(n) => { setScreen(null); openProject(n); }} onOpenLegacy={(n) => { setScreen(null); openLegacy(n); }}
             onCreate={() => setScreen({ k: "create" })} onOpenFolder={(start) => setScreen({ k: "open", start })}
-            onClose={proj || legacy ? () => setScreen(null) : null} onDeleted={closeDeleted} onRenamed={followRename} />
+            onClose={proj || legacy ? () => setScreen(null) : null} onDeleted={closeDeleted} onRenamed={followRename}
+            onArrange={() => setScreen({ k: "groups", back: "home" })} />
+        )}
+        {!TEAM && screen?.k === "groups" && (
+          <GroupsDialog say={say} onSaved={setOverviewGroups} onClose={() => setScreen(screen.back === "home" || !(proj || legacy) ? { k: "home" } : null)} />
         )}
         {screen?.k === "create" && (
           <CreateProject root={screen.root} copyFrom={screen.copyFrom} say={say}
