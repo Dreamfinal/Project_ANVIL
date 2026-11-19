@@ -1282,6 +1282,15 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .proj-item .name { font-weight: 700; font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .proj-item .path-line { word-break: break-all; }
 .proj-item .grow, .row-line .grow { flex: 1; min-width: 0; }
+/* 🗂 the projects page in the owner's groups (phase 7 item 164, like the left tab) */
+.home-group { margin-top: 10px; }
+.home-group-head { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 6px 8px; border: none;
+  border-radius: 8px; background: none; cursor: pointer; }
+.home-group-head:hover { background: #f4f3ee; }
+.home-group-name { font-weight: 700; font-size: 15px; }
+.home-group.none .home-group-name { color: var(--muted); font-weight: 600; }
+.home-group-rows { margin-left: 12px; padding-left: 10px; border-left: 2px solid var(--line); }
+.home-group-rows .proj-item { margin: 6px 0; }
 .tag { font-size: 11px; border-radius: 10px; padding: 1px 8px; background: #ede7fb; color: #7b3fe4; font-weight: 700; }
 .tag.warn { background: var(--warn-soft); color: var(--warn); }
 .proj-banner { background: #f7f2ff; border: 1px solid #d9c8fa; border-radius: 10px; padding: 9px 12px; margin: 12px 0 0; font-size: 13px; }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, projectNameProblem, projectsApi, runsInTheWay, type DeleteInfo, type FactoryLink, type FolderStamp, type FsList, type ProjectCheck, type ProjectsList, type RunInTheWay } from "../api";
+import { api, projectNameProblem, projectsApi, runsInTheWay, type DeleteInfo, type FactoryLink, type FolderStamp, type FsList, type ProjectCheck, type ProjectGroup, type ProjectItem, type ProjectsList, type RunInTheWay } from "../api";
+import { partLabel, sections, useGroupsOpen } from "./groups";
 
 /** หน้าโปรเจกต์, สร้างโปรเจกต์ใหม่, เปิดโฟลเดอร์ (phase 4 "โปรเจกต์ = โฟลเดอร์", demo project-folder.html) */
 
@@ -70,6 +71,14 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   const [busy, setBusy] = useState(false);
   const refresh = () => projectsApi.list().then((l) => { setList(l); setErr(""); }).catch((e) => setErr((e as Error).message));
   useEffect(() => { refresh(); }, []);
+  // 🗂 the owner's groups, the same as the left tab (phase 7 item 164; owner 19 Nov 2026: "ไหนๆตอนนี้ก็จัดกลุ่ม
+  // โปรเจคแล้ว หน้านี่ก็ควรจัดกลุ่มด้วยนะ"). Asked again on every refresh: a rename or delete here moves a project in them.
+  // Not had (an old Server) = the list is flat as before.
+  const [groups, setGroups] = useState<ProjectGroup[]>([]);
+  useEffect(() => { api.projectsOverview().then((r) => setGroups(r.groups ?? [])).catch(() => {}); }, [list]);
+  // open/closed is this page's own (kept in this browser): a group not said yet is open, this page shows everything
+  const [open, toggle] = useGroupsOpen("anvil.home.groups.open");
+  const parts = list && groups.length ? sections(list.projects, groups) : null;
   // phase 7 10C: which factory sends to which (from the saved flows)
   const [links, setLinks] = useState<FactoryLink[]>([]);
   useEffect(() => { api.factories().then((r) => setLinks(r.links)).catch(() => {}); }, []);
@@ -93,29 +102,15 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
       await refresh();
     } catch (e) { say((e as Error).message); }
   };
-  return (
-    <div className="modal-back">
-      <div className="modal proj-home" onClick={(e) => e.stopPropagation()}>
-        <div className="proj-head">
-          <h3>📁 โปรเจกต์</h3>
-          {onClose && <button className="link" onClick={onClose} title="กลับไปที่ผังที่เปิดอยู่">✕</button>}
-        </div>
-        <div className="small muted">แต่ละอันคือ 1 โฟลเดอร์ในเครื่อง · ก๊อบโฟลเดอร์ไปเครื่องอื่นแล้วกด "เปิดโฟลเดอร์" จะเห็นทั้งโรงงาน</div>
-        <div className="row-btns" style={{ margin: "12px 0 4px" }}>
-          <button className="proj-new" onClick={onCreate}>+ สร้างโปรเจกต์ใหม่</button>
-          <button onClick={() => onOpenFolder()}>📂 เปิดโฟลเดอร์…</button>
-          <button onClick={onArrange} disabled={!list?.projects.length} title="จัดโปรเจกต์เป็นกลุ่มในแถบซ้าย">🗂 จัดกลุ่ม…</button>
-        </div>
-        {err && <div className="lv-error small">ต่อ Server ไม่ได้: {err}</div>}
-        {!list && !err && <div className="muted small">กำลังโหลด…</div>}
-        {list && list.projects.length > 0 && <div className="muted small" style={{ marginTop: 10 }}>เปิดล่าสุด</div>}
-        {list?.projects.map((p) => (
+  /** one project; `label` is its name under its group (the group's name in front left out, only on screen) */
+  const item = (p: ProjectItem, label: string) => (
           <div key={p.name} className={`proj-item${p.missing ? " missing" : ""}`} role="button" tabIndex={0}
+            title={label !== p.name ? `ชื่อเต็ม: ${p.name}` : undefined}
             onClick={() => (p.missing ? onOpenFolder(parentOf(p.path)) : onOpen(p.name))}
             onKeyDown={(e) => { if (e.key === "Enter" && !p.missing) onOpen(p.name); }}>
             <div className="ic">{p.missing ? "❔" : "🏭"}</div>
             <div className="grow">
-              <div className="name">{p.name}{p.name === current && <span className="tag">เปิดอยู่</span>}
+              <div className="name">{label}{p.name === current && <span className="tag">เปิดอยู่</span>}
                 {p.name === unsaved && <span className="tag warn">● มีที่ยังไม่บันทึก</span>}</div>
               <div className="muted small path-line">{p.path}
                 {p.missing ? <span className="lv-error"> · หาโฟลเดอร์ไม่เจอ (ถูกย้ายหรือลบ?)</span>
@@ -140,7 +135,41 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
               <button onClick={(e) => { e.stopPropagation(); forget(p.name); }} title="ไม่ลบอะไรในเครื่อง แค่เอาออกจากรายการนี้">เอาออกจากรายการ</button>
             </>}
           </div>
-        ))}
+  );
+  return (
+    <div className="modal-back">
+      <div className="modal proj-home" onClick={(e) => e.stopPropagation()}>
+        <div className="proj-head">
+          <h3>📁 โปรเจกต์</h3>
+          {onClose && <button className="link" onClick={onClose} title="กลับไปที่ผังที่เปิดอยู่">✕</button>}
+        </div>
+        <div className="small muted">แต่ละอันคือ 1 โฟลเดอร์ในเครื่อง · ก๊อบโฟลเดอร์ไปเครื่องอื่นแล้วกด "เปิดโฟลเดอร์" จะเห็นทั้งโรงงาน</div>
+        <div className="row-btns" style={{ margin: "12px 0 4px" }}>
+          <button className="proj-new" onClick={onCreate}>+ สร้างโปรเจกต์ใหม่</button>
+          <button onClick={() => onOpenFolder()}>📂 เปิดโฟลเดอร์…</button>
+          <button onClick={onArrange} disabled={!list?.projects.length} title="จัดโปรเจกต์เป็นกลุ่มในแถบซ้าย">🗂 จัดกลุ่ม…</button>
+        </div>
+        {err && <div className="lv-error small">ต่อ Server ไม่ได้: {err}</div>}
+        {!list && !err && <div className="muted small">กำลังโหลด…</div>}
+        {list && list.projects.length > 0 && !parts && <div className="muted small" style={{ marginTop: 10 }}>เปิดล่าสุด</div>}
+        {!parts && list?.projects.map((p) => item(p, p.name))}
+        {parts?.map((g) => {
+          const isOpen = open[g.name] ?? true;
+          const here = g.rows.some((p) => p.name === current);
+          const team = g.rows.filter((p) => p.team).length;
+          return (
+            <div key={(g.grouped ? "g:" : "n:") + g.name} className={`home-group${g.grouped ? "" : " none"}`}>
+              <button className="home-group-head" onClick={() => toggle(g.name, isOpen)} aria-expanded={isOpen}
+                title={isOpen ? "กดเพื่อย่อ" : "กดเพื่อขยาย"}>
+                <span className="proj-caret">{isOpen ? "▾" : "▸"}</span>
+                <span className="home-group-name">{g.grouped ? `🗂 ${g.name}` : g.name}</span>
+                <span className="proj-count">{g.rows.length} โปรเจกต์{team ? ` · 👥 ทีมเห็น ${team}` : ""}</span>
+                {!isOpen && here && <span className="tag">เปิดอยู่</span>}
+              </button>
+              {isOpen && <div className="home-group-rows">{g.rows.map((p) => item(p, g.grouped ? partLabel(p.name, g.name) : p.name))}</div>}
+            </div>
+          );
+        })}
         {links.length > 0 && (
           <div className="proj-links">
             <div className="muted small" style={{ marginTop: 12 }}>ท่อระหว่างโรงงาน</div>

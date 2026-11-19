@@ -1,6 +1,5 @@
-import { useState } from "react";
 import type { ProjectGroup, ProjectRow } from "./api";
-import { partLabel, sections } from "./projects/groups";
+import { partLabel, sections, useGroupsOpen } from "./projects/groups";
 
 type Props = {
   rows: ProjectRow[] | null;
@@ -17,23 +16,12 @@ type Props = {
   onArrange?: () => void;
 };
 
-/** Which groups this viewer has opened or closed: kept in this browser only (one person closing a group does not
- *  close it for the others). A group not said yet is open when it has the project open now. */
-const OPEN_KEY = "anvil.left.groups.open";
-function readOpen(): Record<string, boolean> {
-  try { const v = JSON.parse(localStorage.getItem(OPEN_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
-}
-
 /** The left tab's project list (phase 7 10F, owner 10 Nov 2026: "แทปซ้าย มันควรมีโปรเจคให้เลือก ทีมสามารถกดเปลี่ยน
  *  โปรเจคได้ … คนนึงทำโปรเจค A อีกคนทำโปรเจค B"): who has each one open, whether it is running, where it sends.
  *  In the owner's groups, each opens and closes with a click on its name (phase 7 item 164). */
 export default function ProjectsTab({ rows, groups, error, current, onOpen, onMore, moreLabel, onArrange }: Props) {
-  const [open, setOpenState] = useState<Record<string, boolean>>(readOpen);
-  const toggle = (name: string, now: boolean) => {
-    const next = { ...open, [name]: !now };
-    setOpenState(next);
-    try { localStorage.setItem(OPEN_KEY, JSON.stringify(next)); } catch { /* private window */ }
-  };
+  // a group not opened or closed yet is open when it has the project open now
+  const [open, toggle] = useGroupsOpen("anvil.left.groups.open");
   const row = (p: ProjectRow, label: string, inGroup: boolean, section: string | null) => {
     const here = p.name === current;
     return (

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NO_GROUP, type ProjectGroup } from "../api";
 
 /** 🗂 the project list in groups (phase 7 item 164, owner 19 Nov 2026: "โรงงานA -part1 xxx -part2 yyy … ถ้าคลิกที่
@@ -37,4 +38,18 @@ export function sections<R extends { name: string }>(rows: R[], groups: ProjectG
   const rest = rows.filter((r) => !placed.has(r.name));
   if (rest.length) out.push({ name: NO_GROUP, grouped: false, rows: rest });
   return out;
+}
+
+/** Which groups this viewer has opened or closed, kept in this browser only under `key` (one person closing a group
+ *  does not close it for the others). A group not said yet is `undefined`: each list picks its own default. */
+export function useGroupsOpen(key: string): [Record<string, boolean>, (name: string, now: boolean) => void] {
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    try { const v = JSON.parse(localStorage.getItem(key) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+  });
+  const toggle = (name: string, now: boolean) => {
+    const next = { ...open, [name]: !now };
+    setOpen(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private window */ }
+  };
+  return [open, toggle];
 }
