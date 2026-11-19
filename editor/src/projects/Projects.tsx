@@ -14,8 +14,10 @@ const when = (iso: string | null | undefined) => {
 };
 const parentOf = (p: string) => p.replace(/[\\/][^\\/]+[\\/]?$/, "") || p;
 
-export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate, onOpenFolder, onClose, onDeleted, onRenamed, onArrange, say }: {
+export function ProjectsHome({ current, unsaved, knownGroups, onOpen, onOpenLegacy, onCreate, onOpenFolder, onClose, onDeleted, onRenamed, onArrange, say }: {
   current: string | null; unsaved: string | null;
+  /** 🗂 the groups the left tab has already (null = not known yet): the page opens in them at once */
+  knownGroups: ProjectGroup[] | null;
   onOpen: (name: string) => void; onOpenLegacy: (name: string) => void;
   onCreate: () => void; onOpenFolder: (start?: string) => void; onClose: (() => void) | null;
   /** a factory was deleted (the canvas lets go of it when it was the one open) */
@@ -42,6 +44,8 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
       setRen(null);
       say(ren.folder ? `เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว · ชื่อโฟลเดอร์เปลี่ยนตาม` : `เปลี่ยนชื่อ "${ren.from}" เป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
       onRenamed(ren.from, r);
+      // the Server keeps it at its place in its group: so does the screen, before the groups come again
+      setGroups((gs) => gs && gs.map((g) => ({ ...g, projects: g.projects.map((n) => (n === ren.from ? r.name : n)) })));
       await refresh();
     } catch (e) {
       const inTheWay = runsInTheWay(e);
@@ -69,16 +73,21 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
   const [list, setList] = useState<ProjectsList | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const refresh = () => projectsApi.list().then((l) => { setList(l); setErr(""); }).catch((e) => setErr((e as Error).message));
-  useEffect(() => { refresh(); }, []);
   // 🗂 the owner's groups, the same as the left tab (phase 7 item 164; owner 19 Nov 2026: "ไหนๆตอนนี้ก็จัดกลุ่ม
-  // โปรเจคแล้ว หน้านี่ก็ควรจัดกลุ่มด้วยนะ"). Asked again on every refresh: a rename or delete here moves a project in them.
-  // Not had (an old Server) = the list is flat as before.
-  const [groups, setGroups] = useState<ProjectGroup[]>([]);
-  useEffect(() => { api.projectsOverview().then((r) => setGroups(r.groups ?? [])).catch(() => {}); }, [list]);
+  // โปรเจคแล้ว หน้านี่ก็ควรจัดกลุ่มด้วยนะ"). They come with the overview, which is slow (who has each open, what runs:
+  // 1.7–7 s), so it is asked at the same time as the list, not after it, and the list waits for the groups when they
+  // are not known yet (owner 19 Nov 2026: "มันจะขึ้นหน้าเดิมก่อน พอรอซักพักมันถึงจะจัดกลุ่มให้"). Not had (an old
+  // Server, an error) = no groups, the list is flat as before.
+  const [groups, setGroups] = useState<ProjectGroup[] | null>(knownGroups);
+  const refresh = () => {
+    api.projectsOverview().then((r) => setGroups(r.groups ?? [])).catch(() => setGroups((g) => g ?? []));
+    return projectsApi.list().then((l) => { setList(l); setErr(""); }).catch((e) => setErr((e as Error).message));
+  };
+  useEffect(() => { refresh(); }, []);
   // open/closed is this page's own (kept in this browser): a group not said yet is open, this page shows everything
   const [open, toggle] = useGroupsOpen("anvil.home.groups.open");
-  const parts = list && groups.length ? sections(list.projects, groups) : null;
+  const shown = groups ? list : null; // the list waits for the groups: it does not show flat, then jump
+  const parts = shown && groups?.length ? sections(shown.projects, groups) : null;
   // phase 7 10C: which factory sends to which (from the saved flows)
   const [links, setLinks] = useState<FactoryLink[]>([]);
   useEffect(() => { api.factories().then((r) => setLinks(r.links)).catch(() => {}); }, []);
@@ -150,9 +159,9 @@ export function ProjectsHome({ current, unsaved, onOpen, onOpenLegacy, onCreate,
           <button onClick={onArrange} disabled={!list?.projects.length} title="จัดโปรเจกต์เป็นกลุ่มในแถบซ้าย">🗂 จัดกลุ่ม…</button>
         </div>
         {err && <div className="lv-error small">ต่อ Server ไม่ได้: {err}</div>}
-        {!list && !err && <div className="muted small">กำลังโหลด…</div>}
-        {list && list.projects.length > 0 && !parts && <div className="muted small" style={{ marginTop: 10 }}>เปิดล่าสุด</div>}
-        {!parts && list?.projects.map((p) => item(p, p.name))}
+        {!shown && !err && <div className="muted small">กำลังโหลด…</div>}
+        {shown && shown.projects.length > 0 && !parts && <div className="muted small" style={{ marginTop: 10 }}>เปิดล่าสุด</div>}
+        {!parts && shown?.projects.map((p) => item(p, p.name))}
         {parts?.map((g) => {
           const isOpen = open[g.name] ?? true;
           const here = g.rows.some((p) => p.name === current);

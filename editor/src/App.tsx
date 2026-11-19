@@ -2228,7 +2228,7 @@ function Editor() {
             onOpen={(n) => { setScreen(null); refreshTeamLink(); openProject(n); }} onClose={proj ? () => { setScreen(null); refreshTeamLink(); } : null} />
         )}
         {!TEAM && screen?.k === "home" && (
-          <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say}
+          <ProjectsHome current={proj?.name ?? (legacy ? name : null)} unsaved={unsavedOf} say={say} knownGroups={overview ? overviewGroups : null}
             onOpen={(n) => { setScreen(null); openProject(n); }} onOpenLegacy={(n) => { setScreen(null); openLegacy(n); }}
             onCreate={() => setScreen({ k: "create" })} onOpenFolder={(start) => setScreen({ k: "open", start })}
             onClose={proj || legacy ? () => setScreen(null) : null} onDeleted={closeDeleted} onRenamed={followRename}
