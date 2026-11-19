@@ -160,6 +160,7 @@ def ensure_factory_indexes(db: Database) -> None:
     db.packets.create_index([("drop_reason", ASCENDING), ("route", ASCENDING)], sparse=True)
     db.join_buffers.create_index([("run_id", ASCENDING)])
     db.flow_versions.create_index([("name", ASCENDING), ("created_at", ASCENDING)])
+    db.flow_versions.create_index([("created_at", ASCENDING)])  # the newest one, for what waits (phase 7 item 157)
     db.gate_held.create_index([("run_id", ASCENDING), ("kind", ASCENDING), ("trace", ASCENDING)])
     db.gate_held.create_index([("gate", ASCENDING), ("traces", ASCENDING)])
     db.gate_held.create_index([("runs", ASCENDING)])

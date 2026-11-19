@@ -18,6 +18,25 @@ const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
 const pyOut = (s: string) => { if (s.startsWith("error:")) throw new Fail(422, s.slice(6)); return JSON.parse(s); };
 
+/** AGENTS.md as the Server takes it from the team web on a run (phase 7 item 156, server teamshare._md_back) */
+type MdRef = { sha256: string; size: number };
+/** the executor with its AGENTS.md text swapped for {sha256, size}; keep = the text goes into this browser's files
+ *  too, so the upload of what the Server lacks finds it. The same text in many boxes is hashed once (seen). */
+async function mdRef<T extends object>(ex: T, seen: Map<string, MdRef>, keep: boolean): Promise<T> {
+  const md = (ex as { agents_md?: unknown }).agents_md;
+  if (typeof md !== "string" || !md) return ex;
+  let ref = seen.get(md);
+  if (!ref) {
+    const data = new TextEncoder().encode(md);
+    ref = { sha256: await sha256Hex(data), size: data.length };
+    if (keep && !(await store.hasBlob(ref.sha256))) await store.putBlob(ref.sha256, data);
+    seen.set(md, ref);
+  }
+  const out = { ...ex, agents_md_ref: ref } as Record<string, unknown>;
+  delete out.agents_md;
+  return out as T;
+}
+
 const now = () => new Date().toISOString();
 const newAgentId = () => "ag_" + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -403,10 +422,15 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       // the flow as it is in this browser, with the Agents its boxes hold and every file they name
       const flow = (await body()) as Flow;
       const state = shareState(flow, await store.listAgents());
-      await up(stateRefs(state));
+      // AGENTS.md as a file reference, its text up once like any other file (phase 7 item 156): sent as text it
+      // went twice, in the box and in its Agent, 15 MB for Part2, past the 10 MB the fixed address takes
+      const seen = new Map<string, MdRef>();
+      const nodes = await Promise.all(flow.nodes.map(async (n) => (n.executor ? { ...n, executor: await mdRef(n.executor, seen, true) } : n)));
       // each Agent with exactly the keys the Server takes (bodies.py PublishAgent, phase 7 item 134)
-      const agents = state.agents.map((a) => ({ id: a.id, name: a.name ?? a.id, category: a.category ?? "", total: a.total ?? 1, def: a.def }));
-      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b }, agents });
+      const agents = await Promise.all(state.agents.map(async (a) =>
+        ({ id: a.id, name: a.name ?? a.id, category: a.category ?? "", total: a.total ?? 1, def: await mdRef(a.def, seen, true) })));
+      await up([...stateRefs(state), ...[...seen.values()].map((r) => r.sha256)]);
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b, nodes }, agents });
     }
     // ▶ a plain run · "▶" on a box · "ปล่อยออก" · several factories: a route each at the Server (phase 7 item 126); the
     // files put in go up first. Only what the team's routes take is passed on (no machines, no inboxes)
@@ -473,7 +497,13 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : ""; // ?waiting=1: what waits for the box
       return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/stock${seg.length === 4 ? `/${encodeURIComponent(seg[3])}${query}` : ""}`);
     }
-    if (is("POST", "flows", null, "stock", "as-drawn")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/as-drawn`, await body());
+    if (is("POST", "flows", null, "stock", "as-drawn")) {
+      // only the pipes count here: AGENTS.md goes as its reference, not uploaded (phase 7 item 156)
+      const f = (await body()) as Flow;
+      const seen = new Map<string, MdRef>();
+      const nodes = await Promise.all(f.nodes.map(async (n) => (n.executor ? { ...n, executor: await mdRef(n.executor, seen, false) } : n)));
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/as-drawn`, { ...f, nodes });
+    }
     if (is("POST", "flows", null, "stock", "order")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/order`, await body());
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());
     if (is("POST", "flows", null, "stock", "to-store")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/to-store`, await body());

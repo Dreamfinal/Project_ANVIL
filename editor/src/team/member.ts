@@ -67,13 +67,44 @@ export class MemberCallError extends Error {
   constructor(message: string, public status: number, public code: string, public body?: unknown) { super(message); }
 }
 
+/** phase 7 item 159 (owner 19 Nov 2026, after the A/B test: "เอาแบบบีบแหละ"): a JSON body over 256 KB leaves the
+ *  member's house squeezed with gzip (a 15 MB factory goes up as 2.6 MB, ~9 s less at 10 Mbps for ~0.8 s squeezing).
+ *  Only when this browser can (CompressionStream: Chrome/Edge 80+, Safari 16.4+) and the owner's Server says it
+ *  unpacks ("gzip_in" in /api/health, asked once per page); otherwise the body goes as before */
+const SQUEEZE_FROM = 256 * 1024;
+const unpacks = new Map<string, Promise<boolean>>();
+function serverUnpacks(server: string): Promise<boolean> {
+  let p = unpacks.get(server);
+  if (!p) {
+    p = fetch(`${server}/api/health`, { cache: "no-store", redirect: "error" })
+      .then((r) => r.json()).then((h) => h?.gzip_in === true)
+      .catch(() => { unpacks.delete(server); return false; });  // could not ask: plain this time, ask again next time
+    unpacks.set(server, p);
+  }
+  return p;
+}
+async function jsonBody(server: string, body: unknown): Promise<{ data: BodyInit; gzip: boolean }> {
+  const text = JSON.stringify(body);
+  const plain = new Blob([text]);
+  if (plain.size <= SQUEEZE_FROM || typeof CompressionStream !== "function" || !(await serverUnpacks(server))) {
+    return { data: text, gzip: false };
+  }
+  try {
+    return { data: await new Response(plain.stream().pipeThrough(new CompressionStream("gzip"))).blob(), gzip: true };
+  } catch {
+    return { data: text, gzip: false };
+  }
+}
+
 async function call<T>(server: string, method: string, path: string, body?: unknown, key?: string): Promise<T> {
   let res: Response;
+  const sent = body ? await jsonBody(server, body) : null;
   try {
     res = await fetch(server + path, {
       method, cache: "no-store", redirect: "error",
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(key ? { "X-Member-Key": key } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(sent?.gzip ? { "Content-Encoding": "gzip" } : {}),
+        ...(key ? { "X-Member-Key": key } : {}) },
+      body: sent?.data,
     });
   } catch {
     throw new MemberCallError("ต่อเครื่องหัวหน้าไม่ได้ (เครื่องหัวหน้าปิดอยู่ ทางเข้าปิดอยู่ หรือที่อยู่ผิด)", 0, "UNREACHABLE");
@@ -174,24 +205,32 @@ export async function memberCommentFile(m: Membership, name: string, data: Uint8
   return j;
 }
 
+/** files sent at once (phase 7 item 156): a factory's AGENTS.md go up as files now, 126 of them for Part2 the first
+ *  time; one after the other each waited a trip to the owner's house */
+const UPLOAD_AT_ONCE = 6;
+
 /** the owner's machine gets the files it does not have yet (by sha256), from this browser's store */
 export async function uploadMissing(m: Membership, shas: string[], get: (sha: string) => Promise<Uint8Array | null>): Promise<number> {
   if (!shas.length) return 0;
   const { missing } = await memberCall<{ missing: string[] }>(m, "POST", "/api/team/blobs/missing", { shas });
-  for (const sha of missing) {
-    const data = await get(sha);
-    if (!data) throw new MemberCallError("ไฟล์แนบบางไฟล์หายจากเบราว์เซอร์นี้ (เปิดผังจากเครื่องหัวหน้าใหม่ หรือแนบไฟล์ใหม่)", 0, "BLOB_LOST");
-    let res: Response;
-    try {
-      res = await fetch(`${m.server}/api/team/blobs/${sha}`, { method: "PUT", redirect: "error",
-        headers: { "Content-Type": "application/octet-stream", "X-Member-Key": m.key }, body: new Blob([data.slice().buffer]) });
-    } catch { throw new MemberCallError("ส่งไฟล์ขึ้นเครื่องหัวหน้าไม่ได้ (เน็ตหลุด?)", 0, "UNREACHABLE"); }
-    if (!res.ok) {
-      const j = await res.json().catch(() => null);
-      throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
-    }
-  }
+  const queue = [...missing];
+  const lane = async () => { for (let sha = queue.shift(); sha; sha = queue.shift()) await uploadOne(m, sha, get); };
+  await Promise.all(Array.from({ length: Math.min(UPLOAD_AT_ONCE, queue.length) }, lane));
   return missing.length;
+}
+
+async function uploadOne(m: Membership, sha: string, get: (sha: string) => Promise<Uint8Array | null>): Promise<void> {
+  const data = await get(sha);
+  if (!data) throw new MemberCallError("ไฟล์แนบบางไฟล์หายจากเบราว์เซอร์นี้ (เปิดผังจากเครื่องหัวหน้าใหม่ หรือแนบไฟล์ใหม่)", 0, "BLOB_LOST");
+  let res: Response;
+  try {
+    res = await fetch(`${m.server}/api/team/blobs/${sha}`, { method: "PUT", redirect: "error",
+      headers: { "Content-Type": "application/octet-stream", "X-Member-Key": m.key }, body: new Blob([data.slice().buffer]) });
+  } catch { throw new MemberCallError("ส่งไฟล์ขึ้นเครื่องหัวหน้าไม่ได้ (เน็ตหลุด?)", 0, "UNREACHABLE"); }
+  if (!res.ok) {
+    const j = await res.json().catch(() => null);
+    throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "");
+  }
 }
 
 /** a file a run made, from the owner's machine */

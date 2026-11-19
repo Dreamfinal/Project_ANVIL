@@ -4543,6 +4543,62 @@ else:
         self.assertEqual(e.exception.status, 403, "view only: may read the notes, not change them")
         self.admin.json("POST", f"/api/members/{r['member_id']}/suspend")
 
+    def test_m3c_the_team_web_sends_agents_md_as_a_file_reference(self):
+        """Phase 7 item 156 (19 Nov 2026: Ben and Nu could not run "เขียนข่าว_1 - Part2 หาข่าว", 126 boxes): ▶ รัน sent
+        every AGENTS.md as text twice, in the box and in its Agent, 15 MB, and the team's fixed address takes 10 MB.
+        Now a reference {sha256, size} to a file uploaded once: the version is the same as with the text."""
+        import hashlib
+
+        from anvil import queue as q
+        far = {"X-Forwarded-For": "203.0.113.31"}
+        web = Client(self.url)
+        r = web.json("POST", "/api/members/request", {"name": "m3c"}, headers=far)
+        key = {**far, "X-Member-Key": r["key"]}
+        self.admin.json("POST", f"/api/members/{r['member_id']}/approve", {"role": "edit"})
+        name = "m3c-ทีม"
+        qn = urllib.parse.quote(name)
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": name}}, upsert=True)
+        md = "# นักข่าว\n" + "\n".join(f"กติกาข้อ {i}: หาข่าวจากแหล่งที่เชื่อถือได้" for i in range(200)) + "\nTASK: ตอบ\n"
+        data = md.encode("utf-8")
+        ref = {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+        agent_ex = {"type": "agent", "provider": "codex", "agents_md": md, "agent": {"id": "ag_m3c", "name": "นักข่าว"}}
+        ex_ref = {k: v for k, v in agent_ex.items() if k != "agents_md"} | {"agents_md_ref": ref}
+        plain = {"type": "agent", "provider": "codex", "agents_md": md}  # a box with no Agent of the library
+        plain_ref = {"type": "agent", "provider": "codex", "agents_md_ref": ref}
+        nodes = lambda a, b: [box("A", executor=a), box("B", executor=b)]  # noqa: E731
+        agent = lambda d: {"id": "ag_m3c", "name": "นักข่าว", "category": name, "total": 1,  # noqa: E731
+                           "def": {k: v for k, v in d.items() if k != "agent"}}
+        publish = lambda a, b, d: web.json("POST", f"/api/team/flows/{qn}/publish", {  # noqa: E731
+            "flow": {**flow(nodes(a, b), []), "name": name}, "agents": [agent(d)]}, headers=key)
+
+        # not uploaded yet: refused in Thai, never run as an empty box
+        with self.assertRaises(ApiError) as e:
+            publish(ex_ref, plain_ref, ex_ref)
+        self.assertEqual((e.exception.status, e.exception.code), (422, "AGENTS_MD_MISSING"))
+        self.assertIn("ยังไม่ถึงเครื่องหัวหน้า", str(e.exception))
+        req = urllib.request.Request(f"{self.url}/api/team/blobs/{ref['sha256']}", data=data, method="PUT",
+                                     headers={**key, "Content-Type": "application/octet-stream"})
+        urllib.request.urlopen(req, timeout=30).read()
+
+        # wrong values are refused, not guessed
+        for bad, code in (({**plain_ref, "agents_md": md}, "AGENTS_MD_BOTH"),
+                          ({**plain_ref, "agents_md_ref": {**ref, "size": ref["size"] + 1}}, "AGENTS_MD_REF"),
+                          ({**plain_ref, "agents_md_ref": {"sha256": "nope", "size": 1}}, "AGENTS_MD_REF"),
+                          ({**plain_ref, "agents_md_ref": {**ref, "size": "5"}}, "AGENTS_MD_REF"),
+                          ({**plain_ref, "agents_md_ref": {**ref, "extra": 1}}, "AGENTS_MD_REF")):
+            with self.assertRaises(ApiError) as e:
+                publish(ex_ref, bad, ex_ref)
+            self.assertEqual((e.exception.status, e.exception.code), (422, code), bad)
+
+        def texts(vid):
+            v = self.db.flow_versions.find_one({"_id": vid})
+            return [q.agents_text(self.db.central, v["compiled"]["boxes"][b]["executor"]) for b in ("A", "B")]  # files: central
+
+        with_refs = publish(ex_ref, plain_ref, ex_ref)["version_id"]
+        with_text = publish(agent_ex, plain, agent_ex)["version_id"]  # a team web from before keeps working
+        self.assertEqual(texts(with_refs), [md, md], "the boxes get the text, every character")
+        self.assertEqual(texts(with_refs), texts(with_text), "the same version either way")
+
     def test_m4_a_member_sends_to_another_factory_and_it_runs_on_their_machine(self):
         """Phase 7 10F (owner 10 Nov 2026: "ใครกด ก็รันที่เครื่องคนนั้น"): a member's run that sends to another
         factory open to the team makes a run of theirs there, on their machine; the owner's inbox is not touched."""

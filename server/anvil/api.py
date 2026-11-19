@@ -41,6 +41,7 @@ from .bodies import (AgentCreate, AgentNames, AgentUpdate, BlobsMissing, BoxStat
                      TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
+from .gunzip import GunzipBody
 from .installer import KitIncomplete
 from .projects import ProjectError
 
@@ -230,6 +231,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="ANVIL", version=__version__, lifespan=lifespan)
+# phase 7 item 159: a gzipped body (the team web squeezes big ones) is unpacked before any route reads it. Added
+# first so it sits inside _team_cors: its Thai refusals still carry the team web's CORS headers
+app.add_middleware(GunzipBody)
 
 
 @app.exception_handler(q.QueueError)
@@ -317,7 +321,7 @@ async def _team_cors(request: Request, call_next):
     if team:
         resp.headers["Access-Control-Allow-Origin"] = origin
         resp.headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, DELETE, OPTIONS"  # DELETE: notes, run settings
-        resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Member-Key"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Member-Key, Content-Encoding"  # item 159
         resp.headers["Access-Control-Max-Age"] = "600"
         resp.headers["Vary"] = "Origin"
     return resp
@@ -399,7 +403,9 @@ def health() -> dict[str, Any]:
     # no key needed: a Worker asks this first, to be sure it talks to this ANVIL Server before sending its key
     # "db": the database answers too (11 Nov 2026 it was down while this still said ok)
     from .db import reachable
-    return {"ok": True, "service": "anvil", "version": __version__, "server_id": server_id(), "db": reachable()}
+    # "gzip_in" (phase 7 item 159): this Server unpacks a gzipped body, so the team web may squeeze a big one
+    return {"ok": True, "service": "anvil", "version": __version__, "server_id": server_id(), "db": reachable(),
+            "gzip_in": True}
 
 
 def server_id() -> str:

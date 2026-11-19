@@ -152,15 +152,44 @@ def member_flow(db: Database, name: str, flow: Any, agents: Any) -> dict[str, An
     if closed:
         raise ShareError(422, "MEMBER_SEND", f"ท่อส่งไปโรงงานที่ยังไม่ได้เปิดให้ทีม ({', '.join(closed)}) "
                                              "ให้หัวหน้าเปิดโรงงานปลายทางให้ทีมก่อน แล้วรันได้")
-    defs = {a["id"]: a for a in agents or [] if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("def"), dict)}
+    defs = {a["id"]: {**a, "def": _md_back(db, a["def"], f"Agent {a.get('name') or a['id']}")} for a in agents or []
+            if isinstance(a, dict) and isinstance(a.get("id"), str) and isinstance(a.get("def"), dict)}
     nodes = []
     for n in flow["nodes"]:
         aid = ((n.get("executor") or {}).get("agent") or {}).get("id") if isinstance(n, dict) else None
         if aid in defs:
             d = {k: v for k, v in defs[aid]["def"].items() if k != "agent"}
             n = {**n, "executor": {**d, "agent": {"id": aid, "name": str(defs[aid].get("name") or aid)}}}
+        elif isinstance(n, dict) and isinstance(n.get("executor"), dict):
+            n = {**n, "executor": _md_back(db, n["executor"], f"กล่อง {n.get('label') or n.get('id')}")}
         nodes.append(n)
     return {**flow, "name": name, "nodes": nodes}
+
+
+MD_SHA = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _md_back(db: Database, ex: dict[str, Any], where: str) -> dict[str, Any]:
+    """Phase 7 item 156: the team web sends AGENTS.md as a file reference {sha256, size} (its text uploaded once,
+    like any file of the flow), not as text: "เขียนข่าว_1 - Part2 หาข่าว" (126 boxes) sent it twice, 15 MB, past the
+    10 MB the team's fixed address takes, and ▶ รัน did nothing (19 Nov 2026). The text comes back here, checked
+    against its sha256 and size; a reference that is wrong or not uploaded is refused, never run as an empty box.
+    The text itself (a team web from before this) is taken as it always was."""
+    if "agents_md_ref" not in ex:
+        return ex
+    if "agents_md" in ex:
+        raise ShareError(422, "AGENTS_MD_BOTH", f"{where}: ส่ง AGENTS.md มาทั้งข้อความและรหัสไฟล์ ต้องเป็นอย่างใดอย่างหนึ่ง")
+    ref = ex["agents_md_ref"]
+    if not (isinstance(ref, dict) and set(ref) == {"sha256", "size"} and isinstance(ref["sha256"], str)
+            and MD_SHA.match(ref["sha256"]) and type(ref["size"]) is int and ref["size"] > 0):
+        raise ShareError(422, "AGENTS_MD_REF", f"{where}: รหัสไฟล์ AGENTS.md ไม่ถูกต้อง (ต้องมี sha256 กับขนาด)")
+    try:
+        text = q.agents_text(db, {"agents_md_ref": ref})
+    except q.QueueError:
+        raise ShareError(422, "AGENTS_MD_MISSING", f"AGENTS.md ของ{where} ยังไม่ถึงเครื่องหัวหน้า ลองกดรันอีกครั้ง") from None
+    if len(text.encode("utf-8")) != ref["size"]:
+        raise ShareError(422, "AGENTS_MD_REF", f"{where}: ขนาด AGENTS.md ไม่ตรงกับที่ระบุ")
+    return {**{k: v for k, v in ex.items() if k != "agents_md_ref"}, "agents_md": text}
 
 
 def open_run(db: Database, run_id: str) -> dict[str, Any]:

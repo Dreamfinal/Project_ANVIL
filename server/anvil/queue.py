@@ -931,10 +931,11 @@ def open_routes(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
     gates = compiled.get("gates") or {}
     if not any((gates.get(r["box"]) or {}).get("type") == "valve" for r in routes):
         return routes
-    from .gates import _flow_name, valve_open
-    flow = _flow_name(db, s, run)
-    return [r for r in routes if (gates.get(r["box"]) or {}).get("type") != "valve"
-            or valve_open(db, s, flow, r["box"], gates[r["box"]].get("config") or {})]
+    from .gates import _flow_name, valves_open
+    # every valve of these pipes in one query (phase 7 item 157), as what waits at each box asks them
+    opened = valves_open(db, s, _flow_name(db, s, run), {r["box"]: gates[r["box"]].get("config") or {} for r in routes
+                                                         if (gates.get(r["box"]) or {}).get("type") == "valve"})
+    return [r for r in routes if (gates.get(r["box"]) or {}).get("type") != "valve" or opened[r["box"]]]
 
 
 @sending()

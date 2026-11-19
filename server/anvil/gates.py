@@ -331,8 +331,18 @@ def matches(data: Any, cfg: dict[str, Any], more: Any = None) -> bool:
 # --------------------------------------------------------------------------- valves
 
 def valve_open(db: Database, s, flow: str, gid: str, cfg: dict[str, Any]) -> bool:
-    c = db.gate_controls.find_one({"_id": f"{flow}:{gid}"}, session=s)
-    return bool(c["open"]) if c else bool(cfg.get("open", True))
+    return valves_open(db, s, flow, {gid: cfg})[gid]
+
+
+def valves_open(db: Database, s, flow: str, cfgs: dict[str, dict[str, Any]]) -> dict[str, bool]:
+    """{gate: open} of several valves (or ways out of a 📥 กล่องเก็บของ) in one query (phase 7 item 157): the switch
+    when someone set it, else what the gate's config says (open unless it says closed). What waits at each box asked
+    one query per valve: 11 for Part2 on every 5-second poll of every open page."""
+    if not cfgs:
+        return {}
+    ids = {g: f"{flow}:{g}" for g in cfgs}
+    got = {c["_id"]: c for c in db.gate_controls.find({"_id": {"$in": sorted(set(ids.values()))}}, session=s)}
+    return {g: bool(got[ids[g]]["open"]) if ids[g] in got else bool(cfg.get("open", True)) for g, cfg in cfgs.items()}
 
 
 def set_valve(db: Database, flow: str, gid: str, open_: bool) -> dict[str, Any]:
@@ -464,6 +474,8 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
     if any(g["type"] in ("send", "receive") for g in compiled.get("gates", {}).values()):
         from .factories import run_counts
         moved = run_counts(db, run, compiled)
+    opened = valves_open(db, None, flow, {gid: g["config"] for gid, g in compiled.get("gates", {}).items()
+                                          if g["type"] == "valve"})
     for gid, g in compiled.get("gates", {}).items():
         t, cfg = g["type"], g["config"]
         info: dict[str, Any] = {"label": g["label"], "type": t, "held": 0, "light": "green", "detail": ""}
@@ -477,7 +489,7 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
             n = sum(len(v) for d in docs for v in (d.get("ports") or {}).values())
             info.update(held=n, detail=f"รอ {len(docs)} เรื่อง" if docs else "", light="red" if docs else "green")
         elif t == "valve":
-            is_open = valve_open(db, None, flow, gid, cfg)
+            is_open = opened[gid]
             info.update(open=is_open, light="green" if is_open else "red", detail="เปิด" if is_open else "ปิด")
         elif t == "timeout":
             n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})

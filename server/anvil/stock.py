@@ -68,7 +68,17 @@ def _factory(db: Database, name: str) -> store.FactoryDB | None:
 
 
 def _latest(f: store.FactoryDB) -> dict[str, Any] | None:
-    return f.flow_versions.find_one({}, {"compiled": 1}, sort=[("created_at", -1)])
+    """The newest version of the factory (read only: it may be the copy queue._version keeps in memory).
+    Phase 7 item 157: only its id is asked for, by the created_at index (store.ensure_factory_indexes); the whole
+    version (286 kB for Part2) comes from that memory, read once. Every poll used to read and sort every version
+    in full (no index fitted: a renamed factory keeps the old name on its versions, so name cannot be the filter)."""
+    top = f.flow_versions.find_one({}, {"_id": 1}, sort=[("created_at", -1)])
+    if top is None:
+        return None
+    vid = str(top["_id"])
+    if store.ID_RE.match(vid) and vid.split("_")[1] == f.key:
+        return q._version(f, vid)
+    return f.flow_versions.find_one({"_id": top["_id"]}, {"compiled": 1})  # an id made before 10D: not kept
 
 
 def _where(p: dict[str, Any], routes: dict[str, list[dict[str, Any]]]) -> tuple[str, str, list[tuple[str, str]]]:
@@ -103,8 +113,9 @@ def _open_routes(f: store.FactoryDB | None, flow: str, compiled: dict[str, Any])
     valves = [g for g, sp in gates.items() if sp.get("type") == "valve"]
     if f is None or not valves:
         return routes
-    from .gates import valve_open
-    shut = {g for g in valves if not valve_open(f, None, flow, g, gates[g].get("config") or {})}
+    from .gates import valves_open
+    opened = valves_open(f, None, flow, {g: gates[g].get("config") or {} for g in valves})
+    shut = {g for g in valves if not opened[g]}
     if not shut:
         return routes
     out: dict[str, list[dict[str, Any]]] = {}
@@ -120,16 +131,26 @@ def _stores(compiled: dict[str, Any]) -> set[str]:
     return {g for g, s in (compiled.get("gates") or {}).items() if s.get("type") == "store"}
 
 
-def _gates_before(compiled: dict[str, Any], box: str, stop: set[str] | None = None) -> set[str]:
-    """The gates a piece passes on its way into this box (through gates only, no other box in between). Not through a
-    📥 กล่องเก็บของ: what goes into one stays there (owner 12 Nov 2026, a store piped back into 1.1: what 1.1 made on its
-    way into the store counted as "รอทำ" for 1.1 and 1.2, and "▶" there would only have put it into the store).
-    stop = gates not passed either (the gates that choose a way, for what is sure to reach the box)."""
-    gates = compiled.get("gates") or {}
+def _back(compiled: dict[str, Any]) -> dict[str, set[str]]:
+    """node → the nodes with a pipe into it."""
     back: dict[str, set[str]] = {}
     for src, lst in compiled["routes"].items():
         for r in lst:
             back.setdefault(r["box"], set()).add(src.split(":", 1)[0])
+    return back
+
+
+def _gates_before(compiled: dict[str, Any], box: str, stop: set[str] | None = None,
+                  back: dict[str, set[str]] | None = None) -> set[str]:
+    """The gates a piece passes on its way into this box (through gates only, no other box in between). Not through a
+    📥 กล่องเก็บของ: what goes into one stays there (owner 12 Nov 2026, a store piped back into 1.1: what 1.1 made on its
+    way into the store counted as "รอทำ" for 1.1 and 1.2, and "▶" there would only have put it into the store).
+    stop = gates not passed either (the gates that choose a way, for what is sure to reach the box).
+    back = _back(compiled), made once by a caller asking for many boxes (phase 7 item 157: made again for each of
+    Part2's 126 boxes it was 60 of the 72 ms of every poll of what waits)."""
+    gates = compiled.get("gates") or {}
+    if back is None:
+        back = _back(compiled)
     seen: set[str] = set()
     todo = [box]
     while todo:
@@ -144,16 +165,17 @@ def _goes_into(compiled: dict[str, Any], stop: set[str] | None = None) -> dict[s
     """node → the boxes a piece arriving there reaches with "▶" on that box (the box itself, or through gates).
     stop = not through these gates (_deciders: only the boxes a piece is sure to reach)."""
     out: dict[str, set[str]] = {}
+    back = _back(compiled)
     for b in compiled["boxes"]:
         out.setdefault(b, set()).add(b)
-        for g in _gates_before(compiled, b, stop):
+        for g in _gates_before(compiled, b, stop, back):
             out.setdefault(g, set()).add(b)
     # a "ส่งไปโรงงานอื่น" gate is where a piece goes on to the other factory: one waiting in front of it waits for
     # that gate (phase 7 item 112: ART001 sat at กรรมการ of บทความทั่วไป Part 1 as "ready 0", nobody could send it on)
     for g, spec in (compiled.get("gates") or {}).items():
         if spec.get("type") == "send":
             out.setdefault(g, set()).add(g)
-            for a in _gates_before(compiled, g, stop):
+            for a in _gates_before(compiled, g, stop, back):
                 out.setdefault(a, set()).add(g)
     return out
 
@@ -174,9 +196,10 @@ def _deciders(compiled: dict[str, Any]) -> set[str]:
 def _checks_into(compiled: dict[str, Any], deciders: set[str]) -> dict[str, set[str]]:
     """node → the gates choosing a way that a piece arriving there meets first (no box in between)."""
     out: dict[str, set[str]] = {}
+    back = _back(compiled)
     for d in deciders:
         out.setdefault(d, set()).add(d)
-        for g in _gates_before(compiled, d, deciders):
+        for g in _gates_before(compiled, d, deciders, back):
             out.setdefault(g, set()).add(d)
     return out
 
@@ -568,10 +591,11 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
                 "items": p.get("items") or [], "data": p.get("data"), "hops": p.get("hops") or {},
                 "from_stock": src, "created_at": q.now()}
 
-    from .gates import valve_open
+    from .gates import valves_open
     gates = compiled.get("gates") or {}
-    shut = {g for g, sp in gates.items() if sp.get("type") == "valve"
-            and not valve_open(f, s, run.get("name") or "", g, sp.get("config") or {})}  # nothing goes into a closed valve
+    opened = valves_open(f, s, run.get("name") or "", {g: sp.get("config") or {} for g, sp in gates.items()
+                                                       if sp.get("type") == "valve"})
+    shut = {g for g, is_open in opened.items() if not is_open}  # nothing goes into a closed valve
     n = 0
     full = lambda: limit is not None and n >= limit  # noqa: E731
 
@@ -765,15 +789,16 @@ def release_store(db: Database, version_id: str, gate: str, member: dict[str, An
     กดเปิดออกมา มันควรไหลออกไปได้นะ"): a run of the rest of the flow with everything kept there.
     Its way out has a switch like a valve (owner: "กล่องเก็บของ ควรปิดช่องออกได้นะ ฉันจะได้ไม่ต้องต่อวาว"), closed
     unless opened: a closed one lets nothing out."""
-    from .gates import valve_open
+    from .gates import valve_open, valves_open
     v = q._version(q.on_version(db, version_id), version_id)
     g = (v["compiled"].get("gates") or {}).get(gate) or {}
     if (g.get("type") == "store" and f"{gate}:out" in v["compiled"]["routes"]
             and not valve_open(db, None, v["name"], gate, {"open": bool(g.get("config", {}).get("open"))})):
         raise q.QueueError(422, "STORE_CLOSED", f"ช่องออกของ {g['label']} ปิดอยู่ เปิดช่องออกก่อนแล้วค่อยปล่อย")
-    shut = [r["box"] for r in v["compiled"]["routes"].get(f"{gate}:out", [])
-            if ((v["compiled"].get("gates") or {}).get(r["box"]) or {}).get("type") == "valve"
-            and not valve_open(db, None, v["name"], r["box"], v["compiled"]["gates"][r["box"]].get("config") or {})]
+    valves = [r["box"] for r in v["compiled"]["routes"].get(f"{gate}:out", [])
+              if ((v["compiled"].get("gates") or {}).get(r["box"]) or {}).get("type") == "valve"]
+    opened = valves_open(db, None, v["name"], {b: v["compiled"]["gates"][b].get("config") or {} for b in valves})
+    shut = [b for b in valves if not opened[b]]
     if shut and len(shut) == len(v["compiled"]["routes"].get(f"{gate}:out", [])):
         names = ", ".join(v["compiled"]["gates"][b].get("label") or b for b in shut)
         raise q.QueueError(422, "VALVE_CLOSED", f"ทางออกของ {g.get('label') or gate} ผ่านวาล์ว {names} ที่ปิดอยู่ เปิดวาล์วก่อนแล้วค่อยปล่อย")
@@ -835,7 +860,7 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
     them); copy = they stay here too. The pipe must be open: a closed valve on the way means nothing goes (owner:
     "ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย"). ids = these pieces; ALL = every finished piece of the node that can go."""
     ids = _picked(ids)
-    from .gates import valve_open
+    from .gates import valve_open, valves_open
     f = q.on_version(db, version_id)
     v = q._version(f, version_id)
     compiled, flow = v["compiled"], v["name"]
@@ -856,8 +881,8 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
     # its way out is a switch like a valve, so a closed one lets nothing go this way either
     if from_store and not valve_open(f, None, flow, node, {"open": bool((src.get("config") or {}).get("open"))}):
         raise q.QueueError(422, "STORE_CLOSED", f"ช่องออกของ {src.get('label') or node} ปิดอยู่ เปิดช่องออกก่อน")
-    shut = {x for _, vs, _ in paths for x in vs
-            if not valve_open(f, None, flow, x, gates[x].get("config") or {})}
+    opened = valves_open(f, None, flow, {x: gates[x].get("config") or {} for _, vs, _ in paths for x in vs})
+    shut = {x for x, is_open in opened.items() if not is_open}
     open_paths = [(p, hop) for p, vs, hop in paths if not set(vs) & shut]
     ports = {p for p, _ in open_paths}
     if not ports:

@@ -23,6 +23,9 @@ const same = alikeValue;
 const mapsOf = (f: Flow): Maps => ({ nodes: new Map(f.nodes.map((n) => [n.id, n])), edges: new Map(f.edges.map((e) => [e.id, e])) });
 const normal = (f: Flow): Flow => { const r = fromFlow(f); return toFlow(f.name, r.nodes, r.edges); };
 const copyMaps = (m: Maps): Maps => ({ nodes: new Map(m.nodes), edges: new Map(m.edges) });
+/** the same pieces, object for object (a change always puts a new object in: applyOp, tidy) */
+const sameObjects = (a: Maps | null, b: Maps) => !!a && a.nodes.size === b.nodes.size && a.edges.size === b.edges.size
+  && [...b.nodes].every(([k, v]) => a.nodes.get(k) === v) && [...b.edges].every(([k, v]) => a.edges.get(k) === v);
 const fieldsOf = (a: object | null | undefined, b: object | null | undefined) =>
   [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter((k) => k !== "id");
 const val = (x: unknown, k: string) => (x as Rec | null | undefined)?.[k];
@@ -126,7 +129,7 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
 
   type Session = { alive: boolean; joined: boolean; epoch: string | null; rev: number; base: Maps; prev: Maps; baseKnown: boolean;
     undo: Group[]; redo: Group[]; mode: null | "undo" | "redo"; offline: boolean; paused: boolean; inFlight: boolean; again: boolean;
-    timer: number; last: number; baseSaved: number; docTheirs: Maps | null; lastError: string };
+    timer: number; last: number; baseSaved: number; baseKept: Maps | null; docTheirs: Maps | null; lastError: string };
   const s = useRef<Session | null>(null);
   const boxWant = useRef(new Set<string>());
   const agentWant = useRef<string | null>(null);
@@ -329,7 +332,13 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
       st.lastError = r.error ?? "";
       if (r.stamp) fns.current.onStamp?.(r.stamp);
       // (while a question is open the base is not kept: it is asked again next visit)
-      if (fns.current.onBase && !st.paused && Date.now() - st.baseSaved > 2000) { st.baseSaved = Date.now(); fns.current.onBase(flowOf(name, st.base)); }
+      // kept only when it changed (phase 7 item 156b): Part2's base, 3 MB, went into the browser's storage every 2.5 s
+      // with nothing changed, heavy on a member's MacBook Air
+      if (fns.current.onBase && !st.paused && Date.now() - st.baseSaved > 2000 && !sameObjects(st.baseKept, st.base)) {
+        st.baseSaved = Date.now();
+        st.baseKept = copyMaps(st.base);
+        fns.current.onBase(flowOf(name, st.base));
+      }
       const others = r.people.some((p) => p.cid !== cid);
       delay = document.hidden ? 5000 : others ? 1000 : 2500;
       if (all.length > ops.length) st.again = true;
@@ -368,7 +377,8 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
     const base = fns.current.getBase();
     const baseMaps = base ? mapsOf(normal(base)) : { nodes: new Map(), edges: new Map() } as Maps;
     const st: Session = { alive: true, joined: false, epoch: null, rev: 0, base: baseMaps, prev: copyMaps(baseMaps), baseKnown: !!base, undo: [], redo: [], mode: null,
-      offline: false, paused: false, inFlight: false, again: false, timer: 0, last: 0, baseSaved: 0, docTheirs: null, lastError: "" };
+      offline: false, paused: false, inFlight: false, again: false, timer: 0, last: 0, baseSaved: 0, baseKept: base ? copyMaps(baseMaps) : null,
+      docTheirs: null, lastError: "" };
     s.current = st;
     boxWant.current = new Set();
     takeoverKey.current = null;

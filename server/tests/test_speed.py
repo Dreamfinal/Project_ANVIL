@@ -8,6 +8,8 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
+from pymongo import monitoring
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from anvil import memory  # noqa: E402
@@ -37,7 +39,8 @@ def walk(v):
 class MongoCase(unittest.TestCase):
     def setUp(self):
         from pymongo import MongoClient
-        self.cli = MongoClient(MONGO_URI, tz_aware=True, serverSelectionTimeoutMS=3000)
+        self.cli = MongoClient(MONGO_URI, tz_aware=True, serverSelectionTimeoutMS=3000,
+                               event_listeners=getattr(self, "listeners", []))
         self.db = store.guarded(self.cli[f"anvil_test_speed_{uuid.uuid4().hex[:8]}"])
         self.addCleanup(self.cli.close)
         self.addCleanup(lambda: [self.cli.drop_database(n) for n in self.cli.list_database_names()
@@ -166,6 +169,140 @@ class MemoryTests(MongoCase):
             if memory._cannot_reach(ga, b):
                 self.assertLess(memory.likeness(a, b, ga), memory.NEAR, (a, b))
             self.assertEqual(memory.likeness(a, b, ga), memory.likeness(a, b))
+
+
+def gate(nid, gtype, ins, outs, **cfg):
+    return {"id": nid, "kind": "gate", "parent": None, "label": nid, "x": 0, "y": 0, "gate": {"type": gtype, **cfg},
+            "inputs": [{"id": p, "name": p} for p in ins], "outputs": [{"id": p, "name": p} for p in outs]}
+
+
+def edge(a, b, pa="out", pb="in"):
+    return {"id": f"e_{a}_{b}", "from": {"node": a, "port": pa}, "to": {"node": b, "port": pb}}
+
+
+class Queries(monitoring.CommandListener):
+    """Mongo commands a client sent (a pymongo CommandListener), by "command:collection"."""
+
+    def __init__(self):
+        self.seen: list[str] = []
+
+    def started(self, e):
+        if e.command_name not in ("endSessions", "hello", "isMaster", "ping", "killCursors"):
+            self.seen.append(f"{e.command_name}:{e.command.get(e.command_name)}")
+
+    def succeeded(self, e):
+        pass
+
+    def failed(self, e):
+        pass
+
+
+class WaitingQueryTests(MongoCase):
+    """Phase 7 item 157: what waits at each box asks MongoDB a few times, not once per valve; the answer is the same.
+    Part2 (126 boxes, 11 valves) took 15 queries and 72 ms a poll, 60 of them working out the pipes once per box."""
+
+    def setUp(self):
+        self.queries = Queries()
+        self.listeners = [self.queries]
+        super().setUp()
+        from anvil import stock
+        self.stock = stock
+        # 30 boxes in a line; A goes out through three valves (one switched shut, one open, one shut in its config)
+        # and an OR gate; a 🛢-like choice is left out: only what the pipes and valves decide is under test here
+        chain = [f"c{i}" for i in range(30)]
+        nodes = [box(n, "งาน") for n in ["A", "B", "C", "D", *chain]]
+        nodes += [gate("v1", "valve", ["in"], ["out"], open=True), gate("v2", "valve", ["in"], ["out"], open=True),
+                  gate("v3", "valve", ["in"], ["out"], open=False), gate("o", "or", ["a", "b"], ["out"])]
+        edges = [edge("A", "v1"), edge("v1", "B"), edge("A", "v2"), edge("v2", "C"), edge("A", "v3"), edge("v3", "D"),
+                 edge("B", "o", pb="a"), edge("C", "o", pb="b"), edge("o", "c0")]
+        edges += [edge(a, b) for a, b in zip(chain, chain[1:])]
+        doc = {"schema": "anvil-flow/1", "name": self.f.flow, "nodes": nodes, "edges": edges}
+        self.vid = q.publish(self.db, self.f.flow, doc, library=False)["version_id"]
+        self.f.gate_controls.insert_one({"_id": f"{self.f.flow}:v1", "open": False})  # switched shut
+        t = q.now()
+        pk = []
+        for i, route in enumerate(["A:out>v1:in", "A:out>v2:in", "A:out>v3:in", "B:out>o:a", "c3:out>c4:in"] * 3):
+            pk.append({"_id": f"pk_{i}", "run_id": "run_x", "trace": f"t{i}", "drop_reason": "OUT_OF_RANGE", "route": route,
+                       "created_at": t})
+        pk.append({"_id": "pk_end", "run_id": "run_x", "trace": "te", "sink": True, "sink_port": "c29:out", "created_at": t})
+        pk.append({"_id": "pk_gone", "run_id": "run_x", "trace": "tg", "sink": True, "sink_port": "c29:out",
+                   "created_at": t, "deleted": True})
+        self.f.real.packets.insert_many(pk)
+        self.f.real.jobs.insert_many([{"_id": f"job_{i}", "run_id": "run_x", "box": b, "status": "HELD", "created_at": t}
+                                      for i, b in enumerate(["B", "c7", "c7"])])
+
+    def before(self):
+        """What waits as the code before item 157 counted it: every version read and sorted, one query per valve,
+        the pipes into each box worked out again for each box."""
+        from unittest import mock
+        stock = self.stock
+
+        def latest(f):
+            return f.flow_versions.find_one({}, {"compiled": 1}, sort=[("created_at", -1)])
+
+        def valve_open(db, s, flow, gid, cfg):
+            c = db.gate_controls.find_one({"_id": f"{flow}:{gid}"}, session=s)
+            return bool(c["open"]) if c else bool(cfg.get("open", True))
+
+        def open_routes(f, flow, compiled):
+            routes = compiled["routes"]
+            gates = compiled.get("gates") or {}
+            valves = [g for g, sp in gates.items() if sp.get("type") == "valve"]
+            if f is None or not valves:
+                return routes
+            shut = {g for g in valves if not valve_open(f, None, flow, g, gates[g].get("config") or {})}
+            if not shut:
+                return routes
+            return {k: [r for r in lst if r["box"] not in shut] or lst for k, lst in routes.items()}
+
+        old_before = stock._gates_before
+        with mock.patch.object(stock, "_latest", latest), mock.patch.object(stock, "_open_routes", open_routes), \
+                mock.patch.object(stock, "_gates_before", lambda c, b, stop=None, back=None: old_before(c, b, stop)):
+            return stock.summary(self.db, self.f.flow)
+
+    def test_the_same_answer_with_fewer_queries(self):
+        want = self.before()
+        self.assertEqual(want["boxes"]["A"]["here"], 9)  # nothing lost to the closed valves: it waits at A
+        self.assertNotEqual(want["boxes"].get("C", {}).get("ready", 0), 0)
+        db = self.db
+        self.stock.summary(db, self.f.flow)  # the newest version is now in memory, as on a Server that ran a while
+        self.queries.seen.clear()
+        old = q._CHECK_CACHE
+        q._CHECK_CACHE = True  # the version it reads from memory is not changed by counting
+        try:
+            q._versions.clear()
+            self.assertEqual(self.stock.summary(db, self.f.flow), want)
+            self.queries.seen.clear()
+            self.assertEqual(self.stock.summary(db, self.f.flow), want)
+        finally:
+            q._CHECK_CACHE = old
+            q._versions.clear()
+        got = self.queries.seen
+        self.assertEqual(got.count("find:gate_controls"), 1, got)  # three valves, one query
+        self.assertEqual(got.count("find:flow_versions"), 1, got)  # only the newest one's id; the rest from memory
+        self.assertLessEqual(len(got), 6, got)
+
+    def test_the_newest_version_is_found_by_an_index(self):
+        plan = self.f.real.flow_versions.find({}, {"_id": 1}).sort("created_at", -1).limit(1).explain()
+        self.assertNotIn("COLLSCAN", str(plan["queryPlanner"]["winningPlan"]))
+        self.assertEqual(self.stock._latest(self.f)["_id"], self.vid)
+
+    def test_valves_asked_together_answer_as_one_by_one(self):
+        from anvil.gates import valve_open, valves_open
+        flow = self.f.flow
+        self.f.gate_controls.insert_many([{"_id": f"{flow}:v4", "open": True}, {"_id": f"{flow}:v5", "open": 0}])
+        cfgs = {"v1": {"open": True}, "v2": {}, "v3": {"open": False}, "v4": {"open": False}, "v5": {}, "v6": {"open": True}}
+        one_by_one = {g: valve_open(self.f, None, flow, g, c) for g, c in cfgs.items()}
+        self.assertEqual(valves_open(self.f, None, flow, cfgs), one_by_one)
+        self.assertEqual(one_by_one, {"v1": False, "v2": True, "v3": False, "v4": True, "v5": False, "v6": True})
+        self.assertEqual(valves_open(self.f, None, flow, {}), {})
+
+    def test_the_pipes_worked_out_once_are_the_pipes_worked_out_box_by_box(self):
+        compiled = q._version(self.f, self.vid)["compiled"]
+        back = self.stock._back(compiled)
+        for b in [*compiled["boxes"], *compiled["gates"]]:
+            for stop in (None, {"o"}):
+                self.assertEqual(self.stock._gates_before(compiled, b, stop, back), self.stock._gates_before(compiled, b, stop))
 
 
 class RoomLockTests(unittest.TestCase):
