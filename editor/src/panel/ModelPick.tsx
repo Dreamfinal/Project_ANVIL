@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { costlyWhy, DEFAULT_EFFORT, lunaOf, okCostly } from "../AiPick";
 import { api } from "../api";
 import type { Executor } from "../types";
 
@@ -26,8 +27,11 @@ export function useModelPick(executor: Executor) {
       let last: { model?: string; effort?: string } = {};
       try { last = JSON.parse(localStorage.getItem(PICK_KEY) || "{}"); } catch { /* ignore */ }
       const ids = m.models.map((x) => x.id);
-      setModel([last.model, executor.model, m.default_model, ids[0]].find((x) => x && (!ids.length || ids.includes(x))) ?? "");
-      setEffort(last.effort || executor.effort || m.default_effort || "medium");
+      // the last pick or the box's own, unless costly: else Luna high, as every AI picker (AiPick.tsx · owner 19 Nov 2026)
+      const ok = (x?: string) => !!x && (!ids.length || ids.includes(x)) && !costlyWhy("", x, m);
+      if (ok(last.model)) { setModel(last.model!); setEffort(last.effort || DEFAULT_EFFORT); }
+      else if (ok(executor.model)) { setModel(executor.model!); setEffort(executor.effort || DEFAULT_EFFORT); }
+      else { setModel(lunaOf(m)); setEffort(DEFAULT_EFFORT); }
     }).catch(() => { if (alive.current) setModels({ models: [], default_model: null, default_effort: null }); });
     return () => { alive.current = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,14 +53,16 @@ export default function ModelPick({ pick, note }: { pick: ModelChoice; note: str
         {models && models.models.length > 0 ? (
           <div className="seg wrap">
             {models.models.map((m) => (
-              <button key={m.id} className={model === m.id ? "on" : ""} title={m.id} onClick={() => setModel(m.id)}>
+              <button key={m.id} className={model === m.id ? "on" : ""} title={m.id}
+                onClick={() => { if (m.id === model || okCostly(costlyWhy("", m.id, models))) setModel(m.id); }}>
                 {m.name}{m.id === models.default_model ? " ·ค่าประจำ" : ""}
               </button>
             ))}
           </div>
         ) : (
           <input placeholder={models ? "ชื่อโมเดล เช่น gpt-6-astra (ว่าง = ค่าประจำของ Codex)" : "กำลังโหลดรายชื่อโมเดล…"}
-            value={model} onChange={(e) => setModel(e.target.value.trim())} />
+            value={model} onChange={(e) => setModel(e.target.value.trim())}
+            onBlur={() => { if (!okCostly(costlyWhy("", model, models))) { setModel(lunaOf(models)); setEffort(DEFAULT_EFFORT); } }} />
         )}
       </div>
       <div className="field">

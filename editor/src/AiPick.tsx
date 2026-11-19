@@ -16,6 +16,37 @@ export const CLAUDE_MODELS = [{ id: "fable", name: "Fable (เก่งสุด
 export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 export const EFFORT_TH: Record<string, string> = { low: "น้อย", medium: "กลาง", high: "ลึก", xhigh: "ลึกมาก", max: "สูงสุด", ultra: "อัลตรา" };
 
+/** The pick every AI picker opens with (owner 19 Nov 2026: "อยากให้มันตั้งค่าดีฟอลเป็น Luna high เพื่อป้องกันไม่ให้ทีม
+ *  กดเลือกโมเดลแพงโดยไม่ตั้งใจ"): Luna (the first of Codex's list, gpt-6-luna when there is no list) at high.
+ *  Not the machine's own default: on the owner's PC that is gpt-6.2-astra. */
+export const DEFAULT_EFFORT = "high";
+const FALLBACK_LUNA = "gpt-6-luna";
+const tokens = (id: string) => id.toLowerCase().split(/[-_.:\s]+/);
+export function lunaOf(models: Models | null): string {
+  return models?.models.find((m) => tokens(m.id).includes("luna") && m.efforts.includes(DEFAULT_EFFORT))?.id ?? FALLBACK_LUNA;
+}
+
+/** The costly models (same request: "ถ้าเขาเลือก Astra / Sol หรือ Fable / Opus ระบบจะต้องมี popup แจ้งเตือนทันที"):
+ *  why a pick is costly in words, or null when it is not. The machine's / Claude Code's own default counts as costly
+ *  when it is one of them or cannot be told (each machine has its own; Claude Code's is usually Opus or Fable). */
+export function costlyWhy(provider: string, model: string, models: Models | null): string | null {
+  if (provider === "claude") {
+    if (!model) return "ค่าประจำของ Claude Code (ส่วนใหญ่เป็น Opus หรือ Fable)";
+    return model === "fable" || model === "opus" ? (CLAUDE_MODELS.find((m) => m.id === model)?.name ?? model) : null;
+  }
+  const id = model || models?.default_model || "";
+  const name = models?.models.find((m) => m.id === id)?.name ?? id;
+  if (!id) return "ค่าประจำของเครื่องที่รัน (ไม่รู้ว่าเป็นรุ่นไหน อาจเป็นรุ่นแพง)";
+  if (!tokens(id).some((t) => t === "astra" || t === "sol")) return null;
+  return model ? name : `ค่าประจำของเครื่อง (${name})`;
+}
+
+/** the popup before a costly pick goes in: true = the person means it */
+export function okCostly(why: string | null): boolean {
+  return !why || window.confirm(`⚠ ${why} เป็นโมเดลราคาแพง ใช้โควตา AI มากกว่ารุ่นประหยัด (Luna / Sonnet) หลายเท่า\n\n`
+    + `ค่าเริ่มต้นของระบบคือ Luna · ลึก (high) ซึ่งพอสำหรับงานส่วนใหญ่\nยืนยันจะใช้ ${why} ใช่ไหม?`);
+}
+
 /** what the server gets: only the parts picked (nothing picked = undefined) */
 export function aiBody(ai: AiChoice): Partial<AiChoice> | undefined {
   if (!ai.provider && !ai.model && !ai.effort) return undefined;
@@ -23,15 +54,26 @@ export function aiBody(ai: AiChoice): Partial<AiChoice> | undefined {
 }
 
 /** the pick, remembered under storageKey and offered again next time (nothing kept there yet: the one kept
- *  under fallbackKey); the model list loads when on */
+ *  under fallbackKey); the model list loads when on. A costly or "machine's own default" pick is not offered
+ *  again by itself: the picker opens at Luna high, and picking it again asks again. */
 export function useAiPick(storageKey: string, on = true, fallbackKey?: string) {
   const [models, setModels] = useState<Models | null>(null);
-  useEffect(() => { if (on) api.aiModels().then(setModels).catch(() => setModels({ models: [], default_model: null, default_effort: null })); }, [on]);
+  useEffect(() => {
+    if (!on) return;
+    api.aiModels().then((m) => {
+      setModels(m);
+      // the stand-in name, and this PC's Codex calls its Luna otherwise: that one
+      setAi((a) => a.provider !== "claude" && a.model === FALLBACK_LUNA && m.models.length > 0 && !m.models.some((x) => x.id === a.model)
+        ? { ...a, model: lunaOf(m) } : a);
+    }).catch(() => setModels({ models: [], default_model: null, default_effort: null }));
+  }, [on]);
   const [ai, setAi] = useState<AiChoice>(() => {
+    const fresh = { provider: "", model: FALLBACK_LUNA, effort: DEFAULT_EFFORT };
     try {
       const j = JSON.parse(localStorage.getItem(storageKey) || (fallbackKey && localStorage.getItem(fallbackKey)) || "{}");
-      return { provider: PROVIDERS.some((p) => p.id === j.provider) ? j.provider : "", model: String(j.model || ""), effort: String(j.effort || "") };
-    } catch { return { provider: "", model: "", effort: "" }; }
+      const kept = { provider: PROVIDERS.some((p) => p.id === j.provider) ? j.provider : "", model: String(j.model || ""), effort: String(j.effort || "") };
+      return kept.model && !costlyWhy(kept.provider, kept.model, null) ? kept : fresh;
+    } catch { return fresh; }
   });
   const effortsFor = (m: string) => models?.models.find((x) => x.id === (m || models.default_model))?.efforts ?? ["low", "medium", "high", "xhigh"];
   const nameOf = (id: string) => models?.models.find((x) => x.id === id)?.name ?? id;
@@ -59,30 +101,36 @@ export function useAiPick(storageKey: string, on = true, fallbackKey?: string) {
 
 export type AiPickState = ReturnType<typeof useAiPick>;
 
-/** ค่าย · โมเดล · ความคิดลึก, as three drop-downs */
+/** ค่าย · โมเดล · ความคิดลึก, as three drop-downs; a costly model asks first (okCostly) */
 export function AiSelects({ pick }: { pick: AiPickState }) {
   const { models, ai, pickAi, effortsFor, nameOf } = pick;
+  const pickModel = (model: string) => { if (okCostly(costlyWhy(ai.provider, model, models))) pickAi({ model }); };
+  // another provider starts at its thrifty pick (Codex: Luna high · Claude Code: Sonnet high), not at a costly default
+  const pickProvider = (provider: string) => pickAi(provider === "claude"
+    ? { provider, model: "sonnet", effort: DEFAULT_EFFORT } : { provider, model: lunaOf(models), effort: DEFAULT_EFFORT });
   return (
     <div className="rd-ai">
       <label><span className="rd-lbl">ค่าย</span>
-        <select value={ai.provider} onChange={(e) => pickAi({ provider: e.target.value, model: "", effort: "" })}>
+        <select value={ai.provider} onChange={(e) => pickProvider(e.target.value)}>
           <option value="">Codex (ค่าประจำ)</option>
           {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
       <label><span className="rd-lbl">โมเดล</span>
         {ai.provider === "claude" ? (
-          <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
+          <select value={ai.model} onChange={(e) => pickModel(e.target.value)}>
             <option value="">ค่าประจำของ Claude Code</option>
             {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         ) : models && models.models.length > 0 ? (
-          <select value={ai.model} onChange={(e) => pickAi({ model: e.target.value })}>
+          <select value={ai.model} onChange={(e) => pickModel(e.target.value)}>
             <option value="">ค่าประจำของเครื่อง{models.default_model ? ` (${nameOf(models.default_model)})` : ""}</option>
             {models.models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === models.default_model ? " · ค่าประจำ" : ""}</option>)}
           </select>
         ) : (
-          <input placeholder="ว่าง = ค่าประจำของเครื่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })} />
+          // typed by hand: asked once the name is whole (on leaving the box), not at every letter
+          <input placeholder="ว่าง = ค่าประจำของเครื่อง" value={ai.model} onChange={(e) => pickAi({ model: e.target.value.trim() })}
+            onBlur={() => { if (!okCostly(costlyWhy(ai.provider, ai.model, models))) pickAi({ model: lunaOf(models), effort: DEFAULT_EFFORT }); }} />
         )}
       </label>
       <label title="คิดลึกขึ้น = ละเอียดขึ้น แต่ช้าขึ้นและใช้โควตามากขึ้น"><span className="rd-lbl">ความคิดลึก</span>
