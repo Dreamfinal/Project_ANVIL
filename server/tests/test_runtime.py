@@ -4337,6 +4337,37 @@ else:
         self.assertEqual(sorted(len(x["items"]) for x in res), [1, 1, 2], "the folder stayed one piece")
         self.assertEqual(self.admin.json("GET", "/api/flows/x3b-รับ/inbox")["waiting"], {})
 
+    def test_fac3d_what_waits_in_an_inbox_is_listed_where_it_is_counted(self):
+        """Owner 19 Nov 2026: "มันขึ้นว่ามีงานคา 1ชิ้น แต่พอกดดูงาน มันไม่มีงาน". What waits in a 📥 ช่องรับ counts there
+        ("คา") and for the box after it ("รอทำ"): both lists show it, with where it came from; ↑↓ orders it, 🗑 throws
+        it away (one, or the whole inbox), and the counts follow."""
+        _, fb = self._factories("x3d", "x3d-ส่ง", "x3d-รับ")
+        self.admin.json("PUT", "/api/flows/x3d-รับ", fb)
+        a, b = self.upload("a.md", "หนึ่ง"), self.upload("b.md", "สอง")
+        imp = lambda items: self.admin.json("POST", "/api/flows/x3d-รับ/inbox/import", {"inbox": "ib", "pieces": [{"items": items}]})  # noqa: E731
+        imp([a])
+        at = lambda node, w=0: self.admin.json("GET", f"/api/flows/x3d-รับ/stock/{node}" + ("?waiting=1" if w else ""))  # noqa: E731
+        got = at("ib")
+        self.assertEqual(([p["kind"] for p in got["pieces"]], got["more"]), (["inbox"], 0), "listed before the factory ever ran")
+        self.admin.json("POST", "/api/flows/x3d-รับ/publish", fb)
+        imp([b])
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3d-รับ/stock")["boxes"]["ib"]["here"], 2)
+        got = at("ib")
+        self.assertEqual(([p["items"][0]["name"] for p in got["pieces"]], got["more"]), (["b.md", "a.md"], 0), "newest first")
+        self.assertEqual({(p["kind"], p["sender"], tuple(p["to"])) for p in got["pieces"]}, {("inbox", "นำเข้าเอง", ("B",))})
+        wait = at("B", 1)
+        self.assertEqual([(p["kind"], p["from"], p["items"][0]["name"]) for p in wait["pieces"]],
+                         [("waiting", "ib", "a.md"), ("waiting", "ib", "b.md")], "what waits for B, oldest first")
+        ids = [p["id"] for p in wait["pieces"]]
+        self.assertEqual(self.admin.json("POST", "/api/flows/x3d-รับ/stock/order", {"ids": ids[::-1]})["ordered"], 2)
+        self.assertEqual([p["id"] for p in at("B", 1)["pieces"]], ids[::-1], "↑↓ moved them")
+        self.assertEqual(self.admin.json("POST", "/api/flows/x3d-รับ/stock/delete", {"ids": [ids[0]]})["deleted"], 1)
+        self.assertEqual([p["id"] for p in at("ib")["pieces"]], [ids[1]])
+        self.assertEqual(self.admin.json("POST", "/api/flows/x3d-รับ/stock/delete", {"node": "ib"})["deleted"], 1)
+        self.assertEqual(at("ib")["pieces"], [])
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3d-รับ/inbox")["waiting"], {})
+        self.assertEqual(self.db["factory_inbox"].count_documents({"flow": "x3d-รับ", "status": "thrown"}), 2, "kept, marked thrown away")
+
     def test_fac4_the_flow_check_knows_the_other_factory(self):
         fa, fb = self._factories("x4", "x4-ส่ง", "x4-รับ")
         codes = lambda f: {i["code"] for i in self.admin.json("POST", "/api/compile", f)["issues"]}  # noqa: E731

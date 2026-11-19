@@ -388,12 +388,50 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
     return {"boxes": boxes}
 
 
+# --------------------------------------------------------------------------- what other factories sent (10F)
+# Owner 19 Nov 2026, a 📥 ช่องรับ "รับจาก 04 ให้คะแนน · ส่งต่อ" of Part 3: "มันขึ้นว่ามีงานคา 1ชิ้น แต่พอกดดูงาน มันไม่มีงาน".
+# summary counts what waits in an inbox (at the inbox, and for the boxes after it), so the lists show it too, and
+# delete / reorder take it like any other piece. It is not a packet of the factory: it sits in the central
+# factory_inbox until a run takes it (factories._deliver).
+
+def _sent(db: Database, name: str, gids: list[str], newest: bool) -> list[dict[str, Any]]:
+    """What waits in these 📥 ช่องรับ of the factory: sent by another factory, or imported by hand."""
+    from .factories import INBOX
+    if not gids:
+        return []
+    return list(store.central(db)[INBOX].find({"flow": name, "inbox": {"$in": gids}, "status": "waiting"})
+                .sort("at", -1 if newest else 1).limit(MAX_LIST))
+
+
+def _sent_pieces(db: Database, docs: list[dict[str, Any]], kind: str, to: Callable[[str], list[str]],
+                 gate: Callable[[str], str] | None = None) -> list[dict[str, Any]]:
+    """docs as the stock window shows a piece. sender = which factory and which send gate (or "นำเข้าเอง");
+    gate = the inbox's label, for "มาจาก" in the list of what waits for a box after it."""
+    mids = list({d["member"] for d in docs if d.get("member")})
+    names = {m["_id"]: m.get("name") or "" for m in store.central(db).members.find({"_id": {"$in": mids}}, {"name": 1})} if mids else {}
+    out = []
+    for d in docs:
+        fr = d.get("from") or {}
+        who = fr.get("by") or names.get(d.get("member") or "")
+        sender = (fr.get("label") or "นำเข้าเอง") if fr.get("imported") else " · ".join(x for x in (fr.get("flow"), fr.get("label")) if x)
+        out.append({"id": d["_id"], "kind": kind, "run_id": fr.get("run") or "", "trace": "", "items": d.get("items") or [],
+                    "data": d.get("data"), "metrics": None, "score": None, "out_port": None, "to": to(d["inbox"]),
+                    "input_items": [], "from": gate(d["inbox"]) if gate else None, "sender": sender or None,
+                    "at": d["at"].isoformat() if d.get("at") else None, **({"by": who} if who else {})})
+    return out
+
+
 def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
-    """Everything sitting at one box, newest first, as the run results show a piece (files, time, tokens, score)."""
+    """Everything sitting at one box, newest first, as the run results show a piece (files, time, tokens, score).
+    At a 📥 ช่องรับ: what other factories sent, waiting there (kind "inbox")."""
     f = _factory(db, name)
     v = _latest(f) if f is not None else None
     if f is None or v is None:
-        return {"pieces": [], "more": 0}
+        # a factory that never ran yet can already have pieces other factories sent (summary counts them)
+        from .factories import INBOX
+        sent = _sent_pieces(db, _sent(db, name, [node], newest=True), "inbox", lambda _: [])
+        n = store.central(db)[INBOX].count_documents({"flow": name, "inbox": node, "status": "waiting"})
+        return {"pieces": sent, "more": max(0, n - len(sent))}
     compiled = v["compiled"]
     routes = _open_routes(f, name, compiled)
     labels = {**{b: s["label"] for b, s in compiled["boxes"].items()},
@@ -453,6 +491,9 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     "metrics": None, "score": None, "out_port": None, "to": [], "input_items": ins,
                     "at": j["created_at"].isoformat() if j.get("created_at") else None,
                     **({"by": who(j["run_id"])} if who(j["run_id"]) else {})})
+    if ((compiled.get("gates") or {}).get(node) or {}).get("type") == "receive":
+        out += _sent_pieces(db, _sent(db, name, [node], newest=True), "inbox",
+                            lambda g: sorted({labels.get(b, b) for b in _ends(compiled, into, g)} - {g}))
     out.sort(key=lambda x: x["at"] or "", reverse=True)
     total = summary(db, name)["boxes"].get(node, {})
     return {"pieces": out, "more": max(0, total.get("here", 0) + total.get("held", 0) - len(out))}
@@ -488,12 +529,22 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
         found.append((order_key(p), "pk", p))
     for j in f.jobs.find({"box": node, "status": "HELD"}).sort("created_at", 1).limit(MAX_LIST * 4):
         found.append((order_key(j), "held", j))
+    # what other factories sent to an inbox in front of this box (take: the inboxes going into it)
+    inboxes = [g for g, sp in (compiled.get("gates") or {}).items()
+               if sp.get("type") == "receive" and (node in (into.get(g) or ()) or node in checks.get(g, ()))]
+    for d in _sent(db, name, inboxes, newest=False):
+        found.append((order_key(d, "at"), "ib", d))
     found.sort(key=lambda x: (x[0], x[1] != "pk"))
     found = found[:MAX_LIST]
     job_ids = list({(p.get("origin") or {}).get("job") for _, k, p in found if k == "pk"} - {None})
     jobs = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": job_ids}}, {"metrics": 1, "error": 1})}
     out: list[dict[str, Any]] = []
+    sent = {x["id"]: x for x in _sent_pieces(db, [p for _, k, p in found if k == "ib"], "waiting",
+                                              lambda _: [labels.get(node, node)], lambda g: labels.get(g, g))}
     for _, k, p in found:
+        if k == "ib":
+            out.append(sent[p["_id"]])
+            continue
         if k == "held":
             ids = [i for ids in (p.get("inputs") or {}).values() for i in ids]
             items = [it for pk in f.packets.find({"_id": {"$in": ids}}, {"items": 1}) for it in pk.get("items") or []]
@@ -518,13 +569,19 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
 def delete(db: Database, name: str, *, ids: list[str] | None = None, node: str | None = None) -> dict[str, Any]:
     """Throw away pieces sitting at boxes: these ids, or everything sitting at one box (exactly one of the two). The
     packet stays in the database marked deleted (the run's history keeps its shape); the job that made it no longer
-    counts in the box's numbers (time · tokens · score). A held job is cancelled."""
+    counts in the box's numbers (time · tokens · score). A held job is cancelled. What another factory sent, waiting
+    in a 📥 ช่องรับ, is marked thrown away (kept, as factories.clear_waiting does), whoever's run sent it."""
+    from .factories import INBOX
     if (ids is None) == (node is None):
         raise TypeError("delete: ids or node, exactly one")
+    want = _picked(ids) if ids is not None else None
+    thrown = store.central(db)[INBOX].update_many(
+        {"flow": name, "status": "waiting", **({"inbox": node} if node else {"_id": {"$in": want}})},
+        {"$set": {"status": "thrown", "taken_at": q.now()}}).modified_count
     f = _factory(db, name)
     v = _latest(f) if f is not None else None
     if f is None or v is None:
-        return {"deleted": 0}
+        return {"deleted": thrown}
     routes = _open_routes(f, name, v["compiled"])
     if node:
         at = f"^{re.escape(node)}:"
@@ -533,7 +590,6 @@ def delete(db: Database, name: str, *, ids: list[str] | None = None, node: str |
                                    {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "origin": 1}))
         held_q: dict[str, Any] = {"box": node, "status": "HELD"}
     else:
-        want = _picked(ids)
         cand = list(f.packets.find({**PARKED, "_id": {"$in": want}}, {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "origin": 1}))
         held_q = {"_id": {"$in": want}, "status": "HELD"}
     pkts = [p for p in cand if _visible(p, routes)]
@@ -548,7 +604,7 @@ def delete(db: Database, name: str, *, ids: list[str] | None = None, node: str |
         n += f.jobs.update_many(held_q, {"$set": {"status": "CANCELLED", "deleted": True, "lease": None, "updated_at": t}},
                                 session=s).modified_count
         return n
-    return {"deleted": q.in_txn(f, txn)}
+    return {"deleted": thrown + q.in_txn(f, txn)}
 
 
 # --------------------------------------------------------------------------- taking what waits into a run
@@ -763,19 +819,24 @@ def order_key(doc: dict[str, Any], field: str = "created_at") -> float:
 def reorder(db: Database, name: str, ids: list[str]) -> dict[str, Any]:
     """"⏳ รอทำ" ↑↓ (phase 7 item 104): these pieces (top first) are worked on in this order. They take the places they
     had among themselves, so pieces not on the list (more than shown, or waiting for another box) keep theirs.
-    A piece waiting for two boxes has one place for both."""
+    A piece waiting for two boxes has one place for both. What another factory sent (an inbox piece) takes a place
+    among them too (stock.take orders it by the same key)."""
+    from .factories import INBOX
     f = _factory(db, name)
     if f is None:
         return {"ordered": 0}
     want = list(dict.fromkeys(str(i) for i in ids))[:MAX_LIST]
+    sent = store.central(db)[INBOX]
     pk = {p["_id"]: p for p in f.packets.find({**PARKED, "_id": {"$in": want}}, {"order": 1, "created_at": 1})}
     jb = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": want}, "status": "HELD"}, {"order": 1, "created_at": 1})}
-    docs = [(i, pk.get(i) or jb[i]) for i in want if i in pk or i in jb]
-    keys = sorted(order_key(d) for _, d in docs)
+    ib = {d["_id"]: d for d in sent.find({"flow": name, "status": "waiting", "_id": {"$in": want}}, {"order": 1, "at": 1})}
+    where = {**{i: (f.packets, "created_at") for i in pk}, **{i: (f.jobs, "created_at") for i in jb}, **{i: (sent, "at") for i in ib}}
+    docs = [(i, pk.get(i) or jb.get(i) or ib[i]) for i in want if i in where]
+    keys = sorted(order_key(d, where[i][1]) for i, d in docs)
     for k in range(1, len(keys)):
         keys[k] = max(keys[k], keys[k - 1] + 0.001)  # two that started waiting at the same moment: still one after the other
     for (i, _), k in zip(docs, keys):
-        (f.packets if i in pk else f.jobs).update_one({"_id": i}, {"$set": {"order": k}})
+        where[i][0].update_one({"_id": i}, {"$set": {"order": k}})
     return {"ordered": len(docs)}
 
 

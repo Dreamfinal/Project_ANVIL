@@ -525,7 +525,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                       <span className="stock-pos">{n}</span>
                       {several && <span className="small muted">{label(b)}</span>}
                       <span className="name">{p.kind === "held" ? "ยังไม่ได้ทำ (หยุดไว้)" : p.from ? `มาจาก ${p.from}` : ""}{file ? ` · ${file}` : ""}</span>
-                      <span className="small muted">เรื่อง {p.trace.slice(-6)}{p.at ? ` · ${new Date(p.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}` : ""}</span>
+                      {/* trace "": sent by another factory, its story id comes when a run takes it */}
+                      <span className="small muted">{[p.trace ? `เรื่อง ${p.trace.slice(-6)}` : p.sender ? `ส่งมาจาก ${p.sender}` : "",
+                        p.at ? new Date(p.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : ""].filter(Boolean).join(" · ")}</span>
                     </label>
                   );
                 })}</div>

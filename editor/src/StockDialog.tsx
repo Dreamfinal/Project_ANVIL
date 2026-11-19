@@ -39,7 +39,9 @@ const failedOf = (d: unknown) => {
 };
 
 const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ", kept: "📥 เก็บไว้",
-  backup: "🗄 สำเนา" };
+  backup: "🗄 สำเนา", inbox: "📥 ส่งมารอ" };
+/** "เรื่อง …": a piece another factory sent has no story id here until a run takes it */
+const story = (p: StockPiece) => (p.trace ? `เรื่อง ${p.trace.slice(-6)}` : "");
 const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
 const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json") && it.size < 2_000_000;
 
@@ -273,7 +275,8 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                   <button className="link small" disabled={i === pieces.length - 1} title="เลื่อนลง (ทำทีหลัง)" onClick={() => move(i, i + 1)}>↓</button>
                 </span>}
                 <span className={`badge ${p.kind === "held" ? "warn" : p.kind === "result" || p.kind === "kept" || p.kind === "backup" ? "ok-soft" : ""}`}>{KIND[p.kind]}</span>
-                {p.kind === "on" && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
+                {(p.kind === "on" || p.kind === "inbox") && p.to.length > 0 && <span className="small">→ รอไป {p.to.join(", ")}</span>}
+                {p.sender && <span className="small">ส่งมาจาก <b>{p.sender}</b></span>}
                 {/* where ▶ ปล่อยออก would send it, not where it went (owner 12 Nov 2026: "มันบอกว่าปล่อยออกไปแล้ว … ทั้งที่ฉันแค่ก๊อบเอง") */}
                 {p.kind === "kept" && p.to.length > 0 && <span className="muted small">ถ้ากดปล่อยออก จะไป {p.to.join(", ")}</span>}
                 {p.kind === "backup" && (p.home ? <span className="small">มาจาก <b>{p.home.label}</b> · ขา {p.home.port}</span>
@@ -282,7 +285,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.kind !== "waiting" && p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
-                <span className="muted small">เรื่อง {p.trace.slice(-6)} · {when(p.at)}{p.by ? ` · 👤 ${p.by}` : ""}</span>
+                <span className="muted small">{[story(p), when(p.at)].filter(Boolean).join(" · ")}{p.by ? ` · 👤 ${p.by}` : ""}</span>
                 {p.copy && (p.copy_of
                   ? <span className="muted small" title="สำเนา ได้เลขเรื่องใหม่ของตัวเอง ระบบจะไม่นับเป็นเรื่องเดียวกับต้นฉบับ">· ก๊อปจาก เรื่อง {p.copy_of.slice(-6)}</span>
                   : <span className="muted small" title="เข้ามาด้วยปุ่มดูด ไม่ได้มาจากการรัน">· ดูดมา</span>)}
@@ -296,7 +299,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.kind === "backup" && p.home && onRestore && <button className="link small" disabled={!canBack} title={backTitle(p.home.label)}
                   onClick={() => restore({ ids: [p.id] }, 1)}>↩ คืน {p.home.label}</button>}
                 {canDelete && <button className="link small danger-link" disabled={busy}
-                  onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้ (เรื่อง ${p.trace.slice(-6)}) ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
+                  onClick={() => remove({ ids: [p.id] }, `ลบชิ้นนี้${story(p) ? ` (${story(p)})` : ""} ที่ ${label}?\nกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่`)}>🗑 ลบ</button>}
               </div>
               {(() => {
                 const f = failedOf(p.data);
@@ -316,7 +319,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
               {p.items.length === 0 && p.data != null && <pre className="peek-text">{JSON.stringify(p.data, null, 1).slice(0, 600)}</pre>}
               {heads[p.id] && <>
                 {p.input_items.length > 0 && <div className="muted small">ส่วนที่สถานีนี้เขียนเพิ่ม:</div>}
-                {p.kind === "waiting" && <div className="muted small">ต้นไฟล์ (กดชื่อไฟล์เพื่ออ่านทั้งหมด):</div>}
+                {(p.kind === "waiting" || p.kind === "inbox") && <div className="muted small">ต้นไฟล์ (กดชื่อไฟล์เพื่ออ่านทั้งหมด):</div>}
                 <pre className="peek-text">{heads[p.id]}{heads[p.id].length >= 1200 ? " …" : ""}</pre>
               </>}
             </div>

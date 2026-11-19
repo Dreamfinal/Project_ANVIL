@@ -230,10 +230,13 @@ export const runnableAll = (bs: (StockBox | undefined)[]) => {
 /** 📝 a Note of a factory (phase 7 item 17): free text the Agents of the boxes it is stuck on read before every job */
 export type NoteDoc = { id: string; name: string; text: string; rev: number; at: string | null; by: string };
 export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
-/** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet */
-export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting" | "kept" | "backup"; run_id: string; trace: string;
+/** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet ·
+ *  inbox = another factory sent it, it waits in this 📥 ช่องรับ (trace "": it gets its story id when a run takes it) */
+export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting" | "kept" | "backup" | "inbox"; run_id: string; trace: string;
   /** waiting for a box: the box it came from */
   from?: string | null;
+  /** sent by another factory (or imported by hand): which factory · which send gate, or how it was imported */
+  sender?: string | null;
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
   out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string;
   /** in a 📥 กล่องเก็บของ by "ดูด" / "ก๊อปปี้" (phase 7 item 53), not by a run */
