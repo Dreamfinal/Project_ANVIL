@@ -17,7 +17,8 @@ import { GROUP_HEAD, PORT_HEAD, ROW } from "./model";
  *  (owner 9 Nov 2026: "สะพานข้ามท่อ" like the pipe bridges of Oxygen Not Included), so it is plain that the two
  *  do not join.
  *  A route: pts = a flat list of absolute points x0, y0, x1, y1, …; hops = the points where it bridges another
- *  pipe (null = no way found: the pipe is a curve). */
+ *  pipe (null = not out to the right and into the left of its ports: the pipe is a curve. One with no way found
+ *  goes round under its group instead, phase 7 item 171). */
 export type Route = { pts: number[]; hops: number[] };
 
 const PAD = 8;        // pipes keep this far from boxes and names
@@ -42,7 +43,7 @@ type Rect = { x: number; y: number; r: number; b: number; skipBy?: string };
 /** fixed: the corners of a pipe laid by hand (it is not routed, the others go round it) */
 /** side: which way the pipe should first turn (-1 up, 1 down, 0 either), from where its port is on the box */
 /** under: a ↺ fix-work pipe, run under the boxes (it pays UNDER for every unit above `top`, the higher of its two ports) */
-type Plan = { id: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number; side: number;
+type Plan = { id: string; src: string; dst: string; sx: number; sy: number; tx: number; ty: number; bus: number; home: string | null; len: number; side: number;
   under: boolean; top: number;
   /** the band just right of the box it leaves (x, y, r, b) */
   exit: number[] | null; fixed?: number[] };
@@ -238,11 +239,26 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     const { sx, sy, tx, ty } = pos;
     const lane = e.lane;
     const sn = lookup.get(e.source);
-    plans.push({ id: e.id, sx, sy, tx, ty, bus: busId.get(key)!, home: e.home, side: side(e, pos), under: !!e.under, top: Math.min(sy, ty),
+    plans.push({ id: e.id, src: e.source, dst: e.target, sx, sy, tx, ty, bus: busId.get(key)!, home: e.home, side: side(e, pos), under: !!e.under, top: Math.min(sy, ty),
       exit: sn && sn.type !== "group" ? [sn.x + sn.w, sn.y, sn.x + sn.w + EXIT_W, sn.y + sn.h] : null,
       len: Math.abs(tx - sx) + Math.abs(ty - sy), ...(lane ? { fixed: lanePoints(sx, sy, tx, ty, lane) } : {}) });
   }
   if (!plans.length) return out;
+
+  // A box laid over another box's port (phase 7 item 171: 10.2.1ก and 10.6 of ทดลองมุมข่าว Part 1 overlap by a pixel,
+  // so the outputs of one were inside the other and every pipe out of / into either was a curve): that box gives way
+  // to the port's straight bit on the side the port is, so the pipe can still leave and arrive. Only where a port is
+  // really inside another box: a box that is merely close is the second try's (search(true) below)
+  for (const p of plans) {
+    for (const [px, py, nid, a, b] of [[p.sx, p.sy, p.src, p.sx, p.sx + STUB], [p.tx, p.ty, p.dst, p.tx - STUB, p.tx]] as const) {
+      const mine = ancestors(lookup, nid);
+      for (const o of obs) {
+        if (!o.skipBy || mine.has(o.skipBy) || lookup.get(o.skipBy)?.type === "group") continue;
+        if (!(px > o.x && px < o.r && py > o.y && py < o.b)) continue;
+        if ((o.x + o.r) / 2 > px) o.x = b + PAD + 1; else o.r = a - PAD - 1;
+      }
+    }
+  }
 
   // the grid
   const minX = Math.min(...visible.map((n) => rectOf(n).x)) - MARGIN, maxX = Math.max(...visible.map((n) => rectOf(n).r)) + MARGIN;
@@ -300,6 +316,7 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
   function layAll(order: Plan[]) {
     segH.fill(0); segV.fill(0); nodeH.fill(0); nodeV.fill(0);
     const routes = new Map(out);
+    const roundUnder = new Map<string, number>(); // pipes laid round under (no way found) so far, by the group they live in
     let crossings = 0;
     // the straight bit out of / into every port is kept free for its own pipe before any pipe is laid
     const reserve = (x0: number, x1: number, j: number, bus: number) => {
@@ -348,7 +365,10 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     // its own straight bits: not walked again (no doubling back over them)
     const own = (i: number, j: number) => (j === sj && xs[i] < xs[si] - 0.5 && xs[i] > p.sx - 1)
       || (j === tj && xs[i] > xs[ti] + 0.5 && xs[i] < p.tx + 1);
-    const h = (i: number, j: number) => Math.abs(xs[i] - xs[ti]) + Math.abs(ys[j] - ys[tj]);
+    // what is left to go, at least: going left costs BACK for every unit (phase 7 item 171: with plain distance, a
+    // pipe that runs back across a big factory looked over every point to the right of its target first, and
+    // gave up at LIMIT; ทดลองมุมข่าว Part 1, 11 → เริ่มที่นี่)
+    const h = (i: number, j: number) => (xs[i] > xs[ti] ? BACK : 1) * Math.abs(xs[i] - xs[ti]) + Math.abs(ys[j] - ys[tj]);
     /** close = the second try: it may run close to boxes and names (never through one), paying for it, and it
      *  may leave / reach its port's straight bit anywhere along it, from above or below (the stub gets shorter) */
     const onStub = (i: number, j: number, which: "s" | "t") => which === "s"
@@ -418,7 +438,7 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
           heap.push(ng + h(ni, nj), ns);
         }
       }
-      if (found < 0) return null;
+      if (found < 0) { spent = looked > LIMIT; return null; }
       const way: number[] = [];
       for (let st = found; st >= 0; st = from[st]) way.push(st >> 1);
       return { cost: g[found], way: way.reverse() };
@@ -427,12 +447,25 @@ export function layRoutes(L: Layout): Map<string, Route | null> {
     // เป็นแบบนี้อะ จูนก็ไม่ได้ แถมทับกล่องอีก") leaves no way clear by PAD: that pipe was a curve over the boxes,
     // or went all the way round. Then a second try close to the boxes: still right-angled, never through a box,
     // and it can be dragged like any other
+    let spent = false; // the first try looked at LIMIT points and gave up: the second, with more ways open, would too
     let best = search(false);
-    if (!best || best.cost > 2 * (p.len + 4 * BEND) + 200) {
+    if (best ? best.cost > 2 * (p.len + 4 * BEND) + 200 : !spent) {
       const near = search(true);
       if (near && (!best || near.cost < best.cost)) best = near;
     }
-    if (!best) { routes.set(p.id, null); continue; }
+    if (!best) {
+      // no way found (walled in, or LIMIT looked at): still right-angled, round under everything in its group, one
+      // below the other, rather than a curve straight across the boxes (phase 7 item 171, owner 19 Nov 2026: "ทำไมมัน
+      // พาดเส้นแบบนี้เลยอะ มันไม่จัดเรียงแล้ว มันยอมแพ้เหรอ"). A last resort: not marked on the grid for the others
+      const k = roundUnder.get(p.home ?? "") ?? 0;
+      roundUnder.set(p.home ?? "", k + 1);
+      let low = Math.max(p.sy, p.ty);
+      for (const o of obs) if (o.x >= reg.x && o.r <= reg.r && o.y >= reg.y && o.b <= reg.b) low = Math.max(low, o.b);
+      const y = Math.max(Math.max(p.sy, p.ty) + STEP, Math.min(low + PAD + STEP * (k + 1), reg.b - 1));
+      const x1 = p.sx + STUB, x2 = p.tx - STUB;
+      routes.set(p.id, { pts: [p.sx, p.sy, x1, p.sy, x1, y, x2, y, x2, p.ty, p.tx, p.ty], hops: [] });
+      continue;
+    }
     const way = best.way;
     // where it crosses a pipe laid before it: a bridge (looked up before this pipe is laid itself)
     const hops: number[] = [];

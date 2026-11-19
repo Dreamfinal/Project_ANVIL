@@ -75,7 +75,8 @@ export const computeRoutes = (s: ReactFlowState) => layRoutes(snapshot(s));
 // page at its zoom, so the same flow measured again is off by a fraction of a pixel (an exact match missed every time).
 
 /** bump when the way pipes are laid changes: pipes kept from before are then not used */
-const LAYING = 2; // 2: the upper outputs go up, the lower ones down (phase 7 item 92)
+const LAYING = 3; // 2: the upper outputs go up, the lower ones down (phase 7 item 92) · 3: fewer give up, the rest
+                  // go round under (phase 7 item 171)
 const SLOTS = "anvil.routes.v2";
 const SLOT_FLOWS = 20;          // the last 20 flows opened in this browser
 const SLOT_CHARS = 1_500_000;   // and no more than this much of the browser's storage
