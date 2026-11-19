@@ -54,8 +54,10 @@ def _projects(data_dir: Path) -> dict[str, Path]:
 
 
 def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manual") -> dict[str, Any]:
-    """Safe while the Server runs: everything is read from one snapshot of the database (falls back to a plain
-    read if the snapshot is too old to keep, e.g. a very large database)."""
+    """Safe while the Server runs: everything is read from one snapshot of the database, so a run that moves on
+    while the backup is made is in it as it was at one moment. Only when MongoDB cannot keep that snapshot long
+    enough (a very large database, or a backup longer than its history window) is it read again plainly; the
+    manifest says which ("snapshot": true / false)."""
     from pymongo.errors import OperationFailure
     dest = backup_dir(data_dir)
     dest.mkdir(parents=True, exist_ok=True)
@@ -65,27 +67,52 @@ def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manua
         n += 1
         name = f"anvil-{kind}-{stamp}-{n}.zip"
     part = dest / (name + ".part")
+    where = _collections(db)
     try:
-        with db.client.start_session(snapshot=True) as s:
-            _write(db, part, flow_dir, kind, s, data_dir)
-    except OperationFailure:
-        _write(db, part, flow_dir, kind, None, data_dir)
+        try:
+            with db.client.start_session(snapshot=True) as s:
+                _write(db, part, flow_dir, kind, s, where, data_dir)
+        except OperationFailure as e:
+            if e.code not in SNAPSHOT_LOST:
+                raise  # anything else is a real fault: say it, do not hide it behind a plain read
+            _write(db, part, flow_dir, kind, None, _collections(db), data_dir)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
     os.replace(part, dest / name)
     if kind == "auto":
         prune(data_dir)
     return describe(dest / name)
 
 
-def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Path | None = None) -> None:
+# The snapshot could not be kept: SnapshotTooOld (239, older than MongoDB keeps history for) and
+# SnapshotUnavailable (246, a collection was made again after the snapshot's moment). Only these fall back.
+SNAPSHOT_LOST = (239, 246)
+
+
+def _collections(db: Database) -> dict[str, list[str]]:
+    """The collections to back up, listed before the snapshot opens: MongoDB does not list collections inside a
+    snapshot (code 72), the same as blobs._named_in_databases. "" is the central database, every other key a
+    factory (factory_dbs). A collection or factory made after this list is in the next backup."""
+    from .store import REGISTRY, db_name, plain
+    db = plain(db)
+    out = {"": sorted(c for c in db.list_collection_names()
+                      if c not in BLOB_COLLECTIONS and not c.startswith("system."))}
+    for reg in db[REGISTRY].find({}, {"_id": 1}):
+        out[reg["_id"]] = sorted(c for c in db.client[db_name(db, reg["_id"])].list_collection_names()
+                                 if not c.startswith("system."))
+    return out
+
+
+def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, where: dict[str, list[str]],
+           data_dir: Path | None = None) -> None:
     import gridfs
     from .store import plain
     db = plain(db)  # every collection by name, whatever it is
     counts: dict[str, int] = {}
     files = 0
     with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for coll in sorted(db.list_collection_names(session=s)):
-            if coll in BLOB_COLLECTIONS or coll.startswith("system."):
-                continue
+        for coll in where[""]:
             c = 0
             with z.open(f"db/{coll}.jsonl", "w") as f:
                 for doc in db[coll].find({}, batch_size=500, session=s):
@@ -96,11 +123,11 @@ def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Pat
         from .store import REGISTRY, db_name
         factories: dict[str, dict[str, Any]] = {}
         for reg in db[REGISTRY].find({}, session=s):
+            if reg["_id"] not in where:
+                continue  # made after the list: its collections are not known yet, it is in the next backup
             fdb = db.client[db_name(db, reg["_id"])]
             fc: dict[str, int] = {}
-            for coll in sorted(fdb.list_collection_names(session=s)):
-                if coll.startswith("system."):
-                    continue
+            for coll in where[reg["_id"]]:
                 c = 0
                 with z.open(f"factories/{reg['_id']}/{coll}.jsonl", "w") as f:
                     for doc in fdb[coll].find({}, batch_size=500, session=s):
@@ -136,7 +163,8 @@ def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, data_dir: Pat
                         z.write(p, f"projects/{name}/{p.relative_to(folder).as_posix()}")
                 projects += 1
         manifest = {"format": FORMAT, "created_at": datetime.now(timezone.utc).isoformat(), "kind": kind,
-                    "collections": counts, "factories": factories, "blobs": files, "flows": flows, "projects": projects}
+                    "snapshot": s is not None, "collections": counts, "factories": factories, "blobs": files,
+                    "flows": flows, "projects": projects}
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
 
 
@@ -149,7 +177,7 @@ def describe(p: Path) -> dict[str, Any]:
         man = {}
     return {"name": p.name, "path": str(p), "size": p.stat().st_size, "kind": m.group(1) if m else "?",
             "created_at": man.get("created_at"), "flows": man.get("flows"), "blobs": man.get("blobs"),
-            "projects": man.get("projects"),
+            "projects": man.get("projects"), "snapshot": man.get("snapshot"),
             "runs": _runs_in(man)}
 
 
