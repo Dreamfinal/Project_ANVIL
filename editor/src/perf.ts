@@ -6,15 +6,16 @@ import type { RunStatus } from "./api";
 import type { Flow, FlowEdge, FlowNode } from "./types";
 
 import { drawn, hooks, resetDrawn } from "./perfClock";
+import { runDemo } from "./runDemo";
 
-function bigFlow(groups: number, per: number): Flow {
+function bigFlow(groups: number, per: number, tag = "ทดสอบความเร็ว", name = "perf-test"): Flow {
   const nodes: FlowNode[] = [], edges: FlowEdge[] = [];
   let k = 0;
   const port = (id: string, name: string) => ({ id, name, required: true });
   const W = per * 260 + 120;
   for (let g = 0; g < groups; g++) {
     const gid = `g${g}`;
-    nodes.push({ id: gid, kind: "group", parent: null, label: `ช่วงที่ ${g + 1} · ทดสอบความเร็ว`, x: 0, y: g * 300, w: W, h: 240,
+    nodes.push({ id: gid, kind: "group", parent: null, label: `ช่วงที่ ${g + 1} · ${tag}`, x: 0, y: g * 300, w: W, h: 240,
       collapsed: false, inputs: [port("in", "รับ")], outputs: [port("out", "ส่ง")] } as FlowNode);
     for (let b = 0; b < per; b++) {
       nodes.push({ id: `${gid}b${b}`, kind: "box", parent: gid, label: `กล่อง ${g + 1}.${b + 1}`, x: 60 + b * 260, y: 96,
@@ -25,7 +26,7 @@ function bigFlow(groups: number, per: number): Flow {
     edges.push({ id: `pe${++k}`, from: { node: `${gid}b${per - 1}`, port: "out" }, to: { node: gid, port: "out" } });
     if (g > 0) edges.push({ id: `pe${++k}`, from: { node: `g${g - 1}`, port: "out" }, to: { node: gid, port: "in" } });
   }
-  return { schema: "anvil-flow/1", name: "perf-test", nodes, edges };
+  return { schema: "anvil-flow/1", name, nodes, edges };
 }
 
 const frame = () => new Promise<number>((ok) => requestAnimationFrame(ok));
@@ -110,6 +111,8 @@ const api = {
   /** a made-up run put on the board as it is (null: none), to look at how the canvas draws a run
    *  (phase 7 item 170: which pipes are green with beads, which are grey again) */
   setRun(st: RunStatus | null) { hooks()!.setRun(st); return st ? "run shown" : "run gone"; },
+  /** 🧪 เดโมการรัน (runDemo.ts): the board with a made-up run to try by hand, also at ?demo=run */
+  runDemo() { return runDemo(bigFlow(10, 10, "เดโม", "เดโมการรัน")); },
   async all() {
     const out = [];
     for (const f of [api.toast, api.drag, api.pan, api.zoom, api.runTick]) out.push(await f());
@@ -118,4 +121,11 @@ const api = {
   },
 };
 
-export function installPerf() { (window as unknown as { anvilPerf: typeof api }).anvilPerf = api; }
+export function installPerf() {
+  (window as unknown as { anvilPerf: typeof api }).anvilPerf = api;
+  // ?demo=run: the demo comes up by itself once the board is there
+  if (new URLSearchParams(location.search).get("demo") === "run") {
+    const wait = () => (hooks() ? api.runDemo() : window.setTimeout(wait, 300));
+    wait();
+  }
+}

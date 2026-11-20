@@ -7,7 +7,7 @@ import type { AnvilEdge, AnvilNode } from "./types";
 
 /** "🎯 ไปดูงาน" (owner 20 Nov 2026: "พอผังมันใหญ่มากๆ พอกดรันแล้ว user ไม่รู้ว่าจะต้องโฟกัสตรงกล่องไหน"): the boxes
  *  at work in the run being watched, in the order the work flows; a press takes the view to the next one, and
- *  "📌 ตามงาน" moves the view by itself to where work has just started. */
+ *  "📌 ตามงาน" stays on the work being looked at and goes with it down the pipes, box by box. */
 
 /** a place to take the view to: a box, or the folded group it sits in (one place for every box folded in it) */
 type Spot = { at: string; boxes: string[]; label: string; folded: boolean };
@@ -81,6 +81,8 @@ function spotsOf(order: string[], byId: Map<string, AnvilNode>, counts: Record<s
 
 /** at most one move of the view this often while "📌 ตามงาน" is on, so it can be followed with the eyes */
 const FOLLOW_GAP_MS = 2500;
+/** the work looked at is over and nothing further down has started for this long: go to other work */
+const LOST_MS = 4000;
 
 type Props = {
   live: NonNullable<LiveView>; nodes: AnvilNode[]; edges: AnvilEdge[];
@@ -99,6 +101,8 @@ export default function WorkFinder({ live, nodes, edges, follow, setFollow, flas
   const waiting = useMemo(() => (working.length ? [] : spotsOf(order, byId, live.boxes, "READY")), [working, order, byId, live.boxes]);
   const spots = working.length ? working : waiting;
   const [at, setAt] = useState<string | null>(null);
+  // where the place gone to is in the flow: its last box (a folded group's work goes on after the group)
+  const atPlace = useRef(-1);
   const lastMove = useRef(0);
 
   const go = (s: Spot) => {
@@ -107,6 +111,7 @@ export default function WorkFinder({ live, nodes, edges, follow, setFollow, flas
     const { x, y } = n.internals.positionAbsolute;
     rf.setCenter(x + (n.measured.width ?? 200) / 2, y + (n.measured.height ?? 100) / 2, { zoom: Math.max(rf.getZoom(), 0.9), duration: 500 });
     lastMove.current = Date.now();
+    atPlace.current = Math.max(...s.boxes.map((b) => order.indexOf(b)));
     setAt(s.at);
     flash(s.at);
   };
@@ -118,23 +123,24 @@ export default function WorkFinder({ live, nodes, edges, follow, setFollow, flas
     go(spots[i]);
   };
 
-  // 📌 ตามงาน: where work has just started (the one furthest down the flow), or, once the box being looked at has
-  // nothing at work any more, the work furthest down the flow
-  const seen = useRef(new Set<string>());
-  const want = useRef<Spot | null>(null);
+  // 📌 ตามงาน (owner 20 Nov 2026, the demo: with many pieces at work the view jumped between them): stay while the
+  // place looked at has work; once it has none, the nearest work further down the flow (where that piece went on to);
+  // nothing further down for a while (it came out at the end): the first work in the flow
+  const lostSince = useRef<number | null>(null);
+  const [nudge, setNudge] = useState(0);
   useEffect(() => {
-    const fresh = working.filter((s) => s.boxes.some((b) => !seen.current.has(b)));
-    seen.current = new Set(working.flatMap((s) => s.boxes));
-    if (!follow) { want.current = null; return; }
-    const stays = working.some((s) => s.at === at);
-    const pick = fresh.length ? fresh[fresh.length - 1] : stays ? null : working[working.length - 1] ?? waiting[waiting.length - 1] ?? null;
-    if (pick && pick.at !== at) want.current = pick;
-    if (!want.current) return;
-    const t = window.setTimeout(() => { const w = want.current; want.current = null; if (w) go(w); },
-      Math.max(0, lastMove.current + FOLLOW_GAP_MS - Date.now()));
+    if (!follow) { lostSince.current = null; return; }
+    if (working.some((s) => s.at === at)) { lostSince.current = null; return; }
+    const ahead = working.find((s) => order.indexOf(s.boxes[0]) > atPlace.current);
+    const since = lostSince.current ??= Date.now();
+    const lostLong = at === null || Date.now() - since >= LOST_MS;
+    const pick = ahead ?? (lostLong ? working[0] ?? waiting[0] ?? null : null);
+    const t = pick
+      ? window.setTimeout(() => go(pick), Math.max(0, lastMove.current + FOLLOW_GAP_MS - Date.now()))
+      : lostLong ? 0 : window.setTimeout(() => setNudge((n) => n + 1), since + LOST_MS - Date.now()); // look again then
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [working, waiting, follow]);
+  }, [working, waiting, follow, at, nudge]);
   // the run over: nothing left to follow
   useEffect(() => { if (!live.running && follow) setFollow(false); }, [live.running, follow, setFollow]);
 
@@ -153,7 +159,7 @@ export default function WorkFinder({ live, nodes, edges, follow, setFollow, flas
           {text}{spots.length > 1 && idx >= 0 ? ` (${idx + 1}/${spots.length})` : ""}</button>
         {spots.length > 1 && <button className="help-btn wf-step" onClick={() => step(1)} title="ไปจุดที่ทำงานถัดไป" aria-label="จุดถัดไป">›</button>}
         <button className={`help-btn${follow ? " on" : ""}`} aria-pressed={follow} disabled={!live.running && !follow} onClick={() => setFollow(!follow)}
-          title={follow ? "กำลังเลื่อนผังตามงานให้เอง · ลากหรือซูมผังเองเมื่อไร จะหยุดตาม" : "ให้ผังเลื่อนตามงานไปเอง: ไปที่กล่องที่เพิ่งเริ่มงาน · ลากหรือซูมผังเองเมื่อไร จะหยุดตาม"}>
+          title={follow ? "กำลังเลื่อนผังตามงานให้เอง · ลากหรือซูมผังเองเมื่อไร จะหยุดตาม" : "ให้ผังเลื่อนตามงานไปเอง: งานที่ดูอยู่ไปกล่องไหนต่อ ผังตามไปกล่องนั้น · ลากหรือซูมผังเองเมื่อไร จะหยุดตาม"}>
           📌 ตามงาน{follow ? " · เปิด" : ""}</button>
       </div>
       {/* under the buttons, not a message on the page: that one comes up at the same place and would cover them */}
