@@ -519,6 +519,33 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         if g["type"] == "timeout" and len(connected) < 2:
             issues.add("warning", "GATE_TIMEOUT_HALF", f"เกตจับเวลา {g['label']} ต้องต่อทั้งขา 'เริ่มนับ' และ 'มาแล้ว'", node=gid)
 
+    # a 📥 store piped beside the real line to the same box is a backup done the old way (phase 7 item 185: Part 2's
+    # 12 "backup" stores kept the pieces waiting at the boxes before them forever): said, with the box made for it
+    reach_memo: dict[str, set[str]] = {}
+
+    def reach(node: str, seen: frozenset[str] = frozenset()) -> set[str]:
+        """the boxes a piece leaving node gets to, through the gates in between"""
+        if node in boxes:
+            return {node}
+        if node in reach_memo:
+            return reach_memo[node]
+        if node in seen:
+            return set()
+        out = {b for k, lst in routes.items() if k.split(":", 1)[0] == node for r in lst for b in reach(r["box"], seen | {node})}
+        reach_memo[node] = out
+        return out
+
+    for gid, g in gates.items():
+        if g["type"] != "store":
+            continue
+        feeds = reach(gid)
+        beside = feeds and any(r["box"] == gid and feeds & {b for o in lst if o["box"] != gid for b in reach(o["box"])}
+                               for lst in routes.values() for r in lst)
+        if beside:
+            issues.add("warning", "STORE_AS_BACKUP",
+                       f"📥 {g['label']} ต่อท่อคู่กับทางหลักไปกล่องเดียวกัน (ใช้แบ็กอัปแบบเก่า) งานจะค้างรอส่งเข้ากล่องนี้ · "
+                       "แบ็กอัปให้วาง 🗄 กล่อง Backup แทน ไม่ต้องต่อท่อ แล้วกด 🗄 แบ็กอัป ที่ 📦 ของกล่องนั้น", node=gid)
+
     return {
         "boxes": boxes,
         "gates": gates,

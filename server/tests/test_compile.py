@@ -444,6 +444,27 @@ class RoleTests(unittest.TestCase):
         self.assertIn("GATE_PORTS", codes(compile_flow(flow([box("a"), backup("bk", ins=("in",))], [])), "error"))
         self.assertIn("GATE_PORTS", codes(compile_flow(flow([box("a"), backup("bk", outs=("out",))], [])), "error"))
 
+    def test_item185_a_store_beside_the_real_line_says_use_a_backup_box(self):
+        """Phase 7 item 185 (Part 2 หาข่าว 20 Nov 2026: 12 📥 "backup" stores piped beside the valve to the same box kept
+        the pieces before them waiting forever): a store whose pipe out reaches a box the same way out already reaches
+        another way is a backup done the old way, said; a store that is the only way on, or feeds nothing, is not."""
+        def gate(nid, gtype, ins=("in",), outs=("out",), **cfg):
+            return {"id": nid, "kind": "gate", "parent": None, "label": nid, "x": 0, "y": 0, "gate": {"type": gtype, **cfg},
+                    "inputs": [{"id": p, "name": p} for p in ins], "outputs": [{"id": p, "name": p} for p in outs]}
+        old = flow([box("a"), box("b"), gate("v", "valve", open=True), gate("st", "store", open=False)],
+                   [edge("e1", "a", "out", "v", "in"), edge("e2", "v", "out", "b", "in"),
+                    edge("e3", "a", "out", "st", "in"), edge("e4", "st", "out", "b", "in")])
+        r = compile_flow(old)
+        self.assertEqual([(i["code"], i["node"], i["level"]) for i in r["issues"] if i["code"] == "STORE_AS_BACKUP"],
+                         [("STORE_AS_BACKUP", "st", "warning")])
+        self.assertIn("กล่อง Backup", next(i["message"] for i in r["issues"] if i["code"] == "STORE_AS_BACKUP"))
+        only = flow([box("a"), box("b"), gate("st", "store", open=False)],
+                    [edge("e3", "a", "out", "st", "in"), edge("e4", "st", "out", "b", "in")])
+        self.assertNotIn("STORE_AS_BACKUP", codes(compile_flow(only)), "the only way to b: a store that holds work, fine")
+        end = flow([box("a"), box("b"), gate("st", "store", open=False)],
+                   [edge("e1", "a", "out", "b", "in"), edge("e3", "a", "out", "st", "in")])
+        self.assertNotIn("STORE_AS_BACKUP", codes(compile_flow(end)), "keeps what a makes, feeds nothing: fine")
+
     def test_one_set_of_switches_for_codex_and_claude(self):
         """Phase 7 item 105: the form mode is for Codex and Claude both, the run picks the AI (a box that still says
         provider claude is fine); a run with Claude keeps the box's internet and form switches."""

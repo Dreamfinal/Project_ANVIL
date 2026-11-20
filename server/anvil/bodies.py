@@ -130,13 +130,18 @@ class StockOrder(Strict):
 
 
 class StockDelete(Strict):
-    """Throw away pieces: these ids, or everything sitting at one box (node). Exactly one of the two."""
+    """Throw away pieces: these ids, or everything sitting at one box (node). Exactly one of the two. node goes with
+    seen, the stamp of the list the screen showed (phase 7 item 185): what came to the box since is not thrown away
+    unseen, the delete is refused instead."""
     ids: Ids | None = None
     node: Text | None = None
+    seen: Text | None = None
 
     @model_validator(mode="after")
     def _one(self):
         one_of(self, "ids", "node", say="บอกชิ้นที่จะลบ (ids) หรือกล่องที่จะลบทั้งหมด (node) อย่างใดอย่างหนึ่ง")
+        if (self.node is None) != (self.seen is None):
+            raise ValueError("ลบทั้งกล่อง (node) ต้องส่ง seen ของรายการที่เห็นบนจอมาด้วย · ลบทีละชิ้น (ids) ไม่ต้องส่ง seen")
         return self
 
 

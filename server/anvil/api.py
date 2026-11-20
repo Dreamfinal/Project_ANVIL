@@ -1683,7 +1683,7 @@ def team_stock_delete(name: str, body: StockDelete, member: dict[str, Any] = Dep
     enough and tries again)."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _stock_delete(name, body)
+    return _stock_delete(name, body, _member_name(member))
 
 
 @app.post("/api/team/flows/{name}/stock/to-store")
@@ -1691,7 +1691,7 @@ def team_stock_to_store(name: str, body: StockToStore, member: dict[str, Any] = 
     """"ดูด" / "ก๊อปปี้" into a 📥 กล่องเก็บของ (phase 7 item 53), from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _stock_to_store(name, body)
+    return _stock_to_store(name, body, _member_name(member))
 
 
 @app.post("/api/team/flows/{name}/stock/backup")
@@ -1699,7 +1699,7 @@ def team_stock_backup(name: str, body: StockBackup, member: dict[str, Any] = Dep
     """"🗄 แบ็กอัป" into a 🗄 กล่อง Backup (phase 7 item 163), from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _stock_backup(name, body)
+    return _stock_backup(name, body, _member_name(member))
 
 
 @app.post("/api/team/flows/{name}/stock/restore")
@@ -1707,7 +1707,7 @@ def team_stock_restore(name: str, body: StockRestore, member: dict[str, Any] = D
     """"↩ คืนที่เดิม" from a 🗄 กล่อง Backup (phase 7 item 163), from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _stock_restore(name, body)
+    return _stock_restore(name, body, _member_name(member))
 
 
 @app.post("/api/team/flows/{name}/stock/redo")
@@ -1715,7 +1715,7 @@ def team_stock_redo(name: str, body: StockRedo, member: dict[str, Any] = Depends
     """"↻ ทำใหม่ที่ …" (phase 7 item 173), from the team web: a member who may edit and run."""
     from .teamshare import check_open
     check_open(get_db(), name)
-    return _stock_redo(name, body)
+    return _stock_redo(name, body, _member_name(member))
 
 
 def _stock_order(name: str, body: StockOrder) -> dict[str, Any]:
@@ -1723,9 +1723,17 @@ def _stock_order(name: str, body: StockOrder) -> dict[str, Any]:
     return reorder(get_db(), name, list(body.ids))
 
 
-def _stock_delete(name: str, body: StockDelete) -> dict[str, Any]:
+# who pressed, for 🕘 of each box (phase 7 item 185): the owner, or the member by name
+OWNER_NAME = "หัวหน้า"
+
+
+def _member_name(member: dict[str, Any]) -> str:
+    return str(member.get("name") or "สมาชิก")
+
+
+def _stock_delete(name: str, body: StockDelete, by: str) -> dict[str, Any]:
     from .stock import delete
-    return delete(get_db(), name, ids=list(body.ids) if body.ids else None, node=body.node)
+    return delete(get_db(), name, ids=list(body.ids) if body.ids else None, node=body.node, seen=body.seen, by=by)
 
 
 def _version_of(name: str, vid: str) -> str:
@@ -1739,24 +1747,24 @@ def _version_of(name: str, vid: str) -> str:
     return vid
 
 
-def _stock_to_store(name: str, body: StockToStore) -> dict[str, Any]:
+def _stock_to_store(name: str, body: StockToStore, by: str) -> dict[str, Any]:
     from .stock import to_store
-    return to_store(get_db(), _version_of(name, body.version_id), body.node, body.store, body.chosen(), body.move)
+    return to_store(get_db(), _version_of(name, body.version_id), body.node, body.store, body.chosen(), body.move, by=by)
 
 
-def _stock_backup(name: str, body: StockBackup) -> dict[str, Any]:
+def _stock_backup(name: str, body: StockBackup, by: str) -> dict[str, Any]:
     from .stock import backup
-    return backup(get_db(), _version_of(name, body.version_id), body.node, body.backup, body.chosen())
+    return backup(get_db(), _version_of(name, body.version_id), body.node, body.backup, body.chosen(), by=by)
 
 
-def _stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
+def _stock_restore(name: str, body: StockRestore, by: str) -> dict[str, Any]:
     from .stock import restore
-    return restore(get_db(), _version_of(name, body.version_id), body.backup, body.chosen(), move=body.move)
+    return restore(get_db(), _version_of(name, body.version_id), body.backup, body.chosen(), move=body.move, by=by)
 
 
-def _stock_redo(name: str, body: StockRedo) -> dict[str, Any]:
+def _stock_redo(name: str, body: StockRedo, by: str) -> dict[str, Any]:
     from .stock import redo
-    return redo(get_db(), _version_of(name, body.version_id), body.store, body.chosen())
+    return redo(get_db(), _version_of(name, body.version_id), body.store, body.chosen(), by=by)
 
 
 @app.get("/api/team/factories")
@@ -2781,35 +2789,35 @@ def order_stock(name: str, body: StockOrder) -> dict[str, Any]:
 @app.post("/api/flows/{name}/stock/delete", dependencies=[Depends(require_admin)])
 def delete_stock(name: str, body: StockDelete) -> dict[str, Any]:
     """Throw away pieces sitting at a box: {ids: [...]} or {node: box id} for all of that box."""
-    return _stock_delete(name, body)
+    return _stock_delete(name, body, OWNER_NAME)
 
 
 @app.post("/api/flows/{name}/stock/to-store", dependencies=[Depends(require_admin)])
 def stock_to_store(name: str, body: StockToStore) -> dict[str, Any]:
     """"ดูด" (move: true) / "ก๊อปปี้" (move: false) finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to,
     without a run: {version_id, node, store, move, ids: [...] or all: true}."""
-    return _stock_to_store(name, body)
+    return _stock_to_store(name, body, OWNER_NAME)
 
 
 @app.post("/api/flows/{name}/stock/backup", dependencies=[Depends(require_admin)])
 def stock_backup(name: str, body: StockBackup) -> dict[str, Any]:
     """"🗄 แบ็กอัป" (phase 7 item 163): a copy of pieces sitting at a node into a 🗄 กล่อง Backup of the flow, no pipe,
     no run: {version_id, node, backup, ids: [...] or all: true}. The pieces stay where they are."""
-    return _stock_backup(name, body)
+    return _stock_backup(name, body, OWNER_NAME)
 
 
 @app.post("/api/flows/{name}/stock/restore", dependencies=[Depends(require_admin)])
 def stock_restore(name: str, body: StockRestore) -> dict[str, Any]:
     """"↩ คืนที่เดิม" (phase 7 item 163): copies in a 🗄 กล่อง Backup go back to the place each was copied from,
     waiting for the boxes it waited for then: {version_id, backup, ids: [...] or all: true}. The copies stay."""
-    return _stock_restore(name, body)
+    return _stock_restore(name, body, OWNER_NAME)
 
 
 @app.post("/api/flows/{name}/stock/redo", dependencies=[Depends(require_admin)])
 def stock_redo(name: str, body: StockRedo) -> dict[str, Any]:
     """"↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box
     that failed, as the job got them, no pipe, no run: {version_id, store, ids: [...] or all: true}."""
-    return _stock_redo(name, body)
+    return _stock_redo(name, body, OWNER_NAME)
 
 
 # ---------------------------------------------------------------- 📝 Note (phase 7 item 17)

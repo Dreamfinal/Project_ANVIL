@@ -1315,8 +1315,10 @@ function Editor() {
       const r = await api.stockRestore(name, { version_id: v.version_id, backup, move, ...pick });
       const notes = [r.already ? `${r.already.toLocaleString()} ชิ้นยังอยู่ที่เดิม ไม่คืนซ้ำ` : "",
         r.stayed ? `${r.stayed.toLocaleString()} ชิ้นคืนไม่ได้ (กล่องหรือขาออกเดิมไม่มีในผังแล้ว)` : ""].filter(Boolean).join(" · ");
-      const copies = r.removed ? `ลบสำเนาออกจาก ${label(backup)} แล้ว ${r.removed.toLocaleString()} ชิ้น` : "สำเนายังเก็บไว้";
-      say(r.restored ? `คืนที่เดิมแล้ว ${r.restored.toLocaleString()} ชิ้น · รอกล่องถัดไปเหมือนตอนแบ็กอัป · ${copies}${notes ? ` · ${notes}` : ""}`
+      // item 185: with "ลบสำเนา" the copy goes once the piece put back went on (never before: thrown away there, it stays)
+      const copies = r.drop_later ? `สำเนา ${r.drop_later.toLocaleString()} ชิ้นจะหายจาก ${label(backup)} เองเมื่อกล่องถัดไปรับงานไปแล้ว` : "สำเนายังเก็บไว้";
+      const took = Object.entries(r.took_before ?? {}).map(([b, n]) => `${b} เคยรับไปแล้ว ${n.toLocaleString()} ชิ้น (ส่งให้อีกครั้ง)`).join(" · ");
+      say(r.restored ? `คืนที่เดิมแล้ว ${r.restored.toLocaleString()} ชิ้น · รอกล่องถัดไปเหมือนตอนแบ็กอัป · ${copies}${took ? ` · ${took}` : ""}${notes ? ` · ${notes}` : ""}`
         : notes ? `ไม่ได้คืน: ${notes}` : "ไม่มีชิ้นที่คืนได้");
       setStockSeq((x) => x + 1);
       return true;

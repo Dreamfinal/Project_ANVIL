@@ -1452,6 +1452,9 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
   background: #fdf6e3; border: 1px solid #ecd9a4; }
 .stock-put select { width: auto; }
 .stock-put-note { flex-basis: 100%; }
+/* 🕘 who did what at a box (phase 7 item 185) */
+.stock-log { margin-top: 8px; max-height: 22vh; overflow: auto; }
+.stock-log > div { padding: 1px 0 1px 12px; }
 
 /* ⚙ on a saved run in the ▾ menu: ปรับแต่ง / ลบ (owner 12 Nov 2026) */
 .tb-menu .mrow { display: flex; align-items: center; gap: 2px; }

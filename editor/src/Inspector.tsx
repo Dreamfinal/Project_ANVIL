@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useState, type ReactNode } from "react";
-import { EXAMPLE_FILE, api, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
+import { EXAMPLE_FILE, api, sitting, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
 import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
@@ -64,8 +64,7 @@ function BoxColor({ c, cfg, usual }: { c: GateConfig; cfg: (p: Partial<GateConfi
 /** 🗄 กล่อง Backup (phase 7 item 163, owner 19 Nov 2026: "เวลาจะแบ๊คอัพงานที่คา ก็แค่เลือกว่าจะ backup ไปกล่องไหน
  *  (โดยไม่ต้องต่อท่อ …)" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ") */
 function BackupFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
-  const st = actions.stock?.[id];
-  const n = st ? st.here + st.held : 0;
+  const n = sitting(actions.stock?.[id]);
   return (<>
     <BoxColor c={c} cfg={cfg} usual="ม่วง" />
     <div className="field"><label>สำเนาที่เก็บไว้</label>
@@ -90,7 +89,7 @@ function BackupFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg:
 /** 📥 กล่องเก็บของ (phase 7 item 49) */
 function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
   const st = actions.stock?.[id];
-  const n = st ? st.here + st.held : 0;
+  const n = sitting(st);
   const wired = actions.outWired?.(id) ?? false;
   const open = actions.valveOpen(id);
   return (<>
@@ -574,7 +573,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {(d.gtype === "valve" || d.gtype === "or" || d.gtype === "xor") && actions.makeStore && !(actions.outWired?.(id) ?? true) && (
         <div className="field">
           <label>เกตนี้อยู่ปลายผัง</label>
-          <div className="muted small">ของที่ไหลมาถึงตอนนี้คาไว้ที่เกตนี้ {((actions.stock?.[id]?.here ?? 0)).toLocaleString()} ชิ้น ·
+          <div className="muted small">ของที่ไหลมาถึงตอนนี้คาไว้ที่เกตนี้ {sitting(actions.stock?.[id]).toLocaleString()} ชิ้น ·
             เปลี่ยนเป็น <b>📥 กล่องเก็บของ</b> ได้ ของเดิมยังอยู่ ท่อที่เข้ามาทุกเส้นย้ายเข้าขาเดียว แล้วใช้ ▶ ปล่อยออก ได้ภายหลัง</div>
           <div className="row-btns"><button onClick={() => actions.makeStore!(id)}>📥 เปลี่ยนเป็นกล่องเก็บของ</button></div>
         </div>

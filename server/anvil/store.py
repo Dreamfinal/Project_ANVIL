@@ -39,6 +39,7 @@ FACTORY_COLLECTIONS = frozenset({
     # what each 🛢 ถังจำ did with each piece, read by every screen poll of the run: was in the central database (the
     # index on it was made here, so it had none there) until phase 7 item 145 (move_memory_hits)
     "memory_hits",
+    "stock_log",  # 🕘 who backed up / put back / deleted what at each box, 30 days (phase 7 item 185)
 })
 REGISTRY = "factory_dbs"
 ABOUT = "about"
@@ -170,6 +171,11 @@ def ensure_factory_indexes(db: Database) -> None:
     db.runs.create_index([("series.until", ASCENDING)], sparse=True)
     db.runs.create_index([("created_at", ASCENDING)])
     db.memory_hits.create_index([("run_id", ASCENDING), ("gate", ASCENDING)])  # 🛢 ถังจำ (phase 7 item 43)
+    # phase 7 item 185: a copy put back with "ลบสำเนา" waiting for its piece to go on (read on every poll) · 🕘
+    db.packets.create_index([("drop_after", ASCENDING)], sparse=True)
+    db.stock_log.create_index([("node", ASCENDING), ("at", ASCENDING)])
+    db.stock_log.create_index([("other", ASCENDING), ("at", ASCENDING)], sparse=True)
+    db.stock_log.create_index([("at", ASCENDING)])
     # made here so they exist before a transaction writes them
     for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist"):
         if name not in db.list_collection_names():

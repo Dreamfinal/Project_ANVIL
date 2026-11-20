@@ -1,7 +1,7 @@
 import { Handle, Position, useStore, type NodeProps } from "@xyflow/react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { awayHeight } from "./onScreen";
-import { runnable } from "./api";
+import { runnable, sitting } from "./api";
 import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import { CrewBadge } from "./CrewView";
@@ -187,7 +187,7 @@ function StockStrip({ id }: { id: string }) {
   const openWaiting = useEditor((s) => s.openWaiting);
   const runBox = useEditor((s) => s.runBox);
   if (!st) return null;
-  const sits = st.here + st.held;
+  const sits = sitting(st); // one per piece, however many pipes it waits on (phase 7 item 185)
   // what waits at a check in front (🛢 ถังจำ / IF) counts there, not here: the way is not known yet (phase 7 item 114),
   // "▶" here still takes it through that check
   const later = runnable(st) - st.ready;
@@ -196,7 +196,7 @@ function StockStrip({ id }: { id: string }) {
     <div className="box-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
       {sits > 0 && (
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
-          title="ของที่คาอยู่ที่กล่องนี้ (รวมทุกรอบ) · กดเพื่อดูหรือลบ">
+          title="ของที่คาอยู่ที่กล่องนี้ (รวมทุกรอบ) · ชิ้นที่ไปต่อหลายกล่องนับเป็น 1 ชิ้น · กดเพื่อดู แบ็กอัป หรือลบ">
           📦 คา {sits.toLocaleString()}{st.held ? ` · ยังไม่ได้ทำ ${st.held.toLocaleString()}` : ""}</button>
       )}
       {/* what waits can be looked at first (owner 10 Nov 2026: "อยากดูว่ามันเสียเพราะอะไร แต่กดดูไม่ได้เพราะ … มันจะรัน

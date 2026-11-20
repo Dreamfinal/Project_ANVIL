@@ -1,5 +1,6 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
+import { sitting } from "./api";
 import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText, portRows } from "./model";
@@ -140,7 +141,7 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
   const openStock = useEditor((s) => s.openStock);
   const openWaiting = useEditor((s) => s.openWaiting);
   const releaseStore = useEditor((s) => s.releaseStore);
-  const n = st ? st.here + st.held : 0;
+  const n = sitting(st); // one per piece, however many pipes it waits on (phase 7 item 185)
   // a gate that chooses the way (🛢 ถังจำ / IF, phase 7 item 114): what waits for it to look counts here once, not at
   // the boxes of both ways ("▶" on a box behind it takes it through)
   const check = st?.check ?? 0;

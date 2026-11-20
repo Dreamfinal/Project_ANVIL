@@ -230,11 +230,15 @@ export const NO_GROUP = "ไม่มีกลุ่ม";
 /** phase 7 10E: work sitting at a box over every run · here = finished pieces / results sitting there ·
  *  held = pieces of a stopped run not worked on yet · ready = what "▶" on the box would work on now */
 /** release: 📥 กล่องเก็บของ only, what "ปล่อยออก" sends along its pipe (phase 7 item 49) */
-export type StockBox = { here: number; held: number; ready: number; release?: number; short?: number;
+/** here = one per pipe copy · files (phase 7 item 185) = one per piece, however many pipes it waits on: what the screen
+ *  counts (Big 20 Nov 2026: "งานมันมี 7งาน แต่มันแบ๊คอัพไปได้แค่ 4งาน" was 4 pieces, 3 of them on 2 pipes) */
+export type StockBox = { here: number; files?: number; held: number; ready: number; release?: number; short?: number;
   /** at a gate that chooses the way (🛢 ถังจำ / IF): pieces waiting for it to look, counted here once */
   check?: number;
   /** at a box behind such a gate: {gate: n} that may come through it ("▶" here takes them through the gate) */
   checks?: Record<string, number> };
+/** what sits at a box, one per piece (a Server before item 185 sends no files: one per pipe copy) */
+export const sitting = (b?: StockBox) => (b ? (b.files ?? b.here) + b.held : 0);
 /** what "▶" on this box would take: ready, and what waits at a check in front of it (phase 7 item 114) */
 export const runnable = (b?: StockBox) => (b?.ready ?? 0) + Object.values(b?.checks ?? {}).reduce((a, x) => a + x, 0);
 /** what a group's run would take: ready at its boxes, and what waits at each check in front of them once */
@@ -263,7 +267,25 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
    *  (none: that box or its way out is no longer in the flow) */
   home?: { node: string; label: string; port: string };
   /** a failed piece kept in a 📥 กล่องเก็บของ (phase 7 item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot */
-  redo?: { box: string; label: string } | { why: string } };
+  redo?: { box: string; label: string } | { why: string };
+  /** phase 7 item 185: the ids of this piece (one per pipe it waits on: one row, every action takes all of them) */
+  ids?: string[];
+  /** how many pipes it waits on (ids.length) */
+  ways?: number;
+  /** the backup boxes that keep a copy of it (none: deleting it leaves no copy anywhere) */
+  backed_up?: string[];
+  /** put back from a backup box: from which, by whom, when */
+  restored?: { from: string; by: string; at: string | null };
+  /** a copy in a backup box: ready = ↩ puts it back · there = its piece still sits at home (waits_for: the boxes it
+   *  still waits for) · gone = that place is no longer in the flow · leaving = put back with "ลบสำเนา": goes once
+   *  that piece went on · kept_back: put back, then that piece was thrown away, so this copy stayed */
+  state?: "ready" | "there" | "gone" | "leaving"; waits_for?: string[]; kept_back?: boolean };
+/** the ids an action on this row takes (every pipe copy of the piece) */
+export const idsOf = (p: StockPiece) => p.ids ?? [p.id];
+/** 🕘 one line of what was done at a box (phase 7 item 185): act by whom, how many, with which other box ·
+ *  here = done to this box's pieces (else: something put into or taken from it elsewhere) */
+export type StockLog = { at: string; by: string; act: "backup" | "restore" | "delete" | "copy" | "pull" | "redo"; n: number;
+  other?: string; here: boolean };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
   /** from a box with the internet switch on: the links its agent used (null = it wrote none) */
@@ -468,7 +490,7 @@ export const api = {
   /** waiting = what waits for the box ("▶ ทำต่อ"), to look at before running, in the order it is worked on (top
    *  first, phase 7 item 104); else what sits at it, newest first */
   stockPieces: (flow: string, node: string, waiting = false) =>
-    call<{ pieces: StockPiece[]; more: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}${waiting ? "?waiting=1" : ""}`),
+    call<{ pieces: StockPiece[]; more: number; seen?: string; log?: StockLog[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/stock/${encodeURIComponent(node)}${waiting ? "?waiting=1" : ""}`),
   /** "⏳ รอทำ" ↑↓ (phase 7 item 104): these waiting pieces, top first, are worked on in this order */
   stockOrder: (flow: string, ids: string[]) =>
     call<{ ordered: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/order`, { ids }),
@@ -487,18 +509,21 @@ export const api = {
   stockBackup: (flow: string, body: { version_id: string; node: string; backup: string } & Pick) =>
     call<{ backed_up: number; already: number; backup: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/backup`, body),
   /** "↩ คืนที่เดิม": copies in a 🗄 กล่อง Backup go back to where each one sat · move (phase 7 item 167, always
-   *  sent): a copy that went back is gone from the backup ("removed"), false: it stays there too · already = still
-   *  sitting there · stayed = that place is no longer in the flow */
+   *  sent): a copy that went back goes from the backup once that piece went on ("drop_later", item 185), false: it
+   *  stays there too · already = still sitting there · stayed = that place is no longer in the flow · took_before =
+   *  the boxes that took that piece since the backup, and get it again */
   stockRestore: (flow: string, body: { version_id: string; backup: string; move: boolean } & Pick) =>
-    call<{ restored: number; already: number; stayed: number; removed: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
+    call<{ restored: number; already: number; stayed: number; drop_later: number; took_before: Record<string, number> }>(
+      "POST", `/api/flows/${encodeURIComponent(flow)}/stock/restore`, body),
   /** "↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box that
    *  failed, as the job got them, waiting for "▶" there · to = jobs sent per box · already = sent a moment ago ·
    *  stayed = left in the store, with why */
   stockRedo: (flow: string, body: { version_id: string; store: string } & Pick) =>
     call<{ jobs: number; to: Record<string, number>; already: number; stayed: { piece: string; why: string }[] }>(
       "POST", `/api/flows/${encodeURIComponent(flow)}/stock/redo`, body),
-  /** these pieces, or everything sitting at one box */
-  stockDelete: (flow: string, what: { ids: string[] } | { node: string }) =>
+  /** these pieces, or everything sitting at one box as the list showed it (seen = the stamp the list came with:
+   *  anything that came since and the delete is refused, 409 CHANGED, phase 7 item 185) */
+  stockDelete: (flow: string, what: { ids: string[] } | { node: string; seen: string }) =>
     call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/delete`, what),
   stopRun: (id: string, how: "finish" | "now") => call<{ held: number; taken_back: number }>("POST", `/api/runs/${id}/stop`, { how }),
   resumeRun: (id: string) => call<{ resumed_jobs: number }>("POST", `/api/runs/${id}/resume`),

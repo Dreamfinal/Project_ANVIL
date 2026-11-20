@@ -1928,6 +1928,11 @@ else:
         v = self.admin.json("POST", f"/api/flows/{name}/publish", f)
         return self.admin.json("POST", "/api/runs", {"version_id": v["version_id"], "inputs": inputs, **kw})["run_id"]
 
+    def wipe(self, name, node):
+        """"🗑 ลบทั้งหมด" as the screen does it (phase 7 item 185): with the stamp of the list it showed."""
+        seen = self.admin.json("GET", f"/api/flows/{name}/stock/{node}")["seen"]
+        return self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": node, "seen": seen})
+
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_s1_time_tokens_and_qc_scores_land_on_the_right_box(self):
         t = "s1"
@@ -3190,7 +3195,10 @@ else:
         self.assertEqual(put("A", all=True)["already"], 3, "the same pieces are not kept twice")
         copies = self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"]
         self.assertEqual({(p["kind"], p["home"]["label"], p["home"]["port"]) for p in copies}, {("backup", "A", "out")})
-        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 0, "removed": 0}, "still sitting at A: not put back twice")
+        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 0, "drop_later": 0, "took_before": {}},
+                         "still sitting at A: not put back twice")
+        self.assertEqual({p["state"] for p in copies}, {"there"}, "item 185: told before pressing")
+        self.assertEqual({tuple(p["waits_for"]) for p in copies}, {("B",)})
 
         # B takes them, the copies stay in the backup (no run takes a copy)
         r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
@@ -3206,32 +3214,43 @@ else:
         self.assertEqual((at("A"), at("B", "ready"), at("bk")), (1, 1, 3))
         at_a = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
         self.assertEqual([(p["kind"], p["data"]["n"]) for p in at_a], [("on", copies[0]["data"]["n"])])
-        self.assertEqual(back(all=True), {"restored": 2, "already": 1, "stayed": 0, "removed": 0})
+        self.assertEqual(back(all=True), {"restored": 2, "already": 1, "stayed": 0, "drop_later": 0, "took_before": {"B": 2}},
+                         "item 185: B took these after the backup, it gets them again, and it is said")
         self.assertEqual((at("A"), at("B", "ready"), at("bk")), (3, 3, 3))
+        put_back = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
+        self.assertEqual({(p["restored"]["from"], p["restored"]["by"]) for p in put_back}, {("bk", "หัวหน้า")}, "where from, by whom")
 
-        # item 167 "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง" ticked: the copy that went back is gone from the backup; one not
-        # put back (still sitting at A) stays in the backup, nothing of it went back
+        # item 167 "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง" ticked · item 185: the copy goes only once the piece put back went
+        # on; thrown away at A before that, the copy stays (20 Nov 2026: put back, deleted 11 s later, gone from both)
+        pieces = lambda n: self.admin.json("GET", f"/api/flows/{name}/stock/{n}")["pieces"]  # noqa: E731
         r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})
         self.wait(r["run_id"])
         self.assertEqual((at("A"), at("bk")), (0, 3))
-        self.assertEqual(back(ids=[copies[0]["id"]], move=True), {"restored": 1, "already": 0, "stayed": 0, "removed": 1})
-        self.assertEqual((at("A"), at("B", "ready"), at("bk")), (1, 1, 2), "back at A, gone from the backup")
-        self.assertNotIn(copies[0]["id"], [p["id"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"]])
-        self.assertEqual(back(all=True, move=True), {"restored": 2, "already": 0, "stayed": 0, "removed": 2})
-        self.assertEqual((at("A"), at("B", "ready"), at("bk")), (3, 3, 0))
-        self.assertEqual(put("A", all=True)["backed_up"], 3, "backed up again for what follows")
-        self.assertEqual(back(all=True, move=True), {"restored": 0, "already": 3, "stayed": 0, "removed": 0},
-                         "still at A: not put back, so the copies stay")
-        self.assertEqual(at("bk"), 3)
+        self.assertEqual(back(ids=[copies[0]["id"]], move=True), {"restored": 1, "already": 0, "stayed": 0, "drop_later": 1, "took_before": {"B": 1}})
+        self.assertEqual((at("A"), at("B", "ready"), at("bk")), (1, 1, 3), "back at A · the copy stays until B takes it")
+        self.assertEqual({p["id"]: p["state"] for p in pieces("bk")}[copies[0]["id"]], "leaving")
+        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": [pieces("A")[0]["id"]]})
+        self.assertEqual((at("A"), at("bk")), (0, 3), "thrown away at A before it went on: the copy is still here")
+        kept = {p["id"]: p for p in pieces("bk")}[copies[0]["id"]]
+        self.assertEqual((kept["state"], kept.get("kept_back")), ("ready", True))
+        self.assertEqual(back(ids=[copies[0]["id"]], move=True)["drop_later"], 1)
+        self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})["run_id"])
+        self.assertEqual((at("A"), at("bk")), (0, 2), "B took it: now the copy is gone")
+        self.assertNotIn(copies[0]["id"], [p["id"] for p in pieces("bk")])
+        self.assertEqual(back(all=True, move=True), {"restored": 2, "already": 0, "stayed": 0, "drop_later": 2, "took_before": {"B": 2}})
+        self.assertEqual((at("A"), at("B", "ready"), at("bk")), (2, 2, 2), "the copies wait for B to take the pieces")
+        self.assertEqual(put("A", all=True)["already"], 2, "a copy waiting to go still counts: not backed up twice")
+        self.assertEqual(back(all=True, move=True), {"restored": 0, "already": 2, "stayed": 0, "drop_later": 0, "took_before": {}},
+                         "still at A: not put back")
 
         # what a store keeps: backed up from the store, put back into the store
         self.assertEqual(put("st", all=True)["backed_up"], 3)
-        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "st"})
+        self.wipe(name, "st")
         self.assertEqual(at("st"), 0)
         from_st = [p["id"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"] if p["home"]["label"] == "st"]
         self.assertEqual(back(ids=from_st)["restored"], 3)
         self.assertEqual({p["kind"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/st")["pieces"]}, {"kept"})
-        self.assertEqual((at("st"), at("bk"), at("B", "ready")), (3, 6, 3), "kept in the store again, not on its way to B")
+        self.assertEqual((at("st"), at("bk"), at("B", "ready")), (3, 5, 2), "kept in the store again, not on its way to B")
 
         def refused(call, code):
             with self.assertRaises(ApiError) as e:
@@ -3244,13 +3263,15 @@ else:
         refused(lambda: put("bk", all=True), "FROM_BACKUP")
 
         # A taken out of the flow: its copies stay in the backup, they cannot go back (said, not guessed)
-        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A"})
+        self.wipe(name, "A")
         f2 = flow([box("B", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("bk", "backup", [], [])], [])
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f2)["version_id"]
-        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 3, "removed": 0}, "st still has its pieces · A is gone")
-        self.assertEqual(at("bk"), 6)
+        self.assertEqual(back(all=True), {"restored": 0, "already": 3, "stayed": 2, "drop_later": 0, "took_before": {}},
+                         "st still has its pieces · A is gone (its two copies stayed: the pieces put back were thrown away)")
+        self.assertEqual(at("bk"), 5)
         gone = [p for p in self.admin.json("GET", f"/api/flows/{name}/stock/bk")["pieces"] if "home" not in p]
-        self.assertEqual(len(gone), 3)
+        self.assertEqual(len(gone), 2)
+        self.assertEqual({p.get("state") for p in gone}, {"gone"})
 
     def test_p122_a_wrong_or_missing_value_is_refused_not_guessed(self):
         """Phase 7 item 122 (owner 17 Nov 2026: "ออกแบบ API ให้ใช้ผิดได้ยาก"): the 📦 stock routes take a model
@@ -3294,6 +3315,9 @@ else:
                 "backup: ต้องระบุ")
         refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/delete", {}), "(node)")
         refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": ["x"], "node": "A"}), "(node)")
+        # item 185: all of a box only as the list showed it
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A"}), "seen")
+        refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": ["x"], "seen": "y"}), "seen")
         refused(lambda: self.admin.json("POST", f"/api/flows/{name}/stock/order", {"ids": "x"}), "ids: ต้องเป็นรายการ")
         self.assertEqual((at("A"), at("st")), before, "nothing moved, nothing thrown away")
         self.assertEqual(put({"move": False, "all": True})["copied"], 2, "said out loud: every piece")
@@ -3717,15 +3741,80 @@ else:
 
         # B's results (B has no pipe out): back as results
         self.assertEqual(put("B")["backed_up"], 2)
-        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "B"})
+        self.wipe(name, "B")
         self.assertEqual(back()["restored"], 2)
         self.assertEqual({p["kind"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/B")["pieces"]}, {"result"})
         # a pipe from B drawn since: the piece put back is not lost between "result" and "taken"
-        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "B"})
+        self.wipe(name, "B")
         f2 = flow(f["nodes"], f["edges"] + [edge("B", "out", "C", "in")])
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f2)["version_id"]
         self.assertEqual(back()["restored"], 2)
         self.assertEqual((at("B"), at("C", "ready")), (2, 4), "waits for the new pipe (and A's two for C as before)")
+
+    def test_p185_a_box_cannot_be_used_wrong(self):
+        """Phase 7 item 185 (team 20 Nov 2026: "กดคืนงานแล้วงานหายบ้าง กดคืนงานไม่ได้บ้าง กดคืนงานไม่ครบบ้าง" · Big: "งานมันมี
+        7งาน แต่มันแบ๊คอัพไปได้แค่ 4งาน" · owner: "เหมือน usb c ที่เสียบด้านไหนก็ไม่มีทางผิดพลาด"): a piece on two pipes is
+        one piece everywhere (count, list, backup, delete) · "🗑 ลบทั้งหมด" throws away only what the list showed · each
+        piece says whether a copy is kept · 🕘 says who did what · "ก๊อปปี้" into a store leaves nothing waiting for it."""
+        t, name = "p185", "ใช้ผิดไม่ได้-p185"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), box("C", requires=[t]), gate("bk", "backup", [], [])],
+                 [edge("A", "out", "B", "in"), edge("A", "out", "C", "in")])
+        self.workers(1, [t])
+        # run as part of a group (range.boxes): what goes outside it stops at A, one copy per pipe (Big's 02-0-ตัวแจกงาน)
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in (1, 2)],
+                                   range={"boxes": ["A"], "label": "A"}))
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        box_at = lambda n: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {})  # noqa: E731
+        listed = lambda n: self.admin.json("GET", f"/api/flows/{name}/stock/{n}")  # noqa: E731
+        self.assertEqual((box_at("A")["here"], box_at("A")["files"]), (4, 2), "2 pieces, each on 2 pipes: 2, not 4")
+        rows = listed("A")["pieces"]
+        self.assertEqual([(len(p["ids"]), p["ways"], p["to"], p["backed_up"]) for p in rows], [(2, 2, ["B", "C"], [])] * 2)
+
+        # 🗄 backed up: 2 copies, and each piece says where its copy is
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/backup",
+                                         {"version_id": vid, "node": "A", "backup": "bk", "all": True})["backed_up"], 2)
+        self.assertEqual({tuple(p["backed_up"]) for p in listed("A")["pieces"]}, {("bk",)})
+
+        # 🗑 ลบทั้งหมด with the list as it was: a piece put back since is not thrown away unseen
+        seen = listed("A")["seen"]
+        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": rows[0]["ids"]})
+        self.assertEqual(box_at("A")["files"], 1, "one row = both pipes")
+        stale = listed("A")["seen"]
+        self.assertNotEqual(stale, seen)
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A", "seen": seen})
+        self.assertEqual((e.exception.status, e.exception.code), (409, "CHANGED"))
+        self.assertEqual(box_at("A")["files"], 1, "nothing thrown away")
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/restore",
+                                         {"version_id": vid, "backup": "bk", "move": False, "all": True})["restored"], 1)
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "A", "seen": stale})
+        self.assertEqual(e.exception.code, "CHANGED", "the piece put back came after that list")
+        self.assertEqual(self.wipe(name, "A")["deleted"], 2, "counted per piece, as the list shows")
+        self.assertEqual(box_at("A").get("files", 0), 0)
+
+        # 🕘 who did what, here and at the backup box
+        acts = [(x["act"], x["n"], x["by"], x.get("other")) for x in listed("A")["log"]]
+        self.assertEqual(acts, [("delete", 2, "หัวหน้า", None), ("restore", 1, "หัวหน้า", "bk"), ("delete", 1, "หัวหน้า", None),
+                                ("backup", 2, "หัวหน้า", "bk")])
+        self.assertEqual([(x["act"], x["here"], x.get("other")) for x in listed("bk")["log"]], [("restore", False, "A"), ("backup", False, "A")])
+
+        # "ก๊อปปี้" into a 📥 store beside the real line (the old way of backing up, Part 2 "Backup 01"): the store has it,
+        # so nothing waits at A for that pipe any more; the real line to B still waits
+        # (Part 2: the store was piped in after the work was sitting there, so the work waited for it too)
+        f1 = flow([box("A", requires=[t]), box("B", requires=[t])], [edge("A", "out", "B", "in")])
+        self.wait(self.start_named(name, f1, [{"box": "A", "port": "in", "blank": True, "data": {"n": 9}}], range={"from": "A", "to": "A"}))
+        f2 = flow([box("A", requires=[t]), box("B", requires=[t]), gate("st", "store", ["in"], ["out"]), gate("bk", "backup", [], [])],
+                  [edge("A", "out", "B", "in"), edge("A", "out", "st", "in")])
+        vid2 = self.admin.json("POST", f"/api/flows/{name}/publish", f2)["version_id"]
+        self.assertEqual(box_at("A")["files"], 1)
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/to-store",
+                                         {"version_id": vid2, "node": "A", "store": "st", "move": False, "all": True})["copied"], 1)
+        self.assertEqual((box_at("A")["files"], box_at("B")["ready"], box_at("st")["here"]), (1, 1, 1), "a copy: still at A for B")
+        self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid2, "inputs": [], "range": {"from": "B", "to": "B"}, "take": "first"})["run_id"])
+        self.assertEqual(box_at("A").get("files", 0), 0, "B took it, the store has its copy: nothing left waiting at A forever")
+        self.assertEqual(box_at("st")["here"], 1, "and the store has it once")
+        self.assertEqual(listed("A")["log"][0]["act"], "copy")
 
     def test_p15h_an_and_pair_story_goes_in_whole(self):
         """Phase 7 item 113 (โรงงานทดลอง, 17 Nov 2026): the news and its picture waited in front of an AND gate "จับคู่",
@@ -3814,7 +3903,7 @@ else:
         self.wait(seed)
         vid = self.db.runs.find_one({"_id": seed})["version_id"]
         fdb = self.db.factory(name)
-        self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "N"})  # its result: not part of this
+        self.wipe(name, "N")  # its result: not part of this
         stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
         at = lambda n, k: stock().get(n, {}).get(k, 0)  # noqa: E731
 
@@ -4196,7 +4285,7 @@ else:
         old = self.admin.json("POST", "/api/runs", {"version_id": vid, "series": {"conc": 2, "rounds": 1},
                                                      "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 0}}]})["run_id"]
         self.admin.json("POST", f"/api/runs/{old}/stop", {"how": "finish"})
-        self.assertEqual(stock()["A"], {"here": 0, "held": 2, "ready": 2})
+        self.assertEqual(stock()["A"], {"here": 0, "files": 0, "held": 2, "ready": 2})
         pcs = self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]
         self.assertEqual([p["kind"] for p in pcs], ["held", "held"])
         # delete one of them; "▶" on A takes the other one into a run of A alone
@@ -4248,7 +4337,7 @@ else:
         self.assertEqual(stock()["C"]["here"], 1)
         self.assertEqual(len(self.admin.json("GET", f"/api/runs/{r['run_id']}/results")), 1)
         self.assertEqual(seconds(), 1, "a deleted piece no longer counts")
-        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"node": "C"})["deleted"], 1, "all of box C")
+        self.assertEqual(self.wipe(name, "C")["deleted"], 1, "all of box C")
         self.assertEqual(stock().get("C", {}).get("here", 0), 0)
 
     def test_p5_time_target_and_tokens_counted(self):
@@ -4532,7 +4621,7 @@ else:
         self.assertEqual([p["id"] for p in at("B", 1)["pieces"]], ids[::-1], "↑↓ moved them")
         self.assertEqual(self.admin.json("POST", "/api/flows/x3d-รับ/stock/delete", {"ids": [ids[0]]})["deleted"], 1)
         self.assertEqual([p["id"] for p in at("ib")["pieces"]], [ids[1]])
-        self.assertEqual(self.admin.json("POST", "/api/flows/x3d-รับ/stock/delete", {"node": "ib"})["deleted"], 1)
+        self.assertEqual(self.wipe("x3d-รับ", "ib")["deleted"], 1)
         self.assertEqual(at("ib")["pieces"], [])
         self.assertEqual(self.admin.json("GET", "/api/flows/x3d-รับ/inbox")["waiting"], {})
         self.assertEqual(self.db["factory_inbox"].count_documents({"flow": "x3d-รับ", "status": "thrown"}), 2, "kept, marked thrown away")
@@ -4794,7 +4883,7 @@ else:
         self.assertEqual(e.exception.status, 403)
         web.json("GET", f"/api/team/flows/{qn}/stock", headers=key)
         with self.assertRaises(ApiError) as e:
-            web.json("POST", f"/api/team/flows/{qn}/stock/delete", {"node": "A"}, headers=key)
+            web.json("POST", f"/api/team/flows/{qn}/stock/delete", {"node": "A", "seen": "x"}, headers=key)
         self.assertEqual(e.exception.status, 403, "view only: may look at the work, not delete it")
         web.json("GET", f"/api/team/flows/{qn}/notes", headers=key)
         with self.assertRaises(ApiError) as e:
