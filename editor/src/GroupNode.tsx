@@ -31,6 +31,8 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   // only this group's part (phase 7 item 97); counted inside the selector, so it follows the boxes
   const live = useEditor((s) => s.live && { c: s.live.boxes[id], crew: s.live.crew[id], colors: s.live.colors, names: s.live.names }, alike);
   const inside = useEditor((s) => (data.collapsed ? s.countInside(id) : 0));
+  // 🎯 ไปดูงาน took the view here (work inside it, folded): a ring, drawn again at every move (WorkFinder.tsx)
+  const flash = useEditor((s) => (s.workLit?.id === id ? s.workLit.n : 0));
   const lying = useEditor((s) => (data.collapsed ? 0 : s.lyingOn?.(id) ?? 0));
   const ctx = { toggleCollapse: useEditor((s) => s.toggleCollapse), adoptInto: useEditor((s) => s.adoptInto) };
   const far = useStore((s) => farScale(s.transform[2]));
@@ -84,6 +86,7 @@ function GroupNodeView({ id, data, selected }: NodeProps<GroupNodeType>) {
   return (
     <div className={`group${selected ? " selected" : ""}${data.collapsed ? " collapsed" : ""}`} onPointerDown={pan}>
       <PresenceMark id={id} />
+      {flash > 0 && <span key={flash} className="work-flash" />}
       {far > 0 && (
         <div className={`group-far ${GROUP_DRAG}`} title="ลากเพื่อย้ายกรุ๊ป" style={{ fontSize: farFont, borderRadius: 8 / far, padding: `${2 / far}px ${8 / far}px`, marginBottom: 4 / far }}>
           <GroupTitle label={data.label} />

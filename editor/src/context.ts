@@ -70,6 +70,8 @@ export type EditorApi = {
    *  stick / change / take off a Note on a box (undefined: may not edit) · open one */
   notes?: NoteDoc[];
   noteLit?: string | null;
+  /** 🎯 ไปดูงาน (WorkFinder.tsx): the box or group the view was just taken to, ringed once per n */
+  workLit?: { id: string; n: number } | null;
   notesEdit?: {
     stick: (boxId: string, noteId: string) => void;
     mode: (boxId: string, noteId: string, mode: NoteRef["mode"]) => void;

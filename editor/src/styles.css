@@ -1168,6 +1168,18 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .pkt-more text { font-size: 11px; font-weight: 700; fill: #fff; }
 /* the buttons at the board's bottom left, next to React Flow's own: "? อ่านภาพตอนรัน" and "💬 รายละเอียด" (phase 7 item 129) */
 .board-btns { position: absolute; left: 52px; bottom: 15px; z-index: 6; display: flex; gap: 6px; }
+/* 🎯 ไปดูงาน (WorkFinder.tsx): the way to the work, at the top middle of the board while a run is watched */
+.work-find { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; width: max-content; max-width: 92%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.work-find .wf-row { display: flex; gap: 3px; white-space: nowrap; }
+.work-find .wf-note { background: #fff8e6; border: 1px solid #f2c94c; border-radius: 8px; padding: 3px 10px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.work-find .help-btn { font-size: 13px; padding: 4px 12px; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+.work-find .help-btn.wf-go { background: #2f6fdb; border-color: #2f6fdb; color: #fff; font-weight: 600; }
+.work-find .help-btn.wf-step { padding: 4px 9px; }
+.work-find .help-btn:disabled { opacity: 0.6; cursor: default; }
+/* the box or group the view was taken to: a ring that flares three times and goes (opacity only, like .live-active) */
+.work-flash { position: absolute; inset: -6px; border-radius: 14px; box-shadow: 0 0 0 4px #f2a81d, 0 0 18px 4px rgba(242,168,29,.55);
+  pointer-events: none; z-index: 5; opacity: 0; will-change: opacity; animation: work-flash 0.8s ease-in-out 3; }
+@keyframes work-flash { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 .help-btn { border-radius: 99px; font-size: 12px; padding: 3px 10px; background: #fff; box-shadow: 0 0 2px rgba(0,0,0,.2); border-color: var(--line); }
 .help-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .legend { position: absolute; left: 52px; bottom: 48px; z-index: 7; background: rgba(255,255,255,.97); border: 1px solid var(--line); border-radius: 10px;

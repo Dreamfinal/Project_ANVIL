@@ -20,6 +20,7 @@ import { later, warm } from "./later";
 import Toast, { sayToast } from "./Toast";
 import RunLegend from "./RunLegend";
 import RunPanel from "./RunPanel";
+import WorkFinder from "./WorkFinder";
 import IssueList from "./IssueList";
 import FlowEdge from "./FlowEdge";
 import { beltPipes } from "./belt";
@@ -284,6 +285,13 @@ function Editor() {
   // the list of issues starts folded: one line, the board gets the room; it opens itself when there is an error
   const [issuesOpen, setIssuesOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  // 🎯 ไปดูงาน (WorkFinder.tsx): "📌 ตามงาน" on/off, off again at a pan or zoom by hand · the box the view went to, ringed
+  // for a moment (n: a new ring at every move, also to the same box)
+  const [follow, setFollow] = useState(false);
+  const [workLit, setWorkLit] = useState<{ id: string; n: number } | null>(null);
+  const flashWork = useCallback((id: string) => setWorkLit((w) => ({ id, n: (w?.n ?? 0) + 1 })), []);
+  useEffect(() => { if (!workLit) return; const t = window.setTimeout(() => setWorkLit(null), 3000); return () => window.clearTimeout(t); }, [workLit]);
+  const handMoved = useCallback((e: unknown) => { if (e) setFollow(false); }, []); // e is null when the page moved the view itself
   const legendSeen = useRef<boolean>((() => { try { return !!localStorage.getItem("anvil.legend.v1"); } catch { return false; } })());
   useEffect(() => { if (legendOpen) try { localStorage.setItem("anvil.legend.v1", "1"); } catch { /* ignore */ } }, [legendOpen]);
   // 💬 รายละเอียด of every box, kept open (phase 7 item 129, owner 18 Nov 2026: "เอาไว้อ่านภาพรวมของผังว่าแต่ละกล่องมันใช้ทำอะไร"):
@@ -1551,7 +1559,7 @@ function Editor() {
     putInto(ids, gid);
   };
   /** a drag ended: what was dropped onto an open group goes into it */
-  const mapClick = useCallback((_: unknown, p: { x: number; y: number }) => { rf.setCenter(p.x, p.y, { zoom: rf.getZoom(), duration: 300 }); }, [rf]);
+  const mapClick = useCallback((_: unknown, p: { x: number; y: number }) => { setFollow(false); rf.setCenter(p.x, p.y, { zoom: rf.getZoom(), duration: 300 }); }, [rf]);
   // the same function at every redraw (it calls the newest one), so the canvas is not set up again (item 97)
   const dragStopRef = useRef<(e: unknown, n: AnvilNode, d: AnvilNode[]) => void>(() => {});
   const onNodeDragStop = useCallback((e: unknown, n: AnvilNode, d: AnvilNode[]) => dragStopRef.current(e, n, d), []);
@@ -1934,7 +1942,7 @@ function Editor() {
       stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockFocus(undefined); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
-      notes: notes ?? undefined, noteLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
+      notes: notes ?? undefined, noteLit, workLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
       openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined });
   const [board] = useState(() => editorStore(boardApi));
   board.put(boardApi);
@@ -2215,6 +2223,7 @@ function Editor() {
               fitView
               fitViewOptions={FIT_OPTIONS}
               minZoom={0.05}
+              onMove={handMoved}
             >
               <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
               <FarView />
@@ -2230,6 +2239,7 @@ function Editor() {
             </ReactFlow>
             </Profiler>
             <Toast />
+            {liveView && <WorkFinder live={liveView} nodes={calmNodes} edges={edges} follow={follow} setFollow={setFollow} flash={flashWork} />}
             <div className="board-btns">
               {!TEAM && <button className="help-btn" onClick={() => setLegendOpen((o) => !o)}>? อ่านภาพตอนรัน</button>}
               <button className={`help-btn${detailsOn ? " on" : ""}`} aria-pressed={detailsOn} onClick={() => setDetailsOn((o) => !o)}

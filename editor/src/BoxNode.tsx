@@ -32,6 +32,8 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const notesEdit = useEditor((s) => s.notesEdit);
   const openBoxStats = useEditor((s) => s.openBoxStats);
   const lit = useEditor((s) => !!s.noteLit && !!data.notes?.some((n) => n.id === s.noteLit));
+  // 🎯 ไปดูงาน took the view here: a ring, drawn again at every move (WorkFinder.tsx)
+  const flash = useEditor((s) => (s.workLit?.id === id ? s.workLit.n : 0));
   const openStats = openBoxStats ? () => openBoxStats(id, data.label, qc) : undefined;
   const main = useMainCount();
   // 📝 a Note dragged from the left tab onto this box sticks it here (phase 7 item 17)
@@ -65,6 +67,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       onDragLeave={() => setNoteOver(false)}
       onDrop={notesEdit ? (e) => { const nid = e.dataTransfer.getData(NOTE_DRAG); setNoteOver(false); if (nid) { e.preventDefault(); notesEdit.stick(id, nid); } } : undefined}>
       <PresenceMark id={id} />
+      {flash > 0 && <span key={flash} className="work-flash" />}
       {/* zoomed far out: the name big over the box, the small print hidden (farView.ts, phase 7 item 98) */}
       <div className="box-far" aria-hidden="true">{data.label}</div>
       {live && <span className={`lamp ${active ? "green" : "red"}`}
