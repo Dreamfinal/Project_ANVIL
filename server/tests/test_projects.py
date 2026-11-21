@@ -1032,6 +1032,22 @@ class ServerTests(unittest.TestCase):
         self.assertIsNone(store.for_flow(self.db, name, create=False), "the database is off the name")
         self.assertEqual(self.req("POST", f"/api/projects/{q}/delete", {"dry": False})[0], 404)
 
+        # phase 7 item 184: no factory any more. Nothing walks it or finds it by key, so once its database is dropped
+        # (as the owner did on 19 Nov 2026) nothing makes it again, not even a Server start (the indexes, once each)
+        gone = [d for d in store.central(self.db)[store.REGISTRY].find({"deleted_at": {"$exists": True}})
+                if d["name"].startswith(f"{name} · ลบแล้ว ")]
+        self.assertEqual(len(gone), 1, gone)
+        key, db_of = gone[0]["_id"], gone[0]["db"]
+        self.assertNotIn(key, [f.key for f in store.all_factories(self.db)])
+        self.assertIsNone(store.by_key(self.db, key))
+        self.db.client.drop_database(db_of)
+        store.forget_cache()
+        store._indexed.clear()  # what a Server start forgets
+        store.all_factories(self.db)
+        store.busy_factories(self.db)
+        self.assertEqual(self.req("GET", "/api/runs")[0], 200)  # the Server walks every factory too
+        self.assertNotIn(db_of, self.db.client.list_database_names(), "made again")
+
         # the same name again: a new, empty factory (no Notes of the old one)
         self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
         self.assertEqual(self.req("GET", f"/api/flows/{q}/notes")[1]["notes"], [])

@@ -236,19 +236,29 @@ def for_flow(db: Database, flow: str, create: bool = True) -> FactoryDB | None:
     return _open(c, doc["_id"], doc["name"])
 
 
+# A factory ลบ took away (retire) is no factory any more: all_factories does not walk it and by_key / on() do not
+# find it (a run or job of it is "not found"), so nothing opens it (its name ends "· ลบแล้ว <key>", which nobody
+# asks for_flow about). Opening one
+# made its database again (the indexes, once per Server start), so the 46 databases dropped on 19 Nov 2026 were back,
+# empty, after the next start; and every heartbeat looked at 65 factories for work instead of 19 (phase 7 item 184).
+# Its database, while it is kept, is still read by the backup and by the file sweep: they read the registry themselves.
+LIVE = {"deleted_at": {"$exists": False}}
+
+
 def by_key(db: Database, key: str) -> FactoryDB | None:
+    """The factory with this key (None = no such factory, or one ลบ took away)."""
     c = central(db)
     f = _dbs.get((c.name, key))
     if f is not None:
         return f
-    doc = c[REGISTRY].find_one({"_id": key})
+    doc = c[REGISTRY].find_one({"_id": key, **LIVE})
     return _open(c, key, doc["name"]) if doc else None
 
 
 def all_factories(db: Database) -> list[FactoryDB]:
-    """Every factory that has a database, in the order they were made."""
+    """Every factory there is (not the ones ลบ took away), in the order they were made."""
     c = central(db)
-    return [_open(c, d["_id"], d["name"]) for d in c[REGISTRY].find({}, {"name": 1}).sort("created_at", 1)]
+    return [_open(c, d["_id"], d["name"]) for d in c[REGISTRY].find(LIVE, {"name": 1}).sort("created_at", 1)]
 
 
 # Factories with work waiting or in hand (phase 7 item 144). Every heartbeat and every claim went through all 58
