@@ -392,18 +392,20 @@ class RoleTests(unittest.TestCase):
                                                                                   "extras": bad})], [])), "error"), bad)
 
     def test_form_answer_settings(self):
-        """Phase 7 item 80, round 2: a form box needs a schema (.json), may have rules (.py), Codex only, no internet;
-        its two files are part of the version; attach_kb is 0-2000."""
+        """Phase 7 item 80, round 2: a form box needs a schema (.json), may have rules (.py); its two files are part of
+        the version; attach_kb is 0-2000. Item 183: the internet switch goes with it (the AI may search, nothing else)."""
         ref = lambda n: {"name": n, "sha256": "a" * 64, "size": 1}  # noqa: E731
         ok = {"type": "agent", "agents_md": "x", "answer": "form", "form": {"schema": ref("f.schema.json"), "rules": ref("f.rules.py")}}
         r = compile_flow(flow([box("b", executor=ok)], []))
         self.assertTrue(r["ok"], r["issues"])
+        r = compile_flow(flow([box("b", executor={**ok, "internet": True})], []))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertNotIn("INTERNET_UNUSED", codes(r, "warning"))
         from anvil.compile import file_refs
         self.assertEqual([f["name"] for f in file_refs(ok)], ["f.schema.json", "f.rules.py"])
         self.assertTrue(compile_flow(flow([box("b", executor={**ok, "form": {"schema": ref("f.schema.json")}})], []))["ok"],
                         "rules are optional")
         for bad, code in (({**ok, "form": {}}, "FORM_FILE"), ({**ok, "form": {"schema": ref("f.txt")}}, "FORM_FILE"),
-                          ({**ok, "internet": True}, "FORM_INTERNET"),
                           ({**ok, "type": "python", "scripts": [ref("a.py")], "main": "a.py"}, "FORM_KIND"),
                           ({**ok, "answer": "text"}, "ANSWER"), ({"type": "agent", "agents_md": "x", "attach_kb": -1}, "ATTACH_KB")):
             self.assertIn(code, codes(compile_flow(flow([box("b", executor=bad)], [])), "error"), bad)

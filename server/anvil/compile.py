@@ -704,8 +704,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
             issues.add("error", "FORM_KIND", f"กล่อง {label}: ตอบเป็นแบบฟอร์มได้เฉพาะกล่อง Agent", node=nid)
         # (no check of the box's provider: the run picks the AI, and the form mode works with Codex and Claude,
         # phase 7 item 105)
-        if internet:
-            issues.add("error", "FORM_INTERNET", f"กล่อง {label}: ตอบเป็นแบบฟอร์มยังใช้กับกล่องที่ออกเน็ตไม่ได้", node=nid)
+        # with the internet switch the AI may search the web and nothing else (phase 7 item 183, worker._run_form)
         # the example files go with the prompt: text in it, pictures with it (phase 7 item 125, worker.form_examples);
         # only a PDF with no text read out of it (a scan) cannot go. Which files: phase 7 item 120
         names = [str(f.get("name")) for f in ex.get("examples") or [] if isinstance(f, dict) and f.get("name")

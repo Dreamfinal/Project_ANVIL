@@ -867,7 +867,7 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
   const [err, setErr] = useState("");
   const on = ex.answer === "form";
   const form = ex.form ?? {};
-  const can = !ex.internet; // Codex or Claude, the run picks (phase 7 item 105)
+  // Codex or Claude, the run picks (phase 7 item 105) · with 🌐 ออกเน็ต the AI may search the web, nothing else (item 183)
   const put = async (key: "schema" | "rules", f: File | undefined) => {
     if (!f) return;
     const ext = key === "schema" ? ".json" : ".py";
@@ -905,19 +905,19 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
     <div className="field">
       <label className="check" title={"AI อ่านแฟ้มจากคำสั่งงานแล้วตอบครั้งเดียว ไม่ต้องเปิดไฟล์ รันคำสั่ง หรือเขียนไฟล์เอง\n"
         + "ANVIL ตรวจคำตอบ ทำไฟล์ผลงาน และส่งต่อตามท่อให้ · โมเดลและระดับคิดเหมือนเดิม"}>
-        <input type="checkbox" checked={on} disabled={!on && !can}
+        <input type="checkbox" checked={on}
           onChange={(e) => setEx(e.target.checked ? { answer: "form" } : { answer: undefined })} />
         📋 ตอบเป็นแบบฟอร์ม
       </label>
       <div className="muted small">ได้อะไร: งานเร็วขึ้นมาก (กล่อง 3.4 ที่ทดลอง จากราว 12 นาทีเหลือราว 1 นาที) เพราะ AI อ่านแล้วตอบทีเดียว
         ไม่ต้องเปิดไฟล์หรือรันคำสั่งเอง · ต้องมีไฟล์แบบฟอร์มที่ผู้ออกแบบผังเตรียมให้ · ใช้ได้ทั้ง Codex และ Claude</div>
-      {!on && !can && <div className="muted small">ใช้ไม่ได้ตอนเปิดออกเน็ต (ข้างบน)</div>}
       {on && <>
         {row("schema", "แบบฟอร์มคำตอบ", ".json")}
         {row("rules", "กติกาของกล่อง", ".py")}
         {busy && <div className="muted small">{busy}</div>}
         {err && <div className="form-error">{err}</div>}
-        {!can && <div className="form-error">โหมดนี้ใช้กับออกเน็ตไม่ได้ ปิดออกเน็ตข้างบน หรือเอาติ๊กแบบฟอร์มออก</div>}
+        {ex.internet && <div className="muted small">🌐 เปิดออกเน็ตอยู่: AI ค้นเว็บได้อย่างเดียว ไม่รันคำสั่งและไม่เขียนไฟล์
+          (เหมาะกับกล่องค้น · กติกาของกล่องเป็นคนเขียนผลค้นลงแฟ้ม)</div>}
         <div className="muted small">แบบฟอร์มคำตอบ = บอกว่า AI ต้องตอบช่องอะไรบ้าง · กติกาของกล่อง = ตรวจว่าตอบครบ เลือกท่อที่จะส่งต่อ
           และทำไฟล์ผลงาน (ไม่มีก็ได้) · ในโหมดนี้ไม่มีใบยืนยันการอ่าน และไม่ใช้ไฟล์ตัวอย่าง · คู่มือ (AGENTS.md) เขียนแค่เรื่องเนื้องาน</div>
       </>}

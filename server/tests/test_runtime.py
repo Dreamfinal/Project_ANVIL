@@ -1497,6 +1497,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(rec["saw_input"], "the input's text was in the prompt")
         self.assertEqual(rec["sandbox"], "read-only")
         self.assertIn("shell_tool", rec["disabled"])
+        self.assertEqual((rec["search"], rec["told_search_only"]), (False, False), "no web search without the switch")
         self.assertFalse(rec["has_receipt"], "no read receipt in this mode")
         self.assertEqual((pk.get("data") or {}).get("values"), {"score": 20})
         self.assertIn("[ANVIL] โหมดตอบเป็นแบบฟอร์ม · คู่มือ sha256 ", log)
@@ -1504,6 +1505,22 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("[ANVIL] โหมดแบบฟอร์ม: ไม่พบการเรียกเครื่องมือใน log", log)
         self.assertIn("[ANVIL] พอร์ต: AI ขอ ผ่าน · ส่งจริง ผ่าน", log)
         self.assertNotIn("read_check", job)
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_f1b_a_form_box_with_the_internet_switch_searches_and_nothing_else(self):
+        """Phase 7 item 183 (owner 20 Nov 2026, 11.8 of โรงงานนักหาข่าวมือโปร: 2 minutes of search in a 9.6-minute job):
+        a form box with 🌐 ออกเน็ต gets Codex's web search (--search before exec) and is told it is the only tool;
+        commands stay off and the sandbox read-only; the rules know the worker can (capabilities.form_web_search)."""
+        t = "f1b"
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(flow([self.form_box(t, "# งาน\nค้นแล้วประเมิน\n", internet=True)], []),
+                         [{"box": "fm", "port": "in", "data": {"rows": [{"id": "W-1"}]}}])
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 1})
+        job, log, pk = self.form_result(run)
+        rec = json.loads(self.body(pk["items"][0]))["history"][-1]
+        self.assertEqual((rec["search"], rec["told_search_only"], rec["sandbox"]), (True, True, "read-only"))
+        self.assertIn("shell_tool", rec["disabled"])
+        self.assertIn("· ค้นเว็บได้ (สวิตช์ออกเน็ต)", log)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_f2_a_row_left_out_is_tried_again_and_told_which(self):

@@ -52,6 +52,9 @@ if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answe
                 "record": {"assessments": [{"input_row_id": r, "verdict": "ใช้ได้", "score": 10} for r in rows],
                            "saw_input": "----- ไฟล์ in/" in prompt,
                            "sandbox": args[args.index("-s") + 1],
+                           # web search with the internet switch (phase 7 item 183): a top-level option, before exec
+                           "search": "--search" in args[:args.index("exec")],
+                           "told_search_only": "เครื่องมือเดียวที่ใช้ได้คือค้นเว็บ" in prompt,
                            "disabled": [args[i + 1] for i, x in enumerate(args) if x == "--disable"],
                            "retold": "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" in prompt,
                            "has_receipt": "_ยืนยันการอ่าน.json" in prompt,
