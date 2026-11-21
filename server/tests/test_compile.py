@@ -410,6 +410,31 @@ class RoleTests(unittest.TestCase):
                           ({**ok, "answer": "text"}, "ANSWER"), ({"type": "agent", "agents_md": "x", "attach_kb": -1}, "ATTACH_KB")):
             self.assertIn(code, codes(compile_flow(flow([box("b", executor=bad)], [])), "error"), bad)
 
+    def test_item186_a_note_for_the_programs_needs_a_program(self):
+        """Phase 7 item 186: a note stuck as code / code_rw is read by the box's programs only (the AI never sees it),
+        so a box with none (an Agent alone, a form with no rules) is told nobody reads it; the modes go to the version."""
+        ref = lambda n: {"name": n, "sha256": "a" * 64, "size": 1}  # noqa: E731
+        form = {"type": "agent", "agents_md": "x", "answer": "form", "form": {"schema": ref("f.schema.json")}}
+        have = {"python": {"type": "python", "scripts": [ref("a.py")], "main": "a.py"},
+                "agent-python": {"type": "agent-python", "agents_md": "x", "scripts": [ref("a.py")]},
+                "form rules": {**form, "form": {**form["form"], "rules": ref("f.rules.py")}},
+                "check": {"type": "agent", "agents_md": "x", "check": {**ref("c.py"), "name": "c.py"}}}
+        none = {"agent": {"type": "agent", "agents_md": "x"}, "form, no rules": form}
+        for mode in ("code", "code_rw"):
+            notes = [{"id": "nt_1", "mode": mode}]
+            for why, ex in have.items():
+                r = compile_flow(flow([box("b", executor=ex, notes=notes)], []))
+                self.assertNotIn("NOTE_NO_PROGRAM", codes(r), (mode, why))
+                self.assertEqual(r["boxes"]["b"]["notes"], notes)
+            for why, ex in none.items():
+                self.assertIn("NOTE_NO_PROGRAM", codes(compile_flow(flow([box("b", executor=ex, notes=notes)], [])), "warning"),
+                              (mode, why))
+        self.assertNotIn("NOTE_NO_PROGRAM", codes(compile_flow(flow([box("b", executor=none["agent"],
+                                                                         notes=[{"id": "nt_1", "mode": "rw"}])], []))))
+        from anvil.compile import clean_box_notes
+        self.assertEqual(clean_box_notes([{"id": "a", "mode": "code_rw"}, {"id": "b", "mode": "ทั้งหมด"}]),
+                         [{"id": "a", "mode": "code_rw"}, {"id": "b", "mode": "r"}], "an unknown mode is read-only for the AI")
+
     def test_item120_manual_stores_and_the_example_files_not_sent(self):
         """Phase 7 item 120 (Codex 17 Nov 2026): a store set "✋ ใช้เก็บสำเนาด้วยมือ" with no pipe in is information,
         not a warning; a store that takes work as it runs and has no pipe in still warns; the form mode names the

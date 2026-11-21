@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, type NoteDoc, type NoteVersion } from "./api";
-import type { NoteRef } from "./types";
+import { NOTE_MODES, noteMode, type NoteRef } from "./types";
 
 /** the drag type of a Note dragged from the left tab onto a box */
 export const NOTE_DRAG = "application/x-anvil-note";
@@ -34,7 +34,7 @@ export default function NotesTab({ notes, error, usesOf, canEdit, onOpen, onCrea
             title={canEdit ? "ลากไปวางบนกล่องเพื่อแปะ · กดเพื่อเปิดอ่านและแก้" : "กดเพื่อเปิดอ่าน"}>
             <b>📝 {n.name}</b>
             <div className="pv">{n.text.slice(0, 300) || "(ว่าง)"}</div>
-            <div className="on-boxes">{uses.length ? `แปะที่ ${uses.map((u) => u.label + (u.mode === "rw" ? " ✎" : "")).join(" · ")}` : "ยังไม่ได้แปะกล่องไหน"}</div>
+            <div className="on-boxes">{uses.length ? `แปะที่ ${uses.map((u) => u.label + noteMode(u.mode).mark).join(" · ")}` : "ยังไม่ได้แปะกล่องไหน"}</div>
           </div>
         );
       })}
@@ -87,7 +87,7 @@ export function NoteDialog({ flow, note, uses, canEdit, onSetMode, onDetach, onS
         <div className="hint">กระดาษจดหนึ่งแผ่นของโรงงาน · เขียนรูปแบบไหนก็ได้ (หัวข้อ รายการ ช่องติ๊ก <code>- [ ]</code> ตาราง) · Agent ของกล่องที่แปะ Note นี้อ่านทุกงาน ฉบับล่าสุดเสมอ</div>
         <div className="field"><label>ชื่อ</label><input value={name} disabled={!canEdit} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field">
-          <label>เนื้อหา <span className="muted small">· {text.length.toLocaleString()} ตัวอักษร (ยาวมาก = Agent ใช้ token มากขึ้นทุกงาน)</span></label>
+          <label>เนื้อหา <span className="muted small">· {text.length.toLocaleString()} ตัวอักษร (ยาวมาก = Agent ใช้ token มากขึ้นทุกงาน ยกเว้นกล่องที่แปะแบบให้โปรแกรมอ่าน)</span></label>
           <textarea className="note-text" rows={16} value={text} readOnly={!canEdit} onChange={(e) => setText(e.target.value)} />
           <div className="muted small">แก้ล่าสุด {when(note.at)} · {note.by}</div>
         </div>
@@ -98,8 +98,7 @@ export function NoteDialog({ flow, note, uses, canEdit, onSetMode, onDetach, onS
               <div key={u.box} className="note-use">
                 <span>▸ {u.label}</span>
                 <select value={u.mode} disabled={!canEdit} onChange={(e) => onSetMode(u.box, e.target.value as NoteRef["mode"])}>
-                  <option value="r">📝 อ่านอย่างเดียว</option>
-                  <option value="rw">📝✎ อ่าน + แก้ได้</option>
+                  {NOTE_MODES.map((m) => <option key={m.mode} value={m.mode}>📝{m.mark.trim()} {m.label}</option>)}
                 </select>
                 {canEdit && <button className="link small danger-link" onClick={() => onDetach(u.box)}>ถอดออก</button>}
               </div>

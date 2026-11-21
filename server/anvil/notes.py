@@ -3,7 +3,8 @@
 รอบหน้าก็ต้องอ่านใหม่" · "ทีมจะทำเป็นลิส จะทำเป็นเชคบอค จะทำเป็นอะไรก็ได้").
 
 - A note belongs to the factory (its own database), not to a run: it is kept across every run.
-- A box carries {notes: [{id, mode}]} in the flow (mode "r" = read, "rw" = the Agent may change it). No pipe: a note
+- A box carries {notes: [{id, mode}]} in the flow (compile.NOTE_MODES: "r" = the Agent reads it, "rw" = and may change
+  it, "code" / "code_rw" = only the box's programs read / change it, the AI never sees it). No pipe: a note
   is stuck on the box like its Agent, so it never starts a job.
 - When a machine takes a job, it gets the latest text of every note of the box (claim). A note the box may change
   comes back with the job's result: saved over the version the job read; if someone saved it meanwhile, the lines
@@ -25,7 +26,7 @@ from pymongo import ReturnDocument
 from pymongo.database import Database
 
 from . import store
-from .compile import NOTE_MODES as MODES, clean_box_notes  # noqa: F401 - one rule for both
+from .compile import NOTE_MODES as MODES, NOTE_WRITES, clean_box_notes  # noqa: F401 - one rule for both
 
 MAX_TEXT = 200_000   # characters: a note is read on every job, a huge one costs tokens every time
 MAX_NAME = 80
@@ -175,7 +176,7 @@ def from_job(f: Database, s, box_notes: list[dict[str, str]], sent: Any, by: str
     """Inside the job's completion: notes the box may change (rw) that came back changed. Returns their names."""
     if not isinstance(sent, list):
         return []
-    may = {x["id"] for x in box_notes if x["mode"] == "rw"}
+    may = {x["id"] for x in box_notes if x["mode"] in NOTE_WRITES}
     changed = []
     for x in sent[:20]:
         if not isinstance(x, dict) or x.get("id") not in may or not isinstance(x.get("text"), str):

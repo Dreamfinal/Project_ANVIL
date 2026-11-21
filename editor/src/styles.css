@@ -1433,6 +1433,7 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
   border-radius: 6px; background: #fffbe8; border: 1px solid #e6cf7a; color: #6b5a1e; cursor: pointer; white-space: nowrap; text-overflow: ellipsis; }
 .note-chip .note-name { display: inline-block; max-width: 92px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .note-chip.rw { background: #fff3e8; border-color: #f0b48a; color: #a24e12; }
+.note-chip.code, .note-chip.code_rw { background: #eef1f6; border-color: #a9b6cc; color: #3c4f6e; }
 .note-chip.gone { background: #f3f2ed; border-style: dashed; color: var(--muted); }
 .note-menu { position: absolute; left: 0; top: 22px; z-index: 30; display: flex; flex-direction: column; min-width: 170px; background: #fff;
   border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 6px 20px rgba(0,0,0,.14); padding: 4px; }

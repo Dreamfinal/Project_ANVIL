@@ -105,8 +105,21 @@ export type BoxData = {
   on_fail?: string;
 };
 
-/** a Note of the factory stuck on a box: r = read · rw = read and change */
-export type NoteRef = { id: string; mode: "r" | "rw" };
+/** how a box uses a Note (server compile.NOTE_MODES): r = the Agent reads it · rw = and changes it · code / code_rw = only
+ *  the box's programs (Python, the form's rules, the check) read / change it, the AI never sees it (phase 7 item 186) */
+export type NoteMode = "r" | "rw" | "code" | "code_rw";
+export const NOTE_MODES: { mode: NoteMode; label: string; mark: string; tip: (name: string) => string }[] = [
+  { mode: "r", label: "Agent อ่าน", mark: "", tip: (n) => `Agent อ่าน Note "${n}" ก่อนทุกงาน` },
+  { mode: "rw", label: "Agent อ่าน + แก้ได้", mark: " ✎", tip: (n) => `Agent อ่านและแก้ Note "${n}" ได้` },
+  { mode: "code", label: "ให้โปรแกรมอ่าน (AI ไม่เห็น)", mark: " ⚙",
+    tip: (n) => `โปรแกรมของกล่องอ่าน Note "${n}" · AI ไม่เห็น (Note ยาวแค่ไหนก็ไม่กิน token)` },
+  { mode: "code_rw", label: "ให้โปรแกรมอ่าน + จด (AI ไม่เห็น)", mark: " ⚙✎",
+    tip: (n) => `โปรแกรมของกล่องอ่านและจดลง Note "${n}" ได้ · AI ไม่เห็น (Note ยาวแค่ไหนก็ไม่กิน token)` },
+];
+export const noteMode = (m: NoteMode) => NOTE_MODES.find((x) => x.mode === m) ?? NOTE_MODES[0];
+
+/** a Note of the factory stuck on a box */
+export type NoteRef = { id: string; mode: NoteMode };
 
 export type GroupData = {
   label: string;

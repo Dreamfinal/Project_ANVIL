@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from .aimodels import bad_choice  # standard library only, like this file
-from .compile import EXAMPLES_DIR, IMAGE_EXT, pdf_text_name  # standard library only, like this file
+from .compile import EXAMPLES_DIR, IMAGE_EXT, NOTE_TO_AI, NOTE_WRITES, pdf_text_name  # standard library only, like this file
 from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this file
 
 DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
@@ -1759,7 +1759,8 @@ class Job:
                         side = side.with_name(f"{side.stem}b.json")
                     side.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         # 📝 Notes stuck on the box (phase 7 item 17): the latest text of each, read before the job; a note the box
-        # may change (rw) is read back when the job is done and sent with its result
+        # may change (rw / code_rw) is read back when the job is done and sent with its result. Every note is a file
+        # here and in ports.json for the box's programs; only r / rw go in the AI's prompt (phase 7 item 186)
         self.note_files = []
         used = set()
         for n in self.j.get("notes") or []:
@@ -1768,7 +1769,7 @@ class Job:
             path.write_bytes((n.get("text") or "").encode("utf-8"))  # as written, no line-ending change
             self.note_files.append((n, path))
         (self.dir / "ports.json").write_text(json.dumps({
-            **({"notes": {n["name"]: {"file": str(pth.relative_to(self.dir)), "editable": n.get("mode") == "rw"}
+            **({"notes": {n["name"]: {"file": str(pth.relative_to(self.dir)), "editable": n.get("mode") in NOTE_WRITES}
                           for n, pth in self.note_files}} if self.note_files else {}),
             "inputs": {p["name"]: str(in_dirs[p["id"]].relative_to(self.dir)) for p in box["inputs"]},
             "outputs": {p["name"]: str(out_dirs[p["id"]].relative_to(self.dir)) for p in box["outputs"]},
@@ -1781,12 +1782,16 @@ class Job:
     note_files: list = []
     attached = 0  # input files whose text went into the prompt (attach_inputs)
 
+    def _ai_notes(self) -> list:
+        """The notes the AI reads (r / rw): a code / code_rw note is for the box's programs only (phase 7 item 186)."""
+        return [(n, path) for n, path in self.note_files if n.get("mode", "r") in NOTE_TO_AI]
+
     def _notes_block(self) -> str:
         """📝 The notes of the box, for the prompt: read them all first; the editable ones are changed in place."""
-        if not self.note_files:
+        if not self._ai_notes():
             return ""
         lines = []
-        for n, path in self.note_files:
+        for n, path in self._ai_notes():
             rel = path.relative_to(self.dir).as_posix()
             lines.append(f"- {rel} · " + ("แก้ได้: ถ้างานบอกให้จด ขีด หรือแก้ข้อมูลใน Note นี้ ให้แก้ไฟล์นี้ตรงที่เดิม "
                                          "(ข้อยกเว้นของกติกาข้อ 4) ระบบเก็บให้เองตอนงานเสร็จ งานถัดไปจะเห็น"
@@ -1798,7 +1803,7 @@ class Job:
         """Editable notes the job changed: sent with the result (the Server merges if someone saved meanwhile)."""
         back = []
         for n, path in self.note_files:
-            if n.get("mode") != "rw":
+            if n.get("mode") not in NOTE_WRITES:
                 continue
             try:
                 text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
@@ -2061,7 +2066,7 @@ class Job:
             "8. ถ้าสร้างรูปด้วยเครื่องมือสร้างภาพ ให้บันทึกหรือคัดลอกรูปลงโฟลเดอร์ของพอร์ตส่งใน out/ เสมอ "
             "รูปที่เครื่องมือเก็บไว้ที่อื่นจะไม่ไหลต่อตามท่อ และถูกลบหลังจบงาน\n\n"
             + task
-            + ("\n" + self._notes_block() if self.note_files else "")
+            + ("\n" + self._notes_block() if self._ai_notes() else "")
             + receipt_text
             + (f"\nครั้งก่อนของงานนี้ ผลไม่ผ่านตัวตรวจหลังงาน: {retold[len(CHECK_TAG):][:2000]}\nทำใหม่ให้ผ่าน\n" if retold else "")
             + f"\nของที่ได้รับ (อ่านอย่างเดียว):\n{in_listing()}\n"
@@ -2748,7 +2753,7 @@ class Job:
         if skipped:
             notes.append(f"{MARK}ไฟล์ที่ไม่ได้แนบ (AI ไม่เห็น): {', '.join(skipped[:20])}")
         note_text = "".join(f"----- Note {n['name']} (อ่านอย่างเดียว) -----\n{(n.get('text') or '').rstrip()}\n----- จบ Note -----\n"
-                            for n, _ in self.note_files)
+                            for n, _ in self._ai_notes())
         prompt = (
             form_block(box["label"], ports, internet)
             + agents_md_block(text)

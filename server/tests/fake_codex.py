@@ -58,6 +58,8 @@ if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answe
                            "disabled": [args[i + 1] for i, x in enumerate(args) if x == "--disable"],
                            "retold": "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" in prompt,
                            "has_receipt": "_ยืนยันการอ่าน.json" in prompt,
+                           # 📝 which notes the AI was given (phase 7 item 186: a code / code_rw note never)
+                           "note_marks": re.findall(r"NOTE_MARK_\w+", prompt),
                            "images": [Path(args[i + 1]).name for i, x in enumerate(args) if x in ("--image", "-i")],
                            "image_order_in_prompt": re.findall(r"^ภาพที่ \d+: (.+)$", prompt, re.M),
                            # the box's example files (phase 7 item 125): which, and before the input's text

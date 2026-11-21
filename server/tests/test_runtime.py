@@ -1523,6 +1523,53 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("· ค้นเว็บได้ (สวิตช์ออกเน็ต)", log)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_n2_a_note_for_the_programs_never_reaches_the_ai(self):
+        """Phase 7 item 186 (owner 20 Nov 2026, the list of sites the programs cannot open: "ถ้าลิสมันใหญ่มากๆ agent จะ
+        เจอปัญหาคอนแทคเต็มแทน และจะทำให้คุณภาพการคิดลดลง"): a note stuck as code / code_rw is a file in ports.json for
+        the box's rules, which may change it (it comes back); the AI's prompt has the r note and not it, in the form
+        mode and in the agent mode."""
+        t, name = "n2", "โน้ต-n2"
+        route = f"/api/flows/{urllib.parse.quote(name)}/notes"
+        ai = self.admin.json("POST", route, {"name": "ให้ AI", "text": "NOTE_MARK_AI\n"})
+        code = self.admin.json("POST", route, {"name": "ให้โปรแกรม", "text": "NOTE_MARK_CODE\n"})
+        rules = self.upload("n2.rules.py", """
+            import json, pathlib, sys
+            stage, root = sys.argv[1], pathlib.Path(sys.argv[2])
+            note = json.loads((root / "ports.json").read_text(encoding="utf-8"))["notes"]["ให้โปรแกรม"]
+            if stage == "before":
+                path = root / note["file"]
+                saw = path.read_text(encoding="utf-8")
+                path.write_text(saw + "จดโดยกติกา\\n", encoding="utf-8")
+                (root / "_n2_saw.txt").write_text(saw, encoding="utf-8")
+                (root / "_form_before.json").write_text(json.dumps({"prompt": "ตอบ", "attach": []}), encoding="utf-8")
+            else:
+                rec = json.loads((root / "_form_answer.json").read_text(encoding="utf-8"))["record"]
+                out = {"marks": rec["note_marks"], "rules_saw": (root / "_n2_saw.txt").read_text(encoding="utf-8"),
+                       "editable": note["editable"]}
+                (root / "_form_result.json").write_text(json.dumps({"port": "ผ่าน", "files": [{"name": "ผล.json", "json": out}]},
+                                                                  ensure_ascii=False), encoding="utf-8")
+        """)
+        notes = [{"id": ai["id"], "mode": "r"}, {"id": code["id"], "mode": "code_rw"}]
+        fm = {**self.form_box(t, "# งาน\nตอบ\n"), "notes": notes}
+        fm["executor"]["form"]["rules"] = rules
+        agent = box("ag", requires=[t], notes=[{"id": ai["id"], "mode": "r"}, {"id": code["id"], "mode": "code"}],
+                    executor={"type": "agent", "provider": "codex", "agents_md": "# งาน\nตอบ\n"})
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start_named(name, {**flow([fm, agent], []), "name": name},
+                               [{"box": "fm", "port": "in", "data": {"x": 1}}, {"box": "ag", "port": "in", "data": {"text": "ข่าว"}}])
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 2})
+        _, _, pk = self.form_result(run)
+        got = json.loads(self.body(pk["items"][0]))
+        self.assertEqual(got["marks"], ["NOTE_MARK_AI"], "the form's AI saw the r note only")
+        self.assertEqual((got["rules_saw"], got["editable"]), ("NOTE_MARK_CODE\n", True), "the rules read it and may change it")
+        texts = {n["name"]: n["text"] for n in self.admin.json("GET", route)["notes"]}
+        self.assertEqual(texts["ให้โปรแกรม"], "NOTE_MARK_CODE\nจดโดยกติกา\n", "what the rules wrote came back")
+        said = self.body(self.db.packets.find_one({"run_id": run, "origin.box": "ag"})["items"][0])
+        told = [line for line in said.splitlines() if line.startswith("- _note/")]
+        self.assertEqual(len(told), 1, f"the agent is told of the r note and not of the code note: {told}")
+        self.assertNotIn("โปรแกรม", told[0])
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_f2_a_row_left_out_is_tried_again_and_told_which(self):
         t = "f2"
         self.workers(1, [t], env=self.FAKE)

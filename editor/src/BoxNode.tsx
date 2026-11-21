@@ -11,7 +11,7 @@ import { ATTACH_LABEL, BOX_HEAD, BOX_W, IN_HEAD, NOTE_ROW, OUT_HEAD, PORT_HEAD, 
 import { NOTE_DRAG } from "./NotesTab";
 import { KIND_ICON, isKind } from "./agents/useLibrary";
 import { useMainCount } from "./panel/mainCount";
-import type { BoxNode as BoxNodeType } from "./types";
+import { NOTE_MODES, noteMode, type BoxNode as BoxNodeType } from "./types";
 import NodeDetail from "./NodeDetail";
 
 const ROLE_TYPES = new Set(["agent", "python", "agent-python"]);
@@ -161,16 +161,18 @@ function NoteStrip({ boxId, refs }: { boxId: string; refs: NonNullable<BoxNodeTy
         const name = names[k];
         return (
           <span key={r.id} className={`note-chip ${r.mode}${name ? "" : " gone"}`}
-            title={name ? (r.mode === "rw" ? `Agent อ่านและแก้ Note "${name}" ได้` : `Agent อ่าน Note "${name}" ก่อนทุกงาน`) : "Note นี้ถูกลบแล้ว (ถอดออกได้)"}
+            title={name ? noteMode(r.mode).tip(name) : "Note นี้ถูกลบแล้ว (ถอดออกได้)"}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => { e.stopPropagation(); setMenu(menu === r.id ? null : r.id); }}>
-            📝 <span className="note-name">{name ?? "(ถูกลบ)"}</span>{r.mode === "rw" ? " ✎" : ""}
+            📝 <span className="note-name">{name ?? "(ถูกลบ)"}</span>{noteMode(r.mode).mark}
             {menu === r.id && (
               <span className="note-menu" onPointerDown={(e) => e.stopPropagation()}>
                 {name && <button onClick={() => { setMenu(null); openNote?.(r.id); }}>📝 เปิด Note</button>}
                 {notesEdit && <>
-                  <button onClick={() => { setMenu(null); notesEdit.mode(boxId, r.id, "r"); }}>{r.mode === "r" ? "● " : "○ "}อ่านอย่างเดียว</button>
-                  <button onClick={() => { setMenu(null); notesEdit.mode(boxId, r.id, "rw"); }}>{r.mode === "rw" ? "● " : "○ "}อ่าน + แก้ได้ ✎</button>
+                  {NOTE_MODES.map((m) => (
+                    <button key={m.mode} onClick={() => { setMenu(null); notesEdit.mode(boxId, r.id, m.mode); }}>
+                      {r.mode === m.mode ? "● " : "○ "}{m.label}{m.mark}</button>
+                  ))}
                   <button className="danger-link" onClick={() => { setMenu(null); notesEdit.off(boxId, r.id); }}>ถอดออกจากกล่องนี้</button>
                 </>}
               </span>

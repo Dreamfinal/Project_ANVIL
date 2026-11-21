@@ -18,12 +18,18 @@ from .memory_rules import config_problem as memory_config_problem
 SCHEMA = "anvil-flow/1"
 
 
-NOTE_MODES = ("r", "rw")
+# 📝 how a box uses a note (phase 7 items 17 and 186): "r" the Agent reads it before every job · "rw" and may change it ·
+# "code" / "code_rw" only the box's programs (its Python, the form's rules, the check) read / change it through
+# ports.json, the AI never sees it (owner 20 Nov 2026 on the list of sites the programs cannot open: "ถ้าลิสมันใหญ่มากๆ
+# agent จะเจอปัญหาคอนแทคเต็มแทน และจะทำให้คุณภาพการคิดลดลง")
+NOTE_MODES = ("r", "rw", "code", "code_rw")
+NOTE_WRITES = ("rw", "code_rw")   # the job may send the note back changed
+NOTE_TO_AI = ("r", "rw")          # the note goes in the AI's prompt
 
 
 def clean_box_notes(raw: Any) -> list[dict[str, str]]:
-    """📝 Notes stuck on a box (phase 7 item 17) as the flow has them: [{id, mode}], mode "r" = read, "rw" = the
-    Agent may change it; each note once. Plain Python on purpose: this file also runs in the team web."""
+    """📝 Notes stuck on a box (phase 7 item 17) as the flow has them: [{id, mode}] (NOTE_MODES); each note once.
+    Plain Python on purpose: this file also runs in the team web."""
     out: list[dict[str, str]] = []
     for x in raw if isinstance(raw, list) else []:
         if isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"] and x["id"] not in {o["id"] for o in out}:
@@ -222,6 +228,11 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         on_fail = raw.get("on_fail")
         if on_fail not in (None, "") and on_fail not in n["ports"]["out"]:
             issues.add("error", "ON_FAIL_PORT", f"กล่อง {n['label']}: ทางของงานพังชี้ไปช่องออกที่ไม่มีแล้ว เลือกช่องออกใหม่", node=nid)
+        box_notes = clean_box_notes(raw.get("notes"))
+        if any(x["mode"] not in NOTE_TO_AI for x in box_notes) and not has_program(executor):
+            issues.add("warning", "NOTE_NO_PROGRAM",
+                       f"กล่อง {n['label']}: มี Note แบบ \"ให้โปรแกรมใช้\" แต่กล่องนี้ไม่มีโปรแกรม (Python กติกาแบบฟอร์ม หรือตัวตรวจ) "
+                       "จะไม่มีใครอ่าน Note นั้น เปลี่ยนเป็นแบบให้ Agent อ่าน หรือถอดออก", node=nid)
             on_fail = None
         boxes[nid] = {
             "label": n["label"],
@@ -234,8 +245,8 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "trigger": trigger,
             "concurrency": conc,
             "requires": requires,
-            # 📝 Notes stuck on the box (phase 7 item 17): read before every job, "rw" = the Agent may change it
-            "notes": clean_box_notes(raw.get("notes")),
+            # 📝 Notes stuck on the box (phase 7 item 17): sent with every job (NOTE_MODES says who reads and changes it)
+            "notes": box_notes,
             # sha256 of every file attached to the box (AGENTS.md, scripts): the version this run uses
             "files": files,
             **({"on_fail": on_fail} if on_fail else {}),
@@ -598,6 +609,14 @@ def _check_panel_ref(ex: dict[str, Any], label: str, nid: str, files: dict[str, 
         return
     files["แผงควบคุม/รายการปุ่ม"] = p["controls"]["sha256"]
     files["แผงควบคุม/ค่า"] = p["values"]["sha256"]
+
+
+def has_program(executor: dict[str, Any]) -> bool:
+    """A box with code of its own that reads its job folder (ports.json): its Python, the form's rules, the check."""
+    t = executor.get("type")
+    return bool(t in SCRIPT_TYPES and executor.get("scripts")
+                or t in ("agent", "agent-python") and (executor.get("answer") == "form" and (executor.get("form") or {}).get("rules")
+                                                       or isinstance(executor.get("check"), dict)))
 
 
 def pdf_text_name(name: str) -> str:
