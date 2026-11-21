@@ -26,7 +26,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.2.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
+VERSION = "0.2.1"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
 # The name Cloudflare in front of the owner's address lets through (phase 7 item 86: workers were refused, error
 # 1010, until the team's dev let this name in); which tool it is goes in X-Anvil-Tool.
 USER_AGENT = "ANVIL-worker/1"
@@ -37,6 +37,9 @@ INSTRUCTIONS = (
     "ANVIL: โรงงานงาน AI แบบกล่องต่อท่อ บน Server ของหัวหน้า · ใช้เครื่องมือเหล่านี้แทนการคุมหน้าจอเว็บทีมเสมอ · "
     "ดูผัง: read_flow (กล่อง เกต กรุ๊ป และท่อทุกเส้น) · check_flow (ข้อผิดของผัง) · history · list_runs / read_run · "
     "แก้คำสั่งกล่อง: read_box ก่อน → try_edit_text (ลอง ไม่เปลี่ยนอะไร) → apply_edit_text (ส่งจริง พร้อมเหตุผล) · "
+    "กล่องที่ Agent ใช้หลายกล่อง (read_box บอก agent.shared) ต้องบอก agent: this_box = แยกสำเนาให้กล่องนี้ · "
+    "all_boxes = แก้ทุกกล่องที่ใช้ · ถามเจ้าของงานก่อนถ้าไม่แน่ใจว่าแบบไหน · "
+    "agent.counted เป็น false (ยังนับไม่ครบว่าใช้กี่กล่อง) = ตอนนี้ได้แค่ this_box หรือรอแล้วอ่านใหม่ · "
     "เพิ่ม/ลบกล่อง เพิ่มเกต เพิ่มช่อง ต่อ/ถอดท่อ: try_changes → apply_changes (ชุดเดียวกัน ทั้งชุดหรือไม่เลย · "
     "กล่องที่ลบต้อง read_box ก่อน) · "
     "ถ้า Server ไม่รับ ให้อ่านข้อความภาษาไทยที่ตอบมา อ่านใหม่ แล้วค่อยลองใหม่ ห้ามฝืนหรือเดา · "
@@ -203,23 +206,24 @@ class Tools:
             self.bases.pop(fb, None)
         return got
 
-    def _what(self, factory: str, box: str, old: str, new: str) -> tuple[str, dict[str, Any]]:
+    def _what(self, factory: str, box: str, old: str, new: str, agent: str = "") -> tuple[str, dict[str, Any]]:
         base = self.bases.get((factory, box))
         if base is None:
             raise ToolFail(f"ยังไม่ได้อ่านกล่อง {box} ของโรงงาน {factory} · เรียก read_box ก่อน")
-        body = {"base": {box: base}, "changes": [{"do": "edit_text", "box": box, "old": old, "new": new}]}
+        change = {"do": "edit_text", "box": box, "old": old, "new": new, **({"agent": agent} if agent else {})}
+        body = {"base": {box: base}, "changes": [change]}
         return json.dumps([factory, body], ensure_ascii=False, sort_keys=True), body
 
-    def try_edit_text(self, factory: str, box: str, old: str, new: str) -> Any:
+    def try_edit_text(self, factory: str, box: str, old: str, new: str, agent: str = "") -> Any:
         server, key = self._server()
-        k, body = self._what(factory, box, old, new)
+        k, body = self._what(factory, box, old, new, agent)
         got = call(server, key, "POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
         if got.get("ok"):
             self.tried[k] = {"scope": got["scope"]}
         return got
 
-    def apply_edit_text(self, factory: str, box: str, old: str, new: str, why: str, rollback: bool = False) -> Any:
-        k, body = self._what(factory, box, old, new)
+    def apply_edit_text(self, factory: str, box: str, old: str, new: str, why: str, rollback: bool = False, agent: str = "") -> Any:
+        k, body = self._what(factory, box, old, new, agent)
         got = self._send(factory, k, body, why, [box] if rollback else [], "try_edit_text")
         self.bases.pop((factory, box), None)  # the box changed: read it again before the next change
         return got
@@ -256,6 +260,11 @@ class Tools:
         return got
 
 
+AGENT_ARG = {"type": "string", "enum": ["this_box", "all_boxes"],
+             "description": "ใส่เฉพาะเมื่อ read_box บอกว่า Agent ใช้หลายกล่อง (agent.shared): this_box = แยกสำเนาให้กล่องนี้แล้วแก้ที่สำเนา "
+                            "(กล่องอื่นไม่เปลี่ยน) · all_boxes = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม · Agent ใช้กล่องเดียว = ไม่ต้องใส่ "
+                            "· agent.counted เป็น false = ใส่ได้แค่ this_box"}
+
 TOOLS = [
     {"name": "anvil_status", "description": "ฉันคือใคร สิทธิ์อะไร และเครื่องมือรุ่นนี้ยังใช้ได้ไหม (เรียกก่อนเริ่มงาน)",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
@@ -270,13 +279,15 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {
          "factory": {"type": "string"}, "box": {"type": "string"},
          "old": {"type": "string", "description": "คำเดิม ลอกจาก read_box ให้ตรงทุกตัวอักษร"},
-         "new": {"type": "string", "description": "คำใหม่"}},
+         "new": {"type": "string", "description": "คำใหม่"},
+         "agent": AGENT_ARG},
          "required": ["factory", "box", "old", "new"], "additionalProperties": False}},
     {"name": "apply_edit_text", "description": "ส่งการแก้ที่ลองแล้วจริง (ค่าเดียวกับ try_edit_text ทุกตัว) พร้อมเหตุผลที่ลงประวัติ · rollback=true เฉพาะเมื่อเจ้าของงานสั่งให้ย้อนกลับไปรุ่นเก่า",
      "inputSchema": {"type": "object", "properties": {
          "factory": {"type": "string"}, "box": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"},
          "why": {"type": "string", "description": "แก้เพราะอะไร (ภาษาไทย สั้นๆ)"},
-         "rollback": {"type": "boolean", "description": "ตั้งใจย้อนรุ่น (ค่าปกติ false)"}},
+         "rollback": {"type": "boolean", "description": "ตั้งใจย้อนรุ่น (ค่าปกติ false)"},
+         "agent": AGENT_ARG},
          "required": ["factory", "box", "old", "new", "why"], "additionalProperties": False}},
     {"name": "read_flow", "description": "อ่านผังแบบย่อ: กรุ๊ป กล่อง เกต (รหัส ชื่อ ช่องเข้าออก ใครถือ) และท่อทุกเส้นแบบ ต้นทาง → ปลายทาง · อ่านก่อนเพิ่ม/ลบ/ต่อท่อ",
      "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"}}, "required": ["factory"], "additionalProperties": False}},
@@ -297,7 +308,7 @@ TOOLS = [
         "{do:add_gate, key, gate(receive|send|or|xor|and|filter|memory|store|delay|timeout|buffer|valve), label, group, config:{}} · "
         "{do:remove_box, box} (read_box ก่อน) · {do:add_port, box, side(in|out), name} · "
         "{do:connect, from:{box, port}, to:{box, port}, max_hops(ใส่เมื่อท่อวน)} · {do:disconnect, from:{box, port}, to:{box, port}} · "
-        "{do:edit_text, box, old, new} · box = รหัสกล่อง หรือ key ของกล่องที่เพิ่มก่อนหน้าในชุดนี้ · port = ชื่อช่อง (ถ้าซ้ำใช้รหัสช่อง)"),
+        "{do:edit_text, box, old, new, agent(this_box|all_boxes เฉพาะ Agent ที่ใช้หลายกล่อง)} · box = รหัสกล่อง หรือ key ของกล่องที่เพิ่มก่อนหน้าในชุดนี้ · port = ชื่อช่อง (ถ้าซ้ำใช้รหัสช่อง)"),
      "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"},
                                                       "changes": {"type": "array", "items": {"type": "object"}}},
                      "required": ["factory", "changes"], "additionalProperties": False}},

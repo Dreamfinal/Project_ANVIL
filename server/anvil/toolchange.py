@@ -8,6 +8,9 @@ Owner 21 Nov 2026: the team's Claude / Codex dragged boxes on the team web, "ม
     attempt    ลอง: what the changes would do (touched, new errors, old versions) · writes nothing at all
                changes: edit_text (step 1) · add_box add_gate remove_box add_port connect disconnect (step 3,
                pipes one at a time: pipes.py; every other way of the flow stays what it was: _same_ways)
+               edit_text of a box whose library Agent other boxes use says which (step 2ข, ToolEditText.agent):
+               "this_box" = a copy for this box (a new Agent: before None in the plan), "all_boxes" = every box
+               using it, here and in the other factories (the boxes themselves are in the scope, not their count)
     apply      ส่งจริง: all of the changes or none, through the live room (whoever has the flow open sees it at once)
     recover    a change the Server stopped in the middle of: finished, or put back, before anything else
 
@@ -40,6 +43,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -51,9 +55,10 @@ from pymongo.errors import DuplicateKeyError
 from . import history, live, past, pipes, store
 from . import queue as q
 from .agent_refs import agent_rev, box_agent, ref_of
-from .bodies import AgentUpdate, ToolChanges, ToolChangesTry
+from .bodies import AgentCreate, AgentUpdate, ToolChanges, ToolChangesTry
 
-TOOL_LATEST = "0.2.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3)
+TOOL_LATEST = "0.2.1"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
+# 0.2.1: the box's shared Agent, this_box / all_boxes, step 2ข)
 TOOL_MIN = "0.1.0"     # older than this: refused, "โหลดชุดใหม่จากเว็บทีม"
 DONE, FAILED, STOPPED = "done", "failed", "stopped"
 OPEN_STATES = ("planned", "library", "room", "folder", "undoing")
@@ -70,8 +75,10 @@ class Where:
     name: str
     folder: Path
     project_lock: Any
-    uses: Callable[[], dict[str, dict[str, int]]]  # agents.uses over every saved flow
+    # agents.boxes_using over every saved flow, and the flows that could not be read
+    boxes: Callable[[], tuple[dict[str, dict[str, list[str]]], list[str]]]
     saved_flow: Callable[[str], dict[str, Any] | None]  # another factory's flow as saved (flowcheck)
+    shared: Callable[[], set[str]]  # the factories open to the team (teamshare.shared)
 
 
 @dataclass(frozen=True)
@@ -145,15 +152,55 @@ def _runs(node: dict[str, Any], lib: dict[str, dict[str, Any]]) -> dict[str, Any
     return node.get("executor") or {}
 
 
-def _units(where: Where, room: live.Room, aid: str) -> list[str]:
-    """Every box using this Agent: this factory's by id, the others' by count (what a change of it touches). Another
-    factory open in a room counts as the room has it (an Agent just put on a box there is not in its folder yet)."""
+def _units(where: Where, room: live.Room, aid: str, unknown: list[str] | None = None) -> list[str]:
+    """Every box using this Agent, "<factory>/<box id>": this factory's first, then the others' (what a change of it
+    touches; by box, not by count: moving it from one box to another keeps the count, Codex 21 Nov 2026). Another
+    factory open in a room counts as the room has it (an Agent just put on a box there is not in its folder yet).
+    unknown: the factories whose boxes could not be read (their saved flow broken or being written) are added to it."""
     here = sorted(i for i, n in room.nodes.items() if n.get("kind") == "box" and box_agent(n) == aid)
-    rooms = live.open_uses(where.name)
-    counts = {f: c for f, c in (where.uses().get(aid) or {}).items() if f not in rooms}
-    counts.update({f: u[aid] for f, u in rooms.items() if u.get(aid)})
-    others = sorted((f, c) for f, c in counts.items() if f != where.name)
-    return [f"{where.name}/{b}" for b in here] + [f"{f}/({c} กล่อง)" for f, c in others]
+    rooms = live.open_boxes(where.name)
+    saved, unread = where.boxes()
+    found = {f: ids for f, ids in (saved.get(aid) or {}).items() if f not in rooms}
+    found.update({f: u[aid] for f, u in rooms.items() if u.get(aid)})
+    others = [f"{f}/{b}" for f in sorted(found) if f != where.name for b in sorted(found[f])]
+    if unknown is not None:
+        unknown += [f for f in unread if f not in rooms and f != where.name]
+    return [f"{where.name}/{b}" for b in here] + others
+
+
+def _all_counted(where: Where, who: Who, unknown: list[str], name: str) -> None:
+    """A change of a library Agent goes only when every factory's boxes were read: one not read may use it too (Codex
+    22 Nov 2026) · its name only to whom may see it."""
+    if not unknown:
+        return
+    open_ = where.shared() if who.side == "team" else None
+    said = [f for f in unknown if open_ is None or f in open_]
+    hidden = len(unknown) - len(said)
+    raise ToolError(503, "AGENT_USES_UNKNOWN", f"ยังนับไม่ครบว่า Agent {name} ใช้ที่กล่องไหนบ้าง: อ่านผังของ"
+                    + (", ".join(said) if said else "")
+                    + (f"{' และ' if said else ''}โรงงานที่ยังไม่ได้เปิดให้ทีม {hidden} โรงงาน" if hidden else "")
+                    + " ไม่ได้ (ไฟล์กำลังถูกเขียน หรือเสีย) · รอสักครู่แล้วลองใหม่ ถ้ายังไม่ได้ให้บอกหัวหน้า"
+                    + ' · แยกสำเนาให้กล่องนี้ ("this_box") ทำได้ตอนนี้ เพราะไม่แตะกล่องอื่น')
+
+
+def _factory_of(unit: str) -> str:
+    return unit.rsplit("/", 1)[0]
+
+
+def _hidden(where: Where, who: Who, units: list[str]) -> list[str]:
+    """The boxes a member cannot see: in a factory not open to the team (the owner sees every factory)."""
+    if who.side != "team":
+        return []
+    open_ = where.shared()
+    return [u for u in units if _factory_of(u) != where.name and _factory_of(u) not in open_]
+
+
+def _say_units(where: Where, who: Who, units: list[str]) -> list[str]:
+    """The boxes as the one asking may see them: a factory not open to the team only as how many boxes (its name is
+    not said to a member, Codex 21 Nov 2026)."""
+    hidden = set(_hidden(where, who, units))
+    out = [u for u in units if u not in hidden]
+    return out + ([f"โรงงานที่ยังไม่ได้เปิดให้ทีม ({len(hidden)} กล่อง)"] if hidden else [])
 
 
 def _changed_by(room: live.Room, oid: str) -> str:
@@ -182,10 +229,28 @@ def read_box(where: Where, who: Who, box: str) -> dict[str, Any]:
             "outputs": [p.get("name") or p.get("id") for p in node.get("outputs") or []],
             "type": ex.get("type"), "agents_md": ex.get("agents_md") if isinstance(ex.get("agents_md"), str) else None,
             "files": [{"what": w, "sha256": s} for s, w in past.shas_of(ex).items() if w != past.AGENTS_MD],
-            "agent": {"id": aid, "name": lib[aid]["name"], "boxes": _units(where, room, aid)} if aid in lib else None,
+            "agent": _agent_seen(where, who, room, aid, lib[aid]["name"]) if aid in lib else None,
             "locked_by": lock["name"] if lock else None,
             "base": {"node": rev(node), "agent": _agent_rev(lib.get(aid)) if aid else None},
         }
+
+
+def _agent_seen(where: Where, who: Who, room: live.Room, aid: str, name: str) -> dict[str, Any]:
+    """counted: false = some factory's flow could not be read, so how many boxes use it is not sure (Codex 22 Nov
+    2026): only this_box goes then."""
+    unknown: list[str] = []
+    units = _units(where, room, aid, unknown)
+    out: dict[str, Any] = {"id": aid, "name": name, "boxes": _say_units(where, who, units), "shared": len(units) > 1,
+                           "counted": not unknown}
+    if unknown:
+        out["say"] = ("ยังนับไม่ครบว่า Agent นี้ใช้กี่กล่อง (อ่านผังของบางโรงงานไม่ได้ ไฟล์กำลังถูกเขียน หรือเสีย) · "
+                      'แก้คำสั่งกล่องนี้ตอนนี้ได้ทาง "this_box" เท่านั้น (แยกสำเนาให้กล่องนี้ กล่องอื่นไม่เปลี่ยน) · '
+                      "หรือรอสักครู่แล้วอ่านกล่องใหม่")
+    elif len(units) > 1:
+        out["say"] = ('Agent นี้ใช้หลายกล่อง: แก้คำสั่งกล่องนี้ต้องบอก agent ในการแก้ · "this_box" = แยกสำเนาให้กล่องนี้ '
+                      'แล้วแก้ที่สำเนา (กล่องอื่นไม่เปลี่ยน) · "all_boxes" = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม'
+                      + (" (ทำไม่ได้: มีกล่องในโรงงานที่ยังไม่ได้เปิดให้ทีม)" if _hidden(where, who, units) else ""))
+    return out
 
 
 # ---------------------------------------------------------------- reading the factory (step 3; writes nothing)
@@ -316,6 +381,11 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     if set(gone) & {c.box for c in edits}:
         raise ToolError(422, "EDIT_AND_REMOVE", "แก้คำสั่งกับลบกล่องเดียวกันในชุดเดียวไม่ได้")
     edited = list(dict.fromkeys(c.box for c in edits))
+    pick: dict[str, str | None] = {}  # box → its changes' agent (this_box / all_boxes / None)
+    for c in edits:
+        if c.box in pick and pick[c.box] != c.agent:
+            raise ToolError(422, "AGENT_CHOICE", f"การแก้กล่อง {c.box} ในชุดเดียวกันต้องบอก agent แบบเดียวกันทุกครั้ง")
+        pick[c.box] = c.agent
     aids = {a for b in edited if b in room.nodes and (a := box_agent(room.nodes[b]))}
     lib = _library(where.db, aids)
     after_lib = {a: {"name": d["name"], "def": dict(d["def"])} for a, d in lib.items()}
@@ -323,6 +393,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     edges: dict[str, dict[str, Any]] = dict(room.edges)
     boxes: dict[str, dict[str, Any]] = {}
     scope: list[str] = []
+    units_of: dict[str, list[str]] = {}  # an edited box's library Agent → every box using it
     for b in need:
         node = room.nodes.get(b)
         if node is None or node.get("kind") not in (("box",) if b in edited else ("box", "gate")):
@@ -337,15 +408,52 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
         lock = room.holder(node, who.cid)
         if lock:
             raise ToolError(423, "LOCKED", f"{lock['name']} กำลังแก้กล่อง {label} อยู่ · รอให้เขาปิดหน้าแก้ก่อน")
+        if not aid and b in edited and pick[b]:
+            raise ToolError(422, "AGENT_NOT_LIBRARY", f"กล่อง {label} ไม่ได้ใช้ Agent จากคลัง (มีคำสั่งของตัวเอง) · ไม่ต้องบอก agent "
+                            "(เอาช่อง agent ออก) แล้วแก้ข้อความของกล่องตามปกติ")
         if aid and b in edited:
-            units = _units(where, room, aid)
-            if units != [f"{where.name}/{b}"]:
-                raise ToolError(409, "AGENT_SHARED", f"Agent {lib[aid]['name']} ของกล่อง {label} ใช้ร่วมกับ {', '.join(u for u in units if u != f'{where.name}/{b}')} · "
-                                "แก้ที่นี่ = เปลี่ยนทุกกล่องที่ใช้ เครื่องมือรุ่นนี้ยังแก้ Agent ที่ใช้ร่วมไม่ได้")
-            scope += [f"unit:{u}" for u in units]
+            unknown: list[str] = []
+            units = _units(where, room, aid, unknown)
+            mine = f"{where.name}/{b}"
+            name = lib[aid]["name"]
+            if pick[b] != "this_box":
+                _all_counted(where, who, unknown, name)
+            if units == [mine] and not unknown:  # one not read may use it too: this_box goes (Codex 22 Nov 2026)
+                if pick[b]:
+                    raise ToolError(422, "AGENT_NOT_SHARED", f"Agent {name} ของกล่อง {label} ใช้กล่องนี้กล่องเดียว · ไม่ต้องบอก agent (เอาช่อง agent ออก)")
+            elif pick[b] is None:
+                others = _say_units(where, who, [u for u in units if u != mine])
+                raise ToolError(409, "AGENT_SHARED", f"Agent {name} ของกล่อง {label} ใช้ร่วมกับ {', '.join(others)} · บอก agent ในการแก้นี้: "
+                                '"this_box" = แยกสำเนาให้กล่องนี้แล้วแก้ที่สำเนา (กล่องอื่นไม่เปลี่ยน) · "all_boxes" = แก้ Agent ตัวนี้ '
+                                "ทุกกล่องที่ใช้เปลี่ยนตาม", {"boxes": others})
+            elif pick[b] == "all_boxes" and _hidden(where, who, units):
+                raise ToolError(403, "AGENT_HIDDEN", f"Agent {name} ของกล่อง {label} ใช้ในโรงงานที่ยังไม่ได้เปิดให้ทีมด้วย "
+                                f"({len(_hidden(where, who, units))} กล่อง) · แก้ทุกกล่องไม่ได้ ใช้ \"this_box\" แทน หรือให้หัวหน้าแก้")
+            if pick[b] != "this_box":  # a copy touches no other box: only the box itself is in the scope
+                # by Agent: two Agents whose boxes swap between ลอง and ส่งจริง keep the same boxes (Codex 22 Nov 2026)
+                scope += [f"unit:{aid}:{u}" for u in units]
+            units_of[aid] = units
         scope.append(f"box:{where.name}/{b}")
         if b in edited:
             boxes[b] = {"label": label, "agent": aid, "base": base.node, "before": _runs(node, lib), "said": []}
+    ways_of: dict[str, set[str | None]] = {}  # one Agent, one way in a request (a copy and all of it at once: which?)
+    for b in edited:
+        if boxes[b]["agent"] and len(units_of[boxes[b]["agent"]]) > 1:
+            ways_of.setdefault(boxes[b]["agent"], set()).add(pick[b])
+    for aid, w in ways_of.items():
+        if len(w) > 1:
+            raise ToolError(422, "AGENT_CHOICE", f"Agent {lib[aid]['name']} ในชุดนี้: กล่องหนึ่งเลือก this_box อีกกล่องเลือก all_boxes · ส่งแยกชุด")
+    copies: dict[str, dict[str, Any]] = {}  # a new Agent for one box (this_box): its id → what it is a copy of
+    for b in edited:
+        if pick[b] == "this_box":
+            aid = boxes[b]["agent"]
+            cid = "ag_" + secrets.token_hex(8)  # kept in the record: the same request sent again makes no second one
+            cname = f"{lib[aid]['name']} · {boxes[b]['label']}"[:80].strip()
+            cat = (where.db.agents.find_one({"_id": aid}, {"category": 1}) or {}).get("category") or ""
+            copies[cid] = {"of": aid, "name": cname, "category": cat, "from": lib[aid]["def"]}
+            after_lib[cid] = {"name": cname, "def": dict(lib[aid]["def"])}
+            nodes[b] = {**nodes[b], "executor": {**nodes[b]["executor"], "agent": {"id": cid, "name": cname}}}
+            boxes[b]["agent"] = cid
     keys: dict[str, str] = {}  # a new box's key in this request → its id
     looked: list[tuple] = []   # what was read to decide (the scope has its values: changed after ลอง = ลองใหม่)
     said: list[str] = []       # what the history and the answer say, change by change
@@ -368,7 +476,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
                 after_lib[aid]["def"] = {k: v for k, v in ex.items() if k != "agent"}
             nodes[b] = {**nodes[b], "executor": ex}
             boxes[b]["said"].append(f"AGENTS.md: เปลี่ยน {len(c.old)} ตัวอักษร เป็น {len(c.new)} ตัวอักษร")
-            told.append({"do": c.do, "box": b, "label": label, "what": boxes[b]["said"][-1]})
+            told.append({"do": c.do, "box": b, "label": label, "what": boxes[b]["said"][-1], **({"agent": c.agent} if c.agent else {})})
         else:
             n = len(said)
             try:
@@ -378,10 +486,18 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
             told.append({"do": c.do, "what": " · ".join(said[n:])})
     if edited:
         said.insert(0, f"แก้คำสั่งกล่อง {', '.join(boxes[b]['label'] for b in edited)}")
+    for b in edited:
+        if pick[b] == "this_box":
+            said.insert(1, f"แยก Agent {lib[copies[boxes[b]['agent']]['of']]['name']} ให้กล่อง {boxes[b]['label']} แล้วแก้")
+    for aid in dict.fromkeys(boxes[b]["agent"] for b in edited if pick[b] == "all_boxes"):
+        units = units_of[aid]
+        said.insert(1, f"แก้ Agent {lib[aid]['name']} ทุกกล่อง ({len(units)} กล่องใน {len({_factory_of(u) for u in units})} โรงงาน)")
     if not past.flush():  # an old version not written yet (the database failed): the check below would miss it
         raise ToolError(503, "PAST_DUE", "Server ยังจดรุ่นเก่าของกล่องไม่ครบ (ฐานข้อมูลเขียนไม่ได้ชั่วคราว) · รอสักครู่แล้วลองใหม่")
-    for b in edited:  # what the box runs: its Agent as the library will have it
-        nodes[b] = {**nodes[b], "executor": _runs(nodes[b], after_lib)}
+    changing = {a for a in after_lib if a in copies or after_lib[a]["def"] != lib[a]["def"]}
+    for nid, n in nodes.items():  # what each box runs: its Agent as the library will have it (all_boxes: every one here)
+        if n.get("kind") == "box" and box_agent(n) in changing:
+            nodes[nid] = {**n, "executor": _runs(n, after_lib)}
     things, ops = _things(room, nodes, edges)
     for key in things:  # someone else holds a box this changes (its ports, a group's): no
         kind, oid = key.split(":", 1)
@@ -394,6 +510,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
         after = nodes[b]["executor"]
         info["after"] = after
         aid = info["agent"]
+        aid = copies[aid]["of"] if aid in copies else aid  # a copy: what the Agent it is made from moved on from
         was = past.old(store.for_flow(where.db, where.name) if not aid else where.db, "agent" if aid else "box", aid or b,
                        past.shas_of(after), past.shas_of(info["before"]))
         if was:
@@ -410,7 +527,10 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     seen = {_stable(x, keys, room, nodes): _looked(room, x) for x in dict.fromkeys(looked)}
     return {
         "ops": ops, "things": things, "made": keys, "said": said, "changes": told, "ways_added": ways_added,
-        "agents": {a: {"before": lib[a], "after": after_lib[a]["def"]} for a in lib},
+        # every Agent the change writes: as it was (None: a copy it makes), as it will be, the boxes using it
+        "agents": {**{a: {"before": lib[a], "after": after_lib[a]["def"], "units": units_of.get(a) or [],
+                          **({"all": True} if len(units_of.get(a) or []) > 1 else {})} for a in lib if a in changing},
+                   **{c: {"before": None, "after": after_lib[c]["def"], **x} for c, x in copies.items()}},
         "boxes": {b: {"label": i["label"], "agent": i["agent"], "base": i["base"], "was": i["before"], "said": i["said"]}
                   for b, i in boxes.items()},
         "scope_items": scope, "scope": rev({"items": scope, "seen": seen}) if seen else rev(scope),
@@ -753,7 +873,13 @@ def _die_after(state: str) -> None:
 
 
 def _fp(body: ToolChanges) -> str:
-    return rev(body.model_dump(by_alias=True))
+    """The request's fingerprint: an edit_text that says no agent is what it was before step 2ข (Codex 22 Nov 2026:
+    a record written before it, sent again with its id, was REQUEST_REUSED: the new field came in as agent null)."""
+    d = body.model_dump(by_alias=True)
+    for c in d["changes"]:
+        if c.get("do") == "edit_text" and c.get("agent") is None:
+            c.pop("agent", None)
+    return rev(d)
 
 
 def _requests(where: Where):
@@ -812,7 +938,7 @@ def apply(where: Where, who: Who, body: ToolChanges) -> dict[str, Any]:
         try:
             _write_library(where, room, doc)
         except Exception:
-            _put_library_back(where, doc)
+            _put_library_back(where, room, doc)
             _end(reqs, doc, FAILED, error="เขียนคลัง Agent ไม่ได้ ไม่มีอะไรเปลี่ยน")
             raise
         doc = _step(reqs, doc, "library")
@@ -831,7 +957,11 @@ def _keep_old(where: Where, plan: dict[str, Any], who: Who) -> bool:
         if not info["agent"]:
             ok = past.remember(store.for_flow(where.db, where.name), "box", b, info["was"], afters[b], who.name) and ok
     for aid, ch in plan["agents"].items():
-        ok = past.remember(where.db, "agent", aid, ch["before"]["def"], ch["after"], who.name) and ok
+        # a copy it makes (this_box): what the Agent had before it was split off is old for the copy too (Codex 22
+        # Nov 2026: changed 4 → 6 on the split, then back to 4 on the copy, no warning)
+        before = ch["before"]["def"] if ch["before"] is not None else ch.get("from")
+        if before is not None:
+            ok = past.remember(where.db, "agent", aid, before, ch["after"], who.name) and ok
     return ok
 
 
@@ -863,36 +993,71 @@ def _answer(doc: dict[str, Any]) -> dict[str, Any]:
     return doc["result"]
 
 
+def _agent_after(ch: dict[str, Any]) -> dict[str, Any]:
+    """An Agent of a plan as the change leaves it in the library."""
+    return {"name": _agent_name(ch), "def": ch["after"]}
+
+
+def _agent_name(ch: dict[str, Any]) -> str:
+    return ch["name"] if ch["before"] is None else ch["before"]["name"]  # a copy (this_box) has its own
+
+
 def _write_library(where: Where, room: live.Room, doc: dict[str, Any]) -> None:
-    """The plan's Agents into the library, each still as the plan read it and still used by this change's boxes only
-    (checked and written under agents.LOCK: who uses it is counted again here, right before the write)."""
-    from .agents import LOCK, OldNotKept, update
+    """The plan's Agents into the library, each still as the plan read it and still used by the boxes it was used by
+    then (checked and written under agents.LOCK: who uses it is found again here, right before the write) · a copy
+    for one box (this_box) made with the id the plan gave it."""
+    from .agents import LOCK, OldNotKept, create, update
     plan = doc["plan"]
     with LOCK:
         lib = _library(where.db, set(plan["agents"]))
         for aid, ch in plan["agents"].items():
             now = lib.get(aid)
-            if now == {"name": ch["before"]["name"], "def": ch["after"]}:
+            if now == _agent_after(ch):
                 continue  # written already (finishing a change after a stop)
+            if ch["before"] is None:
+                if now is not None:
+                    raise ToolError(409, "STALE", f"มี Agent รหัส {aid} ในคลังแล้ว (ไม่ใช่สำเนาที่คำขอนี้ทำ) · ลองใหม่อีกครั้ง")
+                create(where.db, AgentCreate.model_validate({"id": aid, "name": ch["name"], "category": ch.get("category") or "",
+                                                              "total": 1, "def": ch["after"]}))
+                continue
             if now != ch["before"]:
                 raise ToolError(409, "STALE", f"Agent {ch['before']['name']} ในคลังถูกแก้ไปแล้วระหว่างนั้น · อ่านกล่องใหม่แล้วค่อยแก้")
-            mine = sorted(f"{where.name}/{b}" for b, i in plan["boxes"].items() if i["agent"] == aid)
-            units = _units(where, room, aid)
-            if units != mine:
-                raise ToolError(409, "AGENT_SHARED", f"Agent {ch['before']['name']} เพิ่งถูกใช้ร่วมกับ {', '.join(u for u in units if u not in mine)} "
-                                "ระหว่างนั้น · เครื่องมือรุ่นนี้ยังแก้ Agent ที่ใช้ร่วมไม่ได้")
+            # a record written before step 2ข has no units: the boxes of its plan were all of them then
+            want = ch.get("units") or sorted(f"{where.name}/{b}" for b, i in plan["boxes"].items() if i["agent"] == aid)
+            unknown: list[str] = []
+            units = _units(where, room, aid, unknown)
+            who = Who(**doc["who"])
+            _all_counted(where, who, unknown, ch["before"]["name"])
+            if sorted(units) != sorted(want):
+                moved = _say_units(where, who, sorted(set(units) ^ set(want)))
+                raise ToolError(409, "SCOPE_CHANGED", f"Agent {ch['before']['name']} เปลี่ยนกล่องที่ใช้ระหว่างนั้น "
+                                f"({', '.join(moved[:5])}) · ลองใหม่อีกครั้ง")
             try:
                 update(where.db, aid, AgentUpdate.model_validate({"def": ch["after"], "base": _agent_rev(ch["before"])}))
             except OldNotKept as e:  # kept by _keep_old already, unless the database and the disk failed since
                 raise ToolError(503, "PAST_DUE", str(e)) from None
 
 
-def _put_library_back(where: Where, doc: dict[str, Any]) -> None:
-    """A change that will not finish: its Agents as they were (only those still as it wrote them)."""
-    from .agents import LOCK, put_back
+def _put_library_back(where: Where, room: live.Room, doc: dict[str, Any]) -> list[str]:
+    """A change that will not finish: its Agents as they were (only those still as it wrote them) · a copy it made
+    taken away, unless a box uses it or some factory's flow could not be read (then it stays, said: returns why, Codex
+    22 Nov 2026: a box there may use it)."""
+    from .agents import LOCK, drop_copy, put_back
+    kept = []
     with LOCK:
         for aid, ch in doc["plan"]["agents"].items():
-            put_back(where.db, aid, ch["after"], ch["before"]["def"])
+            if ch["before"] is not None:
+                put_back(where.db, aid, ch["after"], ch["before"]["def"])
+            elif where.db.agents.find_one({"_id": aid}, {"_id": 1}):
+                unknown: list[str] = []
+                if _units(where, room, aid, unknown):
+                    kept.append(f"Agent {ch['name']} (สำเนาที่แยกให้กล่อง) ยังอยู่ เพราะมีกล่องใช้แล้ว")
+                elif unknown:
+                    kept.append(f"Agent {ch['name']} (สำเนาที่แยกให้กล่อง) ยังอยู่ เพราะอ่านผังของบางโรงงานไม่ได้ "
+                                "ยืนยันไม่ได้ว่าไม่มีกล่องใช้ (ลบเองได้ในคลังเมื่อไม่มีใครใช้)")
+                else:
+                    drop_copy(where.db, aid, _agent_after(ch))
+    return kept
 
 
 def _afters(plan: dict[str, Any]) -> dict[str, Any]:
@@ -909,9 +1074,8 @@ def _at(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, str]:
     lib = _library(where.db, set(plan["agents"]))
     at: dict[str, str] = {}
     for aid, ch in plan["agents"].items():
-        now = lib.get(aid)
-        at[f"agent:{aid}"] = ("after" if now == {"name": ch["before"]["name"], "def": ch["after"]}
-                              else "before" if now == ch["before"] else "other")
+        now = lib.get(aid)  # a copy (this_box) not made yet: None, as it found it
+        at[f"agent:{aid}"] = ("after" if now == _agent_after(ch) else "before" if now == ch["before"] else "other")
     for key, th in plan["things"].items():
         kind, oid = key.split(":", 1)
         v = _view((room.nodes if kind == "node" else room.edges).get(oid), th["fields"])
@@ -926,7 +1090,7 @@ def _labels(plan: dict[str, Any], at: dict[str, str], state: str) -> str:
         if v == state:
             kind, key = k.split(":", 1)
             th = plan["things"].get(k)
-            out.append(f"Agent {plan['agents'][key]['before']['name']}" if kind == "agent"
+            out.append(f"Agent {_agent_name(plan['agents'][key])}" if kind == "agent"
                        else f"ท่อ {_pipe_words(plan, th)}" if kind == "edge" else f"{th['label']}")
     return ", ".join(out)
 
@@ -938,22 +1102,24 @@ def _pipe_words(plan: dict[str, Any], th: dict[str, Any]) -> str:
     return f"{names.get(a, a)} → {names.get(b, b)}"
 
 
-def _undo(where: Where, room: live.Room, doc: dict[str, Any]) -> tuple[bool, list[str], list[str]]:
+def _undo(where: Where, room: live.Room, doc: dict[str, Any]) -> tuple[bool, list[str], list[str], list[str]]:
     """A change that will not finish (holding room.lock): what it wrote goes back, what anybody else wrote stays: an
     Agent only while the library still has this change's words, a box / gate / pipe only while it is as the change
     left it. And what someone else's work needs since stays too (_still_needed). Done again after a stop (all of it
-    is "only while"). (True when the folder has it too, what stayed, the pipes not put back)."""
+    is "only while"). (True when the folder has it too, what stayed, the pipes not put back, the copies a box still
+    uses)."""
     plan = doc["plan"]
-    _put_library_back(where, doc)
+    _put_library_back(where, room, doc)
     at = _at(where, room, doc)
     back, stays, skipped = _still_needed(plan, room, {k for k, v in at.items() if v == "after" and k in plan["things"]})
     if back:
         live.put_checked(room, _ops(plan["things"], "before", back), f"tool:{doc['who']['id']}", doc["who"]["name"])
     _die_after("undo-room")
+    kept = _put_library_back(where, room, doc)  # a copy its box no longer uses: taken away now
     # written even when nothing went back here: after a stop the room opens with the boxes of an Agent as the library
     # has them now (put back), while the folder may still hold this change's words for them (a later save of the
     # owner's screen would take those as newer and put them back in the library: api._sync_agents)
-    return live.write_now(where.db, room, where.project_lock) is None, stays, skipped
+    return live.write_now(where.db, room, where.project_lock) is None, stays, skipped, kept
 
 
 def _play(nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]], ops: list[dict[str, Any]]) -> None:
@@ -1023,9 +1189,11 @@ def _fail(where: Where, room: live.Room, doc: dict[str, Any], error: str) -> dic
     reqs = _requests(where)
     if doc["state"] != "undoing":
         doc = _step(reqs, doc, "undoing", error=error)
-    written, stays, skipped = _undo(where, room, doc)
+    written, stays, skipped, kept = _undo(where, room, doc)
     if stays:
         error = f"{error} · {', '.join(stays)} ยังอยู่ เพราะมีคนต่อท่อเข้าแล้ว"
+    if kept:
+        error = f"{error} · {' · '.join(kept)}"
     if skipped:
         error = f"{error} · ไม่ได้ใส่{', '.join(skipped)} กลับ เพราะปลายท่อถูกลบไปแล้ว"
     if written:
@@ -1086,6 +1254,18 @@ def _done(where: Where, doc: dict[str, Any], later: str = "") -> dict[str, Any]:
     if not store.for_flow(where.db, where.name).edit_log.find_one({"key": key}, {"_id": 1}):
         back = f" (ย้อนรุ่น: {', '.join(plan['boxes'][b]['label'] for b in doc.get('rollback') or [])})" if doc.get("rollback") else ""
         history.record(where.db, where.name, who["name"], who["side"], [{"key": key, "text": f"🧰 {said}{back}: {doc['why']}"}])
+    # all_boxes: each other factory it touched has it in its history too, one entry with every Agent of the change
+    # (Codex 22 Nov 2026: two Agents, two boxes there, it said one) · once, after a stop or sent again too
+    there: dict[str, list[tuple[str, int]]] = {}
+    for ch in plan["agents"].values():
+        if ch.get("all"):
+            for f in sorted({_factory_of(u) for u in ch["units"]} - {where.name}):
+                there.setdefault(f, []).append((_agent_name(ch), sum(1 for u in ch["units"] if _factory_of(u) == f)))
+    for f, agents in there.items():
+        if not store.for_flow(where.db, f).edit_log.find_one({"key": key}, {"_id": 1}):
+            what = " · ".join(f"แก้ Agent {a} ทุกกล่องจากโรงงาน {where.name} (ที่นี่ {n} กล่อง)" for a, n in agents)
+            total = f" · รวม {sum(n for _a, n in agents)} กล่อง" if len(agents) > 1 else ""
+            history.record(where.db, f, who["name"], who["side"], [{"key": key, "text": f"🧰 {what}{total}: {doc['why']}"}])
     result = {"done": True, "request_id": doc["request_id"], "factory": where.name,
               "changes": _told(plan),
               "said": plan.get("said") or [], "made": plan.get("made") or {},

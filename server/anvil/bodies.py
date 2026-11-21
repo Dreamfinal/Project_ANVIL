@@ -598,11 +598,16 @@ class ToolBase(Strict):
 
 
 class ToolEditText(Strict):
-    """In the box's AGENTS.md: these words (found exactly once) become those."""
+    """In the box's AGENTS.md: these words (found exactly once) become those.
+    agent, only for a box whose library Agent other boxes use too (item 189 step 2ข): "this_box" = the box gets a
+    copy of the Agent of its own and the copy is changed (the Agent and the other boxes stay) · "all_boxes" = the
+    Agent itself is changed, every box using it with it. Not said for a shared Agent, or said for one only this box
+    uses = refused: one way, never guessed."""
     do: Literal["edit_text"]
     box: Text
     old: Annotated[str, StringConstraints(min_length=1, max_length=TOOL_TEXT_MAX)]
     new: Annotated[str, StringConstraints(max_length=TOOL_TEXT_MAX)]
+    agent: Literal["this_box", "all_boxes"] | None = None
 
     @model_validator(mode="after")
     def _differs(self):

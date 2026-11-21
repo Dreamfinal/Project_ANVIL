@@ -496,20 +496,20 @@ def _since(room: Room, rev: int) -> list[dict[str, Any]]:
     return out[::-1]
 
 
-def open_uses(skip: str) -> dict[str, dict[str, int]]:
-    """{flow: {agent id: boxes}} of every room open now but `skip` (an Agent just put on a box there is not in its
-    folder yet; toolchange.py counts who uses an Agent). Without taking their locks: list() of a dict is one step
+def open_boxes(skip: str) -> dict[str, dict[str, list[str]]]:
+    """{flow: {agent id: [box ids]}} of every room open now but `skip` (an Agent just put on a box there is not in its
+    folder yet; toolchange.py says who uses an Agent). Without taking their locks: list() of a dict is one step
     for Python, and the caller holds agents.LOCK, never inside a room.lock (the order is room.lock → agents.LOCK)."""
     from .agent_refs import box_agent
     with _lock:
         rooms = [(n, r) for n, r in _rooms.items() if n != skip]
-    out: dict[str, dict[str, int]] = {}
+    out: dict[str, dict[str, list[str]]] = {}
     for name, room in rooms:
-        counts = out.setdefault(name, {})
+        ids = out.setdefault(name, {})
         for n in list(room.nodes.values()):
             aid = box_agent(n) if n.get("kind") == "box" else None
             if aid:
-                counts[aid] = counts.get(aid, 0) + 1
+                ids.setdefault(aid, []).append(str(n.get("id")))
     return out
 
 

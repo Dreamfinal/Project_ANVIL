@@ -218,6 +218,18 @@ def put_back(db, aid: str, written: dict[str, Any], before: dict[str, Any]) -> b
 
 
 @_locked
+def drop_copy(db, aid: str, written: dict[str, Any]) -> bool:
+    """Take away a copy the AI tool made for one box (toolchange.py, "this_box") when its change will not finish: only
+    while it is still what that change wrote. The caller holds LOCK and has counted that no box uses it."""
+    a = db.agents.find_one({"_id": aid}, {"name": 1, "def": 1})
+    if not a or _canon({"name": a["name"], "def": a.get("def")}) != _canon(written):
+        return False
+    db.agents.delete_one({"_id": aid})  # under LOCK: nobody in between
+    _tell(aid)
+    return True
+
+
+@_locked
 def copy(db, aid: str) -> dict[str, Any]:
     a = db.agents.find_one({"_id": aid})
     if not a:
@@ -238,19 +250,38 @@ def delete(db, aid: str, flow_dir: Path, projects: dict[str, Path] | None = None
 
 
 def uses(flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, dict[str, int]]:
-    """How many boxes of each saved flow hold each Agent: {agent id: {flow name: boxes}}.
-    projects = name → the project's ผัง.anvil.json (a project hides an old-style flow of the same name)."""
+    """How many boxes of each saved flow hold each Agent: {agent id: {flow name: boxes}}."""
+    return {aid: {f: len(ids) for f, ids in flows.items()} for aid, flows in boxes_using(flow_dir, projects).items()}
+
+
+def boxes_using(flow_dir: Path, projects: dict[str, Path] | None = None,
+                unread: list[str] | None = None) -> dict[str, dict[str, list[str]]]:
+    """The boxes of each saved flow holding each Agent: {agent id: {flow name: [box ids]}} (item 189 step 2ข: the tool
+    says, and checks again, which boxes a change of a shared Agent touches).
+    projects = name → the project's ผัง.anvil.json (a project hides an old-style flow of the same name).
+    unread: the flows there that could not be read are added to it (a file being written, broken): which boxes they
+    hold is not known (Codex 22 Nov 2026: skipped, a shared box fell off the list): JSON that is no ANVIL flow (`[]`)
+    too, and a factory still in the registry whose flow file is not found (Codex 22 Nov 2026, second look) · an
+    old-style flow file gone since the folder was listed is no flow (deleted)."""
     files = {p.stem: p for p in sorted(flow_dir.glob("*.json"))} if flow_dir.exists() else {}
     files.update(projects or {})
-    out: dict[str, dict[str, int]] = {}
+    registered = set(projects or {})
+    out: dict[str, dict[str, list[str]]] = {}
     for name, p in files.items():
         try:
             flow = json.loads(p.read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            if name not in registered:
+                continue
+            flow = None
         except (OSError, ValueError):
+            flow = None
+        if not (isinstance(flow, dict) and flow.get("schema") == "anvil-flow/1" and isinstance(flow.get("nodes", []), list)):
+            if unread is not None:
+                unread.append(name)
             continue
-        for n in flow.get("nodes") or [] if isinstance(flow, dict) else []:
+        for n in flow.get("nodes", []):
             aid = box_agent(n) if isinstance(n, dict) and n.get("kind") == "box" else None
             if aid:
-                out.setdefault(aid, {})
-                out[aid][name] = out[aid].get(name, 0) + 1
+                out.setdefault(aid, {}).setdefault(name, []).append(str(n.get("id")))
     return out

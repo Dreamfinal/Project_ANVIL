@@ -1309,12 +1309,16 @@ def team_flow_edits(name: str, member: dict[str, Any] = Depends(require_member))
 
 def _tool_place(name: str) -> "Any":
     """The factory as toolchange.py needs it (None when it has no folder): no check of who may, see _tool_where."""
-    from .agents import uses
+    from .agents import boxes_using
+    from .teamshare import shared
     from .toolchange import Where
     folder = _project_folder(name)
     if folder is None:
         return None
-    return Where(get_db(), name, folder, _project_lock, lambda: uses(FLOW_DIR, _project_files()), _saved_flow)
+    def boxes() -> tuple[dict[str, dict[str, list[str]]], list[str]]:
+        unread: list[str] = []
+        return boxes_using(FLOW_DIR, _project_files(), unread), unread
+    return Where(get_db(), name, folder, _project_lock, boxes, _saved_flow, lambda: set(shared(get_db())))
 
 
 def _tool_where(name: str) -> "Any":
