@@ -220,6 +220,8 @@ class ToolTests(unittest.TestCase):
             full = {**body, "request_id": uuid.uuid4().hex, "why": "ข่าวยาวขึ้น", "scope": tried["scope"], "rollback": []}
             s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
             self.assertEqual(s, 200, done)
+            told = [{"do": "edit_text", "box": box, "label": b["label"], "what": "AGENTS.md: เปลี่ยน 9 ตัวอักษร เป็น 9 ตัวอักษร"}]
+            self.assertEqual((tried["changes"], done["changes"]), (told, told), "each change asked, said")
             want = MD.replace("3 ย่อหน้า", "4 ย่อหน้า")
             self.assertEqual(self.room_md(q, box), want, "the live room")
             self.assertEqual(self.folder_md(folder, box), want, "the folder, before the answer came")
@@ -859,8 +861,12 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(t["pieces"]["boxes_added"], 1, t)
         self.assertEqual(t["pieces"]["pipes_added"], 1, t)
         self.assertEqual(self.shape(folder), (nodes0, edges0), "ลอง: nothing changes")
+        told = [{"do": "add_gate", "what": "เพิ่มเกต ทางเข้าทดสอบ · Part 2 ในกรุ๊ป กรุ๊ป g4"},
+                {"do": "connect", "what": "ต่อท่อ ทางเข้าทดสอบ · Part 2 · ออก → กล่อง s3_3 · เข้า"}]
+        self.assertEqual(t["changes"], told, "a gate and a pipe are changes too: not an empty list (the pilot, 21 Nov 2026)")
         s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
         self.assertEqual(s, 200, done)
+        self.assertEqual(done["changes"], told)
         gid = done["made"]["entry"]
         nodes, edges = self.shape(folder)
         gate = nodes[gid]
@@ -1218,7 +1224,7 @@ class ToolTests(unittest.TestCase):
         full = self.tried_body(q, tool, ["b2"])
         self.send_dying("library", q, full, tool)
         reqs = self.requests_of(name)
-        reqs.update_one({}, {"$unset": {"plan.things": "", "plan.made": "", "plan.said": "", "plan.ways_added": ""}})
+        reqs.update_one({}, {"$unset": {"plan.things": "", "plan.made": "", "plan.said": "", "plan.ways_added": "", "plan.changes": ""}})
         self.assertNotIn("things", reqs.find_one()["plan"])
         self.s.start()
         self.assertEqual([d["state"] for d in reqs.find()], ["done"])
@@ -1227,7 +1233,10 @@ class ToolTests(unittest.TestCase):
         h = self.history(name)
         self.assertEqual(len(h), 1, h)
         self.assertIn("แก้คำสั่งกล่อง 2 เขียน", h[0]["text"])
-        self.assertEqual(self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)[0], 200, "sent again: its answer")
+        s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual(s, 200, "sent again: its answer")
+        self.assertEqual(done["changes"], [{"do": "edit_text", "box": "b2", "label": "2 เขียน",
+                                            "what": "AGENTS.md: เปลี่ยน 9 ตัวอักษร เป็น 9 ตัวอักษร"}], "an old record: its boxes' text, as before")
 
 
     @unittest.skipUnless(os.name == "nt", "holds a file open the way Windows refuses to replace it")

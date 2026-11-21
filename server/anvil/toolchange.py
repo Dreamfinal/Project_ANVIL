@@ -349,6 +349,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     keys: dict[str, str] = {}  # a new box's key in this request → its id
     looked: list[tuple] = []   # what was read to decide (the scope has its values: changed after ลอง = ลองใหม่)
     said: list[str] = []       # what the history and the answer say, change by change
+    told: list[dict[str, Any]] = []  # the answer's "changes": one per change asked, in the order asked
     for c in body.changes:
         if c.do == "edit_text":
             b = c.box
@@ -367,11 +368,14 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
                 after_lib[aid]["def"] = {k: v for k, v in ex.items() if k != "agent"}
             nodes[b] = {**nodes[b], "executor": ex}
             boxes[b]["said"].append(f"AGENTS.md: เปลี่ยน {len(c.old)} ตัวอักษร เป็น {len(c.new)} ตัวอักษร")
+            told.append({"do": c.do, "box": b, "label": label, "what": boxes[b]["said"][-1]})
         else:
+            n = len(said)
             try:
                 _structure(where, room, who, c, nodes, edges, keys, looked, said, scope)
             except pipes.PipeError as e:
                 raise ToolError(e.status, e.code, e.message) from None
+            told.append({"do": c.do, "what": " · ".join(said[n:])})
     if edited:
         said.insert(0, f"แก้คำสั่งกล่อง {', '.join(boxes[b]['label'] for b in edited)}")
     if not past.flush():  # an old version not written yet (the database failed): the check below would miss it
@@ -405,7 +409,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     scope = sorted(set(scope))
     seen = {_stable(x, keys, room, nodes): _looked(room, x) for x in dict.fromkeys(looked)}
     return {
-        "ops": ops, "things": things, "made": keys, "said": said, "ways_added": ways_added,
+        "ops": ops, "things": things, "made": keys, "said": said, "changes": told, "ways_added": ways_added,
         "agents": {a: {"before": lib[a], "after": after_lib[a]["def"]} for a in lib},
         "boxes": {b: {"label": i["label"], "agent": i["agent"], "base": i["base"], "was": i["before"], "said": i["said"]}
                   for b, i in boxes.items()},
@@ -692,11 +696,20 @@ def _same_ways(body: ToolChangesTry, keys: dict[str, str], now_r: dict[str, Any]
     return sorted([r[0], f"{r[1]}:{r[2]}"] for r in added)
 
 
+def _told(plan: dict[str, Any]) -> list[dict[str, Any]]:
+    """The answer's "changes": every change asked, in order (a box added or a pipe connected too, not only the text
+    of a box: the pilot of Part B read an empty list as "nothing changes", 21 Nov 2026). A record written before this
+    has only its boxes' text: told as it was."""
+    if "changes" in plan:
+        return plan["changes"]
+    return [{"do": "edit_text", "box": b, "label": i["label"], "what": " · ".join(i["said"])} for b, i in plan["boxes"].items()]
+
+
 def _shown(plan: dict[str, Any]) -> dict[str, Any]:
     """The plan as the tool sees it (not the executors themselves)."""
     th = plan.get("things") or {}
     return {
-        "changes": [{"box": b, "label": i["label"], "what": i["said"]} for b, i in plan["boxes"].items()],
+        "changes": _told(plan),
         "said": plan.get("said") or [],
         "pieces": {"boxes_added": sum(1 for k, t in th.items() if k.startswith("node:") and t["before"] is None),
                    "boxes_removed": sum(1 for k, t in th.items() if k.startswith("node:") and t["after"] is None),
@@ -768,7 +781,7 @@ def apply(where: Where, who: Who, body: ToolChanges) -> dict[str, Any]:
                             "รอสักครู่แล้วลองใหม่ ถ้ายังไม่ได้ให้บอกเจ้าของ")
         fields = {"member_id": who.id, "request_id": body.request_id, "fp": _fp(body),
                   "who": {"id": who.id, "name": who.name, "side": who.side}, "why": body.why, "rollback": list(body.rollback),
-                  "state": "planned", "plan": {k: plan[k] for k in ("ops", "things", "made", "said", "ways_added", "agents", "boxes", "scope_items")},
+                  "state": "planned", "plan": {k: plan[k] for k in ("ops", "things", "made", "said", "changes", "ways_added", "agents", "boxes", "scope_items")},
                   "created_at": q.now()}
         if again:
             if not reqs.update_one({"_id": again, "state": STOPPED},
@@ -1063,7 +1076,7 @@ def _done(where: Where, doc: dict[str, Any], later: str = "") -> dict[str, Any]:
         back = f" (ย้อนรุ่น: {', '.join(plan['boxes'][b]['label'] for b in doc.get('rollback') or [])})" if doc.get("rollback") else ""
         history.record(where.db, where.name, who["name"], who["side"], [{"key": key, "text": f"🧰 {said}{back}: {doc['why']}"}])
     result = {"done": True, "request_id": doc["request_id"], "factory": where.name,
-              "changes": [{"box": b, "label": i["label"], "what": i["said"]} for b, i in plan["boxes"].items()],
+              "changes": _told(plan),
               "said": plan.get("said") or [], "made": plan.get("made") or {},
               "history": f"{who['name']} {said}",
               **({"changed_since": f"{later} ถูกคนอื่นแก้ต่อหลังจากนั้น (เก็บของเขาไว้)"} if later else {})}
