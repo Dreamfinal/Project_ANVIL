@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 from fan import drop_all  # noqa: E402
 from test_runtime import JOIN, MONGO_URI, free_port, mongo_ok  # noqa: E402
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 FAR = {"X-Forwarded-For": "203.0.113.89"}  # the member, from another house
 IDLE = {"ops": [], "selected": [], "want": []}
 MD = "# หน้าที่\nเขียนข่าวสั้น 3 ย่อหน้า\n# ข้อห้าม\nห้ามเดาตัวเลข\n"
@@ -778,6 +778,458 @@ class ToolTests(unittest.TestCase):
             self.assertEqual((s, r.get("code")), (409, "AGENT_SHARED"), r)
             self.assertIn("อีกโรงงาน", r["detail"])
 
+    # ---- step 3: boxes and pipes (plan data/เครื่องมือAIทีม/แผนขั้น3.md · Codex 21 Nov 2026)
+    def flow_b(self, name: str, big: bool = False) -> tuple[str, Path]:
+        """A factory open to the team, as Part 2 พาร์ท B has it: in group g4, s3_3 takes two pipes on "in" already
+        (from vs, and back from qc's "redo" at most once). Across groups: a1 → b1 and a2 → b2 through people's group
+        ports; gC's way in leads to c1 and c2 both; t1 at the top."""
+        s, r = self.s.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        ai = {"type": "agent", "provider": "codex", "agents_md": MD}
+
+        def box(nid, parent, ins=("in",), outs=("out",), x=10, y=20):
+            names = {"in": "เข้า", "out": "ออก", "redo": "ทำใหม่", "pass": "ผ่าน"}
+            return {"id": nid, "kind": "box", "parent": parent, "label": f"กล่อง {nid}", "x": x, "y": y,
+                    "inputs": [{"id": p, "name": names.get(p, p), "required": True} for p in ins],
+                    "outputs": [{"id": p, "name": names.get(p, p)} for p in outs], "executor": ai}
+
+        def group(gid, ins=(), outs=()):
+            return {"id": gid, "kind": "group", "parent": None, "label": f"กรุ๊ป {gid}", "x": 0, "y": 0, "w": 800, "h": 300,
+                    "inputs": [{"id": p, "name": p} for p in ins], "outputs": [{"id": p, "name": p} for p in outs], "collapsed": False}
+
+        def edge(eid, a, ap, b, bp, hops=None):
+            return {"id": eid, "from": {"node": a, "port": ap}, "to": {"node": b, "port": bp}, **({"maxHops": hops} if hops else {})}
+        nodes = [group("g4"), box("vs", "g4"), box("s3_3", "g4", y=150), box("qc", "g4", outs=("pass", "redo"), y=300),
+                 group("gA", outs=("p_oa", "p_oa2")), box("a1", "gA"), box("a2", "gA", y=150),
+                 group("gB", ins=("p_ib", "p_ib2")), box("b1", "gB"), box("b2", "gB", y=150),
+                 group("gC", ins=("p_ic",)), box("c1", "gC"), box("c2", "gC", y=150), box("t1", None, y=900)]
+        edges = [edge("e_vs", "vs", "out", "s3_3", "in"), edge("e_redo", "qc", "redo", "s3_3", "in", 1),
+                 edge("e_s3qc", "s3_3", "out", "qc", "in"),
+                 edge("e_a1", "a1", "out", "gA", "p_oa"), edge("e_ab", "gA", "p_oa", "gB", "p_ib"), edge("e_b1", "gB", "p_ib", "b1", "in"),
+                 edge("e_a2", "a2", "out", "gA", "p_oa2"), edge("e_ab2", "gA", "p_oa2", "gB", "p_ib2"), edge("e_b2", "gB", "p_ib2", "b2", "in"),
+                 edge("e_c1", "gC", "p_ic", "c1", "in"), edge("e_c2", "gC", "p_ic", "c2", "in")]
+        if big:  # as big as Part 1 (125 boxes, 367 pipes)
+            for g in range(5):
+                nodes.append(group(f"big{g}"))
+                for i in range(25):
+                    nodes.append(box(f"k{g}_{i}", f"big{g}", outs=("out", "redo", "pass"), y=i * 120))
+                for i in range(24):
+                    for k, p in enumerate(("out", "redo", "pass")):
+                        edges.append(edge(f"ek{g}_{i}_{k}", f"k{g}_{i}", p, f"k{g}_{i + 1}", "in"))
+        q = quote(name)
+        s, r2 = self.s.req("PUT", f"/api/flows/{q}", {"schema": "anvil-flow/1", "name": name, "nodes": nodes, "edges": edges})
+        self.assertEqual(s, 200, r2)
+        self.assertEqual(self.s.req("POST", f"/api/projects/{q}/team", {"open": True})[0], 200)
+        return q, Path(r["path"])
+
+    def flow_file(self, folder: Path) -> dict:
+        from anvil.projects import read_project
+        return read_project(self.db, folder)["flow"]
+
+    def shape(self, folder: Path) -> tuple[dict, dict]:
+        """The flow's boxes and pipes as the folder has them (the tool's marks aside)."""
+        f = self.flow_file(folder)
+        return {n["id"]: n for n in f["nodes"]}, {e["id"]: e for e in f["edges"]}
+
+    def tried(self, q: str, tool: dict, changes: list, base: dict | None = None, why: str = "ทดสอบขั้น 3") -> tuple[int, dict, dict]:
+        body = {"base": base or {}, "changes": changes}
+        s, t = self.s.req("POST", f"/api/team/tool/flows/{q}/changes/try", body, tool)
+        return s, t, {**body, "request_id": uuid.uuid4().hex, "why": why, "scope": t.get("scope") if s == 200 else "0" * 64, "rollback": []}
+
+    def send(self, q: str, tool: dict, changes: list, base: dict | None = None) -> tuple[int, dict, dict]:
+        s, t, full = self.tried(q, tool, changes, base)
+        self.assertEqual(s, 200, t)
+        s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        return s, done, full
+
+    GATE_IN = [{"do": "add_gate", "key": "entry", "gate": "receive", "label": "ทางเข้าทดสอบ · Part 2", "group": "g4", "config": {}},
+               {"do": "connect", "from": {"box": "entry", "port": "ออก"}, "to": {"box": "s3_3", "port": "เข้า"}}]
+
+    def test_s3a_a_gate_and_a_pipe_in_one_group(self):
+        """พาร์ท B: a receive gate in g4, piped into s3_3's "in", which has two pipes already: those two stay as they
+        were, value for value (Codex)."""
+        name = "พาร์ทB เกตทดสอบ"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        nodes0, edges0 = self.shape(folder)
+        s, t, full = self.tried(q, tool, self.GATE_IN)
+        self.assertEqual(s, 200, t)
+        self.assertTrue(t["ok"], t)
+        self.assertEqual(t["pieces"]["boxes_added"], 1, t)
+        self.assertEqual(t["pieces"]["pipes_added"], 1, t)
+        self.assertEqual(self.shape(folder), (nodes0, edges0), "ลอง: nothing changes")
+        s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual(s, 200, done)
+        gid = done["made"]["entry"]
+        nodes, edges = self.shape(folder)
+        gate = nodes[gid]
+        self.assertEqual((gate["kind"], gate["parent"], gate["gate"], gate["inputs"], [p["id"] for p in gate["outputs"]]),
+                         ("gate", "g4", {"type": "receive", "autostart": False}, [], ["out"]), "does not start runs by itself")
+        self.assertEqual({k: v for k, v in edges.items() if k in edges0}, edges0, "every pipe there before, as it was")
+        new = [e for k, e in edges.items() if k not in edges0]
+        self.assertEqual([(e["from"], e["to"]) for e in new], [({"node": gid, "port": "out"}, {"node": "s3_3", "port": "in"})])
+        self.assertEqual({k: v for k, v in nodes.items() if k not in (gid, "g4")}, {k: v for k, v in nodes0.items() if k != "g4"},
+                         "no other box changed")
+        self.assertEqual({**nodes["g4"], "h": 300}, nodes0["g4"], "the group only grew to hold the gate")
+        self.assertGreater(gate["y"], max(n["y"] for n in nodes0.values() if n.get("parent") == "g4"), "below the boxes there")
+        self.assertEqual(self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool), (200, done), "sent again: the same ids")
+        self.assertEqual(len(self.shape(folder)[0]), len(nodes0) + 1, "one gate, not two")
+        h = self.history(name)
+        self.assertEqual(len(h), 1, h)
+        self.assertIn("เพิ่มเกต ทางเข้าทดสอบ · Part 2", h[0]["text"])
+        self.assertIn("ต่อท่อ", h[0]["text"])
+        s, f = self.s.req("GET", f"/api/team/tool/flows/{q}", None, tool)
+        self.assertEqual(s, 200, f)
+        self.assertIn(f"ทางเข้าทดสอบ · Part 2 · ออก → กล่อง s3_3 · เข้า", [p["says"] for p in f["pipes"]])
+        redo = [p for p in f["pipes"] if p["from"] == {"box": "qc", "port": "redo"}]
+        self.assertEqual([p.get("max_hops") for p in redo], [1], "the way back still at most once")
+
+    def test_s3b_a_third_pipe_across_groups_then_taken_away(self):
+        """Codex: two pipes across groups; a third added and taken away: the first two, and every group port, as they
+        were to the letter. A group port that leads to two boxes is not used for a pipe meant for one."""
+        name = "ท่อข้ามกรุ๊ป"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        before = self.shape(folder)
+        third = {"from": {"box": "a1", "port": "ออก"}, "to": {"box": "b2", "port": "เข้า"}}
+        s, done, _f = self.send(q, tool, [{"do": "connect", **third}])
+        self.assertEqual(s, 200, done)
+        nodes, edges = self.shape(folder)
+        self.assertEqual(nodes, before[0], "the group ports there are used (each carries what it carried, and more)")
+        added = [e for k, e in edges.items() if k not in before[1]]
+        self.assertEqual([(e["from"], e["to"]) for e in added], [({"node": "gA", "port": "p_oa"}, {"node": "gB", "port": "p_ib2"})])
+        ways = {p["says"] for p in self.s.req("GET", f"/api/team/tool/flows/{q}", None, tool)[1]["pipes"]}
+        self.assertTrue({"กล่อง a1 · ออก → กล่อง b1 · เข้า", "กล่อง a2 · ออก → กล่อง b2 · เข้า", "กล่อง a1 · ออก → กล่อง b2 · เข้า"} <= ways, ways)
+        s, done, _f = self.send(q, tool, [{"do": "disconnect", **third}])
+        self.assertEqual(s, 200, done)
+        self.assertEqual(self.shape(folder), before, "taken away: as it was to the letter")
+        # gC's way in leads to c1 and c2: a pipe for c1 only gets a port of its own, and loses it when it goes
+        to_c1 = {"from": {"box": "t1", "port": "ออก"}, "to": {"box": "c1", "port": "เข้า"}}
+        s, done, _f = self.send(q, tool, [{"do": "connect", **to_c1}])
+        self.assertEqual(s, 200, done)
+        gc = self.shape(folder)[0]["gC"]
+        self.assertEqual(len(gc["inputs"]), 2, gc)
+        self.assertTrue(gc["inputs"][1]["id"].startswith("tp_"), gc)
+        ways = {p["says"] for p in self.s.req("GET", f"/api/team/tool/flows/{q}", None, tool)[1]["pipes"]}
+        self.assertIn("กล่อง t1 · ออก → กล่อง c1 · เข้า", ways)
+        self.assertNotIn("กล่อง t1 · ออก → กล่อง c2 · เข้า", ways, "not to c2 as well")
+        s, done, _f = self.send(q, tool, [{"do": "disconnect", **to_c1}])
+        self.assertEqual(s, 200, done)
+        self.assertEqual(self.shape(folder), before, "the tool's own port went with its pipe")
+
+    def test_s3c_a_box_removed_with_its_pipes(self):
+        name = "ลบกล่อง"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        s, r, _f = self.tried(q, tool, [{"do": "remove_box", "box": "b1"}])
+        self.assertEqual((s, r["code"]), (422, "BASE"), "what was not read is not removed")
+        points0 = len(self.s.req("GET", f"/api/projects/{q}/edits")[1]["points"])
+        base = self.s.req("GET", f"/api/team/tool/flows/{q}/boxes/b1", None, tool)[1]["base"]
+        nodes0, edges0 = self.shape(folder)
+        s, done, _f = self.send(q, tool, [{"do": "remove_box", "box": "b1"}], {"b1": base})
+        self.assertEqual(s, 200, done)
+        nodes, edges = self.shape(folder)
+        self.assertNotIn("b1", nodes)
+        self.assertEqual(set(edges0) - set(edges), {"e_b1"}, "its own pipe, no other")
+        self.assertEqual(nodes["gB"], nodes0["gB"], "people's group ports stay, even with nothing left")
+        points = self.s.req("GET", f"/api/projects/{q}/edits")[1]["points"]
+        self.assertGreaterEqual(len(points), max(points0, 1))
+        self.assertEqual(points[0]["edges"], len(edges0), "the newest point to go back to: as it was before")
+        self.assertIn("ลบกล่อง กล่อง b1", self.history(name)[0]["text"])
+        # a gate is read and removed the same way; a tool's group port left with nothing goes with it
+        s, done, _f = self.send(q, tool, [{"do": "connect", "from": {"box": "t1", "port": "ออก"}, "to": {"box": "c1", "port": "เข้า"}}])
+        self.assertEqual(s, 200, done)
+        base = self.s.req("GET", f"/api/team/tool/flows/{q}/boxes/t1", None, tool)[1]["base"]
+        s, done, _f = self.send(q, tool, [{"do": "remove_box", "box": "t1"}], {"t1": base})
+        self.assertEqual(s, 200, done)
+        self.assertEqual([p["id"] for p in self.shape(folder)[0]["gC"]["inputs"]], ["p_ic"])
+
+    def test_s3d_what_is_refused(self):
+        name = "ขั้น3 ไม่รับ"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        shape0 = self.shape(folder)
+        cases = [
+            ([{"do": "connect", "from": {"box": "a1", "port": "ออก"}, "to": {"box": "a2", "port": "ออก"}}], 422, "PORT_NOT_FOUND"),
+            ([{"do": "connect", "from": {"box": "a1", "port": "ออก"}, "to": {"box": "b1", "port": "เข้า"}}], 409, "PIPE_EXISTS"),
+            ([{"do": "disconnect", "from": {"box": "t1", "port": "ออก"}, "to": {"box": "b1", "port": "เข้า"}}], 404, "PIPE_NOT_FOUND"),
+            ([{"do": "add_box", "key": "x", "label": "ใหม่", "group": "ไม่มี", "inputs": [], "outputs": [], "agents_md": None}], 404, "GROUP_NOT_FOUND"),
+            ([{"do": "connect", "from": {"box": "ไม่มี", "port": "ออก"}, "to": {"box": "b1", "port": "เข้า"}}], 404, "BOX_NOT_FOUND"),
+            ([self.GATE_IN[0], {"do": "connect", "from": {"box": "entry", "port": "ออก"}, "to": {"box": "s3_3", "port": "ไม่มี"}}],
+             422, "PORT_NOT_FOUND"),  # one good and one bad: nothing
+            ([{"do": "add_gate", "key": f"g{i}", "gate": "or", "label": "x", "group": None} for i in range(11)], 422, None),
+            ([{"do": "add_gate", "key": "c", "gate": "clock", "label": "x", "group": None}], 422, None),  # starts runs by itself
+            ([{"do": "add_gate", "key": "r", "gate": "receive", "label": "x", "group": None, "config": {"autostart": "false"}}],
+             422, "NEW_ERRORS"),  # "false" is not false: the check says so, ส่งจริง refuses
+        ]
+        for changes, status, code in cases:
+            s, r, full = self.tried(q, tool, changes)
+            if code == "NEW_ERRORS":
+                self.assertEqual((s, r["ok"]), (200, False), r)
+                s, r = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+            self.assertEqual(s, status, (changes, r))
+            if code:
+                self.assertEqual(r["code"], code, r)
+        self.assertEqual(self.shape(folder), shape0, "nothing changed at all")
+        # what ลอง read changed: a pipe added at the same port meanwhile, by someone on the screen
+        s, t, full = self.tried(q, tool, [{"do": "connect", "from": {"box": "t1", "port": "ออก"}, "to": {"box": "b2", "port": "เข้า"}}])
+        self.assertEqual(s, 200, t)
+        op = {"k": "edge", "id": "e_someone", "v": {"from": {"node": "gA", "port": "p_oa"}, "to": {"node": "gB", "port": "p_ib2"}}}
+        s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "ops": [op]})
+        self.assertEqual(s, 200, r)
+        self.assertEqual(self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)[1]["code"], "SCOPE_CHANGED")
+        # someone holds the box: it is not removed
+        base = self.s.req("GET", f"/api/team/tool/flows/{q}/boxes/b2", None, tool)[1]["base"]
+        s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "want": ["b2"]})
+        self.assertEqual(s, 200, r)
+        s, r, _f = self.tried(q, tool, [{"do": "remove_box", "box": "b2"}], {"b2": base})
+        self.assertEqual((s, r["code"]), (423, "LOCKED"), r)
+        # one who may only look: no
+        web2, _m2 = self.member("ดูเฉยๆ", role="view")
+        s, r, _f = self.tried(q, self.tool_key(web2), self.GATE_IN)
+        self.assertEqual(s, 403, r)
+
+    def test_s3e_stopped_half_way(self):
+        """Stopped right after each state, started again, the same request sent: one gate, one pipe, the pipes there
+        before as they were, one history entry."""
+        for state in ("planned", "room", "written", "folder"):
+            with self.subTest(state=state):
+                name = f"ขั้น3 ดับ {state}"
+                q, folder = self.flow_b(name)
+                web, _m = self.member(f"น้อง {state}")
+                tool = self.tool_key(web)
+                nodes0, edges0 = self.shape(folder)
+                changes = [*self.GATE_IN, {"do": "add_port", "box": "vs", "side": "in", "name": "ทดสอบ"}]
+                s, t, full = self.tried(q, tool, changes)
+                self.assertEqual(s, 200, t)
+                self.send_dying(state, q, full, tool)
+                self.s.start()
+                s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+                self.assertEqual(s, 200, done)
+                nodes, edges = self.shape(folder)
+                self.assertEqual(len(nodes), len(nodes0) + 1, "one gate")
+                self.assertEqual([p["name"] for p in nodes["vs"]["inputs"]], ["เข้า", "ทดสอบ"])
+                self.assertEqual({k: v for k, v in edges.items() if k in edges0}, edges0)
+                self.assertEqual(len(edges), len(edges0) + 1, "one pipe")
+                self.assertEqual(len(self.history(name)), 1)
+                self.assertEqual([d["state"] for d in self.requests_of(name).find()], ["done"])
+
+    def test_s3f_only_a_pipe_changed_while_stopped(self):
+        """Codex: the folder has the change, the Server stops before its record says so, and another program puts in
+        a file without the mark, where only the new pipe changed (its ceiling) and someone piped out of the new gate:
+        the change is put back where it is still the change's own, their pipe and the gate it needs stay, and no pipe
+        is left without an end."""
+        from anvil.projects import write_project
+        name = "ขั้น3 แก้แต่ท่อ"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        nodes0, edges0 = self.shape(folder)
+        s, t, full = self.tried(q, tool, self.GATE_IN)
+        self.assertEqual(s, 200, t)
+        self.send_dying("written", q, full, tool)
+        self.assertEqual(self.requests_of(name).find_one()["state"], "room")
+        flow = self.flow_file(folder)
+        flow.pop("tool_changes", None)
+        gid = next(n["id"] for n in flow["nodes"] if n["id"] not in nodes0)
+        mine = next(e for e in flow["edges"] if e["id"] not in edges0)
+        mine["maxHops"] = 3  # only the pipe
+        flow["edges"].append({"id": "e_theirs", "from": {"node": gid, "port": "out"}, "to": {"node": "vs", "port": "in"}})
+        write_project(self.db, folder, flow)
+        self.s.start()
+        doc = self.requests_of(name).find_one()
+        self.assertEqual(doc["state"], "failed", doc)
+        self.assertIn("ยังอยู่", doc["error"])
+        nodes, edges = self.shape(folder)
+        self.assertIn(gid, nodes, "the gate their pipe goes out of stays")
+        self.assertEqual(edges[mine["id"]]["maxHops"], 3, "their change of the pipe stays")
+        self.assertIn("e_theirs", edges)
+        self.assertTrue(all(e["from"]["node"] in nodes and e["to"]["node"] in nodes for e in edges.values()), "no pipe without an end")
+        self.assertEqual(self.history(name), [])
+        s, r = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual((s, r["code"]), (409, "REQUEST_FAILED"), r)
+
+    def test_s3g_reading_a_factory(self):
+        name = "อ่านโรงงาน"
+        q, _folder = self.flow_b(name, big=True)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        s, f = self.s.req("GET", f"/api/team/tool/flows/{q}", None, tool)
+        self.assertEqual(s, 200, f)
+        self.assertEqual((f["counts"]["boxes"], f["counts"]["groups"]), (135, 9), f["counts"])
+        self.assertGreater(f["counts"]["pipes"], 350)
+        self.assertLess(len(json.dumps(f, ensure_ascii=False).encode()), 300_000, "a big factory in short")
+        s, c = self.s.req("GET", f"/api/team/tool/flows/{q}/check", None, tool)
+        self.assertEqual(s, 200, c)
+        self.assertIn("issues", c)
+        self.assertEqual(self.s.req("GET", f"/api/team/tool/flows/{q}/history", None, tool)[0], 200)
+        self.assertEqual(self.s.req("GET", f"/api/team/tool/flows/{q}/runs", None, tool), (200, {"runs": []}))
+        self.assertEqual(self.s.req("GET", "/api/team/tool/runs/r_nothere", None, tool)[0], 404)
+        s, r = self.s.req("POST", "/api/projects", {"name": "ไม่ได้เปิดให้ทีม"})
+        self.assertEqual(s, 200, r)
+        self.assertIn(self.s.req("GET", f"/api/team/tool/flows/{quote('ไม่ได้เปิดให้ทีม')}", None, tool)[0], (403, 404))
+        self.assertEqual(self.s.req("GET", f"/api/tool/flows/{q}")[0], 200, "the owner's own route, the same function")
+
+    # ---- Codex 21 Nov 2026, step 3 round 1: the five places found
+    def ways(self, q: str, tool: dict) -> set[str]:
+        s, f = self.s.req("GET", f"/api/team/tool/flows/{q}", None, tool)
+        self.assertEqual(s, 200, f)
+        return {p["says"] for p in f["pipes"]}
+
+    def no_loose_pipes(self, folder: Path) -> None:
+        from anvil.compile import compile_flow
+        codes = [i["code"] for i in compile_flow(self.flow_file(folder))["issues"] if i["level"] == "error"]
+        self.assertFalse([c for c in codes if c.startswith("EDGE_")], codes)
+
+    def test_s3h_an_ai_box_with_pipes_in_and_out(self):
+        """Codex 1: a new AI box in a group, piped in and out across groups, in one request (its ports' ids are new
+        at every ลอง: the scope must not change with them)."""
+        name = "กล่อง AI ใหม่พร้อมท่อ"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        changes = [{"do": "add_box", "key": "w", "label": "นักเขียนใหม่", "group": "gB", "inputs": ["รับ"], "outputs": ["ส่ง"], "agents_md": MD},
+                   {"do": "connect", "from": {"box": "a1", "port": "ออก"}, "to": {"box": "w", "port": "รับ"}},
+                   {"do": "connect", "from": {"box": "w", "port": "ส่ง"}, "to": {"box": "t1", "port": "เข้า"}}]
+        s, done, full = self.send(q, tool, changes)
+        self.assertEqual(s, 200, done)
+        w = done["made"]["w"]
+        node = self.shape(folder)[0][w]
+        self.assertEqual((node["parent"], node["executor"]["agents_md"]), ("gB", MD))
+        ways = self.ways(q, tool)
+        self.assertTrue({"กล่อง a1 · ออก → นักเขียนใหม่ · รับ", "นักเขียนใหม่ · ส่ง → กล่อง t1 · เข้า",
+                         "กล่อง a1 · ออก → กล่อง b1 · เข้า", "กล่อง a2 · ออก → กล่อง b2 · เข้า"} <= ways, ways)
+        self.assertEqual(self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool), (200, done))
+        self.no_loose_pipes(folder)
+
+    def test_s3i_a_put_back_keeps_what_someone_elses_way_needs(self):
+        """Codex 2: t1 → c1 through a group port the tool added; stopped before its record said so; meanwhile another
+        program changed the ceiling of its pipe and piped a1 into the same port. The put back keeps the port and the
+        pieces a1 → c1 goes through: no pipe points at nothing, and a1 → c1 still goes."""
+        from anvil.projects import write_project
+        name = "คืนค่าไม่ตัดทางคนอื่น"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        s, t, full = self.tried(q, tool, [{"do": "connect", "from": {"box": "t1", "port": "ออก"}, "to": {"box": "c1", "port": "เข้า"}}])
+        self.assertEqual(s, 200, t)
+        self.send_dying("written", q, full, tool)
+        flow = self.flow_file(folder)
+        flow.pop("tool_changes", None)
+        tp = next(p["id"] for n in flow["nodes"] if n["id"] == "gC" for p in n["inputs"] if p["id"].startswith("tp_"))
+        top = next(e for e in flow["edges"] if e["from"]["node"] == "t1")
+        top["maxHops"] = 3
+        flow["edges"].append({"id": "e_c", "from": {"node": "gA", "port": "p_oa"}, "to": {"node": "gC", "port": tp}})
+        write_project(self.db, folder, flow)
+        self.s.start()
+        doc = self.requests_of(name).find_one()
+        self.assertEqual(doc["state"], "failed", doc)
+        self.assertIn("ยังอยู่", doc["error"])
+        self.no_loose_pipes(folder)
+        self.assertIn("กล่อง a1 · ออก → กล่อง c1 · เข้า", self.ways(q, tool), "their way still goes")
+        self.assertEqual(self.shape(folder)[1][top["id"]]["maxHops"], 3, "their change stays")
+
+    def test_s3j_what_a_disconnect_decides_on_is_in_its_scope(self):
+        """Codex 3: ลอง takes t1 → c1 away (two pieces and the tool's port); meanwhile someone pipes a1 into that port:
+        what may go is not what ลอง said any more: SCOPE_CHANGED."""
+        name = "ถอดแล้วมีคนต่อเข้าช่องเดียวกัน"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        pipe = {"from": {"box": "t1", "port": "ออก"}, "to": {"box": "c1", "port": "เข้า"}}
+        s, done, _f = self.send(q, tool, [{"do": "connect", **pipe}])
+        self.assertEqual(s, 200, done)
+        tp = next(p["id"] for p in self.shape(folder)[0]["gC"]["inputs"] if p["id"].startswith("tp_"))
+        s, t, full = self.tried(q, tool, [{"do": "disconnect", **pipe}])
+        self.assertEqual((s, t["pieces"]["pipes_removed"]), (200, 2), t)
+        op = {"k": "edge", "id": "e_c", "v": {"from": {"node": "gA", "port": "p_oa"}, "to": {"node": "gC", "port": tp}}}
+        self.assertEqual(self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "ops": [op]})[0], 200)
+        s, r = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual((s, r.get("code")), (409, "SCOPE_CHANGED"), r)
+        s, t, full = self.tried(q, tool, [{"do": "disconnect", **pipe}])  # tried again: one piece goes, a1 → c1 stays
+        self.assertEqual((s, t["pieces"]["pipes_removed"]), (200, 1), t)
+        s, r = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual(s, 200, r)
+        ways = self.ways(q, tool)
+        self.assertIn("กล่อง a1 · ออก → กล่อง c1 · เข้า", ways)
+        self.assertNotIn("กล่อง t1 · ออก → กล่อง c1 · เข้า", ways)
+        self.no_loose_pipes(folder)
+
+    def test_s3k_a_disconnect_leaves_other_groups_alone(self):
+        """Codex 4: someone's pipe half done in gB through a port the tool added (nothing comes into it yet); a pipe
+        taken away in g4 does not take it."""
+        name = "ถอดท่อไม่กวาดกรุ๊ปอื่น"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        gb = self.shape(folder)[0]["gB"]
+        ops = [{"k": "node", "id": "gB", "set": {"inputs": [*gb["inputs"], {"id": "tp_half1", "name": "ครึ่งทาง"}]}},
+               {"k": "edge", "id": "e_half", "v": {"from": {"node": "gB", "port": "tp_half1"}, "to": {"node": "b1", "port": "in"}}}]
+        self.assertEqual(self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "ops": ops})[0], 200)
+        time.sleep(QUIET_WRITE)
+        nodes0, edges0 = self.shape(folder)
+        s, done, _f = self.send(q, tool, [{"do": "disconnect", "from": {"box": "vs", "port": "ออก"}, "to": {"box": "s3_3", "port": "เข้า"}}])
+        self.assertEqual(s, 200, done)
+        nodes, edges = self.shape(folder)
+        self.assertEqual(nodes["gB"], nodes0["gB"], "the half done port stays")
+        self.assertEqual(set(edges0) - set(edges), {"e_vs"}, "only the pipe asked for")
+
+    def test_s3m_a_pipe_whose_end_was_removed_is_not_put_back(self):
+        """Codex 21 Nov 2026 (round 2): vs:out → s3_3:in taken away and a port added to vs in one request, stopped
+        after the folder had it; meanwhile another program removed vs. The put back keeps their removal: vs and e_vs
+        stay gone (e_vs back would point at nothing), the other pipe into s3_3:in stays, and the record says so."""
+        from anvil.projects import write_project
+        name = "ปลายท่อถูกลบระหว่างดับ"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        _nodes0, edges0 = self.shape(folder)
+        s, t, full = self.tried(q, tool, [{"do": "disconnect", "from": {"box": "vs", "port": "ออก"}, "to": {"box": "s3_3", "port": "เข้า"}},
+                                          {"do": "add_port", "box": "vs", "side": "in", "name": "ทดสอบ"}])
+        self.assertEqual(s, 200, t)
+        self.send_dying("written", q, full, tool)
+        flow = self.flow_file(folder)
+        flow.pop("tool_changes", None)
+        flow["nodes"] = [n for n in flow["nodes"] if n["id"] != "vs"]
+        flow["edges"] = [e for e in flow["edges"] if "vs" not in (e["from"]["node"], e["to"]["node"])]
+        write_project(self.db, folder, flow)
+        self.s.start()
+        doc = self.requests_of(name).find_one()
+        self.assertEqual(doc["state"], "failed", doc)
+        self.assertIn("ไม่ได้ใส่", doc["error"])
+        nodes, edges = self.shape(folder)
+        self.assertNotIn("vs", nodes, "their removal stays")
+        self.assertNotIn("e_vs", edges, "not put back pointing at nothing")
+        self.assertEqual(edges["e_redo"], edges0["e_redo"], "the other pipe into s3_3:in, as it was")
+        self.no_loose_pipes(folder)
+        self.assertEqual(self.history(name), [])
+
+    def test_s3l_a_record_of_step_1_still_open_when_updated(self):
+        """Codex 5: a record written by step 1 (no things in its plan), still open when the Server is updated, is
+        finished at start like any other."""
+        name = "ใบงานรุ่นขั้น1"
+        q, folder, aid = self.factory(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        full = self.tried_body(q, tool, ["b2"])
+        self.send_dying("library", q, full, tool)
+        reqs = self.requests_of(name)
+        reqs.update_one({}, {"$unset": {"plan.things": "", "plan.made": "", "plan.said": "", "plan.ways_added": ""}})
+        self.assertNotIn("things", reqs.find_one()["plan"])
+        self.s.start()
+        self.assertEqual([d["state"] for d in reqs.find()], ["done"])
+        want = MD.replace("3 ย่อหน้า", "4 ย่อหน้า")
+        self.assertEqual((self.folder_md(folder, "b2"), self.library_md(aid)), (want, want))
+        h = self.history(name)
+        self.assertEqual(len(h), 1, h)
+        self.assertIn("แก้คำสั่งกล่อง 2 เขียน", h[0]["text"])
+        self.assertEqual(self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)[0], 200, "sent again: its answer")
+
+
     @unittest.skipUnless(os.name == "nt", "holds a file open the way Windows refuses to replace it")
     def test_9_a_file_that_came_in_while_saving(self):
         """Codex: the room takes a file of another program in first when it writes; "done" only when the change is
@@ -987,7 +1439,8 @@ class McpTests(unittest.TestCase):
         self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
         p.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         names = [x["name"] for x in rpc("tools/list")["result"]["tools"]]
-        self.assertEqual(names, ["anvil_status", "list_factories", "read_box", "try_edit_text", "apply_edit_text"])
+        self.assertEqual(names, ["anvil_status", "list_factories", "read_box", "try_edit_text", "apply_edit_text", "read_flow",
+                                 "check_flow", "history", "list_runs", "read_run", "try_changes", "apply_changes"])
         bad, st = tool("anvil_status")
         self.assertEqual((bad, st["name"]), (False, "ฝน"), st)
         bad, r = tool("try_edit_text", factory="ผ่าน MCP", box="b1", old="3 ย่อหน้า", new="4 ย่อหน้า")
@@ -1006,6 +1459,24 @@ class McpTests(unittest.TestCase):
         self.assertEqual(t.history("ผ่าน MCP")[0]["who"], "ฝน · AI")
         bad, r = tool("try_edit_text", factory="ผ่าน MCP", box="b1", old="4 ย่อหน้า", new="5 ย่อหน้า")
         self.assertTrue(bad and "read_box" in r["refused"], "after a change, read again")
+        # step 3: a gate and a pipe through the same two calls; the AI never carries a base or a scope
+        changes = [{"do": "add_gate", "key": "entry", "gate": "receive", "label": "ทางเข้า", "group": None},
+                   {"do": "connect", "from": {"box": "entry", "port": "ออก"}, "to": {"box": "b1", "port": "เข้า"}}]
+        bad, r = tool("apply_changes", factory="ผ่าน MCP", changes=changes, why="x")
+        self.assertTrue(bad and "try_changes" in r["refused"], "try first")
+        bad, r = tool("try_changes", factory="ผ่าน MCP", changes=changes)
+        self.assertFalse(bad, r)
+        self.assertTrue(r["ok"], r)
+        bad, r = tool("apply_changes", factory="ผ่าน MCP", changes=changes, why="ทางเข้าใหม่")
+        self.assertFalse(bad, r)
+        gid = r["made"]["entry"]
+        bad, f = tool("read_flow", factory="ผ่าน MCP")
+        self.assertFalse(bad, f)
+        self.assertIn({"box": gid, "port": "out"}, [p["from"] for p in f["pipes"]])
+        bad, r = tool("list_runs", factory="ผ่าน MCP", limit="5")
+        self.assertTrue(bad and "integer" in r["refused"], "an integer is an integer")
+        bad, r = tool("try_changes", factory="ผ่าน MCP", changes=[{"do": "remove_box", "box": gid}])
+        self.assertTrue(bad and "read_box" in r["refused"], "what goes is read first")
 
 
 if __name__ == "__main__":

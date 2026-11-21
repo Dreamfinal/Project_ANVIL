@@ -26,7 +26,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.1.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
+VERSION = "0.2.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
 # The name Cloudflare in front of the owner's address lets through (phase 7 item 86: workers were refused, error
 # 1010, until the team's dev let this name in); which tool it is goes in X-Anvil-Tool.
 USER_AGENT = "ANVIL-worker/1"
@@ -35,9 +35,12 @@ RETRIES = 4  # a change whose answer was lost on the way is sent again with the 
 
 INSTRUCTIONS = (
     "ANVIL: โรงงานงาน AI แบบกล่องต่อท่อ บน Server ของหัวหน้า · ใช้เครื่องมือเหล่านี้แทนการคุมหน้าจอเว็บทีมเสมอ · "
-    "แก้กล่อง: read_box ก่อน → try_edit_text (ลอง ไม่เปลี่ยนอะไร) → apply_edit_text (ส่งจริง พร้อมเหตุผล) · "
-    "ถ้า Server ไม่รับ ให้อ่านข้อความภาษาไทยที่ตอบมา อ่านกล่องใหม่ แล้วค่อยลองใหม่ ห้ามฝืนหรือเดา · "
-    "กดรัน สร้างโรงงาน และลบของ ทำผ่านเครื่องมือนี้ไม่ได้ ให้บอกเจ้าของงานทำเอง")
+    "ดูผัง: read_flow (กล่อง เกต กรุ๊ป และท่อทุกเส้น) · check_flow (ข้อผิดของผัง) · history · list_runs / read_run · "
+    "แก้คำสั่งกล่อง: read_box ก่อน → try_edit_text (ลอง ไม่เปลี่ยนอะไร) → apply_edit_text (ส่งจริง พร้อมเหตุผล) · "
+    "เพิ่ม/ลบกล่อง เพิ่มเกต เพิ่มช่อง ต่อ/ถอดท่อ: try_changes → apply_changes (ชุดเดียวกัน ทั้งชุดหรือไม่เลย · "
+    "กล่องที่ลบต้อง read_box ก่อน) · "
+    "ถ้า Server ไม่รับ ให้อ่านข้อความภาษาไทยที่ตอบมา อ่านใหม่ แล้วค่อยลองใหม่ ห้ามฝืนหรือเดา · "
+    "กดรัน สร้างโรงงาน สร้างกรุ๊ป และลบของที่คาอยู่ ทำผ่านเครื่องมือนี้ไม่ได้ ให้บอกเจ้าของงานทำเอง")
 
 
 # ---------------------------------------------------------------- the key on this machine
@@ -153,6 +156,53 @@ class Tools:
         self.bases[(factory, box)] = got.pop("base")
         return got
 
+    def read_flow(self, factory: str) -> Any:
+        server, key = self._server()
+        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}")
+
+    def check_flow(self, factory: str) -> Any:
+        server, key = self._server()
+        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/check")
+
+    def history(self, factory: str) -> Any:
+        server, key = self._server()
+        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/history")
+
+    def list_runs(self, factory: str, limit: int = 20) -> Any:
+        server, key = self._server()
+        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/runs?limit={int(limit)}")
+
+    def read_run(self, run_id: str, box: str = "") -> Any:
+        server, key = self._server()
+        return call(server, key, "GET", f"/api/team/tool/runs/{q(run_id)}" + (f"?box={q(box)}" if box else ""))
+
+    def _changes(self, factory: str, changes: list[Any]) -> tuple[str, dict[str, Any]]:
+        """The base of every box whose words change or that goes (as read_box read it), kept here for the AI."""
+        need = [c.get("box") for c in changes if isinstance(c, dict) and c.get("do") in ("edit_text", "remove_box")]
+        base = {}
+        for b in dict.fromkeys(need):
+            got = self.bases.get((factory, b))
+            if got is None:
+                raise ToolFail(f"ยังไม่ได้อ่านกล่อง {b} ของโรงงาน {factory} · เรียก read_box ก่อน (กล่องที่แก้คำสั่งหรือจะลบ)")
+            base[b] = got
+        body = {"base": base, "changes": changes}
+        return json.dumps([factory, body], ensure_ascii=False, sort_keys=True), body
+
+    def try_changes(self, factory: str, changes: list[Any]) -> Any:
+        server, key = self._server()
+        k, body = self._changes(factory, changes)
+        got = call(server, key, "POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
+        if got.get("ok"):
+            self.tried[k] = {"scope": got["scope"]}
+        return got
+
+    def apply_changes(self, factory: str, changes: list[Any], why: str, rollback: list[Any] | None = None) -> Any:
+        k, body = self._changes(factory, changes)
+        got = self._send(factory, k, body, why, list(rollback or []), "try_changes")
+        for fb in [fb for fb in self.bases if fb[0] == factory]:  # boxes and pipes changed: read again first
+            self.bases.pop(fb, None)
+        return got
+
     def _what(self, factory: str, box: str, old: str, new: str) -> tuple[str, dict[str, Any]]:
         base = self.bases.get((factory, box))
         if base is None:
@@ -169,12 +219,18 @@ class Tools:
         return got
 
     def apply_edit_text(self, factory: str, box: str, old: str, new: str, why: str, rollback: bool = False) -> Any:
-        server, key = self._server()
         k, body = self._what(factory, box, old, new)
+        got = self._send(factory, k, body, why, [box] if rollback else [], "try_edit_text")
+        self.bases.pop((factory, box), None)  # the box changed: read it again before the next change
+        return got
+
+    def _send(self, factory: str, k: str, body: dict[str, Any], why: str, rollback: list[Any], try_name: str) -> Any:
+        """ส่งจริง what was tried, with its scope; an answer lost on the way: the same request id again (done once)."""
+        server, key = self._server()
         tried = self.tried.get(k)
         if tried is None:
-            raise ToolFail("ยังไม่ได้ลองการแก้นี้ · เรียก try_edit_text ด้วยค่าเดียวกันทุกตัวก่อน แล้วดูผลก่อนส่งจริง")
-        body = {**body, "why": why, "scope": tried["scope"], "rollback": [box] if rollback else []}
+            raise ToolFail(f"ยังไม่ได้ลองการแก้นี้ · เรียก {try_name} ด้วยค่าเดียวกันทุกตัวก่อน แล้วดูผลก่อนส่งจริง")
+        body = {**body, "why": why, "scope": tried["scope"], "rollback": rollback}
         sent = json.dumps([k, body], ensure_ascii=False, sort_keys=True)
         body["request_id"] = self.unknown.get(sent) or uuid.uuid4().hex  # the same change again: the same id, done once
         path = f"/api/team/tool/flows/{q(factory)}/changes"
@@ -192,12 +248,11 @@ class Tools:
             except (urllib.error.URLError, OSError):  # the answer lost on the way: the same id is done once
                 if n == RETRIES:
                     self.unknown[sent] = body["request_id"]
-                    raise ToolFail("ต่อ Server ไม่ได้ ส่งซ้ำแล้วก็ไม่ได้ · ยังไม่รู้ว่าแก้แล้วหรือยัง · เรียก apply_edit_text "
-                                   "ด้วยค่าเดิมทุกตัวอีกครั้ง (ส่งเลขคำขอเดิม แก้ได้ครั้งเดียว) อย่าลองใหม่ด้วยคำอื่น") from None
+                    raise ToolFail("ต่อ Server ไม่ได้ ส่งซ้ำแล้วก็ไม่ได้ · ยังไม่รู้ว่าแก้แล้วหรือยัง · เรียกเครื่องมือส่งจริงตัวเดิม "
+                                   "ด้วยค่าเดิมทุกตัวอีกครั้ง (ส่งเลขคำขอเดิม แก้ได้ครั้งเดียว) อย่าลองใหม่ด้วยค่าอื่น") from None
             time.sleep(2 * (n + 1))
         self.unknown.pop(sent, None)
         self.tried.pop(k, None)
-        self.bases.pop((factory, box), None)  # the box changed: read it again before the next change
         return got
 
 
@@ -223,6 +278,36 @@ TOOLS = [
          "why": {"type": "string", "description": "แก้เพราะอะไร (ภาษาไทย สั้นๆ)"},
          "rollback": {"type": "boolean", "description": "ตั้งใจย้อนรุ่น (ค่าปกติ false)"}},
          "required": ["factory", "box", "old", "new", "why"], "additionalProperties": False}},
+    {"name": "read_flow", "description": "อ่านผังแบบย่อ: กรุ๊ป กล่อง เกต (รหัส ชื่อ ช่องเข้าออก ใครถือ) และท่อทุกเส้นแบบ ต้นทาง → ปลายทาง · อ่านก่อนเพิ่ม/ลบ/ต่อท่อ",
+     "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"}}, "required": ["factory"], "additionalProperties": False}},
+    {"name": "check_flow", "description": "ตรวจผังตอนนี้ (ตัวตรวจเดียวกับจอหัวหน้า): ข้อผิด คำเตือน",
+     "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"}}, "required": ["factory"], "additionalProperties": False}},
+    {"name": "history", "description": "ใครแก้อะไรในโรงงานนี้ล่าสุด 50 รายการ",
+     "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"}}, "required": ["factory"], "additionalProperties": False}},
+    {"name": "list_runs", "description": "รอบรันล่าสุดของโรงงานนี้ (อ่านอย่างเดียว กดรันไม่ได้)",
+     "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"},
+                                                      "limit": {"type": "integer", "description": "กี่รอบ (1–50 ปกติ 20)"}},
+                     "required": ["factory"], "additionalProperties": False}},
+    {"name": "read_run", "description": "รอบรันหนึ่ง: สถานะ จำนวนงานต่อกล่อง ข้อผิด · ใส่ box = ของที่กล่องนั้นทำในรอบนี้ (ข้อความยาวถูกตัด)",
+     "inputSchema": {"type": "object", "properties": {"run_id": {"type": "string"}, "box": {"type": "string", "description": "รหัสกล่อง (ไม่ใส่ก็ได้)"}},
+                     "required": ["run_id"], "additionalProperties": False}},
+    {"name": "try_changes", "description": (
+        "ลองแก้ผังหลายอย่างในชุดเดียว ไม่เปลี่ยนอะไร บอกว่าจะเพิ่ม/ลบอะไร มีข้อผิดใหม่ไหม · changes = รายการ object ตาม do: "
+        "{do:add_box, key, label, group(รหัสกรุ๊ป หรือ null=ชั้นบนสุด), inputs:[ชื่อช่อง], outputs:[ชื่อช่อง], agents_md(คำสั่ง หรือ null=กล่องเปล่า)} · "
+        "{do:add_gate, key, gate(receive|send|or|xor|and|filter|memory|store|delay|timeout|buffer|valve), label, group, config:{}} · "
+        "{do:remove_box, box} (read_box ก่อน) · {do:add_port, box, side(in|out), name} · "
+        "{do:connect, from:{box, port}, to:{box, port}, max_hops(ใส่เมื่อท่อวน)} · {do:disconnect, from:{box, port}, to:{box, port}} · "
+        "{do:edit_text, box, old, new} · box = รหัสกล่อง หรือ key ของกล่องที่เพิ่มก่อนหน้าในชุดนี้ · port = ชื่อช่อง (ถ้าซ้ำใช้รหัสช่อง)"),
+     "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"},
+                                                      "changes": {"type": "array", "items": {"type": "object"}}},
+                     "required": ["factory", "changes"], "additionalProperties": False}},
+    {"name": "apply_changes", "description": "ส่งชุดที่ลองแล้วจริง (changes เดียวกับ try_changes ทุกตัว) พร้อมเหตุผลที่ลงประวัติ · ทั้งชุดหรือไม่เลย · คำตอบบอกรหัสของกล่องใหม่ (made)",
+     "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"},
+                                                      "changes": {"type": "array", "items": {"type": "object"}},
+                                                      "why": {"type": "string", "description": "แก้เพราะอะไร (ภาษาไทย สั้นๆ)"},
+                                                      "rollback": {"type": "array", "items": {"type": "string"},
+                                                                   "description": "รหัสกล่องที่ตั้งใจย้อนรุ่น (ปกติไม่ใส่)"}},
+                     "required": ["factory", "changes", "why"], "additionalProperties": False}},
 ]
 
 
@@ -233,7 +318,7 @@ def args_wrong(tool: dict[str, Any], args: Any) -> str | None:
     if not isinstance(args, dict):
         return "arguments ต้องเป็น object"
     props, need = tool["inputSchema"]["properties"], tool["inputSchema"].get("required") or []
-    kinds = {"string": str, "boolean": bool}
+    kinds = {"string": str, "boolean": bool, "integer": int, "array": list}
     for k in need:
         if k not in args:
             return f"ขาด {k}"

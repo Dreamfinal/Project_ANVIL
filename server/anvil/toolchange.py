@@ -4,7 +4,10 @@ Owner 21 Nov 2026: the team's Claude / Codex dragged boxes on the team web, "ม
 (MCP, in a zip from the team web) instead. Every check is here, on the Server, never on the member's machine:
 
     read_box   a box as it runs (its library Agent as the library has it) + base = what was read
+    read_flow · check_now · edits_of · runs_of · read_run    reading only (step 3)
     attempt    ลอง: what the changes would do (touched, new errors, old versions) · writes nothing at all
+               changes: edit_text (step 1) · add_box add_gate remove_box add_port connect disconnect (step 3,
+               pipes one at a time: pipes.py; every other way of the flow stays what it was: _same_ways)
     apply      ส่งจริง: all of the changes or none, through the live room (whoever has the flow open sees it at once)
     recover    a change the Server stopped in the middle of: finished, or put back, before anything else
 
@@ -45,12 +48,12 @@ from typing import Any, Callable
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
-from . import history, live, past, store
+from . import history, live, past, pipes, store
 from . import queue as q
 from .agent_refs import box_agent
 from .bodies import AgentUpdate, ToolChanges, ToolChangesTry
 
-TOOL_LATEST = "0.1.0"  # the tool in the zip the team web gives now
+TOOL_LATEST = "0.2.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3)
 TOOL_MIN = "0.1.0"     # older than this: refused, "โหลดชุดใหม่จากเว็บทีม"
 DONE, FAILED, STOPPED = "done", "failed", "stopped"
 OPEN_STATES = ("planned", "library", "room", "folder", "undoing")
@@ -164,7 +167,7 @@ def read_box(where: Where, who: Who, box: str) -> dict[str, Any]:
     """A box as it runs, and its base: send the base back with a change of it."""
     with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
         node = room.nodes.get(box)
-        if node is None or node.get("kind") != "box":
+        if node is None or node.get("kind") not in ("box", "gate"):  # a gate too: read before it is removed
             raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มีกล่องรหัส {box} ในโรงงาน {where.name}")
         aid = box_agent(node)
         lib = _library(where.db, {aid} if aid else set())
@@ -172,7 +175,8 @@ def read_box(where: Where, who: Who, box: str) -> dict[str, Any]:
         lock = room.holder(node, who.cid)
         parent = room.nodes.get(node.get("parent") or "")
         return {
-            "factory": where.name, "box": box, "label": node.get("label") or box,
+            "factory": where.name, "box": box, "label": node.get("label") or box, "kind": node.get("kind"),
+            **({"gate": node.get("gate")} if node.get("kind") == "gate" else {}),
             "group": (parent.get("label") or parent["id"]) if parent else None,
             "inputs": [p.get("name") or p.get("id") for p in node.get("inputs") or []],
             "outputs": [p.get("name") or p.get("id") for p in node.get("outputs") or []],
@@ -184,6 +188,100 @@ def read_box(where: Where, who: Who, box: str) -> dict[str, Any]:
         }
 
 
+# ---------------------------------------------------------------- reading the factory (step 3; writes nothing)
+
+FLOW_ISSUES_MAX, HISTORY_ROWS, RUNS_MAX, RESULT_TEXT = 300, 50, 50, 4000
+
+
+def read_flow(where: Where, who: Who) -> dict[str, Any]:
+    """The flow in short: its groups, boxes and gates (ids, names, ports, who holds them), and every way a pipe goes
+    from a box to a box (through group ports, as a run goes), not the whole file (a big factory is MBs)."""
+    from .compile import compile_flow
+    with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
+        nodes = dict(room.nodes)
+        flow = room.flow()
+        locks = {nid: (room.holder(n, who.cid) or {}).get("name") for nid, n in nodes.items()}
+    r = compile_flow(flow)
+    ports = lambda n, k: [{"id": p.get("id"), "name": p.get("name") or p.get("id")} for p in n.get(k) or []]  # noqa: E731
+    out_nodes = []
+    for nid, n in nodes.items():
+        x = {"id": nid, "kind": n.get("kind"), "label": n.get("label") or nid, "group": n.get("parent"),
+             "inputs": ports(n, "inputs"), "outputs": ports(n, "outputs")}
+        if n.get("kind") == "gate":
+            x["gate"] = (n.get("gate") or {}).get("type")
+        if n.get("kind") == "box":
+            x["type"] = (n.get("executor") or {}).get("type")
+            x["agent"] = ((n.get("executor") or {}).get("agent") or {}).get("name")
+        if locks.get(nid):
+            x["locked_by"] = locks[nid]
+        out_nodes.append(x)
+    name = lambda nid, pid: f"{pipes.label(nodes, nid)} · {pipes.port_name(nodes[nid], pid) if nid in nodes else pid}"  # noqa: E731
+    ways = []
+    for src, lst in (r.get("routes") or {}).items():
+        a, ap = src.split(":", 1)
+        for w in lst:
+            ways.append({"from": {"box": a, "port": ap}, "to": {"box": w["box"], "port": w["port"]},
+                         "says": f"{name(a, ap)} → {name(w['box'], w['port'])}",
+                         **({"max_hops": w["maxHops"]} if w.get("maxHops") else {})})
+    return {"factory": where.name, "nodes": out_nodes, "pipes": sorted(ways, key=lambda w: w["says"]),
+            "counts": {"boxes": sum(1 for n in nodes.values() if n.get("kind") == "box"),
+                       "gates": sum(1 for n in nodes.values() if n.get("kind") == "gate"),
+                       "groups": sum(1 for n in nodes.values() if n.get("kind") == "group"), "pipes": len(ways)}}
+
+
+def check_now(where: Where) -> dict[str, Any]:
+    """ตรวจผัง of the flow as it is now: the screen's own check (flowcheck.py)."""
+    from .flowcheck import check
+    with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
+        lib = _library(where.db, {a for n in room.nodes.values() if (a := box_agent(n))})
+        flow = _with_library(room.flow(), lib)
+        labels = {nid: n.get("label") or nid for nid, n in room.nodes.items()}
+    issues = check(where.db, flow, where.saved_flow)["issues"]
+    order = {"error": 0, "warning": 1, "info": 2}
+    issues = sorted(issues, key=lambda i: order.get(i.get("level"), 3))
+    return {"ok": not any(i.get("level") == "error" for i in issues),
+            "counts": {lv: sum(1 for i in issues if i.get("level") == lv) for lv in order},
+            "issues": [{"level": i.get("level"), "code": i.get("code"), "message": i.get("message"),
+                        **({"box": i["node"], "label": labels.get(i["node"], i["node"])} if i.get("node") else {}),
+                        **({"pipe": i["edge"]} if i.get("edge") else {})} for i in issues[:FLOW_ISSUES_MAX]]}
+
+
+def edits_of(where: Where) -> dict[str, Any]:
+    """Who changed what lately (ประวัติการแก้, newest first)."""
+    rows = history.listing(where.db, where.name, rows=HISTORY_ROWS)["entries"]
+    return {"entries": [{"at": e["at"], "who": e["who"], "text": e["text"]} for e in rows]}
+
+
+def runs_of(where: Where, limit: int) -> dict[str, Any]:
+    """The newest runs of this factory (the team had none before: /api/runs is the owner's, of every factory)."""
+    f = store.for_flow(where.db, where.name, create=False)
+    docs = list(f.runs.find({}, {"name": 1, "created_at": 1, "inputs": 1, "cancelled": 1, "by": 1, "member": 1})
+                .sort("created_at", -1).limit(min(max(limit, 1), RUNS_MAX))) if f is not None else []
+    return {"runs": [{"run_id": r["_id"], "created_at": r["created_at"].isoformat(), "inputs": r.get("inputs", 0),
+                      "cancelled": bool(r.get("cancelled")), **({"by": r.get("by") or ""} if r.get("member") else {})} for r in docs]}
+
+
+def read_run(db: Database, run_id: str, box: str | None) -> dict[str, Any]:
+    """A run as its bar shows it, in short; with box, what that box made in it (each text cut to RESULT_TEXT)."""
+    st = q.run_status(db, run_id)
+    out = {k: st[k] for k in ("state", "totals", "boxes", "errors", "retrying", "waiting_for", "results", "elapsed") if k in st}
+    if box is not None:
+        rows = q.run_results(db, run_id, limit=20, box=box)
+        out["made"] = [_cut(r) for r in rows]
+    return {"run_id": run_id, **out}
+
+
+def _cut(x: Any) -> Any:
+    """Long texts cut, so one answer stays small for the AI reading it."""
+    if isinstance(x, str):
+        return x if len(x) <= RESULT_TEXT else x[:RESULT_TEXT] + f" …(ตัด เหลือ {RESULT_TEXT} จาก {len(x)} ตัวอักษร)"
+    if isinstance(x, dict):
+        return {k: _cut(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_cut(v) for v in x[:50]]
+    return x if isinstance(x, (int, float, bool)) or x is None else str(x)
+
+
 # ---------------------------------------------------------------- the plan (writes nothing)
 
 def _error_keys(issues: list[dict[str, Any]]) -> Counter:
@@ -193,100 +291,418 @@ def _error_keys(issues: list[dict[str, Any]]) -> Counter:
                    for i in issues if i.get("level") == "error")
 
 
+STRUCTURE = ("add_box", "add_gate", "remove_box", "add_port", "connect", "disconnect")  # step 3: boxes and pipes
+FREE = ("x", "y")  # where a box sits is not what a change did (moving it meanwhile is not "someone else's")
+
+
 def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict[str, Any]:
     """What the changes do, against the room and the library as they are now (holding room.lock). A change that
     cannot be what was meant (what was read changed, a lock, words not there) is refused here; new errors and old
-    versions are found and said: ลอง shows them, ส่งจริง refuses them."""
+    versions are found and said: ลอง shows them, ส่งจริง refuses them.
+
+    The changes are played one after the other on one copy of the room (a pipe may name a box added before it by its
+    key); what the copy ends up different from the room is the plan's "things", each as it was and as it will be
+    (None: not there), and the ops that write it. A new box gets its id here: ส่งจริง keeps the plan (and the ids) in
+    its record, so the same request sent again has the same ids."""
     from .flowcheck import check
-    touched = list(dict.fromkeys(c.box for c in body.changes))
-    if set(body.base) != set(touched):
-        missing, extra = [b for b in touched if b not in body.base], [b for b in body.base if b not in touched]
-        raise ToolError(422, "BASE", "ส่งเลขรุ่น (base) ให้ตรงกับกล่องที่แก้: "
+    edits = [c for c in body.changes if c.do == "edit_text"]
+    gone = [c.box for c in body.changes if c.do == "remove_box"]
+    need = list(dict.fromkeys([c.box for c in edits] + gone))
+    if set(body.base) != set(need):
+        missing, extra = [b for b in need if b not in body.base], [b for b in body.base if b not in need]
+        raise ToolError(422, "BASE", "ส่งเลขรุ่น (base) ให้ตรงกับกล่องที่แก้คำสั่งหรือลบ: "
                         + (f"ขาด {', '.join(missing)} (อ่านกล่องก่อนด้วย read_box) " if missing else "")
-                        + (f"เกิน {', '.join(extra)} (ไม่ได้แก้กล่องนี้)" if extra else ""))
-    aids = {a for b in touched if b in room.nodes and (a := box_agent(room.nodes[b]))}
+                        + (f"เกิน {', '.join(extra)} (ไม่ได้แก้คำสั่งหรือลบกล่องนี้)" if extra else ""))
+    if set(gone) & {c.box for c in edits}:
+        raise ToolError(422, "EDIT_AND_REMOVE", "แก้คำสั่งกับลบกล่องเดียวกันในชุดเดียวไม่ได้")
+    edited = list(dict.fromkeys(c.box for c in edits))
+    aids = {a for b in edited if b in room.nodes and (a := box_agent(room.nodes[b]))}
     lib = _library(where.db, aids)
     after_lib = {a: {"name": d["name"], "def": dict(d["def"])} for a, d in lib.items()}
-    work: dict[str, dict[str, Any]] = {}
+    nodes: dict[str, dict[str, Any]] = dict(room.nodes)
+    edges: dict[str, dict[str, Any]] = dict(room.edges)
     boxes: dict[str, dict[str, Any]] = {}
     scope: list[str] = []
-    for b in touched:
+    for b in need:
         node = room.nodes.get(b)
-        if node is None or node.get("kind") != "box":
+        if node is None or node.get("kind") not in (("box",) if b in edited else ("box", "gate")):
             raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มีกล่องรหัส {b} ในโรงงาน {where.name} (อาจถูกลบไปแล้ว)")
         label = node.get("label") or b
         base = body.base[b]
         if rev(node) != base.node:
             raise ToolError(409, "STALE", f"กล่อง {label} ถูกแก้ไปแล้วหลังจากที่อ่าน{_changed_by(room, b)} · อ่านกล่องใหม่ (read_box) แล้วค่อยแก้")
         aid = box_agent(node)
-        if (_agent_rev(lib.get(aid)) if aid else None) != base.agent:
+        if (_agent_rev(_library(where.db, {aid}).get(aid)) if aid else None) != base.agent:
             raise ToolError(409, "STALE", f"Agent ของกล่อง {label} ในคลังถูกแก้ไปแล้วหลังจากที่อ่าน · อ่านกล่องใหม่ (read_box) แล้วค่อยแก้")
         lock = room.holder(node, who.cid)
         if lock:
             raise ToolError(423, "LOCKED", f"{lock['name']} กำลังแก้กล่อง {label} อยู่ · รอให้เขาปิดหน้าแก้ก่อน")
-        if aid:
+        if aid and b in edited:
             units = _units(where, room, aid)
             if units != [f"{where.name}/{b}"]:
                 raise ToolError(409, "AGENT_SHARED", f"Agent {lib[aid]['name']} ของกล่อง {label} ใช้ร่วมกับ {', '.join(u for u in units if u != f'{where.name}/{b}')} · "
                                 "แก้ที่นี่ = เปลี่ยนทุกกล่องที่ใช้ เครื่องมือรุ่นนี้ยังแก้ Agent ที่ใช้ร่วมไม่ได้")
             scope += [f"unit:{u}" for u in units]
         scope.append(f"box:{where.name}/{b}")
-        boxes[b] = {"label": label, "agent": aid, "base": base.node, "before": _runs(node, lib), "said": []}
-        work[b] = node
+        if b in edited:
+            boxes[b] = {"label": label, "agent": aid, "base": base.node, "before": _runs(node, lib), "said": []}
+    keys: dict[str, str] = {}  # a new box's key in this request → its id
+    looked: list[tuple] = []   # what was read to decide (the scope has its values: changed after ลอง = ลองใหม่)
+    said: list[str] = []       # what the history and the answer say, change by change
     for c in body.changes:
-        b = c.box
-        aid = boxes[b]["agent"]
-        ex = _runs(work[b], after_lib)
-        text = ex.get("agents_md")
-        label = boxes[b]["label"]
-        if not isinstance(text, str):
-            raise ToolError(422, "NO_AGENTS_MD", f"กล่อง {label} ไม่มีคำสั่ง (AGENTS.md) ให้แก้ (เป็นกล่องแบบ {ex.get('type')})")
-        n = text.count(c.old)
-        if n != 1:
-            raise ToolError(422, "TEXT_NOT_ONCE", f"คำเดิมที่ให้เปลี่ยนในกล่อง {label} " + ("ไม่มีใน AGENTS.md (อ่านกล่องใหม่ แล้วลอกคำมาให้ตรงทุกตัวอักษร)"
-                            if n == 0 else f"มี {n} ที่ ต้องเจอที่เดียวพอดี · ใส่คำข้างหน้าหรือข้างหลังเพิ่มให้ชี้ที่เดียว"))
-        ex = {**ex, "agents_md": text.replace(c.old, c.new, 1)}
-        if aid:
-            after_lib[aid]["def"] = {k: v for k, v in ex.items() if k != "agent"}
-        work[b] = {**work[b], "executor": ex}
-        boxes[b]["said"].append(f"AGENTS.md: เปลี่ยน {len(c.old)} ตัวอักษร เป็น {len(c.new)} ตัวอักษร")
+        if c.do == "edit_text":
+            b = c.box
+            aid = boxes[b]["agent"]
+            ex = _runs(nodes[b], after_lib)
+            text = ex.get("agents_md")
+            label = boxes[b]["label"]
+            if not isinstance(text, str):
+                raise ToolError(422, "NO_AGENTS_MD", f"กล่อง {label} ไม่มีคำสั่ง (AGENTS.md) ให้แก้ (เป็นกล่องแบบ {ex.get('type')})")
+            n = text.count(c.old)
+            if n != 1:
+                raise ToolError(422, "TEXT_NOT_ONCE", f"คำเดิมที่ให้เปลี่ยนในกล่อง {label} " + ("ไม่มีใน AGENTS.md (อ่านกล่องใหม่ แล้วลอกคำมาให้ตรงทุกตัวอักษร)"
+                                if n == 0 else f"มี {n} ที่ ต้องเจอที่เดียวพอดี · ใส่คำข้างหน้าหรือข้างหลังเพิ่มให้ชี้ที่เดียว"))
+            ex = {**ex, "agents_md": text.replace(c.old, c.new, 1)}
+            if aid:
+                after_lib[aid]["def"] = {k: v for k, v in ex.items() if k != "agent"}
+            nodes[b] = {**nodes[b], "executor": ex}
+            boxes[b]["said"].append(f"AGENTS.md: เปลี่ยน {len(c.old)} ตัวอักษร เป็น {len(c.new)} ตัวอักษร")
+        else:
+            try:
+                _structure(where, room, who, c, nodes, edges, keys, looked, said, scope)
+            except pipes.PipeError as e:
+                raise ToolError(e.status, e.code, e.message) from None
+    if edited:
+        said.insert(0, f"แก้คำสั่งกล่อง {', '.join(boxes[b]['label'] for b in edited)}")
     if not past.flush():  # an old version not written yet (the database failed): the check below would miss it
         raise ToolError(503, "PAST_DUE", "Server ยังจดรุ่นเก่าของกล่องไม่ครบ (ฐานข้อมูลเขียนไม่ได้ชั่วคราว) · รอสักครู่แล้วลองใหม่")
-    ops, old = [], []
+    for b in edited:  # what the box runs: its Agent as the library will have it
+        nodes[b] = {**nodes[b], "executor": _runs(nodes[b], after_lib)}
+    things, ops = _things(room, nodes, edges)
+    for key in things:  # someone else holds a box this changes (its ports, a group's): no
+        kind, oid = key.split(":", 1)
+        cur = room.nodes.get(oid) if kind == "node" else None
+        lock = room.holder(cur, who.cid) if cur else None
+        if lock:
+            raise ToolError(423, "LOCKED", f"{lock['name']} กำลังแก้ {cur.get('label') or oid} อยู่ · รอให้เขาปิดหน้าแก้ก่อน")
+    old = []
     for b, info in boxes.items():
-        after = _runs(work[b], after_lib)
-        ops.append({"k": "node", "id": b, "set": {"executor": after}})
+        after = nodes[b]["executor"]
         info["after"] = after
-        new_shas = past.shas_of(after)
         aid = info["agent"]
         was = past.old(store.for_flow(where.db, where.name) if not aid else where.db, "agent" if aid else "box", aid or b,
-                       new_shas, past.shas_of(info["before"]))
+                       past.shas_of(after), past.shas_of(info["before"]))
         if was:
             old.append({"box": b, "label": info["label"], "what": was})
     flow_now = _with_library(room.flow(), lib)
-    nodes_after = {**room.nodes, **{b: {**room.nodes[b], **op["set"]} for b, op in ((o["id"], o) for o in ops)}}
-    flow_after = _with_library({**room.flow(), "nodes": list(nodes_after.values())}, after_lib)
-    before_errors = _error_keys(check(where.db, flow_now, where.saved_flow)["issues"])
-    after_issues = check(where.db, flow_after, where.saved_flow)["issues"]
+    flow_after = _with_library({**room.flow(), "nodes": list(nodes.values()), "edges": list(edges.values())}, after_lib)
+    now_r, after_r = check(where.db, flow_now, where.saved_flow), check(where.db, flow_after, where.saved_flow)
+    before_errors = _error_keys(now_r["issues"])
+    after_issues = after_r["issues"]
     new = _error_keys(after_issues) - before_errors
     new_errors = [i for i in after_issues if i.get("level") == "error" and (i.get("code"), i.get("node"), i.get("edge"), i.get("message")) in new]
+    ways_added = _same_ways(body, keys, now_r, after_r, room, nodes, edges)
     scope = sorted(set(scope))
+    seen = {_stable(x, keys, room, nodes): _looked(room, x) for x in dict.fromkeys(looked)}
     return {
-        "ops": ops,
+        "ops": ops, "things": things, "made": keys, "said": said, "ways_added": ways_added,
         "agents": {a: {"before": lib[a], "after": after_lib[a]["def"]} for a in lib},
         "boxes": {b: {"label": i["label"], "agent": i["agent"], "base": i["base"], "was": i["before"], "said": i["said"]}
                   for b, i in boxes.items()},
-        "scope_items": scope, "scope": rev(scope),
+        "scope_items": scope, "scope": rev({"items": scope, "seen": seen}) if seen else rev(scope),
         "new_errors": [{"code": i.get("code"), "message": i.get("message"), "box": i.get("node")} for i in new_errors],
         "errors_before": sum(before_errors.values()),
         "old": old,
     }
 
 
+# ---------------------------------------------------------------- boxes and pipes (step 3)
+
+GATE_PORTS_SHOWN = {  # the names people see on a gate's ports (as editor/src/model.ts newGate makes them)
+    "in": "เข้า", "out": "ออก", "in1": "1", "in2": "2", "pass": "จริง", "fail": "ไม่จริง", "new": "ใหม่", "dup": "ซ้ำ",
+    "release": "สั่งปล่อย", "start": "เริ่มนับ", "arrived": "มาแล้ว", "late": "เกินเวลา",
+}
+
+
+def _gate_node(c: Any, nid: str, parent: str | None) -> dict[str, Any]:
+    from .compile import GATE_PORTS
+    need_in, outs = GATE_PORTS[c.gate]
+    ins = ["in1", "in2"] if need_in == "many" else list(need_in)
+    config = dict(c.config)
+    if c.gate == "receive":
+        config.setdefault("autostart", False)  # not said: it does not start runs by itself (the way doing less)
+    if c.gate == "and":
+        config.setdefault("mode", "pair")
+        outs = [f"o_{p}" for p in ins]  # one way out per way in (model.ts andOutputs)
+    config.pop("type", None)
+    return {"id": nid, "kind": "gate", "parent": parent, "label": c.label,
+            "inputs": [{"id": p, "name": GATE_PORTS_SHOWN.get(p, p)} for p in ins],
+            "outputs": [{"id": p, "name": GATE_PORTS_SHOWN.get(p[2:] if p.startswith("o_") else p, p)} for p in outs],
+            "gate": {"type": c.gate, **config}}
+
+
+def _box_node(c: Any, nid: str, parent: str | None) -> dict[str, Any]:
+    ex = {"type": "agent", "provider": "codex", "agents_md": c.agents_md} if c.agents_md else {"type": "none"}
+    return {"id": nid, "kind": "box", "parent": parent, "label": c.label,
+            "inputs": [{"id": pipes.uid("p"), "name": n, "required": True} for n in c.inputs],
+            "outputs": [{"id": pipes.uid("p"), "name": n} for n in c.outputs],
+            "executor": ex, "trigger": "each", "concurrency": None, "requires": []}
+
+
+BOX_W, GATE_H, GAP = 231, 70, 50
+
+
+def _height(n: dict[str, Any]) -> int:
+    if n.get("kind") == "group":
+        return int(n.get("h") or 260)
+    if n.get("kind") == "gate":
+        return GATE_H
+    return 60 + 22 * max(len(n.get("inputs") or []), len(n.get("outputs") or []), 1)
+
+
+def _place(nodes: dict[str, dict[str, Any]], node: dict[str, Any], parent: str | None, looked: list[tuple]) -> None:
+    """Below everything already in its group (or at the top of the flow); the group grows to hold it. Nothing that
+    is there moves (people tidy it on the screen)."""
+    looked.append(("place", parent or ""))
+    kids = [n for n in nodes.values() if (n.get("parent") or None) == parent and n["id"] != node["id"]]
+    xs = [n.get("x") or 0 for n in kids]
+    bottom = max(((n.get("y") or 0) + _height(n) for n in kids), default=0)
+    node["x"], node["y"] = (min(xs) if xs else 40), bottom + GAP
+    if parent:
+        g = nodes[parent]
+        need = node["y"] + _height(node) + GAP
+        if int(g.get("h") or 260) < need:
+            nodes[parent] = {**g, "h": need}
+
+
+def _which(nodes: dict[str, dict[str, Any]], keys: dict[str, str], name: str) -> str:
+    nid = keys.get(name, name)
+    if nid not in nodes or nodes[nid].get("kind") not in ("box", "gate"):
+        raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มีกล่องหรือเกต {name} (รหัสกล่อง หรือ key ของกล่องที่เพิ่มก่อนหน้าในชุดนี้)")
+    return nid
+
+
+def _port(node: dict[str, Any], side: str, name: str) -> str:
+    """A port by its name (found once on that side) or by its id. A name that is two ports, or is another port's id,
+    has to be said by id (Codex 21 Nov 2026)."""
+    mine = node.get("inputs" if side == "in" else "outputs") or []
+    every = [*(node.get("inputs") or []), *(node.get("outputs") or [])]
+    by_name = [p for p in mine if p.get("name") == name]
+    by_id = [p for p in mine if p.get("id") == name]
+    what = "ช่องรับ" if side == "in" else "ช่องส่ง"
+    if by_id and not by_name:
+        return by_id[0]["id"]
+    if len(by_name) == 1 and not any(p.get("id") == name and p is not by_name[0] for p in every):
+        return by_name[0]["id"]
+    have = ", ".join(f"{p.get('name')} ({p.get('id')})" for p in mine) or "ไม่มี"
+    if not by_name:
+        raise ToolError(422, "PORT_NOT_FOUND", f"{node.get('label') or node['id']} ไม่มี{what}ชื่อหรือรหัส {name} · ที่มี: {have}")
+    raise ToolError(422, "PORT_AMBIGUOUS", f"{what} {name} ของ {node.get('label') or node['id']} ชี้ได้หลายช่อง ให้ใช้รหัสช่องแทน · ที่มี: {have}")
+
+
+def _structure(where: Where, room: live.Room, who: Who, c: Any, nodes: dict[str, dict[str, Any]],
+               edges: dict[str, dict[str, Any]], keys: dict[str, str], looked: list[tuple], said: list[str],
+               scope: list[str]) -> None:
+    """One change of boxes and pipes, played on the copy."""
+    if c.do in ("add_box", "add_gate"):
+        parent = c.group
+        if parent is not None and (nodes.get(parent) or {}).get("kind") != "group":
+            raise ToolError(404, "GROUP_NOT_FOUND", f"ไม่มีกรุ๊ปรหัส {parent} (ใส่ null = ชั้นบนสุดของผัง)")
+        if c.do == "add_box":
+            names = [*c.inputs, *c.outputs]
+            if len(names) != len(set(names)):
+                raise ToolError(422, "PORT_DUP", f"ชื่อช่องของกล่อง {c.label} ซ้ำกัน")
+        nid = pipes.uid("b" if c.do == "add_box" else "t")
+        node = (_box_node if c.do == "add_box" else _gate_node)(c, nid, parent)
+        _place(nodes, node, parent, looked)
+        nodes[nid] = node
+        keys[c.key] = nid
+        where_in = f" ในกรุ๊ป {pipes.label(nodes, parent)}" if parent else ""
+        said.append(f"เพิ่ม{'กล่อง' if c.do == 'add_box' else 'เกต'} {c.label}{where_in}")
+        scope.append(f"new:{c.key}")
+    elif c.do == "remove_box":
+        if c.box not in nodes:
+            raise ToolError(404, "BOX_NOT_FOUND", f"กล่อง {c.box} ถูกลบไปแล้วในชุดนี้")
+        label = pipes.label(nodes, c.box)
+        looked.append(("pipes", c.box))
+        gone = pipes.remove(nodes, edges, c.box)
+        said.append(f"ลบ{'เกต' if room.nodes[c.box].get('kind') == 'gate' else 'กล่อง'} {label}" + (f" (และท่อ {len(gone)} เส้นของมัน)" if gone else ""))
+        scope.append(f"del:{where.name}/{c.box}")
+    elif c.do == "add_port":
+        b = _which(nodes, keys, c.box)
+        if nodes[b].get("kind") != "box":
+            raise ToolError(422, "GATE_PORTS", "ช่องของเกตเป็นไปตามชนิดของเกต เพิ่มเองไม่ได้")
+        side = "inputs" if c.side == "in" else "outputs"
+        if any(p.get("name") == c.name for p in nodes[b].get(side) or []):
+            raise ToolError(422, "PORT_DUP", f"{pipes.label(nodes, b)} มีช่องชื่อ {c.name} อยู่แล้ว")
+        looked.append(("ports", b))
+        p = {"id": pipes.uid("p"), "name": c.name, **({"required": True} if c.side == "in" else {})}
+        nodes[b] = {**nodes[b], side: [*(nodes[b].get(side) or []), p]}
+        said.append(f"เพิ่ม{'ช่องรับ' if c.side == 'in' else 'ช่องส่ง'} {c.name} ให้ {pipes.label(nodes, b)}")
+        scope.append(f"port:{c.box}:{c.side}:{c.name}")
+    else:
+        a, z = _which(nodes, keys, c.from_.box), _which(nodes, keys, c.to.box)
+        ap, zp = _port(nodes[a], "out", c.from_.port), _port(nodes[z], "in", c.to.port)
+        looked += [("ports", a), ("ports", z)]
+        what = f"{pipes.label(nodes, a)} · {pipes.port_name(nodes[a], ap)} → {pipes.label(nodes, z)} · {pipes.port_name(nodes[z], zp)}"
+        if c.do == "connect":
+            pipes.connect(nodes, edges, (a, ap), (z, zp), c.max_hops, looked)
+            said.append(f"ต่อท่อ {what}" + (f" (วนได้ไม่เกิน {c.max_hops} รอบ)" if c.max_hops else ""))
+        else:
+            pipes.disconnect(nodes, edges, (a, ap), (z, zp), looked)
+            said.append(f"ถอดท่อ {what}")
+        scope.append(f"pipe:{c.from_.box}:{c.from_.port}>{c.to.box}:{c.to.port}")
+
+
+def _stable(x: tuple, keys: dict[str, str], room: live.Room, nodes: dict[str, dict[str, Any]]) -> str:
+    """The name in the scope of one thing read: what this request makes is new at every ลอง (a box's id, its ports',
+    a group port the tool adds), so it is named by what stays (the box's key, the port's name), not by its id
+    (Codex 21 Nov 2026: a new AI box with pipes in and out was refused SCOPE_CHANGED with nobody changing anything)."""
+    new = {nid: f"new:{k}" for k, nid in keys.items()}
+    out = [str(x[0])]
+    if len(x) > 1:
+        out.append(new.get(str(x[1]), str(x[1])))
+    if len(x) > 2:
+        nid, pid = str(x[1]), str(x[2])
+        had = {p.get("id") for p in [*(room.nodes.get(nid, {}).get("inputs") or []), *(room.nodes.get(nid, {}).get("outputs") or [])]}
+        out.append(pid if pid in had else f"+{pipes.port_name(nodes[nid], pid) if nid in nodes else pid}")
+    return "·".join(out)
+
+
+def _looked(room: live.Room, x: tuple) -> Any:
+    """The value, in the room now, of one thing a change read to decide."""
+    kind = x[0]
+    if kind == "ports":
+        n = room.nodes.get(x[1])
+        return {k: n.get(k) for k in ("kind", "parent", "inputs", "outputs")} if n else None
+    if kind == "at":  # every pipe at one port, none too
+        return sorted((e for e in room.edges.values() if {"node": x[1], "port": x[2]} in (e.get("from"), e.get("to"))), key=lambda e: e["id"])
+    if kind == "pipes":  # every pipe at a box
+        return sorted((e for e in room.edges.values() if x[1] in ((e.get("from") or {}).get("node"), (e.get("to") or {}).get("node"))),
+                      key=lambda e: e["id"])
+    if kind == "edge":
+        return room.edges.get(x[1])
+    if kind == "place":  # where the boxes of a group are, and its size
+        parent = x[1] or None
+        kids = sorted(([n["id"], n.get("x"), n.get("y"), _height(n)] for n in room.nodes.values()
+                       if (n.get("parent") or None) == parent), key=lambda k: k[0])
+        g = room.nodes.get(parent) if parent else None
+        return {"kids": kids, "h": g.get("h") if g else None}
+    return None
+
+
+def _view(x: dict[str, Any] | None, fields: list[str] | None) -> Any:
+    if x is None:
+        return None
+    if fields is None:
+        return {k: v for k, v in x.items() if k not in FREE}
+    return {k: x[k] for k in fields if k in x}
+
+
+def _things(room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What the copy has different from the room: {"node:<id>" | "edge:<id>": {before, after, fields, label}} and the
+    ops that write it. fields None = the whole thing (new, or removed); a list = the fields changed."""
+    things: dict[str, Any] = {}
+    for nid in [*room.nodes, *(n for n in nodes if n not in room.nodes)]:
+        a, b = room.nodes.get(nid), nodes.get(nid)
+        if a == b:
+            continue
+        lab = str((b or a).get("label") or nid)
+        if a is None or b is None:
+            things[f"node:{nid}"] = {"before": a, "after": b, "fields": None, "label": lab}
+        else:
+            fields = sorted(k for k in {*a, *b} if a.get(k, _NONE) != b.get(k, _NONE) and k not in FREE)
+            if fields:
+                things[f"node:{nid}"] = {"before": {k: a[k] for k in fields if k in a}, "after": {k: b[k] for k in fields if k in b},
+                                         "fields": fields, "label": lab}
+    for eid in [*room.edges, *(e for e in edges if e not in room.edges)]:
+        a, b = room.edges.get(eid), edges.get(eid)
+        if a != b:
+            things[f"edge:{eid}"] = {"before": a, "after": b, "fields": None, "label": eid}
+    return things, _ops(things, "after")
+
+
+_NONE = object()
+
+
+def _op(key: str, th: dict[str, Any], to: str) -> dict[str, Any]:
+    kind, oid = key.split(":", 1)
+    v = th[to]
+    if kind == "edge":
+        return {"k": "edge", "id": oid, "v": v}
+    if v is None:
+        return {"k": "node", "id": oid, "del": True}
+    if th["fields"] is None:
+        return {"k": "node", "id": oid, "set": {k: x for k, x in v.items() if k != "id"}, "new": True}
+    return {"k": "node", "id": oid, "set": {k: v[k] for k in th["fields"] if k in v}, "unset": [k for k in th["fields"] if k not in v]}
+
+
+def _ops(things: dict[str, Any], to: str, only: set[str] | None = None) -> list[dict[str, Any]]:
+    """The ops that make these things as they are `to` ("after" | "before"), in an order a screen can follow: boxes
+    first, then pipes, a box going last."""
+    ops = [_op(k, th, to) for k, th in things.items() if only is None or k in only]
+    rank = lambda o: 3 if o.get("del") else 2 if o["k"] == "edge" else 0 if o.get("new") else 1  # noqa: E731
+    return sorted(ops, key=rank)
+
+
+def _routes(r: dict[str, Any]) -> set[tuple[str, str, str, Any]]:
+    return {(k, x["box"], x["port"], x.get("maxHops")) for k, xs in (r.get("routes") or {}).items() for x in xs}
+
+
+def _same_ways(body: ToolChangesTry, keys: dict[str, str], now_r: dict[str, Any], after_r: dict[str, Any],
+               room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]]) -> list[list[str]]:
+    """Every way of the flow that this request did not ask for is what it was (Codex 21 Nov 2026: a group port used
+    again may carry more than meant): the routes before and after, compared; only those asked for differ. Returns
+    the ways it adds ([from box:port, to box:port]: a put back keeps every other way, _still_needed).
+    The routes of the check keep the first way between two ports only (ROUTE_DUP): every piece of every other way
+    (pipes.ways) is also still there, as it was (Codex 21 Nov 2026)."""
+    before, after = _routes(now_r), _routes(after_r)
+    added, lost = after - before, before - after
+    want_add, want_lost = set(), set()
+    gone = {keys.get(c.box, c.box) for c in body.changes if c.do == "remove_box"}
+    for c in body.changes:
+        if c.do in ("connect", "disconnect"):
+            a, z = keys.get(c.from_.box, c.from_.box), keys.get(c.to.box, c.to.box)
+            if a in gone or z in gone:
+                continue
+            ap, zp = _port(nodes[a], "out", c.from_.port), _port(nodes[z], "in", c.to.port)
+            if c.do == "connect":
+                want_add.add((f"{a}:{ap}", z, zp, c.max_hops))
+            else:
+                want_lost |= {r for r in before if r[:3] == (f"{a}:{ap}", z, zp)}
+    want_lost |= {r for r in before if r[0].split(":", 1)[0] in gone or r[1] in gone}
+    # a way asked for and taken away again in the same request is neither
+    if added != want_add - want_lost or lost != want_lost - want_add:
+        def say(rs):
+            return "; ".join(f"{pipes.label(nodes, f.split(':', 1)[0]) if f.split(':', 1)[0] in nodes else f} → "
+                             f"{pipes.label(nodes, b) if b in nodes else b}" for f, b, _p, _h in sorted(rs, key=str)[:5])
+        extra, missing = (added - want_add) | (lost - want_lost), (want_add - added) | (want_lost - lost)
+        raise ToolError(409, "OTHER_WAYS_CHANGE", "ไม่รับ: การแก้นี้จะเปลี่ยนทางเดินของท่อเส้นอื่นด้วย"
+                        + (f" ({say(extra)})" if extra else "") + (f" · ทางที่ขอไม่เกิดขึ้น ({say(missing)})" if missing else "")
+                        + " · ให้หัวหน้าต่อบนจอ หรือบอกให้แก้เครื่องมือ")
+    lost_ways = {(r[0], f"{r[1]}:{r[2]}") for r in want_lost}
+    for (a, z), es in pipes.ways(room.nodes, room.edges).items():
+        if (a, z) in lost_ways or a.split(":", 1)[0] in gone or z.split(":", 1)[0] in gone:
+            continue
+        cut = [eid for eid in es if edges.get(eid) != room.edges.get(eid)]
+        if cut:
+            raise ToolError(409, "OTHER_WAYS_CHANGE", f"ไม่รับ: การแก้นี้จะตัดช่วงท่อ ({', '.join(cut[:3])}) ที่ทาง "
+                            f"{pipes.label(nodes, a.split(':', 1)[0])} → {pipes.label(nodes, z.split(':', 1)[0])} ใช้อยู่ · "
+                            "ให้หัวหน้าต่อบนจอ หรือบอกให้แก้เครื่องมือ")
+    return sorted([r[0], f"{r[1]}:{r[2]}"] for r in added)
+
+
 def _shown(plan: dict[str, Any]) -> dict[str, Any]:
     """The plan as the tool sees it (not the executors themselves)."""
+    th = plan.get("things") or {}
     return {
         "changes": [{"box": b, "label": i["label"], "what": i["said"]} for b, i in plan["boxes"].items()],
+        "said": plan.get("said") or [],
+        "pieces": {"boxes_added": sum(1 for k, t in th.items() if k.startswith("node:") and t["before"] is None),
+                   "boxes_removed": sum(1 for k, t in th.items() if k.startswith("node:") and t["after"] is None),
+                   "pipes_added": sum(1 for k, t in th.items() if k.startswith("edge:") and t["before"] is None),
+                   "pipes_removed": sum(1 for k, t in th.items() if k.startswith("edge:") and t["after"] is None),
+                   "changed": sorted(t["label"] for k, t in th.items() if k.startswith("node:") and t["fields"])},
         "scope": plan["scope"], "touches": plan["scope_items"],
         "new_errors": plan["new_errors"], "errors_before": plan["errors_before"], "old_versions": plan["old"],
     }
@@ -352,7 +768,8 @@ def apply(where: Where, who: Who, body: ToolChanges) -> dict[str, Any]:
                             "รอสักครู่แล้วลองใหม่ ถ้ายังไม่ได้ให้บอกเจ้าของ")
         fields = {"member_id": who.id, "request_id": body.request_id, "fp": _fp(body),
                   "who": {"id": who.id, "name": who.name, "side": who.side}, "why": body.why, "rollback": list(body.rollback),
-                  "state": "planned", "plan": {k: plan[k] for k in ("ops", "agents", "boxes", "scope_items")}, "created_at": q.now()}
+                  "state": "planned", "plan": {k: plan[k] for k in ("ops", "things", "made", "said", "ways_added", "agents", "boxes", "scope_items")},
+                  "created_at": q.now()}
         if again:
             if not reqs.update_one({"_id": again, "state": STOPPED},
                                    {"$set": fields, "$unset": {"finished_at": "", "error": ""}}).modified_count:
@@ -365,8 +782,9 @@ def apply(where: Where, who: Who, body: ToolChanges) -> dict[str, Any]:
             except DuplicateKeyError:
                 raise ToolError(409, "BUSY", "คำขอเลขนี้กำลังทำอยู่ · รอสักครู่แล้วส่งเลขเดิมอีกครั้ง") from None
         _die_after("planned")
-        if history.due(where.db, where.name):  # the flow as it was before, to go back to (as the room does)
-            history.point(where.db, where.name, room.flow())
+        if history.due(where.db, where.name) or set(STRUCTURE) & {c.do for c in body.changes}:
+            # the flow as it was before, to go back to (as the room does; a box or a pipe changed: every time)
+            history.point(where.db, where.name, room.flow(), "auto", who.name)
         try:
             _write_library(where, room, doc)
         except Exception:
@@ -454,13 +872,15 @@ def _put_library_back(where: Where, doc: dict[str, Any]) -> None:
 
 
 def _afters(plan: dict[str, Any]) -> dict[str, Any]:
-    return {op["id"]: op["set"]["executor"] for op in plan["ops"]}
+    """What each box whose words change runs after the change."""
+    return {b: plan["things"][f"node:{b}"]["after"]["executor"] for b in plan["boxes"]}
 
 
 def _at(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, str]:
     """Everything this change writes, as it is now: "before" (as it found it) · "after" (as it left it) · "other"
-    (someone else's). Each library Agent, and each box by what it runs; a box with an Agent must still hold that
-    Agent (taken off it and given words of its own is "other", even while the library is as the change left it)."""
+    (someone else's). Each library Agent; each box, gate, group and pipe by what the change wrote of it (a box's words
+    with its Agent ref: an Agent taken off it and words of its own given is "other", even while the library is as the
+    change left it · a pipe anybody changed, its ceiling too, is "other", Codex 21 Nov 2026)."""
     plan = doc["plan"]
     lib = _library(where.db, set(plan["agents"]))
     at: dict[str, str] = {}
@@ -468,14 +888,11 @@ def _at(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, str]:
         now = lib.get(aid)
         at[f"agent:{aid}"] = ("after" if now == {"name": ch["before"]["name"], "def": ch["after"]}
                               else "before" if now == ch["before"] else "other")
-    afters = _afters(plan)
-    for b, info in plan["boxes"].items():
-        node = room.nodes.get(b)
-        if node is None or box_agent(node) != info["agent"]:
-            at[f"box:{b}"] = "other"
-            continue
-        ex = _canon(node.get("executor"))
-        at[f"box:{b}"] = "after" if ex == _canon(afters[b]) else "before" if ex == _canon(info["was"]) else "other"
+    for key, th in plan["things"].items():
+        kind, oid = key.split(":", 1)
+        v = _view((room.nodes if kind == "node" else room.edges).get(oid), th["fields"])
+        at[key] = ("after" if v == _view(th["after"], th["fields"]) else "before" if v == _view(th["before"], th["fields"])
+                   else "other")
     return at
 
 
@@ -484,26 +901,97 @@ def _labels(plan: dict[str, Any], at: dict[str, str], state: str) -> str:
     for k, v in at.items():
         if v == state:
             kind, key = k.split(":", 1)
-            out.append(f"กล่อง {plan['boxes'][key]['label']}" if kind == "box" else f"Agent {plan['agents'][key]['before']['name']}")
+            th = plan["things"].get(k)
+            out.append(f"Agent {plan['agents'][key]['before']['name']}" if kind == "agent"
+                       else f"ท่อ {_pipe_words(plan, th)}" if kind == "edge" else f"{th['label']}")
     return ", ".join(out)
 
 
-def _undo(where: Where, room: live.Room, doc: dict[str, Any]) -> bool:
+def _pipe_words(plan: dict[str, Any], th: dict[str, Any]) -> str:
+    e = th["after"] or th["before"] or {}
+    names = {k.split(":", 1)[1]: t["label"] for k, t in plan["things"].items() if k.startswith("node:")}
+    a, b = (e.get("from") or {}).get("node"), (e.get("to") or {}).get("node")
+    return f"{names.get(a, a)} → {names.get(b, b)}"
+
+
+def _undo(where: Where, room: live.Room, doc: dict[str, Any]) -> tuple[bool, list[str], list[str]]:
     """A change that will not finish (holding room.lock): what it wrote goes back, what anybody else wrote stays: an
-    Agent only while the library still has this change's words, a box only while it still runs them. Done again
-    after a stop (all of it is "only while"). True when the folder has it too."""
+    Agent only while the library still has this change's words, a box / gate / pipe only while it is as the change
+    left it. And what someone else's work needs since stays too (_still_needed). Done again after a stop (all of it
+    is "only while"). (True when the folder has it too, what stayed, the pipes not put back)."""
     plan = doc["plan"]
     _put_library_back(where, doc)
-    afters = _afters(plan)
-    back = [{"k": "node", "id": b, "set": {"executor": i["was"]}} for b, i in plan["boxes"].items()
-            if b in room.nodes and _canon(room.nodes[b].get("executor")) == _canon(afters[b])]
+    at = _at(where, room, doc)
+    back, stays, skipped = _still_needed(plan, room, {k for k, v in at.items() if v == "after" and k in plan["things"]})
     if back:
-        live.put_checked(room, back, f"tool:{doc['who']['id']}", doc["who"]["name"])
+        live.put_checked(room, _ops(plan["things"], "before", back), f"tool:{doc['who']['id']}", doc["who"]["name"])
     _die_after("undo-room")
-    # written even when no box went back here: after a stop the room opens with the boxes of an Agent as the library
+    # written even when nothing went back here: after a stop the room opens with the boxes of an Agent as the library
     # has them now (put back), while the folder may still hold this change's words for them (a later save of the
     # owner's screen would take those as newer and put them back in the library: api._sync_agents)
-    return live.write_now(where.db, room, where.project_lock) is None
+    return live.write_now(where.db, room, where.project_lock) is None, stays, skipped
+
+
+def _play(nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]], ops: list[dict[str, Any]]) -> None:
+    """Ops on copies, as live.put_checked puts them in the room."""
+    for op in ops:
+        oid = op["id"]
+        if op["k"] == "edge":
+            if op["v"] is None:
+                edges.pop(oid, None)
+            else:
+                edges[oid] = {**op["v"], "id": oid}
+        elif op.get("del"):
+            nodes.pop(oid, None)
+        else:
+            cur = nodes.get(oid) or {"id": oid}
+            nodes[oid] = {k: v for k, v in {**cur, **op["set"]}.items() if k not in (op.get("unset") or [])}
+
+
+def _still_needed(plan: dict[str, Any], room: live.Room, back: set[str]) -> tuple[set[str], list[str], list[str]]:
+    """Of what would go back, what someone else's work needs since (Codex 21 Nov 2026: someone changed the ceiling of
+    the change's pipe and piped C into the same group port; the put back took the port away and left two pipes
+    pointing at nothing): kept, and said. Tried on copies until nothing else is found:
+      - a pipe left would point at a box, gate or port no longer there: that box / group stays as it is now; but a
+        pipe the change took away, whose end someone else removed since, is not put back (their removal stays:
+        Codex 21 Nov 2026, vs removed while stopped and e_vs put back pointing at nothing)
+      - a way of someone else (not one this change made) would not go through any more: every piece of it stays
+    (what goes back, what stays and why, the pipes not put back)"""
+    ours = {tuple(w) for w in plan.get("ways_added") or []}
+    before = pipes.ways(room.nodes, room.edges)
+    theirs = {w: es for w, es in before.items() if w not in ours}
+    stays: set[str] = set()
+    skipped: set[str] = set()
+    while True:
+        nodes, edges = dict(room.nodes), dict(room.edges)
+        _play(nodes, edges, _ops(plan["things"], "before", back))
+        keep, skip = set(), set()
+        for e in edges.values():
+            for end in (e.get("from") or {}, e.get("to") or {}):
+                n = nodes.get(end.get("node"))
+                ports = {p.get("id") for p in [*((n or {}).get("inputs") or []), *((n or {}).get("outputs") or [])]}
+                if n is None or end.get("port") not in ports:
+                    mine = f"edge:{e['id']}"
+                    if mine in back and plan["things"][mine]["after"] is None:
+                        skip.add(mine)  # the change took it away; putting it back now has nothing to plug into
+                    else:
+                        keep.add(f"node:{end.get('node')}")
+        after = pipes.ways(nodes, edges)
+        for w, es in theirs.items():
+            if w not in after:
+                keep |= {f"edge:{eid}" for eid in es}
+                for eid in es:
+                    e = room.edges.get(eid) or {}
+                    keep |= {f"node:{(e.get(s) or {}).get('node')}" for s in ("from", "to")}
+        keep &= back
+        if not keep and not skip:
+            break
+        back -= keep | skip
+        stays |= keep
+        skipped |= skip
+    said = sorted({plan["things"][k]["label"] if k.startswith("node:") else f"ท่อ {_pipe_words(plan, plan['things'][k])}"
+                   for k in stays})
+    return back, said, sorted(f"ท่อ {_pipe_words(plan, plan['things'][k])}" for k in skipped)
 
 
 def _fail(where: Where, room: live.Room, doc: dict[str, Any], error: str) -> dict[str, Any]:
@@ -511,22 +999,33 @@ def _fail(where: Where, room: live.Room, doc: dict[str, Any], error: str) -> dic
     reqs = _requests(where)
     if doc["state"] != "undoing":
         doc = _step(reqs, doc, "undoing", error=error)
-    if _undo(where, room, doc):
+    written, stays, skipped = _undo(where, room, doc)
+    if stays:
+        error = f"{error} · {', '.join(stays)} ยังอยู่ เพราะมีคนต่อท่อเข้าแล้ว"
+    if skipped:
+        error = f"{error} · ไม่ได้ใส่{', '.join(skipped)} กลับ เพราะปลายท่อถูกลบไปแล้ว"
+    if written:
         return _end(reqs, doc, FAILED, error=error)
     room.on_written[doc["_id"]] = lambda: _end(reqs, doc, FAILED, error=error)  # the room writes it by itself
     return doc
 
 
+def _marks(plan: dict[str, Any]) -> list[str]:
+    """What the mark in the flow file names: the nodes by their ids, the pipes as "edge:<id>" (live._diff_in)."""
+    return sorted(k.split(":", 1)[1] if k.startswith("node:") else k for k in plan["things"])
+
+
 def _finish(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, Any]:
-    """From "library" on (holding room.lock): the boxes in the room, the folder, the history, done."""
+    """From "library" on (holding room.lock): the boxes and pipes in the room, the folder, the history, done."""
     reqs = _requests(where)
     who = doc["who"]
     plan = doc["plan"]
     if doc["state"] in ("planned", "library"):
-        todo = [op for op in plan["ops"] if _canon((room.nodes.get(op["id"]) or {}).get("executor")) != _canon(op["set"]["executor"])]
+        at = _at(where, room, doc)
+        todo = {k for k in plan["things"] if at[k] != "after"}
         if todo:  # their old versions are kept already (_keep_old, before the record was written)
-            live.put_checked(room, todo, f"tool:{who['id']}", who["name"])
-        live.mark(room, doc["_id"], list(plan["boxes"]), _open_ids(where))
+            live.put_checked(room, _ops(plan["things"], "after", todo), f"tool:{who['id']}", who["name"])
+        live.mark(room, doc["_id"], _marks(plan), _open_ids(where))
         doc = _step(reqs, doc, "room", room=room.epoch, rev=room.rev)
         _die_after("room")
     room.on_written.pop(doc["_id"], None)
@@ -539,15 +1038,15 @@ def _finish(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, Any
 def _written(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, Any]:
     """The room wrote the folder (holding room.lock). A file of another program that came in since this change went
     into the room (it goes in first when the room writes, live._write; a write that failed may have brought it
-    already) may have put a box back: then this change did not happen, and it says so."""
+    already) may have put a box or a pipe back: then this change did not happen, and it says so."""
     _die_after("written")
     plan = doc["plan"]
-    hit = {op["id"] for op in live.came_in(room, doc["rev"]) if op.get("k") == "node"}
+    hit = {f"{op.get('k')}:{op.get('id')}" for op in live.came_in(room, doc["rev"])}
     at = _at(where, room, doc)
-    lost = [b for b in plan["boxes"] if b in hit and at[f"box:{b}"] != "after"]
+    lost = [k for k in plan["things"] if k in hit and at[k] != "after"]
     if lost:
-        return _fail(where, room, doc, "ระหว่างบันทึก มีไฟล์ผังจากโปรแกรมอื่นเข้ามาแทนกล่อง "
-                     + ", ".join(plan["boxes"][b]["label"] for b in lost) + " จึงคืนการแก้นี้ทั้งหมด")
+        return _fail(where, room, doc, "ระหว่างบันทึก มีไฟล์ผังจากโปรแกรมอื่นเข้ามาแทน "
+                     + _labels(plan, {k: "x" for k in lost}, "x") + " จึงคืนการแก้นี้ทั้งหมด")
     doc = _step(_requests(where), doc, "folder")
     _die_after("folder")
     return _done(where, doc)
@@ -559,19 +1058,35 @@ def _done(where: Where, doc: dict[str, Any], later: str = "") -> dict[str, Any]:
     plan = doc["plan"]
     key = f"tool:{doc['_id']}"  # this record's: sent again it is one entry; a new record (the id used again after
     # the first expired, 7 days) is an entry of its own (Codex 21 Nov 2026)
-    labels = ", ".join(i["label"] for i in plan["boxes"].values())
+    said = " · ".join(plan.get("said") or [])
     if not store.for_flow(where.db, where.name).edit_log.find_one({"key": key}, {"_id": 1}):
         back = f" (ย้อนรุ่น: {', '.join(plan['boxes'][b]['label'] for b in doc.get('rollback') or [])})" if doc.get("rollback") else ""
-        history.record(where.db, where.name, who["name"], who["side"],
-                       [{"key": key, "text": f"🧰 แก้คำสั่งกล่อง {labels}{back}: {doc['why']}"}])
+        history.record(where.db, where.name, who["name"], who["side"], [{"key": key, "text": f"🧰 {said}{back}: {doc['why']}"}])
     result = {"done": True, "request_id": doc["request_id"], "factory": where.name,
               "changes": [{"box": b, "label": i["label"], "what": i["said"]} for b, i in plan["boxes"].items()],
-              "history": f"{who['name']} แก้คำสั่งกล่อง {labels}",
+              "said": plan.get("said") or [], "made": plan.get("made") or {},
+              "history": f"{who['name']} {said}",
               **({"changed_since": f"{later} ถูกคนอื่นแก้ต่อหลังจากนั้น (เก็บของเขาไว้)"} if later else {})}
     return _end(_requests(where), doc, DONE, result=result)
 
 
 # ---------------------------------------------------------------- after a stop
+
+def _upgrade(doc: dict[str, Any]) -> dict[str, Any]:
+    """A record of step 1 (474b47c: plan = ops, agents, boxes, scope_items; every op set a box's executor) as step 3
+    reads it (Codex 21 Nov 2026: one still open when the Server is updated would be skipped at start, KeyError)."""
+    plan = doc["plan"]
+    if "things" in plan:
+        return doc
+    things = {}
+    for op in plan["ops"]:
+        b = op["id"]
+        info = plan["boxes"][b]
+        things[f"node:{b}"] = {"before": {"executor": info["was"]}, "after": {"executor": op["set"]["executor"]},
+                               "fields": ["executor"], "label": info["label"]}
+    labels = ", ".join(i["label"] for i in plan["boxes"].values())
+    return {**doc, "plan": {**plan, "things": things, "made": {}, "said": [f"แก้คำสั่งกล่อง {labels}"], "ways_added": []}}
+
 
 def _settle(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, Any]:
     """A change not finished (holding room.lock), decided from what is there, not from the state alone (a stop can
@@ -582,6 +1097,7 @@ def _settle(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, Any
         someone else's on any of it              what this change wrote goes back, theirs stays · failed
         all as it found it                       nothing written: stopped (the same request sent again goes on)
         some as it left it, the rest as found    the rest is written, then finished"""
+    doc = _upgrade(doc)
     plan = doc["plan"]
     if doc["state"] == "undoing":
         return _fail(where, room, doc, doc.get("error") or "")

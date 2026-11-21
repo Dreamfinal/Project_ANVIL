@@ -611,13 +611,97 @@ class ToolEditText(Strict):
         return self
 
 
-ToolChange = ToolEditText  # more kinds (files, boxes, pipes) come as a union on "do" (item 189 steps 2–3)
+# ---- boxes and pipes (item 189 step 3; plan: data/เครื่องมือAIทีม/แผนขั้น3.md, checked by Codex)
+ToolKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,19}$")]  # a new box's name within one request
+PortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+# the gates the tool may add: not a clock (it starts runs by itself), not "not" (it cannot run)
+TOOL_GATES = ("receive", "send", "or", "xor", "and", "filter", "memory", "store", "delay", "timeout", "buffer", "valve")
+TOOL_ADD_MAX, TOOL_REMOVE_MAX, TOOL_PIPES_MAX = 10, 5, 30
+
+
+class ToolAddBox(Strict):
+    """A new AI box (agents_md = its AGENTS.md) or an empty one (agents_md null). group = the group it goes in, or
+    null = the top of the flow (said, never guessed). The Server gives it its id and its place; the changes after it
+    in the same request name it by key."""
+    do: Literal["add_box"]
+    key: ToolKey
+    label: Text
+    group: Text | None
+    inputs: Annotated[list[PortName], Field(max_length=10)]
+    outputs: Annotated[list[PortName], Field(max_length=10)]
+    agents_md: Annotated[str, StringConstraints(min_length=1, max_length=TOOL_TEXT_MAX)] | None
+
+
+class ToolAddGate(Strict):
+    """A new gate; its ports are its kind's. config = its settings, checked as the screen's are (ตรวจผัง); a receive
+    gate not told autostart does not start runs by itself."""
+    do: Literal["add_gate"]
+    key: ToolKey
+    gate: Literal[TOOL_GATES]  # type: ignore[valid-type]
+    label: Text
+    group: Text | None
+    config: Annotated[dict[str, Any], Field(max_length=20)] = {}
+
+
+class ToolRemoveBox(Strict):
+    """A box or a gate goes, with its pipes (its base must be in base: what was not read is not removed). Its library
+    Agent stays in the library."""
+    do: Literal["remove_box"]
+    box: Text
+
+
+class ToolAddPort(Strict):
+    do: Literal["add_port"]
+    box: Text
+    side: Literal["in", "out"]
+    name: PortName
+
+
+class ToolEnd(Strict):
+    """One end of a pipe: a box or gate (its id, or the key of one added in this request) and its port (its name,
+    found once on that side, or its id)."""
+    box: Text
+    port: PortName
+
+
+class ToolConnect(Strict):
+    """One pipe from a way out to a way in; through the frames of groups the Server adds only the ports missing."""
+    do: Literal["connect"]
+    from_: ToolEnd = Field(alias="from")
+    to: ToolEnd
+    max_hops: Annotated[int, Field(ge=1, le=1000)] | None = None
+
+
+class ToolDisconnect(Strict):
+    """That one pipe goes (its pieces inside groups too); what another pipe still uses stays."""
+    do: Literal["disconnect"]
+    from_: ToolEnd = Field(alias="from")
+    to: ToolEnd
+
+
+ToolChange = Annotated[ToolEditText | ToolAddBox | ToolAddGate | ToolRemoveBox | ToolAddPort | ToolConnect | ToolDisconnect,
+                       Field(discriminator="do")]
 
 
 class ToolChangesTry(Strict):
-    """ลอง: what these changes would do. Nothing is written: not the room, not the library, not the history."""
-    base: Annotated[dict[Text, ToolBase], Field(min_length=1, max_length=50)]
-    changes: Annotated[list[ToolChange], Field(min_length=1, max_length=20)]
+    """ลอง: what these changes would do. Nothing is written: not the room, not the library, not the history.
+    base = what was read of every box whose words change or that is removed (and of no other)."""
+    base: Annotated[dict[Text, ToolBase], Field(max_length=50)]
+    changes: Annotated[list[ToolChange], Field(min_length=1, max_length=50)]
+
+    @model_validator(mode="after")
+    def _few(self):
+        n = lambda *k: sum(1 for c in self.changes if c.do in k)  # noqa: E731
+        if n("add_box", "add_gate") > TOOL_ADD_MAX:
+            raise ValueError(f"เพิ่มกล่อง/เกตได้ครั้งละไม่เกิน {TOOL_ADD_MAX}")
+        if n("remove_box") > TOOL_REMOVE_MAX:
+            raise ValueError(f"ลบกล่องได้ครั้งละไม่เกิน {TOOL_REMOVE_MAX}")
+        if n("connect", "disconnect") > TOOL_PIPES_MAX:
+            raise ValueError(f"ต่อ/ถอดท่อได้ครั้งละไม่เกิน {TOOL_PIPES_MAX} เส้น")
+        keys = [c.key for c in self.changes if c.do in ("add_box", "add_gate")]
+        if len(keys) != len(set(keys)):
+            raise ValueError("key ของกล่องใหม่ซ้ำกันในชุดเดียว")
+        return self
 
 
 class ToolChanges(ToolChangesTry):

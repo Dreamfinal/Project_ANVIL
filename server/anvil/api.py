@@ -1378,6 +1378,69 @@ def team_tool_apply(name: str, body: ToolChanges, tool: dict[str, Any] = Depends
     return apply(_tool_where(name), _tool_who(tool), body)
 
 
+@app.get("/api/team/tool/flows/{name}")
+def team_tool_flow(name: str, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    from .toolchange import read_flow
+    return read_flow(_tool_where(name), _tool_who(tool))
+
+
+@app.get("/api/team/tool/flows/{name}/check")
+def team_tool_check(name: str, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    from .toolchange import check_now
+    return check_now(_tool_where(name))
+
+
+@app.get("/api/team/tool/flows/{name}/history")
+def team_tool_history(name: str, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    from .toolchange import edits_of
+    return edits_of(_tool_where(name))
+
+
+@app.get("/api/team/tool/flows/{name}/runs")
+def team_tool_runs(name: str, limit: int = 20, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    from .toolchange import runs_of
+    return runs_of(_tool_where(name), limit)
+
+
+@app.get("/api/team/tool/runs/{run_id}")
+def team_tool_run(run_id: str, box: str | None = None, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    from .teamshare import open_run
+    from .toolchange import read_run
+    db = get_db()
+    open_run(db, run_id)
+    return read_run(db, run_id, box)
+
+
+@app.get("/api/tool/flows/{name}", dependencies=[Depends(require_admin)])
+def owner_tool_flow(name: str) -> dict[str, Any]:
+    from .toolchange import read_flow
+    return read_flow(_tool_where(name), _owner_tool())
+
+
+@app.get("/api/flows/{name}/check", dependencies=[Depends(require_admin)])
+def owner_tool_check(name: str) -> dict[str, Any]:
+    from .toolchange import check_now
+    return check_now(_tool_where(name))
+
+
+@app.get("/api/flows/{name}/history", dependencies=[Depends(require_admin)])
+def owner_tool_history(name: str) -> dict[str, Any]:
+    from .toolchange import edits_of
+    return edits_of(_tool_where(name))
+
+
+@app.get("/api/flows/{name}/runs", dependencies=[Depends(require_admin)])
+def owner_tool_runs(name: str, limit: int = 20) -> dict[str, Any]:
+    from .toolchange import runs_of
+    return runs_of(_tool_where(name), limit)
+
+
+@app.get("/api/tool/runs/{run_id}", dependencies=[Depends(require_admin)])
+def owner_tool_run(run_id: str, box: str | None = None) -> dict[str, Any]:
+    from .toolchange import read_run
+    return read_run(get_db(), run_id, box)
+
+
 @app.get("/api/flows/{name}/boxes/{box}", dependencies=[Depends(require_admin)])
 def owner_tool_box(name: str, box: str) -> dict[str, Any]:
     from .toolchange import read_box

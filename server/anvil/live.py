@@ -293,14 +293,28 @@ def opened(db: Database, name: str, folder: Path, project_lock: Any):
 
 
 def put_checked(room: Room, ops: list[dict[str, Any]], cid: str, who: str) -> None:
-    """Node ops toolchange.py has already checked (what was read, locks, the library written by itself): into the
-    room as they are. Not _apply: that writes the library (_agent_ok), which a change of the tool does first itself.
-    Holding room.lock."""
+    """Ops toolchange.py has already checked (what was read, locks, the library written by itself): into the room as
+    they are, every kind (a box's fields · a new box · a box away · a pipe, item 189 step 3). Not _apply: that writes
+    the library (_agent_ok), which a change of the tool does first itself. Holding room.lock."""
     t = time.time()
     for op in ops:
-        oid, fields = op["id"], op["set"]
-        room.nodes[oid] = {**room.nodes[oid], **fields}
-        room.add({"k": "node", "id": oid, "set": fields, "unset": []}, cid, who)
+        oid = op["id"]
+        if op["k"] == "edge":
+            if op["v"] is None:
+                if room.edges.pop(oid, None) is not None:
+                    room.add({"k": "edge", "id": oid, "v": None}, cid, who)
+            else:
+                room.edges[oid] = {**op["v"], "id": oid}
+                room.add({"k": "edge", "id": oid, "v": room.edges[oid]}, cid, who)
+        elif op.get("del"):
+            if room.nodes.pop(oid, None) is not None:
+                room.add({"k": "node", "id": oid, "del": True}, cid, who)
+        else:
+            cur = room.nodes.get(oid)
+            fields, unset = op["set"], op.get("unset") or []
+            room.nodes[oid] = {k: v for k, v in {**(cur or {"id": oid}), **fields}.items() if k not in unset}
+            room.labels[oid] = str(room.nodes[oid].get("label") or oid)
+            room.add({"k": "node", "id": oid, "set": fields, "unset": unset, **({"new": True} if cur is None else {})}, cid, who)
     room.dirty, room.changed_at = True, t
 
 
@@ -315,7 +329,7 @@ def write_now(db: Database, room: Room, project_lock: Any) -> str | None:
 # 🧰 A change of the AI tool, in the flow file itself (Codex 21 Nov 2026): the folder written with the change in it,
 # and the Server stopped before its record (toolchange.change_requests) said so; after the stop the boxes alone cannot
 # say whether it went in and someone changed them after, or never went in. {record id: [its boxes]}, the last few;
-# a file of another program or a going back that changes one of those boxes takes its mark away (_diff_in).
+# a file of another program or a going back that changes one of those boxes or pipes takes its mark away (_diff_in).
 TOOL_MARKS, KEEP_MARKS = "tool_changes", 20
 
 
@@ -496,19 +510,21 @@ def _diff_in(db: Database, room: Room, flow: dict[str, Any], t: float, who: str 
         room.add({"k": "node", "id": oid, "set": s, "unset": u, **({"new": True} if cur is None else {})}, "", who)
         hit.add(oid)
         n += 1
-    marks = room.meta.get(TOOL_MARKS)
-    if isinstance(marks, dict) and any(set(b) & hit for b in marks.values()):  # the folder no longer shows they went in
-        room.meta[TOOL_MARKS] = {k: b for k, b in marks.items() if not set(b) & hit}
     for oid in list(room.edges):
         if oid not in now_edges:
             del room.edges[oid]
             room.add({"k": "edge", "id": oid, "v": None}, "", who)
+            hit.add(f"edge:{oid}")
             n += 1
     for oid, edge in now_edges.items():
         if room.edges.get(oid) != edge:
             room.edges[oid] = edge
             room.add({"k": "edge", "id": oid, "v": edge}, "", who)
+            hit.add(f"edge:{oid}")
             n += 1
+    marks = room.meta.get(TOOL_MARKS)  # a mark names boxes by id, pipes as "edge:<id>" (toolchange._marks)
+    if isinstance(marks, dict) and any(set(b) & hit for b in marks.values()):  # the folder no longer shows they went in
+        room.meta[TOOL_MARKS] = {k: b for k, b in marks.items() if not set(b) & hit}
     return n
 
 
