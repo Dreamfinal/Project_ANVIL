@@ -35,7 +35,7 @@ HOW = {
     "L2": "add a permission check: dependencies=[Depends(require_admin)], or member: dict = Depends(require_member / "
           "require_member_edit), Depends(require_worker), Depends(worker_or_admin). A route anyone may call says why "
           "with @open_route(\"...\") under the @app line.",
-    "L3": "a /api/team/flows/{name} route must call teamshare.check_open(db, name) (directly or through a helper that "
+    "L3": "a /api/team/flows/{name} (or /api/team/tool/flows/{name}) route must call teamshare.check_open(db, name) (directly or through a helper that "
           "does); a /api/team/runs/{run_id} route must call open_run or own_run. Example: team_stock_delete in api.py.",
     "L4": "this name is the central database; runs, jobs, packets … live in each factory's own database. Get it with "
           "q.on_run(db, run_id), q.on_job, q.on_version, store.for_flow(db, name) or store.by_key.",
@@ -51,7 +51,7 @@ BUCKET_WRITES = {"upload_from_stream", "upload_from_stream_with_id", "open_uploa
                  "delete", "rename"}
 
 GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "worker_or_admin",
-          "require_disclosure_job"}
+          "require_disclosure_job", "require_tool", "require_tool_edit"}
 VERBS = {"get", "post", "put", "delete", "patch"}
 # what reaches the central database (store.py's own helpers are where the line between the two is drawn)
 CENTRAL_CALLS = {"get_db", "central", "connect"}
@@ -200,7 +200,7 @@ def rule_l3(file: str, tree: ast.AST, reach: dict[str, set[str]]) -> list[Hit]:
         if not route:
             continue
         verb, path, _ = route
-        if path.startswith("/api/team/flows/{name}"):
+        if path.startswith(("/api/team/flows/{name}", "/api/team/tool/flows/{name}")):
             need = {"check_open"}
         elif path.startswith("/api/team/runs/{run_id}"):
             need = {"open_run", "own_run"}

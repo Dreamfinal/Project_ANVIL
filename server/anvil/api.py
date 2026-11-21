@@ -38,7 +38,8 @@ from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissi
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
-                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, UnusedFilesDelete,
+                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin,
+                     UnusedFilesDelete,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
 from .gunzip import GunzipBody
@@ -201,6 +202,17 @@ async def lifespan(_app: FastAPI):
         get_db()
     except Exception as e:  # MongoDB not up yet: the first request connects (and moves) instead
         print(f"[anvil] database: {e!r}", flush=True)
+    try:  # 🛡 old versions the database did not take before the Server stopped (past.py): known again before any request
+        from .past import load as load_past
+        load_past(get_db, DATA_DIR)  # the database not up yet: past.flush() reads them later
+    except Exception as e:  # noqa: BLE001
+        print(f"[anvil] old versions waiting: {e!r}", flush=True)
+    try:  # 🧰 changes of the AI tool the Server stopped in the middle of: finished or put back before any request
+        from .toolchange import recover
+        if recover(_tool_place, get_db()):
+            print("[anvil] AI tool: changes left half way finished or put back", flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"[anvil] AI tool changes after a stop: {e!r}", flush=True)
     # the routes written as plain def run on these threads: 40 (AnyIO's own number) were taken by a few slow claims
     # while the heartbeats behind them waited past their lease (phase 7 item 146)
     anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
@@ -303,6 +315,23 @@ def require_member(x_member_key: str | None = Header(default=None)) -> dict[str,
 def require_member_edit(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
     from .members import check
     return check(get_db(), x_member_key, "edit")
+
+
+def require_tool(x_anvil_tool_key: str | None = Header(default=None),
+                 x_anvil_tool: str | None = Header(default=None)) -> dict[str, Any]:
+    """🧰 A member's AI tool (phase 7 item 189), in a version the Server still takes. Never the owner, wherever it
+    calls from (is_local is not asked), and no member or worker route takes its key."""
+    from .members import check_tool
+    from .toolchange import check_version
+    return check_tool(get_db(), x_anvil_tool_key, "view", check_version(x_anvil_tool))
+
+
+def require_tool_edit(x_anvil_tool_key: str | None = Header(default=None),
+                      x_anvil_tool: str | None = Header(default=None)) -> dict[str, Any]:
+    """The same, for a change: the member may edit now (put back to view only after ลอง, ส่งจริง is refused)."""
+    from .members import check_tool
+    from .toolchange import check_version
+    return check_tool(get_db(), x_anvil_tool_key, "edit", check_version(x_anvil_tool))
 
 
 # The team web lives on another address (Cloudflare): only the member calls may be called from there.
@@ -521,22 +550,12 @@ def compile_endpoint(body: FlowDoc) -> dict[str, Any]:
     """What is wrong with the flow on the screen, as issues (never refused for its content: a body that is not a
     flow at all is)."""
     from .agents import box_agent, resolve
+    from .compile import for_editor
+    from .flowcheck import check
     flow = body.doc()
     if any(box_agent(n) for n in flow.get("nodes") or []):
         flow = resolve(get_db(), flow)  # check the Agents as the library has them
-    r = compile_flow(flow)
-    from .panelstore import main_ref, panel_issues
-    if any(isinstance((n.get("executor") or {}).get("panel"), dict) for n in flow.get("nodes") or []) or main_ref(get_db()):
-        # control panels live in stored files: check what they build into (cached, so cheap on every edit)
-        extra = panel_issues(get_db(), flow)
-        r["issues"] += extra
-        r["ok"] = r["ok"] and not any(i["level"] == "error" for i in extra)
-    if any((n.get("gate") or {}).get("type") == "send" for n in flow.get("nodes") or []):
-        # pipes to other factories (phase 7 10C): is the other factory and its inbox still there
-        from .factories import link_issues
-        r["issues"] += link_issues(flow, r, _saved_flow)
-    from .compile import for_editor
-    return for_editor(r)
+    return for_editor(check(get_db(), flow, _saved_flow))
 
 
 def _saved_flow(name: str) -> dict[str, Any] | None:
@@ -764,33 +783,34 @@ def _sync_agents(db, r: dict[str, Any]) -> int:
     """A project's boxes carry their Agent; the library may hold another version of it. The newer one wins:
     the folder's when its files (or the save) are newer than the library's last change — an AGENTS.md edited
     with another program, or a copy brought from another machine — otherwise the library's, as before."""
-    from .agents import AgentError, box_agent, update
+    from .agents import LOCK, AgentError, box_agent, update
     nodes = [n for n in r["flow"].get("nodes") or [] if box_agent(n)]
     if not nodes:
         return 0
-    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": [box_agent(n) for n in nodes]}})}
-    try:
-        saved = datetime.fromisoformat(r.get("saved_at") or "").timestamp()
-    except ValueError:
-        saved = 0.0
-    canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
-    done = 0
-    for n in nodes:
-        a = lib.get(box_agent(n))
-        if not a:
-            continue
-        mine = {k: v for k, v in n["executor"].items() if k != "agent"}
-        if canon(mine) == canon(a.get("def") or {}):
-            continue
-        at = a.get("updated_at")
-        lib_time = at.replace(tzinfo=at.tzinfo or timezone.utc).timestamp() if isinstance(at, datetime) else 0.0
-        if max(saved, r["newest"].get(str(n.get("id")), 0.0)) > lib_time + 1:
-            try:
-                update(db, a["_id"], AgentUpdate.model_validate({"def": mine}))
-                done += 1
-            except AgentError:
-                pass
-    return done
+    with LOCK:  # read the library and write the folder's newer Agents as one (agents.LOCK)
+        lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": [box_agent(n) for n in nodes]}})}
+        try:
+            saved = datetime.fromisoformat(r.get("saved_at") or "").timestamp()
+        except ValueError:
+            saved = 0.0
+        canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
+        done = 0
+        for n in nodes:
+            a = lib.get(box_agent(n))
+            if not a:
+                continue
+            mine = {k: v for k, v in n["executor"].items() if k != "agent"}
+            if canon(mine) == canon(a.get("def") or {}):
+                continue
+            at = a.get("updated_at")
+            lib_time = at.replace(tzinfo=at.tzinfo or timezone.utc).timestamp() if isinstance(at, datetime) else 0.0
+            if max(saved, r["newest"].get(str(n.get("id")), 0.0)) > lib_time + 1:
+                try:
+                    update(db, a["_id"], AgentUpdate.model_validate({"def": mine}))
+                    done += 1
+                except AgentError:
+                    pass
+        return done
 
 
 @app.get("/api/projects/{name}/load", dependencies=[Depends(require_admin)])
@@ -1271,6 +1291,109 @@ def team_flow_edits(name: str, member: dict[str, Any] = Depends(require_member))
     db = get_db()
     check_open(db, name)
     return listing(db, name, me=member["_id"])
+
+
+# ---- 🧰 the AI tool (phase 7 item 189 · anvil/toolchange.py · members.py "the AI tool's key")
+# Owner 21 Nov 2026: the team's Claude / Codex edit factories through a tool (MCP) instead of dragging the screen.
+# The owner's routes and the team's call the same functions; the team's add the member and check_open.
+
+def _tool_place(name: str) -> "Any":
+    """The factory as toolchange.py needs it (None when it has no folder): no check of who may, see _tool_where."""
+    from .agents import uses
+    from .toolchange import Where
+    folder = _project_folder(name)
+    if folder is None:
+        return None
+    return Where(get_db(), name, folder, _project_lock, lambda: uses(FLOW_DIR, _project_files()), _saved_flow)
+
+
+def _tool_where(name: str) -> "Any":
+    """A factory open to the team, on both sides: a change goes in through its live room, so every screen that has
+    it open (the owner's too) sees it at once; the owner's screen of a flow not open to the team is not in a room
+    and would save over it."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    where = _tool_place(name)
+    if where is None:
+        raise ProjectError(404, f"ไม่พบโฟลเดอร์ของโรงงาน {name}", "NOT_FOUND")
+    return where
+
+
+def _tool_who(member: dict[str, Any]) -> "Any":
+    from .toolchange import Who
+    return Who(member["_id"], f"{member['name']} · AI", "team")
+
+
+def _owner_tool() -> "Any":
+    from .toolchange import Who
+    return Who("owner", "หัวหน้า · AI", "boss")
+
+
+@app.post("/api/team/tool/ticket")
+def team_tool_ticket(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """A one-time ticket for the member's AI tool (the zip of the team web carries it)."""
+    from .members import new_tool_ticket
+    return {"ticket": new_tool_ticket(get_db(), member)}
+
+
+@app.post("/api/team/tool/join")
+@open_route("the AI tool trades its one-time ticket for its key (members.join_tool checks the ticket)")
+def team_tool_join(body: ToolJoin, x_anvil_tool: str | None = Header(default=None)) -> dict[str, Any]:
+    from .members import join_tool
+    from .toolchange import check_version, versions
+    v = check_version(x_anvil_tool)
+    return {**join_tool(get_db(), body.ticket), "versions": versions(v)}
+
+
+@app.get("/api/team/tool/me")
+def team_tool_me(tool: dict[str, Any] = Depends(require_tool), x_anvil_tool: str | None = Header(default=None)) -> dict[str, Any]:
+    from .members import ROLES
+    from .toolchange import versions
+    return {"name": tool["name"], "role": tool.get("role"), "role_label": ROLES.get(tool.get("role") or "", ""),
+            "versions": versions(x_anvil_tool or "")}
+
+
+@app.get("/api/team/tool/flows")
+def team_tool_flows(tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    """The factories the owner opened to the team (the only ones the tool reaches)."""
+    from .teamshare import shared
+    return {"flows": shared(get_db())}
+
+
+@app.get("/api/team/tool/flows/{name}/boxes/{box}")
+def team_tool_box(name: str, box: str, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    from .toolchange import read_box
+    return read_box(_tool_where(name), _tool_who(tool), box)
+
+
+@app.post("/api/team/tool/flows/{name}/changes/try")
+def team_tool_try(name: str, body: ToolChangesTry, tool: dict[str, Any] = Depends(require_tool_edit)) -> dict[str, Any]:
+    from .toolchange import attempt
+    return attempt(_tool_where(name), _tool_who(tool), body)
+
+
+@app.post("/api/team/tool/flows/{name}/changes")
+def team_tool_apply(name: str, body: ToolChanges, tool: dict[str, Any] = Depends(require_tool_edit)) -> dict[str, Any]:
+    from .toolchange import apply
+    return apply(_tool_where(name), _tool_who(tool), body)
+
+
+@app.get("/api/flows/{name}/boxes/{box}", dependencies=[Depends(require_admin)])
+def owner_tool_box(name: str, box: str) -> dict[str, Any]:
+    from .toolchange import read_box
+    return read_box(_tool_where(name), _owner_tool(), box)
+
+
+@app.post("/api/flows/{name}/changes/try", dependencies=[Depends(require_admin)])
+def owner_tool_try(name: str, body: ToolChangesTry) -> dict[str, Any]:
+    from .toolchange import attempt
+    return attempt(_tool_where(name), _owner_tool(), body)
+
+
+@app.post("/api/flows/{name}/changes", dependencies=[Depends(require_admin)])
+def owner_tool_apply(name: str, body: ToolChanges) -> dict[str, Any]:
+    from .toolchange import apply
+    return apply(_tool_where(name), _owner_tool(), body)
 
 
 # 📚 each machine's own shelf, seen by the others (phase 7 item 111, owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมัน
@@ -1969,9 +2092,11 @@ def fs_browse(request: Request, path: str | None = None) -> dict[str, Any]:
 # ---------------------------------------------------------------- Agent library (phase 3 section 10)
 
 def _agents_call(fn, *args):
-    from .agents import AgentError
+    from .agents import AgentError, OldNotKept
     try:
         return fn(*args)
+    except OldNotKept as e:  # with its code: the screen keeps what was typed and sends it again (agents.OldNotKept)
+        raise ProjectError(e.status, str(e), "OLD_NOT_KEPT") from None
     except AgentError as e:
         raise HTTPException(e.status, str(e))
 

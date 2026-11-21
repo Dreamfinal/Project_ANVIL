@@ -129,7 +129,8 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
 
   type Session = { alive: boolean; joined: boolean; epoch: string | null; rev: number; base: Maps; prev: Maps; baseKnown: boolean;
     undo: Group[]; redo: Group[]; mode: null | "undo" | "redo"; offline: boolean; paused: boolean; inFlight: boolean; again: boolean;
-    timer: number; last: number; baseSaved: number; baseKept: Maps | null; docTheirs: Maps | null; lastError: string };
+    timer: number; last: number; baseSaved: number; baseKept: Maps | null; docTheirs: Maps | null; lastError: string;
+    lastKeep: string };
   const s = useRef<Session | null>(null);
   const boxWant = useRef(new Set<string>());
   const agentWant = useRef<string | null>(null);
@@ -306,11 +307,22 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
       st.epoch = r.epoch;
       st.rev = r.rev;
       st.offline = false;
-      // refused: it is what the Server says it is
-      if (r.fix.length) {
+      // refused: it is what the Server says it is. "keep" (its old version could not be kept yet, live.NOT_KEPT_WHY):
+      // only the Server's side is put back, the screen keeps what was typed, so the next sync sends it again
+      const kept = r.fix.filter((f) => f.keep);
+      for (const f of kept) {
+        const m = f.k === "node" ? "nodes" : "edges";
+        if (f.v) (st.base[m] as Map<string, unknown>).set(f.id, f.v); else st.base[m].delete(f.id);
+      }
+      tidy(st.base, kept.filter((f) => f.k === "node").map((f) => f.id));
+      const keepWhy = kept.map((f) => f.why ?? "").find(Boolean) ?? "";
+      if (keepWhy && keepWhy !== st.lastKeep) fns.current.say(keepWhy);  // once, not every 2.5 seconds
+      if (!kept.length) st.lastKeep = ""; else st.lastKeep = keepWhy;
+      const fixes = r.fix.filter((f) => !f.keep);
+      if (fixes.length) {
         const l = mapsOf(currentFlow());
         const tn = new Set<string>(), te = new Set<string>();
-        for (const f of r.fix) {
+        for (const f of fixes) {
           const m = f.k === "node" ? "nodes" : "edges";
           for (const t of [st.base, l] as Maps[]) {
             if (f.v) (t[m] as Map<string, unknown>).set(f.id, f.v); else t[m].delete(f.id);
@@ -378,7 +390,7 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
     const baseMaps = base ? mapsOf(normal(base)) : { nodes: new Map(), edges: new Map() } as Maps;
     const st: Session = { alive: true, joined: false, epoch: null, rev: 0, base: baseMaps, prev: copyMaps(baseMaps), baseKnown: !!base, undo: [], redo: [], mode: null,
       offline: false, paused: false, inFlight: false, again: false, timer: 0, last: 0, baseSaved: 0, baseKept: base ? copyMaps(baseMaps) : null,
-      docTheirs: null, lastError: "" };
+      docTheirs: null, lastError: "", lastKeep: "" };
     s.current = st;
     boxWant.current = new Set();
     takeoverKey.current = null;

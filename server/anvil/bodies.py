@@ -579,6 +579,59 @@ class LiveSync(TeamLiveSync):
     takeover: Text | None = None
 
 
+# ---- 🧰 the AI tool (phase 7 item 189 · toolchange.py)
+
+Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+TOOL_TEXT_MAX = 20_000  # one sentence or paragraph of AGENTS.md changed at a time, not the whole file
+
+
+class ToolJoin(Strict):
+    """The AI tool trades its one-time ticket (in the zip) for its key."""
+    ticket: Annotated[str, StringConstraints(min_length=10, max_length=100)]
+
+
+class ToolBase(Strict):
+    """What the tool read of one box (read_box's "base"): the box, and its library Agent (null = it has none).
+    Both are said: a box whose Agent changed in the library since is refused like a box changed in the room."""
+    node: Sha
+    agent: Sha | None
+
+
+class ToolEditText(Strict):
+    """In the box's AGENTS.md: these words (found exactly once) become those."""
+    do: Literal["edit_text"]
+    box: Text
+    old: Annotated[str, StringConstraints(min_length=1, max_length=TOOL_TEXT_MAX)]
+    new: Annotated[str, StringConstraints(max_length=TOOL_TEXT_MAX)]
+
+    @model_validator(mode="after")
+    def _differs(self):
+        if self.old == self.new:
+            raise ValueError("คำเดิม (old) กับคำใหม่ (new) เหมือนกัน ไม่มีอะไรให้เปลี่ยน")
+        return self
+
+
+ToolChange = ToolEditText  # more kinds (files, boxes, pipes) come as a union on "do" (item 189 steps 2–3)
+
+
+class ToolChangesTry(Strict):
+    """ลอง: what these changes would do. Nothing is written: not the room, not the library, not the history."""
+    base: Annotated[dict[Text, ToolBase], Field(min_length=1, max_length=50)]
+    changes: Annotated[list[ToolChange], Field(min_length=1, max_length=20)]
+
+
+class ToolChanges(ToolChangesTry):
+    """ส่งจริง: the same changes, all of them or none.
+    request_id = the tool's own id of this request: sent again (the answer was lost on the way), it is done once.
+    scope = what ลอง said it touches (its "scope"): anything else touched by now and nothing is done.
+    rollback = boxes this change puts an older version back on, on purpose (why says why); none = an older version
+    is refused."""
+    request_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{8,64}$")]
+    why: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+    scope: Sha
+    rollback: Annotated[list[Text], Field(max_length=50)] = []
+
+
 class ShelfHave(Strict):
     """One Agent on the member's shelf now, and when it was last changed."""
     id: Text

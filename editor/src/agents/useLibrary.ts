@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { agentInfo, api, type LibAgent, type LibAgentInfo } from "../api";
+import { agentInfo, api, ApiError, type LibAgent, type LibAgentInfo } from "../api";
 import { TEAM } from "../team/mode";
 import type { AnvilNode, BoxNode, Executor, Flow } from "../types";
 import { every } from "../poll";
@@ -151,7 +151,7 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     const p = pending.current.get(id);
     if (p) window.clearTimeout(p.timer);
     const body = { ...(p?.body ?? {}), ...fields, ...(def ? { def } : {}) };
-    const timer = window.setTimeout(() => {
+    const send = (said: boolean) => {
       pending.current.delete(id);
       api.updateAgent(id, body).then((a) => {
         // the Server's time of this change, so the next look at the list does not take these settings as old
@@ -159,9 +159,15 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
         putLib((l) => l?.map((x) => (x.id === id ? { ...x, updated_at: a.updated_at } : x)) ?? l);
         const mine = fullRef.current.get(id);
         if (mine) keepFull([{ ...mine, updated_at: a.updated_at }]);
-      }).catch((e) => say(`บันทึก Agent ${next.name} ไม่ได้: ${(e as Error).message}`));
-    }, 600);
-    pending.current.set(id, { body, timer });
+      }).catch((e) => {
+        // its old version could not be kept yet (agents.OldNotKept): what was typed stays here and goes again
+        // (said once), unless a newer change of this Agent is on its way already
+        const again = e instanceof ApiError && e.code === "OLD_NOT_KEPT";
+        if (!again || !said) say(`บันทึก Agent ${next.name} ไม่ได้: ${(e as Error).message}`);
+        if (again && !pending.current.has(id)) pending.current.set(id, { body, timer: window.setTimeout(() => send(true), 2500) });
+      });
+    };
+    pending.current.set(id, { body, timer: window.setTimeout(() => send(false), 600) });
   }, [spread, say, putLib, keepFull]);
   /** a box's settings changed (from the right panel): they are the Agent's settings */
   const updateFromBox = useCallback((id: string, ex: Executor) => update(id, { def: ex }), [update]);

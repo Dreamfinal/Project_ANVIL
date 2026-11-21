@@ -436,7 +436,7 @@ export type EditPoint = { id: string; at: string; why: string; why_text: string;
 export type LiveOp = { k: "node" | "edge"; id: string; set?: Record<string, unknown>; unset?: string[]; new?: boolean; del?: boolean; v?: unknown; rev?: number; who?: string };
 export type LivePerson = { cid: string; name: string; side: "boss" | "team"; color: string; selected: string[] };
 export type LiveLock = { key: string; cid: string; name: string; color: string };
-export type LiveReply = { epoch: string; rev: number; ops?: LiveOp[]; doc?: { nodes: Flow["nodes"]; edges: Flow["edges"] }; fix: { k: "node" | "edge"; id: string; v: unknown; why?: string }[];
+export type LiveReply = { epoch: string; rev: number; ops?: LiveOp[]; doc?: { nodes: Flow["nodes"]; edges: Flow["edges"] }; fix: { k: "node" | "edge"; id: string; v: unknown; why?: string; keep?: true }[];
   notes: { type: string; key?: string; text: string }[]; me: { color: string }; people: LivePerson[]; locks: LiveLock[]; can_edit: boolean; error?: string; stamp?: string };
 /** the flow is not open to the team any more (or this person may not come in): stop trying */
 export class LiveGone extends Error {

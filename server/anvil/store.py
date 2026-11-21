@@ -40,6 +40,9 @@ FACTORY_COLLECTIONS = frozenset({
     # index on it was made here, so it had none there) until phase 7 item 145 (move_memory_hits)
     "memory_hits",
     "stock_log",  # 🕘 who backed up / put back / deleted what at each box, 30 days (phase 7 item 185)
+    # 🧰 the AI tool (phase 7 item 189): each change it asks for, kept to finish it after a stop (toolchange.py) ·
+    # 🛡 what a box had before (past.py)
+    "change_requests", "box_past",
 })
 REGISTRY = "factory_dbs"
 ABOUT = "about"
@@ -176,6 +179,12 @@ def ensure_factory_indexes(db: Database) -> None:
     db.stock_log.create_index([("node", ASCENDING), ("at", ASCENDING)])
     db.stock_log.create_index([("other", ASCENDING), ("at", ASCENDING)], sparse=True)
     db.stock_log.create_index([("at", ASCENDING)])
+    # 🧰 phase 7 item 189: one request of a member is one change, done once · gone 7 days after it ended (one
+    # still to finish has no finished_at and stays)
+    db.change_requests.create_index([("member_id", ASCENDING), ("request_id", ASCENDING)], unique=True)
+    db.change_requests.create_index([("state", ASCENDING)])
+    db.change_requests.create_index([("finished_at", ASCENDING)], expireAfterSeconds=7 * 24 * 3600)
+    db.box_past.create_index([("box", ASCENDING), ("sha", ASCENDING)])
     # made here so they exist before a transaction writes them
     for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist"):
         if name not in db.list_collection_names():

@@ -941,6 +941,10 @@ class ServerTests(unittest.TestCase):
                 continue
             url = re.sub(r"\{(\w+)\}", lambda m: fill[m.group(1)], path)
             s, r = self.req(method.upper(), url, {}, key)
+            if path.startswith("/api/team/tool/") and path != "/api/team/tool/ticket":
+                # 🧰 the AI tool's calls take no member key at all (item 189): the view link is refused before anything
+                self.assertIn(s, (401, 422, 426), f"{method.upper()} {path}: {r}")
+                continue
             self.assertEqual((s, (r or {}).get("code")), (403, "MEMBER_VIEW_ONLY"), f"{method.upper()} {path}: {r}")
             refused.append(path)
         self.assertGreater(len(refused), 20)

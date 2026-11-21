@@ -12,8 +12,10 @@ using it changes (publishing always takes the latest settings from the library).
 
 from __future__ import annotations
 
+import functools
 import json
 import secrets
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TypeVar
@@ -25,6 +27,21 @@ from pydantic import BaseModel, ValidationError
 from .agent_refs import box_agent, resolve  # noqa: F401  (agents.resolve / agents.box_agent: the Server's callers)
 from .bodies import AgentCreate, AgentUpdate, thai_errors
 
+# One lock for every write of the library (phase 7 item 189, Codex 21 Nov 2026: "ให้ `_agent_ok` และทุกทางที่เขียน
+# Agent ใช้ล็อกเดียวกัน"). create / update / copy / delete take it; a caller that reads an Agent, decides, then writes
+# (live._agent_ok, live._agents_back, api._sync_agents, toolchange) holds it from the read to the write, so no other
+# room or factory changes the Agent in between. Always the innermost lock: while holding it take no other (no
+# room.lock, no project lock), so two paths can never wait for each other.
+LOCK = threading.RLock()
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with LOCK:
+            return fn(*a, **k)
+    return run
+
 KINDS = ("agent", "python", "agent-python")
 MAX_DEF_BYTES = 4 * 1024 * 1024
 MAX_TOTAL = 1000  # bodies.AgentTotal holds it
@@ -35,6 +52,15 @@ class AgentError(ValueError):
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
+
+
+class OldNotKept(AgentError):
+    """🛡 update(): the old version kept nowhere (past.remember: not in the database, not in its file), so the
+    Agent is not changed yet (Codex 21 Nov 2026: a save said done, its old version in memory only). Sent again
+    later it goes in (live: the screen keeps what was typed and sends it again)."""
+
+    def __init__(self) -> None:
+        super().__init__(503, "ยังบันทึก Agent ไม่ได้: Server จดประวัติรุ่นเก่าไม่ได้ (ฐานข้อมูลและดิสก์) · ลองใหม่อีกครั้ง")
 
 
 def now() -> datetime:
@@ -92,6 +118,7 @@ def full_agents(db, ids: list[str]) -> dict[str, Any]:
             "missing": [i for i in dict.fromkeys(ids) if i not in found]}
 
 
+@_locked
 def create(db, new: AgentCreate | dict[str, Any]) -> dict[str, Any]:
     """A new Agent in the library (its name, category, total and def already checked by AgentCreate)."""
     new = _checked(AgentCreate, new)
@@ -107,6 +134,7 @@ def create(db, new: AgentCreate | dict[str, Any]) -> dict[str, Any]:
     return _public(doc)
 
 
+@_locked
 def update(db, aid: str, change: AgentUpdate | dict[str, Any]) -> dict[str, Any]:
     """Change only what AgentUpdate says was sent."""
     change = _checked(AgentUpdate, change)
@@ -116,12 +144,31 @@ def update(db, aid: str, change: AgentUpdate | dict[str, Any]) -> dict[str, Any]
             s[key] = getattr(change, field)
     if "def" in s:
         s["def"] = _clean_def(s["def"])
-    a = db.agents.find_one_and_update({"_id": aid}, {"$set": s}, return_document=True)
+    a = db.agents.find_one({"_id": aid})
     if not a:
         raise AgentError(404, "ไม่พบ Agent นี้ในคลัง")
-    return _public(a)
+    if "def" in s:  # 🛡 what it had is old from now on, whoever changes it, kept before it changes (past.py, phase 7 item 189)
+        from .past import remember
+        if not remember(db, "agent", aid, a.get("def"), s["def"], ""):
+            raise OldNotKept()
+    db.agents.update_one({"_id": aid}, {"$set": s})  # under LOCK (_locked): nobody writes it in between
+    return _public({**a, **s})
 
 
+@_locked
+def put_back(db, aid: str, written: dict[str, Any], before: dict[str, Any]) -> bool:
+    """Undo a change that never finished (toolchange.py: someone changed the box meanwhile, or the change failed
+    half way): the Agent's def back to `before`, only while it is still what that change `written`. Not update():
+    the words it put there were never in use, so they do not become "old" (past.py) and may be sent again."""
+    canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731 (Mongo compares key order too)
+    a = db.agents.find_one({"_id": aid}, {"def": 1})
+    if not a or canon(a.get("def")) != canon(written):
+        return False
+    db.agents.update_one({"_id": aid}, {"$set": {"def": before, "updated_at": now()}})  # under LOCK: nobody in between
+    return True
+
+
+@_locked
 def copy(db, aid: str) -> dict[str, Any]:
     a = db.agents.find_one({"_id": aid})
     if not a:
@@ -130,6 +177,7 @@ def copy(db, aid: str) -> dict[str, Any]:
                                                    "total": 1, "def": a["def"]}))
 
 
+@_locked
 def delete(db, aid: str, flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, Any]:
     used = uses(flow_dir, projects).get(aid) or {}
     if used:

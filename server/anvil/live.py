@@ -75,6 +75,8 @@ class Room:
         self.words: list[tuple[str, str, list[dict[str, Any]]]] = []
         self.point_checked = time.time()
         self.next_author: str | None = None  # who wrote the folder next (a save that did not come through the room)
+        # a change of the AI tool waiting for the folder (toolchange.py): called once the room has written it
+        self.on_written: dict[str, Callable[[], Any]] = {}
         # everything above is read and changed only while holding this (phase 7 item 148)
         self.lock = threading.RLock()
 
@@ -160,9 +162,10 @@ def _room(db: Database, name: str, folder: Path, project_lock: Any) -> Room:
     return room
 
 
-def _agent_ok(db: Database, room: Room, node: dict[str, Any], shared: list[str], uses: Callable[[], dict[str, dict[str, int]]]) -> str | None:
-    """A member's change to a box that holds a library Agent: bring it to the library. Returns why not, or None."""
-    from .agents import AgentError, create, update
+def _agent_ok(db: Database, room: Room, node: dict[str, Any], shared: list[str], uses: Callable[[], dict[str, dict[str, int]]]) -> dict[str, Any] | None:
+    """A member's change to a box that holds a library Agent: bring it to the library. Returns why not ({why,
+    keep?}: keep = the screen keeps what was typed and sends it again), or None."""
+    from .agents import LOCK, AgentError, OldNotKept, create, update
     ex = node.get("executor")
     ref = ex.get("agent") if isinstance(ex, dict) else None
     aid = ref.get("id") if isinstance(ref, dict) else None
@@ -170,22 +173,25 @@ def _agent_ok(db: Database, room: Room, node: dict[str, Any], shared: list[str],
         return None
     d = {k: v for k, v in ex.items() if k != "agent"}
     name = str(ref.get("name") or aid)
-    cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
-    try:
-        if not cur:
-            create(db, {"id": aid, "name": name, "category": room.name, "total": 1, "def": d})
-        elif cur.get("def") != d or cur.get("name") != name:
-            global _uses
-            t = time.time()
-            if t - _uses[0] > USES_SECONDS:
-                _uses = (t, uses())
-            others = [f for f in (_uses[1].get(aid) or {}) if f not in shared]
-            if others:
-                return f"Agent {cur.get('name')} ใช้ในผังที่ไม่ได้เปิดให้ทีมด้วย ({', '.join(others)}) ให้หัวหน้าแก้ หรือทำสำเนา Agent ก่อน"
-            update(db, aid, {"def": d, "name": name})
-    except AgentError as e:
-        return str(e)
-    return None
+    with LOCK:  # read, decide and write the library as one (agents.LOCK)
+        cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
+        try:
+            if not cur:
+                create(db, {"id": aid, "name": name, "category": room.name, "total": 1, "def": d})
+            elif cur.get("def") != d or cur.get("name") != name:
+                global _uses
+                t = time.time()
+                if t - _uses[0] > USES_SECONDS:
+                    _uses = (t, uses())
+                others = [f for f in (_uses[1].get(aid) or {}) if f not in shared]
+                if others:
+                    return {"why": f"Agent {cur.get('name')} ใช้ในผังที่ไม่ได้เปิดให้ทีมด้วย ({', '.join(others)}) ให้หัวหน้าแก้ หรือทำสำเนา Agent ก่อน"}
+                update(db, aid, {"def": d, "name": name})
+        except OldNotKept as e:
+            return {"why": str(e), "keep": True}
+        except AgentError as e:
+            return {"why": str(e)}
+        return None
 
 
 def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], shared: list[str],
@@ -234,15 +240,138 @@ def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], sha
         if lock:
             return {"k": "node", "id": oid, "v": cur, "why": f"{lock['name']} กำลังแก้กล่องนี้อยู่ แก้ไม่ได้ตอนนี้"}
         next_node = {k: v for k, v in {**cur, **fields}.items() if k not in unset}
+    if cur is not None and isinstance(fields.get("executor"), dict) and not fields["executor"].get("agent"):
+        if not _remember_box(db, room.name, oid, cur.get("executor"), next_node.get("executor"), who["name"]):
+            return {"k": "node", "id": oid, "v": cur, "why": NOT_KEPT_WHY, "keep": True}
     if not who["boss"] and "executor" in fields:
-        why = _agent_ok(db, room, next_node, shared, uses)
-        if why:
-            return {"k": "node", "id": oid, "v": cur, "why": why}
+        no = _agent_ok(db, room, next_node, shared, uses)
+        if no:
+            return {"k": "node", "id": oid, "v": cur, **no}
     room.nodes[oid] = next_node
     room.touch(next_node, cid, t)
     room.add({"k": "node", "id": oid, "set": fields, "unset": unset, **({"new": True} if cur is None else {})}, cid, who["name"])
     room.dirty, room.changed_at = True, t
     return None
+
+
+# 🛡 Kept nowhere (Codex 21 Nov 2026: a save the screen was told went in, its old version in memory only, lost when
+# the Server stopped): the change is not taken yet; the screen keeps what was typed and sends it again (keep).
+NOT_KEPT_WHY = "ยังบันทึกไม่ได้: Server จดประวัติรุ่นเก่าไม่ได้ (ฐานข้อมูลและดิสก์) · คำที่พิมพ์ยังอยู่บนจอ ระบบจะส่งซ้ำเอง อย่าเพิ่งปิดหน้านี้"
+
+
+def _remember_box(db: Database, name: str, box: str, before: Any, after: Any, by: str) -> bool:
+    """🛡 what a box without a library Agent had is old from now on (past.py; an Agent's: agents.update). What the
+    database does not take now, past.py keeps in its file and writes again (the tick), and the AI tool is refused
+    until it has. False: kept nowhere (NOT_KEPT_WHY)."""
+    from . import store
+    from .past import remember
+    return remember(store.for_flow(db, name), "box", box, before, after, by)
+
+
+def _remember_flow(db: Database, name: str, before: dict[str, dict[str, Any]], after: dict[str, dict[str, Any]], by: str) -> None:
+    """A whole flow that came in (a file of another program, going back): what its boxes without a library Agent
+    had is old from now on, as when edited on a screen (Codex 21 Nov 2026: a script put old rules back over the
+    boxes). It cannot be refused (the folder has it already): kept nowhere waits in memory, and is said."""
+    for oid, node in after.items():
+        cur = before.get(oid)
+        ex = node.get("executor")
+        if cur is not None and isinstance(ex, dict) and not ex.get("agent") and cur.get("executor") != ex:
+            if not _remember_box(db, name, oid, cur.get("executor"), ex, by):
+                print(f"[anvil] old versions of box {oid} ({name}) kept in memory only", flush=True)
+
+
+@contextmanager
+def opened(db: Database, name: str, folder: Path, project_lock: Any):
+    """The room of this flow, opened from its folder when nobody has it open, held locked (toolchange.py: a change
+    of the AI tool goes in through the room, so everybody with the flow open sees it at once)."""
+    while True:
+        room = _room(db, name, folder, project_lock)
+        with room.lock:
+            if _rooms.get(name) is room:  # not ended meanwhile
+                yield room
+                return
+
+
+def put_checked(room: Room, ops: list[dict[str, Any]], cid: str, who: str) -> None:
+    """Node ops toolchange.py has already checked (what was read, locks, the library written by itself): into the
+    room as they are. Not _apply: that writes the library (_agent_ok), which a change of the tool does first itself.
+    Holding room.lock."""
+    t = time.time()
+    for op in ops:
+        oid, fields = op["id"], op["set"]
+        room.nodes[oid] = {**room.nodes[oid], **fields}
+        room.add({"k": "node", "id": oid, "set": fields, "unset": []}, cid, who)
+    room.dirty, room.changed_at = True, t
+
+
+def write_now(db: Database, room: Room, project_lock: Any) -> str | None:
+    """Write the room's flow into the folder now (holding room.lock), even when the room thinks it is written (a
+    change put back after the Server stopped). Why it could not, or None."""
+    room.dirty = True
+    _write(db, room, project_lock)
+    return room.error
+
+
+# 🧰 A change of the AI tool, in the flow file itself (Codex 21 Nov 2026): the folder written with the change in it,
+# and the Server stopped before its record (toolchange.change_requests) said so; after the stop the boxes alone cannot
+# say whether it went in and someone changed them after, or never went in. {record id: [its boxes]}, the last few;
+# a file of another program or a going back that changes one of those boxes takes its mark away (_diff_in).
+TOOL_MARKS, KEEP_MARKS = "tool_changes", 20
+
+
+def mark(room: Room, key: str, boxes: list[str], still_open: set[str]) -> None:
+    """Holding room.lock, with the change in the room: the next write of the folder carries the mark. The marks of
+    records `still_open` all stay (one cut off would make a change the folder has look like one it never had,
+    Codex 21 Nov 2026); of the finished ones only the last few, KEEP_MARKS in all."""
+    marks = dict(room.meta.get(TOOL_MARKS) or {})
+    marks.pop(key, None)
+    marks[key] = sorted(boxes)
+    keep = still_open | {key}
+    extra = len(marks) - KEEP_MARKS
+    for k in list(marks):
+        if extra <= 0:
+            break
+        if k not in keep:
+            del marks[k]
+            extra -= 1
+    room.meta[TOOL_MARKS] = marks
+
+
+def marked(room: Room, key: str) -> bool:
+    marks = room.meta.get(TOOL_MARKS)
+    return isinstance(marks, dict) and key in marks
+
+
+def came_in(room: Room, rev: int) -> list[dict[str, Any]]:
+    """The ops after `rev` that no editor sent: a file of another program (_merge_folder, which goes in first when
+    the room writes) or a going back (restore). Holding room.lock."""
+    return [op for op in _since(room, rev) if not op.get("by")]
+
+
+def _since(room: Room, rev: int) -> list[dict[str, Any]]:
+    out = []
+    for op in reversed(room.log):
+        if op["rev"] <= rev:
+            break
+        out.append(op)
+    return out[::-1]
+
+
+def open_uses(skip: str) -> dict[str, dict[str, int]]:
+    """{flow: {agent id: boxes}} of every room open now but `skip` (an Agent just put on a box there is not in its
+    folder yet; toolchange.py counts who uses an Agent). Without taking their locks: list() of a dict is one step
+    for Python, and the caller holds agents.LOCK, never inside a room.lock (the order is room.lock → agents.LOCK)."""
+    from .agent_refs import box_agent
+    with _lock:
+        rooms = [(n, r) for n, r in _rooms.items() if n != skip]
+    out: dict[str, dict[str, int]] = {}
+    for name, room in rooms:
+        counts = out.setdefault(name, {})
+        for n in list(room.nodes.values()):
+            aid = box_agent(n) if n.get("kind") == "box" else None
+            if aid:
+                counts[aid] = counts.get(aid, 0) + 1
+    return out
 
 
 WIPE_MIN = 5  # a flow this small may be cleared at once
@@ -340,19 +469,22 @@ def _sync(db: Database, room: Room, name: str, who: dict[str, Any], body: TeamLi
 
 # ---------------------------------------------------------------- the folder
 
-def _diff_in(room: Room, flow: dict[str, Any], t: float, who: str = "โปรแกรมอื่น", log: bool = True) -> int:
+def _diff_in(db: Database, room: Room, flow: dict[str, Any], t: float, who: str = "โปรแกรมอื่น", log: bool = True) -> int:
     """A whole flow (the folder changed by another program, or going back to a point): into the room as ops."""
     n = 0
     now_nodes = {x["id"]: x for x in flow.get("nodes") or [] if isinstance(x, dict) and x.get("id")}
+    _remember_flow(db, room.name, room.nodes, now_nodes, who)
     now_edges = {x["id"]: x for x in flow.get("edges") or [] if isinstance(x, dict) and x.get("id")}
     if log:
         words = history.words_between(room.flow(), flow)
         if words:
             room.words.append((who, "boss" if who == "หัวหน้า" else "", words))
+    hit: set[str] = set()
     for oid in list(room.nodes):
         if oid not in now_nodes:
             del room.nodes[oid]
             room.add({"k": "node", "id": oid, "del": True}, "", who)
+            hit.add(oid)
             n += 1
     for oid, node in now_nodes.items():
         cur = room.nodes.get(oid)
@@ -362,7 +494,11 @@ def _diff_in(room: Room, flow: dict[str, Any], t: float, who: str = "โปร�
         u = [k for k in (cur or {}) if k not in node]
         room.nodes[oid] = node
         room.add({"k": "node", "id": oid, "set": s, "unset": u, **({"new": True} if cur is None else {})}, "", who)
+        hit.add(oid)
         n += 1
+    marks = room.meta.get(TOOL_MARKS)
+    if isinstance(marks, dict) and any(set(b) & hit for b in marks.values()):  # the folder no longer shows they went in
+        room.meta[TOOL_MARKS] = {k: b for k, b in marks.items() if not set(b) & hit}
     for oid in list(room.edges):
         if oid not in now_edges:
             del room.edges[oid]
@@ -388,7 +524,7 @@ def _merge_folder(db: Database, room: Room, project_lock: Any, t: float) -> None
     room.stamp = now
     room.checked_at = t
     who, room.next_author = room.next_author or "โปรแกรมอื่น", None
-    _diff_in(room, resolve(db, {**flow, "name": room.name}), t, who)
+    _diff_in(db, room, resolve(db, {**flow, "name": room.name}), t, who)
 
 
 def _write(db: Database, room: Room, project_lock: Any) -> None:
@@ -409,6 +545,13 @@ def _write(db: Database, room: Room, project_lock: Any) -> None:
         room.error = f"บันทึกลงโฟลเดอร์ไม่ได้: {e}"
         room.written_at = t
         print(f"[anvil] live {room.name}: {e!r}", flush=True)
+        return
+    waiting, room.on_written = room.on_written, {}
+    for key, then in waiting.items():
+        try:
+            then()
+        except Exception as e:  # noqa: BLE001 (sent again, the change finishes then: toolchange._settle)
+            print(f"[anvil] live {room.name}: after writing {key}: {e!r}", flush=True)
 
 
 def _write_words(db: Database, room: Room) -> None:
@@ -419,7 +562,10 @@ def _write_words(db: Database, room: Room) -> None:
 
 def tick(db: Database, project_lock: Any) -> None:
     """Every second: people who left, locks that ended, the folder written and checked."""
+    from . import past
     t = time.time()
+    if past.due():
+        past.flush()
     with _lock:
         rooms = list(_rooms.items())
     for name, room in rooms:
@@ -497,24 +643,25 @@ def close(db: Database, name: str, project_lock: Any) -> None:
 
 def _agents_back(db: Database, flow: dict[str, Any]) -> None:
     """Going back: the Agents the boxes hold go back in the library too (it is what a run uses)."""
-    from .agents import AgentError, create, update
-    done: set[str] = set()
-    for n in flow.get("nodes") or []:
-        ex = n.get("executor") if isinstance(n, dict) else None
-        ref = ex.get("agent") if isinstance(ex, dict) else None
-        aid = ref.get("id") if isinstance(ref, dict) else None
-        if not isinstance(aid, str) or aid in done:
-            continue
-        done.add(aid)
-        d = {k: v for k, v in ex.items() if k != "agent"}
-        try:
-            cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
-            if not cur:
-                create(db, {"id": aid, "name": str(ref.get("name") or aid), "category": flow.get("name") or "", "total": 1, "def": d})
-            elif cur.get("def") != d:
-                update(db, aid, {"def": d})
-        except AgentError as e:
-            print(f"[anvil] going back: Agent {aid}: {e}", flush=True)
+    from .agents import LOCK, AgentError, create, update
+    with LOCK:  # the library as one write while going back (agents.LOCK)
+        done: set[str] = set()
+        for n in flow.get("nodes") or []:
+            ex = n.get("executor") if isinstance(n, dict) else None
+            ref = ex.get("agent") if isinstance(ex, dict) else None
+            aid = ref.get("id") if isinstance(ref, dict) else None
+            if not isinstance(aid, str) or aid in done:
+                continue
+            done.add(aid)
+            d = {k: v for k, v in ex.items() if k != "agent"}
+            try:
+                cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
+                if not cur:
+                    create(db, {"id": aid, "name": str(ref.get("name") or aid), "category": flow.get("name") or "", "total": 1, "def": d})
+                elif cur.get("def") != d:
+                    update(db, aid, {"def": d})
+            except AgentError as e:
+                print(f"[anvil] going back: Agent {aid}: {e}", flush=True)
 
 
 def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_lock: Any, dry: bool = False,
@@ -539,7 +686,7 @@ def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_l
         _agents_back(db, target)
         t = time.time()
         if room is not None:
-            _diff_in(room, target, t, who, log=False)
+            _diff_in(db, room, target, t, who, log=False)
             room.meta = {k: v for k, v in target.items() if k not in ("nodes", "edges")}
             room.dirty, room.changed_at = True, t
             for key, lock in room.locks.items():
@@ -550,6 +697,8 @@ def restore(db: Database, name: str, folder: Path, pid: str, who: str, project_l
                     room.note(cid, {"type": "restored", "text": f"{who}ย้อนผังไปจุดเก่า ({when})"})
             _write(db, room, project_lock)
         else:
+            nodes = lambda f: {x["id"]: x for x in f.get("nodes") or [] if isinstance(x, dict) and x.get("id")}  # noqa: E731
+            _remember_flow(db, name, nodes(cur), nodes(target), who)
             with project_lock:
                 write_project(db, folder, target)
         history.point(db, name, target, "restore", who)

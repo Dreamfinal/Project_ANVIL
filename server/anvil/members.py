@@ -11,6 +11,7 @@ One approval lets both in: the person (web) and their machine (worker). Suspendi
               key_hash, ticket_hash, ticket_until, worker_id?, created_at, approved_at?, last_seen?}
 
 A member key never counts as the owner: the owner's calls stay "this machine or X-Admin-Token" (api.require_admin).
+Their AI tool has a key of its own (phase 7 item 189, "🧰 the AI tool's key" below), which goes with the member.
 A member's machine only takes jobs of runs that member started (queue.claim; runs from the web come in phase 7 item 5).
 """
 
@@ -185,6 +186,62 @@ def join_worker(db: Database, ticket: str | None, name: str, tags: list[str], sl
         q.revoke_worker(db, m["worker_id"])  # cannot happen with one ticket, but never two machines on one member
     db.members.update_one({"_id": m["_id"]}, {"$set": {"worker_id": out["worker_id"]}})
     return {**out, "code": m["code"], "member": m["name"]}
+
+
+# ---------------------------------------------------------------- 🧰 the AI tool's key (phase 7 item 189)
+# Owner 21 Nov 2026: the team's Claude / Codex edit factories through a tool (MCP) from a zip, not by dragging the
+# screen ("มันทำงานผิด และช้ามาก"); the key "ใช้ได้เลย เขาเป็นสมาชิคอยู่แล้ว" (no approval of its own).
+# A member asks for a one-time tool ticket (the zip carries it), the tool trades it for a tool key once. A tool key:
+#   - is its own kind ("ak_", header X-Anvil-Tool-Key): no member route, no worker route takes it, and it is never
+#     the owner, even from this machine (api.require_tool does not look at where the call comes from)
+#   - goes with the member: suspended / refused / taken off = it stops at once · "edit" is asked on every change,
+#     so a member put back to "ดูอย่างเดียว" cannot send a change prepared before
+#   - its own tickets, apart from the worker's (Codex 21 Nov 2026: the worker's ticket is the worker's join)
+#     members.tool_tickets: [{hash, until}] (the last TICKETS_KEPT) · members.tool_keys: [{id, hash, created_at,
+#     last_seen, version}]
+
+def new_tool_ticket(db: Database, member: dict[str, Any]) -> str:
+    """A fresh one-time ticket for the member's AI tool (the member already checked by require_member)."""
+    if member.get("guest"):
+        raise MemberError(403, "MEMBER_VIEW_ONLY", "ลิงก์ดูอย่างเดียวใช้เครื่องมือ AI ไม่ได้ · ขอเข้าทีมจากหัวหน้าก่อน")
+    ticket = "at_" + secrets.token_urlsafe(24)
+    db.members.update_one({"_id": member["_id"]}, {"$push": {"tool_tickets": {
+        "$each": [{"hash": q.sha(ticket), "until": q.now() + timedelta(days=TICKET_DAYS)}], "$slice": -TICKETS_KEPT}}})
+    return ticket
+
+
+def join_tool(db: Database, ticket: str) -> dict[str, Any]:
+    """The tool trades its ticket for its key (once: the ticket is used up)."""
+    if not ticket.startswith("at_"):
+        raise MemberError(403, "TOOL_TICKET_BAD", "ตั๋วเครื่องมือ AI ไม่ถูกต้อง · โหลดชุดใหม่จากเว็บทีม")
+    h, t = q.sha(ticket), q.now()
+    m = db.members.find_one_and_update(
+        {"tool_tickets": {"$elemMatch": {"hash": h, "until": {"$gt": t}}}, "status": "approved", "guest": {"$ne": True}},
+        {"$pull": {"tool_tickets": {"hash": h}}})
+    if not m:
+        raise MemberError(403, "TOOL_TICKET_BAD", "ตั๋วเครื่องมือ AI ใช้ไปแล้ว หมดอายุ หรือสมาชิกถูกระงับ · โหลดชุดใหม่จากเว็บทีม")
+    key, kid = "ak_" + secrets.token_urlsafe(32), q.new_id("tk")
+    db.members.update_one({"_id": m["_id"]}, {"$push": {"tool_keys": {"id": kid, "hash": q.sha(key), "created_at": t,
+                                                                      "last_seen": None, "version": None}}})
+    return {"key": key, "key_id": kid, "member": m["name"]}
+
+
+def check_tool(db: Database, key: str | None, need: str, version: str) -> dict[str, Any]:
+    """Every call of the AI tool: an approved member (with "edit" for a change) and which of their keys it is."""
+    if not key or not key.startswith("ak_"):
+        raise MemberError(401, "TOOL_KEY_UNKNOWN", "เครื่องมือ AI ยังไม่ได้ติดตั้งกุญแจ · ติดตั้งจากชุดที่โหลดจากเว็บทีม")
+    h = q.sha(key)
+    m = db.members.find_one({"tool_keys.hash": h})
+    if not m:
+        raise MemberError(401, "TOOL_KEY_UNKNOWN", "กุญแจเครื่องมือ AI นี้ใช้ไม่ได้แล้ว · โหลดชุดใหม่จากเว็บทีม")
+    if m.get("guest") or m["status"] != "approved":
+        raise MemberError(403, "MEMBER_SUSPENDED", "หัวหน้าระงับสิทธิ์ของคุณแล้ว เครื่องมือ AI ใช้ไม่ได้")
+    if need == "edit" and m.get("role") != "edit":
+        raise MemberError(403, "MEMBER_VIEW_ONLY", "สิทธิ์ของคุณดูได้อย่างเดียว เครื่องมือ AI แก้ไม่ได้")
+    t = q.now()
+    db.members.update_one({"_id": m["_id"], "tool_keys.hash": h},
+                          {"$set": {"last_seen": t, "tool_keys.$.last_seen": t, "tool_keys.$.version": version}})
+    return m
 
 
 def _online(seen, seconds: int = ONLINE_SECONDS) -> bool:
