@@ -2151,7 +2151,7 @@ else:
             self.admin.json("POST", "/api/agents", {"name": "ผิด", "def": {"type": "none"}})
         self.assertEqual(e.exception.status, 422, "only agent / python / agent-python go in the library")
         # a box holding an old copy: publishing takes the Agent as the library has it now
-        self.admin.json("PUT", f"/api/agents/{a['id']}", {"def": {"type": "python", "scripts": [v2], "main": "งาน.py"}})
+        self.admin.json("PUT", f"/api/agents/{a['id']}", {"def": {"type": "python", "scripts": [v2], "main": "งาน.py"}, "base": a["rev"]})
         node = box("ใช้", requires=[t], executor={"type": "python", "scripts": [v1], "main": "งาน.py",
                                                   "agent": {"id": a["id"], "name": "นักเขียน"}})
         f = flow([node], [])

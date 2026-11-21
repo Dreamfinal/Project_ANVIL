@@ -4,6 +4,7 @@ import { TEAM } from "../team/mode";
 import type { AnvilNode, BoxNode, Executor, Flow } from "../types";
 import { every } from "../poll";
 import { canon } from "../share/bundle";
+import { keepUnsaved } from "./unsaved";
 
 /** the three kinds of bullet; old kinds (passthrough / script / llm-cli) stay in their boxes */
 export const KINDS = ["agent", "python", "agent-python"] as const;
@@ -134,8 +135,25 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
   /** every box holding this Agent gets its new name, and its new settings when they changed (all units are the same Agent) */
   const spread = useCallback((id: string, name: string, def?: Executor) => {
     setNodes((ns) => ns.map((n) => (agentOf(n) === id && n.type === "box"
-      ? { ...n, data: { ...n.data, executor: { ...(def ?? n.data.executor), agent: { id, name } } } } as BoxNode : n)));
+      // the version the box holds stays (item 189 step 2ก): it is what this change was made from
+      ? { ...n, data: { ...n.data, executor: { ...(def ?? n.data.executor), agent: { ...n.data.executor.agent, id, name } } } } as BoxNode : n)));
   }, [setNodes]);
+  /** the library's version of this Agent, as it is now, in the list, here and in every box holding it */
+  const takeLibrary = useCallback((a: LibAgent) => {
+    keepFull([a]);
+    putLib((l) => l?.map((x) => (x.id === a.id ? agentInfo(a) : x)) ?? l);
+    setNodes((ns) => ns.map((n) => (agentOf(n) === a.id && n.type === "box"
+      ? { ...n, data: { ...n.data, executor: { ...a.def, agent: { id: a.id, name: a.name, ...(a.rev ? { rev: a.rev } : {}) } } } } as BoxNode : n)));
+  }, [keepFull, putLib, setNodes]);
+  // one save of an Agent at a time: the next one is made from the version the last one gave (its base, item 189 step 2ก)
+  const flying = useRef(new Map<string, Promise<void>>());
+  // a draft: the changes of one Agent typed one after another here, made from one version (its origin, the one this
+  // screen showed when the typing began; Codex 22 Nov 2026). Each save goes from the version the draft's last save
+  // gave. One refused (someone saved another version meanwhile) = the draft stops: no save of it goes after (a later
+  // one sent from the version the screen read then went over theirs), what was typed last waits in unsaved.ts, and
+  // the next typing is a new draft from the library's version. A draft ends when all of it is in.
+  const drafts = useRef(new Map<string, { n: number; base?: string; latest?: string; name: string }>());
+  const draftN = useRef(0);
 
   // changes are sent to the server a moment after the last one (typing in AGENTS.md changes it on every key)
   const update = useCallback((id: string, patch: Partial<Pick<LibAgent, "name" | "category" | "total" | "def">>) => {
@@ -146,29 +164,60 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     const next: LibAgentInfo = { ...cur, ...fields, ...(def ? { kind: def.type } : {}) };
     putLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
     const had = fullRef.current.get(id);
-    if (def || had) keepFull([{ ...next, def: def ?? had!.def }]);
+    let draft = drafts.current.get(id);
+    if (!draft) { draft = { n: ++draftN.current, base: had?.rev, name: next.name }; drafts.current.set(id, draft); }
+    draft.name = next.name;
+    if (def?.agents_md !== undefined) draft.latest = def.agents_md;
+    const mine = draft.n;
+    if (def || had) keepFull([{ ...next, def: def ?? had!.def, ...(had?.rev ? { rev: had.rev } : {}) }]);
     if (def || patch.name) spread(id, next.name, def);
     const p = pending.current.get(id);
     if (p) window.clearTimeout(p.timer);
     const body = { ...(p?.body ?? {}), ...fields, ...(def ? { def } : {}) };
     const send = (said: boolean) => {
       pending.current.delete(id);
-      api.updateAgent(id, body).then((a) => {
-        // the Server's time of this change, so the next look at the list does not take these settings as old
-        if (pending.current.has(id)) return;
-        putLib((l) => l?.map((x) => (x.id === id ? { ...x, updated_at: a.updated_at } : x)) ?? l);
-        const mine = fullRef.current.get(id);
-        if (mine) keepFull([{ ...mine, updated_at: a.updated_at }]);
-      }).catch((e) => {
+      const run: Promise<void> = (flying.current.get(id) ?? Promise.resolve()).then(() => {
+        const d = drafts.current.get(id);
+        if (d?.n !== mine) return null;  // its draft was refused: nothing of it goes any more
+        return api.updateAgent(id, { ...body, ...(d.base && (body.def || body.name) ? { base: d.base } : {}) });
+      }).then((a) => {
+        if (!a) return;
+        const d = drafts.current.get(id);
+        // a save of the count or the group only (no name, no settings) was not checked against a version: the version
+        // it gives back may be someone else's, saved meanwhile, so neither the draft nor the copy here takes it (else
+        // the next save of text typed from the old version went over theirs with their version as its base; Codex 22
+        // Nov 2026). The copy keeps its old time too, so the next look at the list reads the settings again.
+        const checked = Boolean(body.def || body.name);
+        if (checked && d?.n === mine) d.base = a.rev;  // the next save of the draft is made from this one
+        // the Server's version of it and its time, so the next look at the list does not take these settings as old
+        const held = fullRef.current.get(id);
+        if (held && checked) keepFull([{ ...held, rev: a.rev, ...(pending.current.has(id) ? {} : { updated_at: a.updated_at }) }]);
+        if (!pending.current.has(id)) putLib((l) => l?.map((x) => (x.id === id ? { ...x, updated_at: a.updated_at } : x)) ?? l);
+        if (d?.n === mine && !pending.current.has(id) && flying.current.get(id) === run) drafts.current.delete(id);  // all of it is in
+      }).catch(async (e) => {
+        if (e instanceof ApiError && e.code === "AGENT_STALE") {
+          // someone saved another version after this draft began: theirs stays, the draft stops, what was typed last
+          // waits in the box's AGENTS.md (unsaved.ts), and the boxes show the library's version
+          const d = drafts.current.get(id);
+          if (d?.n !== mine) return;
+          const w = pending.current.get(id);
+          if (w) { window.clearTimeout(w.timer); pending.current.delete(id); }
+          drafts.current.delete(id);
+          keepUnsaved(id, d.name, d.latest ?? body.def?.agents_md);
+          try { const fresh = (await api.agentsFull([id])).agents[0]; if (fresh) takeLibrary(fresh); } catch { /* the next look gets it */ }
+          say(`${(e as Error).message} · คำที่พิมพ์ไว้ดูได้ที่ AGENTS.md ของกล่อง`);
+          return;
+        }
         // its old version could not be kept yet (agents.OldNotKept): what was typed stays here and goes again
         // (said once), unless a newer change of this Agent is on its way already
         const again = e instanceof ApiError && e.code === "OLD_NOT_KEPT";
         if (!again || !said) say(`บันทึก Agent ${next.name} ไม่ได้: ${(e as Error).message}`);
         if (again && !pending.current.has(id)) pending.current.set(id, { body, timer: window.setTimeout(() => send(true), 2500) });
       });
+      flying.current.set(id, run);
     };
     pending.current.set(id, { body, timer: window.setTimeout(() => send(false), 600) });
-  }, [spread, say, putLib, keepFull]);
+  }, [spread, say, putLib, keepFull, takeLibrary]);
   /** a box's settings changed (from the right panel): they are the Agent's settings */
   const updateFromBox = useCallback((id: string, ex: Executor) => update(id, { def: ex }), [update]);
 
@@ -185,10 +234,14 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     // the team web keeps its library in this browser and writes it below: its settings are read first, so an
     // Agent that did not change is not written (and shared with the others) again
     const had = fullRef.current.get(id) ?? (TEAM ? (await loadFull([id])).get(id) : undefined);
-    if (cur.name === name && had && JSON.stringify(had.def) === JSON.stringify(def)) return;
+    const rev = ex.agent?.rev;  // the version the room gave it: a change made here next is made from it (item 189 step 2ก)
+    if (cur.name === name && had && JSON.stringify(had.def) === JSON.stringify(def)) {
+      if (rev && had.rev !== rev) keepFull([{ ...had, rev }]);
+      return;
+    }
     const next: LibAgentInfo = { ...cur, name, kind: def.type };
     putLib((l) => l?.map((a) => (a.id === id ? next : a)) ?? l);
-    keepFull([{ ...next, def }]);
+    keepFull([{ ...next, def, ...(rev ? { rev } : {}) }]);
     if (TEAM) api.updateAgent(id, { name, def }).catch(() => {});
   }, [flowName, refresh, loadFull, putLib, keepFull]);
 
@@ -228,7 +281,7 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
     const whole = (await loadFull([id])).get(id);
     if (!whole) { say(`อ่านค่าของ "${a.name}" จากคลังไม่ได้ ลองวางใหม่อีกครั้ง`); return false; }
     setNodes((ns) => ns.map((n) => (n.id === boxId && n.type === "box"
-      ? { ...n, data: { ...n.data, executor: { ...whole.def, agent: { id: a.id, name: a.name } } } } as BoxNode : n)));
+      ? { ...n, data: { ...n.data, executor: { ...whole.def, agent: { id: a.id, name: a.name, ...(whole.rev ? { rev: whole.rev } : {}) } } } } as BoxNode : n)));
     const old = box.data.executor.agent;
     say(old ? `เปลี่ยน ${old.name} เป็น ${a.name} (${old.name} กลับเข้าคลัง)` : `แปะ ${a.name} ที่กล่อง ${box.data.label} แล้ว`);
     return true;
@@ -301,19 +354,18 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say }: {
           if (!a) continue;
         }
         if (!carried && (a.name !== name || canon(a.def) !== canon(settings(ex)))) {
-          // the saved file does not hold the id yet, so its box is what was saved: it wins over the copy the last open
-          // moved in (the flow file was edited in between, e.g. by Codex, or the library copy was changed and the flow
-          // never saved). Same as before item 142, when each open made a fresh copy, minus the copy.
-          try { a = await api.updateAgent(id, { name, def: settings(ex) }); followed += 1; }
-          catch { continue; } // the box keeps its own settings and no id: the next open tries again
+          // the saved file does not hold the id yet and its box differs from the copy the last open moved in: which
+          // version it was made from cannot be told, so the library's stays and the box takes it (item 189 step 2ก,
+          // Codex 22 Nov 2026: before, the box's old settings went over a newer library with the newest base)
+          followed += 1;
         }
         byId.set(a.id, a);
-        assign.set(n.id, { ...a.def, agent: { id: a.id, name: a.name } });
+        assign.set(n.id, { ...a.def, agent: { id: a.id, name: a.name, ...(a.rev ? { rev: a.rev } : {}) } });
       }
       keepFull([...byId.values()].filter((a) => fullRef.current.get(a.id) !== a));
       if (unnamed) say(`ยังไม่ได้ย้าย Agent ของกล่องเดิม ${unnamed} กล่องเข้าคลัง: ตั้งชื่อผังก่อน แล้วเปิดผังใหม่`);
-      if (followed && !moved) await refresh();
-      if (followed) say(`Agent ในคลังของกล่องเดิม ${followed} กล่องเปลี่ยนตามไฟล์ผังแล้ว (ไฟล์ถูกแก้หลังเปิดครั้งก่อน)`);
+      if (followed && !moved) await refresh();  // (the boxes below take the library's)
+      if (followed) say(`กล่องเดิม ${followed} กล่องใช้ Agent ตามที่อยู่ในคลัง (ไฟล์ผังไม่ได้บอกว่าสำเนาในกล่องเป็นรุ่นไหน จึงไม่เอาไปทับคลัง)`);
       if (moved) { await refresh(); say(`ย้าย Agent ของกล่องเดิม ${moved} กล่องเข้าคลังแล้ว (หมวด ${flowName})`); }
       if (assign.size) {
         setNodes((ns) => ns.map((n) => (assign.has(n.id) && n.type === "box"

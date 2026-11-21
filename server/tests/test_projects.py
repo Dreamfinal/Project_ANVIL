@@ -532,7 +532,8 @@ class ServerTests(unittest.TestCase):
         self.assertIn("ใช้คลัง", self.req("GET", "/api/agents")[1]["uses"][a["id"]])
         # the library changed afterwards (from another flow): the library's version stays
         time.sleep(1.2)
-        self.req("PUT", f"/api/agents/{a['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# ใหม่กว่า\n"}})
+        self.assertEqual(self.req("PUT", f"/api/agents/{a['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# ใหม่กว่า\n"},
+                                                                  "base": self.req("POST", "/api/agents/full", {"ids": [a['id']]})[1]["agents"][0]["rev"]})[0], 200)
         s, ld = self.req("GET", f"/api/projects/{q}/load")
         self.assertEqual(ld["synced"], 0)
         lib = {x["id"]: x for x in self.req("POST", "/api/agents/full", {"ids": [a["id"]]})[1]["agents"]}
@@ -1324,12 +1325,19 @@ class ServerTests(unittest.TestCase):
         ex = {"type": "agent", "provider": "codex", "agents_md": "# น้องแก้\n", "agent": {"id": ag["id"], "name": "ใช้ร่วม"}}
         _, x = nan(epoch=eb, since=rb, ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
         self.assertEqual(len(x["fix"]), 1)
+        self.assertEqual(x["fix"][0]["v"]["executor"]["agents_md"], "# เดิม\n", "put on the box: the library's copy, not the page's")
+        ex = {**x["fix"][0]["v"]["executor"], "agents_md": "# น้องแก้\n"}  # then changed from that copy (its version)
+        _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
+        self.assertEqual(len(x["fix"]), 1)
         self.assertIn("ไม่ได้เปิดให้ทีม", x["fix"][0]["why"])
         lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [ag["id"]]})[1]["agents"]}
         self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# เดิม\n")
         # … and an Agent only this flow uses goes to the library with the box
         s, solo = self.req("POST", "/api/agents", {"name": "เฉพาะผังนี้", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n"}})
-        ex = {"type": "agent", "provider": "codex", "agents_md": "# หลัง\n", "agent": {"id": solo["id"], "name": "เฉพาะผังนี้"}}
+        ex = {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n", "agent": {"id": solo["id"], "name": "เฉพาะผังนี้"}}
+        _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
+        self.assertEqual(x["fix"], [], "put on the box as the library has it")
+        ex = {**ex, "agents_md": "# หลัง\n", "agent": {**ex["agent"], "rev": solo["rev"]}}
         _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
         self.assertEqual(x["fix"], [])
         lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [solo["id"]]})[1]["agents"]}
@@ -1430,7 +1438,8 @@ class ServerTests(unittest.TestCase):
         self.db.client[reg["db"]].edit_points.update_many({}, {"$set": {"at": datetime(2026, 1, 1, tzinfo=timezone.utc)}})
         self.assertEqual(self.req("PUT", f"/api/flows/{q}", f2)[0], 200)
         p1 = edits()["points"][0]["id"]
-        self.req("PUT", f"/api/agents/{ag['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# สอง\n"}})
+        self.assertEqual(self.req("PUT", f"/api/agents/{ag['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# สอง\n"},
+                                                                   "base": ag["rev"]})[0], 200)
         f3 = self.flow(name, "# สอง\n")
         f3["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ย้อนคลัง"}
         f3["nodes"][0]["label"] = "ชื่อใหม่"
@@ -1568,7 +1577,7 @@ class ServerTests(unittest.TestCase):
         owner's library is the main one; a member's browser asks for the name and category now of the Agents it holds."""
         s, a = self.req("POST", "/api/agents", {"name": "ตัวเดิม", "category": "หมวดเก่า", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# x"}})
         self.assertEqual(s, 200, a)
-        self.assertEqual(self.req("PUT", f"/api/agents/{a['id']}", {"category": "หมวดรวมแล้ว", "name": "ตัวใหม่"})[0], 200)
+        self.assertEqual(self.req("PUT", f"/api/agents/{a['id']}", {"category": "หมวดรวมแล้ว", "name": "ตัวใหม่", "base": a["rev"]})[0], 200)
         far = {"X-Forwarded-For": "203.0.113.53"}
         s, m = self.req("POST", "/api/members/request", {"name": "ชั้นวาง"}, far)
         key = {**far, "X-Member-Key": m["key"]}
@@ -1723,7 +1732,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((again["blobs"], again["missing"]), ({}, []))
         self.assertLess(len(json.dumps(again, ensure_ascii=False)), len(json.dumps(first, ensure_ascii=False)) // 3)
         # an Agent changed on the owner's side: its work comes again
-        self.assertEqual(self.req("PUT", f"/api/agents/{ag['id']}", {"def": {**a["def"], "agents_md": md + "เพิ่ม\n"}})[0], 200)
+        self.assertEqual(self.req("PUT", f"/api/agents/{ag['id']}", {"def": {**a["def"], "agents_md": md + "เพิ่ม\n"},
+                                                                   "base": self.req("POST", "/api/agents/full", {"ids": [ag['id']]})[1]["agents"][0]["rev"]})[0], 200)
         s, changed = self.req("POST", f"/api/team/flows/{q}/open", {"blobs": [script["sha256"]], "agents": {ag["id"]: a["digest"]}}, key)
         self.assertEqual(changed["agents"][0]["def"]["agents_md"], md + "เพิ่ม\n")
         self.assertNotEqual(changed["agents"][0]["digest"], a["digest"])

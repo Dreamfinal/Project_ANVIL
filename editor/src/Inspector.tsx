@@ -6,6 +6,7 @@ import DocsDialog from "./DocsDialog";
 import { MemoryFields } from "./MemoryGate";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
+import { dropUnsaved, useUnsaved } from "./agents/unsaved";
 import { emptyPanel, emptyValues } from "./panel/model";
 import { useMainCount } from "./panel/mainCount";
 import { EXTRAS } from "./types";
@@ -1004,6 +1005,7 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
   const text = ex.agents_md ?? "";
   const info = agentsMdInfo(text);
   const scripts = ex.scripts ?? [];
+  const unsaved = useUnsaved(ex.agent?.id);
 
   const pick = (type: Executor["type"]) => {
     // switching keeps what was typed or uploaded, so switching back loses nothing
@@ -1170,6 +1172,17 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
           <div className="md-stats small">
             {info.lines} บรรทัด · {info.headings.length} หัวข้อ · {sizeText(info.bytes)}
           </div>
+          {unsaved && ex.agent && (
+            // what was typed and not saved, because someone changed the Agent first (unsaved.ts, item 189 step 2ก)
+            <div className="warn-note small">
+              <div>คำที่คุณพิมพ์ไว้ยังไม่ได้บันทึก: Agent {unsaved.name} ในคลังเปลี่ยนไปก่อน ข้างบนคือรุ่นล่าสุด
+                · คัดลอกส่วนที่ต้องการไปใส่ใหม่ได้</div>
+              <textarea className="agents-md" rows={6} readOnly value={unsaved.agentsMd} />
+              <button type="button" className="link-btn" onClick={() => { void navigator.clipboard?.writeText(unsaved.agentsMd); }}>คัดลอก</button>
+              {" · "}
+              <button type="button" className="link-btn" onClick={() => dropUnsaved(ex.agent!.id)}>ทิ้ง</button>
+            </div>
+          )}
           {info.long && <div className="warn-note small">ยาว {info.chars.toLocaleString()} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง</div>}
           {info.headings.length > 0 && (
             <details className="md-heads small">

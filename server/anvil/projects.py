@@ -248,11 +248,35 @@ def project_info(doc: dict[str, Any]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- write
 
+def _with_agent_revs(db, flow: dict[str, Any]) -> dict[str, Any]:
+    """A box holding a library Agent says which version its copy is (executor.agent.rev, phase 7 item 189 step 2ก):
+    the live room gives it (agents.resolve); a flow saved another way (PUT /api/flows, a script) gets it here when its
+    copy is the library's now. A copy that is not: no version (api._sync_agents decides on it as before)."""
+    from .agent_refs import agent_rev, box_agent
+    nodes = flow.get("nodes") or []
+    need = {aid for n in nodes if isinstance(n, dict) and (aid := box_agent(n)) and not n["executor"]["agent"].get("rev")}
+    if not need:
+        return flow
+    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": sorted(need)}}, {"def": 1, "name": 1})}
+    canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
+    out = []
+    for n in nodes:
+        aid = box_agent(n) if isinstance(n, dict) else None
+        a = lib.get(aid) if aid else None
+        if a is not None and not n["executor"]["agent"].get("rev"):
+            ex, ref = n["executor"], n["executor"]["agent"]
+            if ref.get("name") == a["name"] and canon({k: v for k, v in ex.items() if k != "agent"}) == canon(a["def"]):
+                n = {**n, "executor": {**ex, "agent": {**ref, "rev": agent_rev(a["name"], a["def"])}}}
+        out.append(n)
+    return {**flow, "nodes": out}
+
+
 def write_project(db, folder: Path, flow: dict[str, Any], *, project_id: str | None = None,
                   name: str | None = None) -> dict[str, Any]:
     """Write the flow into the folder: files first, ผัง.anvil.json last, then files the flow no longer has.
     Only files whose content changed are written (their dates show what really changed)."""
     folder.mkdir(parents=True, exist_ok=True)
+    flow = _with_agent_revs(db, flow)
     try:
         old = read_doc(folder)
     except ProjectError:

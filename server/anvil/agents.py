@@ -24,7 +24,7 @@ from pydantic import BaseModel, ValidationError
 
 # box_agent / resolve live in agent_refs.py: the team web's browser runs them, and it has no pydantic or bodies.py
 # (owner 18 Nov 2026: with them here the team web's flow checker did not start, and ▶ รัน said "ต่อ Server ไม่ได้")
-from .agent_refs import box_agent, resolve  # noqa: F401  (agents.resolve / agents.box_agent: the Server's callers)
+from .agent_refs import agent_rev, box_agent, resolve  # noqa: F401  (agents.resolve / agents.box_agent: the Server's callers)
 from .bodies import AgentCreate, AgentUpdate, thai_errors
 
 # One lock for every write of the library (phase 7 item 189, Codex 21 Nov 2026: "ให้ `_agent_ok` และทุกทางที่เขียน
@@ -42,6 +42,27 @@ def _locked(fn):
             return fn(*a, **k)
     return run
 
+
+# Agents whose name or settings changed, for the rooms open now (live.tick takes them, phase 7 item 189 step 2ก):
+# a room holds a copy of each Agent its boxes use, and sent back from an old copy it wrote the library over a newer
+# one. Only the ids: the room reads the library itself when it gets there (room.lock → the library, the order every
+# path keeps), so two changes told out of order still end on the newest (Codex 21 Nov 2026).
+_changed: set[str] = set()
+_changed_lock = threading.Lock()
+
+
+def _tell(aid: str) -> None:
+    with _changed_lock:
+        _changed.add(aid)
+
+
+def changed() -> set[str]:
+    """The Agents changed since the last call (and forgets them)."""
+    global _changed
+    with _changed_lock:
+        out, _changed = _changed, set()
+    return out
+
 KINDS = ("agent", "python", "agent-python")
 MAX_DEF_BYTES = 4 * 1024 * 1024
 MAX_TOTAL = 1000  # bodies.AgentTotal holds it
@@ -52,6 +73,15 @@ class AgentError(ValueError):
     def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
+
+
+class AgentStale(AgentError):
+    """update(): the change was made from another version of the Agent than the library has now (someone changed it
+    after it was read): not taken, the newer one stays. Its code tells the screen to keep what was typed."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(409, f"Agent {name} ในคลังเปลี่ยนไปแล้ว (มีคนแก้หลังจากที่อ่าน) · ยังไม่ได้บันทึก "
+                              "ดูรุ่นล่าสุดก่อน แล้วค่อยแก้อีกครั้ง")
 
 
 class OldNotKept(AgentError):
@@ -69,7 +99,8 @@ def now() -> datetime:
 
 def _public(a: dict[str, Any]) -> dict[str, Any]:
     return {"id": a["_id"], "name": a["name"], "category": a.get("category") or "", "total": a["total"],
-            "def": a["def"], "updated_at": a["updated_at"].isoformat() if a.get("updated_at") else None}
+            "def": a["def"], "rev": agent_rev(a["name"], a["def"]),  # send it back as base with a change (update)
+            "updated_at": a["updated_at"].isoformat() if a.get("updated_at") else None}
 
 
 def _clean_def(d: Any) -> dict[str, Any]:
@@ -131,14 +162,21 @@ def create(db, new: AgentCreate | dict[str, Any]) -> dict[str, Any]:
     doc = {"_id": aid, "name": new.name, "category": new.category, "total": new.total, "def": _clean_def(new.def_),
            "created_at": now(), "updated_at": now()}
     db.agents.insert_one(doc)
+    _tell(aid)  # a box may hold this id already (a member's box moved in, live._agent_ok)
     return _public(doc)
+
+
+def _canon(d: Any) -> str:
+    return json.dumps(d, sort_keys=True, ensure_ascii=False)  # Mongo compares key order too: not ==
 
 
 @_locked
 def update(db, aid: str, change: AgentUpdate | dict[str, Any]) -> dict[str, Any]:
-    """Change only what AgentUpdate says was sent."""
+    """Change only what AgentUpdate says was sent. A new name or settings must say which version they were made
+    from (base, AgentUpdate holds it): another than the library's now = AgentStale, nothing changes (phase 7 item
+    189 step 2ก). What the library has already (sent twice, or the room took it first) is no change: no base asked."""
     change = _checked(AgentUpdate, change)
-    s: dict[str, Any] = {"updated_at": now()}
+    s: dict[str, Any] = {}
     for field, key in (("name", "name"), ("category", "category"), ("total", "total"), ("def_", "def")):
         if field in change.model_fields_set:
             s[key] = getattr(change, field)
@@ -147,11 +185,22 @@ def update(db, aid: str, change: AgentUpdate | dict[str, Any]) -> dict[str, Any]
     a = db.agents.find_one({"_id": aid})
     if not a:
         raise AgentError(404, "ไม่พบ Agent นี้ในคลัง")
+    if s.get("name", a["name"]) == a["name"] and _canon(s.get("def", a["def"])) == _canon(a["def"]):
+        s.pop("name", None)
+        s.pop("def", None)
+    elif change.base != agent_rev(a["name"], a["def"]):  # bodies.AgentUpdate asks for base with a name or def
+        _tell(aid)  # a room holding the owner's copy meanwhile (live._agent_in) shows the library's again
+        raise AgentStale(a["name"])
+    if not s:
+        return _public(a)
     if "def" in s:  # 🛡 what it had is old from now on, whoever changes it, kept before it changes (past.py, phase 7 item 189)
         from .past import remember
         if not remember(db, "agent", aid, a.get("def"), s["def"], ""):
             raise OldNotKept()
+    s["updated_at"] = now()
     db.agents.update_one({"_id": aid}, {"$set": s})  # under LOCK (_locked): nobody writes it in between
+    if "def" in s or "name" in s:
+        _tell(aid)
     return _public({**a, **s})
 
 
@@ -160,11 +209,11 @@ def put_back(db, aid: str, written: dict[str, Any], before: dict[str, Any]) -> b
     """Undo a change that never finished (toolchange.py: someone changed the box meanwhile, or the change failed
     half way): the Agent's def back to `before`, only while it is still what that change `written`. Not update():
     the words it put there were never in use, so they do not become "old" (past.py) and may be sent again."""
-    canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731 (Mongo compares key order too)
     a = db.agents.find_one({"_id": aid}, {"def": 1})
-    if not a or canon(a.get("def")) != canon(written):
+    if not a or _canon(a.get("def")) != _canon(written):
         return False
     db.agents.update_one({"_id": aid}, {"$set": {"def": before, "updated_at": now()}})  # under LOCK: nobody in between
+    _tell(aid)
     return True
 
 

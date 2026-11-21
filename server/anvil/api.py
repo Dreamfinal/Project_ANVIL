@@ -780,36 +780,46 @@ def projects_open(body: ProjectOpen) -> dict[str, Any]:
 
 
 def _sync_agents(db, r: dict[str, Any]) -> int:
-    """A project's boxes carry their Agent; the library may hold another version of it. The newer one wins:
-    the folder's when its files (or the save) are newer than the library's last change — an AGENTS.md edited
-    with another program, or a copy brought from another machine — otherwise the library's, as before."""
+    """A project's boxes carry a copy of their Agent; the library may hold another version of it (phase 7 item 189
+    step 2ก). Each copy says which version of the library it was written from (executor.agent.rev):
+      - from the library's version now, and different: the folder was edited by another program since (an AGENTS.md
+        changed with Notepad, a copy brought from another machine): the folder's goes into the library
+      - from another version: the library changed since the folder got its copy: the library's stays (a factory left
+        open with an old copy wrote it back over a newer one, before) · edited in the folder too = said
+      - a copy that says no version (written before 2ก, or by a program that took it off): which version it was made
+        from cannot be told, so the library's stays (Codex 22 Nov 2026: an old copy with the same files and older
+        settings went back over a newer library, the files' past did not see settings) · said."""
+    from .agent_refs import agent_rev
     from .agents import LOCK, AgentError, box_agent, update
     nodes = [n for n in r["flow"].get("nodes") or [] if box_agent(n)]
     if not nodes:
         return 0
     with LOCK:  # read the library and write the folder's newer Agents as one (agents.LOCK)
         lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": [box_agent(n) for n in nodes]}})}
-        try:
-            saved = datetime.fromisoformat(r.get("saved_at") or "").timestamp()
-        except ValueError:
-            saved = 0.0
         canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
         done = 0
         for n in nodes:
             a = lib.get(box_agent(n))
             if not a:
                 continue
+            ref = n["executor"]["agent"]
             mine = {k: v for k, v in n["executor"].items() if k != "agent"}
             if canon(mine) == canon(a.get("def") or {}):
                 continue
-            at = a.get("updated_at")
-            lib_time = at.replace(tzinfo=at.tzinfo or timezone.utc).timestamp() if isinstance(at, datetime) else 0.0
-            if max(saved, r["newest"].get(str(n.get("id")), 0.0)) > lib_time + 1:
-                try:
-                    update(db, a["_id"], AgentUpdate.model_validate({"def": mine}))
-                    done += 1
-                except AgentError:
-                    pass
+            now = agent_rev(a["name"], a["def"])
+            if not isinstance(ref.get("rev"), str):
+                print(f"[anvil] {r['flow'].get('name')}: Agent {a['name']} in the folder says no version: the library's kept", flush=True)
+                continue
+            if ref["rev"] != now:
+                if agent_rev(ref.get("name") or a["name"], mine) != ref["rev"]:
+                    print(f"[anvil] {r['flow'].get('name')}: Agent {a['name']} changed in the folder and in the library "
+                          "since: the library's kept", flush=True)
+                continue
+            try:
+                update(db, a["_id"], AgentUpdate.model_validate({"def": mine, "base": now}))
+                done += 1
+            except AgentError:
+                pass
         return done
 
 
@@ -2155,11 +2165,13 @@ def fs_browse(request: Request, path: str | None = None) -> dict[str, Any]:
 # ---------------------------------------------------------------- Agent library (phase 3 section 10)
 
 def _agents_call(fn, *args):
-    from .agents import AgentError, OldNotKept
+    from .agents import AgentError, AgentStale, OldNotKept
     try:
         return fn(*args)
     except OldNotKept as e:  # with its code: the screen keeps what was typed and sends it again (agents.OldNotKept)
         raise ProjectError(e.status, str(e), "OLD_NOT_KEPT") from None
+    except AgentStale as e:  # with its code: the screen keeps what was typed, and shows the newer version (item 189 step 2ก)
+        raise ProjectError(e.status, str(e), "AGENT_STALE") from None
     except AgentError as e:
         raise HTTPException(e.status, str(e))
 

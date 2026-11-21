@@ -872,18 +872,23 @@ class AgentCreate(Strict):
 
 
 class AgentUpdate(Strict):
-    """Change an Agent: only the fields sent change (left out = stays). null is refused: it is not "leave it"."""
+    """Change an Agent: only the fields sent change (left out = stays). null is refused: it is not "leave it".
+    A new name or def says which version it was made from: base = the rev the Agent had when read (agents/full),
+    so a change made from an older one is refused instead of written over a newer one (phase 7 item 189 step 2ก)."""
     name: AgentName | None = None
     category: AgentCategory | None = None
     total: AgentTotal | None = None
     def_: dict[str, Any] | None = Field(default=None, alias="def")
+    base: Sha | None = None
 
     @model_validator(mode="after")
     def _some(self):
-        if not self.model_fields_set:
+        if not self.model_fields_set - {"base"}:
             raise ValueError("บอกสิ่งที่จะเปลี่ยนของ Agent (name, category, total หรือ def)")
         if any(getattr(self, n) is None for n in self.model_fields_set):
             raise ValueError("ช่องที่ไม่เปลี่ยนให้ไม่ต้องส่งมา (ส่ง null ไม่ได้)")
+        if self.model_fields_set & {"name", "def_"} and "base" not in self.model_fields_set:
+            raise ValueError("แก้ชื่อหรือค่าของ Agent ต้องบอก base (รุ่นที่อ่านมา: rev จาก agents/full) มาด้วย")
         return self
 
 

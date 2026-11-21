@@ -8,6 +8,8 @@ export type PanelMain = { controls: BlobRef | null; count: number; updated_at: s
 export type LibAgentInfo = Omit<LibAgent, "def"> & { kind: string };
 /** an Agent with all its settings */
 export type LibAgent = { id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null;
+  /** the version of its name and settings (the owner's Server): sent back as base with a change of them (item 189 step 2ก) */
+  rev?: string;
   /** team web: the owner's Agent this browser holds for a flow opened to the team (shown under เครื่อง Server, phase 7 item 111) */
   server?: boolean };
 /** the list's row of a whole Agent (what the team web's own library and the answers to make / change / copy give) */
@@ -436,7 +438,9 @@ export type EditPoint = { id: string; at: string; why: string; why_text: string;
 export type LiveOp = { k: "node" | "edge"; id: string; set?: Record<string, unknown>; unset?: string[]; new?: boolean; del?: boolean; v?: unknown; rev?: number; who?: string };
 export type LivePerson = { cid: string; name: string; side: "boss" | "team"; color: string; selected: string[] };
 export type LiveLock = { key: string; cid: string; name: string; color: string };
-export type LiveReply = { epoch: string; rev: number; ops?: LiveOp[]; doc?: { nodes: Flow["nodes"]; edges: Flow["edges"] }; fix: { k: "node" | "edge"; id: string; v: unknown; why?: string; keep?: true }[];
+export type LiveReply = { epoch: string; rev: number; ops?: LiveOp[]; doc?: { nodes: Flow["nodes"]; edges: Flow["edges"] }; fix: { k: "node" | "edge"; id: string; v: unknown; why?: string; keep?: true;
+    /** made from an older version of the box's library Agent (item 189 step 2ก): v is the library's, what was typed is kept (unsaved.ts) */
+    stale?: true }[];
   notes: { type: string; key?: string; text: string }[]; me: { color: string }; people: LivePerson[]; locks: LiveLock[]; can_edit: boolean; error?: string; stamp?: string };
 /** the flow is not open to the team any more (or this person may not come in): stop trying */
 export class LiveGone extends Error {
@@ -642,7 +646,7 @@ export const api = {
   agentsFull: (ids: [string, ...string[]]) => call<{ agents: LibAgent[]; missing: string[] }>("POST", "/api/agents/full", { ids }),
   createAgent: (body: { id?: string; name: string; category: string; total: number; def: Executor }) =>
     call<LibAgent>("POST", "/api/agents", body),
-  updateAgent: (id: string, body: Partial<{ name: string; category: string; total: number; def: Executor }>) =>
+  updateAgent: (id: string, body: Partial<{ name: string; category: string; total: number; def: Executor; base: string }>) =>
     call<LibAgent>("PUT", `/api/agents/${id}`, body),
   copyAgent: (id: string) => call<LibAgent>("POST", `/api/agents/${id}/copy`),
   deleteAgent: (id: string) => call<{ deleted: string }>("DELETE", `/api/agents/${id}`),

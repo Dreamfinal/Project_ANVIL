@@ -3,6 +3,7 @@ import { api, LiveGone, type LiveLock, type LiveOp, type LivePerson, type LiveRe
 import { fromFlow, toFlow } from "./model";
 import { ifNew } from "./poll";
 import { same as alikeValue } from "./undo";
+import { keepUnsaved } from "./agents/unsaved";
 import type { AnvilEdge, AnvilNode, Executor, Flow, FlowEdge, FlowNode } from "./types";
 
 /** Editing a flow together (phase 7 item 6; server side: anvil/live.py). The board stays the editor's own
@@ -324,6 +325,12 @@ export function useLive({ on, name, loadSeq, nodes, edges, selected, nodesRef, s
         const tn = new Set<string>(), te = new Set<string>();
         for (const f of fixes) {
           const m = f.k === "node" ? "nodes" : "edges";
+          if (f.stale) {
+            // made from an older version of the box's Agent (item 189 step 2ก): the box takes the library's, what
+            // was typed waits in its AGENTS.md (unsaved.ts)
+            const ex = l.nodes.get(f.id)?.executor;
+            if (ex?.agent) keepUnsaved(ex.agent.id, ex.agent.name, ex.agents_md);
+          }
           for (const t of [st.base, l] as Maps[]) {
             if (f.v) (t[m] as Map<string, unknown>).set(f.id, f.v); else t[m].delete(f.id);
           }

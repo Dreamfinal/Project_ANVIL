@@ -50,7 +50,7 @@ from pymongo.errors import DuplicateKeyError
 
 from . import history, live, past, pipes, store
 from . import queue as q
-from .agent_refs import box_agent
+from .agent_refs import agent_rev, box_agent, ref_of
 from .bodies import AgentUpdate, ToolChanges, ToolChangesTry
 
 TOOL_LATEST = "0.2.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3)
@@ -118,7 +118,7 @@ def rev(x: Any) -> str:
 
 
 def _agent_rev(doc: dict[str, Any] | None) -> str | None:
-    return rev({"name": doc["name"], "def": doc["def"]}) if doc else None
+    return agent_rev(doc["name"], doc["def"]) if doc else None  # = rev({"name", "def"})
 
 
 def _library(db: Database, ids: set[str]) -> dict[str, dict[str, Any]]:
@@ -141,7 +141,7 @@ def _runs(node: dict[str, Any], lib: dict[str, dict[str, Any]]) -> dict[str, Any
     """What a box runs: its library Agent as the library has it, else its own executor."""
     aid = box_agent(node)
     if aid in lib:
-        return {**lib[aid]["def"], "agent": {"id": aid, "name": lib[aid]["name"]}}
+        return ref_of(aid, lib[aid])  # with the version, as agents.resolve gives a room its boxes
     return node.get("executor") or {}
 
 
@@ -598,9 +598,20 @@ def _looked(room: live.Room, x: tuple) -> Any:
 def _view(x: dict[str, Any] | None, fields: list[str] | None) -> Any:
     if x is None:
         return None
+    x = _bare(x)
     if fields is None:
         return {k: v for k, v in x.items() if k not in FREE}
     return {k: x[k] for k in fields if k in x}
+
+
+def _bare(node: dict[str, Any]) -> dict[str, Any]:
+    """A box without the version of its Agent (executor.agent.rev): a record written before boxes held it (item 189
+    step 2ก) still knows its box when the room has it with the version."""
+    ex = node.get("executor")
+    ref = ex.get("agent") if isinstance(ex, dict) else None
+    if not isinstance(ref, dict) or "rev" not in ref:
+        return node
+    return {**node, "executor": {**ex, "agent": {k: v for k, v in ref.items() if k != "rev"}}}
 
 
 def _things(room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -871,7 +882,7 @@ def _write_library(where: Where, room: live.Room, doc: dict[str, Any]) -> None:
                 raise ToolError(409, "AGENT_SHARED", f"Agent {ch['before']['name']} เพิ่งถูกใช้ร่วมกับ {', '.join(u for u in units if u not in mine)} "
                                 "ระหว่างนั้น · เครื่องมือรุ่นนี้ยังแก้ Agent ที่ใช้ร่วมไม่ได้")
             try:
-                update(where.db, aid, AgentUpdate.model_validate({"def": ch["after"]}))
+                update(where.db, aid, AgentUpdate.model_validate({"def": ch["after"], "base": _agent_rev(ch["before"])}))
             except OldNotKept as e:  # kept by _keep_old already, unless the database and the disk failed since
                 raise ToolError(503, "PAST_DUE", str(e)) from None
 

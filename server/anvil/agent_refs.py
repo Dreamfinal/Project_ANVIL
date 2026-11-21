@@ -9,7 +9,23 @@ TeamWebPythonTests checks it).
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
+
+
+def agent_rev(name: Any, d: Any) -> str:
+    """Which version of a library Agent this is (its name and its settings): a box holds it with the copy it has
+    (executor.agent.rev), so a change sent from that copy can be told from one sent from an older one (phase 7 item
+    189 step 2, Codex 21 Nov 2026: a screen read A, the library became B, the room got B before the screen sent its
+    edit of A). The same as toolchange.rev of {"name", "def"}."""
+    text = json.dumps({"name": name, "def": d}, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def ref_of(aid: str, a: dict[str, Any]) -> dict[str, Any]:
+    """A box's executor as the library has this Agent now: its settings, and which Agent and version it is."""
+    return {**a["def"], "agent": {"id": aid, "name": a["name"], "rev": agent_rev(a["name"], a["def"])}}
 
 
 def box_agent(node: dict[str, Any]) -> str | None:
@@ -29,6 +45,6 @@ def resolve(db, flow: dict[str, Any]) -> dict[str, Any]:
     for n in flow.get("nodes") or []:
         aid = box_agent(n)
         if aid in lib:
-            n = {**n, "executor": {**lib[aid]["def"], "agent": {"id": aid, "name": lib[aid]["name"]}}}
+            n = {**n, "executor": ref_of(aid, lib[aid])}
         nodes.append(n)
     return {**flow, "nodes": nodes}

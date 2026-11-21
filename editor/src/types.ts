@@ -48,7 +48,10 @@ export const EXTRAS: Extra[] = ["image", "plugins", "subagents"];
 export type Executor = {
   type: ExecutorType;
   /** the library Agent this box holds (phase 3 section 10); the other fields are its settings */
-  agent?: { id: string; name: string };
+  agent?: { id: string; name: string;
+    /** which version of the library's Agent this copy is (the Server gives it; phase 7 item 189 step 2ก): a change of
+     *  the copy goes back with it, so one made from an older copy is refused instead of written over a newer one */
+    rev?: string };
   /** Work (makes things, the default) or QC (checks what it gets and gives {"score": n}) */
   role?: "work" | "qc";
   /** "อนุญาตให้ออกเน็ต" (off by default): web search for this box's agent; it writes _แหล่งที่มา.md */

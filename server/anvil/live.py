@@ -77,6 +77,8 @@ class Room:
         self.next_author: str | None = None  # who wrote the folder next (a save that did not come through the room)
         # a change of the AI tool waiting for the folder (toolchange.py): called once the room has written it
         self.on_written: dict[str, Callable[[], Any]] = {}
+        # (member, page) → {Agent id: the versions that page's own saves went through} (_agent_in, item 189 step 2ก)
+        self.made: dict[tuple[str, str], dict[str, list[str]]] = {}
         # everything above is read and changed only while holding this (phase 7 item 148)
         self.lock = threading.RLock()
 
@@ -162,36 +164,142 @@ def _room(db: Database, name: str, folder: Path, project_lock: Any) -> Room:
     return room
 
 
-def _agent_ok(db: Database, room: Room, node: dict[str, Any], shared: list[str], uses: Callable[[], dict[str, dict[str, int]]]) -> dict[str, Any] | None:
-    """A member's change to a box that holds a library Agent: bring it to the library. Returns why not ({why,
-    keep?}: keep = the screen keeps what was typed and sends it again), or None."""
+NO_REV_WHY = ("ยังไม่ได้บันทึก: หน้านี้เป็นรุ่นเก่า ไม่ได้บอกว่าแก้จาก Agent รุ่นไหน (executor.agent.rev) "
+              "· เปิดหน้าใหม่ (กด F5) แล้วแก้อีกครั้ง")
+
+
+def _stale_why(name: str) -> str:
+    return (f"Agent {name} ในคลังเปลี่ยนไปแล้ว (มีคนแก้หลังจากที่หน้านี้อ่าน) · กล่องใช้รุ่นล่าสุดในคลัง "
+            "คำที่พิมพ์ไว้ยังไม่ได้บันทึก ดูรุ่นใหม่ก่อน แล้วค่อยแก้อีกครั้ง")
+
+
+def _same_def(a: Any, b: Any) -> bool:
+    return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
+
+
+def _agent_in(db: Database, room: Room, cur: dict[str, Any] | None, node: dict[str, Any], who: dict[str, Any], shared: list[str],
+              uses: Callable[[], dict[str, dict[str, int]]], cid: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """A screen's change of the executor of a box that holds a library Agent (phase 7 item 189 step 2ก). The library
+    is what runs, and every room shows it (resolve · _agents_changed): a copy a screen held from before someone
+    changed the Agent must not be written over the newer one. So the change says the version it was made from
+    (executor.agent.rev, which the box holds with its copy):
+      - the Agent just put on the box: the library's copy, not the screen's (an Agent from a shelf loaded long ago,
+        Codex) · an id the library does not have: a member's box brings it in
+      - the Agent's name and settings as the library has them: nothing of the Agent changed
+      - made from another version than the library's now: not taken (stale: the box keeps the library's)
+      - made from the library's version: a member's goes into the library here (only an Agent no flow closed to the
+        team uses); the owner's page writes the library itself (PUT /api/agents with the same base), the room
+        holds it meanwhile.
+    Returns (the executor the box keeps, None) or (None, why not: {why, keep?, stale?, agent?: the library's copy to
+    put on the box instead}). A box kept with another version than the library's (sent with an old rev, nothing of
+    it changed) is told to _agents_changed: the tick gives every screen of the room the library's version, the
+    sender's too (its own ops never come back to it).
+
+    A page that goes on typing sends its next change before the new version of its last one reaches it: made from a
+    version this same page's own saves went through, while nobody else wrote the Agent since, is made from the
+    library's (room.made[(member, page)]: {agent id: the versions its saves went through, the last = the library's
+    after them}; by member too: a page's cid is what the page says)."""
+    from .agent_refs import agent_rev, box_agent, ref_of
     from .agents import LOCK, AgentError, OldNotKept, create, update
-    ex = node.get("executor")
-    ref = ex.get("agent") if isinstance(ex, dict) else None
-    aid = ref.get("id") if isinstance(ref, dict) else None
-    if not isinstance(aid, str):
-        return None
+    ex = node["executor"]
+    ref = ex["agent"]
+    aid = ref["id"]
     d = {k: v for k, v in ex.items() if k != "agent"}
     name = str(ref.get("name") or aid)
     with LOCK:  # read, decide and write the library as one (agents.LOCK)
-        cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
+        a = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
+        if a is None:
+            if who["boss"]:
+                return ex, None  # the owner's page moves an Agent into the library itself (useLibrary), as before
+            try:
+                a = create(db, {"id": aid, "name": name, "category": room.name, "total": 1, "def": d})
+            except AgentError as e:
+                return None, {"why": str(e)}
+            return ref_of(aid, a), None
+        now = agent_rev(a["name"], a["def"])
+        same = a["name"] == name and _same_def(d, a["def"])
+        if (box_agent(cur) if cur else None) != aid:
+            if not same:
+                return None, {"why": f"ใช้ Agent {a['name']} ตามที่อยู่ในคลัง (รุ่นล่าสุด)", "agent": ref_of(aid, a)}
+            if ref.get("rev") != now:
+                _changed_here.add(aid)
+            return ex, None
+        if same:
+            if ref.get("rev") != now:
+                _changed_here.add(aid)
+            return ex, None
+        if who["boss"]:
+            # the owner's page writes the library itself, with its base (PUT /api/agents): checked there. The room holds
+            # the copy meanwhile, as the version it will be once in the library: the same as the library's after the
+            # save goes in (nothing to give the boxes then); a save refused leaves a version the library never had,
+            # so a member's change made from it is refused, and the folder's copy does not win (api._sync_agents)
+            return {**ex, "agent": {**ref, "rev": agent_rev(name, d)}}, None
+        if not isinstance(ref.get("rev"), str):
+            return None, {"why": NO_REV_WHY}
+        made = room.made.setdefault((str(who["id"]), cid), {})
+        mine = made.get(aid) or []
+        if ref["rev"] != now and not (ref["rev"] in mine and mine[-1] == now):
+            return None, {"why": _stale_why(a["name"]), "stale": True}
+        global _uses
+        t = time.time()
+        if t - _uses[0] > USES_SECONDS:
+            _uses = (t, uses())
+        others = [f for f in (_uses[1].get(aid) or {}) if f not in shared]
+        if others:
+            return None, {"why": f"Agent {a['name']} ใช้ในผังที่ไม่ได้เปิดให้ทีมด้วย ({', '.join(others)}) ให้หัวหน้าแก้ หรือทำสำเนา Agent ก่อน"}
         try:
-            if not cur:
-                create(db, {"id": aid, "name": name, "category": room.name, "total": 1, "def": d})
-            elif cur.get("def") != d or cur.get("name") != name:
-                global _uses
-                t = time.time()
-                if t - _uses[0] > USES_SECONDS:
-                    _uses = (t, uses())
-                others = [f for f in (_uses[1].get(aid) or {}) if f not in shared]
-                if others:
-                    return {"why": f"Agent {cur.get('name')} ใช้ในผังที่ไม่ได้เปิดให้ทีมด้วย ({', '.join(others)}) ให้หัวหน้าแก้ หรือทำสำเนา Agent ก่อน"}
-                update(db, aid, {"def": d, "name": name})
+            update(db, aid, {"def": d, "name": name, "base": now})  # tells _agents_changed itself
         except OldNotKept as e:
-            return {"why": str(e), "keep": True}
+            return None, {"why": str(e), "keep": True}
         except AgentError as e:
-            return {"why": str(e)}
-        return None
+            return None, {"why": str(e)}
+        made[aid] = [*(mine if mine and mine[-1] == now else [now]), agent_rev(name, d)][-20:]
+        return ex, None
+
+
+# Agents a room kept with another version than the library's (_agent_in): the tick gives the boxes the library's
+_changed_here: set[str] = set()
+LIBRARY_CID, LIBRARY_WHO = "library", "คลัง Agent"  # who an op of _agents_changed is by (not "": that is a file, came_in)
+
+
+def _agents_changed(db: Database) -> None:
+    """Every box of every open room that holds an Agent changed in the library (agents.changed) gets the library's
+    copy and version, as an op everybody in the room gets (phase 7 item 189 step 2ก: before this a room kept the
+    copy it had, and a screen or the room's own folder wrote it back over the newer one). Each room reads the library
+    itself while holding its lock (room.lock → the library), so two changes told out of order still end on the
+    newest (Codex 21 Nov 2026). Called by the tick, holding no lock."""
+    from .agents import changed
+    global _changed_here
+    ids, _changed_here = changed() | _changed_here, set()
+    if not ids:
+        return
+    with _lock:
+        rooms = list(_rooms.values())
+    try:
+        _give_rooms(db, rooms, ids)
+    except Exception:
+        _changed_here |= ids  # the library could not be read: tried again next round (Codex 22 Nov 2026)
+        raise
+
+
+def _give_rooms(db: Database, rooms: list[Room], ids: set[str]) -> None:
+    from .agent_refs import box_agent, ref_of
+    t = time.time()
+    for room in rooms:
+        with room.lock:
+            mine = {oid: aid for oid, n in room.nodes.items() if n.get("kind") == "box" and (aid := box_agent(n)) in ids}
+            if not mine:
+                continue
+            lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": sorted(set(mine.values()))}}, {"def": 1, "name": 1})}
+            for oid, aid in mine.items():
+                if aid not in lib:
+                    continue  # taken out of the library: the box keeps the copy it has
+                ex = ref_of(aid, lib[aid])
+                n = room.nodes[oid]
+                if n.get("executor") != ex:
+                    room.nodes[oid] = {**n, "executor": ex}
+                    room.add({"k": "node", "id": oid, "set": {"executor": ex}, "unset": []}, LIBRARY_CID, LIBRARY_WHO)
+                    room.dirty, room.changed_at = True, t
 
 
 def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], shared: list[str],
@@ -243,15 +351,32 @@ def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], sha
     if cur is not None and isinstance(fields.get("executor"), dict) and not fields["executor"].get("agent"):
         if not _remember_box(db, room.name, oid, cur.get("executor"), next_node.get("executor"), who["name"]):
             return {"k": "node", "id": oid, "v": cur, "why": NOT_KEPT_WHY, "keep": True}
-    if not who["boss"] and "executor" in fields:
-        no = _agent_ok(db, room, next_node, shared, uses)
-        if no:
-            return {"k": "node", "id": oid, "v": cur, **no}
+    refused: dict[str, Any] | None = None
+    ex = fields.get("executor")
+    if isinstance(ex, dict) and isinstance(ex.get("agent"), dict) and isinstance(ex["agent"].get("id"), str):
+        kept, refused = _agent_in(db, room, cur, next_node, who, shared, uses, cid)
+        if kept is not None:
+            fields["executor"] = next_node["executor"] = kept
+        else:
+            # the Agent's part is not taken; what came with it (a name, a place) is (Codex 21 Nov 2026)
+            lib_ex = refused.pop("agent", None)
+            if lib_ex is not None:
+                fields["executor"] = next_node["executor"] = lib_ex
+            else:
+                del fields["executor"]
+                if cur is not None and "executor" in cur:
+                    next_node["executor"] = cur["executor"]
+                else:
+                    next_node.pop("executor", None)
+            if cur is None and lib_ex is None:
+                return {"k": "node", "id": oid, "v": None, **refused}
+            if not fields and not unset:
+                return {"k": "node", "id": oid, "v": cur, **refused}
     room.nodes[oid] = next_node
     room.touch(next_node, cid, t)
     room.add({"k": "node", "id": oid, "set": fields, "unset": unset, **({"new": True} if cur is None else {})}, cid, who["name"])
     room.dirty, room.changed_at = True, t
-    return None
+    return {"k": "node", "id": oid, "v": next_node, **refused} if refused else None
 
 
 # 🛡 Kept nowhere (Codex 21 Nov 2026: a save the screen was told went in, its old version in memory only, lost when
@@ -582,6 +707,10 @@ def tick(db: Database, project_lock: Any) -> None:
     t = time.time()
     if past.due():
         past.flush()
+    try:
+        _agents_changed(db)
+    except Exception as e:  # noqa: BLE001 (the rooms must go on; the next change of the Agent tells them again)
+        print(f"[anvil] Agents changed in the library: {e!r}", flush=True)
     with _lock:
         rooms = list(_rooms.items())
     for name, room in rooms:
@@ -590,6 +719,7 @@ def tick(db: Database, project_lock: Any) -> None:
                 if t - p["seen"] > HEARTBEAT:
                     del room.people[cid]
                     room.notes.pop(cid, None)
+                    room.made.pop((str(p["who"]), cid), None)
             for key, lock in list(room.locks.items()):
                 if lock["cid"] not in room.people:
                     del room.locks[key]
@@ -659,6 +789,7 @@ def close(db: Database, name: str, project_lock: Any) -> None:
 
 def _agents_back(db: Database, flow: dict[str, Any]) -> None:
     """Going back: the Agents the boxes hold go back in the library too (it is what a run uses)."""
+    from .agent_refs import agent_rev
     from .agents import LOCK, AgentError, create, update
     with LOCK:  # the library as one write while going back (agents.LOCK)
         done: set[str] = set()
@@ -674,8 +805,8 @@ def _agents_back(db: Database, flow: dict[str, Any]) -> None:
                 cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
                 if not cur:
                     create(db, {"id": aid, "name": str(ref.get("name") or aid), "category": flow.get("name") or "", "total": 1, "def": d})
-                elif cur.get("def") != d:
-                    update(db, aid, {"def": d})
+                elif cur.get("def") != d:  # going back is on purpose: made from the version the library has now
+                    update(db, aid, {"def": d, "base": agent_rev(cur["name"], cur["def"])})
             except AgentError as e:
                 print(f"[anvil] going back: Agent {aid}: {e}", flush=True)
 

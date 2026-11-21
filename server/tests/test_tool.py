@@ -652,8 +652,10 @@ class ToolTests(unittest.TestCase):
         tool = self.tool_key(web)
         lib = self.db.agents.find_one({"_id": aid})
         five = MD.replace("3 ย่อหน้า", "5 ย่อหน้า")
+        from anvil.agent_refs import agent_rev
+        r0 = agent_rev(lib["name"], lib["def"])  # the version the screen's copy is (item 189 step 2ก)
         ops = [{"k": "node", "id": "b1", "set": {"executor": {"type": "agent", "provider": "codex", "agents_md": five}}},
-               {"k": "node", "id": "b2", "set": {"executor": {**lib["def"], "agents_md": five, "agent": {"id": aid, "name": lib["name"]}}}}]
+               {"k": "node", "id": "b2", "set": {"executor": {**lib["def"], "agents_md": five, "agent": {"id": aid, "name": lib["name"], "rev": r0}}}}]
         end = self.kept_nowhere()
         try:
             s, r = self.s.req("POST", f"/api/team/live/{q}/sync", {"cid": "nan-web", **IDLE, "ops": ops}, web)
@@ -665,7 +667,7 @@ class ToolTests(unittest.TestCase):
             self.assertEqual((self.room_md(q, "b1"), self.room_md(q, "b2"), self.library_md(aid)), (MD,) * 3, "not taken")
             time.sleep(QUIET_WRITE)
             self.assertEqual((self.folder_md(folder, "b1"), self.folder_md(folder, "b2")), (MD, MD))
-            s, r = self.s.req("PUT", f"/api/agents/{aid}", {"def": {**lib["def"], "agents_md": five}})  # the library page
+            s, r = self.s.req("PUT", f"/api/agents/{aid}", {"def": {**lib["def"], "agents_md": five}, "base": r0})  # the library page
             self.assertEqual((s, r.get("code")), (503, "OLD_NOT_KEPT"), r)
             self.assertEqual(self.library_md(aid), MD)
         finally:
@@ -1272,6 +1274,204 @@ class ToolTests(unittest.TestCase):
         self.assertNotIn(self.requests_of(name).find_one()["_id"], read_doc(folder).get("tool_changes") or {},
                          "the file that came in took the mark away")
         self.assertEqual(self.history(name), [])
+
+
+@unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
+class AgentVersionTests(unittest.TestCase):
+    """Step 2ก: a copy of a library Agent held from before someone changed it is never written over the newer one
+    (Codex 21 Nov 2026). Every change of an Agent says the version it was made from: the owner's page and deploy.py
+    (PUT /api/agents base), a member's screen (executor.agent.rev, which the box holds with its copy)."""
+
+    setUp = ToolTests.setUp
+    factory = ToolTests.factory
+    member = ToolTests.member
+
+    def full(self, aid: str) -> dict:
+        s, r = self.s.req("POST", "/api/agents/full", {"ids": [aid]})
+        self.assertEqual(s, 200, r)
+        return r["agents"][0]
+
+    def put(self, aid: str, body: dict):
+        return self.s.req("PUT", f"/api/agents/{aid}", body)
+
+    def sync(self, q: str, web: dict, cid: str, ops: list | None = None) -> dict:
+        s, r = self.s.req("POST", f"/api/team/live/{q}/sync", {"cid": cid, **IDLE, **({"ops": ops} if ops else {})}, web)
+        self.assertEqual(s, 200, r)
+        return r
+
+    def box_in_room(self, q: str, web: dict, box: str) -> dict:
+        return next(n for n in self.sync(q, web, f"look-{uuid.uuid4().hex[:6]}")["doc"]["nodes"] if n["id"] == box)
+
+    def wait_room(self, q: str, web: dict, box: str, rev: str) -> dict:
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            n = self.box_in_room(q, web, box)
+            if n["executor"]["agent"].get("rev") == rev:
+                return n
+            time.sleep(0.3)
+        self.fail(f"the room did not get version {rev[:8]} of the Agent: {n['executor']['agent']}")
+
+    def edit_op(self, node: dict, md: str, **more) -> dict:
+        return {"k": "node", "id": node["id"], "set": {"executor": {**node["executor"], "agents_md": md}, **more}, "unset": []}
+
+    def test_v1_the_owners_save_says_its_version(self):
+        q, _folder, aid = self.factory("รุ่นของ Agent")
+        a = self.full(aid)
+        d1 = {**a["def"], "agents_md": "# รุ่น 1\n"}
+        s, r = self.put(aid, {"def": d1})
+        self.assertEqual(s, 422, r)
+        self.assertIn("base", json.dumps(r, ensure_ascii=False))
+        s, r = self.put(aid, {"def": d1, "base": "0" * 64})
+        self.assertEqual((s, r.get("code")), (409, "AGENT_STALE"), r)
+        self.assertEqual(self.full(aid)["def"]["agents_md"], MD, "not taken: nothing changed")
+        s, one = self.put(aid, {"def": d1, "base": a["rev"]})
+        self.assertEqual(s, 200, one)
+        self.assertNotEqual(one["rev"], a["rev"])
+        d2 = {**a["def"], "agents_md": "# รุ่น 2 จากของเก่า\n"}
+        s, r = self.put(aid, {"def": d2, "base": a["rev"]})
+        self.assertEqual((s, r.get("code")), (409, "AGENT_STALE"), "made from the version before รุ่น 1")
+        self.assertEqual(self.full(aid)["def"]["agents_md"], "# รุ่น 1\n")
+        s, r = self.put(aid, {"def": d1, "base": a["rev"]})
+        self.assertEqual((s, r["rev"]), (200, one["rev"]), "what the library has already is no change (sent twice)")
+        self.assertEqual(self.put(aid, {"total": 3})[0], 200, "how many units: no version asked")
+
+    def test_v2_a_room_open_gets_the_new_version(self):
+        q, _folder, aid = self.factory("ห้องได้รุ่นใหม่")
+        web, _m = self.member()
+        n = self.box_in_room(q, web, "b2")
+        a = self.full(aid)
+        self.assertEqual(n["executor"]["agent"]["rev"], a["rev"], "the box holds the library's version")
+        s, one = self.put(aid, {"def": {**a["def"], "agents_md": "# ใหม่จากหน้าคลัง\n"}, "base": a["rev"]})
+        self.assertEqual(s, 200, one)
+        n = self.wait_room(q, web, "b2", one["rev"])
+        self.assertEqual(n["executor"]["agents_md"], "# ใหม่จากหน้าคลัง\n", "the room shows the library's, not its old copy")
+
+    def test_v3_a_change_made_from_A_after_the_room_got_B(self):
+        """Codex: the screen read A, the library became B, the room got B before the screen sent its change of A."""
+        q, _folder, aid = self.factory("จากรุ่นเก่า")
+        web, _m = self.member()
+        cid = "nan-web"
+        r = self.sync(q, web, cid)
+        a_node = next(n for n in r["doc"]["nodes"] if n["id"] == "b2")
+        a = self.full(aid)
+        s, b = self.put(aid, {"def": {**a["def"], "agents_md": "# B ของหัวหน้า\n"}, "base": a["rev"]})
+        self.assertEqual(s, 200, b)
+        self.wait_room(q, web, "b2", b["rev"])
+        r = self.sync(q, web, cid, [self.edit_op(a_node, "# แก้จาก A\n", label="2 เขียน (ชื่อใหม่)")])
+        fix = [f for f in r["fix"] if f["id"] == "b2"]
+        self.assertEqual(len(fix), 1, r["fix"])
+        self.assertTrue(fix[0].get("stale"), fix[0])
+        self.assertEqual(fix[0]["v"]["executor"]["agents_md"], "# B ของหัวหน้า\n", "the box keeps the library's")
+        self.assertEqual(self.full(aid)["def"]["agents_md"], "# B ของหัวหน้า\n", "B stays")
+        n = self.box_in_room(q, web, "b2")
+        self.assertEqual((n["label"], n["executor"]["agents_md"]), ("2 เขียน (ชื่อใหม่)", "# B ของหัวหน้า\n"),
+                         "the name that came with it is taken, the Agent's part is not")
+
+    def test_v4_a_member_goes_on_typing(self):
+        """Their next change goes before the new version of their last one reaches them: still theirs."""
+        q, _folder, aid = self.factory("พิมพ์ต่อ")
+        web, _m = self.member()
+        cid = "nan-web"
+        node = next(n for n in self.sync(q, web, cid)["doc"]["nodes"] if n["id"] == "b2")
+        for i in (1, 2, 3):
+            r = self.sync(q, web, cid, [self.edit_op(node, f"# พิมพ์ครั้งที่ {i}\n")])
+            self.assertEqual(r["fix"], [], f"change {i}")
+            self.assertEqual(self.full(aid)["def"]["agents_md"], f"# พิมพ์ครั้งที่ {i}\n")
+        other, _m2 = self.member("ต้น")
+        theirs = self.box_in_room(q, other, "b2")
+        a = self.full(aid)
+        self.assertEqual(self.put(aid, {"def": {**a["def"], "agents_md": "# หัวหน้าแก้ต่อ\n"}, "base": a["rev"]})[0], 200)
+        r = self.sync(q, web, cid, [self.edit_op(node, "# พิมพ์ครั้งที่ 4\n")])
+        self.assertTrue([f for f in r["fix"] if f.get("stale")], "someone else wrote it since: refused")
+        self.assertEqual(self.full(aid)["def"]["agents_md"], "# หัวหน้าแก้ต่อ\n")
+        r = self.sync(q, other, "ton-web", [self.edit_op(theirs, "# ต้นแก้จากของที่เห็น\n")])
+        self.assertTrue([f for f in r["fix"] if f.get("stale")], "another page's version from before is not the newest either")
+
+    def test_v5_an_agent_put_on_a_box_is_the_librarys(self):
+        """Codex: an Agent from a shelf loaded long ago brings its old settings: the box takes the library's."""
+        q, _folder, aid = self.factory("ติดจากชั้นเก่า")
+        web, _m = self.member()
+        cid = "nan-web"
+        b1 = next(n for n in self.sync(q, web, cid)["doc"]["nodes"] if n["id"] == "b1")
+        old = {"type": "agent", "provider": "codex", "agents_md": "# ชั้นเก่า\n", "agent": {"id": aid, "name": "นักเขียน"}}
+        r = self.sync(q, web, cid, [{"k": "node", "id": "b1", "set": {"executor": old}, "unset": []}])
+        fix = [f for f in r["fix"] if f["id"] == "b1"]
+        self.assertEqual(len(fix), 1, r)
+        self.assertEqual(fix[0]["v"]["executor"]["agents_md"], MD, "the library's copy")
+        self.assertEqual(self.full(aid)["def"]["agents_md"], MD, "the library is not written")
+        self.assertEqual(self.box_in_room(q, web, "b1")["executor"]["agent"]["id"], aid)
+        self.assertNotEqual(b1["executor"].get("agent"), aid)
+
+    def test_v6_a_folders_old_copy_does_not_win(self):
+        """A factory left with an old copy, saved after the library changed: opening it keeps the library's.
+        Its copy edited with another program (from the library's version): the folder's goes in, as before."""
+        from anvil.projects import read_project, write_project
+        name = "สำเนาในโฟลเดอร์"
+        q, folder, aid = self.factory(name)
+        a = self.full(aid)
+        flow = read_project(self.db, folder)["flow"]
+        b2 = next(n for n in flow["nodes"] if n["id"] == "b2")
+        self.assertEqual(b2["executor"]["agent"].get("rev"), a["rev"], "the folder's copy says its version")
+        s, one = self.put(aid, {"def": {**a["def"], "agents_md": "# รุ่นใหม่ในคลัง\n"}, "base": a["rev"]})
+        self.assertEqual(s, 200, one)
+        time.sleep(1.2)  # the folder saved after the library's change
+        write_project(self.db, folder, flow)
+        self.assertEqual(self.s.req("GET", f"/api/projects/{q}/load")[0], 200)
+        self.assertEqual(self.full(aid)["def"]["agents_md"], "# รุ่นใหม่ในคลัง\n", "the old copy did not go back in")
+        flow = read_project(self.db, folder)["flow"]
+        b2 = next(n for n in flow["nodes"] if n["id"] == "b2")
+        b2["executor"] = {**b2["executor"], "agents_md": "# แก้ด้วย Notepad\n", "agent": {"id": aid, "name": "นักเขียน", "rev": one["rev"]}}
+        write_project(self.db, folder, flow)
+        self.assertEqual(self.s.req("GET", f"/api/projects/{q}/load")[0], 200)
+        self.assertEqual(self.full(aid)["def"]["agents_md"], "# แก้ด้วย Notepad\n", "edited from the library's version: it goes in")
+
+    def test_v7_a_copy_without_a_version_does_not_win(self):
+        """Codex 22 Nov 2026: a folder copy with no version, the same files, older settings, saved after the library
+        changed: the files' past cannot see settings, so a copy without a version never goes in."""
+        from anvil.projects import read_project, write_project
+        q, folder, aid = self.factory("สำเนาไม่บอกรุ่น")
+        a = self.full(aid)
+        s, b = self.put(aid, {"def": {**a["def"], "model": "gpt-luna"}, "base": a["rev"]})
+        self.assertEqual(s, 200, b)
+        flow = read_project(self.db, folder)["flow"]
+        b2 = next(n for n in flow["nodes"] if n["id"] == "b2")
+        b2["executor"] = {**a["def"], "agent": {"id": aid, "name": "นักเขียน"}}  # the settings before, no version
+        time.sleep(1.2)
+        write_project(self.db, folder, flow)
+        self.assertEqual(self.s.req("GET", f"/api/projects/{q}/load")[0], 200)
+        self.assertEqual(self.full(aid)["def"].get("model"), "gpt-luna", "the library's stays")
+
+    def test_v8_the_owners_save_refused_the_room_shows_the_librarys(self):
+        """Codex 22 Nov 2026: the owner's page put its copy in the room, its save was refused: the members see what runs."""
+        q, _folder, aid = self.factory("เจ้าของบันทึกไม่ผ่าน")
+        web, _m = self.member()
+        a = self.full(aid)
+        s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-page", **IDLE})
+        self.assertEqual(s, 200, r)
+        b2 = next(n for n in r["doc"]["nodes"] if n["id"] == "b2")
+        s, other = self.put(aid, {"def": {**a["def"], "agents_md": "# อีกหน้าบันทึกก่อน\n"}, "base": a["rev"]})
+        self.assertEqual(s, 200, other)
+        self.wait_room(q, web, "b2", other["rev"])  # that save is in the room first: only the refusal can undo what follows
+        s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-page", **IDLE, "ops": [self.edit_op(b2, "# ร่างของหัวหน้า\n")]})
+        self.assertEqual((s, r["fix"]), (200, []), r)
+        time.sleep(2.5)  # a couple of live ticks: nothing else takes the owner's copy out
+        self.assertEqual(self.box_in_room(q, web, "b2")["executor"]["agents_md"], "# ร่างของหัวหน้า\n", "the room holds it meanwhile")
+        s, r = self.put(aid, {"def": {**a["def"], "agents_md": "# ร่างของหัวหน้า\n"}, "base": a["rev"]})
+        self.assertEqual((s, r.get("code")), (409, "AGENT_STALE"), r)
+        n = self.wait_room(q, web, "b2", other["rev"])
+        self.assertEqual(n["executor"]["agents_md"], "# อีกหน้าบันทึกก่อน\n")
+
+    def test_v9_going_on_typing_is_one_members_page(self):
+        """Codex 22 Nov 2026: what a page's own saves went through is that member's and that page's: another member
+        sending the same page name gets none of it."""
+        q, _folder, aid = self.factory("พิมพ์ต่อของใคร")
+        web, _m = self.member()
+        node = next(n for n in self.sync(q, web, "same-page")["doc"]["nodes"] if n["id"] == "b2")
+        self.assertEqual(self.sync(q, web, "same-page", [self.edit_op(node, "# ของแนน\n")])["fix"], [])
+        other, _m2 = self.member("ต้น")
+        r = self.sync(q, other, "same-page", [self.edit_op(node, "# ของต้นจากรุ่นก่อน\n")])
+        self.assertTrue([f for f in r["fix"] if f.get("stale")], r["fix"])
+        self.assertEqual(self.full(aid)["def"]["agents_md"], "# ของแนน\n")
 
 
 class PastWaitingTests(unittest.TestCase):
