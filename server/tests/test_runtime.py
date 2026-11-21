@@ -874,7 +874,9 @@ class RuntimeTests(unittest.TestCase):
         run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}])
         self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
         # owner 10 Nov 2026: the model is picked when you press run, not in the box: an older flow's box model is not used
-        self.assertRegex(answer(run), r"model= effort=\r?\n", "no pick: the machine's own defaults, not the box's")
+        # phase 7 item 182 (owner 20 Nov 2026: "ค่าประจำเครื่องก็ไม่ควรเป็น astra"): no pick = Luna high, not the machine's own
+        self.assertRegex(answer(run), r"model=gpt-6-luna effort=high\r?\n", "no pick: Luna high, not the box's or the machine's")
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["ai"], {"model": "gpt-6-luna", "effort": "high"})
         with self.assertRaises(ApiError) as e:
             self.start(f, [{"box": "ag", "port": "in", "blank": True, "data": {}}], ai={"effort": "a lot"})
         self.assertEqual(e.exception.status, 422)
@@ -902,7 +904,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["ai"], {"provider": "claude", "model": "fable", "effort": "high"})
         run = self.start(f, [{"box": "ag", "port": "in", "data": {"text": "x"}}], ai={"provider": "claude"})
         self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 1})
-        self.assertIn("model=\n", answer(run), "the box's Codex model is not given to Claude")
+        self.assertIn("model=sonnet\neffort=high", answer(run), "the box's Codex model is not given to Claude: Sonnet high (item 182)")
         # team 02 (12 Nov 2026): only the tools a box works with, no skills or MCP servers of the machine
         self.assertIn("tools=Read,Write,Edit,Glob,Grep\nstrict-mcp=True\nno-skills=True\n", answer(run))
         # no pick: still Codex, which this machine does not have, so it waits for one that has
@@ -2260,6 +2262,10 @@ else:
         ver = lambda rid: self.db.flow_versions.find_one({"_id": self.db.runs.find_one({"_id": rid})["version_id"]})  # noqa: E731
         ex = ver(r["run_id"])["compiled"]["boxes"]["วิเคราะห์"]["executor"]
         self.assertEqual((ex.get("model"), ex.get("effort")), ("gpt-test-astra", "xhigh"))
+        # what the worker gets is the run's pick (queue.picked): before item 182 these runs had none and went to Luna /
+        # the machine's own default
+        pick = {"provider": "codex", "model": "gpt-test-astra", "effort": "xhigh"}
+        self.assertEqual(self.db.runs.find_one({"_id": r["run_id"]})["ai"], pick)
         self.wait(r["run_id"], timeout=120)
         # parts done → the whole-panel review step runs as one more job; the result waits for it
         deadline = time.time() + 120
@@ -2286,6 +2292,7 @@ else:
                          "the review step is started once")
         rex = ver(rv["run_id"])["compiled"]["boxes"]["ตรวจทาน"]["executor"]
         self.assertEqual((rex.get("model"), rex.get("effort")), ("gpt-test-astra", "xhigh"), "the review uses the same pick")
+        self.assertEqual(self.db.runs.find_one({"_id": rv["run_id"]})["ai"], pick, "and its run says so to the worker")
         # cancelled after every part was done (owner 9 Nov 2026: the window closed as the review began):
         # the paid work still gives its result
         self.admin.json("POST", f"/api/runs/{r['run_id']}/cancel")
@@ -2461,6 +2468,7 @@ else:
             v = self.db.flow_versions.find_one({"_id": self.db.runs.find_one({"_id": rid})["version_id"]})
             ex = next(iter(v["compiled"]["boxes"].values()))["executor"]
             self.assertEqual((ex.get("model"), ex.get("effort")), ("gpt-test", "high"))
+            self.assertEqual(self.db.runs.find_one({"_id": rid})["ai"], {"provider": "codex", "model": "gpt-test", "effort": "high"})
         # a panel that is fine already costs nothing
         fine = self.admin.json("POST", "/api/panels/improve", {"box": box, "controls": res["panel"]})
         self.assertEqual(fine["state"], "fine")

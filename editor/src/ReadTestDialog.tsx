@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AiSelects, aiBody, useAiPick } from "./AiPick";
+import { AiSelects, aiBody, RUN_AI_PICK, useAiPick } from "./AiPick";
 import { api, type ReadTestView } from "./api";
 import { estPct } from "./CrewView";
 import { agentsMdInfo } from "./model";
@@ -20,7 +20,7 @@ const mins = (s: number) => (s < 60 ? `${Math.round(s)} วินาที` : `$
  * Owner 12 Nov 2026: the AI is picked first ("ฉันเลือกโมเดลไม่ได้เหรอ"), the wait says how long and whether it is
  * stuck ("ไม่รู้เลยว่าต้องรอไปอีกนานแค่ไหน และมันค้างหรือเปล่า"), and members can use it on their own machine. */
 export default function ReadTestDialog({ box, onClose }: Props) {
-  const pick = useAiPick(PICK, true, "anvil.run.ai");
+  const pick = useAiPick(PICK, true, RUN_AI_PICK);
   const [runId, setRunId] = useState<string | null>(null);
   const [view, setView] = useState<ReadTestView | null>(null);
   const [seenAt, setSeenAt] = useState(0); // when the view came, for a clock that moves between polls

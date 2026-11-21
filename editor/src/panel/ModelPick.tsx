@@ -55,12 +55,12 @@ export default function ModelPick({ pick, note }: { pick: ModelChoice; note: str
             {models.models.map((m) => (
               <button key={m.id} className={model === m.id ? "on" : ""} title={m.id}
                 onClick={() => { if (m.id === model || okCostly(costlyWhy("", m.id, models))) setModel(m.id); }}>
-                {m.name}{m.id === models.default_model ? " ·ค่าประจำ" : ""}
+                {m.name}
               </button>
             ))}
           </div>
         ) : (
-          <input placeholder={models ? "ชื่อโมเดล เช่น gpt-6-astra (ว่าง = ค่าประจำของ Codex)" : "กำลังโหลดรายชื่อโมเดล…"}
+          <input placeholder={models ? "ชื่อโมเดล เช่น gpt-6-luna (ว่าง = Luna)" : "กำลังโหลดรายชื่อโมเดล…"}
             value={model} onChange={(e) => setModel(e.target.value.trim())}
             onBlur={() => { if (!okCostly(costlyWhy("", model, models))) { setModel(lunaOf(models)); setEffort(DEFAULT_EFFORT); } }} />
         )}

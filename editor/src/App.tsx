@@ -16,6 +16,7 @@ import GroupNode, { GROUP_DRAG } from "./GroupNode";
 import Inspector from "./Inspector";
 import Palette from "./Palette";
 import { groupBoxes, groupEntries, toSettings, type PortInput } from "./runSettings";
+import { aiBody, aiLabel, keptPick, RUN_AI_PICK } from "./AiPick";
 import { later, warm } from "./later";
 import Toast, { sayToast } from "./Toast";
 import RunLegend from "./RunLegend";
@@ -890,6 +891,11 @@ function Editor() {
   // ▾ next to ▶ รัน: run right away with a saved setting, its test packets into the first box
   const quickRun = (p: RunPreset) => {
     if (!canRun()) return;
+    // the AI the run window last picked, never a costly one by itself: Luna high (phase 7 item 182, owner 20 Nov 2026:
+    // "ถ้าจะกดรันด้วย Astra จะต้องมี pop up เตือนด้วย" · ▾ sent none, and the machine's own gpt-6.2-astra ran)
+    const pick = keptPick(RUN_AI_PICK);
+    const ai = aiBody(pick);
+    const said = `รันด้วย "${p.name}" · AI ${aiLabel(pick)}`;
     // "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group's boxes as they are now
     const gNode = p.settings.group ? nodes.find((n) => n.id === p.settings.group && n.type === "group") : undefined;
     if (p.settings.group && !gNode) { say(`"${p.name}" รันกรุ๊ปที่ไม่มีในผังแล้ว · เปิดหน้าต่างรันแล้วเลือกกรุ๊ปใหม่`); return; }
@@ -905,8 +911,8 @@ function Editor() {
     // what waits / ⏳ รอรับงาน: no new pieces (a whole factory takes what waits anywhere in it)
     const take: RunSettings = src === "new" ? {} : { take: boxy ? "first" : "all", ...(src === "wait" && boxy ? { wait: true as const } : {}) };
     if (src === "stock" || src === "wait") {
-      say(`รันด้วย "${p.name}"`);
-      startRun([], { ...settings, ...take });
+      say(said);
+      startRun([], { ...settings, ...take, ...(ai ? { ai } : {}) });
       return;
     }
     const first = gNode ? groupEntries(gBoxes, nodes, edges) : ticked ? groupEntries(ticked, nodes, edges)
@@ -925,8 +931,8 @@ function Editor() {
       say(`"${p.name}" ไม่มีของใหม่ให้ใส่ (ระบบไม่ใส่ซองเปล่าให้เองแล้ว) · กด ⚙ ปรับแต่ง เพื่อพิมพ์ แนบไฟล์ หรือเลือก "⏳ รอรับงาน"`);
       return;
     }
-    say(`รันด้วย "${p.name}"`);
-    startRun(ports.filter((x) => x.count > 0), { ...settings, ...take });
+    say(said);
+    startRun(ports.filter((x) => x.count > 0), { ...settings, ...take, ...(ai ? { ai } : {}) });
   };
 
   const cancelRun = async (id: string | null = runId) => {

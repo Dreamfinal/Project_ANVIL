@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AiSelects, aiBody, useAiPick } from "./AiPick";
+import { AiSelects, aiBody, RUN_AI_PICK, useAiPick } from "./AiPick";
 import { api, runnable, runnableAll, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type StockPiece, type WorkersState } from "./api";
 import { colorOf } from "./machines";
 import type { AnvilNode } from "./types";
@@ -100,7 +100,6 @@ function savedTicks(order: AnvilNode[], s: SavedRun): string[] {
 }
 
 const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
-const AI_PICK = "anvil.run.ai"; // the run dialog's last provider / model / effort pick
 
 
 const fmt = (n: number) => n.toLocaleString("th-TH");
@@ -162,7 +161,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // 🤖 the AI model / effort of this run (owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่ม
   // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
   const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
-  const aiPick = useAiPick(AI_PICK, aiBoxes > 0);
+  const aiPick = useAiPick(RUN_AI_PICK, aiBoxes > 0);
   const amountN = aiBoxes > 0 ? 5 : 4; // "จำนวนชุดและเป้าหยุด": its number (no AI box = no part 3 "AI ที่ใช้")
   const { ai } = aiPick;
 
@@ -605,7 +604,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                 ? <>รอบนี้ทุกกล่อง AI ใช้ <b>Claude Code</b> · งานไปที่เครื่องที่ลง Claude Code และล็อกอินไว้ · ใช้โควตา Claude ของเครื่องนั้น</>
                 : ai.provider || ai.model || ai.effort
                 ? "รอบนี้ทุกกล่อง AI ใช้ค่านี้"
-                : "รอบนี้ทุกกล่อง AI ใช้ Codex ค่าประจำของเครื่องที่รัน"}
+                : "รอบนี้ทุกกล่อง AI ใช้ Codex · Luna · ลึก"}
                 {" "}· เลือกค่าย AI โมเดล และความคิดลึกที่นี่ที่เดียว (ในกล่องไม่มีให้ตั้ง)</div>
               {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
                 <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>

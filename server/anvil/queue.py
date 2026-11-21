@@ -445,18 +445,37 @@ def clean_ai(ai: Any) -> dict[str, str] | None:
     return out or None
 
 
+# The model a run with none picked works with (phase 7 item 182, owner 20 Nov 2026: "ค่าประจำเครื่องก็ไม่ควรเป็น astra
+# ฉันเคยตั้งดีฟอลไว้เป็น luna high"): Luna high, as every AI picker opens (editor/src/AiPick.tsx), never the machine's
+# own Codex default (gpt-6.2-astra on the owner's PC), so a way to start a run that has no picker (▾ รันเร็ว,
+# ▶ ปล่อยออก, a run the Server starts itself) cannot spend a costly model unseen. Claude Code: Sonnet high.
+DEFAULT_MODEL = {"codex": "gpt-6-luna", "claude": "sonnet"}
+DEFAULT_EFFORT = "high"
+
+
+def with_default(ai: dict[str, Any] | None) -> dict[str, Any]:
+    """The run's pick with Luna high (Sonnet high for Claude Code) where it names no model. A model picked without an
+    effort keeps the machine's effort for it (not every model offers high)."""
+    ai = dict(ai or {})
+    if not ai.get("model"):
+        ai["model"] = DEFAULT_MODEL[ai.get("provider") or "codex"]
+        ai["effort"] = ai.get("effort") or DEFAULT_EFFORT
+    return ai
+
+
 def picked(executor: Any, ai: dict[str, Any] | None) -> Any:
     """An AI box's executor for its run: the provider, model and effort come from the run dialog only (owner
     10 Nov 2026: "ตรงกล่อง มีการตั้งค่า Agent model ที่ใช้ได้ด้วย อันนี้แปลกๆ ในเมื่อเราเลือกจะรันด้วยโมเดลอะไร ตอนจะกด
-    รันนิ"). What an older flow still has in the box is not used; nothing picked = Codex with the defaults of the
-    machine that runs it."""
+    รันนิ"). What an older flow still has in the box is not used; nothing picked = Luna high (with_default; a run
+    started before item 182 has no ai kept)."""
     if not isinstance(executor, dict) or executor.get("type") not in AI_TYPES:
         return executor
     # one set of switches for both AIs (phase 7 item 105): internet and "ตอบเป็นแบบฟอร์ม" work the same with Codex
     # and Claude; the extras are Codex's own (the worker gives Claude none)
     ex = {k: v for k, v in executor.items() if k not in ("model", "effort")}
-    ex["provider"] = (ai or {}).get("provider") or "codex"
-    return {**ex, **{k: v for k, v in (ai or {}).items() if k != "provider"}}
+    ai = with_default(ai)
+    ex["provider"] = ai.get("provider") or "codex"
+    return {**ex, **{k: v for k, v in ai.items() if k != "provider"}}
 
 
 def _needs(spec: dict[str, Any], ai: dict[str, Any] | None) -> list[str]:
@@ -595,7 +614,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             bw[bid] = ids
     if ser and ser["conc"] * max(1, len(prepared)) > MAX_SET_PACKETS:
         raise QueueError(422, "TOO_MANY", f"ชุดพร้อมกัน × ของต่อชุด ต้องไม่เกิน {MAX_SET_PACKETS:,} ซอง")
-    pick = clean_ai(ai)
+    pick = with_default(clean_ai(ai))  # kept on the run, so its page says what it runs with (item 182)
     run_id = store.scoped_id("run", db)
     t0 = now()
     run = {"_id": run_id, "version_id": version_id, "name": v["name"], "created_at": t0,

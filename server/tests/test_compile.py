@@ -476,6 +476,20 @@ class RoleTests(unittest.TestCase):
         self.assertEqual((cl["provider"], cl["answer"], cl["internet"], cl["model"]), ("claude", "form", True, "m"))
         self.assertEqual(picked(ex, None)["provider"], "codex", "nothing picked: Codex, whatever the box says")
 
+    def test_no_model_picked_is_luna_high(self):
+        """Phase 7 item 182 (owner 20 Nov 2026: "ค่าประจำเครื่องก็ไม่ควรเป็น astra ฉันเคยตั้งดีฟอลไว้เป็น luna high"): a run
+        that names no model (▾ รันเร็ว, ▶ ปล่อยออก, one the Server starts, one kept from before) works with Luna high
+        (Claude Code: Sonnet high), never the machine's own default; a model picked keeps its effort as sent."""
+        from anvil.queue import picked, with_default
+        ex = {"type": "agent", "agents_md": "x", "provider": "codex", "model": "gpt-6.2-astra", "effort": "low"}
+        got = picked(ex, None)
+        self.assertEqual((got["provider"], got["model"], got["effort"]), ("codex", "gpt-6-luna", "high"), "not the box's Astra")
+        self.assertEqual(with_default(None), {"model": "gpt-6-luna", "effort": "high"})
+        self.assertEqual(with_default({"effort": "medium"}), {"model": "gpt-6-luna", "effort": "medium"})
+        self.assertEqual(with_default({"provider": "claude"}), {"provider": "claude", "model": "sonnet", "effort": "high"})
+        self.assertEqual(with_default({"model": "gpt-6.1-terra"}), {"model": "gpt-6.1-terra"}, "a picked model is left as it is")
+        self.assertEqual(picked({"type": "python", "file": "a.py"}, None), {"type": "python", "file": "a.py"}, "not an AI box")
+
     def test_codex_options_for_the_extras_not_ticked(self):
         from anvil.worker import codex_extras_args
         feats = {"plugins", "apps", "browser_use", "computer_use", "image_generation", "multi_agent", "goals", "hooks"}

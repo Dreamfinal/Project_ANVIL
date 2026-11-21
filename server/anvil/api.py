@@ -2064,7 +2064,7 @@ def _panel_analyze(body: PanelAnalyze, member: dict[str, Any] | None) -> dict[st
     vid = q.publish(get_db(), "วิเคราะห์แผง", flow)["version_id"]
     inputs = [{"box": "วิเคราะห์", "port": "in", "data": {"part": i + 1, "of": len(parts), "from": a, "to": b}}
               for i, (a, b) in enumerate(parts)]
-    run = q.start_run(get_db(), vid, inputs, max_attempts=3, member=member)
+    run = q.start_run(get_db(), vid, inputs, max_attempts=3, member=member, ai=_ai_of(executor))
     # kept for the review step, which runs on the same AI and machines once every part is done
     q.on_run(get_db(), run["run_id"]).runs.update_one({"_id": run["run_id"]}, {"$set": {"panel_box": {
         "label": node["label"], "executor": {k: v for k, v in executor.items() if k != "panel_analyze"},
@@ -2110,7 +2110,7 @@ def _panel_review(db, run_id: str, merged: dict[str, Any]) -> dict[str, Any]:
         # a member's analysis: its review is theirs too (their machine, their Codex quota)
         who = {"_id": run["member"], "name": run.get("by") or ""} if run.get("member") else None
         rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **blob}], "data": None}],
-                          max_attempts=3, member=who)["run_id"]
+                          max_attempts=3, member=who, ai=_ai_of(box["executor"]))["run_id"]
         db.runs.update_one({"_id": run_id}, {"$set": {"panel_review": rid}})
         return {"state": "running", "run_id": rid}
     if rid == "starting":
@@ -2181,7 +2181,7 @@ def panel_health_check(body: PanelHealth) -> dict[str, Any]:
 
 def _ai_executor(box: PanelBox, pick: PanelAnalyze | PanelImprove) -> dict[str, Any]:
     """The AI settings a panel job runs with: the box's AGENTS.md and AI tool, the model / effort picked in the
-    dialog ("" = the machine's own default; not sent = the box's own)."""
+    dialog ("" = Luna high, phase 7 item 182; not sent = the box's own)."""
     from .aimodels import bad_choice
     ex = box.executor
     if ex.get("type") not in ("agent", "agent-python") or not isinstance(ex.get("agents_md"), str) or not ex["agents_md"].strip():
@@ -2192,6 +2192,13 @@ def _ai_executor(box: PanelBox, pick: PanelAnalyze | PanelImprove) -> dict[str, 
     return {"type": "agent", "agents_md": ex["agents_md"], "provider": ex.get("provider") or "codex",
             **({"model": model} if model else {}), **({"effort": effort} if effort else {}),
             "timeout": ex.get("timeout") or 1800}
+
+
+def _ai_of(executor: dict[str, Any]) -> dict[str, Any]:
+    """The AI a panel job's executor was given (_ai_executor), as its run's pick. The worker gets the model and effort
+    of the run (queue.picked), not the box's: before phase 7 item 182 these runs named none, so the model picked in
+    the window was dropped and the job ran on the machine's own default (gpt-6.2-astra on the owner's PC)."""
+    return {"provider": executor.get("provider") or "codex", **{k: executor[k] for k in ("model", "effort") if executor.get(k)}}
 
 
 def _one_box_flow(db, name: str, box_id: str, label: str, executor: dict[str, Any], requires: list[str]) -> str:
@@ -2227,7 +2234,7 @@ def panel_improve(body: PanelImprove) -> dict[str, Any]:
     vid = _one_box_flow(db, "ปรับปรุงแผง", "ตรวจทาน", f"{label} (ปรับปรุงแผง: ตรวจทาน)",
                         {**executor, "panel_review": "improve"}, requires)
     rid = q.start_run(db, vid, [{"box": "ตรวจทาน", "port": "in", "items": [{"name": REVIEW_INPUT, **review_in}], "data": None}],
-                      max_attempts=3)["run_id"]
+                      max_attempts=3, ai=_ai_of(executor))["run_id"]
     q.on_run(db, rid).runs.update_one({"_id": rid}, {"$set": {"improve": {
         "label": label, "executor": executor, "requires": requires, "before": before, "health_before": health}}})
     return {"state": "started", "run_id": rid, "health": health}
@@ -2303,7 +2310,7 @@ def panel_improve_result(run_id: str) -> dict[str, Any]:
             inputs = [{"box": "เติม", "port": "in", "data": {"chunk": i + 1, "of": len(chunks), "count": len(ch["controls"])},
                        "items": [{"name": POLISH_INPUT, **blobs.put(db, json.dumps(ch, ensure_ascii=False).encode("utf-8"))}]}
                       for i, ch in enumerate(chunks)]
-            pid = q.start_run(db, vid, inputs, max_attempts=3)["run_id"]
+            pid = q.start_run(db, vid, inputs, max_attempts=3, ai=_ai_of(imp["executor"]))["run_id"]
             db.runs.update_one({"_id": run_id}, {"$set": {"improve.polish": pid}})
             return {**base, "state": "polishing", "polish_jobs": _job_list(db, pid, "chunk")}
     if pid == "starting":
@@ -3434,7 +3441,7 @@ def _read_test(body: ReadTest, member: dict[str, Any] | None) -> dict[str, Any]:
     # did the real work (owner 18 Nov 2026: "ปุ่มทดสอบอ่าน มันกดรันไม่ได้" on 1.1, an Agent that answers as a form)
     vid = q.publish(get_db(), READ_TEST, flow, library=False)["version_id"]
     # the AI the person picked in the window (owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ"), as in the run
-    # dialog: nothing picked = Codex with the defaults of the machine that takes it
+    # dialog: nothing picked = Codex with Luna high (queue.with_default, phase 7 item 182)
     run = q.start_run(get_db(), vid, [{"box": node["id"], "port": "in", "data": {"text": READ_TEST}}], max_attempts=2,
                       member=member, ai=body.ai.model_dump() if body.ai else None)
     return {"run_id": run["run_id"], "version_id": vid}

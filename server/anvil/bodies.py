@@ -297,7 +297,8 @@ class RunRange(Strict):
 
 
 class AiPick(Strict):
-    """The run dialog's "AI ที่ใช้รอบนี้": left empty = each box's own setting."""
+    """The run dialog's "AI ที่ใช้รอบนี้". No model named = Luna high (Claude Code: Sonnet high), never the box's own
+    or the machine's (queue.with_default, phase 7 item 182)."""
     provider: Short | None = None
     model: Short | None = None
     effort: Short | None = None
@@ -761,15 +762,16 @@ class PanelBox(Strict):
 
 
 class _AiChoice(Strict):
-    """The model / effort picked in the dialog. Left out = the box's own setting · sent "" = the machine's own default ·
-    sent = that one. null is refused (it said neither)."""
+    """The model / effort picked in the dialog. Left out = the box's own setting · sent "" = no model named, which is
+    Luna high (queue.with_default, phase 7 item 182; it was the machine's own default) · sent = that one. null is
+    refused (it said neither)."""
     model: Short | None = None
     effort: Short | None = None
 
     @model_validator(mode="after")
     def _no_null(self):
         if any(getattr(self, n) is None for n in ("model", "effort") if n in self.model_fields_set):
-            raise ValueError("model / effort: ส่งชื่อ (\"\" = ค่าเริ่มต้นของเครื่อง) หรือไม่ส่งเลย (= ของกล่อง) ห้ามส่ง null")
+            raise ValueError("model / effort: ส่งชื่อ (\"\" = Luna · ลึก) หรือไม่ส่งเลย (= ของกล่อง) ห้ามส่ง null")
         return self
 
     def ai(self, ex: dict[str, Any]) -> tuple[Any, Any]:
@@ -1145,7 +1147,7 @@ class ExamplePdf(Strict):
 
 class ReadTest(Strict):
     """"ทดสอบอ่าน": the box (its name, Agent settings and machine tags, as the editor sends it) and the AI picked in the
-    window (left out = Codex with the defaults of the machine that takes it)."""
+    window (left out = Codex with Luna high, queue.with_default)."""
     box: PanelBox
     ai: AiPick | None = None
 
