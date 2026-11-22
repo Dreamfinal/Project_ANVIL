@@ -240,10 +240,22 @@ def copy(db, aid: str) -> dict[str, Any]:
 
 @_locked
 def delete(db, aid: str, flow_dir: Path, projects: dict[str, Path] | None = None) -> dict[str, Any]:
-    used = uses(flow_dir, projects).get(aid) or {}
+    """Refused while a box holds it: in a saved flow, or in a factory open now (an Agent just put on a box there is not
+    in its folder yet; the room counts as it has it, as toolchange._units) · and while a saved flow cannot be read,
+    as nobody knows which boxes it holds (Codex 22 Nov 2026: deleting went ahead past a flow not read)."""
+    from .live import open_boxes
+    unread: list[str] = []
+    saved = boxes_using(flow_dir, projects, unread).get(aid) or {}
+    rooms = open_boxes("")  # every room: no factory is named ""
+    used = {f: len(ids) for f, ids in saved.items() if f not in rooms}
+    used.update({f: len(u[aid]) for f, u in rooms.items() if u.get(aid)})
     if used:
-        where = ", ".join(f"{f} ({n})" for f, n in used.items())
+        where = ", ".join(f"{f} ({n})" for f, n in sorted(used.items()))
         raise AgentError(409, f"Agent นี้ยังแปะอยู่ในกล่องของผัง {where} เอาออกจากกล่องก่อนจึงลบได้")
+    unknown = sorted(f for f in unread if f not in rooms)
+    if unknown:
+        raise AgentError(503, f"ยังลบไม่ได้: อ่านผังของ {', '.join(unknown)} ไม่ได้ (ไฟล์กำลังถูกเขียน หรือเสีย) "
+                              "จึงยังไม่รู้ว่ามีกล่องไหนใช้ Agent นี้ · รอสักครู่แล้วลองใหม่ ถ้ายังไม่ได้ให้เปิดโรงงานนั้นดูก่อน")
     if not db.agents.delete_one({"_id": aid}).deleted_count:
         raise AgentError(404, "ไม่พบ Agent นี้ในคลัง")
     return {"deleted": aid}

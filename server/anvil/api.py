@@ -38,7 +38,7 @@ from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissi
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
-                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin,
+                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
 from .compile import compile_flow
@@ -1363,8 +1363,44 @@ def team_tool_join(body: ToolJoin, x_anvil_tool: str | None = Header(default=Non
 def team_tool_me(tool: dict[str, Any] = Depends(require_tool), x_anvil_tool: str | None = Header(default=None)) -> dict[str, Any]:
     from .members import ROLES
     from .toolchange import versions
-    return {"name": tool["name"], "role": tool.get("role"), "role_label": ROLES.get(tool.get("role") or "", ""),
-            "versions": versions(x_anvil_tool or "")}
+    return {"name": tool["name"], "member_id": tool["_id"], "role": tool.get("role"),
+            "role_label": ROLES.get(tool.get("role") or "", ""), "versions": versions(x_anvil_tool or "")}
+
+
+@app.post("/api/team/tool/key/drop")
+def team_tool_key_drop(tool: dict[str, Any] = Depends(require_tool),
+                       x_anvil_tool_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """The installer takes back the key it calls with, only that one (item 189 step 5): after a new key of the same
+    machine worked, or on uninstall · the member's other machines keep theirs."""
+    from .members import drop_tool_key
+    return {"dropped": drop_tool_key(get_db(), x_anvil_tool_key or "")}
+
+
+@app.post("/api/team/tool/ticket/drop")
+def team_tool_ticket_drop(body: ToolTicketDrop, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    """The installer went on with this machine's key (the same member): the new kit's ticket is no use, so it is
+    taken back, only that one and only the caller's own (Codex 22 Nov 2026: "ตั๋วใน ZIP ต้นฉบับยังแลกได้")."""
+    from .members import drop_tool_ticket
+    return {"dropped": drop_tool_ticket(get_db(), tool, body.ticket)}
+
+
+@app.post("/api/team/tool/kit")
+def team_tool_kit(body: ToolKit, member: dict[str, Any] = Depends(require_member)) -> Response:
+    """"โหลดชุดเครื่องมือ AI" on the team web (item 189 step 5): one zip for Windows and Mac with a fresh one-time tool
+    ticket of this member (toolkit.py) · a view-only member too (the tool reads, the Server refuses their changes) ·
+    a guest link is refused (members.new_tool_ticket) · never kept by a browser or a proxy (no-store: it carries
+    the ticket)."""
+    from .discovery import DiscoveryError, check_url
+    from .members import new_tool_ticket
+    from .toolkit import KIT_NAME, check_files, make_kit
+    try:
+        server = check_url(body.server)
+    except DiscoveryError as e:
+        raise HTTPException(422, e.message)
+    check_files()  # before a ticket: a zip that could not install would only use one up
+    ticket = new_tool_ticket(get_db(), member)
+    return Response(make_kit(server, server_id(), body.sheet, ticket, member["name"], member["_id"]), media_type="application/zip",
+                    headers={"Content-Disposition": f"attachment; filename=\"{KIT_NAME}.zip\"", "Cache-Control": "no-store"})
 
 
 @app.get("/api/team/tool/flows")

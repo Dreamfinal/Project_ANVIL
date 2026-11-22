@@ -107,7 +107,8 @@ def me(db: Database, key: str | None) -> dict[str, Any]:
     w = db.workers.find_one({"_id": m.get("worker_id")}, KIT_FIELDS) if m.get("worker_id") else None
     return {"member_id": m["_id"], "name": m["name"], "code": m["code"], "status": m["status"], "role": m.get("role"),
             "role_label": ROLES.get(m.get("role") or "", ""), **({"guest": True} if m.get("guest") else {}),
-            "worker": {"name": w["name"], "online": _online(w.get("last_seen"), 20), **_kit(w)} if w else None}
+            "worker": {"name": w["name"], "online": _online(w.get("last_seen"), 20), **_kit(w)} if w else None,
+            **({} if m.get("guest") else {"tool": tool_state(m)})}
 
 
 # what the team web and the machines tab show about a member's Worker files (phase 7 item 130)
@@ -223,7 +224,44 @@ def join_tool(db: Database, ticket: str) -> dict[str, Any]:
     key, kid = "ak_" + secrets.token_urlsafe(32), q.new_id("tk")
     db.members.update_one({"_id": m["_id"]}, {"$push": {"tool_keys": {"id": kid, "hash": q.sha(key), "created_at": t,
                                                                       "last_seen": None, "version": None}}})
-    return {"key": key, "key_id": kid, "member": m["name"]}
+    return {"key": key, "key_id": kid, "member": m["name"], "member_id": m["_id"]}
+
+
+def drop_tool_ticket(db: Database, member: dict[str, Any], ticket: str) -> bool:
+    """A ticket of this member taken back unused (the installer kept this machine's key): another member's ticket
+    is never touched, whoever sends it."""
+    r = db.members.update_one({"_id": member["_id"], "tool_tickets.hash": q.sha(ticket)},
+                              {"$pull": {"tool_tickets": {"hash": q.sha(ticket)}}})
+    return bool(r.modified_count)
+
+
+TOOL_RECENT_DAYS = 30  # Codex 22 Nov 2026: the bar counts the machines used in the last 30 days
+
+
+def tool_state(m: dict[str, Any]) -> dict[str, Any]:
+    """The member's AI tool, machine by machine (item 189 step 5ข · a member may have two machines, so their
+    highest version would hide an old one): each key's version and when it was last used, never its hash.
+    old = a key used in the last 30 days said a version below the latest ("มีเครื่องที่ใช้ใน 30 วันที่ผ่านมายังเป็นรุ่น
+    เก่า") · a machine back after longer says its version on its first call, and the bar follows that."""
+    from .toolchange import TOOL_LATEST, is_old
+    since = q.now() - timedelta(days=TOOL_RECENT_DAYS)
+    keys, old = [], False
+    for k in m.get("tool_keys") or []:
+        v, seen = k.get("version"), k.get("last_seen")
+        behind = bool(v) and is_old(v)
+        old = old or (behind and seen is not None and seen >= since)
+        keys.append({"id": k["id"], "version": v, "old": behind, "last_seen": seen.isoformat() if seen else None,
+                     "created_at": k["created_at"].isoformat() if k.get("created_at") else None})
+    return {"latest": TOOL_LATEST, "old": old, "keys": keys}
+
+
+def drop_tool_key(db: Database, key: str) -> str:
+    """The tool takes its own key back (item 189 step 5, Codex: "ถอนเฉพาะกุญแจของการติดตั้งนี้"): only the key that
+    calls, so the member's other machines go on · after the installer checked a new key works, or on uninstall."""
+    h = q.sha(key)
+    m = db.members.find_one_and_update({"tool_keys.hash": h}, {"$pull": {"tool_keys": {"hash": h}}},
+                                       projection={"tool_keys": 1})
+    return next((k["id"] for k in (m or {}).get("tool_keys") or [] if k.get("hash") == h), "")
 
 
 def check_tool(db: Database, key: str | None, need: str, version: str) -> dict[str, Any]:
@@ -350,5 +388,5 @@ def listing(db: Database) -> list[dict[str, Any]]:
                                "tools": [t for t in w.get("tags") or [] if t in ("codex", "claude")], **_kit(w)} if w else None,
                     "runs": [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
                               "cancelled": bool(r.get("cancelled"))} for r in mine],
-                    "open_runs": unfinished.get(m["_id"], 0)})
+                    "open_runs": unfinished.get(m["_id"], 0), "tool": tool_state(m)})
     return out

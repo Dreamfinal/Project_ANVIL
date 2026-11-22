@@ -323,7 +323,10 @@ export type MemberInfo = { member_id: string; name: string; code: string; status
   /** phase 7 item 5: the runs they started from the team web, newest first (up to 3) */
   runs?: { run_id: string; name: string; created_at: string; cancelled: boolean }[];
   /** phase 7 item 161: their runs not finished, cancelled when they are taken off the list */
-  open_runs?: number };
+  open_runs?: number;
+  /** 🧰 phase 7 item 189 step 5ข: their AI tool, one key per machine (old = below latest) */
+  tool?: { latest: string; old: boolean;
+    keys: { id: string; version: string | null; old: boolean; last_seen: string | null; created_at: string | null }[] } };
 export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
 /** phase 5 B: a backup zip in data/backups (auto = once a day, manual = the button, before-restore = made by a restore) */
 export type BackupInfo = { name: string; path: string; size: number; kind: "auto" | "manual" | "before-restore" | "?";

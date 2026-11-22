@@ -657,6 +657,19 @@ class ToolJoin(Strict):
     ticket: Annotated[str, StringConstraints(min_length=10, max_length=100)]
 
 
+class ToolTicketDrop(Strict):
+    """The installer takes back the unused ticket of the kit it ran (it kept this machine's key)."""
+    ticket: Annotated[str, StringConstraints(min_length=10, max_length=100)]
+
+
+class ToolKit(Strict):
+    """"โหลดชุดเครื่องมือ AI" (item 189 step 5): the address the web reached this Server at, and whether the tool
+    finds the Server through the Google Sheet when that address stops answering (as MemberInstaller; one zip for
+    Windows and Mac)."""
+    server: Annotated[str, StringConstraints(max_length=2000)]
+    sheet: bool
+
+
 class ToolBase(Strict):
     """What the tool read of one box (read_box's "base"): the box, and its library Agent (null = it has none).
     Both are said: a box whose Agent changed in the library since is refused like a box changed in the room."""

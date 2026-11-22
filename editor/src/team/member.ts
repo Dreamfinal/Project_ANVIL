@@ -14,7 +14,13 @@ const KEY = "anvil.team.member";
 export type Membership = { server: string; server_id?: string; found?: boolean; member_id: string; key: string; code: string;
   ticket: string; name: string; at: string; guest?: boolean };
 export type MemberState = { member_id: string; name: string; code: string; status: "pending" | "approved" | "rejected" | "suspended";
-  role: "edit" | "view" | null; role_label: string; worker: MyMachine | null; guest?: boolean };
+  role: "edit" | "view" | null; role_label: string; worker: MyMachine | null; guest?: boolean;
+  /** 🧰 the AI tool (phase 7 item 189 step 5ข); absent on an owner's Server from before it */
+  tool?: ToolState };
+/** the member's AI tool, machine by machine (one key each): old = a machine used in the last 30 days said a
+ *  version below latest (server members.tool_state) */
+export type ToolState = { latest: string; old: boolean;
+  keys: { id: string; version: string | null; old: boolean; last_seen: string | null; created_at: string | null }[] };
 /** the member's own Worker. kit (phase 7 item 130): "current" · "old" = newer files on the owner's machine, ⟳ อัพเดท
  *  loads them · "reinstall" = installed before machines could update themselves (the installer once more) */
 export type MyMachine = { name: string; online: boolean; kit?: "current" | "old" | "reinstall"; updating?: boolean };
@@ -204,6 +210,35 @@ export async function downloadInstaller(m: Membership, os: InstallOs = "windows"
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   return r.filename;
+}
+
+/** the zip of the AI tool (phase 7 item 189 step 5): one zip for Windows and Mac */
+export const TOOL_KIT = "ANVIL-AI-tool";
+
+/** "⬇ โหลดชุดเครื่องมือ AI": the owner's machine makes the zip with a fresh one-time tool ticket of this member
+ *  (POST /api/team/tool/kit) and the web saves it as a download · the zip is the member's own: it is never kept here */
+export async function downloadToolKit(m: Membership): Promise<string> {
+  const data = await withBoss(m, async (s) => {
+    let res: Response;
+    const body = JSON.stringify({ server: s, sheet: !!m.found });
+    try {
+      res = await fetch(`${s}/api/team/tool/kit`, { method: "POST", cache: "no-store", redirect: "error",
+        headers: { "Content-Type": "application/json", "X-Member-Key": m.key }, body });
+    } catch {
+      throw await noAnswer(s, body.length);
+    }
+    if (!res.ok) {
+      const j = await res.json().catch(() => null);
+      throw new MemberCallError(typeof j?.detail === "string" ? j.detail : `เครื่องหัวหน้าตอบ ${res.status}`, res.status, j?.code ?? "", j);
+    }
+    return res.blob();
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(data);
+  a.download = `${TOOL_KIT}.zip`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return a.download;
 }
 
 // ---------------------------------------------------------------- runs on the owner's machine (phase 7 item 5)

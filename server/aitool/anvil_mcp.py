@@ -5,11 +5,14 @@ One file, Python's standard library only (the team's machines have Python from t
 is on the Server (server/anvil/toolchange.py): this file only remembers what was read and tried, so the AI never
 has to carry a base, a scope or a request id itself.
 
-    python anvil_mcp.py --join <ticket> --server <address>   once: trade the zip's ticket for this machine's key
+    python anvil_mcp.py --setup <unzipped folder>             the zip's installer (step 5): key, files, the apps
+    python anvil_mcp.py --uninstall                           takes it all off this machine again
+    python anvil_mcp.py --join <ticket> --server <address>   only the key (tests, the owner's pilot)
     python anvil_mcp.py                                       the MCP server (Claude / Codex start it themselves)
 
 The key is kept in <home>/settings.json (DPAPI on Windows, readable by this user only elsewhere); home is
-~/.anvil-ai, or ANVIL_AI_HOME. The AI never types or sees it.
+%LOCALAPPDATA%\\ANVIL-AI (Windows), ~/Library/Application Support/ANVIL-AI (Mac), ~/.anvil-ai, or ANVIL_AI_HOME
+(the apps start the tool with it). The AI never types or sees it.
 """
 
 from __future__ import annotations
@@ -17,6 +20,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -26,7 +32,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.2.1"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
+VERSION = "0.3.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
 # The name Cloudflare in front of the owner's address lets through (phase 7 item 86: workers were refused, error
 # 1010, until the team's dev let this name in); which tool it is goes in X-Anvil-Tool.
 USER_AGENT = "ANVIL-worker/1"
@@ -43,13 +49,21 @@ INSTRUCTIONS = (
     "เพิ่ม/ลบกล่อง เพิ่มเกต เพิ่มช่อง ต่อ/ถอดท่อ: try_changes → apply_changes (ชุดเดียวกัน ทั้งชุดหรือไม่เลย · "
     "กล่องที่ลบต้อง read_box ก่อน) · "
     "ถ้า Server ไม่รับ ให้อ่านข้อความภาษาไทยที่ตอบมา อ่านใหม่ แล้วค่อยลองใหม่ ห้ามฝืนหรือเดา · "
-    "กดรัน สร้างโรงงาน สร้างกรุ๊ป และลบของที่คาอยู่ ทำผ่านเครื่องมือนี้ไม่ได้ ให้บอกเจ้าของงานทำเอง")
+    "กดรัน สร้างโรงงาน สร้างกรุ๊ป และลบของที่คาอยู่ ทำผ่านเครื่องมือนี้ไม่ได้ ให้บอกเจ้าของงานทำเอง · "
+    "ไม่แน่ใจเรื่องกล่อง ท่อ เกต หรือกติกา ให้อ่านคู่มือ-AI.md (anvil_status บอกที่อยู่ของไฟล์)")
 
 
 # ---------------------------------------------------------------- the key on this machine
 
 def home() -> Path:
-    return Path(os.environ.get("ANVIL_AI_HOME") or Path.home() / ".anvil-ai")
+    """Where the installer puts the tool, its key and its guide (the apps start the tool with ANVIL_AI_HOME)."""
+    if os.environ.get("ANVIL_AI_HOME"):
+        return Path(os.environ["ANVIL_AI_HOME"])
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "ANVIL-AI"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "ANVIL-AI"
+    return Path.home() / ".anvil-ai"
 
 
 def _dpapi(data: bytes, protect: bool) -> bytes:
@@ -73,26 +87,39 @@ def _dpapi(data: bytes, protect: bool) -> bytes:
         ctypes.windll.kernel32.LocalFree(out.pbData)
 
 
-def save_settings(server: str, key: str) -> Path:
+def save_settings(server: str, key: str, at: Path | None = None, **more: Any) -> Path:
+    """server, the key (sealed), and what the installer knows: server_id + sheet (to find a new address), key_id,
+    member, member_id. Older settings have only server and key: they still work, without finding a new address.
+    at: another folder than home (the installer's new set, checked before it goes in: setup)."""
     sealed = ({"dpapi": base64.b64encode(_dpapi(key.encode(), True)).decode()} if os.name == "nt" else {"plain": key})
-    p = home() / "settings.json"
+    p = (at or home()) / "settings.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name("settings.json.part")
-    tmp.write_text(json.dumps({"server": server, "key": sealed}, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps({"server": server, "key": sealed, **more}, ensure_ascii=False, indent=2), encoding="utf-8")
     if os.name != "nt":
         os.chmod(tmp, 0o600)
     os.replace(tmp, p)
     return p
 
 
-def load_settings() -> tuple[str, str]:
-    p = home() / "settings.json"
+def load_doc(at: Path | None = None) -> dict[str, Any]:
+    """settings.json with the key opened · server without the last /."""
+    p = (at or home()) / "settings.json"
     if not p.exists():
         raise ToolFail("ยังไม่ได้ติดตั้งกุญแจของเครื่องมือ AI · ให้เจ้าของเครื่องรันตัวติดตั้งจากชุดที่โหลดจากเว็บทีม")
     doc = json.loads(p.read_text(encoding="utf-8"))
     k = doc["key"]
     key = _dpapi(base64.b64decode(k["dpapi"]), False).decode() if "dpapi" in k else k["plain"]
-    return doc["server"].rstrip("/"), key
+    return {**doc, "server": doc["server"].rstrip("/"), "key": key}
+
+
+def load_settings() -> tuple[str, str]:
+    doc = load_doc()
+    return doc["server"], doc["key"]
+
+
+def keep_doc(doc: dict[str, Any], at: Path | None = None) -> Path:
+    return save_settings(doc["server"], doc["key"], at, **{k: v for k, v in doc.items() if k not in ("server", "key")})
 
 
 # ---------------------------------------------------------------- the Server
@@ -103,6 +130,11 @@ class ToolFail(Exception):
     def __init__(self, text: str, status: int = 0, code: str = "", detail: Any = None):
         super().__init__(text)
         self.text, self.status, self.code, self.detail = text, status, code, detail
+
+
+class Unreachable(OSError):
+    """No ANVIL answered at that address: nothing there, or a page that is not ANVIL's (a tunnel closed since).
+    An OSError: a change whose answer is lost this way is sent again with the same request id (Tools._send)."""
 
 
 def call(server: str, key: str | None, method: str, path: str, body: Any = None) -> Any:
@@ -117,14 +149,64 @@ def call(server: str, key: str | None, method: str, path: str, body: Any = None)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
         with opener.open(req, timeout=120) as r:
-            return json.loads(r.read() or b"null")
+            raw = r.read()
     except urllib.error.HTTPError as e:
         try:
             got = json.loads(e.read() or b"null") or {}
-        except ValueError:
-            got = {}
+        except ValueError:  # an error page that is not ANVIL's (Cloudflare's, for a tunnel closed since)
+            raise Unreachable(f"{server} ตอบ {e.code} แต่ไม่ใช่ ANVIL") from None
+        if not isinstance(got, dict):
+            raise Unreachable(f"{server} ตอบ {e.code} แต่ไม่ใช่ ANVIL") from None
         raise ToolFail(str(got.get("detail") or f"Server ตอบ {e.code}"), e.code, str(got.get("code") or ""),
                        got.get("issues") if "issues" in got else got.get("info")) from None
+    except OSError as e:  # URLError too: nothing answered
+        raise Unreachable(f"ต่อ {server} ไม่ได้ ({getattr(e, 'reason', e)})") from None
+    try:
+        return json.loads(raw or b"null")
+    except ValueError:
+        raise Unreachable(f"{server} ตอบ แต่ไม่ใช่ ANVIL") from None
+
+
+def health(server: str) -> dict[str, Any] | None:
+    """/api/health of an ANVIL Server there, or None (only ANVIL's own answer counts, as in the worker installer)."""
+    try:
+        got = call(server.rstrip("/"), None, "GET", "/api/health")
+    except (ToolFail, OSError):
+        return None
+    return got if isinstance(got, dict) and got.get("service") == "anvil" else None
+
+
+def find_new_address(server_id: str, finder: Path) -> str | None:
+    """The owner's address now, from the signed Google Sheet: the finder of the worker installer (it checks the
+    row's signature, and that /api/health is this Server), checked here again (same server_id). None = not found."""
+    if not server_id or not finder.is_file():
+        return None
+    try:
+        r = subprocess.run([sys.executable, str(finder), server_id], capture_output=True, text=True, timeout=180,
+                           encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    lines = [x.strip() for x in (r.stdout or "").splitlines() if x.strip()]
+    if r.returncode or not lines:
+        return None
+    new = lines[-1].rstrip("/")
+    h = health(new)
+    return new if h and h.get("server_id") == server_id else None
+
+
+def request(method: str, path: str, body: Any = None) -> Any:
+    """A call with this machine's key. The owner's address stopped answering and the installer said to look in the
+    Sheet (sheet): the new one, checked (server_id) before the key goes there, then kept (Codex 22 Nov 2026). A
+    refusal (suspended, view only …) is ANVIL answering: said at once, no new address looked for."""
+    doc = load_doc()
+    try:
+        return call(doc["server"], doc["key"], method, path, body)
+    except Unreachable:
+        new = find_new_address(doc.get("server_id") or "", home() / "finder.zip") if doc.get("sheet") else None
+        if not new or new == doc["server"]:
+            raise
+        keep_doc({**doc, "server": new})
+        return call(new, doc["key"], method, path, body)
 
 
 def q(s: str) -> str:
@@ -139,45 +221,36 @@ class Tools:
         self.tried: dict[str, dict[str, Any]] = {}  # what was tried → {base, scope}
         self.unknown: dict[str, str] = {}  # a change sent whose answer never came → its request_id (sent again: the same)
 
-    def _server(self) -> tuple[str, str]:
-        return load_settings()
-
     def anvil_status(self) -> Any:
-        server, key = self._server()
-        me = call(server, key, "GET", "/api/team/tool/me")
-        v = me["versions"]
-        me["say"] = (f"มีเครื่องมือรุ่นใหม่ {v['latest']} ให้โหลดชุดใหม่จากเว็บทีม" if v["update"] else "เครื่องมือเป็นรุ่นล่าสุด")
-        return {**me, "server": server}
+        me = request("GET", "/api/team/tool/me")
+        v = me["versions"]  # this machine's (yours = the version this tool sends)
+        me["say"] = (f"เครื่องนี้ใช้รุ่น {v['yours']} · มีรุ่นใหม่ {v['latest']} ให้โหลดชุดใหม่จากเว็บทีม" if v["update"]
+                     else f"เครื่องนี้ใช้รุ่น {v['yours']} ซึ่งเป็นรุ่นล่าสุด")
+        guide = home() / "คู่มือ-AI.md"
+        return {**me, "server": load_settings()[0], **({"guide": str(guide)} if guide.is_file() else {})}
 
     def list_factories(self) -> Any:
-        server, key = self._server()
-        return call(server, key, "GET", "/api/team/tool/flows")
+        return request("GET", "/api/team/tool/flows")
 
     def read_box(self, factory: str, box: str) -> Any:
-        server, key = self._server()
-        got = call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/boxes/{q(box)}")
+        got = request("GET", f"/api/team/tool/flows/{q(factory)}/boxes/{q(box)}")
         self.bases[(factory, box)] = got.pop("base")
         return got
 
     def read_flow(self, factory: str) -> Any:
-        server, key = self._server()
-        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}")
+        return request("GET", f"/api/team/tool/flows/{q(factory)}")
 
     def check_flow(self, factory: str) -> Any:
-        server, key = self._server()
-        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/check")
+        return request("GET", f"/api/team/tool/flows/{q(factory)}/check")
 
     def history(self, factory: str) -> Any:
-        server, key = self._server()
-        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/history")
+        return request("GET", f"/api/team/tool/flows/{q(factory)}/history")
 
     def list_runs(self, factory: str, limit: int = 20) -> Any:
-        server, key = self._server()
-        return call(server, key, "GET", f"/api/team/tool/flows/{q(factory)}/runs?limit={int(limit)}")
+        return request("GET", f"/api/team/tool/flows/{q(factory)}/runs?limit={int(limit)}")
 
     def read_run(self, run_id: str, box: str = "") -> Any:
-        server, key = self._server()
-        return call(server, key, "GET", f"/api/team/tool/runs/{q(run_id)}" + (f"?box={q(box)}" if box else ""))
+        return request("GET", f"/api/team/tool/runs/{q(run_id)}" + (f"?box={q(box)}" if box else ""))
 
     def _changes(self, factory: str, changes: list[Any]) -> tuple[str, dict[str, Any]]:
         """The base of every box whose words change or that goes (as read_box read it), kept here for the AI."""
@@ -192,9 +265,8 @@ class Tools:
         return json.dumps([factory, body], ensure_ascii=False, sort_keys=True), body
 
     def try_changes(self, factory: str, changes: list[Any]) -> Any:
-        server, key = self._server()
         k, body = self._changes(factory, changes)
-        got = call(server, key, "POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
+        got = request("POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
         if got.get("ok"):
             self.tried[k] = {"scope": got["scope"]}
         return got
@@ -215,9 +287,8 @@ class Tools:
         return json.dumps([factory, body], ensure_ascii=False, sort_keys=True), body
 
     def try_edit_text(self, factory: str, box: str, old: str, new: str, agent: str = "") -> Any:
-        server, key = self._server()
         k, body = self._what(factory, box, old, new, agent)
-        got = call(server, key, "POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
+        got = request("POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
         if got.get("ok"):
             self.tried[k] = {"scope": got["scope"]}
         return got
@@ -230,7 +301,6 @@ class Tools:
 
     def _send(self, factory: str, k: str, body: dict[str, Any], why: str, rollback: list[Any], try_name: str) -> Any:
         """ส่งจริง what was tried, with its scope; an answer lost on the way: the same request id again (done once)."""
-        server, key = self._server()
         tried = self.tried.get(k)
         if tried is None:
             raise ToolFail(f"ยังไม่ได้ลองการแก้นี้ · เรียก {try_name} ด้วยค่าเดียวกันทุกตัวก่อน แล้วดูผลก่อนส่งจริง")
@@ -240,7 +310,7 @@ class Tools:
         path = f"/api/team/tool/flows/{q(factory)}/changes"
         for n in range(RETRIES + 1):
             try:
-                got = call(server, key, "POST", path, body)
+                got = request("POST", path, body)
                 break
             except ToolFail as e:
                 if e.status != 503 or n == RETRIES:
@@ -368,6 +438,9 @@ def handle(tools: Tools, msg: dict[str, Any]) -> dict[str, Any] | None:
             out, bad = {"refused": e.text, "code": e.code, **({"detail": e.detail} if e.detail else {})}, True
         except TypeError as e:
             out, bad = {"refused": f"ค่าที่ส่งมาไม่ครบหรือเกิน: {e}"}, True
+        except OSError as e:  # Unreachable too: the tool goes on (it stopped on the first one before 0.3.0)
+            out, bad = {"refused": f"ต่อ Server ของหัวหน้าไม่ได้: {e} · เครื่องหัวหน้าอาจปิดอยู่ รอสักครู่แล้วลองใหม่ "
+                                   "ถ้ายังไม่ได้ให้บอกเจ้าของงาน", "code": "UNREACHABLE"}, True
         text = json.dumps(out, ensure_ascii=False, indent=1)
         return {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": text}], "isError": bad}}
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"ไม่รู้จัก {method}"}}
@@ -398,13 +471,594 @@ def join(ticket: str, server: str) -> None:
     print(f"ติดตั้งกุญแจเครื่องมือ AI ของ {got['member']} แล้ว ({p})")
 
 
+# ---------------------------------------------------------------- install on this machine (item 189 step 5)
+# The zip's scripts (ติดตั้ง / ถอนการติดตั้ง, Windows and Mac) only find Python, then come here: one way for both
+# systems. Plan: data/เครื่องมือAIทีม/แผนขั้น5.md, with Codex's answers (22 Nov 2026):
+#   - which app can take the tool is known before the ticket is used (Python 3.10 has no tomllib: see _codex_plan)
+#   - an app's settings: a copy first (<name>.ก่อนANVIL, once), the rest kept as it is, only our "anvil" touched;
+#     an "anvil" that is not ours, or a file that cannot be read = not touched, the member is told what to put in
+#   - ours = its ANVIL_AI_HOME is this home (and, in Codex's config.toml written by hand, between our two marks)
+#   - the same machine again: the key it has goes on when it still works for the same Server and the same member
+#     (member_id: a kit of B never goes on with A's key), and the kit's ticket is taken back; the new set is checked
+#     (anvil_status through the tool, as the apps start it) beside home before home or an app changes, then the old
+#     key is taken back · the end says each app as it is (ready, to be put in by hand, not chosen)
+#   - uninstall takes back only this machine's key; the Server not reached = said, and that the key still works
+
+AUTO = bool(os.environ.get("ANVIL_INSTALL_YES"))  # tests: answer yes to every question
+START_FILE = "เริ่ม.json"
+COPIED = ("anvil_mcp.py", "คู่มือ-AI.md", "finder.zip")
+BACKUP = ".ก่อนANVIL"
+MARK_START = "# >>> ANVIL เครื่องมือ AI (ตัวติดตั้งดูแลส่วนนี้ ตั้งแต่บรรทัดนี้ถึงบรรทัดปิด)"
+MARK_END = "# <<< ANVIL เครื่องมือ AI"
+
+
+class SetupFail(Exception):
+    """The installer stops here, with this reason for the member (Thai)."""
+
+
+def say(text: str = "") -> None:
+    print(text, flush=True)
+
+
+def ask(text: str) -> bool:
+    if AUTO:
+        return True
+    try:
+        a = input(f"\n{text}\nพิมพ์ y แล้วกด Enter = ใช่ · กด Enter เฉยๆ = ไม่: ")
+    except EOFError:
+        return False
+    return a.strip().lower() in ("y", "yes")
+
+
+def _same_path(a: Any, b: Path) -> bool:
+    try:
+        return os.path.normcase(os.path.normpath(str(a))) == os.path.normcase(os.path.normpath(str(b)))
+    except (TypeError, ValueError):
+        return False
+
+
+def _ours(entry: Any) -> bool:
+    """An app's "anvil" entry that this installer made: somewhere in it, env ANVIL_AI_HOME = this home."""
+    if isinstance(entry, dict):
+        env = entry.get("env")
+        if isinstance(env, dict) and _same_path(env.get("ANVIL_AI_HOME"), home()):
+            return True
+        return any(_ours(v) for v in entry.values())
+    if isinstance(entry, list):
+        return any(_ours(v) for v in entry)
+    return False
+
+
+def _entry(at: Path | None = None) -> dict[str, Any]:
+    """How an app starts the tool: this Python, the tool in home, ANVIL_AI_HOME (at: the new set, for its check)."""
+    at = at or home()
+    return {"command": sys.executable, "args": [str(at / "anvil_mcp.py")], "env": {"ANVIL_AI_HOME": str(at)}}
+
+
+def _read(path: Path) -> str | None:
+    """The file as it is, byte for byte (its line ends too: uninstall puts back exactly what was there)."""
+    return path.read_bytes().decode("utf-8") if path.exists() else None
+
+
+def _write(path: Path, text: str) -> None:
+    backup = path.with_name(path.name + BACKUP)
+    if path.exists() and not backup.exists():
+        shutil.copy2(path, backup)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_bytes(text.encode("utf-8"))
+    os.replace(tmp, path)
+
+
+# ---- the Claude app (Codex 22 Nov 2026: its chat and its Code tab both read claude_desktop_config.json)
+
+def claude_configs() -> list[Path]:
+    """claude_desktop_config.json of every Claude app folder on this machine ([] = no Claude app). Codex 22 Nov 2026:
+    the Microsoft Store app's folder in its package is a fallback only (not seen on a real Store app yet), and when
+    both are there, the one the app opens (Settings → Developer → Edit Config) is the one: told, never guessed."""
+    if os.environ.get("ANVIL_CLAUDE_CONFIG"):  # tests: files of their own (os.pathsep between · no folder = no app)
+        found = [Path(x) for x in os.environ["ANVIL_CLAUDE_CONFIG"].split(os.pathsep) if x]
+        return [p for p in found if p.parent.is_dir()]
+    if os.name == "nt":
+        roaming = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "Claude"
+        local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Packages"
+        store = [d / "LocalCache" / "Roaming" / "Claude" for d in (sorted(local.glob("Claude_*")) if local.is_dir() else [])]
+        return [d / "claude_desktop_config.json" for d in (roaming, *store) if d.is_dir()]
+    d = (Path.home() / "Library" / "Application Support" / "Claude" if sys.platform == "darwin"
+         else Path.home() / ".config" / "Claude")
+    return [d / "claude_desktop_config.json"] if d.is_dir() else []
+
+
+def _claude_doc(path: Path) -> dict[str, Any]:
+    text = _read(path)
+    if text is None or not text.strip():
+        return {}
+    doc = json.loads(text.lstrip("﻿"))
+    if not isinstance(doc, dict) or not isinstance(doc.get("mcpServers", {}), dict):
+        raise ValueError("ไม่ใช่ไฟล์ตั้งค่าแบบที่แอป Claude ใช้")
+    return doc
+
+
+def _claude_plan() -> dict[str, Any]:
+    paths = claude_configs()
+    if not paths:
+        return {"app": "Claude", "how": "absent"}
+    if len(paths) > 1:
+        return {"app": "Claude", "how": "manual", "path": " หรือ ".join(map(str, paths)),
+                "why": "เครื่องนี้มีไฟล์ตั้งค่าของแอป Claude มากกว่าหนึ่งที่ จึงไม่เดาว่าแอปใช้ไฟล์ไหน · "
+                       "เปิดแอป Claude → Settings → Developer → Edit Config ไฟล์ที่เปิดขึ้นมาคือไฟล์ที่ใช้"}
+    path = paths[0]
+    try:
+        doc = _claude_doc(path)
+    except (OSError, ValueError) as e:
+        return {"app": "Claude", "how": "manual", "path": path, "why": f"อ่านไฟล์ตั้งค่าของแอป Claude ไม่ออก ({e})"}
+    have = doc.get("mcpServers", {}).get("anvil")
+    if have is not None and not _ours(have):
+        return {"app": "Claude", "how": "manual", "path": path, "why": "แอป Claude มีรายการชื่อ anvil ที่ไม่ได้มาจากตัวติดตั้งนี้อยู่แล้ว"}
+    return {"app": "Claude", "how": "file", "path": path}
+
+
+def _claude_put(plan: dict[str, Any]) -> str:
+    doc = _claude_doc(plan["path"])
+    doc["mcpServers"] = {**doc.get("mcpServers", {}), "anvil": _entry()}
+    _write(plan["path"], json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+    return f"แอป Claude: ลงแล้ว ({plan['path']})"
+
+
+def _claude_take() -> str:
+    return "\n".join(x for x in map(_claude_take_from, claude_configs()) if x)
+
+
+def _claude_take_from(path: Path) -> str:
+    if not path.exists():
+        return ""
+    try:
+        doc = _claude_doc(path)
+    except (OSError, ValueError) as e:
+        return f"แอป Claude: อ่านไฟล์ตั้งค่าไม่ออก ไม่ได้แตะ ({e}) · ถ้ามีรายการ anvil ให้ลบเองในไฟล์ {path}"
+    have = doc.get("mcpServers", {}).get("anvil")
+    if have is None:
+        return ""
+    if not _ours(have):
+        return "แอป Claude: รายการ anvil ที่มีไม่ได้มาจากตัวติดตั้งนี้ ไม่ได้แตะ"
+    servers = {k: v for k, v in doc["mcpServers"].items() if k != "anvil"}
+    rest = {k: v for k, v in doc.items() if k != "mcpServers"}
+    _write(path, json.dumps({**rest, **({"mcpServers": servers} if servers else {})}, ensure_ascii=False, indent=2) + "\n")
+    return "แอป Claude: เอารายการ anvil ออกแล้ว"
+
+
+# ---- the Codex app and Codex CLI (one settings: CODEX_HOME/config.toml · Codex 22 Nov 2026: the CLI first)
+
+def codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+
+
+def codex_cli() -> str | None:
+    """The codex command, or None. ANVIL_CODEX_CLI (tests): a command to use, or "none"."""
+    given = os.environ.get("ANVIL_CODEX_CLI")
+    if given:
+        return None if given == "none" else given
+    return shutil.which("codex")
+
+
+def _tomllib() -> Any:
+    """tomllib (Python 3.11+), or None. ANVIL_AI_NO_TOMLLIB (tests only): as on a machine with Python 3.10."""
+    if os.environ.get("ANVIL_AI_NO_TOMLLIB"):
+        return None
+    try:
+        import tomllib  # type: ignore[import-not-found]
+        return tomllib
+    except ImportError:
+        return None
+
+
+_ANVIL_TABLE = re.compile(r'^\s*\[\s*mcp_servers\s*\.\s*(anvil|"anvil"|\'anvil\')\s*[\].]', re.M)
+_ANVIL_KEY = re.compile(r'^\s*(anvil|"anvil")\s*=', re.M)
+
+
+def _without_block(text: str) -> tuple[str, bool]:
+    """config.toml without our marked part, and whether it was there."""
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, x in enumerate(lines) if x.rstrip("\r\n") == MARK_START), None)
+    if start is None:
+        return text, False
+    end = next((i for i in range(start, len(lines)) if lines[i].rstrip("\r\n") == MARK_END), None)
+    if end is None:
+        raise ValueError("ส่วนของ ANVIL ใน config.toml ไม่มีบรรทัดปิด (มีคนแก้ไฟล์)")
+    return "".join(lines[:start] + lines[end + 1:]), True
+
+
+def _block() -> str:
+    e = _entry()
+    t = lambda s: json.dumps(s, ensure_ascii=False)  # noqa: E731 - a JSON string is a TOML basic string
+    return (f"{MARK_START}\n[mcp_servers.anvil]\ncommand = {t(e['command'])}\nargs = [{t(e['args'][0])}]\n\n"
+            f"[mcp_servers.anvil.env]\nANVIL_AI_HOME = {t(e['env']['ANVIL_AI_HOME'])}\n{MARK_END}\n")
+
+
+def _cli(cli: str, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([cli, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+
+
+def _cli_get(cli: str) -> Any:
+    """codex mcp get anvil --json: the entry, None = not there · ValueError = this codex cannot say."""
+    r = _cli(cli, "mcp", "get", "anvil", "--json")
+    if r.returncode:
+        return None
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        raise ValueError("codex mcp get ตอบแบบที่อ่านไม่ได้") from None
+
+
+def _codex_plan() -> dict[str, Any]:
+    cli, cfg = codex_cli(), codex_home() / "config.toml"
+    if not cli and not codex_home().is_dir():
+        return {"app": "Codex", "how": "absent"}
+    try:
+        text = _read(cfg)
+        rest, _mine = _without_block(text or "")
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        return {"app": "Codex", "how": "manual", "path": cfg, "why": f"อ่าน {cfg} ไม่ออก ({e})"}
+    named = bool(_ANVIL_TABLE.search(rest) or (re.search(r"^\s*\[\s*mcp_servers\s*\]", rest, re.M) and _ANVIL_KEY.search(rest)))
+    if cli:
+        try:
+            have = _cli_get(cli)
+        except (OSError, subprocess.SubprocessError, ValueError) as e:
+            return {"app": "Codex", "how": "manual", "path": cfg, "why": f"ถามคำสั่ง codex ไม่ได้ ({e})"}
+        if have is not None and not _ours(have):
+            return {"app": "Codex", "how": "manual", "path": cfg, "why": "Codex มีรายการชื่อ anvil ที่ไม่ได้มาจากตัวติดตั้งนี้อยู่แล้ว"}
+        if have is None and named:  # in the file, yet codex does not show it: which one it is cannot be told
+            return {"app": "Codex", "how": "manual", "path": cfg, "why": f"{cfg} มีรายการ anvil ที่คำสั่ง codex อ่านไม่ได้"}
+        return {"app": "Codex", "how": "cli", "cli": cli, "path": cfg}
+    if named:
+        return {"app": "Codex", "how": "manual", "path": cfg, "why": "Codex มีรายการชื่อ anvil ที่ไม่ได้มาจากตัวติดตั้งนี้อยู่แล้ว"}
+    if text is not None and text.strip() and _tomllib() is None:
+        # Codex 22 Nov 2026: tomllib came with Python 3.11; on 3.10 a settings file already there is not checked
+        # after writing, so it is not written at all (an empty or missing one is written whole, by us)
+        return {"app": "Codex", "how": "manual", "path": cfg,
+                "why": "Python ของเครื่องนี้เก่ากว่า 3.11 จึงตรวจไฟล์ตั้งค่าของ Codex หลังแก้ไม่ได้ และเครื่องนี้ไม่มีคำสั่ง codex"}
+    return {"app": "Codex", "how": "file", "path": cfg}
+
+
+def _codex_put(plan: dict[str, Any]) -> str:
+    if plan["how"] == "cli":
+        cli = plan["cli"]
+        if _cli_get(cli) is not None:
+            _cli(cli, "mcp", "remove", "anvil")
+        e = _entry()
+        r = _cli(cli, "mcp", "add", "anvil", "--env", f"ANVIL_AI_HOME={e['env']['ANVIL_AI_HOME']}", "--", e["command"], *e["args"])
+        got = _cli_get(cli) if r.returncode == 0 else None
+        if not _ours(got) or e["args"][0] not in json.dumps(got, ensure_ascii=False).replace("\\\\", "\\"):
+            if got is not None:
+                _cli(cli, "mcp", "remove", "anvil")
+            raise SetupFail(f"codex mcp add ไม่สำเร็จ ({(r.stderr or r.stdout).strip()[:300]})")
+        return "แอป Codex: ลงแล้ว (ผ่านคำสั่ง codex)"
+    cfg = plan["path"]
+    text = _read(cfg) or ""
+    rest, _ = _without_block(text)
+    new = rest + ("\n" if rest and not rest.endswith("\n") else "") + _block()
+    toml = _tomllib()
+    if toml is not None:
+        try:
+            got = toml.loads(new)["mcp_servers"]["anvil"]
+            if not _ours(got):
+                raise ValueError("อ่านกลับแล้วไม่ใช่ของเรา")
+        except (ValueError, KeyError, TypeError) as e:
+            raise SetupFail(f"แก้ {cfg} แล้วอ่านกลับไม่ได้ จึงไม่ได้เขียน ({e})") from None
+    _write(cfg, new)
+    return f"แอป Codex: ลงแล้ว ({cfg})"
+
+
+def _codex_take() -> str:
+    cli, cfg = codex_cli(), codex_home() / "config.toml"
+    said = []
+    try:
+        text = _read(cfg)
+        if text is not None:
+            rest, mine = _without_block(text)
+            if mine:
+                if rest.strip():
+                    _write(cfg, rest)
+                else:
+                    cfg.unlink()
+                said.append("แอป Codex: เอาส่วนของ ANVIL ออกจาก config.toml แล้ว")
+    except (OSError, ValueError) as e:
+        said.append(f"แอป Codex: อ่าน {cfg} ไม่ออก ไม่ได้แตะ ({e})")
+    if cli:
+        try:
+            have = _cli_get(cli)
+            if have is not None and _ours(have):
+                _cli(cli, "mcp", "remove", "anvil")
+                said.append("แอป Codex: เอารายการ anvil ออกแล้ว (ผ่านคำสั่ง codex)")
+            elif have is not None:
+                said.append("แอป Codex: รายการ anvil ที่มีไม่ได้มาจากตัวติดตั้งนี้ ไม่ได้แตะ")
+        except (OSError, subprocess.SubprocessError, ValueError) as e:
+            said.append(f"แอป Codex: ถามคำสั่ง codex ไม่ได้ ({e})")
+    return "\n".join(said)
+
+
+def _by_hand(plan: dict[str, Any]) -> str:
+    """What the member puts in an app themselves, when the installer may not."""
+    e = _entry()
+    if plan["app"] == "Claude":
+        snippet = json.dumps({"mcpServers": {"anvil": e}}, ensure_ascii=False, indent=2)
+        return (f"แอป Claude: ไม่ได้ลงให้ เพราะ{plan['why']}\n  ให้เปิดไฟล์ {plan['path']} แล้วใส่รายการ anvil นี้ใน mcpServers "
+                f"(หรือส่งข้อความนี้ให้หัวหน้าช่วย):\n{snippet}")
+    return (f"แอป Codex: ไม่ได้ลงให้ เพราะ{plan['why']}\n  ให้เพิ่ม MCP server ในแอป Codex เอง: ชื่อ anvil · คำสั่ง {e['command']} · "
+            f"อาร์กิวเมนต์ {e['args'][0]} · ตัวแปร ANVIL_AI_HOME = {e['env']['ANVIL_AI_HOME']}\n  หรือใส่ส่วนนี้ท้าย {plan['path']}:\n{_block()}")
+
+
+# ---- the key and the check through the tool itself
+
+def _status_through_tool(at: Path | None = None) -> dict[str, Any]:
+    """anvil_status as an app runs it: the tool in home (or the new set at), started with the app's command, over
+    stdio."""
+    e = _entry(at)
+    msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": PROTOCOLS[1], "capabilities": {},
+                                                                           "clientInfo": {"name": "anvil-setup", "version": VERSION}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "anvil_status", "arguments": {}}}]
+    r = subprocess.run([e["command"], *e["args"]], input="".join(json.dumps(m) + "\n" for m in msgs), capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=300, env={**os.environ, **e["env"]})
+    for line in (r.stdout or "").splitlines():
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get("id") == 2:
+            res = m.get("result") or {}
+            got = json.loads(res["content"][0]["text"])
+            if res.get("isError"):
+                raise ToolFail(got.get("refused") or "ลองเรียกเครื่องมือแล้วไม่ผ่าน", 0, got.get("code") or "")
+            return got
+    raise ToolFail(f"ลองเรียกเครื่องมือแล้วไม่ตอบ ({(r.stderr or '').strip()[-300:]})")
+
+
+def _address(start: dict[str, Any], kit: Path) -> str:
+    """The owner's address, checked before a ticket or a key goes there (same server_id)."""
+    server, sid = str(start["server"]).rstrip("/"), str(start["server_id"])
+    h = health(server)
+    if not h and start.get("sheet"):
+        say(f"ที่อยู่ในชุดนี้ ({server}) ต่อไม่ได้แล้ว · กำลังหาที่อยู่ใหม่ของเครื่องหัวหน้า …")
+        new = find_new_address(sid, kit / "finder.zip")
+        if new:
+            server, h = new, health(new)
+            say(f"เจอที่อยู่ใหม่: {server}")
+    if not h:
+        raise SetupFail(f"ต่อเครื่องหัวหน้าไม่ได้ ({server}) · เครื่องหัวหน้าปิดอยู่ หรือยังไม่ได้เปิดทางเข้าจากบ้านอื่น "
+                        "ให้หัวหน้าเปิดเครื่อง แล้วรันตัวติดตั้งนี้อีกครั้ง")
+    if h.get("server_id") != sid:
+        raise SetupFail(f"ที่อยู่ {server} ไม่ใช่เครื่อง ANVIL ของหัวหน้าคนนี้ ไม่ทำต่อ")
+    return server
+
+
+def _doc_at(at: Path) -> dict[str, Any] | None:
+    try:
+        return load_doc(at)
+    except (ToolFail, OSError, ValueError, KeyError):
+        return None
+
+
+def new_set() -> Path:
+    """The new set while it is checked (setup), beside home: the set in home goes on working until this one passed
+    (Codex 22 Nov 2026) · left there when the check did not pass, so the next run goes on with its key."""
+    return home().with_name(home().name + ".ใหม่")
+
+
+OURS = (*COPIED, "settings.json")  # the files the installer looks after, in home and in the new set
+
+
+def _clear(folder: Path) -> list[str]:
+    """Only the files the installer looks after (and their .part), then the folder if nothing else is left in it
+    (Codex 22 Nov 2026: a folder is never taken by its name alone)."""
+    gone = []
+    for name in OURS:
+        for f in (folder / name, folder / (name + ".part")):
+            if f.is_file():
+                f.unlink()
+                gone.append(f.name)
+    try:
+        folder.rmdir()
+    except OSError:
+        pass
+    return gone
+
+
+def _key_for(server: str, start: dict[str, Any], doc: dict[str, Any] | None) -> dict[str, Any] | None:
+    """doc, when its key still works on this Server for the member of the kit (member_id, which never changes ·
+    Codex 22 Nov 2026: a kit of B on a machine with A's key went on as A, with A's rights) · that member suspended =
+    said at once."""
+    if not doc or doc.get("server_id") != start["server_id"] or not doc.get("key"):
+        return None
+    try:
+        me = call(server, doc["key"], "GET", "/api/team/tool/me")
+    except ToolFail as e:
+        if e.status == 403 and doc.get("member_id") == start["member_id"]:
+            raise SetupFail(e.text) from None
+        return None
+    except OSError as e:
+        raise SetupFail(f"ต่อเครื่องหัวหน้าไม่ได้ระหว่างติดตั้ง ({e}) · ยังไม่ได้เปลี่ยนอะไร รันตัวติดตั้งนี้อีกครั้ง") from None
+    return doc if isinstance(me, dict) and me.get("member_id") == start["member_id"] else None
+
+
+def _without_ticket(start_path: Path, start: dict[str, Any]) -> None:
+    """The unzipped copy only (the zip itself is no use once the Server took or dropped its ticket)."""
+    try:
+        start_path.write_text(json.dumps({k: v for k, v in start.items() if k != "ticket"}, ensure_ascii=False, indent=2),
+                              encoding="utf-8")
+    except OSError:
+        pass
+
+
+def setup(kit: Path) -> int:
+    start_path = kit / START_FILE
+    try:
+        start = json.loads(start_path.read_text(encoding="utf-8"))
+        for k in ("server", "server_id", "sheet", "member", "member_id"):
+            start[k]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise SetupFail(f"อ่าน {start_path} ไม่ได้ · แตก zip ทั้งโฟลเดอร์ก่อน แล้วรันตัวติดตั้งในโฟลเดอร์นั้น") from None
+    say(f"ติดตั้งเครื่องมือ AI ของ ANVIL ให้ {start['member']}")
+    say(f"ที่ลง: {home()}")
+
+    # 1. which apps (before the ticket: Codex 22 Nov 2026)
+    chosen, by_hand, declined = [], [], []
+    for p in (_claude_plan(), _codex_plan()):
+        if p["how"] == "absent":
+            say(f"ไม่เจอแอป {p['app']} ในเครื่องนี้")
+        elif p["how"] == "manual":
+            by_hand.append(p)
+            say(f"แอป {p['app']}: ลงให้เองไม่ได้ ({p['why']}) · จะบอกวิธีใส่เองตอนท้าย")
+        elif ask(f"ลงเครื่องมือ ANVIL ให้แอป {p['app']} ไหม?"):
+            chosen.append(p)
+        else:
+            declined.append(p)
+    if not chosen and not by_hand:
+        raise SetupFail("ไม่ได้ลงให้แอปไหนเลย จึงยังไม่ได้ใช้ตั๋ว · ลงแอป Claude หรือแอป Codex ก่อน แล้วรันตัวติดตั้งนี้อีกครั้ง")
+
+    # 2. the owner's machine, then the key: one this machine has for the same member (a new set a run before left,
+    #    whose key the ticket already gave, then the set in home), else the ticket
+    server = _address(start, kit)
+    old, left = _doc_at(home()), _doc_at(new_set())
+    have = _key_for(server, start, left) or _key_for(server, start, old)
+    if have is not None:
+        say("ใช้กุญแจเดิมของเครื่องนี้ต่อ")
+    else:
+        if not start.get("ticket"):
+            raise SetupFail("ตั๋วในชุดนี้ใช้ไปแล้ว · โหลดชุดใหม่จากเว็บทีม แล้วรันตัวติดตั้งของชุดใหม่")
+        try:
+            have = call(server, None, "POST", "/api/team/tool/join", {"ticket": start["ticket"]})
+        except ToolFail as e:
+            raise SetupFail(e.text) from None
+        except OSError as e:
+            raise SetupFail(f"ต่อเครื่องหัวหน้าไม่ได้ตอนใช้ตั๋ว ({e}) · รันตัวติดตั้งนี้อีกครั้ง") from None
+    doc = {"server": server, "key": have["key"], "server_id": start["server_id"], "sheet": bool(start["sheet"]),
+           "key_id": have.get("key_id"), "member": start["member"], "member_id": start["member_id"]}
+
+    # 3. the new set beside home, its key first (a key the ticket gave is never lost: a run that stops after this
+    #    goes on with it), then asked through the tool as an app runs it, before home or an app changes
+    ns = new_set()
+    ns.mkdir(parents=True, exist_ok=True)
+    keep_doc(doc, ns)  # .part, then in place at once: a key a run before left there stays until this one is written
+    joined = have is not left and have is not old
+    if joined:
+        _without_ticket(start_path, start)  # the Server took it
+    for name in COPIED:
+        tmp = ns / (name + ".part")
+        shutil.copyfile(kit / name, tmp)
+        os.replace(tmp, ns / name)
+    try:
+        me = _status_through_tool(ns)
+    except (ToolFail, OSError, subprocess.SubprocessError) as e:
+        text = e.text if isinstance(e, ToolFail) else str(e)
+        raise SetupFail(f"ลองเรียกเครื่องมือชุดใหม่แล้วไม่ผ่าน: {text}\n  ยังไม่ได้แตะแอปไหน"
+                        + (" และชุดเดิมของเครื่องนี้ยังใช้ได้เหมือนเดิม" if old else "")
+                        + " · กุญแจเก็บไว้แล้ว รันตัวติดตั้งนี้อีกครั้งเมื่อพร้อม ไม่ต้องโหลดชุดใหม่") from None
+    if me.get("member_id") != start["member_id"]:
+        # not expected (the key's member_id was asked before): stopped before an app changes · the key this run got
+        # is taken back, one a set here uses is kept (Codex 22 Nov 2026)
+        note = ""
+        if joined:
+            try:
+                call(server, doc["key"], "POST", "/api/team/tool/key/drop")
+                _clear(ns)
+                note = " · ถอนกุญแจที่เพิ่งได้คืนแล้ว"
+            except (ToolFail, OSError):
+                note = " · ยังถอนกุญแจที่เพิ่งได้ที่ Server ไม่สำเร็จ ให้หัวหน้าระงับ"
+        raise SetupFail(f"เครื่องมือตอบว่าเป็น {me.get('name')} ไม่ใช่ {start['member']} เจ้าของชุดนี้ จึงไม่ติดตั้ง"
+                        f"{note} · บอกหัวหน้า")
+
+    # 4. the new set in home, then the apps
+    home().mkdir(parents=True, exist_ok=True)
+    for name in (*COPIED, "settings.json"):
+        os.replace(ns / name, home() / name)
+    _clear(ns)
+    ready = []
+    for p in chosen:
+        try:
+            say((_claude_put if p["app"] == "Claude" else _codex_put)(p))
+            ready.append(p["app"])
+        except (SetupFail, OSError, ValueError, subprocess.SubprocessError) as e:
+            by_hand.append({**p, "why": str(e)})
+
+    # 5. what is no use now: this machine's other keys (only those), and the kit's ticket when a key went on
+    for d in {d["key"]: d for d in (old, left) if d and d.get("key") and d["key"] != doc["key"]}.values():
+        try:
+            call(server if d.get("server_id") == start["server_id"] else d["server"], d["key"], "POST", "/api/team/tool/key/drop")
+        except ToolFail as e:
+            if e.status != 401:  # 401: gone already
+                say(f"ถอนกุญแจเก่าของเครื่องนี้ที่ Server ไม่ได้ ({e.text})")
+        except OSError:
+            say("ถอนกุญแจเก่าของเครื่องนี้ที่ Server ไม่ได้ (ต่อไม่ได้) · ยังใช้ได้อยู่จนหัวหน้าระงับ")
+    if (have is left or have is old) and start.get("ticket"):
+        try:
+            call(server, doc["key"], "POST", "/api/team/tool/ticket/drop", {"ticket": start["ticket"]})
+            _without_ticket(start_path, start)
+        except (ToolFail, OSError):
+            say("ยกเลิกตั๋วของชุดนี้ที่ Server ไม่ได้ · ตั๋วจะหมดอายุเองใน 7 วัน อย่าส่ง zip นี้ให้ใคร")
+
+    # 6. each app as it is now (Codex 22 Nov 2026: "Claude พร้อมใช้ · Codex รอตั้งค่าเอง")
+    for p in by_hand:
+        say()
+        say(_by_hand(p))
+    say()
+    say(f"กุญแจของ {me.get('name')} ({me.get('role_label') or me.get('role')}) ใช้ได้ · {me.get('say')}")
+    say("แต่ละแอป: " + " · ".join([f"{a} พร้อมใช้" for a in ready] + [f"{p['app']} รอตั้งค่าเอง" for p in by_hand]
+                                   + [f"{p['app']} ไม่ได้ลง (เลือกไม่ลง)" for p in declined]))
+    ask_ai = "พิมพ์ถาม AI ว่า \"เช็กเครื่องมือ ANVIL\""
+    if ready:
+        say(f"ปิดแอป {' / '.join(ready)} แล้วเปิดใหม่ จากนั้น{ask_ai}")
+    if by_hand:
+        names = " / ".join(p["app"] for p in by_hand)
+        say(("ยังไม่มีแอปไหนพร้อมใช้ · " if not ready else "")
+            + f"ขั้นที่ต้องทำเอง: ใส่รายการ anvil ให้แอป {names} ตามข้างบน (หรือส่งข้อความนี้ให้หัวหน้าช่วย) "
+            f"แล้วปิดแอปนั้นแล้วเปิดใหม่ จากนั้น{ask_ai}")
+    return 0
+
+
+def uninstall() -> int:
+    said = [x for x in (_claude_take(), _codex_take()) if x]
+    old, left = _doc_at(home()), _doc_at(new_set())  # left: a new set a run that stopped left · its key goes too
+    not_dropped = "ยังถอนกุญแจที่ Server ไม่สำเร็จ สิทธิ์ของกุญแจนั้นยังอยู่ · บอกหัวหน้าให้ระงับ ถ้าไม่ใช้แล้ว"
+    for d, what in ((left, "ของชุดที่ค้าง"), (old, "ของเครื่องนี้")):
+        if not d or (d is left and old and left["key"] == old["key"]):
+            continue
+        try:
+            call(d["server"], d["key"], "POST", "/api/team/tool/key/drop")
+            said.append(f"ถอนกุญแจ{what}ที่ Server แล้ว")
+        except ToolFail as e:
+            said.append(f"กุญแจ{what}ใช้ไม่ได้อยู่แล้ว" if e.status == 401 else f"{not_dropped} ({e.text})")
+        except OSError:
+            said.append(f"ต่อ Server ของหัวหน้าไม่ได้ · {not_dropped}")
+    _clear(new_set())
+    removed = _clear(home())
+    said.append(f"ลบไฟล์ในเครื่องแล้ว: {', '.join(removed) or 'ไม่มี'} ({home()})")
+    for line in said:
+        say(line)
+    return 0
+
+
+USAGE = ("ใช้: python anvil_mcp.py --setup <โฟลเดอร์ที่แตก zip> · --uninstall · --join <ตั๋ว> --server <ที่อยู่>  "
+         "หรือ  python anvil_mcp.py")
+
 if __name__ == "__main__":
     if len(sys.argv) == 5 and sys.argv[1] == "--join" and sys.argv[3] == "--server":
         try:
             join(sys.argv[2], sys.argv[4])
         except ToolFail as e:
             sys.exit(f"ไม่สำเร็จ: {e.text}")
+    elif len(sys.argv) in (2, 3) and sys.argv[1] in ("--setup", "--uninstall"):
+        if sys.argv[1] == "--setup" and len(sys.argv) != 3:
+            sys.exit(USAGE)
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+        try:
+            sys.exit(setup(Path(sys.argv[2]).resolve()) if sys.argv[1] == "--setup" else uninstall())
+        except SetupFail as e:
+            sys.exit(f"\nX ไม่สำเร็จ: {e}")
     elif len(sys.argv) == 1:
         serve()
     else:
-        sys.exit("ใช้: python anvil_mcp.py --join <ตั๋ว> --server <ที่อยู่>  หรือ  python anvil_mcp.py")
+        sys.exit(USAGE)

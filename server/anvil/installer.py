@@ -206,6 +206,16 @@ def finder() -> str:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def with_python_finder(script: Path) -> str:
+    """A script with the shared part that finds (or installs) Python put in at __FIND_PYTHON__: python_find.ps1
+    beside a .ps1, python_find.sh beside a .sh (item 189 step 5: the AI tool's installer finds it the same way)."""
+    body = script.read_text(encoding="utf-8")
+    part = (HERE / ("python_find.ps1" if script.suffix == ".ps1" else "python_find.sh")).read_text(encoding="utf-8")
+    if body.count("__FIND_PYTHON__") != 1:
+        raise KitIncomplete(f"{script.name} ต้องมี __FIND_PYTHON__ ที่เดียว")
+    return body.replace("__FIND_PYTHON__", part.rstrip("\n"))
+
+
 def _ps(s: str) -> str:
     """inside a PowerShell single-quoted string: no line breaks or control characters, ' doubled"""
     return "".join(ch for ch in str(s) if ch >= " ").replace("'", "''")
@@ -214,7 +224,7 @@ def _ps(s: str) -> str:
 def make(server: str, server_id: str, ticket: str, member: str, code: str, sheet: bool) -> bytes:
     """The .cmd for one member: launcher + installer.ps1 with their values. UTF-8 without BOM, CRLF
     (cmd.exe reads the first lines; a BOM would break "@echo off")."""
-    body = (HERE / "installer.ps1").read_text(encoding="utf-8")
+    body = with_python_finder(HERE / "installer.ps1")
     for k, v in {"__SERVER__": _ps(server), "__SERVER_ID__": _ps(server_id), "__TICKET__": _ps(ticket),
                  "__MEMBER__": _ps(member), "__CODE__": _ps(code), "__SHEET__": "$true" if sheet else "$false",
                  "__FINDER__": finder()}.items():
@@ -234,7 +244,7 @@ MAC_FILENAME = "anvil-worker-install.command"  # plain letters: the member types
 def make_mac(server: str, server_id: str, ticket: str, member: str, code: str, sheet: bool) -> bytes:
     """The Mac installer for one member (phase 7 item 9, a member on a Mac): installer_mac.sh with their values,
     UTF-8, LF only. Run in Terminal with bash (a downloaded file is not executable on a Mac)."""
-    body = (HERE / "installer_mac.sh").read_text(encoding="utf-8")
+    body = with_python_finder(HERE / "installer_mac.sh")
     for k, v in {"__SERVER__": _sh(server), "__SERVER_ID__": _sh(server_id), "__TICKET__": _sh(ticket),
                  "__MEMBER__": _sh(member), "__CODE__": _sh(code), "__SHEET__": "1" if sheet else "0",
                  "__FINDER__": finder()}.items():

@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 from fan import drop_all  # noqa: E402
 from test_runtime import JOIN, MONGO_URI, free_port, mongo_ok  # noqa: E402
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"  # = toolchange.TOOL_LATEST and aitool VERSION (step 5)
 FAR = {"X-Forwarded-For": "203.0.113.89"}  # the member, from another house
 IDLE = {"ops": [], "selected": [], "want": []}
 MD = "# หน้าที่\nเขียนข่าวสั้น 3 ย่อหน้า\n# ข้อห้าม\nห้ามเดาตัวเลข\n"
@@ -1856,6 +1856,39 @@ class AgentShareTests(unittest.TestCase):
         s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
         self.assertEqual((s, r.get("code")), (403, "AGENT_HIDDEN"), r)
 
+    def test_s18_an_agent_is_not_deleted_while_a_flow_is_not_read(self):
+        """The library page's delete (Codex 22 Nov 2026): a flow not read may hold it, so no · an open room counts."""
+        from anvil.projects import FLOW_FILE
+        s, a = self.s.req("POST", "/api/agents", {"name": "ลบไม่ได้", "category": "189", "total": 1,
+                                                  "def": {"type": "agent", "provider": "codex", "agents_md": MD}})
+        self.assertEqual(s, 200, a)
+        qx, fx = self.another("ผังที่ใช้ตัวลบ", a["id"], open_=True)  # a live room is for a factory open to the team
+        good = (fx / FLOW_FILE).read_bytes()
+        delete = lambda: self.s.req("DELETE", f"/api/agents/{a['id']}")  # noqa: E731
+        for broken in ("{ ไม่ใช่ JSON", "[]", None):
+            if broken is None:
+                (fx / FLOW_FILE).unlink()
+            else:
+                (fx / FLOW_FILE).write_text(broken, encoding="utf-8")
+            s, r = delete()
+            self.assertEqual(s, 503, (broken, r))
+            self.assertIn("ผังที่ใช้ตัวลบ", r["detail"], "the owner's page: which one is named")
+        (fx / FLOW_FILE).write_bytes(good)
+        s, r = delete()
+        self.assertEqual(s, 409, r)
+        self.assertIn("ผังที่ใช้ตัวลบ (1)", r["detail"])
+        # its room open: the room has c1 with it, whatever the file says now
+        s, r = self.s.req("POST", f"/api/live/{qx}/sync", {"cid": "boss-del", **IDLE})
+        self.assertEqual(s, 200, r)
+        (fx / FLOW_FILE).write_text("{ ไม่ใช่ JSON", encoding="utf-8")
+        s, r = delete()
+        self.assertEqual(s, 409, r)
+        # the folder read, without c1 (as before the room puts c1 there): the room has it, so no
+        (fx / FLOW_FILE).write_text(json.dumps({"schema": "anvil-flow/1", "name": "ผังที่ใช้ตัวลบ", "nodes": [], "edges": []}), encoding="utf-8")
+        s, r = delete()
+        self.assertEqual(s, 409, r)
+        self.assertIsNotNone(self.db.agents.find_one({"_id": a["id"]}), "still in the library")
+
 
 class PastWaitingTests(unittest.TestCase):
     """past.py alone: a row waits until the database has taken it (Codex 21 Nov 2026: while one flush was writing, a
@@ -1959,16 +1992,17 @@ class McpArgsTests(unittest.TestCase):
             if isinstance(a, Exception):
                 raise a
             return a
-        tools._server = lambda: ("http://x", "k")
         tools.tried[tools._what("f", "b1", "a", "b")[0]] = {"scope": "1" * 64}
-        old_call, old_sleep = m.call, m.time.sleep
-        m.call, m.time.sleep = fake_call, lambda s: None
+        # every tool goes through request() (0.3.0: it may find the owner's new address): its settings, no Sheet
+        old_call, old_sleep, old_doc = m.call, m.time.sleep, m.load_doc
+        m.call, m.time.sleep, m.load_doc = fake_call, lambda s: None, lambda: {"server": "http://x", "key": "k"}
         try:
-            with self.assertRaises(m.ToolFail):
+            with self.assertRaises(m.ToolFail) as e:
                 tools.apply_edit_text("f", "b1", "a", "b", "ทดสอบ")
+            self.assertIn("ยังไม่รู้ว่าแก้แล้วหรือยัง", e.exception.text)
             self.assertEqual(tools.apply_edit_text("f", "b1", "a", "b", "ทดสอบ"), {"done": True})
         finally:
-            m.call, m.time.sleep = old_call, old_sleep
+            m.call, m.time.sleep, m.load_doc = old_call, old_sleep, old_doc
         self.assertEqual(len(set(sent)), 1, "every send of that change has one request_id")
         self.assertEqual(len(sent), m.RETRIES + 2)
         self.assertEqual(tools.unknown, {})

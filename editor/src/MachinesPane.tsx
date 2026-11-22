@@ -288,6 +288,12 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
                 : <button className="link small" title="เครื่องนี้ทำงานที่ค้างให้เสร็จก่อน แล้วโหลดรุ่นใหม่จากเครื่องนี้และเปิดใหม่เอง"
                   onClick={() => { const w = m.worker!; api.updateWorker(w.worker_id).then(() => { say(`สั่งอัพเดทเครื่อง ${w.name} แล้ว`); loadMembers(); },
                     (e) => say(`อัพเดทไม่ได้: ${(e as Error).message}`)); }}>⟳ อัพเดทเครื่องรับงาน</button>)}
+              {/* 🧰 phase 7 item 189 step 5ข: their AI tool, one badge per machine (key) */}
+              {m.tool?.keys.map((k, i) => (
+                <span key={k.id} className="badge" title={`เครื่องมือ AI เครื่องที่ ${i + 1} · ติดตั้ง ${k.created_at ? ago(k.created_at) : "-"}`
+                  + ` · รุ่นล่าสุดที่หัวหน้าแจกคือ ${m.tool!.latest}${k.old ? " · ให้เขาโหลดชุดใหม่จากเว็บทีมแล้วติดตั้งทับ" : ""}`}>
+                  🧰 {k.version ? `รุ่น ${k.version}` : "ยังไม่เคยใช้"}{k.old ? " ⚠ รุ่นเก่า" : ""}
+                  {k.last_seen ? ` · ใช้ล่าสุด ${ago(k.last_seen)}` : ""}</span>))}
             </div>
             {!!m.runs?.length && onWatchRun && (
               <div className="small m-runs">รันล่าสุด:{" "}

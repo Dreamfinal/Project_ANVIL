@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { myName, setMyName } from "./mode";
-import { clearMember, createTeamFlow, downloadInstaller, loadMember, MAC_INSTALLER, MemberCallError, onMac, renameTeamFlow, requestAccess, myState,
-  takeViewLink, teamFlow, teamFlows, viewKeyInLink,
+import { clearMember, createTeamFlow, downloadInstaller, downloadToolKit, loadMember, MAC_INSTALLER, MemberCallError, onMac, renameTeamFlow, requestAccess, myState,
+  takeViewLink, teamFlow, teamFlows, TOOL_KIT, viewKeyInLink,
   type InstallOs, type MemberState, type Membership, type TeamFlow, type TeamPackage } from "./member";
 
 const when = (iso: string | null | undefined) => {
@@ -11,6 +11,10 @@ const when = (iso: string | null | undefined) => {
     ? `วันนี้ ${d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`
     : d.toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 };
+
+/** the versions the member's machines said, each once (the 🧰 card's line) */
+const versionsOf = (keys: { version: string | null }[]) =>
+  [...new Set(keys.map((k) => k.version).filter((v): v is string => !!v))];
 
 /** one of the three steps on the team web's first page: ① เข้าทีม ② เครื่องรับงาน ③ ผังของทีม
  *  (owner 10 Nov 2026: everything goes through the web now, no files; simple, one step after another) */
@@ -258,6 +262,55 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
       <div className="small muted">ติดตั้งเสร็จ ข้อนี้ขึ้น ✓ เอง</div>
     </>);
 
+  // ---------------------------------------------------------------- 🧰 เครื่องมือ AI (phase 7 item 189 step 5ข)
+  // the member's Claude / Codex app edits factories through the tool (owner 21 Nov 2026: dragging the screen "ทำงานผิด
+  // และช้ามาก") · a view-only member too: the tool reads, the owner's Server refuses their changes · not for a guest link
+  const [kitting, setKitting] = useState(false);
+  const tool = st?.tool;
+  // what the Server said of this member's machines: a machine that installs calls the Server, so this changes
+  // (Codex 22 Nov 2026: ✓ goes by the Server's latest answer, not by a download made on this page)
+  const seen = JSON.stringify(tool?.keys.map((k) => [k.id, k.version, k.last_seen]) ?? []);
+  const [kitGot, setKitGot] = useState<string | null>(null);  // `seen` when the kit was downloaded here
+  const getKit = async () => {
+    if (!mem) return;
+    setKitting(true);
+    try {
+      const f = await downloadToolKit(mem);
+      setKitGot(seen);
+      say(`โหลด "${f}" แล้ว · แตกไฟล์ แล้วเปิดตัวติดตั้งตามวิธีในหน้านี้`);
+    } catch (e) { say(`ทำชุดเครื่องมือ AI ไม่ได้: ${(e as Error).message}`); }
+    setKitting(false);
+  };
+  const used = tool?.keys.filter((k) => k.last_seen) ?? [];
+  // how to install stays open after a download until a machine answers the Server
+  const how = !used.length || !!tool?.old || kitGot === seen;
+  const toolStep = !approved || guest || !tool ? null
+    : step(4, "เครื่องมือ AI ให้ Claude / Codex", used.length && !tool.old ? "done" : "now", <>
+      {tool.old && <div className="small lv-warning">⚠ <b>มีเครื่องที่ใช้ใน 30 วันที่ผ่านมายังเป็นรุ่นเก่า</b> · รุ่นใหม่คือ {tool.latest} ·
+        โหลดชุดใหม่แล้วติดตั้งทับในเครื่องนั้น (การตั้งค่าอื่นในแอปอยู่ครบ)</div>}
+      {how && <>
+        {!used.length && <div className="small">ให้แอป <b>Claude</b> หรือแอป <b>Codex</b> ในเครื่องคุณอ่านและแก้โรงงานของทีมได้เอง
+          โดยไม่ต้องคุมหน้าจอเว็บ{viewOnly ? " · สิทธิ์ของคุณคือดูอย่างเดียว: AI อ่านผังได้ แก้ไม่ได้" : ""}</div>}
+        <div className="small lv-warning">🔒 ชุดนี้เป็นของคุณคนเดียว อย่าส่งต่อ (มีตั๋วของคุณ ใช้ได้ครั้งเดียว ภายใน 7 วัน)</div>
+        <div className="row-btns">
+          <button className="primary" disabled={kitting} onClick={getKit}>
+            {kitting ? "กำลังทำชุดเครื่องมือ…" : tool.old ? "⬇ โหลดชุดรุ่นใหม่" : "⬇ โหลดชุดเครื่องมือ AI"}</button>
+        </div>
+        <div className="small muted">
+          <div><b>Windows:</b> คลิกขวาที่ไฟล์ zip → Extract All → เปิดโฟลเดอร์ <code>{TOOL_KIT}</code> → ดับเบิลคลิก <code>ติดตั้ง-Windows.cmd</code>
+            (ถ้าขึ้น "Windows protected your PC" กด More info → Run anyway)</div>
+          {/* Codex 22 Nov 2026: dragged in, the file of the folder just unzipped is the one (a second download unzips as
+              "ANVIL-AI-tool 2"), and an old folder may stay */}
+          <div><b>Mac:</b> ดับเบิลคลิกไฟล์ zip ใน Downloads แล้วเปิดโฟลเดอร์ที่เพิ่งแตก · เปิดแอป <b>Terminal</b> (⌘ + Space พิมพ์ Terminal)
+            พิมพ์ <code>bash</code> แล้วเว้นวรรคหนึ่งครั้ง · ลากไฟล์ <code>ติดตั้ง-Mac.command</code> จากโฟลเดอร์นั้นลงในหน้าต่าง Terminal แล้วกด Enter</div>
+          <div>ตอบคำถามในหน้าต่าง แล้วดูบรรทัด "แต่ละแอป:" ท้ายหน้าต่าง · เสร็จแล้วปิดแอป Claude / Codex แล้วเปิดใหม่
+            พิมพ์ถาม AI ว่า "เช็กเครื่องมือ ANVIL"</div>
+          <div>อ่านวิธีเต็มในไฟล์ <code>อ่านก่อน-สำหรับคน.md</code> ในชุด</div>
+        </div>
+      </>}
+    </>, used.length ? <span className="small">{used.length} เครื่อง · รุ่น {versionsOf(used).join(", ")}
+      {!how && <>{" "}<button className="link small" disabled={kitting} onClick={getKit}>โหลดชุดใหม่</button></>}</span> : undefined);
+
   // ---------------------------------------------------------------- ③ ผังของทีม
   const list = !approved ? step(3, "ผังของทีม", "later", <div className="small muted">เห็นหลังหัวหน้าอนุมัติ</div>)
     : step(3, "ผังของทีม", "now", <>
@@ -323,6 +376,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
       {join}
       {machine}
       {list}
+      {toolStep}
       {approved && <div className="row-btns end"><button className="link small" onClick={forget}>
         {guest ? "ออกจากโหมดดูอย่างเดียว" : "ออกจากทีมในเบราว์เซอร์นี้"}</button></div>}
     </div>

@@ -57,8 +57,9 @@ from . import queue as q
 from .agent_refs import agent_rev, box_agent, ref_of
 from .bodies import AgentCreate, AgentUpdate, ToolChanges, ToolChangesTry
 
-TOOL_LATEST = "0.2.1"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
-# 0.2.1: the box's shared Agent, this_box / all_boxes, step 2ข)
+TOOL_LATEST = "0.3.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
+# 0.2.1: the box's shared Agent, this_box / all_boxes, step 2ข · 0.3.0: --setup / --uninstall, finds the owner's
+# new address, step 5)
 TOOL_MIN = "0.1.0"     # older than this: refused, "โหลดชุดใหม่จากเว็บทีม"
 DONE, FAILED, STOPPED = "done", "failed", "stopped"
 OPEN_STATES = ("planned", "library", "room", "folder", "undoing")
@@ -108,6 +109,14 @@ def check_version(v: str | None) -> str:
         raise ToolError(426, "TOOL_OLD", f"เครื่องมือ AI รุ่น {v or '(ไม่บอกรุ่น)'} เก่าเกินไป Server รับตั้งแต่รุ่น {TOOL_MIN} · "
                                          f"โหลดชุดใหม่ (รุ่น {TOOL_LATEST}) จากเว็บทีม", {"latest": TOOL_LATEST, "min": TOOL_MIN})
     return v
+
+
+def is_old(v: str) -> bool:
+    """A version below the one the team web gives now (one that cannot be read counts as old)."""
+    try:
+        return _parts(v) < _parts(TOOL_LATEST)
+    except ValueError:
+        return True
 
 
 def versions(v: str) -> dict[str, Any]:
