@@ -448,14 +448,16 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     // ▶ a plain run · "▶" on a box · "ปล่อยออก" · several factories: a route each at the Server (phase 7 item 126); the
     // files put in go up first. Only what the team's routes take is passed on (no machines, no inboxes)
     if (is("POST", "runs") || is("POST", "runs", "group")) {
-      const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; series?: unknown;
-        range?: unknown; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string }; pick?: string[] };
+      const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; limits?: unknown;
+        range?: unknown; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string }; pick?: string[];
+        /** 📡 เฝ้ากล่อง: dropped here before phase 7 item 190, so a member's run took what waited and did not wait */
+        wait?: boolean };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
       return b === "group"
         ? pass<{ run_id: string }>("POST", "/api/team/runs/group", { version_id: q.version_id, factories: q.factories, inputs: q.inputs ?? [],
-          max_attempts: q.max_attempts, series: q.series, take: q.take, ai: q.ai })
+          max_attempts: q.max_attempts, limits: q.limits, take: q.take, ai: q.ai })
         : pass<{ run_id: string }>("POST", "/api/team/runs", { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts,
-          series: q.series, range: q.range, take: q.take, ai: q.ai, pick: q.pick });
+          limits: q.limits, range: q.range, take: q.take, ai: q.ai, pick: q.pick, ...(q.wait ? { wait: true } : {}) });
     }
     if (is("POST", "runs", "box")) {
       const q = (await body()) as { version_id: string; box: string };

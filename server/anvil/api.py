@@ -150,7 +150,7 @@ def _reaper(stop: threading.Event) -> None:
         except Exception as e:
             print(f"[anvil] run targets: {e!r}", flush=True)
         try:
-            q.feed_waiting(get_db())  # "⏳ รอรับงาน" (phase 7 item 172): what came to the boxes of runs that wait
+            q.feed_waiting(get_db())  # "📡 เฝ้ากล่อง" (phase 7 item 172): what came to the boxes of runs that wait
         except Exception as e:
             print(f"[anvil] runs that wait: {e!r}", flush=True)
         try:  # inboxes set to "เริ่มรันเองเมื่อมีของเข้า" (phase 7 10C)

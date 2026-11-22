@@ -103,7 +103,7 @@ def start_group(db: Database, version_id: str, names: list[str], opts: dict[str,
     runs, first = [], None
     for n in order:
         if n == cur:
-            r = q.start_run(db, version_id, opts.get("inputs") or [], series=opts.get("series"), take=take,
+            r = q.start_run(db, version_id, opts.get("inputs") or [], limits=opts.get("limits"), take=take,
                             box_workers=opts.get("box_workers"), **common)  # the boxes picked are this factory's
             first = r
         else:

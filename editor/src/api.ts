@@ -98,18 +98,31 @@ export type LiveJobs = {
   recent: { id: string; box: string; w: string; ago: number; ports?: string[] }[];
   workers: Record<string, string>;
 };
-/** a run in sets (phase 5 E) */
-export type SeriesView = { conc: number; rounds: number | null; total: number | null; launched: number; finished: number;
-  targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now"; results: number; tokens: number; minutes: number;
-  /** only what waited (phase 7 item 75): the pieces taken, no sets */
-  waiting?: boolean;
-  /** "⏳ รอรับงาน" (phase 7 item 172): the run keeps taking what comes to its boxes until a stop target */
-  wait?: boolean };
+/** one box's row of "จำนวนและเป้าหยุด" (phase 7 item 190), each on its own: at_once = no more than this many of its jobs
+ *  at once · take = start this many jobs, then take no more (a failed one counts) · good = go on until it sent this
+ *  many pieces on (a failed job, or one that sends nothing, does not count) */
+export type BoxLimit = { at_once?: number; take?: number; good?: number };
+/** "รับเข้าไม่เกิน" of the whole run: this many, or every piece that waits now (new pieces: on and on until a stop
+ *  target), said out loud */
+export type Feed = { n: number } | { all: true };
+export type StopTargets = { results?: number; tokens?: number; minutes?: number };
+/** what the run window's "จำนวนและเป้าหยุด" sends (server bodies.RunLimits): at_once = jobs of the run at once, all
+ *  boxes together · boxes = box id → its row (a run of one factory only) · stop / how = when the whole run stops */
+export type RunLimits = { at_once: number; feed: Feed; boxes?: Record<string, BoxLimit>; stop: StopTargets; how: "finish" | "now" };
+/** a run with limits as the run bar shows it (queue._series_view) */
+export type SeriesView = { conc: number; total: number | null; launched: number; finished: number;
+  targets: StopTargets; how: "finish" | "now"; results: number; tokens: number; minutes: number;
+  /** what waited: taken so far, and how many in all (null = all that wait) */
+  waiting?: boolean; taken?: number; pieces?: number | null;
+  /** "📡 เฝ้ากล่อง" (phase 7 item 172): the run keeps taking what comes to its boxes */
+  wait?: boolean;
+  /** the boxes' rows, with what each did so far: started, sent on (made), being worked on (running) */
+  boxes?: Record<string, BoxLimit & { label: string; started: number; made: number; running: number }> };
 export type ViewLink = { on: false } | { on: true; key: string; created_at: string; last_seen: string | null };
 /** what the run dialog sends besides the inputs */
 export type RunSettings = {
-  /** missing: one plain run (only what waits in the inboxes, phase 7 10C) */
-  series?: { conc: number; rounds: number; forever: boolean; targets: { results?: number; tokens?: number; minutes?: number }; how: "finish" | "now" };
+  /** "จำนวนและเป้าหยุด" (phase 7 item 190); missing: one plain run, everything at once (▾ รันเร็ว of an inbox) */
+  limits?: RunLimits;
   /** from–to boxes ("กล่องเดียว": from = to), "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group with its name,
    *  or "หลายกล่อง" (phase 7 item 131): the boxes ticked, only those run */
   range?: { from: string; to: string } | { boxes: string[]; label: string } | { boxes: string[] };
@@ -126,7 +139,7 @@ export type RunSettings = {
   box_workers?: Record<string, string[]>;
   /** with take: only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 โหมดโฟกัส" (phase 7 item 104) */
   pick?: string[];
-  /** "⏳ รอรับงาน" (phase 7 item 172): with take "first" and a stop target, the run waits for what comes to its boxes */
+  /** "📡 เฝ้ากล่อง" (was "⏳ รอรับงาน", phase 7 item 172): with take "first" and a stop target, the run waits for what comes to its boxes */
   wait?: true;
 };
 /** phase 7 10C: a factory and the inboxes (receive gates) other factories can send to */
@@ -134,7 +147,10 @@ export type FactoryInfo = { name: string; inboxes: { id: string; label: string; 
 export type FactoryLink = { from: string; gate: string; label: string; to: string; inbox: string; inbox_label: string | null; ok: boolean };
 /** a saved run setting ("แบบการรัน") of a flow */
 export type RunPreset = { id: string; name: string; settings: SavedRun };
-export type SavedRun = { perSet: number; conc: number; rounds: number; forever: boolean;
+export type SavedRun = { perSet: number;
+  /** "จำนวนและเป้าหยุด" (phase 7 item 190): jobs of the run at once · "รับเข้าไม่เกิน" feedN, or feedOn false = all
+   *  (new pieces: on and on until a stop target) · caps = the rows of the boxes · stOut = "ได้ผลครบ" of the whole run */
+  atOnce: number; feedOn: boolean; feedN: number; caps?: Record<string, BoxLimit>;
   stOut: boolean; nOut: number; stTok: boolean; nTok: number; stTime: boolean; nTime: number; how: "finish" | "now";
   /** "กล่องเดียว" (from = to); a saved run from before item 131 may have from–to of two boxes (ตั้งแต่…ถึง…) */
   from?: string; to?: string;
@@ -142,7 +158,7 @@ export type SavedRun = { perSet: number; conc: number; rounds: number; forever: 
   group?: string;
   /** "หลายกล่อง" (phase 7 item 131, owner 18 Nov 2026: "ติ๊กว่า 1 3 5 มันก็จะรันกล่อง 1 3 5"): the boxes ticked */
   boxes?: string[];
-  /** what the run works on (phase 7 item 172): what waits · new pieces · both · ⏳ รอรับงาน. Missing (saved before):
+  /** what the run works on (phase 7 item 172): what waits · new pieces · both · 📡 เฝ้ากล่อง. Missing (saved before):
    *  new pieces, as ▾ ran them then */
   src?: "stock" | "new" | "both" | "wait";
   /** blank envelopes put into the first box with an in-port, said by hand (phase 7 item 172: never put in by itself) */

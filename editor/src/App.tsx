@@ -872,10 +872,11 @@ function Editor() {
       const taken = r.runs ? r.runs.reduce((a, x) => a + x.taken, 0) : r.taken ?? 0;
       const facs = r.runs && r.runs.length > 1 ? ` · ${r.runs.length} โรงงาน (${r.runs.map((x) => x.flow).join(" · ")})` : "";
       // only what waits also goes with the run's settings now (phase 7 item 75): told by "no new pieces", not "no settings"
-      const stockOnly = !settings.series || inputs.length === 0;
-      say((settings.wait ? `⏳ เริ่มรอรับงานแล้ว${taken ? ` · หยิบของที่คาไป ${taken.toLocaleString()} ชิ้น` : " · ตอนนี้ยังไม่มีงานเข้ามา"}`
-          + ` · รับทีละ ${settings.series?.conc.toLocaleString() ?? 1} งาน · งานที่ไหลมาถึงจะหยิบไปทำเอง`
-        : stockOnly ?`เริ่มทำของที่คาอยู่ ${taken.toLocaleString()} ชิ้นแล้ว${settings.series ? ` · ทีละ ${settings.series.conc.toLocaleString()} งาน` : ""}`
+      const stockOnly = !settings.limits || inputs.length === 0;
+      const atOnce = settings.limits ? ` · ทีละ ${settings.limits.at_once.toLocaleString()} งาน` : "";
+      say((settings.wait ? `📡 เริ่มเฝ้ากล่องแล้ว${taken ? ` · หยิบของที่คาไป ${taken.toLocaleString()} ชิ้น` : " · ตอนนี้ยังไม่มีงานเข้ามา"}`
+          + `${atOnce} · งานที่ไหลมาถึงจะหยิบไปทำเอง`
+        : stockOnly ? `เริ่มทำของที่คาอยู่แล้ว${taken ? ` · เข้าไปก่อน ${taken.toLocaleString()} ชิ้น ที่เหลือเข้าเมื่อมีช่องว่าง` : ""}${atOnce}`
         : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
         : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + (!stockOnly && taken ? ` + ของที่คา ${taken.toLocaleString()} ชิ้น` : "")
         + facs + fromInbox + note);
@@ -905,10 +906,14 @@ function Editor() {
       say(`"${p.name}" ติ๊กกล่องที่ไม่มีในผังแล้ว · เปิดหน้าต่างรันแล้วติ๊กใหม่`); return;
     }
     const gBoxes = gNode ? groupBoxes(nodes, gNode.id) : [];
-    const settings = toSettings(p.settings, undefined, gNode && gNode.type === "group" ? { boxes: gBoxes, label: gNode.data.label } : undefined);
+    // the boxes of the run, for the rows of its limits (phase 7 item 190): a box deleted since has none
+    const runBoxes = gNode ? gBoxes : ticked ?? (p.settings.from && p.settings.to ? [p.settings.from]
+      : nodes.filter((n) => n.type === "box").map((n) => n.id));
+    const settings = toSettings(p.settings, undefined, gNode && gNode.type === "group" ? { boxes: gBoxes, label: gNode.data.label } : undefined,
+      runBoxes);
     const boxy = !!(gNode || ticked || (p.settings.from && p.settings.to));
     const src = p.settings.src ?? "new"; // saved before phase 7 item 172: new pieces, as ▾ ran them then
-    // what waits / ⏳ รอรับงาน: no new pieces (a whole factory takes what waits anywhere in it)
+    // what waits / 📡 เฝ้ากล่อง: no new pieces (a whole factory takes what waits anywhere in it)
     const take: RunSettings = src === "new" ? {} : { take: boxy ? "first" : "all", ...(src === "wait" && boxy ? { wait: true as const } : {}) };
     if (src === "stock" || src === "wait") {
       say(said);
@@ -928,7 +933,7 @@ function Editor() {
     }).slice(0, 1);
     if (!ports.length) { say("ผังนี้ไม่มีกล่องเริ่มต้น"); return; }
     if (!ports.some((x) => x.count > 0) && src === "new") {
-      say(`"${p.name}" ไม่มีของใหม่ให้ใส่ (ระบบไม่ใส่ซองเปล่าให้เองแล้ว) · กด ⚙ ปรับแต่ง เพื่อพิมพ์ แนบไฟล์ หรือเลือก "⏳ รอรับงาน"`);
+      say(`"${p.name}" ไม่มีของใหม่ให้ใส่ (ระบบไม่ใส่ซองเปล่าให้เองแล้ว) · กด ⚙ ปรับแต่ง เพื่อพิมพ์ แนบไฟล์ หรือเลือก "📡 เฝ้ากล่อง"`);
       return;
     }
     say(said);
@@ -1250,9 +1255,9 @@ function Editor() {
     : r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}`
     : `${label(r.range.from)} → ${label(r.range.to ?? "")}`) : "ทั้งผัง");
   const runProgress = (r: RunStatus) => (r.state === "stopped" ? `หยุดไว้ ${r.jobs.HELD ?? 0} งาน` : r.state === "stopping" ? "กำลังหยุด"
-    // ⏳ รอรับงาน (phase 7 item 172, owner: "ไม่งั้นคนกดรันจะคิดว่าตัวเองค้าง ควรมีอะไรบางอย่างเขียนว่ากำลังรองาน")
+    // 📡 เฝ้ากล่อง (เดิม ⏳ รอรับงาน, phase 7 item 172, owner: "ไม่งั้นคนกดรันจะคิดว่าตัวเองค้าง ควรมีอะไรบางอย่างเขียนว่ากำลังรองาน")
     : r.state === "waiting" && r.series?.wait ? `⏳ กำลังรองาน · เสร็จ ${r.jobs.DONE ?? 0}`
-    : `${r.series?.wait ? "รอรับงาน · " : ""}ทำอยู่ ${r.jobs.CLAIMED ?? 0} · รอ ${r.jobs.READY ?? 0} · เสร็จ ${r.jobs.DONE ?? 0}`);
+    : `${r.series?.wait ? "เฝ้ากล่อง · " : ""}ทำอยู่ ${r.jobs.CLAIMED ?? 0} · รอ ${r.jobs.READY ?? 0} · เสร็จ ${r.jobs.DONE ?? 0}`);
   /** "▶" on a box opens the run dialog set to that box alone, working on what waits for it, so the AI is picked like any
    *  run (owner 12 Nov 2026: "ถ้ารันจากตรงนี้ มันจะใช้ astra สูงสุดเลย แทนที่จะเลือกโมเดลได้") · see openRun */
 
@@ -2077,7 +2082,7 @@ function Editor() {
                     : "ไม่หยิบงานใหม่ งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง ทำต่อได้") + ` · ${runWhat(r)}`}>
                   {r.state === "stopping" ? "⏹ หยุดทันที" : "⏹ หยุด"}</button>
                 <Menu title="หยุดรอบนี้" button={(_o, toggle) => <button className="run-btn stop caret" onClick={toggle}>▾</button>} items={[
-                  { title: `${r.state === "stopping" ? "กำลังหยุด รองานที่ทำอยู่ให้จบ" : r.series?.wait ? `รอบนี้รอรับงาน · ${runProgress(r)}` : "รอบนี้กำลังรัน"} · ${runWhat(r)}` },
+                  { title: `${r.state === "stopping" ? "กำลังหยุด รองานที่ทำอยู่ให้จบ" : r.series?.wait ? `รอบนี้เฝ้ากล่อง · ${runProgress(r)}` : "รอบนี้กำลังรัน"} · ${runWhat(r)}` },
                   ...(r.state !== "stopping" ? [{ label: "⏹ หยุดรับงานใหม่", hint: "งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง", onClick: () => stopRun("finish", r.run_id) }] : []),
                   { label: "⏹ หยุดทันที", hint: "ตัดงานที่ทำอยู่ด้วย (token ที่ใช้ไปแล้วเสียเปล่า) ของคาไว้ที่กล่อง", onClick: () => stopRun("now", r.run_id) },
                   "sep",
@@ -2097,7 +2102,7 @@ function Editor() {
             );
           })() : myRuns.length > 1 ? (
             <Menu title={`${myRuns.length} รอบของโรงงานนี้ · หยุดได้ทีละรอบ`} button={(_o, toggle) => (<>
-              {myRuns.some((r) => r.state === "waiting" && r.series?.wait) && <span className="run-wait" title="รอบที่รอรับงาน ยังไม่มีงานเข้ามา ไม่ได้ค้าง · กดดูทีละรอบได้">⏳ กำลังรองาน</span>}
+              {myRuns.some((r) => r.state === "waiting" && r.series?.wait) && <span className="run-wait" title="รอบที่เฝ้ากล่อง ยังไม่มีงานเข้ามา ไม่ได้ค้าง · กดดูทีละรอบได้">⏳ กำลังรองาน</span>}
               <button className="run-btn stop" onClick={toggle} title="แต่ละรอบหยุดแยกกัน กดเพื่อเลือกรอบที่จะหยุด">
                 ⏹ หยุด… ({myRuns.length} รอบ) ▾</button>
             </>)} items={[

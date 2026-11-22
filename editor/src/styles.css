@@ -673,7 +673,7 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .bar { width: 160px; height: 8px; background: #e3e1d8; border-radius: 99px; overflow: hidden; }
 .bar > div { height: 100%; background: var(--ok); transition: width 0.4s; }
 .busy-text { color: var(--accent); font-weight: 600; }
-/* ⏳ รอรับงาน (phase 7 item 172, owner 19 Nov 2026: "ไม่งั้นคนกดรันจะคิดว่าตัวเองค้าง ควรมีอะไรบางอย่างเขียนว่ากำลังรองาน"):
+/* 📡 เฝ้ากล่อง (เดิม ⏳ รอรับงาน, phase 7 item 172, owner 19 Nov 2026: "ไม่งั้นคนกดรันจะคิดว่าตัวเองค้าง ควรมีอะไรบางอย่างเขียนว่ากำลังรองาน"):
    a blue note with three dots that keep going, so a run with nothing to do yet is seen alive */
 .lv-wait { color: var(--accent); background: #eaf1fd; border: 1px solid #c9daf8; border-radius: 99px; padding: 1px 10px; }
 .lv-wait .dots::after { content: "…"; display: inline-block; width: 1.2em; text-align: left; animation: pulse 1.6s ease-in-out infinite; }
@@ -1561,3 +1561,20 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 /* grows with the text (the whole detail in view while typing), up to a size that still leaves the panel usable */
 .detail-input { width: 100%; box-sizing: border-box; font-size: 13px; line-height: 1.5; min-height: 60px; max-height: 360px; margin-top: 0;
   field-sizing: content; }
+
+/* "?" that explains on hover (RunDialog Tip, owner 22 Nov 2026) */
+.qtip { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%;
+  border: 1px solid var(--line); color: var(--muted, #777); font-size: 10px; font-weight: 700; line-height: 1; cursor: help;
+  vertical-align: 1px; margin-left: 2px; background: #fff; user-select: none; }
+.qtip:hover { border-color: var(--accent); color: var(--accent); }
+
+/* "จำนวนและเป้าหยุด" (phase 7 item 190): one table, the whole run on top, a row per box under it */
+.rd-limits { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; margin: 6px 0 4px; }
+.rd-limits th { font-weight: 600; text-align: left; color: var(--muted); padding: 5px 4px; border-bottom: 1px solid var(--line); }
+.rd-limits th:first-child { width: 30%; }
+.rd-limits td { padding: 4px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-limits tr.run td { background: #f7faff; font-weight: 600; }
+.rd-limits td .hint { white-space: normal; font-weight: 400; }
+.rd-cap { display: inline-flex; align-items: center; gap: 4px; }
+.rd-cap input[type="number"] { width: 70px; }
+.lv-cap { font-size: 12px; padding: 1px 6px; border-radius: 99px; background: #f1efe8; }

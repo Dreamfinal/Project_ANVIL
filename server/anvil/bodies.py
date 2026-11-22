@@ -274,19 +274,60 @@ class RunInput(Strict):
 
 
 class StopTargets(Strict):
-    """Stop when this many results / tokens / minutes (any of them reached)."""
+    """Stop the whole run when this many results (at the flow's end) / tokens / minutes, whichever comes first."""
     results: Annotated[int, Field(ge=1, le=10**9)] | None = None
     tokens: Annotated[int, Field(ge=1, le=10**13)] | None = None
     minutes: Annotated[int, Field(ge=1, le=10**6)] | None = None
 
 
-class RunSeries(Strict):
-    """Sets at the same time (conc), how many rounds (or forever, then a stop target is needed), how it stops."""
-    conc: Annotated[int, Field(ge=1, le=10_000)]
-    rounds: Annotated[int, Field(ge=1, le=100_000)] | None = None
-    forever: bool = False
-    targets: StopTargets = StopTargets()
+MAX_FEED = 1_000_000  # pieces or sets one run takes in (queue.MAX_SETS keeps new sets lower)
+
+
+class Feed(Strict):
+    """"รับเข้าไม่เกิน" of the whole run: n = this many (new pieces: sets · what waits: pieces), all = true = every
+    piece that waits now (with new pieces: on and on until a stop target). Exactly one of the two: nothing sent is
+    never "all" (หลักที่ 2)."""
+    n: Annotated[int, Field(ge=1, le=MAX_FEED)] | None = None
+    all: Literal[True] | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        one_of(self, "n", "all", say="รับเข้า: บอกจำนวน (n) หรือบอกว่าทั้งหมด (all: true) อย่างใดอย่างหนึ่ง")
+        return self
+
+
+class BoxLimits(Strict):
+    """One box's row of the limits table (phase 7 item 190, owner 22 Nov 2026: "3 ระบบนี้มันตั้งค่าแยกกันได้"), each on
+    its own: at_once = no more than this many of its jobs at once · take = start this many jobs, then take no more
+    (a job that fails counts) · good = go on until it has sent this many pieces on (a job that fails, or sends
+    nothing, does not count: owner "งานพังไม่นับสิ มันจะยัง 29 อยู่"). What comes to a full box waits in front of it."""
+    at_once: Annotated[int, Field(ge=1, le=10_000)] | None = None
+    take: Annotated[int, Field(ge=1, le=MAX_FEED)] | None = None
+    good: Annotated[int, Field(ge=1, le=MAX_FEED)] | None = None
+
+    @model_validator(mode="after")
+    def _some(self):
+        if self.at_once is None and self.take is None and self.good is None:
+            raise ValueError("เพดานกล่อง: ตั้งอย่างน้อย 1 ช่อง (at_once / take / good) หรือไม่ต้องส่งกล่องนั้นมา")
+        return self
+
+
+class RunLimits(Strict):
+    """"จำนวนและเป้าหยุด" of the run window (phase 7 item 190, owner 22 Nov 2026: "ให้มันเป็นไปในทางเดียวกัน ไม่ใช่
+    ตัดผ้าแปะๆ"). One meaning in every mode: at_once = jobs of the run at once, all boxes together; pieces go into the
+    first boxes only while the run has room (queue._fill), so what is further along gets the free places first.
+    boxes = the rows of the boxes (box id or name → BoxLimits). stop / how = when the whole run stops, and how."""
+    at_once: Annotated[int, Field(ge=1, le=10_000)]
+    feed: Feed
+    boxes: Annotated[dict[Text, BoxLimits], Field(max_length=2000)] = {}
+    stop: StopTargets = StopTargets()
     how: Literal["finish", "now"] = "finish"
+
+    def plain(self) -> dict[str, Any]:
+        """What queue.start_run takes."""
+        return {"at_once": self.at_once, "feed": "all" if self.feed.all else self.feed.n,
+                "boxes": {b: lim.model_dump(exclude_none=True) for b, lim in self.boxes.items()},
+                "stop": self.stop.model_dump(exclude_none=True), "how": self.how}
 
 
 class RunRange(Strict):
@@ -327,13 +368,13 @@ class AiPick(Strict):
 class _RunWith(Strict):
     """What a plain run takes, the owner's and the team web's alike."""
     inputs: Annotated[list[RunInput], Field(max_length=100_000)] = []
-    series: RunSeries | None = None
+    limits: RunLimits | None = None
     range: RunRange | None = None
     take: Literal["first", "all"] | None = None
     pick: Ids | None = None
     ai: AiPick | None = None
     max_attempts: Annotated[int, Field(ge=1, le=20)] | None = None
-    # "⏳ รอรับงาน" (phase 7 item 172, owner 19 Nov 2026: "pc2 ตั้งให้รันกล่อง 4 5 6 เป็นเวลา 60นาที มันก็จะรัน 4 5 6
+    # "📡 เฝ้ากล่อง" (was "⏳ รอรับงาน", phase 7 item 172, owner 19 Nov 2026: "pc2 ตั้งให้รันกล่อง 4 5 6 เป็นเวลา 60นาที มันก็จะรัน 4 5 6
     # "รอ" ได้"): the run keeps taking what comes to its boxes until a stop target (queue.feed_waiting)
     wait: bool = False
 
@@ -348,18 +389,18 @@ class _RunWith(Strict):
         if not self.wait:
             return self
         if self.range is None or self.take != "first":
-            raise ValueError("รอรับงาน ต้องเลือกกล่อง หลายกล่อง หรือกรุ๊ป และทำของที่คาหน้ากล่องนั้น (take: first)")
+            raise ValueError("เฝ้ากล่อง ต้องเลือกกล่อง หลายกล่อง หรือกรุ๊ป และทำของที่คาหน้ากล่องนั้น (take: first)")
         if self.inputs:
-            raise ValueError("รอรับงาน ใส่ของใหม่พร้อมกันไม่ได้ · รอบนี้ทำของที่คาอยู่และของที่ไหลมาถึงเท่านั้น")
+            raise ValueError("เฝ้ากล่อง ใส่ของใหม่พร้อมกันไม่ได้ · รอบนี้ทำของที่คาอยู่และของที่ไหลมาถึงเท่านั้น")
         if self.pick is not None:
-            raise ValueError("รอรับงาน ใช้กับโหมดโฟกัสไม่ได้ (งานที่จะมาถึงยังเลือกไม่ได้)")
-        if self.series is None or not self.series.targets.model_dump(exclude_none=True):
-            raise ValueError("รอรับงาน ต้องตั้งเป้าหยุดอย่างน้อย 1 ข้อ (ได้ผลลัพธ์ครบ / ใช้ token ครบ / เวลาผ่านไป) ไม่อย่างนั้นจะรอไม่หยุด")
+            raise ValueError("เฝ้ากล่อง ใช้กับโหมดโฟกัสไม่ได้ (งานที่จะมาถึงยังเลือกไม่ได้)")
+        if self.limits is None or (self.limits.feed.all and not self.limits.stop.model_dump(exclude_none=True)):
+            raise ValueError("เฝ้ากล่อง ต้องตั้งรับเข้าไม่เกินกี่ชิ้น หรือเป้าหยุดทั้งรอบอย่างน้อย 1 ข้อ (ได้ผลครบ / ใช้ token ครบ / เวลาผ่านไป) ไม่อย่างนั้นจะรอไม่หยุด")
         return self
 
     def run_kw(self) -> dict[str, Any]:
         """The keyword arguments of queue.start_run besides the version and the inputs."""
-        return {"series": self.series.model_dump() if self.series else None,
+        return {"limits": self.limits.plain() if self.limits else None,
                 "range_": self.range.plain() if self.range else None, "take": self.take,
                 "pick": list(self.pick) if self.pick else None, "ai": self.ai.model_dump() if self.ai else None,
                 "max_attempts": self.max_attempts, "wait": self.wait}
@@ -412,14 +453,21 @@ class TeamRunGroup(Strict):
     version_id: Text
     factories: Annotated[list[Text], Field(min_length=1, max_length=50)]
     inputs: Annotated[list[RunInput], Field(max_length=100_000)] = []
-    series: RunSeries | None = None
+    limits: RunLimits | None = None
     take: Literal["all"] | None = None
     ai: AiPick | None = None
     max_attempts: Annotated[int, Field(ge=1, le=20)] | None = None
 
+    @model_validator(mode="after")
+    def _no_box_rows(self):
+        if self.limits is not None and self.limits.boxes:
+            # a box id belongs to one factory: the rows of the boxes are for a run of one factory
+            raise ValueError("เพดานรายกล่องใช้ได้กับการรันโรงงานเดียว · รันหลายโรงงานตั้งได้แค่แถวทั้งรอบ")
+        return self
+
     def opts(self) -> dict[str, Any]:
         """What factories.start_group takes (workers and box_workers added for the owner)."""
-        return {"inputs": [i.model_dump() for i in self.inputs], "series": self.series.model_dump() if self.series else None,
+        return {"inputs": [i.model_dump() for i in self.inputs], "limits": self.limits.plain() if self.limits else None,
                 "max_attempts": self.max_attempts, "take": self.take == "all", "ai": self.ai.model_dump() if self.ai else None,
                 "workers": None, "box_workers": None}
 

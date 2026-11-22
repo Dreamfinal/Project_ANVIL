@@ -9,7 +9,8 @@ Work belongs to the factory, not to the run that made it. Like a conveyor:
 - what came out of the flow's ends sits at the box (or gate) that made it, as the result
 - any of them can be deleted, one by one or all of a box; a deleted piece no longer counts in the box's numbers
 
-Nothing is stored twice: these are the packets every run already keeps (sink / OUT_OF_RANGE / VALVE_CLOSED) and its HELD jobs.
+Nothing is stored twice: these are the packets every run already keeps (sink / OUT_OF_RANGE / VALVE_CLOSED / BOX_FULL) and
+its HELD jobs.
 A packet gets `taken: [node]` when a box took it, `deleted: True` when someone threw it away.
 """
 
@@ -55,7 +56,9 @@ def _picked(ids: list[str] | _Every) -> list[str] | None:
 # not thrown away, not sent to another factory
 # (VALVE_CLOSED: it reached a valve that was shut, so it stays at the node before the valve, owner 11 Nov 2026:
 # "วาว์ล จะไม่มีของมากองอีก") · moved_to: "ดูด" took it into a 📥 กล่องเก็บของ (phase 7 item 53)
-STOPPED: dict[str, Any] = {"$in": ["OUT_OF_RANGE", "VALVE_CLOSED"]}
+# (BOX_FULL: it came to a box at its limit in the run, "รับเข้าไม่เกิน" / "ได้ผลครบ" of phase 7 item 190, so it waits in front
+# of that box: owner 22 Nov 2026 "ของที่มาถึงทีหลังคาไว้หน้ากล่อง ไม่หาย")
+STOPPED: dict[str, Any] = {"$in": ["OUT_OF_RANGE", "VALVE_CLOSED", "BOX_FULL"]}
 # SENT_IN: "ดูด" / "ก๊อปปี้" sent it out of a 📥 กล่องเก็บของ along its pipe to a box (owner 12 Nov 2026: "ทำไมนายไม่ทำให้มัน
 # ดูด/ก๊อบโดยอิงจากเส้นทางล่ะ"): it waits at that box's way in (sent_in = the box) for "▶" there, no longer kept in the store
 SENT = "SENT_IN"
@@ -790,7 +793,7 @@ def delete(db: Database, name: str, *, ids: list[str] | None = None, node: str |
 @q.sending()
 def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], first: str | set[str] | None,
          source: str | None = None, limit: int | None = None, pick: set[str] | None = None,
-         short: list[dict[str, Any]] | None = None) -> int:
+         short: list[dict[str, Any]] | None = None, before: Any = None) -> int:
     """Inside a run's start transaction: what waits goes into this run (phase 7 10E/10F "ทำต่อของที่คาอยู่").
     first = a box: what waits for that box (pieces the boxes before it finished, through the gates in between;
     the run's stopped work at that box; pieces other factories sent to an inbox in front of it).
@@ -802,6 +805,8 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     limit = take no more than this many, from the top of the work order (the run dialog's "พร้อมกัน × รอบ", phase 7
     item 75); the rest stay where they wait.
     pick = only these ids (a parked packet, a held job, an inbox piece), phase 7 item 104.
+    before = only what started waiting by then: a run of "what waits now" taking it in bit by bit (queue._fill,
+    phase 7 item 190) never takes what came after it started.
     What waits for an AND gate goes in by story, every leg together, and counts once (phase 7 item 113). With
     "▶" on a box or a group (first), a "จับคู่" story missing a leg stays where it waits; short gets
     {gate, missing: [legs], pick: the missing legs wait too, only not picked}, for the run window to say why."""
@@ -948,6 +953,16 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     # pick = only these pieces ("🎯 เลือกชิ้นที่จะรัน" in the run window: "เขาอาจจะเลือกรันงานที่ 1 3 4 6 จากทั้งหมด 10 งาน")
     picked = (lambda i: str(i) in pick) if pick is not None else (lambda i: True)
     where = {**PARKED, "sink": True, "sink_port": f"{source}:out"} if source is not None else PARKED
+    if source is None and targets is not None:
+        # only what could go to these boxes (what ways() keeps anyway), read by the database, not one by one here: a run
+        # with limits takes what waits each time a job of it ends (queue._fill, phase 7 item 190), and a factory keeps
+        # every result it ever made
+        into = sorted({sp for sp, lst in routes.items() if any(r["box"] in targets for r in lst)})
+        alt = "|".join(re.escape(t) for t in sorted(targets))
+        where = {**where, "$and": [{"$or": [{"sink": True, "sink_port": {"$in": into}}, {"route": {"$regex": f">({alt}):"}}]}]}
+    if before is not None:
+        where = {**where, "created_at": {"$lte": before}}
+        held_q = {**held_q, "created_at": {"$lte": before}}
     todo: list[tuple[float, int, Callable[[], None]]] = []
     for p in f.packets.find(where, session=s).sort("created_at", 1):
         rest = False
@@ -973,7 +988,8 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
             break
         if g.get("type") != "receive" or (targets is not None and not (into.get(gid, set()) & targets)):
             continue
-        for doc in f[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting"}, session=s).sort("at", 1).limit(10_000):
+        for doc in f[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting",
+                                  **({"at": {"$lte": before}} if before is not None else {})}, session=s).sort("at", 1).limit(10_000):
             if picked(doc["_id"]):
                 todo.append((order_key(doc, "at"), 2, lambda doc=doc: one_inbox(doc)))
     todo.sort(key=lambda t: (t[0], t[1]))
