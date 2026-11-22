@@ -32,6 +32,13 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
 
+class StrictQuery(BaseModel):
+    """The ?key=value of a GET route, taken as `q: Annotated[TheModel, Query()]` (item 189, ตัวอ่านผลกล่อง was the
+    first): no keys the route does not know (?statu=FAILED is refused, never read as "every status"). Not strict
+    like Strict: a value in a query is always text, so "20" has to be read as the number 20."""
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 """A name or an id: not empty, not huge."""
 Ids = Annotated[list[Text], Field(min_length=1, max_length=MAX_IDS)]
@@ -195,6 +202,19 @@ class WorkerPause(Strict):
 class RunStop(Strict):
     """"หยุดรับงานใหม่" (finish: what was started goes on to the end) or "หยุดทันที" (now)."""
     how: Literal["finish", "now"]
+
+
+JobStatus = Literal["READY", "HELD", "CLAIMED", "DONE", "FAILED", "DEAD", "CANCELLED"]
+"""Every status a job can be in (anvil/queue.py)."""
+
+
+class BoxJobsQuery(StrictQuery):
+    """ตัวอ่านผลกล่อง (item 189): which jobs of one box in one run to read. trace = the piece's whole trace or its end
+    (6 letters or more, as the screens show it); every job it matches comes back, never a guess at one. No trace = every
+    job of the box in that run. limit: 20 unless asked, at most 200; the answer says when there were more."""
+    trace: Annotated[str, StringConstraints(min_length=6, max_length=120, pattern=r"^[A-Za-z0-9_]+$")] | None = None
+    status: JobStatus | None = None
+    limit: Annotated[int, Field(ge=1, le=200)] = 20
 
 
 class ValveSet(Strict):
@@ -579,9 +599,8 @@ class LiveSync(TeamLiveSync):
     takeover: Text | None = None
 
 
-# ---- 🧰 the AI tool (phase 7 item 189 · toolchange.py)
+# ---- 🧰 the AI tool (phase 7 item 189 · toolchange.py) · Sha is the one above
 
-Sha = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 TOOL_TEXT_MAX = 20_000  # one sentence or paragraph of AGENTS.md changed at a time, not the whole file
 
 
@@ -1307,6 +1326,7 @@ _SAY = {
     "string_type": "ต้องเป็นข้อความ",
     "bool_type": "ต้องเป็น true หรือ false",
     "int_type": "ต้องเป็นจำนวนเต็ม",
+    "int_parsing": "ต้องเป็นจำนวนเต็ม",
     "list_type": "ต้องเป็นรายการ",
     "dict_type": "ต้องเป็นก้อนข้อมูล {…}",
     "model_type": "ต้องเป็นก้อนข้อมูล {…}",

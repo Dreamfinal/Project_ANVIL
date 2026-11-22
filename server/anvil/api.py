@@ -18,16 +18,16 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Annotated, Any, Callable
 
 import anyio
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import disclosures, queue as q
-from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissing, BoxStatsClear, ClockFire, CommentAnswer,
+from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
@@ -2080,6 +2080,16 @@ def team_run_blob(run_id: str, digest: str, member: dict[str, Any] = Depends(req
     return get_blob(digest)
 
 
+@app.get("/api/team/runs/{run_id}/boxes/{box}/jobs")
+def team_run_box_jobs(run_id: str, box: str, query: Annotated[BoxJobsQuery, Query()],
+                      member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """ตัวอ่านผลกล่อง for a member who may look at this run (a viewer too): what the run's logs and results already
+    show them, job by job. Its files come through /api/team/runs/{run_id}/blobs/{digest} (run_has_blob)."""
+    from .teamshare import open_run
+    open_run(get_db(), run_id)
+    return _box_jobs(run_id, box, query)
+
+
 @app.get("/api/team/runs/{run_id}/{what}")
 def team_run_detail(run_id: str, what: str, box: str | None = None, member: dict[str, Any] = Depends(require_member)) -> Any:
     from .teamshare import open_run
@@ -3555,6 +3565,17 @@ def run_rolls(run_id: str) -> list[dict[str, Any]]:
 @app.get("/api/runs/{run_id}/logs", dependencies=[Depends(require_admin)])
 def run_logs(run_id: str) -> list[dict[str, Any]]:
     return q.job_logs(get_db(), run_id)
+
+
+@app.get("/api/runs/{run_id}/boxes/{box}/jobs", dependencies=[Depends(require_admin)])
+def run_box_jobs(run_id: str, box: str, query: Annotated[BoxJobsQuery, Query()]) -> dict[str, Any]:
+    """ตัวอ่านผลกล่อง (item 189): what one box got and made in a run, job by job (q.box_jobs)."""
+    return _box_jobs(run_id, box, query)
+
+
+def _box_jobs(run_id: str, box: str, query: BoxJobsQuery) -> dict[str, Any]:
+    """The owner's and the team's ตัวอ่านผลกล่อง: the team route checks the run is open to it first."""
+    return q.box_jobs(get_db(), run_id, box, query.trace, query.status, query.limit)
 
 
 @app.post("/api/scripts/packages", dependencies=[Depends(require_admin)])

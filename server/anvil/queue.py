@@ -2459,6 +2459,146 @@ def job_logs(db: Database, run_id: str, per_box: int = 30) -> list[dict[str, Any
     return out
 
 
+MADE_SHOWN = 200   # pieces of one job in a box_jobs answer, of each kind (a box that splits its work can make many)
+DATA_SHOWN = 4000  # characters of a piece's data, as JSON text
+
+
+def box_jobs(db: Database, run_id: str, box: str, trace: str | None = None, status: str | None = None,
+             limit: int = 20) -> dict[str, Any]:
+    """ตัวอ่านผลกล่อง (item 189, for the session that tunes the news factory: "งานนี้ได้รับอะไร ตอบอะไร แล้วชิ้นงานออกทาง
+    ไหน"): the jobs of one box in one run, each on its own (one piece can go through a box twice: two jobs, one trace).
+    Read only, and only stored facts: the files each job got by input, every try kept (its log.txt, why it failed as
+    the Server kept it), the model / effort the machine last said and the one picked at ▶, and every piece it made, by
+    which output and where it is now (the files of a failed job sent on by ⚠ ทางของงานพัง too), apart from the copies
+    of them gates passed on after (Codex letter 21: "ส่งออก" twice for one piece read as two). No file contents:
+    each file is fetched by its sha256. trace = the whole trace or its end; status, limit as BoxJobsQuery says."""
+    f = on_run(db, run_id)
+    run = f.runs.find_one({"_id": run_id}, {"version_id": 1, "ai": 1})
+    if not run:
+        raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    boxes = _version(f, run["version_id"])["compiled"]["boxes"]
+    spec = boxes.get(box)
+    if spec is None:
+        raise QueueError(404, "BOX_NOT_IN_RUN", f"รอบรันนี้ไม่มีกล่อง {box}")
+    query: dict[str, Any] = {"run_id": run_id, "box": box}
+    if trace:
+        query["trace"] = {"$regex": re.escape(trace) + "$"}
+    if status:
+        query["status"] = status
+    total = f.jobs.count_documents(query)
+    jobs = list(f.jobs.find(query, {"trace": 1, "status": 1, "attempt": 1, "max_attempts": 1, "created_at": 1,
+                                    "updated_at": 1, "finished_at": 1, "lease": 1, "error": 1, "logs": 1, "history": 1,
+                                    "progress": 1, "metrics": 1, "wasted": 1, "inputs": 1, "failed_to": 1, "sources": 1})
+                .sort([("created_at", 1), ("_id", 1)]).limit(limit))
+    ins = {p["id"]: p.get("name") or p["id"] for p in spec.get("inputs") or []}
+    outs = {p["id"]: p.get("name") or p["id"] for p in spec.get("outputs") or []}
+    given = {p["_id"]: p for p in f.packets.find(
+        {"run_id": run_id, "_id": {"$in": [i for j in jobs for ids in (j.get("inputs") or {}).values() for i in ids]}},
+        {"items": 1, "data": 1})}
+    left = _reader_from_box(box)
+
+    def pieces(jid: str, direct: bool) -> tuple[list[dict[str, Any]], int]:
+        """What left the box itself (direct), or what gates passed on after it: at most MADE_SHOWN loaded, and how many."""
+        q = {"run_id": run_id, "origin.job": jid, **(left if direct else {"$nor": left["$or"]})}
+        return (list(f.packets.find(q).sort([("created_at", 1), ("_id", 1)]).limit(MADE_SHOWN)),
+                f.packets.count_documents(q))
+    iso = lambda t: t.isoformat() if isinstance(t, datetime) else None  # noqa: E731
+    out = []
+    for j in jobs:
+        port_of = {pid: port for port, ids in (j.get("inputs") or {}).items() for pid in ids}
+        made, made_total = pieces(j["_id"], True)
+        onward, onward_total = pieces(j["_id"], False)
+        out.append({
+            "job_id": j["_id"], "trace": j.get("trace"), "status": j["status"],
+            "attempt": j.get("attempt") or 0, "max_attempts": j.get("max_attempts") or 0,
+            "created_at": iso(j.get("created_at")), "claimed_at": iso((j.get("lease") or {}).get("claimed_at")),
+            "finished_at": iso(j.get("finished_at")), "updated_at": iso(j.get("updated_at")),
+            "metrics": j.get("metrics"), "wasted": j.get("wasted"),
+            "error": _reader_error(j),
+            "tries": _reader_tries(j),
+            "events": [{"at": iso(h.get("at")), "event": h.get("event"),
+                        **({"error": h["error"]} if h.get("error") else {}), **({"kind": h["kind"]} if h.get("kind") else {})}
+                       for h in j.get("history") or []],
+            "ran_with": {"reported": ({k: v for k, v in j["progress"].items() if k in ("model", "effort")}
+                                      | {"at": iso(j["progress"].get("at"))}) if j.get("progress") else None,
+                         "picked": run.get("ai")},
+            # a piece may carry its words in data with no file (Codex letter 20): data comes with the files
+            "got": [{"port": port_of.get(pid), "port_name": ins.get(port_of.get(pid), port_of.get(pid)), "packet": pid,
+                     **({"items": [_reader_item(it) for it in given[pid].get("items") or []], **_reader_data(given[pid])} if pid in given
+                        else {"items": [], "missing": True})}
+                    for pid in port_of],
+            "made": [_reader_piece(p, outs, j.get("failed_to")) for p in made], "made_total": made_total,
+            # the same pieces further on: copies a gate (valve, 📥 store, AND …) made of them, to see where they went
+            "onward": [_reader_piece(p, outs, j.get("failed_to")) for p in onward], "onward_total": onward_total,
+            "failed_to": j.get("failed_to"),
+            **({"sources": j["sources"]} if j.get("sources") else {}),
+        })
+    return {"run_id": run_id, "box": box, "label": spec.get("label") or box, "total": total, "shown": len(out),
+            "more": total > len(out), "logs_kept": LOGS_KEPT, "jobs": out}
+
+
+def _reader_from_box(box: str) -> dict[str, Any]:
+    """A packet that left this box itself: its pipe, its place as a result or the pipe it was dropped on starts with
+    "<box>:" (a copy a gate made starts with the gate's id; queue.send, keep, _route_outputs)."""
+    start = {"$regex": "^" + re.escape(box + ":")}
+    return {"$or": [{"route": start}, {"sink_port": start}, {"drop_route": start}]}
+
+
+def _reader_item(it: dict[str, Any]) -> dict[str, Any]:
+    return {"name": it.get("name"), "sha256": it.get("sha256"), "size": it.get("size")}
+
+
+def _reader_error(j: dict[str, Any]) -> dict[str, Any] | None:
+    """Why the job's last failed try failed, as the Server kept it (job.error, up to 4000 characters; the worker cuts
+    a box's rules' refusal shorter before that), and which try that was when its log tells (fail() stamps the log
+    and the history line of a failed try with the same time, and that line keeps the reason's first 500 characters:
+    both have to agree, or attempt is None · Codex letter 21: a try that failed, then one whose machine was gone for
+    good, LEASE_EXPIRED, was told as the first try's). earlier_try: a later try came after it (the job then
+    passed, or goes again), so the job is not failing for this reason now (Codex letter 20)."""
+    text = j.get("error")
+    if not text:
+        return None
+    last = next((h for h in reversed(j.get("history") or []) if h.get("event") == "failed"), None)
+    if last and last.get("error") != text[:500]:
+        last = None  # the reason came from something else (reap_expired: LEASE_EXPIRED), not from this failed try
+    log = next((e for e in j.get("logs") or [] if last and e.get("at") == last.get("at")), None) if last else None
+    n = log.get("attempt") if log else None
+    later = j["status"] in ("DONE", "CLAIMED") or (n is not None and n < (j.get("attempt") or 0))
+    return {"text": text, "attempt": n, "cut_at_server": len(text) >= 4000, "earlier_try": later}
+
+
+def _reader_tries(j: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every try of the job, 1 … attempt: its log.txt when the Server still keeps it (the last LOGS_KEPT), and why it
+    failed when the history still says (500 characters there; the whole kept text is error)."""
+    fails = {h["at"]: h for h in j.get("history") or [] if h.get("event") == "failed" and h.get("at")}
+    logs = {e.get("attempt"): e for e in j.get("logs") or []}
+    out = []
+    for n in range(1, (j.get("attempt") or 0) + 1):
+        e = logs.get(n)
+        h = fails.get(e.get("at")) if e else None
+        out.append({"attempt": n, "ok": e.get("ok") if e else None, "log": _public_log(e),
+                    **({"error": h.get("error"), **({"kind": h["kind"]} if h.get("kind") else {})} if h else {})})
+    return out
+
+
+def _reader_data(p: dict[str, Any]) -> dict[str, Any]:
+    """A piece's data as JSON text, cut at DATA_SHOWN characters."""
+    text = json.dumps(p.get("data"), ensure_ascii=False, default=str)
+    return {"data": text[:DATA_SHOWN], "data_cut": len(text) > DATA_SHOWN}
+
+
+def _reader_piece(p: dict[str, Any], outs: dict[str, str], failed_to: str | None) -> dict[str, Any]:
+    """One piece a job made: by which output, its files, its data (cut), and where it is now."""
+    o = p.get("origin") or {}
+    where = {k: p[k] for k in ("route", "sink_port", "drop_route", "drop_reason") if p.get(k)}
+    flags = [k for k in ("sink", "kept", "dropped", "deleted") if p.get(k)]
+    return {"packet": p["_id"], "port": o.get("port"), "port_name": outs.get(o.get("port"), o.get("port")),
+            "on_fail": bool(failed_to) and o.get("port") == failed_to,
+            "items": [_reader_item(it) for it in p.get("items") or []], **_reader_data(p),
+            "where": {**where, **({"flags": flags} if flags else {})},
+            "at": p["created_at"].isoformat() if isinstance(p.get("created_at"), datetime) else None}
+
+
 def read_checks(db: Database, run_id: str) -> list[dict[str, Any]]:
     """Read receipts of every Agent box in a run: jobs that passed, wrong receipts (retried), last reason."""
     db = on_run(db, run_id)
