@@ -696,6 +696,54 @@ class ToolEditText(Strict):
         return self
 
 
+# ---- the box's files (item 189 step 2ค; plan: data/เครื่องมือAIทีม/แผนขั้น2.md "2ค", checked by Codex)
+TOOL_MD_MAX = 200_000  # a whole AGENTS.md (pull_box / push_box): compile warns from 60 000 (AGENTS_MD_LONG)
+FileName = Annotated[str, StringConstraints(min_length=1, max_length=200)]  # as it is: compile checks it (never stripped)
+
+
+class ToolFile(Strict):
+    """One file of a box: its name in the box and its content's sha256 (stored before: PUT /api/team/tool/blobs)."""
+    name: FileName
+    sha256: Sha
+
+
+class ToolFiles(Strict):
+    """The places of a box's files this change sets, each WHOLE (not only what changed): a place not said stays as it
+    is · examples / scripts: [] = every file of it goes · form_schema / form_rules / check: the same file (its name)
+    with a new content only (the screen adds or takes them off). A PDF's text is read by the Server, as the screen's
+    is (/api/examples/pdf-text); the packages scripts import too (/api/scripts/packages)."""
+    examples: Annotated[list[ToolFile], Field(max_length=50)] | None = None
+    scripts: Annotated[list[ToolFile], Field(max_length=50)] | None = None
+    form_schema: ToolFile | None = None
+    form_rules: ToolFile | None = None
+    check: ToolFile | None = None
+
+    @model_validator(mode="after")
+    def _said(self):
+        nulls = [k for k in self.model_fields_set if getattr(self, k) is None]
+        if nulls:
+            raise ValueError(f"{', '.join(sorted(nulls))}: ไม่แตะก็ไม่ต้องใส่ (null ไม่ได้แปลว่าลบ · ลบทั้งหมวดใส่ [])")
+        if not self.model_fields_set:
+            raise ValueError("files ต้องบอกอย่างน้อยหนึ่งหมวด (examples, scripts, form_schema, form_rules, check)")
+        return self
+
+
+class ToolSetFiles(Strict):
+    """The box's files as the member's folder has them (pull_box → edit → push_box): agents_md = the whole AGENTS.md,
+    files = the places that change. agent: as ToolEditText's (a shared library Agent says which)."""
+    do: Literal["set_files"]
+    box: Text
+    agents_md: Annotated[str, StringConstraints(min_length=1, max_length=TOOL_MD_MAX)] | None = None
+    files: ToolFiles | None = None
+    agent: Literal["this_box", "all_boxes"] | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.agents_md is None and self.files is None:
+            raise ValueError("set_files ต้องบอก agents_md หรือ files อย่างน้อยหนึ่งอย่าง")
+        return self
+
+
 # ---- boxes and pipes (item 189 step 3; plan: data/เครื่องมือAIทีม/แผนขั้น3.md, checked by Codex)
 ToolKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,19}$")]  # a new box's name within one request
 PortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
@@ -764,13 +812,13 @@ class ToolDisconnect(Strict):
     to: ToolEnd
 
 
-ToolChange = Annotated[ToolEditText | ToolAddBox | ToolAddGate | ToolRemoveBox | ToolAddPort | ToolConnect | ToolDisconnect,
+ToolChange = Annotated[ToolEditText | ToolSetFiles | ToolAddBox | ToolAddGate | ToolRemoveBox | ToolAddPort | ToolConnect | ToolDisconnect,
                        Field(discriminator="do")]
 
 
 class ToolChangesTry(Strict):
     """ลอง: what these changes would do. Nothing is written: not the room, not the library, not the history.
-    base = what was read of every box whose words change or that is removed (and of no other)."""
+    base = what was read of every box whose words or files change or that is removed (and of no other)."""
     base: Annotated[dict[Text, ToolBase], Field(max_length=50)]
     changes: Annotated[list[ToolChange], Field(min_length=1, max_length=50)]
 

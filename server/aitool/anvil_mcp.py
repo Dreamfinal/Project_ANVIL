@@ -32,7 +32,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.3.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
+VERSION = "0.4.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
 # The name Cloudflare in front of the owner's address lets through (phase 7 item 86: workers were refused, error
 # 1010, until the team's dev let this name in); which tool it is goes in X-Anvil-Tool.
 USER_AGENT = "ANVIL-worker/1"
@@ -48,6 +48,9 @@ INSTRUCTIONS = (
     "agent.counted เป็น false (ยังนับไม่ครบว่าใช้กี่กล่อง) = ตอนนี้ได้แค่ this_box หรือรอแล้วอ่านใหม่ · "
     "เพิ่ม/ลบกล่อง เพิ่มเกต เพิ่มช่อง ต่อ/ถอดท่อ: try_changes → apply_changes (ชุดเดียวกัน ทั้งชุดหรือไม่เลย · "
     "กล่องที่ลบต้อง read_box ก่อน) · "
+    "แก้ไฟล์ของกล่อง (AGENTS.md ทั้งไฟล์ ไฟล์ตัวอย่าง สคริปต์ แบบฟอร์ม ตัวตรวจ): pull_box ลงโฟลเดอร์ว่างในเครื่อง → แก้ไฟล์ในโฟลเดอร์นั้น → "
+    "push_box (ส่งเฉพาะที่เปลี่ยน ลองแล้วส่งจริงในครั้งเดียว · try_only=true = ลองอย่างเดียว) · ดึงวันนี้ แก้วันนี้ ส่งวันนี้ "
+    "ถ้ากล่องถูกแก้หลังดึง Server จะไม่รับ ให้ดึงใหม่ · "
     "ถ้า Server ไม่รับ ให้อ่านข้อความภาษาไทยที่ตอบมา อ่านใหม่ แล้วค่อยลองใหม่ ห้ามฝืนหรือเดา · "
     "กดรัน สร้างโรงงาน สร้างกรุ๊ป และลบของที่คาอยู่ ทำผ่านเครื่องมือนี้ไม่ได้ ให้บอกเจ้าของงานทำเอง · "
     "ไม่แน่ใจเรื่องกล่อง ท่อ เกต หรือกติกา ให้อ่านคู่มือ-AI.md (anvil_status บอกที่อยู่ของไฟล์)")
@@ -138,13 +141,22 @@ class Unreachable(OSError):
 
 
 def call(server: str, key: str | None, method: str, path: str, body: Any = None) -> Any:
-    headers = {"Accept": "application/json", "User-Agent": USER_AGENT, "X-Anvil-Tool": VERSION}
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+    raw = call_raw(server, key, method, path, data, "application/json", "application/json")
+    try:
+        return json.loads(raw or b"null")
+    except ValueError:
+        raise Unreachable(f"{server} ตอบ แต่ไม่ใช่ ANVIL") from None
+
+
+def call_raw(server: str, key: str | None, method: str, path: str, data: bytes | None = None,
+             kind: str = "application/octet-stream", accept: str = "application/octet-stream") -> bytes:
+    """The bytes of an answer (a box's file, step 2ค) · a refusal as call() says it."""
+    headers = {"Accept": accept, "User-Agent": USER_AGENT, "X-Anvil-Tool": VERSION}
     if key:
         headers["X-Anvil-Tool-Key"] = key
-    data = None
-    if body is not None:
-        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        headers["Content-Type"] = "application/json"
+    if data is not None:
+        headers["Content-Type"] = kind
     req = urllib.request.Request(server + urllib.parse.quote(path, safe="/?&=:%"), data=data, method=method, headers=headers)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
@@ -161,10 +173,7 @@ def call(server: str, key: str | None, method: str, path: str, body: Any = None)
                        got.get("issues") if "issues" in got else got.get("info")) from None
     except OSError as e:  # URLError too: nothing answered
         raise Unreachable(f"ต่อ {server} ไม่ได้ ({getattr(e, 'reason', e)})") from None
-    try:
-        return json.loads(raw or b"null")
-    except ValueError:
-        raise Unreachable(f"{server} ตอบ แต่ไม่ใช่ ANVIL") from None
+    return raw
 
 
 def health(server: str) -> dict[str, Any] | None:
@@ -198,15 +207,24 @@ def request(method: str, path: str, body: Any = None) -> Any:
     """A call with this machine's key. The owner's address stopped answering and the installer said to look in the
     Sheet (sheet): the new one, checked (server_id) before the key goes there, then kept (Codex 22 Nov 2026). A
     refusal (suspended, view only …) is ANVIL answering: said at once, no new address looked for."""
+    return _keyed(lambda server, key: call(server, key, method, path, body))
+
+
+def request_raw(method: str, path: str, data: bytes | None = None) -> bytes:
+    """request() for a file's bytes (step 2ค: pull_box reads them, push_box uploads them)."""
+    return _keyed(lambda server, key: call_raw(server, key, method, path, data))
+
+
+def _keyed(fn: Any) -> Any:
     doc = load_doc()
     try:
-        return call(doc["server"], doc["key"], method, path, body)
+        return fn(doc["server"], doc["key"])
     except Unreachable:
         new = find_new_address(doc.get("server_id") or "", home() / "finder.zip") if doc.get("sheet") else None
         if not new or new == doc["server"]:
             raise
         keep_doc({**doc, "server": new})
-        return call(new, doc["key"], method, path, body)
+        return fn(new, doc["key"])
 
 
 def q(s: str) -> str:
@@ -254,7 +272,7 @@ class Tools:
 
     def _changes(self, factory: str, changes: list[Any]) -> tuple[str, dict[str, Any]]:
         """The base of every box whose words change or that goes (as read_box read it), kept here for the AI."""
-        need = [c.get("box") for c in changes if isinstance(c, dict) and c.get("do") in ("edit_text", "remove_box")]
+        need = [c.get("box") for c in changes if isinstance(c, dict) and c.get("do") in ("edit_text", "set_files", "remove_box")]
         base = {}
         for b in dict.fromkeys(need):
             got = self.bases.get((factory, b))
@@ -299,6 +317,140 @@ class Tools:
         self.bases.pop((factory, box), None)  # the box changed: read it again before the next change
         return got
 
+    # ---- the box's files in a folder of this machine (step 2ค)
+
+    def pull_box(self, factory: str, box: str, folder: str) -> Any:
+        """The box's AGENTS.md and files into the folder, with what was read (BOX_FILE): push_box sends what changed.
+        A draft is never written over: the folder is looked at again right before anything in it is replaced
+        (Codex 23 Nov 2026: a file saved while the box was downloading was lost)."""
+        at = _folder(folder)
+        mark = _mark_of(at)
+        self._clean(at, mark, factory, box)
+        got = self.read_box(factory, box)
+        base = self.bases[(factory, box)]
+        want = _wanted(got)
+        data = {}
+        for rel, sha in want.items():  # every file first: a lost connection writes nothing
+            _inside(at, rel)
+            data[rel] = (_md_bytes(got["agents_md"]) if rel == AGENTS_MD else
+                         request_raw("GET", f"/api/team/tool/flows/{q(factory)}/boxes/{q(box)}/files/{sha}"))
+            if _sha(data[rel]) != sha:
+                raise ToolFail(f"ไฟล์ {rel} ที่ได้มาไม่ตรงกับในกล่อง (ระหว่างทางเสีย) · ดึงใหม่อีกครั้ง")
+        self._clean(at, mark, factory, box)  # again: someone may have saved a file meanwhile
+        for rel in (mark or {}).get("files") or {}:
+            _inside(at, rel).unlink(missing_ok=True)
+        for rel, raw in data.items():
+            p = _inside(at, rel)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(raw)
+        _write_mark(at, {"factory": factory, "box": box, "label": got.get("label"), "type": got.get("type"),
+                         "base": base, "places": got.get("places") or {}, "files": want})
+        return {"folder": str(at), "label": got.get("label"), "type": got.get("type"), "files": sorted(want),
+                "say": "แก้ไฟล์ในโฟลเดอร์นี้ได้เลย แล้วส่งกลับด้วย push_box (ส่งเฉพาะที่เปลี่ยน) · ห้ามแก้ " + BOX_FILE
+                       + " · เพิ่ม/ลบไฟล์ได้ใน examples/ กับ scripts/ · form/ กับ check/ แก้ได้แค่เนื้อ"
+                       + (" · " + got["agent"]["say"] if (got.get("agent") or {}).get("say") else "")}
+
+    @staticmethod
+    def _clean(at: Path, mark: dict[str, Any] | None, factory: str, box: str) -> None:
+        """Nothing in the folder that pull_box would lose: a folder of this box with every file as last pulled or
+        sent, or an empty one."""
+        if mark is not None:
+            if (mark.get("factory"), mark.get("box")) != (factory, box):
+                raise ToolFail(f"โฟลเดอร์ {at} ดึงกล่อง {mark.get('box')} ของโรงงาน {mark.get('factory')} มาแล้ว · ใช้โฟลเดอร์อื่น")
+            if mark.get("sending"):
+                raise ToolFail("การส่งครั้งก่อนจากโฟลเดอร์นี้ยังไม่รู้ผล · เรียก push_box อีกครั้ง (ส่งเลขคำขอเดิม งานเกิดครั้งเดียว) ก่อนดึงใหม่")
+            changed = _local_changes(at, mark)
+            if changed:
+                raise ToolFail(f"ในโฟลเดอร์ {at} มีไฟล์ที่แก้แล้วยังไม่ได้ส่ง: {', '.join(changed)} · ส่งก่อนด้วย push_box "
+                               "หรือย้ายไปไว้ที่อื่น แล้วค่อยดึงใหม่")
+        elif at.exists() and any(not p.name.startswith(".") for p in at.iterdir()):
+            raise ToolFail(f"โฟลเดอร์ {at} มีของอยู่แล้ว · ใช้โฟลเดอร์ว่าง (หรือยังไม่มี) ไม่เขียนทับของที่ไม่ได้ดึงมาจากกล่องนี้")
+
+    def push_box(self, factory: str, box: str, folder: str, why: str, agent: str = "", rollback: bool = False,
+                 try_only: bool = False) -> Any:
+        """ส่งจริง goes with the scope the member was shown (try_only), or, never shown, with what ลอง says now; a
+        send whose answer never came is sent again first, with its request id (both kept in the folder's mark, so a
+        restart of the app keeps them too · Codex 23 Nov 2026)."""
+        at = _folder(folder)
+        mark = _mark_of(at)
+        if mark is None or (mark.get("factory"), mark.get("box")) != (factory, box):
+            raise ToolFail(f"โฟลเดอร์ {at} ไม่ได้ดึงมาจากกล่อง {box} ของโรงงาน {factory} · ดึงด้วย pull_box ก่อน")
+        if mark.get("sending"):
+            s = mark["sending"]
+            got = self._post(factory, at, mark, s)
+            return self._after(factory, box, at, {**mark, "sending": None}, got, s["files"], "ส่งครั้งก่อนที่ยังไม่รู้ผล: ")
+        if not mark.get("base"):
+            raise ToolFail("กล่องนี้มีคนแก้ต่อหลังจากที่คุณส่งครั้งก่อน · ดึงใหม่ด้วย pull_box (ไฟล์ที่ส่งแล้วจะเป็นรุ่นล่าสุดของกล่อง "
+                           "ไฟล์ที่แก้หลังส่ง ต้องย้ายออกก่อน) แล้วค่อยแก้ต่อ")
+        local = _read_local(at)
+        change, uploads = _set_files_of(local, mark, box, agent)
+        if change is None:
+            return {"nothing": True, "say": "ไม่มีอะไรเปลี่ยน (ไฟล์ในโฟลเดอร์ตรงกับที่ดึงหรือส่งล่าสุดทุกไฟล์) · ไม่ได้ส่งอะไร"}
+        for raw in uploads.values():
+            request_raw("PUT", f"/api/team/tool/blobs/{_sha(raw)}", raw)
+        body = {"base": {box: mark["base"]}, "changes": [change]}
+        shown = mark.get("shown") if (mark.get("shown") or {}).get("agent", "") == agent else None
+        if try_only or shown is None:
+            tried = request("POST", f"/api/team/tool/flows/{q(factory)}/changes/try", body)
+            if try_only or not tried.get("ok"):
+                if try_only and tried.get("ok"):  # what the member saw: ส่งจริง goes with it, or says what changed
+                    _write_mark(at, {**mark, "shown": {"scope": tried["scope"], "touches": tried.get("touches"), "agent": agent}})
+                return {**tried, "sent": False, "files_sent": sorted(uploads),
+                        **({"say": tried.get("say", "") + " · นี่คือการลองอย่างเดียว ส่งจริงด้วย push_box โดยไม่ใส่ try_only "
+                            "(ถ้าสิ่งที่กระทบเปลี่ยนก่อนส่ง Server จะไม่รับ และบอกรายชื่อใหม่)"} if try_only and tried.get("ok") else {})}
+            scope = tried["scope"]
+        else:
+            scope = shown["scope"]
+        s = {"request_id": uuid.uuid4().hex, "body": {**body, "why": why, "scope": scope, "rollback": [box] if rollback else []},
+             "files": _shas(local)}
+        mark = {**mark, "sending": s}
+        _write_mark(at, mark)  # before it goes: an answer lost, or the app closed, sends this one again
+        try:
+            got = self._post(factory, at, mark, s)
+        except ToolFail as e:
+            if e.code == "SCOPE_CHANGED" and isinstance(e.detail, dict):
+                _write_mark(at, {**mark, "sending": None, "shown": {"scope": e.detail.get("scope"), "touches": e.detail.get("touches"), "agent": agent}})
+                raise ToolFail("ไม่ได้ส่ง: สิ่งที่การแก้นี้กระทบไม่เหมือนตอนลองแล้ว · ตอนนี้กระทบ "
+                               + ", ".join(e.detail.get("touches") or []) + " · บอกเจ้าของงานให้ดูรายชื่อนี้ก่อน "
+                               "ถ้ายืนยันแล้วให้เรียก push_box อีกครั้ง (จะส่งตามรายชื่อนี้)", e.status, e.code, e.detail) from None
+            raise
+        return self._after(factory, box, at, {**mark, "sending": None, "shown": None}, got, s["files"], "")
+
+    def _post(self, factory: str, at: Path, mark: dict[str, Any], s: dict[str, Any]) -> Any:
+        """One send of the folder's request (the same id every time until an answer comes): a refusal clears it."""
+        path = f"/api/team/tool/flows/{q(factory)}/changes"
+        body = {**s["body"], "request_id": s["request_id"]}
+        for n in range(RETRIES + 1):
+            try:
+                return request("POST", path, body)
+            except ToolFail as e:
+                if e.status != 503 or n == RETRIES:
+                    if e.status != 503:  # refused: nothing was done, the folder may send again
+                        _write_mark(at, {**mark, "sending": None})
+                    raise
+            except (urllib.error.URLError, OSError):  # the answer lost on the way: the same id is done once
+                if n == RETRIES:
+                    raise ToolFail("ต่อ Server ไม่ได้ ส่งซ้ำแล้วก็ไม่ได้ · ยังไม่รู้ว่าแก้แล้วหรือยัง · เรียก push_box อีกครั้ง "
+                                   "(ส่งเลขคำขอเดิม งานเกิดครั้งเดียว) · ห้ามดึงใหม่หรือแก้ไฟล์จนกว่าจะรู้ผล") from None
+            time.sleep(2 * (n + 1))
+        raise AssertionError("unreachable")
+
+    def _after(self, factory: str, box: str, at: Path, mark: dict[str, Any], got: Any, sent: dict[str, str], said: str) -> Any:
+        """Sent: the mark keeps the files sent (a pull may go on from them; what was typed after stays a draft) and
+        the new base when the box is what was sent (someone wrote it right after: none, pull again first)."""
+        self.bases.pop((factory, box), None)
+        now = self.read_box(factory, box)
+        later = [r for r in _local_changes(at, {"files": sent})]
+        if _wanted(now) == sent:
+            _write_mark(at, {**mark, "base": self.bases[(factory, box)], "places": now.get("places") or {}, "files": sent})
+            say = "ตรงกับกล่องแล้ว แก้ต่อแล้วส่งได้เลย"
+        else:
+            _write_mark(at, {**mark, "base": None, "files": sent})
+            say = "มีคนแก้กล่องนี้ต่อจากคุณทันที · ดึงใหม่ด้วย pull_box ก่อนแก้ต่อ"
+        if later:
+            say += f" · ไฟล์ที่แก้หลังจากส่ง ยังไม่ได้ส่ง: {', '.join(later)}"
+        return {**got, "folder": said + say}
+
     def _send(self, factory: str, k: str, body: dict[str, Any], why: str, rollback: list[Any], try_name: str) -> Any:
         """ส่งจริง what was tried, with its scope; an answer lost on the way: the same request id again (done once)."""
         tried = self.tried.get(k)
@@ -328,6 +480,171 @@ class Tools:
         self.unknown.pop(sent, None)
         self.tried.pop(k, None)
         return got
+
+
+# ---- the folder of pull_box / push_box (step 2ค)
+AGENTS_MD = "AGENTS.md"
+BOX_FILE = ".anvil-box.json"  # what was pulled: the box, its base then, its files (sha256): the AI never edits it
+PLACES = ("examples", "scripts", "form", "check")  # a folder each; form/ holds the form's schema and its rules
+SINGLES = {"form_schema": "form", "form_rules": "form", "check": "check"}  # set_files' key → its folder
+
+
+def _sha(raw: bytes) -> str:
+    import hashlib
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _md_bytes(text: str) -> bytes:
+    """AGENTS.md as the box keeps it (a file written on Windows may carry CRLF: the Server's past.text_sha too)."""
+    return text.replace("\r\n", "\n").encode("utf-8")
+
+
+def _md(p: Path) -> bytes:
+    return _md_bytes(p.read_bytes().decode("utf-8"))
+
+
+def _folder(folder: str) -> Path:
+    p = Path(os.path.expanduser(folder))
+    if not p.is_absolute():
+        raise ToolFail("folder ต้องเป็นที่อยู่เต็มของโฟลเดอร์ในเครื่องนี้ เช่น C:\\Users\\ชื่อ\\Documents\\กล่อง หรือ ~/Documents/กล่อง")
+    return p
+
+
+def _rel_ok(rel: Any) -> bool:
+    """A path a box's file may have in the folder: AGENTS.md, or <place>/<name> (one name, no way out of it)."""
+    if not isinstance(rel, str):
+        return False
+    parts = rel.split("/")
+    if parts == [AGENTS_MD]:
+        return True
+    return (len(parts) == 2 and parts[0] in PLACES and bool(parts[1]) and parts[1] not in (".", "..")
+            and not any(c in parts[1] for c in '\\:<>"|?*\x00'))
+
+
+def _inside(at: Path, rel: str) -> Path:
+    """The file of this path, inside the folder chosen and nowhere else (a changed mark, a link: Codex 23 Nov 2026)."""
+    p = at / rel
+    if not _rel_ok(rel) or not p.resolve().is_relative_to(at.resolve()):
+        raise ToolFail(f"ไฟล์ {rel} อยู่นอกโฟลเดอร์ {at} หรือชื่อไม่ถูก · ไม่ได้แตะอะไร · ดึงกล่องใหม่ลงโฟลเดอร์ว่าง")
+    return p
+
+
+def _mark_of(at: Path) -> dict[str, Any] | None:
+    p = at / BOX_FILE
+    if not p.is_file():
+        return None
+    try:
+        mark = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(mark, dict) or not isinstance(mark.get("files"), dict) or not all(_rel_ok(r) for r in mark["files"]):
+            raise ValueError
+        return mark
+    except ValueError:
+        raise ToolFail(f"ไฟล์ {BOX_FILE} ในโฟลเดอร์ {at} เสีย (ห้ามแก้ไฟล์นี้) · ดึงกล่องใหม่ลงโฟลเดอร์ว่าง") from None
+
+
+def _write_mark(at: Path, mark: dict[str, Any]) -> None:
+    p = at / BOX_FILE
+    tmp = p.with_name(BOX_FILE + ".part")
+    tmp.write_text(json.dumps(mark, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _wanted(got: dict[str, Any]) -> dict[str, str]:
+    """read_box's files as the folder has them: {path in the folder: sha256}."""
+    out: dict[str, str] = {}
+    if isinstance(got.get("agents_md"), str):
+        out[AGENTS_MD] = _sha(_md_bytes(got["agents_md"]))
+    pl = got.get("places") or {}
+    for key in ("examples", "scripts"):
+        for f in pl.get(key) or []:
+            out[f"{key}/{f['name']}"] = f["sha256"]
+    for key, place in SINGLES.items():
+        if isinstance(pl.get(key), dict):
+            out[f"{place}/{pl[key]['name']}"] = pl[key]["sha256"]
+    return out
+
+
+def _scan(at: Path) -> tuple[dict[str, Path], list[str]]:
+    """The folder's files that can be sent, and those in no place that can (a name starting with . is not looked at:
+    the mark, .DS_Store of a Mac · a link, or a file that is not inside the folder, is in no place)."""
+    files, bad = {}, []
+    if not at.exists():
+        return files, bad
+    root = at.resolve()
+    for p in sorted(at.rglob("*")):
+        rel = p.relative_to(at).parts
+        if any(x.startswith(".") for x in rel) or (p.is_dir() and not p.is_symlink()):
+            continue
+        name = "/".join(rel)
+        if _rel_ok(name) and not p.is_symlink() and p.resolve().is_relative_to(root):
+            files[name] = p
+        else:
+            bad.append(name)
+    return files, bad
+
+
+def _read_local(at: Path) -> dict[str, bytes]:
+    """Every file to send, read once (AGENTS.md as the box keeps it)."""
+    files, bad = _scan(at)
+    if bad:
+        raise ToolFail(f"ไฟล์เหล่านี้อยู่ผิดที่ ส่งไม่ได้: {', '.join(bad)} · ที่ที่ส่งได้: AGENTS.md, examples/, scripts/, form/, check/ "
+                       "(ไฟล์หรือโฟลเดอร์ที่ชื่อขึ้นต้นด้วย . ไม่ถูกส่ง · ลิงก์ไม่ถูกส่ง) · ย้ายออกไปไว้นอกโฟลเดอร์นี้")
+    return {rel: (_md(p) if rel == AGENTS_MD else p.read_bytes()) for rel, p in files.items()}
+
+
+def _shas(local: dict[str, bytes]) -> dict[str, str]:
+    return {rel: _sha(raw) for rel, raw in local.items()}
+
+
+def _local_changes(at: Path, mark: dict[str, Any]) -> list[str]:
+    files, bad = _scan(at)
+    local = {rel: _sha(_md(p) if rel == AGENTS_MD else p.read_bytes()) for rel, p in files.items()}
+    old = mark["files"]
+    return sorted({*bad, *(r for r in set(local) | set(old) if local.get(r) != old.get(r))})
+
+
+def _set_files_of(raw: dict[str, bytes], mark: dict[str, Any], box: str, agent: str) -> tuple[dict[str, Any] | None, dict[str, bytes]]:
+    """The folder (read once) against what was pulled or last sent: the set_files change of what differs (None:
+    nothing does), and the files with a content the box did not have then, uploaded first. The AGENTS.md is text,
+    not a stored file: an example with its very bytes is uploaded too (Codex 23 Nov 2026)."""
+    local, old, places = _shas(raw), mark["files"], mark.get("places") or {}
+    if local == old:
+        return None, {}
+    change: dict[str, Any] = {"do": "set_files", "box": box}
+    if (AGENTS_MD in old) != (AGENTS_MD in local):
+        raise ToolFail("ลบ AGENTS.md ไม่ได้ (แก้เนื้อได้)" if AGENTS_MD in old else f"กล่องนี้ (แบบ {mark.get('type')}) ไม่มี AGENTS.md · เอาไฟล์นั้นออก")
+    if local.get(AGENTS_MD) != old.get(AGENTS_MD):
+        change["agents_md"] = raw[AGENTS_MD].decode("utf-8")
+    sets: dict[str, Any] = {}
+    part = lambda m, key: {r.split("/", 1)[1]: s for r, s in m.items() if r.startswith(key + "/")}  # noqa: E731
+    for key in ("examples", "scripts"):
+        o, n = part(old, key), part(local, key)
+        if o == n:
+            continue
+        if key not in places:
+            raise ToolFail(f"กล่องนี้ (แบบ {mark.get('type')}) ไม่มี {key}/ · เอาโฟลเดอร์นั้นออก")
+        order = [f["name"] for f in places[key]]
+        names = [x for x in order if x in n] + sorted(x for x in n if x not in order)
+        sets[key] = [{"name": x, "sha256": n[x]} for x in names]
+    for place in ("form", "check"):
+        o, n = part(old, place), part(local, place)
+        if o == n:
+            continue
+        if set(o) != set(n):
+            raise ToolFail(f"{place}/ เพิ่ม ลบ หรือเปลี่ยนชื่อไฟล์ไม่ได้ (แก้ได้แค่เนื้อ) · ไฟล์ที่ควรมี: {', '.join(sorted(o)) or 'ไม่มี'}")
+        for key, pl in SINGLES.items():
+            name = (places.get(key) or {}).get("name")
+            if pl == place and name in n and n[name] != o[name]:
+                sets[key] = {"name": name, "sha256": n[name]}
+    if sets:
+        change["files"] = sets
+    elif "agents_md" not in change:
+        return None, {}
+    if agent:
+        change["agent"] = agent
+    had = {s for r, s in old.items() if r != AGENTS_MD}  # the box's stored files then
+    uploads = {rel: raw[rel] for rel, s in local.items() if rel != AGENTS_MD and s not in had}
+    return change, uploads
 
 
 AGENT_ARG = {"type": "string", "enum": ["this_box", "all_boxes"],
@@ -389,6 +706,23 @@ TOOLS = [
                                                       "rollback": {"type": "array", "items": {"type": "string"},
                                                                    "description": "รหัสกล่องที่ตั้งใจย้อนรุ่น (ปกติไม่ใส่)"}},
                      "required": ["factory", "changes", "why"], "additionalProperties": False}},
+    {"name": "pull_box", "description": (
+        "ดึงไฟล์ของกล่องลงโฟลเดอร์ในเครื่องนี้: AGENTS.md · examples/ (ไฟล์ตัวอย่าง) · scripts/ (สคริปต์ .py) · form/ (แบบฟอร์ม) · "
+        "check/ (ตัวตรวจหลังงาน) · ใช้โฟลเดอร์ว่างหรือที่ยังไม่มี (ดึงซ้ำลงโฟลเดอร์เดิมได้ ถ้ายังไม่ได้แก้อะไร)"),
+     "inputSchema": {"type": "object", "properties": {
+         "factory": {"type": "string"}, "box": {"type": "string", "description": "รหัสกล่อง (id)"},
+         "folder": {"type": "string", "description": "ที่อยู่เต็มของโฟลเดอร์ในเครื่องนี้ (สร้างให้ถ้ายังไม่มี)"}},
+         "required": ["factory", "box", "folder"], "additionalProperties": False}},
+    {"name": "push_box", "description": (
+        "ส่งไฟล์ที่แก้ในโฟลเดอร์ของ pull_box กลับเข้ากล่อง: เทียบกับที่ดึงมา ส่งเฉพาะที่เปลี่ยน ลองก่อนแล้วส่งจริง (ทั้งหมดหรือไม่เลย) · "
+        "เพิ่ม/ลบไฟล์ได้ใน examples/ กับ scripts/ · form/ กับ check/ แก้ได้แค่เนื้อ · ไม่มีอะไรเปลี่ยน = ไม่ส่ง"),
+     "inputSchema": {"type": "object", "properties": {
+         "factory": {"type": "string"}, "box": {"type": "string"}, "folder": {"type": "string"},
+         "why": {"type": "string", "description": "แก้เพราะอะไร (ภาษาไทย สั้นๆ)"},
+         "agent": AGENT_ARG,
+         "rollback": {"type": "boolean", "description": "ตั้งใจย้อนกลับไปรุ่นเก่า (ค่าปกติ false)"},
+         "try_only": {"type": "boolean", "description": "true = ลองอย่างเดียว บอกผลโดยไม่ส่งจริง"}},
+         "required": ["factory", "box", "folder", "why"], "additionalProperties": False}},
 ]
 
 

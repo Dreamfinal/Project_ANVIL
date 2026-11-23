@@ -1428,6 +1428,28 @@ def team_tool_apply(name: str, body: ToolChanges, tool: dict[str, Any] = Depends
     return apply(_tool_where(name), _tool_who(tool), body)
 
 
+@app.get("/api/team/tool/flows/{name}/boxes/{box}/files/{digest}")
+def team_tool_box_file(name: str, box: str, digest: str, tool: dict[str, Any] = Depends(require_tool)):
+    """A file the box runs now (pull_box, step 2ค): any other file of the store = 404."""
+    from .toolchange import box_file
+    return get_blob(box_file(_tool_where(name), box, digest))
+
+
+@app.put("/api/team/tool/blobs/{digest}")
+async def team_tool_blob_put(digest: str, request: Request, tool: dict[str, Any] = Depends(require_tool_edit)) -> dict[str, Any]:
+    """A file push_box sends (step 2ค): stored as any upload (checked against its sha256, size limited), and noted as
+    this member's for a day: only then may the member's change name it (toolchange._set_files)."""
+    return await _tool_blob_put(digest, request, _tool_who(tool))
+
+
+async def _tool_blob_put(digest: str, request: Request, who: Any) -> dict[str, Any]:
+    from .toolchange import upload_allowed, uploaded
+    await _off_loop(lambda: upload_allowed(get_db(), who))
+    got = await _put_blob(digest, request, known_too=True)  # its bytes checked, even when stored already
+    await _off_loop(lambda: uploaded(get_db(), who, digest))
+    return got
+
+
 @app.get("/api/team/tool/flows/{name}")
 def team_tool_flow(name: str, tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
     from .toolchange import read_flow
@@ -1495,6 +1517,17 @@ def owner_tool_run(run_id: str, box: str | None = None) -> dict[str, Any]:
 def owner_tool_box(name: str, box: str) -> dict[str, Any]:
     from .toolchange import read_box
     return read_box(_tool_where(name), _owner_tool(), box)
+
+
+@app.get("/api/flows/{name}/boxes/{box}/files/{digest}", dependencies=[Depends(require_admin)])
+def owner_tool_box_file(name: str, box: str, digest: str):
+    from .toolchange import box_file
+    return get_blob(box_file(_tool_where(name), box, digest))
+
+
+@app.put("/api/tool/blobs/{digest}", dependencies=[Depends(require_admin)])
+async def owner_tool_blob_put(digest: str, request: Request) -> dict[str, Any]:
+    return await _tool_blob_put(digest, request, _owner_tool())
 
 
 @app.post("/api/flows/{name}/changes/try", dependencies=[Depends(require_admin)])
@@ -3990,6 +4023,13 @@ def team_comments_unreachable(cid: str, body: CommentUnreachable,
 
 @app.put("/api/blobs/{digest}", dependencies=[Depends(worker_or_admin)])
 async def put_blob(digest: str, request: Request) -> dict[str, Any]:
+    return await _put_blob(digest, request)
+
+
+async def _put_blob(digest: str, request: Request, known_too: bool = False) -> dict[str, Any]:
+    """known_too: a file stored already is checked too (its bytes against the sha, its size), not only read through:
+    the AI tool's upload gives the member the right to name the file (Codex 23 Nov 2026: sending any bytes under a
+    known sha got that right). Stored once either way."""
     if not SHA_RE.match(digest):
         raise HTTPException(400, "ชื่อไฟล์ต้องเป็น sha256 ตัวพิมพ์เล็ก")
     from . import blobs
@@ -3997,8 +4037,15 @@ async def put_blob(digest: str, request: Request) -> dict[str, Any]:
     if await _off_loop(lambda: blobs.have(db, [digest])):  # there already: marked used, as a new one would be
         # read the body anyway: answering before it is all in cuts the sender off ("Failed to fetch" through
         # a proxy, 9 Nov 2026: a .anvil file stored twice)
-        async for _chunk in request.stream():
-            pass
+        h, size = hashlib.sha256(), 0
+        async for chunk in request.stream():
+            if known_too:
+                size += len(chunk)
+                if size > MAX_BLOB_BYTES:
+                    raise HTTPException(413, "ไฟล์ใหญ่เกินกำหนด")
+                h.update(chunk)
+        if known_too and h.hexdigest() != digest:
+            raise HTTPException(422, "เนื้อไฟล์ไม่ตรงกับ sha256 ที่ระบุ")
         return {"sha256": digest, "stored": False}
     h, size = hashlib.sha256(), 0
     up = await _off_loop(lambda: blobs.open_upload(db, digest))

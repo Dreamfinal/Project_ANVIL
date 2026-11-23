@@ -178,7 +178,7 @@ class KitTests(unittest.TestCase):
         self.assertIn("function Find-Python".encode(), win, "the worker installer's way of finding Python")
         self.assertNotIn(start["ticket"].encode(), win + mac + off, "the scripts are the same for everyone")
         # the ticket is this member's, once
-        join = lambda: self.s.req("POST", "/api/team/tool/join", {"ticket": start["ticket"]}, {**FAR, "X-Anvil-Tool": "0.3.0"})  # noqa: E731
+        join = lambda: self.s.req("POST", "/api/team/tool/join", {"ticket": start["ticket"]}, {**FAR, "X-Anvil-Tool": "0.4.0"})  # noqa: E731
         s, j = join()
         self.assertEqual((s, j["member"]), (200, "ฝน"), j)
         self.assertEqual(join()[0], 403)
@@ -219,7 +219,7 @@ class KitTests(unittest.TestCase):
         self.assertEqual(len(self.keys()), 1)
         st = self.status()
         self.assertEqual((st["bad"], st["name"], st["role"]), (False, "ฝน", "edit"), st)
-        self.assertEqual(st["versions"]["yours"], "0.3.0")
+        self.assertEqual(st["versions"]["yours"], "0.4.0")
         self.assertTrue(st["guide"].endswith("คู่มือ-AI.md"))
         # the same machine again, from a new zip: its key goes on; one entry each; the new ticket not used
         folder2 = self.unzip()
@@ -506,12 +506,12 @@ class KitTests(unittest.TestCase):
         # 5ข (Codex 22 Nov 2026): one key per machine, its version and when last used · the bar = a machine used in the
         # last 30 days on a version below the latest · the member sees their own keys, the owner everyone's
         me = lambda: self.s.req("GET", "/api/members/me", None, self.web)[1]  # noqa: E731
-        self.assertEqual(me()["tool"], {"latest": "0.3.0", "old": False, "keys": []})
+        self.assertEqual(me()["tool"], {"latest": "0.4.0", "old": False, "keys": []})
         self.assertEqual(self.setup(self.unzip())[0], 0)
         other = self.t.tool_key(self.web)  # a second machine
         self.s.req("GET", "/api/team/tool/me", None, other)
         t = me()["tool"]
-        self.assertEqual((t["old"], [k["version"] for k in t["keys"]]), (False, ["0.3.0", "0.3.0"]))
+        self.assertEqual((t["old"], [k["version"] for k in t["keys"]]), (False, ["0.4.0", "0.4.0"]))
         self.assertTrue(all(set(k) == {"id", "version", "old", "last_seen", "created_at"} for k in t["keys"]), "never a hash")
         from datetime import datetime, timedelta, timezone
         first = self.keys()[0]["id"]
@@ -524,7 +524,7 @@ class KitTests(unittest.TestCase):
         old_one(31)
         self.assertEqual(me()["tool"]["old"], False, "not used for 30 days: no bar")
         mine = next(m for m in self.s.req("GET", "/api/members")[1]["members"] if m["member_id"] == self.m["member_id"])
-        self.assertEqual([k["version"] for k in mine["tool"]["keys"]], ["0.2.0", "0.3.0"], "the owner sees every machine")
+        self.assertEqual([k["version"] for k in mine["tool"]["keys"]], ["0.2.0", "0.4.0"], "the owner sees every machine")
         # a machine that calls now says its version on that call, and the bar follows it
         self.assertEqual(self.s.req("GET", "/api/team/tool/me", None, {**other, "X-Anvil-Tool": "0.2.0"})[0], 200)
         self.assertEqual(me()["tool"]["old"], True)

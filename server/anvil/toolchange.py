@@ -11,6 +11,8 @@ Owner 21 Nov 2026: the team's Claude / Codex dragged boxes on the team web, "ม
                edit_text of a box whose library Agent other boxes use says which (step 2ข, ToolEditText.agent):
                "this_box" = a copy for this box (a new Agent: before None in the plan), "all_boxes" = every box
                using it, here and in the other factories (the boxes themselves are in the scope, not their count)
+               set_files (step 2ค): the box's AGENTS.md and files as pull_box gave them and the member changed them,
+               played as edit_text is (its files: "the box's files" below)
     apply      ส่งจริง: all of the changes or none, through the live room (whoever has the flow open sees it at once)
     recover    a change the Server stopped in the middle of: finished, or put back, before anything else
 
@@ -57,9 +59,9 @@ from . import queue as q
 from .agent_refs import agent_rev, box_agent, ref_of
 from .bodies import AgentCreate, AgentUpdate, ToolChanges, ToolChangesTry
 
-TOOL_LATEST = "0.3.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
+TOOL_LATEST = "0.4.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
 # 0.2.1: the box's shared Agent, this_box / all_boxes, step 2ข · 0.3.0: --setup / --uninstall, finds the owner's
-# new address, step 5)
+# new address, step 5 · 0.4.0: pull_box / push_box, the box's files, step 2ค)
 TOOL_MIN = "0.1.0"     # older than this: refused, "โหลดชุดใหม่จากเว็บทีม"
 DONE, FAILED, STOPPED = "done", "failed", "stopped"
 OPEN_STATES = ("planned", "library", "room", "folder", "undoing")
@@ -237,7 +239,8 @@ def read_box(where: Where, who: Who, box: str) -> dict[str, Any]:
             "inputs": [p.get("name") or p.get("id") for p in node.get("inputs") or []],
             "outputs": [p.get("name") or p.get("id") for p in node.get("outputs") or []],
             "type": ex.get("type"), "agents_md": ex.get("agents_md") if isinstance(ex.get("agents_md"), str) else None,
-            "files": [{"what": w, "sha256": s} for s, w in past.shas_of(ex).items() if w != past.AGENTS_MD],
+            "files": [{"what": w, "sha256": s} for s, w in past.shas_of({k: v for k, v in ex.items() if k != "agents_md"}).items()],
+            **({"places": places_of(ex)} if node.get("kind") == "box" else {}),  # step 2ค: what pull_box writes
             "agent": _agent_seen(where, who, room, aid, lib[aid]["name"]) if aid in lib else None,
             "locked_by": lock["name"] if lock else None,
             "base": {"node": rev(node), "agent": _agent_rev(lib.get(aid)) if aid else None},
@@ -366,6 +369,7 @@ def _error_keys(issues: list[dict[str, Any]]) -> Counter:
 
 
 STRUCTURE = ("add_box", "add_gate", "remove_box", "add_port", "connect", "disconnect")  # step 3: boxes and pipes
+EDITS = ("edit_text", "set_files")  # what a box runs changes: its base is said, a shared Agent says which (2ข, 2ค)
 FREE = ("x", "y")  # where a box sits is not what a change did (moving it meanwhile is not "someone else's")
 
 
@@ -379,7 +383,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     (None: not there), and the ops that write it. A new box gets its id here: ส่งจริง keeps the plan (and the ids) in
     its record, so the same request sent again has the same ids."""
     from .flowcheck import check
-    edits = [c for c in body.changes if c.do == "edit_text"]
+    edits = [c for c in body.changes if c.do in EDITS]
     gone = [c.box for c in body.changes if c.do == "remove_box"]
     need = list(dict.fromkeys([c.box for c in edits] + gone))
     if set(body.base) != set(need):
@@ -486,6 +490,16 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
             nodes[b] = {**nodes[b], "executor": ex}
             boxes[b]["said"].append(f"AGENTS.md: เปลี่ยน {len(c.old)} ตัวอักษร เป็น {len(c.new)} ตัวอักษร")
             told.append({"do": c.do, "box": b, "label": label, "what": boxes[b]["said"][-1], **({"agent": c.agent} if c.agent else {})})
+        elif c.do == "set_files":
+            b = c.box
+            aid = boxes[b]["agent"]
+            label = boxes[b]["label"]
+            ex, what = _set_files(where, who, c, _runs(nodes[b], after_lib), label, boxes[b]["before"])
+            if aid:
+                after_lib[aid]["def"] = {k: v for k, v in ex.items() if k != "agent"}
+            nodes[b] = {**nodes[b], "executor": ex}
+            boxes[b]["said"].append(what)
+            told.append({"do": c.do, "box": b, "label": label, "what": what, **({"agent": c.agent} if c.agent else {})})
         else:
             n = len(said)
             try:
@@ -494,7 +508,11 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
                 raise ToolError(e.status, e.code, e.message) from None
             told.append({"do": c.do, "what": " · ".join(said[n:])})
     if edited:
-        said.insert(0, f"แก้คำสั่งกล่อง {', '.join(boxes[b]['label'] for b in edited)}")
+        filed = {c.box for c in edits if c.do == "set_files"}  # its files said in the history: what changed, place by place
+        heads = ([f"แก้คำสั่งกล่อง {', '.join(boxes[b]['label'] for b in edited if b not in filed)}"] if set(edited) - filed else [])
+        heads += [f"แก้ไฟล์ของกล่อง {boxes[b]['label']}: " + " · ".join(s.removeprefix("ไฟล์: ") for s in boxes[b]["said"])
+                  for b in edited if b in filed]
+        said.insert(0, " · ".join(heads))
     for b in edited:
         if pick[b] == "this_box":
             said.insert(1, f"แยก Agent {lib[copies[boxes[b]['agent']]['of']]['name']} ให้กล่อง {boxes[b]['label']} แล้วแก้")
@@ -547,6 +565,198 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
         "errors_before": sum(before_errors.values()),
         "old": old,
     }
+
+
+# ---------------------------------------------------------------- the box's files (step 2ค)
+# pull_box writes them into a folder of the member's machine, push_box sends back what changed: set_files, played
+# like edit_text (base, the shared Agent's choice, ตรวจผัง, old versions, history). A sha a change names is one the
+# box has now, or one this member uploaded through the tool in the last day (tool_uploads): never any other file
+# of the store (Codex 21 Nov 2026: a key would otherwise reach another factory's files by their sha).
+
+UPLOADS_KEPT = 24 * 3600  # seconds a tool's upload may be named by its member's change
+UPLOADS_HOUR = 300        # files one member's tool uploads in an hour
+PLACES = {"examples": "ตัวอย่าง", "scripts": "สคริปต์", "form_schema": "แบบฟอร์ม", "form_rules": "กติกาของแบบฟอร์ม",
+          "check": "ตัวตรวจหลังงาน"}
+_pdf_texts: dict[str, dict[str, Any]] = {}  # a PDF's sha → its text as stored ({sha256, size, pages, words})
+
+
+def _uploads(db: Database):
+    coll = db.tool_uploads
+    if coll.full_name not in past._indexed:
+        coll.create_index([("member", 1), ("sha", 1)])
+        coll.create_index("at", expireAfterSeconds=2 * UPLOADS_KEPT)  # gone from the list a day after it stops counting
+        past._indexed.add(coll.full_name)
+    return coll
+
+
+def upload_allowed(db: Database, who: Who) -> None:
+    """Before an upload's bytes are read: not more than UPLOADS_HOUR in the last hour."""
+    from datetime import timedelta
+    n = _uploads(db).count_documents({"member": who.id, "at": {"$gte": q.now() - timedelta(hours=1)}})
+    if n >= UPLOADS_HOUR:
+        raise ToolError(429, "UPLOADS_MANY", f"อัปโหลดไฟล์ผ่านเครื่องมือได้ชั่วโมงละไม่เกิน {UPLOADS_HOUR} ไฟล์ · รอสักครู่แล้วส่งใหม่")
+
+
+def uploaded(db: Database, who: Who, sha: str) -> None:
+    """This member's tool stored (or found stored) this file: their change may name it for a day."""
+    _uploads(db).insert_one({"member": who.id, "sha": sha, "at": q.now()})
+
+
+def box_file(where: Where, box: str, sha: str) -> str:
+    """A file the box runs now (pull_box): its sha, or 404 for any other (another box's, another factory's)."""
+    with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
+        node = room.nodes.get(box)
+        if node is None or node.get("kind") != "box":
+            raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มีกล่องรหัส {box} ในโรงงาน {where.name}")
+        aid = box_agent(node)
+        ex = _runs(node, _library(where.db, {aid} if aid else set()))
+    if sha not in _file_shas(ex):
+        raise ToolError(404, "FILE_NOT_IN_BOX", f"กล่อง {box} ไม่มีไฟล์นี้ (อ่านกล่องใหม่ด้วย read_box)")
+    return sha
+
+
+def _file_shas(ex: dict[str, Any]) -> set[str]:
+    """The stored files the box runs (compile.file_refs: a PDF's text and the panel too), never its AGENTS.md text:
+    an example whose bytes are the AGENTS.md is a file of its own (Codex 23 Nov 2026: past.shas_of keys one sha
+    once, the AGENTS.md won and the example could neither be read nor counted as the box's)."""
+    from .compile import file_refs
+    return {f["sha256"] for f in file_refs(ex) if isinstance(f.get("sha256"), str)}
+
+
+def places_of(ex: dict[str, Any]) -> dict[str, Any]:
+    """read_box's "places": the box's files place by place, as pull_box writes them and set_files sets them."""
+    from .compile import SCRIPT_TYPES
+    t = ex.get("type")
+    ref = lambda f: {"name": f.get("name"), "sha256": f.get("sha256"), "size": f.get("size")}  # noqa: E731
+    out: dict[str, Any] = {}
+    if t in ("agent", "agent-python"):
+        out["examples"] = [{**ref(f), **({"text": {"words": f["text"].get("words")}} if isinstance(f.get("text"), dict) else {})}
+                           for f in ex.get("examples") or [] if isinstance(f, dict)]
+    if t in SCRIPT_TYPES:
+        out["scripts"] = [ref(f) for f in ex.get("scripts") or [] if isinstance(f, dict)]
+        if t == "python":
+            out["main"] = ex.get("main")
+    form = ex.get("form") if isinstance(ex.get("form"), dict) else {}
+    for key in ("schema", "rules"):
+        if isinstance(form.get(key), dict):
+            out[f"form_{key}"] = ref(form[key])
+    if isinstance(ex.get("check"), dict):
+        out["check"] = ref(ex["check"])
+    return out
+
+
+def read_pdfs(where: Where, who: Who, body: ToolChangesTry) -> None:
+    """The text of every new PDF example the changes name, read before the room is held (a long PDF takes seconds;
+    the room would wait): the same words the screen stores (/api/examples/pdf-text)."""
+    shas = {f.sha256 for c in body.changes if c.do == "set_files" and c.files is not None and c.files.examples
+            for f in c.files.examples if f.name.lower().endswith(".pdf") and f.sha256 not in _pdf_texts}
+    if not shas:
+        return
+    from datetime import timedelta
+    mine = {d["sha"] for d in _uploads(where.db).find(
+        {"member": who.id, "sha": {"$in": sorted(shas)}, "at": {"$gte": q.now() - timedelta(seconds=UPLOADS_KEPT)}}, {"sha": 1})}
+    for s in sorted(mine):  # a PDF the box has already keeps its text (_set_files): only the member's new ones
+        _pdf_text(where.db, s)
+
+
+def _pdf_text(db: Database, sha: str) -> dict[str, Any]:
+    from . import blobs
+    from .examples import pdf_text
+    known = _pdf_texts.get(sha)
+    if known and blobs.have(db, [known["sha256"]]):
+        return known
+    try:
+        r = pdf_text(blobs.read(db, sha))
+    except blobs.Missing:
+        raise ToolError(404, "FILE_MISSING", "ไฟล์ PDF ที่ส่งไม่มีใน Server (อัปโหลดใหม่ด้วย push_box)") from None
+    except ValueError as e:
+        raise ToolError(422, "PDF_UNREADABLE", f"อ่าน PDF ไม่ได้: {e}") from None
+    stored = blobs.put(db, r["text"].encode("utf-8"))
+    if len(_pdf_texts) > 500:
+        _pdf_texts.clear()
+    _pdf_texts[sha] = {"sha256": stored["sha256"], "size": stored["size"], "pages": r["pages"], "words": r["words"]}
+    return _pdf_texts[sha]
+
+
+def _set_files(where: Where, who: Who, c: Any, ex: dict[str, Any], label: str, was: dict[str, Any]) -> tuple[dict[str, Any], str]:
+    """The box's executor with these files (c: ToolSetFiles) · what it says ("ไฟล์: AGENTS.md · ตัวอย่าง +1 −0")."""
+    from datetime import timedelta
+
+    from . import blobs
+    from .compile import SCRIPT_TYPES
+    from .pyscan import needed_packages
+    t = ex.get("type")
+    out = dict(ex)
+    said: list[str] = []
+    if c.agents_md is not None:
+        if not isinstance(ex.get("agents_md"), str):
+            raise ToolError(422, "NO_AGENTS_MD", f"กล่อง {label} ไม่มีคำสั่ง (AGENTS.md) (เป็นกล่องแบบ {t}) · เอา agents_md ออก")
+        text = c.agents_md.replace("\r\n", "\n")  # a file written on Windows: as the box keeps it (past.text_sha)
+        if text != ex["agents_md"]:
+            out["agents_md"] = text
+            said.append("AGENTS.md")
+    f = c.files
+    if f is not None:
+        put = sorted(f.model_fields_set)
+        sent = [x for k in put for x in (getattr(f, k) if isinstance(getattr(f, k), list) else [getattr(f, k)])]
+        new = sorted({x.sha256 for x in sent} - _file_shas(was))
+        if new:
+            mine = {d["sha"] for d in _uploads(where.db).find(
+                {"member": who.id, "sha": {"$in": new}, "at": {"$gte": q.now() - timedelta(seconds=UPLOADS_KEPT)}}, {"sha": 1})}
+            if set(new) - mine:
+                names = [x.name for x in sent if x.sha256 in set(new) - mine]
+                raise ToolError(403, "FILE_NOT_YOURS", f"ไฟล์ {', '.join(dict.fromkeys(names))} ของกล่อง {label} ไม่ใช่ไฟล์ที่กล่องมีอยู่ "
+                                "และไม่ได้อัปโหลดผ่านเครื่องมือนี้ในวันนี้ · ส่งด้วย push_box (มันอัปโหลดให้เอง)")
+            missing = set(new) - blobs.have(where.db, new)
+            if missing:
+                raise ToolError(404, "FILE_MISSING", f"ไฟล์ {', '.join(x.name for x in sent if x.sha256 in missing)} ไม่มีใน Server แล้ว · ส่งใหม่ด้วย push_box")
+        size = lambda s: blobs.stream(where.db, s).length  # noqa: E731
+        for key, words in (("examples", "ตัวอย่าง"), ("scripts", "สคริปต์")):
+            if key not in put:
+                continue
+            if (key == "examples" and t not in ("agent", "agent-python")) or (key == "scripts" and t not in SCRIPT_TYPES):
+                raise ToolError(422, "PLACE_NOT_HERE", f"กล่อง {label} (แบบ {t}) ไม่มี{words} · เอา {key} ออก")
+            old = [x for x in ex.get(key) or [] if isinstance(x, dict)]
+            by = {(x.get("name"), x.get("sha256")): x for x in old}
+            lst = []
+            for x in getattr(f, key):
+                keep = by.get((x.name, x.sha256))
+                if keep is not None:
+                    lst.append(keep)  # as it is: its size, a PDF's text
+                    continue
+                e: dict[str, Any] = {"name": x.name, "sha256": x.sha256, "size": size(x.sha256)}
+                if key == "examples" and x.name.lower().endswith(".pdf"):
+                    e["text"] = _pdf_text(where.db, x.sha256)
+                lst.append(e)
+            keys_old, keys_new = [(x.get("name"), x.get("sha256")) for x in old], [(x["name"], x["sha256"]) for x in lst]
+            if keys_old == keys_new:
+                continue
+            out[key] = lst
+            plus, minus = sum(1 for k in keys_new if k not in keys_old), sum(1 for k in keys_old if k not in keys_new)
+            said.append(f"{words} +{plus} −{minus}" if plus or minus else f"{words} เรียงใหม่")
+            if key == "scripts":  # the packages they import: found again, as the screen does on an upload
+                out["packages"] = needed_packages({x["name"]: blobs.read(where.db, x["sha256"]).decode("utf-8", "replace") for x in lst})
+        for key in ("form_schema", "form_rules", "check"):
+            if key not in put:
+                continue
+            x = getattr(f, key)
+            holder = dict(ex.get("form") or {}) if key != "check" else None
+            cur = (holder or {}).get(key[5:]) if holder is not None else ex.get("check")
+            if not isinstance(cur, dict):
+                raise ToolError(422, "PLACE_NOT_HERE", f"กล่อง {label} ไม่มี{PLACES[key]} · เพิ่มหรือเอาออกทำบนจอ ส่งได้แค่เนื้อใหม่ของไฟล์ที่มีอยู่")
+            if cur.get("name") != x.name:
+                raise ToolError(422, "FILE_RENAMED", f"{PLACES[key]} ของกล่อง {label} ชื่อ {cur.get('name')} · เปลี่ยนชื่อไม่ได้ ส่งเนื้อใหม่ในชื่อเดิม")
+            if cur.get("sha256") == x.sha256:
+                continue
+            ref = {**cur, "sha256": x.sha256, "size": size(x.sha256)}
+            if holder is not None:
+                out["form"] = {**(out.get("form") or holder), key[5:]: ref}
+            else:
+                out["check"] = ref
+            said.append(f"{PLACES[key]}แทน")
+    if not said:
+        raise ToolError(422, "NOTHING_CHANGES", f"ไฟล์ที่ส่งของกล่อง {label} เหมือนที่กล่องมีอยู่แล้วทุกไฟล์ ไม่มีอะไรเปลี่ยน")
+    return out, "ไฟล์: " + " · ".join(said)
 
 
 # ---------------------------------------------------------------- boxes and pipes (step 3)
@@ -862,7 +1072,9 @@ def _shown(plan: dict[str, Any]) -> dict[str, Any]:
 
 
 def attempt(where: Where, who: Who, body: ToolChangesTry) -> dict[str, Any]:
-    """ลอง. Writes nothing: the room, the library, the history and the old versions are as they were."""
+    """ลอง. Writes nothing: the room, the library, the history and the old versions are as they were (a new PDF's
+    text is stored, as the screen stores it on an upload: read_pdfs)."""
+    read_pdfs(where, who, body)
     with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
         plan = _plan(where, room, who, body)
     out = _shown(plan)
@@ -898,6 +1110,7 @@ def _requests(where: Where):
 def apply(where: Where, who: Who, body: ToolChanges) -> dict[str, Any]:
     """ส่งจริง: everything or nothing (module docstring)."""
     reqs = _requests(where)
+    read_pdfs(where, who, body)
     with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
         doc = reqs.find_one({"member_id": who.id, "request_id": body.request_id})
         again = None
