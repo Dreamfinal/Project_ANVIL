@@ -44,7 +44,7 @@ import NotesTab, { NoteDialog } from "./NotesTab";
 import type { SideTab } from "./Palette";
 import { same, useUndo } from "./undo";
 import { KIND_ICON, forCheck, isKind, useAgentLibrary } from "./agents/useLibrary";
-import type { LibAgentInfo, Pick } from "./api";
+import type { LibAgentInfo, Pick, WherePiece } from "./api";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
@@ -1706,6 +1706,47 @@ function Editor() {
     setEdges((es) => es.map((e) => ({ ...e, selected: e.id === edgeId })));
   };
 
+  /** 📍 a press on a piece of the run bar's "ชิ้นงานอยู่ที่ไหน" (owner 26 Nov 2026: "เมื่อกดที่ชิ้นงาน หน้าต่างผังจะเลื่อนไป
+   *  ที่กล่องนั้นให้เลย"): the folded groups around the box open (outermost first, as a press on each would), then the
+   *  view goes to it and rings it (no selection: the panel on the right stays as it was) */
+  const goToBox = (node: string) => {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const n = byId.get(node);
+    if (!n) { say("กล่องนี้ไม่อยู่ในผังที่เปิดอยู่แล้ว (อาจถูกลบหรือเปลี่ยนไปหลังรอบนี้)"); return; }
+    const folded: string[] = [];
+    for (let p = n.parentId ? byId.get(n.parentId) : undefined; p; p = p.parentId ? byId.get(p.parentId) : undefined)
+      if (p.type === "group" && p.data.collapsed) folded.unshift(p.id);
+    folded.forEach(toggleCollapse);
+    let tries = 0;
+    const go = () => {
+      const m = rf.getInternalNode(node);
+      if ((!m || m.hidden || !m.measured.width) && tries++ < 10) { window.setTimeout(go, 60); return; }
+      if (!m) return;
+      const { x, y } = m.internals.positionAbsolute;
+      setFollow(false);
+      rf.setCenter(x + (m.measured.width ?? 200) / 2, y + (m.measured.height ?? 100) / 2, { zoom: Math.max(rf.getZoom(), 0.9), duration: 500 });
+      flashWork(node);
+    };
+    window.setTimeout(go, folded.length ? 60 : 0);
+  };
+  // a piece in another factory of a group run: that factory opens (its run bar with it), then the view goes there
+  const [goAfterOpen, setGoAfterOpen] = useState<{ flow: string; node: string; at: number } | null>(null);
+  const goToPiece = (p: WherePiece) => {
+    if (p.flow === name) { goToBox(p.node); return; }
+    if (TEAM) { say(`ชิ้นนี้อยู่ในโรงงาน ${p.flow} · เปิดโรงงานนั้นจากแถบซ้ายเพื่อดูกล่อง ${p.label}`); return; }
+    keepRunOf(p.flow, p.run_id);
+    setGoAfterOpen({ flow: p.flow, node: p.node, at: Date.now() });
+    openProject(p.flow);
+  };
+  const openedFor = goAfterOpen && goAfterOpen.flow === name && nodes.some((n) => n.id === goAfterOpen.node);
+  useEffect(() => {
+    if (!goAfterOpen || !openedFor) return;
+    if (Date.now() - goAfterOpen.at > 30_000) { setGoAfterOpen(null); return; } // the factory did not open (left on purpose)
+    const t = window.setTimeout(() => { setGoAfterOpen(null); goToBox(goAfterOpen.node); }, 300);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- goToBox is new each render; run once the factory is on the board
+  }, [goAfterOpen, openedFor]);
+
   // ---------- files ----------
   /** save: a project into its folder (refused with ChangedOutside when another program changed it since),
    *  an old-style flow into data/flows */
@@ -1990,7 +2031,7 @@ function Editor() {
     onLocal: (a: "start" | "stop") => (a === "start" ? startLocalWorker() : stopLocalWorker()) });
   const runPanelProps = useSteadyProps({ portLabel, boxLabel: label, onClose: closeRun,
     openPiece: (node: string, piece: string) => { setStockWaiting(false); setStockFocus(piece); setStockOpen(node); },
-    useAsExample: addAsExample, canTakeExamples: (b: string) => !!agentBox(b),
+    goToPiece, useAsExample: addAsExample, canTakeExamples: (b: string) => !!agentBox(b),
     statsMode, setStatsMode, flowRuns: flowStats?.runs ?? null });
   return (
     <EditorContext.Provider value={board}><PulseContext.Provider value={pulseBox}>

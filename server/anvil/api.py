@@ -2172,6 +2172,9 @@ def team_run_detail(run_id: str, what: str, box: str | None = None, member: dict
         return q.job_logs(db, run_id)
     if what == "rolls":
         return q.run_rolls(db, run_id)
+    if what == "where":
+        from .stock import run_where
+        return run_where(db, run_id)
     raise HTTPException(404, "ไม่รู้จักคำขอนี้")
 
 
@@ -3629,6 +3632,13 @@ def run_read_checks(run_id: str) -> list[dict[str, Any]]:
 def run_rolls(run_id: str) -> list[dict[str, Any]]:
     """What the control panels' random controls rolled in this run, against what was set."""
     return q.run_rolls(get_db(), run_id)
+
+
+@app.get("/api/runs/{run_id}/where", dependencies=[Depends(require_admin)])
+def run_where(run_id: str) -> dict[str, Any]:
+    """📍 where each piece of the run is now (stock.run_where); the team's pair is /api/team/runs/{run_id}/where."""
+    from .stock import run_where as where
+    return where(get_db(), run_id)
 
 
 @app.get("/api/runs/{run_id}/logs", dependencies=[Depends(require_admin)])

@@ -222,6 +222,12 @@ export type LogRef = { attempt: number; ok: boolean; sha256: string; size: numbe
 /** what each random control of a box's panel rolled in a run (counts), against what was set (% shares) */
 export type BoxRolls = { box: string; label: string; jobs: number;
   controls: { id: string; name: string; type: string; set: Record<string, number>; counts: Record<string, number> }[] };
+/** 📍 where a piece of a run is now (owner 26 Nov 2026: "ตอนที่รันจบ ชิ้นงานแต่ละชิ้นคาอยู่กล่องไหน"), one row per story and
+ *  place: n = ชิ้นที่ (0 = not known) · groups = the groups the box sits in, outermost first · to = the boxes it waits for */
+export type WhereKind = "failed" | "held" | "cancelled" | "doing" | "queued" | "join" | "gate" | "parked" | "sent" | "store" | "result";
+export type WherePiece = { n: number; trace: string | null; flow: string; run_id: string; node: string; label: string;
+  groups: { id: string; label: string }[]; kind: WhereKind; count: number; to: string[]; why?: string; port?: string };
+export type RunWhere = { pieces: WherePiece[]; more: number };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: string | null; at: string | null;
   /** the files the job that made this piece got (to show what the box itself added) */
@@ -589,6 +595,7 @@ export const api = {
   readChecks: (id: string) => call<ReadCheck[]>("GET", `/api/runs/${id}/read-checks`),
   runLogs: (id: string) => call<BoxLogs[]>("GET", `/api/runs/${id}/logs`),
   runRolls: (id: string) => call<BoxRolls[]>("GET", `/api/runs/${id}/rolls`),
+  runWhere: (id: string) => call<RunWhere>("GET", `/api/runs/${id}/where`),
   scriptPackages: (scripts: FileRef[]) =>
     call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages",
       { scripts: scripts.map(({ name, sha256, size }) => ({ name, sha256, size })) }),  // server bodies.ScriptFile

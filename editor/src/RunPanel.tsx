@@ -1,5 +1,6 @@
-import { memo, useState } from "react";
-import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus } from "./api";
+import { memo, useEffect, useState } from "react";
+import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus,
+  type RunWhere, type WhereKind, type WherePiece } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
 import StartWorker from "./StartWorker";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
@@ -16,6 +17,8 @@ type Props = {
   statsMode?: "run" | "all"; setStatsMode?: (m: "run" | "all") => void; flowRuns?: number | null;
   /** "ดูแฟ้มใน 6.4" (phase 7 item 116): open a store at the very piece a failed job left there */
   openPiece?: (node: string, piece: string) => void;
+  /** 📍 a press on a piece of the "ชิ้นงานอยู่ที่ไหน" list: the board goes to its box (another factory: opens it first) */
+  goToPiece?: (p: WherePiece) => void;
 };
 
 /** the first line of a long error, short enough for one row (the whole text is on hover) */
@@ -64,6 +67,87 @@ function Failing({ run, openPiece }: { run: RunStatus; openPiece?: (node: string
   );
 }
 
+/** 📍 where each piece is, in words (one row: one story at one place) */
+const WHERE_TEXT: Record<WhereKind, (p: WherePiece) => string> = {
+  failed: () => "⛔ พังค้างที่กล่องนี้",
+  held: () => "⏸ หยุดไว้ ยังไม่ได้ทำ (รันต่อได้)",
+  cancelled: () => "✖ ยกเลิกตอนรอกล่องนี้",
+  doing: () => "⚙ กำลังทำ",
+  queued: () => "⏳ รอเครื่องมาทำ",
+  join: () => "⏳ รอของอีกขาให้ครบ",
+  gate: () => "⏳ รออยู่ที่เกตนี้",
+  parked: (p) => `📦 คาไว้ รอเข้า ${p.to.join(", ")}${p.why && WHY[p.why] ? ` (${WHY[p.why]})` : ""}`,
+  sent: () => "📨 ส่งไปถึงแล้ว รอที่ช่องรับนี้ (ยังไม่มีรอบไหนหยิบไปทำ)",
+  store: () => "📥 เก็บไว้ในกล่องเก็บของ",
+  result: (p) => `✅ ถึงปลายทาง${p.port ? ` (ออกทาง "${p.port}")` : ""}`,
+};
+const WHY: Record<string, string> = { OUT_OF_RANGE: "อยู่นอกช่วงที่รัน", VALVE_CLOSED: "วาล์วปิด", BOX_FULL: "กล่องรับครบเพดานแล้ว", SENT_IN: "ปล่อยออกจากกล่องเก็บของ" };
+const KIND_SHORT: Record<WhereKind, string> = { failed: "⛔ พัง", held: "⏸ หยุดไว้", cancelled: "✖ ยกเลิก", doing: "⚙ กำลังทำ", queued: "⏳ รอเครื่อง",
+  join: "⏳ รอของอีกขา", gate: "⏳ รอที่เกต", parked: "📦 คาไว้", sent: "📨 ส่งไปโรงงานอื่น", store: "📥 เก็บไว้", result: "✅ ถึงปลายทาง" };
+const groupText = (label: string) => (label.startsWith("กรุ๊ป") ? label : `กรุ๊ป ${label}`);
+/** rows drawn at first in the 📍 list, then this many more per click */
+const WHERE_PAGE = 20;
+
+/** 📍 ชิ้นงานอยู่ที่ไหน (owner 26 Nov 2026: "ตอนที่รันจบ (หรือหยุด) ชิ้นงานแต่ละชิ้นคาอยู่กล่องไหน", ชิ้นที่ 1 อยู่ โรงงาน AAA ·
+ *  กรุ๊ป 3 · กล่อง 3.7, and a press on it takes the board to that box): once the run is over, read from the Server
+ *  (stock.run_where) each time what it counts moves. Only what the Server says; nothing is worked out here. */
+function Whereabouts({ run, goToPiece }: { run: RunStatus; goToPiece?: (p: WherePiece) => void }) {
+  const over = run.state === "finished" || run.state === "stopped" || run.state === "cancelled";
+  const j = run.jobs;
+  const key = over ? [run.run_id, run.state, j.DONE, j.FAILED, j.DEAD, j.HELD, j.CANCELLED, run.results, run.dropped].join("|") : null;
+  const [where, setWhere] = useState<{ key: string; got: RunWhere | null; error?: string } | null>(null);
+  const [open, setOpenState] = useState(() => { try { return localStorage.getItem("anvil.runpanel.where") !== "0"; } catch { return true; } });
+  const setOpen = (v: boolean) => { setOpenState(v); try { localStorage.setItem("anvil.runpanel.where", v ? "1" : "0"); } catch { /* ignore */ } };
+  const [shown, setShown] = useState(WHERE_PAGE);
+  useEffect(() => {
+    if (!key) return;
+    let gone = false;
+    api.runWhere(run.run_id).then((got) => { if (!gone) setWhere({ key, got }); })
+      .catch((e: Error) => { if (!gone) setWhere({ key, got: null, error: e.message }); });
+    return () => { gone = true; };
+  }, [key, run.run_id]);
+  useEffect(() => setShown(WHERE_PAGE), [run.run_id]);
+  if (!over || !where || !where.key.startsWith(`${run.run_id}|`)) return null;
+  // a Server started before this list existed answers "Not Found" (the team route: "ไม่รู้จักคำขอนี้"): nothing to
+  // show until it starts again with it · local to this list (the page is live vite, the Server restarts only when free)
+  if (!where.got && (where.error === "Not Found" || where.error === "ไม่รู้จักคำขอนี้")) return null;
+  if (!where.got) return <div className="where-strip small muted">📍 อ่านไม่ได้ว่าชิ้นงานอยู่ที่ไหน: {where.error}</div>;
+  const rows = where.got.pieces;
+  if (!rows.length) return <div className="where-strip small muted">📍 ไม่มีชิ้นงานของรอบนี้คาอยู่ที่ไหนแล้ว</div>;
+  const kinds = new Map<WhereKind, number>();
+  for (const p of rows) kinds.set(p.kind, (kinds.get(p.kind) ?? 0) + p.count);
+  const stories = new Set(rows.map((p) => `${p.flow}|${p.trace}`)).size;
+  return (
+    <div className="where-strip small">
+      <button className="link where-head" onClick={() => setOpen(!open)} title={open ? "ซ่อนรายการ" : "ดูทีละชิ้น กดที่ชิ้นไหน ผังจะเลื่อนไปที่กล่องนั้น"}>
+        {open ? "▾" : "▸"} 📍 ชิ้นงานอยู่ที่ไหน{run.state === "finished" ? "ตอนจบ" : "ตอนหยุด"} · {stories.toLocaleString()} ชิ้น
+      </button>
+      <span className="muted"> · {[...kinds].map(([k, n]) => `${KIND_SHORT[k]} ${n.toLocaleString()}`).join(" · ")}</span>
+      {open && <>
+        {rows.slice(0, shown).map((p, i) => {
+          const place = [`โรงงาน ${p.flow}`, ...p.groups.map((g) => groupText(g.label)),
+            `${p.kind === "gate" || p.kind === "store" || p.kind === "sent" ? "" : "กล่อง "}${p.label}`].join(" · ");
+          return (
+            <div key={`${p.run_id}|${p.trace}|${p.kind}|${p.node}|${i}`} className="where-row">
+              <button className="link" onClick={() => goToPiece?.(p)} disabled={!goToPiece}
+                title={`กดเพื่อเลื่อนผังไปที่ ${p.label}${p.trace ? ` · เรื่อง ${p.trace.slice(-6)}` : ""}`}>
+                <b>{p.n ? `ชิ้นที่ ${p.n}` : "ชิ้นงาน"}</b> อยู่ {place}
+              </button>
+              <span className={p.kind === "failed" ? "lv-error" : p.kind === "result" ? "lv-ok" : "muted"}>
+                {" "}{WHERE_TEXT[p.kind](p)}{p.count > 1 ? ` × ${p.count.toLocaleString()}` : ""}</span>
+            </div>
+          );
+        })}
+        {rows.length > shown && (
+          <button className="link small" onClick={() => setShown((n) => n + WHERE_PAGE)}>
+            แสดงอีก {Math.min(WHERE_PAGE, rows.length - shown)} แถว (เหลือ {rows.length - shown})</button>
+        )}
+        {where.got.more > 0 && <div className="muted">และอีก {where.got.more.toLocaleString()} แถวที่ไม่ได้แสดง</div>}
+      </>}
+    </div>
+  );
+}
+
 const STATE: Record<RunStatus["state"], string> = {
   running: "กำลังรัน", waiting: "รอที่เกต", finished: "เสร็จแล้ว", cancelled: "ยกเลิกแล้ว",
   stopping: "กำลังหยุด", stopped: "หยุดแล้ว",
@@ -84,7 +168,7 @@ const PAGE = 50;
 const need = (t: string) => (t.startsWith("py:") ? `แพ็กเกจ Python ${t.slice(3)}` : t === "codex" || t === "claude" ? `${t} CLI` : `แท็ก ${t}`);
 
 function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExamples,
-  statsMode = "run", setStatsMode, flowRuns, openPiece }: Props) {
+  statsMode = "run", setStatsMode, flowRuns, openPiece, goToPiece }: Props) {
   const [results, setResults] = useState<ResultItem[] | null>(null);
   const [shown, setShown] = useState(PAGE);  // results drawn
   const [logsShown, setLogsShown] = useState<Record<string, number>>({});  // log rows drawn, per box
@@ -278,6 +362,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
       ))}
       </>}
       <Failing run={run} openPiece={openPiece} />
+      <Whereabouts run={run} goToPiece={goToPiece} />
 
       {results && (
         <div className="modal-back" onClick={() => setResults(null)}>

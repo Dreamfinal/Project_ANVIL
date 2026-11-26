@@ -1533,6 +1533,11 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .fail-strip { padding: 4px 10px 6px; border-top: 1px solid #f0d6d2; max-height: 150px; overflow: auto; }
 .fail-row { padding: 2px 0; line-height: 1.45; }
 .fail-to { margin-left: 18px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+/* 📍 where each piece of a run is, once it is over (RunPanel Whereabouts): a press goes to the box */
+.where-strip { padding: 4px 10px 6px; border-top: 1px solid var(--line, #e4e1da); max-height: 180px; overflow: auto; }
+.where-head { font-weight: 600; }
+.where-row { padding: 1px 0 1px 18px; line-height: 1.45; }
+.where-row .link { text-align: left; }
 .port-fail { flex: none; margin-right: 4px; padding: 0 4px; border-radius: 4px; background: #fde8e6; color: #b3261e; font-size: 10px; font-weight: 600; }
 .peek-piece.focus { outline: 2px solid #e8833a; outline-offset: 2px; }
 /* the flow check: one row per kind, open to each box (phase 7 item 120) */

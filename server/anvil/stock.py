@@ -1516,3 +1516,134 @@ def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, b
 
 class _Gone(Exception):
     """↻ ทำใหม่: the pieces of that job left the store a moment ago (another press): nothing of this job is sent."""
+
+
+# --------------------------------------------------------------------------- where a run's pieces are (📍)
+# Owner 26 Nov 2026: the run bar says how long, how many tokens and what failed, but not "ตอนที่รันจบ ชิ้นงานแต่ละชิ้น
+# คาอยู่กล่องไหน" (ชิ้นที่ 1 อยู่ โรงงาน AAA · กรุ๊ป 3 · กล่อง 3.7), and a press on a piece takes the board to that box.
+# Read from what the run keeps (its packets, jobs, gate holds), as they are now: a piece a later run already took on is
+# no longer listed. A run of a group (10F) lists the pieces of every factory of its group.
+MAX_WHERE = 300  # rows one answer lists (the rest are counted in "more")
+# the kinds of rows, in the order the list shows them within a story (failed first: that is what needs a look)
+WHERE_KINDS = ("failed", "held", "cancelled", "doing", "queued", "join", "gate", "parked", "sent", "store", "result")
+
+
+def _group_path(flow: dict[str, Any] | None) -> dict[str, list[dict[str, str]]]:
+    """node → the groups it sits in, outermost first, from the flow the run was published from."""
+    nodes = {n["id"]: n for n in (flow or {}).get("nodes") or [] if isinstance(n, dict) and n.get("id")}
+    out: dict[str, list[dict[str, str]]] = {}
+    for nid, n in nodes.items():
+        path: list[dict[str, str]] = []
+        seen: set[str] = set()
+        p = n.get("parent")
+        while p and p in nodes and p not in seen:  # a broken file with a loop stops at the second visit
+            seen.add(p)
+            path.insert(0, {"id": p, "label": str(nodes[p].get("label") or p)})
+            p = nodes[p].get("parent")
+        out[nid] = path
+    return out
+
+
+def _run_where(db: Database, f: store.FactoryDB, run: dict[str, Any]) -> list[dict[str, Any]]:
+    """The rows of one run: one per story and place (pieces of one story at one place, many pipe copies, are one row)."""
+    from .factories import INBOX
+    run_id, flow = run["_id"], run.get("name") or ""
+    mine = q._version(f, run["version_id"], with_flow=True)
+    latest = _latest(f) or mine
+    compiled = latest["compiled"]  # the pipes as they are now, as 📦 on the boxes counts them
+    routes = _open_routes(f, flow, compiled)
+    stores = _stores(compiled)
+    groups = _group_path(mine.get("flow"))
+    named = {k: s.get("label", k) for c in (mine["compiled"], compiled) for part in ("boxes", "gates")
+             for k, s in (c.get(part) or {}).items()}
+    ports = {f"{b}:{p['id']}": p.get("name") or p["id"]
+             for c in (mine["compiled"], compiled) for b, s in (c.get("boxes") or {}).items() for p in s.get("outputs") or []}
+    # story numbers (ชิ้นที่): what was put in, in the order it was put in (one start makes them all in the same
+    # millisecond, so the order they were written in, not their time), then the stories boxes made on the way
+    order: dict[str, int] = {}
+    for p in f.packets.find({"run_id": run_id, "origin": None}, {"trace": 1}):
+        if p.get("trace"):
+            order.setdefault(p["trace"], len(order) + 1)
+    for row in f.packets.aggregate([{"$match": {"run_id": run_id}}, {"$group": {"_id": "$trace", "t": {"$min": "$created_at"}}},
+                                    {"$sort": {"t": 1, "_id": 1}}]):
+        if row["_id"]:
+            order.setdefault(row["_id"], len(order) + 1)
+    rows: dict[tuple[Any, ...], dict[str, Any]] = {}
+
+    def add(kind: str, node: str, trace: str | None, *, why: str | None = None, to: list[str] | None = None,
+            port: str | None = None, there: str | None = None, label: str | None = None) -> None:
+        if trace and trace not in order:
+            order[trace] = len(order) + 1
+        key = (kind, there or flow, node, trace, why, port)
+        r = rows.get(key)
+        if r is None:
+            r = rows[key] = {"n": order.get(trace or "", 0), "trace": trace, "flow": there or flow, "run_id": run_id,
+                             "node": node, "label": label or named.get(node, node),
+                             "groups": [] if there else groups.get(node, []), "kind": kind, "count": 0, "to": [],
+                             **({"why": why} if why else {}), **({"port": port} if port else {})}
+        r["count"] += 1
+        for t in to or ():
+            if t not in r["to"]:
+                r["to"].append(t)
+
+    fields = {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "sent_in": 1, "trace": 1, "drop_reason": 1}
+    for p in f.packets.find({**PARKED, "run_id": run_id}, fields):
+        if not _visible(p, routes):
+            continue
+        node, port, pending = _where(p, routes)
+        if node in stores:
+            add("store", node, p.get("trace"))
+        elif pending:
+            add("parked", node, p.get("trace"), why=p.get("drop_reason"), to=[named.get(d, d) for d, _ in pending])
+        else:
+            add("result", node, p.get("trace"), port=ports.get(f"{node}:{port}", port))
+    # sent to another factory and not taken there yet (10F): it waits in that factory's 📥 ช่องรับ
+    sent = list(f.packets.find({"run_id": run_id, "sent_to": {"$exists": True}, "deleted": {"$ne": True}}, {"sent_to": 1, "trace": 1}))
+    if sent:
+        inbox = store.central(db)[INBOX]
+        waiting = {d["_id"] for d in inbox.find({"_id": {"$in": [p["sent_to"].get("id") for p in sent]}, "status": "waiting"}, {"_id": 1})}
+        theirs: dict[str, dict[str, str]] = {}
+        for p in sent:
+            to = p["sent_to"]
+            if to.get("id") not in waiting:
+                continue
+            if to["flow"] not in theirs:
+                other = _factory(db, to["flow"])
+                v = _latest(other) if other is not None else None
+                theirs[to["flow"]] = {k: s.get("label", k) for k, s in (((v or {}).get("compiled") or {}).get("gates") or {}).items()}
+            add("sent", to["inbox"], p.get("trace"), there=to["flow"], label=theirs[to["flow"]].get(to["inbox"], to["inbox"]))
+    kinds = {"HELD": "held", "FAILED": "failed", "DEAD": "failed", "CANCELLED": "cancelled", "READY": "queued", "CLAIMED": "doing"}
+    for j in f.jobs.find({"run_id": run_id, "status": {"$in": list(kinds)}}, {"box": 1, "status": 1, "trace": 1, "failed_to": 1}):
+        if j["status"] in ("FAILED", "DEAD") and j.get("failed_to"):
+            continue  # its files went out of "⚠ ทางของงานพัง": listed where they went
+        add(kinds[j["status"]], j["box"], j.get("trace"))
+    for b in f.join_buffers.find({"run_id": run_id}, {"box": 1, "trace": 1}):
+        add("join", b["box"], b.get("trace"))
+    for g in f.gate_held.find({"$or": [{"run_id": run_id}, {"runs": run_id}]}, {"gate": 1, "trace": 1, "traces": 1}):
+        for t in [g["trace"]] if g.get("trace") else (g.get("traces") or [None]):
+            add("gate", g["gate"], t)
+    return list(rows.values())
+
+
+def run_where(db: Database, run_id: str, limit: int = MAX_WHERE) -> dict[str, Any]:
+    """📍 where each piece of this run (and of the other factories of its group) is now: {pieces: [{n (ชิ้นที่; 0 = not
+    known), trace, flow, run_id, node, label, groups [{id, label}] outermost first, kind (one of WHERE_KINDS), count,
+    to [labels of the boxes it waits for], why?, port?}], more}. This run's factory first, then story by story."""
+    f = q.on_run(db, run_id)
+    run = f.runs.find_one({"_id": run_id}, {"version_id": 1, "name": 1, "group": 1})
+    if not run:
+        raise q.QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    rows = _run_where(db, f, run)
+    if run.get("group"):
+        from .factories import group_of
+        for x in group_of(db, run_id):
+            try:
+                g = q.on_run(db, x["run_id"])
+            except q.QueueError:
+                continue  # a factory of the group deleted since
+            other = g.runs.find_one({"_id": x["run_id"]}, {"version_id": 1, "name": 1})
+            if other:
+                rows += _run_where(db, g, other)
+    rank = {k: i for i, k in enumerate(WHERE_KINDS)}
+    rows.sort(key=lambda r: (r["run_id"] != run_id, r["flow"], r["n"] or 10**9, rank.get(r["kind"], 99), r["label"]))
+    return {"pieces": rows[:limit], "more": max(0, len(rows) - limit)}
