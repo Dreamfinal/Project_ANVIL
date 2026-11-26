@@ -1448,7 +1448,7 @@ def redo_target(compiled: dict[str, Any], job: dict[str, Any] | None, failed: di
 def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, by: str) -> dict[str, Any]:
     """"↻ ทำใหม่ที่ …": failed pieces kept in the 📥 กล่องเก็บของ gate go back to the way in of the box that failed,
     waiting for "▶" there (no run, no AI here). ids = these pieces; ALL = every failed piece it keeps. One job's
-    pieces go back together as the job got them, on one new story; the pieces leave the store, once: pressed twice at
+    pieces go back together as the job got them, on the job's own story; the pieces leave the store, once: pressed twice at
     the same moment, the second finds them gone ("already"). Not sent: that box or its ports are gone, the job had
     several pieces on one port, or the job is not found ("stayed", with why)."""
     ids = _picked(ids)
@@ -1465,7 +1465,7 @@ def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, b
         fl = _failed(p)
         if fl:
             by_job.setdefault(fl["job"], []).append(p)
-    jobs = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": list(by_job)}}, {"inputs": 1, "run_id": 1, "box": 1})}
+    jobs = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": list(by_job)}}, {"inputs": 1, "run_id": 1, "box": 1, "trace": 1})}
     plan: list[tuple[str, dict[str, Any], list[dict[str, Any]]]] = []
     stayed: list[dict[str, str]] = []
     for jid, pkts in by_job.items():
@@ -1484,7 +1484,10 @@ def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, b
                                      {"$set": {"moved_to": box, "moved_at": q.now()}}, session=s).modified_count
         if left != len(pkts):
             raise _Gone
-        trace = q.new_id("tr")  # one story: a box waiting for all its ports takes them as one job
+        # the story the job was on (phase 7 item 194, owner 26 Nov 2026: "เอาแบบ ก"): a job's pieces were all on its trace,
+        # so they still go as one job; a new story id here made an AND "จับคู่" after the box wait for ever (the picture
+        # of Part 2 sent back by ↻ never met its article at 4.1) · a new one only for a job from before traces were kept
+        trace = job.get("trace") or q.new_id("tr")
         for port, (pid,) in job["inputs"].items():
             o = originals.get(pid)
             if o is None:  # the job's own packet is gone: the copy the store kept, without the failure mark

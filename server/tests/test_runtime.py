@@ -4281,6 +4281,48 @@ else:
         self.assertEqual(r["jobs"], 0)
         self.assertTrue(all("ไม่มีในผัง" in x["why"] for x in r["stayed"]))
 
+    def test_p15m_a_piece_sent_back_by_redo_still_meets_its_pair(self):
+        """Phase 7 item 194 (owner 26 Nov 2026, "เอาแบบ ก"): Part 2's picture failed at 3.1, ↻ sent it back, it passed,
+        and 4.1 "รอข่าวและภาพให้ครบคู่" waited for ever, because ↻ gave it a new story id and the AND "จับคู่" pairs
+        by story. ↻ keeps the job's story: the article that waited at the gate from another run meets the picture."""
+        t, name = "p15m", "ทำใหม่แล้วยังจับคู่-p15m"
+        bad = self.upload("พัง.py", "import sys\nprint('สคริปต์เสีย')\nsys.exit(3)\n")
+        good = self.upload("ดี.py", """
+            import json, pathlib
+            p = json.load(open("ports.json", encoding="utf-8"))
+            (pathlib.Path(p["outputs"]["out"]) / "ภาพ.txt").write_text("ok", encoding="utf-8")
+        """)
+        py = lambda s, m: {"type": "python", "scripts": [s], "main": m}  # noqa: E731
+        shape = lambda ex: flow([box("A", requires=[t]), box("W", requires=[t]),  # noqa: E731
+                                 box("P", requires=[t], outs=("out", "hold"), executor=ex, on_fail="hold"),
+                                 gate("st", "store", ["in"], ["out"]),
+                                 gate("pair", "and", ["article", "art"], ["out"], mode="pair"), box("J", requires=[t])],
+                                [edge("A", "out", "W", "in"), edge("A", "out", "P", "in"), edge("P", "hold", "st", "in"),
+                                 edge("W", "out", "pair", "article"), edge("P", "out", "pair", "art"), edge("pair", "out", "J", "in")])
+        self.workers(1, [t])
+        enc = urllib.parse.quote(name)
+        v1 = self.admin.json("POST", f"/api/flows/{enc}/publish", {**shape(py(bad, "พัง.py")), "name": name})["version_id"]
+        # one run per group, as the news factory is tested: the article and the picture wait in front of the pair
+        run = self.admin.json("POST", "/api/runs", {"version_id": v1, "max_attempts": 1, "range": {"boxes": ["A", "W", "P"]},
+                                                    "inputs": [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}]})["run_id"]
+        self.wait(run, timeout=90)
+        first = self.db.jobs.find_one({"run_id": run, "box": "P"})
+        self.assertEqual(first["status"], "FAILED")
+
+        v2 = self.admin.json("POST", f"/api/flows/{enc}/publish", {**shape(py(good, "ดี.py")), "name": name})["version_id"]
+        r = self.admin.json("POST", f"/api/flows/{enc}/stock/redo", {"version_id": v2, "store": "st", "all": True})
+        self.assertEqual((r["jobs"], r["to"]), (1, {"P": 1}))
+        again = self.admin.json("POST", "/api/runs", {"version_id": v2, "inputs": [], "range": {"boxes": ["P"]}, "take": "first"})
+        self.wait(again["run_id"], timeout=90)
+        job = self.db.jobs.find_one({"run_id": again["run_id"], "box": "P"})
+        self.assertEqual((job["status"], job["trace"]), ("DONE", first["trace"]), "↻ kept the job's story")
+        # ▶ on the box after the pair: the article and the picture of one story go through together
+        took = self.admin.json("POST", "/api/runs", {"version_id": v2, "inputs": [], "range": {"boxes": ["J"]}, "take": "first"})
+        self.wait(took["run_id"], timeout=90)
+        met = self.db.jobs.find_one({"run_id": took["run_id"], "box": "J"})
+        self.assertIsNotNone(met, "the picture sent back met the article at the pair")
+        self.assertEqual(met["status"], "DONE")
+
     def test_p15g_a_closed_valve_to_a_store_keeps_nothing_waiting(self):
         """Owner 13 Nov 2026: 1.3 piped to 2.1 (in the next group) and through a closed valve into a backup store, "▶" on
         2.1: "งานที่ข้ามกรุ๊ป พอกดรัน มันไม่ยอมเดรนหายไป มันยังคาอยู่ 5". The closed line is a pipe taken off for now, as
