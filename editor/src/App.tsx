@@ -2498,13 +2498,18 @@ function storesFrom(node: string, nodes: AnvilNode[], edges: AnvilEdge[], valves
     const had = found.get(id);
     if (!had || (had.shut && !v.shut)) found.set(id, v);
   };
-  // handle: through a group's edge, only the pipes on the other side of that same port
+  // handle: through a group's edge, only the pipes on the other side of that same port. The two sides of a group's
+  // port have two handles (model.ts: in from outside "gin:p" → out inside "gin:p:inner", in from inside
+  // "gout:p:inner" → out outside "gout:p"), so the pipe in is matched to the pipes out by the other side's handle
+  // (Big 26 Nov 2026: a 📥 กล่องเก็บของ at a group's end could not ดูด/ก๊อปปี้ into the next group: the walk looked for
+  // the pipe in's own handle on the far side, found nothing, and the window showed no way out)
+  const otherSide = (h: string | null | undefined) => !h ? null : h.endsWith(":inner") ? h.slice(0, -":inner".length) : `${h}:inner`;
   const walk = (from: string, handle: string | null, closed: string | null, seen: Set<string>) => {
     for (const e of edges) {
       if (e.source !== from || (handle !== null && e.sourceHandle !== handle)) continue;
       const t = byId.get(e.target);
       if (!t || seen.has(t.id) || t.id === node) continue;
-      if (t.type === "group") { walk(t.id, e.targetHandle ?? null, closed, new Set([...seen, t.id])); continue; }
+      if (t.type === "group") { walk(t.id, otherSide(e.targetHandle), closed, new Set([...seen, t.id])); continue; }
       if (t.type === "box") { if (fromStore) keep(t.id, { label: t.data.label, shut: closed, box: true }); continue; }
       if (t.type !== "gate") continue;
       const g = t.data.gtype;
