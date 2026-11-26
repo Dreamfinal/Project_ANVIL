@@ -720,7 +720,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
     elif answer == "form":
         form = ex.get("form") if isinstance(ex.get("form"), dict) else {}
         if t not in ("agent", "agent-python"):
-            issues.add("error", "FORM_KIND", f"กล่อง {label}: ตอบเป็นแบบฟอร์มได้เฉพาะกล่อง Agent", node=nid)
+            issues.add("error", "FORM_KIND", f"กล่อง {label}: AI คิดอย่างเดียว (ตอบเป็นแบบฟอร์ม) ใช้ได้เฉพาะกล่อง Agent", node=nid)
         # (no check of the box's provider: the run picks the AI, and the form mode works with Codex and Claude,
         # phase 7 item 105)
         # with the internet switch the AI may search the web and nothing else (phase 7 item 183, worker._run_form)
@@ -733,7 +733,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
         if names:
             shown = ", ".join(names[:6]) + (f" และอีก {len(names) - 6} ไฟล์" if len(names) > 6 else "")
             issues.add("warning", "FORM_EXAMPLES",
-                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: ไฟล์ตัวอย่าง PDF ที่ไม่มีข้อความอ่านออก (อาจเป็นภาพสแกน) "
+                       f"กล่อง {label} (AI คิดอย่างเดียว): ไฟล์ตัวอย่าง PDF ที่ไม่มีข้อความอ่านออก (อาจเป็นภาพสแกน) "
                        f"ส่งให้ AI ไม่ได้ในโหมดนี้ ไม่ได้ส่งไป {len(names)} ไฟล์: {shown} "
                        "(แปลงเป็นภาพ .png หรือข้อความ .md แล้วแนบแทน)", node=nid)
         for key, ext in (("schema", ".json"), ("rules", ".py")):
@@ -743,7 +743,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
             name = ref.get("name") if isinstance(ref, dict) else None
             digest = ref.get("sha256") if isinstance(ref, dict) else None
             if not isinstance(name, str) or not name.lower().endswith(ext) or SCRIPT_NAME_BAD.search(name) or name.strip(" .") != name                     or not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
-                issues.add("error", "FORM_FILE", f"กล่อง {label}: ตอบเป็นแบบฟอร์มต้องมีไฟล์ {key} ({ext})", node=nid)
+                issues.add("error", "FORM_FILE", f"กล่อง {label}: AI คิดอย่างเดียว (ตอบเป็นแบบฟอร์ม) ต้องมีไฟล์ {key} ({ext})", node=nid)
             else:
                 files[f"{TOOLS_FORM}/{name}"] = digest
     if t == "none":
@@ -816,7 +816,7 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
             issues.add("error", "CHECK_KIND", f"กล่อง {label}: ตัวตรวจหลังงานใช้ได้เฉพาะกล่อง Agent", node=nid)
         elif ex.get("answer") == "form":
             issues.add("error", "CHECK_FORM",
-                       f"กล่อง {label} ตอบเป็นแบบฟอร์ม: ใช้กติกาของกล่อง (after) ตรวจแทนตัวตรวจหลังงาน", node=nid)
+                       f"กล่อง {label} (AI คิดอย่างเดียว): ใช้กติกาของกล่อง (after) ตรวจแทนตัวตรวจหลังงาน", node=nid)
         elif not isinstance(name, str) or not name.lower().endswith(".py") or SCRIPT_NAME_BAD.search(name) \
                 or name.strip(" .") != name or not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
             issues.add("error", "CHECK_FILE", f"กล่อง {label}: ตัวตรวจหลังงานต้องเป็นไฟล์ .py ที่อัปโหลดแล้ว ({name})", node=nid)

@@ -835,7 +835,7 @@ function AiSettings({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execut
     try { localStorage.setItem(key, v ? "1" : "0"); } catch { /* private window */ }
   };
   const extras = ex.extras === undefined ? ["เครื่องมือเสริมทุกอย่าง (กล่องเก่า)"] : ex.extras.map((e) => EXTRA_TEXT[e][0].split(" ").slice(1).join(" "));
-  const summary = [ex.internet && "ออกเน็ต", ...extras, ex.answer === "form" && "ตอบเป็นแบบฟอร์ม"].filter(Boolean).join(" · ");
+  const summary = [ex.internet && "ออกเน็ต", ...extras, ex.answer === "form" && "AI คิดอย่างเดียว"].filter(Boolean).join(" · ");
   return (
     <div className={`field ai-sec${open ? " open" : ""}`}>
       <button className="ai-sec-head" onClick={flip} aria-expanded={open}>
@@ -908,8 +908,12 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
         + "ANVIL ตรวจคำตอบ ทำไฟล์ผลงาน และส่งต่อตามท่อให้ · โมเดลและระดับคิดเหมือนเดิม"}>
         <input type="checkbox" checked={on}
           onChange={(e) => setEx(e.target.checked ? { answer: "form" } : { answer: undefined })} />
-        📋 ตอบเป็นแบบฟอร์ม
+        🧠 AI คิดอย่างเดียว
       </label>
+      {/* the name is the concept (owner 26 Nov 2026: "แก้ชื่อระบบ เป็น AI คิดอย่างเดียว ตามคอนเซปของมัน แล้วค่อยอธิบายว่า
+          มันคือการตอบเป็นแบบฟอร์ม"); executor.answer stays "form" in the flow file */}
+      <div className="muted small">คือการให้ AI ตอบเป็นแบบฟอร์ม: ANVIL อ่านแฟ้มใส่ในคำสั่งให้ AI คิดแล้วตอบตามช่องในแบบฟอร์มครั้งเดียว
+        จากนั้น ANVIL ตรวจคำตอบ เขียนไฟล์ และส่งต่อตามท่อให้เอง</div>
       <div className="muted small">ได้อะไร: งานเร็วขึ้นมาก (กล่อง 3.4 ที่ทดลอง จากราว 12 นาทีเหลือราว 1 นาที) เพราะ AI อ่านแล้วตอบทีเดียว
         ไม่ต้องเปิดไฟล์หรือรันคำสั่งเอง · ต้องมีไฟล์แบบฟอร์มที่ผู้ออกแบบผังเตรียมให้ · ใช้ได้ทั้ง Codex และ Claude</div>
       {on && <>
@@ -920,7 +924,7 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
         {ex.internet && <div className="muted small">🌐 เปิดออกเน็ตอยู่: AI ค้นเว็บได้อย่างเดียว ไม่รันคำสั่งและไม่เขียนไฟล์
           (เหมาะกับกล่องค้น · กติกาของกล่องเป็นคนเขียนผลค้นลงแฟ้ม)</div>}
         <div className="muted small">แบบฟอร์มคำตอบ = บอกว่า AI ต้องตอบช่องอะไรบ้าง · กติกาของกล่อง = ตรวจว่าตอบครบ เลือกท่อที่จะส่งต่อ
-          และทำไฟล์ผลงาน (ไม่มีก็ได้) · ในโหมดนี้ไม่มีใบยืนยันการอ่าน และไม่ใช้ไฟล์ตัวอย่าง · คู่มือ (AGENTS.md) เขียนแค่เรื่องเนื้องาน</div>
+          และทำไฟล์ผลงาน (ไม่มีก็ได้) · ในโหมดนี้ไม่มีใบยืนยันการอ่าน · ไฟล์ตัวอย่างส่งไปกับคำสั่งให้ AI ดู (PDF ที่เป็นภาพสแกนส่งไม่ได้) · คู่มือ (AGENTS.md) เขียนแค่เรื่องเนื้องาน</div>
       </>}
     </div>
   );
@@ -945,7 +949,7 @@ function CheckField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execut
   return (
     <div className="field">
       <label title={"โค้ด Python ที่ผู้ออกแบบผังเขียน ANVIL รันหลัง AI จบงาน ก่อนส่งต่อ (ไม่ใช้ AI)\n"
-        + "ไม่ผ่าน = งานนี้ทำใหม่ และ AI ได้รู้เหตุผล · ใช้กับกล่อง Agent ปกติ (กล่องตอบเป็นแบบฟอร์มใช้กติกาของกล่องแทน)"}>
+        + "ไม่ผ่าน = งานนี้ทำใหม่ และ AI ได้รู้เหตุผล · ใช้กับกล่อง Agent ปกติ (กล่อง AI คิดอย่างเดียวใช้กติกาของกล่องแทน)"}>
         🔎 ตัวตรวจหลังงาน</label>
       <div className="script-row">
         {ex.check
