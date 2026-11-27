@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 from fan import drop_all  # noqa: E402
 from test_runtime import JOIN, MONGO_URI, free_port, mongo_ok  # noqa: E402
 
-VERSION = "0.4.0"  # = toolchange.TOOL_LATEST and aitool VERSION (step 2ค)
+VERSION = "0.4.1"  # = toolchange.TOOL_LATEST and aitool VERSION (step 2ค)
 FAR = {"X-Forwarded-For": "203.0.113.89"}  # the member, from another house
 IDLE = {"ops": [], "selected": [], "want": []}
 MD = "# หน้าที่\nเขียนข่าวสั้น 3 ย่อหน้า\n# ข้อห้าม\nห้ามเดาตัวเลข\n"
@@ -2066,7 +2066,7 @@ class McpTests(unittest.TestCase):
         p.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         names = [x["name"] for x in rpc("tools/list")["result"]["tools"]]
         self.assertEqual(names, ["anvil_status", "list_factories", "read_box", "try_edit_text", "apply_edit_text", "read_flow",
-                                 "check_flow", "history", "list_runs", "read_run", "try_changes", "apply_changes",
+                                 "check_flow", "history", "list_runs", "read_run", "read_path", "try_changes", "apply_changes",
                                  "pull_box", "push_box"])
         bad, st = tool("anvil_status")
         self.assertEqual((bad, st["name"]), (False, "ฝน"), st)

@@ -1,0 +1,212 @@
+"""🧭 ดูเส้นทาง (phase 7 item 200, owner 27 Nov 2026: "บอสฉันอยากเห็นว่าข่าวชิ้นนึงมันผ่าน อะไรมาบ้าง … ผ่าน 1 2 3 4 5
+ข้ามโรงงาน แล้วทำต่อ 1 2 3 4 5 … ไล่ได้ว่า แต่ละสถาณี งานออกมาเป็นอย่างไร (ต้องดูผลลัพท์ได้)").
+
+From one piece back to where it started, station by station, across factories. Read only, and only stored facts:
+
+- a piece knows the job that made it (origin.job; a gate's or a 📦 store's copy keeps it), the job knows the pieces
+  it got (inputs), so the walk goes piece → job → the piece it got → its job … until a piece with no job: one put in
+  at ▶ (origin None), one a gate's timer made, or one another factory sent (origin.from);
+- a piece another factory sent: the 📥 ช่องรับ says which piece reached the send gate (from.packet, kept since this
+  item); one sent before it is found by the inbox row the receiving run took (same sender run and gate, same files)
+  and the sender's piece that row was made from (sent_to.id), so the news already made is followed too;
+- a job that got several pieces (a pair, a box fed many at once): the walk follows the first one of its first input,
+  the others are said (side) with their own packet, for a walk of their own.
+
+Each station says what came out of it for this piece (its files and data, the files to read where the station's
+words are), the run it was in, how it went (tries, time, tokens) and its last log. Who may see which factory is the
+caller's (may_see): the owner every one, a team member those opened to the team; a factory not theirs is said by
+name only and the walk stops there."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Callable
+
+from pymongo.database import Database
+
+from . import queue as q
+from . import store
+from .factories import INBOX
+
+MAX_STEPS = 300  # stations of one walk: a piece that went round a loop many times stops here, said (cut)
+SIDE_SHOWN = 5  # the other pieces a job got (besides the one followed), named one by one
+
+
+def piece_path(db: Database, run_id: str, packet: str, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """The way one piece of a run came, first station first. packet = a piece of that run (a result, one sitting at
+    a box, one a box made); may_see(flow name) = may the caller look at that factory's runs."""
+    f = q.on_run(db, run_id)
+    p = f.packets.find_one({"_id": packet})
+    if not p or packet_run(p) != run_id:
+        raise q.QueueError(404, "PIECE_NOT_FOUND", "ไม่พบชิ้นงานนี้ในรอบนี้")
+    versions: dict[tuple[str, str], dict[str, Any]] = {}
+    steps: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    cut = False
+    while True:
+        if (f.key, p["_id"]) in seen:
+            break  # never: a piece is made after the ones it came from
+        seen.add((f.key, p["_id"]))
+        if len([s for s in steps if s["kind"] == "box"]) >= MAX_STEPS:
+            cut = True
+            break
+        o = p.get("origin") or {}
+        if o.get("job"):
+            job = f.jobs.find_one({"_id": o["job"]})
+            if not job:
+                steps.append({"kind": "gone", "flow": f.flow, "why": "งานของสถานีก่อนหน้านี้ถูกลบไปแล้ว"})
+                break
+            compiled = _compiled(f, job.get("version_id"), versions)
+            parents, n_got = _got(f, job, compiled)
+            steps.append(_station(f, job, p, compiled, parents, n_got))
+            if not parents:
+                break
+            p = parents[0]
+            if p.get("missing"):
+                steps.append({"kind": "gone", "flow": f.flow, "why": "ชิ้นที่สถานีนี้ได้รับถูกลบไปแล้ว"})
+                break
+            continue
+        if o.get("from") is not None:
+            sender = _sender(db, f, p, o)
+            fr = o["from"] or {}
+            gate = _gate_label(f, p, o.get("box"), versions)
+            cross = {"kind": "cross", "flow": f.flow, "inbox": gate, "from_flow": fr.get("flow") or "",
+                     "send_gate": fr.get("label") or "", "imported": bool(fr.get("imported")),
+                     **({"by": fr["by"]} if fr.get("by") else {}), "file_items": _items(p), "blob_run": packet_run(p)}
+            if fr.get("imported") or sender is None:
+                steps.append({**cross, "found": False})
+                break
+            f2, p2 = sender
+            if not may_see(f2.flow):
+                steps.append({**cross, "found": True, "hidden": True})
+                break
+            steps.append({**cross, "found": True, "from_flow": f2.flow})
+            f, p = f2, p2
+            continue
+        # no job and from no factory: put in at ▶ (origin None) or made by a gate (a timer's tick)
+        steps.append({"kind": "start", "flow": f.flow, "run_id": packet_run(p),
+                      "gate": _gate_label(f, p, o.get("box"), versions) if o.get("box") else None,
+                      "items": _items(p), **q._reader_data(p), "blob_run": packet_run(p),
+                      "trace": p.get("trace"), "packet": p["_id"]})
+        break
+    steps.reverse()
+    boxes = [s for s in steps if s["kind"] == "box"]
+    return {"run_id": run_id, "packet": packet, "steps": steps, "cut": cut,
+            "total": {"stations": len(boxes),
+                      "factories": len({s["flow"] for s in steps if s["kind"] in ("box", "start")}),
+                      "again": sum(1 for s in boxes if s["round"] > 1),
+                      "tokens": sum(int((s.get("metrics") or {}).get("tokens") or 0) for s in boxes),
+                      "seconds": round(sum(float((s.get("metrics") or {}).get("seconds") or 0) for s in boxes), 1)}}
+
+
+def packet_run(p: dict[str, Any]) -> str | None:
+    """The run a piece is of: a 📦 store's copy has none of its own, it says the run it came from (from_run)."""
+    return p.get("run_id") or p.get("from_run")
+
+
+def _compiled(f: store.FactoryDB, vid: str | None, versions: dict[tuple[str, str], dict[str, Any]]) -> dict[str, Any]:
+    key = (f.key, vid or "")
+    if key not in versions:
+        try:
+            versions[key] = q._version(f, vid)["compiled"] if vid else {}
+        except q.QueueError:
+            versions[key] = {}  # its version is gone: boxes are named by their id
+    return versions[key]
+
+
+def _gate_label(f: store.FactoryDB, p: dict[str, Any], gid: str | None, versions: dict[tuple[str, str], dict[str, Any]]) -> str:
+    run = f.runs.find_one({"_id": packet_run(p)}, {"version_id": 1}) if packet_run(p) else None
+    gates = (_compiled(f, (run or {}).get("version_id"), versions).get("gates") or {})
+    return ((gates.get(gid or "") or {}).get("label")) or (gid or "")
+
+
+def _got(f: store.FactoryDB, job: dict[str, Any], compiled: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    """The pieces the job got, the one to follow first (its first input's first piece, in the box's input order),
+    at most SIDE_SHOWN others after it; and how many it got. A piece no longer kept is {"_id", "missing": True}."""
+    order = [i["id"] for i in ((compiled.get("boxes") or {}).get(job["box"]) or {}).get("inputs") or []]
+    inputs = job.get("inputs") or {}
+    ports = [x for x in order if x in inputs] + [x for x in inputs if x not in order]
+    ids = [(port, pid) for port in ports for pid in inputs[port] or []]
+    shown = ids[:SIDE_SHOWN + 1]
+    have = {d["_id"]: d for d in f.packets.find({"_id": {"$in": [pid for _, pid in shown]}})}
+    return ([{**have[pid], "_port": port} if pid in have else {"_id": pid, "_port": port, "missing": True} for port, pid in shown],
+            len(ids))
+
+
+def _station(f: store.FactoryDB, job: dict[str, Any], made: dict[str, Any], compiled: dict[str, Any],
+             parents: list[dict[str, Any]], n_got: int) -> dict[str, Any]:
+    """One station: the job, what came out of it for this piece (made), what it got."""
+    spec = (compiled.get("boxes") or {}).get(job["box"]) or {}
+    outs = {x["id"]: x.get("name") or x["id"] for x in spec.get("outputs") or []}
+    ins = {x["id"]: x.get("name") or x["id"] for x in spec.get("inputs") or []}
+    port = (made.get("origin") or {}).get("port")
+    run = f.runs.find_one({"_id": job["run_id"]}, {"created_at": 1}) or {}
+    first = parents[0] if parents else None
+    # the how-many-th time this piece's story came to this box in that run (a checker sent it back: 2, 3 …)
+    rnd = f.jobs.count_documents({"run_id": job["run_id"], "box": job["box"], "trace": job.get("trace"),
+                                  "created_at": {"$lte": job["created_at"]}}) if job.get("created_at") else 1
+    last_log = (job.get("logs") or [None])[-1]
+    return {
+        "kind": "box", "flow": f.flow, "run_id": job["run_id"], "run_at": _iso(run.get("created_at")),
+        "box": job["box"], "label": spec.get("label") or job["box"], "job_id": job["_id"], "trace": job.get("trace"),
+        "status": job["status"], "attempt": job.get("attempt") or 0, "max_attempts": job.get("max_attempts") or 0,
+        "round": max(rnd, 1), "metrics": job.get("metrics"), "finished_at": _iso(job.get("finished_at")),
+        "error": (q._reader_error(job) or {}).get("text") if job["status"] != "DONE" else None,
+        "log": q._public_log(last_log),
+        # what came out for this piece: files the station's words are in, its data (cut), by which output
+        "packet": made["_id"], "out_port": outs.get(port, port), "on_fail": bool(job.get("failed_to")) and port == job.get("failed_to"),
+        "items": _items(made), **q._reader_data(made),
+        # the files it got on the way followed: to show what this station itself added to them
+        "got_items": _items(first) if first and not first.get("missing") else [],
+        "got_port": ins.get(first["_port"], first["_port"]) if first else None,
+        "side": [{"packet": x["_id"], "port": ins.get(x["_port"], x["_port"]), "missing": bool(x.get("missing")),
+                  **({} if x.get("missing") else {"from": _made_by(f, x, compiled), "items": _items(x)})}
+                 for x in parents[1:SIDE_SHOWN + 1]],
+        "side_more": max(n_got - 1 - SIDE_SHOWN, 0),
+        # the files are read through this run (the team web's /api/team/runs/{run}/blobs/{sha} checks it has them)
+        "blob_run": job["run_id"],
+    }
+
+
+def _made_by(f: store.FactoryDB, p: dict[str, Any], compiled: dict[str, Any]) -> str:
+    """The station a piece another way came from, by name ("" = put in at ▶ / from another factory)."""
+    o = p.get("origin") or {}
+    if not o.get("box"):
+        return ""
+    spec = (compiled.get("boxes") or {}).get(o["box"]) or (compiled.get("gates") or {}).get(o["box"]) or {}
+    return spec.get("label") or o["box"]
+
+
+def _sender(db: Database, f: store.FactoryDB, p: dict[str, Any], o: dict[str, Any]) -> tuple[store.FactoryDB, dict[str, Any]] | None:
+    """The piece another factory sent that became p, and that factory (None = not known: imported by hand, or the
+    sending run / piece is gone)."""
+    fr = o.get("from") or {}
+    if fr.get("imported") or not fr.get("run"):
+        return None
+    try:
+        f2 = q.on_run(db, fr["run"])
+    except q.QueueError:
+        return None
+    if fr.get("packet"):
+        sent = f2.packets.find_one({"_id": fr["packet"]})
+        return (f2, sent) if sent else None
+    # sent before the sender said its piece: the inbox row this run took, with the same files and data, and the
+    # piece of the sending run that row was made from (factories.arrive marks it sent_to.id)
+    files = sorted(it.get("sha256") or "" for it in p.get("items") or [])
+    took = packet_run(p)
+    for row in store.central(db)[INBOX].find({"from.run": fr["run"], "from.gate": fr.get("gate"), "inbox": o.get("box"),
+                                              "run_id": took}, {"items": 1, "data": 1}).limit(500):
+        if sorted(it.get("sha256") or "" for it in row.get("items") or []) != files or row.get("data") != p.get("data"):
+            continue
+        sent = f2.packets.find_one({"run_id": fr["run"], "sent_to.id": row["_id"]})
+        if sent:
+            return f2, sent
+    return None
+
+
+def _items(p: dict[str, Any] | None) -> list[dict[str, Any]]:
+    return [q._reader_item(it) for it in (p or {}).get("items") or []]
+
+
+def _iso(t: Any) -> str | None:
+    return t.isoformat() if isinstance(t, datetime) else None

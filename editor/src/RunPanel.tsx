@@ -1,9 +1,10 @@
 import { memo, useEffect, useState } from "react";
 import { EXAMPLE_FILE, api, type BoxLogs, type BoxRolls, type LogRef, type ReadCheck, type ResultItem, type RunStatus,
-  type RunWhere, type WhereKind, type WherePiece } from "./api";
+  type PieceAt, type RunWhere, type WhereKind, type WherePiece } from "./api";
 import { scoreText, secText, sizeText, tokText } from "./model";
 import StartWorker from "./StartWorker";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
+import PathDialog from "./PathDialog";
 import { TEAM } from "./team/mode";
 import type { FileRef } from "./types";
 
@@ -18,7 +19,7 @@ type Props = {
   /** "ดูแฟ้มใน 6.4" (phase 7 item 116): open a store at the very piece a failed job left there */
   openPiece?: (node: string, piece: string) => void;
   /** 📍 a press on a piece of the "ชิ้นงานอยู่ที่ไหน" list: the board goes to its box (another factory: opens it first) */
-  goToPiece?: (p: WherePiece) => void;
+  goToPiece?: (p: PieceAt) => void;
 };
 
 /** the first line of a long error, short enough for one row (the whole text is on hover) */
@@ -91,7 +92,7 @@ const WHERE_PAGE = 20;
 /** 📍 ชิ้นงานอยู่ที่ไหน (owner 26 Nov 2026: "ตอนที่รันจบ (หรือหยุด) ชิ้นงานแต่ละชิ้นคาอยู่กล่องไหน", ชิ้นที่ 1 อยู่ โรงงาน AAA ·
  *  กรุ๊ป 3 · กล่อง 3.7, and a press on it takes the board to that box): once the run is over, read from the Server
  *  (stock.run_where) each time what it counts moves. Only what the Server says; nothing is worked out here. */
-function Whereabouts({ run, goToPiece }: { run: RunStatus; goToPiece?: (p: WherePiece) => void }) {
+function Whereabouts({ run, goToPiece }: { run: RunStatus; goToPiece?: (p: PieceAt) => void }) {
   const over = run.state === "finished" || run.state === "stopped" || run.state === "cancelled";
   const j = run.jobs;
   const key = over ? [run.run_id, run.state, j.DONE, j.FAILED, j.DEAD, j.HELD, j.CANCELLED, run.results, run.dropped].join("|") : null;
@@ -187,6 +188,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
   const [rolls, setRolls] = useState<BoxRolls[]>([]);
   const [viewing, setViewing] = useState<{ title: string; log: LogRef; text: string | null; file: string } | null>(null);
   const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
+  const [path, setPath] = useState<string | null>(null);  // 🧭 ดูเส้นทาง of this result (phase 7 item 200)
   const errors = run.errors ?? [];
   const waitingFor = run.waiting_for ?? [];
   const open = async () => {
@@ -438,6 +440,8 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
               {results.slice(0, shown).map((r) => (
                 <div key={r.packet} className="result">
                   <div className="muted small">ออกที่ {portLabel(r.port)} · เรื่อง {r.trace.slice(-6)}
+                    {" · "}<button className="link" onClick={() => setPath(r.packet)}
+                      title="ชิ้นนี้ผ่านสถานีไหนมาบ้าง ตั้งแต่ต้นทาง (ข้ามโรงงานด้วย) และแต่ละสถานีทำอะไรออกมา">🧭 ดูเส้นทาง</button>
                     {r.metrics?.seconds != null && <> · ⏱ {secText(r.metrics.seconds)}</>}
                     {r.metrics?.tokens != null && r.metrics.tokens > 0 && <> · 🪙 {r.metrics.tokens.toLocaleString()} token</>}
                     {r.score != null && <> · ★ {scoreText(r.score)}</>}
@@ -479,6 +483,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
       )}
 
       <ImageViewer item={picture} onClose={() => setPicture(null)} />
+      {path && <PathDialog runId={run.run_id} packet={path} onClose={() => setPath(null)} go={goToPiece} />}
       {viewing && (
         <div className="modal-back" onClick={() => setViewing(null)}>
           <div className="modal wide" onClick={(e) => e.stopPropagation()}>

@@ -44,7 +44,7 @@ import NotesTab, { NoteDialog } from "./NotesTab";
 import type { SideTab } from "./Palette";
 import { same, useUndo } from "./undo";
 import { KIND_ICON, forCheck, isKind, useAgentLibrary } from "./agents/useLibrary";
-import type { LibAgentInfo, Pick, WherePiece } from "./api";
+import type { LibAgentInfo, PieceAt, Pick } from "./api";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
@@ -1731,7 +1731,7 @@ function Editor() {
   };
   // a piece in another factory of a group run: that factory opens (its run bar with it), then the view goes there
   const [goAfterOpen, setGoAfterOpen] = useState<{ flow: string; node: string; at: number } | null>(null);
-  const goToPiece = (p: WherePiece) => {
+  const goToPiece = (p: PieceAt) => {
     if (p.flow === name) { goToBox(p.node); return; }
     if (TEAM) { say(`ชิ้นนี้อยู่ในโรงงาน ${p.flow} · เปิดโรงงานนั้นจากแถบซ้ายเพื่อดูกล่อง ${p.label}`); return; }
     keepRunOf(p.flow, p.run_id);

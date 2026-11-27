@@ -640,6 +640,8 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     # (a gate that chooses the way first: that gate, the way is not known yet)
                     "to": sorted(to),
                     "input_items": got(j), "at": p["created_at"].isoformat() if p.get("created_at") else None,
+                    # 🧭 ดูเส้นทาง (item 200) is asked through a run: a copy kept here has none, the one it came from
+                    "path_run": p.get("run_id") or p.get("from_run"),
                     **({"by": who(p.get("run_id") or p.get("from_run"))} if who(p.get("run_id") or p.get("from_run")) else {}),
                     **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {}),
                     **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {}),

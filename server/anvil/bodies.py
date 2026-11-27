@@ -217,6 +217,12 @@ class BoxJobsQuery(StrictQuery):
     limit: Annotated[int, Field(ge=1, le=200)] = 20
 
 
+class PiecePathQuery(StrictQuery):
+    """🧭 ดูเส้นทาง (item 200): which piece of the run, by its packet id (a result, one at a box, one a box made). One
+    piece always: there is no "every piece" here."""
+    packet: Annotated[str, StringConstraints(min_length=4, max_length=120, pattern=r"^pk_[A-Za-z0-9_]+$")]
+
+
 class ValveSet(Strict):
     """Open (true) or shut (false) a valve, or the way out of a 📥 กล่องเก็บของ. The text "false" is not false."""
     flow: Text

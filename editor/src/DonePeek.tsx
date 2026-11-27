@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type BoxPiece } from "./api";
+import FileRead, { addedPart, inputText, textFile } from "./FileRead";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
+import PathDialog from "./PathDialog";
 
 /** The work a box finished in the run being watched (owner 9 Nov 2026: "งานเสร็จ ฉันจะต้องดูได้ … เอาเม้าท์ไปชี้แล้ว
  *  ดูได้ว่ามันเป็นยังไง … มันต้องดูได้ทุกสถานี"): point at the box's counters to see every piece it made, which
@@ -12,7 +14,8 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
   const [pieces, setPieces] = useState<BoxPiece[] | null>(null);
   const [err, setErr] = useState("");
   const [heads, setHeads] = useState<Record<string, string>>({});
-  const [reading, setReading] = useState<{ name: string; sha256: string; text: string | null; added: string | null; whole: boolean } | null>(null);
+  const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: BoxPiece["input_items"] } | null>(null);
+  const [path, setPath] = useState<string | null>(null);
   const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
   const loadedFor = useRef("");
   const closeTimer = useRef<number>();
@@ -32,7 +35,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
       await Promise.all(ps.slice(-6).map(async (p) => {
         const main = mainFile(p);
         if (!main || main.size > 2_000_000) return;
-        const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(p, main.name)]);
+        const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(p.input_items ?? [], main.name)]);
         firsts[main.sha256] = addedPart(out, inp).slice(0, 1200);
       }));
       setHeads((h) => ({ ...h, ...firsts }));
@@ -41,12 +44,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
 
   const show = () => { window.clearTimeout(closeTimer.current); setOpen(true); };
   const hide = () => { closeTimer.current = window.setTimeout(() => setOpen(false), 250); };
-  const read = async (p: BoxPiece, name: string, sha256: string) => {
-    setReading({ name, sha256, text: null, added: null, whole: false });
-    const [text, inp] = await Promise.all([api.text(sha256).catch((e) => `อ่านไฟล์ไม่ได้: ${(e as Error).message}`), inputText(p, name)]);
-    const added = inp ? addedPart(text, inp) : null;
-    setReading({ name, sha256, text, added, whole: !added });
-  };
+  const read = (p: BoxPiece, name: string, sha256: string) => setReading({ file: { name, sha256 }, got: p.input_items ?? [] });
 
   const r = anchor.current?.getBoundingClientRect();
   return (
@@ -70,6 +68,9 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
                     ? <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`} title={`คะแนนที่${p.scored_by ? ` ${p.scored_by}` : "กล่องถัดไป"}ให้`}>★ {Math.round(p.score)}</span>
                     : <span className="badge" title="ยังไม่มีกล่องตรวจให้คะแนนชิ้นนี้">ยังไม่ถูกตรวจ</span>}
                   {p.metrics && <span className="muted small">⏱ {Math.round((p.metrics.seconds ?? 0) / 60 * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
+                  {p.trace && <span className="muted small">เรื่อง {p.trace.slice(-6)}</span>}
+                  <button className="link small" onClick={() => setPath(p.packet)}
+                    title="ชิ้นนี้ผ่านสถานีไหนมาบ้าง ตั้งแต่ต้นทาง (ข้ามโรงงานด้วย) และแต่ละสถานีทำอะไรออกมา">🧭 ดูเส้นทาง</button>
                 </div>
                 {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
                   ? <ImageThumb key={it.sha256 + it.name} item={it} onOpen={setPicture} />
@@ -82,56 +83,14 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
             );
           })}
         </div>, document.body)}
-      {reading && createPortal(
-        <div className="modal-back" onClick={() => setReading(null)}>
-          <div className="modal wide peek-read" onClick={(e) => e.stopPropagation()}>
-            <div className="peek-read-head">
-              <h3>📄 {reading.name}</h3>
-              {reading.added && (
-                <span className="seg small">
-                  <button className={reading.whole ? "" : "on"} onClick={() => setReading({ ...reading, whole: false })}>เฉพาะที่สถานีนี้เขียน</button>
-                  <button className={reading.whole ? "on" : ""} onClick={() => setReading({ ...reading, whole: true })}>ทั้งไฟล์</button>
-                </span>
-              )}
-              <a className="link-btn" href={`/api/blobs/${reading.sha256}`} download={reading.name}>ดาวน์โหลด</a>
-              <button onClick={() => setReading(null)}>ปิด</button>
-            </div>
-            {reading.text == null ? <div className="muted">กำลังโหลด…</div>
-              : <pre className="peek-full">{reading.whole || !reading.added ? reading.text : reading.added}</pre>}
-          </div>
-        </div>, document.body)}
+      {reading && <FileRead file={reading.file} got={reading.got} onClose={() => setReading(null)} />}
+      {path && <PathDialog runId={runId} packet={path} onClose={() => setPath(null)} />}
       <ImageViewer item={picture} onClose={() => setPicture(null)} />
     </div>
   );
 }
 
-/** The text of the file this piece's job got under the same name (or its first text file), or null. */
-async function inputText(p: BoxPiece, name: string): Promise<string | null> {
-  const ins = (p.input_items ?? []).filter((it) => /\.(md|txt|json|csv)$/i.test(it.name) && it.size < 2_000_000);
-  const same = ins.find((it) => it.name === name) ?? ins[0];
-  return same ? api.text(same.sha256).catch(() => null) : null;
-}
-
-/** What a box added to the file it got: the lines of its output that were not in its input (in order; a gap
- *  where lines it kept were skipped is shown as …). No input = the whole output. */
-export function addedPart(out: string, inp: string | null): string {
-  if (!inp) return out.trim();
-  const have = new Map<string, number>();
-  for (const l of inp.split(/\r?\n/)) have.set(l, (have.get(l) ?? 0) + 1);
-  const res: string[] = [];
-  let skipped = false;
-  for (const l of out.split(/\r?\n/)) {
-    const n = have.get(l) ?? 0;
-    if (n > 0) { have.set(l, n - 1); if (l.trim()) skipped = true; continue; }
-    if (skipped && res.length && res[res.length - 1] !== "…") res.push("…");
-    skipped = false;
-    res.push(l);
-  }
-  const text = res.join("\n").trim();
-  return text || "(สถานีนี้ไม่ได้เขียนอะไรเพิ่มในไฟล์ ส่งต่อไฟล์เดิม)";
-}
-
 /** The file worth previewing: the first text file that is not a score file. */
 function mainFile(p: BoxPiece) {
-  return p.items.find((it) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json")) ?? null;
+  return p.items.find(textFile) ?? null;
 }

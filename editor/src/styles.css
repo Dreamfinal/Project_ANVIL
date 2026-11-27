@@ -604,6 +604,18 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .peek-read-head h3 { flex: 1; margin: 0; overflow-wrap: anywhere; }
 .peek-full { white-space: pre-wrap; font-size: 13px; line-height: 1.6; max-height: 72vh; overflow: auto; margin: 10px 0 0;
   background: #faf9f5; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+/* 🧭 ดูเส้นทาง (phase 7 item 200): station after station, a heading where a factory or a run starts */
+.path-dialog { width: min(760px, 94vw); }
+.path-total { margin: 6px 0 4px; }
+.path-list { max-height: 72vh; overflow: auto; padding-right: 4px; }
+.path-head { margin: 12px 0 4px; padding: 4px 8px; background: #f1efe7; border-radius: 6px; font-size: 13px; }
+.path-step { border-left: 3px solid #cfd8c8; margin: 0 0 6px 6px; padding: 4px 0 4px 10px; font-size: 12px; }
+.path-step.off { border-left-color: #e8a3a3; }
+.path-step.start { border-left-color: #b9c7d8; }
+.path-n { font-weight: 600; color: #777; }
+.path-cross { margin: 8px 0 8px 6px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: 6px; }
+.path-error { white-space: pre-wrap; margin: 2px 0; }
+.path-side { margin-top: 3px; }
 /* pictures a box made: a small one in the list, the whole one on a click */
 .img-thumb { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 4px 6px 4px 0; padding: 4px;
   border: 1px solid var(--line); border-radius: 8px; background: #faf9f5; cursor: zoom-in; max-width: 180px; vertical-align: top; }

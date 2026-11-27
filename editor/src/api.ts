@@ -228,6 +228,25 @@ export type WhereKind = "failed" | "held" | "cancelled" | "doing" | "queued" | "
 export type WherePiece = { n: number; trace: string | null; flow: string; run_id: string; node: string; label: string;
   groups: { id: string; label: string }[]; kind: WhereKind; count: number; to: string[]; why?: string; port?: string };
 export type RunWhere = { pieces: WherePiece[]; more: number };
+/** a place on the board to go to: a box (node) of a factory, from a run of it (📍 ชิ้นงานอยู่ที่ไหน, 🧭 ดูเส้นทาง) */
+export type PieceAt = { flow: string; run_id: string; node: string; label: string };
+type FileItem = { name: string; sha256: string; size: number };
+/** 🧭 ดูเส้นทาง (phase 7 item 200, server lineage.py): the way one piece came, first station first. data = the
+ *  piece's data as JSON text (cut at 4000 characters: data_cut) · blob_run = the run its files are read through */
+export type PathStep =
+  | { kind: "start"; flow: string; run_id: string | null; gate: string | null; items: FileItem[]; data: string; data_cut: boolean;
+      blob_run: string | null; trace: string | null; packet: string }
+  | { kind: "box"; flow: string; run_id: string; run_at: string | null; box: string; label: string; job_id: string; trace: string | null;
+      status: string; attempt: number; max_attempts: number; round: number; metrics: Metrics | null; finished_at: string | null;
+      error: string | null; log: LogRef | null; packet: string; out_port: string | null; on_fail: boolean;
+      items: FileItem[]; data: string; data_cut: boolean; got_items: FileItem[]; got_port: string | null;
+      side: { packet: string; port: string; missing: boolean; from?: string; items?: FileItem[] }[]; side_more: number; blob_run: string }
+  /** came from another factory (found: which piece is known · hidden: not opened to you) or imported by hand */
+  | { kind: "cross"; flow: string; inbox: string; from_flow: string; send_gate: string; imported: boolean; by?: string;
+      file_items: FileItem[]; blob_run: string | null; found: boolean; hidden?: boolean }
+  | { kind: "gone"; flow: string; why: string };
+export type PiecePath = { run_id: string; packet: string; steps: PathStep[]; cut: boolean;
+  total: { stations: number; factories: number; again: number; tokens: number; seconds: number } };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: string | null; at: string | null;
   /** the files the job that made this piece got (to show what the box itself added) */
@@ -283,6 +302,8 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   sender?: string | null;
   items: { name: string; sha256: string; size: number }[]; data: unknown; metrics?: Metrics | null; score?: number | null;
   out_port: string | null; to: string[]; input_items: { name: string; sha256: string; size: number }[]; at: string | null; by?: string;
+  /** 🧭 ดูเส้นทาง (phase 7 item 200) is asked through this run: a copy kept in a store has no run of its own */
+  path_run?: string | null;
   /** in a 📥 กล่องเก็บของ by "ดูด" / "ก๊อปปี้" (phase 7 item 53), not by a run */
   copy?: boolean;
   /** a copy: the story it was copied from (the copy has a story id of its own) */
@@ -596,6 +617,8 @@ export const api = {
   runLogs: (id: string) => call<BoxLogs[]>("GET", `/api/runs/${id}/logs`),
   runRolls: (id: string) => call<BoxRolls[]>("GET", `/api/runs/${id}/rolls`),
   runWhere: (id: string) => call<RunWhere>("GET", `/api/runs/${id}/where`),
+  /** 🧭 ดูเส้นทาง of one piece of a run (phase 7 item 200) */
+  piecePath: (runId: string, packet: string) => call<PiecePath>("GET", `/api/runs/${runId}/path?packet=${encodeURIComponent(packet)}`),
   scriptPackages: (scripts: FileRef[]) =>
     call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages",
       { scripts: scripts.map(({ name, sha256, size }) => ({ name, sha256, size })) }),  // server bodies.ScriptFile

@@ -59,9 +59,9 @@ from . import queue as q
 from .agent_refs import agent_rev, box_agent, ref_of
 from .bodies import AgentCreate, AgentUpdate, ToolChanges, ToolChangesTry
 
-TOOL_LATEST = "0.4.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
+TOOL_LATEST = "0.4.1"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
 # 0.2.1: the box's shared Agent, this_box / all_boxes, step 2ข · 0.3.0: --setup / --uninstall, finds the owner's
-# new address, step 5 · 0.4.0: pull_box / push_box, the box's files, step 2ค)
+# new address, step 5 · 0.4.0: pull_box / push_box, the box's files, step 2ค · 0.4.1: read_path, 🧭 ดูเส้นทาง, item 200)
 TOOL_MIN = "0.1.0"     # older than this: refused, "โหลดชุดใหม่จากเว็บทีม"
 DONE, FAILED, STOPPED = "done", "failed", "stopped"
 OPEN_STATES = ("planned", "library", "room", "folder", "undoing")

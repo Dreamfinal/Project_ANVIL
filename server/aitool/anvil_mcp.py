@@ -32,7 +32,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.4.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
+VERSION = "0.4.1"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
 # The name Cloudflare in front of the owner's address lets through (phase 7 item 86: workers were refused, error
 # 1010, until the team's dev let this name in); which tool it is goes in X-Anvil-Tool.
 USER_AGENT = "ANVIL-worker/1"
@@ -42,6 +42,7 @@ RETRIES = 4  # a change whose answer was lost on the way is sent again with the 
 INSTRUCTIONS = (
     "ANVIL: โรงงานงาน AI แบบกล่องต่อท่อ บน Server ของหัวหน้า · ใช้เครื่องมือเหล่านี้แทนการคุมหน้าจอเว็บทีมเสมอ · "
     "ดูผัง: read_flow (กล่อง เกต กรุ๊ป และท่อทุกเส้น) · check_flow (ข้อผิดของผัง) · history · list_runs / read_run · "
+    "ชิ้นงานหนึ่งผ่านสถานีไหนมาบ้าง (ข้ามโรงงานด้วย): read_path · "
     "แก้คำสั่งกล่อง: read_box ก่อน → try_edit_text (ลอง ไม่เปลี่ยนอะไร) → apply_edit_text (ส่งจริง พร้อมเหตุผล) · "
     "กล่องที่ Agent ใช้หลายกล่อง (read_box บอก agent.shared) ต้องบอก agent: this_box = แยกสำเนาให้กล่องนี้ · "
     "all_boxes = แก้ทุกกล่องที่ใช้ · ถามเจ้าของงานก่อนถ้าไม่แน่ใจว่าแบบไหน · "
@@ -269,6 +270,9 @@ class Tools:
 
     def read_run(self, run_id: str, box: str = "") -> Any:
         return request("GET", f"/api/team/tool/runs/{q(run_id)}" + (f"?box={q(box)}" if box else ""))
+
+    def read_path(self, run_id: str, packet: str) -> Any:
+        return request("GET", f"/api/team/tool/runs/{q(run_id)}/path?packet={q(packet)}")
 
     def _changes(self, factory: str, changes: list[Any]) -> tuple[str, dict[str, Any]]:
         """The base of every box whose words change or that goes (as read_box read it), kept here for the AI."""
@@ -689,6 +693,11 @@ TOOLS = [
     {"name": "read_run", "description": "รอบรันหนึ่ง: สถานะ จำนวนงานต่อกล่อง ข้อผิด · ใส่ box = ของที่กล่องนั้นทำในรอบนี้ (ข้อความยาวถูกตัด)",
      "inputSchema": {"type": "object", "properties": {"run_id": {"type": "string"}, "box": {"type": "string", "description": "รหัสกล่อง (ไม่ใส่ก็ได้)"}},
                      "required": ["run_id"], "additionalProperties": False}},
+    {"name": "read_path", "description": (
+        "🧭 เส้นทางของชิ้นงานหนึ่ง เรียงจากต้นทางถึงชิ้นนี้ ข้ามโรงงานด้วย: แต่ละสถานีทำออกมาเป็นไฟล์อะไร (sha256) ข้อมูล รอบที่ผ่านกล่องนั้น "
+        "ลองกี่ครั้ง เวลา token · packet = รหัสชิ้น (pk_…) จาก read_run box=…"),
+     "inputSchema": {"type": "object", "properties": {"run_id": {"type": "string"}, "packet": {"type": "string", "description": "รหัสชิ้นงาน pk_…"}},
+                     "required": ["run_id", "packet"], "additionalProperties": False}},
     {"name": "try_changes", "description": (
         "ลองแก้ผังหลายอย่างในชุดเดียว ไม่เปลี่ยนอะไร บอกว่าจะเพิ่ม/ลบอะไร มีข้อผิดใหม่ไหม · changes = รายการ object ตาม do: "
         "{do:add_box, key, label, group(รหัสกรุ๊ป หรือ null=ชั้นบนสุด), inputs:[ชื่อช่อง], outputs:[ชื่อช่อง], agents_md(คำสั่ง หรือ null=กล่องเปล่า)} · "

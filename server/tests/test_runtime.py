@@ -274,6 +274,14 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(len(jobs), 5)
         self.assertTrue(all(set(j["inputs"]) == {"x", "y"} for j in jobs))
         self.assertEqual(len({j["trace"] for j in jobs}), 5, "each story joined with its own pair")
+        # 🧭 ดูเส้นทาง (item 200): the walk follows J's first input (x, from a); what came by y is said beside it
+        out = self.admin.json("GET", f"/api/runs/{run}/results")[0]
+        path = self.admin.json("GET", f"/api/runs/{run}/path?packet={out['packet']}")
+        self.assertEqual([s.get("label") for s in path["steps"]], [None, "S", "a", "J"])
+        j = path["steps"][-1]
+        self.assertEqual(j["got_port"], "x")
+        self.assertEqual([(x["port"], x["from"]) for x in j["side"]], [("y", "b")])
+        self.assertEqual(j["side_more"], 0)
 
     def test_6_pipe_counts_follow_the_drawn_pipes(self):
         tag = "t6"
@@ -4679,6 +4687,48 @@ else:
         self.assertEqual(st["jobs"], {"DONE": 3})
         self.assertEqual(self.admin.json("GET", "/api/flows/x1-รับ/inbox")["waiting"], {})
 
+    def test_fac1p_path_walks_back_across_factories(self):
+        """Phase 7 item 200 (owner 27 Nov 2026: "ผ่าน 1 2 3 4 5 ข้ามโรงงาน แล้วทำต่อ 1 2 3 4 5 บอสสามารถดูได้ … ต้องดูผลลัพท์
+        ได้"): from a result of the receiving factory back to what was put in at ▶ in the sending one, station by
+        station, each with what came out of it; a piece sent before the sender said its packet is followed too."""
+        tag = "x1p"
+        fa, fb = self._factories(tag, "x1p-ส่ง", "x1p-รับ")
+        self.workers(1, [tag], slots=2)
+        self.wait(self._run_as("x1p-ส่ง", fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": i}} for i in range(2)])["run_id"])
+        r = self._run_as("x1p-รับ", fb, [], inbox=True)
+        self.wait(r["run_id"])
+        res = self.admin.json("GET", f"/api/runs/{r['run_id']}/results")
+        self.assertEqual(len(res), 2)
+        one = next(x for x in res if x["data"]["n"] == 1)
+
+        def walk(pk=one["packet"]):
+            return self.admin.json("GET", f"/api/runs/{r['run_id']}/path?packet={pk}")
+        got = walk()
+        self.assertEqual([(s["kind"], s["flow"], s.get("label")) for s in got["steps"]],
+                         [("start", "x1p-ส่ง", None), ("box", "x1p-ส่ง", "A"), ("cross", "x1p-รับ", None), ("box", "x1p-รับ", "B")])
+        start, a, cross, b = got["steps"]
+        self.assertIn('"n": 1', start["data"], "what was put in at ▶, of this piece (not the other one)")
+        self.assertIn('"n": 1', a["data"], "what came out of station A for this piece")
+        self.assertEqual((cross["from_flow"], cross["send_gate"], cross["inbox"], cross["found"]), ("x1p-ส่ง", "S", "ib", True))
+        self.assertEqual((b["packet"], b["status"], b["round"]), (one["packet"], "DONE", 1))
+        self.assertEqual(got["total"]["stations"], 2)
+        self.assertEqual(got["total"]["factories"], 2)
+        self.assertEqual(a["blob_run"], a["run_id"], "its files are read through the run that made them")
+        # sent before item 200: no packet in the inbox row, found by the row the run took and its files
+        fdb = self.db.factory("x1p-รับ")
+        fdb.packets.update_many({"run_id": r["run_id"]}, {"$unset": {"origin.from.packet": "", "origin.from.trace": ""}})
+        self.db["factory_inbox"].update_many({"flow": "x1p-รับ"}, {"$unset": {"from.packet": "", "from.trace": ""}})
+        old = walk()
+        self.assertEqual([(s["kind"], s["flow"]) for s in old["steps"]], [(s["kind"], s["flow"]) for s in got["steps"]])
+        self.assertEqual(old["steps"][0]["data"], start["data"])
+        # one piece, said by its id; a piece of another run is not this run's
+        with self.assertRaises(ApiError) as e:
+            walk("pk_nothere")
+        self.assertEqual(e.exception.code, "PIECE_NOT_FOUND")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("GET", f"/api/runs/{r['run_id']}/path?packet={one['packet']}&all=true")
+        self.assertEqual(e.exception.status, 422, "a key the route does not know is refused")
+
     def test_fac1b_a_group_run_sends_on_to_the_other_factory(self):
         """Phase 7 item 112 (17 Nov 2026, the team's report: Big ran the group "เขียนบทความ" of บทความทั่วไป Part 1, ART001
         stopped in front of "ส่งไป Part 2" as out of the range, and Part 2 never got it): a group run sends what it
@@ -5195,6 +5245,15 @@ else:
         self.assertEqual(st["by"]["name"], "เบน")
         self.assertEqual(workers_of(rb), {mine}, "worked on by the member's machine")
         self.assertEqual({g["flow"] for g in self.admin.json("GET", f"/api/runs/{res['run_id']}")["group"]}, {"m4-รับ"})
+        # 🧭 ดูเส้นทาง on the team web (item 200): back into m4-ส่ง while it is open to the team; by name only once it is not
+        out = self.admin.json("GET", f"/api/runs/{rb}/results")[0]["packet"]
+        tp = lambda: web.json("GET", f"/api/team/runs/{rb}/path?packet={out}", headers=key)  # noqa: E731
+        self.assertEqual([s["kind"] for s in tp()["steps"]], ["start", "box", "cross", "box"])
+        self.db.central.settings.update_one({"_id": "team_share"}, {"$pull": {"names": "m4-ส่ง"}})
+        hidden = tp()["steps"]
+        self.assertEqual([(s["kind"], s.get("hidden")) for s in hidden], [("cross", True), ("box", None)])
+        self.assertEqual(hidden[0]["from_flow"], "m4-ส่ง")
+        share("m4-ส่ง")
 
         # one factory only: what it sends waits at the other one (not in the owner's inbox), until taken
         run = web.json("POST", "/api/team/runs", {"version_id": v["version_id"],

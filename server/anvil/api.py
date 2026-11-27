@@ -33,7 +33,7 @@ from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissi
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave,
-                     PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet,
+                     PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet, PiecePathQuery,
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
@@ -1483,6 +1483,16 @@ def team_tool_run(run_id: str, box: str | None = None, tool: dict[str, Any] = De
     return read_run(db, run_id, box)
 
 
+@app.get("/api/team/tool/runs/{run_id}/path")
+def team_tool_path(run_id: str, query: Annotated[PiecePathQuery, Query()], tool: dict[str, Any] = Depends(require_tool)) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง for the team's AI tool (read_path, 0.4.1): as the team web shows it, factories opened to the team only."""
+    from .teamshare import open_run, shared
+    db = get_db()
+    open_run(db, run_id)
+    open_ = set(shared(db))
+    return _piece_path(run_id, query, lambda flow: flow in open_)
+
+
 @app.get("/api/tool/flows/{name}", dependencies=[Depends(require_admin)])
 def owner_tool_flow(name: str) -> dict[str, Any]:
     from .toolchange import read_flow
@@ -2157,6 +2167,18 @@ def team_run_box_jobs(run_id: str, box: str, query: Annotated[BoxJobsQuery, Quer
     from .teamshare import open_run
     open_run(get_db(), run_id)
     return _box_jobs(run_id, box, query)
+
+
+@app.get("/api/team/runs/{run_id}/path")
+def team_piece_path(run_id: str, query: Annotated[PiecePathQuery, Query()],
+                    member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง for a member who may look at this run: the walk goes on only into factories opened to the team
+    (one that is not is said by name). Before /api/team/runs/{run_id}/{what}, which would take "path" as a what."""
+    from .teamshare import open_run, shared
+    db = get_db()
+    open_run(db, run_id)
+    open_ = set(shared(db))
+    return _piece_path(run_id, query, lambda flow: flow in open_)
 
 
 @app.get("/api/team/runs/{run_id}/{what}")
@@ -3655,6 +3677,18 @@ def run_box_jobs(run_id: str, box: str, query: Annotated[BoxJobsQuery, Query()])
 def _box_jobs(run_id: str, box: str, query: BoxJobsQuery) -> dict[str, Any]:
     """The owner's and the team's ตัวอ่านผลกล่อง: the team route checks the run is open to it first."""
     return q.box_jobs(get_db(), run_id, box, query.trace, query.status, query.limit)
+
+
+@app.get("/api/runs/{run_id}/path", dependencies=[Depends(require_admin)])
+def run_piece_path(run_id: str, query: Annotated[PiecePathQuery, Query()]) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง (item 200): the way one piece came, station by station, across factories (lineage.piece_path)."""
+    return _piece_path(run_id, query, lambda flow: True)
+
+
+def _piece_path(run_id: str, query: PiecePathQuery, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """The owner's and the team's 🧭 ดูเส้นทาง: the team route checks the run is open to it and says which factories."""
+    from .lineage import piece_path
+    return piece_path(get_db(), run_id, query.packet, may_see)
 
 
 @app.post("/api/scripts/packages", dependencies=[Depends(require_admin)])

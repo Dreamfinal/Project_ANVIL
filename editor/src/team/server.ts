@@ -529,6 +529,15 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
+      if (c === "path") {
+        // 🧭 ดูเส้นทาง (phase 7 item 200): its stations' files are of other runs, other factories too; the runs said
+        // become runs looked at, so a file of a station is asked through the run that made it
+        let got: { steps?: { blob_run?: string | null }[] };
+        try { got = await memberCall(mem, "GET", `/api/team/runs/${encodeURIComponent(b)}/path${query}`); }
+        catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+        for (const r of new Set((got.steps ?? []).map((s) => s.blob_run).filter((x): x is string => !!x))) seenRun(r);
+        return json(got);
+      }
       return pass("GET", `/api/team/runs/${encodeURIComponent(b)}${c ? `/${c}${query}` : ""}`);
     }
     if (method === "POST" && a === "runs" && seg.length === 3) return pass("POST", `/api/team/runs/${encodeURIComponent(b)}/${c}`, (await body()) ?? {});

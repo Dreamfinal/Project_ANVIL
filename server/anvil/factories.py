@@ -144,7 +144,10 @@ def arrive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: 
     me = run.get("name") or (db.runs.find_one({"_id": run["_id"]}, {"name": 1}, session=s) or {}).get("name") or ""
     member = run.get("member")
     doc = {"_id": q.new_id("ib"), "flow": target, "inbox": inbox, "items": pkt.get("items") or [], "data": pkt.get("data"),
-           "from": {"flow": me, "run": run["_id"], "gate": gid, "label": g["label"]},
+           # packet + trace: the piece that reached this gate, so 🧭 ดูเส้นทาง (lineage.py) walks on into this
+           # factory from the other one (owner 27 Nov 2026: "ข้ามโรงงาน แล้วทำต่อ … บอสสามารถดูได้")
+           "from": {"flow": me, "run": run["_id"], "gate": gid, "label": g["label"], "packet": pkt["_id"],
+                    "trace": pkt.get("trace")},
            "at": q.now(), "status": "waiting",
            # sent by a team member's run (phase 7 10F, owner: "ใครกด ก็รันที่เครื่องคนนั้น"): only a run of
            # theirs takes it; the Server's timer starts one by itself if none is going

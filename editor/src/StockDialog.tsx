@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { ALL, api, idsOf, runnable, sitting, type Pick, type StockBox, type StockLog, type StockPiece } from "./api";
-import { addedPart } from "./DonePeek";
+import FileRead, { addedPart, inputText, textFile } from "./FileRead";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
+import PathDialog from "./PathDialog";
 
 type Props = {
   flow: string; box: string; label: string; stock: StockBox | undefined;
@@ -63,7 +64,6 @@ const stateText = (p: StockPiece) => p.state === "there"
   ? `ยังอยู่ที่ ${p.home?.label ?? "ที่เดิม"}${p.waits_for?.length ? ` รอ ${p.waits_for.join(", ")}` : ""} · ยังไม่ต้องคืน`
   : p.state === "leaving" ? "คืนแล้ว · สำเนานี้จะหายเองเมื่อกล่องถัดไปรับงานไปแล้ว"
   : p.state === "gone" ? "ที่เดิมไม่มีในผังแล้ว คืนไม่ได้" : "";
-const textFile = (it: { name: string; size: number }) => /\.(md|txt|json|csv)$/i.test(it.name) && !it.name.endsWith(".values.json") && it.size < 2_000_000;
 
 /** The work sitting at one box over every run (phase 7 10E, owner 10 Nov 2026: "ถ้าเคยรันก็โชวคาไว้แบบนั้นแหละ" ·
  *  "ลบงานชิ้นนั้นในกล่องนั้นทิ้ง … เวลางานไม่ได้คุณภาพก็แค่ลบทิ้งลองกดรันใหม่"): read each piece, delete it. */
@@ -76,7 +76,8 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const [err, setErr] = useState("");
   const [heads, setHeads] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [reading, setReading] = useState<{ name: string; sha256: string; text: string | null; added: string | null; whole: boolean } | null>(null);
+  const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: StockPiece["input_items"] } | null>(null);
+  const [path, setPath] = useState<{ run: string; packet: string } | null>(null);
   const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
 
   const load = useCallback(async () => {
@@ -92,7 +93,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
       await Promise.all(r.pieces.filter((p) => p.kind !== "held").slice(0, 6).map(async (p) => {
         const main = p.items.find(textFile);
         if (!main) return;
-        const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(p, main.name)]);
+        const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(p.input_items, main.name)]);
         firsts[p.id] = addedPart(out, inp).slice(0, 1200);
       }));
       setHeads(firsts);
@@ -133,13 +134,9 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
     try { await api.stockOrder(flow, next.map((x) => x.id)); }
     catch (e) { say(`เลื่อนลำดับไม่ได้: ${(e as Error).message}`); await load(); }
   };
-  const read = async (p: StockPiece, name: string, sha256: string) => {
-    setReading({ name, sha256, text: null, added: null, whole: false });
-    const [text, inp] = await Promise.all([api.text(sha256).catch((e) => `อ่านไฟล์ไม่ได้: ${(e as Error).message}`),
-      p.kind === "held" ? Promise.resolve(null) : inputText(p, name)]);
-    const added = inp ? addedPart(text, inp) : null;
-    setReading({ name, sha256, text, added, whole: !added });
-  };
+  // a piece waiting for this box was not made by it: its whole file, no "what this station wrote"
+  const read = (p: StockPiece, name: string, sha256: string) => setReading({ file: { name, sha256 }, got: p.kind === "held" ? [] : p.input_items });
+
 
   // ดูด / ก๊อปปี้: into which store (the first open one; a choice when several)
   const [target, setTarget] = useState(() => (stores.find((s) => !s.shut) ?? stores[0])?.id ?? "");
@@ -372,6 +369,8 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                 <span className="muted small">{[story(p), when(p.at)].filter(Boolean).join(" · ")}{p.by ? ` · 👤 ${p.by}` : ""}</span>
+                {pathOf(p) && <button className="link small" onClick={() => setPath(pathOf(p))}
+                  title="ชิ้นนี้ผ่านสถานีไหนมาบ้าง ตั้งแต่ต้นทาง (ข้ามโรงงานด้วย) และแต่ละสถานีทำอะไรออกมา">🧭 ดูเส้นทาง</button>}
                 {p.copy && (p.copy_of
                   ? <span className="muted small" title="สำเนา ได้เลขเรื่องใหม่ของตัวเอง ระบบจะไม่นับเป็นเรื่องเดียวกับต้นฉบับ">· ก๊อปจาก เรื่อง {p.copy_of.slice(-6)}</span>
                   : <span className="muted small" title="เข้ามาด้วยปุ่มดูด ไม่ได้มาจากการรัน">· ดูดมา</span>)}
@@ -432,33 +431,15 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
         )}
         <div className="row-btns end"><button onClick={onClose}>ปิด</button></div>
       </div>
-      {reading && (
-        <div className="modal-back" onClick={(e) => { e.stopPropagation(); setReading(null); }}>
-          <div className="modal wide peek-read" onClick={(e) => e.stopPropagation()}>
-            <div className="peek-read-head">
-              <h3>📄 {reading.name}</h3>
-              {reading.added && (
-                <span className="seg small">
-                  <button className={reading.whole ? "" : "on"} onClick={() => setReading({ ...reading, whole: false })}>เฉพาะที่สถานีนี้เขียน</button>
-                  <button className={reading.whole ? "on" : ""} onClick={() => setReading({ ...reading, whole: true })}>ทั้งไฟล์</button>
-                </span>
-              )}
-              <a className="link-btn" href={`/api/blobs/${reading.sha256}`} download={reading.name}>ดาวน์โหลด</a>
-              <button onClick={() => setReading(null)}>ปิด</button>
-            </div>
-            {reading.text == null ? <div className="muted">กำลังโหลด…</div>
-              : <pre className="peek-full">{reading.whole || !reading.added ? reading.text : reading.added}</pre>}
-          </div>
-        </div>
-      )}
+      {reading && <FileRead file={reading.file} got={reading.got} onClose={() => setReading(null)} />}
+      {path && <PathDialog runId={path.run} packet={path.packet} onClose={() => setPath(null)} />}
       <ImageViewer item={picture} onClose={() => setPicture(null)} />
     </div>
   );
 }
 
-/** The text of the file this piece's job got under the same name (or its first text file), or null. */
-async function inputText(p: StockPiece, name: string): Promise<string | null> {
-  const ins = p.input_items.filter(textFile);
-  const same = ins.find((it) => it.name === name) ?? ins[0];
-  return same ? api.text(same.sha256).catch(() => null) : null;
-}
+/** 🧭 ดูเส้นทาง of a piece: one that is a piece (not a job held here, not a row of a 📥 ช่องรับ), asked through its run */
+const pathOf = (p: StockPiece) => {
+  const run = p.path_run ?? p.run_id;
+  return p.kind !== "held" && p.kind !== "inbox" && p.id.startsWith("pk_") && run ? { run, packet: p.id } : null;
+};
