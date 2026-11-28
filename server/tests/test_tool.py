@@ -105,12 +105,13 @@ class ToolTests(unittest.TestCase):
     # ---- helpers
     def factory(self, name: str, shared_agent: bool = False) -> tuple[str, Path, str]:
         """A factory open to the team: b1 with its own AGENTS.md, b2 with an Agent of the library (and b3 with the
-        same Agent when shared_agent). Its quoted name, its folder and the Agent's id."""
-        s, ag = self.s.req("POST", "/api/agents", {"name": "นักเขียน", "category": name, "total": 2, "def": {
-            "type": "agent", "provider": "codex", "agents_md": MD}})
-        self.assertEqual(s, 200, ag)
+        same Agent when shared_agent). Its quoted name, its folder and the Agent's id (in this factory's own library,
+        phase 7 item 203: so the factory first)."""
         s, r = self.s.req("POST", "/api/projects", {"name": name})
         self.assertEqual(s, 200, r)
+        s, ag = self.s.req("POST", f"/api/flows/{quote(name)}/agents", {"name": "นักเขียน", "category": "เขียนข่าว", "total": 2, "def": {
+            "type": "agent", "provider": "codex", "agents_md": MD}})
+        self.assertEqual(s, 200, ag)
 
         def box(nid, label, ex):
             return {"id": nid, "kind": "box", "parent": None, "label": label, "x": 10, "y": 20,
@@ -158,8 +159,26 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(s, 200, r)
         return next(n for n in r["doc"]["nodes"] if n["id"] == box)["executor"]["agents_md"]
 
-    def library_md(self, aid: str) -> str:
-        return self.db.agents.find_one({"_id": aid})["def"]["agents_md"]
+    def lib(self, name: str):
+        """The Agent library of this factory: the "agents" of its own database (phase 7 item 203; the central one has
+        none, and self.db is the plain central database, which would read an empty collection without saying so)."""
+        from anvil import store
+        f = store.for_flow(self.db, name, create=False)
+        self.assertIsNotNone(f, f"no factory {name}")
+        return f.agents
+
+    def agent_doc(self, aid: str, name: str | None = None) -> dict | None:
+        """An Agent as a library has it: factory `name`'s, or (no name) the one factory's whose library has this id.
+        A test with more than one factory says which: the same id may be in two (a box of B pointing at A's id)."""
+        if name is not None:
+            return self.lib(name).find_one({"_id": aid})
+        from anvil import store
+        found = [(f.flow, d) for f in store.all_factories(self.db) if (d := f.agents.find_one({"_id": aid}))]
+        self.assertEqual(len(found), 1, f"{aid} in the libraries of {[n for n, _ in found]}: say which factory")
+        return found[0][1]
+
+    def library_md(self, aid: str, name: str | None = None) -> str:
+        return self.agent_doc(aid, name)["def"]["agents_md"]
 
     def history(self, name: str) -> list[dict]:
         s, h = self.s.req("GET", f"/api/projects/{quote(name)}/edits")
@@ -200,7 +219,7 @@ class ToolTests(unittest.TestCase):
         web, m = self.member()
         tool = self.tool_key(web)
         hist0 = len(self.history(name))
-        lib0 = self.db.agents.find_one({"_id": aid})
+        lib0 = self.agent_doc(aid)
         for box, read_back in (("b1", None), ("b2", aid)):
             hist = len(self.history(name))
             s, b = self.s.req("GET", f"/api/team/tool/flows/{q}/boxes/{box}", None, tool)
@@ -214,7 +233,7 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(tried["ok"], tried)
             self.assertEqual(self.room_md(q, box), MD)
             self.assertEqual(self.folder_md(folder, box), MD)
-            self.assertEqual(self.db.agents.find_one({"_id": aid}), lib0, "the library as it was, its date too")
+            self.assertEqual(self.agent_doc(aid), lib0, "the library as it was, its date too")
             self.assertEqual(len(self.history(name)), hist)
             # ส่งจริง
             full = {**body, "request_id": uuid.uuid4().hex, "why": "ข่าวยาวขึ้น", "scope": tried["scope"], "rollback": []}
@@ -380,7 +399,7 @@ class ToolTests(unittest.TestCase):
         self.s.proc.wait(10)
         self.s.stop()
         mine = MD.replace("3 ย่อหน้า", "4 ย่อหน้า")
-        self.db.agents.update_one({"_id": aid}, {"$set": {"def.agents_md": "# คนอื่นแก้\n"}})  # the owner, meanwhile
+        self.lib(name).update_one({"_id": aid}, {"$set": {"def.agents_md": "# คนอื่นแก้\n"}})  # the owner, meanwhile
         self.s.start()
         self.assertEqual(self.library_md(aid), "# คนอื่นแก้\n", "someone else's change stays")
         self.assertNotEqual(self.folder_md(folder, "b2"), mine)
@@ -448,7 +467,7 @@ class ToolTests(unittest.TestCase):
         self.send_dying("folder", q, full, tool)
         want = MD.replace("3 ย่อหน้า", "4 ย่อหน้า")
         self.assertEqual((self.folder_md(folder, "b1"), self.library_md(aid)), (want, want), "all of it was saved")
-        self.db.agents.update_one({"_id": aid}, {"$set": {"def.agents_md": "# คนอื่นแก้ต่อ\n"}})  # the owner, meanwhile
+        self.lib(name).update_one({"_id": aid}, {"$set": {"def.agents_md": "# คนอื่นแก้ต่อ\n"}})  # the owner, meanwhile
         self.s.start()
         s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
         self.assertEqual(s, 200, done)
@@ -650,7 +669,7 @@ class ToolTests(unittest.TestCase):
         q, folder, aid = self.factory(name)
         web, _m = self.member()
         tool = self.tool_key(web)
-        lib = self.db.agents.find_one({"_id": aid})
+        lib = self.agent_doc(aid)
         five = MD.replace("3 ย่อหน้า", "5 ย่อหน้า")
         from anvil.agent_refs import agent_rev
         r0 = agent_rev(lib["name"], lib["def"])  # the version the screen's copy is (item 189 step 2ก)
@@ -667,7 +686,7 @@ class ToolTests(unittest.TestCase):
             self.assertEqual((self.room_md(q, "b1"), self.room_md(q, "b2"), self.library_md(aid)), (MD,) * 3, "not taken")
             time.sleep(QUIET_WRITE)
             self.assertEqual((self.folder_md(folder, "b1"), self.folder_md(folder, "b2")), (MD, MD))
-            s, r = self.s.req("PUT", f"/api/agents/{aid}", {"def": {**lib["def"], "agents_md": five}, "base": r0})  # the library page
+            s, r = self.s.req("PUT", f"/api/flows/{q}/agents/{aid}", {"def": {**lib["def"], "agents_md": five}, "base": r0})  # the library page
             self.assertEqual((s, r.get("code")), (503, "OLD_NOT_KEPT"), r)
             self.assertEqual(self.library_md(aid), MD)
         finally:
@@ -759,28 +778,28 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(s, 200, r)
         self.assertEqual(len(self.history(name)), 1)
 
-    @unittest.skipUnless(os.name == "nt", "holds a file open the way Windows refuses to replace it")
-    def test_8_an_agent_just_put_on_a_box_in_another_open_room(self):
-        """Codex: the other factories are counted from their folders; one open in a room may have put the Agent on a
-        box and not written it yet. Its folder is held open here, so it cannot."""
-        from anvil.projects import FLOW_FILE
+    def test_8_an_agent_id_put_on_a_box_in_another_room_is_that_factorys(self):
+        """Was (Codex): another factory's room that put the Agent on a box counted as sharing it (AGENT_SHARED).
+        Phase 7 item 203: each factory has its own library, so B's box with A's id holds B's Agent (its room made one
+        with that id in B's library): A's change goes on its own and leaves B's box and B's Agent as they were."""
         q, _folder, aid = self.factory("เจ้าของ Agent")
-        qb, folder_b, _aid_b = self.factory("อีกโรงงาน")
+        qb, _folder_b, _aid_b = self.factory("อีกโรงงาน")
         web, _m = self.member()
         tool = self.tool_key(web)
-        lib = self.db.agents.find_one({"_id": aid})
-        with open(folder_b / FLOW_FILE, "rb"):
-            op = {"k": "node", "id": "b1", "set": {"executor": {**lib["def"], "agent": {"id": aid, "name": lib["name"]}}}}
-            s, r = self.s.req("POST", f"/api/team/live/{qb}/sync", {"cid": "nan-b", **IDLE, "ops": [op]}, web)
-            self.assertEqual(s, 200, r)
-            time.sleep(QUIET_WRITE)  # the room has tried to write its folder, and could not
-            from anvil.agents import uses
-            self.assertNotIn("อีกโรงงาน", uses(self.tmp / "nothing", {"อีกโรงงาน": folder_b / FLOW_FILE}).get(aid) or {})
-            base = self.s.req("GET", f"/api/team/tool/flows/{q}/boxes/b2", None, tool)[1]["base"]
-            s, r = self.s.req("POST", f"/api/team/tool/flows/{q}/changes/try", {"base": {"b2": base}, "changes": [
-                {"do": "edit_text", "box": "b2", "old": "3 ย่อหน้า", "new": "4 ย่อหน้า"}]}, tool)
-            self.assertEqual((s, r.get("code")), (409, "AGENT_SHARED"), r)
-            self.assertIn("อีกโรงงาน", r["detail"])
+        lib = self.agent_doc(aid, "เจ้าของ Agent")
+        op = {"k": "node", "id": "b1", "set": {"executor": {**lib["def"], "agent": {"id": aid, "name": lib["name"]}}}}
+        s, r = self.s.req("POST", f"/api/team/live/{qb}/sync", {"cid": "nan-b", **IDLE, "ops": [op]}, web)
+        self.assertEqual(s, 200, r)
+        self.assertEqual(self.library_md(aid, "อีกโรงงาน"), MD, "B's library has an Agent of that id of its own")
+        b = self.s.req("GET", f"/api/team/tool/flows/{q}/boxes/b2", None, tool)[1]
+        self.assertEqual((b["agent"]["shared"], b["agent"]["boxes"]), (False, ["เจ้าของ Agent/b2"]), b["agent"])
+        s, done, _full, tried = self.change(q, "b2", b["base"], "3 ย่อหน้า", "4 ย่อหน้า", tool)
+        self.assertEqual(s, 200, done)
+        self.assertFalse([t for t in tried["touches"] if "อีกโรงงาน" in t], tried["touches"])
+        self.assertEqual(self.library_md(aid, "เจ้าของ Agent"), MD.replace("3 ย่อหน้า", "4 ย่อหน้า"))
+        time.sleep(1.5)  # a live tick or two: nothing of A's change reaches B
+        self.assertEqual((self.room_md(qb, "b1"), self.library_md(aid, "อีกโรงงาน")), (MD, MD), "B's box and Agent stay")
+        self.assertEqual(self.history("อีกโรงงาน"), [])
 
     # ---- step 3: boxes and pipes (plan data/เครื่องมือAIทีม/แผนขั้น3.md · Codex 21 Nov 2026)
     def flow_b(self, name: str, big: bool = False) -> tuple[str, Path]:
@@ -1280,19 +1299,19 @@ class ToolTests(unittest.TestCase):
 class AgentVersionTests(unittest.TestCase):
     """Step 2ก: a copy of a library Agent held from before someone changed it is never written over the newer one
     (Codex 21 Nov 2026). Every change of an Agent says the version it was made from: the owner's page and deploy.py
-    (PUT /api/agents base), a member's screen (executor.agent.rev, which the box holds with its copy)."""
+    (PUT /api/flows/<factory>/agents/<id> base), a member's screen (executor.agent.rev, which the box holds with its copy)."""
 
     setUp = ToolTests.setUp
     factory = ToolTests.factory
     member = ToolTests.member
 
-    def full(self, aid: str) -> dict:
-        s, r = self.s.req("POST", "/api/agents/full", {"ids": [aid]})
+    def full(self, q: str, aid: str) -> dict:
+        s, r = self.s.req("POST", f"/api/flows/{q}/agents/full", {"ids": [aid]})
         self.assertEqual(s, 200, r)
         return r["agents"][0]
 
-    def put(self, aid: str, body: dict):
-        return self.s.req("PUT", f"/api/agents/{aid}", body)
+    def put(self, q: str, aid: str, body: dict):
+        return self.s.req("PUT", f"/api/flows/{q}/agents/{aid}", body)
 
     def sync(self, q: str, web: dict, cid: str, ops: list | None = None) -> dict:
         s, r = self.s.req("POST", f"/api/team/live/{q}/sync", {"cid": cid, **IDLE, **({"ops": ops} if ops else {})}, web)
@@ -1316,32 +1335,32 @@ class AgentVersionTests(unittest.TestCase):
 
     def test_v1_the_owners_save_says_its_version(self):
         q, _folder, aid = self.factory("รุ่นของ Agent")
-        a = self.full(aid)
+        a = self.full(q, aid)
         d1 = {**a["def"], "agents_md": "# รุ่น 1\n"}
-        s, r = self.put(aid, {"def": d1})
+        s, r = self.put(q, aid, {"def": d1})
         self.assertEqual(s, 422, r)
         self.assertIn("base", json.dumps(r, ensure_ascii=False))
-        s, r = self.put(aid, {"def": d1, "base": "0" * 64})
+        s, r = self.put(q, aid, {"def": d1, "base": "0" * 64})
         self.assertEqual((s, r.get("code")), (409, "AGENT_STALE"), r)
-        self.assertEqual(self.full(aid)["def"]["agents_md"], MD, "not taken: nothing changed")
-        s, one = self.put(aid, {"def": d1, "base": a["rev"]})
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], MD, "not taken: nothing changed")
+        s, one = self.put(q, aid, {"def": d1, "base": a["rev"]})
         self.assertEqual(s, 200, one)
         self.assertNotEqual(one["rev"], a["rev"])
         d2 = {**a["def"], "agents_md": "# รุ่น 2 จากของเก่า\n"}
-        s, r = self.put(aid, {"def": d2, "base": a["rev"]})
+        s, r = self.put(q, aid, {"def": d2, "base": a["rev"]})
         self.assertEqual((s, r.get("code")), (409, "AGENT_STALE"), "made from the version before รุ่น 1")
-        self.assertEqual(self.full(aid)["def"]["agents_md"], "# รุ่น 1\n")
-        s, r = self.put(aid, {"def": d1, "base": a["rev"]})
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], "# รุ่น 1\n")
+        s, r = self.put(q, aid, {"def": d1, "base": a["rev"]})
         self.assertEqual((s, r["rev"]), (200, one["rev"]), "what the library has already is no change (sent twice)")
-        self.assertEqual(self.put(aid, {"total": 3})[0], 200, "how many units: no version asked")
+        self.assertEqual(self.put(q, aid, {"total": 3})[0], 200, "how many units: no version asked")
 
     def test_v2_a_room_open_gets_the_new_version(self):
         q, _folder, aid = self.factory("ห้องได้รุ่นใหม่")
         web, _m = self.member()
         n = self.box_in_room(q, web, "b2")
-        a = self.full(aid)
+        a = self.full(q, aid)
         self.assertEqual(n["executor"]["agent"]["rev"], a["rev"], "the box holds the library's version")
-        s, one = self.put(aid, {"def": {**a["def"], "agents_md": "# ใหม่จากหน้าคลัง\n"}, "base": a["rev"]})
+        s, one = self.put(q, aid, {"def": {**a["def"], "agents_md": "# ใหม่จากหน้าคลัง\n"}, "base": a["rev"]})
         self.assertEqual(s, 200, one)
         n = self.wait_room(q, web, "b2", one["rev"])
         self.assertEqual(n["executor"]["agents_md"], "# ใหม่จากหน้าคลัง\n", "the room shows the library's, not its old copy")
@@ -1353,8 +1372,8 @@ class AgentVersionTests(unittest.TestCase):
         cid = "nan-web"
         r = self.sync(q, web, cid)
         a_node = next(n for n in r["doc"]["nodes"] if n["id"] == "b2")
-        a = self.full(aid)
-        s, b = self.put(aid, {"def": {**a["def"], "agents_md": "# B ของหัวหน้า\n"}, "base": a["rev"]})
+        a = self.full(q, aid)
+        s, b = self.put(q, aid, {"def": {**a["def"], "agents_md": "# B ของหัวหน้า\n"}, "base": a["rev"]})
         self.assertEqual(s, 200, b)
         self.wait_room(q, web, "b2", b["rev"])
         r = self.sync(q, web, cid, [self.edit_op(a_node, "# แก้จาก A\n", label="2 เขียน (ชื่อใหม่)")])
@@ -1362,7 +1381,7 @@ class AgentVersionTests(unittest.TestCase):
         self.assertEqual(len(fix), 1, r["fix"])
         self.assertTrue(fix[0].get("stale"), fix[0])
         self.assertEqual(fix[0]["v"]["executor"]["agents_md"], "# B ของหัวหน้า\n", "the box keeps the library's")
-        self.assertEqual(self.full(aid)["def"]["agents_md"], "# B ของหัวหน้า\n", "B stays")
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], "# B ของหัวหน้า\n", "B stays")
         n = self.box_in_room(q, web, "b2")
         self.assertEqual((n["label"], n["executor"]["agents_md"]), ("2 เขียน (ชื่อใหม่)", "# B ของหัวหน้า\n"),
                          "the name that came with it is taken, the Agent's part is not")
@@ -1376,14 +1395,14 @@ class AgentVersionTests(unittest.TestCase):
         for i in (1, 2, 3):
             r = self.sync(q, web, cid, [self.edit_op(node, f"# พิมพ์ครั้งที่ {i}\n")])
             self.assertEqual(r["fix"], [], f"change {i}")
-            self.assertEqual(self.full(aid)["def"]["agents_md"], f"# พิมพ์ครั้งที่ {i}\n")
+            self.assertEqual(self.full(q, aid)["def"]["agents_md"], f"# พิมพ์ครั้งที่ {i}\n")
         other, _m2 = self.member("ต้น")
         theirs = self.box_in_room(q, other, "b2")
-        a = self.full(aid)
-        self.assertEqual(self.put(aid, {"def": {**a["def"], "agents_md": "# หัวหน้าแก้ต่อ\n"}, "base": a["rev"]})[0], 200)
+        a = self.full(q, aid)
+        self.assertEqual(self.put(q, aid, {"def": {**a["def"], "agents_md": "# หัวหน้าแก้ต่อ\n"}, "base": a["rev"]})[0], 200)
         r = self.sync(q, web, cid, [self.edit_op(node, "# พิมพ์ครั้งที่ 4\n")])
         self.assertTrue([f for f in r["fix"] if f.get("stale")], "someone else wrote it since: refused")
-        self.assertEqual(self.full(aid)["def"]["agents_md"], "# หัวหน้าแก้ต่อ\n")
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], "# หัวหน้าแก้ต่อ\n")
         r = self.sync(q, other, "ton-web", [self.edit_op(theirs, "# ต้นแก้จากของที่เห็น\n")])
         self.assertTrue([f for f in r["fix"] if f.get("stale")], "another page's version from before is not the newest either")
 
@@ -1398,7 +1417,7 @@ class AgentVersionTests(unittest.TestCase):
         fix = [f for f in r["fix"] if f["id"] == "b1"]
         self.assertEqual(len(fix), 1, r)
         self.assertEqual(fix[0]["v"]["executor"]["agents_md"], MD, "the library's copy")
-        self.assertEqual(self.full(aid)["def"]["agents_md"], MD, "the library is not written")
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], MD, "the library is not written")
         self.assertEqual(self.box_in_room(q, web, "b1")["executor"]["agent"]["id"], aid)
         self.assertNotEqual(b1["executor"].get("agent"), aid)
 
@@ -1408,30 +1427,30 @@ class AgentVersionTests(unittest.TestCase):
         from anvil.projects import read_project, write_project
         name = "สำเนาในโฟลเดอร์"
         q, folder, aid = self.factory(name)
-        a = self.full(aid)
+        a = self.full(q, aid)
         flow = read_project(self.db, folder)["flow"]
         b2 = next(n for n in flow["nodes"] if n["id"] == "b2")
         self.assertEqual(b2["executor"]["agent"].get("rev"), a["rev"], "the folder's copy says its version")
-        s, one = self.put(aid, {"def": {**a["def"], "agents_md": "# รุ่นใหม่ในคลัง\n"}, "base": a["rev"]})
+        s, one = self.put(q, aid, {"def": {**a["def"], "agents_md": "# รุ่นใหม่ในคลัง\n"}, "base": a["rev"]})
         self.assertEqual(s, 200, one)
         time.sleep(1.2)  # the folder saved after the library's change
         write_project(self.db, folder, flow)
         self.assertEqual(self.s.req("GET", f"/api/projects/{q}/load")[0], 200)
-        self.assertEqual(self.full(aid)["def"]["agents_md"], "# รุ่นใหม่ในคลัง\n", "the old copy did not go back in")
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], "# รุ่นใหม่ในคลัง\n", "the old copy did not go back in")
         flow = read_project(self.db, folder)["flow"]
         b2 = next(n for n in flow["nodes"] if n["id"] == "b2")
         b2["executor"] = {**b2["executor"], "agents_md": "# แก้ด้วย Notepad\n", "agent": {"id": aid, "name": "นักเขียน", "rev": one["rev"]}}
         write_project(self.db, folder, flow)
         self.assertEqual(self.s.req("GET", f"/api/projects/{q}/load")[0], 200)
-        self.assertEqual(self.full(aid)["def"]["agents_md"], "# แก้ด้วย Notepad\n", "edited from the library's version: it goes in")
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], "# แก้ด้วย Notepad\n", "edited from the library's version: it goes in")
 
     def test_v7_a_copy_without_a_version_does_not_win(self):
         """Codex 22 Nov 2026: a folder copy with no version, the same files, older settings, saved after the library
         changed: the files' past cannot see settings, so a copy without a version never goes in."""
         from anvil.projects import read_project, write_project
         q, folder, aid = self.factory("สำเนาไม่บอกรุ่น")
-        a = self.full(aid)
-        s, b = self.put(aid, {"def": {**a["def"], "model": "gpt-luna"}, "base": a["rev"]})
+        a = self.full(q, aid)
+        s, b = self.put(q, aid, {"def": {**a["def"], "model": "gpt-luna"}, "base": a["rev"]})
         self.assertEqual(s, 200, b)
         flow = read_project(self.db, folder)["flow"]
         b2 = next(n for n in flow["nodes"] if n["id"] == "b2")
@@ -1439,24 +1458,24 @@ class AgentVersionTests(unittest.TestCase):
         time.sleep(1.2)
         write_project(self.db, folder, flow)
         self.assertEqual(self.s.req("GET", f"/api/projects/{q}/load")[0], 200)
-        self.assertEqual(self.full(aid)["def"].get("model"), "gpt-luna", "the library's stays")
+        self.assertEqual(self.full(q, aid)["def"].get("model"), "gpt-luna", "the library's stays")
 
     def test_v8_the_owners_save_refused_the_room_shows_the_librarys(self):
         """Codex 22 Nov 2026: the owner's page put its copy in the room, its save was refused: the members see what runs."""
         q, _folder, aid = self.factory("เจ้าของบันทึกไม่ผ่าน")
         web, _m = self.member()
-        a = self.full(aid)
+        a = self.full(q, aid)
         s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-page", **IDLE})
         self.assertEqual(s, 200, r)
         b2 = next(n for n in r["doc"]["nodes"] if n["id"] == "b2")
-        s, other = self.put(aid, {"def": {**a["def"], "agents_md": "# อีกหน้าบันทึกก่อน\n"}, "base": a["rev"]})
+        s, other = self.put(q, aid, {"def": {**a["def"], "agents_md": "# อีกหน้าบันทึกก่อน\n"}, "base": a["rev"]})
         self.assertEqual(s, 200, other)
         self.wait_room(q, web, "b2", other["rev"])  # that save is in the room first: only the refusal can undo what follows
         s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-page", **IDLE, "ops": [self.edit_op(b2, "# ร่างของหัวหน้า\n")]})
         self.assertEqual((s, r["fix"]), (200, []), r)
         time.sleep(2.5)  # a couple of live ticks: nothing else takes the owner's copy out
         self.assertEqual(self.box_in_room(q, web, "b2")["executor"]["agents_md"], "# ร่างของหัวหน้า\n", "the room holds it meanwhile")
-        s, r = self.put(aid, {"def": {**a["def"], "agents_md": "# ร่างของหัวหน้า\n"}, "base": a["rev"]})
+        s, r = self.put(q, aid, {"def": {**a["def"], "agents_md": "# ร่างของหัวหน้า\n"}, "base": a["rev"]})
         self.assertEqual((s, r.get("code")), (409, "AGENT_STALE"), r)
         n = self.wait_room(q, web, "b2", other["rev"])
         self.assertEqual(n["executor"]["agents_md"], "# อีกหน้าบันทึกก่อน\n")
@@ -1471,13 +1490,17 @@ class AgentVersionTests(unittest.TestCase):
         other, _m2 = self.member("ต้น")
         r = self.sync(q, other, "same-page", [self.edit_op(node, "# ของต้นจากรุ่นก่อน\n")])
         self.assertTrue([f for f in r["fix"] if f.get("stale")], r["fix"])
-        self.assertEqual(self.full(aid)["def"]["agents_md"], "# ของแนน\n")
+        self.assertEqual(self.full(q, aid)["def"]["agents_md"], "# ของแนน\n")
 
 
 @unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
 class AgentShareTests(unittest.TestCase):
     """Step 2ข: the box's Agent other boxes use too (plan data/เครื่องมือAIทีม/แผนขั้น2.md, checked by Codex): the AI
-    says which way, "this_box" (a copy of its own) or "all_boxes" (every box using it), never guessed."""
+    says which way, "this_box" (a copy of its own) or "all_boxes" (every box using it), never guessed.
+
+    Phase 7 item 203: each factory has its own library, so "every box" is every box of this factory: the tests of
+    another factory's box (s4, s8, s9, s14-s16) now say it is left alone; s10 (one entry in the other factory's
+    history) and s17 (merged into s14) are gone, as they only made sense with one library shared by every factory."""
 
     setUp = ToolTests.setUp
     factory = ToolTests.factory
@@ -1485,6 +1508,8 @@ class AgentShareTests(unittest.TestCase):
     tool_key = ToolTests.tool_key
     folder_md = ToolTests.folder_md
     room_md = ToolTests.room_md
+    lib = ToolTests.lib
+    agent_doc = ToolTests.agent_doc
     library_md = ToolTests.library_md
     history = ToolTests.history
     send_dying = ToolTests.send_dying
@@ -1514,9 +1539,9 @@ class AgentShareTests(unittest.TestCase):
         from anvil.projects import read_project
         return next(n for n in read_project(self.db, folder)["flow"]["nodes"] if n["id"] == box)["executor"].get("agent") or {}
 
-    def another(self, name: str, aid: str, open_: bool) -> tuple[str, Path]:
-        """Another factory whose box c1 holds the same library Agent; open to the team or not."""
-        lib = self.db.agents.find_one({"_id": aid})
+    def another(self, name: str, aid: str, src: str, open_: bool) -> tuple[str, Path]:
+        """Another factory whose box c1 holds a copy of factory src's Agent with its id; open to the team or not."""
+        lib = self.agent_doc(aid, src)
         s, r = self.s.req("POST", "/api/projects", {"name": name})
         self.assertEqual(s, 200, r)
         box = {"id": "c1", "kind": "box", "parent": None, "label": "ค1", "x": 0, "y": 0, "inputs": [], "outputs": [],
@@ -1527,12 +1552,21 @@ class AgentShareTests(unittest.TestCase):
             self.assertEqual(self.s.req("POST", f"/api/projects/{q}/team", {"open": True})[0], 200)
         return q, Path(r["path"])
 
+    def other_left_alone(self, other: str, folder: Path, aid: str) -> None:
+        """The other factory's box c1 and its library's Agent of that id (when its library has one) are as made."""
+        self.assertEqual(self.folder_md(folder, "c1"), MD, f"{other}: its box stays")
+        theirs = self.agent_doc(aid, other)
+        self.assertTrue(theirs is None or theirs["def"]["agents_md"] == MD, theirs)
+        self.assertEqual(self.history(other), [])
+
     def copies_unused(self) -> list[str]:
-        """Agents of the library no box of any saved flow or room holds (a copy left behind)."""
+        """Agents of each factory's library no box of that factory's saved flow holds (a copy left behind)."""
+        from anvil import store
         from anvil.agents import boxes_using
         from anvil.projects import FLOW_FILE
         used = boxes_using(self.tmp / "nothing", {p.name: p / FLOW_FILE for p in (self.tmp / "projects").iterdir()})
-        return [a["name"] for a in self.db.agents.find({}, {"name": 1}) if a["_id"] not in used]
+        return [a["name"] for f in store.all_factories(self.db) for a in f.agents.find({}, {"name": 1})
+                if f.flow not in used.get(a["_id"], {})]
 
     def test_s1_this_box_gets_a_copy_of_its_own(self):
         name = "แยกสำเนา"
@@ -1548,8 +1582,8 @@ class AgentShareTests(unittest.TestCase):
         self.assertEqual(ref["name"], "นักเขียน · 2 เขียน")
         new = MD.replace("3 ย่อหน้า", "5 ย่อหน้า")
         self.assertEqual((self.folder_md(folder, "b2"), self.room_md(q, "b2"), self.library_md(ref["id"])), (new, new, new))
-        copy = self.db.agents.find_one({"_id": ref["id"]})
-        self.assertEqual((copy["category"], copy["total"]), (name, 1))
+        copy = self.agent_doc(ref["id"], name)
+        self.assertEqual((copy["category"], copy["total"]), ("เขียนข่าว", 1), "in the group of the one it was copied from")
         self.assertEqual((self.library_md(aid), self.folder_md(folder, "b3"), self.room_md(q, "b3")), (MD, MD, MD), "the Agent and b3 stay")
         self.assertEqual(self.box_ref(folder, "b3")["id"], aid)
         h = self.history(name)
@@ -1584,23 +1618,23 @@ class AgentShareTests(unittest.TestCase):
         self.assertEqual(self.copies_unused(), [])
 
     def test_s4_a_factory_the_member_cannot_see(self):
+        """Was: a factory not open to the team whose box held the same id made the Agent shared and hidden
+        (AGENT_SHARED, AGENT_HIDDEN). Phase 7 item 203: that box holds the hidden factory's own Agent: this factory's
+        one box is not shared, its change goes as any other, and the hidden factory is not named nor touched."""
         name = "เห็นได้"
-        q, folder, aid = self.factory(name)
-        self.another("ลับของหัวหน้า", aid, open_=False)
+        q, _folder, aid = self.factory(name)
+        _qx, fx = self.another("ลับของหัวหน้า", aid, name, open_=False)
         tool = self.tool_key(self.member()[0])
         seen = self.read(q, "b2", tool)["agent"]
-        self.assertTrue(seen["shared"])
+        self.assertEqual((seen["shared"], seen["boxes"], seen["counted"]), (False, [f"{name}/b2"], True), seen)
         self.assertNotIn("ลับของหัวหน้า", json.dumps(seen, ensure_ascii=False))
-        self.assertIn("โรงงานที่ยังไม่ได้เปิดให้ทีม (1 กล่อง)", seen["boxes"])
-        s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", None)]))
-        self.assertEqual((s, r.get("code")), (409, "AGENT_SHARED"), r)
-        self.assertNotIn("ลับของหัวหน้า", json.dumps(r, ensure_ascii=False))
         s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
-        self.assertEqual((s, r.get("code")), (403, "AGENT_HIDDEN"), r)
-        self.assertNotIn("ลับของหัวหน้า", json.dumps(r, ensure_ascii=False))
-        s, done, _full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "this_box")]))
+        self.assertEqual((s, r.get("code")), (422, "AGENT_NOT_SHARED"), r)
+        s, done, _full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", None)]))
         self.assertEqual(s, 200, done)
-        self.assertEqual(self.library_md(aid), MD, "the hidden factory's Agent stays")
+        self.assertNotIn("ลับของหัวหน้า", json.dumps(done, ensure_ascii=False))
+        self.assertEqual(self.library_md(aid, name), MD.replace("3 ย่อหน้า", "4 ย่อหน้า"))
+        self.other_left_alone("ลับของหัวหน้า", fx, aid)
 
     def test_s5_a_box_took_the_agent_after_the_try(self):
         q, _folder, aid = self.factory("มีคนติดเพิ่ม", shared_agent=True)
@@ -1608,7 +1642,7 @@ class AgentShareTests(unittest.TestCase):
         body = self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")])
         s, tried = self.tryit(q, tool, body)
         self.assertEqual(s, 200, tried)
-        lib = self.db.agents.find_one({"_id": aid})
+        lib = self.agent_doc(aid)
         op = {"k": "node", "id": "b1", "set": {"executor": {**lib["def"], "agent": {"id": aid, "name": lib["name"]}}}, "unset": []}
         s, r = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss", **IDLE, "ops": [op]})
         self.assertEqual(s, 200, r)
@@ -1625,7 +1659,7 @@ class AgentShareTests(unittest.TestCase):
         self.assertEqual(s, 200, tried)
         full = {**body, "request_id": uuid.uuid4().hex, "why": "ทดสอบ 2ข", "scope": tried["scope"], "rollback": []}
         self.send_dying("library", q, full, tool)
-        self.assertEqual(self.db.agents.count_documents({}), 2, "the copy is in the library")
+        self.assertEqual(self.lib(name).count_documents({}), 2, "the copy is in the library")
         self.s.start()
         ref = self.box_ref(folder, "b2")
         self.assertNotEqual(ref["id"], aid, "finished as the Server started")
@@ -1633,7 +1667,7 @@ class AgentShareTests(unittest.TestCase):
         self.assertEqual(self.copies_unused(), [])
         s, again = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
         self.assertEqual(s, 200, again)
-        self.assertEqual(self.db.agents.count_documents({}), 2, "sent again: no second copy")
+        self.assertEqual(self.lib(name).count_documents({}), 2, "sent again: no second copy")
 
     def test_s7_stopped_then_someone_else_wrote_the_box_no_copy_left(self):
         from anvil.projects import read_project, write_project
@@ -1652,86 +1686,79 @@ class AgentShareTests(unittest.TestCase):
         write_project(self.db, folder, flow)
         self.s.start()
         self.assertEqual(self.folder_md(folder, "b2"), "# ของคนอื่น\n", "theirs stays")
-        self.assertEqual(self.db.agents.count_documents({}), 1, "the copy no box uses is gone")
+        self.assertEqual(self.lib(name).count_documents({}), 1, "the copy no box uses is gone")
         self.assertEqual(self.library_md(aid), MD)
         self.assertEqual(self.history(name), [])
 
-    def test_s8_all_boxes_reaches_another_open_factory(self):
+    def test_s8_another_open_factory_is_not_reached(self):
+        """Was: all_boxes changed the boxes of another open factory holding the same id too, with an entry in its
+        history. Phase 7 item 203: that box holds the other factory's own Agent: its room, folder, library and history
+        stay as they were."""
         name = "ต้นทาง"
-        q, folder, aid = self.factory(name)
-        qb, folder_b = self.another("ปลายทาง", aid, open_=True)
+        q, _folder, aid = self.factory(name)
+        qb, folder_b = self.another("ปลายทาง", aid, name, open_=True)
         self.assertEqual(self.s.req("POST", f"/api/live/{qb}/sync", {"cid": "boss-b", **IDLE})[0], 200)  # its room is open
         tool = self.tool_key(self.member()[0])
         seen = self.read(q, "b2", tool)["agent"]
-        self.assertIn("ปลายทาง/c1", seen["boxes"])
-        s, done, full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "9 ย่อหน้า", "all_boxes")]))
+        self.assertEqual((seen["shared"], seen["boxes"]), (False, [f"{name}/b2"]), seen)
+        s, done, _full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "9 ย่อหน้า", None)]))
         self.assertEqual(s, 200, done)
-        new = MD.replace("3 ย่อหน้า", "9 ย่อหน้า")
-        deadline = time.time() + 10
-        while self.room_md(qb, "c1") != new and time.time() < deadline:
-            time.sleep(0.3)
-        self.assertEqual(self.room_md(qb, "c1"), new, "the other room has it")
-        self.assertIn("ทุกกล่อง (2 กล่องใน 2 โรงงาน)", self.history(name)[0]["text"])
-        hb = self.history("ปลายทาง")
-        self.assertEqual(len(hb), 1, hb)
-        self.assertIn(f"แก้ Agent นักเขียน ทุกกล่องจากโรงงาน {name} (ที่นี่ 1 กล่อง)", hb[0]["text"])
-        self.assertEqual(hb[0]["who"], "แนน · AI")
-        s, again = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
-        self.assertEqual(s, 200, again)
-        self.assertEqual(len(self.history("ปลายทาง")), 1, "sent again: once")
+        self.assertEqual(self.library_md(aid, name), MD.replace("3 ย่อหน้า", "9 ย่อหน้า"))
+        time.sleep(1.5)  # a live tick or two: nothing of it reaches the other room
+        self.assertEqual(self.room_md(qb, "c1"), MD, "the other room keeps its own")
+        self.other_left_alone("ปลายทาง", folder_b, aid)
+        self.assertEqual(len(self.history(name)), 1)
 
     # ---- Codex 22 Nov 2026 (ฉบับ 17 ตอบ)
     requests_of = ToolTests.requests_of
 
     def two_agents(self, src: str, dst: str) -> tuple[str, str, Path, str, str]:
-        """Factory src: s1 holds Agent A, s2 Agent B · factory dst (open to the team): d1 holds A, d2 B."""
-        ids = []
-        for n in ("ก", "ข"):
-            s, a = self.s.req("POST", "/api/agents", {"name": f"นักเขียน{n}", "category": src, "total": 4,
-                                                     "def": {"type": "agent", "provider": "codex", "agents_md": MD}})
-            self.assertEqual(s, 200, a)
-            ids.append(a["id"])
-
-        def make(name, boxes):
+        """Factory src: s1 holds Agent A, s2 Agent B (of src's library) · factory dst (open to the team): d1 holds A's
+        id, d2 B's."""
+        def make(name):
             s, r = self.s.req("POST", "/api/projects", {"name": name})
             self.assertEqual(s, 200, r)
+            return quote(name), Path(r["path"])
+
+        def put(name, boxes):
             nodes = [{"id": b, "kind": "box", "parent": None, "label": b, "x": 0, "y": 0, "inputs": [], "outputs": [],
                       "executor": {"type": "agent", "provider": "codex", "agents_md": MD, "agent": {"id": a, "name": "x"}}} for b, a in boxes]
             q = quote(name)
             self.assertEqual(self.s.req("PUT", f"/api/flows/{q}", {"schema": "anvil-flow/1", "name": name, "nodes": nodes, "edges": []})[0], 200)
             self.assertEqual(self.s.req("POST", f"/api/projects/{q}/team", {"open": True})[0], 200)
-            return q, Path(r["path"])
-        q, _f = make(src, [("s1", ids[0]), ("s2", ids[1])])
-        qd, fd = make(dst, [("d1", ids[0]), ("d2", ids[1])])
+        q, _f = make(src)
+        ids = []
+        for n in ("ก", "ข"):
+            s, a = self.s.req("POST", f"/api/flows/{q}/agents", {"name": f"นักเขียน{n}", "category": "", "total": 4,
+                                                                "def": {"type": "agent", "provider": "codex", "agents_md": MD}})
+            self.assertEqual(s, 200, a)
+            ids.append(a["id"])
+        put(src, [("s1", ids[0]), ("s2", ids[1])])
+        qd, fd = make(dst)
+        put(dst, [("d1", ids[0]), ("d2", ids[1])])
         return q, qd, fd, ids[0], ids[1]
 
     def test_s9_two_agents_swapped_over_there_after_the_try(self):
+        """Was: the boxes over there were in the scope, so their swap after the try was SCOPE_CHANGED. Phase 7 item
+        202: they hold that factory's own Agents, not in the scope: the change goes, and nothing over there changes."""
         from anvil.projects import read_project, write_project
-        q, _qd, fd, a, b = self.two_agents("สองตัว", "สองตัวปลาย")
+        src, dst = "สองตัว", "สองตัวปลาย"
+        q, _qd, fd, a, b = self.two_agents(src, dst)
         tool = self.tool_key(self.member()[0])
-        body = self.body(q, tool, [("s1", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes"), ("s2", "3 ย่อหน้า", "5 ย่อหน้า", "all_boxes")])
+        body = self.body(q, tool, [("s1", "3 ย่อหน้า", "4 ย่อหน้า", None), ("s2", "3 ย่อหน้า", "5 ย่อหน้า", None)])
         s, tried = self.tryit(q, tool, body)
         self.assertEqual(s, 200, tried)
-        self.assertIn(f"unit:{a}:สองตัวปลาย/d1", tried["touches"], "which Agent touches which box")
+        self.assertFalse([t for t in tried["touches"] if dst in t], tried["touches"])
         flow = read_project(self.db, fd)["flow"]
         for n in flow["nodes"]:  # over there, meanwhile: d1 takes B and d2 takes A
             n["executor"]["agent"]["id"] = b if n["id"] == "d1" else a
         write_project(self.db, fd, flow)
         s, r, _full = self.send(q, tool, body, tried["scope"])
-        self.assertEqual((s, r.get("code")), (409, "SCOPE_CHANGED"), r)
-        self.assertEqual((self.library_md(a), self.library_md(b)), (MD, MD))
-
-    def test_s10_two_agents_one_entry_over_there(self):
-        q, _qd, _fd, a, b = self.two_agents("สองตัวลงประวัติ", "สองตัวประวัติปลาย")
-        tool = self.tool_key(self.member()[0])
-        body = self.body(q, tool, [("s1", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes"), ("s2", "3 ย่อหน้า", "5 ย่อหน้า", "all_boxes")])
-        s, done, _full = self.send(q, tool, body)
-        self.assertEqual(s, 200, done)
-        h = self.history("สองตัวประวัติปลาย")
-        self.assertEqual(len(h), 1, h)
-        self.assertIn("นักเขียนก", h[0]["text"])
-        self.assertIn("นักเขียนข", h[0]["text"])
-        self.assertIn("รวม 2 กล่อง", h[0]["text"])
+        self.assertEqual(s, 200, r)
+        self.assertEqual((self.library_md(a, src), self.library_md(b, src)),
+                         (MD.replace("3 ย่อหน้า", "4 ย่อหน้า"), MD.replace("3 ย่อหน้า", "5 ย่อหน้า")))
+        self.assertEqual((self.folder_md(fd, "d1"), self.folder_md(fd, "d2")), (MD, MD), "over there: as it was")
+        self.assertEqual(self.history(dst), [])
 
     def test_s11_a_copy_keeps_the_warning_of_an_older_version(self):
         q, _folder, aid = self.factory("สำเนาย้อนรุ่น", shared_agent=True)
@@ -1771,58 +1798,66 @@ class AgentShareTests(unittest.TestCase):
             s, r = self.tryit(q, tool, self.body(q, tool, [("b1", "3 ย่อหน้า", "4 ย่อหน้า", way)]))
             self.assertEqual((s, r.get("code")), (422, "AGENT_NOT_LIBRARY"), r)
 
-    def test_s14_a_flow_that_cannot_be_read_pauses_a_library_agent(self):
+    def test_s14_another_factorys_flow_not_read_does_not_pause_it(self):
+        """Was (with s17): another factory's flow that could not be read ({ broken, [] or no file) paused a library
+        Agent (AGENT_USES_UNKNOWN). Phase 7 item 203: only this factory's boxes hold this factory's Agent, so the
+        others are not read for it: all_boxes goes, and the broken flow is left as it is."""
         from anvil.projects import FLOW_FILE
-        q, _folder, aid = self.factory("นับไม่ครบ", shared_agent=True)
-        _qx, fx = self.another("ไฟล์เสีย", aid, open_=False)
+        name = "นับไม่ครบ"
+        q, _folder, aid = self.factory(name, shared_agent=True)
+        _qx, fx = self.another("ไฟล์เสีย", aid, name, open_=False)
         good = (fx / FLOW_FILE).read_bytes()
-        (fx / FLOW_FILE).write_text("{ ไม่ใช่ JSON", encoding="utf-8")
         tool = self.tool_key(self.member()[0])
-        s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
-        self.assertEqual((s, r.get("code")), (503, "AGENT_USES_UNKNOWN"), r)
-        self.assertNotIn("ไฟล์เสีย", json.dumps(r, ensure_ascii=False), "a factory the member cannot see: not named")
-        s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "this_box")]))
-        self.assertEqual(s, 200, r)
+        for broken in ("{ ไม่ใช่ JSON", "[]", None):
+            if broken is None:
+                (fx / FLOW_FILE).unlink()
+            else:
+                (fx / FLOW_FILE).write_text(broken, encoding="utf-8")
+            seen = self.read(q, "b2", tool)["agent"]
+            self.assertEqual((seen["counted"], seen["boxes"]), (True, [f"{name}/b2", f"{name}/b3"]), (broken, seen))
+            s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
+            self.assertEqual(s, 200, (broken, r))
+            self.assertNotIn("ไฟล์เสีย", json.dumps(r, ensure_ascii=False))
         (fx / FLOW_FILE).write_bytes(good)
-        s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
-        self.assertEqual((s, r.get("code")), (403, "AGENT_HIDDEN"), r)
+        s, done, _full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
+        self.assertEqual(s, 200, done)
+        self.assertEqual(self.library_md(aid, name), MD.replace("3 ย่อหน้า", "4 ย่อหน้า"))
+        self.other_left_alone("ไฟล์เสีย", fx, aid)
 
     # ---- Codex 22 Nov 2026 (ฉบับ 18 ตอบ): not every factory read
-    def test_s15_one_box_here_one_not_read_a_copy_goes(self):
-        """A and B, one box each with the same Agent, B's flow not read: the 503 says this_box goes, and it does."""
+    def test_s15_one_box_here_one_not_read_goes_as_one(self):
+        """Was: A and B, one box each with the same id, B's flow not read: only this_box went (503). Phase 7 item 203:
+        B's box holds B's own Agent: A's one box is not shared, so it goes as a plain change, and B's file stays."""
         from anvil.projects import FLOW_FILE
-        q, folder, aid = self.factory("หนึ่งกล่องที่นี่")
-        _qx, fx = self.another("อีกที่อ่านไม่ได้", aid, open_=True)
-        good = (fx / FLOW_FILE).read_bytes()
+        name = "หนึ่งกล่องที่นี่"
+        q, folder, aid = self.factory(name)
+        _qx, fx = self.another("อีกที่อ่านไม่ได้", aid, name, open_=True)
         (fx / FLOW_FILE).write_text("{ ไม่ใช่ JSON", encoding="utf-8")
         tool = self.tool_key(self.member()[0])
         seen = self.read(q, "b2", tool)["agent"]
-        self.assertFalse(seen["counted"], seen)
-        self.assertIn("this_box", seen["say"])
-        for way in ("all_boxes", None):
-            s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", way)]))
-            self.assertEqual((s, r.get("code")), (503, "AGENT_USES_UNKNOWN"), r)
-            self.assertIn("this_box", r["detail"])
-        s, done, _full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "this_box")]))
+        self.assertEqual((seen["counted"], seen["shared"]), (True, False), seen)
+        s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "this_box")]))
+        self.assertEqual((s, r.get("code")), (422, "AGENT_NOT_SHARED"), r)
+        s, done, _full = self.send(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", None)]))
         self.assertEqual(s, 200, done)
-        self.assertNotEqual(self.box_ref(folder, "b2")["id"], aid, "b2 has a copy of its own")
-        self.assertEqual(self.library_md(aid), MD, "the Agent B may use is as it was")
+        self.assertEqual(self.box_ref(folder, "b2")["id"], aid, "b2 keeps its Agent")
+        self.assertEqual(self.library_md(aid, name), MD.replace("3 ย่อหน้า", "4 ย่อหน้า"))
         self.assertEqual((fx / FLOW_FILE).read_text(encoding="utf-8"), "{ ไม่ใช่ JSON")
-        (fx / FLOW_FILE).write_bytes(good)
-        self.assertTrue(self.read(q, "b2", tool)["agent"]["counted"])
 
-    def test_s16_a_copy_put_back_while_a_flow_is_not_read_stays(self):
-        """As s7 (stopped, someone else wrote the box), but a factory's flow is not read: it may use the copy, kept."""
+    def test_s16_a_copy_put_back_while_another_flow_is_not_read_goes(self):
+        """As s7 (stopped, someone else wrote the box), with another factory's flow not read. Was: the copy stayed (that
+        flow might hold it). Phase 7 item 203: only this factory's boxes may hold it, so it goes as in s7."""
         from anvil.projects import FLOW_FILE, read_project, write_project
         name = "คืนค่าตอนนับไม่ครบ"
         q, folder, aid = self.factory(name, shared_agent=True)
-        _qx, fx = self.another("ผังเสียตอนคืน", aid, open_=False)
+        _qx, fx = self.another("ผังเสียตอนคืน", aid, name, open_=False)
         tool = self.tool_key(self.member()[0])
         body = self.body(q, tool, [("b2", "3 ย่อหน้า", "8 ย่อหน้า", "this_box")])
         s, tried = self.tryit(q, tool, body)
         self.assertEqual(s, 200, tried)
         full = {**body, "request_id": uuid.uuid4().hex, "why": "ทดสอบ 2ข", "scope": tried["scope"], "rollback": []}
         self.send_dying("library", q, full, tool)
+        self.assertEqual(self.lib(name).count_documents({}), 2, "the copy is in the library")
         flow = read_project(self.db, folder)["flow"]
         for n in flow["nodes"]:
             if n["id"] == "b2":
@@ -1831,63 +1866,50 @@ class AgentShareTests(unittest.TestCase):
         (fx / FLOW_FILE).write_text("{ ไม่ใช่ JSON", encoding="utf-8")
         self.s.start()
         self.assertEqual(self.folder_md(folder, "b2"), "# ของคนอื่น\n", "theirs stays")
-        self.assertEqual(self.db.agents.count_documents({}), 2, "the copy stays: a flow not read may use it")
+        self.assertEqual(self.lib(name).count_documents({}), 1, "the copy no box of this factory uses is gone")
         doc = self.requests_of(name).find_one({"request_id": full["request_id"]})
         self.assertEqual(doc["state"], "failed", doc)
-        self.assertIn("ยืนยันไม่ได้ว่าไม่มีกล่องใช้", doc["error"])
-        self.assertEqual(self.library_md(aid), MD)
+        self.assertEqual(self.library_md(aid, name), MD)
+        self.assertEqual(self.history(name), [])
 
-    def test_s17_no_flow_in_it_or_no_file_is_not_counted(self):
-        """JSON that is no flow (`[]`), and a factory in the registry whose flow file is gone: not counted yet."""
+    def test_s18_an_agent_is_not_deleted_while_its_flow_is_not_read(self):
+        """The library page's ลบ (Codex 22 Nov 2026), of the factory's own library since phase 7 item 203 (POST
+        .../agents/delete): its flow not read may hold it, so no · a box holds it: skipped, not deleted · an open room
+        counts, whatever the file says."""
         from anvil.projects import FLOW_FILE
-        q, _folder, aid = self.factory("ไม่ใช่ผัง", shared_agent=True)
-        _qx, fx = self.another("ผังว่างเปล่า", aid, open_=False)
-        good = (fx / FLOW_FILE).read_bytes()
-        tool = self.tool_key(self.member()[0])
-        for broken in ("[]", None):
-            if broken is None:
-                (fx / FLOW_FILE).unlink()
-            else:
-                (fx / FLOW_FILE).write_text(broken, encoding="utf-8")
-            s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
-            self.assertEqual((s, r.get("code")), (503, "AGENT_USES_UNKNOWN"), (broken, r))
-            self.assertNotIn("ผังว่างเปล่า", json.dumps(r, ensure_ascii=False))
-        (fx / FLOW_FILE).write_bytes(good)
-        s, r = self.tryit(q, tool, self.body(q, tool, [("b2", "3 ย่อหน้า", "4 ย่อหน้า", "all_boxes")]))
-        self.assertEqual((s, r.get("code")), (403, "AGENT_HIDDEN"), r)
-
-    def test_s18_an_agent_is_not_deleted_while_a_flow_is_not_read(self):
-        """The library page's delete (Codex 22 Nov 2026): a flow not read may hold it, so no · an open room counts."""
-        from anvil.projects import FLOW_FILE
-        s, a = self.s.req("POST", "/api/agents", {"name": "ลบไม่ได้", "category": "189", "total": 1,
-                                                  "def": {"type": "agent", "provider": "codex", "agents_md": MD}})
+        name = "ผังที่ใช้ตัวลบ"
+        s, r = self.s.req("POST", "/api/projects", {"name": name})
+        self.assertEqual(s, 200, r)
+        qx, fx = quote(name), Path(r["path"])
+        s, a = self.s.req("POST", f"/api/flows/{qx}/agents", {"name": "ลบไม่ได้", "category": "189", "total": 1,
+                                                             "def": {"type": "agent", "provider": "codex", "agents_md": MD}})
         self.assertEqual(s, 200, a)
-        qx, fx = self.another("ผังที่ใช้ตัวลบ", a["id"], open_=True)  # a live room is for a factory open to the team
+        box = {"id": "c1", "kind": "box", "parent": None, "label": "ค1", "x": 0, "y": 0, "inputs": [], "outputs": [],
+               "executor": {"type": "agent", "provider": "codex", "agents_md": MD, "agent": {"id": a["id"], "name": "ลบไม่ได้"}}}
+        self.assertEqual(self.s.req("PUT", f"/api/flows/{qx}", {"schema": "anvil-flow/1", "name": name, "nodes": [box], "edges": []})[0], 200)
+        self.assertEqual(self.s.req("POST", f"/api/projects/{qx}/team", {"open": True})[0], 200)  # a live room is for a factory open to the team
         good = (fx / FLOW_FILE).read_bytes()
-        delete = lambda: self.s.req("DELETE", f"/api/agents/{a['id']}")  # noqa: E731
+        delete = lambda: self.s.req("POST", f"/api/flows/{qx}/agents/delete", {"ids": [a["id"]]})  # noqa: E731
+        held = {"deleted": [], "skipped": [{"id": a["id"], "name": "ลบไม่ได้", "boxes": ["ค1"]}], "missing": [], "undo": None}
         for broken in ("{ ไม่ใช่ JSON", "[]", None):
             if broken is None:
                 (fx / FLOW_FILE).unlink()
             else:
                 (fx / FLOW_FILE).write_text(broken, encoding="utf-8")
             s, r = delete()
-            self.assertEqual(s, 503, (broken, r))
-            self.assertIn("ผังที่ใช้ตัวลบ", r["detail"], "the owner's page: which one is named")
+            self.assertIn(s, (404, 422, 503), (broken, r))
+            self.assertIsNotNone(self.agent_doc(a["id"], name), (broken, "still in the library"))
         (fx / FLOW_FILE).write_bytes(good)
-        s, r = delete()
-        self.assertEqual(s, 409, r)
-        self.assertIn("ผังที่ใช้ตัวลบ (1)", r["detail"])
+        self.assertEqual(delete(), (200, held), "a box holds it: skipped")
         # its room open: the room has c1 with it, whatever the file says now
         s, r = self.s.req("POST", f"/api/live/{qx}/sync", {"cid": "boss-del", **IDLE})
         self.assertEqual(s, 200, r)
         (fx / FLOW_FILE).write_text("{ ไม่ใช่ JSON", encoding="utf-8")
-        s, r = delete()
-        self.assertEqual(s, 409, r)
+        self.assertEqual(delete(), (200, held))
         # the folder read, without c1 (as before the room puts c1 there): the room has it, so no
-        (fx / FLOW_FILE).write_text(json.dumps({"schema": "anvil-flow/1", "name": "ผังที่ใช้ตัวลบ", "nodes": [], "edges": []}), encoding="utf-8")
-        s, r = delete()
-        self.assertEqual(s, 409, r)
-        self.assertIsNotNone(self.db.agents.find_one({"_id": a["id"]}), "still in the library")
+        (fx / FLOW_FILE).write_text(json.dumps({"schema": "anvil-flow/1", "name": name, "nodes": [], "edges": []}), encoding="utf-8")
+        self.assertEqual(delete(), (200, held))
+        self.assertIsNotNone(self.agent_doc(a["id"], name), "still in the library")
 
 
 class PastWaitingTests(unittest.TestCase):

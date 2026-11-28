@@ -320,6 +320,62 @@ class FolderTests(unittest.TestCase):
 
 
 @unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
+@unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
+class LibraryMoveTests(unittest.TestCase):
+    """📚 Phase 7 item 203, once at start: the old central library into each factory's own (agents.move_to_factories)."""
+
+    def setUp(self):
+        from pymongo import MongoClient
+        self.tmp = Path(tempfile.mkdtemp(prefix="anvil-libmove-"))
+        self.dbname = f"anvil_test_{uuid.uuid4().hex[:8]}"
+        self.db = MongoClient(MONGO_URI, tz_aware=True)[self.dbname]
+        self.addCleanup(lambda: (drop_all(self.db.client, self.dbname), self.db.client.close(), shutil.rmtree(self.tmp, True)))
+
+    def factory(self, name: str, agents: list[str]) -> Path:
+        folder = self.tmp / name
+        pj.write_project(self.db, folder, {"schema": "anvil-flow/1", "name": name, "edges": [], "nodes": [
+            agent_box(f"b{i}", f"{i} งาน", {"type": "agent", "provider": "codex", "agents_md": "# x\n", "agent": {"id": a, "name": a}})
+            for i, a in enumerate(agents)]})
+        return folder / pj.FLOW_FILE
+
+    def test_each_agent_goes_to_its_factory_the_rest_are_deleted(self):
+        from anvil import store
+        from anvil.agents import move_to_factories
+        d = {"type": "agent", "provider": "codex", "agents_md": "# x\n"}
+        old = [{"_id": "ag_onabox0001", "name": "ในกล่อง", "category": "ชื่อเก่าของโรงงาน", "total": 2, "def": d},
+               {"_id": "ag_ingroup001", "name": "ว่างแต่หมวดตรง", "category": "เฝ้าสี่", "total": 1, "def": d},
+               {"_id": "ag_nohome0001", "name": "ไม่มีบ้าน", "category": "โรงงานที่ลบไปแล้ว", "total": 1, "def": d},
+               {"_id": "ag_twohome001", "name": "สองโรงงาน", "category": "", "total": 2, "def": d}]
+        self.db.agents.insert_many([dict(a) for a in old])
+        self.db.team_shelf.insert_one({"_id": "m:ag_x", "member": "m"})
+        projects = {"เฝ้าสี่": self.factory("เฝ้าสี่", ["ag_onabox0001", "ag_twohome001"]),
+                    "เฝ้าห้า": self.factory("เฝ้าห้า", ["ag_twohome001"])}
+        said: list[str] = []
+        counts = move_to_factories(self.db, self.tmp / "no-old-flows", projects, said.append)
+        self.assertEqual(counts, {"moved": 3, "deleted": 1, "waiting": 0}, said)
+        four, five = (store.for_flow(self.db, n).agents for n in ("เฝ้าสี่", "เฝ้าห้า"))
+        self.assertEqual(sorted(a["_id"] for a in four.find()), ["ag_ingroup001", "ag_onabox0001", "ag_twohome001"])
+        self.assertEqual([a["_id"] for a in five.find()], ["ag_twohome001"], "held in two: the same id in each")
+        self.assertEqual(four.find_one({"_id": "ag_onabox0001"})["total"], 2, "as it was")
+        names = self.db.list_collection_names()
+        self.assertNotIn("agents", names, "the central library is gone")
+        self.assertNotIn("team_shelf", names, "the machine shelves too")
+        self.assertIsNone(move_to_factories(self.db, self.tmp / "no-old-flows", projects, said.append), "once")
+
+    def test_a_flow_not_read_keeps_the_homeless_for_next_time(self):
+        from anvil.agents import move_to_factories
+        d = {"type": "agent", "provider": "codex", "agents_md": "# x\n"}
+        self.db.agents.insert_many([{"_id": "ag_onabox0002", "name": "ในกล่อง", "category": "", "total": 1, "def": d},
+                                    {"_id": "ag_nohome0002", "name": "ไม่มีบ้าน", "category": "", "total": 1, "def": d}])
+        broken = self.tmp / "เสีย" / pj.FLOW_FILE
+        broken.parent.mkdir()
+        broken.write_text("{ ไม่ใช่ JSON", "utf-8")
+        projects = {"เฝ้าหก": self.factory("เฝ้าหก", ["ag_onabox0002"]), "เสีย": broken}
+        counts = move_to_factories(self.db, self.tmp / "no-old-flows", projects, lambda _m: None)
+        self.assertEqual(counts, {"moved": 1, "deleted": 0, "waiting": 1})
+        self.assertEqual([a["_id"] for a in self.db.agents.find()], ["ag_nohome0002"], "not deleted while a flow is not read")
+
+
 class ServerTests(unittest.TestCase):
     """The endpoints, on a Server of its own (its own database, data folder and projects place)."""
 
@@ -372,6 +428,16 @@ class ServerTests(unittest.TestCase):
     def flow(self, name, text="# งาน\n"):
         return {"schema": "anvil-flow/1", "name": name, "nodes": [
             agent_box("b1", "1 คัดประเด็น", {"type": "agent", "provider": "codex", "agents_md": text})], "edges": []}
+
+    @staticmethod
+    def lib(name, rest=""):
+        """📚 the route of a factory's own Agent library (phase 7 item 203)."""
+        return f"/api/flows/{urllib.parse.quote(name)}/agents{rest}"
+
+    def full(self, name, aid):
+        s, r = self.req("POST", self.lib(name, "/full"), {"ids": [aid]})
+        self.assertEqual(s, 200, r)
+        return r["agents"][0]
 
     def test_1_create_save_stamp_and_changed_outside(self):
         s, r = self.req("POST", "/api/projects", {"name": "โรงงานหาข่าว"})
@@ -492,16 +558,18 @@ class ServerTests(unittest.TestCase):
     def test_4b_library_list_without_settings(self):
         """Phase 7 item 178: the list is names only (21.6 MB with every AGENTS.md before), the settings come by id."""
         md = "# ยาว\n" + "ก" * 50_000
-        s, a = self.req("POST", "/api/agents", {"name": "ตัวยาว", "category": "176", "total": 2,
-                                                 "def": {"type": "agent-python", "provider": "codex", "agents_md": md, "scripts": []}})
+        self.assertEqual(self.req("POST", "/api/projects", {"name": "คลังยาว"})[0], 200)
+        s, a = self.req("POST", self.lib("คลังยาว"), {"name": "ตัวยาว", "category": "176", "total": 2,
+                                                  "def": {"type": "agent-python", "provider": "codex", "agents_md": md, "scripts": []}})
         self.assertEqual(s, 200, a)
         self.assertEqual(a["def"]["agents_md"], md, "made / changed / copied: the answer is still the whole Agent")
-        s, lib = self.req("GET", "/api/agents")
+        s, lib = self.req("GET", self.lib("คลังยาว"))
+        self.assertEqual((lib["factory"], lib["boxes"]), ("คลังยาว", {}))
         row = next(x for x in lib["agents"] if x["id"] == a["id"])
         self.assertEqual(set(row), {"id", "name", "category", "total", "kind", "updated_at"})
         self.assertEqual((row["name"], row["category"], row["total"], row["kind"]), ("ตัวยาว", "176", 2, "agent-python"))
         self.assertNotIn("ก" * 100, json.dumps(lib, ensure_ascii=False))
-        s, full = self.req("POST", "/api/agents/full", {"ids": [a["id"], "ag_notthere1", a["id"]]})
+        s, full = self.req("POST", self.lib("คลังยาว", "/full"), {"ids": [a["id"], "ag_notthere1", a["id"]]})
         self.assertEqual(s, 200, full)
         self.assertEqual([x["id"] for x in full["agents"]], [a["id"]], "each one once")
         self.assertEqual(full["agents"][0]["def"]["agents_md"], md)
@@ -509,15 +577,75 @@ class ServerTests(unittest.TestCase):
         # which ones is always said: none, "all", a bad id, a string for the list, too many, another field = refused
         for bad in ({}, {"ids": []}, {"ids": "all"}, {"all": True}, {"ids": ["../x"]}, {"ids": [a["id"]], "all": True},
                     {"ids": [f"ag_many{i:06d}" for i in range(1001)]}):
-            s, r = self.req("POST", "/api/agents/full", bad)
+            s, r = self.req("POST", self.lib("คลังยาว", "/full"), bad)
             self.assertEqual(s, 422, (bad if len(str(bad)) < 200 else "1001 ids", r))
-        self.assertEqual(self.req("DELETE", f"/api/agents/{a['id']}")[0], 200)
+        self.assertEqual(self.req("POST", self.lib("คลังยาว", "/delete"), {"ids": [a["id"]]})[1]["deleted"], [a["id"]])
+
+    def test_4c_each_factory_has_its_own_library(self):
+        """📚 Phase 7 item 203 (owner 28 Nov 2026 "ใช้แบบ Claude"): each factory has a library of its own; ลบ by id only,
+        a box's Agent is skipped (asked again right before), เลิกทำ brings the whole batch back as it was; คัดลอก from
+        another factory makes copies with ids of their own; ย้ายหมวด; 🔎 the other factories; a name that is no
+        factory is not found."""
+        d = {"type": "agent", "provider": "codex", "agents_md": "# งาน\n"}
+        for f in ("ห้องสมุดสี่", "ห้องสมุดห้า"):
+            self.assertEqual(self.req("POST", "/api/projects", {"name": f})[0], 200)
+        made = [self.req("POST", self.lib("ห้องสมุดสี่"), {"name": f"ตัว{i}", "category": "ทดลองเก่า", "total": 1, "def": d})[1]
+                for i in range(4)]
+        five = self.req("POST", self.lib("ห้องสมุดห้า"), {"name": "แปลข่าว", "category": "แปล", "total": 1, "def": d})[1]
+        ids = [a["id"] for a in made]
+        self.assertEqual(sorted(a["id"] for a in self.req("GET", self.lib("ห้องสมุดสี่"))[1]["agents"]), sorted(ids))
+        self.assertEqual([a["id"] for a in self.req("GET", self.lib("ห้องสมุดห้า"))[1]["agents"]], [five["id"]], "its own only")
+        self.assertEqual(self.req("POST", self.lib("ห้องสมุดห้า", "/full"), {"ids": [ids[0]]})[1]["missing"], [ids[0]])
+        self.assertEqual(self.req("GET", self.lib("ไม่มีโรงงานนี้"))[0], 404)
+        # one on a box: skipped, and said where
+        f = self.flow("ห้องสมุดสี่")
+        f["nodes"][0]["executor"]["agent"] = {"id": ids[0], "name": "ตัว0"}
+        self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote('ห้องสมุดสี่')}", f)[0], 200)
+        self.assertEqual(self.req("GET", self.lib("ห้องสมุดสี่"))[1]["boxes"], {ids[0]: [{"id": "b1", "label": "1 คัดประเด็น"}]})
+        s, r = self.req("POST", self.lib("ห้องสมุดสี่", "/delete"), {"ids": ids + ["ag_notthere9"]})
+        self.assertEqual(s, 200, r)
+        self.assertEqual((sorted(r["deleted"]), r["skipped"], r["missing"]),
+                         (sorted(ids[1:]), [{"id": ids[0], "name": "ตัว0", "boxes": ["1 คัดประเด็น"]}], ["ag_notthere9"]))
+        self.assertEqual([a["id"] for a in self.req("GET", self.lib("ห้องสมุดสี่"))[1]["agents"]], [ids[0]])
+        # เลิกทำ: the batch back with its name, group and words, once
+        s, back = self.req("POST", self.lib("ห้องสมุดสี่", "/restore"), {"undo": r["undo"]})
+        self.assertEqual((s, sorted(back["restored"]), back["kept"]), (200, sorted(ids[1:]), []), back)
+        self.assertEqual((self.full("ห้องสมุดสี่", ids[2])["name"], self.full("ห้องสมุดสี่", ids[2])["category"],
+                          self.full("ห้องสมุดสี่", ids[2])["def"]["agents_md"]), ("ตัว2", "ทดลองเก่า", "# งาน\n"))
+        self.assertEqual(self.req("POST", self.lib("ห้องสมุดสี่", "/restore"), {"undo": r["undo"]})[0], 404, "once")
+        # which ones is always said: no list, "all", a list that is no list = refused, nothing deleted
+        for bad in ({}, {"all": True}, {"ids": []}, {"ids": "all"}, {"ids": [ids[1]], "all": True}):
+            s, x = self.req("POST", self.lib("ห้องสมุดสี่", "/delete"), bad)
+            self.assertEqual(s, 422, (bad, x))
+        self.assertEqual(len(self.req("GET", self.lib("ห้องสมุดสี่"))[1]["agents"]), 4)
+        # คัดลอกมาโรงงานนี้: a copy with an id of its own, from = where it came from; the original stays as it was
+        s, t = self.req("POST", self.lib("ห้องสมุดห้า", "/take"), {"from": "ห้องสมุดสี่", "ids": [ids[1], "ag_notthere9"]})
+        self.assertEqual(s, 200, t)
+        c = t["made"][0]
+        self.assertEqual((len(t["made"]), t["missing"], c["name"], c["category"], c["from"]), (1, ["ag_notthere9"], "ตัว1", "ทดลองเก่า", "ห้องสมุดสี่"))
+        self.assertNotEqual(c["id"], ids[1])
+        s, r = self.req("PUT", self.lib("ห้องสมุดห้า", f"/{c['id']}"), {"def": {**d, "agents_md": "# แก้ที่ห้า\n"}, "base": c["rev"]})
+        self.assertEqual(s, 200, r)
+        self.assertEqual(self.full("ห้องสมุดสี่", ids[1])["def"]["agents_md"], "# งาน\n", "the original is not changed")
+        self.assertEqual(self.req("POST", self.lib("ห้องสมุดห้า", "/take"), {"from": "ห้องสมุดห้า", "ids": [c["id"]]})[0], 422, "not from itself")
+        # ย้ายหมวด
+        s, g = self.req("POST", self.lib("ห้องสมุดสี่", "/regroup"), {"ids": ids[2:], "category": "ใช้จริง"})
+        self.assertEqual((s, g["moved"]), (200, 2), g)
+        self.assertEqual(self.full("ห้องสมุดสี่", ids[3])["category"], "ใช้จริง")
+        # 🔎 the other factories: with their name, not the one skipped
+        s, found = self.req("GET", "/api/agents/search?q=" + urllib.parse.quote("ตัว") + "&skip=" + urllib.parse.quote("ห้องสมุดห้า"))
+        self.assertEqual(s, 200, found)
+        self.assertEqual(sorted((a["factory"], a["name"]) for a in found["agents"] if a["factory"].startswith("ห้องสมุด")),
+                         [("ห้องสมุดสี่", f"ตัว{i}") for i in range(4)])
+        s, found = self.req("GET", "/api/agents/search?q=" + urllib.parse.quote("ห้องสมุดห้า"))
+        self.assertEqual(sorted(a["name"] for a in found["agents"]), ["ตัว1", "แปลข่าว"], "the factory's name finds its Agents")
+        self.assertEqual(self.req("GET", "/api/agents/search?qq=x")[0], 422, "a key it does not know")
 
     def test_4_agents_newer_in_the_folder_win(self):
-        s, a = self.req("POST", "/api/agents", {"name": "ผู้ช่วย", "category": "x", "total": 1,
-                                                 "def": {"type": "agent", "provider": "codex", "agents_md": "# คลัง\n"}})
-        self.assertEqual(s, 200, a)
         s, r = self.req("POST", "/api/projects", {"name": "ใช้คลัง"})
+        s, a = self.req("POST", self.lib("ใช้คลัง"), {"name": "ผู้ช่วย", "category": "x", "total": 1,
+                                                  "def": {"type": "agent", "provider": "codex", "agents_md": "# คลัง\n"}})
+        self.assertEqual(s, 200, a)
         q = urllib.parse.quote("ใช้คลัง")
         f = self.flow("ใช้คลัง", "# คลัง\n")
         f["nodes"][0]["executor"]["agent"] = {"id": a["id"], "name": "ผู้ช่วย"}
@@ -527,32 +655,91 @@ class ServerTests(unittest.TestCase):
         agents.write_text("# แก้ด้วยโปรแกรมอื่น\n", "utf-8")  # newer than the library
         s, ld = self.req("GET", f"/api/projects/{q}/load")
         self.assertEqual(ld["synced"], 1)
-        lib = {x["id"]: x for x in self.req("POST", "/api/agents/full", {"ids": [a["id"]]})[1]["agents"]}
-        self.assertEqual(lib[a["id"]]["def"]["agents_md"], "# แก้ด้วยโปรแกรมอื่น\n")
-        self.assertIn("ใช้คลัง", self.req("GET", "/api/agents")[1]["uses"][a["id"]])
-        # the library changed afterwards (from another flow): the library's version stays
+        self.assertEqual(self.full("ใช้คลัง", a["id"])["def"]["agents_md"], "# แก้ด้วยโปรแกรมอื่น\n")
+        self.assertIn(a["id"], self.req("GET", self.lib("ใช้คลัง"))[1]["boxes"])
+        # the library changed afterwards (the library's page): the library's version stays
         time.sleep(1.2)
-        self.assertEqual(self.req("PUT", f"/api/agents/{a['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# ใหม่กว่า\n"},
-                                                                  "base": self.req("POST", "/api/agents/full", {"ids": [a['id']]})[1]["agents"][0]["rev"]})[0], 200)
+        self.assertEqual(self.req("PUT", self.lib("ใช้คลัง", f"/{a['id']}"), {"def": {"type": "agent", "provider": "codex", "agents_md": "# ใหม่กว่า\n"},
+                                                                          "base": self.full("ใช้คลัง", a["id"])["rev"]})[0], 200)
         s, ld = self.req("GET", f"/api/projects/{q}/load")
         self.assertEqual(ld["synced"], 0)
-        lib = {x["id"]: x for x in self.req("POST", "/api/agents/full", {"ids": [a["id"]]})[1]["agents"]}
-        self.assertEqual(lib[a["id"]]["def"]["agents_md"], "# ใหม่กว่า\n")
-        # an Agent used by a project cannot be deleted
-        self.assertEqual(self.req("DELETE", f"/api/agents/{a['id']}")[0], 409)
+        self.assertEqual(self.full("ใช้คลัง", a["id"])["def"]["agents_md"], "# ใหม่กว่า\n")
+        # an Agent a box holds is not deleted
+        self.assertEqual(self.req("POST", self.lib("ใช้คลัง", "/delete"), {"ids": [a["id"]]})[1]["deleted"], [])
+
+    def test_4b_a_copied_factory_has_agents_of_its_own(self):
+        """Owner 27 Nov 2026 ("ถ้าโคลนมา ก็ต้องเป็น agent ของโรงงานนั้นๆ ของใครของมัน แก้ agent แล้วไม่กระทบกัน"): a
+        factory copied from another one, or a copied folder opened as a new project, gets Agents of its own; its boxes
+        that shared one still share one; a change on one side leaves the other as it was."""
+        def lib(aid):
+            for f in ("ต้นแบบ", "แฝด", "แฝดสาม"):
+                got = self.req("POST", self.lib(f, "/full"), {"ids": [aid]})[1].get("agents") or []
+                if got:
+                    return {**got[0], "factory": f}
+            raise AssertionError(f"{aid} is in no library")
+
+        def ids(name):
+            return [n["executor"]["agent"]["id"] for n in self.req("GET", f"/api/flows/{urllib.parse.quote(name)}")[1]["nodes"]]
+
+        def change(aid, text):
+            s, r = self.req("PUT", self.lib(lib(aid)["factory"], f"/{aid}"), {"def": {"type": "agent", "provider": "codex", "agents_md": text},
+                                                                              "base": lib(aid)["rev"]})
+            self.assertEqual(s, 200, r)
+
+        d = {"type": "agent", "provider": "codex", "agents_md": "# ต้นแบบ\n"}
+        self.req("POST", "/api/projects", {"name": "ต้นแบบ"})
+        s, a = self.req("POST", self.lib("ต้นแบบ"), {"name": "นักเขียน", "category": "งานเขียน", "total": 2, "def": d})
+        self.assertEqual(s, 200, a)
+        ref = {"id": a["id"], "name": "นักเขียน"}
+        f = {"schema": "anvil-flow/1", "name": "ต้นแบบ", "nodes": [
+            agent_box("b1", "1 หนึ่ง", {**d, "agent": ref}), agent_box("b2", "2 สอง", {**d, "agent": ref})], "edges": []}
+        self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote('ต้นแบบ')}", f)[0], 200)
+
+        s, r = self.req("POST", "/api/projects", {"name": "แฝด", "copy_from": "ต้นแบบ"})
+        self.assertEqual(s, 200, r)
+        mine = ids("แฝด")
+        self.assertEqual(len(set(mine)), 1, "the two boxes still share one Agent")
+        self.assertNotEqual(mine[0], a["id"], "but not the first factory's")
+        b = lib(mine[0])
+        self.assertEqual((b["factory"], b["name"], b["category"], b["total"], b["def"]["agents_md"]), ("แฝด", "นักเขียน", "งานเขียน", 2, "# ต้นแบบ\n"))
+        self.assertEqual(ids("ต้นแบบ"), [a["id"], a["id"]], "the first factory keeps its own")
+
+        change(a["id"], "# แก้ที่ต้นแบบ\n")
+        self.assertEqual(lib(mine[0])["def"]["agents_md"], "# ต้นแบบ\n", "a change in the first leaves the copy's")
+        self.assertEqual(self.req("GET", f"/api/projects/{urllib.parse.quote('แฝด')}/load")[0], 200)
+        self.assertEqual(lib(mine[0])["def"]["agents_md"], "# ต้นแบบ\n", "opening the copy takes nothing from the first")
+        change(mine[0], "# แก้ที่แฝด\n")
+        self.assertEqual(lib(a["id"])["def"]["agents_md"], "# แก้ที่ต้นแบบ\n", "a change in the copy leaves the first's")
+        self.assertEqual(self.req("GET", f"/api/projects/{urllib.parse.quote('ต้นแบบ')}/load")[0], 200)
+        self.assertEqual(lib(a["id"])["def"]["agents_md"], "# แก้ที่ต้นแบบ\n")
+
+        # the copy's folder copied and opened as a new project: Agents of its own too
+        twin = self.tmp / "USB3" / "แฝด"
+        shutil.copytree(self.root / "แฝด", twin)
+        s, r = self.req("POST", "/api/projects/open", {"path": str(twin), "mode": "new", "new_name": "แฝดสาม"})
+        self.assertEqual(s, 200, r)
+        third = ids("แฝดสาม")
+        self.assertEqual(len(set(third)), 1)
+        self.assertNotIn(third[0], (a["id"], mine[0]))
+        c = lib(third[0])
+        self.assertEqual((c["factory"], c["category"], c["def"]["agents_md"]), ("แฝดสาม", "งานเขียน", "# แก้ที่แฝด\n"))
+        change(third[0], "# แก้ที่แฝดสาม\n")
+        self.assertEqual(lib(mine[0])["def"]["agents_md"], "# แก้ที่แฝด\n")
 
     def test_6_panel_autosave_and_migrate_takes_the_library(self):
         # an old flow whose panel values were turned after it was saved: the library has the newer values
         controls = put(self.db, b'{"controls": []}')
         old_vals, new_vals = put(self.db, b'{"values": {"a": 1}}'), put(self.db, b'{"values": {"a": 2}}')
         d = {"type": "agent", "provider": "codex", "agents_md": "# x\n", "panel": {"controls": controls, "values": old_vals, "count": 0}}
-        s, a = self.req("POST", "/api/agents", {"name": "แผง", "category": "x", "total": 1, "def": {**d, "panel": {**d["panel"], "values": new_vals}}})
-        self.assertEqual(s, 200, a)
         flows = self.tmp / "data" / "flows"
         flows.mkdir(parents=True, exist_ok=True)
+        aid = "ag_panel00old"
         old = {"schema": "anvil-flow/1", "name": "แผงเก่า",
-               "nodes": [agent_box("b1", "1 แผง", {**d, "agent": {"id": a["id"], "name": "แผง"}})], "edges": []}
+               "nodes": [agent_box("b1", "1 แผง", {**d, "agent": {"id": aid, "name": "แผง"}})], "edges": []}
         (flows / "แผงเก่า.json").write_text(json.dumps(old, ensure_ascii=False), "utf-8")
+        s, a = self.req("POST", self.lib("แผงเก่า"), {"id": aid, "name": "แผง", "category": "x", "total": 1,
+                                                  "def": {**d, "panel": {**d["panel"], "values": new_vals}}})
+        self.assertEqual(s, 200, a)
         s, r = self.req("POST", "/api/projects/migrate", {})
         self.assertIn("แผงเก่า", [m["name"] for m in r["moved"]], r)
         vals = self.root / "แผงเก่า" / "กล่อง" / "01-แผง" / "ค่าที่ตั้ง.json"
@@ -618,12 +805,12 @@ class ServerTests(unittest.TestCase):
         far = {"X-Forwarded-For": "203.0.113.20"}  # through the tunnel, from another house
         controls = put(self.db, b'{"controls": [{"id": "a"}]}')
         values = put(self.db, b'{"values": {"a": 1}}')
-        s, ag = self.req("POST", "/api/agents", {"name": "นักข่าว", "category": "ข่าว", "total": 1, "def": {
-            "type": "agent", "provider": "codex", "agents_md": "# จากคลัง\n", "panel": {"controls": controls, "values": values, "count": 1}}})
-        self.assertEqual(s, 200, ag)
         for name in ("เปิดให้ทีม", "ลับ"):
             s, r = self.req("POST", "/api/projects", {"name": name})
             self.assertEqual(s, 200, r)
+            s, ag = self.req("POST", self.lib(name), {"id": "ag_news000001", "name": "นักข่าว", "category": "ข่าว", "total": 1, "def": {
+                "type": "agent", "provider": "codex", "agents_md": "# จากคลัง\n", "panel": {"controls": controls, "values": values, "count": 1}}})
+            self.assertEqual(s, 200, ag)
             f = self.flow(name, "# จากคลัง\n")
             f["nodes"][0]["executor"] = {**f["nodes"][0]["executor"], "agent": {"id": ag["id"], "name": "นักข่าว"},
                                          "panel": {"controls": controls, "values": values, "count": 1}}
@@ -889,11 +1076,10 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/team/flows", headers=key2)[0], 401)
 
     # POSTs a view-only key may make: they read, or touch only the viewer's own things, never the owner's factory
-    # (the 📚 shelf calls are not here: what the view link put there the whole team would see, phase 7 item 119)
     VIEW_MAY_POST = {
         "/api/team/live/{name}/sync",          # editing together: a viewer gets the others' changes; its own are dropped (edit=False)
         "/api/team/flows/{name}/open",         # opening a flow = reading it (the body says what the browser has)
-        "/api/team/agents/names",              # reads names
+        "/api/team/flows/{name}/agents/full",  # 📚 reads the settings of Agents of the factory's library (item 203)
         "/api/team/flows/{name}/stock/as-drawn",  # reads what waits at the boxes as the page draws them
         "/api/team/read-test/{run_id}/cancel",    # the member's own read test only
     }
@@ -935,7 +1121,7 @@ class ServerTests(unittest.TestCase):
         self.assertGreater(len(routes), 20, "found the team's calls")
         self.assertTrue(self.VIEW_MAY_POST <= {p for _, p in routes}, "the list of reads is up to date")
         fill = {"name": q, "n": "1", "point": "x", "nid": "x", "pid": "x", "box": "b1", "run_id": "r_x", "action": "cancel",
-                "cid": "x", "digest": sha(b"x")}
+                "cid": "x", "digest": sha(b"x"), "aid": "ag_x1234567"}
         refused = []
         for method, path in routes:
             if path in self.VIEW_MAY_POST:
@@ -949,8 +1135,8 @@ class ServerTests(unittest.TestCase):
             self.assertEqual((s, (r or {}).get("code")), (403, "MEMBER_VIEW_ONLY"), f"{method.upper()} {path}: {r}")
             refused.append(path)
         self.assertGreater(len(refused), 20)
-        self.assertTrue({"/api/team/shelf/sync", "/api/team/shelf/put"} <= set(refused),
-                        "the view link puts no Agent on the shelf the team sees (item 119)")
+        self.assertTrue({"/api/team/flows/{name}/agents", "/api/team/flows/{name}/agents/delete", "/api/team/flows/{name}/agents/take"} <= set(refused),
+                        "the view link changes nothing of a factory's library (item 203)")
         # nothing changed: the box's panel is as it was
         s, pkg2 = self.req("GET", f"/api/team/flows/{q}", headers=key)
         self.assertEqual(next(n for n in pkg2["flow"]["nodes"] if n["id"] == "b1")["executor"]["panel"], box["executor"]["panel"])
@@ -1150,16 +1336,15 @@ class ServerTests(unittest.TestCase):
         refused("POST", f"/api/team/live/{q}/sync", {"cid": "t1", **IDLE, "takeover": "b1"}, key, where="takeover")
         refused("POST", f"/api/team/live/{q}/sync", {"cid": "t1", **IDLE, "epoch": "x", "since": True}, key, where="since")
         refused("POST", f"/api/team/live/{q}/sync", {"cid": "t1"}, key, where="ops: ต้องระบุ")
-        # 📚 a shelf sync without `have` wiped the member's whole shelf
-        ag = {"id": "ag_kha_1", "name": "ของค่าผิด", "category": "x", "total": 1, "updated_at": "t1",
-              "def": {"type": "agent", "provider": "codex", "agents_md": "# x"}}
-        s, r = self.req("POST", "/api/team/shelf/sync", {"have": [{"id": ag["id"], "updated_at": "t1"}]}, key)
-        self.assertEqual((s, r["want"]), (200, [ag["id"]]), r)
-        self.assertEqual(self.req("POST", "/api/team/shelf/put", {"agents": [ag]}, key)[1]["stored"], 1)
-        refused("POST", "/api/team/shelf/sync", {}, key, where="have: ต้องระบุ")
-        refused("POST", "/api/team/shelf/put", {"agents": [{**ag, "server": True}]}, key, where="ไม่รู้จักช่องนี้")
-        shelf = self.req("GET", f"/api/shelves/{m['member_id']}")[1]["agents"]
-        self.assertEqual([a["id"] for a in shelf], [ag["id"]], "the shelf is as it was")
+        # 📚 ลบ in a factory's library (item 203): which ones is always said, "all" is no list, the text "true" no undo
+        s, ag = self.req("POST", self.lib(name), {"name": "ของค่าผิด", "def": {"type": "agent", "provider": "codex", "agents_md": "# x"}})
+        self.assertEqual(s, 200, ag)
+        refused("POST", self.lib(name, "/delete"), {}, where="ids: ต้องระบุ")
+        refused("POST", self.lib(name, "/delete"), {"all": True}, where="all")
+        refused("POST", self.lib(name, "/restore"), {"undo": "true"}, where="undo")
+        refused("POST", self.lib(name, "/take"), {"ids": [ag["id"]]}, where="from")
+        refused("POST", self.lib(name, "/regroup"), {"ids": [ag["id"]]}, where="category: ต้องระบุ")
+        self.assertEqual([a["id"] for a in self.req("GET", self.lib(name))[1]["agents"]], [ag["id"]], "nothing deleted")
         # 📂 opening: new_name goes with mode new only; 📝 a Note saved with nothing to save
         refused("POST", "/api/projects/open", {"path": str(folder), "new_name": "อื่น"}, where="new_name")
         refused("PUT", f"/api/flows/{q}/notes/nt_x", {}, where="name")
@@ -1315,33 +1500,28 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(x["locks"], [])
         self.assertEqual(x["rev"], rb, "nothing changed")
 
-        # a member may not change an Agent that a flow not opened to the team also uses
+        # an Agent of another factory's library is that factory's (item 203): a member's box bringing its id makes one
+        # of this factory's own, and the other factory's stays as it was
         self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
-        s, ag = self.req("POST", "/api/agents", {"name": "ใช้ร่วม", "category": "x", "total": 2, "def": {"type": "agent", "provider": "codex", "agents_md": "# เดิม\n"}})
         s, r2 = self.req("POST", "/api/projects", {"name": "ลับ2"})
+        s, ag = self.req("POST", self.lib("ลับ2"), {"name": "ใช้ร่วม", "category": "x", "total": 2, "def": {"type": "agent", "provider": "codex", "agents_md": "# เดิม\n"}})
         f2 = self.flow("ลับ2", "# เดิม\n")
         f2["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ใช้ร่วม"}
         self.assertEqual(self.req("PUT", "/api/flows/" + urllib.parse.quote("ลับ2"), f2)[0], 200)
         ex = {"type": "agent", "provider": "codex", "agents_md": "# น้องแก้\n", "agent": {"id": ag["id"], "name": "ใช้ร่วม"}}
         _, x = nan(epoch=eb, since=rb, ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
-        self.assertEqual(len(x["fix"]), 1)
-        self.assertEqual(x["fix"][0]["v"]["executor"]["agents_md"], "# เดิม\n", "put on the box: the library's copy, not the page's")
-        ex = {**x["fix"][0]["v"]["executor"], "agents_md": "# น้องแก้\n"}  # then changed from that copy (its version)
-        _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
-        self.assertEqual(len(x["fix"]), 1)
-        self.assertIn("ไม่ได้เปิดให้ทีม", x["fix"][0]["why"])
-        lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [ag["id"]]})[1]["agents"]}
-        self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# เดิม\n")
-        # … and an Agent only this flow uses goes to the library with the box
-        s, solo = self.req("POST", "/api/agents", {"name": "เฉพาะผังนี้", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n"}})
+        self.assertEqual(x["fix"], [], "this factory's own now")
+        self.assertEqual(self.full(name, ag["id"])["def"]["agents_md"], "# น้องแก้\n")
+        self.assertEqual(self.full("ลับ2", ag["id"])["def"]["agents_md"], "# เดิม\n", "the other factory's is not changed")
+        # … and an Agent of this factory's library goes with the box
+        s, solo = self.req("POST", self.lib(name), {"name": "เฉพาะผังนี้", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n"}})
         ex = {"type": "agent", "provider": "codex", "agents_md": "# ก่อน\n", "agent": {"id": solo["id"], "name": "เฉพาะผังนี้"}}
         _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
         self.assertEqual(x["fix"], [], "put on the box as the library has it")
         ex = {**ex, "agents_md": "# หลัง\n", "agent": {**ex["agent"], "rev": solo["rev"]}}
         _, x = nan(epoch=eb, since=x["rev"], ops=[{"k": "node", "id": "b2", "set": {"executor": ex}}])
         self.assertEqual(x["fix"], [])
-        lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [solo["id"]]})[1]["agents"]}
-        self.assertEqual(lib[solo["id"]]["def"]["agents_md"], "# หลัง\n")
+        self.assertEqual(self.full(name, solo["id"])["def"]["agents_md"], "# หลัง\n")
         rb = x["rev"]
 
         # suspended (phase 7 item 8): out of the room and their locks let go at once, not after 30 seconds
@@ -1431,15 +1611,15 @@ class ServerTests(unittest.TestCase):
 
         # not opened to the team: the same, straight in the folder; the library's Agent goes back with the box
         self.req("POST", f"/api/projects/{q}/team", {"open": False})
-        s, ag = self.req("POST", "/api/agents", {"name": "ย้อนคลัง", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# แรก\n"}})
+        s, ag = self.req("POST", self.lib(name), {"name": "ย้อนคลัง", "category": "x", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# แรก\n"}})
         f2 = self.flow(name, "# แรก\n")
         f2["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ย้อนคลัง"}
         reg = self.db["factory_dbs"].find_one({"name": name})  # as if the last point were more than 10 minutes old
         self.db.client[reg["db"]].edit_points.update_many({}, {"$set": {"at": datetime(2026, 1, 1, tzinfo=timezone.utc)}})
         self.assertEqual(self.req("PUT", f"/api/flows/{q}", f2)[0], 200)
         p1 = edits()["points"][0]["id"]
-        self.assertEqual(self.req("PUT", f"/api/agents/{ag['id']}", {"def": {"type": "agent", "provider": "codex", "agents_md": "# สอง\n"},
-                                                                   "base": ag["rev"]})[0], 200)
+        self.assertEqual(self.req("PUT", self.lib(name, f"/{ag['id']}"), {"def": {"type": "agent", "provider": "codex", "agents_md": "# สอง\n"},
+                                                                       "base": ag["rev"]})[0], 200)
         f3 = self.flow(name, "# สอง\n")
         f3["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": "ย้อนคลัง"}
         f3["nodes"][0]["label"] = "ชื่อใหม่"
@@ -1448,8 +1628,7 @@ class ServerTests(unittest.TestCase):
         s, back = self.req("POST", f"/api/projects/{q}/edits/{p1}/restore", {"dry": False})
         self.assertEqual((s, back["restored"], back["live"]), (200, True, False), back)
         self.assertEqual(next(n for n in pj.read_doc(folder)["nodes"] if n["id"] == "b1")["label"], "1 คัดประเด็น")
-        lib = {a["id"]: a for a in self.req("POST", "/api/agents/full", {"ids": [ag["id"]]})[1]["agents"]}
-        self.assertEqual(lib[ag["id"]]["def"]["agents_md"], "# แรก\n")
+        self.assertEqual(self.full(name, ag["id"])["def"]["agents_md"], "# แรก\n")
 
     def test_92c_every_day_kept_and_save_slots(self):  # (runs after test_1, which counts the projects)
         """Phase 7 item 107 (owner 17 Nov 2026): any day can be gone back to (the last point of every day stays, every
@@ -1572,80 +1751,41 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("DELETE", f"/api/projects/{q}/slots/3")[0], 200)
         self.assertEqual([p["slot"] for p in edits()["points"] if p.get("slot")], [2])
 
-    def test_92e_the_team_shelf_follows_the_owners_names(self):
-        """Phase 7 item 110 (owner 17 Nov 2026: "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน" · "มันจะอิงของใครเป้นหลัก"): the
-        owner's library is the main one; a member's browser asks for the name and category now of the Agents it holds."""
-        s, a = self.req("POST", "/api/agents", {"name": "ตัวเดิม", "category": "หมวดเก่า", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# x"}})
-        self.assertEqual(s, 200, a)
-        self.assertEqual(self.req("PUT", f"/api/agents/{a['id']}", {"category": "หมวดรวมแล้ว", "name": "ตัวใหม่", "base": a["rev"]})[0], 200)
-        far = {"X-Forwarded-For": "203.0.113.53"}
-        s, m = self.req("POST", "/api/members/request", {"name": "ชั้นวาง"}, far)
-        key = {**far, "X-Member-Key": m["key"]}
-        self.assertEqual(self.req("POST", "/api/team/agents/names", {"ids": [a["id"]]}, key)[0], 403, "not approved yet")
-        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
-        s, r = self.req("POST", "/api/team/agents/names", {"ids": [a["id"], "ag_only_in_my_browser"]}, key)
-        self.assertEqual((s, r["agents"]), (200, {a["id"]: {"name": "ตัวใหม่", "category": "หมวดรวมแล้ว"}}), r)
-        # a wrong value is refused, not skipped (phase 7 item 134)
-        s, r = self.req("POST", "/api/team/agents/names", {"ids": [a["id"], 5]}, key)
-        self.assertEqual((s, r.get("code")), (422, "BAD_REQUEST"), r)
-        self.assertIn("ids.1", r["detail"])
-
-    def test_92f_each_machine_has_its_own_shelf_and_the_others_see_it(self):
-        """Phase 7 item 111 (owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมันของเครื่องตัวเอง แต่เราจะเห็นคลังของเครื่องคนอื่นได้
-        และก๊อบ agent มาใส่เครื่องเราเองได้"): a member's browser sends its shelf; the others and the owner see it by machine;
-        "เครื่อง Server" = only the owner's Agents in flows opened to the team; one Agent comes with its files to copy."""
-        import base64, hashlib
-        far = {"X-Forwarded-For": "203.0.113.54"}
-        keys, ids = {}, {}
-        for who in ("ชั้นบิ๊ก", "ชั้นนุ"):
-            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
-            keys[who], ids[who] = {**far, "X-Member-Key": m["key"]}, m["member_id"]
-            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
-        big, nu = keys["ชั้นบิ๊ก"], keys["ชั้นนุ"]
-        data = "ตัวอย่างงาน".encode("utf-8")
-        sha = hashlib.sha256(data).hexdigest()
-        self.assertEqual(self.req("POST", "/api/team/blobs/missing", {"shas": [sha]}, big)[1]["missing"], [sha])
-        r = urllib.request.Request(self.url + f"/api/team/blobs/{sha}", data=data, method="PUT", headers={**big, "Content-Type": "application/octet-stream"})
-        urllib.request.urlopen(r, timeout=30).read()
-        mine = [{"id": "ag_big_1", "name": "นักเขียนของบิ๊ก", "category": "ของบิ๊ก", "total": 2, "updated_at": "t1",
-                 "def": {"type": "agent", "provider": "codex", "agents_md": "# บิ๊ก", "examples": [{"name": "ตัวอย่าง.txt", "sha256": sha, "size": len(data)}]}},
-                {"id": "ag_big_2", "name": "ตัวที่สอง", "category": "ของบิ๊ก", "total": 1, "updated_at": "t1", "def": {"type": "agent", "provider": "codex", "agents_md": "# 2"}}]
-        s, r = self.req("POST", "/api/team/shelf/sync", {"have": [{"id": a["id"], "updated_at": a["updated_at"]} for a in mine]}, big)
-        self.assertEqual((s, r["want"]), (200, ["ag_big_1", "ag_big_2"]), r)
-        self.assertEqual(self.req("POST", "/api/team/shelf/put", {"agents": mine}, big)[1]["stored"], 2)
-        self.assertEqual(self.req("POST", "/api/team/shelf/sync", {"have": [{"id": a["id"], "updated_at": a["updated_at"]} for a in mine]}, big)[1]["want"], [],
-                         "nothing changed: nothing to send")
-        # nu sees big's machine, and the owner's Server; big does not see his own
-        s, r = self.req("GET", "/api/team/shelves", None, nu)
-        names = [x["name"] for x in r["machines"]]
-        self.assertEqual(names[0], "เครื่อง Server")
-        self.assertIn("เครื่องชั้นบิ๊ก", names)
-        self.assertNotIn("เครื่องชั้นบิ๊ก", [x["name"] for x in self.req("GET", "/api/team/shelves", None, big)[1]["machines"]])
-        s, r = self.req("GET", f"/api/team/shelves/{ids['ชั้นบิ๊ก']}", None, nu)
-        self.assertEqual(sorted(a["name"] for a in r["agents"]), ["ตัวที่สอง", "นักเขียนของบิ๊ก"])
-        s, r = self.req("GET", f"/api/team/shelves/{ids['ชั้นบิ๊ก']}/ag_big_1", None, nu)
-        self.assertEqual((s, r["agent"]["def"]["agents_md"], base64.b64decode(r["blobs"][sha])), (200, "# บิ๊ก", data), r)
-        # the owner looks too
-        self.assertIn("เครื่องชั้นบิ๊ก", [x["name"] for x in self.req("GET", "/api/shelves")[1]["machines"]])
-        self.assertEqual(self.req("GET", f"/api/shelves/{ids['ชั้นบิ๊ก']}/ag_big_2")[1]["agent"]["name"], "ตัวที่สอง")
-        # a shelf that lost one: it goes from here too
-        self.req("POST", "/api/team/shelf/sync", {"have": [{"id": "ag_big_1", "updated_at": "t1"}]}, big)
-        self.assertEqual([a["id"] for a in self.req("GET", f"/api/team/shelves/{ids['ชั้นบิ๊ก']}", None, nu)[1]["agents"]], ["ag_big_1"])
-        # เครื่อง Server: only the Agents in flows opened to the team
-        s, a1 = self.req("POST", "/api/agents", {"name": "ของทีม", "category": "ทีม", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ทีม"}})
-        s, a2 = self.req("POST", "/api/agents", {"name": "ลับ", "category": "ลับ", "total": 1, "def": {"type": "agent", "provider": "codex", "agents_md": "# ลับ"}})
-        for name, ag in (("ชั้นเปิดทีม", a1), ("ชั้นไม่เปิด", a2)):
+    def test_92e_the_team_sees_the_factorys_own_library(self):
+        """📚 Phase 7 item 203 (owner 28 Nov 2026: Top and Big open "เฝ้า 4 เขียนและรูป" and see the same Agents): a member
+        sees the library of a factory open to the team, the same as the owner; one who may edit changes it, one who may
+        only look does not; a factory not open to the team has no library for them, and 🔎 does not show it."""
+        for name in ("ชั้นเปิดทีม", "ชั้นไม่เปิด"):
             self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
-            flow = {"schema": "anvil-flow/1", "name": name, "nodes": [agent_box("b1", "1 งาน", {"type": "agent", "provider": "codex", "agents_md": ag["def"]["agents_md"]})], "edges": []}
-            flow["nodes"][0]["executor"]["agent"] = {"id": ag["id"], "name": ag["name"]}
-            self.assertEqual(self.req("PUT", f"/api/flows/{urllib.parse.quote(name)}", flow)[0], 200)
-        self.req("POST", f"/api/projects/{urllib.parse.quote('ชั้นเปิดทีม')}/team", {"open": True})
-        server = [a["name"] for a in self.req("GET", "/api/team/shelves/server", None, nu)[1]["agents"]]
-        self.assertIn("ของทีม", server)
-        self.assertNotIn("ลับ", server)
-        self.assertEqual(self.req("GET", f"/api/team/shelves/server/{a2['id']}", None, nu)[0], 404)
-        self.assertEqual(self.req("GET", f"/api/team/shelves/server/{a1['id']}", None, nu)[1]["agent"]["def"]["agents_md"], "# ทีม")
-        self.assertEqual(self.req("GET", "/api/shelves/server")[0], 404, "the owner's own is เครื่องฉัน")
+            self.assertEqual(self.req("POST", self.lib(name), {"name": f"นักเขียน{name}", "category": "งาน",
+                                                               "def": {"type": "agent", "provider": "codex", "agents_md": "# x"}})[0], 200)
+        q = urllib.parse.quote("ชั้นเปิดทีม")
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        far = {"X-Forwarded-For": "203.0.113.54"}
+        keys = {}
+        for who, role in (("ชั้นบิ๊ก", "edit"), ("ชั้นนุ", "view")):
+            s, m = self.req("POST", "/api/members/request", {"name": who}, far)
+            keys[who] = {**far, "X-Member-Key": m["key"]}
+            self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": role})
+        big, nu = keys["ชั้นบิ๊ก"], keys["ชั้นนุ"]
+        team = lambda name, rest="": f"/api/team/flows/{urllib.parse.quote(name)}/agents{rest}"  # noqa: E731
+        owner_sees = self.req("GET", self.lib("ชั้นเปิดทีม"))[1]["agents"]
+        self.assertEqual(self.req("GET", team("ชั้นเปิดทีม"), None, nu)[1]["agents"], owner_sees, "the same list")
+        s, made = self.req("POST", team("ชั้นเปิดทีม"), {"name": "ของบิ๊ก", "def": {"type": "agent", "provider": "codex", "agents_md": "# บิ๊ก"}}, big)
+        self.assertEqual(s, 200, made)
+        self.assertIn("ของบิ๊ก", [a["name"] for a in self.req("GET", self.lib("ชั้นเปิดทีม"))[1]["agents"]], "the owner sees it at once")
+        self.assertEqual(self.req("POST", team("ชั้นเปิดทีม", "/delete"), {"ids": [made["id"]]}, nu)[0], 403, "view only")
+        s, r = self.req("POST", team("ชั้นเปิดทีม", "/delete"), {"ids": [made["id"]]}, big)
+        self.assertEqual((s, r["deleted"]), (200, [made["id"]]), r)
+        self.assertEqual(self.req("POST", team("ชั้นเปิดทีม", "/restore"), {"undo": r["undo"]}, big)[1]["restored"], [made["id"]])
+        # not open to the team: no library, nothing to take from it, not in 🔎
+        self.assertEqual(self.req("GET", team("ชั้นไม่เปิด"), None, big)[0], 404)
+        secret = self.req("GET", self.lib("ชั้นไม่เปิด"))[1]["agents"][0]["id"]
+        self.assertEqual(self.req("POST", team("ชั้นเปิดทีม", "/take"), {"from": "ชั้นไม่เปิด", "ids": [secret]}, big)[0], 404)
+        found = self.req("GET", "/api/team/agents/search?q=" + urllib.parse.quote("นักเขียน"), None, nu)[1]["agents"]
+        self.assertIn("ชั้นเปิดทีม", [a["factory"] for a in found])
+        self.assertNotIn("ชั้นไม่เปิด", [a["factory"] for a in found])
+        self.assertEqual(self.req("GET", "/api/shelves")[0], 404, "the machine shelves are gone")
 
     def test_92g_the_team_sees_what_waits_in_an_inbox(self):
         """Phase 7 item 112 (the team's report 17 Nov 2026: "ป้าย 📥 N ชิ้นรออยู่ บนช่องรับไม่ขึ้นเลย"): a member sees how many
@@ -1700,12 +1840,12 @@ class ServerTests(unittest.TestCase):
         far = {"X-Forwarded-For": "203.0.113.87"}
         script = put(self.db, b"print('hi')\n")
         md = "# งานยาว\n" + "ข่าว " * 4000
-        s, ag = self.req("POST", "/api/agents", {"name": "นักข่าวยาว", "category": "ข่าว", "total": 1, "def": {
-            "type": "agent-python", "provider": "codex", "agents_md": md, "scripts": [{"name": "a.py", **script}]}})
-        self.assertEqual(s, 200, ag)
         name = "โรงงานใหญ่เบา"
         q = urllib.parse.quote(name)
         self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        s, ag = self.req("POST", self.lib(name), {"name": "นักข่าวยาว", "category": "ข่าว", "total": 1, "def": {
+            "type": "agent-python", "provider": "codex", "agents_md": md, "scripts": [{"name": "a.py", **script}]}})
+        self.assertEqual(s, 200, ag)
         f = self.flow(name)  # a library Agent's box: its long AGENTS.md is in the library, not in the flow
         f["nodes"][0]["executor"] = {**f["nodes"][0]["executor"], "type": "agent-python",
                                      "scripts": [{"name": "a.py", **script}], "agent": {"id": ag["id"], "name": "นักข่าวยาว"}}
@@ -1732,8 +1872,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((again["blobs"], again["missing"]), ({}, []))
         self.assertLess(len(json.dumps(again, ensure_ascii=False)), len(json.dumps(first, ensure_ascii=False)) // 3)
         # an Agent changed on the owner's side: its work comes again
-        self.assertEqual(self.req("PUT", f"/api/agents/{ag['id']}", {"def": {**a["def"], "agents_md": md + "เพิ่ม\n"},
-                                                                   "base": self.req("POST", "/api/agents/full", {"ids": [ag['id']]})[1]["agents"][0]["rev"]})[0], 200)
+        self.assertEqual(self.req("PUT", self.lib(name, f"/{ag['id']}"), {"def": {**a["def"], "agents_md": md + "เพิ่ม\n"},
+                                                                       "base": self.full(name, ag["id"])["rev"]})[0], 200)
         s, changed = self.req("POST", f"/api/team/flows/{q}/open", {"blobs": [script["sha256"]], "agents": {ag["id"]: a["digest"]}}, key)
         self.assertEqual(changed["agents"][0]["def"]["agents_md"], md + "เพิ่ม\n")
         self.assertNotEqual(changed["agents"][0]["digest"], a["digest"])

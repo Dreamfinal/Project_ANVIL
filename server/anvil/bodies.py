@@ -855,37 +855,6 @@ class ToolChanges(ToolChangesTry):
     rollback: Annotated[list[Text], Field(max_length=50)] = []
 
 
-class ShelfHave(Strict):
-    """One Agent on the member's shelf now, and when it was last changed."""
-    id: Text
-    updated_at: str | None
-
-
-class ShelfSync(Strict):
-    """The member's WHOLE shelf now (have = [] means it is empty). Required: none sent wiped the shelf."""
-    have: Annotated[list[ShelfHave], Field(max_length=3000)]
-
-
-class ShelfAgent(Strict):
-    """One Agent of the member's shelf, whole (what team/server.ts shareShelf sends of a LibAgent)."""
-    id: Text
-    name: Annotated[str, StringConstraints(max_length=200)]
-    category: Annotated[str, StringConstraints(max_length=200)]
-    total: Annotated[int, Field(ge=0, le=100_000)]  # shelves.put keeps it between 1 and 999
-    def_: dict[str, Any] = Field(alias="def")
-    updated_at: str | None
-
-
-class ShelfPut(Strict):
-    """These Agents of the member's shelf (the ones sync asked for), up to 200 at a time."""
-    agents: Annotated[list[ShelfAgent], Field(min_length=1, max_length=200)]
-
-
-class AgentNames(Strict):
-    """The owner's name and category now of these Agents (ids the member's browser holds)."""
-    ids: Ids
-
-
 class FlowOpenHave(Strict):
     """What the browser already holds of a flow: its stored files, and each library Agent's digest from last time."""
     blobs: Annotated[list[Sha], Field(max_length=20_000)]
@@ -995,7 +964,7 @@ AgentId = Annotated[str, StringConstraints(pattern=r"^ag_[0-9A-Za-z]{6,40}$")]
 
 
 class AgentFull(Strict):
-    """POST /api/agents/full (phase 7 item 178): these Agents with all their settings. The list says which ones,
+    """POST /api/flows/<name>/agents/full (phase 7 item 178): these Agents with all their settings. The list says which ones,
     at least one and at most 1000 a call: never "every Agent" (the 21.6 MB that made the page slow)."""
     ids: Annotated[list[AgentId], Field(min_length=1, max_length=1000)]
 
@@ -1008,6 +977,36 @@ class AgentCreate(Strict):
     category: AgentCategory = ""
     total: AgentTotal = 1
     def_: dict[str, Any] = Field(alias="def")
+
+
+class AgentPick(Strict):
+    """ลบ in the factory's library (phase 7 item 203): which Agents, always said one by one (at least one, at most
+    1000). There is no "every Agent": "เลือกทุกตัวที่ว่างในผลค้นหา" on the screen sends the ids it ticked."""
+    ids: Annotated[list[AgentId], Field(min_length=1, max_length=1000)]
+
+
+class AgentRestore(Strict):
+    """เลิกทำ one ลบ: the key that ลบ gave back (undo)."""
+    undo: Annotated[str, StringConstraints(pattern=r"^un_[0-9a-f]{20}$")]
+
+
+class AgentTake(Strict):
+    """คัดลอกมาโรงงานนี้: these Agents of another factory (from = its name) become copies of this factory's own."""
+    from_: Text = Field(alias="from")
+    ids: Annotated[list[AgentId], Field(min_length=1, max_length=1000)]
+
+
+class AgentRegroup(Strict):
+    """ย้ายหมวด: these Agents into this group ("" = no group)."""
+    ids: Annotated[list[AgentId], Field(min_length=1, max_length=1000)]
+    category: AgentCategory
+
+
+class AgentSearch(StrictQuery):
+    """🔎 ค้นหาข้ามโรงงาน: the words (none = every Agent, up to agents.SEARCH_MAX) · skip = the factory open on the
+    screen (its own Agents are the other tab)."""
+    q: Annotated[str, StringConstraints(max_length=200)] = ""
+    skip: Annotated[str, StringConstraints(max_length=200)] = ""
 
 
 class AgentUpdate(Strict):

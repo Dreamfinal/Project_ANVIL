@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ม็อกอัป คลัง Agent ประจำโรงงาน (แบบของ Claude)</title>
+<style>
+:root{--bg:#f4f3ef;--panel:#fff;--ink:#1d1d1b;--muted:#6b6a64;--line:#dcdad2;--line-strong:#b9b7ad;--accent:#2f6fdb;--accent-soft:#e6eefc;--group:#faf9f5;--error:#c23b30;--error-soft:#fbe9e7;--warn:#b26a00;--warn-soft:#fdf1dc;--ok:#2e7d4f;--ok-soft:#e4f3ea}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans Thai","Segoe UI","Leelawadee UI",system-ui,sans-serif}
+button{font:inherit;padding:5px 11px;border-radius:7px;border:1px solid var(--line-strong);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#efeee9}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover:not(:disabled){background:#255fc0}
+button.danger{color:var(--error);border-color:#e3b3ad}
+button.danger.solid{background:var(--error);border-color:var(--error);color:#fff}
+button.danger.solid:hover:not(:disabled){background:#a93228}
+button.link{border:none;background:none;color:var(--accent);padding:0 2px}
+button.icon-btn{border:none;background:none;padding:2px 7px;color:var(--muted);border-radius:6px}
+button.icon-btn:hover:not(:disabled){background:#efeee9;color:var(--ink)}
+input,select,textarea{font:inherit;color:inherit;border:1px solid var(--line-strong);border-radius:7px;padding:5px 8px;background:var(--panel)}
+input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+input[type=checkbox]:disabled{cursor:not-allowed}
+.muted{color:var(--muted)}.small{font-size:12px}.grow{flex:1}
+[hidden]{display:none!important}
+
+/* the note on top: how this differs from Codex's */
+.compare{max-width:1180px;margin:18px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.compare h1{font-size:18px;margin:0 0 4px}
+.compare table{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}
+.compare th,.compare td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.compare th{background:var(--group);font-weight:600}
+.compare td.n{text-align:center;white-space:nowrap}
+.compare .win{color:var(--ok);font-weight:600}
+.compare details{margin-top:8px}
+
+/* the demo bar (not part of the real screen) */
+.demo{max-width:1180px;margin:10px auto 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border:1px dashed var(--warn);background:var(--warn-soft);border-radius:10px;font-size:13px}
+.demo b{color:var(--warn)}
+
+/* the app */
+.app{max-width:1180px;height:720px;margin:10px auto 30px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+.topbar{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:2px}
+.fsel{display:flex;align-items:center;gap:6px;padding-left:12px;border-left:1px solid var(--line)}
+.fsel select{font-weight:600}
+.people{display:flex;gap:4px;align-items:center;margin-left:auto}
+.av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.av.top{background:#2f6fdb}.av.big{background:#b0548f}
+.av.sm{width:18px;height:18px;font-size:10px}
+.av.away{opacity:.35}
+.body{display:grid;grid-template-columns:150px 1fr;min-height:0}
+.leftshelf{border-right:1px solid var(--line);padding:10px 8px;display:flex;flex-direction:column;gap:6px;background:var(--group)}
+.leftshelf button{text-align:left;display:flex;justify-content:space-between;align-items:center}
+.leftshelf button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.canvas{position:relative;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(#d4d2c8 1px,transparent 1px);background-size:16px 16px}
+.flow{display:flex;align-items:flex-start;gap:0;padding:34px 26px;flex-wrap:wrap}
+.node{width:190px;background:var(--panel);border:1.5px solid var(--line-strong);border-radius:10px;padding:8px 10px;position:relative}
+.node .lbl{font-weight:600}
+.node .ag{font-size:12px;margin-top:4px;padding:4px 6px;border-radius:6px;background:var(--group);border:1px dashed var(--line-strong);display:flex;gap:4px;align-items:center;justify-content:space-between}
+.node .ag.has{border-style:solid;background:var(--accent-soft);border-color:#bcd0f5}
+.node .ag .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node.target{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.node.drop{border-color:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+.node.flash{animation:flash 1.2s}
+@keyframes flash{0%,60%{box-shadow:0 0 0 5px #ffd76a}100%{box-shadow:none}}
+.pipe{width:28px;height:2px;background:var(--line-strong);margin-top:30px}
+
+/* the drawer */
+.drawer{position:absolute;left:0;right:0;bottom:0;height:470px;background:var(--panel);border-top:2px solid var(--accent);box-shadow:0 -6px 24px rgba(0,0,0,.08);display:grid;grid-template-rows:auto auto auto 1fr;z-index:5;transition:transform .2s}
+.drawer.closed{transform:translateY(105%)}
+.grip{height:6px;cursor:ns-resize;display:grid;place-items:center}
+.grip::after{content:"";width:40px;height:3px;border-radius:3px;background:var(--line-strong)}
+.dhead{display:flex;align-items:center;gap:10px;padding:2px 14px 8px;flex-wrap:wrap}
+.dhead h2{font-size:16px;margin:0;display:flex;gap:6px;align-items:center}
+.dhead .fname{color:var(--accent)}
+.newwrap{position:relative}
+.menu{position:absolute;z-index:20;background:var(--panel);border:1px solid var(--line-strong);border-radius:9px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column;min-width:190px}
+.menu button{border:0;text-align:left;background:none;border-radius:6px;padding:6px 10px}
+.menu button.warn{color:var(--error)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu .cap{font-size:11px;color:var(--muted);padding:4px 10px 0}
+.boxbanner{margin:0 14px 8px;padding:7px 12px;border-radius:8px;background:var(--accent-soft);color:#1f4fa3;display:flex;gap:8px;align-items:center}
+.tools{display:flex;align-items:center;gap:8px;padding:0 14px 8px;flex-wrap:wrap}
+.tabs{display:flex;gap:2px;background:var(--bg);border-radius:8px;padding:2px}
+.tabs button{border:0;background:none;padding:4px 12px;border-radius:6px;color:var(--muted)}
+.tabs button.on{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs .n{font-size:11px;background:var(--bg);border-radius:5px;padding:0 5px;margin-left:4px}
+.search{flex:1;min-width:180px;position:relative}
+.search input{width:100%;padding-left:28px}
+.search::before{content:"🔍";position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.6}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{border-radius:99px;padding:2px 10px;font-size:12px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.split{display:grid;grid-template-columns:1fr;min-height:0;border-top:1px solid var(--line)}
+.split.pane{grid-template-columns:minmax(0,1fr) 400px}
+.listwrap{min-height:0;display:grid;grid-template-rows:1fr auto;position:relative}
+.list{overflow:auto;min-height:0}
+.cat{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:5px 14px;background:var(--group);border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted)}
+.cat .tw{cursor:pointer;user-select:none}
+.row{display:grid;grid-template-columns:22px 26px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid #eeede7;cursor:pointer}
+.row:hover{background:#faf9f6}
+.row.sel{background:#f0f5ff}
+.row.open{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.row.gone{animation:gone .25s forwards}
+@keyframes gone{to{opacity:0;transform:translateX(30px)}}
+.row .ic{font-size:15px;text-align:center}
+.row .nm{font-weight:500;overflow-wrap:anywhere}
+.row .sub{font-size:12px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tag{font-size:11px;border-radius:5px;padding:0 6px;border:1px solid var(--line)}
+.tag.free{background:var(--ok-soft);border-color:#bfe0cb;color:var(--ok)}
+.tag.used{background:var(--warn-soft);border-color:#f0d6a6;color:var(--warn)}
+.tag.from{background:#f3eefc;border-color:#ddd0f6;color:#6a4fc9}
+.tag.edit{background:#fbe8f3;border-color:#f0c6de;color:#9b3f78}
+.tag.dup{background:var(--warn-soft);border-color:#f0d6a6;color:var(--warn)}
+.row .acts{display:flex;align-items:center;gap:2px}
+.row .acts .trash{font-size:15px}
+.row .acts .trash:hover:not(:disabled){color:var(--error);background:var(--error-soft)}
+.lock{font-size:12px;color:var(--muted);text-align:center}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.selbar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);background:#f7f9ff;flex-wrap:wrap}
+.selbar .cnt{font-weight:600}
+.toast{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);background:#2b2a27;color:#fff;border-radius:9px;padding:8px 10px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:10;max-width:90%;font-size:13px}
+.toast button{background:none;border:1px solid #6d6b64;color:#9cc0ff;padding:3px 10px}
+.toast button:hover:not(:disabled){background:#3b3a36}
+.toast .warnline{color:#ffd28a;display:block;font-size:12px}
+
+/* the edit pane on the right */
+.pane-ed{border-left:1px solid var(--line);display:grid;grid-template-rows:auto 1fr auto;min-height:0;background:var(--panel)}
+.pe-head{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.pe-body{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.pe-body label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.pe-body label input,.pe-body label select,.pe-body label textarea{color:var(--ink);font-size:14px}
+.pe-body textarea{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;min-height:120px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sec{border:1px solid var(--line);border-radius:8px}
+.sec summary{padding:6px 10px;cursor:pointer;font-size:13px}
+.sec div{padding:0 10px 8px;font-size:12px;color:var(--muted)}
+.pe-foot{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:6px;align-items:center;font-size:12px}
+.saved{color:var(--ok)}
+.lockbox{background:#fbe8f3;color:#9b3f78;border-radius:8px;padding:6px 10px;font-size:12px}
+.readonly{background:var(--group);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--muted)}
+kbd{font:11px ui-monospace,Consolas,monospace;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--group)}
+</style>
+</head>
+<body>
+
+<section class="compare">
+  <h1>📚 คลัง Agent ประจำโรงงาน · แบบของ Claude</h1>
+  <div class="muted small">ม็อกอัปนี้ทำตามพฤติกรรมในโจทย์ของ Codex ทุกข้อ (คลังผูกกับโรงงาน, แท็บโรงงานนี้/ค้นหาข้ามโรงงาน, ลบชุด+เลิกทำ, เว้นตัวที่ใช้อยู่) แต่จัดหน้าจอต่างไป เพื่อให้ <b>กดน้อยลงอีก</b> เวลาทำงานกับ Agent ทีละมากๆ · ลองกดได้ทุกปุ่ม ข้อมูลเป็นของสมมติ</div>
+  <table>
+    <tr><th>งานที่ทำ</th><th>แบบ Codex</th><th>แบบ Claude</th><th>ต่างกันตรงไหน</th></tr>
+    <tr><td>แก้ Agent 1 ตัว</td><td class="n">1 กด (+1 ปิด)</td><td class="n">1 กด</td><td>กดที่แถว ช่องแก้เปิดข้างๆ รายการ บันทึกเอง ไม่ต้องกดบันทึก/ปิด</td></tr>
+    <tr><td>แก้ 5 ตัวต่อกัน</td><td class="n">10 กด</td><td class="n win">5 กด</td><td>กดแถวถัดไปได้เลย หรือกด <kbd>↓</kbd> ช่องแก้เปลี่ยนตาม รายการไม่ถูกบัง</td></tr>
+    <tr><td>ลบ 1 ตัว</td><td class="n">1 กด</td><td class="n">1 กด</td><td>เท่ากัน (ถังขยะท้ายแถว + เลิกทำ)</td></tr>
+    <tr><td>ลบ 8 ตัวที่อยู่ติดกัน</td><td class="n">9 กด</td><td class="n win">3 กด</td><td>ติ๊กตัวแรก แล้ว <kbd>Shift</kbd>+ติ๊กตัวสุดท้าย = เลือกทั้งช่วง แล้วกดลบ</td></tr>
+    <tr><td>ลบทั้งหมวด (เช่นของทดลองเก่า)</td><td class="n">พิมพ์ค้น + 2 กด</td><td class="n win">2 กด</td><td>หัวหมวดมีช่องติ๊ก "ทุกตัวที่ว่างในหมวดนี้" ไม่ต้องพิมพ์ค้น</td></tr>
+    <tr><td>ลบตามคำค้น</td><td class="n">พิมพ์ + 2 กด</td><td class="n">พิมพ์ + 2 กด</td><td>เท่ากัน ("เลือกทุกตัวที่ว่างในผลค้นหา")</td></tr>
+    <tr><td>คัดลอก 6 ตัวจากโรงงานอื่น</td><td class="n">6 กด</td><td class="n win">2–3 กด</td><td>แท็บข้ามโรงงานติ๊กหลายตัวได้ แล้วกด "คัดลอก 6 ตัวมาโรงงานนี้" ครั้งเดียว</td></tr>
+    <tr><td>สร้าง Agent ใหม่</td><td class="n">1 กด + พิมพ์ + 1 กด</td><td class="n">2 กด + พิมพ์</td><td>เลือกชนิดก่อน (Agent / Python / Agent+Python) แล้วพิมพ์ชื่อในช่องแก้ที่เปิดให้เลย</td></tr>
+    <tr><td>ใส่ Agent ลงกล่อง</td><td class="n">1 กด</td><td class="n">1 กด หรือลาก</td><td>เท่ากัน · ของผมเก็บการลากไว้ด้วย (ของเดิมใช้อยู่)</td></tr>
+  </table>
+  <details><summary class="small">สิ่งที่ผมเพิ่มนอกจากเรื่องจำนวนกด</summary>
+    <ul class="small">
+      <li><b>เห็นว่าใครทำอะไรอยู่</b>: ถ้า Big กำลังแก้ตัวไหน แถวนั้นขึ้นป้าย "✎ Big กำลังแก้" และช่องแก้ของเราเป็นอ่านอย่างเดียว (กันพิมพ์ทับกัน ระบบเดิมมีการล็อกนี้อยู่แล้ว)</li>
+      <li><b>จัดกลุ่มตามหมวด</b> ยุบ/ขยายได้ คลังใหญ่ไม่รก</li>
+      <li><b>สำเนาจำต้นทาง</b>: ตัวที่คัดลอกมามีป้าย "จาก เฝ้า 5 แปล" แต่เป็นตัวของเราเอง แก้แล้วต้นทางไม่เปลี่ยน</li>
+      <li><b>เตือนชื่อซ้ำ</b> ตอนคัดลอกข้ามโรงงาน ว่าโรงงานนี้มีชื่อนี้อยู่แล้ว</li>
+      <li><b>ป้ายสถานะกดได้</b>: "ใช้ในกล่อง จัดภาพประกอบ" กดแล้วผังเลื่อนไปกระพริบที่กล่องนั้น</li>
+      <li><b>ย้ายหมวดทีละชุด</b> จากแถบเลือก (ใช้ช่องติ๊กชุดเดียวกับการลบ)</li>
+    </ul>
+  </details>
+</section>
+
+<div class="demo">
+  <b>แผงสาธิต (ไม่มีในของจริง)</b>
+  <span>ดูในมุมของ</span>
+  <select id="demoWho"><option value="Top">Top (เปิดได้ 3 โรงงาน)</option><option value="Big">Big (เปิดได้ 2 โรงงาน)</option></select>
+  <button id="demoRace" title="จำลองว่าระหว่างที่เราเลือกไว้ อีกคนเอาตัวที่เราเลือกไปใส่กล่อง แล้วเรากดลบ">จำลอง: อีกคนเพิ่งเอาตัวที่เราติ๊กไว้ไปใส่กล่อง</button>
+  <span class="muted small">ของจริงใช้ตัวตนที่ล็อกอินเข้ามา</span>
+</div>
+
+<div class="app">
+  <div class="topbar">
+    <span class="brand">ANVIL</span>
+    <span class="fsel">🏭 <select id="factory"></select></span>
+    <span class="people" id="people"></span>
+  </div>
+  <div class="body">
+    <aside class="leftshelf">
+      <button id="openShelf"><span>📚 คลัง Agent</span><span class="muted small" id="shelfCount"></span></button>
+      <div class="muted small">กดกล่องในผัง แล้วกด "เลือก Agent" ก็เปิดคลังได้</div>
+    </aside>
+    <div class="canvas" id="canvas">
+      <div class="flow" id="flow"></div>
+
+      <section class="drawer closed" id="drawer">
+        <div class="grip" id="grip" title="ลากขึ้นลงเพื่อปรับความสูง"></div>
+        <div class="dhead">
+          <h2>📚 คลัง Agent · <span class="fname" id="dFactory"></span></h2>
+          <span class="muted small" id="dStat"></span>
+          <span class="grow"></span>
+          <span class="newwrap">
+            <button class="primary" id="newBtn">+ สร้าง Agent ▾</button>
+            <div class="menu" id="newMenu" hidden style="right:0;top:34px">
+              <div class="cap">สร้างในโรงงานนี้ · เลือกชนิด</div>
+              <button data-kind="agent">👤 Agent</button>
+              <button data-kind="python">⚙ Python</button>
+              <button data-kind="agent-python">👤⚙ Agent + Python</button>
+            </div>
+          </span>
+          <button class="icon-btn" id="closeShelf" title="เก็บคลังลง (Esc)">✕</button>
+        </div>
+        <div class="boxbanner" id="boxBanner" hidden></div>
+        <div class="tools">
+          <div class="tabs">
+            <button data-tab="here" class="on">โรงงานนี้<span class="n" id="nHere"></span></button>
+            <button data-tab="cross">🔎 ค้นหาข้ามโรงงาน</button>
+          </div>
+          <div class="search"><input id="q" placeholder="ค้นชื่อ หรือหมวด"></div>
+          <div class="chips" id="useChips"></div>
+          <div class="chips" id="facChips" hidden></div>
+        </div>
+        <div class="split" id="split">
+          <div class="listwrap">
+            <div class="list" id="list"></div>
+            <div class="selbar" id="selbar"></div>
+            <div class="toast" id="toast" hidden></div>
+          </div>
+          <div class="pane-ed" id="pane" hidden></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "html") e.innerHTML = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+
+// ---------- the pretend Server: what every member of a factory sees the same ----------
+const FACTORIES = [
+  { id: "f4", name: "เฝ้า 4 เขียนและรูป", who: ["Top", "Big"] },
+  { id: "f5", name: "เฝ้า 5 แปล", who: ["Top", "Big"] },
+  { id: "f6", name: "เฝ้า 6 สรุปข่าวเช้า", who: ["Top"] },
+];
+const KIND = { agent: ["👤", "Agent"], python: ["⚙", "Python"], "agent-python": ["👤⚙", "Agent + Python"] };
+let seq = 100;
+const A = (f, name, cat, kind = "agent", total = 1, md = "") => ({ id: "ag" + (++seq), f, name, cat, kind, total, md: md || `# ${name}\nทำงาน: ${name}\nตอบเป็นภาษาไทย อ้างที่มาทุกประเด็น` });
+const agents = [
+  A("f4", "เรียบเรียงข่าวจากหลักฐาน", "งานเขียน", "agent", 2),
+  A("f4", "เขียนพาดหัวคำง่าย", "งานเขียน"),
+  A("f4", "เขียนย่อหน้าเปิดข่าว", "งานเขียน"),
+  A("f4", "ตรวจชื่อบุคคลและคำสะกด", "ตรวจต้นฉบับ"),
+  A("f4", "ตรวจตัวเลขเทียบต้นฉบับ", "ตรวจต้นฉบับ", "agent-python"),
+  A("f4", "เลือกภาพประกอบข่าว", "งานภาพ"),
+  A("f4", "เขียนคำบรรยายภาพ", "งานภาพ"),
+  A("f4", "ย่อรูปให้พอดีเว็บ", "งานภาพ", "python"),
+  ...["ทดลอง พาดหัว v1", "ทดลอง พาดหัว v2", "ทดลอง พาดหัว v3", "ทดลอง เปิดข่าว แบบสั้น", "ทดลอง เปิดข่าว แบบยาว", "ทดลอง ภาพ ไม่มีคน", "ทดลอง ภาพ มีกราฟ", "ทดลอง ตรวจคำ เข้ม", "ทดลอง ตรวจคำ หลวม"].map((n) => A("f4", n, "ทดลองเก่า")),
+  A("f5", "แปลข่าวไทยเป็นอังกฤษ", "งานแปล"),
+  A("f5", "แปลข่าวอังกฤษเป็นไทย", "งานแปล"),
+  A("f5", "ตรวจคำทับศัพท์", "ตรวจภาษา"),
+  A("f5", "ตรวจชื่อบุคคลและคำสะกด", "ตรวจภาษา"),
+  A("f5", "เทียบความหมายกับต้นฉบับ", "ตรวจภาษา", "agent-python"),
+  A("f6", "สรุปข่าวเช้า 5 ข้อ", "สรุป"),
+  A("f6", "เลือกข่าวเด่นประจำวัน", "คัดข่าว"),
+  A("f6", "จัดรูปแบบอีเมลข่าว", "ส่งออก", "python"),
+];
+const boxes = {
+  f4: [{ id: "b1", label: "รับประเด็น", ag: null }, { id: "b2", label: "เขียนบทความ", ag: agents[0].id }, { id: "b3", label: "จัดภาพประกอบ", ag: agents[5].id }, { id: "b4", label: "ตรวจต้นฉบับ", ag: null }],
+  f5: [{ id: "c1", label: "รับต้นฉบับ", ag: null }, { id: "c2", label: "แปลบทความ", ag: agents.find((a) => a.name === "แปลข่าวไทยเป็นอังกฤษ").id }, { id: "c3", label: "ตรวจภาษา", ag: null }],
+  f6: [{ id: "d1", label: "คัดข่าว", ag: agents.find((a) => a.name === "เลือกข่าวเด่นประจำวัน").id }, { id: "d2", label: "สรุป", ag: null }],
+};
+// someone else working on an Agent now (the existing live-edit lock)
+const editing = { [agents[3].id]: "Big" };
+
+const usedBoxes = (a) => (boxes[a.f] || []).filter((b) => b.ag === a.id);
+const freeUnits = (a) => a.total - usedBoxes(a).length;
+
+// server: delete these ids, checking again that no box holds them (another member may have just put one on a box)
+function serverDelete(f, ids) {
+  const done = [], skipped = [];
+  for (const id of ids) {
+    const i = agents.findIndex((a) => a.id === id && a.f === f);
+    if (i < 0) continue;
+    const used = usedBoxes(agents[i]);
+    if (used.length) { skipped.push({ a: agents[i], box: used[0].label }); continue; }
+    done.push({ a: agents[i], at: i });
+  }
+  for (const d of [...done].sort((x, y) => y.at - x.at)) agents.splice(d.at, 1);
+  return { done, skipped };
+}
+function serverRestore(batch) { for (const d of [...batch].sort((x, y) => x.at - y.at)) agents.splice(Math.min(d.at, agents.length), 0, d.a); }
+
+// ---------- screen state ----------
+let who = "Top";
+let fid = "f4";
+let open = false;
+let tab = "here";           // here | cross
+let useFilter = "all";      // all | free | used
+let facFilter = "all";
+let q = "";
+const picked = new Set();   // ids ticked (only of the factory open now / or, in cross, of others)
+let lastTick = null;        // for Shift range
+let openId = null;          // the Agent shown in the right pane
+let forBox = null;          // box id the library was opened for
+let collapsed = new Set();
+let menu = null;
+let toastTimer = 0;
+
+const fac = () => FACTORIES.find((x) => x.id === fid);
+const mayOpen = () => FACTORIES.filter((x) => x.who.includes(who));
+const here = () => agents.filter((a) => a.f === fid);
+
+function visible() {
+  const words = q.trim().toLowerCase();
+  if (tab === "cross") {
+    const ok = new Set(mayOpen().map((x) => x.id).filter((x) => x !== fid));
+    return agents.filter((a) => ok.has(a.f) && (facFilter === "all" || a.f === facFilter)
+      && (!words || `${a.name} ${a.cat} ${FACTORIES.find((x) => x.id === a.f).name}`.toLowerCase().includes(words)));
+  }
+  return here().filter((a) => {
+    if (words && !`${a.name} ${a.cat}`.toLowerCase().includes(words)) return false;
+    if (useFilter === "free" && usedBoxes(a).length) return false;
+    if (useFilter === "used" && !usedBoxes(a).length) return false;
+    return true;
+  });
+}
+const canTick = (a) => tab === "cross" || !usedBoxes(a).length;
+
+// ---------- drawing ----------
+function drawTop() {
+  const sel = $("#factory");
+  sel.replaceChildren(...mayOpen().map((x) => h("option", { value: x.id, selected: x.id === fid }, x.name)));
+  const ppl = $("#people");
+  ppl.replaceChildren(h("span", { class: "muted small" }, "อยู่ในโรงงานนี้"),
+    ...fac().who.map((p) => h("span", { class: `av ${p.toLowerCase()}`, title: p + (p === who ? " (คุณ)" : " · เปิดผังนี้อยู่") }, p[0])));
+  $("#shelfCount").textContent = here().length;
+  $("#openShelf").classList.toggle("on", open);
+}
+
+function drawFlow() {
+  const flow = $("#flow");
+  flow.replaceChildren();
+  boxes[fid].forEach((b, i) => {
+    if (i) flow.append(h("div", { class: "pipe" }));
+    const a = agents.find((x) => x.id === b.ag);
+    const node = h("div", { class: `node${forBox === b.id ? " target" : ""}`, "data-box": b.id,
+      ondragover: (e) => { e.preventDefault(); node.classList.add("drop"); },
+      ondragleave: () => node.classList.remove("drop"),
+      ondrop: (e) => { e.preventDefault(); node.classList.remove("drop"); const id = e.dataTransfer.getData("text/agent"); if (id) putInBox(b.id, id); } },
+      h("div", { class: "lbl" }, "▭ " + b.label),
+      a ? h("div", { class: "ag has" }, h("span", { class: "nm", title: a.name }, KIND[a.kind][0] + " " + a.name),
+            h("button", { class: "icon-btn small", title: "เปิดใน คลัง", onclick: () => { openShelf(); tab = "here"; openPane(a.id); } }, "✎"))
+        : h("div", { class: "ag" }, h("span", { class: "muted" }, "ยังไม่มี Agent"),
+            h("button", { class: "link small", onclick: () => openForBox(b.id) }, "เลือก Agent")));
+    flow.append(node);
+  });
+}
+
+function drawTools() {
+  $("#dFactory").textContent = fac().name;
+  const list = here();
+  const used = list.filter((a) => usedBoxes(a).length).length;
+  $("#dStat").textContent = `${list.length} ตัว · ใช้ในกล่อง ${used} · ว่าง ${list.length - used} · ทุกคนในโรงงานนี้เห็นชุดเดียวกัน`;
+  $("#nHere").textContent = list.length;
+  document.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#q").placeholder = tab === "cross" ? "ค้นชื่อ หมวด หรือชื่อโรงงานต้นทาง" : "ค้นชื่อ หรือหมวด ในโรงงานนี้";
+  const uc = $("#useChips");
+  uc.hidden = tab === "cross";
+  uc.replaceChildren(...[["all", "ทุกตัว"], ["free", "ว่าง"], ["used", "ใช้อยู่"]].map(([k, t]) =>
+    h("button", { class: `chip${useFilter === k ? " on" : ""}`, onclick: () => { useFilter = k; draw(); } }, t)));
+  const fc = $("#facChips");
+  fc.hidden = tab !== "cross";
+  const others = mayOpen().filter((x) => x.id !== fid);
+  fc.replaceChildren(h("button", { class: `chip${facFilter === "all" ? " on" : ""}`, onclick: () => { facFilter = "all"; draw(); } }, "ทุกโรงงานที่เปิดได้"),
+    ...others.map((x) => h("button", { class: `chip${facFilter === x.id ? " on" : ""}`, onclick: () => { facFilter = x.id; draw(); } }, x.name)));
+  const bb = $("#boxBanner");
+  const box = forBox && boxes[fid].find((b) => b.id === forBox);
+  bb.hidden = !box || tab !== "here";
+  if (box) bb.replaceChildren(h("span", {}, "🎯 กำลังเลือก Agent ให้กล่อง "), h("b", {}, box.label),
+    h("span", { class: "small" }, " · กด \"ใส่กล่องนี้\" ที่แถวที่ว่าง หรือลากแถวไปวางที่กล่อง"), h("span", { class: "grow" }),
+    h("button", { class: "link small", onclick: () => { forBox = null; draw(); } }, "เลิกเลือกให้กล่อง"));
+}
+
+function rowFor(a, list) {
+  const used = usedBoxes(a);
+  const k = KIND[a.kind];
+  const ed = editing[a.id] && editing[a.id] !== who ? editing[a.id] : null;
+  const cross = tab === "cross";
+  const src = FACTORIES.find((x) => x.id === a.f);
+  const dupHere = cross && here().some((x) => x.name === a.name);
+  const tick = h("input", { type: "checkbox", disabled: !canTick(a), title: canTick(a) ? "เลือก (Shift = เลือกทั้งช่วง)" : `ใช้อยู่ในกล่อง ${used.map((b) => b.label).join(", ")} · ลบไม่ได้` });
+  tick.checked = picked.has(a.id);
+  tick.addEventListener("click", (e) => { e.stopPropagation(); tickRow(a.id, tick.checked, e.shiftKey, list); });
+  const sub = h("div", { class: "sub" });
+  if (cross) sub.append(h("span", { class: "tag from" }, "🏭 " + src.name), h("span", {}, a.cat), h("span", {}, k[1]));
+  else {
+    sub.append(h("span", {}, a.cat), h("span", {}, "· " + k[1]));
+    if (used.length) for (const b of used) sub.append(h("button", { class: "tag used", style: "cursor:pointer", title: "ไปดูกล่องนี้ในผัง", onclick: (e) => { e.stopPropagation(); flashBox(b.id); } }, "ใช้ในกล่อง " + b.label + " ↗"));
+    if (freeUnits(a) > 0) sub.append(h("span", { class: "tag free" }, `ว่าง ${freeUnits(a)} ตัว`));
+    if (a.from) sub.append(h("span", { class: "tag from", title: "สำเนาของเราเอง แก้แล้วต้นทางไม่เปลี่ยน" }, "จาก " + a.from));
+  }
+  if (ed) sub.append(h("span", { class: "tag edit" }, `✎ ${ed} กำลังแก้`));
+  if (dupHere) sub.append(h("span", { class: "tag dup" }, "โรงงานนี้มีชื่อนี้แล้ว"));
+
+  const acts = h("div", { class: "acts" });
+  if (cross) {
+    acts.append(h("button", { class: "small", onclick: (e) => { e.stopPropagation(); copyHere([a.id]); } }, "⧉ คัดลอกมาโรงงานนี้"));
+  } else {
+    if (forBox) {
+      const inThis = boxes[fid].find((b) => b.id === forBox)?.ag === a.id;
+      acts.append(h("button", { class: inThis ? "small" : "small primary", disabled: inThis || freeUnits(a) <= 0,
+        title: freeUnits(a) <= 0 && !inThis ? "ใช้ครบทุกตัวแล้ว" : "", onclick: (e) => { e.stopPropagation(); putInBox(forBox, a.id); } }, inThis ? "อยู่ในกล่องนี้" : "ใส่กล่องนี้"));
+    }
+    acts.append(
+      h("button", { class: "icon-btn trash", disabled: !!used.length, title: used.length ? `ใช้อยู่ในกล่อง ${used.map((b) => b.label).join(", ")} · เอาออกจากกล่องก่อน (เมนู ⋯)` : "ลบ (เลิกทำได้)",
+        onclick: (e) => { e.stopPropagation(); doDelete([a.id]); } }, "🗑"),
+      h("button", { class: "icon-btn", title: "อื่นๆ", onclick: (e) => { e.stopPropagation(); rowMenu(e.currentTarget, a); } }, "⋯"));
+  }
+  const row = h("div", { class: `row${picked.has(a.id) ? " sel" : ""}${openId === a.id ? " open" : ""}`, "data-id": a.id, draggable: !cross && freeUnits(a) > 0 ? "true" : false,
+    ondragstart: (e) => { e.dataTransfer.setData("text/agent", a.id); $("#drawer").style.opacity = ".55"; },
+    ondragend: () => { $("#drawer").style.opacity = ""; },
+    onclick: () => openPane(a.id) },
+    canTick(a) ? tick : h("span", { class: "lock", title: tick.title }, "🔒"),
+    h("span", { class: "ic" }, k[0]),
+    h("div", {}, h("div", { class: "nm" }, a.name), sub),
+    acts);
+  return row;
+}
+
+function drawList() {
+  const box = $("#list");
+  box.replaceChildren();
+  const list = visible();
+  if (!list.length) {
+    box.append(h("div", { class: "empty" }, tab === "cross" ? (mayOpen().length < 2 ? "ยังไม่มีโรงงานอื่นที่คุณเปิดได้" : "ไม่พบ Agent ที่ตรงกับคำค้นในโรงงานอื่น") : (q ? "ไม่พบ Agent ที่ตรงกับคำค้น" : "โรงงานนี้ยังไม่มี Agent · กด \"+ สร้าง Agent\" หรือไปที่ \"ค้นหาข้ามโรงงาน\"")));
+    return;
+  }
+  // group: by category here, by factory in cross
+  const groups = new Map();
+  for (const a of list) {
+    const g = tab === "cross" ? FACTORIES.find((x) => x.id === a.f).name : a.cat;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(a);
+  }
+  const ordered = [...groups.values()].flat(); // the order Shift ranges follow
+  for (const [g, items] of groups) {
+    const free = items.filter(canTick);
+    const all = free.length > 0 && free.every((a) => picked.has(a.id));
+    const some = free.some((a) => picked.has(a.id));
+    const gt = h("input", { type: "checkbox", disabled: !free.length, title: tab === "cross" ? "เลือกทุกตัวในกลุ่มนี้" : "เลือกทุกตัวที่ว่างในหมวดนี้" });
+    gt.checked = all; gt.indeterminate = some && !all;
+    gt.addEventListener("change", () => { for (const a of free) gt.checked ? picked.add(a.id) : picked.delete(a.id); draw(); });
+    const isCol = collapsed.has(g);
+    box.append(h("div", { class: "cat" }, gt,
+      h("span", { class: "tw", onclick: () => { isCol ? collapsed.delete(g) : collapsed.add(g); draw(); } }, (isCol ? "▸ " : "▾ ") + (tab === "cross" ? "🏭 " : "") + g),
+      h("span", { style: "font-weight:400" }, `${items.length} ตัว${tab === "cross" ? "" : ` · ว่าง ${free.length}`}`)));
+    if (!isCol) for (const a of items) box.append(rowFor(a, ordered));
+  }
+}
+
+function drawSelbar() {
+  const bar = $("#selbar");
+  const list = visible();
+  const free = list.filter(canTick);
+  const n = picked.size;
+  const allPicked = free.length > 0 && free.every((a) => picked.has(a.id));
+  const kids = [];
+  const st = h("input", { type: "checkbox", disabled: !free.length });
+  st.checked = allPicked; st.indeterminate = n > 0 && !allPicked;
+  st.addEventListener("change", () => { if (st.checked) free.forEach((a) => picked.add(a.id)); else picked.clear(); draw(); });
+  kids.push(h("label", { style: "display:flex;gap:6px;align-items:center;cursor:pointer" }, st,
+    h("span", { class: "small" }, tab === "cross" ? `เลือกทุกตัวในผลค้นหา (${free.length})` : `เลือกทุกตัวที่ว่างในผลค้นหา (${free.length})`)));
+  kids.push(h("span", { class: "grow" }));
+  if (n) {
+    kids.push(h("span", { class: "cnt" }, `เลือก ${n} ตัว`));
+    if (tab === "cross") {
+      kids.push(h("button", { class: "primary", onclick: () => copyHere([...picked]) }, `⧉ คัดลอก ${n} ตัวมาโรงงานนี้`));
+    } else {
+      const mv = h("button", { onclick: (e) => moveCatMenu(e.currentTarget) }, "ย้ายหมวด ▾");
+      kids.push(mv, h("button", { class: "danger solid", onclick: () => doDelete([...picked]) }, `🗑 ลบ ${n} ตัวที่เลือก`));
+    }
+    kids.push(h("button", { class: "link small", onclick: () => { picked.clear(); draw(); } }, "ล้างที่เลือก"));
+  } else {
+    kids.push(h("span", { class: "muted small" }, tab === "cross" ? "ติ๊กหลายตัวเพื่อคัดลอกทีเดียว" : "ติ๊กแถว · Shift+ติ๊ก = เลือกทั้งช่วง · ตัวที่มี 🔒 ใช้อยู่ในกล่อง ลบไม่ได้"));
+  }
+  bar.replaceChildren(...kids);
+}
+
+function drawPane() {
+  const pane = $("#pane");
+  const split = $("#split");
+  const a = agents.find((x) => x.id === openId);
+  if (!a) { pane.hidden = true; split.classList.remove("pane"); return; }
+  pane.hidden = false; split.classList.add("pane");
+  const cross = a.f !== fid;
+  const ed = editing[a.id] && editing[a.id] !== who ? editing[a.id] : null;
+  const ro = cross || !!ed;
+  const used = usedBoxes(a);
+  const list = visible();
+  const i = list.findIndex((x) => x.id === a.id);
+  const go = (d) => { const n = list[i + d]; if (n) openPane(n.id); };
+  const field = (lbl, el) => h("label", {}, lbl, el);
+  const inp = (val, on, extra = {}) => { const e = h("input", { value: val, disabled: ro, ...extra }); e.addEventListener("input", () => { on(e.value); saved(); }); return e; };
+  const nameI = inp(a.name, (v) => { a.name = v; drawList(); drawFlow(); }, { id: "peName" });
+  const catI = inp(a.cat, (v) => { a.cat = v; }, { list: "cats" });
+  catI.addEventListener("change", () => drawList());
+  const totI = h("input", { type: "number", min: Math.max(1, used.length), value: a.total, disabled: ro });
+  totI.addEventListener("input", () => { const n = parseInt(totI.value, 10); if (n >= Math.max(1, used.length)) { a.total = n; saved(); drawList(); } });
+  const md = h("textarea", { disabled: ro });
+  md.value = a.md;
+  md.addEventListener("input", () => { a.md = md.value; saved(); });
+  const src = FACTORIES.find((x) => x.id === a.f);
+  pane.replaceChildren(
+    h("div", { class: "pe-head" },
+      h("b", {}, cross ? "ดู Agent (โรงงานอื่น)" : "แก้ Agent"),
+      h("span", { class: "grow" }),
+      h("button", { class: "icon-btn", title: "ตัวก่อนหน้า (↑)", disabled: i <= 0, onclick: () => go(-1) }, "↑"),
+      h("button", { class: "icon-btn", title: "ตัวถัดไป (↓)", disabled: i < 0 || i >= list.length - 1, onclick: () => go(1) }, "↓"),
+      h("button", { class: "icon-btn", title: "ปิดช่องแก้ (Esc)", onclick: () => { openId = null; draw(); } }, "✕")),
+    h("div", { class: "pe-body" },
+      cross ? h("div", { class: "readonly" }, "อยู่ใน 🏭 ", h("b", {}, src.name), " · ดูได้อย่างเดียว · กดคัดลอกเพื่อได้ตัวของโรงงานนี้ (รหัสใหม่ แก้แล้วต้นทางไม่เปลี่ยน)") : null,
+      ed ? h("div", { class: "lockbox" }, `✎ ${ed} กำลังแก้ตัวนี้อยู่ · ดูได้ แก้ได้เมื่อ ${ed} ไปแก้ตัวอื่นแล้ว`) : null,
+      field("ชื่อ", nameI),
+      h("div", { class: "two" }, field("หมวด", catI), field("ชนิด", h("input", { value: KIND[a.kind][0] + " " + KIND[a.kind][1], disabled: true }))),
+      h("div", { class: "two" }, field("จำนวนตัว", totI),
+        h("div", { class: "small muted", style: "align-self:end" }, used.length ? `ใช้ ${used.length} จาก ${a.total} · ${used.map((b) => b.label).join(", ")}` : `ว่าง ${a.total} ตัว`)),
+      field("AGENTS.md (คำสั่งที่ Agent ใช้)", md),
+      ...["🧠 AI ที่ใช้ · รุ่น · ความคิดหนัก", "📎 ไฟล์ตัวอย่าง / ไฟล์แนบ", a.kind !== "agent" ? "⚙ สคริปต์ Python + แพ็กเกจ" : null, "🎛 แผงปุ่มปรับ", "✅ Work / QC · อินเทอร์เน็ต · เวลาจำกัด"].filter(Boolean)
+        .map((t) => h("details", { class: "sec" }, h("summary", {}, t), h("div", {}, "ช่องเดิมของเครื่องมือแก้ Agent อยู่ตรงนี้ครบทุกอย่าง (ในม็อกอัปย่อไว้)"))),
+      cross ? h("button", { class: "primary", onclick: () => copyHere([a.id]) }, "⧉ คัดลอกมาโรงงานนี้") : null),
+    h("div", { class: "pe-foot" },
+      cross ? h("span", { class: "muted" }, "ของโรงงานอื่น") :
+        h("span", { id: "savedNote", class: "muted" }, used.length ? `แก้แล้วกล่อง ${used.map((b) => b.label).join(", ")} เปลี่ยนตามทันที` : "พิมพ์แล้วบันทึกเอง · ทุกคนในโรงงานนี้เห็นทันที"),
+      h("span", { class: "grow" }),
+      h("span", { class: "muted" }, h("kbd", {}, "↑"), h("kbd", {}, "↓"), " เปลี่ยนตัว")));
+  if (!document.getElementById("cats")) document.body.append(h("datalist", { id: "cats" }));
+  $("#cats").replaceChildren(...[...new Set(here().map((x) => x.cat))].map((c) => h("option", { value: c })));
+}
+let savedT = 0;
+function saved() {
+  const n = $("#savedNote");
+  if (!n) return;
+  n.textContent = "✓ บันทึกแล้ว · Big เห็นแล้ว".replace("Big", who === "Top" ? "Big" : "Top");
+  n.className = "saved";
+  clearTimeout(savedT);
+}
+
+function draw() {
+  drawTop(); drawFlow();
+  $("#drawer").classList.toggle("closed", !open);
+  if (!open) return;
+  drawTools(); drawList(); drawSelbar(); drawPane();
+}
+
+// ---------- actions ----------
+function tickRow(id, on, shift, order) {
+  if (shift && lastTick && lastTick !== id) {
+    const ids = order.map((a) => a.id);
+    let i = ids.indexOf(lastTick), j = ids.indexOf(id);
+    if (i >= 0 && j >= 0) {
+      if (i > j) [i, j] = [j, i];
+      for (const a of order.slice(i, j + 1)) if (canTick(a)) on ? picked.add(a.id) : picked.delete(a.id);
+    }
+  } else on ? picked.add(id) : picked.delete(id);
+  lastTick = id;
+  draw();
+}
+
+function openPane(id) { openId = id; draw(); const r = $(`.row[data-id="${id}"]`); r?.scrollIntoView({ block: "nearest" }); }
+
+function doDelete(ids) {
+  const before = ids.length;
+  const { done, skipped } = serverDelete(fid, ids);
+  for (const d of done) { picked.delete(d.a.id); if (openId === d.a.id) openId = null; }
+  for (const s of skipped) picked.delete(s.a.id);
+  draw();
+  if (!done.length && skipped.length) {
+    toast(`ลบไม่ได้: ${skipped.map((s) => `"${s.a.name}" เพิ่งถูกใส่ในกล่อง ${s.box}`).join(", ")}`, null, true);
+    return;
+  }
+  const warn = skipped.length ? `ข้าม ${skipped.length} ตัวที่เพิ่งถูกใส่กล่อง: ${skipped.map((s) => `${s.a.name} (${s.box})`).join(", ")}` : "";
+  toast(before === 1 && done.length === 1 ? `ลบ "${done[0].a.name}" แล้ว` : `ลบ ${done.length} ตัวแล้ว`, () => {
+    serverRestore(done);
+    draw();
+    toast(`คืน ${done.length} ตัวแล้ว พร้อมชื่อ หมวด และคำสั่งเดิม`);
+  }, false, warn);
+}
+
+function copyHere(ids) {
+  const made = [];
+  for (const id of ids) {
+    const s = agents.find((a) => a.id === id);
+    if (!s) continue;
+    const src = FACTORIES.find((x) => x.id === s.f).name;
+    const c = { ...s, id: "ag" + (++seq), f: fid, from: src, cat: s.cat };
+    agents.push(c); made.push(c);
+  }
+  picked.clear();
+  draw();
+  toast(`คัดลอก ${made.length} ตัวมาไว้ใน ${fac().name} แล้ว (เป็นตัวใหม่ของโรงงานนี้)`, () => {
+    for (const c of made) { const i = agents.indexOf(c); if (i >= 0) agents.splice(i, 1); }
+    draw(); toast("ยกเลิกการคัดลอกแล้ว");
+  }, false, "", [["ไปดูในโรงงานนี้", () => { tab = "here"; q = ""; $("#q").value = ""; openId = made[0]?.id ?? null; draw(); hideToast(); }]]);
+}
+
+function putInBox(boxId, id) {
+  const b = boxes[fid].find((x) => x.id === boxId);
+  const a = agents.find((x) => x.id === id);
+  if (!b || !a || b.ag === id) return;
+  if (freeUnits(a) <= 0) { toast(`"${a.name}" ใช้ครบ ${a.total} ตัวแล้ว เพิ่มจำนวนตัวในช่องแก้ก่อน`, null, true); return; }
+  const old = agents.find((x) => x.id === b.ag);
+  const prev = b.ag;
+  b.ag = id;
+  picked.delete(id);
+  forBox = null;
+  draw(); flashBox(boxId);
+  toast(old ? `เปลี่ยน ${old.name} เป็น ${a.name} ในกล่อง ${b.label} (${old.name} กลับเข้าคลัง)` : `ใส่ "${a.name}" ในกล่อง ${b.label} แล้ว`, () => { b.ag = prev; draw(); toast("ยกเลิกแล้ว"); });
+}
+
+function takeOut(b) {
+  const a = agents.find((x) => x.id === b.ag);
+  b.ag = null; draw();
+  toast(`เอา "${a.name}" ออกจากกล่อง ${b.label} แล้ว · ยังอยู่ในคลัง ใช้ต่อได้`, () => { b.ag = a.id; draw(); toast("ใส่กลับแล้ว"); });
+}
+
+function flashBox(id) {
+  const n = $(`.node[data-box="${id}"]`);
+  if (!n) return;
+  n.classList.remove("flash"); void n.offsetWidth; n.classList.add("flash");
+}
+
+function openShelf() { open = true; draw(); setTimeout(() => $("#q").focus({ preventScroll: true }), 50); }
+function openForBox(bid) { open = true; tab = "here"; forBox = bid; useFilter = "free"; draw(); $("#q").focus({ preventScroll: true }); }
+
+function closeMenu() { menu?.remove(); menu = null; }
+function popMenu(anchor, items) {
+  closeMenu();
+  const r = anchor.getBoundingClientRect();
+  menu = h("div", { class: "menu", style: `position:fixed;top:${r.bottom + 4}px;left:${Math.max(8, r.right - 220)}px;min-width:220px` });
+  for (const it of items) {
+    if (it === "-") { menu.append(h("hr")); continue; }
+    if (it.cap) { menu.append(h("div", { class: "cap" }, it.cap)); continue; }
+    menu.append(h("button", { class: it.warn ? "warn" : "", disabled: it.disabled, onclick: () => { closeMenu(); it.do(); } }, it.t));
+  }
+  document.body.append(menu);
+  // the top of the drawer keeps it on screen
+  const mr = menu.getBoundingClientRect();
+  if (mr.bottom > innerHeight - 8) menu.style.top = Math.max(8, r.top - mr.height - 4) + "px";
+}
+function rowMenu(anchor, a) {
+  const used = usedBoxes(a);
+  popMenu(anchor, [
+    { t: "✎ แก้", do: () => openPane(a.id) },
+    { t: "⧉ ทำสำเนา", do: () => { const c = { ...a, id: "ag" + (++seq), name: a.name + " (สำเนา)" }; agents.splice(agents.indexOf(a) + 1, 0, c); openId = c.id; draw(); toast(`ทำสำเนาเป็น "${c.name}" แล้ว`, () => { agents.splice(agents.indexOf(c), 1); openId = null; draw(); }); } },
+    { t: "➕ เพิ่มจำนวนตัว", do: () => { a.total += 1; draw(); } },
+    ...(used.length ? ["-", { cap: "ใช้อยู่ในกล่อง" }, ...used.map((b) => ({ t: `↩ เอาออกจากกล่อง ${b.label}`, do: () => takeOut(b) }))] : []),
+  ]);
+}
+function moveCatMenu(anchor) {
+  const cats = [...new Set(here().map((x) => x.cat))];
+  popMenu(anchor, [{ cap: `ย้าย ${picked.size} ตัวไปหมวด` }, ...cats.map((c) => ({ t: c, do: () => moveCat(c) })), "-",
+    { t: "＋ หมวดใหม่…", do: () => { const c = prompt("ชื่อหมวดใหม่"); if (c && c.trim()) moveCat(c.trim()); } }]);
+}
+function moveCat(c) {
+  const was = [...picked].map((id) => { const a = agents.find((x) => x.id === id); return [a, a.cat]; });
+  for (const [a] of was) a.cat = c;
+  picked.clear(); draw();
+  toast(`ย้าย ${was.length} ตัวไปหมวด "${c}" แล้ว`, () => { for (const [a, old] of was) a.cat = old; draw(); });
+}
+
+function create(kind) {
+  $("#newMenu").hidden = true;
+  const a = A(fid, KIND[kind][1] + " ใหม่", useFilter === "all" && q ? q : "ทั่วไป", kind);
+  agents.push(a);
+  tab = "here"; q = ""; $("#q").value = ""; useFilter = "all";
+  openId = a.id; draw();
+  const n = $("#peName"); n?.focus(); n?.select();
+  toast(`สร้าง "${a.name}" ใน ${fac().name} แล้ว · พิมพ์ชื่อได้เลย`);
+}
+
+function hideToast() { $("#toast").hidden = true; }
+function toast(msg, undo, bad, warn, extra = []) {
+  const t = $("#toast");
+  clearTimeout(toastTimer);
+  t.replaceChildren(h("span", {}, (bad ? "⚠ " : "") + msg, warn ? h("span", { class: "warnline" }, "⚠ " + warn) : null),
+    ...extra.map(([l, f]) => h("button", { onclick: f }, l)),
+    ...(undo ? [h("button", { onclick: () => { hideToast(); undo(); } }, "↶ เลิกทำ")] : []),
+    h("button", { onclick: hideToast, title: "ปิด" }, "✕"));
+  t.hidden = false;
+  // the undo stays until the next action or 12 seconds
+  toastTimer = setTimeout(hideToast, undo ? 12000 : 5000);
+}
+
+// ---------- wiring ----------
+$("#factory").addEventListener("change", (e) => {
+  fid = e.target.value;
+  // nothing ticked carries over: a delete never reaches the factory before
+  picked.clear(); lastTick = null; openId = null; forBox = null; q = ""; $("#q").value = ""; facFilter = "all"; useFilter = "all"; hideToast();
+  draw();
+});
+$("#openShelf").addEventListener("click", () => { open ? (open = false, forBox = null, draw()) : openShelf(); });
+$("#closeShelf").addEventListener("click", () => { open = false; forBox = null; draw(); });
+$("#newBtn").addEventListener("click", (e) => { e.stopPropagation(); $("#newMenu").hidden = !$("#newMenu").hidden; });
+document.querySelectorAll("#newMenu [data-kind]").forEach((b) => b.addEventListener("click", () => create(b.dataset.kind)));
+document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+  if (tab === b.dataset.tab) return;
+  tab = b.dataset.tab; picked.clear(); lastTick = null; openId = null; collapsed.clear(); draw();
+}));
+$("#q").addEventListener("input", (e) => { q = e.target.value; draw(); });
+document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) closeMenu(); if (!e.target.closest(".newwrap")) $("#newMenu").hidden = true; });
+document.addEventListener("keydown", (e) => {
+  if (!open) return;
+  const typing = e.target.closest("input:not([type=checkbox]),textarea,select");
+  if (e.key === "Escape") { if (menu) closeMenu(); else if (openId) { openId = null; draw(); } else { open = false; forBox = null; draw(); } return; }
+  if (typing) return;
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && openId) {
+    e.preventDefault();
+    const list = visible(); const i = list.findIndex((x) => x.id === openId);
+    const n = list[i + (e.key === "ArrowDown" ? 1 : -1)]; if (n) openPane(n.id);
+  }
+});
+// resize the drawer by its top edge
+$("#grip").addEventListener("pointerdown", (e) => {
+  const d = $("#drawer"), y0 = e.clientY, h0 = d.offsetHeight, max = $("#canvas").clientHeight - 40;
+  const mv = (ev) => { d.style.height = Math.min(max, Math.max(220, h0 + y0 - ev.clientY)) + "px"; };
+  addEventListener("pointermove", mv);
+  addEventListener("pointerup", () => removeEventListener("pointermove", mv), { once: true });
+});
+$("#demoWho").addEventListener("change", (e) => {
+  who = e.target.value;
+  if (!mayOpen().some((x) => x.id === fid)) fid = mayOpen()[0].id;
+  // what the other one is doing now, as this one sees it
+  for (const k of Object.keys(editing)) delete editing[k];
+  editing[agents.find((a) => a.f === "f4" && a.cat === "ตรวจต้นฉบับ")?.id] = who === "Top" ? "Big" : "Top";
+  picked.clear(); openId = null; forBox = null; tab = "here";
+  draw();
+});
+$("#demoRace").addEventListener("click", () => {
+  const id = [...picked].find((x) => agents.find((a) => a.id === x)?.f === fid);
+  const free = boxes[fid].find((b) => !b.ag);
+  if (!id || !free) { alert("ติ๊ก Agent ในแท็บ \"โรงงานนี้\" ไว้สักตัวก่อน (และต้องมีกล่องว่างในผัง) แล้วค่อยกดปุ่มนี้"); return; }
+  free.ag = id;  // the other member did it on the Server: this screen does not know yet (the tick stays)
+  drawFlow(); flashBox(free.id);
+  toast(`(สาธิต) ${who === "Top" ? "Big" : "Top"} เพิ่งใส่ตัวที่คุณติ๊กไว้ลงกล่อง ${free.label} · ลองกดลบดู Server จะข้ามตัวนั้นให้`);
+});
+
+draw();
+openShelf();
+})();
+</script>
+</body>
+</html>

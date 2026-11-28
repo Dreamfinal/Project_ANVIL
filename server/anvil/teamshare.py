@@ -111,15 +111,18 @@ def executor_refs(ex: Any) -> list[str]:
     return [s for s in out if isinstance(s, str) and SHA_RE.match(s)]
 
 
-def flow_agents(db: Database, flow: dict[str, Any]) -> list[dict[str, Any]]:
-    """The library Agents the boxes hold (share/state.ts shareState): the library's copy, or the box's own."""
+def flow_agents(db: Database, name: str, flow: dict[str, Any]) -> list[dict[str, Any]]:
+    """The library Agents the boxes hold (share/state.ts shareState): the factory library's copy (item 203), or the
+    box's own."""
     nodes = [n for n in flow.get("nodes") or [] if isinstance(n, dict)]
     ids: list[str] = []
     for n in nodes:
         aid = ((n.get("executor") or {}).get("agent") or {}).get("id")
         if isinstance(aid, str) and aid not in ids:
             ids.append(aid)
-    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": ids}})}
+    from . import store
+    f = store.for_flow(db, name, create=False)
+    lib = {a["_id"]: a for a in f.agents.find({"_id": {"$in": ids}})} if f is not None and ids else {}
     out = []
     for aid in ids:
         a = lib.get(aid)
@@ -233,7 +236,7 @@ def package(db: Database, name: str, flow: dict[str, Any], saved_at: str | None,
     work is the same comes as {id, name, category, total, digest, same: true} without its work; every Agent says
     its digest. Stored files the browser has are left out of "blobs" (and are not "missing")."""
     from .blobs import Missing, read as read_blob
-    agents = flow_agents(db, flow)
+    agents = flow_agents(db, name, flow)
     have_blobs: set[str] = set()
     if have is not None:
         have_blobs = {s for s in have.get("blobs") or [] if isinstance(s, str) and SHA_RE.match(s)}

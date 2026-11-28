@@ -257,7 +257,11 @@ def _with_agent_revs(db, flow: dict[str, Any]) -> dict[str, Any]:
     need = {aid for n in nodes if isinstance(n, dict) and (aid := box_agent(n)) and not n["executor"]["agent"].get("rev")}
     if not need:
         return flow
-    lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": sorted(need)}}, {"def": 1, "name": 1})}
+    from . import store
+    f = store.for_flow(db, flow["name"], create=False) if isinstance(flow.get("name"), str) and flow["name"] else None
+    if f is None:  # no factory database yet: no library of it either (item 203: each factory has its own)
+        return flow
+    lib = {a["_id"]: a for a in f.agents.find({"_id": {"$in": sorted(need)}}, {"def": 1, "name": 1})}
     canon = lambda d: json.dumps(d, sort_keys=True, ensure_ascii=False)  # noqa: E731
     out = []
     for n in nodes:

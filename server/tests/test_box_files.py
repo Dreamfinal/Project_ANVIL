@@ -65,6 +65,8 @@ class BoxFilesTests(unittest.TestCase):
     member = tt.ToolTests.member
     tool_key = tt.ToolTests.tool_key
     library_md = tt.ToolTests.library_md
+    agent_doc = tt.ToolTests.agent_doc
+    lib = tt.ToolTests.lib
     history = tt.ToolTests.history
     factory_shared = tt.ToolTests.factory
 
@@ -93,10 +95,10 @@ class BoxFilesTests(unittest.TestCase):
             self.assertEqual(self.put(raw), 200)
         ref = lambda n, raw: {"name": n, "sha256": sha(raw), "size": len(raw)}  # noqa: E731
         agent = {"type": "agent", "provider": "codex", "agents_md": MD}
-        s, ag = self.s.req("POST", "/api/agents", {"name": "นักเขียน", "category": name, "total": 1, "def": agent})
-        self.assertEqual(s, 200, ag)
         s, r = self.s.req("POST", "/api/projects", {"name": name})
         self.assertEqual(s, 200, r)
+        s, ag = self.s.req("POST", f"/api/flows/{quote(name)}/agents", {"name": "นักเขียน", "total": 1, "def": agent})  # 📚 the factory's own (item 202)
+        self.assertEqual(s, 200, ag)
 
         def box(nid, ex):
             return {"id": nid, "kind": "box", "parent": None, "label": f"กล่อง {nid}", "x": 0, "y": 0,
@@ -468,11 +470,18 @@ class BoxFilesTests(unittest.TestCase):
         (at / "AGENTS.md").write_text(MD.replace("3 ย่อหน้า", "2 ย่อหน้า"), encoding="utf-8")
         r = tools.push_box(name, "b2", str(at), "สั้นลงทุกกล่อง", agent="all_boxes", try_only=True)
         self.assertEqual(sorted(u for u in r["touches"] if u.startswith("unit:")), [f"unit:{aid}:{name}/b2", f"unit:{aid}:{name}/b3"])
-        self.another("อีกโรงงาน", aid, open_=True)  # a third box takes the Agent before ส่งจริง
+        # a third box of this factory takes the Agent before ส่งจริง (another factory's box would hold an Agent of
+        # its own library: item 203)
+        a = self.agent_doc(aid, name)
+        b4 = {"kind": "box", "parent": None, "label": "4 อีกกล่อง", "x": 10, "y": 300, "inputs": [{"id": "in", "name": "เข้า"}],
+              "outputs": [{"id": "out", "name": "ออก"}], "executor": {**a["def"], "agent": {"id": aid, "name": a["name"]}}}
+        s, r2 = self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-g3", **tt.IDLE,
+                                                           "ops": [{"k": "node", "id": "b4", "new": True, "set": b4}]})
+        self.assertEqual((s, r2.get("fix")), (200, []), r2)
         with self.assertRaises(m.ToolFail) as e:
             tools.push_box(name, "b2", str(at), "สั้นลงทุกกล่อง", agent="all_boxes")
         self.assertEqual(e.exception.code, "SCOPE_CHANGED")
-        self.assertIn("อีกโรงงาน/c1", e.exception.text, "the new list, said")
+        self.assertIn(f"{name}/b4", e.exception.text, "the new list, said")
         self.assertEqual(self.library_md(aid), MD, "not sent to 3 boxes when 2 were shown")
         r = tools.push_box(name, "b2", str(at), "สั้นลงทุกกล่อง", agent="all_boxes")  # the member saw the 3: again
         self.assertTrue(r["done"], r)

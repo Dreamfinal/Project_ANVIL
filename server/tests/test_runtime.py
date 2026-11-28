@@ -2152,14 +2152,16 @@ else:
         t = "a1"
         v1 = self.upload("งาน.py", 'import os, pathlib\n(pathlib.Path(os.environ["ANVIL_OUT"]) / "out" / "ผล.txt").write_text("ฉบับหนึ่ง")\n')
         v2 = self.upload("งาน.py", 'import os, pathlib\n(pathlib.Path(os.environ["ANVIL_OUT"]) / "out" / "ผล.txt").write_text("ฉบับสอง")\n')
-        a = self.admin.json("POST", "/api/agents", {"name": "นักเขียน", "category": "คลังทดสอบ", "total": 2,
-                                                     "def": {"type": "python", "scripts": [v1], "main": "งาน.py"}})
+        # 📚 the library of the factory the flow is published as ("t": each factory has its own, phase 7 item 203)
+        self.admin.json("PUT", "/api/flows/t", flow([], []))
+        a = self.admin.json("POST", "/api/flows/t/agents", {"name": "นักเขียน", "category": "คลังทดสอบ", "total": 2,
+                                                             "def": {"type": "python", "scripts": [v1], "main": "งาน.py"}})
         self.assertTrue(a["id"].startswith("ag_"))
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/agents", {"name": "ผิด", "def": {"type": "none"}})
+            self.admin.json("POST", "/api/flows/t/agents", {"name": "ผิด", "def": {"type": "none"}})
         self.assertEqual(e.exception.status, 422, "only agent / python / agent-python go in the library")
         # a box holding an old copy: publishing takes the Agent as the library has it now
-        self.admin.json("PUT", f"/api/agents/{a['id']}", {"def": {"type": "python", "scripts": [v2], "main": "งาน.py"}, "base": a["rev"]})
+        self.admin.json("PUT", f"/api/flows/t/agents/{a['id']}", {"def": {"type": "python", "scripts": [v2], "main": "งาน.py"}, "base": a["rev"]})
         node = box("ใช้", requires=[t], executor={"type": "python", "scripts": [v1], "main": "งาน.py",
                                                   "agent": {"id": a["id"], "name": "นักเขียน"}})
         f = flow([node], [])
@@ -2168,21 +2170,20 @@ else:
         self.assertEqual(st["jobs"], {"DONE": 1})
         res = self.admin.json("GET", f"/api/runs/{st['run_id']}/results")
         self.assertEqual(self.body(res[0]["items"][0]), "ฉบับสอง", "every unit of an Agent is the same Agent")
-        # uses come from saved flows; an Agent in a box cannot be deleted
-        self.admin.json("PUT", "/api/flows/คลังทดสอบ", f)
-        lib = self.admin.json("GET", "/api/agents")
-        self.assertEqual(lib["uses"][a["id"]], {"คลังทดสอบ": 1})
-        with self.assertRaises(ApiError) as e:
-            self.admin.json("DELETE", f"/api/agents/{a['id']}")
-        self.assertEqual(e.exception.status, 409)
-        c = self.admin.json("POST", f"/api/agents/{a['id']}/copy")
+        # the boxes holding it come from the saved flow; an Agent in a box is not deleted (skipped, and said where)
+        self.admin.json("PUT", "/api/flows/t", f)
+        lib = self.admin.json("GET", "/api/flows/t/agents")
+        self.assertEqual(lib["boxes"][a["id"]], [{"id": "ใช้", "label": "ใช้"}])
+        r = self.admin.json("POST", "/api/flows/t/agents/delete", {"ids": [a["id"]]})
+        self.assertEqual((r["deleted"], r["skipped"][0]["boxes"]), ([], ["ใช้"]))
+        c = self.admin.json("POST", f"/api/flows/t/agents/{a['id']}/copy")
         self.assertEqual((c["name"], c["total"], c["def"]["scripts"][0]["sha256"]), ("นักเขียน (สำเนา)", 1, v2["sha256"]))
-        self.assertEqual(self.admin.json("DELETE", f"/api/agents/{c['id']}"), {"deleted": c["id"]})
+        self.assertEqual(self.admin.json("POST", "/api/flows/t/agents/delete", {"ids": [c["id"]]})["deleted"], [c["id"]])
         # moving an old box in keeps the id it already has
-        moved = self.admin.json("POST", "/api/agents", {"id": "ag_oldbox123", "name": "กล่องเก่า", "def": {"type": "agent", "agents_md": "x"}})
+        moved = self.admin.json("POST", "/api/flows/t/agents", {"id": "ag_oldbox123", "name": "กล่องเก่า", "def": {"type": "agent", "agents_md": "x"}})
         self.assertEqual(moved["id"], "ag_oldbox123")
         with self.assertRaises(ApiError) as e:
-            self.admin.json("POST", "/api/agents", {"id": "ag_oldbox123", "name": "ซ้ำ", "def": {"type": "agent", "agents_md": "x"}})
+            self.admin.json("POST", "/api/flows/t/agents", {"id": "ag_oldbox123", "name": "ซ้ำ", "def": {"type": "agent", "agents_md": "x"}})
         self.assertEqual(e.exception.status, 409)
 
     # ---------------------------------------------------------------- phase 4: control panel
@@ -2733,8 +2734,9 @@ else:
             self.admin.json("POST", "/api/read-test", {"box": {"label": "p", "executor": {"type": "python"}, "requires": []}})
         # owner 18 Nov 2026: "ปุ่มทดสอบอ่าน มันกดรันไม่ได้": a box that holds an Agent of the library is read as the
         # window sends it, not swapped for the library's settings (which lost read_test and did the real work)
-        a = self.admin.json("POST", "/api/agents", {"name": "ทดสอบอ่านคลัง", "category": "คลังทดสอบ",
-                                                     "def": {"type": "agent", "provider": "codex", "agents_md": "# อื่น\nฉบับในคลัง\n"}})
+        self.admin.json("PUT", "/api/flows/คลังอ่าน", {**flow([], []), "name": "คลังอ่าน"})
+        a = self.admin.json("POST", "/api/flows/คลังอ่าน/agents", {"name": "ทดสอบอ่านคลัง", "category": "คลังทดสอบ",
+                                                                    "def": {"type": "agent", "provider": "codex", "agents_md": "# อื่น\nฉบับในคลัง\n"}})
         held = {**node, "executor": {"type": "agent", "provider": "codex", "agents_md": self.MD,
                                      "agent": {"id": a["id"], "name": "ทดสอบอ่านคลัง"}}}
         run = self.admin.json("POST", "/api/read-test", {"box": held})["run_id"]
@@ -3564,17 +3566,19 @@ else:
         refused(lambda: self.admin.json("POST", "/api/panels/fake", {"count": True}), "count: ต้องเป็นจำนวนเต็ม")
         # 🤖 the library: an over-long category is refused, not cut; null is not "leave it"
         d = {"type": "agent", "provider": "codex", "agents_md": "# x\n"}
-        refused(lambda: self.admin.json("POST", "/api/agents", {"name": "x", "category": "ก" * 81, "def": d}), "category: ยาวเกินไป")
-        refused(lambda: self.admin.json("POST", "/api/agents", {"name": "x", "total": True, "def": d}), "total: ต้องเป็นจำนวนเต็ม")
-        a = self.admin.json("POST", "/api/agents", {"name": "ผู้ช่วย-p135", "def": d})
-        refused(lambda: self.admin.json("PUT", f"/api/agents/{a['id']}", {"name": None}), "ส่ง null ไม่ได้")
-        refused(lambda: self.admin.json("PUT", f"/api/agents/{a['id']}", {}), "บอกสิ่งที่จะเปลี่ยน")
-        self.assertEqual(self.admin.json("PUT", f"/api/agents/{a['id']}", {"category": "หมวด-p135"})["name"], "ผู้ช่วย-p135")
+        lib = f"/api/flows/{name}/agents"  # 📚 the factory's own library (item 203)
+        refused(lambda: self.admin.json("POST", lib, {"name": "x", "category": "ก" * 81, "def": d}), "category: ยาวเกินไป")
+        refused(lambda: self.admin.json("POST", lib, {"name": "x", "total": True, "def": d}), "total: ต้องเป็นจำนวนเต็ม")
+        a = self.admin.json("POST", lib, {"name": "ผู้ช่วย-p135", "def": d})
+        refused(lambda: self.admin.json("PUT", f"{lib}/{a['id']}", {"name": None}), "ส่ง null ไม่ได้")
+        refused(lambda: self.admin.json("PUT", f"{lib}/{a['id']}", {}), "บอกสิ่งที่จะเปลี่ยน")
+        self.assertEqual(self.admin.json("PUT", f"{lib}/{a['id']}", {"category": "หมวด-p135"})["name"], "ผู้ช่วย-p135")
+        refused(lambda: self.admin.json("POST", f"{lib}/delete", {"all": True}), "ids: ต้องระบุ")
         # 📥 more than 5000 pieces at once: refused, not cut
         up = self.upload("p135.md", "หนึ่ง")
         refused(lambda: self.admin.json("POST", f"/api/flows/{name}/inbox/import",
                                         {"inbox": "ib", "pieces": [{"items": [up]}] * 5001}), "pieces: มีรายการมากเกินไป")
-        self.admin.json("DELETE", f"/api/agents/{a['id']}")
+        self.admin.json("POST", f"{lib}/delete", {"ids": [a["id"]]})
 
     def test_p136_machines_joining_and_comments_refuse_a_wrong_body(self):
         """Phase 7 item 136 (the last family of item 122's plan): a fail with no "retryable" or the text "false" was

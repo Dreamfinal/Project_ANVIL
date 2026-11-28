@@ -318,6 +318,8 @@ type Props = {
   panelLock?: string | null;
   /** the Agent library (phase 3 section 10) */
   library?: AgentLibrary;
+  /** "📚 เลือกจากคลัง" of a box without an Agent: the factory's library opens for this box (phase 7 item 203) */
+  onPickAgent?: (boxId: string) => void;
 };
 
 /** the colours a pipe can have (owner 10 Nov 2026: "เติมสีได้"): strong enough to tell apart on the dotted canvas */
@@ -632,7 +634,7 @@ function ReadButton({ className, title, off, onClick, children }: {
 function AgentSlot({ boxId, agentRef, library }: { boxId: string; agentRef: { id: string; name: string }; library: AgentLibrary }) {
   const a = library.lib?.find((x) => x.id === agentRef.id);
   const kind = a && isKind(a.kind) ? a.kind : "agent";
-  const used = Object.values(library.usedIn(agentRef.id)).reduce((s, n) => s + n, 0);
+  const used = library.boxesOf.get(agentRef.id)?.length ?? 0;
   return (
     <div className="field agent-slot">
       <div className="field-head">
@@ -644,7 +646,7 @@ function AgentSlot({ boxId, agentRef, library }: { boxId: string; agentRef: { id
       {a ? (
         <div className="muted small">
           {a.category || NO_CATEGORY} · เหลือในคลัง {library.remaining(a)}/{a.total} ตัว · ใช้อยู่ {used} กล่อง
-          · <b>แก้ค่าด้านล่าง = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม</b> · อยากได้ตัวที่ต่างออกไป กด ⧉ (copy agent) ในคลัง
+          · <b>แก้ค่าด้านล่าง = แก้ Agent ตัวนี้ ทุกกล่องที่ใช้เปลี่ยนตาม</b> · อยากได้ตัวที่ต่างออกไป กด ⋯ → ทำสำเนา ในคลัง
         </div>
       ) : <div className="muted small">กำลังโหลดคลัง…</div>}
     </div>
@@ -652,7 +654,7 @@ function AgentSlot({ boxId, agentRef, library }: { boxId: string; agentRef: { id
 }
 
 /** A box without an Agent (a gun without a bullet): it still passes pieces through, with a big warning. */
-function EmptySlot({ boxId, label, library }: { boxId: string; label: string; library?: AgentLibrary }) {
+function EmptySlot({ boxId, label, library, onPick }: { boxId: string; label: string; library?: AgentLibrary; onPick?: (boxId: string) => void }) {
   const make = async (kind: Kind) => {
     const a = await library?.create(kind, label || KIND_LABEL[kind]);
     if (a) library?.attach(boxId, a.id);
@@ -660,7 +662,8 @@ function EmptySlot({ boxId, label, library }: { boxId: string; label: string; li
   return (
     <div className="field empty-slot">
       <div className="empty-slot-title">⚠ กล่องนี้ยังไม่มี Agent</div>
-      <div className="small">ตอนรันจะส่งของผ่านไปเฉยๆ · <b>ลาก Agent จากคลังด้านซ้ายมาวางที่กล่องนี้</b> หรือสร้างใหม่ใส่กล่องนี้เลย:</div>
+      <div className="small">ตอนรันจะส่งของผ่านไปเฉยๆ · <b>เลือกจากคลังของโรงงานนี้</b> (หรือลาก Agent จากคลังมาวางที่กล่อง) หรือสร้างใหม่ใส่กล่องนี้เลย:</div>
+      {onPick && <div className="row-btns"><button className="primary" onClick={() => onPick(boxId)}>📚 เลือกจากคลัง</button></div>}
       {library && (
         <div className="row-btns">
           {KINDS.map((k) => <button key={k} onClick={() => make(k)}>{KIND_ICON[k]} {KIND_LABEL[k]}</button>)}
@@ -1444,7 +1447,7 @@ function Inspector(p: Props) {
       )}
 
       {ex.agent && p.library && <AgentSlot boxId={n.id} agentRef={ex.agent} library={p.library} />}
-      {ex.type === "none" && !ex.agent && <EmptySlot boxId={n.id} label={d.label} library={p.library} />}
+      {ex.type === "none" && !ex.agent && <EmptySlot boxId={n.id} label={d.label} library={p.library} onPick={p.onPickAgent} />}
       {(ex.agent || ex.type !== "none") && (
         <AttachPanel ex={ex} setEx={setEx} kindsOnly={!!ex.agent} box={{ label: ex.agent?.name ?? d.label, requires: d.requires, lock: p.panelLock ?? null,
           // the panel saves a moment after a change: apply it to the box as it is then, not as it was

@@ -2,7 +2,7 @@
  *  browser, from IndexedDB (team/store.ts) and the server's own Python checks (team/py.ts).
  *  Running, machines and AI jobs do not exist here: those calls get a polite "not here". */
 import { agentInfo, type LibAgent, type LiveOp, type LiveReply } from "../api";
-import { executorRefs, fromBase64, sha256Hex, stateRefs } from "../share/bundle";
+import { executorRefs, sha256Hex, stateRefs } from "../share/bundle";
 import { shareState } from "../share/state";
 import { flowBlob, loadMember, mainBlob, memberCall, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
 import type { Executor, Flow, PanelRef } from "../types";
@@ -61,16 +61,6 @@ const panelShas = (p: PanelRef | undefined) => (p ? [p.controls?.sha256, p.value
 
 // ---------------------------------------------------------------- Agents
 
-async function agentUses(): Promise<Record<string, Record<string, number>>> {
-  const out: Record<string, Record<string, number>> = {};
-  for (const p of await store.listProjects()) {
-    for (const n of p.flow.nodes) {
-      const id = n.kind === "box" ? n.executor?.agent?.id : undefined;
-      if (id) { out[id] ??= {}; out[id][p.name] = (out[id][p.name] ?? 0) + 1; }
-    }
-  }
-  return out;
-}
 function cleanDef(def: unknown) {
   if (!def || typeof def !== "object" || !["agent", "python", "agent-python"].includes((def as { type?: string }).type ?? "")) {
     throw new Fail(422, "Agent ต้องเป็นแบบ agent, python หรือ agent-python");
@@ -146,58 +136,119 @@ function seenRun(id: string) {
 /** flows whose work sitting at the boxes was looked at here (phase 7 10E): their pieces' files come from there */
 const stockFlows = new Set<string>();
 
-/** the owner's library is the main one (phase 7 item 110, owner 17 Nov 2026: "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน"
- *  · "มันจะอิงของใครเป้นหลัก"): once a visit, the Agents this browser holds take the owner's name and category now.
- *  Agents only this browser has stay as they are; the owner's machine away = next visit. updated_at is kept, so the
- *  Agents' work is still known as the same (phase 7 item 87) */
-let namesFollowed = false;
-/** the ids of this browser's Agents that are the owner's (they show under เครื่อง Server, phase 7 item 111) */
-const ownerIds = new Set<string>();
-async function followOwnerNames(): Promise<void> {
-  const mem = loadMember();
-  if (namesFollowed || !mem) return;
-  namesFollowed = true;
+/** 📚 the library of a factory on the owner's machine (phase 7 item 203): every call goes there, with the member key
+ *  (the Server decides who may: "แก้และรันได้" to change). The files a changed Agent names go up first; the files
+ *  of the Agents read come down, so the edit pane shows them. */
+async function serverAgents(mem: Membership, method: string, flow: string, rest: string[], body: () => Promise<unknown>): Promise<Response> {
+  const q = method === "GET" ? undefined : await body();
+  const def = (q as { def?: Executor } | undefined)?.def;
   try {
-    const mine = await store.listAgents();
-    if (!mine.length) return;
-    const { agents } = await memberCall<{ agents: Record<string, { name: string; category: string }> }>(mem, "POST", "/api/team/agents/names", { ids: mine.map((a) => a.id) });
-    for (const id of Object.keys(agents)) ownerIds.add(id);
-    for (const a of mine) {
-      const o = agents[a.id];
-      if (o && (o.name !== a.name || (o.category || "") !== (a.category || ""))) await store.putAgent({ ...a, name: o.name, category: o.category || a.category });
+    if (def) await uploadMissing(mem, executorRefs(def), store.getBlob);
+    const path = `/api/team/flows/${encodeURIComponent(flow)}/agents${rest.length ? `/${rest.map(encodeURIComponent).join("/")}` : ""}`;
+    const r = await memberCall<{ agents?: LibAgent[]; made?: LibAgent[] } & Partial<LibAgent>>(mem, method, path, q);
+    const got = [...(rest[0] === "full" ? r.agents ?? [] : []), ...(r.made ?? []), ...(r.def ? [r as LibAgent] : [])];
+    for (const sha of new Set(got.flatMap((x) => executorRefs(x.def)))) {
+      if (await store.hasBlob(sha)) continue;
+      const d = await flowBlob(mem, flow, sha).catch(() => null);
+      if (d) await store.putBlob(sha, d);
     }
-  } catch { namesFollowed = false; /* the owner's machine is away: try again next time the library loads */ }
+    return json(r);
+  } catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
 }
 
-/** 📚 this browser's own shelf goes to the owner's machine, for the others to see and copy from (phase 7 item 111,
- *  owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมันของเครื่องตัวเอง แต่เราจะเห็นคลังของเครื่องคนอื่นได้ และก๊อบ agent
- *  มาใส่เครื่องเราเองได้"): the Agents that are not the owner's, a few seconds after a change and once a visit */
-let shareTimer: ReturnType<typeof setTimeout> | null = null;
-function shareShelfSoon(ms = 3000) {
-  if (shareTimer) clearTimeout(shareTimer);
-  shareTimer = setTimeout(() => { shareTimer = null; shareShelf().catch(() => { /* next change, or next visit */ }); }, ms);
+/** the boxes of this browser's flow holding each Agent (as the Server's in_boxes) */
+async function localBoxes(flow: string): Promise<Record<string, { id: string; label: string }[]>> {
+  const out: Record<string, { id: string; label: string }[]> = {};
+  for (const n of (await store.getProject(flow).catch(() => null))?.flow.nodes ?? []) {
+    const id = n.kind === "box" ? n.executor?.agent?.id : undefined;
+    if (id) (out[id] ??= []).push({ id: n.id, label: n.label || n.id });
+  }
+  return out;
 }
-async function shareShelf(): Promise<void> {
-  const mem = loadMember();
-  if (!mem || !namesFollowed) return;
-  const mine = (await store.listAgents()).filter((a) => !ownerIds.has(a.id));
-  const { want } = await memberCall<{ want: string[] }>(mem, "POST", "/api/team/shelf/sync", { have: mine.map((a) => ({ id: a.id, updated_at: a.updated_at ?? null })) });
-  const send = mine.filter((a) => want.includes(a.id));
-  if (!send.length) return;
-  try { await uploadMissing(mem, [...new Set(send.flatMap((a) => executorRefs(a.def)))], store.getBlob); } catch { /* a view-only member, or a file lost here: the work goes without it */ }
-  // exactly the keys the Server takes (bodies.py ShelfAgent, phase 7 item 134): it refuses one it does not know
-  const whole = send.map((a) => ({ id: a.id, name: a.name, category: a.category ?? "", total: a.total ?? 1, def: a.def, updated_at: a.updated_at ?? null }));
-  for (let i = 0; i < whole.length; i += 50) await memberCall(mem, "POST", "/api/team/shelf/put", { agents: whole.slice(i, i + 50) });
+/** ลบ here, kept for เลิกทำ while the page is open (as the Server's agents_undo) */
+const localUndo = new Map<string, LibAgent[]>();
+const AGENT_ID = /^ag_[0-9A-Za-z]{6,40}$/;
+function pickedIds(q: unknown): string[] {
+  const ids = (q as { ids?: unknown } | null)?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every((x) => typeof x === "string" && AGENT_ID.test(x)))
+    throw new Fail(422, "ids: บอกรหัส Agent เป็นรายการ อย่างน้อย 1 อย่างมาก 1000 รหัส");
+  return [...new Set(ids as string[])];
 }
-/** one Agent of another machine, with the files it names kept in this browser */
-async function shelfAgent(key: string, id: string): Promise<unknown> {
-  const mem = loadMember();
-  if (!mem) throw new Fail(403, "ยังไม่ได้เข้าทีม");
-  let r: { agent: unknown; blobs: Record<string, string> };
-  try { r = await memberCall(mem, "GET", `/api/team/shelves/${encodeURIComponent(key)}/${encodeURIComponent(id)}`); }
-  catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
-  for (const [sha, b64] of Object.entries(r.blobs ?? {})) if (!(await store.hasBlob(sha))) await store.putBlob(sha, fromBase64(b64));
-  return { agent: r.agent };
+
+/** the library of a flow kept only in this browser: this browser's Agents */
+async function localAgents(method: string, flow: string, rest: string[], body: () => Promise<unknown>): Promise<Response> {
+  const [x, y] = rest;
+  const one = (m: string, ...parts: (string | null)[]) => method === m && parts.length === rest.length && parts.every((p, i) => p === null || p === rest[i]);
+  if (one("GET")) return json({ factory: flow, agents: (await store.listAgents()).map(agentInfo), boxes: await localBoxes(flow) });
+  if (one("POST", "full")) {
+    const ids = pickedIds(await body());
+    const got = await Promise.all(ids.map((id) => store.getAgent(id)));
+    return json({ agents: got.filter((g): g is LibAgent => !!g), missing: ids.filter((_id, i) => !got[i]) });
+  }
+  if (one("POST")) {
+    const q = (await body()) as Partial<LibAgent>;
+    let id = q.id;
+    if (id != null) {
+      if (!AGENT_ID.test(id)) throw new Fail(422, "รหัส Agent ไม่ถูกต้อง");
+      if (await store.getAgent(id)) throw new Fail(409, "มี Agent รหัสนี้ในคลังแล้ว");
+    } else id = newAgentId();
+    const ag: LibAgent = { id, name: cleanName(q.name), category: String(q.category ?? "").slice(0, 80),
+      total: cleanTotal(q.total ?? 1), def: cleanDef(q.def), updated_at: now() };
+    await store.putAgent(ag);
+    return json(ag);
+  }
+  if (one("PUT", null)) {
+    const cur = await store.getAgent(x);
+    if (!cur) throw new Fail(404, "ไม่พบ Agent นี้ในคลัง");
+    const q = (await body()) as Partial<LibAgent>;
+    const next: LibAgent = { ...cur, updated_at: now(),
+      ...("name" in q ? { name: cleanName(q.name) } : {}), ...("category" in q ? { category: String(q.category ?? "").slice(0, 80) } : {}),
+      ...("total" in q ? { total: cleanTotal(q.total) } : {}), ...("def" in q ? { def: cleanDef(q.def) } : {}) };
+    await store.putAgent(next);
+    return json(next);
+  }
+  if (one("POST", null, "copy")) {
+    const cur = await store.getAgent(x);
+    if (!cur) throw new Fail(404, "ไม่พบ Agent นี้ในคลัง");
+    const ag: LibAgent = { ...cur, id: newAgentId(), name: `${cur.name} (สำเนา)`.slice(0, 80), total: 1, updated_at: now() };
+    await store.putAgent(ag);
+    return json(ag);
+  }
+  if (one("POST", "delete")) {
+    const ids = pickedIds(await body());
+    const used = await localBoxes(flow);
+    const deleted: string[] = [], skipped: { id: string; name: string; boxes: string[] }[] = [], missing: string[] = [], gone: LibAgent[] = [];
+    for (const id of ids) {
+      const ag = await store.getAgent(id);
+      if (!ag) { missing.push(id); continue; }
+      if (used[id]?.length) { skipped.push({ id, name: ag.name, boxes: used[id].map((u) => u.label) }); continue; }
+      await store.deleteAgent(id);
+      deleted.push(id); gone.push(ag);
+    }
+    let undo: string | null = null;
+    if (gone.length) { undo = "un_" + [...crypto.getRandomValues(new Uint8Array(10))].map((v) => v.toString(16).padStart(2, "0")).join(""); localUndo.set(undo, gone); }
+    return json({ deleted, skipped, missing, undo });
+  }
+  if (one("POST", "restore")) {
+    const u = String((await body() as { undo?: unknown })?.undo ?? "");
+    const gone = localUndo.get(u);
+    if (!gone) throw new Fail(404, "เลิกทำไม่ได้แล้ว: ไม่พบการลบนี้");
+    const restored: string[] = [], kept: string[] = [];
+    for (const ag of gone) { if (await store.getAgent(ag.id)) kept.push(ag.id); else { await store.putAgent(ag); restored.push(ag.id); } }
+    localUndo.delete(u);
+    return json({ restored, kept });
+  }
+  if (one("POST", "regroup")) {
+    const q = (await body()) as { category?: unknown };
+    const ids = pickedIds(q);
+    const cat = String(q.category ?? "").trim().slice(0, 80);
+    let moved = 0;
+    for (const id of ids) { const ag = await store.getAgent(id); if (ag) { await store.putAgent({ ...ag, category: cat, updated_at: now() }); moved += 1; } }
+    return json({ moved });
+  }
+  if (one("POST", "take")) throw new Fail(422, "ผังนี้เก็บไว้ในเบราว์เซอร์นี้เท่านั้น: คัดลอก Agent ข้ามโรงงานได้เฉพาะโรงงานที่เปิดจากเครื่องหัวหน้า");
+  void y;
+  throw new Fail(404, NOT_HERE);
 }
 
 // ---------------------------------------------------------------- the routes
@@ -301,68 +352,20 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     throw new Fail(404, "ไม่พบไฟล์");
   }
 
-  // ---- the Agent library
-  if (is("GET", "agents")) {
-    await followOwnerNames();
-    shareShelfSoon(1500);
-    // names only, like the owner's Server (phase 7 item 178): the settings of the ones the page needs come from agents/full
-    return json({ agents: (await store.listAgents()).map((a) => agentInfo(ownerIds.has(a.id) ? { ...a, server: true } : a)), uses: await agentUses() });
-  }
-  if (is("POST", "agents", "full")) {
-    // the same checks as the Server's bodies.AgentFull: which ones is always said, at least one and at most 1000
-    const q = (await body()) as { ids?: unknown };
-    const keys = q && typeof q === "object" ? Object.keys(q) : [];
-    if (keys.length !== 1 || keys[0] !== "ids" || !Array.isArray(q.ids) || !q.ids.length || q.ids.length > 1000
-      || !q.ids.every((x) => typeof x === "string" && /^ag_[0-9A-Za-z]{6,40}$/.test(x)))
-      throw new Fail(422, "ids: บอกรหัส Agent ที่ต้องการเป็นรายการ อย่างน้อย 1 อย่างมาก 1000 รหัส");
-    const ids = [...new Set(q.ids as string[])];
-    const got = await Promise.all(ids.map((id) => store.getAgent(id)));
-    return json({ agents: got.filter((a): a is LibAgent => !!a).map((a) => (ownerIds.has(a.id) ? { ...a, server: true } : a)),
-      missing: ids.filter((_id, i) => !got[i]) });
-  }
-  if (a === "agents" && method !== "GET") shareShelfSoon(); // made, changed, copied, deleted: the others see it soon
-  // 📚 the other machines' shelves (phase 7 item 111)
-  if (is("GET", "shelves") || is("GET", "shelves", null)) {
+  // ---- 📚 the Agent library of a factory (phase 7 item 203, owner 28 Nov 2026: Top and Big see the same Agents,
+  // whatever machine they open it on). A factory on the owner's machine (opened from the team list): its library is
+  // there, the same for everyone who opens it · a flow kept only in this browser: the library of this browser.
+  if (a === "flows" && c === "agents" && seg.length >= 3 && seg.length <= 5) {
     const mem = loadMember();
-    if (!mem) return json(is("GET", "shelves") ? { machines: [] } : { agents: [] });
-    try { return json(await memberCall(mem, "GET", `/api/team/${seg.map(encodeURIComponent).join("/")}`)); }
+    if (mem && (await store.getProject(b).catch(() => null))?.from?.live) return serverAgents(mem, method, b, seg.slice(3), body);
+    return localAgents(method, b, seg.slice(3), body);
+  }
+  // 🔎 ค้นหาข้ามโรงงาน: the factories open to the team (a flow kept only in this browser is not a factory of the team)
+  if (is("GET", "agents", "search")) {
+    const mem = loadMember();
+    if (!mem) return json({ agents: [], more: false });
+    try { return json(await memberCall(mem, "GET", `/api/team/agents/search${path.includes("?") ? path.slice(path.indexOf("?")) : ""}`)); }
     catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
-  }
-  if (is("GET", "shelves", null, null)) return json(await shelfAgent(b, c));
-  if (is("POST", "agents")) {
-    const q = (await body()) as Partial<LibAgent>;
-    let id = q.id;
-    if (id != null) {
-      if (!/^ag_[0-9A-Za-z]{6,40}$/.test(id)) throw new Fail(422, "รหัส Agent ไม่ถูกต้อง");
-      if (await store.getAgent(id)) throw new Fail(409, "มี Agent รหัสนี้ในคลังแล้ว");
-    } else id = newAgentId();
-    const ag: LibAgent = { id, name: cleanName(q.name), category: String(q.category ?? "").slice(0, 80),
-      total: cleanTotal(q.total ?? 1), def: cleanDef(q.def), updated_at: now() };
-    await store.putAgent(ag);
-    return json(ag);
-  }
-  if (method === "PUT" && a === "agents" && seg.length === 2) {
-    const cur = await store.getAgent(b);
-    if (!cur) throw new Fail(404, "ไม่พบ Agent นี้ในคลัง");
-    const q = (await body()) as Partial<LibAgent>;
-    const next: LibAgent = { ...cur, updated_at: now(),
-      ...("name" in q ? { name: cleanName(q.name) } : {}), ...("category" in q ? { category: String(q.category ?? "").slice(0, 80) } : {}),
-      ...("total" in q ? { total: cleanTotal(q.total) } : {}), ...("def" in q ? { def: cleanDef(q.def) } : {}) };
-    await store.putAgent(next);
-    return json(next);
-  }
-  if (is("POST", "agents", null, "copy")) {
-    const cur = await store.getAgent(b);
-    if (!cur) throw new Fail(404, "ไม่พบ Agent นี้ในคลัง");
-    const ag: LibAgent = { ...cur, id: newAgentId(), name: `${cur.name} (สำเนา)`.slice(0, 80), total: 1, updated_at: now() };
-    await store.putAgent(ag);
-    return json(ag);
-  }
-  if (method === "DELETE" && a === "agents" && seg.length === 2) {
-    const used = (await agentUses())[b];
-    if (used && Object.keys(used).length) throw new Fail(409, `Agent นี้ยังแปะอยู่ในกล่องของผัง ${Object.entries(used).map(([f, n]) => `${f} (${n})`).join(", ")} เอาออกจากกล่องก่อนจึงลบได้`);
-    await store.deleteAgent(b);
-    return json({ deleted: b });
   }
 
   // ---- flows kept in this browser (the "projects" of the team web)

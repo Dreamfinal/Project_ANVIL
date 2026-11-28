@@ -59,7 +59,6 @@ const RunDialog = later(() => import("./RunDialog"));
 const MachinesPane = later(() => import("./MachinesPane"));
 const StockDialog = later(() => import("./StockDialog"));
 const BoxStatsDialog = later(() => import("./BoxStatsDialog"));
-const AgentEditor = later(() => import("./agents/AgentEditor"));
 const EditHistory = later(() => import("./share/EditHistory"));
 const SaveSlots = later(() => import("./share/SaveSlots"));
 
@@ -316,10 +315,19 @@ function Editor() {
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
   const [loadSeq, setLoadSeq] = useState(0); // a flow was opened: boxes take their Agents from the library
-  const library = useAgentLibrary({ flowName: name, nodes: calmNodes, setNodes, loadSeq, say });
+  // the library slides up from the bottom of the board (owner 9 Nov 2026), open or not is remembered
+  const [drawerOpen, setDrawerOpenState] = useState(() => { try { return localStorage.getItem("anvil.drawer.open") === "1"; } catch { return false; } });
+  const setDrawerOpen = (o: boolean) => { setDrawerOpenState(o); try { localStorage.setItem("anvil.drawer.open", o ? "1" : "0"); } catch { /* ignore */ } };
+  // 📚 each factory's own library (phase 7 item 203): what others change shows within seconds while it is open
+  const library = useAgentLibrary({ flowName: name, nodes: calmNodes, setNodes, loadSeq, say, watching: drawerOpen });
   const libraryRef = useRef(library);
   libraryRef.current = library;
-  const [editAgent, setEditAgent] = useState<string | null>(null);
+  // the Agent in the library's edit pane (beside the list, item 203): opening one opens the library too
+  const [editAgent, setEditAgentState] = useState<string | null>(null);
+  const setEditAgent = (id: string | null) => { setEditAgentState(id); if (id) setDrawerOpen(true); };
+  // "📚 เลือกจากคลัง" of a box without an Agent: the library's rows say "ใส่กล่องนี้"
+  const [agentFor, setAgentFor] = useState<{ id: string; label: string } | null>(null);
+  useEffect(() => { setAgentFor(null); setEditAgentState(null); }, [name]);
   // ---------- editing together (phase 7 item 6): a flow opened to the team, on the owner's ANVIL and the team web ----------
   const [sharedFlow, setSharedFlow] = useState(false); // owner: opened to the team · team web: opened from the owner's machine
   const liveBase = useRef<Flow | null>(null); // the flow as the owner's Server last had it, as far as this page knows
@@ -365,9 +373,6 @@ function Editor() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [setNodes, setEdges]);
-  // the library slides up from the bottom of the board (owner 9 Nov 2026), open or not is remembered
-  const [drawerOpen, setDrawerOpenState] = useState(() => { try { return localStorage.getItem("anvil.drawer.open") === "1"; } catch { return false; } });
-  const setDrawerOpen = (o: boolean) => { setDrawerOpenState(o); try { localStorage.setItem("anvil.drawer.open", o ? "1" : "0"); } catch { /* ignore */ } };
   type AgentDrag = { agentId: string | null; fromBox: string | null; label: string; x: number; y: number; sx: number; sy: number; moved: boolean; over: string | null };
   const [agentDrag, setAgentDragState] = useState<AgentDrag | null>(null);
   const agentDragRef = useRef<AgentDrag | null>(null);
@@ -2029,11 +2034,17 @@ function Editor() {
     makeStore: viewOnly ? undefined : makeStore,
     outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") });
   const steadyLibrary = useSteadyProps(library);  // a new object at each draw of the page: its functions made steady
+  const pickAgentFor = useCallback((boxId: string) => {
+    const n = nodesRef.current.find((x) => x.id === boxId);
+    setAgentFor({ id: boxId, label: (n?.type === "box" ? n.data.label : "") || boxId });
+    setEditAgentState(null);
+    setDrawerOpenState(true); try { localStorage.setItem("anvil.drawer.open", "1"); } catch { /* ignore */ }
+  }, []);
   const inspectorProps = useSteadyProps({ nodes, node: selectedNode, edge: selectedEdge, edgeIssues, gateActions,
     onNodeData, onRemovePort, onEdgeData, onPipe: viewOnly ? undefined : setPipe,
     onDeleteEdge: (id: string) => setEdges((es) => es.filter((e) => e.id !== id)),
     onDeleteNode: deleteNode, onUngroup: (id: string) => doUngroup(id),
-    onExecutor, library: steadyLibrary,
+    onExecutor, library: steadyLibrary, onPickAgent: viewOnly ? undefined : pickAgentFor,
     panelLock: live.lockOf(selectedNode) ? `${live.lockOf(selectedNode)!.name} กำลังแก้กล่องนี้อยู่` : viewOnly ? "สิทธิ์ของคุณดูได้อย่างเดียว" : panelLock });
   const machinesProps = useSteadyProps({ workers, server: server === "unknown" ? ("checking" as const) : server, live: run?.live, colors,
     boxLabel: label, focus: machinesFocus, say, onChanged: refreshWorkers,
@@ -2318,13 +2329,15 @@ function Editor() {
               </div>
             )}
             {drawerOpen ? (
-              <AgentDrawer library={library} flowName={name} ducking={!!agentDrag?.moved && !agentDrag.fromBox}
-                onGrab={grabFromShelf} onEdit={setEditAgent} onClose={() => setDrawerOpen(false)} />
+              <AgentDrawer library={library} ducking={!!agentDrag?.moved && !agentDrag.fromBox}
+                onGrab={grabFromShelf} editId={editAgent} onEdit={setEditAgent} onClose={() => { setDrawerOpen(false); setAgentFor(null); setEditAgentState(null); }}
+                forBox={agentFor} onForBoxDone={() => setAgentFor(null)} onShowBox={goToBox}
+                lockOf={(id) => { const l = live.lockOfAgent(id); return l && l.cid !== live.me ? l.name : null; }}
+                paneLock={panelLock}
+                paneLockedBy={(id) => lockNote(live.lockOfAgent(id)) ?? (viewOnly ? <div className="live-lock">สิทธิ์ของคุณดูได้อย่างเดียว</div> : undefined)} />
             ) : (
               <button className="drawer-tab" onClick={() => setDrawerOpen(true)} title="เปิดคลัง Agent จากข้างล่าง">📚 คลัง Agent ▴</button>
             )}
-            {editAgent && <AgentEditor id={editAgent} library={library} lock={panelLock} onClose={() => setEditAgent(null)}
-              lockedBy={lockNote(live.lockOfAgent(editAgent)) ?? (viewOnly ? <div className="live-lock">สิทธิ์ของคุณดูได้อย่างเดียว</div> : undefined)} />}
           </div>
           {rightOpen ? (
             <aside className="side">

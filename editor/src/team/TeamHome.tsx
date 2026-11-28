@@ -11,7 +11,7 @@ export const flowKey = (flow: Flow) => fingerprint({ flow, agents: [] });
 
 /** keep a flow from the owner's machine in this browser: its files and Agents, and the flow itself */
 async function keep(b: Bundle): Promise<string> {
-  const flow = await bringIn(b, await store.listAgents(), { readPdfs: false });
+  const flow = await bringIn(b, await store.listAgents(), { readPdfs: false, keep: store.putAgent });
   const base = { fingerprint: b.fingerprint, made_at: b.made_at, flow: b.flow, agents: b.agents };
   const t = new Date().toISOString();
   const old = await store.getProject(b.project);

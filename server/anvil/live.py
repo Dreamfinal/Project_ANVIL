@@ -19,8 +19,8 @@ Locks: whoever is working on a box's settings (AGENTS.md, scripts, panel, ports,
 may still drag it but not change or delete it. A lock ends with the editor closing, 30 s of silence, or 5 minutes
 without a change. The owner may take a lock over ("ขอแก้แทน").
 
-An op on a box with a library Agent also changes that Agent in the library (all units are the same Agent),
-except a member's change to an Agent that a flow not opened to the team also uses.
+An op on a box with a library Agent also changes that Agent in the factory's library (all units are the same
+Agent · each factory has a library of its own, phase 7 item 203: agents.py).
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ from typing import Any, Callable
 from pymongo.database import Database
 
 from . import history
+from . import store
 from . import queue as q
 from .bodies import LiveSync, TeamLiveSync
 
@@ -52,7 +53,6 @@ QUIET = 1.2         # write the folder this long after the last change …
 MAX_WAIT = 5.0      # … or at least this often while changes keep coming
 CHECK_FOLDER = 3.0  # how often the folder is compared for changes by other programs
 FORGET = 60.0       # a room nobody has open is dropped after this (the next one starts from the folder)
-USES_SECONDS = 10.0
 
 
 class Room:
@@ -121,7 +121,6 @@ class Room:
 # - room.lock: one room's state; may take the project lock inside it (never the other way round)
 _rooms: dict[str, Room] = {}
 _lock = threading.RLock()
-_uses: tuple[float, dict[str, dict[str, int]]] = (0.0, {})
 
 
 @contextmanager
@@ -145,7 +144,7 @@ def _load(db: Database, name: str, folder: Path, project_lock: Any) -> Room:
     with project_lock:
         flow = read_project(db, folder)["flow"]
         st = stamp(folder)["stamp"]
-    return Room(name, folder, resolve(db, {**flow, "name": name}), st)
+    return Room(name, folder, resolve(store.for_flow(db, name), {**flow, "name": name}), st)
 
 
 def _room(db: Database, name: str, folder: Path, project_lock: Any) -> Room:
@@ -177,8 +176,8 @@ def _same_def(a: Any, b: Any) -> bool:
     return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
 
 
-def _agent_in(db: Database, room: Room, cur: dict[str, Any] | None, node: dict[str, Any], who: dict[str, Any], shared: list[str],
-              uses: Callable[[], dict[str, dict[str, int]]], cid: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+def _agent_in(db: Database, room: Room, cur: dict[str, Any] | None, node: dict[str, Any], who: dict[str, Any],
+              cid: str) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """A screen's change of the executor of a box that holds a library Agent (phase 7 item 189 step 2ก). The library
     is what runs, and every room shows it (resolve · _agents_changed): a copy a screen held from before someone
     changed the Agent must not be written over the newer one. So the change says the version it was made from
@@ -187,9 +186,8 @@ def _agent_in(db: Database, room: Room, cur: dict[str, Any] | None, node: dict[s
         Codex) · an id the library does not have: a member's box brings it in
       - the Agent's name and settings as the library has them: nothing of the Agent changed
       - made from another version than the library's now: not taken (stale: the box keeps the library's)
-      - made from the library's version: a member's goes into the library here (only an Agent no flow closed to the
-        team uses); the owner's page writes the library itself (PUT /api/agents with the same base), the room
-        holds it meanwhile.
+      - made from the library's version: a member's goes into the library here; the owner's page writes the library
+        itself (PUT /api/flows/<name>/agents/<id> with the same base), the room holds it meanwhile.
     Returns (the executor the box keeps, None) or (None, why not: {why, keep?, stale?, agent?: the library's copy to
     put on the box instead}). A box kept with another version than the library's (sent with an old rev, nothing of
     it changed) is told to _agents_changed: the tick gives every screen of the room the library's version, the
@@ -206,13 +204,14 @@ def _agent_in(db: Database, room: Room, cur: dict[str, Any] | None, node: dict[s
     aid = ref["id"]
     d = {k: v for k, v in ex.items() if k != "agent"}
     name = str(ref.get("name") or aid)
+    db = store.for_flow(db, room.name)  # the factory's own library (item 203)
     with LOCK:  # read, decide and write the library as one (agents.LOCK)
         a = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
         if a is None:
             if who["boss"]:
                 return ex, None  # the owner's page moves an Agent into the library itself (useLibrary), as before
             try:
-                a = create(db, {"id": aid, "name": name, "category": room.name, "total": 1, "def": d})
+                a = create(db, {"id": aid, "name": name, "category": "", "total": 1, "def": d})
             except AgentError as e:
                 return None, {"why": str(e)}
             return ref_of(aid, a), None
@@ -240,13 +239,6 @@ def _agent_in(db: Database, room: Room, cur: dict[str, Any] | None, node: dict[s
         mine = made.get(aid) or []
         if ref["rev"] != now and not (ref["rev"] in mine and mine[-1] == now):
             return None, {"why": _stale_why(a["name"]), "stale": True}
-        global _uses
-        t = time.time()
-        if t - _uses[0] > USES_SECONDS:
-            _uses = (t, uses())
-        others = [f for f in (_uses[1].get(aid) or {}) if f not in shared]
-        if others:
-            return None, {"why": f"Agent {a['name']} ใช้ในผังที่ไม่ได้เปิดให้ทีมด้วย ({', '.join(others)}) ให้หัวหน้าแก้ หรือทำสำเนา Agent ก่อน"}
         try:
             update(db, aid, {"def": d, "name": name, "base": now})  # tells _agents_changed itself
         except OldNotKept as e:
@@ -290,7 +282,8 @@ def _give_rooms(db: Database, rooms: list[Room], ids: set[str]) -> None:
             mine = {oid: aid for oid, n in room.nodes.items() if n.get("kind") == "box" and (aid := box_agent(n)) in ids}
             if not mine:
                 continue
-            lib = {a["_id"]: a for a in db.agents.find({"_id": {"$in": sorted(set(mine.values()))}}, {"def": 1, "name": 1})}
+            lib = {a["_id"]: a for a in store.for_flow(db, room.name).agents.find(
+                {"_id": {"$in": sorted(set(mine.values()))}}, {"def": 1, "name": 1})}
             for oid, aid in mine.items():
                 if aid not in lib:
                     continue  # taken out of the library: the box keeps the copy it has
@@ -302,8 +295,7 @@ def _give_rooms(db: Database, rooms: list[Room], ids: set[str]) -> None:
                     room.dirty, room.changed_at = True, t
 
 
-def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], shared: list[str],
-           uses: Callable[[], dict[str, dict[str, int]]], t: float) -> dict[str, Any] | None:
+def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], t: float) -> dict[str, Any] | None:
     """One op; returns a fix (what the thing really is, and why) when it was refused."""
     if not isinstance(op, dict) or not isinstance(op.get("id"), str):
         return None
@@ -354,7 +346,7 @@ def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], sha
     refused: dict[str, Any] | None = None
     ex = fields.get("executor")
     if isinstance(ex, dict) and isinstance(ex.get("agent"), dict) and isinstance(ex["agent"].get("id"), str):
-        kept, refused = _agent_in(db, room, cur, next_node, who, shared, uses, cid)
+        kept, refused = _agent_in(db, room, cur, next_node, who, cid)
         if kept is not None:
             fields["executor"] = next_node["executor"] = kept
         else:
@@ -513,6 +505,16 @@ def open_boxes(skip: str) -> dict[str, dict[str, list[str]]]:
     return out
 
 
+def boxes_now(name: str) -> dict[str, list[dict[str, str]]] | None:
+    """The boxes of this factory's room holding each Agent now, {agent id: [{id, label}]} as agents.in_boxes (None:
+    no room open): what ลบ in the library asks right before it deletes (phase 7 item 203). Without the room's lock,
+    as open_boxes: the caller holds agents.LOCK."""
+    from .agents import in_boxes
+    with _lock:
+        room = _rooms.get(name)
+    return None if room is None else in_boxes({"nodes": list(room.nodes.values())})
+
+
 WIPE_MIN = 5  # a flow this small may be cleared at once
 WIPE_WHY = "ไม่รับ: ลบเกือบทั้งผังในครั้งเดียว (กันผังหาย) · ถ้าตั้งใจลบ ให้ลบทีละส่วน"
 
@@ -525,8 +527,7 @@ def _wipes(room: Room, ops: list[Any]) -> bool:
     return len(gone) >= WIPE_MIN and len(gone) >= 0.8 * len(room.nodes)
 
 
-def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: TeamLiveSync, project_lock: Any,
-         uses: Callable[[], dict[str, dict[str, int]]], shared: list[str]) -> dict[str, Any]:
+def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: TeamLiveSync, project_lock: Any) -> dict[str, Any]:
     """who = {id, name, side, edit (may change things), boss}. body = a member's TeamLiveSync, or the owner's LiveSync
     (with takeover), checked by bodies.py. See the top of this file."""
     cid = body.cid
@@ -535,11 +536,10 @@ def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: TeamL
         room = _room(db, name, folder, project_lock)
         with room.lock:
             if _rooms.get(name) is room:  # not ended meanwhile
-                return _sync(db, room, name, who, body, cid, t, uses, shared)
+                return _sync(db, room, name, who, body, cid, t)
 
 
-def _sync(db: Database, room: Room, name: str, who: dict[str, Any], body: TeamLiveSync, cid: str, t: float,
-          uses: Callable[[], dict[str, dict[str, int]]], shared: list[str]) -> dict[str, Any]:
+def _sync(db: Database, room: Room, name: str, who: dict[str, Any], body: TeamLiveSync, cid: str, t: float) -> dict[str, Any]:
     """sync, holding room.lock."""
     p = room.people.get(cid)
     if p is None:
@@ -573,7 +573,7 @@ def _sync(db: Database, room: Room, name: str, who: dict[str, Any], body: TeamLi
                 words = history.describe(op, room.nodes, room.edges, room.labels) if isinstance(op, dict) else []
             except (AttributeError, TypeError):
                 words = []
-            f = _apply(db, room, op, cid, who, shared, uses, t)
+            f = _apply(db, room, op, cid, who, t)
             if f:
                 fix.append(f)
             elif words:
@@ -665,7 +665,7 @@ def _merge_folder(db: Database, room: Room, project_lock: Any, t: float) -> None
     room.stamp = now
     room.checked_at = t
     who, room.next_author = room.next_author or "โปรแกรมอื่น", None
-    _diff_in(db, room, resolve(db, {**flow, "name": room.name}), t, who)
+    _diff_in(db, room, resolve(store.for_flow(db, room.name), {**flow, "name": room.name}), t, who)
 
 
 def _write(db: Database, room: Room, project_lock: Any) -> None:
@@ -791,6 +791,7 @@ def _agents_back(db: Database, flow: dict[str, Any]) -> None:
     """Going back: the Agents the boxes hold go back in the library too (it is what a run uses)."""
     from .agent_refs import agent_rev
     from .agents import LOCK, AgentError, create, update
+    db = store.for_flow(db, str(flow.get("name") or ""))  # the factory's own library (item 203)
     with LOCK:  # the library as one write while going back (agents.LOCK)
         done: set[str] = set()
         for n in flow.get("nodes") or []:
@@ -804,7 +805,7 @@ def _agents_back(db: Database, flow: dict[str, Any]) -> None:
             try:
                 cur = db.agents.find_one({"_id": aid}, {"def": 1, "name": 1})
                 if not cur:
-                    create(db, {"id": aid, "name": str(ref.get("name") or aid), "category": flow.get("name") or "", "total": 1, "def": d})
+                    create(db, {"id": aid, "name": str(ref.get("name") or aid), "category": "", "total": 1, "def": d})
                 elif cur.get("def") != d:  # going back is on purpose: made from the version the library has now
                     update(db, aid, {"def": d, "base": agent_rev(cur["name"], cur["def"])})
             except AgentError as e:

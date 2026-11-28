@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import disclosures, queue as q
-from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, ClockFire, CommentAnswer,
+from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
@@ -36,7 +36,7 @@ from .bodies import (AgentCreate, AgentFull, AgentNames, AgentUpdate, BlobsMissi
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet, PiecePathQuery,
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
-                     RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, ShelfPut, ShelfSync, SlotSave,
+                     RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
@@ -67,7 +67,13 @@ def get_db():
         with _db_lock:
             if _db is None:
                 from .db import connect
-                _db = connect()
+                db = connect()
+                try:  # 📚 once: the central Agent library into each factory's own (phase 7 item 203)
+                    from .agents import move_to_factories
+                    move_to_factories(db, FLOW_DIR, _project_files())
+                except Exception as e:  # noqa: BLE001 - what is not moved yet stays where it was: tried again next start
+                    print(f"[anvil] 203: Agent library into each factory: {e!r}", flush=True)
+                _db = db
     return _db
 
 
@@ -553,8 +559,9 @@ def compile_endpoint(body: FlowDoc) -> dict[str, Any]:
     from .compile import for_editor
     from .flowcheck import check
     flow = body.doc()
-    if any(box_agent(n) for n in flow.get("nodes") or []):
-        flow = resolve(get_db(), flow)  # check the Agents as the library has them
+    lib = _library_of(flow.get("name"), create=False)
+    if lib is not None and any(box_agent(n) for n in flow.get("nodes") or []):
+        flow = resolve(lib, flow)  # check the Agents as the factory's library has them
     return for_editor(check(get_db(), flow, _saved_flow))
 
 
@@ -696,13 +703,20 @@ def _create_project(name: Any, root: Path, src: str) -> dict[str, Any]:
     if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
         raise ProjectError(409, f"มีโฟลเดอร์ชื่อนี้แล้ว: {folder}", "FOLDER_EXISTS",
                            {"path": str(folder), "project": is_project(folder)})
-    if src:
-        from .agents import resolve
-        flow = resolve(get_db(), get_flow(src))
+    made: list[str] = []
+    if src:  # the copy's boxes get Agents of their own: a change in one factory does not change the other (agents.own_copies)
+        from .agents import own_copies, resolve
+        lib = _library_of(src)
+        flow, made = own_copies(lib, _library_of(name), resolve(lib, get_flow(src)))
     else:
         flow = {"schema": "anvil-flow/1", "name": name, "nodes": [], "edges": []}
     with _project_lock:
-        r = write_project(get_db(), folder, {**flow, "name": name})
+        try:
+            r = write_project(get_db(), folder, {**flow, "name": name})
+        except BaseException:
+            from .agents import drop_new
+            drop_new(_library_of(name), made)
+            raise
         if src:
             for x in get_run_presets(src):
                 add_preset(folder, x["name"], x["settings"])
@@ -766,9 +780,17 @@ def projects_open(body: ProjectOpen) -> dict[str, Any]:
                 raise ProjectError(409, f"มีโปรเจกต์ชื่อ {name} ในเครื่องนี้แล้ว", "NAME_TAKEN")
             doc = read_doc(folder)
             pid = "pj_" + secrets.token_hex(8)
+            from .agents import drop_new, own_copies
+            # a copied folder: Agents of its own, as a copy made here · from the library of the factory of its old
+            # name on this machine when there is one, else from the copies its boxes hold
+            doc, made = own_copies(_library_of(info["name"], create=False), _library_of(name), doc)
             doc["name"] = name
             doc["anvil_project"] = {**project_info(doc), "id": pid}
-            _write_atomic(folder / FLOW_FILE, json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
+            try:
+                _write_atomic(folder / FLOW_FILE, json.dumps(doc, ensure_ascii=False, indent=2).encode("utf-8"))
+            except BaseException:
+                drop_new(_library_of(name), made)
+                raise
         elif info["conflict"]:
             if mode != "replace":
                 raise ProjectError(409, f"เครื่องนี้มีโปรเจกต์ชื่อ {name} อยู่แล้ว", "CONFLICT", info["conflict"])
@@ -837,7 +859,7 @@ def project_load(name: str) -> Response:
     with _project_lock:
         r = read_project(get_db(), folder)
         st = stamp(folder)
-    synced = _sync_agents(get_db(), r)
+    synced = _sync_agents(_library_of(name), r)
     registry().touch(name)
     out = {"flow": {**r["flow"], "name": name}, "path": str(folder), "warnings": r["warnings"],
            "changed": r["changed"], "synced": synced, "team": name in shared(get_db()), **st}
@@ -1265,15 +1287,14 @@ def project_team(name: str, body: ProjectTeam) -> dict[str, Any]:
 # ---- editing a flow together (phase 7 item 6): the owner's ANVIL and the team web, about once a second
 
 def _live_sync(name: str, who: dict[str, Any], body: TeamLiveSync) -> dict[str, Any]:
-    from .agents import uses
     from .live import sync
-    from .teamshare import check_open, shared
+    from .teamshare import check_open
     db = get_db()
     check_open(db, name)
     folder = _project_folder(name)
     if folder is None:
         raise ProjectError(404, f"ไม่พบโปรเจกต์ {name}", "NOT_FOUND")
-    return sync(db, name, folder, who, body, _project_lock, lambda: uses(FLOW_DIR, _project_files()), shared(db))
+    return sync(db, name, folder, who, body, _project_lock)
 
 
 @app.post("/api/live/{name}/sync", dependencies=[Depends(require_admin)])
@@ -1552,85 +1573,6 @@ def owner_tool_apply(name: str, body: ToolChanges) -> dict[str, Any]:
     return apply(_tool_where(name), _owner_tool(), body)
 
 
-# 📚 each machine's own shelf, seen by the others (phase 7 item 111, owner 17 Nov 2026: "สรุปคลังนี้จะเป็นของใครของมัน
-# ของเครื่องตัวเอง แต่เราจะเห็นคลังของเครื่องคนอื่นได้ และก๊อบ agent มาใส่เครื่องเราเองได้") · anvil/shelves.py
-def _shelf(f: Callable[[], Any]) -> Any:
-    from .shelves import ShelfError
-    try:
-        return f()
-    except ShelfError as e:
-        raise HTTPException(e.status, str(e)) from None
-
-
-def _shelf_args() -> tuple[list[str], Callable[[str], Path | None]]:
-    from .teamshare import shared
-    return shared(get_db()), _project_folder
-
-
-def _not_the_view_link(member: dict[str, Any] = Depends(require_member)) -> None:
-    """The 👁 view-only link (one shared guest for whoever has it) puts nothing on the shelf the team sees (phase 7
-    item 119, owner 17 Nov 2026: "ปิดให้ด้วย"). A member the owner let in keeps their own shelf (item 111).
-    A route's dependency, so the view link is refused before its body is even looked at."""
-    if member.get("guest"):
-        from .members import MemberError
-        raise MemberError(403, "MEMBER_VIEW_ONLY", "ลิงก์ดูอย่างเดียววาง Agent ลงคลังที่ทีมเห็นไม่ได้ · ขอเข้าทีมจากหัวหน้าก่อน")
-
-
-@app.post("/api/team/shelf/sync", dependencies=[Depends(_not_the_view_link)])
-def team_shelf_sync(body: ShelfSync, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    """The member's whole shelf now ({have: [{id, updated_at}]}): the ones that went are taken away; want = send these."""
-    from .shelves import sync
-    return {"want": _shelf(lambda: sync(get_db(), member, [x.model_dump() for x in body.have]))}
-
-
-@app.post("/api/team/shelf/put", dependencies=[Depends(_not_the_view_link)])
-def team_shelf_put(body: ShelfPut, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    """The Agents of the member's shelf that sync asked for, whole."""
-    from .shelves import put
-    return {"stored": _shelf(lambda: put(get_db(), member, [a.model_dump(by_alias=True) for a in body.agents]))}
-
-
-@app.get("/api/team/shelves")
-def team_shelves(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    from .shelves import machines
-    return {"machines": machines(get_db(), member["_id"], True)}
-
-
-@app.get("/api/team/shelves/{key}")
-def team_shelf_list(key: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    from .shelves import listing
-    return {"agents": _shelf(lambda: listing(get_db(), key, *_shelf_args()))}
-
-
-@app.get("/api/team/shelves/{key}/{aid}")
-def team_shelf_one(key: str, aid: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    from .shelves import one
-    return _shelf(lambda: one(get_db(), key, aid, *_shelf_args()))
-
-
-@app.get("/api/shelves", dependencies=[Depends(require_admin)])
-def shelves() -> dict[str, Any]:
-    """The owner looks at the members' shelves (their own library is "เครื่องฉัน")."""
-    from .shelves import machines
-    return {"machines": machines(get_db(), None, False)}
-
-
-@app.get("/api/shelves/{key}", dependencies=[Depends(require_admin)])
-def shelf_list(key: str) -> dict[str, Any]:
-    from .shelves import SERVER, listing
-    if key == SERVER:
-        raise HTTPException(404, "ไม่พบเครื่องนี้")
-    return {"agents": _shelf(lambda: listing(get_db(), key, *_shelf_args()))}
-
-
-@app.get("/api/shelves/{key}/{aid}", dependencies=[Depends(require_admin)])
-def shelf_one(key: str, aid: str) -> dict[str, Any]:
-    from .shelves import SERVER, one
-    if key == SERVER:
-        raise HTTPException(404, "ไม่พบเครื่องนี้")
-    return _shelf(lambda: one(get_db(), key, aid, *_shelf_args()))
-
-
 @app.get("/api/team/flows/{name}/inbox")
 def team_flow_inbox(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """📥 how many pieces from other factories wait in each inbox of a flow open to the team (phase 7 item 112, the
@@ -1640,16 +1582,6 @@ def team_flow_inbox(name: str, member: dict[str, Any] = Depends(require_member))
     from .teamshare import check_open
     check_open(get_db(), name)
     return {"waiting": waiting(get_db(), name, member["_id"])}
-
-
-@app.post("/api/team/agents/names")
-def team_agent_names(body: AgentNames, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    """The owner's name and category now of the Agents a member's browser holds (phase 7 item 110, owner 17 Nov 2026:
-    "คลัง Agent เครื่อง BIG กับ เบน เห็นไม่ตรงกัน"): the owner's library is the main one, the team web's shelf follows it
-    every time it loads. Only ids the browser already has; ones gone from the owner's library are left out."""
-    out = {d["_id"]: {"name": d.get("name") or d["_id"], "category": d.get("category") or ""}
-           for d in get_db().agents.find({"_id": {"$in": list(body.ids)}}, {"name": 1, "category": 1})}
-    return {"agents": out}
 
 
 # 💾 the save slots from the team web (phase 7 item 109, owner 17 Nov 2026: "ฉันอยากให้ทีมใช้งานฟังค์ชั่นนี้ได้ด้วยนะ"):
@@ -1695,11 +1627,15 @@ def team_flow_blob(name: str, digest: str, member: dict[str, Any] = Depends(requ
     refs: set[str] = set()
     if flow is not None:
         refs = {s for n in flow["nodes"] for s in executor_refs(n.get("executor"))}
-        refs |= {s for a in flow_agents(db, flow) for s in executor_refs(a["def"])}
+        refs |= {s for a in flow_agents(db, name, flow) for s in executor_refs(a["def"])}
+    from . import store
+    f = store.for_flow(db, name, create=False)
+    if digest not in refs and f is not None:
+        # or a file an Agent of the factory's library holds, on a box or not (📚 phase 7 item 203: a member opens it
+        # in the library's edit pane)
+        refs = {s for a in f.agents.find({}, {"def": 1}) for s in executor_refs(a.get("def"))}
     if digest not in refs:
         # or a file a piece of this factory carries (the work sitting at its boxes, phase 7 10E)
-        from . import store
-        f = store.for_flow(db, name, create=False)
         if f is None or not f.packets.find_one({"items.sha256": digest}, {"_id": 1}):
             raise HTTPException(404, "ไม่พบไฟล์")
     return get_blob(digest)
@@ -2243,7 +2179,9 @@ def projects_migrate() -> dict[str, Any]:
             from .agents import resolve
             # boxes take their Agent as the library has it now: changes made since the flow was last saved
             # (panel values are saved into the library as you turn them) go into the folder too
-            flow = resolve(get_db(), json.loads(p.read_text(encoding="utf-8")))
+            flow = json.loads(p.read_text(encoding="utf-8"))
+            lib = _library_of(name, create=False)
+            flow = resolve(lib, flow) if lib is not None else flow
             folder, k = root / name, 2
             while folder.exists() and any(folder.iterdir()) and not (is_project(folder) and read_doc(folder).get("name") == name):
                 folder, k = root / f"{name} ({k})", k + 1
@@ -2270,7 +2208,10 @@ def fs_browse(request: Request, path: str | None = None) -> dict[str, Any]:
     return browse(path)
 
 
-# ---------------------------------------------------------------- Agent library (phase 3 section 10)
+# ---------------------------------------------------------------- 📚 the Agent library of each factory (phase 7 item 203)
+# Owner 28 Nov 2026 ("ใช้แบบ Claude"): Top and Big open the same factory and see the same Agents, whichever machine
+# they open it on; another factory has its own. The owner's route and the team's route of one action share one
+# function (_agents_*), as the 📦 stock family: the team's only adds who may call it and check_open.
 
 def _agents_call(fn, *args):
     from .agents import AgentError, AgentStale, OldNotKept
@@ -2284,43 +2225,226 @@ def _agents_call(fn, *args):
         raise HTTPException(e.status, str(e))
 
 
-@app.get("/api/agents", dependencies=[Depends(require_admin)])
-def agents_list() -> dict[str, Any]:
-    """Every Agent in the library without its settings, and how many boxes of each saved flow hold each one.
-    The settings (AGENTS.md …) of the ones a screen needs: POST /api/agents/full (phase 7 item 178)."""
-    from .agents import list_agents, uses
-    return {"agents": list_agents(get_db()), "uses": uses(FLOW_DIR, _project_files())}
+def _library_of(name: Any, create: bool = True) -> "Any":
+    """The database of this factory, where its Agent library is (None: no name, or no database yet and create=False)."""
+    from . import store
+    if not isinstance(name, str) or not name.strip():
+        return None
+    return store.for_flow(get_db(), name, create=create)
 
 
-@app.post("/api/agents/full", dependencies=[Depends(require_admin)])
-def agents_full(body: AgentFull) -> dict[str, Any]:
-    """These Agents with all their settings (phase 7 item 178) · missing = ids the library does not have."""
+def _factory_lib(name: str, create: bool = True) -> "Any":
+    """The library of a factory that is there (404 for a name that is no factory)."""
+    if _project_folder(name) is None and not _path(name).exists():
+        raise ProjectError(404, f"ไม่พบโรงงาน {name}", "MISSING")
+    return _library_of(name, create)
+
+
+def _held_now(name: str) -> dict[str, list[dict[str, str]]]:
+    """The boxes of this factory holding each Agent now: as its room has them (open together), else as saved.
+    Called holding agents.LOCK, so without taking the room's lock (live.boxes_now: the order is room.lock → LOCK)."""
+    from .agents import AgentError, in_boxes
+    from .live import boxes_now
+    now = boxes_now(name)
+    if now is not None:
+        return now
+    try:
+        return in_boxes(_saved_flow(name))
+    except (OSError, ValueError, ProjectError):  # a folder whose flow file is broken, [] or gone: nothing is deleted
+        raise AgentError(503, f"ยังลบไม่ได้: อ่านผังของ {name} ไม่ได้ (ไฟล์กำลังถูกเขียน หรือเสีย) จึงยังไม่รู้ว่ากล่องไหนใช้ "
+                              "Agent ไหน · รอสักครู่แล้วลองใหม่") from None
+
+
+def _agents_list(name: str) -> dict[str, Any]:
+    """Every Agent of the factory without its settings, and the boxes holding each (as the room or the saved flow
+    has them). The settings of the ones a screen needs: .../agents/full (phase 7 item 178)."""
+    from .agents import list_agents
+    lib = _factory_lib(name, create=False)
+    return {"factory": name, "agents": list_agents(lib) if lib is not None else [],
+            "boxes": _agents_call(_held_now, name)}
+
+
+def _agents_full(name: str, body: AgentFull) -> dict[str, Any]:
     from .agents import full_agents
-    return full_agents(get_db(), list(body.ids))
+    lib = _factory_lib(name, create=False)
+    return full_agents(lib, list(body.ids)) if lib is not None else {"agents": [], "missing": list(body.ids)}
 
 
-@app.post("/api/agents", dependencies=[Depends(require_admin)])
-def agents_create(body: AgentCreate) -> dict[str, Any]:
+def _agents_create(name: str, body: AgentCreate) -> dict[str, Any]:
     from .agents import create
-    return _agents_call(create, get_db(), body)
+    return _agents_call(create, _factory_lib(name), body)
 
 
-@app.put("/api/agents/{aid}", dependencies=[Depends(require_admin)])
-def agents_update(aid: str, body: AgentUpdate) -> dict[str, Any]:
+def _agents_update(name: str, aid: str, body: AgentUpdate) -> dict[str, Any]:
     from .agents import update
-    return _agents_call(update, get_db(), aid, body)
+    return _agents_call(update, _factory_lib(name), aid, body)
 
 
-@app.post("/api/agents/{aid}/copy", dependencies=[Depends(require_admin)])
-def agents_copy(aid: str) -> dict[str, Any]:
+def _agents_copy(name: str, aid: str) -> dict[str, Any]:
     from .agents import copy
-    return _agents_call(copy, get_db(), aid)
+    return _agents_call(copy, _factory_lib(name), aid)
 
 
-@app.delete("/api/agents/{aid}", dependencies=[Depends(require_admin)])
-def agents_delete(aid: str) -> dict[str, Any]:
+def _agents_delete(name: str, body: AgentPick, by: str) -> dict[str, Any]:
     from .agents import delete
-    return _agents_call(delete, get_db(), aid, FLOW_DIR, _project_files())
+    return _agents_call(delete, _factory_lib(name), list(body.ids), lambda: _held_now(name), by)
+
+
+def _agents_restore(name: str, body: AgentRestore) -> dict[str, Any]:
+    from .agents import restore
+    return _agents_call(restore, _factory_lib(name), body.undo)
+
+
+def _agents_take(name: str, body: AgentTake) -> dict[str, Any]:
+    from .agents import take
+    src = _factory_lib(body.from_, create=False)
+    if src is None:
+        return {"made": [], "missing": list(body.ids)}
+    return _agents_call(take, _factory_lib(name), src, list(body.ids))
+
+
+def _agents_regroup(name: str, body: AgentRegroup) -> dict[str, Any]:
+    from .agents import regroup
+    return _agents_call(regroup, _factory_lib(name), list(body.ids), body.category)
+
+
+def _agents_search(names: list[str], q: AgentSearch) -> dict[str, Any]:
+    """The Agents of these factories (the ones the person may open), but the one on the screen."""
+    from . import store
+    from .agents import search
+    libs = [f for n in sorted(set(names)) if n != q.skip and (f := store.for_flow(get_db(), n, create=False)) is not None]
+    return search(libs, q.q)
+
+
+def _owner_factories() -> list[str]:
+    """Every factory of this machine (the owner may open them all)."""
+    names = set(registry().load()["projects"])
+    if FLOW_DIR.exists():
+        names |= {p.stem for p in FLOW_DIR.glob("*.json")}
+    return sorted(names)
+
+
+@app.get("/api/flows/{name}/agents", dependencies=[Depends(require_admin)])
+def agents_list(name: str) -> dict[str, Any]:
+    return _agents_list(name)
+
+
+@app.post("/api/flows/{name}/agents/full", dependencies=[Depends(require_admin)])
+def agents_full(name: str, body: AgentFull) -> dict[str, Any]:
+    """These Agents with all their settings (phase 7 item 178) · missing = ids the library does not have."""
+    return _agents_full(name, body)
+
+
+@app.post("/api/flows/{name}/agents", dependencies=[Depends(require_admin)])
+def agents_create(name: str, body: AgentCreate) -> dict[str, Any]:
+    return _agents_create(name, body)
+
+
+@app.put("/api/flows/{name}/agents/{aid}", dependencies=[Depends(require_admin)])
+def agents_update(name: str, aid: str, body: AgentUpdate) -> dict[str, Any]:
+    return _agents_update(name, aid, body)
+
+
+@app.post("/api/flows/{name}/agents/{aid}/copy", dependencies=[Depends(require_admin)])
+def agents_copy(name: str, aid: str) -> dict[str, Any]:
+    return _agents_copy(name, aid)
+
+
+@app.post("/api/flows/{name}/agents/delete", dependencies=[Depends(require_admin)])
+def agents_delete(name: str, body: AgentPick) -> dict[str, Any]:
+    return _agents_delete(name, body, OWNER_NAME)
+
+
+@app.post("/api/flows/{name}/agents/restore", dependencies=[Depends(require_admin)])
+def agents_restore(name: str, body: AgentRestore) -> dict[str, Any]:
+    return _agents_restore(name, body)
+
+
+@app.post("/api/flows/{name}/agents/take", dependencies=[Depends(require_admin)])
+def agents_take(name: str, body: AgentTake) -> dict[str, Any]:
+    return _agents_take(name, body)
+
+
+@app.post("/api/flows/{name}/agents/regroup", dependencies=[Depends(require_admin)])
+def agents_regroup(name: str, body: AgentRegroup) -> dict[str, Any]:
+    return _agents_regroup(name, body)
+
+
+@app.get("/api/agents/search", dependencies=[Depends(require_admin)])
+def agents_search(q: Annotated[AgentSearch, Query()]) -> dict[str, Any]:
+    return _agents_search(_owner_factories(), q)
+
+
+@app.get("/api/team/flows/{name}/agents")
+def team_agents_list(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_list(name)
+
+
+@app.post("/api/team/flows/{name}/agents/full")
+def team_agents_full(name: str, body: AgentFull, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_full(name, body)
+
+
+@app.post("/api/team/flows/{name}/agents")
+def team_agents_create(name: str, body: AgentCreate, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_create(name, body)
+
+
+@app.put("/api/team/flows/{name}/agents/{aid}")
+def team_agents_update(name: str, aid: str, body: AgentUpdate, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_update(name, aid, body)
+
+
+@app.post("/api/team/flows/{name}/agents/{aid}/copy")
+def team_agents_copy(name: str, aid: str, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_copy(name, aid)
+
+
+@app.post("/api/team/flows/{name}/agents/delete")
+def team_agents_delete(name: str, body: AgentPick, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_delete(name, body, _member_name(member))
+
+
+@app.post("/api/team/flows/{name}/agents/restore")
+def team_agents_restore(name: str, body: AgentRestore, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_restore(name, body)
+
+
+@app.post("/api/team/flows/{name}/agents/take")
+def team_agents_take(name: str, body: AgentTake, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """From another factory open to the team only (a factory not open to the team does not exist for a member)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    check_open(get_db(), body.from_)
+    return _agents_take(name, body)
+
+
+@app.post("/api/team/flows/{name}/agents/regroup")
+def team_agents_regroup(name: str, body: AgentRegroup, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _agents_regroup(name, body)
+
+
+@app.get("/api/team/agents/search")
+def team_agents_search(q: Annotated[AgentSearch, Query()], member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """Only the factories open to the team."""
+    from .teamshare import shared
+    return _agents_search(shared(get_db()), q)
 
 
 # ---------------------------------------------------------------- control panels (phase 4)

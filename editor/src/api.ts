@@ -10,13 +10,16 @@ export type LibAgentInfo = Omit<LibAgent, "def"> & { kind: string };
 export type LibAgent = { id: string; name: string; category: string; total: number; def: Executor; updated_at: string | null;
   /** the version of its name and settings (the owner's Server): sent back as base with a change of them (item 189 step 2ก) */
   rev?: string;
-  /** team web: the owner's Agent this browser holds for a flow opened to the team (shown under เครื่อง Server, phase 7 item 111) */
-  server?: boolean };
+  /** a copy taken from another factory (phase 7 item 203): that factory's name, shown as "จาก …" */
+  from?: string };
 /** the list's row of a whole Agent (what the team web's own library and the answers to make / change / copy give) */
 export const agentInfo = ({ def, ...a }: LibAgent): LibAgentInfo => ({ ...a, kind: def.type });
-/** 📚 another machine's shelf (phase 7 item 111, server anvil/shelves.py) */
-export type ShelfMachine = { key: string; name: string; count: number | null; at: string | null };
-export type ShelfAgent = { id: string; name: string; category: string; total: number; kind: string; updated_at: string | null };
+/** 🔎 an Agent of another factory (ค้นหาข้ามโรงงาน, phase 7 item 203): only factories the person may open */
+export type FarAgent = LibAgentInfo & { factory: string };
+/** the boxes of the factory holding each Agent, as the Server has them (its room, or as saved) */
+export type AgentBoxes = Record<string, { id: string; label: string }[]>;
+/** what ลบ did (phase 7 item 203): skipped = put on a box since the screen looked (the Server asks again right before) */
+export type AgentsDeleted = { deleted: string[]; skipped: { id: string; name: string; boxes: string[] }[]; missing: string[]; undo: string | null };
 
 /** the kinds of example file an agent box takes (same list as the server's compile.EXAMPLE_EXT) */
 export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
@@ -688,21 +691,28 @@ export const api = {
     await call("PUT", `/api/blobs/${digest}`, undefined, file);
     return { name: file.name, sha256: digest, size: file.size };
   },
-  // ---- Agent library (phase 3 section 10): a box is the gun, the Agent is the bullet
-  agents: () => call<{ agents: LibAgentInfo[]; uses: Record<string, Record<string, number>> }>("GET", "/api/agents"),
+  // ---- 📚 the Agent library of each factory (phase 7 item 203): a box is the gun, the Agent is the bullet. Every call
+  // names the factory: its library is the same for everyone who opens it (the team web's go to /api/team/..., team/server.ts)
+  agents: (flow: string) => call<{ factory: string; agents: LibAgentInfo[]; boxes: AgentBoxes }>("GET", `/api/flows/${encodeURIComponent(flow)}/agents`),
   /** these Agents with all their settings (phase 7 item 178): at least one id, at most 1000 a call (the Server refuses
    *  an empty list: there is no "every Agent") · missing = not in the library */
-  agentsFull: (ids: [string, ...string[]]) => call<{ agents: LibAgent[]; missing: string[] }>("POST", "/api/agents/full", { ids }),
-  createAgent: (body: { id?: string; name: string; category: string; total: number; def: Executor }) =>
-    call<LibAgent>("POST", "/api/agents", body),
-  updateAgent: (id: string, body: Partial<{ name: string; category: string; total: number; def: Executor; base: string }>) =>
-    call<LibAgent>("PUT", `/api/agents/${id}`, body),
-  copyAgent: (id: string) => call<LibAgent>("POST", `/api/agents/${id}/copy`),
-  deleteAgent: (id: string) => call<{ deleted: string }>("DELETE", `/api/agents/${id}`),
-  /** 📚 the other machines' shelves (phase 7 item 111): look, and take one Agent with its work to copy */
-  shelves: () => call<{ machines: ShelfMachine[] }>("GET", "/api/shelves"),
-  shelf: (key: string) => call<{ agents: ShelfAgent[] }>("GET", `/api/shelves/${encodeURIComponent(key)}`),
-  shelfAgent: (key: string, id: string) => call<{ agent: ShelfAgent & { def: Executor } }>("GET", `/api/shelves/${encodeURIComponent(key)}/${encodeURIComponent(id)}`),
+  agentsFull: (flow: string, ids: [string, ...string[]]) => call<{ agents: LibAgent[]; missing: string[] }>("POST", `/api/flows/${encodeURIComponent(flow)}/agents/full`, { ids }),
+  createAgent: (flow: string, body: { id?: string; name: string; category: string; total: number; def: Executor }) =>
+    call<LibAgent>("POST", `/api/flows/${encodeURIComponent(flow)}/agents`, body),
+  updateAgent: (flow: string, id: string, body: Partial<{ name: string; category: string; total: number; def: Executor; base: string }>) =>
+    call<LibAgent>("PUT", `/api/flows/${encodeURIComponent(flow)}/agents/${encodeURIComponent(id)}`, body),
+  copyAgent: (flow: string, id: string) => call<LibAgent>("POST", `/api/flows/${encodeURIComponent(flow)}/agents/${encodeURIComponent(id)}/copy`),
+  /** ลบ: which ones, always by id (there is no "every Agent"); undo = the key for เลิกทำ */
+  deleteAgents: (flow: string, ids: [string, ...string[]]) => call<AgentsDeleted>("POST", `/api/flows/${encodeURIComponent(flow)}/agents/delete`, { ids }),
+  restoreAgents: (flow: string, undo: string) => call<{ restored: string[]; kept: string[] }>("POST", `/api/flows/${encodeURIComponent(flow)}/agents/restore`, { undo }),
+  /** คัดลอกมาโรงงานนี้: copies of these Agents of another factory, ids of their own */
+  takeAgents: (flow: string, from: string, ids: [string, ...string[]]) =>
+    call<{ made: LibAgent[]; missing: string[] }>("POST", `/api/flows/${encodeURIComponent(flow)}/agents/take`, { from, ids }),
+  regroupAgents: (flow: string, ids: [string, ...string[]], category: string) =>
+    call<{ moved: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/agents/regroup`, { ids, category }),
+  /** 🔎 the Agents of the other factories this person may open (skip = the one on the screen) */
+  searchAgents: (q: string, skip: string) =>
+    call<{ agents: FarAgent[]; more: boolean }>("GET", `/api/agents/search?q=${encodeURIComponent(q)}&skip=${encodeURIComponent(skip)}`),
   /** a stored JSON file (panel controls / values) by sha256 */
   json: async <T,>(sha256: string): Promise<T> => {
     const r = await fetch(`/api/blobs/${sha256}`);

@@ -57,10 +57,11 @@ export function stateSummary(s: ShareState) {
   };
 }
 
-/** put a bundle's files and Agents into this ANVIL (server or browser) and give the flow to show.
- *  Agents keep their ids: a box points at the same Agent on both sides. PDFs the team web could not
- *  read get their text read here (owner's side only). */
-export async function bringIn(b: Bundle, lib: LibAgent[] | null, opts: { readPdfs: boolean }): Promise<Flow> {
+/** put a bundle's files and Agents into this browser (the team web keeps a copy of a flow from the owner's machine)
+ *  and give the flow to show. Agents keep their ids: a box points at the same Agent on both sides. keep = how an
+ *  Agent is written (the team web's own store: never the factory's library on the Server, which the copies here
+ *  must not go back over, phase 7 item 203). PDFs the team web could not read get their text read here (readPdfs). */
+export async function bringIn(b: Bundle, lib: LibAgent[] | null, opts: { readPdfs: boolean; keep: (a: LibAgent) => Promise<void> }): Promise<Flow> {
   for (const [sha, b64] of Object.entries(b.blobs)) await putBlob(sha, fromBase64(b64));
   // PDF examples without their text
   const texts = new Map<string, ExampleRef["text"]>();
@@ -89,10 +90,10 @@ export async function bringIn(b: Bundle, lib: LibAgent[] | null, opts: { readPdf
       // ตรงกัน"): the owner merged categories, and a browser that held the Agents from before kept the old names
       const category = a.category || cur.category;
       if (canon(cur.def) !== canon(def) || cur.name !== a.name || cur.total !== total || (cur.category ?? "") !== (category ?? "")) {
-        await api.updateAgent(a.id, { name: a.name, def, total, category });
+        await opts.keep({ ...cur, name: a.name, def, total, category, updated_at: new Date().toISOString() });
       }
     } else {
-      await api.createAgent({ id: a.id, name: a.name, category: a.category, total: Math.max(a.total, used, 1), def });
+      await opts.keep({ id: a.id, name: a.name, category: a.category, total: Math.max(a.total, used, 1), def, updated_at: new Date().toISOString() });
     }
   }
   return flow;

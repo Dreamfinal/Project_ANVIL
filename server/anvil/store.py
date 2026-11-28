@@ -43,7 +43,15 @@ FACTORY_COLLECTIONS = frozenset({
     # 🧰 the AI tool (phase 7 item 189): each change it asks for, kept to finish it after a stop (toolchange.py) ·
     # 🛡 what a box had before (past.py)
     "change_requests", "box_past",
+    # 📚 the factory's own Agent library (phase 7 item 203, owner 28 Nov 2026 "ใช้แบบ Claude"): everyone who opens
+    # the factory sees the same Agents, whatever machine they open it on · agents_undo: what one ลบ took away, for
+    # เลิกทำ (a day; its files stay meanwhile, as the file sweep reads every document). Was the central "agents" until
+    # agents.move_to_factories.
+    "agents", "agents_undo",
 })
+# The ones that were not there when 10D moved the old shared collections (migrate): those have moves of their own
+# (move_memory_hits, agents.move_to_factories), so migrate never takes the central "agents" for an old run collection.
+AFTER_10D = frozenset({"agents", "agents_undo"})
 REGISTRY = "factory_dbs"
 ABOUT = "about"
 MIGRATED = "split_10d"  # settings doc: the move of the old shared collections is done
@@ -185,6 +193,8 @@ def ensure_factory_indexes(db: Database) -> None:
     db.change_requests.create_index([("state", ASCENDING)])
     db.change_requests.create_index([("finished_at", ASCENDING)], expireAfterSeconds=7 * 24 * 3600)
     db.box_past.create_index([("box", ASCENDING), ("sha", ASCENDING)])
+    # 📚 phase 7 item 203: what ลบ took away waits a day for เลิกทำ
+    db.agents_undo.create_index([("at", ASCENDING)], expireAfterSeconds=24 * 3600)
     # made here so they exist before a transaction writes them
     for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist"):
         if name not in db.list_collection_names():
@@ -466,7 +476,7 @@ def migrate(c: Database, log=print) -> dict[str, Any] | None:
     if c.settings.find_one({"_id": MIGRATED}):
         return None
     old = plain(c)  # the old shared runs, jobs … are what this moves: by name, without CentralDB's refusal
-    present = sorted(set(old.list_collection_names()) & FACTORY_COLLECTIONS)
+    present = sorted(set(old.list_collection_names()) & (FACTORY_COLLECTIONS - AFTER_10D))
     used = [n for n in present if old[n].estimated_document_count()]
     if not used:
         for n in present:  # empty ones made by an older Server: not needed in the central database any more

@@ -274,8 +274,12 @@ if "--save" in sys.argv:
             n["executor"]["panel"] = before
         if had.get(n["id"]):
             n["executor"]["agent"] = had[n["id"]]
-            s, _ = call("PUT", f"/api/agents/{had[n['id']]['id']}",
-                        {"name": n["label"], "def": {k: v for k, v in n["executor"].items() if k != "agent"}})
+            # the factory's own library (ANVIL phase 7 item 203), from the version it has now (base, item 189)
+            aid = had[n["id"]]["id"]
+            s, full = call("POST", f"/api/flows/{q}/agents/full", {"ids": [aid]})
+            base = full["agents"][0]["rev"] if s == 200 and full.get("agents") else None
+            s, _ = call("PUT", f"/api/flows/{q}/agents/{aid}",
+                        {"name": n["label"], "def": {k: v for k, v in n["executor"].items() if k != "agent"}, **({"base": base} if base else {})})
     s, w = call("PUT", f"/api/flows/{q}", flow)
     if s != 200:
         sys.exit(f"บันทึกไม่ได้: {w}")

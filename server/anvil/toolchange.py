@@ -83,6 +83,11 @@ class Where:
     saved_flow: Callable[[str], dict[str, Any] | None]  # another factory's flow as saved (flowcheck)
     shared: Callable[[], set[str]]  # the factories open to the team (teamshare.shared)
 
+    @property
+    def lib(self) -> Database:
+        """The factory's own database, where its Agent library is (phase 7 item 203)."""
+        return store.for_flow(self.db, self.name)
+
 
 @dataclass(frozen=True)
 class Who:
@@ -164,19 +169,13 @@ def _runs(node: dict[str, Any], lib: dict[str, dict[str, Any]]) -> dict[str, Any
 
 
 def _units(where: Where, room: live.Room, aid: str, unknown: list[str] | None = None) -> list[str]:
-    """Every box using this Agent, "<factory>/<box id>": this factory's first, then the others' (what a change of it
-    touches; by box, not by count: moving it from one box to another keeps the count, Codex 21 Nov 2026). Another
-    factory open in a room counts as the room has it (an Agent just put on a box there is not in its folder yet).
-    unknown: the factories whose boxes could not be read (their saved flow broken or being written) are added to it."""
+    """Every box of this factory using this Agent, "<factory>/<box id>" (what a change of it touches; by box, not by
+    count: moving it from one box to another keeps the count, Codex 21 Nov 2026), as the room has it. unknown stays
+    as it is: since item 203 no other factory's boxes are read for it."""
+    # 📚 phase 7 item 203: each factory has a library of its own, so an Agent is this factory's only: another factory's
+    # box with the same id holds an Agent of that factory's library (made from the same one once), not this one
     here = sorted(i for i, n in room.nodes.items() if n.get("kind") == "box" and box_agent(n) == aid)
-    rooms = live.open_boxes(where.name)
-    saved, unread = where.boxes()
-    found = {f: ids for f, ids in (saved.get(aid) or {}).items() if f not in rooms}
-    found.update({f: u[aid] for f, u in rooms.items() if u.get(aid)})
-    others = [f"{f}/{b}" for f in sorted(found) if f != where.name for b in sorted(found[f])]
-    if unknown is not None:
-        unknown += [f for f in unread if f not in rooms and f != where.name]
-    return [f"{where.name}/{b}" for b in here] + others
+    return [f"{where.name}/{b}" for b in here]
 
 
 def _all_counted(where: Where, who: Who, unknown: list[str], name: str) -> None:
@@ -228,7 +227,7 @@ def read_box(where: Where, who: Who, box: str) -> dict[str, Any]:
         if node is None or node.get("kind") not in ("box", "gate"):  # a gate too: read before it is removed
             raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มีกล่องรหัส {box} ในโรงงาน {where.name}")
         aid = box_agent(node)
-        lib = _library(where.db, {aid} if aid else set())
+        lib = _library(where.lib, {aid} if aid else set())
         ex = _runs(node, lib)
         lock = room.holder(node, who.cid)
         parent = room.nodes.get(node.get("parent") or "")
@@ -310,7 +309,7 @@ def check_now(where: Where) -> dict[str, Any]:
     """ตรวจผัง of the flow as it is now: the screen's own check (flowcheck.py)."""
     from .flowcheck import check
     with live.opened(where.db, where.name, where.folder, where.project_lock) as room:
-        lib = _library(where.db, {a for n in room.nodes.values() if (a := box_agent(n))})
+        lib = _library(where.lib, {a for n in room.nodes.values() if (a := box_agent(n))})
         flow = _with_library(room.flow(), lib)
         labels = {nid: n.get("label") or nid for nid, n in room.nodes.items()}
     issues = check(where.db, flow, where.saved_flow)["issues"]
@@ -400,7 +399,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
             raise ToolError(422, "AGENT_CHOICE", f"การแก้กล่อง {c.box} ในชุดเดียวกันต้องบอก agent แบบเดียวกันทุกครั้ง")
         pick[c.box] = c.agent
     aids = {a for b in edited if b in room.nodes and (a := box_agent(room.nodes[b]))}
-    lib = _library(where.db, aids)
+    lib = _library(where.lib, aids)
     after_lib = {a: {"name": d["name"], "def": dict(d["def"])} for a, d in lib.items()}
     nodes: dict[str, dict[str, Any]] = dict(room.nodes)
     edges: dict[str, dict[str, Any]] = dict(room.edges)
@@ -416,7 +415,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
         if rev(node) != base.node:
             raise ToolError(409, "STALE", f"กล่อง {label} ถูกแก้ไปแล้วหลังจากที่อ่าน{_changed_by(room, b)} · อ่านกล่องใหม่ (read_box) แล้วค่อยแก้")
         aid = box_agent(node)
-        if (_agent_rev(_library(where.db, {aid}).get(aid)) if aid else None) != base.agent:
+        if (_agent_rev(_library(where.lib, {aid}).get(aid)) if aid else None) != base.agent:
             raise ToolError(409, "STALE", f"Agent ของกล่อง {label} ในคลังถูกแก้ไปแล้วหลังจากที่อ่าน · อ่านกล่องใหม่ (read_box) แล้วค่อยแก้")
         lock = room.holder(node, who.cid)
         if lock:
@@ -462,7 +461,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
             aid = boxes[b]["agent"]
             cid = "ag_" + secrets.token_hex(8)  # kept in the record: the same request sent again makes no second one
             cname = f"{lib[aid]['name']} · {boxes[b]['label']}"[:80].strip()
-            cat = (where.db.agents.find_one({"_id": aid}, {"category": 1}) or {}).get("category") or ""
+            cat = (where.lib.agents.find_one({"_id": aid}, {"category": 1}) or {}).get("category") or ""
             copies[cid] = {"of": aid, "name": cname, "category": cat, "from": lib[aid]["def"]}
             after_lib[cid] = {"name": cname, "def": dict(lib[aid]["def"])}
             nodes[b] = {**nodes[b], "executor": {**nodes[b]["executor"], "agent": {"id": cid, "name": cname}}}
@@ -609,7 +608,7 @@ def box_file(where: Where, box: str, sha: str) -> str:
         if node is None or node.get("kind") != "box":
             raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มีกล่องรหัส {box} ในโรงงาน {where.name}")
         aid = box_agent(node)
-        ex = _runs(node, _library(where.db, {aid} if aid else set()))
+        ex = _runs(node, _library(where.lib, {aid} if aid else set()))
     if sha not in _file_shas(ex):
         raise ToolError(404, "FILE_NOT_IN_BOX", f"กล่อง {box} ไม่มีไฟล์นี้ (อ่านกล่องใหม่ด้วย read_box)")
     return sha
@@ -1231,7 +1230,7 @@ def _write_library(where: Where, room: live.Room, doc: dict[str, Any]) -> None:
     from .agents import LOCK, OldNotKept, create, update
     plan = doc["plan"]
     with LOCK:
-        lib = _library(where.db, set(plan["agents"]))
+        lib = _library(where.lib, set(plan["agents"]))
         for aid, ch in plan["agents"].items():
             now = lib.get(aid)
             if now == _agent_after(ch):
@@ -1239,7 +1238,7 @@ def _write_library(where: Where, room: live.Room, doc: dict[str, Any]) -> None:
             if ch["before"] is None:
                 if now is not None:
                     raise ToolError(409, "STALE", f"มี Agent รหัส {aid} ในคลังแล้ว (ไม่ใช่สำเนาที่คำขอนี้ทำ) · ลองใหม่อีกครั้ง")
-                create(where.db, AgentCreate.model_validate({"id": aid, "name": ch["name"], "category": ch.get("category") or "",
+                create(where.lib, AgentCreate.model_validate({"id": aid, "name": ch["name"], "category": ch.get("category") or "",
                                                               "total": 1, "def": ch["after"]}))
                 continue
             if now != ch["before"]:
@@ -1255,7 +1254,7 @@ def _write_library(where: Where, room: live.Room, doc: dict[str, Any]) -> None:
                 raise ToolError(409, "SCOPE_CHANGED", f"Agent {ch['before']['name']} เปลี่ยนกล่องที่ใช้ระหว่างนั้น "
                                 f"({', '.join(moved[:5])}) · ลองใหม่อีกครั้ง")
             try:
-                update(where.db, aid, AgentUpdate.model_validate({"def": ch["after"], "base": _agent_rev(ch["before"])}))
+                update(where.lib, aid, AgentUpdate.model_validate({"def": ch["after"], "base": _agent_rev(ch["before"])}))
             except OldNotKept as e:  # kept by _keep_old already, unless the database and the disk failed since
                 raise ToolError(503, "PAST_DUE", str(e)) from None
 
@@ -1269,8 +1268,8 @@ def _put_library_back(where: Where, room: live.Room, doc: dict[str, Any]) -> lis
     with LOCK:
         for aid, ch in doc["plan"]["agents"].items():
             if ch["before"] is not None:
-                put_back(where.db, aid, ch["after"], ch["before"]["def"])
-            elif where.db.agents.find_one({"_id": aid}, {"_id": 1}):
+                put_back(where.lib, aid, ch["after"], ch["before"]["def"])
+            elif where.lib.agents.find_one({"_id": aid}, {"_id": 1}):
                 unknown: list[str] = []
                 if _units(where, room, aid, unknown):
                     kept.append(f"Agent {ch['name']} (สำเนาที่แยกให้กล่อง) ยังอยู่ เพราะมีกล่องใช้แล้ว")
@@ -1278,7 +1277,7 @@ def _put_library_back(where: Where, room: live.Room, doc: dict[str, Any]) -> lis
                     kept.append(f"Agent {ch['name']} (สำเนาที่แยกให้กล่อง) ยังอยู่ เพราะอ่านผังของบางโรงงานไม่ได้ "
                                 "ยืนยันไม่ได้ว่าไม่มีกล่องใช้ (ลบเองได้ในคลังเมื่อไม่มีใครใช้)")
                 else:
-                    drop_copy(where.db, aid, _agent_after(ch))
+                    drop_copy(where.lib, aid, _agent_after(ch))
     return kept
 
 
@@ -1293,7 +1292,7 @@ def _at(where: Where, room: live.Room, doc: dict[str, Any]) -> dict[str, str]:
     with its Agent ref: an Agent taken off it and words of its own given is "other", even while the library is as the
     change left it · a pipe anybody changed, its ceiling too, is "other", Codex 21 Nov 2026)."""
     plan = doc["plan"]
-    lib = _library(where.db, set(plan["agents"]))
+    lib = _library(where.lib, set(plan["agents"]))
     at: dict[str, str] = {}
     for aid, ch in plan["agents"].items():
         now = lib.get(aid)  # a copy (this_box) not made yet: None, as it found it
