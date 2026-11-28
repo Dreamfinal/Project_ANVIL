@@ -17,12 +17,13 @@ type Props = {
 };
 
 /** The left tab's project list (phase 7 10F, owner 10 Nov 2026: "แทปซ้าย มันควรมีโปรเจคให้เลือก ทีมสามารถกดเปลี่ยน
- *  โปรเจคได้ … คนนึงทำโปรเจค A อีกคนทำโปรเจค B"): who has each one open, whether it is running, where it sends.
+ *  โปรเจคได้ … คนนึงทำโปรเจค A อีกคนทำโปรเจค B"): who has each one open, whether it is running (owner 29 Nov 2026: the "→ sends to" and
+ *  "สร้างโดย" lines were dropped from the rows, they were of no use there).
  *  In the owner's groups, each opens and closes with a click on its name (phase 7 item 164). */
 export default function ProjectsTab({ rows, groups, error, current, onOpen, onMore, moreLabel, onArrange }: Props) {
   // a group not opened or closed yet is open when it has the project open now
   const [open, toggle] = useGroupsOpen("anvil.left.groups.open");
-  const row = (p: ProjectRow, label: string, inGroup: boolean, section: string | null) => {
+  const row = (p: ProjectRow, label: string, inGroup: boolean) => {
     const here = p.name === current;
     return (
       <button key={p.name} className={`proj-row${here ? " here" : ""}${p.missing ? " missing" : ""}${inGroup ? " in-group" : ""}`}
@@ -38,19 +39,16 @@ export default function ProjectsTab({ rows, groups, error, current, onOpen, onMo
               title={`${x.name} เปิดอยู่`}>{x.name}</span>)}
           </span>
         )}
-        {p.sends.length > 0 && <span className="proj-row-sends" title="ส่งของไปโปรเจกต์นี้">→ {p.sends.map((s) => (section && groupOf(s) === section ? partLabel(s, section) : s)).join(", ")}</span>}
-        {p.made_by && <span className="proj-row-sends" title="สมาชิกทีมสร้างโรงงานนี้จากเว็บทีม">สร้างโดย {p.made_by}</span>}
       </button>
     );
   };
-  const groupOf = (name: string) => groups.find((g) => g.projects.includes(name))?.name ?? "";
   const parts = rows && groups.length ? sections(rows, groups) : null;
   return (
     <div className="proj-tab">
       {error && <div className="form-error small">{error}</div>}
       {!rows && !error && <div className="muted small">กำลังโหลด…</div>}
       {rows?.length === 0 && <div className="muted small">ยังไม่มีโปรเจกต์</div>}
-      {!parts && rows?.map((p) => row(p, p.name, false, null))}
+      {!parts && rows?.map((p) => row(p, p.name, false))}
       {parts?.map((s) => {
         const isOpen = open[s.name] ?? (!s.grouped || s.rows.some((p) => p.name === current));
         const people = [...new Map(s.rows.flatMap((p) => p.people).map((x) => [x.name + x.color, x])).values()];
@@ -72,7 +70,7 @@ export default function ProjectsTab({ rows, groups, error, current, onOpen, onMo
                 </span>
               )}
             </button>
-            {isOpen && <div className="proj-group-rows">{s.rows.map((p) => row(p, s.grouped ? partLabel(p.name, s.name) : p.name, true, s.grouped ? s.name : null))}</div>}
+            {isOpen && <div className="proj-group-rows">{s.rows.map((p) => row(p, s.grouped ? partLabel(p.name, s.name) : p.name, true))}</div>}
           </div>
         );
       })}

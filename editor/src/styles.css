@@ -118,7 +118,6 @@ select + textarea, select + select { margin-top: 6px; }
 .proj-dot.run { background: var(--ok); box-shadow: 0 0 0 3px rgba(46,158,91,.18); }
 .proj-row-people { display: flex; flex-wrap: wrap; gap: 3px; padding-left: 14px; }
 .proj-person { font-size: 11px; padding: 0 6px; border: 1px solid; border-radius: 99px; background: #fff; }
-.proj-row-sends { font-size: 11px; color: var(--muted); padding-left: 14px; overflow-wrap: anywhere; }
 .proj-more { margin-top: 6px; text-align: left; padding: 4px 7px; }
 /* 🗂 groups of the project list (phase 7 item 164) */
 .proj-group { display: flex; flex-direction: column; gap: 2px; }
