@@ -54,10 +54,12 @@ def _projects(data_dir: Path) -> dict[str, Path]:
 
 
 def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manual") -> dict[str, Any]:
-    """Safe while the Server runs: everything is read from one snapshot of the database, so a run that moves on
-    while the backup is made is in it as it was at one moment. Only when MongoDB cannot keep that snapshot long
-    enough (a very large database, or a backup longer than its history window) is it read again plainly; the
-    manifest says which ("snapshot": true / false)."""
+    """Safe while the Server runs: each database (the central one, then every factory's own) is read from its
+    own snapshot, so a run that moves on while the backup is made is in it as it was at one moment. MongoDB keeps
+    a snapshot only minSnapshotHistoryWindowInSeconds (300 s): one snapshot over everything stopped fitting on
+    27 Nov 2026 (the stored files alone take minutes), while one database takes seconds. The stored files are
+    copied after the databases, plainly (see _write). Only when MongoDB still cannot keep a snapshot is the
+    whole backup read again plainly; the manifest says which ("snapshot": true / false)."""
     from pymongo.errors import OperationFailure
     dest = backup_dir(data_dir)
     dest.mkdir(parents=True, exist_ok=True)
@@ -70,12 +72,11 @@ def make_backup(db: Database, data_dir: Path, flow_dir: Path, kind: str = "manua
     where = _collections(db)
     try:
         try:
-            with db.client.start_session(snapshot=True) as s:
-                _write(db, part, flow_dir, kind, s, where, data_dir)
+            _write(db, part, flow_dir, kind, True, where, data_dir)
         except OperationFailure as e:
             if e.code not in SNAPSHOT_LOST:
                 raise  # anything else is a real fault: say it, do not hide it behind a plain read
-            _write(db, part, flow_dir, kind, None, _collections(db), data_dir)
+            _write(db, part, flow_dir, kind, False, _collections(db), data_dir)
     except BaseException:
         part.unlink(missing_ok=True)
         raise
@@ -104,46 +105,64 @@ def _collections(db: Database) -> dict[str, list[str]]:
     return out
 
 
-def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, where: dict[str, list[str]],
+def _write(db: Database, part: Path, flow_dir: Path, kind: str, snap: bool, where: dict[str, list[str]],
            data_dir: Path | None = None) -> None:
+    """snap: every database is read from its own snapshot (a new session each, so no one snapshot has to last
+    the whole backup); False: everything is read plainly."""
+    import contextlib
     import gridfs
     from .store import plain
     db = plain(db)  # every collection by name, whatever it is
+
+    def one_moment():
+        return db.client.start_session(snapshot=True) if snap else contextlib.nullcontext(None)
+
+    def dump(f, cursor) -> int:
+        c = 0
+        for doc in cursor:
+            f.write(json_util.dumps(doc, json_options=json_util.CANONICAL_JSON_OPTIONS).encode("utf-8") + b"\n")
+            c += 1
+        return c
+
     counts: dict[str, int] = {}
     files = 0
+    from .store import REGISTRY, db_name
     with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for coll in where[""]:
-            c = 0
-            with z.open(f"db/{coll}.jsonl", "w") as f:
-                for doc in db[coll].find({}, batch_size=500, session=s):
-                    f.write(json_util.dumps(doc, json_options=json_util.CANONICAL_JSON_OPTIONS).encode("utf-8") + b"\n")
-                    c += 1
-            counts[coll] = c
-        # every factory's own database (phase 7 10D): factories/<key>/<collection>.jsonl
-        from .store import REGISTRY, db_name
+        with one_moment() as s:  # the central database
+            for coll in where[""]:
+                with z.open(f"db/{coll}.jsonl", "w") as f:
+                    counts[coll] = dump(f, db[coll].find({}, batch_size=500, session=s))
+            regs = list(db[REGISTRY].find({}, session=s))
+        # every factory's own database (phase 7 10D): factories/<key>/<collection>.jsonl, each at its own moment.
+        # A run lives in one factory, so its jobs and pieces agree; a piece crossing between two factories just
+        # then may be in both or in neither.
         factories: dict[str, dict[str, Any]] = {}
-        for reg in db[REGISTRY].find({}, session=s):
+        for reg in regs:
             if reg["_id"] not in where:
                 continue  # made after the list: its collections are not known yet, it is in the next backup
             fdb = db.client[db_name(db, reg["_id"])]
             fc: dict[str, int] = {}
-            for coll in where[reg["_id"]]:
-                c = 0
-                with z.open(f"factories/{reg['_id']}/{coll}.jsonl", "w") as f:
-                    for doc in fdb[coll].find({}, batch_size=500, session=s):
-                        f.write(json_util.dumps(doc, json_options=json_util.CANONICAL_JSON_OPTIONS).encode("utf-8") + b"\n")
-                        c += 1
-                fc[coll] = c
+            with one_moment() as s:
+                for coll in where[reg["_id"]]:
+                    with z.open(f"factories/{reg['_id']}/{coll}.jsonl", "w") as f:
+                        fc[coll] = dump(f, fdb[coll].find({}, batch_size=500, session=s))
             factories[reg["_id"]] = {"name": reg.get("name"), "collections": fc}
+        # The stored files come after every database, read plainly: a file is named by its content (sha256) and
+        # never changes, so when it is copied does not matter, and listing them only now means every file a
+        # document above names is here (one stored meanwhile is here too, unused). They are most of a backup's
+        # time: inside the one snapshot they made it older than MongoDB keeps.
         bucket = gridfs.GridFSBucket(db, bucket_name="blobs")
         seen: set[str] = set()
-        for fdoc in db["blobs.files"].find({}, {"filename": 1}, session=s):
+        for fdoc in db["blobs.files"].find({}, {"filename": 1}):
             fn = fdoc["filename"]
             if fn in seen:
                 continue
             seen.add(fn)
-            with bucket.open_download_stream(fdoc["_id"], session=s) as src, \
-                    z.open(zipfile.ZipInfo(f"blobs/{fn}", date_time=(2020, 1, 1, 0, 0, 0)), "w") as out:
+            try:
+                src = bucket.open_download_stream(fdoc["_id"])
+            except gridfs.errors.NoFile:
+                continue  # swept since the list: only files nothing names for 7 days are (blobs.sweep)
+            with src, z.open(zipfile.ZipInfo(f"blobs/{fn}", date_time=(2020, 1, 1, 0, 0, 0)), "w") as out:
                 while chunk := src.read(1 << 20):
                     out.write(chunk)
             files += 1
@@ -163,7 +182,7 @@ def _write(db: Database, part: Path, flow_dir: Path, kind: str, s, where: dict[s
                         z.write(p, f"projects/{name}/{p.relative_to(folder).as_posix()}")
                 projects += 1
         manifest = {"format": FORMAT, "created_at": datetime.now(timezone.utc).isoformat(), "kind": kind,
-                    "snapshot": s is not None, "collections": counts, "factories": factories, "blobs": files,
+                    "snapshot": snap, "collections": counts, "factories": factories, "blobs": files,
                     "flows": flows, "projects": projects}
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
 

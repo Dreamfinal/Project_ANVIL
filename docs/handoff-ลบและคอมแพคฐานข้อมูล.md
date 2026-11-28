@@ -1,7 +1,7 @@
 # Handoff: ลบข้อมูลและ compact ฐานข้อมูลของ ANVIL
 
-เขียนเมื่อ 19 พ.ย. 2569 จาก session ที่ทำข้อ 166 (กวาดไฟล์ที่ไม่มีใครใช้) และลบประวัติของโรงงานที่ลบแล้ว
-ไฟล์นี้สำหรับ AI ใน session ใหม่ อ่านให้จบก่อนลบอะไร และทำตาม AGENTS.md ด้วย (คุยกับคุณTop เป็นภาษาไทยง่ายๆ, คอมมิทเมื่อสั่งเท่านั้น, ห้าม push)
+ไฟล์นี้สำหรับ AI ที่มาดูแลการลบข้อมูลและ compact ฐานข้อมูล อ่านให้จบก่อนลบอะไร และทำตาม AGENTS.md ด้วย (คุยกับคุณTop เป็นภาษาไทยง่ายๆ, คอมมิทเมื่อสั่งเท่านั้น, ห้าม push)
+ไฟล์นี้เก็บแค่สภาพปัจจุบันและวิธีทำ ไม่จดประวัติ ทำอะไรเสร็จแล้วให้แก้ข้อ 5 ให้เป็นปัจจุบัน อย่าต่อตารางบันทึก
 
 ---
 
@@ -10,331 +10,327 @@
 - **MongoDB 8.0** เป็น replica set ชื่อ `rs0` มีเครื่องเดียว (`127.0.0.1:27027`) ต่อด้วย
   `MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True)`
 - **ฐานข้อมูลกลาง `anvil`**
-  - `factory_dbs`: รายชื่อโรงงานทั้งหมด `{_id, name, db, created_at, deleted_at?}`
-    - โรงงานที่ลบแล้วไม่ได้หายไป แค่มี `deleted_at` และชื่อลงท้ายด้วย "· ลบแล้ว xxxx"
-  - **คลังไฟล์ GridFS bucket `blobs`** (`blobs.files` และ `blobs.chunks`)
-    - ตั้งชื่อไฟล์ด้วย sha256 ของเนื้อไฟล์ (เนื้อเหมือนกันเก็บครั้งเดียว)
-    - เป็นส่วนที่ใหญ่ที่สุดของฐานข้อมูล
-- **ฐานข้อมูลของแต่ละโรงงาน `anvil_f_<key>`**
-  - runs, jobs, packets …
-  - `edit_points`: จุดย้อนผัง แต่ละจุดชี้ไฟล์ผังทั้งผังใน `blobs` ด้วย `sha` ราว 2.4 MB ต่อจุด
-  - `edit_log`: แถวบันทึกว่าใครแก้อะไร (เล็ก)
-- **ไฟล์สำรอง** อยู่ที่ `data/backups/anvil-*.zip`
-  - **แบบอัตโนมัติ** (`anvil-auto-*`): ทำทุก `ANVIL_BACKUP_HOURS` ชั่วโมง (ค่าเริ่มต้น 24) และเก็บไว้ `ANVIL_BACKUP_KEEP` ไฟล์ (ค่าเริ่มต้น 7)
-  - **แบบกดเอง** (`anvil-manual-*`) **ระบบไม่เคยลบให้** จะกองเพิ่มเรื่อยๆ ต้องลบเอง
-
-ขนาดเมื่อ 19 พ.ย. หลังงานในข้อ 5:
-- ฐานข้อมูลกลางบนดิสก์ราว 690 MB ส่วนใหญ่เป็น `blobs.chunks`
-- ประวัติของโรงงานที่ยังใช้อยู่ราว 750 MB (ขนาดก่อนบีบอัด)
-- ไฟล์สำรองหนึ่งไฟล์ราว 1.5 GB
+  - `factory_dbs`: รายชื่อโรงงาน `{_id, name, db, created_at, deleted_at?}`
+    - โรงงานที่ลบแล้วยังมีแถวอยู่ (มี `deleted_at` ชื่อลงท้าย "· ลบแล้ว xxxx") ตั้งใจเก็บไว้ บอกว่าเคยมีโรงงานนี้
+    - โค้ดข้ามแถวพวกนี้ด้วย `store.LIVE` (ข้อ 184) จึงไม่เปิดหรือสร้างฐานของโรงงานที่ลบแล้วขึ้นมาใหม่
+  - **คลังไฟล์ GridFS bucket `blobs`** (`blobs.files`, `blobs.chunks`) ตั้งชื่อไฟล์ด้วย sha256 ของเนื้อไฟล์ เป็นส่วนที่ใหญ่ที่สุด
+- **ฐานข้อมูลของแต่ละโรงงาน `anvil_f_<key>`**: runs, jobs, packets, `edit_points` (จุดย้อนผัง ราว 2.4 MB ต่อจุด), `edit_log`
+- **ไฟล์สำรอง** `data/backups/anvil-*.zip` ไฟล์ละราว 2 GB
+  - **อัตโนมัติ** (`anvil-auto-*`): ทุก `ANVIL_BACKUP_HOURS` ชั่วโมง (ค่าเริ่มต้น 24, ราว 18:50 ทุกวัน) เก็บไว้ `ANVIL_BACKUP_KEEP` ไฟล์ (ค่าเริ่มต้น 7 ≈ 14 GB) ดิสก์ C: มี 99 GB
+  - **กดเอง** (`anvil-manual-*`): ระบบไม่เคยลบให้ ต้องลบเอง
 
 ## 2. กติกาก่อนลบ (ห้ามข้าม)
 
-1. **คุณTop ต้องเลือกขอบเขตเอง** บอกเป็นตัวเลขว่าจะลบกี่ชิ้น/กี่ MB และย้ำว่าเอาคืนไม่ได้ ห้ามขยายขอบเขตเอง
-   - 19 พ.ย. คุณTop เลือก "ลบเฉพาะประวัติของโรงงานที่ลบไปแล้ว" ไม่ได้เลือกลบประวัติของโรงงานที่ยังใช้อยู่
-2. **ห้ามลบจุดใน 💾 ช่องบันทึก** (`edit_points` ที่มี `slot`) คุณTop สั่งไว้ว่า "มีแค่คนเท่านั้นที่เข้ามาลบเอง" (`history.py` หัวไฟล์) ถ้าจะลบต้องถามคุณTop ชัดๆ ก่อน
-3. **ต้องมีไฟล์สำรองที่อายุไม่เกิน 24 ชั่วโมง** ก่อนลบไฟล์ในคลัง เพราะไฟล์ที่ลบแล้วกลับมาได้จากไฟล์สำรองเท่านั้น (คำสั่ง 🧹 ของ Server ก็เช็กข้อนี้: `SWEEP_BACKUP_HOURS`)
-4. **ลบไฟล์ในคลังผ่าน `server/anvil/blobs.py` เท่านั้น** (กฎ L5) ห้ามสั่ง `blobs.files.delete_*` หรือ `bucket.delete` เอง
-   - ฟังก์ชันใน blobs.py ไม่ลบไฟล์ที่เพิ่งถูกเก็บหรือถูกใช้ (`DROP_IDLE` = 2 ชั่วโมง, `GRACE` = 7 วันสำหรับตัวกวาด) จึงไม่ชนกับงานที่กำลังเขียนไฟล์เดียวกันอยู่
-5. **ก่อนลบไฟล์ ต้องเช็กว่าไม่มีอะไรอื่นชี้ไฟล์นั้นอยู่**
-   - sha เดียวกันอาจถูกใช้ทั้งจุดของโรงงานที่ลบแล้วและโรงงานที่ยังอยู่ (โรงงานที่ก๊อปมา)
-   - ใช้ `blobs._look(db, places, grace)` ซึ่งอ่านทุกฐานข้อมูลและไฟล์ผังบนดิสก์ แล้วลบเฉพาะไฟล์ที่ไม่มีใครชี้
-6. **ลบไฟล์สำรองเก่าได้ก็ต่อเมื่อทำไฟล์ใหม่และตรวจผ่านแล้ว** (`backup.check(path)` ตรวจ CRC ของทุกส่วน) ต้องเหลือไฟล์สำรองอย่างน้อยหนึ่งไฟล์เสมอ
-7. **compact หรืองานหนักอื่นๆ ให้ทำตอนที่ทุกเครื่องว่าง** (busy 0 จาก `GET /api/workers`) และให้เช็กในคำสั่งเดียวกับที่ลงมือ
+1. **คุณTop เลือกขอบเขตเอง** บอกเป็นตัวเลข (กี่ชิ้น/กี่ MB) และบอกว่าเอาคืนไม่ได้ ห้ามขยายขอบเขตเอง
+2. **ห้ามลบจุดใน 💾 ช่องบันทึก** (`edit_points` ที่มี `slot`) ถ้าจะลบต้องถามคุณTop ชัดๆ ก่อน
+3. **ต้องมีไฟล์สำรองอายุไม่เกิน 24 ชั่วโมง** ก่อนลบไฟล์ในคลัง (คำสั่ง 🧹 ของ Server ก็เช็ก: `SWEEP_BACKUP_HOURS`)
+4. **ลบไฟล์ในคลังผ่าน `server/anvil/blobs.py` เท่านั้น** (กฎ L5) ฟังก์ชันในนั้นไม่ลบไฟล์ที่เพิ่งถูกใช้ (`DROP_IDLE` 2 ชั่วโมง, `GRACE` 7 วันสำหรับตัวกวาด) และเช็กว่าไม่มีอะไรชี้ไฟล์นั้นอยู่ (`blobs._look`)
+5. **ลบไฟล์สำรองเก่าได้เมื่อไฟล์ใหม่ผ่าน `backup.check` แล้ว** และต้องเหลืออย่างน้อยหนึ่งไฟล์
+6. **ลบหรือ compact ตอนทุกเครื่องว่าง** (busy 0 จาก `GET /api/workers`) และเช็กในคำสั่งเดียวกับที่ลงมือ
+   - "งานกำลังรัน" ให้ดูจาก `status` ที่ไม่ใช่ DONE/CANCELLED/FAILED/HELD/DEAD ห้ามดูจาก `lease` เพราะงาน DONE ยังมี `lease` ค้างอยู่
+7. **ก่อนลบฐานเทสต์หรือ compact ต้องเช็กว่าไม่มี unittest รันอยู่** (session อื่นรันเทสต์บ่อย) ถ้ามีให้รอแบบเบื้องหลังจนจบ
 
-## 3. การลบมีสามแบบ
+## 3. ของที่ลบได้ และวิธีลบ
 
-### ก. ไฟล์ที่ไม่มีใครใช้แล้ว (มีคำสั่งให้แล้ว, ข้อ 166)
+### ก. ไฟล์ในคลังที่ไม่มีใครใช้ (ข้อ 166)
 
-- ดูก่อน (อ่านอย่างเดียว ใช้เวลาเป็นนาที):
-  ```
-  curl -s http://127.0.0.1:8790/api/files/unused
-  ```
-- ลบจริง (ต้องมีไฟล์สำรองอายุไม่เกิน 24 ชั่วโมง):
-  ```
-  curl -s -X POST http://127.0.0.1:8790/api/files/unused/delete -H "Content-Type: application/json" -d "{\"all\": true}"
-  ```
-- ลบเฉพาะไฟล์ที่ไม่มีอะไรชี้ และไม่มีใครใช้มา 7 วัน
-- ยังไม่มีปุ่มในหน้าจอ และยังไม่ทำงานเองตามเวลา
-  - ทางที่เสนอไว้: ให้กวาดต่อท้ายการสำรองอัตโนมัติแต่ละรอบ
-  - คุณTop ยังไม่ได้ตัดสินใจ
+- ดูก่อน (อ่านอย่างเดียว ราว 3 นาที): `curl -s http://127.0.0.1:8790/api/files/unused`
+- ลบไฟล์ที่ไม่มีใครใช้เกิน 7 วัน:
+  `curl -s -X POST http://127.0.0.1:8790/api/files/unused/delete -H "Content-Type: application/json" -d "{\"all\": true}"`
+- ถ้าคุณTop สั่งลบไฟล์ที่ยังไม่ครบ 7 วันด้วย ให้ใช้สคริปต์ 6.3 (`grace=blobs.DROP_IDLE`)
+- ยังไม่มีปุ่มในหน้าจอ และยังไม่ทำงานเองตามเวลา (เคยเสนอให้กวาดต่อท้ายการสำรองอัตโนมัติ คุณTop ยังไม่ได้ตัดสินใจ)
 
-### ข. ประวัติการแก้ (edit history)
+### ข. ชิ้นงานและงานที่กดลบใน 📦 งานคา
 
-- **ระบบลบเองอยู่แล้วบางส่วน** (`history.trim`): เก็บทุกจุดของ 2 วันล่าสุด (ไม่เกิน 300 จุด) และก่อนหน้านั้นเก็บจุดสุดท้ายของแต่ละวัน**ตลอดไป** ประวัติจึงโตเรื่อยๆ ตามจำนวนวันที่มีคนแก้
-- **โรงงานที่ลบแล้ว:** ลบประวัติไปแล้วเมื่อ 19 พ.ย. ด้วยสคริปต์ในข้อ 6.1 และตอนค่ำวันเดียวกันก็ลบฐานข้อมูลทั้งก้อนของโรงงานพวกนี้ไปด้วย (ข้อ 3.ง)
-- **โรงงานที่ยังใช้อยู่:** ยังไม่ได้ลบ และต้องให้คุณTop เลือกก่อน ตัวเลือกที่เคยเสนอไว้ (ตัวเลขของวันที่ 19 พ.ย.):
-  - เก็บไว้แค่ช่อง 💾 กับจุดล่าสุดของแต่ละโรงงาน ได้คืนราว 750 MB
-  - ลบหมดรวมช่อง 💾 (ขัดกับกติกาข้อ 2.2 ต้องให้คุณTop ยืนยันเรื่องนี้โดยตรง)
-  - ทางกลาง: ตั้งให้ `trim` เก็บจุดรายวันไว้แค่ N วันแทนที่จะเก็บตลอดไป
-    - ต้องแก้ `history.py` และจดเป็นข้อใหม่ใน `docs/DESIGN-phase7.md`
-    - ต้องวางแผนให้คุณTop ดูก่อนลงมือ
-- **วิธีลบจุดให้ถูก:**
-  - ลบ `edit_points` ก่อน แล้วค่อยลบไฟล์ของจุดนั้นเฉพาะเมื่อไม่มีจุดอื่นหรือสิ่งอื่นชี้แล้ว (ดู `history._drop` และกติกาข้อ 2.5)
-  - หลังลบประวัติ หน้า "ประวัติการแก้" ของโรงงานนั้นจะย้อนไปจุดที่ลบไม่ได้แล้ว
+- การกดลบแค่ทำเครื่องหมาย: packets ได้ `deleted: true`, jobs ที่ HELD ได้ `status: CANCELLED, deleted: true` (`stock.delete`)
+- ลบออกจากฐานได้เลยเมื่อคุณTop เลือก (`stock._still_there` ถือว่าชิ้นที่หายเท่ากับชิ้นที่ลบ) ใช้สคริปต์ 6.2
+- หลังลบ ไฟล์แนบของชิ้นพวกนั้นจะกลายเป็นไฟล์ที่ไม่มีใครใช้ (ข้อ ก.)
 
-### ค. ชิ้นงานที่กดลบใน 📦 งานคา
+### ค. ฐานเทสต์ที่ค้าง (`anvil_test_*`, `probe_life`)
 
-- การกดลบเป็นแค่การทำเครื่องหมายไว้ ข้อมูลยังอยู่
-  - packets ได้ `deleted: true, deleted_at`
-  - jobs ที่ค้างอยู่ได้ `status: CANCELLED, deleted: true` (`stock.py` ฟังก์ชัน `delete`)
-- ไฟล์แนบของชิ้นเหล่านี้ยังมีเอกสารชี้อยู่ ตัวกวาดในข้อ ก. จึงยังไม่ลบ
-- **ยังไม่ได้ทำ (ขั้น 2 ของแผน)**
-  - ต้องออกแบบก่อนว่าชิ้นที่ลบแล้วจะเก็บไว้นานแค่ไหน ใครเอาคืนได้บ้าง และรายงานผลรันเก่าที่อ้างชิ้นนั้นจะเป็นอย่างไร
-  - ต้องวางแผนให้คุณTop ดูก่อน
+- ดูอายุด้วยสคริปต์ 6.1 แล้วลบด้วย `c.drop_database(name)` หลังเช็กกติกาข้อ 2.7 ในคำสั่งเดียวกัน
 
-### ง. ฐานข้อมูลทั้งก้อนของโรงงานที่ลบแล้ว (ทำแล้ว 19 พ.ย. ค่ำ)
+### ง. ฐานทั้งก้อนของโรงงานที่ลบแล้ว
 
-- `store.retire` ไม่ลบฐานข้อมูลของโรงงาน แค่เปลี่ยนชื่อในรายชื่อ เผื่อมีคนเอาโฟลเดอร์คืนจากถังขยะ ฐานข้อมูลจึงยังมีรอบรัน งาน ชิ้นงาน และรุ่นผังครบ
-  - ไฟล์ในคลังที่เอกสารพวกนี้ชี้อยู่ ตัวกวาดก็ลบไม่ได้ เพราะ `blobs._databases` อ่านทุกฐานข้อมูล รวมฐานของโรงงานที่ลบแล้วด้วย
-- 19 พ.ย. คุณTop เลือกให้ลบทั้งก้อน ใช้สคริปต์ในข้อ 6.4 ซึ่งเช็ก busy ก่อน ลบฐานข้อมูล แล้วลบไฟล์ที่มีแค่ฐานพวกนั้นชี้
-- แถวใน `factory_dbs` ยังเก็บไว้ (บอกว่าเคยมีโรงงานนี้) แต่ชี้ไปฐานข้อมูลที่ไม่มีแล้ว
-  - **ระวัง (เคยพลาด):** โค้ดก่อนข้อ 184 ไล่ดูโรงงานที่ลบแล้วด้วย และสร้างดัชนีให้ตอน Server เปิด ฐานทั้ง 46 จึงกลับมาเป็นฐานเปล่าหลัง Server เปิดใหม่ 20 พ.ย. 02:24
-  - ข้อ 184 (`store.LIVE` ใน `all_factories` / `by_key`) แก้แล้ว และลบฐานเปล่า 46 ฐานอีกรอบหลัง Server เปิดใหม่ 20 พ.ย. 10:48
-- **ผลที่ตามมา:** ถ้าเอาโฟลเดอร์ของโรงงานพวกนี้คืนจากถังขยะ จะได้แค่ผัง ไม่มีประวัติรอบรันเก่า
-- ถ้ามีโรงงานถูกลบเพิ่ม ต้องถามคุณTop ก่อนลบฐานของโรงงานนั้น การเลือกครั้งนี้ใช้กับ 46 โรงงานชุดนี้เท่านั้น
+- `store.retire` ไม่ลบฐานของโรงงาน แค่เปลี่ยนชื่อในรายชื่อ ฐานจึงยังมีรอบรัน งาน ชิ้นงาน และกันไม่ให้ตัวกวาดลบไฟล์ที่ฐานนั้นชี้
+- ตอนนี้โรงงานที่ลบแล้วทั้ง 46 แห่งไม่มีฐานเหลือแล้ว ถ้ามีโรงงานถูกลบเพิ่ม **ต้องถามคุณTop ก่อน** แล้วใช้สคริปต์ 6.4
+- ลบแล้ว ถ้าเอาโฟลเดอร์ของโรงงานคืนจากถังขยะ จะได้แค่ผัง ไม่มีประวัติรอบรันเก่า
 
-### จ. ของที่ไม่ได้อยู่ในสถานะลบ แต่กินดิสก์ (พบ 19 พ.ย. ค่ำ, ยังไม่ได้ทำ)
+### จ. ประวัติการแก้ของโรงงานที่ยังใช้อยู่
 
-- **oplog** (`local.oplog.rs`) กินพื้นที่ 969 MB และโตได้ถึง 2,173 MB
-  - เป็นบันทึกการเขียนแบบวนทับที่ replica set ต้องมี โค้ดของ ANVIL ไม่ได้ใช้ change stream (ค้น `.watch(` แล้วไม่เจอ)
-  - ย่อขนาดได้ด้วย `replSetResizeOplog` แล้วตามด้วย `compact` ที่ `local.oplog.rs`
-  - **แต่ MongoDB ไม่ยอมให้เล็กกว่า 990 MB** (code 2 "value must be >= 990") จึงย่อให้เล็กกว่าที่ใช้อยู่ตอนนี้ไม่ได้ ได้แค่ตั้งเพดานไม่ให้โตเกิน 990 MB
-  - 19 พ.ย. คุณTop สั่งให้ย่อเหลือ 512 MB แต่ทำไม่ได้ พอถามว่าจะตั้งเพดาน 990 MB ไหม คุณTop เลือก "ปล่อยไว้เหมือนเดิม" จึงไม่ได้เปลี่ยนอะไร
-  - การตั้งเพดานเป็นการแก้ค่าตั้งของ MongoDB แบบถาวร ถ้าจะทำต้องถามคุณTop ใหม่
-- **`data/mongod.log`** ขนาด 261 MB ไม่เคยถูกตัด
-- **`data/db/diagnostic.data`** ขนาด 257 MB (MongoDB จำกัดขนาดเองที่ราว 200–250 MB อยู่แล้ว)
-- **ฐานทดสอบที่ค้างอยู่** `anvil_test_*` (17 ฐาน) และ `probe_life` รวมราว 20 MB
-  - ก่อนลบต้องเช็กว่าไม่ได้กำลังรัน `test_runtime` อยู่
+- `history.trim` เก็บทุกจุดของ 2 วันล่าสุด (ไม่เกิน 300 จุด) ก่อนหน้านั้นเก็บจุดสุดท้ายของแต่ละวัน**ตลอดไป** จึงโตวันละไม่เกิน 1 จุดต่อโรงงาน (จุดละ 2–10 MB)
+- **คุณTop ต้องการให้เก็บแค่ 💾 ช่องบันทึก** (22 พ.ย. 2569: "เก็บไว้แค่ slot ที่คนๆนั้นจงใจบันทึกไว้ก็พอ", บันทึก "ใครแก้อะไร" ก็ "เคลียเลย ฉันชอบคลีนๆ")
+  - ลบด้วยสคริปต์ 6.7 ได้เมื่อคุณTop สั่ง ยังไม่ได้แก้ `trim` ให้ทำเองอัตโนมัติ (ถ้าจะแก้ต้องจดข้อใหม่ใน `docs/DESIGN-phase7.md` และวางแผนให้คุณTop ดูก่อน)
+- **ห้ามใช้ `blobs.drop` ลบไฟล์ของจุดเอง** มันไม่เช็กโรงงานอื่น (โรงงานที่ก๊อปมาอาจชี้ไฟล์ผังเดียวกัน) ให้ลบจุดก่อน แล้วใช้ `blobs._look` หาไฟล์ที่ไม่มีอะไรชี้ (สคริปต์ 6.7)
+- `edit_log` แถว key `tool:<id>` เป็นตัวกันเขียนซ้ำของ 🧰 เครื่องมือ AI ของทีม (`toolchange._done`) ลบตอนที่ไม่มีคำขอค้าง (`change_requests.state` ไม่ใช่ done/failed/stopped) เท่านั้น
+
+### ฉ. ของที่ไม่ได้อยู่ในสถานะลบ แต่กินดิสก์
+
+- **oplog** (`local.oplog.rs`) ราว 965 MB เพดาน 2,174 MB มีที่ว่างข้างในใช้ซ้ำเอง
+  - MongoDB ไม่ยอมให้เล็กกว่า 990 MB คุณTop เลือก "ปล่อยไว้เหมือนเดิม" ห้ามเปลี่ยนโดยไม่ถามใหม่
+- **`data/mongod.log`** ไม่มีอะไรตัดให้ โตราว 300 MB ต่อวัน ส่วนใหญ่เป็นบรรทัดสร้างและลบฐานเทสต์ (index build, dropDatabase) จาก session ที่รันเทสต์
+  - ตัดได้โดยไม่ต้องปิด Server: `c.admin.command("logRotate")` MongoDB จะเปลี่ยนชื่อไฟล์เดิมเป็น `mongod.log.<เวลา>` แล้วเริ่มไฟล์ใหม่ จากนั้นลบไฟล์ที่เปลี่ยนชื่อ
+  - คุณTop สั่งตัดแล้วเมื่อ 23 พ.ย. 01:12 (ลบไป 1.2 GB)
+- **`data/db/diagnostic.data`** ราว 256 MB MongoDB จำกัดขนาดเอง ไม่ต้องทำอะไร
+- **collection `before10d_*` / `before145_*`** ในฐานกลาง (ของเดิมก่อนย้ายข้อมูล) รวมราว 2 MB ไม่คุ้มลบ
 
 ## 4. Compact (คืนที่ดิสก์ให้ Windows)
 
-- **ลบแล้วดิสก์ไม่ลดเอง**
-  - MongoDB (WiredTiger) เก็บที่ว่างไว้ในไฟล์ของมันเพื่อใช้กับข้อมูลใหม่ จึงไม่คืนให้ Windows
-  - ถ้าแค่ไม่อยากให้โตต่อ ไม่ต้อง compact
-  - ถ้าอยากได้ที่คืนจริง ต้อง compact
-- **ดูว่ามีที่ว่างข้างในเท่าไร** (ค่า `freeStorageSize` คือที่ที่ compact น่าจะคืนได้):
-  `db.command("collStats", "blobs.chunks")` ดู `storageSize` และ `freeStorageSize`
-- **ใน MongoDB 8.0** สั่ง `compact` ได้โดยไม่ต้องปิด Server ระหว่างนั้นยังอ่านและเขียนได้ แต่หนักเครื่อง
-  - สั่งทีละ collection: `db.command("compact", "blobs.chunks")` แล้วตามด้วย `"blobs.files"`
-  - ถ้า collection ไหนในฐานโรงงานเพิ่งถูกลบข้อมูลเยอะ ก็ compact collection นั้นด้วย
-- ใช้สคริปต์ในข้อ 6.2 ซึ่งเช็ก busy ก่อน และพิมพ์ขนาดก่อนและหลัง
-- **ต้องใส่ `force=True`** เพราะเครื่อง MongoDB เครื่องเดียวนี้เป็น primary ถ้าไม่ใส่จะถูกปฏิเสธ (code 20 "will not run compact on an active replica set primary")
-- **compact จะไม่ทำอะไรถ้าที่ว่างน้อย** WiredTiger ข้ามไฟล์ที่ที่ว่างไม่ถึงราว 20% ของไฟล์
-  - 19 พ.ย. ค่ำ `blobs.chunks` มีที่ว่าง 17 MB จาก 680 MB เลยไม่ได้คืนอะไร (681 → 681 MB)
-  - ที่ว่างที่เหลือ MongoDB จะใช้ซ้ำกับไฟล์ใหม่เอง ไฟล์จึงไม่โตจนกว่าที่ว่างนั้นเต็ม
-  - เช็ก `freeStorageSize` ก่อน ถ้าต่ำกว่า 20% ไม่ต้องสั่ง
-- **ลบฐานข้อมูลหรือ collection ทั้งก้อนแล้ว ได้ดิสก์คืนทันที** ไม่ต้อง compact เพราะไฟล์ของมันถูกลบไปด้วย
-- **compact ไม่ทำให้ไฟล์สำรองเล็กลง** เพราะไฟล์สำรองเก็บข้อมูล ไม่ได้เก็บที่ว่าง ถ้าอยากให้ไฟล์สำรองเล็กลง ต้องลบข้อมูลจริง (ข้อ 3.ข)
+- ลบข้อมูลแล้วดิสก์ไม่ลดเอง WiredTiger เก็บที่ว่างไว้ใช้กับข้อมูลใหม่ ถ้าแค่ไม่อยากให้โตต่อ ไม่ต้อง compact
+- **compact จะไม่คืนอะไรถ้าที่ว่างต่ำกว่าราว 20% ของไฟล์** เช็กด้วยสคริปต์ 6.1 (ส่วน free space) ก่อนเสมอ
+- ไฟล์ในคลังถูกบีบอัดอยู่แล้ว ลบไฟล์ 166 MB ได้ที่ว่างในฐานราว 50 MB
+- สั่งได้โดยไม่ต้องปิด Server แต่หนักเครื่อง ต้องใส่ `force=True` (เครื่องเดียวเป็น primary ไม่ใส่จะถูกปฏิเสธ code 20) ใช้สคริปต์ 6.5
+- **ลบฐานหรือ collection ทั้งก้อน ได้ดิสก์คืนทันที** ไม่ต้อง compact
+- compact ไม่ทำให้ไฟล์สำรองเล็กลง (ไฟล์สำรองเก็บข้อมูล ไม่เก็บที่ว่าง)
 
-## 5. ทำอะไรไปแล้วบ้าง (19 พ.ย. 2569)
+## 5. สภาพล่าสุด (26 พ.ย. 2569 17:45 หลังลบรอบล่าสุด)
 
-| เวลา | งาน | ผล |
-|---|---|---|
-| 14:39 | สำรองก่อนกวาด (ข้อ 166) | `anvil-manual-20261119-143642.zip` (ลบไปแล้วตอน 15:44) |
-| หลังจากนั้น | กวาดไฟล์ที่ไม่มีใครใช้ | ลบ 513 ไฟล์ 35.9 MB |
-| ~15:40 | ลบประวัติของ 46 โรงงานที่ลบแล้ว | 103 จุด, 4,723 แถวบันทึก, ไฟล์ 95/97 (67.6 MB) อีก 2 ไฟล์เพิ่งถูกใช้ไม่ถึง 2 ชั่วโมงจึงเก็บไว้ ตัวกวาดจะลบเองเมื่อครบ 7 วัน |
-| 15:42 | สำรองใหม่ผ่าน `POST /api/backups` | `anvil-manual-20261119-154200.zip` 1.54 GB, `snapshot: true`, ผ่าน `backup.check` |
-| 15:44 | ลบไฟล์สำรองเก่า 2 ไฟล์ | `anvil-auto-20261119-122913.zip` และ `anvil-manual-20261119-143642.zip` ได้ที่คืนราว 1.5 GB |
-| ค่ำ | สำรวจของที่อยู่ในสถานะลบ (อ่านอย่างเดียว) | ฐานของ 46 โรงงานที่ลบแล้ว 72 MB บนดิสก์, ชิ้นงานที่ลบใน 📦 318 ชิ้น (ไฟล์ที่มีแค่ชิ้นพวกนี้ใช้ 0.2 MB จึงไม่ได้ลบ), กล่องรับ `thrown` 1 รายการ |
-| ค่ำ | ตรวจไฟล์สำรอง `anvil-auto-20261119-155050.zip` | ผ่าน `backup.check` และมีข้อมูลของ 46 โรงงานครบ |
-| ค่ำ | ลบฐานข้อมูลของ 46 โรงงานที่ลบแล้ว (ข้อ 3.ง, สคริปต์ 6.4) | ลบ 46 ฐาน ได้ดิสก์คืนราว 72 MB และลบไฟล์ 610/844 ไฟล์ (66.3 MB ก่อนบีบอัด) อีก 234 ไฟล์มีที่อื่นใช้อยู่ |
-| ค่ำ | กวาดไฟล์ที่ไม่มีใครใช้เกิน 7 วัน | 129 ไฟล์ 3.4 MB อีก 430 ไฟล์ 157 MB ยังไม่ครบ 7 วัน จะกวาดได้ราว 26 พ.ย. |
-| ค่ำ | compact (สคริปต์ 6.2) | ไม่ได้คืนเลย เพราะที่ว่างไม่ถึง 20% (ดูข้อ 4) |
-| 18:31 | สำรองใหม่ | `anvil-manual-20261119-183132.zip` 1.64 GB, `snapshot: true`, ผ่าน `backup.check` |
-| 18:33 | ลบไฟล์สำรองเก่า 2 ไฟล์ | `anvil-auto-20261119-155050.zip` และ `anvil-manual-20261119-154200.zip` ได้ที่คืนราว 3.2 GB เหลือไฟล์สำรองไฟล์เดียว |
-| 20 พ.ย. 10:48 | แก้ข้อ 184 (โรงงานที่ลบแล้วไม่ถูกเปิดอีก) แล้วเปิด Server ใหม่ | ฐานของโรงงานที่ลบแล้วไม่กลับมาอีก (ตรวจซ้ำ 20 พ.ย. 18:42 และ 21 พ.ย. 03:52 ได้ 0 ทั้งสองครั้ง) |
-| 21 พ.ย. 03:55 | ตรวจไฟล์สำรอง `anvil-auto-20261120-184514.zip` | 2.1 GB, ผ่าน `backup.check` |
-| 21 พ.ย. 03:59 | ลบไฟล์สำรองเก่า `anvil-auto-20261119-184042.zip` | ได้ที่คืน 1.6 GB เหลือไฟล์สำรองไฟล์เดียว (ไฟล์ manual 18:31 ของ 19 พ.ย. หายไปก่อนหน้านั้นแล้ว ไม่ได้ลบรอบนี้) |
-| 21 พ.ย. 04:00 | ลบชิ้นงานและงานที่ขึ้นว่าลบแล้วในโรงงานที่ใช้อยู่ | ชิ้นงาน 494 และงาน 7 (CANCELLED ทั้งหมด) ใน 8 โรงงาน รวมราว 0.4 MB โค้ด `stock._still_there` ถือว่าชิ้นที่หายจากฐานเท่ากับชิ้นที่ลบ จึงลบได้ |
-| 21 พ.ย. 04:03 | กวาดไฟล์ที่ไม่มีใครใช้เกิน 7 วัน | 8 ไฟล์ 0.13 MB อีก 545 ไฟล์ 166 MB ยังไม่ครบ 7 วัน (เพิ่มขึ้นเพราะชิ้นงานที่เพิ่งลบปล่อยไฟล์ของมัน) |
-| 21 พ.ย. 04:06 | ลบฐานข้อมูลที่เหลือจากการเทสต์ | 20 ฐาน ราว 25 MB ทุกฐานเขียนครั้งสุดท้ายนานกว่า 25 ชั่วโมง หรือไม่มีวันที่ และเช็กในคำสั่งเดียวกันว่าไม่มีเทสต์รันอยู่ |
-| 21 พ.ย. 04:08 | ดูว่าควร compact ไหม | ไม่ทำ ที่ว่างนอก oplog เหลือราว 69 MB ก้อนใหญ่ที่สุดคือ `anvil.blobs.chunks` 43 MB (5%) ซึ่งต่ำกว่า 20% |
-| 21 พ.ย. ~04:20 | เจ้าของสั่ง "ลบเลย" ไฟล์ที่ไม่มีใครใช้แต่ยังไม่ครบ 7 วัน | `blobs.sweep(..., grace=blobs.DROP_IDLE)` (2 ชั่วโมง) หลังเช็กในสคริปต์เดียวกันว่าเครื่อง busy 0 ไม่มีงานค้างรัน และไฟล์สำรองอายุ 9.5 ชั่วโมง ลบ 545 ไฟล์ 166 MB เหลือไฟล์ที่ไม่มีใครใช้ 0 |
-| 21 พ.ย. ~04:25 | ดูว่าควร compact ไหมอีกครั้ง | ไม่ทำ `anvil.blobs.chunks` ว่าง 94 MB จาก 906 MB (10%) ยังต่ำกว่า 20% (ไฟล์ถูกบีบอัดในฐาน 166 MB จึงคืนเป็นที่ว่างราว 50 MB) ที่ว่างนี้ไฟล์ใหม่จะใช้ซ้ำก่อน ไฟล์ฐานจึงยังไม่โตขึ้นสักพัก |
+- ชิ้นงาน/งานที่ขึ้นลบ 0 (ลบ 156+2 เมื่อ 26 พ.ย. 17:37) · ฐานเทสต์ 0 · ฐานของโรงงานที่ลบแล้ว 0 (3 โรงงานทดลองที่ลบ 25 พ.ย. ยังมีในไฟล์สำรอง 25 พ.ย.)
+- ประวัติการแก้: 26 พ.ย. 17:37 ลบจุดอัตโนมัติ 209 จุด + บันทึก "ใครแก้อะไร" 5,610 แถว (สคริปต์ 6.7 เต็ม ไม่ใช่ `--points-only`) + ไฟล์ผัง 169 ไฟล์ (305 MB ก่อนบีบ) เหลือ 💾 43 ช่อง · จุดอัตโนมัติโตราว 100–200 จุดต่อวัน
+- กวาดไฟล์ในคลังที่ไม่มีอะไรใช้เกิน 7 วัน (`blobs.sweep`) 72 ไฟล์ 7 MB · อีก ~240 ไฟล์ยังไม่ถึง 7 วัน
+- **ข่าวที่ทีมลบมักไม่เหลือให้กวาด:** ชิ้นงานที่ขึ้นลบเล็กมาก (156 ชิ้น 0.2 MB) ที่กินที่คือไฟล์ในคลัง และไฟล์ที่ใช้อยู่จริงคือ 2.65 GB ก่อนบีบ (30,310 ไฟล์)
+- compact 26 พ.ย. 17:45: **ไม่ได้ทำ** ที่ว่างใน `blobs.chunks` แค่ 65 MB จาก 1,394 MB (ต่ำกว่า 20%) dryRun ตอบ 0 · ที่ว่างที่ได้จากการลบจะถูกใช้กับข้อมูลใหม่ก่อน ฐานจึงโตช้าลงแต่ดิสก์ไม่เพิ่ม · compact ก่อนหน้า: 26 พ.ย. 01:40 1301 → 1171 MB · ครั้งหน้า dryRun แค่ `blobs.chunks` ก็พอ (ทุก collection ใช้ ~15 นาที ได้ผลแค่ตัวนี้)
+- ไฟล์สำรองเหลือ `anvil-auto-20261126-195106.zip` (2.9 GB, snapshot, ผ่าน `backup.check` ใน 97 วินาที) ไฟล์เดียว · ลบ `anvil-auto-20261125-193357.zip` (2.8 GB) เมื่อ 26 พ.ย. 23:22 ตามที่คุณTop สั่ง · 3 โรงงานทดลองที่ลบ 25 พ.ย. จึงไม่มีในไฟล์สำรองแล้ว · ดิสก์ C: ว่าง 27 GB
+- **ไฟล์ในคลังแยกตามชนิด (26 พ.ย. 23:00, ก่อนบีบ):** รูป ~200 MB (372 ไฟล์) · PDF/หน้าเว็บใน 📄 คลังเอกสาร ~280 MB (213 ฉบับ, เก็บโดยตั้งใจ) · ข้อมูลของรอบรันที่ผ่านมา (jobs/packets) ~1.9 GB คือก้อนใหญ่สุด · ผังรุ่นเก่า (flow_versions) ~300 MB · ลบรอบรันเก่าต้องออกแบบก่อน (ยังไม่มีทางปลอดภัย)
+- **รอบ 27 พ.ย. 18:25** (คุณTop เลือกทั้ง 4 อย่าง รอเครื่องคุณนุว่างก่อน): ชิ้นงานที่ขึ้นลบ 627 ชิ้น (465 ใน "เฝ้า 1 เฝ้าคู่แข่ง") · ฐานเทสต์ 58 อัน · จุดย้อนอัตโนมัติ 287 จุด + บันทึก 4,466 แถว + ไฟล์ผัง 241 ไฟล์ (219 MB ก่อนบีบ) เหลือ 💾 38 ช่อง · ตัด `mongod.log` (ลบ 628 MB) · compact dryRun 0 MB ไม่ได้บีบ · โรงงานเพิ่มเป็น 39 แห่ง (off 1–5, เฝ้า 1–5) จุดย้อนจึงโตเร็วขึ้น
+- **รอบ 28 พ.ย. 22:12** (คุณTop เลือกทั้ง 4 อย่าง + ไฟล์สำรอง 26/27 พ.ย.): ชิ้นงานที่ขึ้นลบ 95 ชิ้น + งานยกเลิก 1 (ชุด เฝ้า 1–5) · ฐานเทสต์ 1 · จุดย้อนอัตโนมัติ 125 จุด (มากสุด "ทดลอง competitor" 59 จุด) + บันทึก 1,050 แถว + ไฟล์ผัง 117 ไฟล์ (153 MB ก่อนบีบ) เหลือ 💾 38 · ตัด `mongod.log` 141 MB · ลบ `anvil-auto-20261126-195106.zip` + `anvil-auto-20261127-195753.zip` (6 GB) · เหลือ `anvil-auto-20261128-200913.zip` (3.3 GB, ผ่าน `backup.check`) + `anvil-manual-20261128-151906.zip` (3.3 GB, มีคนกดเอง ไม่ได้ลบ) · ดิสก์ C: 18 → 24 GB · compact dryRun 0 MB
+- **ไฟล์สำรองตั้งแต่ 27 พ.ย. ได้ `"snapshot": false` ทุกไฟล์** (26 พ.ย. ยังเป็น true) คือ MongoDB รักษาภาพฐาน ณ เวลาเดียวไว้ไม่ไหว (`SNAPSHOT_LOST` 239/246 ใน `backup.py`) จึงอ่านแบบธรรมดา ถ้ามีงานรันระหว่างสำรอง ส่วนต่างๆ อาจเป็นคนละเวลา · **สาเหตุ (ลองอ่านแบบเดียวกับ `_write` ในภาพเดียว ไม่เขียนไฟล์ 28 พ.ย. 22:30):** ตารางกลาง 1 วินาที · ฐานของโรงงาน 157 วินาที · ไฟล์ในคลังหลุดที่ 299 วินาที code 239 SnapshotTooOld (MongoDB `minSnapshotHistoryWindowInSeconds` = 300) · พอหลุดแล้ว `make_backup` เริ่มใหม่ทั้งชุด เวลาจึงเป็นราวสองเท่า (26 พ.ย. 5:12 นาที ผ่าน · 28 พ.ย. 12:43 นาที ไม่ผ่าน) · ทางแก้ที่เสนอ: ไฟล์ในคลังตั้งชื่อตามเนื้อ (sha256) ไม่เปลี่ยนเลย ให้เอารายชื่อจากในภาพ แต่คัดลอกเนื้อไฟล์นอกภาพ (รอคุณTop ตกลง)
+- เรื่องที่ยังรอคุณTop: ข้อ 3.ก (กวาดอัตโนมัติ), 3.จ (ให้ `trim` เก็บแค่ 💾 เองไหม), 3.ฉ (ให้ตัด `mongod.log` เองตามเวลาไหม)
 
 ## 6. สคริปต์
 
-สคริปต์ทั้งหมดอยู่ในไฟล์นี้ เพราะโฟลเดอร์ scratchpad ของ session เดิมจะถูกล้าง เวลาใช้ให้วางไว้ใน scratchpad ของ session ตัวเองแล้วรันด้วย
-`PYTHONIOENCODING=utf-8 C:\Users\win11\Desktop\ANVIL\server\.venv\Scripts\python.exe <ไฟล์>`
+วางไว้ใน scratchpad ของ session ตัวเอง แล้วรันจาก `server/`:
+`PYTHONIOENCODING=utf-8 PYTHONPATH=. .venv/Scripts/python.exe <ไฟล์>` (Bash) · ทุกตัวต่อ `MongoClient(URI, tz_aware=True, serverSelectionTimeoutMS=3000)` โดย `URI = "mongodb://127.0.0.1:27027/?directConnection=true"`
 
-### 6.1 ลบประวัติของโรงงานที่ลบแล้ว (ไม่ใส่ `--do` = นับอย่างเดียว)
+### 6.1 สำรวจ (อ่านอย่างเดียว)
 
 ```python
-# Delete the edit history (edit_points, edit_log) of every factory marked deleted, then the stored flow files those
-# points held: only ones no remaining point names and nothing else in the databases or on disk names (blobs._look with
-# no grace), and only when not used in the last DROP_IDLE (blobs._delete_if_idle). Pass --do to delete.
-import json
-import sys
-from datetime import timedelta
+# READ ONLY: what is marked deleted, test databases, free space inside the data files, backups, disk.
+import shutil, time
 from pathlib import Path
-
-ROOT = Path(r"C:\Users\win11\Desktop\ANVIL")
-sys.path.insert(0, str(ROOT / "server"))
-from pymongo import MongoClient  # noqa: E402
-
-from anvil import blobs  # noqa: E402
-
-DO = "--do" in sys.argv
-MB = 1024 * 1024
-c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True, serverSelectionTimeoutMS=3000)
-db = c["anvil"]
-gone, live = [], []
-for reg in db["factory_dbs"].find():
-    (gone if reg.get("deleted_at") else live).append(reg)
-cand, pts, logs = set(), 0, 0
-for reg in gone:
-    f = c[reg["db"]]
-    cand |= {p["sha"] for p in f.edit_points.find({}, {"sha": 1})}
-    pts += f.edit_points.count_documents({})
-    logs += f.edit_log.count_documents({})
-still = set()
-for reg in live:
-    still |= {p["sha"] for p in c[reg["db"]].edit_points.find({}, {"sha": 1})}
-cand -= still
-print(f"deleted factories {len(gone)} · points {pts} · log rows {logs} · files only they hold {len(cand)}")
-if not DO:
-    raise SystemExit("count only; pass --do")
-for reg in gone:
-    f = c[reg["db"]]
-    f.edit_points.delete_many({})
-    f.edit_log.delete_many({})
-reg_file = json.loads((ROOT / "data" / "projects.json").read_text(encoding="utf-8"))
-places = [ROOT / "data" / "flows"] + [Path(e["path"]) for e in reg_file.get("projects", {}).values() if e.get("path")]
-report, doomed, _ = blobs._look(db, places, timedelta(0))
-files = {d["_id"]: d for d in db[blobs.FILES].find({"filename": {"$in": list(cand)}}, {"filename": 1, "length": 1})}
-mine = [fid for fid in doomed if fid in files]
-cut = blobs._now() - blobs.DROP_IDLE
-deleted = freed = 0
-for fid in mine:
-    if blobs._delete_if_idle(db, fid, cut):
-        deleted += 1
-        freed += files[fid].get("length") or 0
-print(f"candidate files {len(files)} · nothing names {len(mine)} · deleted {deleted} ({freed/MB:.1f} MB) · "
-      f"named elsewhere {len(files) - len(mine)} · used in the last {blobs.DROP_IDLE} kept {len(mine) - deleted}")
-```
-
-### 6.2 Compact (ทำเฉพาะเมื่อ busy 0)
-
-```python
-# Compact the file store (and the emptied history collections of deleted factories), only when no machine is busy.
-import json, time, urllib.request
 from pymongo import MongoClient
 MB = 1024 * 1024
-w = json.loads(urllib.request.urlopen("http://127.0.0.1:8790/api/workers", timeout=10).read())
-busy = [(x["name"], x["busy"]) for x in w["workers"] if x.get("busy")]
-print("busy:", busy or 0)
-if busy:
-    raise SystemExit("NOT COMPACTED: machines busy")
-c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", serverSelectionTimeoutMS=3000)
-db = c["anvil"]
-def size(d, coll):
-    s = d.command("collStats", coll)
-    return s["storageSize"] + s["totalIndexSize"]
-for coll in ("blobs.chunks", "blobs.files"):
-    before = size(db, coll); t = time.time()
-    r = db.command("compact", coll, force=True)  # the one member is the primary: compact refuses there without force
-    print(f"{coll}: {before/MB:.0f} MB -> {size(db, coll)/MB:.0f} MB in {time.time()-t:.0f} s · {r}")
-tot = 0
-for reg in db["factory_dbs"].find({"deleted_at": {"$exists": True}}):
-    f = c[reg["db"]]
-    for coll in ("edit_points", "edit_log"):
-        if coll in f.list_collection_names():
-            b = size(f, coll); f.command("compact", coll, force=True); tot += b - size(f, coll)
-print(f"deleted factories' history collections: {tot/MB:.1f} MB back")
+c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True, serverSelectionTimeoutMS=3000)
+there = set(c.list_database_names())
+regs = list(c.anvil.factory_dbs.find())
+gone = [r for r in regs if r.get("deleted_at")]
+print(f"factories live {len(regs)-len(gone)} · deleted {len(gone)} · deleted that still have a database "
+      f"{[r['name'] for r in gone if r['db'] in there]}")
+for r in regs:
+    if r.get("deleted_at") or r["db"] not in there:
+        continue
+    f = c[r["db"]]
+    p = f.packets.count_documents({"deleted": True}); j = f.jobs.count_documents({"deleted": True})
+    run = f.jobs.count_documents({"status": {"$nin": ["DONE", "CANCELLED", "FAILED", "HELD", "DEAD"]}})
+    if p or j or run:
+        print(f"  {r['name']}: pieces deleted {p} · jobs deleted {j} · jobs not finished {run}")
+for n in sorted(x for x in there if x.startswith("anvil_test_") or x == "probe_life"):
+    s = c[n].command("dbStats"); print(f"  test db {n} {(s['storageSize']+s['indexSize'])/MB:.1f} MB")
+rows = []
+for n in there:
+    for coll in c[n].list_collection_names():
+        try:
+            s = c[n].command("collStats", coll)
+        except Exception:
+            continue
+        free = s.get("wiredTiger", {}).get("block-manager", {}).get("file bytes available for reuse", 0)
+        rows.append((free, s.get("storageSize", 0), f"{n}.{coll}"))
+for free, size, name in sorted(rows, reverse=True)[:5]:
+    print(f"  free {free/MB:.0f} / {size/MB:.0f} MB ({100*free/size if size else 0:.0f}%) {name}")
+for p in sorted(Path(r"C:\Users\win11\Desktop\ANVIL\data\backups").glob("*.zip")):
+    print(f"  backup {p.name} {p.stat().st_size/1024**3:.1f} GB {(time.time()-p.stat().st_mtime)/3600:.0f} h old")
+print(f"disk C: free {shutil.disk_usage('C:\\').free/1024**3:.1f} GB")
 ```
 
-ถ้าต้องรอให้เครื่องว่าง ให้รันแบบเบื้องหลัง (`run_in_background`) วนเช็ก busy ทุก 30 วินาที แล้วค่อยรันสคริปต์นี้ ห้ามใช้ sleep รอแบบค้างหน้าจอ
+เครื่องว่างไหม: `curl -s http://127.0.0.1:8790/api/workers` · มีเทสต์รันอยู่ไหม (PowerShell):
+`(Get-CimInstance Win32_Process -Filter "name='python.exe'" | Where-Object { $_.CommandLine -match 'unittest' }).Count`
 
-### 6.3 สำรองใหม่ ตรวจ แล้วลบไฟล์เก่า
-
-```
-curl -s -m 900 -X POST http://127.0.0.1:8790/api/backups
-```
-- ใช้เวลาราว 1–2 นาที ระหว่างนั้นถ้าสั่งซ้ำจะได้ 409
-- ผลที่ได้ควรมี `"snapshot": true` ซึ่งแปลว่าอ่านจากภาพข้อมูลเดียวกันทั้งชุด (ข้อ 169)
-
-จากนั้นตรวจไฟล์ใหม่ใน `server/`:
-```
-.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'.'); from pathlib import Path; from anvil import backup; backup.check(Path(r'<ไฟล์ใหม่>')); print('OK')"
-```
-ผ่านแล้วค่อยลบไฟล์เก่าที่คุณTop ตกลงแล้วเท่านั้น
-
-### 6.4 ลบฐานข้อมูลทั้งก้อนของโรงงานที่ลบแล้ว (ทำเฉพาะเมื่อ busy 0 และคุณTop เลือกแล้ว)
+### 6.2 ลบชิ้นงานและงานที่ขึ้นลบ (เช็ก busy 0 ก่อนในคำสั่งเดียวกัน)
 
 ```python
-# Drop the whole database of every factory marked deleted (owner 19 Nov 2026 chose this), then delete the stored
-# files only those databases named: ones nothing else names now (blobs._look, no grace) and not used in the last
-# DROP_IDLE (blobs._delete_if_idle). The registry rows stay (they say the factory existed). Only when no machine is busy.
-import json
-import sys
-import urllib.request
+# Remove pieces and jobs marked deleted in the live factories. Deleted jobs are only the HELD ones stock.py cancelled
+# (status CANCELLED); anything else marked deleted is left and reported.
+from pymongo import MongoClient
+c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True, serverSelectionTimeoutMS=3000)
+there = set(c.list_database_names())
+for r in c.anvil.factory_dbs.find({"deleted_at": {"$exists": False}}):
+    if r["db"] not in there:
+        continue
+    f = c[r["db"]]
+    odd = f.jobs.count_documents({"deleted": True, "status": {"$ne": "CANCELLED"}})
+    p = f.packets.delete_many({"deleted": True}).deleted_count
+    j = f.jobs.delete_many({"deleted": True, "status": "CANCELLED"}).deleted_count
+    if p or j or odd:
+        print(f"{r['name']}: pieces {p} · jobs {j}" + (f" · LEFT {odd} deleted jobs not CANCELLED" if odd else ""))
+```
+
+### 6.3 กวาดไฟล์ที่ไม่มีใครใช้ แม้ยังไม่ครบ 7 วัน (เฉพาะเมื่อคุณTop สั่ง)
+
+```python
+# Sweep unused files with a 2-hour grace (blobs.DROP_IDLE) instead of 7 days. Stops unless no machine is busy,
+# no job is unfinished, and a backup younger than 24 h exists (the files are in it).
+import json, sys, time, urllib.request
+from pathlib import Path
+from pymongo import MongoClient
+from anvil import blobs
+ROOT = Path(r"C:\Users\win11\Desktop\ANVIL")
+w = json.load(urllib.request.urlopen("http://127.0.0.1:8790/api/workers", timeout=30))["workers"]
+busy = [x["name"] for x in w if x.get("busy")]
+c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True, serverSelectionTimeoutMS=3000)
+there = set(c.list_database_names())
+live = [r for r in c.anvil.factory_dbs.find({"deleted_at": {"$exists": False}}) if r["db"] in there]
+running = sum(c[r["db"]].jobs.count_documents({"status": {"$nin": ["DONE", "CANCELLED", "FAILED", "HELD", "DEAD"]}})
+              for r in live)
+ages = [(time.time() - p.stat().st_mtime) / 3600 for p in (ROOT / "data" / "backups").glob("*.zip")]
+print(f"busy {busy} · jobs unfinished {running} · newest backup {min(ages, default=999):.1f} h")
+if busy or running or not ages or min(ages) > 24:
+    sys.exit("ABORT")
+reg = json.loads((ROOT / "data" / "projects.json").read_text(encoding="utf-8"))
+places = [ROOT / "data" / "flows"] + [Path(e["path"]) for e in reg.get("projects", {}).values()
+                                       if isinstance(e, dict) and e.get("path")]
+print(json.dumps(blobs.sweep(c["anvil"], places, grace=blobs.DROP_IDLE), ensure_ascii=False))
+```
+
+ถ้ามีงานค้างคิว (READY) นานๆ ที่ไม่มีเครื่องหยิบ สคริปต์จะหยุด ให้บอกคุณTop ก่อน อย่าแก้สถานะงานเอง
+
+### 6.4 ลบฐานทั้งก้อนของโรงงานที่ลบแล้ว (เฉพาะเมื่อ busy 0 และคุณTop เลือกแล้ว)
+
+```python
+# Drop the database of every factory marked deleted that still has one, then delete the stored files only those
+# databases named: ones nothing else names now (blobs._look, no grace) and not used in the last DROP_IDLE.
+# The registry rows stay. Only when no machine is busy.
+import json, sys, urllib.request
 from datetime import timedelta
 from pathlib import Path
-
+from bson.codec_options import CodecOptions
+from bson.raw_bson import RawBSONDocument
+from pymongo import MongoClient
+from anvil import blobs
 ROOT = Path(r"C:\Users\win11\Desktop\ANVIL")
-sys.path.insert(0, str(ROOT / "server"))
-from bson.codec_options import CodecOptions  # noqa: E402
-from bson.raw_bson import RawBSONDocument  # noqa: E402
-from pymongo import MongoClient  # noqa: E402
-
-from anvil import blobs  # noqa: E402
-
 MB = 1024 * 1024
 w = json.loads(urllib.request.urlopen("http://127.0.0.1:8790/api/workers", timeout=10).read())
-busy = [(x["name"], x["busy"]) for x in w["workers"] if x.get("busy")]
-print("busy:", busy or 0)
-if busy:
-    raise SystemExit("NOTHING DONE: machines busy")
+if [x for x in w["workers"] if x.get("busy")]:
+    sys.exit("NOTHING DONE: machines busy")
 c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True, serverSelectionTimeoutMS=3000)
 db = c["anvil"]
-regs = list(db["factory_dbs"].find())
+there = set(c.list_database_names())
+regs = list(db.factory_dbs.find())
 live_dbs = {r["db"] for r in regs if not r.get("deleted_at")}
-gone = [r for r in regs if r.get("deleted_at")]
+gone = [r for r in regs if r.get("deleted_at") and r["db"] in there]
 for r in gone:
     assert r["db"].startswith("anvil_f_") and "· ลบแล้ว" in r["name"] and r["db"] not in live_dbs, r
-print(f"deleted factories {len(gone)}")
+print("to drop:", [r["name"] for r in gone])
 known = {d["filename"] for d in db[blobs.FILES].find({}, {"filename": 1})}
 cand: set[str] = set()
 raw = CodecOptions(document_class=RawBSONDocument)
-there = set(c.list_database_names())
 for r in gone:
-    if r["db"] not in there:
-        continue
     f = c[r["db"]]
     for coll in f.list_collection_names():
         if not coll.startswith("system."):
             for doc in f.get_collection(coll, codec_options=raw).find({}, batch_size=500):
                 blobs._shas_in(doc.raw, known, cand)
 blobs._named_in_files(db, cand, known)
-print(f"files their databases name {len(cand)}")
-dropped = 0
 for r in gone:
-    if r["db"] in there:
-        c.drop_database(r["db"])
-        dropped += 1
-print(f"databases dropped {dropped}")
+    c.drop_database(r["db"])
 reg_file = json.loads((ROOT / "data" / "projects.json").read_text(encoding="utf-8"))
 places = [ROOT / "data" / "flows"] + [Path(e["path"]) for e in reg_file.get("projects", {}).values() if e.get("path")]
-report, doomed, _ = blobs._look(db, places, timedelta(0))
-files = {d["_id"]: d for d in db[blobs.FILES].find({"filename": {"$in": list(cand)}}, {"filename": 1, "length": 1})}
+_, doomed, _ = blobs._look(db, places, timedelta(0))
+files = {d["_id"]: d for d in db[blobs.FILES].find({"filename": {"$in": list(cand)}}, {"length": 1})}
+cut = blobs._now() - blobs.DROP_IDLE
+done = [fid for fid in doomed if fid in files and blobs._delete_if_idle(db, fid, cut)]
+print(f"dropped {len(gone)} · files deleted {len(done)} ({sum(files[f].get('length') or 0 for f in done)/MB:.1f} MB)")
+```
+
+### 6.5 Compact (เฉพาะเมื่อ busy 0, ไม่มีเทสต์รัน และที่ว่างเกิน 20%)
+
+```python
+import json, sys, time, urllib.request
+from pymongo import MongoClient
+MB = 1024 * 1024
+w = json.loads(urllib.request.urlopen("http://127.0.0.1:8790/api/workers", timeout=10).read())
+if [x for x in w["workers"] if x.get("busy")]:
+    sys.exit("NOT COMPACTED: machines busy")
+db = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", serverSelectionTimeoutMS=3000)["anvil"]
+for coll in ("blobs.chunks", "blobs.files"):
+    s = db.command("collStats", coll); before = s["storageSize"] + s["totalIndexSize"]; t = time.time()
+    db.command("compact", coll, force=True)  # the one member is the primary: compact refuses there without force
+    s = db.command("collStats", coll)
+    print(f"{coll}: {before/MB:.0f} -> {(s['storageSize']+s['totalIndexSize'])/MB:.0f} MB in {time.time()-t:.0f} s")
+```
+
+### 6.6 สำรองใหม่และตรวจ
+
+- สำรอง: `curl -s -m 900 -X POST http://127.0.0.1:8790/api/backups` (ราว 1–2 นาที, สั่งซ้ำระหว่างนั้นได้ 409) ผลควรมี `"snapshot": true`
+- ตรวจ (ใน `server/`): `.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'.'); from pathlib import Path; from anvil import backup; print(backup.check(Path(r'<ไฟล์>')))"`
+
+### 6.7 ลบประวัติการแก้ เก็บแค่ 💾 (เฉพาะเมื่อคุณTop สั่ง · ไม่ใส่ `--do` = นับอย่างเดียว)
+
+```python
+# Owner 22 Nov 2026: "ลบให้หมด" edit points + "เคลียเลย" edit log, "เก็บไว้แค่ slot ที่คนๆนั้นจงใจบันทึกไว้".
+# In every live factory: delete every edit point that is not in a 💾 slot, and every edit_log row. Then delete the
+# flow files those points held, only ones nothing names any more (blobs._look, no grace) and not used in the last
+# DROP_IDLE (blobs._delete_if_idle). Stops unless no machine is busy, no team-tool change is half done, and a backup
+# younger than 24 h exists. Pass --do to delete; without it, counts only.
+import json, sys, time, urllib.request
+from datetime import timedelta
+from pathlib import Path
+from pymongo import MongoClient
+from anvil import blobs
+DO = "--do" in sys.argv
+MB = 1024 * 1024
+ROOT = Path(r"C:\Users\win11\Desktop\ANVIL")
+w = json.load(urllib.request.urlopen("http://127.0.0.1:8790/api/workers", timeout=30))["workers"]
+busy = [x["name"] for x in w if x.get("busy")]
+c = MongoClient("mongodb://127.0.0.1:27027/?directConnection=true", tz_aware=True, serverSelectionTimeoutMS=3000)
+db = c["anvil"]
+there = set(c.list_database_names())
+live = [r for r in db.factory_dbs.find({"deleted_at": {"$exists": False}}) if r["db"] in there]
+open_req = {}
+for r in live:
+    f = c[r["db"]]
+    if "change_requests" in f.list_collection_names():
+        n = f.change_requests.count_documents({"state": {"$nin": ["done", "failed", "stopped"]}})
+        if n:
+            open_req[r["name"]] = n
+ages = [(time.time() - p.stat().st_mtime) / 3600 for p in (ROOT / "data" / "backups").glob("*.zip")]
+print(f"busy {busy} · team-tool changes not finished {open_req} · newest backup {min(ages, default=999):.1f} h")
+if busy or open_req or not ages or min(ages) > 24:
+    sys.exit("ABORT")
+size = {d["filename"]: d.get("length") or 0 for d in db[blobs.FILES].find({}, {"filename": 1, "length": 1})}
+cand, tp, tl, ts = set(), 0, 0, 0
+for r in live:
+    f = c[r["db"]]
+    pts = list(f.edit_points.find({"slot": {"$exists": False}}, {"sha": 1}))
+    keep = {p["sha"] for p in f.edit_points.find({"slot": {"$exists": True}}, {"sha": 1})}
+    nl = f.edit_log.count_documents({})
+    ns = f.edit_points.count_documents({"slot": {"$exists": True}})
+    cand |= {p["sha"] for p in pts} - keep
+    tp += len(pts); tl += nl; ts += ns
+    if pts or nl or ns:
+        print(f"  {r['name']}: points {len(pts)} · log rows {nl} · 💾 kept {ns}")
+        if DO:
+            f.edit_points.delete_many({"_id": {"$in": [p["_id"] for p in pts]}})
+            f.edit_log.delete_many({})
+print(f"points {tp} · log rows {tl} · 💾 kept {ts} · candidate files {len(cand)} ({sum(size.get(s, 0) for s in cand)/MB:.0f} MB)")
+if not DO:
+    sys.exit("count only; pass --do")
+reg = json.loads((ROOT / "data" / "projects.json").read_text(encoding="utf-8"))
+places = [ROOT / "data" / "flows"] + [Path(e["path"]) for e in reg.get("projects", {}).values()
+                                       if isinstance(e, dict) and e.get("path")]
+_, doomed, _ = blobs._look(db, places, timedelta(0))
+files = {d["_id"]: d for d in db[blobs.FILES].find({"filename": {"$in": list(cand)}}, {"length": 1})}
 mine = [fid for fid in doomed if fid in files]
 cut = blobs._now() - blobs.DROP_IDLE
-deleted = freed = 0
-for fid in mine:
-    if blobs._delete_if_idle(db, fid, cut):
-        deleted += 1
-        freed += files[fid].get("length") or 0
-print(f"candidate files {len(files)} · nothing names {len(mine)} · deleted {deleted} ({freed/MB:.1f} MB) · "
-      f"named elsewhere {len(files) - len(mine)} · used in the last {blobs.DROP_IDLE} kept {len(mine) - deleted}")
+done = [fid for fid in mine if blobs._delete_if_idle(db, fid, cut)]
+print(f"files deleted {len(done)} ({sum(files[x].get('length') or 0 for x in done)/MB:.0f} MB) · "
+      f"named elsewhere {len(files) - len(mine)} · used in the last {blobs.DROP_IDLE} kept {len(mine) - len(done)}")
 ```
 
 ## 7. หลุมที่เคยตก
 
-- **`compact` ถูกปฏิเสธบน primary** ต้องใส่ `force=True` (ข้อ 4)
-- **`getParameter` แบบ `featureCompatibilityVersion` ต้องสั่งเป็น `{"getParameter": 1, "featureCompatibilityVersion": 1}`** ถ้าส่งเป็นค่าตำแหน่งจะได้ code 72
-
-- **การอ่านใน snapshot session ปฏิเสธ `listCollections` (code 72)** ให้ list collection ก่อนเปิด snapshot (ดู `blobs._named_in_databases`)
-- **`blobs.have()` ทำเครื่องหมาย `used_at` ทุกชั่วโมงที่มีคนเช็ก** ไฟล์ที่มีคนเช็กบ่อยจึงไม่ถูกกวาด ซึ่งตั้งใจไว้แบบนั้น
-- **อย่าสั่ง `compact` ตอนกำลังรันเทสต์ `test_runtime`** เทสต์ใช้ MongoDB ตัวเดียวกัน (พอร์ต 27027) และจะช้าจนล้มได้
-- **ใน PowerShell `$` ในคำสั่ง `-c` ถูกกลืน** ให้เขียนสคริปต์ลงไฟล์ หรือใช้ Bash แทน
+- **`compact` ถูกปฏิเสธบน primary** ต้องใส่ `force=True`
+- **อ่านใน snapshot session แล้ว `listCollections` ถูกปฏิเสธ (code 72)** ให้ list collection ก่อนเปิด snapshot (ดู `blobs._named_in_databases`)
+- **`blobs.have()` ทำเครื่องหมาย `used_at` ทุกชั่วโมงที่มีคนเช็ก** ไฟล์ที่ถูกเช็กบ่อยจึงไม่ถูกกวาด (ตั้งใจ)
+- **อย่า compact ตอนรัน `test_runtime`** เทสต์ใช้ MongoDB ตัวเดียวกันและจะช้าจนล้ม
+- **ใน PowerShell `$` ในคำสั่ง `-c` ถูกกลืน** ให้เขียนสคริปต์ลงไฟล์หรือใช้ Bash
+- **รันสคริปต์ที่ `import anvil` แล้วได้ `ModuleNotFoundError`** ต้องรันจาก `server/` พร้อม `PYTHONPATH=.`
