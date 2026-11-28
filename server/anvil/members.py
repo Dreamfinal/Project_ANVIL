@@ -32,6 +32,13 @@ TICKET_DAYS = 7  # a worker ticket not used by then no longer works
 TICKETS_KEPT = 3  # the last installers downloaded that still work (until one of them is used)
 MAX_PENDING = 20  # requests waiting at once (the request page is open to anyone who has the address)
 ONLINE_SECONDS = 60  # the member's web page asks every ~20 s
+SEEN_EVERY = 20  # s: a member's last_seen is written again only this old (queue.mark_seen says why, 28 Nov 2026)
+
+
+def _seen(db: Database, m: dict[str, Any]) -> None:
+    """The member was seen now (every team-web request asks, 1-2 a second per open page): written only when old."""
+    if q.stale(m.get("last_seen"), SEEN_EVERY):
+        q.quick(db.members).update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
 
 
 class MemberError(q.QueueError):
@@ -103,7 +110,7 @@ def me(db: Database, key: str | None) -> dict[str, Any]:
     m = by_key(db, key)
     if not m:
         raise MemberError(401, "MEMBER_UNKNOWN", "คำขอนี้ไม่มีแล้ว (หมดเวลาหรือหัวหน้าไม่รับ) ขอสิทธิ์ใหม่ได้")
-    db.members.update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
+    _seen(db, m)
     w = db.workers.find_one({"_id": m.get("worker_id")}, KIT_FIELDS) if m.get("worker_id") else None
     return {"member_id": m["_id"], "name": m["name"], "code": m["code"], "status": m["status"], "role": m.get("role"),
             "role_label": ROLES.get(m.get("role") or "", ""), **({"guest": True} if m.get("guest") else {}),
@@ -133,7 +140,7 @@ def check(db: Database, key: str | None, need: str = "view") -> dict[str, Any]:
                           "หัวหน้าระงับสิทธิ์ของคุณแล้ว" if m["status"] == "suspended" else "หัวหน้าไม่รับคำขอนี้")
     if need == "edit" and m.get("role") != "edit":
         raise MemberError(403, "MEMBER_VIEW_ONLY", "สิทธิ์ของคุณดูได้อย่างเดียว")
-    db.members.update_one({"_id": m["_id"]}, {"$set": {"last_seen": q.now()}})
+    _seen(db, m)
     return m
 
 
@@ -276,9 +283,11 @@ def check_tool(db: Database, key: str | None, need: str, version: str) -> dict[s
         raise MemberError(403, "MEMBER_SUSPENDED", "หัวหน้าระงับสิทธิ์ของคุณแล้ว เครื่องมือ AI ใช้ไม่ได้")
     if need == "edit" and m.get("role") != "edit":
         raise MemberError(403, "MEMBER_VIEW_ONLY", "สิทธิ์ของคุณดูได้อย่างเดียว เครื่องมือ AI แก้ไม่ได้")
-    t = q.now()
-    db.members.update_one({"_id": m["_id"], "tool_keys.hash": h},
-                          {"$set": {"last_seen": t, "tool_keys.$.last_seen": t, "tool_keys.$.version": version}})
+    k = next((k for k in m.get("tool_keys") or [] if k.get("hash") == h), {})
+    if k.get("version") != version or q.stale(k.get("last_seen"), SEEN_EVERY):
+        t = q.now()
+        q.quick(db.members).update_one({"_id": m["_id"], "tool_keys.hash": h},
+                                       {"$set": {"last_seen": t, "tool_keys.$.last_seen": t, "tool_keys.$.version": version}})
     return m
 
 

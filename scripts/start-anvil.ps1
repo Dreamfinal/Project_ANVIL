@@ -54,7 +54,7 @@ if ($AtLogon) {
 $mongod = Join-Path $root ".runtime\mongodb\bin\mongod.exe"
 Step "ฐานข้อมูล" 27027 {
   if (-not (Test-Path $mongod)) { throw "ไม่พบ $mongod" }
-  Spawn "`"$mongod`" --replSet rs0 --port 27027 --bind_ip 127.0.0.1 --dbpath `"$data\db`" --logpath `"$data\mongod.log`" --logappend --wiredTigerCacheSizeGB $(if ($env:ANVIL_MONGO_CACHE_GB) { $env:ANVIL_MONGO_CACHE_GB } else { '2' })"
+  Spawn "`"$mongod`" --replSet rs0 --port 27027 --bind_ip 127.0.0.1 --dbpath `"$data\db`" --logpath `"$data\mongod.log`" --logappend --wiredTigerCacheSizeGB $(if ($env:ANVIL_MONGO_CACHE_GB) { $env:ANVIL_MONGO_CACHE_GB } else { '3' })"
 } { Listening 27027 } 60
 
 $python = Join-Path $root "server\.venv\Scripts\python.exe"

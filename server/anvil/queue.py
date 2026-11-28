@@ -25,7 +25,8 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from pymongo import ReturnDocument
+from pymongo import ReturnDocument, UpdateOne, WriteConcern
+from pymongo.collection import Collection
 from pymongo.database import Database
 
 from . import store
@@ -54,6 +55,40 @@ def new_id(prefix: str) -> str:
 
 def sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# --------------------------------------------------------------------------- "still here" writes (28 Nov 2026)
+# The owner's database is on a hard disk (SATA). Every write waited until it was on the disk (a replica set's
+# default, w:majority, waits for the journal) and the disk makes only ~100–150 such trips a second, so with many runs
+# at once it sat at 100% (owner: "Disk จะขึ้น 100% เพราะดาต้าเบสมันรับข้อมูลถี่เกินไป"). Most of those writes said only
+# "still here": a machine's / member's last_seen (9 a second in one hour of 26 Nov) and every job's lease and
+# progress every 5 s. Those are written only when the stored value is old (mark_seen, LEASE_RENEW, _progress_news),
+# and with QUICK: kept in memory at once, on the disk with the journal ~0.1 s later; a MongoDB crash loses at most
+# that, and the next beat says it again. Results, packets, runs, jobs made … keep the default and wait for the disk.
+QUICK = WriteConcern(w=1, j=False)
+SEEN_EVERY = 5  # s: a machine counts as on for 20 s (WAIT_ONLINE_SECONDS, list_workers, members), so 4 tries in it
+
+
+def quick(coll: Collection) -> Collection:
+    """coll for a write that may be lost (see QUICK). Only for "still here" writes, never a result."""
+    return coll.with_options(write_concern=QUICK)
+
+
+def stale(seen: Any, every: float) -> bool:
+    """The stored time is missing or at least `every` seconds old."""
+    return not isinstance(seen, datetime) or (now() - seen).total_seconds() >= every
+
+
+def mark_seen(db: Database, worker: dict[str, Any], also: dict[str, Any] | None = None) -> None:
+    """The machine was seen now: written only when the stored last_seen is SEEN_EVERY old or `also` (tags, py)
+    changes something. `worker` is the document authenticate read on this request; it is kept up to date, so a
+    claim of 50 jobs in one call writes once."""
+    also = {k: v for k, v in (also or {}).items() if worker.get(k) != v}
+    if not also and not stale(worker.get("last_seen"), SEEN_EVERY):
+        return
+    t = now()
+    quick(db.workers).update_one({"_id": worker["_id"]}, {"$set": {"last_seen": t, **also}})
+    worker.update({"last_seen": t, **also})
 
 
 def fingerprint(obj: Any) -> str:
@@ -1361,7 +1396,7 @@ def authenticate(db: Database, key: str) -> dict[str, Any]:
         raise QueueError(401, "WORKER_REVOKED", "เจ้าของ Server ถอนสิทธิ์เครื่องนี้แล้ว")
     if not w.get("approved"):
         # still counts as seen: the owner sees it is waiting right now
-        db.workers.update_one({"_id": w["_id"]}, {"$set": {"last_seen": now()}})
+        mark_seen(db, w)
         raise QueueError(401, "WORKER_PENDING", "รอเจ้าของ Server อนุมัติเครื่องนี้")
     return w
 
@@ -1594,8 +1629,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     token = secrets.token_urlsafe(32)
     if worker.get("paused"):
         # a paused machine finishes what it holds but takes nothing new
-        db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now(), "tags": tags,
-                                                                **({"py": py} if py is not None else {})}})
+        mark_seen(db, worker, {"tags": tags, **({"py": py} if py is not None else {})})
         return None
 
     def ready(t):
@@ -1675,8 +1709,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
             db = f
             break
     # the tags a machine claims with are what it really has now (e.g. codex installed later): show those
-    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now(), "tags": tags,
-                                                            **({"py": py} if py is not None else {})}})
+    mark_seen(db, worker, {"tags": tags, **({"py": py} if py is not None else {})})
     if not job:
         return None
     v = _version(db, job["version_id"])
@@ -1726,36 +1759,86 @@ def clean_progress(p: Any) -> dict[str, Any] | None:
     return {k: v for k, v in out.items() if v is not None} or None
 
 
-def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, progress: Any = None,
-              seen: bool = True) -> dict[str, Any]:
-    """seen=False: the caller marks the machine seen itself (a machine's beat for all its jobs does it once)."""
-    db = on_job(db, job_id)
-    job = db.jobs.find_one({"_id": job_id}, {"lease_seconds": 1})
-    secs = (job or {}).get("lease_seconds", LEASE_SECONDS)
-    exp = now() + timedelta(seconds=secs)
-    p = clean_progress(progress)
-    r = db.jobs.update_one(_owned_filter(job_id, worker, token),
-                           {"$set": {"lease.expires_at": exp, "updated_at": now(), **({"progress": {**p, "at": now()}} if p else {})}})
-    if r.matched_count != 1:
-        raise QueueError(409, "LEASE_LOST", "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว หยุดงานนี้")
-    # a machine busy with long jobs (every slot full) does not come to claim, but it is online: its
-    # heartbeats count as seen, or the status button and machines tab would call it offline
-    if seen:
-        db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
-    return {"expires_at": exp.isoformat()}
+LOST = {"code": "LEASE_LOST", "message": "ใบจองหมดอายุหรือถูกส่งให้เครื่องอื่นแล้ว หยุดงานนี้"}
+# a lease is written again only when less than this part of it is left (180 s: about once a minute, not every 5 s
+# beat): the machine still beats every lease/3 s, so a missed write is made up well before the lease runs out
+LEASE_RENEW = 2 / 3
+QUIET_SLACK = 10  # s: "how long since the AI wrote anything" drifting less than this from what the screen works out
+
+
+def _progress_news(old: Any, new: dict[str, Any], t: datetime) -> bool:
+    """The progress says something the screen does not know yet. Its quiet grows by itself (the screen adds the
+    seconds since progress.at, `age`), so only a quiet that went back (the AI wrote again) or drifted counts."""
+    if not isinstance(old, dict) or not isinstance(old.get("at"), datetime):
+        return True
+    if any(old.get(k) != new.get(k) for k in ("model", "effort", "steps", "last")):
+        return True
+    if not isinstance(old.get("quiet"), (int, float)) or not isinstance(new.get("quiet"), (int, float)):
+        return old.get("quiet") != new.get("quiet")
+    return abs(new["quiet"] - (old["quiet"] + (t - old["at"]).total_seconds())) > QUIET_SLACK
+
+
+def _beat_factory(f: store.FactoryDB, worker: dict[str, Any], beats: list[tuple[str, str, Any]]) -> dict[str, dict[str, Any]]:
+    """The beats of one factory's jobs: one read, then one write for the jobs whose lease or progress is worth
+    writing (most beats write nothing)."""
+    t = now()
+    docs = {d["_id"]: d for d in f.jobs.find({"_id": {"$in": [b[0] for b in beats]}},
+                                              {"status": 1, "lease": 1, "lease_seconds": 1, "progress": 1})}
+    out: dict[str, dict[str, Any]] = {}
+    ops: list[UpdateOne] = []
+    written: list[tuple[str, str]] = []
+    for job_id, token, progress in beats:
+        d = docs.get(job_id) or {}
+        lease = d.get("lease") or {}
+        exp = lease.get("expires_at")
+        if d.get("status") != "CLAIMED" or lease.get("worker") != worker["_id"]                 or lease.get("token_hash") != sha(token) or not isinstance(exp, datetime) or exp <= t:
+            out[job_id] = dict(LOST)
+            continue
+        secs = d.get("lease_seconds", LEASE_SECONDS)
+        sets: dict[str, Any] = {}
+        if (exp - t).total_seconds() < secs * LEASE_RENEW:
+            exp = t + timedelta(seconds=secs)
+            sets["lease.expires_at"] = exp
+        p = clean_progress(progress)
+        if p and _progress_news(d.get("progress"), p, t):
+            sets["progress"] = {**p, "at": t}
+        if sets:
+            ops.append(UpdateOne(_owned_filter(job_id, worker, token), {"$set": {**sets, "updated_at": t}}))
+            written.append((job_id, token))
+        out[job_id] = {"expires_at": exp.isoformat()}
+    if ops and quick(f.jobs).bulk_write(ops, ordered=False).matched_count != len(ops):
+        # taken back or finished between the read and the write: say which (rare, so one look each)
+        for job_id, token in written:
+            if f.jobs.find_one(_owned_filter(job_id, worker, token), {"_id": 1}) is None:
+                out[job_id] = dict(LOST)
+    return out
 
 
 def machine_beat(db: Database, worker: dict[str, Any], jobs: list[tuple[str, str, Any]]) -> dict[str, dict[str, Any]]:
     """Every job a machine works on, in one beat (phase 7 item 150): [(job_id, token, progress)] -> per job what a
-    heartbeat of its own answers, or {"code", "message"} when its lease is gone."""
+    heartbeat of its own answers, or {"code", "message"} when its lease is gone. A machine busy with long jobs
+    (every slot full) does not come to claim, but it is online: its beats count as seen."""
     out: dict[str, dict[str, Any]] = {}
+    by_factory: dict[str, tuple[store.FactoryDB, list[tuple[str, str, Any]]]] = {}
     for job_id, token, progress in jobs:
         try:
-            out[job_id] = heartbeat(db, worker, job_id, token, progress, seen=False)
+            f = on_job(db, job_id)
         except QueueError as e:
             out[job_id] = {"code": e.code, "message": e.message}
-    db.workers.update_one({"_id": worker["_id"]}, {"$set": {"last_seen": now()}})
+            continue
+        by_factory.setdefault(f.real.name, (f, []))[1].append((job_id, token, progress))
+    for f, beats in by_factory.values():
+        out.update(_beat_factory(f, worker, beats))
+    mark_seen(db, worker)
     return out
+
+
+def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, progress: Any = None) -> dict[str, Any]:
+    """One job's beat (machines from before machine_beat)."""
+    r = machine_beat(db, worker, [(job_id, token, progress)])[job_id]
+    if "code" in r:
+        raise QueueError(409, r["code"], r["message"])
+    return r
 
 
 def _release_counter(db: Database, s, job: dict[str, Any]) -> None:
