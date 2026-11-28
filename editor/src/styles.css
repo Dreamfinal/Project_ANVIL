@@ -1078,7 +1078,13 @@ label.improve-chg { display: flex; gap: 8px; align-items: flex-start; }
 .notice-pop h3 { margin: 0; }
 .notice-pop .notice-text { font-size: 15px; margin: 10px 0 14px; }
 .notice-pop .notice-go { justify-content: center; }
-.notice-pop .notice-go button { min-width: 140px; padding: 8px 18px; font-size: 14px; }
+.notice-pop .notice-go button { min-width: 220px; padding: 9px 18px; font-size: 14px; }
+/* กดค้าง 3 วิ: the button fills from the left while held, let go early and it empties */
+.notice-hold { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.notice-fill { position: absolute; inset: 0; background: rgba(255,255,255,.38); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.notice-hold.holding .notice-fill { animation-name: notice-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes notice-fill { to { transform: scaleX(1); } }
+.notice-label { position: relative; }
 .srv .k { color: var(--muted); }
 .addr { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 .pend { border: 1px solid #ecd3a3; background: var(--warn-soft); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; line-height: 1.6; }

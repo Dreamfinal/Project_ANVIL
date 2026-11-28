@@ -60,16 +60,53 @@ export function NoticeBox({ say }: { say: (msg: string) => void }) {
           onChange={(e) => setDraft(e.target.value)} />
         <div className="notice-go">
           <button className="primary" disabled={busy || !text || now === undefined} onClick={post}>📢 ประกาศ</button>
-          <span className="muted small">{now ? "ขึ้นแทนประกาศเดิม · " : ""}เด้งกลางจอของทุกคนในทีม จนกว่าเขาจะกดรับทราบ และขึ้นอีกทุกครั้งที่เข้าเว็บ จนกว่าคุณจะลบ</span>
+          <span className="muted small">{now ? "ขึ้นแทนประกาศเดิม · " : ""}เด้งกลางจอของทุกคนในทีม จนกว่าเขาจะกดค้าง 3 วิ เพื่อรับทราบ · รับทราบแล้วไม่ขึ้นอีก (กด F5 ก็ไม่ขึ้น) จนกว่าคุณจะประกาศอันใหม่</span>
         </div>
       </div>
     </>
   );
 }
 
-/** the team web: the notice in the middle of the screen, over everything, until รับทราบ. รับทราบ holds for this
- *  visit only (kept in the page, not the browser): opening the web again shows it again, like a game's patch notes,
- *  until the owner deletes it. A new notice (a new id) pops up even after รับทราบ on the old one. */
+/** the team web: the notice in the middle of the screen, over everything, until the member holds the button for 3
+ *  seconds (owner 29 Nov 2026: "ปุ่มรับทราบอะ ให้เขียนว่า "กดค้าง3วิ เพื่อรับทราบ"" · "พอน้องกดแล้ว ประกาศจะไม่ขึ้นมาอีก
+ *  เลย แม้จะกด F5 ก็จะไม่ขึ้นมา จนกว่าServer จะลบประกาศเก่า แล้วสร้างประกาศใหม่"). รับทราบ is kept in the browser by
+ *  the notice's id: F5 or opening the web again does not bring it back; a new notice (a new id) pops up again. */
+const HOLD_MS = 3000;
+const ACK_KEY = "anvil.notice.ack.v1";
+const ACK_KEPT = 20;  // ids remembered: the newest ones, enough for any notice still up
+const ackedIds = (): string[] => {
+  try { const v = JSON.parse(localStorage.getItem(ACK_KEY) || "[]"); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; }
+  catch { return []; }
+};
+const keepAck = (id: string) => {
+  try { localStorage.setItem(ACK_KEY, JSON.stringify([id, ...ackedIds().filter((x) => x !== id)].slice(0, ACK_KEPT))); }
+  catch { /* a private window: remembered for this page only (seen) */ }
+};
+
+/** รับทราบ only after a 3-second hold (mouse, finger, or Space / Enter): let go early and nothing happens */
+function HoldToAck({ onDone }: { onDone: () => void }) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<number | null>(null);
+  const stop = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } setHolding(false); };
+  const start = () => {
+    if (timer.current !== null) return;
+    setHolding(true);
+    timer.current = window.setTimeout(() => { timer.current = null; setHolding(false); onDone(); }, HOLD_MS);
+  };
+  useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
+  const isKey = (k: string) => k === " " || k === "Enter";
+  return (
+    <button className={`primary notice-hold${holding ? " holding" : ""}`} autoFocus
+      onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onBlur={stop}
+      onKeyDown={(e) => { if (isKey(e.key)) { e.preventDefault(); if (!e.repeat) start(); } }}
+      onKeyUp={(e) => { if (isKey(e.key)) stop(); }}
+      onContextMenu={(e) => e.preventDefault()}>
+      <span className="notice-fill" style={{ animationDuration: `${HOLD_MS}ms` }} />
+      <span className="notice-label">กดค้าง 3 วิ เพื่อรับทราบ</span>
+    </button>
+  );
+}
+
 export function NoticePopup({ on }: { on: boolean }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const seen = useRef(new Set<string>());
@@ -85,17 +122,20 @@ export function NoticePopup({ on }: { on: boolean }) {
     };
     ask();
     const stop = every(ask, 10000);
-    return () => { alive = false; stop(); };
+    // รับทราบ in another tab of this browser: gone here too
+    const other = (e: StorageEvent) => { if (e.key === ACK_KEY) setAck((n) => n + 1); };
+    window.addEventListener("storage", other);
+    return () => { alive = false; stop(); window.removeEventListener("storage", other); };
   }, [on]);
-  if (!notice || seen.current.has(notice.id)) return null;
-  const ack = () => { seen.current.add(notice.id); setAck((n) => n + 1); };
+  if (!notice || seen.current.has(notice.id) || ackedIds().includes(notice.id)) return null;
+  const ack = () => { seen.current.add(notice.id); keepAck(notice.id); setAck((n) => n + 1); };
   return (
     <div className="notice-back" role="dialog" aria-modal="true" aria-labelledby="notice-title">
       <div className="notice-pop">
         <h3 id="notice-title">📢 ประกาศจากหัวหน้า</h3>
         <div className="muted small">{when(notice.at)}</div>
         <div className="notice-text">{notice.text}</div>
-        <div className="notice-go"><button className="primary" autoFocus onClick={ack}>รับทราบ</button></div>
+        <div className="notice-go"><HoldToAck onDone={ack} /></div>
       </div>
     </div>
   );

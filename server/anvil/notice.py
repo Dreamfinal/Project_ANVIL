@@ -4,7 +4,8 @@
 - One notice at a time, kept in the central database (it is the Server's, not a factory's). A new one is saved over
   the one before and gets a new id, so a member who pressed รับทราบ on the old one sees the new one pop up.
 - The owner writes and deletes it (แผงขวา แท็บ เครื่อง). Approved members read it (/api/team/notice); the team web
-  shows it in the middle of the screen until รับทราบ, again at every visit, until the owner deletes it.
+  shows it in the middle of the screen until the member holds "กดค้าง 3 วิ เพื่อรับทราบ". The browser keeps that by
+  the notice's id (editor/src/Notice.tsx), so F5 never brings it back; only a new notice pops up again.
 - Deleting names the id the owner saw: a notice posted meanwhile (another window of the owner) is not taken away
   by a press made on the old one.
 
