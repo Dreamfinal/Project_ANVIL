@@ -66,6 +66,9 @@ export type EditorApi = {
   runBox?: (boxId: string) => void;
   /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49; undefined like runBox) */
   releaseStore?: (gateId: string) => void;
+  /** "BAK" (bak.ts): a 🗄 กล่อง Backup beside the box, named like it, with a copy of what sits there
+   *  (undefined: may not, or one is being made) */
+  bakBox?: (nodeId: string) => void;
   /** 📝 phase 7 item 17: the factory's Notes (names for the strip on a box) · the one pointed at in the left tab ·
    *  stick / change / take off a Note on a box (undefined: may not edit) · open one */
   notes?: NoteDoc[];

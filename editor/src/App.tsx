@@ -29,7 +29,7 @@ import { beltPipes } from "./belt";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
 import { openRoutes, routesSaved, routesWritable } from "./route";
-import { api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
+import { ALL, api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import GroupsDialog from "./projects/GroupsDialog";
 import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSteadyApi, useSteadyProps, type LiveView, type Pulses } from "./context";
@@ -46,6 +46,7 @@ import type { SideTab } from "./Palette";
 import { same, useUndo } from "./undo";
 import { KIND_ICON, forCheck, isKind, useAgentLibrary } from "./agents/useLibrary";
 import type { LibAgentInfo, PieceAt, Pick } from "./api";
+import { bakGate } from "./bak";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
 import { NoticePopup } from "./Notice";
@@ -1317,7 +1318,9 @@ function Editor() {
   /** "🗄 แบ็กอัป" (phase 7 item 163, owner 19 Nov 2026: "แค่เลือกว่าจะ backup ไปกล่องไหน (โดยไม่ต้องต่อท่อ …)"): a copy
    *  of pieces sitting at node into a 🗄 กล่อง Backup of this flow. The flow as it is now (a backup box just put down)
    *  is saved and made a version first, like ดูด / ก๊อปปี้. */
-  const backupTo = async (node: string, backup: string, pick: Pick): Promise<boolean> => {
+  const backupTo = async (node: string, backup: string, pick: Pick): Promise<boolean> => (await backupPieces(node, backup, pick)) !== null;
+  /** the same, telling how many went in (null: it could not be done; what happened is said) */
+  const backupPieces = async (node: string, backup: string, pick: Pick): Promise<number | null> => {
     try {
       await persist();
       const v = await api.publish(name, flow);
@@ -1326,12 +1329,39 @@ function Editor() {
       say(r.backed_up ? `แบ็กอัปเข้า ${label(backup)} แล้ว ${r.backed_up.toLocaleString()} ชิ้น · ของเดิมยังอยู่ที่ ${label(node)}${also}`
         : r.already ? `ไม่มีอะไรต้องแบ็กอัป: ${r.already.toLocaleString()} ชิ้นนี้มีใน ${label(backup)} อยู่แล้ว` : "ไม่มีชิ้นที่แบ็กอัปได้");
       setStockSeq((x) => x + 1);
-      return true;
+      return r.backed_up;
     } catch (e) {
       say(`แบ็กอัปไม่ได้: ${(e as Error).message}`);
-      return false;
+      return null;
     }
   };
+  /** "BAK" on a box (bak.ts, owner 29 Nov 2026): a 🗄 กล่อง Backup put beside it, named like it ("(2)" … when one has
+   *  that name), then everything sitting there copied in. The copy waits for the page to be drawn with the new box,
+   *  so the flow saved and made a version first has it. Nothing went in (only work not done yet, or it failed): the
+   *  new box is taken away again, so no empty box is left behind. */
+  const [bakOf, setBakOf] = useState<{ from: string; backup: string; going?: true } | null>(null);
+  const bakBox = (id: string) => {
+    if (bakOf) return;
+    const src = nodes.find((n) => n.id === id);
+    if (!src) return;
+    const g = { ...bakGate(nodes, src), selected: true };
+    const out = [...nodes.map((n) => ({ ...n, selected: false })), g];
+    replaceAll(src.parentId ? fitGroupInside(out, src.parentId) : out, edges);
+    setBakOf({ from: id, backup: g.id });
+  };
+  useEffect(() => {
+    if (!bakOf || bakOf.going || !nodes.some((n) => n.id === bakOf.backup)) return;
+    const { from, backup } = bakOf;
+    setBakOf({ from, backup, going: true }); // once: the page is drawn again while it goes
+    backupPieces(from, backup, ALL).then((n) => {
+      if (!n) {
+        setNodes((ns) => ns.filter((x) => x.id !== backup));
+        if (n === 0) say(`ไม่มีชิ้นที่แบ็กอัปได้ที่ ${label(from)} (ต้องเป็นงานที่เสร็จแล้ว) · จึงไม่ได้วางกล่อง Backup ไว้`);
+      }
+      setBakOf(null);
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bakOf, nodes]);
   /** "↩ คืนที่เดิม" ("เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): copies in a 🗄 กล่อง Backup go back to where each one sat,
    *  waiting for the boxes it waited for then. move: the copies that went back are gone from the backup (item 167),
    *  else they stay there too. Saved and made a version first. */
@@ -2013,6 +2043,7 @@ function Editor() {
       stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockFocus(undefined); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
+      bakBox: canRunBox && !viewOnly && !bakOf ? bakBox : undefined,
       notes: notes ?? undefined, noteLit, workLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
       openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined });
   const [board] = useState(() => editorStore(boardApi));

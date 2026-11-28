@@ -191,6 +191,7 @@ function StockStrip({ id }: { id: string }) {
   const openStock = useEditor((s) => s.openStock);
   const openWaiting = useEditor((s) => s.openWaiting);
   const runBox = useEditor((s) => s.runBox);
+  const bakBox = useEditor((s) => s.bakBox);
   if (!st) return null;
   const sits = sitting(st); // one per piece, however many pipes it waits on (phase 7 item 185)
   // what waits at a check in front (🛢 ถังจำ / IF) counts there, not here: the way is not known yet (phase 7 item 114),
@@ -218,6 +219,9 @@ function StockStrip({ id }: { id: string }) {
               + " · เปิดหน้าต่างรันให้เลือก AI ก่อนเริ่ม · ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง"}>
             ▶ ทำ</button>
         : <span className="stock-wait" title="กำลังเริ่มรอบ รอสักครู่ (หรือคุณยังไม่มีสิทธิ์รัน)">⏳</span>)}
+      {sits > 0 && <><span className="grow" />
+      {bakBox && <button className="stock-bak" onClick={(e) => { e.stopPropagation(); bakBox(id); }}
+        title="แบ็กอัปงานที่คาอยู่ที่นี่: วางกล่อง Backup ชื่อเดียวกับกล่องนี้ไว้ข้างๆ แล้วก๊อปปี้งานเข้าไปให้ (มีชื่อนี้แล้ว = ชื่อเดิมต่อด้วย (2)) · ของเดิมยังอยู่ที่นี่ · ไม่รัน ไม่ใช้ AI">BAK</button>}</>}
     </div>
   );
 }

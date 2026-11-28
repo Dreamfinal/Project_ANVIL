@@ -141,6 +141,7 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
   const openStock = useEditor((s) => s.openStock);
   const openWaiting = useEditor((s) => s.openWaiting);
   const releaseStore = useEditor((s) => s.releaseStore);
+  const bakBox = useEditor((s) => s.bakBox);
   const n = sitting(st); // one per piece, however many pipes it waits on (phase 7 item 185)
   // a gate that chooses the way (🛢 ถังจำ / IF, phase 7 item 114): what waits for it to look counts here once, not at
   // the boxes of both ways ("▶" on a box behind it takes it through)
@@ -164,6 +165,10 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}
             title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อไปจนสุดผัง (ไม่ผ่านวาล์วที่ปิดอยู่)">▶ ปล่อยออก</button>
         : <span className="stock-wait" title="กดปล่อยได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
+      {/* a 🗄 กล่อง Backup is the copy itself: no BAK of its own */}
+      {n > 0 && !backup && <><span className="grow" />
+      {bakBox && <button className="stock-bak" onClick={(e) => { e.stopPropagation(); bakBox(id); }}
+        title="แบ็กอัปงานที่คาอยู่ที่นี่: วางกล่อง Backup ชื่อเดียวกับกล่องนี้ไว้ข้างๆ แล้วก๊อปปี้งานเข้าไปให้ (มีชื่อนี้แล้ว = ชื่อเดิมต่อด้วย (2)) · ของเดิมยังอยู่ที่นี่ · ไม่รัน ไม่ใช้ AI">BAK</button>}</>}
     </div>
   );
 }

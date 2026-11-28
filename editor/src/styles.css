@@ -647,6 +647,10 @@ button.run-btn.stop:hover { background: #9e2d21; }
 /* work sitting at a box over every run (phase 7 10E) */
 .box-stock { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 8px; border-top: 1px dashed var(--line); font-size: 11px; }
 .stock-chip { font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid #d9cfae; background: #fbf6e6; color: #6b5a1e; cursor: pointer; }
+/* "BAK" at the bottom right of a box with work sitting (bak.ts, owner 29 Nov 2026) */
+.stock-bak { font-size: 10px; font-weight: 700; letter-spacing: .5px; padding: 1px 7px; border-radius: 6px; border: 1px solid #9aa7b8;
+  background: #f1f4f8; color: #44546a; cursor: pointer; }
+.stock-bak:hover { background: #44546a; color: #fff; }
 .stock-chip:hover { border-color: #b59a3c; }
 .stock-run { font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent);
   font-weight: 600; cursor: pointer; }
@@ -1556,6 +1560,9 @@ kbd { font: 11px ui-monospace, Consolas, monospace; border: 1px solid var(--line
   background: #fdf6e3; border: 1px solid #ecd9a4; }
 .stock-put select { width: auto; }
 .stock-put-note { flex-basis: 100%; }
+/* a tick box sits right before its words (the input rule above makes every input full width) */
+.stock-put label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.stock-put input[type=checkbox] { width: auto; flex: none; margin: 0; cursor: pointer; }
 /* 🕘 who did what at a box (phase 7 item 185) */
 .stock-log { margin-top: 8px; max-height: 22vh; overflow: auto; }
 .stock-log > div { padding: 1px 0 1px 12px; }
