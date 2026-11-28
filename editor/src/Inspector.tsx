@@ -16,7 +16,7 @@ import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfi
 // opened from here now and then: fetched the first time (later.tsx, phase 7 item 97)
 const ReadTestDialog = later(() => import("./ReadTestDialog"));
 const CommentsDialog = later(() => import("./CommentsDialog"));
-const PanelScreen = later(() => import("./panel/PanelScreen"));
+const PanelScreen = later(() => import("./panel/PanelSwitch")); // ชั่วคราว (item 204): new or old panel screen
 
 export type GateActions = {
   valveOpen: (gid: string) => boolean;

@@ -90,10 +90,7 @@ def build_json(body_json: str) -> str:
                                  values_doc=doc if isinstance(doc, dict) else None, summary=not body.get("with_text", True))
     except PanelError as e:
         return "error:" + str(e)
-    keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.get("with_text", True) else ())
-    out = {k: b[k] for k in keys}
-    out["random"] = [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"] if not s.get("off")]
-    return json.dumps(out, ensure_ascii=False)
+    return json.dumps(panelstore.preview(b, bool(body.get("with_text", True))), ensure_ascii=False)
 
 
 def health_json(controls_json: str) -> str:

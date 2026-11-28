@@ -2323,6 +2323,8 @@ else:
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_k5_ai_analysis_in_parts_checked_and_retried(self):
         t = "k5"
+        self.assertEqual((preview["paused"], preview["clashes"], preview["clash_problems"]), ([], [], {}),
+                         "item 204: what is paused and what clashes come with every build")
         sec = lambda h, n: f"# {h}\n" + "\n".join(f"{h} ข้อ {i} " + "ก" * 300 for i in range(n)) + "\n"  # noqa: E731
         md = sec("หน้าที่", 12) + sec("ขั้นตอน", 12) + sec("ข้อห้าม", 12) + "BAD_PANEL_ONCE\n"
         from anvil.panel import split_parts
@@ -2655,6 +2657,20 @@ else:
         """run_30419940 / job_30419940_1a82806c (14 Nov 2026): "ไม่ผ่าน" said "กลับไปอ่าน AGENTS.md" and the agent looked
         for a file that is not in the job folder. Now the job's AGENTS.md (panel values in) is a file in the job folder,
         and "ไม่ผ่าน" names its full path and the line: a "-" put in front of line 59 is fixed from that file in the
+        # item 204: a clash on the panel, and a rule that cannot be checked, are said by the flow check
+        md2 = "# งาน\nหาข่าวจาก CNN\n"
+        both = self.put_json("แผงขัดกัน.json", {**self.PANEL, "clashes": [
+            {"id": "k1", "a": {"control": "src", "values": [False]}, "b": {"control": "crypto", "values": [True]}, "why": "x"},
+            {"id": "k2", "a": {"control": "src", "values": [False]}, "b": {"control": "n", "values": [5]}, "why": "x"}]})
+        n2 = box("ag", executor={"type": "agent", "provider": "codex", "agents_md": md2, "panel": {"controls": both, "values": vals}})
+        codes = [i["code"] for i in self.admin.json("POST", "/api/compile", flow([n2], []))["issues"]]
+        self.assertIn("PANEL_CLASH_RULES", codes, "crypto is a chance and n a number: neither can be named in a rule")
+        self.assertNotIn("PANEL_CLASH", codes)
+        sw = {"id": "deep", "type": "switch", "name": "ลงลึก", "default": True, "on": {"text": "ลงลึก"}, "off": {"text": ""}}
+        holds = self.put_json("แผงขัดกันจริง.json", {**self.PANEL, "controls": self.PANEL["controls"] + [sw], "clashes": [
+            {"id": "k1", "a": {"control": "src", "values": [False]}, "b": {"control": "deep", "values": [True]}, "why": "x"}]})
+        n3 = box("ag", executor={"type": "agent", "provider": "codex", "agents_md": md2, "panel": {"controls": holds, "values": vals}})
+        self.assertIn("PANEL_CLASH", [i["code"] for i in self.admin.json("POST", "/api/compile", flow([n3], []))["issues"]])
         same session. And a long log (more than 200 KB after the pass) still ends with the line of the last check,
         not "ไม่ผ่านจนจบงาน"."""
         md = "# หน้าที่\n" + "\n" * 57 + "LIVE LIVE_DASH_ONCE BIG_LOG ใช้ต้นฉบับของรอบนี้เท่านั้น\n\nห้ามเดา\n"

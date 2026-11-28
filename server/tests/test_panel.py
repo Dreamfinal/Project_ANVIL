@@ -144,8 +144,92 @@ class OffAndOrderTests(unittest.TestCase):
         self.assertEqual(sorted(t2.split("\n")), sorted(t.split("\n")), "same lines, only the order changes")
 
 
+class PauseAndClashTests(unittest.TestCase):
+    """Phase 7 item 204 (owner 28 Nov 2026): a whole skill (group) can be paused · two skills that give opposite
+    instructions are found from the panel's clash rules."""
+    MISSING = {"id": "missing", "type": "select", "name": "เมื่อข้อมูลขาด", "group": "ตรวจข้อเท็จจริง", "default": "หยุดรอ",
+               "options": [{"label": "หยุดรอ", "text": "ข้อมูลขาดให้หยุดรอ"}, {"label": "ทำเครื่องหมาย", "text": "ข้อมูลขาดให้ทำเครื่องหมายแล้วไปต่อ"}]}
+    ASSUME = {"id": "assume", "type": "switch", "name": "ตั้งสมมติฐาน", "group": "ร่างเร็ว", "default": True,
+              "on": {"text": "ข้อมูลขาดให้ตั้งสมมติฐานแล้วร่างต่อ"}, "off": {"text": ""}}
+    READERS = {"id": "readers", "type": "multi", "name": "ผู้อ่าน", "group": "ร่างเร็ว", "default": [],
+               "options": [{"label": "นักลงทุน", "text": "เขียนให้นักลงทุน"}, {"label": "คนทั่วไป", "text": "เขียนให้คนทั่วไป"}]}
+    RULE = {"id": "k1", "a": {"control": "missing", "values": ["หยุดรอ"]}, "b": {"control": "assume", "values": [True]},
+            "why": "ข้อมูลขาด: ข้างหนึ่งให้หยุด อีกข้างให้ร่างต่อ"}
+
+    def doc(self, *rules):
+        return {**panel(SWITCH, self.MISSING, self.ASSUME, self.READERS), "clashes": list(rules)}
+
+    def test_pausing_a_skill_is_every_card_of_it_off(self):
+        b = Builder(MD, self.doc())
+        on = b.build(values())
+        self.assertIn("ข้อมูลขาดให้ตั้งสมมติฐาน", on["text"])
+        paused = b.build({**values(readers=["นักลงทุน"]), "paused": ["ร่างเร็ว"]})
+        self.assertNotIn("ตั้งสมมติฐาน", paused["text"])
+        self.assertNotIn("นักลงทุน", paused["text"])
+        self.assertIn("ข้อมูลขาดให้หยุดรอ", paused["text"], "the other skill stays")
+        self.assertEqual(paused["paused"], ["ร่างเร็ว"])
+        self.assertEqual(paused["values"]["readers"], ["นักลงทุน"], "values are kept for when the skill is used again")
+        self.assertEqual(paused["off"], [], "a paused skill does not switch its cards off one by one")
+        back = b.build({**values(readers=["นักลงทุน"]), "off": ["readers"]})
+        self.assertNotIn("นักลงทุน", back["text"], "a card switched off stays off when its skill is used again")
+        self.assertIn("ตั้งสมมติฐาน", back["text"])
+        self.assertEqual(build(MD, self.doc(), {**values(), "paused": ["ไม่มีสกิลนี้"]})["text"], on["text"])
+
+    def test_a_paused_skill_that_replaces_text_gives_the_original_back(self):
+        src = {**SWITCH, "group": "แหล่ง"}
+        b = build(MD, panel(src), {**values(src=True), "paused": ["แหล่ง"]})
+        self.assertIn("หาข่าวจาก CNN\n", b["text"])
+        self.assertNotIn("Bloomberg", b["text"])
+
+    def test_a_rule_holds_only_while_both_sides_have_their_values(self):
+        b = Builder(MD, self.doc(self.RULE))
+        self.assertEqual(b.build(values())["clashes"], ["k1"])
+        self.assertEqual(b.build(values(missing="ทำเครื่องหมาย"))["clashes"], [])
+        self.assertEqual(b.build(values(assume=False))["clashes"], [])
+        self.assertEqual(b.build({**values(), "off": ["assume"]})["clashes"], [], "a card switched off says nothing")
+        self.assertEqual(b.build({**values(), "paused": ["ร่างเร็ว"]})["clashes"], [], "nor does a paused skill")
+        self.assertEqual(b.build(values(), summary=True)["clashes"], ["k1"], "the summary says it too")
+        multi = {"id": "k2", "a": {"control": "readers", "values": ["นักลงทุน"]}, "b": {"control": "missing", "values": ["หยุดรอ"]},
+                 "why": "ทดสอบ"}
+        m = Builder(MD, self.doc(multi))
+        self.assertEqual(m.build(values(readers=["คนทั่วไป"]))["clashes"], [])
+        self.assertEqual(m.build(values(readers=["คนทั่วไป", "นักลงทุน"]))["clashes"], ["k2"], "one chosen option is enough")
+
+    def test_rules_that_cannot_be_checked_are_refused_with_why(self):
+        bad = [
+            {**self.RULE, "id": "no-control", "a": {"control": "nope", "values": ["หยุดรอ"]}},
+            {**self.RULE, "id": "bad-value", "a": {"control": "missing", "values": ["หยุด"]}},
+            {**self.RULE, "id": "one-not-true", "b": {"control": "assume", "values": [1]}},
+            {**self.RULE, "id": "same", "b": {"control": "missing", "values": ["ทำเครื่องหมาย"]}},
+            {**self.RULE, "id": "no-why", "why": " "},
+            {**self.RULE, "id": "extra", "level": "แรง"},
+            {**self.RULE, "id": "empty", "a": {"control": "missing", "values": []}},
+            {**self.RULE, "id": "k1"},
+            {**self.RULE, "id": "k1"},
+        ]
+        checked = check_panel(self.doc(*bad))
+        self.assertEqual([r["id"] for r in checked["_clashes"]], ["k1"], "only the first good rule is used")
+        cp = checked["clash_problems"]
+        self.assertIn("ไม่มีปุ่ม nope", cp["กฎ no-control"])
+        self.assertIn("ไม่มีค่า", cp["กฎ bad-value"])
+        self.assertIn("ไม่มีค่า 1", cp["กฎ one-not-true"])
+        self.assertIn("สองปุ่มที่ต่างกัน", cp["กฎ same"])
+        self.assertIn("เหตุผล", cp["กฎ no-why"])
+        self.assertIn("เท่านั้น", cp["กฎ extra"])
+        self.assertIn("อย่างน้อย 1 ค่า", cp["กฎ empty"])
+        self.assertEqual(cp["กฎ k1"], "รหัสกฎซ้ำ")
+        number = {"id": "n", "type": "number", "name": "จำนวน", "min": 1, "max": 9, "default": 3, "text": "หา {ค่า} ข่าว"}
+        rule_n = {**self.RULE, "a": {"control": "n", "values": [3]}}
+        self.assertIn("ตั้งกฎขัดกันไม่ได้", check_panel({**panel(number, self.ASSUME), "clashes": [rule_n]})["clash_problems"]["กฎ k1"])
+        self.assertEqual(check_panel({**panel(), "clashes": {"k1": 1}})["clash_problems"], {"กฎขัดกัน": "clashes ต้องเป็นรายการ"})
+        self.assertEqual(check_panel(panel(SWITCH))["clash_problems"], {}, "a panel without rules has no rule problems")
+        b = build(MD, self.doc(*bad), values())
+        self.assertEqual(b["clashes"], ["k1"])
+        self.assertEqual(b["clash_problems"], cp)
+
+
 class RollTests(unittest.TestCase):
-    CRYPTO = {"id": "crypto", "type": "chance", "name": "ข่าวคริปโต", "default": 30,
+    CRYPTO ={"id": "crypto", "type": "chance", "name": "ข่าวคริปโต", "default": 30,
               "hit": {"text": "หาข่าวคริปโต"}, "miss": {"text": ""}}
     TONE = {"id": "tone", "type": "weighted", "name": "โทน", "options": [
         {"label": "จริงจัง", "text": "เขียนจริงจัง", "weight": 50}, {"label": "ขำ", "text": "เขียนขำๆ", "weight": 20}]}

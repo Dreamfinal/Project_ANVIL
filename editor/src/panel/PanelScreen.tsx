@@ -43,9 +43,11 @@ function saveMd(name: string, text: string) {
   URL.revokeObjectURL(a.href);
 }
 
-export default function PanelScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [] }: {
+export default function PanelScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [], onTryNew }: {
   label: string; agentsMd: string; panel: PanelRef; locked: boolean; lockReason: string;
   onSaved: (ref: PanelRef) => void; onClose: () => void;
+  /** ชั่วคราว (item 204): over to the new tuning screen (PanelSwitch.tsx) */
+  onTryNew?: () => void;
   /** the Agent's settings, for "ให้ AI วิเคราะห์" (it runs on the same AI tool and machines) */
   executor?: Executor; requires?: string[];
 }) {
@@ -457,6 +459,7 @@ export default function PanelScreen({ label, agentsMd, panel, locked, lockReason
         {!locked && undo && <button onClick={undoImprove} title={`กลับไปใช้แผงก่อนกด "ปรับปรุงแผง" (${undo.count} ปุ่ม)`}>↺ ย้อนกลับแผงเดิม</button>}
         {!locked && <button onClick={() => setEditing("new")}>+ เพิ่มปุ่ม</button>}
         {!locked && <button onClick={resetAll} disabled={!changedCount && !offCount}>↺ คืนค่าทั้งแผง</button>}
+        {onTryNew && <button className="primary" onClick={onTryNew}>✨ ลองแผงแบบใหม่</button>}
         <button onClick={close}>ปิด</button>
       </div>
       {locked && <div className="ps-lock">🔒 {lockReason}</div>}

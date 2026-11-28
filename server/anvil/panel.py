@@ -1,9 +1,14 @@
 """Agent control panel (phase 4): the panel format, checking it, and building "AGENTS.md ที่ใช้จริง".
 
 A panel is kept apart from the flow as two blobs (by sha256):
-    controls  {"schema": "anvil-panel/1", "controls": [...]}            changes rarely, can be large
+    controls  {"schema": "anvil-panel/1", "controls": [...],          changes rarely, can be large
+               "group_order": [group, ...], "clashes": [rule, ...]}
     values    {"schema": "anvil-panel-values/1", "values": {id: v},    changes often, small
-               "presets": [{"name", "values"}], "preset": name|null}
+               "presets": [{"name", "values"}], "preset": name|null,
+               "off": [control id, ...], "paused": [group, ...]}
+
+A group is what the panel screen calls a skill (สกิล). Clash rules (phase 7 item 204) name two controls and the
+values of each that give opposite instructions; the build says which rules hold now (check_clashes).
 
 The original AGENTS.md is never changed. ANVIL builds the version the agent gets from the original and
 the values (no AI involved, the same values always give the same text). Random controls (chance /
@@ -182,8 +187,82 @@ def check_panel(doc: Any, size: int | None = None) -> dict[str, Any]:
             problems[cid] = bad
         else:
             usable.append(c)
+    rules, clash_problems = check_clashes(doc.get("clashes"), usable)
     return {"count": len(controls), "usable": len(usable), "problems": problems, "unsupported": unsupported,
-            "_usable": usable}
+            "clash_problems": clash_problems, "_usable": usable, "_clashes": rules}
+
+
+CLASH_TYPES = ("switch", "steps", "select", "multi")  # controls with fixed values a rule can name
+CLASH_KEYS = {"id", "a", "b", "why"}
+MAX_CLASHES = 500
+MAX_WHY = 300
+
+
+def check_clashes(raw: Any, usable: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """The panel's clash rules (phase 7 item 204, owner 28 Nov 2026: "สกิลไหนให้คำสั่งตรงข้ามกัน ต้องขึ้นแดงทั้งสองแถว").
+    A rule: {"id", "a": {"control", "values": [...]}, "b": {...}, "why"}: while control a has one of its values and
+    control b one of its values, the two give opposite instructions. A rule that cannot be checked is left out and
+    listed with why ({"กฎ <id>": why}), like a control that cannot be used; nothing is guessed (a value not among the
+    control's own values, a control that does not exist, keys the format does not have)."""
+    if raw is None:
+        return [], {}
+    if not isinstance(raw, list):
+        return [], {"กฎขัดกัน": "clashes ต้องเป็นรายการ"}
+    if len(raw) > MAX_CLASHES:
+        return [], {"กฎขัดกัน": f"มีกฎ {len(raw):,} ข้อ เกินเพดาน {MAX_CLASHES:,} ข้อต่อกล่อง"}
+    by_id = {c["id"]: c for c in usable}
+    rules: list[dict[str, Any]] = []
+    problems: dict[str, str] = {}
+    seen: set[str] = set()
+
+    def side(s: Any) -> str | None:
+        if not isinstance(s, dict) or set(s) != {"control", "values"}:
+            return "แต่ละฝั่งต้องมี control กับ values เท่านั้น"
+        c = by_id.get(s["control"]) if _str(s["control"]) else None
+        if c is None:
+            return f"ไม่มีปุ่ม {s['control']} บนแผง (หรือปุ่มนั้นใช้ไม่ได้)"
+        if c["type"] not in CLASH_TYPES:
+            return f"ปุ่ม {c['name']} เป็นชนิดที่ตั้งกฎขัดกันไม่ได้ (ได้เฉพาะ สวิตช์ ระดับเป็นขั้น เลือก 1 แบบ เลือกได้หลายอย่าง)"
+        vs = s["values"]
+        if not isinstance(vs, list) or not vs:
+            return f"ต้องบอกค่าของปุ่ม {c['name']} ที่ขัดกันอย่างน้อย 1 ค่า"
+        allowed: list[Any] = [True, False] if c["type"] == "switch" else [o["label"] for o in c["options"]]
+        for v in vs:
+            # True == 1 in Python: a switch takes only true / false, a list of labels only its own labels
+            if not any(type(v) is type(a) and v == a for a in allowed):
+                return f"ปุ่ม {c['name']} ไม่มีค่า {json.dumps(v, ensure_ascii=False)}"
+        return None
+
+    for k, r in enumerate(raw):
+        rid = r.get("id") if isinstance(r, dict) else None
+        key = f"กฎ {rid}" if _str(rid) and rid.strip() else f"กฎข้อ {k + 1}"
+        if not isinstance(r, dict) or set(r) != CLASH_KEYS:
+            problems[key] = "กฎต้องมี id, a, b, why เท่านั้น"
+            continue
+        if not (_str(rid) and rid.strip() and len(rid) <= 200):
+            problems[key] = "กฎไม่มีรหัส (id)"
+            continue
+        if rid in seen:
+            problems[key] = "รหัสกฎซ้ำ"
+            continue
+        seen.add(rid)
+        if not (_str(r["why"]) and r["why"].strip() and len(r["why"]) <= MAX_WHY):
+            problems[key] = f"ต้องบอกเหตุผลว่าขัดกันอย่างไร (ไม่เกิน {MAX_WHY} ตัวอักษร)"
+            continue
+        bad = side(r["a"]) or side(r["b"])
+        if bad is None and r["a"]["control"] == r["b"]["control"]:
+            bad = "กฎต้องเป็นปุ่มสองปุ่มที่ต่างกัน"
+        if bad:
+            problems[key] = bad
+            continue
+        rules.append(r)
+    return rules, problems
+
+
+def _clash_side_on(c: dict[str, Any], v: Any, values: list[Any]) -> bool:
+    if c["type"] == "multi":
+        return isinstance(v, list) and any(x in values for x in v)
+    return any(type(v) is type(x) and v == x for x in values)
 
 
 def order_groups(doc: Any) -> Any:
@@ -208,6 +287,14 @@ def off_ids(values_doc: Any) -> set[str]:
     but they add nothing (a replacing control leaves the original text, a random one is not rolled)."""
     off = (values_doc or {}).get("off") if isinstance(values_doc, dict) else None
     return {x for x in off if isinstance(x, str)} if isinstance(off, list) else set()
+
+
+def paused_groups(values_doc: Any) -> set[str]:
+    """Skills (groups) paused on the panel screen (phase 7 item 204): every control of the group adds nothing, as if
+    switched off on its card, and each keeps its value and its own on/off for when the skill is used again. Read the
+    same way as off_ids (the values file is checked by the screen that writes it)."""
+    p = (values_doc or {}).get("paused") if isinstance(values_doc, dict) else None
+    return {x for x in p if isinstance(x, str)} if isinstance(p, list) else set()
 
 
 PRIORITY_LINE = "หมวดด้านล่างเรียงตามความสำคัญ ถ้าค่าในหมวดต่างๆ ขัดกัน ให้ถือหมวดที่อยู่ข้างบนเป็นหลัก\n"
@@ -343,6 +430,7 @@ class Builder:
             controls_doc = order_groups(controls_doc)
         report = dict(checked if checked is not None else check_panel(controls_doc))
         self.controls = report.pop("_usable")
+        self.clashes = report.pop("_clashes", [])
         self.report = report
         text = original.replace("\r\n", "\n").replace("\r", "\n")
         if text and not text.endswith("\n"):
@@ -512,10 +600,11 @@ class Builder:
     def _build(self, values_doc: dict[str, Any] | None, summary: bool) -> dict[str, Any]:
         given = (values_doc or {}).get("values") or {}
         off = off_ids(values_doc)
+        paused = paused_groups(values_doc)
         last = self._last
         for i, c in enumerate(self.controls):
             g = given.get(c["id"])
-            o = c["id"] in off
+            o = c["id"] in off or (c.get("group") or DEFAULT_GROUP) in paused
             was = last[i]
             if was is _MISSING or was[0] != o or type(was[1]) is not type(g) or was[1] != g:
                 self._set(i, g, o)
@@ -534,9 +623,16 @@ class Builder:
             cid = self.controls[i]["id"]
             problems[cid] = self.places[i][1] if self.places[i][0] == "x" else "ค่าที่ตั้งไว้ใช้ไม่ได้ ใช้ค่าเริ่มต้นแทน"
         used = {c["id"]: v for c, v in zip(self.controls, self._used)}
+        # a rule holds while both its controls give their text (not off, not in a paused skill, placed) with one
+        # of the rule's values
+        live = {c["id"]: i for i, c in enumerate(self.controls) if not last[i][0] and i not in self._x}
+        clashes = [r["id"] for r in self.clashes
+                   if all(s["control"] in live and _clash_side_on(self.controls[live[s["control"]]], used[s["control"]], s["values"])
+                          for s in (r["a"], r["b"]))]
         out = {"problems": problems, "unsupported": self.report["unsupported"], "count": self.report["count"],
                "usable": self.report["usable"], "values": used, "slots": list(self._slots),
-               "off": [c["id"] for c in self.controls if c["id"] in off]}
+               "off": [c["id"] for c in self.controls if c["id"] in off], "paused": sorted(paused),
+               "clashes": clashes, "clash_problems": self.report["clash_problems"]}
         if summary:
             out["chars"] = sum(map(len, pieces))
             return out

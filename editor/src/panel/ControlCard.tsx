@@ -75,10 +75,9 @@ function WeightBar({ c, value, locked, set }: { c: Control; value: Record<string
 /** One control on the panel, drawn like a box on the flow: a white card with a coloured strip on the left
  *  (grey = default, blue = changed, gold dashed = rolled on every job, red = cannot be used).
  *  memo: turning one control redraws that card only (section 7, method 4). */
-function ControlCard({ c, value, changed, problem, locked: lockedAll, selected, off, onToggleOff, onChange, onReset, onEdit, onDelete, onSelect }: Props) {
-  // a card switched off cannot be turned until it is switched on again (so nobody thinks the turn does something)
-  const locked = lockedAll || off;
-  const set = (v: unknown) => onChange(c.id, v);
+/** The part of a control that is turned: a switch, a slider, buttons… (the card here and the tuning screen's strip,
+ *  phase 7 item 204, draw the same thing) */
+export function ControlBody({ c, value, locked, set }: { c: Control; value: unknown; locked: boolean; set: (v: unknown) => void }) {
   const opts = c.options ?? [];
   const labels = opts.map((o) => o.label);
   let body: React.ReactNode = null;
@@ -172,6 +171,14 @@ function ControlCard({ c, value, changed, problem, locked: lockedAll, selected, 
         placeholder={c.place?.replace != null ? "ว่างไว้ = ใช้ข้อความเดิม" : "พิมพ์ได้ (ว่างไว้ = ไม่ใส่)"} onChange={(e) => set(e.target.value)} />;
       break;
   }
+  return <>{body}</>;
+}
+
+function ControlCard({ c, value, changed, problem, locked: lockedAll, selected, off, onToggleOff, onChange, onReset, onEdit, onDelete, onSelect }: Props) {
+  // a card switched off cannot be turned until it is switched on again (so nobody thinks the turn does something)
+  const locked = lockedAll || off;
+  const set = (v: unknown) => onChange(c.id, v);
+  const body = <ControlBody c={c} value={value} locked={locked} set={set} />;
   const known = knownType(c.type);
   const random = isRandom(c);
   const say = known ? sayOf(c, value) : "";

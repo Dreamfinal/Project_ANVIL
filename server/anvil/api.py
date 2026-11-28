@@ -2840,7 +2840,7 @@ def panel_build(body: PanelBuild) -> Response:
     """Preview "AGENTS.md ที่ใช้จริง": {agents_md, controls: {sha256}, values: {sha256} or values_doc (not saved)}.
     The same builder publishing uses."""
     from .panel import PanelError
-    from .panelstore import build_box
+    from .panelstore import build_box, preview
     ref = lambda f: {"sha256": f.sha256, "size": f.size}  # noqa: E731
     try:
         b = build_box(get_db(), body.agents_md, {"controls": ref(body.controls),
@@ -2848,11 +2848,7 @@ def panel_build(body: PanelBuild) -> Response:
                       values_doc=body.values_doc, summary=not body.with_text)
     except PanelError as e:
         raise HTTPException(422, str(e))
-    # with_text = false: the panel only needs the problems and sizes (the preview pane is closed), not
-    # the whole text, which is about 1 MB for 20,000 controls
-    keys = ("problems", "unsupported", "count", "usable", "chars") + (("text", "marks") if body.with_text else ())
-    out = {k: b[k] for k in keys} | {
-        "random": [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"] if not s.get("off")]}
+    out = preview(b, body.with_text)
     # sent as it is: FastAPI's own encoder walks every value in Python, slow for 1 MB of text + 20,000 rows
     return Response(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), media_type="application/json")
 

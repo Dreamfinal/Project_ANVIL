@@ -32,16 +32,24 @@ export type Control = {
   /** number: examples at some values (the Agent gets the nearest) · text: one example */
   examples?: { at: number; text: string }[]; example?: string;
 };
-/** group_order: the box's group names top to bottom = most important first (Main too); others follow as they appear */
-export type PanelDoc = { schema: "anvil-panel/1"; controls: Control[]; group_order?: string[] };
+/** A clash rule (phase 7 item 204): while control a has one of its values and control b one of its values, the two
+ *  give opposite instructions. Only controls with fixed values (switch / steps / select / multi) can be named. */
+export type ClashSide = { control: string; values: (string | boolean)[] };
+export type ClashRule = { id: string; a: ClashSide; b: ClashSide; why: string };
+/** group_order: the box's group names top to bottom = most important first (Main too); others follow as they appear.
+ *  A group is what the panel screen calls a skill (สกิล). clashes: the rules above. */
+export type PanelDoc = { schema: "anvil-panel/1"; controls: Control[]; group_order?: string[]; clashes?: ClashRule[] };
 export type PanelPreset = { name: string; values: Record<string, unknown> };
-/** off: controls switched off on their card (value kept, nothing goes into AGENTS.md) */
-export type ValuesDoc = { schema: "anvil-panel-values/1"; values: Record<string, unknown>; presets: PanelPreset[]; preset: string | null; off?: string[] };
+/** off: controls switched off on their card (value kept, nothing goes into AGENTS.md) ·
+ *  paused: skills (groups) paused on the panel, every card of them adds nothing, each keeps its value and its off */
+export type ValuesDoc = { schema: "anvil-panel-values/1"; values: Record<string, unknown>; presets: PanelPreset[]; preset: string | null; off?: string[]; paused?: string[] };
 export type PanelBuild = {
   /** text and marks are missing when asked without the text (the preview pane is closed) */
   text?: string; marks?: [number, number][]; problems: Record<string, string>;
   unsupported: { id: string; name?: string; type?: string }[]; count: number; usable: number; chars: number;
   random: { control: string; name: string; type: string }[];
+  /** item 204: the skills paused, the clash rules that hold now (their ids), rules that cannot be checked {กฎ id: why} */
+  paused: string[]; clashes: string[]; clash_problems: Record<string, string>;
 };
 export type Extra = "image" | "plugins" | "subagents";
 export const EXTRAS: Extra[] = ["image", "plugins", "subagents"];

@@ -130,6 +130,17 @@ def build_box(db, agents_md: str, panel: dict[str, Any] | None, values_doc: dict
     return result
 
 
+PREVIEW_KEYS = ("problems", "unsupported", "count", "usable", "chars", "paused", "clashes", "clash_problems")
+
+
+def preview(b: dict[str, Any], with_text: bool) -> dict[str, Any]:
+    """What the panel screen gets for a build (POST /api/panels/build, and the team web's bridge.build_json, one answer
+    for both). with_text false: only the problems and sizes (the text is about 1 MB for 20,000 controls)."""
+    out = {k: b[k] for k in PREVIEW_KEYS + (("text", "marks") if with_text else ())}
+    out["random"] = [{"control": s["control"], "name": s["name"], "type": s["type"]} for s in b["slots"] if not s.get("off")]
+    return out
+
+
 def _panel_boxes(flow: dict[str, Any], with_main: bool = False):
     """Agent boxes with a control panel; with_main: every Agent box (they all have the Main group)."""
     for n in flow.get("nodes") or []:
@@ -151,6 +162,14 @@ def _issues_for(label: str, nid: str, b: dict[str, Any]) -> list[dict[str, Any]]
                                          f"(เช่น {next(iter(b['problems'].values()))}) ปุ่มเหล่านี้ไม่ถูกใส่ใน AGENTS.md")
     if b["unsupported"]:
         add("info", "PANEL_UNSUPPORTED", f"แผงควบคุมของกล่อง {label}: {len(b['unsupported']):,} ปุ่มเป็นชนิดที่ยังไม่รองรับ")
+    # phase 7 item 204: two skills giving opposite instructions reach the Agent as they are; the check says so
+    if b["clashes"]:
+        add("warning", "PANEL_CLASH", f"แผงควบคุมของกล่อง {label}: มีคำสั่งขัดกัน {len(b['clashes']):,} คู่ "
+                                      "Agent ถือสกิลที่อยู่อันดับสูงกว่า แต่ได้คำสั่งทั้งสองข้อ เปิดแผงควบคุมเพื่อดูและแก้")
+    if b["clash_problems"]:
+        k, why = next(iter(b["clash_problems"].items()))
+        add("warning", "PANEL_CLASH_RULES", f"แผงควบคุมของกล่อง {label}: กฎคำสั่งขัดกัน {len(b['clash_problems']):,} ข้อใช้ไม่ได้ "
+                                            f"(เช่น {k}: {why}) กฎเหล่านี้ไม่ถูกตรวจ")
     if b["chars"] > AGENTS_MD_LONG:
         add("warning", "AGENTS_MD_LONG", f"AGENTS.md ที่ใช้จริงของกล่อง {label} ยาว {b['chars']:,} ตัวอักษร "
                                          "AI อาจลืมช่วงกลาง ลองลดปุ่มหรือตัดต้นฉบับให้สั้นลง")
