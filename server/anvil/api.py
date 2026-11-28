@@ -32,7 +32,7 @@ from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentResto
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
-                     MemoryDelete, NoteCreate, NoteSave,
+                     MemoryDelete, NoteCreate, NoteSave, NoticeDelete, NoticePost,
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet, PiecePathQuery,
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
@@ -3472,6 +3472,45 @@ def member_worker_kit(x_member_ticket: str | None = Header(default=None)) -> Res
 def members_list() -> dict[str, Any]:
     from .members import listing
     return {"members": listing(get_db())}
+
+
+# ---------------------------------------------------------------- 📢 ประกาศจาก Server (phase 7 item 208)
+
+def _notice_call(fn):
+    from .notice import NoticeError
+    try:
+        return fn()
+    except NoticeError as e:
+        raise HTTPException(e.status, e.message) from None
+
+
+@app.get("/api/notice", dependencies=[Depends(require_admin)])
+def notice_get() -> dict[str, Any]:
+    """the notice up now (null: none), for the 📢 box on the machines tab"""
+    from .notice import current
+    return {"notice": current(get_db())}
+
+
+@app.get("/api/team/notice")
+def team_notice_get(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """the same notice for an approved member: the team web pops it up in the middle of the screen until รับทราบ"""
+    from .notice import current
+    return {"notice": current(get_db())}
+
+
+@app.post("/api/notice", dependencies=[Depends(require_admin)])
+def notice_post(body: NoticePost) -> dict[str, Any]:
+    """ประกาศ: put this text up for every approved member (takes the place of the notice before it)"""
+    from .notice import post
+    return {"notice": post(get_db(), body.text)}
+
+
+@app.post("/api/notice/delete", dependencies=[Depends(require_admin)])
+def notice_delete(body: NoticeDelete) -> dict[str, Any]:
+    """ลบประกาศ: the one with this id comes down from every member's screen"""
+    from .notice import drop
+    _notice_call(lambda: drop(get_db(), body.id))
+    return {"notice": None}
 
 
 PULSE_PARTS = {"workers", "valves", "inbox", "server_run"}

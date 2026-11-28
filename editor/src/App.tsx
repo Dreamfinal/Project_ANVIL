@@ -48,6 +48,7 @@ import { KIND_ICON, forCheck, isKind, useAgentLibrary } from "./agents/useLibrar
 import type { LibAgentInfo, PieceAt, Pick } from "./api";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
+import { NoticePopup } from "./Notice";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
 import MachineUpdate from "./team/MachineUpdate";
 import { useLive } from "./live";
@@ -2449,6 +2450,8 @@ function Editor() {
           </div>
         </footer>
 
+        {/* 📢 ประกาศจาก Server (phase 7 item 208): over everything, the team home too, until รับทราบ */}
+        {TEAM && <NoticePopup on={teamLinked} />}
         {TEAM && screen?.k === "home" && (
           <TeamHome current={proj?.name ?? null} say={say}
             onOpen={(n) => { setScreen(null); refreshTeamLink(); openProject(n); }} onClose={proj ? () => { setScreen(null); refreshTeamLink(); } : null} />

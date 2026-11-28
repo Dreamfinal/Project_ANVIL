@@ -3,6 +3,7 @@ import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type V
 import { colorOf, type Crew } from "./machines";
 import { TEAM, teamUrl } from "./team/mode";
 import { every, ifNew } from "./poll";
+import { NoticeBox } from "./Notice";
 
 type Props = {
   workers: WorkersState | null;
@@ -164,6 +165,8 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
           {focus.needs.length > 0 && <div className="muted small">เครื่องที่จางข้างล่าง ทำกล่องนี้ไม่ได้</div>}
         </div>
       )}
+
+      {!TEAM && <NoticeBox say={say} />}
 
       <div className="m-title">SERVER (เครื่องแม่)</div>
       <div className={`srv ${server === "online" ? "" : "off"}`}>

@@ -875,6 +875,50 @@ class ServerTests(unittest.TestCase):
         self.req("POST", f"/api/members/{m['member_id']}/suspend")
         self.assertEqual(self.req("GET", f"/api/team/flows/{q2}", headers=key)[0], 403)
 
+    def test_8n_a_notice_from_the_server(self):
+        """📢 ประกาศ (phase 7 item 208): the owner puts one up, an approved member reads it, a new one takes its place
+        with a new id, deleting names the id seen, and nobody else (asking, no key, another house) reads or writes it."""
+        far = {"X-Forwarded-For": "203.0.113.21"}
+        self.assertEqual(self.req("GET", "/api/notice"), (200, {"notice": None}))
+        s, m = self.req("POST", "/api/members/request", {"name": "ประกาศ"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=key)[0], 403, "not before the owner approves")
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "view"})
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=key), (200, {"notice": None}))
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=far)[0], 401, "no key, nothing")
+
+        # refused: empty, only spaces, not text, an unknown key, from another house, from a member
+        for bad in ({"text": ""}, {"text": "   \n "}, {"text": 5}, {}, {"text": "ก", "all": True}):
+            s, r = self.req("POST", "/api/notice", bad)
+            self.assertEqual(s, 422, (bad, r))
+        self.assertEqual(self.req("POST", "/api/notice", {"text": "x" * 4001})[0], 422, "too long for a popup")
+        self.assertEqual(self.req("POST", "/api/notice", {"text": "ก"}, far)[0], 403)
+        self.assertEqual(self.req("POST", "/api/notice", {"text": "ก"}, key)[0], 403)
+        self.assertEqual(self.req("GET", "/api/notice", headers=key)[0], 403, "the owner's view is the owner's")
+        self.assertIsNone(self.req("GET", "/api/notice")[1]["notice"], "nothing went up")
+
+        s, r = self.req("POST", "/api/notice", {"text": "  พรุ่งนี้ปิดเครื่อง 9 โมง\r\nเซฟงานก่อนนะ  "})
+        self.assertEqual(s, 200, r)
+        first = r["notice"]
+        self.assertEqual(first["text"], "พรุ่งนี้ปิดเครื่อง 9 โมง\nเซฟงานก่อนนะ")
+        self.assertTrue(first["at"].endswith("+00:00"), first)
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=key)[1]["notice"], first)
+        self.assertEqual(self.req("GET", "/api/notice")[1]["notice"], first)
+
+        second = self.req("POST", "/api/notice", {"text": "อันใหม่"})[1]["notice"]
+        self.assertNotEqual(second["id"], first["id"], "a new notice pops up again for whoever acknowledged the old one")
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=key)[1]["notice"], second)
+
+        # deleting: the id seen, said every time
+        self.assertEqual(self.req("POST", "/api/notice/delete", {})[0], 422)
+        s, r = self.req("POST", "/api/notice/delete", {"id": first["id"]})
+        self.assertEqual(s, 409, "a press on the old one never takes the newer one down")
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=key)[1]["notice"], second)
+        self.assertEqual(self.req("POST", "/api/notice/delete", {"id": second["id"]}, key)[0], 403)
+        self.assertEqual(self.req("POST", "/api/notice/delete", {"id": second["id"]}), (200, {"notice": None}))
+        self.assertEqual(self.req("GET", "/api/team/notice", headers=key), (200, {"notice": None}))
+        self.assertEqual(self.req("POST", "/api/notice/delete", {"id": second["id"]})[0], 404, "gone already")
+
     def test_8r_the_pipes_as_laid(self):
         """〰 เส้นท่อ.json (phase 7 item 165): the owner and a member who may edit keep the pipes in the folder; a
         view-only member draws them but may not write them; a flow not open to the team is not there; a body that is

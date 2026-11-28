@@ -26,6 +26,10 @@ export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
 /** an example's name as stored: no / \ : * ? " < > | and no comma (Codex takes pictures as a comma list) */
 export const exampleName = (n: string) => n.replace(/[,/\\:*?"<>|\x00-\x1f]/g, "_").replace(/^[ .]+|[ .]+$/g, "") || "ตัวอย่าง";
 
+/** 📢 a notice from the Server (phase 7 item 208): every approved member sees it in the middle of their screen */
+export type Notice = { id: string; text: string; at: string };
+export const NOTICE_MAX = 4000;
+
 /** a refused call: the Thai message, plus the Server's code and info when it gave them (e.g. RUNNING + the runs in the way) */
 export class ApiError extends Error {
   constructor(message: string, readonly code?: string, readonly info?: unknown) { super(message); }
@@ -608,6 +612,11 @@ export const api = {
   newJoinToken: () => call<{ join_token: string }>("POST", "/api/join-token"),
   gateway: () => call<Gateway>("GET", "/api/gateway"),
   setGateway: (open: boolean) => call<Gateway>("POST", "/api/gateway", { open }),
+  /** 📢 ประกาศจาก Server (phase 7 item 208): the one notice up now (null: none) · put one up (takes the place of the
+   *  one before) · take down the one seen (its id: a newer one stays) */
+  notice: () => call<{ notice: Notice | null }>("GET", "/api/notice"),
+  postNotice: (text: string) => call<{ notice: Notice }>("POST", "/api/notice", { text }),
+  deleteNotice: (id: string) => call<{ notice: null }>("POST", "/api/notice/delete", { id }),
   backups: () => call<Backups>("GET", "/api/backups"),
   backupNow: () => call<BackupInfo>("POST", "/api/backups"),
   revealBackups: () => call<{ opened: string; picked: string | null }>("POST", "/api/backups/reveal"),

@@ -197,6 +197,17 @@ class WorkerPause(Strict):
     paused: bool
 
 
+class NoticePost(Strict):
+    """📢 ประกาศ (phase 7 item 208): the text every approved member sees in the middle of their screen. Takes the
+    place of the notice up before it. Empty or only spaces is refused, never a blank popup."""
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class NoticeDelete(Strict):
+    """ลบประกาศ: the id of the notice the owner saw, so a press on an old one never takes a newer one down."""
+    id: Text
+
+
 # ---------------------------------------------------------------- ▶ runs and gates (phase 7 item 124)
 
 class RunStop(Strict):
