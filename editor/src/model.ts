@@ -1,6 +1,7 @@
 import type { Connection } from "@xyflow/react";
 import type {
   AnvilEdge, AnvilNode, BoxData, BoxNode, Executor, Flow, FlowEdge, FlowNode, GateData, GateNode, GroupData, GroupNode, MemoryKey,
+  StickerMark, StickerNode,
 } from "./types";
 
 // ---------- sizes ----------
@@ -250,6 +251,7 @@ export function descendants(id: string, nodes: AnvilNode[]): Set<string> {
 }
 
 export function nodeSize(n: AnvilNode): { w: number; h: number } {
+  if (n.type === "sticker") return { w: n.measured?.width ?? stickerSize(n.data.mark).w, h: n.measured?.height ?? stickerSize(n.data.mark).h };
   if (n.type === "box") return { w: n.measured?.width ?? BOX_W, h: n.measured?.height ?? boxHeight(n.data) };
   if (n.type === "gate") return { w: n.measured?.width ?? GATE_W, h: n.measured?.height ?? gateHeight(n.data) };
   return { w: (n.width ?? n.measured?.width ?? 400) as number, h: (n.height ?? n.measured?.height ?? 260) as number };
@@ -260,6 +262,35 @@ export function applyVisibility(nodes: AnvilNode[]): AnvilNode[] {
   const hidden = new Set<string>();
   for (const n of nodes) if (n.type === "group" && n.data.collapsed) descendants(n.id, nodes).forEach((d) => hidden.add(d));
   return nodes.map((n) => (!!n.hidden === hidden.has(n.id) ? n : { ...n, hidden: hidden.has(n.id) }));
+}
+
+// ---------- 🏷 stickers ----------
+/** the stickers on the "สติ๊กเกอร์" shelf, in order (owner 27 Nov 2026): name · what it shows · its own colour.
+ *  The server keeps the same list of marks (compile.STICKER_MARKS) */
+export const STICKERS: { mark: StickerMark; name: string; text: string; color: string }[] = [
+  { mark: "check", name: "ติ๊กถูก", text: "✓", color: "#2e9d5b" },
+  { mark: "cross", name: "กากบาท", text: "✕", color: "#c23b30" },
+  ...(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] as const).map((d) => ({ mark: d, name: `เลข ${d}`, text: d, color: "#2f6fdb" })),
+  { mark: "good", name: "Good", text: "Good", color: "#2e9d5b" },
+  { mark: "normal", name: "Normal", text: "Normal", color: "#c79a12" },
+  { mark: "bad", name: "Bad", text: "Bad", color: "#c23b30" },
+];
+const STICKER_BY_MARK = new Map(STICKERS.map((s) => [s.mark, s]));
+export const stickerInfo = (mark: StickerMark) => STICKER_BY_MARK.get(mark) ?? STICKERS[0];
+export const isStickerMark = (v: unknown): v is StickerMark => typeof v === "string" && STICKER_BY_MARK.has(v as StickerMark);
+/** a round badge for ✓ ✕ and the numbers, a wider one for the words (styles.css .sticker) */
+export const stickerSize = (mark: StickerMark) => (stickerInfo(mark).text.length > 1 ? { w: 84, h: 34 } : { w: 40, h: 40 });
+/** a palette kind "sticker:<mark>" → the mark (null: not a sticker) */
+export const stickerOfKind = (kind: string): StickerMark | null => {
+  const m = kind.startsWith("sticker:") ? kind.slice(8) : "";
+  return isStickerMark(m) ? m : null;
+};
+
+export function newSticker(mark: StickerMark, position: { x: number; y: number }, parentId?: string): StickerNode {
+  return {
+    id: uid("s"), type: "sticker", position, ...(parentId ? { parentId, extent: "parent" as const } : {}),
+    data: { label: stickerInfo(mark).name, inputs: [], outputs: [], mark },
+  };
 }
 
 // ---------- factories ----------
@@ -722,6 +753,9 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
     if (n.type === "gate") {
       return { ...base, kind: "gate", gate: { type: n.data.gtype, ...n.data.config } };
     }
+    if (n.type === "sticker") {
+      return { ...base, kind: "sticker", sticker: { mark: n.data.mark, ...(n.data.color ? { color: n.data.color } : {}) } };
+    }
     const size = n.data.collapsed && n.data.expanded ? n.data.expanded : nodeSize(n);
     return { ...base, kind: "group", w: Math.round(size.w), h: Math.round(size.h), collapsed: n.data.collapsed };
   });
@@ -764,6 +798,13 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
       const g: GateNode = { ...common, type: "gate", data: {
         label: f.label, ...detailOf(f), gtype: type, config, inputs: f.inputs ?? [], outputs: f.outputs ?? [] } };
       return g;
+    }
+    if (f.kind === "sticker") {
+      // a mark this screen does not know shows as ✓ (the server's check says it is wrong)
+      const mark = isStickerMark(f.sticker?.mark) ? f.sticker.mark : "check";
+      const st: StickerNode = { ...common, type: "sticker", data: { label: stickerInfo(mark).name, inputs: [], outputs: [], mark,
+        ...(typeof f.sticker?.color === "string" && f.sticker.color ? { color: f.sticker.color } : {}) } };
+      return st;
     }
     const data: GroupData = { label: f.label, ...detailOf(f), inputs: f.inputs ?? [], outputs: f.outputs ?? [], collapsed: !!f.collapsed,
       expanded: { w: f.w ?? 420, h: f.h ?? 260 } };

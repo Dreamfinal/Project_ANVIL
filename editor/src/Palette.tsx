@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GateSymbol } from "./GateNode";
-import { DATA_GATES, FACTORY_GATES, GATE_INFO } from "./model";
+import { DATA_GATES, FACTORY_GATES, GATE_INFO, STICKERS, stickerOfKind } from "./model";
+import { StickerFace } from "./StickerNode";
 
 type Props = {
   /** dropped on the canvas at this screen point */
@@ -51,6 +52,15 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
   const dragRef = useRef<Drag | null>(null);
   const setDrag = (d: Drag | null) => { dragRef.current = d; setDragState(d); };
   const start = useRef<{ x: number; y: number } | null>(null);
+  // 🏷 the sticker shelf (owner 27 Nov 2026: "พอกดที่หมวด จะมีแผงสติ๊กเกอร์งอกขึ้นมาให้ ลากสติ๊กเกอร์ไปวาง ลากจนพอใจก็กด
+  // กากบาททิ้งปิดแผงไป"): it opens beside this strip, so the stickers take no room from the boxes and gates
+  const asideRef = useRef<HTMLElement>(null);
+  const [shelf, setShelf] = useState<{ left: number; top: number } | null>(null);
+  const toggleShelf = (e: React.MouseEvent) => {
+    if (shelf) { setShelf(null); return; }
+    const a = asideRef.current?.getBoundingClientRect(), row = e.currentTarget.getBoundingClientRect();
+    setShelf({ left: (a?.right ?? row.right) + 8, top: Math.max(8, Math.min(row.top - 40, window.innerHeight - 330)) });
+  };
 
   useEffect(() => {
     if (!drag) return;
@@ -92,7 +102,7 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
   );
 
   return (
-    <aside className={`palette${collapsed ? " collapsed" : ""}`}>
+    <aside ref={asideRef} className={`palette${collapsed ? " collapsed" : ""}`}>
       <div className="panel-head">
         {!collapsed && (
           <span className="side-tabs" role="tablist">
@@ -116,16 +126,51 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
       {[...DATA_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">โรงงานอื่น</div>}
       {[...FACTORY_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
+      {collapsed ? <div className="palette-sep" /> : <div className="palette-title">สติ๊กเกอร์</div>}
+      <div className={`part${shelf ? " part-on" : ""}`} role="button" tabIndex={0} aria-expanded={!!shelf} aria-label="แผงสติ๊กเกอร์"
+        title={"สติ๊กเกอร์ ✓ ✕ ตัวเลข Good / Normal / Bad\nแปะไว้ดูเองในผัง ไม่มีผลกับงาน\nกดเพื่อเปิดแผง แล้วลากสติ๊กเกอร์ไปวาง"}
+        onClick={toggleShelf} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}>
+        <span className="part-icon"><StickerFace mark="check" mini /></span>{!collapsed && <span className="part-name">แผงสติ๊กเกอร์ {shelf ? "‹" : "›"}</span>}
+      </div>
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เร็วๆ นี้</div>}
       {COMING_SOON.map((c) => item(c.kind, c.name, c.hint, <GateSymbol kind={c.kind} size={26} />, true, true))}
       {/* 📝 the Notes come right after "เร็วๆ นี้" in the same list (owner 10 Nov 2026: "ไม่ควรแยกออกมา มันจะเยอะไป") */}
       {!collapsed && <><div className="palette-title">📝 Note</div>{notes}</>}
       </>}
-      {drag?.moved && (
-        <div className={`drag-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>
-          {drag.label}{drag.over ? "" : " · ปล่อยบนผัง"}
+      {shelf && (
+        <div className="sticker-shelf" style={{ left: shelf.left, top: shelf.top }} role="dialog" aria-label="แผงสติ๊กเกอร์">
+          <div className="sticker-shelf-head">
+            <b>สติ๊กเกอร์</b>
+            <button className="icon-btn" onClick={() => setShelf(null)} title="ปิดแผง" aria-label="ปิดแผงสติ๊กเกอร์">✕</button>
+          </div>
+          <div className="muted small">ลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม · ไม่มีผลกับงาน</div>
+          {/* three rows: ✓ ✕ · the numbers · the words */}
+          {[STICKERS.slice(0, 2), STICKERS.slice(2, 12), STICKERS.slice(12)].map((row, i) => (
+          <div key={i} className="sticker-grid">
+            {row.map((st) => (
+              <div key={st.mark} className="sticker-slot" role="button" tabIndex={0} aria-label={`สติ๊กเกอร์ ${st.name}`}
+                title={`${st.name}\nลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม`} onPointerDown={grab(`sticker:${st.mark}`, st.name)}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onClick(`sticker:${st.mark}`); }}>
+                <StickerFace mark={st.mark} />
+              </div>
+            ))}
+          </div>
+          ))}
         </div>
       )}
+      {drag?.moved && (() => {
+        const mark = stickerOfKind(drag.kind);
+        // a sticker is dragged as itself
+        return mark ? (
+          <div className={`drag-ghost sticker-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>
+            <StickerFace mark={mark} />{drag.over ? "" : <span> ปล่อยบนผัง</span>}
+          </div>
+        ) : (
+          <div className={`drag-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>
+            {drag.label}{drag.over ? "" : " · ปล่อยบนผัง"}
+          </div>
+        );
+      })()}
     </aside>
   );
 }

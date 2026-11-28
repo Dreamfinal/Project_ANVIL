@@ -276,6 +276,35 @@ class CompileTests(unittest.TestCase):
         self.assertTrue(clock(days=[0, 1, 2, 3, 4])["ok"])
         self.assertTrue(clock()["ok"])
 
+    def test_stickers_are_only_marks(self):
+        def sticker(nid, parent=None, **s):
+            return {"id": nid, "kind": "sticker", "parent": parent, "label": nid, "x": 0, "y": 0,
+                    "inputs": [], "outputs": [], "sticker": {"mark": "check", **s}}
+        chain = [edge("e1", "a", "out", "b", "in")]
+        # stuck on the canvas and inside a group: the run is the same as without them
+        r = compile_flow(flow([box("a"), box("b"), group("g", ins=(), outs=()), sticker("s1"),
+                               sticker("s2", parent="g", mark="7", color="#c23b30")], chain))
+        self.assertTrue(r["ok"], r["issues"])
+        self.assertEqual(sorted(r["boxes"]), ["a", "b"])
+        self.assertEqual(targets(r, "a:out"), [("b", "in")])
+        self.assertIn("GROUP_EMPTY", codes(r, "info"))  # a sticker is not a box inside the group
+        # what a sticker may not be
+        for bad in ({"mark": "star"}, {"mark": "check", "color": "red"}, {"mark": "check", "size": 2}):
+            n = sticker("s")
+            n["sticker"] = bad
+            self.assertIn("STICKER", codes(compile_flow(flow([box("a"), box("b"), n], chain)), "error"), bad)
+        no_data = sticker("s")
+        del no_data["sticker"]
+        self.assertIn("STICKER", codes(compile_flow(flow([box("a"), box("b"), no_data], chain)), "error"))
+        with_port = sticker("s")
+        with_port["outputs"] = [{"id": "out", "name": "out"}]
+        self.assertIn("STICKER", codes(compile_flow(flow([box("a"), box("b"), with_port], chain)), "error"))
+        # no pipe reaches a sticker · it sits in a group or on the canvas · its id is its own
+        r = compile_flow(flow([box("a"), box("b"), sticker("s")], [*chain, edge("e2", "s", "out", "b", "in")]))
+        self.assertIn("EDGE_NODE", codes(r, "error"))
+        self.assertIn("PARENT_NOT_GROUP", codes(compile_flow(flow([box("a"), box("b"), sticker("s", parent="a")], chain)), "error"))
+        self.assertIn("NODE_DUP", codes(compile_flow(flow([box("a"), box("b"), sticker("a")], chain)), "error"))
+
 
 SHA = "a" * 64
 

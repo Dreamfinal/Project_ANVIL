@@ -178,10 +178,17 @@ export type GateData = {
   outputs: Port[];
 };
 
+/** 🏷 a sticker (owner 27 Nov 2026: "มันไม่มีฟังค์ชั่นอะไร แค่ใช้เป็นเหมือนสติ๊กเกอร์ แปะไว้ในผังเฉยๆ"): a mark stuck on the
+ *  canvas, moved like a box, never part of a run. label = the mark's name (for messages); inputs / outputs are always
+ *  empty, so code that walks every node's ports finds none */
+export type StickerMark = "check" | "cross" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "good" | "normal" | "bad";
+export type StickerData = { label: string; detail?: string; inputs: Port[]; outputs: Port[]; mark: StickerMark; color?: string };
+
 export type BoxNode = Node<BoxData, "box">;
 export type GroupNode = Node<GroupData, "group">;
 export type GateNode = Node<GateData, "gate">;
-export type AnvilNode = BoxNode | GroupNode | GateNode;
+export type StickerNode = Node<StickerData, "sticker">;
+export type AnvilNode = BoxNode | GroupNode | GateNode | StickerNode;
 /** a pipe's look (owner 10 Nov 2026: "ตัวเส้นที่เชื่อมแต่ละอันอะ ควร customize ได้นะ แบบลากขึ้นลากลงได้ หรือเติมสีได้"):
  *  color = its colour (missing: the usual grey) · lane = laid by hand (missing: laid by route.ts by itself,
  *  never on top of another pipe). lane: the pipe's free coordinates in turn, x of its first upright piece, y of the level piece
@@ -194,7 +201,8 @@ export type AnvilEdge = Edge<{ maxHops?: number | null } & PipeLook>;
 export type FlowEndpoint = { node: string; port: string };
 export type FlowNode = {
   id: string;
-  kind: "box" | "group" | "gate";
+  kind: "box" | "group" | "gate" | "sticker";
+  sticker?: { mark: StickerMark; color?: string };
   gate?: { type: GateType } & GateConfig;
   parent: string | null;
   label: string;

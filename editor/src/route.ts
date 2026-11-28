@@ -28,6 +28,7 @@ export function snapshot(s: ReactFlowState): Layout {
   const lookup = s.nodeLookup as Map<string, InternalNode>;
   const nodes: LayoutNode[] = [];
   for (const n of lookup.values()) {
+    if (n.type === "sticker") continue; // 🏷 pipes may pass under a sticker: it is only a mark stuck on top
     const at = n.internals.positionAbsolute, hb = n.internals.handleBounds;
     const inner = (list: NonNullable<typeof hb>["source"] | undefined) => {
       const out: number[] = [];

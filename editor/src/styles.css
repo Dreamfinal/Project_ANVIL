@@ -163,6 +163,24 @@ select + textarea, select + select { margin-top: 6px; }
 .drag-ghost { position: fixed; z-index: 200; pointer-events: none; background: #1d1d1b; color: #fff; font-size: 12px;
   padding: 4px 10px; border-radius: 6px; opacity: 0.85; }
 .drag-ghost.ok { background: var(--accent); }
+/* ---------- 🏷 stickers (owner 27 Nov 2026): a mark stuck on the canvas, no ports, no part in a run ---------- */
+.sticker { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 700;
+  font-size: 20px; line-height: 1; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); box-sizing: border-box; cursor: grab; }
+.sticker.sticker-word { border-radius: 99px; font-size: 15px; letter-spacing: 0.02em; }
+.sticker.sticker-mini { font-size: 13px; border-width: 1.5px; box-shadow: none; }
+.sticker.selected { box-shadow: 0 0 0 2px var(--ink), 0 1px 4px rgba(0, 0, 0, 0.25); }
+.part.part-on { background: #f3f2ee; border-color: var(--line-strong); }
+.sticker-shelf { position: fixed; z-index: 150; width: 290px; background: var(--panel); border: 1px solid var(--line-strong);
+  border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); padding: 8px 10px 12px; user-select: none; }
+.sticker-shelf-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; font-size: 13px; }
+.sticker-shelf-head .icon-btn { font-size: 15px; }
+.sticker-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.sticker-slot { touch-action: none; border-radius: 99px; }
+.sticker-slot:hover .sticker { transform: scale(1.08); }
+.sticker-slot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drag-ghost.sticker-ghost { display: flex; align-items: center; gap: 6px; background: transparent; padding: 0; opacity: 0.9; color: var(--ink); }
+.drag-ghost.sticker-ghost.ok { background: transparent; }
+.sticker-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-weight: 600; }
 .canvas { position: relative; min-height: 0; }
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; }
 
@@ -1574,6 +1592,8 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .show-details .node-detail { visibility: visible; opacity: 1; transition: none; }
 /* the box the mouse is on comes in front, so its card is not under the box next to it */
 .react-flow__node-box:hover, .react-flow__node-gate:hover { z-index: 1000 !important; }
+/* 🏷 a sticker stays on top of everything on the board, even a box lifted by the mouse (it is stuck onto it) */
+.react-flow__node-sticker { z-index: 1001 !important; }
 .react-flow.far .node-detail { display: none !important; }
 /* grows with the text (the whole detail in view while typing), up to a size that still leaves the panel usable */
 .detail-input { width: 100%; box-sizing: border-box; font-size: 13px; line-height: 1.5; min-height: 60px; max-height: 360px; margin-top: 0;

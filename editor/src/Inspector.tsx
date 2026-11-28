@@ -4,13 +4,14 @@ import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
 import { MemoryFields } from "./MemoryGate";
-import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, uid } from "./model";
+import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid } from "./model";
+import { StickerFace } from "./StickerNode";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import { dropUnsaved, useUnsaved } from "./agents/unsaved";
 import { emptyPanel, emptyValues } from "./panel/model";
 import { useMainCount } from "./panel/mainCount";
 import { EXTRAS } from "./types";
-import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, ValuesDoc } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, StickerData, ValuesDoc } from "./types";
 
 // opened from here now and then: fetched the first time (later.tsx, phase 7 item 97)
 const ReadTestDialog = later(() => import("./ReadTestDialog"));
@@ -42,22 +43,28 @@ export type GateActions = {
 /** the colour of a 📥 กล่องเก็บของ or a 🗄 กล่อง Backup on the canvas (owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า
  *  กล่องของเสียเป็นสีแดง … ฉันจะได้ปรับสีเองได้") */
 function BoxColor({ c, cfg, usual }: { c: GateConfig; cfg: (p: Partial<GateConfig>) => void; usual: string }) {
-  const color = c.color;
-  const custom = !!color && !PIPE_COLORS.some((p) => p.v === color);
   return (
     <div className="field"><label>สีกล่อง</label>
-      <div className="pipe-colors">
-        <button className={`pipe-sw none${!color ? " on" : ""}`} title={`สีปกติ (${usual})`} onClick={() => cfg({ color: undefined })}>ปกติ</button>
-        {PIPE_COLORS.map((p) => (
-          <button key={p.v} className={`pipe-sw${color === p.v ? " on" : ""}`} style={{ background: p.v }} title={p.name}
-            aria-label={p.name} onClick={() => cfg({ color: p.v })} />
-        ))}
-        <label className={`pipe-sw custom${custom ? " on" : ""}`} title="เลือกสีเอง" style={custom ? { background: color } : undefined}>
-          {custom ? "" : "🎨"}
-          <input type="color" value={color ?? "#2f6fdb"} onChange={(e) => cfg({ color: e.target.value })} />
-        </label>
-      </div>
+      <ColorSwatches color={c.color} usual={`สีปกติ (${usual})`} start="#2f6fdb" onPick={(color) => cfg({ color })} />
       <div className="muted small">เช่น กล่องของดีเป็นสีฟ้า กล่องของเสียเป็นสีแดง · 🎨 = เลือกสีเองได้ทุกสี</div>
+    </div>
+  );
+}
+
+/** the colour row of a 📥 / 🗄 box and a 🏷 sticker: "ปกติ" (undefined) · the pipe colours · 🎨 any colour (start = where 🎨 opens) */
+function ColorSwatches({ color, usual, start, onPick }: { color?: string; usual: string; start: string; onPick: (c: string | undefined) => void }) {
+  const custom = !!color && !PIPE_COLORS.some((p) => p.v === color);
+  return (
+    <div className="pipe-colors">
+      <button className={`pipe-sw none${!color ? " on" : ""}`} title={usual} onClick={() => onPick(undefined)}>ปกติ</button>
+      {PIPE_COLORS.map((p) => (
+        <button key={p.v} className={`pipe-sw${color === p.v ? " on" : ""}`} style={{ background: p.v }} title={p.name}
+          aria-label={p.name} onClick={() => onPick(p.v)} />
+      ))}
+      <label className={`pipe-sw custom${custom ? " on" : ""}`} title="เลือกสีเอง" style={custom ? { background: color } : undefined}>
+        {custom ? "" : "🎨"}
+        <input type="color" value={color ?? start} onChange={(e) => onPick(e.target.value)} />
+      </label>
     </div>
   );
 }
@@ -297,7 +304,7 @@ type Props = {
   /** what the flow check says about the selected pipe (why it is red) */
   edgeIssues?: { level: string; code: string; message: string }[];
   gateActions: GateActions;
-  onNodeData: (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => void;
+  onNodeData: (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData> | Partial<StickerData>) => void;
   onRemovePort: (id: string, portId: string) => void;
   onEdgeData: (id: string, maxHops: number | null) => void;
   /** a pipe's colour / laid by hand (undefined: may not edit) */
@@ -1369,7 +1376,22 @@ function Inspector(p: Props) {
     );
   }
 
-  const set = (patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => p.onNodeData(n.id, patch);
+  const set = (patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData> | Partial<StickerData>) => p.onNodeData(n.id, patch);
+
+  if (n.type === "sticker") {
+    const d = n.data, info = stickerInfo(d.mark);
+    return (
+      <div className="inspector">
+        <h3>สติ๊กเกอร์</h3>
+        <div className="sticker-pick"><StickerFace mark={d.mark} color={d.color} /><span>{info.name}</span></div>
+        <div className="field"><label>สี</label>
+          <ColorSwatches color={d.color} usual="สีของสติ๊กเกอร์นี้เอง" start={info.color} onPick={(color) => set({ color })} />
+        </div>
+        <div className="muted small">สติ๊กเกอร์เป็นแค่ป้ายแปะไว้ดูเอง ไม่มีผลกับงาน · ลากย้ายที่ได้เหมือนกล่อง · Delete เพื่อลบ</div>
+        <button className="danger" onClick={() => p.onDeleteNode(n.id)}>ลบสติ๊กเกอร์</button>
+      </div>
+    );
+  }
 
   if (n.type === "gate") {
     return <GateInspector id={n.id} d={n.data} set={set} actions={p.gateActions}

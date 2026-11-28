@@ -83,7 +83,7 @@ export const agentIds = (flow: Flow) =>
   [...new Set(flow.nodes.map((n) => n.executor?.agent?.id).filter((x): x is string => !!x))];
 
 type Facet = { node?: string; edge?: string; what: string; value: string };
-const KIND_NAME: Record<FlowNode["kind"], string> = { box: "กล่อง", group: "กรอบ", gate: "เกต" };
+const KIND_NAME: Record<FlowNode["kind"], string> = { box: "กล่อง", group: "กรอบ", gate: "เกต", sticker: "สติ๊กเกอร์" };
 
 /** a flow taken apart into the things a person changes, each as text to compare: positions on the canvas
  *  are left out (moving a box around is not a change worth a warning) */

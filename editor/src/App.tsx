@@ -13,6 +13,7 @@ import SnapGuides from "./SnapGuides";
 import { keepOffPorts, sameGuides, snapDrag, type Guide } from "./snap";
 import GateNode from "./GateNode";
 import GroupNode, { GROUP_DRAG } from "./GroupNode";
+import StickerNode from "./StickerNode";
 import Inspector from "./Inspector";
 import Palette from "./Palette";
 import { groupBoxes, groupEntries, toSettings, type PortInput } from "./runSettings";
@@ -35,9 +36,9 @@ import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSte
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
-  ZONE_TOP, arrangeNodes, asStore, fitGroupInside, groupPortsHeight, groupSelection, groupSides, placeInGroup, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, nodeSize, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+  ZONE_TOP, arrangeNodes, asStore, fitGroupInside, groupPortsHeight, groupSelection, groupSides, placeInGroup, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, newSticker, nodeSize, stickerInfo, stickerOfKind, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
-import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef } from "./types";
+import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef, StickerData, StickerMark } from "./types";
 import AgentDrawer from "./agents/AgentShelf";
 import ProjectsTab from "./ProjectsTab";
 import NotesTab, { NoteDialog } from "./NotesTab";
@@ -62,14 +63,15 @@ const AgentEditor = later(() => import("./agents/AgentEditor"));
 const EditHistory = later(() => import("./share/EditHistory"));
 const SaveSlots = later(() => import("./share/SaveSlots"));
 
-const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode };
+const nodeTypes = { box: BoxNode, group: GroupNode, gate: GateNode, sticker: StickerNode };
 // what the canvas is given that never changes: made once, so React Flow and its mini map are not set up again at every
 // redraw of the page (phase 7 item 97: the map's colour functions, made anew each time, redrew every box on it)
 const EDGE_OPTIONS = { markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } };
 const FIT_OPTIONS = { padding: 0.15 };
 const DELETE_KEYS = ["Delete", "Backspace"];
 const MULTI_KEYS = ["Control", "Meta"];
-const mapColor = (n: AnvilNode) => (n.type === "group" ? "rgba(225, 222, 212, 0.55)" : n.type === "gate" ? "#8a8f98" : "#4f6fae");
+const mapColor = (n: AnvilNode) => (n.type === "group" ? "rgba(225, 222, 212, 0.55)" : n.type === "gate" ? "#8a8f98"
+  : n.type === "sticker" ? n.data.color ?? stickerInfo(n.data.mark).color : "#4f6fae");
 const mapStroke = (n: AnvilNode) => (n.type === "group" ? "#9a958a" : "transparent");
 // every pipe: the usual bezier, plus dots running along it while a run is watched (phase 5 D)
 const edgeTypes = { default: FlowEdge };
@@ -1391,7 +1393,8 @@ function Editor() {
     return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   }, []);
   const clickPart = useCallback((kind: string) => {
-    if (kind === "box") addBox(); else if (kind === "group") addGroup(); else addGate(kind);
+    const mark = stickerOfKind(kind);
+    if (mark) addSticker(mark); else if (kind === "box") addBox(); else if (kind === "group") addGroup(); else addGate(kind);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, edges]);
   const dropPart = useCallback((kind: string, clientX: number, clientY: number) => {
@@ -1411,13 +1414,16 @@ function Editor() {
       }
     }
     const base = parent ? rf.getInternalNode(parent.id)!.internals.positionAbsolute : { x: 0, y: 0 };
-    const at = { x: p.x - base.x - 60, y: p.y - base.y - 20 };
+    // a sticker lands centred on the pointer, a box a little to its right
+    const mark = stickerOfKind(kind);
+    const half = mark ? nodeSize(newSticker(mark, { x: 0, y: 0 })) : null;
+    const at = half ? { x: p.x - base.x - half.w / 2, y: p.y - base.y - half.h / 2 } : { x: p.x - base.x - 60, y: p.y - base.y - 20 };
     const pid = parent?.id;
-    const made = kind === "box" ? newBox(at, pid) : kind === "group" ? newGroup(at, pid) : newGate(kind, at, pid);
+    const made = mark ? newSticker(mark, at, pid) : kind === "box" ? newBox(at, pid) : kind === "group" ? newGroup(at, pid) : newGate(kind, at, pid);
     // dropped into a group: not onto its port names (item 141)
     if (parent?.type === "group") made.position = placeInGroup(parent.data, nodeSize(parent).w, at, nodeSize(made as AnvilNode));
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), { ...made, selected: true } as AnvilNode], edges);
-    if (parent) say(`วาง${kind === "box" ? "กล่อง" : kind === "group" ? "กรุ๊ป" : "เกต"}ลงในกรุ๊ป "${parent.data.label}" แล้ว`);
+    if (parent) say(`วาง${mark ? "สติ๊กเกอร์" : kind === "box" ? "กล่อง" : kind === "group" ? "กรุ๊ป" : "เกต"}ลงในกรุ๊ป "${parent.data.label}" แล้ว`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, edges, rf]);
 
@@ -1430,11 +1436,13 @@ function Editor() {
   const selectedNode = sel.nodes.length === 1 && sel.edges.length === 0 ? nodes.find((n) => n.id === sel.nodes[0]) ?? null : null;
   const selectedEdge = sel.edges.length === 1 && sel.nodes.length === 0 ? edges.find((e) => e.id === sel.edges[0]) ?? null : null;
   // phase 5: who works on the selected box / group now, and what a machine needs to take it
-  const selectedCrew = liveView && selectedNode && selectedNode.type !== "gate" ? liveView.crew[selectedNode.id] : undefined;
-  const machinesFocus = selectedNode && selectedNode.type !== "gate" ? {
-    label: selectedNode.data.label,
-    needs: selectedNode.type === "box" ? [...new Set([...(selectedNode.data.requires ?? []),
-      ...(["agent", "agent-python"].includes(selectedNode.data.executor.type) ? [selectedNode.data.executor.provider ?? "codex"] : [])])] : [],
+  // a sticker has no work and no machine, like a gate
+  const worksHere = selectedNode && (selectedNode.type === "box" || selectedNode.type === "group") ? selectedNode : null;
+  const selectedCrew = liveView && worksHere ? liveView.crew[worksHere.id] : undefined;
+  const machinesFocus = worksHere ? {
+    label: worksHere.data.label,
+    needs: worksHere.type === "box" ? [...new Set([...(worksHere.data.requires ?? []),
+      ...(["agent", "agent-python"].includes(worksHere.data.executor.type) ? [worksHere.data.executor.provider ?? "codex"] : [])])] : [],
     crew: selectedCrew,
   } : null;
 
@@ -1486,6 +1494,11 @@ function Editor() {
     const { parentId, position } = placeFor(nodeSize(newBox({ x: 0, y: 0 })));
     const b = { ...newBox(position, parentId), selected: true };
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), b], edges);
+  };
+  const addSticker = (mark: StickerMark) => {
+    const { parentId, position } = placeFor(nodeSize(newSticker(mark, { x: 0, y: 0 })));
+    const st = { ...newSticker(mark, position, parentId), selected: true };
+    replaceAll([...nodes.map((n) => ({ ...n, selected: false })), st], edges);
   };
   const addGroup = () => {
     const { parentId, position } = placeFor(nodeSize(newGroup({ x: 0, y: 0 })));
@@ -1621,7 +1634,7 @@ function Editor() {
     onNodesChange(keepOffPorts(snapped.changes, st.nodeLookup));
   }, [onNodesChange, flowStore, displayEdges]);
 
-  const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData>) => {
+  const onNodeData = (id: string, patch: Partial<BoxData> | Partial<GroupData> | Partial<GateData> | Partial<StickerData>) => {
     liveRef.current.touch(id); // editing together: this box is locked for this person from the first change
     // a box's work settings are its Agent's settings: change the Agent (every box holding it follows)
     const box = nodes.find((n) => n.id === id);

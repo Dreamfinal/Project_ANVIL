@@ -106,17 +106,24 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
 
     # ---- nodes -------------------------------------------------------------
     nodes: dict[str, dict[str, Any]] = {}
+    stickers: dict[str, str | None] = {}  # 🏷 sticker id → its group (they take no part in the run)
     for n in raw_nodes:
         nid = n.get("id") if isinstance(n, dict) else None
         if not isinstance(nid, str) or not nid:
             issues.add("error", "NODE_ID", "มีโหนดที่ไม่มี id")
             continue
-        if nid in nodes:
+        if nid in nodes or nid in stickers:
             issues.add("error", "NODE_DUP", f"id โหนดซ้ำ: {nid}", node=nid)
             continue
         kind = n.get("kind")
+        if kind == "sticker":
+            problem = sticker_problem(n)
+            if problem:
+                issues.add("error", "STICKER", f"สติ๊กเกอร์ {nid}: {problem}", node=nid)
+            stickers[nid] = n.get("parent")
+            continue
         if kind not in ("box", "group", "gate"):
-            issues.add("error", "NODE_KIND", f"โหนด {nid} ต้องเป็น box, gate หรือ group", node=nid)
+            issues.add("error", "NODE_KIND", f"โหนด {nid} ต้องเป็น box, gate, group หรือ sticker", node=nid)
             continue
         ports: dict[str, dict[str, dict[str, Any]]] = {"in": {}, "out": {}}
         for side, field in (("in", "inputs"), ("out", "outputs")):
@@ -143,6 +150,9 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         elif nodes[parent]["kind"] != "group":
             issues.add("error", "PARENT_NOT_GROUP", f"โหนด {n['label']} อยู่ในโหนดที่ไม่ใช่กรุ๊ป", node=nid)
             n["parent"] = None
+    for nid, parent in stickers.items():
+        if parent is not None and (parent not in nodes or nodes[parent]["kind"] != "group"):
+            issues.add("error", "PARENT_NOT_GROUP", f"สติ๊กเกอร์ {nid} อยู่ในกรุ๊ปที่ไม่มี", node=nid)
     for nid in nodes:
         seen = {nid}
         cur = nodes[nid]["parent"]
@@ -291,6 +301,9 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             issues.add("error", "EDGE_REF", f"ท่อ {eid} อ้างปลายไม่ถูกต้อง", edge=eid)
             return None
         nid, pid = ref.get("node"), ref.get("port")
+        if nid in stickers:
+            issues.add("error", "EDGE_NODE", f"ท่อ {eid} ต่อเข้าสติ๊กเกอร์ไม่ได้ สติ๊กเกอร์เป็นแค่ป้ายแปะ", edge=eid, node=nid)
+            return None
         if nid not in nodes:
             issues.add("error", "EDGE_NODE", f"ท่อ {eid} อ้างโหนดที่ไม่มี: {nid}", edge=eid)
             return None
@@ -856,6 +869,28 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
 }
 # newer / older: how old a date is, in days ("อายุไม่เกิน N วัน" / "เก่ากว่า N วัน", phase 7 item 43)
 FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "older"}
+
+
+# 🏷 stickers (owner 27 Nov 2026: "มันไม่มีฟังค์ชั่นอะไร แค่ใช้เป็นเหมือนสติ๊กเกอร์ แปะไว้ในผังเฉยๆ"): a mark stuck on the canvas,
+# no ports, no pipes, never part of a run. sticker = {"mark": one of these, "color": "#rrggbb" (missing = the mark's own)}
+STICKER_MARKS = ("check", "cross", *"0123456789", "good", "normal", "bad")
+STICKER_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def sticker_problem(n: dict[str, Any]) -> str | None:
+    """What is wrong with a sticker node, in Thai (None = fine)."""
+    s = n.get("sticker")
+    if not isinstance(s, dict):
+        return "ไม่มีข้อมูลว่าเป็นสติ๊กเกอร์อะไร"
+    if set(s) - {"mark", "color"}:
+        return f"มีช่องที่ไม่รู้จัก: {', '.join(sorted(set(s) - {'mark', 'color'}))}"
+    if s.get("mark") not in STICKER_MARKS:
+        return f"ไม่รู้จักสติ๊กเกอร์แบบ {s.get('mark')!r}"
+    if "color" in s and not (isinstance(s["color"], str) and STICKER_COLOR.fullmatch(s["color"])):
+        return "สีต้องเป็นแบบ #rrggbb"
+    if n.get("inputs") or n.get("outputs"):
+        return "สติ๊กเกอร์ไม่มีพอร์ต"
+    return None
 
 
 def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:

@@ -41,7 +41,7 @@ from . import queue as q
 from .bodies import LiveSync, TeamLiveSync
 
 NODE_FIELDS = {"id", "kind", "parent", "label", "detail", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger", "notes",
-               "concurrency", "requires", "gate", "on_fail"}
+               "concurrency", "requires", "gate", "on_fail", "sticker"}
 FREE_FIELDS = {"x", "y", "parent"}  # moving a box is allowed while someone else has its settings open
 COLORS = ["#2f7ed8", "#d9483b", "#2e9e5b", "#c77d0a", "#8e4ec6", "#0e9aa7", "#d6336c", "#5c7c1f"]
 MAX_LOG = 5000
@@ -339,7 +339,7 @@ def _apply(db: Database, room: Room, op: Any, cid: str, who: dict[str, Any], sha
     fields = {k: v for k, v in (op.get("set") or {}).items() if k in NODE_FIELDS and k != "id"}
     unset = [k for k in (op.get("unset") or []) if k in NODE_FIELDS and k not in ("id", "kind")]
     if cur is None:
-        if not op.get("new") or fields.get("kind") not in ("box", "group", "gate"):
+        if not op.get("new") or fields.get("kind") not in ("box", "group", "gate", "sticker"):
             return {"k": "node", "id": oid, "v": None, "why": "สิ่งนี้ถูกคนอื่นลบไปแล้ว"}
         next_node = {"id": oid, **fields}
     else:
