@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ALL, api, idsOf, runnable, sitting, type Pick, type StockBox, type StockLog, type StockPiece } from "./api";
 import FileRead, { addedPart, inputText, textFile } from "./FileRead";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
@@ -74,7 +74,6 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const [seen, setSeen] = useState("");
   const [log, setLog] = useState<StockLog[]>([]);
   const [err, setErr] = useState("");
-  const [heads, setHeads] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: StockPiece["input_items"] } | null>(null);
   const [path, setPath] = useState<{ run: string; packet: string } | null>(null);
@@ -88,18 +87,17 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
       setMore(r.more);
       setSeen(r.seen ?? "");
       setLog(r.log ?? []);
-      // the start of what this box itself wrote, for the newest few (a file that travels the flow is long)
-      const firsts: Record<string, string> = {};
-      await Promise.all(r.pieces.filter((p) => p.kind !== "held").slice(0, 6).map(async (p) => {
-        const main = p.items.find(textFile);
-        if (!main) return;
-        const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(p.input_items, main.name)]);
-        firsts[p.id] = addedPart(out, inp).slice(0, 1200);
-      }));
-      setHeads(firsts);
     } catch (e) { setErr((e as Error).message); }
   }, [flow, box, waiting]);
   useEffect(() => { load(); }, [load]);
+  // Esc closes this window, unless a window opened from it (a file, 🧭 the path, a picture) is on top
+  const inner = reading || path || picture;
+  useEffect(() => {
+    if (inner) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [inner, onClose]);
 
   // 🗑 (phase 7 item 185): all of the box = what this list shows (seen), so a piece another member put back a moment
   // ago is never thrown away unseen · first = 🗄 แบ็กอัปก่อนแล้วลบ: a copy goes into the chosen backup box first, and
@@ -226,8 +224,12 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal wide stock-dialog" onClick={(e) => e.stopPropagation()}>
-        <h3>{waiting ? (checking ? `🔎 ของที่รอ ${label} ตรวจ` : `⏳ ของที่รอให้ ${label} ทำ`) : backup ? `🗄 สำเนาที่เก็บไว้ใน ${label}`
-          : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
+        {/* the title and ✕ stay at the top while the list scrolls (owner 29 Nov 2026: a bigger window, closed from the top) */}
+        <div className="stock-head">
+          <h3>{waiting ? (checking ? `🔎 ของที่รอ ${label} ตรวจ` : `⏳ ของที่รอให้ ${label} ทำ`) : backup ? `🗄 สำเนาที่เก็บไว้ใน ${label}`
+            : store ? `📥 ของที่เก็บไว้ใน ${label}` : `📦 ของที่คาอยู่ที่ ${label}`}</h3>
+          <button onClick={onClose} title="ปิดหน้าต่างนี้ (กด Esc ก็ได้)">✕ ปิด</button>
+        </div>
         <div className="small muted">{waiting
           ? checking ? "ยังไม่รู้ว่าจะไปทางไหน จึงนับที่นี่จุดเดียว · ดูก่อนได้ ยังไม่รัน · กด ▶ ที่กล่องหลังประตูนี้ หรือรันกรุ๊ป เพื่อให้ตรวจแล้วไปต่อตามทางที่ได้"
             : "ดูก่อนได้ ยังไม่รัน · แต่ละชิ้นบอกว่ามาจากกล่องไหน ออกทางไหน · กด ▶ เมื่อจะให้กล่องนี้ทำ"
@@ -411,11 +413,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 </span>
               ))}
               {p.items.length === 0 && p.data != null && <pre className="peek-text">{JSON.stringify(p.data, null, 1).slice(0, 600)}</pre>}
-              {heads[p.id] && <>
-                {p.input_items.length > 0 && <div className="muted small">ส่วนที่สถานีนี้เขียนเพิ่ม:</div>}
-                {(p.kind === "waiting" || p.kind === "inbox") && <div className="muted small">ต้นไฟล์ (กดชื่อไฟล์เพื่ออ่านทั้งหมด):</div>}
-                <pre className="peek-text">{heads[p.id]}{heads[p.id].length >= 1200 ? " …" : ""}</pre>
-              </>}
+              {p.kind !== "held" && <AddedHead p={p} />}
             </div>
           ))}
           {more > 0 && <div className="muted small">และอีก {more.toLocaleString()} ชิ้น ({waiting ? `แสดง ${pieces?.length ?? 0} ชิ้นแรกตามลำดับที่ทำ` : `แสดงล่าสุด ${pieces?.length ?? 0} ชิ้น`})</div>}
@@ -429,11 +427,43 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             ))}
           </details>
         )}
-        <div className="row-btns end"><button onClick={onClose}>ปิด</button></div>
       </div>
       {reading && <FileRead file={reading.file} got={reading.got} onClose={() => setReading(null)} />}
       {path && <PathDialog runId={path.run} packet={path.packet} onClose={() => setPath(null)} />}
       <ImageViewer item={picture} onClose={() => setPicture(null)} />
+    </div>
+  );
+}
+
+/** The start of what this box itself wrote into a piece's main file (a file that travels the flow is long), read when
+ *  the piece scrolls into view: every piece has it, not only the newest few (owner 29 Nov 2026: it showed on some
+ *  pieces and not on others, because only the newest 6 were read). */
+function AddedHead({ p }: { p: StockPiece }) {
+  const [text, setText] = useState("");
+  const el = useRef<HTMLDivElement>(null);
+  const main = p.items.find(textFile);
+  const got = p.input_items;
+  useEffect(() => {
+    const node = el.current;
+    if (!main || !node) return;
+    let gone = false;
+    const seen = new IntersectionObserver(async (es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      seen.disconnect();
+      const [out, inp] = await Promise.all([api.text(main.sha256).catch(() => ""), inputText(got, main.name)]);
+      if (!gone) setText(addedPart(out, inp).slice(0, 1200));
+    }, { rootMargin: "300px 0px" });
+    seen.observe(node);
+    return () => { gone = true; seen.disconnect(); };
+  }, [main?.sha256, main?.name, got.map((it) => it.sha256).join()]);
+  if (!main) return null;
+  return (
+    <div ref={el}>
+      {text && <>
+        {p.input_items.length > 0 && <div className="muted small">ส่วนที่สถานีนี้เขียนเพิ่ม:</div>}
+        {(p.kind === "waiting" || p.kind === "inbox") && <div className="muted small">ต้นไฟล์ (กดชื่อไฟล์เพื่ออ่านทั้งหมด):</div>}
+        <pre className="peek-text">{text}{text.length >= 1200 ? " …" : ""}</pre>
+      </>}
     </div>
   );
 }

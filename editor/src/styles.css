@@ -652,9 +652,13 @@ button.run-btn.stop:hover { background: #9e2d21; }
   font-weight: 600; cursor: pointer; }
 .stock-run:hover { background: var(--accent); color: #fff; }
 .stock-wait { padding: 1px 8px; border-radius: 99px; background: #eceae3; color: #5d5b53; }
-.stock-dialog { max-width: min(860px, 94vw); }
+/* nearly the whole screen, one scroll; the title row with ✕ ปิด stays on top (owner 29 Nov 2026) */
+.modal.wide.stock-dialog { width: 96vw; max-width: 1400px; height: 94vh; max-height: 94vh; padding-top: 0; }
+.stock-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; background: var(--panel);
+  padding: 14px 0 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line-strong); }
+.stock-head h3 { margin: 0; flex: 1; }
 .stock-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 6px; }
-.stock-list { max-height: 60vh; overflow: auto; font-size: 12px; }
+.stock-list { font-size: 12px; }
 /* "⏳ รอทำ" in work order, ↑↓ (phase 7 item 104) */
 .stock-order-note { font-size: 12px; padding: 6px 9px; margin: 4px 0 6px; border-radius: 8px; background: var(--accent-soft); }
 .stock-pos { min-width: 22px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #fff;
