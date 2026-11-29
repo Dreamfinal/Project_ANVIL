@@ -195,6 +195,15 @@ def sweep(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], traces
     """Release every "AND (all pieces)" gate whose upstream has gone quiet for one of these stories."""
     if not compiled.get("gates") or run.get("cancelled"):
         return
+    if any(g["type"] == "and" and (g.get("config") or {}).get("mode") == "all" for g in compiled["gates"].values()):
+        # one mark per story that every check here writes first (phase 7 item 223, found by item 222's test): two
+        # legs whose jobs finish in the same instant each read the other job as still running, in their own
+        # transaction, so neither let the gate go and it held for good. Both writing this mark, the later one hits a
+        # write conflict, its transaction runs again (queue.in_txn) and then sees the other job done.
+        for trace in traces:
+            db.gate_seen.update_one({"_id": f"aq:{run['_id']}:{trace}"},
+                                    {"$inc": {"checks": 1}, "$setOnInsert": {"run_id": run["_id"], "at": q.now()}},
+                                    upsert=True, session=s)
     for trace in traces:
         for doc in list(db.gate_held.find({"run_id": run["_id"], "kind": "and_all", "trace": trace}, session=s)):
             gid = doc["gate"]

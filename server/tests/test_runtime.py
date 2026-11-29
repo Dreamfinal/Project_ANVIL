@@ -437,6 +437,27 @@ class RuntimeTests(unittest.TestCase):
                      [edge("S", "out", "g", "x"), edge("S2", "out", "g", "y"), edge("g", "o_x", "J", "in")])
         self.assertIn("AND_OUT_LOOSE", {i["code"] for i in self.admin.json("POST", "/api/compile", loose)["issues"]})
 
+    def test_g3b_and_all_lets_go_when_both_legs_finish_at_once(self):
+        """Phase 7 item 223 (found by item 222's test): the two legs' jobs finish within a few ms (one leg parks its
+        piece, so nothing comes in on it), each completion read the other job as still running in its own transaction,
+        and the gate held for good (4 runs in 4 before the fix). Now every check writes one mark per story first."""
+        t = "g3b"
+        put = lambda name, files: self.upload(name, "import os, pathlib\nout = pathlib.Path(os.environ['ANVIL_OUT'])\n" + "".join(  # noqa: E731
+            f"(out / {port!r} / {f!r}).write_text('x')\n" for port, f in files))
+        py = lambda f: {"type": "python", "scripts": [f], "main": f["name"]}  # noqa: E731
+        nodes = [box("S", requires=[t], executor=py(put("s.py", [("out", "12860099.md")]))),
+                 box("J", requires=[t], executor=py(put("j.py", [("out", "[1]12860099.md"), ("out", "_r-12860099.md")]))),
+                 box("P", outs=("แฟ้ม", "พัก"), requires=[t], executor=py(put("p.py", [("พัก", "r.md")]))),
+                 gate("all", "and", ["a", "b"], ["out"], mode="all"), box("R", requires=[t])]
+        edges = [edge("S", "out", "J", "in"), edge("S", "out", "P", "in"), edge("J", "out", "all", "a"),
+                 edge("P", "แฟ้ม", "all", "b"), edge("all", "out", "R", "in")]
+        self.workers(1, [t], slots=2)
+        for _ in range(4):
+            run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "blank": True}])
+            self.wait(run, timeout=60)
+            self.assertEqual(self.job_sizes(run, "R"), [2], "the judge's two pieces let go together, once")
+            self.assertEqual(self.db.gate_held.count_documents({"run_id": run}), 0)
+
     def test_g3_and_all_waits_until_upstream_is_quiet(self):
         t = "g3"
         nodes = [box("S", requires=[t]), box("img", requires=[t]), gate("all", "and", ["text", "pic"], ["out"], mode="all"),
