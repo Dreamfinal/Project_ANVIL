@@ -40,6 +40,7 @@ from .compile import EXAMPLES_DIR, IMAGE_EXT, NOTE_TO_AI, NOTE_WRITES, pdf_text_
 from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this file
 
 DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
+PATH_TAG = "piece-path"  # = lineage.TAG (phase 7 item 222): a box whose script reads the 🧭 way of what it got
 
 SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
@@ -1866,6 +1867,11 @@ class Job:
             # and only on its factory's index routes (heartbeat / done also need this machine's key)
             env["ANVIL_DISCLOSURE_URL"] = f"{self.c.server}/api/worker/jobs/{self.j['job_id']}/disclosures"
             env["ANVIL_DISCLOSURE_TOKEN"] = self.j["token"]
+        if PATH_TAG in (self.j.get("requires") or []):
+            # 🧭 the way of what the box got (phase 7 item 222): GET <url> for every piece's walk, GET <url>/files/<sha>
+            # for a file on those ways, header X-Anvil-Job-Token: the same lease token, good only while this job runs
+            env["ANVIL_PATH_URL"] = f"{self.c.server}/api/worker/jobs/{self.j['job_id']}/path"
+            env["ANVIL_JOB_TOKEN"] = self.j["token"]
         log_path = self.dir / "log.txt"
         # output goes straight to a file: a chatty agent would otherwise fill the pipe and hang
         t0 = time.monotonic()  # the timing of the run (phase 7 item 80): from before the process starts
@@ -3111,8 +3117,9 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip()]
-    if DISCLOSURE_TAG not in tags:
-        tags.append(DISCLOSURE_TAG)  # what this worker version can do, like a CLI it has: always offered
+    for tag in (DISCLOSURE_TAG, PATH_TAG):
+        if tag not in tags:
+            tags.append(tag)  # what this worker version can do, like a CLI it has: always offered
     if not a.no_auto_tags:
         # boxes that use an AI tool only go to machines that actually have it
         tags += [p for p in ("codex", "claude") if p not in tags and find_cli(p)]

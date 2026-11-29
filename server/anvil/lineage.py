@@ -250,6 +250,69 @@ def _sender(db: Database, f: store.FactoryDB, p: dict[str, Any], o: dict[str, An
     return None
 
 
+# --------------------------------------------------------------------------- the way, asked by a running box
+
+TAG = "piece-path"  # a box asks for it in "requires" (its script then gets ANVIL_PATH_URL); a worker that can offers it
+JOB_PIECES = 60  # the pieces of one job walked back (an AND gate can hand a box many at once): the rest are counted
+
+
+def job_paths(db: Database, job_id: str, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง of every piece a running job got (phase 7 item 222, owner 29 Nov 2026: a box "ทำรีพอท" — "งาน
+    อะไรที่ไหลเข้ากล่องนี้ มันจะกลายเป็นรีพอท html ให้ export ไปอ่านได้"). A box sees only the files it got; where
+    they came from, station by station, is what a report of them needs. Read only: the pieces of this job and the
+    ones they came from, each with its input (port, the AND leg it came in on) and its walk as piece_path gives it."""
+    f = q.on_job(db, job_id)
+    job = f.jobs.find_one({"_id": job_id}, {"inputs": 1, "box": 1, "version_id": 1, "run_id": 1, "trace": 1}) or {}
+    compiled = _compiled(f, job.get("version_id"), {})
+    boxes = compiled.get("boxes") or {}
+    ins = {x["id"]: x.get("name") or x["id"] for x in (boxes.get(job.get("box")) or {}).get("inputs") or []}
+    ids = [(port, pid) for port, lst in (job.get("inputs") or {}).items() for pid in lst or []]
+    have = {d["_id"]: d for d in f.packets.find({"_id": {"$in": [pid for _, pid in ids[:JOB_PIECES]]}})}
+    pieces = []
+    for port, pid in ids[:JOB_PIECES]:
+        p = have.get(pid)
+        if p is None:
+            pieces.append({"packet": pid, "port": ins.get(port, port), "missing": True})
+            continue
+        steps, cut = _walk(db, f, p, may_see)
+        pieces.append({"packet": pid, "port": ins.get(port, port), **({"leg": p["leg"]} if p.get("leg") else {}),
+                       "items": _items(p), "data": p.get("data"), "steps": steps, "cut": cut, "total": _total(steps)})
+    return {"job": job_id, "flow": f.flow, "pieces": pieces, "more": max(len(ids) - JOB_PIECES, 0),
+            "story": _story(f, job, boxes)}
+
+
+def _story(f: store.FactoryDB, job: dict[str, Any], boxes: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every station this story (trace) came to in this run of this factory, first first, and by which way it left
+    it: so a way that did not reach the box (held at 3.2, still at 3.1) is said by what is known, not guessed."""
+    if not job.get("run_id") or not job.get("trace"):
+        return []
+    jobs = list(f.jobs.find({"run_id": job["run_id"], "trace": job["trace"], "_id": {"$ne": job["_id"]}},
+                            {"box": 1, "status": 1, "created_at": 1, "finished_at": 1}).sort("created_at", 1).limit(MAX_STEPS))
+    outs: dict[str, set[str]] = {}
+    for p in f.packets.find({"origin.job": {"$in": [j["_id"] for j in jobs]}}, {"origin": 1}):
+        outs.setdefault(p["origin"]["job"], set()).add(p["origin"].get("port") or "")
+    rows = []
+    for j in jobs:
+        spec = boxes.get(j["box"]) or {}
+        names = {x["id"]: x.get("name") or x["id"] for x in spec.get("outputs") or []}
+        rows.append({"box": j["box"], "label": spec.get("label") or j["box"], "status": j["status"],
+                     "at": _iso(j.get("finished_at") or j.get("created_at")),
+                     "out": sorted(names.get(x, x) for x in outs.get(j["_id"], ()))})
+    return rows
+
+
+def job_file_named(db: Database, job_id: str, sha: str, may_see: Callable[[str], bool]) -> bool:
+    """Is this file one of the ways job_paths gives (a file a station on them got or made)? Only those are read."""
+    for pc in job_paths(db, job_id, may_see)["pieces"]:
+        named = list(pc.get("items") or [])
+        for s in pc.get("steps") or []:
+            named += (s.get("items") or []) + (s.get("got_items") or []) + (s.get("file_items") or [])
+            named += [it for x in s.get("side") or [] for it in x.get("items") or []]
+        if any(it.get("sha256") == sha for it in named):
+            return True
+    return False
+
+
 def _items(p: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [q._reader_item(it) for it in (p or {}).get("items") or []]
 

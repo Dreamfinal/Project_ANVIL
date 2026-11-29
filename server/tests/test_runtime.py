@@ -4770,6 +4770,66 @@ else:
             self.admin.json("GET", f"/api/runs/{r['run_id']}/path?packet={one['packet']}&all=true")
         self.assertEqual(e.exception.status, 422, "a key the route does not know is refused")
 
+    def test_fac1r_a_box_that_asks_reads_the_way_of_what_it_got(self):
+        """Phase 7 item 222 (owner 29 Nov 2026: a box "ทำรีพอท" — "งานอะไรที่ไหลเข้ากล่องนี้ มันจะกลายเป็นรีพอท html"):
+        a box with piece-path in its requires gets ANVIL_PATH_URL + ANVIL_JOB_TOKEN, and through them the 🧭 way of each
+        piece the AND gate handed it (by leg), a file on that way, and where the same story went in the run (a lane
+        that parked its piece and so never reached the gate). A box that did not ask gets neither."""
+        t = "x1r"
+        write = self.upload("เขียน.py", """
+            import os, pathlib
+            out = pathlib.Path(os.environ["ANVIL_OUT"]) / "out"
+            (out / "12860099.md").write_text("# พาดหัวทดสอบ\\n\\nย่อหน้าเปิดของข่าวทดสอบที่ยาวพอจะเป็นย่อหน้าเปิด", encoding="utf-8")
+        """)
+        judge = self.upload("ตรวจ.py", """
+            import os, pathlib
+            text = pathlib.Path("in/in/12860099.md").read_text(encoding="utf-8")
+            out = pathlib.Path(os.environ["ANVIL_OUT"]) / "out"
+            (out / "[71.5]12860099.md").write_text(text, encoding="utf-8")
+            (out / "_ผลประเมิน-รอบ1-12860099.md").write_text("# [71.5] ผลประเมิน", encoding="utf-8")
+        """)
+        park = self.upload("พัก.py", """
+            import os, pathlib
+            (pathlib.Path(os.environ["ANVIL_OUT"]) / "พัก" / "เหตุ.md").write_text("ยังแปลงไม่ได้", encoding="utf-8")
+        """)
+        read = self.upload("อ่านทาง.py", """
+            import json, os, pathlib, urllib.request
+            out = pathlib.Path(os.environ["ANVIL_OUT"]) / "out"
+            url, token = os.environ.get("ANVIL_PATH_URL"), os.environ.get("ANVIL_JOB_TOKEN")
+            if not url:
+                (out / "ไม่มีทาง.json").write_text(json.dumps({"token": bool(token)}), encoding="utf-8")
+                raise SystemExit(0)
+            get = lambda tail="": urllib.request.urlopen(urllib.request.Request(url + tail, headers={"X-Anvil-Job-Token": token}), timeout=30).read()
+            got = json.loads(get())
+            # each file the judge wrote is a piece of its own: both came in on the leg, by the same way
+            pc = next(p for p in got["pieces"] if any(i["name"].startswith("[71.5]") for i in p["items"]))
+            draft = pc["steps"][1]["items"][0]
+            (out / "สรุป.json").write_text(json.dumps({
+                "n": len(got["pieces"]), "leg": pc.get("leg"), "labels": [s.get("label") for s in pc["steps"]],
+                "story": sorted([s["label"], s["out"]] for s in got["story"]),
+                "draft": get("/files/" + draft["sha256"]).decode("utf-8")}, ensure_ascii=False), encoding="utf-8")
+        """)
+        py = lambda f: {"type": "python", "scripts": [f], "main": f["name"]}  # noqa: E731
+        nodes = [box("S", requires=[t], executor=py(write), label="1.2 เขียน"),
+                 box("J", requires=[t], executor=py(judge), label="1.4 กรรมการ"),
+                 box("P", outs=("แฟ้ม", "พัก"), requires=[t], executor=py(park), label="3.1 แปลง"),
+                 gate("all", "and", ["ฉบับนักเขียนคนแรก", "ฉบับสูตร 2"], ["out"], mode="all"),
+                 box("R", requires=[t, "piece-path"], executor=py(read), label="ทำรีพอท"),
+                 box("R0", requires=[t], executor=py(read), label="ไม่ได้ขอ")]
+        edges = [edge("S", "out", "J", "in"), edge("S", "out", "P", "in"), edge("J", "out", "all", "ฉบับนักเขียนคนแรก"),
+                 edge("P", "แฟ้ม", "all", "ฉบับสูตร 2"), edge("all", "out", "R", "in"), edge("all", "out", "R0", "in")]
+        self.workers(1, [t], slots=2)  # the judge and the parking lane often finish in the same instant (item 223)
+        run = self.start(flow(nodes, edges), [{"box": "S", "port": "in", "blank": True}])
+        st = self.wait(run, timeout=120)
+        self.assertEqual(st["jobs"], {"DONE": 5}, st)
+        files = {it["name"]: it for r in self.admin.json("GET", f"/api/runs/{run}/results") for it in r["items"]}
+        got = json.loads(self.body(files["สรุป.json"]))
+        self.assertEqual((got["n"], got["leg"]), (2, "ฉบับนักเขียนคนแรก"), "the judge's two files, each a piece, on its leg")
+        self.assertEqual(got["labels"], [None, "1.2 เขียน", "1.4 กรรมการ"], "▶ → เขียน → กรรมการ, the piece the judge passed")
+        self.assertTrue(got["draft"].startswith("# พาดหัวทดสอบ"), "a file on the way, read through the job")
+        self.assertIn(["3.1 แปลง", ["พัก"]], got["story"], "the lane that never reached the gate: where it went, by which way")
+        self.assertEqual(json.loads(self.body(files["ไม่มีทาง.json"])), {"token": False}, "a box that did not ask gets neither")
+
     def test_fac1b_a_group_run_sends_on_to_the_other_factory(self):
         """Phase 7 item 112 (17 Nov 2026, the team's report: Big ran the group "เขียนบทความ" of บทความทั่วไป Part 1, ART001
         stopped in front of "ส่งไป Part 2" as out of the range, and Part 2 never got it): a group run sends what it

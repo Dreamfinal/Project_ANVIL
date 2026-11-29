@@ -51,7 +51,7 @@ BUCKET_WRITES = {"upload_from_stream", "upload_from_stream_with_id", "open_uploa
                  "delete", "rename"}
 
 GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "worker_or_admin",
-          "require_disclosure_job", "require_tool", "require_tool_edit"}
+          "require_disclosure_job", "require_path_job", "require_tool", "require_tool_edit"}
 VERBS = {"get", "post", "put", "delete", "patch"}
 # what reaches the central database (store.py's own helpers are where the line between the two is drawn)
 CENTRAL_CALLS = {"get_db", "central", "connect"}

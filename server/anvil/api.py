@@ -4385,6 +4385,45 @@ def save_disclosures(job_id: str, body: DisclosureSave, access=Depends(require_d
     return disclosures.save(access[0], body, job_id, access[1])
 
 
+def require_path_job(job_id: str, x_anvil_job_token: str | None = Header(default=None)):
+    """🧭 the way of what a box got (phase 7 item 222), as the news index routes above: a job still running (its own
+    lease token, which the worker hands the box's script) of a box that asks for lineage.TAG in its "requires". The
+    walk goes into the job's own factory and the factories opened to the team (as a member's 🧭 would)."""
+    from .lineage import TAG
+    from .teamshare import shared
+    if not x_anvil_job_token:
+        raise HTTPException(403, "ขาดรหัสของงาน (X-Anvil-Job-Token)")
+    db = q.on_job(get_db(), job_id)
+    if not disclosures.checked(db, job_id, q.sha(x_anvil_job_token)):
+        raise HTTPException(403, "ใบจองงานไม่ถูกต้องหรือหมดอายุ")
+    job = db.jobs.find_one({"_id": job_id}, {"requires": 1}) or {}
+    if TAG not in (job.get("requires") or []):
+        raise HTTPException(403, f"กล่องนี้ไม่ได้เปิดใช้ดูเส้นทางของที่ได้รับ (ต้องมี {TAG} ในเครื่องที่กล่องต้องการ)")
+    open_ = set(shared(get_db())) | {db.flow}
+    return lambda flow: flow in open_
+
+
+@app.get("/api/worker/jobs/{job_id}/path")
+def job_piece_paths(job_id: str, may_see=Depends(require_path_job)) -> dict[str, Any]:
+    from .lineage import job_paths
+    return job_paths(get_db(), job_id, may_see)
+
+
+@app.get("/api/worker/jobs/{job_id}/path/files/{sha}")
+def job_piece_path_file(job_id: str, sha: str, may_see=Depends(require_path_job)) -> Response:
+    """A file a station on those ways got or made (only those), to show what it wrote."""
+    from . import blobs
+    from .lineage import job_file_named
+    if not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise HTTPException(422, "รหัสไฟล์ต้องเป็น sha256 ตัวเล็ก 64 ตัว")
+    if not job_file_named(get_db(), job_id, sha, may_see):
+        raise HTTPException(404, "ไฟล์นี้ไม่อยู่บนเส้นทางของของที่กล่องนี้ได้รับ")
+    try:
+        return Response(blobs.read(get_db(), sha), media_type="application/octet-stream")
+    except blobs.Missing:
+        raise HTTPException(404, "ไฟล์นี้ไม่อยู่ในคลังแล้ว") from None
+
+
 @app.post("/api/worker/beat")
 def worker_beat(body: MachineBeat, worker=Depends(require_worker)) -> dict[str, Any]:
     """Every job of a machine in one beat (phase 7 item 150); the heartbeat of one job below stays for the
