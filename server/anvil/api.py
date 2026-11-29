@@ -37,7 +37,7 @@ from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentResto
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, SlotSave,
-                     StockBackup, StockDelete, StockOrder, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
+                     StockBackup, StockDelete, StockOrder, StockPathQuery, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
                      ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
@@ -2117,6 +2117,25 @@ def team_piece_path(run_id: str, query: Annotated[PiecePathQuery, Query()],
     return _piece_path(run_id, query, lambda flow: flow in open_)
 
 
+@app.get("/api/team/flows/{name}/path")
+def team_stock_path(name: str, query: Annotated[StockPathQuery, Query()],
+                    member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง of a row of the 📦 window of a factory opened to the team: the walk goes on only into factories
+    opened to the team, as from a run (team_piece_path)."""
+    from .teamshare import check_open, shared
+    db = get_db()
+    check_open(db, name)
+    open_ = set(shared(db))
+    return _stock_path(name, query, lambda flow: flow in open_)
+
+
+def _stock_path(name: str, query: StockPathQuery, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """The owner's and the team's 🧭 ดูเส้นทาง from the 📦 window: any row, a 🗄 Backup's or a 📥 ช่องรับ's too
+    (lineage.stock_path; owner 29 Nov 2026: "ควรดูได้หมดนะไม่ว่าจะกล่องไหน")."""
+    from .lineage import stock_path
+    return stock_path(get_db(), name, query.piece, may_see)
+
+
 @app.get("/api/team/runs/{run_id}/{what}")
 def team_run_detail(run_id: str, what: str, box: str | None = None, member: dict[str, Any] = Depends(require_member)) -> Any:
     from .teamshare import open_run
@@ -3842,6 +3861,12 @@ def _box_jobs(run_id: str, box: str, query: BoxJobsQuery) -> dict[str, Any]:
 def run_piece_path(run_id: str, query: Annotated[PiecePathQuery, Query()]) -> dict[str, Any]:
     """🧭 ดูเส้นทาง (item 200): the way one piece came, station by station, across factories (lineage.piece_path)."""
     return _piece_path(run_id, query, lambda flow: True)
+
+
+@app.get("/api/flows/{name}/path", dependencies=[Depends(require_admin)])
+def flow_stock_path(name: str, query: Annotated[StockPathQuery, Query()]) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง of a row of the 📦 window (lineage.stock_path): found in this factory, whatever run it says."""
+    return _stock_path(name, query, lambda flow: True)
 
 
 def _piece_path(run_id: str, query: PiecePathQuery, may_see: Callable[[str], bool]) -> dict[str, Any]:

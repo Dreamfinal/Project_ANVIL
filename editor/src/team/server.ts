@@ -509,6 +509,16 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       const p = `/api/team/flows/${encodeURIComponent(b)}/notes${rest ? `/${rest}` : ""}`;
       return pass(method, p, method === "GET" || method === "DELETE" ? undefined : await body());
     }
+    // 🧭 ดูเส้นทาง of a row of the 📦 window (owner 29 Nov 2026: every box, a 🗄 Backup's and a 📥 ช่องรับ's too):
+    // as from a run, its stations' files are read through the runs that made them
+    if (is("GET", "flows", null, "path")) {
+      const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
+      let got: { steps?: { blob_run?: string | null }[] };
+      try { got = await memberCall(mem, "GET", `/api/team/flows/${encodeURIComponent(b)}/path${query}`); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+      for (const r of new Set((got.steps ?? []).map((s) => s.blob_run).filter((x): x is string => !!x))) seenRun(r);
+      return json(got);
+    }
     // ---- the work sitting at the boxes (phase 7 10E): the same for everyone, kept on the owner's machine
     if (method === "GET" && a === "flows" && c === "stock" && (seg.length === 3 || seg.length === 4)) {
       stockFlows.add(b);

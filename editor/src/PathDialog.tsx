@@ -19,20 +19,33 @@ const num = (i: number) => (i < 20 ? String.fromCharCode(0x2460 + i) : `(${i + 1
  *  ข้ามโรงงาน แล้วทำต่อ 1 2 3 4 5 … ไล่ได้ว่า แต่ละสถาณี งานออกมาเป็นอย่างไร (ต้องดูผลลัพท์ได้)"): one piece, from where
  *  it started to here, station by station and factory by factory, each with what came out of it (read in FileRead,
  *  "เฉพาะที่สถานีนี้เขียน" first). What else a station got (a pair, many at once) opens a walk of its own here, ← back.
- *  go: the board goes to a station's box (another factory: opens it first), where the caller can. */
-export default function PathDialog({ runId, packet, onClose, go }: { runId: string; packet: string; onClose: () => void; go?: (p: PieceAt) => void }) {
-  const [stack, setStack] = useState([{ runId, packet }]);
+ *  go: the board goes to a station's box (another factory: opens it first), where the caller can.
+ *  Started from a piece of a run (runId · packet), or from a row of the 📦 window (flow · piece: found in that factory,
+ *  a 🗄 Backup's copy and what waits in a 📥 ช่องรับ too; owner 29 Nov 2026: "ควรดูได้หมดนะไม่ว่าจะกล่องไหน"). */
+type Start = { runId: string; packet: string } | { flow: string; piece: string };
+export default function PathDialog({ onClose, go, ...start }: Start & { onClose: () => void; go?: (p: PieceAt) => void }) {
+  const [stack, setStack] = useState<Start[]>([start]);
   const at = stack[stack.length - 1];
   const [got, setGot] = useState<{ key: string; path: PiecePath | null; error?: string } | null>(null);
   const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: Item[] } | null>(null);
   const [picture, setPicture] = useState<Item | null>(null);
-  const key = `${at.runId}|${at.packet}`;
+  const key = "piece" in at ? `${at.flow}|${at.piece}` : `${at.runId}|${at.packet}`;
   useEffect(() => {
     let gone = false;
-    api.piecePath(at.runId, at.packet).then((path) => { if (!gone) setGot({ key, path }); })
+    ("piece" in at ? api.stockPath(at.flow, at.piece) : api.piecePath(at.runId, at.packet))
+      .then((path) => { if (!gone) setGot({ key, path }); })
       .catch((e: Error) => { if (!gone) setGot({ key, path: null, error: e.message }); });
     return () => { gone = true; };
-  }, [key, at.runId, at.packet]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  // Esc closes it, unless a file or a picture is open over it (that one closes first)
+  const inner = reading || picture;
+  useEffect(() => {
+    if (inner) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [inner, onClose]);
   const path = got?.key === key ? got.path : null;
 
   const files = (items: Item[], before: Item[]) => items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
@@ -75,10 +88,10 @@ export default function PathDialog({ runId, packet, onClose, go }: { runId: stri
   return createPortal(
     <div className="modal-back" onClick={(e) => { e.stopPropagation(); onClose(); }}>
       <div className="modal wide peek-read path-dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="peek-read-head">
+        <div className="peek-read-head path-top">
           {stack.length > 1 && <button onClick={() => setStack((x) => x.slice(0, -1))} title="กลับไปเส้นทางก่อนหน้า">← กลับ</button>}
           <h3>🧭 เส้นทางของชิ้นงานนี้</h3>
-          <button onClick={onClose}>ปิด</button>
+          <button onClick={onClose} title="ปิดหน้าต่างนี้ (กด Esc ก็ได้)">✕ ปิด</button>
         </div>
         {t && <div className="small muted path-total">
           {t.stations.toLocaleString()} สถานี{t.factories > 1 ? ` · ${t.factories} โรงงาน` : ""}
@@ -90,6 +103,8 @@ export default function PathDialog({ runId, packet, onClose, go }: { runId: stri
           : !path ? <div className="form-error">ไล่เส้นทางไม่ได้: {got.error === "Not Found" || got.error === "ไม่รู้จักคำขอนี้"
             ? "Server ยังเป็นรุ่นก่อนมีปุ่มนี้ ต้องเปิด Server ใหม่ก่อน" : got.error}</div>
           : <div className="path-list">
+            {path.note && <div className="path-cross small">⏸ {path.note}</div>}
+            {path.steps.length === 0 && !path.note && <div className="muted small">ไม่มีสถานีให้ไล่</div>}
             {path.cut && <div className="path-cross small lv-warning">⋯ เส้นทางยาวเกิน 300 สถานี แสดงเฉพาะ 300 สถานีล่าสุด</div>}
             {body}
           </div>}

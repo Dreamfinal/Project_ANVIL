@@ -69,8 +69,12 @@ type Props = {
   onUpdatePreset?: (id: string, name: string, s: SavedRun) => void;
 };
 
-// what the window opens with: the smaller way (หลักที่ 2), one job at once, one piece or set in
-export const DEFAULT_RUN: SavedRun = { perSet: 1, atOnce: 1, feedOn: true, feedN: 1, stOut: false, nOut: 25, stTok: false, nTok: 600000,
+// what the window opens with: the smaller way (หลักที่ 2), one job at once, one set of new pieces in · except "หยิบ":
+// "ทั้งหมด" is ticked (feedOn false; owner 29 Nov 2026: "ตรงช่องหยิบทั้งหมด ควรจะติ๊กให้แบบดีฟอลนะ ว่าหยิบทั้งหมด ถ้าใครไม่อยาก
+// หยิบหมดค่อยมาติ๊กออก"): the owner's choice for this one box, shown ticked with the count, and the run still says
+// {"all": true} itself (runSettings.toSettings), the Server never takes a missing count as all · in 📡 เฝ้ากล่อง the
+// same tick is "ไม่จำกัด", which asks for a stop target before ▶ (problems)
+export const DEFAULT_RUN: SavedRun = { perSet: 1, atOnce: 1, feedOn: false, feedN: 1, stOut: false, nOut: 25, stTok: false, nTok: 600000,
   stTime: false, nTime: 60, how: "finish" };
 
 /** boxes in the order drawn, group by group: the groups (and boxes outside any) left to right, then top to bottom,

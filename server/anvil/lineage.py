@@ -39,6 +39,47 @@ def piece_path(db: Database, run_id: str, packet: str, may_see: Callable[[str], 
     p = f.packets.find_one({"_id": packet})
     if not p or packet_run(p) != run_id:
         raise q.QueueError(404, "PIECE_NOT_FOUND", "ไม่พบชิ้นงานนี้ในรอบนี้")
+    steps, cut = _walk(db, f, p, may_see)
+    return {"run_id": run_id, "packet": packet, "steps": steps, "cut": cut, "total": _total(steps)}
+
+
+def stock_path(db: Database, name: str, piece: str, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """🧭 ดูเส้นทาง of any row of the 📦 window, found in this factory (owner 29 Nov 2026: "ปุ่มดูเส้นทาง มันมีให้กดแค่
+    บางกล่อง … ควรดูได้หมดนะไม่ว่าจะกล่องไหน"). A run does not always say where a row lives: a 🗄 Backup's copy of what
+    another factory sent says the sender's run, a copy imported by hand says none. So the walk starts here, from:
+    a piece (pk_), what another factory sent still waiting in a 📥 ช่องรับ (ib_: the walk crosses to the sender at
+    once), or a job not done yet (job_: the way the piece it got came, said in `note`)."""
+    f = store.for_flow(db, name, create=False)
+    if f is None:
+        raise q.QueueError(404, "FLOW_NOT_FOUND", "ไม่พบโรงงานนี้")
+    note = None
+    if piece.startswith("pk_"):
+        p = f.packets.find_one({"_id": piece})
+    elif piece.startswith("ib_"):
+        d = f[INBOX].find_one({"_id": piece, "flow": f.flow, "status": "waiting"})
+        # as stock._inbox_piece carries it: the ช่องรับ made it, the sender's piece is said in origin.from
+        p = d and {"_id": d["_id"], "run_id": None, "origin": {"box": d["inbox"], "port": "out", "from": d.get("from")},
+                   "items": d.get("items") or [], "data": d.get("data")}
+    else:
+        job = f.jobs.find_one({"_id": piece, "status": "HELD"})
+        p = None
+        if job:
+            parents, _ = _got(f, job, _compiled(f, job.get("version_id"), {}))
+            label = ((_compiled(f, job.get("version_id"), {}).get("boxes") or {}).get(job["box"]) or {}).get("label") or job["box"]
+            note = f"ชิ้นนี้ยังรอทำที่ {label}: ข้างล่างคือทางที่ของที่มันได้รับเดินมา"
+            p = next((x for x in parents if not x.get("missing")), None)
+            if p is None:
+                return {"run_id": job["run_id"], "packet": piece, "steps": [], "cut": False, "total": _total([]),
+                        "note": f"ชิ้นนี้ยังรอทำที่ {label} และไม่มีของที่ได้รับมาให้ไล่ (กล่องแรก หรือของที่ได้รับถูกลบไปแล้ว)"}
+    if not p:
+        raise q.QueueError(404, "PIECE_NOT_FOUND", "ไม่พบชิ้นนี้ในโรงงานนี้แล้ว (อาจถูกลบหรือถูกรับไปทำแล้ว ลองเปิดหน้าต่างใหม่)")
+    steps, cut = _walk(db, f, p, may_see)
+    return {"run_id": packet_run(p) or "", "packet": piece, "steps": steps, "cut": cut, "total": _total(steps),
+            **({"note": note} if note else {})}
+
+
+def _walk(db: Database, f: store.FactoryDB, p: dict[str, Any], may_see: Callable[[str], bool]) -> tuple[list[dict[str, Any]], bool]:
+    """From piece p of factory f back to where it started: the stations, first one first, and whether it was cut."""
     versions: dict[tuple[str, str], dict[str, Any]] = {}
     steps: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
@@ -90,13 +131,16 @@ def piece_path(db: Database, run_id: str, packet: str, may_see: Callable[[str], 
                       "trace": p.get("trace"), "packet": p["_id"]})
         break
     steps.reverse()
+    return steps, cut
+
+
+def _total(steps: list[dict[str, Any]]) -> dict[str, Any]:
     boxes = [s for s in steps if s["kind"] == "box"]
-    return {"run_id": run_id, "packet": packet, "steps": steps, "cut": cut,
-            "total": {"stations": len(boxes),
-                      "factories": len({s["flow"] for s in steps if s["kind"] in ("box", "start")}),
-                      "again": sum(1 for s in boxes if s["round"] > 1),
-                      "tokens": sum(int((s.get("metrics") or {}).get("tokens") or 0) for s in boxes),
-                      "seconds": round(sum(float((s.get("metrics") or {}).get("seconds") or 0) for s in boxes), 1)}}
+    return {"stations": len(boxes),
+            "factories": len({s["flow"] for s in steps if s["kind"] in ("box", "start")}),
+            "again": sum(1 for s in boxes if s["round"] > 1),
+            "tokens": sum(int((s.get("metrics") or {}).get("tokens") or 0) for s in boxes),
+            "seconds": round(sum(float((s.get("metrics") or {}).get("seconds") or 0) for s in boxes), 1)}
 
 
 def packet_run(p: dict[str, Any]) -> str | None:
@@ -116,7 +160,9 @@ def _compiled(f: store.FactoryDB, vid: str | None, versions: dict[tuple[str, str
 
 def _gate_label(f: store.FactoryDB, p: dict[str, Any], gid: str | None, versions: dict[tuple[str, str], dict[str, Any]]) -> str:
     run = f.runs.find_one({"_id": packet_run(p)}, {"version_id": 1}) if packet_run(p) else None
-    gates = (_compiled(f, (run or {}).get("version_id"), versions).get("gates") or {})
+    # what waits in a 📥 ช่องรับ is of no run yet: the gate is named as the factory's newest version names it
+    top = None if run else f.flow_versions.find_one({}, {"_id": 1}, sort=[("created_at", -1)])
+    gates = (_compiled(f, (run or {}).get("version_id") or (top or {}).get("_id"), versions).get("gates") or {})
     return ((gates.get(gid or "") or {}).get("label")) or (gid or "")
 
 

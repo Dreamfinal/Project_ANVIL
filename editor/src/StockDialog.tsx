@@ -76,7 +76,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: StockPiece["input_items"] } | null>(null);
-  const [path, setPath] = useState<{ run: string; packet: string } | null>(null);
+  const [path, setPath] = useState<string | null>(null);  // 🧭 ดูเส้นทาง of this row (its id), found in this factory
   const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
 
   const load = useCallback(async () => {
@@ -371,8 +371,11 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                 <span className="muted small">{[story(p), when(p.at)].filter(Boolean).join(" · ")}{p.by ? ` · 👤 ${p.by}` : ""}</span>
-                {pathOf(p) && <button className="link small" onClick={() => setPath(pathOf(p))}
-                  title="ชิ้นนี้ผ่านสถานีไหนมาบ้าง ตั้งแต่ต้นทาง (ข้ามโรงงานด้วย) และแต่ละสถานีทำอะไรออกมา">🧭 ดูเส้นทาง</button>}
+                {/* every row, whatever box (owner 29 Nov 2026: "ควรดูได้หมดนะไม่ว่าจะกล่องไหน"): a 🗄 Backup's copy and what
+                    waits in a 📥 ช่องรับ too · a job not done yet shows the way of the piece it got */}
+                <button className="link small" onClick={() => setPath(p.id)}
+                  title={p.kind === "held" ? "ชิ้นนี้ยังไม่ได้ทำที่นี่: ดูว่าของที่มันได้รับผ่านสถานีไหนมาบ้าง"
+                    : "ชิ้นนี้ผ่านสถานีไหนมาบ้าง ตั้งแต่ต้นทาง (ข้ามโรงงานด้วย) และแต่ละสถานีทำอะไรออกมา"}>🧭 ดูเส้นทาง</button>
                 {p.copy && (p.copy_of
                   ? <span className="muted small" title="สำเนา ได้เลขเรื่องใหม่ของตัวเอง ระบบจะไม่นับเป็นเรื่องเดียวกับต้นฉบับ">· ก๊อปจาก เรื่อง {p.copy_of.slice(-6)}</span>
                   : <span className="muted small" title="เข้ามาด้วยปุ่มดูด ไม่ได้มาจากการรัน">· ดูดมา</span>)}
@@ -429,7 +432,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
         )}
       </div>
       {reading && <FileRead file={reading.file} got={reading.got} onClose={() => setReading(null)} />}
-      {path && <PathDialog runId={path.run} packet={path.packet} onClose={() => setPath(null)} />}
+      {path && <PathDialog flow={flow} piece={path} onClose={() => setPath(null)} />}
       <ImageViewer item={picture} onClose={() => setPicture(null)} />
     </div>
   );
@@ -468,8 +471,3 @@ function AddedHead({ p }: { p: StockPiece }) {
   );
 }
 
-/** 🧭 ดูเส้นทาง of a piece: one that is a piece (not a job held here, not a row of a 📥 ช่องรับ), asked through its run */
-const pathOf = (p: StockPiece) => {
-  const run = p.path_run ?? p.run_id;
-  return p.kind !== "held" && p.kind !== "inbox" && p.id.startsWith("pk_") && run ? { run, packet: p.id } : null;
-};

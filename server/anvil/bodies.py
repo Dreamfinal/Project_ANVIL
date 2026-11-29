@@ -234,6 +234,12 @@ class PiecePathQuery(StrictQuery):
     packet: Annotated[str, StringConstraints(min_length=4, max_length=120, pattern=r"^pk_[A-Za-z0-9_]+$")]
 
 
+class StockPathQuery(StrictQuery):
+    """🧭 ดูเส้นทาง of one row of the 📦 window, in the factory of the route (lineage.stock_path): a piece (pk_), what
+    another factory sent waiting in a 📥 ช่องรับ (ib_), or a job not done yet (job_). One row always."""
+    piece: Annotated[str, StringConstraints(min_length=4, max_length=120, pattern=r"^(pk|ib|job)_[A-Za-z0-9_]+$")]
+
+
 class ValveSet(Strict):
     """Open (true) or shut (false) a valve, or the way out of a 📥 กล่องเก็บของ. The text "false" is not false."""
     flow: Text

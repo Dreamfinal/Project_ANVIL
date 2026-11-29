@@ -633,9 +633,14 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .peek-full { white-space: pre-wrap; font-size: 13px; line-height: 1.6; max-height: 72vh; overflow: auto; margin: 10px 0 0;
   background: #faf9f5; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
 /* 🧭 ดูเส้นทาง (phase 7 item 200): station after station, a heading where a factory or a run starts */
-.path-dialog { width: min(760px, 94vw); }
+/* nearly the whole screen, like the 📦 window (owner 29 Nov 2026: "ขยายมันให้เต็มๆ แบบตอนกดดูงาน"): the heading with
+   ✕ ปิด stays on top, the stations scroll under it */
+.modal.wide.peek-read.path-dialog { width: 96vw; max-width: 1400px; height: 94vh; max-height: 94vh; display: flex;
+  flex-direction: column; overflow: hidden; }
 .path-total { margin: 6px 0 4px; }
-.path-list { max-height: 72vh; overflow: auto; padding-right: 4px; }
+.path-top { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.path-list { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; font-size: 13px; }
+.path-list .path-step { font-size: 13px; }
 .path-head { margin: 12px 0 4px; padding: 4px 8px; background: #f1efe7; border-radius: 6px; font-size: 13px; }
 .path-step { border-left: 3px solid #cfd8c8; margin: 0 0 6px 6px; padding: 4px 0 4px 10px; font-size: 12px; }
 .path-step.off { border-left-color: #e8a3a3; }

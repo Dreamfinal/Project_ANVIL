@@ -253,7 +253,9 @@ export type PathStep =
       file_items: FileItem[]; blob_run: string | null; found: boolean; hidden?: boolean }
   | { kind: "gone"; flow: string; why: string };
 export type PiecePath = { run_id: string; packet: string; steps: PathStep[]; cut: boolean;
-  total: { stations: number; factories: number; again: number; tokens: number; seconds: number } };
+  total: { stations: number; factories: number; again: number; tokens: number; seconds: number };
+  /** from the 📦 window, a job not done yet: the walk is of the piece it got (server lineage.stock_path) */
+  note?: string };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: string | null; at: string | null;
   /** the files the job that made this piece got (to show what the box itself added) */
@@ -631,6 +633,10 @@ export const api = {
   runWhere: (id: string) => call<RunWhere>("GET", `/api/runs/${id}/where`),
   /** 🧭 ดูเส้นทาง of one piece of a run (phase 7 item 200) */
   piecePath: (runId: string, packet: string) => call<PiecePath>("GET", `/api/runs/${runId}/path?packet=${encodeURIComponent(packet)}`),
+  /** 🧭 ดูเส้นทาง of any row of the 📦 window, found in that factory: a 🗄 Backup's copy or what waits in a 📥 ช่องรับ too
+   *  (owner 29 Nov 2026: "ควรดูได้หมดนะไม่ว่าจะกล่องไหน") · piece = the row's id (pk_ / ib_ / job_) */
+  stockPath: (flow: string, piece: string) =>
+    call<PiecePath>("GET", `/api/flows/${encodeURIComponent(flow)}/path?piece=${encodeURIComponent(piece)}`),
   scriptPackages: (scripts: FileRef[]) =>
     call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages",
       { scripts: scripts.map(({ name, sha256, size }) => ({ name, sha256, size })) }),  // server bodies.ScriptFile
