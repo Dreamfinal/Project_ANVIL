@@ -873,8 +873,13 @@ FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "o
 
 # 🏷 stickers (owner 27 Nov 2026: "มันไม่มีฟังค์ชั่นอะไร แค่ใช้เป็นเหมือนสติ๊กเกอร์ แปะไว้ในผังเฉยๆ"): a mark stuck on the canvas,
 # no ports, no pipes, never part of a run. sticker = {"mark": one of these, "color": "#rrggbb" (missing = the mark's own)}
-STICKER_MARKS = ("check", "cross", *"0123456789", "good", "normal", "bad")
+STICKER_MARKS = ("check", "cross", *"0123456789", "good", "normal", "bad", "note")
 STICKER_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+STICKER_SIZE = (20, 400)  # px tall when resized (missing = its usual size), the editor's STICKER_MIN / STICKER_MAX
+# 📝 a post-it (owner 29 Nov 2026: "แปะแล้ว พิมพ์ข้อความเข้าไปในโพสอิทได้"): any width and height, and what is written on it
+NOTE_SIZE = (60, 800)     # px wide and tall, the editor's NOTE_MIN / NOTE_MAX
+NOTE_TEXT_MAX = 2000      # letters, the editor's NOTE_TEXT_MAX
+STICKER_KEYS = {"mark", "color", "size", "width", "text"}
 
 
 def sticker_problem(n: dict[str, Any]) -> str | None:
@@ -882,12 +887,22 @@ def sticker_problem(n: dict[str, Any]) -> str | None:
     s = n.get("sticker")
     if not isinstance(s, dict):
         return "ไม่มีข้อมูลว่าเป็นสติ๊กเกอร์อะไร"
-    if set(s) - {"mark", "color"}:
-        return f"มีช่องที่ไม่รู้จัก: {', '.join(sorted(set(s) - {'mark', 'color'}))}"
+    if set(s) - STICKER_KEYS:
+        return f"มีช่องที่ไม่รู้จัก: {', '.join(sorted(set(s) - STICKER_KEYS))}"
     if s.get("mark") not in STICKER_MARKS:
         return f"ไม่รู้จักสติ๊กเกอร์แบบ {s.get('mark')!r}"
     if "color" in s and not (isinstance(s["color"], str) and STICKER_COLOR.fullmatch(s["color"])):
         return "สีต้องเป็นแบบ #rrggbb"
+    note = s["mark"] == "note"
+    low, high = NOTE_SIZE if note else STICKER_SIZE
+    for key in ("size", "width") if note else ("size",):
+        v = s.get(key, low)
+        if not (isinstance(v, int) and not isinstance(v, bool) and low <= v <= high):
+            return f"{'ความกว้าง' if key == 'width' else 'ขนาด'}ต้องเป็นเลขเต็ม {low}–{high}"
+    if not note and ("width" in s or "text" in s):
+        return "ความกว้างกับข้อความใส่ได้เฉพาะโพสอิท"
+    if "text" in s and not (isinstance(s["text"], str) and len(s["text"]) <= NOTE_TEXT_MAX):
+        return f"ข้อความบนโพสอิทต้องเป็นตัวหนังสือ ยาวไม่เกิน {NOTE_TEXT_MAX} ตัว"
     if n.get("inputs") or n.get("outputs"):
         return "สติ๊กเกอร์ไม่มีพอร์ต"
     return None

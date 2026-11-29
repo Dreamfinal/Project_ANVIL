@@ -23,12 +23,17 @@ export function laneOf(pts: number[]): number[] | null {
 
 // ---------------------------------------------------------------- the canvas → plain data
 
+/** 🏷 Stickers are on a layer of their own above the flow (owner 28 Nov 2026: "สติ๊กเกอร์ควรอยู่อีก layer ไม่เกี่ยวกับผัง
+ *  … ท่อไม่พยายามหลบสติ๊กเกอร์"): left out of everything the pipes are laid from and matched by, so placing, moving or
+ *  resizing one never lays the pipes again */
+const onFlowLayer = (n: { type?: string }) => n.type !== "sticker";
+
 /** What the pipes are laid from, read off the canvas (where the handles are is only known here). */
 export function snapshot(s: ReactFlowState): Layout {
   const lookup = s.nodeLookup as Map<string, InternalNode>;
   const nodes: LayoutNode[] = [];
   for (const n of lookup.values()) {
-    if (n.type === "sticker") continue; // 🏷 pipes may pass under a sticker: it is only a mark stuck on top
+    if (!onFlowLayer(n)) continue; // pipes pass under a sticker
     const at = n.internals.positionAbsolute, hb = n.internals.handleBounds;
     const inner = (list: NonNullable<typeof hb>["source"] | undefined) => {
       const out: number[] = [];
@@ -90,6 +95,7 @@ const r1 = (v: number) => Math.round(v * 10) / 10;
 function shapeOf(s: ReactFlowState): Shape {
   const nodes: Laid["nodes"] = [];
   for (const n of s.nodeLookup.values()) {
+    if (!onFlowLayer(n)) continue;
     const at = n.internals.positionAbsolute, hb = n.internals.handleBounds;
     const hs = [...(hb?.source ?? []), ...(hb?.target ?? [])];
     // a hidden box (in a closed group) is not laid around: where it is does not count
@@ -271,6 +277,7 @@ function edgeSig(e: ReactFlowState["edges"][number]) {
 function layoutKey(s: ReactFlowState) {
   let k = "";
   for (const n of s.nodeLookup.values()) {
+    if (!onFlowLayer(n)) continue;
     let part = nodePart.get(n);
     if (part === undefined) {
       const p = n.internals.positionAbsolute, hb = n.internals.handleBounds;
@@ -295,7 +302,7 @@ function layoutKey(s: ReactFlowState) {
 /** every box that shows has been measured. Until then the pipes are not laid: what they go round is not known
  *  yet (laying the half-measured flow, only to throw it away, kept the page busy while opening) */
 function measured(s: ReactFlowState) {
-  for (const n of s.nodeLookup.values()) if (!n.hidden && !n.internals.handleBounds) return false;
+  for (const n of s.nodeLookup.values()) if (onFlowLayer(n) && !n.hidden && !n.internals.handleBounds) return false;
   return true;
 }
 let memo: { nodes: unknown; edges: unknown; lookup: unknown; ver: number; key: string; routes: Map<string, Route | null>; waiting: boolean } | null = null;

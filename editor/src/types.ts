@@ -189,8 +189,10 @@ export type GateData = {
 /** 🏷 a sticker (owner 27 Nov 2026: "มันไม่มีฟังค์ชั่นอะไร แค่ใช้เป็นเหมือนสติ๊กเกอร์ แปะไว้ในผังเฉยๆ"): a mark stuck on the
  *  canvas, moved like a box, never part of a run. label = the mark's name (for messages); inputs / outputs are always
  *  empty, so code that walks every node's ports finds none */
-export type StickerMark = "check" | "cross" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "good" | "normal" | "bad";
-export type StickerData = { label: string; detail?: string; inputs: Port[]; outputs: Port[]; mark: StickerMark; color?: string };
+export type StickerMark = "check" | "cross" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "good" | "normal" | "bad"
+  | "note";
+/** text: what is written on a 📝 post-it (note only, owner 29 Nov 2026: "สติ๊กเกอร์แบบ โพสอิท แปะแล้ว พิมพ์ข้อความเข้าไปได้") */
+export type StickerData = { label: string; detail?: string; inputs: Port[]; outputs: Port[]; mark: StickerMark; color?: string; text?: string };
 
 export type BoxNode = Node<BoxData, "box">;
 export type GroupNode = Node<GroupData, "group">;
@@ -210,7 +212,7 @@ export type FlowEndpoint = { node: string; port: string };
 export type FlowNode = {
   id: string;
   kind: "box" | "group" | "gate" | "sticker";
-  sticker?: { mark: StickerMark; color?: string };
+  sticker?: { mark: StickerMark; color?: string; size?: number; width?: number; text?: string };
   gate?: { type: GateType } & GateConfig;
   parent: string | null;
   label: string;

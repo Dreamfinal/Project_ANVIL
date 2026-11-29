@@ -66,6 +66,8 @@ export type EditorApi = {
   runBox?: (boxId: string) => void;
   /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49; undefined like runBox) */
   releaseStore?: (gateId: string) => void;
+  /** 📝 what is written on a post-it sticker, typed on the canvas (undefined: may not edit) */
+  setStickerText?: (id: string, text: string) => void;
   /** "BAK" (bak.ts): a 🗄 กล่อง Backup beside the box, named like it, with a copy of what sits there
    *  (undefined: may not, or one is being made) */
   bakBox?: (nodeId: string) => void;

@@ -180,6 +180,17 @@ select + textarea, select + select { margin-top: 6px; }
 .drag-ghost.sticker-ghost { display: flex; align-items: center; gap: 6px; background: transparent; padding: 0; opacity: 0.9; color: var(--ink); }
 .drag-ghost.sticker-ghost.ok { background: transparent; }
 .sticker-pick { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-weight: 600; }
+/* 📝 a post-it (phase 7 item 201, owner 29 Nov 2026): a sheet with a folded shadow, what is written on it wraps and scrolls */
+.sticker-note { position: relative; box-sizing: border-box; border-radius: 3px 3px 14px 3px; padding: 10px 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 -10px 14px -12px rgba(0, 0, 0, 0.25); cursor: grab; overflow: hidden;
+  font-size: 14px; line-height: 1.4; }
+.sticker-note.selected { box-shadow: 0 0 0 2px var(--ink), 0 2px 6px rgba(0, 0, 0, 0.22); }
+.sticker-note.sticker-mini { padding: 0; border-radius: 2px 2px 6px 2px; box-shadow: none; }
+.sticker-note-text { white-space: pre-wrap; overflow-wrap: anywhere; height: 100%; overflow: hidden; }
+.sticker-note-empty { opacity: 0.5; font-style: italic; }
+.sticker-slot .sticker-note { padding: 6px 8px; font-size: 12px; font-weight: 600; }
+.sticker-note-edit { width: 100%; height: 100%; box-sizing: border-box; border: none; outline: none; resize: none; padding: 0;
+  background: transparent; color: inherit; font: inherit; line-height: inherit; cursor: text; }
 .canvas { position: relative; min-height: 0; }
 .side { background: var(--panel); border-left: 1px solid var(--line); overflow: auto; }
 

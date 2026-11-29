@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GateSymbol } from "./GateNode";
-import { DATA_GATES, FACTORY_GATES, GATE_INFO, STICKERS, stickerOfKind } from "./model";
-import { StickerFace } from "./StickerNode";
+import { DATA_GATES, FACTORY_GATES, GATE_INFO, STICKERS, isNote, stickerOfKind } from "./model";
+import { NOTE_SMALL, StickerFace } from "./StickerNode";
 
 type Props = {
   /** dropped on the canvas at this screen point */
@@ -144,14 +144,14 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
             <button className="icon-btn" onClick={() => setShelf(null)} title="ปิดแผง" aria-label="ปิดแผงสติ๊กเกอร์">✕</button>
           </div>
           <div className="muted small">ลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม · ไม่มีผลกับงาน</div>
-          {/* three rows: ✓ ✕ · the numbers · the words */}
-          {[STICKERS.slice(0, 2), STICKERS.slice(2, 12), STICKERS.slice(12)].map((row, i) => (
+          {/* four rows: ✓ ✕ · the numbers · the words · the 📝 post-it */}
+          {[STICKERS.slice(0, 2), STICKERS.slice(2, 12), STICKERS.slice(12, 15), STICKERS.slice(15)].map((row, i) => (
           <div key={i} className="sticker-grid">
             {row.map((st) => (
               <div key={st.mark} className="sticker-slot" role="button" tabIndex={0} aria-label={`สติ๊กเกอร์ ${st.name}`}
                 title={`${st.name}\nลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม`} onPointerDown={grab(`sticker:${st.mark}`, st.name)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onClick(`sticker:${st.mark}`); }}>
-                <StickerFace mark={st.mark} />
+                <StickerFace mark={st.mark} size={isNote(st.mark) ? NOTE_SMALL : undefined} text={isNote(st.mark) ? st.name : undefined} />
               </div>
             ))}
           </div>
@@ -163,7 +163,7 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
         // a sticker is dragged as itself
         return mark ? (
           <div className={`drag-ghost sticker-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>
-            <StickerFace mark={mark} />{drag.over ? "" : <span> ปล่อยบนผัง</span>}
+            <StickerFace mark={mark} size={isNote(mark) ? NOTE_SMALL : undefined} />{drag.over ? "" : <span> ปล่อยบนผัง</span>}
           </div>
         ) : (
           <div className={`drag-ghost${drag.over ? " ok" : ""}`} style={{ left: drag.x + 12, top: drag.y + 8 }}>

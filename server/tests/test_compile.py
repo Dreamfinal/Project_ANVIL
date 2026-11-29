@@ -283,13 +283,18 @@ class CompileTests(unittest.TestCase):
         chain = [edge("e1", "a", "out", "b", "in")]
         # stuck on the canvas and inside a group: the run is the same as without them
         r = compile_flow(flow([box("a"), box("b"), group("g", ins=(), outs=()), sticker("s1"),
-                               sticker("s2", parent="g", mark="7", color="#c23b30")], chain))
+                               sticker("s2", parent="g", mark="7", color="#c23b30"), sticker("s3", size=120),
+                               sticker("s4", mark="note", size=300, width=500, text="ยังไม่ได้เช็ก\nบรรทัดสอง")], chain))
         self.assertTrue(r["ok"], r["issues"])
         self.assertEqual(sorted(r["boxes"]), ["a", "b"])
         self.assertEqual(targets(r, "a:out"), [("b", "in")])
         self.assertIn("GROUP_EMPTY", codes(r, "info"))  # a sticker is not a box inside the group
         # what a sticker may not be
-        for bad in ({"mark": "star"}, {"mark": "check", "color": "red"}, {"mark": "check", "size": 2}):
+        for bad in ({"mark": "star"}, {"mark": "check", "color": "red"}, {"mark": "check", "size": 2},
+                    {"mark": "check", "size": 401}, {"mark": "check", "size": True}, {"mark": "check", "size": "40"},
+                    {"mark": "check", "kind": "x"}, {"mark": "check", "text": "x"}, {"mark": "check", "width": 60},
+                    {"mark": "note", "size": 59}, {"mark": "note", "width": 801}, {"mark": "note", "text": 5},
+                    {"mark": "note", "text": "ก" * 2001}):
             n = sticker("s")
             n["sticker"] = bad
             self.assertIn("STICKER", codes(compile_flow(flow([box("a"), box("b"), n], chain)), "error"), bad)

@@ -1435,6 +1435,14 @@ function Editor() {
   }, [nodes, edges]);
   const dropPart = useCallback((kind: string, clientX: number, clientY: number) => {
     const p = rf.screenToFlowPosition({ x: clientX, y: clientY });
+    const mark = stickerOfKind(kind);
+    if (mark) {
+      // a sticker lands centred on the pointer, on the canvas itself even over a group (never in one, newSticker)
+      const s = nodeSize(newSticker(mark, { x: 0, y: 0 }));
+      const st = { ...newSticker(mark, { x: p.x - s.w / 2, y: p.y - s.h / 2 }), selected: true };
+      replaceAll([...nodes.map((n) => ({ ...n, selected: false })), st], edges);
+      return;
+    }
     // the deepest open group under the pointer becomes the parent
     let parent: AnvilNode | null = null;
     let parentDepth = -1;
@@ -1450,16 +1458,13 @@ function Editor() {
       }
     }
     const base = parent ? rf.getInternalNode(parent.id)!.internals.positionAbsolute : { x: 0, y: 0 };
-    // a sticker lands centred on the pointer, a box a little to its right
-    const mark = stickerOfKind(kind);
-    const half = mark ? nodeSize(newSticker(mark, { x: 0, y: 0 })) : null;
-    const at = half ? { x: p.x - base.x - half.w / 2, y: p.y - base.y - half.h / 2 } : { x: p.x - base.x - 60, y: p.y - base.y - 20 };
+    const at = { x: p.x - base.x - 60, y: p.y - base.y - 20 };
     const pid = parent?.id;
-    const made = mark ? newSticker(mark, at, pid) : kind === "box" ? newBox(at, pid) : kind === "group" ? newGroup(at, pid) : newGate(kind, at, pid);
+    const made = kind === "box" ? newBox(at, pid) : kind === "group" ? newGroup(at, pid) : newGate(kind, at, pid);
     // dropped into a group: not onto its port names (item 141)
     if (parent?.type === "group") made.position = placeInGroup(parent.data, nodeSize(parent).w, at, nodeSize(made as AnvilNode));
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), { ...made, selected: true } as AnvilNode], edges);
-    if (parent) say(`วาง${mark ? "สติ๊กเกอร์" : kind === "box" ? "กล่อง" : kind === "group" ? "กรุ๊ป" : "เกต"}ลงในกรุ๊ป "${parent.data.label}" แล้ว`);
+    if (parent) say(`วาง${kind === "box" ? "กล่อง" : kind === "group" ? "กรุ๊ป" : "เกต"}ลงในกรุ๊ป "${parent.data.label}" แล้ว`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, edges, rf]);
 
@@ -1532,8 +1537,11 @@ function Editor() {
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), b], edges);
   };
   const addSticker = (mark: StickerMark) => {
-    const { parentId, position } = placeFor(nodeSize(newSticker(mark, { x: 0, y: 0 })));
-    const st = { ...newSticker(mark, position, parentId), selected: true };
+    // in the middle of the canvas as it shows, over a group or not (never in one, newSticker)
+    const s = nodeSize(newSticker(mark, { x: 0, y: 0 }));
+    const r = document.querySelector(".react-flow")?.getBoundingClientRect();
+    const p = rf.screenToFlowPosition({ x: (r?.left ?? 0) + (r?.width ?? 800) / 2, y: (r?.top ?? 0) + (r?.height ?? 600) / 2 });
+    const st = { ...newSticker(mark, { x: p.x - s.w / 2, y: p.y - s.h / 2 }), selected: true };
     replaceAll([...nodes.map((n) => ({ ...n, selected: false })), st], edges);
   };
   const addGroup = () => {
@@ -2044,6 +2052,7 @@ function Editor() {
       openWaiting: (id: string) => { setStockWaiting(true); setStockFocus(undefined); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
       bakBox: canRunBox && !viewOnly && !bakOf ? bakBox : undefined,
+      setStickerText: viewOnly ? undefined : (id: string, text: string) => onNodeData(id, { text }),
       notes: notes ?? undefined, noteLit, workLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
       openBoxStats: statsFlow ? (box: string, lbl: string, qc: boolean) => setBoxStatsOf({ box, label: lbl, qc }) : undefined });
   const [board] = useState(() => editorStore(boardApi));

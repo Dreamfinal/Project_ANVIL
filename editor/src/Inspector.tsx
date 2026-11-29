@@ -4,8 +4,8 @@ import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
 import { MemoryFields } from "./MemoryGate";
-import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid } from "./model";
-import { StickerFace } from "./StickerNode";
+import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid, isNote, NOTE_TEXT_MAX } from "./model";
+import { NOTE_SMALL, StickerFace } from "./StickerNode";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import { dropUnsaved, useUnsaved } from "./agents/unsaved";
 import { emptyPanel, emptyValues } from "./panel/model";
@@ -1386,11 +1386,17 @@ function Inspector(p: Props) {
     return (
       <div className="inspector">
         <h3>สติ๊กเกอร์</h3>
-        <div className="sticker-pick"><StickerFace mark={d.mark} color={d.color} /><span>{info.name}</span></div>
+        <div className="sticker-pick"><StickerFace mark={d.mark} color={d.color} size={isNote(d.mark) ? NOTE_SMALL : undefined} /><span>{info.name}</span></div>
+        {isNote(d.mark) && (
+          <div className="field"><label>ข้อความ</label>
+            <textarea rows={5} value={d.text ?? ""} maxLength={NOTE_TEXT_MAX} placeholder="เขียนอะไรก็ได้ (หรือดับเบิลคลิกที่โพสอิทบนผัง)"
+              onChange={(e) => set({ text: e.target.value })} />
+          </div>
+        )}
         <div className="field"><label>สี</label>
           <ColorSwatches color={d.color} usual="สีของสติ๊กเกอร์นี้เอง" start={info.color} onPick={(color) => set({ color })} />
         </div>
-        <div className="muted small">สติ๊กเกอร์เป็นแค่ป้ายแปะไว้ดูเอง ไม่มีผลกับงาน · ลากย้ายที่ได้เหมือนกล่อง · Delete เพื่อลบ</div>
+        <div className="muted small">สติ๊กเกอร์เป็นแค่ป้ายแปะไว้ดูเอง ไม่มีผลกับงาน · ลากย้ายที่ได้เหมือนกล่อง · ลากมุมเพื่อย่อขยาย · Delete เพื่อลบ</div>
         <button className="danger" onClick={() => p.onDeleteNode(n.id)}>ลบสติ๊กเกอร์</button>
       </div>
     );

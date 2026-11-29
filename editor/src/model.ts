@@ -251,7 +251,10 @@ export function descendants(id: string, nodes: AnvilNode[]): Set<string> {
 }
 
 export function nodeSize(n: AnvilNode): { w: number; h: number } {
-  if (n.type === "sticker") return { w: n.measured?.width ?? stickerSize(n.data.mark).w, h: n.measured?.height ?? stickerSize(n.data.mark).h };
+  if (n.type === "sticker") {
+    const s = stickerSize(n.data.mark, stickerHeight(n), stickerWidth(n));
+    return { w: n.measured?.width ?? s.w, h: n.measured?.height ?? s.h };
+  }
   if (n.type === "box") return { w: n.measured?.width ?? BOX_W, h: n.measured?.height ?? boxHeight(n.data) };
   if (n.type === "gate") return { w: n.measured?.width ?? GATE_W, h: n.measured?.height ?? gateHeight(n.data) };
   return { w: (n.width ?? n.measured?.width ?? 400) as number, h: (n.height ?? n.measured?.height ?? 260) as number };
@@ -274,23 +277,39 @@ export const STICKERS: { mark: StickerMark; name: string; text: string; color: s
   { mark: "good", name: "Good", text: "Good", color: "#2e9d5b" },
   { mark: "normal", name: "Normal", text: "Normal", color: "#c79a12" },
   { mark: "bad", name: "Bad", text: "Bad", color: "#c23b30" },
+  // 📝 a post-it to write on (owner 29 Nov 2026: "สติ๊กเกอร์แบบ โพสอิท แปะแล้ว พิมพ์ข้อความเข้าไปในโพสอิทได้")
+  { mark: "note", name: "โพสอิท", text: "", color: "#ffe58a" },
 ];
 const STICKER_BY_MARK = new Map(STICKERS.map((s) => [s.mark, s]));
 export const stickerInfo = (mark: StickerMark) => STICKER_BY_MARK.get(mark) ?? STICKERS[0];
 export const isStickerMark = (v: unknown): v is StickerMark => typeof v === "string" && STICKER_BY_MARK.has(v as StickerMark);
-/** a round badge for ✓ ✕ and the numbers, a wider one for the words (styles.css .sticker) */
-export const stickerSize = (mark: StickerMark) => (stickerInfo(mark).text.length > 1 ? { w: 84, h: 34 } : { w: 40, h: 40 });
+/** a round badge for ✓ ✕ and the numbers, a wider one for the words (styles.css .sticker), at its usual height or
+ *  the one it was resized to (owner 28 Nov 2026: "มันต้องขยาย หดได้"); it keeps its shape, so one number says its size.
+ *  A 📝 post-it is a sheet: its width and height change apart, and it is bigger, to write on */
+export const STICKER_MIN = 20, STICKER_MAX = 400; // px tall; the server checks the same (compile.STICKER_SIZE)
+export const NOTE_MIN = 60, NOTE_MAX = 800;       // px wide and tall, a post-it (compile.NOTE_SIZE)
+export const NOTE_TEXT_MAX = 2000;                // letters on a post-it (compile.NOTE_TEXT_MAX)
+export const isNote = (mark: StickerMark) => mark === "note";
+export const stickerLimits = (mark: StickerMark) => (isNote(mark) ? { min: NOTE_MIN, max: NOTE_MAX } : { min: STICKER_MIN, max: STICKER_MAX });
+export const stickerSize = (mark: StickerMark, size?: number, width?: number) => {
+  if (isNote(mark)) return { w: width ?? 180, h: size ?? 130 };
+  const word = stickerInfo(mark).text.length > 1;
+  const h = size ?? (word ? 34 : 40);
+  return { w: Math.round(word ? (h * 84) / 34 : h), h };
+};
+/** the height / width a sticker on the canvas was resized to (missing: its usual one) */
+export const stickerHeight = (n: StickerNode) => (typeof n.height === "number" ? Math.round(n.height) : undefined);
+export const stickerWidth = (n: StickerNode) => (typeof n.width === "number" ? Math.round(n.width) : undefined);
 /** a palette kind "sticker:<mark>" → the mark (null: not a sticker) */
 export const stickerOfKind = (kind: string): StickerMark | null => {
   const m = kind.startsWith("sticker:") ? kind.slice(8) : "";
   return isStickerMark(m) ? m : null;
 };
 
-export function newSticker(mark: StickerMark, position: { x: number; y: number }, parentId?: string): StickerNode {
-  return {
-    id: uid("s"), type: "sticker", position, ...(parentId ? { parentId, extent: "parent" as const } : {}),
-    data: { label: stickerInfo(mark).name, inputs: [], outputs: [], mark },
-  };
+/** A sticker is on a layer of its own above the flow (owner 28 Nov 2026: "สติ๊กเกอร์ควรอยู่อีก layer ไม่เกี่ยวกับผัง"):
+ *  never in a group (a group grew to hold one, and the pipes round the group moved), never laid around by the pipes */
+export function newSticker(mark: StickerMark, position: { x: number; y: number }): StickerNode {
+  return { id: uid("s"), type: "sticker", position, data: { label: stickerInfo(mark).name, inputs: [], outputs: [], mark } };
 }
 
 // ---------- factories ----------
@@ -422,7 +441,8 @@ function portName(n: AnvilNode | undefined, port: string) {
 
 export function groupSelection(nodes: AnvilNode[], edges: AnvilEdge[], ids: string[]):
   { nodes: AnvilNode[]; edges: AnvilEdge[]; groupId: string } | { error: string } {
-  const sel = nodes.filter((n) => ids.includes(n.id));
+  // a picked sticker stays where it is, out of the group (stickers are never in one, newSticker)
+  const sel = nodes.filter((n) => ids.includes(n.id) && n.type !== "sticker");
   if (sel.length === 0) return { error: "เลือกกล่องอย่างน้อยหนึ่งกล่องก่อน" };
   const parent = sel[0].parentId ?? null;
   if (sel.some((n) => (n.parentId ?? null) !== parent)) return { error: "กล่องที่เลือกต้องอยู่ชั้นเดียวกัน" };
@@ -501,7 +521,7 @@ export function groupSelection(nodes: AnvilNode[], edges: AnvilEdge[], ids: stri
 export function arrangeNodes(nodes: AnvilNode[], edges: AnvilEdge[], ids: string[]):
   { nodes: AnvilNode[]; moved: number } | { error: string } {
   const GAP_X = 90, GAP_Y = 50;
-  const picked = nodes.filter((n) => ids.includes(n.id) && !n.hidden);
+  const picked = nodes.filter((n) => ids.includes(n.id) && !n.hidden && n.type !== "sticker"); // a sticker stays put
   let inside: AnvilNode | null = null; // the group whose inside is arranged
   let set = picked;
   if (picked.length === 1 && picked[0].type === "group") {
@@ -590,6 +610,7 @@ export function arrangeNodes(nodes: AnvilNode[], edges: AnvilEdge[], ids: string
 /** The group (open, at the same level) a node dropped here lands in: its middle is inside the group's frame.
  *  The smallest one wins (a group inside another group). */
 export function groupUnder(nodes: AnvilNode[], node: AnvilNode): string | null {
+  if (node.type === "sticker") return null; // never in a group (newSticker)
   const { w, h } = nodeSize(node);
   const cx = node.position.x + w / 2, cy = node.position.y + h / 2;
   const mine = node.type === "group" ? descendants(node.id, nodes) : new Set<string>();
@@ -622,7 +643,8 @@ export function moveIntoGroup(nodes: AnvilNode[], edges: AnvilEdge[], ids: strin
   const level = g.parentId ?? null;
   const ancestors = new Set<string>();
   for (let p = g.parentId; p; p = nodes.find((n) => n.id === p)?.parentId) ancestors.add(p);
-  const movers = nodes.filter((n) => ids.includes(n.id) && n.id !== gid && !ancestors.has(n.id) && (n.parentId ?? null) === level);
+  const movers = nodes.filter((n) => ids.includes(n.id) && n.id !== gid && !ancestors.has(n.id) && (n.parentId ?? null) === level
+    && n.type !== "sticker"); // never in a group (newSticker)
   if (!movers.length) return { error: "ไม่มีอะไรจะย้ายเข้ากรุ๊ปนี้" };
   const M = new Set(movers.map((n) => n.id));
   const inside = descendants(gid, nodes);
@@ -754,7 +776,13 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
       return { ...base, kind: "gate", gate: { type: n.data.gtype, ...n.data.config } };
     }
     if (n.type === "sticker") {
-      return { ...base, kind: "sticker", sticker: { mark: n.data.mark, ...(n.data.color ? { color: n.data.color } : {}) } };
+      const d = n.data, size = stickerHeight(n), usual = stickerSize(d.mark);
+      // a post-it's width is its own; a badge's follows from its height
+      const width = isNote(d.mark) && size !== undefined ? stickerWidth(n) : undefined;
+      const resized = size !== undefined && (size !== usual.h || (width !== undefined && width !== usual.w));
+      return { ...base, kind: "sticker", sticker: { mark: d.mark, ...(d.color ? { color: d.color } : {}),
+        ...(resized ? { size, ...(width !== undefined ? { width } : {}) } : {}),
+        ...(isNote(d.mark) && d.text ? { text: d.text } : {}) } };
     }
     const size = n.data.collapsed && n.data.expanded ? n.data.expanded : nodeSize(n);
     return { ...base, kind: "group", w: Math.round(size.w), h: Math.round(size.h), collapsed: n.data.collapsed };
@@ -802,8 +830,15 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
     if (f.kind === "sticker") {
       // a mark this screen does not know shows as ✓ (the server's check says it is wrong)
       const mark = isStickerMark(f.sticker?.mark) ? f.sticker.mark : "check";
-      const st: StickerNode = { ...common, type: "sticker", data: { label: stickerInfo(mark).name, inputs: [], outputs: [], mark,
-        ...(typeof f.sticker?.color === "string" && f.sticker.color ? { color: f.sticker.color } : {}) } };
+      const lim = stickerLimits(mark), fits = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= lim.min && v <= lim.max;
+      const size = f.sticker?.size, width = f.sticker?.width;
+      const sized = fits(size) ? stickerSize(mark, size, isNote(mark) && fits(width) ? width : undefined) : null;
+      const text = isNote(mark) && typeof f.sticker?.text === "string" ? f.sticker.text.slice(0, NOTE_TEXT_MAX) : "";
+      // never in a group (a file from 27 Nov may have one there): parent dropped, place made absolute below
+      const st: StickerNode = { id: f.id, position: { x: f.x, y: f.y }, ...(f.parent ? { parentId: f.parent } : {}),
+        ...(sized ? { width: sized.w, height: sized.h } : {}), type: "sticker", data: { label: stickerInfo(mark).name,
+          inputs: [], outputs: [], mark, ...(typeof f.sticker?.color === "string" && f.sticker.color ? { color: f.sticker.color } : {}),
+          ...(text ? { text } : {}) } };
       return st;
     }
     const data: GroupData = { label: f.label, ...detailOf(f), inputs: f.inputs ?? [], outputs: f.outputs ?? [], collapsed: !!f.collapsed,
@@ -813,6 +848,18 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
     return g;
   });
   const byId = new Map(nodes.map((n) => [n.id, n]));
+  // a sticker kept in a group (27 Nov) comes out of it where it was: its place counted from the canvas, not the group
+  for (const n of nodes) {
+    if (n.type !== "sticker" || !n.parentId) continue;
+    const at = { ...n.position };
+    for (let p: string | undefined = n.parentId, k = 0; p && k < 50; p = byId.get(p)?.parentId, k++) {
+      const g = byId.get(p);
+      if (!g) break;
+      at.x += g.position.x; at.y += g.position.y;
+    }
+    n.position = at;
+    delete n.parentId;
+  }
   const edges: AnvilEdge[] = [];
   for (const e of flow.edges) {
     const s = byId.get(e.from.node), t = byId.get(e.to.node);
