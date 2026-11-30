@@ -4047,6 +4047,8 @@ else:
         fdb = self.db.factory(name)
         stock = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]  # noqa: E731
         self.assertEqual(stock()["J"]["ready"], 3, "3 stories, not 6 pieces")
+        # owner 1 Dec 2026 ("รอ 2 ชิ้น" but 3 in the list): the pieces those stories are come along for the label
+        self.assertEqual(stock()["J"]["ready_pieces"], 6)
         one = {"version_id": vid, "inputs": [], "range": {"from": "J", "to": "J"}, "take": "first",
                "limits": {"at_once": 1, "feed": {"n": 1}}}
 
@@ -4059,6 +4061,7 @@ else:
         traces = {p["trace"] for p in fdb.packets.find({"_id": {"$in": jobs[0]["inputs"]["article"] + jobs[0]["inputs"]["art"]}})}
         self.assertEqual(len(traces), 1, "the same story")
         self.assertEqual(stock()["J"]["ready"], 2, "the other two stories wait, both legs")
+        self.assertEqual(stock()["J"]["ready_pieces"], 4)
         self.admin.json("POST", f"/api/runs/{r['run_id']}/cancel")
 
         # picked one leg of a story: nothing moves, both pieces of it have to be picked
@@ -4079,6 +4082,7 @@ else:
         self.assertTrue(fdb.gate_held.find_one({"run_id": held["run_id"], "gate": "pr"}), "the picture waits in the gate")
         self.admin.json("POST", f"/api/runs/{held['run_id']}/stop", {"how": "now"})
         self.assertEqual(stock()["J"]["ready"], 2, "its story still counts: the news outside, the picture in the gate")
+        self.assertEqual(stock()["J"]["ready_pieces"], 4, "the picture in the gate is one of its pieces")
         r = self.admin.json("POST", "/api/runs", {**one, "pick": [news[0]["id"]]})
         self.assertEqual(r["taken"], 1)
         jobs = list(fdb.jobs.find({"run_id": r["run_id"], "box": "J"}))
@@ -4093,6 +4097,7 @@ else:
         self.assertEqual(len(last), 1)
         self.admin.json("POST", f"/api/flows/{name}/stock/delete", {"ids": [last[0]["id"]]})
         self.assertEqual((stock()["J"].get("ready", 0), stock()["J"].get("short", 0)), (0, 1))
+        self.assertNotIn("ready_pieces", stock()["J"], "a story short of a leg is not ready: its pieces are not either")
         with self.assertRaises(ApiError) as e:
             self.admin.json("POST", "/api/runs", one)
         self.assertEqual(e.exception.code, "PAIR_NOT_WHOLE")

@@ -285,6 +285,9 @@ export const NO_GROUP = "ไม่มีกลุ่ม";
 /** here = one per pipe copy · files (phase 7 item 185) = one per piece, however many pipes it waits on: what the screen
  *  counts (Big 20 Nov 2026: "งานมันมี 7งาน แต่มันแบ๊คอัพไปได้แค่ 4งาน" was 4 pieces, 3 of them on 2 pipes) */
 export type StockBox = { here: number; files?: number; held: number; ready: number; release?: number; short?: number;
+  /** behind an AND gate ready counts one per story (one job): the pieces those are, sent only when more than ready
+   *  (owner 1 Dec 2026: "รอ 2 ชิ้น" at 5.2 ทำรีพอท, 3 pieces in its list) */
+  ready_pieces?: number;
   /** at a gate that chooses the way (🛢 ถังจำ / IF): pieces waiting for it to look, counted here once */
   check?: number;
   /** at a box behind such a gate: {gate: n} that may come through it ("▶" here takes them through the gate) */

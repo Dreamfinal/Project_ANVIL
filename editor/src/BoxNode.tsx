@@ -209,8 +209,11 @@ function StockStrip({ id }: { id: string }) {
           โรงงานทันทีเลย"): 👁 opens it, ▶ runs it */}
       {st.ready > 0 && (
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openWaiting?.(id); }}
-          title="ดูของที่รอให้กล่องนี้ทำ (มาจากกล่องไหน ทางออกไหน อ่านไฟล์ได้) · ไม่รัน">
-          👁 รอทำ {st.ready.toLocaleString()} ชิ้น</button>
+          title={`ดูของที่รอให้กล่องนี้ทำ (มาจากกล่องไหน ทางออกไหน อ่านไฟล์ได้) · ไม่รัน${st.ready_pieces && st.ready_pieces > st.ready
+            ? " · ชิ้นของเรื่องเดียวกันที่รวมกันก่อนเข้ากล่องนี้ (เกต AND) ทำเป็นงานเดียว" : ""}`}>
+          👁 รอทำ {st.ready_pieces && st.ready_pieces > st.ready
+            ? `${st.ready.toLocaleString()} งาน · ${st.ready_pieces.toLocaleString()} ชิ้น`
+            : `${st.ready.toLocaleString()} ชิ้น`}</button>
       )}
       {(st.ready > 0 || later > 0) && (runBox
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); runBox(id); }}

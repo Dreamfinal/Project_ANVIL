@@ -357,10 +357,14 @@ def _legs_text(compiled: dict[str, Any], gid: str, ports: list[str]) -> str:
 def _count_stories(f: store.FactoryDB | None, compiled: dict[str, Any], routes: dict[str, list[dict[str, Any]]],
                    by_sink: set[str], by_route: set[str], spread: Callable[[str, int, str], None]) -> None:
     """For the canvas: what waits for an AND gate counts one per story at the boxes after it ("ready"), a story
-    that still misses a leg counts as "short" there (not ready: "▶" would not take it)."""
+    that still misses a leg counts as "short" there (not ready: "▶" would not take it). The pieces a whole story
+    has beyond its first go there as "together": the box shows how many pieces its ready ones are (owner 1 Dec
+    2026, 5.2 ทำรีพอท of เฝ้า 4: "มันโชวว่า รอ 2 ชิ้น แต่พอคลิ๊กเข้าไปดูจริงๆมันมี 3 อัน", two pieces of one news
+    from two runs were one report)."""
     if f is None:
         return
     legs: dict[tuple[str, str], set[str]] = {}
+    pieces: dict[tuple[str, str], set[str]] = {}
     if by_sink or by_route:
         cond = {"$and": [PARKED, {"$or": [{"sink": True, "sink_port": {"$in": sorted(by_sink)}},
                                           {"route": {"$in": sorted(by_route)}}]}]}
@@ -371,15 +375,19 @@ def _count_stories(f: store.FactoryDB | None, compiled: dict[str, Any], routes: 
                 hit = _to_and(compiled, d, port)
                 if hit:
                     legs.setdefault((hit[0], p["trace"]), set()).add(hit[1])
+                    pieces.setdefault((hit[0], p["trace"]), set()).add(p["_id"])
     ands = {g for g, sp in (compiled.get("gates") or {}).items() if sp.get("type") == "and"}
     for doc in _stranded(f, None, ands):
         for port, ids in (doc.get("ports") or {}).items():
             if ids:
                 legs.setdefault((doc["gate"], doc["trace"]), set()).add(port)
-    for (gid, _), got in legs.items():
-        ins = _pair_ins(compiled, gid)
+                pieces.setdefault((doc["gate"], doc["trace"]), set()).update(ids)
+    for key, got in legs.items():
+        ins = _pair_ins(compiled, key[0])
         whole = ins is None or set(ins) <= got
-        spread(gid, 1, "ready" if whole else "short")
+        spread(key[0], 1, "ready" if whole else "short")
+        if whole and len(pieces.get(key, ())) > 1:
+            spread(key[0], len(pieces[key]) - 1, "together")
 
 
 # --------------------------------------------------------------------------- what the canvas shows
@@ -479,6 +487,8 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         files.setdefault(row["_id"], set()).update(("inbox", row["_id"], i) for i in range(row["n"]))
     for node, b in boxes.items():
         b["files"] = len(files.get(node, ()))
+        if b.get("together"):  # ready counts stories at an AND gate: these are the pieces they are (_count_stories)
+            b["ready_pieces"] = b["ready"] + b.pop("together")
     return {"boxes": boxes}
 
 
