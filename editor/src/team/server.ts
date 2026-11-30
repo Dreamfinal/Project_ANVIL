@@ -152,8 +152,24 @@ async function serverAgents(mem: Membership, method: string, flow: string, rest:
       const d = await flowBlob(mem, flow, sha).catch(() => null);
       if (d) await store.putBlob(sha, d);
     }
+    // ...and the Agents themselves into this browser's copies: the check (route "compile") reads Agents from there.
+    // An Agent made, copied or changed here after the factory was opened was not in them, so the check said
+    // "ยังไม่มี AGENTS.md" for its boxes and ▶ was refused (owner 30 Nov 2026: groups pasted on the team web).
+    await keepCopies(got);
     return json(r);
   } catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+}
+
+/** Agents as the factory's library sent them, into this browser's copies. The time is this browser's (now), not the
+ *  Server's: the next open then finds no match in open.ts's digests and is sent these Agents whole again; it never
+ *  takes a copy here for the Server's newer one. */
+async function keepCopies(list: LibAgent[]): Promise<void> {
+  for (const a of list) {
+    if (!a?.id || !a.def) continue;
+    const cur = await store.getAgent(a.id);
+    await store.putAgent({ ...cur, id: a.id, name: a.name, category: a.category ?? cur?.category ?? "", total: Math.max(a.total ?? 1, cur?.total ?? 1),
+      def: a.def, updated_at: now() });
+  }
 }
 
 /** the boxes of this browser's flow holding each Agent (as the Server's in_boxes) */
