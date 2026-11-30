@@ -29,7 +29,7 @@ import { beltPipes } from "./belt";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
 import { openRoutes, routesSaved, routesWritable } from "./route";
-import { ALL, api, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
+import { ALL, api, canEdit, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import GroupsDialog from "./projects/GroupsDialog";
 import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSteadyApi, useSteadyProps, type LiveView, type Pulses } from "./context";
@@ -54,7 +54,7 @@ import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/memb
 import MachineUpdate from "./team/MachineUpdate";
 import { useLive } from "./live";
 import { every, ifNew, useCalmKey } from "./poll";
-import { alsoRunsOf, closedRuns, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
+import { alsoRunsOf, closedRuns, followRun, forgetRun, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
 
 // fetched the first time they are opened, or once the page has settled (later.tsx, phase 7 item 97)
 const RunDialog = later(() => import("./RunDialog"));
@@ -263,7 +263,9 @@ function Editor() {
   // phase 7 item 5: a member the owner approved ("แก้และรันได้") runs from the team web on their own machine
   const [teamLink, refreshTeamLink] = useTeamLink(TEAM);
   const teamLinked = TEAM && teamLink?.status === "approved";
-  const teamCanRun = teamLinked && teamLink?.role === "edit";
+  const teamCanRun = teamLinked && canEdit(teamLink?.role);
+  // 🛡 แอดมิน (owner 28 Nov 2026): ▶ รัน from the team web on the machines picked, the Server's too
+  const teamAdmin = teamLinked && teamLink?.role === "admin";
   // numbers on boxes (time · tokens · score): of the run being watched, or added up over every run of the flow
   const [statsMode, setStatsMode] = useState<"run" | "all">("run");
   const [flowStats, setFlowStats] = useState<{ name?: string; runs: number; stats: Record<string, BoxStats> } | null>(null);
@@ -271,6 +273,15 @@ function Editor() {
   const [boxStatsOf, setBoxStatsOf] = useState<{ box: string; label: string; qc: boolean } | null>(null);
   const [statsSeq, setStatsSeq] = useState(0);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
+  // 🛡 the team web has no machines of its own: a แอดมิน's run window asks the Server for the ones to pick from
+  useEffect(() => {
+    if (!TEAM || !teamAdmin || !runOpen) return;
+    let alive = true;
+    const look = () => api.workers().then((w) => { if (alive) setWorkers(ifNew<WorkersState | null>(w)); }, () => { /* offline */ });
+    look();
+    const t = setInterval(look, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [teamAdmin, runOpen]);
   // side panels can be folded away to give the canvas more room; remembered in this browser
   const [panels, setPanelsState] = useState<{ left: boolean; right: boolean }>(() => {
     try { return { left: true, right: true, ...JSON.parse(localStorage.getItem("anvil.panels.v1") || "{}") }; }
@@ -601,15 +612,22 @@ function Editor() {
       if (document.hidden) { timer = window.setTimeout(tick, 1000); return; }
       const got: Record<string, RunStatus> = {};
       const over: string[] = [];
+      const moved: Record<string, string> = {};
       await Promise.all(alsoIds.map(async (id) => {
         try {
           const st = await api.runStatus(id);
+          // "ทำงานไปเรื่อยๆ" (item 234): a round put aside with ปิด goes on to its next round, so the canvas and the
+          // stop button keep the chain (before, the old round dropped off and the new one was on no list: no ⏹)
+          if (st.loop?.next_run) { moved[id] = st.loop.next_run; return; }
           if (goingState(st.state) || (st.state === "stopped" && (st.jobs.HELD ?? 0) > 0)) got[id] = st; else over.push(id);
         } catch { /* asked again next time */ }
       }));
       if (!alive) return;
       setAlsoRuns(ifNew(got));
-      if (over.length) setAlsoIds((ids) => ids.filter((x) => !over.includes(x))); // finished or cancelled: off the list
+      if (over.length || Object.keys(moved).length) setAlsoIds((ids) => {
+        const next = ids.filter((x) => !over.includes(x)).map((x) => moved[x] ?? x); // finished or cancelled: off the list
+        return next.filter((x, i) => next.indexOf(x) === i); // (the one on the bar is left out by alsoList)
+      });
       timer = window.setTimeout(tick, 1500);
     };
     tick();
@@ -882,6 +900,8 @@ function Editor() {
       try {
         const st = await api.runStatus(runId);
         if (!alive) return;
+        // "ทำงานไปเรื่อยๆ" (phase 7 item 234): the next round has started as a run of its own: the bar goes on to it
+        if (st.loop?.next_run) { followRun(runId, st.loop.next_run); writeRunId(st.loop.next_run); setRunId(st.loop.next_run); return; }
         setRun(ifNew<RunStatus | null>(st));
         if (st.state === "running" || st.state === "stopping") timer = window.setTimeout(tick, 1000);
         else if (st.state === "waiting" || st.state === "stopped") timer = window.setTimeout(tick, 2000);
@@ -991,7 +1011,8 @@ function Editor() {
       const r = await api.startRun(v.version_id, inputs, settings);
       watchRun(r.run_id); setRunOpen(false);
       setIssuesOpen(false);
-      const note = TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
+      const note = TEAM && settings.workers?.length ? " · 🛡 บนเครื่องที่เลือก (ใช้โควตาของเครื่องนั้น)"
+        : TEAM ? (teamLink?.worker?.online ? " · บนเครื่องของคุณ" : waking ? WAKING_NOTE : " · ⚠ เครื่องรับงานของคุณยังไม่ได้เปิด งานรออยู่")
         : await workerForRun();
       const fromInbox = r.from_inbox ? ` · เอาของที่รออยู่ ${r.from_inbox.toLocaleString()} ชิ้น` : "";
       if (r.from_inbox) setInboxWaiting({});
@@ -1003,8 +1024,10 @@ function Editor() {
       say((settings.wait ? `📡 เริ่มเฝ้ากล่องแล้ว${taken ? ` · หยิบของที่คาไป ${taken.toLocaleString()} ชิ้น` : " · ตอนนี้ยังไม่มีงานเข้ามา"}`
           + `${atOnce} · งานที่ไหลมาถึงจะหยิบไปทำเอง`
         : stockOnly ? `เริ่มทำของที่คาอยู่แล้ว${taken ? ` · เข้าไปก่อน ${taken.toLocaleString()} ชิ้น ที่เหลือเข้าเมื่อมีช่องว่าง` : ""}${atOnce}`
-        : r.sets == null ? `เริ่มรันแล้ว ชุดละ ${r.inputs} ซอง · วนไปจนถึงเป้าหยุด`
-        : `เริ่มรันแล้ว ${r.sets.toLocaleString()} ชุด ชุดละ ${r.inputs} ซอง`) + (!stockOnly && taken ? ` + ของที่คา ${taken.toLocaleString()} ชิ้น` : "")
+        // "ส่งครั้งเดียว / ส่งซ้ำ" (phase 7 item 207); a script may still send n sets
+        : r.sets == null ? `เริ่มรันแล้ว ส่ง ${r.inputs} งาน ซ้ำในรอบเดียวจนถึงเงื่อนไขหยุด`
+        : r.sets === 1 ? `เริ่มรันแล้ว ส่ง ${r.inputs} งาน`
+        : `เริ่มรันแล้ว ส่ง ${r.inputs} งาน ${r.sets.toLocaleString()} ครั้ง`) + (!stockOnly && taken ? ` + ของที่คา ${taken.toLocaleString()} ชิ้น` : "")
         + facs + fromInbox + note);
       setStockSeq((x) => x + 1);
       if (!legendSeen.current) { legendSeen.current = true; setLegendOpen(true); window.setTimeout(() => setLegendOpen(false), 8000); }
@@ -1035,15 +1058,19 @@ function Editor() {
     // the boxes of the run, for the rows of its limits (phase 7 item 190): a box deleted since has none
     const runBoxes = gNode ? gBoxes : ticked ?? (p.settings.from && p.settings.to ? [p.settings.from]
       : nodes.filter((n) => n.type === "box").map((n) => n.id));
-    const settings = toSettings(p.settings, undefined, gNode && gNode.type === "group" ? { boxes: gBoxes, label: gNode.data.label } : undefined,
-      runBoxes);
+    // hasNew: new pieces go in, their sets counted ("ส่งครั้งเดียว" / "ส่งซ้ำ"), else the waiting pieces taken (item 207)
+    const settings = (hasNew: boolean) => toSettings(p.settings, hasNew, undefined,
+      gNode && gNode.type === "group" ? { boxes: gBoxes, label: gNode.data.label } : undefined, runBoxes);
     const boxy = !!(gNode || ticked || (p.settings.from && p.settings.to));
-    const src = p.settings.src ?? "new"; // saved before phase 7 item 172: new pieces, as ▾ ran them then
+    // saved before phase 7 item 172: new pieces, as ▾ ran them then · "ทั้งสองอย่าง" of a box or group is gone (item 233):
+    // the new pieces it keeps, as the run window opens it
+    const src0 = p.settings.src ?? "new";
+    const src = boxy && src0 === "both" ? "new" : src0;
     // what waits / 📡 เฝ้ากล่อง: no new pieces (a whole factory takes what waits anywhere in it)
     const take: RunSettings = src === "new" ? {} : { take: boxy ? "first" : "all", ...(src === "wait" && boxy ? { wait: true as const } : {}) };
     if (src === "stock" || src === "wait") {
       say(said);
-      startRun([], { ...settings, ...take, ...(ai ? { ai } : {}) });
+      startRun([], { ...settings(false), ...take, ...(ai ? { ai } : {}) });
       return;
     }
     const first = gNode ? groupEntries(gBoxes, nodes, edges) : ticked ? groupEntries(ticked, nodes, edges)
@@ -1063,7 +1090,8 @@ function Editor() {
       return;
     }
     say(said);
-    startRun(ports.filter((x) => x.count > 0), { ...settings, ...take, ...(ai ? { ai } : {}) });
+    const given = ports.filter((x) => x.count > 0);
+    startRun(given, { ...settings(given.length > 0), ...take, ...(ai ? { ai } : {}) });
   };
 
   const cancelRun = async (id: string | null = runId) => {
@@ -1087,15 +1115,17 @@ function Editor() {
     }
     catch (e) { say(`รันต่อไม่ได้: ${(e as Error).message}`); }
   };
-  const closeRun = () => { if (run) { keepRunOf(run.name, null); markClosed(run.run_id); } writeRunId(null); setRunId(null); setPulses(() => ({})); };
+  const closeRun = () => { if (run) { forgetRun(run.run_id); markClosed(run.run_id); } writeRunId(null); setRunId(null); setPulses(() => ({})); };
   // another flow was opened: the bar of a run of the old one is put away with that flow (the run itself goes on
   // at the Server) and comes back when that flow is opened again · owner's wet test 9 Nov 2026
   useEffect(() => {
     if (run && run.name !== name) {
       keepRunOf(run.name, run.run_id);
       writeRunId(null); setRunId(null); setPulses(() => ({}));
+      // the run kept with this flow is the very one of the other flow (a piece it sent waits here): not its bar
       const back = runOf(name);
-      if (back) { writeRunId(back); setRunId(back); }
+      if (back === run.run_id) keepRunOf(name, null);
+      else if (back) { writeRunId(back); setRunId(back); }
       return;
     }
     if (!runId) { const back = runOf(name); if (back) { writeRunId(back); setRunId(back); } }
@@ -1113,10 +1143,8 @@ function Editor() {
   const valveOpen = useCallback((gid: string) => gateOpen(nodeById.get(gid), valves), [valves, nodeById]);
   const setValve = useCallback(async (gid: string, open: boolean) => {
     const isStore = nodes.some((n) => n.id === gid && n.type === "gate" && n.data.gtype === "store");
-    if (TEAM) { // no run to hold pieces: the switch sets how the valve starts (the owner's ANVIL uses it)
-      setNodes((ns) => ns.map((n) => (n.id === gid && n.type === "gate" ? { ...n, data: { ...n.data, config: { ...n.data.config, open } } } : n)));
-      return;
-    }
+    // the team web too turns the switch a run obeys, on the owner's Server (owner 30 Nov 2026 "แก้เลย": it only changed
+    // how the valve is drawn, so it said open while the Server kept a switch shut and the news never reached 1.5)
     try {
       const r = await api.setValve(name, gid, open);
       setValves((v) => ({ ...v, [gid]: open }));
@@ -1176,8 +1204,20 @@ function Editor() {
     const t = setInterval(look, 5000);
     return () => { alive = false; clearInterval(t); };
   }, [name, receiveIds]);
+  // the team web: the valve switches of this flow on the owner's Server, every 5 s while it has a valve or a 📥
+  // กล่องเก็บของ (owner 30 Nov 2026: the screen showed only how a valve was drawn, not what a run obeys)
+  const switchIds = useMemo(() => nodes.filter((n) => n.type === "gate" && (n.data.gtype === "valve" || n.data.gtype === "store"))
+    .map((n) => n.id).join(","), [nodes]);
   useEffect(() => {
-    if (TEAM) return; // the team web has no machines, valves or runs of its own
+    if (!TEAM || !name || !switchIds) return;
+    let alive = true;
+    const look = () => api.valves(name).then((r) => { if (alive) setValves(ifNew(r)); }, () => { /* offline, view only or an older Server */ });
+    look();
+    const t = setInterval(look, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [name, switchIds]);
+  useEffect(() => {
+    if (TEAM) return; // the team web has no machines or runs of its own (its valves: just above)
     let alive = true, legacy = false, busy = false;
     let last: BoardPulse | null = null;
     const put = (r: BoardPulse) => {
@@ -1504,11 +1544,12 @@ function Editor() {
   };
   /** "↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box that
    *  failed, waiting for "▶" there. Saved and made a version first, so the box's fix is what does it again. */
-  const redoFailed = async (store: string, pick: Pick): Promise<boolean> => {
+  const redoFailed = async (store: string, pick: Pick, box?: string): Promise<boolean> => {
     try {
       await persist();
       const v = await api.publish(name, flow);
-      const r = await api.stockRedo(name, { version_id: v.version_id, store, ...pick });
+      // box (phase 7 item 196): a piece held on purpose goes to the box the owner picked, on its own story
+      const r = await api.stockRedo(name, { version_id: v.version_id, store, ...pick, ...(box ? { box } : {}) });
       const sent = Object.entries(r.to).map(([b, n]) => `${b} ${n.toLocaleString()} งาน`).join(", ");
       const notes = [r.already ? `${r.already.toLocaleString()} งานถูกส่งกลับไปก่อนหน้านี้แล้ว` : "",
         ...[...new Set(r.stayed.map((x) => x.why))].map((why) => `${r.stayed.filter((x) => x.why === why).length.toLocaleString()} งานยังอยู่ที่นี่: ${why}`)]
@@ -2191,7 +2232,8 @@ function Editor() {
     stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
     releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
     makeStore: viewOnly ? undefined : makeStore,
-    outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out") });
+    outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out"),
+    readLinks: !TEAM || teamAdmin });
   const steadyLibrary = useSteadyProps(library);  // a new object at each draw of the page: its functions made steady
   const pickAgentFor = useCallback((boxId: string) => {
     const n = nodesRef.current.find((x) => x.id === boxId);
@@ -2557,7 +2599,7 @@ function Editor() {
             .map((n) => ({ id: n.id, label: n.data.label }))}
           onBackup={!stockWaiting && (TEAM ? teamCanRun : true) ? (backup, pick) => backupTo(stockOpen, backup, pick) : undefined}
           onRestore={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick, move) => restoreBackup(stockOpen, pick, move) : undefined}
-          onRedo={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick) => redoFailed(stockOpen, pick) : undefined}
+          onRedo={!stockWaiting && (TEAM ? teamCanRun : true) ? (pick, box) => redoFailed(stockOpen, pick, box) : undefined}
           onChanged={() => { setStockSeq((x) => x + 1); setStatsSeq((x) => x + 1); /* deleting pieces takes their numbers away (10E) */ }} onClose={() => setStockOpen(null)} />}
 
         {editsOpen && proj && <EditHistory project={proj.name} canRestore={!TEAM} shared={liveRun} say={say} onClose={() => setEditsOpen(false)}
@@ -2582,7 +2624,7 @@ function Editor() {
           <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} edges={edges} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
-            team={TEAM ? { worker: teamLink?.worker ?? null } : undefined} />
+            team={TEAM ? { worker: teamLink?.worker ?? null, admin: teamAdmin } : undefined} />
         )}
 
         <footer className={`issues${issuesOpen ? "" : " min"}`}>

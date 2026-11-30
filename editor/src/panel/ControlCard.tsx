@@ -1,5 +1,6 @@
 import { memo, useRef } from "react";
 import type { Control } from "../types";
+import { NumInput } from "../NumInput";
 import { TYPE_LABEL, hasExamples, isRandom, knownType, sayOf, shares } from "./model";
 
 type Props = {
@@ -125,8 +126,7 @@ export function ControlBody({ c, value, locked, set }: { c: Control; value: unkn
       body = (
         <>
           <div className="num-row">
-            <input className="num" type="number" value={v} min={min} max={max} step={step} disabled={locked}
-              onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== "" && !Number.isNaN(n)) set(n); }} />
+            <NumInput className="num" float value={v} min={min} max={max} step={step} disabled={locked} onChange={set} />
             {c.unit && <span className="muted">{c.unit}</span>}
             <span className="grow" />
             <span className="small muted">{min}–{max}</span>

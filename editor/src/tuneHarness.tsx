@@ -1,5 +1,6 @@
-/** ชั่วคราว (phase 7 item 204): the tuning screen alone on tune-harness.html, with a sample panel on a test Server.
- *  ?fake=20000 = a generated panel of that many controls (speed check). Removed with item 204's trial. */
+/** The tuning screen alone on tune-harness.html (phase 7 item 204), with a sample panel on a test Server, so the
+ *  screen can be tried without opening a factory (opening a real one in the browser pane joins its live room).
+ *  ?fake=20000 = a generated panel of that many controls (speed check). */
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import { api } from "./api";

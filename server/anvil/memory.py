@@ -336,6 +336,107 @@ def gate(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: st
 
 
 
+CLAIM_LABELS = ("title", "headline", "name", "topic", "หัวข้อ", "ชื่อ")
+
+
+def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str, pkt: dict[str, Any], flow: str) -> None:
+    """🎫 จองคิว (phase 7 item 191; owner 25 Nov 2026: "กล่องนี้ไม่ว่าจะตั้งรันกี่ session มันก็จะไม่สนใจ มันจะรันครั้งละ 1
+    เท่านั้น"): the piece brings a list; its first items no one has taken within the days set are taken (written into
+    the bucket) and leave by "got", one piece each; none left = the piece leaves by "none" with why.
+
+    Two sessions taking from the same list at the same time do not get the same item: taking writes the item's key
+    document (memory_keys), the same document for the same value, inside the delivery's transaction; the second
+    clashes, its delivery is tried again and then sees the item taken (the memory gate's "ตรงกัน" works the same way).
+    The bucket is the memory gate's: a 🛢 ถังจำ on the same bucket and key sees a taken item as "ซ้ำ"."""
+    cfg = compiled["gates"][gid]["config"]
+    c = store.central(db)
+    bucket, field = cfg["bucket"].strip(), cfg["list"].strip()
+    key = str(cfg.get("key") or "").strip()
+    take = int(cfg.get("take", 1))
+    days = int(cfg.get("within_days", 30))
+    since = q.now() - timedelta(days=days) if days else None
+    piece = Piece(c, pkt)
+    items = _dig(piece.values, field)
+    if items is None:
+        piece._json_fields()
+        items = _dig(piece.values, field)
+    kid = f"value:{key}" if key else f"item:{field}"
+    data = pkt.get("data")
+    base = dict(data) if isinstance(data, dict) else ({} if data is None else {"ค่าเดิม": data})
+    # the values sent with the piece: under "values", or the data itself (as Piece reads them)
+    wrapped = isinstance(base.get("values"), dict)
+    sent_values = base["values"] if wrapped else base
+    note: dict[str, Any] = {"ถัง": bucket, "รายการ": field}
+    got: list[tuple[int, Any, tuple[str, str]]] = []
+    taken = missing = 0
+    if not isinstance(items, list):
+        note["เหตุ"] = f"ชิ้นนี้ไม่มีรายการ '{field}' (ต้องเป็นรายการ [ ... ] ในค่าที่แนบมา หรือในไฟล์ .json ของชิ้น)"
+    else:
+        seen: set[str] = set()
+        for n, item in enumerate(items, 1):
+            if len(got) >= take:
+                break
+            val = _dig(item, key) if key and isinstance(item, dict) else (None if key else item)
+            if val is None or (isinstance(val, str) and not val.strip()):
+                missing += 1
+                continue
+            shown = (val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)).strip()[:500]
+            norm = normalise(val)
+            if norm in seen:
+                continue
+            seen.add(norm)
+            d = c[KEYS].find_one({"_id": _kdoc_id(bucket, kid, norm)}, session=s)
+            if d and (since is None or d["at"] >= since):
+                taken += 1
+                continue
+            got.append((n, item, (shown, norm)))
+        note.update(ทั้งหมด=len(items), มีคนหยิบไปแล้ว=taken)
+        if missing:
+            note["ไม่มีค่า"] = f"{missing} ตัวในรายการไม่มี '{key}' จึงไม่ได้หยิบ"
+        if not got:
+            note["เหตุ"] = "ทุกตัวในรายการมีคนหยิบไปแล้ว" if items else "รายการว่าง"
+    t = q.now()
+    out = []
+    for n, item, (shown, norm) in got:
+        eid = "me_" + secrets.token_hex(10)
+        label = next((str(item[k]) for k in CLAIM_LABELS if isinstance(item, dict) and isinstance(item.get(k), str) and item[k].strip()),
+                     shown)[:200]
+        c[BUCKETS].update_one({"_id": bucket}, {"$setOnInsert": {"created_at": t, "by": flow}}, upsert=True, session=s)
+        c[ENTRIES].insert_one({"_id": eid, "bucket": bucket, "at": t, "flow": flow, "run": run["_id"], "gate": gid,
+                               "label": label, "fields": {kid: shown}, "text": shown[:3000], "sims": {kid: norm[:2000]}}, session=s)
+        # the same document for the same value: two sessions taking it at once clash, one retries and finds it taken
+        c[KEYS].update_one({"_id": _kdoc_id(bucket, kid, norm)}, {"$set": {"bucket": bucket, "entry": eid, "at": t}},
+                           upsert=True, session=s)
+        # the item is the piece now: its values (the list itself stays behind, it was the whole menu)
+        values = {k: v for k, v in sent_values.items() if k not in (field, "จองคิว")}
+        values.update(item if isinstance(item, dict) else {"ตัวที่ได้": item})
+        mark = {**note, "ได้ตัวที่": n, "ได้": label}
+        sent = ({**{k: v for k, v in base.items() if k != "values"}, "values": values, "จองคิว": mark} if wrapped
+                else {**values, "จองคิว": mark})
+        out.append({"items": [], "data": sent, "trace": pkt["trace"], "hops": pkt.get("hops") or {}, "origin": pkt.get("origin")})
+    db[HITS].insert_one({"_id": pkt["_id"], "run_id": run["_id"], "gate": gid, "out": "got" if got else "none",
+                         "n": len(got)}, session=s)
+    if out:
+        q.send(db, s, run, compiled, gid, "got", out)
+    else:
+        from .gates import _piece
+        pc = _piece(pkt)
+        pc["data"] = {**base, "จองคิว": note}
+        q.send(db, s, run, compiled, gid, "none", [pc])
+
+
+def claim_detail(db: Database, run_id: str, gid: str) -> str:
+    got = none = 0
+    for r in db[HITS].find({"run_id": run_id, "gate": gid}, {"out": 1, "n": 1}):
+        if r.get("out") == "got":
+            got += int(r.get("n") or 1)
+        else:
+            none += 1
+    if not (got or none):
+        return ""
+    return f"ได้คิว {got:,}" + (f" · หมดคิว {none:,}" if none else "")
+
+
 def finish_output(db, session, job, gid, cfg, pieces, inputs):
     """Called inside job completion. Only the original reserved piece can commit its article."""
     final = cfg["finish_at"]

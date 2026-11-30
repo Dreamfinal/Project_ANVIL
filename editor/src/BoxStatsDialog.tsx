@@ -95,8 +95,8 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
                       )}
                     </tr>
                     {r.wasted && r.wasted.tries > 0 && (
-                      <tr className="box-stats-sub lost"><td colSpan={canClear ? 7 : 6}>
-                        ✗ ลองใหม่ {r.wasted.tries} ครั้ง เสีย {secText(r.wasted.seconds)}{r.wasted.tokens > 0 ? ` · ${tokText(r.wasted.tokens)} token` : ""}
+                      <tr className="box-stats-sub lost" title="เวลาเครื่อง = เวลาของทุกครั้งที่ไม่ผ่านบวกกัน งานที่ทำพร้อมกันนับแยกกัน จึงยาวกว่าเวลาที่รอจริง · token คือที่ใช้ไปจริงกับครั้งที่ไม่ผ่าน (ไม่รวมในตัวเลขด้านบน)"><td colSpan={canClear ? 7 : 6}>
+                        ✗ ทำไม่ผ่านแล้วลองใหม่ {r.wasted.tries} ครั้ง · เวลาเครื่องรวมทุกครั้ง {secText(r.wasted.seconds)}{r.wasted.tokens > 0 ? ` · ใช้ไป ${tokText(r.wasted.tokens)} token` : ""}
                       </td></tr>
                     )}
                     {isOpen && r.list.map((j, i) => {

@@ -1,0 +1,89 @@
+<div id="anvil-skill-order" class="viz-dotted-background" lang="th">
+  <section class="desk" aria-label="จัดการสกิลของ บก.วางโครง">
+    <header><div class="crumb">เขียนและรูป <span>›</span> บก.วางโครง</div><h2>สกิลของ Agent</h2></header>
+    <div class="body">
+      <div class="heading"><h3>ลำดับความสำคัญ</h3><span class="count">5 สกิล</span></div>
+      <p class="hint">เมื่อคำสั่งขัดกัน ให้ยึดสกิลด้านบนก่อน</p>
+      <ol></ol>
+      <p class="feedback" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
+<style>
+#anvil-skill-order{--paper:light-dark(#fff,#202325);--ink:light-dark(#202b34,#eef1f4);--mut:light-dark(#55626e,#b7c1cb);--line:light-dark(#dce1e4,#40474e);--soft:light-dark(#f5f5f1,#292c2c);--blue:light-dark(#184d98,#adcbff);--ice:light-dark(#eaf2ff,#21364e);--local:light-dark(#356054,#bbdec8);--mint:light-dark(#eaf4ee,#293e32);padding:clamp(6px,2vw,22px);font:15px/1.5 system-ui,sans-serif;color:var(--ink)}
+#anvil-skill-order *{box-sizing:border-box}
+#anvil-skill-order .desk{max-width:780px;margin:auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#anvil-skill-order header{background:var(--soft);padding:18px 22px;border-bottom:1px solid var(--line)}
+#anvil-skill-order h2,#anvil-skill-order h3,#anvil-skill-order p{margin:0}
+#anvil-skill-order h2{font-size:23px;margin-top:3px}
+#anvil-skill-order h3{font-size:17px}
+#anvil-skill-order .crumb,#anvil-skill-order .hint,#anvil-skill-order .count,#anvil-skill-order .value{color:var(--mut);font-size:13px}
+#anvil-skill-order .crumb span{margin:0 5px}
+#anvil-skill-order .body{padding:18px 22px}
+#anvil-skill-order .heading,#anvil-skill-order .actions{display:flex;align-items:center;gap:10px}
+#anvil-skill-order ol{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--line)}
+#anvil-skill-order li{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+#anvil-skill-order .rank{width:30px;height:30px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-weight:650}
+#anvil-skill-order li:first-child .rank{background:var(--blue);color:var(--paper)}
+#anvil-skill-order .name{font-weight:600}
+#anvil-skill-order .scope{padding:3px 9px;border-radius:20px;font-size:12px;background:var(--ice);color:var(--blue)}
+#anvil-skill-order .scope.local{background:var(--mint);color:var(--local)}
+#anvil-skill-order .actions{gap:3px}
+#anvil-skill-order button{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;min-width:32px;min-height:32px}
+#anvil-skill-order button:disabled{opacity:.32}
+#anvil-skill-order .feedback:not(:empty){margin-top:12px;font-size:13px;color:var(--mut)}
+@media(max-width:530px){#anvil-skill-order .body,#anvil-skill-order header{padding:14px}#anvil-skill-order li{grid-template-columns:30px minmax(0,1fr) auto;gap:4px 8px}#anvil-skill-order .rank{grid-row:1/3}#anvil-skill-order .scope{grid-row:2;grid-column:2;justify-self:start}#anvil-skill-order .actions{grid-column:3;grid-row:1/3}}
+@media(pointer:coarse){#anvil-skill-order button{min-height:44px;min-width:44px}}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('anvil-skill-order');
+  const list=root.querySelector('ol');
+  const skills=[
+    ['ถ้าข้อมูลไม่พอ','หยุดแล้วส่งไปกล่องเสีย',true],
+    ['วางโครงบทความ','เรียงประเด็นหลักก่อนลงรายละเอียด',false],
+    ['ตรวจทานก่อนส่ง','ตรวจเทียบกับคำสั่งอีกครั้ง',true],
+    ['ความละเอียด','กลาง',true],
+    ['ความอิสระ','ปรับได้บ้าง',true]
+  ];
+  const initial=skills.map((_,i)=>i);
+  let order=initial.slice();
+  function restore(snapshot){
+    const ids=snapshot?.privateContent?.order;
+    order=Array.isArray(ids)&&ids.length===skills.length&&new Set(ids).size===skills.length&&ids.every(id=>initial.includes(id)) ? ids.slice() : initial.slice();
+  }
+  function render(){
+    list.replaceChildren();
+    order.forEach((id,index)=>{
+      const [name,value,shared]=skills[id];
+      const item=document.createElement('li');
+      item.innerHTML='<span class="rank">'+(index+1)+'</span><div><div class="name">'+name+'</div><div class="value">'+value+'</div></div><span class="scope '+(shared?'':'local')+'">'+(shared?'ทุก Agent':'เฉพาะตัวนี้')+'</span><div class="actions"></div>';
+      for(const delta of [-1,1]){
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent=delta<0?'↑':'↓';
+        button.dataset.key=id+'_'+delta;
+        button.setAttribute('aria-label',(delta<0?'เพิ่ม':'ลด')+'ความสำคัญของ'+name);
+        const next=index+delta;
+        button.disabled=next<0||next>=order.length;
+        button.onclick=()=>{
+          [order[index],order[next]]=[order[next],order[index]];
+          render();
+          const key=next+delta<0||next+delta>=order.length?-delta:delta;
+          root.querySelector('[data-key="'+id+'_'+key+'"]').focus();
+          root.querySelector('.feedback').textContent=name+' อยู่ลำดับ '+(next+1)+' สำหรับ บก.วางโครง';
+          window.openai?.setWidgetState?.({modelContent:{priority:order.map(i=>skills[i][0])},privateContent:{order:order.slice()}})?.catch(()=>{});
+        };
+        item.querySelector('.actions').append(button);
+      }
+      list.append(item);
+    });
+  }
+  restore(window.openai?.widgetState);
+  render();
+  window.addEventListener('openai:set_globals',event=>{
+    const globals=event.detail?.globals;
+    if(globals&&'widgetState' in globals){restore(globals.widgetState);render();root.querySelector('.feedback').textContent='';}
+  });
+})();
+</script>

@@ -7,7 +7,7 @@ Someone on the team web asks for access ("ขอสิทธิ์รัน") wi
   - a one-time ticket their worker joins with instead of the join code (phase 7 item 4 puts it in the installer)
 One approval lets both in: the person (web) and their machine (worker). Suspending stops both at once.
 
-    members: {_id: "m_…", name, code, status: pending | approved | rejected | suspended, role: edit | view,
+    members: {_id: "m_…", name, code, status: pending | approved | rejected | suspended, role: admin | edit | view,
               key_hash, ticket_hash, ticket_until, worker_id?, created_at, approved_at?, last_seen?}
 
 A member key never counts as the owner: the owner's calls stay "this machine or X-Admin-Token" (api.require_admin).
@@ -26,7 +26,17 @@ from pymongo.database import Database
 from . import queue as q
 
 STATUSES = ("pending", "approved", "rejected", "suspended")
-ROLES = {"edit": "แก้และรันได้", "view": "ดูอย่างเดียว"}
+ROLES = {"admin": "แอดมิน (แก้ รัน และเลือกเครื่องที่รันได้)", "edit": "แก้และรันได้", "view": "ดูอย่างเดียว"}
+# 🛡 แอดมิน (owner 28 Nov 2026: "ถ้าปรับเป็น admin คนๆนั้นจะได้สิทธิ์แบบ server คือสั่งรันเครื่องอื่นได้ (เอาแค่เรื่องรันพอ)" ·
+# "ฉันจะกดจาก laptop แล้วเลือกเครื่องให้ไปรันบน Server แทน"): everything "edit" may, and ▶ รัน on the machines they
+# pick (api /api/team/runs/on). Each right takes in the ones below it; only the owner sets a role (approve).
+RANK = {"view": 0, "edit": 1, "admin": 2}
+NEED_SAY = {"edit": "สิทธิ์ของคุณดูได้อย่างเดียว", "admin": "เลือกเครื่องที่รันได้เฉพาะแอดมิน · ขอหัวหน้าให้ปรับสิทธิ์เป็นแอดมินก่อน"}
+
+
+def may(role: Any, need: str) -> bool:
+    """The member's role takes in this right ("view" < "edit" < "admin"); an unknown role has none."""
+    return RANK.get(str(role or ""), -1) >= RANK[need]
 PENDING_HOURS = 24  # a request nobody answered goes away after this
 TICKET_DAYS = 7  # a worker ticket not used by then no longer works
 TICKETS_KEPT = 3  # the last installers downloaded that still work (until one of them is used)
@@ -129,7 +139,8 @@ def _kit(w: dict[str, Any]) -> dict[str, Any]:
 
 
 def check(db: Database, key: str | None, need: str = "view") -> dict[str, Any]:
-    """Every member request: an approved member, with "edit" when the call changes something."""
+    """Every member request: an approved member, with "edit" when the call changes something, "admin" when it
+    runs on machines picked (may)."""
     m = by_key(db, key)
     if not m:
         raise MemberError(401, "MEMBER_UNKNOWN", "ต้องขอสิทธิ์จากหัวหน้าก่อน")
@@ -138,10 +149,22 @@ def check(db: Database, key: str | None, need: str = "view") -> dict[str, Any]:
     if m["status"] != "approved":
         raise MemberError(403, "MEMBER_SUSPENDED" if m["status"] == "suspended" else "MEMBER_REJECTED",
                           "หัวหน้าระงับสิทธิ์ของคุณแล้ว" if m["status"] == "suspended" else "หัวหน้าไม่รับคำขอนี้")
-    if need == "edit" and m.get("role") != "edit":
-        raise MemberError(403, "MEMBER_VIEW_ONLY", "สิทธิ์ของคุณดูได้อย่างเดียว")
+    if not may(m.get("role"), need):
+        raise MemberError(403, "MEMBER_VIEW_ONLY" if need == "edit" else "MEMBER_NOT_ADMIN", NEED_SAY.get(need, "สิทธิ์ของคุณไม่พอ"))
     _seen(db, m)
     return m
+
+
+def check_machines(db: Database, ids: list[str]) -> None:
+    """🛡 The machines a แอดมิน picked: every one is on the machines tab and approved (one revoked, removed or still
+    waiting is refused by name, never left for no machine to take). The owner's own runs do not ask this."""
+    found = {w["_id"]: w for w in db.workers.find({"_id": {"$in": list(ids)}}, {"name": 1, "approved": 1, "revoked": 1})}
+    for wid in ids:
+        w = found.get(wid)
+        if not w or w.get("revoked"):
+            raise MemberError(422, "NO_SUCH_MACHINE", f"ไม่พบเครื่อง {wid} (ถูกถอนสิทธิ์หรือลบไปแล้ว) · เปิดหน้าต่างรันใหม่แล้วเลือกเครื่องอีกครั้ง")
+        if not w.get("approved"):
+            raise MemberError(422, "MACHINE_NOT_APPROVED", f"เครื่อง {w['name']} ยังไม่ได้รับอนุมัติจากหัวหน้า")
 
 
 def worker_ticket(db: Database, ticket: str | None) -> dict[str, Any]:
@@ -281,7 +304,7 @@ def check_tool(db: Database, key: str | None, need: str, version: str) -> dict[s
         raise MemberError(401, "TOOL_KEY_UNKNOWN", "กุญแจเครื่องมือ AI นี้ใช้ไม่ได้แล้ว · โหลดชุดใหม่จากเว็บทีม")
     if m.get("guest") or m["status"] != "approved":
         raise MemberError(403, "MEMBER_SUSPENDED", "หัวหน้าระงับสิทธิ์ของคุณแล้ว เครื่องมือ AI ใช้ไม่ได้")
-    if need == "edit" and m.get("role") != "edit":
+    if not may(m.get("role"), need):
         raise MemberError(403, "MEMBER_VIEW_ONLY", "สิทธิ์ของคุณดูได้อย่างเดียว เครื่องมือ AI แก้ไม่ได้")
     k = next((k for k in m.get("tool_keys") or [] if k.get("hash") == h), {})
     if k.get("version") != version or q.stale(k.get("last_seen"), SEEN_EVERY):
@@ -308,12 +331,29 @@ def approve(db: Database, mid: str, role: str) -> dict[str, Any]:
     if role not in ROLES:
         raise MemberError(422, "BAD_ROLE", f"สิทธิ์ต้องเป็น {' หรือ '.join(ROLES)}")
     m = _get(db, mid)
+    if m.get("guest") and role != "view":
+        raise MemberError(422, "BAD_ROLE", "ลิงก์ดูอย่างเดียวเป็นได้แค่ดูอย่างเดียว")
     if m["status"] == "rejected":
         raise MemberError(409, "MEMBER_REJECTED", "คำขอนี้ถูกปฏิเสธไปแล้ว ให้ขอใหม่")
     db.members.update_one({"_id": mid}, {"$set": {"status": "approved", "role": role, "approved_at": q.now()}})
     if m.get("worker_id") and db.workers.find_one({"_id": m["worker_id"]}, {"_id": 1}):
         q.approve_worker(db, m["worker_id"])
     return {"member_id": mid, "status": "approved", "role": role}
+
+
+def set_role(db: Database, mid: str, role: str) -> dict[str, Any]:
+    """🛡 Owner: the right of someone let in, changed on the machines tab (แอดมิน ↔ แก้และรันได้ ↔ ดูอย่างเดียว). Only
+    the role: their machine stays as it is (approve would give back a machine the owner took away). A request
+    still waiting is approved with its role instead."""
+    if role not in ROLES:
+        raise MemberError(422, "BAD_ROLE", f"สิทธิ์ต้องเป็น {' หรือ '.join(ROLES)}")
+    m = _get(db, mid)
+    if m.get("guest"):
+        raise MemberError(422, "BAD_ROLE", "ลิงก์ดูอย่างเดียวเป็นได้แค่ดูอย่างเดียว")
+    if m["status"] not in ("approved", "suspended"):
+        raise MemberError(409, "MEMBER_NOT_IN", "คนนี้ยังไม่ได้อยู่ในทีม · อนุมัติพร้อมเลือกสิทธิ์แทน")
+    db.members.update_one({"_id": mid}, {"$set": {"role": role}})
+    return {"member_id": mid, "role": role}
 
 
 def reject(db: Database, mid: str) -> dict[str, Any]:

@@ -28,6 +28,9 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     // a database: a cylinder (owner 10 Nov 2026: "รูป database (รูปทรงกลมกระบอก)")
     memory: <><ellipse {...p} cx="17" cy="7" rx="11" ry="4" /><path {...p} d="M6 7 V23 A11 4 0 0 0 28 23 V7" />
       <path {...p} d="M6 15 A11 4 0 0 0 28 15" opacity="0.6" /></>,
+    // 🎫 a ticket with its stub torn along the dots (phase 7 item 191)
+    claim: <><path {...p} d="M3 7 H31 V12 A3 3 0 0 0 31 18 V23 H3 V18 A3 3 0 0 0 3 12 Z" />
+      <path {...p} d="M22 8 V22" strokeDasharray="2 2" opacity="0.6" /></>,
     // 📥 an open box with something going into it (phase 7 item 49)
     store: <><path {...p} d="M4 13 H30 V27 H4 Z M4 13 L8 8 H26 L30 13" /><path {...p} d="M17 2 V11 M13 7 L17 11 L21 7" />
       <path {...p} d="M12 19 H22" opacity="0.6" /></>,
@@ -58,6 +61,9 @@ function summary(d: GateData): string {
     case "memory": return c.bucket?.trim()
       ? `🛢 ${c.bucket.trim()} · ${(c.keys ?? []).map(memoryKeyText).join(" / ") || "?"}${c.record === false ? " · เช็กอย่างเดียว" : ""}`
       : "ยังไม่ได้เลือกถัง";
+    case "claim": return c.bucket?.trim() && c.list?.trim()
+      ? `🎫 ${c.bucket.trim()} · หยิบ ${c.take ?? 1} ตัวจาก ${c.list.trim()}${c.key?.trim() ? ` ตาม ${c.key.trim()}` : ""}`
+      : "ยังไม่ได้เลือกถังหรือรายการ";
     case "store": return "เก็บไว้ข้ามรอบ · ไม่ไหลเอง";
     case "backup": return "เก็บสำเนา · ไม่ต้องต่อท่อ";
     default: return "";
@@ -148,7 +154,7 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
   const check = st?.check ?? 0;
   if (!n && !store && !backup && !check) return null;
   const out = st?.release ?? 0;
-  const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : "รอคัดกรอง";
+  const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : gtype === "claim" ? "รอจองคิว" : "รอคัดกรอง";
   return (
     <div className="box-stock gate-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
       {check > 0 && (

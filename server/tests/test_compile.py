@@ -751,6 +751,26 @@ class ReadReceiptTests(unittest.TestCase):
         self.write({"2": "  สรุปข่าว ", "15": f"15 | {self.lines[14]}"}, ["# หน้าที่", "## ขั้นตอน", "ข้อห้าม"])
         self.assertTrue(self.w.check_receipt(self.path, self.lines, check)["ok"])
 
+    def test_a_dropped_list_dash_or_bold_marks_are_accepted(self):
+        """Owner 27 Nov 2026 ("โอเคอันนี้ยอม"): Matrix boxes of Part 3 เขียน were sent back for "- แต่ละคู่ส่งได้ช่องเดียว"
+        copied without its "- " and "13. **สังคมสูงวัย** — …" without its **. Those two only: words still count."""
+        lines = self.w.md_lines("# หน้าที่\n- แต่ละคู่ส่งได้ช่องเดียว\n13. **สังคมสูงวัยและบำนาญ** — เทียบผู้จ่าย\n"
+                                "* **ข้อห้าม:** ห้ามเดา\n---\n**\n> คำพูด\n4. อนุพันธ์\n12 | ตาราง\n")
+        heads = ["หน้าที่"]
+        # 1 # หน้าที่ · 2 - แต่ละคู่… · 3 13. **…** · 4 * **ข้อห้าม:** … · 5 --- · 6 ** · 7 > คำพูด · 8 4. อนุพันธ์ · 9 12 | ตาราง
+        for n, copied in ((2, "แต่ละคู่ส่งได้ช่องเดียว"), (3, "13. สังคมสูงวัยและบำนาญ — เทียบผู้จ่าย"),
+                          (4, "ข้อห้าม: ห้ามเดา"), (4, "- **ข้อห้าม:** ห้ามเดา"), (2, "3 | แต่ละคู่ส่งได้ช่องเดียว"),
+                          (9, "12 | ตาราง"), (5, "---"), (6, "**")):
+            self.write({str(n): copied}, heads)
+            self.assertTrue(self.w.check_receipt(self.path, lines, [n])["ok"], (n, copied))
+        # still refused: other words, a number or a quote mark left out, another line, a line of marks only not
+        # copied as it is
+        for n, copied in ((2, "แต่ละคู่ส่งได้สองช่อง"), (3, "สังคมสูงวัยและบำนาญ — เทียบผู้จ่าย"), (7, "คำพูด"),
+                          (8, "- สภาพคล่อง"), (6, ""), (6, "-"), (5, "")):
+            self.write({str(n): copied}, heads)
+            with self.assertRaises(self.w.ReadCheckFailed, msg=(n, copied)):
+                self.w.check_receipt(self.path, lines, [n])
+
     def test_wrong_line_missing_heading_or_no_file_fails(self):
         check = [2, 15]
         self.write({"2": "สรุปข่าว", "15": "ข้ออื่น"}, ["หน้าที่", "ขั้นตอน", "ข้อห้าม"])

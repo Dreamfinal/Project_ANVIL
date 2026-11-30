@@ -13,7 +13,7 @@ from collections import defaultdict
 from typing import Any
 
 # the 🛢 ถังจำ rules have no database, so this check also runs in the team web (phase 7 item 130)
-from .memory_rules import config_problem as memory_config_problem
+from .memory_rules import claim_problem, config_problem as memory_config_problem
 
 SCHEMA = "anvil-flow/1"
 
@@ -858,6 +858,9 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     "receive": ([], ["out"]),
     # phase 7 item 43, 🛢 ถังจำ: seen before (by the keys set) = "dup", else "new" (memory.py)
     "memory": (["in"], ["new", "dup"]),
+    # phase 7 item 191, 🎫 จองคิว (owner 25 Nov 2026: "มันคนละคอนเซปกันนะ แยกกล่องจะดีกว่า"): a list comes in, the first
+    # items no one has taken yet leave by "got" one by one (written into the bucket), none left = "none" (memory.claim)
+    "claim": (["in"], ["got", "none"]),
     # phase 7 item 49, 📥 กล่องเก็บของ (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้ เป็น database ชนิดนึง" ·
     # "ถ้าฉันอยากใช้ของในกล่องนั้นอะ … มันควรไหลออกไปได้นะ"): what comes in stays here over every run; it leaves by
     # "out" only when someone presses "ปล่อยออก" (stock.take with source = this gate)
@@ -963,6 +966,8 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
             return "รูปแบบไฟล์ต้องเป็นนามสกุลสั้นๆ เช่น md pdf jpg"
     if gtype == "memory":
         return memory_config_problem(cfg)
+    if gtype == "claim":
+        return claim_problem(cfg)
     return None
 
 

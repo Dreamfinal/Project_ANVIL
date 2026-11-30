@@ -47,7 +47,7 @@ import json
 import os
 import secrets
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -59,9 +59,10 @@ from . import queue as q
 from .agent_refs import agent_rev, box_agent, ref_of
 from .bodies import AgentCreate, AgentUpdate, ToolChanges, ToolChangesTry
 
-TOOL_LATEST = "0.4.1"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
+TOOL_LATEST = "0.5.0"  # the tool in the zip the team web gives now (0.2.0: boxes and pipes, item 189 step 3 ·
 # 0.2.1: the box's shared Agent, this_box / all_boxes, step 2ข · 0.3.0: --setup / --uninstall, finds the owner's
-# new address, step 5 · 0.4.0: pull_box / push_box, the box's files, step 2ค · 0.4.1: read_path, 🧭 ดูเส้นทาง, item 200)
+# new address, step 5 · 0.4.0: pull_box / push_box, the box's files, step 2ค · 0.4.1: read_path, 🧭 ดูเส้นทาง, item 200 ·
+# 0.5.0: the layout, add_group move_into rename rename_port remove_port set_fail_port place, item 228)
 TOOL_MIN = "0.1.0"     # older than this: refused, "โหลดชุดใหม่จากเว็บทีม"
 DONE, FAILED, STOPPED = "done", "failed", "stopped"
 OPEN_STATES = ("planned", "library", "room", "folder", "undoing")
@@ -331,10 +332,11 @@ def edits_of(where: Where) -> dict[str, Any]:
 def runs_of(where: Where, limit: int) -> dict[str, Any]:
     """The newest runs of this factory (the team had none before: /api/runs is the owner's, of every factory)."""
     f = store.for_flow(where.db, where.name, create=False)
-    docs = list(f.runs.find({}, {"name": 1, "created_at": 1, "inputs": 1, "cancelled": 1, "by": 1, "member": 1})
+    docs = list(f.runs.find({}, {"name": 1, "created_at": 1, "inputs": 1, "cancelled": 1, "by": 1, "member": 1, "admin": 1})
                 .sort("created_at", -1).limit(min(max(limit, 1), RUNS_MAX))) if f is not None else []
     return {"runs": [{"run_id": r["_id"], "created_at": r["created_at"].isoformat(), "inputs": r.get("inputs", 0),
-                      "cancelled": bool(r.get("cancelled")), **({"by": r.get("by") or ""} if r.get("member") else {})} for r in docs]}
+                      "cancelled": bool(r.get("cancelled")),
+                      **({"by": r.get("by") or ""} if r.get("member") or r.get("admin") else {})} for r in docs]}
 
 
 def read_run(db: Database, run_id: str, box: str | None) -> dict[str, Any]:
@@ -367,7 +369,8 @@ def _error_keys(issues: list[dict[str, Any]]) -> Counter:
                    for i in issues if i.get("level") == "error")
 
 
-STRUCTURE = ("add_box", "add_gate", "remove_box", "add_port", "connect", "disconnect")  # step 3: boxes and pipes
+STRUCTURE = ("add_box", "add_gate", "remove_box", "add_port", "connect", "disconnect",  # step 3: boxes and pipes
+             "add_group", "move_into", "rename", "rename_port", "remove_port", "set_fail_port", "place")  # item 228: the layout
 EDITS = ("edit_text", "set_files")  # what a box runs changes: its base is said, a shared Agent says which (2ข, 2ค)
 FREE = ("x", "y")  # where a box sits is not what a change did (moving it meanwhile is not "someone else's")
 
@@ -467,6 +470,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
             nodes[b] = {**nodes[b], "executor": {**nodes[b]["executor"], "agent": {"id": cid, "name": cname}}}
             boxes[b]["agent"] = cid
     keys: dict[str, str] = {}  # a new box's key in this request → its id
+    lay = Lay()                # what the layout changes leave for after the play (item 228)
     looked: list[tuple] = []   # what was read to decide (the scope has its values: changed after ลอง = ลองใหม่)
     said: list[str] = []       # what the history and the answer say, change by change
     told: list[dict[str, Any]] = []  # the answer's "changes": one per change asked, in the order asked
@@ -502,7 +506,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
         else:
             n = len(said)
             try:
-                _structure(where, room, who, c, nodes, edges, keys, looked, said, scope)
+                _structure(where, room, who, c, nodes, edges, keys, looked, said, scope, lay)
             except pipes.PipeError as e:
                 raise ToolError(e.status, e.code, e.message) from None
             told.append({"do": c.do, "what": " · ".join(said[n:])})
@@ -524,9 +528,11 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     for nid, n in nodes.items():  # what each box runs: its Agent as the library will have it (all_boxes: every one here)
         if n.get("kind") == "box" and box_agent(n) in changing:
             nodes[nid] = {**n, "executor": _runs(n, after_lib)}
-    things, ops = _things(room, nodes, edges)
-    for key in things:  # someone else holds a box this changes (its ports, a group's): no
+    things, ops = _things(room, nodes, edges, lay.placed)
+    for key, th in things.items():  # someone else holds a box this changes (its ports, a group's): no
         kind, oid = key.split(":", 1)
+        if th["fields"] is not None and set(th["fields"]) <= MOVES:
+            continue  # moved only: the room lets anybody drag a box someone has open (live.FREE_FIELDS)
         cur = room.nodes.get(oid) if kind == "node" else None
         lock = room.holder(cur, who.cid) if cur else None
         if lock:
@@ -548,7 +554,7 @@ def _plan(where: Where, room: live.Room, who: Who, body: ToolChangesTry) -> dict
     after_issues = after_r["issues"]
     new = _error_keys(after_issues) - before_errors
     new_errors = [i for i in after_issues if i.get("level") == "error" and (i.get("code"), i.get("node"), i.get("edge"), i.get("message")) in new]
-    ways_added = _same_ways(body, keys, now_r, after_r, room, nodes, edges)
+    ways_added = _same_ways(body, keys, now_r, after_r, room, nodes, edges, lay)
     scope = sorted(set(scope))
     seen = {_stable(x, keys, room, nodes): _looked(room, x) for x in dict.fromkeys(looked)}
     return {
@@ -762,6 +768,7 @@ def _set_files(where: Where, who: Who, c: Any, ex: dict[str, Any], label: str, w
 
 GATE_PORTS_SHOWN = {  # the names people see on a gate's ports (as editor/src/model.ts newGate makes them)
     "in": "เข้า", "out": "ออก", "in1": "1", "in2": "2", "pass": "จริง", "fail": "ไม่จริง", "new": "ใหม่", "dup": "ซ้ำ",
+    "got": "ได้คิว", "none": "หมดคิว",
     "release": "สั่งปล่อย", "start": "เริ่มนับ", "arrived": "มาแล้ว", "late": "เกินเวลา",
 }
 
@@ -842,25 +849,82 @@ def _port(node: dict[str, Any], side: str, name: str) -> str:
     raise ToolError(422, "PORT_AMBIGUOUS", f"{what} {name} ของ {node.get('label') or node['id']} ชี้ได้หลายช่อง ให้ใช้รหัสช่องแทน · ที่มี: {have}")
 
 
+@dataclass
+class Lay:
+    """What the layout changes of one request leave for after the play (item 228): the boxes placed (where they sit
+    is then a field of the change, _things), the ways laid again through other frames (their route is compared,
+    not their pieces: _same_ways), and every pipe asked for, with its ports as they were when it was played."""
+    placed: set[str] = field(default_factory=set)
+    rerouted: set[tuple[str, str]] = field(default_factory=set)
+    asked: list[tuple[str, str, str, str, str, int | None]] = field(default_factory=list)
+
+
+MOVES = {"x", "y", "parent"}  # a change of these alone is a move: not refused for a 🔒 (live.FREE_FIELDS)
+KIND_SHOWN = {"box": "กล่อง", "gate": "เกต", "group": "กรุ๊ป", "sticker": "สติกเกอร์"}
+
+
+def _group_of(nodes: dict[str, dict[str, Any]], keys: dict[str, str], name: str | None) -> str | None:
+    """A group by its id or the key it was added with in this request; None = the top of the flow."""
+    if name is None:
+        return None
+    gid = keys.get(name, name)
+    if (nodes.get(gid) or {}).get("kind") != "group":
+        raise ToolError(404, "GROUP_NOT_FOUND", f"ไม่มีกรุ๊ปรหัส {name} (ใส่ null = ชั้นบนสุดของผัง)")
+    return gid
+
+
+def _thing(nodes: dict[str, dict[str, Any]], keys: dict[str, str], name: str, kinds: tuple[str, ...]) -> str:
+    """A box, gate, group or sticker (of these kinds) by its id or its key in this request."""
+    nid = keys.get(name, name)
+    kind = (nodes.get(nid) or {}).get("kind")
+    if kind not in kinds:
+        which = "/".join(KIND_SHOWN[k] for k in kinds)
+        if kind is None:
+            raise ToolError(404, "BOX_NOT_FOUND", f"ไม่มี{which} {name} (รหัส หรือ key ของที่เพิ่มก่อนหน้าในชุดนี้)")
+        raise ToolError(422, "WRONG_KIND", f"{name} เป็น{KIND_SHOWN.get(kind, kind)} การแก้นี้ใช้กับ{which}เท่านั้น")
+    return nid
+
+
+def _inside(nodes: dict[str, dict[str, Any]], nid: str) -> set[str]:
+    """The node and everything in it, to the bottom."""
+    out, todo = {nid}, [nid]
+    while todo:
+        g = todo.pop()
+        for n in nodes.values():
+            if n.get("parent") == g and n["id"] not in out:
+                out.add(n["id"])
+                todo.append(n["id"])
+    return out
+
+
+def _in_group(nodes: dict[str, dict[str, Any]], gid: str | None) -> str:
+    return f"กรุ๊ป {pipes.label(nodes, gid)}" if gid else "ชั้นบนสุดของผัง"
+
+
 def _structure(where: Where, room: live.Room, who: Who, c: Any, nodes: dict[str, dict[str, Any]],
                edges: dict[str, dict[str, Any]], keys: dict[str, str], looked: list[tuple], said: list[str],
-               scope: list[str]) -> None:
-    """One change of boxes and pipes, played on the copy."""
-    if c.do in ("add_box", "add_gate"):
-        parent = c.group
-        if parent is not None and (nodes.get(parent) or {}).get("kind") != "group":
-            raise ToolError(404, "GROUP_NOT_FOUND", f"ไม่มีกรุ๊ปรหัส {parent} (ใส่ null = ชั้นบนสุดของผัง)")
+               scope: list[str], lay: Lay) -> None:
+    """One change of boxes, pipes and the layout, played on the copy."""
+    if c.do in ("add_box", "add_gate", "add_group"):
+        parent = _group_of(nodes, keys, c.group)
         if c.do == "add_box":
             names = [*c.inputs, *c.outputs]
             if len(names) != len(set(names)):
                 raise ToolError(422, "PORT_DUP", f"ชื่อช่องของกล่อง {c.label} ซ้ำกัน")
-        nid = pipes.uid("b" if c.do == "add_box" else "t")
-        node = (_box_node if c.do == "add_box" else _gate_node)(c, nid, parent)
-        _place(nodes, node, parent, looked)
+        nid = pipes.uid({"add_box": "b", "add_gate": "t", "add_group": "g"}[c.do])
+        if c.do == "add_group":
+            node = {"id": nid, "kind": "group", "parent": parent, "label": c.label, **({"detail": c.detail} if c.detail else {}),
+                    "w": c.w, "h": c.h, "collapsed": False, "inputs": [], "outputs": []}
+        else:
+            node = (_box_node if c.do == "add_box" else _gate_node)(c, nid, parent)
+        if getattr(c, "x", None) is not None:
+            node["x"], node["y"] = c.x, c.y
+        else:
+            _place(nodes, node, parent, looked)
         nodes[nid] = node
         keys[c.key] = nid
-        where_in = f" ในกรุ๊ป {pipes.label(nodes, parent)}" if parent else ""
-        said.append(f"เพิ่ม{'กล่อง' if c.do == 'add_box' else 'เกต'} {c.label}{where_in}")
+        what = {"add_box": "กล่อง", "add_gate": "เกต", "add_group": "กรุ๊ป"}[c.do]
+        said.append(f"เพิ่ม{what} {c.label}" + (f" ใน{_in_group(nodes, parent)}" if parent else ""))
         scope.append(f"new:{c.key}")
     elif c.do == "remove_box":
         if c.box not in nodes:
@@ -871,18 +935,19 @@ def _structure(where: Where, room: live.Room, who: Who, c: Any, nodes: dict[str,
         said.append(f"ลบ{'เกต' if room.nodes[c.box].get('kind') == 'gate' else 'กล่อง'} {label}" + (f" (และท่อ {len(gone)} เส้นของมัน)" if gone else ""))
         scope.append(f"del:{where.name}/{c.box}")
     elif c.do == "add_port":
-        b = _which(nodes, keys, c.box)
-        if nodes[b].get("kind") != "box":
+        b = _thing(nodes, keys, c.box, ("box", "gate", "group"))  # a group's port too (item 228)
+        if nodes[b].get("kind") == "gate":
             raise ToolError(422, "GATE_PORTS", "ช่องของเกตเป็นไปตามชนิดของเกต เพิ่มเองไม่ได้")
         side = "inputs" if c.side == "in" else "outputs"
         if any(p.get("name") == c.name for p in nodes[b].get(side) or []):
             raise ToolError(422, "PORT_DUP", f"{pipes.label(nodes, b)} มีช่องชื่อ {c.name} อยู่แล้ว")
         looked.append(("ports", b))
-        p = {"id": pipes.uid("p"), "name": c.name, **({"required": True} if c.side == "in" else {})}
+        need = c.side == "in" and nodes[b].get("kind") == "box"
+        p = {"id": pipes.uid("p"), "name": c.name, **({"required": True} if need else {})}
         nodes[b] = {**nodes[b], side: [*(nodes[b].get(side) or []), p]}
         said.append(f"เพิ่ม{'ช่องรับ' if c.side == 'in' else 'ช่องส่ง'} {c.name} ให้ {pipes.label(nodes, b)}")
         scope.append(f"port:{c.box}:{c.side}:{c.name}")
-    else:
+    elif c.do in ("connect", "disconnect"):
         a, z = _which(nodes, keys, c.from_.box), _which(nodes, keys, c.to.box)
         ap, zp = _port(nodes[a], "out", c.from_.port), _port(nodes[z], "in", c.to.port)
         looked += [("ports", a), ("ports", z)]
@@ -893,7 +958,152 @@ def _structure(where: Where, room: live.Room, who: Who, c: Any, nodes: dict[str,
         else:
             pipes.disconnect(nodes, edges, (a, ap), (z, zp), looked)
             said.append(f"ถอดท่อ {what}")
+        lay.asked.append((c.do, a, ap, z, zp, c.max_hops if c.do == "connect" else None))
         scope.append(f"pipe:{c.from_.box}:{c.from_.port}>{c.to.box}:{c.to.port}")
+    elif c.do == "move_into":
+        _move_into(c, nodes, edges, keys, looked, said, scope, lay)
+    elif c.do == "rename":
+        b = _thing(nodes, keys, c.box, ("box", "gate", "group", "sticker"))
+        looked.append(("named", b))
+        was = pipes.label(nodes, b)
+        n = dict(nodes[b])
+        if c.label is not None:
+            n["label"] = c.label
+        if c.detail is not None:
+            if c.detail:
+                n["detail"] = c.detail
+            else:
+                n.pop("detail", None)
+        nodes[b] = n
+        parts = [f"เปลี่ยนชื่อ {was} เป็น {c.label}"] if c.label is not None and c.label != was else []
+        parts += [f"แก้คำอธิบายของ {pipes.label(nodes, b)}"] if c.detail is not None else []
+        said.append(" · ".join(parts) or f"ชื่อ {was} คงเดิม")
+        scope.append(f"rename:{c.box}")
+    elif c.do in ("rename_port", "remove_port"):
+        b = _thing(nodes, keys, c.box, ("box", "group"))
+        side = "inputs" if c.side == "in" else "outputs"
+        pid = _port(nodes[b], c.side, c.port)
+        looked.append(("ports", b))
+        name = pipes.port_name(nodes[b], pid)
+        if c.do == "rename_port":
+            if any(p.get("name") == c.name and p.get("id") != pid for p in nodes[b].get(side) or []):
+                raise ToolError(422, "PORT_DUP", f"{pipes.label(nodes, b)} มีช่องชื่อ {c.name} อยู่แล้ว")
+            nodes[b] = {**nodes[b], side: [{**p, "name": c.name} if p.get("id") == pid else p for p in nodes[b].get(side) or []]}
+            said.append(f"เปลี่ยนชื่อช่อง {name} ของ {pipes.label(nodes, b)} เป็น {c.name}")
+            scope.append(f"port:{c.box}:{c.side}:{c.port}>{c.name}")
+        else:
+            looked.append(("at", b, pid))
+            if pipes.into(edges, b, pid) or pipes.out_of(edges, b, pid):
+                raise ToolError(409, "PORT_IN_USE", f"ช่อง {name} ของ {pipes.label(nodes, b)} ยังมีท่อต่ออยู่ · ถอดท่อก่อน (disconnect ในชุดเดียวกัน)")
+            if nodes[b].get("on_fail") == pid:
+                raise ToolError(409, "PORT_IS_FAIL", f"ช่อง {name} เป็นช่องพักงานของ {pipes.label(nodes, b)} · เลือกช่องพักงานใหม่ก่อน (set_fail_port)")
+            nodes[b] = {**nodes[b], side: [p for p in nodes[b].get(side) or [] if p.get("id") != pid]}
+            said.append(f"ลบช่อง {name} ของ {pipes.label(nodes, b)}")
+            scope.append(f"port:{c.box}:{c.side}:{c.port}:del")
+    elif c.do == "set_fail_port":
+        b = _thing(nodes, keys, c.box, ("box",))
+        looked.append(("ports", b))
+        n = dict(nodes[b])
+        if c.port is None:
+            n.pop("on_fail", None)
+            said.append(f"{pipes.label(nodes, b)} ไม่มีช่องพักงาน")
+        else:
+            n["on_fail"] = _port(n, "out", c.port)
+            said.append(f"ช่องพักงานของ {pipes.label(nodes, b)} คือ {pipes.port_name(n, n['on_fail'])}")
+        nodes[b] = n
+        scope.append(f"fail:{c.box}")
+    elif c.do == "place":
+        for it in c.items:
+            b = _thing(nodes, keys, it.box, ("box", "gate", "group", "sticker"))
+            n = {**nodes[b], "x": it.x, "y": it.y}
+            if it.w is not None or it.h is not None:
+                if n.get("kind") not in ("group", "sticker"):
+                    raise ToolError(422, "NO_SIZE", f"{pipes.label(nodes, b)} ไม่มีขนาดให้ตั้ง (w, h ใช้กับกรุ๊ปและสติกเกอร์)")
+                n.update({k: v for k, v in (("w", it.w), ("h", it.h)) if v is not None})
+            nodes[b] = n
+            lay.placed.add(b)
+        said.append(f"จัดตำแหน่ง {len(c.items)} ชิ้น")
+    else:  # a kind bodies.ToolChange has and this does not: never guessed
+        raise ToolError(500, "UNKNOWN_CHANGE", f"Server ยังไม่รู้จักการแก้ {c.do}")
+
+
+def _move_into(c: Any, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]], keys: dict[str, str],
+               looked: list[tuple], said: list[str], scope: list[str], lay: Lay) -> None:
+    """A box, gate or group into another group (item 228). Every way with one end in what moves and the other out of
+    it is taken apart and laid again from the new place (pipes.disconnect / connect: the pieces only it used go, the
+    group ports it needs come); its ceiling (maxHops) stays. A way that cannot be taken apart is refused, as there."""
+    nid = _thing(nodes, keys, c.box, ("box", "gate", "group"))
+    to = _group_of(nodes, keys, c.group)
+    label = pipes.label(nodes, nid)
+    if (nodes[nid].get("parent") or None) == to:
+        raise ToolError(422, "SAME_GROUP", f"{label} อยู่ใน{_in_group(nodes, to)}อยู่แล้ว")
+    moving = _inside(nodes, nid)
+    if to in moving:
+        raise ToolError(422, "GROUP_IN_ITSELF", f"ย้ายกรุ๊ป {label} เข้าไปในตัวมันเองไม่ได้")
+    ends = {m for m in moving if nodes[m].get("kind") in ("box", "gate")}
+    looked.append(("ports", nid))
+    looked += [("pipes", m) for m in sorted(ends)]
+    cross: list[tuple[str, str, int | None]] = []
+    for (a, z), es in sorted(pipes.ways(nodes, edges).items()):
+        if (a.split(":", 1)[0] in ends) == (z.split(":", 1)[0] in ends):
+            continue
+        hops = {edges[e]["maxHops"] for e in es if edges[e].get("maxHops") is not None}
+        if len(hops) > 1:
+            raise ToolError(409, "PIPE_SHARED", f"ย้าย {label} ไม่ได้: ท่อ {pipes.label(nodes, a.split(':', 1)[0])} → "
+                                                f"{pipes.label(nodes, z.split(':', 1)[0])} มีหลายทางที่วนได้ไม่เท่ากัน · ให้หัวหน้าย้ายบนจอ")
+        cross.append((a, z, next(iter(hops), None)))
+
+    def end(x: str) -> tuple[str, str]:
+        node, port = x.split(":", 1)
+        return node, port
+
+    def at_groups() -> set[tuple[str, str]]:
+        return {(x["node"], x["port"]) for e in edges.values() for x in (e.get("from") or {}, e.get("to") or {})
+                if (nodes.get(x.get("node")) or {}).get("kind") == "group"}
+    had = at_groups()
+    ports_before = {g: {p["id"] for k in ("inputs", "outputs") for p in nodes[g].get(k) or []}
+                    for g, n in nodes.items() if n.get("kind") == "group"}
+    try:
+        for a, z, _h in cross:
+            pipes.disconnect(nodes, edges, end(a), end(z), looked)
+        nodes[nid] = {**nodes[nid], "parent": to}
+        if c.x is not None:
+            nodes[nid] = {**nodes[nid], "x": c.x, "y": c.y}
+        else:
+            n = dict(nodes[nid])
+            _place(nodes, n, to, looked)
+            nodes[nid] = n
+        for a, z, h in cross:
+            pipes.connect(nodes, edges, end(a), end(z), h, looked)
+    except pipes.PipeError as e:
+        raise ToolError(e.status, e.code, f"ย้าย {label} ไม่ได้: {e.message}") from None
+    _keep_people_ports(nodes, edges, had, ports_before, at_groups())
+    lay.placed.add(nid)
+    lay.rerouted |= {(a, z) for a, z, _h in cross}
+    said.append(f"ย้าย {label} เข้า{_in_group(nodes, to)}" + (f" (วางท่อ {len(cross)} ทางใหม่ผ่านขอบกรุ๊ป)" if cross else ""))
+    scope.append(f"move:{c.box}>{c.group}")
+
+
+def _keep_people_ports(nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]], had: set[tuple[str, str]],
+                       ports_before: dict[str, set[str]], has: set[tuple[str, str]]) -> None:
+    """After a move: a port people made on a group that the move left with nothing, and a port the tool added on the
+    same side of the same group for it, are one: the pipes go back to the people's port (its name stays) and the
+    tool's goes (owner's เฝ้า 4: the ports there are named · item 228)."""
+    for g, before in ports_before.items():
+        if g not in nodes:
+            continue
+        for side in ("inputs", "outputs"):
+            ports = nodes[g].get(side) or []
+            emptied = [p["id"] for p in ports if p["id"] in before and not p["id"].startswith(pipes.TOOL_PORT)
+                       and (g, p["id"]) in had and (g, p["id"]) not in has]
+            added = [p["id"] for p in ports if p["id"] not in before and p["id"].startswith(pipes.TOOL_PORT)]
+            for old, new in zip(emptied, added):
+                for eid, e in list(edges.items()):
+                    e2 = {k: ({**v, "port": old} if isinstance(v, dict) and (v.get("node"), v.get("port")) == (g, new) else v)
+                          for k, v in e.items()}
+                    if e2 != e:
+                        edges[eid] = e2
+                nodes[g] = {**nodes[g], side: [p for p in nodes[g].get(side) or [] if p["id"] != new]}
 
 
 def _stable(x: tuple, keys: dict[str, str], room: live.Room, nodes: dict[str, dict[str, Any]]) -> str:
@@ -924,6 +1134,9 @@ def _looked(room: live.Room, x: tuple) -> Any:
                       key=lambda e: e["id"])
     if kind == "edge":
         return room.edges.get(x[1])
+    if kind == "named":  # a name changed by someone after ลอง (item 228): ลองใหม่, not written over
+        n = room.nodes.get(x[1])
+        return {k: n.get(k) for k in ("label", "detail")} if n else None
     if kind == "place":  # where the boxes of a group are, and its size
         parent = x[1] or None
         kids = sorted(([n["id"], n.get("x"), n.get("y"), _height(n)] for n in room.nodes.values()
@@ -952,9 +1165,11 @@ def _bare(node: dict[str, Any]) -> dict[str, Any]:
     return {**node, "executor": {**ex, "agent": {k: v for k, v in ref.items() if k != "rev"}}}
 
 
-def _things(room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _things(room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]],
+            placed: set[str] | frozenset[str] = frozenset()) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """What the copy has different from the room: {"node:<id>" | "edge:<id>": {before, after, fields, label}} and the
-    ops that write it. fields None = the whole thing (new, or removed); a list = the fields changed."""
+    ops that write it. fields None = the whole thing (new, or removed); a list = the fields changed. Where a box sits
+    (FREE) is a field only of the boxes a change of this request placed (move_into, place: item 228)."""
     things: dict[str, Any] = {}
     for nid in [*room.nodes, *(n for n in nodes if n not in room.nodes)]:
         a, b = room.nodes.get(nid), nodes.get(nid)
@@ -964,7 +1179,7 @@ def _things(room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, 
         if a is None or b is None:
             things[f"node:{nid}"] = {"before": a, "after": b, "fields": None, "label": lab}
         else:
-            fields = sorted(k for k in {*a, *b} if a.get(k, _NONE) != b.get(k, _NONE) and k not in FREE)
+            fields = sorted(k for k in {*a, *b} if a.get(k, _NONE) != b.get(k, _NONE) and (k not in FREE or nid in placed))
             if fields:
                 things[f"node:{nid}"] = {"before": {k: a[k] for k in fields if k in a}, "after": {k: b[k] for k in fields if k in b},
                                          "fields": fields, "label": lab}
@@ -1003,7 +1218,7 @@ def _routes(r: dict[str, Any]) -> set[tuple[str, str, str, Any]]:
 
 
 def _same_ways(body: ToolChangesTry, keys: dict[str, str], now_r: dict[str, Any], after_r: dict[str, Any],
-               room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]]) -> list[list[str]]:
+               room: live.Room, nodes: dict[str, dict[str, Any]], edges: dict[str, dict[str, Any]], lay: "Lay") -> list[list[str]]:
     """Every way of the flow that this request did not ask for is what it was (Codex 21 Nov 2026: a group port used
     again may carry more than meant): the routes before and after, compared; only those asked for differ. Returns
     the ways it adds ([from box:port, to box:port]: a put back keeps every other way, _still_needed).
@@ -1013,16 +1228,14 @@ def _same_ways(body: ToolChangesTry, keys: dict[str, str], now_r: dict[str, Any]
     added, lost = after - before, before - after
     want_add, want_lost = set(), set()
     gone = {keys.get(c.box, c.box) for c in body.changes if c.do == "remove_box"}
-    for c in body.changes:
-        if c.do in ("connect", "disconnect"):
-            a, z = keys.get(c.from_.box, c.from_.box), keys.get(c.to.box, c.to.box)
-            if a in gone or z in gone:
-                continue
-            ap, zp = _port(nodes[a], "out", c.from_.port), _port(nodes[z], "in", c.to.port)
-            if c.do == "connect":
-                want_add.add((f"{a}:{ap}", z, zp, c.max_hops))
-            else:
-                want_lost |= {r for r in before if r[:3] == (f"{a}:{ap}", z, zp)}
+    # the ports as the pipe named them when it was played (a port renamed or removed later in the request: item 228)
+    for do, a, ap, z, zp, hops in lay.asked:
+        if a in gone or z in gone:
+            continue
+        if do == "connect":
+            want_add.add((f"{a}:{ap}", z, zp, hops))
+        else:
+            want_lost |= {r for r in before if r[:3] == (f"{a}:{ap}", z, zp)}
     want_lost |= {r for r in before if r[0].split(":", 1)[0] in gone or r[1] in gone}
     # a way asked for and taken away again in the same request is neither
     if added != want_add - want_lost or lost != want_lost - want_add:
@@ -1035,8 +1248,8 @@ def _same_ways(body: ToolChangesTry, keys: dict[str, str], now_r: dict[str, Any]
                         + " · ให้หัวหน้าต่อบนจอ หรือบอกให้แก้เครื่องมือ")
     lost_ways = {(r[0], f"{r[1]}:{r[2]}") for r in want_lost}
     for (a, z), es in pipes.ways(room.nodes, room.edges).items():
-        if (a, z) in lost_ways or a.split(":", 1)[0] in gone or z.split(":", 1)[0] in gone:
-            continue
+        if (a, z) in lost_ways or (a, z) in lay.rerouted or a.split(":", 1)[0] in gone or z.split(":", 1)[0] in gone:
+            continue  # rerouted: laid again through other frames (move_into), its route compared above
         cut = [eid for eid in es if edges.get(eid) != room.edges.get(eid)]
         if cut:
             raise ToolError(409, "OTHER_WAYS_CHANGE", f"ไม่รับ: การแก้นี้จะตัดช่วงท่อ ({', '.join(cut[:3])}) ที่ทาง "

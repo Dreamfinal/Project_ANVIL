@@ -1,0 +1,204 @@
+<section id="skill-switchboard" lang="th" aria-label="แผงควบคุม AI ของ บก.วางโครง">
+  <header><div class="path">เขียนและรูป <span aria-hidden="true">›</span> บก.วางโครง</div><h2>แผงควบคุม AI</h2></header>
+  <div class="tools">
+    <div class="tabs" role="group" aria-label="สถานะสกิล">
+      <button type="button" data-view="active">ใช้งาน <b></b></button>
+      <button type="button" data-view="paused">พักไว้ <b></b></button>
+    </div>
+    <button type="button" data-sort>จัดลำดับ</button>
+  </div>
+  <div class="layout">
+  <aside class="md" aria-label="ตัวอย่างข้อความที่ Agent จะได้รับ">
+    <div class="md-head"><strong>AGENTS.md</strong><small>ตัวอย่างสด</small></div>
+    <div class="md-change" aria-live="polite" aria-atomic="true"></div>
+    <details class="md-details" open><summary>ดูข้อความทั้งฉบับ</summary><pre class="md-file"></pre></details>
+  </aside>
+  <div class="inner">
+    <div class="status" role="status"></div>
+    <div class="rows"></div>
+    <div class="receipt" hidden><span role="status"></span><button type="button" data-undo>เลิกทำ</button></div>
+  </div>
+  </div>
+</section>
+<style>
+#skill-switchboard{color-scheme:light dark;--paper:light-dark(#fff,#202426);--ink:light-dark(#202d36,#eef2f3);--mut:light-dark(#596570,#bdc7ce);--line:light-dark(#d8deda,#434e52);--soft:light-dark(#f5f6f2,#292e2e);--blue:light-dark(#194f93,#abceff);--sky:light-dark(#eaf1fc,#26374e);--red:light-dark(#a32c26,#ffada8);--blush:light-dark(#fff3f0,#3b2928);--green:light-dark(#296343,#a8d6b5);--mint:light-dark(#eef6ef,#293b2f);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;overflow:hidden;font:15px/1.55 system-ui,sans-serif}
+#skill-switchboard *{box-sizing:border-box}
+#skill-switchboard header{padding:18px 22px 14px;background:var(--soft)}
+#skill-switchboard .path,#skill-switchboard .rank,#skill-switchboard .last{color:var(--mut);font-size:13px}
+#skill-switchboard .path span{margin:0 6px}
+#skill-switchboard h2{font-size:24px;margin:2px 0 0}
+#skill-switchboard .tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:0 22px;background:var(--soft);border-bottom:1px solid var(--line)}
+#skill-switchboard .tabs{display:flex;gap:13px}
+#skill-switchboard button,#skill-switchboard select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer}
+#skill-switchboard .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--mut);padding:10px 2px}
+#skill-switchboard .tabs button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);font-weight:650}
+#skill-switchboard .tabs b{font-size:12px;background:var(--paper);border-radius:6px;padding:1px 6px}
+#skill-switchboard [data-sort],#skill-switchboard .power,#skill-switchboard .restore{font-size:13px}
+#skill-switchboard .inner{padding:14px 18px 18px}
+#skill-switchboard .layout{display:flex;align-items:flex-start}
+#skill-switchboard .inner{flex:1;min-width:0;order:0}
+#skill-switchboard .md{order:1;width:32%;flex:none;align-self:stretch;background:var(--soft);border-left:1px solid var(--line);padding:14px}
+#skill-switchboard .md-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#skill-switchboard .md-head strong{font-family:ui-monospace,monospace}
+#skill-switchboard .md-head small{font-size:12px;color:var(--green)}
+#skill-switchboard .md-change{color:var(--blue);font-size:14px;margin-top:8px}
+#skill-switchboard .md-details{margin-top:8px}
+#skill-switchboard .md-details summary{cursor:pointer;color:var(--mut);font-size:13px}
+#skill-switchboard .md-file{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 ui-monospace,system-ui,monospace;color:var(--ink);background:var(--paper);padding:10px;border-radius:7px;margin:8px 0 0}
+#skill-switchboard .md-file span{display:block}
+#skill-switchboard .md-file .changed{background:var(--sky);color:var(--blue)}
+@media(max-width:800px){#skill-switchboard .layout{display:block}#skill-switchboard .md{width:100%;border-left:0;border-bottom:1px solid var(--line)}}
+#skill-switchboard .status{padding:9px 12px;border-radius:8px;color:var(--green);background:var(--mint);font-size:14px;margin-bottom:9px}
+#skill-switchboard .status.warn{background:var(--blush);color:var(--red)}
+#skill-switchboard .status strong{display:block}
+#skill-switchboard .row{display:grid;grid-template-columns:26px minmax(140px,1.2fr) minmax(140px,1fr) auto;align-items:center;gap:8px 10px;padding:14px 8px;border-bottom:1px solid var(--line);border-left:3px solid transparent}
+#skill-switchboard .row.flag{border-left-color:var(--red)}
+#skill-switchboard .rank{align-self:start;font-variant-numeric:tabular-nums}
+#skill-switchboard .title{font-weight:650}
+#skill-switchboard .scope{display:inline-block;font-size:12px;background:var(--soft);color:var(--mut);padding:1px 7px;border-radius:5px;margin-top:4px}
+#skill-switchboard .scope.shared{color:var(--blue);background:var(--sky)}
+#skill-switchboard .pair{display:block;color:var(--red);font-size:12px}
+#skill-switchboard select,#skill-switchboard input{width:100%;min-width:0}
+#skill-switchboard input{accent-color:var(--blue)}
+#skill-switchboard .reading{display:block;color:var(--blue);font-size:13px}
+#skill-switchboard .power{display:flex;align-items:center;justify-content:center;gap:5px;border:0;background:var(--soft)}
+#skill-switchboard .restore{color:var(--blue);background:var(--sky);border-color:transparent}
+#skill-switchboard .receipt{background:var(--soft);padding:9px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;border-radius:8px;font-size:14px}
+#skill-switchboard .receipt button{color:var(--blue);white-space:nowrap}
+#skill-switchboard [hidden]{display:none!important}
+#skill-switchboard .moves{display:flex;gap:4px}
+#skill-switchboard button:disabled{opacity:.38;cursor:default}
+@media(max-width:620px){#skill-switchboard .row{grid-template-columns:24px minmax(0,1fr) auto}#skill-switchboard .tune{grid-column:2/4;grid-row:2}#skill-switchboard .action{grid-column:3;grid-row:1}#skill-switchboard .inner{padding:12px}#skill-switchboard .tools{padding:0 12px}}
+@media(pointer:coarse){#skill-switchboard button,#skill-switchboard select,#skill-switchboard input{min-height:44px}#skill-switchboard .moves button{min-width:44px}}
+</style>
+<script>
+(()=>{
+  const root=document.getElementById('skill-switchboard');
+  const q=s=>root.querySelector(s);
+  const skills={
+    info:{name:'ถ้าข้อมูลสำคัญไม่พอ',shared:true,options:['หยุดและขอข้อมูลเพิ่ม','ตั้งสมมติฐานแล้วทำต่อ']},
+    draft:{name:'ร่างเมื่อข้อมูลขาด',shared:false,options:['ตั้งสมมติฐานแล้วร่างต่อ','รอข้อมูลก่อนร่าง']},
+    detail:{name:'ความละเอียด',shared:true,options:['สั้นกระชับ','กลาง','ละเอียดมาก'],slider:true},
+    freedom:{name:'ความอิสระ',shared:true,options:['ยึดต้นฉบับ','ปรับได้บ้าง','สร้างสรรค์เต็มที่'],slider:true},
+    review:{name:'ตรวจทานก่อนส่ง',shared:true,options:['เทียบกับคำสั่งอีกครั้ง','ตรวจเฉพาะหัวข้อหลัก']}
+  };
+  const keys=Object.keys(skills);
+  const instructions={
+    info:['เมื่อข้อมูลสำคัญไม่พอ ให้หยุดและขอข้อมูลเพิ่ม','เมื่อข้อมูลสำคัญไม่พอ ให้ระบุสมมติฐานแล้วทำงานต่อ'],
+    draft:['เมื่อข้อมูลสำคัญขาด ให้ตั้งสมมติฐานแล้วร่างบทความต่อ','เมื่อข้อมูลสำคัญขาด ให้รอข้อมูลก่อนเริ่มร่างบทความ'],
+    detail:['เขียนให้สั้นและเก็บเฉพาะใจความหลัก','อธิบายประเด็นหลักพร้อมรายละเอียดที่จำเป็น','อธิบายแต่ละประเด็นอย่างละเอียด พร้อมเหตุผลและตัวอย่าง'],
+    freedom:['ยึดเนื้อหาและโครงสร้างของต้นฉบับ','ปรับวิธีนำเสนอได้โดยคงใจความเดิม','เลือกวิธีนำเสนอใหม่ได้อย่างอิสระ'],
+    review:['ก่อนส่ง ให้ตรวจผลงานเทียบกับคำสั่งอีกครั้ง','ก่อนส่ง ให้ตรวจว่าหัวข้อหลักครบถ้วน']
+  };
+  let touched=null;
+  let order,paused,values,view,sorting,last;
+  function restore(snapshot){
+    const p=snapshot?.privateContent||{};
+    order=Array.isArray(p.order)&&p.order.length===keys.length&&keys.every(k=>p.order.includes(k))?p.order.slice():keys.slice();
+    paused=new Set(Array.isArray(p.paused)?p.paused.filter(k=>keys.includes(k)):['review','draft']);
+    values={info:0,draft:0,detail:1,freedom:1,review:0};
+    for(const k of keys){
+      const v=p.values?.[k];
+      if(Number.isInteger(v)&&v>=0&&v<skills[k].options.length)values[k]=v;
+    }
+    view=p.view==='paused'?'paused':'active';
+    sorting=view==='active'&&p.sorting===true;
+    last=p.last&&keys.includes(p.last.key)&&typeof p.last.wasPaused==='boolean'?p.last:null;
+  }
+  function save(){
+    window.openai?.setWidgetState?.({privateContent:{order,paused:[...paused],values,view,sorting,last},modelContent:{active:order.filter(k=>!paused.has(k)).map(k=>skills[k].name),paused:[...paused].map(k=>skills[k].name)}})?.catch(()=>{});
+  }
+  function element(tag,cls,text){
+    const el=document.createElement(tag);el.className=cls;if(text!==undefined)el.textContent=text;return el;
+  }
+  function btn(cls,text,fn,label){
+    const b=element('button',cls,text);b.type='button';b.onclick=fn;if(label)b.setAttribute('aria-label',label);return b;
+  }
+  function conflict(){
+    return !paused.has('info')&&!paused.has('draft')&&values.info===values.draft;
+  }
+  function preview(){
+    const active=order.filter(k=>!paused.has(k));
+    const file=q('.md-file');
+    file.replaceChildren(element('span','','# บก.วางโครง'),element('span','','วางโครงบทความจากโจทย์ที่ได้รับ'));
+    if(active.length)file.append(element('span','','\n## คำสั่งตามลำดับความสำคัญ'));
+    active.forEach((k,i)=>file.append(element('span',k===touched?'changed':'',(i+1)+'. '+instructions[k][values[k]])));
+    const note=touched?(paused.has(touched)?'เอาคำสั่ง “'+skills[touched].name+'” ออกจากฉบับนี้แล้ว':'บรรทัด '+(active.indexOf(touched)+1)+' · '+instructions[touched][values[touched]]):'คำสั่งที่เปิดใช้ '+active.length+' สกิล';
+    if(q('.md-change').textContent!==note)q('.md-change').textContent=note;
+  }
+  function warnings(){
+    const bad=conflict(), box=q('.status');
+    box.hidden=view==='paused';box.classList.toggle('warn',bad);box.replaceChildren();
+    box.append(element('strong','',bad?'⚠ คำสั่งขัดกัน 1 คู่':'✓ สกิลที่ใช้งานไม่มีคำสั่งขัดกัน'));
+    if(bad)box.append(document.createTextNode('เมื่อข้อมูลสำคัญขาด สกิลหนึ่งให้หยุดรอ อีกสกิลให้ร่างต่อ'));
+    for(const row of root.querySelectorAll('.row')){
+      const k=row.dataset.key,flag=bad&&(k==='info'||k==='draft');
+      row.classList.toggle('flag',flag);
+      row.querySelector('.pair').textContent=flag?'ขัดกับ “'+skills[k==='info'?'draft':'info'].name+'”':'';
+    }
+  }
+  function power(k){
+    const wasPaused=paused.has(k);last={key:k,wasPaused};touched=k;
+    if(wasPaused)paused.delete(k);else paused.add(k);
+    render();save();q('[data-undo]').focus();
+  }
+  function tune(k){
+    const d=skills[k],box=element('div','tune');
+    if(view==='paused'||sorting){box.append(element('span','last',(view==='paused'?'ค่าที่พักไว้ · ':'')+d.options[values[k]]));return box}
+    const c=element(d.slider?'input':'select','');
+    c.setAttribute('aria-label',d.name);
+    if(d.slider){
+      c.type='range';c.min=0;c.max=d.options.length-1;c.step=1;
+      const reading=element('span','reading',d.options[values[k]]);box.append(reading);
+      c.setAttribute('aria-valuetext',reading.textContent);
+      c.oninput=()=>{values[k]=Number(c.value);touched=k;reading.textContent=d.options[values[k]];c.setAttribute('aria-valuetext',reading.textContent);preview()};
+    }else d.options.forEach((text,i)=>c.add(new Option(text,String(i))));
+    c.value=String(values[k]);c.onchange=()=>{values[k]=Number(c.value);touched=k;warnings();preview();save()};box.append(c);return box;
+  }
+  function render(){
+    const active=order.filter(k=>!paused.has(k)), parked=view==='paused';
+    for(const b of root.querySelectorAll('[data-view]')){
+      b.setAttribute('aria-pressed',String(view===b.dataset.view));
+      b.querySelector('b').textContent=b.dataset.view==='active'?active.length:paused.size;
+    }
+    const mode=q('[data-sort]');mode.hidden=parked||active.length<2;mode.textContent=sorting?'เรียงเสร็จแล้ว':'จัดลำดับ';mode.setAttribute('aria-pressed',String(sorting));
+    const rows=q('.rows');rows.replaceChildren();
+    const visible=parked?order.filter(k=>paused.has(k)):active;
+    if(!visible.length)rows.append(element('p','last',parked?'ไม่มีสกิลที่พักไว้':'พักทุกสกิลแล้ว เปิดกลับได้จากแท็บ “พักไว้”'));
+    visible.forEach((k,i)=>{
+      const d=skills[k],row=element('div','row');row.dataset.key=k;
+      const title=element('div','');title.append(element('div','title',d.name),element('span','scope'+(d.shared?' shared':''),d.shared?'สกิลร่วมทุก Agent':'เฉพาะตัวนี้'),element('span','pair'));
+      row.append(element('span','rank',parked?'Ⅱ':String(i+1).padStart(2,'0')),title,tune(k));
+      if(sorting){
+        const moves=element('div','action moves');
+        [-1,1].forEach(step=>{
+          const j=i+step,button=btn('',step<0?'↑':'↓',()=>{
+            const a=order.indexOf(k),b=order.indexOf(active[j]);[order[a],order[b]]=[order[b],order[a]];touched=k;render();save();
+            const group=q('[data-key="'+k+'"] .moves');group.querySelector('button:not(:disabled)')?.focus();
+          },(step<0?'เพิ่ม':'ลด')+'อันดับ '+d.name);
+          button.disabled=j<0||j>=active.length;moves.append(button);
+        });
+        row.append(moves);
+      }else{
+        const label=parked?'เปิดใช้อีกครั้ง':(d.shared?'พักเฉพาะตัวนี้':'พัก');
+        row.append(btn('action '+(parked?'restore':'power'),label,()=>power(k),label+' · '+d.name));
+      }
+      rows.append(row);
+    });
+    warnings();preview();
+    const receipt=q('.receipt');receipt.hidden=!last;
+    if(last)receipt.querySelector('span').textContent=(last.wasPaused?'เปิดใช้ “':'พัก “')+skills[last.key].name+'” สำหรับ บก.วางโครง แล้ว';
+  }
+  root.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;sorting=false;render();save()});
+  q('[data-sort]').onclick=()=>{sorting=!sorting;render();save()};
+  q('[data-undo]').onclick=()=>{
+    if(!last)return;
+    const k=last.key;view=last.wasPaused?'paused':'active';
+    if(last.wasPaused)paused.add(k);else paused.delete(k);
+    last=null;touched=k;sorting=false;render();save();q('[data-key="'+k+'"] button')?.focus();
+  };
+  q('.md-details').open=window.matchMedia('(min-width:801px)').matches;
+  restore(window.openai?.widgetState);render();
+  window.addEventListener('openai:set_globals',e=>{const g=e.detail?.globals;if(g&&'widgetState'in g){restore(g.widgetState);render()}});
+})();
+</script>

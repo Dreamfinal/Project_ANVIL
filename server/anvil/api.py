@@ -31,16 +31,16 @@ from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentResto
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
-                     LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
+                     LiveKick, LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave, NoticeDelete, NoticePost,
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet, PiecePathQuery,
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
-                     ProjectPath, ProjectRename, ProjectTeam, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
+                     ProjectPath, ProjectRename, ProjectTeam, ReadLinkGate, ReadLinkPage, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, SlotSave,
                      StockBackup, StockDelete, StockOrder, StockPathQuery, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
-                     TeamPublish, TeamRunGroup, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
+                     MemberRoleSet, TeamPublish, TeamRunGroup, TeamRunGroupOn, TeamRunOn, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
-                     ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, thai_errors)
+                     TeamValveSet, ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, WriterLease, thai_errors)
 from .compile import compile_flow
 from .gunzip import GunzipBody
 from .installer import KitIncomplete
@@ -155,6 +155,10 @@ def _reaper(stop: threading.Event) -> None:
             q.tick_series(get_db())  # runs with a time target ("หยุดเมื่อเวลาผ่านไป n นาที")
         except Exception as e:
             print(f"[anvil] run targets: {e!r}", flush=True)
+        try:
+            q.tick_loops(get_db())  # "ทำงานไปเรื่อยๆ" (phase 7 item 234): the next round, after its wait
+        except Exception as e:
+            print(f"[anvil] runs that go on: {e!r}", flush=True)
         try:
             q.feed_waiting(get_db())  # "📡 เฝ้ากล่อง" (phase 7 item 172): what came to the boxes of runs that wait
         except Exception as e:
@@ -321,6 +325,12 @@ def require_member(x_member_key: str | None = Header(default=None)) -> dict[str,
 def require_member_edit(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
     from .members import check
     return check(get_db(), x_member_key, "edit")
+
+
+def require_member_admin(x_member_key: str | None = Header(default=None)) -> dict[str, Any]:
+    """🛡 A member the owner made แอดมิน: ▶ รัน on the machines they pick. Still never the owner (require_admin)."""
+    from .members import check
+    return check(get_db(), x_member_key, "admin")
 
 
 def require_tool(x_anvil_tool_key: str | None = Header(default=None),
@@ -1145,13 +1155,15 @@ def _runs_in_the_way(db: Any, f: Any, boss_side: bool = True) -> list[dict[str, 
         return []
     jobs = {g["_id"]: g["n"] for g in f.jobs.aggregate([{"$match": {"status": {"$in": ["READY", "CLAIMED"]}}},
                                                        {"$group": {"_id": "$run_id", "n": {"$sum": 1}}}])}
-    found = {r["_id"]: r for r in f.runs.find({"_id": {"$in": list(jobs)}}, {"member": 1, "by": 1, "created_at": 1})}
+    found = {r["_id"]: r for r in f.runs.find({"_id": {"$in": list(jobs)}}, {"member": 1, "admin": 1, "by": 1, "created_at": 1})}
     # a job whose run is not on record still counts (it would still keep the factory): shown as the owner's
     runs = [found.get(rid) or {"_id": rid, "created_at": datetime.min.replace(tzinfo=timezone.utc)} for rid in jobs]
     status = {m["_id"]: m["status"] for m in db.members.find({"_id": {"$in": [r["member"] for r in runs if r.get("member")]}}, {"status": 1})}
     out = []
     for r in sorted(runs, key=lambda r: r["created_at"]):
-        if not r.get("member"):
+        if r.get("admin"):  # 🛡 a แอดมิน's run on the machines picked: the owner's machines may work on it
+            who = f"รอบของ {r.get('by') or 'แอดมิน'} (แอดมินสั่งบนเครื่องที่เลือก)"
+        elif not r.get("member"):
             who = "รอบของคุณ" if boss_side else "รอบของหัวหน้า"  # the team web's rename asks too (item 84)
         else:
             by = r.get("by") or "สมาชิก"
@@ -1309,9 +1321,18 @@ def live_flush_now(name: str) -> dict[str, Any]:
     return flush(get_db(), name, _project_lock) or {"stamp": None, "error": None}
 
 
+@app.post("/api/live/{name}/kick", dependencies=[Depends(require_admin)])
+def live_kick(name: str, body: LiveKick) -> dict[str, Any]:
+    """🚪 Send one open page out of a flow for a while (owner only · live.kick): the owner's scripts that change a
+    flow send out whoever has it open instead of waiting (owner 26 Nov 2026). No team route: members cannot."""
+    from .live import kick
+    return kick(name, body.cid, body.minutes)
+
+
 @app.post("/api/team/live/{name}/sync")
 def live_sync_member(name: str, body: TeamLiveSync, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
-    return _live_sync(name, {"id": member["_id"], "name": member["name"], "side": "team", "edit": member.get("role") == "edit", "boss": False}, body)
+    from .members import may
+    return _live_sync(name, {"id": member["_id"], "name": member["name"], "side": "team", "edit": may(member.get("role"), "edit"), "boss": False}, body)
 
 
 @app.get("/api/team/flows/{name}/edits")
@@ -1776,11 +1797,14 @@ async def team_blob_put(digest: str, request: Request, member: dict[str, Any] = 
 
 @app.post("/api/team/flows/{name}/publish")
 def team_publish(name: str, body: TeamPublish, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
-    """The flow as the member has it in the team web, with the Agents it carries: a version to run."""
-    from .teamshare import member_flow
+    """The flow as the member drew it in the team web, every box's Agent as the factory's library has it now (phase
+    7 item 221: the same Agents as the owner's ▶) · stale = the boxes whose Agent the page sent was older, so it
+    reads them again."""
+    from .teamshare import member_flow, stale_boxes
     db = get_db()
-    agents = [a.model_dump(by_alias=True) for a in body.agents]
-    return q.publish(db, name, member_flow(db, name, body.flow.doc(), agents), library=False)
+    flow = member_flow(db, name, body.flow.doc())
+    stale = stale_boxes(db, name, flow, [a.model_dump(by_alias=True) for a in body.agents or []])
+    return {**q.publish(db, name, flow), "stale": stale}
 
 
 # ▶ from the team web: every job goes to the member's own machine (not the factory's inboxes, those are the
@@ -1800,6 +1824,18 @@ def _team_version(version_id: str) -> str:
 def team_start_run(body: TeamRunStart, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
     vid = _team_version(body.version_id)
     return q.start_run(get_db(), vid, body.plain_inputs(), member=member, **body.run_kw())
+
+
+@app.post("/api/team/runs/on")
+def team_start_run_on(body: TeamRunOn, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    """🛡 ▶ รัน of a แอดมิน on the machines picked (owner 28 Nov 2026: "ฉันจะกดจาก laptop แล้วเลือกเครื่องให้ไปรันบน
+    Server แทน laptop ฉัน"): a run like the owner's /api/runs with their name on it, the machines checked first."""
+    from .members import check_machines
+    vid = _team_version(body.version_id)
+    workers, box_workers = body.machines()
+    check_machines(get_db(), sorted(set(workers) | {w for ws in (box_workers or {}).values() for w in ws}))
+    return q.start_run(get_db(), vid, body.plain_inputs(), workers=workers, box_workers=box_workers, admin=member,
+                       **body.run_kw())
 
 
 @app.post("/api/team/runs/box")
@@ -1823,6 +1859,27 @@ def team_run_group(body: TeamRunGroup, member: dict[str, Any] = Depends(require_
     for n in body.factories:
         check_open(get_db(), n)
     return _start_group(vid, list(body.factories), body.opts(), member)
+
+
+@app.post("/api/team/runs/group/on")
+def team_run_group_on(body: TeamRunGroupOn, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    """🛡 Several factories, a แอดมิน's run on the machines picked (as /api/team/runs/on)."""
+    from .members import check_machines
+    from .teamshare import check_open
+    vid = _team_version(body.version_id)
+    for n in body.factories:
+        check_open(get_db(), n)
+    opts = body.opts()
+    check_machines(get_db(), sorted(set(opts["workers"]) | {w for ws in (opts["box_workers"] or {}).values() for w in ws}))
+    return _start_group(vid, list(body.factories), opts, None, admin=member)
+
+
+@app.get("/api/team/workers")
+def team_workers(member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    """🛡 The machines a แอดมิน may pick in the run window: the approved ones (as the machines tab lists them), the
+    Server's own named, and which one is theirs."""
+    return {"workers": [w for w in q.list_workers(get_db()) if w["approved"]],
+            "server": _local_worker_state()["name"], "mine": member.get("worker_id")}
 
 
 @app.get("/api/team/flows/{name}/notes")
@@ -1979,7 +2036,7 @@ def _stock_restore(name: str, body: StockRestore, by: str) -> dict[str, Any]:
 
 def _stock_redo(name: str, body: StockRedo, by: str) -> dict[str, Any]:
     from .stock import redo
-    return redo(get_db(), _version_of(name, body.version_id), body.store, body.chosen(), by=by)
+    return redo(get_db(), _version_of(name, body.version_id), body.store, body.chosen(), by=by, box=body.box, port=body.port)
 
 
 @app.get("/api/team/factories")
@@ -2080,7 +2137,7 @@ def team_run_status(run_id: str, member: dict[str, Any] = Depends(require_member
     w = db.workers.find_one({"_id": member.get("worker_id")}, {"name": 1, "last_seen": 1, "revoked": 1}) if member.get("worker_id") else None
     st["my_worker"] = ({"name": w["name"], "online": bool(w.get("last_seen") and (q.now() - w["last_seen"]).total_seconds() < 20)}
                        if w and not w.get("revoked") else None)
-    st["mine"] = st.get("by", {}).get("member_id") == member["_id"]
+    st["mine"] = member["_id"] in (st.get("by", {}).get("member_id"), st.get("by_admin", {}).get("member_id"))
     return st
 
 
@@ -2912,11 +2969,12 @@ def run_group(body: RunGroup) -> dict[str, Any]:
     return _start_group(body.version_id, list(body.factories), body.opts(), None)
 
 
-def _start_group(vid: str, names: list[str], opts: dict[str, Any], member: dict[str, Any] | None) -> dict[str, Any]:
+def _start_group(vid: str, names: list[str], opts: dict[str, Any], member: dict[str, Any] | None,
+                 admin: dict[str, Any] | None = None) -> dict[str, Any]:
     from .factories import start_group
     db = get_db()
     return start_group(db, vid, names, opts, member, load=_saved_flow_or_fail,
-                       publish=lambda n, f: q.publish(db, n, f)["version_id"])
+                       publish=lambda n, f: q.publish(db, n, f)["version_id"], admin=admin)
 
 
 def _with_group(run_id: str, act: Callable[[str], dict[str, Any]]) -> dict[str, Any]:
@@ -3184,16 +3242,161 @@ def cancel_run(run_id: str) -> dict[str, Any]:
     return _with_group(run_id, lambda r: q.cancel_run(get_db(), r))
 
 
+def _valve_set(flow: str, gate: str, open_: bool) -> dict[str, Any]:
+    """The switch a run obeys (gate_controls), from the owner or the team web (owner 30 Nov 2026 "แก้เลย": the team
+    web's valve button changed only how the valve is drawn, so its screen said open while the Server, holding a
+    switch shut on 26 Nov, kept the news from 1.5 ยิงขึ้นเว็บ)."""
+    from .gates import set_valve as sv
+    return sv(get_db(), flow, gate, open_)
+
+
+def _valves(flow: str) -> dict[str, bool]:
+    return {d["_id"].split(":", 1)[1]: bool(d["open"])
+            for d in get_db().gate_controls.find({"_id": {"$regex": "^" + re.escape(flow) + ":"}})}
+
+
 @app.post("/api/valves", dependencies=[Depends(require_admin)])
 def set_valve(body: ValveSet) -> dict[str, Any]:
-    from .gates import set_valve as sv
-    return sv(get_db(), body.flow, body.gate, body.open)
+    return _valve_set(body.flow, body.gate, body.open)
 
 
 @app.get("/api/valves", dependencies=[Depends(require_admin)])
 def get_valves(flow: str) -> dict[str, bool]:
-    return {d["_id"].split(":", 1)[1]: bool(d["open"])
-            for d in get_db().gate_controls.find({"_id": {"$regex": "^" + re.escape(flow) + ":"}})}
+    return _valves(flow)
+
+
+@app.post("/api/team/flows/{name}/valves")
+def team_set_valve(name: str, body: TeamValveSet, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """A member who may edit and run turns a valve (or a 📥 กล่องเก็บของ's way out) for real, as the owner does."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _valve_set(name, body.gate, body.open)
+
+
+@app.get("/api/team/flows/{name}/valves")
+def team_get_valves(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, bool]:
+    """The switches of a flow open to the team: the team web shows what a run obeys, not only how it is drawn."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _valves(name)
+
+
+# ---------------------------------------------------------------- 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237)
+# The owner's screen, and 🛡 แอดมิน on the team web (the twins below). One route each, readlink.py.
+
+@app.get("/api/flows/{name}/read-links", dependencies=[Depends(require_admin)])
+def read_links(name: str) -> dict[str, Any]:
+    from .readlink import listing
+    return listing(get_db(), name)
+
+
+@app.post("/api/flows/{name}/read-link/make", dependencies=[Depends(require_admin)])
+def read_link_make(name: str, body: ReadLinkGate) -> dict[str, Any]:
+    from .readlink import make
+    return make(get_db(), name, body.gate)
+
+
+@app.post("/api/flows/{name}/read-link/renew", dependencies=[Depends(require_admin)])
+def read_link_renew(name: str, body: ReadLinkGate) -> dict[str, Any]:
+    from .readlink import renew
+    return renew(get_db(), name, body.gate)
+
+
+@app.post("/api/flows/{name}/read-link/page", dependencies=[Depends(require_admin)])
+def read_link_page(name: str, body: ReadLinkPage) -> dict[str, Any]:
+    from .readlink import set_page
+    return set_page(get_db(), name, body.gate, body.sha256, body.name)
+
+
+@app.post("/api/flows/{name}/read-link/plain-page", dependencies=[Depends(require_admin)])
+def read_link_plain_page(name: str, body: ReadLinkGate) -> dict[str, Any]:
+    from .readlink import plain_page
+    return plain_page(get_db(), name, body.gate)
+
+
+@app.post("/api/flows/{name}/read-link/close", dependencies=[Depends(require_admin)])
+def read_link_close(name: str, body: ReadLinkGate) -> dict[str, Any]:
+    from .readlink import close
+    return close(get_db(), name, body.gate)
+
+
+# the team web: 🛡 แอดมิน only (owner 30 Nov 2026: "admin ก็ควรเห็นสิ"), of a factory opened to the team; the same
+# functions as the owner's routes above
+
+@app.get("/api/team/flows/{name}/read-links")
+def team_read_links(name: str, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    from .readlink import listing
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return listing(get_db(), name)
+
+
+@app.post("/api/team/flows/{name}/read-link/make")
+def team_read_link_make(name: str, body: ReadLinkGate, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    from .readlink import make
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return make(get_db(), name, body.gate)
+
+
+@app.post("/api/team/flows/{name}/read-link/renew")
+def team_read_link_renew(name: str, body: ReadLinkGate, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    from .readlink import renew
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return renew(get_db(), name, body.gate)
+
+
+@app.post("/api/team/flows/{name}/read-link/page")
+def team_read_link_page(name: str, body: ReadLinkPage, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    from .readlink import set_page
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return set_page(get_db(), name, body.gate, body.sha256, body.name)
+
+
+@app.post("/api/team/flows/{name}/read-link/plain-page")
+def team_read_link_plain_page(name: str, body: ReadLinkGate, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    from .readlink import plain_page
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return plain_page(get_db(), name, body.gate)
+
+
+@app.post("/api/team/flows/{name}/read-link/close")
+def team_read_link_close(name: str, body: ReadLinkGate, member: dict[str, Any] = Depends(require_member_admin)) -> dict[str, Any]:
+    from .readlink import close
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return close(get_db(), name, body.gate)
+
+
+@app.get("/read/{secret}")
+@open_route("🔗 ลิงก์อ่าน: ใครมีลิงก์ก็เปิดได้ (เจ้าของ 30 พ.ย. 2569) · รหัสลับในลิงก์คือกุญแจ · อ่านอย่างเดียว")
+def read_link_open(secret: str) -> Response:
+    from .readlink import PAGE_CSP, page
+    return Response(page(get_db(), secret), media_type="text/html; charset=utf-8",
+                    headers={"Content-Security-Policy": PAGE_CSP, "X-Content-Type-Options": "nosniff",
+                             "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+
+
+@app.get("/read/{secret}/pieces")
+@open_route("🔗 ลิงก์อ่าน: รายการชิ้นในกล่องเก็บของของลิงก์นี้เท่านั้น")
+def read_link_pieces(secret: str) -> JSONResponse:
+    from .readlink import pieces
+    return JSONResponse(pieces(get_db(), secret), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/read/{secret}/files/{sha}")
+@open_route("🔗 ลิงก์อ่าน: ไฟล์ของชิ้นที่อยู่ในกล่องของลิงก์นี้ตอนนี้เท่านั้น")
+def read_link_file(secret: str, sha: str) -> Response:
+    from .readlink import file
+    if not SHA_RE.match(sha):
+        raise HTTPException(422, "รหัสไฟล์ต้องเป็น sha256 ตัวเล็ก 64 ตัว")
+    # raw bytes, never opened as a page of this Server (the link's page reads them with fetch)
+    return Response(file(get_db(), secret, sha), media_type="application/octet-stream",
+                    headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment",
+                             "Cache-Control": "private, max-age=3600"})
 
 
 @app.get("/api/flows/{name}/stock", dependencies=[Depends(require_admin)])
@@ -3549,7 +3752,7 @@ def flow_pulse(name: str, parts: str = "", v: str = "") -> dict[str, Any]:
         from .members import listing
         out["pending_members"] = sum(1 for m in listing(get_db()) if m.get("status") == "pending")
     if "valves" in want:
-        out["valves"] = get_valves(name)
+        out["valves"] = _valves(name)
         out["schedule"] = get_schedule(name)
     if "inbox" in want:
         out["inbox"] = flow_inbox(name)
@@ -3584,6 +3787,13 @@ def view_link_set(body: ViewLinkSet) -> dict[str, Any]:
 def member_approve(mid: str, body: MemberApprove) -> dict[str, Any]:
     from . import members as m
     return m.approve(get_db(), mid, body.role)
+
+
+@app.post("/api/members/{mid}/role", dependencies=[Depends(require_admin)])
+def member_role(mid: str, body: MemberRoleSet) -> dict[str, Any]:
+    """🛡 The right of someone already let in (แอดมิน / แก้และรันได้ / ดูอย่างเดียว): the owner only."""
+    from . import members as m
+    return m.set_role(get_db(), mid, body.role)
 
 
 @app.post("/api/members/{mid}/reject", dependencies=[Depends(require_admin)])
@@ -3802,13 +4012,14 @@ def _set_local_worker(slots: int | None) -> None:
             port = os.environ.get("ANVIL_PORT", "8790")
             name = _local_name()
             log = open(DATA_DIR / "local-worker.log", "ab")
+            worker_env = {k: v for k, v in os.environ.items() if k.upper() != "OPENAI_API_KEY"}
             proc = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve().parents[1] / "run_worker.py"),
                  "--server", f"http://127.0.0.1:{port}", "--name", name, "--slots", str(slots),
                  "--key-file", str(DATA_DIR / "local-worker.json"), "--parent-pid", str(os.getpid())],
                 # the join token goes in the environment, not the command line, which any program can list
                 stdout=log, stderr=subprocess.STDOUT,
-                env={**os.environ, "PYTHONIOENCODING": "utf-8", "ANVIL_JOIN_TOKEN": _secret("join_token", "ANVIL_JOIN_TOKEN")})
+                env={**worker_env, "PYTHONIOENCODING": "utf-8", "ANVIL_JOIN_TOKEN": _secret("join_token", "ANVIL_JOIN_TOKEN")})
             _local.update(proc=proc, slots=slots, log=log)
 
 
@@ -4424,6 +4635,24 @@ def job_piece_path_file(job_id: str, sha: str, may_see=Depends(require_path_job)
         raise HTTPException(404, "ไฟล์นี้ไม่อยู่ในคลังแล้ว") from None
 
 
+@app.get("/api/news-writer/usage", dependencies=[Depends(require_admin)])
+def news_writer_usage() -> dict[str, Any]:
+    from .paid_writer import usage_report
+    return usage_report(DATA_DIR)
+
+
+@app.post("/api/worker/jobs/{job_id}/news-draft")
+def paid_news_draft(job_id: str, body: WriterLease, worker=Depends(require_worker)) -> dict[str, Any]:
+    from . import paid_writer
+    db = q.on_job(get_db(), job_id)
+    if db.flow != paid_writer.FLOW:
+        raise HTTPException(403, "ผังนี้ไม่มีสิทธิ์ใช้นักเขียน API")
+    try:
+        return paid_writer.write(DATA_DIR, db, job_id, worker, body.token)
+    except paid_writer.WriterError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
 @app.post("/api/worker/beat")
 def worker_beat(body: MachineBeat, worker=Depends(require_worker)) -> dict[str, Any]:
     """Every job of a machine in one beat (phase 7 item 150); the heartbeat of one job below stays for the
@@ -4461,9 +4690,10 @@ def main() -> None:
     # the Cloudflare tunnel keeps an idle connection to the Server open far longer than uvicorn's 5 s default; when
     # the Server closed one first, the tunnel's next request on it failed ("server closed idle connection",
     # owner saw the team web drop for ~2 min on 11 Nov 2026). Hold idle connections longer than the tunnel does
-    # (90 s), as WCB does.
+    # (90 s), as WCB does. loop: Python's Windows loop shut the Server's door for good when one caller hung up while
+    # being let in (24 Nov 2026, Part 1's live run stalled); anvil/winloop.py keeps it open.
     uvicorn.run(app, host=host, port=port, reload=False, log_level=os.environ.get("ANVIL_LOG", "warning"),
-                timeout_keep_alive=120)
+                timeout_keep_alive=120, loop="anvil.winloop:loop_factory")
 
 
 if __name__ == "__main__":

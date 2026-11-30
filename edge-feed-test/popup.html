@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; width: 460px; margin: 10px; }
+  textarea { width: 100%; height: 110px; font: 12px monospace; box-sizing: border-box; }
+  button { font-size: 14px; padding: 6px 14px; margin-top: 6px; }
+  #status { white-space: pre-wrap; margin-top: 8px; background: #f4f4f4; padding: 6px; min-height: 40px; }
+  label { display: block; margin-top: 6px; }
+  .muted { color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+  <b>ANVIL ทดลองอ่านฟีด</b>
+  <div class="muted">หนึ่งบรรทัดต่อหนึ่งหน้า เปิดทีละหน้า แล้วปิดแท็บเอง ผลจะบันทึกเป็น .md ในโฟลเดอร์ดาวน์โหลด/ANVIL-ทดลองอ่านฟีด</div>
+  <textarea id="urls"></textarea>
+  <label><input type="checkbox" id="visible"> เปิดเป็นแท็บที่มองเห็น (ลองเมื่อฟีดโหลดไม่ครบในแท็บพื้นหลัง)</label>
+  <button id="go">เริ่มทดสอบ</button>
+  <div id="status">ยังไม่ได้เริ่ม</div>
+  <script src="popup.js"></script>
+</body>
+</html>

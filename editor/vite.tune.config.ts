@@ -1,4 +1,4 @@
-/** ชั่วคราว (phase 7 item 204): a page with the tuning screen alone (tune-harness.html), for checking it without
+/** Phase 7 item 204: a page with the tuning screen alone (tune-harness.html), for checking it without
  *  opening a factory. /api goes to a test Server on 8801 with its own database, never to the real one. */
 import { defineConfig, mergeConfig, type UserConfig } from "vite";
 import base from "./vite.config";

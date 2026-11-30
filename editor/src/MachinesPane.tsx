@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from "react";
-import { api, type Backups, type Gateway, type LiveJobs, type MemberInfo, type ViewLink, type WorkersState, type WorkerInfo } from "./api";
+import { api, ROLE_LABEL, type Backups, type Gateway, type LiveJobs, type MemberInfo, type MemberRole, type ViewLink, type WorkersState, type WorkerInfo } from "./api";
 import { colorOf, type Crew } from "./machines";
 import { TEAM, teamUrl } from "./team/mode";
 import { every, ifNew } from "./poll";
@@ -26,6 +26,14 @@ const ago = (iso: string | null) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
   return s < 90 ? "เมื่อสักครู่" : s < 5400 ? `${Math.round(s / 60)} นาทีก่อน` : s < 172800 ? `${Math.round(s / 3600)} ชม. ก่อน` : `${Math.round(s / 86400)} วันก่อน`;
 };
+const ROLES: MemberRole[] = ["edit", "view", "admin"];
+/** a member's right: แก้และรันได้ (the usual), ดูอย่างเดียว, or 🛡 แอดมิน (also ▶ รัน on the machines picked) */
+const RolePick = ({ value, onChange }: { value: MemberRole; onChange: (r: MemberRole) => void }) => (
+  <select value={value} title="สิทธิ์ของคนนี้ · แอดมิน = แก้และรันได้ และเลือกให้งานไปรันบนเครื่องอื่นได้ (เช่นเครื่อง Server) ใช้โควตาของเครื่องนั้น"
+    onChange={(e) => onChange(e.target.value as MemberRole)}>
+    {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+  </select>
+);
 
 /** The "เครื่อง" tab of the right panel (phase 5): the server, machines waiting for approval, and every machine
  *  with its load and what it works on. */
@@ -66,7 +74,7 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
   };
   // team members (phase 7 item 2): requests from the team web and the people let in, asked every 5 s
   const [members, setMembers] = useState<MemberInfo[] | null>(null);
-  const [roles, setRoles] = useState<Record<string, "edit" | "view">>({});
+  const [roles, setRoles] = useState<Record<string, MemberRole>>({});
   const loadMembers = () => api.members().then((r) => setMembers(ifNew<MemberInfo[] | null>(r.members)), () => setMembers(null));
   useEffect(() => {
     if (server !== "online") return;
@@ -76,9 +84,10 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
   /** the role the request's drop-down shows: what is approved is what the owner saw */
   const shownRole = (m: MemberInfo) => roles[m.member_id] ?? "edit";
   /** approve: with the role given (the shown one for a request, the one they had when access comes back) */
-  const memberAct = async (m: MemberInfo, act: { approve: "edit" | "view" } | "reject" | "suspend" | "remove", msg: string) => {
+  const memberAct = async (m: MemberInfo, act: { approve: MemberRole } | { role: MemberRole } | "reject" | "suspend" | "remove", msg: string) => {
     try {
-      await (typeof act === "string" ? api.manageMember(m.member_id, act) : api.approveMember(m.member_id, act.approve));
+      await (typeof act === "string" ? api.manageMember(m.member_id, act)
+        : "role" in act ? api.setMemberRole(m.member_id, act.role) : api.approveMember(m.member_id, act.approve));
       say(msg); loadMembers(); onChanged();
     } catch (e) { say(`ทำไม่ได้: ${(e as Error).message}`); }
   };
@@ -255,11 +264,7 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
               ? <>เครื่องรับงาน: {m.worker.name} · {m.worker.tools.length ? m.worker.tools.map((t) => (t === "codex" ? "Codex" : "Claude")).join(", ") : "ไม่มี Codex / Claude"}{m.worker.online ? "" : " · ออฟไลน์"}</>
               : "ยังไม่ได้เปิดเครื่องรับงาน (อนุมัติก่อนได้ เครื่องต่อมาทีหลังก็เข้าได้เลย)"}</div>
             <div className="row-btns">
-              <select value={shownRole(m)} onChange={(e) => setRoles((r) => ({ ...r, [m.member_id]: e.target.value as "edit" | "view" }))}
-                title="สิทธิ์ของคนนี้">
-                <option value="edit">แก้และรันได้</option>
-                <option value="view">ดูอย่างเดียว</option>
-              </select>
+              <RolePick value={shownRole(m)} onChange={(role) => setRoles((r) => ({ ...r, [m.member_id]: role }))} />
               <button className="primary" onClick={() => memberAct(m, { approve: shownRole(m) }, `อนุมัติ ${m.name} แล้ว`)}>อนุมัติ</button>
               <button onClick={() => memberAct(m, "reject", `ไม่รับคำขอของ ${m.name}`)}>ไม่รับ</button>
             </div>
@@ -279,7 +284,9 @@ function MachinesPane({ workers, server, live, colors, boxLabel, focus, onLocal,
                 : <span className="small muted">○ {m.last_seen ? `เข้าล่าสุด ${ago(m.last_seen)}` : "ยังไม่เคยเข้า"}</span>}
             </div>
             <div className="m-tags">
-              <span className="badge">{m.role === "view" ? "ดูอย่างเดียว" : "แก้และรันได้"}</span>
+              {/* 🛡 the right of someone let in changes here at once (owner 28 Nov 2026: "ฉันอยากให้มันกำหนดสิทธิ์ได้ โดยปรกติ
+                  ทุกคนจะเป็น member … ถ้าปรับเป็น admin คนๆนั้นจะได้สิทธิ์แบบ server คือสั่งรันเครื่องอื่นได้") */}
+              <RolePick value={m.role} onChange={(role) => memberAct(m, { role }, `เปลี่ยนสิทธิ์ ${m.name} เป็น "${ROLE_LABEL[role]}" แล้ว`)} />
               {m.worker ? <span className="badge tool" title="เครื่องนี้รับเฉพาะงานที่คนนี้สั่ง ใช้โควตา Codex ของเขาเอง">
                 🖥 {m.worker.name}{m.worker.online ? " · ออนไลน์" : ""}</span>
                 : <span className="badge">ยังไม่มีเครื่องรับงาน</span>}

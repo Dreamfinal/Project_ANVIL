@@ -33,7 +33,7 @@ sys.path.insert(0, str(HERE))
 from fan import drop_all  # noqa: E402
 from test_runtime import JOIN, MONGO_URI, free_port, mongo_ok  # noqa: E402
 
-VERSION = "0.4.1"  # = toolchange.TOOL_LATEST and aitool VERSION (step 2ค)
+VERSION = "0.5.0"  # = toolchange.TOOL_LATEST and aitool VERSION (item 228)
 FAR = {"X-Forwarded-For": "203.0.113.89"}  # the member, from another house
 IDLE = {"ops": [], "selected": [], "want": []}
 MD = "# หน้าที่\nเขียนข่าวสั้น 3 ย่อหน้า\n# ข้อห้าม\nห้ามเดาตัวเลข\n"
@@ -1261,6 +1261,175 @@ class ToolTests(unittest.TestCase):
 
 
     @unittest.skipUnless(os.name == "nt", "holds a file open the way Windows refuses to replace it")
+    # ---- item 228: the layout (plan data/เครื่องมือAIทีม/แผนขั้น6.md · owner 30 Nov 2026: a change as big as the
+    # judges of เฝ้า 4 goes in as one, nobody sent out)
+    def ways_of(self, q: str, tool: dict) -> dict[str, list]:
+        s, f = self.s.req("GET", f"/api/team/tool/flows/{q}", None, tool)
+        self.assertEqual(s, 200, f)
+        out: dict[str, list] = {}
+        for p in f["pipes"]:
+            out.setdefault(p["says"], []).append(p.get("max_hops"))
+        return out
+
+    def test_l1_a_new_group_and_boxes_moved_into_it(self):
+        """A group made, b1 (piped in from a1 through gA and gB) and qc (a way back to s3_3 at most once) moved into
+        it in one request: every way goes where it went, its ceiling too; nothing else moved; sent again, one group."""
+        name = "จัดผัง ย้ายเข้ากรุ๊ป"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        nodes0, edges0 = self.shape(folder)
+        ways0 = self.ways_of(q, tool)
+        changes = [{"do": "add_group", "key": "judge", "label": "6 · กรรมการ", "detail": "กรรมการกล่องเดียว", "group": None,
+                    "x": 2000, "y": 500, "w": 900, "h": 500},
+                   {"do": "move_into", "box": "b1", "group": "judge", "x": 100, "y": 80},
+                   {"do": "move_into", "box": "qc", "group": "judge"}]
+        s, t, full = self.tried(q, tool, changes)
+        self.assertEqual(s, 200, t)
+        self.assertTrue(t["ok"], t)
+        self.assertEqual(self.shape(folder), (nodes0, edges0), "ลอง: nothing changes")
+        s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual(s, 200, done)
+        gid = done["made"]["judge"]
+        nodes, edges = self.shape(folder)
+        g = nodes[gid]
+        self.assertEqual((g["kind"], g["parent"], g["label"], g["detail"], g["x"], g["y"], g["w"], g["h"]),
+                         ("group", None, "6 · กรรมการ", "กรรมการกล่องเดียว", 2000, 500, 900, 500))
+        self.assertEqual((nodes["b1"]["parent"], nodes["b1"]["x"], nodes["b1"]["y"]), (gid, 100, 80))
+        self.assertEqual(nodes["qc"]["parent"], gid)
+        self.assertEqual(self.ways_of(q, tool), ways0, "every way as it went, at most once back to s3_3 too")
+        self.assertEqual({k: v for k, v in nodes.items() if k not in (gid, "b1", "qc", "gB", "g4")},
+                         {k: v for k, v in nodes0.items() if k not in ("b1", "qc", "gB", "g4")}, "nothing else changed")
+        self.assertTrue(any(p["id"].startswith("tp_") for p in g["inputs"]), g)
+        self.assertEqual(nodes["gA"], nodes0["gA"], "gA's own port carries a1's way still: no port of the tool beside it")
+        self.assertEqual(self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool), (200, done), "sent again: the same")
+        self.assertEqual(sum(1 for n in self.shape(folder)[0].values() if n.get("kind") == "group"),
+                         sum(1 for n in nodes0.values() if n.get("kind") == "group") + 1, "one group, not two")
+        h = self.history(name)
+        self.assertEqual(len(h), 1, h)
+        self.assertIn("เพิ่มกรุ๊ป 6 · กรรมการ", h[0]["text"])
+        self.assertIn("ย้าย กล่อง b1 เข้ากรุ๊ป 6 · กรรมการ", h[0]["text"])
+        # and back out to the top: the ways still as they were
+        s, done, _f = self.send(q, tool, [{"do": "move_into", "box": "qc", "group": None, "x": 3000, "y": 40}])
+        self.assertEqual(s, 200, done)
+        self.assertEqual(self.ways_of(q, tool), ways0)
+        self.assertIsNone(self.shape(folder)[0]["qc"]["parent"])
+
+    def test_l2_names_ports_the_way_to_hold_and_places(self):
+        name = "จัดผัง ชื่อและช่อง"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        nodes0, _e0 = self.shape(folder)
+        s, done, _f = self.send(q, tool, [
+            {"do": "rename", "box": "gA", "label": "1 · เขียน", "detail": "เขียนและเกลา"},
+            {"do": "rename", "box": "qc", "label": "6.1 กรรมการ"},
+            {"do": "add_port", "box": "qc", "side": "out", "name": "พักงาน"},
+            {"do": "set_fail_port", "box": "qc", "port": "พักงาน"},
+            {"do": "rename_port", "box": "qc", "side": "out", "port": "ผ่าน", "name": "ผ่าน · เขียนไทย"},
+            {"do": "add_port", "box": "gC", "side": "out", "name": "ออกจากกรุ๊ป"},
+            {"do": "rename_port", "box": "gC", "side": "in", "port": "p_ic", "name": "เข้ากรุ๊ป"},
+            {"do": "place", "items": [{"box": "t1", "x": 700, "y": 900}, {"box": "gC", "x": 50, "y": 60, "w": 1000, "h": 400}]}])
+        self.assertEqual(s, 200, done)
+        nodes, _e = self.shape(folder)
+        self.assertEqual((nodes["gA"]["label"], nodes["gA"]["detail"]), ("1 · เขียน", "เขียนและเกลา"))
+        qc = nodes["qc"]
+        self.assertEqual([p["name"] for p in qc["outputs"]], ["ผ่าน · เขียนไทย", "ทำใหม่", "พักงาน"])
+        self.assertEqual(qc["on_fail"], qc["outputs"][2]["id"])
+        self.assertEqual([p["name"] for p in nodes["gC"]["inputs"]], ["เข้ากรุ๊ป"], "the id stays, its pipes with it")
+        self.assertEqual([p["name"] for p in nodes["gC"]["outputs"]], ["ออกจากกรุ๊ป"])
+        self.assertEqual((nodes["t1"]["x"], nodes["t1"]["y"]), (700, 900))
+        self.assertEqual([nodes["gC"][k] for k in ("x", "y", "w", "h")], [50, 60, 1000, 400])
+        # a port with a pipe goes only with its pipe taken away first, in the same request; the way to hold stays
+        s, t, _f = self.tried(q, tool, [{"do": "remove_port", "box": "qc", "side": "out", "port": "ทำใหม่"}])
+        self.assertEqual((s, t["code"]), (409, "PORT_IN_USE"), t)
+        s, t, _f = self.tried(q, tool, [{"do": "remove_port", "box": "qc", "side": "out", "port": "พักงาน"}])
+        self.assertEqual((s, t["code"]), (409, "PORT_IS_FAIL"), t)
+        s, t, _f = self.tried(q, tool, [{"do": "place", "items": [{"box": "t1", "x": 1, "y": 2, "w": 300}]}])
+        self.assertEqual((s, t["code"]), (422, "NO_SIZE"), t)
+        s, t, _f = self.tried(q, tool, [{"do": "rename_port", "box": "qc", "side": "out", "port": "ทำใหม่", "name": "พักงาน"}])
+        self.assertEqual((s, t["code"]), (422, "PORT_DUP"), t)
+        s, t, _f = self.tried(q, tool, [{"do": "move_into", "box": "gA", "group": "gA"}])
+        self.assertEqual((s, t["code"]), (422, "GROUP_IN_ITSELF"), t)
+        s, t, _f = self.tried(q, tool, [{"do": "move_into", "box": "a1", "group": "gA"}])
+        self.assertEqual((s, t["code"]), (422, "SAME_GROUP"), t)
+        s, t, _f = self.tried(q, tool, [{"do": "move_into", "box": "a1", "group": "b1"}])
+        self.assertEqual((s, t["code"]), (404, "GROUP_NOT_FOUND"), t)
+        s, done, _f = self.send(q, tool, [
+            {"do": "disconnect", "from": {"box": "qc", "port": "ทำใหม่"}, "to": {"box": "s3_3", "port": "เข้า"}},
+            {"do": "remove_port", "box": "qc", "side": "out", "port": "ทำใหม่"},
+            {"do": "set_fail_port", "box": "qc", "port": None},
+            {"do": "remove_port", "box": "qc", "side": "out", "port": "พักงาน"}])
+        self.assertEqual(s, 200, done)
+        qc = self.shape(folder)[0]["qc"]
+        self.assertEqual(([p["name"] for p in qc["outputs"]], qc.get("on_fail")), (["ผ่าน · เขียนไทย"], None))
+        self.assertNotIn("e_redo", self.shape(folder)[1])
+        self.assertEqual(self.shape(folder)[0]["s3_3"], nodes0["s3_3"])
+
+    def test_l3_the_same_part_changed_meanwhile_or_another(self):
+        """Somebody on the screen renames the box between ลอง and ส่งจริง: not written over (ลองใหม่). Somebody
+        works on another part meanwhile, or drags the same box: it goes in, theirs stays."""
+        name = "จัดผัง พร้อมกัน"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        mine = [{"do": "rename", "box": "b2", "label": "ชื่อใหม่ของฉัน"}, {"do": "move_into", "box": "b2", "group": None, "x": 5, "y": 5}]
+        s, t, full = self.tried(q, tool, mine)
+        self.assertEqual(s, 200, t)
+        op = {"k": "node", "id": "b2", "set": {"label": "ชื่อของหัวหน้า"}}
+        self.assertEqual(self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "ops": [op]})[0], 200)
+        s, r = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual((s, r["code"]), (409, "SCOPE_CHANGED"), r)
+        time.sleep(QUIET_WRITE)
+        self.assertEqual(self.shape(folder)[0]["b2"]["label"], "ชื่อของหัวหน้า", "theirs stays")
+        s, t, full = self.tried(q, tool, mine)
+        self.assertEqual(s, 200, t)
+        ops = [{"k": "node", "id": "t1", "set": {"label": "หัวหน้าแก้กล่องอื่น", "x": 77}},
+               {"k": "node", "id": "c1", "set": {"x": 123}}]
+        self.assertEqual(self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "ops": ops})[0], 200)
+        s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+        self.assertEqual(s, 200, done)
+        time.sleep(QUIET_WRITE)
+        nodes, _e = self.shape(folder)
+        self.assertEqual((nodes["b2"]["label"], nodes["b2"]["parent"]), ("ชื่อใหม่ของฉัน", None))
+        self.assertEqual((nodes["t1"]["label"], nodes["t1"]["x"], nodes["c1"]["x"]), ("หัวหน้าแก้กล่องอื่น", 77, 123), "theirs stays")
+        self.assertIn("กล่อง a2 · ออก → ชื่อใหม่ของฉัน · เข้า", self.ways_of(q, tool))
+
+    def test_l4_a_box_someone_has_open_moves_but_keeps_its_name(self):
+        name = "จัดผัง ล็อก"
+        q, folder = self.flow_b(name)
+        web, _m = self.member()
+        tool = self.tool_key(web)
+        self.assertEqual(self.s.req("POST", f"/api/live/{q}/sync", {"cid": "boss-screen", **IDLE, "want": ["b1"]})[0], 200)
+        s, t, _f = self.tried(q, tool, [{"do": "rename", "box": "b1", "label": "x"}])
+        self.assertEqual((s, t["code"]), (423, "LOCKED"), t)
+        s, done, _f = self.send(q, tool, [{"do": "place", "items": [{"box": "b1", "x": 300, "y": 30}]},
+                                          {"do": "move_into", "box": "b1", "group": "gA"}])
+        self.assertEqual(s, 200, done)
+        self.assertEqual(self.shape(folder)[0]["b1"]["parent"], "gA", "moved, as the room lets anybody drag it")
+
+    def test_l5_stopped_half_way_through_a_move(self):
+        for state in ("planned", "room", "folder"):
+            with self.subTest(state=state):
+                name = f"จัดผัง ดับ {state}"
+                q, folder = self.flow_b(name)
+                web, _m = self.member(f"น้อง {state}")
+                tool = self.tool_key(web)
+                ways0 = self.ways_of(q, tool)
+                changes = [{"do": "add_group", "key": "j", "label": "กรรมการ", "group": None},
+                           {"do": "move_into", "box": "b1", "group": "j"}, {"do": "rename", "box": "b1", "label": "6.1"}]
+                s, t, full = self.tried(q, tool, changes)
+                self.assertEqual(s, 200, t)
+                self.send_dying(state, q, full, tool)
+                self.s.start()
+                s, done = self.s.req("POST", f"/api/team/tool/flows/{q}/changes", full, tool)
+                self.assertEqual(s, 200, done)
+                nodes, _e = self.shape(folder)
+                self.assertEqual((nodes["b1"]["parent"], nodes["b1"]["label"]), (done["made"]["j"], "6.1"))
+                self.assertEqual(sum(1 for n in nodes.values() if n.get("label") == "กรรมการ"), 1, "one group")
+                self.assertEqual({k.replace("กล่อง b1", "6.1"): v for k, v in ways0.items()}, self.ways_of(q, tool))
+                self.assertEqual([d["state"] for d in self.requests_of(name).find()], ["done"])
+
     def test_9_a_file_that_came_in_while_saving(self):
         """Codex: the room takes a file of another program in first when it writes; "done" only when the change is
         still there after it."""

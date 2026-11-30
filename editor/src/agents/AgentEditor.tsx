@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AttachPanel } from "../Inspector";
+import { NumInput } from "../NumInput";
 import type { Executor } from "../types";
 import { NO_CATEGORY, type AgentLibrary } from "./useLibrary";
 
@@ -60,8 +61,7 @@ export default function AgentEditor({ id, library, lock, lockedBy, onClose, onPr
             <label>ชื่อ<input value={a.name} onChange={(e) => change({ name: e.target.value })} /></label>
             <label>หมวด<input list="agent-cats" value={a.category} placeholder={NO_CATEGORY}
               onChange={(e) => change({ category: e.target.value })} /></label>
-            <label>จำนวนตัว<input type="number" min={Math.max(1, a.total - left)} value={a.total}
-              onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= Math.max(1, a.total - left)) change({ total: n }); }} /></label>
+            <label>จำนวนตัว<NumInput min={Math.max(1, a.total - left)} value={a.total} onChange={(n) => change({ total: n })} /></label>
             <div className="small muted">{boxes.length ? `ใช้ ${boxes.length} จาก ${a.total} ตัว · ${boxes.map((b) => b.label).join(", ")}` : `ว่าง ${a.total} ตัว`}
               {a.from && <> · คัดลอกมาจาก {a.from}</>}</div>
           </div>

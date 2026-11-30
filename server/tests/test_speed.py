@@ -429,6 +429,38 @@ class WorkerTests(unittest.TestCase):
         self.c.put_file(d / "new.txt")
         self.assertEqual(self.seen["puts"], 1)
 
+    def test_a_cached_file_being_copied_is_not_replaced_by_a_second_download(self):
+        # item 218: 3 jobs started together fetched the same box file; one job's copy of it failed with
+        # PermissionError 13 because another job's download was put over it while it was being read (Windows)
+        import shutil
+        import tempfile
+        import threading
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: self.worker.remove_tree(d))
+        dest = d / "_cache" / self.sha
+        self.c.get_file(self.sha, dest, first_wins=True)
+        errors, stop = [], threading.Event()
+
+        def copy() -> None:
+            while not stop.is_set():
+                try:
+                    shutil.copyfile(dest, d / f"copy-{threading.get_ident()}")
+                except OSError as e:
+                    errors.append(e)
+        readers = [threading.Thread(target=copy) for _ in range(2)]
+        for t in readers:
+            t.start()
+        try:
+            for _ in range(60):
+                self.c.get_file(self.sha, dest, first_wins=True)  # the same file again: the first one stays
+        finally:
+            stop.set()
+            for t in readers:
+                t.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(dest.read_bytes(), self.blob)
+        self.assertEqual(sorted(p.name for p in dest.parent.iterdir()), [self.sha])  # no .part left
+
     def test_old_job_folders_and_cache_files_are_swept(self):
         import os
         import tempfile

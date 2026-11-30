@@ -32,7 +32,10 @@ from pymongo.database import Database
 from . import store
 from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, file_refs
 
-LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "60"))
+# how long a machine's hold on a job lasts without a heartbeat (it beats every 5 s). 60 s lost finished work when the
+# database was busy (25 Nov 2026, Part 1 with 3 other factories running: 9 jobs taken back, ~10 min lost; owner:
+# "ตามหน่อยว่ามันนานเพราะอะไร" · "แก้ทั้งสองอย่าง"). 180 s: a dead machine's job goes to another 2 min later instead
+LEASE_SECONDS = int(os.environ.get("ANVIL_LEASE_SECONDS", "180"))
 MAX_ATTEMPTS = int(os.environ.get("ANVIL_MAX_ATTEMPTS", "3"))  # owner 9 Nov 2026: a broken job may retry, 3 tries max
 RETRY_BACKOFF_SECONDS = 2
 MAX_PACKAGES = 5000  # Python packages a worker may report
@@ -163,7 +166,8 @@ def on_version(db: Database, vid: str) -> store.FactoryDB:
 # --------------------------------------------------------------------------- publish / runs
 
 def publish(db: Database, name: str, flow: dict[str, Any], library: bool = True) -> dict[str, Any]:
-    """library=False: the boxes keep the Agents they carry (a team member's run of the flow as they have it)."""
+    """library=False: the boxes keep the Agents they carry (a test's own flow, the read test). Every run of a factory
+    (the owner's ▶ and the team web's, phase 7 item 221) takes the library's."""
     from .agents import resolve
     db = store.for_flow(db, name)  # the factory's own database (made the first time)
     if library:
@@ -439,9 +443,10 @@ def ends_after(compiled: dict[str, Any], allowed: set[str], fwd: dict[str, set[s
 def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool) -> dict[str, Any] | None:
     """"จำนวนและเป้าหยุด" (phase 7 item 190, bodies.RunLimits) as the run keeps it in `series`:
     conc = jobs of the run at once (every mode, all boxes together) · total = new sets to start in all (None = on
-    and on until a target) · pieces = waiting pieces to take in all (None = all) · boxes = {box id: {at_once, take,
-    good}} · targets / how = when and how the whole run stops. "รับเข้า" counts new sets when there are new pieces
-    (with "ทั้งสองอย่าง" what waits goes in whole), else waiting pieces. Anything else is refused, never guessed."""
+    and on until a target: "ส่งซ้ำ", phase 7 item 207) · pieces = waiting pieces to take in all (None = all) · boxes =
+    {box id: {at_once, good}} · targets / how = when and how the whole run stops. feed counts new sets when there are
+    new pieces (with "ทั้งสองอย่าง" what waits goes in whole), else waiting pieces. Anything else is refused, never
+    guessed."""
     if limits is None:
         return None
     if not isinstance(limits, dict):
@@ -453,9 +458,17 @@ def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool) 
         raise QueueError(422, "BAD_LIMITS", "จำนวนและเป้าหยุด: ต้องบอกพร้อมกันกี่งาน (1–10,000) และรับเข้ากี่ชิ้น หรือทั้งหมด")
     t = limits.get("stop") if isinstance(limits.get("stop"), dict) else {}
     targets = {k: v for k, v in {"results": num(t.get("results"), 1, 10**9), "tokens": num(t.get("tokens"), 1, 10**13),
-                                 "minutes": num(t.get("minutes"), 1, 10**6)}.items() if v}
-    if new and feed == "all" and not targets:
-        raise QueueError(422, "SERIES_NEVER_STOPS", "ใส่ของใหม่แบบไม่จำกัดชุด ต้องตั้งเป้าหยุดทั้งรอบอย่างน้อย 1 ข้อ")
+                                 "minutes": num(t.get("minutes"), 1, 10**6), "failed": num(t.get("failed"), 1, 10**6)}.items() if v}
+    if t.get("store") is not None:
+        # "มีของเข้ากล่องเก็บของครบ n ชิ้น" (phase 7 item 239): a 📥 store of this flow, kept with its name for the run bar
+        st = t["store"]
+        g = (compiled.get("gates") or {}).get(st.get("gate")) if isinstance(st, dict) and isinstance(st.get("gate"), str) else None
+        n = num(st.get("n"), 1, 10**6) if isinstance(st, dict) else None
+        if not g or g.get("type") != "store" or n is None or set(st) != {"gate", "n"}:
+            raise QueueError(422, "BAD_LIMITS", "เงื่อนไขหยุด \"มีของเข้า\": ต้องบอกกล่องเก็บของ (gate) ของโรงงานนี้ และจำนวน 1–1,000,000 ชิ้น")
+        targets["store"] = {"gate": st["gate"], "n": n, "label": g.get("label") or st["gate"]}
+    if new and feed == "all" and not _ends(targets):
+        raise QueueError(422, "SERIES_NEVER_STOPS", "ส่งของชุดเดิมซ้ำ ต้องตั้ง Output หรือเงื่อนไขหยุดอย่างน้อย 1 ข้อ")
     if new and feed != "all" and feed > MAX_SETS:
         raise QueueError(422, "TOO_MANY", f"ของใหม่ได้ไม่เกิน {MAX_SETS:,} ชุดต่อรอบ")
     boxes: dict[str, dict[str, int]] = {}
@@ -465,13 +478,20 @@ def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool) 
         if not any(row.values()):
             raise QueueError(422, "BAD_LIMITS", f"เพดานกล่อง {compiled['boxes'][bid]['label']}: ตั้งอย่างน้อย 1 ช่อง")
         boxes[bid] = {k: v for k, v in row.items() if v}
+    loop, gap = limits.get("loop", False), limits.get("gap")
+    if not isinstance(loop, bool):
+        raise QueueError(422, "BAD_LIMITS", "🔁 วนรอบใหม่ (loop) ต้องเป็น true หรือ false")
+    if gap is not None and not (loop and isinstance(gap, dict) and set(gap) == {"min", "max"}
+                                and num(gap["min"], 1, 1440) and num(gap["max"], 1, 1440) and gap["min"] <= gap["max"]):
+        raise QueueError(422, "BAD_LIMITS", "พักระหว่างรอบ (gap) ต้องเป็น {min, max} นาที 1–1,440 (min ไม่เกิน max) และใช้คู่กับ loop")
     return {"conc": conc, "total": (None if feed == "all" else feed) if new else 0,
+            **({"loop": True, **({"gap": {"min": gap["min"], "max": gap["max"]}} if gap else {})} if loop else {}),
             "pieces": (None if feed == "all" or new else feed) if take else 0,
             **({"boxes": boxes} if boxes else {}), "targets": targets, "how": "now" if limits.get("how") == "now" else "finish",
             "launched": 0, "finished": 0}
 
 
-BOX_LIMITS = ("at_once", "take", "good")
+BOX_LIMITS = ("at_once", "good")  # a box's "take" (its "Input") is gone since phase 7 item 207
 MAX_FEED = 1_000_000  # bodies.MAX_FEED
 
 
@@ -563,7 +583,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
               limits: Any = None, range_: Any = None, workers: Any = None, inbox: bool = False,
               trigger: dict[str, Any] | None = None, member: dict[str, Any] | None = None,
               take: str | None = None, group: str | None = None, ai: Any = None, box_workers: Any = None,
-              release: str | None = None, pick: Any = None, wait: bool = False) -> dict[str, Any]:
+              release: str | None = None, pick: Any = None, wait: bool = False,
+              admin: dict[str, Any] | None = None, loop_of: dict[str, Any] | None = None) -> dict[str, Any]:
     """limits = "จำนวนและเป้าหยุด" (bodies.RunLimits.plain, phase 7 item 190): no more than at_once jobs of the run
     at once, pieces going into the first boxes only while it has room (_fill), the limits of the boxes, the stop
     targets. None = everything at once, no limit (▶ on a box, an inbox starting a run, the Server's own runs).
@@ -577,9 +598,13 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     AI box of this run uses it instead of its own setting (empty = the box's own / the machine's default).
     inbox = also take every piece waiting in this factory's inboxes (phase 7 10C, "เอาของที่รออยู่").
     member = the team member who started it from the team web (phase 7 item 5): every job of the run is theirs.
+    admin = 🛡 a แอดมิน who started it on the machines they picked (members.ROLES): a run like the owner's (any
+    machine listed takes it, the Server's too), with their name on it and theirs to stop (teamshare.own_run).
     take = "ทำต่อของที่คาอยู่" (phase 7 10E/10F): "first" = what waits for the first box of the range, "all" = what
     waits anywhere in this factory (stock.take). group = runs of several factories started together: pieces one
     sends to another factory of the group go into that factory's run of the group (factories.arrive)."""
+    if member and admin:
+        raise QueueError(422, "MEMBER_AND_ADMIN", "รอบหนึ่งเป็นได้แบบเดียว: บนเครื่องของสมาชิก หรือบนเครื่องที่แอดมินเลือก")
     db = on_version(db, version_id)
     v = _version(db, version_id)
     compiled = v["compiled"]
@@ -596,6 +621,11 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     for _, _, items, _ in prepared:
         _check_items(db, items)
     ser = _clean_limits(limits, compiled, new=bool(prepared), take=bool(take))
+    if ser and ser.get("loop") and (pick or wait or release is not None or group or trigger or inbox):
+        # "ทำงานไปเรื่อยๆ" (phase 7 item 234) starts the same run again: not one of several factories, pieces picked
+        # by hand, 📡 เฝ้ากล่อง, a store let out, or a run started by a clock / an inbox
+        raise QueueError(422, "LOOP_NOT_HERE", "🔁 วนรอบใหม่ ใช้ได้กับรันโรงงานเดียวจากหน้ารัน "
+                                               "(ไม่ใช่หลายโรงงาน โหมดโฟกัส เฝ้ากล่อง ปล่อยออก หรือรอบที่นาฬิกา/กล่องรับของเริ่ม)")
     rng = None
     if isinstance(range_, dict) and isinstance(range_.get("boxes"), list) and range_["boxes"]:
         # "รันเฉพาะกรุ๊ป" (phase 7 item 101): the boxes of one group, label = its name; or "หลายกล่อง" (phase 7 item 131,
@@ -632,9 +662,9 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     if take == "first" and not rng:
         raise QueueError(422, "TAKE_NEEDS_BOX", "ทำต่อของที่คาก่อนกล่องแรก ต้องเลือกกล่อง")
     if wait and (take != "first" or prepared or pick or release is not None or not ser
-                 or (ser["pieces"] is None and not ser["targets"])):
+                 or (ser["pieces"] is None and not _ends(ser["targets"]))):
         # bodies._RunWith says which part is missing; this keeps any other caller to the same rule
-        raise QueueError(422, "BAD_WAIT", "เฝ้ากล่อง ต้องเลือกกล่องที่จะรอ (take: first) ตั้งรับเข้าไม่เกินกี่ชิ้นหรือเป้าหยุดอย่างน้อย 1 ข้อ "
+        raise QueueError(422, "BAD_WAIT", "เฝ้ากล่อง ต้องเลือกกล่องที่จะรอ (take: first) ตั้งหยิบกี่ชิ้น หรือ Output / เงื่อนไขหยุดอย่างน้อย 1 ข้อ "
                                           "และไม่ใส่ของใหม่หรือเลือกชิ้นพร้อมกัน")
     picked = {str(i) for i in pick[:5000]} if isinstance(pick, list) and pick else None
     if picked and not take:
@@ -690,7 +720,20 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
            **({"box_workers": bw} if bw else {}),
            **({"trigger": trigger} if trigger else {}), **({"group": group} if group else {}),
            **({"picked": len(picked)} if picked else {}),
-           **({"member": member["_id"], "by": member.get("name") or ""} if member else {})}
+           **({"member": member["_id"], "by": member.get("name") or ""} if member else {}),
+           **({"admin": admin["_id"], "by": admin.get("name") or ""} if admin else {})}
+    if ser and ser.get("loop"):
+        # the rounds of "ทำงานไปเรื่อยๆ" (item 234): one chain (the first round's id), each round its own run started
+        # from this recipe (tick_loops), so a round is what pressing ▶ again would be. targets = the stop targets
+        # of the whole chain but Output (per round): what is left of them goes to each round (_round_limits)
+        run["loop"] = {**loop_of, "round": loop_of["round"] + 1} if loop_of else {
+            "chain": run_id, "round": 1, "started": t0, "gap": ser.get("gap"),
+            "targets": {k: x for k, x in ser["targets"].items() if k != "results"},
+            "recipe": {"version_id": version_id, "inputs": inputs, "max_attempts": max_attempts, "lease_seconds": lease_seconds,
+                       "limits": limits, "range_": range_, "workers": workers, "take": take, "ai": ai, "box_workers": box_workers,
+                       "member": member["_id"] if member else None, "admin": admin["_id"] if admin else None}}
+        for k in ("next_at", "next_run", "starting", "done", "end", "error", "wait_minutes"):
+            run["loop"].pop(k, None)
     taken = [0]
     stocked = [0]
     if ser:
@@ -798,6 +841,7 @@ def _series_after(db: Database, s, run_id: str, compiled: dict[str, Any], trace:
     if not run or not run.get("series"):
         return
     _check_targets(db, s, run)
+    _rerun_first(db, s, run_id, compiled)  # before the set is counted: a first box going again keeps its set open
     m = SET_TRACE.match(trace or "")
     if m:
         k = int(m.group(1))
@@ -828,21 +872,17 @@ def _active(db: Database, s, run_id: str, box: str | None = None) -> int:
 
 
 def _box_room(db: Database, s, run: dict[str, Any], box: str) -> int | None:
-    """How many more jobs this box may start in the run by its "รับเข้าไม่เกิน" / "ได้ผลครบ" (None = no such limit).
-    take counts every job started (one that fails counts) · good counts the pieces it sent on, and the jobs that may
-    still send some, so it never starts more than it still needs (owner: "ทำต่อจนกว่าจะมีงานสำเร็จ 30 งาน")."""
+    """How many more jobs this box may start in the run by its "Output" / "ได้ผลครบ" (None = no such limit): the
+    pieces it sent on, and the jobs that may still send some, so it never starts more than it still needs (owner:
+    "ทำต่อจนกว่าจะมีงานสำเร็จ 30 งาน"). A run started before phase 7 item 207 may still keep a box's "take": it is
+    not read any more."""
     lim = ((run.get("series") or {}).get("boxes") or {}).get(box) or {}
-    if not lim.get("take") and not lim.get("good"):
+    if not lim.get("good"):
         return None
     n = (run.get("box_n") or {}).get(box) or {}
-    room = []
-    if lim.get("take"):
-        room.append(lim["take"] - n.get("started", 0))
-    if lim.get("good"):
-        going = db.jobs.count_documents({"run_id": run["_id"], "box": box, "status": {"$in": ["READY", "CLAIMED", "HELD"]}},
-                                        session=s)
-        room.append(lim["good"] - n.get("made", 0) - going)
-    return max(0, min(room))
+    going = db.jobs.count_documents({"run_id": run["_id"], "box": box, "status": {"$in": ["READY", "CLAIMED", "HELD"]}},
+                                    session=s)
+    return max(0, lim["good"] - n.get("made", 0) - going)
 
 
 BOX_FULL = "BOX_FULL"  # a piece that came to a box at its limit: it waits in front of the box (stock.STOPPED)
@@ -888,6 +928,65 @@ def _refill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
     return n
 
 
+# A first box (no input port) short of "ได้ผลครบ" does its own work again (phase 7 item 197, owner 27 Nov 2026: "ถ้ามันคือ
+# สถาณีแรก … มันไม่ต้องรองานอะไรเลย … หน้าที่ข้องมันคือ ทำงานของตัวเองให้ครบ3" · "กล่องแรกของโรงงานดูยังไง ให้ดูว่ามี input
+# ไหม"). One more job at a time, so it reads what the one before it wrote; this many jobs in a row that sent nothing
+# on (or gave up) and it stops trying, so a box that cannot make anything does not burn tokens on and on.
+FIRST_EMPTY_STOP = 2
+
+
+def _first_box_tried(db: Database, s, run_id: str, box: str, made: int) -> None:
+    """A job of a first box with "ได้ผลครบ" ended: count the jobs in a row that sent nothing on (made 0 or gave up)."""
+    db.runs.update_one({"_id": run_id}, {"$set": {f"box_n.{box}.empty": 0}} if made else {"$inc": {f"box_n.{box}.empty": 1}},
+                       session=s)
+
+
+def _drives(ser: dict[str, Any], spec: dict[str, Any] | None, box: str) -> bool:
+    """A first box (no input port) without a "ได้ผลครบ" of its own in a run whose whole-run Output is set (phase 7
+    item 209, owner 29 Nov 2026 ran group v2 of เฝ้า 1 with Session 1 · Output 5 and got 1: "มันดันได้แค่ 1 output แล้ว
+    หยุดทันทีเลย"): it does its own work again, one job at a time, until the run has its Output, as item 197's box
+    does until its own. A box with no way in cannot be sent more (the run window has no "ส่งซ้ำ" for it), so the
+    run's Output would only ever have been a ceiling. It is not told a number (want): the run's Output is counted at
+    the end, not in what this box sends."""
+    return bool((ser.get("targets") or {}).get("results")) and bool(spec) and not spec["inputs"] \
+        and not ((ser.get("boxes") or {}).get(box) or {}).get("good")
+
+
+def _rerun_first(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
+    """The first boxes of the run short of "ได้ผลครบ" (or of the run's Output, _drives), with no job of theirs
+    waiting or being worked on, start one more job each (while the run has room, "พร้อมกัน n"). Its trace is of the
+    same set, so the set (ชุดเสร็จ) is done only once the box is. Returns how many jobs it started."""
+    run = db.runs.find_one({"_id": run_id}, session=s)
+    ser = (run or {}).get("series") or {}
+    if not run or not ser or run.get("held") or run.get("cancelled"):
+        return 0
+    room = ser["conc"] - _active(db, s, run_id)
+    n = 0
+    want = (ser.get("targets") or {}).get("results")
+    short = bool(want) and _results(db, s, run_id) < want
+    driven = {b: {} for b, c in (run.get("box_n") or {}).items()
+              if c.get("started") and _drives(ser, compiled["boxes"].get(b), b)} if short else {}
+    for box, lim in [*(ser.get("boxes") or {}).items(), *driven.items()]:
+        spec = compiled["boxes"].get(box)
+        c = (run.get("box_n") or {}).get(box) or {}
+        if room <= 0:
+            break
+        own = bool(lim.get("good"))
+        if not (own or box in driven) or not spec or spec["inputs"] or not c.get("started") \
+                or c.get("empty", 0) >= FIRST_EMPTY_STOP:
+            continue
+        if db.jobs.find_one({"run_id": run_id, "box": box, "status": {"$in": ["READY", "CLAIMED", "HELD"]}}, {"_id": 1}, session=s):
+            continue  # one at a time
+        if own and not _box_room(db, s, run, box):
+            continue
+        last = db.jobs.find_one({"run_id": run_id, "box": box}, {"trace": 1}, sort=[("created_at", -1)], session=s)
+        m = SET_TRACE.match((last or {}).get("trace") or "")
+        _new_job(db, s, run, spec, box, {}, f"tr_s{m.group(1)}_{uuid.uuid4().hex[:16]}" if m else new_id("tr"))
+        room -= 1
+        n += 1
+    return n
+
+
 def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
     """Fill the room of a run with limits: what waits for its first boxes (ทำของที่คา / 📡 เฝ้ากล่อง, "รับเข้า" pieces
     in all, a box at its own limit takes none), then its new sets, while it has fewer than "พร้อมกัน n" jobs waiting
@@ -896,8 +995,8 @@ def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
     ser = (run or {}).get("series") or {}
     if not run or not ser or run.get("held") or run.get("cancelled"):
         return 0
+    n = _rerun_first(db, s, run_id, compiled)  # "รันต่อ" too: a first box short of its "ได้ผลครบ" goes on
     room = ser["conc"] - _active(db, s, run_id)
-    n = 0
     if room > 0 and ser.get("waiting") and "pieces" in ser:  # a run started before item 190 took everything at once
         left = room if ser["pieces"] is None else min(room, ser["pieces"] - run.get("taken", 0))
         rng = run.get("range") or {}
@@ -934,21 +1033,56 @@ def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
     return n
 
 
+def _results(db: Database, s, run_id: str) -> int:
+    """The run's Output so far, as its whole-run target counts it: pieces that ended in it (sink: a store, the end of
+    a flow) and pieces a send gate handed to another factory (sent_to, factories.arrive), which is an end of the
+    range too (ends_after). Before phase 7 item 209 only the first were counted, so a run whose work leaves by
+    "ส่งไปโรงงานอื่น" stayed at Output 0 (group v2 of เฝ้า 1, 29 Nov 2026). Pieces that left a run of some boxes only
+    (range_end, _out_of_range, item 232) count too: they stop at the range's edge, where its work ends."""
+    return db.packets.count_documents({"run_id": run_id, "$or": [{"sink": True}, {"sent_to": {"$exists": True}},
+                                                                 {"range_end": True}]}, session=s)
+
+
+def _ends(targets: dict[str, Any]) -> bool:
+    """The run has a stop target, any of them. Until phase 7 item 239 "งานพังครบ n" (failed, item 233) did not count,
+    being a stop that may never come; the owner (1 Dec 2026, ส่งซ้ำ with งานพังครบ 1 only: "มันแจ้งเตือนตัวแดงว่าฉัน
+    ไม่ได้ติ๊ก" · and "ถ้ากล่อง 1.5 พักงาน มีของเข้าไป 1ชิ้น จะหยุดรันทันที") runs on and on until one comes, as
+    "ทำงานไปเรื่อยๆ" (item 234) does until stopped by hand; the run window says so. None at all is still refused."""
+    return any(targets.values())
+
+
+def _stored(db: Database, s, run_ids: list[str], gate: str) -> int:
+    """Pieces of these runs that came into the 📥 store `gate` (gates.py keeps them at "<gate>:out", as its "เก็บเข้า n
+    ชิ้น" counts them), for "มีของเข้ากล่องเก็บของครบ n ชิ้น" (phase 7 item 239)."""
+    return db.packets.count_documents({"run_id": {"$in": run_ids}, "sink": True, "sink_port": f"{gate}:out"}, session=s)
+
+
+def _failed(db: Database, s, run_id: str) -> int:
+    """Jobs of the run that gave up for good (all their tries, or the machine gone on the last: DEAD), as "หยุดเมื่อ
+    งานพังครบ n" counts them (phase 7 item 233, owner 30 Nov 2026: ""หยุดรันเมื่อมีงานพัง" ใส่จำนวน เช่น พัง 10 จะ
+    หยุดรัน"). A try that failed and is tried again is not one; nor is a piece sent round a pipe past "วนได้ n รอบ"."""
+    return db.jobs.count_documents({"run_id": run_id, "status": {"$in": ["FAILED", "DEAD"]}}, session=s)
+
+
 def _check_targets(db: Database, s, run: dict[str, Any]) -> None:
     if run.get("held") or run.get("cancelled"):
         return
     ser, c = run["series"], run.get("counters") or {}
     t = ser.get("targets") or {}
-    why = None
+    why = kind = None
     # results are counted where they are (a gate can also end a flow), tokens are added up on each finished job
-    if t.get("results") and db.packets.count_documents({"run_id": run["_id"], "sink": True}, session=s) >= t["results"]:
-        why = f"ได้ผลครบ {t['results']:,} ชิ้น"
+    if t.get("results") and _results(db, s, run["_id"]) >= t["results"]:
+        why, kind = f"Output ครบ {t['results']:,} ชิ้น", "results"
+    elif t.get("store") and _stored(db, s, [run["_id"]], t["store"]["gate"]) >= t["store"]["n"]:
+        why, kind = f"ของเข้า {t['store']['label']} ครบ {t['store']['n']:,} ชิ้น", "store"
+    elif t.get("failed") and _failed(db, s, run["_id"]) >= t["failed"]:
+        why, kind = f"งานพังครบ {t['failed']:,} งาน", "failed"
     elif t.get("tokens") and c.get("tokens", 0) >= t["tokens"]:
-        why = f"ใช้ token ครบ {t['tokens']:,}"
+        why, kind = f"ใช้ token ครบ {t['tokens']:,}", "tokens"
     elif ser.get("until") and now() >= ser["until"]:
-        why = f"ครบเวลา {t.get('minutes')} นาที"
+        why, kind = f"ครบเวลา {t.get('minutes')} นาที", "minutes"
     if why:
-        hold_run(db, s, run["_id"], why, ser.get("how") or "finish")
+        hold_run(db, s, run["_id"], why, ser.get("how") or "finish", kind)
 
 
 def _pair_short_text(compiled: dict[str, Any], short: list[dict[str, Any]]) -> str:
@@ -970,7 +1104,7 @@ def _pair_short_text(compiled: dict[str, Any], short: list[dict[str, Any]]) -> s
     return "ยังจับคู่ไม่ได้ จึงยังไม่เริ่มรัน · " + " · ".join(parts) + " · ทุกชิ้นยังอยู่ที่เดิม"
 
 
-def hold_run(db: Database, s, run_id: str, why: str, how: str) -> dict[str, Any]:
+def hold_run(db: Database, s, run_id: str, why: str, how: str, kind: str | None = None) -> dict[str, Any]:
     """Stop a run without losing anything: jobs not started yet are held (HELD), not cancelled, so
     "รันต่อ" can pick them up again. how = "now" also takes back the jobs being worked on (the machine's
     late result is refused because its lease is gone; the job is done again from the start)."""
@@ -979,7 +1113,10 @@ def hold_run(db: Database, s, run_id: str, why: str, how: str) -> dict[str, Any]
     cond: dict[str, Any] = {"_id": run_id, "held": {"$ne": True}}
     if how == "now":
         cond = {"_id": run_id, "$or": [{"held": {"$ne": True}}, {"stop.how": {"$ne": "now"}}]}
-    r = db.runs.update_one(cond, {"$set": {"held": True, "stop": {"why": why, "how": how, "at": now()}}}, session=s)
+    # kind = the stop target reached (results / failed / tokens / minutes); none = by hand. "ทำงานไปเรื่อยๆ" (item 234)
+    # goes on to its next round only after "results" (a round's Output)
+    r = db.runs.update_one(cond, {"$set": {"held": True, "stop": {"why": why, "how": how, "at": now(),
+                                                                  **({"kind": kind} if kind else {})}}}, session=s)
     if not r.modified_count:
         return {"run_id": run_id, "held": 0, "taken_back": 0}
     held = db.jobs.update_many({"run_id": run_id, "status": "READY"}, {"$set": {"status": "HELD", "updated_at": now()}},
@@ -1002,8 +1139,11 @@ def stop_run(db: Database, run_id: str, how: str) -> dict[str, Any]:
     if how not in ("finish", "now"):
         raise QueueError(422, "BAD_REQUEST", "วิธีหยุดต้องเป็น finish หรือ now")
     db = on_run(db, run_id)
-    if not db.runs.find_one({"_id": run_id}, {"_id": 1}):
+    run = db.runs.find_one({"_id": run_id}, {"_id": 1, "loop.chain": 1})
+    if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
+    # "ทำงานไปเรื่อยๆ" (item 234): stop on any round of it stops the chain, the round going now (or waited for)
+    run_id = _end_loop(db, run, "คุณสั่งหยุด")
     return in_txn(db, lambda s: hold_run(db, s, run_id, "คุณสั่งหยุด", "now" if how == "now" else "finish"))
 
 
@@ -1026,6 +1166,137 @@ def resume_run(db: Database, run_id: str) -> dict[str, Any]:
         return db.jobs.update_many({"run_id": run_id, "status": "HELD"},
                                    {"$set": {"status": "READY", "updated_at": now(), "not_before": now()}}, session=s).modified_count
     return {"run_id": run_id, "resumed_jobs": in_txn(db, txn)}
+
+
+# --------------------------------------------------------------------------- "ทำงานไปเรื่อยๆ" — phase 7 item 234
+# Owner 30 Nov 2026 (group "1 · เฝ้าคู่แข่ง v2 ryt9" of เฝ้า 1, Session 1 · Output 1): "อยากให้มีเพิ่มอีกอันคือ "ทำงาน
+# ไปเรื่อยๆจนกว่าผู้ใช้จะกดหยุดเอง" … ส่วนตั้งเวลารัน ก็ให้ตั้งได้นั่นละ กับตั้งสุ่มได้" (each wait 7–15 minutes). A
+# round is a run of its own, started from the first round's recipe as ▶ would start it again, so what one leaves
+# waits for the next as it would for a person. It goes on after a round that ended (its work done, or its Output
+# reached); a stop by hand, a cancel, or any other target of the chain (tokens / time / งานพังครบ, counted over all
+# rounds) ends it. The Server does it (tick_loops in its timer loop): no page has to stay open.
+
+LOOP_RETRY_MINUTES = 1  # a round that could not start (nothing waits, a machine gone) is tried again after this
+LOOP_START_STALE = timedelta(minutes=5)  # a start marked but never finished (the Server stopped in between)
+
+
+def _end_loop(db: Database, run: dict[str, Any], why: str) -> str:
+    """Stop / cancel pressed on a round of a chain: the chain ends there (no next round). Returns the run to act on:
+    the chain's last round (a page may still show an earlier one), or run itself when it is no round."""
+    lp = run.get("loop")
+    if not lp:
+        return run["_id"]
+    last = db.runs.find_one({"loop.chain": lp["chain"]}, {"_id": 1}, sort=[("loop.round", -1)]) or run
+    db.runs.update_many({"loop.chain": lp["chain"], "loop.done": {"$ne": True}}, {"$set": {"loop.done": True, "loop.end": why}})
+    return last["_id"]
+
+
+def _loop_going(run: dict[str, Any]) -> bool:
+    """The chain goes on after this round: it is its last, not ended, and the round was not stopped by hand or by a
+    target of the whole chain (a round's Output, "results", is the one stop it goes on after)."""
+    lp = run.get("loop") or {}
+    return bool(lp) and not lp.get("done") and not lp.get("next_run") and not run.get("cancelled") \
+        and (not run.get("held") or (run.get("stop") or {}).get("kind") == "results")
+
+
+def _round_limits(db: Database, run: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    """The next round's limits: the recipe's, with what is left of the chain's tokens / time / งานพังครบ. None and why
+    when one of them is used up."""
+    import copy
+    import math
+    lp = run["loop"]
+    lim = copy.deepcopy(lp["recipe"]["limits"])
+    t, stop = lp.get("targets") or {}, dict(lim.get("stop") or {})
+    rounds = list(db.runs.find({"loop.chain": lp["chain"]}, {"counters.tokens": 1}))
+    if t.get("tokens"):
+        left = t["tokens"] - sum((r.get("counters") or {}).get("tokens", 0) for r in rounds)
+        if left <= 0:
+            return None, f"ใช้ token ครบ {t['tokens']:,} (รวมทุกรอบ)"
+        stop["tokens"] = left
+    if t.get("failed"):
+        left = t["failed"] - db.jobs.count_documents({"run_id": {"$in": [r["_id"] for r in rounds]},
+                                                     "status": {"$in": ["FAILED", "DEAD"]}})
+        if left <= 0:
+            return None, f"งานพังครบ {t['failed']:,} งาน (รวมทุกรอบ)"
+        stop["failed"] = left
+    if t.get("store"):  # item 239: pieces into the store, all rounds together
+        left = t["store"]["n"] - _stored(db, None, [r["_id"] for r in rounds], t["store"]["gate"])
+        if left <= 0:
+            return None, f"ของเข้า {t['store']['label']} ครบ {t['store']['n']:,} ชิ้น (รวมทุกรอบ)"
+        stop["store"] = {"gate": t["store"]["gate"], "n": left}
+    if t.get("minutes"):
+        left = t["minutes"] - (now() - lp["started"]).total_seconds() / 60
+        if left <= 0:
+            return None, f"ครบเวลา {t['minutes']:,} นาที (นับจากรอบแรก)"
+        stop["minutes"] = max(1, math.ceil(left))
+    return {**lim, "stop": stop}, None
+
+
+def _round_over(db: Database, f: Database, run: dict[str, Any]) -> bool:
+    """The round has nothing left to do: finished, or held (its Output reached) with no job still being worked on."""
+    if run.get("held"):
+        return not f.jobs.find_one({"run_id": run["_id"], "status": "CLAIMED"}, {"_id": 1})
+    return _light_state(db, run["_id"]) == "finished"
+
+
+def tick_loops(db: Database) -> int:
+    """The chains of "ทำงานไปเรื่อยๆ" whose last round is over: draw the wait (gap), and when it is up, start the next
+    round. Called by the Server's timer loop. Returns how many rounds it started."""
+    import random
+    started = 0
+    for f in store.all_factories(db):
+        for run in list(f.runs.find({"loop": {"$exists": True}, "loop.done": {"$ne": True},
+                                     "loop.next_run": {"$exists": False}}).limit(200)):
+            lp = run["loop"]
+            if not _loop_going(run):
+                stop = run.get("stop") or {}
+                f.runs.update_one({"_id": run["_id"]}, {"$set": {
+                    "loop.done": True, "loop.end": "ยกเลิกรอบแล้ว" if run.get("cancelled") else stop.get("why") or "หยุดแล้ว"}})
+                continue
+            if not _round_over(db, f, run):
+                continue
+            t = now()
+            if not lp.get("next_at"):
+                g = lp.get("gap")
+                wait = random.randint(g["min"], g["max"]) if g else 0
+                lp["next_at"] = t + timedelta(minutes=wait)
+                f.runs.update_one({"_id": run["_id"], "loop.next_at": {"$exists": False}},
+                                  {"$set": {"loop.next_at": lp["next_at"], "loop.wait_minutes": wait}})
+            if lp["next_at"] > t:
+                continue
+            claim = f.runs.find_one_and_update(
+                {"_id": run["_id"], "loop.done": {"$ne": True}, "loop.next_run": {"$exists": False},
+                 "$or": [{"loop.starting": {"$exists": False}}, {"loop.starting": {"$lt": t - LOOP_START_STALE}}]},
+                {"$set": {"loop.starting": t}}, return_document=ReturnDocument.AFTER)
+            if not claim:
+                continue
+            lim, spent = _round_limits(f, claim)
+            if spent:
+                f.runs.update_one({"_id": run["_id"]}, {"$set": {"loop.done": True, "loop.end": spent},
+                                                        "$unset": {"loop.starting": ""}})
+                continue
+            rec = claim["loop"]["recipe"]
+            member = db.members.find_one({"_id": rec["member"]}) if rec.get("member") else None
+            admin = db.members.find_one({"_id": rec["admin"]}) if rec.get("admin") else None
+            if (rec.get("member") and not member) or (rec.get("admin") and not admin):
+                f.runs.update_one({"_id": run["_id"]}, {"$set": {"loop.done": True, "loop.end": "ไม่พบสมาชิกที่เริ่มรอบนี้แล้ว"},
+                                                        "$unset": {"loop.starting": ""}})
+                continue
+            try:
+                r = start_run(db, rec["version_id"], rec["inputs"], max_attempts=rec.get("max_attempts"),
+                              lease_seconds=rec.get("lease_seconds"), limits=lim, range_=rec.get("range_"),
+                              workers=rec.get("workers"), take=rec.get("take"), ai=rec.get("ai"),
+                              box_workers=rec.get("box_workers"), member=member, admin=admin, loop_of=claim["loop"])
+            except QueueError as e:
+                # nothing waits for the boxes yet, a machine is gone …: tried again later, said on the run bar
+                f.runs.update_one({"_id": run["_id"]}, {"$set": {"loop.error": e.message,
+                                                                 "loop.next_at": t + timedelta(minutes=LOOP_RETRY_MINUTES)},
+                                                        "$unset": {"loop.starting": ""}})
+                continue
+            f.runs.update_one({"_id": run["_id"]}, {"$set": {"loop.next_run": r["run_id"]},
+                                                    "$unset": {"loop.starting": "", "loop.error": ""}})
+            started += 1
+    return started
 
 
 def tick_series(db: Database) -> int:
@@ -1117,20 +1388,38 @@ def _check_items(db: Database, items: list[dict[str, Any]]) -> None:
 
 # --------------------------------------------------------------------------- delivery / routing
 
-def _out_of_range(db: Database, s, run: dict[str, Any], pkts: list[dict[str, Any]], node: str) -> bool:
-    """"รันตั้งแต่กล่อง…ถึงกล่อง…": a packet flowing to a box or gate outside the range is not worked on."""
+def _out_of_range(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkts: list[dict[str, Any]],
+                  node: str) -> bool:
+    """"รันตั้งแต่กล่อง…ถึงกล่อง…": a packet flowing to a box or gate outside the range is not worked on.
+
+    It left the range, so it is Output of the run (range_end, _results), unless it left by its box's ⚠ ทางงานพัง (phase
+    7 item 232, owner 30 Nov 2026 ran group "1 · นักเจาะข่าว 11 หมวด" of เฝ้า 3 with Output 1: "มันพยายามจะรัน
+    กล่องละ 1 output"): a group's work leaves it this way, the range has no "to" box whose sends are results, and
+    before this the run stayed at Output 0, taking the next waiting piece, and the next, box after box."""
     rng = run.get("range")
     if not rng or node in rng["allowed"]:
         return False
-    db.packets.update_many({"_id": {"$in": [p["_id"] for p in pkts]}},
-                           {"$set": {"dropped": True, "drop_reason": "OUT_OF_RANGE", "drop_node": node}}, session=s)
+    for end in (True, False):
+        ids = [p["_id"] for p in pkts if end != _by_fail_way(compiled, p)]
+        if ids:
+            db.packets.update_many({"_id": {"$in": ids}}, {"$set": {"dropped": True, "drop_reason": "OUT_OF_RANGE",
+                                                                    "drop_node": node, **({"range_end": True} if end else {})}},
+                                   session=s)
     return True
+
+
+def _by_fail_way(compiled: dict[str, Any], pkt: dict[str, Any]) -> bool:
+    """The piece left its box by that box's ⚠ ทางงานพัง (on_fail): a job that gave up, a round past "วนได้ n รอบ", or
+    the box's own "พักงาน" when that is the same output. Not a piece the run made (as "ได้ผลครบ" counts, item 190)."""
+    o = pkt.get("origin") or {}
+    fail = (compiled["boxes"].get(o.get("box")) or {}).get("on_fail")
+    return bool(fail) and o.get("port") == fail
 
 
 def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkt: dict[str, Any], node: str, port: str) -> None:
     """A packet arrived at node:port — a box (create a job) or a gate (let the gate decide). port "" = a first box
     with no input ports was started: one job with nothing in it (the packet only carries the set's trace)."""
-    if _out_of_range(db, s, run, [pkt], node):
+    if _out_of_range(db, s, run, compiled, [pkt], node):
         return
     if port == "" and node in compiled["boxes"]:
         _new_job(db, s, run, compiled["boxes"][node], node, {}, pkt["trace"])
@@ -1145,7 +1434,7 @@ def _deliver(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkt
 def _deliver_box(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], pkts: list[dict[str, Any]],
                  box: str, port: str) -> None:
     """One job for these packets (several when a gate released a batch), or wait for the box's own join."""
-    if _out_of_range(db, s, run, pkts, box):
+    if _out_of_range(db, s, run, compiled, pkts, box):
         return
     spec = compiled["boxes"][box]
     if len(pkts) > 1 or spec.get("trigger", "each") != "join":
@@ -1192,15 +1481,22 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
         return  # a cancelled run lets running jobs finish but starts nothing new
     t = _job_time()
     # a stopped (held) run keeps new work aside, not lost: "รันต่อ" picks it up
-    cur = db.runs.find_one({"_id": run["_id"]}, {"held": 1, "series.boxes": 1, "box_n": 1}, session=s) \
+    cur = db.runs.find_one({"_id": run["_id"]}, {"held": 1, "series.boxes": 1, "series.targets": 1, "box_n": 1}, session=s) \
         if run.get("series") or run.get("held") else None
     held = bool((cur or {}).get("held"))
     lim = (((cur or {}).get("series") or {}).get("boxes") or {}).get(box) or {}
-    if lim.get("take") or lim.get("good"):
-        # "รับเข้าไม่เกิน" / "ได้ผลครบ" of the box (phase 7 item 190): a full box takes no more, what came waits in front
-        if not held and _box_room(db, s, {**cur, "_id": run["_id"]}, box) == 0:
+    want = None
+    if lim.get("good"):
+        # "ได้ผลครบ" of the box (phase 7 item 190): a full box takes no more, what came waits in front
+        room = _box_room(db, s, {**cur, "_id": run["_id"]}, box)
+        if not held and room == 0:
             _box_full(db, s, box, inputs)
             return
+        db.runs.update_one({"_id": run["_id"]}, {"$inc": {f"box_n.{box}.started": 1}}, session=s)
+        if lim.get("good") and not spec["inputs"] and room:
+            want = room  # a first box is told how many pieces the run still needs from it (item 197)
+    elif cur and _drives(cur.get("series") or {}, spec, box):
+        # a first box the run's Output keeps going (item 209): _rerun_first starts the next only after one started
         db.runs.update_one({"_id": run["_id"]}, {"$inc": {f"box_n.{box}.started": 1}}, session=s)
     store.mark_busy(db)
     db.jobs.insert_one({
@@ -1214,6 +1510,7 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
         "requires": _needs(spec, run.get("ai")), "concurrency": spec.get("concurrency"),
         **({"run_cap": run["at_once"]} if run.get("at_once") else {}),
         **({"box_cap": lim["at_once"]} if lim.get("at_once") else {}),  # "พร้อมกันไม่เกิน" of the box (item 190)
+        **({"want": want} if want else {}),
         "not_before": t, "created_at": t, "updated_at": t, "lease": None, "history": [],
     }, session=s)
 
@@ -1232,6 +1529,26 @@ def open_routes(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
     opened = valves_open(db, s, _flow_name(db, s, run), {r["box"]: gates[r["box"]].get("config") or {} for r in routes
                                                          if (gates.get(r["box"]) or {}).get("type") == "valve"})
     return [r for r in routes if (gates.get(r["box"]) or {}).get("type") != "valve" or opened[r["box"]]]
+
+
+def _round_limit(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: str, port: str, rk: str,
+                 limit: int, pc: dict[str, Any]) -> bool:
+    """A piece a box sends round a pipe once more than "วนได้ n รอบ" goes out of that box's ⚠ ทางของงานพัง, marked
+    with why (owner 25 Nov 2026: "ถ้าเป็นการแก้งานฉันให้วนไม่เกิน 3 นะ ถ้าเกินลงไปพักงานเลย เพราะเราจะดูว่าทำไมมันถึง
+    วน 3 แล้วยังไม่ได้งาน"), the way a box that gives up sends its files (_send_failed). Before, it was dropped, seen
+    only as a number. False = no such way out (a gate, a box without one, or that way out is the loop): dropped, as
+    before."""
+    fail = (compiled["boxes"].get(src) or {}).get("on_fail")
+    if not fail or fail == port or run.get("cancelled") or not compiled["routes"].get(f"{src}:{fail}"):
+        return False
+    origin = pc.get("origin") or {}
+    why = {"box": src, "job": origin.get("job"), "tries": limit, "loop": rk,
+           "error": f"วนครบ {limit} รอบแล้วยังไม่ผ่าน ({(compiled['boxes'][src].get('label') or src)} ส่งกลับอีกไม่ได้)"}
+    data = {**(pc["data"] if isinstance(pc.get("data"), dict) else {}), "status": "FAILED", "failed": why}
+    send(db, s, run, compiled, src, fail, [{"items": pc.get("items") or [], "data": data, "trace": pc["trace"],
+                                            "hops": pc.get("hops") or {}, "origin": {**origin, "port": fail},
+                                            **({"leg": pc["leg"]} if pc.get("leg") else {})}])
+    return True
 
 
 @sending()
@@ -1263,6 +1580,9 @@ def send(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], src: st
                    "items": pc.get("items") or [], "data": pc.get("data"), "hops": {**hops, rk: n}, "route": rk,
                    "created_at": now(), **({"leg": pc["leg"]} if pc.get("leg") else {})}
             if n > limit:
+                if _round_limit(db, s, run, compiled, src, port, rk, limit, pc):
+                    stats["held"] = stats.get("held", 0) + 1
+                    continue
                 pkt.update(dropped=True, drop_reason="HOP_LIMIT", drop_route=rk)
                 db.packets.insert_one(pkt, session=s)
                 stats["dropped"] += 1
@@ -1326,7 +1646,7 @@ def send_together(db: Database, s, run: dict[str, Any], compiled: dict[str, Any]
                 _deliver(db, s, run, compiled, pkt, r["box"], r["port"])
     for box, ports in to_box.items():
         every = [p for lst in ports.values() for p in lst]
-        if _out_of_range(db, s, run, every, box):
+        if _out_of_range(db, s, run, compiled, every, box):
             continue
         _new_job(db, s, run, compiled["boxes"][box], box, {p: [x["_id"] for x in lst] for p, lst in ports.items()}, every[0]["trace"])
     return stats
@@ -1725,13 +2045,19 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     inputs = {port: [{"packet": pid, "items": pkts[pid].get("items") or [], "data": pkts[pid].get("data"),
                       "from": from_label(pkts[pid]), "leg": pkts[pid].get("leg")}
                      for pid in ids if pid in pkts] for port, ids in job["inputs"].items()}
-    return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
+    from .paid_writer import FLOW, BOX
+    # This 6.2 accepts an answer alongside its prepared packet. Other Python boxes
+    # follow their own executor, including other factories with the same box id.
+    return {**({"server_news_draft": True} if db.flow == FLOW and job["box"] == BOX else {}),
+            "job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
             "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "trigger")},
                     "executor": _with_pick(db, job, with_agents(db, spec["executor"]))},
             "inputs": inputs, "trace": job["trace"], "requires": list(job.get("requires") or []),
             # 📝 Notes stuck on the box (phase 7 item 17): their latest text, read before the job
             "notes": _job_notes(db, spec),
+            # how many pieces the run still needs from this first box ("ได้ผลครบ", item 197): the worker tells the AI
+            **({"want": job["want"]} if job.get("want") else {}),
             # why the try before failed (phase 7 item 80: a form box's next try is told which rows it left out)
             **({"previous_error": str(job["error"])[:3000]} if job["attempt"] > 1 and job.get("error") else {})}
 
@@ -2014,6 +2340,12 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
                 made = sum(len(xs) for port, xs in outputs.items() if port != spec.get("on_fail"))
                 if made:
                     inc[f"box_n.{job['box']}.made"] = made
+                if not spec["inputs"]:
+                    _first_box_tried(db, s, run["_id"], job["box"], made)
+            elif _drives(run["series"], spec, job["box"]):
+                # a first box kept going by the run's Output (item 209): two jobs in a row that send nothing, it stops
+                _first_box_tried(db, s, run["_id"], job["box"],
+                                 sum(len(xs) for port, xs in outputs.items() if port != spec.get("on_fail")))
             if inc:
                 db.runs.update_one({"_id": run["_id"]}, {"$inc": inc}, session=s)
             _series_after(db, s, run["_id"], v["compiled"], job["trace"])
@@ -2024,8 +2356,10 @@ def complete(db: Database, worker: dict[str, Any], job_id: str, token: str, requ
     return out
 
 
-# failures that are counted on the box: READ_CHECK = AGENTS.md read receipt wrong, QC_SCORE = a QC box gave no score
-FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails", "PANEL_CHECK": "panel_fails", "AFTER_CHECK": "check_fails"}
+# failures that are counted on the box: READ_CHECK = AGENTS.md read receipt wrong, QC_SCORE = a QC box gave no score,
+# AGENT_TOOLS = the AI tool's own commands broke, so there was no receipt through no fault of the reading (item 210)
+FAIL_KINDS = {"READ_CHECK": "read_fails", "QC_SCORE": "qc_fails", "PANEL_CHECK": "panel_fails", "AFTER_CHECK": "check_fails",
+              "AGENT_TOOLS": "tool_fails"}
 
 
 _MODEL_REFUSED = re.compile(r"The '([^']{1,80})' model is not supported|\"code\"\s*:\s*\"model_not_found\"|model_not_found")
@@ -2149,6 +2483,10 @@ def _after_terminal(db: Database, s, job: dict[str, Any], error: str = "") -> No
         _send_failed(db, s, run, compiled, job, error)
         sweep(db, s, run, compiled, [job["trace"]])
         if run.get("series"):
+            spec = compiled["boxes"].get(job["box"]) or {}
+            if ((((run["series"].get("boxes") or {}).get(job["box"])) or {}).get("good") and spec and not spec["inputs"]) \
+                    or _drives(run["series"], spec, job["box"]):
+                _first_box_tried(db, s, run["_id"], job["box"], 0)
             _series_after(db, s, run["_id"], compiled, job["trace"])
 
 
@@ -2248,7 +2586,7 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
         # numbers never show "finished" with one set short
         run = db.runs.find_one({"_id": run_id}) or run
     return {**out, "elapsed": _elapsed(db, run, out["state"]), "live": live_view(db, run_id),
-            **({"series": _series_view(run, out, v["compiled"])} if run.get("series") else {})}
+            **({"series": _series_view(run, out, v["compiled"], db)} if run.get("series") else {})}
 
 
 def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -2261,12 +2599,16 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
         boxes.setdefault(b, {})[st] = row["n"]
         totals[st] = totals.get(st, 0) + row["n"]
     # wrong AGENTS.md read receipts per box (each one was retried): a warning on the box
-    for row in db.jobs.aggregate([{"$match": {"run_id": run_id, "$or": [{"read_fails": {"$gt": 0}}, {"qc_fails": {"$gt": 0}}]}},
-                                  {"$group": {"_id": "$box", "n": {"$sum": "$read_fails"}, "q": {"$sum": "$qc_fails"}}}]):
+    for row in db.jobs.aggregate([{"$match": {"run_id": run_id, "$or": [{"read_fails": {"$gt": 0}}, {"qc_fails": {"$gt": 0}},
+                                                                          {"tool_fails": {"$gt": 0}}]}},
+                                  {"$group": {"_id": "$box", "n": {"$sum": "$read_fails"}, "q": {"$sum": "$qc_fails"},
+                                              "t": {"$sum": "$tool_fails"}}}]):
         if row["n"]:
             boxes.setdefault(row["_id"], {})["READ_FAILS"] = row["n"]
         if row["q"]:
             boxes.setdefault(row["_id"], {})["QC_FAILS"] = row["q"]  # a QC box gave no score (each was retried)
+        if row["t"]:
+            boxes.setdefault(row["_id"], {})["TOOL_FAILS"] = row["t"]  # the AI tool's commands broke (item 210, retried)
     # what gave up, after how many tries, and where its files went (phase 7 item 116)
     errors = [{"box": j["box"], "label": v["compiled"]["boxes"].get(j["box"], {}).get("label", j["box"]),
                "status": j["status"], "error": (j.get("error") or "")[:1000],
@@ -2287,6 +2629,8 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
                                       {"box": 1, "status": 1, "error": 1, "attempt": 1, "max_attempts": 1, "trace": 1}).limit(5)]
     waiting_for = _waiting_for(db, v["compiled"], [b for b, c in boxes.items() if c.get("READY")], run.get("member"))
     sinks = db.packets.count_documents({"run_id": run_id, "sink": True, "deleted": {"$ne": True}})
+    # handed to another factory by a send gate: Output of the run too (item 209, _results), not a result kept here
+    sent = db.packets.count_documents({"run_id": run_id, "sent_to": {"$exists": True}, "deleted": {"$ne": True}})
     dropped = db.packets.count_documents({"run_id": run_id, "drop_reason": "HOP_LIMIT"})
     waiting_joins = db.join_buffers.count_documents({"run_id": run_id})
     active = totals.get("READY", 0) + totals.get("CLAIMED", 0)
@@ -2324,6 +2668,8 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
         state = "waiting"  # 📡 เฝ้ากล่อง (phase 7 item 172): nothing to do right now, its boxes are watched
     else:
         state = "finished"
+    if state in ("finished", "stopped") and _loop_going(run):
+        state = "waiting"  # "ทำงานไปเรื่อยๆ" (item 234): between rounds, the next one starts by itself
     # several factories run as one group (phase 7 10F): the others' state; this one waits while one of them works
     # (a piece may still come through a pipe)
     group: list[dict[str, Any]] = []
@@ -2334,15 +2680,17 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
             state = "waiting"
     labels = v["compiled"]["boxes"]
     out_of_range =db.packets.count_documents({"run_id": run_id, "drop_reason": "OUT_OF_RANGE"}) if run.get("range") else 0
+    # of those, the ones that are Output of the run (item 232, _results): not the ones that left by ⚠ ทางงานพัง
+    ended = db.packets.count_documents({"run_id": run_id, "range_end": True, "deleted": {"$ne": True}}) if out_of_range else 0
     return {
         "run_id": run_id, "version_id": run["version_id"], "name": run.get("name"), "state": state,
         "created_at": run["created_at"].isoformat(), "inputs": run.get("inputs", 0),
         "jobs": totals, "boxes": {b: {"label": labels.get(b, {}).get("label", b), **c} for b, c in boxes.items()},
         "gates": run_gates(db, run, v["compiled"]),
-        "edges": edges, "results": sinks, "dropped": dropped, "waiting_joins": waiting_joins,
+        "edges": edges, "results": sinks, "sent": sent, "dropped": dropped, "waiting_joins": waiting_joins,
         "errors": errors, "retrying": retrying, "waiting_for": waiting_for, "stats": box_stats(db, [run_id]),
         **({"stop": {"why": run["stop"]["why"], "how": run["stop"]["how"]}} if run.get("held") and run.get("stop") else {}),
-        **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range,
+        **({"range": {"from": run["range"]["from"], "to": run["range"]["to"], "out_of_range": out_of_range, "ended": ended,
                       # a group run has its name; the boxes ticked in "หลายกล่อง" (phase 7 item 131) only how many
                       **({"boxes": len(run["range"]["boxes"]), **({"group": run["range"]["label"]} if run["range"].get("label") else {})}
                          if run["range"].get("boxes") else {})}}
@@ -2351,16 +2699,28 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
         **({"group": group} if run.get("group") else {}),
         **({"taken": run["taken"]} if run.get("taken") else {}),
         **({"ai": run["ai"]} if run.get("ai") else {}),  # the model / effort picked in the run dialog
+        **({"loop": _loop_view(run)} if run.get("loop") else {}),
         # started by a team member (phase 7 item 5): runs only on their machine, with their Codex quota
         # machine = the member has set up a machine at all (no: the installer is the next step, not an icon)
         **({"by": {"member_id": run["member"], "name": run.get("by") or "",
                    "machine": _member_has_machine(db, run["member"])}} if run.get("member") else {}),
+        # 🛡 started by a แอดมิน on the machines they picked: the machines' quota, not theirs
+        **({"by_admin": {"member_id": run["admin"], "name": run.get("by") or ""}} if run.get("admin") else {}),
     }
 
 
 def _group_of(db: Database, run_id: str) -> list[dict[str, Any]]:
     from .factories import group_of
     return group_of(db, run_id)
+
+
+def _loop_view(run: dict[str, Any]) -> dict[str, Any]:
+    """"ทำงานไปเรื่อยๆ" (item 234) as the run bar shows it: which round, the wait drawn and when the next starts, the
+    next round once it has (the page goes on to it), why the chain ended, why a round could not start."""
+    lp = run["loop"]
+    return {"chain": lp["chain"], "round": lp["round"], **({"gap": lp["gap"]} if lp.get("gap") else {}),
+            "going": _loop_going(run), **({"next_at": lp["next_at"].isoformat()} if lp.get("next_at") else {}),
+            **{k: lp[k] for k in ("next_run", "end", "error", "wait_minutes") if lp.get(k) is not None}}
 
 
 def _light_state(db: Database, run_id: str) -> str:
@@ -2400,7 +2760,7 @@ def _elapsed(db: Database, run: dict[str, Any], state: str) -> float:
     return round(max(0.0, (end - run["created_at"]).total_seconds()), 1)
 
 
-def _series_view(run: dict[str, Any], out: dict[str, Any], compiled: dict[str, Any]) -> dict[str, Any]:
+def _series_view(run: dict[str, Any], out: dict[str, Any], compiled: dict[str, Any], db: Database) -> dict[str, Any]:
     """"จำนวนและเป้าหยุด" as the run bar shows it (phase 7 item 190), in the words of the run window: at once ·
     new sets started / done (total None = on and on) · waiting pieces taken (pieces None = all) · the boxes' rows,
     with what each has done so far (started, sent on, being worked on) · the stop targets."""
@@ -2409,7 +2769,9 @@ def _series_view(run: dict[str, Any], out: dict[str, Any], compiled: dict[str, A
     for b, lim in (ser.get("boxes") or {}).items():
         n = (run.get("box_n") or {}).get(b) or {}
         boxes[b] = {"label": (compiled["boxes"].get(b) or {}).get("label", b), **lim, "started": n.get("started", 0),
-                    "made": n.get("made", 0), "running": ((out.get("boxes") or {}).get(b) or {}).get("CLAIMED", 0)}
+                    "made": n.get("made", 0), "running": ((out.get("boxes") or {}).get(b) or {}).get("CLAIMED", 0),
+                    # a first box that stopped trying (item 197): this many jobs in a row sent nothing on
+                    **({"gave_up": n["empty"]} if n.get("empty", 0) >= FIRST_EMPTY_STOP else {})}
     return {"conc": ser["conc"], "launched": ser.get("launched", 0), "finished": ser.get("finished", 0),
             "total": ser.get("total", 0),
             # what waited: the pieces taken so far, and how many in all (None = all that wait)
@@ -2418,8 +2780,10 @@ def _series_view(run: dict[str, Any], out: dict[str, Any], compiled: dict[str, A
             **({"wait": True} if ser.get("wait") else {}),
             **({"boxes": boxes} if boxes else {}),
             "targets": ser.get("targets") or {}, "how": ser.get("how", "finish"),
-            "results": out["results"], "tokens": (run.get("counters") or {}).get("tokens", 0),
-            "minutes": round((now() - run["created_at"]).total_seconds() / 60, 2)}
+            "results": out["results"] + out.get("sent", 0) + (out.get("range") or {}).get("ended", 0), "tokens": (run.get("counters") or {}).get("tokens", 0),
+            "minutes": round((now() - run["created_at"]).total_seconds() / 60, 2),
+            # "มีของเข้ากล่องเก็บของครบ n" (phase 7 item 239): what came into that store in this run so far
+            **({"stored": _stored(db, None, [run["_id"]], st["gate"])} if (st := (ser.get("targets") or {}).get("store")) else {})}
 
 
 RECENT_SECONDS = 6
@@ -2590,6 +2954,10 @@ def box_rounds(db: Database, name: str, box: str, jobs_per_run: int = 60) -> dic
             "more": max(0, len(js) - jobs_per_run),
         })
     out.sort(key=lambda x: x["at"] or "", reverse=True)
+    # "รอบที่" counts only the runs this box still shows, oldest = 1 (owner 29 Nov 2026: "ถ้าเคลียแล้วก็ให้มันเริ่มรอบ
+    # 1 ใหม่สิ"): after ล้าง the next run is รอบที่ 1 again, not its place among every run the factory ever made
+    for i, x in enumerate(reversed(out)):
+        x["n"] = i + 1
     cleared = f.jobs.count_documents({"box": box, "stats_cleared": True})
     # jobs whose pieces someone deleted from the box (10E): their time / tokens left the numbers then
     removed = f.jobs.count_documents({"box": box, "stats_off": True, "stats_cleared": {"$ne": True}})
@@ -2886,6 +3254,9 @@ def read_checks(db: Database, run_id: str) -> list[dict[str, Any]]:
 
 def cancel_run(db: Database, run_id: str) -> dict[str, Any]:
     db = on_run(db, run_id)
+    cur = db.runs.find_one({"_id": run_id}, {"_id": 1, "loop.chain": 1})
+    if cur:  # "ทำงานไปเรื่อยๆ" (item 234): the chain ends, its last round is the one cancelled
+        run_id = _end_loop(db, cur, "ยกเลิกรอบแล้ว")
     run = db.runs.find_one_and_update({"_id": run_id}, {"$set": {"cancelled": True, "cancelled_at": now()}})
     if not run:
         raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -2913,7 +3284,7 @@ def list_runs(db: Database, limit: int = 20) -> list[dict[str, Any]]:
     runs.sort(key=lambda r: r["created_at"], reverse=True)
     return [{"run_id": r["_id"], "name": r.get("name"), "created_at": r["created_at"].isoformat(),
              "inputs": r.get("inputs", 0), "cancelled": bool(r.get("cancelled")),
-             **({"by": r.get("by") or ""} if r.get("member") else {})}
+             **({"by": r.get("by") or ""} if r.get("member") or r.get("admin") else {})}
             for r in runs[:limit]]
 
 

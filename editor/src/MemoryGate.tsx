@@ -4,13 +4,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ALL, api, type MemoryBucket, type MemoryEntry, type Pick } from "./api";
+import { NumInput } from "./NumInput";
 import { TEAM } from "./team/mode";
 import type { GateConfig, MemoryKey } from "./types";
 
 const MAX_KEYS = 5;
 const FROM_WORDS: Record<MemoryKey["from"], string> = { value: "ค่าที่แนบมา", first_line: "บรรทัดแรกของไฟล์", file: "ทั้งไฟล์" };
 
-function Modal({ onClose, wide, children }: { onClose: () => void; wide?: boolean; children: React.ReactNode }) {
+export function Modal({ onClose, wide, children }: { onClose: () => void; wide?: boolean; children: React.ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", esc);
@@ -25,21 +26,26 @@ function Modal({ onClose, wide, children }: { onClose: () => void; wide?: boolea
     </div>, document.body);
 }
 
-export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateConfig>) => void }) {
+/** the buckets there are, for a gate that writes into one (🛢 ถังจำ, 🎫 จองคิว) */
+export function useBuckets() {
   const [list, setList] = useState<MemoryBucket[] | null>(null);
   const [err, setErr] = useState("");
-  const [guide, setGuide] = useState(false);
-  const [look, setLook] = useState(false);
   const load = useCallback(() => {
     api.buckets().then((r) => { setList(r.buckets); setErr(""); }).catch((e) => setErr((e as Error).message));
   }, []);
   useEffect(load, [load]);
-  const keys = c.keys ?? [];
-  const setKeys = (k: MemoryKey[]) => cfg({ keys: k });
+  return { list, err, load };
+}
+
+/** "ใช้ถัง": pick a bucket or make a new one · shared by 🛢 ถังจำ and 🎫 จองคิว (the same buckets) */
+export function BucketField({ c, cfg, buckets, example }: {
+  c: GateConfig; cfg: (p: Partial<GateConfig>) => void; buckets: ReturnType<typeof useBuckets>; example: string;
+}) {
+  const { list, err, load } = buckets;
   const bucket = c.bucket?.trim() ?? "";
   const known = list?.find((b) => b.name === bucket);
   const newBucket = async () => {
-    const n = window.prompt("ชื่อถังใหม่ (เช่น ข่าวที่เคยทำแล้ว)\nเกตอื่นหรือโรงงานอื่นที่เลือกถังชื่อเดียวกัน จะใช้ความจำร่วมกัน");
+    const n = window.prompt(`ชื่อถังใหม่ (เช่น ${example})\nเกตอื่นหรือโรงงานอื่นที่เลือกถังชื่อเดียวกัน จะใช้ความจำร่วมกัน`);
     if (!n?.trim()) return;
     if (!TEAM) {
       try { await api.createBucket(n.trim()); } catch (e) { window.alert(`สร้างถังไม่ได้: ${(e as Error).message}`); return; }
@@ -47,15 +53,10 @@ export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateC
     }
     cfg({ bucket: n.trim() });
   };
-  return (<>
-    <div className="row-btns">
-      <button className="primary" onClick={() => setGuide(true)}>📖 วิธีใช้</button>
-      {!TEAM && bucket && <button onClick={() => setLook(true)}>🛢 เปิดดูในถัง</button>}
-    </div>
-
+  return (
     <div className="field"><label>ใช้ถัง</label>
       {list == null && !err ? <div className="muted small">กำลังโหลดรายชื่อถัง…</div> : err ? (
-        <input value={c.bucket ?? ""} placeholder="ชื่อถัง เช่น ข่าวที่เคยทำแล้ว" onChange={(e) => cfg({ bucket: e.target.value })} />
+        <input value={c.bucket ?? ""} placeholder={`ชื่อถัง เช่น ${example}`} onChange={(e) => cfg({ bucket: e.target.value })} />
       ) : (
         <div className="mem-bucket-row">
           <select value={bucket} onChange={(e) => cfg({ bucket: e.target.value })}>
@@ -68,6 +69,40 @@ export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateC
       )}
       <div className="muted small">ถังชื่อเดียวกัน = ความจำเดียวกัน ใช้ร่วมกันได้หลายเกตและหลายโรงงาน</div>
     </div>
+  );
+}
+
+/** which of the two to pick (owner 25 Nov 2026: "อย่าลืมทำคำอธิบายให้แต่ละโหมดด้วยอะ ไม่งั้นคนใช้จะงง") · in both guides */
+export function WhichGate() {
+  return (<>
+    <h4>เลือกกล่องไหนดี</h4>
+    <table className="small mem-table"><tbody>
+      <tr><td></td><td><b>🛢 ถังจำ (เช็กซ้ำ)</b></td><td><b>🎫 จองคิว</b></td></tr>
+      <tr><td>ถามว่า</td><td>"ชิ้นนี้เคยผ่านมาแล้วไหม"</td><td>"ในรายการนี้ ตัวไหนยังไม่มีใครหยิบ"</td></tr>
+      <tr><td>ของที่เข้า</td><td>ของ 1 ชิ้น</td><td>ชิ้นที่มีรายการให้เลือก (เรียงตามลำดับที่อยากได้)</td></tr>
+      <tr><td>ขาออก</td><td>ใหม่ / ซ้ำ</td><td>ได้คิว (ตัวละชิ้น) / หมดคิว</td></tr>
+      <tr><td>ใช้เมื่อ</td><td>กันของเดิมทำซ้ำ เช่น ข่าวที่เคยเขียนแล้ว อีเมลที่ตอบแล้ว</td>
+        <td>หลายงานมาหยิบจากรายการเดียวกันพร้อมกัน และไม่อยากให้หยิบชนกัน เช่น แจกหัวข่าวให้หลาย session แจกลูกค้าให้พนักงานขาย แจกหัวข้อให้นักเขียน</td></tr>
+    </tbody></table>
+    <p className="small">ทั้งสองกล่องจดลงถังแบบเดียวกัน · ใช้ถังเดียวกันและชื่อค่าเดียวกันได้ เช่น จองคิวหยิบ url ไปแล้ว ถังจำที่ดู url ในถังนั้นจะเห็นว่า "ซ้ำ"</p>
+  </>);
+}
+
+export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateConfig>) => void }) {
+  const buckets = useBuckets();
+  const [guide, setGuide] = useState(false);
+  const [look, setLook] = useState(false);
+  const keys = c.keys ?? [];
+  const setKeys = (k: MemoryKey[]) => cfg({ keys: k });
+  const bucket = c.bucket?.trim() ?? "";
+  return (<>
+    <div className="row-btns">
+      <button className="primary" onClick={() => setGuide(true)}>📖 วิธีใช้</button>
+      {!TEAM && bucket && <button onClick={() => setLook(true)}>🛢 เปิดดูในถัง</button>}
+    </div>
+    <div className="muted small">เช็กของทีละชิ้นว่าเคยเห็นไหม · อยากแจกของจากรายการให้หลายงานไม่ให้ชนกัน ใช้ 🎫 จองคิว</div>
+
+    <BucketField c={c} cfg={cfg} buckets={buckets} example="ข่าวที่เคยทำแล้ว" />
 
     <div className="field">
       <div className="field-head"><span>ดูว่าซ้ำจาก ({keys.length}/{MAX_KEYS})</span>
@@ -87,8 +122,8 @@ export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateC
               <option value="exact">ตรงกัน</option>
               <option value="similar">คล้ายกัน</option>
             </select>
-            {k.match === "similar" && <span className="mem-pct"><input type="number" min={50} max={100} value={k.percent ?? 85}
-              onChange={(e) => put({ percent: Math.min(100, Math.max(50, parseInt(e.target.value, 10) || 85)) })} />%</span>}
+            {k.match === "similar" && <span className="mem-pct"><NumInput min={50} max={100} value={k.percent ?? 85}
+              onChange={(n) => put({ percent: n })} />%</span>}
             <button className="icon-btn" title="เอาออก" onClick={() => setKeys(keys.filter((_, j) => j !== i))}>✕</button>
           </div>
         );
@@ -98,7 +133,7 @@ export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateC
 
     <div className="field"><label>นับเฉพาะที่จดไว้ภายในกี่วัน</label>
       <div className="mem-bucket-row">
-        <input type="number" min={0} value={c.within_days ?? 30} onChange={(e) => cfg({ within_days: Math.max(0, parseInt(e.target.value, 10) || 0) })} />
+        <NumInput min={0} value={c.within_days ?? 30} onChange={(n) => cfg({ within_days: n })} />
         <span className="small">{(c.within_days ?? 30) === 0 ? "ตลอด (ไม่มีวันหมดอายุ)" : "วันล่าสุด"}</span>
       </div>
       <div className="muted small">เก่ากว่านี้ถือว่าไม่เคยเห็น (0 = จำตลอด)</div>
@@ -114,12 +149,12 @@ export function MemoryFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateC
     </div>
 
     <div className="field"><label>แนบของเก่าที่ใกล้เคียงไปด้วยกี่ชิ้น</label>
-      <input type="number" min={0} max={10} value={c.near ?? 3} onChange={(e) => cfg({ near: Math.min(10, Math.max(0, parseInt(e.target.value, 10) || 0)) })} />
+      <NumInput min={0} max={10} value={c.near ?? 3} onChange={(n) => cfg({ near: n })} />
       <div className="muted small">ให้ Agent กล่องถัดไปอ่านใน <code>_data.json</code> แล้วตัดสินเองว่าเป็นเรื่องเดียวกันไหม (0 = ไม่แนบ)</div>
     </div>
 
     {guide && <MemoryGuide onClose={() => setGuide(false)} />}
-    {look && bucket && <BucketView bucket={bucket} onClose={() => { setLook(false); load(); }} />}
+    {look && bucket && <BucketView bucket={bucket} onClose={() => { setLook(false); buckets.load(); }} />}
   </>);
 }
 
@@ -210,6 +245,7 @@ export function MemoryGuide({ onClose }: { onClose: () => void }) {
       <h3>📖 วิธีใช้เกตถังจำ (เช็กซ้ำ)</h3>
       <p className="small">เกตนี้เป็น <b>ความจำ</b> ของโรงงาน: จำของที่เคยผ่านมาแล้ว พอของชิ้นใหม่มาถึงก็เทียบกับที่จำไว้ เคยเห็นแล้วออกขา <b>ซ้ำ</b> ไม่เคยเห็นออกขา <b>ใหม่</b> (แล้วจดไว้) · ทำที่ Server ทันที ไม่ใช้ AI ไม่เสียโควตา</p>
       <GuidePicture />
+      <WhichGate />
 
       <h4>ตั้งค่า 4 ขั้น</h4>
       <ol className="small mem-steps">

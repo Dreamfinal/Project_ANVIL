@@ -31,6 +31,7 @@ import time
 import uuid
 from collections import deque
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -121,6 +122,15 @@ class Room:
 # - room.lock: one room's state; may take the project lock inside it (never the other way round)
 _rooms: dict[str, Room] = {}
 _lock = threading.RLock()
+
+# 🚪 pages the owner sent out of a flow for a while (kick, owner 26 Nov 2026: "เวลานายแก้ผัง นายจะทำผ่าน script …
+# นายก้ใช้ scrip นั่นแหละเตะ"): a script that changes a flow sends out whoever has it open instead of waiting for them
+# to close it, so an old copy on their screen cannot write back over the change. Kept outside the rooms (a room
+# nobody is in ends after FORGET; the page must still be told), under its own lock:
+# - (flow, cid) → (until, why): that open page · a member's (flow, member id) too, so a new tab waits the same
+_out: dict[tuple[str, str], tuple[float, str]] = {}
+_out_lock = threading.Lock()
+KICK_MINUTES_MAX = 30
 
 
 @contextmanager
@@ -532,6 +542,7 @@ def sync(db: Database, name: str, folder: Path, who: dict[str, Any], body: TeamL
     (with takeover), checked by bodies.py. See the top of this file."""
     cid = body.cid
     t = time.time()
+    _not_sent_out(name, cid, who, t)
     while True:
         room = _room(db, name, folder, project_lock)
         with room.lock:
@@ -743,6 +754,54 @@ def tick(db: Database, project_lock: Any) -> None:
                 with _lock:
                     if _rooms.get(name) is room:
                         del _rooms[name]
+
+
+def _not_sent_out(name: str, cid: str, who: dict[str, Any], t: float) -> None:
+    """A page the owner sent out (kick) is refused for the minutes given: 409, which the editor and the team web
+    already take as "เลิกแก้ร่วมกันแล้ว" (api.ts LiveGone): it stops sending, so its old copy never comes back in.
+    A member is held out by who they are (a new tab waits too); the owner's pages one by one (they all are "owner")."""
+    keys = [(name, cid)] + ([(name, "member:" + str(who["id"]))] if who.get("side") == "team" else [])
+    with _out_lock:
+        for k in [k for k, (until, _) in _out.items() if until <= t]:
+            del _out[k]
+        why = next((_out[k][1] for k in keys if k in _out), None)
+    if why:
+        raise q.QueueError(409, "LIVE_SENT_OUT", why)
+
+
+def kick(name: str, cid: str, minutes: int) -> dict[str, Any]:
+    """Send one open page out of a flow for `minutes` (owner only, api.live_kick): out of the room now, its locks let
+    go, and its next syncs refused (_not_sent_out). A member's other tabs of this flow go too, and the member may come
+    back once the minutes are over (then they load the flow as it is). A page not in the room = refused, nothing kept."""
+    if not 1 <= minutes <= KICK_MINUTES_MAX:
+        raise q.QueueError(422, "BAD_MINUTES", f"minutes ต้องเป็น 1–{KICK_MINUTES_MAX}")
+    with _lock:
+        room = _rooms.get(name)
+    if room is None:
+        raise q.QueueError(404, "LIVE_NOT_HERE", f"ตอนนี้ไม่มีใครเปิดผัง {name} อยู่")
+    t = time.time()
+    with room.lock:
+        p = room.people.get(cid)
+        if p is None:
+            raise q.QueueError(404, "LIVE_NOT_HERE", f"หน้านี้ ({cid}) ไม่ได้เปิดผัง {name} อยู่แล้ว")
+        member = p.get("side") == "team"
+        gone = {c for c, x in room.people.items() if member and x.get("who") == p.get("who")} | {cid}
+        until = t + minutes * 60
+        why = (f"หัวหน้าให้ออกจากผังนี้ชั่วคราว {minutes} นาที เพื่ออัปเดตผัง · การแก้บนหน้านี้ไม่ถูกส่งขึ้นไปแล้ว · "
+               f"เปิดผังใหม่หลัง {time.strftime('%H:%M', time.localtime(until))} น. เพื่อโหลดผังล่าสุด")
+        with _out_lock:
+            for c in gone:
+                _out[(name, c)] = (until, why)
+            if member:
+                _out[(name, "member:" + str(p.get("who")))] = (until, why)
+        names = sorted({room.people[c]["name"] for c in gone})
+        for c in gone:
+            del room.people[c]
+            room.notes.pop(c, None)
+        for key, lock in list(room.locks.items()):
+            if lock["cid"] in gone:
+                del room.locks[key]
+    return {"sent_out": names, "pages": len(gone), "until": datetime.fromtimestamp(until, timezone.utc).isoformat()}
 
 
 def drop(who_id: str) -> int:

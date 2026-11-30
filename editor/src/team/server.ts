@@ -160,6 +160,24 @@ async function serverAgents(mem: Membership, method: string, flow: string, rest:
   } catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
 }
 
+/** These Agents as the factory's library has them now, into this browser's copies (phase 7 item 221: after a run
+ *  the Server said this page held them older). Their files come down as the edit pane needs them. A failure here
+ *  does not undo the run that was already made: the copies stay as they were until the factory is opened again. */
+async function freshAgents(mem: Membership, flow: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  try {
+    const r = await memberCall<{ agents?: LibAgent[] }>(mem, "POST", `/api/team/flows/${encodeURIComponent(flow)}/agents/full`, { ids });
+    for (const a of r.agents ?? []) {
+      for (const sha of new Set(executorRefs(a.def))) {
+        if (await store.hasBlob(sha)) continue;
+        const d = await flowBlob(mem, flow, sha).catch(() => null);
+        if (d) await store.putBlob(sha, d);
+      }
+    }
+    await keepCopies(r.agents ?? []);
+  } catch (e) { console.warn("อ่าน Agent ล่าสุดจาก Server ไม่ได้", e); }
+}
+
 /** Agents as the factory's library sent them, into this browser's copies. The time is this browser's (now), not the
  *  Server's: the next open then finds no match in open.ts's digests and is sent these Agents whole again; it never
  *  takes a copy here for the Server's newer one. */
@@ -451,18 +469,22 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
     };
     if (is("POST", "flows", null, "publish")) {
-      // the flow as it is in this browser, with the Agents its boxes hold and every file they name
+      // the flow as it is in this browser and every file its boxes name. Not the Agents this browser keeps (phase
+      // 7 item 221): the Server runs each box's Agent as the factory's library has it, as the owner's ▶ does. They
+      // went with it before and won over the library, so a box fixed on the Server ran its old rules from a page
+      // that had not opened the factory again (29 Nov 2026, Ctrl+F5 did not help: they live in IndexedDB)
       const flow = (await body()) as Flow;
-      const state = shareState(flow, await store.listAgents());
       // AGENTS.md as a file reference, its text up once like any other file (phase 7 item 156): sent as text it
       // went twice, in the box and in its Agent, 15 MB for Part2, past the 10 MB the fixed address takes
       const seen = new Map<string, MdRef>();
       const nodes = await Promise.all(flow.nodes.map(async (n) => (n.executor ? { ...n, executor: await mdRef(n.executor, seen, true) } : n)));
-      // each Agent with exactly the keys the Server takes (bodies.py PublishAgent, phase 7 item 134)
-      const agents = await Promise.all(state.agents.map(async (a) =>
-        ({ id: a.id, name: a.name ?? a.id, category: a.category ?? "", total: a.total ?? 1, def: await mdRef(a.def, seen, true) })));
-      await up([...stateRefs(state), ...[...seen.values()].map((r) => r.sha256)]);
-      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b, nodes }, agents });
+      await up([...stateRefs(shareState(flow, [])), ...[...seen.values()].map((r) => r.sha256)]);
+      let v: { stale?: { box: string; agent: string }[] };
+      try { v = await memberCall(mem, "POST", `/api/team/flows/${encodeURIComponent(b)}/publish`, { flow: { ...flow, name: b, nodes } }); }
+      catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+      // the Agents this page held older than the library: read again, so the box settings show what runs
+      await freshAgents(mem, b, [...new Set((v.stale ?? []).map((s) => s.agent))]);
+      return json(v);
     }
     // ▶ a plain run · "▶" on a box · "ปล่อยออก" · several factories: a route each at the Server (phase 7 item 126); the
     // files put in go up first. Only what the team's routes take is passed on (no machines, no inboxes)
@@ -470,13 +492,27 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       const q = (await body()) as { version_id: string; inputs?: { items?: { sha256?: string }[] }[]; max_attempts?: number; limits?: unknown;
         range?: unknown; take?: string; factories?: string[]; ai?: { provider?: string; model?: string; effort?: string }; pick?: string[];
         /** 📡 เฝ้ากล่อง: dropped here before phase 7 item 190, so a member's run took what waited and did not wait */
-        wait?: boolean };
+        wait?: boolean;
+        /** 🛡 a แอดมิน's machines picked: the run goes to /on (the Server refuses anyone else) */
+        workers?: string[]; box_workers?: Record<string, string[]> };
       await up((q.inputs ?? []).flatMap((i) => (i.items ?? []).map((x) => x.sha256 ?? "")).filter((s) => SHA.test(s)));
+      const on = q.workers?.length ? { workers: q.workers, ...(q.box_workers && Object.keys(q.box_workers).length ? { box_workers: q.box_workers } : {}) } : null;
+      if (!on && q.box_workers && Object.keys(q.box_workers).length) throw new Fail(422, "เลือกเครื่องรายกล่องแล้ว ต้องเลือกเครื่องของทั้งรอบด้วย");
       return b === "group"
-        ? pass<{ run_id: string }>("POST", "/api/team/runs/group", { version_id: q.version_id, factories: q.factories, inputs: q.inputs ?? [],
-          max_attempts: q.max_attempts, limits: q.limits, take: q.take, ai: q.ai })
-        : pass<{ run_id: string }>("POST", "/api/team/runs", { version_id: q.version_id, inputs: q.inputs ?? [], max_attempts: q.max_attempts,
-          limits: q.limits, range: q.range, take: q.take, ai: q.ai, pick: q.pick, ...(q.wait ? { wait: true } : {}) });
+        ? pass<{ run_id: string }>("POST", on ? "/api/team/runs/group/on" : "/api/team/runs/group", { version_id: q.version_id, factories: q.factories,
+          inputs: q.inputs ?? [], max_attempts: q.max_attempts, limits: q.limits, take: q.take, ai: q.ai, ...on })
+        : pass<{ run_id: string }>("POST", on ? "/api/team/runs/on" : "/api/team/runs", { version_id: q.version_id, inputs: q.inputs ?? [],
+          max_attempts: q.max_attempts, limits: q.limits, range: q.range, take: q.take, ai: q.ai, pick: q.pick, ...(q.wait ? { wait: true } : {}), ...on });
+    }
+    // ---- 🛡 the machines a แอดมิน may pick in the run window; anyone else gets none, as before (the Server refuses them)
+    if (is("GET", "workers")) {
+      try {
+        const w = await memberCall<{ workers: unknown[]; server: string; mine: string | null }>(mem, "GET", "/api/team/workers");
+        return json({ workers: w.workers, local: { running: false, slots: 0, pid: null, name: w.server }, mine: w.mine });
+      } catch (e) {
+        const ce = e as MemberCallError;
+        if (ce.status !== 403) throw new Fail(ce.status || 502, ce.message);
+      }
     }
     if (is("POST", "runs", "box")) {
       const q = (await body()) as { version_id: string; box: string };
@@ -547,6 +583,26 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       const seen = new Map<string, MdRef>();
       const nodes = await Promise.all(f.nodes.map(async (n) => (n.executor ? { ...n, executor: await mdRef(n.executor, seen, false) } : n)));
       return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/as-drawn`, { ...f, nodes });
+    }
+    // the valve switch a run obeys (owner 30 Nov 2026 "แก้เลย"): the team web's button only changed how the valve is
+    // drawn, so it showed "เปิดอยู่" while the Server kept a switch shut since 26 Nov and the news never reached 1.5
+    if (is("GET", "valves")) {
+      const flow = new URLSearchParams(path.includes("?") ? path.slice(path.indexOf("?") + 1) : "").get("flow") ?? "";
+      if (!flow) throw new Fail(422, "ขาดชื่อโรงงาน (flow) ของวาล์วที่จะดู");
+      return pass("GET", `/api/team/flows/${encodeURIComponent(flow)}/valves`);
+    }
+    if (is("POST", "valves")) {
+      const { flow, ...rest } = (await body()) as { flow?: unknown } & Record<string, unknown>;
+      if (typeof flow !== "string" || !flow) throw new Fail(422, "ขาดชื่อโรงงาน (flow) ของวาล์วที่จะสั่ง");
+      return pass("POST", `/api/team/flows/${encodeURIComponent(flow)}/valves`, rest);
+    }
+    // 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237): 🛡 แอดมิน only, the Server checks (owner 30 Nov 2026: "admin
+    // ก็ควรเห็นสิ") · the page picked went into this browser first (PUT blobs above): up to the Server before it is named
+    if (is("GET", "flows", null, "read-links")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/read-links`);
+    if (is("POST", "flows", null, "read-link", null)) {
+      const q = (await body()) as { sha256?: string };
+      if (seg[3] === "page" && typeof q.sha256 === "string") await up([q.sha256]);
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/read-link/${encodeURIComponent(seg[3])}`, q);
     }
     if (is("POST", "flows", null, "stock", "order")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/order`, await body());
     if (is("POST", "flows", null, "stock", "delete")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/delete`, await body());

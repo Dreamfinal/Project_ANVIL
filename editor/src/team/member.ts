@@ -14,7 +14,8 @@ const KEY = "anvil.team.member";
 export type Membership = { server: string; server_id?: string; found?: boolean; member_id: string; key: string; code: string;
   ticket: string; name: string; at: string; guest?: boolean };
 export type MemberState = { member_id: string; name: string; code: string; status: "pending" | "approved" | "rejected" | "suspended";
-  role: "edit" | "view" | null; role_label: string; worker: MyMachine | null; guest?: boolean;
+  /** admin = 🛡 แอดมิน: edit, and ▶ รัน on the machines picked (the Server's too) */
+  role: "admin" | "edit" | "view" | null; role_label: string; worker: MyMachine | null; guest?: boolean;
   /** 🧰 the AI tool (phase 7 item 189 step 5ข); absent on an owner's Server from before it */
   tool?: ToolState };
 /** the member's AI tool, machine by machine (one key each): old = a machine used in the last 30 days said a

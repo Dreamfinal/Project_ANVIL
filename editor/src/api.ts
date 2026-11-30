@@ -92,8 +92,9 @@ export type CommentBodies = {
   unreachable: { note: string };
 };
 
-/** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts (each was retried). */
-export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "HELD" | "READ_FAILS" | "QC_FAILS", number>>;
+/** Job counts per state; READ_FAILS = wrong AGENTS.md read receipts, TOOL_FAILS = the AI tool's own commands broke
+ *  so no receipt could be written (item 210) · each was retried. */
+export type Counts = Partial<Record<"READY" | "CLAIMED" | "DONE" | "FAILED" | "DEAD" | "CANCELLED" | "HELD" | "READ_FAILS" | "QC_FAILS" | "TOOL_FAILS", number>>;
 /** who works on what right now (phase 5 D): per box the jobs being worked on (machine, seconds so far),
  *  jobs that finished in the last few seconds, and the machines' names */
 /** what the machine says about a job it works on, from the AI tool's log: model · effort · steps taken (web
@@ -106,25 +107,38 @@ export type LiveJobs = {
   workers: Record<string, string>;
 };
 /** one box's row of "จำนวนและเป้าหยุด" (phase 7 item 190), each on its own: at_once = no more than this many of its jobs
- *  at once · take = start this many jobs, then take no more (a failed one counts) · good = go on until it sent this
- *  many pieces on (a failed job, or one that sends nothing, does not count) */
-export type BoxLimit = { at_once?: number; take?: number; good?: number };
-/** "รับเข้าไม่เกิน" of the whole run: this many, or every piece that waits now (new pieces: on and on until a stop
- *  target), said out loud */
+ *  at once ("Session") · good = go on until it sent this many pieces on ("Output"; a failed job, or one that sends
+ *  nothing, does not count). Its "Input" (take: start this many jobs, then take no more) is gone since item 207. */
+export type BoxLimit = { at_once?: number; good?: number };
+/** how much goes into the run (once "Input" / "รับเข้าไม่เกิน"), said out loud: with new pieces, the sets of them
+ *  ({ n: 1 } = "ส่งครั้งเดียว", all = "ส่งซ้ำ" on and on until a stop target, phase 7 item 207) · else the waiting pieces
+ *  taken (all = every piece that waits now) */
 export type Feed = { n: number } | { all: true };
-export type StopTargets = { results?: number; tokens?: number; minutes?: number };
+/** failed = jobs that gave up for good (phase 7 item 233) · store = pieces into one 📥 store of the flow (item 239; label
+ *  = its name, given back by the Server): ways to stop that may never come, the run goes on until one does */
+export type StopTargets = { results?: number; tokens?: number; minutes?: number; failed?: number;
+  store?: { gate: string; n: number; label?: string } };
 /** what the run window's "จำนวนและเป้าหยุด" sends (server bodies.RunLimits): at_once = jobs of the run at once, all
  *  boxes together · boxes = box id → its row (a run of one factory only) · stop / how = when the whole run stops */
-export type RunLimits = { at_once: number; feed: Feed; boxes?: Record<string, BoxLimit>; stop: StopTargets; how: "finish" | "now" };
+export type RunLimits = { at_once: number; feed: Feed; boxes?: Record<string, BoxLimit>; stop: StopTargets; how: "finish" | "now";
+  /** "ทำงานไปเรื่อยๆ จนกว่าจะกดหยุดเอง" (phase 7 item 234) · gap = the wait before each next round, drawn in min–max minutes */
+  loop?: true; gap?: { min: number; max: number } };
+/** a run of "ทำงานไปเรื่อยๆ" as the run bar shows it (queue._loop_view): going = the next round comes by itself ·
+ *  next_run = it has started (the bar goes on to it) · end = why the chain ended · error = why a round could not start */
+export type LoopView = { chain: string; round: number; going: boolean; gap?: { min: number; max: number }; next_at?: string;
+  next_run?: string; end?: string; error?: string; wait_minutes?: number };
 /** a run with limits as the run bar shows it (queue._series_view) */
 export type SeriesView = { conc: number; total: number | null; launched: number; finished: number;
   targets: StopTargets; how: "finish" | "now"; results: number; tokens: number; minutes: number;
+  /** pieces into the store of targets.store so far (phase 7 item 239) */
+  stored?: number;
   /** what waited: taken so far, and how many in all (null = all that wait) */
   waiting?: boolean; taken?: number; pieces?: number | null;
   /** "📡 เฝ้ากล่อง" (phase 7 item 172): the run keeps taking what comes to its boxes */
   wait?: boolean;
-  /** the boxes' rows, with what each did so far: started, sent on (made), being worked on (running) */
-  boxes?: Record<string, BoxLimit & { label: string; started: number; made: number; running: number }> };
+  /** the boxes' rows, with what each did so far: started, sent on (made), being worked on (running) · gave_up = a first
+   *  box short of its "Output" stopped trying after this many jobs in a row sent nothing on (phase 7 item 197) */
+  boxes?: Record<string, BoxLimit & { label: string; started: number; made: number; running: number; gave_up?: number }> };
 export type ViewLink = { on: false } | { on: true; key: string; created_at: string; last_seen: string | null };
 /** what the run dialog sends besides the inputs */
 export type RunSettings = {
@@ -142,7 +156,8 @@ export type RunSettings = {
   factories?: string[];
   /** the AI model / effort every AI box of this run uses (missing = each box's own setting) */
   ai?: { provider?: string; model?: string; effort?: string };
-  /** "กล่องไหนรันเครื่องไหน" (owner only): box id → the machines it runs on (a team member's machine too) */
+  /** "กล่องไหนรันเครื่องไหน" (the owner, or a 🛡 แอดมิน on the team web): box id → the machines it runs on (a team
+   *  member's machine too) · on the team web, workers or box_workers = the แอดมิน's run on the machines picked */
   box_workers?: Record<string, string[]>;
   /** with take: only these waiting pieces (ids from "⏳ รอทำ"), the run window's "🎯 โหมดโฟกัส" (phase 7 item 104) */
   pick?: string[];
@@ -155,10 +170,18 @@ export type FactoryLink = { from: string; gate: string; label: string; to: strin
 /** a saved run setting ("แบบการรัน") of a flow */
 export type RunPreset = { id: string; name: string; settings: SavedRun };
 export type SavedRun = { perSet: number;
-  /** "จำนวนและเป้าหยุด" (phase 7 item 190): jobs of the run at once · "รับเข้าไม่เกิน" feedN, or feedOn false = all
-   *  (new pieces: on and on until a stop target) · caps = the rows of the boxes · stOut = "ได้ผลครบ" of the whole run */
-  atOnce: number; feedOn: boolean; feedN: number; caps?: Record<string, BoxLimit>;
+  /** "จำนวนและเป้าหยุด" (phase 7 item 190): "Session" = jobs of the run at once · caps = the rows of the boxes · stOut =
+   *  "Output" of the whole run (screen names since 27 Nov 2026). Part 2 "ของที่จะทำ" (phase 7 item 207, owner 28 Nov 2026:
+   *  "งงชิบหาย ตัด input ออก"): repeat = new pieces "ส่งซ้ำไปเรื่อยๆ จนถึงเป้าหยุด" (false = "ส่งครั้งเดียว") · feedOn /
+   *  feedN = the waiting pieces taken, "หยิบ n ชิ้น" (feedOn false = all of them) */
+  atOnce: number; repeat: boolean; feedOn: boolean; feedN: number; caps?: Record<string, BoxLimit>;
   stOut: boolean; nOut: number; stTok: boolean; nTok: number; stTime: boolean; nTime: number; how: "finish" | "now";
+  /** "งานพังครบ n งาน" (phase 7 item 233): missing in a setting saved before = off */
+  stFail?: boolean; nFail?: number;
+  /** "มีของเข้ากล่องเก็บของ [กล่อง] ครบ n ชิ้น" (phase 7 item 239): missing = off */
+  stStore?: boolean; storeGate?: string; nStore?: number;
+  /** "ทำงานไปเรื่อยๆ" and its wait between rounds, min–max minutes (phase 7 item 234): missing = off */
+  loop?: boolean; gapOn?: boolean; gapMin?: number; gapMax?: number;
   /** "กล่องเดียว" (from = to); a saved run from before item 131 may have from–to of two boxes (ตั้งแต่…ถึง…) */
   from?: string; to?: string;
   /** "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group node picked; its boxes are worked out when it runs */
@@ -196,13 +219,15 @@ export type ReadTestView = {
 };
 export type RunStatus = {
   run_id: string; version_id: string; name: string; state: "running" | "waiting" | "finished" | "cancelled" | "stopping" | "stopped";
-  live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" };
+  live?: LiveJobs; series?: SeriesView; stop?: { why: string; how: "finish" | "now" }; loop?: LoopView;
   range?: { from: string; to: string | null; out_of_range: number; group?: string; boxes?: number }; workers?: string[];
   /** phase 7 10F: the other factories' runs started with this one · pieces taken from what waited */
   group?: { flow: string; run_id: string; state: "running" | "stopped" | "cancelled" | "finished" }[]; taken?: number;
   /** phase 7 item 5: started by a team member (runs only on their machine, their Codex quota) */
   /** machine = that member has set up a receiving machine at all (false: the installer comes first) */
   by?: { member_id: string; name: string; machine?: boolean };
+  /** 🛡 started by a แอดมิน on the machines they picked (the machines' quota, not theirs) */
+  by_admin?: { member_id: string; name: string };
   /** team web only: the member's own machine, and whether this run is theirs */
   my_worker?: { name: string; online: boolean } | null; mine?: boolean;
   created_at: string; inputs: number; jobs: Counts; boxes: Record<string, Counts & { label: string }>;
@@ -323,8 +348,10 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   /** a copy in a 🗄 กล่อง Backup (phase 7 item 163): where it was copied from, where "↩ คืนที่เดิม" puts it back
    *  (none: that box or its way out is no longer in the flow) */
   home?: { node: string; label: string; port: string };
-  /** a failed piece kept in a 📥 กล่องเก็บของ (phase 7 item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot */
-  redo?: { box: string; label: string } | { why: string };
+  /** a failed piece kept in a 📥 กล่องเก็บของ (phase 7 item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot ·
+   *  a piece held there on purpose (item 196): the boxes its story passed before the one it came out of, for the owner
+   *  to pick (suggest = the one that box already sends back to) */
+  redo?: { box: string; label: string } | { why: string } | { choices: { box: string; label: string }[]; suggest: string | null };
   /** phase 7 item 185: the ids of this piece (one per pipe it waits on: one row, every action takes all of them) */
   ids?: string[];
   /** how many pipes it waits on (ids.length) */
@@ -336,7 +363,9 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   /** a copy in a backup box: ready = ↩ puts it back · there = its piece still sits at home (waits_for: the boxes it
    *  still waits for) · gone = that place is no longer in the flow · leaving = put back with "ลบสำเนา": goes once
    *  that piece went on · kept_back: put back, then that piece was thrown away, so this copy stayed */
-  state?: "ready" | "there" | "gone" | "leaving"; waits_for?: string[]; kept_back?: boolean };
+  state?: "ready" | "there" | "gone" | "leaving"; waits_for?: string[]; kept_back?: boolean;
+  /** why a gate sent it this way, in words from the Server (stock.claim_none_why: a 🎫 จองคิว's "หมดคิว") */
+  why?: string };
 /** the ids an action on this row takes (every pipe copy of the piece) */
 export const idsOf = (p: StockPiece) => p.ids ?? [p.id];
 /** 🕘 one line of what was done at a box (phase 7 item 185): act by whom, how many, with which other box ·
@@ -353,9 +382,14 @@ export type WorkerInfo = { worker_id: string; name: string; tags: string[]; py: 
   approved: boolean; paused: boolean; local: boolean; created_at: string | null;
   /** a team member's machine (phase 7 item 2): it only works on runs that member starts */
   member?: { member_id: string; name: string } };
+/** a member's right, set by the owner only: 🛡 admin = edit + ▶ รัน on the machines picked (the Server's too) */
+export type MemberRole = "admin" | "edit" | "view";
+export const ROLE_LABEL: Record<MemberRole, string> = { admin: "🛡 แอดมิน (เลือกเครื่องที่รันได้)", edit: "แก้และรันได้", view: "ดูอย่างเดียว" };
+/** the role takes in "edit" (admin does too) */
+export const canEdit = (role: string | null | undefined) => role === "edit" || role === "admin";
 /** phase 7 item 2: a request from the team web, or a member the owner let in */
 export type MemberInfo = { member_id: string; name: string; code: string; status: "pending" | "approved" | "suspended";
-  role: "edit" | "view"; created_at: string; approved_at: string | null; last_seen: string | null; online: boolean;
+  role: MemberRole; created_at: string; approved_at: string | null; last_seen: string | null; online: boolean;
   worker: { worker_id: string; name: string; online: boolean; slots: number; tools: string[];
     /** phase 7 item 130: "old" = ⟳ อัพเดท loads the newer files · "reinstall" = the member installs once more */
     kit?: "current" | "old" | "reinstall"; updating?: boolean } | null;
@@ -366,10 +400,16 @@ export type MemberInfo = { member_id: string; name: string; code: string; status
   /** 🧰 phase 7 item 189 step 5ข: their AI tool, one key per machine (old = below latest) */
   tool?: { latest: string; old: boolean;
     keys: { id: string; version: string | null; old: boolean; last_seen: string | null; created_at: string | null }[] } };
-export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string } };
+export type WorkersState = { workers: WorkerInfo[]; local: { running: boolean; slots: number; pid: number | null; name: string };
+  /** team web, 🛡 แอดมิน only (/api/team/workers): the member's own machine */
+  mine?: string | null };
 /** phase 5 B: a backup zip in data/backups (auto = once a day, manual = the button, before-restore = made by a restore) */
 export type BackupInfo = { name: string; path: string; size: number; kind: "auto" | "manual" | "before-restore" | "?";
   created_at: string | null; flows: number | null; blobs: number | null; runs: number | null };
+/** 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237): base + secret = the link anyone who has it may open ·
+ *  page = the factory's own .html it shows (null: ANVIL's plain list of files) */
+export type ReadLink = { gate: string; secret: string; page: { name: string; sha256: string } | null; made_at: string | null };
+export type ReadLinks = { base: string; links: ReadLink[] };
 /** phase 5 C1/C6: the Cloudflare tunnel and the signed address row in the Google Sheet */
 export type Gateway = { open: boolean; status: "off" | "starting" | "ready" | "unreachable" | "error"; url: string | null;
   since: string | null; error: string | null; google: boolean; cloudflared: boolean;
@@ -580,7 +620,7 @@ export const api = {
   /** "↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in a 📥 กล่องเก็บของ go back to the way in of the box that
    *  failed, as the job got them, waiting for "▶" there · to = jobs sent per box · already = sent a moment ago ·
    *  stayed = left in the store, with why */
-  stockRedo: (flow: string, body: { version_id: string; store: string } & Pick) =>
+  stockRedo: (flow: string, body: { version_id: string; store: string; box?: string } & Pick) =>
     call<{ jobs: number; to: Record<string, number>; already: number; stayed: { piece: string; why: string }[] }>(
       "POST", `/api/flows/${encodeURIComponent(flow)}/stock/redo`, body),
   /** these pieces, or everything sitting at one box as the list showed it (seen = the stamp the list came with:
@@ -605,7 +645,9 @@ export const api = {
   pauseWorker: (id: string, paused: boolean) => call<Record<string, unknown>>("POST", `/api/workers/${id}/pause`, { paused }),
   members: () => call<{ members: MemberInfo[] }>("GET", "/api/members"),
   /** let a member in (or give back what was suspended) with the role picked: never left to the Server to guess */
-  approveMember: (id: string, role: "edit" | "view") => call<Record<string, unknown>>("POST", `/api/members/${id}/approve`, { role }),
+  approveMember: (id: string, role: MemberRole) => call<Record<string, unknown>>("POST", `/api/members/${id}/approve`, { role }),
+  /** 🛡 the right of someone already let in, changed (their machine stays as it is) */
+  setMemberRole: (id: string, role: MemberRole) => call<Record<string, unknown>>("POST", `/api/members/${id}/role`, { role }),
   manageMember: (id: string, action: "reject" | "suspend" | "remove") =>
     call<Record<string, unknown>>("POST", `/api/members/${id}/${action}`),
   /** ⟳ อัพเดท a member's machine (phase 7 item 130): it finishes what it holds, loads the new files, opens again */
@@ -653,6 +695,15 @@ export const api = {
   valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),
   setValve: (flow: string, gate: string, open: boolean) =>
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
+  // ---- 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237, server readlink.py): the owner's screen only, one call each
+  readLinks: (flow: string) => call<ReadLinks>("GET", `/api/flows/${encodeURIComponent(flow)}/read-links`),
+  readLink: (flow: string, what: "make" | "renew" | "plain-page" | "close", gate: string) =>
+    call<ReadLink | { closed: true }>("POST", `/api/flows/${encodeURIComponent(flow)}/read-link/${what}`, { gate }),
+  /** the factory's own .html as the page of the link (uploaded first) */
+  readLinkPage: async (flow: string, gate: string, file: File) => {
+    const up = await api.upload(file);
+    return call<ReadLink>("POST", `/api/flows/${encodeURIComponent(flow)}/read-link/page`, { gate, sha256: up.sha256, name: up.name });
+  },
   boxRounds: (flow: string, box: string) =>
     call<{ box: string; runs: BoxRound[]; cleared: number; removed?: number }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}`),
   /** clear a box's numbers: one run, or every run said out loud ({all: true}); the pieces always stay */

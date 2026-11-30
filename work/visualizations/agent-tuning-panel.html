@@ -1,0 +1,114 @@
+<section id="anvil-tuning" lang="th" aria-label="ตัวอย่างแผงควบคุม AI">
+  <header><small>เขียนและรูป › บก.วางโครง</small><h2>แผงควบคุม AI</h2></header>
+  <div class="board">
+    <div class="notice" aria-live="polite"><strong data-summary></strong><span data-reason></span></div>
+    <div class="heading"><h3>ปรับจูนสกิล</h3><button type="button" data-mode aria-pressed="false">จัดลำดับ</button></div>
+    <div class="rows"></div>
+  </div>
+</section>
+<style>
+#anvil-tuning{--paper:light-dark(#fff,#212426);--text:light-dark(#192832,#e9eff3);--dim:light-dark(#55636d,#bec8d0);--line:light-dark(#d8dfe2,#485156);--soft:light-dark(#f5f6f3,#2a2f31);--bad:light-dark(#a22727,#ffaeaa);--warn:light-dark(#fff2ef,#392829);--ok:light-dark(#285f49,#a4ddba);--good:light-dark(#eef7f1,#25372e);--blue:light-dark(#205699,#b1d0ff);--sky:light-dark(#eaf2ff,#26394b);color:var(--text);background:var(--paper);border:1px solid var(--line);border-radius:15px;overflow:hidden;font:15px/1.5 system-ui,sans-serif}
+#anvil-tuning *{box-sizing:border-box}
+#anvil-tuning header{background:var(--soft);border-bottom:1px solid var(--line);padding:16px 22px}
+#anvil-tuning small,#anvil-tuning .rank{color:var(--dim);font-size:13px}
+#anvil-tuning h2,#anvil-tuning h3{margin:0}
+#anvil-tuning h2{font-size:23px}
+#anvil-tuning h3{font-size:17px}
+#anvil-tuning .board{padding:16px}
+#anvil-tuning .notice{background:var(--good);color:var(--ok);padding:10px 14px;border-radius:8px;display:grid;gap:2px}
+#anvil-tuning .notice.warn{color:var(--bad);background:var(--warn)}
+#anvil-tuning .notice span:empty{display:none}
+#anvil-tuning .notice span,#anvil-tuning .pair{font-size:13px}
+#anvil-tuning .heading{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}
+#anvil-tuning .unit{border-block-start:1px solid var(--line);border-inline-start:3px solid transparent;display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.85fr);gap:8px 14px;padding:14px 12px}
+#anvil-tuning .unit.conflict{border-inline-start-color:var(--bad);background:var(--warn)}
+#anvil-tuning .label{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+#anvil-tuning .scope{font-size:12px;color:var(--dim);background:var(--soft);padding:2px 7px;border-radius:8px}
+#anvil-tuning .shared{color:var(--blue);background:var(--sky)}
+#anvil-tuning .pair{color:var(--bad);margin-top:3px}
+#anvil-tuning select,#anvil-tuning button{font:inherit;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--text);padding:5px 9px}
+#anvil-tuning select{width:100%}
+#anvil-tuning .adjust{align-self:center}
+#anvil-tuning .moves{display:flex;gap:6px;align-self:center;justify-content:flex-end}
+#anvil-tuning .moves button:disabled{opacity:.35}
+#anvil-tuning input{width:100%;accent-color:var(--blue)}
+#anvil-tuning .range-label{display:block;color:var(--blue);font-size:13px}
+@media(max-width:520px){#anvil-tuning .unit{grid-template-columns:1fr}#anvil-tuning .board{padding:10px}#anvil-tuning .moves{justify-content:flex-start}}
+@media(pointer:coarse){#anvil-tuning button,#anvil-tuning select,#anvil-tuning input{min-height:44px}}
+</style>
+<script>
+(()=>{
+  const panel=document.getElementById('anvil-tuning');
+  const defs={
+    missing:{name:'ถ้าข้อมูลสำคัญไม่พอ',shared:true,options:['หยุดและขอข้อมูลเพิ่ม','ใช้สมมติฐานแล้วทำต่อ']},
+    draft:{name:'ร่างบทความเมื่อข้อมูลขาด',shared:false,options:['ตั้งสมมติฐานแล้วเขียนต่อ','รอข้อมูลก่อนเริ่มร่าง']},
+    detail:{name:'ความละเอียด',shared:true,options:['สั้นกระชับ','กลาง','ละเอียดมาก']}
+  };
+  const keys=Object.keys(defs);
+  let values,order,sorting;
+  function restore(snapshot){
+    const state=snapshot?.privateContent||{};
+    values={missing:0,draft:0,detail:1};
+    keys.forEach(k=>{const v=state.values?.[k];if(Number.isInteger(v)&&v>=0&&v<defs[k].options.length)values[k]=v});
+    order=Array.isArray(state.order)&&state.order.length===keys.length&&keys.every(k=>state.order.includes(k))?state.order.slice():keys.slice();
+    sorting=state.sorting===true;
+  }
+  function save(){
+    window.openai?.setWidgetState?.({privateContent:{values,order,sorting},modelContent:{skills:order.map(k=>[defs[k].name,defs[k].options[values[k]]])}})?.catch(()=>{});
+  }
+  function update(){
+    const conflict=values.missing===values.draft;
+    panel.querySelector('.notice').classList.toggle('warn',conflict);
+    panel.querySelector('[data-summary]').textContent=conflict?'⚠ คำสั่งขัดกัน 1 คู่':'✓ ไม่มีคำสั่งขัดกันในตัวอย่างนี้';
+    panel.querySelector('[data-reason]').textContent=conflict?'เมื่อข้อมูลสำคัญขาด สกิลหนึ่งให้หยุดรอ อีกสกิลให้ตั้งสมมติฐานแล้วทำต่อ':'';
+    panel.querySelectorAll('.unit').forEach(row=>{
+      const k=row.dataset.key;
+      const other=k==='missing'?'draft':'missing';
+      const flagged=k!=='detail'&&conflict;
+      row.classList.toggle('conflict',flagged);
+      row.querySelector('.pair').textContent=flagged?'ขัดกับ “'+defs[other].name+'”':'';
+    });
+  }
+  function render(){
+    const mode=panel.querySelector('[data-mode]');
+    mode.textContent=sorting?'เรียงเสร็จแล้ว':'จัดลำดับ';
+    mode.setAttribute('aria-pressed',String(sorting));
+    const rows=panel.querySelector('.rows');
+    rows.replaceChildren();
+    order.forEach((k,i)=>{
+      const d=defs[k],row=document.createElement('div');
+      row.className='unit';row.dataset.key=k;
+      row.innerHTML='<div><div class="label"><span class="rank">#'+(i+1)+'</span><strong>'+d.name+'</strong><span class="scope '+(d.shared?'shared':'')+'">'+(d.shared?'ทุก Agent':'เฉพาะตัวนี้')+'</span></div><div class="pair"></div></div>';
+      if(sorting){
+        const moves=document.createElement('div');moves.className='moves';
+        [-1,1].forEach(delta=>{
+          const b=document.createElement('button'),j=i+delta;
+          b.textContent=delta<0?'↑ ขึ้น':'↓ ลง';b.type='button';b.disabled=j<0||j>=order.length;
+          b.setAttribute('aria-label',b.textContent+' '+d.name);
+          b.onclick=()=>{[order[j],order[i]]=[order[i],order[j]];render();const targets=rows.querySelector('[data-key="'+k+'"] .moves').querySelectorAll('button');(targets[delta<0?0:1].disabled?targets[delta<0?1:0]:targets[delta<0?0:1]).focus();save()};
+          moves.append(b);
+        });
+        row.append(moves);
+      }else{
+        const box=document.createElement('div');box.className='adjust';
+        const control=document.createElement(k==='detail'?'input':'select');
+        control.setAttribute('aria-label',d.name+' · '+(d.shared?'ใช้ร่วมกันทุก Agent':'เฉพาะตัวนี้'));
+        if(k==='detail'){
+          control.type='range';control.min=0;control.max=2;control.step=1;
+          const val=document.createElement('span');val.className='range-label';val.textContent=d.options[values[k]];box.append(val);
+          control.setAttribute('aria-valuetext',val.textContent);
+          control.oninput=()=>{val.textContent=d.options[Number(control.value)];control.setAttribute('aria-valuetext',val.textContent)};
+        }else{
+          d.options.forEach((label,n)=>control.add(new Option(label,String(n))));
+        }
+        control.value=String(values[k]);control.onchange=()=>{values[k]=Number(control.value);update();save()};box.append(control);row.append(box);
+      }
+      rows.append(row);
+    });
+    update();
+  }
+  restore(window.openai?.widgetState);render();
+  panel.querySelector('[data-mode]').onclick=()=>{sorting=!sorting;render();save()};
+  window.addEventListener('openai:set_globals',e=>{const g=e.detail?.globals;if(g&&'widgetState'in g){restore(g.widgetState);render()}});
+})();
+</script>

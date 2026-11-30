@@ -1,9 +1,12 @@
 import { Fragment, memo, useEffect, useState, type ReactNode } from "react";
-import { EXAMPLE_FILE, api, sitting, type FactoryInfo, type StockBox, type WorkerInfo } from "./api";
+import { EXAMPLE_FILE, api, sitting, type FactoryInfo, type ReadLink, type StockBox, type WorkerInfo } from "./api";
 import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
+import FileRead from "./FileRead";
+import { ClaimFields } from "./ClaimGate";
 import { MemoryFields } from "./MemoryGate";
+import { NumInput } from "./NumInput";
 import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid, isNote, NOTE_TEXT_MAX } from "./model";
 import { NOTE_SMALL, StickerFace } from "./StickerNode";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
@@ -16,7 +19,7 @@ import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfi
 // opened from here now and then: fetched the first time (later.tsx, phase 7 item 97)
 const ReadTestDialog = later(() => import("./ReadTestDialog"));
 const CommentsDialog = later(() => import("./CommentsDialog"));
-const PanelScreen = later(() => import("./panel/PanelSwitch")); // ชั่วคราว (item 204): new or old panel screen
+const TuneScreen = later(() => import("./panel/TuneScreen"));
 
 export type GateActions = {
   valveOpen: (gid: string) => boolean;
@@ -38,6 +41,8 @@ export type GateActions = {
   releaseStore?: (gid: string) => void;
   makeStore?: (gid: string) => void;
   outWired?: (gid: string) => boolean;
+  /** 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237): the owner, and 🛡 แอดมิน on the team web */
+  readLinks?: boolean;
 };
 
 /** the colour of a 📥 กล่องเก็บของ or a 🗄 กล่อง Backup on the canvas (owner 11 Nov 2026: "กล่องของดีเป็นสีฟ้า
@@ -94,6 +99,57 @@ function BackupFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg:
   </>);
 }
 
+/** 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237, owner 30 Nov 2026: "ส่งลิ้งให้ทีมแล้วทีมเข้ามาดูได้เลย ส่วนข่าวเราก็ยิงใส่
+ *  เรื่อยๆ สะสมไปเรื่อยๆ ไม่ต้องรอมาคอยรวม" · "ใครมีลิงก์ก็เปิดได้"). The owner's screen, and 🛡 แอดมิน on the team web ("admin ก็ควรเห็นสิ"). */
+function ReadLinkField({ flow, gate }: { flow: string; gate: string }) {
+  const [base, setBase] = useState("");
+  const [link, setLink] = useState<ReadLink | null | undefined>(undefined);  // undefined: not known yet
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setLink(undefined); setMsg(null);
+    api.readLinks(flow).then((r) => { if (live) { setBase(r.base); setLink(r.links.find((l) => l.gate === gate) ?? null); } },
+      (e) => { if (live) { setLink(null); setMsg(String(e.message ?? e)); } });
+    return () => { live = false; };
+  }, [flow, gate]);
+  const act = async (fn: () => Promise<ReadLink | { closed: true }>, said: string) => {
+    setBusy(true); setMsg(null);
+    try { const r = await fn(); setLink("closed" in r ? null : r); setMsg(said); } catch (e) { setMsg(String((e as Error).message ?? e)); } finally { setBusy(false); }
+  };
+  const url = link ? base + link.secret : "";
+  return (
+    <div className="field"><label>🔗 ลิงก์อ่าน</label>
+      {link === undefined ? <div className="muted small">กำลังดู…</div> : !link ? (<>
+        <div className="row-btns"><button disabled={busy} onClick={() => act(() => api.readLink(flow, "make", gate), "ทำลิงก์แล้ว")}>🔗 ทำลิงก์ให้คนอื่นเปิดอ่าน</button></div>
+        <div className="muted small">ได้ลิงก์ถาวรหนึ่งลิงก์ ใครมีลิงก์ก็เปิดอ่านของในกล่องนี้ได้ ไม่ต้องล็อกอิน · ของใหม่ที่ไหลเข้ากล่องโผล่ในลิงก์เดิมเอง</div>
+      </>) : (<>
+        <div className="row-btns">
+          <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} style={{ flex: 1, minWidth: 0 }} aria-label="ลิงก์อ่าน" />
+          <button onClick={() => navigator.clipboard?.writeText(url).then(() => setMsg("คัดลอกลิงก์แล้ว"), () => setMsg(url))}>📋 คัดลอก</button>
+          <a className="link small" href={url} target="_blank" rel="noopener noreferrer">เปิดดู ↗</a>
+        </div>
+        <div className="muted small">หน้าอ่าน: {link.page ? <b>{link.page.name}</b> : "รายการไฟล์ธรรมดา"}</div>
+        <div className="row-btns">
+          <label className="link-btn small" style={{ cursor: "pointer" }}>📄 เลือกไฟล์ .html เป็นหน้าอ่าน
+            <input type="file" accept=".html,.htm,text/html" hidden disabled={busy} onChange={(e) => {
+              const file = e.target.files?.[0]; e.target.value = "";
+              if (file) void act(() => api.readLinkPage(flow, gate, file), "ใช้ " + file.name + " เป็นหน้าอ่านแล้ว");
+            }} />
+          </label>
+          {link.page && <button disabled={busy} onClick={() => act(() => api.readLink(flow, "plain-page", gate), "กลับเป็นรายการไฟล์ธรรมดาแล้ว")}>ใช้รายการไฟล์ธรรมดา</button>}
+        </div>
+        <div className="row-btns">
+          <button disabled={busy} onClick={() => { if (confirm("เปลี่ยนรหัสลิงก์?\nลิงก์เดิมจะเปิดไม่ได้ทันที ต้องส่งลิงก์ใหม่ให้ทุกคนอีกครั้ง")) void act(() => api.readLink(flow, "renew", gate), "เปลี่ยนรหัสแล้ว ลิงก์เดิมเปิดไม่ได้แล้ว"); }}>🔄 เปลี่ยนรหัส</button>
+          <button disabled={busy} onClick={() => { if (confirm("ปิดลิงก์นี้?\nทุกคนที่มีลิงก์จะเปิดไม่ได้อีก · ของในกล่องยังอยู่ครบ")) void act(() => api.readLink(flow, "close", gate), "ปิดลิงก์แล้ว"); }}>⛔ ปิดลิงก์</button>
+        </div>
+        <div className="muted small">ใครมีลิงก์ก็เปิดอ่านได้ (อ่านอย่างเดียว) · เห็นของที่อยู่ในกล่องตอนเปิด: ลบหรือปล่อยออกแล้วหายจากลิงก์ด้วย · ลิงก์หลุดไปถึงคนที่ไม่ควรเห็น กด เปลี่ยนรหัส · เครื่องของหัวหน้า (Server) ต้องเปิดอยู่ลิงก์ถึงเปิดได้</div>
+      </>)}
+      {msg && <div className="small">{msg}</div>}
+    </div>
+  );
+}
+
 /** 📥 กล่องเก็บของ (phase 7 item 49) */
 function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
   const st = actions.stock?.[id];
@@ -139,6 +195,7 @@ function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: 
           : <>ต่อท่อออกไว้แล้ว แต่ช่องออกปิดอยู่ ของจึงยังไม่ออกไปไหน</>}
       </div>
     </div>
+    {actions.readLinks && actions.flowName && <ReadLinkField flow={actions.flowName} gate={id} />}
     {/* owner 11 Nov 2026: "ทำคู่มือใส่กล่องเก็บของด้วยอะ คนจะได้อ่านจากแทปขวามือได้ ว่ากล่องนี้มันใช้ยังไงได้บ้าง" */}
     <div className="how-box small store-guide">
       <b>📖 วิธีใช้กล่องเก็บของ</b>
@@ -402,7 +459,6 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
   const info = GATE_INFO[gateKey(d)];
   const c = d.config;
   const cfg = (patch: Partial<GateConfig>) => set({ config: { ...c, ...patch } });
-  const num = (v: string, min = 1) => Math.max(min, parseInt(v, 10) || min);
   /** Timer weekdays; an empty list or all 7 days is stored as "no days" = every day. */
   const setDays = (days: number[]) => {
     const { days: _old, ...rest } = c;
@@ -456,20 +512,20 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
 
       {d.gtype === "delay" && (
         <div className="field"><label>หน่วงไว้กี่นาที (นับถอยหลังทีละชิ้น)</label>
-          <input type="number" min={1} value={Math.max(1, Math.round((c.seconds ?? 60) / 60))} onChange={(e) => cfg({ seconds: num(e.target.value) * 60 })} />
+          <NumInput min={1} value={Math.max(1, Math.round((c.seconds ?? 60) / 60))} onChange={(n) => cfg({ seconds: n * 60 })} />
           <div className="muted small">แต่ละชิ้นเริ่มนับเมื่อมาถึง ครบเวลาแล้วค่อยส่งต่อ</div></div>
       )}
 
       {d.gtype === "timeout" && (
         <div className="field"><label>รอได้นานกี่นาที</label>
-          <input type="number" min={1} value={Math.round((c.seconds ?? 60) / 60)} onChange={(e) => cfg({ seconds: num(e.target.value) * 60 })} />
+          <NumInput min={1} value={Math.round((c.seconds ?? 60) / 60)} onChange={(n) => cfg({ seconds: n * 60 })} />
           <div className="muted small">ต่อขา "เริ่มนับ" จากจุดที่เริ่มรอ และขา "มาแล้ว" จากสิ่งที่รอ ถ้าไม่มาในเวลา จะส่งของจากขาเริ่มนับออกทาง "เกินเวลา"</div></div>
       )}
 
       {d.gtype === "buffer" && (
         <>
           <div className="field"><label>สะสมให้ครบกี่ชิ้นแล้วปล่อย</label>
-            <input type="number" min={1} value={c.size ?? 10} onChange={(e) => cfg({ size: num(e.target.value) })} /></div>
+            <NumInput min={1} value={c.size ?? 10} onChange={(n) => cfg({ size: n })} /></div>
           <div className="field"><label>สะสมข้ามรอบรันไหม</label>
             <select value={c.scope ?? "run"} onChange={(e) => cfg({ scope: e.target.value as "run" | "flow" })}>
               <option value="run">เฉพาะในรอบรันเดียวกัน</option>
@@ -492,8 +548,8 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
                 <option key={o} value={o}>{FILTER_OP_WORDS[o] ?? o}</option>))}
             </select>
             {c.op === "newer" || c.op === "older" ? (
-              <span className="mem-pct"><input type="number" min={0} value={typeof c.value === "number" ? c.value : 7}
-                onChange={(e) => cfg({ value: Math.max(0, Number(e.target.value) || 0) })} />วัน</span>
+              <span className="mem-pct"><NumInput min={0} float value={typeof c.value === "number" ? c.value : 7}
+                onChange={(n) => cfg({ value: n })} />วัน</span>
             ) : c.op !== "exists" && <input placeholder="ค่า" value={String(c.value ?? "")}
               onChange={(e) => cfg({ value: e.target.value !== "" && !isNaN(Number(e.target.value)) ? Number(e.target.value) : e.target.value })} />}
           </div>
@@ -544,7 +600,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
             <option value="every">ทุก N นาที</option>
           </select>
           {c.every_minutes
-            ? <input type="number" min={1} value={c.every_minutes} onChange={(e) => cfg({ every_minutes: num(e.target.value) })} />
+            ? <NumInput min={1} value={c.every_minutes} onChange={(n) => cfg({ every_minutes: n })} />
             : <input type="time" value={c.daily ?? "06:00"} onChange={(e) => cfg({ daily: e.target.value })} />}
           <label style={{ marginTop: 10 }}>วันที่ทำงาน · {daysText(c.days)}</label>
           <div className="day-row">
@@ -578,6 +634,7 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {d.gtype === "send" && <SendFields c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "receive" && <ReceiveFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "memory" && <MemoryFields c={c} cfg={cfg} />}
+      {d.gtype === "claim" && <ClaimFields c={c} cfg={cfg} />}
       {d.gtype === "store" && <StoreFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "backup" && <BackupFields id={id} c={c} cfg={cfg} actions={actions} />}
       {(d.gtype === "valve" || d.gtype === "or" || d.gtype === "xor") && actions.makeStore && !(actions.outWired?.(id) ?? true) && (
@@ -730,7 +787,7 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
       {busy && <div className="muted small">{busy}</div>}
       {err && <div className="form-error">{err}</div>}
       {open && p && (
-        <PanelScreen label={label} agentsMd={ex.agents_md ?? ""} panel={p} locked={!!lock} lockReason={lock ?? ""}
+        <TuneScreen label={label} agentsMd={ex.agents_md ?? ""} panel={p} locked={!!lock} lockReason={lock ?? ""}
           onSaved={(ref) => setPanel(ref)} onClose={() => setOpen(false)} executor={ex} requires={requires} />
       )}
     </div>
@@ -986,11 +1043,7 @@ function AttachField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execu
     <div className="field">
       <label title={"แฟ้มข้อความที่กล่องได้รับ (.json .md .txt .csv …) ANVIL ใส่ให้ AI อ่านในคำสั่งงานเลย\n"
         + "ใช้ได้กับแฟ้มที่ขนาดรวมไม่เกินตัวเลขนี้ · ใส่ 0 = ปิด"}>📎 ส่งแฟ้มให้ AI อ่านทันที · ขนาดรวมไม่เกิน (KB)</label>
-      <input type="number" min={0} max={2000} step={50} value={cur}
-        onChange={(e) => {
-          const v = Number(e.target.value);
-          if (Number.isFinite(v) && v >= 0 && v <= 2000) setEx({ attach_kb: v === def ? undefined : v });
-        }} />
+      <NumInput min={0} max={2000} step={50} float value={cur} onChange={(v) => setEx({ attach_kb: v === def ? undefined : v })} />
       <div className="muted small">{cur === 0
         ? "ปิดอยู่: AI ต้องเปิดไฟล์เองทีละไฟล์ (ช้ากว่า)"
         : ex.answer === "form"
@@ -1013,6 +1066,7 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
   const [online, setOnline] = useState<WorkerInfo[] | null>(null);
   const [docsOpen, setDocsOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [reading, setReading] = useState<FileRef | null>(null);
   const t = ex.type;
   const agent = t === "agent" || t === "agent-python";
   const scripted = t === "python" || t === "agent-python";
@@ -1241,9 +1295,14 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
               <span className="script-name" title={s.sha256}>{s.name}</span>
               {t === "python" && ex.main === s.name && <span className="badge">ไฟล์หลัก</span>}
               <span className="muted small">{sizeText(s.size)}</span>
+              {/* read and download only, so a view-only member can still see what the script does (owner 29 Nov 2026:
+                  "พอเป็นสคิป ฉันอ่านอะไรไม่ได้เลยมันเฝ้าหน้าไหนบ้างก็ไม่รู้") */}
+              <ReadButton className="link" title="เปิดอ่านโค้ดทั้งไฟล์ (แก้ไม่ได้)" onClick={() => setReading(s)}>อ่าน</ReadButton>
+              <a className="read-btn link" href={`/api/blobs/${s.sha256}`} download={s.name} title="ดาวน์โหลดไฟล์ .py นี้">ดาวน์โหลด</a>
               <button className="icon-btn" title="เอาสคริปต์นี้ออก" onClick={() => removeScript(s.name)}>✕</button>
             </div>
           ))}
+          {reading && <FileRead file={reading} got={[]} onClose={() => setReading(null)} />}
           {busy && <div className="muted small">{busy}</div>}
           {err && <div className="form-error">{err}</div>}
           <div className="muted small">

@@ -56,7 +56,7 @@ def _picked(ids: list[str] | _Every) -> list[str] | None:
 # not thrown away, not sent to another factory
 # (VALVE_CLOSED: it reached a valve that was shut, so it stays at the node before the valve, owner 11 Nov 2026:
 # "วาว์ล จะไม่มีของมากองอีก") · moved_to: "ดูด" took it into a 📥 กล่องเก็บของ (phase 7 item 53)
-# (BOX_FULL: it came to a box at its limit in the run, "รับเข้าไม่เกิน" / "ได้ผลครบ" of phase 7 item 190, so it waits in front
+# (BOX_FULL: it came to a box at its limit in the run, "ได้ผลครบ" of phase 7 item 190, so it waits in front
 # of that box: owner 22 Nov 2026 "ของที่มาถึงทีหลังคาไว้หน้ากล่อง ไม่หาย")
 STOPPED: dict[str, Any] = {"$in": ["OUT_OF_RANGE", "VALVE_CLOSED", "BOX_FULL"]}
 # SENT_IN: "ดูด" / "ก๊อปปี้" sent it out of a 📥 กล่องเก็บของ along its pipe to a box (owner 12 Nov 2026: "ทำไมนายไม่ทำให้มัน
@@ -122,7 +122,11 @@ def _still_there(f: store.FactoryDB, pid: str, routes: dict[str, list[dict[str, 
     """The piece is still sitting where it was put (True) · went on: a box took it, pulled into a store, sent to another
     factory (False) · thrown away, or cleared from the database (None)."""
     p = f.packets.find_one({"_id": pid}, {"deleted": 1, "sink": 1, "sink_port": 1, "route": 1, "taken": 1})
-    if p is None or p.get("deleted"):
+    if p is None:  # put back into a 📥 ช่องรับ (item 199): waiting · a run took it · thrown away
+        from .factories import INBOX
+        d = f[INBOX].find_one({"_id": pid}, {"status": 1})
+        return {"waiting": True, "taken": False}.get((d or {}).get("status") or "")
+    if p.get("deleted"):
         return None
     return bool(f.packets.find_one({**PARKED, "_id": pid}, {"_id": 1})) and _visible(p, routes)
 
@@ -264,7 +268,19 @@ def _goes_into(compiled: dict[str, Any], stop: set[str] | None = None) -> dict[s
 # has looked: until then it counts once, at 7.2 ("รอตรวจทะเบียน"); after, at the box of the way chosen. "▶" on a box
 # behind 7.2 still takes it (through 7.2, which chooses then): `checks` at that box says how many may come.
 
-DECIDE = ("memory", "filter")  # 🛢 ถังจำ (new / dup) · IF (pass / fail)
+DECIDE = ("memory", "filter", "claim")  # 🛢 ถังจำ (new / dup) · IF (pass / fail) · 🎫 จองคิว (got / none)
+
+
+def claim_none_why(data: Any) -> str | None:
+    """Why a piece left a 🎫 จองคิว by "หมดคิว", in words, from the note the gate put on it (memory.claim); None for
+    any other piece. คุณTop, 29 Nov 2026 (เฝ้า 1: the news list sat in 1.5 พักงาน and "มันไม่ยอมบอกเหตุผล"): the
+    window of a box's pieces and 📍 ชิ้นงานอยู่ที่ไหน show it."""
+    note = data.get("จองคิว") if isinstance(data, dict) else None
+    if not isinstance(note, dict) or "ได้ตัวที่" in note or not isinstance(note.get("เหตุ"), str):
+        return None
+    total, taken = note.get("ทั้งหมด"), note.get("มีคนหยิบไปแล้ว")
+    counts = f" (หยิบไปแล้ว {taken:,} จาก {total:,} ตัว)" if isinstance(total, int) and isinstance(taken, int) and total else ""
+    return f"หมดคิว: {note['เหตุ']}{counts}"
 
 
 def _deciders(compiled: dict[str, Any]) -> set[str]:
@@ -525,6 +541,28 @@ def _sent_pieces(db: Database, docs: list[dict[str, Any]], kind: str, to: Callab
     return out
 
 
+MAX_READ = 2000  # 🔗 ลิงก์อ่าน: pieces of one store shown at a time (newest first)
+
+
+def kept_at(f: store.FactoryDB, gate: str) -> list[dict[str, Any]] | None:
+    """What sits in one 📥 กล่องเก็บของ now, newest first, files only: [{id, at, items}] (🔗 ลิงก์อ่าน, phase 7 item
+    237: a piece that comes in shows at once, one deleted or let out is gone). None = no such store in the newest
+    version of the factory."""
+    v = _latest(f)
+    if v is None or gate not in _stores(v["compiled"]):
+        return None
+    routes = _open_routes(f, f.flow, v["compiled"])
+    out: list[dict[str, Any]] = []
+    for p in f.packets.find({**PARKED, "sink": True, "sink_port": f"{gate}:out"}).sort("created_at", -1):
+        if _visible(p, routes):
+            out.append({"id": p["_id"], "at": p.get("created_at"),
+                        "items": [{"name": it["name"], "sha256": it["sha256"], "size": it.get("size")}
+                                  for it in p.get("items") or [] if not it["name"].endswith(".values.json")]})
+            if len(out) >= MAX_READ:
+                break
+    return out
+
+
 def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     """Everything sitting at one box, newest first, as the run results show a piece (files, time, tokens, score).
     At a 📥 ช่องรับ: what other factories sent, waiting there (kind "inbox")."""
@@ -552,7 +590,7 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
     items = {p["_id"]: p.get("items") or [] for p in f.packets.find({"_id": {"$in": in_ids}}, {"items": 1})}
     got = lambda j: [it for ids in (j.get("inputs") or {}).values() for i in ids for it in items.get(i, [])]  # noqa: E731
     runs = {r["_id"]: r for r in f.runs.find({"_id": {"$in": list({p.get("run_id") or p.get("from_run") for p in pkts} | {j["run_id"] for j in held})}},
-                                             {"by": 1, "member": 1})}
+                                             {"by": 1, "member": 1, "admin": 1})}
     spec = compiled["boxes"].get(node) or (compiled.get("gates") or {}).get(node) or {}
     out_name = {o["id"]: o["name"] for o in spec.get("outputs") or []}
     into = _goes_into(compiled)
@@ -570,13 +608,19 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
 
     def who(run_id: str | None) -> str | None:
         r = runs.get(run_id) or {}
-        return (r.get("by") or "สมาชิก") if r.get("member") else None
+        return (r.get("by") or "สมาชิก") if r.get("member") or r.get("admin") else None
+
+    held_ways = redo_choices(f, compiled, pkts) if kept else {}
 
     def again(p: dict[str, Any]) -> dict[str, Any]:
-        """a failed piece kept in a store (item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot"""
+        """a failed piece kept in a store (item 173): the box "↻ ทำใหม่" sends it back to, or why it cannot · a piece
+        held on purpose (item 196): the boxes it may go back to, for the owner to pick (nothing said when there is none:
+        most pieces in a store are kept, not waiting to be done again)"""
         fl = _failed(p)
         if not fl:
-            return {}
+            w = held_ways.get(p["_id"]) or {}
+            return {"redo": {"choices": [{"box": b, "label": labels.get(b, b)} for b in w["choices"]],
+                             "suggest": w["suggest"]}} if w.get("choices") else {}
         box, why = redo_target(compiled, jobs.get(fl["job"]), fl)
         return {"redo": {"box": box, "label": labels.get(box, box)}} if box else {"redo": {"why": why}}
 
@@ -592,6 +636,7 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
             if k:
                 copies.setdefault(k, set()).add(labels.get(c["sink_port"][:-4], c["sink_port"][:-4]))
     sitting_at: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    waiting_in: dict[str, set[str]] = {}  # a 📥 ช่องรับ → the stories waiting there (item 199)
 
     def state(p: dict[str, Any]) -> dict[str, Any]:
         """a copy in a backup box: ready (↩ puts it back) · there (its piece still sits at home: not put back twice,
@@ -603,6 +648,13 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
         spec_h = compiled["boxes"].get(h.get("node") or "") or gates.get(h.get("node") or "") or {}
         if not spec_h or h.get("port") not in {x["id"] for x in spec_h.get("outputs") or []}:
             return {"state": "gone"}
+        if h.get("inbox"):  # item 199: its piece still waits in the 📥 ช่องรับ
+            if h["node"] not in waiting_in:
+                waiting_in[h["node"]] = {_story(_inbox_piece(d), h["node"], "out") for d in _waiting_in(f, h["node"])}
+            extra = {"kept_back": True} if p.get("kept_back") else {}
+            if (_home_story(p) or "") in waiting_in[h["node"]]:
+                return {"state": "there", "waits_for": sorted({labels.get(b, b) for b in _ends(compiled, into, h["node"])} - {h["node"]}), **extra}
+            return {"state": "ready", **extra}
         if h["node"] not in sitting_at:
             at_home: dict[str, list[dict[str, Any]]] = {}
             for x in f.packets.find(_sitting(h["node"])):
@@ -655,6 +707,7 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     **({"by": who(p.get("run_id") or p.get("from_run"))} if who(p.get("run_id") or p.get("from_run")) else {}),
                     **({"copy": True} if p.get("copied_from") or p.get("moved_from") else {}),
                     **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {}),
+                    **({"why": claim_none_why(p.get("data"))} if claim_none_why(p.get("data")) else {}),
                     **(home(p) if bk else {}), **(state(p) if bk else {}), **(again(p) if kept else {}),
                     **({} if bk else {"backed_up": sorted(copies.get(_story(p, at_, port), ()))}), **put_back(p)})
         rows[key] = out[-1]
@@ -665,8 +718,14 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     "at": j["created_at"].isoformat() if j.get("created_at") else None,
                     **({"by": who(j["run_id"])} if who(j["run_id"]) else {})})
     if ((compiled.get("gates") or {}).get(node) or {}).get("type") == "receive":
-        out += _sent_pieces(db, _sent(db, name, [node], newest=True), "inbox",
-                            lambda g: sorted({labels.get(b, b) for b in _ends(compiled, into, g)} - {g}))
+        docs = _sent(db, name, [node], newest=True)
+        sent = _sent_pieces(db, docs, "inbox", lambda g: sorted({labels.get(b, b) for b in _ends(compiled, into, g)} - {g}))
+        for d, x in zip(docs, sent):  # item 199: which backup boxes keep a copy of it, and whether ↩ put it back
+            x["backed_up"] = sorted(copies.get(_story(_inbox_piece(d), node, "out"), ()))
+            if isinstance(d.get("restored"), dict):
+                x["restored"] = {"from": labels.get(d["restored"].get("backup") or "", d["restored"].get("label") or ""),
+                                 "by": d["restored"].get("by") or "", "at": x["at"]}
+        out += sent
     out.sort(key=lambda x: x["at"] or "", reverse=True)
     total = summary(db, name)["boxes"].get(node, {})
     return {"pieces": out, "more": max(0, total.get("files", 0) + total.get("held", 0) - len(out)),
@@ -1265,6 +1324,25 @@ def _home_story(p: dict[str, Any]) -> str | None:
     return _story(p, h["node"], h["port"]) if h.get("node") and h.get("port") else None
 
 
+# Phase 7 item 199 (owner 27 Nov 2026, "off 2": 7 pieces off 1 sent, waiting in a 📥 ช่องรับ, "ฉันจะดูดงานเข้ากล่องแบ๊คอัพ
+# มันดูดไม่ได้" · "แก้เลย"): what another factory sent is not a packet of this factory, it waits in the central
+# factory_inbox (factories.INBOX). 🗄 แบ็กอัป copies it too (home.inbox: True); ↩ คืนที่เดิม puts a new piece waiting in
+# that inbox again, from the same sender, for the same member's run (an inbox set to start by itself starts a run then,
+# as an import does). Its story is the piece it was first copied from (copied_trace = that inbox piece's id).
+
+def _inbox_piece(doc: dict[str, Any]) -> dict[str, Any]:
+    """a piece waiting in a 📥 ช่องรับ as its copy in a backup box carries it, so both give the same _story"""
+    return {"origin": {"box": doc["inbox"], "port": "out", "from": doc.get("from")},
+            "copied_trace": doc.get("copied_trace") or doc["_id"], "items": doc.get("items") or [], "data": doc.get("data")}
+
+
+def _waiting_in(f: store.FactoryDB, gid: str, ids: list[str] | None = None) -> list[dict[str, Any]]:
+    """what waits in this 📥 ช่องรับ of the factory (anyone's: as the 📦 list shows it), oldest first"""
+    from .factories import INBOX
+    return list(f[INBOX].find({"flow": f.flow, "inbox": gid, "status": "waiting", **({"_id": {"$in": ids}} if ids is not None else {})})
+                .sort("at", 1))
+
+
 def backup(db: Database, version_id: str, node: str, bk: str, ids: list[str] | _Every, *, by: str) -> dict[str, Any]:
     """"🗄 แบ็กอัป": a copy of pieces sitting at node goes into the backup box bk, with no pipe, no run, no AI. The
     pieces stay where they are. ids = these pieces; ALL = every piece sitting there. A piece the backup already has
@@ -1291,32 +1369,42 @@ def backup(db: Database, version_id: str, node: str, bk: str, ids: list[str] | _
     # where each piece sits and which boxes it still waits for: the pipes of its way out that took it already (or
     # were inside the run) are not waited for. One piece kept once per pipe waits for all of its copies' boxes.
     waits: dict[str, set[str]] = {}
+    todo: list[tuple[str, dict[str, Any], dict[str, Any]]] = []  # (its story, the piece, where it sat: home)
     for p in pkts:
         at, port, pending = _where(p, routes)
         waits.setdefault(_story(p, at, port), set()).update(d for d, _ in pending)
+    for p in pkts:
+        at, port, _ = _where(p, routes)
+        key = _story(p, at, port)
+        todo.append((key, {**p, "copied_trace": p.get("copied_trace") or p["trace"], "from_run": p.get("run_id") or p.get("from_run")},
+                     {"node": at, "port": port, "waits": sorted(waits[key]), **({"kept": True} if p.get("kept") else {})}))
+    # item 199: what another factory sent, waiting in this 📥 ช่องรับ: it waits for every box after the inbox
+    if (gates.get(node) or {}).get("type") == "receive":
+        after = sorted({r["box"] for r in routes.get(f"{node}:out", [])})
+        for d in _waiting_in(f, node, ids):
+            p = _inbox_piece(d)
+            todo.append((_story(p, node, "out"), {**p, "_id": d["_id"], "from_run": (d.get("from") or {}).get("run")},
+                         {"node": node, "port": "out", "waits": after, "inbox": True, **({"member": d["member"]} if d.get("member") else {})}))
 
     def txn(s):
         n = already = 0
         put: set[str] = set()
-        for p in pkts:
-            at, port, _ = _where(p, routes)
-            key = _story(p, at, port)
+        for key, p, home in todo:
             if key in put:
                 continue  # its other pipe's copy: in the backup once
             put.add(key)
             if key in have:
                 already += 1
                 continue
-            home = {"node": at, "port": port, "waits": sorted(waits[key]), **({"kept": True} if p.get("kept") else {})}
-            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id") or p.get("from_run"),
-                                  "trace": q.new_id("tr"), "copied_trace": p.get("copied_trace") or p["trace"],
+            f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("from_run"),
+                                  "trace": q.new_id("tr"), "copied_trace": p["copied_trace"],
                                   "origin": p.get("origin"), "items": p.get("items") or [], "data": p.get("data"),
                                   "hops": p.get("hops") or {}, "sink": True, "sink_port": f"{bk}:out", "backup": True,
                                   "home": home, "copied_from": p["_id"],
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
         return n, already
-    done, already = q.in_txn(f, txn) if pkts else (0, 0)
+    done, already = q.in_txn(f, txn) if todo else (0, 0)
     _log(f, by, "backup", node, done, bk, gates[bk].get("label"))
     return {"backed_up": done, "already": already, "backup": bk}
 
@@ -1358,6 +1446,14 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
     there: dict[str, set[str]] = {}  # node → the pieces sitting there now
     for node in {p["home"]["node"] for p in pkts}:
         there[node] = {_story(x, *_where(x, routes)[:2]) for x in f.packets.find(_sitting(node)) if _visible(x, shown)}
+        if gates.get(node, {}).get("type") == "receive":  # item 199: what waits in a 📥 ช่องรับ
+            there[node] |= {_story(_inbox_piece(d), node, "out") for d in _waiting_in(f, node)}
+    # item 199: a copy of an inbox piece whose piece (or one put back before) a run took since: the boxes after the inbox get it again
+    from .factories import INBOX
+    roots = [p["copied_trace"] for p in pkts if p["home"].get("inbox") and p.get("copied_trace")]
+    taken_roots = {d.get("copied_trace") or d["_id"] for d in f[INBOX].find(
+        {"flow": f.flow, "status": "taken", "$or": [{"_id": {"$in": roots}}, {"copied_trace": {"$in": roots}}]},
+        {"copied_trace": 1})} if roots else set()
 
     stories = sorted({p.get("copied_trace") or p["trace"] for p in pkts})
     same_story: dict[str, list[dict[str, Any]]] = {}  # one read for all: the piece itself, or a copy put back before
@@ -1397,6 +1493,22 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
                 continue
             now_there[h["node"]].add(key)
             dests = {r["box"] for r in routes.get(f"{h['node']}:{h['port']}", [])}
+            if h.get("inbox"):  # item 199: waiting in the 📥 ช่องรับ again, as the sender sent it
+                nid = q.new_id("ib")
+                f[INBOX].insert_one({"_id": nid, "flow": f.flow, "inbox": h["node"], "items": p.get("items") or [], "data": p.get("data"),
+                                     "from": (p.get("origin") or {}).get("from") or {}, "at": q.now(), "status": "waiting",
+                                     "copied_trace": p.get("copied_trace"), "restored_from": p["_id"],
+                                     "restored": {"backup": bk, "label": labels.get(bk, bk), "by": by},
+                                     **({"member": h["member"]} if h.get("member") else {})}, session=s)
+                if p.get("copied_trace") in taken_roots:
+                    for b in dests:
+                        took[labels.get(b, b)] = took.get(labels.get(b, b), 0) + 1
+                n += 1
+                homes[h["node"]] = homes.get(h["node"], 0) + 1
+                if move:
+                    later += f.packets.update_one({"_id": p["_id"], "deleted": {"$ne": True}}, {"$set": {"drop_after": nid}},
+                                                  session=s).modified_count
+                continue
             # the boxes it did not wait for count as having taken it. A copy that does not say (made before item 163,
             # in a 📥 กล่องเก็บของ) waits for every pipe; so does one whose boxes are all gone (else it would be nowhere,
             # not a result and waiting for nobody)
@@ -1439,6 +1551,117 @@ def _failed(p: dict[str, Any]) -> dict[str, Any] | None:
     return f if isinstance(f, dict) and isinstance(f.get("box"), str) and isinstance(f.get("job"), str) else None
 
 
+# Phase 7 item 196 (owner 27 Nov 2026, "วางแผนแก้ปุ่ม ↻" · "ทำตามแผนเลย"): a piece a box put on hold on purpose (not a
+# failure) waits in a 📥 กล่องเก็บของ too, e.g. Part 2's picture that 3.2 ruled "พัก" and 3.3 sent to 3.4. ↻ could not send
+# it back, and a piece put in by hand gets a new story, so 4.1 "รอข่าวและภาพให้ครบคู่" would never pair it with its
+# article. Now ↻ sends it, on its story, to a box the owner picks: one before the box it came out of, that this story
+# passed. To the box the one it came out of sends back to by a pipe, its own files go (with why it was held, e.g. 3.2's
+# verdict); to any other box, what that box was given for this story last time. Never guessed: no box, nothing sent · the box the one it came out of already sends back to (3.3 "กลับแก้ภาพ" → 3.1) is the one suggested.
+
+def _upstream(compiled: dict[str, Any], node: str) -> set[str]:
+    """the boxes a piece reaches node from (through gates), node itself too when it is a box"""
+    back, seen, todo = _back(compiled), {node}, [node]
+    while todo:
+        for n in back.get(todo.pop(), ()):
+            if n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return {n for n in seen if n in compiled["boxes"]}
+
+
+def redo_choices(f: store.FactoryDB, compiled: dict[str, Any], kept: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """piece id → {choices: [box, …] in the order its story passed them, suggest: box | None} for pieces held on purpose
+    (not failed) in a store · a piece with no box to go back to: {why}"""
+    held = [p for p in kept if not _failed(p) and p.get("trace")]
+    traces = list({p["trace"] for p in held})
+    passed: dict[str, list[str]] = {}
+    for j in f.jobs.find({"trace": {"$in": traces}}, {"trace": 1, "box": 1}).sort("created_at", 1) if traces else ():
+        lst = passed.setdefault(j["trace"], [])
+        if j["box"] not in lst:
+            lst.append(j["box"])
+    out: dict[str, dict[str, Any]] = {}
+    for p in held:
+        came = (p.get("origin") or {}).get("box")
+        if not came or came not in compiled["boxes"]:
+            out[p["_id"]] = {"why": "ไม่รู้ว่างานนี้ออกมาจากกล่องไหน หรือกล่องนั้นไม่มีในผังแล้ว"}
+            continue
+        before = _upstream(compiled, came)
+        choices = [b for b in passed.get(p["trace"], []) if b in before and compiled["boxes"][b].get("inputs")]
+        if not choices:
+            out[p["_id"]] = {"why": "เรื่องนี้ยังไม่เคยผ่านกล่องไหนก่อนกล่องที่ส่งมาพัก"}
+            continue
+        back = [r["box"] for src, lst in compiled["routes"].items() if src.split(":", 1)[0] == came for r in lst]
+        out[p["_id"]] = {"choices": choices, "suggest": next((b for b in back if b in choices and b != came), None)}
+    return out
+
+
+def _redo_held(f: store.FactoryDB, compiled: dict[str, Any], gate: str, ids: list[str], box: str, port: str | None,
+               by: str) -> dict[str, Any]:
+    """↻ for pieces held on purpose: to box (port), on their own story, waiting for "▶" there"""
+    spec = compiled["boxes"].get(box)
+    if not spec:
+        raise q.QueueError(422, "NO_SUCH_BOX", "ไม่มีกล่องนี้ในผัง")
+    ports = [x["id"] for x in spec.get("inputs") or []]
+    if port is None:
+        if len(ports) != 1:
+            raise q.QueueError(422, "PORT_NEEDED", f"กล่อง {spec['label']} มีช่องรับ {len(ports)} ช่อง · บอกช่องรับ (port) ด้วย")
+        port = ports[0]
+    elif port not in ports:
+        raise q.QueueError(422, "NO_SUCH_PORT", f"กล่อง {spec['label']} ไม่มีช่องรับนี้")
+    pkts = list(f.packets.find({**PARKED, "sink": True, "sink_port": f"{gate}:out", "_id": {"$in": ids}}).sort("created_at", 1))
+    ways = redo_choices(f, compiled, pkts)
+    stayed: list[dict[str, str]] = []
+    go: list[dict[str, Any]] = []
+    for p in pkts:
+        w = ways.get(p["_id"])
+        if _failed(p):
+            stayed.append({"piece": p["_id"], "why": "งานพังกลับไปกล่องที่พังเอง: กด ↻ โดยไม่ต้องเลือกกล่อง"})
+        elif not w or "why" in w:
+            stayed.append({"piece": p["_id"], "why": (w or {}).get("why") or "ไม่มีเรื่องของงานนี้"})
+        elif box not in w["choices"]:
+            names = ", ".join(compiled["boxes"][b]["label"] for b in w["choices"])
+            stayed.append({"piece": p["_id"], "why": f"เรื่องนี้ไม่ได้ผ่าน {spec['label']} ก่อนมาพัก · ส่งได้ที่: {names}"})
+        else:
+            go.append(p)
+
+    def given(p: dict[str, Any]) -> dict[str, Any]:
+        """what goes: to the box the one it came out of sends back to by a pipe (3.3 "กลับแก้ภาพ" → 3.1), what that pipe
+        carries, the piece's own files (with why it was held, e.g. 3.2's verdict) · to any other box, what that box was
+        given for this story the last time, so it does that job again (27 Nov 2026: 3.1 held the TILA picture again and
+        its piece held only its reason.txt · 4.6's piece held only packet.json, 4.3 takes the picture with it)"""
+        came = (p.get("origin") or {}).get("box")
+        back_to = {r["box"] for src, lst in compiled["routes"].items() if src.split(":", 1)[0] == came for r in lst}
+        if box not in back_to or box == came:
+            j = f.jobs.find_one({"trace": p["trace"], "box": box}, {"inputs": 1}, sort=[("created_at", -1)])
+            ins = (j or {}).get("inputs") or {}
+            if len(ins.get(port) or []) == 1:
+                old = f.packets.find_one({"_id": ins[port][0]}, {"items": 1, "data": 1, "hops": 1})
+                if old:
+                    return {"items": old.get("items") or [], "data": old.get("data"), "hops": old.get("hops") or {}}
+        return {"items": p.get("items") or [], "data": p.get("data"), "hops": p.get("hops") or {}}
+
+    def send_back(p: dict[str, Any], s) -> bool:
+        left = f.packets.update_one({"_id": p["_id"], "moved_to": {"$exists": False}, "deleted": {"$ne": True}},
+                                    {"$set": {"moved_to": box, "moved_at": q.now()}}, session=s).modified_count
+        if not left:
+            raise _Gone
+        f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id"), "trace": p["trace"],
+                              "copied_trace": p.get("copied_trace") or p["trace"], "origin": p.get("origin"),
+                              **given(p), "route": f"{gate}:out>{box}:{port}", "drop_reason": SENT, "sent_in": box,
+                              "redo_of_held": p["_id"], "created_at": q.now()}, session=s)
+        return True
+
+    sent = already = 0
+    for p in go:  # a transaction per piece: one sent a moment ago does not stop the others
+        try:
+            q.in_txn(f, lambda s, p=p: send_back(p, s))
+            sent += 1
+        except _Gone:
+            already += 1
+    _log(f, by, "redo", gate, sent, box, spec["label"])
+    return {"jobs": sent, "to": {spec["label"]: sent} if sent else {}, "already": already, "stayed": stayed}
+
+
 def redo_target(compiled: dict[str, Any], job: dict[str, Any] | None, failed: dict[str, Any]) -> tuple[str | None, str]:
     """(None, why not) or (the box, "") a failed piece can go back to: the box is still in the flow with the ports the
     job was given its files on, and the job had one piece per port (a batch a gate let out together would come back
@@ -1457,18 +1680,27 @@ def redo_target(compiled: dict[str, Any], job: dict[str, Any] | None, failed: di
     return failed["box"], ""
 
 
-def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, by: str) -> dict[str, Any]:
+def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, by: str, box: str | None = None,
+         port: str | None = None) -> dict[str, Any]:
     """"↻ ทำใหม่ที่ …": failed pieces kept in the 📥 กล่องเก็บของ gate go back to the way in of the box that failed,
     waiting for "▶" there (no run, no AI here). ids = these pieces; ALL = every failed piece it keeps. One job's
     pieces go back together as the job got them, on the job's own story; the pieces leave the store, once: pressed twice at
     the same moment, the second finds them gone ("already"). Not sent: that box or its ports are gone, the job had
-    several pieces on one port, or the job is not found ("stayed", with why)."""
+    several pieces on one port, or the job is not found ("stayed", with why).
+    box (item 196): pieces held on purpose (not failed) go to that box instead, on their story (_redo_held) · only with
+    ids, never ALL · port only with box"""
     ids = _picked(ids)
     f = q.on_version(db, version_id)
     v = q._version(f, version_id)
     compiled = v["compiled"]
     if ((compiled.get("gates") or {}).get(gate) or {}).get("type") != "store":
-        raise q.QueueError(422, "NOT_A_STORE", "ส่งกลับไปทำใหม่ได้เฉพาะงานพังที่อยู่ในกล่องเก็บของ")
+        raise q.QueueError(422, "NOT_A_STORE", "ส่งกลับไปทำใหม่ได้เฉพาะงานที่อยู่ในกล่องเก็บของ")
+    if box is not None:
+        if ids is None:
+            raise q.QueueError(422, "PICK_PIECES", "ส่งไปกล่องที่เลือกได้เฉพาะชิ้นที่เลือก (ids) ไม่ใช่ทั้งหมด")
+        return _redo_held(f, compiled, gate, ids, box, port, by)
+    if port is not None:
+        raise q.QueueError(422, "PORT_WITHOUT_BOX", "บอกช่องรับ (port) ได้เมื่อเลือกกล่อง (box) เท่านั้น")
     find: dict[str, Any] = {**PARKED, "sink": True, "sink_port": f"{gate}:out"}
     if ids is not None:
         find["_id"] = {"$in": ids}
@@ -1601,13 +1833,13 @@ def _run_where(db: Database, f: store.FactoryDB, run: dict[str, Any]) -> list[di
             if t not in r["to"]:
                 r["to"].append(t)
 
-    fields = {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "sent_in": 1, "trace": 1, "drop_reason": 1}
+    fields = {"sink": 1, "sink_port": 1, "route": 1, "taken": 1, "sent_in": 1, "trace": 1, "drop_reason": 1, "data.จองคิว": 1}
     for p in f.packets.find({**PARKED, "run_id": run_id}, fields):
         if not _visible(p, routes):
             continue
         node, port, pending = _where(p, routes)
         if node in stores:
-            add("store", node, p.get("trace"))
+            add("store", node, p.get("trace"), why=claim_none_why(p.get("data")))
         elif pending:
             add("parked", node, p.get("trace"), why=p.get("drop_reason"), to=[named.get(d, d) for d, _ in pending])
         else:

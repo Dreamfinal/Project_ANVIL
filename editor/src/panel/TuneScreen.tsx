@@ -13,7 +13,6 @@ import { DEFAULT_GROUP, MAIN_GROUP, TYPE_LABEL, exampleChoices, exampleOf, hasEx
 import PresetBar from "./PresetBar";
 import { usePanel } from "./usePanel";
 import VirtualList, { type VirtualListHandle } from "./VirtualList";
-import "./tune.css";
 
 /** 🎛 แผงจูน (phase 7 item 204, owner 28 Nov 2026, from the mockup คุณTop tried): two surfaces instead of three.
  *  Left, one strip per skill (a skill is a group of controls): its rank is the big number on the left (importance),
@@ -94,11 +93,9 @@ const ControlModule = memo(function ControlModule({ c, value, changed, problem, 
   );
 });
 
-export default function TuneScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [], onOldScreen }: {
+export default function TuneScreen({ label, agentsMd, panel, locked, lockReason, onSaved, onClose, executor, requires = [] }: {
   label: string; agentsMd: string; panel: PanelRef; locked: boolean; lockReason: string;
   onSaved: (ref: PanelRef) => void; onClose: () => void; executor?: Executor; requires?: string[];
-  /** ชั่วคราว (item 204): back to the old panel screen while คุณTop tries this one */
-  onOldScreen?: () => void;
 }) {
   const [showDoc, setShowDoc] = useState(true);
   const P = usePanel({ panel, agentsMd, onSaved, showText: showDoc });
@@ -250,6 +247,7 @@ export default function TuneScreen({ label, agentsMd, panel, locked, lockReason,
     const take = randoms.slice(0, 6);
     say(take.length ? `🎲 ทอยลองดู: ${take.map((c) => `${c.name}: ${rollOnce(c, valueOf(c, values))}`).join(" · ")}${randoms.length > take.length ? ` · และอีก ${(randoms.length - take.length).toLocaleString()} ปุ่ม` : ""}` : "แผงนี้ไม่มีปุ่มสุ่ม");
   };
+  /** "ปิด": the last press is saved first (the panel stays open when it cannot be, so the error is seen) */
   const close = async () => {
     if (P.dirtyNow.current && !(await P.saveVals())) return;
     onClose();
@@ -397,7 +395,7 @@ export default function TuneScreen({ label, agentsMd, panel, locked, lockReason,
     <button role="menuitem" title={opts.title} disabled={opts.disabled} onClick={() => { setMoreOpen(false); run(); }}>{text}</button>);
 
   return createPortal(
-    <div className="tune-screen">
+    <div className="panel-screen">
       <div className="tn-top">
         <b className="tn-title">{label}</b><span className="tn-sub">แผงจูน</span>
         {activeClash.length > 0 ? <span className="tn-chip bad">⚠ ขัดกัน {activeClash.length.toLocaleString()}</span>
@@ -424,7 +422,6 @@ export default function TuneScreen({ label, agentsMd, panel, locked, lockReason,
                 {randoms.length > 0 && M(`🎲 ทอยปุ่มสุ่มลองดู (${randoms.length.toLocaleString()})`, roll)}
                 {!locked && M("↺ คืนค่าทั้งแผง", () => { if (window.confirm("คืนค่าเริ่มต้นทุกปุ่มบนแผง? (ปุ่มที่ปิดไว้และสกิลที่พักไว้จะเปิดกลับด้วย)")) P.resetAll(); },
                   { disabled: !changedCount && !offCount && !pausedSet.size })}
-                {onOldScreen && M("แผงแบบเดิม (ชั่วคราว)", onOldScreen, { title: "ชั่วคราว ระหว่างลองแผงแบบใหม่" })}
               </div>
             </>}
           </div>

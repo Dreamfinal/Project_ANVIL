@@ -19,13 +19,19 @@ if args[:2] == ["features", "list"]:  # like `codex features list` (0.167): the 
     for name in ("apps", "goals", "hooks", "image_generation", "multi_agent", "plugins", "shell_tool"):
         sys.stdout.write(f"{name:<40} stable             true\n")
     sys.exit(0)
+if args[:1] == ["sandbox"]:  # like `codex sandbox -c … -- cmd /c exit 0` (item 210): the worker readies the folder
+    import os as _os
+    Path("_sandbox_ready.txt").write_text(" ".join(args) + "\nTEMP=" + _os.environ.get("TEMP", ""), encoding="utf-8")
+    sys.exit(0)
 work = Path(args[args.index("-C") + 1])
 # like the real Codex: the session id near the start of its output (pictures go to generated_images/<id>/)
 import os
 import uuid
 session = str(uuid.uuid4())
-sys.stdout.write(f"session id: {session}\n")
-sys.stdout.flush()
+JSON = "--json" in args  # `codex exec --json` (phase 7 item 224, a form box with 🌐): events only, no text header
+if not JSON:
+    sys.stdout.write(f"session id: {session}\n")
+    sys.stdout.flush()
 prompt = sys.stdin.buffer.read().decode("utf-8")
 if "MODEL_REFUSED" in prompt:  # like Codex on a ChatGPT account that may not use the model (10 Nov 2026)
     sys.stdout.write("warning: Model metadata for `gpt-6-luna` not found.\n"
@@ -70,7 +76,20 @@ if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answe
     if "FORM_NOT_SCHEMA" in prompt:
         envelope["extra"] = 1
     text = json.dumps(envelope, ensure_ascii=False)
-    sys.stdout.write(f"codex\n{text}\ntokens used\n1,234\n")
+    if JSON:  # like 0.167: a search with its results, a page it opened, one it could not open, the answer, the usage
+        def ev(d):
+            sys.stdout.write(json.dumps(d, ensure_ascii=False) + "\n")
+        ev({"type": "thread.started", "thread_id": session})
+        ev({"type": "item.completed", "item": {"id": "w1", "type": "web_search", "query": "ข่าวทดสอบ", "action": {"type": "search"},
+            "results": [{"type": "text_result", "ref_id": "turn0search0", "title": "หน้าผลค้น", "url": "https://example.org/ค้น/%E0%B8%81"}]}})
+        ev({"type": "item.completed", "item": {"id": "w2", "type": "web_search", "query": "", "action": {"type": "other"},
+            "results": [{"type": "text_result", "ref_id": "turn1view0", "title": "หน้าที่เปิด", "url": "https://example.org/เปิด"},
+                        {"type": "text_result", "ref_id": "turn1view1", "title": "Internal Error"}]}})
+        sys.stdout.write("warning: a line that is not an event\n")
+        ev({"type": "item.completed", "item": {"id": "m1", "type": "agent_message", "text": text}})
+        ev({"type": "turn.completed", "usage": {"input_tokens": 1500, "cached_input_tokens": 300, "output_tokens": 34}})
+    else:
+        sys.stdout.write(f"codex\n{text}\ntokens used\n1,234\n")
     Path(args[args.index("-o") + 1]).write_text(text, encoding="utf-8")
     sys.exit(0)
 if "TIMED" in prompt:  # like the real Codex log: a step header, a command and how long it took, a pause for the model
@@ -175,7 +194,11 @@ def live_result(after: int) -> str:
     return ""
 
 
-if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" not in prompt:
+if "TOOLS_BROKE" in prompt:  # like 29 Nov 2026 (item 210): the sandbox would not let it write in its own folder
+    sys.stdout.write("exec\n\"powershell\" -Command Set-Content\nSet-Content : Access to the path "
+                     f"'{work / '_ยืนยันการอ่าน.json'}' is denied.\n")
+    sys.stdout.write("TEMP=" + os.environ.get("TEMP", "") + "\n")
+if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" not in prompt and "TOOLS_BROKE" not in prompt:
     asked = [int(n) for n in re.findall(r'"(\d+)": "<ข้อความของบรรทัด', prompt)]
     lines = {str(n): ("ผิด" if "WRONG_RECEIPT" in prompt else md[n]) for n in asked}
     receipt = work / "_ยืนยันการอ่าน.json"

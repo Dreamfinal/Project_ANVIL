@@ -4,25 +4,45 @@
     {
       "name": "anvil-server",
       "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"
+      ],
       "port": 8790
     },
     {
       "name": "anvil-editor",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor"
+      ],
       "port": 5173
     },
     {
       "name": "anvil-team",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--mode", "team"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor",
+        "--mode",
+        "team"
+      ],
       "port": 5174
     },
     {
       "name": "anvil-team-b",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--mode", "team", "--host", "127.0.0.1", "--port", "5175", "--strictPort"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor",
+        "--mode",
+        "team",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "5175",
+        "--strictPort"
+      ],
       "port": 5175,
       "autoPort": false,
       "url": "http://127.0.0.1:5175"
@@ -30,32 +50,73 @@
     {
       "name": "anvil-server-two-webs",
       "runtimeExecutable": "C:\\Windows\\System32\\cmd.exe",
-      "runtimeArgs": ["/c", "set ANVIL_TEAM_ORIGINS=http://localhost:5174,http://127.0.0.1:5175&& C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"],
+      "runtimeArgs": [
+        "/c",
+        "set ANVIL_TEAM_ORIGINS=http://localhost:5174,http://127.0.0.1:5175&& C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"
+      ],
       "port": 8790,
       "autoPort": false
     },
     {
       "name": "anvil-far-house",
       "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\scripts\\far_house_proxy.py"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\scripts\\far_house_proxy.py"
+      ],
       "port": 8791
     },
     {
       "name": "anvil-team-built",
       "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
-      "runtimeArgs": ["-m", "http.server", "8798", "--bind", "127.0.0.1", "--directory", "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\dist-team"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8798",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\dist-team"
+      ],
       "port": 8798
     },
     {
       "name": "anvil-demo",
       "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
-      "runtimeArgs": ["-m", "http.server", "8799", "--bind", "127.0.0.1", "--directory", "C:\\Users\\win11\\Desktop\\ANVIL\\docs\\demo"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8799",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\docs\\demo"
+      ],
       "port": 8799
+    },
+    {
+      "name": "anvil-mockups",
+      "runtimeExecutable": "C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8797",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\mockups"
+      ],
+      "port": 8797,
+      "autoPort": false
     },
     {
       "name": "anvil-editor-perf",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--config", "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\vite.perf.config.ts"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor",
+        "--config",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\vite.perf.config.ts"
+      ],
       "port": 5177,
       "autoPort": false,
       "url": "http://127.0.0.1:5177"
@@ -63,10 +124,41 @@
     {
       "name": "anvil-editor-trial",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
-      "runtimeArgs": ["C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js", "C:\\Users\\win11\\Desktop\\ANVIL\\editor", "--host", "127.0.0.1", "--port", "5176", "--strictPort"],
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
       "port": 5176,
       "autoPort": false,
       "url": "http://127.0.0.1:5176"
+    },
+    {
+      "name": "anvil-tune-server",
+      "runtimeExecutable": "C:\\Windows\\System32\\cmd.exe",
+      "runtimeArgs": [
+        "/c",
+        "set ANVIL_PORT=8801&& set ANVIL_DB=anvil_tunetest&& set ANVIL_DATA_DIR=C:\\Users\\win11\\AppData\\Local\\Temp\\claude\\cbf70d70a6d3938f\\0523c4e5-ebc7-4cb8-ac78-3e05b9d94fee\\scratchpad\\tunedata&& set ANVIL_PROJECTS_DIR=C:\\Users\\win11\\AppData\\Local\\Temp\\claude\\cbf70d70a6d3938f\\0523c4e5-ebc7-4cb8-ac78-3e05b9d94fee\\scratchpad\\tuneprojects&& C:\\Users\\win11\\Desktop\\ANVIL\\server\\.venv\\Scripts\\python.exe C:\\Users\\win11\\Desktop\\ANVIL\\server\\run_api.py"
+      ],
+      "port": 8801,
+      "autoPort": false
+    },
+    {
+      "name": "anvil-tune-harness",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": [
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\node_modules\\vite\\bin\\vite.js",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor",
+        "--config",
+        "C:\\Users\\win11\\Desktop\\ANVIL\\editor\\vite.tune.config.ts"
+      ],
+      "port": 5179,
+      "autoPort": false,
+      "url": "http://127.0.0.1:5179"
     }
   ]
 }

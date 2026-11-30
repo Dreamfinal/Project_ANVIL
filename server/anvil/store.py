@@ -27,8 +27,9 @@ from datetime import datetime, timezone
 from typing import Any, Iterator
 
 from pymongo import ASCENDING
+from pymongo.collection import Collection
 from pymongo.database import Database
-from pymongo.errors import BulkWriteError, DuplicateKeyError
+from pymongo.errors import BulkWriteError, DuplicateKeyError, OperationFailure
 
 FACTORY_COLLECTIONS = frozenset({
     "runs", "jobs", "packets", "join_buffers", "gate_held", "gate_timers", "gate_seen",
@@ -156,6 +157,20 @@ def scoped_id(prefix: str, db: Database) -> str:
     return f"{prefix}_{db.key}_{tail}" if isinstance(db, FactoryDB) else f"{prefix}_{tail}"
 
 
+CHANGE_REQUESTS_KEPT = 24 * 3600  # 🧰 a finished change request, seconds (was 7 days until 30 Nov 2026)
+
+
+def expire_after(coll: Collection, field: str, seconds: int) -> None:
+    """A TTL index on one field, kept at `seconds` also where it was made with another number: create_index refuses
+    to change it (IndexOptionsConflict), so the old one is changed in place (collMod), its documents untouched."""
+    try:
+        coll.create_index([(field, ASCENDING)], expireAfterSeconds=seconds)
+    except OperationFailure as e:
+        if e.code != 85:  # IndexOptionsConflict: the same key with another number
+            raise
+        coll.database.command("collMod", coll.name, index={"keyPattern": {field: 1}, "expireAfterSeconds": seconds})
+
+
 def ensure_factory_indexes(db: Database) -> None:
     """Indexes of a factory's own database (db = the real Database)."""
     db.jobs.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
@@ -187,11 +202,13 @@ def ensure_factory_indexes(db: Database) -> None:
     db.stock_log.create_index([("node", ASCENDING), ("at", ASCENDING)])
     db.stock_log.create_index([("other", ASCENDING), ("at", ASCENDING)], sparse=True)
     db.stock_log.create_index([("at", ASCENDING)])
-    # 🧰 phase 7 item 189: one request of a member is one change, done once · gone 7 days after it ended (one
-    # still to finish has no finished_at and stays)
+    # 🧰 phase 7 item 189: one request of a member is one change, done once · gone a day after it ended (one
+    # still to finish has no finished_at and stays). Was 7 days; owner 30 Nov 2026 "เปลี่ยนเป็น 24ชม": a request is
+    # sent again only while the member's AI is still at work, and one sent after its record is gone is checked anew
+    # (the box is no longer what it read, so it is refused, never done twice)
     db.change_requests.create_index([("member_id", ASCENDING), ("request_id", ASCENDING)], unique=True)
     db.change_requests.create_index([("state", ASCENDING)])
-    db.change_requests.create_index([("finished_at", ASCENDING)], expireAfterSeconds=7 * 24 * 3600)
+    expire_after(db.change_requests, "finished_at", CHANGE_REQUESTS_KEPT)
     db.box_past.create_index([("box", ASCENDING), ("sha", ASCENDING)])
     # 📚 phase 7 item 203: what ลบ took away waits a day for เลิกทำ
     db.agents_undo.create_index([("at", ASCENDING)], expireAfterSeconds=24 * 3600)

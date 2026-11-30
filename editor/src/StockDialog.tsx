@@ -29,7 +29,8 @@ type Props = {
    *  here once it went back (item 167, the box "คืนแล้วลบสำเนาในกล่อง Backup ทิ้ง"), else it stays here too */
   onRestore?: (pick: Pick, move: boolean) => Promise<boolean>;
   /** "↻ ทำใหม่ที่ …" (a 📥 กล่องเก็บของ, phase 7 item 173): failed pieces back to the way in of the box that failed */
-  onRedo?: (pick: Pick) => Promise<boolean>;
+  /** box (phase 7 item 196): a piece held on purpose goes there, picked by the owner */
+  onRedo?: (pick: Pick, box?: string) => Promise<boolean>;
   onChanged: () => void; onClose: () => void; say: (m: string) => void;
   /** "ดูแฟ้มใน 6.4" from the run window (phase 7 item 116): the piece to show first, marked */
   focus?: string;
@@ -164,8 +165,9 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
   const movable = (p: StockPiece) => p.kind === "on" || p.kind === "kept";
   const finished = pieces?.filter(movable).length ?? 0;
   // 🗄 แบ็กอัป (phase 7 item 163, owner 19 Nov 2026: "แค่เลือกว่าจะ backup ไปกล่องไหน (โดยไม่ต้องต่อท่อ …)"): a copy of
-  // what sits here (finished, a result, kept in a store) into a backup box of the flow; the piece stays here
-  const backable = (p: StockPiece) => p.kind === "on" || p.kind === "result" || p.kind === "kept";
+  // what sits here (finished, a result, kept in a store, or what another factory sent waiting in a 📥 ช่องรับ: item 199)
+  // into a backup box of the flow; the piece stays here
+  const backable = (p: StockPiece) => p.kind === "on" || p.kind === "result" || p.kind === "kept" || p.kind === "inbox";
   const nBackable = pieces?.filter(backable).length ?? 0;
   const [bkId, setBkId] = useState(() => backups[0]?.id ?? "");
   const bk = backups.find((b) => b.id === bkId) ?? backups[0];
@@ -213,6 +215,24 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
     setBusy(true);
     try {
       if (await onRedo(pick)) await load();
+    } finally { setBusy(false); }
+  };
+
+  // ↻ ทำใหม่ที่ [เลือกกล่อง] (item 196): a piece held on purpose (3.3 sent a picture 3.2 ruled "พัก" to 3.4) goes, on its
+  // own story, to a box the owner picks among those its story passed: a piece put in by hand would get a new story and
+  // never meet its pair at an AND "จับคู่" · never guessed, the box the one it came out of sends back to is only preselected
+  const heldWays = (p: StockPiece) => (p.redo && "choices" in p.redo ? p.redo : null);
+  const [toBox, setToBox] = useState<Record<string, string>>({});
+  const chosenBox = (p: StockPiece) => toBox[p.id] ?? heldWays(p)?.suggest ?? "";
+  const redoHeld = async (p: StockPiece) => {
+    const box = chosenBox(p);
+    const to = heldWays(p)?.choices.find((c) => c.box === box);
+    if (!onRedo || !to) return;
+    if (!window.confirm(`ส่งชิ้นนี้กลับไปรอทำใหม่ที่ ${to.label}?
+ไฟล์ทั้งหมดของชิ้นนี้ไปด้วย รวมเหตุที่ถูกพัก ให้กล่องนั้นอ่าน · ยังเป็นเรื่องเดิม จึงจับคู่กับงานคู่ของมันต่อได้ · หายจากกล่องนี้ · ยังไม่รัน กด ▶ ที่ ${to.label} เอง`)) return;
+    setBusy(true);
+    try {
+      if (await onRedo({ ids: idsOf(p) }, box)) await load();
     } finally { setBusy(false); }
   };
 
@@ -363,7 +383,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.restored && <span className="small badge ok-soft" title="ชิ้นนี้คืนมาจากกล่อง Backup">
                   ↩ คืนจาก {p.restored.from}{p.restored.by ? ` · โดย ${p.restored.by}` : ""}{p.restored.at ? ` · ${when(p.restored.at)}` : ""}</span>}
                 {(p.ways ?? 1) > 1 && <span className="muted small" title="ชิ้นเดียวกันที่ไปต่อหลายกล่อง นับเป็น 1 ชิ้น ทุกปุ่มทำกับทุกทางพร้อมกัน">· ไปต่อ {p.ways} ทาง</span>}
-                {p.kind !== "backup" && p.kind !== "held" && p.kind !== "waiting" && p.kind !== "inbox" && backups.length > 0 && (p.backed_up?.length
+                {p.kind !== "backup" && p.kind !== "held" && p.kind !== "waiting" && backups.length > 0 && (p.backed_up?.length
                   ? <span className="small" title="ลบชิ้นนี้ที่นี่แล้ว ยังคืนกลับมาได้จากกล่อง Backup">🗄 มีสำเนาใน {p.backed_up.join(", ")}</span>
                   : <span className="muted small" title="ยังไม่ได้แบ็กอัป · ลบแล้วหายถาวร">ยังไม่มีสำเนา</span>)}
                 {p.kind === "waiting" && p.from && <span className="small">มาจาก <b>{p.from}</b>{p.out_port ? <> · ออกทาง <b>{p.out_port}</b></> : ""}</span>}
@@ -390,6 +410,16 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                   onClick={() => restore({ ids: idsOf(p) }, 1)}>↩ คืน {p.home!.label}</button>}
                 {again(p) && onRedo && <button className="link small" disabled={!canAgain} title={againTitle(again(p)!.label)}
                   onClick={() => redo({ ids: idsOf(p) }, 1)}>↻ ทำใหม่ที่ {again(p)!.label}</button>}
+                {heldWays(p) && onRedo && <>
+                  <select className="small" value={chosenBox(p)} disabled={!canAgain}
+                    title="กล่องที่เรื่องนี้ผ่านมาแล้ว ก่อนกล่องที่ส่งมาพัก · ส่งไปแล้วยังเป็นเรื่องเดิม"
+                    onChange={(e) => setToBox((x) => ({ ...x, [p.id]: e.target.value }))}>
+                    <option value="" disabled>เลือกกล่อง…</option>
+                    {heldWays(p)!.choices.map((c) => <option key={c.box} value={c.box}>{c.label}{c.box === heldWays(p)!.suggest ? " (แนะนำ)" : ""}</option>)}
+                  </select>
+                  <button className="link small" disabled={!canAgain || !chosenBox(p)} onClick={() => redoHeld(p)}
+                    title="ส่งชิ้นนี้กลับไปรอทำใหม่ที่กล่องที่เลือก โดยเป็นเรื่องเดิม · ยังไม่รัน">↻ ทำใหม่ที่กล่องนี้</button>
+                </>}
                 {canDelete && backable(p) && onBackup && bk && !(p.backed_up?.length) && <button className="link small" disabled={!canBackup}
                   title={`ทำสำเนาเข้า ${bk.label} ก่อน แล้วค่อยลบออกจากกล่องนี้ · แบ็กอัปไม่ได้ = ไม่ลบ`}
                   onClick={() => remove({ ids: idsOf(p) }, `แบ็กอัปชิ้นนี้เข้า ${bk.label} ก่อน แล้วลบออกจาก ${label}?\nคืนกลับมาได้ด้วย ↩ คืนที่เดิม ที่ ${bk.label}`, { ids: idsOf(p) })}>
@@ -406,6 +436,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                   {p.id === focus && <b> · ชิ้นของรอบที่เพิ่งดู</b>}
                   {p.redo && "why" in p.redo && <span className="muted"> · ส่งกลับไปทำใหม่ไม่ได้: {p.redo.why}</span>}</div> : null;
               })()}
+              {p.why && <div className="small lv-warning">🎫 {p.why}</div>}
               {p.kind === "held" && <div className="muted small">ของที่จะเข้ากล่องนี้ (กด ▶ เพื่อทำ):</div>}
               {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
                 ? <ImageThumb key={it.sha256 + it.name} item={it} onOpen={setPicture} />

@@ -21,6 +21,23 @@ export function keepRunOf(flow: string, id: string | null) {
   if (id) m[flow] = id; else delete m[flow];
   try { localStorage.setItem(RUNS_BY_FLOW, JSON.stringify(m)); } catch { /* ignore */ }
 }
+/** a run's bar was closed: no flow brings it back. Every flow kept with it is let go, not only the run's own: "ชิ้นงาน
+ *  อยู่ที่ไหน" keeps a run with the factory a piece was sent to (owner 27 Nov 2026: "กดปิดแล้วมันเปิดกลับมา") */
+export function forgetRun(id: string) {
+  const m = runsByFlow();
+  for (const [flow, rid] of Object.entries(m)) if (rid === id) delete m[flow];
+  try { localStorage.setItem(RUNS_BY_FLOW, JSON.stringify(m)); } catch { /* ignore */ }
+}
+/** "ทำงานไปเรื่อยๆ" (phase 7 item 234): a round's next round has started as a run of its own: every flow kept with the
+ *  old round now keeps the new one. Else ปิด forgot only the round on the bar, and the old round kept with the flow
+ *  brought the bar back, which went on to the newest round again (owner 30 Nov 2026: "แทบข้างล่างก้ยังเด้งขึ้นมา
+ *  เรื่อยๆ ไม่ยอมหุบไป") */
+export function followRun(old: string, next: string) {
+  const m = runsByFlow();
+  let changed = false;
+  for (const [flow, rid] of Object.entries(m)) if (rid === old) { m[flow] = next; changed = true; }
+  if (changed) try { localStorage.setItem(RUNS_BY_FLOW, JSON.stringify(m)); } catch { /* ignore */ }
+}
 /** runs whose bar was closed with ✕: a run the Server started by itself does not bring its bar back after that */
 const CLOSED_RUNS = "anvil.run.closed";
 export function closedRuns(): string[] {

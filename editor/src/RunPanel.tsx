@@ -79,7 +79,7 @@ const WHERE_TEXT: Record<WhereKind, (p: WherePiece) => string> = {
   gate: () => "⏳ รออยู่ที่เกตนี้",
   parked: (p) => `📦 คาไว้ รอเข้า ${p.to.join(", ")}${p.why && WHY[p.why] ? ` (${WHY[p.why]})` : ""}`,
   sent: () => "📨 ส่งไปถึงแล้ว รอที่ช่องรับนี้ (ยังไม่มีรอบไหนหยิบไปทำ)",
-  store: () => "📥 เก็บไว้ในกล่องเก็บของ",
+  store: (p) => `📥 เก็บไว้ในกล่องเก็บของ${p.why ? ` · 🎫 ${p.why}` : ""}`,
   result: (p) => `✅ ถึงปลายทาง${p.port ? ` (ออกทาง "${p.port}")` : ""}`,
 };
 const WHY: Record<string, string> = { OUT_OF_RANGE: "อยู่นอกช่วงที่รัน", VALVE_CLOSED: "วาล์วปิด", BOX_FULL: "กล่องรับครบเพดานแล้ว", SENT_IN: "ปล่อยออกจากกล่องเก็บของ" };
@@ -226,7 +226,10 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
 
   // phase 7 item 5: a team member's run goes only to that member's machine, with their Codex quota
   const by = run.by ? <span className="muted small" title={`รันบนเครื่องของ ${run.by.name} เท่านั้น ใช้โควตา Codex ของ ${run.by.name}`}>
-    👤 {run.mine ? "รอบของคุณ" : `รันโดย ${run.by.name}`} · โควตา Codex ของ{run.mine ? "คุณ" : ` ${run.by.name}`}</span> : null;
+    👤 {run.mine ? "รอบของคุณ" : `รันโดย ${run.by.name}`} · โควตา Codex ของ{run.mine ? "คุณ" : ` ${run.by.name}`}</span>
+    // 🛡 a แอดมิน's run on the machines they picked: those machines' quota
+    : run.by_admin ? <span className="muted small" title="แอดมินสั่งจากเว็บทีม ให้ไปรันบนเครื่องที่เลือก ใช้โควตาของเครื่องนั้น">
+      🛡 {run.mine ? "รอบของคุณ" : `รันโดย ${run.by_admin.name} (แอดมิน)`} · บนเครื่องที่เลือก</span> : null;
   const noMachine = run.by
     ? <b className="lv-error" title="งานของรอบนี้ไปได้เฉพาะเครื่องของคนที่สั่งรัน">
       ⚠ {run.mine
@@ -245,19 +248,30 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
     : boxLabel(run.range.from)) : "";
   const left = ser?.wait && t.minutes != null ? Math.max(0, t.minutes - ser.minutes) : null;
   const waitNote = ser?.wait && (run.state === "waiting" || run.state === "running") ? (
-    <span className="lv-wait" title={`รอบนี้ไม่ได้ค้าง · งานที่กล่องก่อนหน้าส่งมาที่ ${waitAt} (จากเครื่องไหนหรือรอบไหนก็ได้) หยิบมาทำเอง ทั้งรอบพร้อมกันไม่เกิน ${ser.conc.toLocaleString()} งาน จนรับเข้าครบหรือถึงเป้าหยุด`}>
+    <span className="lv-wait" title={`รอบนี้ไม่ได้ค้าง · งานที่กล่องก่อนหน้าส่งมาที่ ${waitAt} (จากเครื่องไหนหรือรอบไหนก็ได้) หยิบมาทำเอง ทั้งรอบ Session ไม่เกิน ${ser.conc.toLocaleString()} งาน จนหยิบครบหรือถึงเงื่อนไขหยุด`}>
       {run.state === "waiting" ? <>เฝ้า <b>{waitAt}</b> อยู่<span className="dots" /> ยังไม่มีงานเข้ามา ไม่ได้ค้าง</> : <>📡 เฝ้า <b>{waitAt}</b></>}
       {" "}· หยิบมาแล้ว {(run.taken ?? 0).toLocaleString()}{ser.pieces != null ? `/${ser.pieces.toLocaleString()}` : ""} ชิ้น · ผลลัพธ์ {run.results.toLocaleString()}
       {left != null && <> · เหลือเวลา {Math.floor(left)}:{String(Math.floor((left % 1) * 60)).padStart(2, "0")} นาที</>}
     </span>) : null;
-  const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS));
+  // "ทำงานไปเรื่อยๆ" (phase 7 item 234): which round, and between rounds when the next one starts
+  const lp = run.loop;
+  const nextAt = lp?.next_at ? new Date(lp.next_at) : null;
+  const loopNote = lp ? (
+    <span className="lv-wait" title={lp.going ? "🔁 วนรอบใหม่จนกว่าจะกดหยุด · Server เริ่มรอบใหม่เอง ปิดหน้าเว็บได้" : undefined}>
+      🔁 รอบที่ {lp.round.toLocaleString()}
+      {lp.going && run.state === "waiting" && nextAt ? <> · รอบถัดไปเริ่ม {nextAt.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+        {lp.wait_minutes ? ` (พัก ${lp.wait_minutes} นาที)` : ""}</> : lp.going && run.state === "waiting" ? " · กำลังเริ่มรอบถัดไป" : ""}
+      {lp.error && <> · <b className="lv-error">รอบถัดไปยังเริ่มไม่ได้: {lp.error}</b> (ลองใหม่ทุก 1 นาที)</>}
+      {!lp.going && lp.end && <> · จบการวน: {lp.end}</>}
+    </span>) : null;
+  const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS || b.TOOL_FAILS));
   return (
     <div className={`run-panel ${run.state}${mini ? " mini" : ""}`}>
       {mini ? (
         // folded (the default): one line, so the board keeps its room (owner 9 Nov 2026)
         <div className="run-line">
           <b>{stateText}</b>
-          {waitNote}
+          {waitNote}{loopNote}
           <div className="bar"><div style={{ width: `${pct}%` }} /></div>
           <span>งานเสร็จ {done}/{total}</span>
           {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
@@ -278,19 +292,20 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         <b>{stateText}</b>
         {by}
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
-        {waitNote}
+        {waitNote}{loopNote}
         {/* "จำนวนและเป้าหยุด" in the words of the run window (phase 7 item 190) */}
         <span className="muted small">{ser ? `พร้อมกัน ${ser.conc.toLocaleString()} งาน`
           + (ser.waiting && !ser.wait ? ` · ของที่คาเข้าแล้ว ${(ser.taken ?? 0).toLocaleString()}${ser.pieces != null ? `/${ser.pieces.toLocaleString()}` : ""} ชิ้น` : "")
-          + (run.inputs ? ` · ชุดละ ${run.inputs} ซอง` : "")
+          + (run.inputs ? ` · ส่งครั้งละ ${run.inputs} งาน` : "")
           : `${run.run_id} · ใส่ของ ${run.inputs} ซอง`}</span>
         <div className="bar"><div style={{ width: `${pct}%` }} /></div>
-        {ser && run.inputs > 0 && <span>ชุดเสร็จ <b>{ser.finished.toLocaleString()}</b>/{ser.total == null ? "∞" : ser.total.toLocaleString()}</span>}
+        {/* "ส่งซ้ำ" (phase 7 item 207, once "Input n ชุด"): how many times the new pieces went in and were done; sent once says nothing */}
+        {ser && run.inputs > 0 && ser.total !== 1 && <span>ส่งเสร็จ <b>{ser.finished.toLocaleString()}</b>{ser.total == null ? "" : `/${ser.total.toLocaleString()}`} ครั้ง</span>}
         {ser?.boxes && Object.entries(ser.boxes).map(([b, x]) => (
           <span key={b} className="lv-cap" title={`เพดานของ ${x.label} ในรอบนี้ · ของที่มาถึงตอนเต็มคาไว้หน้ากล่อง ไม่หาย`}>
             {x.label}: {[x.good != null && `ได้ผล ${x.made.toLocaleString()}/${x.good.toLocaleString()}`,
-              x.take != null && `รับ ${x.started.toLocaleString()}/${x.take.toLocaleString()}`,
-              x.at_once != null && `ทำอยู่ ${x.running}/${x.at_once}`].filter(Boolean).join(" · ")}</span>))}
+              x.at_once != null && `ทำอยู่ ${x.running}/${x.at_once}`,
+              x.gave_up != null && `ทำ ${x.gave_up} ครั้งติดไม่ได้ผล หยุดแล้ว`].filter(Boolean).join(" · ")}</span>))}
         <span>งานเสร็จ {done}/{total}</span>
         {held > 0 && <span className="lv-warning" title="ของที่ยังไม่ได้ทำตอนหยุด เก็บไว้ไม่หาย">เก็บไว้ {held}</span>}
         {(j.READY ?? 0) > 0 && <span className="muted">รอ {j.READY}</span>}
@@ -302,8 +317,8 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         {timeChip}
         {tokens > 0 && <span title={`token ของงานที่สำเร็จในรอบนี้ ${tokens.toLocaleString()}`}>🪙 {tokText(tokens)}</span>}
         {lost.tries > 0 && (
-          <span className="lv-warning" title={`รอบที่ล้มเหลว ${lost.tries} ครั้ง เสียเวลา ${secText(lost.seconds)} และ ${lost.tokens.toLocaleString()} token (ไม่นับรวมในตัวเลขเฉลี่ยของกล่อง)`}>
-            เสียไปกับรอบที่ล้มเหลว {lost.tokens > 0 ? `${tokText(lost.tokens)} token · ` : ""}{secText(lost.seconds)}</span>
+          <span className="lv-warning" title={`งานที่ทำไม่ผ่านแล้วลองใหม่ ${lost.tries} ครั้ง ใช้ไป ${lost.tokens.toLocaleString()} token · เวลาเครื่อง ${secText(lost.seconds)} คือเวลาของทุกครั้งบวกกัน งานที่ทำพร้อมกันนับแยกกัน จึงยาวกว่าเวลาที่รอจริง (ไม่นับรวมในตัวเลขเฉลี่ยของกล่อง)`}>
+            ลองใหม่ {lost.tries} ครั้ง · ใช้ไป {lost.tokens > 0 ? `${tokText(lost.tokens)} token · ` : ""}เวลาเครื่องรวม {secText(lost.seconds)}</span>
         )}
         {setStatsMode && (
           <span className="seg small" title="ตัวเลขเวลา · token · คะแนนบนกล่อง">
@@ -323,10 +338,15 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
       </div>
       {ser && (
         <div className="run-line small targets">
-          {Object.keys(t).length ? <span className="muted">เป้าหยุด (อันไหนถึงก่อน)</span> : <span className="muted">ไม่ได้ตั้งเป้าหยุด · หยุดเมื่อครบทุกชุด</span>}
+          {Object.keys(t).length ? <span className="muted">เงื่อนไขหยุด (อันไหนถึงก่อน)</span> : <span className="muted">ไม่ได้ตั้งเงื่อนไขหยุด · หยุดเมื่อทำครบ</span>}
           {t.results != null && <Target name="ชิ้นงาน" v={ser.results} max={t.results} text={`${ser.results.toLocaleString()}/${t.results.toLocaleString()}`} />}
           {t.tokens != null && <Target name="token" v={ser.tokens} max={t.tokens} text={`${kTok(ser.tokens)}/${kTok(t.tokens)}`} />}
           {t.minutes != null && <Target name="เวลา" v={ser.minutes} max={t.minutes} text={`${mm}:${String(ss).padStart(2, "0")}/${t.minutes}:00 นาที`} />}
+          {/* "งานพังครบ n" (phase 7 item 233): the jobs that gave up for good, as queue._failed counts them */}
+          {t.failed != null && <Target name="งานพัง" v={bad} max={t.failed} text={`${bad.toLocaleString()}/${t.failed.toLocaleString()} งาน`} />}
+          {/* "มีของเข้ากล่องเก็บของครบ n" (phase 7 item 239): what came into that store in this run (queue._stored) */}
+          {t.store != null && <Target name={`ของเข้า ${t.store.label ?? boxLabel(t.store.gate)}`} v={ser.stored ?? 0} max={t.store.n}
+            text={`${(ser.stored ?? 0).toLocaleString()}/${t.store.n.toLocaleString()} ชิ้น`} />}
           {Object.keys(t).length > 0 && <span className="muted">ถึงแล้ว{ser.how === "now" ? "หยุดทันที" : "ทำงานที่ค้างให้จบ"}</span>}
           {run.range && (run.range.group != null
             ? <span className="muted">· รันเฉพาะกรุ๊ป {run.range.group} ({run.range.boxes} กล่อง)

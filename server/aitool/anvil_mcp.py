@@ -32,7 +32,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.4.1"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
+VERSION = "0.5.0"  # toolchange.TOOL_LATEST on the Server says which one the team web gives now
 # The name Cloudflare in front of the owner's address lets through (phase 7 item 86: workers were refused, error
 # 1010, until the team's dev let this name in); which tool it is goes in X-Anvil-Tool.
 USER_AGENT = "ANVIL-worker/1"
@@ -704,7 +704,13 @@ TOOLS = [
         "{do:add_gate, key, gate(receive|send|or|xor|and|filter|memory|store|delay|timeout|buffer|valve), label, group, config:{}} · "
         "{do:remove_box, box} (read_box ก่อน) · {do:add_port, box, side(in|out), name} · "
         "{do:connect, from:{box, port}, to:{box, port}, max_hops(ใส่เมื่อท่อวน)} · {do:disconnect, from:{box, port}, to:{box, port}} · "
-        "{do:edit_text, box, old, new, agent(this_box|all_boxes เฉพาะ Agent ที่ใช้หลายกล่อง)} · box = รหัสกล่อง หรือ key ของกล่องที่เพิ่มก่อนหน้าในชุดนี้ · port = ชื่อช่อง (ถ้าซ้ำใช้รหัสช่อง)"),
+        "{do:edit_text, box, old, new, agent(this_box|all_boxes เฉพาะ Agent ที่ใช้หลายกล่อง)} · "
+        "จัดผัง: {do:add_group, key, label, detail, group(null=ชั้นบนสุด), x, y, w, h (x y ไม่ใส่ = วางให้)} · "
+        "{do:move_into, box(กล่อง เกต หรือกรุ๊ป), group(null=ชั้นบนสุด), x, y} (ท่อของมันไปที่เดิมทุกเส้น Server วางท่อผ่านขอบกรุ๊ปให้) · "
+        "{do:rename, box, label, detail} · {do:rename_port, box, side(in|out), port, name} · {do:remove_port, box, side, port} (ถอดท่อก่อนในชุดเดียวกัน) · "
+        "{do:set_fail_port, box, port(ช่องส่ง หรือ null)} · {do:place, items:[{box, x, y, w, h}]} (w h เฉพาะกรุ๊ป/สติกเกอร์) · "
+        "add_port ใช้กับกรุ๊ปได้ · group ของ add_box/add_gate ใช้ key ของกรุ๊ปที่เพิ่มในชุดนี้ได้ · "
+        "box = รหัสกล่อง หรือ key ของกล่องที่เพิ่มก่อนหน้าในชุดนี้ · port = ชื่อช่อง (ถ้าซ้ำใช้รหัสช่อง) · ทั้งชุดเข้าพร้อมกัน ไม่ต้องให้ใครออกจากผัง"),
      "inputSchema": {"type": "object", "properties": {"factory": {"type": "string"},
                                                       "changes": {"type": "array", "items": {"type": "object"}}},
                      "required": ["factory", "changes"], "additionalProperties": False}},

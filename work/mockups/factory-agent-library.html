@@ -1,0 +1,236 @@
+<div id="anvil-shelf-preview" lang="th">
+  <header class="an-top">
+    <div class="an-brand"><span class="an-logo"><i data-lucide="workflow"></i></span> ANVIL</div>
+    <span class="an-context"><i data-lucide="factory"></i><span data-current></span></span>
+    <label class="an-person"><span>ดูในมุมของ</span><select aria-label="ดูในมุมของสมาชิก"><option>Top</option><option>Big</option></select></label>
+  </header>
+  <div class="an-shell">
+    <aside><div class="an-label">โปรเจกต์</div><div class="an-group"><i data-lucide="folder-open"></i>โรงงานเฝ้าคู่แข่ง</div><nav aria-label="เลือกโรงงาน"></nav></aside>
+    <main>
+      <div class="an-board"><div class="an-board-label"><i data-lucide="git-fork"></i> ผังโรงงาน</div><div class="an-flow" aria-label="เลือกกล่องในผัง"></div></div>
+      <section class="an-shelf">
+        <div class="an-handle"></div>
+        <div class="an-head"><div><div class="an-heading"><i data-lucide="library-big"></i><h2>คลัง Agent</h2></div><div class="an-sub">โรงงาน <span data-current></span></div></div><button class="an-new"><i data-lucide="plus"></i>สร้าง Agent</button></div>
+        <form class="an-form" hidden><label>ชื่อ Agent ใหม่<input required maxlength="80" aria-label="ชื่อ Agent ใหม่"></label><button type="submit" class="an-new">สร้างในโรงงานนี้</button><button type="button" data-cancel>ยกเลิก</button></form>
+        <div class="an-tabs" role="group" aria-label="ขอบเขตคลัง"><button data-view="local">โรงงานนี้ <span data-count></span></button><button data-view="other"><i data-lucide="layers"></i>ค้นหาข้ามโรงงาน</button></div>
+        <div class="an-search"><i data-lucide="search"></i><input type="search" aria-label="ค้นหา Agent"></div>
+        <div class="an-bulk">
+          <label><input type="checkbox" data-all> เลือกทุกตัวที่ว่างในผลค้นหา</label>
+          <button type="button" data-bulk-delete disabled>ลบที่เลือก</button>
+        </div>
+        <div class="an-undo" role="status" hidden><span data-removed></span><button type="button" data-undo>เลิกทำ</button></div>
+        <div class="an-list"></div>
+        <section class="an-manager" hidden aria-labelledby="an-manage-heading">
+          <div class="an-manage-head"><h3 id="an-manage-heading"></h3><button type="button" data-dismiss>ปิด</button></div>
+          <form data-edit hidden>
+            <label>ชื่อ Agent<input name="agentName" required maxlength="80"></label>
+            <label>คำสั่งที่ Agent ใช้<textarea name="instructions" rows="3" maxlength="1000"></textarea></label>
+            <div class="an-detail" data-impact></div>
+            <div class="an-actions"><button type="submit" class="an-new">บันทึกการแก้ไข</button><button type="button" data-discard>ยกเลิก</button></div>
+          </form>
+        </section>
+        <div class="an-message" role="status"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<style>
+#anvil-shelf-preview{color-scheme:light dark;--paper:light-dark(#fff,#20242b);--ink:light-dark(#202936,#ecf1f7);--mut:light-dark(#59677a,#b3bfd0);--edge:light-dark(#dae0e8,#404955);--bg:light-dark(#f3f5f7,#191d23);--blue:light-dark(#245bc0,#a3c2ff);--pale:light-dark(#edf3ff,#25344d);--green:light-dark(#276548,#a5dbb6);box-sizing:border-box;background:var(--paper);color:var(--ink);font:14px/1.55 "Segoe UI",Tahoma,sans-serif;border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+#anvil-shelf-preview *{box-sizing:border-box}#anvil-shelf-preview [hidden]{display:none!important}
+#anvil-shelf-preview button,#anvil-shelf-preview input,#anvil-shelf-preview select{font:inherit;color:inherit}
+#anvil-shelf-preview button,#anvil-shelf-preview select{cursor:pointer;border:1px solid var(--edge);border-radius:7px;background:var(--paper);padding:5px 10px}
+#anvil-shelf-preview button:hover{background:var(--pale)}#anvil-shelf-preview button:disabled{cursor:default;color:var(--mut);background:var(--bg)}
+#anvil-shelf-preview svg{width:16px;height:16px;flex:none;vertical-align:middle}
+#anvil-shelf-preview .an-top,#anvil-shelf-preview .an-context,#anvil-shelf-preview .an-brand,#anvil-shelf-preview .an-person,#anvil-shelf-preview .an-group,#anvil-shelf-preview .an-board-label,#anvil-shelf-preview .an-head,#anvil-shelf-preview .an-heading,#anvil-shelf-preview .an-search,#anvil-shelf-preview .an-tabs,#anvil-shelf-preview .an-new{display:flex;align-items:center;gap:8px}
+#anvil-shelf-preview .an-top{padding:13px 18px;border-bottom:1px solid var(--edge);gap:18px;flex-wrap:wrap}
+#anvil-shelf-preview .an-brand{font-size:18px;font-weight:750;letter-spacing:2px}#anvil-shelf-preview .an-logo{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;background:var(--ink);color:var(--paper)}
+#anvil-shelf-preview .an-context{padding-left:16px;border-left:1px solid var(--edge)}#anvil-shelf-preview .an-person{margin-left:auto;color:var(--mut);font-size:12px}
+#anvil-shelf-preview .an-shell{display:grid;grid-template-columns:165px minmax(0,1fr)}#anvil-shelf-preview aside{padding:21px 9px;border-right:1px solid var(--edge)}#anvil-shelf-preview main{min-width:0}
+#anvil-shelf-preview .an-label,#anvil-shelf-preview .an-board-label,#anvil-shelf-preview .an-sub,#anvil-shelf-preview .an-detail{color:var(--mut);font-size:12px}
+#anvil-shelf-preview .an-label{padding:0 9px 15px}#anvil-shelf-preview .an-group{font-weight:600;padding:0 7px 9px}#anvil-shelf-preview nav{display:grid;gap:4px}
+#anvil-shelf-preview nav button{background:transparent;border:0;text-align:left;padding:9px 8px 9px 18px}#anvil-shelf-preview nav button[aria-pressed=true]{background:var(--pale);color:var(--blue);font-weight:650}
+#anvil-shelf-preview .an-board{padding:15px 18px 26px;background-color:var(--bg);background-image:radial-gradient(var(--edge) 1px,transparent 1px);background-size:14px 14px}
+#anvil-shelf-preview .an-flow{display:flex;align-items:center;justify-content:center;margin:20px 0 3px}
+#anvil-shelf-preview .an-node{display:block;position:relative;text-align:left;min-width:0;flex:0 1 170px;padding:10px 12px}
+#anvil-shelf-preview .an-node[aria-pressed=true]{border-color:var(--blue);box-shadow:0 0 0 2px var(--pale)}
+#anvil-shelf-preview .an-node small{display:block;color:var(--mut);overflow-wrap:anywhere}#anvil-shelf-preview .an-connector{width:22px;height:1px;background:var(--mut);flex:0 1 22px}
+#anvil-shelf-preview .an-shelf{padding:0 20px 12px;border-top:2px solid var(--blue)}
+#anvil-shelf-preview .an-handle{width:38px;height:3px;border-radius:4px;background:var(--edge);margin:5px auto 8px}
+#anvil-shelf-preview .an-head{justify-content:space-between;gap:10px}#anvil-shelf-preview h2{font-size:21px;letter-spacing:-.5px;margin:0}#anvil-shelf-preview .an-heading svg{width:21px;height:21px;color:var(--blue)}
+#anvil-shelf-preview .an-new{color:light-dark(#fff,#111d32);background:var(--blue);border-color:var(--blue)}#anvil-shelf-preview .an-new:hover{background:var(--blue);filter:brightness(.95)}
+#anvil-shelf-preview .an-tabs{border-bottom:1px solid var(--edge);gap:14px;margin:11px 0 12px;flex-wrap:wrap}
+#anvil-shelf-preview .an-tabs button{background:none;border:0;border-radius:0;color:var(--mut);border-bottom:2px solid transparent;padding:7px 2px;display:flex;align-items:center;gap:6px}
+#anvil-shelf-preview .an-tabs button[aria-pressed=true]{color:var(--blue);border-bottom-color:var(--blue);font-weight:650}
+#anvil-shelf-preview [data-count]{font-size:12px;padding:0 6px;border-radius:5px;background:var(--bg)}
+#anvil-shelf-preview .an-search{background:var(--bg);border:1px solid var(--edge);border-radius:7px;padding:3px 10px;color:var(--mut)}#anvil-shelf-preview .an-search input{background:transparent;border:0;width:100%;min-width:0;padding:5px}
+#anvil-shelf-preview .an-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--edge)}
+#anvil-shelf-preview .an-icon{display:grid;place-items:center;width:33px;height:33px;border-radius:9px;background:var(--pale);color:var(--blue)}
+#anvil-shelf-preview .an-row strong{display:block;overflow-wrap:anywhere;font-weight:600}#anvil-shelf-preview .an-row button{color:var(--blue)}#anvil-shelf-preview .an-message{color:var(--green);margin-top:8px;font-size:13px}#anvil-shelf-preview .an-message:empty{display:none}
+#anvil-shelf-preview .an-form{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;padding:12px 0}#anvil-shelf-preview .an-form label{flex:1 1 150px}#anvil-shelf-preview .an-form input{display:block;background:var(--paper);border:1px solid var(--edge);border-radius:7px;padding:6px;width:100%}
+@media(max-width:720px){#anvil-shelf-preview .an-shell{grid-template-columns:1fr}#anvil-shelf-preview aside{display:flex;align-items:center;gap:8px;padding:6px 12px;border:0;border-bottom:1px solid var(--edge);flex-wrap:wrap}#anvil-shelf-preview .an-label{display:none}#anvil-shelf-preview .an-group{font-size:12px;padding:0}#anvil-shelf-preview nav{display:flex;flex-wrap:wrap}#anvil-shelf-preview nav button{padding:6px}#anvil-shelf-preview .an-context{display:none}}
+@media(max-width:460px){#anvil-shelf-preview .an-shelf{padding:0 10px 10px}#anvil-shelf-preview .an-board{padding:8px 10px 12px}#anvil-shelf-preview .an-flow{margin:8px 0 0;align-items:stretch}#anvil-shelf-preview .an-node{padding:5px;font-size:12px}#anvil-shelf-preview .an-connector{align-self:center;flex-basis:8px}#anvil-shelf-preview .an-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}#anvil-shelf-preview .an-icon{display:none}#anvil-shelf-preview .an-row button{font-size:12px}#anvil-shelf-preview .an-person{gap:4px}}
+#anvil-shelf-preview .an-actions,#anvil-shelf-preview .an-manage-head,#anvil-shelf-preview .an-row-menu{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#anvil-shelf-preview .an-row-menu{grid-column:1/-1;padding:8px 10px;background:var(--bg);border-radius:8px}
+#anvil-shelf-preview .an-manage-head{justify-content:space-between}#anvil-shelf-preview .an-manager{margin:12px 0 4px;padding:14px;border:1px solid var(--edge);border-radius:9px;background:var(--bg)}
+#anvil-shelf-preview .an-manager h3{margin:0;font-size:16px;overflow-wrap:anywhere}
+#anvil-shelf-preview [data-edit]{display:grid;gap:8px;margin-top:8px}#anvil-shelf-preview [data-edit] label{display:grid;gap:3px}
+#anvil-shelf-preview [data-edit] input,#anvil-shelf-preview textarea{width:100%;padding:7px 9px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--edge);border-radius:6px}
+#anvil-shelf-preview [data-bulk-delete]:enabled,#anvil-shelf-preview .an-row .an-danger:enabled{color:light-dark(#a42d2d,#ffadad)}
+#anvil-shelf-preview .an-bulk,#anvil-shelf-preview .an-undo{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0}
+#anvil-shelf-preview .an-bulk label{display:flex;align-items:center;gap:7px;color:var(--mut);cursor:pointer}
+#anvil-shelf-preview input[type=checkbox]{width:17px;height:17px;accent-color:var(--blue);margin:0;cursor:pointer}
+#anvil-shelf-preview .an-undo{background:var(--pale);padding:6px 10px;border-radius:6px}
+#anvil-shelf-preview .an-pick{display:grid;place-items:center;min-height:32px;cursor:pointer}
+#anvil-shelf-preview .an-row:has(.an-pick input:checked){background:var(--pale)}
+@media(max-width:520px){#anvil-shelf-preview .an-row{grid-template-columns:22px minmax(0,1fr)}}
+@media(max-width:520px){#anvil-shelf-preview .an-row>.an-actions{grid-column:1/-1;justify-content:flex-start}}
+</style>
+<script>
+(()=>{
+ const root=document.getElementById('anvil-shelf-preview');
+ const el=s=>root.querySelector(s);
+ const factories=['เฝ้า 4 เขียนและรูป','เฝ้า 5 แปล'];
+ const steps=[['รับประเด็น','เขียนบทความ','จัดภาพประกอบ'],['รับต้นฉบับ','แปลบทความ','ตรวจภาษา']];
+ const seeds=[
+   [['w1','เรียบเรียงข่าวจากหลักฐาน','งานเขียน'],['w2','ตรวจชื่อบุคคลและคำสะกด','ตรวจต้นฉบับ'],['w3','เลือกภาพประกอบข่าว','งานภาพ']],
+   [['t1','แปลข่าวไทยเป็นอังกฤษ','งานแปล'],['t2','ตรวจคำทับศัพท์','ตรวจภาษา']]
+ ];
+ const button=(name,action)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=action;return b};
+ const tag=(name,cls,txt)=>{const e=document.createElement(name);e.className=cls;e.textContent=txt;return e};
+ let agents, slots, f, box, other, person;
+ let expanded=null, selected=null;
+ const marked=new Set();
+ let deleted=[[],[]];
+ const defaultInstructions={w1:'เรียบเรียงข่าวจากหลักฐานที่ให้มา ระบุแหล่งที่มาของแต่ละประเด็น',w2:'ตรวจชื่อบุคคลและคำสะกดเทียบกับต้นฉบับ',w3:'เลือกภาพที่ตรงกับประเด็นข่าว พร้อมเขียนคำบรรยายภาพ',t1:'แปลข่าวเป็นภาษาอังกฤษ โดยรักษาชื่อเฉพาะและตัวเลขตามต้นฉบับ',t2:'ตรวจคำทับศัพท์ให้ใช้รูปสะกดเดียวกันตลอดบทความ'};
+ const instructions=a=>a[3]??defaultInstructions[a[0].replace(/^(copy-)+/,'')]??'';
+ function restore(saved){
+   const p=saved?.privateContent;
+   const valid=p?.v===1 && [0,1].every(i=>Array.isArray(p.agents?.[i])&&p.agents[i].every(r=>Array.isArray(r)&&[3,4].includes(r.length)&&r.every(x=>typeof x==='string'))&&p.slots?.[i]?.length===3);
+   agents=(valid?p.agents:seeds).map(group=>group.map(a=>[...a])); slots=valid?p.slots.map(a=>[...a]):[[null,null,'w3'],[null,null,'t2']];
+   deleted=valid&&Array.isArray(p.deleted)&&p.deleted.length===2?p.deleted.map(batch=>[...batch]):[[],[]];
+   f=valid&&p.f===1?1:0;box=valid&&[0,1,2].includes(p.box)?p.box:1;other=valid&&p.other;person=valid&&p.person==='Big'?'Big':'Top';
+ }
+ function save(){window.openai?.setWidgetState?.({modelContent:{factory:factories[f],scope:other?'ค้นหาข้ามโรงงาน':'โรงงานนี้'},privateContent:{v:1,f,box,other,person,agents,slots,deleted}})?.catch(()=>{})}
+ function note(t=''){el('.an-message').textContent=t}
+ function closeManager(){selected=null;expanded=null;el('.an-manager').hidden=true}
+ function resetView(){closeManager();marked.clear();el('.an-search input').value='';el('.an-form').hidden=true;note()}
+ function openManager(id){
+   const a=agents[f].find(item=>item[0]===id);
+   if(!a||other)return;
+   const used=slots[f].indexOf(id);
+   selected={f,id};el('.an-form').hidden=true;el('.an-manager').hidden=false;
+   el('[data-edit]').hidden=false;
+   el('#an-manage-heading').textContent='แก้ไข “'+a[1]+'”';
+     el('[name=agentName]').value=a[1];el('[name=instructions]').value=instructions(a);
+     el('[data-impact]').textContent=used<0?'บันทึกแล้วสมาชิกในโรงงานนี้จะเห็นข้อมูลเดียวกัน':'การแก้ไขมีผลกับกล่อง “'+steps[f][used]+'” ในโรงงานนี้';
+     el('[name=agentName]').focus();
+ }
+ function finish(message){closeManager();render();note(message);save()}
+ for(const s of ['[data-dismiss]','[data-discard]'])el(s).onclick=()=>{closeManager();renderRows()};
+ el('[data-edit]').onsubmit=e=>{
+   e.preventDefault();if(selected?.f!==f||other)return;
+   const a=agents[f].find(item=>item[0]===selected.id);const name=el('[name=agentName]').value.trim();
+   if(!a||!name){el('[name=agentName]').focus();return}
+   a[1]=name;a[3]=el('[name=instructions]').value;finish('บันทึก “'+name+'” ใน '+factories[f]+' แล้ว');
+ };
+ function removeBatch(ids){
+   if(other)return;
+   const batch=agents[f].map((a,index)=>({a,index})).filter(({a})=>ids.has(a[0])&&!slots[f].includes(a[0]));
+   if(!batch.length)return;
+   deleted[f]=batch;
+   const removed=new Set(batch.map(({a})=>a[0]));
+   agents[f]=agents[f].filter(a=>!removed.has(a[0]));
+   removed.forEach(id=>marked.delete(id));finish('');
+ }
+ el('[data-bulk-delete]').onclick=()=>removeBatch(marked);
+ el('[data-undo]').onclick=()=>{
+   if(other||!deleted[f].length)return;
+   const count=deleted[f].length;
+   for(const {a,index} of deleted[f]){
+     const row=[...a];
+     if(agents[f].some(agent=>agent[0]===row[0])){row[3]=instructions(a);row[0]='restored-'+Date.now()+'-'+index}
+     agents[f].splice(index,0,row);
+   }
+   deleted[f]=[];finish('คืน Agent ทั้ง '+count+' ตัวแล้ว');
+ };
+ function visibleChecks(){return [...el('.an-list').querySelectorAll('input[type=checkbox]:enabled')]}
+ function syncBulk(){
+   const checks=visibleChecks(), all=el('[data-all]');
+   const ids=new Set(checks.map(c=>c.value));
+   for(const id of marked)if(!ids.has(id))marked.delete(id);
+   all.disabled=checks.length===0;all.checked=checks.length>0&&marked.size===checks.length;
+   all.indeterminate=marked.size>0&&!all.checked;
+   el('[data-bulk-delete]').disabled=!marked.size;
+   el('[data-bulk-delete]').textContent=marked.size?'ลบ '+marked.size+' ตัวที่เลือก':'ลบที่เลือก';
+ }
+ el('[data-all]').onchange=e=>{
+   for(const c of visibleChecks()){c.checked=e.target.checked;if(c.checked)marked.add(c.value);else marked.delete(c.value)}
+   syncBulk();
+ };
+ function render(){
+  root.querySelectorAll('[data-current]').forEach(e=>e.textContent=factories[f]);el('.an-person select').value=person;
+  el('nav').replaceChildren(...factories.map((n,i)=>{const b=button(n,()=>{f=i;box=1;other=false;resetView();render();save()});b.setAttribute('aria-pressed',String(f===i));return b}));
+  const flow=el('.an-flow');flow.replaceChildren();
+  steps[f].forEach((s,i)=>{if(i)flow.append(tag('span','an-connector',''));const b=button(s,()=>{box=i;note();render();save()});b.className='an-node';b.setAttribute('aria-pressed',String(box===i));b.append(tag('small','',agents[f].find(a=>a[0]===slots[f][i])?.[1]??(box===i?'กำลังเลือก Agent':'ยังไม่มี Agent')));flow.append(b)});
+  el('[data-count]').textContent=agents[f].length;
+  root.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.view==='other')===!!other)));
+  el('.an-search input').placeholder=other?'ค้นชื่อ Agent หรือโรงงานต้นทาง':'ค้นชื่อ Agent หรือหมวดในโรงงานนี้';
+  renderRows();
+ }
+ function renderRows(){
+  const list=el('.an-list');list.replaceChildren();const source=other?1-f:f;
+  el('.an-bulk').hidden=!!other;
+  el('.an-undo').hidden=!!other||!deleted[f].length;
+  el('[data-removed]').textContent='ลบ '+deleted[f].length+' ตัวจากโรงงานนี้แล้ว';
+  const q=el('.an-search input').value.trim().toLocaleLowerCase();
+  for(const agent of agents[source]){
+   const [id,name,category]=agent;
+   if(!(name+' '+category+' '+(other?factories[source]:'')).toLocaleLowerCase().includes(q))continue;
+   const row=tag('div','an-row','');const icon=tag('span','an-icon','');icon.innerHTML='<i data-lucide="bot" aria-hidden="true"></i>';
+   const info=tag('div','','');info.append(tag('strong','',name));
+   const used=slots[f].indexOf(id);
+   const copied=agents[f].some(a=>a[0]===id||a[0]==='copy-'+id);
+   info.append(tag('div','an-detail',other?'ต้นทาง · '+factories[source]:category+' · '+(used===-1?'ว่าง 1 ตัว':'ใช้อยู่ในกล่อง '+steps[f][used])));
+   const label=other?(copied?'มีในโรงงานนี้แล้ว':'คัดลอกมาโรงงานนี้'):(used===box?'อยู่ในกล่องนี้':used!==-1?'ใช้อยู่':'ใส่กล่องนี้');
+   const b=button(label,()=>{
+    if(other){agents[f].push(['copy-'+id,name,category,instructions(agent)]);note('คัดลอก “'+name+'” มาไว้ใน '+factories[f]+' แล้ว')}
+    else{slots[f][box]=id;note('ใส่ “'+name+'” ในกล่อง '+steps[f][box]+' แล้ว')}
+    render();save();
+   });b.disabled=other?copied:used!==-1;b.setAttribute('aria-label',label+' · '+name);
+   const actions=tag('div','an-actions','');actions.append(b);
+   if(!other){
+     const pick=tag('label','an-pick',''),check=document.createElement('input');
+     check.type='checkbox';check.value=id;check.disabled=used>=0;check.checked=!check.disabled&&marked.has(id);
+     check.setAttribute('aria-label','เลือก '+name);check.onchange=()=>{if(check.checked)marked.add(id);else marked.delete(id);syncBulk()};
+     pick.append(check);row.append(pick);
+   }else row.append(icon);
+   row.append(info,actions);
+   if(!other){
+     actions.append(button('แก้ไข',()=>openManager(id)));
+     const trash=button('',()=>removeBatch(new Set([id])));trash.className='an-danger';trash.disabled=used>=0;trash.innerHTML='<i data-lucide="trash-2" aria-hidden="true"></i>';trash.setAttribute('aria-label','ลบ '+name);trash.title=used<0?'ลบ '+name:'เอาออกจากกล่อง '+steps[f][used]+' ก่อนลบ';actions.append(trash);
+     const manage=button('⋯',()=>{const next=expanded===id?null:id;closeManager();expanded=next;note();renderRows();if(next)list.querySelector('.an-row-menu button')?.focus()});
+     manage.setAttribute('aria-label','เพิ่มเติม '+name);manage.setAttribute('aria-expanded',String(expanded===id));actions.append(manage);
+     if(expanded===id){
+       const menu=tag('div','an-row-menu','');menu.setAttribute('role','group');menu.setAttribute('aria-label','จัดการ '+name);
+       const duplicate=button('ทำสำเนา',()=>{const nextName=name+' (สำเนา)';agents[f].push(['dup-'+Date.now(),nextName,category,instructions(agent)]);finish('สร้าง “'+nextName+'” แล้ว')});
+       menu.append(duplicate);
+       if(used>=0)menu.append(button('เอาออกจากกล่อง',()=>{slots[f][used]=null;finish('เอา “'+name+'” ออกจากกล่อง '+steps[f][used]+' แล้ว · ยังอยู่ในคลัง')}));
+       row.append(menu);
+     }
+   }
+   list.append(row);
+  }
+  if(!list.children.length)list.append(tag('p','an-detail','ไม่พบ Agent ที่ตรงกับคำค้น'));
+  syncBulk();
+  globalThis.lucide?.createIcons({attrs:{width:16,height:16}});
+ }
+ el('.an-search input').oninput=()=>{closeManager();renderRows()};
+ root.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{other=b.dataset.view==='other';resetView();render();save()});
+ el('.an-new').onclick=()=>{closeManager();renderRows();el('.an-form').hidden=false;el('.an-form input').focus()};
+ el('[data-cancel]').onclick=()=>{el('.an-form').hidden=true};
+ el('.an-form').onsubmit=e=>{e.preventDefault();const input=el('.an-form input');const name=input.value.trim();if(!name){input.focus();return}agents[f].push(['new-'+Date.now(),name,'สร้างโดย '+person]);input.value='';other=false;resetView();render();note('สร้าง “'+name+'” ใน '+factories[f]+' แล้ว');save()};
+ el('.an-person select').onchange=e=>{person=e.target.value;note(person+' กำลังดูคลังของ '+factories[f]);save()};
+ restore(window.openai?.widgetState);render();
+ window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState;if(s){restore(s);render()}});
+})();
+</script>

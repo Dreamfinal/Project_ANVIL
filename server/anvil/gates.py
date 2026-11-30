@@ -136,6 +136,11 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
         from .memory import gate as memory_gate
         memory_gate(db, s, run, compiled, gid, pkt, _flow_name(db, s, run))
 
+    elif t == "claim":
+        # phase 7 item 191, 🎫 จองคิว: the first items of the list no one has taken yet, one piece each ("none" = all taken)
+        from .memory import claim
+        claim(db, s, run, compiled, gid, pkt, _flow_name(db, s, run))
+
     elif t == "delay":
         # count down per piece; the server's timer loop sends it on when the time is up
         db.gate_timers.insert_one({"_id": f"d:{pkt['_id']}", "kind": "delay", "run_id": run["_id"], "gate": gid,
@@ -522,6 +527,9 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
         elif t == "memory":
             from .memory import run_detail
             info.update(detail=run_detail(db, run["_id"], gid))
+        elif t == "claim":
+            from .memory import claim_detail
+            info.update(detail=claim_detail(db, run["_id"], gid))
         out[gid] = info
     return out
 

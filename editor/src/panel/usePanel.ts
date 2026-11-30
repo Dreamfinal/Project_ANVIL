@@ -6,9 +6,8 @@ import { DEFAULT_GROUP, MAIN_GROUP, emptyPanel, isChanged, isRandom, orderGroups
 import { setMainCount } from "./mainCount";
 
 /** The data of one box's control panel for the tuning screen (phase 7 item 204): the two files, the Main group,
- *  AGENTS.md ที่ใช้จริง from the server, saving, and เลิกทำ. The load / save / build rules are the ones the old
- *  PanelScreen.tsx has (each with the owner's reason there); that screen stays only while คุณTop tries this one,
- *  and goes with item 204. */
+ *  AGENTS.md ที่ใช้จริง from the server, saving, and เลิกทำ. (The panel screen before item 204 had these same rules;
+ *  it was removed 29 Nov 2026 when คุณTop took the new one, and the owner's reasons for each rule moved here.) */
 
 // the last few panels opened stay in memory, so switching between boxes does not download them again
 const cache = new Map<string, unknown>();
@@ -79,7 +78,7 @@ export function usePanel({ panel, agentsMd, onSaved, showText }: { panel: PanelR
   const own = useMemo(() => doc?.controls ?? [], [doc]);
   const mainIds = useMemo(() => new Set((mainDoc?.controls ?? []).map((c) => c.id)), [mainDoc]);
   // Main first, then the box's own controls (one with a Main control's id is left out, like the server),
-  // sorted by the box's group order: top = most important
+  // sorted by the box's group order: top = most important (owner 10 Nov 2026: "เรียงลำดับความสำคัญได้")
   const controls = useMemo(() => orderGroups([...(mainDoc?.controls ?? []).map((c) => ({ ...c, group: MAIN_GROUP })),
     ...own.filter((c) => !mainIds.has(c.id))], doc?.group_order), [mainDoc, own, mainIds, doc?.group_order]);
   const allGroups = useMemo(() => [...new Set(controls.map((c) => c.group || DEFAULT_GROUP))], [controls]);
@@ -90,7 +89,9 @@ export function usePanel({ panel, agentsMd, onSaved, showText }: { panel: PanelR
   const randoms = useMemo(() => controls.filter(isRandom), [controls]);
   const rules = useMemo(() => doc?.clashes ?? [], [doc]);
 
-  // ---- AGENTS.md ที่ใช้จริง, a moment after the last change; only the answer to the latest ask is shown
+  // ---- AGENTS.md ที่ใช้จริง, a moment after the last change (the whole text only while it is shown: for 20,000
+  // controls it is about 1 MB). Only the answer to the latest ask is shown (owner 10 Nov 2026: the line count
+  // "บางทีมันอัพเดท … บางทีก็นิ่งแบบเดิม": an older, slower answer came back after a newer one and put the old text back)
   const buildSeq = useRef(0);
   useEffect(() => {
     if (!vals) return;
@@ -98,11 +99,14 @@ export function usePanel({ panel, agentsMd, onSaved, showText }: { panel: PanelR
       const my = ++buildSeq.current;
       api.panelBuild(agentsMd, ctrlRef, vals, showText).then((b) => { if (my === buildSeq.current) { setBuild(b); setBuildErr(""); } })
         .catch((e) => { if (my === buildSeq.current) setBuildErr((e as Error).message); });
-    }, showText ? 60 : 40);
+    }, showText ? 60 : 40); // without the text the answer is small, so ask sooner
     return () => window.clearTimeout(t);
   }, [vals, ctrlRef, agentsMd, showText, mainRef]);
 
-  // ---- values are saved a moment after the last turn, one save at a time, always the values on screen then
+  // ---- values are saved a moment after the last turn (section 7, method 7), one save at a time, always the values
+  // on screen at that moment (owner 18 Nov 2026: a Main card switched off still went into AGENTS.md. A press made
+  // while the previous save was on its way was dropped: that save ended, said "บันทึกแล้ว", and its "not dirty"
+  // stopped the timer that would have saved the press. Closing the panel within the wait dropped the last press too.)
   const valsNow = useRef(vals);
   valsNow.current = vals;
   const dirtyNow = useRef(dirty);
@@ -110,6 +114,7 @@ export function usePanel({ panel, agentsMd, onSaved, showText }: { panel: PanelR
   const saveTo = useRef({ ctrlRef, count: own.length });
   saveTo.current = { ctrlRef, count: own.length };
   const saving = useRef<Promise<boolean>>(Promise.resolve(true));
+  /** save the values on screen now, after any save still on its way (so an older one never lands last) */
   const saveVals = useCallback((): Promise<boolean> => {
     const run = saving.current.then(async () => {
       const v = valsNow.current;
@@ -119,6 +124,7 @@ export function usePanel({ panel, agentsMd, onSaved, showText }: { panel: PanelR
         setValRef(ref);
         setSaveErr("");
         saved.current({ controls: saveTo.current.ctrlRef, values: ref, count: saveTo.current.count, preset: v.preset });
+        // turned again while this was saving: still unsaved, the timer of that press saves it
         if (valsNow.current === v) { dirtyNow.current = false; setDirty(false); }
         return true;
       } catch (e) { setSaveErr(`บันทึกไม่ได้: ${(e as Error).message}`); return false; }
@@ -131,6 +137,7 @@ export function usePanel({ panel, agentsMd, onSaved, showText }: { panel: PanelR
     const t = window.setTimeout(saveVals, 700);
     return () => window.clearTimeout(t);
   }, [vals, dirty, saveVals]);
+  // the screen goes away some other way while a press waits to be saved: save it anyway
   useEffect(() => () => { if (dirtyNow.current) void saveVals(); }, [saveVals]);
 
   // ---- เลิกทำ: the values (and the skill order) before each press; a drag of one control is one step

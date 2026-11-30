@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANVIL · ลิงก์อ่าน</title>
+<!-- 🔗 ลิงก์อ่าน (phase 7 item 237): ANVIL's plain page of a link, the files in the store as a list. A factory that
+     wants its own view gives the link a .html of its own; that page reads the same two calls as this one:
+     ./<secret>/pieces and ./<secret>/files/<sha256>. -->
+<style>
+body { margin:0; font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif; color:#1f2328; background:#f6f8fa; font-size:15px; line-height:1.6; }
+header { background:#24292f; color:#fff; padding:10px 20px; } header span { color:#c9d1d9; font-size:13px; margin-left:12px; }
+main { max-width:1100px; margin:0 auto; padding:16px 20px 60px; }
+.piece { background:#fff; border:1px solid #d8dee4; border-radius:8px; padding:10px 14px; margin:0 0 10px; }
+.muted { color:#59636e; font-size:13px; }
+button { font:inherit; font-size:14px; border:none; background:none; color:#0b5cad; text-decoration:underline; cursor:pointer; padding:0; margin-right:14px; }
+pre { white-space:pre-wrap; background:#fafbfc; border:1px solid #d8dee4; border-radius:6px; padding:10px; max-height:70vh; overflow:auto; }
+</style>
+</head>
+<body>
+<header><b>ANVIL · ลิงก์อ่าน</b><span id="hdr"></span></header>
+<main id="app"><p class="muted">กำลังโหลด…</p></main>
+<script>
+(async () => {
+  const base = location.pathname.replace(/\/+$/, '');
+  const app = document.getElementById('app');
+  const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k.startsWith('on')) n[k] = v; else n.setAttribute(k, v); } n.append(...kids); return n; };
+  const r = await fetch(base + '/pieces');
+  if (!r.ok) { app.replaceChildren(el('p', {}, 'เปิดลิงก์นี้ไม่ได้ (อาจถูกปิดหรือเปลี่ยนรหัสแล้ว)')); return; }
+  const d = await r.json();
+  document.getElementById('hdr').textContent = d.factory + ' · ' + d.store + ' · ' + d.pieces.length + ' ชิ้น';
+  const TEXT = /\.(md|txt|json|csv|log)$/i;
+  const show = async (it, box) => {
+    const b = await (await fetch(base + '/files/' + it.sha256)).blob();
+    if (TEXT.test(it.name)) { box.replaceChildren(el('pre', {}, await b.text())); return; }
+    const a = el('a', { href: URL.createObjectURL(b), download: it.name }); a.click();
+  };
+  app.replaceChildren(...(d.pieces.length ? d.pieces.map(p => {
+    const box = el('div');
+    return el('div', { class: 'piece' },
+      el('div', { class: 'muted' }, p.at ? new Date(p.at).toLocaleString('th-TH') : ''),
+      el('div', {}, ...p.items.map(it => el('button', { type: 'button', onclick: () => show(it, box) }, (TEXT.test(it.name) ? '📄 ' : '⬇ ') + it.name))),
+      box);
+  }) : [el('p', {}, 'ยังไม่มีของในกล่องนี้')]));
+})();
+</script>
+</body>
+</html>

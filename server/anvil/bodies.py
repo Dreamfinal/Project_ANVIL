@@ -179,17 +179,26 @@ class StockRestore(Pick):
 
 class StockRedo(Pick):
     """"↻ ทำใหม่ที่ …" (phase 7 item 173): failed pieces kept in the 📥 กล่องเก็บของ store go back to the way in of the
-    box that failed, as that job got them, waiting for "▶" there. They leave the store."""
+    box that failed, as that job got them, waiting for "▶" there. They leave the store.
+    box (item 196): pieces held there on purpose (not failed) go, on their story, to this box the owner picked (one the
+    story passed before the box it came out of) · only with ids · port: the box's way in, when it has several."""
     version_id: Text
     store: Text
+    box: Text | None = None
+    port: Text | None = None
 
 
 # ---------------------------------------------------------------- 🖥 machines and members (phase 7 item 124)
 
 class MemberApprove(Strict):
     """Let a member in with the rights picked on the machines tab. Never guessed: a role left out or mistyped was
-    taken as "edit", the larger right."""
-    role: Literal["edit", "view"]
+    taken as "edit", the larger right. "admin" = "edit" and ▶ รัน on the machines picked (members.ROLES)."""
+    role: Literal["admin", "edit", "view"]
+
+
+class MemberRoleSet(Strict):
+    """🛡 The right of someone already let in, changed (members.set_role): said every time, never guessed."""
+    role: Literal["admin", "edit", "view"]
 
 
 class WorkerPause(Strict):
@@ -247,6 +256,26 @@ class ValveSet(Strict):
     open: bool
 
 
+class TeamValveSet(Strict):
+    """The same switch from the team web: the factory is the one in the path (/api/team/flows/{name}/valves)."""
+    gate: Text
+    open: bool
+
+
+# ---- 🔗 ลิงก์อ่าน of a 📥 กล่องเก็บของ (phase 7 item 237 · readlink.py): the factory is the one in the path
+
+class ReadLinkGate(Strict):
+    """Make, renew, close or set the plain page of the link of this store: one route each."""
+    gate: Text
+
+
+class ReadLinkPage(Strict):
+    """The factory's own .html (uploaded first with PUT /api/blobs/<sha256>) as the page of the link."""
+    gate: Text
+    sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    name: Text
+
+
 class InboxClear(Strict):
     """"ทิ้งของที่รออยู่" of one 📥 ช่องรับ. No inbox given was every inbox of the factory."""
     inbox: Text
@@ -296,20 +325,31 @@ class RunInput(Strict):
         return self
 
 
+class StoreTarget(Strict):
+    """"มีของเข้ากล่องเก็บของครบ n ชิ้น" (phase 7 item 239): gate = a 📥 store of the flow (queue._clean_limits checks it
+    is one) · n = pieces that came into it in this run."""
+    gate: Text
+    n: Annotated[int, Field(ge=1, le=10**6)]
+
+
 class StopTargets(Strict):
-    """Stop the whole run when this many results (at the flow's end) / tokens / minutes, whichever comes first."""
+    """Stop the whole run when this many results (at the flow's end) / tokens / minutes / jobs that gave up for good
+    (failed, phase 7 item 233) / pieces into one 📥 store (store, item 239), whichever comes first."""
     results: Annotated[int, Field(ge=1, le=10**9)] | None = None
     tokens: Annotated[int, Field(ge=1, le=10**13)] | None = None
     minutes: Annotated[int, Field(ge=1, le=10**6)] | None = None
+    failed: Annotated[int, Field(ge=1, le=10**6)] | None = None
+    store: StoreTarget | None = None
 
 
 MAX_FEED = 1_000_000  # pieces or sets one run takes in (queue.MAX_SETS keeps new sets lower)
 
 
 class Feed(Strict):
-    """"รับเข้าไม่เกิน" of the whole run: n = this many (new pieces: sets · what waits: pieces), all = true = every
-    piece that waits now (with new pieces: on and on until a stop target). Exactly one of the two: nothing sent is
-    never "all" (หลักที่ 2)."""
+    """How much goes into the run (once "รับเข้าไม่เกิน" / "Input"): n = this many (new pieces: sets, the run window
+    sends 1 = "ส่งครั้งเดียว" · what waits: pieces, "หยิบ n ชิ้น"), all = true = every piece that waits now (with new
+    pieces: "ส่งซ้ำ", on and on until a stop target; phase 7 item 207). Exactly one of the two: nothing sent is never
+    "all" (หลักที่ 2)."""
     n: Annotated[int, Field(ge=1, le=MAX_FEED)] | None = None
     all: Literal[True] | None = None
 
@@ -321,17 +361,30 @@ class Feed(Strict):
 
 class BoxLimits(Strict):
     """One box's row of the limits table (phase 7 item 190, owner 22 Nov 2026: "3 ระบบนี้มันตั้งค่าแยกกันได้"), each on
-    its own: at_once = no more than this many of its jobs at once · take = start this many jobs, then take no more
-    (a job that fails counts) · good = go on until it has sent this many pieces on (a job that fails, or sends
-    nothing, does not count: owner "งานพังไม่นับสิ มันจะยัง 29 อยู่"). What comes to a full box waits in front of it."""
+    its own: at_once = no more than this many of its jobs at once ("Session") · good = go on until it has sent this
+    many pieces on ("Output"; a job that fails, or sends nothing, does not count: owner "งานพังไม่นับสิ มันจะยัง 29
+    อยู่"). What comes to a full box waits in front of it. Its "Input" (take: start this many jobs, then no more) is
+    gone since phase 7 item 207 (owner 28 Nov 2026: "งงชิบหาย ตัด input ออก"): sent, it is refused as unknown."""
     at_once: Annotated[int, Field(ge=1, le=10_000)] | None = None
-    take: Annotated[int, Field(ge=1, le=MAX_FEED)] | None = None
     good: Annotated[int, Field(ge=1, le=MAX_FEED)] | None = None
 
     @model_validator(mode="after")
     def _some(self):
-        if self.at_once is None and self.take is None and self.good is None:
-            raise ValueError("เพดานกล่อง: ตั้งอย่างน้อย 1 ช่อง (at_once / take / good) หรือไม่ต้องส่งกล่องนั้นมา")
+        if self.at_once is None and self.good is None:
+            raise ValueError("เพดานกล่อง: ตั้งอย่างน้อย 1 ช่อง (at_once / good) หรือไม่ต้องส่งกล่องนั้นมา")
+        return self
+
+
+class LoopGap(Strict):
+    """"พักระหว่างรอบ" of "ทำงานไปเรื่อยๆ" (phase 7 item 234): each wait drawn at random, min to max minutes (min = max:
+    that many each time)."""
+    min: Annotated[int, Field(ge=1, le=1440)]
+    max: Annotated[int, Field(ge=1, le=1440)]
+
+    @model_validator(mode="after")
+    def _order(self):
+        if self.min > self.max:
+            raise ValueError("พักระหว่างรอบ: นาทีน้อยสุด (min) ต้องไม่มากกว่านาทีมากสุด (max)")
         return self
 
 
@@ -345,12 +398,23 @@ class RunLimits(Strict):
     boxes: Annotated[dict[Text, BoxLimits], Field(max_length=2000)] = {}
     stop: StopTargets = StopTargets()
     how: Literal["finish", "now"] = "finish"
+    # "ทำงานไปเรื่อยๆ จนกว่าจะกดหยุดเอง" (phase 7 item 234): a round that ends starts the next with the same settings
+    # (Output counted per round), after gap when given; only with loop
+    loop: bool = False
+    gap: LoopGap | None = None
+
+    @model_validator(mode="after")
+    def _gap(self):
+        if self.gap is not None and not self.loop:
+            raise ValueError("พักระหว่างรอบ (gap) ใช้คู่กับ 🔁 วนรอบใหม่ (loop: true) เท่านั้น")
+        return self
 
     def plain(self) -> dict[str, Any]:
         """What queue.start_run takes."""
         return {"at_once": self.at_once, "feed": "all" if self.feed.all else self.feed.n,
                 "boxes": {b: lim.model_dump(exclude_none=True) for b, lim in self.boxes.items()},
-                "stop": self.stop.model_dump(exclude_none=True), "how": self.how}
+                "stop": self.stop.model_dump(exclude_none=True), "how": self.how,
+                **({"loop": True, **({"gap": self.gap.model_dump()} if self.gap else {})} if self.loop else {})}
 
 
 class RunRange(Strict):
@@ -405,6 +469,8 @@ class _RunWith(Strict):
     def _pick(self):
         if self.pick is not None and self.take is None:
             raise ValueError("เลือกชิ้นที่จะรัน (pick) ได้เฉพาะตอนทำต่อของที่คาอยู่ (take)")
+        if self.pick is not None and self.limits is not None and self.limits.loop:
+            raise ValueError("🔁 วนรอบใหม่ ใช้กับโหมดโฟกัสไม่ได้ (ชิ้นที่เลือกทำได้ครั้งเดียว)")
         return self
 
     @model_validator(mode="after")
@@ -417,8 +483,12 @@ class _RunWith(Strict):
             raise ValueError("เฝ้ากล่อง ใส่ของใหม่พร้อมกันไม่ได้ · รอบนี้ทำของที่คาอยู่และของที่ไหลมาถึงเท่านั้น")
         if self.pick is not None:
             raise ValueError("เฝ้ากล่อง ใช้กับโหมดโฟกัสไม่ได้ (งานที่จะมาถึงยังเลือกไม่ได้)")
+        if self.limits is not None and self.limits.loop:
+            raise ValueError("เฝ้ากล่อง ใช้กับ 🔁 วนรอบใหม่ไม่ได้ · เฝ้ากล่องรองานที่ไหลมาอยู่แล้ว")
+        # any stop target will do, งานพังครบ and ของเข้ากล่องเก็บของ too (phase 7 item 239): one that may never come
+        # is the owner's call, as "ทำงานไปเรื่อยๆ" is, and the window says so
         if self.limits is None or (self.limits.feed.all and not self.limits.stop.model_dump(exclude_none=True)):
-            raise ValueError("เฝ้ากล่อง ต้องตั้งรับเข้าไม่เกินกี่ชิ้น หรือเป้าหยุดทั้งรอบอย่างน้อย 1 ข้อ (ได้ผลครบ / ใช้ token ครบ / เวลาผ่านไป) ไม่อย่างนั้นจะรอไม่หยุด")
+            raise ValueError("เฝ้ากล่อง ต้องตั้งหยิบกี่ชิ้น หรือ Output / เงื่อนไขหยุดอย่างน้อย 1 ข้อ ไม่อย่างนั้นจะรอไม่หยุด")
         return self
 
     def run_kw(self) -> dict[str, Any]:
@@ -451,6 +521,16 @@ class RunStart(_RunWith):
 class TeamRunStart(_RunWith):
     """▶ รัน from the team web: every job goes to the member's own machine, so no machines to pick, no inboxes."""
     version_id: Text
+
+
+class TeamRunOn(TeamRunStart):
+    """🛡 ▶ รัน of a แอดมิน on the machines picked (the Server's too): workers = the run's machines, said every time
+    (a run without it is TeamRunStart, on their own machine) · box_workers = box → its machines, as the owner's."""
+    workers: Machines
+    box_workers: dict[Text, Machines] | None = None
+
+    def machines(self) -> tuple[list[str], dict[str, list[str]] | None]:
+        return list(self.workers), {k: list(v) for k, v in self.box_workers.items()} if self.box_workers else None
 
 
 class RunBox(Strict):
@@ -502,6 +582,11 @@ class RunGroup(TeamRunGroup):
     def opts(self) -> dict[str, Any]:
         return {**super().opts(), "workers": list(self.workers) if self.workers else None,
                 "box_workers": {k: list(v) for k, v in self.box_workers.items()} if self.box_workers else None}
+
+
+class TeamRunGroupOn(RunGroup):
+    """🛡 several factories, a แอดมิน's run on the machines picked: workers said every time (as TeamRunOn)."""
+    workers: Machines
 
 
 # ---------------------------------------------------------------- 🗂 flows, projects, editing together, the team's
@@ -670,6 +755,13 @@ class LiveSync(TeamLiveSync):
     takeover: Text | None = None
 
 
+class LiveKick(Strict):
+    """🚪 Send one open page out of a flow for a while (live.kick; owner only): its cid as the room lists it (people),
+    and for how many minutes it may not come back (no default: the caller says)."""
+    cid: Annotated[str, StringConstraints(min_length=1, max_length=40)]
+    minutes: Annotated[int, Field(ge=1, le=30)]
+
+
 # ---- 🧰 the AI tool (phase 7 item 189 · toolchange.py) · Sha is the one above
 
 TOOL_TEXT_MAX = 20_000  # one sentence or paragraph of AGENTS.md changed at a time, not the whole file
@@ -771,8 +863,9 @@ class ToolSetFiles(Strict):
 ToolKey = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,19}$")]  # a new box's name within one request
 PortName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 # the gates the tool may add: not a clock (it starts runs by itself), not "not" (it cannot run)
-TOOL_GATES = ("receive", "send", "or", "xor", "and", "filter", "memory", "store", "delay", "timeout", "buffer", "valve")
-TOOL_ADD_MAX, TOOL_REMOVE_MAX, TOOL_PIPES_MAX = 10, 5, 30
+TOOL_GATES = ("receive", "send", "or", "xor", "and", "filter", "memory", "claim", "store", "delay", "timeout", "buffer", "valve")
+TOOL_ADD_MAX, TOOL_REMOVE_MAX, TOOL_PIPES_MAX = 10, 5, 60  # pipes 30 → 60 (item 228: the judges of เฝ้า 4 in one request)
+TOOL_CHANGES_MAX = 120  # 50 → 120 (item 228, the same)
 
 
 class ToolAddBox(Strict):
@@ -835,7 +928,109 @@ class ToolDisconnect(Strict):
     to: ToolEnd
 
 
-ToolChange = Annotated[ToolEditText | ToolSetFiles | ToolAddBox | ToolAddGate | ToolRemoveBox | ToolAddPort | ToolConnect | ToolDisconnect,
+# ---- the layout of a flow (phase 7 item 228; plan: data/เครื่องมือAIทีม/แผนขั้น6.md): groups, moving into them,
+# names, ports, places · owner 30 Nov 2026, after the judges of เฝ้า 4 went in with everybody sent out: a change of
+# that size goes in as one, through the same checks, nobody sent out
+Coord = Annotated[int, Field(ge=-200_000, le=200_000)]
+Size = Annotated[int, Field(ge=40, le=200_000)]
+Detail = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+TOOL_PLACE_MAX = 300
+
+
+def _both_or_neither(m: Any) -> Any:
+    if (m.x is None) != (m.y is None):
+        raise ValueError("ใส่ x กับ y คู่กัน หรือไม่ใส่ทั้งคู่ (ไม่ใส่ = Server วางให้ใต้ของที่มีอยู่)")
+    return m
+
+
+class ToolAddGroup(Strict):
+    """A new group. group = the group it goes in, or null = the top of the flow (said, never guessed). x, y = where
+    in it (both or neither: neither = below what is there) · w, h its size. Its ports come with the pipes through it
+    (connect), or add_port names one. The changes after it name it by key."""
+    do: Literal["add_group"]
+    key: ToolKey
+    label: Text
+    detail: Detail = ""
+    group: Text | None
+    x: Coord | None = None
+    y: Coord | None = None
+    w: Size = 420
+    h: Size = 260
+
+    @model_validator(mode="after")
+    def _xy(self):
+        return _both_or_neither(self)
+
+
+class ToolMoveInto(Strict):
+    """A box, gate or group goes into another group (null = the top of the flow). Every pipe of it still goes where
+    it went: the pieces through the frames of groups are laid again. x, y as add_group's."""
+    do: Literal["move_into"]
+    box: Text
+    group: Text | None
+    x: Coord | None = None
+    y: Coord | None = None
+
+    @model_validator(mode="after")
+    def _xy(self):
+        return _both_or_neither(self)
+
+
+class ToolRename(Strict):
+    """The name and / or the detail of a box, gate or group ("" = no detail)."""
+    do: Literal["rename"]
+    box: Text
+    label: Text | None = None
+    detail: Detail | None = None
+
+    @model_validator(mode="after")
+    def _something(self):
+        if self.label is None and self.detail is None:
+            raise ValueError("rename ต้องบอก label หรือ detail อย่างน้อยหนึ่งอย่าง")
+        return self
+
+
+class ToolRenamePort(Strict):
+    """A port of a box or a group gets another name (its id, and so its pipes, stay)."""
+    do: Literal["rename_port"]
+    box: Text
+    side: Literal["in", "out"]
+    port: PortName
+    name: PortName
+
+
+class ToolRemovePort(Strict):
+    """A port with no pipe at it goes (disconnect its pipes first, in the same request)."""
+    do: Literal["remove_port"]
+    box: Text
+    side: Literal["in", "out"]
+    port: PortName
+
+
+class ToolSetFailPort(Strict):
+    """The way out a box's work goes when it fails (พักงาน): one of its outputs, or null = none (said)."""
+    do: Literal["set_fail_port"]
+    box: Text
+    port: PortName | None
+
+
+class ToolPlaceItem(Strict):
+    """Where one box, gate, group or sticker sits in its group; w, h only for a group or a sticker."""
+    box: Text
+    x: Coord
+    y: Coord
+    w: Size | None = None
+    h: Size | None = None
+
+
+class ToolPlace(Strict):
+    """Places only: who drags it later wins (as on the screen)."""
+    do: Literal["place"]
+    items: Annotated[list[ToolPlaceItem], Field(min_length=1, max_length=TOOL_PLACE_MAX)]
+
+
+ToolChange = Annotated[ToolEditText | ToolSetFiles | ToolAddBox | ToolAddGate | ToolRemoveBox | ToolAddPort | ToolConnect | ToolDisconnect
+                       | ToolAddGroup | ToolMoveInto | ToolRename | ToolRenamePort | ToolRemovePort | ToolSetFailPort | ToolPlace,
                        Field(discriminator="do")]
 
 
@@ -843,7 +1038,7 @@ class ToolChangesTry(Strict):
     """ลอง: what these changes would do. Nothing is written: not the room, not the library, not the history.
     base = what was read of every box whose words or files change or that is removed (and of no other)."""
     base: Annotated[dict[Text, ToolBase], Field(max_length=50)]
-    changes: Annotated[list[ToolChange], Field(min_length=1, max_length=50)]
+    changes: Annotated[list[ToolChange], Field(min_length=1, max_length=TOOL_CHANGES_MAX)]
 
     @model_validator(mode="after")
     def _few(self):
@@ -854,7 +1049,9 @@ class ToolChangesTry(Strict):
             raise ValueError(f"ลบกล่องได้ครั้งละไม่เกิน {TOOL_REMOVE_MAX}")
         if n("connect", "disconnect") > TOOL_PIPES_MAX:
             raise ValueError(f"ต่อ/ถอดท่อได้ครั้งละไม่เกิน {TOOL_PIPES_MAX} เส้น")
-        keys = [c.key for c in self.changes if c.do in ("add_box", "add_gate")]
+        if n("add_group") > TOOL_ADD_MAX:
+            raise ValueError(f"เพิ่มกรุ๊ปได้ครั้งละไม่เกิน {TOOL_ADD_MAX}")
+        keys = [c.key for c in self.changes if c.do in ("add_box", "add_gate", "add_group")]
         if len(keys) != len(set(keys)):
             raise ValueError("key ของกล่องใหม่ซ้ำกันในชุดเดียว")
         return self
@@ -900,9 +1097,12 @@ class PublishAgent(Strict):
 
 
 class TeamPublish(Strict):
-    """The flow as the member has it in the team web, with the Agents it carries: a version to run."""
+    """The flow as the member drew it in the team web: a version to run, its boxes' Agents from the factory library
+    (phase 7 item 221). agents: what a team web from before item 221 still sends, the copies its browser keeps.
+    Not used to run (they were the bug), only to tell that page which Agents it holds old. Kept just until the
+    new team web is on Cloudflare, then taken out (left out here = the new web)."""
     flow: FlowDoc
-    agents: Annotated[list[PublishAgent], Field(max_length=MAX_IDS)]
+    agents: Annotated[list[PublishAgent], Field(max_length=MAX_IDS)] | None = None
 
 
 class NoteCreate(Strict):
@@ -1234,6 +1434,10 @@ class JobProgress(Strict):
     quiet: int | None = None
 
 
+class WriterLease(Strict):
+    token: Token
+
+
 class JobBeat(Strict):
     """The lease kept: the job's token, and how it goes (progress: left out by a script and by older workers)."""
     token: Token
@@ -1288,7 +1492,7 @@ class JobComplete(_JobEnd):
 
 class JobFail(_JobEnd):
     """A job failed: why, and whether to try it again, said out loud (none sent or the text "false" was tried again).
-    kind = the check that failed (READ_CHECK, QC_SCORE, PANEL_CHECK, AFTER_CHECK, WORKER_PYTHON, FORM_CHECK …): the
+    kind = the check that failed (READ_CHECK, AGENT_TOOLS, QC_SCORE, PANEL_CHECK, AFTER_CHECK, WORKER_PYTHON, FORM_CHECK …): the
     ones in queue.FAIL_KINDS are counted on the box, any other is kept as a plain failure."""
     error: str
     retryable: bool

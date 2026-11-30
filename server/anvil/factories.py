@@ -75,9 +75,11 @@ GROUPS = "run_groups"
 
 
 def start_group(db: Database, version_id: str, names: list[str], opts: dict[str, Any], member: dict[str, Any] | None,
-                load: Callable[[str], dict[str, Any]], publish: Callable[[str, dict[str, Any]], str]) -> dict[str, Any]:
+                load: Callable[[str], dict[str, Any]], publish: Callable[[str, dict[str, Any]], str],
+                admin: dict[str, Any] | None = None) -> dict[str, Any]:
     """"หลายโรงงาน / ทุกโรงงาน" (owner 10 Nov 2026): one run in each of these factories, as a group. The open
-    factory (version_id, as it is in the editor) gets what was put in; the others run their saved flow. What one
+    factory (version_id, as it is in the editor) gets what was put in; the others run their saved flow. member / admin
+    as queue.start_run (a member's own machine, or 🛡 a แอดมิน's machines picked). What one
     sends through a pipe to another of the group goes straight into that one's run. take ("all") = each also works
     on what waits in it. Runs are made from the end of the pipes back, so a run exists before a piece reaches it."""
     v = q._version(db, version_id, with_flow=True)  # the one caller that reads the saved flow (its pipes to other factories)
@@ -96,10 +98,11 @@ def start_group(db: Database, version_id: str, names: list[str], opts: dict[str,
                 order.append(n)
         left -= set(ready)
     gid = q.new_id("grp")
-    db[GROUPS].insert_one({"_id": gid, "runs": [], "created_at": q.now(), **({"member": member["_id"]} if member else {})})
+    db[GROUPS].insert_one({"_id": gid, "runs": [], "created_at": q.now(), **({"member": member["_id"]} if member else {}),
+                           **({"admin": admin["_id"]} if admin else {})})
     take = "all" if opts.get("take") else None
     common = {"max_attempts": opts.get("max_attempts"), "workers": opts.get("workers"), "member": member, "group": gid,
-              "ai": opts.get("ai")}  # the model / effort picked in the run dialog: every factory of the group
+              "ai": opts.get("ai"), "admin": admin}  # the model / effort picked in the run dialog: every factory of the group
     runs, first = [], None
     for n in order:
         if n == cur:

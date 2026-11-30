@@ -42,7 +42,7 @@ export function LiveLine({ c, crew, colors, avg, stats, qc, watching, onStats }:
   const sessions = crew?.sessions ?? [];
   const ready = c?.READY ?? 0, busy = c?.CLAIMED ?? 0, done = c?.DONE ?? 0;
   const bad = (c?.FAILED ?? 0) + (c?.DEAD ?? 0);
-  const warn = (c?.READ_FAILS ?? 0) + (c?.QC_FAILS ?? 0);
+  const warn = (c?.READ_FAILS ?? 0) + (c?.QC_FAILS ?? 0) + (c?.TOOL_FAILS ?? 0);
   const av = averages(stats, qc, onStats);
   if (!sessions.length && ready + busy + done + bad === 0) {
     if (av) return <div className="live line">{av}</div>;

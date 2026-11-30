@@ -53,7 +53,15 @@ if missing or twice:
 port, note = answer["port"], None
 if port == "กลับแก้" and doc.get("rework_used"):
     port, note = "พัก", "ใช้สิทธิกลับแก้ไปแล้ว"
-doc.setdefault("history", []).append({"step": info["box_label"], "status": port, **answer["record"]})
+web = job / "_form_web.json"  # a Codex box with 🌐: the pages its web search found or opened (item 224)
+doc.setdefault("history", []).append({"step": info["box_label"], "status": port, **answer["record"],
+                                      **({"web": json.loads(web.read_text(encoding="utf-8"))} if web.exists() else {})})
+if doc.get("as_folder"):  # item 211: one piece as a folder, the input copied byte for byte beside the new file
+    files = {"ok": [{"name": "ชิ้น/ต้นฉบับ/" + Path(mains[0]).name, "from": mains[0]}, {"name": "ชิ้น/ผล.json", "json": doc}],
+             "climb": [{"name": "../นอก.md", "text": "x"}],
+             "from_outside": [{"name": "ชิ้น/ก.md", "from": "ports.json"}]}[doc["as_folder"]]
+    write("_form_result.json", {"port": port, "files": files, "values": {"score": 1}})
+    sys.exit(0)
 write("_form_result.json", {"port": port, "note": note,
                             "files": [{"name": Path(mains[0]).stem.replace("_data-1", "แฟ้ม") + "-ผล.json", "json": doc}],
                             "values": {"score": sum(a.get("score", 0) for a in answer["record"]["assessments"])}})

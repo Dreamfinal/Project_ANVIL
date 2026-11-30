@@ -41,6 +41,8 @@ from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this
 
 DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
 PATH_TAG = "piece-path"  # = lineage.TAG (phase 7 item 222): a box whose script reads the 🧭 way of what it got
+WEB_PAGES_TAG = "web-pages"  # phase 7 item 224: a Codex form box with 🌐 gets FORM_WEB; a box whose rules need it
+# asks for this, so a machine with an older worker (no list) never takes it
 
 SAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 TOOLS_DIR = "เครื่องมือ"  # scripts attached to a box, inside the job folder
@@ -66,6 +68,33 @@ HEADING = re.compile(r"^#{1,6}\s+\S")
 
 class ReadCheckFailed(Exception):
     """The agent's read receipt does not match AGENTS.md: the job fails and is tried again."""
+
+
+class AgentToolsFailed(Exception):
+    """The AI tool's own commands broke while the agent worked (Codex on Windows could not write in its own job
+    folder, or its command runner did not start), so the receipt is missing or wrong through no fault of the
+    reading: the job fails as AGENT_TOOLS, not READ_CHECK, and is tried again (phase 7 item 210)."""
+
+
+# what Codex prints when its own commands break (phase 7 item 210, run_7a5db1ac_1a3fec607c9e4d708c56, 29 Nov 2026:
+# 10 jobs at once, 12 of 13 "อ่าน AGENTS.md ไม่ครบ" were these, the AI had read AGENTS.md and could not write the receipt)
+_TOOL_BROKE = [
+    (re.compile(r"runner handshake task failed|Failed to create unified exec process|exec_command failed: CreateProcess"),
+     "คำสั่งของ Codex เปิดไม่ขึ้น (ตัวรันคำสั่งของ Codex ไม่ตอบ)"),
+]
+
+
+def tool_trouble(log: str, job_dir: Path) -> str | None:
+    """Why the AI tool's own commands broke in this job's log, or None. "Access … is denied" counts only for a
+    path inside the job's own folder, where the sandbox must let it write."""
+    for pat, why in _TOOL_BROKE:
+        if pat.search(log):
+            return why
+    folder = str(job_dir).lower()
+    for m in re.finditer(r"Access to the path '([^'\r\n]{1,400})' is denied", log):
+        if m.group(1).lower().startswith(folder):
+            return "Codex เขียนไฟล์ในโฟลเดอร์งานของตัวเองไม่ได้ (Access is denied)"
+    return None
 
 
 class PanelCheckFailed(Exception):
@@ -388,11 +417,18 @@ def check_receipt(path: Path, lines: list[str], check: list[int], live: bool = F
     got = r.get("บรรทัด") if isinstance(r, dict) else None
     if not isinstance(got, dict):
         raise ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: {RECEIPT} ไม่มีส่วน \"บรรทัด\"")
+    # a copied line may lose its list dash ("- ", "* ", "+ ") and its bold marks (**): the words still prove the
+    # line was read (owner 27 Nov 2026 "โอเคอันนี้ยอม", Matrix boxes of Part 3 เขียน sent back for "- แต่ละคู่ส่งได้
+    # ช่องเดียว" copied without the "- "). Only those two: other words, numbers, quote marks must still match, and a
+    # line that is nothing but marks must be copied as it is
+    def loose(s: str) -> str:
+        return norm(re.sub(r"^[-*+]\s+", "", s.replace("**", "")))
     bad = []
     for n in check:
         want = norm(lines[n - 1])
         have = norm(got.get(str(n), ""))
-        if have != want and re.sub(r"^\d+\s*\|\s*", "", have) != want:  # also accept a copied "12 | " prefix
+        tries = (have, re.sub(r"^\d+\s*\|\s*", "", have))  # also accept a copied "12 | " prefix
+        if want not in tries and not (loose(want) and loose(want) in map(loose, tries)):
             bad.append(n)
     if bad:
         e = ReadCheckFailed(f"อ่าน AGENTS.md ไม่ครบ: บรรทัด {', '.join(map(str, bad))} ไม่ตรงกับต้นฉบับ")
@@ -545,6 +581,16 @@ QC_BLOCK = (
 )
 
 
+def want_block(want: Any) -> str:
+    """"ได้ผลครบ" of a first box (phase 7 item 197, owner 27 Nov 2026): how many pieces the run still needs from it. A
+    number its AGENTS.md sets itself wins (owner: "ถ้า agents.md เขียนไว้ 10 ต่อให้ฉันตั้ง 3 มันก็จะออก10อยู่ดี เราให้ระบบเป็น
+    แบบนั้น"), so a box that should follow the run says no number of its own."""
+    if not isinstance(want, int) or isinstance(want, bool) or want < 1:
+        return ""
+    return (f"\n📏 จำนวนที่รอบนี้ต้องการจากกล่องนี้: อีก {want:,} ชิ้น (คนกดรันตั้ง \"ได้ผลครบ\" ไว้) "
+            "หนึ่งชิ้น = หนึ่งไฟล์ในโฟลเดอร์ของพอร์ตส่ง · ถ้า AGENTS.md กำหนดจำนวนไว้เอง ให้ทำตาม AGENTS.md\n")
+
+
 def examples_block(examples: list[dict[str, Any]], images_attached: bool) -> str:
     """The prompt part that tells the agent which example files it has (in ตัวอย่าง/, read-only)."""
     def size(n: int) -> str:
@@ -630,7 +676,7 @@ HEARD = {"must_ask", "deferred", "public_statements", "no_public_statement"}  # 
 FORM_JOB = "_form_job.json"  # for the rules: the box, its out ports, the input files, the guide's sha256
 FORM_BEFORE = "_form_before.json"  # from `before`: {prompt, attach?, facts?} or {error, retry}
 FORM_ANSWER = "_form_answer.json"  # the agent's envelope (codex -o)
-FORM_RESULT = "_form_result.json"  # from `after`: {port, files: [{name, json | text}], values?, note?} or {error, retry}
+FORM_RESULT = "_form_result.json"  # from `after`: {port, files: [{name, json | text | from}], values?, note?} or {error, retry} · name may hold folders "a/b.md" (item 211)
 FORM_ATTACH_KB = 600  # a form box gets all it needs in the prompt: a bigger budget (executor.attach_kb sets its own)
 FORM_RULES_TIMEOUT = 120
 FORM_TAG = "แบบฟอร์ม: "  # the start of a form check's error: the next try of the job is told what was wrong
@@ -639,6 +685,117 @@ CHECK_JOB = "_check_job.json"  # for the check: the box, its ports and their fol
 CHECK_RESULT = "_check_result.json"  # from the check: {} or {note?} = passed · {error, retry} = not passed
 CHECK_TAG = "ตัวตรวจหลังงาน: "  # the start of its error: the next try of the job is told what was wrong
 NO_TOOLS = ("shell_tool", "unified_exec", "view_image")  # Codex 0.167 features switched off in this mode
+FORM_WEB = "_form_web.json"  # for `after` of a Codex form box with 🌐: the pages its web search found or opened (item 224)
+CODEX_EVENTS = "_codex_events.jsonl"  # what `codex exec --json` printed (item 224): log.txt gets it as Codex's text
+
+
+def _codex_defaults() -> tuple[str | None, str | None]:
+    """The model and the reasoning effort of the machine's ~/.codex/config.toml (what Codex's text log names in its
+    header when the box picks none), or None."""
+    try:
+        import tomllib
+        home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+        cfg = tomllib.loads((home / "config.toml").read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 - no config, or one this Python cannot read: the header just leaves it out
+        return None, None
+    m, e = cfg.get("model"), cfg.get("model_reasoning_effort")
+    return (m if isinstance(m, str) else None), (e if isinstance(e, str) else None)
+
+
+class CodexJson:
+    """A Codex form box with 🌐 runs `codex exec --json` (phase 7 item 224, owner 29 Nov 2026 "อนุญาต เริ่มเลย" for
+    the plan in work/เฝ้า4/แผนลิงก์ไม่เพี้ยน_29พย.md): an AI does not copy a link, it types it again, and 2.1 of
+    "เฝ้า 3 เจาะข้อมูล" typed 4 links of 3 news with letters missing (12860055: "เปิดประวัต" → "ปิดประวัต"); Codex's
+    text log has no address of what it searched or opened ("web search:" only), its JSON events do, from the search
+    tool itself. This turns the events back into the lines of the text log (header, "codex", "web search: …",
+    "tokens used" with the same total: input − cached + output, checked against a text run on 0.167), so the screen,
+    the token count and the timing read log.txt as before, and keeps the pages for the box's rules (FORM_WEB).
+    A line that is not an event (Codex's own warnings and errors) goes into log.txt as it came."""
+
+    def __init__(self, src: Path, model: str | None, effort: str | None):
+        self.src, self.off, self.rest = src, 0, b""
+        dm, de = _codex_defaults()
+        self.model, self.effort = model or dm, effort or de
+        self.pages: dict[str, dict[str, str]] = {}  # url → {url, title, seen, query}, in the order first seen
+        self.failed = 0  # pages the tool could not open: they have no address, so they are not in the list
+        self.searches = 0
+
+    def pump(self, log: Any, end: bool = False) -> None:
+        """Turn what was added to the events file since the last look into log lines (end: the last line too)."""
+        try:
+            with open(self.src, "rb") as f:
+                f.seek(self.off)
+                data = f.read()
+        except OSError:
+            return
+        self.off += len(data)
+        *lines, self.rest = (self.rest + data).split(b"\n")
+        if end and self.rest:
+            lines, self.rest = lines + [self.rest], b""
+        out = "".join(self.text(raw.decode("utf-8", "replace").rstrip("\r")) for raw in lines)
+        if out:
+            log.write(out.encode("utf-8"))
+            log.flush()
+
+    def text(self, raw: str) -> str:
+        try:
+            ev = json.loads(raw) if raw.startswith("{") else None
+        except ValueError:
+            ev = None
+        if not isinstance(ev, dict):
+            return f"{raw}\n" if raw.strip() else ""
+        kind, it = ev.get("type"), ev.get("item") if isinstance(ev.get("item"), dict) else {}
+        if kind == "thread.started":
+            return ("--------\n" + (f"model: {self.model}\n" if self.model else "")
+                    + (f"reasoning effort: {self.effort}\n" if self.effort else "")
+                    + f"session id: {ev.get('thread_id') or '-'}\n--------\n")
+        if kind == "turn.completed":
+            u = ev.get("usage") if isinstance(ev.get("usage"), dict) else {}
+            n = [u.get(k) if isinstance(u.get(k), int) else 0 for k in ("input_tokens", "cached_input_tokens", "output_tokens")]
+            return f"tokens used\n{n[0] - n[1] + n[2]:,}\n"
+        if kind in ("error", "turn.failed"):
+            e = ev.get("error") if isinstance(ev.get("error"), dict) else ev
+            return f"ERROR: {e.get('message') or json.dumps(ev, ensure_ascii=False)[:1000]}\n"
+        if kind != "item.completed":
+            return ""
+        t = it.get("type")
+        if t == "agent_message":
+            return f"codex\n{it.get('text') or ''}\n"
+        if t == "reasoning":
+            return f"thinking\n{it.get('text') or ''}\n"
+        if t == "web_search":
+            return self._search(it)
+        if t == "command_execution":
+            return f"exec\n{it.get('command') or ''}\n {it.get('status') or ''} (exit {it.get('exit_code')})\n{str(it.get('aggregated_output') or '')[:2000]}\n"
+        if t == "error":
+            return f"ERROR: {it.get('message') or ''}\n"
+        return f"{t or 'item'}\n"
+
+    def _search(self, it: dict[str, Any]) -> str:
+        self.searches += 1
+        query = str(it.get("query") or "")
+        opened = []
+        for r in it.get("results") or []:
+            if not isinstance(r, dict):
+                continue
+            url, ref = r.get("url"), str(r.get("ref_id") or "")
+            seen = "เปิดอ่าน" if "view" in ref else "ผลค้นหา"
+            if not isinstance(url, str) or not url.startswith(("http://", "https://")):
+                self.failed += seen == "เปิดอ่าน"
+                continue
+            if seen == "เปิดอ่าน":
+                opened.append(url)
+            had = self.pages.get(url)
+            if had is None or (seen == "เปิดอ่าน" and had["seen"] != seen):
+                self.pages[url] = {"url": url, "title": str(r.get("title") or ""), "seen": seen, "query": query}
+        return f"web search: {query or ('เปิด ' + ' '.join(opened) if opened else '')}\n"
+
+    def registry(self) -> dict[str, Any]:
+        pages = list(self.pages.values())
+        return {"pages": pages, "opened": sum(p["seen"] == "เปิดอ่าน" for p in pages), "failed_opens": self.failed,
+                "searches": self.searches,
+                "about": "ที่อยู่ทุกตัวมาจากเครื่องมือค้นเว็บของ Codex (ผลค้นหา = หน้าในผลค้น · เปิดอ่าน = หน้าที่เปิดได้จริง) "
+                         "ไม่ใช่จากที่ AI พิมพ์ · หน้าที่เปิดไม่ได้ไม่มีที่อยู่ จึงไม่อยู่ในรายการ"}
 
 
 class FormFailed(Exception):
@@ -859,6 +1016,17 @@ def agents_md_block(text: str) -> str:
         f"===== AGENTS.md เริ่ม =====\n{body}\n===== AGENTS.md จบ (บรรทัด {n} จาก {n}) =====\n"
     )
 
+
+# Codex's Windows sandbox, made ready one job at a time (phase 7 item 210). Each job folder is new, so the first
+# command of every job makes Codex add the folder to ~/.codex/cap_sid and give it write rights. Ten jobs doing that
+# at the same moment overwrite each other's cap_sid (tested 29 Nov 2026: 2 of 10 got "Access is denied" in their
+# own folder), and each overwrite gave rights again on the whole %TEMP% (~78,000 files): 38 times in
+# run_7a5db1ac_1a3fec607c9e4d708c56, every command of every job waiting 02:49–03:04. So a job's TEMP is a folder of
+# its own (Codex never touches %TEMP% itself), and `codex sandbox` makes the job folder ready under this lock before
+# the AI starts (10 of 10 wrote fine after it, 5 tests).
+_CODEX_SANDBOX_LOCK = threading.Lock()
+CODEX_TMP = "_tmp"  # in the job folder: TEMP / TMP / TMPDIR of a Codex job
+CODEX_SANDBOX_TIMEOUT = 120
 
 _SANDBOX_PY_LOCK = threading.Lock()
 _SANDBOX_PY_OK: dict[Path, float] = {}  # copies that started fine, and when (time.monotonic)
@@ -1084,9 +1252,16 @@ class Client:
         if c is None:
             u = urllib.parse.urlsplit(self.server)
             kind = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-            c = self._tls.conn = kind(u.hostname, u.port, timeout=self.timeout)
+            c = self._tls.conn = kind(u.hostname, u.port, timeout=getattr(self._tls, "timeout", self.timeout))
             self._tls.server, self._tls.used = self.server, False
         return c
+
+    def wait_at_most(self, seconds: float) -> None:
+        """Calls from this thread give up after `seconds` (the heartbeat's thread: one call that hangs must not use
+        up the whole lease, the next beat tries again on a new connection)."""
+        if getattr(self._tls, "timeout", None) != seconds:
+            self._tls.timeout = seconds
+            self._drop()
 
     def _drop(self) -> None:
         c = getattr(self._tls, "conn", None)
@@ -1175,7 +1350,10 @@ class Client:
                            {"Content-Type": "application/octet-stream", "Content-Length": str(size)})
         return {"name": path.name, "sha256": digest, "size": size}
 
-    def get_file(self, digest: str, dest: Path) -> None:
+    def get_file(self, digest: str, dest: Path, *, first_wins: bool = False) -> None:
+        """first_wins: a file other jobs may be reading (the machine's _cache). When two jobs fetch the same file at
+        once, the second one does not put its copy over the first: on Windows, a file replaced while another job
+        copies it fails that copy with PermissionError 13 (phase 7 item 218: 1 job of 3 started together)."""
         dest.parent.mkdir(parents=True, exist_ok=True)
         tmp = dest.with_name(f"{dest.name}.{uuid.uuid4().hex[:8]}.part")  # unique: two jobs may fetch at once
         h = hashlib.sha256()
@@ -1187,7 +1365,13 @@ class Client:
                 self._send("GET", f"/api/blobs/{digest}", into=keep)
             if h.hexdigest() != digest:
                 raise RuntimeError(f"ไฟล์ {digest} เพี้ยนระหว่างทาง")
-            os.replace(tmp, dest)
+            if first_wins and os.name == "nt":
+                try:
+                    os.rename(tmp, dest)  # Windows: never over a file that is there (FileExistsError)
+                except FileExistsError:
+                    pass  # another job put the same bytes first, and may be copying them now
+            else:
+                os.replace(tmp, dest)  # elsewhere a reader keeps the file it opened: replacing does not hurt it
         finally:
             if tmp.exists():
                 try:
@@ -1401,6 +1585,10 @@ class Beats:
             with self.lock:
                 jobs = [j for j in self.jobs.values() if not j.done.is_set()]
             if jobs:
+                # 25 Nov 2026: a beat that waited on a busy Server for the whole 60 s client timeout let every
+                # lease of the machine run out together (finished work thrown away, 9 jobs of one run). A beat now
+                # gives up early, so a few more get a try within one lease
+                self.c.wait_at_most(min(BEAT_TIMEOUT, max(2.0, min(j.j["lease_seconds"] for j in jobs) / 4)))
                 self._beat(jobs)
 
     def _beat(self, jobs: list["Job"]) -> None:
@@ -1430,6 +1618,7 @@ class Beats:
 
 
 BEAT_EVERY = 5.0
+BEAT_TIMEOUT = 20.0  # one beat waits no longer than this (or a quarter of the shortest lease)
 _BEATS_LOCK = threading.Lock()
 
 
@@ -1549,9 +1738,10 @@ class Job:
             if r:
                 ok = True
                 self.log(f"  ✓ {box['label']} → {sum(len(v) for v in outputs.values())} ซอง")
-        except (ReadCheckFailed, QcNoScore, PanelCheckFailed) as e:
+        except (ReadCheckFailed, AgentToolsFailed, QcNoScore, PanelCheckFailed) as e:
             if not self.lost.is_set():
-                kind = {ReadCheckFailed: "READ_CHECK", QcNoScore: "QC_SCORE", PanelCheckFailed: "PANEL_CHECK"}[type(e)]
+                kind = {ReadCheckFailed: "READ_CHECK", AgentToolsFailed: "AGENT_TOOLS", QcNoScore: "QC_SCORE",
+                        PanelCheckFailed: "PANEL_CHECK"}[type(e)]
                 self._send("fail", {"error": str(e), "retryable": True, "kind": kind, **self._log_ref(), **self._metrics(started), **self._sources_ref(), **self._rolls_ref()})
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
         except WorkerPythonBroken as e:
@@ -1600,6 +1790,16 @@ class Job:
             main = ex.get("main") or ""
             if main not in tools:
                 raise RuntimeError(f"ไม่พบไฟล์หลัก {main}")
+            if self.j.get("server_news_draft"):
+                packet, = in_dirs["in"].rglob("packet.json")
+                client = Client(self.c.server, self.c.key, timeout=510)
+                try:
+                    draft = client.json("POST", f"/api/worker/jobs/{self.j['job_id']}/news-draft",
+                                        {"token": self.j["token"]})
+                finally:
+                    client._drop()
+                with (packet.parent / "answer.json").open("x", encoding="utf-8") as out:
+                    json.dump(draft, out, ensure_ascii=False)
             # -X utf8: open() reads/writes UTF-8 by default, so Thai text works on every machine
             self._run_process([sys.executable, "-X", "utf8", str(tools[main].relative_to(self.dir))],
                               shell=False, timeout=ex.get("timeout") or 1800)
@@ -1635,7 +1835,7 @@ class Job:
         path = (self.cache or self.dir.parent / "_cache") / digest
         if not path.exists():
             try:
-                self.c.get_file(digest, path)
+                self.c.get_file(digest, path, first_wins=True)
             except OSError:
                 if not path.exists():  # another job finished the same download first: fine
                     raise
@@ -1827,6 +2027,29 @@ class Job:
 
     receipt_live: dict[str, Any] | None = None  # the read receipt as checked while the agent worked
 
+    def _codex_sandbox_ready(self, exe: str) -> tuple[dict[str, str], str]:
+        """Codex on Windows (phase 7 item 210, see _CODEX_SANDBOX_LOCK): the job's own TEMP, and its folder made
+        ready in Codex's sandbox one job at a time. Returns the env for Codex and a line for log.txt; a warm-up that
+        fails only says so (the job still runs, as before this step)."""
+        tmp = self.dir / CODEX_TMP
+        tmp.mkdir(exist_ok=True)
+        env = {"TEMP": str(tmp), "TMP": str(tmp), "TMPDIR": str(tmp)}
+        t0 = time.monotonic()
+        with _CODEX_SANDBOX_LOCK:
+            waited = time.monotonic() - t0
+            try:
+                r = subprocess.run([exe, "sandbox", "-c", 'sandbox_mode="workspace-write"', "--", "cmd", "/c", "exit", "0"],
+                                   cwd=self.dir, env={**os.environ, **env}, stdin=subprocess.DEVNULL, capture_output=True,
+                                   timeout=CODEX_SANDBOX_TIMEOUT)
+                why = "" if r.returncode == 0 else \
+                    f"จบด้วยรหัส {r.returncode}: {(r.stdout + r.stderr).decode('utf-8', 'replace').strip()[-300:]}"
+            except (OSError, subprocess.TimeoutExpired) as e:
+                why = f"{type(e).__name__}: {e}"
+        took = time.monotonic() - t0 - waited
+        if why:
+            return env, f"{MARK}เตรียม sandbox ของ Codex ไม่สำเร็จ ({why}) · ทำงานต่อตามปกติ\n"
+        return env, f"{MARK}เตรียม sandbox ของ Codex แล้ว {took:.1f} วิ (รอคิว {waited:.1f} วิ) · TEMP ของงานนี้ = {CODEX_TMP}\\\n"
+
     def _receipt_order(self, receipt: "ReceiptWatch | None") -> None:
         """After the agent: one line at the end of log.txt that says whether the receipt passed before the first
         web search (what the owner looks for: "ยืนยันการอ่านผ่าน → เริ่มค้นเว็บ")."""
@@ -1844,6 +2067,8 @@ class Job:
         if not final:
             note = (f"ใบยืนยันการอ่านไม่ตรงตอนจบงาน: ผ่านแล้วแต่ถูกแก้ทีหลัง (ส่งมา {receipt.tries} ครั้ง)" if order["passed"]
                     else f"ใบยืนยันการอ่านไม่ผ่านจนจบงาน (ส่งมา {receipt.tries} ครั้ง)")
+            if why := tool_trouble(self._log_text(whole=True), self.dir):  # phase 7 item 210
+                note += f" · เพราะเครื่องมือของ AI ขัดข้อง: {why}"
         elif not order["passed"]:
             note = f"ยืนยันการอ่านผ่าน (ตรวจตอนจบงาน · ส่งมา {receipt.tries} ครั้ง)"
         elif order["searches_before"]:
@@ -1859,9 +2084,11 @@ class Job:
     timing: dict[str, Any] | None = None  # where the time of the AI run went (timing_summary)
 
     def _run_process(self, cmd, shell: bool, timeout: float, stdin: str | None = None,
-                     receipt: "ReceiptWatch | None" = None, timed: bool = False, head: str = "") -> None:
+                     receipt: "ReceiptWatch | None" = None, timed: bool = False, head: str = "",
+                     env_more: dict[str, str] | None = None, events: "CodexJson | None" = None) -> None:
+        """events (item 224): the tool prints JSON events into events.src, turned into log.txt lines as they come."""
         env = {**os.environ, "ANVIL_IN": str(self.dir / "in"), "ANVIL_OUT": str(self.dir / "out"),
-               "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8"}
+               "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8", **(env_more or {})}
         if DISCLOSURE_TAG in (self.j.get("requires") or []):
             # the news index boxes (phase 7 item 128): the job's own lease token, good only while this job runs
             # and only on its factory's index routes (heartbeat / done also need this machine's key)
@@ -1883,8 +2110,14 @@ class Job:
                 log.flush()
                 base = log.tell()
                 samples.append((0.0, base))
-            p = subprocess.Popen(cmd, shell=shell, cwd=self.dir, env=env, stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
-                                 stdout=log, stderr=subprocess.STDOUT)
+            raw = open(events.src, "wb") if events else None
+            try:
+                p = subprocess.Popen(cmd, shell=shell, cwd=self.dir, env=env, stdin=subprocess.PIPE if stdin else subprocess.DEVNULL,
+                                     stdout=raw or log, stderr=subprocess.STDOUT)
+            except BaseException:
+                if raw:
+                    raw.close()
+                raise
             if stdin:
                 p.stdin.write(stdin.encode("utf-8"))
                 p.stdin.close()
@@ -1898,17 +2131,24 @@ class Job:
                     return
                 if not samples or n > samples[-1][1]:
                     samples.append((time.monotonic() - t0, n))
-            while p.poll() is None:
-                sample()
-                if self.lost.is_set() or time.time() - start > timeout:
-                    p.kill()
-                    p.wait()
-                    raise RuntimeError("หมดเวลา" if not self.lost.is_set() else "ใบจองหลุด หยุดงาน")
-                if receipt is not None and (note := receipt.look()):
-                    # the same file handle as the tool's output (one shared position), so the line lands in order
-                    log.write(f"\n{note}\n".encode("utf-8"))
-                    log.flush()
-                time.sleep(0.2)
+            try:
+                while p.poll() is None:
+                    if events:
+                        events.pump(log)
+                    sample()
+                    if self.lost.is_set() or time.time() - start > timeout:
+                        p.kill()
+                        p.wait()
+                        raise RuntimeError("หมดเวลา" if not self.lost.is_set() else "ใบจองหลุด หยุดงาน")
+                    if receipt is not None and (note := receipt.look()):
+                        # the same file handle as the tool's output (one shared position), so the line lands in order
+                        log.write(f"\n{note}\n".encode("utf-8"))
+                        log.flush()
+                    time.sleep(0.2)
+            finally:
+                if raw:
+                    raw.close()
+                    events.pump(log, end=True)  # the last events (also of a job that ran out of time)
             sample()
             ended = time.monotonic() - t0
             if timed:
@@ -2073,6 +2313,7 @@ class Job:
             "รูปที่เครื่องมือเก็บไว้ที่อื่นจะไม่ไหลต่อตามท่อ และถูกลบหลังจบงาน\n\n"
             + task
             + ("\n" + self._notes_block() if self._ai_notes() else "")
+            + want_block(self.j.get("want"))
             + receipt_text
             + (f"\nครั้งก่อนของงานนี้ ผลไม่ผ่านตัวตรวจหลังงาน: {retold[len(CHECK_TAG):][:2000]}\nทำใหม่ให้ผ่าน\n" if retold else "")
             + f"\nของที่ได้รับ (อ่านอย่างเดียว):\n{in_listing()}\n"
@@ -2129,15 +2370,25 @@ class Job:
             if ex.get("effort"):
                 cmd += ["-c", f'model_reasoning_effort="{ex["effort"]}"']
             cmd.append("-")
+            env_more, ready_note = self._codex_sandbox_ready(exe) if os.name == "nt" else (None, "")
             try:
-                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt, timed=True, head=self.py_note)
+                self._run_process(cmd, shell=False, timeout=timeout, stdin=guide, receipt=receipt, timed=True,
+                                  head=self.py_note + ready_note, env_more=env_more)
             finally:
                 self.tokens = codex_tokens(self._log_text())  # a failed try costs tokens too
                 self._receipt_order(receipt)
         if check:
             # the check at the end stays: a receipt changed after it passed (or never passed) still fails the job
-            self.read_check = {**check_receipt(self.dir / RECEIPT, md, check),
-                               **({"live": self.receipt_live} if self.receipt_live else {})}
+            try:
+                self.read_check = {**check_receipt(self.dir / RECEIPT, md, check),
+                                   **({"live": self.receipt_live} if self.receipt_live else {})}
+            except ReadCheckFailed as e:
+                # the AI tool's commands broke: say so, instead of "อ่าน AGENTS.md ไม่ครบ" (phase 7 item 210)
+                why = tool_trouble(self._log_text(whole=True), self.dir)
+                if why:
+                    raise AgentToolsFailed(f"เครื่องมือของ AI ขัดข้อง: {why} จึงเขียนใบยืนยันการอ่านไม่ได้ "
+                                           f"(ไม่ใช่ AI อ่าน AGENTS.md ไม่ครบ · ที่ตัวตรวจเจอ: {str(e).replace('อ่าน AGENTS.md ไม่ครบ: ', '')})") from e
+                raise
         if ex.get("panel_analyze"):
             from .panel import ANALYSIS_FILE, check_analysis
             path = out_dirs[box["outputs"][0]["id"]] / ANALYSIS_FILE
@@ -2678,7 +2929,10 @@ class Job:
             "agents_md_sha256": md_sha, "attempt": self.j.get("attempt"),
             # what this worker can do: the rules stop a box that needs it on a machine that cannot (phase 7 items 90,
             # 183: a worker before 183 runs a form box with no web search, and its AI would answer from nothing)
-            "capabilities": {"form_input_images": True, "form_web_search": True},
+            # form_result_folders / form_result_from: names with folders and byte-for-byte copies (item 211)
+            # form_web_pages: a Codex box with 🌐 gets _form_web.json, the pages its web search found or opened (item 224)
+            "capabilities": {"form_input_images": True, "form_web_search": True, "form_result_folders": True,
+                             "form_result_from": True, "form_web_pages": True},
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
         def fail(e: FormFailed) -> None:  # what happened so far goes into log.txt with the error
@@ -2764,6 +3018,7 @@ class Job:
             form_block(box["label"], ports, internet)
             + agents_md_block(text)
             + (f"\n📝 Note ของทีม (ข้อมูลล่าสุด ใช้ประกอบคำสั่ง):\n{note_text}" if note_text else "")
+            + want_block(self.j.get("want"))
             + (f"\n{before['prompt'].rstrip()}\n" if isinstance(before.get("prompt"), str) and before["prompt"].strip() else "")
             + ("\nภาพที่แนบมากับคำสั่งนี้ (ตามลำดับ · เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):\n"
                + "".join(f"ภาพที่ {k}: {im.get('source_id') or '-'} หน้า {im.get('page', '-')} ({f.relative_to(self.dir).as_posix()})\n"
@@ -2784,6 +3039,7 @@ class Job:
         answer_path = self.dir / FORM_ANSWER
         answer_path.unlink(missing_ok=True)
         self.tokens = None
+        web_note = None  # Codex with 🌐: what FORM_WEB holds (item 224)
         self.watch = LogWatch(self.dir / "log.txt", ex)
         if provider == "claude":
             # the same "AI thinks only" for Claude Code (2.1.325): no tools at all but the one that hands in the answer
@@ -2819,7 +3075,10 @@ class Job:
             off = [a for f in NO_TOOLS if features is None or f in features for a in ("--disable", f)]
             # the pictures before another option (--image takes several values), never right before "-"
             # --search is a top-level option (before "exec"), as for an ordinary internet box; commands stay off (off)
-            cmd = [exe, *(["--search"] if internet else []), "exec", *extras, *off,
+            # 🌐: JSON events, for the addresses of the pages its web search found or opened (item 224, CodexJson)
+            events = CodexJson(self.dir / CODEX_EVENTS, ex.get("model"), ex.get("effort")) if internet else None
+            (self.dir / FORM_WEB).unlink(missing_ok=True)
+            cmd = [exe, *(["--search"] if internet else []), "exec", *(["--json"] if events else []), *extras, *off,
                    *[a for f in [f for _, f, _ in images] + ex_images for a in ("--image", str(f))],
                    "--skip-git-repo-check", "--ephemeral", "--color", "never", "-s", "read-only", "-C", str(self.dir), "--output-schema", str(schema_path), "-o", str(answer_path)]
             if ex.get("model"):
@@ -2829,10 +3088,15 @@ class Job:
             cmd.append("-")
             try:
                 self._run_process(cmd, shell=False, timeout=ex.get("timeout") or 1800, stdin=prompt, timed=True,
-                                  head="\n".join(notes) + "\n")
+                                  head="\n".join(notes) + "\n", events=events)
             finally:
                 self.tokens = codex_tokens(self._log_text())
-        notes = []
+            if events:
+                web = events.registry()
+                (self.dir / FORM_WEB).write_text(json.dumps(web, ensure_ascii=False, indent=2), encoding="utf-8")
+                web_note = (f"{MARK}หน้าเว็บจากเครื่องมือค้นเว็บ ({FORM_WEB} ให้กติกาของกล่อง): {len(web['pages'])} ที่อยู่ "
+                            f"(เปิดอ่านได้ {web['opened']} · เปิดไม่ได้ {web['failed_opens']})")
+        notes = [web_note] if web_note else []
         # Claude hands in its answer with a tool call (StructuredOutput): that one is not a step of work
         calls = max(0, ((self.timing or {}).get("tool_calls") or 0) - (1 if provider == "claude" else 0))
         searches = len(re.findall(r"^web search:", self._log_text(whole=True), re.M))
@@ -2865,23 +3129,41 @@ class Job:
             if not isinstance(out_files, list) or not out_files:
                 raise FormFailed("_form_result.json: files ต้องมีอย่างน้อยหนึ่งไฟล์")
             d = out_dirs[next(p["id"] for p in box["outputs"] if p["name"] == port)]
-            names = []
+            # a name may hold folders, "12860018/ข้อมูลดิบ/ryt9-12860018.md": one folder at the top = one piece, as an
+            # ordinary Agent box sends it; "from" copies an input file of this job byte for byte (phase 7 item 211,
+            # owner 29 Nov 2026: 1.1 บก.กลุ่มผู้อ่าน v2 sends the news, its data, its details and the reader sheet as
+            # one piece, and the raw files must stay the same to the byte; text written here gets Windows line ends)
+            names, tops_file, tops_dir = [], set(), set()
+            inputs = {f.resolve() for f in files}
             for item in out_files:
                 name = item.get("name") if isinstance(item, dict) else None
-                if not isinstance(name, str) or not name or SAFE.search(name) or name.strip(" .") != name \
+                parts = name.split("/") if isinstance(name, str) else []
+                if not parts or any(not p or p in (".", "..") or SAFE.search(p) or p.strip(" .") != p for p in parts) \
                         or name.endswith(".values.json") or name in names:
-                    raise FormFailed(f"_form_result.json: ชื่อไฟล์ใช้ไม่ได้ ({name!r})")
-                if "json" in item:
-                    body = json.dumps(item["json"], ensure_ascii=False, indent=2) + "\n"
-                elif isinstance(item.get("text"), str):
-                    body = item["text"]
+                    raise FormFailed(f"_form_result.json: ชื่อไฟล์ใช้ไม่ได้ ({name!r}) · โฟลเดอร์คั่นด้วย / เท่านั้น")
+                (tops_dir if len(parts) > 1 else tops_file).add(parts[0])
+                if tops_file & tops_dir:
+                    raise FormFailed(f"_form_result.json: {parts[0]} เป็นทั้งไฟล์และโฟลเดอร์ไม่ได้")
+                kinds = [k for k in ("json", "text", "from") if k in item]
+                if len(kinds) != 1:
+                    raise FormFailed(f"_form_result.json: ไฟล์ {name} ต้องมีอย่างใดอย่างหนึ่งใน json, text, from (ได้ {kinds or 'ไม่มี'})")
+                target = d.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if kinds == ["json"]:
+                    target.write_text(json.dumps(item["json"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                elif kinds == ["text"]:
+                    if not isinstance(item["text"], str):
+                        raise FormFailed(f"_form_result.json: text ของไฟล์ {name} ต้องเป็นข้อความ")
+                    target.write_text(item["text"], encoding="utf-8")
                 else:
-                    raise FormFailed(f"_form_result.json: ไฟล์ {name} ต้องมี json หรือ text")
-                (d / name).write_text(body, encoding="utf-8")
+                    src = (self.dir / item["from"]).resolve() if isinstance(item["from"], str) and item["from"] else None
+                    if src not in inputs:
+                        raise FormFailed(f"_form_result.json: from ของไฟล์ {name} ต้องเป็นไฟล์รับเข้าของงานนี้ (ได้ {item['from']!r})")
+                    shutil.copyfile(src, target)
                 names.append(name)
             values = result.get("values")
-            if isinstance(values, dict) and values:
-                (d / f"{names[0]}.values.json").write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
+            if isinstance(values, dict) and values:  # beside the piece: the file, or the folder at the top
+                (d / f"{names[0].split('/')[0]}.values.json").write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
             notes.append(f"{MARK}เขียน {len(names)} ไฟล์ลงพอร์ต {port}: {', '.join(names[:10])}")
         except FormFailed as e:
             notes.append(f"{MARK}{e}")
@@ -3117,7 +3399,7 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip()]
-    for tag in (DISCLOSURE_TAG, PATH_TAG):
+    for tag in (DISCLOSURE_TAG, PATH_TAG, WEB_PAGES_TAG):
         if tag not in tags:
             tags.append(tag)  # what this worker version can do, like a CLI it has: always offered
     if not a.no_auto_tags:

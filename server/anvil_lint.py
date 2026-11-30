@@ -33,7 +33,7 @@ HOW = {
     "L1": "read the body with a model from anvil/bodies.py (strict: a wrong, missing or unknown value is refused with "
           "a Thai message, never guessed). Example: the 📦 stock routes (StockDelete, StockToStore, StockRestore) in api.py.",
     "L2": "add a permission check: dependencies=[Depends(require_admin)], or member: dict = Depends(require_member / "
-          "require_member_edit), Depends(require_worker), Depends(worker_or_admin). A route anyone may call says why "
+          "require_member_edit / require_member_admin), Depends(require_worker), Depends(worker_or_admin). A route anyone may call says why "
           "with @open_route(\"...\") under the @app line.",
     "L3": "a /api/team/flows/{name} (or /api/team/tool/flows/{name}) route must call teamshare.check_open(db, name) (directly or through a helper that "
           "does); a /api/team/runs/{run_id} route must call open_run or own_run. Example: team_stock_delete in api.py.",
@@ -50,7 +50,7 @@ BUCKET_NAMES = {"blobs.files", "blobs.chunks"}
 BUCKET_WRITES = {"upload_from_stream", "upload_from_stream_with_id", "open_upload_stream", "open_upload_stream_with_id",
                  "delete", "rename"}
 
-GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "worker_or_admin",
+GUARDS = {"require_admin", "require_worker", "require_member", "require_member_edit", "require_member_admin", "worker_or_admin",
           "require_disclosure_job", "require_path_job", "require_tool", "require_tool_edit"}
 VERBS = {"get", "post", "put", "delete", "patch"}
 # what reaches the central database (store.py's own helpers are where the line between the two is drawn)

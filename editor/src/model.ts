@@ -103,7 +103,9 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   not: { name: "NOT", hint: "ยังทำไม่เสร็จ: ยังหากรณีใช้งานจริงไม่ได้" },
   send: { name: "ส่งไปโรงงานอื่น", hint: "ต่อท่อเข้า แล้วเลือกโรงงานปลายทางกับช่องรับของโรงงานนั้น ของที่ไหลมาถึงไปรอในช่องรับของโรงงานนั้น (ถ้าโรงงานนั้นรันอยู่ เข้าทำต่อทันที)" },
   receive: { name: "รับจากโรงงานอื่น", hint: "ช่องรับของโรงงานนี้ โรงงานอื่นส่งของมาที่นี่ได้ หรือนำเข้าไฟล์ / โฟลเดอร์จากเครื่องเองก็ได้ ต่อท่อออกไปกล่องแรก · ตั้งให้เริ่มรันเองเมื่อมีของเข้าได้" },
-  memory: { name: "ถังจำ (เช็กซ้ำ)", hint: "จำของที่เคยผ่านมาแล้ว ของที่เคยเห็น (ลิงก์ตรงกัน หัวข้อคล้ายกัน ฯลฯ) ออกขา 'ซ้ำ' ของที่ไม่เคยเห็นออกขา 'ใหม่' แล้วจดลงถัง · ถังใช้ร่วมกันข้ามโรงงานได้ · ทำที่ Server ไม่ใช้ AI · กด 📖 วิธีใช้ ในแถบตั้งค่า" },
+  memory: { name: "ถังจำ (เช็กซ้ำ)", hint: "จำของที่เคยผ่านมาแล้ว ของที่เคยเห็น (ลิงก์ตรงกัน หัวข้อคล้ายกัน ฯลฯ) ออกขา 'ซ้ำ' ของที่ไม่เคยเห็นออกขา 'ใหม่' แล้วจดลงถัง · ถังใช้ร่วมกันข้ามโรงงานได้ · ทำที่ Server ไม่ใช้ AI · กด 📖 วิธีใช้ ในแถบตั้งค่า · อยากแจกของจากรายการให้หลายงานไม่ชนกัน ใช้ จองคิว" },
+  // phase 7 item 191 (owner 25 Nov 2026: "อันนึงมันใช้เชคซ้ำ อีกอันมันใช้จองคิว … มันคนละคอนเซปกันนะ แยกกล่องจะดีกว่า")
+  claim: { name: "จองคิว", hint: "ของที่เข้ามามีรายการให้เลือก หยิบตัวแรกๆ ที่ยังไม่มีใครหยิบ (จดลงถัง) ออกขา 'ได้คิว' ตัวละชิ้น · หยิบหมดแล้วออกขา 'หมดคิว' · หลาย session หยิบจากรายการเดียวกันพร้อมกันก็ไม่ได้ตัวซ้ำ · ทำที่ Server ไม่ใช้ AI · อยากเช็กของทีละชิ้นว่าเคยเห็นไหม ใช้ ถังจำ · กด 📖 วิธีใช้ ในแถบตั้งค่า" },
   // phase 7 item 49 (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้ เป็น database ชนิดนึง" · "ถ้าฉันอยากใช้ของในกล่องนั้นอะ
   // … มันควรไหลออกไปได้นะ")
   store: { name: "กล่องเก็บของ", hint: "ของที่ไหลมาถึงเก็บไว้ที่นี่ ข้ามรอบ ไม่หาย กด 📦 เพื่อดู อ่านไฟล์ หรือลบ · ช่องออกมีสวิตช์ในตัว เริ่มต้นปิด (ยังไม่เอาไปใช้) ไม่ต้องต่อวาล์ว · เปิดช่องออกแล้วกด ▶ ปล่อยออก ของจึงไหลไปตามท่อ · ใช้เป็นปลายทางของผลงาน หรือที่พักของเสียก็ได้ · อยากแบ็กอัปงาน ใช้กล่อง Backup" },
@@ -113,7 +115,7 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
 /** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
 export const FACTORY_GATES = new Set(["send", "receive"]);
 /** gates listed under "ข้อมูล" (phase 7 items 43, 49) */
-export const DATA_GATES = new Set(["store", "backup", "memory"]);
+export const DATA_GATES = new Set(["store", "backup", "memory", "claim"]);
 
 /** 🛢 one key of a memory gate in words: "url ตรงกัน" · "title คล้าย 85%" · "บรรทัดแรก ตรงกัน" */
 export function memoryKeyText(k: MemoryKey) {
@@ -154,6 +156,8 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
     receive: { gtype: "receive", config: { autostart: false }, inputs: [], outputs: [{ id: "out", name: "ออก" }] },
     memory: { gtype: "memory", config: { bucket: "", keys: [{ from: "value", field: "url", match: "exact" }], within_days: 30, record: true, near: 3 },
       inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "new", name: "ใหม่" }, { id: "dup", name: "ซ้ำ" }] },
+    claim: { gtype: "claim", config: { bucket: "", list: "", key: "", take: 1, within_days: 1 },
+      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "got", name: "ได้คิว" }, { id: "none", name: "หมดคิว" }] },
     store: { gtype: "store", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ปล่อยออก" }] },
     backup: { gtype: "backup", config: {}, inputs: [], outputs: [] },
   };

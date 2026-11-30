@@ -1220,6 +1220,51 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(len(again["doc"]["nodes"]), 5)
         self.req("POST", f"/api/projects/{q}/team", {"open": False})
 
+    def test_93b_the_owner_sends_a_page_out_of_a_flow(self):  # (runs after test_1, which counts the projects)
+        """🚪 kick (owner 26 Nov 2026: the owner's scripts send out whoever has a flow open instead of waiting): the
+        page is out of the room at once, its next syncs (and the member's new tabs) get 409 with why, which the
+        editor already takes as "เลิกแก้ร่วมกันแล้ว"; the owner's other pages stay; members cannot kick."""
+        name = "ผังเตะออก"
+        q = urllib.parse.quote(name)
+        self.assertEqual(self.req("POST", "/api/projects", {"name": name})[0], 200)
+        self.req("POST", f"/api/projects/{q}/team", {"open": True})
+        far = {"X-Forwarded-For": "203.0.113.61"}
+        s, m = self.req("POST", "/api/members/request", {"name": "บิ๊กเตะ"}, far)
+        key = {**far, "X-Member-Key": m["key"]}
+        self.req("POST", f"/api/members/{m['member_id']}/approve", {"role": "edit"})
+        s, j = self.req("POST", f"/api/team/live/{q}/sync", {"cid": "kick-big1", **IDLE, "want": ["b1"]}, key)
+        self.assertEqual(s, 200, j)
+        self.assertEqual(self.req("POST", f"/api/live/{q}/sync", {"cid": "kick-boss1", **IDLE})[0], 200)
+        self.assertEqual(self.req("POST", f"/api/live/{q}/sync", {"cid": "kick-boss2", **IDLE})[0], 200)
+
+        for bad in ({"cid": "kick-big1"}, {"cid": "kick-big1", "minutes": 0}, {"cid": "kick-big1", "minutes": 31},
+                    {"cid": "kick-big1", "minutes": "5"}, {"cid": "", "minutes": 5}):
+            self.assertEqual(self.req("POST", f"/api/live/{q}/kick", bad)[0], 422, bad)
+        s, r = self.req("POST", f"/api/live/{q}/kick", {"cid": "nobody", "minutes": 5})
+        self.assertEqual((s, r["code"]), (404, "LIVE_NOT_HERE"))
+        self.assertNotEqual(self.req("POST", f"/api/live/{q}/kick", {"cid": "kick-boss1", "minutes": 5}, key)[0], 200,
+                            "a member cannot send anyone out")
+
+        s, r = self.req("POST", f"/api/live/{q}/kick", {"cid": "kick-big1", "minutes": 5})
+        self.assertEqual(s, 200, r)
+        self.assertEqual((r["sent_out"], r["pages"]), (["บิ๊กเตะ"], 1))
+        s, r = self.req("POST", f"/api/live/{q}/sync", {"cid": "kick-boss1", **IDLE})
+        self.assertEqual(sorted(p["cid"] for p in r["people"]), ["kick-boss1", "kick-boss2"], "out of the room at once")
+        self.assertFalse(any(lk.get("cid") == "kick-big1" for lk in r["locks"]), "its locks let go")
+        for cid in ("kick-big1", "kick-big2"):  # the same page, and a new tab of the same member
+            s, r = self.req("POST", f"/api/team/live/{q}/sync", {"cid": cid, **IDLE, "ops": [{"k": "node", "id": "x9", "new": True,
+                                                                                               "set": {"kind": "box"}, "unset": []}]}, key)
+            self.assertEqual((s, r["code"]), (409, "LIVE_SENT_OUT"), cid)
+            self.assertIn("หัวหน้าให้ออกจากผังนี้ชั่วคราว 5 นาที", r["detail"])
+        s, r = self.req("POST", f"/api/live/{q}/sync", {"cid": "kick-boss1", **IDLE})
+        self.assertNotIn("x9", [n["id"] for n in r["doc"]["nodes"]] if r.get("doc") else [], "what it sent did not go in")
+
+        s, r = self.req("POST", f"/api/live/{q}/kick", {"cid": "kick-boss2", "minutes": 1})
+        self.assertEqual((s, r["sent_out"]), (200, ["หัวหน้า"]))
+        self.assertEqual(self.req("POST", f"/api/live/{q}/sync", {"cid": "kick-boss2", **IDLE})[0], 409)
+        self.assertEqual(self.req("POST", f"/api/live/{q}/sync", {"cid": "kick-boss1", **IDLE})[0], 200, "the owner's other page stays")
+        self.req("POST", f"/api/projects/{q}/team", {"open": False})
+
     def test_94_the_owner_deletes_a_factory(self):  # (runs after test_1, which counts the projects)
         """🗑 ลบโรงงาน (owner 10 Nov 2026): asked first with what it takes away; members cannot; the folder goes to the
         trash (kept, put back from there); off the list, closed to the team; a new factory of that name starts empty."""
@@ -2281,6 +2326,28 @@ class ServerTests(unittest.TestCase):
         self.assertIsNone(q.kit_state({"_id": "w"}, kit_version()), "the owner's own machines run the Server's files")
         for mid in (m["member_id"], m2["member_id"]):
             self.req("POST", f"/api/members/{mid}/suspend")
+
+
+class SentOutTimeTests(unittest.TestCase):
+    """🚪 kick's minutes end by themselves (no Server: the clock is ours here) · a member is held by who they are,
+    the owner's pages only one by one."""
+
+    def test_the_minutes_end_and_who_is_held(self):
+        from anvil import live
+        from anvil import queue as q
+        t = time.time()
+        live._out[("ผังลอง", "c-old")] = (t - 1, "เก่า")
+        live._not_sent_out("ผังลอง", "c-old", {"id": "owner", "side": "boss"}, t)  # over: comes back
+        self.assertNotIn(("ผังลอง", "c-old"), live._out, "an ended one is cleared")
+        live._out[("ผังลอง", "member:m1")] = (t + 60, "รอก่อน")
+        with self.assertRaises(q.QueueError) as e:
+            live._not_sent_out("ผังลอง", "tab-new", {"id": "m1", "side": "team"}, t)
+        self.assertEqual((e.exception.status, e.exception.code, e.exception.message), (409, "LIVE_SENT_OUT", "รอก่อน"))
+        live._not_sent_out("ผังอื่น", "tab-new", {"id": "m1", "side": "team"}, t)  # another flow: not held
+        live._not_sent_out("ผังลอง", "tab-x", {"id": "m1", "side": "boss"}, t)  # only a member is held by who
+        live._out.pop(("ผังลอง", "member:m1"), None)
+        with self.assertRaises(q.QueueError):
+            live.kick("ผังลอง", "c1", 0)
 
 
 if __name__ == "__main__":

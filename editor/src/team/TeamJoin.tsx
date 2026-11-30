@@ -239,7 +239,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
 
   // ---------------------------------------------------------------- ② เครื่องรับงาน
   const viewOnly = approved && st?.role === "view";
-  const canMake = approved && st?.role === "edit";
+  const canMake = approved && (st?.role === "edit" || st?.role === "admin"); // 🛡 แอดมิน may all that "edit" may
   const w = st?.worker;
   const machine = !(status === "pending" || status === "approved")
     ? step(2, "เครื่องรับงาน", "later", <div className="small muted">ทำหลังเข้าทีม · เครื่องที่ใช้รันงานของคุณ ติดตั้งครั้งเดียว</div>)
