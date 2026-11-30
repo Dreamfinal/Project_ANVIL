@@ -376,15 +376,15 @@ class BoxLimits(Strict):
 
 
 class LoopGap(Strict):
-    """"พักระหว่างรอบ" of "ทำงานไปเรื่อยๆ" (phase 7 item 234): each wait drawn at random, min to max minutes (min = max:
-    that many each time)."""
+    """A wait drawn at random each time, min to max minutes (min = max: that many each time): "พักระหว่างรอบ" of
+    🔁 วนรอบใหม่ (gap, phase 7 item 234) and "⏰ เว้นระยะ" before each next piece goes in (pace, item 243)."""
     min: Annotated[int, Field(ge=1, le=1440)]
     max: Annotated[int, Field(ge=1, le=1440)]
 
     @model_validator(mode="after")
     def _order(self):
         if self.min > self.max:
-            raise ValueError("พักระหว่างรอบ: นาทีน้อยสุด (min) ต้องไม่มากกว่านาทีมากสุด (max)")
+            raise ValueError("เวลาสุ่ม: นาทีน้อยสุด (min) ต้องไม่มากกว่านาทีมากสุด (max)")
         return self
 
 
@@ -402,6 +402,9 @@ class RunLimits(Strict):
     # (Output counted per round), after gap when given; only with loop
     loop: bool = False
     gap: LoopGap | None = None
+    # "⏰ เว้นระยะ" (phase 7 item 243, owner 1 Dec 2026: "ทำไมการสุ่มเวลา นายเอาไปผูกกับเงื่อนไขเดียวแบบนั้นอะ มันควรใช้ได้
+    # ทุกอันสิ"): in every way of running, one piece (or set) goes in, then a wait drawn in min–max minutes before the next
+    pace: LoopGap | None = None
 
     @model_validator(mode="after")
     def _gap(self):
@@ -414,7 +417,8 @@ class RunLimits(Strict):
         return {"at_once": self.at_once, "feed": "all" if self.feed.all else self.feed.n,
                 "boxes": {b: lim.model_dump(exclude_none=True) for b, lim in self.boxes.items()},
                 "stop": self.stop.model_dump(exclude_none=True), "how": self.how,
-                **({"loop": True, **({"gap": self.gap.model_dump()} if self.gap else {})} if self.loop else {})}
+                **({"loop": True, **({"gap": self.gap.model_dump()} if self.gap else {})} if self.loop else {}),
+                **({"pace": self.pace.model_dump()} if self.pace else {})}
 
 
 class RunRange(Strict):

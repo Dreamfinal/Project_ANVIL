@@ -141,7 +141,7 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
-export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "claim" | "store" | "backup";
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "switch" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "claim" | "store" | "backup";
 /** 🛢 ถังจำ (phase 7 item 43): one thing a piece is looked up by. from: a value sent with it (field) · the first
  *  line of its file · the whole file; match: the same, or alike by at least `percent` % */
 export type MemoryKey = { from: "value" | "first_line" | "file"; field?: string; match?: "exact" | "similar"; percent?: number };

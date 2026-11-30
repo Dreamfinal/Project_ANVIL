@@ -168,6 +168,35 @@ class CompileTests(unittest.TestCase):
         head["inputs"][0]["when"] = "ข่าว"
         self.assertIn("PORT_WHEN_IN", codes(compile_flow(flow(nodes, edges)), "error"))
 
+    def test_box_before_a_switch_is_told_its_ways(self):
+        # phase 7 item 244 (owner 1 Dec 2026, "เพิ่ม หลังติดตั้ง Nu"): each way of a ⑂ แยกทาง says when to take it; the box
+        # whose output goes into the gate (through a group's port too) gets the ways, for its AI and its rules
+        from anvil.worker import form_block
+        agent = {"type": "agent", "agents_md": "# งาน\nแจกข่าว\n"}
+        head = box("head", outs=("order", "hold"), executor=agent)
+        sw = {"id": "sw", "kind": "gate", "parent": "G", "label": "⑂ นักเขียน", "x": 0, "y": 0,
+              "gate": {"type": "switch", "field": "นักเขียน"}, "inputs": [{"id": "in", "name": "เข้า"}],
+              "outputs": [{"id": "a", "name": "Toh", "when": "  ค่าเงิน "}, {"id": "b", "name": "Joey"},
+                          {"id": "other", "name": "ไม่ตรงทางไหน"}]}
+        nodes = [head, group("G"), sw, box("ta", parent="G"), box("tb", parent="G"), box("h")]
+        edges = [edge("e1", "head", "order", "G", "gin"), edge("e2", "G", "gin", "sw", "in"), edge("e3", "sw", "a", "ta", "in"),
+                 edge("e4", "sw", "b", "tb", "in"), edge("e5", "sw", "other", "G", "gout"), edge("e7", "G", "gout", "h", "in"),
+                 edge("e6", "head", "hold", "h", "in")]
+        r = compile_flow(flow(nodes, edges))
+        self.assertTrue(r["ok"], r["issues"])
+        outs = {p["id"]: p for p in r["boxes"]["head"]["outputs"]}
+        self.assertEqual(outs["order"]["ways"], {"gate": "⑂ นักเขียน", "field": "นักเขียน", "other": "ไม่ตรงทางไหน",
+                                                 "ways": [{"name": "Toh", "when": "ค่าเงิน"}, {"name": "Joey"}]})
+        self.assertNotIn("ways", outs["hold"], "a port that goes to no ⑂ has none")
+        text = form_block("head", ["order", "hold"], False, {"order": outs["order"]["ways"]})
+        self.assertIn('  - "Toh" · ส่งเมื่อ: ค่าเงิน\n', text)
+        self.assertIn('  - "Joey"\n', text)
+        self.assertIn('ไปทาง "ไม่ตรงทางไหน"', text)
+        self.assertEqual(form_block("head", ["order"], False), form_block("head", ["order"], False, {}), "no ⑂: as before")
+        for bad in (["ข่าว"], 5, "ก" * 301):
+            sw["outputs"][0]["when"] = bad
+            self.assertIn("PORT_WHEN", codes(compile_flow(flow(nodes, edges)), "error"), bad)
+
     def test_group_pass_through_inside(self):
         nodes = [box("a"), group("G"), box("b")]
         edges = [edge("e1", "a", "out", "G", "gin"), edge("e2", "G", "gin", "G", "gout"),

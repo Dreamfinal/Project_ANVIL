@@ -484,8 +484,13 @@ def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool) 
     if gap is not None and not (loop and isinstance(gap, dict) and set(gap) == {"min", "max"}
                                 and num(gap["min"], 1, 1440) and num(gap["max"], 1, 1440) and gap["min"] <= gap["max"]):
         raise QueueError(422, "BAD_LIMITS", "พักระหว่างรอบ (gap) ต้องเป็น {min, max} นาที 1–1,440 (min ไม่เกิน max) และใช้คู่กับ loop")
+    pace = limits.get("pace")
+    if pace is not None and not (isinstance(pace, dict) and set(pace) == {"min", "max"} and num(pace["min"], 1, 1440)
+                                 and num(pace["max"], 1, 1440) and pace["min"] <= pace["max"]):
+        raise QueueError(422, "BAD_LIMITS", "⏰ เว้นระยะ (pace) ต้องเป็น {min, max} นาที 1–1,440 (min ไม่เกิน max)")
     return {"conc": conc, "total": (None if feed == "all" else feed) if new else 0,
             **({"loop": True, **({"gap": {"min": gap["min"], "max": gap["max"]}} if gap else {})} if loop else {}),
+            **({"pace": {"min": pace["min"], "max": pace["max"]}} if pace else {}),
             "pieces": (None if feed == "all" or new else feed) if take else 0,
             **({"boxes": boxes} if boxes else {}), "targets": targets, "how": "now" if limits.get("how") == "now" else "finish",
             "launched": 0, "finished": 0}
@@ -755,7 +760,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             stocked[0] = take_stock(db, s, run, compiled, first, source=release,
                                     # with limits: no more than the run works on at once, the rest goes in as
                                     # jobs end (_fill) or is left for other machines waiting at the same boxes
-                                    limit=(min(ser["conc"], ser["pieces"]) if ser["pieces"] is not None else ser["conc"])
+                                    limit=(1 if ser.get("pace") else  # ⏰ เว้นระยะ (item 243): one, then the wait
+                                           min(ser["conc"], ser["pieces"]) if ser["pieces"] is not None else ser["conc"])
                                     if ser else None, pick=picked, short=short, before=(ser or {}).get("before"))
             if short and not stocked[0] and not prepared and not taken[0] and not group and not wait:
                 # an AND gate "จับคู่" in front: no story is whole, nothing moves (phase 7 item 113)
@@ -763,6 +769,8 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             if stocked[0]:
                 db.runs.update_one({"_id": run_id}, {"$set": {"taken": stocked[0], **({"released": release} if release else {})}},
                                    session=s)
+                if ser:
+                    _pace_after(db, s, run_id, ser, stocked[0])
             elif wait:
                 pass  # nothing waits yet (or no story is whole yet): the run waits for what comes
             elif release is not None:
@@ -958,9 +966,11 @@ def _rerun_first(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
     same set, so the set (ชุดเสร็จ) is done only once the box is. Returns how many jobs it started."""
     run = db.runs.find_one({"_id": run_id}, session=s)
     ser = (run or {}).get("series") or {}
-    if not run or not ser or run.get("held") or run.get("cancelled"):
+    if not run or not ser or run.get("held") or run.get("cancelled") or _pace_shut(ser):
         return 0
     room = ser["conc"] - _active(db, s, run_id)
+    if ser.get("pace"):
+        room = min(room, 1)  # ⏰ เว้นระยะ (item 243): one job, then the wait
     n = 0
     want = (ser.get("targets") or {}).get("results")
     short = bool(want) and _results(db, s, run_id) < want
@@ -984,6 +994,8 @@ def _rerun_first(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
         _new_job(db, s, run, spec, box, {}, f"tr_s{m.group(1)}_{uuid.uuid4().hex[:16]}" if m else new_id("tr"))
         room -= 1
         n += 1
+    if n:
+        _pace_after(db, s, run_id, ser, n)
     return n
 
 
@@ -997,6 +1009,13 @@ def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
         return 0
     n = _rerun_first(db, s, run_id, compiled)  # "รันต่อ" too: a first box short of its "ได้ผลครบ" goes on
     room = ser["conc"] - _active(db, s, run_id)
+    paced, shut = bool(ser.get("pace")), False
+    if paced:
+        # ⏰ เว้นระยะ (item 243): nothing while the wait is not up, else one piece or set; _rerun_first drew a wait if it
+        # started a job
+        ser = (db.runs.find_one({"_id": run_id}, {"series": 1}, session=s) or {}).get("series") or ser
+        shut = bool(n) or _pace_shut(ser)
+        room = 0 if shut else min(room, 1)
     if room > 0 and ser.get("waiting") and "pieces" in ser:  # a run started before item 190 took everything at once
         left = room if ser["pieces"] is None else min(room, ser["pieces"] - run.get("taken", 0))
         rng = run.get("range") or {}
@@ -1030,7 +1049,38 @@ def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
         run = db.runs.find_one({"_id": run_id}, session=s) or run
         room -= per_set
         n += 1
+    if paced and not shut:
+        _pace_after(db, s, run_id, ser, n)
     return n
+
+
+def _pace_shut(ser: dict[str, Any]) -> bool:
+    """⏰ เว้นระยะ (phase 7 item 243): the wait drawn after the last piece that went in is not up yet."""
+    return bool(ser.get("pace")) and ser.get("next_in") is not None and _aware(ser["next_in"]) > now()
+
+
+def _aware(t: datetime) -> datetime:
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def _pace_after(db: Database, s, run_id: str, ser: dict[str, Any], went: int) -> None:
+    """⏰ เว้นระยะ (item 243): after a piece, a set or a first box's job went in, draw the wait before the next one
+    (series.next_in: the run waits, not finished, until it is up and tick_series fills it again). Nothing went in
+    once the wait is up: the wait is cleared, so a run with nothing more to take ends."""
+    import random
+    p = ser.get("pace")
+    if not p:
+        return
+    if went and not (ser.get("waiting") or ser.get("wait") or ser.get("boxes") or (ser.get("targets") or {}).get("results")
+                     or ser.get("total") is None or ser.get("launched", 0) < ser["total"]):
+        went = 0  # the last set went in and nothing else can come (no waiting pieces, no first box going again): no wait
+    if went:
+        w = random.randint(p["min"], p["max"])
+        ser["next_in"] = now() + timedelta(minutes=w)
+        db.runs.update_one({"_id": run_id}, {"$set": {"series.next_in": ser["next_in"], "series.pace_minutes": w}}, session=s)
+    elif ser.get("next_in") is not None:
+        ser.pop("next_in", None)
+        db.runs.update_one({"_id": run_id}, {"$unset": {"series.next_in": "", "series.pace_minutes": ""}}, session=s)
 
 
 def _results(db: Database, s, run_id: str) -> int:
@@ -1300,9 +1350,14 @@ def tick_loops(db: Database) -> int:
 
 
 def tick_series(db: Database) -> int:
-    """The time target ("หยุดเมื่อเวลาผ่านไป n นาที"), checked by the server's timer loop."""
+    """The time target ("หยุดเมื่อเวลาผ่านไป n นาที"), checked by the server's timer loop, and the runs whose ⏰ เว้นระยะ
+    (item 243) is up: the next piece goes in."""
     n = 0
     for f in store.all_factories(db):
+        for run in list(f.runs.find({"series.next_in": {"$lte": now()}, "held": {"$ne": True}, "cancelled": {"$ne": True}},
+                                    {"_id": 1, "version_id": 1}).limit(100)):
+            in_txn(f, lambda s, rid=run["_id"], vid=run["version_id"], f=f: _fill(f, s, rid, _version(f, vid, s)["compiled"]))
+            n += 1
         for run in f.runs.find({"series.until": {"$lte": now()}, "held": {"$ne": True}, "cancelled": {"$ne": True}}, {"_id": 1}).limit(100):
             def txn(s, rid=run["_id"], f=f):
                 cur = f.runs.find_one({"_id": rid}, session=s)
@@ -2568,7 +2623,8 @@ def run_status(db: Database, run_id: str) -> dict[str, Any]:
     group = [_light_state(db, x["run_id"]) for x in _group_of(db, run_id)] if run.get("group") else []
     sig = _print([sorted((r["_id"]["box"], r["_id"]["status"], r["n"]) for r in rows), pieces, held, group,
                   {k: run.get(k) for k in ("held", "cancelled", "stop", "range", "workers", "group", "taken", "ai", "member", "by")},
-                  {k: (run.get("series") or {}).get(k) for k in ("launched", "finished", "total", "pieces", "waiting", "targets", "wait")},
+                  {k: (run.get("series") or {}).get(k) for k in ("launched", "finished", "total", "pieces", "waiting", "targets", "wait",
+                                                                 "next_in")},
                   run.get("box_n")])
     t = time.monotonic()
     with _status_lock:
@@ -2666,6 +2722,8 @@ def _status_of(db: Database, run: dict[str, Any], v: dict[str, Any], rows: list[
         state = "waiting"  # nothing to do right now, but gates are holding pieces (buffer, valve, AND, timer)
     elif (run.get("series") or {}).get("wait"):
         state = "waiting"  # 📡 เฝ้ากล่อง (phase 7 item 172): nothing to do right now, its boxes are watched
+    elif (run.get("series") or {}).get("next_in"):
+        state = "waiting"  # ⏰ เว้นระยะ (item 243): the next piece goes in when the wait is up
     else:
         state = "finished"
     if state in ("finished", "stopped") and _loop_going(run):
@@ -2729,15 +2787,15 @@ def _light_state(db: Database, run_id: str) -> str:
         f = on_run(db, run_id)
     except QueueError:
         return "finished"
-    run = f.runs.find_one({"_id": run_id}, {"held": 1, "cancelled": 1, "series.wait": 1}) or {}
+    run = f.runs.find_one({"_id": run_id}, {"held": 1, "cancelled": 1, "series.wait": 1, "series.next_in": 1}) or {}
     if run.get("cancelled"):
         return "cancelled"
     if f.jobs.find_one({"run_id": run_id, "status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}):
         return "running"
     if run.get("held"):
         return "stopped"
-    if (run.get("series") or {}).get("wait"):
-        return "running"  # waits for what comes to its boxes (phase 7 item 172)
+    if (run.get("series") or {}).get("wait") or (run.get("series") or {}).get("next_in"):
+        return "running"  # waits for what comes to its boxes (phase 7 item 172), or for its ⏰ เว้นระยะ (item 243)
     from .gates import held_anything
     return "running" if held_anything(f, run_id) else "finished"
 
@@ -2778,6 +2836,9 @@ def _series_view(run: dict[str, Any], out: dict[str, Any], compiled: dict[str, A
             **({"waiting": True, "taken": run.get("taken", 0), "pieces": ser.get("pieces")} if ser.get("waiting") else {}),
             # 📡 เฝ้ากล่อง (phase 7 item 172): the run bar says it is waiting, not stuck
             **({"wait": True} if ser.get("wait") else {}),
+            # ⏰ เว้นระยะ (item 243): the wait asked for, and when the next piece goes in
+            **({"pace": ser["pace"]} if ser.get("pace") else {}),
+            **({"next_in": _aware(ser["next_in"]).isoformat(), "pace_minutes": ser.get("pace_minutes")} if ser.get("next_in") else {}),
             **({"boxes": boxes} if boxes else {}),
             "targets": ser.get("targets") or {}, "how": ser.get("how", "finish"),
             "results": out["results"] + out.get("sent", 0) + (out.get("range") or {}).get("ended", 0), "tokens": (run.get("counters") or {}).get("tokens", 0),

@@ -283,7 +283,23 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         # AND: one way out per way in (phase 7, owner 10 Nov 2026: "AND มันควรกำหนดขาออกได้"): leg "in1" leaves by
         # "o_in1", so text and picture reach their own ports of the next box, still as one job. One "out" = as before.
         split = gtype == "and" and sorted(outs) == sorted(f"o_{i}" for i in ins) and len(ins) >= 2
-        if sorted(outs) != sorted(need_out) and not split:
+        if gtype == "switch":
+            ways = [str(p.get("name") or "").strip() for pid, p in n["ports"]["out"].items() if pid != "other"]
+            twice = sorted({w for w in ways if w and ways.count(w) > 1})
+            if "other" not in outs or not ways:
+                issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาออก 'ไม่ตรงทางไหน' และทางแยกอย่างน้อย 1 ทาง", node=nid)
+            elif "" in ways:
+                issues.add("error", "GATE_PORTS", f"เกต {label}: ทุกทางต้องมีชื่อ (ชื่อทาง = ค่าที่จะส่งไปทางนั้น)", node=nid)
+            elif twice:
+                issues.add("error", "GATE_PORTS", f"เกต {label}: ชื่อทางซ้ำกัน ({', '.join(twice)})", node=nid)
+            # phase 7 item 244: a way says when work goes that way ("ส่งเมื่อ…", as a box's output does); the box that
+            # sends into the gate is told every way and when (below, p["ways"])
+            for p in n["ports"]["out"].values():
+                w = p.get("when")
+                if w is not None and not (isinstance(w, str) and len(w.strip()) <= PORT_WHEN_MAX):
+                    issues.add("error", "PORT_WHEN", f"เกต {label} ทาง \"{p.get('name')}\": \"ส่งเมื่อ…\" "
+                               f"ต้องเป็นข้อความไม่เกิน {PORT_WHEN_MAX} ตัวอักษร", node=nid)
+        elif sorted(outs) != sorted(need_out) and not split:
             issues.add("error", "GATE_PORTS", f"เกต {label} ต้องมีขาออก {', '.join(need_out)}"
                        + (" หรือขาออกตามขาเข้าทุกขา" if gtype == "and" else ""), node=nid)
         cfg = {k: v for k, v in g.items() if k != "type"}
@@ -292,7 +308,9 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             issues.add("error", "GATE_CONFIG", f"เกต {label}: {problem}", node=nid)
         gates[nid] = {"label": label, "path": path_of(nid), "type": gtype, "config": cfg, **({"split": True} if split else {}),
                       "inputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["in"].items()],
-                      "outputs": [{"id": pid, "name": p.get("name") or pid} for pid, p in n["ports"]["out"].items()]}
+                      "outputs": [{"id": pid, "name": p.get("name") or pid,
+                                   **({"when": p["when"].strip()} if gtype == "switch" and isinstance(p.get("when"), str)
+                                      and p["when"].strip() else {})} for pid, p in n["ports"]["out"].items()]}
 
     # ---- edges -------------------------------------------------------------
     # scope of an endpoint: the container (group id or None) in which the pipe is drawn
@@ -411,6 +429,12 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
     for bid, box in boxes.items():
         for p in box["outputs"]:
             p["to"] = list(dict.fromkeys(stop_label[r["box"]] for r in routes.get(_key(bid, p["id"]), [])))
+            fork = {r["box"] for r in routes.get(_key(bid, p["id"]), []) if gates.get(r["box"], {}).get("type") == "switch"}
+            if len(fork) == 1:  # phase 7 item 244: what the box writes on the label picks one of these
+                g = gates[fork.pop()]
+                p["ways"] = {"gate": g["label"], "field": str(g["config"].get("field") or "").strip(),
+                             "ways": [{k: w[k] for k in ("name", "when") if k in w} for w in g["outputs"] if w["id"] != "other"],
+                             "other": next((w["name"] for w in g["outputs"] if w["id"] == "other"), "other")}
         if box["executor"].get("type") not in AGENT_TYPES:
             continue
         choices = [p for p in box["outputs"] if p["id"] != box.get("on_fail")]  # the broken-work way is not chosen
@@ -848,6 +872,10 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     "timeout": (["start", "arrived"], ["late"]),
     "buffer": (["in", "release"], ["out"]),
     "filter": (["in"], ["pass", "fail"]),
+    # phase 7 item 242, ⑂ แยกทาง (owner 1 Dec 2026: "ถ้ามัน output เดียว แล้วไปแยกที่ if เอา ว่า บกเลือกใคร"): one value
+    # the piece carries picks the way. Each way out is named after the value it takes (any ids, at least one);
+    # "other" takes the rest: no value, two different values, or a value no way is named after (gates.switch_way)
+    "switch": (["in"], ["other"]),
     "valve": (["in"], ["out"]),
     "clock": ([], ["tick"]),
     "delay": (["in"], ["out"]),
@@ -925,6 +953,8 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
             return "ต้องตั้งจำนวนที่สะสม (ตั้งแต่ 1)"
         if cfg.get("scope", "run") not in ("run", "flow"):
             return "ขอบเขตต้องเป็น run (ในรอบ) หรือ flow (ข้ามรอบ)"
+    if gtype == "switch" and not (isinstance(cfg.get("field"), str) and cfg["field"].strip()):
+        return "ต้องระบุชื่อป้ายที่จะดู (ชื่อช่องในไฟล์ .json ของชิ้นงาน)"
     if gtype == "filter":
         if not str(cfg.get("field") or "").strip():
             return "ต้องระบุชื่อค่าที่จะตรวจ"

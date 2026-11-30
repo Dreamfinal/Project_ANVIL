@@ -7,7 +7,7 @@ import FileRead from "./FileRead";
 import { ClaimFields } from "./ClaimGate";
 import { MemoryFields } from "./MemoryGate";
 import { NumInput } from "./NumInput";
-import { DAY_NAMES, GATE_INFO, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid, isNote, NOTE_TEXT_MAX } from "./model";
+import { DAY_NAMES, GATE_INFO, SWITCH_OTHER, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid, isNote, NOTE_TEXT_MAX } from "./model";
 import { NOTE_SMALL, StickerFace } from "./StickerNode";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
 import { dropUnsaved, useUnsaved } from "./agents/unsaved";
@@ -562,6 +562,41 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
             </div>
           )}</div>
       )}
+
+      {d.gtype === "switch" && (() => {
+        // phase 7 item 242: the ways are the gate's outputs, each named after the value it takes; "other" stays last
+        const ways = d.outputs.filter((o) => o.id !== "other");
+        const other = d.outputs.find((o) => o.id === "other") ?? { id: "other", name: SWITCH_OTHER };
+        const setWays = (next: typeof ways) => set({ outputs: [...next, other] });
+        const names = ways.map((w) => w.name.trim());
+        return (
+          <>
+            <div className="field"><label>ดูป้ายชื่อ</label>
+              <input placeholder="ชื่อช่อง เช่น โต๊ะ" value={c.field ?? ""} onChange={(e) => cfg({ field: e.target.value })} />
+              <div className="muted small">ค่าที่ส่งมากับชิ้นงาน หรือช่องชื่อนี้ในไฟล์ <code>.json</code> ใดก็ได้ของชิ้นนั้น เช่น <code>{"{\"โต๊ะ\": \"ค่าเงิน\"}"}</code> (ดูทุกไฟล์ .json ไม่ใช่แค่ไฟล์แรก)</div></div>
+            <div className="field">
+              <div className="field-head"><span>ทาง ({ways.length}) · ชื่อทาง = ค่าในป้าย</span>
+                <button className="link" onClick={() => setWays([...ways, { id: uid("w"), name: `ทาง ${ways.length + 1}` }])}>+ เพิ่มทาง</button></div>
+              {ways.map((w, i) => (
+                <Fragment key={w.id}>
+                  <div className="port-row">
+                    <input value={w.name} onChange={(e) => setWays(ways.map((q) => q.id === w.id ? { ...q, name: e.target.value } : q))}
+                      className={!names[i] || names.indexOf(names[i]) !== i ? "bad" : undefined} />
+                    <button className="icon-btn" disabled={ways.length <= 1} title="ลบทางนี้ (ท่อที่ต่ออยู่ถูกลบด้วย · ต้องเหลืออย่างน้อย 1 ทาง)"
+                      onClick={() => onRemovePort(w.id)}>✕</button>
+                  </div>
+                  {/* phase 7 item 244: the AI of the box before this gate reads every way with its "ส่งเมื่อ…" */}
+                  <input className="port-when" value={w.when ?? ""} maxLength={PORT_WHEN_MAX} placeholder="ส่งเมื่อ… เช่น ข่าวค่าเงิน Forex"
+                    title="AI ของกล่องที่ส่งงานเข้าเกตนี้อ่านชื่อทางกับข้อความนี้ทุกทาง แล้วเลือกเองว่างานแต่ละชิ้นไปทางไหน · ลบให้ว่าง = เลือกจากชื่อทางอย่างเดียว"
+                    onChange={(e) => setWays(ways.map((q) => q.id === w.id ? { ...q, when: e.target.value || undefined } : q))} />
+                </Fragment>
+              ))}
+              <div className="port-row"><input value={other.name} disabled title="ขานี้มีเสมอ ลบหรือเปลี่ยนชื่อไม่ได้" /></div>
+              <div className="muted small">ป้ายตรงชื่อทางไหน ไปทางนั้น (ไม่สนช่องว่างหน้าหลัง · ตัวเลขเขียนเป็นเลขได้) · ไม่มีป้าย ค่าไม่ตรงทางไหน หรือมีป้ายหลายใบที่ค่าขัดกัน ไปขา "{other.name}" · ต่อขานี้เข้า 📥 พักงาน งานจะไม่หายเงียบ</div>
+            </div>
+          </>
+        );
+      })()}
 
       {d.gtype === "valve" && (
         <div className="field">{!TEAM && <><label>สถานะตอนนี้</label>

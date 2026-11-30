@@ -96,6 +96,8 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   timeout: { name: "จับเวลา", hint: "ถ้า 'มาแล้ว' ไม่มาในเวลาที่ตั้ง ส่งออกขาเกินเวลา (ซ่อนจากแถบชิ้นส่วนชั่วคราว)" },
   buffer: { name: "Buffer สะสมให้ครบ แล้วทำ", hint: "สะสมให้ครบ N ชิ้นแล้วส่งต่อรวมกัน หรือส่งทันทีเมื่อมีของเข้าขาสั่งปล่อย" },
   filter: { name: "IF ถ้า…", hint: "ตรวจค่าที่แนบมากับชิ้นงาน ถ้าจริงไปขา 'จริง' ถ้าไม่จริงไปขา 'ไม่จริง' · เช็กอายุข่าวได้ (อายุไม่เกิน / เก่ากว่า N วัน)" },
+  // phase 7 item 242 (owner 1 Dec 2026: "ถ้ามัน output เดียว แล้วไปแยกที่ if เอา ว่า บกเลือกใคร")
+  switch: { name: "แยกทาง ตามป้าย", hint: "ดูป้ายที่ติดมากับชิ้นงาน (ชื่อช่องในไฟล์ .json) แล้วส่งไปทางที่ชื่อตรงกับค่าในป้าย ทางละกล่องก็ได้ · ไม่มีป้าย ป้ายไม่ตรงทางไหน หรือป้ายสองใบขัดกัน ไปขา 'ไม่ตรงทางไหน' ไม่เดา · ทำที่ Server ไม่ใช้ AI · แยกแค่จริง/ไม่จริง ใช้ IF" },
   // owner 11 Nov 2026 (asked whether two open valves on one output send to both): "นายควรเขียนใส่คำอธิบายการใช้วาว ด้วย"
   valve: { name: "Valve วาล์ว", hint: "เปิด/ปิดท่อด้วยมือ · ปิด = ของไม่ไหลเส้นนี้เลย (เหมือนถอดสายชั่วคราว) ไม่มีของกองที่วาล์ว ท่อจางลง · ขาออกเดียวต่อหลายท่อ ของถูกถ่ายสำเนาไปทุกท่อ ใช้วาล์วปิดทางที่ไม่อยากส่ง · อยากเก็บของไว้ใช้ทีหลัง ใช้กล่องเก็บของ" },
   clock: { name: "Timer นาฬิกา", hint: "ส่งสัญญาณตามเวลา (ตามเวลา HH:MM หรือทุก N นาที เลือกวันในสัปดาห์ได้) ใช้เริ่มผังหรือสั่งปล่อย Buffer" },
@@ -123,6 +125,9 @@ export function memoryKeyText(k: MemoryKey) {
   return k.match === "similar" ? `${what} คล้าย ${k.percent ?? 85}%` : `${what} ตรงกัน`;
 }
 
+/** ⑂ แยกทาง: the way out that takes what no way is named after (its id is "other", as the server's GATE_PORTS) */
+export const SWITCH_OTHER = "ไม่ตรงทางไหน";
+
 export function gateKey(d: GateData) {
   return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
 }
@@ -148,6 +153,8 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
       inputs: [{ id: "in", name: "เข้า" }, { id: "release", name: "สั่งปล่อย" }], outputs: [{ id: "out", name: "ออก" }] },
     filter: { gtype: "filter", config: { field: "คะแนน", op: ">=", value: 7 },
       inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "pass", name: "จริง" }, { id: "fail", name: "ไม่จริง" }] },
+    switch: { gtype: "switch", config: { field: "โต๊ะ" }, inputs: [{ id: "in", name: "เข้า" }],
+      outputs: [{ id: uid("w"), name: "ทาง 1" }, { id: uid("w"), name: "ทาง 2" }, { id: "other", name: SWITCH_OTHER }] },
     valve: { gtype: "valve", config: { open: true }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },
     clock: { gtype: "clock", config: { daily: "06:00" }, inputs: [], outputs: [{ id: "tick", name: "ถึงเวลา" }] },
     delay: { gtype: "delay", config: { seconds: 300 }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ออก" }] },

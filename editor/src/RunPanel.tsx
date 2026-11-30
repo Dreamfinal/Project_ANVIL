@@ -241,6 +241,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
   const canAct = run.mine !== false; // in the team web: only the member's own run is stopped from here
   // a factory of a group with nothing to do yet waits for what the others send through the pipes (phase 7 10F)
   const stateText = run.state === "waiting" && ser?.wait ? "⏳ กำลังรองาน"
+    : run.state === "waiting" && ser?.next_in ? "⏰ รอเว้นระยะ" // item 243: not a gate holding pieces
     : run.state === "waiting" && run.group?.some((g) => g.state === "running") ? "รอของจากโรงงานอื่นในรอบ" : STATE[run.state];
   // 📡 เฝ้ากล่อง (เดิม ⏳ รอรับงาน, phase 7 item 172, owner 19 Nov 2026: "ไม่งั้นคนกดรันจะคิดว่าตัวเองค้าง ควรมีอะไรบางอย่างเขียนว่ากำลังรองาน"):
   // which boxes it waits at, what it took so far, how long is left
@@ -264,6 +265,13 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
       {lp.error && <> · <b className="lv-error">รอบถัดไปยังเริ่มไม่ได้: {lp.error}</b> (ลองใหม่ทุก 1 นาที)</>}
       {!lp.going && lp.end && <> · จบการวน: {lp.end}</>}
     </span>) : null;
+  // ⏰ เว้นระยะ (phase 7 item 243): when the next piece goes in, so a run with nothing being worked on does not look stuck
+  const nextIn = ser?.next_in ? new Date(ser.next_in) : null;
+  const paceNote = ser?.pace && nextIn && run.state !== "stopped" && run.state !== "cancelled" ? (
+    <span className="lv-wait" title={`⏰ เว้นระยะ ${ser.pace.min === ser.pace.max ? `${ser.pace.min}` : `${ser.pace.min}–${ser.pace.max} (สุ่ม)`} นาที ก่อนส่งชิ้นถัดไป · Server นับเวลาเอง ปิดหน้าเว็บได้ · ถ้าถึงเวลาแล้วไม่มีของเหลือ รอบนี้จบเอง`}>
+      ⏰ ชิ้นถัดไปเข้า {nextIn.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}
+      {ser.pace_minutes ? ` (เว้น ${ser.pace_minutes} นาที)` : ""}
+    </span>) : null;
   const canOpen = !(run.results === 0 && errors.length === 0 && done + bad === 0 && !Object.values(run.boxes).some((b) => b.READ_FAILS || b.TOOL_FAILS));
   return (
     <div className={`run-panel ${run.state}${mini ? " mini" : ""}`}>
@@ -271,7 +279,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         // folded (the default): one line, so the board keeps its room (owner 9 Nov 2026)
         <div className="run-line">
           <b>{stateText}</b>
-          {waitNote}{loopNote}
+          {waitNote}{paceNote}{loopNote}
           <div className="bar"><div style={{ width: `${pct}%` }} /></div>
           <span>งานเสร็จ {done}/{total}</span>
           {(j.CLAIMED ?? 0) > 0 && <span className="busy-text">กำลังทำ {j.CLAIMED}</span>}
@@ -292,7 +300,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         <b>{stateText}</b>
         {by}
         {run.stop && <span className="lv-warning">{run.stop.why}{run.state === "stopping" ? (run.stop.how === "now" ? " · หยุดทันที" : " · รองานที่ทำอยู่ให้จบ") : ""}</span>}
-        {waitNote}{loopNote}
+        {waitNote}{paceNote}{loopNote}
         {/* "จำนวนและเป้าหยุด" in the words of the run window (phase 7 item 190) */}
         <span className="muted small">{ser ? `พร้อมกัน ${ser.conc.toLocaleString()} งาน`
           + (ser.waiting && !ser.wait ? ` · ของที่คาเข้าแล้ว ${(ser.taken ?? 0).toLocaleString()}${ser.pieces != null ? `/${ser.pieces.toLocaleString()}` : ""} ชิ้น` : "")
@@ -329,7 +337,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         )}
         <span className="grow" />
         <button onClick={open} disabled={!canOpen}>ดูผลลัพธ์</button>
-        {run.state === "waiting" && !ser?.wait && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
+        {run.state === "waiting" && !ser?.wait && !ser?.next_in && <span className="muted small" title="ไม่มีงานให้ทำตอนนี้ แต่มีเกตถือของรออยู่ (Buffer ยังไม่ครบ วาล์วปิด AND รออีกขา หรือกำลังจับเวลา)">ดูไฟแดงบนผัง</span>}
         {/* หยุด / รันต่อ / ยกเลิกรอบ live on the ▶ รัน button at the top, which turns into them while a run goes
             (owner 10 Nov 2026: "ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด … ไม่ใช่เอาปุ่มหยุด มาไว้แทปล่าง") */}
         {canAct && (goes || run.state === "stopping") && <span className="muted small">หยุด / ยกเลิก ที่ปุ่มบนสุด</span>}

@@ -83,7 +83,8 @@ export function toLimits(s: SavedRun, hasNew: boolean, boxes?: string[]): RunSet
     stop: { ...(s.stOut ? { results: s.nOut } : {}), ...(s.stTok ? { tokens: s.nTok } : {}), ...(s.stTime ? { minutes: s.nTime } : {}),
       ...(s.stFail ? { failed: s.nFail ?? 1 } : {}),
       ...(s.stStore && s.storeGate ? { store: { gate: s.storeGate, n: s.nStore ?? 1 } } : {}) },
-    ...(s.loop ? { loop: true as const, ...(s.gapOn ? { gap: { min: s.gapMin ?? 7, max: s.gapMax ?? 15 } } : {}) } : {}) };
+    ...(s.loop ? { loop: true as const, ...(s.gapOn ? { gap: { min: s.gapMin ?? 7, max: s.gapMax ?? 15 } } : {}) } : {}),
+    ...(s.paceOn ? { pace: { min: s.paceMin ?? 7, max: s.paceMax ?? 15 } } : {}) };
 }
 
 /** what a saved run setting means for the server; hasNew = new pieces go in (toLimits) · group = the boxes of the group

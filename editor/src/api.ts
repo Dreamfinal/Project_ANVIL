@@ -122,7 +122,10 @@ export type StopTargets = { results?: number; tokens?: number; minutes?: number;
  *  boxes together · boxes = box id → its row (a run of one factory only) · stop / how = when the whole run stops */
 export type RunLimits = { at_once: number; feed: Feed; boxes?: Record<string, BoxLimit>; stop: StopTargets; how: "finish" | "now";
   /** "ทำงานไปเรื่อยๆ จนกว่าจะกดหยุดเอง" (phase 7 item 234) · gap = the wait before each next round, drawn in min–max minutes */
-  loop?: true; gap?: { min: number; max: number } };
+  loop?: true; gap?: { min: number; max: number };
+  /** "⏰ เว้นระยะ" (phase 7 item 243): in every way of running, one piece (or set) goes in, then a wait drawn in min–max
+   *  minutes before the next */
+  pace?: { min: number; max: number } };
 /** a run of "ทำงานไปเรื่อยๆ" as the run bar shows it (queue._loop_view): going = the next round comes by itself ·
  *  next_run = it has started (the bar goes on to it) · end = why the chain ended · error = why a round could not start */
 export type LoopView = { chain: string; round: number; going: boolean; gap?: { min: number; max: number }; next_at?: string;
@@ -136,6 +139,8 @@ export type SeriesView = { conc: number; total: number | null; launched: number;
   waiting?: boolean; taken?: number; pieces?: number | null;
   /** "📡 เฝ้ากล่อง" (phase 7 item 172): the run keeps taking what comes to its boxes */
   wait?: boolean;
+  /** "⏰ เว้นระยะ" (phase 7 item 243): the wait asked for · next_in = when the next piece goes in (pace_minutes drawn) */
+  pace?: { min: number; max: number }; next_in?: string; pace_minutes?: number;
   /** the boxes' rows, with what each did so far: started, sent on (made), being worked on (running) · gave_up = a first
    *  box short of its "Output" stopped trying after this many jobs in a row sent nothing on (phase 7 item 197) */
   boxes?: Record<string, BoxLimit & { label: string; started: number; made: number; running: number; gave_up?: number }> };
@@ -182,6 +187,8 @@ export type SavedRun = { perSet: number;
   stStore?: boolean; storeGate?: string; nStore?: number;
   /** "ทำงานไปเรื่อยๆ" and its wait between rounds, min–max minutes (phase 7 item 234): missing = off */
   loop?: boolean; gapOn?: boolean; gapMin?: number; gapMax?: number;
+  /** "⏰ เว้นระยะ" before each next piece, min–max minutes (phase 7 item 243): missing = off */
+  paceOn?: boolean; paceMin?: number; paceMax?: number;
   /** "กล่องเดียว" (from = to); a saved run from before item 131 may have from–to of two boxes (ตั้งแต่…ถึง…) */
   from?: string; to?: string;
   /** "รันเฉพาะกรุ๊ป" (phase 7 item 101): the group node picked; its boxes are worked out when it runs */

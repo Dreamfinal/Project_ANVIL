@@ -112,6 +112,11 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
         out = "pass" if matches(pkt.get("data"), cfg, json_fields) else "fail"
         q.send(db, s, run, compiled, gid, out, [_piece(pkt)])
 
+    elif t == "switch":
+        # phase 7 item 242, ⑂ แยกทาง: the way named after the piece's value; anything else leaves by "other"
+        way = switch_way(db, pkt, cfg["field"].strip(), compiled["gates"][gid]["outputs"])
+        q.send(db, s, run, compiled, gid, way, [_piece(pkt)])
+
     elif t == "valve":
         if valve_open(db, s, _flow_name(db, s, run), gid, cfg):
             q.send(db, s, run, compiled, gid, "out", [_piece(pkt)])
@@ -242,6 +247,60 @@ def _and_out(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid
         q.send_together(db, s, run, compiled, gid, [(f"o_{leg}", pc) for leg, pc in legs])
     else:
         q.send(db, s, run, compiled, gid, "out", [pc for _, pc in legs], batch=True)
+
+
+# --------------------------------------------------------------------------- switch (⑂ แยกทาง, phase 7 item 242)
+
+SWITCH_JSON_MAX = 256 * 1024  # a label file is small: bigger .json files of the piece are not opened
+
+
+def _switch_text(v: Any) -> str | None:
+    """A value as a way's name is written: text trimmed, a whole number as digits. Anything else (true/false, a list,
+    an object, an empty text) names no way."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, int) or (isinstance(v, float) and v.is_integer()):
+        return str(int(v))
+    if isinstance(v, str):
+        return v.strip() or None
+    return None
+
+
+def switch_values(db: Database, pkt: dict[str, Any], field: str) -> list[Any]:
+    """Every value of `field` the piece carries: the one sent with it, else the field at the top of each of its small
+    .json files (not .values.json), every file looked at, not only the first (unlike IF, memory.Piece._json_fields)."""
+    import json
+    from . import blobs, store
+    data = pkt.get("data")
+    sent = data.get("values") if isinstance(data, dict) and isinstance(data.get("values"), dict) else data
+    if isinstance(sent, dict) and field in sent:
+        return [sent[field]]
+    c, found = store.central(db), []
+    for it in pkt.get("items") or []:
+        name = str(it.get("name") or "").lower() if isinstance(it, dict) else ""
+        if not name.endswith(".json") or name.endswith(".values.json") or not it.get("sha256") \
+                or (it.get("size") or 0) > SWITCH_JSON_MAX:
+            continue
+        try:
+            doc = json.loads(blobs.read(c, it["sha256"]).decode("utf-8-sig"))
+        except (blobs.Missing, ValueError):
+            continue
+        if isinstance(doc, dict) and field in doc:
+            found.append(doc[field])
+    return found
+
+
+def switch_way(db: Database, pkt: dict[str, Any], field: str, outputs: list[dict[str, Any]]) -> str:
+    """The id of the way out named after the piece's value of `field`. "other" when the piece has no such value,
+    has two different ones (two label files that disagree: never guess between them), or no way has that name."""
+    names = {_switch_text(v) for v in switch_values(db, pkt, field)}
+    if len(names) != 1 or None in names:
+        return "other"
+    want = names.pop()
+    for p in outputs:
+        if p["id"] != "other" and str(p.get("name") or "").strip() == want:
+            return p["id"]
+    return "other"
 
 
 # --------------------------------------------------------------------------- filter

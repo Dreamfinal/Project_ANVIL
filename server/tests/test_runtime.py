@@ -577,6 +577,65 @@ class RuntimeTests(unittest.TestCase):
         self.wait(run, timeout=60)
         self.assertEqual((len(self.job_sizes(run, "P")), len(self.job_sizes(run, "F"))), (5, 5))
 
+    # ---- ⑂ แยกทาง, the switch gate (phase 7 item 242)
+    @staticmethod
+    def switch(nid, ways, field="โต๊ะ"):
+        """A switch gate: ways = {port id: the value its way takes}, plus "other" (ไม่ตรงทางไหน)"""
+        return {"id": nid, "kind": "gate", "parent": None, "label": nid, "x": 0, "y": 0, "gate": {"type": "switch", "field": field},
+                "inputs": [{"id": "in", "name": "เข้า"}],
+                "outputs": [{"id": p, "name": v} for p, v in ways.items()] + [{"id": "other", "name": "ไม่ตรงทางไหน"}]}
+
+    def test_g7s_switch_sends_each_piece_the_way_named_after_its_value(self):
+        """Owner 1 Dec 2026 ("ถ้ามัน output เดียว แล้วไปแยกที่ if เอา ว่า บกเลือกใคร"): the value sent with the piece, or the
+        field in ANY of its .json files (not only the first one, as IF reads), names the way. No value, a value no way
+        is named after, or two label files that disagree: "ไม่ตรงทางไหน", never a guess."""
+        t = "g7s"
+        f = flow([box("S", requires=[t]), self.switch("sw", {"a": "ค่าเงิน", "b": " หุ้น ", "c": "7"}),
+                  box("A", requires=[t]), box("B", requires=[t]), box("C", requires=[t]), box("O", requires=[t])],
+                 [edge("S", "out", "sw", "in"), edge("sw", "a", "A", "in"), edge("sw", "b", "B", "in"),
+                  edge("sw", "c", "C", "in"), edge("sw", "other", "O", "in")])
+        self.workers(1, [t])
+        other = self.upload("ข่าว.json", json.dumps({"หัวข้อ": "x"}, ensure_ascii=False))
+        label_b = self.upload("_ป้าย.json", json.dumps({"โต๊ะ": "หุ้น"}, ensure_ascii=False))
+        label_a = self.upload("_ป้ายอีกใบ.json", json.dumps({"โต๊ะ": "ค่าเงิน"}, ensure_ascii=False))
+        big = self.upload("ใหญ่.json", json.dumps({"โต๊ะ": "ค่าเงิน", "เติม": "x" * 300_000}, ensure_ascii=False))
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"โต๊ะ": "ค่าเงิน"}},   # → A
+                             {"box": "S", "port": "in", "data": {"โต๊ะ": "หุ้น  "}},    # → B (trimmed)
+                             {"box": "S", "port": "in", "data": {"โต๊ะ": 7}},          # → C (a number as digits)
+                             {"box": "S", "port": "in", "data": {"โต๊ะ": "ทองคำ"}},    # no such way → O
+                             {"box": "S", "port": "in", "data": {"อื่น": 1}},          # no value → O
+                             {"box": "S", "port": "in", "data": {"โต๊ะ": True}},       # not a name → O
+                             {"box": "S", "port": "in", "items": [other, label_b], "data": None},     # 2nd file → B
+                             {"box": "S", "port": "in", "items": [label_a, label_b], "data": None},   # disagree → O
+                             {"box": "S", "port": "in", "items": [big], "data": None}])               # too big to open → O
+        self.wait(run, timeout=60)
+        self.assertEqual([len(self.job_sizes(run, b)) for b in "ABCO"], [1, 2, 1, 5])
+
+    def test_g7t_switch_takes_a_draft_sent_back_to_its_own_writer(self):
+        """Nu's shape (เฝ้า 4): the editor's order and the referee's "send it back" come into the same switch, which
+        hands each to the writer its label names; the loop pipe still stops at its hop limit."""
+        t = "g7t"
+        f = flow([box("S", requires=[t]), self.switch("sw", {"w1": "Toh", "w2": "Joey"}, field="นักเขียน"),
+                  box("W1", outs=("draft",), requires=[t], executor={"type": "passthrough", "port": "draft"}),
+                  box("W2", outs=("draft",), requires=[t], executor={"type": "passthrough", "port": "draft"}),
+                  box("R", outs=("pass", "fail"), requires=[t], executor={"type": "passthrough", "port": "fail"}),
+                  gate("st", "store", ["in"], ["out"])],
+                 [edge("S", "out", "sw", "in"), edge("sw", "w1", "W1", "in"), edge("sw", "w2", "W2", "in"),
+                  edge("sw", "other", "st", "in"), edge("W1", "draft", "R", "in"), edge("W2", "draft", "R", "in"),
+                  edge("R", "fail", "sw", "in", maxHops=2)])
+        self.workers(1, [t])
+        run = self.start(f, [{"box": "S", "port": "in", "data": {"นักเขียน": "Joey"}}])
+        st = self.wait(run, timeout=60)
+        self.assertEqual((st["boxes"].get("W1", {}).get("DONE", 0), st["boxes"]["W2"]["DONE"], st["boxes"]["R"]["DONE"]), (0, 3, 3),
+                         "first draft + two laps back, every one to Joey")
+        r = self.admin.json("POST", "/api/compile", flow([
+            {**self.switch("x1", {"a": "ค่าเงิน"}), "gate": {"type": "switch"}},
+            {**self.switch("x2", {"a": "ค่าเงิน", "b": "ค่าเงิน"})},
+            {**self.switch("x3", {"a": " "})},
+            {**self.switch("x4", {}), "outputs": [{"id": "a", "name": "ค่าเงิน"}]}], []))
+        got = {(i["node"], i["code"]) for i in r["issues"] if i["level"] == "error"}
+        self.assertTrue({("x1", "GATE_CONFIG"), ("x2", "GATE_PORTS"), ("x3", "GATE_PORTS"), ("x4", "GATE_PORTS")} <= got, got)
+
     # ---- 🛢 ถังจำ, the memory gate (phase 7 item 43)
     def mem_flow(self, t, **cfg):
         return flow([box("S", requires=[t]), gate("mem", "memory", ["in"], ["new", "dup"], **cfg),
@@ -4396,6 +4455,65 @@ else:
         s = soon(lambda: (x := st(r)).get("loop", {}).get("end") and x, "the chain ends")
         self.assertIn("งานพังครบ 1 งาน", s["loop"]["end"])
         self.assertEqual(self.db.runs.count_documents({"loop.chain": r}), 1)
+
+    def test_p15t_a_wait_before_each_next_piece(self):
+        """Phase 7 item 243 (owner 1 Dec 2026, the random wait shown only under 🔁 วนรอบใหม่: "มันควรใช้ได้ทุกอันสิ"):
+        ⏰ เว้นระยะ 2–3 minutes with ส่งของชุดเดิมซ้ำ, Session 3, Output 2: one set goes in, not three; the run waits
+        (not finished) with nothing to claim until the wait is up, then the next set goes in by itself. With ครั้งเดียว
+        the one set goes in and no wait is drawn after it: the run finishes with its job. A wrong wait is refused, and
+        it goes with 🔁 วนรอบใหม่ too."""
+        from datetime import datetime, timedelta, timezone
+        t, name = "p15t", "เว้นระยะ-p15t"
+        f = flow([box("A", requires=[t])], [])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        w = Client(self.url, Client(self.url).json("POST", "/api/workers/register", {"name": t, "tags": [t], "slots": 20},
+                                                   headers={"X-Join-Token": JOIN})["key"])
+
+        def soon(check, what, timeout=20):
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if (got := check()):
+                    return got
+                time.sleep(0.3)
+            self.fail(what)
+        claim = lambda: w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]  # noqa: E731
+        done = lambda job: w.json("POST", f"/api/worker/jobs/{job['job_id']}/complete", {  # noqa: E731
+            "token": job["token"], "request_id": job["job_id"], "outputs": {"out": [{"items": [], "data": {"k": 1}}]}})
+        st = lambda rid: self.admin.json("GET", f"/api/runs/{rid}")  # noqa: E731
+        go = lambda limits: self.admin.json("POST", "/api/runs", {  # noqa: E731
+            "version_id": vid, "inputs": [{"box": "A", "port": "in", "data": {"k": 1}}], "limits": limits})["run_id"]
+        pace = {"min": 2, "max": 3}
+
+        for bad in ({"min": 3, "max": 2}, {"min": 0, "max": 2}, {"min": 2}):
+            with self.assertRaises(ApiError) as e:
+                go({"at_once": 1, "feed": {"n": 1}, "pace": bad})
+            self.assertEqual(e.exception.status, 422)
+
+        r = go({"at_once": 3, "feed": {"all": True}, "stop": {"results": 2}, "pace": pace})
+        job = soon(claim, "the first set")
+        self.assertIsNone(claim(), "one set, not three")
+        s = st(r)
+        self.assertEqual(s["series"]["launched"], 1)
+        self.assertIn(s["series"]["pace_minutes"], (2, 3))
+        left = (datetime.fromisoformat(s["series"]["next_in"]) - datetime.now(timezone.utc)).total_seconds()
+        self.assertTrue(100 <= left <= 181, left)
+        done(job)
+        s = soon(lambda: (x := st(r))["jobs"].get("DONE") and x, "the first job done")
+        self.assertEqual(s["state"], "waiting", "waits for the next set, not finished")
+        self.assertIsNone(claim(), "nothing before the wait is up")
+        self.db.runs.update_one({"_id": r}, {"$set": {"series.next_in": datetime.now(timezone.utc) - timedelta(seconds=1)}})
+        done(soon(claim, "the next set goes in by itself"))
+        s = soon(lambda: (x := st(r))["state"] == "stopped" and x, "Output 2 stops the run")
+        self.assertEqual(s["series"]["launched"], 2)
+
+        r = go({"at_once": 3, "feed": {"n": 1}, "pace": pace})  # ครั้งเดียว: nothing after the one set
+        done(soon(claim, "the one set"))
+        s = soon(lambda: (x := st(r))["state"] == "finished" and x, "finishes with its job")
+        self.assertNotIn("next_in", s["series"])
+
+        r = go({"at_once": 1, "feed": {"n": 1}, "stop": {"results": 1}, "loop": True, "gap": pace, "pace": pace})
+        self.assertEqual(self.db.runs.find_one({"_id": r})["series"]["pace"], pace)
+        self.admin.json("POST", f"/api/runs/{r}/cancel")
 
     def test_p15i_no_blank_envelope_goes_in_unless_said(self):
         """Owner 19 Nov 2026 ("มันไม่ควรเกิดซองเปล่าเกิดขึ้นอีก"): a piece with no file and no text into a box that takes

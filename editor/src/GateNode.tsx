@@ -20,6 +20,8 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     delay: <><path {...p} d="M9 3 H25 M9 27 H25 M11 3 C11 11 23 11 23 15 C23 19 11 19 11 27 M23 3 C23 11 11 11 11 15 C11 19 23 19 23 27" /></>,
     buffer: <><rect {...p} x="7" y="3" width="20" height="24" rx="3" /><path {...p} d="M7 19 H27 M7 14 H27" opacity="0.6" /></>,
     filter: <path {...p} d="M4 5 H30 L20 16 V25 L14 27 V16 Z" />,
+    // ⑂ one way in, forking into three (phase 7 item 242)
+    switch: <><path {...p} d="M3 15 H13 M13 15 L30 5 M13 15 H30 M13 15 L30 25" /><circle {...p} cx="13" cy="15" r="2.5" /></>,
     valve: <><path {...p} d="M4 8 L17 15 L4 22 Z M30 8 L17 15 L30 22 Z" /><path {...p} d="M17 15 V5 M12 5 H22" /></>,
     clock: <><circle {...p} cx="17" cy="15" r="11" /><path {...p} d="M17 8 V15 L23 15" /></>,
     // a little factory (roof with a chimney) with an arrow leaving it / coming into it
@@ -50,6 +52,7 @@ function summary(d: GateData): string {
       : c.op === "newer" ? `${c.field} อายุไม่เกิน ${c.value ?? "?"} วัน`
       : c.op === "older" ? `${c.field} เก่ากว่า ${c.value ?? "?"} วัน`
       : `${c.field} ${c.op === "contains" ? "มีคำ" : c.op} ${c.value ?? ""}`;
+    case "switch": return `ดูป้าย "${c.field ?? "?"}" · ${d.outputs.filter((o) => o.id !== "other").length} ทาง`;
     case "clock": return c.every_minutes
       ? `ทุก ${c.every_minutes} นาที${c.days?.length && c.days.length < 7 ? ` · ${daysText(c.days)}` : ""}`
       : `${daysText(c.days)} ${c.daily}`;
@@ -154,7 +157,7 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
   const check = st?.check ?? 0;
   if (!n && !store && !backup && !check) return null;
   const out = st?.release ?? 0;
-  const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : gtype === "claim" ? "รอจองคิว" : "รอคัดกรอง";
+  const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : gtype === "claim" ? "รอจองคิว" : gtype === "switch" ? "รอแยกทาง" : "รอคัดกรอง";
   return (
     <div className="box-stock gate-stock nodrag" onDoubleClick={(e) => e.stopPropagation()}>
       {check > 0 && (

@@ -54,7 +54,13 @@ const LOOP_TIP = "ทำครบรอบแล้วไม่จบ ขึ้�
   + "Output นับต่อรอบ (Output 1 = ทุกรอบได้ 1 ชิ้นแล้วขึ้นรอบใหม่) · ใช้ token ครบ / เวลาผ่านไป / งานพังครบ ที่ติ๊กไว้ นับรวมทุกรอบ ถึงเมื่อไรหยุดทั้งหมด\n\n"
   + "Server เป็นคนเริ่มรอบใหม่เอง ปิดหน้าเว็บได้ · ถ้ารอบใหม่เริ่มไม่ได้ (เช่น ไม่มีของรอ) ลองใหม่ทุก 1 นาที";
 const GAP_TIP = "พักก่อนขึ้นรอบใหม่แต่ละครั้ง สุ่มเวลาใหม่ทุกรอบระหว่างสองเลขนี้ (เช่น 7–15 นาที) · สองเลขเท่ากัน = พักเท่านั้นทุกรอบ · "
-  + "ใช้กับ 🔁 วนรอบใหม่";
+  + "ใช้กับ 🔁 วนรอบใหม่ · อยากเว้นระยะระหว่างชิ้นในรอบด้วย ติ๊ก ⏰ เว้นระยะ ข้างบน";
+// phase 7 item 243 (owner 1 Dec 2026: "ทำไมการสุ่มเวลา นายเอาไปผูกกับเงื่อนไขเดียวแบบนั้นอะ มันควรใช้ได้ทุกอันสิ")
+const PACE_TIP = "ส่งของเข้ากล่องแรกทีละ 1 ชิ้น แล้วสุ่มรอระหว่างสองเลขนี้ก่อนส่งชิ้นถัดไป (เช่น 7–15 นาที สุ่มใหม่ทุกชิ้น) · สองเลขเท่ากัน = รอเท่านั้นทุกชิ้น\n\n"
+  + "ใช้ได้ทุกแบบ: ครั้งเดียว = ปล่อยของที่คาอยู่ทีละชิ้นห่างๆ · ส่งของชุดเดิมซ้ำ = ส่งชุดเดิมห่างๆ · 📡 เฝ้ากล่อง = หยิบงานที่ไหลมาทีละชิ้นห่างๆ · "
+  + "🔁 วนรอบใหม่ = เว้นระยะในแต่ละรอบ (พักระหว่างรอบตั้งแยกได้)\n\n"
+  + "ของใหม่หลายบรรทัด เข้าพร้อมกันเป็น 1 ชุด (เว้นระยะระหว่างชุด ไม่ใช่ระหว่างบรรทัด) · Session ยังเป็นเพดานเหมือนเดิม · "
+  + "Server นับเวลาเอง ปิดหน้าเว็บได้";
 const CAP_ROWS_ALL = 8; // a run of more boxes than this lists only the boxes given a row (+ ตั้งเพดานให้กล่อง…)
 
 type Props = {
@@ -99,7 +105,8 @@ type Props = {
 // {"all": true} itself (runSettings.toSettings), the Server never takes a missing count as all · in 📡 เฝ้ากล่อง the
 // same tick is "ไม่จำกัด", which asks for a stop target before ▶ (problems)
 export const DEFAULT_RUN: SavedRun = { perSet: 1, atOnce: 1, repeat: false, feedOn: false, feedN: 1, stOut: false, nOut: 1, stTok: false, nTok: 600000,
-  stTime: false, nTime: 60, stFail: false, nFail: 1, stStore: false, nStore: 1, loop: false, gapOn: false, gapMin: 7, gapMax: 15, how: "finish" };
+  stTime: false, nTime: 60, stFail: false, nFail: 1, stStore: false, nStore: 1, loop: false, gapOn: false, gapMin: 7, gapMax: 15,
+  paceOn: false, paceMin: 7, paceMax: 15, how: "finish" };
 
 /** boxes in the order drawn, group by group: the groups (and boxes outside any) left to right, then top to bottom,
  *  and inside a group its boxes the same way; the order of "ตั้งแต่กล่อง…ถึงกล่อง…". Owner 12 Nov 2026: "ตัวกรุ๊ปมีหลายอัน
@@ -428,6 +435,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   if (times === null) stopProblems.push(`ทำกี่ครั้ง (ข้อ ${stopN}): เลือก "ส่งของชุดเดิมซ้ำ" หรือ "🔁 วนรอบใหม่" อย่างเดียว`);
   if (loopOn && loopWhy) stopProblems.push(`🔁 วนรอบใหม่${loopWhy} · เลือกทางอื่นในข้อ ${stopN}`);
   if (loopOn && s.gapOn && (s.gapMin ?? 7) > (s.gapMax ?? 15)) stopProblems.push("พักระหว่างรอบ: เลขแรกต้องไม่มากกว่าเลขหลัง");
+  if (s.paceOn && (s.paceMin ?? 7) > (s.paceMax ?? 15)) stopProblems.push("⏰ เว้นระยะ: เลขแรกต้องไม่มากกว่าเลขหลัง");
   problems.push(...stopProblems);
   if (!team && machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
   if (admin && boxesPicked && used.length === 0) problems.push("เลือกเครื่องรายกล่องแล้ว ต้องกดเลือกเครื่องของทั้งรอบอย่างน้อย 1 เครื่องด้วย (ข้อ \"ใช้เครื่องไหน\")");
@@ -445,6 +453,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // "🔁 วนรอบใหม่" (phase 7 item 234): said after the stop targets, which then count over all rounds
   const gapText = loopOn && s.gapOn ? ((s.gapMin ?? 7) === (s.gapMax ?? 15) ? `${fmt(s.gapMin ?? 7)} นาที` : `${fmt(s.gapMin ?? 7)}–${fmt(s.gapMax ?? 15)} นาที (สุ่ม)`) : "";
   const loopText = loopOn ? `วนรอบใหม่จนกดหยุด${gapText ? ` · พักระหว่างรอบ ${gapText}` : " · ขึ้นรอบใหม่ทันที"}` : "";
+  const minutes = (a: number, b: number) => (a === b ? `${fmt(a)} นาที` : `${fmt(a)}–${fmt(b)} นาที (สุ่ม)`);
+  const paceText = s.paceOn ? `⏰ เว้นระยะ ${minutes(s.paceMin ?? 7, s.paceMax ?? 15)} ก่อนชิ้นถัดไป` : "";
   const tickNames = setIds.length > 6 ? `${setIds.slice(0, 6).map(label).join(" · ")} …` : setIds.map(label).join(" · ");
   const what = one ? `กล่อง ${from ? label(from) : ""}` : many ? `${fmt(setIds.length)} กล่อง (${tickNames})`
     : grp ? `${firstName} (${fmt(setIds.length)} กล่อง)`
@@ -477,9 +487,9 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     : waitOn && !s.feedOn ? "ยังไม่ได้ตั้งเงื่อนไขหยุด" : waitOn ? "หยุดเมื่อหยิบครบแล้วทำจบ" : "หยุดเมื่อทำครบ";
   const capText = capsN > 0 && <> · เพดานรายกล่อง {fmt(capsN)} กล่อง</>;
   const summary = waitOn ? <>รัน <b>{what}</b> · <b>📡 เฝ้ากล่อง</b> ทำของที่คาอยู่ตอนนี้ ({fmt(firstReady)} ชิ้น) แล้วรองานที่ไหลมาถึงต่อ
-    · <b>Session {fmt(s.atOnce)}</b> · หยิบ {pickText}{capText} · {stopText}
+    · <b>Session {fmt(s.atOnce)}</b> · หยิบ {pickText}{capText}{paceText && <> · <b>{paceText}</b></>} · {stopText}
     {" "}· {where}</> : <>รัน <b>{what}</b> · {pieces.map((p, i) => <span key={i}>{i ? " + " : ""}{p}</span>)}
-    {(newOn || wantStock) && <> · <b>Session {fmt(s.atOnce)}</b>{capText} · {stopText}</>}
+    {(newOn || wantStock) && <> · <b>Session {fmt(s.atOnce)}</b>{capText}{paceText && <> · <b>{paceText}</b></>} · {stopText}</>}
     {wantStock && !newOn && stockDo < waitingN && <> · ที่เหลือคาไว้ทำทีหลัง</>}
     {" "}· {where}
     {scope === "fac" && onward === "wait" && sendsOf(flowName).length > 0 && <> · ของที่ส่งไป {sendsOf(flowName).join(", ")} รอที่นั่น</>}</>;
@@ -554,7 +564,7 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const srcMust = wantNew || !something || firstShort > 0 || oldN != null || focusing || (waitOn && !s.feedOn && !anyStop);
   const timesText = waitOn && !loopOn ? "📡 เฝ้าจนหยิบครบหรือถึงเงื่อนไขหยุด" : times === "loop" ? `🔁 ${loopText}`
     : times === "repeat" ? "ส่งของชุดเดิมซ้ำจนถึงเงื่อนไขหยุด" : times === "once" ? "ครั้งเดียว" : "⚠ ทำกี่ครั้ง: เลือกทางเดียว";
-  const stopSide = `${timesText} · ${moreStops.length ? `หยุดเมื่อ${moreStops.join(" หรือ ")}` : "ไม่มีเงื่อนไขหยุดเพิ่ม"}`
+  const stopSide = `${timesText}${paceText ? ` · ${paceText}` : ""} · ${moreStops.length ? `หยุดเมื่อ${moreStops.join(" หรือ ")}` : "ไม่มีเงื่อนไขหยุดเพิ่ม"}`
     + (stops.length && s.how === "now" ? " · ถึงเป้าแล้วหยุดทันที" : "");
   const stopMust = stopProblems.length > 0 || !!mayNotStop;
   // a part that opened by itself stays open once what opened it is fixed (it does not fold away under the hand)
@@ -925,6 +935,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               {timesOpt("loop", <>🔁 วนรอบใหม่ <Tip text={LOOP_TIP} /></>, "จบรอบแล้วเริ่มรอบใหม่ด้วยค่าเดิมทุกอย่าง วนไปจนกดหยุด", loopWhy)}
             </div>}
             {times === null && <div className="warn-note">⚠ แบบการรันนี้เปิดทั้ง "ส่งของชุดเดิมซ้ำ" และ "🔁 วนรอบใหม่" ไว้ · เลือกทางเดียว</div>}
+            {/* phase 7 item 243: a wait before each next piece, in every way above (it was "พักระหว่างรอบ" of 🔁 only) */}
+            <div className="rd-line">
+              <label className="small"><input type="checkbox" checked={!!s.paceOn} onChange={(e) => change({ paceOn: e.target.checked })} />
+                {" "}⏰ เว้นระยะก่อนส่งชิ้นถัดไป</label> <Tip text={PACE_TIP} />
+              {s.paceOn ? <span className="rd-cap"><NumInput min={1} max={1440} value={s.paceMin ?? 7} onChange={(n) => change({ paceMin: n })} /> ถึง
+                {" "}<NumInput min={1} max={1440} value={s.paceMax ?? 15} onChange={(n) => change({ paceMax: n })} /> นาที (สุ่ม)</span>
+                : <span className="hint">ไม่ติ๊ก = ส่งเข้าเต็ม Session ทันที</span>}
+            </div>
             {loopOn && <div className="rd-line">
               <label className="small"><input type="checkbox" checked={!!s.gapOn} onChange={(e) => change({ gapOn: e.target.checked })} />
                 {" "}⏰ พักระหว่างรอบ</label> <Tip text={GAP_TIP} />

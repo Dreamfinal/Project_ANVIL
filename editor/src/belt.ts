@@ -3,7 +3,7 @@ import { descendants, parseHandle } from "./model";
 import type { AnvilEdge, AnvilNode, GateType } from "./types";
 
 /** gates a piece goes straight through: what counts is whether the place after them has it in hand */
-const PASS = new Set<GateType>(["or", "and", "xor", "filter", "valve", "not"]);
+const PASS = new Set<GateType>(["or", "and", "xor", "filter", "switch", "valve", "not"]);
 /** gates that hold a piece a while and then send it on by themselves: something held there is on its way */
 const HOLD = new Set<GateType>(["buffer", "delay", "timeout"]);
 

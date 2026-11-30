@@ -370,6 +370,11 @@ label.check input { width: auto; margin: 0; }
 /* like every other pipe: blue while selected (green while work it brought is in hand comes later in this file) */
 .react-flow__edge.selected:where(.edge-loop) .react-flow__edge-path { stroke: var(--accent); }
 .react-flow__edge.edge-issue .react-flow__edge-path { stroke: var(--error); }
+/* 🔦 a pick lights its pipes and what is at their other ends, the rest fades (phase 7 item 243, focus.ts) */
+.react-flow__edge.edge-dim { opacity: .12; }
+.react-flow__edge.edge-lit .react-flow__edge-path { stroke-width: 2.6; }
+.react-flow__edge.edge-lit:not(.edge-colored):not(.edge-loop):not(.edge-issue):not(.edge-busy) .react-flow__edge-path { stroke: var(--accent); }
+.react-flow__node.node-dim { opacity: .3; }
 .react-flow__edge-text { font-size: 11px; fill: #8a5b00; }
 
 /* ---------- inspector ---------- */

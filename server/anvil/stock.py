@@ -268,7 +268,7 @@ def _goes_into(compiled: dict[str, Any], stop: set[str] | None = None) -> dict[s
 # has looked: until then it counts once, at 7.2 ("รอตรวจทะเบียน"); after, at the box of the way chosen. "▶" on a box
 # behind 7.2 still takes it (through 7.2, which chooses then): `checks` at that box says how many may come.
 
-DECIDE = ("memory", "filter", "claim")  # 🛢 ถังจำ (new / dup) · IF (pass / fail) · 🎫 จองคิว (got / none)
+DECIDE = ("memory", "filter", "claim", "switch")  # 🛢 ถังจำ (new / dup) · IF (pass / fail) · 🎫 จองคิว (got / none) · ⑂ แยกทาง
 
 
 def claim_none_why(data: Any) -> str | None:

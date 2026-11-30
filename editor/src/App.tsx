@@ -53,6 +53,7 @@ import { NoticePopup } from "./Notice";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
 import MachineUpdate from "./team/MachineUpdate";
 import { useLive } from "./live";
+import { litAround } from "./focus";
 import { every, ifNew, useCalmKey } from "./poll";
 import { alsoRunsOf, closedRuns, followRun, forgetRun, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
 
@@ -219,6 +220,8 @@ function Editor() {
     if (next.nodes.join("\n") === was.nodes.join("\n") && next.edges.join("\n") === was.edges.join("\n")) return was;
     return (selRef.current = next);
   }, [nodes, edges]);
+  // 🔦 a pick lights its pipes and what is at their other ends, the rest fades (phase 7 item 243, focus.ts)
+  const lit = useMemo(() => litAround(sel.nodes, calmNodes, edges), [sel.nodes, calmNodes, edges]);
   const [result, setResult] = useState<CompileResult | null>(null);
   const [server, setServer] = useState<"unknown" | "online" | "offline">("unknown");
   // ---- the project (folder) this canvas belongs to; legacy = an old-style flow in data/flows
@@ -579,7 +582,10 @@ function Editor() {
       const target = agentDrag?.moved && agentDrag.over === n.id ? " agent-drop" : "";
       // an open group moves by its head; its empty room moves the view (phase 7 item 95)
       const grip = n.type === "group" && !(n.data as { collapsed?: boolean }).collapsed;
-      const z = n.type === "group" ? d * 10 : d * 10 + 5, cls = (flag ? `issue-${flag}` : "") + target || undefined;
+      // 🔦 (item 243): an open group is a frame, never faded (what is in it fades or not on its own)
+      const faded = lit && !lit.nodes.has(n.id) && !(n.type === "group" && !(n.data as { collapsed?: boolean }).collapsed);
+      const z = n.type === "group" ? d * 10 : d * 10 + 5;
+      const cls = [flag ? `issue-${flag}` : "", target.trim(), faded ? "node-dim" : ""].filter(Boolean).join(" ") || undefined;
       const had = shownNodes.current.get(n.id);
       const o = had && had.from === n && had.z === z && had.cls === cls && had.grip === grip ? had.out
         : { ...n, ...(grip ? { dragHandle: `.${GROUP_DRAG}` } : {}), zIndex: z, className: cls };
@@ -588,7 +594,7 @@ function Editor() {
     });
     shownNodes.current = next;
     return out;
-  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved]);
+  }, [nodes, issueByNode, agentDrag?.over, agentDrag?.moved, lit]);
 
   // the machines' colours (phase 5 D), by the order they joined
   const colors = useMemo(() => colorMap(workers?.workers), [workers]);
@@ -760,8 +766,9 @@ function Editor() {
         : run ? (flowed ? `รอบนี้ส่งไปแล้ว ${flowed} ซอง${inHand || " · ที่ปลายท่อไม่มีงานจากท่อนี้ค้างแล้ว"} · จุดวิ่งครั้งเดียว = ซองที่เพิ่งออกไปตอนนี้` : `รอบนี้ยังไม่มีอะไรผ่านท่อนี้${inHand}`)
         : undefined;
       const className = [issueEdges.has(e.id) ? "edge-issue" : loop ? "edge-loop" : "", busy ? "edge-busy" : run && flowed ? "edge-carried" : "",
-        color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : "", off ? "edge-off" : ""].join(" ").trim() || undefined;
-      const z = depth * 10 + 3;
+        color ? "edge-colored" : "", e.data?.lane ? "edge-hand" : "", off ? "edge-off" : "",
+        lit ? (lit.edges.has(e.id) ? "edge-lit" : "edge-dim") : ""].join(" ").trim() || undefined;
+      const z = depth * 10 + 3 + (lit?.edges.has(e.id) ? 1 : 0); // a lit pipe is drawn over the faded ones
       const key = `${hidden}|${z}|${className}|${label}|${tip}`;
       const had = shownEdges.current.get(e.id);
       const o = had && had.from === e && had.key === key ? had.out : {
@@ -774,7 +781,7 @@ function Editor() {
     });
     shownEdges.current = next;
     return out;
-  }, [edges, calmNodes, result, run, valves, belt]);
+  }, [edges, calmNodes, result, run, valves, belt, lit]);
 
   // ---------- live validation via server ----------
   // the same flow object while nothing in it changed: selecting a box, a box measured again, or the board drawn again
@@ -1744,15 +1751,24 @@ function Editor() {
   }, [setNodes, setEdges]);
 
   const toggleCollapse = useCallback((gid: string) => {
-    setNodes((ns) => applyVisibility(ns.map((n) => {
-      if (n.id !== gid || n.type !== "group") return n;
-      if (!n.data.collapsed) {
-        const size = nodeSize(n);
-        return { ...n, width: COLLAPSED_W, height: groupPortsHeight(n.data), data: { ...n.data, collapsed: true, expanded: size } };
+    setNodes((ns) => {
+      let out = applyVisibility(ns.map((n) => {
+        if (n.id !== gid || n.type !== "group") return n;
+        if (!n.data.collapsed) {
+          const size = nodeSize(n);
+          return { ...n, width: COLLAPSED_W, height: groupPortsHeight(n.data), data: { ...n.data, collapsed: true, expanded: size } };
+        }
+        const size = n.data.expanded ?? { w: 420, h: 260 };
+        return { ...n, width: size.w, height: size.h, data: { ...n.data, collapsed: false } };
+      }));
+      // a group opened inside another group: the groups around it grow to hold it, never smaller (phase 7 item 242:
+      // Nu's "ทีมนักเขียน" kept folded inside Nu spilled out of Nu's frame when opened)
+      const opened = out.find((n) => n.id === gid);
+      if (opened?.type === "group" && !opened.data.collapsed) {
+        for (let p = opened.parentId; p; p = out.find((n) => n.id === p)?.parentId) out = fitGroupInside(out, p);
       }
-      const size = n.data.expanded ?? { w: 420, h: 260 };
-      return { ...n, width: size.w, height: size.h, data: { ...n.data, collapsed: false } };
-    })));
+      return out;
+    });
     window.setTimeout(() => updateInternals(gid), 0);
   }, [setNodes, updateInternals]);
 
