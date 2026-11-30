@@ -74,7 +74,7 @@ type Props = {
 // หยิบหมดค่อยมาติ๊กออก"): the owner's choice for this one box, shown ticked with the count, and the run still says
 // {"all": true} itself (runSettings.toSettings), the Server never takes a missing count as all · in 📡 เฝ้ากล่อง the
 // same tick is "ไม่จำกัด", which asks for a stop target before ▶ (problems)
-export const DEFAULT_RUN: SavedRun = { perSet: 1, atOnce: 1, feedOn: false, feedN: 1, stOut: false, nOut: 25, stTok: false, nTok: 600000,
+export const DEFAULT_RUN: SavedRun = { perSet: 1, atOnce: 1, feedOn: false, feedN: 1, stOut: false, nOut: 1, stTok: false, nTok: 600000,
   stTime: false, nTime: 60, how: "finish" };
 
 /** boxes in the order drawn, group by group: the groups (and boxes outside any) left to right, then top to bottom,
@@ -332,6 +332,11 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const [boxOn, setBoxOn] = useState<Record<string, string>>({});
   const boxWorkers = Object.fromEntries(scopeBoxes.filter((n) => boxOn[n.id]).map((n) => [n.id, [boxOn[n.id]]]));
   const boxesPicked = Object.keys(boxWorkers).length;
+  // a box left without a machine of its own runs on the ones picked in "ใช้เครื่องไหน" (queue: box_workers[box] or the
+  // run's workers), and its choice says so (phase 7 item 238, owner 1 Dec 2026: "ถ้าฉันเลือกเครื่องข้างบนแล้ว พวกกล่องย่อยๆ
+  // ควรจะฟอลโลตามเครื่องที่ฉันกดเลือกข้างบน" · it did, but read "เครื่องไหนก็ได้", so every box was set by hand)
+  const aboveText = !off.size ? "ทุกเครื่อง" : used.length === 0 ? "ยังไม่ได้เลือก"
+    : used.length === 1 ? (isHere(used[0]) ? "เครื่องนี้ (Server)" : used[0].name) : `${fmt(used.length)} เครื่อง`;
   const offPicked = scopeBoxes.filter((n) => boxOn[n.id] && !everyMachine.find((w) => w.worker_id === boxOn[n.id])?.online);
   const slots = used.filter((w) => w.online && !w.paused).reduce((a, w) => a + w.slots, 0);
   const newOn = wantNew && perSet > 0;
@@ -694,14 +699,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               )}
               {everyMachine.length > 1 && scopeBoxes.length > 0 && (<>
                 <div className="rd-sub"><b className="small">กล่องไหนรันเครื่องไหน</b>
-                  <span className="hint"> {boxesPicked ? `เลือกไว้ ${fmt(boxesPicked)} กล่อง` : "ไม่เลือก = เครื่องไหนก็ได้"} · เครื่องของน้องใช้โควตาของน้องคนนั้น</span>
+                  <span className="hint"> {boxesPicked ? `เลือกแยกไว้ ${fmt(boxesPicked)} กล่อง · ที่เหลือตามเครื่องข้างบน` : "ทุกกล่องใช้เครื่องที่เลือกข้างบน · เลือกแยกเฉพาะกล่องที่จะให้ไปเครื่องอื่น"} · เครื่องของน้องใช้โควตาของน้องคนนั้น</span>
                   {boxesPicked > 0 && <button className="link small" onClick={() => setBoxOn({})}>ล้าง</button>}</div>
                 <div className="rd-boxmachines">
                   {scopeBoxes.map((n) => (
                     <label key={n.id} className="rd-bm small">
                       <span className="rd-bm-name" title={label(n.id)}>{label(n.id)}</span>
                       <select value={boxOn[n.id] ?? ""} onChange={(e) => setBoxOn((b) => ({ ...b, [n.id]: e.target.value }))}>
-                        <option value="">เครื่องไหนก็ได้</option>
+                        <option value="">ตามข้างบน ({aboveText})</option>
                         {everyMachine.map((w) => (
                           <option key={w.worker_id} value={w.worker_id}>
                             {w.online ? "● " : "○ "}{isHere(w) ? "เครื่องนี้ (Server)" : w.name}{w.member ? " · เครื่องของน้อง" : ""}{w.online ? "" : " (ปิดอยู่)"}
