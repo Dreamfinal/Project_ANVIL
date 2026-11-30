@@ -623,6 +623,13 @@ function Editor() {
     setAlsoIds((ids) => [...ids.filter((x) => x !== id && x !== keep), ...(keep ? [keep] : [])]);
     writeRunId(id); setRunId(id);
   };
+  /** ปิด on the run bar of a run that still goes: off the bar only · it stays on the canvas and in the stop menu
+   *  with the others (phase 7 item 231; before, it was gone from both while it went on at the Server) */
+  const putAside = () => {
+    if (!run || run.run_id !== runId || run.name !== name) return;
+    if (goingState(run.state) || (run.state === "stopped" && (run.jobs.HELD ?? 0) > 0))
+      setAlsoIds((ids) => [...ids.filter((x) => x !== run.run_id), run.run_id]);
+  };
   const alsoList = alsoIds.map((id) => alsoRuns[id]).filter((r): r is RunStatus => !!r && r.name === name && r.run_id !== runId);
   /** the runs drawn on the canvas: the one on the bar and the others that still go */
   const viewRun = useMemo(() => mergeRuns(run, alsoList.filter((r) => goingState(r.state))),
@@ -688,7 +695,10 @@ function Editor() {
       boxes[g.id] = sumCounts(inside.map((id) => boxes[id]).filter(Boolean));
       crew[g.id] = crewOf(run.live, inside);
     }
-    const stats = statsMode === "all" ? flowStats?.stats ?? {} : run.stats ?? {};
+    // "รอบนี้": a box with no finished job in the runs watched yet keeps showing its averages of every run, as before
+    // ▶ (phase 7 item 235, owner 30 Nov 2026: "พอกดรันงาน เวลากับtoken ตรงนี้กลับหายไปเฉยๆ และโชวว่ายังไม่ได้รันงาน")
+    const stats = statsMode === "all" ? flowStats?.stats ?? {}
+      : { ...(flowStats?.stats ?? {}), ...Object.fromEntries(Object.entries(run.stats ?? {}).filter(([, s]) => s.seconds?.n)) };
     const avg: Record<string, number> = {};
     for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
     return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
@@ -2198,11 +2208,11 @@ function Editor() {
   const machinesProps = useSteadyProps({ workers, server: server === "unknown" ? ("checking" as const) : server, live: run?.live, colors,
     boxLabel: label, focus: machinesFocus, say, onChanged: refreshWorkers,
     onWatchRun: (flowName: string, rid: string) => {
-      if (flowName === name) { writeRunId(rid); setRunId(rid); return; }
+      if (flowName === name) { watchRun(rid); return; } // the one watched before stays on the canvas (item 231)
       keepRunOf(flowName, rid); openProject(flowName); // its bar comes back with the flow
     },
     onLocal: (a: "start" | "stop") => (a === "start" ? startLocalWorker() : stopLocalWorker()) });
-  const runPanelProps = useSteadyProps({ portLabel, boxLabel: label, onClose: closeRun,
+  const runPanelProps = useSteadyProps({ portLabel, boxLabel: label, onClose: () => { putAside(); closeRun(); },
     openPiece: (node: string, piece: string) => { setStockWaiting(false); setStockFocus(piece); setStockOpen(node); },
     goToPiece, useAsExample: addAsExample, canTakeExamples: (b: string) => !!agentBox(b),
     statsMode, setStatsMode, flowRuns: flowStats?.runs ?? null });

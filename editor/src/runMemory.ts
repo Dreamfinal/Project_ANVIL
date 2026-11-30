@@ -45,9 +45,12 @@ export function keepAlsoRuns(flow: string, ids: string[]) {
   } catch { /* ignore */ }
 }
 export const goingState = (st: RunStatus["state"] | undefined) => st === "running" || st === "waiting" || st === "stopping";
-/** what the canvas draws: the run on the bar with the other runs of the flow that still go, added up */
+/** what the canvas draws: the run on the bar with the other runs of the flow that still go, added up · no run on
+ *  the bar (closed with ปิด after it finished): the others still go on the canvas (phase 7 item 231, owner 30 Nov
+ *  2026: two runs, the latest finished, "อันเก่าจะไม่มีอะไรโชวให้เห็นเลย จะเห็นแค่ปุ่มหยุดสีแดง") */
 export function mergeRuns(main: RunStatus | null, more: RunStatus[]): RunStatus | null {
-  if (!main || !more.length) return main;
+  if (!main) return more.length ? mergeRuns(more[0], more.slice(1)) : null;
+  if (!more.length) return main;
   const boxes: RunStatus["boxes"] = { ...main.boxes };
   const edges: RunStatus["edges"] = { ...main.edges };
   const gates: RunStatus["gates"] = { ...main.gates };

@@ -318,7 +318,7 @@ function RunPanel({ run, portLabel, boxLabel, onClose, useAsExample, canTakeExam
         {/* หยุด / รันต่อ / ยกเลิกรอบ live on the ▶ รัน button at the top, which turns into them while a run goes
             (owner 10 Nov 2026: "ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด … ไม่ใช่เอาปุ่มหยุด มาไว้แทปล่าง") */}
         {canAct && (goes || run.state === "stopping") && <span className="muted small">หยุด / ยกเลิก ที่ปุ่มบนสุด</span>}
-        <button onClick={onClose} title="ซ่อนตัวเลขสดบนผัง">ปิด</button>
+        <button onClick={onClose} title="ปิดแถบนี้ · รอบที่ยังรันอยู่ยังแสดงบนผัง และหยุดได้จากปุ่มหยุดข้างบน">ปิด</button>
         <button className="link small" onClick={() => setMini(true)} title="เหลือบรรทัดเดียว">▾ ย่อ</button>
       </div>
       {ser && (
