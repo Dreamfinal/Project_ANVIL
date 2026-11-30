@@ -312,6 +312,107 @@ export function newSticker(mark: StickerMark, position: { x: number; y: number }
   return { id: uid("s"), type: "sticker", position, data: { label: stickerInfo(mark).name, inputs: [], outputs: [], mark } };
 }
 
+/** 📋 Ctrl+C / Ctrl+V of what is picked on the board (phase 7 item 227; owner 30 Nov 2026 for the team: "ctrl+c / ctrl+v
+ *  ทั้งกรุ๊ปได้ … ท่อมันต้องต่อด้วย" → "เริ่มตามที่แนะนำ"). One clipboard for every kind: boxes, gates, groups with all that
+ *  is in them, stickers and post-its (item 201 round 4, owner 29 Nov 2026: "สติ๊กเกอร์ รวมถึง โพสอิท สามารถ ctrl+c ctrl+v
+ *  ได้ ... ข้อความก้ต้องถูกก๊อบไปด้วย": they paste as before).
+ *  - what is copied is the pieces as the flow keeps them (toFlow), read back through fromFlow, so a paste is checked
+ *    like a file that opens; a box's settings come with it: AGENTS.md is in the box, its scripts, examples, panel,
+ *    form and check are files named by sha256 in the Server's one store (blobs.py: a name anywhere keeps the file)
+ *  - the pipes go when both ends are copied. A pipe to anything not copied stays behind, the group keeps the port:
+ *    a pipe from the box feeding the old group would feed the copy the same work (twice the jobs and tokens)
+ *  - a factory keeps its own Notes and Agents: the Notes a box has are carried as name and text, and `factory` says
+ *    where it came from, so a paste into another factory makes them there (App: pasteBoard)
+ *  - nothing of a run comes: what sits at a box, its history, stats, a Backup's copies are kept by node id, the
+ *    paste has new ids */
+export const BOARD_CLIP = "application/x-anvil-board";
+export type ClipNote = { id: string; name: string; text: string };
+export type BoardClip = { schema: "anvil-clip/1"; factory: string; flow: Flow; notes: ClipNote[] };
+export type ClipCount = { groups: number; boxes: number; gates: number; stickers: number; pipes: number };
+const countOf = (nodes: { type?: string; kind?: string }[], pipes: number): ClipCount => {
+  const k = (t: string) => nodes.filter((n) => (n.type ?? n.kind) === t).length;
+  return { groups: k("group"), boxes: k("box"), gates: k("gate"), stickers: k("sticker"), pipes };
+};
+/** "กรุ๊ป 1 · กล่อง 8 · เกต 3 · ท่อ 12" (what is there only) */
+export function clipCountText(c: ClipCount): string {
+  return ([["กรุ๊ป", c.groups], ["กล่อง", c.boxes], ["เกต", c.gates], ["สติ๊กเกอร์", c.stickers], ["ท่อ", c.pipes]] as const)
+    .filter(([, n]) => n > 0).map(([w, n]) => `${w} ${n.toLocaleString()}`).join(" · ");
+}
+/** where a node stands on the canvas (its place is counted from its group's corner) */
+function onCanvas(n: AnvilNode, byId: Map<string, AnvilNode>): { x: number; y: number } {
+  const at = { ...n.position };
+  for (let p = n.parentId, k = 0; p && k < 1000; p = byId.get(p)?.parentId, k++) {
+    const g = byId.get(p);
+    if (!g) break;
+    at.x += g.position.x; at.y += g.position.y;
+  }
+  return at;
+}
+/** the picked pieces (a group: with everything in it) for the clipboard. A piece whose group is not copied comes out
+ *  of it, where it stands on the canvas. notes = this factory's Notes as the page has them (null: not read yet) */
+export function copyBoard(nodes: AnvilNode[], edges: AnvilEdge[], ids: string[], factory: string, notes: ClipNote[] | null):
+  { clip: string; text: string; count: ClipCount; pipesLeft: number } | null {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const picked = new Set(ids.filter((id) => byId.has(id) && !byId.get(id)!.hidden));
+  for (const id of [...picked]) if (byId.get(id)!.type === "group") for (const d of descendants(id, nodes)) picked.add(d);
+  if (!picked.size) return null;
+  const these = nodes.filter((n) => picked.has(n.id)).map((n) => (n.parentId && !picked.has(n.parentId)
+    ? { ...n, parentId: undefined, extent: undefined, position: onCanvas(n, byId) } as AnvilNode : n));
+  const flow = toFlow(factory, these, edges);
+  const touching = edges.filter((e) => picked.has(e.source) !== picked.has(e.target)).length;
+  const used = new Set(these.flatMap((n) => (n.type === "box" ? (n.data.notes ?? []).map((r) => r.id) : [])));
+  const clip: BoardClip = { schema: "anvil-clip/1", factory, flow,
+    notes: (notes ?? []).filter((x) => used.has(x.id)).map(({ id, name, text }) => ({ id, name, text })) };
+  // as plain text: the post-its' words (pasting outside ANVIL), else the names of what was copied
+  const words = these.flatMap((n) => (n.type === "sticker" && n.data.text?.trim() ? [n.data.text] : []));
+  const text = words.length ? words.join("\n\n") : these.filter((n) => !n.parentId).map((n) => n.data.label).join("\n");
+  return { clip: JSON.stringify(clip), text, count: countOf(these, flow.edges.length), pipesLeft: touching };
+}
+/** a clipboard's pieces as new ones (new ids, pipes joined to the new ids), the top left of them all at `at`; a group
+ *  pasted whole is named "… สำเนา". null = not something this board pastes */
+export function pasteBoard(raw: string, at: { x: number; y: number }):
+  { nodes: AnvilNode[]; edges: AnvilEdge[]; factory: string; notes: ClipNote[]; count: ClipCount } | null {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  const c = parsed as Partial<BoardClip> | null;
+  const f = c?.flow as Partial<Flow> | undefined;
+  if (!c || c.schema !== "anvil-clip/1" || typeof c.factory !== "string" || !f || f.schema !== "anvil-flow/1"
+    || !Array.isArray(f.nodes) || !Array.isArray(f.edges)) return null;
+  const okNode = (x: FlowNode) => !!x && typeof x === "object" && typeof x.id === "string" && Number.isFinite(x.x) && Number.isFinite(x.y)
+    && ["box", "gate", "group", "sticker"].includes(x.kind) && (x.kind !== "sticker" || isStickerMark(x.sticker?.mark));
+  const kept = f.nodes.filter(okNode);
+  const has = new Set(kept.map((x) => x.id));
+  const read = fromFlow({ schema: "anvil-flow/1", name: c.factory, nodes: kept.map((x) => (x.parent && !has.has(x.parent) ? { ...x, parent: null } : x)),
+    edges: f.edges.filter((e) => e && has.has(e.from?.node) && has.has(e.to?.node)) });
+  if (!read.nodes.length) return null;
+  const PREFIX = { box: "b", gate: "t", group: "g", sticker: "s" } as const;
+  const id = new Map(read.nodes.map((n) => [n.id, uid(PREFIX[n.type])]));
+  const top = read.nodes.filter((n) => !n.parentId);
+  const box = top.reduce((b, n) => {
+    const s = nodeSize(n);
+    return { l: Math.min(b.l, n.position.x), t: Math.min(b.t, n.position.y), r: Math.max(b.r, n.position.x + s.w), b: Math.max(b.b, n.position.y + s.h) };
+  }, { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity });
+  // the top left corner where the mouse is (a group can be taller than the screen: centred on the mouse, most of it
+  // went above and over what was there)
+  const dx = at.x - box.l, dy = at.y - box.t;
+  const nodes = read.nodes.map((n) => {
+    const out = { ...n, id: id.get(n.id)!, ...(n.parentId ? { parentId: id.get(n.parentId)! } : {}) } as AnvilNode;
+    if (n.parentId) return out;
+    out.position = { x: Math.round(n.position.x + dx), y: Math.round(n.position.y + dy) };
+    out.selected = true;
+    if (out.type === "group") out.data = { ...out.data, label: `${out.data.label} สำเนา` };
+    return out;
+  });
+  const edges: AnvilEdge[] = [];
+  for (const e of read.edges) {
+    const pipe: AnvilEdge = { ...e, id: uid("e"), source: id.get(e.source)!, target: id.get(e.target)!, selected: false };
+    if (connectionProblem(pipe, nodes, edges) === null) edges.push(pipe); // a pipe across a group's edge cannot be drawn
+  }
+  const notes = Array.isArray(c.notes) ? c.notes.filter((x): x is ClipNote => !!x && typeof x.id === "string"
+    && typeof x.name === "string" && typeof x.text === "string") : [];
+  return { nodes: applyVisibility(sortByDepth(nodes)), edges, factory: c.factory, notes, count: countOf(nodes, edges.length) };
+}
+
 // ---------- factories ----------
 export function newBox(position: { x: number; y: number }, parentId?: string): BoxNode {
   return {

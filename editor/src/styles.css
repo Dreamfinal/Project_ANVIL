@@ -1269,7 +1269,9 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .bar.sm { width: 90px; }
 .bar.hot > div { background: var(--warn); }
 /* run dialog (refactored 10 Nov 2026: fixed head and foot, numbered parts, the extra parts fold) */
-.modal.run-dialog { width: min(780px, 94vw); max-height: 92vh; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+/* nearly the whole screen, like the 📦 window (owner 29 Nov 2026: "ทำเต็มๆไปเลย แบบตอนดูงานคา"): head and foot stay,
+   the parts scroll between them */
+.modal.run-dialog { width: 96vw; max-width: 1400px; height: 94vh; max-height: 94vh; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 .rd-top { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
 .rd-top h3 { margin: 0; font-size: 17px; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-flow { color: var(--accent); }
@@ -1300,7 +1302,7 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 .rd-sub { margin-top: 12px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
 .rd-sub.first { margin-top: 0; }
 /* 1 รันอะไร */
-.rd-scopes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.rd-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
 .rd-scope { display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid var(--line-strong, #cfccc1); border-radius: 9px;
   padding: 7px 6px; background: #fff; cursor: pointer; font-size: 13px; white-space: nowrap; min-width: 0; }
 .rd-scope-ic { font-size: 14px; }
@@ -1316,7 +1318,7 @@ circle.pkt { stroke: #fff; stroke-width: 1.6; pointer-events: none; }
 /* "หลายกล่อง" (phase 7 item 131): each box is ticked on its own */
 .rd-tick { margin-right: 4px; font-weight: 400; }
 /* one row per group drawn on the board (phase 7 item 71) */
-.rd-rows { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 4px; max-height: 260px; overflow-y: auto; }
+.rd-rows { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 4px; max-height: 50vh; overflow-y: auto; }
 .rd-row .rd-strip { margin: 0; }
 .rd-glabel { font-size: 11px; color: var(--muted); font-weight: 600; margin: 4px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* "รันเฉพาะกรุ๊ป" (phase 7 item 101): a group's name is what is picked; boxes outside any group are not */

@@ -36,7 +36,7 @@ import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSte
 import { demoFlow } from "./demo";
 import {
   COLLAPSED_W, GROUP_HEAD, applyVisibility, connectionProblem, depthOf, descendants, fromFlow, migrationNote,
-  ZONE_TOP, arrangeNodes, asStore, fitGroupInside, groupPortsHeight, groupSelection, groupSides, placeInGroup, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, newSticker, nodeSize, stickerInfo, stickerOfKind, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
+  ZONE_TOP, arrangeNodes, asStore, fitGroupInside, groupPortsHeight, groupSelection, groupSides, placeInGroup, groupUnder, lyingOn, moveIntoGroup, newBox, newGate, newGroup, newSticker, copyBoard, pasteBoard, clipCountText, BOARD_CLIP, type ClipNote, nodeSize, stickerInfo, stickerOfKind, parseHandle, removePortEdges, sortByDepth, toFlow, ungroup, uid,
 } from "./model";
 import type { AnvilEdge, AnvilNode, BoxData, CompileResult, Executor, FileRef, Flow, GateData, GroupData, NoteRef, StickerData, StickerMark } from "./types";
 import AgentDrawer from "./agents/AgentShelf";
@@ -375,6 +375,113 @@ function Editor() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [setNodes, setEdges]);
+  // 📋 Ctrl+C / Ctrl+V of what is picked: groups with all that is in them, boxes, gates, stickers and post-its, the
+  // pipes between them (phase 7 item 227, model.copyBoard; stickers as item 201 round 4 had them). The page's own
+  // copy / paste is used, so the clipboard needs no permission and another factory's page can paste them; in a field,
+  // over the panel screen or a dialog it is left alone, and a page that may only look can copy but not paste. A paste
+  // lands with its top left where the mouse is on the canvas (else the middle of it), the next one at the same place
+  // a little lower.
+  // Agents are copied (in this factory too) and, into another factory, its Notes made there first (landBoard); then
+  // the pieces go in as one change.
+  const clipState = useRef({ nodes, edges, sel: sel.nodes, viewOnly, name });
+  clipState.current = { nodes, edges, sel: sel.nodes, viewOnly, name };
+  const boardNotes = useRef<NoteDoc[] | null>(null);  // this factory's Notes as the page has them (set where they are read)
+  useEffect(() => {
+    let pointer: { x: number; y: number } | null = null, last: { x: number; y: number; n: number } | null = null;
+    const move = (e: PointerEvent) => { pointer = { x: e.clientX, y: e.clientY }; };
+    const boardKey = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && t.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return false;
+      if (document.querySelector(".panel-screen, .modal-back, .agent-editor")) return false;
+      return !window.getSelection()?.toString(); // letters picked on the page copy as letters
+    };
+    const copy = (e: ClipboardEvent) => {
+      if (!boardKey(e) || !e.clipboardData) return;
+      const s = clipState.current;
+      const c = copyBoard(s.nodes, s.edges, s.sel, s.name, boardNotes.current);
+      if (!c) return;
+      e.preventDefault();
+      e.clipboardData.setData(BOARD_CLIP, c.clip);
+      e.clipboardData.setData("text/plain", c.text);
+      last = null;
+      say(`📋 ก๊อบ ${clipCountText(c.count)} แล้ว กด Ctrl+V เพื่อวาง (ในโรงงานนี้หรือโรงงานอื่นก็ได้)`
+        + (c.pipesLeft ? ` · ท่อ ${c.pipesLeft} เส้นที่ต่อกับของนอกที่ก๊อบไม่ได้ไปด้วย ต่อเองหลังวาง` : ""));
+    };
+    const paste = (e: ClipboardEvent) => {
+      if (!boardKey(e) || !e.clipboardData) return;
+      const raw = e.clipboardData.getData(BOARD_CLIP);
+      if (!raw) return;
+      e.preventDefault();
+      if (clipState.current.viewOnly) { say("หน้านี้ดูได้อย่างเดียว วางไม่ได้"); return; }
+      const r = document.querySelector(".react-flow")?.getBoundingClientRect();
+      const inside = r && pointer && pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
+      const scr = inside ? pointer! : { x: (r?.left ?? 0) + (r?.width ?? 800) / 2, y: (r?.top ?? 0) + (r?.height ?? 600) / 2 };
+      const n = last && last.x === scr.x && last.y === scr.y ? last.n + 1 : 0;
+      last = { ...scr, n };
+      const p = rf.screenToFlowPosition(scr);
+      const got = pasteBoard(raw, { x: p.x + n * 24, y: p.y + n * 24 });
+      if (!got) { say("สิ่งที่ก๊อบมาวางในผังไม่ได้"); return; }
+      void landBoard(got);
+    };
+    /** the pasted pieces into this factory. From another one: its Notes (a Note this factory has with the same name and
+     *  words is used, else one is made, "… (สำเนา)" when the name is taken) and an Agent of this factory's own for each
+     *  Agent the boxes hold (boxes that shared one share the new one), made before the pieces go in; any of it refused =
+     *  nothing is pasted. In this factory too every Agent gets a copy ("… (สำเนา)"), the Notes stay the same ones. */
+    const landBoard = async (got: NonNullable<ReturnType<typeof pasteBoard>>) => {
+      const here = clipState.current.name;
+      const lib = libraryRef.current;
+      let pieces = got.nodes;
+      const held = new Map<string, number>();
+      for (const x of pieces) if (x.type === "box" && x.data.executor.agent) held.set(x.data.executor.agent.id, (held.get(x.data.executor.agent.id) ?? 0) + 1);
+      const extra: string[] = [];
+      const away = got.factory !== here;
+      try {
+        const to = new Map<string, string>();
+        let madeNotes = 0, lost = 0;
+        const refs = away ? new Set(pieces.flatMap((x) => (x.type === "box" ? (x.data.notes ?? []).map((r) => r.id) : []))) : new Set<string>();
+        if (refs.size) {
+          const have = [...(boardNotes.current ?? (await api.notes(here)).notes)];
+          for (const nid of refs) {
+            const src = got.notes.find((x: ClipNote) => x.id === nid);
+            if (!src) { lost += 1; continue; }
+            const same = have.find((x) => x.name === src.name && x.text === src.text);
+            if (same) { to.set(nid, same.id); continue; }
+            const taken = new Set(have.map((x) => x.name));
+            let nm = src.name;
+            for (let k = 1; taken.has(nm); k++) nm = `${src.name} (สำเนา${k > 1 ? ` ${k}` : ""})`;
+            const made = await api.createNote(here, nm, src.text);
+            have.push(made); to.set(nid, made.id); madeNotes += 1;
+          }
+          setNotesSeq((k) => k + 1);
+        }
+        // every Agent the boxes hold gets a copy of its own (owner 30 Nov 2026: "มันควรแยกเป้นตัวสำเนา แก้แล้วอีกตัวไม่
+        // กระทบ"): in this factory named "… (สำเนา)" as the library's own copy is, from another one with its name
+        const agents = new Map<string, Executor>();
+        for (const [aid, units] of held) {
+          const ex = pieces.find((x) => x.type === "box" && x.data.executor.agent?.id === aid)!.data as BoxData;
+          const nm = away ? ex.executor.agent!.name : `${ex.executor.agent!.name} (สำเนา)`.slice(0, 80);
+          const a = await lib.create("agent", nm, "", ex.executor, units);
+          if (!a) return; // said by the library
+          agents.set(aid, { ...a.def, agent: { id: a.id, name: a.name, ...(a.rev ? { rev: a.rev } : {}) } });
+        }
+        pieces = pieces.map((x) => (x.type !== "box" ? x : { ...x, data: { ...x.data,
+          ...(x.data.executor.agent && agents.has(x.data.executor.agent.id) ? { executor: agents.get(x.data.executor.agent.id)! } : {}),
+          ...(away && x.data.notes?.length ? { notes: x.data.notes.flatMap((r) => (to.has(r.id) ? [{ ...r, id: to.get(r.id)! }] : [])) } : {}) } }));
+        if (agents.size) extra.push(away ? `คัดลอก Agent ${agents.size} ตัวมาไว้ในคลังของโรงงานนี้`
+          : `ทำสำเนา Agent ${agents.size} ตัวในคลัง (ชื่อ "… (สำเนา)") แก้กล่องที่วางแล้วต้นฉบับไม่เปลี่ยน`);
+        if (madeNotes) extra.push(`สร้าง Note ${madeNotes} อันในโรงงานนี้`);
+        if (lost) extra.push(`Note ${lost} อันไม่ได้มาด้วย (ตอนก๊อบ หน้าต้นทางยังโหลด Note ไม่เสร็จ) ก๊อบใหม่อีกครั้ง`);
+      } catch (err) { say(`วางไม่ได้: ${(err as Error).message}`); return; }
+      const cur = clipState.current;
+      replaceAll([...cur.nodes.map((x) => (x.selected ? { ...x, selected: false } : x)), ...pieces],
+        [...cur.edges.map((x) => (x.selected ? { ...x, selected: false } : x)), ...got.edges]);
+      say(`📋 วาง ${clipCountText(got.count)} แล้ว${extra.length ? ` · ${extra.join(" · ")}` : ""}`);
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    document.addEventListener("copy", copy);
+    document.addEventListener("paste", paste);
+    return () => { window.removeEventListener("pointermove", move); document.removeEventListener("copy", copy); document.removeEventListener("paste", paste); };
+  }, [rf, say]); // eslint-disable-line react-hooks/exhaustive-deps
   type AgentDrag = { agentId: string | null; fromBox: string | null; label: string; x: number; y: number; sx: number; sy: number; moved: boolean; over: string | null };
   const [agentDrag, setAgentDragState] = useState<AgentDrag | null>(null);
   const agentDragRef = useRef<AgentDrag | null>(null);
@@ -1142,6 +1249,7 @@ function Editor() {
 
   // ---------- 📝 Notes of the factory (phase 7 item 17) ----------
   const [notes, setNotes] = useState<NoteDoc[] | null>(null);
+  boardNotes.current = notes;  // 📋 a copy carries the Notes its boxes have (item 227)
   const [notesErr, setNotesErr] = useState("");
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
   const [noteLit, setNoteLit] = useState<string | null>(null);
