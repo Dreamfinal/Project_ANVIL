@@ -304,6 +304,8 @@ export type RunInTheWay = { run_id: string; jobs: number; who: string; created_a
 export const runsInTheWay = (e: unknown): RunInTheWay[] =>
   e instanceof ApiError && e.code === "RUNNING" ? ((e.info as { in_the_way?: RunInTheWay[] } | null)?.in_the_way ?? []) : [];
 export type ProjectRow = { name: string; missing: boolean; team: boolean; running: boolean;
+  /** ⏸ switched off (phase 7 item 251): no run of it starts, its jobs are not taken, the Server does not look at it */
+  off: boolean;
   people: { name: string; side: string; color: string }[]; sends: string[];
   /** a member made it from the team web (+ โรงงานใหม่) */
   made_by?: string | null };
@@ -468,6 +470,8 @@ export const projectsApi = {
   stamp: (name: string) => call<FolderStamp & { team?: boolean }>("GET", `/api/projects/${q(name)}/stamp`),
   rename: (name: string, new_name: string, folder: boolean) =>
     call<FolderStamp & { name: string; path: string }>("POST", `/api/projects/${q(name)}/rename`, { new_name, folder }),
+  /** ⏸ ปิดโรงงาน (on false) / ▶ เปิดโรงงาน (on true), phase 7 item 251. Off is refused while a run of it goes. */
+  power: (name: string, on: boolean) => call<{ name: string; on: boolean }>("POST", `/api/projects/${q(name)}/power`, { on }),
   reveal: (name: string) => call<{ opened: string }>("POST", `/api/projects/${q(name)}/reveal`),
   forget: (name: string) => call<{ removed: string }>("DELETE", `/api/projects/${q(name)}`),
   /** ลบโรงงาน: dry = only what it would take away; else the folder goes to the Recycle Bin. dry is said both ways

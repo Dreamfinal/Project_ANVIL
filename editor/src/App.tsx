@@ -1370,6 +1370,18 @@ function Editor() {
     const stop = every(tick, 6000);
     return () => { alive = false; stop(); };
   }, [showList, name]);
+  /** ⏸ / ▶ the factory open now (phase 7 item 251): said on screen, the list shows it at once */
+  const powerFactory = async (n: string, on: boolean) => {
+    try {
+      await projectsApi.power(n, on);
+      say(on ? `▶ เปิดโรงงาน ${n} แล้ว` : `⏸ ปิดโรงงาน ${n} แล้ว · รันไม่ได้และ Server ไม่เข้าไปตรวจ จนกว่าจะกดเปิด`);
+      const r = await api.projectsOverview();
+      setOverview(r.projects);
+      setOverviewGroups(r.groups ?? []);
+    } catch (e) {
+      say((e as Error).message);
+    }
+  };
   /** another project from the left tab: one flow at a time, the one open now is closed first (openProject
    *  replaces it and asks about unsaved changes; the team web fetches the owner's flow first) */
   const openFromTab = async (n: string) => {
@@ -2482,7 +2494,8 @@ function Editor() {
               collapsed={false} onToggle={() => setPanels({ left: false })} tab={leftTab} onTab={setLeftTab}
               projects={<ProjectsTab rows={overview} groups={overviewGroups} error={overviewErr} current={proj?.name ?? null} onOpen={openFromTab}
                 onMore={() => setScreen({ k: "home" })} moreLabel={TEAM ? (teamCanRun ? "+ โรงงานใหม่ / หน้าแรกของทีม" : "หน้าแรกของทีม") : "+ โปรเจกต์ใหม่ / เปิดโฟลเดอร์…"}
-                onArrange={TEAM ? undefined : () => setScreen({ k: "groups" })} />}
+                onArrange={TEAM ? undefined : () => setScreen({ k: "groups" })}
+                onPower={!TEAM || teamCanRun ? powerFactory : undefined} />}
               notes={<NotesTab notes={notes} error={notesErr} usesOf={noteUses} canEdit={canEditNotes}
                 onOpen={setNoteOpen} onCreate={createNote} onPoint={setNoteLit} />} />
           ) : (

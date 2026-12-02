@@ -333,11 +333,13 @@ RETRY_SECONDS = 60
 def autostart(db: Database, load: Callable[[str], dict[str, Any]],
               publish: Callable[[str, dict[str, Any]], str]) -> list[str]:
     """Called by the Server's timer loop. For each factory with pieces waiting in an inbox set to start by
-    itself: put them into its going run, or publish its saved flow and start a run that takes them."""
-    started = _member_runs(db, load, publish)
+    itself: put them into its going run, or publish its saved flow and start a run that takes them. A factory
+    ⏸ switched off (phase 7 item 251) starts nothing: its pieces wait until it is switched on."""
+    off = store.off_names(db)
+    started = _member_runs(db, load, publish, off)
     pairs = {(r["_id"]["flow"], r["_id"]["inbox"]) for r in db[INBOX].aggregate([
         {"$match": {"status": "waiting", "member": None}}, {"$group": {"_id": {"flow": "$flow", "inbox": "$inbox"}}}])}
-    for flow in sorted({f for f, _ in pairs}):
+    for flow in sorted({f for f, _ in pairs} - off):
         if time.time() - _failed.get(flow, 0) < RETRY_SECONDS:
             continue
         try:
@@ -366,7 +368,7 @@ def autostart(db: Database, load: Callable[[str], dict[str, Any]],
 
 
 def _member_runs(db: Database, load: Callable[[str], dict[str, Any]],
-                 publish: Callable[[str, dict[str, Any]], str]) -> list[str]:
+                 publish: Callable[[str, dict[str, Any]], str], off: set[str]) -> list[str]:
     """Pieces a team member's run sent to another factory (phase 7 10F, owner 10 Nov 2026: "ใครกด ก็รันที่เครื่อง
     คนนั้น"), waiting in an inbox set to start by itself: into a going run of that member there, or a new run of
     theirs (their machine, their Codex quota) — never the owner's. Not set to start by itself: they wait, and
@@ -375,7 +377,8 @@ def _member_runs(db: Database, load: Callable[[str], dict[str, Any]],
     started = []
     rows = {(r["_id"]["flow"], r["_id"]["member"], r["_id"]["inbox"]) for r in db[INBOX].aggregate([
         {"$match": {"status": "waiting", "member": {"$ne": None}}},
-        {"$group": {"_id": {"flow": "$flow", "member": "$member", "inbox": "$inbox"}}}])}
+        {"$group": {"_id": {"flow": "$flow", "member": "$member", "inbox": "$inbox"}}}])
+            if r["_id"]["flow"] not in off}
     if not rows:
         return started
     team = set(shared(db))

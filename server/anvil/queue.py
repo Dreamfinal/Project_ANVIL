@@ -611,6 +611,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     if member and admin:
         raise QueueError(422, "MEMBER_AND_ADMIN", "รอบหนึ่งเป็นได้แบบเดียว: บนเครื่องของสมาชิก หรือบนเครื่องที่แอดมินเลือก")
     db = on_version(db, version_id)
+    _refuse_off(db)
     v = _version(db, version_id)
     compiled = v["compiled"]
     prepared = []
@@ -747,6 +748,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
                    set_inputs=[{"box": b, "port": p, "items": i, "data": d} for b, p, i, d in prepared])
 
     def txn(s):
+        _refuse_off(db, s)  # switched off meanwhile: the switch and this start never both go through (store.run_starts)
         db.runs.insert_one(run, session=s)
         if inbox:
             from .factories import take_waiting
@@ -794,6 +796,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         return run_id
 
     in_txn(db, txn)
+    store.wake(db)  # its timers, waits and rounds go by the Server's timer loop (phase 7 item 251)
     return {"run_id": run_id, "inputs": len(prepared), **({"sets": ser["total"]} if ser and prepared else {}),
             **({"from_inbox": taken[0]} if inbox else {}), **({"taken": stocked[0]} if take or release is not None else {})}
 
@@ -1200,8 +1203,10 @@ def stop_run(db: Database, run_id: str, how: str) -> dict[str, Any]:
 def resume_run(db: Database, run_id: str) -> dict[str, Any]:
     """"รันต่อจนของที่ค้างหมด": held jobs go back to the queue; no new sets start and the stop targets are off."""
     db = on_run(db, run_id)
+    _refuse_off(db)
 
     def txn(s):
+        _refuse_off(db, s)
         run = db.runs.find_one({"_id": run_id}, session=s)
         if not run:
             raise QueueError(404, "RUN_NOT_FOUND", "ไม่พบรอบรันนี้")
@@ -1289,12 +1294,13 @@ def _round_over(db: Database, f: Database, run: dict[str, Any]) -> bool:
     return _light_state(db, run["_id"]) == "finished"
 
 
-def tick_loops(db: Database) -> int:
+def tick_loops(db: Database, factories: list[store.FactoryDB]) -> int:
     """The chains of "ทำงานไปเรื่อยๆ" whose last round is over: draw the wait (gap), and when it is up, start the next
-    round. Called by the Server's timer loop. Returns how many rounds it started."""
+    round. Called by the Server's timer loop with the factories it looks at (store.to_tick). Returns how many rounds
+    it started."""
     import random
     started = 0
-    for f in store.all_factories(db):
+    for f in factories:
         for run in list(f.runs.find({"loop": {"$exists": True}, "loop.done": {"$ne": True},
                                      "loop.next_run": {"$exists": False}}).limit(200)):
             lp = run["loop"]
@@ -1349,11 +1355,11 @@ def tick_loops(db: Database) -> int:
     return started
 
 
-def tick_series(db: Database) -> int:
-    """The time target ("หยุดเมื่อเวลาผ่านไป n นาที"), checked by the server's timer loop, and the runs whose ⏰ เว้นระยะ
-    (item 243) is up: the next piece goes in."""
+def tick_series(db: Database, factories: list[store.FactoryDB]) -> int:
+    """The time target ("หยุดเมื่อเวลาผ่านไป n นาที"), checked by the server's timer loop in the factories it looks at
+    (store.to_tick), and the runs whose ⏰ เว้นระยะ (item 243) is up: the next piece goes in."""
     n = 0
-    for f in store.all_factories(db):
+    for f in factories:
         for run in list(f.runs.find({"series.next_in": {"$lte": now()}, "held": {"$ne": True}, "cancelled": {"$ne": True}},
                                     {"_id": 1, "version_id": 1}).limit(100)):
             in_txn(f, lambda s, rid=run["_id"], vid=run["version_id"], f=f: _fill(f, s, rid, _version(f, vid, s)["compiled"]))
@@ -1408,11 +1414,12 @@ def _feed(db: store.FactoryDB, s, run_id: str) -> int:
     return _fill(db, s, run_id, _version(db, run["version_id"], s)["compiled"])
 
 
-def feed_waiting(db: Database, only: store.FactoryDB | None = None) -> int:
-    """Every run that waits (of one factory, or of all): what came to its boxes goes into it. Called by the Server's
-    timer loop, and after a job ends (complete / fail), so a piece another machine just finished goes on at once."""
+def feed_waiting(db: Database, factories: list[store.FactoryDB]) -> int:
+    """Every run that waits, of these factories: what came to its boxes goes into it. Called by the Server's timer
+    loop (the factories it looks at, store.to_tick), and after a job ends (complete / fail: its factory), so a piece
+    another machine just finished goes on at once."""
     n = 0
-    for f in [only] if only is not None else store.all_factories(db):
+    for f in factories:
         for run in list(f.runs.find({"series.wait": True, "held": {"$ne": True}, "cancelled": {"$ne": True}},
                                     {"_id": 1}).sort("created_at", 1).limit(200)):
             n += in_txn(f, lambda s, rid=run["_id"], f=f: _feed(f, s, rid))
@@ -1422,10 +1429,94 @@ def feed_waiting(db: Database, only: store.FactoryDB | None = None) -> int:
 def _feed_after(db: store.FactoryDB) -> None:
     """After a job of this factory ended: feed its runs that wait. The job's result is already kept; a feed that
     fails here is done again by the timer loop a few seconds later."""
+    # the timer loop looks at it again (phase 7 item 251): a round of "ทำงานไปเรื่อยๆ" may be over, a ⏰ เว้นระยะ
+    # or a gate's timer may have begun
+    store.wake(db)
     try:
-        feed_waiting(db, only=db)
+        feed_waiting(db, [db])
     except Exception as e:  # noqa: BLE001 - the worker's call must not fail for it; said in the Server's log
         print(f"[anvil] runs that wait (after a job): {e!r}", flush=True)
+
+
+# --------------------------------------------------------------------------- ⏰ / ⏸ the timer loop's factories — item 251
+# Owner 2 Dec 2026: "ทำไมไม่เดินดูเฉพาะโรงงานที่มีคนกำลังสั่งรัน" · "ปุ่มปิดเปิดโรงงานก็ยังต้องมีอยู่ บางโรงงานไม่ได้ใช้เลย
+# แค่เก็บไว้ดูเฉยๆ จะเชคทำไมอะ". The timer loop looks only at the factories store.to_tick gives (awake ones); after
+# the look, settle puts to sleep each one with nothing left that needs the loop. A factory ⏸ switched off is not
+# looked at, its jobs are not taken and no run of it starts; it is switched off only with no run of it going.
+
+def _needs_timer(f: store.FactoryDB) -> bool:
+    """Something of this factory waits for the timer loop: a gate's timer (delay / timeout), a run with a time
+    target, a ⏰ เว้นระยะ or 📡 เฝ้ากล่อง, a chain of "ทำงานไปเรื่อยๆ" not ended. Jobs taken by machines are the
+    busy factories' (reap_expired), not this."""
+    if f.gate_timers.find_one({}, {"_id": 1}):
+        return True
+    going = {"held": {"$ne": True}, "cancelled": {"$ne": True}}
+    if f.runs.find_one({**going, "$or": [{"series.next_in": {"$ne": None}}, {"series.until": {"$ne": None}},
+                                         {"series.wait": True}]}, {"_id": 1}):
+        return True
+    return f.runs.find_one({"loop": {"$exists": True}, "loop.done": {"$ne": True}, "loop.next_run": {"$exists": False}},
+                           {"_id": 1}) is not None
+
+
+def settle(factories: list[store.FactoryDB], since: float) -> int:
+    """After the timer loop looked at these factories (store.to_tick, its look began at since): each with nothing
+    left for the loop sleeps, the others stay awake. Returns how many sleep."""
+    asleep = 0
+    for f in factories:
+        if _needs_timer(f):
+            store.keep_awake(f)
+        else:
+            store.sleep_if_done(f, since)
+            asleep += 1
+    return asleep
+
+
+def _refuse_off(db: Database, s=None) -> None:
+    """No run of a factory ⏸ switched off starts or goes on. In a transaction (s) it is the registry's own word,
+    written there too (store.run_starts), so a switch at the same moment makes one of the two try again."""
+    if store.run_starts(db, s) if s is not None else store.is_off(db):
+        raise QueueError(409, "FACTORY_OFF", f"โรงงาน {db.flow} ปิดอยู่ (⏸) · กดเปิดโรงงานก่อน แล้วค่อยรัน")
+
+
+def open_runs(f: store.FactoryDB) -> list[str]:
+    """The runs of this factory not over yet, as the run bar says it (running · waiting · stopping): a job waiting
+    or in a machine's hands, a gate holding a piece or counting down, a run that waits for its boxes or its
+    ⏰ เว้นระยะ, a chain of "ทำงานไปเรื่อยๆ". A run stopped (by hand or by a target) with nothing in hand is over."""
+    maybe: set[str] = set(f.jobs.distinct("run_id", {"status": {"$in": ["READY", "CLAIMED"]}}))
+    maybe |= set(f.gate_timers.distinct("run_id"))
+    maybe |= {r for r in f.gate_held.distinct("run_id") if r}
+    going = {"held": {"$ne": True}, "cancelled": {"$ne": True}}
+    maybe |= {r["_id"] for r in f.runs.find({**going, "$or": [{"series.next_in": {"$ne": None}}, {"series.wait": True}]},
+                                            {"_id": 1})}
+    out = []
+    for r in f.runs.find({"loop": {"$exists": True}, "loop.done": {"$ne": True}, "loop.next_run": {"$exists": False}}):
+        if _loop_going(r):
+            out.append(r["_id"])
+    for rid in sorted(maybe - set(out)):
+        if f.jobs.find_one({"run_id": rid, "status": "CLAIMED"}, {"_id": 1}) or _light_state(f, rid) == "running":
+            out.append(rid)
+    return sorted(out)
+
+
+def switch_factory(db: Database, name: str, on: bool, by: str) -> dict[str, Any]:
+    """⏸ / ▶ เปิดปิดโรงงาน (phase 7 item 251). Off: refused while a run of it is going (stop it first: one action
+    each). Switched off it waits as it is: what it holds stays, what other factories send waits in its inboxes."""
+    f = store.for_flow(db, name)
+    if on:
+        store.set_off(f, False, by)
+        return {"name": name, "on": True}
+
+    def refuse(going: list[str]) -> None:
+        raise QueueError(409, "RUNS_GOING", f"โรงงาน {name} มีรอบที่ยังไม่จบ {len(going)} รอบ · หยุดรอบก่อน แล้วค่อยปิดโรงงาน",
+                         {"runs": going[:20]})
+
+    if going := open_runs(f):
+        refuse(going)
+    store.set_off(f, True, by)
+    if going := open_runs(f):  # one started between the look and the switch: its start wrote first, it stays on
+        store.set_off(f, False, by)
+        refuse(going)
+    return {"name": name, "on": False}
 
 
 def _check_items(db: Database, items: list[dict[str, Any]]) -> None:

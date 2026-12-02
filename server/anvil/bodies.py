@@ -696,6 +696,13 @@ class ProjectTeam(Strict):
     open: bool
 
 
+class FactorySwitch(Strict):
+    """⏸ / ▶ เปิดปิดโรงงาน (phase 7 item 251): on true = it works again, false = switched off (no run of it starts,
+    its jobs are not taken, the Server does not look at it). Required, and only true or false: the text "false"
+    is refused, never read as on."""
+    on: bool
+
+
 NO_GROUP = "ไม่มีกลุ่ม"
 """Where the left tab lists a project in no group: not a name a group may take."""
 

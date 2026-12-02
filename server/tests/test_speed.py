@@ -118,12 +118,19 @@ class BusyTests(MongoCase):
     def test_work_put_in_by_hand_is_seen_after_the_next_look(self):
         self.assertEqual(self.keys(), [])
         self.job("CLAIMED")
-        old = store.BUSY_SECONDS
+        old = store.BUSY_SECONDS, store.BUSY_ALL_SECONDS
         store.BUSY_SECONDS = 0.0
         try:
+            # item 251: the look in between asks only the factories that had work: one put in by hand is seen at
+            # the look at every factory
+            self.assertEqual(self.keys(), [])
+            store.BUSY_ALL_SECONDS = 0.0
             self.assertEqual(self.keys(), [self.f.key])
+            store.BUSY_ALL_SECONDS = 60.0
+            self.f.real.jobs.delete_many({})
+            self.assertEqual(self.keys(), [], "a factory with no work left drops out at the next look")
         finally:
-            store.BUSY_SECONDS = old
+            store.BUSY_SECONDS, store.BUSY_ALL_SECONDS = old
 
     def test_slots_are_worked_out_once_per_few_seconds(self):
         me = {"_id": f"w_{uuid.uuid4().hex[:6]}", "tags": [], "py": []}

@@ -5955,6 +5955,25 @@ else:
             with self.assertRaises(ApiError, msg=bad):
                 web.json("POST", f"/api/team/flows/{qn}/valves", bad, headers=key)
         self.assertEqual(self.admin.json("GET", f"/api/valves?flow={qn}"), {"v1": True}, "a wrong ask turns nothing")
+        # ⏸ เปิดปิดโรงงาน (phase 7 item 251): a member who may edit switches the owner's factory; switched off nothing of
+        # it starts (the lists' ⏸ is tests.test_factory_switch: this flow is no project folder, the lists name those)
+        offed = lambda: self.db.central.factory_dbs.find_one({"name": name}).get("off", False)  # noqa: E731
+        for bad in ({}, {"on": "false"}, {"on": 0}, {"on": False, "flow": name}):
+            with self.assertRaises(ApiError, msg=bad) as e:
+                web.json("POST", f"/api/team/flows/{qn}/power", bad, headers=key)
+            self.assertEqual(e.exception.status, 422)
+        self.assertFalse(offed(), "a wrong ask switches nothing")
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", f"/api/team/flows/{urllib.parse.quote('ไม่มีโรงงานนี้')}/power", {"on": False}, headers=key)
+        self.assertEqual(e.exception.status, 404, "a name no factory has switches nothing, makes nothing")
+        self.assertEqual(web.json("POST", f"/api/team/flows/{qn}/power", {"on": False}, headers=key), {"name": name, "on": False})
+        self.assertTrue(offed())
+        with self.assertRaises(ApiError) as e:
+            web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": [
+                {"box": "A", "port": "in", "items": [{"name": "ข่าว.txt", "sha256": digest, "size": len(data)}], "data": None}]}, headers=key)
+        self.assertEqual((e.exception.status, e.exception.code), (409, "FACTORY_OFF"))
+        self.assertEqual(self.admin.json("POST", f"/api/projects/{qn}/power", {"on": True}), {"name": name, "on": True})
+        self.assertFalse(offed())
         # 📝 Notes (phase 7 item 17): a member who may edit writes one; the save says who
         nt = web.json("POST", f"/api/team/flows/{qn}/notes", {"name": "ของทีม", "text": "- [ ] 1\n"}, headers=key)
         nt = web.json("PUT", f"/api/team/flows/{qn}/notes/{nt['id']}", {"text": "- [x] 1\n"}, headers=key)

@@ -14,24 +14,27 @@ type Props = {
   moreLabel: string;
   /** 🗂 จัดกลุ่ม… (the owner only; the team sees the groups, it does not arrange them) */
   onArrange?: () => void;
+  /** ⏸ / ▶ the project open now (phase 7 item 251); none = this page may not switch it */
+  onPower?: (name: string, on: boolean) => void;
 };
 
 /** The left tab's project list (phase 7 10F, owner 10 Nov 2026: "แทปซ้าย มันควรมีโปรเจคให้เลือก ทีมสามารถกดเปลี่ยน
  *  โปรเจคได้ … คนนึงทำโปรเจค A อีกคนทำโปรเจค B"): who has each one open, whether it is running (owner 29 Nov 2026: the "→ sends to" and
  *  "สร้างโดย" lines were dropped from the rows, they were of no use there).
  *  In the owner's groups, each opens and closes with a click on its name (phase 7 item 164). */
-export default function ProjectsTab({ rows, groups, error, current, onOpen, onMore, moreLabel, onArrange }: Props) {
+export default function ProjectsTab({ rows, groups, error, current, onOpen, onMore, moreLabel, onArrange, onPower }: Props) {
   // a group not opened or closed yet is open when it has the project open now
   const [open, toggle] = useGroupsOpen("anvil.left.groups.open");
   const row = (p: ProjectRow, label: string, inGroup: boolean) => {
     const here = p.name === current;
-    return (
-      <button key={p.name} className={`proj-row${here ? " here" : ""}${p.missing ? " missing" : ""}${inGroup ? " in-group" : ""}`}
+    const row = (
+      <button key={p.name} className={`proj-row${here ? " here" : ""}${p.missing ? " missing" : ""}${inGroup ? " in-group" : ""}${p.off ? " off" : ""}`}
         onClick={() => { if (!here) onOpen(p.name); }} disabled={p.missing}
         title={(here ? "โปรเจกต์ที่เปิดอยู่" : p.missing ? "หาโฟลเดอร์ไม่เจอ" : `เปิด ${p.name} (ผังที่เปิดอยู่จะถูกปิดก่อน)`) + (label !== p.name ? `\nชื่อเต็ม: ${p.name}` : "")}>
         <span className="proj-row-name">
           {p.running ? <i className="proj-dot run" title="มีรอบรันกำลังทำงาน" /> : <i className="proj-dot" />}
           <span>{label}</span>
+          {p.off && <span className="proj-off" title="ปิดโรงงานอยู่: รันไม่ได้ เครื่องไม่หยิบงาน Server ไม่เข้าไปตรวจ จนกว่าจะเปิด">⏸ ปิดอยู่</span>}
         </span>
         {p.people.length > 0 && (
           <span className="proj-row-people">
@@ -40,6 +43,17 @@ export default function ProjectsTab({ rows, groups, error, current, onOpen, onMo
           </span>
         )}
       </button>
+    );
+    // ⏸ / ▶ under the project open now (phase 7 item 251, owner 2 Dec 2026: "บางโรงงานไม่ได้ใช้เลย แค่เก็บไว้ดูเฉยๆ")
+    if (!here || !onPower || p.missing) return row;
+    return (
+      <div key={p.name} className="proj-row-with-power">
+        {row}
+        <button className="link small proj-power" onClick={() => onPower(p.name, !!p.off)}
+          title={p.off ? "เปิดโรงงานให้รันได้อีก" : "ปิดโรงงานที่ไม่ได้ใช้: รันไม่ได้ เครื่องไม่หยิบงาน Server ไม่เข้าไปตรวจ (ปิดได้เมื่อไม่มีรอบที่ยังไม่จบ)"}>
+          {p.off ? "▶ เปิดโรงงาน" : "⏸ ปิดโรงงาน"}
+        </button>
+      </div>
     );
   };
   const parts = rows && groups.length ? sections(rows, groups) : null;

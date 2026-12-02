@@ -119,6 +119,11 @@ select + textarea, select + select { margin-top: 6px; }
 .proj-row-people { display: flex; flex-wrap: wrap; gap: 3px; padding-left: 14px; }
 .proj-person { font-size: 11px; padding: 0 6px; border: 1px solid; border-radius: 99px; background: #fff; }
 .proj-more { margin-top: 6px; text-align: left; padding: 4px 7px; }
+/* ⏸ a factory switched off (phase 7 item 251): greyed in the list, its switch under the one open now */
+.proj-row.off .proj-row-name > span:not(.proj-off) { color: var(--muted); }
+.proj-off { flex: none; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: #ecebe5; color: #6b6a64; }
+.proj-row-with-power { display: flex; flex-direction: column; gap: 1px; }
+.proj-power { align-self: flex-start; padding: 1px 7px 3px 21px; font-size: 12px; }
 /* 🗂 groups of the project list (phase 7 item 164) */
 .proj-group { display: flex; flex-direction: column; gap: 2px; }
 .proj-group-head { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; width: 100%; padding: 6px 7px;

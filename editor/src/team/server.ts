@@ -455,6 +455,13 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     return json({ name: to, path: TEAM_PLACE, ...stampOf(next) });
   }
   if (method === "DELETE" && a === "projects" && seg.length === 2) { await store.deleteProject(b); return json({ removed: b }); }
+  // ⏸ / ▶ เปิดปิดโรงงาน (phase 7 item 251): the owner's factory, switched on the owner's Server (who may: the Server says)
+  if (is("POST", "projects", null, "power")) {
+    const mem = loadMember();
+    if (!mem) throw new Fail(403, "ยังไม่ได้เข้าทีม");
+    try { return json(await memberCall(mem, "POST", `/api/team/flows/${encodeURIComponent(b)}/power`, await body())); }
+    catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+  }
 
   // ---- runs, on the owner's machine (phase 7 item 5): passed on with the member key; the owner's Server
   //      decides who may (approved, "แก้และรันได้", a flow opened to the team, stop only your own run)

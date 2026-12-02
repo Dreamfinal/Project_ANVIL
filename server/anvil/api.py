@@ -29,7 +29,7 @@ from . import __version__
 from . import disclosures, queue as q
 from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
-                     DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FlowDoc,
+                     DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FactorySwitch, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveKick, LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave, NoticeDelete, NoticePost,
@@ -142,27 +142,37 @@ def _live_loop(stop: threading.Event) -> None:
 
 def _reaper(stop: threading.Event) -> None:
     from .gates import tick
+    from . import store
     while not stop.wait(REAP_SECONDS):
         try:
             q.reap_expired(get_db())
         except Exception as e:  # keep the loop alive; the next tick retries
             print(f"[anvil] reaper: {e!r}", flush=True)
+        try:  # ⏰ only the factories something of which waits for this loop (phase 7 item 251), never one ⏸ off
+            awake, since = store.to_tick(get_db())
+        except Exception as e:
+            print(f"[anvil] factories to look at: {e!r}", flush=True)
+            awake, since = [], 0.0
         try:
-            tick(get_db())  # due timeouts and clocks
+            tick(get_db(), awake)  # due timeouts and clocks
         except Exception as e:
             print(f"[anvil] gate timers: {e!r}", flush=True)
         try:
-            q.tick_series(get_db())  # runs with a time target ("หยุดเมื่อเวลาผ่านไป n นาที")
+            q.tick_series(get_db(), awake)  # runs with a time target ("หยุดเมื่อเวลาผ่านไป n นาที")
         except Exception as e:
             print(f"[anvil] run targets: {e!r}", flush=True)
         try:
-            q.tick_loops(get_db())  # "ทำงานไปเรื่อยๆ" (phase 7 item 234): the next round, after its wait
+            q.tick_loops(get_db(), awake)  # "ทำงานไปเรื่อยๆ" (phase 7 item 234): the next round, after its wait
         except Exception as e:
             print(f"[anvil] runs that go on: {e!r}", flush=True)
         try:
-            q.feed_waiting(get_db())  # "📡 เฝ้ากล่อง" (phase 7 item 172): what came to the boxes of runs that wait
+            q.feed_waiting(get_db(), awake)  # "📡 เฝ้ากล่อง" (phase 7 item 172): what came to the boxes of runs that wait
         except Exception as e:
             print(f"[anvil] runs that wait: {e!r}", flush=True)
+        try:  # the ones with nothing left for this loop sleep until a run, a job or a switch wakes them
+            q.settle(awake, since)
+        except Exception as e:
+            print(f"[anvil] factories that sleep: {e!r}", flush=True)
         try:  # inboxes set to "เริ่มรันเองเมื่อมีของเข้า" (phase 7 10C)
             from .factories import autostart
             autostart(get_db(), _saved_flow_or_fail,
@@ -662,6 +672,10 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
     team = set(shared(db))
     people = people_in()
     made = {d["_id"]: d.get("by") for d in db[TEAM_MADE].find({}, {"by": 1})}
+    # the factories with jobs waiting or in hand, as the claims see them (phase 7 item 251: one look shared by every
+    # page, was a query per factory per page every 5 seconds) · ⏸ the ones switched off
+    busy = {f.flow for f in store.busy_factories(db)}
+    off = store.off_names(db)
     out = []
     for name in registry().load()["projects"]:
         if only is not None and name not in only:
@@ -670,9 +684,7 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
             doc = _saved_flow(name)
         except Exception:  # noqa: BLE001 - a folder that cannot be read: listed, marked missing
             doc = None
-        f = store.for_flow(db, name, create=False)
-        running = bool(f is not None and f.jobs.find_one({"status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1}))
-        out.append({"name": name, "missing": doc is None, "team": name in team, "running": running,
+        out.append({"name": name, "missing": doc is None, "team": name in team, "running": name in busy, "off": name in off,
                     "people": people.get(name, []), "made_by": made.get(name),
                     "sends":sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]})})
     out.sort(key=lambda x: x["name"])
@@ -1280,6 +1292,29 @@ def project_delete(name: str, body: ProjectDelete) -> dict[str, Any]:
     dropped = db[INBOX].delete_many({"flow": name, "status": "waiting"}).deleted_count
     db[TEAM_MADE].delete_one({"_id": name})
     return {"deleted": name, "trash": where, "inbox_dropped": dropped}
+
+
+def _factory_switch(name: str, on: bool, by: str) -> dict[str, Any]:
+    """⏸ / ▶ of the owner and of the team (phase 7 item 251): queue.switch_factory, after the factory is known (a
+    project folder, or a factory that has a database: never one made up by a mistyped name)."""
+    from . import store
+    if _project_folder(name) is None and store.for_flow(get_db(), name, create=False) is None:
+        raise ProjectError(404, f"ไม่พบโรงงาน {name}", "NOT_FOUND")
+    return q.switch_factory(get_db(), name, on, by)
+
+
+@app.post("/api/projects/{name}/power", dependencies=[Depends(require_admin)])
+def project_power(name: str, body: FactorySwitch) -> dict[str, Any]:
+    """⏸ ปิดโรงงาน / ▶ เปิดโรงงาน (owner 2 Dec 2026: "บางโรงงานไม่ได้ใช้เลย แค่เก็บไว้ดูเฉยๆ จะเชคทำไมอะ")."""
+    return _factory_switch(name, body.on, "หัวหน้า")
+
+
+@app.post("/api/team/flows/{name}/power")
+def team_flow_power(name: str, body: FactorySwitch, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """The same switch from the team web: a member who may edit and run, on a factory opened to the team."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _factory_switch(name, body.on, member["name"])
 
 
 @app.post("/api/projects/{name}/team", dependencies=[Depends(require_admin)])

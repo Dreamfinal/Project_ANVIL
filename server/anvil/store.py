@@ -263,6 +263,7 @@ def for_flow(db: Database, flow: str, create: bool = True) -> FactoryDB | None:
             if not doc:
                 raise
         else:
+            _relist(c)
             doc = {"_id": key, "name": flow}
             f = _open(c, key, flow)
             ensure_factory_indexes(f.real)
@@ -291,26 +292,98 @@ def by_key(db: Database, key: str) -> FactoryDB | None:
     return _open(c, key, doc["name"]) if doc else None
 
 
+# The list of factories, kept in memory (phase 7 item 251). all_factories read the registry from the database on
+# every call (a heartbeat, a claim, each sweep of the timer loop: several times a second, 200 ms each while the
+# machine was busy on 2 Dec 2026) though it changes only when a factory is made, renamed, deleted or ⏸ switched:
+# those (here) forget the list at once; FACTORIES_SECONDS covers a change made by another program.
+FACTORIES_SECONDS = 30.0
+_listed: dict[str, tuple[float, list[tuple[str, str, bool]]]] = {}  # central db -> (when read, [(key, name, off)])
+
+
+def _relist(c: Database) -> None:
+    with _lock:
+        _listed.pop(c.name, None)
+
+
+def _registry(c: Database) -> list[tuple[str, str, bool]]:
+    t = time.monotonic()
+    with _lock:
+        hit = _listed.get(c.name)
+    if hit is None or t - hit[0] >= FACTORIES_SECONDS:
+        rows = [(d["_id"], d["name"], bool(d.get("off")))
+                for d in c[REGISTRY].find(LIVE, {"name": 1, "off": 1}).sort("created_at", 1)]
+        with _lock:
+            _listed[c.name] = hit = (t, rows)
+    return hit[1]
+
+
 def all_factories(db: Database) -> list[FactoryDB]:
-    """Every factory there is (not the ones ลบ took away), in the order they were made."""
+    """Every factory there is (not the ones ลบ took away), in the order they were made, ⏸ switched off ones too."""
     c = central(db)
-    return [_open(c, d["_id"], d["name"]) for d in c[REGISTRY].find(LIVE, {"name": 1}).sort("created_at", 1)]
+    return [_open(c, key, name) for key, name, _off in _registry(c)]
+
+
+def working_factories(db: Database) -> list[FactoryDB]:
+    """The factories not ⏸ switched off (phase 7 item 251): the only ones the timer loop, the claims and the
+    heartbeats look at. A factory switched off is kept to look at; nothing of it runs."""
+    c = central(db)
+    return [_open(c, key, name) for key, name, off in _registry(c) if not off]
+
+
+def is_off(db: Database) -> bool:
+    """This factory is ⏸ switched off, read from the registry itself (not the list in memory): a run starting
+    must never go by a list up to FACTORIES_SECONDS old."""
+    if not isinstance(db, FactoryDB):
+        return False
+    return central(db)[REGISTRY].find_one({"_id": db.key, "off": True, **LIVE}, {"_id": 1}) is not None
+
+
+def run_starts(db: FactoryDB, s) -> bool:
+    """A run of this factory starts or goes on, in transaction s: written on its registry entry, so a ⏸ switch at
+    the same moment conflicts with it (one of the two is tried again, then sees the other). True = switched off."""
+    doc = central(db)[REGISTRY].find_one_and_update({"_id": db.key}, {"$set": {"run_at": _now()}}, {"off": 1}, session=s)
+    return bool(doc and doc.get("off"))
+
+
+def set_off(db: FactoryDB, off: bool, by: str) -> None:
+    """⏸ switch the factory off (true) or on again (false). queue.switch_factory checks first that no run of it
+    is going; this only writes it."""
+    c = central(db)
+    if off:
+        c[REGISTRY].update_one({"_id": db.key}, {"$set": {"off": True, "off_at": _now(), "off_by": by}})
+    else:
+        c[REGISTRY].update_one({"_id": db.key}, {"$unset": {"off": "", "off_at": "", "off_by": ""}})
+    _relist(c)
+    if not off:
+        wake(db)  # what it has left (a timer, a piece at a box) is looked at once more
+
+
+def off_names(db: Database) -> set[str]:
+    """The names of the factories ⏸ switched off, for the screens' lists."""
+    return {name for _key, name, off in _registry(central(db)) if off}
 
 
 # Factories with work waiting or in hand (phase 7 item 144). Every heartbeat and every claim went through all 58
 # factories with 4+ queries each (234 queries, 467 ms per heartbeat on 19 Nov 2026) though only a few had any work.
-# One indexed find_one per factory says which, kept BUSY_SECONDS; a factory that gets new work (mark_busy, called
-# where jobs are made or put back) counts at once, so no claim waits for the next look.
+# One indexed find_one per factory says which; a factory that gets new work (mark_busy, called where jobs are made
+# or put back) counts at once, so no claim waits for the next look. Item 251 (2 Dec 2026): the look every
+# BUSY_SECONDS asks only the factories that had work and the ones marked since (a job goes from CLAIMED back to
+# READY only in a factory that had work); every factory is asked each BUSY_ALL_SECONDS, for a job a program made
+# on the database without mark_busy. A factory switched off is never asked: its jobs are not taken.
 BUSY_SECONDS = 2.0
-_busy: dict[str, tuple[float, set[str]]] = {}
+BUSY_ALL_SECONDS = 60.0
+_busy: dict[str, tuple[float, float, set[str]]] = {}  # central db -> (last look, last look at all, keys with work)
 _marked: dict[tuple[str, str], float] = {}
 
 
 def mark_busy(db: Database) -> None:
-    """This factory has work now (a job was made or put back to READY)."""
+    """This factory has work now (a job was made or put back to READY). Its run is going: the timer loop looks
+    at it too (wake)."""
     if isinstance(db, FactoryDB):
+        t = time.monotonic()
         with _lock:
-            _marked[(db.central.name, db.key)] = time.monotonic()
+            _marked[(db.central.name, db.key)] = t
+            _awake[(db.central.name, db.key)] = t
 
 
 def work_marked_at(db: Database) -> float:
@@ -321,22 +394,79 @@ def work_marked_at(db: Database) -> float:
 
 
 def busy_factories(db: Database) -> list[FactoryDB]:
-    """The factories that have a READY or CLAIMED job (as of at most BUSY_SECONDS ago, plus those marked since)."""
+    """The factories that have a READY or CLAIMED job (as of at most BUSY_SECONDS ago, plus those marked since),
+    of the ones not switched off."""
     c = central(db)
     t = time.monotonic()
     with _lock:
         hit = _busy.get(c.name)
-    factories = all_factories(c)
+    factories = working_factories(c)
     if hit is None or t - hit[0] >= BUSY_SECONDS:
-        keys = {f.key for f in factories if f.real.jobs.find_one({"status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1})}
+        every = hit is None or t - hit[1] >= BUSY_ALL_SECONDS
         with _lock:
-            _busy[c.name] = hit = (t, keys)
+            marked_any = {k for (cn, k) in _marked if cn == c.name}
+        look = factories if every else [f for f in factories if f.key in hit[2] or f.key in marked_any]
+        keys = {f.key for f in look if f.real.jobs.find_one({"status": {"$in": ["READY", "CLAIMED"]}}, {"_id": 1})}
+        with _lock:
+            _busy[c.name] = hit = (t, t if every else hit[1], keys)
     with _lock:
         # marked since a little before the last look (a job made while it was looking may not have been seen)
         marked = {k for (cn, k), at in _marked.items() if cn == c.name and at >= hit[0] - BUSY_SECONDS}
         for k in [k for k, at in _marked.items() if at < t - 4 * BUSY_SECONDS]:
             _marked.pop(k, None)
-    return [f for f in factories if f.key in hit[1] or f.key in marked]
+    return [f for f in factories if f.key in hit[2] or f.key in marked]
+
+
+# ⏰ Which factories the Server's timer loop looks at (phase 7 item 251, owner 2 Dec 2026: "บางโรงงาน … ทีมแค่ทำทิ้ง
+# ไว้ แล้วไม่ได้เข้าไปดูหรือใช้นานแล้ว มันก็ไม่ควรจะเดินตรวจ"). Every 5 seconds it went through every factory with
+# 6 sweeps (about 250 queries for 42 factories, nothing due in any): the Server and MongoDB took a core between
+# them while no run went. Now a factory is awake while something of it needs the loop (queue.settle says what):
+# a run starting, a job made or ending, a factory switched on wakes it (wake / mark_busy); after a look with
+# nothing left it sleeps. Kept in memory: every change goes through this Server, and after a start every factory
+# is looked at once. Each TICK_ALL_SECONDS every factory is looked at anyway, so a wake missed somewhere makes a
+# timer late by that much, never stuck.
+TICK_ALL_SECONDS = 300.0
+_awake: dict[tuple[str, str], float] = {}  # (central db, key) -> when woken (time.monotonic)
+_ticked_all: dict[str, float] = {}  # central db -> when the timer loop last looked at every factory
+
+
+def wake(db: Database) -> None:
+    """The timer loop looks at this factory from its next tick (a run of it started, a job of it ended …)."""
+    if isinstance(db, FactoryDB):
+        with _lock:
+            _awake[(db.central.name, db.key)] = time.monotonic()
+
+
+def to_tick(db: Database) -> tuple[list[FactoryDB], float]:
+    """The factories the timer loop looks at now (the awake ones, or every one each TICK_ALL_SECONDS, never one
+    switched off), and when this look began: give it to sleep_if_done."""
+    c = central(db)
+    t = time.monotonic()
+    factories = working_factories(c)
+    with _lock:
+        last = _ticked_all.get(c.name)
+        every = last is None or t - last >= TICK_ALL_SECONDS
+        if every:
+            _ticked_all[c.name] = t
+        awake = {k for (cn, k) in _awake if cn == c.name}
+    return [f for f in factories if every or f.key in awake], t
+
+
+def sleep_if_done(db: FactoryDB, since: float) -> None:
+    """Nothing of this factory needs the timer loop any more (queue.settle looked): it sleeps, unless it was woken
+    after the look began (a run that started meanwhile is not missed)."""
+    k = (db.central.name, db.key)
+    with _lock:
+        at = _awake.get(k)
+        if at is not None and at < since:
+            _awake.pop(k, None)
+
+
+def keep_awake(db: FactoryDB) -> None:
+    """Something of this factory still needs the timer loop (queue.settle looked): it stays awake."""
+    k = (db.central.name, db.key)
+    with _lock:
+        _awake.setdefault(k, time.monotonic())
 
 
 def on(db: Database, coll: str, doc_id: str) -> FactoryDB | None:
@@ -368,6 +498,7 @@ def rename(db: Database, old: str, new: str) -> None:
     if stale:
         c[REGISTRY].update_one({"_id": stale["_id"]}, {"$set": {"name": f"{new} · เก่า {stale['_id']}"}})
     c[REGISTRY].update_one({"name": old}, {"$set": {"name": new, "renamed_at": _now()}})
+    _relist(c)
     with _lock:
         _by_name.pop((c.name, old), None)
         _by_name.pop((c.name, new), None)
@@ -387,6 +518,7 @@ def retire(db: Database, name: str) -> str | None:
         return None
     gone = f"{name} · ลบแล้ว {doc['_id']}"
     c[REGISTRY].update_one({"_id": doc["_id"]}, {"$set": {"name": gone, "deleted_at": _now()}})
+    _relist(c)
     with _lock:
         _by_name.pop((c.name, name), None)
         for k in [k for k, f in _dbs.items() if k[0] == c.name and f.flow == name]:
@@ -397,6 +529,7 @@ def retire(db: Database, name: str) -> str | None:
 
 def forget_cache() -> None:
     with _lock:
+        _listed.clear()
         _by_name.clear()
         _dbs.clear()
         _old_ids.clear()

@@ -18,7 +18,7 @@ from typing import Any
 from pymongo import ReturnDocument
 from pymongo.database import Database
 
-from . import queue as q
+from . import queue as q, store
 
 
 def _piece(pkt: dict[str, Any], leg: str | None = None) -> dict[str, Any]:
@@ -151,6 +151,7 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
         db.gate_timers.insert_one({"_id": f"d:{pkt['_id']}", "kind": "delay", "run_id": run["_id"], "gate": gid,
                                    "trace": trace, "packet": pkt["_id"],
                                    "due_at": q.now() + timedelta(seconds=int(cfg["seconds"]))}, session=s)
+        store.wake(db)  # the Server's timer loop counts it down (phase 7 item 251)
 
     elif t == "timeout":
         key = f"{run['_id']}:{gid}:{trace}"
@@ -164,6 +165,7 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
                 {"_id": key}, {"$setOnInsert": {"run_id": run["_id"], "gate": gid, "trace": trace, "packet": pkt["_id"],
                                                 "due_at": q.now() + timedelta(seconds=int(cfg["seconds"]))}},
                 upsert=True, session=s)
+            store.wake(db)  # the Server's timer loop counts it down (phase 7 item 251)
         else:
             _drop(db, s, pkt, "ALREADY_ARRIVED")
 
@@ -493,12 +495,14 @@ def fire_clock(db: Database, version_id: str, gid: str) -> str:
     return run_id
 
 
-def tick(db: Database) -> dict[str, int]:
-    """Called every few seconds by the server: fire due timeouts and due clocks."""
-    from .store import all_factories
+def tick(db: Database, factories: list[Any]) -> dict[str, int]:
+    """Called every few seconds by the server: fire due timeouts of these factories (the ones the timer loop looks
+    at, store.to_tick) and due clocks (a clock of a factory ⏸ switched off moves on without firing)."""
+    from .chatbox import combine_due
     fired = {"timeouts": 0, "clocks": 0}
-    for f in all_factories(db):
+    for f in factories:
         fired["timeouts"] += _due_timers(f)
+    fired["combined"] = combine_due(db)  # 📋 รวมโจทย์ (phase 7 item 250): the Server's own jobs
     for sch in list(db.flow_schedules.find({"active": True})):
         for gid, due in (sch.get("next") or {}).items():
             if due > q.now():
@@ -510,7 +514,7 @@ def tick(db: Database) -> dict[str, int]:
             # move the schedule first: a crash after this never fires twice
             r = db.flow_schedules.update_one({"_id": sch["_id"], f"next.{gid}": due},
                                              {"$set": {f"next.{gid}": _next_due(cfg, max(due, q.now()))}})
-            if r.modified_count:
+            if r.modified_count and not store.is_off(q.on_version(db, sch["version_id"])):
                 fire_clock(db, sch["version_id"], gid)
                 fired["clocks"] += 1
     return fired
