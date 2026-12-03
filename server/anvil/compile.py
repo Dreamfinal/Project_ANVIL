@@ -13,6 +13,7 @@ from collections import defaultdict
 from typing import Any
 
 # the 🛢 ถังจำ rules have no database, so this check also runs in the team web (phase 7 item 130)
+from . import cabinet_rules
 from .memory_rules import claim_problem, config_problem as memory_config_problem
 
 SCHEMA = "anvil-flow/1"
@@ -625,6 +626,18 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         if g["type"] == "send" and str(g["config"].get("factory") or "").strip() == str(flow.get("name") or "").strip() \
                 and flow.get("name"):
             issues.add("error", "SEND_TO_SELF", f"{g['label']} ส่งกลับเข้าโรงงานตัวเอง ใช้ท่อธรรมดาต่อแทน", node=gid)
+        if g["type"] == "store" and g["config"].get("mode") == cabinet_rules.MODE:
+            # 🗂 ตู้เอกสาร (phase 7 item 256): it sends by itself, only through ONE "ส่งไปโรงงานอื่น" (it counts what that
+            # factory has not started of what went there)
+            outs = routes.get(f"{gid}:out", [])
+            to = {r["box"] for r in outs}
+            sends = [d for d in to if (gates.get(d) or {}).get("type") == "send"]
+            if not outs:
+                issues.add("warning", "CABINET_NO_SEND", f"🗂 {g['label']} ยังไม่ได้ต่อท่อออกไปเกต 'ส่งไปโรงงานอื่น' "
+                                                         "ข่าวจะรออยู่ในตู้ ไม่ไปไหน", node=gid)
+            elif len(to) != 1 or len(sends) != 1:
+                issues.add("error", "CABINET_OUT", f"🗂 {g['label']}: ท่อออกต้องไปเกต 'ส่งไปโรงงานอื่น' เกตเดียวเท่านั้น "
+                                                   "(ตู้ส่งเองเมื่อโรงงานปลายทางว่าง จึงต้องรู้ว่าส่งไปโรงงานไหน)", node=gid)
         if g["type"] == "timeout" and len(connected) < 2:
             issues.add("warning", "GATE_TIMEOUT_HALF", f"เกตจับเวลา {g['label']} ต้องต่อทั้งขา 'เริ่มนับ' และ 'มาแล้ว'", node=gid)
 
@@ -1026,6 +1039,11 @@ def sticker_problem(n: dict[str, Any]) -> str | None:
 def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
     def pos_int(v):
         return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+    if gtype == "store" and cfg.get("mode") is not None:
+        # 🗂 ตู้เอกสาร (phase 7 item 256): a store of the other kind, its settings in cabinet_rules
+        if cfg["mode"] != cabinet_rules.MODE:
+            return "กล่องเก็บของมีแบบเดียวที่ตั้งได้: cabinet (🗂 ตู้เอกสาร)"
+        return cabinet_rules.config_problem(cfg)
     if gtype == "store" and not isinstance(cfg.get("manual", False), bool):
         return "ใช้เก็บสำเนาด้วยมือ ต้องเป็นใช่หรือไม่ใช่"
     if gtype == "and" and cfg.get("mode", "pair") not in ("pair", "all"):

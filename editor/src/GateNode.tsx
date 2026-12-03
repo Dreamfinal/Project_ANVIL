@@ -1,6 +1,6 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
-import { sitting } from "./api";
+import { sitting, type CabinetInfo } from "./api";
 import { alike, useEditor } from "./context";
 import PresenceMark from "./PresenceMark";
 import { GATE_HEAD, GATE_INFO, GATE_W, ROW, daysText, gateKey, memoryKeyText, portRows } from "./model";
@@ -36,6 +36,9 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     // 📥 an open box with something going into it (phase 7 item 49)
     store: <><path {...p} d="M4 13 H30 V27 H4 Z M4 13 L8 8 H26 L30 13" /><path {...p} d="M17 2 V11 M13 7 L17 11 L21 7" />
       <path {...p} d="M12 19 H22" opacity="0.6" /></>,
+    // 🗂 three drawers with an arrow leaving the top one (phase 7 item 256): the top of the queue goes out first
+    cabinet: <><rect {...p} x="3" y="2" width="20" height="26" rx="2" /><path {...p} d="M3 11 H23 M3 19 H23" />
+      <path {...p} d="M10 7 H16 M10 15 H16 M10 23 H16" opacity="0.6" /><path {...p} d="M25 7 H32 M29 4 L32 7 L29 10" /></>,
     // 🗄 a filing cabinet, two drawers (phase 7 item 163): copies kept aside, no pipe
     backup: <><rect {...p} x="7" y="2" width="20" height="26" rx="2" /><path {...p} d="M7 15 H27" />
       <path {...p} d="M14 8 H20 M14 21 H20" /></>,
@@ -70,7 +73,9 @@ function summary(d: GateData): string {
     case "claim": return c.bucket?.trim() && c.list?.trim()
       ? `🎫 ${c.bucket.trim()} · หยิบ ${c.take ?? 1} ตัวจาก ${c.list.trim()}${c.key?.trim() ? ` ตาม ${c.key.trim()}` : ""}`
       : "ยังไม่ได้เลือกถังหรือรายการ";
-    case "store": return "เก็บไว้ข้ามรอบ · ไม่ไหลเอง";
+    case "store": return c.mode === "cabinet"
+      ? `ส่งตาม Note · ให้ปลายทางรอไว้ไม่เกิน ${c.room ?? "?"} · เก็บ ${c.keep_days ?? "?"} วัน${c.note ? "" : " · ยังไม่ได้เลือก Note"}`
+      : "เก็บไว้ข้ามรอบ · ไม่ไหลเอง";
     case "backup": return "เก็บสำเนา · ไม่ต้องต่อท่อ";
     case "paste": {
       if (c.mode !== "prompt") return "รอคนวางคำตอบจาก ChatGPT";
@@ -89,6 +94,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
   const live = useEditor((s) => s.live?.gates?.[id], alike);
   const isValve = data.gtype === "valve";
   const isStore = data.gtype === "store";
+  const isCabinet = isStore && data.config.mode === "cabinet"; // 🗂 ตู้เอกสาร (item 256): sends by itself
   const hasSwitch = isValve || isStore; // a 📥 กล่องเก็บของ has its own valve on the way out
   const valveOpen = useEditor((s) => (hasSwitch ? s.valveOpen(id) : true));
   const ctx = { setValve: useEditor((s) => s.setValve), openFactory: useEditor((s) => s.openFactory) };
@@ -124,11 +130,18 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
           {valveOpen ? "เปิดอยู่ · กดเพื่อปิด" : "ปิดอยู่ · กดเพื่อเปิด"}
         </button>
       )}
-      {isStore && (
+      {isStore && !isCabinet && (
         <button className={`valve-btn nodrag ${valveOpen ? "on" : "off"}`} onClick={(e) => { e.stopPropagation(); ctx.setValve(id, !valveOpen); }}
           title={valveOpen ? "ช่องออกเปิดอยู่ · กด ▶ ปล่อยออก เพื่อส่งของออกไปใช้ · กดเพื่อปิดช่องออก"
             : "ช่องออกปิดอยู่ · ยังไม่เอาของไปใช้ ของเก็บไว้ในกล่อง · กดเพื่อเปิด"}>
           {valveOpen ? "🔓 ช่องออกเปิด · กดปิด" : "🔒 ช่องออกปิด · กดเปิด"}
+        </button>
+      )}
+      {isCabinet && (
+        <button className={`valve-btn nodrag ${valveOpen ? "on" : "off"}`} onClick={(e) => { e.stopPropagation(); ctx.setValve(id, !valveOpen); }}
+          title={valveOpen ? "ตู้กำลังส่งเอง ตามลำดับใน Note เมื่อโรงงานปลายทางว่าง · กดเพื่อหยุดส่ง (ของยังอยู่ในตู้)"
+            : "ตู้หยุดส่งอยู่ ของรออยู่ในตู้ ไม่ถูกทิ้ง · กดเพื่อให้ตู้เริ่มส่งเอง"}>
+          {valveOpen ? "🔓 ส่งเองอยู่ · กดหยุด" : "🔒 หยุดส่งอยู่ · กดเริ่มส่ง"}
         </button>
       )}
       <div className="ports" style={{ height: rows * ROW }}>
@@ -145,7 +158,7 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
         <Handle key={p.id} id={`out:${p.id}`} type="source" position={Position.Right} className={`h h-out${isStore && !valveOpen ? " h-shut" : ""}`}
           style={{ top: GATE_HEAD + (hasSwitch ? 30 : 0) + pr.outRow(i) * ROW + ROW / 2 }} />
       ))}
-      <GateStock id={id} store={isStore} backup={data.gtype === "backup"} open={valveOpen} gtype={data.gtype} />
+      <GateStock id={id} store={isStore} backup={data.gtype === "backup"} open={valveOpen} gtype={data.gtype} cabinet={isCabinet} />
       <NodeDetail text={data.detail} place="below" />
     </div>
   );
@@ -154,7 +167,8 @@ function GateNodeView({ id, data, selected }: NodeProps<GateNodeType>) {
 /** What sits at a gate over every run (phase 7 item 49, owner 11 Nov 2026: "ข้อมูลจะไหลไปทีวาว แล้วเป็นยังต่อ … แล้วจะกดดู
  *  output ได้ไหม"): a gate at the end keeps what came out of the flow; 📦 opens it (read, delete). A 📥 กล่องเก็บของ
  *  with a pipe out of it also has "▶ ปล่อยออก". */
-function GateStock({ id, store, backup, open, gtype }: { id: string; store: boolean; backup: boolean; open: boolean; gtype: string }) {
+function GateStock({ id, store, backup, open, gtype, cabinet }: { id: string; store: boolean; backup: boolean; open: boolean; gtype: string;
+  cabinet: boolean }) {
   const st = useEditor((s) => s.stock?.[id], alike);
   const openStock = useEditor((s) => s.openStock);
   const openWaiting = useEditor((s) => s.openWaiting);
@@ -183,9 +197,10 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
       {n > 0 ? (
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
           title={backup ? "สำเนาที่แบ็กอัปไว้ · กดเพื่อดู อ่านไฟล์ คืนที่เดิม หรือลบ" : "ของที่เก็บอยู่ที่นี่ (รวมทุกรอบ) · กดเพื่อดู อ่านไฟล์ หรือลบ"}>
-          {backup ? "🗄 เก็บไว้" : store ? "📦 เก็บไว้" : "📦 คา"} {n.toLocaleString()} ชิ้น</button>
+          {backup ? "🗄 เก็บไว้" : cabinet ? "🗂 ในตู้" : store ? "📦 เก็บไว้" : "📦 คา"} {n.toLocaleString()} ชิ้น</button>
       ) : !check && <span className="muted">ยังว่าง</span>}
-      {store && out > 0 && open && (releaseStore
+      {cabinet && st?.cabinet && <CabinetLine c={st.cabinet} />}
+      {store && !cabinet && out > 0 && open && (releaseStore
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}
             title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อไปจนสุดผัง (ไม่ผ่านวาล์วที่ปิดอยู่)">▶ ปล่อยออก</button>
         : <span className="stock-wait" title="กดปล่อยได้เมื่อไม่มีรอบที่ดูอยู่กำลังรัน">⏳</span>)}
@@ -193,6 +208,22 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
       {n > 0 && !backup && <><span className="grow" />
       {bakBox && <button className="stock-bak" onClick={(e) => { e.stopPropagation(); bakBox(id); }}
         title="แบ็กอัปงานที่คาอยู่ที่นี่: วางกล่อง Backup ชื่อเดียวกับกล่องนี้ไว้ข้างๆ แล้วก๊อปปี้งานเข้าไปให้ (มีชื่อนี้แล้ว = ชื่อเดิมต่อด้วย (2)) · ของเดิมยังอยู่ที่นี่ · ไม่รัน ไม่ใช้ AI">BAK</button>}</>}
+    </div>
+  );
+}
+
+/** 🗂 ตู้เอกสาร (phase 7 item 256): what waits by topic, in the queue's order, and what went to the other factory not
+ *  started there yet ("รอเริ่ม 3/10": it sends more when that is below 10) */
+function CabinetLine({ c }: { c: CabinetInfo }) {
+  const parts = [...c.counts.filter((t) => t.n > 0).map((t) => `${t.name} ${t.n.toLocaleString()}`),
+    ...(c.other ? [`ไม่ตรงเรื่องไหน ${c.other.toLocaleString()}`] : []), ...(c.unread ? [`ยังไม่ได้อ่าน ${c.unread.toLocaleString()}`] : [])];
+  const problem = c.no_note ? c.problems[0] : c.problems.length ? `Note อ่านไม่ออก ${c.problems.length} บรรทัด` : "";
+  return (
+    <div className="cabinet-line" title={[...c.counts.map((t, i) => `${i + 1}. ${t.name}: ${t.n} ชิ้น`), `ไม่ตรงเรื่องไหน: ${c.other} ชิ้น`,
+      ...c.problems].join("\n")}>
+      {parts.length > 0 && <span>{parts.join(" · ")}</span>}
+      {c.pending != null && <span className="muted"> · {c.target ? `${c.target} ` : ""}รอเริ่ม {c.pending}/{c.room}</span>}
+      {problem && <div className="warn-text">⚠ {problem}</div>}
     </div>
   );
 }

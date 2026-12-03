@@ -200,6 +200,7 @@ def ensure_factory_indexes(db: Database) -> None:
     # phase 7 item 185: a copy put back with "ลบสำเนา" waiting for its piece to go on (read on every poll) · 🕘
     db.packets.create_index([("drop_after", ASCENDING)], sparse=True)
     db.packets.create_index([("path_saved.files", ASCENDING)], sparse=True)  # 🧭 a file of a saved way (item 255)
+    db.packets.create_index([("origin.from.packet", ASCENDING)], sparse=True)  # 🗂 what a cabinet sent, here (item 256)
     db.stock_log.create_index([("node", ASCENDING), ("at", ASCENDING)])
     db.stock_log.create_index([("other", ASCENDING), ("at", ASCENDING)], sparse=True)
     db.stock_log.create_index([("at", ASCENDING)])

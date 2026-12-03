@@ -136,6 +136,8 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
     elif t == "store":
         # phase 7 item 49, 📥 กล่องเก็บของ: kept here (a result at this gate's "out", pipe or no pipe), until "ปล่อยออก"
         q.keep(db, s, run, gid, "out", _piece(pkt))
+        if cfg.get("mode") == "cabinet":
+            store.wake(db)  # 🗂 ตู้เอกสาร (phase 7 item 256): the Server's timer loop sends it when the other factory has room
 
     elif t == "paste":
         # phase 7 item 250, 📝 วางคำตอบ: waits here for a person's answer (a 📝 โจทย์ทีม gate has no way in)
@@ -485,6 +487,8 @@ def set_valve(db: Database, flow: str, gid: str, open_: bool) -> dict[str, Any]:
     2026: "วาว์ล จะไม่มีของมากองอีก"), so opening lets nothing out by itself: what was finished while it was shut sits
     at the box before it, for "▶" on the box behind the valve."""
     db.gate_controls.update_one({"_id": f"{flow}:{gid}"}, {"$set": {"open": open_, "at": q.now()}}, upsert=True)
+    if open_ and (f := store.for_flow(db, flow, create=False)) is not None:
+        store.wake(f)  # a 🗂 ตู้เอกสาร opened sends at the timer loop's next look (item 256), not 5 minutes later
     return {"flow": flow, "gate": gid, "open": open_, "released": 0}
 
 

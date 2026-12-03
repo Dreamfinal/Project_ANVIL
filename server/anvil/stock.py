@@ -507,6 +507,10 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         add(row["_id"], "here", row["n"])
         spread(row["_id"], row["n"])
         files.setdefault(row["_id"], set()).update(("inbox", row["_id"], i) for i in range(row["n"]))
+    if f is not None and drawn is None:
+        from .cabinet import shown
+        for gid, info in shown(db, f, compiled).items():  # 🗂 ตู้เอกสาร (item 256): its queue by topic
+            boxes.setdefault(gid, {"here": 0, "held": 0, "ready": 0})["cabinet"] = info
     for node, b in boxes.items():
         b["files"] = len(files.get(node, ()))
         if b.get("together"):  # ready counts stories at an AND gate: these are the pieces they are (_count_stories)

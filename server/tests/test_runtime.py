@@ -5765,6 +5765,82 @@ else:
         fdb.packets.update_one({"_id": back["_id"]}, {"$unset": {"path_saved": ""}})
         self.assertEqual(kinds(path(back["_id"])), [("gone", None)])
 
+    def test_fac1k_a_cabinet_sends_trend_news_first_when_the_other_factory_has_room(self):
+        """Phase 7 item 256, 🗂 ตู้เอกสาร (owner 3 Dec 2026: "คอนเซปคือ "ทำก่อน" มันจะทำข่าวติดเทรนก่อน พอทำจนหมด ถึงจะทำข่าว
+        ที่ไม่ติดเทรน" · the team: "1 ทอง 2 ฟุตบอล 3 ข่าวมันไก่ … ทำทองก่อนจนหมด แล้วค่อยทำฟุตบอล" · "เฝ้า 2 เราจะไม่แตะ" ·
+        picked "ส่งเมื่อเฝ้า 2 ว่าง"): news waits in the cabinet; the Server sends the top of its queue (the Note's order,
+        read when sending) only while the other factory has fewer than `room` of what it sent not started; the way out
+        closed sends nothing; what waited longer than its days is thrown away; "ปล่อยออก" and a pipe to a box are refused."""
+        from datetime import timedelta
+        tag, a, b = "x1k", "x1k-ตู้", "x1k-รับ"
+        qa = urllib.parse.quote(a)
+        note = self.admin.json("POST", f"/api/flows/{qa}/notes", {"name": "ลำดับเทรนด์", "text": "หมายเหตุ: คนหาเทรนด์แก้\n1 ทอง: ทอง, gold\n2 ฟุตบอล\n"})
+        cab = gate("cab", "store", ["in"], ["out"], mode="cabinet", note=note["id"], field="title", room=2, keep_days=7, open=True)
+        fa = {**flow([box("A", requires=[tag]), cab, gate("S", "send", ["in"], [], factory=b, inbox="ib")],
+                     [edge("A", "out", "cab", "in"), edge("cab", "out", "S", "in")]), "name": a}
+        fb = {**flow([gate("ib", "receive", [], ["out"], autostart=False), box("B", requires=[tag])], [edge("ib", "out", "B", "in")]), "name": b}
+        self.admin.json("POST", f"/api/flows/{urllib.parse.quote(b)}/publish", fb)
+        self.workers(1, [tag], slots=4)
+        central = self.db.client[self.dbname]["factory_inbox"]
+
+        def waiting(n, why):
+            deadline = time.time() + 20
+            while time.time() < deadline:
+                got = sorted(d["data"]["title"] for d in central.find({"flow": b, "status": "waiting"}))
+                if len(got) >= n:
+                    time.sleep(1.5)  # nothing more comes after it
+                    got = sorted(d["data"]["title"] for d in central.find({"flow": b, "status": "waiting"}))
+                    self.assertEqual(len(got), n, why)
+                    return got
+                time.sleep(0.3)
+            self.fail(f"{why}: {n} waiting at {b}, got {got}")
+
+        titles = ["ราคาทองขึ้น", "ฟุตบอลไทยชนะ", "มันไก่อร่อย", "Gold hits a record", "หุ้นตก", "Golden era of chips"]
+        self.wait(self._run_as(a, fa, [{"box": "A", "port": "in", "data": {"title": t}} for t in titles])["run_id"])
+        self.assertEqual(waiting(2, "room 2: two go, the gold ones (gold of 'Golden' is not the word gold)"),
+                         ["Gold hits a record", "ราคาทองขึ้น"])
+        info = self.admin.json("GET", f"/api/flows/{qa}/stock")["boxes"]["cab"]["cabinet"]
+        self.assertEqual((info["counts"], info["other"], info["pending"]),
+                         ([{"name": "ทอง", "n": 0}, {"name": "ฟุตบอล", "n": 1}], 3, 2))
+
+        # the trend-finder changes the Note: what waits is reordered at once; the other factory works on what it got.
+        # Its run is let to end with the way out closed: while a run of it goes, what the cabinet sends goes straight
+        # into that run (right, but the test could not tell which two were sent next)
+        self.admin.json("PUT", f"/api/flows/{qa}/notes/{note['id']}", {"text": "1 มันไก่\n2 ทอง\n3 ฟุตบอล\n"})
+        self.admin.json("POST", "/api/valves", {"flow": a, "gate": "cab", "open": False})
+        self.wait(self._run_as(b, fb, [], inbox=True)["run_id"])
+        time.sleep(1.5)
+        self.assertEqual(central.count_documents({"flow": b, "status": "waiting"}), 0, "closed: nothing sent")
+        self.admin.json("POST", "/api/valves", {"flow": a, "gate": "cab", "open": True})
+        self.assertEqual(waiting(2, "what it got was done: two more, the Note's new order"), ["ฟุตบอลไทยชนะ", "มันไก่อร่อย"])
+
+        # the way out closed: nothing goes, nothing is thrown away
+        self.admin.json("POST", "/api/valves", {"flow": a, "gate": "cab", "open": False})
+        self.wait(self._run_as(b, fb, [], inbox=True)["run_id"])
+        self.wait(self._run_as(a, fa, [{"box": "A", "port": "in", "data": {"title": "ทองเก่า"}}])["run_id"])
+        time.sleep(2)
+        self.assertEqual(central.count_documents({"flow": b, "status": "waiting"}), 0, "closed: nothing sent")
+        fdb = self.db.factory(a)
+        old = fdb.packets.find_one({"sink_port": "cab:out", "data.title": "ทองเก่า"})
+        fdb.packets.update_one({"_id": old["_id"]}, {"$set": {"created_at": old["created_at"] - timedelta(days=8)}})
+        self.admin.json("POST", "/api/valves", {"flow": a, "gate": "cab", "open": True})
+        self.assertEqual(waiting(2, "open again: what is left goes, news first, the 8-day-old one is not sent"),
+                         ["Golden era of chips", "หุ้นตก"])
+        self.assertTrue(fdb.packets.find_one({"_id": old["_id"]})["deleted"], "more than 7 days in the cabinet: thrown away")
+        sent = fdb.packets.find_one({"sink_port": "cab:out", "data.title": "ราคาทองขึ้น"})
+        self.assertEqual(sent["cab_sent"]["topic"], "ทอง", "why it went when it did, kept with it")
+
+        # it sends by itself: no "ปล่อยออก", and its way out goes to one "ส่งไปโรงงานอื่น" only
+        vid = self.admin.json("POST", f"/api/flows/{qa}/publish", fa)["version_id"]
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs/release", {"version_id": vid, "gate": "cab"})
+        self.assertEqual(e.exception.code, "CABINET_SENDS_ITSELF")
+        to_box = {**fa, "nodes": fa["nodes"] + [box("C", requires=[tag])], "edges": fa["edges"] + [edge("cab", "out", "C", "in")]}
+        self.assertIn("CABINET_OUT", {i["code"] for i in self.admin.json("POST", "/api/compile", to_box)["issues"] if i["level"] == "error"})
+        bad = {**fa, "nodes": [n if n["id"] != "cab" else {**n, "gate": {**n["gate"], "room": 0}} for n in fa["nodes"]]}
+        self.assertTrue([i for i in self.admin.json("POST", "/api/compile", bad)["issues"] if i["level"] == "error" and i.get("node") == "cab"],
+                        "room 0 refused, in Thai")
+
     def test_fac1r_a_box_that_asks_reads_the_way_of_what_it_got(self):
         """Phase 7 item 222 (owner 29 Nov 2026: a box "ทำรีพอท" — "งานอะไรที่ไหลเข้ากล่องนี้ มันจะกลายเป็นรีพอท html"):
         a box with piece-path in its requires gets ANVIL_PATH_URL + ANVIL_JOB_TOKEN, and through them the 🧭 way of each

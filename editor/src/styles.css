@@ -672,6 +672,10 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .img-view-body img { max-width: 100%; max-height: 76vh; object-fit: contain; }
 /* work sitting at a box over every run (phase 7 10E) */
 .box-stock { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 4px 8px; border-top: 1px dashed var(--line); font-size: 11px; }
+/* 🗂 ตู้เอกสาร (phase 7 item 256): its queue by topic, under the count */
+.cabinet-line { flex-basis: 100%; line-height: 1.4; color: var(--ink, #333); }
+.cabinet-line .warn-text, .warn-text { color: #b4442a; }
+.note-sample { margin: 4px 0; padding: 4px 6px; background: #fff; border: 1px solid var(--line); border-radius: 4px; white-space: pre-wrap; font-size: 11px; }
 .stock-chip { font-size: 11px; padding: 1px 8px; border-radius: 99px; border: 1px solid #d9cfae; background: #fbf6e6; color: #6b5a1e; cursor: pointer; }
 /* "BAK" at the bottom right of a box with work sitting (bak.ts, owner 29 Nov 2026) */
 .stock-bak { font-size: 10px; font-weight: 700; letter-spacing: .5px; padding: 1px 7px; border-radius: 6px; border: 1px solid #9aa7b8;

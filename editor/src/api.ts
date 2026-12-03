@@ -344,7 +344,14 @@ export const NO_GROUP = "ไม่มีกลุ่ม";
 /** release: 📥 กล่องเก็บของ only, what "ปล่อยออก" sends along its pipe (phase 7 item 49) */
 /** here = one per pipe copy · files (phase 7 item 185) = one per piece, however many pipes it waits on: what the screen
  *  counts (Big 20 Nov 2026: "งานมันมี 7งาน แต่มันแบ๊คอัพไปได้แค่ 4งาน" was 4 pieces, 3 of them on 2 pipes) */
+/** 🗂 ตู้เอกสาร (phase 7 item 256, cabinet.shown): what waits in it by topic of its Note, what matches none, what it
+ *  sent that the other factory has not started (null = not counted: its way out closed or not piped to a send gate) */
+export type CabinetInfo = { counts: { name: string; n: number }[]; other: number; kept: number; pending: number | null;
+  /** pieces whose field the Server has not read yet: they stand last until it has */
+  unread?: number;
+  room: number; open?: boolean; target?: string; problems: string[]; no_note: boolean };
 export type StockBox = { here: number; files?: number; held: number; ready: number; release?: number; short?: number;
+  cabinet?: CabinetInfo;
   /** behind an AND gate ready counts one per story (one job): the pieces those are, sent only when more than ready
    *  (owner 1 Dec 2026: "รอ 2 ชิ้น" at 5.2 ทำรีพอท, 3 pieces in its list) */
   ready_pieces?: number;

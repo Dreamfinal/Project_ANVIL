@@ -9,6 +9,7 @@ import FileRead from "./FileRead";
 import { ClaimFields } from "./ClaimGate";
 import { MemoryFields } from "./MemoryGate";
 import { NumInput } from "./NumInput";
+import { useEditor } from "./context";
 import { DAY_NAMES, GATE_INFO, SWITCH_OTHER, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid, isNote, NOTE_TEXT_MAX } from "./model";
 import { NOTE_SMALL, StickerFace } from "./StickerNode";
 import { KIND_ICON, KIND_LABEL, KINDS, NO_CATEGORY, isKind, type AgentLibrary, type Kind } from "./agents/useLibrary";
@@ -78,6 +79,71 @@ function ColorSwatches({ color, usual, start, onPick }: { color?: string; usual:
 
 /** 🗄 กล่อง Backup (phase 7 item 163, owner 19 Nov 2026: "เวลาจะแบ๊คอัพงานที่คา ก็แค่เลือกว่าจะ backup ไปกล่องไหน
  *  (โดยไม่ต้องต่อท่อ …)" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ") */
+/** 🗂 ตู้เอกสาร (phase 7 item 256, owner 3 Dec 2026: "คอนเซปคือ "ทำก่อน"" · "ส่งเมื่อเฝ้า 2 ว่าง"): the Note that gives the
+ *  order, the value its words are looked for in, how many the other factory may have waiting, how many days a piece
+ *  stays, its switch, and what waits in it by topic. Server: anvil/cabinet.py */
+function CabinetFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
+  const notes = useEditor((s) => s.notes) ?? [];
+  const openNote = useEditor((s) => s.openNote);
+  const st = actions.stock?.[id];
+  const info = st?.cabinet;
+  const n = sitting(st);
+  const open = actions.valveOpen(id);
+  const picked = notes.find((x) => x.id === c.note);
+  return (<>
+    <div className="field"><label>Note ลำดับ</label>
+      <select value={picked ? c.note : ""} onChange={(e) => cfg({ note: e.target.value })}>
+        <option value="" disabled>— เลือก Note ของโรงงานนี้ —</option>
+        {notes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </select>
+      {picked && openNote && <div className="row-btns"><button onClick={() => openNote(picked.id)}>📝 เปิด Note นี้</button></div>}
+      <div className="muted small">
+        {!notes.length ? "โรงงานนี้ยังไม่มี Note · สร้าง Note ที่แถบซ้ายก่อน แล้วกลับมาเลือก"
+          : c.note && !picked ? "Note ที่เลือกไว้ไม่มีแล้ว ตู้หยุดส่ง · เลือก Note ใหม่" : null}
+      </div>
+      <div className="how-box small">
+        <b>เขียน Note บรรทัดละเรื่อง ขึ้นต้นด้วยเลขลำดับ</b>
+        <pre className="note-sample">{"1 ทอง: ทอง, ทองคำ, gold, XAU\n2 ฟุตบอล: ฟุตบอล, football\n3 มันไก่"}</pre>
+        <div>คำหลัง : คือคำที่ใช้ค้น (ไม่ใส่ = ใช้ชื่อเรื่อง) · บรรทัดที่ไม่ขึ้นต้นด้วยเลข ตู้ไม่อ่าน เขียนหมายเหตุได้ · คำภาษาอังกฤษต้องเป็นคำทั้งคำ (gold ไม่นับ golden)</div>
+      </div>
+    </div>
+    <div className="field"><label>ค้นคำในช่องไหนของข่าว</label>
+      <input value={c.field ?? ""} onChange={(e) => cfg({ field: e.target.value })} placeholder="title" />
+      <div className="muted small">ชื่อช่องที่ข่าวพกมา หรือในไฟล์ .json ของข่าว · title = หัวข่าว · ถ้ากล่องก่อนหน้าติดป้ายเรื่องให้แล้ว ใส่ชื่อช่องป้ายนั้นแทน</div>
+    </div>
+    <div className="field"><label>ให้โรงงานปลายทางมีของรอไว้ไม่เกิน</label>
+      <div className="row-btns"><NumInput min={1} max={500} value={c.room ?? 10} onChange={(v) => cfg({ room: v })} /> <span>ชิ้น</span></div>
+      <div className="muted small">นับของที่ตู้ส่งไปแล้วแต่ปลายทางยังไม่ได้เริ่มทำ (รอในช่องรับ หรือรอคิวในรอบ) · ต่ำกว่านี้ตู้ส่งหัวคิวไปเติม · ไม่ใช่จังหวะลงเว็บ แค่ให้ปลายทางมีงานทำตลอดโดยไม่กองไว้ที่นั่น</div>
+    </div>
+    <div className="field"><label>เก็บในตู้ได้ไม่เกิน</label>
+      <div className="row-btns"><NumInput min={1} max={30} value={c.keep_days ?? 7} onChange={(v) => cfg({ keep_days: v })} /> <span>วัน</span></div>
+      <div className="muted small">นับจากเวลาที่เข้าตู้ · เกินแล้วตู้ทิ้งเอง (จดไว้ในประวัติของกล่อง) ไม่ส่งออกไป</div>
+    </div>
+    <div className="field"><label>การส่ง</label>
+      <div className="row-btns">
+        <span className={`light-text ${open ? "on" : "off"}`}>{open ? "🔓 ส่งเองอยู่" : "🔒 หยุดส่งอยู่"}</span>
+        <button onClick={() => actions.setValve(id, !open)}>{open ? "หยุดส่ง" : "เริ่มส่ง"}</button>
+      </div>
+      <div className="muted small">{open ? "Server ส่งหัวคิวเองทุกไม่กี่วินาที เมื่อปลายทางว่าง · ปิดโรงงาน (⏸) ก็หยุดส่งเหมือนกัน"
+        : "หยุดอยู่: ของรอในตู้ ไม่ถูกส่ง ไม่ถูกทิ้ง · ต่อขาออกเข้าเกต 'ส่งไปโรงงานอื่น' แล้วกดเริ่มส่ง"}</div>
+    </div>
+    <div className="field"><label>ในตู้ตอนนี้</label>
+      <div className="row-btns">
+        <span><b>{n.toLocaleString()}</b> ชิ้น</span>
+        {n > 0 && actions.openStock && <button onClick={() => actions.openStock!(id)}>📦 ดู / ลบ</button>}
+      </div>
+      {info && <div className="small">
+        {info.counts.map((t, i) => <div key={i}>{i + 1}. {t.name} <b>{t.n.toLocaleString()}</b> ชิ้น</div>)}
+        <div>ไม่ตรงเรื่องไหน (ท้ายคิว) <b>{info.other.toLocaleString()}</b> ชิ้น</div>
+        {!!info.unread && <div className="muted">ยังไม่ได้อ่านช่อง {c.field} {info.unread.toLocaleString()} ชิ้น (อ่านต่อในรอบถัดไป)</div>}
+        {info.pending != null && <div className="muted">{info.target ?? "ปลายทาง"} ยังไม่ได้เริ่มทำ {info.pending}/{info.room} ชิ้น</div>}
+        {info.problems.map((p, i) => <div key={`p${i}`} className="warn-text">⚠ {p}</div>)}
+      </div>}
+    </div>
+    {actions.readLinks && actions.flowName && <ReadLinkField flow={actions.flowName} gate={id} />}
+  </>);
+}
+
 function BackupFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
   const n = sitting(actions.stock?.[id]);
   return (<>
@@ -672,7 +738,8 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {d.gtype === "receive" && <ReceiveFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "memory" && <MemoryFields c={c} cfg={cfg} />}
       {d.gtype === "claim" && <ClaimFields c={c} cfg={cfg} />}
-      {d.gtype === "store" && <StoreFields id={id} c={c} cfg={cfg} actions={actions} />}
+      {d.gtype === "store" && c.mode !== "cabinet" && <StoreFields id={id} c={c} cfg={cfg} actions={actions} />}
+      {d.gtype === "store" && c.mode === "cabinet" && <CabinetFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "backup" && <BackupFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "paste" && c.mode === "prompt" && <PromptGateField text={c.text ?? ""} setText={(text) => cfg({ text })}
         examples={c.examples ?? []} setExamples={(examples) => cfg({ examples: examples.length ? examples : undefined })} />}

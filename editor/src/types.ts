@@ -150,8 +150,15 @@ export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | 
  *  line of its file · the whole file; match: the same, or alike by at least `percent` % */
 export type MemoryKey = { from: "value" | "first_line" | "file"; field?: string; match?: "exact" | "similar"; percent?: number };
 export type GateConfig = {
-  /** and: pair / all · paste (📝 แปะข้อความ, item 250): prompt = 📝 โจทย์ทีม, answer = 📝 วางคำตอบ */
-  mode?: "pair" | "all" | "prompt" | "answer";
+  /** and: pair / all · paste (📝 แปะข้อความ, item 250): prompt = 📝 โจทย์ทีม, answer = 📝 วางคำตอบ ·
+   *  store: cabinet = 🗂 ตู้เอกสาร (item 256) */
+  mode?: "pair" | "all" | "prompt" | "answer" | "cabinet";
+  /** store, cabinet kind (🗂 ตู้เอกสาร, item 256): the id of the factory's Note that gives the order ("1 ทอง: ทอง, gold"),
+   *  how many of what it sent the other factory may have not started yet, how many days a piece may wait in it
+   *  (field: the piece's value the Note's words are looked for in, as `field` above) */
+  note?: string;
+  room?: number;
+  keep_days?: number;
   /** paste, prompt kind: the team's prompt as they pasted it */
   text?: string;
   /** paste, prompt kind: the team's example files (the zip's ตัวอย่าง/, the text ones to 🔌 ส่ง API) */

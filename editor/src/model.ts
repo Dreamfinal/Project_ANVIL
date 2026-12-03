@@ -111,6 +111,8 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   // phase 7 item 49 (owner 11 Nov 2026: "พอไหลมา ก็เก็บไว้ที่กล่องนี้ เป็น database ชนิดนึง" · "ถ้าฉันอยากใช้ของในกล่องนั้นอะ
   // … มันควรไหลออกไปได้นะ")
   store: { name: "กล่องเก็บของ", hint: "ของที่ไหลมาถึงเก็บไว้ที่นี่ ข้ามรอบ ไม่หาย กด 📦 เพื่อดู อ่านไฟล์ หรือลบ · ช่องออกมีสวิตช์ในตัว เริ่มต้นปิด (ยังไม่เอาไปใช้) ไม่ต้องต่อวาล์ว · เปิดช่องออกแล้วกด ▶ ปล่อยออก ของจึงไหลไปตามท่อ · ใช้เป็นปลายทางของผลงาน หรือที่พักของเสียก็ได้ · อยากแบ็กอัปงาน ใช้กล่อง Backup" },
+  // phase 7 item 256 (owner 3 Dec 2026: "ตั้งชื่อมันว่า "ตู้เอกสาร"" · "คอนเซปคือ "ทำก่อน"" · "ส่งเมื่อเฝ้า 2 ว่าง"): a store of the other kind
+  cabinet: { name: "ตู้เอกสาร", hint: "ของที่ไหลมาถึงรอในตู้ แล้วตู้ส่งเองทีละชิ้นตามลำดับใน Note (เช่น 1 ทอง 2 ฟุตบอล: ทองหมดก่อนแล้วค่อยฟุตบอล ที่ไม่ตรงเรื่องไหนไปท้ายสุด) · ส่งเมื่อโรงงานปลายทางมีของที่ยังไม่ได้เริ่มทำน้อยกว่าที่ตั้งไว้ จึงไม่กองที่ปลายทาง · ต่อขาออกเข้าเกต 'ส่งไปโรงงานอื่น' · แก้ Note เมื่อไหร่ คิวเปลี่ยนทันที · อยู่ในตู้เกินกี่วันทิ้งเอง · ปิดช่องออก = หยุดส่ง · ทำที่ Server ไม่ใช้ AI" },
   // phase 7 item 163 (owner 19 Nov 2026: "ฉันอยากเพิ่มกล่อง Backup มาต่างหาก … โดยไม่ต้องต่อท่อ" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ")
   // phase 7 item 250 (owner 2 Dec 2026: "เราก็เพิ่มอีกเกตนึง เกตที่เอาไว้แปะ prompt จากมนุษย์"): one gate, two kinds
   paste_prompt: { name: "โจทย์ทีม", hint: "แปะ prompt ของทีมไว้ที่นี่ชุดเดียว แล้วต่อท่อเข้ากล่อง 🔌 ส่ง API หรือ 📋 รวมโจทย์ · ทุกข่าวที่เข้ากล่องนั้นได้โจทย์นี้ไปด้วย (โจทย์ทีม + ไฟล์ของข่าว) · แก้โจทย์แล้ว รอบถัดไปใช้ฉบับใหม่ · ไม่มีของไหลตามท่อนี้ ไม่ต้องรอ" },
@@ -120,7 +122,7 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
 /** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
 export const FACTORY_GATES = new Set(["send", "receive"]);
 /** gates listed under "ข้อมูล" (phase 7 items 43, 49) */
-export const DATA_GATES = new Set(["store", "backup", "memory", "claim"]);
+export const DATA_GATES = new Set(["store", "cabinet", "backup", "memory", "claim"]);
 /** gates listed under "แปะข้อความ" (phase 7 item 250): the team's prompt, and where a person pastes an AI's answer */
 export const PASTE_GATES = new Set(["paste_prompt", "paste_answer"]);
 
@@ -135,6 +137,7 @@ export const SWITCH_OTHER = "ไม่ตรงทางไหน";
 
 export function gateKey(d: GateData) {
   if (d.gtype === "paste") return d.config.mode === "prompt" ? "paste_prompt" : "paste_answer";
+  if (d.gtype === "store" && d.config.mode === "cabinet") return "cabinet";
   return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
 }
 
@@ -172,6 +175,9 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
     claim: { gtype: "claim", config: { bucket: "", list: "", key: "", take: 1, within_days: 1 },
       inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "got", name: "ได้คิว" }, { id: "none", name: "หมดคิว" }] },
     store: { gtype: "store", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ปล่อยออก" }] },
+    // 🗂 every setting said (the Server guesses none): the Note is picked in the side panel; the way out starts closed
+    cabinet: { gtype: "store", config: { mode: "cabinet", note: "", field: "title", room: 10, keep_days: 7 },
+      inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ส่งออก" }] },
     backup: { gtype: "backup", config: {}, inputs: [], outputs: [] },
     paste_prompt: { gtype: "paste", config: { mode: "prompt", text: "" }, inputs: [], outputs: [{ id: "out", name: "โจทย์" }] },
     paste_answer: { gtype: "paste", config: { mode: "answer" }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "คำตอบ" }] },

@@ -1184,12 +1184,14 @@ function Editor() {
   const valveOpen = useCallback((gid: string) => gateOpen(nodeById.get(gid), valves), [valves, nodeById]);
   const setValve = useCallback(async (gid: string, open: boolean) => {
     const isStore = nodes.some((n) => n.id === gid && n.type === "gate" && n.data.gtype === "store");
+    const isCabinet = nodes.some((n) => n.id === gid && n.type === "gate" && n.data.gtype === "store" && n.data.config.mode === "cabinet");
     // the team web too turns the switch a run obeys, on the owner's Server (owner 30 Nov 2026 "แก้เลย": it only changed
     // how the valve is drawn, so it said open while the Server kept a switch shut and the news never reached 1.5)
     try {
       const r = await api.setValve(name, gid, open);
       setValves((v) => ({ ...v, [gid]: open }));
-      say(isStore ? (open ? "เปิดช่องออกแล้ว กด ▶ ปล่อยออก เมื่อจะส่งของออกไปใช้" : "ปิดช่องออกแล้ว ของเก็บไว้ในกล่อง ยังไม่ออกไปไหน")
+      say(isCabinet ? (open ? "🗂 ตู้เริ่มส่งเองแล้ว ตามลำดับใน Note เมื่อโรงงานปลายทางว่าง" : "🗂 ตู้หยุดส่งแล้ว ของรออยู่ในตู้")
+        : isStore ? (open ? "เปิดช่องออกแล้ว กด ▶ ปล่อยออก เมื่อจะส่งของออกไปใช้" : "ปิดช่องออกแล้ว ของเก็บไว้ในกล่อง ยังไม่ออกไปไหน")
         : open ? `เปิดวาล์วแล้ว ของไหลเส้นนี้ได้${r.released ? ` (ปล่อย ${r.released} ชิ้น)` : ""}` : "ปิดวาล์วแล้ว ของจะไม่ไหลเส้นนี้ · ท่อจางลงให้รู้ว่าปิดอยู่");
     } catch (e) { say(`สั่ง${isStore ? "ช่องออก" : "วาล์ว"}ไม่ได้: ${(e as Error).message}`); }
   }, [name, say, setNodes, nodes]);
@@ -2661,7 +2663,8 @@ function Editor() {
               && nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype !== "store" && n.data.gtype !== "backup")
             ? () => { const g = stockOpen; setStockOpen(null); runGate(g); } : undefined}
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
-          onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
+          onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) && !stock[stockOpen]?.cabinet
+            ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
           onToStore={(TEAM ? teamCanRun : true) ? (store, pick, move) => toStore(stockOpen, store, pick, move) : undefined}
           backup={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "backup")}

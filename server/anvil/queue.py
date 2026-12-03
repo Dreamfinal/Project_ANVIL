@@ -702,6 +702,10 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         g = (compiled.get("gates") or {}).get(release)
         if not g or g.get("type") != "store":
             raise QueueError(422, "NOT_A_STORE", "ปล่อยออกได้เฉพาะกล่องเก็บของ")
+        if (g.get("config") or {}).get("mode") == "cabinet":
+            # 🗂 ตู้เอกสาร (item 256): it sends by itself, the top of its queue when the other factory has room
+            raise QueueError(422, "CABINET_SENDS_ITSELF", f"🗂 {g['label']} ส่งข่าวเองตามลำดับใน Note เมื่อโรงงานปลายทางว่าง "
+                                                          "ไม่มีปล่อยออกทีเดียวทั้งตู้ · อยากหยุดส่ง ให้ปิดช่องออก")
         if f"{release}:out" not in compiled["routes"]:
             raise QueueError(422, "STORE_NO_PIPE", f"{g['label']} ยังไม่ได้ต่อท่อออก ต่อท่อจากขา 'ออก' ไปกล่องที่จะใช้ของก่อน")
         if prepared or rng:
@@ -1482,8 +1486,11 @@ def _needs_timer(f: store.FactoryDB) -> bool:
     if f.runs.find_one({**going, "$or": [{"series.next_in": {"$ne": None}}, {"series.until": {"$ne": None}},
                                          {"series.wait": True}]}, {"_id": 1}):
         return True
-    return f.runs.find_one({"loop": {"$exists": True}, "loop.done": {"$ne": True}, "loop.next_run": {"$exists": False}},
-                           {"_id": 1}) is not None
+    if f.runs.find_one({"loop": {"$exists": True}, "loop.done": {"$ne": True}, "loop.next_run": {"$exists": False}},
+                       {"_id": 1}) is not None:
+        return True
+    from .cabinet import needs_timer
+    return needs_timer(f)  # 🗂 ตู้เอกสาร (item 256): news waiting to be sent when the other factory has room
 
 
 def settle(factories: list[store.FactoryDB], since: float) -> int:
@@ -1773,7 +1780,9 @@ def keep(db: Database, s, run: dict[str, Any], src: str, port: str, pc: dict[str
     "ปล่อยออก" (stock.take with source) sends it along the pipe later."""
     db.packets.insert_one({"_id": new_id("pk"), "run_id": run["_id"], "trace": pc["trace"], "origin": pc.get("origin"),
                            "items": pc.get("items") or [], "data": pc.get("data"), "hops": pc.get("hops") or {},
-                           "sink": True, "sink_port": f"{src}:{port}", "kept": True, "created_at": now()}, session=s)
+                           "sink": True, "sink_port": f"{src}:{port}", "kept": True, "created_at": now(),
+                           # whose run kept it: a 🗂 ตู้เอกสาร sends it later, maybe after the run is cleared away (item 256)
+                           **({"member": run["member"]} if run.get("member") else {})}, session=s)
 
 
 @sending()

@@ -170,6 +170,11 @@ def _reaper(stop: threading.Event) -> None:
             q.feed_waiting(get_db(), awake)  # "📡 เฝ้ากล่อง" (phase 7 item 172): what came to the boxes of runs that wait
         except Exception as e:
             print(f"[anvil] runs that wait: {e!r}", flush=True)
+        try:  # 🗂 ตู้เอกสาร (phase 7 item 256): the top of each queue goes out when the other factory has room
+            from .cabinet import tick as cabinet_tick
+            cabinet_tick(get_db(), awake)
+        except Exception as e:
+            print(f"[anvil] document cabinets: {e!r}", flush=True)
         try:  # the ones with nothing left for this loop sleep until a run, a job or a switch wakes them
             q.settle(awake, since)
         except Exception as e:
