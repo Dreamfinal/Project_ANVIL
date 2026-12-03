@@ -2,7 +2,7 @@
  *  boxes, pipes, groups, gates, AGENTS.md, example files, scripts, control panels and the Agents it uses.
  *  The same file goes both ways. `base` = the owner's version a team member worked from, so the owner's
  *  ANVIL can tell what an import would wipe out (docs/DESIGN-phase6.md section 6). */
-import type { Executor, Flow, FlowNode } from "../types";
+import type { ExampleRef, Executor, Flow, FlowNode } from "../types";
 
 export const SHARE_SCHEMA = "anvil-share/1";
 export const SHARE_EXT = ".anvil";
@@ -73,8 +73,15 @@ export function executorRefs(ex: Executor | undefined): string[] {
   out.push(ex.form?.schema?.sha256 ?? "", ex.form?.rules?.sha256 ?? "", ex.check?.sha256 ?? "");
   return out.filter((s) => typeof s === "string" && /^[0-9a-f]{64}$/.test(s));
 }
+/** sha256 of every stored file one node holds: a box's work, a 📝 โจทย์ทีม gate's example files (phase 7 item 250) */
+export function nodeRefs(n: { executor?: Executor; gate?: { examples?: ExampleRef[] } } | null | undefined): string[] {
+  if (!n) return [];
+  const out = executorRefs(n.executor);
+  for (const f of n.gate?.examples ?? []) { out.push(f.sha256); if (f.text) out.push(f.text.sha256); }
+  return out.filter((s) => typeof s === "string" && /^[0-9a-f]{64}$/.test(s));
+}
 export function stateRefs(s: ShareState): string[] {
-  const all = [...s.flow.nodes.flatMap((n) => executorRefs(n.executor)), ...s.agents.flatMap((a) => executorRefs(a.def))];
+  const all = [...s.flow.nodes.flatMap((n) => nodeRefs(n)), ...s.agents.flatMap((a) => executorRefs(a.def))];
   return [...new Set(all)];
 }
 

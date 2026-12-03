@@ -27,9 +27,10 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
 from . import disclosures, queue as q
+from .chatbox import ChatError
 from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
-                     DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FactorySwitch, FlowDoc,
+                     DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FactoriesSwitch, FactorySwitch, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveKick, LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteSave, NoticeDelete, NoticePost,
@@ -40,7 +41,7 @@ from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentResto
                      StockBackup, StockDelete, StockOrder, StockPathQuery, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      MemberRoleSet, TeamPublish, TeamRunGroup, TeamRunGroupOn, TeamRunOn, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
-                     TeamValveSet, ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, WriterLease, thai_errors)
+                     TeamValveSet, ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, WriterLease, ChatAllow, PasteAnswer, PasteDrop, thai_errors)
 from .compile import compile_flow
 from .gunzip import GunzipBody
 from .installer import KitIncomplete
@@ -275,6 +276,12 @@ app.add_middleware(GunzipBody)
 @app.exception_handler(q.QueueError)
 async def _queue_error(_req: Request, e: q.QueueError):
     return JSONResponse(status_code=e.status, content={"detail": e.message, "code": e.code, "issues": e.detail})
+
+
+@app.exception_handler(ChatError)
+async def _chat_error(_req: Request, e: ChatError):
+    """🔌 / ✋ boxes (chatbox.py, phase 7 item 250): a Thai refusal, said as it is."""
+    return JSONResponse(status_code=e.status, content={"detail": str(e), "code": "CHAT"})
 
 
 @app.exception_handler(ProjectError)
@@ -1317,6 +1324,52 @@ def team_flow_power(name: str, body: FactorySwitch, member: dict[str, Any] = Dep
     return _factory_switch(name, body.on, member["name"])
 
 
+def _factories_switch(names: Any, on: bool, by: str, only: set[str] | None) -> dict[str, Any]:
+    """⏸ / ▶ many factories at once (item 251): names = these (each known, or nothing is switched), stock.ALL = every
+    factory the page lists (only = the team's: those opened to it). One by one through queue.switch_factory: a
+    factory with a run still going is not switched off, it is said in refused with its runs; the others are."""
+    from . import store
+    from .stock import ALL
+    from .teamshare import check_open
+    db = get_db()
+    if names is ALL:
+        names = [n for n in registry().load()["projects"] if only is None or n in only]
+    else:
+        names = list(dict.fromkeys(names))
+        for n in names:
+            if only is not None:
+                check_open(db, n)
+            elif _project_folder(n) is None and store.for_flow(db, n, create=False) is None:
+                raise ProjectError(404, f"ไม่พบโรงงาน {n} · ยังไม่ได้เปิดปิดโรงงานไหนเลย", "NOT_FOUND")
+    done, refused = [], []
+    for n in names:
+        try:
+            q.switch_factory(db, n, on, by)
+            done.append(n)
+        except q.QueueError as e:
+            if e.code != "RUNS_GOING":
+                raise
+            refused.append({"name": n, "message": e.message, "runs": (e.detail or {}).get("runs", [])})
+    return {"on": on, "done": done, "refused": refused}
+
+
+@app.post("/api/projects/power", dependencies=[Depends(require_admin)])
+def projects_power(body: FactoriesSwitch) -> dict[str, Any]:
+    """⏸ / ▶ เปิดปิดโรงงานทีละหลายโรงงาน (owner 2 Dec 2026: "ปิดโรงงานทุกโรงงานทีเดียวได้ หรือปิดเฉพาะหมวดๆ"):
+    every factory (all) or these names (a หมวด)."""
+    from .stock import ALL
+    return _factories_switch(ALL if body.all else body.names, body.on, "หัวหน้า", None)
+
+
+@app.post("/api/team/power")
+def team_power(body: FactoriesSwitch, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """The same from the team web: a member who may edit and run, on the factories opened to the team only (all =
+    every one of those; a name not opened to the team is refused before anything is switched)."""
+    from .stock import ALL
+    from .teamshare import shared
+    return _factories_switch(ALL if body.all else body.names, body.on, member["name"], set(shared(get_db())))
+
+
 @app.post("/api/projects/{name}/team", dependencies=[Depends(require_admin)])
 def project_team(name: str, body: ProjectTeam) -> dict[str, Any]:
     """เปิดผังนี้ให้ทีม (phase 7 item 3): approved members may open it from the team web. Off by default."""
@@ -1691,8 +1744,12 @@ def team_flow_blob(name: str, digest: str, member: dict[str, Any] = Depends(requ
         # in the library's edit pane)
         refs = {s for a in f.agents.find({}, {"def": 1}) for s in executor_refs(a.get("def"))}
     if digest not in refs:
-        # or a file a piece of this factory carries (the work sitting at its boxes, phase 7 10E)
-        if f is None or not f.packets.find_one({"items.sha256": digest}, {"_id": 1}):
+        # or a file a piece of this factory carries (the work sitting at its boxes, phase 7 10E), or one a station shows
+        # on the way saved with a copy in its 🗄 Backup / 📥 กล่องเก็บของ, the station's run cleared away (item 255)
+        from .lineage import saved_names
+        from .teamshare import shared
+        if f is None or not (f.packets.find_one({"items.sha256": digest}, {"_id": 1})
+                             or saved_names(db, f, digest, lambda flow, open_=set(shared(db)): flow in open_)):
             raise HTTPException(404, "ไม่พบไฟล์")
     return get_blob(digest)
 
@@ -4051,7 +4108,9 @@ def _set_local_worker(slots: int | None) -> None:
             proc = subprocess.Popen(
                 [sys.executable, str(Path(__file__).resolve().parents[1] / "run_worker.py"),
                  "--server", f"http://127.0.0.1:{port}", "--name", name, "--slots", str(slots),
-                 "--key-file", str(DATA_DIR / "local-worker.json"), "--parent-pid", str(os.getpid())],
+                 "--key-file", str(DATA_DIR / "local-worker.json"), "--parent-pid", str(os.getpid()),
+                 # 🔒 the Server's own machine never runs Claude, whatever a job says (phase 7 item 248)
+                 "--no-claude"],
                 # the join token goes in the environment, not the command line, which any program can list
                 stdout=log, stderr=subprocess.STDOUT,
                 env={**worker_env, "PYTHONIOENCODING": "utf-8", "ANVIL_JOIN_TOKEN": _secret("join_token", "ANVIL_JOIN_TOKEN")})
@@ -4686,6 +4745,140 @@ def paid_news_draft(job_id: str, body: WriterLease, worker=Depends(require_worke
         return paid_writer.write(DATA_DIR, db, job_id, worker, body.token)
     except paid_writer.WriterError as e:
         raise HTTPException(e.status, str(e)) from None
+
+
+@app.post("/api/worker/jobs/{job_id}/chat-answer")
+def chat_api_answer(job_id: str, body: WriterLease, worker=Depends(require_worker)) -> dict[str, Any]:
+    """🔌 ส่ง API (phase 7 item 250): the worker holding the job asks, the Server asks the AI company with its own key
+    and gives back the answer as files ({port, folder, files, tokens})."""
+    from .chatbox import api_answer
+    return api_answer(DATA_DIR, get_db(), job_id, worker, body.token)
+
+
+def _chat_factory(name: str, node_id: str, kind: str) -> Any:
+    """The factory's database, when its saved flow has this 🔌 box ("api") or 📝 วางคำตอบ gate ("answer") (item 250)."""
+    from . import store
+    node = next((n for n in _saved_flow_or_fail(name).get("nodes") or [] if isinstance(n, dict) and n.get("id") == node_id), None)
+    found = node and ((node.get("executor") or {}).get("type") == "api" if kind == "api"
+                      else (node.get("gate") or {}).get("type") == "paste" and (node.get("gate") or {}).get("mode") == "answer")
+    if not found:
+        what = "กล่อง 🔌 ส่ง API" if kind == "api" else "เกต 📝 วางคำตอบ"
+        raise HTTPException(404, f"ไม่พบ{what}นี้ในผังที่บันทึกไว้ (บันทึกผังก่อน)")
+    f = store.for_flow(get_db(), name, create=False)
+    if f is None:
+        raise HTTPException(404, f"โรงงาน {name} ยังไม่เคยรัน")
+    return f
+
+
+def _chat_usage(name: str) -> dict[str, Any]:
+    from .chatbox import usage
+    _saved_flow_or_fail(name)
+    return usage(DATA_DIR, name)
+
+
+def _paste_waiting(name: str, gate: str) -> dict[str, Any]:
+    from .chatbox import paste_seen, paste_waiting
+    f = _chat_factory(name, gate, "answer")
+    return {"waiting": paste_waiting(f, gate), "seen": paste_seen(f, gate)}
+
+
+def _paste_zip(name: str, gate: str, held: str) -> Response:
+    from urllib.parse import quote
+    from .chatbox import paste_zip
+    file, data = paste_zip(_chat_factory(name, gate, "answer"), gate, held)
+    return Response(data, media_type="application/zip",
+                    headers={"Content-Disposition": f"attachment; filename=\"story.zip\"; filename*=UTF-8''{quote(file)}",
+                             "Cache-Control": "no-store"})
+
+
+def _paste_answer(name: str, gate: str, held: str, body: PasteAnswer, by: str) -> dict[str, Any]:
+    from .chatbox import paste_answer
+    return paste_answer(_chat_factory(name, gate, "answer"), gate, held, body.text, by)
+
+
+def _paste_drop(name: str, gate: str, body: PasteDrop, by: str) -> dict[str, Any]:
+    from .chatbox import paste_drop
+    return paste_drop(_chat_factory(name, gate, "answer"), gate, body.chosen(), body.seen, by)
+
+
+@app.get("/api/flows/{name}/chat-usage", dependencies=[Depends(require_admin)])
+def chat_usage(name: str) -> dict[str, Any]:
+    """💰 of a factory (item 250): this month's spending of each 🔌 box, the month's total, the budget."""
+    return _chat_usage(name)
+
+
+@app.post("/api/flows/{name}/chat-allow", dependencies=[Depends(require_admin)])
+def chat_allow(name: str, body: ChatAllow) -> dict[str, Any]:
+    """💰 อนุญาต (item 250): only the owner lets a 🔌 box spend money, or stops it. The team web has no such route."""
+    from .chatbox import allow
+    _chat_factory(name, body.box, "api")
+    return allow(DATA_DIR, name, body.box, body.allow, OWNER_NAME)
+
+
+@app.get("/api/flows/{name}/paste/{gate}", dependencies=[Depends(require_admin)])
+def paste_list(name: str, gate: str) -> dict[str, Any]:
+    """📝 วางคำตอบ (item 250): the stories waiting at this gate for someone to paste the AI's answer."""
+    return _paste_waiting(name, gate)
+
+
+@app.get("/api/flows/{name}/paste/{gate}/{held}/zip", dependencies=[Depends(require_admin)])
+def paste_zip_file(name: str, gate: str, held: str) -> Response:
+    """⬇ ดาวน์โหลด zip: what the story brought (the 📋 box's zip: โจทย์.md + every file, word for word), to drop in the
+    AI's chat page."""
+    return _paste_zip(name, gate, held)
+
+
+@app.post("/api/flows/{name}/paste/{gate}/{held}/answer", dependencies=[Depends(require_admin)])
+def paste_answer_post(name: str, gate: str, held: str, body: PasteAnswer) -> dict[str, Any]:
+    """ส่งคำตอบ: the pasted answer leaves the gate as the same story."""
+    return _paste_answer(name, gate, held, body, OWNER_NAME)
+
+
+@app.post("/api/flows/{name}/paste/{gate}/drop", dependencies=[Depends(require_admin)])
+def paste_drop_post(name: str, gate: str, body: PasteDrop) -> dict[str, Any]:
+    """🗑 ลบ (item 252): stories waiting at the gate are thrown away ({ids: [...]} or {all: true, seen}), the run no
+    longer waits for them."""
+    return _paste_drop(name, gate, body, OWNER_NAME)
+
+
+@app.get("/api/team/flows/{name}/chat-usage")
+def team_chat_usage(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """💰 on the team web: the same numbers (who may allow a box stays the owner)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _chat_usage(name)
+
+
+@app.get("/api/team/flows/{name}/paste/{gate}")
+def team_paste_list(name: str, gate: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _paste_waiting(name, gate)
+
+
+@app.get("/api/team/flows/{name}/paste/{gate}/{held}/zip")
+def team_paste_zip(name: str, gate: str, held: str, member: dict[str, Any] = Depends(require_member)) -> Response:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _paste_zip(name, gate, held)
+
+
+@app.post("/api/team/flows/{name}/paste/{gate}/{held}/answer")
+def team_paste_answer(name: str, gate: str, held: str, body: PasteAnswer,
+                      member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """ส่งคำตอบ from the team web: a member who may edit and run (the copy-and-paste way uses no money)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _paste_answer(name, gate, held, body, _member_name(member))
+
+
+@app.post("/api/team/flows/{name}/paste/{gate}/drop")
+def team_paste_drop(name: str, gate: str, body: PasteDrop,
+                    member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """🗑 ลบ from the team web: whoever may send the answer may throw the story away (as 📦 ลบ, team_stock_delete)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _paste_drop(name, gate, body, _member_name(member))
 
 
 @app.post("/api/worker/beat")

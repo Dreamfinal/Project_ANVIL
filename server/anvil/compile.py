@@ -45,8 +45,23 @@ def clean_box_notes(raw: Any) -> list[dict[str, str]]:
 # 💬 รวมคำตอบ (phase 7 item 82): code only, the comment requests of the files into the queue, and what came back.
 # docs-watch = 📄 เฝ้าแหล่งแล้วเทียบฉบับ (phase 7 item 140): code only, one anvil-watch/0 sheet per watch_requests[]
 # entry (watchdiff.py), each its own piece on the first way out.
+# api = 🔌 ส่ง API, combine = 📋 รวมโจทย์ (phase 7 item 250, chatbox.py): the team's prompt from a 📝 โจทย์ทีม gate
+# (PASTE_PROMPT) + what came in. api: the Server sends it to another company's AI, the answer goes on as the same story.
+# combine: the Server joins them into one file (no machine, no AI), for a person to copy at a 📝 วางคำตอบ gate
 EXECUTOR_TYPES = {"none", "agent", "python", "agent-python", "passthrough", "script", "llm-cli", "docs",
-                  "docs-watch", "comments-open", "comments-collect"}
+                  "docs-watch", "comments-open", "comments-collect", "api", "combine"}
+CHAT_TYPES = {"api", "combine"}
+# 📝 แปะข้อความ (gate "paste", owner 2 Dec 2026: "เกตที่เอาไว้แปะ prompt จากมนุษย์"), two kinds (config "mode"):
+# prompt = 📝 โจทย์ทีม: no way in, one text the team pastes; every story a 🔌 / 📋 box after it gets works with it
+# answer = 📝 วางคำตอบ: a story waits here in its run until a person pastes the AI's answer, which leaves by "out"
+PASTE_MODES = {"prompt": ([], ["out"]), "answer": (["in"], ["out"])}
+PASTE_TEXT_MAX = 400_000  # letters of the team's prompt (chatbox.PROMPT_MAX is the whole prompt with the files)
+# what a 🔌 box may ask, and its price: billionths of a USD per token (input, cached input, output). Kept here, not in
+# chatbox.py: the team web checks flows with this file alone (team/py.worker.ts), and chatbox needs the database.
+# chat-latest: developers.openai.com/api/docs/models/chat-latest, read 2 Dec 2026 ($5 / $0.5 / $30 per 1M tokens)
+CHAT_MODELS: dict[str, dict[str, tuple[int, int, int]]] = {"openai": {"chat-latest": (5_000, 500, 30_000)}}
+CHAT_PROVIDERS = {"openai": "OpenAI (ChatGPT)"}
+CHAT_API_TAG = "chat-api"  # = worker.CHAT_API_TAG: a worker version that knows the 🔌 box
 COMMENTS_LATE = {"late", "คำตอบช้า"}  # 💬 รวมคำตอบ: the way out for an answer after the cutoff (worker.COMMENTS_LATE)
 COMMENTS_PENDING = {"pending", "รอคำตอบ"}  # … for a story whose claims still wait for an answer
 COMMENTS_SHORT = {"missing", "ขาดผู้รับ"}  # 💬 เปิดคำขอ: a recipient the desk assigned has no request (item 83)
@@ -200,6 +215,13 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                 issues.add("warning", "WATCH_MANY_OUT",
                            f"กล่อง {n['label']}: ผลเทียบทุกแฟ้มออกช่องแรก ({outs[0].get('name') or outs[0].get('id')}) "
                            "ช่องอื่นจะไม่มีของออก แยกทางด้วยเกตหลังกล่องแทน", node=nid)
+        if executor.get("type") in CHAT_TYPES:  # 🔌 / 📋 (item 250): what it makes leaves by the first way that is not ⚠
+            outs = [p for p in raw.get("outputs") or [] if isinstance(p, dict) and p.get("id") != raw.get("on_fail")]
+            if not outs:
+                issues.add("error", "CHAT_NO_OUT", f"กล่อง {n['label']}: ต้องมีช่องออกหนึ่งช่องสำหรับคำตอบ", node=nid)
+            if raw.get("concurrency") is not None and executor.get("type") == "combine":
+                issues.add("warning", "COMBINE_CONCURRENCY", f"กล่อง {n['label']} (รวมโจทย์): \"พร้อมกันไม่เกิน\" ไม่มีผล "
+                           "Server รวมให้ทันที", node=nid)
         if executor.get("type") == "comments-collect":  # 💬 รวมคำตอบ (phase 7 item 82)
             outs = {x for p in raw.get("outputs") or [] if isinstance(p, dict) for x in (p.get("id"), p.get("name"))}
             if not outs & COMMENTS_LATE:
@@ -274,6 +296,8 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             issues.add("error", "GATE_TYPE", f"เกต {label} เป็นชนิดที่ไม่รู้จัก: {gtype}", node=nid)
             continue
         need_in, need_out = GATE_PORTS[gtype]
+        if gtype == "paste":
+            need_in, need_out = PASTE_MODES.get(g.get("mode"), (need_in, need_out))
         ins, outs = list(n["ports"]["in"]), list(n["ports"]["out"])
         if need_in == "many":
             if len(ins) < 2:
@@ -537,6 +561,43 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             todo.extend(reverse.get(x, ()))
         seen.discard(gid)
         upstream[gid] = sorted(seen)
+    # 📝 โจทย์ทีม → 🔌 / 📋 (item 250): nothing flows along that pipe, the box reads the gate's text for every story
+    prompt_gates = {gid for gid, g in gates.items() if g["type"] == "paste" and g["config"].get("mode") == "prompt"}
+    # its example files (owner 2 Dec 2026: "ทีมอยากได้แบบ แนบ prompt+ตัวอย่างไปด้วย"): checked as a box's are, and
+    # part of each box's files so a new example makes a new box version
+    gate_files: dict[str, dict[str, str]] = {}
+    pname = {gid: gates[gid]["label"] if gates[gid]["label"].startswith("📝") else f"📝 {gates[gid]['label']}"
+             for gid in prompt_gates}  # its name said once with 📝 (a team names it "📝 โจทย์ทีม" too)
+    for gid in sorted(prompt_gates):
+        gate_files[gid] = {}
+        _check_examples(gates[gid]["config"], gates[gid]["label"], gid, gate_files[gid], issues,
+                        who=f"เกต {pname[gid]}")
+        api_in = [r["box"] for r in routes.get(_key(gid, "out"), [])
+                  if (boxes.get(r["box"]) or {}).get("executor", {}).get("type") == "api"]
+        unread = [str(x.get("name")) for x in gates[gid]["config"].get("examples") or [] if isinstance(x, dict)
+                  and not (str(x.get("name") or "").lower().endswith((".md", ".txt"))
+                           or isinstance(x.get("text"), dict) and x["text"].get("words"))]
+        if api_in and unread:
+            issues.add("warning", "PROMPT_EXAMPLES", f"เกต {pname[gid]}: กล่อง 🔌 ส่ง API ส่งได้แค่ตัวหนังสือ "
+                       f"ตัวอย่าง {', '.join(unread)} ไปแค่ใน zip ของ 📋 รวมโจทย์", node=gid)
+    for gid in sorted(prompt_gates):
+        for r in routes.get(_key(gid, "out"), []):
+            if (boxes.get(r["box"]) or {}).get("executor", {}).get("type") not in CHAT_TYPES:
+                issues.add("error", "PROMPT_GATE", f"{pname[gid]} ต่อเข้าได้เฉพาะกล่อง 🔌 ส่ง API หรือ 📋 รวมโจทย์ "
+                           f"({stop_label[r['box']]} ไม่ใช่)", node=gid)
+        if not routes.get(_key(gid, "out")):
+            issues.add("warning", "PROMPT_GATE", f"{pname[gid]} ยังไม่ได้ต่อท่อเข้ากล่องไหน", node=gid)
+    for bid, b in boxes.items():
+        if b["executor"].get("type") not in CHAT_TYPES:
+            continue
+        given = sorted({gid for gid in prompt_gates for r in routes.get(_key(gid, "out"), []) if r["box"] == bid})
+        if len(given) != 1:
+            issues.add("error", "PROMPT_GATE", f"กล่อง {b['label']}: ต้องมีท่อจากเกต 📝 โจทย์ทีม เข้ากล่องนี้หนึ่งเส้น "
+                       f"(ตอนนี้ {len(given)} เส้น)", node=bid)
+        else:
+            b["prompt_gate"] = given[0]
+            b["files"]["AGENTS.md"] = _md_digest(gates[given[0]]["config"].get("text") or "")
+            b["files"].update(gate_files[given[0]])
     for gid, g in gates.items():
         ins = [p["id"] for p in g["inputs"]]
         connected = [p for p in ins if any(r["box"] == gid and r["port"] == p for lst in routes.values() for r in lst)]
@@ -552,7 +613,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             # ✋ ใช้เก็บสำเนาด้วยมือ (phase 7 item 120, Codex 17 Nov 2026: 26 backup stores, each "ยังไม่มีท่อเข้า"): no
             # pipe in on purpose, said as information; a store that takes work as it runs still warns
             issues.add("info", "STORE_MANUAL", f"📥 {g['label']} ใช้เก็บสำเนาด้วยมือ ไม่ต้องมีท่อเข้า", node=gid)
-        elif g["type"] not in ("clock", "receive", "backup") and not connected:
+        elif not (g["type"] in ("clock", "receive", "backup") or (g["type"] == "paste" and g["config"].get("mode") == "prompt"))                 and not connected:
             issues.add("warning", "GATE_UNUSED", f"เกต {g['label']} ยังไม่มีท่อเข้า", node=gid)
         if g.get("split") and connected:
             loose = [p["name"] for p in g["inputs"] if f"{gid}:o_{p['id']}" not in routes]
@@ -672,23 +733,34 @@ def file_refs(executor: dict[str, Any]) -> list[dict[str, Any]]:
             refs += [f for f in ((executor.get("form") or {}).get(k) for k in ("schema", "rules")) if isinstance(f, dict)]
         if isinstance(executor.get("check"), dict):  # 🔎 ตัวตรวจหลังงาน (phase 7 item 85)
             refs.append(executor["check"])
-        for f in executor.get("examples") or []:
-            if isinstance(f, dict):
-                refs.append(f)
-                if isinstance(f.get("text"), dict):
-                    refs.append({"name": pdf_text_name(str(f.get("name"))), **f["text"]})
+        refs += example_refs(executor.get("examples"))
     return refs
 
 
-def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, str], issues: Issues) -> None:
+def example_refs(examples: Any) -> list[dict[str, Any]]:
+    """The stored files of a list of example files: each file, and the text the Server read out of a PDF beside it
+    (a box's executor["examples"], a 📝 โจทย์ทีม gate's config["examples"])."""
+    refs: list[dict[str, Any]] = []
+    for f in examples if isinstance(examples, list) else []:
+        if isinstance(f, dict):
+            refs.append(f)
+            if isinstance(f.get("text"), dict):
+                refs.append({"name": pdf_text_name(str(f.get("name"))), **f["text"]})
+    return refs
+
+
+def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, str], issues: Issues,
+                    who: str = "") -> None:
+    """The example files of a box (ex = its executor) or of a 📝 โจทย์ทีม gate (ex = its config, who = "เกต …")."""
+    who = who or f"{who}"
     examples = ex.get("examples")
     if examples is None:
         return
     if not isinstance(examples, list):
-        issues.add("error", "EXAMPLE_FILE", f"กล่อง {label}: ไฟล์ตัวอย่างต้องเป็นรายการ", node=nid)
+        issues.add("error", "EXAMPLE_FILE", f"{who}: ไฟล์ตัวอย่างต้องเป็นรายการ", node=nid)
         return
     if len(examples) > EXAMPLES_MAX:
-        issues.add("error", "EXAMPLES_TOO_MANY", f"กล่อง {label} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ (ได้ไม่เกิน {EXAMPLES_MAX})", node=nid)
+        issues.add("error", "EXAMPLES_TOO_MANY", f"{who} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ (ได้ไม่เกิน {EXAMPLES_MAX})", node=nid)
     names: set[str] = set()
     total = 0
     for f in examples:
@@ -697,23 +769,23 @@ def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, s
         ext = ("." + name.rsplit(".", 1)[-1].lower()) if isinstance(name, str) and "." in name else ""
         # no comma: Codex takes several images as one comma-separated value
         if not isinstance(name, str) or SCRIPT_NAME_BAD.search(name) or "," in name or name.strip(" .") != name:
-            issues.add("error", "EXAMPLE_NAME", f"กล่อง {label}: ชื่อไฟล์ตัวอย่างไม่ถูกต้อง ห้ามมี / \\ หรือ , ({name})", node=nid)
+            issues.add("error", "EXAMPLE_NAME", f"{who}: ชื่อไฟล์ตัวอย่างไม่ถูกต้อง ห้ามมี / \\ หรือ , ({name})", node=nid)
             continue
         if ext not in EXAMPLE_EXT:
-            issues.add("error", "EXAMPLE_TYPE", f"กล่อง {label}: ไฟล์ตัวอย่าง {name} ต้องเป็น md, txt, pdf, jpg หรือ png", node=nid)
+            issues.add("error", "EXAMPLE_TYPE", f"{who}: ไฟล์ตัวอย่าง {name} ต้องเป็น md, txt, pdf, jpg หรือ png", node=nid)
             continue
         if not (isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)):
-            issues.add("error", "EXAMPLE_FILE", f"กล่อง {label}: ไฟล์ตัวอย่าง {name} ไม่มี sha256", node=nid)
+            issues.add("error", "EXAMPLE_FILE", f"{who}: ไฟล์ตัวอย่าง {name} ไม่มี sha256", node=nid)
             continue
         placed = [name]
         text = f.get("text")
         if ext == ".pdf" and isinstance(text, dict):
             if not (isinstance(text.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", text["sha256"])):
-                issues.add("error", "EXAMPLE_FILE", f"กล่อง {label}: ข้อความของ {name} ไม่มี sha256", node=nid)
+                issues.add("error", "EXAMPLE_FILE", f"{who}: ข้อความของ {name} ไม่มี sha256", node=nid)
                 continue
             placed.append(pdf_text_name(name))
         if any(p.lower() in names for p in placed):
-            issues.add("error", "EXAMPLE_DUP", f"กล่อง {label} มีไฟล์ตัวอย่างชื่อซ้ำ: {name}", node=nid)
+            issues.add("error", "EXAMPLE_DUP", f"{who} มีไฟล์ตัวอย่างชื่อซ้ำ: {name}", node=nid)
             continue
         names.update(p.lower() for p in placed)
         files[f"{EXAMPLES_DIR}/{name}"] = digest
@@ -722,8 +794,8 @@ def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, s
         total += int(f.get("size") or 0) if isinstance(f.get("size"), int) else 0
     if len(examples) > EXAMPLES_MANY or total > EXAMPLES_BIG:
         issues.add("warning", "EXAMPLES_BIG",
-                   f"กล่อง {label} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ รวม {total / 1024 / 1024:.1f} MB "
-                   "ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา (แนะนำ 2–5 ไฟล์แบบสั้น)", node=nid)
+                   f"{who} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ รวม {total / 1024 / 1024:.1f} MB "
+                   "ทุกไฟล์ถูกส่งไปทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา (แนะนำ 2–5 ไฟล์แบบสั้น)", node=nid)
 
 
 def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str], issues: Issues) -> dict[str, str]:
@@ -805,6 +877,16 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
                            f"AGENTS.md ของกล่อง {label} ยาว {len(text):,} ตัวอักษร AI อาจลืมช่วงกลาง ลองตัดให้สั้นลง", node=nid)
         _check_examples(ex, label, nid, files, issues)
         _check_panel_ref(ex, label, nid, files, issues)
+    if t in CHAT_TYPES:  # the prompt comes from a 📝 โจทย์ทีม gate (checked with the pipes, PROMPT_GATE)
+        if t == "api":
+            provider, model = ex.get("provider"), ex.get("model")
+            if provider not in CHAT_MODELS:
+                issues.add("error", "API_PROVIDER", f"กล่อง {label}: ต้องเลือกเจ้าของ AI ({', '.join(CHAT_PROVIDERS.values())})", node=nid)
+            elif model not in CHAT_MODELS[provider]:
+                issues.add("error", "API_MODEL", f"กล่อง {label}: โมเดล {model} ยังไม่มีราคาใน ANVIL "
+                           f"(ใช้ได้: {', '.join(CHAT_MODELS[provider])})", node=nid)
+            if CHAT_API_TAG not in requires:
+                requires.append(CHAT_API_TAG)  # a worker version that knows the 🔌 box
     if t == "docs":
         if ex.get("refresh") not in (None, "missing", "always"):
             issues.add("error", "DOCS_REFRESH", f"กล่อง {label}: การโหลดซ้ำต้องเป็น missing หรือ always ({ex.get('refresh')})", node=nid)
@@ -897,6 +979,8 @@ GATE_PORTS: dict[str, tuple[Any, list[str]]] = {
     # Backup มาต่างหาก" · "โดยไม่ต้องต่อท่อ" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ"): no pipe in or out. A copy of a
     # finished piece is put here by hand (stock.backup) and goes back to where it sat by hand (stock.restore)
     "backup": ([], []),
+    # phase 7 item 250, 📝 แปะข้อความ: the ports of each kind are in PASTE_MODES (this is the "answer" kind's)
+    "paste": (["in"], ["out"]),
 }
 # newer / older: how old a date is, in days ("อายุไม่เกิน N วัน" / "เก่ากว่า N วัน", phase 7 item 43)
 FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "older"}
@@ -904,7 +988,7 @@ FILTER_OPS = {"=", "!=", ">", ">=", "<", "<=", "contains", "exists", "newer", "o
 
 # 🏷 stickers (owner 27 Nov 2026: "มันไม่มีฟังค์ชั่นอะไร แค่ใช้เป็นเหมือนสติ๊กเกอร์ แปะไว้ในผังเฉยๆ"): a mark stuck on the canvas,
 # no ports, no pipes, never part of a run. sticker = {"mark": one of these, "color": "#rrggbb" (missing = the mark's own)}
-STICKER_MARKS = ("check", "cross", *"0123456789", "good", "normal", "bad", "note")
+STICKER_MARKS = ("check", "cross", *"0123456789", "good", "normal", "bad", "pass", "fail", "fixing", "note")
 STICKER_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 STICKER_SIZE = (20, 400)  # px tall when resized (missing = its usual size), the editor's STICKER_MIN / STICKER_MAX
 # 📝 a post-it (owner 29 Nov 2026: "แปะแล้ว พิมพ์ข้อความเข้าไปในโพสอิทได้"): any width and height, and what is written on it
@@ -964,6 +1048,19 @@ def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
             v = cfg.get("value")
             if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
                 return "จำนวนวันต้องเป็นเลข 0 ขึ้นไป"
+    if gtype == "paste":
+        if cfg.get("mode") not in PASTE_MODES:
+            return "ต้องเลือกว่าเป็น 📝 โจทย์ทีม (prompt) หรือ 📝 วางคำตอบ (answer)"
+        if cfg["mode"] == "prompt":
+            text = cfg.get("text")
+            if not isinstance(text, str) or not text.strip():
+                return "ยังไม่ได้แปะโจทย์ของทีม"
+            if len(text) > PASTE_TEXT_MAX:
+                return f"โจทย์ยาว {len(text):,} ตัวอักษร เกิน {PASTE_TEXT_MAX:,}"
+        elif "text" in cfg:
+            return "📝 วางคำตอบ ไม่ต้องใส่ข้อความ (คำตอบวางทีละข่าวตอนรัน)"
+        elif "examples" in cfg:
+            return "📝 วางคำตอบ ไม่มีไฟล์ตัวอย่าง (แนบตัวอย่างที่เกต 📝 โจทย์ทีม)"
     if gtype == "valve" and not isinstance(cfg.get("open", True), bool):
         return "สถานะเริ่มต้นต้องเป็นเปิดหรือปิด"
     if gtype == "clock":

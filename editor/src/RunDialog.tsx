@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AiSelects, aiBody, RUN_AI_PICK, useAiPick } from "./AiPick";
-import { api, runnable, runnableAll, type BoxLimit, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type StockPiece, type WorkersState } from "./api";
+import { api, pieceName, runnable, runnableAll, type BoxLimit, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type StockPiece, type WorkersState } from "./api";
 import { colorOf } from "./machines";
 import { NumInput } from "./NumInput";
 import type { AnvilNode } from "./types";
@@ -96,6 +96,8 @@ type Props = {
    *  ให้เป็นค่าเริ่ม"): a box opens set to that box, one group to that group, several boxes or groups to หลายกล่อง with
    *  those boxes ticked (phase 7 item 131: nothing filled in between) */
   pick?: string[];
+  /** "▶ รันต่อ" on a gate that chooses the way (phase 7 item 245): opened set to the gate's group (pick), said on the head */
+  startGate?: { label: string; n: number };
   onUpdatePreset?: (id: string, name: string, s: SavedRun) => void;
 };
 
@@ -188,7 +190,7 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready + (b.check ?? 0), 0);
 
 export default function RunDialog({ flowName, entries, entryPorts, nodes, edges, workers, colors, busy, failed, presets, stock, onSavePreset, onDeletePreset,
-  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick }: Props) {
+  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick, startGate }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const rows = useMemo(() => rowsOf(order, nodes), [order, nodes]);
   // a box's or a gate's name as the canvas shows it (a 📥 store in the stop targets, phase 7 item 239), never its id ·
@@ -250,6 +252,15 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
   const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
   const aiPick = useAiPick(RUN_AI_PICK, aiBoxes > 0);
+  // 🔌 ส่ง API boxes keep the model set in the box: the pick below never reaches them (server queue.AI_TYPES has no
+  // "api", chatbox.api_answer reads the box's own) · said here so no one thinks it does (owner 3 Dec 2026: "จะทำยังไงให้
+  // user รู้ว่ากล่องนี้มันพิเศษ มันจะไม่ใช้ค่าโมเดลจากการรัน")
+  const apiModels = nodes.flatMap((n) => n.type === "box" && n.data.executor.type === "api"
+    ? [n.data.executor.model || "ยังไม่ได้เลือกโมเดล"] : []);
+  const apiNote = apiModels.length > 0 && <div className="hint rd-api-note">
+    🔌 <b>ไม่ใช้ค่านี้:</b> กล่องส่ง API {fmt(apiModels.length)} กล่อง ใช้โมเดลที่ตั้งไว้ในกล่องเสมอ
+    ({[...new Set(apiModels)].join(", ")})
+    · เปลี่ยนได้ที่แผงขวาของกล่องนั้น</div>;
   // the parts' numbers (phase 7 item 241): 1 เครื่องที่รัน · 2 Session/Output · 3 AI ที่ใช้ (none without an AI box) ·
   // then ของที่จะทำ and ทำซ้ำและเงื่อนไขหยุด
   const srcN = aiBoxes > 0 ? 4 : 3;
@@ -398,6 +409,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     : used.length === 1 ? nameOf(used[0]) : `${fmt(used.length)} เครื่อง`;
   // on the member's own machine, as every team run was: a member, or a แอดมิน who picked nothing else
   const ownRun = !!team && (!admin || (!boxesPicked && used.every((w) => w.worker_id === mine)));
+  // 🔒 any other run goes to the Server's machines: Codex only (phase 7 item 248, queue.check_provider)
+  const claudeLocked = !ownRun;
   const offPicked = scopeBoxes.filter((n) => boxOn[n.id] && !everyMachine.find((w) => w.worker_id === boxOn[n.id])?.online);
   const slots = used.filter((w) => w.online && !w.paused).reduce((a, w) => a + w.slots, 0);
   const newOn = wantNew && perSet > 0;
@@ -440,6 +453,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   if (!team && machines.length > 0 && used.length === 0) problems.push("ต้องเลือกเครื่องอย่างน้อย 1 เครื่อง");
   if (admin && boxesPicked && used.length === 0) problems.push("เลือกเครื่องรายกล่องแล้ว ต้องกดเลือกเครื่องของทั้งรอบอย่างน้อย 1 เครื่องด้วย (ข้อ \"ใช้เครื่องไหน\")");
   if (newOn && perSet > 1_000_000) problems.push("รวมแล้วเกิน 1,000,000 งาน");
+  // 🔒 Claude only on a member's own machine (phase 7 item 248): said, never switched to Codex by itself
+  if (claudeLocked && aiBoxes > 0 && ai.provider === "claude") problems.push("รอบนี้รันด้วย Server เลือกค่าย Claude ไม่ได้ (ล็อกไว้ให้ใช้แค่ Codex) · เปลี่ยนค่ายในข้อ \"AI ที่ใช้\" เป็น Codex");
 
   // the stops other than Output (part 2), as the head of part "ทำซ้ำและเงื่อนไขหยุด" says them
   const moreStops = [s.stTok && `ใช้ token ครบ ${tok(s.nTok)}`, s.stTime && `ผ่านไป ${fmt(s.nTime)} นาที`,
@@ -640,6 +655,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               <span>รัน <b>{what}</b></span>
               {!whatMust && <button className="link small" onClick={() => setWhatOpen((o) => !o)}>{whatShown ? "ซ่อน ▴" : "เปลี่ยน ▾"}</button>}
             </div>
+            {startGate && <div className="hint">เริ่มที่ประตู <b>{startGate.label}</b>: งานที่รออยู่ {fmt(startGate.n)} ชิ้นเข้าประตูนี้
+              แล้วไปต่อตามทางที่ประตูเลือก{grp || many ? " จนสุดกรุ๊ปนี้" : ""}</div>}
             {whatShown && <div className="rd-in">
             <div className="rd-scopes">
               {SCOPES.map((x) => (
@@ -791,18 +808,21 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
 
           {aiBoxes > 0 && (
             <Sec n={3} title="AI ที่ใช้" side={`กล่อง AI ${fmt(aiBoxes)} กล่อง${ownRun ? ` · โควตา ${ai.provider === "claude" ? "Claude" : "Codex"} ของคุณ` : ""}`}>
-              <AiSelects pick={aiPick} />
+              <AiSelects pick={aiPick} claudeLocked={claudeLocked} />
               <div className="hint">{ai.provider === "claude"
                 ? <>รอบนี้ทุกกล่อง AI ใช้ <b>Claude Code</b> · งานไปที่เครื่องที่ลง Claude Code และล็อกอินไว้ · ใช้โควตา Claude ของเครื่องนั้น</>
                 : ai.provider || ai.model || ai.effort
                 ? "รอบนี้ทุกกล่อง AI ใช้ค่านี้"
                 : "รอบนี้ทุกกล่อง AI ใช้ Codex · Luna · ลึก"}
                 {" "}· เลือกค่าย AI โมเดล และความคิดลึกที่นี่ที่เดียว (ในกล่องไม่มีให้ตั้ง)</div>
+              {apiNote}
               {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
                 <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>
               )}
             </Sec>
           )}
+          {/* a flow whose only AI is 🔌 has no "AI ที่ใช้" part: the note stands on its own */}
+          {aiBoxes === 0 && apiNote}
 
           {/* phase 7 item 241 (owner 1 Dec 2026: "เงื่อนไขการรันแบบ รันตามงานที่ค้าง หรือ โหมดเฝ้ากล่อง นั่นก็ดู แต่ลำดับความสำคัญจะอยู่
               ระดับเดียวกับเงื่อนไขการหยุด"): folded, its head says what is set · open by itself when there is something to put in
@@ -855,14 +875,17 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                 <div className="rd-focus-list">{focusList.map(({ box: b, p, n }) => {
                   const file = p.items.find((it) => !it.name.endsWith(".values.json"))?.name;
                   const on = focusOn.has(p.id);
+                  const name = pieceName(p);
                   return (
                     <label key={p.id} className={`rd-focus-row${on ? " on" : ""}`}>
                       <input type="checkbox" checked={on} onChange={(e) => tick(p.id, e.target.checked)} />
                       <span className="stock-pos">{n}</span>
                       {several && <span className="small muted">{label(b)}</span>}
+                      {name && <b>{name}</b>}
+                      {p.restored && <span className="small badge ok-soft" title="ชิ้นนี้คืนมาจากกล่อง Backup: ไฟล์ชุดเดิมทุกไฟล์">↩ คืนจาก {p.restored.from}</span>}
                       <span className="name">{p.kind === "held" ? "ยังไม่ได้ทำ (หยุดไว้)" : p.from ? `มาจาก ${p.from}` : ""}{file ? ` · ${file}` : ""}</span>
                       {/* trace "": sent by another factory, its story id comes when a run takes it */}
-                      <span className="small muted">{[p.trace ? `เรื่อง ${p.trace.slice(-6)}` : p.sender ? `ส่งมาจาก ${p.sender}` : "",
+                      <span className="small muted">{[!p.trace && p.sender ? `ส่งมาจาก ${p.sender}` : "",
                         p.at ? new Date(p.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : ""].filter(Boolean).join(" · ")}</span>
                     </label>
                   );

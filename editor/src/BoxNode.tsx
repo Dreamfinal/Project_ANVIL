@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { awayHeight } from "./onScreen";
 import { runnable, sitting } from "./api";
 import { alike, useEditor } from "./context";
+import { moneyText } from "./ChatBox";
 import PresenceMark from "./PresenceMark";
 import { CrewBadge } from "./CrewView";
 import DonePeek from "./DonePeek";
@@ -28,6 +29,8 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   const live = useEditor((s) => s.live && { runId: s.live.runId, running: s.live.running, c: s.live.boxes[id], crew: s.live.crew[id],
     colors: s.live.colors, names: s.live.names, avg: s.live.avg[id], stats: s.live.stats[id] }, alike);
   const idleStats = useEditor((s) => s.boardStats?.[id], alike);
+  const money = useEditor((s) => (data.executor.type === "api" && s.chatMoney
+    ? { m: s.chatMoney.boxes[id], rate: s.chatMoney.rate } : undefined), alike);
   const startAgentDrag = useEditor((s) => s.startAgentDrag);
   const notesEdit = useEditor((s) => s.notesEdit);
   const openBoxStats = useEditor((s) => s.openBoxStats);
@@ -76,7 +79,13 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       <div className="box-head" style={{ height: BOX_HEAD }}>
         <div className="box-title" title={data.label}>{data.label}</div>
         <div className="box-meta">
-          {data.executor.type !== "none" && <span className={`badge attach-${data.executor.type}`}>{ATTACH_LABEL[data.executor.type] ?? data.executor.type}</span>}
+          {/* 🔌 says its own model, never the run's (owner 3 Dec 2026: "จะทำยังไงให้ user รู้ว่ากล่องนี้มันพิเศษ มันจะไม่ใช้ค่า
+              โมเดลจากการรัน"): read from the box, so it stays whatever the box is named */}
+          {data.executor.type === "api"
+            ? <span className="badge attach-api api-model"
+                title={`🔌 ส่ง API · ใช้โมเดล ${data.executor.model || "(ยังไม่ได้เลือก)"} ที่ตั้งในกล่องนี้เสมอ · ค่าค่าย AI โมเดล และความคิดลึกที่เลือกในหน้ารันไม่มีผลกับกล่องนี้ · เปลี่ยนโมเดลได้ที่แผงขวาของกล่อง`}>
+                🔌 {data.executor.model || "ยังไม่ได้เลือกโมเดล"} 🔒</span>
+            : data.executor.type !== "none" && <span className={`badge attach-${data.executor.type}`}>{ATTACH_LABEL[data.executor.type] ?? data.executor.type}</span>}
           {ROLE_TYPES.has(data.executor.type) && (
             <span className={`badge role-${qc ? "qc" : "work"}`} title={qc ? "กล่องตรวจ: ให้คะแนนของที่ได้รับ" : "กล่องทำงาน"}>
               {qc ? "QC" : "Work"}</span>
@@ -90,6 +99,9 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
               {data.executor.panel?.preset ? ` · ${data.executor.panel.preset}` : ""}</span>
           )}
           {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
+          {money && <span className={`badge chat-money${money.m?.allowed ? "" : " off"}`}
+            title={`${moneyText(money.m, money.rate)}\nค่าใช้จ่ายสะสมของกล่องนี้เดือนนี้ (งบรายเดือนของ Server) · ยิงข่าวเดิมซ้ำ เงินกับจำนวนครั้งขึ้น จำนวนข่าวไม่ขึ้น · คลิกกล่องแล้วดูสมุดจดในแผงขวา`}>
+            {moneyText(money.m, money.rate)}</span>}
         </div>
       </div>
       {noteH > 0 && <NoteStrip boxId={id} refs={data.notes ?? []} />}

@@ -29,7 +29,7 @@ import { beltPipes } from "./belt";
 import Menu, { type MenuItem } from "./Menu";
 import { colorMap, colorOf, crewOf, type Crew } from "./machines";
 import { openRoutes, routesSaved, routesWritable } from "./route";
-import { ALL, api, canEdit, ChangedOutside, projectsApi, runnable, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun } from "./api";
+import { ALL, api, canEdit, ChangedOutside, projectsApi, runnable, sitting, type BoxStats, type FolderStamp, type RunInput, type RunPreset, type NoteDoc, type ProjectGroup, type ProjectRow, type RunSettings, type RunStatus, type SavedRun, type StockBox, type WorkersState, type BoardPulse, type PulsePart, type ServerRun, type ChatMoney } from "./api";
 import { CreateProject, OpenFolder, ProjectsHome } from "./projects/Projects";
 import GroupsDialog from "./projects/GroupsDialog";
 import { EditorContext, editorStore, PulseContext, pulseStore, sumCounts, useSteadyApi, useSteadyProps, type LiveView, type Pulses } from "./context";
@@ -220,7 +220,7 @@ function Editor() {
     if (next.nodes.join("\n") === was.nodes.join("\n") && next.edges.join("\n") === was.edges.join("\n")) return was;
     return (selRef.current = next);
   }, [nodes, edges]);
-  // 🔦 a pick lights its pipes and what is at their other ends, the rest fades (phase 7 item 243, focus.ts)
+  // 🔦 a pick lights its pipes and what is at their other ends, the rest fades (phase 7 item 246, focus.ts)
   const lit = useMemo(() => litAround(sel.nodes, calmNodes, edges), [sel.nodes, calmNodes, edges]);
   const [result, setResult] = useState<CompileResult | null>(null);
   const [server, setServer] = useState<"unknown" | "online" | "offline">("unknown");
@@ -582,7 +582,7 @@ function Editor() {
       const target = agentDrag?.moved && agentDrag.over === n.id ? " agent-drop" : "";
       // an open group moves by its head; its empty room moves the view (phase 7 item 95)
       const grip = n.type === "group" && !(n.data as { collapsed?: boolean }).collapsed;
-      // 🔦 (item 243): an open group is a frame, never faded (what is in it fades or not on its own)
+      // 🔦 (item 246): an open group is a frame, never faded (what is in it fades or not on its own)
       const faded = lit && !lit.nodes.has(n.id) && !(n.type === "group" && !(n.data as { collapsed?: boolean }).collapsed);
       const z = n.type === "group" ? d * 10 : d * 10 + 5;
       const cls = [flag ? `issue-${flag}` : "", target.trim(), faded ? "node-dim" : ""].filter(Boolean).join(" ") || undefined;
@@ -935,6 +935,17 @@ function Editor() {
     return () => { alive = false; };
   }, [statsFlow, doneJobs, run?.state, statsSeq]);
 
+  // 💰 of the 🔌 ส่ง API boxes (phase 7 item 250): asked when the flow has one, again as runs move on
+  const hasChatApi = nodes.some((n) => n.type === "box" && n.data.executor.type === "api");
+  const [chatMoney, setChatMoney] = useState<{ name: string; boxes: Record<string, ChatMoney>; rate: number } | null>(null);
+  useEffect(() => {
+    if (!name || !hasChatApi) { setChatMoney(null); return; }
+    let alive = true;
+    api.chatUsage(name).then((u) => { if (alive) setChatMoney(ifNew<typeof chatMoney>({ name, boxes: u.boxes, rate: u.thb_per_usd })); })
+      .catch(() => { if (alive) setChatMoney(null); });
+    return () => { alive = false; };
+  }, [name, hasChatApi, doneJobs, run?.state, statsSeq]);
+
   const startLocalWorker = async () => {
     try { await api.localWorker("start"); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
     catch (e) { say(`เปิด Worker ไม่ได้: ${(e as Error).message}`); }
@@ -973,7 +984,10 @@ function Editor() {
   const [runStock, setRunStock] = useState<Record<string, StockBox> | null>(null);
   // the boxes / groups selected on the board when ▶ รัน was pressed: the run window opens with them ticked (item 71)
   const [runPick, setRunPick] = useState<string[]>([]);
-  const openRun = async (box?: string, preset?: string) => {
+  const [runGate0, setRunGate] = useState<{ label: string; n: number } | null>(null);
+  /** pick = what the window opens set to instead of the board's selection · gate = it was opened from a gate's
+   *  "▶ รันต่อ" (phase 7 item 245), said on its head */
+  const openRun = async (box?: string, preset?: string, pick?: string[], gate?: { label: string; n: number }) => {
     if (!canRun()) return;
     if (TEAM) refreshTeamLink();
     setRunBusy(true);
@@ -981,7 +995,27 @@ function Editor() {
       const r = await Promise.race([api.stockAsDrawn(name, flow), new Promise<null>((ok) => window.setTimeout(() => ok(null), 4000))]);
       setRunStock(r ? r.boxes : null);
     } catch { setRunStock(null); } finally { setRunBusy(false); }
-    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunPick(box || preset ? [] : sel.nodes); setRunFailed(null); setRunOpen(true);
+    setRunFor(box ?? null); setRunPreset(preset ?? null); setRunPick(pick ?? (box || preset ? [] : sel.nodes)); setRunGate(gate ?? null);
+    setRunFailed(null); setRunOpen(true);
+  };
+  /** "▶ รันต่อ" on a gate with work at it (phase 7 item 245, owner 1 Dec 2026: "ถ้างานมันไปคาที่แยกทาง จะกดเริ่มงานไม่ได้เลย
+   *  เพราะตอนเริ่มงานต้องเลือกกล่อง แต่เริ่มงานมันไม่ใช่กล่อง" · "เราควรทำ รันให้มันเริ่มรันที่เกตได้ด้วย" · chose the gate's
+   *  group): what the gate let through waits for the boxes behind it (counted "📦 คา" at the gate, Nu's ⑂ แยกทาง: the
+   *  writer it went to sat folded in its group), or waits for the gate to choose ("🔎 รอแยกทาง"). The run window opens
+   *  set to the group the gate is in (a group inside a group: หลายกล่อง with its boxes ticked), so the work goes on
+   *  until the group ends · a gate in no group: the boxes right behind it. The Server takes the work through the gate
+   *  (stock.take: a box's targets are the gates before it). A gate at the end of the flow keeps results: nothing to run. */
+  const runGate = (gid: string) => {
+    const g = nodes.find((n) => n.id === gid);
+    if (!g) return;
+    const outs = edges.filter((e) => e.source === gid);
+    if (!outs.length) { say("ประตูนี้อยู่ปลายทาง ของที่คาคือผลที่ออกมาแล้ว ไม่มีกล่องให้รันต่อ"); return; }
+    const behind = [...new Set([...Object.entries(stock).filter(([, b]) => (b.checks?.[gid] ?? 0) > 0).map(([b]) => b),
+      ...outs.map((e) => e.target).filter((t) => nodes.some((n) => n.id === t && n.type === "box"))])];
+    const pick = g.parentId ? [g.parentId] : behind;
+    if (!pick.length) { say("ไม่เจอกล่องหลังประตูนี้ที่จะรับงานต่อ"); return; }
+    const st = stock[gid];
+    openRun(undefined, undefined, pick, { label: (g.data as { label?: string }).label || "ประตูนี้", n: (st?.check ?? 0) || sitting(st) });
   };
   /** a saved run in the ▾ menu: ▶ runs it at once · ⚙ ปรับแต่ง (the run dialog with it loaded) / ลบ */
   const presetItem = (p: RunPreset) => ({
@@ -2234,7 +2268,8 @@ function Editor() {
 
   // what the boxes and pipes read (context.ts): put in while the page is drawn, the boxes told once it is on screen,
   // each drawn again only if its own part changed (phase 7 item 97)
-  const boardApi = useSteadyApi({ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, boardStats: flowStats?.name === name ? flowStats.stats : undefined, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
+  const boardApi = useSteadyApi({ toggleCollapse, countInside, lyingOn: lyingCount, adoptInto, live: liveView, boardStats: flowStats?.name === name ? flowStats.stats : undefined,
+    chatMoney: chatMoney?.name === name ? { boxes: chatMoney.boxes, rate: chatMoney.rate } : undefined, valveOpen, setValve, startAgentDrag, inboxWaiting, openFactory, marks: live.marks,
       stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockFocus(undefined); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
@@ -2259,6 +2294,7 @@ function Editor() {
   const gateActions = useSteadyProps({ valveOpen, setValve, fireClock, schedule, setSchedule, flowName: name, inboxWaiting, clearInbox, importInbox, openFactory,
     stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
     releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
+    runGate: canRunBox && !runBusy ? runGate : undefined,
     makeStore: viewOnly ? undefined : makeStore,
     outWired: (id: string) => edges.some((e) => e.source === id && e.sourceHandle === "out:out"),
     readLinks: !TEAM || teamAdmin });
@@ -2618,7 +2654,12 @@ function Editor() {
           onChanged={() => { setStatsSeq((x) => x + 1); if (runId) api.runStatus(runId).then((st) => setRun((r) => (r && r.run_id === st.run_id ? st : r))).catch(() => {}); }} />}
         {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}:${stockFocus ?? ""}`} waiting={stockWaiting} focus={stockFocus} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
-          onRun={canRunBox && !runBusy && runnable(stock[stockOpen]) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); } : undefined}
+          onRun={!canRunBox || runBusy ? undefined
+            : runnable(stock[stockOpen]) > 0 ? () => { const b = stockOpen; setStockOpen(null); openRun(b); }
+            // a gate that chooses the way, work waiting at it: start there (phase 7 item 245)
+            : ((stock[stockOpen]?.check ?? 0) > 0 || (sitting(stock[stockOpen]) > 0 && edges.some((e) => e.source === stockOpen)))
+              && nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype !== "store" && n.data.gtype !== "backup")
+            ? () => { const g = stockOpen; setStockOpen(null); runGate(g); } : undefined}
           store={nodes.some((n) => n.id === stockOpen && n.type === "gate" && n.data.gtype === "store")}
           onRelease={canRunBox && !runBusy && (stock[stockOpen]?.release ?? 0) > 0 && valveOpen(stockOpen) ? () => { const g = stockOpen; setStockOpen(null); releaseStore(g); } : undefined}
           stores={stockWaiting ? [] : storesFrom(stockOpen, nodes, edges, valves)}
@@ -2650,7 +2691,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} edges={edges} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
+          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} startGate={runGate0 ?? undefined} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} edges={edges} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null, admin: teamAdmin } : undefined} />

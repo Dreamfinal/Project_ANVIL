@@ -50,7 +50,7 @@ export default function ProjectsTab({ rows, groups, error, current, onOpen, onMo
       <div key={p.name} className="proj-row-with-power">
         {row}
         <button className="link small proj-power" onClick={() => onPower(p.name, !!p.off)}
-          title={p.off ? "เปิดโรงงานให้รันได้อีก" : "ปิดโรงงานที่ไม่ได้ใช้: รันไม่ได้ เครื่องไม่หยิบงาน Server ไม่เข้าไปตรวจ (ปิดได้เมื่อไม่มีรอบที่ยังไม่จบ)"}>
+          title={p.off ? "เปิดโรงงานให้รันได้อีก" : "ปิดโรงงานที่ไม่ได้ใช้: รันไม่ได้ เครื่องไม่หยิบงาน Server ไม่เข้าไปตรวจ (งานที่รอเครื่องรออยู่ เปิดแล้วทำต่อ · ปิดไม่ได้ตอนมีเครื่องกำลังทำงานอยู่)"}>
           {p.off ? "▶ เปิดโรงงาน" : "⏸ ปิดโรงงาน"}
         </button>
       </div>

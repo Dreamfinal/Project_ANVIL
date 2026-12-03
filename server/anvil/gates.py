@@ -4,6 +4,7 @@ Every function here runs inside the caller's transaction (session `s`), so a gat
 dropping a piece is committed together with the delivery that caused it.
 
 Held pieces live in `gate_held`:   {_id, run_id|None, flow, gate, kind, trace?, traces[], ports{port:[pkt]}, items[pkt]}
+                                   (kind "paste" = a story at a 📝 วางคำตอบ, chatbox.paste_arrive)
 Timers live in `gate_timers`:      {_id, run_id, gate, trace, packet, due_at}
 "First wins" marks in `gate_seen`: {_id}
 Valve switches in `gate_controls`: {_id: "<flow>:<gate>", open}
@@ -136,6 +137,11 @@ def gate_receive(db: Database, s, run: dict[str, Any], compiled: dict[str, Any],
         # phase 7 item 49, 📥 กล่องเก็บของ: kept here (a result at this gate's "out", pipe or no pipe), until "ปล่อยออก"
         q.keep(db, s, run, gid, "out", _piece(pkt))
 
+    elif t == "paste":
+        # phase 7 item 250, 📝 วางคำตอบ: waits here for a person's answer (a 📝 โจทย์ทีม gate has no way in)
+        from .chatbox import paste_arrive
+        paste_arrive(db, s, run, gid, pkt)
+
     elif t == "memory":
         # phase 7 item 43, 🛢 ถังจำ: seen before = "dup", else "new" (and written into the bucket when set to)
         from .memory import gate as memory_gate
@@ -203,8 +209,60 @@ def _buffer_release(db, s, run, compiled, gid, doc, n) -> dict[str, Any] | None:
 
 # --------------------------------------------------------------------------- AND (every piece)
 
+# "AND ครบทุกชิ้น" lets a story go once nothing above it still works on it, with what came: a way in whose boxes
+# tried the story and sent nothing (its picture parked) is not waited for, on purpose. The hole (phase 7 item 249,
+# owner 2 Dec 2026, เฝ้า 5): "▶ ทำ" on 2.6 behind it, and "▶" on the whole factory taking what waited, brought the
+# ใบสั่งแปล alone; the picture's boxes were not in that run at all, so "nothing above works on it" was true at once
+# and the gate let the ใบสั่งแปล go, the box ran and fell into พักงาน: "มันควรจะรันไม่ได้ตั้งแต่แรกต่างหากละ ถ้า and
+# ยังไม่ปล่อยออกมา" · "บางทีฉันกดรันทั้งโรงงาน … มันทำงานเองทั้งๆที่มันยังไม่มีคู่เลย". A way in still empty whose boxes
+# have had no job of the story in this run has not tried yet: the story waits in the gate.
+
+def legs_needed(compiled: dict[str, Any], gid: str) -> list[str]:
+    """The ways in of an AND gate a story needs a piece on before "▶" on a box after the gate takes it (stock): "จับคู่"
+    every way in; "ครบทุกชิ้น" every way in a pipe comes to (item 249: the boxes of the others are not in that run)."""
+    g = (compiled.get("gates") or {}).get(gid) or {}
+    ins = [p["id"] for p in g.get("inputs") or []]
+    if (g.get("config") or {}).get("mode", "pair") == "pair":
+        return ins
+    fed = {r["port"] for lst in (compiled.get("routes") or {}).values() for r in lst if r.get("box") == gid}
+    return [p for p in ins if p in fed]
+
+
+def _leg_boxes(compiled: dict[str, Any], gid: str, leg: str) -> list[str]:
+    """Every box that can (directly or through others) send something into this way in of the gate."""
+    into: dict[str, set[str]] = {}
+    for key, lst in (compiled.get("routes") or {}).items():
+        src = key.split(":", 1)[0]
+        for r in lst:
+            into.setdefault(r["box"], set()).add(src)
+            into.setdefault(f"{r['box']}:{r['port']}", set()).add(src)
+    seen: set[str] = set()
+    todo = list(into.get(f"{gid}:{leg}", ()))
+    while todo:
+        x = todo.pop()
+        if x in seen or x == gid:
+            continue
+        seen.add(x)
+        todo.extend(into.get(x, ()))
+    return sorted(b for b in seen if b in compiled["boxes"])
+
+
+def _untried_leg(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str, doc: dict[str, Any],
+                 trace: str) -> bool:
+    """A way in of this "ครบทุกชิ้น" gate with nothing of the story whose boxes had no job of it in this run (item 249)."""
+    have = {p for p, lst in (doc.get("ports") or {}).items() if lst}
+    for leg in legs_needed(compiled, gid):
+        if leg in have:
+            continue
+        boxes = _leg_boxes(compiled, gid, leg)
+        if not db.jobs.find_one({"run_id": run["_id"], "trace": trace, "box": {"$in": boxes}}, {"_id": 1}, session=s):
+            return True
+    return False
+
+
 def sweep(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], traces: list[str]) -> None:
-    """Release every "AND (all pieces)" gate whose upstream has gone quiet for one of these stories."""
+    """Release every "AND (all pieces)" gate whose upstream has gone quiet for one of these stories, unless a way in
+    has not tried the story in this run yet (_untried_leg, item 249)."""
     if not compiled.get("gates") or run.get("cancelled"):
         return
     if any(g["type"] == "and" and (g.get("config") or {}).get("mode") == "all" for g in compiled["gates"].values()):
@@ -232,6 +290,8 @@ def sweep(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], traces
                              or db.gate_timers.find_one({"run_id": run["_id"], "gate": {"$in": up_gates}, "trace": trace},
                                                         {"_id": 1}, session=s)):
                 continue
+            if _untried_leg(db, s, run, compiled, gid, doc, trace):
+                continue  # a way in has not tried this story in this run: it waits here, nothing goes on alone (item 249)
             legs = _leg_names(compiled, gid)
             pairs = [(port, i) for port, lst in (doc.get("ports") or {}).items() for i in lst]
             db.gate_held.delete_one({"_id": doc["_id"]}, session=s)
@@ -587,6 +647,9 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
         elif t == "store":
             n = db.packets.count_documents({"run_id": run["_id"], "sink": True, "sink_port": f"{gid}:out"})
             info.update(detail=f"เก็บเข้า {n:,} ชิ้น" if n else "")
+        elif t == "paste" and cfg.get("mode") == "answer":
+            n = db.gate_held.count_documents({"run_id": run["_id"], "gate": gid, "kind": "paste"})
+            info.update(held=n, detail=f"รอวางคำตอบ {n} ข่าว" if n else "", light="red" if n else "green")
         elif t == "memory":
             from .memory import run_detail
             info.update(detail=run_detail(db, run["_id"], gid))

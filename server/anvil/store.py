@@ -199,6 +199,7 @@ def ensure_factory_indexes(db: Database) -> None:
     db.memory_hits.create_index([("run_id", ASCENDING), ("gate", ASCENDING)])  # 🛢 ถังจำ (phase 7 item 43)
     # phase 7 item 185: a copy put back with "ลบสำเนา" waiting for its piece to go on (read on every poll) · 🕘
     db.packets.create_index([("drop_after", ASCENDING)], sparse=True)
+    db.packets.create_index([("path_saved.files", ASCENDING)], sparse=True)  # 🧭 a file of a saved way (item 255)
     db.stock_log.create_index([("node", ASCENDING), ("at", ASCENDING)])
     db.stock_log.create_index([("other", ASCENDING), ("at", ASCENDING)], sparse=True)
     db.stock_log.create_index([("at", ASCENDING)])
@@ -346,8 +347,8 @@ def run_starts(db: FactoryDB, s) -> bool:
 
 
 def set_off(db: FactoryDB, off: bool, by: str) -> None:
-    """⏸ switch the factory off (true) or on again (false). queue.switch_factory checks first that no run of it
-    is going; this only writes it."""
+    """⏸ switch the factory off (true) or on again (false). queue.switch_factory checks first that no machine works
+    on a job of it; this only writes it."""
     c = central(db)
     if off:
         c[REGISTRY].update_one({"_id": db.key}, {"$set": {"off": True, "off_at": _now(), "off_by": by}})
@@ -355,7 +356,7 @@ def set_off(db: FactoryDB, off: bool, by: str) -> None:
         c[REGISTRY].update_one({"_id": db.key}, {"$unset": {"off": "", "off_at": "", "off_by": ""}})
     _relist(c)
     if not off:
-        wake(db)  # what it has left (a timer, a piece at a box) is looked at once more
+        mark_busy(db)  # its waiting jobs are taken at once, what it has left (a timer, a piece at a box) is looked at
 
 
 def off_names(db: Database) -> set[str]:

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GateSymbol } from "./GateNode";
-import { DATA_GATES, FACTORY_GATES, GATE_INFO, STICKERS, isNote, stickerOfKind } from "./model";
+import { DATA_GATES, FACTORY_GATES, GATE_INFO, PASTE_GATES, STICKERS, isNote, stickerOfKind } from "./model";
 import { NOTE_SMALL, StickerFace } from "./StickerNode";
 
 type Props = {
@@ -59,7 +59,7 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
   const toggleShelf = (e: React.MouseEvent) => {
     if (shelf) { setShelf(null); return; }
     const a = asideRef.current?.getBoundingClientRect(), row = e.currentTarget.getBoundingClientRect();
-    setShelf({ left: (a?.right ?? row.right) + 8, top: Math.max(8, Math.min(row.top - 40, window.innerHeight - 330)) });
+    setShelf({ left: (a?.right ?? row.right) + 8, top: Math.max(8, Math.min(row.top - 40, window.innerHeight - 360)) });
   };
 
   useEffect(() => {
@@ -120,10 +120,12 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
       {item(PARTS[0].kind, PARTS[0].name, PARTS[0].hint, <BoxIcon />)}
       {item(PARTS[1].kind, PARTS[1].name, PARTS[1].hint, <GroupIcon />)}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">เกต</div>}
-      {Object.entries(GATE_INFO).filter(([k]) => !HIDDEN_GATES.has(k) && !FACTORY_GATES.has(k) && !DATA_GATES.has(k))
+      {Object.entries(GATE_INFO).filter(([k]) => !HIDDEN_GATES.has(k) && !FACTORY_GATES.has(k) && !DATA_GATES.has(k) && !PASTE_GATES.has(k))
         .map(([k, info]) => item(k, info.name, info.hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">ข้อมูล</div>}
       {[...DATA_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
+      {collapsed ? <div className="palette-sep" /> : <div className="palette-title">📝 แปะข้อความ</div>}
+      {[...PASTE_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">โรงงานอื่น</div>}
       {[...FACTORY_GATES].map((k) => item(k, GATE_INFO[k].name, GATE_INFO[k].hint, <GateSymbol kind={k} size={26} />, true))}
       {collapsed ? <div className="palette-sep" /> : <div className="palette-title">สติ๊กเกอร์</div>}
@@ -144,8 +146,8 @@ export default function Palette({ onDrop, onClick, overCanvas, collapsed, onTogg
             <button className="icon-btn" onClick={() => setShelf(null)} title="ปิดแผง" aria-label="ปิดแผงสติ๊กเกอร์">✕</button>
           </div>
           <div className="muted small">ลากไปวางบนผัง หรือคลิกเพื่อเพิ่ม · ไม่มีผลกับงาน</div>
-          {/* four rows: ✓ ✕ · the numbers · the words · the 📝 post-it */}
-          {[STICKERS.slice(0, 2), STICKERS.slice(2, 12), STICKERS.slice(12, 15), STICKERS.slice(15)].map((row, i) => (
+          {/* five rows: ✓ ✕ · the numbers · Good Normal Bad · ผ่าน! กาก! แก้อยู่! · the 📝 post-it */}
+          {[STICKERS.slice(0, 2), STICKERS.slice(2, 12), STICKERS.slice(12, 15), STICKERS.slice(15, 18), STICKERS.slice(18)].map((row, i) => (
           <div key={i} className="sticker-grid">
             {row.map((st) => (
               <div key={st.mark} className="sticker-slot" role="button" tabIndex={0} aria-label={`สติ๊กเกอร์ ${st.name}`}

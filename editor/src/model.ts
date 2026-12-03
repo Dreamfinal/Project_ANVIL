@@ -112,12 +112,17 @@ export const GATE_INFO: Record<string, { name: string; hint: string }> = {
   // … มันควรไหลออกไปได้นะ")
   store: { name: "กล่องเก็บของ", hint: "ของที่ไหลมาถึงเก็บไว้ที่นี่ ข้ามรอบ ไม่หาย กด 📦 เพื่อดู อ่านไฟล์ หรือลบ · ช่องออกมีสวิตช์ในตัว เริ่มต้นปิด (ยังไม่เอาไปใช้) ไม่ต้องต่อวาล์ว · เปิดช่องออกแล้วกด ▶ ปล่อยออก ของจึงไหลไปตามท่อ · ใช้เป็นปลายทางของผลงาน หรือที่พักของเสียก็ได้ · อยากแบ็กอัปงาน ใช้กล่อง Backup" },
   // phase 7 item 163 (owner 19 Nov 2026: "ฉันอยากเพิ่มกล่อง Backup มาต่างหาก … โดยไม่ต้องต่อท่อ" · "เวลากดคืน ก็จะคืนกลับมาที่เดิมเสมอ")
+  // phase 7 item 250 (owner 2 Dec 2026: "เราก็เพิ่มอีกเกตนึง เกตที่เอาไว้แปะ prompt จากมนุษย์"): one gate, two kinds
+  paste_prompt: { name: "โจทย์ทีม", hint: "แปะ prompt ของทีมไว้ที่นี่ชุดเดียว แล้วต่อท่อเข้ากล่อง 🔌 ส่ง API หรือ 📋 รวมโจทย์ · ทุกข่าวที่เข้ากล่องนั้นได้โจทย์นี้ไปด้วย (โจทย์ทีม + ไฟล์ของข่าว) · แก้โจทย์แล้ว รอบถัดไปใช้ฉบับใหม่ · ไม่มีของไหลตามท่อนี้ ไม่ต้องรอ" },
+  paste_answer: { name: "วางคำตอบ", hint: "ข่าวที่มาถึงรอที่นี่ให้คนทำ: กด ⬇ ดาวน์โหลด zip ไปวางใน ChatGPT แล้วเอาคำตอบมาวางที่เกตนี้ คำตอบไหลออกไปต่อเป็นข่าวเดิม · ต่อหลังกล่อง 📋 รวมโจทย์ · รอบรันรอจนกว่าจะวางครบ" },
   backup: { name: "กล่อง Backup", hint: "ที่เก็บสำเนางาน ไม่ต้องต่อท่อ · กด 📦 ที่กล่องที่มีงานคา แล้วเลือก 🗄 แบ็กอัป ไปกล่องนี้ (ของเดิมยังอยู่) · กด ↩ คืนที่เดิม งานกลับไปอยู่ที่ที่มันมาเสมอ รอกล่องถัดไปเหมือนตอนแบ็กอัป · ตอนรัน ไม่มีงานไหลเข้าออกกล่องนี้" },
 };
 /** gates listed under "โรงงานอื่น" in the parts shelf, not under "เกต" */
 export const FACTORY_GATES = new Set(["send", "receive"]);
 /** gates listed under "ข้อมูล" (phase 7 items 43, 49) */
 export const DATA_GATES = new Set(["store", "backup", "memory", "claim"]);
+/** gates listed under "แปะข้อความ" (phase 7 item 250): the team's prompt, and where a person pastes an AI's answer */
+export const PASTE_GATES = new Set(["paste_prompt", "paste_answer"]);
 
 /** 🛢 one key of a memory gate in words: "url ตรงกัน" · "title คล้าย 85%" · "บรรทัดแรก ตรงกัน" */
 export function memoryKeyText(k: MemoryKey) {
@@ -129,6 +134,7 @@ export function memoryKeyText(k: MemoryKey) {
 export const SWITCH_OTHER = "ไม่ตรงทางไหน";
 
 export function gateKey(d: GateData) {
+  if (d.gtype === "paste") return d.config.mode === "prompt" ? "paste_prompt" : "paste_answer";
   return d.gtype === "and" && d.config.mode === "all" ? "and_all" : d.gtype;
 }
 
@@ -167,6 +173,8 @@ export function newGate(kind: string, position: { x: number; y: number }, parent
       inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "got", name: "ได้คิว" }, { id: "none", name: "หมดคิว" }] },
     store: { gtype: "store", config: {}, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "ปล่อยออก" }] },
     backup: { gtype: "backup", config: {}, inputs: [], outputs: [] },
+    paste_prompt: { gtype: "paste", config: { mode: "prompt", text: "" }, inputs: [], outputs: [{ id: "out", name: "โจทย์" }] },
+    paste_answer: { gtype: "paste", config: { mode: "answer" }, inputs: [{ id: "in", name: "เข้า" }], outputs: [{ id: "out", name: "คำตอบ" }] },
   };
   const s = spec[kind] ?? spec.or;
   return {
@@ -288,6 +296,10 @@ export const STICKERS: { mark: StickerMark; name: string; text: string; color: s
   { mark: "good", name: "Good", text: "Good", color: "#2e9d5b" },
   { mark: "normal", name: "Normal", text: "Normal", color: "#c79a12" },
   { mark: "bad", name: "Bad", text: "Bad", color: "#c23b30" },
+  // Thai word stickers (owner 1 Dec 2026: "ผ่าน! << สีเชียว กาก! << สีแดง แก้อยู่! << สีเหลือง")
+  { mark: "pass", name: "ผ่าน!", text: "ผ่าน!", color: "#2e9d5b" },
+  { mark: "fail", name: "กาก!", text: "กาก!", color: "#c23b30" },
+  { mark: "fixing", name: "แก้อยู่!", text: "แก้อยู่!", color: "#f5c518" },
   // 📝 a post-it to write on (owner 29 Nov 2026: "สติ๊กเกอร์แบบ โพสอิท แปะแล้ว พิมพ์ข้อความเข้าไปในโพสอิทได้")
   { mark: "note", name: "โพสอิท", text: "", color: "#ffe58a" },
 ];
@@ -1025,6 +1037,7 @@ export function sizeText(bytes: number) {
 export const ATTACH_LABEL: Record<string, string> = {
   none: "ยังไม่แปะ", agent: "Agent", python: "Python", "agent-python": "Agent + Python",
   passthrough: "ส่งผ่าน", script: "คำสั่ง", "llm-cli": "AI", docs: "📄 คลังเอกสาร",
+  api: "🔌 ส่ง API", combine: "📋 รวมโจทย์",
 };
 
 /** Boxes no longer wait by themselves: a box set to "wait for all ports" (old files) becomes an

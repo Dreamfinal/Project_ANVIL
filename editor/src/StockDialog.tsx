@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ALL, api, idsOf, runnable, sitting, type Pick, type StockBox, type StockLog, type StockPiece } from "./api";
+import { ALL, api, idsOf, pieceName, runnable, sitting, type Pick, type StockBox, type StockLog, type StockPiece } from "./api";
 import FileRead, { addedPart, inputText, textFile } from "./FileRead";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 import PathDialog from "./PathDialog";
@@ -44,8 +44,6 @@ const failedOf = (d: unknown) => {
 
 const KIND: Record<StockPiece["kind"], string> = { on: "เสร็จแล้ว", result: "ผลสุดท้าย", held: "ยังไม่ได้ทำ (หยุดไว้)", waiting: "รอทำ", kept: "📥 เก็บไว้",
   backup: "🗄 สำเนา", inbox: "📥 ส่งมารอ" };
-/** "เรื่อง …": a piece another factory sent has no story id here until a run takes it */
-const story = (p: StockPiece) => (p.trace ? `เรื่อง ${p.trace.slice(-6)}` : "");
 const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
 /** 🕘 one line, as seen from this box (phase 7 item 185) */
 const logText = (l: StockLog) => {
@@ -263,8 +261,11 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             : backup ? <span>สำเนา <b>{files.toLocaleString()}</b> ชิ้น{goers.length < files && <> · คืนได้ตอนนี้ <b>{goers.length.toLocaleString()}</b></>}</span>
             : <span>เสร็จแล้ว/ผล <b>{files.toLocaleString()}</b> ชิ้น{(stock?.here ?? 0) > files && <span className="muted"> (ไปต่อ {(stock?.here ?? 0).toLocaleString()} ทาง)</span>} · ยังไม่ได้ทำ <b>{(stock?.held ?? 0).toLocaleString()}</b></span>}
           <span className="grow" />
-          {onRun && <button className="primary" onClick={onRun} title="เปิดหน้าต่างรัน (เลือก AI ได้) ให้กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
-            ▶ ทำของที่รออยู่ {runnable(stock).toLocaleString()} ชิ้น</button>}
+          {onRun && (checking || (stock?.ready ?? 0) === 0 && runnable(stock) === 0
+            ? <button className="primary" onClick={onRun} title="เปิดหน้าต่างรัน เริ่มที่ประตูนี้ (เลือก AI ได้): ของที่รออยู่เข้าประตูนี้ แล้วไปต่อตามทางที่เลือก จนสุดกรุ๊ปที่ประตูนี้อยู่">
+                ▶ รันต่อจากประตูนี้ {((stock?.check ?? 0) || sitting(stock)).toLocaleString()} ชิ้น</button>
+            : <button className="primary" onClick={onRun} title="เปิดหน้าต่างรัน (เลือก AI ได้) ให้กล่องนี้ทำของที่รออยู่ ผลคาไว้ที่กล่องนี้ ไม่ไหลต่อเอง">
+                ▶ ทำของที่รออยู่ {runnable(stock).toLocaleString()} ชิ้น</button>)}
           {onRelease && <button className="primary" onClick={onRelease} title="ส่งของที่เก็บไว้ทั้งหมดออกทางท่อ 'ปล่อยออก' ไหลต่อจนสุดผัง">
             ▶ ปล่อยออก {(stock?.release ?? 0).toLocaleString()} ชิ้น</button>}
           {/* phase 7 item 185: all = what this list shows (`seen`): what came since is not thrown away unseen */}
@@ -390,7 +391,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                 {p.kind !== "waiting" && p.out_port && <span className="muted small">ออกที่ {p.out_port}</span>}
                 {p.score != null && <span className={`badge ${p.score < 50 ? "warn" : "ok-soft"}`}>★ {Math.round(p.score)}</span>}
                 {p.metrics && <span className="muted small">⏱ {Math.round(((p.metrics.seconds ?? 0) / 60) * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
-                <span className="muted small">{[story(p), when(p.at)].filter(Boolean).join(" · ")}{p.by ? ` · 👤 ${p.by}` : ""}</span>
+                <span className="muted small">{[pieceName(p), when(p.at)].filter(Boolean).join(" · ")}{p.by ? ` · 👤 ${p.by}` : ""}</span>
                 {/* every row, whatever box (owner 29 Nov 2026: "ควรดูได้หมดนะไม่ว่าจะกล่องไหน"): a 🗄 Backup's copy and what
                     waits in a 📥 ช่องรับ too · a job not done yet shows the way of the piece it got */}
                 <button className="link small" onClick={() => setPath(p.id)}
@@ -425,7 +426,7 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
                   onClick={() => remove({ ids: idsOf(p) }, `แบ็กอัปชิ้นนี้เข้า ${bk.label} ก่อน แล้วลบออกจาก ${label}?\nคืนกลับมาได้ด้วย ↩ คืนที่เดิม ที่ ${bk.label}`, { ids: idsOf(p) })}>
                   🗄 แบ็กอัปแล้วลบ</button>}
                 {canDelete && <button className="link small danger-link" disabled={busy}
-                  onClick={() => remove({ ids: idsOf(p) }, [`ลบชิ้นนี้${story(p) ? ` (${story(p)})` : ""} ที่ ${label}?${(p.ways ?? 1) > 1 ? ` (ทั้ง ${p.ways} ทางที่ไปต่อ)` : ""}`,
+                  onClick={() => remove({ ids: idsOf(p) }, [`ลบชิ้นนี้${pieceName(p) ? ` (${pieceName(p)})` : ""} ที่ ${label}?${(p.ways ?? 1) > 1 ? ` (ทั้ง ${p.ways} ทางที่ไปต่อ)` : ""}`,
                     p.kind === "backup" ? "นี่คือสำเนาในกล่อง Backup ลบแล้วคืนไม่ได้อีก" : copyNote([p]),
                     "ลบแล้วกู้คืนไม่ได้ · ของที่กล่องถัดไปทำจากมันไปแล้วยังอยู่"].filter(Boolean).join("\n"))}>🗑 ลบ</button>}
               </div>

@@ -5,7 +5,7 @@
  *  The browser says what it has: the stored files of the flow it opened last time, and for each library Agent
  *  the digest the owner's machine gave it last time, if that Agent was not changed here since. */
 import type { ShareAgent } from "../share/bundle";
-import { executorRefs } from "../share/bundle";
+import { executorRefs, nodeRefs } from "../share/bundle";
 import * as store from "./store";
 
 const SEEN = "anvil.team.agentDigests";
@@ -22,7 +22,7 @@ export type Have = { blobs: string[]; agents: Record<string, string> };
 export async function haveFor(name: string): Promise<Have> {
   const p = await store.getProject(name).catch(() => null);
   const refs = new Set<string>();
-  for (const f of p ? [p.flow, p.base?.flow] : []) for (const n of f?.nodes ?? []) for (const s of executorRefs(n.executor)) refs.add(s);
+  for (const f of p ? [p.flow, p.base?.flow] : []) for (const n of f?.nodes ?? []) for (const s of nodeRefs(n)) refs.add(s);
   for (const a of p?.base?.agents ?? []) for (const s of executorRefs(a.def)) refs.add(s);
   const blobs: string[] = [];
   for (const s of refs) if (await store.hasBlob(s)) blobs.push(s);

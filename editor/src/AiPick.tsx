@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { TEAM } from "./team/mode";
 
 /** The AI a job runs with: provider, model, effort (empty = Codex with the defaults of the machine that runs it).
  *  One picker for the run dialog's "AI ที่ใช้" and the read test window (owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ
@@ -9,6 +10,11 @@ type Models = Awaited<ReturnType<typeof api.aiModels>>;
 
 /** the AI tools a machine may run (owner 10 Nov 2026: "ในอนาคตจะได้ใช้ค่ายไหนก็ได้ในการรันโรงงาน") */
 export const PROVIDERS = [{ id: "codex", name: "Codex (OpenAI)" }, { id: "claude", name: "Claude Code (Anthropic)" }];
+/** 🔒 Claude is locked on the Server (phase 7 item 248, owner 1 Dec 2026: "ช่วยเมคชัวด้วยนะว่ามันลอคได้จริงๆ ฉันไม่อยาก
+ *  ให้โควต้านายกับฉันหมดซะก่อน" · "รวมถึง admin ที่สั่ง server รันด้วย"): the owner's runs and a แอดมิน's on the machines
+ *  picked are Codex only; a member's run on their own machine may use Claude (their quota). The Server refuses it
+ *  anyway (queue.check_provider) and its own worker never starts Claude (--no-claude): this only says so up front. */
+export const CLAUDE_LOCK_WHY = "🔒 ล็อกไว้: รันด้วย Server ใช้ได้แค่ Codex (กันโควตา Claude ของเจ้าของหมด) · Claude ใช้ได้เฉพาะรอบของสมาชิกที่รันบนเครื่องตัวเอง";
 /** Claude Code's model names that always mean the newest of their kind */
 export const CLAUDE_MODELS = [{ id: "fable", name: "Fable (เก่งสุด)" }, { id: "opus", name: "Opus (เก่งมาก)" },
   { id: "sonnet", name: "Sonnet (สมดุล)" }, { id: "haiku", name: "Haiku (เร็ว ประหยัด)" }];
@@ -54,11 +60,12 @@ export function aiBody(ai: AiChoice): Partial<AiChoice> | undefined {
  *  offered again by itself, Luna high is. Also what ▾ รันเร็ว runs with (phase 7 item 182: it sent none, and the
  *  machine's own default, gpt-6.2-astra, ran unasked). */
 export function keptPick(storageKey: string, fallbackKey?: string): AiChoice {
+  // the owner's screen runs on the Server only: a Claude pick kept from before the lock opens as Luna high (item 248)
   const fresh = { provider: "", model: FALLBACK_LUNA, effort: DEFAULT_EFFORT };
   try {
     const j = JSON.parse(localStorage.getItem(storageKey) || (fallbackKey && localStorage.getItem(fallbackKey)) || "{}");
     const kept = { provider: PROVIDERS.some((p) => p.id === j.provider) ? j.provider : "", model: String(j.model || ""), effort: String(j.effort || "") };
-    return kept.model && !costlyWhy(kept.provider, kept.model, null) ? kept : fresh;
+    return kept.model && !costlyWhy(kept.provider, kept.model, null) && !(kept.provider === "claude" && !TEAM) ? kept : fresh;
   } catch { return fresh; }
 }
 
@@ -106,8 +113,9 @@ export function useAiPick(storageKey: string, on = true, fallbackKey?: string) {
 
 export type AiPickState = ReturnType<typeof useAiPick>;
 
-/** ค่าย · โมเดล · ความคิดลึก, as three drop-downs; a costly model asks first (okCostly) */
-export function AiSelects({ pick }: { pick: AiPickState }) {
+/** ค่าย · โมเดล · ความคิดลึก, as three drop-downs; a costly model asks first (okCostly) · claudeLocked = this run
+ *  goes to the Server's machines (item 248): Claude shows, greyed out, with why */
+export function AiSelects({ pick, claudeLocked }: { pick: AiPickState; claudeLocked: boolean }) {
   const { models, ai, pickAi, effortsFor } = pick;
   const pickModel = (model: string) => { if (okCostly(costlyWhy(ai.provider, model, models))) pickAi({ model }); };
   // another provider starts at its thrifty pick (Codex: Luna high · Claude Code: Sonnet high), not at a costly default
@@ -118,7 +126,10 @@ export function AiSelects({ pick }: { pick: AiPickState }) {
       <label><span className="rd-lbl">ค่าย</span>
         <select value={ai.provider} onChange={(e) => pickProvider(e.target.value)}>
           <option value="">Codex (ค่าประจำ)</option>
-          {PROVIDERS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {PROVIDERS.map((p) => {
+            const locked = claudeLocked && p.id === "claude";
+            return <option key={p.id} value={p.id} disabled={locked} title={locked ? CLAUDE_LOCK_WHY : undefined}>{p.name}{locked ? " 🔒 ล็อกไว้" : ""}</option>;
+          })}
         </select>
       </label>
       <label><span className="rd-lbl">โมเดล</span>
@@ -145,6 +156,7 @@ export function AiSelects({ pick }: { pick: AiPickState }) {
           {(ai.provider === "claude" ? CLAUDE_EFFORTS : effortsFor(ai.model)).map((e) => <option key={e} value={e}>{EFFORT_TH[e] ?? e} ({e})</option>)}
         </select>
       </label>
+      {claudeLocked && <div className="hint rd-ai-lock">{CLAUDE_LOCK_WHY}</div>}
     </div>
   );
 }

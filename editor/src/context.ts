@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
-import type { BoxStats, Counts, NoteDoc, StockBox } from "./api";
+import type { BoxStats, ChatMoney, Counts, NoteDoc, StockBox } from "./api";
 import type { NoteRef } from "./types";
 import type { LiveMark } from "./live";
 import type { Crew } from "./machines";
@@ -45,6 +45,9 @@ export type EditorApi = {
   /** time / tokens / score per box over every run of the open flow, also with no run open (phase 7 item 74, owner
    *  13 Nov 2026: "ฉันชอบที่มันโชวเวลาเฉลี่ย กับโทเคนที่ใช้นะ พอกดปิด มันดันหายไปเลยนี่สิ โชวค้างไว้เลยไม่ได้เหรอ") */
   boardStats?: Record<string, BoxStats>;
+  /** 💰 of each 🔌 ส่ง API box this month (phase 7 item 250, owner 2 Dec 2026: "อ่านง่ายๆ ตรงกรุ๊ปเลยได้ยิ่งดี") ·
+   *  rate = baht per dollar for "≈ บาท" · undefined: the flow has no 🔌 box (or the Server was not asked yet) */
+  chatMoney?: { boxes: Record<string, ChatMoney>; rate: number };
   /** click the box's ⏱ 🪙 ★: its numbers run by run, and clearing them (phase 7 item 77) */
   openBoxStats?: (boxId: string, label: string, qc: boolean) => void;
   valveOpen: (gateId: string) => boolean;
@@ -66,6 +69,8 @@ export type EditorApi = {
   runBox?: (boxId: string) => void;
   /** "▶ ปล่อยออก" on a 📥 กล่องเก็บของ (phase 7 item 49; undefined like runBox) */
   releaseStore?: (gateId: string) => void;
+  /** "▶ รันต่อ" on a gate that chooses the way, with work waiting in front of it (phase 7 item 245; undefined like runBox) */
+  runGate?: (gateId: string) => void;
   /** 📝 what is written on a post-it sticker, typed on the canvas (undefined: may not edit) */
   setStickerText?: (id: string, text: string) => void;
   /** "BAK" (bak.ts): a 🗄 กล่อง Backup beside the box, named like it, with a copy of what sits there

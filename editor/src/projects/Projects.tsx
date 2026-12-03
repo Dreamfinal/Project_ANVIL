@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, projectNameProblem, projectsApi, runsInTheWay, type DeleteInfo, type FactoryLink, type FolderStamp, type FsList, type ProjectCheck, type ProjectGroup, type ProjectItem, type ProjectsList, type RunInTheWay } from "../api";
 import { partLabel, sections, useGroupsOpen } from "./groups";
+import PowerDialog from "./PowerDialog";
 
 /** หน้าโปรเจกต์, สร้างโปรเจกต์ใหม่, เปิดโฟลเดอร์ (phase 4 "โปรเจกต์ = โฟลเดอร์", demo project-folder.html) */
 
@@ -71,6 +72,7 @@ export function ProjectsHome({ current, unsaved, knownGroups, onOpen, onOpenLega
     } catch (e) { setDel((d) => (d ? { ...d, busy: false, err: (e as Error).message } : d)); }
   };
   const [list, setList] = useState<ProjectsList | null>(null);
+  const [powering, setPowering] = useState(false); // ⏸ เปิดปิดโรงงาน (item 251)
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   // 🗂 the owner's groups, the same as the left tab (phase 7 item 164; owner 19 Nov 2026: "ไหนๆตอนนี้ก็จัดกลุ่ม
@@ -157,7 +159,11 @@ export function ProjectsHome({ current, unsaved, knownGroups, onOpen, onOpenLega
           <button className="proj-new" onClick={onCreate}>+ สร้างโปรเจกต์ใหม่</button>
           <button onClick={() => onOpenFolder()}>📂 เปิดโฟลเดอร์…</button>
           <button onClick={onArrange} disabled={!list?.projects.length} title="จัดโปรเจกต์เป็นกลุ่มในแถบซ้าย">🗂 จัดกลุ่ม…</button>
+          {/* ⏸ เปิดปิดโรงงาน (phase 7 item 251, owner 2 Dec 2026): every factory, a group, or one at once */}
+          <button onClick={() => setPowering(true)} disabled={!list?.projects.length}
+            title="ปิดโรงงานที่ไม่ได้ใช้ ทุกโรงงานทีเดียว ทีละหมวด หรือทีละโรงงาน">⏸ เปิดปิดโรงงาน…</button>
         </div>
+        {powering && <PowerDialog say={say} onClose={() => setPowering(false)} />}
         {err && <div className="lv-error small">ต่อ Server ไม่ได้: {err}</div>}
         {!shown && !err && <div className="muted small">กำลังโหลด…</div>}
         {shown && shown.projects.length > 0 && !parts && <div className="muted small" style={{ marginTop: 10 }}>เปิดล่าสุด</div>}

@@ -119,6 +119,7 @@ def ensure_indexes(db: Database) -> None:
     db.factory_inbox.create_index([("status", ASCENDING), ("flow", ASCENDING), ("inbox", ASCENDING), ("at", ASCENDING)])
     db.factory_inbox.create_index([("from.run", ASCENDING), ("from.gate", ASCENDING)])
     db.factory_inbox.create_index([("run_id", ASCENDING), ("inbox", ASCENDING)])
+    db.factory_inbox.create_index([("path_saved.files", ASCENDING)], sparse=True)  # 🧭 a file of a saved way (item 255)
     # 🛢 ถังจำ, the memory gate's buckets (phase 7 item 43)
     from .memory import ensure as memory_ensure
     memory_ensure(db)

@@ -26,6 +26,19 @@ export const EXAMPLE_FILE = /\.(md|txt|pdf|jpe?g|png)$/i;
 /** an example's name as stored: no / \ : * ? " < > | and no comma (Codex takes pictures as a comma list) */
 export const exampleName = (n: string) => n.replace(/[,/\\:*?"<>|\x00-\x1f]/g, "_").replace(/^[ .]+|[ .]+$/g, "") || "ตัวอย่าง";
 
+/** 💰 of a factory's 🔌 ส่ง API boxes (phase 7 item 250): this month's spending per box, the month's total of every
+ *  paid call, the budget (USD) · thb_per_usd only for "≈ บาท" on the screen */
+export type ChatMoney = { usd: number; calls: number; stories: number; allowed: boolean };
+export type ChatCall = { box: string; job: string; run: string; story: string; model: string; at: string; state: string;
+  usd: number; tokens_in: number | null; tokens_out: number | null };
+export type ChatUsage = { month: string; budget_usd: number; month_usd: number; thb_per_usd: number;
+  boxes: Record<string, ChatMoney>; recent: ChatCall[] };
+/** 📝 a story waiting at a วางคำตอบ gate for someone to paste the AI's answer (id = what it waits as) */
+export type PasteWaiting = { id: string; run_id: string; story: string; since: string };
+/** 🗑 ลบ at a 📝 วางคำตอบ gate (item 252): these stories, or every one waiting said out loud with the stamp of the list
+ *  the screen showed (seen): a story that came since is not thrown away unseen. No list is never "all". */
+export type PasteDrop = { ids: string[] } | { all: true; seen: string };
+
 /** 📢 a notice from the Server (phase 7 item 208): every approved member sees it in the middle of their screen */
 export type Notice = { id: string; text: string; at: string };
 export const NOTICE_MAX = 4000;
@@ -35,25 +48,34 @@ export class ApiError extends Error {
   constructor(message: string, readonly code?: string, readonly info?: unknown) { super(message); }
 }
 
+async function refused(res: Response): Promise<ApiError> {
+  let msg = `${res.status}`;
+  let code: string | undefined;
+  let info: unknown;
+  try {
+    const j = await res.json();
+    msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j);
+    code = typeof j.code === "string" ? j.code : undefined;
+    info = j.info;
+  } catch { /* keep status */ }
+  return new ApiError(msg, code, info);
+}
+
 async function call<T>(method: string, url: string, body?: unknown, raw?: Blob): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: raw ? { "Content-Type": "application/octet-stream" } : body === undefined ? undefined : { "Content-Type": "application/json" },
     body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
-  if (!res.ok) {
-    let msg = `${res.status}`;
-    let code: string | undefined;
-    let info: unknown;
-    try {
-      const j = await res.json();
-      msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail ?? j);
-      code = typeof j.code === "string" ? j.code : undefined;
-      info = j.info;
-    } catch { /* keep status */ }
-    throw new ApiError(msg, code, info);
-  }
+  if (!res.ok) throw await refused(res);
   return res.json() as Promise<T>;
+}
+
+/** a file the Server makes (GET), as bytes; a refusal comes back as ApiError like call() */
+async function callFile(url: string): Promise<Blob> {
+  const res = await fetch(url);
+  if (!res.ok) throw await refused(res);
+  return res.blob();
 }
 
 /** เส้นท่อ.json (phase 7 item 165): every pipe as the screen last laid it, and the boxes it was laid around.
@@ -274,16 +296,20 @@ type FileItem = { name: string; sha256: string; size: number };
  *  piece's data as JSON text (cut at 4000 characters: data_cut) · blob_run = the run its files are read through */
 export type PathStep =
   | { kind: "start"; flow: string; run_id: string | null; gate: string | null; items: FileItem[]; data: string; data_cut: boolean;
-      blob_run: string | null; trace: string | null; packet: string }
+      blob_run: string | null; trace: string | null; packet: string; saved?: boolean }
   | { kind: "box"; flow: string; run_id: string; run_at: string | null; box: string; label: string; job_id: string; trace: string | null;
       status: string; attempt: number; max_attempts: number; round: number; metrics: Metrics | null; finished_at: string | null;
       error: string | null; log: LogRef | null; packet: string; out_port: string | null; on_fail: boolean;
       items: FileItem[]; data: string; data_cut: boolean; got_items: FileItem[]; got_port: string | null;
-      side: { packet: string; port: string; missing: boolean; from?: string; items?: FileItem[] }[]; side_more: number; blob_run: string }
+      side: { packet: string; port: string; missing: boolean; from?: string; items?: FileItem[] }[]; side_more: number; blob_run: string;
+      /** item 255: read from the way kept with a 🗄 Backup / 📥 กล่องเก็บของ copy (its run was cleared away) */
+      saved?: boolean }
   /** came from another factory (found: which piece is known · hidden: not opened to you) or imported by hand */
   | { kind: "cross"; flow: string; inbox: string; from_flow: string; send_gate: string; imported: boolean; by?: string;
-      file_items: FileItem[]; blob_run: string | null; found: boolean; hidden?: boolean }
-  | { kind: "gone"; flow: string; why: string };
+      file_items: FileItem[]; blob_run: string | null; found: boolean; hidden?: boolean; saved?: boolean }
+  | { kind: "gone"; flow: string; why: string }
+  /** item 255: the steps before this one are the way saved when the piece went into label (at), its runs cleared since */
+  | { kind: "saved"; flow: string; label: string; at: string | null };
 export type PiecePath = { run_id: string; packet: string; steps: PathStep[]; cut: boolean;
   total: { stations: number; factories: number; again: number; tokens: number; seconds: number };
   /** from the 📦 window, a job not done yet: the walk is of the piece it got (server lineage.stock_path) */
@@ -341,6 +367,13 @@ export type NoteDoc = { id: string; name: string; text: string; rev: number; at:
 export type NoteVersion = { id: string; rev: number; text: string; by: string; at: string | null };
 /** kind: on = finished, waits for the boxes in `to` · result = came out of the flow's end · held = not worked on yet ·
  *  inbox = another factory sent it, it waits in this 📥 ช่องรับ (trace "": it gets its story id when a run takes it) */
+/** a piece's name on screen: its folder, then its story id ("ข่าว 12860144 · เรื่อง b284ea"). Owner 3 Dec 2026: what
+ *  ↩ คืนที่เดิม put back must be seen to be "ข่าวเดิม" in 🎯 โหมดโฟกัส. A folder that is a number is the news factories'
+ *  news number (ANVIL itself knows no news): any other folder name shows as 📁. A piece another factory sent has no
+ *  story id here until a run takes it. */
+export const pieceName = (p: StockPiece) => [p.folder ? (/^\d+$/.test(p.folder) ? `ข่าว ${p.folder}` : `📁 ${p.folder}`) : "",
+  p.trace ? `เรื่อง ${p.trace.slice(-6)}` : ""].filter(Boolean).join(" · ");
+
 export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting" | "kept" | "backup" | "inbox"; run_id: string; trace: string;
   /** waiting for a box: the box it came from */
   from?: string | null;
@@ -369,6 +402,8 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
   backed_up?: string[];
   /** put back from a backup box: from which, by whom, when */
   restored?: { from: string; by: string; at: string | null };
+  /** the folder its files go in (data.folder: เฝ้า 3 sends the news number, "12860144") */
+  folder?: string;
   /** a copy in a backup box: ready = ↩ puts it back · there = its piece still sits at home (waits_for: the boxes it
    *  still waits for) · gone = that place is no longer in the flow · leaving = put back with "ลบสำเนา": goes once
    *  that piece went on · kept_back: put back, then that piece was thrown away, so this copy stayed */
@@ -456,6 +491,12 @@ const q = encodeURIComponent;
  *  There is no "left out = all": the Server refuses a body with neither (owner 17 Nov 2026: "ออกแบบ API ให้ใช้ผิดได้ยาก"). */
 export type Pick = { ids: string[] } | { all: true };
 export const ALL: Pick = { all: true };
+/** ⏸ / ▶ many factories at once (phase 7 item 251): these names (a 🗂 group is its names), or every factory the
+ *  page lists, said as ALL_FACTORIES. Never "all" by leaving the names out. */
+export type FactoryPick = { names: string[] } | { all: true };
+export const ALL_FACTORIES: FactoryPick = { all: true };
+/** what was switched, and what was not (a run of it still going: stop it first) */
+export type PowerResult = { on: boolean; done: string[]; refused: { name: string; message: string; runs: string[] }[] };
 
 export const projectsApi = {
   list: () => call<ProjectsList>("GET", "/api/projects"),
@@ -472,6 +513,8 @@ export const projectsApi = {
     call<FolderStamp & { name: string; path: string }>("POST", `/api/projects/${q(name)}/rename`, { new_name, folder }),
   /** ⏸ ปิดโรงงาน (on false) / ▶ เปิดโรงงาน (on true), phase 7 item 251. Off is refused while a run of it goes. */
   power: (name: string, on: boolean) => call<{ name: string; on: boolean }>("POST", `/api/projects/${q(name)}/power`, { on }),
+  /** ⏸ / ▶ เปิดปิดโรงงาน: every one, a group, or these, at once (each with a run still going stays on: refused) */
+  powerMany: (pick: FactoryPick, on: boolean) => call<PowerResult>("POST", "/api/projects/power", { on, ...pick }),
   reveal: (name: string) => call<{ opened: string }>("POST", `/api/projects/${q(name)}/reveal`),
   forget: (name: string) => call<{ removed: string }>("DELETE", `/api/projects/${q(name)}`),
   /** ลบโรงงาน: dry = only what it would take away; else the folder goes to the Recycle Bin. dry is said both ways
@@ -723,6 +766,19 @@ export const api = {
   /** bring back what was cleared from a box (every run) */
   restoreBoxStats: (flow: string, box: string) =>
     call<{ restored: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/restore`),
+  /** 💰 🔌 ส่ง API (item 250): the spending, and the owner allowing a box (no such call on the team web) */
+  chatUsage: (flow: string) => call<ChatUsage>("GET", `/api/flows/${encodeURIComponent(flow)}/chat-usage`),
+  chatAllow: (flow: string, box: string, allow: boolean) =>
+    call<{ box: string; allowed: boolean }>("POST", `/api/flows/${encodeURIComponent(flow)}/chat-allow`, { box, allow }),
+  /** 📝 วางคำตอบ (item 250): what waits at the gate, its zip to drop in the AI's chat page, the answer pasted back */
+  pasteList: (flow: string, gate: string) =>
+    call<{ waiting: PasteWaiting[]; seen: string }>("GET", `/api/flows/${encodeURIComponent(flow)}/paste/${encodeURIComponent(gate)}`),
+  pasteZip: (flow: string, gate: string, id: string) =>
+    callFile(`/api/flows/${encodeURIComponent(flow)}/paste/${encodeURIComponent(gate)}/${encodeURIComponent(id)}/zip`),
+  pasteAnswer: (flow: string, gate: string, id: string, text: string) =>
+    call<{ id: string; story: string; file: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/paste/${encodeURIComponent(gate)}/${encodeURIComponent(id)}/answer`, { text }),
+  pasteDrop: (flow: string, gate: string, what: PasteDrop) =>
+    call<{ deleted: number; stories: string[] }>("POST", `/api/flows/${encodeURIComponent(flow)}/paste/${encodeURIComponent(gate)}/drop`, what),
   flowStats: (flow: string) => call<{ name: string; runs: number; stats: Record<string, BoxStats> }>("GET", `/api/flows/${encodeURIComponent(flow)}/stats`),
   factories: () => call<{ factories: FactoryInfo[]; links: FactoryLink[] }>("GET", "/api/factories"),
   /** 🛢 ถังจำ (phase 7 item 43, server anvil/memory.py) */

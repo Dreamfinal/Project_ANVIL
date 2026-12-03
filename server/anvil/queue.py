@@ -30,7 +30,7 @@ from pymongo.collection import Collection
 from pymongo.database import Database
 
 from . import store
-from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, file_refs
+from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, example_refs, file_refs
 
 # how long a machine's hold on a job lasts without a heartbeat (it beats every 5 s). 60 s lost finished work when the
 # database was busy (25 Nov 2026, Part 1 with 3 other factories running: 9 jobs taken back, ~10 min lost; owner:
@@ -183,6 +183,11 @@ def publish(db: Database, name: str, flow: dict[str, Any], library: bool = True)
                 _check_items(db, file_refs(n.get("executor") or {}))
             except QueueError as e:
                 raise QueueError(422, e.code, f"กล่อง {n.get('label') or n.get('id')}: {e.message}") from None
+        elif n.get("kind") == "gate" and (n.get("gate") or {}).get("type") == "paste":  # 📝 โจทย์ทีม's examples (item 250)
+            try:
+                _check_items(db, example_refs((n.get("gate") or {}).get("examples")))
+            except QueueError as e:
+                raise QueueError(422, e.code, f"เกต {n.get('label') or n.get('id')}: {e.message}") from None
     # boxes with a control panel: build "AGENTS.md ที่ใช้จริง" once here, the version this run uses
     from . import blobs
     from .panel import PanelError
@@ -505,6 +510,23 @@ AI_TYPES = ("agent", "agent-python", "llm-cli")
 
 PROVIDERS = ("codex", "claude")  # the AI tools a machine may run (worker.find_cli)
 
+# 🔒 Claude is locked on this Server (phase 7 item 248, owner 1 Dec 2026: "ช่วยเมคชัวด้วยนะว่ามันลอคได้จริงๆ ฉันไม่อยากให้
+# โควต้านายกับฉันหมดซะก่อน" · "รวมถึง admin ที่สั่ง server รันด้วย"): a run of the owner's, or of a แอดมิน on the machines
+# they picked, may use these only. A team member's run on their own machine spends their own quota: every provider.
+# Three locks, each one alone enough: start_run refuses (check_provider), no machine takes such a job (_may_take),
+# and the Server's own worker is started with --no-claude (worker.NO_CLAUDE).
+SERVER_PROVIDERS = ("codex",)
+CLAUDE_LOCKED = ("Server นี้ล็อกให้ใช้ได้แค่ Codex (กันโควตา Claude ของเจ้าของหมด) · รอบของเจ้าของและรอบที่แอดมินสั่งรัน"
+                 "บนเครื่องที่เลือก เลือกค่าย Claude ไม่ได้ · เปลี่ยนค่ายเป็น Codex แล้วรันใหม่")
+
+
+def check_provider(ai: dict[str, Any] | None, member: dict[str, Any] | None) -> None:
+    """Refuses a run that is not a member's own and picks an AI this Server does not run (SERVER_PROVIDERS): said, never
+    switched to Codex quietly."""
+    provider = (ai or {}).get("provider") or "codex"
+    if not member and provider not in SERVER_PROVIDERS:
+        raise QueueError(422, "CLAUDE_LOCKED", CLAUDE_LOCKED)
+
 
 def clean_ai(ai: Any) -> dict[str, str] | None:
     """The run dialog's pick: provider (owner 10 Nov 2026: "ให้เลือกโมเดลเป็น claude ได้ด้วย … ในอนาคตจะได้ใช้ค่ายไหน
@@ -610,6 +632,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     sends to another factory of the group go into that factory's run of the group (factories.arrive)."""
     if member and admin:
         raise QueueError(422, "MEMBER_AND_ADMIN", "รอบหนึ่งเป็นได้แบบเดียว: บนเครื่องของสมาชิก หรือบนเครื่องที่แอดมินเลือก")
+    check_provider(clean_ai(ai), member)  # 🔒 the owner's and a แอดมิน's runs: Codex only (item 248), before anything is kept
     db = on_version(db, version_id)
     _refuse_off(db)
     v = _version(db, version_id)
@@ -1139,8 +1162,8 @@ def _check_targets(db: Database, s, run: dict[str, Any]) -> None:
 
 
 def _pair_short_text(compiled: dict[str, Any], short: list[dict[str, Any]]) -> str:
-    """Why "▶" after an AND gate "จับคู่" took nothing (phase 7 item 113): which leg each story still misses, or that
-    both pieces of the story have to be picked. Everything stays where it waits."""
+    """Why "▶" after an AND gate took nothing (phase 7 item 113 "จับคู่", item 249 "ครบทุกชิ้น" too): which leg each
+    story still misses, or that both pieces of the story have to be picked. Everything stays where it waits."""
     from .stock import _legs_text
     by: dict[tuple[str, tuple[str, ...], bool], int] = {}
     for x in short:
@@ -1154,7 +1177,7 @@ def _pair_short_text(compiled: dict[str, Any], short: list[dict[str, Any]]) -> s
             parts.append(f"{label}: {n:,} เรื่องเลือกไว้ไม่ครบคู่ ต้องเลือกชิ้นขา {legs} ของเรื่องเดียวกันด้วย")
         else:
             parts.append(f"{label}: {n:,} เรื่องยังขาดขา {legs}")
-    return "ยังจับคู่ไม่ได้ จึงยังไม่เริ่มรัน · " + " · ".join(parts) + " · ทุกชิ้นยังอยู่ที่เดิม"
+    return "ของหน้าเกต AND ยังไม่ครบทุกขา จึงยังไม่เริ่มรัน · " + " · ".join(parts) + " · ทุกชิ้นยังอยู่ที่เดิม"
 
 
 def hold_run(db: Database, s, run_id: str, why: str, how: str, kind: str | None = None) -> dict[str, Any]:
@@ -1344,6 +1367,11 @@ def tick_loops(db: Database, factories: list[store.FactoryDB]) -> int:
                               workers=rec.get("workers"), take=rec.get("take"), ai=rec.get("ai"),
                               box_workers=rec.get("box_workers"), member=member, admin=admin, loop_of=claim["loop"])
             except QueueError as e:
+                if e.code == "CLAUDE_LOCKED":
+                    # 🔒 a chain started with Claude before the lock (item 248): it never may again, so it ends, said why
+                    f.runs.update_one({"_id": run["_id"]}, {"$set": {"loop.done": True, "loop.end": e.message},
+                                                            "$unset": {"loop.starting": ""}})
+                    continue
                 # nothing waits for the boxes yet, a machine is gone …: tried again later, said on the run bar
                 f.runs.update_one({"_id": run["_id"]}, {"$set": {"loop.error": e.message,
                                                                  "loop.next_at": t + timedelta(minutes=LOOP_RETRY_MINUTES)},
@@ -1442,7 +1470,7 @@ def _feed_after(db: store.FactoryDB) -> None:
 # Owner 2 Dec 2026: "ทำไมไม่เดินดูเฉพาะโรงงานที่มีคนกำลังสั่งรัน" · "ปุ่มปิดเปิดโรงงานก็ยังต้องมีอยู่ บางโรงงานไม่ได้ใช้เลย
 # แค่เก็บไว้ดูเฉยๆ จะเชคทำไมอะ". The timer loop looks only at the factories store.to_tick gives (awake ones); after
 # the look, settle puts to sleep each one with nothing left that needs the loop. A factory ⏸ switched off is not
-# looked at, its jobs are not taken and no run of it starts; it is switched off only with no run of it going.
+# looked at, its jobs are not taken and no run of it starts; it is switched off only with no job in a machine's hands.
 
 def _needs_timer(f: store.FactoryDB) -> bool:
     """Something of this factory waits for the timer loop: a gate's timer (delay / timeout), a run with a time
@@ -1478,44 +1506,36 @@ def _refuse_off(db: Database, s=None) -> None:
         raise QueueError(409, "FACTORY_OFF", f"โรงงาน {db.flow} ปิดอยู่ (⏸) · กดเปิดโรงงานก่อน แล้วค่อยรัน")
 
 
-def open_runs(f: store.FactoryDB) -> list[str]:
-    """The runs of this factory not over yet, as the run bar says it (running · waiting · stopping): a job waiting
-    or in a machine's hands, a gate holding a piece or counting down, a run that waits for its boxes or its
-    ⏰ เว้นระยะ, a chain of "ทำงานไปเรื่อยๆ". A run stopped (by hand or by a target) with nothing in hand is over."""
-    maybe: set[str] = set(f.jobs.distinct("run_id", {"status": {"$in": ["READY", "CLAIMED"]}}))
-    maybe |= set(f.gate_timers.distinct("run_id"))
-    maybe |= {r for r in f.gate_held.distinct("run_id") if r}
-    going = {"held": {"$ne": True}, "cancelled": {"$ne": True}}
-    maybe |= {r["_id"] for r in f.runs.find({**going, "$or": [{"series.next_in": {"$ne": None}}, {"series.wait": True}]},
-                                            {"_id": 1})}
-    out = []
-    for r in f.runs.find({"loop": {"$exists": True}, "loop.done": {"$ne": True}, "loop.next_run": {"$exists": False}}):
-        if _loop_going(r):
-            out.append(r["_id"])
-    for rid in sorted(maybe - set(out)):
-        if f.jobs.find_one({"run_id": rid, "status": "CLAIMED"}, {"_id": 1}) or _light_state(f, rid) == "running":
-            out.append(rid)
-    return sorted(out)
+def in_hand(f: store.FactoryDB) -> list[str]:
+    """The runs of this factory with a job in a machine's hands now (CLAIMED): the only thing that keeps ⏸ off
+    from going through. Everything else of a run waits while the factory is off and goes on when it is on again:
+    a job waiting for a machine, a gate holding a piece or counting down, a ⏰ เว้นระยะ, a chain of "ทำงานไปเรื่อยๆ"."""
+    return sorted(f.jobs.distinct("run_id", {"status": "CLAIMED"}))
 
 
 def switch_factory(db: Database, name: str, on: bool, by: str) -> dict[str, Any]:
-    """⏸ / ▶ เปิดปิดโรงงาน (phase 7 item 251). Off: refused while a run of it is going (stop it first: one action
-    each). Switched off it waits as it is: what it holds stays, what other factories send waits in its inboxes."""
+    """⏸ / ▶ เปิดปิดโรงงาน (phase 7 item 251). Off: refused while a machine works on a job of it (wait for it, or stop
+    the run). Switched off it waits as it is: its runs keep what they hold, their waiting jobs are not taken, what
+    other factories send waits in its inboxes; switched on, it all goes on (owner 2 Dec 2026, after old runs of
+    members' machines that never took their jobs kept ลูปเทสนักเขียน from being switched off: "ฉันกดไม่ได้ เพราะมันไม่มีโชว
+    ปุ่มหยุดมันโชวเครื่องใครเครื่องมัน")."""
     f = store.for_flow(db, name)
     if on:
         store.set_off(f, False, by)
         return {"name": name, "on": True}
 
-    def refuse(going: list[str]) -> None:
-        raise QueueError(409, "RUNS_GOING", f"โรงงาน {name} มีรอบที่ยังไม่จบ {len(going)} รอบ · หยุดรอบก่อน แล้วค่อยปิดโรงงาน",
-                         {"runs": going[:20]})
+    def refuse(runs: list[str]) -> None:
+        n = f.jobs.count_documents({"status": "CLAIMED"})
+        raise QueueError(409, "RUNS_GOING", f"โรงงาน {name} มีเครื่องกำลังทำงานอยู่ {n} งาน · รอให้เสร็จ หรือหยุดรอบก่อน แล้วค่อยปิดโรงงาน",
+                         {"runs": runs[:20]})
 
-    if going := open_runs(f):
-        refuse(going)
+    if runs := in_hand(f):
+        refuse(runs)
     store.set_off(f, True, by)
-    if going := open_runs(f):  # one started between the look and the switch: its start wrote first, it stays on
+    # a machine that took a job between the look and the switch (its claim read the factories just before): on again
+    if runs := in_hand(f):
         store.set_off(f, False, by)
-        refuse(going)
+        refuse(runs)
     return {"name": name, "on": False}
 
 
@@ -1654,6 +1674,8 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
         **({"member": run["member"]} if run.get("member") else {}),
         "max_attempts": run.get("max_attempts", MAX_ATTEMPTS), "lease_seconds": run.get("lease_seconds", LEASE_SECONDS),
         "requires": _needs(spec, run.get("ai")), "concurrency": spec.get("concurrency"),
+        # 📋 รวมโจทย์ (phase 7 item 250): the Server does it (chatbox.combine_due, from gates.tick), no machine takes it
+        **({"by_server": True} if (spec.get("executor") or {}).get("type") == "combine" else {}),
         **({"run_cap": run["at_once"]} if run.get("at_once") else {}),
         **({"box_cap": lim["at_once"]} if lim.get("at_once") else {}),  # "พร้อมกันไม่เกิน" of the box (item 190)
         **({"want": want} if want else {}),
@@ -1987,14 +2009,18 @@ def worker_tags(tags: list[str], py: list[str]) -> list[str]:
 
 def _may_take(worker: dict[str, Any], offers: list[str]) -> dict[str, Any]:
     """The jobs this machine may work on (what it has, whose runs)."""
-    base: dict[str, Any] = {"requires": {"$not": {"$elemMatch": {"$nin": offers}}}}
+    base: dict[str, Any] = {"requires": {"$not": {"$elemMatch": {"$nin": offers}}}, "by_server": {"$ne": True}}
+    # 🔒 a job of the owner's or a แอดมิน's run (member None) needs Codex, never Claude, whatever this machine has
+    # (item 248): one that does (a run started before the lock) is taken by no machine
+    server = [t for t in offers if t not in PROVIDERS or t in SERVER_PROVIDERS]
+    owners: dict[str, Any] = {"requires": {"$not": {"$elemMatch": {"$nin": server}}}, "by_server": {"$ne": True}}
     if worker.get("member"):
         # a team member's machine (phase 7 item 2) takes jobs of runs that member started, and the owner's jobs
         # of a box the owner sent to this very machine (owner 10 Nov 2026: "ให้เครื่องเซิบเว่อคุมเครื่องลูก และสั่ง
         # รันได้ทุกเครื่อง" · "หัวหน้าใช้ได้เลย"): never anyone else's, never the owner's that were not sent here
-        return {**base, "$or": [{"member": worker["member"]}, {"member": None, "workers": worker["_id"]}]}
+        return {"$or": [{**base, "member": worker["member"]}, {**owners, "member": None, "workers": worker["_id"]}]}
     # a run may be limited to some machines ("ใช้เครื่องไหน"): jobs without a list go to anyone
-    return {**base, "member": None, "$or": [{"workers": None}, {"workers": worker["_id"]}]}
+    return {**owners, "member": None, "$or": [{"workers": None}, {"workers": worker["_id"]}]}
 
 
 def want_slots(db: Database, worker: dict[str, Any]) -> int:
@@ -3169,6 +3195,8 @@ def _waiting_for(db: Database, compiled: dict[str, Any], box_ids: list[str], mem
     out = []
     for b in box_ids:
         spec = compiled["boxes"].get(b) or {}
+        if (spec.get("executor") or {}).get("type") == "combine":
+            continue  # 📋 the Server does it, it waits for no machine (item 250)
         need = set(spec.get("requires") or [])
         if member and not offers:  # the member's own machine is off: their work waits for it, nowhere else
             out.append({"box": b, "label": spec.get("label", b), "missing": sorted(need), "machines": 0})

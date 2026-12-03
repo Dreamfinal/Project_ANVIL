@@ -59,7 +59,8 @@ def stock_path(db: Database, name: str, piece: str, may_see: Callable[[str], boo
         d = f[INBOX].find_one({"_id": piece, "flow": f.flow, "status": "waiting"})
         # as stock._inbox_piece carries it: the ช่องรับ made it, the sender's piece is said in origin.from
         p = d and {"_id": d["_id"], "run_id": None, "origin": {"box": d["inbox"], "port": "out", "from": d.get("from")},
-                   "items": d.get("items") or [], "data": d.get("data")}
+                   "items": d.get("items") or [], "data": d.get("data"),
+                   **({"path_saved": d["path_saved"]} if d.get("path_saved") else {})}  # put back from a 🗄 Backup
     else:
         job = f.jobs.find_one({"_id": piece, "status": "HELD"})
         p = None
@@ -95,7 +96,10 @@ def _walk(db: Database, f: store.FactoryDB, p: dict[str, Any], may_see: Callable
         if o.get("job"):
             job = f.jobs.find_one({"_id": o["job"]})
             if not job:
-                steps.append({"kind": "gone", "flow": f.flow, "why": "งานของสถานีก่อนหน้านี้ถูกลบไปแล้ว"})
+                # its run was cleared away: a copy a 🗄 Backup / 📥 กล่องเก็บของ kept carries the way it saved then (item 255)
+                cut = _from_saved(f, p.get("path_saved"), steps, may_see) or cut
+                if not p.get("path_saved"):
+                    steps.append({"kind": "gone", "flow": f.flow, "why": "งานของสถานีก่อนหน้านี้ถูกลบไปแล้ว"})
                 break
             compiled = _compiled(f, job.get("version_id"), versions)
             parents, n_got = _got(f, job, compiled)
@@ -115,7 +119,11 @@ def _walk(db: Database, f: store.FactoryDB, p: dict[str, Any], may_see: Callable
                      "send_gate": fr.get("label") or "", "imported": bool(fr.get("imported")),
                      **({"by": fr["by"]} if fr.get("by") else {}), "file_items": _items(p), "blob_run": packet_run(p)}
             if fr.get("imported") or sender is None:
-                steps.append({**cross, "found": False})
+                saved = None if fr.get("imported") else (p.get("path_saved") or _saved_inbox_row(db, f, p, o))
+                if saved:  # the sender's run was cleared away: the way saved when it was kept (item 255)
+                    cut = _from_saved(f, saved, steps, may_see) or cut
+                else:
+                    steps.append({**cross, "found": False})
                 break
             f2, p2 = sender
             if not may_see(f2.flow):
@@ -132,6 +140,80 @@ def _walk(db: Database, f: store.FactoryDB, p: dict[str, Any], may_see: Callable
         break
     steps.reverse()
     return steps, cut
+
+
+# --------------------------------------------------------------------------- the way saved with a kept copy (item 255)
+# Owner 3 Dec 2026: "ถ้างานเข้ากล่องแบ๊คอัพ แล้วรีกลับมา จะไม่สามารถดู "เส้นทาง" ของมันได้อีกเลย … หรือเป็นเพราะการที่ฉันเคลีย
+# database" → "ทำทั้ง Backup และเก็บของ". A copy in a 🗄 Backup or a 📥 กล่องเก็บของ has no run (run_id None), so it outlives
+# the runs the owner clears away; the way it came lived only in those runs' jobs. So the way is saved with the copy when
+# it is kept (`path_saved`), passed on to what is made of it with no job between (↩ put back, taken by a run, ↻ redo),
+# and _walk reads it where the jobs are gone. Its files are named in `files`: blobs.sweep keeps a file named anywhere,
+# and the team web reads them through the factory (team_flow_blob → saved_names).
+
+def save_path(db: Database, f: store.FactoryDB, p: dict[str, Any], label: str) -> dict[str, Any] | None:
+    """The way piece p of factory f came, to keep with a copy made of it in label (a backup or store box). None = no
+    station to keep (put in at ▶ with nothing before, or already gone). Every factory on the way is kept: who may see
+    which is decided when it is read (_from_saved)."""
+    steps, cut = _walk(db, f, p, lambda _flow: True)
+    steps = [_lean(s) for s in steps if s["kind"] != "saved"]  # an older save's steps stay, its heading goes
+    if not any(s["kind"] in ("box", "cross") for s in steps):
+        return None
+    files = sorted({it["sha256"] for s in steps for it in _named(s) if it.get("sha256")})
+    return {"at": q.now(), "label": label, "steps": steps, "cut": cut, "files": files}
+
+
+def _lean(s: dict[str, Any]) -> dict[str, Any]:
+    """A step as kept: without its log (long, and its file would be kept for ever) or a heading's own fields."""
+    return {k: v for k, v in s.items() if k not in ("log", "saved")}
+
+
+def _named(s: dict[str, Any]) -> list[dict[str, Any]]:
+    """The files a step shows (what it made, got, carried across, what its other inputs were)."""
+    return ((s.get("items") or []) + (s.get("got_items") or []) + (s.get("file_items") or [])
+            + [it for x in s.get("side") or [] for it in x.get("items") or []])
+
+
+def _from_saved(f: store.FactoryDB, saved: dict[str, Any] | None, steps: list[dict[str, Any]],
+                may_see: Callable[[str], bool]) -> bool:
+    """Put the saved way onto steps (walked backwards: last station first), after a heading that says so, as far as
+    the caller may see: a factory not theirs is said by name and the way stops there. Whether it was cut."""
+    if not saved or not saved.get("steps"):
+        return False
+    steps.append({"kind": "saved", "flow": f.flow, "label": saved.get("label") or "", "at": _iso(saved.get("at"))})
+    for s in reversed(saved["steps"]):
+        if s["kind"] == "cross" and s.get("found") and not s.get("hidden") and not may_see(s.get("from_flow") or ""):
+            steps.append({**s, "hidden": True, "saved": True})
+            return False
+        if s["kind"] in ("box", "start") and not may_see(s.get("flow") or ""):
+            return False
+        steps.append({**s, "saved": True})
+    return bool(saved.get("cut"))
+
+
+def _saved_inbox_row(db: Database, f: store.FactoryDB, p: dict[str, Any], o: dict[str, Any]) -> dict[str, Any] | None:
+    """A piece a run took from a 📥 ช่องรับ, put back there from a 🗄 Backup (↩ คืนที่เดิม): the inbox row this run
+    took, with the same files and data, carries the saved way (factories._deliver makes the piece without it)."""
+    took = packet_run(p)
+    if not took:
+        return None
+    files = sorted(it.get("sha256") or "" for it in p.get("items") or [])
+    for row in store.central(db)[INBOX].find({"flow": f.flow, "inbox": o.get("box"), "run_id": took,
+                                              "path_saved": {"$exists": True}}, {"items": 1, "data": 1, "path_saved": 1}).limit(500):
+        if sorted(it.get("sha256") or "" for it in row.get("items") or []) == files and row.get("data") == p.get("data"):
+            return row["path_saved"]
+    return None
+
+
+def saved_names(db: Database, f: store.FactoryDB, sha: str, may_see: Callable[[str], bool]) -> bool:
+    """Is this file one a station shows on a way saved with a copy of this factory, at a station the caller may see?"""
+    rows = list(f.packets.find({"path_saved.files": sha}, {"path_saved": 1}).limit(20))
+    rows += list(store.central(db)[INBOX].find({"flow": f.flow, "path_saved.files": sha}, {"path_saved": 1}).limit(20))
+    for row in rows:
+        shown: list[dict[str, Any]] = []
+        _from_saved(f, row.get("path_saved"), shown, may_see)
+        if any(it.get("sha256") == sha for s in shown if not s.get("hidden") for it in _named(s)):
+            return True
+    return False
 
 
 def _total(steps: list[dict[str, Any]]) -> dict[str, Any]:

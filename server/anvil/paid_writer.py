@@ -52,6 +52,16 @@ def ledger(directory):
                 db.execute("BEGIN IMMEDIATE")
                 if "project" not in {row["name"] for row in db.execute("PRAGMA table_info(policy)")}:
                     db.execute("ALTER TABLE policy ADD COLUMN project TEXT NOT NULL DEFAULT ''")
+        # 🔌 ส่ง API boxes (chatbox.py, phase 7 item 250) keep their calls in this same book, so one monthly budget
+        # covers every paid call: which factory and box asked, and for which story
+        if "box" not in {row["name"] for row in db.execute("PRAGMA table_info(calls)")}:
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if "box" not in {row["name"] for row in db.execute("PRAGMA table_info(calls)")}:
+                    for col in ("flow", "box", "story"):
+                        db.execute(f"ALTER TABLE calls ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+        db.execute("CREATE TABLE IF NOT EXISTS api_boxes (flow TEXT NOT NULL, box TEXT NOT NULL, by TEXT NOT NULL,"
+                   " at TEXT NOT NULL, PRIMARY KEY(flow, box))")
         yield db
 
 

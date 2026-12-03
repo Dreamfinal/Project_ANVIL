@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import PowerDialog from "../projects/PowerDialog";
 import { myName, setMyName } from "./mode";
 import { clearMember, createTeamFlow, downloadInstaller, downloadToolKit, loadMember, MAC_INSTALLER, MemberCallError, onMac, renameTeamFlow, requestAccess, myState,
   takeViewLink, teamFlow, teamFlows, TOOL_KIT, viewKeyInLink,
@@ -110,6 +111,7 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
 
   // + โรงงานใหม่ (owner 10 Nov 2026: "ลูกทีมฉันไม่สามารถ new โรงงานใหม่ได้"): members who may edit and run
   const [made, setMade] = useState<{ name: string; from: string } | null>(null);
+  const [powering, setPowering] = useState(false);
   const [making, setMaking] = useState(false);
   const make = async () => {
     if (!mem || !made || making) return;
@@ -364,7 +366,10 @@ export default function TeamJoin({ say, onOpenFlow, current }: {
             <button className="link small" disabled={making} onClick={() => setMade(null)}>ยกเลิก</button>
           </div>
         </div>
-      ) : <div className="row-btns"><button onClick={() => setMade({ name: "", from: "" })}>+ โรงงานใหม่</button></div>)}
+      ) : <div className="row-btns"><button onClick={() => setMade({ name: "", from: "" })}>+ โรงงานใหม่</button>
+        {/* ⏸ เปิดปิดโรงงาน (phase 7 item 251, owner 2 Dec 2026): every factory of the team, a group, or one at once */}
+        {flows.length > 0 && <button onClick={() => setPowering(true)} title="ปิดโรงงานที่ไม่ได้ใช้ ทุกโรงงานทีเดียว ทีละหมวด หรือทีละโรงงาน">⏸ เปิดปิดโรงงาน…</button>}</div>)}
+      {powering && <PowerDialog say={say} onClose={() => setPowering(false)} />}
       {flowsErr && <div className="small lv-warning">{flowsErr}</div>}
       {flows && flows.length > 0 && <div className="muted small">{viewOnly ? "เห็นที่หัวหน้าและทีมแก้ภายใน 1–2 วินาที · ดูอย่างเดียว แก้ไม่ได้ รันไม่ได้"
         : "แก้พร้อมกันกับหัวหน้าและเพื่อนได้ เห็นกันภายใน 1–2 วินาที บันทึกเอง"}</div>}

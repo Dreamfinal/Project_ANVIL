@@ -308,6 +308,11 @@ export async function runBlob(m: Membership, runId: string, sha: string): Promis
   } catch { return null; }
 }
 
+/** 📝 วางคำตอบ (phase 7 item 250): the zip a story waits with, as the Server answered (a refusal keeps its message) */
+export async function pasteZipFile(m: Membership, path: string): Promise<Response> {
+  return fetch(`${m.server}${path}`, { headers: { "X-Member-Key": m.key }, redirect: "error" });
+}
+
 /** a file a flow opened to the team holds (someone attached it while editing together) */
 export async function flowBlob(m: Membership, flow: string, sha: string): Promise<Uint8Array | null> {
   try {

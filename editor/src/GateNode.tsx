@@ -39,6 +39,9 @@ export function GateSymbol({ kind, size = 34 }: { kind: string; size?: number })
     // 🗄 a filing cabinet, two drawers (phase 7 item 163): copies kept aside, no pipe
     backup: <><rect {...p} x="7" y="2" width="20" height="26" rx="2" /><path {...p} d="M7 15 H27" />
       <path {...p} d="M14 8 H20 M14 21 H20" /></>,
+    // 📝 a sheet with lines (the team's prompt) · a sheet with an arrow coming in (an answer pasted back), item 250
+    paste_prompt: <><path {...p} d="M8 2 H22 L28 8 V28 H8 Z M22 2 V8 H28" /><path {...p} d="M12 14 H24 M12 19 H24 M12 24 H20" opacity="0.7" /></>,
+    paste_answer: <><path {...p} d="M12 2 H24 L30 8 V28 H12 Z M24 2 V8 H30" /><path {...p} d="M2 17 H19 M15 13 L19 17 L15 21" /></>,
   };
   return <svg width={size} height={size * 0.88} viewBox="0 0 34 30" aria-hidden="true">{body[kind] ?? body.or}</svg>;
 }
@@ -69,6 +72,12 @@ function summary(d: GateData): string {
       : "ยังไม่ได้เลือกถังหรือรายการ";
     case "store": return "เก็บไว้ข้ามรอบ · ไม่ไหลเอง";
     case "backup": return "เก็บสำเนา · ไม่ต้องต่อท่อ";
+    case "paste": {
+      if (c.mode !== "prompt") return "รอคนวางคำตอบจาก ChatGPT";
+      const t = (c.text ?? "").trim();
+      const first = t.split("\n").find((l) => l.trim())?.replace(/^#+\s*/, "").trim() ?? "";
+      return t ? `${first.slice(0, 40)}${first.length > 40 ? "…" : ""} · ${t.length.toLocaleString()} ตัวอักษร` : "ยังไม่ได้แปะโจทย์";
+    }
     default: return "";
   }
 }
@@ -150,6 +159,7 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
   const openStock = useEditor((s) => s.openStock);
   const openWaiting = useEditor((s) => s.openWaiting);
   const releaseStore = useEditor((s) => s.releaseStore);
+  const runGate = useEditor((s) => s.runGate);
   const bakBox = useEditor((s) => s.bakBox);
   const n = sitting(st); // one per piece, however many pipes it waits on (phase 7 item 185)
   // a gate that chooses the way (🛢 ถังจำ / IF, phase 7 item 114): what waits for it to look counts here once, not at
@@ -164,6 +174,11 @@ function GateStock({ id, store, backup, open, gtype }: { id: string; store: bool
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openWaiting?.(id); }}
           title="ของที่รอประตูนี้ตรวจ ยังไม่รู้ว่าจะไปทางไหน จึงนับที่นี่จุดเดียว · กดดูได้ ไม่รัน · กด ▶ ที่กล่องหลังประตูนี้ (หรือรันกรุ๊ป) เพื่อให้ตรวจแล้วไปต่อ">
           🔎 {checkText} {check.toLocaleString()} ชิ้น</button>
+      )}
+      {/* phase 7 item 245: what waits here goes on from this gate, until the group it is in ends (App.runGate) */}
+      {(check > 0 || (n > 0 && !store && !backup)) && runGate && (
+        <button className="stock-run" onClick={(e) => { e.stopPropagation(); runGate(id); }}
+          title="เปิดหน้าต่างรัน เริ่มที่ประตูนี้: งานที่คาอยู่ที่นี่ไปต่อตามทางของประตู จนสุดกรุ๊ปที่ประตูนี้อยู่">▶ รันต่อ</button>
       )}
       {n > 0 ? (
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}

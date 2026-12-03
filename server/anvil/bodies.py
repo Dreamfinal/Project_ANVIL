@@ -703,7 +703,21 @@ class FactorySwitch(Strict):
     on: bool
 
 
-NO_GROUP = "ไม่มีกลุ่ม"
+class FactoriesSwitch(Strict):
+    """⏸ / ▶ many factories at once (item 251, owner 2 Dec 2026: "ปิดโรงงานทุกโรงงานทีเดียวได้ หรือปิดเฉพาะหมวดๆ"):
+    names = these factories (a หมวด is its names, sent by the screen), all = true = every factory the page lists.
+    Exactly one of the two: names left out never means all."""
+    on: bool
+    names: Annotated[list[Text], Field(min_length=1, max_length=MAX_IDS)] | None = None
+    all: Literal[True] | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        one_of(self, "names", "all", say="บอกโรงงานที่จะเปิดปิด (names) หรือบอกว่าทุกโรงงาน (all: true) อย่างใดอย่างหนึ่ง")
+        return self
+
+
+NO_GROUP ="ไม่มีกลุ่ม"
 """Where the left tab lists a project in no group: not a name a group may take."""
 
 
@@ -1447,6 +1461,30 @@ class JobProgress(Strict):
 
 class WriterLease(Strict):
     token: Token
+
+
+class ChatAllow(Strict):
+    """💰 อนุญาต of a 🔌 ส่ง API box (phase 7 item 250): the owner lets this box spend money (allow: true) or stops it."""
+    box: Text
+    allow: bool
+
+
+class PasteAnswer(Strict):
+    """📝 วางคำตอบ (phase 7 item 250): what the person pasted back from the AI's chat page."""
+    text: Annotated[str, StringConstraints(min_length=1, max_length=400_000)]
+
+
+class PasteDrop(Pick):
+    """🗑 ลบ ข่าวที่รอที่เกต 📝 วางคำตอบ (phase 7 item 252): ids = these stories, all: true = every story waiting there.
+    all goes with seen, the stamp of the list the screen showed (as StockDelete's node): a story that came since is not
+    thrown away unseen, the delete is refused instead."""
+    seen: Text | None = None
+
+    @model_validator(mode="after")
+    def _seen_with_all(self):
+        if bool(self.all) != (self.seen is not None):
+            raise ValueError("ลบทั้งหมด (all: true) ต้องส่ง seen ของรายการที่เห็นบนจอมาด้วย · ลบทีละข่าว (ids) ไม่ต้องส่ง seen")
+        return self
 
 
 class JobBeat(Strict):

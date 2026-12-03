@@ -8,7 +8,10 @@ export type Port = { id: string; name: string; required?: boolean; format?: stri
  * python (uploaded .py), agent-python (both). passthrough / script / llm-cli are the older kinds:
  * hidden from the menu, old flows still run. */
 export type ExecutorType = "none" | "agent" | "python" | "agent-python" | "passthrough" | "script" | "llm-cli" | "docs"
-  | "docs-watch" | "comments-open" | "comments-collect";
+  | "docs-watch" | "comments-open" | "comments-collect"
+  /** 🔌 ส่ง API · 📋 รวมโจทย์ (phase 7 item 250, server chatbox.py): the 📝 โจทย์ทีม gate's text + what came in, sent to
+   *  another company's AI by the Server (api) or joined into one file for a person to copy (combine) */
+  | "api" | "combine";
 export type FileRef = { name: string; sha256: string; size: number };
 /** an example file for an agent; a PDF also carries the text the server read out of it
  *  (words = 0: nothing readable, e.g. a scanned PDF) */
@@ -69,7 +72,8 @@ export type Executor = {
    *  a new AI box starts with none */
   extras?: Extra[];
   command?: string;
-  provider?: "codex" | "claude";
+  /** codex / claude: an AI box's tool (older boxes; the run picks it now) · openai: the company a 🔌 ส่ง API box asks */
+  provider?: "codex" | "claude" | "openai";
   /** older AI boxes only; new boxes use agents_md */
   prompt?: string;
   agents_md?: string;
@@ -141,12 +145,17 @@ export type GroupData = {
   expanded?: { w: number; h: number };
 };
 
-export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "switch" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "claim" | "store" | "backup";
+export type GateType = "or" | "and" | "xor" | "timeout" | "buffer" | "filter" | "switch" | "valve" | "clock" | "delay" | "not" | "send" | "receive" | "memory" | "claim" | "store" | "backup" | "paste";
 /** 🛢 ถังจำ (phase 7 item 43): one thing a piece is looked up by. from: a value sent with it (field) · the first
  *  line of its file · the whole file; match: the same, or alike by at least `percent` % */
 export type MemoryKey = { from: "value" | "first_line" | "file"; field?: string; match?: "exact" | "similar"; percent?: number };
 export type GateConfig = {
-  mode?: "pair" | "all";
+  /** and: pair / all · paste (📝 แปะข้อความ, item 250): prompt = 📝 โจทย์ทีม, answer = 📝 วางคำตอบ */
+  mode?: "pair" | "all" | "prompt" | "answer";
+  /** paste, prompt kind: the team's prompt as they pasted it */
+  text?: string;
+  /** paste, prompt kind: the team's example files (the zip's ตัวอย่าง/, the text ones to 🔌 ส่ง API) */
+  examples?: ExampleRef[];
   seconds?: number;
   size?: number;
   scope?: "run" | "flow";
@@ -195,7 +204,7 @@ export type GateData = {
  *  canvas, moved like a box, never part of a run. label = the mark's name (for messages); inputs / outputs are always
  *  empty, so code that walks every node's ports finds none */
 export type StickerMark = "check" | "cross" | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "good" | "normal" | "bad"
-  | "note";
+  | "pass" | "fail" | "fixing" | "note";
 /** text: what is written on a 📝 post-it (note only, owner 29 Nov 2026: "สติ๊กเกอร์แบบ โพสอิท แปะแล้ว พิมพ์ข้อความเข้าไปได้") */
 export type StickerData = { label: string; detail?: string; inputs: Port[]; outputs: Port[]; mark: StickerMark; color?: string; text?: string };
 

@@ -7,7 +7,7 @@ import type { StickerMark, StickerNode as StickerNodeType } from "./types";
 /** a post-it drawn small: on the shelf, its drag ghost and the right panel */
 export const NOTE_SMALL = { w: 66, h: 46 };
 
-/** dark letters on a light colour, white on a dark one (a post-it may take any colour) */
+/** dark letters on a light colour, white on a dark one (a post-it may take any colour, and แก้อยู่! is a light yellow) */
 function inkOn(bg: string): string {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(bg);
   if (!m) return "#2b2a26";
@@ -34,7 +34,7 @@ export function StickerFace({ mark, color, selected, mini, size, text, empty }: 
   const s = mini ? { w: 22, h: 22 } : size ?? stickerSize(mark);
   return (
     <div className={`sticker${word ? " sticker-word" : ""}${selected ? " selected" : ""}${mini ? " sticker-mini" : ""}`}
-      style={{ width: s.w, height: s.h, background: bg,
+      style={{ width: s.w, height: s.h, background: bg, color: inkOn(bg),
         ...(mini ? {} : { fontSize: Math.round(s.h * (word ? 0.44 : 0.5)), borderWidth: Math.max(1.5, Math.round(s.h / 20)) }) }}>
       {info.text}
     </div>

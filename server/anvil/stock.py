@@ -320,6 +320,19 @@ def _ends(compiled: dict[str, Any], into: dict[str, set[str]], d: str) -> set[st
 # its picture waited in front of the AND gate, the run took the picture alone (1 piece) and made no job, the news
 # stayed outside. What waits for an AND gate is one story (its trace): taken together, counted once.
 
+def _together_box(compiled: dict[str, Any], box: str) -> bool:
+    """A box whose ways in all come from one AND gate with a way out per way in (split): the flow gives it its pieces
+    in ONE job, one per port (queue.send_together)."""
+    spec = compiled["boxes"].get(box) or {}
+    if len(spec.get("inputs") or []) < 2:
+        return False
+    srcs = {k.split(":", 1)[0] for k, lst in compiled["routes"].items() if any(r["box"] == box for r in lst)}
+    if len(srcs) != 1:
+        return False
+    g = (compiled.get("gates") or {}).get(next(iter(srcs))) or {}
+    return g.get("type") == "and" and bool(g.get("split"))
+
+
 def _to_and(compiled: dict[str, Any], d: str, port: str) -> tuple[str, str] | None:
     """The AND gate (and its way in) a piece headed for d:port lands at: d itself, or through valves / OR gates with
     one pipe on. None: not into an AND gate."""
@@ -337,14 +350,6 @@ def _to_and(compiled: dict[str, Any], d: str, port: str) -> tuple[str, str] | No
             return None
         d, port = nxt[0]["box"], nxt[0]["port"]
     return None
-
-
-def _pair_ins(compiled: dict[str, Any], gid: str) -> list[str] | None:
-    """The ways in an AND gate needs all of for one story ("จับคู่"); None for "รอทุกชิ้น" (what came, together)."""
-    g = (compiled.get("gates") or {}).get(gid) or {}
-    if (g.get("config") or {}).get("mode", "pair") != "pair":
-        return None
-    return [p["id"] for p in g.get("inputs") or []]
 
 
 def _stranded(f: store.FactoryDB, s, gids: set[str], traces: set[str] | None = None,
@@ -398,9 +403,10 @@ def _count_stories(f: store.FactoryDB | None, compiled: dict[str, Any], routes: 
             if ids:
                 legs.setdefault((doc["gate"], doc["trace"]), set()).add(port)
                 pieces.setdefault((doc["gate"], doc["trace"]), set()).update(ids)
+    from .gates import legs_needed
+    need = {g: set(legs_needed(compiled, g)) for g in ands}
     for key, got in legs.items():
-        ins = _pair_ins(compiled, key[0])
-        whole = ins is None or set(ins) <= got
+        whole = need.get(key[0], set()) <= got
         spread(key[0], 1, "ready" if whole else "short")
         if whole and len(pieces.get(key, ())) > 1:
             spread(key[0], len(pieces[key]) - 1, "together")
@@ -523,10 +529,27 @@ def _sent(db: Database, name: str, gids: list[str], newest: bool) -> list[dict[s
                 .sort("at", -1 if newest else 1).limit(MAX_LIST))
 
 
+def _folder(data: Any) -> dict[str, str]:
+    """the folder a piece's files go in (data.folder: เฝ้า 3 sends the news number, {"folder": "12860144"}), so the screen
+    can tell pieces apart (owner 3 Dec 2026: what ↩ คืนที่เดิม put back must be seen to be "ข่าวเดิม" in 🎯 โหมดโฟกัส)"""
+    v = data.get("folder") if isinstance(data, dict) else None
+    return {"folder": v} if isinstance(v, str) and v else {}
+
+
+def _put_back(doc: dict[str, Any], labels: dict[str, str], at: str | None) -> dict[str, Any]:
+    """a piece ↩ put back from a backup box: from which, when, by whom (item 185: it looked just like the piece deleted
+    a moment before, and was deleted again)"""
+    r = doc.get("restored")
+    if not isinstance(r, dict):
+        return {}
+    return {"restored": {"from": labels.get(r.get("backup") or "", r.get("label") or ""), "by": r.get("by") or "", "at": at}}
+
+
 def _sent_pieces(db: Database, docs: list[dict[str, Any]], kind: str, to: Callable[[str], list[str]],
-                 gate: Callable[[str], str] | None = None) -> list[dict[str, Any]]:
+                 gate: Callable[[str], str] | None = None, labels: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """docs as the stock window shows a piece. sender = which factory and which send gate (or "นำเข้าเอง");
-    gate = the inbox's label, for "มาจาก" in the list of what waits for a box after it."""
+    gate = the inbox's label, for "มาจาก" in the list of what waits for a box after it · labels: the factory's names,
+    for the backup box a piece was put back from (none: the name it had then)."""
     mids = list({d["member"] for d in docs if d.get("member")})
     names = {m["_id"]: m.get("name") or "" for m in store.central(db).members.find({"_id": {"$in": mids}}, {"name": 1})} if mids else {}
     out = []
@@ -534,10 +557,11 @@ def _sent_pieces(db: Database, docs: list[dict[str, Any]], kind: str, to: Callab
         fr = d.get("from") or {}
         who = fr.get("by") or names.get(d.get("member") or "")
         sender = (fr.get("label") or "นำเข้าเอง") if fr.get("imported") else " · ".join(x for x in (fr.get("flow"), fr.get("label")) if x)
+        at = d["at"].isoformat() if d.get("at") else None
         out.append({"id": d["_id"], "kind": kind, "run_id": fr.get("run") or "", "trace": "", "items": d.get("items") or [],
                     "data": d.get("data"), "metrics": None, "score": None, "out_port": None, "to": to(d["inbox"]),
                     "input_items": [], "from": gate(d["inbox"]) if gate else None, "sender": sender or None,
-                    "at": d["at"].isoformat() if d.get("at") else None, **({"by": who} if who else {})})
+                    "at": at, **({"by": who} if who else {}), **_folder(d.get("data")), **_put_back(d, labels or {}, at)})
     return out
 
 
@@ -668,15 +692,6 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
             return {"state": "there", "waits_for": wait, **extra}
         return {"state": "ready", **extra}
 
-    def put_back(p: dict[str, Any]) -> dict[str, Any]:
-        """a piece ↩ put back from a backup box: from which, when, by whom (item 185: it looked just like the piece
-        deleted a moment before, and was deleted again)"""
-        r = p.get("restored")
-        if not isinstance(r, dict):
-            return {}
-        return {"restored": {"from": labels.get(r.get("backup") or "", r.get("label") or ""), "by": r.get("by") or "",
-                             "at": p["created_at"].isoformat() if p.get("created_at") else None}}
-
     out: list[dict[str, Any]] = []
     rows: dict[str, dict[str, Any]] = {}  # one row per piece: its copies for each pipe go with it (item 185)
     for p in pkts:
@@ -709,7 +724,8 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     **({"copy_of": p["copied_trace"]} if p.get("copied_trace") else {}),
                     **({"why": claim_none_why(p.get("data"))} if claim_none_why(p.get("data")) else {}),
                     **(home(p) if bk else {}), **(state(p) if bk else {}), **(again(p) if kept else {}),
-                    **({} if bk else {"backed_up": sorted(copies.get(_story(p, at_, port), ()))}), **put_back(p)})
+                    **({} if bk else {"backed_up": sorted(copies.get(_story(p, at_, port), ()))}), **_folder(p.get("data")),
+                    **_put_back(p, labels, p["created_at"].isoformat() if p.get("created_at") else None)})
         rows[key] = out[-1]
     for j in held:
         ins = got(j)
@@ -719,12 +735,10 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                     **({"by": who(j["run_id"])} if who(j["run_id"]) else {})})
     if ((compiled.get("gates") or {}).get(node) or {}).get("type") == "receive":
         docs = _sent(db, name, [node], newest=True)
-        sent = _sent_pieces(db, docs, "inbox", lambda g: sorted({labels.get(b, b) for b in _ends(compiled, into, g)} - {g}))
-        for d, x in zip(docs, sent):  # item 199: which backup boxes keep a copy of it, and whether ↩ put it back
+        sent = _sent_pieces(db, docs, "inbox", lambda g: sorted({labels.get(b, b) for b in _ends(compiled, into, g)} - {g}),
+                            labels=labels)
+        for d, x in zip(docs, sent):  # item 199: which backup boxes keep a copy of it
             x["backed_up"] = sorted(copies.get(_story(_inbox_piece(d), node, "out"), ()))
-            if isinstance(d.get("restored"), dict):
-                x["restored"] = {"from": labels.get(d["restored"].get("backup") or "", d["restored"].get("label") or ""),
-                                 "by": d["restored"].get("by") or "", "at": x["at"]}
         out += sent
     out.sort(key=lambda x: x["at"] or "", reverse=True)
     total = summary(db, name)["boxes"].get(node, {})
@@ -773,7 +787,7 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
     jobs = {j["_id"]: j for j in f.jobs.find({"_id": {"$in": job_ids}}, {"metrics": 1, "error": 1})}
     out: list[dict[str, Any]] = []
     sent = {x["id"]: x for x in _sent_pieces(db, [p for _, k, p in found if k == "ib"], "waiting",
-                                              lambda _: [labels.get(node, node)], lambda g: labels.get(g, g))}
+                                              lambda _: [labels.get(node, node)], lambda g: labels.get(g, g), labels)}
     for _, k, p in found:
         if k == "ib":
             out.append(sent[p["_id"]])
@@ -789,10 +803,11 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
         spec = compiled["boxes"].get(at) or (compiled.get("gates") or {}).get(at) or {}
         out_name = {o["id"]: o["name"] for o in spec.get("outputs") or []}
         j = jobs.get((p.get("origin") or {}).get("job")) or {}
+        made = p["created_at"].isoformat() if p.get("created_at") else None
         out.append({"id": p["_id"], "kind": "waiting", "run_id": p["run_id"], "trace": p["trace"],
                     "items": p.get("items") or [], "data": p.get("data"), "metrics": j.get("metrics"), "score": p.get("score"),
                     "out_port": out_name.get(port, port), "to": [labels.get(node, node)], "input_items": [],
-                    "from": labels.get(at, at), "at": p["created_at"].isoformat() if p.get("created_at") else None})
+                    "from": labels.get(at, at), "at": made, **_folder(p.get("data")), **_put_back(p, labels, made)})
     total = waiting_n(summary(db, name)["boxes"].get(node, {}))
     return {"pieces": out, "more": max(0, total - len(out)), "ordered": True}
 
@@ -879,9 +894,10 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     before = only what started waiting by then: a run of "what waits now" taking it in bit by bit (queue._fill,
     phase 7 item 190) never takes what came after it started.
     What waits for an AND gate goes in by story, every leg together, and counts once (phase 7 item 113). With
-    "▶" on a box or a group (first), a "จับคู่" story missing a leg stays where it waits; short gets
+    "▶" on a box or a group (first), a story missing a leg ("จับคู่", and "ครบทุกชิ้น" since item 249) stays where it waits; short gets
     {gate, missing: [legs], pick: the missing legs wait too, only not picked}, for the run window to say why."""
     from .factories import INBOX, _deliver as inbox_deliver
+    from .gates import legs_needed
     routes = compiled["routes"]
     run_id = run["_id"]
     stores = _stores(compiled)
@@ -901,7 +917,7 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     def copy(p: dict[str, Any], src: str) -> dict[str, Any]:
         return {"_id": q.new_id("pk"), "run_id": run_id, "trace": p["trace"], "origin": p.get("origin"),
                 "items": p.get("items") or [], "data": p.get("data"), "hops": p.get("hops") or {},
-                "from_stock": src, "created_at": q.now()}
+                "from_stock": src, **_saved(p.get("path_saved")), "created_at": q.now()}
 
     from .gates import valves_open
     gates = compiled.get("gates") or {}
@@ -962,9 +978,11 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         mine = [x for x in legs if picked(x[0]["_id"])]
         held = [d for d in _stranded(f, s, {gid}, {trace}, but=run_id)]
         got = {x[3] for x in mine} | {pt for d in held for pt, ids in (d.get("ports") or {}).items() if ids}
-        ins = _pair_ins(compiled, gid)
-        if ins is not None and first is not None and not set(ins) <= got:
+        ins = legs_needed(compiled, gid)
+        if first is not None and not set(ins) <= got:
             # "▶" on the box after it: the story is not whole yet, everything stays where it waits; say which leg
+            # ("จับคู่" and, since item 249, "ครบทุกชิ้น": every way in a pipe comes to). With "▶" on the whole factory
+            # it goes into the gate, which holds it until the rest comes (gates.sweep)
             missing = [pt for pt in ins if pt not in got]
             unpicked = {x[3] for x in legs} - {x[3] for x in mine}
             if short is not None:
@@ -985,6 +1003,35 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
                     went = True
             f.gate_held.delete_one({"_id": doc["_id"]}, session=s)
         if went:
+            n += 1
+
+    # sent back by ↻ to a box that gets its pieces together from an AND gate (phase 7 item 247, owner 1 Dec 2026 "แก้เลย"):
+    # เฝ้า 5's 2.6 คำบรรยายรูป failed, ↻ sent its picture and its ใบสั่งแปล back on their story, and "▶" made one job of each
+    # (no picture · no ใบสั่งแปล), both failed. The pieces of one story, one per port, go in as one job again
+    sent_sets: dict[tuple[str, str], list[tuple[dict[str, Any], str]]] = {}  # (box, trace) → [(pkt, port)]
+
+    def one_sent_set(box: str, legs: list[tuple[dict[str, Any], str]]) -> None:
+        nonlocal n
+        mine = [(p, port) for p, port in legs if picked(p["_id"])]
+        ports = [port for _, port in mine]
+        if len(mine) < 2 or len(set(ports)) != len(ports):
+            for p, _ in mine:  # one piece, or two on one port: each its own job, as before
+                if not full():
+                    one_packet(p)
+            return
+        made: dict[str, dict[str, Any]] = {}
+        for p, port in mine:
+            if f.packets.find_one_and_update({"_id": p["_id"], "taken": {"$ne": box}, "deleted": {"$ne": True}},
+                                             {"$addToSet": {"taken": box}}, session=s):
+                made[port] = copy(p, p["_id"])
+                f.packets.insert_one(made[port], session=s)
+        if len(made) == 1:  # the other was taken a moment ago (another run): this one goes on its own
+            (port, pkt), = made.items()
+            q._deliver(f, s, run, compiled, pkt, box, port)
+        elif made and not q._out_of_range(f, s, run, compiled, list(made.values()), box):
+            q._new_job(f, s, run, compiled["boxes"][box], box, {pt: [pk["_id"]] for pt, pk in made.items()},
+                       next(iter(made.values()))["trace"])
+        if made:
             n += 1
 
     def one_held(jid: str) -> None:
@@ -1036,6 +1083,11 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         held_q = {**held_q, "created_at": {"$lte": before}}
     todo: list[tuple[float, int, Callable[[], None]]] = []
     for p in f.packets.find(where, session=s).sort("created_at", 1):
+        if p.get("sent_in") and source is None:
+            w = ways(p)
+            if len(w) == 1 and w[0][0] == p["sent_in"] and _together_box(compiled, w[0][0]):
+                sent_sets.setdefault((w[0][0], p["trace"]), []).append((p, w[0][1]))
+                continue
         rest = False
         for d, port in ways(p):
             hit = _to_and(compiled, d, port) if source is None else None
@@ -1049,6 +1101,9 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     for key, legs in stories.items():
         if any(picked(x[0]["_id"]) for x in legs):
             todo.append((min(order_key(x[0]) for x in legs), 0, lambda key=key, legs=legs: one_story(key, legs)))
+    for (box, _), sent in sent_sets.items():
+        if any(picked(p["_id"]) for p, _ in sent):
+            todo.append((min(order_key(p) for p, _ in sent), 0, lambda box=box, sent=sent: one_sent_set(box, sent)))
     for j in f.jobs.find(held_q, {"_id": 1, "order": 1, "created_at": 1}, session=s).sort("created_at", 1):
         if picked(j["_id"]):
             todo.append((order_key(j), 1, lambda jid=j["_id"]: one_held(jid)))
@@ -1247,6 +1302,13 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
     only_there = {h[0] for _, h in open_paths
                   if h[0] == gate or all(r["box"] == gate for k, lst in routes.items() if k.startswith(f"{h[0]}:") for r in lst)}
 
+    # 🧭 the way each one came, kept with its copy (item 255): a piece of a store that has one already passes it on
+    from .lineage import save_path
+    paths: dict[str, dict[str, Any] | None] = {}
+    for p in pkts:
+        if same(p) not in paths:
+            paths[same(p)] = p.get("path_saved") or save_path(db, f, p, label)
+
     def txn(s):
         n = 0
         put: set[str] = set()
@@ -1275,7 +1337,7 @@ def to_store(db: Database, version_id: str, node: str, gate: str, ids: list[str]
                                   **({} if move else {"copied_trace": p["trace"]}),
                                   "origin": p.get("origin"), "items": p.get("items") or [],
                                   "data": p.get("data"), "hops": p.get("hops") or {}, **where,
-                                  ("moved_from" if move else "copied_from"): p["_id"],
+                                  ("moved_from" if move else "copied_from"): p["_id"], **_saved(paths.get(same(p))),
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
         return n
@@ -1330,10 +1392,16 @@ def _home_story(p: dict[str, Any]) -> str | None:
 # that inbox again, from the same sender, for the same member's run (an inbox set to start by itself starts a run then,
 # as an import does). Its story is the piece it was first copied from (copied_trace = that inbox piece's id).
 
+def _saved(path: dict[str, Any] | None) -> dict[str, Any]:
+    """🧭 the way kept with a copy that has no run (lineage.save_path, item 255), as a field to put in it"""
+    return {"path_saved": path} if path else {}
+
+
 def _inbox_piece(doc: dict[str, Any]) -> dict[str, Any]:
     """a piece waiting in a 📥 ช่องรับ as its copy in a backup box carries it, so both give the same _story"""
     return {"origin": {"box": doc["inbox"], "port": "out", "from": doc.get("from")},
-            "copied_trace": doc.get("copied_trace") or doc["_id"], "items": doc.get("items") or [], "data": doc.get("data")}
+            "copied_trace": doc.get("copied_trace") or doc["_id"], "items": doc.get("items") or [], "data": doc.get("data"),
+            **({"path_saved": doc["path_saved"]} if doc.get("path_saved") else {})}  # 🧭 item 255
 
 
 def _waiting_in(f: store.FactoryDB, gid: str, ids: list[str] | None = None) -> list[dict[str, Any]]:
@@ -1386,6 +1454,14 @@ def backup(db: Database, version_id: str, node: str, bk: str, ids: list[str] | _
             todo.append((_story(p, node, "out"), {**p, "_id": d["_id"], "from_run": (d.get("from") or {}).get("run")},
                          {"node": node, "port": "out", "waits": after, "inbox": True, **({"member": d["member"]} if d.get("member") else {})}))
 
+    # 🧭 the way each one came, kept with its copy: the copy outlives the runs cleared away (item 255). Walked here,
+    # outside the transaction (read only; a walk is many reads)
+    from .lineage import save_path
+    paths: dict[str, dict[str, Any] | None] = {}
+    for key, p, _ in todo:
+        if key not in have and key not in paths:
+            paths[key] = save_path(db, f, p, gates[bk].get("label") or bk)
+
     def txn(s):
         n = already = 0
         put: set[str] = set()
@@ -1400,7 +1476,7 @@ def backup(db: Database, version_id: str, node: str, bk: str, ids: list[str] | _
                                   "trace": q.new_id("tr"), "copied_trace": p["copied_trace"],
                                   "origin": p.get("origin"), "items": p.get("items") or [], "data": p.get("data"),
                                   "hops": p.get("hops") or {}, "sink": True, "sink_port": f"{bk}:out", "backup": True,
-                                  "home": home, "copied_from": p["_id"],
+                                  "home": home, "copied_from": p["_id"], **_saved(paths.get(key)),
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
         return n, already
@@ -1497,7 +1573,7 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
                 nid = q.new_id("ib")
                 f[INBOX].insert_one({"_id": nid, "flow": f.flow, "inbox": h["node"], "items": p.get("items") or [], "data": p.get("data"),
                                      "from": (p.get("origin") or {}).get("from") or {}, "at": q.now(), "status": "waiting",
-                                     "copied_trace": p.get("copied_trace"), "restored_from": p["_id"],
+                                     "copied_trace": p.get("copied_trace"), "restored_from": p["_id"], **_saved(p.get("path_saved")),
                                      "restored": {"backup": bk, "label": labels.get(bk, bk), "by": by},
                                      **({"member": h["member"]} if h.get("member") else {})}, session=s)
                 if p.get("copied_trace") in taken_roots:
@@ -1523,7 +1599,7 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
                                   "origin": p.get("origin"), "items": p.get("items") or [], "data": p.get("data"),
                                   "hops": p.get("hops") or {}, "sink": True, "sink_port": f"{h['node']}:{h['port']}",
                                   **({"taken": taken} if taken else {}), **({"kept": True} if h.get("kept") else {}),
-                                  "restored_from": p["_id"], "copied_from": p["_id"],
+                                  "restored_from": p["_id"], "copied_from": p["_id"], **_saved(p.get("path_saved")),
                                   "restored": {"backup": bk, "label": labels.get(bk, bk), "by": by},
                                   **({"score": p["score"]} if "score" in p else {}), "created_at": q.now()}, session=s)
             n += 1
@@ -1648,7 +1724,7 @@ def _redo_held(f: store.FactoryDB, compiled: dict[str, Any], gate: str, ids: lis
         f.packets.insert_one({"_id": q.new_id("pk"), "run_id": None, "from_run": p.get("run_id"), "trace": p["trace"],
                               "copied_trace": p.get("copied_trace") or p["trace"], "origin": p.get("origin"),
                               **given(p), "route": f"{gate}:out>{box}:{port}", "drop_reason": SENT, "sent_in": box,
-                              "redo_of_held": p["_id"], "created_at": q.now()}, session=s)
+                              "redo_of_held": p["_id"], **_saved(p.get("path_saved")), "created_at": q.now()}, session=s)
         return True
 
     sent = already = 0
@@ -1740,7 +1816,7 @@ def redo(db: Database, version_id: str, gate: str, ids: list[str] | _Every, *, b
                                   "trace": trace, "copied_trace": o.get("copied_trace") or o.get("trace"),
                                   "origin": o.get("origin"), "items": o.get("items") or [], "data": o.get("data"),
                                   "hops": o.get("hops") or {}, "route": f"{gate}:out>{box}:{port}",
-                                  "drop_reason": SENT, "sent_in": box, "redo_of": job["_id"],
+                                  "drop_reason": SENT, "sent_in": box, "redo_of": job["_id"], **_saved(o.get("path_saved")),
                                   "created_at": q.now()}, session=s)
         return True
 

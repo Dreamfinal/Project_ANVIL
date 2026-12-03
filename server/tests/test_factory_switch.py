@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from anvil import queue as q  # noqa: E402
 from anvil import store  # noqa: E402
-from anvil.bodies import FactorySwitch  # noqa: E402
+from anvil.bodies import FactoriesSwitch, FactorySwitch  # noqa: E402
 
 MONGO_URI = "mongodb://127.0.0.1:27027/?directConnection=true"
 
@@ -144,24 +144,81 @@ class SwitchTests(Case):
         self.start()
         self.assertEqual(self.f.real.jobs.count_documents({"status": "READY"}), 1)
 
-    def test_it_is_not_switched_off_while_a_run_of_it_goes(self):
+    def claim(self, rid):
+        self.f.real.jobs.update_many({"run_id": rid}, {"$set": {"status": "CLAIMED"}})
+
+    def test_it_is_not_switched_off_while_a_machine_works_on_a_job_of_it(self):
         rid = self.start()
+        self.claim(rid)
         with self.assertRaises(q.QueueError) as e:
             q.switch_factory(self.db, self.f.flow, False, "หัวหน้า")
         self.assertEqual(e.exception.code, "RUNS_GOING")
-        self.assertIn("หยุดรอบก่อน", e.exception.message)
+        self.assertIn("เครื่องกำลังทำงานอยู่ 1 งาน", e.exception.message)
         self.assertEqual(e.exception.detail, {"runs": [rid]})
         self.assertFalse(store.is_off(self.f))
-        q.stop_run(self.db, rid, "now")  # stopped by hand: it is over
-        q.switch_factory(self.db, self.f.flow, False, "หัวหน้า")
-        self.assertTrue(store.is_off(self.f))
 
-    def test_a_run_that_waits_for_its_boxes_counts_as_going(self):
+    def test_a_run_whose_jobs_wait_for_a_machine_waits_while_it_is_off(self):
+        """Owner 2 Dec 2026: old runs of members' machines that never took their jobs kept ลูปเทสนักเขียน from being
+        switched off, and the owner had no ⏹ for them ("ปุ่มหยุดมันโชวเครื่องใครเครื่องมัน")."""
+        rid = self.start()
+        self.assertEqual(q.switch_factory(self.db, self.f.flow, False, "หัวหน้า"), {"name": self.f.flow, "on": False})
+        self.assertNotIn(self.f.key, {f.key for f in store.busy_factories(self.db)}, "its waiting job is not taken")
+        self.assertEqual(self.f.real.jobs.count_documents({"run_id": rid, "status": "READY"}), 1, "nor lost")
+        q.switch_factory(self.db, self.f.flow, True, "หัวหน้า")
+        self.assertIn(self.f.key, {f.key for f in store.busy_factories(self.db)}, "switched on, it is taken at once")
+        q.stop_run(self.db, rid, "now")
+
+    def test_a_run_that_waits_for_its_boxes_is_switched_off_with_it(self):
         rid = f"run_{self.f.key}_{uuid.uuid4().hex[:20]}"
         self.f.real.runs.insert_one({"_id": rid, "created_at": q.now(), "series": {"wait": True}})
-        with self.assertRaises(q.QueueError) as e:
-            q.switch_factory(self.db, self.f.flow, False, "หัวหน้า")
-        self.assertEqual(e.exception.code, "RUNS_GOING")
+        q.switch_factory(self.db, self.f.flow, False, "หัวหน้า")
+        self.assertTrue(store.is_off(self.f))
+        self.assertTrue(self.f.real.runs.find_one({"_id": rid})["series"]["wait"], "it still waits, as it was")
+
+
+class ManyAtOnce(Case):
+    """⏸ / ▶ many factories at once (owner 2 Dec 2026: "ปิดโรงงานทุกโรงงานทีเดียวได้ หรือปิดเฉพาะหมวดๆ")."""
+
+    def setUp(self):
+        super().setUp()
+        from anvil import api
+        self.api = api
+        old = api.get_db
+        api.get_db = lambda: self.db
+        self.addCleanup(setattr, api, "get_db", old)
+
+    def test_the_pick_is_names_or_all_never_left_out(self):
+        self.assertEqual(FactoriesSwitch.model_validate({"on": False, "names": ["a"]}).names, ["a"])
+        self.assertTrue(FactoriesSwitch.model_validate({"on": True, "all": True}).all)
+        for bad in ({"on": False}, {"on": False, "names": []}, {"on": False, "all": False},
+                    {"on": False, "names": ["a"], "all": True}, {"on": "false", "all": True}, {"names": ["a"]}):
+            with self.assertRaises(ValidationError, msg=bad):
+                FactoriesSwitch.model_validate(bad)
+
+    def test_a_group_is_switched_off_but_the_one_with_a_run_going_stays_on(self):
+        rid = self.start()
+        self.f.real.jobs.update_many({"run_id": rid}, {"$set": {"status": "CLAIMED"}})  # in a machine's hands
+        r = self.api._factories_switch([self.f.flow, self.idle.flow], False, "หัวหน้า", None)
+        self.assertEqual(r["done"], [self.idle.flow])
+        self.assertEqual([(x["name"], x["runs"]) for x in r["refused"]], [(self.f.flow, [rid])])
+        self.assertTrue(store.is_off(self.idle))
+        self.assertFalse(store.is_off(self.f))
+        r = self.api._factories_switch([self.idle.flow], True, "หัวหน้า", None)
+        self.assertEqual((r["done"], r["refused"]), ([self.idle.flow], []))
+        self.assertFalse(store.is_off(self.idle))
+
+    def test_a_name_no_factory_has_switches_nothing(self):
+        from anvil.projects import ProjectError
+        with self.assertRaises(ProjectError) as e:
+            self.api._factories_switch([self.idle.flow, "ไม่มีโรงงานนี้"], False, "หัวหน้า", None)
+        self.assertEqual(e.exception.status, 404)
+        self.assertFalse(store.is_off(self.idle), "nothing is switched when one name is wrong")
+
+    def test_the_team_switches_only_what_is_opened_to_it(self):
+        from anvil.teamshare import ShareError
+        with self.assertRaises(ShareError):
+            self.api._factories_switch([self.idle.flow], False, "สมาชิก", {self.f.flow})
+        self.assertFalse(store.is_off(self.idle))
 
 
 if __name__ == "__main__":

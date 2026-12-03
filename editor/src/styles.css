@@ -375,7 +375,7 @@ label.check input { width: auto; margin: 0; }
 /* like every other pipe: blue while selected (green while work it brought is in hand comes later in this file) */
 .react-flow__edge.selected:where(.edge-loop) .react-flow__edge-path { stroke: var(--accent); }
 .react-flow__edge.edge-issue .react-flow__edge-path { stroke: var(--error); }
-/* 🔦 a pick lights its pipes and what is at their other ends, the rest fades (phase 7 item 243, focus.ts) */
+/* 🔦 a pick lights its pipes and what is at their other ends, the rest fades (phase 7 item 246, focus.ts) */
 .react-flow__edge.edge-dim { opacity: .12; }
 .react-flow__edge.edge-lit .react-flow__edge-path { stroke-width: 2.6; }
 .react-flow__edge.edge-lit:not(.edge-colored):not(.edge-loop):not(.edge-issue):not(.edge-busy) .react-flow__edge-path { stroke: var(--accent); }
@@ -1314,6 +1314,7 @@ button.rd-glabel.pick.on { background: var(--accent-soft); border-color: var(--a
 .rd-ai { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .rd-ai label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; }
 .rd-ai select, .rd-ai input { width: 100%; }
+.rd-ai-lock { grid-column: 1 / -1; } /* 🔒 why Claude is greyed out (phase 7 item 248) */
 .rd-lbl { color: var(--muted); }
 /* 4 เครื่อง */
 .mchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
@@ -1831,3 +1832,34 @@ button.tn-chip { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .tn-mod.flash, .md-line.tn-chg.pulse { animation: none; } }
 .tn-narrow-only { display: none; }
 @media (max-width: 760px) { .tn-narrow-only { display: inline; } }
+
+/* 💰 🔌 ส่ง API · ✋ คนวางเอง (phase 7 item 250) */
+.badge.chat-money { background: #fff4d6; color: #7a5600; border-color: #e8c96a; }
+.box-meta .badge.chat-money { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.box-meta .badge.api-model { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rd-api-note { margin-top: 6px; }
+.badge.chat-money.off { background: #f3f1ec; color: #8a857a; border-color: #d8d4ca; }
+table.chat-calls { width: 100%; border-collapse: collapse; margin-top: 4px; }
+table.chat-calls th, table.chat-calls td { text-align: left; padding: 2px 4px; border-bottom: 1px solid #e6e2d8; white-space: nowrap; }
+.hand-dialog .hand-row { border: 1px solid #e6e2d8; border-radius: 6px; padding: 8px; margin: 8px 0; }
+.hand-dialog .hand-row textarea { width: 100%; box-sizing: border-box; font-family: inherit; }
+.hand-field .hand-steps { margin: 4px 0 8px; padding-left: 20px; line-height: 1.6; }
+.hand-dialog .hand-title { margin-bottom: 6px; display: flex; align-items: baseline; gap: 4px; }
+.hand-dialog .hand-drop { margin-left: auto; } /* 🗑 ลบข่าวนี้ (item 252) */
+.hand-dialog .hand-step { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.hand-dialog .hand-step.top { align-items: flex-start; }
+.hand-dialog .hand-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #2f6fdb; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+.hand-dialog .hand-step textarea { flex: 1; }
+.hand-dialog .hand-sent { color: #2e7d4f; margin: 6px 0; }
+
+/* ⏸ เปิดปิดโรงงาน (phase 7 item 251): every factory, a group, or one at once */
+.power-all { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.power-all > span { flex: 1; }
+.power-result { margin: 6px 0; padding: 6px 10px; border-radius: 6px; background: #f4f3ee; }
+.power-group-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.power-group-head .grow, .power-row .grow { flex: 1; }
+.power-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.power-row.off > .grow { color: var(--muted); }
+.power-running { color: #2e9d5b; }
+.power-stayed { margin: 0 0 4px 22px; }

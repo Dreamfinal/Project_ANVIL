@@ -102,7 +102,7 @@ export default function ReadTestDialog({ box, onClose }: Props) {
         {!runId && (
           <div className="rt-pick">
             <div className="field-head"><span>AI ที่ใช้ทดสอบ</span></div>
-            <AiSelects pick={pick} />
+            <AiSelects pick={pick} claudeLocked={!TEAM} />
             <div className="hint">เลือกให้ตรงกับ AI ที่จะใช้ตอนกด ▶ รัน ผลทดสอบจะได้ตรงกับงานจริง · รุ่นต่างกันอาจเข้าใจคำสั่งต่างกัน</div>
             {error && <div className="form-error">ทดสอบอ่านไม่สำเร็จ: {error}</div>}
             <div className="row-btns end">

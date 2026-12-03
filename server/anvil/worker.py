@@ -41,6 +41,7 @@ from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this
 
 DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
 PATH_TAG = "piece-path"  # = lineage.TAG (phase 7 item 222): a box whose script reads the 🧭 way of what it got
+CHAT_API_TAG = "chat-api"  # = compile.CHAT_API_TAG (phase 7 item 250): this worker knows the 🔌 ส่ง API box
 WEB_PAGES_TAG = "web-pages"  # phase 7 item 224: a Codex form box with 🌐 gets FORM_WEB; a box whose rules need it
 # asks for this, so a machine with an older worker (no list) never takes it
 
@@ -64,6 +65,18 @@ RECEIPT_RESULT = "_ผลตรวจใบยืนยัน.txt"  # what the w
 GUIDE = "_คู่มือของงานนี้.md"
 MARK = "[ANVIL] "  # lines the worker itself adds to log.txt (between what the AI tool prints)
 HEADING = re.compile(r"^#{1,6}\s+\S")
+
+
+class ProviderLocked(Exception):
+    """🔒 This machine is locked to Codex (--no-claude, the Server's own worker: phase 7 item 248) and the job names
+    Claude: refused before any AI is asked, and not tried again (another try here would only be refused again)."""
+
+
+# 🔒 --no-claude (phase 7 item 248, owner 1 Dec 2026: "ช่วยเมคชัวด้วยนะว่ามันลอคได้จริงๆ ฉันไม่อยากให้โควต้านายกับฉันหมด
+# ซะก่อน"): this machine never starts Claude Code, whatever a job says; the Server starts its own worker so
+# (api._set_local_worker). A team member's machine has it off: their runs spend their own quota.
+NO_CLAUDE = False
+CLAUDE_LOCKED = "เครื่องนี้ล็อกให้ใช้ได้แค่ Codex (เครื่องรับงานของ Server · กันโควตา Claude ของเจ้าของหมด) · ไม่ได้เรียก Claude"
 
 
 class ReadCheckFailed(Exception):
@@ -1045,6 +1058,10 @@ PY_FILES = ".anvil-files"  # in the copy: every file it was made with, one path 
 PY_START_TIMEOUT = 60
 
 
+class ChatRefused(RuntimeError):
+    """🔌 ส่ง API: the Server would not or could not get an answer (item 250). Not tried again on this job."""
+
+
 class WorkerPythonBroken(RuntimeError):
     """The Python an agent would run its scripts with does not start, and a fresh copy did not either: the job
     stops on this machine before any AI is asked (no quota used), with the path and the reason in its log."""
@@ -1754,6 +1771,16 @@ class Job:
                         PanelCheckFailed: "PANEL_CHECK"}[type(e)]
                 self._send("fail", {"error": str(e), "retryable": True, "kind": kind, **self._log_ref(), **self._metrics(started), **self._sources_ref(), **self._rolls_ref()})
                 self.log(f"  ✗ {box['label']}: {e}  (เก็บโฟลเดอร์งานไว้ตรวจที่ {self.dir})")
+        except ProviderLocked as e:
+            if not self.lost.is_set():
+                self._send("fail", {"error": str(e), "retryable": False, "kind": "CLAUDE_LOCKED", **self._log_ref(),
+                                    **self._metrics(started), **self._rolls_ref()})
+                self.log(f"  ✗ {box['label']}: {e}")
+        except ChatRefused as e:
+            if not self.lost.is_set():
+                self._send("fail", {"error": str(e), "retryable": False, "kind": "CHAT_API", **self._log_ref(),
+                                    **self._metrics(started), **self._rolls_ref()})
+                self.log(f"  ✗ {box['label']}: {e}")
         except WorkerPythonBroken as e:
             # this machine's own trouble, found before any AI was asked: trying again here would only find it again
             if not self.lost.is_set():
@@ -1787,6 +1814,8 @@ class Job:
     def execute(self, box: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
         ex = box.get("executor") or {"type": "passthrough"}
         t = ex.get("type", "passthrough")
+        if NO_CLAUDE and t in ("llm-cli", "agent", "agent-python") and (ex.get("provider") or "codex") != "codex":
+            raise ProviderLocked(CLAUDE_LOCKED)  # 🔒 before anything is placed or run (item 248)
         if t in ("passthrough", "none"):  # "none" = nothing attached yet: pieces just pass through
             return self._passthrough(box, ex)
         in_dirs, out_dirs = self._prepare(box)
@@ -1813,6 +1842,8 @@ class Job:
             # -X utf8: open() reads/writes UTF-8 by default, so Thai text works on every machine
             self._run_process([sys.executable, "-X", "utf8", str(tools[main].relative_to(self.dir))],
                               shell=False, timeout=ex.get("timeout") or 1800)
+        elif t == "api":
+            self._run_chat_api(out_dirs)
         elif t == "docs":
             self._run_docs(box, ex, in_dirs, out_dirs)
         elif t == "docs-watch":
@@ -1837,6 +1868,27 @@ class Job:
         if ex.get("role") == "qc" and not ex.get("read_test") and not (ex.get("panel_analyze") or ex.get("panel_review") or ex.get("panel_polish")):
             check_qc_scores(outputs)  # a QC box that gives no score fails and is tried again
         return outputs
+
+    def _run_chat_api(self, out_dirs: dict[str, Path]) -> None:
+        """🔌 ส่ง API (phase 7 item 250): the Server asks the AI company with its own key; this machine only writes the
+        answer it gives back into out/<port>/<story>/. A refusal (no permission, budget, a paid call with no clear
+        answer) is not tried again: the next try would only meet the same answer, and money stays the owner's call."""
+        client = Client(self.c.server, self.c.key, timeout=510)
+        try:
+            got = client.json("POST", f"/api/worker/jobs/{self.j['job_id']}/chat-answer", {"token": self.j["token"]})
+        except ApiError as e:
+            detail = e.body.get("detail") if isinstance(e.body, dict) else e.body
+            raise ChatRefused(f"ส่ง API ไม่สำเร็จ: {detail}") from None
+        finally:
+            client._drop()
+        folder = out_dirs[got["port"]] / got["folder"]
+        for f in got["files"]:
+            path = (folder / f["name"]).resolve()
+            if folder.resolve() not in path.parents:
+                raise ChatRefused(f"ชื่อไฟล์คำตอบไม่ถูกต้อง: {f['name']}")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f["text"], encoding="utf-8")
+        self.tokens = got.get("tokens")
 
     def _cached(self, ref: dict[str, Any]) -> Path:
         """A file by sha256: downloaded once, then reused by every job on this machine (box files, and since phase 7
@@ -3235,6 +3287,8 @@ def find_cli(provider: str) -> str | None:
     """Locate the Codex / Claude command line: ANVIL_CODEX / ANVIL_CLAUDE, then PATH, then the copy the desktop
     app keeps (Codex: LOCALAPPDATA\\OpenAI\\Codex\\bin; Claude: the Claude Code the Claude app keeps in
     LOCALAPPDATA\\Claude-Data\\…\\claude-code\\<version>\\…\\claude.exe, owner 10 Nov 2026: "เครื่องนาย ก็มี claude")."""
+    if NO_CLAUDE and provider != "codex":
+        return None  # 🔒 a machine locked to Codex finds no Claude: not offered as a tag, no job can start it (item 248)
     env = os.environ.get(f"ANVIL_{provider.upper()}")
     if env and Path(env).exists():
         return env
@@ -3410,10 +3464,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--cache-gb", type=float, default=5.0,
                     help="files this machine keeps by sha256 (box files, pieces), the ones used last, up to this many GB")
     ap.add_argument("--no-auto-tags", action="store_true", help="do not add codex/claude tags automatically")
+    ap.add_argument("--no-claude", action="store_true",
+                    help="never run Claude Code here, whatever a job says (the Server's own worker, phase 7 item 248)")
     a = ap.parse_args(argv)
+    global NO_CLAUDE
+    NO_CLAUDE = a.no_claude
 
-    tags = [t.strip() for t in a.tags.split(",") if t.strip()]
-    for tag in (DISCLOSURE_TAG, PATH_TAG, WEB_PAGES_TAG):
+    tags = [t.strip() for t in a.tags.split(",") if t.strip() and not (NO_CLAUDE and t.strip() == "claude")]
+    for tag in (DISCLOSURE_TAG, PATH_TAG, WEB_PAGES_TAG, CHAT_API_TAG):
         if tag not in tags:
             tags.append(tag)  # what this worker version can do, like a CLI it has: always offered
     if not a.no_auto_tags:

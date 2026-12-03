@@ -1,8 +1,10 @@
 import { Fragment, memo, useEffect, useState, type ReactNode } from "react";
-import { EXAMPLE_FILE, api, sitting, type FactoryInfo, type ReadLink, type StockBox, type WorkerInfo } from "./api";
+import { api, sitting, type FactoryInfo, type ReadLink, type StockBox, type WorkerInfo } from "./api";
 import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
+import { CHAT_DEFAULT, CHAT_MODELS, ChatApiField, PasteAnswerField, PromptGateField } from "./ChatBox";
+import { ExampleFiles } from "./ExampleFiles";
 import FileRead from "./FileRead";
 import { ClaimFields } from "./ClaimGate";
 import { MemoryFields } from "./MemoryGate";
@@ -672,6 +674,9 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {d.gtype === "claim" && <ClaimFields c={c} cfg={cfg} />}
       {d.gtype === "store" && <StoreFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "backup" && <BackupFields id={id} c={c} cfg={cfg} actions={actions} />}
+      {d.gtype === "paste" && c.mode === "prompt" && <PromptGateField text={c.text ?? ""} setText={(text) => cfg({ text })}
+        examples={c.examples ?? []} setExamples={(examples) => cfg({ examples: examples.length ? examples : undefined })} />}
+      {d.gtype === "paste" && c.mode !== "prompt" && <PasteAnswerField flow={actions.flowName} gate={id} label={d.label} />}
       {(d.gtype === "valve" || d.gtype === "or" || d.gtype === "xor") && actions.makeStore && !(actions.outWired?.(id) ?? true) && (
         <div className="field">
           <label>เกตนี้อยู่ปลายผัง</label>
@@ -695,6 +700,8 @@ const ATTACH_OPTIONS: [Executor["type"], string][] = [
   ["docs-watch", "📄 เฝ้าแหล่งแล้วเทียบฉบับ · บอกว่าอะไรเปลี่ยน (ไม่ใช้ AI)"],
   ["comments-open", "💬 เปิดคำขอ · ลงคิวคำขอคำชี้แจง (ไม่ใช้ AI)"],
   ["comments-collect", "💬 รวมคำตอบ · เติมผลคำชี้แจงลงแฟ้ม (ไม่ใช้ AI)"],
+  ["api", "🔌 ส่ง API · โจทย์ทีม + ของที่รับ ส่งให้ AI เจ้าอื่น (ใช้เงินจริง)"],
+  ["combine", "📋 รวมโจทย์ · โจทย์ทีม + ของที่รับ เป็นไฟล์ zip ให้คนเอาไปวางใน ChatGPT เอง"],
 ];
 const OLD_KINDS: Partial<Record<Executor["type"], string>> = {
   passthrough: "ส่งผ่าน (แบบเดิม ใช้ทดสอบท่อ)", script: "คำสั่งแบบข้อความ (แบบเดิม)", "llm-cli": "AI คำสั่งงาน (แบบเดิม)",
@@ -829,68 +836,18 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
   );
 }
 
-const EXAMPLES_MANY = 10; // same as the server's warning (compile.EXAMPLES_MANY / EXAMPLES_BIG)
-const EXAMPLES_BIG = 10 * 1024 * 1024;
-
-/** "ไฟล์ตัวอย่าง": md / txt / pdf / jpg / png files the agent gets in ตัวอย่าง/ on every job. */
+/** "ไฟล์ตัวอย่าง" of a box: md / txt / pdf / jpg / png files the agent gets in ตัวอย่าง/ on every job. */
 function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
-  const [busy, setBusy] = useState("");
-  const [err, setErr] = useState("");
   const list = ex.examples ?? [];
-  const total = list.reduce((a, f) => a + f.size, 0);
   const codex = (ex.provider ?? "codex") === "codex";
-  const add = async (files: File[]) => {
-    if (!files.length) return;
-    setErr("");
-    const bad = files.filter((f) => !EXAMPLE_FILE.test(f.name));
-    if (bad.length) { setErr(`รับเฉพาะ md, txt, pdf, jpg, png: ${bad.map((f) => f.name).join(", ")}`); return; }
-    setBusy(`กำลังอัปโหลด ${files.length} ไฟล์…`);
-    try {
-      let next = [...list];
-      for (const f of files) {
-        if (/\.pdf$/i.test(f.name)) setBusy(`กำลังอ่านข้อความใน ${f.name}…`);
-        const ref = await api.toExample(await api.upload(f));
-        next = [...next.filter((s) => s.name.toLowerCase() !== ref.name.toLowerCase()), ref];
-      }
-      setEx({ examples: next });
-    } catch (e) {
-      setErr(`อัปโหลดไม่สำเร็จ: ${(e as Error).message} (Server ต้องเปิดอยู่)`);
-    } finally { setBusy(""); }
-  };
-  const remove = (name: string) => setEx({ examples: list.filter((s) => s.name !== name) });
-
   return (
-    <div className="field">
-      <div className="field-head">
-        <span>ไฟล์ตัวอย่าง ({list.length}{list.length ? ` · รวม ${sizeText(total)}` : ""})</span>
-        <label className="link-btn">+ อัปโหลด
-          <input type="file" accept=".md,.txt,.pdf,.jpg,.jpeg,.png" multiple hidden onChange={(e) => {
-            add([...(e.target.files ?? [])]); e.target.value = ""; }} /></label>
-      </div>
-      {list.length === 0 && <div className="muted small">ยังไม่มี · แนบตัวอย่างงานที่ดีให้ Agent ดูเป็นแบบได้ (md, txt, pdf, jpg, png)</div>}
-      {list.map((s) => (
-        <div key={s.name} className="script-row">
-          <span className="script-name" title={s.sha256}>
-            <a href={`/api/blobs/${s.sha256}`} download={s.name}>{s.name}</a>
-          </span>
-          {s.text && (s.text.words
-            ? <span className="badge" title="Server อ่านข้อความใน PDF ออกมาให้แล้ว Agent อ่านจากไฟล์ .txt คู่กัน">{s.text.pages} หน้า · อ่านข้อความแล้ว</span>
-            : <span className="badge warn" title="ไม่มีข้อความที่อ่านออก Agent ต้องเปิดดู PDF เอง">⚠ ไม่มีข้อความ (ภาพสแกน?)</span>)}
-          <span className="muted small">{sizeText(s.size)}</span>
-          <button className="icon-btn" title="เอาไฟล์นี้ออก" onClick={() => remove(s.name)}>✕</button>
-        </div>
-      ))}
-      {busy && <div className="muted small">{busy}</div>}
-      {err && <div className="form-error">{err}</div>}
-      {(list.length > EXAMPLES_MANY || total > EXAMPLES_BIG) && (
-        <div className="warn-note small">ตัวอย่างเยอะ ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา แนะนำ 2–5 ไฟล์แบบสั้น</div>
-      )}
-      <div className="muted small">
-        อยู่ในโฟลเดอร์ <code>ตัวอย่าง/</code> อ่านอย่างเดียว · อ้างใน AGENTS.md ได้ เช่น "ดูรูปแบบจาก <code>ตัวอย่าง/{list[0]?.name ?? "ข่าวดี-01.md"}</code>"
-        · PDF: Server อ่านข้อความออกมาให้ · รูป: {codex ? "แนบไปกับคำสั่งงานของ Codex" : "Claude เปิดดูเอง"}{" "}
-        · กด "ใช้ผลนี้เป็นตัวอย่าง" ในหน้าผลลัพธ์ได้ · แนะนำ 2–5 ไฟล์แบบสั้น
-      </div>
-    </div>
+    <ExampleFiles list={list} setList={(examples) => setEx({ examples })}
+      empty="ยังไม่มี · แนบตัวอย่างงานที่ดีให้ Agent ดูเป็นแบบได้ (md, txt, pdf, jpg, png)"
+      many="ตัวอย่างเยอะ ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา แนะนำ 2–5 ไฟล์แบบสั้น">
+      อยู่ในโฟลเดอร์ <code>ตัวอย่าง/</code> อ่านอย่างเดียว · อ้างใน AGENTS.md ได้ เช่น "ดูรูปแบบจาก <code>ตัวอย่าง/{list[0]?.name ?? "ข่าวดี-01.md"}</code>"
+      · PDF: Server อ่านข้อความออกมาให้ · รูป: {codex ? "แนบไปกับคำสั่งงานของ Codex" : "Claude เปิดดูเอง"}{" "}
+      · กด "ใช้ผลนี้เป็นตัวอย่าง" ในหน้าผลลัพธ์ได้ · แนะนำ 2–5 ไฟล์แบบสั้น
+    </ExampleFiles>
   );
 }
 
@@ -1092,7 +1049,8 @@ function AttachField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execu
  *  kindsOnly: an Agent from the library, which is always Agent / Python / Agent + Python. */
 export function AttachPanel({ ex, setEx, box, kindsOnly }: {
   ex: Executor; setEx: (patch: Partial<Executor>) => void; kindsOnly?: boolean;
-  box: { label: string; requires: string[]; lock: string | null; setPanel: (p: PanelRef | undefined) => void };
+  /** id / flow: the box on the canvas and the open factory (🔌 ✋ ask the Server about them; a library Agent has none) */
+  box: { label: string; requires: string[]; lock: string | null; setPanel: (p: PanelRef | undefined) => void; id?: string; flow?: string };
 }) {
   const [busy, setBusy] = useState("");
   const [readTest, setReadTest] = useState(false);
@@ -1105,6 +1063,7 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
   const t = ex.type;
   const agent = t === "agent" || t === "agent-python";
   const scripted = t === "python" || t === "agent-python";
+  const chat = t === "api" || t === "combine";
   const text = ex.agents_md ?? "";
   const info = agentsMdInfo(text);
   const scripts = ex.scripts ?? [];
@@ -1116,6 +1075,8 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
     if (type === "python" && !ex.main && scripts.length) patch.main = scripts[0].name;
     // a new AI box starts with no extras (item 73); a box made before keeps everything until someone unticks
     if ((type === "agent" || type === "agent-python") && t === "none" && ex.extras === undefined) patch.extras = [];
+    // 🔌 starts with the one company and model the Server has a price for (item 250)
+    if (type === "api" && !(ex.provider && CHAT_MODELS[ex.provider])) Object.assign(patch, CHAT_DEFAULT);
     setEx(patch);
   };
   const loadMd = async (f: File | undefined) => {
@@ -1178,7 +1139,7 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
       <div className="field">
         <label>{kindsOnly ? "แบบของ Agent" : "แปะอะไร"}</label>
         <select value={t} onChange={(e) => pick(e.target.value as Executor["type"])}>
-          {ATTACH_OPTIONS.filter(([v]) => !kindsOnly || v !== "none").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {ATTACH_OPTIONS.filter(([v]) => !kindsOnly || (v !== "none" && v !== "api" && v !== "combine")).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           {OLD_KINDS[t] && <option value={t}>{OLD_KINDS[t]}</option>}
         </select>
         {t === "none" && <div className="muted small">ยังไม่ได้แปะ Agent หรือสคริปต์ ตอนรันกล่องนี้จะส่งของผ่านไปเฉยๆ (ใช้ทดสอบท่อได้)</div>}
@@ -1243,6 +1204,22 @@ export function AttachPanel({ ex, setEx, box, kindsOnly }: {
           <textarea rows={3} placeholder="python my_step.py" value={ex.command ?? ""} onChange={(e) => setEx({ command: e.target.value })} />
         )}
       </div>
+
+      {t === "api" && box.id && <ChatApiField ex={ex} setEx={setEx} flow={box.flow} box={box.id} />}
+      {chat && (
+        // phase 7 item 250 (owner 2 Dec 2026: "กล่องอะ มันควรเป็นกล่องแบบเดิมป่าว ทีมจะได้ไม่งง"): the prompt is not kept in
+        // the box, it comes from the 📝 โจทย์ทีม gate piped in; what the box does with it is said here, nothing more
+        <div className="field">
+          <div className="muted small">
+            {t === "api"
+              ? <>โจทย์มาจากเกต <b>📝 โจทย์ทีม</b> ที่ต่อท่อเข้ากล่องนี้ · Server ส่ง <b>โจทย์ทีม + ไฟล์ข้อความทุกไฟล์ที่ได้รับ</b> ไปให้ AI
+                  แล้วคำตอบไหลออกช่องแรกเป็นข่าวเดิม (บทความ/รหัสข่าว.md)</>
+              : <>โจทย์มาจากเกต <b>📝 โจทย์ทีม</b> ที่ต่อท่อเข้ากล่องนี้ · สคริปต์ของ Server ใส่ <b>โจทย์.md + ทุกไฟล์ที่ได้รับ</b> ลงไฟล์
+                  zip เดียว ครบทุกคำ ไม่มีย่อ (ไม่ใช้ AI ไม่ใช้เครื่อง ไม่เสียเงิน) · ต่อท่อออกไปเกต <b>📝 วางคำตอบ</b>
+                  ให้คนดาวน์โหลด zip ไปวางใน ChatGPT</>}
+          </div>
+        </div>
+      )}
 
       {(agent || t === "python") && (
         <div className="field">
@@ -1550,6 +1527,7 @@ function Inspector(p: Props) {
       {ex.type === "none" && !ex.agent && <EmptySlot boxId={n.id} label={d.label} library={p.library} onPick={p.onPickAgent} />}
       {(ex.agent || ex.type !== "none") && (
         <AttachPanel ex={ex} setEx={setEx} kindsOnly={!!ex.agent} box={{ label: ex.agent?.name ?? d.label, requires: d.requires, lock: p.panelLock ?? null,
+          id: n.id, flow: p.gateActions.flowName,
           // the panel saves a moment after a change: apply it to the box as it is then, not as it was
           setPanel: (panel) => p.onExecutor(n.id, (cur) => { const { panel: _old, ...rest } = cur; return panel ? { ...rest, panel } : rest; }) }} />
       )}

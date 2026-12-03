@@ -61,7 +61,7 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
   const body = path?.steps.map((s, i) => {
     // a new factory or a new run starts a heading (a piece a store carried from an earlier run is still this piece)
     const here = s.kind === "box" ? `${s.flow}|${s.run_id}` : s.kind === "start" ? `${s.flow}|${s.run_id}` : place;
-    const head = s.kind !== "cross" && s.kind !== "gone" && here !== place
+    const head = s.kind !== "cross" && s.kind !== "gone" && s.kind !== "saved" && here !== place
       ? <div className="path-head">โรงงาน <b>{s.flow}</b>{s.kind === "box" && s.run_at ? <> · รอบ {when(s.run_at)}</> : null}</div> : null;
     place = here;
     if (s.kind === "start") return (
@@ -80,7 +80,12 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
               : !s.found ? <span className="lv-warning"> · ระบบไม่ได้จดว่าเป็นชิ้นไหนของโรงงานนั้น (ส่งมาก่อนมีปุ่มนี้ หรือรอบนั้นถูกลบแล้ว)</span> : null}</>}
       </div>);
     if (s.kind === "gone") return <div key={i} className="path-cross small lv-warning">⋯ {s.why} · ก่อนหน้านี้ดูไม่ได้</div>;
-    return <Fragment key={i}>{head}<Station s={s} i={n++} files={files} data={data} go={go}
+    // item 255 (owner 3 Dec 2026: "ถ้างานเข้ากล่องแบ๊คอัพ แล้วรีกลับมา จะไม่สามารถดู "เส้นทาง" ของมันได้อีกเลย"): the runs
+    // above were cleared away; what is above was saved with the copy when it was kept
+    if (s.kind === "saved") return (
+      <div key={i} className="path-cross small" title="รอบรันเดิมถูกเคลียร์ออกจากฐานข้อมูลแล้ว ระบบจึงแสดงเส้นทางที่จดไว้ตอนชิ้นนี้เข้ากล่อง (ไม่มี log)">
+        🗄 ข้างบนคือเส้นทางที่บันทึกไว้ตอนเข้า <b>{s.label}</b>{s.at ? ` เมื่อ ${when(s.at)}` : ""} · รอบรันเดิมถูกเคลียร์ไปแล้ว</div>);
+    return <Fragment key={i}>{head}<Station s={s} i={n++} files={files} data={data} go={s.saved ? undefined : go}
       onSide={(p) => setStack((x) => [...x, { runId: s.run_id, packet: p }])} openLog={(s) => s.log && setReading({
         file: { name: `log ของ ${s.label} ครั้งที่ ${s.log.attempt}.txt`, sha256: s.log.sha256 }, got: [] })} /></Fragment>;
   });
@@ -142,7 +147,7 @@ function Station({ s, i, files, data, go, onSide, openLog }: {
           <span className="muted">รับของทางอื่นด้วย:</span>
           {s.side.map((x) => (
             <span key={x.packet}> · ช่อง <b>{x.port}</b>{x.from ? <> จาก {x.from}</> : null}{" "}
-              {x.missing ? <span className="muted">(ถูกลบแล้ว)</span>
+              {x.missing || s.saved ? <span className="muted">{x.missing ? "(ถูกลบแล้ว)" : "(รอบเดิมถูกเคลียร์แล้ว)"}</span>
                 : <button className="link" onClick={() => onSide(x.packet)} title="ไล่เส้นทางของชิ้นนี้แทน (กด ← กลับ เพื่อกลับมา)">🧭 ดูทางของชิ้นนี้</button>}</span>
           ))}
           {s.side_more > 0 && <span className="muted"> · และอีก {s.side_more.toLocaleString()} ชิ้น</span>}

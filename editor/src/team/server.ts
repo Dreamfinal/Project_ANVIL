@@ -2,9 +2,9 @@
  *  browser, from IndexedDB (team/store.ts) and the server's own Python checks (team/py.ts).
  *  Running, machines and AI jobs do not exist here: those calls get a polite "not here". */
 import { agentInfo, type LibAgent, type LiveOp, type LiveReply } from "../api";
-import { executorRefs, sha256Hex, stateRefs } from "../share/bundle";
+import { executorRefs, nodeRefs, sha256Hex, stateRefs } from "../share/bundle";
 import { shareState } from "../share/state";
-import { flowBlob, loadMember, mainBlob, memberCall, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
+import { flowBlob, loadMember, mainBlob, memberCall, pasteZipFile, memberCommentFile, memberDocUpload, runBlob, uploadMissing, type MemberCallError, type Membership } from "./member";
 import type { Executor, Flow, PanelRef } from "../types";
 import { TEAM_PLACE } from "./mode";
 import { python, type Bridge } from "./py";
@@ -135,6 +135,11 @@ function seenRun(id: string) {
 }
 /** flows whose work sitting at the boxes was looked at here (phase 7 10E): their pieces' files come from there */
 const stockFlows = new Set<string>();
+/** 🧭 a way saved with a 🗄 Backup / 📥 กล่องเก็บของ copy (item 255): its stations' runs were cleared away, so their
+ *  files are asked through the factory that keeps the copy (the "saved" step names it) */
+function savedFlows(got: { steps?: { kind?: string; flow?: string }[] }) {
+  for (const s of got.steps ?? []) if (s.kind === "saved" && s.flow) stockFlows.add(s.flow);
+}
 
 /** 📚 the library of a factory on the owner's machine (phase 7 item 203): every call goes there, with the member key
  *  (the Server decides who may: "แก้และรันได้" to change). The files a changed Agent names go up first; the files
@@ -462,6 +467,13 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     try { return json(await memberCall(mem, "POST", `/api/team/flows/${encodeURIComponent(b)}/power`, await body())); }
     catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
   }
+  // ⏸ เปิดปิดโรงงาน many at once: the factories opened to the team (the Server says which, and who may)
+  if (is("POST", "projects", "power")) {
+    const mem = loadMember();
+    if (!mem) throw new Fail(403, "ยังไม่ได้เข้าทีม");
+    try { return json(await memberCall(mem, "POST", "/api/team/power", await body())); }
+    catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
+  }
 
   // ---- runs, on the owner's machine (phase 7 item 5): passed on with the member key; the owner's Server
   //      decides who may (approved, "แก้และรันได้", a flow opened to the team, stop only your own run)
@@ -572,11 +584,32 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     // as from a run, its stations' files are read through the runs that made them
     if (is("GET", "flows", null, "path")) {
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
-      let got: { steps?: { blob_run?: string | null }[] };
+      let got: { steps?: { blob_run?: string | null; kind?: string; flow?: string }[] };
       try { got = await memberCall(mem, "GET", `/api/team/flows/${encodeURIComponent(b)}/path${query}`); }
       catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
       for (const r of new Set((got.steps ?? []).map((s) => s.blob_run).filter((x): x is string => !!x))) seenRun(r);
+      savedFlows(got);
       return json(got);
+    }
+    // ---- 💰 🔌 ส่ง API · 📝 วางคำตอบ (phase 7 item 250): the spending to read (only the owner allows a box), the stories
+    //      waiting for a person, the zip to drop in the AI's chat page, the pasted answer
+    if (is("GET", "flows", null, "chat-usage")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/chat-usage`);
+    if (is("GET", "flows", null, "paste", null)) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/paste/${encodeURIComponent(seg[3])}`);
+    if (is("GET", "flows", null, "paste", null, null, "zip")) {
+      let r: Response;
+      try { r = await pasteZipFile(mem, `/api/team/flows/${encodeURIComponent(b)}/paste/${encodeURIComponent(seg[3])}/${encodeURIComponent(seg[4])}/zip`); }
+      catch { throw new Fail(502, "ต่อ Server ของเจ้าของไม่ได้"); }
+      if (!r.ok) {
+        const j = await r.json().catch(() => null) as { detail?: unknown } | null;
+        throw new Fail(r.status, typeof j?.detail === "string" ? j.detail : `Server ตอบ HTTP ${r.status}`);
+      }
+      return new Response(await r.arrayBuffer(), { headers: { "Content-Type": "application/zip" } });
+    }
+    if (is("POST", "flows", null, "paste", null, "drop")) {  // 🗑 ลบ ข่าวที่รอ (item 252)
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/paste/${encodeURIComponent(seg[3])}/drop`, await body());
+    }
+    if (is("POST", "flows", null, "paste", null, null, "answer")) {
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/paste/${encodeURIComponent(seg[3])}/${encodeURIComponent(seg[4])}/answer`, await body());
     }
     // ---- the work sitting at the boxes (phase 7 10E): the same for everyone, kept on the owner's machine
     if (method === "GET" && a === "flows" && c === "stock" && (seg.length === 3 || seg.length === 4)) {
@@ -624,10 +657,11 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       if (c === "path") {
         // 🧭 ดูเส้นทาง (phase 7 item 200): its stations' files are of other runs, other factories too; the runs said
         // become runs looked at, so a file of a station is asked through the run that made it
-        let got: { steps?: { blob_run?: string | null }[] };
+        let got: { steps?: { blob_run?: string | null; kind?: string; flow?: string }[] };
         try { got = await memberCall(mem, "GET", `/api/team/runs/${encodeURIComponent(b)}/path${query}`); }
         catch (e) { const ce = e as MemberCallError; throw new Fail(ce.status || 502, ce.message); }
         for (const r of new Set((got.steps ?? []).map((s) => s.blob_run).filter((x): x is string => !!x))) seenRun(r);
+        savedFlows(got);
         return json(got);
       }
       return pass("GET", `/api/team/runs/${encodeURIComponent(b)}${c ? `/${c}${query}` : ""}`);
@@ -662,7 +696,8 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     //      changes hold come down before the editor needs them
     if (is("POST", "live", null, "sync")) {
       const q = (await body()) as { ops?: LiveOp[] };
-      await up([...new Set((q.ops ?? []).flatMap((o) => executorRefs(o.set?.executor as Executor | undefined)))]);
+      // a box's files and a 📝 โจทย์ทีม gate's examples (item 250)
+      await up([...new Set((q.ops ?? []).flatMap((o) => nodeRefs(o.set as Parameters<typeof nodeRefs>[0])))]);
       let r: LiveReply;
       try { r = await memberCall<LiveReply>(mem, "POST", `/api/team/live/${encodeURIComponent(b)}/sync`, q); }
       catch (e) {
@@ -670,9 +705,9 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
         // renamed (phase 7 item 84): the new name goes along, the editor opens it
         throw new Fail(ce.status || 502, ce.message, ce.code === "RENAMED" ? { code: ce.code, issues: (ce.body as { issues?: unknown } | undefined)?.issues } : undefined);
       }
-      const refs = [...(r.ops ?? []).flatMap((o) => executorRefs(o.set?.executor as Executor | undefined)),
-        ...(r.doc?.nodes ?? []).flatMap((n) => executorRefs(n.executor)),
-        ...r.fix.flatMap((f) => executorRefs((f.v as { executor?: Executor } | null)?.executor))];
+      const refs = [...(r.ops ?? []).flatMap((o) => nodeRefs(o.set as Parameters<typeof nodeRefs>[0])),
+        ...(r.doc?.nodes ?? []).flatMap((n) => nodeRefs(n)),
+        ...r.fix.flatMap((f) => nodeRefs(f.v as Parameters<typeof nodeRefs>[0]))];
       for (const sha of new Set(refs)) {
         if (await store.hasBlob(sha)) continue;
         const data = await flowBlob(mem, b, sha);
