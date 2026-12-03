@@ -153,17 +153,18 @@ export function PasteAnswerField({ flow, gate, label }: { flow?: string; gate: s
   }, [flow, gate, open]);
   return (
     <div className="field hand-field">
-      <label>วิธีใช้เกตนี้</label>
-      <ol className="hand-steps">
-        <li>กดปุ่ม <b>📝 เปิดข่าวที่รอ</b> ข้างล่าง</li>
-        <li>ที่ข่าวที่จะทำ กด <b>⬇ ดาวน์โหลด zip</b></li>
-        <li>เปิด ChatGPT ลากไฟล์ zip ใส่ พิมพ์ให้ทำตามโจทย์.md ในนั้น แล้วส่ง รอจนตอบเสร็จ</li>
-        <li>ก๊อบคำตอบของ ChatGPT กลับมาวางในช่องใต้ข่าวนั้น แล้วกด <b>ส่งคำตอบ</b></li>
-      </ol>
+      {/* the button first, at the top of the side panel (owner 3 Dec 2026: no scrolling down to it) */}
       <div className="row-btns">
         <button className="primary" disabled={!flow} onClick={() => setOpen(true)}>
           📝 เปิดข่าวที่รอ{n === null ? "" : n ? ` (${n} ข่าว)` : " (ยังไม่มี)"}</button>
       </div>
+      <label>วิธีใช้เกตนี้</label>
+      <ol className="hand-steps">
+        <li>กดปุ่ม <b>📝 เปิดข่าวที่รอ</b> ข้างบน</li>
+        <li>ที่ข่าวที่จะทำ กด <b>⬇ ดาวน์โหลด zip</b></li>
+        <li>เปิด ChatGPT ลากไฟล์ zip ใส่ พิมพ์ให้ทำตามโจทย์.md ในนั้น แล้วส่ง รอจนตอบเสร็จ</li>
+        <li>ก๊อบคำตอบของ ChatGPT กลับมาวางในช่องใต้ข่าวนั้น แล้วกด <b>ส่งคำตอบ</b></li>
+      </ol>
       <div className="muted small">zip = ที่กล่อง 📋 รวมโจทย์ ทำให้: <b>โจทย์.md</b> (โจทย์ทีม) + <b>ตัวอย่าง/</b> (ถ้าทีมแนบ)
         + ไฟล์ทุกไฟล์ของข่าว ครบทุกคำ ไม่มีย่อ ·
         คำตอบไหลออกจากเกตนี้เป็นข่าวเดิม · ไม่ใช้เงินของ Server ·

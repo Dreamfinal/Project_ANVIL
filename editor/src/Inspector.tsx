@@ -536,6 +536,8 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
   return (
     <div className="inspector">
       <h3>เกต · {info?.name}</h3>
+      {/* 📝 วางคำตอบ: its button first, above the name and help (owner 3 Dec 2026: "มันอยู่ข้างล่าง ฉันขี้เกียจเลื่อนสกอเม้าท์") */}
+      {d.gtype === "paste" && c.mode !== "prompt" && <PasteAnswerField flow={actions.flowName} gate={id} label={d.label} />}
       {d.gtype === "not" ? (
         <div className="not-ready">ยังทำไม่เสร็จ<br />หา use case ใช้งานไม่ได้ เลยยังไม่ทำ
           <small>วางบนผังเพื่อลองไอเดียได้ แต่ถ้าต่อท่อเข้า NOT ผังจะยังรันไม่ได้</small></div>
@@ -743,7 +745,6 @@ function GateInspector({ id, d, set, actions, onRemovePort, onDelete }: {
       {d.gtype === "backup" && <BackupFields id={id} c={c} cfg={cfg} actions={actions} />}
       {d.gtype === "paste" && c.mode === "prompt" && <PromptGateField text={c.text ?? ""} setText={(text) => cfg({ text })}
         examples={c.examples ?? []} setExamples={(examples) => cfg({ examples: examples.length ? examples : undefined })} />}
-      {d.gtype === "paste" && c.mode !== "prompt" && <PasteAnswerField flow={actions.flowName} gate={id} label={d.label} />}
       {(d.gtype === "valve" || d.gtype === "or" || d.gtype === "xor") && actions.makeStore && !(actions.outWired?.(id) ?? true) && (
         <div className="field">
           <label>เกตนี้อยู่ปลายผัง</label>
