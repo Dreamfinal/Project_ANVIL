@@ -1459,7 +1459,8 @@ class JobProgress(Strict):
     quiet: int | None = None
 
 
-class WriterLease(Strict):
+class ChatLease(Strict):
+    """The worker holding a 🔌 ส่ง API job asks the Server for its answer with the job's lease token."""
     token: Token
 
 

@@ -41,7 +41,7 @@ from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentResto
                      StockBackup, StockDelete, StockOrder, StockPathQuery, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      MemberRoleSet, TeamPublish, TeamRunGroup, TeamRunGroupOn, TeamRunOn, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
-                     TeamValveSet, ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, WriterLease, ChatAllow, PasteAnswer, PasteDrop, thai_errors)
+                     TeamValveSet, ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, ChatLease, ChatAllow, PasteAnswer, PasteDrop, thai_errors)
 from .compile import compile_flow
 from .gunzip import GunzipBody
 from .installer import KitIncomplete
@@ -4734,26 +4734,8 @@ def job_piece_path_file(job_id: str, sha: str, may_see=Depends(require_path_job)
         raise HTTPException(404, "ไฟล์นี้ไม่อยู่ในคลังแล้ว") from None
 
 
-@app.get("/api/news-writer/usage", dependencies=[Depends(require_admin)])
-def news_writer_usage() -> dict[str, Any]:
-    from .paid_writer import usage_report
-    return usage_report(DATA_DIR)
-
-
-@app.post("/api/worker/jobs/{job_id}/news-draft")
-def paid_news_draft(job_id: str, body: WriterLease, worker=Depends(require_worker)) -> dict[str, Any]:
-    from . import paid_writer
-    db = q.on_job(get_db(), job_id)
-    if db.flow != paid_writer.FLOW:
-        raise HTTPException(403, "ผังนี้ไม่มีสิทธิ์ใช้นักเขียน API")
-    try:
-        return paid_writer.write(DATA_DIR, db, job_id, worker, body.token)
-    except paid_writer.WriterError as e:
-        raise HTTPException(e.status, str(e)) from None
-
-
 @app.post("/api/worker/jobs/{job_id}/chat-answer")
-def chat_api_answer(job_id: str, body: WriterLease, worker=Depends(require_worker)) -> dict[str, Any]:
+def chat_api_answer(job_id: str, body: ChatLease, worker=Depends(require_worker)) -> dict[str, Any]:
     """🔌 ส่ง API (phase 7 item 250): the worker holding the job asks, the Server asks the AI company with its own key
     and gives back the answer as files ({port, folder, files, tokens})."""
     from .chatbox import api_answer

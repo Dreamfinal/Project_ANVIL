@@ -9,7 +9,7 @@ Owner 2 Dec 2026: "เฝ้า 3 ส่งอะไรมา เอามาบ
                └─► [🔌 ส่ง API] ─────────────────► …    reads the gate's text for every story (prompt())
 
 - api: the Server asks the AI company itself (a worker only asks the Server, the key never leaves it). Money: the paid
-  writer's book (paid_writer.ledger) and its one monthly budget; the owner allows each box (allow()); only runs of the
+  book (ledger()) and its one monthly budget, both set on the Server with chat_api_admin.py; the owner allows each box (allow()); only runs of the
   owner and of a 🛡 แอดมิน may spend (owner 2 Dec 2026: "ให้เฉพาะฉัน(เครื่องนี้) และคนที่เป็น admin เท่านั้น").
 - combine: no machine takes the job (by_server, queue._may_take); the Server packs the gate's text and every file
   the box received, byte for byte, into one zip โจทย์/<story>.zip (combine_due, from gates.tick) and it goes on.
@@ -27,14 +27,15 @@ import io
 import json
 import re
 import secrets
+import sqlite3
 import zipfile
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from . import blobs, queue as q
 from .compile import CHAT_MODELS as MODELS, EXAMPLES_DIR, example_refs
-from .paid_writer import KEY_FILE, Rejected, WriterError, ledger
 from .secretbox import store_get
 from .stock import ALL, _Every, _log as stock_log
 
@@ -51,7 +52,47 @@ ASK_LINE = (f"ทำตามไฟล์ {PROMPT_NAME} ในไฟล์ zip �
             "ใช้ไฟล์อื่นใน zip เป็นหลักฐาน")  # what a person types with the zip (the editor's ChatBox.ASK_LINE)
 STORY_RE = re.compile(r"[A-Za-z0-9._-]{1,80}")
 THB_PER_USD = 34.0  # for the 💰 sign only ("≈ บาท"); the bill is in USD
-TIMEOUT = 480  # s the Server waits for the AI company (worker client waits 510, as for the paid writer)
+TIMEOUT = 480  # s the Server waits for the AI company (the worker waits 510 for the Server)
+
+
+# The key and the book kept the names they had under the old Sol API writer (removed 3 Dec 2026, owner: "ลบทิ้งไปเลย
+# เขียนใหม่เอาได้"): the files on the Server are these, with this month's spending in them.
+KEY_FILE = "openai-writer-key.json"
+LEDGER_FILE = "openai-writer.sqlite"
+
+
+class SendError(Exception):
+    """Asking the AI company failed before a clear answer."""
+    def __init__(self, status: int, message: str):
+        self.status = status
+        super().__init__(message)
+
+
+class Rejected(SendError):
+    """The AI company declined before answering (401, 403, 429): nothing spent; chat_api_admin.py retry-rejected
+    lets the same job ask again."""
+
+
+@contextmanager
+def ledger(directory: Path):
+    """The book of every paid call and the one monthly budget, on the Server's disk (not in Mongo): restoring a
+    factory backup must not roll back a charge or erase the evidence that a request already started."""
+    with closing(sqlite3.connect(directory / LEDGER_FILE, timeout=15)) as db:
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS policy (
+                id INTEGER PRIMARY KEY CHECK(id=1), usd INTEGER NOT NULL DEFAULT 0,
+                version TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '');
+            INSERT OR IGNORE INTO policy(id) VALUES(1);
+            CREATE TABLE IF NOT EXISTS calls (
+                digest TEXT PRIMARY KEY, job TEXT NOT NULL, run TEXT NOT NULL, model TEXT NOT NULL,
+                started TEXT NOT NULL, state TEXT NOT NULL, amount INTEGER NOT NULL,
+                receipt TEXT, usage TEXT, answer TEXT,
+                flow TEXT NOT NULL DEFAULT '', box TEXT NOT NULL DEFAULT '', story TEXT NOT NULL DEFAULT '');
+            CREATE TABLE IF NOT EXISTS api_boxes (flow TEXT NOT NULL, box TEXT NOT NULL, by TEXT NOT NULL,
+                at TEXT NOT NULL, PRIMARY KEY(flow, box));
+        """)
+        yield db
 
 
 class ChatError(Exception):
@@ -178,7 +219,7 @@ def allow(directory: Path, flow: str, box: str, on: bool, by: str) -> dict[str, 
 def post(provider: str, key: str, wire: bytes, project: str) -> dict[str, Any]:
     """One Chat Completions call (the Responses API answered HTTP 500 twice for chat-latest on 23 Nov 2026)."""
     if provider != "openai":
-        raise WriterError(422, f"ยังไม่รองรับ {provider}")
+        raise SendError(422, f"ยังไม่รองรับ {provider}")
     client = http.client.HTTPSConnection("api.openai.com", timeout=TIMEOUT)
     try:
         client.request("POST", "/v1/chat/completions", body=wire,
@@ -188,7 +229,7 @@ def post(provider: str, key: str, wire: bytes, project: str) -> dict[str, Any]:
         if response.status in (401, 403, 429):
             raise Rejected(502, f"OpenAI ปฏิเสธคำขอ HTTP {response.status} กรุณาตรวจคีย์ สิทธิ์ หรือโควตา")
         if response.status != 200:
-            raise WriterError(502, f"OpenAI ตอบ HTTP {response.status} เก็บรายการไว้ตรวจยอดก่อนส่งใหม่")
+            raise SendError(502, f"OpenAI ตอบ HTTP {response.status} เก็บรายการไว้ตรวจยอดก่อนส่งใหม่")
         return json.loads(response.read())
     finally:
         client.close()
@@ -268,7 +309,7 @@ def api_answer(directory: Path, central, job_id: str, worker: dict[str, Any], to
             with db:
                 db.execute("UPDATE calls SET state='rejected',amount=0 WHERE digest=?", (digest,))
             raise ChatError(502, str(e)) from None
-        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError, WriterError):
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, IndexError, SendError):
             raise ChatError(502, "ยังยืนยันผลจาก OpenAI ไม่ได้ เก็บวงเงินไว้และไม่ส่งซ้ำ ให้เจ้าของตรวจยอดก่อน") from None
     if not done:
         why = "ยาวเกิน" if choice.get("finish_reason") == "length" else "ไม่ครบ"

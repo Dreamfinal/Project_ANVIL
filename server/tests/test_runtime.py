@@ -3094,10 +3094,10 @@ else:
     def test_r4b_wrong_line_points_at_the_guide_file_and_the_closing_line_matches(self):
         """run_30419940 / job_30419940_1a82806c (14 Nov 2026): "ไม่ผ่าน" said "กลับไปอ่าน AGENTS.md" and the agent looked
         for a file that is not in the job folder. Now the job's AGENTS.md (panel values in) is a file in the job folder,
-        and "ไม่ผ่าน" names its full path and the line: a "-" put in front of line 59 is fixed from that file in the
-        same session. And a long log (more than 200 KB after the pass) still ends with the line of the last check,
+        and "ไม่ผ่าน" names its full path and the line: line 59 copied short (that day a "-" put in front, forgiven
+        since 27 Nov 2026) is fixed from that file in the same session. And a long log (more than 200 KB after the pass) still ends with the line of the last check,
         not "ไม่ผ่านจนจบงาน"."""
-        md = "# หน้าที่\n" + "\n" * 57 + "LIVE LIVE_DASH_ONCE BIG_LOG ใช้ต้นฉบับของรอบนี้เท่านั้น\n\nห้ามเดา\n"
+        md = "# หน้าที่\n" + "\n" * 57 + "LIVE LIVE_SHORT_ONCE BIG_LOG ใช้ต้นฉบับของรอบนี้เท่านั้น\n\nห้ามเดา\n"
         self.assertEqual([i + 1 for i, ln in enumerate(md.split("\n")) if ln.strip()], [1, 59, 61], "the lines checked")
         self.workers(1, ["r4b"], env=self.FAKE)
         f = flow([box("ag", requires=["r4b"], executor={"type": "agent", "provider": "codex", "agents_md": md})], [])

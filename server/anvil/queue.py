@@ -2226,11 +2226,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
     inputs = {port: [{"packet": pid, "items": pkts[pid].get("items") or [], "data": pkts[pid].get("data"),
                       "from": from_label(pkts[pid]), "leg": pkts[pid].get("leg")}
                      for pid in ids if pid in pkts] for port, ids in job["inputs"].items()}
-    from .paid_writer import FLOW, BOX
-    # This 6.2 accepts an answer alongside its prepared packet. Other Python boxes
-    # follow their own executor, including other factories with the same box id.
-    return {**({"server_news_draft": True} if db.flow == FLOW and job["box"] == BOX else {}),
-            "job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
+    return {"job_id": job["_id"], "token": token, "attempt": job["attempt"], "run_id": job["run_id"],
             "lease_seconds": job.get("lease_seconds", LEASE_SECONDS), "expires_at": job["lease"]["expires_at"].isoformat(),
             "box": {"id": job["box"], **{k: spec[k] for k in ("label", "inputs", "outputs", "trigger")},
                     "executor": _with_pick(db, job, with_agents(db, spec["executor"]))},

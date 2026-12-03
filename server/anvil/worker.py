@@ -1829,16 +1829,6 @@ class Job:
             main = ex.get("main") or ""
             if main not in tools:
                 raise RuntimeError(f"ไม่พบไฟล์หลัก {main}")
-            if self.j.get("server_news_draft"):
-                packet, = in_dirs["in"].rglob("packet.json")
-                client = Client(self.c.server, self.c.key, timeout=510)
-                try:
-                    draft = client.json("POST", f"/api/worker/jobs/{self.j['job_id']}/news-draft",
-                                        {"token": self.j["token"]})
-                finally:
-                    client._drop()
-                with (packet.parent / "answer.json").open("x", encoding="utf-8") as out:
-                    json.dump(draft, out, ensure_ascii=False)
             # -X utf8: open() reads/writes UTF-8 by default, so Thai text works on every machine
             self._run_process([sys.executable, "-X", "utf8", str(tools[main].relative_to(self.dir))],
                               shell=False, timeout=ex.get("timeout") or 1800)

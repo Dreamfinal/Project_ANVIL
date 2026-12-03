@@ -213,9 +213,11 @@ if "_ยืนยันการอ่าน.json" in prompt and "NO_RECEIPT" no
         said = live_result(tries)
         wrong = [int(n) for n in re.findall(r"บรรทัด (\d+) ที่คุณเขียนมา", said)]
         live_seen.append(f"แก้บรรทัด {wrong}")
-    if "LIVE_DASH_ONCE" in prompt:  # like 14 Nov 2026: a "-" put in front of a line; the result names the file and line
+    if "LIVE_SHORT_ONCE" in prompt:  # like 14 Nov 2026: a line copied wrong; the result names the file and line.
+        # That day it was a "-" put in front, but since 27 Nov 2026 a list dash is forgiven (check_receipt.loose),
+        # so the copy here drops the line's last word, which still fails
         bad = dict(lines)
-        bad[str(asked[1])] = "- " + md[asked[1]]
+        bad[str(asked[1])] = md[asked[1]].rsplit(" ", 1)[0]
         receipt.write_text(json.dumps({"บรรทัด": bad, "หัวข้อ": heads}, ensure_ascii=False), encoding="utf-8")
         tries += 1
         said = live_result(tries)

@@ -23,7 +23,7 @@ from anvil import blobs, chatbox  # noqa: E402
 from anvil import queue as q  # noqa: E402
 from anvil import store  # noqa: E402
 from anvil.compile import compile_flow  # noqa: E402
-from anvil.paid_writer import ledger  # noqa: E402
+from anvil.chatbox import ledger  # noqa: E402
 
 MONGO_URI = "mongodb://127.0.0.1:27027/?directConnection=true"
 TEAM_PROMPT = "# หน้าที่\nเขียนข่าวไทยจากหลักฐานในไฟล์ที่แนบ"
