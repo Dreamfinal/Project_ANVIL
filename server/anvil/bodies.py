@@ -1129,22 +1129,11 @@ class UnusedFilesDelete(Strict):
     all: Literal[True]
 
 
-class PublishAgent(Strict):
-    """An Agent a member's flow carries (share/state.ts ShareAgent): its work goes into the boxes that hold it."""
-    id: Text
-    name: Annotated[str, StringConstraints(max_length=200)]
-    category: Annotated[str, StringConstraints(max_length=200)]
-    total: Annotated[int, Field(ge=0, le=100_000)]
-    def_: dict[str, Any] = Field(alias="def")
-
-
 class TeamPublish(Strict):
     """The flow as the member drew it in the team web: a version to run, its boxes' Agents from the factory library
-    (phase 7 item 221). agents: what a team web from before item 221 still sends, the copies its browser keeps.
-    Not used to run (they were the bug), only to tell that page which Agents it holds old. Kept just until the
-    new team web is on Cloudflare, then taken out (left out here = the new web)."""
+    (phase 7 item 221). The flow only: the Agent copies a team web from before item 221 sent as `agents` are refused
+    since that web left Cloudflare (team web build 202612080602, phase 8)."""
     flow: FlowDoc
-    agents: Annotated[list[PublishAgent], Field(max_length=MAX_IDS)] | None = None
 
 
 class NoteCreate(Strict):

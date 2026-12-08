@@ -167,11 +167,10 @@ def member_flow(db: Database, name: str, flow: Any) -> dict[str, Any]:
     return {**flow, "name": name, "nodes": nodes}
 
 
-def stale_boxes(db: Database, name: str, flow: dict[str, Any], agents: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """The boxes whose Agent, as the team web sent it, is not the factory library's now: what that page would have
-    run before phase 7 item 221. The run takes the library's anyway; the page is told (and reads those Agents
-    again) so what it shows is what ran. agents = the copies a team web from before item 221 still sends (the same
-    Agent in a box when none is sent)."""
+def stale_boxes(db: Database, name: str, flow: dict[str, Any]) -> list[dict[str, str]]:
+    """The boxes whose Agent, as the team web's flow holds it, is not the factory library's now: what that page
+    would have run before phase 7 item 221. The run takes the library's anyway; the page is told (and reads those
+    Agents again) so what it shows is what ran."""
     from . import store
     from .agent_refs import agent_rev, box_agent
     f = store.for_flow(db, name, create=False)
@@ -179,14 +178,13 @@ def stale_boxes(db: Database, name: str, flow: dict[str, Any], agents: list[dict
     if f is None or not ids:
         return []
     lib = {a["_id"]: agent_rev(a["name"], a["def"]) for a in f.agents.find({"_id": {"$in": list(ids)}}, {"name": 1, "def": 1})}
-    sent = {a["id"]: agent_rev(a["name"], _md_back(db, a["def"], f"Agent {a['name']}")) for a in agents}
     out = []
     for n in flow.get("nodes") or []:
         aid = box_agent(n)
         if aid not in lib:
             continue  # not in the library: the box runs the copy it holds, as ever
         ex = {k: v for k, v in n["executor"].items() if k != "agent"}
-        had = sent.get(aid) or agent_rev(n["executor"]["agent"].get("name") or aid, ex)
+        had = agent_rev(n["executor"]["agent"].get("name") or aid, ex)
         if had != lib[aid]:
             out.append({"box": str(n.get("label") or n.get("id")), "agent": aid})
     return out

@@ -1900,7 +1900,7 @@ def team_publish(name: str, body: TeamPublish, member: dict[str, Any] = Depends(
     from .teamshare import member_flow, stale_boxes
     db = get_db()
     flow = member_flow(db, name, body.flow.doc())
-    stale = stale_boxes(db, name, flow, [a.model_dump(by_alias=True) for a in body.agents or []])
+    stale = stale_boxes(db, name, flow)
     return {**q.publish(db, name, flow), "stale": stale}
 
 

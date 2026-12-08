@@ -161,7 +161,7 @@ class RuntimeTests(unittest.TestCase):
 
         def start(f, inputs, **kw):
             v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(fname) + "/publish",
-                         {"flow": {**f, "name": fname}, "agents": []}, headers=key)
+                         {"flow": {**f, "name": fname}}, headers=key)
             return web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": inputs, **kw}, headers=key)["run_id"]
         return start
 
@@ -1415,7 +1415,7 @@ class RuntimeTests(unittest.TestCase):
         boss_pc = next(w["worker_id"] for w in self.admin.json("GET", "/api/workers")["workers"] if "-locked" in w["name"])
         name = "r7b-ทีม"
         self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": name}}, upsert=True)
-        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": {**f, "name": name}, "agents": []}, headers=key)
+        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": {**f, "name": name}}, headers=key)
         with self.assertRaises(ApiError) as e:
             web.json("POST", "/api/team/runs/on", {"version_id": v["version_id"], "inputs": one, "workers": [boss_pc],
                                                     "ai": {"provider": "claude"}}, headers=key)
@@ -6686,11 +6686,11 @@ else:
 
         # only a flow opened to the team, nothing that reaches other factories
         with self.assertRaises(ApiError) as e:
-            web.json("POST", "/api/team/flows/" + urllib.parse.quote("ลับ") + "/publish", {"flow": f, "agents": []}, headers=key)
+            web.json("POST", "/api/team/flows/" + urllib.parse.quote("ลับ") + "/publish", {"flow": f}, headers=key)
         self.assertEqual(e.exception.status, 404)
         sending = {**f, "nodes": f["nodes"] + [gate("S", "send", ["in"], [], factory="x", inbox="y")]}
         with self.assertRaises(ApiError) as e:
-            web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": sending, "agents": []}, headers=key)
+            web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": sending}, headers=key)
         self.assertEqual((e.exception.status, e.exception.code), (422, "MEMBER_SEND"))
 
         # the member's files go up first (only what is missing), then the run
@@ -6705,7 +6705,7 @@ else:
         with urllib.request.urlopen(req, timeout=30) as resp:
             self.assertTrue(json.loads(resp.read())["stored"])
         self.assertEqual(web.json("POST", "/api/team/blobs/missing", {"shas": [digest]}, headers=key)["missing"], [])
-        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f, "agents": []}, headers=key)
+        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f}, headers=key)
         run = web.json("POST", "/api/team/runs", {"version_id": v["version_id"], "inputs": [
             {"box": "A", "port": "in", "items": [{"name": "ข่าว.txt", "sha256": digest, "size": len(data)}], "data": None}]},
             headers=key)["run_id"]
@@ -6851,7 +6851,7 @@ else:
         name = "m3d-ทีม"
         self.db.central.settings.update_one({"_id": "team_share"}, {"$addToSet": {"names": name}}, upsert=True)
         f = {**flow([box("A", requires=[tag])], []), "name": name}
-        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f, "agents": []}, headers=key)
+        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f}, headers=key)
         one = {"box": "A", "port": "in", "blank": True, "data": {"n": 1}}
         on = {"version_id": v["version_id"], "inputs": [one], "workers": [boss_pc]}
 
@@ -6944,14 +6944,12 @@ else:
         plain = {"type": "agent", "provider": "codex", "agents_md": md}  # a box with no Agent of the library
         plain_ref = {"type": "agent", "provider": "codex", "agents_md_ref": ref}
         nodes = lambda a, b: [box("A", executor=a), box("B", executor=b)]  # noqa: E731
-        agent = lambda d: {"id": "ag_m3c", "name": "นักข่าว", "category": name, "total": 1,  # noqa: E731
-                           "def": {k: v for k, v in d.items() if k != "agent"}}
-        publish = lambda a, b, d: web.json("POST", f"/api/team/flows/{qn}/publish", {  # noqa: E731
-            "flow": {**flow(nodes(a, b), []), "name": name}, "agents": [agent(d)]}, headers=key)
+        publish = lambda a, b: web.json("POST", f"/api/team/flows/{qn}/publish", {  # noqa: E731
+            "flow": {**flow(nodes(a, b), []), "name": name}}, headers=key)
 
         # not uploaded yet: refused in Thai, never run as an empty box
         with self.assertRaises(ApiError) as e:
-            publish(ex_ref, plain_ref, ex_ref)
+            publish(ex_ref, plain_ref)
         self.assertEqual((e.exception.status, e.exception.code), (422, "AGENTS_MD_MISSING"))
         self.assertIn("ยังไม่ถึงเครื่องหัวหน้า", str(e.exception))
         req = urllib.request.Request(f"{self.url}/api/team/blobs/{ref['sha256']}", data=data, method="PUT",
@@ -6965,15 +6963,15 @@ else:
                           ({**plain_ref, "agents_md_ref": {**ref, "size": "5"}}, "AGENTS_MD_REF"),
                           ({**plain_ref, "agents_md_ref": {**ref, "extra": 1}}, "AGENTS_MD_REF")):
             with self.assertRaises(ApiError) as e:
-                publish(ex_ref, bad, ex_ref)
+                publish(ex_ref, bad)
             self.assertEqual((e.exception.status, e.exception.code), (422, code), bad)
 
         def texts(vid):
             v = self.db.flow_versions.find_one({"_id": vid})
             return [q.agents_text(self.db.central, v["compiled"]["boxes"][b]["executor"]) for b in ("A", "B")]  # files: central
 
-        with_refs = publish(ex_ref, plain_ref, ex_ref)["version_id"]
-        with_text = publish(agent_ex, plain, agent_ex)["version_id"]  # a team web from before keeps working
+        with_refs = publish(ex_ref, plain_ref)["version_id"]
+        with_text = publish(agent_ex, plain)["version_id"]  # a team web from before keeps working
         self.assertEqual(texts(with_refs), [md, md], "the boxes get the text, every character")
         self.assertEqual(texts(with_refs), texts(with_text), "the same version either way")
 
@@ -7004,18 +7002,16 @@ else:
             v = self.db.flow_versions.find_one({"_id": vid})
             return [q.agents_text(self.db.central, v["compiled"]["boxes"][b]["executor"]) for b in ("A", "B")]
 
-        stale_page = {"id": "ag_m3e1234", "name": "นักเขียน", "category": name, "total": 1, "def": old}
-        for sent in ({"flow": drawn, "agents": [stale_page]},  # a team web from before item 221: its browser's copy
-                     {"flow": drawn}):                         # the new team web: the flow only
-            v = web.json("POST", f"/api/team/flows/{qn}/publish", sent, headers=key)
-            self.assertEqual(texts(v["version_id"]), [new["agents_md"], own["agents_md"]],
-                             "the library's Agent runs; a box whose Agent is not in the library keeps its own")
-            self.assertEqual(v["stale"], [{"box": "A", "agent": "ag_m3e1234"}], sent.keys())
+        v = web.json("POST", f"/api/team/flows/{qn}/publish", {"flow": drawn}, headers=key)
+        self.assertEqual(texts(v["version_id"]), [new["agents_md"], own["agents_md"]],
+                         "the library's Agent runs; a box whose Agent is not in the library keeps its own")
+        self.assertEqual(v["stale"], [{"box": "A", "agent": "ag_m3e1234"}])
         fresh = {**drawn, "nodes": [box("A", executor=held(new, "ag_m3e1234", "นักเขียน")), drawn["nodes"][1]]}
         v = web.json("POST", f"/api/team/flows/{qn}/publish", {"flow": fresh}, headers=key)
         self.assertEqual(v["stale"], [], "a page holding the library's copy is not told anything")
-        with self.assertRaises(ApiError) as e:  # wrong values still refused, never guessed
-            web.json("POST", f"/api/team/flows/{qn}/publish", {"flow": drawn, "agents": "all"}, headers=key)
+        stale_page = {"id": "ag_m3e1234", "name": "นักเขียน", "category": name, "total": 1, "def": old}
+        with self.assertRaises(ApiError) as e:  # a team web from before item 221 (its browser's copies): refused now
+            web.json("POST", f"/api/team/flows/{qn}/publish", {"flow": drawn, "agents": [stale_page]}, headers=key)
         self.assertEqual(e.exception.status, 422)
 
     def test_m4_a_member_sends_to_another_factory_and_it_runs_on_their_machine(self):
@@ -7039,10 +7035,10 @@ else:
         share("m4-ส่ง")
         qa = urllib.parse.quote("m4-ส่ง")
         with self.assertRaises(ApiError) as e:
-            web.json("POST", f"/api/team/flows/{qa}/publish", {"flow": fa, "agents": []}, headers=key)
+            web.json("POST", f"/api/team/flows/{qa}/publish", {"flow": fa}, headers=key)
         self.assertEqual(e.exception.code, "MEMBER_SEND", "the other factory is not open to the team yet")
         share("m4-รับ")
-        v = web.json("POST", f"/api/team/flows/{qa}/publish", {"flow": fa, "agents": []}, headers=key)
+        v = web.json("POST", f"/api/team/flows/{qa}/publish", {"flow": fa}, headers=key)
         mine = self.db.central.members.find_one({"_id": r["member_id"]})["worker_id"]
         workers_of = lambda rid: {(j.get("lease") or {}).get("worker") for j in self.db.factory("m4-รับ").jobs.find({"run_id": rid})}  # noqa: E731
 
@@ -7078,7 +7074,7 @@ else:
         self.assertEqual(self.admin.json("GET", "/api/flows/m4-รับ/inbox")["waiting"], {}, "not in the owner's inbox")
         qb = urllib.parse.quote("m4-รับ")
         self.assertEqual(web.json("GET", f"/api/team/flows/{qb}/stock", headers=key)["boxes"]["B"]["ready"], 1)
-        vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb, "agents": []}, headers=key)
+        vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb}, headers=key)
         r2 = web.json("POST", "/api/team/runs/box", {"version_id": vb["version_id"], "box": "B"}, headers=key)
         self.assertEqual(r2["inputs"], 1)
         self.wait(r2["run_id"], timeout=60)
@@ -7115,7 +7111,7 @@ else:
         r0 = self._run_as("m4b-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}], inbox=True)
         self.assertEqual(r0["from_inbox"], 0, "the owner's run does not take the member's piece")
         self.admin.json("POST", f"/api/runs/{r0['run_id']}/cancel", {})
-        vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb, "agents": []}, headers=key)
+        vb = web.json("POST", f"/api/team/flows/{qb}/publish", {"flow": fb}, headers=key)
         r2 = web.json("POST", "/api/team/runs/box", {"version_id": vb["version_id"], "box": "B"}, headers=key)
         self.assertEqual(r2["inputs"], 1)
         self.wait(r2["run_id"], timeout=60)
@@ -7177,7 +7173,7 @@ else:
 
         # a member's run: every Agent box gets that Main
         f = {**flow([box("A", executor={"type": "agent", "agents_md": "# หน้าที่\nช่วย\n"})], []), "name": name}
-        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f, "agents": []}, headers=keys["edit"])
+        v = web.json("POST", "/api/team/flows/" + urllib.parse.quote(name) + "/publish", {"flow": f}, headers=keys["edit"])
         built = qq._version(self.db.central, v["version_id"])["compiled"]["boxes"]["A"]["executor"]["built"]
         self.assertIn("ตอบเป็นภาษาอังกฤษ", json.loads(panelstore.read_blob(self.db.central, built["sha256"]))["text"])
 
