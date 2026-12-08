@@ -1,6 +1,6 @@
 """ANVIL job queue: runs, packets, jobs, leases and routing along the published graph.
 
-Guarantees (see docs/DESIGN-phase1.md section 5):
+Guarantees (see docs/archive/DESIGN-phase1.md section 5):
 - a READY job is handed to exactly one worker at a time (compare-and-swap inside a transaction)
 - every claim gets a fresh secret token; only the current token may heartbeat / complete / fail,
   so a worker whose lease expired can never commit late results

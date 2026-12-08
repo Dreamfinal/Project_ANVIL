@@ -17,7 +17,7 @@ export type FileRef = { name: string; sha256: string; size: number };
  *  (words = 0: nothing readable, e.g. a scanned PDF) */
 export type ExampleRef = FileRef & { text?: { sha256: string; size: number; pages: number; words: number } };
 
-// ---- control panel (phase 4, docs/DESIGN-phase4.md 3.1) ----
+// ---- control panel (phase 4, docs/archive/DESIGN-phase4.md 3.1) ----
 export type BlobRef = { sha256: string; size: number };
 export type PanelRef = { controls: BlobRef; values: BlobRef; count: number; preset?: string | null };
 export type ControlType = "switch" | "steps" | "number" | "chance" | "weighted" | "select" | "multi" | "text";

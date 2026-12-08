@@ -727,7 +727,7 @@ ul.tree ul.tree { border-left: 2px solid #d8ddd0; margin-left: 6px; padding-left
    a run is seen working (owner 10 Nov 2026: "กดรันแล้ว ไม่มีอนิเมชั่นวิ่งๆอะ") */
 /* phase 7 item 170: green = work it brought is still in hand at its far end (belt.ts), with round beads drifting
    along it, spaced well apart (owner 19 Nov 2026: "ให้มันเป็นกลมๆวิ่งเรื่อยๆ ไม่ต้องถี่มาก จะได้ไม่เห็นว่ามันค้าง",
-   demo docs/demo/phase7-belt.html: ห่างมาก 84 px · เร็ว 32 px a second). Done = back to the plain grey, its count
+   belt demo (removed 8 Dec 2026): ห่างมาก 84 px · เร็ว 32 px a second). Done = back to the plain grey, its count
    in grey (owner: "ถ้างานไหนสายพานมันทำงานเสร็จแล้ว ให้มันกลายเป็นสีปรกติ"). The beads are smaller and slower than
    the dot of a piece that just left (r 5, machine colour), so the two are not mixed up */
 .react-flow__edge.edge-busy .react-flow__edge-path { stroke: var(--ok); stroke-width: 2; }
@@ -1001,7 +1001,7 @@ label.improve-chg { display: flex; gap: 8px; align-items: flex-start; }
 .preset-bar select { width: auto; max-width: 180px; padding: 2px 6px; }
 .analyze-missing { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin-top: 4px; }
 
-/* ---- phase 5 (docs/DESIGN-phase5.md section 5.1): menus, machines tab, who works on what, run settings ---- */
+/* ---- phase 5 (docs/archive/DESIGN-phase5.md section 5.1): menus, machines tab, who works on what, run settings ---- */
 /* toolbar drop-downs: "ไฟล์ ▾" and "▾" next to ▶ รัน */
 .toolbar { position: relative; z-index: 20; }
 .tb-menu { position: absolute; top: 36px; left: 0; z-index: 60; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px;

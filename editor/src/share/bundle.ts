@@ -1,7 +1,7 @@
 /** A ".anvil" file (phase 6): one file carries a whole flow between the owner's ANVIL and the team web —
  *  boxes, pipes, groups, gates, AGENTS.md, example files, scripts, control panels and the Agents it uses.
  *  The same file goes both ways. `base` = the owner's version a team member worked from, so the owner's
- *  ANVIL can tell what an import would wipe out (docs/DESIGN-phase6.md section 6). */
+ *  ANVIL can tell what an import would wipe out (docs/archive/DESIGN-phase6.md section 6). */
 import type { ExampleRef, Executor, Flow, FlowNode } from "../types";
 
 export const SHARE_SCHEMA = "anvil-share/1";

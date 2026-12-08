@@ -35,7 +35,7 @@ cd editor; npm run dev                           # หน้าจอ http://loc
 | ไฟล์ | ใช้เมื่อ |
 |---|---|
 | [AGENTS.md](AGENTS.md) | **กติกาของโปรเจกต์** สำหรับ AI ทุกยี่ห้อที่มาแก้โค้ด (`CLAUDE.md` ชี้มาที่ไฟล์นี้) |
-| [docs/DESIGN-phase1.md](docs/DESIGN-phase1.md) … [docs/DESIGN-phase7.md](docs/DESIGN-phase7.md) | บันทึกการออกแบบรายข้อ: เหตุผล ต้นเหตุ วิธีแก้ เทสต์ (โค้ดที่เขียนว่า "phase 7 item N" ให้หาข้อ N ที่นี่) |
+| [docs/README.md](docs/README.md) | สารบัญบันทึกการออกแบบ · **งานใหม่เขียนที่ [docs/DESIGN-phase8.md](docs/DESIGN-phase8.md)** · "phase 7 item N" ดูสรุปที่ [docs/DESIGN-phase7.md](docs/DESIGN-phase7.md) หัวข้อ 11 · บันทึกเต็มของเฟสเก่าอยู่ใน `docs/archive/` |
 | [docs/guide-team-web.md](docs/guide-team-web.md) | อัปเว็บทีมขึ้น Cloudflare และวิธีใช้ของหัวหน้ากับทีม |
 | [docs/guide-worker.md](docs/guide-worker.md) | สำหรับเจ้าของเครื่องรับงาน |
 | [docs/flow-format.md](docs/flow-format.md) | รูปแบบไฟล์ผัง `anvil-flow/1` |

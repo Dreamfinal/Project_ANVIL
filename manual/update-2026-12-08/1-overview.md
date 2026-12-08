@@ -162,6 +162,7 @@ cd ../editor && npx tsc --noEmit
   - `server/anvil/queue.py` (ราว 3,700)
   - `server/anvil/stock.py` (ราว 2,000)
   - `server/anvil/bodies.py` (ราว 1,800, มีแบบฟอร์ม 165 แบบ)
-- `docs/DESIGN-phase7.md` ยาวราว 2,200 บรรทัด
-  - ข้อใหม่อยู่บนสุดของหัวข้อ 13 (`docs/DESIGN-phase7.md:258`)
-  - สรุปข้อ 0–99 อยู่ในหัวข้อ 11 (`docs/DESIGN-phase7.md:198`)
+- บันทึกการออกแบบ (sweep 8 ธ.ค. 2569 · สารบัญอยู่ที่ `docs/README.md`):
+  - **ข้อใหม่เขียนที่ `docs/DESIGN-phase8.md`** เลขข้อต่อจาก 270 และมีรายการของที่ยังค้างจริง
+  - `docs/DESIGN-phase7.md` (ปิดแล้ว ราว 420 บรรทัด) สรุปข้อ 0–270 ข้อละบรรทัดในหัวข้อ 11 (`docs/DESIGN-phase7.md:198`)
+  - บันทึกเต็มของเฟสเก่าอยู่ใน `docs/archive/`

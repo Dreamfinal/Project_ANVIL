@@ -172,7 +172,7 @@ function savedTicks(order: AnvilNode[], s: SavedRun): string[] {
 const fmt = (n: number) => n.toLocaleString("th-TH");
 const tok = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, "")} ล้าน` : n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 
-/** phase 7 10F (owner's choice from docs/demo/phase7-run-scope.html, 10 Nov 2026): "รันกล่องเดียว รันหลายกล่อง
+/** phase 7 10F (owner's choice from the run-scope demo, 10 Nov 2026; demo removed 8 Dec 2026): "รันกล่องเดียว รันหลายกล่อง
  *  รันโรงงานเดียว รันหลายโรงงาน รันทุกโรงงานพร้อมกัน" */
 type Scope = "box" | "range" | "group" | "fac" | "multi" | "all";
 const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [

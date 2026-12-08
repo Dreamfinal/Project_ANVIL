@@ -97,7 +97,7 @@
 
 ### 1.5 ข้อ 268: 🔗 ANVIL ใส่ลิงก์ให้
 
-- **ปัญหาที่แก้:** AI ไม่ได้คัดลอกลิงก์ แต่พิมพ์ใหม่ ลิงก์ยาวจึงเพี้ยน (`docs/DESIGN-phase7.md:286-288`)
+- **ปัญหาที่แก้:** AI ไม่ได้คัดลอกลิงก์ แต่พิมพ์ใหม่ ลิงก์ยาวจึงเพี้ยน (`docs/archive/DESIGN-phase7-items-100-270.md:35-37`)
 - **ตั้งค่า:** `executor.links: "anvil"` (`editor/src/types.ts:100-103`) ติ๊กได้เฉพาะกล่องแบบฟอร์ม
   - compile ปฏิเสธค่าอื่นและกล่องชนิดอื่น
   - compile เติมป้าย `link-ids` ใน `requires` (`LINK_IDS_TAG`, `compile.py:67`, `compile.py:882-892`)
@@ -192,7 +192,7 @@
   - เจ้าของ: `/api/flows/{name}/agents…` (`api.py:2571-2617`)
   - ทีม: `/api/team/flows/{name}/agents…` (`api.py:2622-2687`, co + M/ME)
   - ทั้งคู่ใช้ `_agents_*` ร่วมกัน
-- **ของเก่าที่ถูกถอด:** `/api/agents*`, `/api/shelves*` และคลังกลางถูกถอดแล้ว (`docs/DESIGN-phase7.md:958`)
+- **ของเก่าที่ถูกถอด:** `/api/agents*`, `/api/shelves*` และคลังกลางถูกถอดแล้ว (`docs/archive/DESIGN-phase7-items-100-270.md:707`)
   - ย้ายของเก่าครั้งเดียวด้วย `agents.move_to_factories` (`agents.py:430`)
 - **หน้าจอ:**
   - `editor/src/agents/useLibrary.ts` ถามคลังทุก 3 วิ และส่ง `base` ตอนแก้
@@ -236,7 +236,7 @@
    - คัดลอก Pyodide ไปไว้ใน `py/<รุ่น>/`
    - เขียน `version.json` (build id)
    - ใช้ `editor/team-public/` เป็นของสาธารณะ (`_headers` สำหรับ cache ของ Cloudflare และ `privacy.html`)
-3. **ดีพลอย:** **อัปด้วยมือ** ในหน้า Cloudflare (`docs/guide-team-web.md:40-43`)
+3. **ดีพลอย:** **อัปด้วยมือ** ในหน้า Cloudflare (`docs/guide-team-web.md:88-91`)
    - ไปที่ Workers & Pages → โปรเจกต์เว็บทีม → Deployments → New deployment → เลือกโฟลเดอร์ `editor\dist-team` → Deploy
    - ไม่มี wrangler หรือสคริปต์ดีพลอย
    - คนอัปคือคุณTop

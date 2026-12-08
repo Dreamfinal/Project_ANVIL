@@ -20,7 +20,7 @@ function Dot({ path, color }: { path: string; color: string }) {
   );
 }
 
-const BEAD_GAP = 84;   // px between beads (owner's pick in docs/demo/phase7-belt.html: ห่างมาก)
+const BEAD_GAP = 84;   // px between beads (owner's pick in the phase 7 belt demo, removed 8 Dec 2026: ห่างมาก)
 const BEAD_SPEED = 32; // px a second (เร็ว)
 /** The beads of work in hand (phase 7 item 170): round, drifting along the pipe. Spaced to fit its length, so a
  *  pipe shorter than the gap still always has one on it (a short pipe with none for most of the time looked stuck) */
