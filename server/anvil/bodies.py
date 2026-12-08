@@ -188,6 +188,17 @@ class StockRedo(Pick):
     port: Text | None = None
 
 
+class StockListClear(Strict):
+    """🗑 ล้างรายชื่อ: the whole 📋 list a 🎫 จองคิว gate keeps (the gate is in the path). all is said."""
+    all: Literal[True]
+
+
+class StockLogClear(Strict):
+    """🗑 ลบประวัติ: every 🕘 line of one box, for good. all is said, never taken from a missing field."""
+    node: Text
+    all: Literal[True]
+
+
 # ---------------------------------------------------------------- 🖥 machines and members (phase 7 item 124)
 
 class MemberApprove(Strict):
@@ -296,6 +307,12 @@ class BoxStatsClear(Strict):
         """What queue.clear_box_stats takes: the run id, or stock.ALL."""
         from .stock import ALL
         return ALL if self.all else self.run_id
+
+
+class BoxStatsPurge(Strict):
+    """🗑 ลบถาวร: delete for good every job whose numbers were cleared from a box. It cannot be undone, so "every"
+    is said out loud ({"all": true})."""
+    all: Literal[True]
 
 
 # ---------------------------------------------------------------- ▶ starting a run (phase 7 item 126)
@@ -1146,6 +1163,11 @@ class NoteSave(Strict):
         if self.name is None and self.text is None:
             raise ValueError("บอกชื่อ (name) หรือข้อความ (text) ของ Note ที่จะบันทึก")
         return self
+
+
+class NoteHistClear(Strict):
+    """🗑 ลบประวัติ Note: every older version of one Note, for good (the Note itself stays). all is said."""
+    all: Literal[True]
 
 
 class RunPresetSave(Strict):

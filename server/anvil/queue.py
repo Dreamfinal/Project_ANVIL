@@ -30,6 +30,7 @@ from pymongo.collection import Collection
 from pymongo.database import Database
 
 from . import store
+from .ai_rules import PROVIDERS  # the AI tools a machine may run (worker.find_cli): one list with the box lock
 from .compile import DEFAULT_MAX_HOPS, PACKAGE_NAME as PACKAGE_RE, compile_flow, example_refs, file_refs
 
 # how long a machine's hold on a job lasts without a heartbeat (it beats every 5 s). 60 s lost finished work when the
@@ -313,6 +314,28 @@ def with_agents(db: Database, ex: Any) -> Any:
     return {**{k: v for k, v in ex.items() if k != "agents_md_ref"}, "agents_md": agents_text(db, ex)}
 
 
+def keep_gate(compiled: dict[str, Any], node: str) -> bool:
+    """A 🎫 จองคิว gate that keeps its list (📋 เก็บรายชื่อไว้, phase 7 item 262, owner 4 Dec 2026: "ควรเริ่มรันจากเกตจองได้
+    ฉันจะได้ส่ง 10 session ไปลุยหยิบงานในคิวไปทำ"): a run may start at it, each set one ask, one item handed out."""
+    g = (compiled.get("gates") or {}).get(node) or {}
+    return g.get("type") == "claim" and bool((g.get("config") or {}).get("keep"))
+
+
+def gate_reach(compiled: dict[str, Any], gid: str) -> tuple[set[str], set[str]]:
+    """(gates passed, boxes met) from a gate going forward through gates only: where a run started at it goes."""
+    fwd = _graph(compiled)[0]
+    gates = compiled.get("gates") or {}
+    seen, met, todo = {gid}, set(), [gid]
+    while todo:
+        for b in fwd.get(todo.pop(), ()):
+            if b in gates and b not in seen:
+                seen.add(b)
+                todo.append(b)
+            elif b in compiled["boxes"]:
+                met.add(b)
+    return seen, met
+
+
 def _resolve_port(box: dict[str, Any], port: str, side: str) -> str:
     # a first box with no input at all (owner 10 Nov 2026: "กล่องแรก สถานีแรก มันเป็นจุดเริ่มต้น มันไม่ต้องมี input ก็ได้นิ"):
     # port "" = just start it, nothing goes in
@@ -445,7 +468,7 @@ def ends_after(compiled: dict[str, Any], allowed: set[str], fwd: dict[str, set[s
     return out
 
 
-def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool) -> dict[str, Any] | None:
+def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool, ends_itself: bool = False) -> dict[str, Any] | None:
     """"จำนวนและเป้าหยุด" (phase 7 item 190, bodies.RunLimits) as the run keeps it in `series`:
     conc = jobs of the run at once (every mode, all boxes together) · total = new sets to start in all (None = on
     and on until a target: "ส่งซ้ำ", phase 7 item 207) · pieces = waiting pieces to take in all (None = all) · boxes =
@@ -472,7 +495,7 @@ def _clean_limits(limits: Any, compiled: dict[str, Any], new: bool, take: bool) 
         if not g or g.get("type") != "store" or n is None or set(st) != {"gate", "n"}:
             raise QueueError(422, "BAD_LIMITS", "เงื่อนไขหยุด \"มีของเข้า\": ต้องบอกกล่องเก็บของ (gate) ของโรงงานนี้ และจำนวน 1–1,000,000 ชิ้น")
         targets["store"] = {"gate": st["gate"], "n": n, "label": g.get("label") or st["gate"]}
-    if new and feed == "all" and not _ends(targets):
+    if new and feed == "all" and not _ends(targets) and not ends_itself:
         raise QueueError(422, "SERIES_NEVER_STOPS", "ส่งของชุดเดิมซ้ำ ต้องตั้ง Output หรือเงื่อนไขหยุดอย่างน้อย 1 ข้อ")
     if new and feed != "all" and feed > MAX_SETS:
         raise QueueError(422, "TOO_MANY", f"ของใหม่ได้ไม่เกิน {MAX_SETS:,} ชุดต่อรอบ")
@@ -507,9 +530,6 @@ MAX_FEED = 1_000_000  # bodies.MAX_FEED
 
 AI_TYPES = ("agent", "agent-python", "llm-cli")
 
-
-PROVIDERS = ("codex", "claude")  # the AI tools a machine may run (worker.find_cli)
-
 # 🔒 Claude is locked on this Server (phase 7 item 248, owner 1 Dec 2026: "ช่วยเมคชัวด้วยนะว่ามันลอคได้จริงๆ ฉันไม่อยากให้
 # โควต้านายกับฉันหมดซะก่อน" · "รวมถึง admin ที่สั่ง server รันด้วย"): a run of the owner's, or of a แอดมิน on the machines
 # they picked, may use these only. A team member's run on their own machine spends their own quota: every provider.
@@ -533,7 +553,7 @@ def clean_ai(ai: Any) -> dict[str, str] | None:
     ก็ได้"), model, effort; a bad one is refused (the worker would refuse it anyway)."""
     if not isinstance(ai, dict):
         return None
-    from .aimodels import bad_choice
+    from .ai_rules import bad_choice
     provider = str(ai.get("provider") or "").strip()
     model = str(ai.get("model") or "").strip()
     effort = str(ai.get("effort") or "").strip()
@@ -592,11 +612,37 @@ def _needs(spec: dict[str, Any], ai: dict[str, Any] | None) -> list[str]:
 
 
 def _with_pick(db: Database, job: dict[str, Any], executor: Any) -> Any:
-    """An AI box's executor with the model / effort picked for its run (if any)."""
+    """An AI box's executor with the model / effort picked for its run (if any), or the box's own 🔒 locked one
+    (phase 7 item 260: kept on the job when it was made, so a lock changed later does not touch a run already going)."""
     if not isinstance(executor, dict) or executor.get("type") not in AI_TYPES:
         return executor
+    if job.get("ai_lock"):
+        return picked(executor, job["ai_lock"])
     run = db.runs.find_one({"_id": job["run_id"]}, {"ai": 1}) or {}
     return picked(executor, run.get("ai"))
+
+
+def box_ai(spec: dict[str, Any], run: dict[str, Any]) -> dict[str, Any] | None:
+    """The AI a job of this box runs with: the box's 🔒 locked model (phase 7 item 260, owner 4 Dec 2026: "ถ้าติ๊กเลือกไว้
+    กล่องนี้จะใช้โมเดลตามที่ตั้งค่าไว้ในกล่อง จะไม่ใช้ค่าที่ตั้งไว้ในรัน"), else the run dialog's pick."""
+    return spec.get("ai_lock") or run.get("ai")
+
+
+def check_locks(compiled: dict[str, Any], boxes: Any, member: dict[str, Any] | None) -> None:
+    """🔒 Claude is locked on this Server (item 248) for a box's locked model too: a run of the owner's or a แอดมิน's
+    that would run a box locked to Claude is refused, naming the box (never switched to Codex quietly)."""
+    for bid in boxes:
+        lock = (compiled["boxes"].get(bid) or {}).get("ai_lock")
+        if lock and not member and lock["provider"] not in SERVER_PROVIDERS:
+            raise QueueError(422, "CLAUDE_LOCKED", f"กล่อง {compiled['boxes'][bid]['label']} ล็อกโมเดลไว้ที่ Claude · " + CLAUDE_LOCKED)
+
+
+def box_counter(job: dict[str, Any]) -> str:
+    """The count of a box's jobs at work (its "ทำพร้อมกันไม่เกิน"): one per box of the factory, every run and every
+    version of the flow together (phase 7 item 260, owner 4 Dec 2026: "กล่องนี้รันทีละ 1 เสมอ แม้ว่าจะตั้งค่ารันยังไง
+    ก็ตาม"). It was one per version: a run started after the flow was edited had a count of its own, so 4.1 คัดข่าว,
+    set to 1, could work on two jobs at once. A job made before keeps the key it was claimed with."""
+    return job.get("box_counter") or f"{job['version_id']}:{job['box']}"
 
 
 def blank_piece(items: Any, data: Any) -> bool:
@@ -639,6 +685,14 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
     compiled = v["compiled"]
     prepared = []
     for item in inputs:
+        if keep_gate(compiled, str(item.get("box", ""))):
+            # 📋 a run started at the 🎫 จองคิว gate that keeps its list (item 262): each set is one ask, an empty piece
+            bid, pid = str(item["box"]), "in"
+            if not blank_piece(item.get("items"), item.get("data")) or item.get("blank") is not True:
+                raise QueueError(422, "GATE_ASK", f"เริ่มที่ 🎫 {compiled['gates'][bid]['label']}: ส่งซองเปล่า (blank: true) "
+                                                  "ทีละซอง เกตแจกตัวที่ยังว่างจากรายชื่อที่เก็บไว้ให้ซองละตัว")
+            prepared.append((bid, pid, [], None))
+            continue
         bid = _resolve_box(compiled, str(item.get("box", "")))
         pid = _resolve_port(compiled["boxes"][bid], str(item.get("port", "")), "inputs")
         if pid and blank_piece(item.get("items"), item.get("data")) and item.get("blank") is not True:
@@ -649,7 +703,11 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         prepared.append((bid, pid, item.get("items") or [], item.get("data")))
     for _, _, items, _ in prepared:
         _check_items(db, items)
-    ser = _clean_limits(limits, compiled, new=bool(prepared), take=bool(take))
+    asks = bool(prepared) and all(keep_gate(compiled, b) for b, *_ in prepared)
+    if any(keep_gate(compiled, b) for b, *_ in prepared) and not asks:
+        raise QueueError(422, "GATE_ASK_ALONE", "เริ่มที่เกตจองคิวที่เก็บรายชื่อ ใส่ของเข้ากล่องอื่นพร้อมกันไม่ได้")
+    # a run asking a 📋 gate ends when its list runs out (memory._request_ends): "ส่งซ้ำ" needs no stop target there
+    ser = _clean_limits(limits, compiled, new=bool(prepared), take=bool(take), ends_itself=asks)
     if ser and ser.get("loop") and (pick or wait or release is not None or group or trigger or inbox):
         # "ทำงานไปเรื่อยๆ" (phase 7 item 234) starts the same run again: not one of several factories, pieces picked
         # by hand, 📡 เฝ้ากล่อง, a store let out, or a run started by a clock / an inbox
@@ -668,6 +726,13 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             for b in boxes:
                 allowed |= _gates_before(compiled, b)
         label = str(range_.get("label") or "")[:200]
+        for g in {b for b, *_ in prepared if keep_gate(compiled, b)}:
+            # 📋 started at the gate (item 262): it, the gates from it to the group's boxes and the stores after them
+            passed, met = gate_reach(compiled, g)
+            if not met & set(boxes):
+                raise QueueError(422, "RANGE_INPUT", f"🎫 {compiled['gates'][g]['label']} ไม่ได้ส่งของเข้ากล่องของกรุ๊ปนี้")
+            allowed |= passed | ends_after(compiled, passed, _graph(compiled)[0])
+            entries = sorted({*entries, g})
         rng = {"boxes": boxes, "entries": entries, "label": label, "from": (entries or boxes)[0], "to": None,
                "allowed": sorted(allowed)}
         if any(bid not in entries for bid, *_ in prepared):
@@ -681,8 +746,19 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         if take == "first":  # what waits in front of the first box comes through the gates before it
             from .stock import _gates_before
             allowed |= _gates_before(compiled, first)
+        starts = {first}
+        for g in {b for b, *_ in prepared if keep_gate(compiled, b)}:
+            # 📋 started at the gate (item 262) with a range of boxes (the run window opens on "กล่อง" when the gate's
+            # group is the only box of a group inside a group: owner 4 Dec 2026, "เริ่มรันไม่ได้: ของที่ใส่ต้องเข้า
+            # กล่องแรกของช่วง"): the gate must reach the first box through gates only; it and those gates join
+            passed, met = gate_reach(compiled, g)
+            if first not in met:
+                raise QueueError(422, "RANGE_INPUT", f"🎫 {compiled['gates'][g]['label']} ไม่ได้ส่งของเข้า "
+                                                     f"{compiled['boxes'][first]['label']} (กล่องแรกของช่วง)")
+            allowed |= passed | ends_after(compiled, passed, _graph(compiled)[0])
+            starts.add(g)
         rng = {"from": first, "to": last, "allowed": sorted(allowed)}
-        if any(bid != first for bid, *_ in prepared):
+        if any(bid not in starts for bid, *_ in prepared):
             raise QueueError(422, "RANGE_INPUT", f"ของที่ใส่ต้องเข้ากล่องแรกของช่วง ({compiled['boxes'][first]['label']})")
     elif range_ is not None:
         # a range given but empty or of no known shape was taken as no range, and the whole factory ran
@@ -690,6 +766,7 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
         raise QueueError(422, "BAD_RANGE", "ช่วงที่จะรันว่างหรือไม่ครบ: บอกกล่องแรกและกล่องสุดท้าย หรือกล่องของกรุ๊ป")
     if take == "first" and not rng:
         raise QueueError(422, "TAKE_NEEDS_BOX", "ทำต่อของที่คาก่อนกล่องแรก ต้องเลือกกล่อง")
+    check_locks(compiled, [b for b in rng["allowed"] if b in compiled["boxes"]] if rng else compiled["boxes"], member)
     if wait and (take != "first" or prepared or pick or release is not None or not ser
                  or (ser["pieces"] is None and not _ends(ser["targets"]))):
         # bodies._RunWith says which part is missing; this keeps any other caller to the same rule
@@ -786,12 +863,19 @@ def start_run(db: Database, version_id: str, inputs: list[dict[str, Any]],
             from .stock import take as take_stock
             first = (set(rng["boxes"]) if rng.get("boxes") else rng["from"]) if take == "first" and rng else None
             short: list[dict[str, Any]] = []
-            stocked[0] = take_stock(db, s, run, compiled, first, source=release,
-                                    # with limits: no more than the run works on at once, the rest goes in as
-                                    # jobs end (_fill) or is left for other machines waiting at the same boxes
-                                    limit=(1 if ser.get("pace") else  # ⏰ เว้นระยะ (item 243): one, then the wait
-                                           min(ser["conc"], ser["pieces"]) if ser["pieces"] is not None else ser["conc"])
-                                    if ser else None, pick=picked, short=short, before=(ser or {}).get("before"))
+            # with limits: no more than the run works on at once, the rest goes in as jobs end (_fill) or is left for
+            # other machines waiting at the same boxes
+            lim_n = ((1 if ser.get("pace") else  # ⏰ เว้นระยะ (item 243): one, then the wait
+                      min(ser["conc"], ser["pieces"]) if ser["pieces"] is not None else ser["conc"]) if ser else None)
+            if ser and first is not None and release is None:
+                # a box that works so many at a time takes no more than that, the room left goes to the others (item 263)
+                firsts = {first} if isinstance(first, str) else first
+                stocked[0] = _take_waiting(db, s, run, compiled, firsts, lim_n,
+                                           {b: _box_slots(db, s, run, compiled, b) for b in firsts},
+                                           pick=picked, short=short, before=ser.get("before"))
+            else:
+                stocked[0] = take_stock(db, s, run, compiled, first, source=release, limit=lim_n, pick=picked, short=short,
+                                        before=(ser or {}).get("before"))
             if short and not stocked[0] and not prepared and not taken[0] and not group and not wait:
                 # an AND gate "จับคู่" in front: no story is whole, nothing moves (phase 7 item 113)
                 raise QueueError(422, "PAIR_NOT_WHOLE", _pair_short_text(compiled, short))
@@ -923,6 +1007,38 @@ def _box_room(db: Database, s, run: dict[str, Any], box: str) -> int | None:
     return max(0, lim["good"] - n.get("made", 0) - going)
 
 
+def _box_slots(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], box: str) -> int | None:
+    """How many more of what waits this box can work on now (None = no limit of its own): its "ทำพร้อมกัน" (concurrency,
+    counted over every run at claim) or the run's Session of that box (at_once), less the jobs of this run waiting for it
+    or being worked on there. Phase 7 item 263, owner 5 Dec 2026: ▶ 4.1ก (one at a time) + 4.1ข with Session 5 put 5 of
+    4.1ก's waiting news into 4.1ก, 4 of them queued behind the one at work and counted as the run's room, so what waited
+    for 4.1ข went in one at a time ("กล่อง2มันควรจะทำ 1-4 session")."""
+    caps = [c for c in ((compiled["boxes"].get(box) or {}).get("concurrency"),
+                        (((run.get("series") or {}).get("boxes") or {}).get(box) or {}).get("at_once")) if c]
+    if not caps:
+        return None
+    return max(0, min(caps) - _active(db, s, run["_id"], box))
+
+
+def _take_waiting(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], firsts: set[str] | None, limit: int | None,
+                  slots: dict[str, int | None], **kw: Any) -> int:
+    """stock.take of what waits for these boxes, up to limit: a box with slots of its own (_box_slots) takes no more
+    than them and the rest of the room goes to the others (item 263) · those boxes first, each up to its slots, then the
+    others together, oldest first as before. No limit, or no such box: one take, as before."""
+    from .stock import take
+    capped = sorted(b for b in firsts or () if slots.get(b) is not None)
+    if limit is None or not capped:
+        return take(db, s, run, compiled, firsts, limit=limit, **kw)
+    k = 0
+    for b in capped:
+        if limit - k > 0 and slots[b]:
+            k += take(db, s, run, compiled, {b}, limit=min(limit - k, slots[b] or 0), **kw)
+    rest = (firsts or set()) - set(capped)
+    if limit - k > 0 and rest:
+        k += take(db, s, run, compiled, rest, limit=limit - k, **kw)
+    return k
+
+
 BOX_FULL = "BOX_FULL"  # a piece that came to a box at its limit: it waits in front of the box (stock.STOPPED)
 
 
@@ -1051,16 +1167,17 @@ def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
         rng = run.get("range") or {}
         open_: set[str] | None = None  # no range: what waits anywhere in the factory (take "all")
         cap = left
+        slots: dict[str, int | None] = {}
         if rng:
             firsts = set(rng["boxes"]) if rng.get("boxes") else {rng["from"]}
             rooms = {b: _box_room(db, s, run, b) for b in firsts}
-            open_ = {b for b in firsts if rooms[b] != 0}
+            slots = {b: _box_slots(db, s, run, compiled, b) for b in firsts}
+            open_ = {b for b in firsts if rooms[b] != 0 and slots[b] != 0}
             if not any(rooms[b] is None for b in open_):
                 cap = min(left, sum(rooms[b] or 0 for b in open_))
         if cap > 0 and open_ != set() and (not ser.get("wait") or _wait_machine_on(db, run)):
-            from .stock import take
-            k = take(db, s, run, compiled, open_, limit=cap, pick=set(ser["pick"]) if ser.get("pick") else None,
-                     before=ser.get("before"))
+            k = _take_waiting(db, s, run, compiled, open_, cap, slots, pick=set(ser["pick"]) if ser.get("pick") else None,
+                              before=ser.get("before"))
             if k:
                 db.runs.update_one({"_id": run_id}, {"$inc": {"taken": k}}, session=s)
                 n += k
@@ -1070,18 +1187,32 @@ def _fill(db: Database, s, run_id: str, compiled: dict[str, Any]) -> int:
             db.runs.update_one({"_id": run_id}, {"$set": {"series.wait": False}}, session=s)
     per_set = max(1, len(run.get("set_inputs") or []))
     starts = {x["box"] for x in run.get("set_inputs") or []}
+    # 📋 asks to a 🎫 gate (item 262): an ask may end at once with no job (the item handed out was a duplicate, parked),
+    # so the room is counted again after each; the list running out stops the asks (memory._request_ends sets total)
+    asks = bool(starts) and all(keep_gate(compiled, b) for b in starts)
+    tries = 0
     while room > 0 and run.get("set_inputs") and (ser.get("total") is None or ser.get("launched", 0) < ser["total"]):
-        if starts and all(_box_room(db, s, run, b) == 0 for b in starts):
+        if starts and not asks and all(_box_room(db, s, run, b) == 0 for b in starts):
             break  # every box new pieces go into is at its limit: a set would only wait in front of it
         if _launch_set(db, s, run_id, compiled) is None:
             break
         ser["launched"] = ser.get("launched", 0) + 1
         run = db.runs.find_one({"_id": run_id}, session=s) or run
-        room -= per_set
         n += 1
+        tries += 1
+        if asks:
+            if tries >= ASKS_AT_ONCE:
+                break  # the rest at the next fill (a job ending, the timer): one transaction stays small
+            ser = run.get("series") or ser
+            room = ser["conc"] - _active(db, s, run_id)
+        else:
+            room -= per_set
     if paced and not shut:
         _pace_after(db, s, run_id, ser, n)
     return n
+
+
+ASKS_AT_ONCE = 200  # asks to a 📋 gate in one fill at most (each is a delivery inside the same transaction)
 
 
 def _pace_shut(ser: dict[str, Any]) -> bool:
@@ -1118,9 +1249,22 @@ def _results(db: Database, s, run_id: str) -> int:
     a flow) and pieces a send gate handed to another factory (sent_to, factories.arrive), which is an end of the
     range too (ends_after). Before phase 7 item 209 only the first were counted, so a run whose work leaves by
     "ส่งไปโรงงานอื่น" stayed at Output 0 (group v2 of เฝ้า 1, 29 Nov 2026). Pieces that left a run of some boxes only
-    (range_end, _out_of_range, item 232) count too: they stop at the range's edge, where its work ends."""
-    return db.packets.count_documents({"run_id": run_id, "$or": [{"sink": True}, {"sent_to": {"$exists": True}},
-                                                                 {"range_end": True}]}, session=s)
+    (range_end, _out_of_range, item 232) count too: they stop at the range's edge, where its work ends.
+
+    A piece sent down several pipes is one piece of Output (phase 7 item 259, owner 4 Dec 2026 ran group "เฝ้าคู่แข่ง v2
+    ryt9" with Output 10 and got 5: "เหมือนมันนับ output แบบรายกล่อง อันนี้น่าจะบัค"): box 1.4 sends each news card
+    to the team's lane and to the v2 valve, two ends of one piece. The copies keep the piece's trace, origin (job and
+    output port, and n: which piece of that port), so they count once. Not by trace alone: all the pieces of one job
+    share its trace, so a box that sends out ten news in one job is ten. Not by data: a gate on the way may add to it
+    (🛢 ถังจำ writes its verdict). A piece made before item 259 has no origin.n: its files tell it apart instead.
+    A list a 🎫 จองคิว gate keeps (📋 เก็บรายชื่อไว้, item 262) ends there and counts too: the run of the box that makes
+    the list has done its work once the gate has it."""
+    rows = db.packets.aggregate([
+        {"$match": {"run_id": run_id, "$or": [{"sink": True}, {"sent_to": {"$exists": True}}, {"range_end": True},
+                                              {"list_kept": True}]}},  # a list a 📋 จองคิว gate kept (item 262)
+        {"$group": {"_id": {"trace": "$trace", "origin": "$origin", "files": "$items.sha256"}}},
+        {"$count": "n"}], session=s)
+    return next(iter(rows), {}).get("n", 0)
 
 
 def _ends(targets: dict[str, Any]) -> bool:
@@ -1675,12 +1819,16 @@ def _new_job(db: Database, s, run: dict[str, Any], spec: dict[str, Any], box: st
     db.jobs.insert_one({
         "_id": store.scoped_id("job", db), "run_id": run["_id"], "version_id": run["version_id"], "box": box,
         "inputs": inputs, "trace": trace, "status": "HELD" if held else "READY", "attempt": 0,
+        # every piece it got in one list, indexed: 🌳 Family tree walks down from a piece to the jobs that took it (item 270)
+        "took": [pid for ids in inputs.values() for pid in ids],
         # the machines this box was sent to (กล่องไหนรันเครื่องไหน), else the run's
         **({"workers": (run.get("box_workers") or {}).get(box) or run["workers"]} if (run.get("box_workers") or {}).get(box) or run.get("workers") else {}),
         # a team member's run: only that member's machine takes it (claim), never the owner's (phase 7 item 5)
         **({"member": run["member"]} if run.get("member") else {}),
         "max_attempts": run.get("max_attempts", MAX_ATTEMPTS), "lease_seconds": run.get("lease_seconds", LEASE_SECONDS),
-        "requires": _needs(spec, run.get("ai")), "concurrency": spec.get("concurrency"),
+        "requires": _needs(spec, box_ai(spec, run)), "concurrency": spec.get("concurrency"),
+        **({"box_counter": f"box:{box}"} if spec.get("concurrency") else {}),  # one count per box, every run (item 260)
+        **({"ai_lock": spec["ai_lock"]} if spec.get("ai_lock") else {}),  # 🔒 the box's model, not the run's (item 260)
         # 📋 รวมโจทย์ (phase 7 item 250): the Server does it (chatbox.combine_due, from gates.tick), no machine takes it
         **({"by_server": True} if (spec.get("executor") or {}).get("type") == "combine" else {}),
         **({"run_cap": run["at_once"]} if run.get("at_once") else {}),
@@ -1848,8 +1996,10 @@ def _route_outputs(db: Database, s, run: dict[str, Any], compiled: dict[str, Any
     for port, items in outputs.items():
         if port not in out_ids:
             raise QueueError(422, "UNKNOWN_OUTPUT_PORT", f"กล่อง {spec['label']} ไม่มีพอร์ตส่ง {port}")
+        # origin.n = which piece of this job's port it is: its copies down every pipe and through every gate keep it,
+        # so the run's Output counts the piece once (_results, item 259)
         pieces = [{"items": it.get("items") or [], "data": it.get("data"), "trace": job["trace"], "hops": hops,
-                   "origin": {"box": job["box"], "port": port, "job": job["_id"]}} for it in items]
+                   "origin": {"box": job["box"], "port": port, "job": job["_id"], "n": k}} for k, it in enumerate(items)]
         if last:
             pipes = compiled["routes"].get(f"{job['box']}:{port}", [])
             on = open_routes(db, s, run, compiled, [r for r in pipes if r["box"] in onward])
@@ -2176,7 +2326,7 @@ def claim(db: Database, worker: dict[str, Any], tags: list[str] | None = None,
                     full_box.add((job["run_id"], job["box"]))
                     continue
             limit = job.get("concurrency")
-            ckey = f"{job['version_id']}:{job['box']}"
+            ckey = box_counter(job)
             if limit:
                 db.box_counters.update_one({"_id": ckey}, {"$setOnInsert": {"running": 0}}, upsert=True, session=s)
                 ok = db.box_counters.find_one_and_update({"_id": ckey, "running": {"$lt": limit}},
@@ -2346,7 +2496,7 @@ def heartbeat(db: Database, worker: dict[str, Any], job_id: str, token: str, pro
 
 def _release_counter(db: Database, s, job: dict[str, Any]) -> None:
     if job.get("concurrency"):
-        db.box_counters.update_one({"_id": f"{job['version_id']}:{job['box']}"}, {"$inc": {"running": -1}}, session=s)
+        db.box_counters.update_one({"_id": box_counter(job)}, {"$inc": {"running": -1}}, session=s)
 
 
 def _with_receipt(db: Database, worker: dict[str, Any], op: str, job_id: str, request_id: str,
@@ -2961,9 +3111,12 @@ def _series_view(run: dict[str, Any], out: dict[str, Any], compiled: dict[str, A
             # ⏰ เว้นระยะ (item 243): the wait asked for, and when the next piece goes in
             **({"pace": ser["pace"]} if ser.get("pace") else {}),
             **({"next_in": _aware(ser["next_in"]).isoformat(), "pace_minutes": ser.get("pace_minutes")} if ser.get("next_in") else {}),
+            # 📋 the 🎫 gate's list ran out (item 262): no more asks, what was handed out goes on to the end
+            **({"empty": ser["empty"]} if ser.get("empty") else {}),
             **({"boxes": boxes} if boxes else {}),
             "targets": ser.get("targets") or {}, "how": ser.get("how", "finish"),
-            "results": out["results"] + out.get("sent", 0) + (out.get("range") or {}).get("ended", 0), "tokens": (run.get("counters") or {}).get("tokens", 0),
+            # the run bar's Output is what its target counts (item 259: a piece down two pipes is one)
+            "results": _results(db, None, run["_id"]), "tokens": (run.get("counters") or {}).get("tokens", 0),
             "minutes": round((now() - run["created_at"]).total_seconds() / 60, 2),
             # "มีของเข้ากล่องเก็บของครบ n" (phase 7 item 239): what came into that store in this run so far
             **({"stored": _stored(db, None, [run["_id"]], st["gate"])} if (st := (ser.get("targets") or {}).get("store")) else {})}
@@ -3170,9 +3323,26 @@ def unclear_box_stats(db: Database, name: str, box: str) -> dict[str, Any]:
     f = store.for_flow(db, name, create=False)
     if f is None:
         raise QueueError(404, "FLOW_NOT_FOUND", "ไม่พบโรงงานนี้")
-    n = f.jobs.update_many({"box": box, "stats_cleared": True}, {"$unset": {"stats_cleared": ""}}).modified_count
-    f.packets.update_many({"origin.box": box, "stats_cleared": True}, {"$unset": {"stats_cleared": ""}})
+    ids = f.jobs.distinct("_id", {"box": box, "stats_cleared": True})
+    n = f.jobs.update_many({"_id": {"$in": ids}}, {"$unset": {"stats_cleared": ""}}).modified_count
+    # only the pieces of jobs still here: a piece whose job was deleted for good (purge_box_stats) keeps its mark,
+    # so its score never comes back without the job
+    f.packets.update_many({"origin.job": {"$in": ids}, "stats_cleared": True}, {"$unset": {"stats_cleared": ""}})
     return {"restored": n}
+
+
+def purge_box_stats(db: Database, name: str, box: str) -> dict[str, Any]:
+    """🗑 ลบถาวร (owner 4 Dec 2026: "ถ้าฉันกดลบถาวร มันจะหายไปจาก db ไปเลย"): delete for good the jobs whose numbers
+    were cleared from this box, so they can no longer be brought back. A job still to finish, or of a run still going,
+    is left. The pieces stay and keep their mark (their score never counts again); the job logs go with the sweep of
+    stored files nothing names."""
+    f = store.for_flow(db, name, create=False)
+    if f is None:
+        raise QueueError(404, "FLOW_NOT_FOUND", "ไม่พบโรงงานนี้")
+    going = f.jobs.distinct("run_id", {"status": {"$in": BUSY}})
+    n = f.jobs.delete_many({"box": box, "stats_cleared": True, "status": {"$nin": BUSY},
+                            "run_id": {"$nin": going}}).deleted_count
+    return {"deleted": n, "left": f.jobs.count_documents({"box": box, "stats_cleared": True})}
 
 
 def _public_log(e: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -3303,7 +3473,8 @@ def box_jobs(db: Database, run_id: str, box: str, trace: str | None = None, stat
     total = f.jobs.count_documents(query)
     jobs = list(f.jobs.find(query, {"trace": 1, "status": 1, "attempt": 1, "max_attempts": 1, "created_at": 1,
                                     "updated_at": 1, "finished_at": 1, "lease": 1, "error": 1, "logs": 1, "history": 1,
-                                    "progress": 1, "metrics": 1, "wasted": 1, "inputs": 1, "failed_to": 1, "sources": 1})
+                                    "progress": 1, "metrics": 1, "wasted": 1, "inputs": 1, "failed_to": 1, "sources": 1,
+                                    "ai_lock": 1})
                 .sort([("created_at", 1), ("_id", 1)]).limit(limit))
     ins = {p["id"]: p.get("name") or p["id"] for p in spec.get("inputs") or []}
     outs = {p["id"]: p.get("name") or p["id"] for p in spec.get("outputs") or []}
@@ -3336,7 +3507,7 @@ def box_jobs(db: Database, run_id: str, box: str, trace: str | None = None, stat
                        for h in j.get("history") or []],
             "ran_with": {"reported": ({k: v for k, v in j["progress"].items() if k in ("model", "effort")}
                                       | {"at": iso(j["progress"].get("at"))}) if j.get("progress") else None,
-                         "picked": run.get("ai")},
+                         "picked": j.get("ai_lock") or run.get("ai"), **({"locked": True} if j.get("ai_lock") else {})},
             # a piece may carry its words in data with no file (Codex letter 20): data comes with the files
             "got": [{"port": port_of.get(pid), "port_name": ins.get(port_of.get(pid), port_of.get(pid)), "packet": pid,
                      **({"items": [_reader_item(it) for it in given[pid].get("items") or []], **_reader_data(given[pid])} if pid in given

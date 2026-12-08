@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { TEAM } from "./team/mode";
+import type { AiLock } from "./types";
 
 /** The AI a job runs with: provider, model, effort (empty = Codex with the defaults of the machine that runs it).
  *  One picker for the run dialog's "AI ที่ใช้" and the read test window (owner 12 Nov 2026: "ฉันเลือกโมเดลไม่ได้เหรอ
  *  ว่าจะทดสอบอ่านด้วยโมเดลอะไร"), so both look and remember the same way. */
 export type AiChoice = { provider: string; model: string; effort: string };
 type Models = Awaited<ReturnType<typeof api.aiModels>>;
+/** the boxes an AI works in, the ones the run's pick or a box's 🔒 lock reach (server queue.AI_TYPES) */
+export const AI_BOX_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
 
 /** the AI tools a machine may run (owner 10 Nov 2026: "ในอนาคตจะได้ใช้ค่ายไหนก็ได้ในการรันโรงงาน") */
 export const PROVIDERS = [{ id: "codex", name: "Codex (OpenAI)" }, { id: "claude", name: "Claude Code (Anthropic)" }];
@@ -94,14 +97,11 @@ export function useAiPick(storageKey: string, on = true, fallbackKey?: string) {
     }).catch(() => setModels({ models: [], default_model: null, default_effort: null }));
   }, [on]);
   const [ai, setAi] = useState<AiChoice>(() => keptPick(storageKey, fallbackKey));
-  const effortsFor = (m: string) => models?.models.find((x) => x.id === (m || models.default_model))?.efforts ?? ["low", "medium", "high", "xhigh"];
+  const effortsFor = effortsOf(models);
   const nameOf = (id: string) => models?.models.find((x) => x.id === id)?.name ?? id;
   const pickAi = (p: Partial<AiChoice>) => {
     setAi((a) => {
-      const n = { ...a, ...p };
-      // a model that does not offer the level picked: back to the default
-      if (n.provider !== "claude" && p.model !== undefined && n.effort && !effortsFor(n.model).includes(n.effort)) n.effort = "";
-      if (n.provider === "claude" && n.effort && !CLAUDE_EFFORTS.includes(n.effort)) n.effort = "";
+      const n = fitEffort({ ...a, ...p }, p, effortsFor);
       try { localStorage.setItem(storageKey, JSON.stringify(n)); } catch { /* private window */ }
       return n;
     });
@@ -109,6 +109,39 @@ export function useAiPick(storageKey: string, on = true, fallbackKey?: string) {
   /** in words: "GPT-6-Luna · ลึก" */
   const label = () => aiLabel(ai, models);
   return { models, ai, pickAi, effortsFor, nameOf, label };
+}
+
+const effortsOf = (models: Models | null) => (m: string) =>
+  models?.models.find((x) => x.id === (m || models.default_model))?.efforts ?? ["low", "medium", "high", "xhigh"];
+
+/** a model that does not offer the level picked: back to the default (every picker the same) */
+function fitEffort(n: AiChoice, p: Partial<AiChoice>, effortsFor: (m: string) => string[]): AiChoice {
+  if (n.provider !== "claude" && p.model !== undefined && n.effort && !effortsFor(n.model).includes(n.effort)) return { ...n, effort: "" };
+  if (n.provider === "claude" && n.effort && !CLAUDE_EFFORTS.includes(n.effort)) return { ...n, effort: "" };
+  return n;
+}
+
+/** The picker of a box's 🔒 locked model (phase 7 item 260): the same three drop-downs as the run dialog (AiSelects),
+ *  kept in the box, not in this browser · the provider and model always named, as the Server wants. */
+export function useLockPick(lock: AiLock, save: (l: AiLock) => void): AiPickState {
+  const [models, setModels] = useState<Models | null>(null);
+  useEffect(() => {
+    api.aiModels().then(setModels).catch(() => setModels({ models: [], default_model: null, default_effort: null }));
+  }, []);
+  const ai: AiChoice = { provider: lock.provider, model: lock.model, effort: lock.effort ?? "" };
+  const effortsFor = effortsOf(models);
+  const pickAi = (p: Partial<AiChoice>) => {
+    const n = fitEffort({ ...ai, ...p }, p, effortsFor);
+    const provider = n.provider === "claude" ? "claude" : "codex";
+    save({ provider, model: n.model || (provider === "claude" ? "sonnet" : lunaOf(models)), ...(n.effort ? { effort: n.effort } : {}) });
+  };
+  return { models, ai, pickAi, effortsFor, nameOf: (id: string) => models?.models.find((x) => x.id === id)?.name ?? id,
+    label: () => aiLabel(ai, models) };
+}
+
+/** a lock in words: "🔒 GPT-6-Luna · ลึก" (Claude: "🔒 Claude Code · Sonnet …") */
+export function lockLabel(lock: AiLock, models: Models | null = null): string {
+  return `🔒 ${aiLabel({ provider: lock.provider === "claude" ? "claude" : "", model: lock.model, effort: lock.effort ?? "" }, models)}`;
 }
 
 export type AiPickState = ReturnType<typeof useAiPick>;

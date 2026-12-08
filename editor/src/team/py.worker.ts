@@ -4,6 +4,7 @@
 import { loadPyodide } from "pyodide";
 import bridge from "./bridge.py?raw";
 import agentRefsPy from "../../../server/anvil/agent_refs.py?raw";
+import aiRulesPy from "../../../server/anvil/ai_rules.py?raw";
 import cabinetRulesPy from "../../../server/anvil/cabinet_rules.py?raw";
 import compilePy from "../../../server/anvil/compile.py?raw";
 import memoryRulesPy from "../../../server/anvil/memory_rules.py?raw";
@@ -25,7 +26,7 @@ async function boot(indexURL: string): Promise<Mod> {
   const py = (await loadPyodide({ indexURL })) as unknown as Py;
   py.FS.mkdirTree("/anvilpkg/anvil");
   py.FS.writeFile("/anvilpkg/anvil/__init__.py", "");
-  const files: Record<string, string> = { "agent_refs.py": agentRefsPy, "cabinet_rules.py": cabinetRulesPy, "compile.py": compilePy, "memory_rules.py": memoryRulesPy, "panel.py": panelPy,
+  const files: Record<string, string> = { "agent_refs.py": agentRefsPy, "ai_rules.py": aiRulesPy, "cabinet_rules.py": cabinetRulesPy, "compile.py": compilePy, "memory_rules.py": memoryRulesPy, "panel.py": panelPy,
     "panelstore.py": panelstorePy, "pyscan.py": pyscanPy };
   for (const [n, src] of Object.entries(files)) py.FS.writeFile(`/anvilpkg/anvil/${n}`, src);
   py.FS.writeFile("/anvilpkg/anvil_bridge.py", bridge);

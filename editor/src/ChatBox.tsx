@@ -60,7 +60,7 @@ export function ChatApiField({ ex, setEx, flow, box }: {
         {CHAT_MODELS[provider].models.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
       <div className="muted small">Server ยิงเองด้วยคีย์ที่เก็บไว้บน Server · ใช้เงินจริงจากงบรายเดือนเดียวกับนักเขียน API ทุกตัว
-        · รันได้เฉพาะรอบของหัวหน้าและแอดมิน (รอบที่สมาชิกสั่ง กล่องนี้จะไม่ยิง) · โจทย์ = AGENTS.md ข้างล่าง + ทุกไฟล์ข้อความที่กล่องได้รับ
+        · รันได้เฉพาะรอบของหัวหน้าและแอดมิน (กด ▶ แบบไหนก็ได้ · รอบที่สมาชิกธรรมดาสั่ง กล่องนี้จะไม่ยิง) · โจทย์ = AGENTS.md ข้างล่าง + ทุกไฟล์ข้อความที่กล่องได้รับ
         · คำตอบออกทางแรกเป็น <code>บทความ/&lt;รหัสข่าว&gt;.md</code></div>
       <div className="field-head" style={{ marginTop: 8 }}>
         <span>💰 ค่าใช้จ่ายเดือนนี้{use ? ` (${use.month})` : ""}</span>

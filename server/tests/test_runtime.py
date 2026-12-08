@@ -918,6 +918,100 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(any("1–50" in m for m in bad(bucket="b", list="ranking", key="url", take=0)))
         self.assertEqual(bad(bucket="b", list="ranking", key=""), [])
 
+    def test_g7q3_a_claim_gate_that_keeps_its_list_hands_out_one_per_ask(self):
+        """Phase 7 item 262 (owner 4 Dec 2026, group ryt9: "กล่องแรกเราลิสรายชื่อ … เกตต่อไปจะจองคิว … ควรเริ่มรันจากเกตจอง
+        ได้ ฉันจะได้ส่ง 10 session ไปลุยหยิบงานในคิวไปทำ"). 📋 keep: the list L sends is kept by the gate (the run of L
+        has Output 1, nothing is handed out); a run started at the gate, 3 at once with no Output set, asks one item per
+        set: M gets each of the 5 once, then the list is out and the run ends by itself (no "หมดคิว" piece anywhere);
+        a run asking again gets nothing and ends; a new list comes, a run with Output 1 gets exactly one new item.
+        An ask must be an empty piece; a gate not keeping its list is no place to start."""
+        t, name = "g7q3", "เก็บรายชื่อ-g7q3"
+        f = flow([box("L", requires=[t]),
+                  gate("q3", "claim", ["in"], ["got", "none"], bucket="คิว-g7q3", list="ข่าว", key="url", keep=True),
+                  box("M", requires=[t]), box("X", requires=[t])],
+                 [edge("L", "out", "q3", "in"), edge("q3", "got", "M", "in"), edge("q3", "none", "X", "in")])
+        self.workers(2, [t])
+        menu = [{"url": f"https://n.com/{i}", "title": f"ข่าว {i}"} for i in range(5)]
+        run = self.start_named(name, f, [{"box": "L", "port": "in", "data": {"values": {"ข่าว": menu, "เว็บ": "n.com"}}}],
+                               limits={"at_once": 1, "feed": {"n": 1}, "stop": {"results": 1}})
+        st = self.wait(run, timeout=60, states=("stopped",))
+        self.assertEqual((st["series"]["results"], st["jobs"]), (1, {"DONE": 1}), "the list kept is the run's Output, M not run")
+        self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["gates"]["q3"]["detail"], "เก็บรายชื่อ 1 ครั้ง")
+        kept = self.db.factory(name).claim_lists.find_one({"_id": "q3"})
+        self.assertEqual((kept["n"], kept["data"]), (5, {"values": {"เว็บ": "n.com"}}), "kept without the list itself")
+        lst = self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["q3"]["list"]
+        self.assertEqual((lst["n"], lst["free"]), (5, 5), "the gate's label: 5 kept, 5 free")
+
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        ask = lambda limits=None, inputs=None: self.admin.json("POST", "/api/runs", {  # noqa: E731
+            "version_id": vid, "inputs": inputs or [{"box": "q3", "port": "in", "blank": True}],
+            "range": {"boxes": ["M"], "label": "ทำใบข่าว"}, **({"limits": limits} if limits else {})})["run_id"]
+        run = ask({"at_once": 3, "feed": {"all": True}})  # no Output, no stop: the list running out ends it
+        st = self.wait(run, timeout=90)
+        got = sorted(g["values"]["url"] for g in self.claim_got(run, "M"))
+        self.assertEqual(got, sorted(x["url"] for x in menu), "each item once, over three at once")
+        self.assertTrue(all(g["values"]["เว็บ"] == "n.com" for g in self.claim_got(run, "M")), "the list's other values go along")
+        self.assertEqual(self.db.jobs.count_documents({"run_id": run, "box": "X"}), 0, "no หมดคิว piece")
+        self.assertIn("รายชื่อหมดแล้ว", st["series"]["empty"])
+        self.assertEqual(st["jobs"], {"DONE": 5})
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["q3"]["list"]["free"], 0)
+
+        run = ask({"at_once": 3, "feed": {"all": True}})
+        st = self.wait(run, timeout=60)
+        self.assertEqual((self.db.jobs.count_documents({"run_id": run}), st["series"]["launched"]), (0, 1), "one ask, nothing left")
+        self.assertIn("รายชื่อหมดแล้ว", st["series"]["empty"])
+
+        more = menu + [{"url": "https://n.com/5"}, {"url": "https://n.com/6"}]
+        self.wait(self.start_named(name, f, [{"box": "L", "port": "in", "data": {"values": {"ข่าว": more}}}]), timeout=60)
+        run = ask({"at_once": 1, "feed": {"all": True}, "stop": {"results": 1}})  # 3 at once would ask 3 at the start
+        self.wait(run, timeout=60, states=("stopped", "finished"))
+        self.assertEqual([g["values"]["url"] for g in self.claim_got(run, "M")], ["https://n.com/5"], "Output 1: one new item")
+        # the run window sends a range of boxes (from/to) when the gate's group is one box of a group inside a group:
+        # owner 4 Dec 2026, "เริ่มรันไม่ได้: ของที่ใส่ต้องเข้ากล่องแรกของช่วง (1.4 ทำใบข่าว ryt9)"
+        run = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "q3", "port": "in", "blank": True}],
+                                                    "range": {"from": "M", "to": "M"},
+                                                    "limits": {"at_once": 1, "feed": {"all": True}, "stop": {"results": 1}}})["run_id"]
+        self.wait(run, timeout=60, states=("stopped", "finished"))
+        self.assertEqual([g["values"]["url"] for g in self.claim_got(run, "M")], ["https://n.com/6"], "a range of boxes: the same")
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "q3", "port": "in", "blank": True}],
+                                                  "range": {"from": "L", "to": "L"}})
+        self.assertEqual(e.exception.code, "RANGE_INPUT", "L is before the gate, not where it hands out")
+        # 📋 ดูรายชื่อ / 🗑 ล้างรายชื่อ (owner 5 Dec 2026: "ไอตรงนั้นมันเซพไว้ตรงไหน ทำไมมันกดดูก็ไม่ได้ กดลบก็ไม่ได้")
+        shown = self.admin.json("GET", f"/api/flows/{name}/claim-list/q3")
+        self.assertEqual((shown["n"], shown["free"], shown["more"]), (7, 0, 0))
+        self.assertEqual([(r["n"], r["key"], r["taken"]) for r in shown["items"][:2]],
+                         [(1, "https://n.com/0", True), (2, "https://n.com/1", True)])
+        self.assertEqual(shown["items"][0]["label"], "ข่าว 0", "the title, when the item has one")
+        self.assertEqual(shown["items"][-1]["label"], "https://n.com/6", "else the value it is told by")
+        for bad in ({}, {"all": "true"}, {"all": False}):
+            with self.assertRaises(ApiError) as e:
+                self.admin.json("POST", f"/api/flows/{name}/claim-list/q3/clear", bad)
+            self.assertEqual(e.exception.status, 422)
+        for gid in ("L", "nope"):
+            with self.assertRaises(ApiError) as e:
+                self.admin.json("GET", f"/api/flows/{name}/claim-list/{gid}")
+            self.assertEqual(e.exception.status, 404, "only a 🎫 gate that keeps its list")
+        keys = self.db.central.memory_keys.count_documents({"bucket": "คิว-g7q3"})
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/claim-list/q3/clear", {"all": True}), {"deleted": 7})
+        self.assertIsNone(self.db.factory(name).claim_lists.find_one({"_id": "q3"}))
+        self.assertNotIn("list", self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get("q3", {}), "the 📋 label goes")
+        self.assertEqual(self.db.central.memory_keys.count_documents({"bucket": "คิว-g7q3"}), keys, "the bucket is not touched")
+        self.assertEqual([(x["act"], x["n"]) for x in self.admin.json("GET", f"/api/flows/{name}/stock/q3")["log"]], [("list_clear", 7)])
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/claim-list/q3")["items"], [], "nothing kept now")
+
+        with self.assertRaises(ApiError) as e:
+            ask(inputs=[{"box": "q3", "port": "in", "data": {"values": {"ข่าว": more}}}])
+        self.assertEqual(e.exception.code, "GATE_ASK")
+        plain = flow([box("L", requires=[t]), gate("q4", "claim", ["in"], ["got", "none"], bucket="คิว-g7q3", list="ข่าว"),
+                      box("M", requires=[t])], [edge("L", "out", "q4", "in"), edge("q4", "got", "M", "in")])
+        v2 = self.admin.json("POST", "/api/flows/เก็บรายชื่อ-g7q3b/publish", plain)["version_id"]
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": v2, "inputs": [{"box": "q4", "port": "in", "blank": True}]})
+        self.assertEqual(e.exception.code, "BOX_NOT_FOUND")
+        r = self.admin.json("POST", "/api/compile", self.claim_flow("g7q3", bucket="b", list="ข่าว", keep="yes"))
+        self.assertTrue(any(i["code"] == "GATE_CONFIG" and "keep" in i["message"] for i in r["issues"]))
+
     def test_g7o_memory_gate_needs_a_bucket(self):
         r = self.admin.json("POST", "/api/compile", self.mem_flow("g7o", bucket="", keys=[{"from": "value", "field": "url"}]))
         self.assertTrue(any(i["code"] == "GATE_CONFIG" and "ถัง" in i["message"] for i in r["issues"]))
@@ -1187,6 +1281,37 @@ class RuntimeTests(unittest.TestCase):
         with self.assertRaises(ApiError) as e:
             self.start(f, [{"box": "ag", "port": "in", "blank": True, "data": {}}], ai={"effort": "a lot"})
         self.assertEqual(e.exception.status, 422)
+
+    def test_r5c_a_box_locked_to_a_model_keeps_it(self):
+        """Phase 7 item 260 (owner 4 Dec 2026: "ถ้าติ๊กเลือกไว้กล่องนี้จะใช้โมเดลตามที่ตั้งค่าไว้ในกล่อง จะไม่ใช้ค่าที่ตั้งไว้ในรัน"):
+        a box with a 🔒 locked model runs with it whatever the run picked; the box beside it without a lock runs with the
+        run's pick. The job reader says which was used and that it was locked. The owner's run with a box locked to
+        Claude is refused (item 248), naming the box, and no run is made."""
+        t = "r5c"
+        locked = {"provider": "codex", "model": "gpt-locked", "effort": "low"}
+        f = flow([box("lk", requires=[t], ai_lock=locked, executor={"type": "agent", "provider": "codex", "agents_md": "ARGS"}),
+                  box("free", requires=[t], executor={"type": "agent", "provider": "codex", "agents_md": "ARGS"})], [])
+        self.workers(1, [t], env=self.FAKE)
+        run = self.start(f, [{"box": "lk", "port": "in", "data": {"text": "x"}}, {"box": "free", "port": "in", "data": {"text": "y"}}],
+                         ai={"model": "gpt-picked", "effort": "xhigh"})
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 2})
+        said = [self.body(r["items"][0]) for r in self.admin.json("GET", f"/api/runs/{run}/results")]
+        self.assertEqual(len(said), 2)
+        self.assertEqual(sum("model=gpt-locked effort=low" in s for s in said), 1, "the locked box: its lock, not the run's pick")
+        self.assertEqual(sum("model=gpt-picked effort=xhigh" in s for s in said), 1, "the box beside it: the run's pick")
+        job = self.db.jobs.find_one({"run_id": run, "box": "lk"})
+        self.assertEqual(job["ai_lock"], locked)
+        seen = self.admin.json("GET", f"/api/runs/{run}/boxes/lk/jobs")["jobs"][0]["ran_with"]
+        self.assertEqual((seen["picked"], seen.get("locked")), (locked, True))
+
+        claude = flow([box("lk", requires=[t], ai_lock={"provider": "claude", "model": "sonnet"},
+                           executor={"type": "agent", "provider": "codex", "agents_md": "ARGS"})], [])
+        runs = self.db.runs.count_documents({})
+        with self.assertRaises(ApiError) as e:
+            self.start(claude, [{"box": "lk", "port": "in", "data": {"text": "x"}}])
+        self.assertEqual((e.exception.status, e.exception.code), (422, "CLAUDE_LOCKED"))
+        self.assertIn("กล่อง lk ล็อกโมเดลไว้ที่ Claude", str(e.exception))
+        self.assertEqual(self.db.runs.count_documents({}), runs, "no run was made")
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_r7_the_run_dialog_picks_claude_instead_of_codex(self):
@@ -1735,6 +1860,20 @@ class RuntimeTests(unittest.TestCase):
         hist = self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes/{web['id']}/history")["versions"]
         self.assertGreaterEqual(len(hist), 3)
         self.assertEqual(hist[-1]["text"], "- [ ] a.com\n- [ ] b.com\n", "the first version is still there")
+        # 🗑 ลบประวัติ: "all" said, never taken from a missing field · the Note and its latest text stay
+        clear = f"/api/flows/{urllib.parse.quote(name)}/notes/{web['id']}/history/clear"
+        for bad in ({}, {"all": "true"}, {"all": False}):
+            with self.assertRaises(ApiError) as e:
+                self.admin.json("POST", clear, bad)
+            self.assertEqual(e.exception.status, 422)
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", f"/api/flows/{urllib.parse.quote(name)}/notes/nt_nope/history/clear", {"all": True})
+        self.assertEqual(e.exception.status, 404)
+        before = {n["id"]: n for n in self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes")["notes"]}[web["id"]]
+        self.assertEqual(self.admin.json("POST", clear, {"all": True}), {"deleted": len(hist)})
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes/{web['id']}/history")["versions"], [])
+        kept = {n["id"]: n for n in self.admin.json("GET", f"/api/flows/{urllib.parse.quote(name)}/notes")["notes"]}[web["id"]]
+        self.assertEqual((kept["text"], kept["rev"]), (before["text"], before["rev"]), "the Note's latest text is not touched")
         self.assertEqual(self.admin.json("DELETE", f"/api/flows/{urllib.parse.quote(name)}/notes/{rule['id']}")["deleted"], rule["id"])
         run3 = self.start_named(name, f, [{"box": "B", "port": "in", "blank": True, "data": {"n": 10}}])
         self.assertEqual(self.wait(run3, timeout=60)["jobs"], {"FAILED": 1}, "a deleted note is no longer given (the script expected it)")
@@ -1895,6 +2034,36 @@ class RuntimeTests(unittest.TestCase):
             self.assertIn(why, st["errors"][0]["error"], how)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_f1g_the_rules_end_the_job_in_before_and_no_ai_is_called(self):
+        """Phase 7 item 267 (owner 5 Dec 2026 "แก้ ANVIL": 4.1ก of เฝ้า 1 caught a news it had passed already and could
+        only fail the job into พักงาน, red): `before` writes {"result": …} as `after` would, the job is DONE with no AI
+        called and 0 tokens, the files go out the port it names. A result with a prompt beside it, a port the box does
+        not have, or a bad file name fail the job at once (the same input gives the same next time)."""
+        t = "f1g"
+        self.workers(1, [t], env=self.FAKE)
+        data = {"rows": [{"id": "B-1"}], "done_before": "ok"}
+        run = self.start(flow([self.form_box(t, "# งาน\nประเมินทุกแถว\n")], []), [{"box": "fm", "port": "in", "data": data}])
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 1})
+        job, log, pk = self.form_result(run)
+        self.assertEqual(pk["sink_port"].split(":", 1)[1], "พัก")
+        items = {i["name"]: i for i in pk["items"]}
+        self.assertEqual(sorted(items), ["ต้นฉบับ.json", "ผล.json"])
+        self.assertEqual(json.loads(self.body(items["ต้นฉบับ.json"])), data)
+        self.assertEqual(json.loads(self.body(items["ผล.json"])), {"skipped": ["B-1"]})
+        self.assertEqual((pk.get("data") or {}).get("values"), {"score": 0})
+        self.assertEqual(job["metrics"]["tokens"], 0)
+        self.assertIn("[ANVIL] กติกาของกล่องจบงานเองตั้งแต่ before · ไม่ได้เรียก AI (0 token) · ส่งทาง พัก · เหตุ: แถวนี้ตัดสินไปแล้ว", log)
+        self.assertNotIn("[ANVIL] โหมดแบบฟอร์ม:", log, "codex never ran")
+        for how, why in (("mixed", "มาคู่กับ prompt ไม่ได้"), ("bad_port", "result.port ต้องเป็นหนึ่งใน"),
+                         ("climb", "_form_before.json: ชื่อไฟล์ใช้ไม่ได้")):
+            run = self.start(flow([self.form_box(t, "# งาน\nประเมินทุกแถว\n")], []),
+                             [{"box": "fm", "port": "in", "data": {"rows": [{"id": "B-1"}], "done_before": how}}])
+            st = self.wait(run, timeout=90)
+            self.assertEqual(st["jobs"], {"FAILED": 1}, how)
+            self.assertIn(why, st["errors"][0]["error"], how)
+            self.assertEqual(self.db.jobs.find_one({"run_id": run})["attempt"], 1, f"{how}: not tried again")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_f1b_a_form_box_with_the_internet_switch_searches_and_nothing_else(self):
         """Phase 7 item 183 (owner 20 Nov 2026, 11.8 of โรงงานนักหาข่าวมือโปร: 2 minutes of search in a 9.6-minute job):
         a form box with 🌐 ออกเน็ต gets Codex's web search (--search before exec) and is told it is the only tool;
@@ -1981,6 +2150,70 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("แบบฟอร์ม: กติกาของกล่อง after: ตอบไม่ครบ: ขาด B", " ".join(h.get("error", "") for h in job["history"]))
         doc = json.loads(self.body(pk["items"][0]))
         self.assertTrue(doc["history"][-1]["retold"], "the second try was told what was wrong")
+
+    @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
+    def test_f2l_the_ai_cites_ids_and_anvil_puts_the_links(self):
+        """Phase 7 item 268 (owner 5 Dec 2026: "ติ๊ก ไม่ให้ ai จด url / anvil จะทำให้"): with 🔗 the AI never sees a link
+        of its files (ids [L1] … and a table of sites), cites the web pages by the search tool's own ids, and every id
+        is the link again letter for letter before the rules read the answer; a link it types that is not one of them
+        goes back with which; compile keeps the tick to the form mode and gives the job a tag only new workers have."""
+        from anvil.compile import compile_flow
+        t = "f2l"
+        self.workers(1, [t], env=self.FAKE)
+        data = {"rows": [{"id": "L-1", "url": "https://example.com/ข่าว/1"}]}
+        run = self.start(flow([self.form_box(t, "# งาน\nLINKS_TEST ประเมิน\n", internet=True, links="anvil")], []),
+                         [{"box": "fm", "port": "in", "data": data}])
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 1})
+        job, log, pk = self.form_result(run)
+        rec = json.loads(self.body(pk["items"][0]))["history"][-1]
+        self.assertEqual(rec["assessments"][0]["verdict"],
+                         "ดู https://example.org/เปิด https://example.org/ค้น/%E0%B8%81 และ https://example.com/ข่าว/1.",
+                         "every id is its link, letter for letter (the full stop stays outside)")
+        self.assertEqual((rec["link_rule_told"], rec["link_in_prompt"]), (True, False), "told the rule, shown no link")
+        # the table told the site and the file only; the fake copies its line back, so its [L1] became the link too
+        self.assertEqual(rec["link_table"], ["https://example.com/ข่าว/1 = example.com · ใน in/in/_data-1.json"])
+        self.assertIn("[ANVIL] 🔗 ANVIL ใส่ลิงก์ให้: เปลี่ยนรหัสเป็นลิงก์ 2 ที่ (หน้าเว็บ) · 2 ที่ (ลิงก์ในไฟล์ 1 ลิงก์)", log)
+        self.assertEqual(rec["web"]["refs"], {"turn0search0": "https://example.org/ค้น/%E0%B8%81",
+                                              "turn1view0": "https://example.org/เปิด"})
+        self.assertIn("link-ids", job["requires"])
+        # a bent link typed the first time: back with which, the second answer (ids) passes
+        run = self.start(flow([self.form_box(t, "# งาน\nLINKS_TEST LINKS_TYPED_ONCE ประเมิน\n", internet=True, links="anvil")], []),
+                         [{"box": "fm", "port": "in", "data": data}], max_attempts=2)
+        self.assertEqual(self.wait(run, timeout=120)["jobs"], {"DONE": 1})
+        job, log, pk = self.form_result(run)
+        self.assertEqual(job["attempt"], 2)
+        self.assertIn("พิมพ์ลิงก์เอง (กล่องนี้ให้ ANVIL ใส่ลิงก์ ใช้รหัสแทน เช่น [turn0search3] หรือ [L1]): https://example.org/เปด",
+                      " ".join(h.get("error", "") for h in job["history"]))
+        self.assertTrue(json.loads(self.body(pk["items"][0]))["history"][-1]["assessments"][0]["verdict"].startswith(
+            "ดู https://example.org/เปิด"))
+        # compile: the form mode only · a value it does not know is refused, never guessed
+        plain = box("ag", executor={"type": "agent", "provider": "codex", "agents_md": "# งาน\n", "links": "anvil"})
+        odd = {**self.form_box(t, "# งาน\n")}
+        odd["executor"] = {**odd["executor"], "links": "yes"}
+        for b, want in ((plain, "ใช้ได้เฉพาะกล่อง 🧠 AI คิดอย่างเดียว"), (odd, "ต้องเป็น anvil หรือไม่ตั้ง")):
+            r = compile_flow({**flow([b], []), "name": "ลิงก์"})
+            self.assertTrue(any(i["code"] == "LINKS" and want in i["message"] for i in r["issues"] if i["level"] == "error"),
+                            [i for i in r["issues"] if i["level"] == "error"])
+
+    @unittest.skipUnless(os.name == "nt", "fake claude wrapper is a .cmd file")
+    def test_f2m_with_claude_and_the_web_the_files_links_are_ids_and_found_pages_typed(self):
+        """Phase 7 item 268, round 2 (owner 5 Dec 2026 "ตรวจโรงงานตั้งแต่เฝ้า1ถึงเฝ้า5 … ให้ติ๊กฟังค์ชั่นนี้ได้เลย"; the
+        team's diggers ran on Claude 2 Dec): Claude's web search shows no ids, so a ticked box with 🌐 still runs on
+        Claude: the files' links by id as with Codex, the pages it found typed as before, left to the box's rules."""
+        t = "f2m"
+        (self.tmp / "no-apps").mkdir(exist_ok=True)
+        start = self.member_start("เคลาด์f2m", "203.0.113.33", [t], {
+            "ANVIL_CLAUDE": str(HERE / "fake_claude.cmd"), "ANVIL_CODEX": "", "ANVIL_TEST_PYTHON": sys.executable,
+            "PATH": os.environ.get("SystemRoot", "C:\\Windows") + "\\System32", "LOCALAPPDATA": str(self.tmp / "no-apps")})
+        data = {"rows": [{"id": "L-1", "url": "https://example.com/ข่าว/1"}]}
+        run = start(flow([self.form_box(t, "# งาน\nLINKS_TEST ประเมิน\n", internet=True, links="anvil")], []),
+                    [{"box": "fm", "port": "in", "data": data}], ai={"provider": "claude"})
+        self.assertEqual(self.wait(run, timeout=90)["jobs"], {"DONE": 1}, (self.db.jobs.find_one({"run_id": run}) or {}).get("error"))
+        job, log, pk = self.form_result(run)
+        rec = json.loads(self.body(pk["items"][0]))["history"][-1]
+        self.assertEqual(rec["assessments"][0]["verdict"], "ดู https://example.com/ข่าว/1 และ https://found.example/หน้า")
+        self.assertFalse(rec["link_in_prompt"], "the file's link went as an id")
+        self.assertIn("[ANVIL] 🔗 ANVIL ใส่ลิงก์ให้ กับ Claude ที่ออกเน็ต: ลิงก์ในไฟล์ใช้รหัส", log)
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_f3_a_second_rework_goes_to_hold_and_the_log_says_why(self):
@@ -2460,6 +2693,16 @@ else:
         self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stats")["stats"]["work"]["score"]["n"], 5)
         self.assertEqual([r["n"] for r in self.admin.json("GET", f"/api/flows/{name}/stats/work")["runs"]], [3, 2, 1],
                          "brought back: counted again among the runs shown")
+        # owner 4 Dec 2026, 🗑 ลบถาวร: what was cleared leaves the database; it cannot come back, the pieces stay
+        self.admin.json("POST", f"/api/flows/{name}/stats/work/clear", {"run_id": run})
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stats/work/purge", {"all": True}),
+                         {"deleted": 3, "left": 0})
+        self.assertEqual(self.db.jobs.count_documents({"run_id": run, "box": "work"}), 0, "gone from the database")
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stats/work")["cleared"], 0)
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stats/work/restore")["restored"], 0)
+        self.assertEqual(self.admin.json("GET", f"/api/flows/{name}/stats")["stats"]["work"]["score"]["n"], 2,
+                         "a restore after the purge does not bring back the scores of the deleted jobs")
+        self.assertEqual(len(self.admin.json("GET", f"/api/runs/{run}/results")), 3, "the pieces stay")
 
     @unittest.skipUnless(os.name == "nt", "fake codex wrapper is a .cmd file")
     def test_s2_qc_without_a_number_fails_retries_and_warns(self):
@@ -3890,6 +4133,10 @@ else:
         refused(lambda: post(f"/api/flows/{name}/stats/A/clear", {"undo": True}), "undo: ไม่รู้จักช่องนี้")
         self.assertEqual(post(f"/api/flows/{name}/stats/A/clear", {"all": True})["cleared"], 0)
         self.assertEqual(post(f"/api/flows/{name}/stats/A/restore")["restored"], 0)
+        # 🗑 delete for good: "every" said out loud, never by sending nothing
+        refused(lambda: post(f"/api/flows/{name}/stats/A/purge", {}), "all: ต้องระบุ")
+        refused(lambda: post(f"/api/flows/{name}/stats/A/purge", {"all": "true"}), "all:")
+        self.assertEqual(post(f"/api/flows/{name}/stats/A/purge", {"all": True}), {"deleted": 0, "left": 0})
         # 🖥 a machine: paused is said
         refused(lambda: post("/api/workers/w_none/pause", {}), "paused: ต้องระบุ")
         refused(lambda: post("/api/workers/w_none/pause", {"paused": "true"}), "paused: ต้องเป็น true หรือ false")
@@ -4143,6 +4390,47 @@ else:
         self.assertEqual(r["taken"], 2)
         self.assertIsNotNone(w1.json("POST", "/api/worker/claim", {"tags": [tb]})["job"])
         self.assertIsNotNone(w2.json("POST", "/api/worker/claim", {"tags": [tb]})["job"])
+        self.admin.json("POST", f"/api/runs/{r['run_id']}/cancel")
+
+    def test_p15g2_a_one_at_a_time_box_does_not_take_the_runs_room(self):
+        """Phase 7 item 263, owner 5 Dec 2026 (เฝ้า 1 · ▶ 4.1ก + 4.1ข, ทำต่อของที่คา, Session 5): "กล่องแรกมันจะทำทีละ1 session
+        (ซึ่งถูกต้อง) แต่กล่อง2มันควรจะทำ 1-4 session … งานที่คาอยู่กล่องที่ 2 มันจะหยิบมาทำทีละ 1 session เท่านั้น".
+        A box that works one at a time (concurrency 1) gets no more of what waits than it can work on: the run's room
+        goes to the box after it, not to jobs queued behind the one at work."""
+        ts, ta, tb, name = "p15g2-s", "p15g2-a", "p15g2-b", "ทีละงานไม่กินช่อง-p15g2"
+        f = flow([box("S", ins=(), requires=[ts]), box("A", requires=[ta], concurrency=1), box("B", requires=[tb])],
+                 [edge("S", "out", "A", "in"), edge("A", "out", "B", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        reg = lambda n, t: Client(self.url, Client(self.url).json(  # noqa: E731
+            "POST", "/api/workers/register", {"name": n, "tags": [t], "slots": 10}, headers={"X-Join-Token": JOIN})["key"])
+        ws, wa = reg("p15g2-s", ts), reg("p15g2-a", ta)
+        finish = lambda w, job, n=1: w.json("POST", f"/api/worker/jobs/{job['job_id']}/complete", {  # noqa: E731
+            "token": job["token"], "request_id": job["job_id"], "outputs": {"out": [{"items": [], "data": {"i": i}} for i in range(n)]}})
+        # 10 pieces wait in front of A (S made them first: they are the oldest), then 4 in front of B (A did 4 of them)
+        fdb = self.db.factory(name)
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "S", "port": ""}], "range": {"from": "S", "to": "S"}})
+        finish(ws, ws.json("POST", "/api/worker/claim", {"tags": [ts]})["job"], 14)
+        self.wait(r["run_id"])
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "A", "to": "A"}, "take": "first",
+                                                  "limits": {"at_once": 1, "feed": {"n": 4}, "how": "finish"}})
+        for _ in range(4):
+            finish(wa, wa.json("POST", "/api/worker/claim", {"tags": [ta]})["job"])
+        self.wait(r["run_id"])
+        at = lambda b: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(b, {}).get("ready", 0)  # noqa: E731
+        self.assertEqual((at("A"), at("B")), (10, 4))
+        # ▶ A + B, what waits, Session 5: A works on 1, B on 4 (before: 5 into A, 4 of them queued behind the one at work)
+        r = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"boxes": ["A", "B"], "label": "สองกล่อง"},
+                                                  "take": "first", "limits": {"at_once": 5, "feed": {"all": True}, "how": "finish"}})
+        going = lambda b: fdb.jobs.count_documents({"run_id": r["run_id"], "box": b, "status": {"$in": ["READY", "CLAIMED"]}})  # noqa: E731
+        self.assertEqual((going("A"), going("B")), (1, 4), "A one at a time, the rest of the room to B")
+        self.assertEqual((at("A"), at("B")), (9, 0))
+        # A's job done: its piece goes on to B in the run (B 5 = the room is full, A waits); a B job done: the room
+        # goes to A first, still one at a time
+        finish(wa, wa.json("POST", "/api/worker/claim", {"tags": [ta]})["job"])
+        self.assertEqual((going("A"), going("B"), at("A")), (0, 5, 9))
+        wb = reg("p15g2-b", tb)
+        finish(wb, wb.json("POST", "/api/worker/claim", {"tags": [tb]})["job"])
+        self.assertEqual((going("A"), going("B"), at("A")), (1, 4, 8))
         self.admin.json("POST", f"/api/runs/{r['run_id']}/cancel")
 
     def test_p15h_runs_that_wait_share_what_comes_to_their_box(self):
@@ -4457,6 +4745,76 @@ else:
         self.assertEqual(at("A1") + at("A2"), 2, "the other two still wait in the group")
         self.assertEqual((at("N"), at("H")), (1, 1), "what left it waits for N / H")
 
+    def test_p15q2_a_piece_sent_down_two_pipes_is_one_output(self):
+        """Phase 7 item 259 (owner 4 Dec 2026 ran group "เฝ้าคู่แข่ง v2 ryt9" with Output 10 and got 5: "เหมือนมันนับ
+        output แบบรายกล่อง อันนี้น่าจะบัค" · its 1.4 sends each card to the team's lane and to the v2 valve). Group S → A;
+        A's out has two pipes, to N1 and N2 outside the group. Output 2: S works again until two pieces left, though each
+        left by both pipes (4 ends). Then a job of A that sends two pieces with no files, only data: that is Output 2."""
+        t, name = "p15q2", "Outputสองท่อ-p15q2"
+        f = flow([box("S", ins=(), requires=[t]), box("A", requires=[t]), box("N1", requires=[t]), box("N2", requires=[t])],
+                 [edge("S", "out", "A", "in"), edge("A", "out", "N1", "in"), edge("A", "out", "N2", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        w = Client(self.url, Client(self.url).json("POST", "/api/workers/register", {"name": t, "tags": [t], "slots": 20},
+                                                   headers={"X-Join-Token": JOIN})["key"])
+        claim = lambda: w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]  # noqa: E731
+        done = lambda job, n: w.json("POST", f"/api/worker/jobs/{job['job_id']}/complete", {  # noqa: E731
+            "token": job["token"], "request_id": job["job_id"], "outputs": {"out": [{"items": [], "data": {"k": k}} for k in range(n)]}})
+        go = lambda: self.admin.json("POST", "/api/runs", {  # noqa: E731
+            "version_id": vid, "inputs": [{"box": "S", "port": ""}], "range": {"boxes": ["S", "A"], "label": "กรุ๊ป"},
+            "limits": {"at_once": 1, "feed": {"n": 1}, "stop": {"results": 2}, "how": "finish"}})["run_id"]
+
+        rid = go()
+        boxes = []
+        while (job := claim()):
+            boxes.append(job["box"]["id"])
+            done(job, 1)
+        self.assertEqual(boxes, ["S", "A"] * 2, "two stories, not one counted by both its pipes")
+        st = self.wait(rid, timeout=30, states=("stopped",))
+        self.assertIn("Output ครบ 2 ชิ้น", st["stop"]["why"])
+        self.assertEqual((st["series"]["results"], st["range"]["ended"]), (2, 4), "4 ends (2 pipes each) = Output 2")
+
+        rid = go()
+        job = claim()
+        self.assertEqual(job["box"]["id"], "S")
+        done(job, 1)
+        job = claim()
+        self.assertEqual(job["box"]["id"], "A")
+        done(job, 2)  # two pieces of one job, same trace, no files: two pieces of Output, not one
+        self.assertIsNone(claim(), "Output 2 already: S is not started again")
+        st = self.wait(rid, timeout=30, states=("stopped",))
+        self.assertEqual((st["series"]["results"], st["range"]["ended"]), (2, 4))
+
+    def test_p15q3_one_at_a_time_counts_every_run_and_version(self):
+        """Phase 7 item 260 (owner 4 Dec 2026: "กล่องนี้รันทีละ 1 เสมอ แม้ว่าจะตั้งค่ารันยังไงก็ตาม"): a box set to "ไม่เกิน 1
+        งาน" works on one job at a time over every run, also a run started after the flow was edited (another version:
+        until now each version had a count of its own, and 4.1 คัดข่าว could work on two). The second job waits until
+        the first is done, then goes."""
+        t, name = "p15q3", "ทีละหนึ่ง-p15q3"
+        one = [{"box": "A", "port": "in", "data": {"k": 1}}]
+        start = lambda label: self.admin.json("POST", "/api/runs", {  # noqa: E731
+            "version_id": self.admin.json("POST", f"/api/flows/{name}/publish",
+                                          flow([box("A", requires=[t], concurrency=1, label=label)], []))["version_id"],
+            "inputs": one})["run_id"]
+        w = Client(self.url, Client(self.url).json("POST", "/api/workers/register", {"name": t, "tags": [t], "slots": 20},
+                                                   headers={"X-Join-Token": JOIN})["key"])
+        claim = lambda: w.json("POST", "/api/worker/claim", {"tags": [t]})["job"]  # noqa: E731
+        r1 = start("A")
+        r2 = start("A แก้ชื่อ")  # the flow edited: a new version
+        self.assertNotEqual(self.db.runs.find_one({"_id": r1})["version_id"], self.db.runs.find_one({"_id": r2})["version_id"])
+        first = claim()
+        self.assertIsNotNone(first)
+        self.assertIsNone(claim(), "the other run's job of A waits: one at a time over both runs")
+        w.json("POST", f"/api/worker/jobs/{first['job_id']}/complete", {
+            "token": first["token"], "request_id": first["job_id"], "outputs": {"out": [{"items": [], "data": {"k": 1}}]}})
+        second = claim()
+        self.assertIsNotNone(second, "the first one done: the second goes")
+        self.assertNotEqual(first["run_id"], second["run_id"])
+        w.json("POST", f"/api/worker/jobs/{second['job_id']}/complete", {
+            "token": second["token"], "request_id": second["job_id"], "outputs": {"out": [{"items": [], "data": {"k": 1}}]}})
+        for rid in (r1, r2):
+            self.assertEqual(self.wait(rid, timeout=30)["jobs"], {"DONE": 1})
+        self.assertEqual(self.db.box_counters.find_one({"_id": "box:A"})["running"], 0, "the count is given back")
+
     def test_p15r_stop_when_this_many_jobs_failed(self):
         """Phase 7 item 233 (owner 30 Nov 2026: ""หยุดรันเมื่อมีงานพัง" ใส่จำนวน เช่น พัง 10 จะหยุดรัน" → "ติ๊กก่อนจึง
         หยุด"). Stop target failed 2, one at a time: a try that fails and goes again is not counted, a job that gives up
@@ -4746,6 +5104,34 @@ else:
         self.assertEqual(back()["restored"], 2)
         self.assertEqual((at("B"), at("C", "ready")), (2, 4), "waits for the new pipe (and A's two for C as before)")
 
+    def test_p15g_a_restored_piece_takes_a_valve_opened_since(self):
+        """Owner 4 Dec 2026 (เฝ้า 4: 📥 ช่องรับ → 0.1, and → ⊘ เปิดทาง · ChatGPT API → 🔌, "แก้ได้เลย"): the piece left A
+        while the valve was shut (that pipe cut), was backed up waiting for B only, the valve opened, ↩ put it back: it
+        waits for C behind the valve too. Once C had it, put back again it waits for B only (C is not given it twice)."""
+        t, name = "p15g", "คืนผ่านวาล์ว-p15g"
+        f = flow([box("A", requires=[t]), box("B", requires=[t]), box("C", requires=[t]),
+                  gate("v", "valve", ["in"], ["out"], open=False), gate("bk", "backup", [], [])],
+                 [edge("A", "out", "B", "in"), edge("A", "out", "v", "in"), edge("v", "out", "C", "in")])
+        self.workers(1, [t])
+        self.wait(self.start_named(name, f, [{"box": "A", "port": "in", "blank": True, "data": {"n": 1}}],
+                                   range={"boxes": ["A"], "label": "A"}))
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        ready = lambda n: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get("ready", 0)  # noqa: E731
+        to = lambda: [p["to"] for p in self.admin.json("GET", f"/api/flows/{name}/stock/A")["pieces"]]  # noqa: E731
+        back = lambda: self.admin.json("POST", f"/api/flows/{name}/stock/restore", {"version_id": vid, "backup": "bk", "move": False, "all": True})  # noqa: E731
+        self.assertEqual((to(), ready("C")), ([["B"]], 0), "the shut valve cut the pipe to C")
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/backup",
+                                         {"version_id": vid, "node": "A", "backup": "bk", "all": True})["backed_up"], 1)
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": True})
+        self.wipe(name, "A")
+        self.assertEqual(back()["restored"], 1)
+        self.assertEqual((to(), ready("B"), ready("C")), ([["B", "C"]], 1, 1), "opened since: C gets it too")
+        self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "C", "to": "C"}, "take": "first"})["run_id"])
+        self.assertEqual((to(), ready("C")), ([["B"]], 0), "C took it")
+        self.wipe(name, "A")
+        self.assertEqual(back()["restored"], 1)
+        self.assertEqual((to(), ready("B"), ready("C")), ([["B"]], 1, 0), "C had it: put back, not for C twice")
+
     def test_p185_a_box_cannot_be_used_wrong(self):
         """Phase 7 item 185 (team 20 Nov 2026: "กดคืนงานแล้วงานหายบ้าง กดคืนงานไม่ได้บ้าง กดคืนงานไม่ครบบ้าง" · Big: "งานมันมี
         7งาน แต่มันแบ๊คอัพไปได้แค่ 4งาน" · owner: "เหมือน usb c ที่เสียบด้านไหนก็ไม่มีทางผิดพลาด"): a piece on two pipes is
@@ -4810,6 +5196,17 @@ else:
         self.assertEqual(box_at("A").get("files", 0), 0, "B took it, the store has its copy: nothing left waiting at A forever")
         self.assertEqual(box_at("st")["here"], 1, "and the store has it once")
         self.assertEqual(listed("A")["log"][0]["act"], "copy")
+
+        # 🗑 ลบประวัติ (owner 4 Dec 2026): every line A's 🕘 shows goes, shared ones too (gone from bk's 🕘 as well);
+        # one line stays, who cleared how many · "all" said, never taken from a missing field
+        for bad in ({"node": "A"}, {"node": "A", "all": "true"}, {"all": True}):
+            with self.assertRaises(ApiError) as e:
+                self.admin.json("POST", f"/api/flows/{name}/stock/log/clear", bad)
+            self.assertEqual(e.exception.status, 422)
+        self.assertEqual(self.admin.json("POST", f"/api/flows/{name}/stock/log/clear", {"node": "A", "all": True}), {"deleted": 5})
+        self.assertEqual([(x["act"], x["n"], x["by"]) for x in listed("A")["log"]], [("clear", 5, "หัวหน้า")])
+        self.assertEqual(listed("bk")["log"], [], "the lines it shared with A went too")
+        self.assertEqual(box_at("st")["here"], 1, "the pieces are not touched")
 
     def test_p15h_an_and_pair_story_goes_in_whole(self):
         """Phase 7 item 113 (โรงงานทดลอง, 17 Nov 2026): the news and its picture waited in front of an AND gate "จับคู่",
@@ -5801,7 +6198,7 @@ else:
                          ["Gold hits a record", "ราคาทองขึ้น"])
         info = self.admin.json("GET", f"/api/flows/{qa}/stock")["boxes"]["cab"]["cabinet"]
         self.assertEqual((info["counts"], info["other"], info["pending"]),
-                         ([{"name": "ทอง", "n": 0}, {"name": "ฟุตบอล", "n": 1}], 3, 2))
+                         ([{"name": "ทอง", "n": 0}, {"name": "ฟุตบอล", "n": 1}], 3, 2), info)
 
         # the trend-finder changes the Note: what waits is reordered at once; the other factory works on what it got.
         # Its run is let to end with the way out closed: while a run of it goes, what the cabinet sends goes straight
@@ -5829,6 +6226,10 @@ else:
         self.assertTrue(fdb.packets.find_one({"_id": old["_id"]})["deleted"], "more than 7 days in the cabinet: thrown away")
         sent = fdb.packets.find_one({"sink_port": "cab:out", "data.title": "ราคาทองขึ้น"})
         self.assertEqual(sent["cab_sent"]["topic"], "ทอง", "why it went when it did, kept with it")
+        # waking the other factory after a send: a FactoryDB refuses bool(), `for_flow(...) or f` raised in the loop
+        # (the real Server said it 20 times, 4 Dec 2026) and the cabinets after it waited a tick
+        self.server_log.flush()
+        self.assertNotIn("document cabinets:", (self.tmp / "server.log").read_text("utf-8", "replace"))
 
         # it sends by itself: no "ปล่อยออก", and its way out goes to one "ส่งไปโรงงานอื่น" only
         vid = self.admin.json("POST", f"/api/flows/{qa}/publish", fa)["version_id"]
@@ -6021,6 +6422,35 @@ else:
         res = self.admin.json("GET", f"/api/runs/{r['run_id']}/results")
         self.assertEqual(sorted(len(x["items"]) for x in res), [1, 1, 2], "the folder stayed one piece")
         self.assertEqual(self.admin.json("GET", "/api/flows/x3b-รับ/inbox")["waiting"], {})
+
+    def test_fac3c_a_run_of_what_waits_takes_nothing_that_comes_later(self):
+        """Phase 7 item 266 (owner 5 Dec 2026, "แก้ได้เลย"): ▶ on เฝ้า 2's box 2.1, 1 piece of what waited, took 5:
+        each job it began let 🗂 ตู้เอกสาร send one more, and what reached the inbox went straight into the going run.
+        A run of "ทำต่อของที่คาอยู่" takes what waited when it began (so many, or the ones picked), never what comes
+        later: that waits in the inbox. A run of "เอาของที่รออยู่" (no take) still takes what comes while it goes."""
+        tag = "x3g"
+        _, fb = self._factories(tag, "x3g-ส่ง", "x3g-รับ", slow=3.0)
+        a, b, c = self.upload("a.md", "หนึ่ง"), self.upload("b.md", "สอง"), self.upload("c.md", "สาม")
+        imp = lambda x: self.admin.json("POST", "/api/flows/x3g-รับ/inbox/import", {"inbox": "ib", "pieces": [{"items": [x]}]})  # noqa: E731
+        imp(a)
+        imp(b)
+        r = self._run_as("x3g-รับ", fb, [], range={"from": "B", "to": "B"}, take="first",
+                         limits={"at_once": 1, "feed": {"n": 1}})
+        self.assertEqual(r["taken"], 1)
+        # no machine yet: its job waits, the run is going
+        self.assertEqual(imp(c), {"waiting": 1, "taken": 0}, "what came later waits, the run took its 1 piece only")
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3g-รับ/inbox")["waiting"], {"ib": 2})
+        self.workers(1, [tag], slots=2)
+        self.wait(r["run_id"])
+        self.assertEqual(len(self.admin.json("GET", f"/api/runs/{r['run_id']}/results")), 1)
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3g-รับ/inbox")["waiting"], {"ib": 2})
+        # a run that took what waits (no take, 📥 inbox) and is still going takes what comes while it goes
+        d = self.upload("d.md", "สี่")
+        r2 = self._run_as("x3g-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}], inbox=True)
+        self.assertEqual(r2["from_inbox"], 2)
+        self.assertEqual(imp(d), {"waiting": 0, "taken": 1}, "box K (3 s) keeps it going")
+        self.assertEqual(self.wait(r2["run_id"])["results"], 4)
+        self.assertEqual(self.admin.json("GET", "/api/flows/x3g-รับ/inbox")["waiting"], {})
 
     def test_fac3d_what_waits_in_an_inbox_is_listed_where_it_is_counted(self):
         """Owner 19 Nov 2026: "มันขึ้นว่ามีงานคา 1ชิ้น แต่พอกดดูงาน มันไม่มีงาน". What waits in a 📥 ช่องรับ counts there

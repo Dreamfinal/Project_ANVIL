@@ -2,7 +2,8 @@
  *  รันครั้งละ 1 เท่านั้น" · "อันนึงมันใช้เชคซ้ำ อีกอันมันใช้จองคิว … แยกกล่องจะดีกว่า" · "อย่าลืมทำคำอธิบายให้แต่ละโหมดด้วยอะ
  *  ไม่งั้นคนใช้จะงง"): its settings and how to use it. It writes into the buckets of 🛢 ถังจำ (MemoryGate.tsx), so the
  *  bucket picker, the bucket's contents and "which one to pick" are shared. Server: anvil/memory.py claim */
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, type ClaimListView } from "./api";
 import { BucketField, BucketView, Modal, WhichGate, useBuckets } from "./MemoryGate";
 import { NumInput } from "./NumInput";
 import { TEAM } from "./team/mode";
@@ -35,7 +36,17 @@ export function ClaimFields({ c, cfg }: { c: GateConfig; cfg: (p: Partial<GateCo
       <div className="muted small">ค่านี้ตรงกัน = ตัวเดียวกัน (ลิงก์เทียบแบบไม่สน https:// www. และ utm_) · เว้นว่าง = ใช้ทั้งตัวรายการ เหมาะกับรายการที่เป็นข้อความธรรมดา</div>
     </div>
 
-    <div className="field"><label>ของ 1 ชิ้นที่เข้ามา หยิบกี่ตัว</label>
+    {/* phase 7 item 262 (owner 4 Dec 2026, group ryt9: "ตัวอัพเดทรายชื่อ" apart, "ควรเริ่มรันจากเกตจองได้ ฉันจะได้ส่ง 10 session
+        ไปลุยหยิบงานในคิวไปทำ") */}
+    <div className="field">
+      <label><input type="checkbox" style={{ width: "auto" }} checked={!!c.keep} onChange={(e) => cfg({ keep: e.target.checked || undefined })} />
+        {" "}📋 เก็บรายชื่อไว้ แจกทีละชิ้นเมื่อกดรันที่เกตนี้</label>
+      <div className="muted small">{c.keep
+        ? "รายการที่ไหลเข้ามา = อัปเดตรายชื่อของเกตนี้ (แทนของเดิม) ยังไม่แจกอะไร · กด ▶ แจกงาน บนเกต (หรือรันกรุ๊ปที่เริ่มที่เกตนี้) แต่ละงานได้ตัวที่ยังว่าง 1 ตัว ตั้งกี่ session ก็ได้ไม่หยิบซ้ำกัน · รายชื่อหมด รอบหยุดเอง ไม่มีชิ้นออกขา หมดคิว"
+        : "ไม่ติ๊ก = รายการที่ไหลเข้ามาถูกหยิบทันทีตามจำนวนข้างล่าง ตัวรายการไปกับชิ้นนั้นครั้งเดียว"}</div>
+    </div>
+
+    <div className="field"><label>{c.keep ? "แต่ละงานที่ขอ ได้กี่ตัว" : "ของ 1 ชิ้นที่เข้ามา หยิบกี่ตัว"}</label>
       <NumInput min={1} max={MAX_TAKE} value={c.take ?? 1} onChange={(n) => cfg({ take: n })} />
       <div className="muted small">ตัวที่หยิบได้ออกขา "ได้คิว" ตัวละชิ้น · อยากให้หลายงานได้คนละตัว ตั้ง 1 แล้วเปิดหลาย session ที่การรัน</div>
     </div>
@@ -128,6 +139,65 @@ export function ClaimGuide({ onClose }: { onClose: () => void }) {
           <li>เปิดดูและลบของในถังได้เฉพาะ ANVIL ของหัวหน้า · สมาชิกทีมเลือกถังและตั้งค่าเกตได้</li>
         </ul>
         <div className="row-btns"><button className="primary" onClick={onClose}>เข้าใจแล้ว</button></div>
+    </Modal>
+  );
+}
+
+/** 📋 ดูรายชื่อ of a 🎫 จองคิว gate that keeps its list (phase 7 item 266; owner 5 Dec 2026, 1.2 จองคิว · แจกข่าว ryt9
+ *  after clearing its bucket: "ไอตรงนั้นมันเซพไว้ตรงไหน ทำไมมันกดดูก็ไม่ได้ กดลบก็ไม่ได้"): the list sits in the gate,
+ *  not in the bucket · each item handed out already or still free · 🗑 ล้างรายชื่อ (the bucket stays). */
+export function ClaimListDialog({ flow, gate, label, canClear, say, onCleared, onClose }: {
+  flow: string; gate: string; label: string; canClear: boolean;
+  say: (m: string) => void; onCleared: () => void; onClose: () => void;
+}) {
+  const [view, setView] = useState<ClaimListView | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.claimList(flow, gate).then(setView).catch((e) => setError((e as Error).message)); }, [flow, gate]);
+  const clear = async () => {
+    if (!view) return;
+    if (!window.confirm(`ล้างรายชื่อ ${view.n.toLocaleString()} ตัวที่ ${label} เก็บไว้?\nถังจองไม่ถูกแตะ · ▶ แจกงาน จะแจกไม่ได้จนกว่ากล่องก่อนหน้าส่งรายชื่อชุดใหม่มา\nเอาคืนไม่ได้`)) return;
+    setBusy(true);
+    try {
+      const r = await api.claimListClear(flow, gate);
+      say(`ล้างรายชื่อของ ${label} แล้ว ${r.deleted.toLocaleString()} ตัว`);
+      onCleared(); onClose();
+    } catch (e) { say(`ล้างรายชื่อไม่ได้: ${(e as Error).message}`); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal onClose={onClose} wide>
+      <h3>📋 รายชื่อที่ {label} เก็บไว้</h3>
+      <div className="hint">รายชื่อนี้อยู่ในตัวเกต ไม่ได้อยู่ในถัง · ถังจำแค่ว่าตัวไหนแจกไปแล้ว ล้างถัง = ทุกตัวกลับมาว่าง แต่รายชื่อยังอยู่
+        · รายชื่อชุดใหม่ที่กล่องก่อนหน้าส่งมา จะแทนชุดนี้ทั้งชุด</div>
+      {error && <div className="form-error small">{error}</div>}
+      {!view && !error && <div className="muted small">กำลังโหลด…</div>}
+      {view && (<>
+        <div className="small" style={{ margin: "6px 0" }}>
+          ทั้งหมด <b>{view.n.toLocaleString()}</b> ตัว · ยังว่าง <b>{view.free.toLocaleString()}</b> · แจกไปแล้ว {view.items.filter((r) => r.taken).length.toLocaleString()}
+          {view.more > 0 && ` (นับจาก ${view.items.length.toLocaleString()} ตัวแรก)`}
+          {view.at && <span className="muted"> · ได้รายชื่อเมื่อ {new Date(view.at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })}</span>}
+        </div>
+        {view.items.length === 0 ? <div className="muted small">ไม่มีรายชื่อเก็บไว้</div> : (
+          <div style={{ maxHeight: "55vh", overflow: "auto" }}>
+            <table className="small mem-table"><tbody>
+              {view.items.map((r) => (
+                <tr key={r.n} className={r.taken || r.no_key ? "muted" : undefined}>
+                  <td>{r.n}</td>
+                  <td>{r.no_key ? "⚪ ไม่มีค่าที่ใช้ดู" : r.taken ? "✔ แจกแล้ว" : "🟢 ว่าง"}</td>
+                  <td>{r.label}{r.key && r.key !== r.label && <div className="muted">{r.key}</div>}</td>
+                </tr>
+              ))}
+            </tbody></table>
+            {view.more > 0 && <div className="muted small">… อีก {view.more.toLocaleString()} ตัว</div>}
+          </div>
+        )}
+      </>)}
+      <div className="row-btns">
+        {canClear && !!view?.n && <button className="danger" disabled={busy} onClick={clear}>🗑 ล้างรายชื่อ</button>}
+        <span className="grow" />
+        <button onClick={onClose}>ปิด</button>
+      </div>
     </Modal>
   );
 }

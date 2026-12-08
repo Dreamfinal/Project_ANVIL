@@ -190,14 +190,16 @@ def answer_port(spec: dict[str, Any]) -> str:
 # ---- 🔌 ส่ง API ----------------------------------------------------------------------------------------------------
 
 def may_spend(central, run: dict[str, Any]) -> None:
-    """Only the owner's runs and a 🛡 แอดมิน's (still one now) spend money."""
-    if run.get("member"):
-        raise ChatError(403, "กล่องนี้ใช้เงินจริง รันได้เฉพาะเจ้าของและแอดมิน (รอบนี้สมาชิกสั่ง ไม่ได้ส่งไป)")
-    if run.get("admin"):
-        from .members import may
-        m = central.members.find_one({"_id": run["admin"]}, {"status": 1, "role": 1})
-        if not m or m.get("status") != "approved" or not may(m.get("role"), "admin"):
-            raise ChatError(403, "กล่องนี้ใช้เงินจริง ผู้สั่งรอบนี้ไม่ได้เป็นแอดมินแล้ว ไม่ได้ส่งไป")
+    """Only the owner's runs and a 🛡 แอดมิน's (still one now) spend money. The person is what counts, not the button:
+    an admin's plain ▶ (on their own machine, run["member"]) spends as their 🛡 run on machines picked (run["admin"])
+    does (owner 4 Dec 2026: "ถ้าจะทำให้ admin รันได้ โดยที่เราไม่ต้องให้ key" · the key never leaves the Server)."""
+    who = run.get("admin") or run.get("member")
+    if not who:
+        return
+    from .members import may
+    m = central.members.find_one({"_id": who}, {"status": 1, "role": 1})
+    if not m or m.get("status") != "approved" or not may(m.get("role"), "admin"):
+        raise ChatError(403, "กล่องนี้ใช้เงินจริง รันได้เฉพาะเจ้าของและแอดมิน · ผู้สั่งรอบนี้ไม่ได้เป็นแอดมิน ไม่ได้ส่งไป")
 
 
 def allowed(directory: Path, flow: str, box: str) -> bool:
@@ -358,7 +360,7 @@ def _server_claim(f, job: dict[str, Any], who: str) -> tuple[dict[str, Any], str
                                       {"$set": {"status": "CLAIMED", "lease": lease, "updated_at": t}, "$inc": {"attempt": 1}}):
         return None
     if job.get("concurrency"):  # complete() / fail() give back the box's running count a claim took
-        f.box_counters.update_one({"_id": f"{job['version_id']}:{job['box']}"}, {"$inc": {"running": 1}}, upsert=True)
+        f.box_counters.update_one({"_id": q.box_counter(job)}, {"$inc": {"running": 1}}, upsert=True)
     return {"_id": who}, token
 
 
@@ -559,9 +561,12 @@ def paste_answer(f, gid: str, held_id: str, answer: str, by: str) -> dict[str, A
         if g.get("type") != "paste" or (g.get("config") or {}).get("mode") != "answer":
             raise ChatError(409, "เกตนี้ไม่ใช่ 📝 วางคำตอบ ในรอบนี้")
         pkt = f.packets.find_one({"_id": cur["items"][0]}, session=s) or {}
+        # origin.packet = the piece that waited here (the 📋 box made it): 🧭 ดูเส้นทาง walks on through it to the
+        # stations before (item 258), else the way stopped at this gate and QC could not find the files before it
         q.send(f, s, run, compiled, gid, "out", [{
             "items": [{"name": name, **ref}], "data": {"folder": story}, "trace": cur["trace"],
-            "hops": pkt.get("hops") or {}, "origin": {"gate": gid, "pasted_by": by[:80], "port": "out"}}])
+            "hops": pkt.get("hops") or {},
+            "origin": {"gate": gid, "pasted_by": by[:80], "port": "out", "packet": cur["items"][0]}}])
     q.in_txn(f, txn)
     return {"id": held_id, "story": story, "file": name}
 

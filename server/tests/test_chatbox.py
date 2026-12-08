@@ -228,6 +228,16 @@ class ChatBoxTests(unittest.TestCase):
             chatbox.paste_answer(self.f, "paste", held, "อีกครั้ง", "หัวหน้า")
         self.assertEqual(e.exception.status, 404, "one answer per story")
         self.assertEqual(q.run_status(self.db, run)["state"], "finished", "the run ends with the answer")
+        # 🧭 walks on through the gate to the 📋 box and the story put in at ▶ (item 258: QC reads the files before)
+        from anvil import lineage
+        way = lineage.piece_path(self.db, run, out["_id"], lambda flow: True)
+        self.assertEqual([s["kind"] for s in way["steps"]], ["start", "box", "paste"], way["steps"])
+        self.assertEqual((way["steps"][2]["by"], way["steps"][2]["items"][0]["name"]), ("หัวหน้า", "บทความ/12860144.md"))
+        self.assertEqual(way["steps"][1]["box"], "ag")
+        # an answer pasted before item 258 says no piece: the way starts at the gate, as it did
+        self.f.packets.update_one({"_id": out["_id"]}, {"$unset": {"origin.packet": ""}})
+        old = lineage.piece_path(self.db, run, out["_id"], lambda flow: True)["steps"]
+        self.assertEqual([(s["kind"], s["gate"]) for s in old], [("start", "paste")])
 
     def test_an_empty_answer_is_refused_and_the_story_still_waits(self):
         self.start(COMBINE_BOX, answer_gate=True)
@@ -347,11 +357,25 @@ class ChatBoxTests(unittest.TestCase):
         self.start(API_BOX, admin=self.admin)
         got = self.claim()
         self.db.members.update_one({"_id": self.admin["_id"]}, {"$set": {"role": "edit"}})
-        with self.assertRaisesRegex(chatbox.ChatError, "ไม่ได้เป็นแอดมินแล้ว"):
+        with self.assertRaisesRegex(chatbox.ChatError, "ไม่ได้เป็นแอดมิน"):
             self.ask(got)
         self.post.assert_not_called()
         self.db.members.update_one({"_id": self.admin["_id"]}, {"$set": {"role": "admin"}})
         self.assertEqual(self.ask(got)["folder"], "12860144")
+
+    def test_an_admins_plain_run_on_their_own_machine_spends_too(self):
+        """owner 4 Dec 2026: the team's admin pressed the plain ▶ and was told "ไม่ใช่แอดมิน": the person counts, not the button"""
+        chatbox.allow(self.dir, self.name, "ag", True, "หัวหน้า")
+        self.start(API_BOX, member=self.admin)
+        got = self.claim(member=self.admin["_id"])
+        self.assertEqual(self.ask(got)["folder"], "12860144")
+        self.post.assert_called_once()
+        self.start(API_BOX, member=self.admin)
+        got = self.claim(member=self.admin["_id"])
+        self.db.members.update_one({"_id": self.admin["_id"]}, {"$set": {"status": "suspended"}})
+        with self.assertRaisesRegex(chatbox.ChatError, "ไม่ได้เป็นแอดมิน"):
+            self.ask(got)
+        self.post.assert_called_once()
 
     def test_no_budget_left_sends_nothing(self):
         chatbox.allow(self.dir, self.name, "ag", True, "หัวหน้า")

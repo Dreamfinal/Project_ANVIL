@@ -71,6 +71,8 @@ export type EditorApi = {
   releaseStore?: (gateId: string) => void;
   /** "▶ รันต่อ" on a gate that chooses the way, with work waiting in front of it (phase 7 item 245; undefined like runBox) */
   runGate?: (gateId: string) => void;
+  /** 📋 on a 🎫 จองคิว gate that keeps its list: open the list (look, and clear it) · phase 7 item 266 */
+  openClaimList?: (gateId: string) => void;
   /** 📝 what is written on a post-it sticker, typed on the canvas (undefined: may not edit) */
   setStickerText?: (id: string, text: string) => void;
   /** "BAK" (bak.ts): a 🗄 กล่อง Backup beside the box, named like it, with a copy of what sits there

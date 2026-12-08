@@ -899,6 +899,7 @@ export function toFlow(name: string, nodes: AnvilNode[], edges: AnvilEdge[]): Fl
     if (n.type === "box") {
       const d = n.data;
       return { ...base, kind: "box", executor: d.executor, trigger: d.trigger, concurrency: d.concurrency, requires: d.requires,
+        ...(d.ai_lock ? { ai_lock: d.ai_lock } : {}),
         ...(d.notes?.length ? { notes: d.notes } : {}),
         ...(d.on_fail && d.outputs.some((p) => p.id === d.on_fail) ? { on_fail: d.on_fail } : {}) };
     }
@@ -948,6 +949,7 @@ export function fromFlow(flow: Flow): { nodes: AnvilNode[]; edges: AnvilEdge[]; 
         label: f.label, ...detailOf(f), inputs: f.inputs ?? [], outputs: f.outputs ?? [],
         executor: migrateExecutor(f.executor ?? { type: "passthrough" }), trigger: f.trigger ?? "each",
         concurrency: f.concurrency ?? null, requires: f.requires ?? [], ...(f.notes?.length ? { notes: f.notes } : {}),
+        ...(f.ai_lock ? { ai_lock: f.ai_lock } : {}),
         ...(f.on_fail ? { on_fail: f.on_fail } : {}) } };
       return n;
     }

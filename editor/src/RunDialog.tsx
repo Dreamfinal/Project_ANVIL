@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AiSelects, aiBody, RUN_AI_PICK, useAiPick } from "./AiPick";
+import { AI_BOX_TYPES, AiSelects, aiBody, lockLabel, RUN_AI_PICK, useAiPick } from "./AiPick";
 import { api, pieceName, runnable, runnableAll, type BoxLimit, type ProjectRow, type RunPreset, type RunSettings, type SavedRun, type StockBox, type StockPiece, type WorkersState } from "./api";
 import { colorOf } from "./machines";
 import { NumInput } from "./NumInput";
@@ -97,7 +97,10 @@ type Props = {
    *  those boxes ticked (phase 7 item 131: nothing filled in between) */
   pick?: string[];
   /** "▶ รันต่อ" on a gate that chooses the way (phase 7 item 245): opened set to the gate's group (pick), said on the head */
-  startGate?: { label: string; n: number };
+  startGate?: { label: string; n: number; ask?: string };
+  /** 🎫 a จองคิว gate that keeps its list, picked in "รันอะไร" (phase 7 item 262, owner 4 Dec 2026: "ทั้งฉันทั้งทีมอะรันจาก
+   *  เกท210งานนั่นไม่ได้ มันไม่มีให้เลือก"): the window opens again set to that gate, as its ▶ แจกงาน does (App.runGate) */
+  onAskGate?: (gateId: string) => void;
   onUpdatePreset?: (id: string, name: string, s: SavedRun) => void;
 };
 
@@ -164,7 +167,6 @@ function savedTicks(order: AnvilNode[], s: SavedRun): string[] {
   return a >= 0 && b >= a ? order.slice(a, b + 1).map((n) => n.id) : [];
 }
 
-const AI_TYPES = new Set(["agent", "agent-python", "llm-cli"]);
 
 
 const fmt = (n: number) => n.toLocaleString("th-TH");
@@ -190,7 +192,7 @@ const SCOPES: { k: Scope; ic: string; t: string; hint: string }[] = [
 const waiting = (st: Record<string, StockBox> | undefined) => Object.values(st ?? {}).reduce((a, b) => a + b.ready + (b.check ?? 0), 0);
 
 export default function RunDialog({ flowName, entries, entryPorts, nodes, edges, workers, colors, busy, failed, presets, stock, onSavePreset, onDeletePreset,
-  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick, startGate }: Props) {
+  onStart, onStartLocalWorker, onClose, team, startBox, startPreset, onUpdatePreset, pick, startGate, onAskGate }: Props) {
   const order = useMemo(() => boxesInOrder(nodes), [nodes]);
   const rows = useMemo(() => rowsOf(order, nodes), [order, nodes]);
   // a box's or a gate's name as the canvas shows it (a 📥 store in the stop targets, phase 7 item 239), never its id ·
@@ -250,8 +252,15 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const [capExtra, setCapExtra] = useState<string[]>([]);
   // 🤖 the AI model / effort of this run (owner 10 Nov 2026: "ค่าเริ่มต้นโมเดลตอนนี้มันรันด้วย luna medium มันต้องมีปุ่ม
   // ให้ปรับก่อนกดรันนะ"): empty = each box's own setting; the last pick is offered again next time
-  const aiBoxes = nodes.filter((n) => n.type === "box" && AI_TYPES.has(n.data.executor.type)).length;
+  const aiBoxes = nodes.filter((n) => n.type === "box" && AI_BOX_TYPES.has(n.data.executor.type)).length;
   const aiPick = useAiPick(RUN_AI_PICK, aiBoxes > 0);
+  // 🔒 boxes with their own model (phase 7 item 260): the pick below does not reach them, said here
+  const locked = nodes.flatMap((n) => n.type === "box" && n.data.ai_lock && AI_BOX_TYPES.has(n.data.executor.type)
+    ? [{ label: n.data.label, lock: n.data.ai_lock }] : []);
+  const lockNote = locked.length > 0 && <div className="hint rd-api-note">
+    🔒 <b>ไม่ใช้ค่านี้:</b> กล่องที่ล็อกโมเดลไว้ {fmt(locked.length)} กล่อง ใช้โมเดลของกล่องเสมอ
+    ({locked.map((x) => `${x.label}: ${lockLabel(x.lock, aiPick.models).slice(2)}`).join(" · ")})
+  </div>;
   // 🔌 ส่ง API boxes keep the model set in the box: the pick below never reaches them (server queue.AI_TYPES has no
   // "api", chatbox.api_answer reads the box's own) · said here so no one thinks it does (owner 3 Dec 2026: "จะทำยังไงให้
   // user รู้ว่ากล่องนี้มันพิเศษ มันจะไม่ใช้ค่าโมเดลจากการรัน")
@@ -313,6 +322,14 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
   const firstShort = several ? setIds.reduce((a, b) => a + (stock[b]?.short ?? 0), 0) : from ? stock[from]?.short ?? 0 : 0;
   const firstName = grp ? `กรุ๊ป ${gRow?.label ?? ""}` : many ? (setIds.length ? `กล่องที่ติ๊ก (${fmt(setIds.length)} กล่อง)` : "กล่องที่ติ๊ก") : from ? label(from) : "กล่องนี้";
   const srcNow = src ?? (firstReady > 0 ? "stock" : "new");
+  // 📋 opened from a 🎫 จองคิว gate that keeps its list (phase 7 item 262): the run asks the gate, one item per job,
+  // until the list runs out (or Output / a stop target) · nothing to put in, nothing waiting to take
+  const ask = startGate?.ask;
+  // 🎫 the จองคิว gates holding a kept list (📦 stock says list on them only): offered in "รันอะไร" (item 262)
+  const askGates = nodes.flatMap((n) => {
+    const l = n.type === "gate" ? stock[n.id]?.list : undefined;
+    return l ? [{ id: n.id, label: (n.data as { label?: string }).label || n.id, free: l.free, n: l.n }] : [];
+  });
   // 📡 เฝ้ากล่อง: what waits now, then what comes to the boxes until a stop target (no new pieces)
   const waitOn = boxy && srcNow === "wait";
   const wantNew = boxy ? srcNow === "new" : useNew;
@@ -417,13 +434,13 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
 
   const problems: string[] = [];
   if (many && !setIds.length) problems.push("ติ๊กกล่องที่จะรันอย่างน้อย 1 กล่อง");
-  else if (wantNew && ports.length === 0 && !wantStock) problems.push(one ? "กล่องนี้ไม่มีพอร์ตรับ" : many ? "กล่องที่ติ๊กไม่มีพอร์ตรับ"
+  else if (!ask && wantNew && ports.length === 0 && !wantStock) problems.push(one ? "กล่องนี้ไม่มีพอร์ตรับ" : many ? "กล่องที่ติ๊กไม่มีพอร์ตรับ"
     : "ผังนี้ไม่มีกล่องเริ่มต้น (กล่องที่ไม่มีท่อเข้า) · ติ๊ก \"ทำต่อของที่คาอยู่\" แทน");
   if (grp && !gRow) problems.push(groupRows.length ? "กดชื่อกรุ๊ปที่จะรัน" : "ผังนี้ยังไม่มีกรุ๊ป");
   if (focusing && focusOn.size === 0) problems.push(focusList ? "โหมดโฟกัส: ติ๊กชิ้นที่จะรันอย่างน้อย 1 ชิ้น (หรือเอาโหมดโฟกัสออก)" : "กำลังโหลดของที่รอ…");
   if (scope === "multi" && chosen.length < 2) problems.push("ติ๊กโรงงานอย่างน้อย 2 โรงงาน (โรงงานเดียวใช้ \"โรงงานเดียว\")");
   const something = newOn || waitOn || (wantStock && (boxy ? firstReady : stockAll) > 0);
-  if (!something && !(many && !setIds.length)) problems.push(boxy
+  if (!ask && !something && !(many && !setIds.length)) problems.push(boxy
     ? (srcNow === "stock" ? `ไม่มีของรออยู่${several ? "ที่" : "ก่อน "}${firstName} · ถ้าจะรอของที่กล่องก่อนหน้ากำลังทำ เลือก "📡 เฝ้ากล่อง" หรือ${grp ? "เลือกกรุ๊ป" : many ? "ติ๊กกล่อง" : "เลือกกล่อง"}อื่น`
       : "ใส่ของอย่างน้อย 1 งาน (พิมพ์ หรือแนบไฟล์) · ถ้าจะรอของที่กล่องก่อนหน้ากำลังทำ เลือก \"📡 เฝ้ากล่อง\"")
     : (wantStock && !useNew ? "โรงงานที่รันยังไม่มีของคา · ติ๊ก \"ใส่ของใหม่\"" : "ใส่ของอย่างน้อย 1 งาน (พิมพ์ หรือแนบไฟล์) หรือติ๊ก \"ทำต่อของที่คาอยู่\""));
@@ -545,6 +562,17 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     // only what waits goes with the same settings too (phase 7 item 75): at once, how many, the stop targets
     // what waits goes in whole when "หยิบ n ชิ้น" is not shown (new pieces may go in too)
     const sv = saved();
+    if (ask) {
+      // 📋 asks to the gate (item 262): one empty piece per set, sets on and on (feed all) until the list runs out
+      const asked: RunSettings = toSettings({ ...sv, repeat: true, feedOn: false }, true, workersList,
+        grp && gRow ? { boxes: setIds, label: gRow.label ?? "" } : undefined, canCaps ? scopeBoxes.map((n) => n.id) : undefined);
+      onStart([{ box: ask, port: "in", lines: "", files: [], count: 1 }], {
+        ...asked,
+        ...(picks && boxesPicked ? { box_workers: boxWorkers } : {}),
+        ...(aiBody(ai) ? { ai: aiBody(ai) } : {}),
+      });
+      return;
+    }
     const base: RunSettings = toSettings(pickOn ? sv : { ...sv, feedOn: false }, newOn, workersList,
       grp && gRow ? { boxes: setIds, label: gRow.label ?? "" } : undefined, canCaps ? scopeBoxes.map((n) => n.id) : undefined);
     onStart(newOn ? current.filter((v) => packetsOf(v) > 0) : [], {
@@ -571,12 +599,13 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
     : `${machines.length === 0 ? "ยังไม่มีเครื่อง" : `ใช้ ${fmt(online)} เครื่อง`}${boxesPicked ? ` · เลือกเครื่องให้ ${fmt(boxesPicked)} กล่อง` : ""}`;
   // the parts set now and then (phase 7 item 241) fold, their head saying what is set; each opens by itself when it
   // has something to fill in or a problem, so nothing needed is ever hidden
-  const srcSide = boxy
+  const srcSide = ask ? `🎫 แจกจากรายชื่อของ ${startGate!.label} · ยังว่าง ${fmt(startGate!.n)} ตัว`
+    : boxy
     ? (waitOn ? `📡 เฝ้ากล่อง · ของที่คาอยู่ ${fmt(firstReady)} ชิ้น แล้วหยิบงานที่ไหลมา ${pickText}`
       : wantNew ? `ใส่ของใหม่ ${fmt(perSet)} งาน`
       : `${focusing ? "🎯 " : ""}ทำของที่คาอยู่ ${stockDo < waitingN ? `${fmt(stockDo)} จาก ${fmt(waitingN)}` : fmt(waitingN)} ชิ้น`)
     : [useNew && `ใส่ของใหม่ ${fmt(perSet)} งาน`, useStock && `ทำต่อของที่คาอยู่ ${fmt(stockAll)} ชิ้น`].filter(Boolean).join(" + ") || "ยังไม่ได้เลือก";
-  const srcMust = wantNew || !something || firstShort > 0 || oldN != null || focusing || (waitOn && !s.feedOn && !anyStop);
+  const srcMust = !ask && (wantNew || !something) || firstShort > 0 || oldN != null || focusing || (waitOn && !s.feedOn && !anyStop);
   const timesText = waitOn && !loopOn ? "📡 เฝ้าจนหยิบครบหรือถึงเงื่อนไขหยุด" : times === "loop" ? `🔁 ${loopText}`
     : times === "repeat" ? "ส่งของชุดเดิมซ้ำจนถึงเงื่อนไขหยุด" : times === "once" ? "ครั้งเดียว" : "⚠ ทำกี่ครั้ง: เลือกทางเดียว";
   const stopSide = `${timesText}${paceText ? ` · ${paceText}` : ""} · ${moreStops.length ? `หยุดเมื่อ${moreStops.join(" หรือ ")}` : "ไม่มีเงื่อนไขหยุดเพิ่ม"}`
@@ -655,8 +684,17 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               <span>รัน <b>{what}</b></span>
               {!whatMust && <button className="link small" onClick={() => setWhatOpen((o) => !o)}>{whatShown ? "ซ่อน ▴" : "เปลี่ยน ▾"}</button>}
             </div>
-            {startGate && <div className="hint">เริ่มที่ประตู <b>{startGate.label}</b>: งานที่รออยู่ {fmt(startGate.n)} ชิ้นเข้าประตูนี้
+            {startGate && !ask && <div className="hint">เริ่มที่ประตู <b>{startGate.label}</b>: งานที่รออยู่ {fmt(startGate.n)} ชิ้นเข้าประตูนี้
               แล้วไปต่อตามทางที่ประตูเลือก{grp || many ? " จนสุดกรุ๊ปนี้" : ""}</div>}
+            {ask && <div className="hint">เริ่มที่เกต 🎫 <b>{startGate!.label}</b>: แจกตัวที่ยังว่าง {fmt(startGate!.n)} ตัว งานละ 1 ตัว{grp || many ? " ไปต่อจนสุดกรุ๊ปนี้" : ""}</div>}
+            {!ask && onAskGate && askGates.length > 0 && <div className="rd-choice">
+              <span className="small">🎫 เริ่มที่เกตที่เก็บรายชื่อไว้ (แจกงานละ 1 ตัว ไม่ซ้ำกัน กี่ session ก็ได้):</span>
+              {askGates.map((g) => (
+                <button key={g.id} className="link small" disabled={!g.free} onClick={() => onAskGate(g.id)}
+                  title={g.free ? `เปิดหน้ารันนี้ใหม่ ตั้งให้เริ่มที่ ${g.label}` : "รายชื่อของเกตนี้ถูกหยิบไปหมดแล้ว · รันกล่องที่ส่งรายชื่อมาให้เกตนี้ก่อน"}>
+                  ▶ {g.label} · ว่าง {fmt(g.free)} / {fmt(g.n)}</button>
+              ))}
+            </div>}
             {whatShown && <div className="rd-in">
             <div className="rd-scopes">
               {SCOPES.map((x) => (
@@ -814,7 +852,8 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
                 : ai.provider || ai.model || ai.effort
                 ? "รอบนี้ทุกกล่อง AI ใช้ค่านี้"
                 : "รอบนี้ทุกกล่อง AI ใช้ Codex · Luna · ลึก"}
-                {" "}· เลือกค่าย AI โมเดล และความคิดลึกที่นี่ที่เดียว (ในกล่องไม่มีให้ตั้ง)</div>
+                {" "}· เลือกค่าย AI โมเดล และความคิดลึกที่นี่ · กล่องที่ติ๊ก 🔒 ล็อกโมเดลไว้ใช้ของกล่องเอง</div>
+              {lockNote}
               {apiNote}
               {ai.provider && !team && !machines.some((w) => w.online && (w.tags ?? []).includes(ai.provider)) && (
                 <div className="worker-note warn">ตอนนี้ไม่มีเครื่องที่ลง {ai.provider === "claude" ? "Claude Code" : "Codex"} ออนไลน์อยู่ งานจะรอในคิวจนกว่าจะมี</div>
@@ -828,7 +867,11 @@ export default function RunDialog({ flowName, entries, entryPorts, nodes, edges,
               ระดับเดียวกับเงื่อนไขการหยุด"): folded, its head says what is set · open by itself when there is something to put in
               (new pieces), nothing to work on, or a note to read */}
           <Sec n={srcN} title="ของที่จะทำ" side={srcSide} {...(srcMust ? {} : fold("src"))}>
-            {boxy ? <div className="rd-opts">
+            {ask ? <div className="hint">
+              🎫 แต่ละงานของรอบนี้ ขอตัวที่ยังว่างจากรายชื่อที่ <b>{startGate!.label}</b> เก็บไว้ 1 ตัว (ตอนนี้ว่าง {fmt(startGate!.n)} ตัว)
+              แล้วไปต่อจนสุดกรุ๊ป · หลาย session ไม่ได้ตัวซ้ำกัน · รายชื่อหมดเมื่อไร รอบหยุดเอง (ไม่ต้องตั้ง Output)
+              · ตั้ง Output ได้ถ้าอยากได้แค่ n ชิ้น · พร้อมกัน n = ขอทีละ n ตัว
+            </div> : boxy ? <div className="rd-opts">
               {opt("stock", <>ทำต่อของที่คาอยู่ <b>({fmt(firstReady)} ชิ้น)</b></>,
                 firstReady ? `ของที่รอ${grp ? "กล่องใน" : ""} ${firstName} อยู่ · งานที่หยุดไว้ · ของที่โรงงานอื่นส่งมา` : `ไม่มีของรออยู่ที่${several ? firstName : "กล่องนี้"}`)}
               {firstShort > 0 && <div className="warn-note">⚠ {fmt(firstShort)} เรื่องยังไม่ครบคู่ที่ประตู AND (จับคู่) · ▶ ไม่รับเรื่องนั้น ทุกชิ้นของเรื่องนั้นยังอยู่ที่เดิม</div>}

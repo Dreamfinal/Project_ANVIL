@@ -308,12 +308,25 @@ export type PathStep =
   | { kind: "cross"; flow: string; inbox: string; from_flow: string; send_gate: string; imported: boolean; by?: string;
       file_items: FileItem[]; blob_run: string | null; found: boolean; hidden?: boolean; saved?: boolean }
   | { kind: "gone"; flow: string; why: string }
+  /** item 258: an answer a person pasted at a 📝 วางคำตอบ gate (by), made from the piece that waited there (the step before) */
+  | { kind: "paste"; flow: string; run_id: string | null; gate: string; by: string; items: FileItem[]; data: string; data_cut: boolean;
+      blob_run: string | null; packet: string; saved?: boolean }
   /** item 255: the steps before this one are the way saved when the piece went into label (at), its runs cleared since */
   | { kind: "saved"; flow: string; label: string; at: string | null };
 export type PiecePath = { run_id: string; packet: string; steps: PathStep[]; cut: boolean;
   total: { stations: number; factories: number; again: number; tokens: number; seconds: number };
   /** from the 📦 window, a job not done yet: the walk is of the piece it got (server lineage.stock_path) */
   note?: string };
+/** 🌳 Family tree (phase 7 item 270, server lineage.family_tree): a piece's family from where it started, every piece
+ *  made of it, across factories. A node = one piece as a station made it (copies counted in `copies`); `children` are
+ *  node ids (a pair's piece is under each parent: also_from) · places = where its copies stopped / the job not done
+ *  with it · again > 0 = the station did it again (a redo), not a split · here = the piece the tree was asked from */
+export type TreeState = "wait" | "work" | "fail" | "end" | "stop" | "gone" | "sent";
+export type TreeNode = { id: number; parent: number | null; also_from: number[]; children: number[]; flow: string;
+  run_id: string | null; packet: string; label: string; port: string; title: string; copies: number;
+  places: { text: string; state: TreeState; n: number }[]; made_by: string; again: number; here: boolean };
+export type FamilyTree = { root: number; nodes: TreeNode[]; cut: boolean;
+  summary: { nodes: number; factories: number; splits: number; again: number; states: Partial<Record<TreeState, number>> } };
 export type BoxLogs = { box: string; label: string; total: number; jobs: { job_id: string; trace: string; status: string; logs: LogRef[] }[] };
 export type BoxPiece = ResultItem & { box: string; out_port: string; scored_by: string | null; at: string | null;
   /** the files the job that made this piece got (to show what the box itself added) */
@@ -352,6 +365,8 @@ export type CabinetInfo = { counts: { name: string; n: number }[]; other: number
   room: number; open?: boolean; target?: string; problems: string[]; no_note: boolean };
 export type StockBox = { here: number; files?: number; held: number; ready: number; release?: number; short?: number;
   cabinet?: CabinetInfo;
+  /** 📋 a 🎫 จองคิว gate that keeps its list (phase 7 item 262): how many it has, how many no one took yet, since when */
+  list?: { n: number; free: number; at: string | null };
   /** behind an AND gate ready counts one per story (one job): the pieces those are, sent only when more than ready
    *  (owner 1 Dec 2026: "รอ 2 ชิ้น" at 5.2 ทำรีพอท, 3 pieces in its list) */
   ready_pieces?: number;
@@ -421,7 +436,11 @@ export type StockPiece = { id: string; kind: "on" | "result" | "held" | "waiting
 export const idsOf = (p: StockPiece) => p.ids ?? [p.id];
 /** 🕘 one line of what was done at a box (phase 7 item 185): act by whom, how many, with which other box ·
  *  here = done to this box's pieces (else: something put into or taken from it elsewhere) */
-export type StockLog = { at: string; by: string; act: "backup" | "restore" | "delete" | "copy" | "pull" | "redo"; n: number;
+/** 📋 the list a 🎫 จองคิว gate keeps (phase 7 item 266): n = how many, free = not handed out within the days set ·
+ *  items in order (the first LIST_SHOWN), more = how many past those · no_key = the item has no value to tell it by */
+export type ClaimListView = { n: number; free: number; at: string | null; more: number;
+  items: { n: number; label: string; key: string; taken: boolean; no_key: boolean }[] };
+export type StockLog = { at: string; by: string; act: "backup" | "restore" | "delete" | "copy" | "pull" | "redo" | "clear" | "list_clear"; n: number;
   other?: string; here: boolean };
 export type ResultItem = { packet: string; trace: string; port: string; items: { name: string; sha256: string; size: number }[]; data: unknown;
   metrics?: Metrics | null; score?: number | null;
@@ -657,6 +676,15 @@ export const api = {
   /** "⏳ รอทำ" ↑↓ (phase 7 item 104): these waiting pieces, top first, are worked on in this order */
   stockOrder: (flow: string, ids: string[]) =>
     call<{ ordered: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/order`, { ids }),
+  /** 🗑 ลบประวัติ: every 🕘 line of this box, for good (one line stays: who cleared how many) */
+  /** 📋 ดูรายชื่อ of a 🎫 จองคิว gate that keeps its list: each item, handed out already or still free */
+  claimList: (flow: string, gate: string) =>
+    call<ClaimListView>("GET", `/api/flows/${encodeURIComponent(flow)}/claim-list/${encodeURIComponent(gate)}`),
+  /** 🗑 ล้างรายชื่อ: the gate forgets its whole list (the bucket of who took what stays) */
+  claimListClear: (flow: string, gate: string) =>
+    call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/claim-list/${encodeURIComponent(gate)}/clear`, { all: true }),
+  stockLogClear: (flow: string, node: string) =>
+    call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/log/clear`, { node, all: true }),
   notes: (flow: string) => call<{ notes: NoteDoc[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes`),
   createNote: (flow: string, name: string, text = "") => call<NoteDoc>("POST", `/api/flows/${encodeURIComponent(flow)}/notes`, { name, text }),
   saveNote: (flow: string, id: string, patch: { name?: string; text?: string }) =>
@@ -664,6 +692,9 @@ export const api = {
   deleteNote: (flow: string, id: string) => call<{ deleted: string }>("DELETE", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}`),
   noteHistory: (flow: string, id: string) =>
     call<{ versions: NoteVersion[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}/history`),
+  /** 🗑 ลบประวัติ: every older version of one Note, for good (the Note stays) */
+  noteHistoryClear: (flow: string, id: string) =>
+    call<{ deleted: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/notes/${encodeURIComponent(id)}/history/clear`, { all: true }),
   /** "ดูด" (move) / "ก๊อปปี้" finished pieces at a node into a 📥 กล่องเก็บของ its pipe leads to, no run (phase 7 item 53) */
   stockToStore: (flow: string, body: { version_id: string; node: string; store: string; move: boolean } & Pick) =>
     call<{ moved?: number; copied?: number; store: string }>("POST", `/api/flows/${encodeURIComponent(flow)}/stock/to-store`, body),
@@ -743,6 +774,9 @@ export const api = {
    *  (owner 29 Nov 2026: "ควรดูได้หมดนะไม่ว่าจะกล่องไหน") · piece = the row's id (pk_ / ib_ / job_) */
   stockPath: (flow: string, piece: string) =>
     call<PiecePath>("GET", `/api/flows/${encodeURIComponent(flow)}/path?piece=${encodeURIComponent(piece)}`),
+  /** 🌳 Family tree of a piece of this factory (pk_ / ib_ / job_, as stockPath), item 270 */
+  familyTree: (flow: string, piece: string) =>
+    call<FamilyTree>("GET", `/api/flows/${encodeURIComponent(flow)}/tree?piece=${encodeURIComponent(piece)}`),
   scriptPackages: (scripts: FileRef[]) =>
     call<{ packages: string[]; pip: Record<string, string> }>("POST", "/api/scripts/packages",
       { scripts: scripts.map(({ name, sha256, size }) => ({ name, sha256, size })) }),  // server bodies.ScriptFile
@@ -773,6 +807,9 @@ export const api = {
   /** bring back what was cleared from a box (every run) */
   restoreBoxStats: (flow: string, box: string) =>
     call<{ restored: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/restore`),
+  /** 🗑 delete for good what was cleared from a box (cannot be brought back); "every" is said out loud */
+  purgeBoxStats: (flow: string, box: string) =>
+    call<{ deleted: number; left: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/stats/${encodeURIComponent(box)}/purge`, { all: true }),
   /** 💰 🔌 ส่ง API (item 250): the spending, and the owner allowing a box (no such call on the team web) */
   chatUsage: (flow: string) => call<ChatUsage>("GET", `/api/flows/${encodeURIComponent(flow)}/chat-usage`),
   chatAllow: (flow: string, box: string, allow: boolean) =>

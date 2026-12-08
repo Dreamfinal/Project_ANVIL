@@ -43,7 +43,7 @@ from . import queue as q
 from .bodies import LiveSync, TeamLiveSync
 
 NODE_FIELDS = {"id", "kind", "parent", "label", "detail", "x", "y", "w", "h", "collapsed", "inputs", "outputs", "executor", "trigger", "notes",
-               "concurrency", "requires", "gate", "on_fail", "sticker"}
+               "concurrency", "ai_lock", "requires", "gate", "on_fail", "sticker"}
 FREE_FIELDS = {"x", "y", "parent"}  # moving a box is allowed while someone else has its settings open
 COLORS = ["#2f7ed8", "#d9483b", "#2e9e5b", "#c77d0a", "#8e4ec6", "#0e9aa7", "#d6336c", "#5c7c1f"]
 MAX_LOG = 5000

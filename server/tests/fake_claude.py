@@ -39,12 +39,15 @@ if "--json-schema" in args:  # the form mode (phase 7 item 105): the answer in t
     if "FORM_MISS_ONCE" in prompt and "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" not in prompt:
         rows = rows[:-1]
     m = re.search(r"PORT=(\S+)", prompt)
+    # 🔗 ANVIL ใส่ลิงก์ให้ (phase 7 item 268): a file's link by its id, a page it found itself typed (no ids for Claude)
+    verdict = "ดู [L1] และ https://found.example/หน้า" if "LINKS_TEST" in prompt else "ใช้ได้"
     say({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "StructuredOutput", "input": {}}]}})
     say({"type": "result", "subtype": "success", "is_error": False, "result": "",
          "structured_output": {
              "port": m.group(1) if m else "ผ่าน",
-             "record": {"assessments": [{"input_row_id": r, "verdict": "ใช้ได้", "score": 10} for r in rows],
+             "record": {"assessments": [{"input_row_id": r, "verdict": verdict, "score": 10} for r in rows],
                         "saw_input": "----- ไฟล์ in/" in prompt,
+                        "link_in_prompt": "https://example.com/" in prompt,
                         "tools": args[args.index("--tools") + 1] if "--tools" in args else None,
                         "strict_mcp": "--strict-mcp-config" in args,
                         "schema_required": schema.get("required"),

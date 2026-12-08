@@ -32,6 +32,15 @@ except ValueError:
     sys.exit(0)
 ids = [str(r["id"]) for r in doc.get("rows", [])]
 
+if stage == "before" and doc.get("done_before"):  # item 267: the rules end the job themselves, no AI
+    done = {"port": "พัก", "note": "แถวนี้ตัดสินไปแล้ว", "values": {"score": 0},
+            "files": [{"name": "ชิ้น/ต้นฉบับ.json", "from": mains[0]}, {"name": "ชิ้น/ผล.json", "json": {"skipped": ids}}]}
+    write("_form_before.json", {"ok": {"result": done},
+                                "mixed": {"result": done, "prompt": "ถามด้วย"},
+                                "bad_port": {"result": {**done, "port": "ไม่มีทางนี้"}},
+                                "climb": {"result": {**done, "files": [{"name": "../นอก.md", "text": "x"}]}}}[doc["done_before"]])
+    sys.exit(0)
+
 if stage == "before":
     print("กติกาตัวอย่าง: พบ", len(ids), "แถว")  # goes to the log only
     write("_form_before.json", {

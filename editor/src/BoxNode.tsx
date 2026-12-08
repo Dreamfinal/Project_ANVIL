@@ -4,6 +4,7 @@ import { awayHeight } from "./onScreen";
 import { runnable, sitting } from "./api";
 import { alike, useEditor } from "./context";
 import { moneyText } from "./ChatBox";
+import { lockLabel } from "./AiPick";
 import PresenceMark from "./PresenceMark";
 import { CrewBadge } from "./CrewView";
 import DonePeek from "./DonePeek";
@@ -98,7 +99,8 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
               🎛 {((data.executor.panel?.count ?? 0) + main).toLocaleString()} ปุ่ม
               {data.executor.panel?.preset ? ` · ${data.executor.panel.preset}` : ""}</span>
           )}
-          {data.concurrency != null && <span className="badge">≤{data.concurrency}</span>}
+          {data.concurrency != null && <span className="badge" title={`ทำพร้อมกันไม่เกิน ${data.concurrency} งาน เสมอ (ทุกรอบรวมกัน)`}>≤{data.concurrency}</span>}
+          {data.ai_lock && <span className="badge" title={`${lockLabel(data.ai_lock)}\nกล่องนี้ใช้โมเดลนี้ทุกรอบ ไม่ใช้ค่าที่เลือกในหน้ารัน`}>{lockLabel(data.ai_lock)}</span>}
           {money && <span className={`badge chat-money${money.m?.allowed ? "" : " off"}`}
             title={`${moneyText(money.m, money.rate)}\nค่าใช้จ่ายสะสมของกล่องนี้เดือนนี้ (งบรายเดือนของ Server) · ยิงข่าวเดิมซ้ำ เงินกับจำนวนครั้งขึ้น จำนวนข่าวไม่ขึ้น · คลิกกล่องแล้วดูสมุดจดในแผงขวา`}>
             {moneyText(money.m, money.rate)}</span>}

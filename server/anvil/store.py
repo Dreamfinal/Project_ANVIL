@@ -49,10 +49,12 @@ FACTORY_COLLECTIONS = frozenset({
     # เลิกทำ (a day; its files stay meanwhile, as the file sweep reads every document). Was the central "agents" until
     # agents.move_to_factories.
     "agents", "agents_undo",
+    # 📋 the list each 🎫 จองคิว gate that keeps its list has now (phase 7 item 262, memory.LISTS)
+    "claim_lists",
 })
 # The ones that were not there when 10D moved the old shared collections (migrate): those have moves of their own
 # (move_memory_hits, agents.move_to_factories), so migrate never takes the central "agents" for an old run collection.
-AFTER_10D = frozenset({"agents", "agents_undo"})
+AFTER_10D = frozenset({"agents", "agents_undo", "claim_lists"})
 REGISTRY = "factory_dbs"
 ABOUT = "about"
 MIGRATED = "split_10d"  # settings doc: the move of the old shared collections is done
@@ -201,6 +203,10 @@ def ensure_factory_indexes(db: Database) -> None:
     db.packets.create_index([("drop_after", ASCENDING)], sparse=True)
     db.packets.create_index([("path_saved.files", ASCENDING)], sparse=True)  # 🧭 a file of a saved way (item 255)
     db.packets.create_index([("origin.from.packet", ASCENDING)], sparse=True)  # 🗂 what a cabinet sent, here (item 256)
+    # 🌳 Family tree (item 270): what a job made (its pieces and their copies), what a job took, an answer pasted
+    db.packets.create_index([("origin.job", ASCENDING), ("origin.n", ASCENDING)], sparse=True)
+    db.packets.create_index([("origin.packet", ASCENDING)], sparse=True)
+    db.jobs.create_index([("took", ASCENDING)], sparse=True)
     db.stock_log.create_index([("node", ASCENDING), ("at", ASCENDING)])
     db.stock_log.create_index([("other", ASCENDING), ("at", ASCENDING)], sparse=True)
     db.stock_log.create_index([("at", ASCENDING)])
@@ -215,7 +221,8 @@ def ensure_factory_indexes(db: Database) -> None:
     # 📚 phase 7 item 203: what ลบ took away waits a day for เลิกทำ
     db.agents_undo.create_index([("at", ASCENDING)], expireAfterSeconds=24 * 3600)
     # made here so they exist before a transaction writes them
-    for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist"):
+    for name in ("gate_seen", "series_locks", "series_done", "receipts", "box_counters", "notes", "note_hist",
+                 "claim_lists"):
         if name not in db.list_collection_names():
             try:
                 db.create_collection(name)

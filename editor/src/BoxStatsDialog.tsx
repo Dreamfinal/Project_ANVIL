@@ -35,10 +35,17 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  /** clear one run, every run ({all: true}), or bring back what was cleared */
-  const act = async (what: { run_id: string } | { all: true } | "restore") => {
+  /** clear one run, every run ({all: true}), bring back what was cleared, or delete it for good */
+  const act = async (what: { run_id: string } | { all: true } | "restore" | "purge") => {
     setBusy(true);
-    try { await (what === "restore" ? api.restoreBoxStats(flow, box) : api.clearBoxStats(flow, box, what)); load(); onChanged(); }
+    try {
+      if (what === "restore") await api.restoreBoxStats(flow, box);
+      else if (what === "purge") {
+        const r = await api.purgeBoxStats(flow, box);
+        if (r.left) setErr(`ลบถาวรไป ${r.deleted} งาน · เหลือ ${r.left} งานที่อยู่ในรอบที่ยังวิ่ง ลบได้หลังรอบนั้นจบ`);
+      } else await api.clearBoxStats(flow, box, what);
+      load(); onChanged();
+    }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -47,6 +54,9 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
   };
   const clearAll = () => {
     if (window.confirm(`ล้างตัวเลขทุกรอบของกล่อง "${label}"?\nแถบล่างของกล่องจะเริ่มนับใหม่จากรอบถัดไป · ชิ้นงานยังอยู่ครบ · เอาคืนได้ทีหลัง`)) act({ all: true });
+  };
+  const purge = () => {
+    if (window.confirm(`ลบถาวร ${cleared} งานที่ล้างไปแล้วของกล่อง "${label}"?\nลบออกจากฐานข้อมูลเลย เอาคืนไม่ได้อีก · ชิ้นงานยังอยู่ครบ แต่จะไม่รู้แล้วว่ามาจากงานไหน`)) act("purge");
   };
 
   const score = (r: { score: number | null; given: number | null }) => (qc ? r.given : r.score);
@@ -135,6 +145,9 @@ export default function BoxStatsDialog({ flow, box, label, qc, canClear, onClose
           <span className="grow" />
           {canClear && cleared > 0 && (
             <button disabled={busy} onClick={() => act("restore")} title="เอาตัวเลขที่ล้างไปกลับมานับอีก">↺ เอาที่ล้างคืน ({cleared} งาน)</button>
+          )}
+          {canClear && cleared > 0 && (
+            <button className="danger" disabled={busy} onClick={purge} title="ลบงานที่ล้างไปแล้วออกจากฐานข้อมูล เอาคืนไม่ได้">🗑 ลบถาวร</button>
           )}
           {canClear && all.length > 0 && <button className="danger" disabled={busy} onClick={clearAll}>🧹 ล้างทุกรอบ</button>}
         </div>

@@ -80,4 +80,7 @@ def claim_problem(cfg: dict[str, Any]) -> str | None:
     days = cfg.get("within_days", 30)
     if not (isinstance(days, int) and not isinstance(days, bool) and 0 <= days <= 36500):
         return "นับย้อนหลังกี่วัน ต้องเป็นเลข 0 ขึ้นไป (0 = ตลอด)"
+    # 📋 เก็บรายชื่อไว้ แจกทีละชิ้นเมื่อกดรันที่เกตนี้ (phase 7 item 262)
+    if not isinstance(cfg.get("keep", False), bool):
+        return "เก็บรายชื่อไว้ (keep) ต้องเป็น true หรือ false"
     return None

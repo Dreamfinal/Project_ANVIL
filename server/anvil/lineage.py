@@ -132,14 +132,42 @@ def _walk(db: Database, f: store.FactoryDB, p: dict[str, Any], may_see: Callable
             steps.append({**cross, "found": True, "from_flow": f2.flow})
             f, p = f2, p2
             continue
-        # no job and from no factory: put in at ▶ (origin None) or made by a gate (a timer's tick)
+        if o.get("gate") and o.get("packet"):
+            # a person's answer pasted at a 📝 วางคำตอบ gate (chatbox.paste_answer, item 258): a new piece with no job,
+            # made from the one that waited there; the walk goes on through that one
+            steps.append({"kind": "paste", "flow": f.flow, "run_id": packet_run(p),
+                          "gate": _gate_label(f, p, o["gate"], versions), "by": o.get("pasted_by") or "",
+                          "items": _items(p), **q._reader_data(p), "blob_run": packet_run(p), "packet": p["_id"]})
+            waited = f.packets.find_one({"_id": o["packet"]})
+            if not waited:
+                steps.append({"kind": "gone", "flow": f.flow, "why": "ชิ้นที่รอคำตอบอยู่ที่เกตนี้ถูกลบไปแล้ว"})
+                break
+            p = waited
+            continue
+        # no job and from no factory: put in at ▶ (origin None), made by a gate (a timer's tick), or an answer
+        # pasted before item 258 (origin.gate, no packet: the piece it was made from is not known)
+        gid = o.get("box") or o.get("gate")
         steps.append({"kind": "start", "flow": f.flow, "run_id": packet_run(p),
-                      "gate": _gate_label(f, p, o.get("box"), versions) if o.get("box") else None,
+                      "gate": _gate_label(f, p, gid, versions) if gid else None,
                       "items": _items(p), **q._reader_data(p), "blob_run": packet_run(p),
                       "trace": p.get("trace"), "packet": p["_id"]})
         break
     steps.reverse()
+    _rounds(steps)
     return steps, cut
+
+
+def _rounds(steps: list[dict[str, Any]]) -> None:
+    """ "รอบที่ n ที่ผ่านกล่องนี้" counted on this piece's own way (item 270, owner 5 Dec 2026: "ต้องการแผนแก้ไขให้มันทำงาน
+    ถูกต้อง"): the how-many-th time the way came to the same box of the same run. It was counted by trace, and the pieces
+    one job makes share its trace, so the 2nd and 3rd piece a box split off said round 2 and 3 though no checker sent
+    them back. A way saved with a kept copy (item 255) is counted again here too, so an old wrong number is not shown."""
+    seen: dict[tuple[str, str, str], int] = {}
+    for s in steps:
+        if s["kind"] == "box":
+            k = (s.get("flow") or "", s.get("run_id") or "", s.get("box") or "")
+            seen[k] = seen.get(k, 0) + 1
+            s["round"] = seen[k]
 
 
 # --------------------------------------------------------------------------- the way saved with a kept copy (item 255)
@@ -270,15 +298,13 @@ def _station(f: store.FactoryDB, job: dict[str, Any], made: dict[str, Any], comp
     port = (made.get("origin") or {}).get("port")
     run = f.runs.find_one({"_id": job["run_id"]}, {"created_at": 1}) or {}
     first = parents[0] if parents else None
-    # the how-many-th time this piece's story came to this box in that run (a checker sent it back: 2, 3 …)
-    rnd = f.jobs.count_documents({"run_id": job["run_id"], "box": job["box"], "trace": job.get("trace"),
-                                  "created_at": {"$lte": job["created_at"]}}) if job.get("created_at") else 1
     last_log = (job.get("logs") or [None])[-1]
     return {
         "kind": "box", "flow": f.flow, "run_id": job["run_id"], "run_at": _iso(run.get("created_at")),
         "box": job["box"], "label": spec.get("label") or job["box"], "job_id": job["_id"], "trace": job.get("trace"),
         "status": job["status"], "attempt": job.get("attempt") or 0, "max_attempts": job.get("max_attempts") or 0,
-        "round": max(rnd, 1), "metrics": job.get("metrics"), "finished_at": _iso(job.get("finished_at")),
+        "round": 1,  # counted on the piece's own way when the walk is done (_rounds)
+        "metrics": job.get("metrics"), "finished_at": _iso(job.get("finished_at")),
         "error": (q._reader_error(job) or {}).get("text") if job["status"] != "DONE" else None,
         "log": q._public_log(last_log),
         # what came out for this piece: files the station's words are in, its data (cut), by which output
@@ -401,3 +427,339 @@ def _items(p: dict[str, Any] | None) -> list[dict[str, Any]]:
 
 def _iso(t: Any) -> str | None:
     return t.isoformat() if isinstance(t, datetime) else None
+
+
+# --------------------------------------------------------------------------- 🌳 Family tree (item 270)
+# Owner 5 Dec 2026, of 🧭 ดูเส้นทาง: "ไม่มีมุมมองเดินหน้า ว่าข่าวแม่แตกเป็นกี่ชิ้น ตอนนี้อยู่ไหน … ต้องการแผนแก้ไขให้มันทำงาน
+# ถูกต้อง" → "เอาทางนี้ แต่เปลี่ยนชื่อเป็น family tree". One raw news can become several stories, a story several articles,
+# across factories; the path walks one piece back, this walks the whole family down from where it started.
+#
+# A node is one piece as a station made it, with its copies: what one job made by one output, the n-th of them
+# (origin.job + origin.n: a gate's or a store's copy keeps it), or a piece with no job (put in at ▶, made by a gate,
+# taken in from another factory: run + trace), or an answer pasted at a 📝 gate (origin.packet). Its children: what the
+# jobs that took it made (jobs.took, item 270; a job from before it is found by its run and trace and the pieces it
+# got), what another factory made of it (sent_to → origin.from.packet), an answer pasted for it. Where it is now is
+# said by the places its copies stopped (a store, a closed valve, the end of the board …) or the job not done with it.
+
+TREE_MAX = 300  # nodes of one tree: a bigger family is cut, said (cut)
+_JOB = {"box": 1, "version_id": 1, "run_id": 1, "status": 1, "created_at": 1, "inputs": 1}
+_PIECE = {"items": 1, "data": 1, "origin": 1, "run_id": 1, "from_run": 1, "trace": 1, "sink": 1, "sink_port": 1,
+          "kept": 1, "dropped": 1, "drop_reason": 1, "sent_in": 1, "deleted": 1, "sent_to": 1, "created_at": 1,
+          "passed": 1, "moved_to": 1}
+_STOP = {  # why a copy stopped where it is: (words, state)
+    "VALVE_CLOSED": ("รอหน้าวาล์วที่ปิดอยู่", "stop"), "OUT_OF_RANGE": ("หยุดที่ปลายช่วงของรอบ", "stop"),
+    "BOX_FULL": ("รอหน้ากล่องที่ได้ผลครบแล้ว", "stop"), "BOX_FULL_BACK": ("รอหน้ากล่องที่ได้ผลครบแล้ว", "stop"),
+    "HOP_LIMIT": ("วนเกินจำนวนรอบที่ท่อยอม จึงหยุด", "gone"), "XOR_LATE": ("มาช้า อีกทางไปก่อนแล้ว", "gone"),
+    "CLAIM_LIST_KEPT": ("เก็บเป็นรายชื่อของเกตจองคิว", "end"),
+}
+_JOB_STATE = {  # a job that took the piece and made nothing (yet): (words, state)
+    "READY": ("รอคิวที่", "wait"), "HELD": ("พักไว้ที่", "wait"), "HOLD": ("พักไว้ที่", "wait"),
+    "CLAIMED": ("กำลังทำที่", "work"), "FAILED": ("พังที่", "fail"), "DEAD": ("พังที่", "fail"),
+    "CANCELLED": ("ยกเลิกที่", "gone"), "DONE": ("ทำเสร็จแต่ไม่มีชิ้นออกที่", "end"),
+}
+
+
+def family_tree(db: Database, name: str, piece: str, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """🌳 the family piece belongs to, from where it started down to every piece made of it, across factories, as far
+    as the caller may see. piece = a row of the 📦 window or a piece of a run of factory name (pk_ / ib_ / job_)."""
+    f = store.for_flow(db, name, create=False)
+    if f is None:
+        raise q.QueueError(404, "FLOW_NOT_FOUND", "ไม่พบโรงงานนี้")
+    here_f, here = _tree_start(db, f, piece)
+    root_f, root = _root(db, here_f, here, may_see)
+    versions: dict[tuple[str, str], dict[str, Any]] = {}
+    nodes: list[dict[str, Any]] = []
+    at: dict[tuple[Any, ...], int] = {}
+    todo: list[tuple[store.FactoryDB, dict[str, Any], int | None]] = [(root_f, root, None)]
+    while todo and len(nodes) < TREE_MAX:
+        tf, p, parent = todo.pop(0)
+        key = (tf.key, *_key(p))
+        if key in at:  # a job that got this piece and another one (a pair): said once, the other parent named
+            if parent is not None and at[key] != parent:
+                nodes[at[key]]["also_from"].append(parent)
+                nodes[parent]["children"].append(at[key])
+            continue
+        members = _members(tf, p)
+        node = _tree_node(tf, p, members, len(nodes), parent, versions)
+        node["here"] = here_f.key == tf.key and any(m["_id"] == here["_id"] for m in members)
+        at[key] = node["id"]
+        nodes.append(node)
+        if parent is not None:
+            nodes[parent]["children"].append(node["id"])
+        todo += [(cf, c, node["id"]) for cf, c in _below(db, tf, members, node, versions, may_see)]
+    _again(nodes)
+    return {"root": 0, "nodes": nodes, "cut": bool(todo), "summary": _tree_summary(nodes)}
+
+
+def _again(nodes: list[dict[str, Any]]) -> None:
+    """Children of one piece at the same station by the same way out: made by one job = the piece split (a box made
+    several); made by another job or run = the station did it again (▶ again, ↻, ทำต่อของที่คา): again = 1, 2 …
+    (0 = the first time), so a redo is not read as a split."""
+    for n in nodes:
+        groups: dict[tuple[str, str, str], list[str]] = {}
+        for cid in n["children"]:
+            c = nodes[cid]
+            if c["parent"] != n["id"]:
+                continue
+            g = groups.setdefault((c["flow"], c["label"], c["port"]), [])
+            if c["made_by"] not in g:
+                g.append(c["made_by"])
+            c["again"] = g.index(c["made_by"])
+
+
+def _tree_start(db: Database, f: store.FactoryDB, piece: str) -> tuple[store.FactoryDB, dict[str, Any]]:
+    """The piece the tree is asked from: a piece; what waits in a 📥 ช่องรับ (the piece the other factory sent it from);
+    a job not done yet (the first piece it got)."""
+    p: dict[str, Any] | None = None
+    if piece.startswith("pk_"):
+        p = f.packets.find_one({"_id": piece}, _PIECE)
+    elif piece.startswith("ib_"):
+        d = f[INBOX].find_one({"_id": piece, "flow": f.flow}) or {}
+        fr = d.get("from") or {}
+        if fr.get("run") and fr.get("packet"):
+            try:
+                f2 = q.on_run(db, fr["run"])
+            except q.QueueError:
+                f2 = None
+            sent = f2.packets.find_one({"_id": fr["packet"]}, _PIECE) if f2 is not None else None
+            if f2 is not None and sent:
+                return f2, sent
+        if d:
+            raise q.QueueError(404, "PIECE_NOT_FOUND", "ชิ้นนี้นำเข้ามาเองหรือส่งมาก่อนมีปุ่มนี้ จึงไม่มีครอบครัวให้ไล่")
+    else:
+        job = f.jobs.find_one({"_id": piece}, _JOB)
+        first = next((pid for lst in (job or {}).get("inputs", {}).values() for pid in lst or []), None)
+        p = f.packets.find_one({"_id": first}, _PIECE) if first else None
+    if not p:
+        raise q.QueueError(404, "PIECE_NOT_FOUND", "ไม่พบชิ้นนี้ในโรงงานนี้แล้ว (อาจถูกลบหรือถูกรับไปทำแล้ว ลองเปิดหน้าต่างใหม่)")
+    return f, p
+
+
+def _root(db: Database, f: store.FactoryDB, p: dict[str, Any],
+          may_see: Callable[[str], bool]) -> tuple[store.FactoryDB, dict[str, Any]]:
+    """Up from p the way 🧭 goes (the first piece a job got, the piece another factory sent, the piece an answer was
+    pasted for) to where it started, staying in factories the caller may see."""
+    seen: set[tuple[str, str]] = set()
+    versions: dict[tuple[str, str], dict[str, Any]] = {}
+    while (f.key, p["_id"]) not in seen and len(seen) < MAX_STEPS:
+        seen.add((f.key, p["_id"]))
+        o = p.get("origin") or {}
+        if o.get("job"):
+            job = f.jobs.find_one({"_id": o["job"]}, _JOB)
+            if not job:
+                break
+            parents, _ = _got(f, job, _compiled(f, job.get("version_id"), versions))
+            first = next((x for x in parents if not x.get("missing")), None)
+            if first is None:
+                break  # a first box: what it made is where the family starts
+            p = first
+            continue
+        if o.get("from") is not None:
+            sender = _sender(db, f, p, o)
+            if sender is None or not may_see(sender[0].flow):
+                break
+            f, p = sender
+            continue
+        if o.get("gate") and o.get("packet"):
+            waited = f.packets.find_one({"_id": o["packet"]})
+            if not waited:
+                break
+            p = waited
+            continue
+        break
+    return f, p
+
+
+def _key(p: dict[str, Any]) -> tuple[Any, ...]:
+    """Which node a piece is of (see the heading above)."""
+    o = p.get("origin") or {}
+    if o.get("job"):
+        n = o.get("n")
+        # a piece made before origin.n (item 259): its copies are told by the same output and the same files
+        return ("j", o["job"], n if n is not None else f"{o.get('port')}|{_shas(p)}")
+    if o.get("packet"):
+        return ("x", o["packet"])
+    return ("s", packet_run(p) or "", p.get("trace") or p["_id"])
+
+
+def _shas(p: dict[str, Any]) -> str:
+    return ",".join(sorted(str(it.get("sha256") or "") for it in p.get("items") or []))
+
+
+def _members(f: store.FactoryDB, p: dict[str, Any]) -> list[dict[str, Any]]:
+    """The piece and its copies (the same node), the piece itself first."""
+    k = _key(p)
+    if k[0] == "j":
+        find: dict[str, Any] = {"origin.job": k[1], **({"origin.n": k[2]} if isinstance(k[2], int) else {})}
+    elif k[0] == "x":
+        find = {"origin.packet": k[1]}
+    elif k[1]:
+        find = {"run_id": k[1], "trace": k[2]}
+    else:
+        return [p]
+    rest = [x for x in f.packets.find(find, _PIECE).limit(500) if x["_id"] != p["_id"] and _key(x) == k]
+    return [p, *rest]
+
+
+def _tree_node(f: store.FactoryDB, p: dict[str, Any], members: list[dict[str, Any]], nid: int, parent: int | None,
+               versions: dict[tuple[str, str], dict[str, Any]]) -> dict[str, Any]:
+    o = p.get("origin") or {}
+    label, port = "", ""
+    if o.get("job"):
+        job = f.jobs.find_one({"_id": o["job"]}, _JOB) or {}
+        spec = (_compiled(f, job.get("version_id"), versions).get("boxes") or {}).get(o.get("box") or "") or {}
+        label = spec.get("label") or o.get("box") or ""
+        port = next((x.get("name") or x["id"] for x in spec.get("outputs") or [] if x["id"] == o.get("port")), o.get("port") or "")
+    elif o.get("packet"):
+        label = f"📝 วางคำตอบที่ {_gate_label(f, p, o.get('gate'), versions)}"
+    elif o.get("from") is not None:
+        fr = o.get("from") or {}
+        gate = _gate_label(f, p, o.get("box"), versions)
+        label = f"📥 นำเข้าเองที่ {gate}" if fr.get("imported") else f"📥 รับจาก {fr.get('flow') or 'โรงงานอื่น'} ที่ {gate}"
+    elif o.get("box"):
+        label = f"▶ เริ่มจาก {_gate_label(f, p, o.get('box'), versions)}"
+    else:
+        label = "▶ ของที่ใส่ตอนกดรัน"
+    return {"id": nid, "parent": parent, "also_from": [], "children": [], "flow": f.flow, "run_id": packet_run(p),
+            "packet": p["_id"], "label": label, "port": port, "title": _title(p), "copies": len(members), "places": [],
+            # which job (or run, for a piece with no job) made it: tells a split from a redo (_again)
+            "made_by": o.get("job") or f"run:{packet_run(p) or ''}", "again": 0}
+
+
+def _title(p: dict[str, Any]) -> str:
+    """A few words that tell a piece from its siblings: a title it carries, else its first file's name."""
+    d = p.get("data")
+    if isinstance(d, dict):
+        for k in ("title", "หัวข่าว", "หัวเรื่อง", "ชื่อเรื่อง", "headline", "เรื่อง", "name"):
+            v = d.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()[:120]
+    names = [str(it.get("name") or "") for it in p.get("items") or []]
+    return next((n for n in names if n and not n.startswith("_") and not n.endswith(".json")), names[0] if names else "")
+
+
+def _below(db: Database, f: store.FactoryDB, members: list[dict[str, Any]], node: dict[str, Any],
+           versions: dict[tuple[str, str], dict[str, Any]],
+           may_see: Callable[[str], bool]) -> list[tuple[store.FactoryDB, dict[str, Any]]]:
+    """The pieces made of this node (one of each child node), oldest first; where its copies stopped goes in
+    node["places"]."""
+    ids = [m["_id"] for m in members]
+    idset = set(ids)
+    jobs = {j["_id"]: j for j in f.jobs.find({"took": {"$in": ids}}, _JOB).limit(500)}
+    # a job from before jobs.took: in the same run and story (trace), and it got one of these pieces
+    for run, trace in {(m.get("run_id"), m.get("trace")) for m in members if m.get("run_id") and m.get("trace")}:
+        for j in f.jobs.find({"run_id": run, "trace": trace}, _JOB).limit(500):
+            if j["_id"] not in jobs and any(pid in idset for lst in (j.get("inputs") or {}).values() for pid in lst or []):
+                jobs[j["_id"]] = j
+    kids: list[tuple[store.FactoryDB, dict[str, Any]]] = []
+    places: list[tuple[str, str]] = []
+    for j in sorted(jobs.values(), key=lambda j: j.get("created_at") or q.now()):
+        made = _one_each(f.packets.find({"origin.job": j["_id"]}, _PIECE).limit(500))
+        if made:
+            kids += [(f, x) for x in made]
+            continue
+        spec = (_compiled(f, j.get("version_id"), versions).get("boxes") or {}).get(j["box"]) or {}
+        words, state = _JOB_STATE.get(j.get("status") or "", (f"{j.get('status')} ที่", "wait"))
+        places.append((f"{words} {spec.get('label') or j['box']}", state))
+    kids += [(f, x) for x in _one_each(f.packets.find({"origin.packet": {"$in": ids}}, _PIECE).limit(200))]
+    for m in members:
+        if m.get("sent_to"):
+            got, place = _sent(db, m, may_see)
+            kids += got
+            if place:
+                places.append(place)
+        elif m.get("deleted"):
+            places.append(("ถูกลบแล้ว", "gone"))
+        elif m.get("passed") or m.get("moved_to"):
+            continue  # let out of a store along its pipes, or taken into a 📥 กล่องเก็บของ: its copy goes on from there
+        elif m.get("sink"):
+            places.append(_parked(f, m, versions))
+        elif m.get("dropped") or m.get("drop_reason"):
+            r = m.get("drop_reason") or ""
+            if r == "SENT_IN":
+                places.append((f"รอกด ▶ ที่ {_node_label(f, m, m.get('sent_in') or '', versions)}", "stop"))
+            else:
+                places.append(_STOP.get(r, (f"หยุด ({r or 'ไม่ทราบเหตุ'})", "stop")))
+    if not kids and not places:
+        places.append(("อยู่ระหว่างทาง (รอคู่ที่เกต หรือรอเวลาของเกต)", "wait"))
+    counted: dict[tuple[str, str], int] = {}
+    for x in places:
+        counted[x] = counted.get(x, 0) + 1
+    node["places"] = [{"text": t, "state": s, "n": n} for (t, s), n in counted.items()]
+    return kids
+
+
+def _one_each(pieces: Any) -> list[dict[str, Any]]:
+    """One piece of each node, in the order found (a copy that stopped is kept only when no other is)."""
+    best: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for p in pieces:
+        k = _key(p)
+        if k not in best or (best[k].get("dropped") and not p.get("dropped")):
+            best[k] = p
+    return list(best.values())
+
+
+def _sent(db: Database, m: dict[str, Any], may_see: Callable[[str], bool]
+          ) -> tuple[list[tuple[store.FactoryDB, dict[str, Any]]], tuple[str, str] | None]:
+    """What another factory made of piece m it was sent (one piece of each node), or why that is not shown."""
+    st = m.get("sent_to") or {}
+    flow = st.get("flow") or ""
+    f2 = store.for_flow(db, flow, create=False) if flow else None
+    if f2 is None:
+        return [], (f"ส่งไปโรงงาน {flow or '?'} (ไม่มีโรงงานนี้แล้ว)", "gone")
+    if not may_see(f2.flow):
+        return [], (f"ส่งไปโรงงาน {f2.flow} (หัวหน้ายังไม่ได้เปิดโรงงานนี้ให้ทีม)", "sent")
+    got = _one_each(f2.packets.find({"origin.from.packet": m["_id"]}, _PIECE).limit(50))
+    if got:
+        return [(f2, x) for x in got], None
+    row = store.central(db)[INBOX].find_one({"_id": st.get("id")}, {"status": 1, "inbox": 1}) or {}
+    gate = _gate_label(f2, {"_id": "", "run_id": None}, row.get("inbox") or st.get("inbox"), {})
+    if row.get("status") == "waiting":
+        return [], (f"รอในช่องรับ {gate} ของโรงงาน {f2.flow}", "wait")
+    if row.get("status") == "thrown":
+        return [], (f"ถูกทิ้งที่ช่องรับ {gate} ของโรงงาน {f2.flow}", "gone")
+    return [], (f"ส่งไปโรงงาน {f2.flow} แล้ว (รอบที่รับไปถูกลบแล้ว)", "sent")
+
+
+def _parked(f: store.FactoryDB, m: dict[str, Any], versions: dict[tuple[str, str], dict[str, Any]]) -> tuple[str, str]:
+    """Where a copy that stays at a place is: in a store, a 🗂 cabinet's queue, or a result at the end of the board."""
+    node_id = str(m.get("sink_port") or "").split(":")[0]
+    spec = _node_spec(f, m, node_id, versions)
+    label = spec.get("label") or node_id
+    if spec.get("type") == "store" and (spec.get("config") or {}).get("mode") == "cabinet":
+        return (f"รอในคิวของ 🗂 {label}", "wait")
+    if spec.get("type") == "store" or m.get("kept"):
+        return (f"อยู่ใน {label}", "end")
+    if node_id in ((_run_compiled(f, m, versions)).get("boxes") or {}):
+        return (f"ผลที่ {label} (ปลายทาง)", "end")
+    return (f"ค้างที่ {label}", "end")
+
+
+def _run_compiled(f: store.FactoryDB, p: dict[str, Any], versions: dict[tuple[str, str], dict[str, Any]]) -> dict[str, Any]:
+    run = f.runs.find_one({"_id": packet_run(p)}, {"version_id": 1}) if packet_run(p) else None
+    top = None if run else f.flow_versions.find_one({}, {"_id": 1}, sort=[("created_at", -1)])
+    return _compiled(f, (run or {}).get("version_id") or (top or {}).get("_id"), versions)
+
+
+def _node_spec(f: store.FactoryDB, p: dict[str, Any], node_id: str,
+               versions: dict[tuple[str, str], dict[str, Any]]) -> dict[str, Any]:
+    c = _run_compiled(f, p, versions)
+    return (c.get("gates") or {}).get(node_id) or (c.get("boxes") or {}).get(node_id) or {}
+
+
+def _node_label(f: store.FactoryDB, p: dict[str, Any], node_id: str, versions: dict[tuple[str, str], dict[str, Any]]) -> str:
+    return _node_spec(f, p, node_id, versions).get("label") or node_id
+
+
+def _tree_summary(nodes: list[dict[str, Any]]) -> dict[str, Any]:
+    states: dict[str, int] = {}
+    for n in nodes:
+        for pl in n["places"]:
+            states[pl["state"]] = states.get(pl["state"], 0) + pl["n"]
+    made: dict[str, int] = {}
+    for n in nodes:
+        if n["made_by"].startswith("job"):
+            made[n["made_by"]] = made.get(n["made_by"], 0) + 1
+    return {"nodes": len(nodes), "factories": len({n["flow"] for n in nodes}),
+            # a job that made more than one piece (a news split into stories, a story into articles)
+            "splits": sum(1 for k in made.values() if k > 1), "again": sum(1 for n in nodes if n["again"]), "states": states}

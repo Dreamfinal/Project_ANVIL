@@ -98,10 +98,17 @@ export type Executor = {
    *  the box's rules (`form.rules`, before / after) say what to ask and make the files; the worker sends them on */
   answer?: "form";
   form?: { schema?: FileRef; rules?: FileRef };
+  /** 🔗 ANVIL ใส่ลิงก์ให้ (phase 7 item 268): the AI never types a link, it cites ids ([L1] · [turn0search3]) and the
+   *  worker puts the links back letter for letter · the form mode only (compile refuses it elsewhere) */
+  links?: "anvil";
   /** 🔎 ตัวตรวจหลังงาน (phase 7 item 85): an ordinary Agent box's code check, `python <file> after <job folder>` once the
    *  agent is done, before anything goes on; it writes `_check_result.json` = {} (passed) or {error, retry} */
   check?: FileRef;
 };
+
+/** 🔒 a box's own AI (phase 7 item 260, owner 4 Dec 2026: "ถ้าติ๊กเลือกไว้กล่องนี้จะใช้โมเดลตามที่ตั้งค่าไว้ในกล่อง จะไม่ใช้
+ *  ค่าที่ตั้งไว้ในรัน"): the provider and model always named (server ai_rules.lock_problem), effort empty = the AI's own */
+export type AiLock = { provider: "codex" | "claude"; model: string; effort?: string };
 
 export type BoxData = {
   label: string;
@@ -112,7 +119,10 @@ export type BoxData = {
   outputs: Port[];
   executor: Executor;
   trigger: "each" | "join";
+  /** "ทำพร้อมกันไม่เกิน n งานเสมอ" (phase 7 item 260): counted over every run and machine, whatever the run dialog says */
   concurrency: number | null;
+  /** 🔒 ล็อกโมเดลที่กล่อง (phase 7 item 260): this box's AI jobs use this, never the run dialog's pick */
+  ai_lock?: AiLock;
   requires: string[];
   /** 📝 Notes stuck on the box (phase 7 item 17): read by its Agent before every job · rw = it may change them */
   notes?: NoteRef[];
@@ -193,6 +203,9 @@ export type GateConfig = {
   list?: string;
   key?: string;
   take?: number;
+  /** claim: 📋 เก็บรายชื่อไว้ (phase 7 item 262): a list that comes in is kept (not handed out); a run started at the
+   *  gate (▶ แจกงาน) asks it one item per job, until the list runs out */
+  keep?: boolean;
   /** store (phase 7 item 49) and backup (item 163): the box's colour on the canvas (#rrggbb; none = the usual one) */
   color?: string;
   /** store: ✋ ใช้เก็บสำเนาด้วยมือ, no pipe in on purpose (phase 7 item 120): the check says so as information */
@@ -245,6 +258,7 @@ export type FlowNode = {
   executor?: Executor;
   trigger?: "each" | "join";
   concurrency?: number | null;
+  ai_lock?: AiLock;
   requires?: string[];
   notes?: NoteRef[];
   on_fail?: string;

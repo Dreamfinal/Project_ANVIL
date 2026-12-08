@@ -28,17 +28,17 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from . import __version__
 from . import disclosures, queue as q
 from .chatbox import ChatError
-from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, ClockFire, CommentAnswer,
+from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, BoxStatsPurge, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
                      DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FactoriesSwitch, FactorySwitch, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveKick, LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
-                     MemoryDelete, NoteCreate, NoteSave, NoticeDelete, NoticePost,
+                     MemoryDelete, NoteCreate, NoteHistClear, NoteSave, NoticeDelete, NoticePost,
                      PanelAnalyze, PanelBox, PanelBuild, PanelFake, PanelHealth, PanelImprove, PanelMainSet, PiecePathQuery,
                      ProjectCreate, ProjectDelete, ProjectGroups, ProjectOpen, ProjectPanel,
                      ProjectPath, ProjectRename, ProjectTeam, ReadLinkGate, ReadLinkPage, ReadTest, RunBox, RunGroup, RunPresetSave, RunRelease,
                      RoutesSave, RunStart, RunStop, ScheduleSet, ScriptPackages, SlotSave,
-                     StockBackup, StockDelete, StockOrder, StockPathQuery, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
+                     StockBackup, StockDelete, StockListClear, StockLogClear, StockOrder, StockPathQuery, StockRedo, StockRestore, StockToStore, TeamFlowCreate, TeamFlowRename, TeamLiveSync,
                      MemberRoleSet, TeamPublish, TeamRunGroup, TeamRunGroupOn, TeamRunOn, TeamRunRelease, TeamRunStart, ToolChanges, ToolChangesTry, ToolJoin, ToolKit, ToolTicketDrop,
                      UnusedFilesDelete,
                      TeamValveSet, ValveSet, ViewLinkSet, WorkerClaim, WorkerPause, WorkerRegister, ChatLease, ChatAllow, PasteAnswer, PasteDrop, thai_errors)
@@ -2018,6 +2018,14 @@ def team_notes_history(name: str, nid: str, member: dict[str, Any] = Depends(req
     return {"versions": history(get_db(), name, nid)}
 
 
+@app.post("/api/team/flows/{name}/notes/{nid}/history/clear")
+def team_notes_history_clear(name: str, nid: str, body: NoteHistClear,
+                             member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _note_history_clear(name, nid, body)
+
+
 @app.get("/api/team/flows/{name}/stock")
 def team_stock(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """Work sitting at each box of a flow opened to the team (phase 7 10E): everyone sees the same."""
@@ -2085,6 +2093,42 @@ def team_stock_redo(name: str, body: StockRedo, member: dict[str, Any] = Depends
     from .teamshare import check_open
     check_open(get_db(), name)
     return _stock_redo(name, body, _member_name(member))
+
+
+@app.post("/api/team/flows/{name}/stock/log/clear")
+def team_stock_log_clear(name: str, body: StockLogClear, member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    """🗑 ลบประวัติ of one box from the team web: a member who may edit and run (their name stays on the one line left)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _stock_log_clear(name, body, _member_name(member))
+
+
+def _stock_log_clear(name: str, body: StockLogClear, by: str) -> dict[str, Any]:
+    from .stock import clear_log
+    return clear_log(get_db(), name, body.node, by)
+
+
+@app.get("/api/team/flows/{name}/claim-list/{gid}")
+def team_claim_list(name: str, gid: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """📋 ดูรายชื่อ of a 🎫 จองคิว gate, from the team web: everyone who sees the factory sees the same."""
+    from .stock import claim_list
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return claim_list(get_db(), name, gid)
+
+
+@app.post("/api/team/flows/{name}/claim-list/{gid}/clear")
+def team_claim_list_clear(name: str, gid: str, body: StockListClear,
+                          member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _claim_list_clear(name, gid, body, _member_name(member))
+
+
+def _claim_list_clear(name: str, gid: str, body: StockListClear, by: str) -> dict[str, Any]:
+    """🗑 ล้างรายชื่อ of a 🎫 จองคิว gate (the owner's and the team web's alike): {all: true} · the bucket stays."""
+    from .stock import clear_claim_list
+    return clear_claim_list(get_db(), name, gid, by)
 
 
 def _stock_order(name: str, body: StockOrder) -> dict[str, Any]:
@@ -2223,6 +2267,14 @@ def team_box_restore(name: str, box: str, member: dict[str, Any] = Depends(requi
     return _box_restore(name, box)
 
 
+@app.post("/api/team/flows/{name}/stats/{box}/purge")
+def team_box_purge(name: str, box: str, body: BoxStatsPurge,
+                   member: dict[str, Any] = Depends(require_member_edit)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _box_purge(name, box, body)
+
+
 @app.get("/api/team/runs/{run_id}")
 def team_run_status(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
     """A run of a flow opened to the team, as the run bar shows it; with the member's own machine, so the bar
@@ -2281,6 +2333,25 @@ def team_stock_path(name: str, query: Annotated[StockPathQuery, Query()],
     check_open(db, name)
     open_ = set(shared(db))
     return _stock_path(name, query, lambda flow: flow in open_)
+
+
+@app.get("/api/team/flows/{name}/tree")
+def team_family_tree(name: str, query: Annotated[StockPathQuery, Query()],
+                     member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """🌳 Family tree (item 270) for a member, from a piece of a factory opened to the team: the family goes on only
+    into factories opened to the team (one that is not is said by name)."""
+    from .teamshare import check_open, shared
+    db = get_db()
+    check_open(db, name)
+    open_ = set(shared(db))
+    return _family_tree(name, query, lambda flow: flow in open_)
+
+
+def _family_tree(name: str, query: StockPathQuery, may_see: Callable[[str], bool]) -> dict[str, Any]:
+    """The owner's and the team's 🌳 Family tree (lineage.family_tree, item 270, owner 5 Dec 2026: "เปลี่ยนชื่อเป็น
+    family tree โดยตรงไปเลย สื่อสารง่ายกว่า"): from where the piece's family started, every piece made of it."""
+    from .lineage import family_tree
+    return family_tree(get_db(), name, query.piece, may_see)
 
 
 def _stock_path(name: str, query: StockPathQuery, may_see: Callable[[str], bool]) -> dict[str, Any]:
@@ -2787,7 +2858,7 @@ def panel_health_check(body: PanelHealth) -> dict[str, Any]:
 def _ai_executor(box: PanelBox, pick: PanelAnalyze | PanelImprove) -> dict[str, Any]:
     """The AI settings a panel job runs with: the box's AGENTS.md and AI tool, the model / effort picked in the
     dialog ("" = Luna high, phase 7 item 182; not sent = the box's own)."""
-    from .aimodels import bad_choice
+    from .ai_rules import bad_choice
     ex = box.executor
     if ex.get("type") not in ("agent", "agent-python") or not isinstance(ex.get("agents_md"), str) or not ex["agents_md"].strip():
         raise HTTPException(422, "ใช้ได้เฉพาะ Agent ที่มี AGENTS.md")
@@ -3574,6 +3645,24 @@ def stock_redo(name: str, body: StockRedo) -> dict[str, Any]:
     return _stock_redo(name, body, OWNER_NAME)
 
 
+@app.post("/api/flows/{name}/stock/log/clear", dependencies=[Depends(require_admin)])
+def stock_log_clear(name: str, body: StockLogClear) -> dict[str, Any]:
+    """🗑 ลบประวัติ (🕘) of one box for good: {node, all: true} · one line stays: who cleared how many."""
+    return _stock_log_clear(name, body, OWNER_NAME)
+
+
+@app.get("/api/flows/{name}/claim-list/{gid}", dependencies=[Depends(require_admin)])
+def claim_list_show(name: str, gid: str) -> dict[str, Any]:
+    """📋 ดูรายชื่อ of a 🎫 จองคิว gate that keeps its list: each item, handed out already or still free."""
+    from .stock import claim_list as view
+    return view(get_db(), name, gid)
+
+
+@app.post("/api/flows/{name}/claim-list/{gid}/clear", dependencies=[Depends(require_admin)])
+def claim_list_clear(name: str, gid: str, body: StockListClear) -> dict[str, Any]:
+    return _claim_list_clear(name, gid, body, OWNER_NAME)
+
+
 # ---------------------------------------------------------------- 📝 Note (phase 7 item 17)
 
 def _notes_call(fn):
@@ -3625,6 +3714,17 @@ def notes_history(name: str, nid: str) -> dict[str, Any]:
     return {"versions": history(get_db(), name, nid)}
 
 
+@app.post("/api/flows/{name}/notes/{nid}/history/clear", dependencies=[Depends(require_admin)])
+def notes_history_clear(name: str, nid: str, body: NoteHistClear) -> dict[str, Any]:
+    return _note_history_clear(name, nid, body)
+
+
+def _note_history_clear(name: str, nid: str, body: NoteHistClear) -> dict[str, Any]:
+    """🗑 ลบประวัติ of one Note (the owner's and the team web's alike): {all: true} · the Note itself stays."""
+    from .notes import clear_history
+    return _notes_call(lambda: clear_history(get_db(), name, nid))
+
+
 @app.get("/api/flows/{name}/stats", dependencies=[Depends(require_admin)])
 def get_flow_stats(name: str) -> dict[str, Any]:
     """Time · tokens · score per box over every run of this flow (the "สะสมทุกรอบ" view)."""
@@ -3647,6 +3747,11 @@ def post_box_restore(name: str, box: str) -> dict[str, Any]:
     return _box_restore(name, box)
 
 
+@app.post("/api/flows/{name}/stats/{box}/purge", dependencies=[Depends(require_admin)])
+def post_box_purge(name: str, box: str, body: BoxStatsPurge) -> dict[str, Any]:
+    return _box_purge(name, box, body)
+
+
 def _box_clear(name: str, box: str, body: BoxStatsClear) -> dict[str, Any]:
     """Clear a box's numbers: {run_id} = one run, {all: true} = every run (the owner and the team web)."""
     return q.clear_box_stats(get_db(), name, box, body.chosen())
@@ -3655,6 +3760,11 @@ def _box_clear(name: str, box: str, body: BoxStatsClear) -> dict[str, Any]:
 def _box_restore(name: str, box: str) -> dict[str, Any]:
     """Bring back what was cleared from a box (every run)."""
     return q.unclear_box_stats(get_db(), name, box)
+
+
+def _box_purge(name: str, box: str, body: BoxStatsPurge) -> dict[str, Any]:
+    """🗑 Delete for good what was cleared from a box (the owner and the team web); it cannot be brought back."""
+    return q.purge_box_stats(get_db(), name, box)
 
 
 @app.get("/api/flows/{name}/schedule", dependencies=[Depends(require_admin)])
@@ -4177,6 +4287,12 @@ def run_piece_path(run_id: str, query: Annotated[PiecePathQuery, Query()]) -> di
 def flow_stock_path(name: str, query: Annotated[StockPathQuery, Query()]) -> dict[str, Any]:
     """🧭 ดูเส้นทาง of a row of the 📦 window (lineage.stock_path): found in this factory, whatever run it says."""
     return _stock_path(name, query, lambda flow: True)
+
+
+@app.get("/api/flows/{name}/tree", dependencies=[Depends(require_admin)])
+def flow_family_tree(name: str, query: Annotated[StockPathQuery, Query()]) -> dict[str, Any]:
+    """🌳 Family tree (item 270): the family of a piece of this factory, across factories (lineage.family_tree)."""
+    return _family_tree(name, query, lambda flow: True)
 
 
 def _piece_path(run_id: str, query: PiecePathQuery, may_see: Callable[[str], bool]) -> dict[str, Any]:

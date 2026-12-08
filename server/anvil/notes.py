@@ -122,6 +122,14 @@ def remove(db: Database, flow: str, nid: str) -> dict[str, Any]:
     return {"deleted": nid}
 
 
+def clear_history(db: Database, flow: str, nid: str) -> dict[str, Any]:
+    """🗑 ลบประวัติ: every older version of one note, for good. The note and its latest text stay."""
+    f = _factory(db, flow, create=False)
+    if f is None or not f.notes.find_one({"_id": nid}, {"_id": 1}):
+        raise NoteError(404, "ไม่พบ Note นี้")
+    return {"deleted": f.note_hist.delete_many({"note": nid}).deleted_count}
+
+
 def history(db: Database, flow: str, nid: str) -> list[dict[str, Any]]:
     f = _factory(db, flow, create=False)
     if f is None:

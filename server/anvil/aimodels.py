@@ -12,17 +12,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra")  # model_reasoning_effort values Codex knows (0.167)
-MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
-
-
-def bad_choice(model: Any, effort: Any) -> str | None:
-    """Why a model / effort cannot be used (None = fine; empty = none named, which a run takes as Luna high: queue.with_default)."""
-    if model not in (None, "") and not (isinstance(model, str) and MODEL_RE.match(model)):
-        return "ชื่อโมเดลใช้ได้แค่ตัวอังกฤษ ตัวเลข . _ - :"
-    if effort not in (None, "") and effort not in EFFORTS:
-        return f"ระดับความคิดต้องเป็นหนึ่งใน {', '.join(EFFORTS)}"
-    return None
+from .ai_rules import EFFORTS, MODEL_RE  # the rules of a pick live there (the team web bundles them)
 
 
 def _codex_home() -> Path:

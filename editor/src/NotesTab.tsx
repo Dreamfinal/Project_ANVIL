@@ -78,6 +78,14 @@ export function NoteDialog({ flow, note, uses, canEdit, onSetMode, onDetach, onS
     try { await api.deleteNote(flow, note.id); onDeleted(); say("ลบ Note แล้ว"); }
     catch (e) { say(`ลบไม่ได้: ${(e as Error).message}`); }
   };
+  const clearHistory = async () => {
+    if (!versions?.length) return;
+    if (!window.confirm(`ลบประวัติของ Note "${note.name}" ทั้ง ${versions.length} ฉบับ?\nเนื้อหาตอนนี้ยังอยู่ · ฉบับเก่าจะย้อนกลับไปไม่ได้อีก`)) return;
+    setBusy(true);
+    try { const r = await api.noteHistoryClear(flow, note.id); setVersions([]); say(`ลบประวัติแล้ว ${r.deleted} ฉบับ`); }
+    catch (e) { say(`ลบประวัติไม่ได้: ${(e as Error).message}`); }
+    finally { setBusy(false); }
+  };
   const when = (at: string | null) => (at ? new Date(at).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" }) : "");
 
   return (
@@ -114,6 +122,7 @@ export function NoteDialog({ flow, note, uses, canEdit, onSetMode, onDetach, onS
               {canEdit && <button className="link small" disabled={busy} onClick={() => back(v)}>ย้อนไปฉบับนี้</button>}
             </div>
           ))}
+          {canEdit && !!versions?.length && <button className="link small danger-link" disabled={busy} onClick={clearHistory}>🗑 ลบประวัติ Note นี้</button>}
         </details>
         <div className="row-btns">
           {canEdit && <button className="danger" onClick={remove}>ลบ Note</button>}

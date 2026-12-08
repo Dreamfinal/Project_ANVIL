@@ -55,8 +55,10 @@ const logText = (l: StockLog) => {
     copy: [`📋 ก๊อปปี้ไป ${o}`, `📋 ก๊อปปี้เข้ามาจาก ${o}`],
     pull: [`📥 ดูดไป ${o}`, `📥 ดูดเข้ามาจาก ${o}`],
     redo: [`↻ ส่งงานพังกลับไปทำใหม่ที่ ${o}`, `↻ งานพังจาก ${o} กลับมารอทำใหม่`],
+    clear: ["🗑 ลบประวัติ", "🗑 ลบประวัติ"],
+    list_clear: ["🗑 ล้างรายชื่อ 📋", "🗑 ล้างรายชื่อ 📋"],
   };
-  return `${t[l.act][l.here ? 0 : 1]} ${l.n.toLocaleString()} ${l.act === "redo" ? "งาน" : "ชิ้น"}`;
+  return `${t[l.act][l.here ? 0 : 1]} ${l.n.toLocaleString()} ${l.act === "redo" ? "งาน" : l.act === "clear" ? "บรรทัด" : l.act === "list_clear" ? "ตัว" : "ชิ้น"}`;
 };
 /** a copy in a backup box: what ↩ would do with it now (phase 7 item 185: told before pressing, not after) */
 const stateText = (p: StockPiece) => p.state === "there"
@@ -119,6 +121,17 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
     const kept = [...new Set(ps.flatMap((p) => p.backed_up ?? []))];
     return [bare ? `⚠ ${bare.toLocaleString()} ชิ้นไม่มีสำเนาที่ไหนเลย ลบแล้วหายถาวร กู้คืนไม่ได้` : "",
       kept.length ? `ชิ้นที่มีสำเนา ยังมีสำเนาอยู่ใน ${kept.join(", ")}` : ""].filter(Boolean).join("\n");
+  };
+  // 🗑 ลบประวัติ (owner 4 Dec 2026, after 🗑 ลบถาวร of the box numbers: "อันนี้ด้วยอะ"): every 🕘 line of the box goes
+  // for good; one line stays, who cleared how many, so the team still sees it was cleared
+  const clearLog = async () => {
+    if (!window.confirm(`ลบประวัติทั้งหมดของกล่อง "${label}" ถาวร?\nลบออกจากฐานข้อมูลเลย เอาคืนไม่ได้ · บรรทัดที่เกี่ยวกับกล่องอื่น (ย้าย / ก๊อปปี้ไปมา) จะหายจากประวัติของกล่องนั้นด้วย\nจะเหลือบรรทัดเดียวว่าใครลบประวัติ · ชิ้นงานในกล่องไม่ถูกแตะ`)) return;
+    setBusy(true);
+    try {
+      const r = await api.stockLogClear(flow, box);
+      say(`ลบประวัติแล้ว ${r.deleted.toLocaleString()} บรรทัด`);
+    } catch (e) { say(`ลบประวัติไม่ได้: ${(e as Error).message}`); }
+    finally { await load(); setBusy(false); }
   };
   // ↑↓ (phase 7 item 104, owner 17 Nov 2026: "เวลาทำงานจะทำงานจากบนลงล่าง คุณสามารถเลื่อนลำดับได้ ว่าอยากให้ทำงานไหนก่อนหลัง"):
   // what waits is listed in the order it is worked on; moved here, the next run takes it in the new order
@@ -460,6 +473,9 @@ export default function StockDialog({ flow, box, label, stock, waiting = false, 
             {log.map((l, i) => (
               <div key={i} className="small"><span className="muted">{when(l.at)}</span> · <b>{l.by || "ไม่ทราบ"}</b> {logText(l)}</div>
             ))}
+            {canDelete && log.some((l) => l.act !== "clear") && (
+              <button className="small danger" disabled={busy} onClick={clearLog} title="ลบประวัติของกล่องนี้ออกจากฐานข้อมูล เอาคืนไม่ได้">🗑 ลบประวัติกล่องนี้</button>
+            )}
           </details>
         )}
       </div>

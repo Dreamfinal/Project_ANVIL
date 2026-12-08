@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type PieceAt, type PiecePath, type PathStep } from "./api";
+import FamilyTree from "./FamilyTree";
 import FileRead from "./FileRead";
 import { ImageThumb, ImageViewer, isImage } from "./ImageView";
 import { secText, sizeText, tokText } from "./model";
@@ -29,6 +30,7 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
   const [got, setGot] = useState<{ key: string; path: PiecePath | null; error?: string } | null>(null);
   const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: Item[] } | null>(null);
   const [picture, setPicture] = useState<Item | null>(null);
+  const [tree, setTree] = useState(false);  // 🌳 Family tree of the piece shown (item 270) instead of its way
   const key = "piece" in at ? `${at.flow}|${at.piece}` : `${at.runId}|${at.packet}`;
   useEffect(() => {
     let gone = false;
@@ -47,6 +49,9 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
     return () => window.removeEventListener("keydown", esc);
   }, [inner, onClose]);
   const path = got?.key === key ? got.path : null;
+  // the tree is asked in the piece's own factory: a row of the 📦 window says it, a piece of a run by its last station
+  const last = path?.steps[path.steps.length - 1];
+  const treeAt = "piece" in at ? { flow: at.flow, piece: at.piece } : last ? { flow: last.flow, piece: at.packet } : null;
 
   const files = (items: Item[], before: Item[]) => items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
     ? <ImageThumb key={it.sha256 + it.name} item={it} onOpen={setPicture} />
@@ -79,6 +84,12 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
             {s.hidden ? <span className="lv-warning"> · หัวหน้ายังไม่ได้เปิดโรงงาน {s.from_flow} ให้ทีม จึงดูทางก่อนหน้านี้ไม่ได้</span>
               : !s.found ? <span className="lv-warning"> · ระบบไม่ได้จดว่าเป็นชิ้นไหนของโรงงานนั้น (ส่งมาก่อนมีปุ่มนี้ หรือรอบนั้นถูกลบแล้ว)</span> : null}</>}
       </div>);
+    // item 258: the answer pasted at a 📝 gate, made from the piece above (what waited there for it)
+    if (s.kind === "paste") return (
+      <div key={i} className="path-step start">
+        <div className="peek-line"><b>📝 วางคำตอบที่ {s.gate}</b>{s.by && <span className="muted small"> โดย {s.by}</span>}</div>
+        {files(s.items, [])}{data(s)}
+      </div>);
     if (s.kind === "gone") return <div key={i} className="path-cross small lv-warning">⋯ {s.why} · ก่อนหน้านี้ดูไม่ได้</div>;
     // item 255 (owner 3 Dec 2026: "ถ้างานเข้ากล่องแบ๊คอัพ แล้วรีกลับมา จะไม่สามารถดู "เส้นทาง" ของมันได้อีกเลย"): the runs
     // above were cleared away; what is above was saved with the copy when it was kept
@@ -95,9 +106,14 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
       <div className="modal wide peek-read path-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="peek-read-head path-top">
           {stack.length > 1 && <button onClick={() => setStack((x) => x.slice(0, -1))} title="กลับไปเส้นทางก่อนหน้า">← กลับ</button>}
-          <h3>🧭 เส้นทางของชิ้นงานนี้</h3>
+          <h3>{tree ? "🌳 Family tree ของชิ้นงานนี้" : "🧭 เส้นทางของชิ้นงานนี้"}</h3>
+          {(tree || treeAt) && <button onClick={() => setTree((x) => !x)}
+            title={tree ? "กลับไปดูเส้นทางที่ชิ้นนี้เดินมา" : "ดูทั้งตระกูล: ข่าวแม่แตกเป็นกี่ชิ้น แต่ละชิ้นตอนนี้อยู่ไหน ข้ามโรงงานด้วย"}>
+            {tree ? "🧭 เส้นทาง" : "🌳 Family tree"}</button>}
           <button onClick={onClose} title="ปิดหน้าต่างนี้ (กด Esc ก็ได้)">✕ ปิด</button>
         </div>
+        {tree && treeAt ? <FamilyTree flow={treeAt.flow} piece={treeAt.piece}
+          open={(flow, piece) => { setTree(false); setStack((x) => [...x, { flow, piece }]); }} /> : <>
         {t && <div className="small muted path-total">
           {t.stations.toLocaleString()} สถานี{t.factories > 1 ? ` · ${t.factories} โรงงาน` : ""}
           {t.again > 0 ? ` · ผ่านกล่องเดิมซ้ำ ${t.again} ครั้ง (ถูกส่งกลับมาแก้)` : ""}
@@ -113,6 +129,7 @@ export default function PathDialog({ onClose, go, ...start }: Start & { onClose:
             {path.cut && <div className="path-cross small lv-warning">⋯ เส้นทางยาวเกิน 300 สถานี แสดงเฉพาะ 300 สถานีล่าสุด</div>}
             {body}
           </div>}
+        </>}
       </div>
       {reading && <FileRead file={reading.file} got={reading.got} onClose={() => setReading(null)} />}
       <ImageViewer item={picture} onClose={() => setPicture(null)} />

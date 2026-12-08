@@ -659,6 +659,18 @@ button.run-btn.stop:hover { background: #9e2d21; }
 .path-cross { margin: 8px 0 8px 6px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: 6px; }
 .path-error { white-space: pre-wrap; margin: 2px 0; }
 .path-side { margin-top: 3px; }
+/* 🌳 Family tree (phase 7 item 270): the family as a tree drawn with lines, the piece asked from marked */
+.tree-wrap { flex: 1; min-height: 0; overflow: auto; padding-right: 4px; font-size: 13px; }
+ul.tree { list-style: none; margin: 0; padding-left: 18px; }
+.tree-wrap > ul.tree { padding-left: 0; }
+ul.tree li { position: relative; margin: 2px 0; }
+ul.tree ul.tree { border-left: 2px solid #d8ddd0; margin-left: 6px; padding-left: 14px; }
+.tree-node { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; padding: 3px 6px; border-radius: 6px; }
+.tree-node:hover { background: #f6f4ec; }
+.tree-here > .tree-node { background: #fff6d9; outline: 1px solid #ecd48a; }
+.tree-flow { margin: 8px 0 2px; padding: 3px 8px; background: #f1efe7; border-radius: 6px; display: inline-block; }
+.tree-title { color: #555; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-place { padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 /* pictures a box made: a small one in the list, the whole one on a click */
 .img-thumb { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 4px 6px 4px 0; padding: 4px;
   border: 1px solid var(--line); border-radius: 8px; background: #faf9f5; cursor: zoom-in; max-width: 180px; vertical-align: top; }

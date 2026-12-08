@@ -130,7 +130,7 @@ def describe(op: dict[str, Any], nodes: dict[str, dict[str, Any]], edges: dict[s
         out.append({"key": f"gate:{oid}", "text": f"ตั้งค่า{title}"})
     if changed & {"w", "h", "collapsed"}:
         out.append({"key": f"size:{oid}", "text": f"ปรับขนาด{title}"})
-    if changed & {"trigger", "concurrency", "requires", "on_fail"}:
+    if changed & {"trigger", "concurrency", "ai_lock", "requires", "on_fail"}:
         out.append({"key": f"work:{oid}", "text": f"ตั้งค่างานของ{title}"})
     return out
 

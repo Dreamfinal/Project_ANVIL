@@ -587,7 +587,8 @@ class AiModelTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        from anvil.aimodels import bad_choice, codex_models
+        from anvil.ai_rules import bad_choice
+        from anvil.aimodels import codex_models
         with tempfile.TemporaryDirectory() as d:
             home = Path(d)
             self.assertEqual(codex_models(home), {"models": [], "default_model": None, "default_effort": None})

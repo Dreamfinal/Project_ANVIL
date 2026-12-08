@@ -362,6 +362,18 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
         items = _dig(piece.values, field)
     kid = f"value:{key}" if key else f"item:{field}"
     data = pkt.get("data")
+    if cfg.get("keep"):
+        # 📋 เก็บรายชื่อไว้ (phase 7 item 262): a list that comes in is kept, nothing is handed out · a piece with no list
+        # is a "one more, please" (a run started at this gate sends one per set): it is handed out from the kept list
+        if isinstance(items, list):
+            _keep_list(db, s, run, gid, pkt, flow, items, data, field)
+            return
+        kept = db[LISTS].find_one({"_id": gid}, session=s)
+        if not kept:
+            _request_ends(db, s, run, gid, pkt, "CLAIM_NO_LIST",
+                          f"🎫 {compiled['gates'][gid]['label']} ยังไม่มีรายชื่อ · รันกล่องที่ส่งรายชื่อมาให้เกตนี้ก่อน")
+            return
+        items, data = kept["items"], kept.get("data")
     base = dict(data) if isinstance(data, dict) else ({} if data is None else {"ค่าเดิม": data})
     # the values sent with the piece: under "values", or the data itself (as Piece reads them)
     wrapped = isinstance(base.get("values"), dict)
@@ -418,6 +430,11 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
                          "n": len(got)}, session=s)
     if out:
         q.send(db, s, run, compiled, gid, "got", out)
+    elif cfg.get("keep"):
+        # the kept list has no one free left: the run started here has nothing more to do, it stops by itself (no
+        # "หมดคิว" piece parked for each one asked: owner 4 Dec 2026 counted them as Output by mistake)
+        _request_ends(db, s, run, gid, pkt, "CLAIM_EMPTY",
+                      f"🎫 {compiled['gates'][gid]['label']}: รายชื่อหมดแล้ว (ทุกตัวมีคนหยิบไปแล้ว)")
     else:
         from .gates import _piece
         pc = _piece(pkt)
@@ -425,16 +442,113 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
         q.send(db, s, run, compiled, gid, "none", [pc])
 
 
+LISTS = "claim_lists"  # (factory db) {_id: gate, flow, field, items, data, n, at, run, by_packet} the kept list (item 262)
+
+
+def _keep_list(db: Database, s, run: dict[str, Any], gid: str, pkt: dict[str, Any], flow: str, items: list[Any],
+               data: Any, field: str) -> None:
+    """📋 the list that came in becomes the gate's list (the one before it is replaced); the piece ends here, counted
+    as the run's Output (one list kept = one thing done: the run of the box that makes the list stops at its Output)."""
+    base = dict(data) if isinstance(data, dict) else {}
+    vals = base.get("values") if isinstance(base.get("values"), dict) else None
+    # what is kept goes out with every item handed out: the piece's other values, not the list (the whole menu)
+    keep_data = ({**{k: v for k, v in base.items() if k != "values"}, "values": {k: v for k, v in vals.items() if k != field}}
+                 if vals is not None else {k: v for k, v in base.items() if k != field})
+    t = q.now()
+    db[LISTS].replace_one({"_id": gid}, {"flow": flow, "field": field, "items": items, "data": keep_data, "n": len(items),
+                                         "at": t, "run": run["_id"], "by_packet": pkt["_id"]}, upsert=True, session=s)
+    db.packets.update_one({"_id": pkt["_id"]}, {"$set": {"dropped": True, "drop_reason": "CLAIM_LIST_KEPT", "list_kept": True}},
+                          session=s)
+    db[HITS].insert_one({"_id": pkt["_id"], "run_id": run["_id"], "gate": gid, "out": "list", "n": len(items)}, session=s)
+
+
+def _request_ends(db: Database, s, run: dict[str, Any], gid: str, pkt: dict[str, Any], reason: str, why: str) -> None:
+    """A "one more" that gets nothing: it ends here, and a run asking set after set starts no more sets (what was handed
+    out before goes on to the end, then the run is finished · not hold_run, which would hold the jobs not started yet),
+    with why on the run bar (`series.empty`). A run of one ask just ends."""
+    db.packets.update_one({"_id": pkt["_id"]}, {"$set": {"dropped": True, "drop_reason": reason}}, session=s)
+    if not db[HITS].find_one({"_id": pkt["_id"]}, {"_id": 1}, session=s):
+        db[HITS].insert_one({"_id": pkt["_id"], "run_id": run["_id"], "gate": gid, "out": "none", "n": 0}, session=s)
+    cur = db.runs.find_one({"_id": run["_id"]}, {"series": 1}, session=s) or {}
+    if cur.get("series"):
+        db.runs.update_one({"_id": run["_id"]}, {"$set": {"series.total": cur["series"].get("launched", 0), "series.empty": why}},
+                           session=s)
+
+
+def _kept_marks(db: Database, doc: dict[str, Any], cfg: dict[str, Any]) -> list[tuple[Any, Any, str | None, bool]]:
+    """Each item of a 📋 kept list as the gate sees it now: (item, its value to tell it by, that value normalised
+    (None = the item has no such value: never handed out), taken within the days set). One reading for the gate's
+    number (kept_list) and the list window (list_view), so the two always agree."""
+    c = store.central(db)
+    bucket, key = cfg["bucket"].strip(), str(cfg.get("key") or "").strip()
+    kid = f"value:{key}" if key else f"item:{doc.get('field') or cfg['list']}"
+    days = int(cfg.get("within_days", 30))
+    since = q.now() - timedelta(days=days) if days else None
+    rows: list[tuple[Any, Any, str | None]] = []
+    for item in doc.get("items") or []:
+        val = _dig(item, key) if key and isinstance(item, dict) else (None if key else item)
+        rows.append((item, val, None if val is None or (isinstance(val, str) and not val.strip()) else normalise(val)))
+    ids = {x: _kdoc_id(bucket, kid, x) for _, _, x in rows if x is not None}
+    unique = list(dict.fromkeys(ids.values()))
+    taken: set[str] = set()
+    for i in range(0, len(unique), 500):
+        find: dict[str, Any] = {"_id": {"$in": unique[i:i + 500]}}
+        if since is not None:
+            find["at"] = {"$gte": since}
+        taken.update(d["_id"] for d in c[KEYS].find(find, {"_id": 1}))
+    return [(item, val, x, x is not None and ids[x] in taken) for item, val, x in rows]
+
+
+def kept_list(db: Database, gid: str, cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """The 📋 kept list as the gate's label shows it: how many, how many still free, when it came (None = none yet)."""
+    doc = db[LISTS].find_one({"_id": gid}, {"items": 1, "n": 1, "at": 1, "field": 1})
+    if not doc:
+        return None
+    free = {x for _, _, x, taken in _kept_marks(db, doc, cfg) if x is not None and not taken}
+    return {"n": doc.get("n", 0), "free": len(free), "at": doc["at"].isoformat() if doc.get("at") else None}
+
+
+LIST_SHOWN = 500  # items the 📋 window lists (a list of thousands is counted, not drawn)
+
+
+def list_view(db: Database, gid: str, cfg: dict[str, Any]) -> dict[str, Any]:
+    """📋 ดูรายชื่อ (owner 5 Dec 2026, 1.2 จองคิว · แจกข่าว ryt9 after clearing its bucket: "ไอตรงนั้นมันเซพไว้ตรงไหน
+    ทำไมมันกดดูก็ไม่ได้ กดลบก็ไม่ได้"): the kept list in its order, each item handed out already or still free."""
+    doc = db[LISTS].find_one({"_id": gid}, {"items": 1, "n": 1, "at": 1, "field": 1})
+    if not doc:
+        return {"n": 0, "free": 0, "at": None, "items": [], "more": 0}
+    marks = _kept_marks(db, doc, cfg)
+    rows = []
+    for i, (item, val, norm, taken) in enumerate(marks[:LIST_SHOWN], 1):
+        shown = "" if val is None else (val if isinstance(val, str) else json.dumps(val, ensure_ascii=False)).strip()
+        label = next((str(item[k]) for k in CLAIM_LABELS if isinstance(item, dict) and isinstance(item.get(k), str) and item[k].strip()),
+                     shown or json.dumps(item, ensure_ascii=False))
+        rows.append({"n": i, "label": label[:200], "key": shown[:300], "taken": taken, "no_key": norm is None})
+    free = {x for _, _, x, taken in marks if x is not None and not taken}
+    return {"n": doc.get("n", 0), "free": len(free), "at": doc["at"].isoformat() if doc.get("at") else None,
+            "items": rows, "more": max(0, len(marks) - LIST_SHOWN)}
+
+
+def clear_list(db: Database, gid: str) -> dict[str, Any]:
+    """🗑 ล้างรายชื่อ: the gate forgets its kept list (its bucket, who took what, is not touched). The next list the
+    box before it sends becomes the gate's list again."""
+    doc = db[LISTS].find_one_and_delete({"_id": gid}, {"n": 1})
+    return {"deleted": int(doc.get("n", 0)) if doc else 0}
+
+
 def claim_detail(db: Database, run_id: str, gid: str) -> str:
-    got = none = 0
+    got = none = lists = 0
     for r in db[HITS].find({"run_id": run_id, "gate": gid}, {"out": 1, "n": 1}):
         if r.get("out") == "got":
             got += int(r.get("n") or 1)
+        elif r.get("out") == "list":
+            lists += 1
         else:
             none += 1
-    if not (got or none):
+    if not (got or none or lists):
         return ""
-    return f"ได้คิว {got:,}" + (f" · หมดคิว {none:,}" if none else "")
+    return " · ".join(x for x in (f"เก็บรายชื่อ {lists:,} ครั้ง" if lists else "", f"ได้คิว {got:,}" if got or none else "",
+                                  f"หมดคิว {none:,}" if none else "") if x)
 
 
 def finish_output(db, session, job, gid, cfg, pieces, inputs):

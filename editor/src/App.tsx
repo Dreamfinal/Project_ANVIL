@@ -3,6 +3,7 @@ import {
   addEdge, useEdgesState, useNodesState, useReactFlow, useStoreApi, useUpdateNodeInternals,
   type Connection, type NodeChange,
 } from "@xyflow/react";
+import { ClaimListDialog } from "./ClaimGate";  // already loaded with the side panel (Inspector)
 import "@xyflow/react/dist/style.css";
 import { Profiler, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { onCanvasRender, perfHooks } from "./perfClock";
@@ -274,6 +275,7 @@ function Editor() {
   const [flowStats, setFlowStats] = useState<{ name?: string; runs: number; stats: Record<string, BoxStats> } | null>(null);
   // phase 7 item 77: a box's numbers run by run (opened from its bottom line); statsSeq refetches after clearing
   const [boxStatsOf, setBoxStatsOf] = useState<{ box: string; label: string; qc: boolean } | null>(null);
+  const [claimListOf, setClaimListOf] = useState<string | null>(null);  // 📋 of a 🎫 จองคิว gate (item 266)
   const [statsSeq, setStatsSeq] = useState(0);
   const [workers, setWorkers] = useState<WorkersState | null>(null);
   // 🛡 the team web has no machines of its own: a แอดมิน's run window asks the Server for the ones to pick from
@@ -335,7 +337,10 @@ function Editor() {
   const [drawerOpen, setDrawerOpenState] = useState(() => { try { return localStorage.getItem("anvil.drawer.open") === "1"; } catch { return false; } });
   const setDrawerOpen = (o: boolean) => { setDrawerOpenState(o); try { localStorage.setItem("anvil.drawer.open", o ? "1" : "0"); } catch { /* ignore */ } };
   // 📚 each factory's own library (phase 7 item 203): what others change shows within seconds while it is open
-  const library = useAgentLibrary({ flowName: name, nodes: calmNodes, setNodes, loadSeq, say, watching: drawerOpen });
+  // fromDraft (item 269): until a flow is opened, the canvas shows what this browser kept, whose factory the page opens
+  // from the Server next: no Agent of that kept flow goes into the library or onto a box
+  const library = useAgentLibrary({ flowName: name, nodes: calmNodes, setNodes, loadSeq, fromDraft: loadSeq === 0 && !!initial.project,
+    say, watching: drawerOpen });
   const libraryRef = useRef(library);
   libraryRef.current = library;
   // the Agent in the library's edit pane (beside the list, item 203): opening one opens the library too
@@ -984,10 +989,10 @@ function Editor() {
   const [runStock, setRunStock] = useState<Record<string, StockBox> | null>(null);
   // the boxes / groups selected on the board when ▶ รัน was pressed: the run window opens with them ticked (item 71)
   const [runPick, setRunPick] = useState<string[]>([]);
-  const [runGate0, setRunGate] = useState<{ label: string; n: number } | null>(null);
+  const [runGate0, setRunGate] = useState<{ label: string; n: number; ask?: string } | null>(null);
   /** pick = what the window opens set to instead of the board's selection · gate = it was opened from a gate's
    *  "▶ รันต่อ" (phase 7 item 245), said on its head */
-  const openRun = async (box?: string, preset?: string, pick?: string[], gate?: { label: string; n: number }) => {
+  const openRun = async (box?: string, preset?: string, pick?: string[], gate?: { label: string; n: number; ask?: string }) => {
     if (!canRun()) return;
     if (TEAM) refreshTeamLink();
     setRunBusy(true);
@@ -1015,7 +1020,10 @@ function Editor() {
     const pick = g.parentId ? [g.parentId] : behind;
     if (!pick.length) { say("ไม่เจอกล่องหลังประตูนี้ที่จะรับงานต่อ"); return; }
     const st = stock[gid];
-    openRun(undefined, undefined, pick, { label: (g.data as { label?: string }).label || "ประตูนี้", n: (st?.check ?? 0) || sitting(st) });
+    const label = (g.data as { label?: string }).label || "ประตูนี้";
+    // 📋 a 🎫 จองคิว gate that keeps its list (phase 7 item 262): the run asks it, one item per job, n = still free
+    if (st?.list) { openRun(undefined, undefined, pick, { label, n: st.list.free, ask: gid }); return; }
+    openRun(undefined, undefined, pick, { label, n: (st?.check ?? 0) || sitting(st) });
   };
   /** a saved run in the ▾ menu: ▶ runs it at once · ⚙ ปรับแต่ง (the run dialog with it loaded) / ลบ */
   const presetItem = (p: RunPreset) => ({
@@ -2275,6 +2283,8 @@ function Editor() {
       stock, openStock: (id: string) => { setStockWaiting(false); setStockFocus(undefined); setStockOpen(id); },
       openWaiting: (id: string) => { setStockWaiting(true); setStockFocus(undefined); setStockOpen(id); }, runBox: canRunBox && !runBusy ? (b: string) => openRun(b) : undefined,
       releaseStore: canRunBox && !runBusy ? releaseStore : undefined,
+      runGate: canRunBox && !runBusy ? runGate : undefined,  // GateNode's ▶ รันต่อ / ▶ แจกงาน (items 245, 262)
+      openClaimList: setClaimListOf,
       bakBox: canRunBox && !viewOnly && !bakOf ? bakBox : undefined,
       setStickerText: viewOnly ? undefined : (id: string, text: string) => onNodeData(id, { text }),
       notes: notes ?? undefined, noteLit, workLit, notesEdit, openNote: setNoteOpen, setPipe: viewOnly ? undefined : setPipe,
@@ -2654,6 +2664,8 @@ function Editor() {
         {boxStatsOf && statsFlow && <BoxStatsDialog flow={statsFlow} box={boxStatsOf.box} label={boxStatsOf.label} qc={boxStatsOf.qc}
           canClear={canEditNotes} onClose={() => setBoxStatsOf(null)}
           onChanged={() => { setStatsSeq((x) => x + 1); if (runId) api.runStatus(runId).then((st) => setRun((r) => (r && r.run_id === st.run_id ? st : r))).catch(() => {}); }} />}
+        {claimListOf && <ClaimListDialog flow={name} gate={claimListOf} label={label(claimListOf)} canClear={TEAM ? !!teamCanRun : true}
+          say={say} onCleared={() => setStockSeq((x) => x + 1)} onClose={() => setClaimListOf(null)} />}
         {stockOpen && <StockDialog key={`${stockOpen}:${stockWaiting}:${stockFocus ?? ""}`} waiting={stockWaiting} focus={stockFocus} flow={name} box={stockOpen} label={label(stockOpen)} stock={stock[stockOpen]}
           canDelete={TEAM ? !!teamCanRun : true} say={say}
           onRun={!canRunBox || runBusy ? undefined
@@ -2694,7 +2706,7 @@ function Editor() {
         )}
 
         {runOpen && result && (
-          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} startGate={runGate0 ?? undefined} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} edges={edges} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
+          <RunDialog key={`${runFor ?? ""}|${runPreset ?? ""}|${runPick.join(",")}|${runGate0?.ask ?? ""}`} startBox={runFor ?? undefined} startPreset={runPreset ?? undefined} pick={runPick} startGate={runGate0 ?? undefined} onAskGate={canRunBox ? runGate : undefined} onUpdatePreset={updatePreset} flowName={name} stock={runStock ?? stock} edges={edges} entries={result.entries} entryPorts={result.entry_ports} nodes={nodes} workers={workers} colors={colors} busy={runBusy} failed={runFailed}
             presets={presets} onSavePreset={savePreset} onDeletePreset={deletePreset}
             onStart={startRun} onStartLocalWorker={startLocalWorker} onClose={() => setRunOpen(false)}
             team={TEAM ? { worker: teamLink?.worker ?? null, admin: teamAdmin } : undefined} />

@@ -55,8 +55,10 @@ export function forCheck(flow: Flow, lib: LibAgentInfo[] | null): Flow {
 /** The Agent library of the factory open on the screen (phase 7 item 203: each factory has its own, the same for
  *  everyone who opens it, whatever machine), plus the boxes of the flow being edited (not saved yet) when counting
  *  how many units are left. watching = the library is on the screen: what others change shows within seconds. */
-export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say, watching }: {
+export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, fromDraft, say, watching }: {
   flowName: string; nodes: AnvilNode[]; loadSeq: number; say: (m: string) => void;
+  /** the canvas shows the flow this browser kept, its factory not opened from the Server yet (item 269) */
+  fromDraft: boolean;
   setNodes: (fn: (ns: AnvilNode[]) => AnvilNode[]) => void; watching: boolean;
 }) {
   const [lib, setLib] = useState<LibAgentInfo[] | null>(null);
@@ -337,10 +339,18 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say, watch
   // the library (or Agents the library does not have, e.g. a flow from another machine) are moved in.
   // A box made before the library has no Agent id: it is moved in under movedInId(flow, box), never a new random id
   // (phase 7 item 142, 18 Nov 2026: each open of an unsaved flow made every box's Agent again, 94 Agents for 27 boxes).
+  // Only on a flow the canvas has really opened (phase 7 item 269, 5 Dec 2026: a page loaded again showed the flow its
+  // browser kept from hours before while the factory was still being opened from the Server; this ran on that old
+  // flow, put "4.1 บก.คัดข่าว v2", deleted at 03:19, back into เฝ้า 1's library and, the factory open by then, over the
+  // Agent the box had: 29 jobs failed at ▶). fromDraft = that kept flow is what the canvas shows. A flow opened again
+  // meanwhile (loadSeq moved on) or a box whose Agent changed meanwhile (the room, another window) is not touched.
   const synced = useRef(-1);
+  const seqNow = useRef(loadSeq);
+  seqNow.current = loadSeq;
   useEffect(() => {
-    if (!lib || synced.current === loadSeq) return;
+    if (!lib || fromDraft || synced.current === loadSeq) return;
     synced.current = loadSeq;
+    const seq = loadSeq;
     (async () => {
       // the settings of only the Agents this flow's boxes hold (item 178)
       const listed = new Set(lib.map((a) => a.id));
@@ -356,10 +366,13 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say, watch
       let moved = 0;
       let followed = 0;
       let unnamed = 0;
+      const had = new Map<string, string | null>(); // box id → the Agent id it had when read here
       for (const n of nodesRef.current) {
+        if (seqNow.current !== seq) return; // another flow on the canvas now: nothing of this one goes in
         if (n.type !== "box") continue;
         const ex = n.data.executor;
         const carried = ex.agent?.id;
+        had.set(n.id, carried ?? null);
         if (!carried && !isKind(ex.type)) continue; // passthrough / script / llm-cli stay in their boxes
         if (!carried && !flowName.trim()) { unnamed += 1; continue; } // no name = no id that stays the same
         const id = carried ?? movedInId(flowName, n.id);
@@ -391,12 +404,12 @@ export function useAgentLibrary({ flowName, nodes, setNodes, loadSeq, say, watch
       if (followed && !moved) await refresh();  // (the boxes below take the library's)
       if (followed) say(`กล่องเดิม ${followed} กล่องใช้ Agent ตามที่อยู่ในคลัง (ไฟล์ผังไม่ได้บอกว่าสำเนาในกล่องเป็นรุ่นไหน จึงไม่เอาไปทับคลัง)`);
       if (moved) { await refresh(); say(`ย้าย Agent ของกล่องเดิม ${moved} กล่องเข้าคลังของโรงงานนี้แล้ว`); }
-      if (assign.size) {
-        setNodes((ns) => ns.map((n) => (assign.has(n.id) && n.type === "box"
+      if (assign.size && seqNow.current === seq) {
+        setNodes((ns) => ns.map((n) => (assign.has(n.id) && n.type === "box" && (n.data.executor.agent?.id ?? null) === had.get(n.id)
           ? { ...n, data: { ...n.data, executor: assign.get(n.id)! } } as BoxNode : n)));
       }
     })();
-  }, [lib, loadSeq, flowName, refresh, setNodes, say, loadFull, keepFull]);
+  }, [lib, fromDraft, loadSeq, flowName, refresh, setNodes, say, loadFull, keepFull]);
 
   return { flowName, lib, full, loadFull, inDraft, boxesOf, remaining, refresh, update, updateFromBox, absorb, create, copy, removeMany, restore, take, regroup, attach, detach, move };
 }

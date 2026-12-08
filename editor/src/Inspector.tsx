@@ -9,6 +9,7 @@ import FileRead from "./FileRead";
 import { ClaimFields } from "./ClaimGate";
 import { MemoryFields } from "./MemoryGate";
 import { NumInput } from "./NumInput";
+import { AI_BOX_TYPES, AiSelects, DEFAULT_EFFORT, lockLabel, useLockPick } from "./AiPick";
 import { useEditor } from "./context";
 import { DAY_NAMES, GATE_INFO, SWITCH_OTHER, agentsMdInfo, andOneOut, andOutputs, daysText, describeEnd, gateKey, sizeText, stickerInfo, uid, isNote, NOTE_TEXT_MAX } from "./model";
 import { NOTE_SMALL, StickerFace } from "./StickerNode";
@@ -17,7 +18,7 @@ import { dropUnsaved, useUnsaved } from "./agents/unsaved";
 import { emptyPanel, emptyValues } from "./panel/model";
 import { useMainCount } from "./panel/mainCount";
 import { EXTRAS } from "./types";
-import type { AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, StickerData, ValuesDoc } from "./types";
+import type { AiLock, AnvilEdge, AnvilNode, BoxData, Executor, Extra, FileRef, GateConfig, GateData, GroupData, PanelDoc, PanelRef, Port, StickerData, ValuesDoc } from "./types";
 
 // opened from here now and then: fetched the first time (later.tsx, phase 7 item 97)
 const ReadTestDialog = later(() => import("./ReadTestDialog"));
@@ -91,6 +92,18 @@ function CabinetFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg
   const open = actions.valveOpen(id);
   const picked = notes.find((x) => x.id === c.note);
   return (<>
+    <div className="how-box small store-guide">
+      <b>📖 ตู้เอกสารทำงานอย่างไร</b>
+      <div>ตู้คือห้องรอคิวหน้าประตูโรงงานถัดไป ของที่ไหลมาถึงไม่ถูกส่งทันที แต่รอในตู้</div>
+      <ul>
+        <li><b>ส่งเมื่อปลายทางว่าง:</b> ทุกไม่กี่วินาที ตู้ดูว่าโรงงานปลายทางมีของรอเริ่มทำกี่ชิ้น ถ้าน้อยกว่าที่ตั้งไว้ ตู้ส่งชิ้นที่อยู่หัวคิวไปเติม</li>
+        <li><b>หัวคิว:</b> ชิ้นที่ตรงเรื่องลำดับ 1 ใน Note ไปก่อน หมดแล้วจึงเรื่อง 2 ไล่ลงไป · เรื่องเดียวกัน ชิ้นใหม่กว่าไปก่อน · ชิ้นที่ไม่ตรงเรื่องไหนอยู่ท้ายสุด</li>
+        <li><b>แก้ Note เมื่อไร</b> คิวเรียงใหม่ทันที ไม่ต้องรันใหม่</li>
+        <li><b>อยู่ในตู้เกินจำนวนวันที่ตั้งไว้</b> ตู้ทิ้งเองและจดไว้ในประวัติ</li>
+      </ul>
+      <div><b>ตัวอย่าง:</b> Note เขียน "1 ทอง" "2 น้ำมัน" · ในตู้มีข่าวทอง 2 น้ำมัน 3 หุ้น 1 · ปลายทางว่าง 2 ที่ → ส่งทอง 2 ข่าว · ว่างอีก → น้ำมันชิ้นใหม่สุด · ข่าวหุ้นไปหลังสุด</div>
+      <div>ตู้ไม่ใช้ AI ไม่แก้เนื้อข่าว แค่เลือกว่าชิ้นไหนไปก่อน · เรียงได้ด้วย Note เดียวกับช่องเดียว</div>
+    </div>
     <div className="field"><label>Note ลำดับ</label>
       <select value={picked ? c.note : ""} onChange={(e) => cfg({ note: e.target.value })}>
         <option value="" disabled>— เลือก Note ของโรงงานนี้ —</option>
@@ -841,6 +854,41 @@ function EmptySlot({ boxId, label, library, onPick }: { boxId: string; label: st
 }
 
 /** "แผงควบคุม" (phase 4): make or open the box's control panel. The panel itself opens full screen. */
+/** 🔒 ล็อกโมเดลที่กล่อง (phase 7 item 260, owner 4 Dec 2026: "ถ้าติ๊กเลือกไว้กล่องนี้จะใช้โมเดลตามที่ตั้งค่าไว้ในกล่อง จะไม่ใช้
+ *  ค่าที่ตั้งไว้ในรัน"): ticked = Luna high to start with, then the run dialog's three drop-downs · Claude on the owner's
+ *  screen is greyed out as in the run dialog (the Server refuses such a run: queue.check_locks) */
+function LockField({ lock, onChange }: { lock: AiLock | undefined; onChange: (l: AiLock | undefined) => void }) {
+  return (
+    <div className="field">
+      <label>
+        <input type="checkbox" style={{ width: "auto" }} checked={!!lock}
+          onChange={(e) => onChange(e.target.checked ? { provider: "codex", model: "gpt-6-luna", effort: DEFAULT_EFFORT } : undefined)} />
+        {" "}🔒 ล็อกโมเดลที่กล่องนี้
+      </label>
+      {lock ? <LockPick lock={lock} onChange={onChange} />
+        : <div className="muted small">ไม่ติ๊ก = ใช้ AI ที่เลือกในหน้ารัน</div>}
+      <details className="how-box small">
+        <summary><b>📖 กล่องนี้ใช้ AI ตัวไหน</b></summary>
+        <ul>
+          <li><b>ติ๊ก 🔒:</b> กล่องนี้ใช้ AI ที่ตั้งตรงนี้ทุกรอบ ไม่ว่าคนกดรันจะเลือกอะไร</li>
+          <li><b>ไม่ติ๊ก:</b> ใช้ AI ที่เลือกในหน้ารัน · หน้ารันไม่ได้เลือก = Luna high</li>
+          <li><b>ตัวอย่าง:</b> หน้ารันเลือก Luna high · กล่องตรวจติ๊กล็อก Terra high → กล่องตรวจใช้ Terra กล่องอื่นทั้งหมดใช้ Luna</li>
+          <li>ค่าโมเดลเก่าที่เคยตั้งในไฟล์ของกล่องไม่มีผลแล้ว ใช้แค่ช่องนี้</li>
+          {!TEAM && <li>ล็อกเป็น Claude แล้วกดรันจากหน้าจอนี้ไม่ได้ เหมือนในหน้ารัน</li>}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
+function LockPick({ lock, onChange }: { lock: AiLock; onChange: (l: AiLock) => void }) {
+  const pick = useLockPick(lock, onChange);
+  return <>
+    <AiSelects pick={pick} claudeLocked={!TEAM} />
+    <div className="muted small">{lockLabel(lock, pick.models)} · กล่องนี้ใช้ค่านี้ทุกรอบ ไม่ใช้ค่าที่เลือกในหน้ารัน</div>
+  </>;
+}
+
 function PanelField({ ex, label, setPanel, lock, requires }: {
   ex: Executor; label: string; setPanel: (p: PanelRef | undefined) => void; lock: string | null; requires: string[];
 }) {
@@ -962,7 +1010,8 @@ function AiSettings({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Execut
     try { localStorage.setItem(key, v ? "1" : "0"); } catch { /* private window */ }
   };
   const extras = ex.extras === undefined ? ["เครื่องมือเสริมทุกอย่าง (กล่องเก่า)"] : ex.extras.map((e) => EXTRA_TEXT[e][0].split(" ").slice(1).join(" "));
-  const summary = [ex.internet && "ออกเน็ต", ...extras, ex.answer === "form" && "AI คิดอย่างเดียว"].filter(Boolean).join(" · ");
+  const summary = [ex.internet && "ออกเน็ต", ...extras, ex.answer === "form" && "AI คิดอย่างเดียว",
+    ex.answer === "form" && ex.links === "anvil" && "ANVIL ใส่ลิงก์"].filter(Boolean).join(" · ");
   return (
     <div className={`field ai-sec${open ? " open" : ""}`}>
       <button className="ai-sec-head" onClick={flip} aria-expanded={open}>
@@ -1034,7 +1083,7 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
       <label className="check" title={"AI อ่านแฟ้มจากคำสั่งงานแล้วตอบครั้งเดียว ไม่ต้องเปิดไฟล์ รันคำสั่ง หรือเขียนไฟล์เอง\n"
         + "ANVIL ตรวจคำตอบ ทำไฟล์ผลงาน และส่งต่อตามท่อให้ · โมเดลและระดับคิดเหมือนเดิม"}>
         <input type="checkbox" checked={on}
-          onChange={(e) => setEx(e.target.checked ? { answer: "form" } : { answer: undefined })} />
+          onChange={(e) => setEx(e.target.checked ? { answer: "form" } : { answer: undefined, links: undefined })} />
         🧠 AI คิดอย่างเดียว
       </label>
       {/* the name is the concept (owner 26 Nov 2026: "แก้ชื่อระบบ เป็น AI คิดอย่างเดียว ตามคอนเซปของมัน แล้วค่อยอธิบายว่า
@@ -1050,6 +1099,16 @@ function FormField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executo
         {err && <div className="form-error">{err}</div>}
         {ex.internet && <div className="muted small">🌐 เปิดออกเน็ตอยู่: AI ค้นเว็บได้อย่างเดียว ไม่รันคำสั่งและไม่เขียนไฟล์
           (เหมาะกับกล่องค้น · กติกาของกล่องเป็นคนเขียนผลค้นลงแฟ้ม)</div>}
+        {/* phase 7 item 268, owner 5 Dec 2026: "ติ๊ก ไม่ให้ ai จด url / anvil จะทำให้ … เหมือนพวกโหมด ai คิดอย่างเดียว" */}
+        <label className="check" title={"AI ไม่พิมพ์ลิงก์เองเลย: ลิงก์ในแฟ้มกลายเป็นรหัส [L1] [L2] … หน้าเว็บที่ค้นเจอใช้รหัสของเครื่องมือค้นเว็บ (เช่น turn0search3)\n"
+          + "พอ AI ตอบ ANVIL เปลี่ยนรหัสเป็นลิงก์ตัวจริงทุกตัวอักษรก่อนกติกาของกล่องอ่าน · AI พิมพ์ลิงก์เองที่ไม่ตรงกับตัวจริง = ตีกลับให้ตอบใหม่\n"
+          + "ออกเน็ต + ติ๊กนี้ ต้องรันด้วย Codex (Claude ไม่มีรหัสหน้าเว็บ) · เครื่องที่ยังไม่อัปเดต ANVIL จะไม่หยิบงานของกล่องนี้"}>
+          <input type="checkbox" checked={ex.links === "anvil"}
+            onChange={(e) => setEx({ links: e.target.checked ? "anvil" : undefined })} />
+          🔗 ไม่ให้ AI พิมพ์ลิงก์ (ANVIL ใส่ลิงก์ให้)
+        </label>
+        <div className="muted small">ลิงก์ไม่มีวันเพี้ยน เพราะ AI อ้างแค่รหัส ANVIL คัดลิงก์ตัวจริงจากแฟ้มหรือจากเครื่องมือค้นเว็บใส่ให้
+          (ทดลอง 5 ธ.ค.: นักเจาะอ้างรหัสถูก 9/9 ไม่พิมพ์ลิงก์เองเลย)</div>
         <div className="muted small">แบบฟอร์มคำตอบ = บอกว่า AI ต้องตอบช่องอะไรบ้าง · กติกาของกล่อง = ตรวจว่าตอบครบ เลือกท่อที่จะส่งต่อ
           และทำไฟล์ผลงาน (ไม่มีก็ได้) · ในโหมดนี้ไม่มีใบยืนยันการอ่าน · ไฟล์ตัวอย่างส่งไปกับคำสั่งให้ AI ดู (PDF ที่เป็นภาพสแกนส่งไม่ได้) · คู่มือ (AGENTS.md) เขียนแค่เรื่องเนื้องาน</div>
       </>}
@@ -1600,14 +1659,27 @@ function Inspector(p: Props) {
           setPanel: (panel) => p.onExecutor(n.id, (cur) => { const { panel: _old, ...rest } = cur; return panel ? { ...rest, panel } : rest; }) }} />
       )}
 
-      {/* the limit and machine tags are no longer set here (owner 11 Nov 2026); a box that already has one still works by it,
-          shown as one line with a way to clear it */}
-      {(d.concurrency || d.requires.length > 0) && (
+      {/* phase 7 item 260 (owner 4 Dec 2026: "ต้องมีการตั้งค่ากล่องได้ ว่ากล่องนี้รันทีละ 1 เสมอ แม้ว่าจะตั้งค่ารันยังไงก็ตาม
+          … ต้องมีให้ติ๊กอะ" · "รวมถึงติ๊ก lock model ด้วย"): set here again (taken off on 11 Nov 2026, when only the run
+          dialog set how many at once) */}
+      <div className="field">
+        <label>
+          <input type="checkbox" style={{ width: "auto" }} checked={d.concurrency != null}
+            onChange={(e) => set({ concurrency: e.target.checked ? 1 : null })} /> ทำพร้อมกันไม่เกิน
+          {d.concurrency != null && <> <NumInput min={1} max={100} style={{ width: 64 }} value={d.concurrency}
+            onChange={(c) => set({ concurrency: c })} /> งาน เสมอ</>}
+        </label>
+        <div className="muted small">{d.concurrency != null
+          ? `นับรวมทุกรอบรันและทุกเครื่อง ไม่ว่าหน้ารันจะตั้งพร้อมกันกี่งาน${d.concurrency === 1 ? " · 1 = ทำทีละงาน งานถัดไปเห็นผลของงานก่อนหน้าเสมอ" : ""}`
+          : "ไม่ติ๊ก = ทำพร้อมกันได้ตามที่ตั้งในหน้ารัน"}</div>
+      </div>
+      {/* a lock left on a box that is no longer AI shows too, to be taken off (compile says AI_LOCK_NOT_AI) */}
+      {(AI_BOX_TYPES.has(ex.type) || d.ai_lock) && <LockField lock={d.ai_lock} onChange={(ai_lock) => set({ ai_lock })} />}
+      {/* machine tags are no longer set here (owner 11 Nov 2026); a box that already has some still works by them */}
+      {d.requires.length > 0 && (
         <div className="muted small field">
-          {d.concurrency ? <div>ทำพร้อมกันได้ไม่เกิน {d.concurrency} งาน{" "}
-            <button className="link" onClick={() => set({ concurrency: null })}>เอาออก</button></div> : null}
-          {d.requires.length > 0 && <div>ต้องใช้เครื่องที่มีแท็ก {d.requires.join(", ")}{" "}
-            <button className="link" onClick={() => set({ requires: [] })}>เอาออก</button></div>}
+          <div>ต้องใช้เครื่องที่มีแท็ก {d.requires.join(", ")}{" "}
+            <button className="link" onClick={() => set({ requires: [] })}>เอาออก</button></div>
         </div>
       )}
 

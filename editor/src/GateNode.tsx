@@ -174,12 +174,13 @@ function GateStock({ id, store, backup, open, gtype, cabinet }: { id: string; st
   const openWaiting = useEditor((s) => s.openWaiting);
   const releaseStore = useEditor((s) => s.releaseStore);
   const runGate = useEditor((s) => s.runGate);
+  const openClaimList = useEditor((s) => s.openClaimList);
   const bakBox = useEditor((s) => s.bakBox);
   const n = sitting(st); // one per piece, however many pipes it waits on (phase 7 item 185)
   // a gate that chooses the way (🛢 ถังจำ / IF, phase 7 item 114): what waits for it to look counts here once, not at
   // the boxes of both ways ("▶" on a box behind it takes it through)
   const check = st?.check ?? 0;
-  if (!n && !store && !backup && !check) return null;
+  if (!n && !store && !backup && !check && !st?.list) return null;
   const out = st?.release ?? 0;
   const checkText = gtype === "memory" ? "รอตรวจทะเบียน" : gtype === "claim" ? "รอจองคิว" : gtype === "switch" ? "รอแยกทาง" : "รอคัดกรอง";
   return (
@@ -188,6 +189,15 @@ function GateStock({ id, store, backup, open, gtype, cabinet }: { id: string; st
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openWaiting?.(id); }}
           title="ของที่รอประตูนี้ตรวจ ยังไม่รู้ว่าจะไปทางไหน จึงนับที่นี่จุดเดียว · กดดูได้ ไม่รัน · กด ▶ ที่กล่องหลังประตูนี้ (หรือรันกรุ๊ป) เพื่อให้ตรวจแล้วไปต่อ">
           🔎 {checkText} {check.toLocaleString()} ชิ้น</button>
+      )}
+      {/* 📋 a 🎫 จองคิว gate that keeps its list (phase 7 item 262): what it has, ▶ hands it out one per job */}
+      {st?.list && <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openClaimList?.(id); }}
+        title={`รายชื่อที่เกตนี้เก็บไว้ ${st.list.n.toLocaleString()} ตัว · ยังไม่มีใครหยิบ ${st.list.free.toLocaleString()} ตัว`
+        + (st.list.at ? ` · อัปเดต ${new Date(st.list.at).toLocaleString("th-TH")}` : "") + " · กดเพื่อดูรายชื่อ (และล้างรายชื่อ) · กด ▶ แจกงาน เพื่อเริ่มรันที่เกตนี้ งานละ 1 ตัว"}>
+        📋 ว่าง {st.list.free.toLocaleString()} / {st.list.n.toLocaleString()}</button>}
+      {st?.list && st.list.free > 0 && runGate && (
+        <button className="stock-run" onClick={(e) => { e.stopPropagation(); runGate(id); }}
+          title="เปิดหน้าต่างรัน เริ่มที่เกตนี้: แจกตัวที่ยังว่างจากรายชื่อ งานละ 1 ตัว ตั้งกี่ session ก็ได้ ไม่หยิบซ้ำกัน">▶ แจกงาน</button>
       )}
       {/* phase 7 item 245: what waits here goes on from this gate, until the group it is in ends (App.runGate) */}
       {(check > 0 || (n > 0 && !store && !backup)) && runGate && (
@@ -198,7 +208,7 @@ function GateStock({ id, store, backup, open, gtype, cabinet }: { id: string; st
         <button className="stock-chip" onClick={(e) => { e.stopPropagation(); openStock?.(id); }}
           title={backup ? "สำเนาที่แบ็กอัปไว้ · กดเพื่อดู อ่านไฟล์ คืนที่เดิม หรือลบ" : "ของที่เก็บอยู่ที่นี่ (รวมทุกรอบ) · กดเพื่อดู อ่านไฟล์ หรือลบ"}>
           {backup ? "🗄 เก็บไว้" : cabinet ? "🗂 ในตู้" : store ? "📦 เก็บไว้" : "📦 คา"} {n.toLocaleString()} ชิ้น</button>
-      ) : !check && <span className="muted">ยังว่าง</span>}
+      ) : !check && !st?.list && <span className="muted">ยังว่าง</span>}
       {cabinet && st?.cabinet && <CabinetLine c={st.cabinet} />}
       {store && !cabinet && out > 0 && open && (releaseStore
         ? <button className="stock-run" onClick={(e) => { e.stopPropagation(); releaseStore(id); }}

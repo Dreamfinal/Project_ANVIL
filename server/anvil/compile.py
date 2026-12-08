@@ -14,6 +14,7 @@ from typing import Any
 
 # the 🛢 ถังจำ rules have no database, so this check also runs in the team web (phase 7 item 130)
 from . import cabinet_rules
+from .ai_rules import lock_problem
 from .memory_rules import claim_problem, config_problem as memory_config_problem
 
 SCHEMA = "anvil-flow/1"
@@ -63,6 +64,7 @@ PASTE_TEXT_MAX = 400_000  # letters of the team's prompt (chatbox.PROMPT_MAX is 
 CHAT_MODELS: dict[str, dict[str, tuple[int, int, int]]] = {"openai": {"chat-latest": (5_000, 500, 30_000)}}
 CHAT_PROVIDERS = {"openai": "OpenAI (ChatGPT)"}
 CHAT_API_TAG = "chat-api"  # = worker.CHAT_API_TAG: a worker version that knows the 🔌 box
+LINK_IDS_TAG = "link-ids"  # phase 7 item 268: a worker version that does 🔗 ANVIL ใส่ลิงก์ให้ (worker.LinkTable)
 COMMENTS_LATE = {"late", "คำตอบช้า"}  # 💬 รวมคำตอบ: the way out for an answer after the cutoff (worker.COMMENTS_LATE)
 COMMENTS_PENDING = {"pending", "รอคำตอบ"}  # … for a story whose claims still wait for an answer
 COMMENTS_SHORT = {"missing", "ขาดผู้รับ"}  # 💬 เปิดคำขอ: a recipient the desk assigned has no request (item 83)
@@ -230,8 +232,16 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
                            f"กล่อง {n['label']}: ไม่มีช่องออก late · คำตอบที่มาหลังปิดรอบจะอยู่ในหน้าต่าง 💬 เท่านั้น "
                            "ไม่ไปถึงบรรณาธิการ (7.1)", node=nid)
         conc = raw.get("concurrency")
-        if conc is not None and (not isinstance(conc, int) or conc < 1):
+        if conc is not None and (isinstance(conc, bool) or not isinstance(conc, int) or conc < 1):
             issues.add("error", "CONCURRENCY", f"กล่อง {n['label']} ตั้งงานพร้อมกันต้องเป็นจำนวนเต็มตั้งแต่ 1", node=nid)
+            conc = None
+        # 🔒 ล็อกโมเดลที่กล่อง (phase 7 item 260): this box's AI jobs use this, not the run dialog's pick
+        ai_lock, why = lock_problem(raw.get("ai_lock"))
+        if why:
+            issues.add("error", "AI_LOCK", f"กล่อง {n['label']}: {why}", node=nid)
+        elif ai_lock and executor.get("type") not in AGENT_TYPES:
+            issues.add("error", "AI_LOCK_NOT_AI", f"กล่อง {n['label']}: ล็อกโมเดลใช้ได้กับกล่อง AI เท่านั้น", node=nid)
+            ai_lock = None
         # a port may say what kind of file goes through it (owner 9 Nov 2026): md, pdf, jpg … (no format = any)
         def fmt(p: dict[str, Any], side: str) -> dict[str, str]:
             f = p.get("format")
@@ -277,6 +287,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             "executor": executor,
             "trigger": trigger,
             "concurrency": conc,
+            **({"ai_lock": ai_lock} if ai_lock else {}),
             "requires": requires,
             # 📝 Notes stuck on the box (phase 7 item 17): sent with every job (NOTE_MODES says who reads and changes it)
             "notes": box_notes,
@@ -868,6 +879,17 @@ def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str
                 issues.add("error", "FORM_FILE", f"กล่อง {label}: AI คิดอย่างเดียว (ตอบเป็นแบบฟอร์ม) ต้องมีไฟล์ {key} ({ext})", node=nid)
             else:
                 files[f"{TOOLS_FORM}/{name}"] = digest
+    # "🔗 ANVIL ใส่ลิงก์ให้" (phase 7 item 268): absent = the AI types its links as before · "anvil" = it never does,
+    # the worker gives it ids and puts the links back (worker.LinkTable) · the form mode only, where the worker builds
+    # the prompt from the files; only a worker version that knows it may take the job
+    links = ex.get("links")
+    if links is not None and links != "anvil":
+        issues.add("error", "LINKS", f"กล่อง {label}: 🔗 ANVIL ใส่ลิงก์ให้ ต้องเป็น anvil หรือไม่ตั้ง ({links})", node=nid)
+    elif links == "anvil":
+        if ex.get("answer") != "form":
+            issues.add("error", "LINKS", f"กล่อง {label}: 🔗 ANVIL ใส่ลิงก์ให้ ใช้ได้เฉพาะกล่อง 🧠 AI คิดอย่างเดียว", node=nid)
+        elif LINK_IDS_TAG not in requires:
+            requires.append(LINK_IDS_TAG)
     if t == "none":
         issues.add("warning", "NOTHING_ATTACHED",
                    f"กล่อง {label} ยังไม่มี Agent (ปืนไม่มีกระสุน) ตอนรันจะส่งของผ่านไปเฉยๆ", node=nid)

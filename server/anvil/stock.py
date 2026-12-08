@@ -82,7 +82,7 @@ LOG_SHOWN = 40
 
 def _log(f: store.FactoryDB, by: str, act: str, node: str, n: int, other: str | None = None,
          other_label: str | None = None) -> None:
-    """One line of 🕘: by did act (backup · restore · delete · copy · pull · redo) to n pieces at node (with the other
+    """One line of 🕘: by did act (backup · restore · delete · copy · pull · redo · clear = n lines of 🕘 · list_clear = a 🎫 gate's 📋 list of n) to n pieces at node (with the other
     box: where they went or came from). Lines older than LOG_DAYS go."""
     if not n:
         return
@@ -101,6 +101,45 @@ def _log_of(f: store.FactoryDB, node: str, labels: dict[str, str]) -> list[dict[
         other = (d.get("other_label") or d.get("other")) if here else labels.get(d["node"], d["node"])
         out.append({"at": d["at"].isoformat(), "by": d.get("by") or "", "act": d["act"], "n": d["n"], "here": here,
                     **({"other": other} if other else {})})
+    return out
+
+
+def clear_log(db: Database, name: str, node: str, by: str) -> dict[str, Any]:
+    """🗑 ลบประวัติ of one box (owner 4 Dec 2026, after 🗑 ลบถาวร of the box numbers: "อันนี้ด้วยอะ"): every line its
+    🕘 shows goes from the database for good, also a line shared with another box (moved from here to there: gone
+    from both). One line stays, who cleared how many, so the team still sees that it was cleared (item 185)."""
+    f = _factory(db, name)
+    if f is None:
+        return {"deleted": 0}
+    n = f.stock_log.delete_many({"$or": [{"node": node}, {"other": node}]}).deleted_count
+    if n:
+        _log(f, by, "clear", node, n)
+    return {"deleted": n}
+
+
+def _kept_list_gate(db: Database, name: str, gid: str) -> tuple[store.FactoryDB, dict[str, Any]]:
+    """The factory and the config of a 🎫 จองคิว gate that keeps its list (item 262), as the latest version has it."""
+    f = _factory(db, name)
+    v = _latest(f) if f is not None else None
+    g = ((v or {}).get("compiled", {}).get("gates") or {}).get(gid) or {}
+    if f is None or g.get("type") != "claim" or not (g.get("config") or {}).get("keep"):
+        raise q.QueueError(404, "NOT_A_KEPT_LIST", "ไม่พบเกตจองคิวที่เก็บรายชื่อไว้ (ต้องติ๊ก 📋 เก็บรายชื่อไว้ และรันโรงงานนี้มาแล้ว)")
+    return f, g["config"]
+
+
+def claim_list(db: Database, name: str, gid: str) -> dict[str, Any]:
+    """📋 ดูรายชื่อ of a 🎫 จองคิว gate: every item it keeps, handed out already or still free (memory.list_view)."""
+    from .memory import list_view
+    f, cfg = _kept_list_gate(db, name, gid)
+    return list_view(f, gid, cfg)
+
+
+def clear_claim_list(db: Database, name: str, gid: str, by: str) -> dict[str, Any]:
+    """🗑 ล้างรายชื่อ of a 🎫 จองคิว gate: the list goes, the bucket stays · one 🕘 line of who cleared how many."""
+    from .memory import clear_list
+    f, _ = _kept_list_gate(db, name, gid)
+    out = clear_list(f, gid)
+    _log(f, by, "list_clear", gid, out["deleted"])
     return out
 
 
@@ -511,6 +550,14 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         from .cabinet import shown
         for gid, info in shown(db, f, compiled).items():  # 🗂 ตู้เอกสาร (item 256): its queue by topic
             boxes.setdefault(gid, {"here": 0, "held": 0, "ready": 0})["cabinet"] = info
+    if f is not None:
+        # 📋 a 🎫 จองคิว gate that keeps its list (item 262): how many it has, how many are still free, since when
+        from .memory import kept_list
+        for gid, g in (compiled.get("gates") or {}).items():
+            if g.get("type") == "claim" and (g.get("config") or {}).get("keep"):
+                info = kept_list(f, gid, g.get("config") or {})
+                if info:
+                    boxes.setdefault(gid, {"here": 0, "held": 0, "ready": 0})["list"] = info
     for node, b in boxes.items():
         b["files"] = len(files.get(node, ()))
         if b.get("together"):  # ready counts stories at an AND gate: these are the pieces they are (_count_stories)
@@ -1560,6 +1607,41 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
                         else {(x.get("route") or ">").split(">", 1)[1].split(":", 1)[0]})
         return got & waits
 
+    # Owner 4 Dec 2026 (เฝ้า 4, "แก้ได้เลย"): a piece left 📥 ช่องรับ while the valve "เปิดทาง · ChatGPT API" was shut, so
+    # that pipe was cut (queue.open_routes) and the piece sitting there waited for 0.1 only. Backed up like that, then the
+    # valve opened, ↩ คืนที่เดิม put it back for 0.1 only: the API box behind the valve never had it. A pipe into a valve
+    # this story never went through is not "taken": put back, it goes as a piece leaving now would, waiting for that
+    # valve when it is open now, cut when it is shut now. A valve the story did go through stays taken (no second job,
+    # no second API bill).
+    valves = {r["box"] for p in pkts if not (p.get("home") or {}).get("inbox")
+              for r in routes.get(f"{p['home']['node']}:{p['home']['port']}", []) if (gates.get(r["box"]) or {}).get("type") == "valve"}
+    if valves:
+        from .gates import valves_open
+        opened = valves_open(f, None, flow, {g: gates[g].get("config") or {} for g in valves})
+    else:
+        opened = {}
+    # what came after a copy put back before carries that copy's own new trace: read those too
+    later_traces = sorted({x["trace"] for lst in same_story.values() for x in lst if x.get("restored_from")})
+    went_routes: dict[str, list[dict[str, Any]]] = {}
+    for x in (f.packets.find({"$or": [{"trace": {"$in": stories + later_traces}}, {"copied_trace": {"$in": stories}}],
+                              "route": {"$type": "string"}, "drop_reason": {"$exists": False}, "backup": {"$ne": True}},
+                             {"route": 1, "trace": 1, "copied_trace": 1, "origin": 1}) if valves else []):
+        went_routes.setdefault(x["trace"], []).append(x)
+    story_of = {x["trace"]: k for k, lst in same_story.items() for x in lst}
+
+    def went_through(p: dict[str, Any], valve: str) -> bool:
+        """this story went from its home into this valve, or out of it, in some run (a box behind it had it then)"""
+        h, story = p["home"], p.get("copied_trace") or p["trace"]
+        job = (p.get("origin") or {}).get("job")
+        into, out = f"{h['node']}:{h['port']}>{valve}:", f"{valve}:"
+        for tr, lst in went_routes.items():
+            if tr != story and story_of.get(tr) != story:
+                continue
+            for x in lst:
+                if (x.get("origin") or {}).get("job") == job and (x["route"].startswith(into) or x["route"].startswith(out)):
+                    return True
+        return False
+
     def txn(s):
         n = already = later = 0
         took: dict[str, int] = {}
@@ -1592,7 +1674,8 @@ def restore(db: Database, version_id: str, bk: str, ids: list[str] | _Every, *, 
             # the boxes it did not wait for count as having taken it. A copy that does not say (made before item 163,
             # in a 📥 กล่องเก็บของ) waits for every pipe; so does one whose boxes are all gone (else it would be nowhere,
             # not a result and waiting for nobody)
-            taken = sorted(dests - set(h["waits"])) if "waits" in h else []
+            taken = sorted(d for d in dests - set(h["waits"])
+                           if not (opened.get(d) and not went_through(p, d))) if "waits" in h else []
             if dests and not dests - set(taken):
                 taken = []
             for b in took_since(p, dests - set(taken)):

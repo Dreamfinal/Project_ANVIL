@@ -238,8 +238,12 @@ def look(db: Database, f: store.FactoryDB) -> dict[str, int]:
                     sent += 1
         out["sent"] += sent
         if sent:
-            store.wake(store.for_flow(db, target, create=False) or f)
-            qd = queue_of(f, compiled, gid, read=0)
+            # a FactoryDB refuses bool() (pymongo's Database does): `for_flow(...) or f` raised after every send
+            other = store.for_flow(db, target, create=False)
+            store.wake(other if other is not None else f)
+            # counted again for the screen: what came in while sending is read too (read=0 left it "unread" on the
+            # label until SHOW_EVERY: never seen while the wake above raised, test_fac1k after g7q)
+            qd = queue_of(f, compiled, gid)
         _keep(key, {**info, **_shown(qd), "pending": n + sent, "target": target}, True)
     return out
 

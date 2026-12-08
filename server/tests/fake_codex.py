@@ -75,6 +75,14 @@ if "--output-schema" in args:  # the form mode (phase 7 item 80): one JSON answe
                 "values": {}}
     if "FORM_NOT_SCHEMA" in prompt:
         envelope["extra"] = 1
+    if "LINKS_TEST" in prompt:  # 🔗 ANVIL ใส่ลิงก์ให้ (phase 7 item 268): cite ids, or type a bent link the first time
+        first = "ครั้งก่อนของงานนี้ คำตอบไม่ผ่านการตรวจ" not in prompt
+        for a in envelope["record"]["assessments"]:
+            a["verdict"] = ("พิมพ์เอง https://example.org/เปด" if "LINKS_TYPED_ONCE" in prompt and first
+                            else "ดู [turn1view0] 【turn0search0†L1】 และ [L1].")
+        envelope["record"]["link_rule_told"] = "🔗 ลิงก์ (ANVIL ใส่ให้)" in prompt
+        envelope["record"]["link_in_prompt"] = "https://example.com/" in prompt
+        envelope["record"]["link_table"] = re.findall(r"^\[L\d+\] = .+$", prompt, re.M)
     text = json.dumps(envelope, ensure_ascii=False)
     if JSON:  # like 0.167: a search with its results, a page it opened, one it could not open, the answer, the usage
         def ev(d):

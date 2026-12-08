@@ -35,8 +35,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .aimodels import bad_choice  # standard library only, like this file
-from .compile import EXAMPLES_DIR, IMAGE_EXT, NOTE_TO_AI, NOTE_WRITES, pdf_text_name  # standard library only, like this file
+from .ai_rules import bad_choice  # standard library only, like this file
+from .compile import EXAMPLES_DIR, IMAGE_EXT, LINK_IDS_TAG, NOTE_TO_AI, NOTE_WRITES, pdf_text_name  # standard library only, like this file
 from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this file
 
 DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
@@ -687,8 +687,9 @@ COMMENTS_PENDING = {"pending", "รอคำตอบ"}
 COMMENTS_SHORT = {"missing", "ขาดผู้รับ"}  # 💬 เปิดคำขอ: a recipient the desk assigned has no request (item 83)
 HEARD = {"must_ask", "deferred", "public_statements", "no_public_statement"}  # a file the 💬 box has something to check in
 FORM_JOB = "_form_job.json"  # for the rules: the box, its out ports, the input files, the guide's sha256
-FORM_BEFORE = "_form_before.json"  # from `before`: {prompt, attach?, facts?} or {error, retry}
+FORM_BEFORE = "_form_before.json"  # from `before`: {prompt, attach?, facts?} or {error, retry} or {result} = done, no AI (item 267)
 FORM_ANSWER = "_form_answer.json"  # the agent's envelope (codex -o)
+FORM_ANSWER_AI = "_form_answer_ai.json"  # 🔗 (item 268): the answer as the AI gave it, with ids; FORM_ANSWER has the links
 FORM_RESULT = "_form_result.json"  # from `after`: {port, files: [{name, json | text | from}], values?, note?} or {error, retry} · name may hold folders "a/b.md" (item 211)
 FORM_ATTACH_KB = 600  # a form box gets all it needs in the prompt: a bigger budget (executor.attach_kb sets its own)
 FORM_RULES_TIMEOUT = 120
@@ -730,6 +731,7 @@ class CodexJson:
         dm, de = _codex_defaults()
         self.model, self.effort = model or dm, effort or de
         self.pages: dict[str, dict[str, str]] = {}  # url → {url, title, seen, query}, in the order first seen
+        self.refs: dict[str, str] = {}  # the tool's own id of each page (turn0search3 · turn1view0) → its address (item 268)
         self.failed = 0  # pages the tool could not open: they have no address, so they are not in the list
         self.searches = 0
 
@@ -798,6 +800,8 @@ class CodexJson:
                 continue
             if seen == "เปิดอ่าน":
                 opened.append(url)
+            if re.fullmatch(r"turn\d+[a-z]+\d+", ref):
+                self.refs[ref] = url
             had = self.pages.get(url)
             if had is None or (seen == "เปิดอ่าน" and had["seen"] != seen):
                 self.pages[url] = {"url": url, "title": str(r.get("title") or ""), "seen": seen, "query": query}
@@ -806,9 +810,101 @@ class CodexJson:
     def registry(self) -> dict[str, Any]:
         pages = list(self.pages.values())
         return {"pages": pages, "opened": sum(p["seen"] == "เปิดอ่าน" for p in pages), "failed_opens": self.failed,
-                "searches": self.searches,
+                "searches": self.searches, "refs": dict(self.refs),
                 "about": "ที่อยู่ทุกตัวมาจากเครื่องมือค้นเว็บของ Codex (ผลค้นหา = หน้าในผลค้น · เปิดอ่าน = หน้าที่เปิดได้จริง) "
                          "ไม่ใช่จากที่ AI พิมพ์ · หน้าที่เปิดไม่ได้ไม่มีที่อยู่ จึงไม่อยู่ในรายการ"}
+
+
+LINK_IN_TEXT = re.compile(r"https?://[^\s)\]>\"'|<`]+")
+# [turn0search3] · turn0search3 · 【turn0search3】 · 【turn0search3†L10-L12】 (how ChatGPT cites a page): the id alone counts
+WEB_REF = re.compile(r"[\[【]?\b(turn\d+[a-z]+\d+)\b(?:†[^\]】\s]*)?[\]】]?")
+FILE_REF = re.compile(r"\[L(\d+)\]")
+LINK_END = ".,;:"  # a link at the end of a sentence: the mark is not part of it
+
+
+class LinkTable:
+    """🔗 ANVIL ใส่ลิงก์ให้ (phase 7 item 268, owner 5 Dec 2026: "ไอเรื่องลิ้งเพี้ยนนี่มันปัญหาใหญ่ของ Anvil เลยนะ … ถ้าเรา
+    สามารถทำให้ปัญหานี้หายไปอย่างถาวร" → "ติ๊ก ไม่ให้ ai จด url / anvil จะทำให้"): an AI does not copy a link, it types it
+    again, and long ones come out bent (item 224). With this tick the AI never types one: every link in what it reads
+    (the job's files, the rules' words, the team's Notes) becomes [L1] [L2] …, a page its web search found keeps the tool's
+    own id (turn0search3 · turn1view0, CodexJson.refs), and after it answers every id goes back to the link letter for
+    letter. Lab 5 Dec (3.7 นักเจาะ · stocks, gpt-6-luna high, 2 runs): 9 of 9 ids right, 0 links typed, the box's link
+    check passed both (before: 5 of 8 first answers sent back for a link). A link typed anyway must be one of the known
+    ones exactly, or the answer goes back with which."""
+
+    def __init__(self) -> None:
+        self.ids: dict[str, str] = {}  # link → L<n>
+        self.where: dict[str, str] = {}  # L<n> → the site and the file it came from (shown to the AI, not the link)
+
+    def mask(self, text: str, where: str) -> str:
+        def one(m: re.Match) -> str:
+            u = m.group(0).rstrip(LINK_END)
+            k = self.ids.get(u)
+            if k is None:
+                k = self.ids[u] = f"L{len(self.ids) + 1}"
+                self.where[k] = f"{u.split('/')[2] if u.count('/') >= 2 else u} · ใน {where}"
+            return f"[{k}]" + m.group(0)[len(u):]
+        return LINK_IN_TEXT.sub(one, text)
+
+    def block(self, web: bool, typed_web: bool = False) -> str:
+        """typed_web: Claude with 🌐 (its web search shows no ids): the pages it found it types as before"""
+        return ("\n🔗 ลิงก์ (ANVIL ใส่ให้): ห้ามพิมพ์ลิงก์ (URL) เองเด็ดขาด ไม่ว่าช่องไหน"
+                + (" ยกเว้นหน้าเว็บที่คุณค้นเจอเอง\n- หน้าเว็บที่คุณค้นเจอหรือเปิดอ่านด้วยเครื่องมือค้นเว็บ: "
+                   "คัดลิงก์จากผลของเครื่องมือทุกตัวอักษร\n" if typed_web else "\n")
+                + ("- หน้าเว็บที่คุณค้นเจอหรือเปิดอ่านด้วยเครื่องมือค้นเว็บ: อ้างด้วยรหัสอ้างอิงที่เครื่องมือแสดงกับหน้านั้น "
+                   "(เช่น turn0search3 หรือ turn1view0) เขียนในวงเล็บเหลี่ยม เช่น [turn0search3] ทุกที่ที่ต้องใส่ลิงก์ "
+                   "รวมถึงช่องที่เป็นลิงก์ (ใส่แค่ [turn0search3])\n" if web and not typed_web else "")
+                + "- ลิงก์ที่อยู่ในไฟล์ที่แนบ ANVIL แทนด้วยรหัส [L1] [L2] … ใช้รหัสนั้นแทนลิงก์ ทุกที่ที่ต้องใส่ลิงก์\n"
+                + "- ANVIL เปลี่ยนรหัสเป็นลิงก์ตัวจริงทุกตัวอักษรให้เองหลังคุณตอบ"
+                + ("\n" if typed_web else " · ลิงก์ที่พิมพ์เองจะถูกตีกลับ\n")
+                + ("ตารางลิงก์ในไฟล์ที่แนบ (บอกแค่เว็บ ไม่บอกลิงก์เต็ม):\n"
+                   + "".join(f"[{k}] = {w}\n" for k, w in self.where.items()) if self.where else ""))
+
+    def fill(self, answer: Any, refs: dict[str, str], typed_web: bool = False) -> tuple[Any, list[str], str]:
+        """(the answer with every id turned into its link, what is wrong, a line for the log) · typed_web: a link typed
+        that is not one of the files' is a web page Claude found (no ids to check it by): left to the box's rules"""
+        back = {k: u for u, k in self.ids.items()}
+        known = set(self.ids) | set(refs.values())
+        used, unknown, typed = {"L": 0, "web": 0}, [], []
+
+        def text(s: str) -> str:
+            for m in LINK_IN_TEXT.finditer(s):
+                u = m.group(0).rstrip(LINK_END)
+                if u not in known and u not in typed and not typed_web:
+                    typed.append(u)
+
+            def web(m: re.Match) -> str:
+                if m.group(1) in refs:
+                    used["web"] += 1
+                    return refs[m.group(1)]
+                unknown.append(m.group(1))
+                return m.group(0)
+
+            def file(m: re.Match) -> str:
+                k = f"L{m.group(1)}"
+                if k in back:
+                    used["L"] += 1
+                    return back[k]
+                unknown.append(k)
+                return m.group(0)
+            return FILE_REF.sub(file, WEB_REF.sub(web, s))
+
+        def walk(x: Any) -> Any:
+            if isinstance(x, dict):
+                return {k: walk(v) for k, v in x.items()}
+            if isinstance(x, list):
+                return [walk(v) for v in x]
+            return text(x) if isinstance(x, str) else x
+        out = walk(answer)
+        bad = []
+        if typed:
+            bad.append("พิมพ์ลิงก์เอง (กล่องนี้ให้ ANVIL ใส่ลิงก์ ใช้รหัสแทน เช่น [turn0search3] หรือ [L1]): "
+                       + " · ".join(u[:200] for u in typed[:5]))
+        if unknown:
+            bad.append("รหัสลิงก์ที่ไม่มีอยู่จริง (ไม่ใช่หน้าที่เครื่องมือค้นเว็บเจอ และไม่อยู่ในตารางลิงก์): "
+                       + ", ".join(dict.fromkeys(unknown)) + " · ใช้รหัสที่เครื่องมือแสดงกับหน้านั้นตรงตัว")
+        return out, bad, (f"{MARK}🔗 ANVIL ใส่ลิงก์ให้: เปลี่ยนรหัสเป็นลิงก์ {used['web']} ที่ (หน้าเว็บ) · {used['L']} ที่ (ลิงก์ในไฟล์ "
+                          f"{len(self.ids)} ลิงก์)")
 
 
 class FormFailed(Exception):
@@ -2987,8 +3083,10 @@ class Job:
             # form_result_folders / form_result_from: names with folders and byte-for-byte copies (item 211)
             # form_web_pages: a Codex box with 🌐 gets _form_web.json, the pages its web search found or opened (item 224)
             # form_ways: "ways" above, the ⑂ แยกทาง after a port (item 244) · an older machine sends none
+            # form_before_result: `before` may end the job itself with {"result": …}, no AI (item 267)
             "capabilities": {"form_input_images": True, "form_web_search": True, "form_result_folders": True,
-                             "form_result_from": True, "form_web_pages": True, "form_ways": True},
+                             "form_result_from": True, "form_web_pages": True, "form_ways": True,
+                             "form_before_result": True},
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
         def fail(e: FormFailed) -> None:  # what happened so far goes into log.txt with the error
@@ -2999,6 +3097,29 @@ class Job:
             before = self._rules(rules, "before", FORM_BEFORE, notes) if rules else {}
         except FormFailed as e:
             fail(e)
+        # `before` may end the job itself, no AI called (phase 7 item 267, owner 5 Dec 2026 "แก้ ANVIL": 4.1ก of เฝ้า 1
+        # caught a news it had passed already and could only fail the job into พักงาน, red, though nothing broke):
+        # {"result": {port, files, values?, note?}}, the same as `after` writes, and nothing else beside it
+        if "result" in before:
+            done = before["result"]
+            mixed = sorted(k for k in before if k != "result")
+            if mixed:
+                fail(FormFailed(f"{FORM_BEFORE}: result (จบงานเองไม่เรียก AI) มาคู่กับ {', '.join(mixed)} ไม่ได้ · "
+                                "จะจบงานเองหรือจะถาม AI ต้องเลือกอย่างเดียว", retry=False))
+            if not isinstance(done, dict) or done.get("port") not in ports:
+                fail(FormFailed(f"{FORM_BEFORE}: result.port ต้องเป็นหนึ่งใน {', '.join(ports)} "
+                                f"(ได้ {done.get('port') if isinstance(done, dict) else done!r})", retry=False))
+            self.tokens = 0
+            notes.append(f"{MARK}กติกาของกล่องจบงานเองตั้งแต่ before · ไม่ได้เรียก AI (0 token) · ส่งทาง {done['port']}"
+                         + (f" · เหตุ: {str(done['note'])[:500]}" if done.get("note") else ""))
+            try:
+                self._form_write(box, files, out_dirs, done, FORM_BEFORE, notes)
+            except FormFailed as e:  # the same input next time: no use trying again
+                e.retry = False
+                fail(e)
+            with open(self.dir / "log.txt", "ab") as f:
+                f.write(("\n".join(notes) + "\n").encode("utf-8"))
+            return
         # the files the rules want in the prompt (all the input files when they say nothing): all or nothing
         want = before.get("attach")
         if want is None:
@@ -3017,11 +3138,22 @@ class Job:
                 fail(FormFailed(f"ไฟล์ที่กติกาของกล่องขอให้แนบ หาไม่พบหรืออ่านเป็นข้อความไม่ได้: {', '.join(missing[:10])}", retry=False))
         budget = ex.get("attach_kb", FORM_ATTACH_KB)
         budget = FORM_ATTACH_KB if not isinstance(budget, (int, float)) or isinstance(budget, bool) or budget <= 0 else min(budget, 2000)
+        # 🔗 ANVIL ใส่ลิงก์ให้ (item 268): the AI sees ids, never a link · web pages by the tool's own id, which only
+        # Codex's search events give (CodexJson.refs): Claude's web search has none, so that pair is refused here
+        links = LinkTable() if ex.get("links") == "anvil" else None
+        # Claude with 🌐 (the team's diggers ran on Claude 2 Dec): the files' links still by id; the pages it finds it
+        # types as before (its search shows no ids) and the box's own link check sees them as before
+        typed_web = bool(links and internet and provider == "claude")
+        if typed_web:
+            notes.append(f"{MARK}🔗 ANVIL ใส่ลิงก์ให้ กับ Claude ที่ออกเน็ต: ลิงก์ในไฟล์ใช้รหัส · ลิงก์หน้าเว็บที่ค้นเจอ AI พิมพ์เองแบบเดิม "
+                         "(Claude ไม่มีรหัสหน้าเว็บ · รันด้วย Codex จะได้รหัสครบ)")
         parts, size = [], 0
         for f in pick:
             body, how = file_text(f)
             size += len(body.encode("utf-8"))
             r = f.relative_to(self.dir).as_posix()
+            if links:
+                body = links.mask(body, r)
             parts.append(f"----- ไฟล์ {r} ({how}) -----\n{body.rstrip()}\n----- จบไฟล์ {r} -----\n")
         # the box's example files (phase 7 item 125): in the prompt too, within the same budget
         ex_texts, ex_images, ex_unsent = form_examples(self._place_examples(ex))
@@ -3070,12 +3202,19 @@ class Job:
             notes.append(f"{MARK}ไฟล์ที่ไม่ได้แนบ (AI ไม่เห็น): {', '.join(skipped[:20])}")
         note_text = "".join(f"----- Note {n['name']} (อ่านอย่างเดียว) -----\n{(n.get('text') or '').rstrip()}\n----- จบ Note -----\n"
                             for n, _ in self._ai_notes())
+        said = before["prompt"] if isinstance(before.get("prompt"), str) else ""
+        if links:  # every link the AI reads becomes an id: the Notes, the rules' words, the last bounce (it may name links)
+            note_text, said = links.mask(note_text, "Note ของทีม"), links.mask(said, "คำสั่งของกติกา")
+            before_err = links.mask(before_err, "ผลตรวจครั้งก่อน")
+            # the box's examples show the shape of an answer: their links are not this job's, so they show no id at all
+            ex_texts = [(n, LINK_IN_TEXT.sub("[รหัสลิงก์]", t)) for n, t in ex_texts]
         prompt = (
             form_block(box["label"], ports, internet, {p["name"]: p["ways"] for p in box["outputs"] if p.get("ways")})
             + agents_md_block(text)
             + (f"\n📝 Note ของทีม (ข้อมูลล่าสุด ใช้ประกอบคำสั่ง):\n{note_text}" if note_text else "")
             + want_block(self.j.get("want"))
-            + (f"\n{before['prompt'].rstrip()}\n" if isinstance(before.get("prompt"), str) and before["prompt"].strip() else "")
+            + (f"\n{said.rstrip()}\n" if said.strip() else "")
+            + (links.block(internet, typed_web) if links else "")
             + ("\nภาพที่แนบมากับคำสั่งนี้ (ตามลำดับ · เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):\n"
                + "".join(f"ภาพที่ {k}: {im.get('source_id') or '-'} หน้า {im.get('page', '-')} ({f.relative_to(self.dir).as_posix()})\n"
                          for k, (im, f, _) in enumerate(images, 1)) if images else "")
@@ -3096,6 +3235,7 @@ class Job:
         answer_path.unlink(missing_ok=True)
         self.tokens = None
         web_note = None  # Codex with 🌐: what FORM_WEB holds (item 224)
+        events = None  # Codex with 🌐: its search events (CodexJson), the page ids for 🔗 (item 268)
         self.watch = LogWatch(self.dir / "log.txt", ex)
         if provider == "claude":
             # the same "AI thinks only" for Claude Code (2.1.325): no tools at all but the one that hands in the answer
@@ -3164,6 +3304,13 @@ class Job:
                 answer = json.loads(answer_path.read_text(encoding="utf-8-sig"))
             except (OSError, ValueError):
                 raise FormFailed("คำตอบของ AI ไม่ใช่ JSON (หรือไม่มีคำตอบ)") from None
+            if links:  # 🔗 ids → links letter for letter, before anything reads the answer (item 268)
+                (self.dir / FORM_ANSWER_AI).write_text(json.dumps(answer, ensure_ascii=False, indent=2), encoding="utf-8")
+                answer, wrong, line = links.fill(answer, events.refs if events else {}, typed_web)
+                notes.append(line)
+                if wrong:
+                    raise FormFailed(" · ".join(wrong))
+                answer_path.write_text(json.dumps(answer, ensure_ascii=False, indent=2), encoding="utf-8")
             bad = schema_errors(answer, schema)
             if bad:
                 raise FormFailed(f"คำตอบไม่ตรง schema {len(bad)} จุด: " + " · ".join(bad[:8]))
@@ -3181,52 +3328,59 @@ class Job:
                 raise FormFailed(f"_form_result.json: port ต้องเป็นหนึ่งใน {', '.join(ports)} (ได้ {port!r})")
             notes.append(f"{MARK}พอร์ต: AI ขอ {asked} · ส่งจริง {port}"
                          + (f" · เหตุ: {str(result.get('note') or 'กติกาของกล่องไม่ได้บอก')[:500]}" if port != asked else ""))
-            out_files = result.get("files")
-            if not isinstance(out_files, list) or not out_files:
-                raise FormFailed("_form_result.json: files ต้องมีอย่างน้อยหนึ่งไฟล์")
-            d = out_dirs[next(p["id"] for p in box["outputs"] if p["name"] == port)]
-            # a name may hold folders, "12860018/ข้อมูลดิบ/ryt9-12860018.md": one folder at the top = one piece, as an
-            # ordinary Agent box sends it; "from" copies an input file of this job byte for byte (phase 7 item 211,
-            # owner 29 Nov 2026: 1.1 บก.กลุ่มผู้อ่าน v2 sends the news, its data, its details and the reader sheet as
-            # one piece, and the raw files must stay the same to the byte; text written here gets Windows line ends)
-            names, tops_file, tops_dir = [], set(), set()
-            inputs = {f.resolve() for f in files}
-            for item in out_files:
-                name = item.get("name") if isinstance(item, dict) else None
-                parts = name.split("/") if isinstance(name, str) else []
-                if not parts or any(not p or p in (".", "..") or SAFE.search(p) or p.strip(" .") != p for p in parts) \
-                        or name.endswith(".values.json") or name in names:
-                    raise FormFailed(f"_form_result.json: ชื่อไฟล์ใช้ไม่ได้ ({name!r}) · โฟลเดอร์คั่นด้วย / เท่านั้น")
-                (tops_dir if len(parts) > 1 else tops_file).add(parts[0])
-                if tops_file & tops_dir:
-                    raise FormFailed(f"_form_result.json: {parts[0]} เป็นทั้งไฟล์และโฟลเดอร์ไม่ได้")
-                kinds = [k for k in ("json", "text", "from") if k in item]
-                if len(kinds) != 1:
-                    raise FormFailed(f"_form_result.json: ไฟล์ {name} ต้องมีอย่างใดอย่างหนึ่งใน json, text, from (ได้ {kinds or 'ไม่มี'})")
-                target = d.joinpath(*parts)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if kinds == ["json"]:
-                    target.write_text(json.dumps(item["json"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                elif kinds == ["text"]:
-                    if not isinstance(item["text"], str):
-                        raise FormFailed(f"_form_result.json: text ของไฟล์ {name} ต้องเป็นข้อความ")
-                    target.write_text(item["text"], encoding="utf-8")
-                else:
-                    src = (self.dir / item["from"]).resolve() if isinstance(item["from"], str) and item["from"] else None
-                    if src not in inputs:
-                        raise FormFailed(f"_form_result.json: from ของไฟล์ {name} ต้องเป็นไฟล์รับเข้าของงานนี้ (ได้ {item['from']!r})")
-                    shutil.copyfile(src, target)
-                names.append(name)
-            values = result.get("values")
-            if isinstance(values, dict) and values:  # beside the piece: the file, or the folder at the top
-                (d / f"{names[0].split('/')[0]}.values.json").write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
-            notes.append(f"{MARK}เขียน {len(names)} ไฟล์ลงพอร์ต {port}: {', '.join(names[:10])}")
+            self._form_write(box, files, out_dirs, result, FORM_RESULT, notes)
         except FormFailed as e:
             notes.append(f"{MARK}{e}")
             raise
         finally:
             with open(self.dir / "log.txt", "ab") as f:
                 f.write(("\n" + "\n".join(notes) + "\n").encode("utf-8"))
+
+    def _form_write(self, box: dict[str, Any], files: list[Path], out_dirs, result: dict[str, Any], said: str,
+                    notes: list[str]) -> None:
+        """The files of a form box's result into the port it names (`said`: the rules' file, for the errors): the
+        result of `after`, or the one `before` gives when it ends the job itself (phase 7 item 267)."""
+        port = result.get("port")
+        out_files = result.get("files")
+        if not isinstance(out_files, list) or not out_files:
+            raise FormFailed(f"{said}: files ต้องมีอย่างน้อยหนึ่งไฟล์")
+        d = out_dirs[next(p["id"] for p in box["outputs"] if p["name"] == port)]
+        # a name may hold folders, "12860018/ข้อมูลดิบ/ryt9-12860018.md": one folder at the top = one piece, as an
+        # ordinary Agent box sends it; "from" copies an input file of this job byte for byte (phase 7 item 211,
+        # owner 29 Nov 2026: 1.1 บก.กลุ่มผู้อ่าน v2 sends the news, its data, its details and the reader sheet as
+        # one piece, and the raw files must stay the same to the byte; text written here gets Windows line ends)
+        names, tops_file, tops_dir = [], set(), set()
+        inputs = {f.resolve() for f in files}
+        for item in out_files:
+            name = item.get("name") if isinstance(item, dict) else None
+            parts = name.split("/") if isinstance(name, str) else []
+            if not parts or any(not p or p in (".", "..") or SAFE.search(p) or p.strip(" .") != p for p in parts) \
+                    or name.endswith(".values.json") or name in names:
+                raise FormFailed(f"{said}: ชื่อไฟล์ใช้ไม่ได้ ({name!r}) · โฟลเดอร์คั่นด้วย / เท่านั้น")
+            (tops_dir if len(parts) > 1 else tops_file).add(parts[0])
+            if tops_file & tops_dir:
+                raise FormFailed(f"{said}: {parts[0]} เป็นทั้งไฟล์และโฟลเดอร์ไม่ได้")
+            kinds = [k for k in ("json", "text", "from") if k in item]
+            if len(kinds) != 1:
+                raise FormFailed(f"{said}: ไฟล์ {name} ต้องมีอย่างใดอย่างหนึ่งใน json, text, from (ได้ {kinds or 'ไม่มี'})")
+            target = d.joinpath(*parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if kinds == ["json"]:
+                target.write_text(json.dumps(item["json"], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            elif kinds == ["text"]:
+                if not isinstance(item["text"], str):
+                    raise FormFailed(f"{said}: text ของไฟล์ {name} ต้องเป็นข้อความ")
+                target.write_text(item["text"], encoding="utf-8")
+            else:
+                src = (self.dir / item["from"]).resolve() if isinstance(item["from"], str) and item["from"] else None
+                if src not in inputs:
+                    raise FormFailed(f"{said}: from ของไฟล์ {name} ต้องเป็นไฟล์รับเข้าของงานนี้ (ได้ {item['from']!r})")
+                shutil.copyfile(src, target)
+            names.append(name)
+        values = result.get("values")
+        if isinstance(values, dict) and values:  # beside the piece: the file, or the folder at the top
+            (d / f"{names[0].split('/')[0]}.values.json").write_text(json.dumps(values, ensure_ascii=False), encoding="utf-8")
+        notes.append(f"{MARK}เขียน {len(names)} ไฟล์ลงพอร์ต {port}: {', '.join(names[:10])}")
 
     def _collect(self, out_dirs: dict[str, Path], formats: dict[str, tuple[str, str]] | None = None) -> dict[str, list[dict[str, Any]]]:
         """One file (or one sub-folder) in out/<port>/ = one piece. A side file `<name>.values.json`
@@ -3461,7 +3615,7 @@ def main(argv: list[str] | None = None) -> None:
     NO_CLAUDE = a.no_claude
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip() and not (NO_CLAUDE and t.strip() == "claude")]
-    for tag in (DISCLOSURE_TAG, PATH_TAG, WEB_PAGES_TAG, CHAT_API_TAG):
+    for tag in (DISCLOSURE_TAG, PATH_TAG, WEB_PAGES_TAG, CHAT_API_TAG, LINK_IDS_TAG):
         if tag not in tags:
             tags.append(tag)  # what this worker version can do, like a CLI it has: always offered
     if not a.no_auto_tags:

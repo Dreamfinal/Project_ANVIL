@@ -339,6 +339,32 @@ class CompileTests(unittest.TestCase):
         self.assertIn("PARENT_NOT_GROUP", codes(compile_flow(flow([box("a"), box("b"), sticker("s", parent="a")], chain)), "error"))
         self.assertIn("NODE_DUP", codes(compile_flow(flow([box("a"), box("b"), sticker("a")], chain)), "error"))
 
+    def test_ai_lock_and_one_at_a_time(self):
+        """Phase 7 item 260 (owner 4 Dec 2026: "กล่องนี้จะรันแค่ 1 ต้องมีให้ติ๊ก" · "ติ๊ก lock model ด้วย"): a box's 🔒 locked
+        model is kept in its spec as given; a lock that names no model, an unknown provider or field, a Claude level
+        Claude Code has not, or a lock on a box that is not AI is an error · "ไม่เกิน n งาน" must be a whole number ≥ 1."""
+        ai = {"type": "agent", "provider": "codex", "agents_md": "x"}
+        ok = compile_flow(flow([box("a", executor=ai, ai_lock={"provider": "codex", "model": "gpt-6-luna", "effort": "high"},
+                                    concurrency=1)], []))
+        self.assertTrue(ok["ok"], ok["issues"])
+        self.assertEqual(ok["boxes"]["a"]["ai_lock"], {"provider": "codex", "model": "gpt-6-luna", "effort": "high"})
+        self.assertEqual(ok["boxes"]["a"]["concurrency"], 1)
+        no_effort = compile_flow(flow([box("a", executor=ai, ai_lock={"provider": "claude", "model": "sonnet", "effort": ""})], []))
+        self.assertEqual(no_effort["boxes"]["a"]["ai_lock"], {"provider": "claude", "model": "sonnet"}, "no level = the AI's own")
+        self.assertNotIn("ai_lock", compile_flow(flow([box("a", executor=ai, ai_lock=None)], []))["boxes"]["a"])
+        for bad in ({"provider": "codex"}, {"provider": "codex", "model": " "}, {"provider": "gemini", "model": "x"},
+                    {"provider": "codex", "model": "gpt-6-luna", "temperature": 1}, {"provider": "claude", "model": "opus", "effort": "ultra"},
+                    {"provider": "codex", "model": "gpt 6"}, "gpt-6-luna"):
+            r = compile_flow(flow([box("a", executor=ai, ai_lock=bad)], []))
+            self.assertIn("AI_LOCK", codes(r, "error"), bad)
+            self.assertNotIn("ai_lock", r["boxes"]["a"])
+        r = compile_flow(flow([box("a", executor={"type": "passthrough"}, ai_lock={"provider": "codex", "model": "gpt-6-luna"})], []))
+        self.assertIn("AI_LOCK_NOT_AI", codes(r, "error"))
+        for bad in (0, -1, 1.5, "1", True):
+            r = compile_flow(flow([box("a", concurrency=bad)], []))
+            self.assertIn("CONCURRENCY", codes(r, "error"), bad)
+            self.assertIsNone(r["boxes"]["a"]["concurrency"], bad)
+
 
 SHA = "a" * 64
 

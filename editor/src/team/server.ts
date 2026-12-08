@@ -575,7 +575,7 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("GET", "read-test", null)) return pass("GET", `/api/team/read-test/${encodeURIComponent(b)}`);
     if (is("POST", "read-test", null, "cancel")) return pass("POST", `/api/team/read-test/${encodeURIComponent(b)}/cancel`, {});
     // ---- 📝 Notes (phase 7 item 17): kept on the owner's machine, the same for everyone
-    if (a === "flows" && c === "notes" && seg.length >= 3 && seg.length <= 5) {
+    if (a === "flows" && c === "notes" && seg.length >= 3 && seg.length <= 6) {  // 6 = …/{id}/history/clear
       const rest = seg.slice(3).map(encodeURIComponent).join("/");
       const p = `/api/team/flows/${encodeURIComponent(b)}/notes${rest ? `/${rest}` : ""}`;
       return pass(method, p, method === "GET" || method === "DELETE" ? undefined : await body());
@@ -590,6 +590,11 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
       for (const r of new Set((got.steps ?? []).map((s) => s.blob_run).filter((x): x is string => !!x))) seenRun(r);
       savedFlows(got);
       return json(got);
+    }
+    // 🌳 Family tree (phase 7 item 270): names and places only, a station's files are read through 🧭 ดูเส้นทาง
+    if (is("GET", "flows", null, "tree")) {
+      const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
+      return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/tree${query}`);
     }
     // ---- 💰 🔌 ส่ง API · 📝 วางคำตอบ (phase 7 item 250): the spending to read (only the owner allows a box), the stories
     //      waiting for a person, the zip to drop in the AI's chat page, the pasted answer
@@ -651,6 +656,10 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     if (is("POST", "flows", null, "stock", "restore")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/restore`, await body());
     // "↻ ทำใหม่ที่ …" (phase 7 item 173): the button was on the team web, the way to the owner's Server was not
     if (is("POST", "flows", null, "stock", "redo")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/redo`, await body());
+    if (is("GET", "flows", null, "claim-list", null)) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/claim-list/${encodeURIComponent(seg[3])}`);
+    if (is("POST", "flows", null, "claim-list", null, "clear"))
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/claim-list/${encodeURIComponent(seg[3])}/clear`, await body());
+    if (is("POST", "flows", null, "stock", "log", "clear")) return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stock/log/clear`, await body());
     if (method === "GET" && a === "runs" && (seg.length === 2 || seg.length === 3)) {
       seenRun(b);
       const query = path.includes("?") ? path.slice(path.indexOf("?")) : "";
@@ -690,6 +699,9 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     }
     if (is("POST", "flows", null, "stats", null, "restore")) {
       return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stats/${encodeURIComponent(seg[3])}/restore`);
+    }
+    if (is("POST", "flows", null, "stats", null, "purge")) {
+      return pass("POST", `/api/team/flows/${encodeURIComponent(b)}/stats/${encodeURIComponent(seg[3])}/purge`, (await body()) ?? {});
     }
 
     // ---- editing together (phase 7 item 6): the files changes hold go up first; the files the others'

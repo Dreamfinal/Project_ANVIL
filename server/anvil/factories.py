@@ -42,11 +42,16 @@ def _going(db: Database, s, run_id: str) -> bool:
 def live_run(db: Database, s, flow: str, inbox: str, member: str | None = None) -> tuple[dict[str, Any], dict[str, Any], Database] | None:
     """The newest run of that factory that is going and has this inbox (stopped and cancelled runs do not count),
     with that factory's database (phase 7 10D: every run in it is of this factory). member: only a run of that
-    team member (phase 7 10F: what a member sends is worked on by their own machine); None: only the owner's."""
+    team member (phase 7 10F: what a member sends is worked on by their own machine); None: only the owner's.
+    A run of "ทำต่อของที่คาอยู่" that is not 📡 เฝ้ากล่อง (series.waiting, no series.wait) does not count: it took what
+    waited when it began, so many pieces or the ones picked, "never what comes later" (queue.start_run's `before`).
+    Owner 5 Dec 2026 (phase 7 item 266, "แก้ได้เลย"): ▶ on เฝ้า 2's box 2.1 with 1 piece took 5, because each job it
+    began let 🗂 ตู้เอกสาร send one more and that one went straight into the run. What comes later waits in the inbox."""
     f = store.for_flow(db, flow, create=False)
     if f is None:
         return None  # it never ran: nothing going
-    for run in f.runs.find({"cancelled": {"$ne": True}, "held": {"$ne": True}, "member": member},
+    for run in f.runs.find({"cancelled": {"$ne": True}, "held": {"$ne": True}, "member": member,
+                            "$nor": [{"series.waiting": True, "series.wait": {"$ne": True}}]},
                            session=s).sort("created_at", -1).limit(5):
         v = f.flow_versions.find_one({"_id": run["version_id"]}, {"compiled": 1}, session=s)
         compiled = (v or {}).get("compiled") or {}
