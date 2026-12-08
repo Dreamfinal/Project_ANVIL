@@ -1,0 +1,119 @@
+# 1. Overview: ANVIL คืออะไร
+
+## ANVIL ในหนึ่งย่อหน้า
+
+ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมสร้าง **"โรงงาน" งาน AI แบบลากกล่องต่อท่อ**
+
+- เจ้าของวาดผังบนจอ: กล่องงาน (AI, Python, แบบฟอร์ม), เกต (AND/OR/วาล์ว/ถังจำ …), กรุ๊ปซ้อนกรุ๊ป และท่อเชื่อมกัน
+- กด ▶ แล้วงานจริงจะไหลตามท่อ
+  - Server แตกงานเป็นชิ้น (job) เข้าคิว
+  - เครื่องรับงาน (worker) หลายเครื่องหลายบ้านหยิบไปทำ ด้วย Codex CLI, Claude Code หรือ Python
+  - ผลไหลต่อไปกล่องถัดไปจนถึงปลายผัง
+- ทีมเข้ามาแก้ผังพร้อมกันได้ผ่าน **เว็บทีม** (Cloudflare Pages) และกดรันบนเครื่องของตัวเองได้
+
+ภาพรวมจากเจ้าของ: `README.md:1-5` · ภาพทีมต่อเครื่องหัวหน้า: `docs/DESIGN-phase7.md:16-28`
+
+ตอนนี้ใช้หลักกับ **โรงงานข่าว** ของคุณTop (ชุด "เฝ้า 1–5" และโรงงานอื่นๆ) ซึ่งเป็น AI ล้วน ไม่ติดต่อคนจริง
+
+## คำศัพท์ (ไทย ↔ ชื่อในโค้ด)
+
+| คำที่คุณTopใช้ | ชื่อในโค้ด | ความหมาย |
+|---|---|---|
+| โรงงาน / ผัง / โปรเจกต์ | flow, project, factory | ผังหนึ่งผัง มีชื่อไม่ซ้ำ มีฐานข้อมูลของตัวเอง (`store.for_flow`, `server/anvil/store.py:255`) |
+| กล่อง | box (`kind: "box"`) | ทำงานหนึ่งอย่าง ชนิดอยู่ที่ `executor.type` (`editor/src/types.ts:10`) |
+| กล่องแบบฟอร์ม | `executor.answer: "form"` | AI ตอบ JSON ตามแบบ (schema) อย่างเดียว ส่วนกติกา `rules.py` before/after ทำไฟล์ (`editor/src/types.ts:96-99`) |
+| กล่อง Agent | `executor.type: "agent"` | AI (Codex/Claude) ทำงานในโฟลเดอร์งานเองตาม `AGENTS.md` |
+| เกต | gate (`kind: "gate"`) | จุดแยก/รวม/กัก ชนิดทั้งหมดอยู่ที่ `editor/src/types.ts:158` |
+| ท่อ | edge / route | ทางจากพอร์ตขาออกไปพอร์ตขาเข้า (`FlowEdge`, `editor/src/types.ts:269`) |
+| ชิ้นงาน / ซอง | packet (`pk_…`) | ของที่ไหลในท่อ: ไฟล์ (`items`) + ค่า (`data`) + `trace` |
+| รอบรัน | run (`run_<key>_…`) | การกด ▶ หนึ่งครั้ง |
+| งาน | job (`job_<key>_…`) | กล่องหนึ่งกล่องทำของหนึ่งชุด หนึ่งครั้ง |
+| เครื่องรับงาน | worker | โปรแกรม `server/run_worker.py` ที่หยิบงานไปทำ |
+| Server | `server/run_api.py` → `anvil.api` | FastAPI พอร์ต 8790 + MongoDB พอร์ต 27027 |
+| 📚 คลัง Agent | `agents` (ต่อโรงงาน) | Agent ที่กล่องอ้างถึง (ข้อ 203) |
+| 📝 Note / 📒 สมุด | `notes` | หน่วยความจำของโรงงาน กล่องอ่าน/เขียนได้ |
+| 🛢 ถังจำ | memory gate | จำของที่ผ่านมาแล้ว เช็กซ้ำ (ถังใช้ร่วมกันทุกโรงงานตามชื่อ) |
+| 📥 กล่องเก็บของ / 🗄 Backup | store / backup gate | พักชิ้นงานไว้ ดูด/ก๊อปปี้/คืนที่เดิม |
+| 🎫 จองคิว · ⑂ แยกทาง · 📝 วางคำตอบ · 🔌 ส่ง API · 🗂 ตู้เอกสาร | claim · switch · paste · chat API · cabinet | เกตและกล่องพิเศษของเฟส 7 |
+| ห้องผังสด | live room (`server/anvil/live.py`) | หลายคนแก้ผังเดียวกันพร้อมกัน เห็นกันใน 1–2 วินาที |
+| เว็บทีม | team web (`editor/dist-team`) | หน้าจอเดียวกับของเจ้าของ แต่บิ้วด์แบบ `--mode team` |
+| สมาชิก | member (`mk_…` key) | คนในทีมที่คุณTopอนุมัติ มีสิทธิ์ view / edit / admin |
+
+## โฟลเดอร์
+
+| โฟลเดอร์ | คืออะไร |
+|---|---|
+| `server/anvil/` | Server, ตัวคลี่ผัง (compile), คิวงาน, เครื่องรับงาน ทั้งหมดเป็น Python |
+| `server/tests/` | เทสต์ (`test_runtime.py` ใหญ่สุด ราว 7,600 บรรทัด) |
+| `server/aitool/` | 🧰 เครื่องมือ AI ของทีม (MCP แบบ stdio) ให้ Claude/Codex ของทีมแก้โรงงานผ่าน Server |
+| `server/anvil_lint.py` + `server/lint_baseline.json` | ด่านตรวจโค้ด L1–L5 (ดู [4-api-contract.md](4-api-contract.md)) |
+| `editor/src/` | หน้าจอ React + TypeScript + React Flow |
+| `editor/src/team/` | ส่วนที่ใช้เฉพาะเว็บทีม (Pyodide, ต่อเครื่องหัวหน้า, ตัวติดตั้ง) |
+| `docs/` | บันทึกการออกแบบรายเฟส คู่มือเว็บทีม (`guide-team-web.md`) คู่มือเครื่องรับงาน (`guide-worker.md`) และรูปแบบไฟล์ผัง (`flow-format.md`) |
+| `scripts/` | เปิด/ปิด MongoDB (`mongo-start.ps1`), เปิดทั้งชุด (`start-anvil.ps1`), บ้านจำลอง (`far_house_proxy.py`) |
+| `data/` | ข้อมูลของเครื่องนี้: `db/` ของ MongoDB, `backups/`, `projects.json`, รหัสลับ (ไม่เข้า Git) |
+| `work/` | **งานโรงงานของผู้ใช้ ไม่ใช่โค้ด** เริ่มอ่านที่ `work/สารบัญ.md` |
+| `mockups/`, `examples/`, `edge-feed-test/` | ของทดลองและตัวอย่าง |
+
+## เปิดใช้งาน
+
+ขั้นตอนเต็มอยู่ที่ `README.md:40-49` สรุปคือ:
+
+```powershell
+.\scripts\mongo-start.ps1                        # MongoDB พอร์ต 27027
+server\.venv\Scripts\python server\run_api.py    # Server พอร์ต 8790
+cd editor; npm run dev                           # หน้าจอเจ้าของ http://localhost:5173
+```
+
+- หรือใช้ `scripts/start-anvil.ps1` ที่เปิดทั้งสามอย่างให้
+- พอร์ต Server มาจาก `ANVIL_PORT` (ค่าเริ่ม 8790, `server/anvil/api.py:5020`)
+- ฐานข้อมูลมาจาก `server/anvil/db.py:17-18`
+
+**ข้อห้ามสำหรับ Server ที่กำลังใช้งานจริง** (จาก `AGENTS.md`):
+
+- ก่อนปิดหรือเปิด Server ใหม่ ต้องเช็กว่าทุกเครื่องว่าง (busy 0) **ในคำสั่งเดียวกับที่ปิด**
+  - การปิด Server จะฆ่าเครื่องรับงานของเครื่องนี้ไปด้วย
+- ถ้าแก้แค่โค้ดเครื่องรับงาน ให้เปิดแค่เครื่องรับงานใหม่ด้วย `POST /api/local-worker` ไม่ต้องปิด Server
+- ห้ามแตะการตั้งค่าระบบของ Windows
+
+## รันเทสต์
+
+```
+cd server
+.venv/Scripts/python.exe anvil_lint.py
+.venv/Scripts/python.exe -m unittest tests.test_lint tests.test_compile
+.venv/Scripts/python.exe -m unittest tests.test_runtime      # ราว 20 นาที ต้องมี MongoDB พอร์ต 27027 · รันเบื้องหลัง
+cd ../editor && npx tsc --noEmit
+```
+
+- ถ้าจะพิมพ์ภาษาไทยออกจอ ให้ตั้ง `PYTHONIOENCODING=utf-8`
+- ด่านก่อนคอมมิทอยู่ที่ `.githooks/pre-commit` (เปิดครั้งเดียวด้วย `git config core.hooksPath .githooks`)
+  - ด่านนี้รัน `anvil_lint.py` (`.githooks/pre-commit:14`)
+  - ห้ามข้ามด้วย `--no-verify`
+
+## กติกาหลักที่ต้องจำ (ย่อจาก `AGENTS.md`)
+
+1. **โค้ดเดิมคือตัวอย่างที่ AI รุ่นต่อไปจะลอก**
+   - ลอกจากตัวอย่างที่ถูกเท่านั้น: ครอบครัวคำสั่ง 📦 stock (`server/anvil/api.py:2134-2178`), แบบฟอร์มใน `server/anvil/bodies.py`, และ `Pick`/`ALL` ใน `editor/src/api.ts:518-519`
+   - เปลี่ยนแบบเก่าเป็นแบบใหม่ทั้งครอบครัวในคราวเดียว
+2. **API ต้องใช้ผิดได้ยาก**
+   - ค่าผิดต้องถูกปฏิเสธเป็นภาษาไทย ห้ามเดา
+   - "ทั้งหมด" ต้องบอกชัดด้วย `{"all": true}`
+   - ค่าเริ่มต้นต้องเป็นทางที่ทำน้อยกว่าเสมอ
+   - หนึ่งคำสั่งทำงานอย่างเดียว
+3. **คำสั่งคู่ของเจ้าของกับของทีมใช้ฟังก์ชันเดียวกัน** ฝั่งทีมเพิ่มแค่การเช็กสิทธิ์และ `check_open`
+4. **บัญชียกเว้นของ lint ลดได้อย่างเดียว** ตอนนี้ `server/lint_baseline.json` เป็น `{}` แปลว่าไม่มีของเก่าค้างเลย
+5. **คอมมิทเมื่อคุณTopสั่งเท่านั้น** ห้าม push เว้นแต่คุณTopสั่ง และห้ามสลับ branch
+
+## ระบบใหญ่แค่ไหน (8 ธ.ค. 2569)
+
+- คำสั่ง HTTP 333 คำสั่ง ทั้งหมดอยู่ใน `server/anvil/api.py` (ราว 5,000 บรรทัด)
+  - ของเจ้าของ 177 · ของทีม 126 · ของเครื่องรับงาน 18 · ที่ใครก็เรียกได้ 10
+- ไฟล์ใหญ่ที่สุด:
+  - `server/anvil/worker.py` (ราว 3,800 บรรทัด)
+  - `server/anvil/queue.py` (ราว 3,700)
+  - `server/anvil/stock.py` (ราว 2,000)
+  - `server/anvil/bodies.py` (ราว 1,800, มีแบบฟอร์ม 165 แบบ)
+- `docs/DESIGN-phase7.md` ยาวราว 2,200 บรรทัด
+  - ข้อใหม่อยู่บนสุดของหัวข้อ 13 (`docs/DESIGN-phase7.md:258`)
+  - สรุปข้อ 0–99 อยู่ในหัวข้อ 11 (`docs/DESIGN-phase7.md:198`)
