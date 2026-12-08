@@ -133,7 +133,7 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
     - `manifest.json` (มีช่อง `snapshot`)
   - **ไม่มีรหัสลับ** (`backup.py:12-14`)
   - อ่านทีละฐานใน snapshot ของตัวเอง (`backup.py:56-91`)
-  - กู้คืนด้วย `server\anvil_cli.py restore <ไฟล์>` (`README.md:51`)
+  - กู้คืนด้วย `server\anvil_cli.py restore <ไฟล์>` (ดู [1-overview.md](1-overview.md) หัวข้อ "คำสั่งที่ใช้บ่อย")
 
 ## 6. หน้าตาเอกสารหลัก
 

@@ -11,7 +11,7 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
   - ผลไหลต่อไปกล่องถัดไปจนถึงปลายผัง
 - ทีมเข้ามาแก้ผังพร้อมกันได้ผ่าน **เว็บทีม** (Cloudflare Pages) และกดรันบนเครื่องของตัวเองได้
 
-ภาพรวมจากเจ้าของ: `README.md:1-5` · ภาพทีมต่อเครื่องหัวหน้า: `docs/DESIGN-phase7.md:16-28`
+ภาพทีมต่อเครื่องหัวหน้า: `docs/DESIGN-phase7.md:16-28`
 
 ตอนนี้ใช้หลักกับ **โรงงานข่าว** ของคุณTop (ชุด "เฝ้า 1–5" และโรงงานอื่นๆ) ซึ่งเป็น AI ล้วน ไม่ติดต่อคนจริง
 
@@ -55,12 +55,35 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
 | `work/` | **งานโรงงานของผู้ใช้ ไม่ใช่โค้ด** เริ่มอ่านที่ `work/สารบัญ.md` |
 | `mockups/`, `examples/`, `edge-feed-test/` | ของทดลองและตัวอย่าง |
 
-## เปิดใช้งาน
+## ติดตั้งครั้งแรก
 
-ขั้นตอนเต็มอยู่ที่ `README.md:40-49` สรุปคือ:
+ย้ายมาจาก `README.md` ฉบับเดิมที่ราก (ก่อน 8 ธ.ค. 2569 · ดูฉบับเต็มได้ใน git history)
+
+| ต้องติดตั้ง | รุ่น | ใช้ทำอะไร | ติดตั้งด้วย |
+|---|---|---|---|
+| Node.js | LTS 22 ขึ้นไป | หน้าจอ (`editor/`) | `winget install -e --id OpenJS.NodeJS.LTS` |
+| Python | 3.13 | Server, ตัวคลี่ผัง, เครื่องรับงาน (`server/`) | `winget install -e --id Python.Python.3.13` |
+| Git | ล่าสุด | เก็บประวัติโค้ด | `winget install -e --id Git.Git` |
+| MongoDB | 8.0 (ใช้แค่ `mongod.exe`) แบบ replica set เครื่องเดียว | คิวงาน ผังที่เผยแพร่ ชิ้นงาน คลังไฟล์ (GridFS) | วางไฟล์ตามข้อล่าง |
+
+- **MongoDB:** วาง `mongod.exe` รุ่น 8.0 ไว้ที่ `.runtime\mongodb\bin\mongod.exe` (โฟลเดอร์นี้ไม่เข้า Git)
+  - ได้จาก zip ทางการ `https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.32.zip` (ราว 770 MB ข้างในอยู่ที่ `bin\mongod.exe`) หรือคัดลอกจากเครื่องที่มีอยู่แล้ว
+  - ANVIL ใช้พอร์ต **27027** และเก็บข้อมูลที่ `data\db` แยกจากโปรแกรมอื่นบนเครื่อง
+- **เครื่องที่เป็นแค่เครื่องรับงาน** (ช่วยรันงานจากบ้านอื่น) ต้องมีแค่ Python กับเครื่องมือที่กล่องใช้ เช่น Codex CLI
+  - ไม่ต้องมี Node.js หรือ MongoDB และไม่ต้องลงแพ็กเกจ Python เพิ่ม
+  - ทีมติดตั้งผ่านเว็บทีมได้เลย ดู [5-key-flows.md](5-key-flows.md) หัวข้อ 4
 
 ```powershell
-.\scripts\mongo-start.ps1                        # MongoDB พอร์ต 27027
+# ครั้งแรก (ที่โฟลเดอร์ ANVIL)
+cd server; python -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt; cd ..
+cd editor; npm install; cd ..
+git config core.hooksPath .githooks              # เปิดด่านก่อนคอมมิท
+```
+
+## เปิดใช้งาน
+
+```powershell
+.\scripts\mongo-start.ps1                        # MongoDB พอร์ต 27027 (ปิดด้วย .\scripts\mongo-stop.ps1)
 server\.venv\Scripts\python server\run_api.py    # Server พอร์ต 8790
 cd editor; npm run dev                           # หน้าจอเจ้าของ http://localhost:5173
 ```
@@ -68,6 +91,31 @@ cd editor; npm run dev                           # หน้าจอเจ้�
 - หรือใช้ `scripts/start-anvil.ps1` ที่เปิดทั้งสามอย่างให้
 - พอร์ต Server มาจาก `ANVIL_PORT` (ค่าเริ่ม 8790, `server/anvil/api.py:5020`)
 - ฐานข้อมูลมาจาก `server/anvil/db.py:17-18`
+- เครื่องรับงานของเครื่องนี้: แท็บ "เครื่อง" → **เปิด Worker เครื่องนี้** (หรือกด ▶ แล้วระบบเปิดให้เองเมื่อไม่มีเครื่องว่าง)
+
+## คำสั่งที่ใช้บ่อย (`server/anvil_cli.py`, คำสั่งย่อยอยู่ที่ `server/anvil/cli.py:174-184`)
+
+```powershell
+# สำรองและกู้คืน (Server สำรองเองทุก 24 ชม. ไปที่ data\backups เก็บ 7 ชุด · ไม่มีรหัสลับ)
+server\.venv\Scripts\python server\anvil_cli.py backup
+server\.venv\Scripts\python server\anvil_cli.py backups
+server\.venv\Scripts\python server\anvil_cli.py restore <ชื่อไฟล์ใน data\backups>   # ปิด Server ก่อน (MongoDB เปิดไว้) · ระบบสำรองของตอนนั้นไว้ให้ก่อนเสมอ
+
+# รันผังจากคำสั่ง (ใส่ของที่ "กล่อง:พอร์ต")
+server\.venv\Scripts\python server\anvil_cli.py run "<ชื่อโรงงาน>" --input "<กล่อง>:<พอร์ต>=ข้อความ"
+server\.venv\Scripts\python server\anvil_cli.py status <run_id> --watch
+server\.venv\Scripts\python server\anvil_cli.py results <run_id>
+
+# เครื่องรับงานจากบ้านอื่นแบบคำสั่ง (ปกติทีมใช้ตัวติดตั้งจากเว็บทีมแทน)
+python server/run_worker.py --server sheet --join-token <รหัสเข้าร่วม> --name <ชื่อเครื่อง> --slots <จำนวน>
+
+# บัญชี Google ที่ Server ใช้เขียนที่อยู่ลง Sheet (ครั้งเดียว) และตรวจแถว
+server\.venv\Scripts\python server\anvil_cli.py google-import <ไฟล์ authorized_user>
+server\.venv\Scripts\python server\anvil_cli.py sheet-check
+```
+
+- ไฟล์สำรองอยู่บนดิสก์เดียวกับเครื่อง ควรคัดลอกไปที่อื่นเป็นครั้งคราว
+- คู่มือของเจ้าของเครื่องรับงาน: `docs/guide-worker.md` · คู่มือเว็บทีม: `docs/guide-team-web.md`
 
 **ข้อห้ามสำหรับ Server ที่กำลังใช้งานจริง** (จาก `AGENTS.md`):
 
