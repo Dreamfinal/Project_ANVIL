@@ -8,14 +8,21 @@ import type { ExampleRef } from "./types";
 
 export const EXAMPLES_MANY = 10; // same as the server's warning (compile.EXAMPLES_MANY / EXAMPLES_BIG)
 export const EXAMPLES_BIG = 10 * 1024 * 1024;
+export const EXAMPLES_READ = 40 * 1024; // same as compile.EXAMPLES_READ: what Codex shows the AI of one command's output
 
-export function ExampleFiles({ list, setList, empty, many, children }: {
+/** bytes of text the AI reads in the examples: md / txt, and the text read out of a PDF (a picture is not read) */
+export const exampleText = (list: ExampleRef[]) =>
+  list.reduce((a, f) => a + (/\.(md|txt)$/i.test(f.name) ? f.size : f.text?.words ? f.text.size : 0), 0);
+
+export function ExampleFiles({ list, setList, empty, many, warn, children }: {
   list: ExampleRef[];
   setList: (next: ExampleRef[]) => void;
   /** said while there is none */
   empty: string;
   /** said when there are many or big ones */
   many: string;
+  /** one more warning of the one who uses the list */
+  warn?: ReactNode;
   /** how the files are used, under the list */
   children?: ReactNode;
 }) {
@@ -66,6 +73,7 @@ export function ExampleFiles({ list, setList, empty, many, children }: {
       {busy && <div className="muted small">{busy}</div>}
       {err && <div className="form-error">{err}</div>}
       {(list.length > EXAMPLES_MANY || total > EXAMPLES_BIG) && <div className="warn-note small">{many}</div>}
+      {warn && <div className="warn-note small">{warn}</div>}
       {children && <div className="muted small">{children}</div>}
     </div>
   );

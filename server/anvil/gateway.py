@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -35,6 +36,79 @@ URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
 PUBLISH_EVERY = float(os.environ.get("ANVIL_PUBLISH_SECONDS", "60"))
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+
+
+# cloudflared answers about itself on the first free one of these (its own default): /quicktunnel says its address
+METRICS_PORTS = range(20241, 20246)
+
+
+def tunnels_here() -> list[tuple[int, str]]:
+    """The quick tunnels already running on this machine: [(the port it answers on, its https address)]."""
+    found = []
+    for port in METRICS_PORTS:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/quicktunnel", timeout=3) as r:
+                url = "https://" + str(json.loads(r.read(10_000)).get("hostname"))
+        except (OSError, ValueError, AttributeError):
+            continue
+        if URL_RE.fullmatch(url):
+            found.append((port, url))
+    return found
+
+
+def cloudflared_on(port: int) -> int | None:
+    """The process listening on this port of this machine, only when it is a cloudflared (never another program)."""
+    quiet = {"capture_output": True, "text": True, "errors": "replace", "timeout": 20,
+             "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+    try:
+        lines = subprocess.run(["netstat", "-ano", "-p", "TCP"], **quiet).stdout.splitlines()
+        pid = next((int(c[4]) for c in (x.split() for x in lines)
+                    if len(c) == 5 and c[1] == f"127.0.0.1:{port}" and c[2] == "0.0.0.0:0"), None)
+        if pid is None:
+            return None
+        name = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], **quiet).stdout
+        return pid if name.lower().startswith('"cloudflared') else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+class OldTunnel:
+    """A cloudflared an earlier Server of this machine started, used as the one this Server starts (Popen's calls)."""
+
+    def __init__(self, pid: int):
+        self.pid = pid
+
+    def poll(self) -> int | None:
+        from .worker import process_alive
+        return None if process_alive(self.pid) else 0
+
+    def terminate(self) -> None:
+        try:
+            os.kill(self.pid, signal.SIGTERM)
+        except OSError:
+            pass  # gone already
+
+    kill = terminate
+
+    def wait(self, timeout: float = 15) -> int:
+        end = time.time() + timeout
+        while self.poll() is None:
+            if time.time() > end:
+                raise subprocess.TimeoutExpired("cloudflared", timeout)
+            time.sleep(0.2)
+        return 0
+
+
+class TooMany(RuntimeError):
+    """Cloudflare refused a new address because too many were asked for (status 429)."""
+
+
+def pause_after(fails: int, too_many: bool = False) -> int:
+    """Seconds to wait before asking Cloudflare for a new address, after `fails` tries in a row gave none: 5, 10,
+    20 ... at most 10 minutes, and never under 2 minutes once Cloudflare said "too many" (phase 8 item 279: asking
+    every 5 seconds, 180 times, kept the refusal going and the team had no link)."""
+    wait = min(600, 5 * 2 ** min(max(fails, 1) - 1, 7))
+    return max(wait, 120) if too_many else wait
 
 
 def cloudflared_path() -> Path:
@@ -137,7 +211,8 @@ class Gateway:
         self.lock = threading.Lock()
         self.stop_ev = threading.Event()
         self.thread: threading.Thread | None = None
-        self.proc: subprocess.Popen | None = None
+        self.proc: subprocess.Popen | OldTunnel | None = None
+        self.keep = False  # the Server stops, the way in stays wanted: the tunnel is left for the next Server
         self.s: dict[str, Any] = {"open": False, "status": "off", "url": None, "since": None, "error": None,
                                   "sheet": {"ok": None, "at": None, "error": None}}
 
@@ -163,6 +238,7 @@ class Gateway:
             if self.thread and self.thread.is_alive():
                 return self.s
             self.stop_ev.clear()
+            self.keep = False
             self.s.update(open=True, status="starting", url=None, error=None, since=now_iso())
             self.thread = threading.Thread(target=self._run, daemon=True, name="anvil-gateway")
             self.thread.start()
@@ -171,6 +247,7 @@ class Gateway:
     def close(self, remember: bool = True) -> dict[str, Any]:
         if remember:
             self._remember(False)
+        self.keep = not remember
         self.stop_ev.set()
         t = self.thread
         if t:
@@ -209,6 +286,16 @@ class Gateway:
             self._set(sheet={"ok": False, "at": now_iso(), "error": str(e)})
             print(f"[anvil] sheet: {e}", flush=True)
 
+    def _adopt(self) -> str | None:
+        """The address of a tunnel an earlier Server left running here, when it still reaches this very Server: used
+        again, so opening the Server anew asks Cloudflare for nothing and the team's link stays (item 279)."""
+        for port, url in tunnels_here():
+            if self._reachable(url) and (pid := cloudflared_on(port)) is not None:
+                self.proc = OldTunnel(pid)
+                print(f"[anvil] gateway: ใช้ลิงก์เดิมที่ยังเปิดอยู่ {url}", flush=True)
+                return url
+        return None
+
     def _start_tunnel(self) -> str:
         log_path = self.data_dir / "tunnel.log"
         log = open(log_path, "w", encoding="utf-8")
@@ -218,6 +305,8 @@ class Gateway:
         deadline = time.time() + 90
         while time.time() < deadline and not self.stop_ev.is_set():
             if self.proc.poll() is not None:
+                if "status 429" in log_path.read_text(encoding="utf-8", errors="replace"):
+                    raise TooMany("Cloudflare ยังไม่ให้ที่อยู่ใหม่ เพราะขอถี่เกินไป")
                 raise RuntimeError("cloudflared ปิดไปก่อนได้ที่อยู่ (ดู data/tunnel.log)")
             m = URL_RE.search(log_path.read_text(encoding="utf-8", errors="replace"))
             if m:
@@ -232,6 +321,14 @@ class Gateway:
         except d.DiscoveryError:
             return False
 
+    def _home_answers(self) -> bool:
+        """This Server answers on this machine. When it does not (busy), a new address would not help."""
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/health", timeout=5) as r:
+                return r.status == 200
+        except OSError:
+            return False
+
     def _stop_tunnel(self) -> None:
         p = self.proc
         if p and p.poll() is None:
@@ -243,19 +340,22 @@ class Gateway:
         self.proc = None
 
     def _run(self) -> None:
+        fails = 0  # tries in a row that gave no working address
         while not self.stop_ev.is_set():
-            url = None
+            url, pause = None, 5
             try:
                 self._set(status="starting", url=None, error=None)
-                url = self._start_tunnel()
+                url = self._adopt() or self._start_tunnel()
                 self._set(url=url)
                 # a fresh trycloudflare name takes a little while to resolve everywhere
                 deadline = time.time() + 90
                 while not self._reachable(url):
+                    if not self._home_answers():
+                        deadline = time.time() + 90  # this Server is too busy to answer: not the address's fault
                     if self.stop_ev.wait(2) or time.time() > deadline:
                         raise RuntimeError("ที่อยู่ใหม่ยังเข้าถึง Server ไม่ได้ภายใน 90 วินาที")
                 self._set(status="ready", since=now_iso())
-                misses = 0
+                misses = fails = 0
                 while not self.stop_ev.is_set() and self.proc and self.proc.poll() is None:
                     if self._reachable(url):
                         misses = 0
@@ -263,19 +363,23 @@ class Gateway:
                     else:
                         misses += 1
                         self._set(status="unreachable")
-                        if misses >= 3:
+                        if misses >= 3 and self._home_answers():
                             break  # open a new tunnel
                     if self.stop_ev.wait(PUBLISH_EVERY if misses == 0 else 10):
                         break
                     if misses == 0:
                         self._set(status="ready")
             except Exception as e:
-                self._set(status="error", error=str(e))
-                print(f"[anvil] gateway: {e}", flush=True)
+                fails += 1
+                pause = pause_after(fails, isinstance(e, TooMany))
+                said = f"{e} · ลองใหม่ในอีก {pause} วินาที"
+                self._set(status="error", error=said)
+                print(f"[anvil] gateway: {said}", flush=True)
             finally:
                 if url:
                     self._sheet("paused", url)
-                self._stop_tunnel()
-            if self.stop_ev.wait(5):
+                if not (self.keep and self.stop_ev.is_set()):
+                    self._stop_tunnel()
+            if self.stop_ev.wait(pause):
                 break
         self._set(status="off", url=None)

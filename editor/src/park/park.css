@@ -1,0 +1,32 @@
+.park { position: fixed; inset: 0; overflow: hidden; background: #bfe0f5; color: #fff; user-select: none; }
+.park-canvas { display: block; outline: none; touch-action: none; cursor: grab; }
+.park-canvas:active { cursor: grabbing; }
+.park button { background: #ffffffe6; border-color: transparent; color: #1d2a33; }
+.park button:hover:not(:disabled) { background: #fff; }
+.park button:focus-visible { outline: 2px solid #ffcf33; outline-offset: 1px; }
+.park-top, .park-side, .park-card, .park-help, .park-map { position: absolute; background: #12202bd9; border-radius: 10px; }
+.park-top { top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; max-width: calc(100vw - 320px); flex-wrap: wrap; }
+.park-top b { font-size: 16px; margin-right: 4px; }
+.park-fault { color: #ffcf66; font-size: 13px; }
+.park-side { top: 12px; right: 12px; width: 280px; padding: 10px; display: flex; flex-direction: column; gap: 5px; }
+.park-side b { font-size: 13px; font-weight: 600; color: #cfe0ea; margin-bottom: 2px; }
+.park-side button { display: flex; justify-content: space-between; gap: 8px; text-align: left; background: #ffffff1f; color: #fff; padding: 5px 9px; }
+.park-side button:hover:not(:disabled) { background: #ffffff3d; }
+.park-side span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.park-side em { font-style: normal; flex: none; color: #b8c7d0; font-variant-numeric: tabular-nums; }
+.park-side em.on { color: #5df2a5; }
+.park-side em.wait { color: #ffcf66; }
+.park-card { left: 12px; bottom: 62px; width: 340px; max-height: 56vh; overflow: hidden; padding: 12px 14px; pointer-events: none; }
+.park-card h2 { margin: 2px 0 6px; font-size: 18px; line-height: 1.4; }
+.park-card p { margin: 4px 0; }
+.park-card small { color: #b8c7d0; }
+.park-nums b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.park-job { border-left: 4px solid; padding: 2px 0 2px 8px; margin: 6px 0; font-size: 13px; }
+.park-job small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.park-detail { color: #d6e2e9; font-size: 13px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.park-help { left: 12px; bottom: 12px; padding: 8px 12px; font-size: 13px; color: #d6e2e9; max-width: calc(100vw - 260px); }
+.park-help kbd { font: inherit; font-weight: 600; color: #12202b; background: #e7eef2; border-radius: 5px; padding: 1px 7px; margin: 0 3px 0 10px; }
+.park-help kbd:first-child { margin-left: 0; }
+.park-map { right: 12px; bottom: 12px; cursor: pointer; }
+.park-aim { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #ffffffb3; box-shadow: 0 0 0 1px #0006; pointer-events: none; }
+.park-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; background: #12202bcc; font-size: 20px; text-align: center; padding: 24px; }

@@ -66,6 +66,13 @@ def _expire(db: Database) -> None:
     db.members.delete_many({"status": "pending", "created_at": {"$lt": q.now() - timedelta(hours=PENDING_HOURS)}})
 
 
+def pending(db: Database) -> int:
+    """How many wait for the owner's yes: what the board asks every 3 seconds (item 278: it asked for the whole list,
+    which looks into every factory, and swept old requests away each time)."""
+    return db.members.count_documents({"status": "pending", "guest": {"$ne": True},
+                                       "created_at": {"$gte": q.now() - timedelta(hours=PENDING_HOURS)}})
+
+
 def request(db: Database, name: Any) -> dict[str, Any]:
     """"ขอสิทธิ์รัน" from the team web: a pending request, its pairing code, the member key and the worker ticket."""
     _expire(db)

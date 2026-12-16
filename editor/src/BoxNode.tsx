@@ -28,7 +28,7 @@ const panelTitle = (own: number, main: number) => main > 0
 function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
   // only this box's part of the run and the board (phase 7 item 97): another box's numbers moving does not draw this one
   const live = useEditor((s) => s.live && { runId: s.live.runId, running: s.live.running, c: s.live.boxes[id], crew: s.live.crew[id],
-    colors: s.live.colors, names: s.live.names, avg: s.live.avg[id], stats: s.live.stats[id] }, alike);
+    colors: s.live.colors, names: s.live.names, avg: s.live.avg[id], stats: s.live.stats[id], doneIn: s.live.doneIn[id] }, alike);
   const idleStats = useEditor((s) => s.boardStats?.[id], alike);
   const money = useEditor((s) => (data.executor.type === "api" && s.chatMoney
     ? { m: s.chatMoney.boxes[id], rate: s.chatMoney.rate } : undefined), alike);
@@ -138,7 +138,7 @@ function BoxNodeView({ id, data, selected }: NodeProps<BoxNodeType>) {
       <StockStrip id={id} />
       {/* one line while a run is watched, the rest in a card beside the box (item 74): the box never grows */}
       {live ? (
-        <DonePeek runId={live.runId} box={id} done={counts?.DONE ?? 0}>
+        <DonePeek runIds={live.doneIn ?? [live.runId]} box={id} done={counts?.DONE ?? 0}>
           <LiveLine c={counts} crew={live.crew} colors={live.colors} avg={live.avg} stats={live.stats} qc={qc} watching onStats={openStats} />
         </DonePeek>
       ) : (

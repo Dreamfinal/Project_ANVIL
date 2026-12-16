@@ -251,7 +251,7 @@ class WaitingQueryTests(MongoCase):
             c = db.gate_controls.find_one({"_id": f"{flow}:{gid}"}, session=s)
             return bool(c["open"]) if c else bool(cfg.get("open", True))
 
-        def open_routes(f, flow, compiled):
+        def open_routes(f, flow, compiled, _shut=None):
             routes = compiled["routes"]
             gates = compiled.get("gates") or {}
             valves = [g for g, sp in gates.items() if sp.get("type") == "valve"]

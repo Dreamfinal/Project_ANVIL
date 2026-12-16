@@ -449,16 +449,32 @@ def _drop(ex: dict[str, Any], lost: list[dict[str, Any]]) -> None:
 
 # ---------------------------------------------------------------- "changed outside"
 
+_managed: dict[str, tuple[tuple[int, int], list[str]]] = {}  # flow file → (its date and size, managed_files of it)
+
+
+def _managed_now(folder: Path) -> list[str]:
+    """managed_files of the folder's flow, read again only when ผัง.anvil.json changed (phase 8 item 278)."""
+    try:
+        st = (folder / FLOW_FILE).stat()
+    except OSError:
+        return managed_files(read_doc(folder))  # (says what is wrong)
+    key, at = str(folder), (st.st_mtime_ns, st.st_size)
+    hit = _managed.get(key)
+    if hit is None or hit[0] != at:
+        _managed[key] = hit = (at, managed_files(read_doc(folder)))
+    return hit[1]
+
+
 def stamp(folder: Path) -> dict[str, Any]:
     """A fingerprint of the files ANVIL keeps in the folder (sizes and dates): a different one means
     something changed them since. `files` = path → date, to say which."""
     try:
-        doc = read_doc(folder)
+        managed = _managed_now(folder)
     except ProjectError:
         return {"stamp": "", "files": {}}
     files: dict[str, str] = {}
     parts = []
-    for rel in [FLOW_FILE, *managed_files(doc)]:
+    for rel in [FLOW_FILE, *managed]:
         try:
             st = _inside(folder, rel).stat()
             parts.append(f"{rel}|{st.st_size}|{st.st_mtime_ns}")

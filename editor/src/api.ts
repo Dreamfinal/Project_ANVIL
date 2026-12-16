@@ -1,5 +1,5 @@
 import { TEAM } from "./team/mode";
-import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, PanelBuild, PanelDoc, ValuesDoc } from "./types";
+import type { BlobRef, CompileResult, ExampleRef, Executor, FileRef, Flow, FlowEdge, FlowNode, PanelBuild, PanelDoc, ValuesDoc } from "./types";
 
 /** an Agent in the library: total = units; every box using it takes one; def = all its work settings */
 export type PanelMain = { controls: BlobRef | null; count: number; updated_at: string | null };
@@ -128,6 +128,12 @@ export type LiveJobs = {
   recent: { id: string; box: string; w: string; ago: number; ports?: string[] }[];
   workers: Record<string, string>;
 };
+/** 🏭 a factory for the 3D estate (server scene.py): where things stand, with none of their work */
+export type ScenePlan = { name: string; edges: FlowEdge[];
+  nodes: (Omit<FlowNode, "parent" | "kind" | "executor" | "sticker" | "trigger" | "concurrency" | "ai_lock" | "requires" | "notes" | "on_fail"> & {
+    kind: "box" | "group" | "gate"; parent?: string | null; work?: { type: Executor["type"]; role: "work" | "qc"; agent: string | null } })[] };
+/** ready = jobs waiting for a machine · doing = in hand, over every run of the factory that goes */
+export type SceneLive = LiveJobs & { boxes: Record<string, { ready: number; doing: number }> };
 /** one box's row of "จำนวนและเป้าหยุด" (phase 7 item 190), each on its own: at_once = no more than this many of its jobs
  *  at once ("Session") · good = go on until it sent this many pieces on ("Output"; a failed job, or one that sends
  *  nothing, does not count). Its "Input" (take: start this many jobs, then take no more) is gone since item 207. */
@@ -626,11 +632,14 @@ export class LiveGone extends Error {
   constructor(message: string, public renamedTo?: string) { super(message); }
 }
 
-export type PulsePart = "workers" | "valves" | "inbox" | "server_run";
+export type PulsePart = "workers" | "valves" | "inbox" | "server_run" | "going";
 export type ServerRun = { run_id: string; created_at: string; why: "inbox" | "clock" | "other" } | null;
+/** a run of the factory that goes now, whoever pressed ▶ (phase 8 item 275, server queue.going_runs): who = the member's
+ *  name, "Server" or "หัวหน้า" · mine = pressed by the one looking */
+export type GoingRun = { run_id: string; created_at: string; who: string; mine: boolean };
 export type BoardPulse = { v: string; same?: boolean; workers?: WorkersState; pending_members?: number;
   valves?: Record<string, boolean>; schedule?: { active: boolean; next: Record<string, string> };
-  inbox?: { waiting: Record<string, number> }; server_run?: { run: ServerRun } };
+  inbox?: { waiting: Record<string, number> }; server_run?: { run: ServerRun }; going?: { runs: GoingRun[] } };
 
 export const api = {
   liveSync: async (name: string, body: unknown): Promise<LiveReply> => {
@@ -787,6 +796,9 @@ export const api = {
   readTestCancel: (runId: string) => call<{ cancelled_jobs: number }>("POST", `/api/read-test/${encodeURIComponent(runId)}/cancel`),
   text: async (sha256: string) => { const r = await fetch(`/api/blobs/${sha256}`); if (!r.ok) throw new Error(`${r.status}`); return r.text(); },
   workers: () => call<WorkersState>("GET", "/api/workers"),
+  /** 🏭 the 3D estate (phase 8 item 273, server scene.py): the factory as drawn, and what is in hand over every run */
+  scene: (flow: string) => call<ScenePlan>("GET", `/api/flows/${encodeURIComponent(flow)}/scene`),
+  sceneLive: (flow: string) => call<SceneLive>("GET", `/api/flows/${encodeURIComponent(flow)}/scene/live`),
   valves: (flow: string) => call<Record<string, boolean>>("GET", `/api/valves?flow=${encodeURIComponent(flow)}`),
   setValve: (flow: string, gate: string, open: boolean) =>
     call<{ released: number }>("POST", "/api/valves", { flow, gate, open }),
@@ -851,6 +863,8 @@ export const api = {
   /** a run the Server started by itself for this factory (pieces from another factory · the clock) that is still going */
   serverRun: (flow: string) => call<{ run: { run_id: string; created_at: string; why: "inbox" | "clock" | "other" } | null }>(
     "GET", `/api/flows/${encodeURIComponent(flow)}/server-run`),
+  /** every run of this factory that goes now (a Server from before item 275 answers 404) */
+  going: (flow: string) => call<{ runs: GoingRun[] }>("GET", `/api/flows/${encodeURIComponent(flow)}/going`),
   /** "ทิ้งของที่รออยู่" of one 📥 ช่องรับ */
   clearInbox: (flow: string, inbox: string) =>
     call<{ thrown: number }>("POST", `/api/flows/${encodeURIComponent(flow)}/inbox/clear`, { inbox }),

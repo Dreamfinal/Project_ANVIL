@@ -253,7 +253,8 @@ def _open(c: Database, key: str, name: str) -> FactoryDB:
 
 
 def for_flow(db: Database, flow: str, create: bool = True) -> FactoryDB | None:
-    """The database of the factory with this name (made the first time it is needed, when create)."""
+    """The database of the factory with this name (made the first time it is needed, when create). A factory ลบ took
+    away is never opened, also not by its name "… · ลบแล้ว <key>": None, or refused when create (phase 8 item 280)."""
     if isinstance(db, FactoryDB) and db.flow == flow:
         return db
     c = central(db)
@@ -277,14 +278,18 @@ def for_flow(db: Database, flow: str, create: bool = True) -> FactoryDB | None:
             f = _open(c, key, flow)
             ensure_factory_indexes(f.real)
             f.real[ABOUT].replace_one({"_id": "factory"}, {"_id": "factory", "key": key, "name": flow}, upsert=True)
+    if "deleted_at" in doc:
+        if create:
+            raise ValueError(f"โรงงาน {flow} ถูกลบแล้ว เปิดไม่ได้")
+        return None
     with _lock:
         _by_name[(c.name, flow)] = doc["_id"]
     return _open(c, doc["_id"], doc["name"])
 
 
 # A factory ลบ took away (retire) is no factory any more: all_factories does not walk it and by_key / on() do not
-# find it (a run or job of it is "not found"), so nothing opens it (its name ends "· ลบแล้ว <key>", which nobody
-# asks for_flow about). Opening one
+# find it (a run or job of it is "not found"), and for_flow refuses its name "… · ลบแล้ว <key>" (a script that asked it
+# about every row of the registry made 77 empty databases on 15 Dec 2026, phase 8 item 280). Opening one
 # made its database again (the indexes, once per Server start), so the 46 databases dropped on 19 Nov 2026 were back,
 # empty, after the next start; and every heartbeat looked at 65 factories for work instead of 19 (phase 7 item 184).
 # Its database, while it is kept, is still read by the backup and by the file sweep: they read the registry themselves.

@@ -679,6 +679,32 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("EXAMPLES_BIG", codes(self.one([{"name": "big.png", "sha256": SHA, "size": 11 * 1024 * 1024}]), "warning"))
         self.assertIn("EXAMPLES_TOO_MANY", codes(self.one([{"name": f"{i}.md", "sha256": SHA} for i in range(51)]), "error"))
 
+    def test_text_too_long_to_read_at_once_warns(self):
+        """Phase 8 item 271: an Agent box opens its examples itself and Codex cuts a long output in the middle."""
+        from anvil.compile import EXAMPLES_READ
+        T = "b" * 64
+        half = {"sha256": SHA, "size": EXAMPLES_READ // 2}
+        self.assertNotIn("EXAMPLES_CUT", codes(self.one([{"name": "a.md", **half}, {"name": "b.txt", **half}])), "just fits")
+        long = [{"name": f"{i}.md", **half} for i in range(4)]
+        for t in ("agent", "agent-python"):
+            r = self.one(long, t)
+            self.assertIn("EXAMPLES_CUT", codes(r, "warning"), t)
+            said = next(i["message"] for i in r["issues"] if i["code"] == "EXAMPLES_CUT")
+            self.assertTrue(said.startswith("กล่อง "), "the box is named: " + said)
+            self.assertIn("ราว 50%", said, "how much is seen")
+            self.assertIn("AI คิดอย่างเดียว", said, "what to do")
+        # pictures are not read as text; a PDF counts by the text read out of it
+        big = 5 * EXAMPLES_READ
+        self.assertNotIn("EXAMPLES_CUT", codes(self.one([{"name": "a.png", "sha256": SHA, "size": big}])))
+        pdf = {"name": "a.pdf", "sha256": SHA, "size": big}
+        self.assertNotIn("EXAMPLES_CUT", codes(self.one([{**pdf, "text": {"sha256": T, "size": 900, "words": 100}}])))
+        self.assertIn("EXAMPLES_CUT", codes(self.one([{**pdf, "size": 900, "text": {"sha256": T, "size": big, "words": 100}}]), "warning"))
+        # 🧠 AI คิดอย่างเดียว has them whole in the prompt: no warning
+        from anvil.compile import Issues, _check_examples
+        issues = Issues()
+        _check_examples({"type": "agent", "answer": "form", "examples": long}, "ก", "b", {}, issues)
+        self.assertNotIn("EXAMPLES_CUT", str(vars(issues)))
+
     def test_pdf_text_is_read_out(self):
         from anvil.examples import pdf_text
         from pdf_helper import tiny_pdf
@@ -981,6 +1007,114 @@ class DiscoveryTests(unittest.TestCase):
             d._get = orig
         with self.assertRaises(d.DiscoveryError):
             d.read_row("https://evil.example.com/spreadsheets/d/x/export?format=csv")
+
+    def test_tunnel_waits_longer_and_keeps_its_address(self):
+        """Item 279: no address → wait longer each time, 2 minutes at least once Cloudflare says "too many"; and a
+        working address is kept while this Server itself is too busy to answer. No network, no cloudflared."""
+        import tempfile
+        from pathlib import Path
+        from anvil import gateway as g
+        self.assertEqual([g.pause_after(n) for n in (1, 2, 3, 8, 50)], [5, 10, 20, 600, 600])
+        self.assertEqual([g.pause_after(n, True) for n in (1, 2, 7)], [120, 120, 320])
+        g_print, g.print = getattr(g, "print", print), lambda *a, **k: None
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                gw = g.Gateway(Path(tmp), 1, lambda: "id", Path(tmp) / "s.json")
+                waits, starts = [], []
+
+                class Stop:
+                    stopped = False
+
+                    def is_set(self):
+                        return self.stopped
+
+                    def wait(self, s):
+                        waits.append(s)
+                        self.stopped = len(waits) >= 8
+                        return self.stopped
+
+                class Alive:
+                    def poll(self):
+                        return None
+
+                    def terminate(self):
+                        pass
+
+                    def wait(self, timeout=None):
+                        pass
+
+                def refused():
+                    starts.append(1)
+                    raise g.TooMany("no")
+
+                gw._adopt = lambda: None  # (the real tunnels of this machine are not looked at)
+                gw.stop_ev, gw._start_tunnel = Stop(), refused
+                gw._run()
+                self.assertEqual(waits, [120, 120, 120, 120, 120, 160, 320, 600])
+
+                def opened():
+                    starts.append(1)
+                    gw.proc = Alive()
+                    return "https://a.trycloudflare.com"
+
+                answers = iter([True])  # reached once, then never again
+                gw._reachable = lambda url: next(answers, False)
+                gw._sheet = lambda *a: None
+                for home, want in ((False, 1), (True, 2)):  # busy Server: the address stays · else a new one is opened
+                    waits.clear(), starts.clear()
+                    answers = iter([True])
+                    gw.stop_ev, gw._start_tunnel, gw._home_answers = Stop(), opened, lambda home=home: home
+                    gw._run()
+                    self.assertEqual(len(starts), want)
+        finally:
+            g.print = g_print
+
+    def test_tunnel_left_by_the_server_before_is_used_again(self):
+        """Item 279: a tunnel still running that reaches this very Server is taken, one that reaches another is not;
+        stopping the Server leaves it for the next one, closing the way in stops it."""
+        import tempfile
+        from pathlib import Path
+        from anvil import gateway as g
+        was = {k: getattr(g, k) for k in ("tunnels_here", "cloudflared_on", "OldTunnel")}
+        ended = []
+
+        class Old:
+            def __init__(self, pid):
+                self.pid = pid
+
+            def poll(self):
+                return None
+
+            def terminate(self):
+                ended.append(self.pid)
+
+            def wait(self, timeout=None):
+                return 0
+
+        try:
+            g.tunnels_here = lambda: [(20241, "https://other.trycloudflare.com"), (20242, "https://ours.trycloudflare.com"),
+                                      (20243, "https://ours-too.trycloudflare.com")]
+            g.cloudflared_on, g.OldTunnel = (lambda port: port), Old
+            with tempfile.TemporaryDirectory() as tmp:
+                for remember, want in ((False, []), (True, [20242])):
+                    gw = g.Gateway(Path(tmp), 1, lambda: "id", Path(tmp) / "s.json")
+                    gw._reachable = lambda url: "ours" in url
+                    gw._sheet = lambda *a: None
+                    gw._start_tunnel = lambda: self.fail("a new address was asked for")
+                    gw.thread = g.threading.Thread(target=gw._run, daemon=True)
+                    gw.thread.start()
+                    end = g.time.time() + 5
+                    while gw.view()["status"] != "ready" and g.time.time() < end:
+                        g.time.sleep(0.01)
+                    self.assertEqual(gw.view()["url"], "https://ours.trycloudflare.com")
+                    gw.close(remember=remember)
+                    self.assertEqual(ended, want)
+                gw = g.Gateway(Path(tmp), 1, lambda: "id", Path(tmp) / "s.json")
+                gw._reachable = lambda url: False
+                self.assertIsNone(gw._adopt())
+        finally:
+            for k, v in was.items():
+                setattr(g, k, v)
 
     def test_sheet_writes_only_anvil_columns(self):
         """The Server writes header + signed row into S1:Y2 and reads it back; it refuses to write over

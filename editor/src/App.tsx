@@ -46,7 +46,7 @@ import NotesTab, { NoteDialog } from "./NotesTab";
 import type { SideTab } from "./Palette";
 import { same, useUndo } from "./undo";
 import { KIND_ICON, forCheck, isKind, useAgentLibrary } from "./agents/useLibrary";
-import type { LibAgentInfo, PieceAt, Pick } from "./api";
+import type { GoingRun, LibAgentInfo, PieceAt, Pick } from "./api";
 import { bakGate } from "./bak";
 import { TEAM } from "./team/mode";
 import TeamHome, { openTeamFlow } from "./team/TeamHome";
@@ -54,6 +54,7 @@ import { NoticePopup } from "./Notice";
 import { loadMember, useTeamLink, viewKeyInLink, wakeMachine } from "./team/member";
 import MachineUpdate from "./team/MachineUpdate";
 import { useLive } from "./live";
+import HoldBrand from "./park/HoldBrand";
 import { litAround } from "./focus";
 import { every, ifNew, useCalmKey } from "./poll";
 import { alsoRunsOf, closedRuns, followRun, forgetRun, goingState, keepAlsoRuns, keepRunOf, markClosed, mergeRuns, readRunId, runOf, writeRunId } from "./runMemory";
@@ -81,6 +82,7 @@ const edgeTypes = { default: FlowEdge };
 const LOCAL_KEY = "anvil.draft.v1";
 /** a run moving on asks again for the flow's stats / the work at the boxes at most this often, ms (phase 7 item 147) */
 const STATS_EVERY = 10_000;
+const NO_GOING: GoingRun[] = [];
 const STOCK_EVERY = 5_000;
 /** team web: the run was started and the member's receiving machine is being opened (anvil-worker://) */
 const WAKING_NOTE = " · กำลังเปิดเครื่องรับงานของคุณ (ถ้าเบราว์เซอร์ถาม ให้กด \"เปิด\") ถ้าไม่ขึ้นใน 1 นาที กด ติดตั้งใหม่ ที่หน้าแรกครั้งเดียว";
@@ -613,9 +615,15 @@ function Editor() {
     setAlsoIdsState((ids) => { const next = fn(ids); keepAlsoRuns(alsoFlow.current, next); return next; });
   }, []);
   useEffect(() => { setAlsoIdsState(alsoRunsOf(name)); setAlsoRuns({}); }, [name]);
-  const alsoKey = alsoIds.join(",");
+  // every run of this flow that goes now, whoever pressed ▶ and in which browser (phase 8 item 275, owner 14 Dec 2026:
+  // "อยากให้ตอนกดรันงาน คนอื่นก็มองเห็นเส้น มองเห็นหลอดการทำงานด้วย"): told by the Server every few seconds, drawn on
+  // the canvas with the ones known here. Never kept in this browser, and no run bar comes up by itself for them.
+  const [going, setGoing] = useState<{ flow: string; runs: GoingRun[] }>({ flow: "", runs: [] });
+  const goingHere = going.flow === name ? going.runs : NO_GOING;
+  const watchIds = [...new Set([...alsoIds, ...goingHere.map((g) => g.run_id)])].filter((id) => id !== runId);
+  const alsoKey = watchIds.join(",");
   useEffect(() => {
-    if (!alsoIds.length || (TEAM && !teamLinked)) { setAlsoRuns({}); return; }
+    if (!watchIds.length || (TEAM && !teamLinked)) { setAlsoRuns({}); return; }
     let alive = true;
     let timer = 0;
     const tick = async () => {
@@ -624,7 +632,7 @@ function Editor() {
       const got: Record<string, RunStatus> = {};
       const over: string[] = [];
       const moved: Record<string, string> = {};
-      await Promise.all(alsoIds.map(async (id) => {
+      await Promise.all(watchIds.map(async (id) => {
         try {
           const st = await api.runStatus(id);
           // "ทำงานไปเรื่อยๆ" (item 234): a round put aside with ปิด goes on to its next round, so the canvas and the
@@ -635,7 +643,7 @@ function Editor() {
       }));
       if (!alive) return;
       setAlsoRuns(ifNew(got));
-      if (over.length || Object.keys(moved).length) setAlsoIds((ids) => {
+      if (alsoIds.some((x) => over.includes(x) || moved[x])) setAlsoIds((ids) => {
         const next = ids.filter((x) => !over.includes(x)).map((x) => moved[x] ?? x); // finished or cancelled: off the list
         return next.filter((x, i) => next.indexOf(x) === i); // (the one on the bar is left out by alsoList)
       });
@@ -648,7 +656,7 @@ function Editor() {
   /** a run comes onto the run bar: the one there, if it still goes, keeps going beside it (and on the canvas) */
   const watchRun = (id: string) => {
     // one that has finished drops off the list by itself at the next look (the 1.5 s ask)
-    const keep = runId && runId !== id && !(run?.run_id === runId && (run.state === "finished" || run.state === "cancelled")) ? runId : null;
+    const keep = runId && runId !== id && !(run?.run_id === runId && (run.state === "finished" || run.state === "cancelled")) && !othersRun(runId) ? runId : null;
     setAlsoIds((ids) => [...ids.filter((x) => x !== id && x !== keep), ...(keep ? [keep] : [])]);
     writeRunId(id); setRunId(id);
   };
@@ -656,14 +664,17 @@ function Editor() {
    *  with the others (phase 7 item 231; before, it was gone from both while it went on at the Server) */
   const putAside = () => {
     if (!run || run.run_id !== runId || run.name !== name) return;
+    if (othersRun(run.run_id)) return; // the Server's list keeps it on the canvas while it goes
     if (goingState(run.state) || (run.state === "stopped" && (run.jobs.HELD ?? 0) > 0))
       setAlsoIds((ids) => [...ids.filter((x) => x !== run.run_id), run.run_id]);
   };
-  const alsoList = alsoIds.map((id) => alsoRuns[id]).filter((r): r is RunStatus => !!r && r.name === name && r.run_id !== runId);
+  const othersRun = (id: string) => goingHere.some((g) => g.run_id === id && !g.mine);
+  const alsoList = watchIds.map((id) => alsoRuns[id]).filter((r): r is RunStatus => !!r && r.name === name && r.run_id !== runId);
   /** the runs drawn on the canvas: the one on the bar and the others that still go */
-  const viewRun = useMemo(() => mergeRuns(run, alsoList.filter((r) => goingState(r.state))),
+  const drawnRuns = useMemo(() => [...(run ? [run] : []), ...alsoList.filter((r) => goingState(r.state))],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [run, alsoRuns, alsoKey, runId, name]);
+  const viewRun = useMemo(() => mergeRuns(drawnRuns[0] ?? null, drawnRuns.slice(1)), [drawnRuns]);
 
   // pieces that just left a box run along its pipes as dots in the colour of the machine that made them
   const [pulseBox] = useState(pulseStore);  // the dots: drawn by their pipes, not by this page (phase 7 item 152)
@@ -730,7 +741,9 @@ function Editor() {
       : { ...(flowStats?.stats ?? {}), ...Object.fromEntries(Object.entries(run.stats ?? {}).filter(([, s]) => s.seconds?.n)) };
     const avg: Record<string, number> = {};
     for (const [b, s] of Object.entries({ ...(flowStats?.stats ?? {}), ...(run.stats ?? {}) })) if (s.seconds?.avg) avg[b] = s.seconds.avg;
-    return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", boxes, gates: run.gates ?? {}, stats,
+    const doneIn: Record<string, string[]> = {};
+    for (const r of drawnRuns) for (const [b, c] of Object.entries(r.boxes)) if (c.DONE) (doneIn[b] ??= []).push(r.run_id);
+    return { runId: run.run_id, running: run.state === "running" || run.state === "stopping", doneIn, boxes, gates: run.gates ?? {}, stats,
       crew, colors, names: run.live?.workers ?? {}, avg };
   }, [viewRun, calmNodes, statsMode, flowStats, colors]);
 
@@ -751,6 +764,7 @@ function Editor() {
       const scope = s?.type === "group" && sh?.inner ? s.id : s?.parentId;
       const depth = scope ? depthOf(scope, byId) + 1 : 0;
       const loop = e.data?.maxHops != null;
+      const run = viewRun;  // every run drawn, as the boxes' numbers (phase 8 item 275)
       const flowed = run?.edges[e.id];
       // phase 7 item 96 (owner 16 Nov 2026: "เส้นวิ่งๆแบบนี้ ทำไมถึงมีแค่บางกล่อง และบางชนิดที่เป็นเส้นประอะ"): each look
       // means one thing. A dot running once = a piece that just left (FlowEdge) · green with beads drifting = work it
@@ -786,7 +800,7 @@ function Editor() {
     });
     shownEdges.current = next;
     return out;
-  }, [edges, calmNodes, result, run, valves, belt, lit]);
+  }, [edges, calmNodes, result, viewRun, valves, belt, lit]);
 
   // ---------- live validation via server ----------
   // the same flow object while nothing in it changed: selecting a box, a box measured again, or the board drawn again
@@ -928,7 +942,7 @@ function Editor() {
   // "สะสมทุกรอบ": every run of the flow the watched run belongs to, refreshed as the run moves on
   // … at most every STATS_EVERY: a busy run finishes a job every second, and each time the stats of every run of the
   // flow were asked for again (phase 7 item 147)
-  const doneJobs = useCalmKey(String(run?.jobs.DONE ?? 0), STATS_EVERY);
+  const doneJobs = useCalmKey(String(viewRun?.jobs.DONE ?? 0), STATS_EVERY);
   // asked whatever the stats mode: a box's average time over every run is what "~%" of a job in progress is
   // measured against (owner 10 Nov 2026: "มันน่าจะมี % ขยับนะ"), also for the first job of a run
   // with no run open: the flow on the board, so each box keeps its averages after the run is closed (item 74)
@@ -938,7 +952,7 @@ function Editor() {
     let alive = true;
     api.flowStats(statsFlow).then((r) => { if (alive) setFlowStats(ifNew<typeof flowStats>({ ...r, name: statsFlow })); }).catch(() => { if (alive) setFlowStats(null); });
     return () => { alive = false; };
-  }, [statsFlow, doneJobs, run?.state, statsSeq]);
+  }, [statsFlow, doneJobs, viewRun?.state, statsSeq]);
 
   // 💰 of the 🔌 ส่ง API boxes (phase 7 item 250): asked when the flow has one, again as runs move on
   const hasChatApi = nodes.some((n) => n.type === "box" && n.data.executor.type === "api");
@@ -949,7 +963,7 @@ function Editor() {
     api.chatUsage(name).then((u) => { if (alive) setChatMoney(ifNew<typeof chatMoney>({ name, boxes: u.boxes, rate: u.thb_per_usd })); })
       .catch(() => { if (alive) setChatMoney(null); });
     return () => { alive = false; };
-  }, [name, hasChatApi, doneJobs, run?.state, statsSeq]);
+  }, [name, hasChatApi, doneJobs, viewRun?.state, statsSeq]);
 
   const startLocalWorker = async () => {
     try { await api.localWorker("start"); setWorkers(await api.workers()); say("เปิด Worker บนเครื่องนี้แล้ว · อาจใช้เวลาสักครู่กว่าจะขึ้นออนไลน์"); }
@@ -1009,14 +1023,15 @@ function Editor() {
    *  writer it went to sat folded in its group), or waits for the gate to choose ("🔎 รอแยกทาง"). The run window opens
    *  set to the group the gate is in (a group inside a group: หลายกล่อง with its boxes ticked), so the work goes on
    *  until the group ends · a gate in no group: the boxes right behind it. The Server takes the work through the gate
-   *  (stock.take: a box's targets are the gates before it). A gate at the end of the flow keeps results: nothing to run. */
+   *  (stock.take: a box's targets are the gates before it). A gate at the end of the flow keeps results: nothing to run.
+   *  Its pipe may go into a group (a 📥 รับ gate before one, phase 8 item 274): that group is what runs. */
   const runGate = (gid: string) => {
     const g = nodes.find((n) => n.id === gid);
     if (!g) return;
     const outs = edges.filter((e) => e.source === gid);
     if (!outs.length) { say("ประตูนี้อยู่ปลายทาง ของที่คาคือผลที่ออกมาแล้ว ไม่มีกล่องให้รันต่อ"); return; }
     const behind = [...new Set([...Object.entries(stock).filter(([, b]) => (b.checks?.[gid] ?? 0) > 0).map(([b]) => b),
-      ...outs.map((e) => e.target).filter((t) => nodes.some((n) => n.id === t && n.type === "box"))])];
+      ...outs.map((e) => e.target).filter((t) => nodes.some((n) => n.id === t && (n.type === "box" || n.type === "group")))])];
     const pick = g.parentId ? [g.parentId] : behind;
     if (!pick.length) { say("ไม่เจอกล่องหลังประตูนี้ที่จะรับงานต่อ"); return; }
     const st = stock[gid];
@@ -1267,6 +1282,15 @@ function Editor() {
     const t = setInterval(look, 5000);
     return () => { alive = false; clearInterval(t); };
   }, [name, switchIds]);
+  // the team web: the runs of this flow that go, whoever pressed ▶ (phase 8 item 275)
+  useEffect(() => {
+    if (!TEAM || !name || !teamLinked) return;
+    let alive = true;
+    const look = () => api.going(name).then((r) => { if (alive) setGoing(ifNew({ flow: name, runs: r.runs })); }, () => { /* offline or an older Server */ });
+    look();
+    const stop = every(look, 3000);
+    return () => { alive = false; stop(); };
+  }, [name, teamLinked]);
   useEffect(() => {
     if (TEAM) return; // the team web has no machines or runs of its own (its valves: just above)
     let alive = true, legacy = false, busy = false;
@@ -1278,6 +1302,7 @@ function Editor() {
       if (r.schedule) setScheduleState(ifNew<{ active: boolean; next: Record<string, string> } | null>(r.schedule));
       if (r.inbox) setInboxWaiting(ifNew(r.inbox.waiting));
       if (r.server_run) onServerRun.current(r.server_run.run);
+      if (r.going) { const runs = r.going.runs; setGoing(ifNew({ flow: name, runs })); }  // an older Server does not say it
     };
     const oneByOne = async (parts: PulsePart[]): Promise<BoardPulse> => {
       const r: BoardPulse = { v: "" };
@@ -1292,6 +1317,7 @@ function Editor() {
         ask(parts.includes("valves"), () => api.schedule(name), (x) => { r.schedule = x; }),
         ask(parts.includes("inbox"), () => api.inbox(name), (x) => { r.inbox = x; }),
         ask(parts.includes("server_run"), () => api.serverRun(name), (x) => { r.server_run = x; }),
+        ask(parts.includes("going"), () => api.going(name), (x) => { r.going = x; }),
       ]);
       return r;
     };
@@ -1300,7 +1326,7 @@ function Editor() {
       busy = true;
       try {
         const w = pulseWants.current;
-        const parts: PulsePart[] = ["workers", ...(name ? ["valves" as const] : []), ...(name && w.inbox ? ["inbox" as const] : []),
+        const parts: PulsePart[] = ["workers", ...(name ? ["valves" as const, "going" as const] : []), ...(name && w.inbox ? ["inbox" as const] : []),
           ...(name && w.serverRun ? ["server_run" as const] : [])];
         let r: BoardPulse;
         if (legacy) r = await oneByOne(parts);
@@ -1460,8 +1486,8 @@ function Editor() {
   // asked again whenever the watched run moves on (a box finished, a run stopped), else every 10 s
   // … and when a job gives up: its files may have gone down its ⚠ ทางของงานพัง into a store (phase 7 item 116)
   // (the counts at most every STOCK_EVERY, phase 7 item 147; a run that starts or stops is asked about at once)
-  const stockMoves = useCalmKey(`${run?.jobs.DONE ?? 0}|${run?.jobs.HELD ?? 0}|${run?.jobs.CANCELLED ?? 0}|${(run?.jobs.FAILED ?? 0) + (run?.jobs.DEAD ?? 0)}`, STOCK_EVERY);
-  const stockKey = `${run?.run_id}|${run?.state}|${stockMoves}`;
+  const stockMoves = useCalmKey(`${viewRun?.jobs.DONE ?? 0}|${viewRun?.jobs.HELD ?? 0}|${viewRun?.jobs.CANCELLED ?? 0}|${(viewRun?.jobs.FAILED ?? 0) + (viewRun?.jobs.DEAD ?? 0)}`, STOCK_EVERY);
+  const stockKey = `${viewRun?.run_id}|${viewRun?.state}|${stockMoves}`;
   useEffect(() => {
     if (stockFor.current !== name) { stockFor.current = name; setStock({}); }
     if (TEAM && !teamLinked) { setStock({}); return; }
@@ -1477,9 +1503,13 @@ function Editor() {
   /** the runs of this flow this person may stop that still go (or wait stopped, with work kept): the one on the run
    *  bar and the others (see ALSO_RUNS), in the order they started */
   const stoppable = (r: RunStatus) => goingState(r.state) || (r.state === "stopped" && (r.jobs.HELD ?? 0) > 0);
-  const myRuns = [...(ownRun && stoppable(run!) ? [run!] : []),
-    ...alsoList.filter((r) => stoppable(r) && (TEAM ? !!teamCanRun && r.mine !== false : true))]
+  const myRuns = [...(ownRun && stoppable(run!) && !othersRun(run!.run_id) ? [run!] : []),
+    ...alsoList.filter((r) => stoppable(r) && !othersRun(r.run_id) && (TEAM ? !!teamCanRun && r.mine !== false : true))]
     .sort((a, b) => a.created_at.localeCompare(b.created_at)); // รอบ 1 = the one started first
+  /** runs of this flow somebody else pressed ▶ on, that go now: drawn on the canvas, said by name in the toolbar. The
+   *  owner may stop one from its menu (named), never from the red ⏹, which is for their own */
+  const othersGoing = goingHere.filter((g) => !g.mine).map((g) => ({ ...g, run: g.run_id === run?.run_id ? run : alsoRuns[g.run_id] }));
+  const othersNames = [...new Set(othersGoing.map((g) => g.who))].join(", ");
   // boxes but no group: the boxes ticked in "หลายกล่อง" (phase 7 item 131)
   const runWhat = (r: RunStatus) => (r.range ? (r.range.group != null ? `กรุ๊ป ${r.range.group}` : r.range.boxes != null ? `${r.range.boxes} กล่องที่ติ๊ก`
     : r.range.from === r.range.to ? `กล่อง ${label(r.range.from)}`
@@ -2323,7 +2353,7 @@ function Editor() {
     onDeleteNode: deleteNode, onUngroup: (id: string) => doUngroup(id),
     onExecutor, library: steadyLibrary, onPickAgent: viewOnly ? undefined : pickAgentFor,
     panelLock: live.lockOf(selectedNode) ? `${live.lockOf(selectedNode)!.name} กำลังแก้กล่องนี้อยู่` : viewOnly ? "สิทธิ์ของคุณดูได้อย่างเดียว" : panelLock });
-  const machinesProps = useSteadyProps({ workers, server: server === "unknown" ? ("checking" as const) : server, live: run?.live, colors,
+  const machinesProps = useSteadyProps({ workers, server: server === "unknown" ? ("checking" as const) : server, live: viewRun?.live, colors,
     boxLabel: label, focus: machinesFocus, say, onChanged: refreshWorkers,
     onWatchRun: (flowName: string, rid: string) => {
       if (flowName === name) { watchRun(rid); return; } // the one watched before stays on the canvas (item 231)
@@ -2338,13 +2368,14 @@ function Editor() {
     <EditorContext.Provider value={board}><PulseContext.Provider value={pulseBox}>
       <div className="app">
         <header className="toolbar">
-          <div className="brand" tabIndex={0} aria-label="ANVIL — Agent Network Visual Integration Layer">
+          {/* held for 3 seconds: the 3D estate (phase 8 item 273) · what was just changed goes up first; a draft stays in this browser as on any reload */}
+          <HoldBrand before={async () => { if (liveRunRef.current) await live.flushNow(); }} onError={(e) => say(`ยังเข้าโหมดนิคมไม่ได้: ${e instanceof Error ? e.message : String(e)}`)}>
             ANVIL
             <span className="brand-full" role="tooltip">
               <b><u>A</u>gent <u>N</u>etwork <u>V</u>isual <u>I</u>ntegration <u>L</u>ayer</b>
               <span>โรงงานสร้างโรงงาน</span>
             </span>
-          </div>
+          </HoldBrand>
           <input className="flow-name" value={nameDraft} title={proj ? "ชื่อโปรเจกต์ (กด Enter เพื่อเปลี่ยน)" : "ชื่อผัง"}
             onChange={(e) => { setNameDraft(e.target.value); if (!proj) setName(e.target.value); }}
             onBlur={commitName} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") { setNameDraft(name); } }} />
@@ -2414,6 +2445,20 @@ function Editor() {
           {/* each run that goes has its own stop (owner 10 Nov 2026: "เมื่อกดรันแล้ว ปุ่มรันข้างบนควรเปลี่ยนเป็นหยุด" · 12 Nov:
               "ปุ่มหยุดก็ต้องแยกกัน เป็นชุดๆ ไม่งั้นถ้ากดหยุดมันหยุดหมดเลยแน่ๆ"), and ▶ รัน stays to start one more beside
               them (owner 12 Nov 2026: "ปุ่มรันควรงอกออกมาเพิ่มได้ ถ้ารันอันแรกอยู่") · a team member: only their own runs */}
+          {othersGoing.length > 0 && (
+            <Menu title="รอบที่คนอื่นกดรัน" button={(_o, toggle) => (
+              <button className="run-others" onClick={toggle} title="เส้นและหลอดบนผังรวมรอบเหล่านี้ด้วย · กดเพื่อดูทีละรอบ">{othersGoing.every((g) => g.run?.state === "waiting") ? `⏳ ${othersNames} กำลังรองาน` : `▶ ${othersNames} กำลังรัน`}</button>
+            )} items={othersGoing.flatMap((g): MenuItem[] => [
+              { title: `รอบของ ${g.who}${g.run ? ` · ${runWhat(g.run)} · ${runProgress(g.run)}` : ""}` },
+              g.run_id === runId ? { label: "✓ เปิดอยู่ที่แถบล่าง", onClick: () => {} }
+                : { label: "👁 ดูรอบนี้ที่แถบล่าง", hint: "ตัวเลขบนผังยังรวมทุกรอบที่รันอยู่", onClick: () => watchRun(g.run_id) },
+              ...(!TEAM ? [
+                ...(g.run?.state !== "stopping" ? [{ label: `⏹ หยุดรับงานใหม่ (รอบของ ${g.who})`, hint: "งานที่ทำอยู่ทำต่อจนจบ ของที่เหลือคาไว้ที่กล่อง", onClick: () => stopRun("finish", g.run_id) }] : []),
+                { label: `⏹ หยุดทันที (รอบของ ${g.who})`, hint: "ตัดงานที่ทำอยู่ด้วย ของคาไว้ที่กล่อง", onClick: () => stopRun("now", g.run_id) },
+              ] : []),
+              "sep",
+            ]).slice(0, -1)} />
+          )}
           {myRuns.length === 1 ? (() => {
             const r = myRuns[0];
             return goingState(r.state) ? (<>

@@ -203,7 +203,8 @@ export type GateConfig = {
   list?: string;
   key?: string;
   take?: number;
-  /** claim: 📋 เก็บรายชื่อไว้ (phase 7 item 262): a list that comes in is kept (not handed out); a run started at the
+  /** claim: 📋 เก็บรายชื่อไว้ (phase 7 item 262): a list that comes in is kept, and handed out in the same run only
+   *  when the run also has boxes after the gate (phase 8 item 272); a run started at the
    *  gate (▶ แจกงาน) asks it one item per job, until the list runs out */
   keep?: boolean;
   /** store (phase 7 item 49) and backup (item 163): the box's colour on the canvas (#rrggbb; none = the usual one) */

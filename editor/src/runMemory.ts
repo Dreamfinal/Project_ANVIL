@@ -71,6 +71,12 @@ export function mergeRuns(main: RunStatus | null, more: RunStatus[]): RunStatus 
   const boxes: RunStatus["boxes"] = { ...main.boxes };
   const edges: RunStatus["edges"] = { ...main.edges };
   const gates: RunStatus["gates"] = { ...main.gates };
+  // a box no machine online can take from: only when that is so in every run with work waiting there (belt.ts: its
+  // pipes lie still; one run's work that can be taken keeps them going)
+  const all = [main, ...more];
+  const waiting_for = all.flatMap((r) => r.waiting_for ?? []).filter((w, i, l) => l.findIndex((x) => x.box === w.box) === i
+    && all.every((r) => !(r.boxes[w.box]?.READY) || (r.waiting_for ?? []).some((x) => x.box === w.box)));
+  const jobs: RunStatus["jobs"] = sumCounts([main.jobs, ...more.map((r) => r.jobs)]);
   const live: LiveJobs = { claimed: { ...(main.live?.claimed ?? {}) }, recent: [...(main.live?.recent ?? [])], workers: { ...(main.live?.workers ?? {}) } };
   for (const r of more) {
     for (const [b, c] of Object.entries(r.boxes)) {
@@ -86,6 +92,6 @@ export function mergeRuns(main: RunStatus | null, more: RunStatus[]): RunStatus 
     live.recent.push(...(r.live?.recent ?? []));
     Object.assign(live.workers, r.live?.workers ?? {});
   }
-  return { ...main, boxes, edges, gates, live, state: goingState(main.state) ? main.state : "running" };
+  return { ...main, waiting_for, jobs, boxes, edges, gates, live, state: goingState(main.state) ? main.state : "running" };
 }
 

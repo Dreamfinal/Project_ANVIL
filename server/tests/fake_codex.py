@@ -192,7 +192,10 @@ def live_result(after: int) -> str:
     import time
     path = work / "_ผลตรวจใบยืนยัน.txt"
     for _ in range(100):
-        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        try:
+            text = path.read_text(encoding="utf-8") if path.exists() else ""
+        except PermissionError:  # Windows: the worker is putting a new result in its place right now; look again
+            text = ""
         m = re.match(r"^(ผ่าน|ไม่ผ่าน) \(ครั้งที่ (\d+)\)", text)
         if (after == 0 and text.startswith("ยังไม่ได้รับ")) or (m and int(m.group(2)) >= after):
             live_seen.append(text.splitlines()[0])

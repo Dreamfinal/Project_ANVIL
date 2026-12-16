@@ -1,7 +1,13 @@
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { Agent } from "node:http";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+
+/** the editor's questions to the Server go down the same few connections (phase 8 item 278): a new one for each question
+ *  filled the Server's door when it was slow, and Windows refused the rest (ECONNREFUSED, 15 Dec 2026). An idle one is
+ *  let go after 60 s, before the Server closes it (120 s, api.main) */
+const toServer = new Agent({ keepAlive: true, maxSockets: 64, timeout: 60_000 });
 
 /** the team web (phase 6) runs the server's Python checks in the browser: Pyodide's own files go along */
 const PYODIDE_FILES = ["pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip", "pyodide.mjs"];
@@ -66,7 +72,7 @@ export default defineConfig(({ mode, command }) => {
       watch: { ignored: ["**/dist/**", "**/dist-team/**"] },
       // team dev only: /__boss = this machine's server, to try a .anvil file both ways in tests (not in the built web)
       proxy: team ? { "/__boss": { target: "http://127.0.0.1:8790", rewrite: (p) => p.replace(/^\/__boss/, "/api") } }
-        : { "/api": "http://127.0.0.1:8790" },
+        : { "/api": { target: "http://127.0.0.1:8790", agent: toServer } },
     },
   };
 });

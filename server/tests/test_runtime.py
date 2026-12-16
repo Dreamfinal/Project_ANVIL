@@ -116,9 +116,10 @@ class RuntimeTests(unittest.TestCase):
 
     # -- helpers
     def workers(self, n, tags, slots=2, env=None, label="", args=()):
-        procs, logs = [], []
+        procs, logs, names = [], [], []
         for i in range(n):
             name = f"{self._testMethodName[:20]}{label}-{i}"
+            names.append(name)
             logs.append(open(self.tmp / f"{name}.log", "wb"))
             p = subprocess.Popen([sys.executable, str(SERVER_DIR / "run_worker.py"), "--server", self.url,
                                   "--join-token", JOIN, "--name", name, "--tags", ",".join(tags),
@@ -134,6 +135,9 @@ class RuntimeTests(unittest.TestCase):
                 p.wait()
             for f in logs:
                 f.close()
+            # GET /api/workers lists the 200 oldest machines: without this the suite's own dead ones fill the list and a
+            # later test never sees its new machine (14 Dec 2026, test_r7b)
+            self.db.workers.delete_many({"name": {"$in": names}})
         self.addCleanup(stop)
         return procs
 
@@ -933,7 +937,7 @@ class RuntimeTests(unittest.TestCase):
         self.workers(2, [t])
         menu = [{"url": f"https://n.com/{i}", "title": f"ข่าว {i}"} for i in range(5)]
         run = self.start_named(name, f, [{"box": "L", "port": "in", "data": {"values": {"ข่าว": menu, "เว็บ": "n.com"}}}],
-                               limits={"at_once": 1, "feed": {"n": 1}, "stop": {"results": 1}})
+                               limits={"at_once": 1, "feed": {"n": 1}, "stop": {"results": 1}}, range={"boxes": ["L"]})
         st = self.wait(run, timeout=60, states=("stopped",))
         self.assertEqual((st["series"]["results"], st["jobs"]), (1, {"DONE": 1}), "the list kept is the run's Output, M not run")
         self.assertEqual(self.admin.json("GET", f"/api/runs/{run}")["gates"]["q3"]["detail"], "เก็บรายชื่อ 1 ครั้ง")
@@ -962,7 +966,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertIn("รายชื่อหมดแล้ว", st["series"]["empty"])
 
         more = menu + [{"url": "https://n.com/5"}, {"url": "https://n.com/6"}]
-        self.wait(self.start_named(name, f, [{"box": "L", "port": "in", "data": {"values": {"ข่าว": more}}}]), timeout=60)
+        self.wait(self.start_named(name, f, [{"box": "L", "port": "in", "data": {"values": {"ข่าว": more}}}],
+                                   range={"boxes": ["L"]}), timeout=60)
         run = ask({"at_once": 1, "feed": {"all": True}, "stop": {"results": 1}})  # 3 at once would ask 3 at the start
         self.wait(run, timeout=60, states=("stopped", "finished"))
         self.assertEqual([g["values"]["url"] for g in self.claim_got(run, "M")], ["https://n.com/5"], "Output 1: one new item")
@@ -1012,6 +1017,162 @@ class RuntimeTests(unittest.TestCase):
         r = self.admin.json("POST", "/api/compile", self.claim_flow("g7q3", bucket="b", list="ข่าว", keep="yes"))
         self.assertTrue(any(i["code"] == "GATE_CONFIG" and "keep" in i["message"] for i in r["issues"]))
 
+    def test_g7q4_a_kept_list_is_handed_out_in_the_run_that_brings_it(self):
+        """Phase 8 item 272 (owner 14 Dec 2026, เฝ้า 1, ten sites ticked in one run, 10 at once, every few minutes for an
+        hour: "มันรันแค่ py กล่องแรก ของแต่ละเว็บเอง แต่มันไม่ยอมรันตรงเกตจองคิว"). A run that has the boxes after a 📋 gate
+        too goes on: the list is kept, then handed out one per place until no one is free, never more at once than
+        "พร้อมกัน", and only then is the run over. Two sites in one run: both lists out. A run of the first box only
+        keeps the list and hands out nothing (g7q3)."""
+        from datetime import datetime, timedelta, timezone
+        t, name = "g7q4", "แจกต่อเอง-g7q4"
+        site = lambda x: ([box(f"L{x}", requires=[t]),  # noqa: E731
+                           gate(f"q{x}", "claim", ["in"], ["got", "none"], bucket=f"คิว-g7q4{x}", list="ข่าว", key="url", keep=True),
+                           box(f"M{x}", requires=[t]), box(f"X{x}", requires=[t])],
+                          [edge(f"L{x}", "out", f"q{x}", "in"), edge(f"q{x}", "got", f"M{x}", "in"), edge(f"q{x}", "none", f"X{x}", "in")])
+        (na, ea), (nb, eb) = site("a"), site("b")
+        f = flow([*na, *nb], [*ea, *eb])
+        menu = lambda x, a, b: {"values": {"ข่าว": [{"url": f"https://{x}.com/{i}"} for i in range(a, b)], "เว็บ": x}}  # noqa: E731
+        lists = lambda a, b: [{"box": "La", "port": "in", "data": menu("a", a, b)}, {"box": "Lb", "port": "in", "data": menu("b", a, b)}]  # noqa: E731
+        urls = lambda run, x: sorted(g["values"]["url"] for g in self.claim_got(run, f"M{x}"))  # noqa: E731
+        want = lambda x, a, b: [f"https://{x}.com/{i}" for i in range(a, b)]  # noqa: E731
+        ticked = {"boxes": ["La", "Ma", "Lb", "Mb"]}
+        self.workers(6, [t])
+        run = self.start_named(name, f, lists(0, 4), limits={"at_once": 3, "feed": {"n": 1}}, range=ticked)
+        st = self.wait(run, timeout=90)
+        self.assertEqual((urls(run, "a"), urls(run, "b")), (want("a", 0, 4), want("b", 0, 4)), "each site's list, each item once")
+        self.assertEqual(st["jobs"], {"DONE": 10}, "no หมดคิว piece, no job twice")
+        self.assertEqual((st["series"]["launched"], st["series"]["finished"]), (1, 1), "the set is over when its lists are")
+        self.assertEqual(st["series"]["results"], 8, "Output = the news, not the lists")
+        jobs = list(self.db.jobs.find({"run_id": run}, {"created_at": 1, "finished_at": 1}))
+        at = lambda when: sum(j["created_at"] <= when < j["finished_at"] for j in jobs)  # noqa: E731
+        self.assertLessEqual(max(at(j["created_at"]) for j in jobs), 3, "never more than 3 at once")
+        self.assertEqual(self.db.packets.count_documents({"run_id": run, "ask": True}), 8, "an ask that got nothing leaves no trace")
+
+        run = self.start_named(name, f, lists(0, 4), limits={"at_once": 3, "feed": {"n": 1}}, range=ticked)
+        st = self.wait(run, timeout=60)
+        self.assertEqual((st["jobs"], st["series"]["finished"]), ({"DONE": 2}, 1), "all taken before: the run ends by itself")
+
+        run = self.start_named(name, f, lists(0, 6), limits={"at_once": 1, "feed": {"n": 1}, "stop": {"results": 3}}, range=ticked)
+        self.wait(run, timeout=60, states=("stopped", "finished"))
+        self.assertEqual(len(urls(run, "a") + urls(run, "b")), 3, "Output 3 stops it")
+        # "รันต่อ" finishes what the run holds and takes nothing new; what is free stays on the list for the next run
+        self.assertEqual(self.admin.json("POST", f"/api/runs/{run}/resume")["run_id"], run)
+        self.wait(run, timeout=60)
+        self.assertEqual(len(urls(run, "a") + urls(run, "b")), 3, "nothing new after รันต่อ")
+        rest = self.start_named(name, f, lists(0, 6), limits={"at_once": 3, "feed": {"n": 1}}, range=ticked)
+        self.wait(rest, timeout=60)
+        self.assertEqual(sorted(sum((urls(r, x) for r in (run, rest) for x in "ab"), [])), want("a", 4, 6) + want("b", 4, 6))
+        # ⏰ เว้นระยะ: one item per wait, and the run waits (not over) while the list is not out
+        f_db = self.db.factory(name)
+        run = self.start_named(name, f, [{"box": "La", "port": "in", "data": menu("a", 20, 22)}],
+                               limits={"at_once": 3, "feed": {"n": 1}, "pace": {"min": 5, "max": 5}}, range={"boxes": ["La", "Ma"]})
+        for n in (1, 2):
+            self.wait(run, timeout=60, states=("waiting",))
+            self.assertEqual(len(urls(run, "a")), n)
+            f_db.runs.update_one({"_id": run}, {"$set": {"series.next_in": datetime.now(timezone.utc) - timedelta(seconds=1)}})
+            if n == 1:
+                end = time.time() + 30
+                while len(urls(run, "a")) < 2 and time.time() < end:
+                    time.sleep(0.5)
+        self.assertEqual(self.wait(run, timeout=60)["jobs"], {"DONE": 3}, "the list out: the run ends")
+        # the whole factory, no limits (▶): what is free goes out at once
+        self.wait(run2 := self.start_named(name, f, lists(6, 9)), timeout=90)
+        self.assertEqual((urls(run2, "a"), urls(run2, "b")), (want("a", 6, 9), want("b", 6, 9)))
+
+    def test_g7q5_a_run_that_watches_a_box_hands_out_the_kept_list_before_it(self):
+        """Phase 8 item 277 (คุณTop 15 Dec 2026, group 10ข of เฝ้า 1: 10.1 makes the list every hour, 📡 เฝ้ากล่อง on 10.4
+        behind 10.2 จองคิว (379 free) → 10.3 เช็กซ้ำ, "มันก็มีงานคออยู่ … แต่มันไม่ยอมทำงาน น่าจะเป็นเพราะเกตมันไม่ใช่กล่อง").
+        What a 📋 gate keeps waits for the boxes after it as a piece does: a run that watches takes it, one item per free
+        place, then the next list when it comes. A duplicate goes to the store; a closed valve on the way = nothing is
+        handed out; "หยิบ n ชิ้น" and ⏰ เว้นระยะ count the items; a run of what waits now (no watch) does not ask."""
+        tl, tm, name = "g7q5-l", "g7q5-m", "เฝ้ารายชื่อ-g7q5"
+        f = flow([box("L", requires=[tl]),
+                  gate("q5", "claim", ["in"], ["got", "none"], bucket="คิว-g7q5", list="ข่าว", key="url", keep=True, take=2),
+                  gate("m5", "memory", ["in"], ["new", "dup"], bucket="ซ้ำ-g7q5", keys=[{"from": "value", "field": "title"}]),
+                  gate("v5", "valve", ["in"], ["out"], open=True), gate("k5", "store", ["in"], ["out"]),
+                  box("M", requires=[tm])],
+                 [edge("L", "out", "q5", "in"), edge("q5", "got", "m5", "in"), edge("q5", "none", "k5", "in"),
+                  edge("m5", "new", "v5", "in"), edge("m5", "dup", "k5", "in"), edge("v5", "out", "M", "in")])
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        fdb = self.db.factory(name)
+        self.workers(1, [tl])
+        item = lambda i, title=None: {"url": f"https://n.com/{i}", "title": title or f"ข่าวที่ {i} ของวัน"}  # noqa: E731
+
+        def brings(items):
+            self.wait(self.start_named(name, f, [{"box": "L", "port": "in", "data": {"values": {"ข่าว": items, "เว็บ": "n.com"}}}],
+                                       range={"boxes": ["L"]}), timeout=60)
+
+        def watch(limits, **k):
+            return self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "M", "to": "M"},
+                                                         "take": "first", "wait": True, "limits": {"how": "finish", **limits}, **k})
+        ready = lambda run: fdb.jobs.count_documents({"run_id": run, "status": "READY"})  # noqa: E731
+        free = lambda: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"]["q5"]["list"]["free"]  # noqa: E731
+        state = lambda run: self.admin.json("GET", f"/api/runs/{run}")  # noqa: E731
+        urls = lambda run: sorted(g["values"]["url"] for g in self.claim_got(run, "M"))  # noqa: E731
+        want = lambda *n: [f"https://n.com/{i}" for i in n]  # noqa: E731
+
+        def soon(check, what, timeout=30):
+            end = time.time() + timeout
+            while time.time() < end:
+                if check():
+                    return
+                time.sleep(0.2)
+            self.fail(what)
+
+        brings([item(0), item(1), item(2, "ข่าวที่ 1 ของวัน"), item(3), item(4)])  # 2 has the headline of 1
+        # no machine that does the work is on: nothing leaves the list for a run that cannot work on it
+        off = Client(self.url).json("POST", "/api/workers/register", {"name": "g7q5-off", "tags": [tm]}, headers={"X-Join-Token": JOIN})
+        from datetime import datetime, timedelta, timezone
+        self.db.workers.update_one({"_id": off["worker_id"]}, {"$set": {"last_seen": datetime.now(timezone.utc) - timedelta(minutes=5)}})
+        idle = watch({"at_once": 2, "feed": {"all": True}, "stop": {"minutes": 60}}, workers=[off["worker_id"]])
+        time.sleep(2)
+        self.assertEqual((idle["taken"], free()), (0, 5), "its machine is off: the list is not touched")
+        self.admin.json("POST", f"/api/runs/{idle['run_id']}/cancel")
+        # the valve on the way is shut: nothing is handed out (it would sit at the gate and count as taken)
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v5", "open": False})
+        r = watch({"at_once": 2, "feed": {"all": True}, "stop": {"minutes": 60}})
+        run = r["run_id"]
+        time.sleep(2)
+        self.assertEqual((r["taken"], ready(run), free()), (0, 0, 5), "shut: the list stays as it is")
+        self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v5", "open": True})
+        soon(lambda: ready(run) == 2, "open: two go in, as many as the run does at once")
+        time.sleep(2)
+        self.assertEqual((ready(run), free()), (2, 3), "no more than at once, though the gate hands 2 to each ask")
+        self.workers(2, [tm])
+        soon(lambda: len(urls(run)) == 4 and free() == 0, "the list goes out to its end")
+        soon(lambda: state(run)["state"] == "waiting", "then the run waits, it is not over")
+        self.assertEqual(urls(run), want(0, 1, 3, 4), "each once; the duplicate headline is not worked on")
+        self.assertEqual(state(run)["series"]["taken"], 5, "taken = items off the list, the duplicate too")
+        self.assertEqual(fdb.packets.count_documents({"run_id": run, "sink_port": "k5:out"}), 1, "only the duplicate is in the store")
+        n = fdb.packets.count_documents({"run_id": run})
+        time.sleep(2)
+        self.assertEqual(fdb.packets.count_documents({"run_id": run}), n, "watching an empty list leaves nothing behind")
+        # the box before the gate brings a new list in another run: taken with no one pressing anything
+        brings([item(i) for i in (3, 4, 5, 6)])
+        soon(lambda: len(urls(run)) == 6, "the new list goes out too")
+        self.assertEqual(urls(run), want(0, 1, 3, 4, 5, 6))
+        soon(lambda: state(run)["jobs"] == {"DONE": 6} and state(run)["state"] == "waiting", "all six done, waiting again")
+        self.admin.json("POST", f"/api/runs/{run}/stop", {"how": "finish"})
+
+        # a run of what waits now is not a watch: it takes pieces, the list is asked by ▶ แจกงาน (item 262)
+        brings([item(i) for i in range(10, 16)])
+        with self.assertRaises(ApiError) as e:
+            self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "M", "to": "M"}, "take": "first",
+                                                  "limits": {"at_once": 1, "feed": {"all": True}}})
+        self.assertEqual((e.exception.code, free()), ("NOTHING_WAITING", 6))
+        # "หยิบ 3 ชิ้น": three items, then the run ends by itself · ticked boxes are the same as a range
+        run = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"boxes": ["M"]}, "take": "first", "wait": True,
+                                                    "limits": {"at_once": 2, "feed": {"n": 3}}})
+        self.assertEqual(run["taken"], 2, "the answer says what went in at the start")
+        self.assertEqual(self.wait(run["run_id"], timeout=60)["jobs"], {"DONE": 3})
+        self.assertEqual(free(), 3)
+        # ⏰ เว้นระยะ: one, then the wait
+        run = watch({"at_once": 3, "feed": {"all": True}, "stop": {"minutes": 60}, "pace": {"min": 5, "max": 5}})["run_id"]
+        soon(lambda: len(urls(run)) == 1, "the first goes in")
+        time.sleep(2)
+        self.assertEqual((len(urls(run)), free()), (1, 2), "the next only when the wait is up")
+        self.admin.json("POST", f"/api/runs/{run}/cancel")
+
     def test_g7o_memory_gate_needs_a_bucket(self):
         r = self.admin.json("POST", "/api/compile", self.mem_flow("g7o", bucket="", keys=[{"from": "value", "field": "url"}]))
         self.assertTrue(any(i["code"] == "GATE_CONFIG" and "ถัง" in i["message"] for i in r["issues"]))
@@ -1045,18 +1206,76 @@ class RuntimeTests(unittest.TestCase):
         st = self.wait(run, timeout=60)
         self.assertEqual((st["state"], self.job_sizes(run, "C")), ("finished", []))
         s = stock()
-        self.assertEqual((s["S"]["here"], s["C"]["ready"]), (3, 3), "the only way on is shut: the pieces sit at S")
+        self.assertEqual((s["S"]["here"], s.get("C", {}).get("ready", 0)), (3, 0), "the only way on is shut: the pieces sit at S, not ready at C")
         vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
         with self.assertRaises(ApiError) as e:
             self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "C"})
         self.assertEqual(e.exception.code, "NOTHING_WAITING", "▶ on C takes nothing through a closed valve")
         r = self.admin.json("POST", "/api/valves", {"flow": name, "gate": "valve8", "open": True})
         self.assertEqual(r["released"], 0, "opening lets nothing out by itself")
-        self.assertEqual(stock()["S"]["here"], 3)
+        self.assertEqual((stock()["S"]["here"], stock()["C"]["ready"]), (3, 3), "open: they wait for C")
         r = self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "C"})
         self.assertEqual(r["inputs"], 3)
         self.assertEqual(self.wait(r["run_id"], timeout=60)["jobs"], {"DONE": 3}, "taken through the open valve")
         self.assertEqual(stock().get("S", {}).get("here", 0), 0)
+
+    def test_g8c_nothing_is_ready_through_a_closed_valve(self):
+        """Phase 8 item 276 (คุณTop 15 Dec 2026, เฝ้า 4: 📥 ช่องรับ → วาล์ว → ⊘ เปิดทาง → 🔌 ChatGPT API, "ถ้าปิดวาว์ลไว้มันไม่ควร
+        ขึ้นงานพร้อมทำนะ"): the box behind a closed valve counts and lists nothing, "▶" on it (or on the whole factory, when
+        every way is closed) takes nothing out of the inbox; the valve open, they are ready again and C gets them."""
+        t = "g8c"
+        self.workers(1, [t])
+        a = self.upload("a.md", "หนึ่ง")
+        for name, other in (("วาล์ว-g8c-ทางเดียว", False), ("วาล์ว-g8c-มีทางอื่น", True)):
+            f = flow([gate("ib", "receive", [], ["out"]), gate("v1", "valve", ["in"], ["out"]),
+                      gate("v2", "valve", ["in"], ["out"], open=False), box("C", requires=[t]), box("B", requires=[t])],
+                     [edge("ib", "out", "v1", "in"), edge("v1", "out", "v2", "in"), edge("v2", "out", "C", "in"),
+                      *([edge("ib", "out", "B", "in")] if other else [])])
+            vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+            self.admin.json("POST", f"/api/flows/{name}/inbox/import", {"inbox": "ib", "pieces": [{"items": [a]}] * 3})
+            at = lambda n, k: self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get(n, {}).get(k, 0)  # noqa: E731
+            listed = lambda n: len(self.admin.json("GET", f"/api/flows/{name}/stock/{n}?waiting=1")["pieces"])  # noqa: E731
+            valve = lambda g, o: self.admin.json("POST", "/api/valves", {"flow": name, "gate": g, "open": o})  # noqa: E731
+            inbox = lambda: self.admin.json("GET", f"/api/flows/{name}/inbox")["waiting"]  # noqa: E731
+            for v1, v2 in ((True, False), (False, True), (False, False)):
+                valve("v1", v1), valve("v2", v2)
+                self.assertEqual((at("ib", "here"), at("C", "ready"), listed("C")), (3, 0, 0), (name, v1, v2))
+                drawn = self.admin.json("POST", f"/api/flows/{name}/stock/as-drawn", f)["boxes"]
+                self.assertEqual(drawn.get("C", {}).get("ready", 0), 0, "the run window counts the same")
+                tries = [("/api/runs/box", {"version_id": vid, "box": "C"})]
+                if not other:
+                    tries.append(("/api/runs", {"version_id": vid, "inputs": [], "take": "all"}))
+                for path, body in tries:
+                    with self.assertRaises(ApiError) as e:
+                        self.admin.json("POST", path, body)
+                    self.assertEqual(e.exception.code, "NOTHING_WAITING")
+                self.assertEqual(inbox(), {"ib": 3}, "they stay in the inbox")
+            self.assertEqual(at("B", "ready"), 3 if other else 0, "the open pipe is not touched")
+            valve("v1", True), valve("v2", True)
+            self.assertEqual((at("C", "ready"), listed("C")), (3, 3))
+            r = self.admin.json("POST", "/api/runs/box", {"version_id": vid, "box": "C"})
+            self.assertEqual(self.wait(r["run_id"], timeout=60)["jobs"], {"DONE": 3}, "C had them all")
+            self.assertEqual((at("C", "ready"), at("B", "ready"), inbox()), (0, 3 if other else 0, {}))
+
+    def test_g8d_an_and_gate_behind_a_closed_valve(self):
+        """Item 276: one leg of a story comes through a closed valve: the story is not whole, so not ready; open, it is."""
+        t, name = "g8d", "วาล์ว-g8d"
+        self.workers(1, [t])
+        f = flow([box("S", requires=[t]), gate("v", "valve", ["in"], ["out"]), gate("J", "and", ["a", "b"], ["out"], mode="pair"),
+                  box("C", requires=[t]), box("M", requires=[t])],
+                 [edge("S", "out", "v", "in"), edge("v", "out", "J", "a"), edge("S", "out", "M", "in"), edge("M", "out", "J", "b"),
+                  edge("J", "out", "C", "in")])
+        self.wait(self.start_named(name, f, [{"box": "S", "port": "in", "blank": True, "data": {"n": 1}}], range={"from": "S", "to": "S"}))
+        vid = self.admin.json("POST", f"/api/flows/{name}/publish", f)["version_id"]
+        self.wait(self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [], "range": {"from": "M", "to": "M"}, "take": "first"})["run_id"])
+        c = lambda: (lambda b: (b.get("ready", 0), b.get("short", 0)))(  # noqa: E731
+            self.admin.json("GET", f"/api/flows/{name}/stock")["boxes"].get("C", {}))
+        valve = lambda o: self.admin.json("POST", "/api/valves", {"flow": name, "gate": "v", "open": o})  # noqa: E731
+        self.assertEqual(c(), (1, 0), "both legs wait, the valve open")
+        valve(False)
+        self.assertEqual(c()[0], 0, "a leg behind the closed valve")
+        valve(True)
+        self.assertEqual(c(), (1, 0))
 
     def test_g9_timeout_fires_only_when_late(self):
         t = "g9"
@@ -6335,6 +6554,8 @@ else:
     def test_fac2_a_going_run_of_the_other_factory_takes_pieces_at_once(self):
         tag = "x2"
         fa, fb = self._factories(tag, "x2-ส่ง", "x2-รับ", slow=6)
+        # its database is made now: its 30 indexes took 5 of the 6 seconds K works, then the run of x2-รับ was over
+        self.admin.json("POST", "/api/flows/x2-ส่ง/publish", fa)
         self.workers(1, [tag], slots=3)
         rb = self._run_as("x2-รับ", fb, [{"box": "K", "port": "in", "data": {"k": 1}}])["run_id"]
         deadline = time.time() + 30

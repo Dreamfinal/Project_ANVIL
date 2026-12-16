@@ -339,7 +339,8 @@ def gate(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: st
 CLAIM_LABELS = ("title", "headline", "name", "topic", "หัวข้อ", "ชื่อ")
 
 
-def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str, pkt: dict[str, Any], flow: str) -> None:
+def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str, pkt: dict[str, Any], flow: str,
+          take: int | None = None) -> bool:
     """🎫 จองคิว (phase 7 item 191; owner 25 Nov 2026: "กล่องนี้ไม่ว่าจะตั้งรันกี่ session มันก็จะไม่สนใจ มันจะรันครั้งละ 1
     เท่านั้น"): the piece brings a list; its first items no one has taken within the days set are taken (written into
     the bucket) and leave by "got", one piece each; none left = the piece leaves by "none" with why.
@@ -347,12 +348,13 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
     Two sessions taking from the same list at the same time do not get the same item: taking writes the item's key
     document (memory_keys), the same document for the same value, inside the delivery's transaction; the second
     clashes, its delivery is tried again and then sees the item taken (the memory gate's "ตรงกัน" works the same way).
+    take = instead of the gate's own number (ask). Returns whether an item went out.
     The bucket is the memory gate's: a 🛢 ถังจำ on the same bucket and key sees a taken item as "ซ้ำ"."""
     cfg = compiled["gates"][gid]["config"]
     c = store.central(db)
     bucket, field = cfg["bucket"].strip(), cfg["list"].strip()
     key = str(cfg.get("key") or "").strip()
-    take = int(cfg.get("take", 1))
+    take = take or int(cfg.get("take", 1))
     days = int(cfg.get("within_days", 30))
     since = q.now() - timedelta(days=days) if days else None
     piece = Piece(c, pkt)
@@ -366,13 +368,16 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
         # 📋 เก็บรายชื่อไว้ (phase 7 item 262): a list that comes in is kept, nothing is handed out · a piece with no list
         # is a "one more, please" (a run started at this gate sends one per set): it is handed out from the kept list
         if isinstance(items, list):
-            _keep_list(db, s, run, gid, pkt, flow, items, data, field)
-            return
+            goes_on = q.list_goes_on(run, compiled, gid)
+            _keep_list(db, s, run, gid, pkt, flow, items, data, field, output=not goes_on)
+            if goes_on:
+                q.ask_after_list(db, s, run, compiled, gid, pkt, len(items))
+            return False
         kept = db[LISTS].find_one({"_id": gid}, session=s)
         if not kept:
             _request_ends(db, s, run, gid, pkt, "CLAIM_NO_LIST",
                           f"🎫 {compiled['gates'][gid]['label']} ยังไม่มีรายชื่อ · รันกล่องที่ส่งรายชื่อมาให้เกตนี้ก่อน")
-            return
+            return False
         items, data = kept["items"], kept.get("data")
     base = dict(data) if isinstance(data, dict) else ({} if data is None else {"ค่าเดิม": data})
     # the values sent with the piece: under "values", or the data itself (as Piece reads them)
@@ -407,6 +412,10 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
             note["ไม่มีค่า"] = f"{missing} ตัวในรายการไม่มี '{key}' จึงไม่ได้หยิบ"
         if not got:
             note["เหตุ"] = "ทุกตัวในรายการมีคนหยิบไปแล้ว" if items else "รายการว่าง"
+    if pkt.get("ask") and not got:
+        # the run itself asked (ask) and no one is free: that list is done, the ask leaves no trace
+        db.packets.delete_one({"_id": pkt["_id"]}, session=s)
+        return False
     t = q.now()
     out = []
     for n, item, (shown, norm) in got:
@@ -440,15 +449,30 @@ def claim(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: s
         pc = _piece(pkt)
         pc["data"] = {**base, "จองคิว": note}
         q.send(db, s, run, compiled, gid, "none", [pc])
+    return bool(got)
+
+
+def ask(db: Database, s, run: dict[str, Any], compiled: dict[str, Any], gid: str, trace: str, take: int | None = None) -> bool:
+    """One more item from a 📋 kept list, asked by the run that brought the list (phase 8 item 272), not by a run started
+    at the gate. False = no one is free (nothing went out, the run goes on with its other work)."""
+    from .gates import _flow_name
+    pkt = {"_id": q.new_id("pk"), "run_id": run["_id"], "trace": trace, "origin": None, "ask": True, "items": [], "data": None,
+           "hops": {}, "created_at": q.now()}
+    db.packets.insert_one(pkt, session=s)
+    if not db[LISTS].find_one({"_id": gid}, {"_id": 1}, session=s):  # cleared by hand meanwhile (🗑 ล้างรายชื่อ)
+        db.packets.delete_one({"_id": pkt["_id"]}, session=s)
+        return False
+    return claim(db, s, run, compiled, gid, pkt, _flow_name(db, s, run), take=take)
 
 
 LISTS = "claim_lists"  # (factory db) {_id: gate, flow, field, items, data, n, at, run, by_packet} the kept list (item 262)
 
 
 def _keep_list(db: Database, s, run: dict[str, Any], gid: str, pkt: dict[str, Any], flow: str, items: list[Any],
-               data: Any, field: str) -> None:
-    """📋 the list that came in becomes the gate's list (the one before it is replaced); the piece ends here, counted
-    as the run's Output (one list kept = one thing done: the run of the box that makes the list stops at its Output)."""
+               data: Any, field: str, output: bool) -> None:
+    """📋 the list that came in becomes the gate's list (the one before it is replaced); the piece ends here. output =
+    it counts as the run's Output (one list kept = one thing done: the run of the box that makes the list stops at its
+    Output); not in a run that goes on and hands the list out, whose Output is what comes of the items (item 272)."""
     base = dict(data) if isinstance(data, dict) else {}
     vals = base.get("values") if isinstance(base.get("values"), dict) else None
     # what is kept goes out with every item handed out: the piece's other values, not the list (the whole menu)
@@ -457,7 +481,7 @@ def _keep_list(db: Database, s, run: dict[str, Any], gid: str, pkt: dict[str, An
     t = q.now()
     db[LISTS].replace_one({"_id": gid}, {"flow": flow, "field": field, "items": items, "data": keep_data, "n": len(items),
                                          "at": t, "run": run["_id"], "by_packet": pkt["_id"]}, upsert=True, session=s)
-    db.packets.update_one({"_id": pkt["_id"]}, {"$set": {"dropped": True, "drop_reason": "CLAIM_LIST_KEPT", "list_kept": True}},
+    db.packets.update_one({"_id": pkt["_id"]}, {"$set": {"dropped": True, "drop_reason": "CLAIM_LIST_KEPT", **({"list_kept": True} if output else {})}},
                           session=s)
     db[HITS].insert_one({"_id": pkt["_id"], "run_id": run["_id"], "gate": gid, "out": "list", "n": len(items)}, session=s)
 

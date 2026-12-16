@@ -26,7 +26,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
-from . import disclosures, queue as q
+from . import disclosures, polls, queue as q
 from .chatbox import ChatError
 from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, BoxStatsPurge, ClockFire, CommentAnswer,
                      CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
@@ -669,6 +669,26 @@ def projects_list(request: Request) -> dict[str, Any]:
             "local": is_local(request)}
 
 
+_sends: dict[str, tuple[tuple[int, int], list[str]]] = {}  # flow file → (its date and size, the factories it sends to)
+
+
+def _sends_names(name: str) -> list[str] | None:
+    """The factories this one sends to, for the project list (None = it cannot be read). Read again only when its file
+    changed (phase 8 item 278: every open page had every factory's file read and parsed again each 6 seconds)."""
+    from .factories import sends_of
+    from .projects import FLOW_FILE
+    folder = _project_folder(name)
+    if folder is None:
+        return None
+    st = (folder / FLOW_FILE).stat()
+    key, at = str(folder), (st.st_mtime_ns, st.st_size)
+    hit = _sends.get(key)
+    if hit is None or hit[0] != at:
+        doc = _saved_flow(name)
+        _sends[key] = hit = (at, sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]}))
+    return hit[1]
+
+
 TEAM_MADE = "team_made"  # the factories a member made from the team web: {_id: name, member, by, at}
 
 
@@ -677,7 +697,6 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
     working (jobs waiting or being worked on), and which projects it sends to. In a steady order (by name),
     so the list does not jump when someone opens another project."""
     from . import store
-    from .factories import sends_of
     from .live import people_in
     from .teamshare import shared
     db = get_db()
@@ -693,12 +712,12 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
         if only is not None and name not in only:
             continue
         try:
-            doc = _saved_flow(name)
+            sends = _sends_names(name)
         except Exception:  # noqa: BLE001 - a folder that cannot be read: listed, marked missing
-            doc = None
-        out.append({"name": name, "missing": doc is None, "team": name in team, "running": name in busy, "off": name in off,
+            sends = None
+        out.append({"name": name, "missing": sends is None, "team": name in team, "running": name in busy, "off": name in off,
                     "people": people.get(name, []), "made_by": made.get(name),
-                    "sends":sorted({s["factory"] for s in sends_of(doc or {}) if s["factory"]})})
+                    "sends": sends or []})
     out.sort(key=lambda x: x["name"])
     # 🗂 the owner's groups (phase 7 item 164); the team sees only the projects opened to it, and no group left empty
     listed = {p["name"] for p in out}
@@ -709,8 +728,8 @@ def _overview(only: set[str] | None) -> dict[str, Any]:
 
 
 @app.get("/api/projects/overview", dependencies=[Depends(require_admin)])
-def projects_overview() -> dict[str, Any]:
-    return _overview(None)
+async def projects_overview() -> Response:
+    return await polls.answer("overview", lambda: _overview(None))
 
 
 @app.post("/api/projects/groups", dependencies=[Depends(require_admin)])
@@ -1026,7 +1045,11 @@ def project_import_add(name: str, body: ImportAdd) -> dict[str, Any]:
 
 
 @app.get("/api/projects/{name}/stamp", dependencies=[Depends(require_admin)])
-def project_stamp(name: str) -> dict[str, Any]:
+async def project_stamp(name: str) -> Response:
+    return await polls.answer(("stamp", name), lambda: _stamp_now(name))
+
+
+def _stamp_now(name: str) -> dict[str, Any]:
     from .projects import stamp
     folder = _project_folder(name)
     if folder is None:
@@ -1828,10 +1851,10 @@ def team_ai_models(member: dict[str, Any] = Depends(require_member)) -> dict[str
 
 
 @app.get("/api/team/overview")
-def team_overview(member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+async def team_overview(member: dict[str, Any] = Depends(require_member)) -> Response:
     """The left tab's project list in the team web (phase 7 10F): only the flows opened to the team."""
     from .teamshare import shared
-    return _overview(set(shared(get_db())))
+    return await polls.answer("team overview", lambda: _overview(set(shared(get_db()))))
 
 
 @app.get("/api/team/flows/{name}")
@@ -2027,12 +2050,11 @@ def team_notes_history_clear(name: str, nid: str, body: NoteHistClear,
 
 
 @app.get("/api/team/flows/{name}/stock")
-def team_stock(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+async def team_stock(name: str, member: dict[str, Any] = Depends(require_member)) -> Response:
     """Work sitting at each box of a flow opened to the team (phase 7 10E): everyone sees the same."""
-    from .stock import summary
     from .teamshare import check_open
-    check_open(get_db(), name)
-    return summary(get_db(), name, lambda: _saved_flow(name))
+    await _off_loop(lambda: check_open(get_db(), name))
+    return await _stock_now(name)
 
 
 @app.get("/api/team/flows/{name}/stock/{node}")
@@ -2238,11 +2260,11 @@ def team_save_routes(name: str, body: RoutesSave, member: dict[str, Any] = Depen
 
 
 @app.get("/api/team/flows/{name}/stats")
-def team_flow_stats(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+async def team_flow_stats(name: str, member: dict[str, Any] = Depends(require_member)) -> Response:
     """"สะสมทุกรอบ" in the team web: every run of a flow opened to the team (everyone sees those runs)."""
     from .teamshare import check_open
-    check_open(get_db(), name)
-    return q.flow_stats(get_db(), name)
+    await _off_loop(lambda: check_open(get_db(), name))
+    return await polls.answer(("stats", name), lambda: q.flow_stats(get_db(), name))
 
 
 @app.get("/api/team/flows/{name}/stats/{box}")
@@ -2276,18 +2298,20 @@ def team_box_purge(name: str, box: str, body: BoxStatsPurge,
 
 
 @app.get("/api/team/runs/{run_id}")
-def team_run_status(run_id: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+async def team_run_status(run_id: str, member: dict[str, Any] = Depends(require_member)) -> Response:
     """A run of a flow opened to the team, as the run bar shows it; with the member's own machine, so the bar
     can say when it is off and the work is waiting for it."""
     from .teamshare import open_run
     db = get_db()
-    open_run(db, run_id)
-    st = q.run_status(db, run_id)
-    w = db.workers.find_one({"_id": member.get("worker_id")}, {"name": 1, "last_seen": 1, "revoked": 1}) if member.get("worker_id") else None
-    st["my_worker"] = ({"name": w["name"], "online": bool(w.get("last_seen") and (q.now() - w["last_seen"]).total_seconds() < 20)}
+    await _off_loop(lambda: open_run(db, run_id))
+    st, body = await _run_now(run_id)
+    w = await _off_loop(lambda: db.workers.find_one({"_id": member.get("worker_id")}, {"name": 1, "last_seen": 1, "revoked": 1})) \
+        if member.get("worker_id") else None
+    own: dict[str, Any] = {}
+    own["my_worker"] = ({"name": w["name"], "online": bool(w.get("last_seen") and (q.now() - w["last_seen"]).total_seconds() < 20)}
                        if w and not w.get("revoked") else None)
-    st["mine"] = member["_id"] in (st.get("by", {}).get("member_id"), st.get("by_admin", {}).get("member_id"))
-    return st
+    own["mine"] = member["_id"] in (st.get("by", {}).get("member_id"), st.get("by_admin", {}).get("member_id"))
+    return polls.reply(body[:-1] + b"," + polls.as_json(own)[1:])  # the shared answer, and what is this member's
 
 
 @app.get("/api/team/runs/{run_id}/blobs/{digest}")
@@ -3228,6 +3252,20 @@ def flow_server_run(name: str) -> dict[str, Any]:
     return {"run": q.server_started_run(get_db(), name)}
 
 
+@app.get("/api/flows/{name}/going", dependencies=[Depends(require_admin)])
+def flow_going(name: str) -> dict[str, Any]:
+    """Every run of this factory that goes now, whoever started it, so every open page draws it (phase 8 item 275)."""
+    return {"runs": q.going_runs(get_db(), name)}
+
+
+@app.get("/api/team/flows/{name}/going")
+def team_flow_going(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    """The same for the team web, a viewer too: each run is then asked about as before (team_run_status)."""
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return {"runs": q.going_runs(get_db(), name, member["_id"])}
+
+
 @app.post("/api/flows/{name}/inbox/clear", dependencies=[Depends(require_admin)])
 def flow_inbox_clear(name: str, body: InboxClear) -> dict[str, Any]:
     """"ทิ้งของที่รออยู่" of one inbox: kept in the database, marked thrown away."""
@@ -3393,8 +3431,17 @@ def list_runs(limit: int = 20) -> list[dict[str, Any]]:
 
 
 @app.get("/api/runs/{run_id}", dependencies=[Depends(require_admin)])
-def run_status(run_id: str) -> dict[str, Any]:
-    return q.run_status(get_db(), run_id)
+async def run_status(run_id: str) -> Response:
+    return polls.reply((await _run_now(run_id))[1])
+
+
+async def _run_now(run_id: str) -> tuple[dict[str, Any], bytes]:
+    """A run's status and the same as JSON: one answer for the owner's and the team's pages that ask at the same
+    time (polls.py). Both are read only."""
+    def work() -> tuple[dict[str, Any], bytes]:
+        st = q.run_status(get_db(), run_id)
+        return st, polls.as_json(st)
+    return await polls.ask(("run", run_id), work)
 
 
 @app.post("/api/runs/{run_id}/cancel", dependencies=[Depends(require_admin)])
@@ -3567,11 +3614,52 @@ def read_link_file(secret: str, sha: str) -> Response:
                              "Cache-Control": "private, max-age=3600"})
 
 
+# ---------------------------------------------------------------- 🏭 the 3D industrial estate (phase 8 item 273)
+# Reading only. The owner's and the team's pair share scene.py; the team's first checks the factory is open to it.
+
+def _scene_plan(name: str) -> dict[str, Any]:
+    from .scene import plan
+    return plan(name, _saved_flow_or_fail(name))
+
+
+@app.get("/api/flows/{name}/scene", dependencies=[Depends(require_admin)])
+def get_scene(name: str) -> dict[str, Any]:
+    """The factory's boxes, gates, groups and pipes as drawn, without their work."""
+    return _scene_plan(name)
+
+
+@app.get("/api/flows/{name}/scene/live", dependencies=[Depends(require_admin)])
+def get_scene_live(name: str) -> dict[str, Any]:
+    """Which boxes have work in hand now, over every run of the factory that goes."""
+    from .scene import live
+    return live(get_db(), name)
+
+
+@app.get("/api/team/flows/{name}/scene")
+def team_scene(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return _scene_plan(name)
+
+
+@app.get("/api/team/flows/{name}/scene/live")
+def team_scene_live(name: str, member: dict[str, Any] = Depends(require_member)) -> dict[str, Any]:
+    from .scene import live
+    from .teamshare import check_open
+    check_open(get_db(), name)
+    return live(get_db(), name)
+
+
 @app.get("/api/flows/{name}/stock", dependencies=[Depends(require_admin)])
-def get_stock(name: str) -> dict[str, Any]:
+async def get_stock(name: str) -> Response:
     """Work sitting at each box over every run (phase 7 10E): {boxes: {id: {here, held, ready}}}."""
+    return await _stock_now(name)
+
+
+async def _stock_now(name: str) -> Response:
+    """get_stock and team_stock: one answer for every page that asks at the same time (polls.py)."""
     from .stock import summary
-    return summary(get_db(), name, lambda: _saved_flow(name))
+    return await polls.answer(("stock", name), lambda: summary(get_db(), name, lambda: _saved_flow(name)))
 
 
 def _stock_as_drawn(name: str, body: FlowDoc) -> dict[str, Any]:
@@ -3726,9 +3814,9 @@ def _note_history_clear(name: str, nid: str, body: NoteHistClear) -> dict[str, A
 
 
 @app.get("/api/flows/{name}/stats", dependencies=[Depends(require_admin)])
-def get_flow_stats(name: str) -> dict[str, Any]:
+async def get_flow_stats(name: str) -> Response:
     """Time · tokens · score per box over every run of this flow (the "สะสมทุกรอบ" view)."""
-    return q.flow_stats(get_db(), name)
+    return await polls.answer(("stats", name), lambda: q.flow_stats(get_db(), name))
 
 
 @app.get("/api/flows/{name}/stats/{box}", dependencies=[Depends(require_admin)])
@@ -3804,7 +3892,11 @@ def fire_clock_now(body: ClockFire) -> dict[str, Any]:
 
 
 @app.get("/api/workers", dependencies=[Depends(require_admin)])
-def list_workers() -> dict[str, Any]:
+async def list_workers() -> Response:
+    return await polls.answer("workers", _workers_now)
+
+
+def _workers_now() -> dict[str, Any]:
     return {"workers": q.list_workers(get_db()), "local": _local_worker_state()}
 
 
@@ -3942,22 +4034,28 @@ def notice_delete(body: NoticeDelete) -> dict[str, Any]:
     return {"notice": None}
 
 
-PULSE_PARTS = {"workers", "valves", "inbox", "server_run"}
+PULSE_PARTS = {"workers", "valves", "inbox", "server_run", "going"}
 
 
 @app.get("/api/flows/{name}/pulse", dependencies=[Depends(require_admin)])
-def flow_pulse(name: str, parts: str = "", v: str = "") -> dict[str, Any]:
+async def flow_pulse(name: str, parts: str = "", v: str = "") -> dict[str, Any]:
     """What the owner's board asks every few seconds, in one question (phase 7 item 98, owner 17 Nov 2026: "ลงมือ
     ทุกข้อเลย" on making the app smoother): it asked six things on six clocks (machines, members waiting, valves,
     clocks, inboxes, a run the Server started). `parts` names what this board needs now (workers, valves, inbox,
-    server_run); `v` is the fingerprint of the last answer it got: when nothing changed only {v, same: true} comes back.
-    The answers are the very ones of /api/workers, /api/members, /api/valves, …/schedule, …/inbox, …/server-run."""
-    want = {p for p in parts.split(",") if p in PULSE_PARTS}
+    server_run, going); `v` is the fingerprint of the last answer it got: when nothing changed only {v, same: true} comes back.
+    The answers are the very ones of /api/workers, /api/members, /api/valves, …/schedule, …/inbox, …/server-run, …/going."""
+    want = frozenset(p for p in parts.split(",") if p in PULSE_PARTS)
+    fp, out = await polls.ask(("pulse", name, want), lambda: _pulse_now(name, want))
+    return {"v": fp, "same": True} if v and v == fp else {**out, "v": fp}
+
+
+def _pulse_now(name: str, want: frozenset[str]) -> tuple[str, dict[str, Any]]:
+    """The parts of flow_pulse, and their fingerprint."""
     out: dict[str, Any] = {}
     if "workers" in want:
-        out["workers"] = list_workers()
-        from .members import listing
-        out["pending_members"] = sum(1 for m in listing(get_db()) if m.get("status") == "pending")
+        out["workers"] = _workers_now()
+        from .members import pending
+        out["pending_members"] = pending(get_db())
     if "valves" in want:
         out["valves"] = _valves(name)
         out["schedule"] = get_schedule(name)
@@ -3965,11 +4063,9 @@ def flow_pulse(name: str, parts: str = "", v: str = "") -> dict[str, Any]:
         out["inbox"] = flow_inbox(name)
     if "server_run" in want:
         out["server_run"] = flow_server_run(name)
-    fp = hashlib.sha1(json.dumps(out, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
-    if v and v == fp:
-        return {"v": fp, "same": True}
-    out["v"] = fp
-    return out
+    if "going" in want:
+        out["going"] = flow_going(name)
+    return hashlib.sha1(json.dumps(out, sort_keys=True, default=str, ensure_ascii=False).encode("utf-8")).hexdigest()[:20], out
 
 
 @app.get("/api/view-link", dependencies=[Depends(require_admin)])
@@ -4228,6 +4324,9 @@ def _set_local_worker(slots: int | None) -> None:
                  "--no-claude"],
                 # the join token goes in the environment, not the command line, which any program can list
                 stdout=log, stderr=subprocess.STDOUT,
+                # the AI sessions of this machine (they take this after the worker) give way to the Server and MongoDB
+                # beside them when the CPU is full: 20 at once starved both on 15 Dec 2026 (phase 8 item 278)
+                creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
                 env={**worker_env, "PYTHONIOENCODING": "utf-8", "ANVIL_JOIN_TOKEN": _secret("join_token", "ANVIL_JOIN_TOKEN")})
             _local.update(proc=proc, slots=slots, log=log)
 

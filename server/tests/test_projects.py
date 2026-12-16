@@ -1163,9 +1163,10 @@ class ServerTests(unittest.TestCase):
         src = (SERVER_DIR / "anvil" / "api.py").read_text("utf-8")
         routes = re.findall(r'@app\.(post|put|delete)\("(/api/team/[^"]+)"', src)
         self.assertGreater(len(routes), 20, "found the team's calls")
+        admin = set(re.findall(r'@app\.(?:post|put|delete)\("(/api/team/[^"]+)"[^\n]*\n(?:async )?def [^\n]*require_member_admin\)', src))
         self.assertTrue(self.VIEW_MAY_POST <= {p for _, p in routes}, "the list of reads is up to date")
         fill = {"name": q, "n": "1", "point": "x", "nid": "x", "pid": "x", "box": "b1", "run_id": "r_x", "action": "cancel",
-                "cid": "x", "digest": sha(b"x"), "aid": "ag_x1234567"}
+                "cid": "x", "digest": sha(b"x"), "aid": "ag_x1234567", "gid": "g1", "gate": "g1", "held": "h1"}
         refused = []
         for method, path in routes:
             if path in self.VIEW_MAY_POST:
@@ -1176,7 +1177,9 @@ class ServerTests(unittest.TestCase):
                 # 🧰 the AI tool's calls take no member key at all (item 189): the view link is refused before anything
                 self.assertIn(s, (401, 422, 426), f"{method.upper()} {path}: {r}")
                 continue
-            self.assertEqual((s, (r or {}).get("code")), (403, "MEMBER_VIEW_ONLY"), f"{method.upper()} {path}: {r}")
+            # 🛡 the calls only a แอดมิน may make say that instead (28 Nov 2026: ▶ on picked machines, 🔗 links)
+            code = "MEMBER_NOT_ADMIN" if path in admin else "MEMBER_VIEW_ONLY"
+            self.assertEqual((s, (r or {}).get("code")), (403, code), f"{method.upper()} {path}: {r}")
             refused.append(path)
         self.assertGreater(len(refused), 20)
         self.assertTrue({"/api/team/flows/{name}/agents", "/api/team/flows/{name}/agents/delete", "/api/team/flows/{name}/agents/take"} <= set(refused),
@@ -1326,6 +1329,10 @@ class ServerTests(unittest.TestCase):
         store.all_factories(self.db)
         store.busy_factories(self.db)
         self.assertEqual(self.req("GET", "/api/runs")[0], 200)  # the Server walks every factory too
+        # phase 8 item 280: nor by its own name in the registry (a script walked every row, the deleted ones too)
+        self.assertIsNone(store.for_flow(self.db, gone[0]["name"], create=False))
+        with self.assertRaises(ValueError):
+            store.for_flow(self.db, gone[0]["name"])
         self.assertNotIn(db_of, self.db.client.list_database_names(), "made again")
 
         # the same name again: a new, empty factory (no Notes of the old one)

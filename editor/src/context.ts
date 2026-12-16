@@ -7,10 +7,11 @@ import type { Crew } from "./machines";
 export type GateLive = { label: string; type: string; held: number; light: "green" | "red"; detail: string; open?: boolean };
 /** stats: time · tokens · score per box, of the run being watched or of every run of the flow ·
  *  crew: which machines work on each box / group right now (phase 5 D) · colors / names: per machine id ·
+ *  doneIn: per box, the runs drawn it finished work in ("งานที่เสร็จ" lists the pieces of each, phase 8 item 275) ·
  *  avg: average seconds of a job per box (to fill the session bars) · the dots on the pipes: PulseStore below */
 export type LiveView = { runId: string; running: boolean; boxes: Record<string, Counts>; gates: Record<string, GateLive>;
   stats: Record<string, BoxStats>; crew: Record<string, Crew>; colors: Record<string, string>; names: Record<string, string>;
-  avg: Record<string, number> } | null;
+  avg: Record<string, number>; doneIn: Record<string, string[]> } | null;
 export type Pulse = { key: string; color: string };
 
 /** The dots running along the pipes (phase 7 item 152): a store of their own, read by each pipe (usePulses). They

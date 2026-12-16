@@ -617,6 +617,19 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
         moved = run_counts(db, run, compiled)
     opened = valves_open(db, None, flow, {gid: g["config"] for gid, g in compiled.get("gates", {}).items()
                                           if g["type"] == "valve"})
+    # one question per kind of gate, not one per gate (phase 8 item 278: เฝ้า 5 has dozens, every open page asks)
+    of: dict[str, list[str]] = {}
+    for gid, g in compiled.get("gates", {}).items():
+        of.setdefault(g["type"], []).append(gid)
+    legs: dict[str, list[dict[str, Any]]] = {}
+    for d in db.gate_held.find({"run_id": run["_id"], "gate": {"$in": of["and"]}}) if of.get("and") else ():
+        legs.setdefault(d["gate"], []).append(d)
+    timed = {r["_id"]: r["n"] for r in db.gate_timers.aggregate([
+        {"$match": {"run_id": run["_id"], "gate": {"$in": [*of.get("timeout", []), *of.get("delay", [])]}}},
+        {"$group": {"_id": "$gate", "n": {"$sum": 1}}}])} if of.get("timeout") or of.get("delay") else {}
+    kept = {r["_id"]: r["n"] for r in db.packets.aggregate([
+        {"$match": {"run_id": run["_id"], "sink": True, "sink_port": {"$in": [f"{g}:out" for g in of["store"]]}}},
+        {"$group": {"_id": "$sink_port", "n": {"$sum": 1}}}])} if of.get("store") else {}
     for gid, g in compiled.get("gates", {}).items():
         t, cfg = g["type"], g["config"]
         info: dict[str, Any] = {"label": g["label"], "type": t, "held": 0, "light": "green", "detail": ""}
@@ -626,17 +639,17 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
             n = len(doc.get("items") or [])
             info.update(held=n, detail=f"{n}/{cfg['size']}", light="red" if n else "green")
         elif t == "and":
-            docs = list(db.gate_held.find({"run_id": run["_id"], "gate": gid}))
+            docs = legs.get(gid, [])
             n = sum(len(v) for d in docs for v in (d.get("ports") or {}).values())
             info.update(held=n, detail=f"รอ {len(docs)} เรื่อง" if docs else "", light="red" if docs else "green")
         elif t == "valve":
             is_open = opened[gid]
             info.update(open=is_open, light="green" if is_open else "red", detail="เปิด" if is_open else "ปิด")
         elif t == "timeout":
-            n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})
+            n = timed.get(gid, 0)
             info.update(held=n, detail=f"จับเวลา {n} เรื่อง" if n else "", light="red" if n else "green")
         elif t == "delay":
-            n = db.gate_timers.count_documents({"run_id": run["_id"], "gate": gid})
+            n = timed.get(gid, 0)
             info.update(held=n, detail=f"หน่วงอยู่ {n} ชิ้น" if n else "", light="red" if n else "green")
         elif t == "xor":
             n = db.packets.count_documents({"run_id": run["_id"], "drop_reason": "XOR_LATE",
@@ -649,7 +662,7 @@ def run_gates(db: Database, run: dict[str, Any], compiled: dict[str, Any]) -> di
             n = moved.get(gid, 0)
             info.update(held=0, detail=f"รับมา {n:,} ชิ้น" if n else "")
         elif t == "store":
-            n = db.packets.count_documents({"run_id": run["_id"], "sink": True, "sink_port": f"{gid}:out"})
+            n = kept.get(f"{gid}:out", 0)
             info.update(detail=f"เก็บเข้า {n:,} ชิ้น" if n else "")
         elif t == "paste" and cfg.get("mode") == "answer":
             n = db.gate_held.count_documents({"run_id": run["_id"], "gate": gid, "kind": "paste"})

@@ -223,20 +223,42 @@ def _visible(p: dict[str, Any], routes: dict[str, list[dict[str, Any]]]) -> bool
     return bool(_where(p, routes)[2])
 
 
-def _open_routes(f: store.FactoryDB | None, flow: str, compiled: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+def _shut(db: Database, flow: str, compiled: dict[str, Any], s=None) -> set[str]:
+    """The valves that are closed now. Nothing goes into one, so what is behind it has nothing waiting through it:
+    the count, the list and "▶" of a box all ask here (phase 8 item 276)."""
+    from .gates import valves_open
+    cfgs = {g: sp.get("config") or {} for g, sp in (compiled.get("gates") or {}).items() if sp.get("type") == "valve"}
+    return {g for g, is_open in valves_open(db, s, flow, cfgs).items() if not is_open}
+
+
+def _no_way_on(compiled: dict[str, Any], shut: set[str]) -> set[str]:
+    """The closed valves, and the valves / OR gates whose every pipe leads to one: a piece put in there gets nowhere."""
+    gates, routes = compiled.get("gates") or {}, compiled["routes"]
+    out = set(shut)
+    more = True
+    while more:
+        more = False
+        for g, sp in gates.items():
+            on = routes.get(f"{g}:out") or []
+            if g not in out and sp.get("type") in PASS_GATES and on and all(r["box"] in out for r in on):
+                out.add(g)
+                more = True
+    return out
+
+
+def _open_routes(f: store.FactoryDB | None, flow: str, compiled: dict[str, Any],
+                 shut: set[str] | None = None) -> dict[str, list[dict[str, Any]]]:
     """The pipes as they are now, for what is shown waiting: a pipe into a closed valve is taken off for now while
     another pipe of the same way out is open, as for a piece leaving the box in a run (queue.open_routes, owner 11 Nov
     2026: "ถ้าปิด ของจะไม่ไหลมาเส้นนี้เลย"). Owner 13 Nov 2026, 1.3 piped to 2.1 and through a closed valve into a backup
     store: "งานที่ข้ามกรุ๊ป พอกดรัน มันไม่ยอมเดรนหายไป มันยังคาอยู่ 5" (2.1 took them, the closed line kept them at 1.3).
-    When every pipe is shut the piece still waits at the box (nothing lost); opening the valve shows it on its way again."""
+    When every pipe is shut the piece still sits at the box (nothing lost), and the boxes behind the valve have nothing
+    waiting (_shut, item 276); opening the valve shows it on its way again. shut = _shut, when the caller has asked already."""
     routes = compiled["routes"]
-    gates = compiled.get("gates") or {}
-    valves = [g for g, sp in gates.items() if sp.get("type") == "valve"]
-    if f is None or not valves:
+    if f is None:
         return routes
-    from .gates import valves_open
-    opened = valves_open(f, None, flow, {g: gates[g].get("config") or {} for g in valves})
-    shut = {g for g in valves if not opened[g]}
+    if shut is None:
+        shut = _shut(f, flow, compiled)
     if not shut:
         return routes
     out: dict[str, list[dict[str, Any]]] = {}
@@ -266,7 +288,7 @@ def _gates_before(compiled: dict[str, Any], box: str, stop: set[str] | None = No
     """The gates a piece passes on its way into this box (through gates only, no other box in between). Not through a
     📥 กล่องเก็บของ: what goes into one stays there (owner 12 Nov 2026, a store piped back into 1.1: what 1.1 made on its
     way into the store counted as "รอทำ" for 1.1 and 1.2, and "▶" there would only have put it into the store).
-    stop = gates not passed either (the gates that choose a way, for what is sure to reach the box).
+    stop = gates not passed either (closed valves; the gates that choose a way, for what is sure to reach the box).
     back = _back(compiled), made once by a caller asking for many boxes (phase 7 item 157: made again for each of
     Part2's 126 boxes it was 60 of the 72 ms of every poll of what waits)."""
     gates = compiled.get("gates") or {}
@@ -284,7 +306,7 @@ def _gates_before(compiled: dict[str, Any], box: str, stop: set[str] | None = No
 
 def _goes_into(compiled: dict[str, Any], stop: set[str] | None = None) -> dict[str, set[str]]:
     """node → the boxes a piece arriving there reaches with "▶" on that box (the box itself, or through gates).
-    stop = not through these gates (_deciders: only the boxes a piece is sure to reach)."""
+    stop = not through these gates (_shut: closed valves · _deciders: only the boxes a piece is sure to reach)."""
     out: dict[str, set[str]] = {}
     back = _back(compiled)
     for b in compiled["boxes"]:
@@ -326,15 +348,36 @@ def _deciders(compiled: dict[str, Any]) -> set[str]:
     return {g for g, sp in (compiled.get("gates") or {}).items() if sp.get("type") in DECIDE}
 
 
-def _checks_into(compiled: dict[str, Any], deciders: set[str]) -> dict[str, set[str]]:
-    """node → the gates choosing a way that a piece arriving there meets first (no box in between)."""
+def _checks_into(compiled: dict[str, Any], deciders: set[str], shut: set[str]) -> dict[str, set[str]]:
+    """node → the gates choosing a way that a piece arriving there meets first (no box in between), not through the
+    closed valves (shut)."""
     out: dict[str, set[str]] = {}
     back = _back(compiled)
     for d in deciders:
         out.setdefault(d, set()).add(d)
-        for g in _gates_before(compiled, d, deciders, back):
+        for g in _gates_before(compiled, d, deciders | shut, back):
             out.setdefault(g, set()).add(d)
     return out
+
+
+_ways: dict[tuple[str, frozenset[str]], tuple[Any, ...]] = {}  # (version, closed valves) → where its pipes lead
+
+
+def _ways_of(vid: str | None, compiled: dict[str, Any], shut: set[str]) -> tuple[Any, ...]:
+    """(into, sure, checks, stores) for summary: worked out once per version of the flow and set of closed valves
+    (phase 8 item 278: 70 of the 80 ms of every look at what waits). vid None = a flow not published yet, not kept.
+    Read only."""
+    key = (vid, frozenset(shut)) if vid else None
+    hit = _ways.get(key) if key else None
+    if hit is None:
+        into = _goes_into(compiled, shut)
+        decide = _deciders(compiled)
+        hit = (into, _goes_into(compiled, decide | shut) if decide else into, _checks_into(compiled, decide, shut), _stores(compiled))
+        if key:
+            if len(_ways) > 200:
+                _ways.clear()
+            _ways[key] = hit
+    return hit
 
 
 def waiting_n(b: dict[str, Any]) -> int:
@@ -372,9 +415,9 @@ def _together_box(compiled: dict[str, Any], box: str) -> bool:
     return g.get("type") == "and" and bool(g.get("split"))
 
 
-def _to_and(compiled: dict[str, Any], d: str, port: str) -> tuple[str, str] | None:
+def _to_and(compiled: dict[str, Any], d: str, port: str, shut: set[str]) -> tuple[str, str] | None:
     """The AND gate (and its way in) a piece headed for d:port lands at: d itself, or through valves / OR gates with
-    one pipe on. None: not into an AND gate."""
+    one pipe on. None: not into an AND gate, or a closed valve (shut) is on the way."""
     gates = compiled.get("gates") or {}
     seen: set[str] = set()
     while d in gates and d not in seen:
@@ -382,7 +425,7 @@ def _to_and(compiled: dict[str, Any], d: str, port: str) -> tuple[str, str] | No
         t = gates[d].get("type")
         if t == "and":
             return d, port
-        if t not in ("valve", "or"):
+        if t not in PASS_GATES or d in shut:
             return None
         nxt = compiled["routes"].get(f"{d}:out") or []
         if len(nxt) != 1:
@@ -415,7 +458,7 @@ def _legs_text(compiled: dict[str, Any], gid: str, ports: list[str]) -> str:
 
 
 def _count_stories(f: store.FactoryDB | None, compiled: dict[str, Any], routes: dict[str, list[dict[str, Any]]],
-                   by_sink: set[str], by_route: set[str], spread: Callable[[str, int, str], None]) -> None:
+                   by_sink: set[str], by_route: set[str], shut: set[str], spread: Callable[[str, int, str], None]) -> None:
     """For the canvas: what waits for an AND gate counts one per story at the boxes after it ("ready"), a story
     that still misses a leg counts as "short" there (not ready: "▶" would not take it). The pieces a whole story
     has beyond its first go there as "together": the box shows how many pieces its ready ones are (owner 1 Dec
@@ -432,7 +475,7 @@ def _count_stories(f: store.FactoryDB | None, compiled: dict[str, Any], routes: 
             if p.get("sent_in") or not _visible(p, routes):
                 continue
             for d, port in _where(p, routes)[2]:
-                hit = _to_and(compiled, d, port)
+                hit = _to_and(compiled, d, port, shut)
                 if hit:
                     legs.setdefault((hit[0], p["trace"]), set()).add(hit[1])
                     pieces.setdefault((hit[0], p["trace"]), set()).add(p["_id"])
@@ -476,12 +519,10 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
         if not doc:
             return {"boxes": {}}
         compiled = compile_flow(doc)
-    routes = _open_routes(f, name, compiled)
-    into = _goes_into(compiled)
-    decide = _deciders(compiled)
-    sure = _goes_into(compiled, decide) if decide else into
-    checks = _checks_into(compiled, decide)
-    stores = _stores(compiled)
+    # คุณTop 15 Dec 2026 (เฝ้า 4, item 276): "ถ้าปิดวาว์ลไว้มันไม่ควรขึ้นงานพร้อมทำนะ": nothing is ready through a closed valve
+    shut = _shut(f if f is not None else db, name, compiled)
+    routes = _open_routes(f, name, compiled, shut)
+    into, sure, checks, stores = _ways_of(str(v["_id"]) if v is not None and drawn is None else None, compiled, shut)
     boxes: dict[str, dict[str, Any]] = {}
 
     def add(node: str, key: str, n: int) -> None:
@@ -518,7 +559,7 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
             continue
         node, port, pending = _where(p, routes)
         if p.get("sent_in"):  # sent out of a store to one box: it waits for that box only
-            if pending:
+            if any(p["sent_in"] in into.get(d, ()) for d, _ in pending):  # (none: its valve was closed since)
                 add(p["sent_in"], "ready", row["n"])
             continue
         add(node, "here", row["n"])
@@ -533,11 +574,11 @@ def summary(db: Database, name: str, saved: Callable[[], dict[str, Any] | None] 
                 add(node, "release", row["n"])
             continue
         for d, port in pending:
-            if _to_and(compiled, d, port):  # one story, counted once below
+            if _to_and(compiled, d, port, shut):  # one story, counted once below
                 (by_sink if p.get("sink") else by_route).add(p.get("sink_port") if p.get("sink") else p.get("route"))
                 continue
             spread(d, row["n"])
-    _count_stories(f, compiled, routes, by_sink, by_route, spread)
+    _count_stories(f, compiled, routes, by_sink, by_route, shut, spread)
     for row in (f.jobs.aggregate([{"$match": {"status": "HELD"}}, {"$group": {"_id": "$box", "n": {"$sum": 1}}}]) if f is not None else []):
         add(row["_id"], "held", row["n"])
         add(row["_id"], "ready", row["n"])
@@ -668,8 +709,8 @@ def pieces(db: Database, name: str, node: str) -> dict[str, Any]:
                                              {"by": 1, "member": 1, "admin": 1})}
     spec = compiled["boxes"].get(node) or (compiled.get("gates") or {}).get(node) or {}
     out_name = {o["id"]: o["name"] for o in spec.get("outputs") or []}
-    into = _goes_into(compiled)
-    checks = _checks_into(compiled, _deciders(compiled))
+    into = _goes_into(compiled)  # for "รอไป …": where the pipes lead, also through a valve closed for now
+    checks = _checks_into(compiled, _deciders(compiled), set())
     kept = node in _stores(compiled)  # 📥 กล่องเก็บของ: kept, whether or not a pipe leaves it
     bk = node in _backups(compiled)  # 🗄 กล่อง Backup (item 163): copies, each remembering where it sat
 
@@ -807,9 +848,10 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
     if f is None or v is None:
         return {"pieces": [], "more": 0}
     compiled = v["compiled"]
-    routes = _open_routes(f, name, compiled)
-    into = _goes_into(compiled)
-    checks = _checks_into(compiled, _deciders(compiled))
+    shut = _shut(f, name, compiled)
+    routes = _open_routes(f, name, compiled, shut)
+    into = _goes_into(compiled, shut)  # the same pieces summary counts as ready: none through a closed valve
+    checks = _checks_into(compiled, _deciders(compiled), shut)
     stores = _stores(compiled)
     labels = {**{b: s["label"] for b, s in compiled["boxes"].items()},
               **{g: s.get("label") or g for g, s in (compiled.get("gates") or {}).items()}}
@@ -820,7 +862,7 @@ def waiting(db: Database, name: str, node: str) -> dict[str, Any]:
             continue
         at, port, pending = _where(p, routes)
         if p.get("sent_in"):
-            if p["sent_in"] != node or not pending:
+            if p["sent_in"] != node or not any(node in into.get(d, ()) for d, _ in pending):
                 continue
         elif at in stores or not any(node in (into.get(d) or {d}) or node in checks.get(d, ()) for d, _ in pending):
             continue
@@ -946,12 +988,18 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
     phase 7 item 190) never takes what came after it started.
     What waits for an AND gate goes in by story, every leg together, and counts once (phase 7 item 113). With
     "▶" on a box or a group (first), a story missing a leg ("จับคู่", and "ครบทุกชิ้น" since item 249) stays where it waits; short gets
-    {gate, missing: [legs], pick: the missing legs wait too, only not picked}, for the run window to say why."""
+    {gate, missing: [legs], pick: the missing legs wait too, only not picked}, for the run window to say why.
+    Nothing is taken for a box behind a closed valve: it stays where it waits (item 276: "▶" there took what waited in a
+    📥 ช่องรับ, made no job, and the box never had it once the valve was open)."""
     from .factories import INBOX, _deliver as inbox_deliver
     from .gates import legs_needed
     routes = compiled["routes"]
     run_id = run["_id"]
     stores = _stores(compiled)
+    gates = compiled.get("gates") or {}
+    shut = _shut(f, run.get("name") or "", compiled, s)
+    # nothing goes into a closed valve, nor into a gate that leads only there ("ปล่อยออก" checks its own way: release_store)
+    blocked = shut if source is not None else _no_way_on(compiled, shut)
     if source is not None:
         targets = None
         held_q: dict[str, Any] = {"_id": None}  # no stopped work, no inboxes: only the store
@@ -959,7 +1007,7 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         firsts = {first} if isinstance(first, str) else set(first)
         targets = set(firsts)
         for b in firsts:
-            targets |= _gates_before(compiled, b)
+            targets |= _gates_before(compiled, b, shut)
         held_q = {"box": {"$in": sorted(firsts)}, "status": "HELD"}
     else:
         targets = None
@@ -970,11 +1018,6 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
                 "items": p.get("items") or [], "data": p.get("data"), "hops": p.get("hops") or {},
                 "from_stock": src, **_saved(p.get("path_saved")), "created_at": q.now()}
 
-    from .gates import valves_open
-    gates = compiled.get("gates") or {}
-    opened = valves_open(f, s, run.get("name") or "", {g: sp.get("config") or {} for g, sp in gates.items()
-                                                       if sp.get("type") == "valve"})
-    shut = {g for g, is_open in opened.items() if not is_open}  # nothing goes into a closed valve
     n = 0
     full = lambda: limit is not None and n >= limit  # noqa: E731
 
@@ -989,7 +1032,7 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         if p.get("sent_in") and first is not None and p["sent_in"] not in firsts:
             return []  # for that box alone, even through an OR in front of several
         return [(d, port) for d, port in _where(p, routes)[2]
-                if not ((targets is not None and d not in targets) or (d not in compiled["boxes"] and d not in gates) or d in shut)]
+                if not ((targets is not None and d not in targets) or (d not in compiled["boxes"] and d not in gates) or d in blocked)]
 
     def deliver(p: dict[str, Any], d: str, port: str) -> bool:
         # taken by that box once: two runs started at the same moment cannot both take it
@@ -1141,7 +1184,7 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
                 continue
         rest = False
         for d, port in ways(p):
-            hit = _to_and(compiled, d, port) if source is None else None
+            hit = _to_and(compiled, d, port, shut) if source is None else None
             if hit:
                 stories.setdefault((hit[0], p["trace"]), []).append((p, d, port, hit[1]))
                 in_story.setdefault(p["_id"], set()).add(d)
@@ -1159,12 +1202,14 @@ def take(f: store.FactoryDB, s, run: dict[str, Any], compiled: dict[str, Any], f
         if picked(j["_id"]):
             todo.append((order_key(j), 1, lambda jid=j["_id"]: one_held(jid)))
     # pieces other factories sent, waiting in an inbox of this factory (in front of the box, or any)
-    into = _goes_into(compiled)
     for gid, g in gates.items():
         if source is not None:
             break
-        if g.get("type") != "receive" or (targets is not None and not (into.get(gid, set()) & targets)):
+        if g.get("type") != "receive" or (targets is not None and gid not in targets):
             continue
+        on = routes.get(f"{gid}:out") or []
+        if on and all(r["box"] in blocked for r in on):
+            continue  # every pipe of it closed: what waits there stays
         for doc in f[INBOX].find({"flow": run.get("name") or "", "inbox": gid, "status": "waiting",
                                   **({"at": {"$lte": before}} if before is not None else {})}, session=s).sort("at", 1).limit(10_000):
             if picked(doc["_id"]):

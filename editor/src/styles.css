@@ -67,6 +67,10 @@ select + textarea, select + select { margin-top: 6px; }
 .toolbar > .grow { flex: 1 1 0; min-width: 0; }
 .toolbar > .team-bar, .toolbar > .warnbar { white-space: normal; }
 .brand { font-weight: 700; letter-spacing: 0.12em; margin-right: 6px; position: relative; cursor: default; outline: none; }
+/* held down (park/HoldBrand.tsx): it fills from the left until the 3 seconds are up */
+.brand { user-select: none; touch-action: none; }
+.brand.held { color: transparent; background: linear-gradient(90deg, var(--accent) 50%, #b9b7ad 50%) 100% 0 / 200% 100%; background-clip: text; -webkit-background-clip: text; animation: brand-fill 2.5s linear forwards; }
+@keyframes brand-fill { to { background-position: 0 0; } }
 .brand-full {
   display: none; position: absolute; left: 0; top: calc(100% + 8px); z-index: 1000;
   flex-direction: column; gap: 2px; padding: 8px 12px; white-space: nowrap;
@@ -758,6 +762,9 @@ ul.tree ul.tree { border-left: 2px solid #d8ddd0; margin-left: 6px; padding-left
 .lv-wait .dots::after { content: "…"; display: inline-block; width: 1.2em; text-align: left; animation: pulse 1.6s ease-in-out infinite; }
 .run-wait { align-self: center; margin-right: 6px; font-size: 12px; font-weight: 600; color: var(--accent); background: #eaf1fd;
   border: 1px solid #c9daf8; border-radius: 99px; padding: 2px 10px; white-space: nowrap; animation: pulse-soft 2s ease-in-out infinite; }
+/* ▶ นุ กำลังรัน: a run somebody else started goes on this flow (phase 8 item 275) */
+.run-others { align-self: center; margin-right: 6px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600;
+  color: #2e7d4f; background: #eaf6ee; border: 1px solid #bfe0cb; border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
 @keyframes pulse-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 .modal.wide { width: min(640px, 92vw); }

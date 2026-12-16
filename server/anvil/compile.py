@@ -85,6 +85,9 @@ IMAGE_EXT = {".jpg", ".jpeg", ".png"}
 EXAMPLES_MAX = 50  # files per box
 EXAMPLES_MANY = 10  # more than this: a warning (every file goes to the agent on every job)
 EXAMPLES_BIG = 10 * 1024 * 1024  # bytes in total: a warning above this
+# phase 8 item 271: an Agent box opens its examples itself, and Codex shows the AI about this much of one command's
+# output (10,000 tokens, 4 bytes each): the middle of more than that is cut. The form mode has them in the prompt, whole
+EXAMPLES_READ = 40 * 1024
 TRIGGERS = {"each", "join"}
 DEFAULT_MAX_HOPS = 10
 
@@ -776,7 +779,7 @@ def example_refs(examples: Any) -> list[dict[str, Any]]:
 def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, str], issues: Issues,
                     who: str = "") -> None:
     """The example files of a box (ex = its executor) or of a 📝 โจทย์ทีม gate (ex = its config, who = "เกต …")."""
-    who = who or f"{who}"
+    who = who or f"กล่อง {label}"
     examples = ex.get("examples")
     if examples is None:
         return
@@ -786,7 +789,7 @@ def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, s
     if len(examples) > EXAMPLES_MAX:
         issues.add("error", "EXAMPLES_TOO_MANY", f"{who} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ (ได้ไม่เกิน {EXAMPLES_MAX})", node=nid)
     names: set[str] = set()
-    total = 0
+    total = words = 0  # bytes of all the files · of the text in them (what the AI reads; a picture is not)
     for f in examples:
         name = f.get("name") if isinstance(f, dict) else None
         digest = f.get("sha256") if isinstance(f, dict) else None
@@ -816,10 +819,17 @@ def _check_examples(ex: dict[str, Any], label: str, nid: str, files: dict[str, s
         if len(placed) > 1:
             files[f"{EXAMPLES_DIR}/{placed[1]}"] = text["sha256"]
         total += int(f.get("size") or 0) if isinstance(f.get("size"), int) else 0
+        read = f if ext in (".md", ".txt") else text if len(placed) > 1 and text.get("words") else {}
+        words += read["size"] if isinstance(read.get("size"), int) else 0
     if len(examples) > EXAMPLES_MANY or total > EXAMPLES_BIG:
         issues.add("warning", "EXAMPLES_BIG",
                    f"{who} มีไฟล์ตัวอย่าง {len(examples)} ไฟล์ รวม {total / 1024 / 1024:.1f} MB "
                    "ทุกไฟล์ถูกส่งไปทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา (แนะนำ 2–5 ไฟล์แบบสั้น)", node=nid)
+    if ex.get("type") in ("agent", "agent-python") and ex.get("answer") != "form" and words > EXAMPLES_READ:  # (a gate has no type)
+        issues.add("warning", "EXAMPLES_CUT",
+                   f"{who}: ไฟล์ตัวอย่างรวม {words / 1024:.0f} KB เกิน {EXAMPLES_READ // 1024} KB AI อาจอ่านไม่ครบ "
+                   f"(ถ้าเปิดรวดเดียวจะเห็นราว {100 * EXAMPLES_READ // words}% · ยิ่งเกินมาก ยิ่งเห็นน้อยลง) "
+                   "ถ้าอยากให้อ่านครบ ใช้โหมด 🧠 AI คิดอย่างเดียว หรือลดไฟล์ตัวอย่างลง", node=nid)
 
 
 def _check_executor(ex: dict[str, Any], label: str, nid: str, requires: list[str], issues: Issues) -> dict[str, str]:

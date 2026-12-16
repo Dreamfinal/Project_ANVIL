@@ -4,7 +4,7 @@ import { later } from "./later";
 import { TEAM } from "./team/mode";
 import DocsDialog from "./DocsDialog";
 import { CHAT_DEFAULT, CHAT_MODELS, ChatApiField, PasteAnswerField, PromptGateField } from "./ChatBox";
-import { ExampleFiles } from "./ExampleFiles";
+import { EXAMPLES_READ, ExampleFiles, exampleText } from "./ExampleFiles";
 import FileRead from "./FileRead";
 import { ClaimFields } from "./ClaimGate";
 import { MemoryFields } from "./MemoryGate";
@@ -956,10 +956,16 @@ function PanelField({ ex, label, setPanel, lock, requires }: {
 function ExamplesField({ ex, setEx }: { ex: Executor; setEx: (patch: Partial<Executor>) => void }) {
   const list = ex.examples ?? [];
   const codex = (ex.provider ?? "codex") === "codex";
+  // the same warning as the flow check's EXAMPLES_CUT (phase 8 item 271): the form mode puts them whole in the prompt
+  const words = exampleText(list);
+  const cut = ex.answer !== "form" && words > EXAMPLES_READ;
   return (
     <ExampleFiles list={list} setList={(examples) => setEx({ examples })}
       empty="ยังไม่มี · แนบตัวอย่างงานที่ดีให้ Agent ดูเป็นแบบได้ (md, txt, pdf, jpg, png)"
-      many="ตัวอย่างเยอะ ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา แนะนำ 2–5 ไฟล์แบบสั้น">
+      many="ตัวอย่างเยอะ ทุกไฟล์ถูกส่งให้ Agent ทุกงาน ยิ่งเยอะยิ่งช้าและเปลืองโควตา แนะนำ 2–5 ไฟล์แบบสั้น"
+      warn={cut && <>⚠ ตัวอย่างรวม {sizeText(words)} เกิน {sizeText(EXAMPLES_READ)} AI อาจอ่านไม่ครบ (ถ้าเปิดรวดเดียวจะเห็นราว{" "}
+        {Math.floor((100 * EXAMPLES_READ) / words)}% · ยิ่งเกินมาก ยิ่งเห็นน้อยลง) · ถ้าอยากให้อ่านครบ ใช้โหมด 🧠 AI คิดอย่างเดียว
+        หรือลดไฟล์ตัวอย่างลง</>}>
       อยู่ในโฟลเดอร์ <code>ตัวอย่าง/</code> อ่านอย่างเดียว · อ้างใน AGENTS.md ได้ เช่น "ดูรูปแบบจาก <code>ตัวอย่าง/{list[0]?.name ?? "ข่าวดี-01.md"}</code>"
       · PDF: Server อ่านข้อความออกมาให้ · รูป: {codex ? "แนบไปกับคำสั่งงานของ Codex" : "Claude เปิดดูเอง"}{" "}
       · กด "ใช้ผลนี้เป็นตัวอย่าง" ในหน้าผลลัพธ์ได้ · แนะนำ 2–5 ไฟล์แบบสั้น

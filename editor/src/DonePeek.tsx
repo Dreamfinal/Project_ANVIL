@@ -7,27 +7,30 @@ import PathDialog from "./PathDialog";
 
 /** The work a box finished in the run being watched (owner 9 Nov 2026: "งานเสร็จ ฉันจะต้องดูได้ … เอาเม้าท์ไปชี้แล้ว
  *  ดูได้ว่ามันเป็นยังไง … มันต้องดูได้ทุกสถานี"): point at the box's counters to see every piece it made, which
- *  way it went, the score the next box gave and the start of its file; click a file to read it in full. */
-export default function DonePeek({ runId, box, done, children }: { runId: string; box: string; done: number; children: React.ReactNode }) {
+ *  way it went, the score the next box gave and the start of its file; click a file to read it in full.
+ *  Of every run the board adds up (phase 8 item 275): the counter is their sum, so the list is too. */
+export default function DonePeek({ runIds, box, done, children }: { runIds: string[]; box: string; done: number; children: React.ReactNode }) {
   const anchor = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [pieces, setPieces] = useState<BoxPiece[] | null>(null);
+  const [pieces, setPieces] = useState<(BoxPiece & { run_id: string })[] | null>(null);
   const [err, setErr] = useState("");
   const [heads, setHeads] = useState<Record<string, string>>({});
   const [reading, setReading] = useState<{ file: { name: string; sha256: string }; got: BoxPiece["input_items"] } | null>(null);
-  const [path, setPath] = useState<string | null>(null);
+  const [path, setPath] = useState<{ runId: string; packet: string } | null>(null);
   const [picture, setPicture] = useState<{ name: string; sha256: string; size: number } | null>(null);
   const loadedFor = useRef("");
   const closeTimer = useRef<number>();
 
+  const runKey = runIds.join(",");
   // load when first shown, and again when the box has finished more since
   useEffect(() => {
     if (!open || done === 0) return;
-    const key = `${runId}|${box}|${done}`;
+    const key = `${runKey}|${box}|${done}`;
     if (loadedFor.current === key) return;
     loadedFor.current = key;
     setErr("");
-    api.boxResults(runId, box).then(async (ps) => {
+    Promise.all(runKey.split(",").map((r) => api.boxResults(r, box).then((ps) => ps.map((p) => ({ ...p, run_id: r }))))).then(async (lists) => {
+      const ps = lists.flat();
       setPieces(ps);
       // the start of what this box itself wrote: its file minus the lines it got (a file that travels the whole
       // flow is long; the part one station added sits deep inside it)
@@ -40,7 +43,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
       }));
       setHeads((h) => ({ ...h, ...firsts }));
     }).catch((e) => setErr((e as Error).message));
-  }, [open, done, runId, box]);
+  }, [open, done, runKey, box]);
 
   const show = () => { window.clearTimeout(closeTimer.current); setOpen(true); };
   const hide = () => { closeTimer.current = window.setTimeout(() => setOpen(false), 250); };
@@ -69,7 +72,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
                     : <span className="badge" title="ยังไม่มีกล่องตรวจให้คะแนนชิ้นนี้">ยังไม่ถูกตรวจ</span>}
                   {p.metrics && <span className="muted small">⏱ {Math.round((p.metrics.seconds ?? 0) / 60 * 10) / 10} นาที · 🪙 {Math.round((p.metrics.tokens ?? 0) / 1000)}k</span>}
                   {p.trace && <span className="muted small">เรื่อง {p.trace.slice(-6)}</span>}
-                  <button className="link small" onClick={() => setPath(p.packet)}
+                  <button className="link small" onClick={() => setPath({ runId: p.run_id, packet: p.packet })}
                     title="ชิ้นนี้ผ่านสถานีไหนมาบ้าง ตั้งแต่ต้นทาง (ข้ามโรงงานด้วย) และแต่ละสถานีทำอะไรออกมา">🧭 ดูเส้นทาง</button>
                 </div>
                 {p.items.filter((it) => !it.name.endsWith(".values.json")).map((it) => isImage(it.name)
@@ -84,7 +87,7 @@ export default function DonePeek({ runId, box, done, children }: { runId: string
           })}
         </div>, document.body)}
       {reading && <FileRead file={reading.file} got={reading.got} onClose={() => setReading(null)} />}
-      {path && <PathDialog runId={runId} packet={path} onClose={() => setPath(null)} />}
+      {path && <PathDialog runId={path.runId} packet={path.packet} onClose={() => setPath(null)} />}
       <ImageViewer item={picture} onClose={() => setPicture(null)} />
     </div>
   );

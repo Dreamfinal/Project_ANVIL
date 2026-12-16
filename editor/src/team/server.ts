@@ -679,6 +679,11 @@ async function route(method: string, path: string, body: () => Promise<unknown>,
     // ---- "ส่งไปโรงงานอื่น": the factories opened to the team, with their inboxes
     if (is("GET", "factories")) return pass("GET", "/api/team/factories");
     // ---- 〰 the pipes as last laid, in the owner's folder (phase 7 item 165): drawn at once when a flow opens
+    // 🏭 the 3D estate (phase 8 item 273)
+    if (is("GET", "flows", null, "scene")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/scene`);
+    if (is("GET", "flows", null, "scene", "live")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/scene/live`);
+    // every run of the factory that goes now, whoever pressed ▶ (phase 8 item 275)
+    if (is("GET", "flows", null, "going")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/going`);
     if (is("GET", "flows", null, "routes")) return pass("GET", `/api/team/flows/${encodeURIComponent(b)}/routes`);
     if (is("PUT", "flows", null, "routes")) return pass("PUT", `/api/team/flows/${encodeURIComponent(b)}/routes`, await body());
     // ---- "แบบการรัน" (one list for everyone, kept on the owner's machine) · "สะสมทุกรอบ"
