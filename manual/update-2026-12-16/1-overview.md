@@ -13,7 +13,11 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
 
 ภาพทีมต่อเครื่องหัวหน้า: `docs/DESIGN-phase7.md:16-28`
 
-ตอนนี้ใช้หลักกับ **โรงงานข่าว** ของคุณTop (ชุด "เฝ้า 1–5" และโรงงานอื่นๆ) ซึ่งเป็น AI ล้วน ไม่ติดต่อคนจริง
+ตอนนี้ใช้หลักกับ **โรงงานข่าว** ของคุณTop ซึ่งเป็น AI ล้วน ไม่ติดต่อคนจริง
+
+- สายหลัก: เฝ้า 1 → 2 → 3 → 4 → 5 → "โรงงานอัพขึ้นเว็บ WCB"
+- เฝ้า 1–5 มีคู่กันโรงงานละสองตัว: ตัวที่ใช้งานจริง (โปรดักชัน) และตัวที่ลงท้ายชื่อด้วย "Dev" ที่ทีมพัฒนาอยู่
+  - แก้ตัวหนึ่งแล้วต้องแก้อีกตัวด้วย ไม่อย่างนั้นของที่แก้จะหายตอนย้าย Dev ขึ้นมา
 
 ## คำศัพท์ (ไทย ↔ ชื่อในโค้ด)
 
@@ -24,7 +28,7 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
 | กล่องแบบฟอร์ม | `executor.answer: "form"` | AI ตอบ JSON ตามแบบ (schema) อย่างเดียว ส่วนกติกา `rules.py` before/after ทำไฟล์ (`editor/src/types.ts:96-99`) |
 | กล่อง Agent | `executor.type: "agent"` | AI (Codex/Claude) ทำงานในโฟลเดอร์งานเองตาม `AGENTS.md` |
 | เกต | gate (`kind: "gate"`) | จุดแยก/รวม/กัก ชนิดทั้งหมดอยู่ที่ `editor/src/types.ts:158` |
-| ท่อ | edge / route | ทางจากพอร์ตขาออกไปพอร์ตขาเข้า (`FlowEdge`, `editor/src/types.ts:269`) |
+| ท่อ | edge / route | ทางจากพอร์ตขาออกไปพอร์ตขาเข้า (`FlowEdge`, `editor/src/types.ts:270`) |
 | ชิ้นงาน / ซอง | packet (`pk_…`) | ของที่ไหลในท่อ: ไฟล์ (`items`) + ค่า (`data`) + `trace` |
 | รอบรัน | run (`run_<key>_…`) | การกด ▶ หนึ่งครั้ง |
 | งาน | job (`job_<key>_…`) | กล่องหนึ่งกล่องทำของหนึ่งชุด หนึ่งครั้ง |
@@ -37,6 +41,7 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
 | 🎫 จองคิว · ⑂ แยกทาง · 📝 วางคำตอบ · 🔌 ส่ง API · 🗂 ตู้เอกสาร | claim · switch · paste · chat API · cabinet | เกตและกล่องพิเศษของเฟส 7 |
 | ห้องผังสด | live room (`server/anvil/live.py`) | หลายคนแก้ผังเดียวกันพร้อมกัน เห็นกันใน 1–2 วินาที |
 | เว็บทีม | team web (`editor/dist-team`) | หน้าจอเดียวกับของเจ้าของ แต่บิ้วด์แบบ `--mode team` |
+| 🏭 นิคม 3D | park (`editor/src/park/`) | โหมดดูโรงงานเป็นภาพ 3 มิติ ดูอย่างเดียว เข้าด้วยการกดโลโก้ค้าง 3 วินาที (ข้อ 273) |
 | สมาชิก | member (`mk_…` key) | คนในทีมที่คุณTopอนุมัติ มีสิทธิ์ view / edit / admin |
 
 ## โฟลเดอร์
@@ -44,10 +49,11 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
 | โฟลเดอร์ | คืออะไร |
 |---|---|
 | `server/anvil/` | Server, ตัวคลี่ผัง (compile), คิวงาน, เครื่องรับงาน ทั้งหมดเป็น Python |
-| `server/tests/` | เทสต์ (`test_runtime.py` ใหญ่สุด ราว 7,600 บรรทัด) |
+| `server/tests/` | เทสต์ (`test_runtime.py` ใหญ่สุด ราว 7,800 บรรทัด) |
 | `server/aitool/` | 🧰 เครื่องมือ AI ของทีม (MCP แบบ stdio) ให้ Claude/Codex ของทีมแก้โรงงานผ่าน Server |
 | `server/anvil_lint.py` + `server/lint_baseline.json` | ด่านตรวจโค้ด L1–L5 (ดู [4-api-contract.md](4-api-contract.md)) |
 | `editor/src/` | หน้าจอ React + TypeScript + React Flow |
+| `editor/src/park/` | 🏭 โหมดนิคม 3D (three.js แยกไฟล์ หน้าผังไม่ต้องโหลด) |
 | `editor/src/team/` | ส่วนที่ใช้เฉพาะเว็บทีม (Pyodide, ต่อเครื่องหัวหน้า, ตัวติดตั้ง) |
 | `docs/` | บันทึกการออกแบบรายเฟส คู่มือเว็บทีม (`guide-team-web.md`) คู่มือเครื่องรับงาน (`guide-worker.md`) และรูปแบบไฟล์ผัง (`flow-format.md`) |
 | `scripts/` | เปิด/ปิด MongoDB (`mongo-start.ps1`), เปิดทั้งชุด (`start-anvil.ps1`), บ้านจำลอง (`far_house_proxy.py`) |
@@ -56,8 +62,6 @@ ANVIL (Agent Network Visual Integration Layer) คือโปรแกรมส
 | `mockups/`, `examples/`, `edge-feed-test/` | ของทดลองและตัวอย่าง |
 
 ## ติดตั้งครั้งแรก
-
-ย้ายมาจาก `README.md` ฉบับเดิมที่ราก (ก่อน 8 ธ.ค. 2569 · ดูฉบับเต็มได้ใน git history)
 
 | ต้องติดตั้ง | รุ่น | ใช้ทำอะไร | ติดตั้งด้วย |
 |---|---|---|---|
@@ -88,8 +92,11 @@ server\.venv\Scripts\python server\run_api.py    # Server พอร์ต 8790
 cd editor; npm run dev                           # หน้าจอเจ้าของ http://localhost:5173
 ```
 
-- หรือใช้ `scripts/start-anvil.ps1` ที่เปิดทั้งสามอย่างให้
-- พอร์ต Server มาจาก `ANVIL_PORT` (ค่าเริ่ม 8790, `server/anvil/api.py:5020`)
+- **บนเครื่องของคุณTop ใช้ `scripts/start-anvil.ps1` เท่านั้น** เปิดทั้งสามอย่างให้ และข้ามตัวที่เปิดอยู่แล้ว
+  - Windows เรียกให้เองตอนเข้าเครื่อง (ทางลัดในโฟลเดอร์ Startup) ดูผลที่ `data/start-anvil.log`
+  - ห้ามเปิด mongod, `run_api.py` หรือ vite ตรงๆ จากเทอร์มินัลของแอป AI แอปปิดหรืออัปเดตเมื่อไหร่ ANVIL จะดับตาม (เกิดจริง 11 พ.ย. 2569)
+  - ปล่อยให้สคริปต์ทำจนจบ (ไม่ถึง 2 นาที) หยุดกลางทางแล้วฐานข้อมูลกับ Server จะดับ (เกิดจริง 9 ธ.ค. 2569)
+- พอร์ต Server มาจาก `ANVIL_PORT` (ค่าเริ่ม 8790, `server/anvil/api.py:5119`)
 - ฐานข้อมูลมาจาก `server/anvil/db.py:17-18`
 - เครื่องรับงานของเครื่องนี้: แท็บ "เครื่อง" → **เปิด Worker เครื่องนี้** (หรือกด ▶ แล้วระบบเปิดให้เองเมื่อไม่มีเครื่องว่าง)
 
@@ -142,7 +149,7 @@ cd ../editor && npx tsc --noEmit
 ## กติกาหลักที่ต้องจำ (ย่อจาก `AGENTS.md`)
 
 1. **โค้ดเดิมคือตัวอย่างที่ AI รุ่นต่อไปจะลอก**
-   - ลอกจากตัวอย่างที่ถูกเท่านั้น: ครอบครัวคำสั่ง 📦 stock (`server/anvil/api.py:2134-2178`), แบบฟอร์มใน `server/anvil/bodies.py`, และ `Pick`/`ALL` ใน `editor/src/api.ts:518-519`
+   - ลอกจากตัวอย่างที่ถูกเท่านั้น: ครอบครัวคำสั่ง 📦 stock (`server/anvil/api.py:2156-2200`), แบบฟอร์มใน `server/anvil/bodies.py`, และ `Pick`/`ALL` ใน `editor/src/api.ts:524-525`
    - เปลี่ยนแบบเก่าเป็นแบบใหม่ทั้งครอบครัวในคราวเดียว
 2. **API ต้องใช้ผิดได้ยาก**
    - ค่าผิดต้องถูกปฏิเสธเป็นภาษาไทย ห้ามเดา
@@ -153,16 +160,18 @@ cd ../editor && npx tsc --noEmit
 4. **บัญชียกเว้นของ lint ลดได้อย่างเดียว** ตอนนี้ `server/lint_baseline.json` เป็น `{}` แปลว่าไม่มีของเก่าค้างเลย
 5. **คอมมิทเมื่อคุณTopสั่งเท่านั้น** ห้าม push เว้นแต่คุณTopสั่ง และห้ามสลับ branch
 
-## ระบบใหญ่แค่ไหน (8 ธ.ค. 2569)
+## ระบบใหญ่แค่ไหน (16 ธ.ค. 2569)
 
-- คำสั่ง HTTP 333 คำสั่ง ทั้งหมดอยู่ใน `server/anvil/api.py` (ราว 5,000 บรรทัด)
-  - ของเจ้าของ 177 · ของทีม 126 · ของเครื่องรับงาน 18 · ที่ใครก็เรียกได้ 10
+- คำสั่ง HTTP 339 คำสั่ง ทั้งหมดอยู่ใน `server/anvil/api.py` (ราว 5,100 บรรทัด)
+  - ของเจ้าของ 180 · ของทีม 129 · ของเครื่องรับงาน 18 · ของไฟล์ 3 · ที่ใครก็เรียกได้ 10 (ซ้ำกับของทีม 1)
+- โค้ด Server และหน้าจอราว 63,000 บรรทัด ไม่รวมเทสต์
 - ไฟล์ใหญ่ที่สุด:
-  - `server/anvil/worker.py` (ราว 3,800 บรรทัด)
-  - `server/anvil/queue.py` (ราว 3,700)
-  - `server/anvil/stock.py` (ราว 2,000)
-  - `server/anvil/bodies.py` (ราว 1,800, มีแบบฟอร์ม 165 แบบ)
-- บันทึกการออกแบบ (sweep 8 ธ.ค. 2569 · สารบัญอยู่ที่ `docs/README.md`):
-  - **ข้อใหม่เขียนที่ `docs/DESIGN-phase8.md`** เลขข้อต่อจาก 270 และมีรายการของที่ยังค้างจริง
-  - `docs/DESIGN-phase7.md` (ปิดแล้ว ราว 420 บรรทัด) สรุปข้อ 0–270 ข้อละบรรทัดในหัวข้อ 11 (`docs/DESIGN-phase7.md:198`)
+  - `server/anvil/queue.py` (ราว 4,000 บรรทัด)
+  - `server/anvil/worker.py` (ราว 3,800)
+  - `server/anvil/stock.py` (ราว 2,100)
+  - `server/anvil/bodies.py` (ราว 1,800, มีแบบฟอร์ม 164 แบบ)
+- โรงงานที่ยังใช้อยู่ 43 แห่ง · สมาชิกทีมที่อนุมัติแล้ว 8 คน (แอดมิน 2)
+- บันทึกการออกแบบ (สารบัญอยู่ที่ `docs/README.md`):
+  - **ข้อใหม่เขียนที่ `docs/DESIGN-phase8.md`** และมีรายการของที่ยังค้างจริง
+  - `docs/DESIGN-phase7.md` (ปิดแล้ว) สรุปข้อ 0–270 ข้อละบรรทัดในหัวข้อ 11 (`docs/DESIGN-phase7.md:198`)
   - บันทึกเต็มของเฟสเก่าอยู่ใน `docs/archive/`

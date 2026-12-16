@@ -17,15 +17,18 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 **`key` ของโรงงานมาจากไหน:**
 
 - ทะเบียนโรงงานคือ collection `factory_dbs` ในฐานกลาง (`REGISTRY`, `store.py:58`) มีดัชนีไม่ซ้ำที่ `name`
-- `store.for_flow(db, ชื่อโรงงาน)` (`store.py:255-282`) ทำตามลำดับ:
+- `store.for_flow(db, ชื่อโรงงาน)` (`store.py:255-287`) ทำตามลำดับ:
   - หาทะเบียนจากชื่อ
-  - ถ้าไม่มี สร้าง key ใหม่ = `uuid4().hex[:8]` (`store.py:267`)
+  - ถ้าไม่มี สร้าง key ใหม่ = `uuid4().hex[:8]` (`store.py:268`)
   - บันทึก `{_id: key, name, db, created_at}`
   - สร้างดัชนี และเขียน `about = {_id: "factory", key, name}` ลงฐานของโรงงาน
-- **เปลี่ยนชื่อโรงงาน:** ใช้ `store.rename` (`store.py:500-518`) key เดิมไม่เปลี่ยน
-- **ลบโรงงาน:** ใช้ `store.retire` (`store.py:521-536`)
+- **เปลี่ยนชื่อโรงงาน:** ใช้ `store.rename` (`store.py:505-523`) key เดิมไม่เปลี่ยน
+- **ลบโรงงาน:** ใช้ `store.retire` (`store.py:526-541`)
   - ไม่ได้ลบฐานทิ้ง แค่ติด `deleted_at` และเปลี่ยนชื่อเป็น "… · ลบแล้ว <key>"
-  - โค้ดที่วนทุกโรงงานกรองด้วย `LIVE = {"deleted_at": {"$exists": False}}` (`store.py:291`)
+  - `for_flow` ไม่เปิดโรงงานที่ลบแล้ว (ข้อ 280, `store.py:281`): `create=False` ได้ `None` · `create=True` ถูกปฏิเสธ
+    - ก่อนหน้านี้ สคริปต์ที่ไล่ทุกแถวใน `factory_dbs` เองทำให้ฐานเปล่ากลับมา 77 ฐาน
+    - สคริปต์ที่ต้องไล่ทุกโรงงาน ให้ใช้ `store.all_factories(db)`
+  - โค้ดที่วนทุกโรงงานกรองด้วย `LIVE = {"deleted_at": {"$exists": False}}` (`store.py:296`)
 - **id ของรอบ งาน และเวอร์ชัน มี key ของโรงงานติดอยู่** เช่น `run_<key>_<hex>` (`scoped_id`, `store.py:156-159`)
   - หาเจอโดยไม่ต้องถามทุกโรงงาน
   - ใช้ผ่าน `store.on` / `queue.on_run` / `on_job` / `on_version` (`server/anvil/queue.py:145-164`)
@@ -38,25 +41,25 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 - `CentralDB` (`store.py:118-134`) คือฐานกลางที่ Server ถือ (`guarded`, ใช้ที่ `db.py:147`)
   - ถ้าขอ `runs`, `jobs`, `packets` … จะได้ `WrongDatabase` ทันที (`store.py:114-130`)
 - `store.plain(db)` (`store.py:144-149`) ปิดการปฏิเสธนี้
-  - ใช้ได้แค่ตัวย้ายข้อมูลครั้งเดียว (`migrate`, `store.py:631`) กับระบบสำรองข้อมูล
+  - ใช้ได้แค่ตัวย้ายข้อมูลครั้งเดียว (`migrate`, `store.py:636`) กับระบบสำรองข้อมูล
 - lint **L4** จับกรณีเขียนตรงๆ ตั้งแต่ตอนเขียนโค้ด (`server/anvil_lint.py:214-244`)
 
 ## 2. Collection ในฐานกลาง (`anvil`)
 
 | Collection | โมดูลที่ดูแล | ใช้ทำอะไร |
 |---|---|---|
-| `factory_dbs` | `store.py:269, 529` | ทะเบียนโรงงาน (+ `off` ปุ่ม ⏸, `run_at`, `deleted_at`) |
-| `workers` | `queue.py:2032` (`register_worker`) | เครื่องรับงาน: กุญแจ (เก็บแค่ sha) ป้าย อนุมัติ ถอนสิทธิ์ รุ่นชุดโปรแกรม |
-| `members` | `members.py:79` | สมาชิกทีม: สถานะ สิทธิ์ (`ROLES`, `members.py:29`) และ sha ของกุญแจ |
-| `settings` | `teamshare.py:44` (`team_share`), `panelstore.py:25` (`panel_main`), `store.py:643` | ค่าทั้ง Server เช่น โรงงานที่เปิดให้ทีม |
-| `run_presets` | `api.py:3321` | แบบการรันที่บันทึกไว้ |
+| `factory_dbs` | `store.py:270, 534` | ทะเบียนโรงงาน (+ `off` ปุ่ม ⏸, `run_at`, `deleted_at`) |
+| `workers` | `queue.py:2170` (`register_worker`) | เครื่องรับงาน: กุญแจ (เก็บแค่ sha) ป้าย อนุมัติ ถอนสิทธิ์ รุ่นชุดโปรแกรม |
+| `members` | `members.py:86` | สมาชิกทีม: สถานะ สิทธิ์ (`ROLES`, `members.py:29`) และ sha ของกุญแจ |
+| `settings` | `teamshare.py:44` (`team_share`), `panelstore.py:25` (`panel_main`), `store.py:648` | ค่าทั้ง Server เช่น โรงงานที่เปิดให้ทีม |
+| `run_presets` | `api.py:3359` | แบบการรันที่บันทึกไว้ |
 | `flow_schedules`, `gate_controls` | `gates.py:529`, `gates.py:489` | เวลาของเกตนาฬิกา · สวิตช์จริงของวาล์ว |
 | `factory_inbox`, `run_groups` | `factories.py:168`, `factories.py:106` | ชิ้นที่ส่งข้ามโรงงาน · รันหลายโรงงานพร้อมกัน |
 | `memory_buckets`, `memory_entries`, `memory_keys` | `memory.py:313-324` | 🛢 ถังจำ **ใช้ร่วมทุกโรงงานตามชื่อถัง** |
 | `comment_requests` | `comments.py:203` | คิวคำขอคำชี้แจง |
 | `doc_store`, `doc_urls`, `doc_wanted` | `docstore.py:408-453` | 📄 คลังเอกสาร (PDF/หน้าเว็บเป็นข้อความ) |
 | `notice`, `read_links` | `notice.py:49`, `readlink.py:29` | 📢 ประกาศ · 🔗 ลิงก์อ่านของกล่องเก็บของ |
-| `flow_renames`, `team_made`, `share_imports` | `teamshare.py:27`, `api.py:672`, `api.py:1024` | ชื่อเก่า→ใหม่ · โรงงานที่ทีมสร้าง · ของที่นำเข้าจากเว็บทีม |
+| `flow_renames`, `team_made`, `share_imports` | `teamshare.py:27`, `api.py:692`, `api.py:1043` | ชื่อเก่า→ใหม่ · โรงงานที่ทีมสร้าง · ของที่นำเข้าจากเว็บทีม |
 | `tool_uploads`, `agent_past` | `toolchange.py:589-593`, `past.py:89` | ไฟล์ที่เครื่องมือ AI อัป (หมดอายุ 2 วัน) · Agent รุ่นเก่า |
 | `blobs.files`, `blobs.chunks` | `blobs.py:33-35` | คลังไฟล์ GridFS (หัวข้อ 4) |
 
@@ -67,21 +70,21 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 | Collection | เขียนที่ | ใช้ทำอะไร |
 |---|---|---|
 | `flow_versions` | `queue.py:202` (`publish`) | ผังที่เผยแพร่แล้วพร้อมผลคลี่ (`compiled`) แต่ละรอบรันใช้เวอร์ชันของตัวเอง |
-| `runs` | `queue.py:856` | รอบรัน |
-| `jobs` | `queue.py:1819` (`_new_job`) | งานในคิว |
-| `packets` | `queue.py:1902-1913` (`send`) | ชิ้นงานที่ไหลในท่อ |
-| `join_buffers`, `gate_held`, `gate_timers`, `gate_seen` | `queue.py:1762`, `gates.py:71-159` | ของที่รอจับคู่ ของที่เกตกักไว้ ตัวจับเวลา เครื่องหมาย "มาก่อนได้ก่อน" |
-| `series_locks`, `series_done` | `queue.py:973-976` | ล็อกตอนปิดชุดของรอบ |
-| `receipts` | `queue.py:2515` | ใบรับของคำสั่งจากเครื่องรับงาน กันทำซ้ำเมื่อส่งซ้ำ |
-| `box_counters` | `queue.py:2331` | นับงานที่กำลังทำของแต่ละกล่อง (ทำพร้อมกันไม่เกิน n) |
+| `runs` | `queue.py:907` | รอบรัน |
+| `jobs` | `queue.py:1957` (`_new_job`) | งานในคิว |
+| `packets` | `queue.py:2040-2051` (`send`) | ชิ้นงานที่ไหลในท่อ |
+| `join_buffers`, `gate_held`, `gate_timers`, `gate_seen` | `queue.py:1900`, `gates.py:71-159` | ของที่รอจับคู่ ของที่เกตกักไว้ ตัวจับเวลา เครื่องหมาย "มาก่อนได้ก่อน" |
+| `series_locks`, `series_done` | `queue.py:1033-1036` | ล็อกตอนปิดชุดของรอบ |
+| `receipts` | `queue.py:2704` | ใบรับของคำสั่งจากเครื่องรับงาน กันทำซ้ำเมื่อส่งซ้ำ |
+| `box_counters` | `queue.py:2514` | นับงานที่กำลังทำของแต่ละกล่อง (ทำพร้อมกันไม่เกิน n) |
 | `edit_log`, `edit_points` | `history.py:197, 234` | ประวัติการแก้ผัง · จุดย้อน และ 💾 ช่องบันทึก 10 ช่อง (`SLOTS`, `history.py:39`) |
 | `notes`, `note_hist` | `notes.py:80, 86` | 📝 Note ของโรงงาน และประวัติ |
-| `memory_hits`, `claim_lists` | `memory.py:330, 458` | ถังจำทำอะไรกับชิ้นไหน · รายชื่อของเกต 🎫 จองคิว |
+| `memory_hits`, `claim_lists` | `memory.py:330, 482` | ถังจำทำอะไรกับชิ้นไหน · รายชื่อของเกต 🎫 จองคิว |
 | `stock_log` | `stock.py:90` | 🕘 ใครแบ็กอัป/คืน/ลบอะไรที่กล่องไหน (30 วัน) |
 | `change_requests`, `box_past` | `toolchange.py:1319`, `past.py:89` | คำขอแก้จากเครื่องมือ AI (หมดอายุ 24 ชม.) · ของเดิมในกล่อง |
 | `agents`, `agents_undo` | `agents.py:202, 377` | 📚 คลัง Agent ของโรงงาน และของที่เพิ่งลบ (เลิกทำได้ 1 วัน) |
 | `disclosure_scans`, `disclosure_rows` | `disclosures.py:77, 133` | ดัชนีประกาศร่วมของโรงงานข่าว |
-| `about` | `store.py:279` | บอกว่าฐานนี้เป็นของโรงงานไหน |
+| `about` | `store.py:280` | บอกว่าฐานนี้เป็นของโรงงานไหน |
 
 **ของที่ไม่ได้เป็น collection แยก:**
 
@@ -109,15 +112,15 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
     - sha ปรากฏในเอกสารใดๆ ของทุกฐาน (รวมโรงงานที่ลบแล้ว, `_named_in_databases`, `blobs.py:164`)
     - หรือปรากฏในไฟล์ผังบนดิสก์
     - หรือถูกใช้ภายใน 7 วัน (`GRACE`, `blobs.py:36`)
-  - รันด้วยมือเท่านั้น: `GET /api/files/unused` และ `POST /api/files/unused/delete` (`api.py:4103-4122`)
-  - ต้องมีชุดสำรองที่ใหม่กว่า 24 ชม. ก่อน (`SWEEP_BACKUP_HOURS`, `api.py:4082`)
+  - รันด้วยมือเท่านั้น: `GET /api/files/unused` และ `POST /api/files/unused/delete` (`api.py:4199-4218`)
+  - ต้องมีชุดสำรองที่ใหม่กว่า 24 ชม. ก่อน (`SWEEP_BACKUP_HOURS`, `api.py:4178`)
   - เหตุผลที่ต้องผ่าน `blobs.py` เท่านั้น: โค้ดที่ดู `blobs.files` เองแล้วค่อยเขียนอ้างอิง จะชนกับตัวกวาด (`blobs.py:17-18`)
 
 ## 5. การลบและการสำรอง
 
 - **ลบชิ้นงาน = ติดป้าย ไม่ได้ลบจริง**
-  - packets ได้ `deleted: True, deleted_at` (`stock.py:914-915`)
-  - งานที่พักไว้ได้ `CANCELLED` + `deleted` (`stock.py:918`)
+  - packets ได้ `deleted: True, deleted_at` (`stock.py:956-957`)
+  - งานที่พักไว้ได้ `CANCELLED` + `deleted` (`stock.py:960`)
   - ตัวอ่านทุกตัวกรอง `"deleted": {"$ne": True}`
 - **ตัวกวาดของที่ติดป้ายลบ** ไม่ได้อยู่ในโค้ด ANVIL
   - คุณTopทำเองตามขั้นใน `docs/handoff-ลบและคอมแพคฐานข้อมูล.md` (§3 และสคริปต์ 6.2)
@@ -140,20 +143,20 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 **ผัง (`anvil-flow/1`)**
 - ตัวอย่างเต็มอยู่ที่ `docs/flow-format.md:5-33`
 - ชนิดใน TypeScript:
-  - `Flow` (`editor/src/types.ts:270`) = `{schema, name, nodes, edges}`
-  - `FlowNode` (`types.ts:246-268`): `kind` เป็น box / group / gate / sticker
+  - `Flow` (`editor/src/types.ts:271`) = `{schema, name, nodes, edges}`
+  - `FlowNode` (`types.ts:247-269`): `kind` เป็น box / group / gate / sticker
   - `Executor` (`types.ts:59-107`)
-  - `GateConfig` (`types.ts:162-213`)
+  - `GateConfig` (`types.ts:162-214`)
 
 **เวอร์ชันที่เผยแพร่** (`queue.py:201-202`): `{_id: v_<key>_…, name, flow, compiled, created_at}`
-- `compiled` = ผลของ `compile_flow`: `{boxes, gates, routes, upstream, entries, entry_ports, sinks, issues, ok}` (`compile.py:683-693`)
+- `compiled` = ผลของ `compile_flow`: `{boxes, gates, routes, upstream, entries, entry_ports, sinks, issues, ok}` (`compile.py:686-696`)
 
-**รอบรัน (run)** (`queue.py:825-852`)
+**รอบรัน (run)** (`queue.py:876-903`)
 - ช่องหลัก: `_id`, `version_id`, `name`, `ai`, `inputs`, `range`, `workers`, `box_workers`, `member`/`admin`/`by`, `loop`, `series`, `counters`
-- ช่องที่เพิ่มทีหลัง: `held`/`stop` (`queue.py:1342`) และ `cancelled` (`queue.py:3616`)
-- **ไม่มีช่อง "จบแล้ว"** สถานะคำนวณใหม่ทุกครั้งที่ถาม (`_status_of`, `queue.py:2920`)
+- ช่องที่เพิ่มทีหลัง: `held`/`stop` (`queue.py:1479`) และ `cancelled` (`queue.py:3818`)
+- **ไม่มีช่อง "จบแล้ว"** สถานะคำนวณใหม่ทุกครั้งที่ถาม (`_status_of`, `queue.py:3109`)
 
-**งาน (job)** (`queue.py:1819-1838`)
+**งาน (job)** (`queue.py:1957-1976`)
 - ช่องหลัก:
   - `run_id`, `box`
   - `inputs{port: [packet ids]}`, `trace`, `took`
@@ -165,8 +168,8 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 - สถานะที่เป็นไปได้: READY · HELD · CLAIMED · DONE · FAILED · DEAD · CANCELLED
 
 **ชิ้นงาน (packet)**
-- ช่องหลัก: `{_id: pk_…, run_id, trace, origin, items, data, hops}` (`queue.py:903-904`)
-- `origin{box, port, job, n}` บอกว่างานไหนทำออกมา (`queue.py:2001-2002`)
+- ช่องหลัก: `{_id: pk_…, run_id, trace, origin, items, data, hops}` (`queue.py:956-957`)
+- `origin{box, port, job, n}` บอกว่างานไหนทำออกมา (`queue.py:2139-2140`)
 - `sink: True` = ผลท้ายผัง
 - `dropped` + `drop_reason` = ตกหล่น เช่น เจอวาล์วปิด
 - `sent_to` = ส่งไปโรงงานอื่นแล้ว

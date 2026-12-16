@@ -23,7 +23,7 @@
 ## 1. Server (`server/anvil/api.py`)
 
 - **ทางเข้า:** `server/run_api.py` เรียก `anvil.api.main()`
-  - uvicorn ฟังที่ `ANVIL_HOST` (ค่าเริ่ม 127.0.0.1) พอร์ต `ANVIL_PORT` (ค่าเริ่ม 8790) ที่ `server/anvil/api.py:5016-5027`
+  - uvicorn ฟังที่ `ANVIL_HOST` (ค่าเริ่ม 127.0.0.1) พอร์ต `ANVIL_PORT` (ค่าเริ่ม 8790) ที่ `server/anvil/api.py:5115-5126`
 - **ตัว app:** `FastAPI(...)` ที่ `server/anvil/api.py:275`
   - ชั้นกลาง (middleware) มี:
     - `GunzipBody` (`api.py:278`) คลายคำสั่งที่บีบมา
@@ -39,11 +39,16 @@
   - สำรองข้อมูลทุก 24 ชม. (`ANVIL_BACKUP_HOURS`, `api.py:202`) ไปที่ `data/backups`
   - เปิด tunnel และเครื่องรับงานของเครื่องนี้คืนถ้าเคยเปิดไว้ (`api.py:252-267`)
 - **thread pool** 100 ช่องสำหรับคำสั่งแบบ `def` ธรรมดา (`ANVIL_THREADS`, `api.py:52`)
+- **คำถามที่หน้าจอถามซ้ำๆ** ผ่าน `server/anvil/polls.py` (ข้อ 278)
+  - คำถามเดียวกันที่หลายหน้าถามพร้อมกัน คิดครั้งเดียวแล้วแจกทุกหน้า (`ask`, `polls.py:42`) คำตอบคิดหลังถามเสมอ ไม่ใช่ของเก่า
+  - คิดพร้อมกันไม่เกิน 3 เรื่อง (`AT_ONCE`, `polls.py:25`) บน thread แยก หน้าจอจึงไม่แย่งคิวกับเครื่องที่ขอรับงานหรือส่งผล
+  - ใช้กับสถานะรอบ, ของที่คาอยู่, สถิติ, รายการโปรเจกต์, pulse, เครื่อง และ stamp เจ้าของกับทีมใช้คำตอบเดียวกัน
+  - คำสั่งอ่านที่หน้าจอต้องถามซ้ำบ่อยๆ ให้ใช้ทางนี้ ส่วนที่ต่างกันต่อคนให้เติมทีหลัง ห้ามแก้ของที่ `ask` คืนมา
 - **โมดูลหลักที่ Server เรียก:**
 
 | โมดูล | หน้าที่ |
 |---|---|
-| `compile.py` | คลี่ผัง (กรุ๊ป → ท่อตรง) ตรวจผัง ใส่ป้ายเครื่องที่ต้องใช้ (`compile_flow`, `compile.py:108`) |
+| `compile.py` | คลี่ผัง (กรุ๊ป → ท่อตรง) ตรวจผัง ใส่ป้ายเครื่องที่ต้องใช้ (`compile_flow`, `compile.py:111`) |
 | `flowcheck.py` | `compile_flow` + ตรวจแผงควบคุม + ท่อข้ามโรงงาน (`check`, `flowcheck.py:16`) |
 | `queue.py` | เผยแพร่ผัง เริ่มรอบ สร้างงาน หยิบงาน รับผล ส่งต่อท่อ หยุด/ยกเลิก |
 | `gates.py` | ทุกเกตตอนรัน (`gate_receive`, `gates.py:55`) |
@@ -57,6 +62,8 @@
 | `memory.py`, `cabinet.py`, `chatbox.py`, `notes.py`, `lineage.py`, `history.py` | ถังจำ · ตู้เอกสาร · 🔌 ส่ง API / 📝 วางคำตอบ · Note · 🧭 เส้นทาง / 🌳 Family tree · ประวัติการแก้และช่องบันทึก |
 | `installer.py`, `gateway.py`, `discovery.py`, `ed25519.py` | ชุดติดตั้งเครื่องรับงาน · Cloudflare tunnel · ประกาศที่อยู่ Server แบบมีลายเซ็น |
 | `toolchange.py`, `toolkit.py` | 🧰 เครื่องมือ AI ของทีม |
+| `polls.py` | คำถามซ้ำๆ ของหน้าจอ คิดครั้งเดียวแจกทุกหน้า (ข้อ 278) |
+| `scene.py` | ภาพของโรงงานสำหรับโหมดนิคม 3D: ผังที่ไม่มีเนื้องาน และงานในมือของทุกรอบ (ข้อ 273) |
 | `backup.py` | สำรองและกู้คืน |
 | `bodies.py` | แบบฟอร์มตรวจค่าของทุกคำสั่ง |
 
@@ -89,8 +96,9 @@
   - ถาม `/api/health` ว่า `server_id` ตรงกับที่จำไว้ตอนเข้าร่วม (`worker.py:3548-3589`)
   - จากนั้นจึงส่งกุญแจไป
 - **เครื่องรับงานของเครื่อง Server เอง:**
-  - เปิดผ่าน `POST /api/local-worker` (`api.py:4191`) ด้วย `--no-claude --parent-pid <Server>` (`api.py:4223-4231`)
+  - เปิดผ่าน `POST /api/local-worker` (`api.py:4287`) ด้วย `--no-claude --parent-pid <Server>` (`api.py:4319-4330`)
   - ตายตาม Server เสมอ
+  - ใช้ความสำคัญต่ำกว่าปกติ (`BELOW_NORMAL_PRIORITY_CLASS`, `api.py:4329`) CPU เต็มเมื่อไร Server กับฐานข้อมูลได้ก่อน (ข้อ 278)
   - ใช้ไฟล์ชุดเดียวกับ Server จึงไม่อัปเดตตัวเอง
 - **เครื่องของทีม:**
   - ติดตั้งที่ `%LOCALAPPDATA%\ANVIL-Worker` บน Windows (`server/anvil/installer.ps1:16`) หรือ `~/Library/Application Support/ANVIL-Worker` บน Mac (`server/anvil/installer_mac.sh:16`)
@@ -99,29 +107,39 @@
 ## 4. หน้าจอ (`editor/`)
 
 - React 18 + TypeScript + Vite + React Flow (`@xyflow/react`)
-- **หน้าจอเจ้าของ:** `npm run dev` พอร์ต 5173 ส่ง `/api` ต่อไปที่ `127.0.0.1:8790` (`editor/vite.config.ts:60, 68-69`)
+- **หน้าจอเจ้าของ:** `npm run dev` พอร์ต 5173 ส่ง `/api` ต่อไปที่ `127.0.0.1:8790` (`editor/vite.config.ts:66, 74-75`)
   - เป็น vite สด แก้ไฟล์แล้วหน้าของคุณTopได้ของใหม่ทันที
+  - ใช้สายที่ต่อกับ Server ซ้ำ (`toServer`, `editor/vite.config.ts:10`) ไม่เปิดสายใหม่ทุกคำถาม
 - **ไฟล์ที่ควรรู้:**
 
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `editor/src/App.tsx` | หน้าหลัก: เปิดโปรเจกต์ บันทึก ▶ รัน ห้องผังสด (ราว 77 จุดที่แยกโหมดทีม) |
-| `editor/src/api.ts` | ทุกคำสั่งที่หน้าจอเรียก (`Pick`/`ALL` ที่ `api.ts:518-519`) |
+| `editor/src/api.ts` | ทุกคำสั่งที่หน้าจอเรียก (`Pick`/`ALL` ที่ `api.ts:524-525`) |
 | `editor/src/types.ts` | ชนิดข้อมูลของผัง กล่อง เกต executor |
 | `editor/src/live.ts` | ฝั่งหน้าจอของห้องผังสด |
 | `editor/src/RunDialog.tsx`, `RunPanel.tsx` | หน้าต่าง ▶ รัน และแถบรัน |
 | `editor/src/Inspector.tsx` | แถบตั้งค่ากล่อง |
 | `editor/src/StockDialog.tsx` | 📦 ของที่คาอยู่ (ตัวอย่างที่ถูกของการเรียก `Pick`) |
 | `editor/src/PathDialog.tsx`, `FamilyTree.tsx` | 🧭 เส้นทาง และ 🌳 Family tree (ข้อ 270) |
+| `editor/src/runMemory.ts` | รอบที่กดในเบราว์เซอร์นี้ · รอบของคนอื่นถามจาก Server ไม่จำไว้ (ข้อ 275) |
+| `editor/src/park/` | 🏭 โหมดนิคม 3D (ข้อ 273) |
 | `editor/src/agents/` | 📚 คลัง Agent (`useLibrary.ts`, `AgentShelf.tsx`, `AgentEditor.tsx`, `unsaved.ts`) |
+
+**🏭 โหมดนิคม 3D (ข้อ 273):**
+
+- กดโลโก้ค้าง 3 วินาที (`editor/src/park/HoldBrand.tsx`) หน้าโหลดใหม่แล้ว `main.tsx` เปิด `ParkApp` แทน `App` (`editor/src/main.tsx:23`) · Esc = กลับหน้าผัง
+- ดูอย่างเดียว: ไม่เข้าห้องผังสด และเรียกเฉพาะ GET (`/api/flows/{name}/scene` และ `/scene/live`)
+- นิคมแรกผูกกับชื่อกลุ่มโปรเจกต์ "โรงงานเฝ้าคู่แข่ง" (`ESTATES` ใน `editor/src/park/mode.ts`) ถ้าเปลี่ยนชื่อกลุ่มต้องแก้ตรงนี้ด้วย
+- three.js อยู่ในไฟล์แยก คนที่ไม่เปิดโหมดนี้ไม่ต้องโหลด ใช้ในเว็บทีมได้ด้วย
 
 ## 5. เว็บทีม (`editor/src/team/` → `editor/dist-team`)
 
 - **โค้ดชุดเดียวกับหน้าจอเจ้าของ** แยกโหมดด้วยตัวแปรตอนบิ้วด์
   - `VITE_ANVIL_TEAM=1` ใน `editor/.env.team` ถูกอ่านเมื่อสั่ง `vite --mode team`
   - ตัวแปรนี้กลายเป็น `TEAM` ที่ `editor/src/team/mode.ts:4`
-- **ตอนเปิดหน้า:** `editor/src/main.tsx:11` เรียก `installTeamServer()`
-  - ฟังก์ชันนี้ครอบ `window.fetch` (`editor/src/team/server.ts:767-788`) ให้ทุก `/api/...` ที่หน้าจอเรียกถูกตอบในเบราว์เซอร์ก่อน (`route`, `server.ts:295`) แล้วเลือกทางใดทางหนึ่ง:
+- **ตอนเปิดหน้า:** `editor/src/main.tsx:16` เรียก `installTeamServer()`
+  - ฟังก์ชันนี้ครอบ `window.fetch` (`editor/src/team/server.ts:772-793`) ให้ทุก `/api/...` ที่หน้าจอเรียกถูกตอบในเบราว์เซอร์ก่อน (`route`, `server.ts:295`) แล้วเลือกทางใดทางหนึ่ง:
     - ตอบจาก IndexedDB (`team/store.ts`)
     - ตรวจผังด้วย Python ในเบราว์เซอร์
     - ส่งต่อไปเครื่องหัวหน้าที่ `/api/team/...` พร้อมหัว `X-Member-Key` (`memberCall`, `editor/src/team/member.ts:248`)
@@ -137,19 +155,23 @@
   - `editor/src/team/fresh.ts` เทียบ build id กับ `/version.json`
   - `OldPageBar.tsx` ขึ้นแถบให้โหลดหน้าใหม่
 - **ทางเข้าจากบ้านอื่น:**
-  - ที่อยู่หลักของทีม dev หรือ Cloudflare quick tunnel ที่ `server/anvil/gateway.py` เปิดด้วย `cloudflared`
+  - ที่อยู่หลักของทีม dev หรือ Cloudflare quick tunnel ที่ `server/anvil/gateway.py` เปิดด้วย `cloudflared` (ตัวสำรอง)
+  - ลิงก์ Cloudflare (ข้อ 279):
+    - ขอที่อยู่ใหม่ไม่ได้ จะเว้นนานขึ้นทุกครั้ง สูงสุด 10 นาที (`pause_after`, `gateway.py:106`) ขอถี่เกินไปแล้ว Cloudflare ปฏิเสธไม่หยุด
+    - ถ้า Server บนเครื่องเองตอบช้า เก็บลิงก์เดิมไว้ ไม่ขอใหม่ (`_home_answers`, `gateway.py:324`)
+    - เปิด Server ใหม่แล้วใช้ลิงก์เดิมต่อถ้ายังใช้ได้ (`_adopt`, `gateway.py:289`) ปิดลิงก์จริงได้จากหน้าจอเท่านั้น
   - คำขอที่ผ่าน tunnel **ไม่นับเป็นเครื่องเจ้าของ** เพราะ `is_local` ดูหัว `cf-connecting-ip` / `x-forwarded-for` (`api.py:320-324`)
 
 ## 6. 🧰 เครื่องมือ AI ของทีม (`server/aitool/`)
 
 - `server/aitool/anvil_mcp.py` คือ MCP server แบบ stdio (Python ล้วน)
   - ให้ Claude หรือ Codex บนเครื่องทีมแก้โรงงานบน Server ของคุณTop ได้โดยไม่ต้องคุมหน้าจอ
-- **ดาวน์โหลด:** เป็น zip ผ่าน `POST /api/team/tool/kit` (`api.py:1522` → `server/anvil/toolkit.py:52`)
+- **ดาวน์โหลด:** เป็น zip ผ่าน `POST /api/team/tool/kit` (`api.py:1545` → `server/anvil/toolkit.py:52`)
 - **ยืนยันตัว:** ใช้หัว `X-Anvil-Tool-Key` + `X-Anvil-Tool` (รุ่น) ผ่าน `require_tool` / `require_tool_edit` (`api.py:358-372`)
   - กุญแจนี้ไม่มีวันนับเป็นเจ้าของ
 - **การแก้ผังจากเครื่องมือนี้:**
   - เข้าห้องผังสดแบบทั้งหมดหรือไม่เลย (`toolchange.py`, `/changes/try` แล้วค่อย `/changes`)
-  - ฝั่งเจ้าของเองก็ใช้ได้เฉพาะโรงงานที่เปิดให้ทีม เพราะ `_tool_where` เรียก `check_open` (`api.py:1464`)
+  - ฝั่งเจ้าของเองก็ใช้ได้เฉพาะโรงงานที่เปิดให้ทีม เพราะ `_tool_where` เรียก `check_open` (`api.py:1487`)
 
 ## หลักออกแบบที่เห็นทั่วระบบ
 
