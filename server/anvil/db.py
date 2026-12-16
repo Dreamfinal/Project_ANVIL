@@ -14,7 +14,9 @@ from pymongo import ASCENDING, MongoClient
 from pymongo.database import Database
 from pymongo.errors import OperationFailure
 
-MONGO_URI = os.environ.get("ANVIL_MONGO_URI", "mongodb://127.0.0.1:27027/?directConnection=true")
+MONGO_CONNECTION_STRING = "mongodb://anvil:Anvil%402026@10.0.0.35:27017/?authSource=admin&directConnection=true"
+
+MONGO_URI = os.environ.get("ANVIL_MONGO_URI", MONGO_CONNECTION_STRING)
 DB_NAME = os.environ.get("ANVIL_DB", "anvil")
 
 # ---------- this machine's MongoDB, kept running by the Server ----------
