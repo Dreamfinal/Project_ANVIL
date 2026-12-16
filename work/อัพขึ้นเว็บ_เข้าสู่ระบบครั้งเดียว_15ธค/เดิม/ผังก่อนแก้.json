@@ -1,0 +1,2118 @@
+{
+ "schema": "anvil-flow/1",
+ "name": "โรงงานอัพขึ้นเว็บ WCB",
+ "tool_changes": {
+  "cr_9f9b3a56d6bd4f79be80": [
+   "check_news"
+  ],
+  "cr_306c09e224ea41ca90f2": [
+   "check_news"
+  ]
+ },
+ "edges": [
+  {
+   "id": "e_check_news_out_valve_news",
+   "from": {
+    "node": "check_news",
+    "port": "out"
+   },
+   "to": {
+    "node": "valve_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_news_bad_bad_news",
+   "from": {
+    "node": "check_news",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_news_failed_bad_news",
+   "from": {
+    "node": "check_news",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_valve_news_out_post_news",
+   "from": {
+    "node": "valve_news",
+    "port": "out"
+   },
+   "to": {
+    "node": "post_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_news_out_done_news",
+   "from": {
+    "node": "post_news",
+    "port": "out"
+   },
+   "to": {
+    "node": "done_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_news_bad_fail_news",
+   "from": {
+    "node": "post_news",
+    "port": "bad"
+   },
+   "to": {
+    "node": "fail_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_news_failed_fail_news",
+   "from": {
+    "node": "post_news",
+    "port": "failed"
+   },
+   "to": {
+    "node": "fail_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_in_article_out_check_article",
+   "from": {
+    "node": "in_article",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_article_out_valve_article",
+   "from": {
+    "node": "check_article",
+    "port": "out"
+   },
+   "to": {
+    "node": "valve_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_article_bad_bad_article",
+   "from": {
+    "node": "check_article",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_article_failed_bad_article",
+   "from": {
+    "node": "check_article",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_valve_article_out_post_article",
+   "from": {
+    "node": "valve_article",
+    "port": "out"
+   },
+   "to": {
+    "node": "post_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_article_out_done_article",
+   "from": {
+    "node": "post_article",
+    "port": "out"
+   },
+   "to": {
+    "node": "done_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_article_bad_fail_article",
+   "from": {
+    "node": "post_article",
+    "port": "bad"
+   },
+   "to": {
+    "node": "fail_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_article_failed_fail_article",
+   "from": {
+    "node": "post_article",
+    "port": "failed"
+   },
+   "to": {
+    "node": "fail_article",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_in_forex_out_check_forex",
+   "from": {
+    "node": "in_forex",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_forex_out_valve_forex",
+   "from": {
+    "node": "check_forex",
+    "port": "out"
+   },
+   "to": {
+    "node": "valve_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_forex_bad_bad_forex",
+   "from": {
+    "node": "check_forex",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_forex_failed_bad_forex",
+   "from": {
+    "node": "check_forex",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_valve_forex_out_post_forex",
+   "from": {
+    "node": "valve_forex",
+    "port": "out"
+   },
+   "to": {
+    "node": "post_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_forex_out_done_forex",
+   "from": {
+    "node": "post_forex",
+    "port": "out"
+   },
+   "to": {
+    "node": "done_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_forex_bad_fail_forex",
+   "from": {
+    "node": "post_forex",
+    "port": "bad"
+   },
+   "to": {
+    "node": "fail_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_forex_failed_fail_forex",
+   "from": {
+    "node": "post_forex",
+    "port": "failed"
+   },
+   "to": {
+    "node": "fail_forex",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_in_stock_out_check_stock",
+   "from": {
+    "node": "in_stock",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_stock_out_valve_stock",
+   "from": {
+    "node": "check_stock",
+    "port": "out"
+   },
+   "to": {
+    "node": "valve_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_stock_bad_bad_stock",
+   "from": {
+    "node": "check_stock",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_stock_failed_bad_stock",
+   "from": {
+    "node": "check_stock",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_valve_stock_out_post_stock",
+   "from": {
+    "node": "valve_stock",
+    "port": "out"
+   },
+   "to": {
+    "node": "post_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_stock_out_done_stock",
+   "from": {
+    "node": "post_stock",
+    "port": "out"
+   },
+   "to": {
+    "node": "done_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_stock_bad_fail_stock",
+   "from": {
+    "node": "post_stock",
+    "port": "bad"
+   },
+   "to": {
+    "node": "fail_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_stock_failed_fail_stock",
+   "from": {
+    "node": "post_stock",
+    "port": "failed"
+   },
+   "to": {
+    "node": "fail_stock",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_in_crypto_out_check_crypto",
+   "from": {
+    "node": "in_crypto",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_crypto_out_valve_crypto",
+   "from": {
+    "node": "check_crypto",
+    "port": "out"
+   },
+   "to": {
+    "node": "valve_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_crypto_bad_bad_crypto",
+   "from": {
+    "node": "check_crypto",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_crypto_failed_bad_crypto",
+   "from": {
+    "node": "check_crypto",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_valve_crypto_out_post_crypto",
+   "from": {
+    "node": "valve_crypto",
+    "port": "out"
+   },
+   "to": {
+    "node": "post_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_crypto_out_done_crypto",
+   "from": {
+    "node": "post_crypto",
+    "port": "out"
+   },
+   "to": {
+    "node": "done_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_crypto_bad_fail_crypto",
+   "from": {
+    "node": "post_crypto",
+    "port": "bad"
+   },
+   "to": {
+    "node": "fail_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_crypto_failed_fail_crypto",
+   "from": {
+    "node": "post_crypto",
+    "port": "failed"
+   },
+   "to": {
+    "node": "fail_crypto",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_in_analysis_out_check_analysis",
+   "from": {
+    "node": "in_analysis",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_analysis_out_valve_analysis",
+   "from": {
+    "node": "check_analysis",
+    "port": "out"
+   },
+   "to": {
+    "node": "valve_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_analysis_bad_bad_analysis",
+   "from": {
+    "node": "check_analysis",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_check_analysis_failed_bad_analysis",
+   "from": {
+    "node": "check_analysis",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_valve_analysis_out_post_analysis",
+   "from": {
+    "node": "valve_analysis",
+    "port": "out"
+   },
+   "to": {
+    "node": "post_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_analysis_out_done_analysis",
+   "from": {
+    "node": "post_analysis",
+    "port": "out"
+   },
+   "to": {
+    "node": "done_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_analysis_bad_fail_analysis",
+   "from": {
+    "node": "post_analysis",
+    "port": "bad"
+   },
+   "to": {
+    "node": "fail_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_post_analysis_failed_fail_analysis",
+   "from": {
+    "node": "post_analysis",
+    "port": "failed"
+   },
+   "to": {
+    "node": "fail_analysis",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_x44h0obll",
+   "from": {
+    "node": "check_news",
+    "port": "out"
+   },
+   "to": {
+    "node": "t_cas7aa1is",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_stamp_news_bad_bad_news",
+   "from": {
+    "node": "stamp_news",
+    "port": "bad"
+   },
+   "to": {
+    "node": "bad_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_stamp_news_failed_bad_news",
+   "from": {
+    "node": "stamp_news",
+    "port": "failed"
+   },
+   "to": {
+    "node": "bad_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_xn0qbkv4i",
+   "from": {
+    "node": "in_news_watch",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_3evd41bvw",
+   "from": {
+    "node": "stamp_news",
+    "port": "out"
+   },
+   "to": {
+    "node": "check_news",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_fkrma5lz9",
+   "from": {
+    "node": "in_news_watch",
+    "port": "out"
+   },
+   "to": {
+    "node": "t_ssnafqi11",
+    "port": "in"
+   }
+  },
+  {
+   "id": "e_16jaibn80",
+   "from": {
+    "node": "t_ssnafqi11",
+    "port": "out"
+   },
+   "to": {
+    "node": "stamp_news",
+    "port": "watch"
+   },
+   "lane": [
+    14,
+    45,
+    -118
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "g_news",
+   "parent": null,
+   "kind": "group",
+   "label": "1 · ช่องข่าว",
+   "x": 0,
+   "y": -404,
+   "w": 1678,
+   "h": 760,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [],
+   "detail": "ช่องยิงข่าวขึ้นเว็บ worldclassbroker.com · โรงงานไหนทำข่าวเสร็จ ให้ส่งเข้าทางเข้าของช่องนี้ เป็นไฟล์ .md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ที่ไฟล์อ้างถึง"
+  },
+  {
+   "id": "check_news",
+   "parent": "g_news",
+   "kind": "box",
+   "label": "1.3 ตรวจไฟล์ก่อนยิง",
+   "x": 596,
+   "y": 92,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · ข่าว"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมยิง"
+    },
+    {
+     "id": "bad",
+     "name": "ไฟล์ไม่ครบ"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_check_formula1.py",
+    "scripts": [
+     {
+      "name": "web_check.py",
+      "sha256": "d431680231237483ed7ee58fb03058c934bd1a2fb19dc876a62b911f721c6a88",
+      "size": 10492
+     },
+     {
+      "name": "web_check_formula1.py",
+      "sha256": "9ba3436b26edaeacd71ff6ef5e6d8649ca1785745108811184b24e5eb298f656",
+      "size": 12044
+     }
+    ],
+    "packages": [],
+    "agent": {
+     "id": "ag_box77111b95a3a22e6f4d8fd089c8e8adc7",
+     "name": "1.2 ตรวจไฟล์ก่อนยิง",
+     "rev": "9189f35bef0f6fb763b6742aa3d82a31c4a02d60e9f004dacab531cffd9833c5"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรมตรวจ ไม่ใช้ AI · เปิดไฟล์ .md ดูว่าทุกช่องในส่วนหัวมีครบตามแม่แบบข่าวของทีมเว็บ (พาดหัว หมวด slug วันที่ เวลา แท็ก รูปปก ฯลฯ) ไม่มีข้อความตัวอย่างค้าง และรูป .webp ที่ไฟล์อ้างมีมาครบ · ครบ = ส่งไปรอที่วาล์ว · ไม่ครบ = ไปกล่องไฟล์ไม่ครบ พร้อมรายการทุกข้อที่ขาด · ข่าวที่หัวข่าวขึ้นต้น (เฝ้าคู่แข่ง) และชื่อไฟล์ <ฉบับ>--<slug>.md ตรวจภาษาและประเทศตามทะเบียน 24 ฉบับของเฝ้า 5 แทน th/thailand"
+  },
+  {
+   "id": "valve_news",
+   "parent": "g_news",
+   "kind": "gate",
+   "label": "1.4 วาล์ว · ยิงขึ้นเว็บจริง",
+   "x": 917,
+   "y": 80,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "valve",
+    "open": true
+   },
+   "detail": "ประตูก่อนยิงขึ้นเว็บจริง · ปิด = ไฟล์ที่ตรวจผ่านแล้วรออยู่ตรงนี้ ยังไม่ขึ้นเว็บ (ตอนทดสอบ) · เปิด = ยิงขึ้นเว็บจริง · คุณTop เป็นคนเปิด"
+  },
+  {
+   "id": "post_news",
+   "parent": "g_news",
+   "kind": "box",
+   "label": "1.5 ยิงขึ้นเว็บ",
+   "x": 1178,
+   "y": 92,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · ข่าว"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ขึ้นเว็บแล้ว"
+    },
+    {
+     "id": "bad",
+     "name": "ยิงไม่ผ่าน"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_post.py",
+    "scripts": [
+     {
+      "name": "web_post.py",
+      "sha256": "aeb5379b9b0706d7dc6998456ce0aa936f3d212cea0dac3a706bef185c8c5118",
+      "size": 10506
+     }
+    ],
+    "agent": {
+     "id": "ag_boxf798f23596c6a96f4ce30ca9c798e4a7",
+     "name": "1.4 ยิงขึ้นเว็บ",
+     "rev": "a208dbd14f31425fecb620c657173c1041f1572fa7d75646a5cfbeaa200d7f4a"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "concurrency": 1,
+   "on_fail": "failed",
+   "detail": "โปรแกรมส่ง ไม่ใช้ AI · ส่งไฟล์ .md กับรูปไปที่ API ข่าว ของเว็บ ด้วยผู้ใช้ factory01 (รหัสผ่านอ่านจากไฟล์ในเครื่องคุณTop ไม่เก็บในผัง) · จดคำตอบของเว็บไว้ในผลจากเว็บ.json ทุกครั้ง · เว็บรับ = ขึ้นเว็บแล้ว · เว็บไม่รับ = ยิงไม่ผ่าน พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "done_news",
+   "parent": "g_news",
+   "kind": "gate",
+   "label": "1.6 ขึ้นเว็บแล้ว",
+   "x": 1493,
+   "y": 80,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#19706a"
+   },
+   "detail": "งานที่เว็บรับแล้ว พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "fail_news",
+   "parent": "g_news",
+   "kind": "gate",
+   "label": "1.7 ยิงไม่ผ่าน",
+   "x": 1493,
+   "y": 302,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "งานที่เว็บไม่รับหรือส่งไม่ถึง · เปิดดูผลจากเว็บ.json ว่าเว็บตอบอะไร แก้แล้วกด ↻ ทำใหม่"
+  },
+  {
+   "id": "bad_news",
+   "parent": "g_news",
+   "kind": "gate",
+   "label": "1.8 ไฟล์ไม่ครบ",
+   "x": 917,
+   "y": 421,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   },
+   "detail": "ไฟล์ที่ตรวจไม่ผ่าน · เปิดเหตุที่พัก.txt ดูว่าขาดช่องไหน · ส่งคืนโรงงานต้นทางให้แก้"
+  },
+  {
+   "id": "g_article",
+   "parent": null,
+   "kind": "group",
+   "label": "2 · ช่องบทความทั่วไป",
+   "x": 0,
+   "y": 480,
+   "w": 1357,
+   "h": 456,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [],
+   "detail": "ช่องยิงบทความทั่วไปขึ้นเว็บ worldclassbroker.com · โรงงานไหนทำบทความทั่วไปเสร็จ ให้ส่งเข้าทางเข้าของช่องนี้ เป็นไฟล์ .md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ที่ไฟล์อ้างถึง"
+  },
+  {
+   "id": "in_article",
+   "parent": "g_article",
+   "kind": "gate",
+   "label": "2.1 ทางเข้า · บทความทั่วไป",
+   "x": 20,
+   "y": 68,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": false
+   },
+   "detail": "ทางเข้าของช่องบทความทั่วไป · โรงงานอื่นต่อท่อส่งมาที่นี่ (กล่องส่งของ เลือกโรงงานนี้ ทางเข้านี้) · ของที่มาถึงจะเริ่มรันเอง"
+  },
+  {
+   "id": "check_article",
+   "parent": "g_article",
+   "kind": "box",
+   "label": "2.2 ตรวจไฟล์ก่อนยิง",
+   "x": 275,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · บทความทั่วไป"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมยิง"
+    },
+    {
+     "id": "bad",
+     "name": "ไฟล์ไม่ครบ"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_check.py",
+    "scripts": [
+     {
+      "name": "web_check.py",
+      "sha256": "d431680231237483ed7ee58fb03058c934bd1a2fb19dc876a62b911f721c6a88",
+      "size": 10492
+     }
+    ],
+    "agent": {
+     "id": "ag_box805216e0c7fa13421ad2cbbcf1caf8fa",
+     "name": "2.2 ตรวจไฟล์ก่อนยิง",
+     "rev": "4a0adba49d4ce41c9292fccd1eca958dfbbf80bbd19d8baebdf203f90749ad99"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรมตรวจ ไม่ใช้ AI · เปิดไฟล์ .md ดูว่าทุกช่องในส่วนหัวมีครบตามแม่แบบบทความทั่วไปของทีมเว็บ (พาดหัว หมวด slug วันที่ เวลา แท็ก รูปปก ฯลฯ) ไม่มีข้อความตัวอย่างค้าง และรูป .webp ที่ไฟล์อ้างมีมาครบ · ครบ = ส่งไปรอที่วาล์ว · ไม่ครบ = ไปกล่องไฟล์ไม่ครบ พร้อมรายการทุกข้อที่ขาด"
+  },
+  {
+   "id": "valve_article",
+   "parent": "g_article",
+   "kind": "gate",
+   "label": "2.3 วาล์ว · ยิงขึ้นเว็บจริง",
+   "x": 596,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "valve",
+    "open": false
+   },
+   "detail": "ประตูก่อนยิงขึ้นเว็บจริง · ปิด = ไฟล์ที่ตรวจผ่านแล้วรออยู่ตรงนี้ ยังไม่ขึ้นเว็บ (ตอนทดสอบ) · เปิด = ยิงขึ้นเว็บจริง · คุณTop เป็นคนเปิด"
+  },
+  {
+   "id": "post_article",
+   "parent": "g_article",
+   "kind": "box",
+   "label": "2.4 ยิงขึ้นเว็บ",
+   "x": 851,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · บทความทั่วไป"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ขึ้นเว็บแล้ว"
+    },
+    {
+     "id": "bad",
+     "name": "ยิงไม่ผ่าน"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_post.py",
+    "scripts": [
+     {
+      "name": "web_post.py",
+      "sha256": "aeb5379b9b0706d7dc6998456ce0aa936f3d212cea0dac3a706bef185c8c5118",
+      "size": 10506
+     }
+    ],
+    "agent": {
+     "id": "ag_boxcd5f580007ab1c420fbbfe5cba29075a",
+     "name": "2.4 ยิงขึ้นเว็บ",
+     "rev": "6b40a22098c617009fca21900a1c881fc0d046f1d6ad3ebbe67910d76c008d1d"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "concurrency": 1,
+   "on_fail": "failed",
+   "detail": "โปรแกรมส่ง ไม่ใช้ AI · ส่งไฟล์ .md กับรูปไปที่ API บทความทั่วไป ของเว็บ ด้วยผู้ใช้ factory01 (รหัสผ่านอ่านจากไฟล์ในเครื่องคุณTop ไม่เก็บในผัง) · จดคำตอบของเว็บไว้ในผลจากเว็บ.json ทุกครั้ง · เว็บรับ = ขึ้นเว็บแล้ว · เว็บไม่รับ = ยิงไม่ผ่าน พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "done_article",
+   "parent": "g_article",
+   "kind": "gate",
+   "label": "2.5 ขึ้นเว็บแล้ว",
+   "x": 1172,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#19706a"
+   },
+   "detail": "งานที่เว็บรับแล้ว พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "fail_article",
+   "parent": "g_article",
+   "kind": "gate",
+   "label": "2.6 ยิงไม่ผ่าน",
+   "x": 1172,
+   "y": 257,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "งานที่เว็บไม่รับหรือส่งไม่ถึง · เปิดดูผลจากเว็บ.json ว่าเว็บตอบอะไร แก้แล้วกด ↻ ทำใหม่"
+  },
+  {
+   "id": "bad_article",
+   "parent": "g_article",
+   "kind": "gate",
+   "label": "2.7 ไฟล์ไม่ครบ",
+   "x": 596,
+   "y": 233,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "ไฟล์ที่ตรวจไม่ผ่าน · เปิดเหตุที่พัก.txt ดูว่าขาดช่องไหน · ส่งคืนโรงงานต้นทางให้แก้"
+  },
+  {
+   "id": "g_forex",
+   "parent": null,
+   "kind": "group",
+   "label": "3 · ช่องรีวิวโบรกเกอร์ฟอเรค",
+   "x": 0,
+   "y": 960,
+   "w": 1357,
+   "h": 426,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [],
+   "detail": "ช่องยิงรีวิวโบรกเกอร์ฟอเรคขึ้นเว็บ worldclassbroker.com · โรงงานไหนทำรีวิวโบรกเกอร์ฟอเรคเสร็จ ให้ส่งเข้าทางเข้าของช่องนี้ เป็นไฟล์ .md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ที่ไฟล์อ้างถึง · ช่องนี้ยังไม่มีแบบไฟล์ ทีมที่จะต่อ ใส่กติกาแม่แบบใน web_check.py ก่อน"
+  },
+  {
+   "id": "in_forex",
+   "parent": "g_forex",
+   "kind": "gate",
+   "label": "3.1 ทางเข้า · รีวิวโบรกเกอร์ฟอเรค",
+   "x": 20,
+   "y": 68,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": true
+   },
+   "detail": "ทางเข้าของช่องรีวิวโบรกเกอร์ฟอเรค · โรงงานอื่นต่อท่อส่งมาที่นี่ (กล่องส่งของ เลือกโรงงานนี้ ทางเข้านี้) · ของที่มาถึงจะเริ่มรันเอง"
+  },
+  {
+   "id": "check_forex",
+   "parent": "g_forex",
+   "kind": "box",
+   "label": "3.2 ตรวจไฟล์ก่อนยิง",
+   "x": 275,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · รีวิวโบรกเกอร์ฟอเรค"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมยิง"
+    },
+    {
+     "id": "bad",
+     "name": "ไฟล์ไม่ครบ"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_check.py",
+    "scripts": [
+     {
+      "name": "web_check.py",
+      "sha256": "d431680231237483ed7ee58fb03058c934bd1a2fb19dc876a62b911f721c6a88",
+      "size": 10492
+     }
+    ],
+    "agent": {
+     "id": "ag_boxaaf3a854fb1abf4a980633c0d14b5742",
+     "name": "3.2 ตรวจไฟล์ก่อนยิง",
+     "rev": "057b48346bba57287cf746ba7f2e1e59c6549faefd346ddf8b33a58f172c04e6"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรมตรวจ ไม่ใช้ AI · เปิดไฟล์ .md ดูว่าทุกช่องในส่วนหัวมีครบตามแม่แบบรีวิวโบรกเกอร์ฟอเรคของทีมเว็บ (พาดหัว หมวด slug วันที่ เวลา แท็ก รูปปก ฯลฯ) ไม่มีข้อความตัวอย่างค้าง และรูป .webp ที่ไฟล์อ้างมีมาครบ · ครบ = ส่งไปรอที่วาล์ว · ไม่ครบ = ไปกล่องไฟล์ไม่ครบ พร้อมรายการทุกข้อที่ขาด"
+  },
+  {
+   "id": "valve_forex",
+   "parent": "g_forex",
+   "kind": "gate",
+   "label": "3.3 วาล์ว · ยิงขึ้นเว็บจริง",
+   "x": 596,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "valve",
+    "open": false
+   },
+   "detail": "ประตูก่อนยิงขึ้นเว็บจริง · ปิด = ไฟล์ที่ตรวจผ่านแล้วรออยู่ตรงนี้ ยังไม่ขึ้นเว็บ (ตอนทดสอบ) · เปิด = ยิงขึ้นเว็บจริง · คุณTop เป็นคนเปิด"
+  },
+  {
+   "id": "post_forex",
+   "parent": "g_forex",
+   "kind": "box",
+   "label": "3.4 ยิงขึ้นเว็บ",
+   "x": 851,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · รีวิวโบรกเกอร์ฟอเรค"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ขึ้นเว็บแล้ว"
+    },
+    {
+     "id": "bad",
+     "name": "ยิงไม่ผ่าน"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_post.py",
+    "scripts": [
+     {
+      "name": "web_post.py",
+      "sha256": "aeb5379b9b0706d7dc6998456ce0aa936f3d212cea0dac3a706bef185c8c5118",
+      "size": 10506
+     }
+    ],
+    "agent": {
+     "id": "ag_box348b1074bd88604a551b1960c763d6a2",
+     "name": "3.4 ยิงขึ้นเว็บ",
+     "rev": "3e42a485da9a842f30510482578c50daf58e7a58198000e00813c56c28b6c7bd"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "concurrency": 1,
+   "on_fail": "failed",
+   "detail": "โปรแกรมส่ง ไม่ใช้ AI · ส่งไฟล์ .md กับรูปไปที่ API รีวิวโบรกเกอร์ฟอเรค ของเว็บ ด้วยผู้ใช้ factory01 (รหัสผ่านอ่านจากไฟล์ในเครื่องคุณTop ไม่เก็บในผัง) · จดคำตอบของเว็บไว้ในผลจากเว็บ.json ทุกครั้ง · เว็บรับ = ขึ้นเว็บแล้ว · เว็บไม่รับ = ยิงไม่ผ่าน พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "done_forex",
+   "parent": "g_forex",
+   "kind": "gate",
+   "label": "3.5 ขึ้นเว็บแล้ว",
+   "x": 1172,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#19706a"
+   },
+   "detail": "งานที่เว็บรับแล้ว พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "fail_forex",
+   "parent": "g_forex",
+   "kind": "gate",
+   "label": "3.6 ยิงไม่ผ่าน",
+   "x": 1172,
+   "y": 257,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "งานที่เว็บไม่รับหรือส่งไม่ถึง · เปิดดูผลจากเว็บ.json ว่าเว็บตอบอะไร แก้แล้วกด ↻ ทำใหม่"
+  },
+  {
+   "id": "bad_forex",
+   "parent": "g_forex",
+   "kind": "gate",
+   "label": "3.7 ไฟล์ไม่ครบ",
+   "x": 596,
+   "y": 233,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "ไฟล์ที่ตรวจไม่ผ่าน · เปิดเหตุที่พัก.txt ดูว่าขาดช่องไหน · ส่งคืนโรงงานต้นทางให้แก้"
+  },
+  {
+   "id": "g_stock",
+   "parent": null,
+   "kind": "group",
+   "label": "4 · ช่องรีวิวโบรกเกอร์หุ้น",
+   "x": 0,
+   "y": 1440,
+   "w": 1357,
+   "h": 426,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [],
+   "detail": "ช่องยิงรีวิวโบรกเกอร์หุ้นขึ้นเว็บ worldclassbroker.com · โรงงานไหนทำรีวิวโบรกเกอร์หุ้นเสร็จ ให้ส่งเข้าทางเข้าของช่องนี้ เป็นไฟล์ .md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ที่ไฟล์อ้างถึง · ช่องนี้ยังไม่มีแบบไฟล์ ทีมที่จะต่อ ใส่กติกาแม่แบบใน web_check.py ก่อน"
+  },
+  {
+   "id": "in_stock",
+   "parent": "g_stock",
+   "kind": "gate",
+   "label": "4.1 ทางเข้า · รีวิวโบรกเกอร์หุ้น",
+   "x": 20,
+   "y": 68,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": true
+   },
+   "detail": "ทางเข้าของช่องรีวิวโบรกเกอร์หุ้น · โรงงานอื่นต่อท่อส่งมาที่นี่ (กล่องส่งของ เลือกโรงงานนี้ ทางเข้านี้) · ของที่มาถึงจะเริ่มรันเอง"
+  },
+  {
+   "id": "check_stock",
+   "parent": "g_stock",
+   "kind": "box",
+   "label": "4.2 ตรวจไฟล์ก่อนยิง",
+   "x": 275,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · รีวิวโบรกเกอร์หุ้น"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมยิง"
+    },
+    {
+     "id": "bad",
+     "name": "ไฟล์ไม่ครบ"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_check.py",
+    "scripts": [
+     {
+      "name": "web_check.py",
+      "sha256": "d431680231237483ed7ee58fb03058c934bd1a2fb19dc876a62b911f721c6a88",
+      "size": 10492
+     }
+    ],
+    "agent": {
+     "id": "ag_boxd19a8cbcc7aaf1d6be949c307b194e6e",
+     "name": "4.2 ตรวจไฟล์ก่อนยิง",
+     "rev": "3268e816d7a6d7bfd7b7f111310ba1df0c4ad3db6d616651140a61bc4f090b10"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรมตรวจ ไม่ใช้ AI · เปิดไฟล์ .md ดูว่าทุกช่องในส่วนหัวมีครบตามแม่แบบรีวิวโบรกเกอร์หุ้นของทีมเว็บ (พาดหัว หมวด slug วันที่ เวลา แท็ก รูปปก ฯลฯ) ไม่มีข้อความตัวอย่างค้าง และรูป .webp ที่ไฟล์อ้างมีมาครบ · ครบ = ส่งไปรอที่วาล์ว · ไม่ครบ = ไปกล่องไฟล์ไม่ครบ พร้อมรายการทุกข้อที่ขาด"
+  },
+  {
+   "id": "valve_stock",
+   "parent": "g_stock",
+   "kind": "gate",
+   "label": "4.3 วาล์ว · ยิงขึ้นเว็บจริง",
+   "x": 596,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "valve",
+    "open": false
+   },
+   "detail": "ประตูก่อนยิงขึ้นเว็บจริง · ปิด = ไฟล์ที่ตรวจผ่านแล้วรออยู่ตรงนี้ ยังไม่ขึ้นเว็บ (ตอนทดสอบ) · เปิด = ยิงขึ้นเว็บจริง · คุณTop เป็นคนเปิด"
+  },
+  {
+   "id": "post_stock",
+   "parent": "g_stock",
+   "kind": "box",
+   "label": "4.4 ยิงขึ้นเว็บ",
+   "x": 851,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · รีวิวโบรกเกอร์หุ้น"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ขึ้นเว็บแล้ว"
+    },
+    {
+     "id": "bad",
+     "name": "ยิงไม่ผ่าน"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_post.py",
+    "scripts": [
+     {
+      "name": "web_post.py",
+      "sha256": "aeb5379b9b0706d7dc6998456ce0aa936f3d212cea0dac3a706bef185c8c5118",
+      "size": 10506
+     }
+    ],
+    "agent": {
+     "id": "ag_box5b31f4dc8a1892d6a7ea25d0713360ce",
+     "name": "4.4 ยิงขึ้นเว็บ",
+     "rev": "7af219360cd2483d8c5e9209c20d648fd1b82300cf94d5c3f2c888070044363d"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "concurrency": 1,
+   "on_fail": "failed",
+   "detail": "โปรแกรมส่ง ไม่ใช้ AI · ส่งไฟล์ .md กับรูปไปที่ API รีวิวโบรกเกอร์หุ้น ของเว็บ ด้วยผู้ใช้ factory01 (รหัสผ่านอ่านจากไฟล์ในเครื่องคุณTop ไม่เก็บในผัง) · จดคำตอบของเว็บไว้ในผลจากเว็บ.json ทุกครั้ง · เว็บรับ = ขึ้นเว็บแล้ว · เว็บไม่รับ = ยิงไม่ผ่าน พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "done_stock",
+   "parent": "g_stock",
+   "kind": "gate",
+   "label": "4.5 ขึ้นเว็บแล้ว",
+   "x": 1172,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#19706a"
+   },
+   "detail": "งานที่เว็บรับแล้ว พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "fail_stock",
+   "parent": "g_stock",
+   "kind": "gate",
+   "label": "4.6 ยิงไม่ผ่าน",
+   "x": 1172,
+   "y": 257,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "งานที่เว็บไม่รับหรือส่งไม่ถึง · เปิดดูผลจากเว็บ.json ว่าเว็บตอบอะไร แก้แล้วกด ↻ ทำใหม่"
+  },
+  {
+   "id": "bad_stock",
+   "parent": "g_stock",
+   "kind": "gate",
+   "label": "4.7 ไฟล์ไม่ครบ",
+   "x": 596,
+   "y": 233,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "ไฟล์ที่ตรวจไม่ผ่าน · เปิดเหตุที่พัก.txt ดูว่าขาดช่องไหน · ส่งคืนโรงงานต้นทางให้แก้"
+  },
+  {
+   "id": "g_crypto",
+   "parent": null,
+   "kind": "group",
+   "label": "5 · ช่องรีวิวโบรกเกอร์คริปโต",
+   "x": 0,
+   "y": 1920,
+   "w": 1357,
+   "h": 426,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [],
+   "detail": "ช่องยิงรีวิวโบรกเกอร์คริปโตขึ้นเว็บ worldclassbroker.com · โรงงานไหนทำรีวิวโบรกเกอร์คริปโตเสร็จ ให้ส่งเข้าทางเข้าของช่องนี้ เป็นไฟล์ .md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ที่ไฟล์อ้างถึง · ช่องนี้ยังไม่มีแบบไฟล์ ทีมที่จะต่อ ใส่กติกาแม่แบบใน web_check.py ก่อน"
+  },
+  {
+   "id": "in_crypto",
+   "parent": "g_crypto",
+   "kind": "gate",
+   "label": "5.1 ทางเข้า · รีวิวโบรกเกอร์คริปโต",
+   "x": 20,
+   "y": 68,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": true
+   },
+   "detail": "ทางเข้าของช่องรีวิวโบรกเกอร์คริปโต · โรงงานอื่นต่อท่อส่งมาที่นี่ (กล่องส่งของ เลือกโรงงานนี้ ทางเข้านี้) · ของที่มาถึงจะเริ่มรันเอง"
+  },
+  {
+   "id": "check_crypto",
+   "parent": "g_crypto",
+   "kind": "box",
+   "label": "5.2 ตรวจไฟล์ก่อนยิง",
+   "x": 275,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · รีวิวโบรกเกอร์คริปโต"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมยิง"
+    },
+    {
+     "id": "bad",
+     "name": "ไฟล์ไม่ครบ"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_check.py",
+    "scripts": [
+     {
+      "name": "web_check.py",
+      "sha256": "d431680231237483ed7ee58fb03058c934bd1a2fb19dc876a62b911f721c6a88",
+      "size": 10492
+     }
+    ],
+    "agent": {
+     "id": "ag_box0eaf5a27d6341279198ff703ad73a101",
+     "name": "5.2 ตรวจไฟล์ก่อนยิง",
+     "rev": "a57aaeb5b34ca2bb70ba87fff84eb5fa6d4c27a457ce69aee8c1a48d08dc1519"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรมตรวจ ไม่ใช้ AI · เปิดไฟล์ .md ดูว่าทุกช่องในส่วนหัวมีครบตามแม่แบบรีวิวโบรกเกอร์คริปโตของทีมเว็บ (พาดหัว หมวด slug วันที่ เวลา แท็ก รูปปก ฯลฯ) ไม่มีข้อความตัวอย่างค้าง และรูป .webp ที่ไฟล์อ้างมีมาครบ · ครบ = ส่งไปรอที่วาล์ว · ไม่ครบ = ไปกล่องไฟล์ไม่ครบ พร้อมรายการทุกข้อที่ขาด"
+  },
+  {
+   "id": "valve_crypto",
+   "parent": "g_crypto",
+   "kind": "gate",
+   "label": "5.3 วาล์ว · ยิงขึ้นเว็บจริง",
+   "x": 596,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "valve",
+    "open": false
+   },
+   "detail": "ประตูก่อนยิงขึ้นเว็บจริง · ปิด = ไฟล์ที่ตรวจผ่านแล้วรออยู่ตรงนี้ ยังไม่ขึ้นเว็บ (ตอนทดสอบ) · เปิด = ยิงขึ้นเว็บจริง · คุณTop เป็นคนเปิด"
+  },
+  {
+   "id": "post_crypto",
+   "parent": "g_crypto",
+   "kind": "box",
+   "label": "5.4 ยิงขึ้นเว็บ",
+   "x": 851,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · รีวิวโบรกเกอร์คริปโต"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ขึ้นเว็บแล้ว"
+    },
+    {
+     "id": "bad",
+     "name": "ยิงไม่ผ่าน"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_post.py",
+    "scripts": [
+     {
+      "name": "web_post.py",
+      "sha256": "aeb5379b9b0706d7dc6998456ce0aa936f3d212cea0dac3a706bef185c8c5118",
+      "size": 10506
+     }
+    ],
+    "agent": {
+     "id": "ag_box713726c7e8c88579502e872372f32ce1",
+     "name": "5.4 ยิงขึ้นเว็บ",
+     "rev": "597c3cccdbd28da23e3eff12fddd95555c989519ca3857960f1dddc4eb302cec"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "concurrency": 1,
+   "on_fail": "failed",
+   "detail": "โปรแกรมส่ง ไม่ใช้ AI · ส่งไฟล์ .md กับรูปไปที่ API รีวิวโบรกเกอร์คริปโต ของเว็บ ด้วยผู้ใช้ factory01 (รหัสผ่านอ่านจากไฟล์ในเครื่องคุณTop ไม่เก็บในผัง) · จดคำตอบของเว็บไว้ในผลจากเว็บ.json ทุกครั้ง · เว็บรับ = ขึ้นเว็บแล้ว · เว็บไม่รับ = ยิงไม่ผ่าน พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "done_crypto",
+   "parent": "g_crypto",
+   "kind": "gate",
+   "label": "5.5 ขึ้นเว็บแล้ว",
+   "x": 1172,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#19706a"
+   },
+   "detail": "งานที่เว็บรับแล้ว พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "fail_crypto",
+   "parent": "g_crypto",
+   "kind": "gate",
+   "label": "5.6 ยิงไม่ผ่าน",
+   "x": 1172,
+   "y": 257,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "งานที่เว็บไม่รับหรือส่งไม่ถึง · เปิดดูผลจากเว็บ.json ว่าเว็บตอบอะไร แก้แล้วกด ↻ ทำใหม่"
+  },
+  {
+   "id": "bad_crypto",
+   "parent": "g_crypto",
+   "kind": "gate",
+   "label": "5.7 ไฟล์ไม่ครบ",
+   "x": 596,
+   "y": 233,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "ไฟล์ที่ตรวจไม่ผ่าน · เปิดเหตุที่พัก.txt ดูว่าขาดช่องไหน · ส่งคืนโรงงานต้นทางให้แก้"
+  },
+  {
+   "id": "g_analysis",
+   "parent": null,
+   "kind": "group",
+   "label": "6 · ช่องบทความวิเคราะห์",
+   "x": 0,
+   "y": 2400,
+   "w": 1357,
+   "h": 426,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [],
+   "detail": "ช่องยิงบทความวิเคราะห์ขึ้นเว็บ worldclassbroker.com · โรงงานไหนทำบทความวิเคราะห์เสร็จ ให้ส่งเข้าทางเข้าของช่องนี้ เป็นไฟล์ .md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ที่ไฟล์อ้างถึง · ช่องนี้ยังไม่มีแบบไฟล์ ทีมที่จะต่อ ใส่กติกาแม่แบบใน web_check.py ก่อน"
+  },
+  {
+   "id": "in_analysis",
+   "parent": "g_analysis",
+   "kind": "gate",
+   "label": "6.1 ทางเข้า · บทความวิเคราะห์",
+   "x": 20,
+   "y": 68,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": true
+   },
+   "detail": "ทางเข้าของช่องบทความวิเคราะห์ · โรงงานอื่นต่อท่อส่งมาที่นี่ (กล่องส่งของ เลือกโรงงานนี้ ทางเข้านี้) · ของที่มาถึงจะเริ่มรันเอง"
+  },
+  {
+   "id": "check_analysis",
+   "parent": "g_analysis",
+   "kind": "box",
+   "label": "6.2 ตรวจไฟล์ก่อนยิง",
+   "x": 275,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · บทความวิเคราะห์"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมยิง"
+    },
+    {
+     "id": "bad",
+     "name": "ไฟล์ไม่ครบ"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_check.py",
+    "scripts": [
+     {
+      "name": "web_check.py",
+      "sha256": "d431680231237483ed7ee58fb03058c934bd1a2fb19dc876a62b911f721c6a88",
+      "size": 10492
+     }
+    ],
+    "agent": {
+     "id": "ag_boxb35ee1d8ec1f099afbef7d9497a42502",
+     "name": "6.2 ตรวจไฟล์ก่อนยิง",
+     "rev": "c708fa227e58d88d106dab7f4edae0260b9b8d0b1bd66a3df128adfbc0156446"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรมตรวจ ไม่ใช้ AI · เปิดไฟล์ .md ดูว่าทุกช่องในส่วนหัวมีครบตามแม่แบบบทความวิเคราะห์ของทีมเว็บ (พาดหัว หมวด slug วันที่ เวลา แท็ก รูปปก ฯลฯ) ไม่มีข้อความตัวอย่างค้าง และรูป .webp ที่ไฟล์อ้างมีมาครบ · ครบ = ส่งไปรอที่วาล์ว · ไม่ครบ = ไปกล่องไฟล์ไม่ครบ พร้อมรายการทุกข้อที่ขาด"
+  },
+  {
+   "id": "valve_analysis",
+   "parent": "g_analysis",
+   "kind": "gate",
+   "label": "6.3 วาล์ว · ยิงขึ้นเว็บจริง",
+   "x": 596,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "valve",
+    "open": false
+   },
+   "detail": "ประตูก่อนยิงขึ้นเว็บจริง · ปิด = ไฟล์ที่ตรวจผ่านแล้วรออยู่ตรงนี้ ยังไม่ขึ้นเว็บ (ตอนทดสอบ) · เปิด = ยิงขึ้นเว็บจริง · คุณTop เป็นคนเปิด"
+  },
+  {
+   "id": "post_analysis",
+   "parent": "g_analysis",
+   "kind": "box",
+   "label": "6.4 ยิงขึ้นเว็บ",
+   "x": 851,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับไฟล์ · บทความวิเคราะห์"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ขึ้นเว็บแล้ว"
+    },
+    {
+     "id": "bad",
+     "name": "ยิงไม่ผ่าน"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_post.py",
+    "scripts": [
+     {
+      "name": "web_post.py",
+      "sha256": "aeb5379b9b0706d7dc6998456ce0aa936f3d212cea0dac3a706bef185c8c5118",
+      "size": 10506
+     }
+    ],
+    "agent": {
+     "id": "ag_boxb2fcf1782fd0349ae70b5db428ac78e2",
+     "name": "6.4 ยิงขึ้นเว็บ",
+     "rev": "31b2b5f294f4e6ff4d071673ee059a1f6a7d06ae1ff546e5e2cabb78f0a2b09d"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "concurrency": 1,
+   "on_fail": "failed",
+   "detail": "โปรแกรมส่ง ไม่ใช้ AI · ส่งไฟล์ .md กับรูปไปที่ API บทความวิเคราะห์ ของเว็บ ด้วยผู้ใช้ factory01 (รหัสผ่านอ่านจากไฟล์ในเครื่องคุณTop ไม่เก็บในผัง) · จดคำตอบของเว็บไว้ในผลจากเว็บ.json ทุกครั้ง · เว็บรับ = ขึ้นเว็บแล้ว · เว็บไม่รับ = ยิงไม่ผ่าน พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "done_analysis",
+   "parent": "g_analysis",
+   "kind": "gate",
+   "label": "6.5 ขึ้นเว็บแล้ว",
+   "x": 1172,
+   "y": 68,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#19706a"
+   },
+   "detail": "งานที่เว็บรับแล้ว พร้อมคำตอบของเว็บ"
+  },
+  {
+   "id": "fail_analysis",
+   "parent": "g_analysis",
+   "kind": "gate",
+   "label": "6.6 ยิงไม่ผ่าน",
+   "x": 1172,
+   "y": 257,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "งานที่เว็บไม่รับหรือส่งไม่ถึง · เปิดดูผลจากเว็บ.json ว่าเว็บตอบอะไร แก้แล้วกด ↻ ทำใหม่"
+  },
+  {
+   "id": "bad_analysis",
+   "parent": "g_analysis",
+   "kind": "gate",
+   "label": "6.7 ไฟล์ไม่ครบ",
+   "x": 596,
+   "y": 233,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#b5542a"
+   },
+   "detail": "ไฟล์ที่ตรวจไม่ผ่าน · เปิดเหตุที่พัก.txt ดูว่าขาดช่องไหน · ส่งคืนโรงงานต้นทางให้แก้"
+  },
+  {
+   "id": "t_cas7aa1is",
+   "parent": "g_news",
+   "label": "ข่าวพร้อมยิง",
+   "x": 917,
+   "y": 233,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "kind": "gate",
+   "gate": {
+    "type": "store",
+    "open": false
+   },
+   "detail": "สำเนาของข่าวที่ผ่านการตรวจที่ 1.3 (ชิ้นเดียวกับที่ไปวาล์ว 1.4) เก็บไว้ให้เปิดดูว่ามีข่าวอะไรรอยิงบ้าง · ไม่ส่งต่อ"
+  },
+  {
+   "id": "stamp_news",
+   "parent": "g_news",
+   "kind": "box",
+   "label": "1.2 สแตมป์ชื่อโรงงาน",
+   "x": 307,
+   "y": 385,
+   "inputs": [
+    {
+     "id": "watch",
+     "name": "รับข่าว · เฝ้าคู่แข่ง"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งตรวจไฟล์"
+    },
+    {
+     "id": "bad",
+     "name": "สแตมป์ไม่ได้"
+    },
+    {
+     "id": "failed",
+     "name": "งานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "web_stamp.py",
+    "scripts": [
+     {
+      "name": "web_stamp.py",
+      "sha256": "55d11122dda21ce9c3ea154790abeb73aaf37f9d82eaeb31b973a7a13f21f5d2",
+      "size": 5666
+     }
+    ],
+    "agent": {
+     "id": "ag_box068cdd9051d9d7fa5dc9f92c981d8ec2",
+     "name": "1.2 สแตมป์ชื่อโรงงาน",
+     "rev": "2483571461bdab4cbe0cb8842b96ff4ad089a948dfb3daf72317f0b0efe5b302"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "failed",
+   "detail": "โปรแกรม ไม่ใช้ AI · เติมชื่อโรงงานที่ทำข่าวหน้าหัวข่าว (บรรทัด title: ของไฟล์ .md) เช่น «(เฝ้าคู่แข่ง) น้ำมันราคาลง 2 บาท» เพื่อให้รู้บนเว็บว่าข่าวมาจากไหน · รู้จากขาที่ข่าวเข้ามา (1.1ง = เฝ้าคู่แข่ง) ไม่เดาจากไฟล์ · หัวข่าวมีสแตมป์เดียวกันอยู่แล้ว = ไม่เติมซ้ำ · สแตมป์ของที่อื่น (รวมถึง (สูตรN) เดิม) ไม่มี .md หรือไม่มี title = ไปกล่องไฟล์ไม่ครบ พร้อมเหตุที่พัก.txt · รูปและเนื้อข่าวส่งต่อตามเดิม · ทางเข้าสูตร 1 2 3 เอาออกแล้ว 29 พ.ย. 2569 (ไม่ได้ใช้) · ทางเข้าใหม่ = เพิ่มขาเข้า \"รับข่าว · <ชื่อ>\" และชื่อในสคริปต์"
+  },
+  {
+   "id": "in_news_watch",
+   "parent": "g_news",
+   "kind": "gate",
+   "label": "1.1ง ข่าวเฝ้าคู่แข่ง",
+   "x": 20,
+   "y": 110,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": false
+   },
+   "detail": "ทางเข้าของข่าวจากโรงงานเฝ้าคู่แข่ง · กล่อง \"ส่งไป อัพขึ้นเว็บ WCB\" ของเฝ้า 5 แปลข่าว ต่อท่อมาที่นี่ · หนึ่งฉบับภาษาเป็นหนึ่งชิ้น: ไฟล์ <ฉบับ>--<slug>.md ตามแม่แบบของทีมเว็บ พร้อมรูป .webp ข่าวหนึ่งข่าวมาได้ถึง 24 ฉบับ · ปิดการเริ่มรันเองไว้ เหมือนทางเข้าอื่นของช่องข่าว",
+   "executor": {}
+  },
+  {
+   "id": "t_mzwkv3lla",
+   "parent": "g_article",
+   "label": "2.1 ทางเข้า · บทความทั่วไป",
+   "x": 20,
+   "y": 219,
+   "inputs": [],
+   "outputs": [],
+   "kind": "gate",
+   "gate": {
+    "type": "backup"
+   }
+  },
+  {
+   "id": "t_ssnafqi11",
+   "parent": "g_news",
+   "label": "Valve วาล์ว",
+   "x": 105,
+   "y": 295,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "kind": "gate",
+   "gate": {
+    "type": "valve",
+    "open": true
+   }
+  }
+ ]
+}
