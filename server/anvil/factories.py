@@ -8,8 +8,8 @@ Two gates:
 A piece reaching a send gate goes to the inbox of the other factory, kept here on the owner's Server:
   factory_inbox: {_id, flow, inbox, items, data, from: {flow, run, gate, label}, at,
                   status: "waiting" | "taken", run_id?, taken_at?}
-If that factory has a run going (jobs to do, or gates holding pieces) whose version has the inbox, the piece
-goes into it at once. Otherwise it waits: the run dialog of that factory can take what waits, and an inbox set
+If that factory has a run going (jobs to do, or gates holding pieces) whose version has the inbox and whose range
+lets the piece on past it, the piece goes into it at once. Otherwise it waits: the run dialog of that factory can take what waits, and an inbox set
 to "เริ่มรันเองเมื่อมีของเข้า" starts a run of the saved flow by itself (the Server's timer loop, every few s).
 """
 
@@ -55,9 +55,17 @@ def live_run(db: Database, s, flow: str, inbox: str, member: str | None = None) 
                            session=s).sort("created_at", -1).limit(5):
         v = f.flow_versions.find_one({"_id": run["version_id"]}, {"compiled": 1}, session=s)
         compiled = (v or {}).get("compiled") or {}
-        if _gate_cfg(compiled, inbox) and _going(f, s, run["_id"]):
+        if _gate_cfg(compiled, inbox) and _in_range(run, compiled, inbox) and _going(f, s, run["_id"]):
             return run, compiled, f
     return None
+
+
+def _in_range(run: dict[str, Any], compiled: dict[str, Any], inbox: str) -> bool:
+    """A run of a range of boxes takes from this inbox only if a node the inbox sends to is in its range (phase 8 item
+    282, owner 18 Dec 2026: เฝ้า 2 v2 ran 2.0a in one run and 2.0b–2.4 in a newer one; what 🗂 ตู้เอกสาร sent went into
+    the newer, stopped at the edge of its range before 2.0a, and was never worked on there)."""
+    rng = run.get("range")
+    return not rng or bool(q._graph(compiled)[0].get(inbox, set()) & set(rng.get("allowed") or []))
 
 
 def group_run(db: Database, s, flow: str, inbox: str, group: str) -> tuple[dict[str, Any], dict[str, Any], Database] | None:

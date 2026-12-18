@@ -6461,6 +6461,38 @@ else:
         self.assertTrue([i for i in self.admin.json("POST", "/api/compile", bad)["issues"] if i["level"] == "error" and i.get("node") == "cab"],
                         "room 0 refused, in Thai")
 
+    def test_fac1k2_what_comes_in_goes_to_a_run_that_works_on_it_and_the_cabinet_counts_every_copy(self):
+        """Phase 8 item 282 (owner 18 Dec 2026: "เฝ้า1 v2 ตอนส่งไปเฝ้า 2 v2 มันมีงานคาอยู่ในตู้ แต่งานไม่ไหลต่อ"): เฝ้า 2 v2
+        ran its first box in one run and the boxes after it in a newer one. What the cabinet sent went into the newer
+        run, stopped at the edge of its range before the first box, and stayed there; the cabinet read that copy only
+        and counted the piece as not started, though an older run had worked on a second copy of it. A piece now goes
+        to a going run whose range lets it on past the inbox, and a piece is started when any copy of it is."""
+        from anvil import cabinet
+        ta, tb, a, b = "x1k2a", "x1k2b", "x1k2-ส่ง", "x1k2-รับ"
+        fa = {**flow([box("A", requires=[ta]), gate("S", "send", ["in"], [], factory=b, inbox="ib")], [edge("A", "out", "S", "in")]), "name": a}
+        fb = {**flow([gate("ib", "receive", [], ["out"], autostart=False), box("B1", requires=[tb]), box("B2", requires=[tb])],
+                     [edge("ib", "out", "B1", "in"), edge("B1", "out", "B2", "in")]), "name": b}
+        whole = self._run_as(b, fb, [{"box": "B1", "port": "in", "blank": True, "data": {"n": "keep"}}])["run_id"]  # no machine for tb yet: going
+        vid = self.admin.json("POST", f"/api/flows/{urllib.parse.quote(b)}/publish", fb)["version_id"]
+        late = self.admin.json("POST", "/api/runs", {"version_id": vid, "inputs": [{"box": "B2", "port": "in", "blank": True, "data": {"n": "late"}}],
+                                                     "range": {"from": "B2", "to": "B2"}})["run_id"]  # newer, B2 only
+        self.workers(1, [ta], slots=2)
+        self.wait(self._run_as(a, fa, [{"box": "A", "port": "in", "blank": True, "data": {"n": "sent"}}])["run_id"])
+        central = self.db.client[self.dbname]["factory_inbox"]
+        doc = central.find_one({"flow": b, "data.n": "sent"})
+        self.assertEqual((doc["status"], doc["run_id"]), ("taken", whole), "the newest run starts at B2: the piece goes to the one that has B1")
+        fdb = self.db.factory(b)
+        copy = fdb.packets.find_one({"origin.from.packet": doc["from"]["packet"]})
+        self.assertFalse(copy.get("dropped"), "it waits for B1 in the run that has it, not stopped at the edge of a range")
+        self.assertFalse(cabinet._started(fdb, doc), "its B1 job: no machine took it yet")
+        # a stale copy at the edge of the newer run's range, as the old way left them: it does not decide
+        fdb.packets.insert_one({"_id": "pk_x1k2_stale", "run_id": late, "trace": "tr_x1k2_stale", "dropped": True,
+                                "drop_reason": "OUT_OF_RANGE", "origin": {"box": "ib", "port": "out", "from": doc["from"]}})
+        self.workers(1, [tb], slots=2)
+        self.wait(whole)
+        self.wait(late)
+        self.assertTrue(cabinet._started(fdb, doc), "a machine worked on one copy: started, the stale copy beside it or not")
+
     def test_fac1r_a_box_that_asks_reads_the_way_of_what_it_got(self):
         """Phase 7 item 222 (owner 29 Nov 2026: a box "ทำรีพอท" — "งานอะไรที่ไหลเข้ากล่องนี้ มันจะกลายเป็นรีพอท html"):
         a box with piece-path in its requires gets ANVIL_PATH_URL + ANVIL_JOB_TOKEN, and through them the 🧭 way of each

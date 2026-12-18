@@ -143,9 +143,17 @@ def _started(t: store.FactoryDB | None, doc: dict[str, Any]) -> bool:
     pid = (doc.get("from") or {}).get("packet")
     if t is None or not pid:
         return True
-    pk = t.packets.find_one({"origin.from.packet": pid}, {"run_id": 1, "trace": 1, "dropped": 1, "drop_reason": 1,
-                                                          "deleted": 1, "sink": 1})
-    if pk is None or pk.get("deleted") or pk.get("sink"):
+    # every copy of it there: one piece can be in two runs, a stale copy left at the edge of a run's range and the one
+    # a later run worked on (phase 8 item 282, owner 18 Dec 2026: เฝ้า 2 v2 had done all 10, the cabinet counted 8 as
+    # not started from their first copy and sent 2 at a time). Started = any copy started, or none is there any more
+    copies = list(t.packets.find({"origin.from.packet": pid}, {"run_id": 1, "trace": 1, "dropped": 1, "drop_reason": 1,
+                                                               "deleted": 1, "sink": 1}).limit(20))
+    return not copies or any(_copy_started(t, pk) for pk in copies)
+
+
+def _copy_started(t: store.FactoryDB, pk: dict[str, Any]) -> bool:
+    """One copy of a sent piece in the other factory: has a machine begun on it (or is it gone)?"""
+    if pk.get("deleted") or pk.get("sink"):
         return True
     jobs = list(t.jobs.find({"run_id": pk["run_id"], "trace": pk["trace"]}, {"status": 1, "attempt": 1}).limit(20))
     if jobs:
