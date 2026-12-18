@@ -145,6 +145,7 @@ function keepInBrowser(name: string, laid: Laid) {
 
 // ---- the flow on the canvas (App.tsx says which), and what was kept for it
 let flow: string | null = null;     // the project's name; null: not a project (kept in memory only)
+let board = 0;                      // which flow put on the canvas these are (App.tsx counts them)
 let writable = false;               // may keep them in the folder (a view-only member may not)
 let kept: Laid | null = null;       // what was laid for this flow before (the folder's, else this browser's)
 let fromFolder: Laid | null = null; // the folder's, as it came: what it has already is not sent again
@@ -155,9 +156,15 @@ let lastLaid: { key: string; laid: Laid } | null = null;
 let sendWhenLaid = false;           // opened (or saved) while the pipes were still being laid
 function redraw() { memo = null; ver++; for (const f of listeners) f(); }
 /** A flow was opened (App.tsx, on every load): what was kept for it is drawn at once when its boxes are measured.
- *  Laid on the page instead, the pipes go to the folder once laid. */
-export function openRoutes(name: string | null, mayKeep: boolean) {
+ *  Laid on the page instead, the pipes go to the folder once laid.
+ *  name: the project whose boxes ARE on the canvas now, never one still being opened. shown: which flow put on the
+ *  canvas it is (a project renamed keeps its canvas). Phase 8 item 284 (18 Dec 2026): the name used to come while the
+ *  factory open before was still on the canvas, so every factory's folder kept the pipes of the one opened before it. */
+export function openRoutes(name: string | null, mayKeep: boolean, shown: number) {
   writable = mayKeep;
+  // a layout still being laid for the flow that left the canvas is no one's any more: done() would keep it as this one's
+  if (shown !== board && name !== flow) stopLaying();
+  board = shown;
   if (name === flow && name) return; // the same flow again (its project found, a sync): what is known stays
   flow = name;
   kept = name ? slotOf(name) : null;

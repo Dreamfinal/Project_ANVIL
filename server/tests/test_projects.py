@@ -317,6 +317,14 @@ class FolderTests(unittest.TestCase):
         with self.assertRaises(pj.ProjectError) as e:
             pj.write_routes(folder, big)
         self.assertEqual(e.exception.code, "TOO_BIG")
+        # the pipes of another flow (phase 8 item 284: each folder kept those of the factory opened before it)
+        other = {**laid, "nodes": [{"id": "x1", "s": "0||out|in", "n": [0, 0, 200, 80]}]}
+        (folder / "เส้นท่อ.json").unlink()
+        with self.assertRaises(pj.ProjectError) as e:
+            pj.write_routes(folder, other)
+        self.assertEqual((e.exception.code, pj.read_routes(folder)), ("OTHER_FLOW", None), "refused, nothing written")
+        partly = {**laid, "nodes": laid["nodes"] + other["nodes"]}
+        self.assertGreater(pj.write_routes(folder, partly), 0, "a box drawn and not saved yet: still this flow's")
 
 
 @unittest.skipUnless(mongo_ok(), "ANVIL MongoDB is not running")
@@ -960,6 +968,11 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.req("GET", "/api/flows/old-style-pipes/routes"), (200, {"laid": None}))
         s, r = self.req("PUT", "/api/flows/old-style-pipes/routes", laid)
         self.assertEqual((s, r["code"]), (409, "NOT_PROJECT"))
+        # the pipes of another flow: refused in Thai, what is kept stays (phase 8 item 284)
+        other = {**laid, "nodes": [{"id": "x9", "s": "0||out|in", "n": [10, 20, 200.5, 80]}]}
+        s, r = self.req("PUT", f"/api/flows/{q}/routes", other)
+        self.assertEqual((s, r["code"]), (409, "OTHER_FLOW"))
+        self.assertEqual(self.req("GET", f"/api/flows/{q}/routes")[1], {"laid": laid})
 
         # the team: not open → not there; open → everyone draws them, only "edit" keeps them
         self.assertEqual(self.req("GET", f"/api/team/flows/{q}/routes", headers=view)[0], 404)
@@ -970,6 +983,7 @@ class ServerTests(unittest.TestCase):
         moved = {**laid, "nodes": [{"id": "b1", "s": "0||out|in", "n": [90, 20, 200.5, 80]}]}
         self.assertEqual(self.req("PUT", f"/api/team/flows/{q}/routes", moved, view)[0], 403, "view only: no")
         self.assertEqual(self.req("GET", f"/api/flows/{q}/routes")[1], {"laid": laid})
+        self.assertEqual(self.req("PUT", f"/api/team/flows/{q}/routes", other, edit)[1]["code"], "OTHER_FLOW")
         s, r = self.req("PUT", f"/api/team/flows/{q}/routes", moved, edit)
         self.assertEqual(s, 200, r)
         self.assertEqual(self.req("GET", f"/api/flows/{q}/routes")[1], {"laid": moved})

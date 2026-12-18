@@ -379,7 +379,10 @@ function Editor() {
   const keepsRoutes = !viewOnly && (TEAM ? !!teamCanRun : true);
   // before the project is found, the draft kept in this browser already says which one it is (its pipes are asked
   // for at once, not laid on the page first)
-  useEffect(() => { openRoutes(proj?.name ?? (loadSeq === 0 ? initial.project ?? null : null), keepsRoutes); }, [loadSeq, proj?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the project whose boxes are on the canvas: changed together with them (showFlow), not with `proj`, which changes a
+  // moment earlier, while the library loads and the factory open before is still drawn (phase 8 item 284)
+  const [onCanvas, setOnCanvas] = useState<string | null>(initial.project ?? null);
+  useEffect(() => { openRoutes(onCanvas, keepsRoutes, loadSeq); }, [loadSeq, onCanvas]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { routesWritable(keepsRoutes); }, [keepsRoutes]);
   // Ctrl+A on the board selects every box and pipe on it, not the text of the page (owner's wet test, 9 Nov 2026).
   // In a field it still selects the letters; over the panel screen or a dialog the board is left alone.
@@ -2105,9 +2108,10 @@ function Editor() {
       say(e instanceof ChangedOutside ? "ยังไม่ได้บันทึก: ไฟล์ในโฟลเดอร์ถูกแก้จากข้างนอก เลือกที่แถบสีส้มด้านบน" : `บันทึกไม่สำเร็จ: ${(e as Error).message}`);
     }
   };
-  const showFlow = (f: Flow, n: string, fit = true) => {
+  /** project: the project these boxes are of (its pipes are kept in its folder), null: not a project */
+  const showFlow = (f: Flow, n: string, project: string | null, fit = true) => {
     const r = fromFlow(f);
-    setName(n); setNameDraft(n); replaceAll(r.nodes, r.edges); setLoadSeq((k) => k + 1);
+    setName(n); setNameDraft(n); replaceAll(r.nodes, r.edges); setLoadSeq((k) => k + 1); setOnCanvas(project);
     if (migrationNote(r)) say(migrationNote(r));
     if (fit) window.setTimeout(() => rf.fitView({ padding: 0.15 }), 50);
     return r;
@@ -2145,7 +2149,7 @@ function Editor() {
       // the boxes take their Agents from the library when shown: it must already have what the folder
       // just gave it (an AGENTS.md edited with another program)
       await library.refresh();
-      showFlow(useDraft ? draft!.flow : r.flow, n, !opts.reload);
+      showFlow(useDraft ? draft!.flow : r.flow, n, n, !opts.reload);
       if (!opts.reload) setSharedFlow(shared);
       setDirty(useDraft);
       const notes = [opts.note, keptHere && shared ? "ผังนี้แก้ร่วมกัน: เปิดตามห้องแก้ผัง ไม่ใช้ผังที่เบราว์เซอร์นี้จำไว้จากครั้งก่อน" : "",
@@ -2164,7 +2168,7 @@ function Editor() {
     setRunId(null);
     const blank: Flow = { schema: "anvil-flow/1", name: "ไม่มีชื่อ", nodes: [], edges: [] };
     setSnap(blank);
-    showFlow(blank, "ไม่มีชื่อ", false);
+    showFlow(blank, "ไม่มีชื่อ", null, false);
     setDirty(false);
   };
   const openLegacy = async (n: string) => {
@@ -2178,7 +2182,7 @@ function Editor() {
       setProj(null); projRef.current = null; setLegacy(true); setOutside(null); setSavedAt(null);
       setSharedFlow(false);
       setSnap(fileFlow);
-      showFlow(draft ? draft.flow : f, n); setDirty(!!draft);
+      showFlow(draft ? draft.flow : f, n, null); setDirty(!!draft);
     } catch (e) { say(`เปิดไม่สำเร็จ: ${(e as Error).message}`); }
   };
   // the page loaded again: open the project the canvas was on (a draft not saved yet is offered as usual);
@@ -2243,7 +2247,7 @@ function Editor() {
     try {
       const r = await projectsApi.rename(proj.name, next, folder);
       setProj({ name: r.name, path: r.path, stamp: r.stamp, files: r.files }); projRef.current = { name: r.name, path: r.path, stamp: r.stamp, files: r.files };
-      setName(r.name); setNameDraft(r.name); setRenaming(null);
+      setName(r.name); setNameDraft(r.name); setRenaming(null); setOnCanvas(r.name);
       say(TEAM ? `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว` : folder ? `เปลี่ยนชื่อโปรเจกต์และโฟลเดอร์เป็น "${r.name}" แล้ว` : `เปลี่ยนชื่อผังเป็น "${r.name}" แล้ว (โฟลเดอร์ชื่อเดิม)`);
     } catch (e) { say(`เปลี่ยนชื่อไม่ได้: ${(e as Error).message}`); setNameDraft(proj.name); }
   };
@@ -2254,7 +2258,7 @@ function Editor() {
     if (projRef.current?.name !== from) return;
     const p = { name: r.name, path: r.path, stamp: r.stamp, files: r.files };
     setProj(p); projRef.current = p;
-    setName(r.name); setNameDraft(r.name); setRenaming(null);
+    setName(r.name); setNameDraft(r.name); setRenaming(null); setOnCanvas(r.name);
   };
   const commitName = () => {
     const v = nameDraft.trim();
@@ -2326,7 +2330,7 @@ function Editor() {
   // the speed checks (perf.ts) reach the board through these, in the dev server only
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    perfHooks({ show: (f) => { setScreen(null); setProj(null); projRef.current = null; setLegacy(false); showFlow(f, f.name); },
+    perfHooks({ show: (f) => { setScreen(null); setProj(null); projRef.current = null; setLegacy(false); showFlow(f, f.name, null); },
       change: onNodesChangeSnap, rf, say, setRun, name: () => name });
   });
   // the side panels are drawn again only when what they show changed (phase 7 item 152): a run's poll every second

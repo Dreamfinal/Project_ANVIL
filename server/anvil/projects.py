@@ -580,7 +580,12 @@ def read_routes(folder: Path) -> dict[str, Any] | None:
 
 def write_routes(folder: Path, laid: dict[str, Any]) -> int:
     """Keep the pipes as laid (checked by bodies.RoutesSave first). Not part of the flow: not in its history, not in
-    the folder's stamp (writing it is no "changed outside"). Returns the bytes written."""
+    the folder's stamp (writing it is no "changed outside"). Returns the bytes written.
+    Pipes of another flow (not one box of them in this folder's flow) are refused (phase 8 item 284): a page still open
+    from before that fix sends the pipes of the factory it had open before this one."""
+    laid_around, has = {n["id"] for n in laid["nodes"]}, {n.get("id") for n in read_doc(folder).get("nodes") or []}
+    if laid_around and has and not laid_around & has:
+        raise ProjectError(409, "เส้นท่อที่ส่งมาเป็นของผังอื่น (ไม่มีกล่องไหนอยู่ในผังนี้เลย) จึงไม่เก็บ", "OTHER_FLOW")
     data = json.dumps(laid, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if len(data) > MAX_ROUTES_BYTES:
         raise ProjectError(413, f"เส้นท่อของผังนี้ใหญ่เกิน {MAX_ROUTES_BYTES // (1024 * 1024)} MB เก็บไว้ไม่ได้ (เปิดผังครั้งหน้าจะจัดเส้นใหม่)",
