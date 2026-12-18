@@ -231,6 +231,23 @@ function ReadLinkField({ flow, gate }: { flow: string; gate: string }) {
   );
 }
 
+/** 🖼 ลบรูปหลัง N ชม. (phase 8 item 283, owner 18 Dec 2026: "ถ้ายิงขึ้นเว็บไปแล้ว และข่าวนั้นเก่ากว่า 24ชม ให้ลบ asset ทิ้ง"):
+ *  of a box (what it sends out) and of a 📥 store (what came in); the Server (pictures.py) keeps any picture still needed */
+function PictureHours({ hours, onChange, what }: { hours?: number; onChange: (h: number | undefined) => void; what: string }) {
+  return (
+    <div className="field">
+      <label>
+        <input type="checkbox" style={{ width: "auto" }} checked={hours != null}
+          onChange={(e) => onChange(e.target.checked ? 24 : undefined)} /> 🖼 ลบ{what} หลัง
+        {hours != null && <> <NumInput min={3} max={720} style={{ width: 64 }} value={hours} onChange={(h) => onChange(h)} /> ชม.</>}
+      </label>
+      <div className="muted small">{hours != null
+        ? "ลบเฉพาะไฟล์รูป ตัวข่าวและไฟล์อื่นอยู่ครบ · ไม่ลบรูปที่ยังมีงานรอใช้ (ชิ้นที่ยังรอ ข่าวเดียวกันภาษาอื่น รอบที่ยังเดิน) · มีผลกับรอบที่รันหลังบันทึก · Server เช็กทุก 3 ชม."
+        : "ไม่ติ๊ก = เก็บรูปไว้ตลอด"}</div>
+    </div>
+  );
+}
+
 /** 📥 กล่องเก็บของ (phase 7 item 49) */
 function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: (p: Partial<GateConfig>) => void; actions: GateActions }) {
   const st = actions.stock?.[id];
@@ -251,6 +268,7 @@ function StoreFields({ id, c, cfg, actions }: { id: string; c: GateConfig; cfg: 
           : "ติ๊กเมื่อกล่องนี้เก็บของที่ดูดหรือก๊อปปี้มาเอง ไม่ได้รับงานจากท่อตอนรัน · ไม่ติ๊ก = ถ้ายังไม่มีท่อเข้า ตัวตรวจผังจะเตือน · อยากแบ็กอัปงาน ใช้ 🗄 กล่อง Backup"}
       </div>
     </div>
+    <PictureHours hours={c.picture_hours} onChange={(picture_hours) => cfg({ picture_hours })} what="รูปของชิ้นที่มาถึงที่นี่" />
     <div className="field"><label>ช่องออก</label>
       <div className="row-btns">
         <span className={`light-text ${open ? "on" : "off"}`}>{open ? "🔓 เปิดอยู่" : "🔒 ปิดอยู่"}</span>
@@ -1679,6 +1697,8 @@ function Inspector(p: Props) {
           ? `นับรวมทุกรอบรันและทุกเครื่อง ไม่ว่าหน้ารันจะตั้งพร้อมกันกี่งาน${d.concurrency === 1 ? " · 1 = ทำทีละงาน งานถัดไปเห็นผลของงานก่อนหน้าเสมอ" : ""}`
           : "ไม่ติ๊ก = ทำพร้อมกันได้ตามที่ตั้งในหน้ารัน"}</div>
       </div>
+      <PictureHours hours={d.picture_hours} onChange={(picture_hours) => set({ picture_hours })}
+        what="รูปที่กล่องนี้ส่งออก" />
       {/* a lock left on a box that is no longer AI shows too, to be taken off (compile says AI_LOCK_NOT_AI) */}
       {(AI_BOX_TYPES.has(ex.type) || d.ai_lock) && <LockField lock={d.ai_lock} onChange={(ai_lock) => set({ ai_lock })} />}
       {/* machine tags are no longer set here (owner 11 Nov 2026); a box that already has some still works by them */}

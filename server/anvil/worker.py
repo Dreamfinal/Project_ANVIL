@@ -39,7 +39,6 @@ from .ai_rules import bad_choice  # standard library only, like this file
 from .compile import EXAMPLES_DIR, IMAGE_EXT, LINK_IDS_TAG, NOTE_TO_AI, NOTE_WRITES, pdf_text_name  # standard library only, like this file
 from .panel import HELP_MAX, HELP_MAX_SWITCH  # standard library only, like this file
 
-DISCLOSURE_TAG = "disclosure-cache"  # = disclosures.TAG (that module needs pymongo; this file must not)
 PATH_TAG = "piece-path"  # = lineage.TAG (phase 7 item 222): a box whose script reads the 🧭 way of what it got
 CHAT_API_TAG = "chat-api"  # = compile.CHAT_API_TAG (phase 7 item 250): this worker knows the 🔌 ส่ง API box
 WEB_PAGES_TAG = "web-pages"  # phase 7 item 224: a Codex form box with 🌐 gets FORM_WEB; a box whose rules need it
@@ -2237,11 +2236,6 @@ class Job:
         """events (item 224): the tool prints JSON events into events.src, turned into log.txt lines as they come."""
         env = {**os.environ, "ANVIL_IN": str(self.dir / "in"), "ANVIL_OUT": str(self.dir / "out"),
                "ANVIL_JOB": self.j["job_id"], "ANVIL_TRACE": self.j["trace"], "PYTHONIOENCODING": "utf-8", **(env_more or {})}
-        if DISCLOSURE_TAG in (self.j.get("requires") or []):
-            # the news index boxes (phase 7 item 128): the job's own lease token, good only while this job runs
-            # and only on its factory's index routes (heartbeat / done also need this machine's key)
-            env["ANVIL_DISCLOSURE_URL"] = f"{self.c.server}/api/worker/jobs/{self.j['job_id']}/disclosures"
-            env["ANVIL_DISCLOSURE_TOKEN"] = self.j["token"]
         if PATH_TAG in (self.j.get("requires") or []):
             # 🧭 the way of what the box got (phase 7 item 222): GET <url> for every piece's walk, GET <url>/files/<sha>
             # for a file on those ways, header X-Anvil-Job-Token: the same lease token, good only while this job runs
@@ -3615,7 +3609,7 @@ def main(argv: list[str] | None = None) -> None:
     NO_CLAUDE = a.no_claude
 
     tags = [t.strip() for t in a.tags.split(",") if t.strip() and not (NO_CLAUDE and t.strip() == "claude")]
-    for tag in (DISCLOSURE_TAG, PATH_TAG, WEB_PAGES_TAG, CHAT_API_TAG, LINK_IDS_TAG):
+    for tag in (PATH_TAG, WEB_PAGES_TAG, CHAT_API_TAG, LINK_IDS_TAG):
         if tag not in tags:
             tags.append(tag)  # what this worker version can do, like a CLI it has: always offered
     if not a.no_auto_tags:

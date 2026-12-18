@@ -130,7 +130,7 @@ export type LiveJobs = {
 };
 /** 🏭 a factory for the 3D estate (server scene.py): where things stand, with none of their work */
 export type ScenePlan = { name: string; edges: FlowEdge[];
-  nodes: (Omit<FlowNode, "parent" | "kind" | "executor" | "sticker" | "trigger" | "concurrency" | "ai_lock" | "requires" | "notes" | "on_fail"> & {
+  nodes: (Omit<FlowNode, "parent" | "kind" | "executor" | "sticker" | "trigger" | "concurrency" | "ai_lock" | "requires" | "notes" | "on_fail" | "picture_hours"> & {
     kind: "box" | "group" | "gate"; parent?: string | null; work?: { type: Executor["type"]; role: "work" | "qc"; agent: string | null } })[] };
 /** ready = jobs waiting for a machine · doing = in hand, over every run of the factory that goes */
 export type SceneLive = LiveJobs & { boxes: Record<string, { ready: number; doing: number }> };

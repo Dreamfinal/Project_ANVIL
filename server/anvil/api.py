@@ -26,11 +26,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from . import __version__
-from . import disclosures, polls, queue as q
+from . import polls, queue as q
 from .chatbox import ChatError
 from .bodies import (AgentCreate, AgentFull, AgentPick, AgentRegroup, AgentRestore, AgentSearch, AgentTake, AgentUpdate, BlobsMissing, BoxJobsQuery, BoxStatsClear, BoxStatsPurge, ClockFire, CommentAnswer,
-                     CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DisclosureReserve,
-                     DisclosureSave, DisclosureWindow, DocRecord, DocWanted, EditRestore, ExamplePdf, FactoriesSwitch, FactorySwitch, FlowDoc,
+                     CommentsCheck, CommentsCollect, CommentSent, CommentsOpen, CommentUnreachable, DocRecord, DocWanted, EditRestore, ExamplePdf, FactoriesSwitch, FactorySwitch, FlowDoc,
                      FlowOpenHave, GatewaySet, ImportAdd, InboxClear, InboxImport, JobBeat, JobComplete, JobFail, MachineBeat,
                      LiveKick, LiveSync, LocalWorkerSet, MemberApprove, MemberInstaller, MemberRequest, MemoryCreate,
                      MemoryDelete, NoteCreate, NoteHistClear, NoteSave, NoticeDelete, NoticePost,
@@ -218,6 +217,24 @@ def _backup_loop(stop: threading.Event) -> None:
             print(f"[anvil] automatic backup: {e!r}", flush=True)
 
 
+PICTURE_MINUTES = float(os.environ.get("ANVIL_PICTURE_MINUTES", "180"))  # 0 = never · a look reads every factory (~1 min)
+
+
+def _pictures_loop(stop: threading.Event) -> None:
+    """🖼 The pictures set to go after N hours (phase 8 item 283, pictures.py), every PICTURE_MINUTES, first 10 minutes
+    after a start. Its own thread: a long look never holds up the timers."""
+    from . import pictures
+    wait = 600.0
+    while not stop.wait(wait):
+        wait = PICTURE_MINUTES * 60
+        try:
+            r = pictures.sweep(get_db())
+            if r["deleted"]:
+                print(f"[anvil] pictures used up: {r['deleted']} deleted ({r['bytes'] // 1024} KB) · still needed {r['needed']}", flush=True)
+        except Exception as e:  # noqa: BLE001 - tried again next time
+            print(f"[anvil] pictures used up: {e!r}", flush=True)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # create the tokens up front so the owner can hand the join token to helper machines
@@ -249,6 +266,8 @@ async def lifespan(_app: FastAPI):
     threading.Thread(target=_db_guard, args=(stop,), daemon=True, name="anvil-db-guard").start()
     if BACKUP_HOURS > 0:
         threading.Thread(target=_backup_loop, args=(stop,), daemon=True, name="anvil-backup").start()
+    if PICTURE_MINUTES > 0:
+        threading.Thread(target=_pictures_loop, args=(stop,), daemon=True, name="anvil-pictures").start()
     if gateway().wanted():
         try:
             gateway().open()  # the way in from other houses stays open across restarts until closed
@@ -4831,7 +4850,9 @@ def get_blob(digest: str):
     try:
         stream = blobs.stream(get_db(), digest)
     except blobs.Missing:
-        raise HTTPException(404, "ไม่พบไฟล์")
+        from .pictures import gone_text
+        why = gone_text(get_db(), digest)  # 🖼 deleted on purpose (phase 8 item 283): say so, not "not found"
+        raise HTTPException(410 if why else 404, why or "ไม่พบไฟล์")
     return StreamingResponse(iter(lambda: stream.read(1 << 20), b""), media_type="application/octet-stream",
                              headers={"Content-Length": str(stream.length)})
 
@@ -4879,39 +4900,8 @@ def worker_kit_update(worker=Depends(require_worker)) -> Response:
                     headers={"Content-Disposition": "attachment; filename=\"anvil-worker.zip\""})
 
 
-def require_disclosure_job(job_id: str, x_anvil_job_token: str | None = Header(default=None)):
-    """The news index routes (phase 7 item 128): a job still running (its own lease token, which the worker hands
-    the box's script) of a box that asks for disclosures.TAG in its "requires"."""
-    if not x_anvil_job_token:
-        raise HTTPException(403, "ขาดรหัสของงาน (X-Anvil-Job-Token)")
-    db = q.on_job(get_db(), job_id)
-    owner = q.sha(x_anvil_job_token)
-    if not disclosures.checked(db, job_id, owner):
-        raise HTTPException(403, "ใบจองงานไม่ถูกต้องหรือหมดอายุ")
-    job = db.jobs.find_one({"_id": job_id}, {"requires": 1}) or {}
-    if disclosures.TAG not in (job.get("requires") or []):
-        raise HTTPException(403, f"กล่องนี้ไม่ได้เปิดใช้ดัชนีประกาศร่วม (ต้องมี {disclosures.TAG} ในเครื่องที่กล่องต้องการ)")
-    disclosures.ensure(db.real)
-    return db, owner
-
-
-@app.post("/api/worker/jobs/{job_id}/disclosures/lookup")
-def lookup_disclosures(body: DisclosureWindow, access=Depends(require_disclosure_job)) -> dict[str, Any]:
-    return disclosures.lookup(access[0], body)
-
-
-@app.post("/api/worker/jobs/{job_id}/disclosures/reserve")
-def reserve_disclosures(job_id: str, body: DisclosureReserve, access=Depends(require_disclosure_job)) -> dict[str, Any]:
-    return disclosures.reserve(access[0], body, job_id, access[1])
-
-
-@app.post("/api/worker/jobs/{job_id}/disclosures/save")
-def save_disclosures(job_id: str, body: DisclosureSave, access=Depends(require_disclosure_job)) -> dict[str, Any]:
-    return disclosures.save(access[0], body, job_id, access[1])
-
-
 def require_path_job(job_id: str, x_anvil_job_token: str | None = Header(default=None)):
-    """🧭 the way of what a box got (phase 7 item 222), as the news index routes above: a job still running (its own
+    """🧭 the way of what a box got (phase 7 item 222): a job still running (its own
     lease token, which the worker hands the box's script) of a box that asks for lineage.TAG in its "requires". The
     walk goes into the job's own factory and the factories opened to the team (as a member's 🧭 would)."""
     from .lineage import TAG
@@ -4919,7 +4909,7 @@ def require_path_job(job_id: str, x_anvil_job_token: str | None = Header(default
     if not x_anvil_job_token:
         raise HTTPException(403, "ขาดรหัสของงาน (X-Anvil-Job-Token)")
     db = q.on_job(get_db(), job_id)
-    if not disclosures.checked(db, job_id, q.sha(x_anvil_job_token)):
+    if not q.holds_lease(db, job_id, x_anvil_job_token):
         raise HTTPException(403, "ใบจองงานไม่ถูกต้องหรือหมดอายุ")
     job = db.jobs.find_one({"_id": job_id}, {"requires": 1}) or {}
     if TAG not in (job.get("requires") or []):

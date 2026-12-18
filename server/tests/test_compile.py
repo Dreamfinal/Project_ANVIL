@@ -365,6 +365,20 @@ class CompileTests(unittest.TestCase):
             self.assertIn("CONCURRENCY", codes(r, "error"), bad)
             self.assertIsNone(r["boxes"]["a"]["concurrency"], bad)
 
+    def test_picture_hours_of_a_box_and_of_a_store(self):
+        """🖼 phase 8 item 283: a whole number of hours 3–720, off unless set; a store's only among the gates."""
+        ok = compile_flow(flow([box("a", picture_hours=24), {"id": "s", "kind": "gate", "parent": None, "label": "s", "x": 0, "y": 0,
+                                "gate": {"type": "store", "picture_hours": 48}, "inputs": [{"id": "in", "name": "in"}],
+                                "outputs": [{"id": "out", "name": "out"}]}], [edge("e", "a", "out", "s", "in")]))
+        self.assertTrue(ok["ok"], ok["issues"])
+        self.assertEqual((ok["boxes"]["a"]["picture_hours"], ok["gates"]["s"]["config"]["picture_hours"]), (24, 48))
+        self.assertNotIn("picture_hours", compile_flow(flow([box("a")], []))["boxes"]["a"])
+        for bad in (0, 2, 721, "24", True, 2.5):
+            self.assertIn("PICTURE_HOURS", codes(compile_flow(flow([box("a", picture_hours=bad)], [])), "error"), bad)
+        gate = {"id": "o", "kind": "gate", "parent": None, "label": "o", "x": 0, "y": 0, "gate": {"type": "or", "picture_hours": 24},
+                "inputs": [{"id": "a", "name": "a"}, {"id": "b", "name": "b"}], "outputs": [{"id": "out", "name": "out"}]}
+        self.assertIn("GATE_CONFIG", codes(compile_flow(flow([gate], [])), "error"))
+
 
 SHA = "a" * 64
 

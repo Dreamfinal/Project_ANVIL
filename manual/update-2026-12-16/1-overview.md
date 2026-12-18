@@ -103,7 +103,7 @@ cd editor; npm run dev                           # หน้าจอเจ้�
 ## คำสั่งที่ใช้บ่อย (`server/anvil_cli.py`, คำสั่งย่อยอยู่ที่ `server/anvil/cli.py:174-184`)
 
 ```powershell
-# สำรองและกู้คืน (Server สำรองเองทุก 24 ชม. ไปที่ data\backups เก็บ 7 ชุด · ไม่มีรหัสลับ)
+# สำรองและกู้คืน (Server สำรองเองทุก 24 ชม. ไปที่ data\backups เก็บ 2 ชุด · ไม่มีรหัสลับ)
 server\.venv\Scripts\python server\anvil_cli.py backup
 server\.venv\Scripts\python server\anvil_cli.py backups
 server\.venv\Scripts\python server\anvil_cli.py restore <ชื่อไฟล์ใน data\backups>   # ปิด Server ก่อน (MongoDB เปิดไว้) · ระบบสำรองของตอนนั้นไว้ให้ก่อนเสมอ

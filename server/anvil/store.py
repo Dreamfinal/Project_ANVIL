@@ -36,7 +36,6 @@ FACTORY_COLLECTIONS = frozenset({
     "series_locks", "series_done", "receipts", "box_counters", "flow_versions",
     "edit_log", "edit_points",  # ประวัติการแก้ (phase 7 item 7)
     "notes", "note_hist",  # 📝 Note of the factory (phase 7 item 17)
-    "disclosure_scans", "disclosure_rows",
     # what each 🛢 ถังจำ did with each piece, read by every screen poll of the run: was in the central database (the
     # index on it was made here, so it had none there) until phase 7 item 145 (move_memory_hits)
     "memory_hits",

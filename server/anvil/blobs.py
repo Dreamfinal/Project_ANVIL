@@ -131,6 +131,30 @@ def drop(db: Database, sha: str) -> int:
     return n
 
 
+def head(db: Database, sha: str, n: int = 16) -> bytes:
+    """The first bytes of a stored file (what kind of file it is), b"" when there is none. Reads only."""
+    try:
+        return stream(db, sha).read(n)
+    except Missing:
+        return b""
+
+
+def drop_unused_since(db: Database, sha: str, idle: timedelta, dry: bool = False) -> int:
+    """🖼 Delete a file nobody stored or named for `idle` (never less than DROP_IDLE), though pieces still name it: the
+    owner set it to go after that long (phase 8 item 283, pictures.py says which files). The bytes deleted, 0 = kept.
+    dry = only the bytes it would delete now."""
+    c = _c(db)
+    cut = _now() - max(idle, DROP_IDLE)
+    freed = 0
+    for d in c[FILES].find({"filename": sha}, {"_id": 1, "length": 1, "uploadDate": 1, "metadata.used_at": 1}):
+        if dry:
+            times = [t for t in (_utc(d.get("uploadDate")), _utc((d.get("metadata") or {}).get("used_at"))) if t]
+            freed += (d.get("length") or 0) if times and max(times) < cut else 0
+        elif _delete_if_idle(c, d["_id"], cut):
+            freed += d.get("length") or 0
+    return freed
+
+
 def _delete_if_idle(c: Database, fid: Any, cut: datetime) -> int:
     """Delete one stored file when it was neither stored nor used since `cut`, in the same delete (so a put or a
     have that marks it first keeps it). 1 when deleted."""

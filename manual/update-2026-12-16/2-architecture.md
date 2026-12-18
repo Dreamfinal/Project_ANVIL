@@ -82,7 +82,7 @@
 - **ทางเข้า:** `server/run_worker.py` เรียก `anvil.worker.main` (`worker.py:3594`)
   - เป็น Python ล้วน ไม่ต้องลงแพ็กเกจเพิ่ม
 - **ตอนเริ่ม:**
-  - เสนอป้ายความสามารถ `disclosure-cache`, `piece-path`, `web-pages`, `chat-api`, `link-ids` (`worker.py:3618`)
+  - เสนอป้ายความสามารถ `piece-path`, `web-pages`, `chat-api`, `link-ids` (`worker.py:3612`)
   - เติม `codex` / `claude` ถ้าเจอโปรแกรมนั้นบนเครื่อง
 - **วนรับงาน:**
   - ขอ `POST /api/worker/claim` พร้อมป้ายและหัว `X-Anvil-Kit` (`worker.py:3757`)

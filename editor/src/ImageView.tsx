@@ -23,7 +23,8 @@ function blobUrl(it: Item): Promise<string> {
     return hit;
   }
   const p = fetch(`/api/blobs/${it.sha256}`).then(async (r) => {
-    if (!r.ok) throw new Error(`โหลดรูปไม่ได้ (${r.status})`);
+    // 410 = deleted on purpose once used (phase 8 item 283): the Server says when and why
+    if (!r.ok) throw new Error(r.status === 410 ? String((await r.json().catch(() => null))?.detail ?? "รูปนี้ลบแล้ว") : `โหลดรูปไม่ได้ (${r.status})`);
     return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: MIME[extOf(it.name)] }));
   });
   p.catch(() => urls.delete(it.sha256));

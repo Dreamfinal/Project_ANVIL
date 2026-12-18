@@ -93,6 +93,19 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.db.zzz_later.count_documents({}), 2, "the write itself went through")
         self.assertEqual(self.left_over(), [])
 
+    def test_k5_only_the_two_newest_automatic_backups_stay(self):
+        """Phase 8 item 281 (owner 16 Dec 2026: "ปรับให้เหลือ 2 เกินลบทิ้ง"): the older automatic ones go, a manual one stays."""
+        self.assertEqual(backup.AUTO_KEEP, 2)
+        d = backup.backup_dir(self.tmp)
+        d.mkdir(parents=True, exist_ok=True)
+        for n, kind in enumerate(("manual", "auto", "auto", "auto"), 1):
+            p = d / f"anvil-{kind}-2026120{n}-000000.zip"
+            p.write_bytes(b"x")
+            os.utime(p, (n * 1000, n * 1000))
+        backup.prune(self.tmp)
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["anvil-auto-20261203-000000.zip", "anvil-auto-20261204-000000.zip",
+                                                               "anvil-manual-20261201-000000.zip"])
+
     def test_k2_a_snapshot_mongodb_could_not_keep_is_read_plainly_and_says_so(self):
         real, tried = backup._write, []
 

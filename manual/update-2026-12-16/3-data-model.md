@@ -49,6 +49,7 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 | Collection | โมดูลที่ดูแล | ใช้ทำอะไร |
 |---|---|---|
 | `factory_dbs` | `store.py:270, 534` | ทะเบียนโรงงาน (+ `off` ปุ่ม ⏸, `run_at`, `deleted_at`) |
+| `pictures_gone` | `pictures.py` | 🖼 รูปที่ลบเองหลังใช้เสร็จ (ข้อ 283) เก็บ 30 วัน ให้หน้าจอบอกเหตุผล |
 | `workers` | `queue.py:2170` (`register_worker`) | เครื่องรับงาน: กุญแจ (เก็บแค่ sha) ป้าย อนุมัติ ถอนสิทธิ์ รุ่นชุดโปรแกรม |
 | `members` | `members.py:86` | สมาชิกทีม: สถานะ สิทธิ์ (`ROLES`, `members.py:29`) และ sha ของกุญแจ |
 | `settings` | `teamshare.py:44` (`team_share`), `panelstore.py:25` (`panel_main`), `store.py:648` | ค่าทั้ง Server เช่น โรงงานที่เปิดให้ทีม |
@@ -83,7 +84,6 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
 | `stock_log` | `stock.py:90` | 🕘 ใครแบ็กอัป/คืน/ลบอะไรที่กล่องไหน (30 วัน) |
 | `change_requests`, `box_past` | `toolchange.py:1319`, `past.py:89` | คำขอแก้จากเครื่องมือ AI (หมดอายุ 24 ชม.) · ของเดิมในกล่อง |
 | `agents`, `agents_undo` | `agents.py:202, 377` | 📚 คลัง Agent ของโรงงาน และของที่เพิ่งลบ (เลิกทำได้ 1 วัน) |
-| `disclosure_scans`, `disclosure_rows` | `disclosures.py:77, 133` | ดัชนีประกาศร่วมของโรงงานข่าว |
 | `about` | `store.py:280` | บอกว่าฐานนี้เป็นของโรงงานไหน |
 
 **ของที่ไม่ได้เป็น collection แยก:**
@@ -126,7 +126,7 @@ ANVIL ใช้ MongoDB ตัวเดียว (พอร์ต 27027) แต�
   - คุณTopทำเองตามขั้นใน `docs/handoff-ลบและคอมแพคฐานข้อมูล.md` (§3 และสคริปต์ 6.2)
   - ข้อเท็จจริงสำคัญ: **ของที่ติดป้ายลบจะหายถาวรเมื่อไรก็ได้** ห้ามสร้างระบบ "ถังขยะ/เลิกทำ" บนข้อมูลที่ติดป้ายลบ (`stock.py:74-77`)
 - **สำรองข้อมูล** (`server/anvil/backup.py`):
-  - zip ทุก 24 ชม. เก็บ 7 ชุด (`AUTO_KEEP`, `backup.py:34`)
+  - zip ทุก 24 ชม. เก็บ 2 ชุด (`AUTO_KEEP`, `backup.py:34`)
   - ข้างในมี:
     - ฐานกลาง `db/<coll>.jsonl`
     - ทุกโรงงาน `factories/<key>/<coll>.jsonl` (รวมที่ลบแล้ว)

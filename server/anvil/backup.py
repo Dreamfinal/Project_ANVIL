@@ -31,7 +31,7 @@ from bson import json_util
 from pymongo.database import Database
 
 FORMAT = "anvil-backup/1"
-AUTO_KEEP = int(os.environ.get("ANVIL_BACKUP_KEEP", "7"))
+AUTO_KEEP = int(os.environ.get("ANVIL_BACKUP_KEEP", "2"))  # 2 since 16 Dec 2026 (owner: "ปรับให้เหลือ 2 เกินลบทิ้ง"; was 7)
 NAME_RE = re.compile(r"^anvil-(auto|manual|before-restore)-(\d{8}-\d{6})(-\d+)?\.zip$")
 BLOB_COLLECTIONS = ("blobs.files", "blobs.chunks")
 

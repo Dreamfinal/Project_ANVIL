@@ -2186,6 +2186,12 @@ def authenticate(db: Database, key: str) -> dict[str, Any]:
     return w
 
 
+def holds_lease(db: store.FactoryDB, job_id: str, token: str) -> bool:
+    """This token is the lease of this job, and the job still runs: what a box's own script shows (X-Anvil-Job-Token)."""
+    return db.jobs.find_one({"_id": job_id, "status": "CLAIMED", "lease.token_hash": sha(token),
+                             "lease.expires_at": {"$gt": now()}}, {"_id": 1}) is not None
+
+
 def _worker_or_404(db: Database, wid: str) -> dict[str, Any]:
     w = db.workers.find_one({"_id": wid})
     if not w:

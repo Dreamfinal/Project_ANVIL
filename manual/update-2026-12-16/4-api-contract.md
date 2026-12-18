@@ -6,7 +6,7 @@
 |---|---|---|
 | เจ้าของ `/api/...` | 180 | `require_admin` |
 | ทีม `/api/team/...` | 129 | `require_member` 48 · `require_member_edit` 56 · `require_member_admin` 9 · `require_tool` 12 · `require_tool_edit` 3 · เปิด 1 |
-| เครื่องรับงาน `/api/worker/...` | 18 | `require_worker` 13 · `require_disclosure_job` 3 · `require_path_job` 2 |
+| เครื่องรับงาน `/api/worker/...` | 15 | `require_worker` 13 · `require_path_job` 2 |
 | ไฟล์ (เครื่องรับงานหรือเจ้าของ) | 3 | `worker_or_admin` |
 | ใครก็เรียกได้ | 10 | `@open_route("เหตุผล")` (ซ้อนกับ `/api/team/tool/join` 1 คำสั่ง) |
 
@@ -21,7 +21,7 @@
 | `require_tool` / `require_tool_edit` | `api.py:358-372` | กุญแจ 🧰 เครื่องมือ AI (`X-Anvil-Tool-Key`) และรุ่นที่ Server ยังรับ (`X-Anvil-Tool`) ไม่ถาม `is_local` เลย |
 | `require_worker` | `api.py:335-338` | `Authorization: Bearer wk_…` → `queue.authenticate` (`queue.py:2176-2186`) ปฏิเสธเครื่องที่ไม่รู้จัก ถูกถอนสิทธิ์ หรือรออนุมัติ |
 | `worker_or_admin` | `api.py:424-429` | มีหัว Authorization = เช็กแบบเครื่อง · ไม่มี = เช็กแบบเจ้าของ |
-| `require_disclosure_job` / `require_path_job` | `api.py:4882-4895`, `api.py:4913-4928` | สคริปต์ในงานส่ง token ของใบจองมาในหัว `X-Anvil-Job-Token` งานต้องกำลังถูกจองอยู่ และต้องมีป้ายที่ตรงกัน |
+| `require_path_job` | `api.py:4903` | สคริปต์ในงานส่ง token ของใบจองมาในหัว `X-Anvil-Job-Token` งานต้องกำลังถูกจองอยู่ และต้องมีป้ายที่ตรงกัน |
 
 **สิทธิ์ของสมาชิก** (`server/anvil/members.py`)
 
@@ -142,7 +142,7 @@
 | `POST /api/worker/beat` | `api.py:5086` | ชีพจรของทั้งเครื่อง ต่อใบจองทุกงาน (`MachineBeat` 1526) |
 | `POST /api/worker/jobs/{id}/complete` · `/fail` | `api.py:5100, 5107` | ส่งผล (`JobComplete` 1557 · `JobFail` 1565) ต้องมี `token` ของใบจอง + `request_id` กันทำซ้ำ |
 | `POST /api/worker/jobs/{id}/chat-answer` | `api.py:4952` | 🔌 ให้ Server ยิง API ด้วยกุญแจของ Server แทนเครื่อง |
-| `/api/worker/jobs/{id}/path`, `/disclosures/*` | `api.py:4931, 4898-4908` | ให้สคริปต์ในงานอ่าน 🧭 เส้นทาง / ดัชนีประกาศ ด้วย `X-Anvil-Job-Token` |
+| `/api/worker/jobs/{id}/path` | `api.py:4921` | ให้สคริปต์ในงานอ่าน 🧭 เส้นทาง ด้วย `X-Anvil-Job-Token` |
 
 - **ชั้นที่สองของการยืนยัน:** ทุกการส่งผลต้องผ่าน `_owned_filter` (`queue.py:2586-2588`)
   - งานต้องเป็น CLAIMED

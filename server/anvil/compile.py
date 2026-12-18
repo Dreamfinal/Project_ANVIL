@@ -274,6 +274,11 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
         on_fail = raw.get("on_fail")
         if on_fail not in (None, "") and on_fail not in n["ports"]["out"]:
             issues.add("error", "ON_FAIL_PORT", f"กล่อง {n['label']}: ทางของงานพังชี้ไปช่องออกที่ไม่มีแล้ว เลือกช่องออกใหม่", node=nid)
+        # 🖼 ลบรูปหลัง N ชม. (phase 8 item 283): the pictures in what this box sends out go once used and that old (pictures.py)
+        pic_hours = raw.get("picture_hours")
+        if pic_hours is not None and (problem := picture_hours_problem(pic_hours)):
+            issues.add("error", "PICTURE_HOURS", f"กล่อง {n['label']}: {problem}", node=nid)
+            pic_hours = None
         box_notes = clean_box_notes(raw.get("notes"))
         if any(x["mode"] not in NOTE_TO_AI for x in box_notes) and not has_program(executor):
             issues.add("warning", "NOTE_NO_PROGRAM",
@@ -297,6 +302,7 @@ def compile_flow(flow: dict[str, Any]) -> dict[str, Any]:
             # sha256 of every file attached to the box (AGENTS.md, scripts): the version this run uses
             "files": files,
             **({"on_fail": on_fail} if on_fail else {}),
+            **({"picture_hours": pic_hours} if pic_hours else {}),
         }
 
     # ---- gate settings -----------------------------------------------------
@@ -1068,9 +1074,24 @@ def sticker_problem(n: dict[str, Any]) -> str | None:
     return None
 
 
+PICTURE_HOURS = (3, 720)  # 🖼 ลบรูปหลัง N ชม. (phase 8 item 283): more than blobs.DROP_IDLE, at most 30 days
+
+
+def picture_hours_problem(v: Any) -> str | None:
+    low, high = PICTURE_HOURS
+    if isinstance(v, int) and not isinstance(v, bool) and low <= v <= high:
+        return None
+    return f"ลบรูปหลังกี่ชั่วโมง ต้องเป็นเลขเต็ม {low}–{high} (ไม่ตั้ง = เก็บรูปไว้)"
+
+
 def _gate_config_problem(gtype: str, cfg: dict[str, Any]) -> str | None:
     def pos_int(v):
         return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+    if "picture_hours" in cfg and cfg["picture_hours"] is not None:
+        if gtype != "store":
+            return "ลบรูปหลังกี่ชั่วโมง ตั้งได้เฉพาะ 📥 กล่องเก็บของ"
+        if problem := picture_hours_problem(cfg["picture_hours"]):
+            return problem
     if gtype == "store" and cfg.get("mode") is not None:
         # 🗂 ตู้เอกสาร (phase 7 item 256): a store of the other kind, its settings in cabinet_rules
         if cfg["mode"] != cabinet_rules.MODE:

@@ -128,6 +128,8 @@ export type BoxData = {
   notes?: NoteRef[];
   /** ⚠ ทางของงานพัง (phase 7 item 116): the output a job's files leave by when the box gives up after its last try */
   on_fail?: string;
+  /** 🖼 ลบรูปหลัง N ชม. (phase 8 item 283): the pictures this box sends out go once used and this many hours old */
+  picture_hours?: number;
 };
 
 /** how a box uses a Note (server compile.NOTE_MODES): r = the Agent reads it · rw = and changes it · code / code_rw = only
@@ -211,6 +213,8 @@ export type GateConfig = {
   color?: string;
   /** store: ✋ ใช้เก็บสำเนาด้วยมือ, no pipe in on purpose (phase 7 item 120): the check says so as information */
   manual?: boolean;
+  /** store: 🖼 ลบรูปหลัง N ชม. (phase 8 item 283): the pictures of what came in go once used and this many hours old */
+  picture_hours?: number;
 };
 export type GateData = {
   label: string;
@@ -263,6 +267,7 @@ export type FlowNode = {
   requires?: string[];
   notes?: NoteRef[];
   on_fail?: string;
+  picture_hours?: number;
   w?: number;
   h?: number;
   collapsed?: boolean;
