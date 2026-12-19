@@ -46,6 +46,7 @@ function Step($name, $port, [scriptblock]$start, [scriptblock]$ready, $seconds) 
 }
 
 Note ("เริ่ม" + $(if ($AtLogon) { " (ตอนเปิดเครื่อง)" } else { "" }))
+if (-not $AtLogon) { Write-Host "กำลังเปิด ANVIL (ฐานข้อมูล, Server, หน้า editor) ใช้เวลาไม่เกิน 3 นาที อย่าเพิ่งปิดหน้าต่างนี้" }
 if ($AtLogon) {
   # ตอนเพิ่งเปิดเครื่อง เน็ตอาจยังไม่มา ทางเชื่อมทีมต้องใช้เน็ต: รอสูงสุด 2 นาที
   WaitUntil { [System.Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable() } 120 | Out-Null
@@ -54,7 +55,7 @@ if ($AtLogon) {
 $mongod = Join-Path $root ".runtime\mongodb\bin\mongod.exe"
 Step "ฐานข้อมูล" 27027 {
   if (-not (Test-Path $mongod)) { throw "ไม่พบ $mongod" }
-  Spawn "`"$mongod`" --replSet rs0 --port 27027 --bind_ip 127.0.0.1 --dbpath `"$data\db`" --logpath `"$data\mongod.log`" --logappend --wiredTigerCacheSizeGB $(if ($env:ANVIL_MONGO_CACHE_GB) { $env:ANVIL_MONGO_CACHE_GB } else { '3' })"
+  Spawn "`"$mongod`" --replSet rs0 --port 27027 --bind_ip 127.0.0.1 --dbpath `"$data\db`" --logpath `"$data\mongod.log`" --logappend --wiredTigerCacheSizeGB $(if ($env:ANVIL_MONGO_CACHE_GB) { $env:ANVIL_MONGO_CACHE_GB } else { '4' })"
 } { Listening 27027 } 60
 
 $python = Join-Path $root "server\.venv\Scripts\python.exe"

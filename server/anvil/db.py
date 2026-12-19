@@ -43,9 +43,9 @@ def reachable(uri: str | None = None, timeout: float = 0.5) -> bool:
 
 
 # MongoDB's own memory for data (phase 7 item 155): left to itself it takes about half of the machine's RAM, beside
-# the Codex / Claude sessions of this machine's worker. ANVIL's data was about 1.3 GB on 19 Nov 2026; 3 GB since 28 Nov 2026,
-# when the data had grown to about 2.9 GB and 2 GB kept reading it back from the hard disk (43 GB read in 47 hours).
-CACHE_GB = float(os.environ.get("ANVIL_MONGO_CACHE_GB", "3"))
+# the Codex / Claude sessions of this machine's worker. ANVIL's data was about 1.3 GB on 19 Nov 2026; 3 GB from 28 Nov 2026,
+# when the data had grown to about 2.9 GB and 2 GB kept reading it back from the hard disk (43 GB read in 47 hours); 4 GB since 16 Dec 2026 (คุณTop).
+CACHE_GB = float(os.environ.get("ANVIL_MONGO_CACHE_GB", "4"))
 
 
 def _ours(uri: str) -> bool:

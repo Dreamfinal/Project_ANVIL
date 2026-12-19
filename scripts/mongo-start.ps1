@@ -7,7 +7,7 @@ $db = Join-Path $root "data\db"
 $log = Join-Path $root "data\mongod.log"
 $port = if ($env:ANVIL_MONGO_PORT) { $env:ANVIL_MONGO_PORT } else { "27027" }
 # MongoDB's memory for data in GB (phase 7 item 155; server/anvil/db.py CACHE_GB): left to itself, about half the RAM
-$cache = if ($env:ANVIL_MONGO_CACHE_GB) { $env:ANVIL_MONGO_CACHE_GB } else { "3" }
+$cache = if ($env:ANVIL_MONGO_CACHE_GB) { $env:ANVIL_MONGO_CACHE_GB } else { "4" }
 
 if (-not (Test-Path $mongod)) { throw "ไม่พบ $mongod (ดู README หัวข้อ MongoDB)" }
 New-Item -ItemType Directory -Force $db | Out-Null
