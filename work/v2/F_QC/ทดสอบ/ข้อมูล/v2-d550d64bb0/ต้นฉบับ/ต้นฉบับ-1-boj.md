@@ -1,0 +1,3 @@
+# ต้นฉบับ 1 — www.boj.or.jp
+
+... including at the next meeting, December 17-18 ...

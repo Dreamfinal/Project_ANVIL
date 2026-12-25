@@ -1,0 +1,108 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_w4keepB",
+  "label": "Big 1.7 คัดฉบับดีสุดก่อนพัก",
+  "kind": "box",
+  "group": "Big",
+  "inputs": [
+   "รับงานที่จะพัก"
+  ],
+  "outputs": [
+   "ปล่อยฉบับดีสุด",
+   "พักงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts คัดฉบับดีสุด.py",
+    "sha256": "d7af8250de08852218cf3d9e0f92b13ab82dd1c1675447abca1db0fd6c0cfc9c"
+   },
+   {
+    "what": "scripts w4_desk.py",
+    "sha256": "741918b3fb11dd68b45cc72b2039966714aba84913fce3fee29476dfdc600e28"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "คัดฉบับดีสุด.py",
+     "sha256": "d7af8250de08852218cf3d9e0f92b13ab82dd1c1675447abca1db0fd6c0cfc9c",
+     "size": 8182
+    },
+    {
+     "name": "w4_desk.py",
+     "sha256": "741918b3fb11dd68b45cc72b2039966714aba84913fce3fee29476dfdc600e28",
+     "size": 58016
+    }
+   ],
+   "main": "คัดฉบับดีสุด.py"
+  },
+  "agent": {
+   "id": "ag_95af87a952bd7fd8",
+   "name": "Big 1.7 คัดฉบับดีสุดก่อนพัก",
+   "boxes": [
+    "เฝ้า 4 เขียน/b_w4keepB"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "574cd28862878f687b5682bb15eb816a6e53f5322c7c06f64461d707da4a8ff3",
+   "agent": "4a2e4f69c807403409533e4827dc69113a00b34ce43b37c0dc138d4bcbbf93c4"
+  }
+ },
+ "node": {
+  "id": "b_w4keepB",
+  "kind": "box",
+  "parent": "g_1wmxkegqf",
+  "label": "Big 1.7 คัดฉบับดีสุดก่อนพัก",
+  "x": 786,
+  "y": 350,
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "detail": "สคริปต์ ไม่ใช้ AI · รับงานที่กล่องเกลา ตรวจ หรือกรรมการส่งพักงาน (รวมกล่องพังจนหมดสิทธิ์ลองใหม่) · ถ้ากรรมการเคยให้ฉบับไหนถึง 60 ปล่อยฉบับคะแนนสูงสุดออกทางผ่าน (เท่ากันเอารอบหลัง) · ไม่ถึงหรือยังไม่เคยตัดสิน = พักงานเหมือนเดิม",
+  "inputs": [
+   {
+    "id": "p_kBin",
+    "name": "รับงานที่จะพัก",
+    "required": true
+   }
+  ],
+  "outputs": [
+   {
+    "id": "p_kBpass",
+    "name": "ปล่อยฉบับดีสุด"
+   },
+   {
+    "id": "p_kBhold",
+    "name": "พักงาน"
+   }
+  ],
+  "on_fail": "p_kBhold",
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "คัดฉบับดีสุด.py",
+     "sha256": "d7af8250de08852218cf3d9e0f92b13ab82dd1c1675447abca1db0fd6c0cfc9c",
+     "size": 8182
+    },
+    {
+     "name": "w4_desk.py",
+     "sha256": "741918b3fb11dd68b45cc72b2039966714aba84913fce3fee29476dfdc600e28",
+     "size": 58016
+    }
+   ],
+   "main": "คัดฉบับดีสุด.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_95af87a952bd7fd8",
+    "name": "Big 1.7 คัดฉบับดีสุดก่อนพัก",
+    "rev": "4a2e4f69c807403409533e4827dc69113a00b34ce43b37c0dc138d4bcbbf93c4"
+   }
+  }
+ }
+}

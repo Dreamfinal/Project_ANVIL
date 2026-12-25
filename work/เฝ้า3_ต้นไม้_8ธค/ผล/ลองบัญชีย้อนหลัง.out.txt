@@ -1,0 +1,5 @@
+งาน 45 · บัญชีหลังป้อนครบ: 14 เว็บ: barchart.websol.barchart.com, bls.gov, cmegroup.com, doh.go.th, exchangerates.org.uk, in.marketscreener.com, investing.com, market.sec.or.th, marketscreener.com, sec.gov, sec.or.th, stocknear.com, th.investing.com, uk.marketscreener.com
+ไม่เข้าบัญชี (ล้ม/ได้): crystalballmarkets.com (1/0), ir.nasdaq.com (1/0), media.ttbbank.com (1/0), mediacenter.adp.com (1/1), nasdaq.com (1/3), region8.prd.go.th (1/2), thaipbs.or.th (1/0), weblink.set.or.th (2/4)
+รอบ 1: ตัดก่อนดึงเพราะอยู่ในบัญชี 2 แหล่ง (ในนั้นเดิมดึงไม่ได้จริง 2 · เดิมดึงได้ 0) · ยังล้มเพราะเว็บยังไม่อยู่ในบัญชี 15
+รอบ 2: ตัดก่อนดึงเพราะอยู่ในบัญชี 8 แหล่ง (ในนั้นเดิมดึงไม่ได้จริง 8 · เดิมดึงได้ 0) · ยังล้มเพราะเว็บยังไม่อยู่ในบัญชี 8
+รอบ 3: ตัดก่อนดึงเพราะอยู่ในบัญชี 8 แหล่ง (ในนั้นเดิมดึงไม่ได้จริง 8 · เดิมดึงได้ 0) · ยังล้มเพราะเว็บยังไม่อยู่ในบัญชี 4

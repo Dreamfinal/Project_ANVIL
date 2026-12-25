@@ -1,0 +1,467 @@
+"""กติกาของกล่อง "4.1ข News Value · บก.ตัดสิน" (เฝ้า 1 · กรุ๊ป 4 · คัดข่าว v2 · AI คิดอย่างเดียว ไม่ออกเน็ต)
+
+6 ธ.ค. 2569 (คุณTop: "เรียงใหม่ได้ แต่เทรนด์ + News Value ต้องยังอยู่" · แผน work/เฝ้า123_วางทฤษฎี_5ธค/แผนลงผัง.md)
+แทนกล่องเดิม "4.1ข บก.คัดข่าว · ให้คะแนน" (8 ข้อ ข้อละ 0–5 บวกกัน ≥ 21/40) · ของเดิมอยู่ใน ../../ของจริง/b_v2w1_41b/
+News Value 7 ข้อชุดเดียวกับของทีม (5.1): ผลกระทบ · ทันเวลา · โดดเด่น · ขัดแย้ง · ไม่คาดคิด · ความสนใจของคน · กระแส
+  AI ตอบ: ผลกระทบ (การขยับ: ตัวขับ ชนิด % เกิดแล้วไหม ตัดสินใจทำแล้วไหม ใหม่ไหม) · โดดเด่น · ขัดแย้ง · ผิดจากที่มีคนคาดไว้ · ความสนใจของคน · มีที่มา
+          ทุกข้อเป็น มี/ไม่มี + ยกคำจากข่าว · AI ไม่ตัดสิน ไม่ให้คะแนน (หลัก Luna ขั้นเล็ก: AI ตอบ โปรแกรมตัดสิน)
+  โปรแกรมดูเอง: ทันเวลา (อายุข่าว) · กระแส (หัวข่าวตรงเรื่องใน Note "ลำดับเทรนด์" แบบเดียวกับ 🗂 ตู้เอกสาร)
+บก.ตัดสิน (โปรแกรม · ไม่บวกคะแนน · ข้อตก 1 ข้อคือตก):
+  ด่าน = ผลกระทบผ่าน + มีที่มา · การขยับที่นับต้องครบทุกข้อ: คำยกอยู่ในข่าว · เกิดแล้วหรือผู้มีอำนาจตัดสินใจทำแล้ว · เรื่องใหม่ · ตรงหัวข่าว
+         · ถึงคนไทยจำนวนมากหรือนักลงทุนไทย · ไม่ใช่แค่ข่าวธุรกิจของบริษัท · ราคาตลาดรายวันและตัวเลขเศรษฐกิจต้องขยับ ≥ LINE %
+  ผ่านด่าน → คิวก ถ้าติดกระแส หรือ News Value ข้ออื่น (รวมทันเวลา) มีตั้งแต่ A_MIN ข้อ · ไม่งั้น คิวข
+  รุ่น 2 (6 ธ.ค. หลังแล็บรุ่น 1 แพ้กล่องเดิม 56% ต่อ 67%): เพิ่ม ตรงหัวข่าว · ถึงใคร · แยกชนิดบริษัทเป็น 2 · ตัวเลขเศรษฐกิจมีเส้น
+         · โดดเด่นแคบลง · A_MIN 2 → 3 · รุ่น 1 อยู่ที่ ../รุ่น1_แพ้กล่องเดิม/
+  รุ่น 2.1 (6 ธ.ค.): แก้แค่คู่มือ AI 2 จุด (ค่าธรรมเนียมที่บริษัทเก็บลูกค้าทุกคน · โครงการของรัฐ ไม่ใช่ข่าวธุรกิจ) · รุ่น 2 อยู่ที่ ../รุ่น2_ชุดใหม่84/
+  รุ่น 2.2 (6 ธ.ค.): คำถาม สถานะ (เลือก 4 ทาง) แยกเป็นคำถามปิด 2 ข้อ เกิดแล้ว · ตัดสินใจทำแล้ว โปรแกรมรวมเอง (status())
+         เพราะถามซ้ำ 3 รอบ AI ตอบสถานะไม่นิ่ง ทั้ง Luna และ Terra · รุ่น 2.1 อยู่ที่ ../รุ่น2.1_ก่อนแยกสถานะ/
+  รุ่น 2.3 (6 ธ.ค. · แก้ 5 ข้อที่ติดไว้): ถาม ขึ้นหรือลง (เท่าเดิม = ไม่นับ) · เป็นสถิติการซื้อขาย (NVDR บิ๊กล็อต ซื้อสุทธิ = ไม่นับ)
+         · (อ่าน % จากคำยกเอง: ถอดออก 7 ธ.ค. เพราะไปอ่าน "ทองคำ (96.5%)" ซึ่งเป็นความบริสุทธิ์ ไม่ใช่การขยับ) · รุ่น 2.2 อยู่ที่ ../รุ่น2.2_ก่อนแก้5ข้อ/
+  ไม่ผ่านด่าน แต่ติดกระแส → คิวรอ (ข่าวลือที่คนกำลังค้นไม่ทิ้ง) · นอกนั้น → ทิ้ง พร้อมเหตุผลภาษาคน
+ค่าติดชิ้นงาน "คิว" ให้ 🗂 ตู้เอกสารเรียง (Note ลำดับคิว: QA1 คิวก ติดกระแส · QA2 คิวก · QB1 · QB2 · QW คิวรอ)
+
+ANVIL รัน `python ด่านประตู.rules.py before|after <โฟลเดอร์งาน>`
+ขาเข้า/ขาออก เหมือนกล่องเดิมทุกไฟล์ (สัญญาไฟล์ v2): <รหัส>/ข่าวต้นทาง-<รหัส>.md · ใบคะแนนข่าว-<รหัส>.md (ใบให้คนอ่าน) · _คัดข่าว-<รหัส>.json
+คำตอบผิดหรือขาด = ให้ AI ตอบใหม่ พร้อมบอกว่าผิดตรงไหน · ขาเข้าผิด = หยุด ไม่เรียก AI
+"""
+import difflib
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+# ---- ค่าที่ตั้งได้ (ตั้งที่นี่ที่เดียว) ------------------------------------------------------------------------------
+LINE = 2.0                     # ราคาตลาดที่ขึ้นลงทุกวันต้องขยับอย่างน้อยกี่ % (แล็บ 24.9: 1.5–5% ผลใกล้กัน · ต่ำกว่า 1.5 ของไกลหลุดเยอะ) · คุณTop เปลี่ยนได้
+A_MIN = 3                      # คิวก เมื่อ News Value ข้ออื่น (ทันเวลา โดดเด่น ขัดแย้ง ผิดจากที่คาด ความสนใจของคน) มีตั้งแต่เท่านี้ข้อ
+                               # (ข่าวในโรงงานจริงทันเวลาแทบทุกข่าว 3 ข้อจึงเท่ากับข้ออื่นอีก 2 · รุ่น 1 ใช้ 2 แล้ว 28/31 ได้คิวก)
+FRESH_HOURS = 48               # ทันเวลา = ข่าวลงไม่เกินเท่านี้ชั่วโมง และเป็นเรื่องใหม่
+NOTE_NAME = "ลำดับเทรนด์"       # Note ที่ติดกับกล่องนี้ (Note เดียวกับที่ตู้เอกสารเทรนด์ใช้)
+KEEP_HOURS = 48                # ตารางผลเก็บแถวไว้เท่านี้ชั่วโมง (เท่ากับที่ 4.1ค ใช้)
+RESULT_NOTE = "ผลคัดข่าว v2"   # Note ให้คนอ่าน (ไม่บังคับ)
+OUTLET_WORDS = ("ryt9", "อินโฟเควสท์", "infoquest")  # ชื่อสำนักข่าวที่ห้ามโผล่ (กติกากลางข้อ 6)
+# ---------------------------------------------------------------------------------------------------------------
+
+CARDS = ["คิวก", "คิวข", "คิวรอ", "ทิ้ง"]
+QUEUE_KEY = {("คิวก", True): "QA1 · คิวก ติดกระแส", ("คิวก", False): "QA2 · คิวก",
+             ("คิวข", True): "QB1 · คิวข ติดกระแส", ("คิวข", False): "QB2 · คิวข", ("คิวรอ", True): "QW · คิวรอ"}
+KIND_MARKET = "ราคาตลาดที่ขึ้นลงทุกวัน"
+KIND_STAT = "ตัวเลขเศรษฐกิจที่ทางการรายงาน"
+KIND_BIZ = "ข่าวธุรกิจของบริษัท"
+SIZED = (KIND_MARKET, KIND_STAT)  # ชนิดที่ต้องขยับถึงเส้น LINE %
+REACH_OK = ("คนไทยทั่วไปจำนวนมาก", "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้")
+STATUS_OK = ("เกิดแล้ว", "ผู้มีอำนาจตัดสินใจทำแล้ว")  # สถานะที่นับ (โปรแกรมรวมจากคำตอบ 2 ข้อ ดู status())
+NEW_OK = "เกิดหรือประกาศในช่วงที่ข่าวรายงาน"
+SAME = "เท่าเดิม"  # ช่อง ขึ้นหรือลง · รุ่น 2.3: คงไว้เท่าเดิม ไม่นับเป็นการขยับ
+ASKED = ["โดดเด่น", "ขัดแย้ง", "ผิดจากที่มีคนคาดไว้", "ความสนใจของคน", "มีที่มา"]
+# ชนิดข่าวที่คุณTop สั่งเก็บแม้ไม่มีตัวเลขขยับ (7 ธ.ค. 2569 · ชุด 147): ตอบ มี + ยกคำ + เป็นเรื่องหลักของข่าว
+# นับเป็นผลกระทบเมื่อ มี และ เป็นเรื่องหลัก (รุ่น 2.5: ข่าวสรุปตลาดหรือบทคาดการณ์ที่แค่เอ่ยถึงเป็นสาเหตุ ไม่นับ)
+KEEP_KINDS = ["กฎหรือบทลงโทษตลาดหุ้นไทย", "บริษัทเทคระดับโลก"]
+MAIN = "เป็นเรื่องหลักของข่าว"
+OTHER_NV = ["ทันเวลา", "โดดเด่น", "ขัดแย้ง", "ผิดจากที่มีคนคาดไว้", "ความสนใจของคน"]
+FROM_DESK1 = ("_เช็กซ้ำ-", "ใบเช็กซ้ำ-")  # ไฟล์ของ 4.1ค: อ่าน _เช็กซ้ำ แล้วไม่ส่งต่อทั้งสองไฟล์
+NEWS_FILE = "ข่าวต้นทาง-{}.md"
+TH = timezone(timedelta(hours=7))
+
+stage, job = sys.argv[1], Path(sys.argv[2])
+info = json.loads((job / "_form_job.json").read_text(encoding="utf-8"))
+
+
+def write(name: str, doc: dict) -> None:
+    (job / name).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+
+
+def stop(why: str, retry: bool) -> None:
+    """เขียนเหตุผลภาษาไทยแล้วจบ · retry True = ให้ AI ตอบใหม่ · False = งานนี้ทำต่อไม่ได้ (ไปทางงานพัง)"""
+    write("_form_before.json" if stage == "before" else "_form_result.json", {"error": why, "retry": retry})
+    sys.exit(0)
+
+
+# ---- ตรวจเครื่อง: เครื่องรับงานต้องส่งชิ้นงานเป็นโฟลเดอร์ และคัดลอกไฟล์ตรงทุกไบต์ได้ (ANVIL ข้อ 211) -------------
+caps = info.get("capabilities") or {}
+if not (caps.get("form_result_folders") and caps.get("form_result_from")):
+    stop("เครื่องรับงานนี้ใช้ ANVIL รุ่นก่อน 29 พ.ย. 2569 ส่งชิ้นงานเป็นโฟลเดอร์ไม่ได้ · อัปเดต ANVIL ของเครื่องนี้ก่อน "
+         "หรือรันกล่องนี้บนเครื่องที่อัปเดตแล้ว", False)
+ports = info.get("ports_out") or []
+if not all(x in ports for x in CARDS):
+    stop(f"กล่องนี้ต้องมีทางออกชื่อ {' '.join(CARDS)} (ตอนนี้มี {', '.join(ports) or 'ไม่มี'})", False)
+
+# ---- ตรวจขาเข้า: โฟลเดอร์จาก 4.1ค (ผลเช็กซ้ำ 1 ไฟล์ · ใบข่าว 1 ไฟล์ที่มีเนื้อข่าว) และยังไม่เคยผ่านการคัด ---------------
+inputs = [p for p in info["inputs"] if not p.endswith(".values.json")]
+done_before = [p for p in inputs if Path(p).name.startswith(("_คัดข่าว-", "ใบคะแนนข่าว-", "ข่าวต้นทาง-"))]
+if done_before:
+    stop(f"ข่าวนี้ผ่านการคัดมาแล้ว (มี {', '.join(Path(p).name for p in done_before)}) · ไม่คัดซ้ำ", False)
+checks = [p for p in inputs if Path(p).name.startswith("_เช็กซ้ำ-") and p.endswith(".json")]
+if len(checks) != 1:
+    stop(f"ขาเข้าต้องมีผลเช็กซ้ำจาก 4.1ค (_เช็กซ้ำ-<รหัส>.json) 1 ไฟล์ (ได้ {len(checks)}) · ข่าวต้องผ่าน 4.1ค เทียบเรื่องซ้ำ ก่อน", False)
+try:
+    chk = json.loads((job / checks[0]).read_text(encoding="utf-8-sig"))
+except ValueError:
+    stop(f"{Path(checks[0]).name} ไม่ใช่ JSON ที่อ่านได้", False)
+if not isinstance(chk, dict) or chk.get("ซ้ำ") is not False or not all(
+        isinstance(chk.get(k), str) for k in ("ข่าว", "เรื่องโดยย่อ", "เรื่องเดียวกับ", "ข่าวเดิม", "มีอะไรใหม่")) \
+        or not isinstance(chk.get("เหตุการณ์ในข่าว"), list):
+    stop(f"{Path(checks[0]).name} ไม่ใช่ผลของข่าวที่ไม่ซ้ำ (ต้องมี ซ้ำ: false และช่องของ 4.1ค ครบ) · ข่าวซ้ำไม่มาที่โต๊ะนี้", False)
+
+
+def worker_side(p: str) -> bool:
+    """_data ที่ worker เขียนจากค่าติดชิ้นงานโฟลเดอร์ของ 4.1ค ({"folder": <รหัส>, "values"} · ชื่อ _data-1b.json เพราะ
+    ใบเดิม _data-1.json มากับชิ้นแล้ว · server/anvil/worker.py _prepare) ไม่ใช่ไฟล์ของข่าว จึงไม่ส่งต่อ"""
+    if not re.fullmatch(r"_data(-\d+)?b?\.json", Path(p).name):
+        return False
+    try:
+        d = json.loads((job / p).read_text(encoding="utf-8-sig"))
+    except ValueError:
+        return False
+    return isinstance(d, dict) and "folder" in d
+
+
+# ส่งต่อ: ไฟล์ทุกไฟล์ที่ 4.1ค ส่งมา (ชื่อในชิ้นโฟลเดอร์ = ชื่อไฟล์ · worker วางไว้ใน in/<ช่อง>/ ตรงๆ) ไม่รวมไฟล์ของ 4.1ค
+carry = [p for p in inputs if not Path(p).name.startswith(FROM_DESK1) and not worker_side(p)]
+names_out = [Path(p).name for p in carry]
+if len(set(names_out)) != len(names_out):
+    stop(f"ขาเข้ามีไฟล์ชื่อซ้ำกัน ({', '.join(sorted({n for n in names_out if names_out.count(n) > 1}))}) · ส่งต่อในโฟลเดอร์เดียวไม่ได้", False)
+raws = [p for p in carry if p.lower().endswith(".md") and not Path(p).name.startswith("_")]
+if len(raws) != 1:
+    stop(f"ขาเข้าต้องมีใบข่าว (ไฟล์ .md ที่ไม่ขึ้นต้นด้วย _) 1 ไฟล์ (ได้ {len(raws)}: {', '.join(inputs[:5]) or 'ไม่มีไฟล์'})", False)
+raw_rel = raws[0]
+raw_text = (job / raw_rel).read_text(encoding="utf-8-sig")
+
+
+def field(label: str) -> str:
+    m = re.search(rf"^- {re.escape(label)}:\s*(.*)$", raw_text, re.M)
+    return m.group(1).strip() if m else ""
+
+
+i = raw_text.find("## เนื้อข่าว")
+body = raw_text[i + len("## เนื้อข่าว"):].strip() if i >= 0 else ""
+body_lines = [x for x in body.splitlines() if x.strip() and not x.startswith("คัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม")]
+if not body_lines:
+    stop(f"ใบข่าว {Path(raw_rel).name} ไม่มีเนื้อข่าว (หัวข้อ \"## เนื้อข่าว\" ว่างหรือไม่มี) · คัดจากหัวข้ออย่างเดียวไม่ได้", False)
+
+# ค่าที่กรุ๊ปหาข่าวติดมากับชิ้นงาน (worker เขียนเป็น _data-<n>.json = {"values": {...}}) · ส่งต่อแบบเดิมทุกช่อง
+values: dict = {}
+for p in inputs:
+    if re.fullmatch(r"_data(-\d+)?b?\.json", Path(p).name):
+        try:
+            d = json.loads((job / p).read_text(encoding="utf-8-sig"))
+        except ValueError:
+            stop(f"{Path(p).name} ในขาเข้าไม่ใช่ JSON ที่อ่านได้", False)
+        if isinstance(d, dict) and isinstance(d.get("values"), dict):
+            values = dict(d["values"])
+            break
+link = str(values.get("url") or field("ลิงก์ต้นทาง")).strip().strip("<>").strip()
+if not re.fullmatch(r"https?://[^\s/]+\.[^\s/]+(/\S*)?", link):
+    stop(f"หาลิงก์ข่าวไม่เจอ (ไม่มีช่อง url ที่ติดมากับชิ้นงาน และบรรทัด \"- ลิงก์ต้นทาง:\" ในใบข่าวไม่ใช่ลิงก์: {link or 'ไม่มี'})", False)
+code = hashlib.sha256(link.encode("utf-8")).hexdigest()[:10]  # รหัสข่าว (สัญญาไฟล์ข้อ 1) · กล่องหลังจากนี้อ่านจาก _คัดข่าว
+if code != chk["ข่าว"]:
+    stop(f"รหัสข่าวจากลิงก์ ({code}) ไม่ตรงกับผลเช็กซ้ำ ({chk['ข่าว']}) · ผลเช็กซ้ำเป็นของข่าวอื่น", False)
+summary, events, same, what_new = chk["เรื่องโดยย่อ"], [str(x) for x in chk["เหตุการณ์ในข่าว"]], chk["เรื่องเดียวกับ"], chk["มีอะไรใหม่"]
+host = re.sub(r"^www\.", "", link.split("/")[2].split("@")[-1].split(":")[0].lower())
+sender = " ".join(field("ผู้ส่ง").split())
+labels = host.split(".")[:-1]  # ตัดส่วนท้าย (.com .th) · ชื่อเว็บ = ส่วนก่อนนั้น เช่น news.example.co.th → example
+if len(labels) > 1 and labels[-1] in ("co", "or", "go", "ac", "in", "com", "net", "org"):
+    labels = labels[:-1]
+site = labels[-1] if labels else host
+banned = list(OUTLET_WORDS)
+for w in (site, host, sender, re.sub(r"^สำนักข่าว\s*", "", sender)):
+    # คำสั้นเป็นคำธรรมดาได้ (bot.or.th → bot · สำนักข่าวไทย → ไทย จะตีกลับ "นักลงทุนไทย") จึงไม่ใส่: อังกฤษ/ตัวเลข < 4 · ไทย < 5
+    short = len(w) < (4 if re.fullmatch(r"[ -~]+", w) else 5)
+    if w and not short and w.lower() not in [b.lower() for b in banned]:
+        banned.append(w)
+title = " ".join(str(values.get("title") or field("หัวข้อข่าว")).split())
+if not title:
+    stop("หาหัวข่าวไม่เจอ (ไม่มีช่อง title ที่ติดมากับชิ้นงาน และไม่มีบรรทัด \"- หัวข้อข่าว:\" ในใบข่าว)", False)
+if not str(values.get("title") or "").strip():
+    values["title"] = title  # ตู้เอกสาร 4.2 ค้นคำในช่องนี้ (field: "title")
+values.setdefault("url", link)
+
+# ---- Note "ลำดับเทรนด์": อ่านแบบเดียวกับ server/anvil/cabinet_rules.py read_note (ตู้เอกสาร) ทุกตัวอักษร -------------
+_LINE = re.compile(r"^\s*(\d{1,4})\s*[.)]?\s*(.*)$")
+_SPLIT = re.compile(r"\s*[,，、;]\s*")
+
+
+def read_note(text: str) -> list[dict]:
+    topics = []
+    for n, line in enumerate((text or "").splitlines(), 1):
+        mm = _LINE.match(line)
+        if not mm:
+            continue
+        rest = mm.group(2).strip()
+        name, _, after = rest.partition(":") if ":" in rest else rest.partition("：")
+        name = name.strip()
+        if not name:
+            continue
+        words = [w.strip() for w in _SPLIT.split(after) if w.strip()] if after.strip() else [name]
+        topics.append({"rank": int(mm.group(1)), "line": n, "name": name[:80], "words": [w[:80] for w in words[:50]]})
+    topics.sort(key=lambda t: (t["rank"], t["line"]))
+    return topics[:200]
+
+
+try:
+    pj = json.loads((job / "ports.json").read_text(encoding="utf-8-sig"))
+except (OSError, ValueError):
+    pj = {}
+note = (pj.get("notes") or {}).get(NOTE_NAME)
+if not isinstance(note, dict) or not note.get("file"):
+    stop(f"กล่องนี้ยังไม่ได้ติด Note \"{NOTE_NAME}\" (ติดได้ที่แถบขวาของกล่อง โหมดให้โปรแกรมอ่าน) "
+         "ไม่มี Note ก็ดูข้อกระแส (เทรนด์) ไม่ได้", False)
+topics = read_note((job / note["file"]).read_text(encoding="utf-8-sig"))
+names = [t["name"] for t in topics]
+
+NOW = datetime.now(TH)
+
+
+def posted_at() -> tuple[datetime | None, str]:
+    when = field("เวลา")
+    for fmt in ("%A %B %d, %Y %H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M", "%d/%m/%Y %H:%M"):  # แต่ละเว็บเขียนเวลาไม่เหมือนกัน
+        try:
+            return datetime.strptime(when.split(" (")[0].strip(), fmt).replace(tzinfo=TH), when
+        except ValueError:
+            continue
+    return None, when
+
+
+def matcher(words: list[str]) -> re.Pattern:
+    """แบบเดียวกับ server/anvil/cabinet_rules.py matcher ทุกตัวอักษร (ตู้เอกสารหาเรื่องเทรนด์ในหัวข่าวด้วยวิธีนี้)"""
+    parts = []
+    for w in words:
+        e = re.escape(w)
+        parts.append(rf"(?<![0-9a-z]){e}(?![0-9a-z])" if re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z .&'\-]*", w) else e)
+    return re.compile("|".join(parts) or r"(?!x)x", re.IGNORECASE)
+
+
+trend_hits = [t["name"] for t in topics if matcher(t["words"]).search(values["title"])]
+
+if stage == "before":
+    posted, when = posted_at()
+    age = "คำนวณไม่ได้ (อ่านเวลาในไฟล์ไม่ออก)" if posted is None else (
+        f"ประมาณ {(NOW - posted).total_seconds() / 3600:.0f} ชั่วโมง" if NOW >= posted else "เวลาในไฟล์อยู่หลังเวลาตอนนี้")
+    prompt = "\n".join([
+        "ข้อมูลจากกติกาของกล่อง (ใช้ประกอบคู่มือ):",
+        f"- เวลาตอนนี้ (เวลาไทย): {NOW:%Y-%m-%d %H:%M}",
+        f"- เวลาของข่าวตามไฟล์: {when or 'ไม่มี'} · ห่างจากตอนนี้ {age}",
+        "- ผลเช็กเรื่องซ้ำจากโต๊ะ 4.1ค: " + (f"ข่าวต่อเนื่องของเรื่องที่ผ่านไปแล้ว ({chk['ข่าวเดิม']}) · ที่ใหม่: {what_new} · "
+                                            "ข้อ \"ใหม่\" ของการขยับ ให้ดูจากส่วนที่ใหม่นี้" if same else "ไม่ซ้ำเรื่องที่ผ่านไปแล้ว"),
+    ])
+    print(f"ข่าว {code} ({host}) · ขาเข้า {len(inputs)} ไฟล์ · กระแส {', '.join(trend_hits) or 'ไม่ติด'}")
+    write("_form_before.json", {"attach": [raw_rel], "prompt": prompt})
+    sys.exit(0)
+
+# ---- after: ตรวจคำตอบ ----------------------------------------------------------------------------------------
+try:
+    answer = json.loads((job / "_form_answer.json").read_text(encoding="utf-8-sig"))
+except (OSError, ValueError):
+    stop("คำตอบไม่ใช่ JSON", True)
+r = answer.get("record") if isinstance(answer, dict) else None
+if not isinstance(r, dict):
+    stop("คำตอบต้องมี record เป็นแบบฟอร์มตาม schema", True)
+problems = []
+LINK = re.compile(r"https?://|www\.", re.I)
+
+
+def flat(s: str) -> str:
+    return re.sub(r"\s+", "", s or "")
+
+
+BODY = flat(raw_text)
+
+
+def nearest(q: str) -> str:
+    """บอก AI ว่าข่าวเขียนจริงว่าอะไรตรงที่ใกล้ที่สุด (รุ่น 1 พักงานเพราะ AI พิมพ์ "ฝ่ายจัดซื้อ" เป็น "ฝ่ายซื้อ" ซ้ำ 3 รอบ)"""
+    fq = flat(q)
+    m = difflib.SequenceMatcher(None, fq, BODY, autojunk=False).find_longest_match(0, len(fq), 0, len(BODY))
+    if m.size < 8:
+        return ""
+    start = max(0, m.b - m.a)
+    return f" · ในข่าวเขียนว่า \"{BODY[start:start + len(fq) + 10]}\" (ช่องว่างถูกตัดออก)"
+
+
+def quote_problem(label: str, q) -> str | None:
+    if not isinstance(q, str) or not q.strip():
+        return f"{label}: ตอบว่ามี แต่ ยกคำ ว่าง · ต้องคัดคำจากข่าวมาด้วย"
+    if len(q) > 300:
+        return f"{label}: ยกคำยาวเกิน 300 ตัวอักษร · คัดท่อนเดียวที่สั้นพอ"
+    if "..." in q or "…" in q:
+        return f"{label}: ยกคำห้ามต่อหลายท่อนด้วย ... ให้เลือกท่อนเดียว"
+    if flat(q) not in BODY:
+        return f"{label}: ยกคำ \"{q[:60]}\" ไม่อยู่ในข่าวตรงตัวอักษร · คัดลอกจากข่าวทุกตัวอักษร" + nearest(q)
+    if LINK.search(q) or any(w.lower() in q.lower() for w in banned):
+        return f"{label}: ยกคำมีลิงก์หรือชื่อสำนักข่าว · เลือกท่อนอื่น"
+    return None
+
+
+nv = {}
+for k in ASKED + KEEP_KINDS:
+    item = r.get(k)
+    if not isinstance(item, dict) or not isinstance(item.get("มี"), bool):
+        problems.append(f"ขาดข้อ {k} (ต้องมี มี: true/false และ ยกคำ)")
+        continue
+    if item["มี"]:
+        bad = quote_problem(k, item.get("ยกคำ"))
+        if bad:
+            problems.append(bad)
+            continue
+    nv[k] = {"มี": item["มี"], "ยกคำ": " ".join(str(item.get("ยกคำ") or "").split()) if item["มี"] else ""}
+    if k in KEEP_KINDS:
+        if not isinstance(item.get(MAIN), bool):
+            problems.append(f"ขาดข้อ {k}.{MAIN} (ต้องเป็น true/false)")
+            continue
+        nv[k][MAIN] = item["มี"] and item[MAIN]  # มี false = ไม่ใช่เรื่องหลักเสมอ
+moves = r.get("การขยับ")
+if not isinstance(moves, list) or len(moves) > 5:
+    problems.append("การขยับ ต้องเป็นรายการ 0–5 รายการ")
+    moves = []
+for n, m in enumerate(moves, 1):
+    bad = quote_problem(f"การขยับข้อ {n}", m.get("ยกคำ") if isinstance(m, dict) else None)
+    if bad:
+        problems.append(bad)
+if problems:
+    stop(" · ".join(problems), True)
+
+
+# ---- บก.ตัดสิน (โปรแกรม ไม่ใช่ AI) -------------------------------------------------------------------------
+def size(m: dict) -> float | None:
+    """ขนาดการขยับเป็น % · ข่าวไม่บอก % แต่บอกค่าก่อน-หลัง โปรแกรมคิดเอง"""
+    if m.get("เปอร์เซ็นต์") is not None:
+        return abs(float(m["เปอร์เซ็นต์"]))
+    if m.get("ค่าก่อน") and m.get("ค่าหลัง") is not None:
+        return abs(float(m["ค่าหลัง"]) - float(m["ค่าก่อน"])) / abs(float(m["ค่าก่อน"])) * 100
+    if m.get("ขยับเท่าไร") and (m.get("ค่าก่อน") or m.get("ค่าหลัง")):
+        # ข่าวบอกขยับกี่หน่วยกับราคาตัวเดียว (แล็บขั้น 3: "ขึ้นบาทละ 2,100 บาท" ราคาใหม่ 60,750) · AI คัดตัวเลข โปรแกรมคิด %
+        step = abs(float(m["ขยับเท่าไร"]))
+        if m.get("ค่าก่อน"):
+            base = abs(float(m["ค่าก่อน"]))
+        else:
+            now = abs(float(m["ค่าหลัง"]))
+            base = now - step if m.get("ขึ้นหรือลง") == "ขึ้น" else now + step if m.get("ขึ้นหรือลง") == "ลง" else now
+        if base > 0:
+            return step / base * 100
+    return None
+
+
+
+def status(m: dict) -> str:
+    """สถานะที่โปรแกรมรวมเองจากคำถามปิด 2 ข้อ (เกิดแล้ว · ตัดสินใจทำแล้ว)
+    แทนคำถามเลือก 4 ทางเดิม ที่ AI ตอบไม่นิ่งเมื่อข่าวมีทั้งตัวเลขเกิดแล้วกับตัวเลขคาด
+    (แล็บ 6 ธ.ค.: ถามซ้ำ 3 รอบ ทั้ง Luna และ Terra ยกประโยคเดียวกันแต่ตอบสถานะต่างกัน)"""
+    if m.get("เกิดแล้ว") is True:
+        return STATUS_OK[0]
+    if m.get("ตัดสินใจทำแล้ว") is True:
+        return STATUS_OK[1]
+    return "ยังเป็นแค่คาดการณ์หรือข้อเสนอ"
+
+
+def move_verdict(m: dict) -> str:
+    """"" = ผ่าน · ไม่งั้นเหตุผลที่ไม่นับ"""
+    if status(m) not in STATUS_OK:
+        return "ยังไม่เกิด และยังไม่มีผู้มีอำนาจตัดสินใจทำ เป็นแค่คาดการณ์หรือข้อเสนอ"
+    if m["ใหม่"] != NEW_OK:
+        return "เป็นเรื่องเก่าที่ข่าวเล่าซ้ำ"
+    if m.get("ขึ้นหรือลง") == SAME or (m.get("ค่าก่อน") is not None and m.get("ค่าก่อน") == m.get("ค่าหลัง")):
+        return "คงไว้เท่าเดิม ไม่มีอะไรขยับ"
+    if m.get("เป็นสถิติการซื้อขาย") is True:
+        return "เป็นสถิติการซื้อขายของคนอื่นในตลาด ไม่ใช่ราคาหรือเงินที่ผู้ถือได้หรือจ่าย"
+    if m.get("ตรงหัวข่าว") is not True:
+        return "เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง"
+    if m.get("ถึงใคร") not in REACH_OK:
+        return f"ไม่ถึงคนไทยจำนวนมากหรือนักลงทุนไทย (ถึง: {m.get('ถึงใคร')})"
+    if m["ชนิด"] == KIND_BIZ:
+        return "เป็นข่าวธุรกิจของบริษัท ยังไม่มีเงินในกระเป๋าใครขยับ"
+    if m["ชนิด"] in SIZED:
+        what = "ราคาตลาด" if m["ชนิด"] == KIND_MARKET else "ตัวเลขเศรษฐกิจ"
+        s = size(m)
+        if s is None:
+            return f"{what}ที่ไม่บอกว่าขยับกี่ %"
+        if s < LINE:
+            return f"{what}ขยับ {s:.2f}% น้อยกว่าเส้น {LINE:g}%"
+    return ""
+
+
+judged = []
+for m in moves:
+    s = size(m)
+    judged.append({**m, "สถานะ": status(m), "ขนาด %": None if s is None else round(s, 2), "ไม่นับเพราะ": move_verdict(m)})
+counted = [m for m in judged if not m["ไม่นับเพราะ"]]
+kinds = [k for k in KEEP_KINDS if nv[k][MAIN]]
+side_kinds = [k for k in KEEP_KINDS if nv[k]["มี"] and not nv[k][MAIN]]  # เอ่ยถึงแต่ไม่ใช่เรื่องหลัก
+impact = bool(counted) or bool(kinds)
+source = nv["มีที่มา"]["มี"]
+posted, when = posted_at()
+fresh = bool(posted and timedelta(0) <= NOW - posted <= timedelta(hours=FRESH_HOURS)) and any(m["ใหม่"] == NEW_OK for m in moves)
+trend = bool(trend_hits)
+has = {"ทันเวลา": fresh, **{k: nv[k]["มี"] for k in OTHER_NV if k in nv}}
+others = [k for k in OTHER_NV if has.get(k)]
+why = []
+if not impact and not moves:
+    why.append("ข่าวไม่ได้บอกว่ามีอะไรขยับไปถึงเงินในกระเป๋าคน")
+elif not impact:
+    why.append("การขยับที่ข่าวบอกไม่นับ: " + " · ".join(sorted({m["ไม่นับเพราะ"] for m in judged})))
+if not source:
+    why.append("ข่าวไม่บอกว่าข้อมูลมาจากใคร")
+if impact and source:
+    card = "คิวก" if trend or len(others) >= A_MIN else "คิวข"
+elif trend:
+    card = "คิวรอ"
+else:
+    card = "ทิ้ง"
+queue = QUEUE_KEY.get((card, trend)) or QUEUE_KEY.get((card, False)) or ""
+if queue:
+    values["คิว"] = queue  # 🗂 ตู้เอกสารเรียงด้วยช่องนี้
+reason = {"คิวก": "ผ่านด่าน และ" + (" ติดกระแส" if trend else "") + (" ·" if trend and others else "")
+                  + (f" มี News Value อีก {len(others)} ข้อ ({', '.join(others)})" if others else ""),
+          "คิวข": "ผ่านด่าน แต่ไม่ติดกระแส และ News Value ข้ออื่นมีไม่ถึง " + str(A_MIN) + " ข้อ" + (f" ({', '.join(others)})" if others else ""),
+          "คิวรอ": "ไม่ผ่านด่าน (" + " · ".join(why) + ") แต่ติดกระแส คนกำลังค้นเรื่องนี้ จึงไม่ทิ้ง",
+          "ทิ้ง": " · ".join(why)}[card]
+
+record = {"ข่าว": code, "ลิงก์ข่าว": link, "เว็บต้นทาง": host, "ไฟล์เดิม": Path(raw_rel).name, "ชื่อที่ห้ามเอ่ย": banned,
+          "ผ่าน": card != "ทิ้ง", "บัตรคิว": card, "เหตุผลบัตรคิว": reason, "คิว": queue,
+          "News Value": {"ผลกระทบ": {"มี": impact, "การขยับ": judged, "ชนิดที่เก็บ": {k: nv[k] for k in KEEP_KINDS}}, "ทันเวลา": {"มี": fresh, "เวลาข่าว": when},
+                         **{k: nv[k] for k in ASKED if k != "มีที่มา"}, "กระแส": {"มี": trend, "เรื่อง": trend_hits}},
+          "มีที่มา": nv["มีที่มา"], "เส้นราคาตลาด %": LINE, "title": values["title"], "เรื่องเดียวกับ": same, "มีอะไรใหม่": what_new}
+yes = lambda b: "มี" if b else "ไม่มี"  # noqa: E731
+sheet = [f"# ใบคัดข่าว — {code}", "",
+         f"- หัวข่าว: {values['title']}",
+         f"- บัตรคิว: **{card}** · {reason}",
+         ("- ข่าวซ้ำ (4.1ค): ไม่ซ้ำข่าวที่ผ่านเช็กแล้ว" if not same else
+          f"- ข่าวซ้ำ (4.1ค): เรื่องเดียวกับข่าว {same} ({chk['ข่าวเดิม']}) · มีอะไรใหม่: {what_new}"),
+         f"- เรื่องโดยย่อ: {summary}", "",
+         "## News Value", "",
+         f"1. ผลกระทบ: {yes(impact)}" + (f" · ชนิดที่บรรณาธิการสั่งเก็บ: {', '.join(kinds)}" if kinds else ""),
+         *[f"   - {k}: \"{nv[k]['ยกคำ']}\"" for k in kinds],
+         *[f"   - {k}: \"{nv[k]['ยกคำ']}\" → ไม่นับ: ไม่ใช่เรื่องหลักของข่าว" for k in side_kinds],
+         *[f"   - {m['ตัวขับ']} · {m['ชนิด']} · ถึง{m.get('ถึงใคร')} · " + ("ตรงหัวข่าว · " if m.get("ตรงหัวข่าว") else "")
+           + (f"{m['ขนาด %']}% · " if m["ขนาด %"] is not None else "")
+           + f"{m['สถานะ']} · \"{m['ยกคำ']}\"" + (f" → ไม่นับ: {m['ไม่นับเพราะ']}" if m["ไม่นับเพราะ"] else " → นับ") for m in judged],
+         f"2. ทันเวลา: {yes(fresh)} (ข่าวลง {when or 'ไม่รู้เวลา'} · เกณฑ์ไม่เกิน {FRESH_HOURS} ชม. และเป็นเรื่องใหม่)",
+         *[f"{n}. {k}: {yes(nv[k]['มี'])}" + (f" · \"{nv[k]['ยกคำ']}\"" if nv[k]["มี"] else "")
+           for n, k in enumerate(["โดดเด่น", "ขัดแย้ง", "ผิดจากที่มีคนคาดไว้", "ความสนใจของคน"], 3)],
+         f"7. กระแส: {yes(trend)}" + (f" · ตรงเรื่อง {', '.join(trend_hits)} ใน Note {NOTE_NAME}" if trend else ""),
+         f"- มีที่มา (ด่าน): {yes(source)}" + (f" · \"{nv['มีที่มา']['ยกคำ']}\"" if source else ""), ""]
+port = card
+rel_in = [NEWS_FILE.format(code) if p == raw_rel else Path(p).name for p in carry]
+files = [{"name": f"{code}/{n}", "from": p} for n, p in zip(rel_in, carry)]
+files += [{"name": f"{code}/ใบคะแนนข่าว-{code}.md", "text": "\n".join(sheet)}, {"name": f"{code}/_คัดข่าว-{code}.json", "json": record}]
+if len(json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8")) >= 64 * 1024:
+    stop("_คัดข่าว ใหญ่เกิน 64 KB (ยกคำยาวเกินไป)", True)
+# ---- Note "ผลคัดข่าว v2" (หัวกระดาษและรูปบรรทัดเดียวกับ 4.1ค ทุกตัวอักษร ไม่งั้น 4.1ค จะลบแถวของกล่องนี้ทิ้ง) ----------
+RESULT_LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (✅ ผ่าน|❌ ตก|🔁 ซ้ำ) ")
+RESULT_ANCHOR = "แต่ละบรรทัด: เวลา ผล คะแนนรวม | หัวข่าว | คะแนนรายข้อ (เต็มข้อละ 5) | รหัสข่าว · ข่าวล่าสุดอยู่บนสุด"
+RESULT_HEAD = [f"# {RESULT_NOTE}", "",
+               f"กล่อง 4.1ค (ข่าวซ้ำ) และ 4.1ข (ผ่าน/ตก) เขียนเองทุกข่าว · เก็บ {KEEP_HOURS} ชั่วโมง · แก้ในแผ่นนี้ไม่มีผลกับการคัด", "",
+               RESULT_ANCHOR]
+result_note = (pj.get("notes") or {}).get(RESULT_NOTE)
+if isinstance(result_note, dict) and result_note.get("file") and result_note.get("editable"):
+    result_path = job / result_note["file"]
+    rows = [ln for ln in result_path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").splitlines()
+            if RESULT_LINE.match(ln) and NOW - datetime.strptime(RESULT_LINE.match(ln).group(1), "%Y-%m-%d %H:%M")
+            .replace(tzinfo=TH) <= timedelta(hours=KEEP_HOURS)]
+    mark = "❌ ตก" if card == "ทิ้ง" else "✅ ผ่าน"
+    rows.insert(0, f"- {NOW:%Y-%m-%d %H:%M} {mark} {card} | {' '.join(values['title'].split())} | "
+                   + " ".join(f"{k} {'✓' if v else '·'}" for k, v in [("ผลกระทบ", impact), ("ทันเวลา", fresh),
+                                                                    *[(k, nv[k]["มี"]) for k in ASKED], *[(k, nv[k][MAIN]) for k in KEEP_KINDS], ("กระแส", trend)])
+                   + f" | {code}")
+    result_path.write_text("\n".join([*RESULT_HEAD, *rows]) + "\n", encoding="utf-8")
+print(f"ข่าว {code}: {card} · {reason}")
+write("_form_result.json", {"port": port, "files": files, "values": values, "note": f"บก.ตัดสิน: {card} · {reason}"[:500]})

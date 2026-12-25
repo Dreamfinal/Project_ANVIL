@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862139",
+    "title": "MFC เสิร์ฟ 2 กองทุนใหม่ \"MGFRMF-UH\" - \"MGALL-RMF-UH\" จัดทัพ RMF - Thai ESG เพิ่มทางเลือกลงทุนลดหย่อนภาษีโค้งสุดท้ายปี 2569"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_1719bdaa5ec49b602c51",
+        "label": "https://www.ryt9.com/s/iq/12862138",
+        "at": "2026-12-10T13:05:38.688000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862138"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_892653f4cc1f85f020d7",
+        "label": "https://www.ryt9.com/s/iq/12862121",
+        "at": "2026-12-10T13:05:38.643000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862121"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_894a6154315a101b117b",
+        "label": "https://www.ryt9.com/s/iq/12862126",
+        "at": "2026-12-10T13:05:38.675000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862126"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

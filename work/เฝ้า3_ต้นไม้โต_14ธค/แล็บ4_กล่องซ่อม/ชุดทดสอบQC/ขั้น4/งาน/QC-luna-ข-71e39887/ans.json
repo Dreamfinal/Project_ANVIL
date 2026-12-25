@@ -1,0 +1,501 @@
+{
+ "ข้อ": [
+  {
+   "รหัส": "A-B1-1",
+   "ส่วน": [
+    {
+     "ท่อน": "กระทรวงการบินพลเรือนอินเดียระบุว่า",
+     "บรรทัด": [
+      "L9"
+     ],
+     "คำในหน้า": "The Ministry of Civil Aviation continues to monitor the situation and is coordinating with IndiGo, airport operators and other airlines to minimise inconvenience to passengers.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าให้ข้อมูลการประสานงานในนามกระทรวง"
+    },
+    {
+     "ท่อน": "ประสาน IndiGo ผู้ดำเนินการสนามบิน และสายการบินอื่น",
+     "บรรทัด": [
+      "L9"
+     ],
+     "คำในหน้า": "is coordinating with IndiGo, airport operators and other airlines",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเอ่ยผู้ที่กระทรวงประสานงานด้วย"
+    },
+    {
+     "ท่อน": "เพื่อลดความเดือดร้อนของผู้โดยสาร",
+     "บรรทัด": [
+      "L9"
+     ],
+     "คำในหน้า": "to minimise inconvenience to passengers.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเชื่อมการประสานงานกับการลดความเดือดร้อนของผู้โดยสาร"
+    },
+    {
+     "ท่อน": "และจะผลักดันให้ IndiGo ดำเนินการคืนเงินเต็มจำนวนโดยเร็ว",
+     "บรรทัด": [
+      "L9"
+     ],
+     "คำในหน้า": "The Ministry will ensure that IndiGo processes full refunds for cancelled flights as quickly as possible",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุว่ากระทรวงจะให้แน่ใจว่า IndiGo คืนเงินเต็มจำนวนโดยเร็ว"
+    },
+    {
+     "ท่อน": "สำหรับผู้โดยสารทุกคนที่ได้รับผลกระทบ",
+     "บรรทัด": [
+      "L6",
+      "L9"
+     ],
+     "คำในหน้า": "Of the 51,264 passengers affected, 31,134 had been rebooked on alternative flights and 3,497 had opted for refunds. The Ministry will ensure that IndiGo processes full refunds for cancelled flights as quickly as possible for passengers who opt for a refund.",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "หน้าให้คืนเงินแก่ผู้โดยสารที่เลือกขอคืนเงิน ไม่ใช่ผู้ได้รับผลกระทบทุกคน"
+    }
+   ]
+  },
+  {
+   "รหัส": "A-B1-2",
+   "ส่วน": [
+    {
+     "ท่อน": "หากผู้โดยสารไม่ได้ให้ข้อมูลติดต่อเพียงพอ",
+     "บรรทัด": [
+      "L28-L30"
+     ],
+     "คำในหน้า": "No financial compensation shall be payable to passengers who have not provided adequate contact information (email id or a phone number) at the time of making booking or when the ticket for firm travel on the selected flight is issued.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเอ่ยผู้โดยสารที่ไม่ได้ให้ข้อมูลติดต่อเพียงพอ"
+    },
+    {
+     "ท่อน": "และเลือกเดินทางด้วยเที่ยวบินทดแทน",
+     "บรรทัด": [
+      "L32-L37"
+     ],
+     "คำในหน้า": "in respect of such passengers who elect to travel to their destination on an alternate flight",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเชื่อมการเลือกเที่ยวบินทดแทนกับผู้โดยสารกลุ่มนี้"
+    },
+    {
+     "ท่อน": "สายการบินต้องจัดสิ่งอำนวยความสะดวกที่สมเหตุสมผล",
+     "บรรทัด": [
+      "L35-L38"
+     ],
+     "คำในหน้า": "the airline shall provide them with reasonable facilities",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้ากำหนดให้สายการบินจัดสิ่งอำนวยความสะดวกที่สมเหตุสมผล"
+    },
+    {
+     "ท่อน": "ระหว่างรอที่สนามบิน",
+     "บรรทัด": [
+      "L36-L38"
+     ],
+     "คำในหน้า": "during the period that they are required to wait at the airport",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุช่วงที่ต้องรอและสถานที่รอ"
+    },
+    {
+     "ท่อน": "ตามข้อ 3.8.1(a)",
+     "บรรทัด": [
+      "L37-L38"
+     ],
+     "คำในหน้า": "in accordance with Para 3.8.1 (a).",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุข้ออ้างอิงตรงกัน"
+    }
+   ]
+  },
+  {
+   "รหัส": "A-B1-3",
+   "ส่วน": [
+    {
+     "ท่อน": "กระทรวงการบินพลเรือนอินเดียระบุว่า",
+     "บรรทัด": [
+      "L16-L18"
+     ],
+     "คำในหน้า": "The Passenger Assistance Control Room (PACR) was operationalised in the Ministry of Civil Aviation on 10 December 2025",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าอธิบาย PACR ในบริบทกระทรวงการบินพลเรือน"
+    },
+    {
+     "ท่อน": "PACR ทำงานตลอด 24 ชั่วโมง",
+     "บรรทัด": [
+      "L17"
+     ],
+     "คำในหน้า": "PACR functions round the clock.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "round the clock หมายถึงทำงานตลอด 24 ชั่วโมง"
+    },
+    {
+     "ท่อน": "และรวบรวมผู้แทนจากกระทรวง DGCA, AAI, สายการบิน และหน่วยงานที่เกี่ยวข้อง",
+     "บรรทัด": [
+      "L17"
+     ],
+     "คำในหน้า": "It brings together representatives of the Ministry of Civil Aviation, DGCA, the Airports Authority of India (AAI), airlines and other stakeholders",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าแจกแจงหน่วยงานและผู้แทนที่รวบรวมไว้"
+    },
+    {
+     "ท่อน": "เพื่อประสานการช่วยเหลือ",
+     "บรรทัด": [
+      "L17"
+     ],
+     "คำในหน้า": "to coordinate passenger assistance and grievance resolution.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุจุดประสงค์การประสานความช่วยเหลือผู้โดยสาร"
+    },
+    {
+     "ท่อน": "ผู้โดยสารติดต่อ PACR ได้ที่ ",
+     "บรรทัด": [
+      "L20-L21"
+     ],
+     "คำในหน้า": "Contact PACR\nTelephone:",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุช่องทางโทรศัพท์ติดต่อ PACR"
+    },
+    {
+     "ท่อน": "011-24604283",
+     "บรรทัด": [
+      "L21"
+     ],
+     "คำในหน้า": "Telephone: 011-24604283 / 011-24632987",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "ตรงกับหมายเลขโทรศัพท์แรกของ PACR"
+    },
+    {
+     "ท่อน": " หรือ ",
+     "บรรทัด": [
+      "L21"
+     ],
+     "คำในหน้า": "/",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "เครื่องหมายคั่นในหน้าระบุหมายเลขอีกเบอร์"
+    },
+    {
+     "ท่อน": "011-24632987",
+     "บรรทัด": [
+      "L21"
+     ],
+     "คำในหน้า": "Telephone: 011-24604283 / 011-24632987",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "ตรงกับหมายเลขโทรศัพท์ที่สองของ PACR"
+    },
+    {
+     "ท่อน": "; AirSewa ใช้ส่งเรื่องร้องเรียน",
+     "บรรทัด": [
+      "L6",
+      "L9"
+     ],
+     "คำในหน้า": "AirSewa is an initiative of the Ministry of Civil Aviation, Government of India, that provides a common platform for air passengers to submit grievances relating to air travel",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าอธิบายว่า AirSewa ใช้ส่งเรื่องร้องเรียนเกี่ยวกับการเดินทางทางอากาศ"
+    },
+    {
+     "ท่อน": "และติดตามสถานะเที่ยวบินได้",
+     "บรรทัด": [
+      "L7",
+      "L10"
+     ],
+     "คำในหน้า": "Passengers can access flight information and track flight status.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุว่าสามารถติดตามสถานะเที่ยวบินได้"
+    }
+   ]
+  },
+  {
+   "รหัส": "A-B1-4",
+   "ส่วน": [
+    {
+     "ท่อน": "ข้อ 3.8.1 ระบุว่า",
+     "บรรทัด": [
+      "L41-L42"
+     ],
+     "คำในหน้า": "3.8.1 Passengers shall be offered free of charge the following:",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้า 3.8.1 ระบุรายการสิ่งที่ต้องเสนอให้โดยไม่คิดค่าใช้จ่าย"
+    },
+    {
+     "ท่อน": "อาหาร",
+     "บรรทัด": [
+      "L42-L43"
+     ],
+     "คำในหน้า": "Passengers shall be offered free of charge the following:\na) Meals and refreshments in relation to waiting time.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "Meals รวมถึงอาหารและหน้าระบุให้โดยไม่คิดค่าใช้จ่าย"
+    },
+    {
+     "ท่อน": " เครื่องดื่ม",
+     "บรรทัด": [
+      "L42-L43"
+     ],
+     "คำในหน้า": "Passengers shall be offered free of charge the following:\na) Meals and refreshments in relation to waiting time.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "refreshments สอดคล้องกับเครื่องดื่มและหน้าระบุให้ฟรี"
+    },
+    {
+     "ท่อน": " และที่พักโรงแรม",
+     "บรรทัด": [
+      "L42-L44"
+     ],
+     "คำในหน้า": "Passengers shall be offered free of charge the following:\nb) Hotel Accommodation when necessary (including transfers).",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุที่พักโรงแรมไว้ในรายการที่ให้ฟรีเมื่อจำเป็น"
+    },
+    {
+     "ท่อน": "ต้องจัดให้ผู้โดยสารทุกรายโดยไม่คิดค่าใช้จ่าย",
+     "บรรทัด": [
+      "L42-L44"
+     ],
+     "คำในหน้า": "Passengers shall be offered free of charge the following:\nb) Hotel Accommodation when necessary (including transfers).",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "หน้าให้ที่พักโรงแรมฟรีเมื่อจำเป็น จึงไม่ใช่ข้อกำหนดให้จัดแก่ผู้โดยสารทุกรายทุกกรณี"
+    }
+   ]
+  },
+  {
+   "รหัส": "A-B1-5",
+   "ส่วน": [
+    {
+     "ท่อน": "IndiGo ระบุว่า",
+     "บรรทัด": [
+      "L7"
+     ],
+     "คำในหน้า": "The airline",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "บรรทัดนี้ระบุการดำเนินการของ IndiGo"
+    },
+    {
+     "ท่อน": "จัดเจ้าหน้าที่เพิ่มที่สนามบินและศูนย์ติดต่อ",
+     "บรรทัด": [
+      "L7"
+     ],
+     "คำในหน้า": "It has deployed additional staff at airports and its contact centre",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุสถานที่และการเพิ่มเจ้าหน้าที่ตรงกัน"
+    },
+    {
+     "ท่อน": "เพื่อช่วยผู้โดยสาร",
+     "บรรทัด": [
+      "L7"
+     ],
+     "คำในหน้า": "to assist passengers.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุว่าเพิ่มเจ้าหน้าที่เพื่อช่วยผู้โดยสาร"
+    },
+    {
+     "ท่อน": "พร้อมแจ้งเที่ยวบินล่าช้าหรือยกเลิกให้ผู้โดยสารที่ได้รับผลกระทบ",
+     "บรรทัด": [
+      "L7"
+     ],
+     "คำในหน้า": "notified affected passengers of delays and cancellations.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเชื่อมการแจ้งเที่ยวบินล่าช้าและยกเลิกกับผู้โดยสารที่ได้รับผลกระทบ"
+    },
+    {
+     "ท่อน": "และเผยแพร่รายการเที่ยวบินที่ยกเลิกบนเว็บไซต์",
+     "บรรทัด": [
+      "L7"
+     ],
+     "คำในหน้า": "published the list of cancelled flights on its website",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุรายการเที่ยวบินที่ยกเลิกและเว็บไซต์"
+    }
+   ]
+  },
+  {
+   "รหัส": "A-B1-6",
+   "ส่วน": [
+    {
+     "ท่อน": "DGCA กำหนดให้จัดสิ่งอำนวยความสะดวกที่สนามบินแก่ผู้โดยสารซึ่งไม่ได้รับแจ้งการยกเลิกตามข้อ 3.3.1",
+     "บรรทัด": [
+      "L13-L17",
+      "L25-L27"
+     ],
+     "คำในหน้า": "Passengers who have not been informed as per the provisions contained in Para 3.3.1, or missed the connecting flight booked on the same ticket number of an airline, the airlines shall either provide alternate flight as acceptable to the passenger or provide compensation in addition to the full refund of air ticket in accordance with the following provisions:\nAdditionally, the airline shall provide them facilities at the airport",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้ากำหนดสิ่งอำนวยความสะดวกที่สนามบินแก่ผู้โดยสารกลุ่มที่ไม่ได้รับแจ้งตามข้อดังกล่าว"
+    },
+    {
+     "ท่อน": " หรือพลาดเที่ยวบินต่อที่จองในตั๋วหมายเลขเดียวกัน",
+     "บรรทัด": [
+      "L13-L15",
+      "L25-L27"
+     ],
+     "คำในหน้า": "or missed the connecting flight booked on the same ticket number of an airline, the airlines shall either provide alternate flight as acceptable to the passenger or provide compensation in addition to the full refund of air ticket in accordance with the following provisions:\nAdditionally, the airline shall provide them facilities at the airport",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเพิ่มผู้โดยสารที่พลาดเที่ยวบินต่อในตั๋วหมายเลขเดียวกันเป็นอีกกลุ่ม"
+    },
+    {
+     "ท่อน": " เมื่อผู้โดยสารมาถึงสนามบินเพื่อเที่ยวบินเดิมแล้ว",
+     "บรรทัด": [
+      "L25-L27"
+     ],
+     "คำในหน้า": "in the event they have already reported for their original flight",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุว่าต้องมารายงานตัวสำหรับเที่ยวบินเดิมแล้ว"
+    },
+    {
+     "ท่อน": "และกำลังรอเที่ยวบินทดแทน",
+     "บรรทัด": [
+      "L25-L27"
+     ],
+     "คำในหน้า": "and whilst they are waiting for the alternate flight.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุเงื่อนไขว่ากำลังรอเที่ยวบินทดแทน"
+    }
+   ]
+  },
+  {
+   "รหัส": "A-B1-7",
+   "ส่วน": [
+    {
+     "ท่อน": "กระทรวงการบินพลเรือนอินเดียแนะนำให้ผู้โดยสารตรวจสถานะเที่ยวบินกับ IndiGo ก่อนออกเดินทางไปสนามบิน",
+     "บรรทัด": [
+      "L9"
+     ],
+     "คำในหน้า": "Passengers are advised to check their flight status with IndiGo before leaving for the airport.",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "หน้าให้คำแนะนำนี้แก่ผู้โดยสาร แต่ไม่ได้ระบุว่ากระทรวงเป็นผู้แนะนำ"
+    }
+   ]
+  },
+  {
+   "รหัส": "B-B1-1",
+   "ส่วน": [
+    {
+     "ท่อน": "รายงาน Goonland Part 2 ของ Odipo Dev",
+     "บรรทัด": [
+      "L21-L23"
+     ],
+     "คำในหน้า": "The reporting discusses findings from Goonland Part 2, a study by Nairobi-based research organization Odipo Dev. The Guardian reports that researchers identified eight public accounts",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุชื่อรายงานและองค์กรที่ทำการศึกษา"
+    },
+    {
+     "ท่อน": " ตรวจบัญชีสาธารณะ 8 บัญชี",
+     "บรรทัด": [
+      "L23"
+     ],
+     "คำในหน้า": "The Guardian reports that researchers identified eight public accounts",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุจำนวนบัญชีสาธารณะที่ศึกษา"
+    },
+    {
+     "ท่อน": " วิดีโอ 693 รายการ",
+     "บรรทัด": [
+      "L23"
+     ],
+     "คำในหน้า": "they reviewed 693 videos",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุจำนวนวิดีโอที่ทบทวน"
+    },
+    {
+     "ท่อน": " และโพสต์ภาพ 62 รายการ",
+     "บรรทัด": [
+      "L23"
+     ],
+     "คำในหน้า": "and 62 photo posts",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุจำนวนโพสต์ภาพ"
+    },
+    {
+     "ท่อน": " พร้อมสัมภาษณ์คน 10 คนที่ระบุว่าเป็น goons",
+     "บรรทัด": [
+      "L23"
+     ],
+     "คำในหน้า": "and interviewed 10 people identified as goons.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุจำนวนและกลุ่มคนที่สัมภาษณ์"
+    }
+   ]
+  },
+  {
+   "รหัส": "B-B1-2",
+   "ส่วน": [
+    {
+     "ท่อน": "ผู้สรุปข้อมูลระบุว่า",
+     "บรรทัด": [
+      "L24"
+     ],
+     "คำในหน้า": "Nation says",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "หน้าระบุ Nation เป็นผู้กล่าว ไม่ได้ระบุผู้สรุปข้อมูล"
+    },
+    {
+     "ท่อน": "งานศึกษาไม่ใช่การสำรวจเครือข่าย goon ทั้งหมด",
+     "บรรทัด": [
+      "L24"
+     ],
+     "คำในหน้า": "the study was not a census",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าอธิบายว่างานศึกษาไม่ใช่การสำรวจทั้งหมด"
+    },
+    {
+     "ท่อน": " แต่การถูกนำเข้าศึกษา",
+     "บรรทัด": [
+      "L24"
+     ],
+     "คำในหน้า": "an account’s inclusion",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้ากล่าวถึงการนำบัญชีเข้าศึกษา"
+    },
+    {
+     "ท่อน": "แสดงว่า",
+     "บรรทัด": [
+      "L24"
+     ],
+     "คำในหน้า": "did not by itself establish",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "หน้าระบุว่าการถูกรวมไว้ไม่ได้ยืนยันข้อสรุปดังกล่าวด้วยตัวมันเอง"
+    },
+    {
+     "ท่อน": "บัญชีนั้นได้รับการสนับสนุนทางการเมือง",
+     "บรรทัด": [
+      "L24"
+     ],
+     "คำในหน้า": "political sponsorship",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "หน้าระบุว่าการนำบัญชีเข้าศึกษาไม่ได้ยืนยันการสนับสนุนทางการเมือง"
+    }
+   ]
+  },
+  {
+   "รหัส": "B-B1-3",
+   "ส่วน": [
+    {
+     "ท่อน": "งานวิชาการของ Karuti Kanyinga และ John Murimi Njoka",
+     "บรรทัด": [
+      "L6-L11"
+     ],
+     "คำในหน้า": "Karuti Kanyrnga\nand\nJohn MurimiNjoka",
+     "ผล": "หน้าบอกต่างไป",
+     "เหตุผล": "ชื่อผู้เขียนในหน้าสะกดว่า Kanyrnga และ MurimiNjoka"
+    },
+    {
+     "ท่อน": " ระบุว่า",
+     "บรรทัด": [
+      "L27-L29"
+     ],
+     "คำในหน้า": "YK '92 became the main avenue through which the state party disbursed patronage resources to mobilise support for President Moi and KANU in general. This organisation disbanded immediately after the elections.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าระบุเนื้อหาเกี่ยวกับ YK '92 ต่อเนื่องในบทคัดย่อ"
+    },
+    {
+     "ท่อน": " YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมทรัพยากรและการสนับสนุนให้ประธานาธิบดี Moi และพรรค",
+     "บรรทัด": [
+      "L21-L28"
+     ],
+     "คำในหน้า": "Within the ranks of the ruling party, Kenya African National Union (KANU), for instance, the youth wing, after introduction of multi-partyism, became the single most important \"security organ\" for the party, working alongside the formal state security. Elite members of the wing later constituted Youth for KANU (YK '92) comprising especially enterprising young business people eager to accumulate wealth and political power through the state.\nYK '92 became the main avenue through which the state party disbursed patronage resources to mobilise support for President Moi and KANU in general.",
+     "ผล": "หน้าบอก",
+     "เหตุผล": "หน้าเชื่อม YK '92 กับการกระจายทรัพยากรเพื่อระดมการสนับสนุนให้ Moi และ KANU"
+    },
+    {
+     "ท่อน": " โดยองค์กรถูกยุบหลังการเลือกตั้งปี 1992",
+     "บรรทัด": [
+      "L17-L18",
+      "L27-L30"
+     ],
+     "คำในหน้า": "Different political actors in both the 1992 and 1997 elections mobilised the urban lumpen on an ethnic basis;\nYK '92 became the main avenue through which the state party disbursed patronage resources to mobilise support for President Moi and KANU in general. This organisation disbanded immediately after the elections. The second multi-party elections held in December 1997",
+     "ผล": "คิดจากหน้าได้",
+     "เหตุผล": "บริบทระบุการเลือกตั้งปี 1992 และกล่าวถึงการเลือกตั้งปี 1997 ครั้งที่สองภายหลังการยุบ YK '92"
+    }
+   ]
+  }
+ ]
+}

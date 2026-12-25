@@ -1,0 +1,38 @@
+✓ 92a5 ซ้ำ → ซ้ำ | Japan hikes interest rates to highest level since 1995 | c818bcd65d · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10568
+✓ 7651 ซ้ำ → ซ้ำ | Japan's central bank raises benchmark interest rate in bid to stabilis | 2c78334988 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10024
+✓ 5f1a ซ้ำ → ซ้ำ | BOJ takes interest rates back to 1995 but where does that leave the ye | 7437553dcc · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 0 | 22306
+✓ 5957 ซ้ำ → ซ้ำ | Analysis: Trump faces fresh Republican fury as Epstein backlash erupts | 59c1762ce9 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 5 | 11419
+✓ 391c ซ้ำ → ซ้ำ | ยอดผู้เสียชีวิตเหตุระเบิดเหมืองถ่านหินอินเดียพุ่ง 42 ราย จนท.เร่งค้นหา | 7696006a2f · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10630
+✓ dc9c ซ้ำ → ซ้ำ | Anthropic announces new voice features, days after OpenAI's buzzy Skyd | 5eaa6a2ac0 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 22147
+✓ ebb4 ซ้ำ → ซ้ำ | Elon Musk, SpaceXSI sued over Maryland man’s gambling addiction, suici | 986f438f09 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 4 | 11212
+✓ 15d1 ซ้ำ → ซ้ำ | PTT กางแผน 5 ปี ทุ่ม 8.6 หมื่นล้าน เสริมความมั่นคงพลังงาน เตรียมงบสำรอ | c29944507f · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 11123
+✓ d3d7 ซ้ำ → ซ้ำ | ก.ล.ต.หนุนต่ออายุ Uptick ถึง มิ.ย. 70 จับตาผลต่อตลาดอย่างใกล้ชิด | 913c61cb93 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 9927
+✗ 23e6 ซ้ำ → ไม่ซ้ำ | Malaysia’s UMNO says it will stay in unity government, backs PM Anwar | bd5f280287 · เหตุเดียวกัน · เป็นเรื่องหลัก · ยืนยันหรือแก้ข้อเท็จจริงสำคัญ · 5 | 10371
+✓ cb40 ซ้ำ → ซ้ำ | Despite Philippine V-P’s ouster, Duterte base can’t be ‘wished away’ | 42f78f5200 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 0 | 10913
+✓ 0cfc ซ้ำ → ซ้ำ | Micron beats earnings estimates, but shares slide 7%: Why stock is fal | b256c8cbef · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 0 | 11492
+✓ 353e ซ้ำ → ซ้ำ | Netflix ผงาดคว้าสิทธิ์ยิงสดฟุตบอลโลก 2030-2034 ในสหรัฐฯ แต่เพียงเจ้าเด | 4f8ebc40c2 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10144
+✓ 7bb2 ซ้ำ → ซ้ำ | BSE shares rally 6%; MOFSL says transaction fee hike boosts outlook, t | 6171712464 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 11426
+✓ ea70 ซ้ำ → ซ้ำ | Anthropic offers US$100 million in grants to help prove hundreds of bi | 80eac336e7 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10436
+✓ 8aa8 ซ้ำ → ซ้ำ | US House votes to approve Chinese car ban, sends to Trump | 829e66d200 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10960
+✓ 829e ซ้ำ → ซ้ำ | House follows Senate in passing China car ban bill, with Trump's signa | 1b65021f85 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 11310
+✓ 11a9 ซ้ำ → ซ้ำ | TikTok fined billions by the EU over 'addictive' design | e433a9b25c · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 22136
+✓ 2b28 ซ้ำ → ซ้ำ | EU Targets 735 Shadow Fleet Vessels in New Russia Sanctions Package | a454b615c8 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 2 | 11113
+✓ 79ac ซ้ำ → ซ้ำ | EU adopts 22nd Russia sanctions package targeting crypto firms | a454b615c8 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 0 | 11456
+✓ c42a ซ้ำ → ซ้ำ | Lagarde defends ECB rate hike but warns of 'cloud of uncertainty' | d2c3261aea · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 0 | 24073
+✓ 68e8 ซ้ำ → ซ้ำ | Oil Surges as Iran Intensifies Attacks | f5197b5f25 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 1 | 11807
+✓ d99a ซ้ำ → ซ้ำ | Stellantis shares down 9% as payments to suppliers postponed after pro | 1bf44f3855 · เหตุเดียวกัน · เล่าสาระครบในเรื่องรอง · ไม่มี · 0 | 12192
+✓ dfa2 ซ้ำ → ซ้ำ | Schwab Expects to Restore Desktop Platform as Early as Thursday | 21b3cb183f · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 9936
+✗ 9374 ไม่ซ้ำ → ซ้ำ | New Epstein files bill becomes law after US Congress overrides Trump v | 6cb05d3b13 · เหตุเดียวกัน · เล่าสาระครบในเรื่องรอง · ไม่มี · 0 | 11751
+✓ 49c7 ไม่ซ้ำ → ไม่ซ้ำ | India coalmine explosion kills 42 as toxic gases impede rescue mission | 5da171a2fc · เหตุเดียวกัน · เป็นเรื่องหลัก · ผลหรือยอดสำคัญเปลี่ยน · 1 | 10681
+✓ 6363 ไม่ซ้ำ → ไม่ซ้ำ | NYC passes Mamdani-backed bill that Amazon said will make it move deli | 2bdc2ad12f · เหตุเดินต่อ · เป็นเรื่องหลัก · ตัดสินใจหรือลงมือขั้นใหม่ · 1 | 10574
+✓ 0089 ไม่ซ้ำ → ไม่ซ้ำ | US lawmakers vote to ban Chinese EV sales until 2042 | f6ea06982d · เหตุเดินต่อ · เป็นเรื่องหลัก · ตัดสินใจหรือลงมือขั้นใหม่ · 1 | 11297
+✓ a9e8 ไม่ซ้ำ → ไม่ซ้ำ | EU cuts off Kyrgyzstan’s entire crypto sector in latest Russia sanctio | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10324
+✓ 21b3 ไม่ซ้ำ → ไม่ซ้ำ | Charles Schwab says Thinkorswim outage caused by suspicious activity f | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10430
+✓ 0ff9 ไม่ซ้ำ → ไม่ซ้ำ | US House votes to overturn Trump’s Epstein veto in extraordinary act o | 4b1590d8ea · เหตุเดินต่อ · แค่เอ่ยถึง · ตัดสินใจหรือลงมือขั้นใหม่ · 1 | 23275
+✓ 9b60 ไม่ซ้ำ → ไม่ซ้ำ | Anthropic Refuses to Share Full AI Safety Report With UK Lawmakers, Ev | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 11616
+✓ 53e1 ไม่ซ้ำ → ไม่ซ้ำ | US appeals court overturns $525 million patent verdict against Amazon | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10077
+✓ 4ed8 ไม่ซ้ำ → ไม่ซ้ำ | Nvidia shares jump as Lutnick defends China chip controls | a90009c09a · เหตุเดียวกัน · เป็นเรื่องหลัก · ผลหรือยอดสำคัญเปลี่ยน · 1 | 11750
+✓ 660b ไม่ซ้ำ → ไม่ซ้ำ | Failing water companies to become public-owned or not-for-profit, says | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 11364
+✓ 114b ไม่ซ้ำ → ไม่ซ้ำ | OpenAI eyes retail investors in new job posting ahead of expected IPO | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10525
+✓ f6da ไม่ซ้ำ → ไม่ซ้ำ | Micron to invest $25 billion in New York advanced chip packaging facil | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10527
+จับซ้ำ 23 / 24 · ปล่อยข่าวใหม่ 12 / 13 · token ใหม่ 463312 · เฉลี่ย 12521

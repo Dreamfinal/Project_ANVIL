@@ -1,0 +1,16 @@
+{
+ "def": {
+  "type": "python",
+  "scripts": [
+   {
+    "name": "ดูหน้ารวมข่าว.py",
+    "sha256": "d8d301af66cd9c87d8c127ae2be40d310508a654d876276a0804463e4acfc22d",
+    "size": 16057
+   }
+  ],
+  "main": "ดูหน้ารวมข่าว.py",
+  "packages": []
+ },
+ "rev": "2de9dc5e06533b22b95a5b70bedf6efe1710cb0976cb02396c5e68eb940b4a6a",
+ "notes": []
+}

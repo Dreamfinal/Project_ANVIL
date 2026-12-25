@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ผลเจาะ"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["คำตอบสั้น", "เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา", "ช่องว่างและข้อขัดกัน"],
+      "properties": {
+        "คำตอบสั้น": {"type": "string"},
+        "เกิดอะไรขึ้น": {"type": "string"},
+        "ทำไม": {"type": "string"},
+        "ตัวเลขเทียบ": {"type": "string"},
+        "ใครได้ใครเสีย": {"type": "string"},
+        "ต่อไปต้องจับตา": {"type": "string"},
+        "ช่องว่างและข้อขัดกัน": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

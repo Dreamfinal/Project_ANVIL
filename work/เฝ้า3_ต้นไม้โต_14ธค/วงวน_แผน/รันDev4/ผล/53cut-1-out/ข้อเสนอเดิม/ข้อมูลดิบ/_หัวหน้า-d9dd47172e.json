@@ -1,0 +1,40 @@
+{
+  "ข่าว": "d9dd47172e",
+  "คำสั่ง": "ไปเจาะ",
+  "เหตุผล": "ตัวเลขเงินของผู้อ่านหลัก: ราคาหุ้น TSMC (ผู้อ่านหลักโดยตรง · เป็นราคาที่ซื้อขายในตลาด ดูได้วันนี้) · หุ้นตัวเดียวที่ผู้อ่านถือ: TSMC (ราคาดูได้วันนี้)",
+  "ชนิดที่เก็บ": [
+    "บริษัทเทคระดับโลก"
+  ],
+  "ตอบได้เอง": 3,
+  "วันที่รอ": "",
+  "คำตอบ": {
+    "นักสืบ": {
+      "ตัวเลขจากด่านขนาด": "ไม่มี",
+      "หุ้นตัวเดียวที่ผู้อ่านถือ": true,
+      "ชื่อหุ้น": "TSMC",
+      "ตัวเลขเงิน": "ราคาหุ้น TSMC",
+      "เป็นเงินของ": "ผู้อ่านหลักโดยตรง",
+      "อยู่ที่": "เป็นราคาที่ซื้อขายในตลาด ดูได้วันนี้",
+      "ยกคำ": "TSMC shares fell 2% in early trading in Taipei on Dec 16."
+    },
+    "คนดูนาฬิกา": {
+      "รอ": "ไม่มีอะไรต้องรอ",
+      "วันที่": "",
+      "ยกคำ": ""
+    },
+    "นักเขียน": {
+      "เกิดอะไรขึ้น": {
+        "ตอบได้": true,
+        "ยกคำ": "Taiwan Semiconductor Manufacturing Co (TSMC) has selected the site for a US$22.6 billion (S$29.4 billion) plant in Texas"
+      },
+      "ทำไม": {
+        "ตอบได้": true,
+        "ยกคำ": "This milestone reflects our customers’ deep trust and the immense market demand for advanced silicon"
+      },
+      "ใครได้ใครเสีย": {
+        "ตอบได้": true,
+        "ยกคำ": "The state will provide grants of more than US$260 million to the Asian firm"
+      }
+    }
+  }
+}

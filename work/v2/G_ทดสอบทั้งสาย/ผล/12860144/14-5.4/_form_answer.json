@@ -1,0 +1,50 @@
+{
+  "port": "ล็อกรายชื่อ",
+  "record": {
+    "measure": true,
+    "source": "D1",
+    "quote": "เสนอขายหุ้นเพิ่มทุนแบบมอบอำนาจทั่วไป",
+    "event_date": "2026-11-30",
+    "date_source": "D1",
+    "date_quote": "",
+    "question": "FORTH เทียบ SET ก่อนและหลัง 30 พ.ย.",
+    "reason": "ผู้ถือหุ้นต้องตัดสินใจจองซื้อ",
+    "expected": "ถ้าตลาดตอบรับ FORTH ขยับต่างจาก SET",
+    "falsifier": "ขยับเท่า SET",
+    "alternative": "ข่าวอื่นของบริษัทในช่วงเดียวกัน",
+    "universe": [
+      {
+        "role": "target",
+        "feed": "chart",
+        "symbol": "FORTH.BK",
+        "name": "FORTH",
+        "reason": "บริษัทในข่าว",
+        "window": {
+          "kind": "daily_close",
+          "asset": "EQUITY",
+          "zone": "Asia/Bangkok",
+          "unit": "THB",
+          "before_at": "2026-11-27",
+          "after_at": "2026-12-01",
+          "basis": "วันซื้อขายก่อนและหลังวันข่าว"
+        }
+      },
+      {
+        "role": "control",
+        "feed": "chart",
+        "symbol": "^SET.BK",
+        "name": "SET Index",
+        "reason": "ตลาดเดียวกัน",
+        "window": {
+          "kind": "daily_close",
+          "asset": "INDEX",
+          "zone": "Asia/Bangkok",
+          "unit": "THB",
+          "before_at": "2026-11-27",
+          "after_at": "2026-12-01",
+          "basis": "วันซื้อขายก่อนและหลังวันข่าว"
+        }
+      }
+    ]
+  }
+}

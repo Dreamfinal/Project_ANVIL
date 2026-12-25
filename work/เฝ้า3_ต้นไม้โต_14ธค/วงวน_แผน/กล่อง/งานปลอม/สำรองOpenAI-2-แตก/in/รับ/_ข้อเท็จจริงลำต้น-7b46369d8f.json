@@ -1,0 +1,28 @@
+{
+ "ข่าว": "7b46369d8f",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S5": {
+   "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+   "ผู้ออกเอกสาร": "TechCrunch (รายงานโดยอ้างข้อมูลที่บอกกับ Wall Street Journal)",
+   "ชื่อเอกสาร": "OpenAI’s annualized revenue reportedly hovers at $50B",
+   "วันที่เผยแพร่": "4 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-techcrunch.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "แหล่งข่าวใกล้ชิดระบุว่า OpenAI มีรายได้ประเมินต่อปีราว 5 หมื่นล้านดอลลาร์ ณ สิ้นเดือน พ.ย. ตัวเลขแทบไม่เปลี่ยนจากสองเดือนก่อน ทำให้การเติบโตต่ำกว่าประมาณการของไตรมาส",
+   "แหล่ง": "S5",
+   "คำยก": "OpenAI had reached about $50 billion in annualized revenue by the end of November, sources tell the Wall Street Journal.…That figure was largely unchanged from two months earlier, meaning OpenAI’s revenue growth fell short of projections for the quarter, the sources told the WSJ.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

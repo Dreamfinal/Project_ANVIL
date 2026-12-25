@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861265",
+    "title": "มองมุมต่าง: เมื่อ TTB เปลี่ยนมือจาก ING สู่กองทุนหลากหลาย แนวโน้มหุ้นสะท้อนอะไร!?"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_5726af5564be4bf0bbe9",
+        "label": "https://www.ryt9.com/s/iq/12861266",
+        "at": "2026-12-04T10:02:08.863000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861266"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_ea164be4c8fa46e0450c",
+        "label": "https://www.ryt9.com/s/iq/12861268",
+        "at": "2026-12-04T10:02:07.549000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861268"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a079ea1b732afc85f9df",
+        "label": "https://www.ryt9.com/s/iq/12861365",
+        "at": "2026-12-04T10:00:49.351000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861365"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

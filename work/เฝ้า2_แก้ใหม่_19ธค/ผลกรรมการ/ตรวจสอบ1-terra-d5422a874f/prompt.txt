@@ -1,0 +1,310 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว d63a =====
+หัวข่าว: Ledger Customer Data Exposed Again, This Time Through Bitcoin Wallet Maker’s Reviews Vendor
+In brief
+
+• An intruder obtained Ledger customer records from Yotpo, an Israeli e-commerce company.
+
+• Ledger said the records contained no payment data and the breach left wallets and recovery phrases untouched.
+
+• The wallet maker suspended its Yotpo integration and reported the breach to France’s data protection authority.
+
+Someone got hold of Ledger customers’ personal information. Again. Yes, again.
+
+This time, the breach happened at Yotpo, the company Ledger hired to collect product reviews.
+
+Did you know?
+
+“An unauthorized third party accessed one of Yotpo’s internal systems and obtained some user records it holds on our behalf,” the crypto hardware wallet maker wrote in an email to customers. “Ledger’s website and our own systems were not affected.”
+
+“The records may include your name, email address and order data, such as order date, ID and product,” Ledger added. The company didn’t say how many customers were affected.
+
+What a receipt tells a scammer
+
+Someone posing as Ledger support could tell you which wallet you bought, quote the order number and get the date right. Depending on what Yotpo had on file, every one of those details could check out.
+
+“The records do not contain payment data. Your Ledger devices, software and Secret Recovery Phrase are not at risk,” Ledger said.
+
+Ledger said it suspended the integration, changed the credentials its store used to connect to Yotpo and reviewed who could access the account. It also reported the incident to France’s data protection authority.
+
+From bookstores to Bitcoin wallets
+
+Israeli e-commerce company Yotpo says more than 35,000 brands use its reviews service. The company said the intruder accessed data from some of its clients’ stores, without specifying how many. Depending on the merchant, the records could also include phone numbers, which Ledger didn’t list in its email.
+
+Yotpo first alerted merchants on Dec. 10 after an outside party claimed to have accessed its data. On Dec. 12, it sent affected stores reports identifying individual shoppers. Two days later, Yotpo said outside cybersecurity experts had confirmed the intrusion was contained.
+
+A Barnes & Noble receipt might tell a scammer what you like to read. A Ledger receipt tells them you bought a device to secure crypto. It gives them no clue how much you own, or even whether you still use it, but it’s easy to reach out to the conclusion that you may have a stash of crypto in your house—which is probably the address on your order data—or that your email is more likely to read a crypto phishing email vs another address that is not related to crypto whatsoever.
+
+For Ledger, this is painful, well-trodden ground. The company's e-commerce database was hacked in 2020, exposing more than a million customer emails and roughly 270,000 records that also carried physical addresses and phone numbers.
+
+The haul was later dumped on a hacker forum, and affected customers were hit with phishing campaigns, extortion attempts and, in some cases, threats of physical harm—fallout that spawned a class-action lawsuit. Order data has leaked more recently, too, through its e-commerce provider Global-e.
+
+Predict·Crypto
+
+What price will Bitcoin hit in 2026?
+
+↓ 40,00040%YesNo
+
+↓ 35,00013%YesNo
+
+↑ 55,00010%YesNo
+
+↓ 30,0005%YesNo
+
+↑ 60,0003%YesNo
+
++48 more outcomes+47 more outcomes
+
+View market
+
+$124.2M volume
+
+Jan 1Closes: Jan 1, 2027, 05:00 UTC
+
+Closes: Jan 1, 2027, 05:00 UTC
+
+Its chief rival has fared no better. Trezor's customer contact data was exposed through a 2022 Mailchimp breach and a 2024 support-portal hack that put up to 66,000 people at risk, and over the past year it has disclosed a cascade of fresh incidents—breaches at shipping partners and a compromised email provider used to blast out fake security alerts.
+
+Even Bitkey, the newer wallet from Jack Dorsey's Block, was caught by a shipping-partner leak this month. The common thread: the wallet makers' own systems hold, but the outside vendors they lean on to ship devices, send email and gather reviews keep springing leaks—each one handing scammers a fresh list of confirmed crypto owners.
+
+BitcoinBTC
+
+$44,789▼ -1.04%
+
+In February, Ledger and Trezor customers received fake letters bearing the companies’ logos. The letters directed recipients to scan a QR code that took them to a phishing site.
+
+The prize is the recovery phrase, a set of words that lets anyone restore a wallet on another device and spend its funds.
+
+“Ledger will never ask for your 24-word recovery phrase. Not by email, phone, text, mail, or on a website,” the company wrote. “Anyone who asks is not Ledger, however convincing they seem.”
+
+Daily Debrief Newsletter
+
+Start every day with the top news stories right now, plus original features, a podcast, videos and more.
+
+Create an account to save your articles.
+
+เฉลยของคุณ: {"รหัส": "d63a", "เหตุการณ์หลัก": "ข้อมูลส่วนตัวและข้อมูลคำสั่งซื้อของลูกค้า Ledger บางส่วนถูกผู้บุกรุกเข้าถึงผ่านระบบของ Yotpo ซึ่งเป็นผู้ให้บริการเก็บรีวิวสินค้า", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ลูกค้า Ledger ที่ข้อมูลอยู่กับ Yotpo", "ผู้ใช้กระเป๋าคริปโทและผู้ที่สนใจความปลอดภัยของข้อมูล"], "ทางถึงเงินที่มีเหตุผล": ["ผู้หลอกลวงอาจใช้ข้อมูลคำสั่งซื้อแอบอ้างเป็นฝ่ายช่วยเหลือเพื่อหลอกเอาชุดคำกู้คืนกระเป๋า ซึ่งหากได้ไปอาจนำไปใช้ย้ายเงินคริปโทได้"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["Ledger ระงับการเชื่อมต่อกับ Yotpo และแจ้งหน่วยงานคุ้มครองข้อมูลของฝรั่งเศส", "เหตุข้อมูลรั่วครั้งก่อนของ Ledger และผู้ผลิตกระเป๋ารายอื่น", "ราคา Bitcoin และตลาดคาดการณ์ราคา"], "ยังสรุปไม่ได้": ["มีลูกค้า Ledger ได้รับผลกระทบกี่คน", "มีผู้สูญเสียเงินจากเหตุการณ์ครั้งนี้หรือไม่", "ผู้บุกรุกเข้าถึงข้อมูลรายการใดของลูกค้าแต่ละคนบ้าง"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 7a4ef ---
+หมวด: crypto
+ผู้อ่าน: ลูกค้า Ledger ที่มีข้อมูลส่วนตัวหรือคำสั่งซื้ออยู่ในระบบ Yotpo
+ทำไมผู้อ่านหลักต้องรู้: ข้อมูลคำสั่งซื้ออาจช่วยให้มิจฉาชีพปลอมเป็นฝ่ายสนับสนุนและหลอกขอวลี Recovery Phrase จนนำไปสู่การขโมยสินทรัพย์คริปโตได้ แต่ข่าวระบุว่ากระเป๋าและวลีดังกล่าวยังไม่ถูกกระทบ จึงควรระวังข้อความหลอกลวงและไม่เปิดเผยวลีนี้
+คำถามหลัก: ข้อมูลลูกค้า Ledger ที่ Yotpo ถูกเข้าถึงมีอะไรบ้าง และอาจเปิดทางให้มิจฉาชีพหลอกเอาสินทรัพย์คริปโตจากลูกค้ากลุ่มใดได้อย่างไร?
+1. เกิดอะไรขึ้น: ผู้บุกรุกเข้าถึงข้อมูลลูกค้า Ledger ประเภทใดและจำนวนเท่าไร โดยมีข้อมูลชำระเงิน อุปกรณ์ หรือวลี Recovery Phrase รวมอยู่หรือไม่?
+2. ทำไม: ผู้บุกรุกเข้าถึงข้อมูลผ่านระบบใดของ Yotpo และบริษัทระบุสาเหตุหรือช่องทางที่ถูกใช้ไว้อย่างไร?
+3. ใครได้ใครเสีย: มีลูกค้า Ledger รายใดถูกหลอกหรือสูญเสียสินทรัพย์คริปโตจากเหตุนี้แล้วหรือไม่ ผ่านวิธีใด และมีหลักฐานอะไรยืนยัน?
+4. ต่อไปต้องจับตาอะไร: Ledger หรือ Yotpo จะเปิดเผยข้อมูลเพิ่มเติมเรื่องจำนวนผู้ได้รับผลกระทบ การตรวจสอบเหตุ และมาตรการคุ้มครองลูกค้าเมื่อใดหรือในเอกสารใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางทรัพย์สิน · วัดจาก สินทรัพย์คริปโตในกระเป๋า
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: มีผู้บุกรุกระบบของ Yotpo และเข้าถึงข้อมูลส่วนตัวกับข้อมูลคำสั่งซื้อของลูกค้า Ledger โดยไม่กระทบข้อมูลชำระเงินหรือกระเป๋าคริปโต · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Ledger, Yotpo หรือผู้ที่เกี่ยวข้องโดยตรง
+2. จำนวนลูกค้า Ledger ที่ได้รับผลกระทบและประเภทข้อมูลที่ถูกเข้าถึง จากรายงานรายชื่อลูกค้าที่ Yotpo ส่งให้ร้านค้าที่ได้รับผลกระทบ
+3. ข้อมูลยืนยันว่าไม่มีข้อมูลชำระเงินหรือวลี Recovery Phrase รั่วไหล จากหนังสือแจ้งเหตุหรือคำชี้แจงของ Ledger
+4. หลักฐานว่าผู้เชี่ยวชาญยืนยันการควบคุมเหตุบุกรุกแล้ว จากรายงานการตรวจสอบหรือคำชี้แจงของ Yotpo
+ทิศกิ่ง:
+- ข้อมูลใบสั่งซื้ออาจทำให้มิจฉาชีพปลอมเป็นฝ่ายสนับสนุนและหลอกขอวลี Recovery Phrase ได้อย่างไร: ลูกค้าแยกข้อความหลอกลวงที่อ้างรายละเอียดคำสั่งซื้อออกจากการติดต่อจริง และป้องกันการเปิดเผยวลีที่ใช้เข้าถึงสินทรัพย์ได้
+- ลูกค้า Ledger ที่ถูกเปิดเผยข้อมูลเคยเผชิญแคมเปญฟิชชิง การข่มขู่ หรือการหลอกลวงแบบใดจากเหตุข้อมูลรั่วไหลก่อนหน้า: ลูกค้าประเมินความเสี่ยงที่อาจเกิดซ้ำและเตรียมรับมือกับการติดต่อหลอกลวงได้
+
+--- ใบงานรหัส 6a8e8 ---
+หมวด: crypto
+ผู้อ่าน: ลูกค้า Ledger ที่ข้อมูลคำสั่งซื้อรั่วไหล
+ทำไมผู้อ่านหลักต้องรู้: รายละเอียดคำสั่งซื้อที่รั่วอาจช่วยให้มิจฉาชีพปลอมเป็นฝ่ายสนับสนุนและหลอกให้ลูกค้าเปิดเผยข้อมูลที่ใช้เข้าถึงสินทรัพย์คริปโต แต่ข่าวยังไม่ยืนยันว่ามีผู้ถูกหลอกหรือสูญเสียคริปโต ผู้อ่านจึงควรรู้ว่ามีความเสียหายจริงหรือไม่และมูลค่าเท่าไร โดยต้องตรวจหลักฐานที่เชื่อมการหลอกลวงกับข้อมูลชุดนี้
+คำถามหลัก: วันนี้มีรายงานมูลค่าคริปโตที่สูญเสียจากการหลอกลวงของลูกค้า Ledger เท่าไร และใครประเมินความเสียหายเพิ่มเติมไว้เท่าไรโดยอาศัยหลักฐานอะไร?
+1. เกิดอะไรขึ้น: ผู้บุกรุกเข้าถึงข้อมูลคำสั่งซื้อของลูกค้า Ledger ในระบบ Yotpo รายการใดบ้าง มีลูกค้าได้รับผลกี่ราย และมีหลักฐานยืนยันขอบเขตข้อมูลอย่างไร?
+2. ทำไม: ผู้บุกรุกเข้าถึงระเบียนลูกค้าในระบบภายในของ Yotpo ผ่านช่องทางใด และ Ledger ระบุเหตุผลหรือผลสอบสวนไว้อย่างไร?
+3. ใครได้ใครเสีย: มีหลักฐานว่ามิจฉาชีพใช้ข้อมูลคำสั่งซื้อที่รั่วปลอมเป็นฝ่ายสนับสนุนจนลูกค้า Ledger สูญเสียคริปโตหรือไม่ หากมี มูลค่าความเสียหายเท่าไร?
+4. ต่อไปต้องจับตาอะไร: Ledger หรือ Yotpo จะรายงานจำนวนลูกค้าที่ได้รับผลหรือผลสอบสวนเพิ่มเติมเมื่อใด และมีรายงานยืนยันการฟิชชิงหรือการสูญเสียคริปโตจากเหตุนี้เพิ่มขึ้นหรือไม่?
+เงินของผู้อ่าน: มูลค่าคริปโตที่สูญเสียจากการหลอกลวง (ยังไม่มีใครรู้)
+สิ่งที่ต้องยืนยัน:
+1. คำชี้แจงหรืออีเมลลูกค้าของ Ledger และรายงานเหตุการณ์จาก Yotpo ที่ยืนยันชนิดข้อมูลที่ถูกเข้าถึงและจำนวนลูกค้าที่ได้รับผล ซึ่งข่าวไม่ได้ระบุ
+2. หลักฐานจาก Ledger หน่วยงานที่เกี่ยวข้อง หรือรายงานผู้เสียหายที่เชื่อมการฟิชชิงกับข้อมูลคำสั่งซื้อชุดนี้ พร้อมจำนวนผู้เสียหายและมูลค่าคริปโตที่สูญเสีย หากมี
+ทิศกิ่ง:
+- การใช้ข้อมูลคำสั่งซื้อหลอกลูกค้า: ผู้อ่านจะรู้ว่าความเสี่ยงต่อสินทรัพย์คริปโตเกิดขึ้นจริงแล้วหรือยัง และมีความเสียหายเท่าไร
+- จำนวนและชนิดข้อมูลของลูกค้าที่ได้รับผล: ผู้อ่านจะประเมินได้ว่ารายละเอียดที่อาจถูกนำไปใช้ทำให้ความเสี่ยงจากข้อความหลอกลวงเพิ่มขึ้นเพียงใด
+
+
+===== ข่าว 096b =====
+หัวข่าว: Nvidia shares jump as Lutnick defends China chip controls
+Nvidia shares rose about 12% on Dec 17 as investors saw signs of easing regulatory risks and renewed opportunities in China, even as a contentious Senate hearing exposed deep divisions within Washington over the chipmaker’s role in suspected AI chip smuggling.
+
+The rally reflected hopes that the AI bellwether could navigate a widening national security scandal without jeopardising its leadership in advanced chips or its access to one of the world’s largest semiconductor markets.
+
+US Commerce Secretary Howard Lutnick told the Senate Banking Committee he did not believe Nvidia CEO Jensen Huang had endangered national security, knew about suspected chip smuggling by customer Megaspeed, or should face indictment.
+
+Treasury Secretary Scott Bessent, meanwhile, raised hopes for Nvidia’s China business, saying Washington could eventually permit exports of more advanced processors as US chipmakers developed newer generations beyond the H200.
+
+David Wagner, portfolio manager at Nvidia shareholder Aptus Capital Advisors, said Lutnick’s remarks eased fears of direct wrongdoing, while Bessent’s comments revived hopes for growth in China. “That reopens China as a growth story instead of a liability.”
+
+Nvidia has proposed revenue-sharing terms and other details of a new business model to cloud providers, Bloomberg News reported on Dec 17.
+
+The chipmaker is seeking multiyear commitments from cloud computing companies to use its latest Vera Rubin 200 chips under the new model, the report said.
+
+Nvidia did not immediately respond to a Reuters request for comment.
+
+Nvidia was set to add more than US$300 billion (S$390 billion) in market value if Dec 17’s gains held, recovering some ground after weeks of turmoil surrounding Huang’s personal conduct, suspected chip diversions and the company’s governance.
+
+Shay Boloor, chief market strategist at Futurum Equities, cautioned that Nvidia still faced multiple investigations.
+
+“Today’s rally priced out the worst case, a criminal charge against the CEO. It didn’t price in an outcome in my opinion,” he said.
+
+Shares surged more than 30% on Nov 23 when Huang returned as CEO, after President Donald Trump intervened, adding roughly US$950 billion in market value in a single session. Those gains subsequently evaporated as investigations rattled investors.
+
+China business under scrutiny
+
+Lutnick said at the hearing that Nvidia has sold about 127,000 H200 chips to Chinese entities with approval from his department.
+
+He defended the Commerce Department’s delay in blacklisting Megaspeed, arguing that Nvidia’s earlier decision to stop selling to the company had effectively achieved the same result.
+
+Senators rejected that argument, saying voluntary restrictions lacked the government’s legal enforcement powers.
+
+Nvidia’s internal no-sell list only stops the chipmaker from selling directly to Megaspeed, while the government’s Entity List restricts all companies from supplying it with American technology without special approval.
+
+Lutnick blamed Trump’s trade team, including Bessent and US Trade Representative Jamieson Greer, for blocking efforts to blacklist Chinese AI firm DeepSeek, chipmaker CXMT and other companies.
+
+Senate Banking Committee Chairman Tim Scott said the panel would seek testimony from Bessent and Greer, extending scrutiny of Washington’s handling of Nvidia’s China business.
+
+Lutnick denied stopping investigations and said the Commerce Department was drafting rules requiring chip-location tracking and technology to disable processors diverted to China.
+
+He said he expected prosecutors to indict Alice Huang, a former Megaspeed executive with whom Jensen Huang has said he had an affair.
+
+US officials suspect her of Chinese intelligence ties, which Beijing denies. Reuters has been unable to reach her for comment.
+
+China and Hong Kong accounted for over 9% of Nvidia’s third-quarter sales, making tighter US restrictions on overseas data centres serving Chinese customers a significant commercial risk.
+
+Senate leaders also plan to seek testimony from Nvidia’s board, general counsel and senior trade officials, potentially prolonging uncertainty around its China business. REUTERS
+
+เฉลยของคุณ: {"รหัส": "096b", "เหตุการณ์หลัก": "หุ้น Nvidia เพิ่มขึ้นราว 12% หลังรัฐมนตรีสหรัฐให้ความเห็นที่ช่วยคลายความกังวลของนักลงทุนเรื่องการสอบสวนและจุดความหวังต่อธุรกิจชิปในจีน", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือหุ้น Nvidia", "นักลงทุนหุ้นชิปและเทคโนโลยี", "ผู้ประกอบการที่เกี่ยวข้องกับตลาดชิปจีน"], "ทางถึงเงินที่มีเหตุผล": ["ราคาหุ้นที่เพิ่มขึ้นส่งผลต่อมูลค่าการถือหุ้นของนักลงทุน", "โอกาสส่งออกชิปไปจีนในอนาคตอาจมีผลต่อยอดขาย แต่ยังไม่มีการอนุมัติส่งออกเพิ่มเติมตามที่กล่าวถึง"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ข้อเสนอรูปแบบแบ่งรายได้กับผู้ให้บริการคลาวด์", "ยอดขายชิป H200 ให้หน่วยงานจีนที่ได้รับอนุมัติแล้ว", "การร่างกฎติดตามตำแหน่งชิป"], "ยังสรุปไม่ได้": ["ผลการสอบสวนหลายเรื่องและความรับผิดของผู้เกี่ยวข้อง", "สหรัฐจะอนุญาตส่งออกชิปรุ่นก้าวหน้ากว่าเมื่อใดหรือไม่", "ราคาหุ้นจะรักษาการเพิ่มขึ้นไว้ได้หรือไม่"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส b6e5f ---
+หมวด: stocks
+ผู้อ่าน: ผู้ถือหุ้น Nvidia ในสหรัฐฯ
+ทำไมผู้อ่านหลักต้องรู้: ผู้ถือหุ้น Nvidia ในสหรัฐฯ ได้ประโยชน์เมื่อราคาหุ้นขึ้น เพราะมูลค่าหุ้นที่ถือเพิ่มขึ้น ข่าวระบุว่าราคาขึ้นราว 12% ในวันที่ 17 ธ.ค. ท่ามกลางสัญญาณเรื่องความเสี่ยงด้านกฎระเบียบและโอกาสในจีน แต่การสอบสวนยังดำเนินอยู่ จึงควรตรวจทั้งการขยับของราคาจริงและความเสี่ยงทางธุรกิจที่อาจกระทบมูลค่าหุ้น
+คำถามหลัก: สัญญาณเรื่องความเสี่ยงด้านกฎระเบียบและโอกาสในจีนที่ข่าวกล่าวถึง มาพร้อมกับราคาหุ้น Nvidia ที่ปรับขึ้นจากราคาปิดวันก่อนหน้าเท่าไรในวันที่ 17 ธ.ค. 2569?
+1. เกิดอะไรขึ้น: ราคาหุ้น Nvidia ปิดวันที่ 17 ธ.ค. 2569 สูงกว่าราคาปิดวันก่อนหน้าเท่าไร และคำให้การของ Lutnick กับสัญญาณจาก Bessent เกี่ยวกับเรื่องใด?
+2. ทำไม: คำกล่าวของ Lutnick เรื่องการสอบสวนและสัญญาณของ Bessent เรื่องการส่งออกชิปไปจีน เปลี่ยนการประเมินความเสี่ยงและโอกาสของ Nvidia อย่างไร?
+3. ใครได้ใครเสีย: ผู้ถือหุ้น Nvidia ได้ประโยชน์จากราคาที่ขึ้นอย่างไร และข้อจำกัดการส่งออกหรือการสอบสวนอาจเพิ่มความเสี่ยงต่อมูลค่าหุ้นผ่านธุรกิจในจีนทางใด?
+4. ต่อไปต้องจับตาอะไร: การขอคำให้การจาก Bessent และ Greer จะมีกำหนดเมื่อใด และหน่วยงานพาณิชย์สหรัฐฯ จะออกกฎติดตามตำแหน่งชิปหรือปิดใช้งานชิปที่ถูกเบี่ยงไปจีนเมื่อใด?
+เงินของผู้อ่าน: ราคาหุ้น Nvidia (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. ราคาหุ้น Nvidia ที่เพิ่มขึ้นราว 12% ในวันที่ 17 ธ.ค. ยืนยันจากข้อมูลการซื้อขายของตลาดหลักทรัพย์สำหรับวันดังกล่าวและวันทำการก่อนหน้า
+2. คำให้การของ Howard Lutnick เกี่ยวกับ Jensen Huang และการขายชิป H200 ให้หน่วยงานในจีน ยืนยันจากบันทึกหรือเอกสารการประชุมของคณะกรรมาธิการการธนาคารวุฒิสภาสหรัฐฯ
+3. ถ้อยแถลงของ Scott Bessent เรื่องความเป็นไปได้ในการอนุญาตส่งออกชิปที่ก้าวหน้ากว่า H200 ยืนยันจากบันทึกหรือเอกสารทางการของกระทรวงการคลังสหรัฐฯ
+4. แผนขอคำให้การจาก Scott Bessent และ Jamieson Greer รวมถึงแผนจัดทำกฎติดตามตำแหน่งหรือปิดใช้งานชิป ยืนยันจากเอกสารหรือประกาศของหน่วยงานและคณะกรรมาธิการที่เกี่ยวข้อง
+ทิศกิ่ง:
+- สัดส่วนยอดขายจากจีนและฮ่องกง: ข่าวระบุว่าเกิน 9% ของยอดขายไตรมาสสาม ผู้อ่านอยากรู้ว่าข้อจำกัดการส่งออกอาจกระทบรายได้ส่วนใดที่ใช้ประเมินมูลค่าหุ้น
+- อำนาจของบัญชีห้ามขายของบริษัทเทียบกับบัญชีรายชื่อของรัฐบาล: ผู้อ่านอยากรู้ว่ามาตรการใดจำกัดการส่งมอบชิปได้กว้างกว่า และความเสี่ยงทางธุรกิจของ Nvidia เปลี่ยนไปแค่ไหน
+- ความคืบหน้าการสอบสวนและคำให้การของเจ้าหน้าที่: ผู้อ่านอยากรู้ว่ามีเหตุการณ์ใดที่อาจเปลี่ยนการประเมินความเสี่ยงของหุ้นหลังการปรับขึ้น
+
+--- ใบงานรหัส beb41 ---
+หมวด: stocks
+ผู้อ่าน: ผู้ถือหุ้น Nvidia
+ทำไมผู้อ่านหลักต้องรู้: หุ้น Nvidia เพิ่มขึ้นราว 12% เมื่อ 17 ธ.ค. จึงกระทบมูลค่าหุ้นที่ถือและใช้ประกอบการตัดสินใจถือหรือซื้อขายได้ แต่ผลสอบสวนและโอกาสทางธุรกิจในจีนยังมีความไม่แน่นอน
+คำถามหลัก: หุ้น Nvidia ปรับขึ้นราว 12% เมื่อ 17 ธ.ค. จากราคาปิดวันก่อนหน้าเป็นเท่าไร และการเปลี่ยนแปลงนั้นเพิ่มมูลค่าหุ้นที่ผู้ถือหุ้นแต่ละรายถืออยู่เท่าไร?
+1. เกิดอะไรขึ้น: ในการไต่สวน Lutnick ระบุอย่างไรเกี่ยวกับการขายชิป H200 ให้หน่วยงานจีนและการขึ้นบัญชี Megaspeed และวุฒิสมาชิกโต้แย้งประเด็นใด?
+2. ทำไม: เหตุใด Lutnick จึงเห็นว่าการหยุดขายให้ Megaspeed ของ Nvidia ให้ผลเพียงพอ และเหตุใดวุฒิสมาชิกจึงเห็นว่ามาตรการนี้มีอำนาจบังคับใช้ต่างจาก Entity List?
+3. ใครได้ใครเสีย: ผู้ถือหุ้นที่ยังถือ Nvidia กับผู้ที่ซื้อหรือขายในช่วงราคาผันผวนรับรู้ผลต่อมูลค่าหุ้นต่างกันอย่างไร และมีข้อมูลใดยืนยันผลนั้น?
+4. ต่อไปต้องจับตาอะไร: คำให้การจาก Bessent, Greer และผู้บริหาร Nvidia รวมถึงกฎติดตามหรือปิดการทำงานชิปที่กระทรวงพาณิชย์กำลังร่าง อาจเปลี่ยนความไม่แน่นอนต่อธุรกิจจีนของ Nvidia อย่างไร?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางทรัพย์สิน · วัดจาก มูลค่าหุ้น Nvidia
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: หุ้น Nvidia พุ่งขึ้นหลังถ้อยแถลงของเจ้าหน้าที่สหรัฐช่วยคลายความกังวลด้านกฎระเบียบและจุดความหวังต่อธุรกิจชิปในจีน · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Nvidia, จีน หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ข้อมูลราคาหุ้นรายวันจากตลาดหลักทรัพย์ที่แสดงราคาปิดวันที่ 16 และ 17 ธ.ค. และจำนวนหุ้นที่ซื้อขาย
+3. เอกสารผลประกอบการไตรมาสสามของ Nvidia ที่แจกแจงสัดส่วนรายได้จากจีนและฮ่องกง
+4. เอกสารหรือคำชี้แจงของ Nvidia และผู้ให้บริการคลาวด์เกี่ยวกับเงื่อนไขแบ่งรายได้และคำมั่นใช้ชิป Vera Rubin 200 หลายปี
+ทิศกิ่ง:
+- สัดส่วนรายได้จากจีนและฮ่องกงของ Nvidia เปลี่ยนไปอย่างไรในแต่ละไตรมาส และมีขนาดเทียบกับตลาดอื่นเพียงใด: ผู้ถือหุ้นประเมินได้ว่าธุรกิจจีนมีน้ำหนักต่อรายได้และความเสี่ยงของบริษัทมากแค่ไหน
+- การขายตรงที่บริษัทหยุดเองกับข้อจำกัดตาม Entity List ต่างกันอย่างไรในด้านการบังคับใช้ต่อผู้จัดส่งรายอื่น: ผู้ถือหุ้นเข้าใจได้ว่าความเสี่ยงด้านกฎระเบียบจะเปลี่ยนไปเพียงใดหากรัฐบาลออกมาตรการอย่างเป็นทางการ
+
+
+===== ข่าว 2a5a =====
+หัวข่าว: Why did Patanjali shares fall 9% to 52-week low despite ₹965-cr buyback?
+Patanjali share price: Shares of Baba Ramdev-led Patanjali Foods tumbled 9 per cent in Thursday's trading session to a fresh 52-week low even as the company's board approved a ₹965 crore buyback at a maximum price of ₹400 apiece.
+
+The proposed share buyback is priced at a 21 per cent premium to the stock's last closing price of ₹330 apiece on the BSE.
+
+Despite this, Patanjali shares tanked 9.09 per cent to the 52-week low of ₹300. As of 11.20 am, they traded 6.20 per cent lower at ₹309.55 as against a 0.24 per cent decline in the BSE barometer Sensex.
+
+So far this week, the stock is down 10 per cent, and has lost 24 per cent on a month-to-date basis.
+
+The Board of Directors of Patanjali Foods has approved the buyback of up to 2.41 crore equity shares, representing 2.2 per cent of the paid-up capital of the company. The buyback will be conducted through the open market route via the stock exchanges.
+
+Stock Market LIVE: Sensex, Nifty gyrate between gains & losses; broader markets shine; VIX dips 3%
+
+Poonawalla Fincorp jumps 3% to 52-week high after Jefferies raises target
+
+Zydus Lifesciences surges 8% on huge volumes; here's why
+
+Glenmark hits new peak, soars 24% in 1 month; what's driving pharma stock?
+
+Patanjali Foods board approves ₹965 crore buyback at up to ₹400 per share
+
+A share buyback involves the buying back of its own shares by the company from existing shareholders, usually at a premium. The shareholders have the option to participate in the process or skip it.
+
+Patanjali's buyback follows the earlier corporate action of a 2:1 bonus issue in September last year.
+
+Explaining the decline in the stock, Mayank Jain, Market Analyst, PhonePe Invest, said that the structure of the buyback explains the negative reaction. Instead of a fixed-price tender offer where retail shareholders can guarantee a partial exit at ₹400, the company opted for the open-market route, which only sets a ceiling of ₹400 and allows purchases at prevailing lower market prices over a period of up to 66 working days.
+
+Furthermore, Jain added that the buyback covers just 2.22 per cent of the company's equity capital (with promoters not participating, pushing their stake from 68.25 per cent to 69.79 per cent), leaving the market underwhelmed by its limited ability to absorb ongoing selling pressure.
+
+Technically, he noted that Patanjali's stock remains in a clear downtrend below all three key moving averages, its 20-day SMA (₹382.91), 50-day SMA (₹381.70), and 200-day SMA (₹407.65). With immediate support forming near the ₹299–₹300 psychological floor, the stock needs a sustained move back above ₹360–₹382 to ease downward pressure, he said.
+
+ALSO READ: Stock Market LIVE: Sensex falls 100 pts, Nifty below 25,600; Nifty Pharma gains nearly 1%
+
+The shares of the company have been under pressure over the last few years. They have lost 44 per cent on a year-to-date (YTD) basis, remain 43 per cent lower in a year, 48 per cent in two years and 40 per cent in three years.
+
+Commenting on the stock, Kranthi Bathini of Wealthmills Securities said the stock has been undergoing a prolonged consolidation phase. Sales numbers have been subdued, which, along with the impact on margins, has weighed on investor sentiment.
+
+In the second quarter of the ongoing financial year, Patanjali Foods reported a 19 per cent fall in consolidated net profit to ₹419.76 crore. Total income rose 16 per cent to ₹11,406.49 crore in the second quarter of the current fiscal year, up from ₹9,850.06 crore in the corresponding period of the preceding year, according to a regulatory filing.
+
+Bathini believes that existing shareholders can consider participating in the buyback.
+
+The company operates in edible oils, FMCG, and wind power generation. It sells products under different brands including Patanjali, Ruchi Gold, Nutrela, Dant Kanti, Mahakosh and Sunrich.
+
+Disclaimer: Views and outlook in this report belong to the brokerages and analysts cited. They do not reflect the views of Business Standard. Readers are advised to exercise discretion.
+
+เฉลยของคุณ: {"รหัส": "2a5a", "เหตุการณ์หลัก": "หุ้น Patanjali Foods ร่วงลงแตะระดับต่ำสุดในรอบ 52 สัปดาห์ แม้คณะกรรมการบริษัทอนุมัติซื้อหุ้นคืนวงเงินสูงสุด 965 โกฏิรูปี", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือหุ้นและผู้สนใจลงทุนใน Patanjali Foods", "ผู้ติดตามตลาดหุ้นอินเดีย"], "ทางถึงเงินที่มีเหตุผล": ["ราคาหุ้นที่ลดลงกระทบมูลค่าหุ้นที่ผู้ถือหุ้นมีอยู่ และราคาซื้อขายของผู้ลงทุน", "การซื้อหุ้นคืนผ่านตลาดเปิดอาจเปิดโอกาสให้ผู้ถือหุ้นขายหุ้นได้ตามราคาตลาด โดยราคา 400 รูปีเป็นเพดาน ไม่ใช่ราคาที่รับประกัน"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["คณะกรรมการอนุมัติซื้อหุ้นคืนเป็นบริบทสำคัญของการร่วง แต่ไม่ควรใช้แทนเหตุการณ์ราคาหุ้นที่ข่าวนำเสนอ", "กำไรไตรมาสสองลดลงและความเห็นของนักวิเคราะห์เป็นข้อมูลประกอบ"], "ยังสรุปไม่ได้": ["สาเหตุที่แน่ชัดหรือสาเหตุเดียวของการร่วง", "ราคาหุ้นในอนาคตและราคาหรือจำนวนหุ้นที่จะซื้อคืนจริง", "ผู้ถือหุ้นแต่ละรายจะขายหุ้นคืนได้ที่ราคา 400 รูปี"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส e7c68 ---
+หมวด: stocks
+ผู้อ่าน: ผู้ถือหุ้น Patanjali Foods ในอินเดีย
+ทำไมผู้อ่านหลักต้องรู้: ผู้อ่านหลักถือหุ้น Patanjali Foods โดยตรง จึงได้รับผลจากราคาหุ้นที่ลดลงผ่านมูลค่าหุ้นที่ถืออยู่ ข่าวระบุว่าหุ้นร่วง 9.09% แตะ ₹300 และบริษัทอนุมัติซื้อหุ้นคืนผ่านตลาดเปิดโดยกำหนดเพดาน ₹400 ซึ่งไม่รับประกันว่าจะซื้อที่ราคานั้นหรือซื้อครบตามแผน ต้องตรวจราคาหลังข่าวและผลซื้อคืนจริงเพื่อประเมินว่ามูลค่าหุ้นของผู้อ่านเปลี่ยนไปเท่าไร และแผนช่วยรับแรงขายได้เพียงใด
+คำถามหลัก: ราคาหุ้น Patanjali Foods ที่ลดลงทำให้มูลค่าหุ้น Patanjali Foods ที่ถืออยู่ (₹) ลดลงเท่าไรจากราคาก่อนข่าว และการซื้อคืนผ่านตลาดเปิดช่วยรับแรงขายได้เพียงใด?
+1. เกิดอะไรขึ้น: คณะกรรมการ Patanjali Foods อนุมัติซื้อหุ้นคืนไม่เกิน 2.41 crore หุ้นที่ราคาไม่เกิน ₹400 ผ่านตลาดเปิด แล้วราคาหุ้นลดลง 9.09% แตะ ₹300; ประกาศและข้อมูลซื้อคืนจริงระบุจำนวนกับราคาไว้อย่างไร?
+2. ทำไม: การซื้อคืนผ่านตลาดเปิดที่ไม่รับประกันราคา ₹400 และมีขนาดจำกัด ประกอบกับกำไรสุทธิไตรมาสสองที่ลดลง 19% มีหลักฐานใดบ้างว่าเป็นปัจจัยกดดันราคาหุ้น Patanjali Foods?
+3. ใครได้ใครเสีย: ผู้ถือหุ้น Patanjali Foods ที่ขายหุ้นให้บริษัทกับผู้ถือหุ้นที่ยังถืออยู่ได้รับผลต่างกันอย่างไร เมื่อซื้อคืนที่ราคาตลาดและผู้ส่งเสริมไม่เข้าร่วม?
+4. ต่อไปต้องจับตาอะไร: บริษัทจะรายงานยอดและราคาเฉลี่ยของการซื้อคืนเมื่อใดภายในกรอบไม่เกิน 66 วันทำการ และวันประกาศผลประกอบการรอบถัดไปคือวันใด?
+เงินของผู้อ่าน: มูลค่าหุ้น Patanjali Foods ที่ถืออยู่ (₹) (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. มติคณะกรรมการเรื่องวงเงิน จำนวนหุ้น และราคาเพดานซื้อคืน จากมติหรือเอกสารโครงการที่บริษัทยื่นต่อตลาดหลักทรัพย์ รวมทั้งตรวจความต่างระหว่างสัดส่วน 2.2% กับ 2.22% ที่ข่าวระบุ
+2. จำนวนหุ้นที่ซื้อคืนจริงและราคาเฉลี่ย จากประกาศความคืบหน้าหรือผลซื้อคืนที่บริษัทยื่นต่อตลาดหลักทรัพย์
+3. ราคาหุ้น Patanjali Foods ก่อนและหลังข่าว รวมถึงราคาปัจจุบันตามวันตรวจ จากข้อมูลซื้อขายของตลาดหลักทรัพย์ เพื่อคำนวณการเปลี่ยนแปลงของมูลค่าหุ้นที่ถืออยู่
+4. กำไรสุทธิไตรมาสสองที่ลดลง 19% และรายได้รวมที่เพิ่มขึ้น 16% จากงบการเงินและเอกสารผลประกอบการที่บริษัทยื่นต่อตลาดหลักทรัพย์
+ทิศกิ่ง:
+- ผลซื้อคืนจริงเทียบกับเพดานแผน: ผู้อ่านจะรู้ว่าบริษัทเข้าซื้อหุ้นได้มากพอจะช่วยรับแรงขายหรือไม่
+- แนวโน้มกำไรและอัตรากำไร: ผู้อ่านจะเห็นว่าผลประกอบการอาจเพิ่มหรือลดแรงกดดันต่อราคาหุ้นต่อไป
+- การเปลี่ยนแปลงราคาหุ้นหลังประกาศซื้อคืน: ผู้อ่านจะเห็นว่าการลดลงเป็นแรงกระแทกช่วงสั้นหรือราคายังอ่อนตัวต่อเนื่อง
+
+--- ใบงานรหัส a711a ---
+หมวด: stocks
+ผู้อ่าน: ผู้ถือหุ้น Patanjali Foods
+ทำไมผู้อ่านหลักต้องรู้: หุ้นที่ถืออยู่แตะ ₹300 ทำให้มูลค่าตามราคาตลาดลดลง ผู้ถือหุ้นใช้ข้อมูลนี้ประกอบการตัดสินใจว่าจะถือหรือเข้าร่วมซื้อคืน โดยต้องทราบว่าการซื้อคืนผ่านตลาดเปิดกำหนดเพดาน ₹400 แต่ไม่ได้รับประกันว่าจะขายได้ที่ราคานั้น
+คำถามหลัก: หุ้น Patanjali Foods ร่วงจากราคาปิด ₹330 ไปแตะ ₹300 ทั้งที่มีแผนซื้อคืนหุ้นไม่เกิน ₹400 ต่อหุ้น ทำให้มูลค่าหุ้นของผู้ถือครองเปลี่ยนไปเท่าไร และเหตุใดเพดานซื้อคืนจึงไม่รับประกันว่าจะขายได้ที่ราคานั้น?
+1. เกิดอะไรขึ้น: บอร์ดอนุมัติซื้อคืนหุ้นจำนวนและวงเงินเท่าใด คิดเป็นสัดส่วนหุ้นบริษัทเท่าใด และจะซื้อผ่านช่องทางใด?
+2. ทำไม: อะไรทำให้ตลาดกังวลต่อหุ้น Patanjali Foods แม้ประกาศซื้อคืน และนักวิเคราะห์ Mayank Jain กับ Kranthi Bathini อธิบายเรื่องแรงขาย ผลประกอบการ หรือแนวโน้มธุรกิจไว้อย่างไร?
+3. ใครได้ใครเสีย: ผู้ถือหุ้นที่เลือกเข้าร่วมซื้อคืนกับผู้ที่ไม่เข้าร่วมอาจได้รับผลต่างกันอย่างไร เมื่อการซื้อผ่านตลาดเปิดไม่ได้รับประกันว่าจะซื้อจากผู้ถือหุ้นแต่ละรายหรือได้ราคาสูงสุด ₹400?
+4. ต่อไปต้องจับตาอะไร: บริษัทจะเปิดเผยช่วงเวลาและเงื่อนไขดำเนินการซื้อคืน รวมถึงจำนวนหุ้นที่ซื้อได้จริงเมื่อใด และข้อมูลใดจะบอกได้ว่าการซื้อคืนช่วยรองรับแรงขายหรือไม่?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางทรัพย์สิน · วัดจาก ราคาหุ้น Patanjali Foods
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: หุ้น Patanjali Foods ร่วงแตะจุดต่ำสุดรอบ 52 สัปดาห์ แม้บอร์ดอนุมัติซื้อหุ้นคืน และบริษัทเผยกำไรไตรมาสสองลดลง · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Patanjali Foods หรือผู้ที่เกี่ยวข้องโดยตรง
+2. กรอบเวลาสูงสุดและวิธีดำเนินการซื้อคืน ยืนยันได้จากประกาศหรือเอกสารของบริษัทที่ยื่นต่อตลาดหลักทรัพย์
+3. เงื่อนไขการเข้าร่วมและวิธีจัดสรรคำสั่งซื้อคืน ยืนยันได้จากเอกสารรายละเอียดโครงการซื้อคืนของบริษัทหรือตลาดหลักทรัพย์
+4. สัดส่วนการถือหุ้นของผู้ถือหุ้นรายใหญ่ก่อนและหลังซื้อคืน ยืนยันได้จากเอกสารรายชื่อผู้ถือหุ้นที่บริษัทยื่นต่อตลาดหลักทรัพย์
+ทิศกิ่ง:
+- ผลประกอบการแยกตามธุรกิจและการเปลี่ยนแปลงของอัตรากำไร ซึ่งอาจช่วยอธิบายว่ารายได้ที่เพิ่มขึ้นแต่กำไรสุทธิลดลงเกิดจากส่วนใด: ผู้ถือหุ้นประเมินได้ว่าความกดดันต่อกำไรอาจมาจากธุรกิจใดและควรติดตามตัวเลขส่วนไหนต่อ

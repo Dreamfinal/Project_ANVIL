@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+    "title": "Violent political gangs in Kenya use TikTok to advertise their services"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_8b1f708f7d21e54bf8c9",
+        "label": "https://www.theguardian.com/world/2026/dec/13/violence-chants-of-death-to-arabs-israeli-anti-government-protest",
+        "at": "2026-12-13T19:37:41.971000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.theguardian.com/world/2026/dec/13/violence-chants-of-death-to-arabs-israeli-anti-government-protest"
+        },
+        "percent": 63
+      },
+      {
+        "id": "me_6eeae8099e78a9fe030f",
+        "label": "https://www.theguardian.com/politics/2026/dec/13/civil-service-teachers-pensions-schemes-admin-income-capita",
+        "at": "2026-12-13T19:37:48.414000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.theguardian.com/politics/2026/dec/13/civil-service-teachers-pensions-schemes-admin-income-capita"
+        },
+        "percent": 61
+      },
+      {
+        "id": "me_124134eb0550c8149ed5",
+        "label": "https://www.theguardian.com/world/2026/dec/13/anthony-albanese-tells-ai-business-leaders-they-must-be-a-solution-to-cyber-attacks-not-an-accelerant",
+        "at": "2026-12-13T19:37:49.913000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.theguardian.com/world/2026/dec/13/anthony-albanese-tells-ai-business-leaders-they-must-be-a-solution-to-cyber-attacks-not-an-accelerant"
+        },
+        "percent": 60
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "ข่าว": "7b46369d8f",
+  "รอซ่อม": [
+    {
+      "รหัส": "B5-1",
+      "กิ่ง": "B5",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "TechCrunch รายงานว่า OpenAI հասելประมาณ 50 พันล้านดอลลาร์ในรายได้ประเมินต่อปี ณ สิ้นเดือน พ.ย.",
+      "คำยก": "OpenAI had reached about $50 billion in annualized revenue by the end of November",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+      "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (techcrunch) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+      "ซ่อมด้วย": "เขียนประโยค",
+      "ท่อนในหน้า": [
+        "OpenAI had reached about $50 billion in annualized revenue by the end of November, sources tell the Wall Street Journal.",
+        "OpenAI's annualized revenue reportedly hovers at $50B | TechCrunch",
+        "Interestingly, OpenAI also introduced new versions of its flagship models on November 17. The lack of an immediate bump in revenue could suggest the new models haven’t taken off as quickly as the AI lab hoped they would.",
+        "That figure was largely unchanged from two months earlier, meaning OpenAI’s revenue growth fell short of projections for the quarter, the sources told the WSJ. (OpenAI did not immediately respond to our request for comment.)"
+      ]
+    },
+    {
+      "รหัส": "B5-2",
+      "กิ่ง": "B5",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TechCrunch ระบุว่าตัวเลขดังกล่าวแทบไม่เปลี่ยนจากสองเดือนก่อน",
+      "คำยก": "That figure was largely unchanged from two months earlier",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+      "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (techcrunch) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+      "ซ่อมด้วย": "เขียนประโยค",
+      "ท่อนในหน้า": [
+        "That figure was largely unchanged from two months earlier, meaning OpenAI’s revenue growth fell short of projections for the quarter, the sources told the WSJ. (OpenAI did not immediately respond to our request for comment.)",
+        "“On Cyber Monday — it is taking a one-day, so I don’t want to oversell it — but we annualized a $3 billion run rate, from less than a month when we hit $2 billion. Now, it will take a bit for that to become a steady run rate,” she said in the clip.",
+        "Note that, even as she shared that statistic, she cautioned against reading too much into the $3 billion number. After all, it was extrapolated from a single day’s revenue, and on the biggest online shopping day of the year."
+      ]
+    },
+    {
+      "รหัส": "B2-2",
+      "กิ่ง": "B2",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "CoreWeave ระบุว่า OpenAI ทำสัญญาซื้อกำลังประมวลผล AI inference 750 เมกะวัตต์และบริการที่เกี่ยวข้อง",
+      "คำยก": "OpenAI is contractually committed to purchase (the “Committed Capacity”) and related services over a multi-year term.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://www.sec.gov/Archives/edgar/data/2021728/000162828026073494/cbrs-20260930.htm",
+      "เหตุ": "คำยกตรงแล้ว แต่ยังไม่มีเลขในข้อความ: 750",
+      "ซ่อมด้วย": "ขยายคำยก",
+      "ท่อนในหน้า": [
+        "Table of Contents OpenAI Collaboration In December 2025, the Company entered into a Master Relationship Agreement (the “MRA”) with OpenAI OpCo, LLC (“OpenAI”) to provide 750MW of AI inference compute capacity that OpenAI is contractually committed to purchase (the “Committed Capacity”) and related services over a multi-year term. The MRA includes (i) a services arrangement pursuant to which the Company will provide the Committed Capacity and related services over a term of three or four years that is extendable by OpenAI to a maximum of five years in total, (ii) a secured promissory note of approximately $1.0 billion (the “Working Capital Loan”) funded by OpenAI in January 2026 to support the build-out of infrastructure and related capabilities required to deliver such services, and (iii) a warrant to purchase shares of the Company’s Class N common stock. Refer to Note 10 - Debt and Note",
+        "begun with on-demand usage and transitioned to dedicated capacity as their workloads expand. We generate services and support revenue primarily through software support agreements that range from one to five years, as well as offering a comprehensive suite of services to manage and operate Cerebras supercomputer clusters located in our customers’ data centers. Such revenue is recognized ratably over time as the services are provided. We also generate revenue from custom AI modeling services over time as services are provided or at a point-in-time upon completion and acceptance by the customer of contract deliverables, depending on the terms of the agreement. As a result of the MRA with OpenAI for the delivery of the Committed Capacity, we expect our cloud and other services revenue to comprise a significantly higher percentage of total revenue in future periods. The mix of hardware and c",
+        "I for the delivery of the Committed Capacity, we expect our cloud and other services revenue to comprise a significantly higher percentage of total revenue in future periods. The mix of hardware and cloud and other services revenue may vary from period to period based on OpenAI’s deployment options and the manner in which they elect to have the Committed Capacity, and any Additional Capacity, delivered by us. In the near term, we expect pass-through revenue to also increase significantly as initial Committed Capacity will be deployed in our cloud. This may vary over the longer term based on the deployment options elected for future Committed Capacity. Committed Capacity delivery shortfalls under the MRA, related service credits and potential terminations could reduce anticipated revenue growth. See the section titled “Risk Factors—Risks Related to Our Business and Our Industry” for more ",
+        "e build-out of infrastructure and related capabilities required to deliver such services, and (iii) a warrant to purchase shares of the Company’s Class N common stock. Refer to Note 10 - Debt and Note 12 - Common Stock for further discussion. For the three and nine months ended September 30, 2026, the Company recognized revenue of $72.4 million and $146.8 million, respectively, under the arrangement, which is net of amortization of the customer warrant asset of $3.2 million and $6.5 million, respectively. In addition to the Committed Capacity, OpenAI has the option to purchase an additional 1.25GW of AI inference compute capacity (the “Additional Capacity”) for deployment in tranches by the end of 2030 for up to a total of 2.0GW. Remaining Performance Obligation Revenue allocated to remaining performance obligations that are unsatisfied (or partially unsatisfied), which includes deferred"
+      ]
+    }
+  ],
+  "นักเจาะตอบ": {
+    "B2": "ได้คำตอบ",
+    "B5": "ได้บางส่วน"
+  }
+}

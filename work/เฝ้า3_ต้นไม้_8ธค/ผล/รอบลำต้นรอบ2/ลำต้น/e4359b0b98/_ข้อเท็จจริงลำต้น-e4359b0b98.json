@@ -1,0 +1,68 @@
+{
+ "ข่าว": "e4359b0b98",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://www.kaseco.com/metals-price-forecast/gold-daily-update-december-3-2026/",
+   "ผู้ออกเอกสาร": "Kase and Company, Inc.",
+   "ชื่อเอกสาร": "Gold Daily Update – December 3, 2026",
+   "วันที่เผยแพร่": "3 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.kaseco.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+   "ผู้ออกเอกสาร": "Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI และ Oracle",
+   "ชื่อเอกสาร": "Joint statement on transition to post-quantum cryptography",
+   "วันที่เผยแพร่": "2 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://mediacenter.adp.com/2026-12-02-ADP-National-Employment-Report-Private-Sector-Employment-Increased-by-76%2C000-Jobs-in-November",
+   "ผู้ออกเอกสาร": "ADP Research ร่วมกับ Stanford Digital Economy Lab",
+   "ชื่อเอกสาร": "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November",
+   "วันที่เผยแพร่": "2 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-mediacenter.adp.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "รายงานราคาทองประจำวันที่ 3 ธ.ค. 2569 ระบุว่าสัญญาทอง GCG27 ปิดที่ 3,770.9 ดอลลาร์",
+   "แหล่ง": "S2",
+   "คำยก": "Gold Daily Update – December 3, 2026 … Gold (GCG27) · Close 3,770.9",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "แถลงการณ์ร่วมของกลุ่มบริษัทระบุว่าสนับสนุนแนวทางของรัฐบาลสหรัฐฯ ให้เปลี่ยนไปใช้มาตรฐานเข้ารหัสหลังควอนตัมและเร่งการเปลี่ยนผ่าน",
+   "แหล่ง": "S5",
+   "คำยก": "We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "รายงานของ ADP Research ที่จัดทำร่วมกับ Stanford Digital Economy Lab ระบุว่าการจ้างงานภาคเอกชนสหรัฐฯ เพิ่ม 76,000 ตำแหน่งในเดือนพฤศจิกายน",
+   "แหล่ง": "S6",
+   "คำยก": "Private-sector employment increased by 76,000 jobs in November, according to the ADP National Employment Report® produced by ADP Research in collaboration with the Stanford Digital Economy Lab (\"Stanford Lab\").",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

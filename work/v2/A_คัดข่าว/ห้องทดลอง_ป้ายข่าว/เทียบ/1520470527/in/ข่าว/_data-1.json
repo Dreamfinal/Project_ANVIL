@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861206",
+    "title": "BIG LOTเช้านี้ TTB มูลค่าสูงสุด 12,079.20 ลบ.ราคาเฉลี่ย 2.5 บ./หุ้น"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_31834854df782e2aa538",
+        "label": "https://www.ryt9.com/s/iq/12861207",
+        "at": "2026-12-04T10:02:43.231000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861207"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_71408401939f0dad6bd8",
+        "label": "https://www.ryt9.com/s/iq/12861208",
+        "at": "2026-12-04T10:02:41.441000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861208"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a6923b7d0b7f7e2c82fb",
+        "label": "https://www.ryt9.com/s/iq/12861209",
+        "at": "2026-12-04T10:02:39.635000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861209"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

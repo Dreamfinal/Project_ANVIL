@@ -1,0 +1,52 @@
+{
+ "ข่าว": "069649ec88",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.moneycontrol.com/news/business/indigo-cancels-flights-offers-full-refunds-and-free-rescheduling-amid-microsoft-azure-outage-14102862.html",
+   "ผู้ออกเอกสาร": "Moneycontrol",
+   "ชื่อเอกสาร": "IndiGo cancels 281 flights after Microsoft Azure outage; services gradually stabilising",
+   "วันที่เผยแพร่": "14 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B1-1-www.moneycontrol.com.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B1"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "B1-1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "IndiGo ระบุในประกาศที่รายงานโดย Moneycontrol ว่า ลูกค้าที่ได้รับผลกระทบในวันนั้นเลือกขอคืนเงินเต็มจำนวนหรือย้ายไปเที่ยวบินในเส้นทางเดิมได้ฟรี",
+   "แหล่ง": "S1",
+   "คำยก": "“Impacted customers, for today, can either take a full refund or a free move on the same sector,”",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  }
+ ],
+ "กิ่ง": [
+  {
+   "รหัส": "B1",
+   "คำถาม": "ตั๋วของฉันเข้าเกณฑ์รับคืนเงินหรือเปลี่ยนเที่ยวบินฟรีไหม และถ้าขอคืนจะได้เงินเท่าไร?",
+   "ความต้องการแฝง": "รู้ว่าตนมีสิทธิเลือกทางใดและจะได้รับเงินคืนตามยอดที่จ่ายจริงหรือไม่",
+   "ผล": "ได้บางส่วน",
+   "คำตอบสั้น": "IndiGo ระบุว่าลูกค้าที่ได้รับผลกระทบในวันที่ 14 ธ.ค. เลือกขอคืนเงินเต็มจำนวน หรือย้ายเที่ยวบินในเส้นทางเดิมได้ฟรี แต่ประกาศไม่ได้ระบุเงื่อนไขรายบุคคลเพิ่มเติม จึงต้องตรวจข้อมูลการจองเพื่อยืนยันว่าตั๋วของคุณเข้าเกณฑ์หรือไม่และยอดคืนเป็นเท่าไร",
+   "ข้อเท็จจริง": [
+    "B1-1"
+   ],
+   "คำค้นที่ใช้": [
+    "IndiGo 14 December 2026 affected flight refund eligibility full refund free reschedule booking conditions",
+    "site:goindigo.in 14 December 2026 impacted customers refund free move same sector eligibility",
+    "site:x.com/IndiGo6E \"Impacted customers\" \"Dec 14\" refund",
+    "site:goindigo.in \"Impacted customers\" \"free move\" \"14\" December",
+    "IndiGo official statement December 14 2026 full refund free move same sector"
+   ],
+   "ช่องว่าง": "ประกาศที่พบไม่ได้ระบุเงื่อนไขตรวจสิทธิรายบุคคลหรือยอดคืนของตั๋วแต่ละใบ ต้องตรวจสถานะเที่ยวบินและข้อมูลการจองกับ IndiGo หรือตัวแทนที่จองเพื่อยืนยันยอดเงินจริง",
+   "ตอบแล้วเมื่อ": "พบประกาศหรือนโยบายจาก IndiGo ที่ระบุผู้ออกเอกสาร วันที่หรือเที่ยวบินที่ครอบคลุม เงื่อนไขการจอง และขอบเขตสิทธิคืนเงินหรือเปลี่ยนเที่ยวบิน หากเอกสารไม่ระบุยอดคืนรายบุคคล ให้แยกชัดว่าต้องตรวจยอดจากการจองของผู้โดยสาร"
+  }
+ ],
+ "ดึงไม่ได้": []
+}

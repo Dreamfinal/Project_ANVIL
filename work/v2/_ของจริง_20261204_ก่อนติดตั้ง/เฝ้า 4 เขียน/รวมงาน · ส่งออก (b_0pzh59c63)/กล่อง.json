@@ -1,0 +1,87 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_0pzh59c63",
+  "label": "รวมงาน · ส่งออก",
+  "kind": "box",
+  "group": "ทีมนักเขียน 11 คน",
+  "inputs": [
+   "ร่าง"
+  ],
+  "outputs": [
+   "ผลงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts รวมงาน_ส่งออก.py",
+    "sha256": "48b890924131f02c60283f6b51da323bd134de83efd5cf2d13f846a029e9f5d9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "รวมงาน_ส่งออก.py",
+     "sha256": "48b890924131f02c60283f6b51da323bd134de83efd5cf2d13f846a029e9f5d9",
+     "size": 5645
+    }
+   ],
+   "main": "รวมงาน_ส่งออก.py"
+  },
+  "agent": {
+   "id": "ag_9d2f57193fcef222",
+   "name": "รวมงาน · ส่งออก",
+   "boxes": [
+    "เฝ้า 4 เขียน/b_0pzh59c63"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "6ceb96fb814e3107f2aef1faab8ce217b4c1d6e58d6b89bc817f2120070df20b",
+   "agent": "66dd8b8cbe89f4a00f5df2490e9726523ab574ea7e9af4da39699f7bcb8c3300"
+  }
+ },
+ "node": {
+  "id": "b_0pzh59c63",
+  "kind": "box",
+  "parent": "g_ljh21m8gn",
+  "label": "รวมงาน · ส่งออก",
+  "inputs": [
+   {
+    "id": "p_2hgu4zc63",
+    "name": "ร่าง",
+    "required": true
+   }
+  ],
+  "outputs": [
+   {
+    "id": "p_r8v7ivc63",
+    "name": "ผลงาน"
+   }
+  ],
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "รวมงาน_ส่งออก.py",
+     "sha256": "48b890924131f02c60283f6b51da323bd134de83efd5cf2d13f846a029e9f5d9",
+     "size": 5645
+    }
+   ],
+   "main": "รวมงาน_ส่งออก.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_9d2f57193fcef222",
+    "name": "รวมงาน · ส่งออก",
+    "rev": "66dd8b8cbe89f4a00f5df2490e9726523ab574ea7e9af4da39699f7bcb8c3300"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "x": 893,
+  "y": 141
+ }
+}

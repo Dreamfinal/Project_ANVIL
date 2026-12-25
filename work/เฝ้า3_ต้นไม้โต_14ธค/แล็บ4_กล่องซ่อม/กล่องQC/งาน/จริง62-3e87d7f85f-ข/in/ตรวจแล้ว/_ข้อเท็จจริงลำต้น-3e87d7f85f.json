@@ -1,0 +1,46 @@
+{
+ "ข่าว": "3e87d7f85f",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://storage.googleapis.com/qurium/theelephant.info/2026-04-28-goonland-inside-the-political-exploitation-of-young-men.html",
+   "ผู้ออกเอกสาร": "OdipoDev และ Tribeless Youth",
+   "ชื่อเอกสาร": "Goonland: Inside the Political Exploitation of Young Kenyan Men",
+   "วันที่เผยแพร่": "28 เมษายน 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-storage.googleapis.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "รายงาน Goonland แจกแจงค่าจ้างตามตำแหน่งผู้จ้าง: สมาชิกสภาท้องถิ่น 500 KSh, สมาชิกสภาผู้แทนราษฎร 1,000 KSh และผู้ว่าการเขต 1,500–2,000 KSh",
+   "แหล่ง": "S2",
+   "คำยก": "Local council members (MCAs) : 500 Kenyan Shillings (approx. $3.50 USD). … Members of Parliament (MPs): 1,000KSH (approx. $7 USD). … County Governors: 1,500 – 2,000 KSH (approx. $10-$14 USD).",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "รายงานระบุว่าจ่ายค่าจ้างเป็นรายภารกิจ โดยจ่ายก่อนเริ่มงาน",
+   "แหล่ง": "S2",
+   "คำยก": "Payment is per task, distributed just before the job starts.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "ผู้ให้สัมภาษณ์รายหนึ่งกล่าวว่า หากรับประกันเงิน เขาจะทำทุกอย่างเพื่อให้ผู้ว่าจ้างพอใจ",
+   "แหล่ง": "S2",
+   "คำยก": "“As long as the money is guaranteed, we will do everything just to make him satisfied with his own needs.”",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  }
+ ]
+}

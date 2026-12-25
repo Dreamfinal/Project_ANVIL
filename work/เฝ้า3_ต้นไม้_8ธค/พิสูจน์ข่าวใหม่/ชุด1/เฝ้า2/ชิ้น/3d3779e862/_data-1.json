@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862122",
+    "title": "HILITE: MINT บวกสวนตลาดขานรับยอดจองห้องพัก Q4/69 สดใสทั้งยุโรป-ไทย"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_892653f4cc1f85f020d7",
+        "label": "https://www.ryt9.com/s/iq/12862121",
+        "at": "2026-12-10T13:05:38.643000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862121"
+        },
+        "percent": 97
+      },
+      {
+        "id": "me_084c77d9f21634b6c8d0",
+        "label": "https://www.ryt9.com/s/iq/12862111",
+        "at": "2026-12-10T13:05:38.619000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862111"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_f2da894980e227de8955",
+        "label": "https://www.ryt9.com/s/iq/12862114",
+        "at": "2026-12-10T13:05:38.631000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862114"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

@@ -1,0 +1,276 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ใบสั่งแปล",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ฉบับที่เลือก",
+    "ประเทศที่ได้รับผลกระทบ",
+    "ผลกระทบที่เกิดขึ้นแล้ว",
+    "ประเทศที่กล่าวถึงเป็นบริบท",
+    "เหตุผลและหลักฐาน",
+    "ผู้แปลหรือข้อมูลที่ขาด",
+    "category",
+    "subcat",
+    "หัวเว็บ",
+    "เหตุผลที่พักงาน"
+   ],
+   "properties": {
+    "ฉบับที่เลือก": {
+     "type": "array",
+     "description": "ฉบับละหนึ่งรายการ ต้องมี ไทย เสมอ",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "พอร์ต",
+       "เหตุผล"
+      ],
+      "properties": {
+       "พอร์ต": {
+        "type": "string",
+        "enum": [
+         "ไทย",
+         "อังกฤษสากล",
+         "เกาหลี",
+         "ตุรกี",
+         "เบงกาลี",
+         "โปรตุเกสบราซิล",
+         "ฟิลิปิโน",
+         "มลายูมาเลเซีย",
+         "รัสเซีย",
+         "สเปนโคลอมเบีย",
+         "สเปนเม็กซิโก",
+         "ฮินดี",
+         "อาหรับอียิปต์",
+         "อูรดู",
+         "อาหรับซาอุดี",
+         "อังกฤษไนจีเรีย",
+         "อาหรับยูเออี",
+         "อังกฤษแอฟริกาใต้",
+         "สเปนริโอปลาตาอาร์เจนตินา",
+         "อังกฤษเคนยา",
+         "อังกฤษสิงคโปร์"
+        ]
+       },
+       "เหตุผล": {
+        "type": "string",
+        "description": "เหตุผลและหลักฐานที่เลือกฉบับนี้"
+       }
+      }
+     }
+    },
+    "ประเทศที่ได้รับผลกระทบ": {
+     "type": "string",
+     "description": "ประเทศ/ภูมิภาคที่ได้รับผลกระทบตามหลักฐาน"
+    },
+    "ผลกระทบที่เกิดขึ้นแล้ว": {
+     "type": "string",
+     "description": "เฉพาะที่มีหลักฐาน"
+    },
+    "ประเทศที่กล่าวถึงเป็นบริบท": {
+     "type": "string",
+     "description": "หรือ ไม่มี"
+    },
+    "เหตุผลและหลักฐาน": {
+     "type": "string",
+     "description": "เหตุผลในการเลือกภาษา หลักฐาน ถ้าเป็นกลุ่มประเทศบอกชื่อกลุ่ม ประเทศ ช่วงเวลา"
+    },
+    "ผู้แปลหรือข้อมูลที่ขาด": {
+     "type": "string",
+     "description": "ภาษาที่ควรได้แต่ไม่มีผู้แปล หรือ ไม่มี"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "central-bank",
+      "economic-data",
+      "economy",
+      "forex",
+      "commodity",
+      "stock-market",
+      "stocks",
+      "crypto",
+      "investment",
+      "geopolitics",
+      "people"
+     ],
+     "description": "หมวดข่าวบนเว็บ ถ้าบทความมีหัวไฟล์ category ให้ตอบตามนั้น ถ้าไม่มีให้เลือกหมวดที่ตรงเนื้อข่าวที่สุด"
+    },
+    "subcat": {
+     "type": "string",
+     "enum": [
+      "agriculture",
+      "ai",
+      "altcoin",
+      "aud",
+      "banking-stocks",
+      "bitcoin",
+      "boe",
+      "boj",
+      "bond",
+      "bot",
+      "cad",
+      "cathie-wood",
+      "central-banks",
+      "chf",
+      "china-economy",
+      "china-stocks",
+      "cny",
+      "consumer-confidence",
+      "copper",
+      "cpi",
+      "crypto",
+      "crypto-regulation",
+      "currency-war",
+      "defi",
+      "dividend",
+      "dow-jones",
+      "earnings",
+      "ecb",
+      "elon-musk",
+      "emerging-markets",
+      "energy",
+      "energy-stocks",
+      "etf",
+      "ethereum",
+      "eur",
+      "europe-economy",
+      "europe-stocks",
+      "ev",
+      "fed",
+      "fed-chair",
+      "fomc",
+      "forex-cfd",
+      "forex-market",
+      "funds",
+      "fx-intervention",
+      "gbp",
+      "gdp",
+      "global-economy",
+      "gold",
+      "hang-seng",
+      "india-economy",
+      "india-stocks",
+      "indices",
+      "inflation",
+      "inr",
+      "interest-rate",
+      "international",
+      "investing",
+      "ipo",
+      "jamie-dimon",
+      "japan-economy",
+      "japan-stocks",
+      "jensen-huang",
+      "jpy",
+      "krw",
+      "larry-fink",
+      "michael-saylor",
+      "mna",
+      "nasdaq",
+      "natural-gas",
+      "non-farm",
+      "nzd",
+      "oil",
+      "opec",
+      "pboc",
+      "pce",
+      "pmi",
+      "ray-dalio",
+      "rba",
+      "recession",
+      "reserves",
+      "retail-sales",
+      "sam-altman",
+      "semiconductor",
+      "set-index",
+      "sgd",
+      "silver",
+      "solana",
+      "sp500",
+      "tech-stocks",
+      "thai-stocks-news",
+      "thailand-economy",
+      "thb",
+      "trade-balance",
+      "trade-war",
+      "trump",
+      "unemployment",
+      "us",
+      "us-debt",
+      "us-economy",
+      "us-stocks",
+      "usd",
+      "usdt",
+      "war",
+      "warren-buffett",
+      "xrp"
+     ],
+     "description": "หมวดย่อย ต้องเป็นหมวดย่อยของ category ที่ตอบ (ดูตารางหมวดใน AGENTS.md)"
+    },
+    "หัวเว็บ": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "slug",
+      "tags",
+      "excerpt",
+      "impact",
+      "verdict",
+      "cover_caption"
+     ],
+     "properties": {
+      "slug": {
+       "type": "string",
+       "description": "ที่อยู่ข่าวภาษาอังกฤษ ตัวเล็ก ตัวเลข คั่นด้วยขีดกลาง กระชับ"
+      },
+      "tags": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "asset:<slug> / broker:<slug> จากทะเบียนเท่านั้น ไม่มีใส่ []"
+      },
+      "excerpt": {
+       "type": "string",
+       "description": "สรุป 1–2 ประโยค ครบใจความ"
+      },
+      "impact": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "2–4 วลีสั้น ไม่มีจุลภาคในวลี"
+      },
+      "verdict": {
+       "type": "string",
+       "description": "1 ประโยคฟันธง ไม่ซ้ำ excerpt"
+      },
+      "cover_caption": {
+       "type": "string",
+       "description": "ข้อความใต้รูป บอกบริบทหรือตัวเลขของข่าว (คำบรรยายว่าในรูปมีอะไร กล่อง 2.6 คำบรรยายรูป เขียนเอง ไม่ต้องตอบ)"
+      }
+     }
+    },
+    "เหตุผลที่พักงาน": {
+     "type": "string",
+     "description": "ถ้าพักงาน: บทความว่างหรือไม่มีเนื้อข่าว · ถ้าไม่พักใส่ \"\""
+    }
+   }
+  }
+ }
+}

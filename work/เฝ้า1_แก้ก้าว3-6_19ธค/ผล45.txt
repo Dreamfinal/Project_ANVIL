@@ -1,0 +1,49 @@
+ข่าว 1175 เก่า Counter({'ทิ้ง': 750, 'คิวก': 211, 'คิวข': 148, 'คิวรอ': 66}) ใหม่ Counter({'ทิ้ง': 785, 'คิวก': 200, 'คิวข': 123, 'คิวรอ': 67}) คำสั่งเหมือนเดิม 1175
+== เคยผ่าน → ตก 41
+   Japan's core consumer inflation jumps in November | การขยับที่ข่าวบอกไม่นับ: คงไว้เท่าเดิม ไม่มีอะไรขยับ · เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป
+   Nike posts weaker-than-expected Q2 earnings, reiterates outlook as stock sinks further | การขยับที่ข่าวบอกไม่นับ: ยังไม่เกิด และยังไม่มีผู้มีอำนาจตัดสินใจทำ เป็นแค่คาดการณ์หรือข้อเสนอ · หุ้นใหญ่ขยับ 2.06% ไม่เกินเส้น 5%
+   Cathie Wood Buys the Dip Again: ARK Adds $16M of Coinbase and Circle at One-Year Lows | การขยับที่ข่าวบอกไม่นับ: หุ้นอื่นขยับ 4.64% ไม่เกินเส้น 8% · หุ้นอื่นขยับ 5.95% ไม่เกินเส้น 8% · เป็นสถิติการซื้อขายของคนอื่นในตลา
+   Think $2 Million Makes You Rich? It No Longer Gets You Into America's Top 10%, Humphrey  | การขยับที่ข่าวบอกไม่นับ: เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป
+   เกาหลีใต้เผยเศรษฐกิจยังโตแกร่ง รับส่งออกบูม แม้บริโภคในประเทศชะลอตัว | การขยับที่ข่าวบอกไม่นับ: เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป · เป็นตัวเลขประกอบ ไม่ใช่เรื่
+   สหรัฐเผยตัวเลขเริ่มต้นสร้างบ้านต่ำกว่าคาดในเดือนพ.ย. | การขยับที่ข่าวบอกไม่นับ: เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป · เป็นตัวเลขประกอบ ไม่ใช่เรื่
+   เงินเฟ้อญี่ปุ่นเดือนพ.ย.พุ่ง 2.6% สูงกว่าเป้า BOJ ติดต่อกันเดือนที่ 3 คาดหนุนขึ้นดบ.ต่อ | การขยับที่ข่าวบอกไม่นับ: เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป · เป็นตัวเลขประกอบ ไม่ใช่เรื่
+   Thai Home Transfers Drop 10.1% in Q3 as Developers Halt Launches to Clear Stock | การขยับที่ข่าวบอกไม่นับ: เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป · เป็นตัวเลขประกอบ ไม่ใช่เรื่
+   Thailand Eyes Innovation-Led Growth as ASEAN Investment Turns Intangible | การขยับที่ข่าวบอกไม่นับ: เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุดในรอบ 1 ปีขึ้นไป · เป็นตัวเลขประกอบ ไม่ใช่เรื่
+   Bitcoin reclaims $45K as tech stocks rally on US-China chip optimism | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · คริปโตขยับ 2.10% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   Gold and silver recover as bargain hunters return, crude oil and equity futures rally –  | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · ทองขยับ 0.29% ไม่เกินเส้น 3% · ทองขยับ 2.33% ไม่เกินเส้น 3% · เป็นตัวเลขประกอบ ไม่ใ
+   Oil prices surge 3% as Iran escalates attacks on Middle East tankers | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · น้ำมันขยับ 2.90% ไม่เกินเส้น 5% · น้ำมันขยับ 3.40% ไม่เกินเส้น 5%
+   Oil Rises on Oversold Signals and Supply Risk | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · น้ำมันขยับ 3.00% ไม่เกินเส้น 5% · น้ำมันขยับ 3.60% ไม่เกินเส้น 5% · เป็นเรื่องเก่าท
+   Oil recap: crude jumps circa 4% after at least 8 tanker attacks in 24 hours | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · น้ำมันขยับ 4.00% ไม่เกินเส้น 5%
+   Oil Surges as Iran Intensifies Attacks | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · น้ำมันขยับ 4.00% ไม่เกินเส้น 5% · น้ำมันขยับ 4.10% ไม่เกินเส้น 5%
+   ภาวะตลาดน้ำมันน้ำมัน WTI ปิดพุ่ง 4.05% กังวลอุปทานชะงัก หลังอิหร่านยกระดับโจมตีเรือน้ำมั | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · น้ำมันดิบขยับ 4.05% ไม่เกิน 5%
+   Bulls in charge! Sun Pharma, Honasa, Urban Company, Ather hit record highs | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · ราคาตลาดที่ไม่บอกว่าขยับกี่ % · หุ้นอื่นขยับ 3.00% ไม่เกินเส้น 8% · หุ้นอื่นขยับ 4.
+   European shares steady as investors digest ECB decision; Novo Nordisk gains | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หัวข่าวบอกว่าตลาดทรงตัว ตัวเลขนี้เป็นของสินทรัพย์อื่นในข่าว · เป็นตัวเลขประกอบ ไม่ใ
+   Adani Green, Adani Energy, Adani Enterprises shares: Group stocks soar up to 3.6% despit | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 2.00% ไม่เกินเส้น 8% · หุ้นอื่นขยับ 2.70% ไม่เกินเส้น 8% · หุ้นอื่นขยั
+   Sembcorp shares jump 2% on Micron power deal, $2.5b Senoko expansion | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 2.26% ไม่เกินเส้น 8% · เป็นเรื่องของคนกลุ่มเล็ก (ถึง: คู่สัญญา พนักงาน
+   Poonawalla Fincorp jumps 3% to 52-week high after Jefferies raises target | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 3.45% ไม่เกินเส้น 8%
+   Options repricing boost: BSE shares zoom 6%, MOFSL ups TP; NSE at new high | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 5.00% ไม่เกินเส้น 8% · หุ้นอื่นขยับ 6.00% ไม่เกินเส้น 8% · เป็นตัวเลขป
+   NSE vs BSE: Which exchange stock to buy after sharp rally, brokerage upgrades and fee ch | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 5.00% ไม่เกินเส้น 8% · หุ้นอื่นขยับ 8.00% ไม่เกินเส้น 8%
+   Sun Pharma surges 5%, hits new high; market cap crosses ₹5 trn, beats HUL | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 5.00% ไม่เกินเส้น 8% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   หุ้นอิเล็กทรอนิกส์บวกยกกลุ่ม รับแรงส่ง DELTA ไต้หวันพุ่ง 6% ลุ้นรายได้ Q4 โตต่อ | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 6.00% ไม่เกินเส้น 8% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   Ashish Kacholia portfolio stock Shaily Engineering soars 6%; here's why | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 6.00% ไม่เกินเส้น 8% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง ·
+   BSE shares rally 6%; MOFSL says transaction fee hike boosts outlook, tags 'Buy' rating | | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 6.00% ไม่เกินเส้น 8% · เป็นเรื่องเก่าที่ข่าวเล่าซ้ำ
+   Penny stock under ₹10: Chemical share Sadhana Nitro Chem with 'tiny' valuations retraces | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 7.00% ไม่เกินเส้น 8% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   BSE stock surges after hiking transaction fee on options | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 7.86% ไม่เกินเส้น 8% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   Zydus Lifesciences surges 8% on huge volumes; here's why | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นอื่นขยับ 8.00% ไม่เกินเส้น 8%
+   4 หุ้นโรงแรมบวกคึก MINT พุ่งนำ 3.46% หลังขายธุรกิจยุโรปเร่งลดภาระหนี้ เสริมแกร่งการเงิน | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 0.45% ไม่เกินเส้น 5% · หุ้นใหญ่ขยับ 1.23% ไม่เกินเส้น 5% · หุ้นใหญ่ขยั
+   Micron Q1 results impact on US chip stocks: Nvidia, AMD, Intel fall up to 3%; what shoul | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 2.91% ไม่เกินเส้น 5% · หุ้นใหญ่ขยับ 3.19% ไม่เกินเส้น 5% · หุ้นใหญ่ขยั
+   Stellantis stock rebounds as automaker ‘firmly denies’ plans for a capital raise | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 3.00% ไม่เกินเส้น 5% · เป็นเรื่องเก่าที่ข่าวเล่าซ้ำ
+   US stock market today: Nike stock price falls over 3% post Q2 earnings miss; shares down | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 3.30% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง ·
+   PSU Bank stocks rally on proposed FDI limit hike to 49%; Bank of India, PNB, SBI gain up | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 4.00% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   IndiGo share price falls over 4% as crude oil tops $89 amid Gautam Adani-Rahul Gangwal a | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 4.50% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   Stellantis hits fresh low as China competition bites, investors question turnaround plan | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 4.50% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง ·
+   IndiGo slides on report Adani in talks with co-founder Gangwal over airline venture | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 4.50% ไม่เกินเส้น 5% · เป็นเรื่องเก่าที่ข่าวเล่าซ้ำ
+   หุ้นปิโตรเคมีบวกคึก IVL พุ่งนำรับสเปรด PET ฟื้น โบรกชี้ปัจจัยบวกเฉพาะตัว แนะเก็งกำไรตามร | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 4.57% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   Micron stock falls despite handily topping estimates amid high expectations | นโยบายบรรณาธิการไม่ทำข่าวชนิด ราคาตลาดรายวัน · หุ้นใหญ่ขยับ 4.64% ไม่เกินเส้น 5% · เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง
+   US Jobless Claims Fall to 181,000 as Housing Starts Slide, Bitcoin Tops $46,000 | ไม่ผ่านด่าน (การขยับที่ข่าวบอกไม่นับ: คริปโตขยับ 1.66% ไม่เกินเส้น 5% · เป็นข่าวรายงานตัวเลขเศรษฐกิจ ที่ไม่ใช่สถิติสูงสุดหรือต่ำสุ
+== เคยตก → ผ่าน 5
+   US weekly jobless claims lowest in more than 57 years | ผ่านด่าน แต่ไม่ติดกระแส และ News Value ข้ออื่นมีไม่ถึง 3 ข้อ
+   Piramal Finance bond: Get 9.15% fixed return every year; check maturity date, minimum in | คิวข · ที่มา According to the details available, the Piramal Finance Limited bond has a maturity date of September 26, 2031. This mea
+   US House votes to approve Chinese car ban, sends to Trump | คิวก · ที่มา Trump said in September he would not oppose Chinese automakers building ​cars in the United States despite widespread op
+   Japan core inflation surges to highest in a year as markets brace for BOJ decision | ผ่านด่าน และ มี News Value อีก 3 ข้อ (ทันเวลา, โดดเด่น, ความ
+   Chipotle's nonstick coating debacle just created a bigger problem for the stock | ผ่านด่าน และ มี News Value อีก 4 ข้อ (ทันเวลา, โดดเด่น, ขัดแ

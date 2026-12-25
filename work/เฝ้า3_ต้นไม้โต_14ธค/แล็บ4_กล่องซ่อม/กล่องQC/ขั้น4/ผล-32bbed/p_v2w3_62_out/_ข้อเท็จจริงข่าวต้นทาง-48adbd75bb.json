@@ -1,0 +1,170 @@
+{
+ "ข่าว": "48adbd75bb",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://finance.yahoo.com/markets/article/just-getting-out-of-the-way-investors-sell-ai-trade-as-nvidia-touches-2026-lows-140000701.html",
+   "ผู้ออกเอกสาร": "ข่าวต้นทาง (ไม่เอ่ยชื่อ)",
+   "ชื่อเอกสาร": "'Just getting out of the way': Investors sell AI trade as Nvidia touches 2026 lows",
+   "วันที่เผยแพร่": "2026-12-13 21:00 (เวลาไทย · เผยแพร่)",
+   "ไฟล์ต้นฉบับ": [
+    "ข้อมูลดิบ/ข่าวต้นทาง-48adbd75bb.md"
+   ]
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "R1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "หุ้น Nvidia ลดลง 8% ในสัปดาห์ก่อนเผยแพร่ข่าว ท่ามกลางการตรวจสอบรูปแบบธุรกิจและความเสี่ยงด้านกฎระเบียบที่เข้มข้นขึ้น",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "The stock lost 8% last week amid heightened scrutiny of its business model and regulatory risks.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่าหุ้น Nvidia ลดลง 8% ในสัปดาห์ก่อนเผยแพร่"
+  },
+  {
+   "รหัส": "R2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "หุ้น Nvidia แตะระดับต่ำสุดของปี 2569 และลดลง 32% ตั้งแต่ต้นปี ตามที่ข่าวรายงาน",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่าหุ้น Nvidia แตะระดับต่ำสุดของปี 2569 และลดลง 32% ตั้งแต่ต้นปี"
+  },
+  {
+   "รหัส": "R3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Ted Mortensen กล่าวว่า นักลงทุนกำลังลดความเสี่ยงจากหุ้น Nvidia เพราะไม่แน่ใจเกี่ยวกับรูปแบบธุรกิจ คดีความที่อาจเกิดกับคณะกรรมการ และสถานะของ Jensen Huang ในตำแหน่งซีอีโอ",
+   "ผู้พูด": "Ted Mortensen นักกลยุทธ์เทคโนโลยีของ Baird",
+   "แหล่ง": "S1",
+   "คำยก": "\"What people are doing on Nvidia is just getting out of the way,\" Baird tech strategist Ted Mortensen said on Deirdre Bosa Live last week. \"If you don't know how their model's going to look, and you don't know if the board's going to be sued, or if you don't know if Jensen [Huang] is going to survive as CEO, there's too much uncertainty.\"",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น",
+   "ถ้อยคำที่ใช้ได้": "Ted Mortensen มองว่านักลงทุนกำลังลดความเสี่ยงจากหุ้น Nvidia เพราะยังมีความไม่แน่นอนหลายด้าน"
+  },
+  {
+   "รหัส": "R4",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Mortensen ชี้ว่าการตรวจสอบการส่งออก รายได้ที่เกี่ยวข้องกับเอเชีย และรูปแบบธุรกิจที่เปลี่ยนไปเป็นความเสี่ยงต่อหุ้น Nvidia",
+   "ผู้พูด": "Ted Mortensen นักกลยุทธ์เทคโนโลยีของ Baird",
+   "แหล่ง": "S1",
+   "คำยก": "The strategist pointed to export investigations, revenue exposure to Asia and a shifting business model as growing risks for Nvidia's stock.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น",
+   "ถ้อยคำที่ใช้ได้": "Mortensen ระบุว่าการตรวจสอบการส่งออก รายได้ที่เกี่ยวข้องกับเอเชีย และรูปแบบธุรกิจที่เปลี่ยนไปเป็นความเสี่ยงต่อหุ้น Nvidia"
+  },
+  {
+   "รหัส": "R5",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Jensen Huang ให้การแบบลับต่อสมาชิกสภานิติบัญญัติเมื่อวันพฤหัสบดี ตามที่ข่าวรายงาน",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "Reinstated CEO Jensen Huang appeared behind closed doors before lawmakers again on Thursday, adding to concerns that Democrats will intensify scrutiny of the chipmaker when they take control of Congress next year.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่า Jensen Huang ปรากฏตัวต่อสมาชิกสภานิติบัญญัติในการไต่สวนแบบลับเมื่อวันพฤหัสบดี"
+  },
+  {
+   "รหัส": "R6",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ฝ่ายนิติบัญญัติต้องการคำตอบว่าเอาชิปของ Nvidia ไปจีนได้อย่างไร และรัฐบาล Trump บังคับใช้ข้อจำกัดการส่งออกอย่างเหมาะสมหรือไม่",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "Lawmakers are seeking answers about how Nvidia's chips made their way to China and whether the Trump administration properly enforced export controls.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางระบุว่าฝ่ายนิติบัญญัติกำลังหาคำตอบเกี่ยวกับการส่งชิป Nvidia ไปจีนและการบังคับใช้ข้อจำกัดส่งออก"
+  },
+  {
+   "รหัส": "R7",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Mortensen คาดว่านักการเมืองในกรุงวอชิงตันจะดำเนินเรื่องในปี 2570 หลังพรรคเดโมแครตเข้ารับตำแหน่ง",
+   "ผู้พูด": "Ted Mortensen",
+   "แหล่ง": "S1",
+   "คำยก": "\"My feeling is that the politicians in DC are going to get to it in 2027, when the Democrats get sworn in,\" Mortonson told Yahoo Finance. \" They want to fine [Jensen Huang].\"",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์",
+   "ถ้อยคำที่ใช้ได้": "Mortensen คาดว่านักการเมืองจะหยิบยกประเด็นนี้ในปี 2570"
+  },
+  {
+   "รหัส": "R8",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "หุ้นกลุ่มเทคโนโลยี XLK ลดลงมากกว่า 2% ในสัปดาห์นั้น แม้มีแรงดีดกลับในวันศุกร์",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "How the Nvidia saga shakes out has bled over into the rest of the AI trade, with the Tech (XLK) sector declining more than 2% for the week, despite a Friday bounce.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่า XLK ลดลงมากกว่า 2% ในสัปดาห์นั้น แม้ดีดกลับในวันศุกร์"
+  },
+  {
+   "รหัส": "R9",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Mark Lehmann กล่าวว่า นักลงทุนที่รับความเสี่ยงได้ลดความเสี่ยงลงเมื่อเข้าสู่ช่วงสิ้นปี",
+   "ผู้พูด": "Mark Lehmann รองประธาน Citizens Commercial Bank",
+   "แหล่ง": "S1",
+   "คำยก": "\"I think anybody who had risk on has taken risk off going into year-end,\" Mark Lehmann, Citizens Commercial Bank vice chair, said on Yahoo Finance's Market Hang last week.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น",
+   "ถ้อยคำที่ใช้ได้": "Lehmann มองว่านักลงทุนที่เคยรับความเสี่ยงกำลังลดความเสี่ยงลงเมื่อเข้าสู่ช่วงสิ้นปี"
+  },
+  {
+   "รหัส": "R10",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ธนาคารกลางสหรัฐฯ ขึ้นดอกเบี้ยในวันพุธ และมีสัญญาณว่าอาจขึ้นอีกสองครั้ง ซึ่งเพิ่มความกังวลว่าต้นทุนกู้ยืมสูงเกินไป",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "The Fed's Wednesday rate hike, along with signals that two more increases could follow, added to concerns that borrowing costs are becoming too expensive.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ธนาคารกลางสหรัฐฯ ขึ้นกรอบอัตราดอกเบี้ยเป้าหมาย 0.25 จุดเปอร์เซ็นต์เป็น 4–4.25% เมื่อ 9 ธ.ค. 2026"
+  },
+  {
+   "รหัส": "R11",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "มีรายงานว่า Nscale ระงับงานโครงการศูนย์ข้อมูลของ Anthropic ชั่วคราวเพราะปัญหาด้านการจัดหาเงินทุน",
+   "ผู้พูด": "ไม่ระบุในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "Those worries were compounded by reports that private cloud provider Nscale had been forced to pause work on an Anthropic (ANT) data center project due to financing issues.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่า Nscale ระงับงานโครงการศูนย์ข้อมูลของ Anthropic ชั่วคราวเนื่องจากปัญหาการจัดหาเงินทุน"
+  },
+  {
+   "รหัส": "R12",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Baird มองว่าความต้องการกำลังประมวลผลยังห่างไกลจากจุดสมดุลระหว่างอุปสงค์กับอุปทาน และการสร้างโครงสร้างพื้นฐานจะดำเนินต่อหลายปี",
+   "ผู้พูด": "Ted Mortensen จาก Baird",
+   "แหล่ง": "S1",
+   "คำยก": "\"We're not even close to the supply-demand [equilibrium] on compute. This is going to be a multiyear infrastructure build,\" Baird's Mortonson said.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์",
+   "ถ้อยคำที่ใช้ได้": "Mortensen ประเมินว่าความต้องการกำลังประมวลผลยังไม่สมดุลกับอุปทาน และคาดว่าการสร้างโครงสร้างพื้นฐานจะดำเนินต่อหลายปี"
+  },
+  {
+   "รหัส": "R13",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "นักกลยุทธ์ UBS เห็นว่าความต้องการกำลังประมวลผลยังแข็งแกร่ง และแนะนำให้ใช้ช่วงผันผวนลดการกระจุกตัวในหุ้นเทคโนโลยีขนาดใหญ่ของสหรัฐฯ และกระจายไปกลุ่มอื่น",
+   "ผู้พูด": "นักกลยุทธ์ UBS",
+   "แหล่ง": "S1",
+   "คำยก": "UBS strategists acknowledge that demand for computing power remains strong, but they recommend using market volatility to reduce heavy exposure to megacap US tech stocks and diversify into other sectors, including Industrials (XLI), Healthcare (XLV), and European equities.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น",
+   "ถ้อยคำที่ใช้ได้": "นักกลยุทธ์ UBS มองว่าความต้องการกำลังประมวลผลยังแข็งแกร่ง และแนะนำให้ผู้ลงทุนพิจารณากระจายการลงทุน"
+  },
+  {
+   "รหัส": "R14",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Ulrike Hoffmann-Burchardi เขียนว่าอัตราผลตอบแทนพันธบัตรรัฐบาลสหรัฐฯ น่าจะผ่านจุดสูงสุดแล้ว และผู้ลงทุนที่ถือพันธบัตรต่ำกว่าระดับเหมาะสมควรพิจารณาสร้างสัดส่วนลงทุนขึ้นใหม่",
+   "ผู้พูด": "Ulrike Hoffmann-Burchardi ประธานเจ้าหน้าที่การลงทุนประจำภูมิภาคอเมริกาและหัวหน้าฝ่ายหุ้นทั่วโลกของ UBS",
+   "แหล่ง": "S1",
+   "คำยก": "\"We believe that US Treasury yields have likely peaked and that investors with significant underweight exposure to bonds should consider rebuilding allocations,\" wrote Ulrike Hoffmann-Burchardi, chief investment officer Americas and Global Head of Equities at UBS.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น",
+   "ถ้อยคำที่ใช้ได้": "Hoffmann-Burchardi ประเมินว่าอัตราผลตอบแทนพันธบัตรรัฐบาลสหรัฐฯ น่าจะผ่านจุดสูงสุดแล้ว"
+  }
+ ]
+}

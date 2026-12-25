@@ -1,0 +1,489 @@
+[
+ {
+  "id": "t_3yu1vz802",
+  "kind": "gate",
+  "parent": "g_0mno6mt3h",
+  "label": "2.19 ถังจำ · เฝ้าคู่แข่ง",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "new",
+    "name": "ใหม่"
+   },
+   {
+    "id": "dup",
+    "name": "ซ้ำ"
+   }
+  ],
+  "gate": {
+   "type": "memory",
+   "bucket": "1 เฝ้า · ข่าวเว็บคู่แข่ง",
+   "keys": [
+    {
+     "from": "value",
+     "field": "url",
+     "match": "exact"
+    },
+    {
+     "from": "value",
+     "field": "title",
+     "match": "similar",
+     "percent": 85
+    }
+   ],
+   "within_days": 30,
+   "record": true,
+   "near": 3
+  },
+  "x": 2127,
+  "y": 550
+ },
+ {
+  "id": "t_z70o45802",
+  "kind": "gate",
+  "parent": "g_0mno6mt3h",
+  "label": "2.21 พักงาน · เฝ้าคู่แข่ง",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "store",
+   "color": "#3d3b36"
+  },
+  "x": 2127,
+  "y": 1691
+ },
+ {
+  "id": "t_5dvku4802",
+  "kind": "gate",
+  "parent": "g_0mno6mt3h",
+  "label": "2.20 วาล์ว · เฝ้าคู่แข่ง",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "valve",
+   "open": true
+  },
+  "x": 2352,
+  "y": 162
+ },
+ {
+  "id": "t_6o4hp1a71",
+  "kind": "gate",
+  "parent": null,
+  "label": "ส่งไป เฝ้า 2 ตั้งประเด็น · ข้อเสนอข่าว",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [],
+  "gate": {
+   "type": "send",
+   "factory": "เฝ้า 2 ตั้งประเด็น",
+   "inbox": "t_azq13y07b"
+  },
+  "x": 3419,
+  "y": 1344
+ },
+ {
+  "id": "t_3rwrje9jv",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 104,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_r8lkttcea",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 348,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_l9tgo9exh",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 566,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_0gmrn3hvx",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 810,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_gefnuknzd",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1247,
+  "y": 1052,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_6zqvgxswr",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1165,
+  "y": 139,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_6s95j7wfn",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1165,
+  "y": 348,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_vvsl2ygd0",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1165,
+  "y": 566,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_l87w13ff2",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1247,
+  "y": 1985,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_rgly35jcg",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1247,
+  "y": 1714,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_8tflkxl9h",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1247,
+  "y": 1495,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_6y8jlinar",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1247,
+  "y": 1297,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_5x5vzbt38",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 693,
+  "y": 1270,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_mrl7c6uxg",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 1052,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_luacstuo2",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 1486,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_p1hglsw5s",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 1714,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_qk6ciby4x",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 667,
+  "y": 1950,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_uz6iqpbmr",
+  "parent": "g_0mno6mt3h",
+  "label": "กล่อง Backup",
+  "x": 1222,
+  "y": 810,
+  "inputs": [],
+  "outputs": [],
+  "kind": "gate",
+  "gate": {
+   "type": "backup"
+  }
+ },
+ {
+  "id": "t_z4q3r263d",
+  "kind": "gate",
+  "parent": "g_337ha563d",
+  "label": "1.2 จองคิว · แจกข่าว ryt9",
+  "x": 356,
+  "y": 108,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "got",
+    "name": "ได้คิว"
+   },
+   {
+    "id": "none",
+    "name": "หมดคิว"
+   }
+  ],
+  "gate": {
+   "type": "claim",
+   "bucket": "v2 · ข่าว ryt9 ที่จองแล้ว",
+   "list": "ข่าว",
+   "key": "url",
+   "take": 1,
+   "within_days": 30
+  }
+ },
+ {
+  "id": "t_vo5weh63d",
+  "kind": "gate",
+  "parent": "g_337ha563d",
+  "label": "1.3 เช็กซ้ำ · หัวข้อ ryt9",
+  "x": 633,
+  "y": 110,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "new",
+    "name": "ใหม่"
+   },
+   {
+    "id": "dup",
+    "name": "ซ้ำ"
+   }
+  ],
+  "gate": {
+   "type": "memory",
+   "bucket": "v2 · หัวข้อข่าว ryt9",
+   "keys": [
+    {
+     "from": "value",
+     "field": "หัวข้อกับวัน",
+     "match": "exact"
+    }
+   ],
+   "within_days": 30,
+   "record": true,
+   "near": 3
+  }
+ },
+ {
+  "id": "t_94utiq63d",
+  "kind": "gate",
+  "parent": "g_337ha563d",
+  "label": "1.5 พักงาน · v2",
+  "x": 1247,
+  "y": 451,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "store",
+   "color": "#3d3b36"
+  }
+ },
+ {
+  "id": "t_4jlac1v6x",
+  "parent": "g_pp13v6ctd",
+  "label": "Timer ทุก 1 ชม. · เริ่ม 3.1",
+  "x": 397,
+  "y": 163,
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "tick",
+    "name": "ถึงเวลา"
+   }
+  ],
+  "kind": "gate",
+  "gate": {
+   "type": "clock",
+   "every_minutes": 60
+  }
+ },
+ {
+  "id": "t_cab256w1",
+  "kind": "gate",
+  "parent": null,
+  "label": "🗂 ตู้เอกสาร · ข่าวรอส่ง เฝ้า 2",
+  "x": 3112,
+  "y": 1314,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ส่งออก"
+   }
+  ],
+  "gate": {
+   "type": "store",
+   "mode": "cabinet",
+   "note": "nt_d43335ecc3254f3a",
+   "field": "title",
+   "room": 10,
+   "keep_days": 7
+  }
+ }
+]

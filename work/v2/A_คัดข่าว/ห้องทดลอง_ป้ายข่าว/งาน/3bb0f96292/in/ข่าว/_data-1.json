@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861456",
+    "title": "สหรัฐฯ เดินหน้าออกกฎหมายแบนรถยนต์จีนถึงปี 2585 ด้าน Mercedes-Benz-UAW ประกาศหนุนเต็มที่"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_776dde8c60ef6f4b5fcd",
+        "label": "https://www.ryt9.com/s/iq/12861486",
+        "at": "2026-12-04T09:59:11.135000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861486"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_cdb68130732d0b760a03",
+        "label": "https://www.ryt9.com/s/iq/12861463",
+        "at": "2026-12-04T09:59:21.030000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861463"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_93abeecba58c66166009",
+        "label": "https://www.ryt9.com/s/iq/12861471",
+        "at": "2026-12-04T09:59:19.225000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861471"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

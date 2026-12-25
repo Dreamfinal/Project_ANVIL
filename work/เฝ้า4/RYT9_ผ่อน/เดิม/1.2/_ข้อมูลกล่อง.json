@@ -1,0 +1,28 @@
+{
+ "id": "b_1fvi330e4",
+ "label": "1.2 นักเขียนข่าวไทย",
+ "agent": {
+  "id": "ag_62d3aae200426ee1",
+  "name": "1.2 นักเขียนข่าวไทย",
+  "rev": "cb055f72f1131b0a31888ce5696518bfc2d1ee6d6fa09669d5a089257845d8fa"
+ },
+ "model": "gpt-6-luna",
+ "effort": "high",
+ "examples": [
+  {
+   "name": "คู่มือการเขียนข่าวไทย.md",
+   "sha256": "4b6a4f26e6a56aaabcfb1526b5b8a0ea7ab458139b82d6a7580973ab46e7f9ec",
+   "size": 31170
+  }
+ ],
+ "rules": {
+  "name": "w4_desk.py",
+  "sha256": "3ca5a0be3fd6039e4a6d923e9d092d99abb70421b7626dbe8dc7112a978a6756",
+  "size": 58914
+ },
+ "schema": {
+  "name": "นักเขียนข่าวไทย.schema.json",
+  "sha256": "1c9477dac9995593242ddb23057eb61f1a4613c04cd704679d7d063a19ffc58a",
+  "size": 1841
+ }
+}

@@ -1,0 +1,90 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "มากกว่า 270 เที่ยวบิน",
+  "คำยกต้นทาง": "IndiGo cancelled over 270 flights scheduled for Monday",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.business-standard.com.md · ย่อหน้าแรก",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "คืนเงินเต็มจำนวน หรือเปลี่ยนเที่ยวบินฟรีในเส้นทางเดิม",
+  "คำยกต้นทาง": "IndiGo has offered passengers affected by the cancellations on December 14 the option of a full refund or a free rescheduling of their journey on the same sector.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.business-standard.com.md · Refunds and rescheduling for affected passengers",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ราว 12% ของเที่ยวบินตามกำหนดวันจันทร์",
+  "คำยกต้นทาง": "The Ministry of Civil Aviation said around 12 per cent of IndiGo's scheduled flights on Monday were cancelled following the worldwide Microsoft Azure outage",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.business-standard.com.md · Government monitoring situation",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "พบข้อบ่งชี้ความเสียหายของหน่วยความจำใน Host Agent ซึ่งมีส่วนทำให้เกิดความขัดข้อง; การตรวจสอบการเปลี่ยนแปลงและกลไกที่แน่ชัดยังดำเนินอยู่",
+  "คำยกต้นทาง": "Our investigation later identified indications of memory corruption within the agent, which contributed to the observed failures. … However, our investigation into the precise change and underlying mechanism responsible for the memory corruption remains ongoing.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-3-azure.status.microsoft.md · What happened / What we know so far",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "แจ้งเวลา 6:55 น. ว่าระบบทำงานแล้วและบริการทยอยมีเสถียรภาพ พร้อมขอให้ตรวจสถานะเที่ยวบินก่อนเดินทางไปสนามบิน",
+  "คำยกต้นทาง": "In an update posted on X at 6:55 am, IndiGo said its systems were up and running and services were progressively stabilising. … We also request customers to keep checking their flight status on our website or mobile app before heading to the airport, as operational updates may continue.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.business-standard.com.md · ย่อหน้าอัปเดต IndiGo บน X",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T6": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "กระทรวงระบุว่าจะผลักดันให้คืนเงินเต็มจำนวนโดยเร็วที่สุด",
+  "คำยกต้นทาง": "The ministry also said it would ensure that IndiGo issued full refunds for cancelled flights as quickly as possible.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.business-standard.com.md · Government monitoring situation",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B1-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "คืนเงินเต็มจำนวน หรือย้ายไปเที่ยวบินอื่นฟรีในเส้นทางเดิม",
+  "คำยกต้นทาง": "Impacted customers, for today, can either take a full refund or a free move on the same sector.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B1-1-www.indiatoday.in.md · WHAT ARE THE REFUND AND RESCHEDULING OPTIONS?",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B1-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ใช้เว็บไซต์หรือแอปของ IndiGo จัดการการจอง โดยกรอกรหัสการจองในหน้า Plan B และตรวจตัวเลือกของเที่ยวบิน",
+  "คำยกต้นทาง": "They can visit the airline's Plan B page, enter their booking reference number and other required details, and check the options available for their flight.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B1-1-www.indiatoday.in.md · HOW TO CLAIM REFUND OR RESCHEDULE YOUR FLIGHT?",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B2-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "จัดอาหารและเครื่องดื่มระหว่างรอเที่ยวบินทดแทนให้ผู้โดยสารที่มาถึงสนามบินเพื่อเที่ยวบินเดิมแล้ว เมื่อเข้าเงื่อนไขตามข้อ 3.3.2",
+  "คำยกต้นทาง": "Additionally, the airline shall provide them facilities at the airport in accordance with Para 3.8.1 (a) … Meals and refreshments in relation to waiting time.",
+  "ตำแหน่งต้นทาง": "https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=iframeAttachView#page=5 · DGCA CAR ข้อ 3.3.2 และ 3.8.1(a)",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B2-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ไม่ต้องจ่ายค่าชดเชยในกรณียกเลิกจากเหตุพิเศษนอกเหนือการควบคุมของสายการบิน ตามเงื่อนไขข้อ 1.4 และ 1.5",
+  "คำยกต้นทาง": "No such compensation shall be payable to any of the affected passengers in case the cancellations occur due to extraordinary circumstances beyond the control of the airline (as described in Para 1.4 and Para 1.5) even if all reasonable measures had been taken by the airline.",
+  "ตำแหน่งต้นทาง": "https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=iframeAttachView#page=5 · DGCA CAR ข้อ 3.3.4 และข้อ 1.4–1.5",
+  "ยืนยันคำยก": "หน้าเว็บที่เปิด",
+  "กติกาย้าย": ""
+ },
+ "B2-3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "เอกสารระบุอาหารและเครื่องดื่มระหว่างรอเที่ยวบินทดแทนในกรณียกเลิก; โรงแรมพร้อมการเดินทางรับส่งกล่าวถึงกรณีล่าช้าตามระยะเวลา และไม่ได้ยืนยันการคืนค่าใช้จ่ายส่วนตัว",
+  "คำยกต้นทาง": "In case of cancellation, the airlines shall either provide alternate flight or provide compensation in addition to the full refund of air ticket. Additionally, the airline shall provide meals and refreshments to the passengers who have already reported for their original flight at the airport while waiting for the alternate flight. … In case of delay in flight, the airline is required to provide meals and refreshments, an alternate flight/full refund of ticket to the passenger or hotel accommodation (including transfers) depending on the total flight delay.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B2-2-www.pib.gov.in.md · Under the provisions of said CAR, ข้อ I และ II",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ }
+}

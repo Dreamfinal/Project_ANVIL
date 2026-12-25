@@ -1,0 +1,84 @@
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว 89b5 =====
+หัวข่าว: AT&T pays US$59 million to settle state lawsuits over data breaches
+WASHINGTON – AT&T on Dec 17 agreed to a settlement with 43 state attorneys general to resolve allegations the telecom firm failed to protect its customers’ personal information from two major data breaches.
+
+The states – led by Illinois, Maryland, New York and Texas – said the breaches exposed tens of millions of AT&T customers’ data, including Social Security numbers and personal call and text logs.
+
+The states said between June 2019 and May 2020, data containing more than 70 million records of mostly former AT&T customers, including 39 million Social Security numbers, was hacked and partially made public and a second breach occurred in April 2024, when hackers used stolen credentials to access an AT&T workspace on a third-party cloud platform.
+
+The hackers accessed the call and text logs of nearly all AT&T’s wireless customers and customers of mobile virtual network operators using AT&T’s wireless network, the states said.
+
+“We’ve agreed to resolve this matter and are making substantial investments to help prevent similar incidents in the future. We remain committed to protecting our customers’ data,” AT&T said.
+
+AT&T under the settlement agreed to maintain a comprehensive Information Security Program, adopt a written incident response plan to promptly respond to data breaches, and implement a risk-based penetration testing and vulnerability management programme.
+
+AT&T also agreed to provide annual training on protecting customers’ personal information, including phishing and social engineering training and adopt a system to track significant system events to reconstruct the actions of bad actors and understand vulnerabilities.
+
+The US telecom sector has been a focus of hackers and Chinese spying, an effort known as Salt Typhoon to infiltrate American telecommunications companies and steal data about US calls disclosed in 2024. REUTERS
+
+===== ข่าว dd52 =====
+หัวข่าว: Netflix wins US rights for 2030 and 2034 World Cup, FIFA confirms
+Dec 17 : Netflix has won the English and Spanish language rights in the United States for the 2030 and 2034 World Cup tournaments, FIFA and the streaming service confirmed on Thursday.
+
+The deal, flagged in media reports last week, will put the world's most-watched soccer tournament behind a paywall in the United States.
+
+FIFA said in a press release that Netflix would provide free access for in-person watch parties through partnerships with community organisations and commercial establishments.
+
+FIFA President Gianni Infantino called the eight-year partnership, which includes the previously announced deal for Netflix to broadcast the 2027 and 2031 editions of the Women's World Cup in the United States, a "landmark agreement" that would fuel the growth of the sport in the country.
+
+"Netflix presented an outstanding vision for the coverage and promotion of the next two editions of the FIFA World Cup in the United States – a vision that also extends to next year’s FIFA Women’s World Cup in Brazil and the 2031 edition," said Infantino.
+
+As part of the agreement, all 104 matches in each of the next two men's World Cup tournaments will be available across all Netflix subscription tiers in both English and Spanish.
+
+When FIFA opened the bidding process in October it said it was open to "innovative approaches" to reach large audiences. According to FIFA, the 2026 World Cup averaged 13.5 million viewers per match on traditional television and streaming platforms in the United States, up 166 per cent on the 2022 World Cup in Qatar.
+
+Fox held the exclusive English-language FIFA broadcast rights in the United States for the last three World Cups, including the 2026 ​edition that was co-hosted by the US, Canada and Mexico, while Telemundo held the Spanish-language rights ​during that same time.
+
+The 2030 World Cup will be co-hosted by Morocco, Portugal and Spain, while the 2034 event will be held in Saudi Arabia.
+
+Fox said last week that FIFA had informed it that it would not retain the US English-language rights.
+
+"We are disappointed by the decision, as we firmly believe that when you’re entrusted with a global event as special as the FIFA World Cup, your job is to leave it better than you found it," Fox Sports said in a statement.
+
+"We have done that for more than a decade, elevating both the men’s and women’s tournaments to new heights and fueling the growth of soccer in the U.S. That momentum is now in jeopardy.
+
+"When you hide the beautiful game behind an exclusive paywall, it significantly reduces accessibility and makes the global event costlier for the American consumer.”
+
+===== ข่าว f665 =====
+หัวข่าว: Japan’s Nagano ski resorts suffer snowless seasons due to warm weather
+NAGANO – Ski resorts across Nagano Prefecture, including the Hakuba and Nozawa areas, many of which attract large numbers of skiers and snowboarders from abroad, are grappling with a critical lack of snow.
+
+Persistently high temperatures in December have prevented a substantial amount of snowfall, causing many resorts to suspend operations or delay season openings.
+
+“There is no use complaining about the weather, but I really hope there will be snowfall soon,” said a manager at the Nozawa Onsen Mountain Resort in northern Nagano Prefecture on Dec 14. At the time, it had been a rainy day, and the ground of its slopes was exposed with no snow in sight.
+
+The resort opened for ski season on Dec 2 on some of its slopes, but high temperatures persisted in the following days, causing the snow to melt and prompting the resort’s decision to close on Dec 6. In the meantime, the ski lifts have operated as sightseeing gondola cars until there is enough snowfall for skiing.
+
+According to the Nagano Local Meteorological Office, heavy snowfall was observed in some areas in the prefecture in late November, but the winter pressure pattern weakened in the following days.
+
+There has been no snow accumulation in 13 areas, including the Nozawa Onsen area, which typically will see 31 centimetres of snow in a normal year, as well as the Otari and Iiyama areas.
+
+In the Hakuba area, a famous and popular ski spot among foreign tourists, the situation is particularly serious. Most ski slopes are not operating, with only limited areas open for skiing. If the situation continues, it could negatively affect the local economy.
+
+According to the meteorological office, cold and warm air masses are expected to alternate over the prefecture in cycles of several days through the end of the year, and conditions are likely to remain this way. Even if it snows, snow may not accumulate. THE JAPAN NEWS/ASIA NEWS NETWORK
+
+===== ข่าว d150 =====
+หัวข่าว: Qualcomm ยืนยันแผนลดพนักงานทั่วโลก เซ่นตลาดชิปสมาร์ตโฟนซบเซา
+ควอลคอมม์ (Qualcomm) ผู้ผลิตชิปสมาร์ตโฟนรายใหญ่ของโลก เปิดเผยแผนปรับลดพนักงานทั่วโลกในเอกสารที่ยื่นต่อตลาดหลักทรัพย์ลอนดอน (LSE) วันนี้ (18 ธ.ค.) ซึ่งเป็นส่วนหนึ่งของการเปิดเผยข้อมูลเกี่ยวกับการเข้าซื้อกิจการอัลฟาเวฟ (Alphawave) บริษัทชิปจากอังกฤษ เมื่อปีที่ผ่านมา
+
+ควอลคอมม์ระบุว่า บริษัทคาดว่าจะเลิกจ้างพนักงานของอัลฟาเวฟที่ปัจจุบันเข้ามาอยู่ภายใต้ควอลคอมม์ประมาณ 5% แม้ก่อนหน้านี้จะไม่ได้คาดว่าจะมีการปรับลดพนักงานของบริษัทดังกล่าวอย่างมีนัยสำคัญก็ตาม ทั้งนี้ ควอลคอมม์ไม่ได้เปิดเผยจำนวนตำแหน่งงานทั้งหมดที่จะได้รับผลกระทบจากการปรับลดพนักงานทั่วโลก
+
+ก่อนหน้านี้ สำนักข่าวรอยเตอร์รายงานเมื่อเดือนต.ค. โดยอ้างบันทึกภายในของคริสเตียโน อามอน ประธานเจ้าหน้าที่บริหารของบริษัทว่า ควอลคอมม์เตรียมปรับลดพนักงานทั่วโลกหลังการประเมินผลการทำงานประจำปี ภายใต้แผนปรับลดพนักงานโดยพิจารณาจากผลการปฏิบัติงาน
+
+รายงานระบุว่า การปรับลดพนักงานครั้งนี้เกิดขึ้นในช่วงที่ควอลคอมม์เผชิญแรงกดดันจากตลาดสินค้าอิเล็กทรอนิกส์สำหรับผู้บริโภคที่ซบเซาลงในปีนี้ โดยราคาเมมโมรีที่พุ่งสูงขึ้นส่งผลกระทบต่อความต้องการซื้อในตลาดสำคัญ
+
+เมื่อเดือนพ.ย.ที่ผ่านมา ควอลคอมม์รายงานยอดขายชิปสมาร์ตโฟนในไตรมาส 4 ปีงบการเงิน 2569 ต่ำกว่าที่นักวิเคราะห์คาดการณ์ไว้ เนื่องจากอุปสงค์ที่อ่อนแอและรายได้จากธุรกิจที่เกี่ยวข้องกับแอปเปิ้ล (Apple) ลดลง ส่งผลให้ราคาหุ้นของบริษัทปรับตัวลง
+
+ทั้งนี้ ราคาหุ้นควอลคอมม์ลดลงประมาณ 1.78% นับตั้งแต่ต้นปีนี้
+
+โดย วรวิชญ์ สิทธิวัง/พสิษฐ์ อุ่นเมตตาจิต

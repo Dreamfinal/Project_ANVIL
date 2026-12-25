@@ -1,0 +1,341 @@
+{
+ "ข่าว": "d9dd47172e",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=article-ssr-frontend-pulse_little-text-block",
+   "ผู้ออกเอกสาร": "www.tsmc.com",
+   "ชื่อเอกสาร": "TSMC Arizona - Taiwan Semiconductor Manufacturing Company Limited",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B2-1-www.tsmc.com.md",
+    "ต้นฉบับ/กิ่ง-B2-1-1-TSMC-AZ-Supplier-Diversity-Intake-NOV-2024.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B2"
+  },
+  "S2": {
+   "url": "https://assets.comptroller.texas.gov/open-data/jeti/J0055/J0055-tsmcarizona-collegestation-rec.pdf#page=6",
+   "ผู้ออกเอกสาร": "assets.comptroller.texas.gov",
+   "ชื่อเอกสาร": "JETIrouting-r11032026.pdf",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [],
+   "ดึง": "ดึงไม่เสร็จใน 80 วินาที",
+   "กิ่ง": "B2"
+  },
+  "S3": {
+   "url": "https://assets.comptroller.texas.gov/open-data/jeti/J0055/J0055-tsmcarizona-collegestation-rec.pdf#page=98",
+   "ผู้ออกเอกสาร": "assets.comptroller.texas.gov",
+   "ชื่อเอกสาร": "JETIrouting-r11032026.pdf",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [],
+   "ดึง": "ดึงไม่เสร็จใน 80 วินาที",
+   "กิ่ง": "B2"
+  },
+  "S4": {
+   "url": "https://pr.tsmc.com/english/news/2033",
+   "ผู้ออกเอกสาร": "TSMC",
+   "ชื่อเอกสาร": "TSMC Announces Intention to Build and Operate an Advanced Semiconductor Fab in the United States",
+   "วันที่เผยแพร่": "2020/05/15",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B9-1-pr.tsmc.com.md",
+    "ต้นฉบับ/กิ่ง-B9-1-1-NEWS-FILE-EN.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B9"
+  },
+  "S5": {
+   "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm",
+   "ผู้ออกเอกสาร": "TSMC",
+   "ชื่อเอกสาร": "TSMC Arizona",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B9-2-www.tsmc.com.md",
+    "ต้นฉบับ/กิ่ง-B9-2-1-TSMC-AZ-Supplier-Diversity-Intake-NOV-2024.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B9"
+  },
+  "S6": {
+   "url": "https://pr.tsmc.com/english/news/2977",
+   "ผู้ออกเอกสาร": "TSMC",
+   "ชื่อเอกสาร": "TSMC Announces Updates for TSMC Arizona",
+   "วันที่เผยแพร่": "2022/12/06",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B10-1-pr.tsmc.com.md",
+    "ต้นฉบับ/กิ่ง-B10-1-1-TSMC-Arizona-Announcements-Press-Release-with-event-and-quot.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B10"
+  },
+  "S7": {
+   "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+   "ผู้ออกเอกสาร": "TSMC",
+   "ชื่อเอกสาร": "TSMC Arizona",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B16-1-www.tsmc.com.md",
+    "ต้นฉบับ/กิ่ง-B16-1-1-TSMC-AZ-Supplier-Diversity-Intake-NOV-2024.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B16"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "B2-1",
+   "หัวข้อ": "ขอบเขตยอด 265,000 ล้านดอลลาร์",
+   "ข้อความ": "TSMC ระบุว่าแผนลงทุนใน Arizona ขยายจาก 12,000 ล้านดอลลาร์เป็น 265,000 ล้านดอลลาร์ และแผนปัจจุบันใน Arizona รวมโรงงานผลิตเวเฟอร์ 6 แห่ง โรงงานบรรจุภัณฑ์ขั้นสูง 2 แห่ง และศูนย์วิจัยและพัฒนา 1 แห่ง",
+   "แหล่ง": "S1",
+   "คำยก": "expanded from $12 billion to $265 billion",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B2"
+  },
+  {
+   "หัวข้อ": "อ่านเพิ่มจากหน้าเดิม",
+   "ข้อความ": "บริษัทประกาศเจตนาจะสร้างโรงงานผลิตเวเฟอร์ลอจิกเพิ่มอีกหลายแห่งในรัฐแอริโซนา รวมถึงโรงงานบรรจุภัณฑ์ขั้นสูง เพื่อรองรับความต้องการที่แข็งแกร่งจากลูกค้าในสหรัฐฯ",
+   "แหล่ง": "S1",
+   "คำยก": "In July 2026, the company announced intent to build several more semiconductor logic wafer fabs for 2-nanometer and below technologies, as well as advanced packaging fabs, to support strong US customer demand.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "รหัส": "B2-4",
+   "กิ่ง": "B2"
+  },
+  {
+   "หัวข้อ": "ขอบเขตยอด 265,000 ล้านดอลลาร์",
+   "ข้อความ": "TSMC ระบุว่าแผนลงทุนใน Arizona ขยายจาก 12,000 ล้านดอลลาร์เป็น 265,000 ล้านดอลลาร์ และแผนปัจจุบันใน Arizona รวมโรงงานผลิตเวเฟอร์ 6 แห่ง โรงงานบรรจุภัณฑ์ขั้นสูง 2 แห่ง และศูนย์วิจัยและพัฒนา 1 แห่ง",
+   "แหล่ง": "S1",
+   "คำยก": "expanded from $12 billion to $265 billion",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "รหัส": "B9-3",
+   "กิ่ง": "B9",
+   "คัดลอกจาก": "B2-1"
+  },
+  {
+   "หัวข้อ": "อ่านเพิ่มจากหน้าเดิม",
+   "ข้อความ": "TSMC ระบุว่าโรงงานในแอริโซนาจะใช้เทคโนโลยี 5 นาโนเมตร มีกำลังผลิต 20,000 เวเฟอร์ต่อเดือน และวางแผนเริ่มก่อสร้างในปี 2021 โดยตั้งเป้าเริ่มผลิตในปี 2024",
+   "แหล่ง": "S4",
+   "คำยก": "This facility, which will be built in Arizona, will utilize TSMC’s 5-nanometer technology for semiconductor wafer fabrication, have a 20,000 semiconductor wafer per month capacity, create over 1,600 high-tech professional jobs directly, and thousands of indirect jobs in the semiconductor ecosystem. Construction is planned to start in 2021 with production targeted to begin in 2024.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "รหัส": "B9-4",
+   "กิ่ง": "B9"
+  },
+  {
+   "หัวข้อ": "อ่านเพิ่มจากหน้าเดิม",
+   "ข้อความ": "TSMC ระบุว่าจะใช้เงินกับโครงการนี้ประมาณ 12,000 ล้านดอลลาร์สหรัฐระหว่างปี 2021 ถึง 2029",
+   "แหล่ง": "S4",
+   "คำยก": "TSMC’s total spending on this project, including capital expenditure, will be approximately US$12 billion from 2021 to 2029.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "รหัส": "B9-5",
+   "กิ่ง": "B9"
+  },
+  {
+   "รหัส": "B10-1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "TSMC ระบุว่าโรงงานแรกเริ่มผลิตปริมาณมากด้วยเทคโนโลยี N4 ในไตรมาส 4 ปี 2024",
+   "แหล่ง": "S5",
+   "คำยก": "High-volume production on N4 process technology started in Q4 2024.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B10"
+  },
+  {
+   "รหัส": "B10-2",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "TSMC ระบุว่าโครงสร้างโรงงานที่สองสร้างเสร็จในปี 2025 และตั้งเป้าผลิตปริมาณมากด้วยเทคโนโลยี N3 ในครึ่งหลังปี 2027",
+   "แหล่ง": "S5",
+   "คำยก": "Construction was completed on the fab structure in 2025. Volume production on N3 process technology targeted for the second-half of 2027.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B10"
+  },
+  {
+   "รหัส": "B10-3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "TSMC ประกาศในปี 2022 ว่าโรงงานแรกมีกำหนดเริ่มผลิต N4 ในปี 2024 และเริ่มก่อสร้างโรงงานที่สองซึ่งมีกำหนดผลิตเทคโนโลยี 3 นาโนเมตรในปี 2026",
+   "แหล่ง": "S6",
+   "คำยก": "Dec. 6, 2022 – TSMC (TWSE: 2330, NYSE: TSM) today announced … first fab, which is scheduled to begin production of N4 process technology in 2024 … started the construction of a second fab … scheduled to begin production of 3nm process technology in 2026.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B10"
+  },
+  {
+   "หัวข้อ": "ขอบเขตยอด 265,000 ล้านดอลลาร์",
+   "ข้อความ": "TSMC ระบุว่าแผนลงทุนใน Arizona ขยายจาก 12,000 ล้านดอลลาร์เป็น 265,000 ล้านดอลลาร์ และแผนปัจจุบันใน Arizona รวมโรงงานผลิตเวเฟอร์ 6 แห่ง โรงงานบรรจุภัณฑ์ขั้นสูง 2 แห่ง และศูนย์วิจัยและพัฒนา 1 แห่ง",
+   "แหล่ง": "S1",
+   "คำยก": "expanded from $12 billion to $265 billion",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "รหัส": "B10-4",
+   "กิ่ง": "B10",
+   "คัดลอกจาก": "B2-1"
+  },
+  {
+   "รหัส": "B17-1",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "TSMC ระบุว่าโรงงานแห่งที่สองตั้งเป้าเริ่มผลิตปริมาณมากด้วยเทคโนโลยี N3 ในครึ่งหลังปี 2027",
+   "แหล่ง": "S7",
+   "คำยก": "Volume production on N3 process technology targeted for the second-half of 2027.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์",
+   "กิ่ง": "B17"
+  },
+  {
+   "รหัส": "B17-2",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "TSMC ระบุว่าโรงงานแห่งที่สามมีกำหนดเริ่มผลิตปริมาณมากภายในสิ้นทศวรรษนี้",
+   "แหล่ง": "S7",
+   "คำยก": "Targeting volume production by the end of the decade.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์",
+   "กิ่ง": "B17"
+  },
+  {
+   "รหัส": "B17-3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "TSMC ระบุว่าเริ่มขั้นตอนก่อสร้างเบื้องต้นของโรงงานแห่งที่สี่และโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกในช่วงต้นปี 2026",
+   "แหล่ง": "S7",
+   "คำยก": "In early 2026, the company started initial stages of construction.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B17"
+  },
+  {
+   "หัวข้อ": "อ่านเพิ่มจากหน้าเดิม",
+   "ข้อความ": "TSMC เริ่มก่อสร้างโรงงานแห่งที่สามในเดือนเมษายน 2025 โดยวางให้ใช้เทคโนโลยี N2 และ A16",
+   "แหล่ง": "S7",
+   "คำยก": "In April 2025, TSMC broke ground on the site of the third fab, slated for N2 and A16 process technologies.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "รหัส": "B17-5",
+   "กิ่ง": "B17"
+  }
+ ],
+ "กิ่ง": [
+  {
+   "รหัส": "B2",
+   "คำถาม": "ถ้าเทียบกับคำมั่นลงทุน 265,000 ล้านดอลลาร์สหรัฐในสหรัฐฯ โรงงาน Brazos มูลค่า 22,600 ล้านดอลลาร์เป็นส่วนหนึ่งของยอดนั้นหรือเป็นเงินลงทุนเพิ่ม?",
+   "ความต้องการแฝง": "เข้าใจขนาดเงินลงทุนใหม่โดยไม่บวกซ้ำกับคำมั่นเดิมหรือเข้าใจผิดว่าบริษัทเพิ่มงบลงทุนเท่ากับมูลค่าโครงการทั้งหมด",
+   "ผล": "ได้บางส่วน",
+   "สถานะหลักฐาน": "ตรวจผ่าน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [
+    "B2-1",
+    "B2-4"
+   ],
+   "คำค้นที่ใช้": [
+    "TSMC US$265 billion US investment commitment Brazos County US$22.6 billion included project scope",
+    "TSMC Texas Brazos $22.6 billion project capital expenditure included 2025 US investment commitment",
+    "site:tsmc.com $265 billion investment United States Arizona 2025 commitment"
+   ],
+   "ช่องว่าง": "ยังไม่พบเอกสารที่ระบุโดยตรงว่าโครงการ Brazos รวมอยู่ในยอดรวมการลงทุนทั่วสหรัฐฯ 265,000 ล้านดอลลาร์หรือไม่ หรือแจกแจงว่ายอดดังกล่าวนับช่วงเวลาและโครงการใดบ้างนอกเหนือจากแผน Arizona · มี 2 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+   "ตอบแล้วเมื่อ": "พบเอกสาร TSMC หรือประกาศทางการก่อนวันที่ 2026-12-16 ที่ระบุชัดว่าโครงการ Brazos อยู่ในหรือนอกคำมั่น 265,000 ล้านดอลลาร์ พร้อมนิยามและช่วงเวลาของตัวเลขทั้งสอง"
+  },
+  {
+   "รหัส": "B9",
+   "คำถาม": "แผนโรงงานในแอริโซนาที่ขยายจาก 12,000 ล้านดอลลาร์เป็น 265,000 ล้านดอลลาร์ เพิ่มองค์ประกอบโครงการอะไรจากแผนแรกบ้าง?",
+   "ความต้องการแฝง": "จะเข้าใจว่าการขยายวงเงินสะท้อนการเพิ่มขอบเขตโครงการอย่างไร โดยไม่สับสนกับการลงทุนที่เท็กซัส",
+   "ผล": "ได้บางส่วน",
+   "สถานะหลักฐาน": "ตรวจผ่าน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [
+    "B9-3",
+    "B9-4",
+    "B9-5"
+   ],
+   "คำค้นที่ใช้": [
+    "TSMC Arizona original $12 billion plan expanded $265 billion project scope",
+    "site:pr.tsmc.com Arizona $12 billion 2020 fab 5nm production 2024 TSMC announcement"
+   ],
+   "ช่องว่าง": "มี 1 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+   "ตอบแล้วเมื่อ": "องค์ประกอบที่เพิ่มจากแผนแรก"
+  },
+  {
+   "รหัส": "B10",
+   "คำถาม": "โรงงานแห่งแรกและแห่งที่สองในแอริโซนามีความคืบหน้าตามหมุดหมายที่ TSMC เคยประกาศไว้อย่างไร?",
+   "ความต้องการแฝง": "จะใช้ความคืบหน้าในอดีตเป็นฐานประเมินความเร็วของแผนลงทุนที่ขยายขึ้น",
+   "ผล": "ได้คำตอบ",
+   "สถานะหลักฐาน": "ตรวจผ่าน",
+   "คำตอบสั้น": "ในปี 2022 TSMC วางกำหนดให้โรงงานแรกเริ่มผลิต N4 ในปี 2024 และโรงงานที่สองเริ่มผลิต 3 นาโนเมตรในปี 2026 ข้อมูลสถานะปัจจุบันระบุว่าโรงงานแรกเริ่มผลิตปริมาณมากในไตรมาส 4 ปี 2024 ส่วนโครงสร้างโรงงานที่สองเสร็จในปี 2025 และตั้งเป้าเริ่มผลิตปริมาณมากในครึ่งหลังปี 2027",
+   "ข้อเท็จจริง": [
+    "B10-1",
+    "B10-2",
+    "B10-3",
+    "B10-4"
+   ],
+   "คำค้นที่ใช้": [
+    "TSMC Arizona first fab N4 production second fab N3 construction milestones"
+   ],
+   "ช่องว่าง": "",
+   "ตอบแล้วเมื่อ": "วันที่เริ่มผลิตและสถานะก่อสร้างตามหมุดหมาย"
+  },
+  {
+   "รหัส": "B17",
+   "คำถาม": "หลังกรอบลงทุนเดิมปี 2021–2029 TSMC ระบุหมุดหมายการลงทุนในแอริโซนาที่ต้องทำให้เสร็จในปีใดบ้าง?",
+   "ความต้องการแฝง": "เห็นลำดับกำหนดการที่บริษัทเปิดเผย เพื่อใช้ติดตามความคืบหน้าของโครงการระยะยาว",
+   "ผล": "ได้บางส่วน",
+   "สถานะหลักฐาน": "ตรวจผ่าน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [
+    "B17-1",
+    "B17-2",
+    "B17-3",
+    "B17-5"
+   ],
+   "คำค้นที่ใช้": [
+    "TSMC Arizona investment project milestones annual report",
+    "TSMC Arizona construction schedule investor relations",
+    "site:investor.tsmc.com Arizona fab milestones 2027 2028",
+    "site:tsmc.com Arizona third fab volume production end of decade fourth fab construction"
+   ],
+   "ช่องว่าง": "เอกสารที่พบไม่ระบุปีที่โรงงานแห่งที่สี่หรือโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกจะแล้วเสร็จ และเป้าหมายของโรงงานแห่งที่สามระบุเพียงภายในสิ้นทศวรรษ",
+   "ตอบแล้วเมื่อ": "ปีและหมุดหมายของโครงการ"
+  }
+ ],
+ "ดึงไม่ได้": [
+  {
+   "url": "https://assets.comptroller.texas.gov/open-data/jeti/J0055/J0055-tsmcarizona-collegestation-rec.pdf#page=6",
+   "เหตุ": "ดึงไม่เสร็จใน 80 วินาที"
+  },
+  {
+   "url": "https://assets.comptroller.texas.gov/open-data/jeti/J0055/J0055-tsmcarizona-collegestation-rec.pdf#page=98",
+   "เหตุ": "ดึงไม่เสร็จใน 80 วินาที"
+  },
+  {
+   "url": "https://pr.tsmc.com/english/news/2977",
+   "เหตุ": "ดึงไม่ได้ (http=403)"
+  },
+  {
+   "url": "https://pr.tsmc.com/english/news/3210?tblci=GiBy9_dtETuHtZYdE1JfBhD5IneMO5YnQ3uw9CCvVmlrYCDwvUco6qj_y4TU36_sATD18mk",
+   "เหตุ": "ดึงไม่ได้ (http=403)"
+  },
+  {
+   "url": "https://azcommerce-prod.azurewebsites.net/news-events/news/2026/7/tsmc-announcement/",
+   "เหตุ": "ไม่ได้ดึง (เกิน 4 หน้าของกิ่ง B16)"
+  },
+  {
+   "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+   "เหตุ": "ดึงไม่ได้ (http=403)"
+  },
+  {
+   "url": "https://investor.tsmc.com/sites/ir/annual-report/2025/2025%20TSMC%20Annual%20Report.E.pdf",
+   "เหตุ": "PDF บนหน้า https://investor.tsmc.com/static/annualReports/2025/english/index.html: ขนาด 656,360 ไบต์ เกินงบเนื้อ PDF ที่เหลือ (300,000 จาก 300,000 ไบต์)"
+  },
+  {
+   "url": "https://investor.tsmc.com/static/annualReports/2025/english/pdf/2025_tsmc_ar_e_vision.pdf",
+   "เหตุ": "PDF บนหน้า https://investor.tsmc.com/static/annualReports/2025/english/index.html: ดึงไม่ได้ (http=403)"
+  }
+ ],
+ "พบแต่ตรวจไม่ได้": []
+}

@@ -1,0 +1,37 @@
+{
+ "pos": {},
+ "edges": {
+  "e_v2w3_055": {
+   "id": "e_v2w3_055",
+   "from": {
+    "node": "t_v2w3_docway",
+    "port": "w_search"
+   },
+   "to": {
+    "node": "b_v2w3_53",
+    "port": "p_v2w3_53_in"
+   },
+   "lane": [
+    14,
+    0,
+    130
+   ]
+  },
+  "e_v2w3_057": {
+   "id": "e_v2w3_057",
+   "from": {
+    "node": "t_v2w3_docway",
+    "port": "w_skip"
+   },
+   "to": {
+    "node": "t_v2w3_priceway",
+    "port": "in"
+   },
+   "lane": [
+    24,
+    -125,
+    556
+   ]
+  }
+ }
+}

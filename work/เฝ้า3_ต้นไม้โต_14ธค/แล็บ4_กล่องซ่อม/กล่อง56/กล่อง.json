@@ -1,0 +1,52 @@
+{
+ "id": "b_v2w3_56",
+ "kind": "box",
+ "parent": "g_v2w3_branch",
+ "label": "5.6 รวมผลกิ่ง",
+ "detail": "โปรแกรม ไม่ใช้ AI · รวมผลทุกกิ่งเป็น 3 รายการให้นักเขียน: ข้อเท็จจริงใหม่ที่ตรวจแล้ว · รอดูเมื่อถึงวัน · ช่องว่างที่ห้ามเขียนเกิน · กิ่งที่ตัดหรือสำรองไม่ใช่ข้อเท็จจริงและไม่ใช่ช่องว่าง",
+ "x": 2965,
+ "y": 221,
+ "inputs": [
+  {
+   "id": "p_v2w3_56_in",
+   "name": "รับ",
+   "required": true
+  }
+ ],
+ "outputs": [
+  {
+   "id": "p_v2w3_56_out",
+   "name": "รวมผลกิ่ง"
+  },
+  {
+   "id": "p_v2w3_56_park",
+   "name": "พักงาน"
+  }
+ ],
+ "trigger": "each",
+ "concurrency": null,
+ "requires": [],
+ "on_fail": "p_v2w3_56_park",
+ "executor": {
+  "type": "python",
+  "scripts": [
+   {
+    "name": "รวมผลกิ่ง.py",
+    "sha256": "4712da62f6a5eae5e2df349d4306ca1a81c5b08cf1c08cdf757a6f842ab3c28c",
+    "size": 13947
+   },
+   {
+    "name": "ชิ้นงาน_โปรแกรม.py",
+    "sha256": "6927a673ad03945c51c031a7ccf3a3f01c50eb7f0816db75317a5f854c8b365f",
+    "size": 7230
+   }
+  ],
+  "main": "รวมผลกิ่ง.py",
+  "packages": [],
+  "agent": {
+   "id": "ag_b3e0a426c1cb31b0",
+   "name": "v2 · 5.6 รวมผลกิ่ง",
+   "rev": "ff0f5fcff7b54b3876ecdd0423de699f6076282f5d2d5d73c4b9165f647ce8bd"
+  }
+ }
+}

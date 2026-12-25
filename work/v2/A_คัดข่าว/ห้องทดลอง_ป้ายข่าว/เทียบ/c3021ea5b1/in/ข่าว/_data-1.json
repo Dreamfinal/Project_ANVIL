@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861474",
+    "title": "BIG LOTรายการซื้อขายบิ๊กล็อตตลาดหุ้นไทยเช้านี้ (By Time)"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_d25341f41f29a5f89ac1",
+        "label": "https://www.ryt9.com/s/iq/12861475",
+        "at": "2026-12-04T09:59:15.173000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861475"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_5327d0f193b61e5aa22c",
+        "label": "https://www.ryt9.com/s/iq/12861476",
+        "at": "2026-12-04T09:59:14.101000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861476"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_f80ed87711e563ca37e2",
+        "label": "https://www.ryt9.com/s/iq/12861478",
+        "at": "2026-12-04T09:59:12.264000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861478"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

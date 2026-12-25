@@ -1,0 +1,57 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B4",
+        "ผล": "ได้บางส่วน",
+        "คำตอบสั้น": "บันทึกสถานะของ Zernio ระบุว่า Facebook, Instagram, Threads และ WhatsApp ขัดข้องตั้งแต่ 03:45 ถึง 06:45 UTC วันที่ 14 ธ.ค. หรือประมาณ 10:45–13:45 น. เวลาไทย รวมราว 3 ชั่วโมง และกลับมาเผยแพร่ได้ตามปกติหลัง 06:45 UTC แต่แหล่งข้อมูลนี้ไม่ได้แจกแจงเวลาฟื้นของแต่ละบริการแยกกัน ส่วนบริการธุรกิจบางส่วนยังมีรายงานว่าฟังก์ชันอาจกลับมาช้าหลัง Meta แก้เหตุแล้ว",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "เกิดอะไรขึ้น",
+            "ข้อความ": "บันทึกสถานะของ Zernio ระบุว่าเหตุขัดข้องกระทบ Facebook, Instagram, Threads และ WhatsApp ในช่วง 03:45–06:45 UTC และการเผยแพร่กลับเป็นปกติตั้งแต่ 06:45 UTC",
+            "url": "[turn3view2]",
+            "คำยก": "Between 03:45 and 06:45 UTC on December 14, a Meta outage affected Facebook, Instagram, Threads and WhatsApp.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ต่อไปต้องจับตา",
+            "ข้อความ": "บันทึกเหตุของ Brandwatch ระบุว่า Meta แก้เหตุแล้ว ณ 11:31 UTC แต่ยังอาจมีความล่าช้าคงค้างในการประมวลผลและซิงก์ข้อมูลระหว่างบริการฟื้นตัว โดยไม่ได้ระบุเวลาเริ่มหรือระยะเวลาขัดข้องของบริการธุรกิจแต่ละส่วน",
+            "url": "[turn1view1]",
+            "คำยก": "There may be some residual delays in data processing and synchronisation as services recover.",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Meta outage December 14 2026 service restored timeline",
+          "Meta status incident December 14 2026 recovery time",
+          "December 14 2026 Meta outage restored 9:55 UTC Facebook WhatsApp Instagram timeline",
+          "December 14 2026 Meta outage restored 9:52 UTC BBC"
+        ],
+        "ช่องว่าง": "ยังไม่มีเวลาฟื้นและระยะเวลาขัดข้องแยกสำหรับ WhatsApp Business Platform, Facebook Ads Manager และ Marketing API; เวลาฟื้น 06:45 UTC เป็นเวลาที่ Zernio ระบุว่าการเผยแพร่กลับปกติ ไม่ใช่เวลาฟื้นที่ยืนยันแยกตามบริการ"
+      },
+      {
+        "รหัส": "B5",
+        "ผล": "ได้คำตอบ",
+        "คำตอบสั้น": "มีรายงานปัญหาจากประเทศไทยในช่วงเวลาเดียวกัน โดย Thaiger ระบุว่ารายงานในไทยเริ่มเพิ่มขึ้นราว 11:00 น. วันที่ 14 ธ.ค. และเกิดใกล้เคียงกับการเพิ่มขึ้นของรายงานทั่วโลก",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "เกิดอะไรขึ้น",
+            "ข้อความ": "Thaiger รายงานว่ารายงานปัญหาในประเทศไทยเริ่มเพิ่มขึ้นราว 11:00 น. และเชื่อมโยงช่วงเวลาดังกล่าวกับการเพิ่มขึ้นของรายงานทั่วโลกที่ Downdetector บันทึกไว้",
+            "url": "[turn3view1]",
+            "คำยก": "Reports in Thailand began climbing from about 11am",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Downdetector Meta outage December 14 2026 Thailand reports",
+          "รายงาน Downdetector Meta ขัดข้อง 14 ธันวาคม 2569 ประเทศไทย",
+          "Downdetector Thailand Facebook December 14 2026 outage reports Meta",
+          "Thailand Downdetector December 14, 2026 Meta outage"
+        ],
+        "ช่องว่าง": ""
+      }
+    ],
+    "ต้นฉบับ": []
+  }
+}

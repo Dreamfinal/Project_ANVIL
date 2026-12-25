@@ -1,0 +1,57 @@
+# --- อ่านรหัสข้อเท็จจริงของชิ้น (สาย v2 · 4 ธ.ค. 2569 · ชุด C) · เหมือนกันทุกบรรทัดใน 6.1 และ 6.2 (ประกอบ.py เป็นคนใส่)
+# ลำต้น _ข้อเท็จจริงลำต้น-<id>.json (รหัส T, ต้องมี) · กิ่ง _ข้อเท็จจริงกิ่ง-<id>.json (รหัส B<กิ่ง>-<n>) · ราคา _ราคา-<id>.json (รหัส P)
+# ไฟล์กิ่งและราคาไม่มีก็ได้ (กรุ๊ป 5 ส่งผ่านเมื่อไม่มีกิ่งให้ค้น) · มีแต่ผิดรูป = หยุดพร้อมเหตุผล ไม่เดาว่าตั้งใจเขียนอะไร
+# ทุกไฟล์รูปเดียวกัน: {"แหล่ง": {"S1": {url, ผู้ออกเอกสาร, ชื่อเอกสาร, วันที่เผยแพร่, ไฟล์ต้นฉบับ: [...]}}, "ข้อเท็จจริง": [...]}
+# แหล่ง S ของแต่ละไฟล์นับแยกกัน (S1 ของลำต้นกับ S1 ของกิ่งเป็นคนละแหล่ง) จึงเรียกเป็น "ลำต้น S1" "กิ่ง S1" "ราคา S1"
+FACT_FILES = [("ลำต้น", "_ข้อเท็จจริงลำต้น", r"T\d+"), ("กิ่ง", "_ข้อเท็จจริงกิ่ง", r"B\d+-\d+"), ("ราคา", "_ราคา", r"P\d+")]
+
+
+def read_facts(code: str, pick_file) -> tuple:
+    """(ข้อเท็จจริงทั้งหมดตามลำดับ [{รหัส, ชุด, ...ช่องในไฟล์, _แหล่ง: {...}}], ไฟล์ที่พบ {ชุด: พาธ}, ปัญหา [ข้อความ])"""
+    facts, found, bad, seen = [], {}, [], set()
+    for part, stem, pat in FACT_FILES:
+        p = pick_file(rf"{re.escape(stem)}-{code}\.json")
+        if not p:
+            continue
+        found[part] = p
+        try:
+            doc = json.loads((job / p).read_text(encoding="utf-8-sig"))
+        except ValueError as e:
+            bad.append(f"{rel[p]} ไม่ใช่ JSON ({e})"); continue
+        if not isinstance(doc, dict) or not isinstance(doc.get("ข้อเท็จจริง"), list) \
+                or not isinstance(doc.get("แหล่ง", {}), dict):
+            bad.append(f"{rel[p]} ต้องเป็น {{\"แหล่ง\": {{...}}, \"ข้อเท็จจริง\": [...]}}"); continue
+        srcs = doc.get("แหล่ง") or {}
+        for k, f in enumerate(doc["ข้อเท็จจริง"], 1):
+            if not isinstance(f, dict) or not isinstance(f.get("รหัส"), str) or not re.fullmatch(pat, f["รหัส"]):
+                bad.append(f"{rel[p]} ข้อ {k}: รหัสต้องเป็นแบบ {pat} (ได้ {f.get('รหัส') if isinstance(f, dict) else f!r})"); continue
+            if f["รหัส"] in seen:
+                bad.append(f"{rel[p]}: รหัส {f['รหัส']} ซ้ำ"); continue
+            if not isinstance(f.get("ข้อความ"), str) or not f["ข้อความ"].strip():
+                bad.append(f"{rel[p]} {f['รหัส']}: ช่อง ข้อความ ว่าง"); continue
+            if f.get("ตรวจคำยก") not in CHECKS:
+                bad.append(f"{rel[p]} {f['รหัส']}: ตรวจคำยก ต้องเป็นหนึ่งใน {' | '.join(CHECKS)} (ได้ {f.get('ตรวจคำยก')!r})"); continue
+            if "ชนิด" in f and f["ชนิด"] not in KINDS:
+                bad.append(f"{rel[p]} {f['รหัส']}: ชนิด ต้องเป็นหนึ่งใน {' | '.join(KINDS)} (ได้ {f.get('ชนิด')!r})"); continue
+            s_id = f.get("แหล่ง") or ""
+            src = srcs.get(s_id) if isinstance(srcs.get(s_id), dict) else {}
+            if s_id and not src:
+                bad.append(f"{rel[p]} {f['รหัส']}: แหล่ง {s_id} ไม่มีในทะเบียนแหล่งของไฟล์นี้"); continue
+            seen.add(f["รหัส"])
+            facts.append({**f, "ชุด": part, "_แหล่ง": {**src, "รหัส": s_id, "ชุด": part}})
+    return facts, found, bad
+
+
+def source_files(src: dict) -> list:
+    """พาธขาเข้าของไฟล์ต้นฉบับของแหล่งหนึ่ง (ไฟล์ต้นฉบับ: ชื่อในชิ้น เช่น ต้นฉบับ/ต้นฉบับ-2-www.set.or.th.md)"""
+    names = src.get("ไฟล์ต้นฉบับ") or []
+    names = [names] if isinstance(names, str) else names
+    return [p for n in names if isinstance(n, str) for p in inputs if rel[p] == n]
+
+
+def src_name(f: dict) -> str:
+    """ชื่อแหล่งแบบที่คนอ่านเข้าใจ: ชุด + รหัส + ผู้ออกเอกสาร (ถ้าเป็นชื่อสำนักข่าว ไม่เอ่ยชื่อ)"""
+    s = f.get("_แหล่ง") or {}
+    who = " ".join(str(s.get("ผู้ออกเอกสาร") or "").split())
+    who = "เว็บข่าว (อ้างคนพูดจริงตามถ้อยคำ)" if outlet_in(who) else who
+    return " · ".join(x for x in [f"{s.get('ชุด', '')} {s.get('รหัส', '')}".strip(), who] if x) or "ไม่ระบุแหล่ง"

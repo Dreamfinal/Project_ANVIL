@@ -1,0 +1,56 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "core_fetch",
+  "label": "5.2 เปิดต้นฉบับเต็ม",
+  "kind": "box",
+  "group": "5 · แก่นข่าว · เราจะสื่ออะไร",
+  "inputs": [
+   "เข้า"
+  ],
+  "outputs": [
+   "ออก",
+   "พักงานพัง"
+  ],
+  "type": "docs",
+  "files": [],
+  "places": {},
+  "agent": null,
+  "locked_by": null,
+  "base": {
+   "node": "866dde37e3d19e9d77af645c2907e22a53d174a3bc52ee01d3540422fb1e3cdb",
+   "agent": null
+  }
+ },
+ "node": {
+  "id": "core_fetch",
+  "parent": "core_section",
+  "kind": "box",
+  "label": "5.2 เปิดต้นฉบับเต็ม",
+  "x": 400,
+  "y": 100,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "executor": {
+   "type": "docs"
+  },
+  "trigger": "each",
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "📄 คลังเอกสาร ไม่ใช้ AI · เปิดข้อความเต็มของทุกเอกสาร (ฉบับที่เคยเปิดแล้วเอาจากคลังเลย ฉบับที่ยังไม่มีเปิดจากเว็บหนึ่งครั้งแล้วเก็บเข้าคลัง) แบบเดียวกับ 1.3 ของ Part 2 · ฉบับที่เปิดไม่ได้ก็ส่งต่อ · ส่งไป 5.3"
+ }
+}

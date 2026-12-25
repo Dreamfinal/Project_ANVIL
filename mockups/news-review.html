@@ -1,0 +1,267 @@
+<section id="anvil-news-review" lang="th" aria-label="รายงานเปรียบเทียบข่าว">
+  <style>
+    #anvil-news-review {--ink:light-dark(#192f30,#eff6f0);--soft:light-dark(#566867,#b3c4be);--line:light-dark(#d4dcd4,#445654);--sheet:light-dark(#fffefa,#202c2d);--paper:light-dark(#f3f3e8,#2c3632);--signal:light-dark(#a34326,#ffb391);--wash:light-dark(#f8ece1,#493a2e);font:15px/1.65 "Leelawadee UI",Tahoma,sans-serif;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+    #anvil-news-review * {box-sizing:border-box}
+    #anvil-news-review [hidden]{display:none}
+    #anvil-news-review h1,#anvil-news-review h2,#anvil-news-review h3,#anvil-news-review p{margin:0}
+    #anvil-news-review .mast {background:#203c39;color:#fffdf2;padding:16px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+    #anvil-news-review .brand {font:800 18px/1.1 Arial,sans-serif;letter-spacing:.08em;border-right:1px solid #809590;padding-right:16px}
+    #anvil-news-review .mast span {font-size:13px}
+    #anvil-news-review .top {padding:20px 24px 16px;display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    #anvil-news-review .over {font-size:12px;color:var(--signal);font-weight:650}
+    #anvil-news-review h1 {font-size:clamp(24px,3vw,34px);line-height:1.4;letter-spacing:-.035em}
+    #anvil-news-review .controls {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    #anvil-news-review button,#anvil-news-review select {font:inherit;font-size:14px;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 11px;cursor:pointer}
+    #anvil-news-review button:disabled{opacity:.35;cursor:default}
+    #anvil-news-review button:hover:enabled,#anvil-news-review select:hover{background:var(--paper)}
+    #anvil-news-review .storybar {margin:0 24px;padding:12px 0;border-block:1px solid var(--line);display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+    #anvil-news-review .picker {display:flex;align-items:center;gap:10px;max-width:100%;flex-wrap:wrap}
+    #anvil-news-review select {max-width:100%}
+    #anvil-news-review .count {font:600 14px/1.5 Consolas,monospace;white-space:nowrap}
+    #anvil-news-review .spread {display:grid;grid-template-columns:minmax(0, .93fr) minmax(0, 1.07fr);gap:24px;padding:20px 24px 24px;align-items:start}
+    #anvil-news-review .raw {background:var(--paper);border-radius:4px;padding:20px}
+    #anvil-news-review .rubric {display:flex;align-items:center;gap:8px;color:var(--soft);font-size:13px;font-weight:650}
+    #anvil-news-review .rubric svg {width:16px;height:16px}
+    #anvil-news-review .raw h2 {font-size:23px;line-height:1.5;margin:12px 0}
+    #anvil-news-review .copy {line-height:1.85;overflow-wrap:anywhere}
+    #anvil-news-review .copy p+p {margin-top:10px}
+    #anvil-news-review .by {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+    #anvil-news-review .by strong {font-size:14px}
+    #anvil-news-review .score {font:600 19px/1.3 Consolas,monospace;color:var(--signal);background:var(--wash);border-radius:5px;padding:3px 8px;white-space:nowrap}
+    #anvil-news-review .score small {font-size:12px}
+    #anvil-news-review .draft {padding:12px 0 15px}
+    #anvil-news-review .draft+.draft {border-top:1px solid var(--line)}
+    #anvil-news-review .draft h3 {font-size:19px;line-height:1.55;margin-bottom:5px}
+    #anvil-news-review .note {font-size:13px;color:var(--soft);margin-top:9px}
+    #anvil-news-review .trace-link {margin-top:9px;color:var(--ink);font-weight:600}
+    #anvil-news-review .trace {padding:0 24px 24px}
+    #anvil-news-review .trace-head {border-top:1px solid var(--line);padding:14px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+    #anvil-news-review .trace h2 {font-size:21px;margin:1px 0 4px}
+    #anvil-news-review .stops {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:4px 0 16px}
+    #anvil-news-review .stops button[aria-pressed="true"] {background:#254942;color:#fff;border-color:#254942}
+    #anvil-news-review .stops span {color:var(--soft)}
+    #anvil-news-review .event {border-top:1px solid var(--line);padding-top:16px}
+    #anvil-news-review .event h3 {font-size:21px}
+    #anvil-news-review .event-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+    #anvil-news-review .snapshot {background:var(--paper);padding:16px;border-radius:5px}
+    #anvil-news-review .snapshot:last-child {background:var(--sheet);border:1px solid var(--line)}
+    #anvil-news-review .snapshot h4 {font-size:17px;margin:7px 0}
+    #anvil-news-review .snapshot .score {display:inline-block;margin-top:10px}
+    @media(max-width:660px){#anvil-news-review .trace{padding-inline:15px}#anvil-news-review .event-grid{grid-template-columns:1fr}}
+    #anvil-news-review .index {padding:8px 24px 22px}
+    #anvil-news-review table {width:100%;border-collapse:collapse;font-size:14px}
+    #anvil-news-review th,#anvil-news-review td {padding:8px 5px;border-bottom:1px solid var(--line);text-align:left}
+    #anvil-news-review td:not(:first-child),#anvil-news-review th:not(:first-child){text-align:center}
+    #anvil-news-review .pick-story {border:0;padding:4px 0;text-align:left;text-decoration:underline;text-underline-offset:3px}
+    @media(max-width:660px){#anvil-news-review .spread{grid-template-columns:1fr;gap:18px}#anvil-news-review .top,#anvil-news-review .spread,#anvil-news-review .index,#anvil-news-review .mast{padding-inline:15px}#anvil-news-review .storybar{margin-inline:15px}#anvil-news-review .raw{padding:15px}}
+    @media(pointer:coarse){#anvil-news-review button,#anvil-news-review select{min-height:44px}}
+  </style>
+  <header class="mast"><b class="brand">ANVIL</b><span>โรงงานเฝ้าคู่แข่ง</span></header>
+  <div class="top"><div><p class="over">ฉบับตัวอย่าง · ข่าวและคะแนนสมมติ</p><h1>รายงานเปรียบเทียบข่าว</h1></div><button type="button" id="nr-mode">ดูคะแนนทั้ง 10 ข่าว</button></div>
+  <div id="nr-reader">
+    <div class="storybar"><div class="picker"><label for="nr-story">เลือกข่าว</label><select id="nr-story"></select></div><div class="controls"><button type="button" id="nr-prev" aria-label="ข่าวก่อนหน้า">←</button><span class="count" id="nr-count"></span><button type="button" id="nr-next" aria-label="ข่าวถัดไป">→</button></div></div>
+    <div class="spread" aria-live="polite"><article class="raw"><div class="rubric"><i data-lucide="newspaper" aria-hidden="true"></i> ข่าวดิบจากต้นทาง</div><h2 id="nr-title"></h2><div class="copy" id="nr-source"></div></article><section><div class="rubric"><i data-lucide="pen-line" aria-hidden="true"></i> ฉบับนักเขียน · คะแนนจากกรรมการ</div><div id="nr-drafts"></div></section></div>
+  </div>
+  <div class="index" id="nr-index" hidden><table><thead><tr><th scope="col">ข่าวในรอบนี้</th><th scope="col">คนแรก /100</th><th scope="col">สูตร 2 /100</th></tr></thead><tbody></tbody></table></div>
+  <section class="trace" id="nr-trace" hidden aria-label="ดูเส้นทางของฉบับนี้">
+    <div class="trace-head"><div><div class="over" id="nr-trace-label"></div><h2 id="nr-trace-title"></h2></div><button type="button" id="nr-back">← กลับไปอ่านเทียบ</button></div>
+    <nav id="nr-stops" class="stops" aria-label="เลือกสถานีในเส้นทาง"></nav>
+    <div class="event" aria-live="polite"><div class="rubric" id="nr-position"></div><h3 id="nr-event-title"></h3><p id="nr-action"></p><div class="event-grid" id="nr-event-grid"></div></div>
+  </section>
+</section>
+<script>
+(() => {
+  const root = document.getElementById('anvil-news-review');
+  const get = id => root.querySelector('#nr-' + id);
+  const stories = [
+    ['ส่งของรอบเย็น','ร้านอรุณทดลองส่งของรอบเย็นใน 3 สาขา','ร้านอรุณประกาศทดลองเพิ่มรอบส่งสินค้าเวลา 18.00–20.00 น. ที่สาขาลาดพร้าว อารีย์ และบางนา เป็นเวลา 4 สัปดาห์ ลูกค้าต้องสั่งก่อน 16.00 น.','เมื่อสิ้นสุดการทดลอง ร้านจะพิจารณาจำนวนคำสั่งซื้อและสัดส่วนการส่งตรงเวลาก่อนตัดสินใจขยายบริการ',
+      ['ร้านอรุณเพิ่มรอบส่งเย็น นำร่อง 3 สาขา', 'อรุณเริ่มทดลองส่งของช่วง 18.00–20.00 น. ที่ลาดพร้าว อารีย์ และบางนา ลูกค้าในพื้นที่สั่งก่อน 16.00 น. ได้ตลอดช่วงทดลอง 4 สัปดาห์',88,'เก็บเวลาและพื้นที่ครบ แต่ขาดเงื่อนไขการขยายบริการ'],
+      ['สั่งก่อนสี่โมง รับของช่วงเย็นได้ที่ 3 สาขาอรุณ','ลูกค้าย่านลาดพร้าว อารีย์ และบางนามีรอบรับของเพิ่มช่วงหกโมงถึงสองทุ่ม อรุณจะทดลอง 4 สัปดาห์ แล้วดูทั้งยอดสั่งและการส่งตรงเวลาก่อนขยายพื้นที่',94,'บอกทั้งประโยชน์ต่อลูกค้าและเงื่อนไขหลังจบทดลอง']],
+    ['จุดรับสินค้าที่สถานี','เปิดจุดรับสินค้าในสถานีรถไฟฟ้า 2 แห่ง','ร้านเมฆเปิดจุดรับสินค้าที่สถานีสวนกลางและตลาดเหนือ เปิดทุกวันเวลา 07.00–21.00 น.','ลูกค้าต้องรอข้อความยืนยันว่าสินค้าถึงจุดรับก่อนเดินทาง',
+      ['ร้านเมฆเปิดจุดรับของ 2 สถานี','จุดรับใหม่ที่สวนกลางและตลาดเหนือเปิดทุกวันตั้งแต่เจ็ดโมงเช้าถึงสามทุ่ม ลูกค้าไปรับได้หลังได้รับข้อความยืนยัน',93,'ระบุสถานี เวลา และเงื่อนไขรับของครบ'],['แวะรับของระหว่างทางกลับบ้าน','ลูกค้าร้านเมฆเลือกรับสินค้าได้ที่สถานีสวนกลางหรือตลาดเหนือถึงสามทุ่มทุกวัน',85,'พาดหัวอ่านง่าย แต่ตกเงื่อนไขข้อความยืนยัน']],
+    ['คืนบรรจุภัณฑ์','ร้านใบชารับคืนกระป๋องที่หน้าร้าน','ร้านใบชาให้ส่วนลด 5 บาทต่อกระป๋องแห้งสะอาดเมื่อนำมาคืนที่สาขาริมคลอง','ใช้ส่วนลดได้ไม่เกิน 3 กระป๋องต่อใบเสร็จ',
+      ['ใบชาให้ส่วนลดคืนกระป๋องที่สาขาริมคลอง','กระป๋องแห้งสะอาดมีส่วนลดใบละ 5 บาท จำกัด 3 ใบต่อใบเสร็จ',92,'ครบทั้งเงื่อนไขและเพดานส่วนลด'],['เก็บกระป๋องชาไว้ แลกส่วนลดได้สูงสุด 15 บาท','นำกระป๋องมาคืนที่สาขาริมคลอง รับส่วนลดใบละ 5 บาท สูงสุด 3 ใบต่อใบเสร็จ',86,'คำนวณยอดสูงสุดชัด แต่ขาดเงื่อนไขความสะอาด']],
+    ['เมนูมื้อเช้า','ครัวลานเปิดขายชุดอาหารเช้าวันทำงาน','ครัวลานเริ่มขายชุดข้าวต้มและไข่ลวก 49 บาท เวลา 06.30–09.00 น. เฉพาะวันจันทร์ถึงศุกร์','จำกัด 40 ชุดต่อวันในช่วงทดลอง 2 สัปดาห์',
+      ['ครัวลานทดลองชุดเช้า 49 บาท','ข้าวต้มพร้อมไข่ลวกเปิดขายวันทำงานช่วง 06.30–09.00 น. เป็นเวลา 2 สัปดาห์',87,'ขาดจำนวนจำกัดต่อวัน'],['เช้าวันทำงานมีข้าวต้ม 40 ชุดต่อวัน','ครัวลานจับคู่ข้าวต้มกับไข่ลวกในราคา 49 บาท ขายหกโมงครึ่งถึงเก้าโมงเช้า ทดลอง 2 สัปดาห์',93,'ยกข้อจำกัดที่มีผลต่อคนซื้อขึ้นพาดหัว']],
+    ['ซ่อมกระเป๋า','ร้านทางไกลเปิดรับซ่อมซิปกระเป๋า','ร้านทางไกลรับซ่อมซิปเฉพาะกระเป๋าของร้าน คิดค่าบริการเริ่มต้น 120 บาท','ช่างประเมินราคาก่อนซ่อม ใช้เวลาประมาณ 5 วันทำการหลังลูกค้ายืนยัน',
+      ['ทางไกลเปิดซ่อมซิป เริ่มต้น 120 บาท','เจ้าของกระเป๋าแบรนด์ทางไกลนำมาประเมินราคาได้ ช่างเริ่มซ่อมหลังยืนยันและใช้เวลาราว 5 วันทำการ',95,'แยกราคาเริ่มต้นออกจากราคาประเมินชัด'],['ซิปเสีย ส่งกระเป๋ากลับให้ร้านซ่อมได้','ทางไกลคิดค่าซ่อมเริ่มต้น 120 บาท เฉพาะกระเป๋าของร้าน ลูกค้าทราบราคาก่อนตกลง',88,'อธิบายขั้นตอนชัด แต่ขาดระยะเวลาซ่อม']],
+    ['เติมน้ำยาซักผ้า','บ้านฟองตั้งจุดเติมน้ำยาซักผ้า','บ้านฟองเปิดจุดเติมน้ำยาซักผ้าที่สาขาตลาดใต้ ราคา 35 บาทต่อลิตร','ลูกค้านำขวดสะอาดมาเองและเติมได้ตั้งแต่ครึ่งลิตร',
+      ['บ้านฟองขายน้ำยาซักผ้าแบบเติม','จุดเติมสาขาตลาดใต้คิดลิตรละ 35 บาท ลูกค้าต้องเตรียมขวดสะอาด',86,'ขาดปริมาณขั้นต่ำ'],['พกขวดไปตลาดใต้ เติมน้ำยาซักผ้าได้ตั้งแต่ครึ่งลิตร','บ้านฟองรับเติมลงขวดสะอาดที่ลูกค้านำมาเอง คิดราคาลิตรละ 35 บาท',94,'นำเงื่อนไขที่ลูกค้าต้องเตรียมมาเล่าได้ครบ']],
+    ['จองหนังสือล่วงหน้า','ร้านพลิกหน้าเปิดจองหนังสือภาพพิมพ์รอบใหม่','ร้านพลิกหน้าเปิดจองหนังสือภาพชุดริมทาง 300 เล่ม ราคาเล่มละ 420 บาท','ร้านจะเริ่มจัดส่งเดือนหน้าโดยเรียงตามลำดับชำระเงิน',
+      ['พลิกหน้าเปิดจองริมทางรอบใหม่ 300 เล่ม','หนังสือภาพราคา 420 บาทต่อเล่ม เริ่มส่งเดือนหน้าตามลำดับที่ลูกค้าชำระเงิน',95,'เก็บจำนวน ราคา และลำดับส่งครบ'],['หนังสือภาพริมทางกลับมาให้จองอีกครั้ง','ผู้อ่านจองเล่มพิมพ์ใหม่ได้ในราคา 420 บาท ร้านพลิกหน้าเตรียมเริ่มส่งเดือนหน้า',84,'ขาดจำนวนเล่มและเกณฑ์จัดคิวส่ง']],
+    ['รถรับส่งวันเสาร์','สวนส้มจัดรถรับส่งจากตลาดวันเสาร์','สวนส้มทดลองเดินรถฟรีจากตลาดไปสวนทุกวันเสาร์ รถออกเวลา 09.00 น. และกลับเวลา 15.00 น.','รถมี 12 ที่นั่ง ต้องจองล่วงหน้าอย่างน้อยหนึ่งวัน',
+      ['สวนส้มเปิดรถฟรีวันเสาร์ 12 ที่นั่ง','รถออกจากตลาดเก้าโมงเช้าและกลับบ่ายสาม ผู้โดยสารต้องจองล่วงหน้าอย่างน้อยหนึ่งวัน',94,'ข้อมูลเพียงพอให้วางแผนเดินทาง'],['เที่ยวสวนวันเสาร์ มีรถฟรีจากตลาด','รถรับส่งของสวนส้มจำกัด 12 ที่นั่ง ออกเก้าโมงเช้าและกลับบ่ายสาม',85,'เล่าเวลาได้ครบ แต่ขาดเงื่อนไขการจอง']],
+    ['ชิมกาแฟก่อนซื้อ','โรงคั่วเนินเปิดโต๊ะชิมกาแฟวันอาทิตย์','โรงคั่วเนินจัดชิมกาแฟ 3 สายพันธุ์ วันอาทิตย์เวลา 10.00 น. รอบละ 8 คน','ค่าร่วมชิม 100 บาท ใช้แทนส่วนลดซื้อเมล็ดได้เฉพาะวันเดียวกัน',
+      ['โรงคั่วเนินจัดชิมกาแฟ 3 สายพันธุ์','วงชิมเช้าวันอาทิตย์เริ่มสิบโมง รับรอบละ 8 คน ค่าร่วมชิม 100 บาท',86,'ขาดสิทธิ์นำค่าชิมไปลดราคาเมล็ด'],['จ่ายค่าชิม 100 บาท ใช้ลดค่าเมล็ดได้ในวันเดียวกัน','โรงคั่วเนินเปิดโต๊ะชิมกาแฟ 3 สายพันธุ์วันอาทิตย์สิบโมง จำกัดรอบละ 8 คน',95,'ผูกค่าใช้จ่ายกับเงื่อนไขส่วนลดได้ชัด']],
+    ['เปลี่ยนขนาดรองเท้า','ร้านก้าวปรับระยะเวลาเปลี่ยนขนาดรองเท้า','ร้านก้าวขยายเวลาขอเปลี่ยนขนาดรองเท้าที่ซื้อออนไลน์จาก 7 วันเป็น 14 วันหลังรับสินค้า','รองเท้าต้องยังไม่ผ่านการใช้งานและมีกล่องเดิม',
+      ['ก้าวขยายเวลาเปลี่ยนไซซ์รองเท้าออนไลน์เป็น 14 วัน','ลูกค้ามีเวลาเพิ่มจากเดิม 7 วันเป็น 14 วันนับจากรับของ โดยรองเท้าต้องยังไม่ใช้งานและอยู่ในกล่องเดิม',95,'ระบุจุดเริ่มนับวันและสภาพสินค้าครบ'],['สั่งรองเท้าออนไลน์ มีเวลาเปลี่ยนไซซ์เพิ่มอีกหนึ่งสัปดาห์','ร้านก้าวรับเปลี่ยนขนาดภายใน 14 วันหลังรับสินค้า สำหรับคู่ที่ยังไม่ใช้งาน',89,'อธิบายเวลาที่เพิ่มขึ้นชัด แต่ขาดเงื่อนไขกล่องเดิม']]
+  ];
+  const writerNames = ['นักเขียนคนแรก', 'นักเขียนสูตร 2'];
+  // Each pair holds the two headlines before their respective language-editing stations.
+  const earlyHeadlines = [
+    ['ร้านอรุณทดลองเพิ่มรอบจัดส่งสินค้าในเวลาเย็นที่ 3 สาขา','ลูกค้าสามารถสั่งของก่อนเวลา 16.00 น. เพื่อรอรับของช่วงเย็น'],
+    ['ร้านเมฆเปิดจุดรับสินค้าใหม่ภายในสถานีรถไฟฟ้าจำนวนสองแห่ง','ลูกค้าสามารถแวะรับสินค้าระหว่างทางที่สถานี'],
+    ['ร้านใบชามอบส่วนลดแก่ผู้ที่นำกระป๋องมาคืน','ลูกค้าสะสมกระป๋องแล้วนำมาแลกส่วนลดรวมได้ 15 บาท'],
+    ['ครัวลานทดลองจำหน่ายชุดอาหารเช้าราคา 49 บาท','ชุดอาหารเช้าวันทำงานจำหน่ายจำนวนจำกัด 40 ชุด'],
+    ['ทางไกลเปิดบริการรับซ่อมซิปในราคาเริ่มต้นหนึ่งร้อยยี่สิบบาท','ผู้ซื้อสามารถส่งกระเป๋ากลับมาเมื่อพบว่าซิปเสีย'],
+    ['บ้านฟองเปิดจำหน่ายผลิตภัณฑ์ซักผ้าในรูปแบบเติม','ขวดสะอาดที่พกไปตลาดใต้สามารถใช้เติมน้ำยาซักผ้าได้'],
+    ['ร้านพลิกหน้าเปิดให้จองหนังสือภาพริมทางพิมพ์รอบใหม่จำนวนสามร้อยเล่ม','ผู้อ่านจองหนังสือภาพริมทางที่นำกลับมาพิมพ์ได้อีกครั้ง'],
+    ['สวนส้มทดลองให้บริการรถรับส่งฟรีวันเสาร์จำนวนสิบสองที่นั่ง','ผู้ที่ต้องการไปสวนวันเสาร์สามารถขึ้นรถจากตลาดได้ฟรี'],
+    ['มีการจัดชิมกาแฟสามสายพันธุ์ที่โรงคั่วเนิน','ค่าร่วมชิมหนึ่งร้อยบาทใช้เป็นส่วนลดสำหรับซื้อเมล็ดได้ภายในวันนั้น'],
+    ['ร้านก้าวประกาศขยายระยะเวลาขอเปลี่ยนขนาดรองเท้าออนไลน์','ลูกค้าที่ซื้อรองเท้าออนไลน์มีระยะเวลาสำหรับเปลี่ยนขนาดเพิ่มขึ้นอีกเจ็ดวัน']
+  ];
+  const verification = [
+    'เวลาสั่งก่อน 16.00 น. ช่วงส่ง 18.00–20.00 น. และระยะทดลอง 4 สัปดาห์',
+    'เวลาปิดสามทุ่มตรงกับ 21.00 น.', '3 กระป๋อง × 5 บาท เท่ากับส่วนลดสูงสุด 15 บาท',
+    'ราคา 49 บาท จำนวน 40 ชุดต่อวัน และระยะทดลอง 2 สัปดาห์','ค่าบริการเริ่มต้น 120 บาท',
+    'ราคาลิตรละ 35 บาทและขั้นต่ำครึ่งลิตร','ราคาเล่มละ 420 บาท','จำนวน 12 ที่นั่ง และรอบรถ 09.00 น. กับ 15.00 น.',
+    'ค่าชิม 100 บาท จำนวน 3 สายพันธุ์ และรอบละ 8 คน','ระยะใหม่ 14 วัน ลบระยะเดิม 7 วัน เท่ากับเพิ่มหนึ่งสัปดาห์'
+  ];
+  function routeEvents(i, writer) {
+    const [, original, lead, detail] = stories[i];
+    const [headline, body, score, reason] = stories[i][4 + writer];
+    const raw = {title:original, paragraphs:[lead,detail]};
+    const packet = {title:original, paragraphs:['ข้อมูลหลัก · '+lead,'เงื่อนไขเพิ่มเติม · '+detail]};
+    const draft = {title:earlyHeadlines[i][writer], paragraphs:[body]};
+    const edited = {title:headline, paragraphs:[body]};
+    const checked = {...edited, check:'ตรวจแล้ว · '+verification[i]};
+    const reviewed = {...(writer ? checked : edited),score,reason};
+    return [
+      ...(writer ? [{name:'3.1 เตรียมข้อมูล',action:'แยกข่าวดิบเป็นข้อมูลหลักและเงื่อนไขให้นักข่าวหยิบไปเขียน',input:raw,output:packet}] : []),
+      {name:writer ? '3.2 เขียนข่าว' : '1.2 เขียนข่าว',action:writer ? 'เขียนฉบับแรกโดยยกประเด็นที่กระทบผู้อ่านขึ้นพาดหัว' : 'เรียบเรียงเหตุการณ์เป็นข่าวและตั้งพาดหัวฉบับแรก',input:writer ? packet : raw,output:draft},
+      {name:writer ? '3.3 เกลาภาษา' : '1.3 บก.ภาษา',action:'ปรับเฉพาะพาดหัวให้อ่านง่ายขึ้น เนื้อข่าวคงเดิม',input:draft,output:edited},
+      ...(writer ? [{name:'3.4 ตรวจตัวเลข',action:'เทียบตัวเลขในฉบับเขียนกับต้นฉบับ แล้วแนบผลตรวจโดยคงข้อความเดิม',input:edited,output:checked}] : []),
+      {name:writer ? '3.5 กรรมการข่าว' : '1.4 กรรมการข่าว',action:'กรรมการอ่านฉบับที่ส่งมาแล้วแนบคะแนนพร้อมเหตุผล',input:writer ? checked : edited,output:reviewed}
+    ];
+  }
+  const element = (tag, text, style) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (style) node.className = style;
+    return node;
+  };
+  let current = 0;
+  let overview = false;
+  let trace = null;
+  function snapshot(label, item) {
+    const box = element('section','','snapshot');
+    box.append(element('div',label,'rubric'),element('h4',item.title));
+    const body = element('div','','copy');
+    item.paragraphs.forEach(p => body.append(element('p',p)));
+    box.append(body);
+    if (item.check) box.append(element('p',item.check,'note'));
+    if (item.score !== undefined) box.append(element('b',item.score+' /100','score'),element('p',item.reason,'note'));
+    return box;
+  }
+  function drawTrace() {
+    const events = routeEvents(current,trace.writer);
+    const active = events[trace.step];
+    get('trace-label').textContent = 'เส้นทางงาน · ข่าว ' + (current+1) + ' / ' + stories.length + ' · ' + writerNames[trace.writer];
+    get('trace-title').textContent = stories[current][4+trace.writer][0];
+    get('stops').replaceChildren();
+    events.forEach((event, index) => {
+      if (index) {
+        const arrow = element('span','→');
+        arrow.setAttribute('aria-hidden','true');
+        get('stops').append(arrow);
+      }
+      const button = element('button',event.name);
+      button.type = 'button';
+      button.setAttribute('aria-pressed',String(trace.step === index));
+      button.onclick = () => {
+        trace.step = index;
+        drawTrace();
+        get('stops').querySelector('[aria-pressed="true"]').focus();
+        save();
+      };
+      get('stops').append(button);
+    });
+    get('position').textContent = 'สถานีที่ '+(trace.step+1)+' จาก '+events.length;
+    get('event-title').textContent = active.name;
+    get('action').textContent = active.action;
+    get('event-grid').replaceChildren(snapshot('รับเข้ามา',active.input),snapshot('ส่งออกจากสถานี',active.output));
+  }
+  function draw() {
+    const [, headline, lead, detail, ...drafts] = stories[current];
+    get('story').value = String(current);
+    get('count').textContent = (current + 1) + ' / ' + stories.length;
+    get('prev').disabled = current === 0;
+    get('next').disabled = current === stories.length - 1;
+    get('title').textContent = headline;
+    get('source').replaceChildren(element('p',lead), element('p',detail));
+    get('drafts').replaceChildren(...drafts.map(([title, body, score, reason], i) => {
+      const article = element('article','','draft');
+      const by = element('div','','by');
+      const mark = element('span',score,'score');
+      mark.append(element('small',' /100'));
+      by.append(element('strong',writerNames[i]),mark);
+      article.append(by,element('h3',title),element('p',body,'copy'),element('p','กรรมการ · ' + reason,'note'));
+      const link = element('button','ดูเส้นทาง · '+(i ? '5' : '3')+' สถานี →','trace-link');
+      link.type = 'button';
+      link.id = 'nr-open-'+i;
+      link.setAttribute('aria-label','ดูเส้นทางของ'+writerNames[i]);
+      link.onclick = () => {
+        trace = {writer:i,step:routeEvents(current,i).length-1};
+        draw();
+        get('stops').querySelector('[aria-pressed="true"]').focus();
+        save();
+      };
+      article.append(link);
+      return article;
+    }));
+    get('reader').hidden = overview || !!trace;
+    get('index').hidden = !overview;
+    get('mode').hidden = !!trace;
+    get('trace').hidden = !trace;
+    if (trace) drawTrace();
+    get('mode').textContent = overview ? 'กลับไปอ่านเทียบ' : 'ดูคะแนนทั้ง 10 ข่าว';
+  }
+  function change(index, showIndex) {
+    current = index;
+    overview = showIndex;
+    draw();
+    save();
+  }
+  function save() {
+    window.openai?.setWidgetState?.({modelContent:{story:stories[current][0],writer:trace ? writerNames[trace.writer] : null},privateContent:{current,overview,trace}})?.catch(() => {});
+  }
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent;
+    if (Number.isInteger(saved?.current) && stories[saved.current]) {
+      current = saved.current;
+      overview = saved.overview === true;
+      const path = saved.trace;
+      trace = !overview && path && [0,1].includes(path.writer) && Number.isInteger(path.step) && routeEvents(current,path.writer)[path.step] ? {writer:path.writer,step:path.step} : null;
+    }
+    draw();
+  }
+  stories.forEach(([label, , , , first, second], i) => {
+    const option = element('option', (i+1) + '. ' + label);
+    option.value = i;
+    get('story').append(option);
+    const row = element('tr','');
+    const cell = element('td','');
+    const pick = element('button', (i+1) + '. ' + label,'pick-story');
+    pick.type = 'button';
+    pick.onclick = () => {change(i,false);get('story').focus();};
+    cell.append(pick);
+    row.append(cell,element('td',first[2]),element('td',second[2]));
+    root.querySelector('tbody').append(row);
+  });
+  get('prev').onclick = () => change(current-1,false);
+  get('next').onclick = () => change(current+1,false);
+  get('story').onchange = e => change(Number(e.target.value),false);
+  get('mode').onclick = () => change(current,!overview);
+  get('back').onclick = () => {
+    const writer = trace.writer;
+    trace = null;
+    draw();
+    get('open-'+writer).focus();
+    save();
+  };
+  restore(window.openai?.widgetState);
+  window.addEventListener('openai:set_globals', e => {
+    if(e.detail?.globals && 'widgetState' in e.detail.globals) restore(e.detail.globals.widgetState);
+  });
+})();
+</script>

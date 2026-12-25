@@ -1,0 +1,68 @@
+{
+ "ข่าว": "e4359b0b98",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://finance.yahoo.com/markets/commodities/articles/bc-gold-futures-150030149.html?.tsrc=rss",
+   "ผู้ออกเอกสาร": "Associated Press (ข้อมูลตลาดทอง COMEX เผยแพร่ผ่าน Yahoo Finance)",
+   "ชื่อเอกสาร": "BC-Gold Futures",
+   "วันที่เผยแพร่": "3 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-finance.yahoo.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+   "ผู้ออกเอกสาร": "Anthropic และบริษัทผู้ร่วมลงนาม",
+   "ชื่อเอกสาร": "Joint statement on transition to post-quantum cryptography",
+   "วันที่เผยแพร่": "2 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S8": {
+   "url": "https://www.nationthailand.com/business/trading-investment/40074300",
+   "ผู้ออกเอกสาร": "The Nation Editorial Team (อ้างประกาศสมาคมค้าทองคำ)",
+   "ชื่อเอกสาร": "Thai gold bars open THB2,100 higher at THB60,950 on Dec 5",
+   "วันที่เผยแพร่": "5 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-8-www.nationthailand.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ข้อมูลปิดตลาดวันที่ 3 ธ.ค. 2026 ระบุว่าสัญญาทองคำ COMEX เดือนก.พ. 2027 ปิดที่ 3,770.90 ดอลลาร์ต่อออนซ์ เพิ่มขึ้น 91.40 ดอลลาร์",
+   "แหล่ง": "S1",
+   "คำยก": "Thu, December 3, 2026 at 10:00 PM GMT+7 1 min read … Gold (COMX) 100 troy oz.- dollars per troy oz. … | Feb 27 | 3687.10 | 3803.60 | 3662.90 | 3770.90 | +91.40 | 209089 | 128919 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "สมาคมค้าทองคำระบุว่าทองคำแท่งปิดวันที่ 4 ธ.ค. ที่ 58,850 บาทต่อบาทน้ำหนัก ลดลง 700 บาท",
+   "แหล่ง": "S8",
+   "คำยก": "The association issued 36 price announcements on Friday, December 4, when gold bars closed THB700 lower at THB58,850 per baht-weight.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "บริษัทผู้ร่วมแถลงการณ์ระบุว่าสนับสนุนคำแนะนำของรัฐบาลสหรัฐฯ ให้เปลี่ยนไปใช้อัลกอริทึมตามมาตรฐานการเข้ารหัสหลังควอนตัมและเร่งการเปลี่ยนผ่าน",
+   "แหล่ง": "S4",
+   "คำยก": "We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_glp_hand",
+  "label": "📋 รวมโจทย์ · เกลา",
+  "kind": "box",
+  "group": "นักเกลา ChatGPT",
+  "inputs": [
+   "ร่าง",
+   "โจทย์"
+  ],
+  "outputs": [
+   "โจทย์"
+  ],
+  "type": "combine",
+  "files": [],
+  "places": {},
+  "agent": null,
+  "locked_by": null,
+  "base": {
+   "node": "df5bb6876511e94020abeaf4eab723609e1332ad8aea6cc0f13f7b2d90abcbef",
+   "agent": null
+  }
+ },
+ "node": {
+  "id": "b_glp_hand",
+  "kind": "box",
+  "parent": "g_bh8xdtilk",
+  "label": "📋 รวมโจทย์ · เกลา",
+  "x": 399,
+  "y": 591,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "ร่าง"
+   },
+   {
+    "id": "brief",
+    "name": "โจทย์"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "โจทย์"
+   }
+  ],
+  "executor": {
+   "type": "combine"
+  },
+  "detail": "สคริปต์ของ Server ใส่ โจทย์.md (จาก 📝 โจทย์เกลา) + ร่างของข่าว ลงไฟล์ zip เดียว ครบทุกคำ ไม่มีย่อ (ไม่ใช้ AI ไม่ใช้เครื่อง ไม่เสียเงิน) แล้วส่งไปรอที่ 📝 วางคำตอบ · เกลา"
+ }
+}

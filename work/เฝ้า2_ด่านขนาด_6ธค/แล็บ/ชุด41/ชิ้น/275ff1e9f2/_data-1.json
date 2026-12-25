@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861447",
+    "title": "OpenAI ทำรายได้ต่ำกว่าเป้าใน Q4 หลังกระแสตอบรับโมเดล GPT-6.2 ไม่ปัง"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_aea99cec9a4a94369add",
+        "label": "https://www.ryt9.com/s/iq/12861446",
+        "at": "2026-12-07T09:46:23.362000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861446"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_c6ec8dc67cea4a325cd9",
+        "label": "https://www.ryt9.com/s/iq/12861443",
+        "at": "2026-12-07T09:46:23.350000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861443"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_2c3427b388c815cb6378",
+        "label": "https://www.ryt9.com/s/iq/12861442",
+        "at": "2026-12-07T09:46:23.339000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861442"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

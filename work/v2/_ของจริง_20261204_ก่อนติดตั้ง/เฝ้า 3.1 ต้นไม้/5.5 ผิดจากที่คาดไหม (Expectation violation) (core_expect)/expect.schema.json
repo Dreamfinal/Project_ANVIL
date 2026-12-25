@@ -1,0 +1,159 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "canary",
+  "core",
+  "subject",
+  "change",
+  "stage",
+  "as_of",
+  "compared_to",
+  "affects",
+  "parts",
+  "would_change",
+  "not_known",
+  "extra_facts",
+  "work"
+ ],
+ "properties": {
+  "canary": {
+   "type": "string"
+  },
+  "core": {
+   "type": "string"
+  },
+  "subject": {
+   "type": "string"
+  },
+  "change": {
+   "type": "string"
+  },
+  "stage": {
+   "type": "string",
+   "enum": [
+    "มีคนเสนอหรือคาดการณ์",
+    "ประกาศหรือตัดสินแล้ว",
+    "เริ่มใช้หรือลงมือแล้ว",
+    "เกิดผลที่วัดได้แล้ว",
+    "ไม่มีแก่น"
+   ]
+  },
+  "as_of": {
+   "type": "string"
+  },
+  "compared_to": {
+   "type": "string"
+  },
+  "affects": {
+   "type": "string"
+  },
+  "parts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "part",
+     "text",
+     "source",
+     "quote"
+    ],
+    "properties": {
+     "part": {
+      "type": "string",
+      "enum": [
+       "เหตุการณ์",
+       "ตัวเลข",
+       "สาเหตุ",
+       "ผลต่อคนอ่าน",
+       "เงื่อนไข"
+      ]
+     },
+     "text": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "would_change": {
+   "type": "string"
+  },
+  "not_known": {
+   "type": "string"
+  },
+  "extra_facts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "text",
+     "source",
+     "quote"
+    ],
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "work": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "status",
+    "who_expected",
+    "when",
+    "expected_value",
+    "actual_value",
+    "same_basis",
+    "source_expected",
+    "source_actual"
+   ],
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "มีหลักฐานความคาดหมาย",
+      "ไม่มีหลักฐานความคาดหมาย"
+     ]
+    },
+    "who_expected": {
+     "type": "string"
+    },
+    "when": {
+     "type": "string"
+    },
+    "expected_value": {
+     "type": "string"
+    },
+    "actual_value": {
+     "type": "string"
+    },
+    "same_basis": {
+     "type": "string"
+    },
+    "source_expected": {
+     "type": "string"
+    },
+    "source_actual": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

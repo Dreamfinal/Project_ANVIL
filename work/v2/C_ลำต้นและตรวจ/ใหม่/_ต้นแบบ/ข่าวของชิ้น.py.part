@@ -1,0 +1,43 @@
+# --- ข่าวของชิ้น (สาย v2 · 4 ธ.ค. 2569 บ่าย · ชุด C) · เหมือนกันทุกบรรทัดในกติกาของ 3.x นักเจาะ · 6.1 · 6.2 (ประกอบ.py เป็นคนใส่)
+# ข่าวมาจากเว็บไหนก็ได้ (สัญญาไฟล์ กติกากลางข้อ 1 · คุณTop 4 ธ.ค. "ในอนาคตมันจะไม่ได้มีแค่ข่าวจากเว็บเดียว")
+# รหัสข่าว ลิงก์ข่าว เว็บต้นทาง และชื่อที่ห้ามเอ่ย อ่านจาก _คัดข่าว-<รหัส>.json ที่ 4.1 บก.คัดข่าว (เฝ้า 1) เขียน
+# 4.1 เป็นประตูเดียวที่คิดรหัส · กล่องนี้ห้ามคิดรหัสหรือแกะเลขจากชื่อไฟล์หรือลิงก์เอง · ใบข่าวหาด้วยชื่อกลาง ข่าวต้นทาง-<รหัส>.md
+# ไม่มี _คัดข่าว หรือ _คัดข่าว ผิดรูป = ไม่รู้ว่าชิ้นนี้ข่าวอะไร หยุดเลยไม่ลองซ้ำ (ทำซ้ำก็ไม่ดีขึ้น ANVIL ส่งชิ้นออกทางงานพัง)
+NEWS_ID = re.compile(r"[0-9a-f]{10}")
+SORT_FILE = "_คัดข่าว-{}.json"  # ไฟล์ของ 4.1 (สัญญาไฟล์ "เฝ้า 1 · กรุ๊ป 4")
+NEWS_FILE = "ข่าวต้นทาง-{}.md"  # ใบข่าวที่ 4.1 เปลี่ยนชื่อ เนื้อตรงทุกไบต์ (หัวข่าว ลิงก์ต้นทาง เวลา ผู้ส่ง ## เนื้อข่าว)
+_sorts, _sort_bad = {}, []
+for _p in sorted(inputs, key=depth):
+    _n = Path(_p).name
+    if not (_n.startswith(SORT_FILE.split("{")[0]) and _n.endswith(".json")):
+        continue
+    try:
+        _d = json.loads((job / _p).read_text(encoding="utf-8-sig"))
+    except ValueError:
+        _sort_bad.append(f"{rel[_p]} ไม่ใช่ JSON ที่อ่านได้"); continue
+    _k = _d.get("ข่าว") if isinstance(_d, dict) else None
+    if not (isinstance(_k, str) and NEWS_ID.fullmatch(_k)):
+        _sort_bad.append(f"{rel[_p]}: ช่อง ข่าว ต้องเป็นรหัสข่าว 10 ตัวอักษร 0-9 a-f (ได้ {_k!r})"); continue
+    if _n != SORT_FILE.format(_k):
+        _sort_bad.append(f"{rel[_p]}: ชื่อไฟล์ไม่ตรงกับรหัสข่าวในไฟล์ ({_k})"); continue
+    _link, _host, _ban = _d.get("ลิงก์ข่าว"), _d.get("เว็บต้นทาง"), _d.get("ชื่อที่ห้ามเอ่ย")
+    if not (isinstance(_link, str) and re.fullmatch(r"https?://[^\s/]+\S*", _link.strip())):
+        _sort_bad.append(f"{rel[_p]}: ช่อง ลิงก์ข่าว ต้องเป็นลิงก์เต็ม (ได้ {_link!r})"); continue
+    if not (isinstance(_host, str) and _host.strip()):
+        _sort_bad.append(f"{rel[_p]}: ช่อง เว็บต้นทาง ว่าง"); continue
+    if not (isinstance(_ban, list) and all(isinstance(w, str) for w in _ban)):
+        _sort_bad.append(f"{rel[_p]}: ช่อง ชื่อที่ห้ามเอ่ย ต้องเป็นรายการคำ"); continue
+    _sorts.setdefault(_k, (_p, _d))
+if _sort_bad or len(_sorts) != 1:
+    write(OUT, {"error": ("ไฟล์ _คัดข่าว ของชิ้นผิดรูป (ต้องแก้ที่ 4.1 บก.คัดข่าว ไม่ใช่ให้ AI ตอบใหม่): " + " · ".join(_sort_bad[:5])) if _sort_bad
+                else (f"ขาเข้าต้องเป็นข่าวเดียว (เจอรหัสข่าว {', '.join(sorted(_sorts))} ใน _คัดข่าว หลายไฟล์)" if _sorts
+                      else "ขาเข้าไม่มี _คัดข่าว-<รหัสข่าว>.json (ไฟล์ของ 4.1 บก.คัดข่าว ที่บอกรหัสข่าว ลิงก์ข่าว และชื่อที่ห้ามเอ่ย) "
+                           "กล่องนี้จึงไม่รู้ว่าชิ้นนี้เป็นข่าวอะไร · ชิ้นต้องผ่าน 4.1 บก.คัดข่าว ของเฝ้า 1 มาก่อน "
+                           f"(ได้ {', '.join(rel[p] for p in inputs[:10]) or 'ไม่มีไฟล์'})"),
+                "retry": False})
+    sys.exit(0)
+code, (sort_file, _sort) = next(iter(_sorts.items()))
+NEWS_LINK = _sort["ลิงก์ข่าว"].strip()  # ลิงก์ของตัวข่าวเอง (ข่าวต้นทาง ไม่ใช่แหล่งที่เจาะเพิ่ม)
+NEWS_HOST = _sort["เว็บต้นทาง"].strip().lower().removeprefix("www.")  # เว็บของข่าวต้นทาง: ทั้งเว็บไม่ใช่แหล่งของลำต้น
+NEWS_BANNED = [" ".join(w.split()) for w in _sort["ชื่อที่ห้ามเอ่ย"] if len(" ".join(w.split())) >= 3]  # รวมกับ OUTLETS ใน ของกลางv2
+raw = pick(re.escape(NEWS_FILE.format(code)))

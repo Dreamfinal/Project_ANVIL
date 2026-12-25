@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862108",
+    "title": "HILITE: IVL บวกสวนตลาด นำกลุ่มปิโตรฯ รับ Spread กลุ่ม PET ดีดขึ้นแรงหนุนผลประกอบการ Q4/69 ฟื้น"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_c336210a66a9ab7eb6cc",
+        "label": "https://www.ryt9.com/s/iq/12862106",
+        "at": "2026-12-10T13:05:38.567000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862106"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_161a9090c7b86db5b7ea",
+        "label": "https://www.ryt9.com/s/iq/12862105",
+        "at": "2026-12-10T13:05:38.555000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862105"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_46e34de281fcb693f54f",
+        "label": "https://www.ryt9.com/s/iq/12862102",
+        "at": "2026-12-10T13:05:38.541000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862102"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

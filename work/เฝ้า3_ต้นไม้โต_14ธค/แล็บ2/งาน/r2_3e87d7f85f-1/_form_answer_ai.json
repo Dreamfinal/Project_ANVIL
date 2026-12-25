@@ -1,0 +1,65 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B1",
+        "ผล": "ได้บางส่วน",
+        "คำตอบสั้น": "ยังไม่มีหลักฐานที่ตรวจได้ว่ากลุ่ม goons ในปัจจุบันสืบต่อจาก YK’92 โดยตรง รายงานวิชาการระบุว่า YK’92 ถูกยุบหลังการเลือกตั้งปี 1992 ส่วนการรายงาน Goonland Part 2 บรรยายกลุ่มปัจจุบันว่าแสวงหางานและความเชื่อมโยงทางการเมือง แต่ไม่ได้ระบุสายสืบทอด สมาชิก หรือโครงสร้างร่วมกัน จึงเห็นความคล้ายของรูปแบบความรุนแรงทางการเมืองได้ แต่ยังยืนยันความต่อเนื่องขององค์กรไม่ได้",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "ฐานเดิมและอดีต",
+            "ข้อความ": "รายงานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมการสนับสนุน และองค์กรถูกยุบหลังการเลือกตั้งปี 1992",
+            "url": "[turn3view1]",
+            "คำยก": "This organisation disbanded immediately after the elections.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "รูปแบบคล้ายกัน",
+            "ข้อความ": "The Guardian รายงานว่า Goonland Part 2 ศึกษาการย้ายงานข่มขู่ที่ว่าจ้างไปสู่พื้นที่ออนไลน์ และระบุว่าบัญชีที่ศึกษาใช้สร้างอัตลักษณ์กลุ่ม ระดมผู้สนับสนุน และแสวงหาความเชื่อมโยงหรือการว่าจ้างทางการเมือง รายงานไม่ได้ระบุว่ากลุ่มเหล่านี้เป็นองค์กรสืบต่อจาก YK’92",
+            "url": "[turn3view0]",
+            "คำยก": "The researchers say the TikTok accounts served to establish group identity, issue warnings, seek work, and signal proximity to political power.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ความเชื่อมโยงโดยตรง",
+            "ข้อความ": "The Guardian กล่าวถึง YK’92 ในฐานะกลุ่มจากปี 1992 และกล่าวถึง goons ปัจจุบันแยกกัน แต่ไม่ได้ให้หลักฐานว่าองค์กรปัจจุบันมีสายสืบทอดจาก YK’92",
+            "url": "[turn3view0]",
+            "คำยก": "In 1992, supporters of the ruling Kanu party formed the Youth for Kanu ’92 (YK’92) lobby group",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Kenya YK’92 direct organizational links current political gangs Goonland Part 2",
+          "Odipo Dev Goonland Part 2 YK’92",
+          "Kenya YK’92 current gangs organizational continuity political violence report",
+          "site:theguardian.com \"Goonland Part 2\" \"YK’92\"",
+          "site:odipodev.com Goonland Part 2 Kenya"
+        ],
+        "ช่องว่าง": "ยังยืนยันไม่ได้ว่ามีการสืบทอดด้านสมาชิก ผู้นำ เงินทุน หรือโครงสร้างองค์กรจาก YK’92 มายังกลุ่มปัจจุบันหรือไม่ รายงาน Goonland Part 2 ที่เชื่อมจากข่าวเปิดอ่านไม่ได้ในการค้นครั้งนี้ จึงอาศัยรายงานข่าวที่อ้างรายงานดังกล่าวร่วมกับงานวิชาการที่เข้าถึงได้"
+      }
+    ],
+    "ต้นฉบับ": [
+      {
+        "กิ่ง": "B1",
+        "url": "[turn3view0]",
+        "แหล่ง": "The Guardian",
+        "ชื่อเอกสาร": "Goons for hire: gangs using TikTok to advertise services to Kenyan politicians",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "Goons for hire: gangs using TikTok",
+        "คำปิดท้าย": "remove content that violates our community guidelines."
+      },
+      {
+        "กิ่ง": "B1",
+        "url": "[turn3view1]",
+        "แหล่ง": "African Journal of Sociology / University of Nairobi Repository",
+        "ชื่อเอกสาร": "The Role of Youth in Politics: The Social Praxis of Party Politics Among the Urban Lumpen in Kenya",
+        "วันที่เผยแพร่": "2002",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "The Role of Youth in Politics",
+        "คำปิดท้าย": ""
+      }
+    ]
+  }
+}

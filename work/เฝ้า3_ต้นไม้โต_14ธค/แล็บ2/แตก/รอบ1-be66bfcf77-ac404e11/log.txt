@@ -1,0 +1,117 @@
+{"แถว":[{"หลักฐาน":"T4","ท่อนที่ทำให้ถาม":"“We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal as quickly as possible and we apologise for any inconvenience,” a Meta spokesperson said.","คำถาม":"Meta ระบุเวลาคาดหมายที่บริการจะกลับมาเป็นปกติหรือไม่?","เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร":"เวลาที่บริการจะกลับมาใช้ได้ช่วยให้ร้านตัดสินใจได้ว่าจะรอต่อหรือแจ้งลูกค้าไปใช้ช่องทางอื่นชั่วคราว","เกี่ยวกับเหตุการณ์เดิม":"ใช่","ถ้ารู้แล้วคนอ่านได้อะไร":"ร้านจะวางแผนรับมือและแจ้งลูกค้าได้ตรงกับระยะเวลาที่คาดไว้","ประโยชน์":"บอกขั้นตอน","ซ้ำคำตอบเดิม":"ไม่มี","ต้องสมมติสิ่งที่ยังไม่พบก่อน":"ไม่ใช่","หาคำตอบจาก":"หาไม่ได้","หน้า":"","คำตอบจากหน้า":"","คำยกคำตอบ":"","ต้นทางที่คาดว่าจะตอบ":"ประกาศสถานะบริการหรืออัปเดตเหตุขัดข้องจาก Meta","คำค้น":"estimated recovery timeline Meta outage","คำค้นสำรอง":"service restoration update Meta","ช่องที่ต้องได้จึงถือว่าตอบแล้ว":"เวลาคาดหมายที่บริการแต่ละส่วนจะกลับมาใช้ได้"},{"หลักฐาน":"T3","ท่อนที่ทำให้ถาม":"“no known issues”, its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API.","คำถาม":"เหตุใดหน้าสถานะสำหรับผู้ใช้ทั่วไปจึงแสดงว่าไม่มีปัญหาที่ทราบ ทั้งที่บันทึกสำหรับธุรกิจและนักพัฒนาระบุการขัดข้องระดับสูง?","เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร":"ข้อมูลสองชุดรายงานสถานะต่างกัน จึงอาจทำให้ร้านเข้าใจระดับผลกระทบต่อเครื่องมือธุรกิจผิดไป","เกี่ยวกับเหตุการณ์เดิม":"ใช่","ถ้ารู้แล้วคนอ่านได้อะไร":"ร้านจะตีความหน้าสถานะและบันทึกสำหรับธุรกิจได้ถูกต้องขึ้น","ประโยชน์":"ตรวจข้ออ้าง","ซ้ำคำตอบเดิม":"ไม่มี","ต้องสมมติสิ่งที่ยังไม่พบก่อน":"ไม่ใช่","หาคำตอบจาก":"หาไม่ได้","หน้า":"","คำตอบจากหน้า":"","คำยกคำตอบ":"","ต้นทางที่คาดว่าจะตอบ":"คำอธิบายหรือบันทึกเหตุขัดข้องของ Meta ที่ระบุขอบเขตและวิธีรายงานสถานะของแต่ละระบบ","คำค้น":"consumer facing status dashboard no known issues high disruptions","คำค้นสำรอง":"Meta business developer logs outage status dashboard","ช่องที่ต้องได้จึงถือว่าตอบแล้ว":"คำอธิบายจาก Meta ว่าสถานะสองชุดครอบคลุมระบบหรือช่วงเวลาใดต่างกัน"},{"หลักฐาน":"T1","ท่อนที่ทำให้ถาม":"According to outage-tracking platform Downdetector, problem reports began surging sharply around 5.43 CET.","คำถาม":"รายงานปัญหาที่บทความยกมาเริ่มพุ่งขึ้นเมื่อใด และมีรายงานจากพื้นที่ใดบ้าง?","เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร":"เวลาและพื้นที่ของรายงานช่วยให้เห็นขอบเขตและช่วงที่ผู้ใช้เริ่มได้รับผลกระทบจากเหตุขัดข้อง","เกี่ยวกับเหตุการณ์เดิม":"ใช่","ถ้ารู้แล้วคนอ่านได้อะไร":"ผู้อ่านเห็นภาพการกระจายของปัญหาและช่วงเวลาที่เริ่มถูกรายงาน","ประโยชน์":"แยกผู้ได้รับผล","ซ้ำคำตอบเดิม":"ไม่มี","ต้องสมมติสิ่งที่ยังไม่พบก่อน":"ไม่ใช่","หาคำตอบจาก":"เอกสารสาธารณะ","หน้า":"P2","คำตอบจากหน้า":"แพลตฟอร์มติดตามปัญหาระบุว่ารายงานเริ่มพุ่งขึ้นราว 5.43 CET และมีรายงานจากสหรัฐฯ สเปน สหราชอาณาจักร อินเดีย และออสเตรเลีย","คำยกคำตอบ":"According to outage-tracking platform Downdetector, problem reports began surging sharply around 5.43 CET. In the United States alone, more than 34,630 users flagged issues with Instagram within the first half hour, while thousands more across Spain, the UK, India and Australia reported simultaneous disruptions.","ต้นทางที่คาดว่าจะตอบ":"ไม่มี","คำค้น":"ไม่มี","คำค้นสำรอง":"ไม่มี","ช่องที่ต้องได้จึงถือว่าตอบแล้ว":"เวลาเริ่มพุ่งและพื้นที่ที่มีรายงานปัญหา"}]}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า3_ต้นไม้โต_14ธค\แล็บ2\แตก\รอบ1-be66bfcf77-ac404e11
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a274e2-2f9a-7f90-9cf6-a1de15b5ad91
+--------
+user
+คุณเป็นโต๊ะแตกกิ่งของโรงงานข่าว ข่าวเหมือนต้นไม้: หลักฐานที่พบแล้วแต่ละข้ออาจแตกเป็นคำถามใหม่ได้อีก ตอบจากข้อมูลด้านล่างเท่านั้น ห้ามค้นเว็บ ห้ามเดา
+
+คำถามเดียวของงานนี้:
+**จากหลักฐานแต่ละข้อ คนอ่านยังค้างอะไร ที่ถ้ารู้แล้วจะเข้าใจผลของเหตุการณ์นี้ได้ดีขึ้นหรือทำอะไรต่างไป?**
+
+- อ่าน `หลักฐานใหม่` ทีละข้อจนครบ พร้อม `หน้าในมือ` ซึ่งเป็นเนื้อรอบๆ คำยกของหลักฐานนั้น แล้วเขียนแถวของทุกคำถามที่ควรตามต่อ หลายข้อได้ ไม่มีเป้าจำนวน
+- แต่ละคำถามต้องเกิดจากหลักฐานข้อนั้นจริง ถ้าไม่มีข้อนี้จะถามไม่ได้
+- ถ้า `หน้าในมือ` ตอบคำถามนั้นได้แล้ว ให้ `หาคำตอบจาก` = หน้าในมือ แล้วกรอกคำตอบกับคำยกจากหน้านั้น
+- ห้ามสมมติว่าผลที่ยังไม่พบเกิดขึ้นแล้ว ห้ามถามซ้ำสิ่งที่อยู่ใน `รู้แล้ว` `หลักฐานใหม่` หรือ `คำถามที่เคยถาม`
+- เรียงจากคำถามที่คนอ่านได้ประโยชน์มากที่สุด
+- ถ้าไม่มีคำถามที่ควรตามต่อ ตอบ `แถว` เป็น [] นี่เป็นคำตอบที่ถูกต้อง แปลว่าต้นนี้หยุดโตแล้ว
+
+แต่ละแถวกรอก
+- `หลักฐาน` รหัสหลักฐานใหม่หนึ่งข้อ · `ท่อนที่ทำให้ถาม` คัดตรงตัวจากข้อความหรือคำยกของข้อนั้น หรือจากหน้าในมือของข้อนั้น
+- `คำถาม` หนึ่งข้อ ตอบได้ด้วยเอกสาร
+- `เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร` หนึ่งประโยค · `เกี่ยวกับเหตุการณ์เดิม` ใช่ หรือ ไม่ใช่
+- `ถ้ารู้แล้วคนอ่านได้อะไร` หนึ่งประโยค · `ประโยชน์` เลือกหนึ่งอย่าง
+- `ซ้ำคำตอบเดิม` รหัสหลักฐานหรือคำถามที่ตอบเรื่องนี้แล้ว หรือ ไม่มี
+- `ต้องสมมติสิ่งที่ยังไม่พบก่อน` ใช่ หรือ ไม่ใช่
+- `หาคำตอบจาก` เลือกหนึ่งอย่าง
+- `หน้า` รหัสหน้า (P…) · `คำตอบจากหน้า` หนึ่งประโยคภาษาไทย บอกว่าใครเป็นผู้ออกข้อมูล ไม่เกินที่หน้าบอก ห้ามเอ่ยชื่อสำนักข่าว · `คำยกคำตอบ` ประโยคที่ตอบ คัดจากหน้านั้นตรงตัวทุกตัวอักษร ครอบคลุมทุกอย่างที่คำตอบพูด · ไม่ได้ตอบจากหน้าในมือ ใส่ "" ทั้งสามช่อง
+- `ต้นทางที่คาดว่าจะตอบ` ชื่อหรือชนิดเอกสาร หรือ ไม่มี
+- `คำค้น` และ `คำค้นสำรอง` ภาษาที่ต้นทางใช้ · `ช่องที่ต้องได้จึงถือว่าตอบแล้ว` สั้นๆ
+
+ข้อมูล (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):
+{
+ "ผู้อ่าน": "ร้านค้าเล็กที่รับออเดอร์ผ่าน WhatsApp หรือ Facebook",
+ "เหตุการณ์ต้นเรื่อง": "บริการของ Meta ขัดข้องเป็นวงกว้างในเช้าวันจันทร์ และบันทึกธุรกิจระบุการขัดข้องระดับสูงใน WhatsApp Business Platform กับเครื่องมือโฆษณาและการตลาดของ Facebook",
+ "ข่าวต้นทาง": "# CNBC — Meta outage disrupts Instagram, Facebook and WhatsApp\n\n- หัวข้อข่าว: Meta outage disrupts Instagram, Facebook and WhatsApp\n- หมวดหมู่: Technology\n- ลิงก์ต้นทาง: <https://www.cnbc.com/2026/12/14/facebook-instagram-down-meta-outage.html>\n- เวลา: 2026-12-14 13:25 (เวลาไทย · เผยแพร่)\n- ผู้ส่ง: Lim Hui Jie\n- แท็ก: cnbc, Articles, Breaking News: Technology, Technology, World economy, Business, Meta Platforms Inc, Social media, Singapore, World News, World Economy, Social Media, Business News, source:tagname:CNBC Asia Source\n\n## เนื้อข่าว\n\nคัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม ทุกย่อหน้า รายการข้อ และตาราง ตามลำดับเดิม ไม่ย่อ ไม่แปล ไม่เรียบเรียงใหม่\n\nMeta's services suffered disruptions on Monday, with problems reported on its WhatsApp, Instagram and Facebook platforms.\n\nCNBC found that images failed to send on WhatsApp, some Facebook feeds wouldn't load and some Instagram profiles displayed the screen shown to new users.\n\nAccording to outage-tracking website Downdetector, more than 180,000 reports of problems with Instagram were seen from about 12 a.m. ET Monday, while about 40,000 problem reports were for Facebook starting from about 12.a.m ET.\n\nThe outage tracker also recorded reports of problems with WhatsApp and Meta's Muse AI agent.\n\n\"We're aware that some people are having trouble accessing Meta platforms. We're working to get things back to normal as quickly as possible and we apologize for any inconvenience,\" Meta said in a reply to CNBC.\n",
+ "รู้แล้ว": [],
+ "หลักฐานใหม่": [
+  {
+   "รหัส": "B1-2",
+   "ข้อความ": "Euronews รายงานว่าผู้ใช้ WhatsApp พบข้อความค้างและอัปโหลดหรือส่งรูปกับวิดีโอไม่ได้ แต่บทความไม่ได้แจกแจงว่าเป็นผลกับ WhatsApp ทั่วไปหรือ Business Platform/API แยกกันอย่างไร",
+   "คำยก": "On WhatsApp, text messages stalled and users were unable to upload or send photos and videos."
+  },
+  {
+   "รหัส": "T1",
+   "ข้อความ": "บริการ Instagram, WhatsApp และ Facebook ของ Meta ขัดข้องเป็นวงกว้างในเช้าวันจันทร์ ทำให้ผู้ใช้เข้าใช้ฟังก์ชันหลักไม่ได้",
+   "คำยก": "Meta’s family of apps including Instagram, WhatsApp, Facebook, Messenger and its AI assistant Muse was hit by a widespread global outage on Monday morning, leaving users unable to access core features."
+  },
+  {
+   "รหัส": "T2",
+   "ข้อความ": "ผู้ใช้ WhatsApp รายงานว่าข้อความค้าง และไม่สามารถอัปโหลดหรือส่งภาพกับวิดีโอได้",
+   "คำยก": "On WhatsApp, text messages stalled and users were unable to upload or send photos and videos."
+  },
+  {
+   "รหัส": "T3",
+   "ข้อความ": "บันทึกสำหรับธุรกิจและนักพัฒนาระบุว่ามีการขัดข้องระดับสูงที่ WhatsApp Business Platform, Facebook Ads Manager และ Marketing API",
+   "คำยก": "its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API."
+  },
+  {
+   "รหัส": "T4",
+   "ข้อความ": "โฆษก Meta ระบุว่ารับทราบว่าบางคนเข้าใช้แพลตฟอร์มของ Meta ลำบาก และกำลังเร่งทำให้บริการกลับเป็นปกติ",
+   "คำยก": "“We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal as quickly as possible and we apologise for any inconvenience,” a Meta spokesperson said."
+  }
+ ],
+ "หน้าในมือ": [
+  {
+   "หน้า": "P1",
+   "ของหลักฐาน": [
+    "B1-2"
+   ],
+   "เนื้อ": "Source: Euronews\nDocument: Instagram, WhatsApp, Facebook down in major global Meta outage\nPublished: 2026-12-14\nURL: https://www.euronews.com/2026/12/14/instagram-whatsapp-facebook-down-in-major-global-meta-outage\nRetrieved: 2026-12-14 15:29 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ main · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เริ่มที่คำขึ้นต้น · จบที่คำปิดท้าย · 1,564 ตัวอักษร\n\nInstagram, WhatsApp, Facebook down in major global Meta outage | Euronews\n\nBy Jonathan Benton\n\nPublished on\n14 December 2026 - 7:20 GMT+1\n\nTens of thousands of users across Europe and around the world are waking up to widespread service disruptions across Meta’s platforms, with feeds failing to load and messages unable to send.\n\nMeta’s family of apps including Instagram, WhatsApp, Facebook, Messenger and its AI assistant Muse was hit by a widespread global outage on Monday morning, leaving users unable to access core features.\n\nAccording to outage-tracking platform Downdetector, problem reports began surging sharply around 5.43 CET. In the United States alone, more than 34,630 users flagged issues with Instagram within the first half hour, while thousands more across Spain, the UK, India and Australia reported simultaneous disruptions.\n\nUsers trying to refresh their Instagram timelines were met with a “Something went wrong” error message, while Facebook users reported login failures and an inability to push new posts. On WhatsApp, text messages stalled and users were unable to upload or send photos and videos.\n\nMeta has not yet issued a public statement explaining the cause of the outage or provided an estimated recovery timeline.\n\nWhile the consumer facing view of Meta’s official status dashboard says there are “no known issues”, its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API.\n\nThe outage is the latest in a series of global tech outages\n"
+  },
+  {
+   "หน้า": "P2",
+   "ของหลักฐาน": [
+    "T1",
+    "T2",
+    "T3"
+   ],
+   "เนื้อ": "Source: Euronews\nDocument: Instagram, WhatsApp, Facebook down in major global Meta outage\nPublished: 14 Dec 2026\nURL: https://www.euronews.com/2026/12/14/instagram-whatsapp-facebook-down-in-major-global-meta-outage\nRetrieved: 2026-12-14 14:37 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ main · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งกรอบเนื้อหาหลัก · 1,606 ตัวอักษร\nแหล่ง: S2\n\nInstagram, WhatsApp, Facebook down in major global Meta outage | Euronews\n\nBy Jonathan Benton\n\nPublished on\n14 December 2026 - 7:20 GMT+1\n\nTens of thousands of users across Europe and around the world are waking up to widespread service disruptions across Meta’s platforms, with feeds failing to load and messages unable to send.\n\nMeta’s family of apps including Instagram, WhatsApp, Facebook, Messenger and its AI assistant Muse was hit by a widespread global outage on Monday morning, leaving users unable to access core features.\n\nAccording to outage-tracking platform Downdetector, problem reports began surging sharply around 5.43 CET. In the United States alone, more than 34,630 users flagged issues with Instagram within the first half hour, while thousands more across Spain, the UK, India and Australia reported simultaneous disruptions.\n\nUsers trying to refresh their Instagram timelines were met with a “Something went wrong” error message, while Facebook users reported login failures and an inability to push new posts. On WhatsApp, text messages stalled and users were unable to upload or send photos and videos.\n\nMeta has not yet issued a public statement explaining the cause of the outage or provided an estimated recovery timeline.\n\nWhile the consumer facing view of Meta’s official status dashboard says there are “no known issues”, its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API.\n\nThe outage is the latest in a series of global tech outages.\n\nGo to accessibility shortcuts\n\nComments\n"
+  },
+  {
+   "หน้า": "P3",
+   "ของหลักฐาน": [
+    "T4"
+   ],
+   "เนื้อ": "Source: Meta (คำชี้แจงที่รายงานโดย South China Morning Post)\nDocument: Global Meta outage hits WhatsApp, Facebook and Muse, disrupting users in Hong Kong\nPublished: 14 Dec 2026\nURL: https://www.scmp.com/news/hong-kong/society/article/3377964/global-meta-outage-hits-whatsapp-facebook-and-muse-disrupting-users-hong-kong?module=latest&pgtype=homepage\nRetrieved: 2026-12-14 14:37 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ article · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งกรอบเนื้อหาหลัก · 1,043 ตัวอักษร\nแหล่ง: S3\n\nGlobal Meta outage hits WhatsApp, Facebook and Muse, disrupting users in Hong Kong | South China Morning Post\n\nAdvertisement\n\nHong Kong society\nHong KongSociety\n\nGlobal Meta outage hits WhatsApp, Facebook and Muse, disrupting users in Hong Kong\n\n‘We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal,’ spokesman says\n\n1-MIN READ1-MIN\n\n2\n\nListen\n\nKristen Cheung\n\nPublished: 2:27pm, 14 Dec 2026Updated: 3:32pm, 14 Dec 2026\n\nMeta’s services, including WhatsApp, Facebook and its new AI app Muse, suffered widespread disruptions on Monday afternoon, with users across Hong Kong unable to load feeds, log in or send media messages.\nThe company acknowledged the disruptions in response to an inquiry from the South China Morning Post, saying it was working to restore services.\n“We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal as quickly as possible and we apologise for any inconvenience,” a Meta spokesperson said.\n"
+  }
+ ],
+ "คำถามที่เคยถาม": [
+  {
+   "รหัส": "B1",
+   "คำถาม": "ร้านที่คุยกับลูกค้าผ่าน WhatsApp ทั่วไป กับร้านที่ใช้ WhatsApp Business Platform หรือ API เจอปัญหาต่างกันตรงไหน และกระทบการรับข้อความหรือส่งรูปยืนยันออเดอร์อย่างไร",
+   "ผล": "ได้บางส่วน"
+  },
+  {
+   "รหัส": "B2",
+   "คำถาม": "ช่วงที่ Facebook Ads Manager และ Marketing API ขัดข้อง ร้านยังลงหรือจัดการโฆษณาได้ตามปกติไหม และปัญหานั้นต่างจากการที่ลูกค้าส่งข้อความสั่งซื้อไม่ได้อย่างไร",
+   "ผล": "ได้บางส่วน"
+  },
+  {
+   "รหัส": "B3",
+   "คำถาม": "ถ้า WhatsApp หรือ Facebook ใช้งานไม่ได้ ร้านที่รับออเดอร์ผ่านสองช่องทางนี้มีช่องทางสำรองให้ลูกค้าสั่งซื้อทางไหนได้บ้าง และลูกค้าจะหาช่องทางนั้นเจอจากที่ใด",
+   "ผล": "ตัด"
+  }
+ ]
+}
+codex
+{"แถว":[{"หลักฐาน":"T4","ท่อนที่ทำให้ถาม":"“We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal as quickly as possible and we apologise for any inconvenience,” a Meta spokesperson said.","คำถาม":"Meta ระบุเวลาคาดหมายที่บริการจะกลับมาเป็นปกติหรือไม่?","เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร":"เวลาที่บริการจะกลับมาใช้ได้ช่วยให้ร้านตัดสินใจได้ว่าจะรอต่อหรือแจ้งลูกค้าไปใช้ช่องทางอื่นชั่วคราว","เกี่ยวกับเหตุการณ์เดิม":"ใช่","ถ้ารู้แล้วคนอ่านได้อะไร":"ร้านจะวางแผนรับมือและแจ้งลูกค้าได้ตรงกับระยะเวลาที่คาดไว้","ประโยชน์":"บอกขั้นตอน","ซ้ำคำตอบเดิม":"ไม่มี","ต้องสมมติสิ่งที่ยังไม่พบก่อน":"ไม่ใช่","หาคำตอบจาก":"หาไม่ได้","หน้า":"","คำตอบจากหน้า":"","คำยกคำตอบ":"","ต้นทางที่คาดว่าจะตอบ":"ประกาศสถานะบริการหรืออัปเดตเหตุขัดข้องจาก Meta","คำค้น":"estimated recovery timeline Meta outage","คำค้นสำรอง":"service restoration update Meta","ช่องที่ต้องได้จึงถือว่าตอบแล้ว":"เวลาคาดหมายที่บริการแต่ละส่วนจะกลับมาใช้ได้"},{"หลักฐาน":"T3","ท่อนที่ทำให้ถาม":"“no known issues”, its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API.","คำถาม":"เหตุใดหน้าสถานะสำหรับผู้ใช้ทั่วไปจึงแสดงว่าไม่มีปัญหาที่ทราบ ทั้งที่บันทึกสำหรับธุรกิจและนักพัฒนาระบุการขัดข้องระดับสูง?","เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร":"ข้อมูลสองชุดรายงานสถานะต่างกัน จึงอาจทำให้ร้านเข้าใจระดับผลกระทบต่อเครื่องมือธุรกิจผิดไป","เกี่ยวกับเหตุการณ์เดิม":"ใช่","ถ้ารู้แล้วคนอ่านได้อะไร":"ร้านจะตีความหน้าสถานะและบันทึกสำหรับธุรกิจได้ถูกต้องขึ้น","ประโยชน์":"ตรวจข้ออ้าง","ซ้ำคำตอบเดิม":"ไม่มี","ต้องสมมติสิ่งที่ยังไม่พบก่อน":"ไม่ใช่","หาคำตอบจาก":"หาไม่ได้","หน้า":"","คำตอบจากหน้า":"","คำยกคำตอบ":"","ต้นทางที่คาดว่าจะตอบ":"คำอธิบายหรือบันทึกเหตุขัดข้องของ Meta ที่ระบุขอบเขตและวิธีรายงานสถานะของแต่ละระบบ","คำค้น":"consumer facing status dashboard no known issues high disruptions","คำค้นสำรอง":"Meta business developer logs outage status dashboard","ช่องที่ต้องได้จึงถือว่าตอบแล้ว":"คำอธิบายจาก Meta ว่าสถานะสองชุดครอบคลุมระบบหรือช่วงเวลาใดต่างกัน"},{"หลักฐาน":"T1","ท่อนที่ทำให้ถาม":"According to outage-tracking platform Downdetector, problem reports began surging sharply around 5.43 CET.","คำถาม":"รายงานปัญหาที่บทความยกมาเริ่มพุ่งขึ้นเมื่อใด และมีรายงานจากพื้นที่ใดบ้าง?","เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร":"เวลาและพื้นที่ของรายงานช่วยให้เห็นขอบเขตและช่วงที่ผู้ใช้เริ่มได้รับผลกระทบจากเหตุขัดข้อง","เกี่ยวกับเหตุการณ์เดิม":"ใช่","ถ้ารู้แล้วคนอ่านได้อะไร":"ผู้อ่านเห็นภาพการกระจายของปัญหาและช่วงเวลาที่เริ่มถูกรายงาน","ประโยชน์":"แยกผู้ได้รับผล","ซ้ำคำตอบเดิม":"ไม่มี","ต้องสมมติสิ่งที่ยังไม่พบก่อน":"ไม่ใช่","หาคำตอบจาก":"เอกสารสาธารณะ","หน้า":"P2","คำตอบจากหน้า":"แพลตฟอร์มติดตามปัญหาระบุว่ารายงานเริ่มพุ่งขึ้นราว 5.43 CET และมีรายงานจากสหรัฐฯ สเปน สหราชอาณาจักร อินเดีย และออสเตรเลีย","คำยกคำตอบ":"According to outage-tracking platform Downdetector, problem reports began surging sharply around 5.43 CET. In the United States alone, more than 34,630 users flagged issues with Instagram within the first half hour, while thousands more across Spain, the UK, India and Australia reported simultaneous disruptions.","ต้นทางที่คาดว่าจะตอบ":"ไม่มี","คำค้น":"ไม่มี","คำค้นสำรอง":"ไม่มี","ช่องที่ต้องได้จึงถือว่าตอบแล้ว":"เวลาเริ่มพุ่งและพื้นที่ที่มีรายงานปัญหา"}]}
+tokens used
+21,501

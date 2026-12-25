@@ -1,0 +1,31 @@
+งาน 45 · หน้าที่ดึงได้ 176 · ดึงไม่ได้ 25 (12%)
+
+| เว็บ | ไม่ได้ | ได้ | เหตุ | กี่งาน |
+|---|---|---|---|---|
+| doh.go.th | 2 | 0 | หน้าว่าง/JS 1 · 502 1 | 2 |
+| media.ttbbank.com | 2 | 1 | หน้าว่าง/JS 2 | 2 |
+| tipranks.com | 2 | 0 | 403 2 | 2 |
+| nasdaq.com | 2 | 3 | ดึงไม่เสร็จใน 80 วินาที 1 · ดึงไม่ได้ (ConnectionResetError: [WinError 10054]  1 | 1 |
+| weblink.set.or.th | 1 | 7 | หน้าว่าง/JS 1 | 1 |
+| apnews.com | 1 | 0 | 403 1 | 1 |
+| axios.com | 1 | 0 | 403 1 | 1 |
+| thaipbs.or.th | 1 | 1 | หน้าว่าง/JS 1 | 1 |
+| pttor.com | 1 | 0 | 403 1 | 1 |
+| secretary.prd.go.th | 1 | 1 | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  1 | 1 |
+| streetinsider.com | 1 | 0 | 403 1 | 1 |
+| ir.nasdaq.com | 1 | 0 | ดึงไม่เสร็จใน 80 วินาที 1 | 1 |
+| region8.prd.go.th | 1 | 0 | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  1 | 1 |
+| radiolampang.prd.go.th | 1 | 0 | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  1 | 1 |
+| stocknear.com | 1 | 0 | 403 1 | 1 |
+| indexes.nasdaq.com | 1 | 0 | 403 1 | 1 |
+| ai-content.mgronline.com | 1 | 0 | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFIC 1 | 1 |
+| th.investing.com | 1 | 0 | 403 1 | 1 |
+| zonebourse.com | 1 | 0 | 403 1 | 1 |
+| newgta2.goldtraders.or.th | 1 | 0 | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFIC 1 | 1 |
+| bloomberg.com | 1 | 0 | 403 1 | 1 |
+
+ไม่เคยดึงได้เลย: 16 เว็บ 18 หน้า · ได้บ้างไม่ได้บ้าง: 5 เว็บ 7 หน้า
+ได้บ้างไม่ได้บ้าง: weblink.set.or.th (ไม่ได้ 1 ได้ 7), thaipbs.or.th (ไม่ได้ 1 ได้ 1), secretary.prd.go.th (ไม่ได้ 1 ได้ 1), media.ttbbank.com (ไม่ได้ 2 ได้ 1), nasdaq.com (ไม่ได้ 2 ได้ 3)
+
+ถ้ามีบัญชีที่จดเอง (งาน×เว็บ): รอบ 1: ล้ม 8 · เว็บเคยล้มในรอบก่อน 0 | รอบ 2: ล้ม 8 · เว็บเคยล้มในรอบก่อน 0 | รอบ 3: ล้ม 8 · เว็บเคยล้มในรอบก่อน 2
+บัญชีเว็บ (กติกาใหม่): รอบ 1: ตัดเพราะอยู่ในบัญชี 1 · ล้มเพราะเว็บยังไม่อยู่ในบัญชี 8 · เข้าบัญชีใหม่ 4 | รอบ 2: ตัดเพราะอยู่ในบัญชี 1 · ล้มเพราะเว็บยังไม่อยู่ในบัญชี 8 · เข้าบัญชีใหม่ 4 | รอบ 3: ตัดเพราะอยู่ในบัญชี 0 · ล้มเพราะเว็บยังไม่อยู่ในบัญชี 9 · เข้าบัญชีใหม่ 4

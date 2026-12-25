@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.cnbc.com/2026/12/14/facebook-instagram-down-meta-outage.html",
+    "title": "Meta outage disrupts Instagram, Facebook and WhatsApp"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_fd4d542a2bc4c92d2f56",
+        "label": "https://www.cnbc.com/2026/12/14/india-indigo-flights-cancelled-microsoft-outage.html",
+        "at": "2026-12-14T04:47:16.500000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.cnbc.com/2026/12/14/india-indigo-flights-cancelled-microsoft-outage.html"
+        },
+        "percent": 57
+      },
+      {
+        "id": "me_837a656bb5ee17adabce",
+        "label": "https://www.cnbc.com/2026/12/14/boeing-777x-jet-order-us-vietnam.html",
+        "at": "2026-12-14T04:47:19.225000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.cnbc.com/2026/12/14/boeing-777x-jet-order-us-vietnam.html"
+        },
+        "percent": 50
+      },
+      {
+        "id": "me_342672052b3f07bb89dc",
+        "label": "https://www.cnbc.com/2026/12/14/trump-iran-war-hormuz-oil-.html",
+        "at": "2026-12-14T04:47:08.120000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.cnbc.com/2026/12/14/trump-iran-war-hormuz-oil-.html"
+        },
+        "percent": 50
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

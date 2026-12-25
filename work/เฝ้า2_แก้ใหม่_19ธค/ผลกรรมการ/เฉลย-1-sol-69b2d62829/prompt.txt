@@ -1,0 +1,116 @@
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว 9491 =====
+หัวข่าว: Sara Duterte says she accepts verdict ousting her as Philippines Vice President
+Ousted Philippines vice-president Sara Duterte says she has "accepted" her conviction by a Senate impeachment court on Thursday, adding that she had not decided on future political plans.
+
+The court found Duterte guilty of amassing unexplained wealth, removing her from office and disqualifying her from public office for life.
+
+The verdict is seen as a political earthquake as Duterte was widely seen as an early frontrunner to replace her nemesis, President Ferdinand Marcos Jr. in the 2028 election. Political alliances are expected to shift with Duterte out of the race.
+
+"I have accepted it. I did not encourage people to protest or to reject it," Duterte told reporters in her hometown, Davao City.
+
+She was replying to a journalist who asked if she respected the impeachment court's decision.
+
+The 48-year-old said she was "okay" and looking forward to spending Christmas with her family. She added that she would allow her lawyers to take holiday breaks before discussing their next move.
+
+However, Duterte refused to answer questions about her political future.
+
+"We have not thought about 2028. Our bigger problem is 2027," she said, as she urged the public to guard against corruption in the use of next year's national budget.
+
+Asked what her message to Marcos was, she pulled a face and made an obscene gesture.
+
+The former vice-president also told reporters that her father, former President Rodrigo Duterte, is aware of the verdict.
+
+The elder Duterte has been detained by the International Criminal Court at The Hague since last March to stand trial for crimes against humanity. The case stemmed from his bloody war on drugs that killed thousands.
+
+Duterte thanked her supporters who she said never left her side.
+
+"I am like you now, a private citizen fighting politicians," she said.
+
+"We should rejoice in the fact that we did not bend to politicians. There was no negotiation, there was no horse-trading to get their votes," she said.
+
+Duterte said she did not watch Thursday's nail-biter verdict hearing, wherein 20 senators present voted one-by-one and explained her decision.
+
+Fifteen voted to convicted her, more than the required 14 or two-thirds majority.
+
+The verdict hands Marcos a win in his long-running feud with Duterte. They forged an unstoppable alliance for the 2022 elections but that soon unraveled as they competed for power.
+
+Marcos will now have more latitude to push for a successor who will not file cases against him when he steps down. He is limited by the constitution to only one term.
+
+It is unclear who will replace Sara Duterte as the family's bet in 2028. Two of her brothers currently hold office.
+
+Her younger brother Sebastian, or Baste, is mayor of Davao, while elder brother Paolo is a congressman.
+
+===== ข่าว 4c0d =====
+หัวข่าว: Qatar continuing mediation efforts between US and Iran, prime minister says
+Qatar says it is continuing mediation efforts between the United States and Iran, in coordination with regional and international partners, in an effort to keep dialogue open and find a way to end the war on all fronts.
+
+In an interview with the Qatar News Agency (QNA) on Friday, Qatari Prime Minister and Foreign Affairs Minister Sheikh Mohammed bin Abdulrahman bin Jassim Al Thani called on all sides to exercise maximum restraint to ease tensions and prevent a new wave of escalation in the region.
+
+“Dialogue is the only path to sustainable solutions for all regional and international crises,” Sheikh Mohammed said.
+
+The prime minister added that despite challenges and complexities in the regional and international landscape, Doha is looking for “a comprehensive deal” that resolves outstanding issues between the two sides.
+
+He said that such an agreement should protect freedom of maritime navigation and energy supply security, while opening new horizons for regional dialogue and constructive cooperation.
+
+The US and Israel attacked Iran on February 28, prompting Tehran to launch strikes against Israel and Gulf states hosting US military bases. ⁠The conflict has drawn in countries across the region, disrupted shipping in the Strait of Hormuz and ⁠pushed up global energy prices.
+
+Qatar has played a key role as a mediator together with Pakistan, especially since hostilities and economic woes due to the war widened after a memorandum of understanding between the US and Iran collapsed in the summer.
+
+Last month, senior Iranian officials met Qatari mediators in Tehran for discussions aimed at seeing whether diplomacy with the US could be revived.
+
+In October, a Qatari delegation delivered a letter from US Vice President JD Vance to Tehran that reportedly proposed a new diplomatic process to Iran in a bid to stave off a new round of US strikes.
+
+This came after Tehran, in September, conveyed its conditions for ending the war with Washington via Qatari mediators.
+
+In August, Sheikh Mohammed held meetings in Tehran to discuss key issues including the future of the Strait of Hormuz.
+
+US President Donald Trump has also held direct talks with the Qatari prime minister at the White House as part of ongoing diplomatic efforts to bridge differences the US has over Iran’s nuclear programme and more general terms for ending the conflict.
+
+Speaking to Iran’s semi-official Tasnim News Agency on Thursday, Iranian Foreign Minister Abbas Araghchi said Tehran would not back down until it reaches a dignified agreement with the US that guarantees Iran’s national interests and prevents further war.
+
+===== ข่าว 1ebf =====
+หัวข่าว: Mark Carney fined $100 for failing to disclose friendship with Telesat CEO
+Mark Carney has been fined C$100 by Canada’s ethics commissioner after he failed to disclose his friendship with the head of an Ottawa-based satellite company. The opposition leader called the penalty a “slap on the wrist”.
+
+On Wednesday the conflict of interest and ethics commissioner, Konrad von Finckenstein, said his office had levied the penalty against the prime minister over a decades-long relationship with the chief executive of Telesat, Dan Goldberg.
+
+Telesat has signed agreements with the federal government since Carney took office last year, including a major Arctic satellite contract that could be worth C$2.7bn (£1.5bn) over a 15-year period.
+
+The prime minister has previously said he played no role in the decision.
+
+Carney, who worked at the executive level in the private sector after leaving his role as a central banker, has recruited friends and former colleagues into government roles.
+
+After reporting and criticism from Conservative lawmakers that he had a close friendship with Goldberg, he agreed to set up a conflict-of-interest screen that forces him to recuse himself from decisions about the company.
+
+The prime minister agreed to pay the fine and said he would not participate in any decision, debate, or vote in relation to Goldberg or Teleset.
+
+But Carney also said the ethics screen “does not restrict my ability to participate in domestic or international matters of general application relating to satellite technology where Telesat Entities may be discussed, since these discussions have significant national security and sovereignty implications”.
+
+A spokesperson for Carney said the prime minister took his obligations under the Conflict of Interest Act extremely seriously.
+
+“He accepts this administrative monetary penalty for delayed formal disclosure and will continue to take rigorous measures to avoid conflicts, while following all guidance from the office of the ethics commissioner.”
+
+Pierre Poilievre, the Conservative leader, mocked the fine on social media, accusing Carney of enriching the “club of liberal insiders and corporate powerbrokers at the expense of hardworking Canadians who can’t afford their groceries”.
+
+Poilievre added: “Now we know that he has broken the law to do it. He should face serious penalties, not the slap on the wrist that the ethics commissioner ordered.”
+
+===== ข่าว 2d26 =====
+หัวข่าว: Ukraine strikes Russian bridge to Crimea, Moscow-installed official says
+Ukraine has attacked a landmark bridge connecting Russia to occupied Crimea, the Russian-installed head of the region has said.
+
+Sergei Aksyonov said in a post on Telegram that "traffic is currently suspended" on the Crimean Bridge and emergency services were on scene.
+
+It comes a month after Ukraine destroyed a key section of the double-arched, 12-mile-long structure, built by Russia after it invaded and annexed the peninsula and inaugurated by Vladimir Putin to great fanfare in 2018.
+
+The extent of the damage in this latest attack is unclear, and Ukraine is yet to comment.
+
+The railway company which operates across the bridge said services had been suspended.
+
+In recent months, Kyiv has repeatedly targeted the bridge, which has become a vital route for Russia to move troops, fuel and weapons between Crimea and southern Ukraine.
+
+Renewed targeting of the bridge comes a week before a temporary ceasefire between Russia and Ukraine is due to come into effect over Christmas and New Year.

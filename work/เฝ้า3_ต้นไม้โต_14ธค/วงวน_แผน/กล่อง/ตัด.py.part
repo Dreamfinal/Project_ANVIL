@@ -1,0 +1,10 @@
+
+# ==== กล่อง "เก็บผลเข้าต้นไม้" (ไม่เรียก AI): เก็บผลเจาะรอบนี้เข้าสมุด · การตัดกิ่งอ่อนย้ายไปถามพร้อมการแตกลูกใน 5.3ง (16 ธ.ค. ลดการถาม AI หนึ่งครั้งต่อรอบ)
+if stage != "before":
+    stop("กล่องนี้ไม่ควรถูกถาม AI")
+book = load_book()
+spare_now = [b["รหัส"] for b in book["กำลังเจาะ"] if b["ชนิด"] == "สำรอง"]
+touched = merge_round(book)
+book["รอตัด"] = {"กิ่ง": touched, "สำรอง": spare_now}
+print(f"ข่าว {code} · รอบ {book['รอบ']} · เก็บกิ่ง {', '.join(touched) or 'ไม่มี'} · คิว {len(book['คิว'])}")
+answer({"result": {"port": "ตัดแล้ว", "files": rest() + final_files(book) + [book_file(book)], "note": "เก็บผลเข้าต้นไม้"}})

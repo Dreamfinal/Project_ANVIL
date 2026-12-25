@@ -1,0 +1,209 @@
+52 ข้อ · 12 ข่าว · ไม่มีหน้า 0
+
+[0] แล็บ_b_2400c1ad09-2 2400c1ad09 B4-1 · กิ่ง-B4-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202612/1721NWS111220261744413450T.pdf
+ ข: บริษัท พรีไซซ คอร์ปอเรชั่น จำกัด (มหาชน) ระบุว่ากำหนดส่งมอบภายใน 540 วันนับถัดจากวันลงนามในสัญญา แต่เอกสารแจ้งผลของบริษัทไม่ได้ระบุเงื่อนไขขยายเวลา ค่าปรับ หรือการยกเลิก
+ ย: ทั้งนี้มีกำหนดส่งมอบ ภายใน 540 วัน นับถัดจากวันลงนามในสัญญา
+
+[1] แล็บ_b_48adbd75bb-1 48adbd75bb B9-1 · กิ่ง-B9-1-www.sec.gov.md · https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm
+ ข: NVIDIA รายงานรายได้ Data Center ไตรมาส 3 ปีงบประมาณ 2027 ที่ 107.6 พันล้านดอลลาร์ เพิ่มขึ้น 110% จากปีก่อน และ 21% จากไตรมาสก่อน เป็นรายได้ที่เกิดขึ้นแล้วจากการขายสินค้าและโซลูชัน Data Center
+ ย: Data Center revenue for the third quarter was a record $107.6 billion, up 110% from a year ago and up 21% sequentially.
+
+[2] แล็บ_b_48adbd75bb-1 48adbd75bb B9-2 · กิ่ง-B9-2-www.sec.gov.md · https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+ ข: NVIDIA ระบุคำมั่นบริการคลาวด์กับ neocloud รวม 32 พันล้านดอลลาร์ ณ 25 ต.ค. 2026 โดยทั่วไปมีระยะเวลาหกปี แต่คำมั่นมีเงื่อนไข และส่วนใหญ่ยังไม่เริ่มมีผลจนกว่าคู่ค้าจะจัดหาเงินทุน ติดตั้งกำลังประมวลผล และผ่านเงื่อนไขพร้อมใช้งาน บริษัทอาจได้ส่วนแบ่งรายได้จากลูกค้าบุคคลที่สามเมื่อเข้าเกณฑ์ แต่ไม่ได้ระบุวันแน่นอนที่จะรับรู้รายได้นั้น
+ ย: Our commitments take effect only if the neoclouds secure financing to purchase the data center infrastructure products and the related compute capacity is deployed, made operational, and accepted by us.
+
+[3] แล็บ_b_48adbd75bb-1 48adbd75bb B9-3 · กิ่ง-B9-2-www.sec.gov.md · https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+ ข: NVIDIA ระบุภาระผูกพันด้านอุปทานและกำลังการผลิต 390 พันล้านดอลลาร์เพื่อจัดหาส่วนประกอบและผลิตภัณฑ์สำหรับความต้องการระยะยาว ตัวเลขนี้เป็นคำมั่นของ NVIDIA กับซัพพลายเออร์ ไม่ใช่ยอดคำสั่งซื้อจากลูกค้าหรือรายได้ที่รับรู้แล้ว
+ ย: increasing supply commitments to $390 billion and had $8 billion of prepaid assets with certain suppliers as of October 25, 2026.
+
+[4] แล็บ_b_b06a6a389e-1 b06a6a389e B7-1 · กิ่ง-B7-1-www.pib.gov.in.md · https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48
+ ข: กระทรวงการบินพลเรือนอินเดียระบุว่าประสาน IndiGo ผู้ดำเนินการสนามบิน และสายการบินอื่นเพื่อลดความเดือดร้อนของผู้โดยสาร และจะผลักดันให้ IndiGo ดำเนินการคืนเงินเต็มจำนวนโดยเร็วสำหรับผู้โดยสารที่เลือกขอคืนเงิน
+ ย: The Ministry of Civil Aviation continues to monitor the situation and is coordinating with IndiGo, airport operators and other airlines to minimise inconvenience to passengers.
+
+[5] แล็บ_b_b06a6a389e-1 b06a6a389e B7-2 · กิ่ง-B7-1-www.pib.gov.in.md · https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48
+ ข: IndiGo ระบุว่าจัดเจ้าหน้าที่เพิ่มที่สนามบินและศูนย์ติดต่อเพื่อช่วยผู้โดยสาร พร้อมแจ้งเที่ยวบินล่าช้าหรือยกเลิกให้ผู้โดยสารที่ได้รับผลกระทบ และเผยแพร่รายการเที่ยวบินที่ยกเลิกบนเว็บไซต์
+ ย: It has deployed additional staff at airports and its contact centre to assist passengers.
+
+[6] แล็บ_b_b06a6a389e-1 b06a6a389e B7-3 · กิ่ง-B7-2-civilaviation.gov.in.md · https://civilaviation.gov.in/index.php/grivance
+ ข: กระทรวงการบินพลเรือนอินเดียระบุว่า PACR ทำงานตลอด 24 ชั่วโมงและรวบรวมผู้แทนจากกระทรวง DGCA, AAI, สายการบิน และหน่วยงานที่เกี่ยวข้องเพื่อประสานการช่วยเหลือ ผู้โดยสารติดต่อ PACR ได้ที่ 011-24604283 หรือ 011-24632987; AirSewa ใช้ส่งเรื่องร้องเรียนและติดตามสถานะเที่ยวบินได้
+ ย: The Passenger Assistance Control Room (PACR) was operationalised in the Ministry of Civil Aviation on 10 December 2025 to support real-time monitoring of aviation operations and prompt redressal of passenger grievances.
+
+[7] แล็บ_b_b06a6a389e-1 b06a6a389e B7-4 · กิ่ง-B7-1-www.pib.gov.in.md · https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48
+ ข: กระทรวงการบินพลเรือนอินเดียแนะนำให้ผู้โดยสารตรวจสถานะเที่ยวบินกับ IndiGo ก่อนออกเดินทางไปสนามบิน
+ ย: Passengers are advised to check their flight status with IndiGo before leaving for the airport.
+
+[8] แล็บ_c_44adf374bf-1 44adf374bf B6-1 · กิ่ง-B6-1-www.motorexpo.co.th.md · https://www.motorexpo.co.th/highlights/visitorspromotions/2224%26mode%3Dpreviewbikecarcarc
+ ข: ผู้เข้าร่วมต้องจองหรือซื้อรถยนต์ใหม่ในงานจากผู้ขายที่ทำสัญญาออกร้าน และลงทะเบียนด้วย QR Code พร้อมแสดงหลักฐานการจองหรือซื้อ
+ ย: “ผู้ชิงโชค” หมายถึง ผู้จอง และ/หรือซื้อรถยนต์ใหม่ในงาน “มหกรรมยานยนต์ ครั้งที่ 43“ จาก “ผู้ขาย”
+
+[9] แล็บ_c_44adf374bf-1 44adf374bf B6-2 · กิ่ง-B6-1-www.motorexpo.co.th.md · https://www.motorexpo.co.th/highlights/visitorspromotions/2224%26mode%3Dpreviewbikecarcarc
+ ข: หลังลงทะเบียน ผู้จัดงานแจ้งจำนวนสิทธิ์ในคูปอง โดยให้ 1 สิทธิ์ต่อมูลค่ารถที่จองหรือซื้อจริงทุก 100,000 บาท และไม่นับเศษที่ต่ำกว่านั้น
+ ย: ทุกๆ 100,000 บาท ตามมูลค่าของรถยนต์ที่จอง และ/หรือซื้อจริง จะได้รับ 1 สิทธิ์ (เศษที่ไม่ถึง 100,000 บาท ไม่คิด)
+
+[10] แล็บ_c_44adf374bf-2 44adf374bf B6-1 · กิ่ง-B6-1-www.motorexpo.co.th.md · https://www.motorexpo.co.th/highlights/visitorspromotions/2224%26mode%3Dpreviewcarcarcarbi
+ ข: บริษัท สื่อสากล จำกัด ระบุว่าผู้เข้าร่วมต้องจองหรือซื้อรถยนต์ใหม่ในงานจากผู้ขายที่ออกร้าน และลงทะเบียนด้วย QR Code พร้อมกรอกข้อมูลและแสดงหลักฐานการจองหรือซื้อที่จุดกิจกรรม ผู้จัดให้ 1 สิทธิ์ต่อมูลค่ารถทุก 100,000 บาท เศษต่ำกว่า 100,000 บาทไม่นับ
+ ย: ทุกๆ 100,000 บาท ตามมูลค่าของรถยนต์ที่จอง และ/หรือซื้อจริง จะได้รับ 1 สิทธิ์ (เศษที่ไม่ถึง 100,000 บาท ไม่คิด)
+
+[11] แล็บ_c_44adf374bf-2 44adf374bf B6-2 · กิ่ง-B6-2-www.motorexpo.co.th.md · https://www.motorexpo.co.th/bestselling/
+ ข: ตารางยอดจองรถของผู้จัดแสดง XPENG* รวม 2,293 คัน และระบุว่ายอดที่มีเครื่องหมายดอกจันคำนวณจากกิจกรรม “ซื้อรถ…ชิงรถ” โดยตารางแยกยอดรายวันตั้งแต่ 1–13 ธันวาคม 2569
+ ย: XPENG * | 20 | 170 | 167 | 141 | 313 | 218 | 228 | 115 | 129 | 172 | 123 | 131 | 366 | 2,293
+
+[12] แล็บ_c_48adbd75bb-1 48adbd75bb B9-1 · กิ่ง-B9-1-www.sec.gov.md · https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+ ข: NVIDIA ระบุในรายงานไตรมาสว่ากฎควบคุมการส่งออกที่มีผล 19 พ.ย. 2026 กำหนดใบอนุญาต BIS สำหรับการส่งออกและส่งออกต่อ รวมถึงการโอนภายในประเทศทั้งห้า สำหรับผลิตภัณฑ์ประมวลผลขั้นสูงที่อยู่ในขอบเขต เว้นแต่มีข้อยกเว้นที่กำหนด
+ ย: The new export control rules also require a Bureau of Industry and Security, or BIS, license for exports and reexports to, and transfers within, Brazil, Indonesia, Malaysia, Singapore and Thailand of covered advanced computing products regardless of the end-use or end-user, unless a specified exclusion applies.
+
+[13] แล็บ_c_48adbd75bb-1 48adbd75bb B9-2 · กิ่ง-B9-1-www.sec.gov.md · https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+ ข: NVIDIA ระบุว่าข้อกำหนดจำกัดการขายและการติดตั้งใช้งานผลิตภัณฑ์ที่อยู่ในขอบเขต และอาจทำให้บางตลาดเข้าถึงเชิงพาณิชย์ไม่ได้ จนกระทบสถานะการแข่งขัน รายได้ ความสามารถทำกำไร และการเติบโต ทั้งนี้เป็นการเปิดเผยความเสี่ยงที่อาจเกิดขึ้น ไม่ใช่ตัวเลขผลกระทบที่เกิดขึ้นแล้ว
+ ย: These requirements restrict covered sales and deployments of our products and impose additional compliance obligations.…These and future changes to export controls or their implementation may make certain markets commercially inaccessible and materially adversely affect our competitive position, revenue, profitability and growth.
+
+[14] แล็บ_c_48adbd75bb-1 48adbd75bb B9-3 · กิ่ง-B9-1-www.sec.gov.md · https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+ ข: รายงานจัดบริษัทที่มีสำนักงานใหญ่ในบราซิล อินโดนีเซีย มาเลเซีย สิงคโปร์ และไทยรวมไว้ในหมวด “Other” และระบุว่ารวมกันมีสัดส่วนน้อยกว่า 1% ของรายได้รวมในทุกช่วงเวลาที่แสดง ตัวเลขนี้เป็นข้อมูลรายได้ย้อนหลังตามที่รายงาน ไม่ได้ระบุผลของกฎหลังวันที่มีผล
+ ย: Other includes Brazil, Indonesia, Malaysia, Singapore and Thailand headquartered companies which, in aggregate, were less than 1% of total revenue for all periods presented.
+
+[15] แล็บ_c_b06a6a389e-1 b06a6a389e B7-1 · กิ่ง-B7-1-www.dgca.gov.in.md · https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=i
+ ข: DGCA กำหนดให้จัดสิ่งอำนวยความสะดวกที่สนามบินแก่ผู้โดยสารซึ่งไม่ได้รับแจ้งการยกเลิกตามข้อ 3.3.1 หรือพลาดเที่ยวบินต่อที่จองในตั๋วหมายเลขเดียวกัน เมื่อผู้โดยสารมาถึงสนามบินเพื่อเที่ยวบินเดิมแล้วและกำลังรอเที่ยวบินทดแทน
+ ย: Passengers who have not been informed as per the provisions contained in Para 3.3.1 … Additionally, the airline shall provide them facilities at the airport in accordance with Para 3.8.1 (a) in the event they have already reported for their original flight and whilst they are waiting for the alternate flight.
+
+[16] แล็บ_c_b06a6a389e-1 b06a6a389e B7-2 · กิ่ง-B7-1-www.dgca.gov.in.md · https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=i
+ ข: ข้อ 3.8.1(a) ระบุว่าอาหารและเครื่องดื่มต้องจัดให้โดยไม่คิดค่าใช้จ่าย โดยคำนึงถึงระยะเวลาที่รอ
+ ย: Passengers shall be offered free of charge the following: … Meals and refreshments in relation to waiting time.
+
+[17] แล็บ_c_b06a6a389e-1 b06a6a389e B7-3 · กิ่ง-B7-1-www.dgca.gov.in.md · https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=i
+ ข: หากผู้โดยสารไม่ได้ให้ข้อมูลติดต่อเพียงพอและเลือกเดินทางด้วยเที่ยวบินทดแทน สายการบินต้องจัดสิ่งอำนวยความสะดวกที่สมเหตุสมผลระหว่างรอที่สนามบินตามข้อ 3.8.1(a)
+ ย: No financial compensation shall be payable to passengers who have not provided adequate contact information … the airline shall provide them with reasonable facilities during the period that they are required to wait at the airport for the alternate flights in accordance with Para 3.8.1 (a).
+
+[18] แล็บ_r1_3e87d7f85f-2 3e87d7f85f B5-1 · กิ่ง-B5-1-www.neoteo.com.md · https://www.neoteo.com/en/report-describes-how-kenyan-goons-use-tiktok-for-political-outre
+ ข: รายงาน Goonland Part 2 ของ Odipo Dev ตรวจบัญชีสาธารณะ 8 บัญชี วิดีโอ 693 รายการ และโพสต์ภาพ 62 รายการ พร้อมสัมภาษณ์คน 10 คนที่ระบุว่าเป็น goons ขอบเขตนี้บอกถึงบัญชีและผู้ให้สัมภาษณ์ที่ศึกษา ไม่ใช่ตัวแทนเยาวชนเคนยาทั้งหมด
+ ย: The Guardian reports that Odipo Dev’s study covered eight public accounts, 693 videos, 62 photo posts and 10 interviews.
+
+[19] แล็บ_r1_3e87d7f85f-2 3e87d7f85f B5-2 · กิ่ง-B5-1-www.neoteo.com.md · https://www.neoteo.com/en/report-describes-how-kenyan-goons-use-tiktok-for-political-outre
+ ข: ผู้สรุปข้อมูลระบุว่างานศึกษาไม่ใช่การสำรวจเครือข่าย goon ทั้งหมด และการนำบัญชีเข้าศึกษาไม่ได้พิสูจน์ว่ามีการกระทำผิด ได้รับการสนับสนุนทางการเมือง หรือมีการจ่ายเงิน
+ ย: Nation says the study was not a census and that an account’s inclusion did not by itself establish criminal conduct, political sponsorship or payment.
+
+[20] แล็บ_r1_cb2cfbcd97-1 cb2cfbcd97 B3-1 · กิ่ง-B3-1-newsroom.airasia.com.md · https://newsroom.airasia.com/news/airasia-group-clarifies-capital-raising-and-fleet-optimi
+ ข: AirAsia Group ระบุว่า Thai AirAsia ทำสัญญาป้องกันความเสี่ยงครอบคลุมเชื้อเพลิง 13% ของปริมาณใช้ในไตรมาส 3/2569 ที่ราคา 89 ดอลลาร์สหรัฐต่อบาร์เรล
+ ย: Specifically for Thai AirAsia (TAA), the Group has secured 13% of its 3Q26 fuel consumption hedged at US$89 per barrel.
+
+[21] แล็บ_r1_cb2cfbcd97-1 cb2cfbcd97 B4-1 · กิ่ง-B4-1-brandinside.asia.md · https://brandinside.asia/edc-thailand-2026-future-vibes-thailand/
+ ข: ณพมนัส สังขทรัพย์ ประธานกรรมการและประธานเจ้าหน้าที่บริหาร Future Vibes คาดการณ์ว่า EDC Thailand 2026 จะมีผู้เข้าร่วมตลอด 3 วันมากกว่า 200,000 คน แบ่งเป็นนักท่องเที่ยวต่างชาติประมาณ 50,000 คน
+ ย: ผู้จัดงานอย่าง ณพมนัส คาดการณ์ว่า EDC Thailand 2026 จะมีนักท่องเที่ยวมาร่วมงานตลอดระยะเวลา 3 วันกว่า 200,000 คน แบ่งเป็นนักท่องเที่ยวต่างชาติประมาณ 50,000 คน
+
+[22] แล็บ_r2_3e87d7f85f-1 3e87d7f85f B1-1 · กิ่ง-B1-1-erepository.uonbi.ac.ke.md · https://erepository.uonbi.ac.ke/server/api/core/bitstreams/33771df9-ca3d-430b-a5a7-34305d2
+ ข: รายงานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมการสนับสนุน และองค์กรถูกยุบหลังการเลือกตั้งปี 1992
+ ย: This organisation disbanded immediately after the elections.
+
+[23] แล็บ_r2_3e87d7f85f-2 3e87d7f85f B1-1 · กิ่ง-B1-1-erepository.uonbi.ac.ke.md · https://erepository.uonbi.ac.ke/server/api/core/bitstreams/33771df9-ca3d-430b-a5a7-34305d2
+ ข: งานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมทรัพยากรและการสนับสนุนให้ประธานาธิบดี Moi และพรรค โดยองค์กรถูกยุบหลังการเลือกตั้งปี 1992
+ ย: This organisation disbanded immediately after the elections.
+
+[24] แล็บ_r2_3e87d7f85f-2 3e87d7f85f B1-2 · กิ่ง-B1-2-www.parliament.go.ke.md · https://www.parliament.go.ke/sites/default/files/2026-11/The%20Annual%20Report%20to%20Parl
+ ข: รายงานความมั่นคงแห่งชาติของรัฐบาลเคนยาระบุว่าแก๊งอาชญากรรมถูกนำมาใช้เป็น goons เพื่อขัดขวางการชุมนุมและข่มขู่ทางการเมือง พร้อมบันทึกว่ามีแก๊ง 309 กลุ่ม แต่ข้อความที่ตรวจไม่ระบุการสืบทอดหรือความเชื่อมโยงโดยตรงกับ YK’92
+ ย: Increasingly, the gangs are being used as goons to disrupt political gatherings, for political coercion and intimidation
+
+[25] แล็บ_r2_7bfb5e196c-1 7bfb5e196c B6-1 · กิ่ง-B6-1-www.cas.go.jp.md · https://www.cas.go.jp/jp/seisaku/kokuminkaigi/contents/20261209/01_siryou1.pdf#page=2
+ ข: สำนักเลขาธิการคณะรัฐมนตรีญี่ปุ่นระบุว่า แนวทางเต็มรูปแบบเริ่มปีงบประมาณ 2029 ยังอยู่ระหว่างพิจารณา และจะกำหนดรายละเอียดในกระบวนการจัดทำงบประมาณปีนั้น
+ ย: 令和１１年度の予算編成過程で検討…支給要件については、税・社会保障等の関連制度の改正
+
+[26] แล็บ_r2_7bfb5e196c-2 7bfb5e196c B5-1 · กิ่ง-B5-1-www.caa.go.jp.md · https://www.caa.go.jp/policies/policy/consumer_partnerships/price_measures/trends/trends_s
+ ข: สำนักงานกิจการผู้บริโภคญี่ปุ่นระบุว่าเมื่อเทียบกับเดือนก่อน ดัชนีขนมปังลดลง 0.13 จุด บะหมี่ถ้วยลดลง 2.54 จุด และข้าวกล่องลดลง 3.97 จุด
+ ย: 食パンのグラフです。2024年1月から2026年11月まで毎月のデータを示しています。先月に比べ0.13ポイント低下しました。…カップ麺のグラフです。2024年1月から2026年11月まで毎月のデータを示しています。先月に比べ2.54ポイント低下しました。…弁当のグラフです。2024年1月から2026年11月まで毎月のデータを示しています。先月に比べ3.97ポイント低下しました。
+
+[27] แล็บ_r2_7bfb5e196c-2 7bfb5e196c B5-2 · กิ่ง-B5-1-www.caa.go.jp.md · https://www.caa.go.jp/policies/policy/consumer_partnerships/price_measures/trends/trends_s
+ ข: สำนักงานกิจการผู้บริโภคญี่ปุ่นระบุว่าเมื่อเทียบกับเดือนก่อน ดัชนีไส้กรอกเพิ่มขึ้น 0.89 จุด โยเกิร์ตเพิ่มขึ้น 2.51 จุด และเครื่องดื่มชาเพิ่มขึ้น 6.26 จุด
+ ย: ソーセージのグラフです。2024年1月から2026年11月まで毎月のデータを示しています。先月に比べ0.89ポイント上昇しました。…ヨーグルトのグラフです。2024年1月から2026年11月まで毎月のデータを示しています。先月に比べ2.51ポイント上昇しました。…茶飲料のグラフです。2024年1月から2026年11月まで毎月のデータを示しています。先月に比べ6.26ポイント上昇しました。
+
+[28] แล็บ_r2_7bfb5e196c-2 7bfb5e196c B6-1 · กิ่ง-B6-1-www.cas.go.jp.md · https://www.cas.go.jp/jp/seisaku/kokuminkaigi/contents/20261209/01_siryou1.pdf#page=2
+ ข: สำนักเลขาธิการคณะรัฐมนตรีญี่ปุ่นเสนอแนวทางว่าเงินช่วยเหลือเต็มรูปแบบตั้งแต่ปีงบประมาณ 2029 จะพิจารณาตามรายได้บุคคล และยังไม่ใช่เกณฑ์ที่สรุปแล้ว โดยจะกำหนดรายละเอียดในกระบวนการจัดทำงบประมาณปี 2029
+ ย: 以下の支援額・支給要件とする方向で検討し、最終的には、関連制度の改正状況、純負担率の国際比較、恒久財源の確保状況…令和１１年度の予算編成過程で検討。…令和１１年度以降の具体的な支給要件については、税・社会保障等の関連制度の改正、純負担率の国際比較の分析、恒久財源の確保状況、令和９年度からの「支援金」の支給実績といった実施状況も踏まえつつ、支援額と併せて検討し、最終的には令和１１年度予算編成過程で定める
+
+[29] แล็บ_r2_7bfb5e196c-2 7bfb5e196c B6-3 · กิ่ง-B6-1-www.cas.go.jp.md · https://www.cas.go.jp/jp/seisaku/kokuminkaigi/contents/20261209/01_siryou1.pdf#page=2
+ ข: เอกสารระบุว่าผู้มีรายได้ 112–169万円 และผู้ที่จ่ายเงินสมทบประกันสังคมขั้นต่ำเทียบเท่า 13万円 อาจเข้าเงื่อนไขเงินเพิ่มเพื่อส่งเสริมการทำงาน โดยหลักเกณฑ์สุดท้ายยังต้องพิจารณาเพิ่มเติม
+ ย: 給与収入：１１２万円（被用者保険の短時間労働者の適用ライン※２）～１６９万円（可処分所得の減少が回復する水準や逓増終了額との接続を考慮）…被用者保険の適用時の最低水準の社会保険料相当額（１３万円）の支払いがある※２
+
+[30] แล็บ_r2_cb2cfbcd97-1 cb2cfbcd97 B5-1 · กิ่ง-B5-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/1091NWS111120261915303700T.pdf#page=9
+ ข: AAV รายงานค่าเสื่อมราคาและค่าตัดจำหน่าย 1,277.8 ล้านบาทในไตรมาส 3/2569
+ ย: ค่าเสื่อมราคาและค่าตัดจำหน่าย | 1,277.8
+
+[31] แล็บ_r2_cb2cfbcd97-1 cb2cfbcd97 B5-2 · กิ่ง-B5-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/1091NWS111120261915303700T.pdf#page=9
+ ข: AAV รายงาน EBITDA ขาดทุน 409.8 ล้านบาท และผลขาดทุนจากการดำเนินงานหลัก 2,255.4 ล้านบาท ส่วนต่างจากตัวเลขที่รายงานเท่ากับ 1,845.6 ล้านบาท แต่เอกสารที่พบไม่ได้แจกแจงการกระทบยอดของส่วนต่างทั้งหมด
+ ย: EBITDA ขาดทุนที่ (409.8) ล้านบาท และมีผลขาดทุนสุทธิจำนวน (2,367.9) ล้านบาท
+
+[32] แล็บ_r2_cb2cfbcd97-1 cb2cfbcd97 B5-3 · กิ่ง-B5-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/1091NWS111120261915303700T.pdf#page=9
+ ข: บริษัทระบุว่าค่าน้ำมันเชื้อเพลิง 3,380.9 ล้านบาทและค่าซ่อมบำรุงอากาศยาน 2,233.2 ล้านบาทเป็นต้นทุนในไตรมาสนี้ แต่เอกสารไม่ได้ระบุว่ารายการเหล่านี้เป็นส่วนของการกระทบยอดจาก EBITDA ไปยังผลขาดทุนจากการดำเนินงานหลัก
+ ย: ค่าน้ำมันเชื้อเพลิง เพิ่มขึ้นเล็กน้อยร้อยละ 1
+
+[33] แล็บ_r2_cb2cfbcd97-2 cb2cfbcd97 B5-1 · กิ่ง-B5-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/1091NWS111120261915303700T.pdf#page=7
+ ข: ในตารางคำนวณ EBITDA บริษัทแสดงค่าเสื่อมราคาและค่าตัดจำหน่าย 1,277.8 ล้านบาท และ EBITDA ขาดทุน 409.8 ล้านบาท
+ ย: ค่าเสื่อมราคาและค่าตัดจำหน่าย | 1,277.8 | 1,294.5 | -1% … **EBITDA** | **(409.8)**
+
+[34] แล็บ_r2_cb2cfbcd97-2 cb2cfbcd97 B5-2 · กิ่ง-B5-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/1091NWS111120261915303700T.pdf#page=7
+ ข: MD&A ของ AAV ระบุว่าค่าน้ำมันเชื้อเพลิงอยู่ที่ 3,380.9 ล้านบาท เพิ่มขึ้น 1% และค่าซ่อมบำรุงอากาศยานอยู่ที่ 2,233.2 ล้านบาท เพิ่มขึ้น 14% จากค่าใช้จ่ายเตรียมส่งคืนเครื่องบินและการบริหารรอบซ่อมบำรุง
+ ย: ค่าน้ำมันเชื้อเพลิง** เพิ่มขึ้นเล็กน้อยร้อยละ 1 … มาอยู่ที่ 3,380.9 ล้านบาท … **ค่าซ่อมบำรุงอากาศยาน** เพิ่มขึ้นร้อยละ 14 … มาอยู่ที่ 2,233.2 ล้านบาท
+
+[35] แล็บ_r2_cb2cfbcd97-2 cb2cfbcd97 B5-3 · กิ่ง-B5-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/1091NWS111120261915303700T.pdf#page=7
+ ข: บริษัทระบุค่าใช้จ่ายพนักงาน 1,141.3 ล้านบาท ต้นทุนขายและการให้บริการอื่น 2,455.5 ล้านบาท และค่าใช้จ่ายในการขายและบริหาร 668.6 ล้านบาท ส่วนผลขาดทุนจากการดำเนินงานหลัก 2,255.4 ล้านบาทเป็นตัวเลขที่รายงานหลังไม่รวมผลขาดทุนจากอัตราแลกเปลี่ยน 140.6 ล้านบาท
+ ย: **ค่าใช้จ่ายพนักงาน** ลดลงร้อยละ 8 … มาอยู่ที่ 1,141.3 ล้านบาท … **ต้นทุนขายและการให้บริการอื่นๆ** อยู่ที่ 2,455.5 ล้านบาท … **ค่าใช้จ่ายในการขายและบริหาร** อยู่ที่ 668.6 ล้านบาท
+
+[36] แล็บ4_471a880b57_53 471a880b57 B1-1 · กิ่ง-B1-1-weblink.set.or.th.md · https://weblink.set.or.th/dat/news/202611/0000NWS261120261949191980T.pdf
+ ข: ตารางของตลาดหลักทรัพย์ฯ ระบุว่ากลุ่มสินค้าอุตสาหกรรมมีกำไรสุทธิ 3,575 ล้านบาทใน 9M/2568 และ 56,768 ล้านบาทใน 9M/2569 เพิ่มขึ้น 1,488.0% ทั้งนี้เป็นตัวเลขระดับกลุ่มอุตสาหกรรม ไม่ใช่รายบริษัท
+ ย: สินค้าอุตสาหกรรม … 3,575 56,768 1,488.0
+
+[37] แล็บ4_471a880b57_53 471a880b57 B4-1 · กิ่ง-B4-1-www.set.or.th.md · https://www.set.or.th/th/market/news-and-alert/newsdetails?id=108398101&symbol=SET
+ ข: ตลาดหลักทรัพย์ฯ ระบุว่า SET Index ณ สิ้นเดือนพฤศจิกายน 2569 อยู่ที่ 1,470.67 จุด ลดลง 3.2% จากเดือนก่อน
+ ย: SET Index ณ สิ้นเดือนพฤศจิกายน 2569 อยู่ที่ 1,470.67 จุด ลดลง 3.2% จากเดือนก่อน
+
+[38] แล็บ4_471a880b57_53 471a880b57 B4-2 · กิ่ง-B4-2-www.set.or.th.md · https://www.set.or.th/th/market/news-and-alert/newsdetails?id=107677001&symbol=SET
+ ข: ตลาดหลักทรัพย์ฯ ระบุว่า SET Index ปิดสิ้นเดือนตุลาคม 2569 ที่ 1,518.59 จุด ลดลง 2.6% จากเดือนก่อนหน้า
+ ย: SET Index ปิดสิ้นเดือนตุลาคม 2569 ที่ 1,518.59 จุด ลดลง 2.6% จากเดือนก่อนหน้า
+
+[39] แล็บ4_471a880b57_53 471a880b57 B4-3 · กิ่ง-B4-3-www.set.or.th.md · https://www.set.or.th/th/market/news-and-alert/newsdetails?id=103281401&symbol=SET
+ ข: ตลาดหลักทรัพย์ฯ ระบุว่า SET Index ปิดที่ 1,448.14 จุด ณ สิ้นเดือนมีนาคม 2569 ลดลง 5.24% จากสิ้นเดือนกุมภาพันธ์ 2569
+ ย: ณ สิ้นเดือนมีนาคม 2569 SET Index ปิดที่ 1,448.14 จุด ลดลง 5.24% จากสิ้นเดือนกุมภาพันธ์ 2569
+
+[40] แล็บ4_7596b36dd5_53 7596b36dd5 B4-1 · กิ่ง-B4-1-www.pea.co.th.md · https://www.pea.co.th/news/corporate-news/2689
+ ข: กฟภ. ระบุว่าแนวทางของผู้ประกอบการที่เข้าร่วมโครงการครอบคลุมมาตรฐานการติดตั้ง สัญญามาตรฐาน หลักประกัน การรับประกันคุณภาพ และประกันอัคคีภัย โดยเอกสารที่เปิดอ่านได้ไม่ได้แจกแจงรายละเอียดหรือระยะเวลารับประกัน
+ ย: ข้อกำหนดและมาตรฐานการติดตั้งระบบผลิตไฟฟ้าพลังงานแสงอาทิตย์ การทำสัญญามาตรฐาน การวางหลักประกัน เงื่อนไขการรับประกันคุณภาพ การประกันอัคคีภัย
+
+[41] แล็บ4_7596b36dd5_53 7596b36dd5 B4-2 · กิ่ง-B4-2-www.pea.co.th.md · https://www.pea.co.th/business-partner/solar-installer
+ ข: กฟภ. เปิดเผยบัญชีรายชื่อผู้ประกอบการติดตั้งและบำรุงรักษาที่ขึ้นทะเบียน และระบุช่วงประกาศรายชื่อที่เริ่มตั้งแต่ 15 ตุลาคม 2569 ครัวเรือนควรตรวจรายชื่อกับการไฟฟ้าที่เกี่ยวข้องก่อนเลือกผู้ให้บริการ
+ ย: ตั้งแต่ 15 ตุลาคม 2569 เป็นต้นไป … อนุมัติผลการพิจารณาและประกาศรายชื่อ
+
+[42] แล็บ4_7596b36dd5_53 7596b36dd5 B4-3 · กิ่ง-B4-3-www.pea.co.th.md · https://www.pea.co.th/contact-us
+ ข: กฟภ. ระบุว่าศูนย์รับฟังเสียงลูกค้ารับแจ้งปัญหาและติดตามสถานะ และให้บริการผ่าน 1129 PEA Contact Center ส่วนหน้า “ติดต่อเรา” ของ กฟน. ระบุ MEA Call Center หมายเลข 1130 เป็นช่องทางติดต่อผู้ใช้ไฟฟ้า แต่ยังไม่พบรายละเอียดว่าช่องทางดังกล่าวจัดการข้อร้องเรียนเกี่ยวกับผู้ติดตั้งในโครงการอย่างไร
+ ย: ศูนย์รับฟังเสียงลูกค้า แจ้งปัญหา และติดตามสถานะ … โทร 1129 PEA Contact Center
+
+[43] แล็บ4_7596b36dd5_53 7596b36dd5 B4-4 · กิ่ง-B4-4-awspoc-www.mea.or.th.md · https://awspoc-www.mea.or.th/contact
+ ข: หน้า “ติดต่อเรา” ของ กฟน. ระบุ MEA Call Center หมายเลข 1130 ให้บริการข้อมูลผู้ใช้ไฟฟ้าตลอด 24 ชั่วโมง รายละเอียดช่องทางร้องเรียนกรณีติดตั้งโซลาร์มีปัญหาโดยเฉพาะยังไม่ปรากฏในข้อมูลที่เข้าถึงได้
+ ย: MEA Call Center … ศูนย์บริการข้อมูลผู้ใช้ไฟฟ้าการไฟฟ้านครหลวง ให้บริการตลอด 24 ชั่วโมง
+
+[44] แล็บ4_7b46369d8f_3k 7b46369d8f B6-1 · กิ่ง-B6-1-qz.com.md · https://qz.com/openai-year-end-revenue-target-gpt-6-2-120426
+ ข: มีรายงานว่า OpenAI ปิดเดือนพฤศจิกายนด้วยรายได้ประเมินต่อปี 50,000 ล้านดอลลาร์ โดยตัวเลขนี้รวมรายได้จากสมาชิกที่ยังใช้งานอยู่กับการประมาณการใช้ผลิตภัณฑ์ล่าสุดออกไปเต็มปี
+ ย: The ChatGPT maker closed November with $50 billion in annualized revenue … OpenAI's annualized figure adds up revenue from subscriptions that are currently active and a full-year extrapolation of how customers have recently been using its products.
+
+[45] แล็บ4_7b46369d8f_3k 7b46369d8f B6-2 · กิ่ง-B6-1-qz.com.md · https://qz.com/openai-year-end-revenue-target-gpt-6-2-120426
+ ข: มีรายงานว่า ตัวเลขเดือนพฤศจิกายนต่ำกว่าเป้าภายในของไตรมาสเกือบ 20% ในบทความเดียวกัน OpenAI เคยแจ้งนักลงทุนในเดือนตุลาคมว่าคาดรายได้ประเมินต่อปีอย่างน้อย 70,000 ล้านดอลลาร์ภายในสิ้นปี 2026
+ ย: The ChatGPT maker closed November with $50 billion in annualized revenue, nearly 20% short of what it had projected internally for the quarter … OpenAI had told investors in October that it expected annualized revenue of $70 billion or more by the end of 2026
+
+[46] แล็บ4_a3d0f8a69d_53 a3d0f8a69d B1-2 · กิ่ง-B1-2-www.pttor.com.md · https://www.pttor.com/news/oil-price
+ ข: OR ระบุราคาเบนซินในกรุงเทพฯ และปริมณฑลตั้งแต่ 3 ธ.ค. 2569 ที่ 47.68 บาท/ลิตร; เทียบกับราคา 2 ธ.ค. แล้วเพิ่ม 0.75 บาท/ลิตร
+ ย: 03-12-2569 05:00 | 32.90 | 39.34 | 29.60 | 37.82 | 38.19 | 47.68
+
+[47] แล็บ4_a3d0f8a69d_3k a3d0f8a69d B4-1 · กิ่ง-B4-1-www.eppo.go.th.md · https://www.eppo.go.th/wp-content/uploads/2026/04/EnergyStatistics2024.pdf#page=154
+ ข: สำนักงานนโยบายและแผนพลังงานระบุว่าราคาขายปลีกประกอบด้วยราคา ณ โรงกลั่น ภาษี เงินนำส่งเข้ากองทุน ค่าการตลาด และภาษีมูลค่าเพิ่ม
+ ย: ร�คั�ข�ยป็ล่กนัำ��มีันัของไที่ย ป็ระกอบด ้วย ร�คั�เนั่�อนัำ��มีันั หร่อร�คั� ณ์ โรงกลั�นั ภ�ษ่สำรรพสำ�มีิต ภ�ษ่เที่ศบ�ล เงินันัำ�สำ่งเข้�กองทีุ่นันัำ��มีันัเช้่�อเพลิง เงินันัำ�สำ่งเข้�กองทีุ่นัเพ่�อสำ่งเสำริมีก�รอนัุรักษ์ พลังง�นั คั่�ก�รตล�ด และภ�ษ่มี่ลคั่�เพิ�มี
+
+[48] แล็บ4_fd3bc9c100_53 fd3bc9c100 B3-1 · กิ่ง-B3-1-www.opsmoac.go.th.md · https://www.opsmoac.go.th/news-preview-482891792983
+ ข: สำนักงานปลัดกระทรวงเกษตรและสหกรณ์รายงานมติ Egg Board วางแผนนำเข้าไก่ไข่พันธุ์ GP 3,800 ตัวและ PS 440,000 ตัว โดยประเมินความต้องการไข่ไก่ 15,330–15,695 ล้านฟองต่อปี ข้อมูลนี้ไม่ได้ระบุผลผลิตที่คาดว่าจะหายไปจากอากาศร้อนหรือภัยแล้ง
+ ย: 15,330–15,695 ล้านฟองต่อปี หรือเฉลี่ย 42–43 ล้านฟองต่อวัน
+
+[49] แล็บ4_fd3bc9c100_53 fd3bc9c100 B3-2 · กิ่ง-B3-1-www.opsmoac.go.th.md · https://www.opsmoac.go.th/news-preview-482891792983
+ ข: กรมปศุสัตว์ขอให้ผู้ประกอบการยืดอายุเลี้ยงไก่ไข่ยืนกรงเพื่อเพิ่มผลผลิตประมาณ 3 ล้านฟองต่อวัน มาตรการนี้ในเอกสารระบุว่าเป็นการรับมือความเสียหายจากอุทกภัยในภาคตะวันออก ไม่ใช่ประมาณการผลกระทบจากความร้อนหรือภัยแล้งปี 2570
+ ย: คาดว่าจะเพิ่มผลผลิตไข่ไก่ได้ประมาณ 3 ล้านฟองต่อวัน
+
+[50] แล็บ4_fd3bc9c100_3k fd3bc9c100 B1-2 · กิ่ง-B1-2-uploads.tpso.go.th.md · https://uploads.tpso.go.th/editor/pdf/1796356193_de02049679ea4ecc383e.pdf#page=4
+ ข: สำนักงานนโยบายและยุทธศาสตร์การค้าระบุว่า กลุ่มอาหารสำเร็จรูปสูงขึ้นร้อยละ 4.41 และกลุ่มไข่และผลิตภัณฑ์นมสูงขึ้นร้อยละ 8.68
+ ย: กลุ่มอาหารสำเร็จรูป สูงขึ้นร้อยละ 4.41 (กับข้าวสำเร็จรูป ก๋วยเตี๋ยว ข้าวราดแกง ข้าวราดผัดกระเพรา ข้าวผัด) … กลุ่มไข่และผลิตภัณฑ์นม สูงขึ้นร้อยละ 8.68 (ไข่ไก่ นมเปรี้ยว นมถั่วเหลือง ไข่เป็ด)
+
+[51] แล็บ4_fd3bc9c100_3k fd3bc9c100 B1-3 · กิ่ง-B1-2-uploads.tpso.go.th.md · https://uploads.tpso.go.th/editor/pdf/1796356193_de02049679ea4ecc383e.pdf#page=4
+ ข: กลุ่มไข่และผลิตภัณฑ์นมสูงขึ้นร้อยละ 8.68
+ ย: กลุ่มไข่และผลิตภัณฑ์นม สูงขึ้นร้อยละ 8.68 (ไข่ไก่ นมเปรี้ยว นมถั่วเหลือง ไข่เป็ด)

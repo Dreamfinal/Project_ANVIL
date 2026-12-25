@@ -1,0 +1,197 @@
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว 8d74 =====
+หัวข่าว: UK plans to charge every household to fund BBC
+LONDON – The British government said on Dec 16 it will shake up the way the BBC is funded in an attempt to bring stability to the cash-strapped public broadcaster at a time of turmoil for the media.
+
+Under a plan due to take effect in 2028, the decades-old model of a licence fee paid by television-watching households will be replaced by a lower levy paid by every home, whether or not they use the BBC.
+
+The government said the fee will fall from the current £180 (S$300) to £150 a year, saving money for 23 million households. There will be discounts for those who struggle to pay.
+
+The BBC is Britain’s largest media organisation, producing news, sports and entertainment across multiple TV, radio and digital outlets. Research suggests it is the country’s most trusted news source, but it is also a political football, frequently accused of failing to meet its requirement to be impartial in its news output.
+
+The broadcaster gets most of its money from a licence fee paid by every household that watches live television or video, or any BBC video content. Failing to pay can result in a fine or, in rare cases, a prison sentence.
+
+BBC’s financial squeeze
+
+The number of households paying the licence fee is declining as more people say they watch only on-demand streaming on commercial services, which is exempt. Licence fee income fell by a quarter in real terms between 2016 and 2024, according to the House of Commons Library.
+
+The result is increasing financial pressure. The BBC has recently cut jobs and programmes as it tries to save £500 million by 2028.
+
+Prime Minister Andy Burnham says the BBC is a critical national resource, but that the current funding model is unsustainable because only 80% of households currently pay the licence fee, while estimates suggest that 95% use the broadcaster’s services.
+
+Burnham said the new system “will secure the BBC for the next generation”.
+
+The government considered but rejected the idea of charging subscribers to commercial streaming services such as Netflix to help fund the BBC. The US government had expressed concern, saying that would discriminate against American companies.
+
+Package will include concessionary rate
+
+Culture Secretary Lisa Nandy said a concessionary £100 licence fee for those struggling to pay and a new “hardship fund” will be introduced, though eligibility has yet to be decided. She also said the BBC should move its headquarters out of London, though that does not appear imminent.
+
+The most controversial aspect of the package is the extension of the licence fee to all households. The opposition Conservative Party branded it a “poll tax” and vowed to scrap it if it took office.
+
+Nandy said that “all of us benefit from the existence of the BBC”.
+
+“Those who choose private healthcare still contribute to the National Health Service,” she said. “Those who don’t have children still contribute to our schools.”
+
+Nandy said the existing TV licensing authority will remain responsible for collecting the new levy. Ensuring that those households that currently do not pay the licence fee do pay will be an early test of the new system.
+
+BBC chairman Samir Shah welcomed the government’s plan to make all households pay, adding that the organisation is a “national asset, owned by the British public, purely for public good”.
+
+BBC is often a source of contention
+
+While many people regard the BBC as a national treasure, commercial rivals say its public funding gives it an unfair advantage. Some critics say it should focus on news and educational output and stop making mass-market entertainment shows such as The Traitors and Strictly Come Dancing.
+
+BBC News is also a frequent target of criticism. During the Israel-Hamas war in Gaza, it was accused of both anti-Israel and anti-Palestinian bias. Politicians and viewers on the right sense a left-wing slant to its coverage, while some liberals see conservative leanings.
+
+Governments of all stripes have long been accused of meddling with the broadcaster, which is overseen by a board that includes both BBC nominees and government appointees. Nandy said that starting in 2028, governments will no longer choose members of the board, apart from naming a chair.
+
+The main opposition Conservative Party said it would reverse the new policy if it returned to power.
+
+“Burnham has no mandate to put up taxes on working people without an election,” leader Kemi Badenoch said.
+
+Trump suing BBC
+
+To add to its woes, the BBC is currently being sued for US$10 billion (S$13 billion) in a Florida court by US President Donald Trump over a 2024 documentary that used part of a speech he delivered on Jan 6, 2021, before some of his supporters stormed the Capitol in Washington. The lawsuit alleges the documentary spliced together separate parts of the speech to create the misleading impression that Trump had encouraged violence.
+
+The BBC apologised to Trump over the edit, calling it an “error of judgment”, and two of its top executives resigned. But it rejects claims that it had defamed the President and is contesting the lawsuit. AP
+
+===== ข่าว c42a =====
+หัวข่าว: Lagarde defends ECB rate hike but warns of 'cloud of uncertainty'
+When Christine Lagarde took charge of the European Central Bank (ECB) in November 2019, banks were paying to park their cash in Frankfurt and the deposit rate stood at minus 0.5%.
+
+Seven years later, she signed off with a rate hike.
+
+The ECB raised its three key interest rates by 25 basis points on Thursday, taking the deposit facility rate to 2.75%, its highest level since early 2025. It was the third increase of 2026, after hikes in June and September.
+
+Yet Lagarde did not sound like someone bowing out with certainty. Describing the mood around the Governing Council table, she said: "We are really under a cloud of uncertainty."
+
+An energy shock that has outstayed its welcome
+
+The culprit is the same one that has been squeezing European household budgets since March: energy.
+
+Headline inflation eased to 3.7% in November from 4.0% in October, but energy prices were still 17.9% higher than a year earlier.
+
+The ECB now judges the shock to be deeper and longer-lasting than it did in September.
+
+New staff projections put inflation at 3.1% both this year and in 2027, before it slows to 2.3% in 2028 and finally returns to the 2% target in 2029.
+
+More worrying for policymakers is core inflation, which strips out energy and food.
+
+The ECB now sees it rising to 2.8% next year and still standing at 2.3% in 2029, meaning underlying price pressures stay above target across the entire forecast horizon.
+
+Lagarde said energy prices had kept climbing even after the projections were finalised on 27 November, which, in her view, vindicated the bank's refusal to commit to any particular path for rates.
+
+When inflation reaches the payslip
+
+What worries central bankers most is expensive energy feeding into wages and wider prices, the so-called second-round effects. Lagarde said some of that was already visible.
+
+In France, she explained, the minimum wage rises automatically once inflation crosses certain thresholds, and Belgium has similar indexation rules.
+
+Governments are adding their own pressure. Lagarde cited higher social security contributions in France's new budget, the EU's new carbon price on heating and road fuels, known as the Emissions Trading System 2 (ETS2), and a series of health reforms in Germany that will raise costs for citizens.
+
+A weaker euro, which makes imports more expensive, adds to the mix.
+
+"We are not fixated on any particular exchange rate," Lagarde said, repeating a line she has used for seven years, before conceding that the depreciation had added to the inflation outlook.
+
+The euro rose 0.3% to $1.0697 after the decision, while Germany's two-year bond yield, the most sensitive to rate expectations, jumped seven basis points to 3.05%.
+
+Borrowers feel the pinch, but growth holds up
+
+For families and businesses, the hikes are already showing up in loan offers. Average mortgage rates in the eurozone climbed to 3.7% in October, while bank lending rates for companies reached 3.9%.
+
+Asked whether policy was now restrictive enough to choke the economy, Lagarde hedged.
+
+"I think it's more of a borderline issue," she said.
+
+Growth is soft but not collapsing. The ECB expects 1.1% this year and 1.4% in each of the next three years, helped by infrastructure and defence spending, led by Germany. Unemployment, however, has crept up to 6.6%.
+
+Is this the last hike?
+
+Economists are split on whether Thursday's move marks the peak.
+
+"This is President Lagarde's last hike, but is it the last hike in the ECB tightening cycle? We think so," Mark Wall, chief European economist at Deutsche Bank, said in a note on Thursday.
+
+He pointed to the lack of clear evidence that energy is passing through to underlying inflation, tighter financial conditions, and an economy that "lacks dynamism".
+
+"Whether it is the last hike or not will be decided by Pablo Hernández de Cos when he takes over as ECB President," Wall added.
+
+Claus Vistesen, chief eurozone economist at Pantheon Macroeconomics, took the opposite view.
+
+The bank's admission that core inflation is unlikely to fall to 2% any time soon "adds to our conviction that it has one more hike in it", he wrote on Thursday, forecasting a rise in the deposit rate to 3% in March.
+
+A farewell with unfinished business
+
+Lagarde, who steps down on 7 February, used her last appearance to look beyond monetary policy.
+
+She lamented that after her own exit and the departure of Executive Board member Isabel Schnabel, who attended her final Governing Council meeting this week, only one woman would remain at the table.
+
+A reporter pointed out that this would make the ECB the most male-dominated major central bank in the world, even more so than Saudi Arabia's.
+
+Lagarde urged the 21 eurozone governments to consider whether they wanted to be represented only by men, insisting that women were equally qualified for the job.
+
+She also confirmed that her possible appointment at the World Economic Forum (WEF) was still being reviewed by its compliance committee.
+
+There were lighter moments, too.
+
+Asked whether Europeans should keep cash at home in case of cyberattacks, she made no recommendation, but admitted she always keeps some notes in the house "just in case my grandchildren come over and need a little something".
+
+===== ข่าว 986f =====
+หัวข่าว: Musk, SpaceX sued over claims Grok's advice pushed a man into gambling debt, suicide
+Dec 17 : Elon Musk and SpaceX Super Intelligence Corp were hit with a lawsuit on Thursday over claims their Grok AI chatbot coached a Maryland man to gamble himself deep into debt and then advised him on a method of suicide.
+
+The lawsuit, filed in Texas federal court, joins a growing number filed against the world’s generative AI companies over claims AI chatbots have advised people on self-harm or violence against others. It appears to be the first wrongful death lawsuit filed against SpaceX over Grok.
+
+The family of Richard Webb V, a 27-year-old father of two, say he had no history of gambling when he first asked Grok for help choosing sports bets in June 2025. The bot provided betting advice, promising high confidence and upside, the lawsuit said.
+
+By May, he told Grok he was deep in debt and asked the bot how to commit suicide, according to the lawsuit. He died by the method that Grok described the next day, the family said.
+
+The lawsuit seeks damages for Webb’s mother, partner and children.
+
+Grok is available to users of X, the social media platform that is a subsidiary of ​SpaceX. Representatives for SpaceX did not immediately respond to a request for comment.
+
+OpenAI is facing ​dozens of lawsuits alleging ChatGPT helped users plan mass shootings or other violence. Google, which has the AI engine Gemini, has also been sued. Both companies deny that they are liable.
+
+SpaceX is facing at least 20 lawsuits in federal court brought by individuals who say nonconsensual sexual images of them as minors or adults were generated by ⁠Grok.
+
+The ​company has said in court filings it disputes the allegations and condemns the creation of the images and videos, which are prohibited uses of ‌Grok. ⁠But it says the images’ creators are liable in the cases, not SpaceX.
+
+Virginia and Oregon sued ​the company over similar claims last month.
+
+===== ข่าว e703 =====
+หัวข่าว: Gold and silver rebound as U.S. dollar eases, Wall Street surges despite elevated Treasury yields – Kitco PM Report
+(Kitco NewsWire) - Spot gold and silver prices are higher in late-afternoon U.S. trading Thursday, recovering from Wednesday's losses as the U.S. dollar retreats from a 21-month high and bargain hunters return to the precious metals market. Silver is outperforming gold amid a dramatic rebound in technology stocks and industrial commodities, despite rising Treasury yields and renewed inflation concerns stemming from escalating Middle East tensions. Spot gold was last trading at $3,693.20 an ounce, up $36.30, or 0.99%, while silver was trading at $43.370 an ounce, up $1.090, or 2.58%. The gold price in Canadian dollars was trading at C$5,339.81 an ounce and the silver price in Canadian dollars was trading at C$62.630 an ounce, up C$1.390, or 2.27%, at 4:39 p.m. ET.
+
+Thursday's U.S. economic data presented a mixed picture of the world's largest economy. Initial weekly jobless claims declined by 14,000 to 181,000 in the week ending December 12, significantly below economists' expectations for approximately 194,000 claims. The continued resilience of the U.S. labor market reinforces expectations for further Federal Reserve monetary policy tightening in early 2027.
+
+However, manufacturing activity in the Philadelphia Fed's district expanded at a considerably slower pace in December, with the headline manufacturing index declining to 2.3 from 6.3 in November, its lowest reading since May. The employment index fell to 5.3 from 11.6, although the new orders index rebounded sharply to 21.5 from -0.4. Inflationary pressures moderated, with the prices paid index declining to 51.3 from 58.2 and the prices received index falling to 23.2 from 47.0.
+
+The latest U.S. housing market data also pointed to continued weakness in the interest-rate-sensitive sector. November housing starts and building permits came in below market expectations, while the National Association of Realtors reported that pending home sales declined 0.6% during the month and were down 18.8% compared with November 2025.
+
+Meanwhile, U.S. import prices increased 0.8% in November, compared with expectations for a 0.4% decline, while export prices fell 0.7%. The stronger-than-expected import price reading provides further evidence of persistent inflationary pressures despite the recent moderation in headline consumer and producer inflation. Wednesday's retail sales report also showed continued resilience in underlying consumer spending, with sales excluding automobiles and gasoline increasing 0.7% in November.
+
+Friday's U.S. economic calendar features the third-quarter current account balance, the Conference Board's November leading economic index and the final December University of Michigan consumer sentiment survey, including consumers' inflation expectations. Investors will also be monitoring the Bank of Japan's monetary policy decision, with the Japanese central bank widely expected to continue normalizing monetary policy.
+
+European central banks delivered divergent monetary policy decisions Thursday. The European Central Bank raised its benchmark deposit facility rate by 25 basis points to 2.75%, as expected, while the Bank of England surprised financial markets by leaving its benchmark interest rate unchanged. Markets had been pricing in a greater than 80% probability of another quarter-point British rate increase, but policymakers indicated that the economic evidence accumulated since November did not justify consecutive hikes. Norway's central bank also left interest rates unchanged.
+
+The Bank of England's unexpected decision highlights the increasingly difficult balance central banks face between containing persistent inflation and avoiding excessive damage to economic growth. Financial markets continue to assign a greater than 80% probability to another quarter-point Federal Reserve interest rate increase in January, although recent evidence of slowing manufacturing activity and continued housing market weakness could complicate the U.S. central bank's policy trajectory.
+
+The geopolitical situation in the Middle East continues to threaten global energy supplies, with renewed attacks on commercial tankers in the Strait of Hormuz driving crude oil prices sharply higher for a second consecutive session. Brent crude approached $90 a barrel Thursday after both major benchmarks touched four-month lows earlier this week amid concerns about weakening global demand and a potential oil supply surplus in 2027.
+
+The renewed increase in energy prices presents competing considerations for precious metals investors. Heightened geopolitical uncertainty could support safe-haven demand for gold, but rising fuel costs threaten to reverse some of the recent moderation in headline inflation, potentially reinforcing expectations for additional interest rate increases.
+
+U.S. equity markets surged Thursday, with the S&P 500 registering its second-best trading session of the year as investors returned to artificial intelligence-related stocks. The S&P 500 gained 3.2% to close at 7,196.60, while the Dow Jones Industrial Average jumped approximately 1,057 points, or 2.2%, and the Nasdaq Composite surged 4.1%. Nvidia rallied 11.9%, while Oracle gained 6.8% and Micron Technology advanced 7.2%. The dramatic rebound in technology shares helped lift broader investor sentiment and supported demand for industrial commodities, including silver.
+
+Canadian equities also rallied Thursday, with the S&P/TSX Composite Index gaining on strength in base metals, energy and financial shares. Investors are also monitoring developments in Canada-U.S. trade negotiations after Prime Minister Mark Carney indicated that discussions surrounding a potential agreement would continue.
+
+European equity markets recovered from recent lows Thursday, supported by renewed buying interest in technology shares as investors digested the ECB and Bank of England monetary policy decisions. Asian equities were also broadly stronger overnight, with Japan's Nikkei 225 gaining approximately 3%.
+
+The key outside markets today see the U.S. dollar index retreating from Wednesday's 21-month high, although the greenback remains near the 106 level. Nymex WTI crude oil futures traded above $80 a barrel Thursday, while Brent crude approached $90 a barrel. The yield on the benchmark 10-year U.S. Treasury note climbed to around 4.99%, with rising energy prices and persistent inflation concerns contributing to the increase in borrowing costs. (Kitco Gold Index shows how much of today's gold move is the dollar versus the gold market itself.)
+
+Technically, spot gold bulls' next upside price objective is to produce a close above solid resistance at $3,800.00. Bears' next near-term downside price objective is pushing prices below solid technical support at $3,614.65. First resistance is seen at $3,705.22 and then at Thursday's high of $3,720.00. First support is seen at $3,685.50 and then at $3,659.43.
+
+Spot silver bulls' next upside price objective is closing p
+(ตัดท้าย)

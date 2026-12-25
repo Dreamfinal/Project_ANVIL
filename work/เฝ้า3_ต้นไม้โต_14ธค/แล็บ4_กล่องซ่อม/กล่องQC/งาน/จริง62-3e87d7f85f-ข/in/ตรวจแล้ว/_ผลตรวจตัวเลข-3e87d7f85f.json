@@ -1,0 +1,102 @@
+{
+ "T1": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "เกิดอะไรขึ้น"
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Local council members (MCAs) : 500 Kenyan Shillings (approx. $3.50 USD). … Members of Parliament (MPs): 1,000KSH (approx. $7 USD). … County Governors: 1,500 – 2,000 KSH (approx. $10-$14 USD).",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Payment is per task, distributed just before the job starts.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "“As long as the money is guaranteed, we will do everything just to make him satisfied with his own needs.”",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B2-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "The work involves “disturbing” rival meetings, “causing fracas,” “beating protesters,” and land-grabbing. For specialized tasks, like what goons call “slaughtering people,” the pay can be higher.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B2-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "There is no insurance, no safety net. Dennis recounts fatal incidents during community disputes and protests.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B2-3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Over weeks in September and October 2025, Odipodev conducted a series of interviews with young Kenyan men aged 18-30.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B3-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Uwiano Platform for Peace @ 108 is a public platform to engage Kenyans in adding their voice to peacebuilding efforts in Kenya.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B3-2": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "ความช่วยเหลือสำหรับเด็ก"
+ },
+ "B3-3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "The Kenya Red Cross Society (KRCS) prioritizes youth engagement by establishing a Youth Development Department",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ }
+}

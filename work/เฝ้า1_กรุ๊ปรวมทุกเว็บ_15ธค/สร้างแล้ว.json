@@ -1,0 +1,44 @@
+{
+ "nodes": [
+  "g_all_337ha563d",
+  "b_all_p85y4w63d",
+  "t_all_z4q3r263d",
+  "t_all_vo5weh63d",
+  "b_all_xu84tk63d",
+  "t_all_94utiq63d",
+  "g_all_ryt9_list",
+  "t_all_ryt9_make_park",
+  "g_all_ryt9_make"
+ ],
+ "edges": [
+  "e_all_nqd2cs63d",
+  "e_all_p213b763d",
+  "e_all_v2w1_fan",
+  "e_all_ryt9_14_park",
+  "e_all_ryt9_list_make2",
+  "e_all_ryt9_14_out",
+  "e_all_ryt9_make_out",
+  "e_all_ryt9_11_out",
+  "e_all_ryt9_in_12",
+  "e_all_ryt9_12_none",
+  "e_all_ryt9_13_dup",
+  "e_all_ryt9_13_14",
+  "e_all_lplbxeb96"
+ ],
+ "agents": {
+  "b_p85y4w63d": {
+   "id": "ag_7a105f8332a9b6b6",
+   "name": "10.1 ดูรายชื่อข่าว รวมทุกเว็บ",
+   "rev": "9b938afd142dc30095ee06397acbdf7dc310416dab307e68559b54763f5dba87"
+  },
+  "b_xu84tk63d": {
+   "id": "ag_7982b82f7598694d",
+   "name": "10.4 ทำใบข่าว รวมทุกเว็บ",
+   "rev": "7f68e0cbe6f0e539d507a5756bcd116c3fbd2a601a0e6d1565a650c2a3b169e0"
+  }
+ },
+ "notes": {
+  "pick": "nt_42099298ab374417",
+  "sent": "nt_0092a93930bc448e"
+ }
+}

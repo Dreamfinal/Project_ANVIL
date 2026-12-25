@@ -1,0 +1,87 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "กลุ่ม"
+      ],
+      "properties": {
+        "กลุ่ม": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "กลุ่มคน",
+              "เลขบทบาท",
+              "เส้น",
+              "ทิศ",
+              "ทาง",
+              "ทอด",
+              "ยกคำ",
+              "ตัวเลขที่วัดได้"
+            ],
+            "properties": {
+              "กลุ่มคน": {
+                "type": "string"
+              },
+              "เลขบทบาท": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200
+              },
+              "เส้น": {
+                "type": "string",
+                "enum": [
+                  "รายได้",
+                  "รายจ่าย",
+                  "ทรัพย์สิน",
+                  "หนี้",
+                  "รัฐ"
+                ]
+              },
+              "ทิศ": {
+                "type": "string",
+                "enum": [
+                  "ได้",
+                  "เสีย",
+                  "ยังไม่รู้"
+                ]
+              },
+              "ทาง": {
+                "type": "string"
+              },
+              "ทอด": {
+                "type": "integer",
+                "enum": [
+                  1,
+                  2
+                ]
+              },
+              "ยกคำ": {
+                "type": "string"
+              },
+              "ตัวเลขที่วัดได้": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "กลุ่มผู้อ่าน"
+      ]
+    }
+  }
+}

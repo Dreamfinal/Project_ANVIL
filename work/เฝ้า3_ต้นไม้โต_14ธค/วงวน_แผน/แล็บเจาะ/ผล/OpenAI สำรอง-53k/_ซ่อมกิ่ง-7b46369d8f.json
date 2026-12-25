@@ -1,0 +1,35 @@
+{
+  "ข่าว": "7b46369d8f",
+  "ข้อ": [
+    {
+      "รหัส": "B5-1",
+      "งาน": "เขียนประโยค",
+      "ผล": "ซ่อมแล้ว",
+      "ข้อความเดิม": "TechCrunch รายงานว่า OpenAI հասելประมาณ 50 พันล้านดอลลาร์ในรายได้ประเมินต่อปี ณ สิ้นเดือน พ.ย.",
+      "คำยกเดิม": "OpenAI had reached about $50 billion in annualized revenue by the end of November",
+      "ข้อความใหม่": "มีรายงานว่า OpenAI հասելประมาณ 50 พันล้านดอลลาร์ในรายได้ประเมินต่อปี ณ สิ้นเดือน พ.ย.",
+      "คำยกใหม่": "OpenAI had reached about $50 billion in annualized revenue by the end of November",
+      "ส่วนที่ตัด": []
+    },
+    {
+      "รหัส": "B5-2",
+      "งาน": "เขียนประโยค",
+      "ผล": "ซ่อมแล้ว",
+      "ข้อความเดิม": "TechCrunch ระบุว่าตัวเลขดังกล่าวแทบไม่เปลี่ยนจากสองเดือนก่อน",
+      "คำยกเดิม": "That figure was largely unchanged from two months earlier",
+      "ข้อความใหม่": "มีรายงานว่าตัวเลขดังกล่าวแทบไม่เปลี่ยนจากสองเดือนก่อน",
+      "คำยกใหม่": "That figure was largely unchanged from two months earlier",
+      "ส่วนที่ตัด": []
+    },
+    {
+      "รหัส": "B2-2",
+      "งาน": "ขยายคำยก",
+      "ผล": "ซ่อมแล้ว",
+      "ข้อความเดิม": "CoreWeave ระบุว่า OpenAI ทำสัญญาซื้อกำลังประมวลผล AI inference 750 เมกะวัตต์และบริการที่เกี่ยวข้อง",
+      "คำยกเดิม": "OpenAI is contractually committed to purchase (the “Committed Capacity”) and related services over a multi-year term.",
+      "ข้อความใหม่": "CoreWeave ระบุว่า OpenAI ทำสัญญาซื้อกำลังประมวลผล AI inference 750 เมกะวัตต์และบริการที่เกี่ยวข้อง",
+      "คำยกใหม่": "provide 750MW of AI inference compute capacity … OpenAI is contractually committed to purchase … and related services over a multi-year term.",
+      "ส่วนที่ตัด": []
+    }
+  ]
+}

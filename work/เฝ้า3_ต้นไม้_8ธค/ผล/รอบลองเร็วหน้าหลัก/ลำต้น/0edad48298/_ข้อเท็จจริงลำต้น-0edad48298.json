@@ -1,0 +1,84 @@
+{
+ "ข่าว": "0edad48298",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://thai.news/news/economy/thai-sec-files-well-48m-cheque-case",
+   "ผู้ออกเอกสาร": "THAI.NEWS (รายงานอ้างประกาศ ก.ล.ต.)",
+   "ชื่อเอกสาร": "Thai SEC Files WELL 48-Million Cheque Case",
+   "วันที่เผยแพร่": "4 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-thai.news.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.set.or.th/th/market/product/stock/quote/WELL/price",
+   "ผู้ออกเอกสาร": "ตลาดหลักทรัพย์แห่งประเทศไทย",
+   "ชื่อเอกสาร": "WELL - ราคา",
+   "วันที่เผยแพร่": "ข้อมูลล่าสุด 8 ธ.ค. 2569",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.set.or.th.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "เมื่อ 4 ธ.ค. 2569 ก.ล.ต. ยื่นกล่าวโทษอดีตผู้บริหาร WELL 3 รายต่อ บก.ปอศ.",
+   "แหล่ง": "S1",
+   "คำยก": "On Friday 4 December 2026, Thailand's Securities and Exchange Commission filed a criminal complaint with the Economic Crime Suppression Division against three former executives of Well Management Corporation Public Company Limited.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ก.ล.ต. ระบุว่าในปี 2561 อดีตผู้บริหาร 3 รายร่วมกันหรือยินยอมให้ปลอมสำเนาเช็ค 48 ล้านบาท โดยระบุชื่อ บจ.ศแบง เป็นผู้รับและมีตรา A/C PAYEE ONLY แล้วแนบในบัญชีจ่ายเงินกู้ของบริษัท",
+   "แหล่ง": "S1",
+   "คำยก": "The office says that in 2018 the three jointly forged, or consented to the forging of, a copy of a 48 million baht cheque and clipped that copy to the company's loan-payment accounts. WELL, listed on the Market for Alternative Investment, was then Star Universal Network.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ก.ล.ต. ระบุว่าเช็คฉบับจริงสั่งจ่ายเป็นเงินสดและฝากเข้าบัญชีบุคคลอื่น ไม่ใช่บัญชีของ บจ.ศแบง",
+   "แหล่ง": "S1",
+   "คำยก": "The actual instrument \"was made payable in cash\" and \"was deposited into another person's account, not the account of Sbang.\"",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "นับจากวันที่ ก.ล.ต. ส่งหนังสือกล่าวโทษ ผู้ถูกกล่าวโทษทั้ง 3 รายเข้าข่ายเป็นบุคคลที่ขาดความน่าไว้วางใจและดำรงตำแหน่งกรรมการหรือผู้บริหารบริษัทจดทะเบียนไม่ได้ระหว่างคดีดำเนินอยู่",
+   "แหล่ง": "S1",
+   "คำยก": "From the day the SEC sent its letter to ECD, the three fall under Notification Kor Jor 3/2560 of 23 January 2017: they are treated as untrustworthy persons and cannot sit as directors or executives of listed companies while the case runs.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "หลังการกล่าวโทษ ขั้นตอนที่ระบุคือการสอบสวนของพนักงานสอบสวน การพิจารณาสั่งฟ้องของอัยการ และการพิจารณาของศาลตามลำดับ",
+   "แหล่ง": "S1",
+   "คำยก": "Inquiry officers at ECD now take the file. Prosecutors then decide whether to charge. A court decides guilt.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ข้อมูล SET ณ 8 ธ.ค. 2569 แสดงว่า WELL ถูกพักการซื้อขาย ราคาปิดก่อนหน้า 1.42 บาท และช่องราคาล่าสุดกับการเปลี่ยนแปลงไม่มีตัวเลข จึงยังใช้ข้อมูลนี้วัดการเปลี่ยนแปลงรอบวันข่าวไม่ได้",
+   "แหล่ง": "S2",
+   "คำยก": "สถานะ : Suspend … ราคาปิดก่อนหน้า 1.42 … ล่าสุด - เปลี่ยนแปลง -",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

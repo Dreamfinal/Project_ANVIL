@@ -1,0 +1,50 @@
+# ---- เลขในข้อความต้องมีในคำยก (แล็บ 4 · 15 ธ.ค. 2569) · ใช้ร่วมกันใน 5.3 (ชี้ข้อที่คำยกสั้นไป) และ 5.3ข (ตรวจข้อที่ซ่อม)
+_UNIT = {"ล้านล้าน": 1e12, "แสนล้าน": 1e11, "หมื่นล้าน": 1e10, "พันล้าน": 1e9, "ล้าน": 1e6, "แสน": 1e5, "หมื่น": 1e4, "พัน": 1e3,
+         "trillion": 1e12, "billion": 1e9, "million": 1e6, "thousand": 1e3, "bn": 1e9, "mn": 1e6, "兆": 1e12, "億": 1e8, "万": 1e4}
+_WORDS = {w: n for n, ws in enumerate(("one หนึ่ง", "two สอง", "three สาม", "four สี่", "five ห้า", "six หก", "seven เจ็ด", "eight แปด",
+                                       "nine เก้า", "ten สิบ", "eleven สิบเอ็ด", "twelve สิบสอง"), 1) for w in ws.split()}
+# เลขที่ติดกับตัวอักษรละติน (E20, GPT-6.2, B7) เป็นชื่อ ไม่ใช่ค่า
+_NUM = re.compile(r"(?<![A-Za-z0-9.])(?<![A-Za-z]-)(\d{1,2}:\d{2}|\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*(" + "|".join(sorted(_UNIT, key=len, reverse=True)) + r")?", re.I)
+_RANGE = re.compile(r"\s*(?:[-–—~]|ถึง|to)\s*[\d.,]+\s*(" + "|".join(sorted(_UNIT, key=len, reverse=True)) + r")", re.I)
+_MONTHS = ("jan feb mar apr may jun jul aug sep oct nov dec").split()
+
+
+def values(t, source: bool = False) -> list:
+    """[(เลขตามที่เขียน, {ค่าที่ถือว่าเท่ากัน})] · source = ฝั่งหลักฐาน: เติมค่าที่แปลงรูปได้ (พ.ศ./ค.ศ. · เวลาไทย · เลขเป็นคำ · เดือน)"""
+    t, out = unicodedata.normalize("NFKC", str(t or "").replace("…", " ; ")), []
+    for m in _NUM.finditer(t):
+        raw, unit = m[1], _UNIT.get((m[2] or "").lower())
+        if not unit and (to := _RANGE.match(t, m.end(1))):  # "1.12–1.69 ล้าน" หน่วยอยู่ที่เลขตัวท้าย
+            unit = _UNIT[to[1].lower()]
+        if ":" in raw:
+            h, mi = map(int, raw.split(":"))
+            got = {f"{h}:{mi:02d}"} | ({f"{(h + 7) % 24}:{mi:02d}"} if source else set())
+            if source and mi == 0:
+                got |= {float(h)}
+        else:
+            v = float(raw.replace(",", ""))
+            # มีหน่วย (ล้าน billion 万) เทียบที่ค่าจริง · เลขเปล่าฝั่งหลักฐานใช้กับหน่วยใดก็ได้ (หน่วยอยู่หัวตาราง) · "2 ล้าน" จึงไม่เท่ากับ "2 thousand"
+            got = {round(v * unit, 4), ("มีหน่วย", v) if source else v} if unit else {v} | (set() if source else {("มีหน่วย", v)})
+            if source and raw.isdigit():
+                got |= {v + 543, v - 543} if 1900 <= v <= 2650 else set()
+                got |= {v % 100} if 1900 <= v <= 2650 else set()
+                got |= {f"{int(v)}:00"} if v < 24 else set()
+        out.append((raw, got))
+    if source:
+        low = t.casefold()
+        out += [(w, {float(n)}) for w, n in _WORDS.items() if (re.search(rf"\b{w}\b", low) if w.isascii() else w in low)]
+        out += [(w, {float(n)}) for n, w in enumerate(_MONTHS, 1) if re.search(rf"\b{w}[a-z]*\b", low)]
+        out += [(m[0], {float(m[0].replace(",", "."))}) for m in re.finditer(r"(?<![\d.,])\d+,\d{1,2}(?![\d,])", t)]  # ทศนิยมแบบยุโรป 65,96 (ข่าว Puma 16 ธ.ค.)
+        out += [(m[0], {float(x) for x in m.groups()}) for m in re.finditer(r"(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4})(?!\d)", t)]  # 14.12.2026
+        out += [(m[0], {2018.0 + int(m[1]), 2561.0 + int(m[1])}) for m in re.finditer(r"令和(\d+)年", t)]
+    return out
+
+
+def uncovered(text: str, quote: str, about: str = "") -> list:
+    """เลขในข้อความที่คำยก (และชื่อกับวันที่ของเอกสาร) ไม่มี · แปลงปี หน่วย และเวลาไทยให้แล้ว"""
+    have = set().union(*(v for _, v in values(f"{quote} \n {about}", True)), set())
+    return list(dict.fromkeys(raw for raw, v in values(text) if not v & have))
+
+
+def about_of(src: dict) -> str:
+    return " ".join(one_line(src.get(k)) for k in ("ชื่อเอกสาร", "วันที่เผยแพร่"))

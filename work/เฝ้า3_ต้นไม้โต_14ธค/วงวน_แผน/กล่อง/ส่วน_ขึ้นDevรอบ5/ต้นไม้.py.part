@@ -1,0 +1,149 @@
+
+# ==== ต้นไม้ (วงวนเจาะกิ่ง · 16 ธ.ค. 2569) · ส่วนนี้ใช้ร่วมกันสองกล่อง: ตัดกิ่งอ่อน และ แตกกิ่งในกิ่ง
+# 5.3 เขียนผลเฉพาะรอบ (รหัสเริ่มใหม่ ทับไฟล์เก่า) สมุดต้นไม้จึงเป็นที่เก็บของทุกรอบ · ชื่อไฟล์ลงท้าย .เดิม เพราะนักเขียนอ่าน .json .md ทุกไฟล์ในชิ้น
+# กิ่งในกิ่งเป็นกิ่งเลขใหม่ ไม่รวมกับแม่ · ลูกตกตามแม่ (คุณTop 16 ธ.ค. 2569)
+DIG_MORE = 3   # เบรก: เจาะเพิ่มได้ไม่เกินนี้ต่อข่าว (ปกติต้องหยุดเองก่อน)
+PER_ROUND = 2  # 5.3 รับได้ไม่เกิน 2 กิ่งต่องาน
+FACTS_FULL = 44 * 1024  # ไฟล์ข้อเท็จจริงกิ่งห้ามเกิน 64 KB (สัญญาไฟล์ ข้อ 3) รอบหนึ่งเพิ่มได้ราว 15 KB จึงหยุดโตก่อนถึง
+PICK_F, ALL_F, FACT_F, MD_F = f"_กิ่งที่เลือก-{code}.json", f"_กิ่งทั้งหมด-{code}.json", f"_ข้อเท็จจริงกิ่ง-{code}.json", f"ผลกิ่ง-{code}.md"
+BOOK_F = f"_ต้นไม้-{code}.เดิม"
+MINE = {PICK_F, FACT_F, MD_F, BOOK_F}
+num = lambda k: int(str(k)[1:].split("-")[0])  # noqa: E731
+card = json_of(find(f"_แก่นข่าว-{code}.json"), "ใบแก่นข่าว") if find(f"_แก่นข่าว-{code}.json") else {}
+t_doc = json_of(find(f"_ข้อเท็จจริงลำต้น-{code}.json"), "ข้อเท็จจริงลำต้น") if find(f"_ข้อเท็จจริงลำต้น-{code}.json") else {}
+_ABSENT = re.compile(r"ไม่ได้ระบุ|ไม่ได้แจกแจง|ไม่ระบุ|ไม่พบ|ไม่ปรากฏ|ไม่ได้บอก|ไม่มีข้อมูล|ไม่แสดง|ยังไม่ทราบ")
+
+_PRICE = re.compile(r"ราคาปิด|ราคาตลาดของ|ข้อมูลปิด")  # กิ่งสำรองที่ตอบด้วยราคาตลาด เป็นงานของ 5.4 5.5 ไม่ใช่ของคนค้นเอกสาร
+
+
+def ticket(b: dict, t: dict, kind: str, parent: str, fill: str = "") -> dict:
+    """กิ่งหนึ่งกิ่งในรูปที่ 5.3 อ่าน (ทาง ค้นเอกสาร + ใบค้น) พร้อมที่มา"""
+    return {"รหัส": b["รหัส"], "คำถาม": one_line(b["คำถาม"]), "ทิศ": b.get("ทิศ", ""), "ความต้องการแฝง": one_line(b.get("ความต้องการแฝง")), "ฐาน": "อนุมาน",
+            "ทาง": "ค้นเอกสาร", "เหตุผล": f"{kind}" + (f" ต่อจาก {parent}" if parent else ""), "ใบค้น": t, "ชนิด": kind, "แม่": parent, "เติมให้": fill}
+
+
+def new_book() -> dict:
+    """สมุดเล่มแรก: จาก 5.2 ตัวเต็ม · กิ่ง สำรอง เข้าคิวท้ายสุด ไม่ทิ้ง"""
+    full = json_of(find(PICK_F), PICK_F)
+    born = {b["รหัส"]: b for b in (json_of(find(ALL_F), ALL_F).get("กิ่ง") if find(ALL_F) else []) or []}
+    wait = []
+    for b in sorted(full.get("กิ่ง") or [], key=lambda b: b.get("อันดับ") or 99):
+        s = born.get(b["รหัส"]) or {}
+        if b.get("ทาง") == "สำรอง" and one_line(s.get("คำค้น")) and not _PRICE.search(one_line(s.get("ต้นทางที่น่าจะตอบ"))):
+            wait.append(ticket(b, {"หาอะไร": b["คำถาม"], "คำค้น": s["คำค้น"], "คำค้นสำรอง": "", "ตอบแล้วเมื่อ": s.get("ใช้ทำอะไร", ""),
+                                   "ต้นทางแบบไหน": s.get("ต้นทางที่น่าจะตอบ", ""), "คนอ่านจะทำอะไรต่างไป": s.get("ใช้ทำอะไร", "")}, "สำรอง", ""))
+    return {"ข่าว": code, "รอบ": 0, "เลือก": full, "แหล่ง": {}, "ข้อเท็จจริง": [], "แถว": [], "ดึงไม่ได้": [], "พักไว้": [], "คิว": wait, "กำลังเจาะ": [],
+            "เคยถาม": [b["คำถาม"] for b in born.values()] or [b["คำถาม"] for b in full.get("กิ่ง") or []], "บันทึก": []}
+
+
+def load_book() -> dict:
+    p = find(BOOK_F)
+    return json_of(p, BOOK_F) if p else new_book()
+
+
+def top_no(book: dict) -> int:
+    return max([num(b["รหัส"]) for b in (book["เลือก"].get("กิ่ง") or []) + book["คิว"] + book["กำลังเจาะ"]] + [num(f["รหัส"]) for f in book["ข้อเท็จจริง"]] + [book.get("เลขสูงสุด", 0)])
+
+
+def add_fact(book: dict, branch: str, f: dict, **more) -> dict:
+    n = max([int(x["รหัส"].split("-")[1]) for x in book["ข้อเท็จจริง"] if x["กิ่ง"] == branch] + [0]) + 1
+    f = {**f, "รหัส": f"{branch}-{n}", "กิ่ง": branch, **more}
+    book["ข้อเท็จจริง"].append(f)
+    return f
+
+
+def add_source(book: dict, s: dict) -> str:
+    for sid, x in book["แหล่ง"].items():
+        if x.get("url") == s.get("url") and (x.get("ไฟล์ต้นฉบับ") or []) == (s.get("ไฟล์ต้นฉบับ") or []):
+            return sid
+    sid = f"S{max([int(k[1:]) for k in book['แหล่ง']] + [0]) + 1}"
+    book["แหล่ง"][sid] = s
+    return sid
+
+
+def merge_round(book: dict) -> list:
+    """เก็บผลเจาะรอบนี้เข้าสมุด · คืนรหัสกิ่งที่ได้ผลรอบนี้"""
+    doc = json_of(find(FACT_F), FACT_F) if find(FACT_F) else {}
+    book["รอบ"] += 1
+    r, sid, touched = book["รอบ"], {}, []
+    digging = {b["รหัส"]: b for b in book["กำลังเจาะ"]}
+    for k, s in (doc.get("แหล่ง") or {}).items():
+        sid[k] = add_source(book, s)
+    for row in doc.get("กิ่ง") or []:
+        b = digging.get(row["รหัส"]) or {}
+        to = b.get("เติมให้") or row["รหัส"]
+        mine = [f for f in doc.get("ข้อเท็จจริง") or [] if f.get("กิ่ง") == row["รหัส"]]
+        for f in mine:
+            add_fact(book, to, {**f, "แหล่ง": sid.get(f.get("แหล่ง"), f.get("แหล่ง"))}, รอบ=r)
+        fine = [f for f in mine if f.get("ตรวจคำยก") == "ตรง"]
+        old = next((x for x in book["แถว"] if x["รหัส"] == to), None)
+        if old:  # เจาะให้หนา: คำตอบเดิมอยู่ครบ เติมเฉพาะเมื่อได้ของใหม่
+            old["_ก่อนเติม"] = [old.get("คำตอบสั้น"), old.get("ช่องว่าง"), old.get("ผล")]
+            if fine:
+                old["ผล"] = row["ผล"]  # เติมช่องที่ขาดแล้ว: ครบหรือยังขาดอีก ดูจากผลของรอบเติม
+                old["คำตอบสั้น"] = one_line(f"{old.get('คำตอบสั้น') or ''} {row.get('คำตอบสั้น') or ''}")
+                old["ช่องว่าง"] = row.get("ช่องว่าง") or ""
+            old["คำค้นที่ใช้"] = (old.get("คำค้นที่ใช้") or []) + (row.get("คำค้นที่ใช้") or [])
+        else:
+            book["แถว"].append({**row, "รหัส": to})
+        book["พักไว้"] += [{**h, "กิ่ง": to, "รอบ": r} for h in doc.get("พบแต่ตรวจไม่ได้") or [] if h.get("กิ่ง") == row["รหัส"]]
+        if b and not b.get("เติมให้") and b["ชนิด"] != "สำรอง":
+            book["เลือก"]["กิ่ง"].append({k: v for k, v in b.items() if k not in ("ชนิด", "เติมให้")})
+        elif b and b["ชนิด"] == "สำรอง":
+            for x in book["เลือก"]["กิ่ง"]:
+                if x["รหัส"] == to:
+                    x.update({"ทาง": "ค้นเอกสาร", "ใบค้น": b["ใบค้น"]})
+        book["บันทึก"].append(f"รอบ {r} · {to}" + (f" (เติมจาก {row['รหัส']})" if to != row["รหัส"] else "") + f" [{b.get('ชนิด') or 'รอบแรก'}{' ← ' + b['แม่'] if b.get('แม่') else ''}] ได้ {len(mine)} ข้อ คำยกตรง {len(fine)}")
+        if to not in touched:
+            touched.append(to)
+    book["ดึงไม่ได้"] += doc.get("ดึงไม่ได้") or []
+    book["กำลังเจาะ"] = []
+    return touched
+
+
+def fresh(book: dict, k: str) -> list:
+    return [f for f in book["ข้อเท็จจริง"] if f["กิ่ง"] == k and f.get("รอบ") == book["รอบ"] and f.get("ตรวจคำยก") == "ตรง" and not f.get("คัดลอกจาก")]
+
+
+def final_files(book: dict) -> list:
+    """สามไฟล์ที่ 5.4 5.6 6.1 6.2 และเฝ้า 4 อ่าน รูปเดิมทุกช่อง จากสมุด (เฉพาะกิ่งที่ยังอยู่)"""
+    for s in [x for x in book["แถว"] if x["รหัส"] not in {b["รหัส"] for b in book["เลือก"]["กิ่ง"] if b.get("ทาง") == "ค้นเอกสาร"}]:
+        book["แถว"].remove(s)
+    rows, alive = book["แถว"], {x["รหัส"] for x in book["แถว"]}
+    facts = [{k: v for k, v in f.items() if k != "รอบ"} for f in sorted(book["ข้อเท็จจริง"], key=lambda f: (num(f["รหัส"]), int(f["รหัส"].split("-")[1]))) if f["กิ่ง"] in alive]
+    used = {f["แหล่ง"] for f in facts}
+    reg = {k: s for k, s in book["แหล่ง"].items() if k in used}
+    for x in rows:
+        x["ข้อเท็จจริง"] = [f["รหัส"] for f in facts if f["กิ่ง"] == x["รหัส"]]
+    doc = {"ข่าว": code, "หมวด": t_doc.get("หมวด", ""), "แหล่ง": reg, "ข้อเท็จจริง": facts, "กิ่ง": rows, "ดึงไม่ได้": book["ดึงไม่ได้"]}
+    if hold_ := [h for h in book["พักไว้"] if h["กิ่ง"] in alive]:
+        doc["พบแต่ตรวจไม่ได้"] = hold_
+    cell = lambda s: one_line(s).replace("|", "/")  # noqa: E731
+    md = [f"# ผลกิ่ง — {code}", "", f"- กิ่งที่ค้น: {', '.join(x['รหัส'] for x in rows) or 'ไม่มี'} · ข้อเท็จจริง {len(facts)} ข้อ (ตรวจคำยกตรง {sum(f['ตรวจคำยก'] == 'ตรง' for f in facts)} ข้อ)", ""]
+    for x in rows:
+        mine = [f for f in facts if f["กิ่ง"] == x["รหัส"]]
+        md += [f"## กิ่ง {x['รหัส']} · {cell(x['คำถาม'])}", "", f"- ผล: {x['ผล']} · ความต้องการของคนอ่าน: {cell(x.get('ความต้องการแฝง'))}", f"- คำตอบสั้น: {cell(x.get('คำตอบสั้น')) or '-'}", ""]
+        if mine:
+            md += ["| รหัส | หัวข้อ | ข้อความ | คำยกจากเอกสาร | ตรวจคำยก | แหล่ง |", "|---|---|---|---|---|---|",
+                   *[f"| {f['รหัส']} | {cell(f.get('หัวข้อ'))} | {cell(f['ข้อความ'])} | {cell(f['คำยก'])} | {f['ตรวจคำยก']} | {f['แหล่ง']} |" for f in mine], ""]
+        md += [f"- ช่องว่างที่ห้ามเขียนเกิน: {cell(x.get('ช่องว่าง')) or '-'}", f"- คำค้นที่ใช้: {cell(' · '.join(x.get('คำค้นที่ใช้') or [])) or '-'}", ""]
+    md += ["## ทะเบียนแหล่ง", "", "| แหล่ง | ผู้ออกเอกสาร | ชื่อเอกสาร | วันที่เผยแพร่ | ไฟล์ต้นฉบับ |", "|---|---|---|---|---|",
+           *[f"| {k} | {cell(s.get('ผู้ออกเอกสาร'))} | {cell(s.get('ชื่อเอกสาร'))} | {s.get('วันที่เผยแพร่') or '-'} | {' '.join(f'[{n}]({n})' for n in s.get('ไฟล์ต้นฉบับ') or []) or 'ดึงไม่ได้'} |" for k, s in reg.items()], "",
+           "## ไฟล์ที่ส่งต่อ", "", f"- ข้อเท็จจริงกิ่งสำหรับโปรแกรม: [{FACT_F}]({FACT_F})", ""]
+    book["เลือก"]["ลำดับ"] = [k for k in book["เลือก"].get("ลำดับ") or [] if any(b["รหัส"] == k for b in book["เลือก"]["กิ่ง"])] + [x["รหัส"] for x in rows if x["รหัส"] not in (book["เลือก"].get("ลำดับ") or [])]
+    return [{"name": f"{code}/{PICK_F}", "json": book["เลือก"]}, {"name": f"{code}/{FACT_F}", "json": doc}, {"name": f"{code}/{MD_F}", "text": "\n".join(md)}]
+
+
+def facts_size() -> int:
+    p = find(FACT_F)
+    return len(text_of(p).encode("utf-8")) if p else 0
+
+
+def rest() -> list:
+    """ไฟล์อื่นของชิ้นส่งต่อตรงทุกไบต์ · สามไฟล์ของกิ่ง สมุด ใบซ่อม และสำเนาเก่าของมันไม่ส่งต่อ (ของทุกรอบอยู่ในสมุดแล้ว)"""
+    old = re.compile(r"แนบจากงานก่อน/(?:_กิ่งที่เลือก|_ข้อเท็จจริงกิ่ง|ผลกิ่ง)-")
+    return [f for f in keep_all([]) if rel[f["from"]] not in MINE and not old.match(rel[f["from"]]) and not Path(f["from"]).name.startswith(("_รอซ่อมกิ่ง-", "_ซ่อมกิ่ง-"))]
+
+
+def book_file(book: dict) -> dict:
+    return {"name": f"{code}/{BOOK_F}", "text": json.dumps(book, ensure_ascii=False, indent=1) + "\n"}

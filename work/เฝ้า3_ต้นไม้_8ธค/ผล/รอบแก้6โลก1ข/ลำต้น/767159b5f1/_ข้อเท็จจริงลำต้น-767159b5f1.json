@@ -1,0 +1,78 @@
+{
+ "ข่าว": "767159b5f1",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://today.thefinancialexpress.com.bd/print/gold-retreats-from-two-week-high-1796665207",
+   "ผู้ออกเอกสาร": "The Financial Express",
+   "ชื่อเอกสาร": "Gold retreats from two-week high",
+   "วันที่เผยแพร่": "8 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-today.thefinancialexpress.com.bd.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://fxnx.com/en/analysis/xauusd-2026-12-04",
+   "ผู้ออกเอกสาร": "FXNX",
+   "ชื่อเอกสาร": "Gold (XAUUSD) analysis, 4 Dec 2026",
+   "วันที่เผยแพร่": "4 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-fxnx.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261028.htm",
+   "ผู้ออกเอกสาร": "Federal Reserve",
+   "ชื่อเอกสาร": "Minutes of the Federal Open Market Committee, October 27–28, 2026",
+   "วันที่เผยแพร่": "18 November 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.federalreserve.gov.md",
+    "ต้นฉบับ/ต้นฉบับ-5-1-fomcminutes20261028.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ข้อมูลราคา XAUUSD ระบุว่าในวันที่ 4 ธ.ค. ราคาปิด 3,786.27 หลังเปิดที่ 3,742.50 ดอลลาร์ต่อออนซ์",
+   "แหล่ง": "S3",
+   "คำยก": "In words: Gold opened at 3,742.50 and closed at 3,786.27; the high was 3,789.74 at 23:00 and the low 3,630.69 at 11:00 (GMT+3",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ข้อมูลตลาดวันจันทร์ระบุว่าทองสปอตลดลง 1% เหลือ 3,753.42 ดอลลาร์ต่อออนซ์ ณ 09:14 น. ET หลังแตะ 3,822.83 ดอลลาร์ในช่วงก่อนหน้า",
+   "แหล่ง": "S2",
+   "คำยก": "Gold eased on Monday as traders took profits after prices touched a more than two-week high following weak US jobs data, while positioning themselves for the US Federal Reserve's policy decision later this week, reports Reuters. … Spot gold fell 1% to $3,753.42 per ounce by 09:14 a.m. ET (1414 GMT), after hitting $3,822.83, its highest since November 18, earlier in the session.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "บันทึกการประชุมเฟดระบุว่าส่วนต่างอัตราดอกเบี้ยระหว่างประเทศเศรษฐกิจพัฒนาแล้วกับสหรัฐที่กว้างขึ้นมีส่วนผลักดันให้ดอลลาร์สหรัฐแข็งค่า",
+   "แหล่ง": "S5",
+   "คำยก": "The widening of interest rate differentials between the AFEs and the U.S. helped drive the appreciation of the U.S. dollar.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "บันทึกการประชุมเฟดระบุว่าการประชุมครั้งถัดไปกำหนดไว้วันอังคาร–พุธที่ 8–9 ธ.ค. 2026",
+   "แหล่ง": "S5",
+   "คำยก": "It was agreed that the next meeting of the Committee would be held on Tuesday–Wednesday, December 8–9, 2026.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

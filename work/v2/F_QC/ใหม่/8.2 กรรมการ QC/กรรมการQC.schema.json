@@ -1,0 +1,407 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ผลQC",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "แกนข่าว",
+    "ข้อมูลใหม่ที่ใช้",
+    "เบื้องหลัง",
+    "ผลกระทบ",
+    "ข้อมูลหาย",
+    "คะแนน",
+    "สรุป",
+    "เหตุผลที่พักงาน"
+   ],
+   "properties": {
+    "แกนข่าว": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "เกิดอะไรขึ้น",
+      "ทำไม",
+      "ใครได้รับผลกระทบ"
+     ],
+     "properties": {
+      "เกิดอะไรขึ้น": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "ผล",
+        "ต้นทางว่า",
+        "บทความว่า",
+        "เหตุผล"
+       ],
+       "properties": {
+        "ผล": {
+         "type": "string",
+         "enum": [
+          "ครบ",
+          "บางส่วน",
+          "ไม่มี"
+         ]
+        },
+        "ต้นทางว่า": {
+         "type": "string"
+        },
+        "บทความว่า": {
+         "type": "string"
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      },
+      "ทำไม": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "ผล",
+        "ต้นทางว่า",
+        "บทความว่า",
+        "เหตุผล"
+       ],
+       "properties": {
+        "ผล": {
+         "type": "string",
+         "enum": [
+          "ครบ",
+          "บางส่วน",
+          "ไม่มี"
+         ]
+        },
+        "ต้นทางว่า": {
+         "type": "string"
+        },
+        "บทความว่า": {
+         "type": "string"
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      },
+      "ใครได้รับผลกระทบ": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "ผล",
+        "ต้นทางว่า",
+        "บทความว่า",
+        "เหตุผล"
+       ],
+       "properties": {
+        "ผล": {
+         "type": "string",
+         "enum": [
+          "ครบ",
+          "บางส่วน",
+          "ไม่มี"
+         ]
+        },
+        "ต้นทางว่า": {
+         "type": "string"
+        },
+        "บทความว่า": {
+         "type": "string"
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "ข้อมูลใหม่ที่ใช้": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ข้อมูล",
+       "รหัส",
+       "มาจาก",
+       "บทความว่า",
+       "มีประโยชน์",
+       "เหตุผล"
+      ],
+      "properties": {
+       "ข้อมูล": {
+        "type": "string"
+       },
+       "รหัส": {
+        "type": "string"
+       },
+       "มาจาก": {
+        "type": "string",
+        "enum": [
+         "ผลเจาะ",
+         "ผลกิ่ง",
+         "ราคา",
+         "ผลตรวจตัวเลข",
+         "ผลคัดหลักฐาน"
+        ]
+       },
+       "บทความว่า": {
+        "type": "string"
+       },
+       "มีประโยชน์": {
+        "type": "string",
+        "enum": [
+         "มาก",
+         "บ้าง",
+         "ไม่"
+        ]
+       },
+       "เหตุผล": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "เบื้องหลัง": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "ผล",
+      "บทความว่า",
+      "เหตุผล"
+     ],
+     "properties": {
+      "ผล": {
+       "type": "string",
+       "enum": [
+        "มี",
+        "บางส่วน",
+        "ไม่มี"
+       ]
+      },
+      "บทความว่า": {
+       "type": "string"
+      },
+      "เหตุผล": {
+       "type": "string"
+      }
+     }
+    },
+    "ผลกระทบ": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "ผล",
+      "บทความว่า",
+      "เหตุผล"
+     ],
+     "properties": {
+      "ผล": {
+       "type": "string",
+       "enum": [
+        "มี",
+        "บางส่วน",
+        "ไม่มี"
+       ]
+      },
+      "บทความว่า": {
+       "type": "string"
+      },
+      "เหตุผล": {
+       "type": "string"
+      }
+     }
+    },
+    "ข้อมูลหาย": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ขั้น",
+       "ข้อมูล",
+       "รหัส",
+       "ไฟล์ก่อนหน้าว่า",
+       "ผลต่อข่าว"
+      ],
+      "properties": {
+       "ขั้น": {
+        "type": "string",
+        "enum": [
+         "ใบงาน",
+         "ผลเจาะ",
+         "ผลคัดหลักฐาน",
+         "แผนข่าว",
+         "รวมผลกิ่ง",
+         "ร่างแรก",
+         "บทความ"
+        ]
+       },
+       "ข้อมูล": {
+        "type": "string"
+       },
+       "รหัส": {
+        "type": "string"
+       },
+       "ไฟล์ก่อนหน้าว่า": {
+        "type": "string"
+       },
+       "ผลต่อข่าว": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "คะแนน": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "แกนข่าว",
+      "ข้อมูลใหม่",
+      "เบื้องหลัง",
+      "ผลกระทบ",
+      "ไม่หายระหว่างทาง"
+     ],
+     "properties": {
+      "แกนข่าว": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "คะแนน",
+        "เหตุผล"
+       ],
+       "properties": {
+        "คะแนน": {
+         "type": "integer",
+         "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+         ]
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      },
+      "ข้อมูลใหม่": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "คะแนน",
+        "เหตุผล"
+       ],
+       "properties": {
+        "คะแนน": {
+         "type": "integer",
+         "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+         ]
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      },
+      "เบื้องหลัง": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "คะแนน",
+        "เหตุผล"
+       ],
+       "properties": {
+        "คะแนน": {
+         "type": "integer",
+         "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+         ]
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      },
+      "ผลกระทบ": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "คะแนน",
+        "เหตุผล"
+       ],
+       "properties": {
+        "คะแนน": {
+         "type": "integer",
+         "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+         ]
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      },
+      "ไม่หายระหว่างทาง": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "คะแนน",
+        "เหตุผล"
+       ],
+       "properties": {
+        "คะแนน": {
+         "type": "integer",
+         "enum": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+         ]
+        },
+        "เหตุผล": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    },
+    "สรุป": {
+     "type": "string"
+    },
+    "เหตุผลที่พักงาน": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

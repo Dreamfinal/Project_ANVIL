@@ -1,0 +1,150 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ผลกิ่ง"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "กิ่ง",
+    "ต้นฉบับ"
+   ],
+   "properties": {
+    "กิ่ง": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "รหัส",
+       "ผล",
+       "คำตอบสั้น",
+       "ข้อเท็จจริง",
+       "คำค้นที่ใช้",
+       "ช่องว่าง"
+      ],
+      "properties": {
+       "รหัส": {
+        "type": "string"
+       },
+       "ผล": {
+        "type": "string",
+        "enum": [
+         "ได้คำตอบ",
+         "ได้บางส่วน",
+         "ไม่พบ"
+        ]
+       },
+       "คำตอบสั้น": {
+        "type": "string"
+       },
+       "ข้อเท็จจริง": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "หัวข้อ",
+          "ข้อความ",
+          "url",
+          "คำยก",
+          "ชนิด"
+         ],
+         "properties": {
+          "หัวข้อ": {
+           "type": "string"
+          },
+          "ข้อความ": {
+           "type": "string"
+          },
+          "url": {
+           "type": "string"
+          },
+          "คำยก": {
+           "type": "string"
+          },
+          "ชนิด": {
+           "type": "string",
+           "enum": [
+            "ข้อเท็จจริง",
+            "ความเห็น",
+            "คาดการณ์"
+           ]
+          }
+         }
+        }
+       },
+       "คำค้นที่ใช้": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "ช่องว่าง": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "ต้นฉบับ": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "กิ่ง",
+       "url",
+       "แหล่ง",
+       "ชื่อเอกสาร",
+       "วันที่เผยแพร่",
+       "ชนิดแหล่ง",
+       "คำขึ้นต้น",
+       "คำปิดท้าย"
+      ],
+      "properties": {
+       "กิ่ง": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string"
+       },
+       "แหล่ง": {
+        "type": "string"
+       },
+       "ชื่อเอกสาร": {
+        "type": "string"
+       },
+       "วันที่เผยแพร่": {
+        "type": "string"
+       },
+       "ชนิดแหล่ง": {
+        "type": "string",
+        "enum": [
+         "ปฐมภูมิ",
+         "ทุติยภูมิ",
+         "ตติยภูมิ"
+        ]
+       },
+       "คำขึ้นต้น": {
+        "type": "string"
+       },
+       "คำปิดท้าย": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

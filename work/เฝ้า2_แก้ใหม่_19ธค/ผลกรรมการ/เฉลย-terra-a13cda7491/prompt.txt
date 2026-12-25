@@ -1,0 +1,145 @@
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว d704 =====
+หัวข่าว: Drift’s comeback fails as victims of its $285 million hack face one cent on the dollar
+Drift's relaunched perpetual futures exchange is shutting down, leaving victims of its April exploit with recoveries of about 1% of their losses.
+
+Velocity announced an orderly wind-down after failing to generate enough trading revenue to unlock partner contributions under a recovery and relaunch support package worth up to nearly $150 million.
+
+The shutdown terminates those conditional funding commitments, along with a separate stream of trading fees designated to compensate affected Drift users.
+
+The closure marks a dramatic reversal for Drift, once one of Solana’s largest decentralized finance platforms.
+
+As recently as December 2025, the protocol reported more than $1.5 billion in total value locked and over $133 billion in cumulative trading volume. Its fortunes changed on April 1, 2026, when a sophisticated $285 million exploit, believed to be linked to North Korean hackers, drained more than half of the protocol's locked assets, prompting its eventual relaunch under the Velocity brand.
+
+That attempt to rebuild the exchange has yielded little for exploit victims.
+
+Drift's recovery token, DFX, was redeemable for 0.010421 USDT on Dec. 15, according to Stalkchain's reading of the protocol's recovery dashboard. That represents just over one cent for every dollar of verified losses.
+
+The redemption rate has barely improved since Drift opened claims on Oct. 1, when the recovery pool held approximately 3.1 million USDT against an initial supply of 299.5 million DFX tokens.
+
+As of Dec. 15, the pool had received approximately 3.12 million USDT in cumulative contributions, virtually all of which came from assets remaining in the protocol after the exploit. Velocity contributed just 1,240 USDT in trading revenue, while Tether had contributed nothing to the pool.
+
+A recovery plan built on trading revenue
+
+The shortfall underscores the limitations of Drift's strategy to compensate victims by rebuilding its exchange business.
+
+In April, Tether announced that it would provide up to $127.5 million in support, alongside additional commitments of up to $20 million from other partners.
+
+The package included a $100 million revenue-linked credit facility, ecosystem grants and market-maker loans designed to support the exchange's relaunch and help finance user recoveries.
+
+Related Reading
+
+Drift hacker washes $63M through Tornado Cash, leaving recovery claims in limbo
+
+However, quarterly contributions were contingent on revenue generated during the preceding quarter, rather than guaranteed payments to exploit victims.
+
+Velocity struggled to attract sufficient trading activity. According to DefiLlama, the exchange generated just $132,273 in perpetual futures trading volume in the seven days through Dec. 16.
+
+Velocity confirmed that the shutdown ends the partner funding commitments and revenue-sharing arrangement. It will also return capital that partners provided to support trading liquidity.
+
+The exchange entered reduce-only mode on Dec. 16, allowing users to close positions, repay loans and withdraw funds ahead of the application's scheduled shutdown on Dec. 31.
+
+Velocity plans to close remaining positions and return outstanding balances between Jan. 1 and 7, 2027. Those distributions will cover assets still held on the exchange, rather than losses arising from Drift's April exploit.
+
+Drift's remaining recovery options
+
+With trading revenue and partner contributions no longer available, recovering stolen assets has become a potential source of additional compensation.
+
+The Drift Foundation said in a Dec. 16 update that any recovered funds would be deposited into the recovery pool.
+
+It identified six balances that remain frozen or blocked, including approximately 3.36 million USDC held in Circle's bridge.
+
+Stolen assets can add to DFX payouts if they are recovered and deposited into the claims pool.
+
+Frozen or blocked assets remain subject to separate recovery processes.
+
+Sources and evidence
+
+Sources
+
+1. Velocity Perpetuals Exchange orderly wind-down
+
+2. Velocity Wind-Down FAQ
+
+3. Recovery Plan for Affected Users
+
+4. DFX Claims and Redemptions are now open
+
+5. Drift hack recovery opened near one cent per dollar lost
+
+6. Velocity (Formerly Drift) Is Shutting Down: Withdraw Before Dec 31
+
+7. Drift Recovery Update
+
+Supporting facts
+
+• Velocity announced on Dec. 14 that its perpetuals exchange was winding down and said revenue never reached the level needed for partners to fund the recovery pool. The funding package ends with the exchange. [1] [2]
+
+• Drift’s May plan designated assets left in the protocol as the seed for the recovery pool. When DFX claims opened Oct. 1, Drift reported about 3.1 million USDT in the pool and a redemption quote of roughly 0.0104 USDT per DFX. Stalkchain’s Dec. 15 dashboard report identified about 3.11 million USDT in seed capital. [3] [4] [5] [6]
+
+• Reported statement Stalkchain reported that the same Dec. 15 dashboard snapshot showed about 3.12 million USDT in lifetime contributions, including about 3.11 million USDT in seed capital and 1,240 USDT in exchange revenue. It showed no Tether contribution and about 6,450 USDT redeemed by holders. [6]
+
+• Reported statement Drift specified daily transfers of a share of Velocity’s net protocol revenue into the pool. Velocity says that revenue stream, Tether’s revenue-based deployment and the other partner commitment end with the exchange. [4] [2]
+
+• Reported statement @DriftFDN said on Dec. 16 that it is still pursuing stolen assets and will send anything it recovers to the DFX pool. It identified six frozen or blocked balances, including about 3.36 million USDC held in Circle’s bridge, and said recovering those funds is still subject to separate proceedings. [7] [2]
+
+Method
+
+Funding routes from Drift’s recovery plan and launch terms, Velocity’s wind-down notice and FAQ, Stalkchain’s dated dashboard report and the Drift Foundation’s recovery update. Connectors indicate whether money reached or can reach the pool.
+
+Scope
+
+Frozen or blocked assets remain subject to separate recovery processes.
+
+Infographic by CryptoSlate
+
+Even if the entire 3.36 million USDC balance were recovered and converted at dollar parity, Drift's redemption rate would rise to only about 2.2 cents per DFX, assuming the Dec. 15 pool balance and outstanding token supply remained otherwise unchanged.
+
+The situation contrasts with Binance's response to its Oct. 29 hot-wallet incident. Binance said it committed more than $6.3 billion in company funds and drew on its corporate treasury and insurance funds to cover directly affected assets, completing coverage by Nov. 12.
+
+Drift's victims, meanwhile, have until Jan. 1, 2028, to claim their DFX tokens through the foundation's portal.
+
+Holders can redeem their tokens at the prevailing rate or retain them in anticipation of further asset recoveries. Redeeming burns the tokens and relinquishes any claim on 
+(ตัดท้าย)
+
+===== ข่าว 9967 =====
+หัวข่าว: ผงะยอดพุ่ง หลอกลงทุนคริปโทฯ แจ้งความวันเดียวเสียหายทะลุ 524 ล้านบาท
+สรุปข่าว
+
+• ACSC เปิดเผยสถิติการรับแจ้งความประจำวันที่ 17 ธันวาคม 2569 พบคดีหลอกลงทุนในสินทรัพย์ดิจิทัลเพียง 5 คดี แต่มีมูลค่าความเสียหายรวมสูงถึง 524 ล้านบาท
+
+• กลโกงส่วนใหญ่เริ่มจากการสร้างความสัมพันธ์ผ่านออนไลน์ ก่อนชักชวนลงทุนผ่านแอปพลิเคชันหรือเว็บไซต์ปลอม โดยแสดงตัวเลขกำไรเพื่อให้เหยื่อเชื่อใจและเพิ่มเงินลงทุน
+
+• เมื่อเหยื่อต้องการถอนเงิน มิจฉาชีพจะอ้างระบบขัดข้องหรือทำผิดขั้นตอน พร้อมเรียกเงินเพิ่มเพื่อปลดล็อกการถอน ACSC เตือนให้ตรวจสอบใบอนุญาตก่อนลงทุน และแจ้งเหตุได้ที่ AOC 1441 ตลอด 24 ชั่วโมง
+
+แนวโน้มผลกระทบต่อราคา: Negative
+
+ความเสียหายจากการหลอกลงทุนคริปโตอาจกระทบความเชื่อมั่นของประชาชนต่อสินทรัพย์ดิจิทัลและแพลตฟอร์มลงทุน อย่างไรก็ตาม เหตุการณ์ดังกล่าวเกิดจากอาชญากรรมออนไลน์ ไม่ใช่ปัญหาของระบบ Blockchain หรือ Bitcoin โดยตรง จึงยังไม่มีผลต่อราคา BTC อย่างชัดเจน
+
+ศูนย์ต่อต้านการฉ้อโกงออนไลน์ เปิดเผยตัวเลขความเสียหายจากการหลอกลงทุนในสินทรัพย์ดิจิทัลที่น่าตกใจ หลังพบว่าการแจ้งความประจำวันที่ 17 ธันวาคม 2569 มีคดีเกี่ยวกับ Cryptocurrency เพียง 5 คดี แต่กลับสร้างความเสียหายรวมสูงถึง 524 ล้านบาท
+
+หลอกลงทุนคริปโตแค่ 5 คดี สูญเงินกว่า 524 ล้านบาทในวันเดียว
+
+ตามข้อมูลที่ ศูนย์ต่อต้านการฉ้อโกงออนไลน์ เผยแพร่ผ่านเพจอย่างเป็นทางการ ระบุว่า จากสถิติรับแจ้งความประจำวันที่ 17 ธันวาคม 2569 พบคดีหลอกลงทุนในสินทรัพย์ดิจิทัลจำนวน 5 คดี แต่มีมูลค่าความเสียหายรวมสูงถึง 524 ล้านบาท หรือเฉลี่ยมากกว่า 100 ล้านบาทต่อคดี
+
+ตัวเลขดังกล่าวแสดงให้เห็นว่า กลโกงลงทุนคริปโตไม่ได้สร้างความเสียหายเพียงจากการหลอกให้โอนเงินจำนวนเล็กน้อย แต่บางกรณีอาจทำให้เหยื่อสูญเสียเงินจำนวนมหาศาลจากการถูกโน้มน้าวให้ลงทุนเพิ่มหลายครั้ง โดยเฉพาะเมื่อมิจฉาชีพสร้างความไว้วางใจจนผู้เสียหายเชื่อว่าเงินที่ลงทุนไปกำลังสร้างผลตอบแทนจริง
+
+เปิดกลโกงมิจฉาชีพ สร้างความสัมพันธ์ โชว์กำไร ก่อนปิดทางถอนเงิน
+
+ศูนย์ต่อต้านการฉ้อโกงออนไลน์ เตือนว่า มิจฉาชีพมักเริ่มต้นจากการเข้ามาพูดคุยและสร้างความสัมพันธ์กับเหยื่อผ่านช่องทางออนไลน์ ก่อนค่อย ๆ ชักชวนให้ทดลองลงทุน โดยอ้างว่าสามารถสร้างผลตอบแทนสูงและมีโอกาสทำกำไรได้ดี จากนั้นจะส่งลิงก์ให้ดาวน์โหลดแอปพลิเคชันหรือเข้าเว็บไซต์ลงทุนปลอมที่ถูกสร้างขึ้นมาเพื่อหลอกลวงโดยเฉพาะ
+
+ในช่วงแรก เหยื่ออาจเห็นตัวเลขผลกำไรเพิ่มขึ้นบนหน้าจอ ทำให้เข้าใจว่าการลงทุนประสบความสำเร็จและกล้าฝากเงินเพิ่มขึ้นเรื่อย ๆ แต่ตัวเลขดังกล่าวอาจเป็นเพียงข้อมูลที่มิจฉาชีพสร้างขึ้นเพื่อหลอกให้เชื่อว่าเงินกำลังเติบโต โดยไม่ได้หมายความว่ามีสินทรัพย์หรือผลตอบแทนจริงรองรับ
+
+เมื่อเหยื่อต้องการถอนเงิน มิจฉาชีพจะเริ่มสร้างเงื่อนไขใหม่ เช่น อ้างว่าระบบขัดข้อง ถอนผิดขั้นตอน หรือต้องจ่ายค่าธรรมเนียมเพิ่มเติมเพื่อปลดล็อกบัญชี ก่อนหลอกให้โอนเงินเพิ่มซ้ำ ๆ จนผู้เสียหายไม่สามารถนำเงินต้นและผลกำไรที่เห็นบนหน้าจอกลับคืนมาได้
+
+ACSC เตือนตรวจสอบใบอนุญาตก่อนลงทุน หากถูกหลอกแจ้ง AOC 1441
+
+ศูนย์ต่อต้านการฉ้อโกงออนไลน์ ขอเตือนประชาชนให้ระมัดระวังการชักชวนลงทุนที่อ้างผลตอบแทนสูงเกินจริง โดยเฉพาะแพลตฟอร์มที่เข้ามาติดต่อผ่านโซเชียลมีเดียหรือแอปพลิเคชันสนทนา และเร่งให้โอนเงินเพื่อรับสิทธิลงทุน ควรตรวจสอบรายชื่อผู้ประกอบธุรกิจสินทรัพย์ดิจิทัลที่ได้รับอนุญาตจากหน่วยงานกำกับดูแลก่อนตัดสินใจทุกครั้ง
+
+นอกจากนี้ ไม่ควรโอนเงินเพิ่มเพียงเพราะแพลตฟอร์มอ้างว่าต้องชำระภาษี ค่าธรรมเนียม หรือค่าปลดล็อกบัญชีก่อนถอนเงิน หากพบพฤติกรรมลักษณะดังกล่าวควรหยุดทำธุรกรรมและตรวจสอบข้อมูลจากช่องทางทางการทันที
+
+หากตกเป็นเหยื่อของมิจฉาชีพออนไลน์ สามารถรวบรวมหลักฐานการสนทนา สลิปโอนเงิน และข้อมูลบัญชีที่เกี่ยวข้อง ก่อนติดต่อสายด่วนศูนย์ปฏิบัติการแก้ไขปัญหาอาชญากรรมออนไลน์ (AOC) หมายเลข 1441 ได้ตลอด 24 ชั่วโมง เพื่อขอความช่วยเหลือและประสานงานกับหน่วยงานที่เกี่ยวข้อง

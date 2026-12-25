@@ -1,0 +1,60 @@
+{
+  "type": "object",
+  "properties": {
+    "port": {
+      "type": "string",
+      "enum": [
+        "ออก"
+      ]
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "supports": {
+          "type": "boolean"
+        },
+        "primary": {
+          "type": "boolean"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "published_date": {
+          "type": "string"
+        },
+        "date_quote": {
+          "type": "string"
+        },
+        "quote": {
+          "type": "string"
+        },
+        "locator": {
+          "type": "string"
+        },
+        "finding": {
+          "type": "string"
+        },
+        "limitation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "supports",
+        "primary",
+        "issuer",
+        "published_date",
+        "date_quote",
+        "quote",
+        "locator",
+        "finding",
+        "limitation"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "port",
+    "record"
+  ],
+  "additionalProperties": false
+}

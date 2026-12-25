@@ -1,0 +1,58 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "บริการ Instagram, WhatsApp และ Facebook ของ Meta ขัดข้องเป็นวงกว้างในเช้าวันจันทร์ ทำให้ผู้ใช้เข้าใช้ฟังก์ชันหลักไม่ได้",
+  "คำยกต้นทาง": "Meta’s family of apps including Instagram, WhatsApp, Facebook, Messenger and its AI assistant Muse was hit by a widespread global outage on Monday morning, leaving users unable to access core features.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-2-www.euronews.com.md · ย่อหน้าที่ 2",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ผู้ใช้ WhatsApp รายงานว่าข้อความค้าง และไม่สามารถอัปโหลดหรือส่งภาพกับวิดีโอได้",
+  "คำยกต้นทาง": "On WhatsApp, text messages stalled and users were unable to upload or send photos and videos.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-2-www.euronews.com.md · ย่อหน้าที่ 4",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "บันทึกสำหรับธุรกิจและนักพัฒนาระบุว่ามีการขัดข้องระดับสูงที่ WhatsApp Business Platform, Facebook Ads Manager และ Marketing API",
+  "คำยกต้นทาง": "its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-2-www.euronews.com.md · ย่อหน้าที่ 6",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "โฆษก Meta ระบุว่ารับทราบว่าบางคนเข้าใช้แพลตฟอร์มของ Meta ลำบาก และกำลังเร่งทำให้บริการกลับเป็นปกติ",
+  "คำยกต้นทาง": "“We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal as quickly as possible and we apologise for any inconvenience,” a Meta spokesperson said.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-3-www.scmp.com.md · ย่อหน้าสุดท้าย",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B1-1": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "บันทึกสถานะระบุว่า WhatsApp Business API ขัดข้องระดับสูง และทีมวิศวกรกำลังตรวจสอบปัญหา",
+  "คำยกต้นทาง": "We are currently experiencing high disruptions impacting WhatsApp Business API. Our engineering teams are investigating the issue.",
+  "ตำแหน่งต้นทาง": "https://pingoru.io/providers/meta/incidents/12535068 · รายการเหตุ Meta: Cloud API: High disruptions · ข้อความสถานะ investigating",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "คำยกเดิมของข้อนี้ ไม่มีต้นฉบับ และคำยกต้นทางที่ 6.1 คัดมาก็ยืนยันไม่ได้"
+ },
+ "B1-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "Euronews รายงานว่าผู้ใช้ WhatsApp พบข้อความค้างและอัปโหลดหรือส่งรูปกับวิดีโอไม่ได้ แต่บทความไม่ได้แจกแจงว่าเป็นผลกับ WhatsApp ทั่วไปหรือ Business Platform/API แยกกันอย่างไร",
+  "คำยกต้นทาง": "On WhatsApp, text messages stalled and users were unable to upload or send photos and videos.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B1-2-www.euronews.com.md · ย่อหน้าที่ 5",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B2-1": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "บันทึกเหตุขัดข้องระบุว่าผู้ลงโฆษณาบางรายอาจมีปัญหาสร้างหรือแก้ไขโฆษณาผ่าน Marketing API และทีมกำลังหาทางแก้ไข",
+  "คำยกต้นทาง": "We are aware that some advertisers may be having trouble creating or editing their ads through Marketing API. Our engineering teams are aware and are actively looking to resolve the issue as quickly as possible.",
+  "ตำแหน่งต้นทาง": "https://pingoru.io/providers/meta/incidents/12535119 · รายการเหตุ Meta: Ads Creation and Editing API: High disruptions · ข้อความสถานะ investigating",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "คำยกเดิมของข้อนี้ ไม่มีต้นฉบับ และคำยกต้นทางที่ 6.1 คัดมาก็ยืนยันไม่ได้"
+ }
+}

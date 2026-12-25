@@ -1,0 +1,109 @@
+===== เฝ้า 3 เจาะข้อมูล anvil_f_04a15f7a
+1.1 นักเจาะ · central-bank	jobs=0	urls_in_answers=0	net=True	links=None	
+1.2 นักเจาะ · economic-data	jobs=0	urls_in_answers=0	net=True	links=None	
+1.3 นักเจาะ · economy	jobs=0	urls_in_answers=0	net=True	links=None	
+1.4 นักเจาะ · forex	jobs=0	urls_in_answers=0	net=True	links=None	
+1.5 นักเจาะ · commodity	jobs=0	urls_in_answers=0	net=True	links=None	
+1.6 นักเจาะ · stock-market	jobs=1	urls_in_answers=10	net=True	links=None	https://advance.quote.nomura.co.jp/meigara/nomura2/qsearch.exe?F=users%2Fnomura%
+1.7 นักเจาะ · stocks	jobs=1	urls_in_answers=16	net=True	links=None	https://news.bloomberglaw.com/insurance/nvidia-issuing-one-time-stock-grants-to-
+1.8 นักเจาะ · crypto	jobs=0	urls_in_answers=0	net=True	links=None	
+1.9 นักเจาะ · investment	jobs=0	urls_in_answers=0	net=True	links=None	
+1.10 นักเจาะ · geopolitics	jobs=0	urls_in_answers=0	net=True	links=None	
+1.11 นักเจาะ · people	jobs=0	urls_in_answers=0	net=True	links=None	
+2.1 นักตรวจตัวเลข	jobs=1	urls_in_answers=5	net=True	links=None	https://s201.q4cdn.com/141608511/files/doc_financials/2026/ar/2026-Annual-Report
+2.2 บก.คัดหลักฐาน	jobs=2	urls_in_answers=0	net=False	links=None	
+3.1 นักเจาะ · central-bank	jobs=0	urls_in_answers=0	net=True	links=None	
+3.2 นักเจาะ · economic-data	jobs=0	urls_in_answers=0	net=True	links=None	
+3.3 นักเจาะ · economy	jobs=0	urls_in_answers=0	net=True	links=None	
+3.4 นักเจาะ · forex	jobs=0	urls_in_answers=0	net=True	links=None	
+3.5 นักเจาะ · commodity	jobs=0	urls_in_answers=0	net=True	links=None	
+3.6 นักเจาะ · stock-market	jobs=0	urls_in_answers=0	net=True	links=None	
+3.7 นักเจาะ · stocks	jobs=1	urls_in_answers=5	net=True	links=None	https://www.banking.senate.gov/imo/media/doc/huang_testimony_12-3-26.pdf
+3.8 นักเจาะ · crypto	jobs=0	urls_in_answers=0	net=True	links=None	
+3.9 นักเจาะ · investment	jobs=0	urls_in_answers=0	net=True	links=None	
+3.10 นักเจาะ · geopolitics	jobs=0	urls_in_answers=0	net=True	links=None	
+3.11 นักเจาะ · people	jobs=0	urls_in_answers=0	net=True	links=None	
+4.1 นักข่าวบอกแก่นข่าว	jobs=0	urls_in_answers=0	net=False	links=None	
+4.2 ผิดจากที่คาดไหม	jobs=0	urls_in_answers=0	net=False	links=None	
+4.3 บก.ชั่งน้ำหนักแก่นข่าว	jobs=0	urls_in_answers=0	net=False	links=None	
+5.1 แตกกิ่ง	jobs=0	urls_in_answers=0	net=False	links=None	
+5.2 ตัดแต่งกิ่ง	jobs=0	urls_in_answers=0	net=False	links=None	
+5.3 นักเจาะกิ่ง	jobs=0	urls_in_answers=0	net=True	links=None	
+5.4 เลือกหุ้นก่อนดูราคา	jobs=0	urls_in_answers=0	net=False	links=None	
+6.1 นักตรวจตัวเลข	jobs=0	urls_in_answers=0	net=True	links=None	
+6.2 บก.คัดหลักฐาน	jobs=0	urls_in_answers=0	net=False	links=None	
+===== เฝ้า 1 เฝ้าคู่แข่ง anvil_f_06852e59
+4.1ก เช็กเรื่องซ้ำ	jobs=0	urls_in_answers=0	net=False	links=None	
+5.1 บก.ประเมิน New Value	jobs=4	urls_in_answers=0	net=False	links=None	
+4.1ข บก.คัดข่าว · ให้คะแนน	jobs=0	urls_in_answers=0	net=False	links=None	
+===== เฝ้า 5 รูป-แปล anvil_f_285147eb
+1.1 บก.แปล	jobs=0	urls_in_answers=0	net=True	links=None	
+1.7 นักแปล · เกาหลี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.10 นักแปล · จีนตัวย่อ	jobs=0	urls_in_answers=0	net=False	links=None	
+1.13 นักแปล · ญี่ปุ่น	jobs=0	urls_in_answers=0	net=False	links=None	
+1.22 นักแปล · ตุรกี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.21 นักแปล · เบงกาลี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.25 นักแปล · โปรตุเกสบราซิล	jobs=0	urls_in_answers=0	net=False	links=None	
+1.20 นักแปล · ฟิลิปิโน	jobs=0	urls_in_answers=0	net=False	links=None	
+1.3 นักแปล · มลายูมาเลเซีย	jobs=0	urls_in_answers=0	net=False	links=None	
+1.6 นักแปล · รัสเซีย	jobs=0	urls_in_answers=0	net=False	links=None	
+1.9 นักแปล · สเปนโคลอมเบีย	jobs=0	urls_in_answers=0	net=False	links=None	
+1.12 นักแปล · สเปนเม็กซิโก	jobs=0	urls_in_answers=0	net=False	links=None	
+1.19 นักแปล · ฮินดี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.18 นักแปล · อาหรับอียิปต์	jobs=0	urls_in_answers=0	net=False	links=None	
+1.24 นักแปล · อูรดู	jobs=0	urls_in_answers=0	net=False	links=None	
+1.17 นักแปล · อินโดนีเซีย	jobs=0	urls_in_answers=0	net=False	links=None	
+1.2 นักแปล · สวาฮีลี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.5 นักแปล · อาหรับซาอุดี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.8 นักแปล · อังกฤษไนจีเรีย	jobs=0	urls_in_answers=0	net=False	links=None	
+1.11 นักแปล · อาหรับยูเออี	jobs=0	urls_in_answers=0	net=False	links=None	
+1.16 นักแปล · อังกฤษสากล (Global)	jobs=0	urls_in_answers=0	net=False	links=None	
+1.15 นักแปล · อังกฤษแอฟริกาใต้	jobs=0	urls_in_answers=0	net=False	links=None	
+1.23 นักแปล · สเปนริโอปลาตาอาร์เจนตินา	jobs=0	urls_in_answers=0	net=False	links=None	
+1.14 นักแปล · อัมฮาริก	jobs=0	urls_in_answers=0	net=False	links=None	
+2.2 นักเจาะภาพ	jobs=0	urls_in_answers=0	net=True	links=None	
+2.1 บก.ทำรูป	jobs=0	urls_in_answers=0	net=False	links=None	
+2.6 คำบรรยายรูป	jobs=0	urls_in_answers=0	net=False	links=None	
+1.28 นักแปล · อังกฤษเคนยา	jobs=0	urls_in_answers=0	net=False	links=None	
+1.29 นักแปล · อังกฤษสิงคโปร์	jobs=0	urls_in_answers=0	net=False	links=None	
+===== เฝ้า 4 เขียน anvil_f_2b9e62c4
+0.1 บก.วางโครง	jobs=4	urls_in_answers=0	net=False	links=None	
+1.2 นักเขียนข่าวไทย	jobs=0	urls_in_answers=0	net=False	links=None	
+1.3 บก.ภาษา	jobs=0	urls_in_answers=0	net=False	links=None	
+1.4 กรรมการข่าว	jobs=0	urls_in_answers=0	net=False	links=None	
+3.2 นักข่าวเขียน · สูตร2	jobs=0	urls_in_answers=0	net=False	links=None	
+3.3 นักข่าวเกลา · สูตร2	jobs=0	urls_in_answers=0	net=False	links=None	
+3.4 ตรวจตัวเลข ชื่อ วันที่ · สูตร2	jobs=0	urls_in_answers=0	net=False	links=None	
+3.5 กรรมการข่าว · ฉบับสูตร2	jobs=0	urls_in_answers=0	net=False	links=None	
+Big 1.2 นักเขียนข่าวไทย	jobs=0	urls_in_answers=0	net=False	links=None	
+Big 1.3 บก.ภาษา	jobs=0	urls_in_answers=0	net=False	links=None	
+1.4 กรรมการข่าว	jobs=0	urls_in_answers=0	net=False	links=None	
+10 บก.เขียน	jobs=2	urls_in_answers=0	net=False	links=None	
+10 บก.เขียน	jobs=4	urls_in_answers=0	net=False	links=None	
+8.2 กรรมการ QC	jobs=0	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · กองทุน · Parn	jobs=4	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · การเมือง · Pong	jobs=4	urls_in_answers=12	net=False	links=None	https://president.gov.ua/en/news/spilna-zayava-lideriv-nimechchini-franciyi-veli
+10 นักเขียน · คริปโต · Pup	jobs=4	urls_in_answers=2	net=False	links=None	https://pilot.fpi.nsdl.co.in/StaticReports/Fortnightly_Sector_wise_FII_Investmen
+10 นักเขียน · ค่าเงิน · Toh	jobs=4	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · ตลาดหุ้น · Num	jobs=3	urls_in_answers=6	net=False	links=None	https://pilot.fpi.nsdl.co.in/StaticReports/Fortnightly_Sector_wise_FII_Investmen
+10 นักเขียน · ตัวเลขเศรษฐกิจ · Palmy	jobs=4	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · ธนาคารกลาง · Joey	jobs=4	urls_in_answers=4	net=False	links=None	https://www.boj.or.jp/en/about/press/koen_2026/ko261130a.htm
+10 นักเขียน · บุคคลการเงิน · Punch	jobs=4	urls_in_answers=2	net=False	links=None	https://www.bot.or.th/th/laws-and-rules/public-hearing/public-hearing-20261016-B
+10 นักเขียน · หุ้นรายบริษัท · Da	jobs=4	urls_in_answers=4	net=False	links=None	https://pilot.fpi.nsdl.co.in/StaticReports/Fortnightly_Sector_wise_FII_Investmen
+10 นักเขียน · เศรษฐกิจรายประเทศ · Darjim	jobs=4	urls_in_answers=2	net=False	links=None	https://pilot.fpi.nsdl.co.in/StaticReports/Fortnightly_Sector_wise_FII_Investmen
+10 นักเขียน · โภคภัณฑ์ · Nap	jobs=4	urls_in_answers=2	net=False	links=None	https://popular-votes.admin.ch/en/details?proposalId=6870
+Nu กรรมการข่าว	jobs=4	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · กองทุน · Parn	jobs=0	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · การเมือง · Pong	jobs=3	urls_in_answers=8	net=False	links=None	https://president.gov.ua/en/news/spilna-zayava-lideriv-nimechchini-franciyi-veli
+10 นักเขียน · คริปโต · Pup	jobs=0	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · ค่าเงิน · Toh	jobs=0	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · ตลาดหุ้น · Num	jobs=2	urls_in_answers=4	net=False	links=None	https://pilot.fpi.nsdl.co.in/StaticReports/Fortnightly_Sector_wise_FII_Investmen
+10 นักเขียน · ตัวเลขเศรษฐกิจ · Palmy	jobs=0	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · ธนาคารกลาง · Joey	jobs=2	urls_in_answers=3	net=False	links=None	https://www.bot.or.th/th/laws-and-rules/public-hearing/public-hearing-20261016-B
+10 นักเขียน · บุคคลการเงิน · Punch	jobs=2	urls_in_answers=2	net=False	links=None	https://d18rn0p25nwr6d.cloudfront.net/CIK-0001045810/d56080ad-0d8b-401a-b284-e33
+10 นักเขียน · หุ้นรายบริษัท · Da	jobs=1	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · เศรษฐกิจรายประเทศ · Darjim	jobs=0	urls_in_answers=0	net=False	links=None	
+10 นักเขียน · โภคภัณฑ์ · Nap	jobs=0	urls_in_answers=0	net=False	links=None	
+===== เฝ้า 2 ตั้งประเด็น anvil_f_7a5db1ac
+2.1 บก.กลุ่มผู้อ่าน	jobs=4	urls_in_answers=0	net=False	links=None	
+2.2 บก.ตั้งประเด็น	jobs=2	urls_in_answers=0	net=False	links=None	

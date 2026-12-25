@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "port": {"type": "string", "enum": ["ผลค้น"]},
+    "record": {
+      "type": "object",
+      "properties": {
+        "hits": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {"type": "string"},
+              "url": {"type": "string"},
+              "snippet": {"type": "string"}
+            },
+            "required": ["title", "url", "snippet"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["hits"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["port", "record"],
+  "additionalProperties": false
+}

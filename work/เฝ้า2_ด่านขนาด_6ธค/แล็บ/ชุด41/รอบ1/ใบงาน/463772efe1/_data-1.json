@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861650",
+    "title": "ภาวะตลาดหุ้นนิวยอร์กดาวโจนส์ปิดลบ 396.08 จุด หุ้น Nvidia-หุ้น AI ร่วงฉุดตลาด"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_adfb958f574cef5b2472",
+        "label": "https://www.ryt9.com/s/iq/12861618",
+        "at": "2026-12-07T09:46:24.035000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861618"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_9c9981dec77ec057a6b7",
+        "label": "https://www.ryt9.com/s/iq/12861615",
+        "at": "2026-12-07T09:46:24.019000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861615"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_e53eb05df21a8ce483bf",
+        "label": "https://www.ryt9.com/s/iq/12861613",
+        "at": "2026-12-07T09:46:24.002000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861613"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

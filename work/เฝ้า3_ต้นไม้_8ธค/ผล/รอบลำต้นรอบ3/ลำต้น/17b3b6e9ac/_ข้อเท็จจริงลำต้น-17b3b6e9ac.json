@@ -1,0 +1,68 @@
+{
+ "ข่าว": "17b3b6e9ac",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://www.nasdaq.com/newsroom/anthropic-marks-ipo-at-nasdaq?_bhlid=76aa60d427b4dcd5b6bf1acdb72a82bb145a8c0d",
+   "ผู้ออกเอกสาร": "Nasdaq",
+   "ชื่อเอกสาร": "Anthropic Marks its IPO at Nasdaq",
+   "วันที่เผยแพร่": "พ.ย. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.nasdaq.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://www.nasdaq.com/docs/nasdaq-100-index-product-guide#page=4",
+   "ผู้ออกเอกสาร": "Nasdaq",
+   "ชื่อเอกสาร": "How is the Nasdaq-100 Index maintained?",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-www.nasdaq.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://www.nasdaq.com/market-activity/stocks/ant/historical",
+   "ผู้ออกเอกสาร": "Nasdaq",
+   "ชื่อเอกสาร": "Anthropic, PBC Class A Common Stock (ANT) Historical Quotes",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-www.nasdaq.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Anthropic เริ่มซื้อขายในตลาด Nasdaq เมื่อวันพฤหัสบดี และเปิดซื้อขายที่ 111.50 ดอลลาร์ต่อหุ้น",
+   "แหล่ง": "S2",
+   "คำยก": "Anthropic (ANT), one of the world’s leading artificial intelligence companies, began trading on the Nasdaq Stock Market on Thursday. The San Francisco-based public benefit corporation opened for trading at $111.50 per share.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "คู่มือดัชนีระบุว่า ETF ที่ติดตาม Nasdaq-100 ถือหุ้นของบริษัทในดัชนี โดยจัดพอร์ตให้เลียนแบบน้ำหนักของดัชนี",
+   "แหล่ง": "S3",
+   "คำยก": "there are numerous Exchange-Traded Funds (ETFs) that closely replicate its performance by holding the stock of Nasdaq-100 companies in portfolios that mimic the weightings of the Index.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "หน้าข้อมูล Historical Quotes ของหุ้น ANT ระบุว่าข้อมูลย้อนหลังและข้อมูลราคาอ้างอิงยังไม่พร้อมใช้งาน",
+   "แหล่ง": "S4",
+   "คำยก": "Historical Data is currently not available.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

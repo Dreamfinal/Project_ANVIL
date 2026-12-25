@@ -1,0 +1,314 @@
+{
+ "port": "ตรวจแล้ว",
+ "record": {
+  "ข้อ": [
+   {
+    "รหัส": "T1",
+    "ส่วน": [
+     {
+      "ท่อน": "กระทรวงการคลังญี่ปุ่นระบุว่า ",
+      "บรรทัด": [
+       "L6",
+       "L8"
+      ],
+      "คำในหน้า": "Japan-U.S. Finance Ministerial Meeting (December 3, 2026) : Ministry of Finance; On December 3, at 11:00 p.m. (JST), Minister Katayama held a virtual meeting with U.S. Treasury Secretary Bessent.",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "กระทรวงเผยแพร่รายงานการประชุมนี้"
+     },
+     {
+      "ท่อน": "3 ธ.ค. เวลา 23:00 น. ตามเวลาญี่ปุ่น ",
+      "บรรทัด": [
+       "L8"
+      ],
+      "คำในหน้า": "On December 3, at 11:00 p.m. (JST)",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "วันและเวลาตรงกับหน้า"
+     },
+     {
+      "ท่อน": "รัฐมนตรีคาตายามะประชุมออนไลน์กับรัฐมนตรีคลังสหรัฐฯ เบสเซนต์ ",
+      "บรรทัด": [
+       "L8"
+      ],
+      "คำในหน้า": "Minister Katayama held a virtual meeting with U.S. Treasury Secretary Bessent.",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุผู้เข้าร่วมและรูปแบบการประชุมตรงกัน"
+     },
+     {
+      "ท่อน": "และตกลงประสานงานอย่างใกล้ชิดต่อไป",
+      "บรรทัด": [
+       "L8"
+      ],
+      "คำในหน้า": "They agreed to remain highly vigilant regarding developments in financial markets, including currency markets, and to continue their close coordination",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่าทั้งสองตกลงประสานงานอย่างใกล้ชิดต่อไป"
+     }
+    ]
+   },
+   {
+    "รหัส": "T2",
+    "ส่วน": [
+     {
+      "ท่อน": "ธนาคารกลางญี่ปุ่นบันทึกอัตราดอลลาร์ต่อเยน ",
+      "บรรทัด": [
+       "L7",
+       "L10",
+       "L11",
+       "L13"
+      ],
+      "คำในหน้า": "Foreign Exchange Rates; Financial Markets Dept.; Bank of Japan; US dollar/yen Euro/US dollar Euro/yen",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ตารางอัตราแลกเปลี่ยนเป็นของธนาคารกลางญี่ปุ่นและมีคอลัมน์ดอลลาร์ต่อเยน"
+     },
+     {
+      "ท่อน": "ณ 17:00 น. วันที่ 4 ธ.ค. ",
+      "บรรทัด": [
+       "L19",
+       "L38"
+      ],
+      "คำในหน้า": "At 17:00 JST 160.93-94 1.0803-04 173.86-90; December 4, 2026",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "เวลาและวันที่ตรงกับตาราง"
+     },
+     {
+      "ท่อน": "ที่ 160.93–160.94 เยนต่อดอลลาร์",
+      "บรรทัด": [
+       "L13",
+       "L15",
+       "L19"
+      ],
+      "คำในหน้า": "US dollar/yen Euro/US dollar Euro/yen; Spot rate Yen US dollar Yen; At 17:00 JST 160.93-94 1.0803-04 173.86-90",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ช่วงอัตราตรงกับคอลัมน์ดอลลาร์ต่อเยน"
+     }
+    ]
+   },
+   {
+    "รหัส": "T3",
+    "ส่วน": [
+     {
+      "ท่อน": "ธนาคารกลางญี่ปุ่นบันทึกอัตราดอลลาร์ต่อเยน ",
+      "บรรทัด": [
+       "L7",
+       "L10",
+       "L11",
+       "L13"
+      ],
+      "คำในหน้า": "Foreign Exchange Rates; Financial Markets Dept.; Bank of Japan; US dollar/yen Euro/US dollar Euro/yen",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ตารางอัตราแลกเปลี่ยนเป็นของธนาคารกลางญี่ปุ่นและมีคอลัมน์ดอลลาร์ต่อเยน"
+     },
+     {
+      "ท่อน": "ณ 17:00 น. วันที่ 3 ธ.ค. ",
+      "บรรทัด": [
+       "L19",
+       "L38"
+      ],
+      "คำในหน้า": "At 17:00 JST 160.83-84 1.0817-19 173.98-02; December 3, 2026",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "เวลาและวันที่ตรงกับตาราง"
+     },
+     {
+      "ท่อน": "ที่ 160.83–160.84 เยนต่อดอลลาร์",
+      "บรรทัด": [
+       "L13",
+       "L15",
+       "L19"
+      ],
+      "คำในหน้า": "US dollar/yen Euro/US dollar Euro/yen; Spot rate Yen US dollar Yen; At 17:00 JST 160.83-84 1.0817-19 173.98-02",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ช่วงอัตราตรงกับคอลัมน์ดอลลาร์ต่อเยน"
+     }
+    ]
+   },
+   {
+    "รหัส": "T4",
+    "ส่วน": [
+     {
+      "ท่อน": "กระทรวงการคลังญี่ปุ่นระบุ",
+      "บรรทัด": [
+       "L6",
+       "L9",
+       "L10"
+      ],
+      "คำในหน้า": "Foreign Exchange Intervention Operations (October 29, 2026 – November 26, 2026) : Ministry of Finance; Ministry of Finance; Foreign Exchange Intervention Operations (October 29, 2026 through November 26, 2026)",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "กระทรวงเผยแพร่ข้อมูลการแทรกแซง"
+     },
+     {
+      "ท่อน": "ยอดการดำเนินการแทรกแซงอัตราแลกเปลี่ยนรวมเป็น 0 เยน ",
+      "บรรทัด": [
+       "L11",
+       "L12"
+      ],
+      "คำในหน้า": "Total amount of foreign exchange intervention operations for the period from October 29, 2026 through November 26, 2026; ¥　0",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ยอดรวมที่ระบุคือศูนย์เยน"
+     },
+     {
+      "ท่อน": "ในช่วง 29 ต.ค.–26 พ.ย. 2569 ",
+      "บรรทัด": [
+       "L11"
+      ],
+      "คำในหน้า": "Total amount of foreign exchange intervention operations for the period from October 29, 2026 through November 26, 2026",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ช่วงเวลาตรงกันเมื่อแปลงปี"
+     },
+     {
+      "ท่อน": "สะท้อนว่าทางการญี่ปุ่นยอมรับค่าเงินเยนที่อ่อนลงแล้ว",
+      "บรรทัด": [],
+      "คำในหน้า": "ไม่มี",
+      "ผล": "หน้าไม่ได้บอก",
+      "เหตุผล": "หน้าไม่ระบุว่าทางการยอมรับค่าเงินเยนที่อ่อนลง"
+     }
+    ]
+   },
+   {
+    "รหัส": "T5",
+    "ส่วน": [
+     {
+      "ท่อน": "รายงานวิเคราะห์ของ IMF ระบุว่า ",
+      "บรรทัด": [
+       "L1",
+       "L76",
+       "L77",
+       "L79"
+      ],
+      "คำในหน้า": "Source: กองทุนการเงินระหว่างประเทศ (IMF), Monetary and Capital Markets—Global Markets Analysis; IMF | Monetary and Capital Markets—Global Markets Analysis 4; Japan; expected BOJ tightening. Today, the currency further weakened ( -0.2%) to 161.19/$, its weakest since",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ข้อความเรื่องค่าเงินอยู่ในรายงานวิเคราะห์ของ IMF"
+     },
+     {
+      "ท่อน": "2 ธ.ค. ",
+      "บรรทัด": [
+       "L75",
+       "L79"
+      ],
+      "คำในหน้า": "GLOBAL MARKETS MONITOR December 2, 2026; expected BOJ tightening. Today, the currency further weakened ( -0.2%) to 161.19/$, its weakest since",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "รายงานลงวันที่ 2 ธันวาคมและระบุว่าเป็นข้อมูลวันนี้"
+     },
+     {
+      "ท่อน": "เงินเยนอ่อนลง 0.2% ",
+      "บรรทัด": [
+       "L77",
+       "L78",
+       "L79"
+      ],
+      "คำในหน้า": "Japan; The yen weakened beyond 160 per dollar as rising US yields reinforced the policy -rate gap despite; expected BOJ tightening. Today, the currency further weakened ( -0.2%) to 161.19/$, its weakest since",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่าเงินเยนอ่อนลง 0.2%"
+     },
+     {
+      "ท่อน": "มาอยู่ที่ 161.19 เยนต่อดอลลาร์ ",
+      "บรรทัด": [
+       "L78",
+       "L79"
+      ],
+      "คำในหน้า": "The yen weakened beyond 160 per dollar as rising US yields reinforced the policy -rate gap despite; expected BOJ tightening. Today, the currency further weakened ( -0.2%) to 161.19/$, its weakest since",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุอัตรา 161.19 เยนต่อดอลลาร์"
+     },
+     {
+      "ท่อน": "โดยข้อมูลเศรษฐกิจสหรัฐฯ ที่แข็งแกร่งเพิ่มความคาดหวังว่าธนาคารกลางสหรัฐฯ ",
+      "บรรทัด": [
+       "L79",
+       "L80"
+      ],
+      "คำในหน้า": "expected BOJ tightening. Today, the currency further weakened ( -0.2%) to 161.19/$, its weakest since; July’s joint intervention, as strong US data strengthened expectations of further Fed tightening.",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่าข้อมูลสหรัฐฯ ที่แข็งแกร่งเพิ่มความคาดหวังต่อนโยบายของเฟด"
+     },
+     {
+      "ท่อน": "จะขึ้นดอกเบี้ยต่อ",
+      "บรรทัด": [],
+      "คำในหน้า": "ไม่มี",
+      "ผล": "หน้าไม่ได้บอก",
+      "เหตุผล": "หน้าระบุเพียงการคุมเข้มนโยบายต่อ ซึ่งไม่ได้ระบุชัดว่าจะขึ้นดอกเบี้ย"
+     }
+    ]
+   },
+   {
+    "รหัส": "T7",
+    "ส่วน": [
+     {
+      "ท่อน": "IMF ประเมินว่า",
+      "บรรทัด": [
+       "L85",
+       "L86"
+      ],
+      "คำในหน้า": "scope for an unwind. Countering the near -term bearish picture, Citi analysts see intervention becoming; possible around 162 and likely before 164",
+      "ผล": "หน้าบอกต่างไป",
+      "เหตุผล": "หน้าอ้างการประเมินนี้เป็นของนักวิเคราะห์ Citi"
+     },
+     {
+      "ท่อน": "การแทรกแซงค่าเงินเยนอาจเกิดขึ้นแถว 162 เยนต่อดอลลาร์ ",
+      "บรรทัด": [
+       "L78",
+       "L85",
+       "L86"
+      ],
+      "คำในหน้า": "The yen weakened beyond 160 per dollar as rising US yields reinforced the policy -rate gap despite; scope for an unwind. Countering the near -term bearish picture, Citi analysts see intervention becoming; possible around 162 and likely before 164",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าให้ระดับที่อาจเกิดการแทรกแซงไว้แถว 162"
+     },
+     {
+      "ท่อน": "และมีแนวโน้มเกิดก่อนระดับ 164",
+      "บรรทัด": [
+       "L85",
+       "L86"
+      ],
+      "คำในหน้า": "scope for an unwind. Countering the near -term bearish picture, Citi analysts see intervention becoming; possible around 162 and likely before 164",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่ามีแนวโน้มเกิดก่อนระดับ 164"
+     }
+    ]
+   },
+   {
+    "รหัส": "T6",
+    "ส่วน": [
+     {
+      "ท่อน": "ตารางกำหนดการของธนาคารกลางญี่ปุ่นระบุว่า",
+      "บรรทัด": [
+       "L6",
+       "L9",
+       "L11"
+      ],
+      "คำในหน้า": "Release Schedule : 日本銀行 Bank of Japan; Schedule of the Bank's releases including the dates of the upcoming Monetary Policy Meetings. In principle, schedules are updated every Friday (last update: December 4, 2026).; Table : Release Schedule",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าเป็นตารางกำหนดการเผยแพร่ของธนาคารกลางญี่ปุ่น"
+     },
+     {
+      "ท่อน": "จะมีแถลงการณ์นโยบายการเงิน",
+      "บรรทัด": [
+       "L12",
+       "L32"
+      ],
+      "คำในหน้า": "| Date | Time | Title |; | 18 | undecided | Statement on Monetary Policy |",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ตารางระบุแถลงการณ์นโยบายการเงิน"
+     },
+     {
+      "ท่อน": "วันที่ 18 ธ.ค. ",
+      "บรรทัด": [
+       "L14",
+       "L32"
+      ],
+      "คำในหน้า": "| Dec. 7 | 8:50 | Market Operations by the Bank of Japan (Nov.) |; | 18 | undecided | Statement on Monetary Policy |",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "วันที่ 18 อยู่ในรายการเดือนธันวาคม"
+     },
+     {
+      "ท่อน": "โดยยังไม่กำหนดเวลา",
+      "บรรทัด": [
+       "L12",
+       "L32"
+      ],
+      "คำในหน้า": "| Date | Time | Title |; | 18 | undecided | Statement on Monetary Policy |",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "คอลัมน์เวลาระบุว่ายังไม่กำหนด"
+     }
+    ]
+   }
+  ]
+ }
+}

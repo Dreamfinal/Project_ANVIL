@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861501",
+    "title": "AirAsia เตรียมเก็บค่าธรรมเนียมคาร์บอนทุกเที่ยวบินระหว่างประเทศ 2-15 ริงกิต เริ่ม 15 ม.ค. 70"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_407bdbe2951c108e16ff",
+        "label": "https://www.ryt9.com/s/iq/12861415",
+        "at": "2026-12-07T09:46:23.205000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861415"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_a10fb53f1fcdac10bfa1",
+        "label": "https://www.ryt9.com/s/iq/12861401",
+        "at": "2026-12-07T09:46:23.086000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861401"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_4d3cbbdd0d0915861375",
+        "label": "https://www.ryt9.com/s/iq/12861486",
+        "at": "2026-12-07T09:46:23.516000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861486"
+        },
+        "percent": 88
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

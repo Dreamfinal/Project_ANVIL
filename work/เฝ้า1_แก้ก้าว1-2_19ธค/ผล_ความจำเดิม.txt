@@ -1,0 +1,4 @@
+เดิม {'ไม่ซ้ำ': 558, 'ทางออกตรงเดิม': 629, 'ซ้ำ': 71}
+จำได้ตอนจบ 215 ข่าว · ข่าวที่ควรจำแต่หาย (มากสุด) 343 · ขนาดแผ่น [200000]
+หัวข่าวเดียวกันที่มาซ้ำ: AI ได้เห็นฉบับก่อน 4 จาก 13 [('2026-12-17 23:05', 'Lutnick says Alice Huang, Chinese businesswoman in Nvidia sc'), ('2026-12-18 05:06', 'Stocks surge, Nasdaq jumps about 4% as tech powers rally'), ('2026-12-18 06:03', 'Musk, SpaceX sued over claims Grok’s advice pushed a man int'), ('2026-12-18 06:40', 'Nvidia shares jump as Lutnick defends China chip controls'), ('2026-12-18 07:45', "Japan's core consumer inflation jumps in November"), ('2026-12-18 07:50', "Japan's core consumer inflation jumps in November"), ('2026-12-18 09:42', 'Anthropic rolls out dictation tool for desktop, expands lang'), ('2026-12-18 10:42', "Investors react to BOJ's decision to raise rates"), ('2026-12-18 13:31', 'Ousted Philippine VP Duterte says she accepts her conviction')]
+คำสั่งยาวเฉลี่ย (ตัวอักษร) 25355 · หลัง 17 ธ.ค. 22:44 28320

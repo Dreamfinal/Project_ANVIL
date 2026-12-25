@@ -1,0 +1,692 @@
+[
+ {
+  "code": "1520470527",
+  "tries": 1,
+  "tokens": 19090,
+  "sec": 11.7
+ },
+ {
+  "code": "04c7a6616b",
+  "tries": 1,
+  "tokens": 20205,
+  "sec": 20.9
+ },
+ {
+  "code": "051d4128c5",
+  "tries": 1,
+  "tokens": 8301,
+  "sec": 21.5
+ },
+ {
+  "code": "0592043f7d",
+  "tries": 1,
+  "tokens": 18979,
+  "sec": 13.0
+ },
+ {
+  "code": "07497a593d",
+  "tries": 1,
+  "tokens": 19497,
+  "sec": 15.4
+ },
+ {
+  "code": "0abfcb841f",
+  "tries": 1,
+  "tokens": 19469,
+  "sec": 14.0
+ },
+ {
+  "code": "0b1f3b8a80",
+  "tries": 1,
+  "tokens": 23319,
+  "sec": 47.3
+ },
+ {
+  "code": "0c990eda43",
+  "tries": 1,
+  "tokens": 20173,
+  "sec": 20.6
+ },
+ {
+  "code": "0dd90147ec",
+  "tries": 1,
+  "tokens": 9234,
+  "sec": 33.9
+ },
+ {
+  "code": "10c8f4ea40",
+  "tries": 3,
+  "tokens": 40229,
+  "sec": 95.5
+ },
+ {
+  "code": "1195265a1f",
+  "tries": 1,
+  "tokens": 19743,
+  "sec": 17.8
+ },
+ {
+  "code": "1545f7b3a6",
+  "tries": 1,
+  "tokens": 20304,
+  "sec": 19.8
+ },
+ {
+  "code": "16e35578e9",
+  "tries": 1,
+  "tokens": 19980,
+  "sec": 19.0
+ },
+ {
+  "code": "1725e01db3",
+  "tries": 1,
+  "tokens": 19790,
+  "sec": 16.0
+ },
+ {
+  "code": "17b3b6e9ac",
+  "tries": 1,
+  "tokens": 19969,
+  "sec": 18.8
+ },
+ {
+  "code": "193e1f60a5",
+  "tries": 1,
+  "tokens": 20081,
+  "sec": 20.0
+ },
+ {
+  "code": "21981dcb69",
+  "tries": 1,
+  "tokens": 8115,
+  "sec": 16.3
+ },
+ {
+  "code": "21d2c71255",
+  "tries": 1,
+  "tokens": 8222,
+  "sec": 16.4
+ },
+ {
+  "code": "275ff1e9f2",
+  "tries": 1,
+  "tokens": 8251,
+  "sec": 16.2
+ },
+ {
+  "code": "2a1eddc65a",
+  "tries": 1,
+  "tokens": 21901,
+  "sec": 25.2
+ },
+ {
+  "code": "31819aefd8",
+  "tries": 1,
+  "tokens": 20486,
+  "sec": 25.2
+ },
+ {
+  "code": "3792ab1302",
+  "tries": 1,
+  "tokens": 10015,
+  "sec": 14.8
+ },
+ {
+  "code": "37d6b1712b",
+  "tries": 1,
+  "tokens": 8420,
+  "sec": 20.2
+ },
+ {
+  "code": "3a61f0e00c",
+  "tries": 1,
+  "tokens": 19608,
+  "sec": 16.7
+ },
+ {
+  "code": "3bb0f96292",
+  "tries": 2,
+  "tokens": 28624,
+  "sec": 36.9
+ },
+ {
+  "code": "3dc320178c",
+  "tries": 1,
+  "tokens": 9250,
+  "sec": 29.9
+ },
+ {
+  "code": "3f0ca69dd8",
+  "tries": 1,
+  "tokens": 8730,
+  "sec": 22.4
+ },
+ {
+  "code": "41b53351a0",
+  "tries": 1,
+  "tokens": 20221,
+  "sec": 19.1
+ },
+ {
+  "code": "42540137fb",
+  "tries": 1,
+  "tokens": 7772,
+  "sec": 10.8
+ },
+ {
+  "code": "43c6e93f58",
+  "tries": 1,
+  "tokens": 8620,
+  "sec": 15.7
+ },
+ {
+  "code": "471a880b57",
+  "tries": 1,
+  "tokens": 20829,
+  "sec": 26.0
+ },
+ {
+  "code": "47da1bf62a",
+  "tries": 1,
+  "tokens": 8374,
+  "sec": 20.3
+ },
+ {
+  "code": "47dfcfcad1",
+  "tries": 1,
+  "tokens": 8180,
+  "sec": 18.4
+ },
+ {
+  "code": "498d969a82",
+  "tries": 1,
+  "tokens": 20295,
+  "sec": 27.5
+ },
+ {
+  "code": "49c889787a",
+  "tries": 1,
+  "tokens": 8412,
+  "sec": 23.0
+ },
+ {
+  "code": "49d4685329",
+  "tries": 1,
+  "tokens": 9165,
+  "sec": 26.5
+ },
+ {
+  "code": "4a1569d0c4",
+  "tries": 1,
+  "tokens": 20748,
+  "sec": 23.0
+ },
+ {
+  "code": "4b319b4aac",
+  "tries": 1,
+  "tokens": 7328,
+  "sec": 9.9
+ },
+ {
+  "code": "4b3317419e",
+  "tries": 1,
+  "tokens": 9191,
+  "sec": 19.8
+ },
+ {
+  "code": "4d9c50b490",
+  "tries": 1,
+  "tokens": 8243,
+  "sec": 16.9
+ },
+ {
+  "code": "512dd6a2dc",
+  "tries": 1,
+  "tokens": 8266,
+  "sec": 14.8
+ },
+ {
+  "code": "575b325824",
+  "tries": 1,
+  "tokens": 19706,
+  "sec": 15.8
+ },
+ {
+  "code": "5cb39f2aae",
+  "tries": 1,
+  "tokens": 8613,
+  "sec": 21.2
+ },
+ {
+  "code": "5e7cb0f1e0",
+  "tries": 1,
+  "tokens": 8873,
+  "sec": 24.6
+ },
+ {
+  "code": "6031582764",
+  "error": "ป้าย.ตัวเลขหลัก \"6-8%\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61)",
+  "tries": 3,
+  "tokens": 29836
+ },
+ {
+  "code": "62a1f486b1",
+  "tries": 1,
+  "tokens": 8323,
+  "sec": 17.2
+ },
+ {
+  "code": "630b4d12e9",
+  "tries": 1,
+  "tokens": 9083,
+  "sec": 19.0
+ },
+ {
+  "code": "643e0a081b",
+  "tries": 1,
+  "tokens": 8572,
+  "sec": 18.7
+ },
+ {
+  "code": "666ac0659c",
+  "tries": 1,
+  "tokens": 20027,
+  "sec": 13.6
+ },
+ {
+  "code": "6998f96952",
+  "tries": 1,
+  "tokens": 9254,
+  "sec": 19.0
+ },
+ {
+  "code": "69eddba042",
+  "tries": 1,
+  "tokens": 8296,
+  "sec": 14.0
+ },
+ {
+  "code": "6a51464666",
+  "tries": 2,
+  "tokens": 20505,
+  "sec": 50.4
+ },
+ {
+  "code": "7596b36dd5",
+  "tries": 1,
+  "tokens": 9529,
+  "sec": 16.4
+ },
+ {
+  "code": "75ccd24908",
+  "tries": 1,
+  "tokens": 8268,
+  "sec": 14.8
+ },
+ {
+  "code": "7b46369d8f",
+  "tries": 1,
+  "tokens": 8364,
+  "sec": 19.0
+ },
+ {
+  "code": "88cf16fe2e",
+  "tries": 3,
+  "tokens": 24976,
+  "sec": 56.8
+ },
+ {
+  "code": "8b1e0556de",
+  "error": "ป้าย.ตัวเลขหลัก \"2-15\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61) · ป้าย.ตัวเลขหลัก \"2-6\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61) · ป้าย.ตัวเลขหลัก \"5-15\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61)",
+  "tries": 3,
+  "tokens": 50242
+ },
+ {
+  "code": "8b943917b3",
+  "tries": 1,
+  "tokens": 9445,
+  "sec": 29.6
+ },
+ {
+  "code": "8beb07f5e7",
+  "tries": 2,
+  "tokens": 34080,
+  "sec": 77.0
+ },
+ {
+  "code": "8c545529b7",
+  "tries": 1,
+  "tokens": 8396,
+  "sec": 17.8
+ },
+ {
+  "code": "8cdada4950",
+  "tries": 1,
+  "tokens": 7429,
+  "sec": 10.9
+ },
+ {
+  "code": "8fbb6e63ad",
+  "tries": 1,
+  "tokens": 8006,
+  "sec": 15.1
+ },
+ {
+  "code": "901f8f946a",
+  "tries": 1,
+  "tokens": 7571,
+  "sec": 13.0
+ },
+ {
+  "code": "912bfca178",
+  "tries": 1,
+  "tokens": 8401,
+  "sec": 16.2
+ },
+ {
+  "code": "9792020378",
+  "tries": 1,
+  "tokens": 9179,
+  "sec": 26.1
+ },
+ {
+  "code": "97c78e0c48",
+  "error": "ป้าย.ตัวเลขหลัก \"5-6\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61)",
+  "tries": 3,
+  "tokens": 39487
+ },
+ {
+  "code": "995acd5fea",
+  "tries": 2,
+  "tokens": 18322,
+  "sec": 50.3
+ },
+ {
+  "code": "9ba54fde34",
+  "tries": 1,
+  "tokens": 9224,
+  "sec": 16.8
+ },
+ {
+  "code": "9f49494fdd",
+  "tries": 1,
+  "tokens": 7883,
+  "sec": 15.0
+ },
+ {
+  "code": "9f59b2089a",
+  "tries": 1,
+  "tokens": 9089,
+  "sec": 21.5
+ },
+ {
+  "code": "9fdd2d63ff",
+  "tries": 1,
+  "tokens": 8124,
+  "sec": 18.1
+ },
+ {
+  "code": "9fde2cd2f7",
+  "tries": 1,
+  "tokens": 8823,
+  "sec": 29.2
+ },
+ {
+  "code": "a085af171e",
+  "tries": 1,
+  "tokens": 8633,
+  "sec": 19.8
+ },
+ {
+  "code": "a0dd160a2f",
+  "tries": 1,
+  "tokens": 8182,
+  "sec": 15.0
+ },
+ {
+  "code": "a45fcadc0e",
+  "tries": 1,
+  "tokens": 7548,
+  "sec": 10.9
+ },
+ {
+  "code": "a73389b05f",
+  "tries": 1,
+  "tokens": 20685,
+  "sec": 32.0
+ },
+ {
+  "code": "a77094d6e4",
+  "tries": 1,
+  "tokens": 8894,
+  "sec": 20.4
+ },
+ {
+  "code": "a8398f6253",
+  "tries": 1,
+  "tokens": 8474,
+  "sec": 17.5
+ },
+ {
+  "code": "a87d77e587",
+  "tries": 1,
+  "tokens": 8321,
+  "sec": 20.5
+ },
+ {
+  "code": "ace4af2b34",
+  "tries": 1,
+  "tokens": 8592,
+  "sec": 22.5
+ },
+ {
+  "code": "b1828bb61e",
+  "tries": 1,
+  "tokens": 9814,
+  "sec": 33.2
+ },
+ {
+  "code": "b1be206363",
+  "tries": 1,
+  "tokens": 8470,
+  "sec": 19.5
+ },
+ {
+  "code": "b4c01bb9bf",
+  "tries": 1,
+  "tokens": 8038,
+  "sec": 13.5
+ },
+ {
+  "code": "b59f4e54dc",
+  "tries": 1,
+  "tokens": 8153,
+  "sec": 14.4
+ },
+ {
+  "code": "b83f756a24",
+  "tries": 1,
+  "tokens": 8156,
+  "sec": 14.4
+ },
+ {
+  "code": "c3021ea5b1",
+  "tries": 1,
+  "tokens": 7592,
+  "sec": 13.6
+ },
+ {
+  "code": "c5e6c47ca7",
+  "tries": 1,
+  "tokens": 8569,
+  "sec": 20.5
+ },
+ {
+  "code": "caabfb58cf",
+  "tries": 3,
+  "tokens": 25257,
+  "sec": 52.8
+ },
+ {
+  "code": "d073c3a7b2",
+  "tries": 1,
+  "tokens": 7452,
+  "sec": 11.4
+ },
+ {
+  "code": "d467a0302a",
+  "tries": 1,
+  "tokens": 7486,
+  "sec": 11.6
+ },
+ {
+  "code": "d6b3c4137d",
+  "tries": 1,
+  "tokens": 9391,
+  "sec": 23.1
+ },
+ {
+  "code": "d7f2c81ce3",
+  "tries": 1,
+  "tokens": 8589,
+  "sec": 14.8
+ },
+ {
+  "code": "d861912cc1",
+  "tries": 1,
+  "tokens": 7553,
+  "sec": 10.6
+ },
+ {
+  "code": "dd3d7c6ed5",
+  "tries": 1,
+  "tokens": 8262,
+  "sec": 15.1
+ },
+ {
+  "code": "e0438852bf",
+  "tries": 1,
+  "tokens": 8471,
+  "sec": 24.0
+ },
+ {
+  "code": "e2977fd3e7",
+  "error": "ป้าย.ใคร ต้องมี 1–10 ชื่อ (ได้ 0) · ตัวเรื่องของทุกเหตุการณ์",
+  "tries": 3,
+  "tokens": 22321
+ },
+ {
+  "code": "e3da569120",
+  "tries": 1,
+  "tokens": 7798,
+  "sec": 15.9
+ },
+ {
+  "code": "e6056abc28",
+  "tries": 1,
+  "tokens": 9231,
+  "sec": 27.5
+ },
+ {
+  "code": "eb78ea0afb",
+  "error": "ป้าย.ตัวเลขหลัก ไม่เกิน 8 ตัว (ได้ 12) · ป้าย.ตัวเลขหลัก \"7-8\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61) · ป้าย.ตัวเลขหลัก \"8-10\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61) · ป้าย.ตัวเลขหลัก \"0.10-0.15\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61)",
+  "tries": 3,
+  "tokens": 32396
+ },
+ {
+  "code": "ec4be7d78c",
+  "tries": 1,
+  "tokens": 8249,
+  "sec": 14.9
+ },
+ {
+  "code": "f0e866f94d",
+  "tries": 1,
+  "tokens": 7334,
+  "sec": 9.6
+ },
+ {
+  "code": "f622ad58c1",
+  "tries": 1,
+  "tokens": 7998,
+  "sec": 15.4
+ },
+ {
+  "code": "f8b9526067",
+  "tries": 1,
+  "tokens": 8677,
+  "sec": 16.1
+ },
+ {
+  "code": "f94c894656",
+  "tries": 1,
+  "tokens": 8377,
+  "sec": 20.4
+ },
+ {
+  "code": "faeefe36fb",
+  "tries": 1,
+  "tokens": 8519,
+  "sec": 18.1
+ },
+ {
+  "code": "fb35d26b80",
+  "error": "ป้าย.ใคร ต้องมี 1–10 ชื่อ (ได้ 0) · ตัวเรื่องของทุกเหตุการณ์",
+  "tries": 3,
+  "tokens": 15436
+ },
+ {
+  "code": "fc851b5296",
+  "tries": 1,
+  "tokens": 19807,
+  "sec": 13.4
+ },
+ {
+  "code": "fd3bc9c100",
+  "tries": 1,
+  "tokens": 9286,
+  "sec": 25.2
+ },
+ {
+  "code": "ffa8bbce3e",
+  "tries": 2,
+  "tokens": 16132,
+  "sec": 28.9
+ },
+ {
+  "code": "6031582764",
+  "tries": 1,
+  "tokens": 21547,
+  "sec": 18.8
+ },
+ {
+  "code": "8b1e0556de",
+  "tries": 1,
+  "tokens": 8858,
+  "sec": 26.9
+ },
+ {
+  "code": "97c78e0c48",
+  "tries": 1,
+  "tokens": 8977,
+  "sec": 21.2
+ },
+ {
+  "code": "e2977fd3e7",
+  "tries": 1,
+  "tokens": 7832,
+  "sec": 18.6
+ },
+ {
+  "code": "eb78ea0afb",
+  "tries": 1,
+  "tokens": 10863,
+  "sec": 25.4
+ },
+ {
+  "code": "fb35d26b80",
+  "tries": 1,
+  "tokens": 7543,
+  "sec": 13.0
+ }
+]

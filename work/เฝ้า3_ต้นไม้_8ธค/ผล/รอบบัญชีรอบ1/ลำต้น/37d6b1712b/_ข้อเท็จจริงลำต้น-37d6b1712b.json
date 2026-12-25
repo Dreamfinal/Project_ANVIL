@@ -1,0 +1,88 @@
+{
+ "ข่าว": "37d6b1712b",
+ "หมวด": "forex",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.mof.go.jp/english/policy/international_policy/convention/bilateral_meetings_between_finance_ministers/20261203171450.html",
+   "ผู้ออกเอกสาร": "กระทรวงการคลังญี่ปุ่น",
+   "ชื่อเอกสาร": "Japan-U.S. Finance Ministerial Meeting (December 3, 2026)",
+   "วันที่เผยแพร่": "3 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.mof.go.jp.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.boj.or.jp/en/statistics/market/forex/fxdaily/fxlist/fx261203.pdf#page=1",
+   "ผู้ออกเอกสาร": "ธนาคารกลางญี่ปุ่น",
+   "ชื่อเอกสาร": "Foreign Exchange Rates, December 3, 2026",
+   "วันที่เผยแพร่": "3 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.boj.or.jp.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://www.boj.or.jp/statistics/market/forex/fxdaily/fxlist/fx261204.pdf#page=1",
+   "ผู้ออกเอกสาร": "ธนาคารกลางญี่ปุ่น",
+   "ชื่อเอกสาร": "Foreign Exchange Rates, December 4, 2026",
+   "วันที่เผยแพร่": "4 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-www.boj.or.jp.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.mof.go.jp/english/policy/international_policy/reference/feio/monthly/20261130e.html",
+   "ผู้ออกเอกสาร": "กระทรวงการคลังญี่ปุ่น",
+   "ชื่อเอกสาร": "Foreign Exchange Intervention Operations (October 29, 2026 – November 26, 2026)",
+   "วันที่เผยแพร่": "30 November 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.mof.go.jp.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "กระทรวงการคลังญี่ปุ่นระบุว่า รัฐมนตรีคาตายามะและรัฐมนตรีคลังสหรัฐฯ เบสเซนต์ประชุมออนไลน์วันที่ 3 ธ.ค. เวลา 23:00 JST และตกลงเฝ้าระวังตลาดการเงินรวมถึงตลาดเงินตราอย่างใกล้ชิด พร้อมประสานงานต่อไป",
+   "แหล่ง": "S1",
+   "คำยก": "On December 3, at 11:00 p.m. (JST), Minister Katayama held a virtual meeting with U.S. Treasury Secretary Bessent. They agreed to remain highly vigilant regarding developments in financial markets, including currency markets, and to continue their close coordination",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ธนาคารกลางญี่ปุ่นระบุว่า ณ 17:00 JST วันที่ 3 ธ.ค. อัตราสปอตดอลลาร์/เยนอยู่ที่ 160.83–160.84 เยนต่อดอลลาร์",
+   "แหล่ง": "S2",
+   "คำยก": "At 17:00 JST 160.83-84",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ธนาคารกลางญี่ปุ่นระบุว่า ณ 17:00 JST วันที่ 4 ธ.ค. อัตราสปอตดอลลาร์/เยนอยู่ที่ 160.93–160.94 เยนต่อดอลลาร์",
+   "แหล่ง": "S3",
+   "คำยก": "At 17:00 JST 160.93-94",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "กระทรวงการคลังญี่ปุ่นรายงานว่า ยอดปฏิบัติการแทรกแซงตลาดเงินตรารวมในช่วง 29 ต.ค.–26 พ.ย. 2026 เท่ากับ 0 เยน",
+   "แหล่ง": "S5",
+   "คำยก": "Total amount of foreign exchange intervention operations for the period from October 29, 2026 through November 26, 2026 ¥ 0",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

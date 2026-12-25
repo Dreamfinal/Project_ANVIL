@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861442",
+    "title": "ดอลลาร์ทรงตัวเทียบเยน แม้รมว.คลังญี่ปุ่นส่งสัญญาณพร้อมแทรกแซง"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_8c73c23f0db2e040ffcd",
+        "label": "https://www.ryt9.com/s/iq/12861428",
+        "at": "2026-12-07T09:33:09.669000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861428"
+        },
+        "percent": 98
+      },
+      {
+        "id": "me_76f16bdd51db0663853c",
+        "label": "https://www.ryt9.com/s/iq/12861426",
+        "at": "2026-12-07T09:33:09.656000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861426"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_c1317cc6ef3ef0ce5d89",
+        "label": "https://www.ryt9.com/s/iq/12861422",
+        "at": "2026-12-07T09:33:09.640000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861422"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

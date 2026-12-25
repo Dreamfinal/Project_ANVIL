@@ -1,0 +1,111 @@
+{
+ "ข่าว": "b06a6a389e",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48",
+   "ผู้ออกเอกสาร": "Ministry of Civil Aviation / Press Information Bureau, Government of India",
+   "ชื่อเอกสาร": "IndiGo check-in systems restored after global Microsoft Azure outage",
+   "วันที่เผยแพร่": "14 DEC 2026",
+   "ชนิดแหล่ง": "",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-หน้า-3.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=iframeAttachView#page=1",
+   "ผู้ออกเอกสาร": "สำนักงานผู้อำนวยการใหญ่การบินพลเรือน (DGCA), Government of India",
+   "ชื่อเอกสาร": "Civil Aviation Requirements, Section 3 – Air Transport, Series M Part IV: Facilities to be provided to passengers by airlines due to denied boarding, cancellation of flights and delays in flights",
+   "วันที่เผยแพร่": "6 สิงหาคม 2010; Rev. 4 วันที่ 25 มกราคม 2023",
+   "ชนิดแหล่ง": "",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-หน้า-1.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://civilaviation.gov.in/index.php/grivance",
+   "ผู้ออกเอกสาร": "Ministry of Civil Aviation, Government of India",
+   "ชื่อเอกสาร": "Grievance Redressal and Vigilance",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-หน้า-2.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "B1-1",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "กระทรวงการบินพลเรือนอินเดียระบุว่าประสาน IndiGo ผู้ดำเนินการสนามบิน และสายการบินอื่นเพื่อลดความเดือดร้อนของผู้โดยสาร และจะผลักดันให้ IndiGo ดำเนินการคืนเงินเต็มจำนวนโดยเร็วสำหรับผู้โดยสารทุกคนที่ได้รับผลกระทบ",
+   "แหล่ง": "S1",
+   "คำยก": "The Ministry of Civil Aviation continues to monitor the situation and is coordinating with IndiGo, airport operators and other airlines to minimise inconvenience to passengers.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-2",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "หากผู้โดยสารไม่ได้ให้ข้อมูลติดต่อเพียงพอและเลือกเดินทางด้วยเที่ยวบินทดแทน สายการบินต้องจัดสิ่งอำนวยความสะดวกที่สมเหตุสมผลระหว่างรอที่สนามบินตามข้อ 3.8.1(a)",
+   "แหล่ง": "S2",
+   "คำยก": "No financial compensation shall be payable to passengers who have not provided adequate contact information … the airline shall provide them with reasonable facilities during the period that they are required to wait at the airport for the alternate flights in accordance with Para 3.8.1 (a).",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-3",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "กระทรวงการบินพลเรือนอินเดียระบุว่า PACR ทำงานตลอด 24 ชั่วโมงและรวบรวมผู้แทนจากกระทรวง DGCA, AAI, สายการบิน และหน่วยงานที่เกี่ยวข้องเพื่อประสานการช่วยเหลือ ผู้โดยสารติดต่อ PACR ได้ที่ 011-24604283 หรือ 011-24632987; AirSewa ใช้ส่งเรื่องร้องเรียนและติดตามสถานะเที่ยวบินได้",
+   "แหล่ง": "S3",
+   "คำยก": "The Passenger Assistance Control Room (PACR) was operationalised in the Ministry of Civil Aviation on 10 December 2025 to support real-time monitoring of aviation operations and prompt redressal of passenger grievances.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-4",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "ข้อ 3.8.1 ระบุว่าอาหาร เครื่องดื่ม และที่พักโรงแรมต้องจัดให้ผู้โดยสารทุกรายโดยไม่คิดค่าใช้จ่าย",
+   "แหล่ง": "S2",
+   "คำยก": "Passengers shall be offered free of charge the following: … Meals and refreshments in relation to waiting time. … Hotel Accommodation when necessary (including transfers).",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-5",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "IndiGo ระบุว่าจัดเจ้าหน้าที่เพิ่มที่สนามบินและศูนย์ติดต่อเพื่อช่วยผู้โดยสาร พร้อมแจ้งเที่ยวบินล่าช้าหรือยกเลิกให้ผู้โดยสารที่ได้รับผลกระทบ และเผยแพร่รายการเที่ยวบินที่ยกเลิกบนเว็บไซต์",
+   "แหล่ง": "S1",
+   "คำยก": "It has deployed additional staff at airports and its contact centre to assist passengers.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-6",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "DGCA กำหนดให้จัดสิ่งอำนวยความสะดวกที่สนามบินแก่ผู้โดยสารซึ่งไม่ได้รับแจ้งการยกเลิกตามข้อ 3.3.1 หรือพลาดเที่ยวบินต่อที่จองในตั๋วหมายเลขเดียวกัน เมื่อผู้โดยสารมาถึงสนามบินเพื่อเที่ยวบินเดิมแล้วและกำลังรอเที่ยวบินทดแทน",
+   "แหล่ง": "S2",
+   "คำยก": "Passengers who have not been informed as per the provisions contained in Para 3.3.1 … Additionally, the airline shall provide them facilities at the airport in accordance with Para 3.8.1 (a) in the event they have already reported for their original flight and whilst they are waiting for the alternate flight.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-7",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "กระทรวงการบินพลเรือนอินเดียแนะนำให้ผู้โดยสารตรวจสถานะเที่ยวบินกับ IndiGo ก่อนออกเดินทางไปสนามบิน",
+   "แหล่ง": "S1",
+   "คำยก": "Passengers are advised to check their flight status with IndiGo before leaving for the airport.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  }
+ ],
+ "กิ่ง": []
+}

@@ -1,0 +1,57 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "team_library",
+  "label": "3.4 คลังเอกสาร",
+  "kind": "box",
+  "group": "3 · ทีมค้นเอกสาร · ให้ลำต้นและกิ่ง",
+  "inputs": [
+   "เข้า"
+  ],
+  "outputs": [
+   "ออก",
+   "พักงานพัง"
+  ],
+  "type": "docs",
+  "files": [],
+  "places": {},
+  "agent": null,
+  "locked_by": null,
+  "base": {
+   "node": "9d1ec0c210659cb24d1d9c9a567e167393e829d48eefd117a7a4fee53945d5f5",
+   "agent": null
+  }
+ },
+ "node": {
+  "id": "team_library",
+  "parent": "team_section",
+  "label": "3.4 คลังเอกสาร",
+  "x": 1330,
+  "y": 128,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "docs"
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม · เอกสารที่เคยเปิดแล้วใช้ฉบับในคลังเลย ที่ยังไม่มีเปิดจากเว็บหนึ่งครั้งแล้วเก็บเข้าคลัง ส่งไป 3.5"
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "core_pack",
+  "label": "5.3 ใส่ต้นฉบับเต็มเข้าแฟ้ม",
+  "kind": "box",
+  "group": "5 · แก่นข่าว · เราจะสื่ออะไร",
+  "inputs": [
+   "รับแฟ้มกับต้นฉบับ"
+  ],
+  "outputs": [
+   "พร้อมเขียน",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts full_text.py",
+    "sha256": "fa20ef05726711b8fabdda0593aa7c1143e3169569db7c7fa3570af81599d48d"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "full_text.py",
+     "sha256": "fa20ef05726711b8fabdda0593aa7c1143e3169569db7c7fa3570af81599d48d",
+     "size": 8058
+    }
+   ],
+   "main": "full_text.py"
+  },
+  "agent": {
+   "id": "ag_8f0de66fb2f34033",
+   "name": "ใส่ต้นฉบับเต็มเข้าแฟ้ม · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/core_pack"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "84fe7149d0de3a0e3fe9fa5be87d1fe121f2927816ece5aba57001bd39712c87",
+   "agent": "1d91566503bf530e4949321ca98305295d7b76d2da89f2f529b22e2056c21c75"
+  }
+ },
+ "node": {
+  "id": "core_pack",
+  "parent": "core_section",
+  "kind": "box",
+  "label": "5.3 ใส่ต้นฉบับเต็มเข้าแฟ้ม",
+  "x": 760,
+  "y": 100,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "รับแฟ้มกับต้นฉบับ"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "พร้อมเขียน"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "executor": {
+   "type": "python",
+   "main": "full_text.py",
+   "scripts": [
+    {
+     "name": "full_text.py",
+     "sha256": "fa20ef05726711b8fabdda0593aa7c1143e3169569db7c7fa3570af81599d48d",
+     "size": 8058
+    }
+   ],
+   "agent": {
+    "id": "ag_8f0de66fb2f34033",
+    "name": "ใส่ต้นฉบับเต็มเข้าแฟ้ม · ต้นไม้",
+    "rev": "1d91566503bf530e4949321ca98305295d7b76d2da89f2f529b22e2056c21c75"
+   }
+  },
+  "trigger": "each",
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม ไม่ใช้ AI · สคริปต์เดียวกับ 1.4 ของ Part 2 ทุกตัวอักษร: ใส่ข้อความเต็มของแต่ละเอกสารลงแฟ้ม แหล่งละไม่เกิน 30,000 ตัวอักษร รวมไม่เกิน 100,000 · บอกในแฟ้มว่าตัดหน้าไหน · ส่งไป 5.4"
+ }
+}

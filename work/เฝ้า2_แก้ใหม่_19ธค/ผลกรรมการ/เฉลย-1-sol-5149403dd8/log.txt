@@ -1,0 +1,376 @@
+{
+  "ข้อ": [
+    {
+      "รหัส": "2a5a",
+      "เหตุการณ์หลัก": "หุ้น Patanjali Foods ร่วงระหว่างวันราว 9% สู่จุดต่ำสุดในรอบ 52 สัปดาห์ แม้คณะกรรมการอนุมัติซื้อหุ้นคืนวงเงิน 965 โครรรูปี ที่ราคาไม่เกินหุ้นละ 400 รูปี",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้น Patanjali Foods",
+        "ผู้ที่กำลังพิจารณาลงทุนในหุ้น Patanjali Foods"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ราคาหุ้นที่ลดลงทำให้มูลค่าหุ้นในมือผู้ถือหุ้นลดลง และผู้ขายที่ราคาต่ำกว่าต้นทุนอาจขาดทุน",
+        "การซื้อคืนผ่านตลาดเปิดอาจเปิดทางให้ผู้ถือหุ้นขายหุ้น แต่ราคา 400 รูปีเป็นเพดานซื้อคืน ไม่ใช่ราคาที่ผู้ถือหุ้นทุกรายจะได้รับ"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "มติซื้อหุ้นคืนเพียงอย่างเดียว",
+        "กำไรสุทธิไตรมาสสองลดลง 19%",
+        "การแจกหุ้นโบนัสในปีก่อน",
+        "แนวรับและแนวต้านตามความเห็นนักวิเคราะห์"
+      ],
+      "ยังสรุปไม่ได้": [
+        "บริษัทจะซื้อคืนจริงครบวงเงินหรือครบจำนวนหรือไม่ และซื้อที่ราคาเท่าใด",
+        "ผู้ถือหุ้นแต่ละรายจะขายหุ้นให้โครงการซื้อคืนได้หรือไม่",
+        "การซื้อคืนจะทำให้ราคาหุ้นฟื้นหรือหยุดแรงขายได้หรือไม่",
+        "คำอธิบายของนักวิเคราะห์เป็นสาเหตุทั้งหมดของการร่วงครั้งนี้หรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "5540",
+      "เหตุการณ์หลัก": "บิตคอยน์ฟื้นเหนือ 45,000 ดอลลาร์ เพิ่มขึ้น 6.3% ใน 24 ชั่วโมง ขณะที่ตลาดอนุพันธ์คริปโทมีสถานะถูกบังคับปิดรวมกว่า 500 ล้านดอลลาร์",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ซื้อขายอนุพันธ์คริปโท โดยเฉพาะผู้ถือสถานะขาย",
+        "ผู้ถือบิตคอยน์",
+        "ผู้ลงทุนในคริปโทอื่น"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "การบังคับปิดสถานะกระทบเงินหลักประกันของผู้ซื้อขายเกือบ 95,000 ราย โดยมีมูลค่าสถานะขายถูกปิดอย่างน้อย 374.3 ล้านดอลลาร์ และสถานะซื้อ 131.4 ล้านดอลลาร์",
+        "ราคาบิตคอยน์ที่เพิ่มขึ้นทำให้มูลค่าบิตคอยน์ในมือผู้ถือเพิ่มขึ้น และส่งผลต่อกำไรขาดทุนของสถานะอนุพันธ์"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อสังเกตเรื่องรูปแบบกราฟฐานคู่",
+        "การคาดการณ์ว่าราคาอาจผ่าน 60,000 ดอลลาร์",
+        "การคาดการณ์ผลบวกต่ออีเธอเรียมและตลาดคริปโทวงกว้าง"
+      ],
+      "ยังสรุปไม่ได้": [
+        "การฟื้นตัวจะต่อเนื่องหรือมีแรงซื้อยั่งยืนหรือไม่",
+        "รูปแบบฐานคู่จะยืนยันหรือไม่ เพราะยังต้องผ่านระดับประมาณ 51,000 ดอลลาร์ตามเงื่อนไขของนักวิเคราะห์",
+        "ราคาจะผ่าน 60,000 ดอลลาร์หรือคริปโทอื่นจะปรับขึ้นตามหรือไม่",
+        "ยอดมูลค่าสถานะที่ถูกบังคับปิดไม่สามารถใช้สรุปเป็นยอดขาดทุนสุทธิของผู้ซื้อขายทั้งหมดได้"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "6df4",
+      "เหตุการณ์หลัก": "หุ้น National Fertilizers พุ่งระหว่างวันเกือบ 13% หลังบริษัทประกาศว่าคณะกรรมการอนุมัติแผนลงทุนประมาณ 10,382 โครรรูปีสร้างโรงงานยูเรียทดแทนโรงงานเดิมที่ Nangal",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้น National Fertilizers",
+        "ผู้ที่กำลังพิจารณาลงทุนในหุ้น National Fertilizers",
+        "ผู้ซื้อและผู้ใช้ปุ๋ยยูเรียในพื้นที่ที่โครงการตั้งใจรองรับ"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ราคาหุ้นที่เพิ่มขึ้นทำให้มูลค่าหุ้นในมือผู้ถือหุ้นเพิ่มขึ้น และผู้ที่ขายสูงกว่าต้นทุนอาจรับรู้กำไร",
+        "หากดำเนินโครงการ บริษัทจะมีรายจ่ายลงทุนตามแผน และกำลังผลิตที่เพิ่มขึ้นอาจเพิ่มโอกาสขายยูเรียรองรับความต้องการในพื้นที่"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ความเห็นนักวิเคราะห์เรื่องแนวต้าน 70 รูปีและการขายทำกำไร",
+        "ราคาหุ้นที่ลดลงสะสมในช่วงก่อนหน้า",
+        "เป้าหมายความมั่นคงด้านปุ๋ยและการพึ่งพาตนเองของประเทศ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "โรงงานจะสร้างเสร็จภายใน 36 เดือนและใช้งบตรงตามประมาณการหรือไม่",
+        "กำลังผลิตตามแผนจะเปลี่ยนเป็นยอดขายหรือกำไรเพิ่มขึ้นเท่าใด",
+        "ราคาปุ๋ยหรือต้นทุนของเกษตรกรจะลดลงหรือไม่",
+        "ราคาหุ้นกลับเป็นขาขึ้นอย่างต่อเนื่องแล้วหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "720e",
+      "เหตุการณ์หลัก": "ญี่ปุ่นรายงานดัชนีราคาผู้บริโภคพื้นฐานเดือนพฤศจิกายนเพิ่มขึ้น 2.6% จากปีก่อน เร่งจาก 2.2% ในเดือนตุลาคมและสูงสุดในรอบหนึ่งปี",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ครัวเรือนและผู้บริโภคในญี่ปุ่น",
+        "ผู้กู้และผู้ออมในญี่ปุ่น",
+        "ผู้ลงทุนในสินทรัพย์ญี่ปุ่นและเงินเยน"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ระดับราคาสินค้าและบริการที่สูงขึ้นกดดันค่าครองชีพและกำลังซื้อ โดยการสิ้นสุดเงินอุดหนุนค่าสาธารณูปโภคเป็นส่วนหนึ่งของแรงผลักดัน",
+        "หากธนาคารกลางขึ้นดอกเบี้ยตามที่คาด อาจส่งผ่านไปยังต้นทุนกู้ยืมและผลตอบแทนเงินฝาก แต่ข่าวยังไม่รายงานมติครั้งนี้"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การคาดการณ์ว่าธนาคารกลางญี่ปุ่นจะขึ้นดอกเบี้ยเป็น 1.5% ในวันศุกร์",
+        "การคาดการณ์เส้นทางดอกเบี้ยไปถึง 1.75% และ 2%",
+        "มติขึ้นดอกเบี้ยในเดือนมิถุนายนและกันยายนที่ผ่านมา",
+        "ความเห็นว่าเงินเฟ้อพื้นฐานจะเร่งขึ้นในเดือนข้างหน้า"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ธนาคารกลางจะขึ้นดอกเบี้ยในการประชุมครั้งนี้จริงหรือไม่",
+        "จะขึ้นดอกเบี้ยต่อในเดือนมกราคมหรือตามเส้นทางที่ผลสำรวจคาดหรือไม่",
+        "เงินเฟ้อจะเร่งขึ้นต่อเนื่องเพียงใด",
+        "ค่าใช้จ่ายของแต่ละครัวเรือนจะเพิ่มขึ้นเท่ากับอัตราเงินเฟ้อเฉลี่ยหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า2_แก้ใหม่_19ธค\ผลกรรมการ\เฉลย-1-sol-5149403dd8
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a28b9c-65e5-7350-b7d5-a94a57bd5366
+--------
+user
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว 2a5a =====
+หัวข่าว: Why did Patanjali shares fall 9% to 52-week low despite ₹965-cr buyback?
+Patanjali share price: Shares of Baba Ramdev-led Patanjali Foods tumbled 9 per cent in Thursday's trading session to a fresh 52-week low even as the company's board approved a ₹965 crore buyback at a maximum price of ₹400 apiece.
+
+The proposed share buyback is priced at a 21 per cent premium to the stock's last closing price of ₹330 apiece on the BSE.
+
+Despite this, Patanjali shares tanked 9.09 per cent to the 52-week low of ₹300. As of 11.20 am, they traded 6.20 per cent lower at ₹309.55 as against a 0.24 per cent decline in the BSE barometer Sensex.
+
+So far this week, the stock is down 10 per cent, and has lost 24 per cent on a month-to-date basis.
+
+The Board of Directors of Patanjali Foods has approved the buyback of up to 2.41 crore equity shares, representing 2.2 per cent of the paid-up capital of the company. The buyback will be conducted through the open market route via the stock exchanges.
+
+Stock Market LIVE: Sensex, Nifty gyrate between gains & losses; broader markets shine; VIX dips 3%
+
+Poonawalla Fincorp jumps 3% to 52-week high after Jefferies raises target
+
+Zydus Lifesciences surges 8% on huge volumes; here's why
+
+Glenmark hits new peak, soars 24% in 1 month; what's driving pharma stock?
+
+Patanjali Foods board approves ₹965 crore buyback at up to ₹400 per share
+
+A share buyback involves the buying back of its own shares by the company from existing shareholders, usually at a premium. The shareholders have the option to participate in the process or skip it.
+
+Patanjali's buyback follows the earlier corporate action of a 2:1 bonus issue in September last year.
+
+Explaining the decline in the stock, Mayank Jain, Market Analyst, PhonePe Invest, said that the structure of the buyback explains the negative reaction. Instead of a fixed-price tender offer where retail shareholders can guarantee a partial exit at ₹400, the company opted for the open-market route, which only sets a ceiling of ₹400 and allows purchases at prevailing lower market prices over a period of up to 66 working days.
+
+Furthermore, Jain added that the buyback covers just 2.22 per cent of the company's equity capital (with promoters not participating, pushing their stake from 68.25 per cent to 69.79 per cent), leaving the market underwhelmed by its limited ability to absorb ongoing selling pressure.
+
+Technically, he noted that Patanjali's stock remains in a clear downtrend below all three key moving averages, its 20-day SMA (₹382.91), 50-day SMA (₹381.70), and 200-day SMA (₹407.65). With immediate support forming near the ₹299–₹300 psychological floor, the stock needs a sustained move back above ₹360–₹382 to ease downward pressure, he said.
+
+ALSO READ: Stock Market LIVE: Sensex falls 100 pts, Nifty below 25,600; Nifty Pharma gains nearly 1%
+
+The shares of the company have been under pressure over the last few years. They have lost 44 per cent on a year-to-date (YTD) basis, remain 43 per cent lower in a year, 48 per cent in two years and 40 per cent in three years.
+
+Commenting on the stock, Kranthi Bathini of Wealthmills Securities said the stock has been undergoing a prolonged consolidation phase. Sales numbers have been subdued, which, along with the impact on margins, has weighed on investor sentiment.
+
+In the second quarter of the ongoing financial year, Patanjali Foods reported a 19 per cent fall in consolidated net profit to ₹419.76 crore. Total income rose 16 per cent to ₹11,406.49 crore in the second quarter of the current fiscal year, up from ₹9,850.06 crore in the corresponding period of the preceding year, according to a regulatory filing.
+
+Bathini believes that existing shareholders can consider participating in the buyback.
+
+The company operates in edible oils, FMCG, and wind power generation. It sells products under different brands including Patanjali, Ruchi Gold, Nutrela, Dant Kanti, Mahakosh and Sunrich.
+
+Disclaimer: Views and outlook in this report belong to the brokerages and analysts cited. They do not reflect the views of Business Standard. Readers are advised to exercise discretion.
+
+===== ข่าว 5540 =====
+หัวข่าว: Bitcoin rebounds back above $45,000 as 24-hour liquidations top $500 million
+Bitcoin Bitcoin (BTC) was trading at around $45,500 on Thursday, up 6.3% over the past 24 hours, as derivative liquidations across crypto markets topped $500 million.
+
+Exchanges liquidated positions held by nearly 95,000 traders over the period, with shorts accounting for at least $374.3 million and longs a further $131.4 million, according to CoinGlass data. More than $100 million in short liquidations came in the past hour alone.
+
+Bitcoin accounted for $230 million of the more than $500 million in total liquidations. The largest single order CoinGlass recorded was an $8.6 million bitcoin short on Hyperliquid, liquidated at $45,070.
+
+What would confirm a double bottom for bitcoin?
+
+On Wednesday, with bitcoin trading below $44,000, LMAX Group Market Strategist Joel Kruger identified Tuesday's high of just over $46,100 as a key level to watch. "For now, we're still waiting for signs of more sustained demand," he said at the time.
+
+By early Thursday, bitcoin had already topped Wednesday's high, breaking a string of lower daily highs.
+
+"We've been highlighting the possibility of a double-bottom formation on the daily chart, and a strong close today would lend additional credibility to this setup," Kruger told The Block on Thursday.
+
+Kruger put the neckline, or the high between the two recent lows, at around $51,000. Bitcoin would need to break above that level to confirm the pattern and "open the door for an acceleration through $60,000," he said, adding that such a development would "likely have positive implications for Ethereum and the broader digital asset market."
+
+===== ข่าว 6df4 =====
+หัวข่าว: National Fertilizers shares spike 13% on ₹10,382-cr capex plan for new unit
+National Fertilizers share price: PSU stock National Fertilisers Limited (NFL) rallied nearly 13 per cent on Friday after the company announced board approval for setting up a new gas-based Brownfield Urea Manufacturing Unit of annual installed capacity of 12.7 LMT at the NFL Nangal Unit, Punjab.
+
+Following this development, National Fertilisers' share price gained 12.76 per cent to ₹69 apiece on the BSE, snapping its two-day losing run. Around 10.45 am, the PSU stock was trading 8.73 per cent higher at ₹66.53 as against a 0.09 per cent rise in the BSE barometer Sensex.
+
+It's been a tough year for the fertiliser maker, having shed 26 per cent on a year-to-date (YTD) basis, while it remains 22 per cent lower in a year and 46 per cent in two years.
+
+According to exchange data, a combined 39.9 million shares of the company have changed hands so far on BSE and NSE combined.
+
+NFL stock: Tech view
+
+NFL has been in a sustained downtrend over the past two years, noted Harish Jujarey, AVP & head of technical research at Prithvi Finmart. On the technical front, the broader trend remains under pressure, with the stock continuing to form a lower high-lower low pattern. Today's sharp rebound has taken the stock towards a falling trendline resistance, which also coincides with its 200-day SMA, placed around ₹70, he observed.
+
+ALSO READ: Stock Market LIVE: Sensex up 200 pts; Premier Energies, Waaree Energies tops MidCap losers
+
+Stock Market LIVE: Sensex up 200 pts; Premier Energies, Waaree Energies tops MidCap losers
+
+Ashish Kacholia portfolio stock Shaily Engineering soars 6%; here's why
+
+OYO shares off to a steady start, list at nearly 4% premium over IPO price
+
+IndiGo shares fall 6% in two days on oil spike, Adani's airline foray buzz
+
+Share sales via bulk, block deals at record ₹6.77 trillion this yearpremium
+
+"Going forward, ₹70 is likely to act as a crucial hurdle. A decisive breakout and sustained move above this level would be essential for a confirmed trend reversal. Until then, the broader trend remains bearish," according to Jujarey.
+
+He advised investors, who entered at lower levels, to consider booking profits near current levels, while fresh long positions should be avoided until the stock decisively breaks and sustains above the ₹70 mark.
+
+NFL capex plan details
+
+According to the exchange filing, NFL is looking to expand its capacity to 12.7 LMT, subject to replacement of the existing old urea manufacturing plant at the site. Its current capacity at the Nangal unit is 5 LMT.
+
+The company's board has approved an overall investment of ₹10,382 crores (tentative) for the plant, with the overall implementation time seen as 36 months.
+
+Explaining its rationale, National Fertilizers said that the production of urea in Punjab, Haryana, Himachal Pradesh and J&K is only 14-15 LMT/year as compared to demand of around 45 LMT/year. Hence with Nangal being at a strategic location, this demand gap can be easily filled.
+
+India's urea demand is projected to expand at a steady CAGR of 3 per cent; the widening domestic supply-demand gap threatens foreign exchange and urea availability. NFL's proposed project is, therefore, of high strategic importance, directly supporting the nation's fertilizer security and the Atmanirbhar Bharat vision, it added.
+
+Disclaimer: Views and outlook in this report belong to the brokerages and analysts cited. They do not reflect the views of Business Standard. Readers are advised to exercise discretion.
+
+===== ข่าว 720e =====
+หัวข่าว: Japan's core consumer inflation jumps in November
+By Leika Kihara
+
+TOKYO, Dec 18 (Reuters) - Japan's core consumer prices rose 2.6% in November from a year earlier, data showed on Friday, marking the fastest ‌increase in a year and a sign of broadening inflationary pressure that cements ‌the case for further interest rate hikes.
+
+The data comes ahead of a widely anticipated rate hike by the ​Bank of Japan at its two-day meeting ending on Friday, which would bring its policy rate to levels unseen in 31 years.
+
+The year-on-year increase in the core consumer price index, which excludes volatile fresh food costs, followed a 2.2% gain in October and matched a median market ‌forecast. It has exceeded the ⁠BOJ's 2% target for three straight months.
+
+The rise, which was the fastest year-on-year pace since November 2025, was driven partly by an end ⁠of government subsidies to curb utility bills, the data showed.
+
+An index that excludes volatile fresh food and energy costs, which is closely watched by the BOJ as a better gauge of demand-driven ​price pressures, ​rose 2.2% in the year to November, the ​same pace of increase as in October, ‌government data showed.
+
+"We doubt that the data are strong enough to spur a back-to-back rate hike in January. However, with the pass-through of higher input costs to consumer prices far from complete, we expect underlying inflation to accelerate markedly over the coming months," said Abhijit Surya, senior APAC economist at Capital Economics.
+
+With the energy shock and rising import costs ‌from a weak yen adding to inflationary pressures, ​the BOJ raised its policy rate to 1.25% in ​September after delivering a hike in ​June — a shorter interval than the roughly twice-a-year hikes seen in ‌2024 and 2025.
+
+The central bank kept rates ​steady in October, but ​said underlying inflation has roughly hit its 2% target and signalled its readiness to continue hiking rates to prevent price growth from accelerating too much.
+
+A Reuters poll ​showed economists expect the ‌BOJ to raise rates by a quarter-point to 1.5% on Friday, followed by ​another increase to 1.75% by end-March, and once more to 2% before 2028.
+
+(Reporting ​by Leika Kihara; Editing by Sam Holmes)
+
+codex
+{
+  "ข้อ": [
+    {
+      "รหัส": "2a5a",
+      "เหตุการณ์หลัก": "หุ้น Patanjali Foods ร่วงระหว่างวันราว 9% สู่จุดต่ำสุดในรอบ 52 สัปดาห์ แม้คณะกรรมการอนุมัติซื้อหุ้นคืนวงเงิน 965 โครรรูปี ที่ราคาไม่เกินหุ้นละ 400 รูปี",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้น Patanjali Foods",
+        "ผู้ที่กำลังพิจารณาลงทุนในหุ้น Patanjali Foods"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ราคาหุ้นที่ลดลงทำให้มูลค่าหุ้นในมือผู้ถือหุ้นลดลง และผู้ขายที่ราคาต่ำกว่าต้นทุนอาจขาดทุน",
+        "การซื้อคืนผ่านตลาดเปิดอาจเปิดทางให้ผู้ถือหุ้นขายหุ้น แต่ราคา 400 รูปีเป็นเพดานซื้อคืน ไม่ใช่ราคาที่ผู้ถือหุ้นทุกรายจะได้รับ"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "มติซื้อหุ้นคืนเพียงอย่างเดียว",
+        "กำไรสุทธิไตรมาสสองลดลง 19%",
+        "การแจกหุ้นโบนัสในปีก่อน",
+        "แนวรับและแนวต้านตามความเห็นนักวิเคราะห์"
+      ],
+      "ยังสรุปไม่ได้": [
+        "บริษัทจะซื้อคืนจริงครบวงเงินหรือครบจำนวนหรือไม่ และซื้อที่ราคาเท่าใด",
+        "ผู้ถือหุ้นแต่ละรายจะขายหุ้นให้โครงการซื้อคืนได้หรือไม่",
+        "การซื้อคืนจะทำให้ราคาหุ้นฟื้นหรือหยุดแรงขายได้หรือไม่",
+        "คำอธิบายของนักวิเคราะห์เป็นสาเหตุทั้งหมดของการร่วงครั้งนี้หรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "5540",
+      "เหตุการณ์หลัก": "บิตคอยน์ฟื้นเหนือ 45,000 ดอลลาร์ เพิ่มขึ้น 6.3% ใน 24 ชั่วโมง ขณะที่ตลาดอนุพันธ์คริปโทมีสถานะถูกบังคับปิดรวมกว่า 500 ล้านดอลลาร์",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ซื้อขายอนุพันธ์คริปโท โดยเฉพาะผู้ถือสถานะขาย",
+        "ผู้ถือบิตคอยน์",
+        "ผู้ลงทุนในคริปโทอื่น"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "การบังคับปิดสถานะกระทบเงินหลักประกันของผู้ซื้อขายเกือบ 95,000 ราย โดยมีมูลค่าสถานะขายถูกปิดอย่างน้อย 374.3 ล้านดอลลาร์ และสถานะซื้อ 131.4 ล้านดอลลาร์",
+        "ราคาบิตคอยน์ที่เพิ่มขึ้นทำให้มูลค่าบิตคอยน์ในมือผู้ถือเพิ่มขึ้น และส่งผลต่อกำไรขาดทุนของสถานะอนุพันธ์"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อสังเกตเรื่องรูปแบบกราฟฐานคู่",
+        "การคาดการณ์ว่าราคาอาจผ่าน 60,000 ดอลลาร์",
+        "การคาดการณ์ผลบวกต่ออีเธอเรียมและตลาดคริปโทวงกว้าง"
+      ],
+      "ยังสรุปไม่ได้": [
+        "การฟื้นตัวจะต่อเนื่องหรือมีแรงซื้อยั่งยืนหรือไม่",
+        "รูปแบบฐานคู่จะยืนยันหรือไม่ เพราะยังต้องผ่านระดับประมาณ 51,000 ดอลลาร์ตามเงื่อนไขของนักวิเคราะห์",
+        "ราคาจะผ่าน 60,000 ดอลลาร์หรือคริปโทอื่นจะปรับขึ้นตามหรือไม่",
+        "ยอดมูลค่าสถานะที่ถูกบังคับปิดไม่สามารถใช้สรุปเป็นยอดขาดทุนสุทธิของผู้ซื้อขายทั้งหมดได้"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "6df4",
+      "เหตุการณ์หลัก": "หุ้น National Fertilizers พุ่งระหว่างวันเกือบ 13% หลังบริษัทประกาศว่าคณะกรรมการอนุมัติแผนลงทุนประมาณ 10,382 โครรรูปีสร้างโรงงานยูเรียทดแทนโรงงานเดิมที่ Nangal",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้น National Fertilizers",
+        "ผู้ที่กำลังพิจารณาลงทุนในหุ้น National Fertilizers",
+        "ผู้ซื้อและผู้ใช้ปุ๋ยยูเรียในพื้นที่ที่โครงการตั้งใจรองรับ"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ราคาหุ้นที่เพิ่มขึ้นทำให้มูลค่าหุ้นในมือผู้ถือหุ้นเพิ่มขึ้น และผู้ที่ขายสูงกว่าต้นทุนอาจรับรู้กำไร",
+        "หากดำเนินโครงการ บริษัทจะมีรายจ่ายลงทุนตามแผน และกำลังผลิตที่เพิ่มขึ้นอาจเพิ่มโอกาสขายยูเรียรองรับความต้องการในพื้นที่"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ความเห็นนักวิเคราะห์เรื่องแนวต้าน 70 รูปีและการขายทำกำไร",
+        "ราคาหุ้นที่ลดลงสะสมในช่วงก่อนหน้า",
+        "เป้าหมายความมั่นคงด้านปุ๋ยและการพึ่งพาตนเองของประเทศ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "โรงงานจะสร้างเสร็จภายใน 36 เดือนและใช้งบตรงตามประมาณการหรือไม่",
+        "กำลังผลิตตามแผนจะเปลี่ยนเป็นยอดขายหรือกำไรเพิ่มขึ้นเท่าใด",
+        "ราคาปุ๋ยหรือต้นทุนของเกษตรกรจะลดลงหรือไม่",
+        "ราคาหุ้นกลับเป็นขาขึ้นอย่างต่อเนื่องแล้วหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "720e",
+      "เหตุการณ์หลัก": "ญี่ปุ่นรายงานดัชนีราคาผู้บริโภคพื้นฐานเดือนพฤศจิกายนเพิ่มขึ้น 2.6% จากปีก่อน เร่งจาก 2.2% ในเดือนตุลาคมและสูงสุดในรอบหนึ่งปี",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ครัวเรือนและผู้บริโภคในญี่ปุ่น",
+        "ผู้กู้และผู้ออมในญี่ปุ่น",
+        "ผู้ลงทุนในสินทรัพย์ญี่ปุ่นและเงินเยน"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ระดับราคาสินค้าและบริการที่สูงขึ้นกดดันค่าครองชีพและกำลังซื้อ โดยการสิ้นสุดเงินอุดหนุนค่าสาธารณูปโภคเป็นส่วนหนึ่งของแรงผลักดัน",
+        "หากธนาคารกลางขึ้นดอกเบี้ยตามที่คาด อาจส่งผ่านไปยังต้นทุนกู้ยืมและผลตอบแทนเงินฝาก แต่ข่าวยังไม่รายงานมติครั้งนี้"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การคาดการณ์ว่าธนาคารกลางญี่ปุ่นจะขึ้นดอกเบี้ยเป็น 1.5% ในวันศุกร์",
+        "การคาดการณ์เส้นทางดอกเบี้ยไปถึง 1.75% และ 2%",
+        "มติขึ้นดอกเบี้ยในเดือนมิถุนายนและกันยายนที่ผ่านมา",
+        "ความเห็นว่าเงินเฟ้อพื้นฐานจะเร่งขึ้นในเดือนข้างหน้า"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ธนาคารกลางจะขึ้นดอกเบี้ยในการประชุมครั้งนี้จริงหรือไม่",
+        "จะขึ้นดอกเบี้ยต่อในเดือนมกราคมหรือตามเส้นทางที่ผลสำรวจคาดหรือไม่",
+        "เงินเฟ้อจะเร่งขึ้นต่อเนื่องเพียงใด",
+        "ค่าใช้จ่ายของแต่ละครัวเรือนจะเพิ่มขึ้นเท่ากับอัตราเงินเฟ้อเฉลี่ยหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+tokens used
+20,123

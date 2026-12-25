@@ -1,0 +1,112 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "IndiGo cancelled over 270 flights scheduled for Monday as a global Microsoft Azure service disruption affected some of the airline’s systems and online services",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "IndiGo has offered passengers affected by the cancellations on December 14 the option of a full refund or a free rescheduling of their journey on the same sector.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "The Ministry of Civil Aviation said around 12 per cent of IndiGo's scheduled flights on Monday were cancelled following the worldwide Microsoft Azure outage",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "We identified failures involving the Host Agent (RDAgent), a software component responsible for managing the underlying servers supporting Azure Storage. … Our investigation later identified indications of memory corruption within the agent, which contributed to the observed failures. … However, our investigation into the precise change and underlying mechanism responsible for the memory corruption remains ongoing.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "In an update posted on X at 6:55 am, IndiGo said its systems were up and running and services were progressively stabilising.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T6": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "The ministry also said it would ensure that IndiGo issued full refunds for cancelled flights as quickly as possible.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B1-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Impacted customers, for today, can either take a full refund or a free move on the same sector.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B1-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Passengers whose bookings are eligible for a refund or free rescheduling can use IndiGo's website or app to manage their booking.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B2-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Additionally, the airline shall provide them facilities at the airport in accordance with Para 3.8.1 (a)",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B2-2": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "ข้อยกเว้นเรื่องค่าชดเชย"
+ },
+ "B2-3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "In case of delay in flight, the airline is required to provide meals and refreshments",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ }
+}

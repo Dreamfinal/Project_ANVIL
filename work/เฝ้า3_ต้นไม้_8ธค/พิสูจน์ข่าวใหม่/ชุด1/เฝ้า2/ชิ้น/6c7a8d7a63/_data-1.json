@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862394",
+    "title": "Crypto Shot: AI จะทำลาย BITCOIN? ภัยจริง หรือ แค่ความกลัว"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_265db302f4e430c42566",
+        "label": "https://www.ryt9.com/s/iq/12862393",
+        "at": "2026-12-10T13:05:40.052000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862393"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_51f051dc183b2c80ff67",
+        "label": "https://www.ryt9.com/s/iq/12862391",
+        "at": "2026-12-10T13:05:40.038000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862391"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_515576d7c2a9ecff3c83",
+        "label": "https://www.ryt9.com/s/iq/12862392",
+        "at": "2026-12-10T13:05:40.024000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862392"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

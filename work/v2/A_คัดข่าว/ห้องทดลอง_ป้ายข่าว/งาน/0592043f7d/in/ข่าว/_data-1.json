@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861226",
+    "title": "กลยุทธ์การลงทุนรอบบ่ายวันที่ 3 ธันวาคม 2569"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_e128d3042f6f56b780dc",
+        "label": "https://www.ryt9.com/s/iq/12861228",
+        "at": "2026-12-04T10:02:29.832000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861228"
+        },
+        "percent": 97
+      },
+      {
+        "id": "me_032c7b8d46dd450e6c0e",
+        "label": "https://www.ryt9.com/s/iq/12861265",
+        "at": "2026-12-04T10:02:10.729000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861265"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_5726af5564be4bf0bbe9",
+        "label": "https://www.ryt9.com/s/iq/12861266",
+        "at": "2026-12-04T10:02:08.863000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861266"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

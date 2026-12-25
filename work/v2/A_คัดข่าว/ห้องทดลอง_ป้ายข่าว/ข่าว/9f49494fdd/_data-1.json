@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861439",
+    "title": "ดัชนี SET ต้นภาคเช้าลบ 10 จุดตามภูมิภาค รับแรงขาย DELTA ฉุด"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_1fb59bda4aa6cf5d1a14",
+        "label": "https://www.ryt9.com/s/iq/12861443",
+        "at": "2026-12-04T09:59:30.764000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861443"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_776dde8c60ef6f4b5fcd",
+        "label": "https://www.ryt9.com/s/iq/12861486",
+        "at": "2026-12-04T09:59:11.135000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861486"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_a698f3eb4792405e934d",
+        "label": "https://www.ryt9.com/s/iq/12861442",
+        "at": "2026-12-04T09:59:32.536000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861442"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

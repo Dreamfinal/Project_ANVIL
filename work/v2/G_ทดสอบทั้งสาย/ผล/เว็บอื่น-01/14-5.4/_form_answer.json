@@ -1,0 +1,50 @@
+{
+  "port": "ล็อกรายชื่อ",
+  "record": {
+    "measure": true,
+    "source": "D1",
+    "quote": "ตามราคาทองคำในตลาดโลกที่ฟื้นตัวขึ้นหลังดอลลาร์อ่อนค่า",
+    "event_date": "2026-12-04",
+    "date_source": "D1",
+    "date_quote": "",
+    "question": "ทองโลกเทียบดัชนีหุ้นสหรัฐ ก่อนและหลัง 4 ธ.ค.",
+    "reason": "คนถือทอง",
+    "expected": "ทองขึ้นมากกว่าดัชนี",
+    "falsifier": "ขึ้นเท่ากัน",
+    "alternative": "ข่าวเงินเฟ้อสหรัฐ",
+    "universe": [
+      {
+        "role": "target",
+        "feed": "chart",
+        "symbol": "GC=F",
+        "name": "Gold futures",
+        "reason": "ทองโลก",
+        "window": {
+          "kind": "daily_close",
+          "asset": "FUTURE",
+          "zone": "America/New_York",
+          "unit": "USD",
+          "before_at": "2026-12-03",
+          "after_at": "2026-12-07",
+          "basis": "วันซื้อขายก่อนและหลังวันข่าว"
+        }
+      },
+      {
+        "role": "control",
+        "feed": "chart",
+        "symbol": "^GSPC",
+        "name": "S&P 500",
+        "reason": "ตลาดสหรัฐ",
+        "window": {
+          "kind": "daily_close",
+          "asset": "INDEX",
+          "zone": "America/New_York",
+          "unit": "USD",
+          "before_at": "2026-12-03",
+          "after_at": "2026-12-07",
+          "basis": "วันซื้อขายก่อนและหลังวันข่าว"
+        }
+      }
+    ]
+  }
+}

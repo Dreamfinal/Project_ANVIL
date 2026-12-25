@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861188",
+    "title": "HILITE: GUNKUL-STECON บวกรับ Sentiment หลังรัฐจ่อเพิ่มเงินอุดหนุน โซลาร์ภาคประชาชน"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_dbf178a34790db99d37e",
+        "label": "https://www.ryt9.com/s/iq/12861189",
+        "at": "2026-12-04T10:02:50.799000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861189"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_ee033305c48024f467bc",
+        "label": "https://www.ryt9.com/s/iq/12861211",
+        "at": "2026-12-04T10:02:35.915000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861211"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_d98827d0eb8207d56ac9",
+        "label": "https://www.ryt9.com/s/iq/12861191",
+        "at": "2026-12-04T10:02:48.994000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861191"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

@@ -1,0 +1,421 @@
+{
+  "ข้อ": [
+    {
+      "รหัส": "b256",
+      "เหตุการณ์หลัก": "ไมครอนรายงานผลประกอบการไตรมาส 1 ปีงบประมาณ 2570 สูงกว่าคาด โดยรายได้เพิ่มขึ้นกว่า 4 เท่าเป็น 6.361 หมื่นล้านดอลลาร์จากความต้องการชิปหน่วยความจำสำหรับ AI",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้นและผู้ลงทุนในไมครอน",
+        "ผู้ประกอบการและลูกค้าในอุตสาหกรรมชิปหน่วยความจำ"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "หุ้นไมครอนลดลงกว่า 7% นอกเวลาทำการหลังประกาศงบ ทำให้มูลค่าหุ้นที่ผู้ถือหุ้นถืออยู่ลดลง",
+        "ภาวะ DRAM ขาดตลาดและราคาสูงขึ้นเพิ่มรายได้ผู้ผลิต และอาจเพิ่มต้นทุนของผู้ซื้อชิป"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "หุ้นร่วงหลังประกาศงบ",
+        "บอร์ดอนุมัติเพิ่มวงเงินซื้อหุ้นคืน",
+        "ประมาณการผลประกอบการไตรมาส 2",
+        "ดีลกับแอปเปิ้ลและการขยายโรงงานในสหรัฐฯ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ผลประกอบการไตรมาส 2 จะเป็นไปตามประมาณการหรือไม่",
+        "ราคาหุ้นจะฟื้นหรือปรับลงต่อ",
+        "ภาวะชิปตึงตัวจะดำเนินต่อถึงปี 2571 ตามที่ผู้บริหารคาดหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "41ae",
+      "เหตุการณ์หลัก": "ข่าวรายงานการเปลี่ยนแปลงสิทธิภาษีการศึกษาของรัฐบาลกลางสหรัฐฯ สำหรับปี 2027 สามด้าน ได้แก่ เครดิตบริจาคทุนการศึกษา เพดานเงินช่วยการศึกษาจากนายจ้าง และเกณฑ์รายได้สำหรับหักดอกเบี้ยกู้เรียน",
+      "ขั้น": "มีมติ",
+      "ผู้อ่านที่รับได้": [
+        "ผู้เสียภาษีสหรัฐฯ ที่บริจาคให้โครงการทุนการศึกษาที่เข้าเกณฑ์",
+        "ลูกจ้างที่ได้รับเงินช่วยการศึกษาหรือชำระหนี้กู้เรียนจากนายจ้าง",
+        "ผู้กู้เรียนที่จ่ายดอกเบี้ยและมีรายได้อยู่ในเกณฑ์",
+        "ครอบครัวนักเรียน K-12 ที่อาจได้รับทุน"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ผู้บริจาคที่เข้าเงื่อนไขอาจใช้เครดิตลดภาษีรัฐบาลกลางได้ตามเพดานและภาระภาษีที่มี โดยใช้สิทธิผ่านการยื่นแบบปี 2027 ในปี 2028",
+        "เพดานเงินช่วยการศึกษาจากนายจ้างที่ยกเว้นภาษีเพิ่มจาก 5,250 เป็น 5,400 ดอลลาร์ ทำให้เงินช่วยเหลือส่วนที่เข้าเกณฑ์ได้รับยกเว้นภาษีมากขึ้น",
+        "เกณฑ์รายได้ที่สูงขึ้นอาจทำให้ผู้กู้เรียนบางรายกลับมาใช้สิทธิหักดอกเบี้ยและลดเงินได้ที่ต้องเสียภาษี",
+        "ครอบครัวนักเรียนที่ผ่านเงื่อนไขอาจได้รับทุนปลอดภาษีรัฐบาลกลางสำหรับค่าใช้จ่ายการศึกษา"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อเสนอสมัครสมาชิกสื่อ",
+        "ข้อวิเคราะห์เรื่องความเหลื่อมล้ำของเงินทุนระหว่างพื้นที่",
+        "ตัวอย่างภาษีระดับรัฐซึ่งแยกจากสิทธิภาษีรัฐบาลกลาง"
+      ],
+      "ยังสรุปไม่ได้": [
+        "แต่ละคนจะประหยัดภาษีจริงเท่าไรหรือมีสิทธิครบหรือไม่",
+        "รัฐใดจะเข้าร่วมโครงการทุนการศึกษาอย่างเป็นทางการครบทั้งหมด",
+        "นายจ้างแต่ละรายจะเพิ่มเงินช่วยเหลือตามเพดานใหม่หรือไม่",
+        "เกณฑ์รายได้ทุกสถานะการยื่นภาษี เพราะตารางท้ายข่าวถูกตัด"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true
+    },
+    {
+      "รหัส": "5942",
+      "เหตุการณ์หลัก": "วุฒิสภาบราซิลผ่านร่างกฎหมายให้ผู้ให้บริการสินทรัพย์ดิจิทัลแยกทรัพย์สินลูกค้าออกจากทรัพย์สินบริษัท และส่งต่อให้ประธานาธิบดีพิจารณาลงนามหรือยับยั้ง",
+      "ขั้น": "มีมติ",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้าที่ฝากเงินหรือสินทรัพย์ดิจิทัลกับผู้ให้บริการในบราซิล",
+        "บริษัทซื้อขายและรับฝากสินทรัพย์ดิจิทัลในบราซิล",
+        "เจ้าหนี้ของบริษัทผู้ให้บริการสินทรัพย์ดิจิทัล"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "หากร่างมีผลเป็นกฎหมาย ทรัพย์สินลูกค้าต้องแยกจากกองทรัพย์สินบริษัท ไม่ถูกนำไปชำระหนี้บริษัท และต้องคืนเจ้าของเมื่อบริษัทล้มละลายหรือเลิกกิจการ",
+        "ร่างกำหนดให้ทรัพย์สินของผู้ให้บริการรับผิดชอบความเสียหายที่เกิดจากการทำผิดกฎ ความประมาท การบริหารเสี่ยง หรือการใช้ทรัพย์สินลูกค้าผิดวัตถุประสงค์"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ประวัติการตัดข้อกำหนดแยกทรัพย์สินออกจากกฎหมายปี 2022",
+        "กฎของธนาคารกลางที่มีผลใช้อยู่ก่อนแล้ว",
+        "การเข้าสู่ธุรกิจคริปโตของธนาคาร Itaú",
+        "ตัวอย่าง FTX และความเห็นจากสหรัฐฯ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ประธานาธิบดีจะลงนามหรือยับยั้งร่าง",
+        "กฎหมายใหม่จะเริ่มมีผลวันใด",
+        "ลูกค้าจะได้รับทรัพย์สินคืนครบทุกกรณี โดยเฉพาะกรณีถูกขโมยหรือโอนออกไปแล้ว",
+        "การบังคับใช้เมื่อผู้ให้บริการมีวิกฤตจะสมบูรณ์เพียงใด"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true
+    },
+    {
+      "รหัส": "6950",
+      "เหตุการณ์หลัก": "อดีตพนักงานแอปเปิ้ลที่ตกงานหลังสาขา Towson ปิดกำลังจัดตั้งร้านซ่อมเทคโนโลยี Acore แบบสหกรณ์ที่คนทำงานเป็นเจ้าของ โดยคาดว่าจะเปิดในบัลติมอร์ช่วงต้นปี 2027",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "อดีตพนักงานแอปเปิ้ลที่ร่วมจัดตั้งสหกรณ์",
+        "ผู้ใช้ผลิตภัณฑ์แอปเปิ้ลและคนในชุมชนบัลติมอร์ที่ต้องการบริการซ่อม",
+        "คนทำงานที่สนใจธุรกิจสหกรณ์"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ร้านที่วางแผนให้บริการซ่อมสินค้านอกประกันและขายอุปกรณ์เสริมอาจสร้างรายได้และงานให้สมาชิกสหกรณ์เมื่อเริ่มดำเนินการ"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อกล่าวหาว่าแอปเปิ้ลปิดสาขาเพื่อตอบโต้สหภาพ",
+        "ข้อพิพาทเรื่องสิทธิย้ายสาขา",
+        "กฎหมายรัฐแมริแลนด์ที่รองรับสหกรณ์คนทำงาน",
+        "ประวัติการตั้งสหภาพและทำสัญญาจ้างร่วม"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ร้านจะเปิดได้ตามกำหนดหรือมีรายได้และกำไรเท่าไร",
+        "ค่าซ่อมจะถูกกว่าบริการของแอปเปิ้ลหรือไม่",
+        "แอปเปิ้ลจะอนุมัติให้รับซ่อมสินค้าที่ยังอยู่ในประกันหรือไม่",
+        "การปิดสาขาเป็นการตอบโต้สหภาพหรือไม่ เพราะข้อร้องเรียนยังอยู่ระหว่างพิจารณา"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า2_แก้ใหม่_19ธค\ผลกรรมการ\เฉลย-1-sol-00847384f2
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a28ba4-8756-7a20-a927-9c7a3a4a2de2
+--------
+user
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว b256 =====
+หัวข่าว: Micron โกยรายได้พุ่ง 4 เท่า รับดีมานด์ชิป AI แม้หุ้นร่วงกว่า 7% หลังประกาศงบ Q1/2570
+ไมครอน (Micron) รายงานผลประกอบการประจำไตรมาส 1 ของปีงบการเงิน 2570 (สิ้นสุดวันที่ 3 ธ.ค. 2569) สูงกว่าที่นักวิเคราะห์คาดไว้ โดยรายได้พุ่งขึ้นกว่า 4 เท่าจากปีก่อน แตะ 6.361 หมื่นล้านดอลลาร์ กำไรต่อหุ้นหลังปรับปรุงรายการที่ 39.93 ดอลลาร์ ด้านกำไรสุทธิเพิ่มขึ้นเป็น 4.72 หมื่นล้านดอลลาร์ ส่วนอัตรากำไรขั้นต้น (Gross Margin) ขยับขึ้นไปอยู่ที่ 86.7% รับแรงหนุนจากความต้องการชิปหน่วยความจำที่ยังคงพุ่งสูงต่อเนื่อง
+
+ทั้งนี้ ไมครอนเป็น 1 ใน 3 บริษัทของโลกที่ผลิตชิปหน่วยความจำ DRAM ได้ในระดับอุตสาหกรรม ซึ่งชิป DRAM จะถูกนำมาวางซ้อนกันเพื่อผลิตเป็นชิปหน่วยความจำแบนด์วิดท์สูง (HBM) ที่ตลาด AI ต้องการมากที่สุด ขณะที่คู่แข่งอีก 2 รายอย่าง เอสเค ไฮนิกซ์ (SK Hynix) และซัมซุง (Samsung) ต่างก็กำลังเร่งขยายโรงงานครั้งใหญ่ในเกาหลีใต้ เพื่อรับมือกับความต้องการด้านปัญญาประดิษฐ์ (AI) ที่โตไม่หยุด จนทำให้ชิป DRAM ขาดตลาดทั่วโลกและราคาพุ่งสูงขึ้นมาก
+
+ส่วนแนวโน้มไตรมาส 2 ของปีงบการเงิน ไมครอนประเมินรายได้ไว้ราว 6.8 หมื่นล้านดอลลาร์ และกำไรต่อหุ้นตามมาตรฐานบัญชี GAAP ที่ 43.15 ดอลลาร์ (หรือกำไรต่อหุ้นหลังปรับปรุงรายการที่ 43.50 ดอลลาร์) สูงกว่าตัวเลขคาดการณ์ของ LSEG ที่ 6.764 หมื่นล้านดอลลาร์ และ 42.33 ดอลลาร์ต่อหุ้น จากตัวเลขคาดการณ์นี้ เท่ากับว่ายอดขายในไตรมาสปัจจุบันจะโตขึ้นเกือบ 3 เท่าเมื่อเทียบกับปีก่อน
+
+แม้บอร์ดบริษัทยังอนุมัติเพิ่มวงเงินซื้อหุ้นคืนอีก 3.6 หมื่นล้านดอลลาร์ แต่ราคาหุ้นซึ่งปีนี้ปรับขึ้นมาแล้วราว 200% กลับร่วงลงกว่า 7% ในการซื้อขายนอกเวลาทำการ
+
+ก่อนประกาศงบ หุ้นไมครอนปรับตัวลงมาราว 20% ในไตรมาส 4 ของปีปฏิทิน แต่หากดูภาพรวมทั้งปี ราคาหุ้นยังพุ่งขึ้นมาถึง 3 เท่า รับแรงหนุนจากกระแส AI จนดันให้มูลค่าตามราคาตลาด (มาร์เก็ตแคป) ของบริษัททะลุ 1 ล้านล้านดอลลาร์ได้เป็นครั้งแรกในปีนี้
+
+สัญชัย เมห์โรตรา ซีอีโอของไมครอนเผยว่า ปริมาณชิปหน่วยความจำในตลาดยังคงตึงตัว และระบุไว้ในเอกสารชี้แจงก่อนการประชุมแถลงผลประกอบการว่า
+
+“แม้จะมีบางปัจจัยที่กระทบต่อแนวโน้มความต้องการซื้อ แต่พื้นฐานของอุตสาหกรรมยังแข็งแกร่ง เรายังมองว่า ภาวะอุปสงค์และอุปทานจะยังตึงตัวต่อไปในปีปฏิทิน 2570 และ 2571”
+
+เมห์โรตรายังเปิดเผยด้วยว่า รายได้จากหน่วยธุรกิจศูนย์ข้อมูลหลัก (Core Data Center) แตะระดับ 2.09 หมื่นล้านดอลลาร์ หรือคิดเป็น 33% ของยอดขายทั้งหมด ขณะที่หน่วยธุรกิจหน่วยความจำคลาวด์ (Cloud Memory) ซึ่งเน้นลูกค้าศูนย์ข้อมูลเช่นกัน ทำรายได้อีก 2.09 หมื่นล้านดอลลาร์ หรือ 33% ของยอดขายทั้งหมด
+
+ฝั่งการขยายฐานผลิตในสหรัฐฯ นั้น เมื่อวันพุธที่ผ่านมา (16 ธ.ค.) แอปเปิ้ล (Apple) เพิ่งประกาศดีลมูลค่า 8.5 พันล้านดอลลาร์กับไมครอน เพื่อผลิตชิปหน่วยความจำสำหรับโมเด็มเซลลูลาร์ที่โรงงานซึ่งกำลังขยายกำลังการผลิตในรัฐเวอร์จิเนีย โดยที่ผ่านมาโรงงานแห่งนี้ถือเป็นโรงงานผลิต DRAM เพียงแห่งเดียวในสหรัฐฯ
+
+แต่สถานการณ์นี้กำลังจะเปลี่ยนไปในปีหน้า เมื่อไมครอนเริ่มเดินเครื่องผลิตที่โรงงานแห่งแรกจากทั้งหมด 2 แห่ง มูลค่าแห่งละ 2.5 หมื่นล้านดอลลาร์ ที่กำลังก่อสร้างในเมืองบอยซี รัฐไอดาโฮ ซึ่งเป็นบ้านเกิดของบริษัท ไมครอนเปิดเผยกับสำนักข่าวซีเอ็นบีซี (CNBC) ว่า ได้นำเครื่องจักรชุดแรกเข้าไปติดตั้งในโรงงานที่บอยซีแล้วตั้งแต่วันที่ 1 ธ.ค. ที่ผ่านมา
+
+ด้านการลงทุนในรัฐนิวยอร์ก ไมครอนได้เริ่มเทคอนกรีตก่อสร้างโรงงานหน่วยความจำแห่งแรกจากทั้งหมด 4 แห่งในเมืองเคลย์ ภายใต้เม็ดเงินลงทุนรวม 1 แสนล้านดอลลาร์ ซึ่งจะสร้างงานโดยตรง 9,000 ตำแหน่งให้แก่ภูมิภาคที่เคยเป็นศูนย์กลางอุตสาหกรรมการผลิตแห่งนี้ และเมื่อวันพฤหัสบดี บริษัทยังประกาศแผนสร้างโรงงานมูลค่า 2.5 หมื่นล้านดอลลาร์ในเมืองมาร์ซีที่อยู่ใกล้กัน เพื่อเป็นโรงงานแห่งแรกในสหรัฐฯ สำหรับการประกอบและบรรจุภัณฑ์ชิปขั้นสูง (Advanced Packaging) ให้กับชิป HBM
+
+โดย พสิษฐ์ อุ่นเมตตาจิต/กัลยาณี ชีวะพานิช
+
+===== ข่าว 41ae =====
+หัวข่าว: 3 Education Tax Changes Hitting Your Wallet in 2027
+If you're paying off student loans, going back to school, or donating to qualifying scholarship programs, new federal tax changes could put extra money in your pocket starting next year. Driven by the 2025 Trump tax bill and annual IRS inflation adjustments, these updates expand eligibility for existing education tax breaks and launch a brand new dollar-for-dollar tax credit. For instance, qualifying donors can now claim up to $1,700 per taxpayer ($3,400 for married couples filing jointly) for K-12 scholarship contributions. At the same time, thousands of middle-income borrowers will regain access to the student loan interest deduction. Here's a breakdown of eligibility rules, potential savings, and fine print to watch for on 2027 education tax changes.
+
+Disclaimer
+
+This article does not cover state income tax and is for educational purposes only. The content does not constitute financial, legal, or tax advice. Consult a qualified tax professional when necessary.
+
+1. The federal scholarship tax credit launches
+
+Created under the 2025 tax law, the Federal Scholarship Tax Credit (FSTC) — also called the Education Freedom Tax Credit — redirects a portion of your federal tax bill toward privately managed K-12 scholarships via approved Scholarship Granting Organizations (SGOs).
+
+SGOs are 501(c)(3) nonprofits that collect tax-credit-eligible donations to fund K-12 scholarships. Yet while taxpayers may be eligible to claim the credit for qualifying donations starting January 1, 2027 (which you will claim when filing your 2027 return in early 2028), certain eligibility criteria must be met.
+
+From just $107.88 $24.99 for Kiplinger Personal Finance
+
+Become a smarter, better informed investor. Subscribe from just $107.88 $24.99, plus get up to 4 Special Issues
+
+CLICK FOR FREE ISSUE
+
+Who qualifies in 2027?
+
+• Donors: You must be an individual taxpayer who makes a cash contribution (stocks and property don't qualify) to an approved SGO in a participating state to be eligible for this tax break. Under IRS rules, you must also notify the SGO that your gift is a qualified Section 25F contribution, get a written acknowledgement with your unique donor number by January 31 of the following year, and attach Form 8525 (which will be available next year) to your federal tax return.
+
+• Scholarship recipients: To receive a scholarship under this program, your child must be a K-12 student (attending public, private, or charter school) and living in a household earning 300% or less of your area's median gross income, based on Department of Housing and Urban Development (HUD) limits published by the IRS. Your state must also opt into the program; according to advocacy and policy trackers, roughly 31 states plus Washington, D.C. have signaled plans to participate so far.
+
+How it hits your wallet in 2027: Donating taxpayers with a federal tax liability may lower their tax bill by up to $1,700 (or up to $3,400 for married couples filing jointly). Because it's a tax credit rather than a deduction, you could see 100% of the donation back as tax savings on your 2027 return, up to the amount you owe.
+
+Meanwhile, eligible scholarship recipients could get scholarship funds federally tax-free to help pay for tuition, tutoring, books, supplies, transportation, technology, and special-needs services.
+
+The catch: You won't get a cash refund if your credit exceeds what you owe (though unused credits can carry forward for up to five years).
+
+Additionally, according to a Brookings Institution analysis, wealthier counties are poised to generate significantly more scholarship funding per child than lower-income or rural areas unless donations flow across county lines. Families living in states that opt out of the credit will not be able to access local SGO scholarships.
+
+2. Tax-free employer education assistance rises
+
+(Image credit: Getty Images)
+
+For the first time since the cap was set in 1986, the Section 127 limit on tax-free employer-provided tuition and student loan assistance will adjust for inflation.
+
+Made permanent by the 2025 tax law, this benefit lets employers help workers pay for college classes or existing student debt without triggering federal income or payroll taxes on the payout.
+
+Who qualifies in 2027?
+
+• Workers: You must be a W-2 employee (full-time, part-time, or seasonal, depending on company policy), or a former employee if your former company's written plan explicitly covers retirees or laid-off staff.
+
+• Only qualified expenses: Your employer must maintain a separate written plan document and give you reasonable notice of its terms. Covered costs include tuition, required fees, books, supplies, equipment, and principal or interest payments on your own qualified student loans. Meals, lodging, transportation, tools you keep after the course ends, and sports or hobby courses do not qualify.
+
+How it hits your wallet in 2027: The annual tax-free cap is rising from $5,250 to $5,400 per employee in 2027 — a $150 increase that shields more of your employer's contribution to your qualified education expenses from federal taxes. Better yet, the cap is now permanently indexed to inflation, so that means it will adjust annually in $50 increments going forward.
+
+The catch: Employers aren't required to bump your tax benefit above $5,250. You also can't roll over unused funds to the next year or claim education tax credits (like the American Opportunity Tax Credit (AOTC)) on expenses paid with tax-free employer money. Finally, although the benefit is exempt from federal taxes, a handful of states — like New Jersey and Pennsylvania — still tax employer educational assistance at the state level.
+
+3. Student loan interest deduction income limits expand
+
+The student loan interest deduction allows borrowers to deduct up to $2,500 in paid loan interest from their taxable income — even if they claim the standard deduction.
+
+While the $2,500 maximum deduction itself isn't changing in 2027, the IRS is raising the modified adjusted gross income (MAGI) phase-out limits, allowing higher-earning borrowers to qualify.
+
+Who qualifies in 2027?
+
+• Borrowers: You must be legally obligated to repay a qualified federal or private student loan taken out solely for higher education expenses (tuition, fees, room and board, or books) for yourself, your spouse, or a dependent.
+
+• Qualifying tax status filers: You can't claim the deduction if you file as a married filing separately taxpayer, or if someone else claims you (or your spouse) as a dependent on their return.
+
+Here's how the 2027 MAGI phase-out ranges are shifting upward by $5,000 in the New Year:
+
+Swipe to scroll horizontally
+
+New Student Loan Interest Deduction in 2027
+
+(ตาราง 6 แถว ช่องคั่นด้วย | )
+
+Filing Status | 2026 Full Deduction / Phase-Out Range | 2027 Full Deduction / Phase-Out Range
+
+Single | Full up to $85,000 (phases out $85,000–$100,000) | Full up to $90,000 (phases out $90,000–$
+(ตัดท้าย)
+
+===== ข่าว 5942 =====
+หัวข่าว: Brazil Senate Passes Bill to Ring-Fence Crypto Customer Funds
+Brazil’s Senate approved a bill on Tuesday that requires crypto exchanges and other virtual asset service providers to keep customer money and bitcoin apart from company assets, so those funds cannot pay company debts and must go back to customers if a firm goes bankrupt.
+
+The full Senate plenary passed PL 4.932/2023 after party leaders won an urgency request that brought the bill to the floor without a prior vote in the Economic Affairs Committee. The bill amends Brazil’s 2022 crypto framework, Law 14.478/2022, and the Senate record says it goes to President Luiz Inácio Lula da Silva for sanction, with the Chamber of Deputies, which approved it in November 2024, to be informed. The Senate’s official account on X said the approved rules protect “the money and virtual assets of investors in the event of bankruptcy of companies in the sector” (translated from Portuguese).
+
+What the ring-fence covers
+
+Under the approved text, customer account balances and virtual assets that a provider holds in custody, itself or through a third party, form a separate estate. That estate “does not mix with the assets of the virtual asset service provider,” and customer funds do not answer for any obligation of the firm (translated from Portuguese).
+
+Courts cannot freeze or seize those funds over debts of the provider, and the funds cannot serve as collateral for the provider’s obligations. They stay out of the firm’s assets in a bankruptcy or liquidation and must go back to their owners.
+
+If a provider causes losses by breaking laws or rules, by negligence, by reckless management or by misusing the separate estate, its entire patrimony answers for those losses.
+
+The bill adds a second rule for cash. Any transfer in reais or foreign currency must pass through an account in the customer’s name at a firm authorized by the Central Bank of Brazil. It amends a 2017 law on administrative penalties to cover virtual asset services that break the rules of the central bank or the Securities and Exchange Commission of Brazil (CVM).
+
+The Senate approved the bill with one drafting amendment from Sen. Esperidião Amin, which removed a set of temporary anti-money laundering duties for providers. The rapporteur’s report said those duties lost their purpose after the central bank issued its rules for the sector in November 2025. A second amendment was rejected.
+
+“One of the main innovations brought by the bill is the establishment of rules that guarantee segregation between the assets of virtual asset service providers and the assets of their clients,” said Sen. Irajá, the rapporteur, in a statement quoted by G1 (translated from Portuguese). Sen. Jorge Seif presented Irajá’s report on the floor.
+
+Segregation left out of the 2022 law
+
+The bill grew out of a Chamber of Deputies inquiry into crypto pyramid schemes, known as the CPI on Financial Pyramids, which ran in 2023.
+
+Segregation was part of the debate over Brazil’s crypto framework four years ago. The Senate’s version of that bill included a segregation requirement, but the Chamber dropped it before the text became Law 14.478/2022, according to Valor Econômico. The Chamber rejected an amendment to restore it by 213 votes to 152, weeks after the collapse of FTX.
+
+The central bank put segregation into its own rules instead. Resolution BCB 520/2025, issued on Nov. 10, 2025, and in force since Feb. 2, 2026, requires providers to keep customer money in individual accounts in the customers’ names and to hold customer virtual assets in wallets apart from their own. The bill writes that separation into law.
+
+Industry groups welcomed the vote. “The bill is one of the main demands of the market in recent years,” said ABcripto President Julia Rosin, according to G1 (translated from Portuguese). Anbima, a financial industry association, said that in law the separation becomes “a right of the investor and an obligation for the companies” (translated from Portuguese).
+
+Limits of the protection and what comes next
+
+Segregation keeps customer assets away from a firm’s creditors, but it does not repay customers whose coins were stolen or moved. The advocacy group Juntos por Cripto said in a note cited by Valor that segregation does not work as a guarantee of full repayment in every situation. Lawyer Tiago Severo told Valor that the insolvency regime for firms authorized by the central bank needs an update before segregation can be enforced in full when a provider is in crisis.
+
+Brazil’s largest private bank, Itaú, registered with the central bank in October to intermediate and hold crypto under the new licensing rules, which require providers that hold crypto for clients to keep those assets apart from their own money. In March, Lula signed a law that lets authorities channel crypto seized from criminal groups into public security.
+
+In the U.S., CFTC Chair Mike Selig pointed to segregation at FTX’s CFTC-registered subsidiary, where he said customer funds stayed safe, as a model for crypto rules.
+
+Lula can sign or veto the bill. If he signs, the law takes effect on the date of its publication.
+
+===== ข่าว 6950 =====
+หัวข่าว: Fired Apple employees set up worker-owned rival to company’s ‘Genius Bar’
+Former Apple workers who lost their jobs after unionizing the tech giant’s first store are setting up a rival to the company’s “Genius Bar” repair service.
+
+The worker co-op is to be called Acore, a reference to the union’s name, Apple Coalition of Organized Retail Employees, and is expected to open in early 2027 in the Hampden community of Baltimore, though Apple workers are planning on launching workshops throughout the community before a formal opening.
+
+It is being formed under a new state law in Maryland implemented this year, which authorizes the formation of limited worker cooperative associations, democratically controlled businesses with shared ownership and liability protection. The co-op repair shop is being launched with support from the Baltimore Roundtable for Economic Democracy, and Seed Commons.
+
+“Our goal is to not recreate an Apple store. We don’t want to replicate a corporate environment just under a different name. We want to build an independent worker-owned co-op with its own identity, values and our own vision,” said Tyra Reeder, who worked as a technical specialist at the Apple store in Towson, Maryland, for about four years before the store’s closure.
+
+She explained that the tech repair shop would provide quality technology services, education classes, digital safety workshops and community pop-ups, and serve as a place where people in the Baltimore community can learn, connect and become more confident with technology.
+
+The tech repair shop will also provide repairs for out-of-warranty Apple products and sell accessories, and plans to expand into warranty repairs for Apple hardware, though that will require approval from Apple.
+
+“We kind of went from asking for a seat at the table to just kind of building our own table,” Reeder said. “We worked at Apple, building our community, our reputation and a sense of security for those around us. People came to us not because they wanted to come to an Apple store, but because they trusted us, they trusted us with our knowledge and our training on their devices. So we’re really excited to get back out there and open our doors to the community that embraced us so strongly in the first place.”
+
+The Apple store in Towson became the first to unionize in the US in 2022. A first union contract was reached in August 2024.
+
+In April 2026, Apple announced the store, and two other stores, would be shut down, citing declining mall conditions and retailer departures. The union and affected workers criticized the decision, alleging the closure was retaliatory toward the union and alleged that transfer rights were denied to workers only at the unionized store.
+
+An unfair labor practice charge filed by the union over the store closure is still open and under review by the National Labor Relations Board.
+
+Apple has denied the allegations as well as claims the store closure was related to the union status of the store. The company also claimed the collective bargaining agreement prohibited transfer rights to other stores.
+
+“Everybody was essentially laid off,” added Reeder. “From there, instead of us deciding to go our separate ways and just finding a new company to work for, we asked ourselves, why couldn’t we build something on our own that we could own.”
+
+Apple did not respond to multiple requests for comment on the new worker-owned tech repair co-op formed by the former Apple workers.
+
+codex
+{
+  "ข้อ": [
+    {
+      "รหัส": "b256",
+      "เหตุการณ์หลัก": "ไมครอนรายงานผลประกอบการไตรมาส 1 ปีงบประมาณ 2570 สูงกว่าคาด โดยรายได้เพิ่มขึ้นกว่า 4 เท่าเป็น 6.361 หมื่นล้านดอลลาร์จากความต้องการชิปหน่วยความจำสำหรับ AI",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้นและผู้ลงทุนในไมครอน",
+        "ผู้ประกอบการและลูกค้าในอุตสาหกรรมชิปหน่วยความจำ"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "หุ้นไมครอนลดลงกว่า 7% นอกเวลาทำการหลังประกาศงบ ทำให้มูลค่าหุ้นที่ผู้ถือหุ้นถืออยู่ลดลง",
+        "ภาวะ DRAM ขาดตลาดและราคาสูงขึ้นเพิ่มรายได้ผู้ผลิต และอาจเพิ่มต้นทุนของผู้ซื้อชิป"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "หุ้นร่วงหลังประกาศงบ",
+        "บอร์ดอนุมัติเพิ่มวงเงินซื้อหุ้นคืน",
+        "ประมาณการผลประกอบการไตรมาส 2",
+        "ดีลกับแอปเปิ้ลและการขยายโรงงานในสหรัฐฯ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ผลประกอบการไตรมาส 2 จะเป็นไปตามประมาณการหรือไม่",
+        "ราคาหุ้นจะฟื้นหรือปรับลงต่อ",
+        "ภาวะชิปตึงตัวจะดำเนินต่อถึงปี 2571 ตามที่ผู้บริหารคาดหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "41ae",
+      "เหตุการณ์หลัก": "ข่าวรายงานการเปลี่ยนแปลงสิทธิภาษีการศึกษาของรัฐบาลกลางสหรัฐฯ สำหรับปี 2027 สามด้าน ได้แก่ เครดิตบริจาคทุนการศึกษา เพดานเงินช่วยการศึกษาจากนายจ้าง และเกณฑ์รายได้สำหรับหักดอกเบี้ยกู้เรียน",
+      "ขั้น": "มีมติ",
+      "ผู้อ่านที่รับได้": [
+        "ผู้เสียภาษีสหรัฐฯ ที่บริจาคให้โครงการทุนการศึกษาที่เข้าเกณฑ์",
+        "ลูกจ้างที่ได้รับเงินช่วยการศึกษาหรือชำระหนี้กู้เรียนจากนายจ้าง",
+        "ผู้กู้เรียนที่จ่ายดอกเบี้ยและมีรายได้อยู่ในเกณฑ์",
+        "ครอบครัวนักเรียน K-12 ที่อาจได้รับทุน"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ผู้บริจาคที่เข้าเงื่อนไขอาจใช้เครดิตลดภาษีรัฐบาลกลางได้ตามเพดานและภาระภาษีที่มี โดยใช้สิทธิผ่านการยื่นแบบปี 2027 ในปี 2028",
+        "เพดานเงินช่วยการศึกษาจากนายจ้างที่ยกเว้นภาษีเพิ่มจาก 5,250 เป็น 5,400 ดอลลาร์ ทำให้เงินช่วยเหลือส่วนที่เข้าเกณฑ์ได้รับยกเว้นภาษีมากขึ้น",
+        "เกณฑ์รายได้ที่สูงขึ้นอาจทำให้ผู้กู้เรียนบางรายกลับมาใช้สิทธิหักดอกเบี้ยและลดเงินได้ที่ต้องเสียภาษี",
+        "ครอบครัวนักเรียนที่ผ่านเงื่อนไขอาจได้รับทุนปลอดภาษีรัฐบาลกลางสำหรับค่าใช้จ่ายการศึกษา"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อเสนอสมัครสมาชิกสื่อ",
+        "ข้อวิเคราะห์เรื่องความเหลื่อมล้ำของเงินทุนระหว่างพื้นที่",
+        "ตัวอย่างภาษีระดับรัฐซึ่งแยกจากสิทธิภาษีรัฐบาลกลาง"
+      ],
+      "ยังสรุปไม่ได้": [
+        "แต่ละคนจะประหยัดภาษีจริงเท่าไรหรือมีสิทธิครบหรือไม่",
+        "รัฐใดจะเข้าร่วมโครงการทุนการศึกษาอย่างเป็นทางการครบทั้งหมด",
+        "นายจ้างแต่ละรายจะเพิ่มเงินช่วยเหลือตามเพดานใหม่หรือไม่",
+        "เกณฑ์รายได้ทุกสถานะการยื่นภาษี เพราะตารางท้ายข่าวถูกตัด"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true
+    },
+    {
+      "รหัส": "5942",
+      "เหตุการณ์หลัก": "วุฒิสภาบราซิลผ่านร่างกฎหมายให้ผู้ให้บริการสินทรัพย์ดิจิทัลแยกทรัพย์สินลูกค้าออกจากทรัพย์สินบริษัท และส่งต่อให้ประธานาธิบดีพิจารณาลงนามหรือยับยั้ง",
+      "ขั้น": "มีมติ",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้าที่ฝากเงินหรือสินทรัพย์ดิจิทัลกับผู้ให้บริการในบราซิล",
+        "บริษัทซื้อขายและรับฝากสินทรัพย์ดิจิทัลในบราซิล",
+        "เจ้าหนี้ของบริษัทผู้ให้บริการสินทรัพย์ดิจิทัล"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "หากร่างมีผลเป็นกฎหมาย ทรัพย์สินลูกค้าต้องแยกจากกองทรัพย์สินบริษัท ไม่ถูกนำไปชำระหนี้บริษัท และต้องคืนเจ้าของเมื่อบริษัทล้มละลายหรือเลิกกิจการ",
+        "ร่างกำหนดให้ทรัพย์สินของผู้ให้บริการรับผิดชอบความเสียหายที่เกิดจากการทำผิดกฎ ความประมาท การบริหารเสี่ยง หรือการใช้ทรัพย์สินลูกค้าผิดวัตถุประสงค์"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ประวัติการตัดข้อกำหนดแยกทรัพย์สินออกจากกฎหมายปี 2022",
+        "กฎของธนาคารกลางที่มีผลใช้อยู่ก่อนแล้ว",
+        "การเข้าสู่ธุรกิจคริปโตของธนาคาร Itaú",
+        "ตัวอย่าง FTX และความเห็นจากสหรัฐฯ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ประธานาธิบดีจะลงนามหรือยับยั้งร่าง",
+        "กฎหมายใหม่จะเริ่มมีผลวันใด",
+        "ลูกค้าจะได้รับทรัพย์สินคืนครบทุกกรณี โดยเฉพาะกรณีถูกขโมยหรือโอนออกไปแล้ว",
+        "การบังคับใช้เมื่อผู้ให้บริการมีวิกฤตจะสมบูรณ์เพียงใด"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true
+    },
+    {
+      "รหัส": "6950",
+      "เหตุการณ์หลัก": "อดีตพนักงานแอปเปิ้ลที่ตกงานหลังสาขา Towson ปิดกำลังจัดตั้งร้านซ่อมเทคโนโลยี Acore แบบสหกรณ์ที่คนทำงานเป็นเจ้าของ โดยคาดว่าจะเปิดในบัลติมอร์ช่วงต้นปี 2027",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "อดีตพนักงานแอปเปิ้ลที่ร่วมจัดตั้งสหกรณ์",
+        "ผู้ใช้ผลิตภัณฑ์แอปเปิ้ลและคนในชุมชนบัลติมอร์ที่ต้องการบริการซ่อม",
+        "คนทำงานที่สนใจธุรกิจสหกรณ์"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ร้านที่วางแผนให้บริการซ่อมสินค้านอกประกันและขายอุปกรณ์เสริมอาจสร้างรายได้และงานให้สมาชิกสหกรณ์เมื่อเริ่มดำเนินการ"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อกล่าวหาว่าแอปเปิ้ลปิดสาขาเพื่อตอบโต้สหภาพ",
+        "ข้อพิพาทเรื่องสิทธิย้ายสาขา",
+        "กฎหมายรัฐแมริแลนด์ที่รองรับสหกรณ์คนทำงาน",
+        "ประวัติการตั้งสหภาพและทำสัญญาจ้างร่วม"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ร้านจะเปิดได้ตามกำหนดหรือมีรายได้และกำไรเท่าไร",
+        "ค่าซ่อมจะถูกกว่าบริการของแอปเปิ้ลหรือไม่",
+        "แอปเปิ้ลจะอนุมัติให้รับซ่อมสินค้าที่ยังอยู่ในประกันหรือไม่",
+        "การปิดสาขาเป็นการตอบโต้สหภาพหรือไม่ เพราะข้อร้องเรียนยังอยู่ระหว่างพิจารณา"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+tokens used
+22,247

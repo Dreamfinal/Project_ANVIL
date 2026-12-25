@@ -1,0 +1,1314 @@
+[
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ebc8ab915ce74add8780fd2630535ec9ebf2002eb41146909c750e186dcdd85d",
+    "size": 1750
+   },
+   {
+    "name": "_คัดข่าว-0b1f3b8a80.json",
+    "sha256": "4a9114215949d4a6b3e39e9499991d85c19ecb8c3c0d906f94b05059f1b4e930",
+    "size": 9385
+   },
+   {
+    "name": "ข่าวต้นทาง-0b1f3b8a80.md",
+    "sha256": "d3d50dc1bde4137376bac43b13b26bc2e8840abb306bc23d8485a64e02f7c9e8",
+    "size": 15055
+   },
+   {
+    "name": "ใบคะแนนข่าว-0b1f3b8a80.md",
+    "sha256": "04d29ea0d4424dcc3a86159c2d27b317ca9bfc7dc511a2746ee9786682f77438",
+    "size": 5242
+   }
+  ],
+  "data": {
+   "folder": "0b1f3b8a80",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861408",
+    "title": "ภาวะตลาดหุ้นไทย:แนวโน้มดัชนีเช้าซิกแซกขึ้นรับ Sentiment บวกหุ้นเทคโลกฟื้น-TISA กำลังมา บาทแข็งหนุน Fund Flow ท่ามกลางแรงขายลดเสี่ยงก่อนหยุดยาว",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ced2795835813f4f8faf5acf556aa29b4a786c6cc72b86e81c7368f1e4ead898",
+    "size": 1631
+   },
+   {
+    "name": "_คัดข่าว-0edad48298.json",
+    "sha256": "470d8152fbb552a369027c72b76ee96b77aa8c21d7a1d1f0f7643f28f614a8ec",
+    "size": 3188
+   },
+   {
+    "name": "ข่าวต้นทาง-0edad48298.md",
+    "sha256": "51162799c558811aff487a57b398372e8c04c447fd45f9a700ce32d8a9f5940b",
+    "size": 9114
+   },
+   {
+    "name": "ใบคะแนนข่าว-0edad48298.md",
+    "sha256": "dbac93db57a863469a8662771f24e92cd08f5181e483a49ed84fcd6642d187dd",
+    "size": 2445
+   }
+  ],
+  "data": {
+   "folder": "0edad48298",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861623",
+    "title": "ก.ล.ต. กล่าวโทษอดีตผู้บริหาร WELL รวม 3 ราย กรณีปลอมสำเนาเช็ค 48 ลบ.ทำบัญชีไม่ตรงกับข้อเท็จจริง",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "e3d0ca4a67d15d3f764486ce1230bab765d2a6f9764fd6b646d9bc0a381b5463",
+    "size": 1565
+   },
+   {
+    "name": "_คัดข่าว-17b3b6e9ac.json",
+    "sha256": "76d9fbadfc40086cc8c2f45b4d623586cc12b89f7a7545d616f824aa299296a2",
+    "size": 7717
+   },
+   {
+    "name": "ข่าวต้นทาง-17b3b6e9ac.md",
+    "sha256": "fb946a69273d62fcb088230cb80a1f9e85e190b24cd6020b1e7b6fbcebafa442",
+    "size": 5343
+   },
+   {
+    "name": "ใบคะแนนข่าว-17b3b6e9ac.md",
+    "sha256": "15a1320710e1943adc4fcc4dff31a01a8d751d1578a7641ca7c37d7fc00c4d56",
+    "size": 4255
+   }
+  ],
+  "data": {
+   "folder": "17b3b6e9ac",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861448",
+    "title": "หุ้น Anthropic จ่อเข้า Nasdaq 100 วันที่ 21 ธ.ค. นี้ ลุ้นแรงซื้อจากกองทุนอิงดัชนี",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "29a0593db30b607d6d8e7e0585de5e1d3f62d751c531c16370d421b901f5219c",
+    "size": 1545
+   },
+   {
+    "name": "_คัดข่าว-275ff1e9f2.json",
+    "sha256": "d7a4cadcd59abe696be935bcb02b05c47719b304b1707a0d49f956f3d34502f7",
+    "size": 5406
+   },
+   {
+    "name": "ข่าวต้นทาง-275ff1e9f2.md",
+    "sha256": "010a68c86e499d65cf69b7e8588ccb0785b944e787418ad6da4c9ce3c832b33f",
+    "size": 5137
+   },
+   {
+    "name": "ใบคะแนนข่าว-275ff1e9f2.md",
+    "sha256": "fd4ef0d8b46b51625b585ebb5704690fa6b3dbb909c438f0ebff501c59ba26b3",
+    "size": 3861
+   }
+  ],
+  "data": {
+   "folder": "275ff1e9f2",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861447",
+    "title": "OpenAI ทำรายได้ต่ำกว่าเป้าใน Q4 หลังกระแสตอบรับโมเดล GPT-6.2 ไม่ปัง",
+    "คิว": "QA2 · คิวก"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ad4f70b9f0f9f927e38e39b1aefa5e09128ee8fb7a61e132a9a288581058f6c3",
+    "size": 1674
+   },
+   {
+    "name": "_คัดข่าว-2a1eddc65a.json",
+    "sha256": "7dbb61e47b91f33492363ac3dab09ee08ff849a6a2dbaec98e91b32209fe49cb",
+    "size": 8651
+   },
+   {
+    "name": "ข่าวต้นทาง-2a1eddc65a.md",
+    "sha256": "73507e29990393c4f3a0fc0c1a93bb2c5637671bd628eee67a324f8b4c6cb453",
+    "size": 15826
+   },
+   {
+    "name": "ใบคะแนนข่าว-2a1eddc65a.md",
+    "sha256": "9e9faa46fa4ea1a153efd6e35a5929da4758e468c6bdf6174c84fc33b6395948",
+    "size": 4439
+   }
+  ],
+  "data": {
+   "folder": "2a1eddc65a",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861419",
+    "title": "ฟินโนมีนาจ่อขายหุ้น IPO 60 ล้านหุ้น กลางธ.ค.เล็งเข้าเทรดปลายเดือนนี้ พร้อมย้ายเข้ากลุ่มเทคมี.ค.70 เป็นรายแรก",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "59f387b91f6545d15f72110a8dd7b4b0cbeab9d0322c54e9a4a9c4d4398bc2ac",
+    "size": 1608
+   },
+   {
+    "name": "_คัดข่าว-34414286a5.json",
+    "sha256": "3d18cf0bb33af3bdd7239d2930f3ba8a106a65a0bd31ade58dd4c2735b71fd3a",
+    "size": 5845
+   },
+   {
+    "name": "ข่าวต้นทาง-34414286a5.md",
+    "sha256": "9998db7f88455044881926779c3cf587e58ba6d3ac500948197fb3e3646b9331",
+    "size": 6268
+   },
+   {
+    "name": "ใบคะแนนข่าว-34414286a5.md",
+    "sha256": "b32baf9aa3ca47b2cb95f62126fef42ac397b9fbba1b8549e1725c0b1a2ea4d1",
+    "size": 3341
+   }
+  ],
+  "data": {
+   "folder": "34414286a5",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861639",
+    "title": "ราคาน้ำมันโลกร่วงกว่า 2% คลายกังวลภาวะขาดแคลนน้ำมัน หลังสหรัฐเผยสต็อกเพิ่มขึ้น",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "9f09f3fcd604e4c5e7f6d5e8479a2e5b01165b2333eab9c15d5753a3dc76ddb9",
+    "size": 1563
+   },
+   {
+    "name": "_คัดข่าว-37d6b1712b.json",
+    "sha256": "7ed015ed2d3b686d291d0c46dd39b4bc184fdafb1c18b9a8bcb31151ad1d141b",
+    "size": 7009
+   },
+   {
+    "name": "ข่าวต้นทาง-37d6b1712b.md",
+    "sha256": "24c9242178a6c5328b0028f9d7a0305b93bfcf72637143d9d507c8916c79894d",
+    "size": 4639
+   },
+   {
+    "name": "ใบคะแนนข่าว-37d6b1712b.md",
+    "sha256": "ce4de958acdbba854ff6001fb49aa982b11d816c66c1a5dfc0b93764d6c0643b",
+    "size": 3654
+   }
+  ],
+  "data": {
+   "folder": "37d6b1712b",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861442",
+    "title": "ดอลลาร์ทรงตัวเทียบเยน แม้รมว.คลังญี่ปุ่นส่งสัญญาณพร้อมแทรกแซง",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "cd217a3e32b89b0b754a98b2be6b9d62b953cbc8fee2e0e3a3fd163cb205ae26",
+    "size": 1525
+   },
+   {
+    "name": "_คัดข่าว-43a5ac25b0.json",
+    "sha256": "223deb8f9f59714c985c4992da499ce7face3b9f74d6ca7c9c8c41133563d2a6",
+    "size": 3965
+   },
+   {
+    "name": "ข่าวต้นทาง-43a5ac25b0.md",
+    "sha256": "4b4ea4dc223caac8d61b16e2e204fff781b6ae617a2bd0e0bfbe28b0c2e2bcdb",
+    "size": 7899
+   },
+   {
+    "name": "ใบคะแนนข่าว-43a5ac25b0.md",
+    "sha256": "2a2469ef13a062c3dc11db8f029e6a4dd405675a463defc3f60a1be5e0d3ae6f",
+    "size": 3123
+   }
+  ],
+  "data": {
+   "folder": "43a5ac25b0",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861668",
+    "title": "Google - Mozilla เร่งปรับระบบเข้ารหัส P-256 รับมือภัยคุกคามจาก AI",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "f4abfd39ebf794eba7a012937855ec005e9cc2a368a68e61a8b0cc1df7f35adb",
+    "size": 1570
+   },
+   {
+    "name": "_คัดข่าว-463772efe1.json",
+    "sha256": "44d85c41517373649891cf6fd3264e96c641ebff17fbd55c167fbf7b5cbdd00b",
+    "size": 9990
+   },
+   {
+    "name": "ข่าวต้นทาง-463772efe1.md",
+    "sha256": "3448f9430f0efd576d17e432d8334b2ec8fd413d35318b580921e5ec5fb84322",
+    "size": 9452
+   },
+   {
+    "name": "ใบคะแนนข่าว-463772efe1.md",
+    "sha256": "eb3908ca06dade8bc35d20fb1f76810118d8e72e63a166b7f8b19357c9798879",
+    "size": 5176
+   }
+  ],
+  "data": {
+   "folder": "463772efe1",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861650",
+    "title": "ภาวะตลาดหุ้นนิวยอร์กดาวโจนส์ปิดลบ 396.08 จุด หุ้น Nvidia-หุ้น AI ร่วงฉุดตลาด",
+    "คิว": "QA1 · คิวก ติดกระแส"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ebd644c6d74939aa1904581c036cd3b8b4dd48121971b6d6b1ad0acf24684b3c",
+    "size": 1738
+   },
+   {
+    "name": "_คัดข่าว-471a880b57.json",
+    "sha256": "ec0a1311bf88171784235e80960106b748b7a5ac3d6c2bbc7b7c1041d0cc70e2",
+    "size": 11519
+   },
+   {
+    "name": "ข่าวต้นทาง-471a880b57.md",
+    "sha256": "60786ef7c5b6025c1eb8dc88bb5af3a61a3b65558cf4e8c0a368d0a3939b4fa3",
+    "size": 8402
+   },
+   {
+    "name": "ใบคะแนนข่าว-471a880b57.md",
+    "sha256": "bf9109b736da42c5ae4cbb14c910ed46125f01e7aad0d912a58b7d4563b142d6",
+    "size": 6575
+   }
+  ],
+  "data": {
+   "folder": "471a880b57",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861502",
+    "title": "ตลท.การันตีพื้นฐานหุ้นไทยแกร่ง กำไร บจ. 9 เดือนโตเกือบ 30% เก็งวอลุ่มทั้งปีพุ่ง 60% ลุ้น ธ.ค. ฟื้นรับ Thai ESG ปีสุดท้าย จับตาภาษีสหรัฐฯ-เฟด",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "16d8cc41134e1aa5ec6d8b3b1f825119ffdf0c88d388594bc51bed54c5207fef",
+    "size": 1569
+   },
+   {
+    "name": "_คัดข่าว-506213fe06.json",
+    "sha256": "0f99a491c4bf5ab010bf51808c8e4b7f109abfa0b73ed3383f1e40d7c6c2e2df",
+    "size": 4247
+   },
+   {
+    "name": "ข่าวต้นทาง-506213fe06.md",
+    "sha256": "9e5f9be6861dbd575471755dc8ff8703553ddcbe06ab62d5d2ae796363ad0fcc",
+    "size": 5711
+   },
+   {
+    "name": "ใบคะแนนข่าว-506213fe06.md",
+    "sha256": "0caca67d5ecd2760e165340dc6a14b9dfe9ff8c5735b059047966b55ad742392",
+    "size": 2663
+   }
+  ],
+  "data": {
+   "folder": "506213fe06",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861658",
+    "title": "หุ้น Nvidia ร่วง 7.8% หลังมีข่าวอาจยื่นรายงานผลประกอบการรายไตรมาสล่าช้า",
+    "คิว": "QA1 · คิวก ติดกระแส"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "0b9e80024e04b138773e83e0381f6cce1a70a2271488076e008c7acf2fd32d65",
+    "size": 1620
+   },
+   {
+    "name": "_คัดข่าว-575b325824.json",
+    "sha256": "fdd9d7a1eb9f1acb80a2f5c448eebbba01b027630415da610f4b5153c8161b3b",
+    "size": 7452
+   },
+   {
+    "name": "ข่าวต้นทาง-575b325824.md",
+    "sha256": "ef38f54d9cfffcd25400c1562d28c7b2ab4c09f039fc7a95492a609e036b1ccc",
+    "size": 4644
+   },
+   {
+    "name": "ใบคะแนนข่าว-575b325824.md",
+    "sha256": "6940502c3a7959ac5f3a37a3584f4cb095f9eff0d597e90c3ec0c8382fe569b2",
+    "size": 4145
+   }
+  ],
+  "data": {
+   "folder": "575b325824",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861523",
+    "title": "ภาวะตลาดหุ้นโตเกียว: นิกเกอิปิดร่วง 2.70% หลุดแนว 60,000 จุด หลังมีข่าวรายได้ OpenAI ต่ำกว่าเป้า",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "00682db88557ffece7976339af2716ef77a7c0aca80a39a4fc28efafbd7933b7",
+    "size": 1650
+   },
+   {
+    "name": "_คัดข่าว-6050d84b02.json",
+    "sha256": "c5b54dc9c3ca4a319374c0b539a5993b747bd68b3bdbd4de2ed2c65665f26ab8",
+    "size": 8810
+   },
+   {
+    "name": "ข่าวต้นทาง-6050d84b02.md",
+    "sha256": "10863e05b9117e3c38c7dff7388618f1b9e6814307467a0f36c290afb401d9d9",
+    "size": 19990
+   },
+   {
+    "name": "ใบคะแนนข่าว-6050d84b02.md",
+    "sha256": "f563acade1062eb438e7fa3d7ded592b6f95437766f2246f464f7664a285307b",
+    "size": 4806
+   }
+  ],
+  "data": {
+   "folder": "6050d84b02",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861633",
+    "title": "นายกฯ กดปุ่ม 3 โครงการ ช่วยไทยพลัส ชู E20-B20 หนุนพลังงานชีวภาพ ตั้งเป้าดันรายได้เกษตรกร 1.15 แสนล้าน/ปี",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "f810e9e1287a2114ee042e304da65c49e8b9cb5809a37402af3ecb23d1cf229f",
+    "size": 1563
+   },
+   {
+    "name": "_คัดข่าว-6064b568e5.json",
+    "sha256": "05844c4b4e2e9002310f3bcae3a456df737425b5105d12983a9b57d8546c9a23",
+    "size": 7483
+   },
+   {
+    "name": "ข่าวต้นทาง-6064b568e5.md",
+    "sha256": "4c7371f03206d69eaba9cf2b09b1f25febbc52f80badb4191b131520703d403f",
+    "size": 8532
+   },
+   {
+    "name": "ใบคะแนนข่าว-6064b568e5.md",
+    "sha256": "331861060f31bc2e39e9c7974ecb59189453feb94e580747705f93ff853e1a51",
+    "size": 3992
+   }
+  ],
+  "data": {
+   "folder": "6064b568e5",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861618",
+    "title": "พาณิชย์ กางมาตรการบริหารผลไม้ปี 70 ตั้งเป้า 7.5 แสนตัน ดันส่งออกโต 5%",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "526c2d4f961f5d500d104569cc70c1aa1379db817f5aabc9bcc2f841e9df86c2",
+    "size": 1560
+   },
+   {
+    "name": "_คัดข่าว-6171440528.json",
+    "sha256": "0f6f7811d984152e124c8e37ccd1fb66fd8a2b17be93add98dd769f469e23624",
+    "size": 3688
+   },
+   {
+    "name": "ข่าวต้นทาง-6171440528.md",
+    "sha256": "468ab682ee1019fea82b13bd6b2a779fca00cc93c1667e8adb3844558036ad4e",
+    "size": 7251
+   },
+   {
+    "name": "ใบคะแนนข่าว-6171440528.md",
+    "sha256": "85e258dc6ef03bd1143beb1a80a6d00b00942e6196bcb1dd0c848d55195d142b",
+    "size": 2915
+   }
+  ],
+  "data": {
+   "folder": "6171440528",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861624",
+    "title": "ก.ล.ต.ตีตกคำขอ MVP เลื่อนส่งงบปี 68 ฉบับแก้ไข ย้ำกำหนดเดิมภายใน 4 ธ.ค.69",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "88121d0bdb0185ea870635da31555093f492b82b8f3ed68661ec868f5ddf395c",
+    "size": 1581
+   },
+   {
+    "name": "_คัดข่าว-643e0a081b.json",
+    "sha256": "63f3938524302c63de2dd7c795185178592bfae2a05bba24bd83db13fc0dab94",
+    "size": 8325
+   },
+   {
+    "name": "ข่าวต้นทาง-643e0a081b.md",
+    "sha256": "fc0e972c4d7b90ea26206e2bd20b68a16c40a9d096aca4e83d6cf1e9c3cba872",
+    "size": 6869
+   },
+   {
+    "name": "ใบคะแนนข่าว-643e0a081b.md",
+    "sha256": "e1892fbbe1d054731b71f88c197dfca16c610c155840bf3c4d22510c7b4a6501",
+    "size": 4962
+   }
+  ],
+  "data": {
+   "folder": "643e0a081b",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861426",
+    "title": "Nvidia เร่งแจกหุ้นพิเศษให้พนักงาน หวังสกัดบุคลากรไหลออกหลังราคาหุ้นทรุด",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "c3b7a7387ff8e6221efb0e0f827685dc42b56c4f5f4eeff6fd18b458799d23d0",
+    "size": 1569
+   },
+   {
+    "name": "_คัดข่าว-666ac0659c.json",
+    "sha256": "fe83e61a9e5cb119f5d245b3ca4627c76481c828f355336fd0fe895a47d6ccf5",
+    "size": 4520
+   },
+   {
+    "name": "ข่าวต้นทาง-666ac0659c.md",
+    "sha256": "6662d9a2e70a619b28b675182357ed39c88ce8c02f3fe66ea68810b5aeb33446",
+    "size": 8161
+   },
+   {
+    "name": "ใบคะแนนข่าว-666ac0659c.md",
+    "sha256": "7014fe6c4342de47763636f71162102eba11a609d44fdebcff50ea66732cbea7",
+    "size": 2790
+   }
+  ],
+  "data": {
+   "folder": "666ac0659c",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861415",
+    "title": "TTB ยัน ING ขายหุ้นเกลี้ยงพอร์ต ไม่กระทบทิศทางกลยุทธ์-การดำเนินธุรกิจ",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ed5ba4f8a23d50b3a2ea62872fa8f941c63b057a4f091fa451a4b3278237e137",
+    "size": 1696
+   },
+   {
+    "name": "_คัดข่าว-6a51464666.json",
+    "sha256": "adf3bf8c5eb4048481afaac3896f6421cad4bb065638d3bc2f17396095ce843b",
+    "size": 7792
+   },
+   {
+    "name": "ข่าวต้นทาง-6a51464666.md",
+    "sha256": "c59fb19f775e77d8c5b8992135f37bc30b678d378b69ce1fb39323a316a33c3a",
+    "size": 15658
+   },
+   {
+    "name": "ใบคะแนนข่าว-6a51464666.md",
+    "sha256": "801fc34930f961d90e750b9fade01eb0b60270e1694abe090c0a4b73dc30b1dc",
+    "size": 4362
+   }
+  ],
+  "data": {
+   "folder": "6a51464666",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861491",
+    "title": "ผู้ว่า ธปท.ปักธงออก 10 โครงการแก้หนี้ปี 70 หวังพลิกสินเชื่อ SMEs กลับเป็นบวกฟื้นจากติดลบ 17 ไตรมาส ชี้ GDP ปีหน้ามีลุ้น Upside",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "b901dab79bd48aa1cc7b6e0b75885312a78e711b8af6c099c4ce48af082dc4d7",
+    "size": 1671
+   },
+   {
+    "name": "_คัดข่าว-7596b36dd5.json",
+    "sha256": "72f8171117a4c5fa7e67d60c94d5eaa9c0bcd4f5798f1d39f304cacc6d97a0ce",
+    "size": 10789
+   },
+   {
+    "name": "ข่าวต้นทาง-7596b36dd5.md",
+    "sha256": "7be3cbe9a3dc4f2cf4083c2f3c3580b583cb5e92a07748106df80797c420bddb",
+    "size": 14130
+   },
+   {
+    "name": "ใบคะแนนข่าว-7596b36dd5.md",
+    "sha256": "d9841c56e8802087432fcac94e07507b71a8dfa9bd6cf49996c1cb2838dd2d86",
+    "size": 5829
+   }
+  ],
+  "data": {
+   "folder": "7596b36dd5",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861509",
+    "title": "บอร์ดกลั่นกรองฯ เคาะปรับเกณฑ์โซลาร์ภาคประชาชน เพิ่มเงินอุดหนุน-ลดขนาดแผง-หั่นแบงก์การันตี ชงครม. 8 ธ.ค.",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "602db68e46ecc11877442e03b777de44563be780520d1c7f87099ad360f5890c",
+    "size": 1530
+   },
+   {
+    "name": "_คัดข่าว-767159b5f1.json",
+    "sha256": "8e08089139668c17d411f57b7ac9288f60213c95837d292e52d828524d4a0bc4",
+    "size": 8363
+   },
+   {
+    "name": "ข่าวต้นทาง-767159b5f1.md",
+    "sha256": "81dabf4ce845bb2079c9a17caa9e31e606a952343e49caf991ea3081ca7b2425",
+    "size": 4359
+   },
+   {
+    "name": "ใบคะแนนข่าว-767159b5f1.md",
+    "sha256": "3458a13526b4da160bf2a4220c8fb197f8259e22994a72bc6db91df35efd357b",
+    "size": 4110
+   }
+  ],
+  "data": {
+   "folder": "767159b5f1",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861637",
+    "title": "ราคาทองโลกร่วงเกือบ 100 ดอลล์ หลุด $3,700 ดอลล์แข็งทุบตลาด",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "5dc0583da3c5893237a5612c87b224f95e6a39d3a184430b6040bbcf53892e10",
+    "size": 1541
+   },
+   {
+    "name": "_คัดข่าว-7b46369d8f.json",
+    "sha256": "aba054b14d4246767a8c06669e7e707dcf0e365feae422ee68020785f57f29c0",
+    "size": 9128
+   },
+   {
+    "name": "ข่าวต้นทาง-7b46369d8f.md",
+    "sha256": "0c8d83675bf913c75003a21a5935c5192c19c1eb4cd134eaf8496fe9ae215be3",
+    "size": 4578
+   },
+   {
+    "name": "ใบคะแนนข่าว-7b46369d8f.md",
+    "sha256": "ca94a6f80565bb51933ab0f3f689af3285b60e7eded438d22d0f1b851a32fcb7",
+    "size": 5004
+   }
+  ],
+  "data": {
+   "folder": "7b46369d8f",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861492",
+    "title": "ดัชนี Nasdaq ฟิวเจอร์ร่วง 2.5% กังวลข่าว OpenAI ทำรายได้ต่ำกว่าเป้า",
+    "คิว": "QA2 · คิวก"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "a9935f627034136258ed312ca329a22a3768cf8ae40a43b27f12f6b852b2a853",
+    "size": 1572
+   },
+   {
+    "name": "_คัดข่าว-7c89623218.json",
+    "sha256": "7c921832cb3bad1ad17cbb539aa60b00f85e0951e7e117a2369446fec2577d17",
+    "size": 6216
+   },
+   {
+    "name": "ข่าวต้นทาง-7c89623218.md",
+    "sha256": "8d9e5189a59b20db1af7cdcc065e44aaa21d74b34cfc5d287828b6c8ea409b26",
+    "size": 8807
+   },
+   {
+    "name": "ใบคะแนนข่าว-7c89623218.md",
+    "sha256": "96984e1d31edbe904387de8a0b463197bf66d5c5b3a11404f088a10b0245b76f",
+    "size": 3715
+   }
+  ],
+  "data": {
+   "folder": "7c89623218",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861365",
+    "title": "ภาวะตลาดน้ำมันน้ำมัน WTI ปิดลบ $2.63 กังวลสต็อกน้ำมัน-การผลิตสหรัฐฯ พุ่ง",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "c1aaee562d2914e442fc4d0b3541712a9f8feb988b11b5156f6be5068854b112",
+    "size": 1637
+   },
+   {
+    "name": "_คัดข่าว-82062e014a.json",
+    "sha256": "7dcb42b73005c6263a425f449b7bf655f9a4cf5d40c91c5bb37d78f21ba3ed92",
+    "size": 9230
+   },
+   {
+    "name": "ข่าวต้นทาง-82062e014a.md",
+    "sha256": "cd1440d1294432f9ab742a931e3ba9b20da62d03dea25c54fec248dbb489511d",
+    "size": 6351
+   },
+   {
+    "name": "ใบคะแนนข่าว-82062e014a.md",
+    "sha256": "0b576efaac37f2551cb710e59667d9bdab3a5426316f1e08625f43c85a51ef92",
+    "size": 5213
+   }
+  ],
+  "data": {
+   "folder": "82062e014a",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861609",
+    "title": "ภาวะตลาดหุ้นไทย:ปิดลบ 9.85 จุด แรงขาย DELTA -อิเล็กฯถ่วง กังวล AI ไม่รุ่ง จับตาประชุมเฟดสัปดาห์หน้า",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "20f9b96b2dd6fe848bac3c2f2a5e11db6acf5e66fcc9d5ac205624448b9d986b",
+    "size": 1661
+   },
+   {
+    "name": "_คัดข่าว-8711708f19.json",
+    "sha256": "88f6c1d773b66d48be68a5f7003e6b462f6d7fff5442ff270b4517755810fd31",
+    "size": 7976
+   },
+   {
+    "name": "ข่าวต้นทาง-8711708f19.md",
+    "sha256": "867a9e8720127f2906f47ce6d5fda0db76f166aeef5f8ae9dc970b06e7badf27",
+    "size": 23802
+   },
+   {
+    "name": "ใบคะแนนข่าว-8711708f19.md",
+    "sha256": "0fd674938fffcbc7387ee7a44baeca9e5291165feaa7befbdc59ea58fecef0a6",
+    "size": 4569
+   }
+  ],
+  "data": {
+   "folder": "8711708f19",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861635",
+    "title": "พร้อมแล้ว! 3 มาตรการ ช่วยไทยพลัส รถเก่าแลกรถใหม่-มอเตอร์ไซค์ EV-เปลี่ยนอะไหล่ เตรียมเปิดใช้สิทธิ 4 ม.ค.70",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "43deb27022f9093e70a7996498e876d1e8058adafc6303681ec6e3fc207951df",
+    "size": 1544
+   },
+   {
+    "name": "_คัดข่าว-87670ac564.json",
+    "sha256": "8e59e6b91a794aa4147cde08f0cc36a70a8db8ea1340da55e8712f51fdf72e1b",
+    "size": 9925
+   },
+   {
+    "name": "ข่าวต้นทาง-87670ac564.md",
+    "sha256": "94f3a0e42f48fab57fc874249af985581e35d8b89b01bc7e2fdd85cb3a4acabc",
+    "size": 7039
+   },
+   {
+    "name": "ใบคะแนนข่าว-87670ac564.md",
+    "sha256": "7e21063fca20e9d4ce42c3fe48c128abf2ffbe31f7fca981a4f6c7c4c595c41a",
+    "size": 4959
+   }
+  ],
+  "data": {
+   "folder": "87670ac564",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861370",
+    "title": "World Marketsสรุปภาวะตลาดหุ้น น้ำมัน ทองคำ และตลาดเงินต่างประเทศ",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "f0bdd0866ba90a77e59cb0980025a904669add40297f34e6cedb0a14e29884e5",
+    "size": 1609
+   },
+   {
+    "name": "_คัดข่าว-8b1e0556de.json",
+    "sha256": "e7f405880007a808fd900eb225c2967c54051df0ef9c78414ff77303a76eefe6",
+    "size": 4726
+   },
+   {
+    "name": "ข่าวต้นทาง-8b1e0556de.md",
+    "sha256": "73212e94a13f6e1b65bc8621a9134dd43f89a2d9606a5aba9bf8b66347341e05",
+    "size": 4833
+   },
+   {
+    "name": "ใบคะแนนข่าว-8b1e0556de.md",
+    "sha256": "a86a7ac3e887c81c0ff4b2e0ccf71cff0c5dc8fe7932e4d642aa1339c9b73c84",
+    "size": 2993
+   }
+  ],
+  "data": {
+   "folder": "8b1e0556de",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861501",
+    "title": "AirAsia เตรียมเก็บค่าธรรมเนียมคาร์บอนทุกเที่ยวบินระหว่างประเทศ 2-15 ริงกิต เริ่ม 15 ม.ค. 70",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "f8d280b2b7eaaf6c07ec09eb043c5ac86d0261602c64d7e4cb8b8ea180bde55a",
+    "size": 1604
+   },
+   {
+    "name": "_คัดข่าว-8b943917b3.json",
+    "sha256": "92e40fcc3a4c1286d93dec05b44a3c98666aac72f902ae4ecdeab111241a1b8c",
+    "size": 6426
+   },
+   {
+    "name": "ข่าวต้นทาง-8b943917b3.md",
+    "sha256": "d74a1d676a3c240225b111612c50b148b2de7e80b3d6d26153d581a50998615d",
+    "size": 7896
+   },
+   {
+    "name": "ใบคะแนนข่าว-8b943917b3.md",
+    "sha256": "76922594719f2e64eb8f327fef50a45c63e3760a13c59e78726c0f4656175ee8",
+    "size": 3893
+   }
+  ],
+  "data": {
+   "folder": "8b943917b3",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861421",
+    "title": "เจนเซน หวง ยอมรับชิป Nvidia รั่วไหลเข้าจีน แต่ยืนยันไม่เคยให้ข้อมูลลับแก่ อลิซ หวง",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ecd232e2ba4e716c87746f0fa9f0da465671d97eb9b94ac8f4acfaecc15dc06c",
+    "size": 1544
+   },
+   {
+    "name": "_คัดข่าว-98eba9c723.json",
+    "sha256": "db7a9de7a344c6b4f5a4de9bca74acef12e035e5b9f3b06c526c75717f3e475b",
+    "size": 4505
+   },
+   {
+    "name": "ข่าวต้นทาง-98eba9c723.md",
+    "sha256": "8b70d948538cb9896bedf78d56f1c893d6a01f771d9be674323e68d41a44d0e0",
+    "size": 1954
+   },
+   {
+    "name": "ใบคะแนนข่าว-98eba9c723.md",
+    "sha256": "ab72f0b1c2b341b58d4a4bb0bc60190bfd92689cec51ea89724ce54c82ec5957",
+    "size": 2699
+   }
+  ],
+  "data": {
+   "folder": "98eba9c723",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861660",
+    "title": "ทองพุ่งพรวด!! ราคาในประเทศเปิดเช้านี้ ปรับขึ้นแรงบาทละ 2,100",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "65305e7cfde8ea8c5b530932e723ed1866c9e7c78d499459171ce6d96faf1207",
+    "size": 1592
+   },
+   {
+    "name": "_คัดข่าว-b1be206363.json",
+    "sha256": "be93a5abd7f2c70f8957ab437089c777ee370192b10b9c2a27c4dfa6600026a6",
+    "size": 10197
+   },
+   {
+    "name": "ข่าวต้นทาง-b1be206363.md",
+    "sha256": "adfc3459cc599335a627d8221763b01f5262bf16ac3aea3dd2a663b5e89de88b",
+    "size": 5283
+   },
+   {
+    "name": "ใบคะแนนข่าว-b1be206363.md",
+    "sha256": "afdc4235c68bbb256516a5f8af2c88403bfcb6aa05c229ac954cd7fda4f81234",
+    "size": 5534
+   }
+  ],
+  "data": {
+   "folder": "b1be206363",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861406",
+    "title": "ตลาดหุ้นเกาหลีใต้พุ่ง 2.6% จ่อเข้าสู่ตลาดกระทิงรอบ 3 ของปี รับแรงซื้อหุ้นชิป",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "83c8f49d83d9e74cd5df4518cd3c7246b8ec76d9de7491768965d08e9be1e675",
+    "size": 1584
+   },
+   {
+    "name": "_คัดข่าว-b59f4e54dc.json",
+    "sha256": "4fef8d3f983ea67c7a97ed758b6652027e2ed58e2204032a66615330503518a7",
+    "size": 10187
+   },
+   {
+    "name": "ข่าวต้นทาง-b59f4e54dc.md",
+    "sha256": "0e3dbb1a8e7479ca1d4e0878607c525613b1eb68a59a3104eb0f7e4adb0730ec",
+    "size": 5032
+   },
+   {
+    "name": "ใบคะแนนข่าว-b59f4e54dc.md",
+    "sha256": "bef1e09137860e5973dd5f59230566f5e7ffaa6dba31e6efeff7389a04566d04",
+    "size": 5181
+   }
+  ],
+  "data": {
+   "folder": "b59f4e54dc",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861511",
+    "title": "ภาวะตลาดหุ้นเกาหลีใต้: หุ้นโซลปิดดิ่งกว่า 5% วิตก OpenAI ทำรายได้ต่ำกว่าเป้า",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "ad195ed76025fb407830ea76f37f4db2e7a83325ee589ab0f9eef63bcc081cae",
+    "size": 1588
+   },
+   {
+    "name": "_คัดข่าว-b5d65ff60b.json",
+    "sha256": "dadaa8ffcf9de10b86e9d928cb9b52dacd96e0d50309160c637406d99cd91ff9",
+    "size": 11394
+   },
+   {
+    "name": "ข่าวต้นทาง-b5d65ff60b.md",
+    "sha256": "245d3e5115016fe2cb0ccec9853d4106d49b588cf5044951f81f8544a58b7411",
+    "size": 6443
+   },
+   {
+    "name": "ใบคะแนนข่าว-b5d65ff60b.md",
+    "sha256": "b9fc5712cc906ad3fa239938fc56df7ed2803de243183da6fcdc5ba0eff6370e",
+    "size": 6514
+   }
+  ],
+  "data": {
+   "folder": "b5d65ff60b",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861667",
+    "title": "บล.กสิกรฯ คาดดัชนีหุ้นไทยสัปดาห์หน้า 1,415-1,500 จับตาประชุมเฟด-ปัญหาตอ.กลาง-Fund Flow",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "c6af235ed9d74c5696df55973395e5da4f5e7eb9ab9578cea48e46f9dc6f3717",
+    "size": 1589
+   },
+   {
+    "name": "_คัดข่าว-b84d2c7dbf.json",
+    "sha256": "716a8200529dd465221f2cc730922a58363502c7edc1b23a605c35dd57ffbb50",
+    "size": 7981
+   },
+   {
+    "name": "ข่าวต้นทาง-b84d2c7dbf.md",
+    "sha256": "0b3414d456efda317417ec679f162823cc7b82a8a788e5d87797d331062ca400",
+    "size": 9521
+   },
+   {
+    "name": "ใบคะแนนข่าว-b84d2c7dbf.md",
+    "sha256": "527463085e5e276798fabb6917e93c5fdb420525d4ecad52bca269f3c612444c",
+    "size": 4551
+   }
+  ],
+  "data": {
+   "folder": "b84d2c7dbf",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861622",
+    "title": "ผู้จัดการ ตลท.เดินหน้าดัน TISA เป็นโครงการถาวร เผยผลใช้ Uptick Rule กดยอด Short Sell วูบชัด",
+    "คิว": "QA2 · คิวก"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "2734d7b22719761fb213e1cdd29f7cfcc1a8009cdac82ebc9b2ff24aef73abdc",
+    "size": 1518
+   },
+   {
+    "name": "_คัดข่าว-c3021ea5b1.json",
+    "sha256": "f8adef034af22a0d1fc2d776840f5302cb1d6f52376d59ee25c95cb167fa8542",
+    "size": 4528
+   },
+   {
+    "name": "ข่าวต้นทาง-c3021ea5b1.md",
+    "sha256": "b5e7aff8b8af18ba10f64bec0d02b28cbf8157a5b7093accde414b02c3c6d202",
+    "size": 1477
+   },
+   {
+    "name": "ใบคะแนนข่าว-c3021ea5b1.md",
+    "sha256": "c30d970b34710ea1e46cfb5d90174fb296d44b5b94aa55a8a3fcaf4fd1c91d15",
+    "size": 2841
+   }
+  ],
+  "data": {
+   "folder": "c3021ea5b1",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861474",
+    "title": "BIG LOTรายการซื้อขายบิ๊กล็อตตลาดหุ้นไทยเช้านี้ (By Time)",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "991974f66ac117f1bfe8b5536d24b2d1de58394c6831125728ac23b8f488c6a2",
+    "size": 1554
+   },
+   {
+    "name": "_คัดข่าว-c5e6c47ca7.json",
+    "sha256": "8f51b274cde5d2df3bafd793cc60b7bf114471dcc583bcf41f3c6be41df39bea",
+    "size": 4446
+   },
+   {
+    "name": "ข่าวต้นทาง-c5e6c47ca7.md",
+    "sha256": "71aee397f70aaf8906caec8b0a72d95b2f25da0fd0b8d10ebe500770c978d71f",
+    "size": 6255
+   },
+   {
+    "name": "ใบคะแนนข่าว-c5e6c47ca7.md",
+    "sha256": "430ee54a6eb8741789f596e15143cf8c6f2f26511b73ba66aa8ce8a4e72752f9",
+    "size": 2939
+   }
+  ],
+  "data": {
+   "folder": "c5e6c47ca7",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861527",
+    "title": "มองมุมต่าง: ก.ล.ต. คุมเข้ม Short SellSBL เปิด 6 ข้อปฏิบัติที่โบรกฯต้องทำ!!",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "5824be9609469425df43277d9121c33836b186b4f6bf9b3c1e531744505b2cf1",
+    "size": 1614
+   },
+   {
+    "name": "_คัดข่าว-ca7a5cc79c.json",
+    "sha256": "e030d1150387e7e0bea7c7e92c9f9415c7564d766eb913a3750c75cb529cd0a0",
+    "size": 7054
+   },
+   {
+    "name": "ข่าวต้นทาง-ca7a5cc79c.md",
+    "sha256": "8618a88332d65673529e6b32d3dec17ca2473e6894befdc68ef6ac5d4ef94ec6",
+    "size": 20009
+   },
+   {
+    "name": "ใบคะแนนข่าว-ca7a5cc79c.md",
+    "sha256": "f09618ee81a7cf77300e1264e559261ce9dc6e1c41645fd5db4ed7131b10fa90",
+    "size": 3740
+   }
+  ],
+  "data": {
+   "folder": "ca7a5cc79c",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861615",
+    "title": "SCB EIC ห่วงหนี้เสียพุ่ง เปิด 4 สัญญาณเตือนภัย รายได้ไม่พอใช้-ผิดนัดหนี้เพิ่ม-แห่ผ่อน BNPL",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "96b9affa133990bb2104bb6828362bdc6310be51c21d68c0f183671339a438c3",
+    "size": 1633
+   },
+   {
+    "name": "_คัดข่าว-dd3d7c6ed5.json",
+    "sha256": "1a0269887e2201e997ab389ab112fcb8d1a4fa54a26ea72953b023e0671f8e0c",
+    "size": 6145
+   },
+   {
+    "name": "ข่าวต้นทาง-dd3d7c6ed5.md",
+    "sha256": "c3b148b1cb7a5b3d6714a2c69f260aa6588d6be31a6500bad34637d310609b2b",
+    "size": 4989
+   },
+   {
+    "name": "ใบคะแนนข่าว-dd3d7c6ed5.md",
+    "sha256": "ecaffee23cf0303b975512466d84b942a2f4ca76ef862ff819d52b1d4c6c8620",
+    "size": 3567
+   }
+  ],
+  "data": {
+   "folder": "dd3d7c6ed5",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861478",
+    "title": "ภาวะตลาดหุ้นไทยปิดเช้าลบ 9.79 จุด ปรับลงตามตลาดเอเชีย DELTA ฉุดราว 8 จุด-ขายลดเสี่ยงก่อนหยุดยาว",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "efc79ef027c1d784a971d61b4b0e5af5456f9ebcdc98513203f76e0ec112c1b4",
+    "size": 1631
+   },
+   {
+    "name": "_คัดข่าว-e4359b0b98.json",
+    "sha256": "d3b4a9b50a758cb18d9cf8f5a1c5d70810bb9d3faedf1281d7387d1159b3e45d",
+    "size": 10319
+   },
+   {
+    "name": "ข่าวต้นทาง-e4359b0b98.md",
+    "sha256": "62bd0c8a5b0de7780f9be9777df47a45e2ec764fb984874f307d2f2af362bdca",
+    "size": 7222
+   },
+   {
+    "name": "ใบคะแนนข่าว-e4359b0b98.md",
+    "sha256": "fe630775dab24e413a7de65ef4e21dc7ce5f85122bab0f2a7bda507d1707f804",
+    "size": 5366
+   }
+  ],
+  "data": {
+   "folder": "e4359b0b98",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861368",
+    "title": "ภาวะตลาดทองคำนิวยอร์ก: ทองปิดพุ่ง $91.40 กังวลภัยคุกคามไซเบอร์หนุนแรงซื้อสินทรัพย์ปลอดภัย",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "e5a56972e10fbd6dca0cbe4ceaa332f9f605da113c812bf12f98754ec41973c6",
+    "size": 1632
+   },
+   {
+    "name": "_คัดข่าว-e835d2e489.json",
+    "sha256": "1e9bded74feb41ffb5766dccc9bcdbeaef1cba2b83cdea7898a228f41f6685d8",
+    "size": 9486
+   },
+   {
+    "name": "ข่าวต้นทาง-e835d2e489.md",
+    "sha256": "2c076c9e1e9f1e39e6d135a9c2f11395ceea98640b814345d356632a40e7eecc",
+    "size": 4557
+   },
+   {
+    "name": "ใบคะแนนข่าว-e835d2e489.md",
+    "sha256": "a5f9c7d12ad37d8c792d8e90eb59dbd92f5a8c3a388b678bf49ec267c56e7bd9",
+    "size": 4522
+   }
+  ],
+  "data": {
+   "folder": "e835d2e489",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861389",
+    "title": "ตลาดหุ้นเอเชียเปิดบวกส่วนใหญ่ หุ้นกลุ่มชิปพุ่งตามวอลล์สตรีท จับตาข้อมูลจ้างงานสหรัฐฯ",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "dff9d279665fc7e8f83a8da8377dbc705007356a262afb47ac4ff534c5598412",
+    "size": 1636
+   },
+   {
+    "name": "_คัดข่าว-ec4be7d78c.json",
+    "sha256": "c89602659b4d368cc05ed485b63fab3b8b975ec812808a30da2fa2f39fe71c3f",
+    "size": 8344
+   },
+   {
+    "name": "ข่าวต้นทาง-ec4be7d78c.md",
+    "sha256": "4a8839c28d8df2e9ec981b0996c7c6c38071975cac88c63e0fc66dab6d713024",
+    "size": 5152
+   },
+   {
+    "name": "ใบคะแนนข่าว-ec4be7d78c.md",
+    "sha256": "4a102b923acca5f224aec7ddb522fbfe30d3a76abb74b000dac0bea026ffde05",
+    "size": 5047
+   }
+  ],
+  "data": {
+   "folder": "ec4be7d78c",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861489",
+    "title": "ตลาดหุ้นเกาหลีใต้หยุดรับคำสั่งขายชั่วคราว หลังดัชนีร่วงหนักจากข่าว OpenAI ทำรายได้พลาดเป้า",
+    "คิว": "QA2 · คิวก"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "bbfc0e31efd2182e2f94f9666bffa5f00a52c65b3fe245f11e63cc08314918a1",
+    "size": 1668
+   },
+   {
+    "name": "_คัดข่าว-ee5d1ace56.json",
+    "sha256": "a1cbd2a51d2a46c8c47e6aefe179b0f57973b49d45d276eabd3e9aabb8362243",
+    "size": 9914
+   },
+   {
+    "name": "ข่าวต้นทาง-ee5d1ace56.md",
+    "sha256": "96534bb13f75c057e4d2d48ef69b75a073404531ad70471d11ae73834577904e",
+    "size": 8629
+   },
+   {
+    "name": "ใบคะแนนข่าว-ee5d1ace56.md",
+    "sha256": "19f3665616964b06f3c7de3e14a055331981374f842ec9a794c16c7de768c6d4",
+    "size": 5135
+   }
+  ],
+  "data": {
+   "folder": "ee5d1ace56",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861654",
+    "title": "ภาวะตลาดหุ้นยุโรป: หุ้นยุโรปปิดทรงตัว แต่บวกต่อเป็นสัปดาห์ที่ 2 นลท.โยกเงินหนีแรงเทขายหุ้น AI ในสหรัฐฯ",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "26784a540bc4af6cdbfc79f326102628c067670345e0e607518dc384a434a419",
+    "size": 1617
+   },
+   {
+    "name": "_คัดข่าว-fd3bc9c100.json",
+    "sha256": "8e510969f75f9b64eb2dd6dbd91a39a455f71f3241271bf83ec9ccae4cf82523",
+    "size": 10196
+   },
+   {
+    "name": "ข่าวต้นทาง-fd3bc9c100.md",
+    "sha256": "262a02f3a90b836fc45b49a2000897b6b9d3b0de0003a2180c9ea0861483bc94",
+    "size": 7788
+   },
+   {
+    "name": "ใบคะแนนข่าว-fd3bc9c100.md",
+    "sha256": "e68a898c1ad588d143ad207387c6fffd61504078c71f9c20a2c03cb34fe029d6",
+    "size": 5086
+   }
+  ],
+  "data": {
+   "folder": "fd3bc9c100",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12861443",
+    "title": "เงินเฟ้อ พ.ย. เพิ่ม 3.13% ชะลอจากเดือนก่อน แม้น้ำมัน-อาหารจานเดียวปรับขึ้น คาดปีหน้า 0.6-1.6%",
+    "คิว": "QA2 · คิวก"
+   }
+  }
+ }
+]

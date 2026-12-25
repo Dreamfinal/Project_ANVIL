@@ -1,0 +1,63 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B1",
+        "ผล": "ได้บางส่วน",
+        "คำตอบสั้น": "หลักฐานที่ตรวจพบยืนยันว่า YK’92 เป็นองค์กรการเมืองในปี 1992 และถูกยุบหลังการเลือกตั้ง ส่วนเอกสารความมั่นคงของเคนยาปัจจุบันกล่าวถึงแก๊งอาชญากรรมและกลุ่ม goons หลายกลุ่มที่ถูกใช้ก่อความรุนแรงทางการเมือง แต่ไม่ได้ระบุว่าเป็นองค์กรสืบทอดจาก YK’92 จึงมีหลักฐานเรื่องรูปแบบการใช้เยาวชนและความรุนแรงทางการเมืองที่คล้ายกัน แต่ยังยืนยันความเชื่อมโยงขององค์กรโดยตรงไม่ได้",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "ฐานเดิมและอดีต",
+            "ข้อความ": "งานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมทรัพยากรและการสนับสนุนให้ประธานาธิบดี Moi และพรรค โดยองค์กรถูกยุบหลังการเลือกตั้งปี 1992",
+            "url": "[turn3view1]",
+            "คำยก": "This organisation disbanded immediately after the elections.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "สิ่งที่เอกสารปัจจุบันระบุ",
+            "ข้อความ": "รายงานความมั่นคงแห่งชาติของรัฐบาลเคนยาระบุว่าแก๊งอาชญากรรมถูกนำมาใช้เป็น goons เพื่อขัดขวางการชุมนุมและข่มขู่ทางการเมือง พร้อมบันทึกว่ามีแก๊ง 309 กลุ่ม แต่ข้อความที่ตรวจไม่ระบุการสืบทอดหรือความเชื่อมโยงโดยตรงกับ YK’92",
+            "url": "[turn3view0]",
+            "คำยก": "Increasingly, the gangs are being used as goons to disrupt political gatherings, for political coercion and intimidation",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ข้อจำกัดของหลักฐาน",
+            "ข้อความ": "รายงานทางการแจกแจงชื่อกลุ่มแก๊งปัจจุบันหลายกลุ่ม แต่ไม่ได้ระบุ YK’92 ในรายชื่อดังกล่าว การไม่พบชื่อหรือหลักฐานเชื่อมโยงในเอกสารเหล่านี้ยังไม่พิสูจน์ว่าไม่เคยมีความเชื่อมโยงในแหล่งข้อมูลอื่น",
+            "url": "[turn3view0]",
+            "คำยก": "Criminal gangs and amorphous goons exist in most parts of the country with 309 recorded criminal gangs",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Kenya YK’92 direct organizational links current political gangs Goonland Part 2",
+          "site:odipodev.org Goonland Part 2 PDF YK'92",
+          "Kenya current goons YK'92 direct link organizational continuity report"
+        ],
+        "ช่องว่าง": "ยังไม่พบเอกสารที่แสดงหลักฐานความต่อเนื่องของสมาชิก โครงสร้าง หรือการสั่งการระหว่าง YK’92 กับกลุ่มการเมืองที่ใช้ความรุนแรงในปัจจุบัน ข้อสรุปจึงจำกัดอยู่ที่เอกสารที่ตรวจพบ และไม่ควรเหมารวมว่าความคล้ายกันของรูปแบบเป็นหลักฐานการสืบทอด"
+      }
+    ],
+    "ต้นฉบับ": [
+      {
+        "กิ่ง": "B1",
+        "url": "[turn3view1]",
+        "แหล่ง": "African Journal of Sociology · University of Nairobi Repository",
+        "ชื่อเอกสาร": "The Role of Youth in Politics: The Social Praxis of Party Politics Among the Urban Lumpen in Kenya",
+        "วันที่เผยแพร่": "2002",
+        "ชนิดแหล่ง": "ปฐมภูมิ",
+        "คำขึ้นต้น": "The Role of Youth in Politics",
+        "คำปิดท้าย": "at the height of the campaigns"
+      },
+      {
+        "กิ่ง": "B1",
+        "url": "[turn3view0]",
+        "แหล่ง": "Parliament of Kenya",
+        "ชื่อเอกสาร": "The Annual Report to Parliament on the State of National Security 2026",
+        "วันที่เผยแพร่": "2026",
+        "ชนิดแหล่ง": "ปฐมภูมิ",
+        "คำขึ้นต้น": "Organised criminal gangs continue",
+        "คำปิดท้าย": ""
+      }
+    ]
+  }
+}

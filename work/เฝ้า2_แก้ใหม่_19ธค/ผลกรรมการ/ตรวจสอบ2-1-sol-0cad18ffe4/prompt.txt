@@ -1,0 +1,212 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว 8d74 =====
+หัวข่าว: UK plans to charge every household to fund BBC
+LONDON – The British government said on Dec 16 it will shake up the way the BBC is funded in an attempt to bring stability to the cash-strapped public broadcaster at a time of turmoil for the media.
+
+Under a plan due to take effect in 2028, the decades-old model of a licence fee paid by television-watching households will be replaced by a lower levy paid by every home, whether or not they use the BBC.
+
+The government said the fee will fall from the current £180 (S$300) to £150 a year, saving money for 23 million households. There will be discounts for those who struggle to pay.
+
+The BBC is Britain’s largest media organisation, producing news, sports and entertainment across multiple TV, radio and digital outlets. Research suggests it is the country’s most trusted news source, but it is also a political football, frequently accused of failing to meet its requirement to be impartial in its news output.
+
+The broadcaster gets most of its money from a licence fee paid by every household that watches live television or video, or any BBC video content. Failing to pay can result in a fine or, in rare cases, a prison sentence.
+
+BBC’s financial squeeze
+
+The number of households paying the licence fee is declining as more people say they watch only on-demand streaming on commercial services, which is exempt. Licence fee income fell by a quarter in real terms between 2016 and 2024, according to the House of Commons Library.
+
+The result is increasing financial pressure. The BBC has recently cut jobs and programmes as it tries to save £500 million by 2028.
+
+Prime Minister Andy Burnham says the BBC is a critical national resource, but that the current funding model is unsustainable because only 80% of households currently pay the licence fee, while estimates suggest that 95% use the broadcaster’s services.
+
+Burnham said the new system “will secure the BBC for the next generation”.
+
+The government considered but rejected the idea of charging subscribers to commercial streaming services such as Netflix to help fund the BBC. The US government had expressed concern, saying that would discriminate against American companies.
+
+Package will include concessionary rate
+
+Culture Secretary Lisa Nandy said a concessionary £100 licence fee for those struggling to pay and a new “hardship fund” will be introduced, though eligibility has yet to be decided. She also said the BBC should move its headquarters out of London, though that does not appear imminent.
+
+The most controversial aspect of the package is the extension of the licence fee to all households. The opposition Conservative Party branded it a “poll tax” and vowed to scrap it if it took office.
+
+Nandy said that “all of us benefit from the existence of the BBC”.
+
+“Those who choose private healthcare still contribute to the National Health Service,” she said. “Those who don’t have children still contribute to our schools.”
+
+Nandy said the existing TV licensing authority will remain responsible for collecting the new levy. Ensuring that those households that currently do not pay the licence fee do pay will be an early test of the new system.
+
+BBC chairman Samir Shah welcomed the government’s plan to make all households pay, adding that the organisation is a “national asset, owned by the British public, purely for public good”.
+
+BBC is often a source of contention
+
+While many people regard the BBC as a national treasure, commercial rivals say its public funding gives it an unfair advantage. Some critics say it should focus on news and educational output and stop making mass-market entertainment shows such as The Traitors and Strictly Come Dancing.
+
+BBC News is also a frequent target of criticism. During the Israel-Hamas war in Gaza, it was accused of both anti-Israel and anti-Palestinian bias. Politicians and viewers on the right sense a left-wing slant to its coverage, while some liberals see conservative leanings.
+
+Governments of all stripes have long been accused of meddling with the broadcaster, which is overseen by a board that includes both BBC nominees and government appointees. Nandy said that starting in 2028, governments will no longer choose members of the board, apart from naming a chair.
+
+The main opposition Conservative Party said it would reverse the new policy if it returned to power.
+
+“Burnham has no mandate to put up taxes on working people without an election,” leader Kemi Badenoch said.
+
+Trump suing BBC
+
+To add to its woes, the BBC is currently being sued for US$10 billion (S$13 billion) in a Florida court by US President Donald Trump over a 2024 documentary that used part of a speech he delivered on Jan 6, 2021, before some of his supporters stormed the Capitol in Washington. The lawsuit alleges the documentary spliced together separate parts of the speech to create the misleading impression that Trump had encouraged violence.
+
+The BBC apologised to Trump over the edit, calling it an “error of judgment”, and two of its top executives resigned. But it rejects claims that it had defamed the President and is contesting the lawsuit. AP
+
+เฉลยของคุณ: {"รหัส": "8d74", "เหตุการณ์หลัก": "รัฐบาลอังกฤษประกาศเปลี่ยนระบบเก็บเงินสนับสนุน BBC เป็นค่าธรรมเนียมจากทุกครัวเรือนปีละ 150 ปอนด์ตั้งแต่ปี 2028 แม้ไม่ได้ใช้บริการ BBC", "ขั้น": "มีมติ", "ผู้อ่านที่รับได้": ["ครัวเรือนในอังกฤษที่ปัจจุบันจ่ายค่าธรรมเนียม", "ครัวเรือนในอังกฤษที่ปัจจุบันไม่ต้องจ่าย", "ครัวเรือนที่มีปัญหาจ่ายค่าธรรมเนียม", "BBC และบุคลากร"], "ทางถึงเงินที่มีเหตุผล": ["ครัวเรือนที่ปัจจุบันจ่ายปีละ 180 ปอนด์จะจ่ายลดลง 30 ปอนด์ตามแผน", "ครัวเรือนที่ปัจจุบันไม่ต้องจ่ายจะมีรายจ่ายใหม่ปีละ 150 ปอนด์ เว้นแต่ได้รับส่วนลด", "ผู้เข้าเกณฑ์ช่วยเหลือจะจ่ายอัตรา 100 ปอนด์และอาจได้รับความช่วยเหลือจากกองทุน แต่ยังไม่กำหนดคุณสมบัติ", "BBC จะมีฐานผู้จ่ายเงินกว้างขึ้นเพื่อสนับสนุนรายรับ"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["คดีที่ทรัมป์ฟ้อง BBC", "ข้อวิจารณ์ความเป็นกลางของ BBC", "ข้อเสนอให้ย้ายสำนักงานใหญ่", "การเปลี่ยนวิธีแต่งตั้งกรรมการ BBC"], "ยังสรุปไม่ได้": ["ใครจะได้รับส่วนลดและความช่วยเหลือจากกองทุน", "จะเก็บเงินจากครัวเรือนที่ไม่เคยจ่ายได้ครบหรือไม่", "รายรับใหม่จะเพียงพอแก้ปัญหาการเงินของ BBC หรือไม่", "นโยบายจะดำเนินต่อไปหรือไม่หากเปลี่ยนรัฐบาล"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส dbf12 ---
+หมวด: economy
+ผู้อ่าน: ครัวเรือนในสหราชอาณาจักรที่ต้องจ่ายเงินจัดเก็บ BBC ไม่ว่าจะใช้บริการหรือไม่
+ทำไมผู้อ่านหลักต้องรู้: ตั้งแต่ปี 2571 ครัวเรือนทุกแห่งจะถูกเรียกเก็บเงินจัดเก็บ BBC โดยอัตรารายปีที่ประกาศลดจาก 180 เหลือ 150 ปอนด์ จึงใช้วางแผนค่าใช้จ่ายได้ แต่ยังต้องตรวจวันเริ่มใช้จริงและเงื่อนไขส่วนลดหรือกองทุนช่วยเหลือ
+คำถามหลัก: แผนรัฐบาลสหราชอาณาจักรเปลี่ยนค่าธรรมเนียมใบอนุญาต BBC เป็นเงินจัดเก็บจากทุกครัวเรือนและลดเหลือ 150 ปอนด์ต่อปี จะเริ่มเมื่อไรและกระทบค่าใช้จ่ายของครัวเรือนที่ต้องจ่ายอย่างไร?
+1. เกิดอะไรขึ้น: แผนที่รัฐบาลสหราชอาณาจักรประกาศเมื่อ 16 ธ.ค. จะเปลี่ยนจากค่าธรรมเนียมที่เก็บจากครัวเรือนที่ดูโทรทัศน์เป็นเงินจัดเก็บจากทุกครัวเรือนตั้งแต่ปี 2571 อย่างไร และอัตรารายปีจะลดจาก 180 เหลือ 150 ปอนด์ตามเงื่อนไขใด?
+2. ทำไม: รัฐบาลและนายกรัฐมนตรี Andy Burnham ให้เหตุผลอย่างไรว่าแบบจัดเก็บปัจจุบันไม่ยั่งยืน และใช้ข้อมูลใดสนับสนุนการเปลี่ยนแปลงนี้?
+3. ใครได้ใครเสีย: ครัวเรือนที่เดิมไม่จ่ายเพราะไม่เข้าเกณฑ์ใบอนุญาตจะมีรายจ่ายเพิ่มเท่าไร ขณะที่ผู้จ่ายเดิมประหยัดได้เท่าไร และใครอาจเข้าเกณฑ์อัตรา 100 ปอนด์หรือกองทุนช่วยเหลือ?
+4. ต่อไปต้องจับตาอะไร: รัฐบาลจะกำหนดวันเริ่มใช้จริงและเกณฑ์รับอัตราผ่อนปรนหรือกองทุนช่วยเหลือเมื่อไร และพรรค Conservative จะดำเนินการอย่างไรตามที่ประกาศไว้?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายจ่าย · วัดจาก เงินจัดเก็บ BBC รายปี
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): รัฐบาลสหราชอาณาจักรประกาศเปลี่ยนค่าธรรมเนียมใบอนุญาต BBC เป็นเงินจัดเก็บจากทุกครัวเรือนและลดอัตรารายปี · มาจาก: รัฐบาลสหราชอาณาจักรประกาศแผน; Lisa Nandy ระบุเรื่องอัตราผ่อนปรนและกองทุนช่วยเหลือ · ขั้น: ตัดสินใจหรือประกาศแล้ว ข่าวยังไม่ยืนยันว่าเริ่มมีผล · ถ้อยคำในข่าว: "LONDON – The British government said on Dec 16 it will shake up the way the BBC is funded in an attempt to bring stability to the cash-strapped public broadcaster at a time of turmoil for the media." · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ BBC, สหราชอาณาจักร หรือผู้ที่เกี่ยวข้องโดยตรง
+2. กำหนดวันเริ่มจัดเก็บจริงและรายละเอียดการเปลี่ยนผ่านจากค่าธรรมเนียมเดิม — เอกสารแผนหรือประกาศอย่างเป็นทางการของรัฐบาลสหราชอาณาจักร
+3. คุณสมบัติและวิธีสมัครอัตราผ่อนปรน 100 ปอนด์ — หลักเกณฑ์อย่างเป็นทางการจากรัฐบาลหรือหน่วยงานจัดเก็บใบอนุญาตโทรทัศน์
+4. คุณสมบัติและขั้นตอนขอรับเงินจาก hardship fund — หลักเกณฑ์กองทุนที่รัฐบาลหรือหน่วยงานผู้ดูแลกองทุนประกาศ
+ทิศกิ่ง:
+- ครัวเรือนที่เดิมไม่จ่ายค่าธรรมเนียมเพราะไม่ได้ดูโทรทัศน์หรือเนื้อหา BBC จะต้องจ่ายเท่าใดเมื่อเปลี่ยนเป็นเงินจัดเก็บจากทุกบ้าน: ผู้อ่านประเมินรายจ่ายใหม่ของครัวเรือนที่ไม่เคยจ่ายได้
+- ผลประหยัดจากการลดอัตราจาก 180 เหลือ 150 ปอนด์ต่อปีแตกต่างกันหรือไม่ระหว่างครัวเรือนที่จ่ายอัตราปกติกับผู้ได้รับอัตราผ่อนปรน: ผู้อ่านเปรียบเทียบค่าใช้จ่ายรายปีตามสิทธิของครัวเรือนได้
+- หน่วยงานใบอนุญาตโทรทัศน์จะจัดเก็บเงินจากครัวเรือนที่เดิมไม่จ่ายอย่างไร และจะมีขั้นตอนใดเมื่อครัวเรือนไม่สามารถจ่ายได้: ผู้อ่านเข้าใจวิธีชำระเงินและทางเลือกเมื่อมีปัญหาค่าใช้จ่าย
+
+
+===== ข่าว 6950 =====
+หัวข่าว: Fired Apple employees set up worker-owned rival to company’s ‘Genius Bar’
+Former Apple workers who lost their jobs after unionizing the tech giant’s first store are setting up a rival to the company’s “Genius Bar” repair service.
+
+The worker co-op is to be called Acore, a reference to the union’s name, Apple Coalition of Organized Retail Employees, and is expected to open in early 2027 in the Hampden community of Baltimore, though Apple workers are planning on launching workshops throughout the community before a formal opening.
+
+It is being formed under a new state law in Maryland implemented this year, which authorizes the formation of limited worker cooperative associations, democratically controlled businesses with shared ownership and liability protection. The co-op repair shop is being launched with support from the Baltimore Roundtable for Economic Democracy, and Seed Commons.
+
+“Our goal is to not recreate an Apple store. We don’t want to replicate a corporate environment just under a different name. We want to build an independent worker-owned co-op with its own identity, values and our own vision,” said Tyra Reeder, who worked as a technical specialist at the Apple store in Towson, Maryland, for about four years before the store’s closure.
+
+She explained that the tech repair shop would provide quality technology services, education classes, digital safety workshops and community pop-ups, and serve as a place where people in the Baltimore community can learn, connect and become more confident with technology.
+
+The tech repair shop will also provide repairs for out-of-warranty Apple products and sell accessories, and plans to expand into warranty repairs for Apple hardware, though that will require approval from Apple.
+
+“We kind of went from asking for a seat at the table to just kind of building our own table,” Reeder said. “We worked at Apple, building our community, our reputation and a sense of security for those around us. People came to us not because they wanted to come to an Apple store, but because they trusted us, they trusted us with our knowledge and our training on their devices. So we’re really excited to get back out there and open our doors to the community that embraced us so strongly in the first place.”
+
+The Apple store in Towson became the first to unionize in the US in 2022. A first union contract was reached in August 2024.
+
+In April 2026, Apple announced the store, and two other stores, would be shut down, citing declining mall conditions and retailer departures. The union and affected workers criticized the decision, alleging the closure was retaliatory toward the union and alleged that transfer rights were denied to workers only at the unionized store.
+
+An unfair labor practice charge filed by the union over the store closure is still open and under review by the National Labor Relations Board.
+
+Apple has denied the allegations as well as claims the store closure was related to the union status of the store. The company also claimed the collective bargaining agreement prohibited transfer rights to other stores.
+
+“Everybody was essentially laid off,” added Reeder. “From there, instead of us deciding to go our separate ways and just finding a new company to work for, we asked ourselves, why couldn’t we build something on our own that we could own.”
+
+Apple did not respond to multiple requests for comment on the new worker-owned tech repair co-op formed by the former Apple workers.
+
+เฉลยของคุณ: {"รหัส": "6950", "เหตุการณ์หลัก": "อดีตพนักงานแอปเปิ้ลที่ตกงานหลังสาขา Towson ปิดกำลังจัดตั้งร้านซ่อมเทคโนโลยี Acore แบบสหกรณ์ที่คนทำงานเป็นเจ้าของ โดยคาดว่าจะเปิดในบัลติมอร์ช่วงต้นปี 2027", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["อดีตพนักงานแอปเปิ้ลที่ร่วมจัดตั้งสหกรณ์", "ผู้ใช้ผลิตภัณฑ์แอปเปิ้ลและคนในชุมชนบัลติมอร์ที่ต้องการบริการซ่อม", "คนทำงานที่สนใจธุรกิจสหกรณ์"], "ทางถึงเงินที่มีเหตุผล": ["ร้านที่วางแผนให้บริการซ่อมสินค้านอกประกันและขายอุปกรณ์เสริมอาจสร้างรายได้และงานให้สมาชิกสหกรณ์เมื่อเริ่มดำเนินการ"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ข้อกล่าวหาว่าแอปเปิ้ลปิดสาขาเพื่อตอบโต้สหภาพ", "ข้อพิพาทเรื่องสิทธิย้ายสาขา", "กฎหมายรัฐแมริแลนด์ที่รองรับสหกรณ์คนทำงาน", "ประวัติการตั้งสหภาพและทำสัญญาจ้างร่วม"], "ยังสรุปไม่ได้": ["ร้านจะเปิดได้ตามกำหนดหรือมีรายได้และกำไรเท่าไร", "ค่าซ่อมจะถูกกว่าบริการของแอปเปิ้ลหรือไม่", "แอปเปิ้ลจะอนุมัติให้รับซ่อมสินค้าที่ยังอยู่ในประกันหรือไม่", "การปิดสาขาเป็นการตอบโต้สหภาพหรือไม่ เพราะข้อร้องเรียนยังอยู่ระหว่างพิจารณา"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส ab93f ---
+หมวด: stocks
+ผู้อ่าน: ผู้ใช้อุปกรณ์ Apple ในย่านแฮมป์เดน เมืองบัลติมอร์ ที่ต้องการซ่อมนอกประกัน
+ทำไมผู้อ่านหลักต้องรู้: Acore วางแผนรับซ่อมอุปกรณ์ Apple ที่หมดประกันในบัลติมอร์ ผู้ใช้อาจใช้ข้อมูลนี้ประกอบการเลือกที่ซ่อม แต่ต้องตรวจวันเปิดให้บริการและราคาก่อนตัดสินใจ
+คำถามหลัก: Acore สหกรณ์ซ่อมอุปกรณ์ที่อดีตพนักงาน Apple วางแผนเปิดในย่านแฮมป์เดน จะเริ่มรับซ่อมอุปกรณ์ Apple หมดประกันเมื่อใด และผู้ใช้ต้องจ่ายค่าซ่อมเท่าไร?
+1. เกิดอะไรขึ้น: Acore วางแผนเปิดร้านซ่อมในย่านแฮมป์เดนช่วงต้นปี 2570 และจัดเวิร์กช็อปในชุมชนก่อนเปิดอย่างเป็นทางการหรือไม่ โดยบริการและแผนขยายไปสู่งานซ่อมในประกันมีขอบเขตอย่างไร?
+2. ทำไม: Tyra Reeder และอดีตพนักงาน Apple ตัดสินใจตั้งสหกรณ์ของตนเองด้วยเหตุผลใด และประสบการณ์หรือความไว้วางใจจากชุมชนมีส่วนต่อแผนนี้อย่างไร?
+3. ใครได้ใครเสีย: ผู้ใช้อุปกรณ์ Apple หมดประกันจะมีทางเลือกด้านค่าใช้จ่ายจาก Acore อย่างไรเมื่อเทียบกับบริการซ่อมที่มีอยู่ และมีราคาในประกาศหรือใบประเมินยืนยันรายจ่ายหรือไม่?
+4. ต่อไปต้องจับตาอะไร: กำหนดการเปิดและการเริ่มรับซ่อมของ Acore จะชัดเจนเมื่อใด และหากจะขยายไปซ่อมอุปกรณ์ในประกัน จะได้รับการอนุมัติจาก Apple หรือไม่?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายจ่าย
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): อดีตพนักงาน Apple ที่ถูกเลิกจ้างเตรียมเปิด Acore สหกรณ์แรงงานซ่อมอุปกรณ์เทคโนโลยีในบัลติมอร์ แข่งขันกับ Genius Bar · มาจาก: อดีตพนักงาน Apple ประกาศแผนเปิด Acore; Tyra Reeder อธิบายบริการที่วางแผนไว้ · ขั้น: ตัดสินใจหรือประกาศแล้ว ข่าวยังไม่ยืนยันว่าเริ่มมีผล · ถ้อยคำในข่าว: "Fired Apple employees set up worker-owned rival to company’s ‘Genius Bar’" · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Acore, Apple หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ประกาศหรือเอกสารจาก Acore ที่ระบุราคาและเงื่อนไขค่าซ่อมอุปกรณ์ Apple หมดประกัน
+3. ประกาศหรือเอกสารจาก Apple ที่ยืนยันการอนุมัติให้ Acore รับซ่อมอุปกรณ์ในประกัน หากมี
+ทิศกิ่ง:
+- ค่าซ่อมอุปกรณ์ Apple หมดประกันของ Acore เมื่อเทียบกับบริการซ่อมอื่นในบัลติมอร์: ผู้ใช้ประเมินได้ว่าควรเลือกซ่อมที่ใดและเตรียมรายจ่ายเท่าไร
+- บริการซ่อมและกิจกรรมให้ความรู้ที่ Acore วางแผนจัดให้ชุมชน นอกเหนือจากการซ่อมอุปกรณ์: ผู้ใช้รู้ว่ามีบริการหรือกิจกรรมใดที่ช่วยให้เลือกใช้ Acore ได้ตรงกับความต้องการ
+
+
+===== ข่าว 41ae =====
+หัวข่าว: 3 Education Tax Changes Hitting Your Wallet in 2027
+If you're paying off student loans, going back to school, or donating to qualifying scholarship programs, new federal tax changes could put extra money in your pocket starting next year. Driven by the 2025 Trump tax bill and annual IRS inflation adjustments, these updates expand eligibility for existing education tax breaks and launch a brand new dollar-for-dollar tax credit. For instance, qualifying donors can now claim up to $1,700 per taxpayer ($3,400 for married couples filing jointly) for K-12 scholarship contributions. At the same time, thousands of middle-income borrowers will regain access to the student loan interest deduction. Here's a breakdown of eligibility rules, potential savings, and fine print to watch for on 2027 education tax changes.
+
+Disclaimer
+
+This article does not cover state income tax and is for educational purposes only. The content does not constitute financial, legal, or tax advice. Consult a qualified tax professional when necessary.
+
+1. The federal scholarship tax credit launches
+
+Created under the 2025 tax law, the Federal Scholarship Tax Credit (FSTC) — also called the Education Freedom Tax Credit — redirects a portion of your federal tax bill toward privately managed K-12 scholarships via approved Scholarship Granting Organizations (SGOs).
+
+SGOs are 501(c)(3) nonprofits that collect tax-credit-eligible donations to fund K-12 scholarships. Yet while taxpayers may be eligible to claim the credit for qualifying donations starting January 1, 2027 (which you will claim when filing your 2027 return in early 2028), certain eligibility criteria must be met.
+
+From just $107.88 $24.99 for Kiplinger Personal Finance
+
+Become a smarter, better informed investor. Subscribe from just $107.88 $24.99, plus get up to 4 Special Issues
+
+CLICK FOR FREE ISSUE
+
+Who qualifies in 2027?
+
+• Donors: You must be an individual taxpayer who makes a cash contribution (stocks and property don't qualify) to an approved SGO in a participating state to be eligible for this tax break. Under IRS rules, you must also notify the SGO that your gift is a qualified Section 25F contribution, get a written acknowledgement with your unique donor number by January 31 of the following year, and attach Form 8525 (which will be available next year) to your federal tax return.
+
+• Scholarship recipients: To receive a scholarship under this program, your child must be a K-12 student (attending public, private, or charter school) and living in a household earning 300% or less of your area's median gross income, based on Department of Housing and Urban Development (HUD) limits published by the IRS. Your state must also opt into the program; according to advocacy and policy trackers, roughly 31 states plus Washington, D.C. have signaled plans to participate so far.
+
+How it hits your wallet in 2027: Donating taxpayers with a federal tax liability may lower their tax bill by up to $1,700 (or up to $3,400 for married couples filing jointly). Because it's a tax credit rather than a deduction, you could see 100% of the donation back as tax savings on your 2027 return, up to the amount you owe.
+
+Meanwhile, eligible scholarship recipients could get scholarship funds federally tax-free to help pay for tuition, tutoring, books, supplies, transportation, technology, and special-needs services.
+
+The catch: You won't get a cash refund if your credit exceeds what you owe (though unused credits can carry forward for up to five years).
+
+Additionally, according to a Brookings Institution analysis, wealthier counties are poised to generate significantly more scholarship funding per child than lower-income or rural areas unless donations flow across county lines. Families living in states that opt out of the credit will not be able to access local SGO scholarships.
+
+2. Tax-free employer education assistance rises
+
+(Image credit: Getty Images)
+
+For the first time since the cap was set in 1986, the Section 127 limit on tax-free employer-provided tuition and student loan assistance will adjust for inflation.
+
+Made permanent by the 2025 tax law, this benefit lets employers help workers pay for college classes or existing student debt without triggering federal income or payroll taxes on the payout.
+
+Who qualifies in 2027?
+
+• Workers: You must be a W-2 employee (full-time, part-time, or seasonal, depending on company policy), or a former employee if your former company's written plan explicitly covers retirees or laid-off staff.
+
+• Only qualified expenses: Your employer must maintain a separate written plan document and give you reasonable notice of its terms. Covered costs include tuition, required fees, books, supplies, equipment, and principal or interest payments on your own qualified student loans. Meals, lodging, transportation, tools you keep after the course ends, and sports or hobby courses do not qualify.
+
+How it hits your wallet in 2027: The annual tax-free cap is rising from $5,250 to $5,400 per employee in 2027 — a $150 increase that shields more of your employer's contribution to your qualified education expenses from federal taxes. Better yet, the cap is now permanently indexed to inflation, so that means it will adjust annually in $50 increments going forward.
+
+The catch: Employers aren't required to bump your tax benefit above $5,250. You also can't roll over unused funds to the next year or claim education tax credits (like the American Opportunity Tax Credit (AOTC)) on expens
+(ตัดท้าย)
+
+เฉลยของคุณ: {"รหัส": "41ae", "เหตุการณ์หลัก": "ข่าวรายงานการเปลี่ยนแปลงสิทธิภาษีการศึกษาของรัฐบาลกลางสหรัฐฯ สำหรับปี 2027 สามด้าน ได้แก่ เครดิตบริจาคทุนการศึกษา เพดานเงินช่วยการศึกษาจากนายจ้าง และเกณฑ์รายได้สำหรับหักดอกเบี้ยกู้เรียน", "ขั้น": "มีมติ", "ผู้อ่านที่รับได้": ["ผู้เสียภาษีสหรัฐฯ ที่บริจาคให้โครงการทุนการศึกษาที่เข้าเกณฑ์", "ลูกจ้างที่ได้รับเงินช่วยการศึกษาหรือชำระหนี้กู้เรียนจากนายจ้าง", "ผู้กู้เรียนที่จ่ายดอกเบี้ยและมีรายได้อยู่ในเกณฑ์", "ครอบครัวนักเรียน K-12 ที่อาจได้รับทุน"], "ทางถึงเงินที่มีเหตุผล": ["ผู้บริจาคที่เข้าเงื่อนไขอาจใช้เครดิตลดภาษีรัฐบาลกลางได้ตามเพดานและภาระภาษีที่มี โดยใช้สิทธิผ่านการยื่นแบบปี 2027 ในปี 2028", "เพดานเงินช่วยการศึกษาจากนายจ้างที่ยกเว้นภาษีเพิ่มจาก 5,250 เป็น 5,400 ดอลลาร์ ทำให้เงินช่วยเหลือส่วนที่เข้าเกณฑ์ได้รับยกเว้นภาษีมากขึ้น", "เกณฑ์รายได้ที่สูงขึ้นอาจทำให้ผู้กู้เรียนบางรายกลับมาใช้สิทธิหักดอกเบี้ยและลดเงินได้ที่ต้องเสียภาษี", "ครอบครัวนักเรียนที่ผ่านเงื่อนไขอาจได้รับทุนปลอดภาษีรัฐบาลกลางสำหรับค่าใช้จ่ายการศึกษา"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ข้อเสนอสมัครสมาชิกสื่อ", "ข้อวิเคราะห์เรื่องความเหลื่อมล้ำของเงินทุนระหว่างพื้นที่", "ตัวอย่างภาษีระดับรัฐซึ่งแยกจากสิทธิภาษีรัฐบาลกลาง"], "ยังสรุปไม่ได้": ["แต่ละคนจะประหยัดภาษีจริงเท่าไรหรือมีสิทธิครบหรือไม่", "รัฐใดจะเข้าร่วมโครงการทุนการศึกษาอย่างเป็นทางการครบทั้งหมด", "นายจ้างแต่ละรายจะเพิ่มเงินช่วยเหลือตามเพดานใหม่หรือไม่", "เกณฑ์รายได้ทุกสถานะการยื่นภาษี เพราะตารางท้ายข่าวถูกตัด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส dcd8d ---
+หมวด: economy
+ผู้อ่าน: ผู้เสียภาษีสหรัฐที่บริจาคเงินให้หน่วยงานทุนการศึกษา K-12 ที่ได้รับอนุมัติ
+ทำไมผู้อ่านหลักต้องรู้: ผู้บริจาคที่เข้าเกณฑ์อาจใช้เครดิตลดภาษีรัฐบาลกลางได้สูงสุด 1,700 ดอลลาร์ในปี 2570 จึงใช้ประเมินการบริจาคได้ แต่ต้องตรวจว่ารัฐเข้าร่วม หน่วยงานได้รับอนุมัติ และภาษีที่ต้องจ่ายเพียงพอหรือไม่
+คำถามหลัก: ผู้เสียภาษีสหรัฐที่บริจาคเงินสดให้หน่วยงานทุนการศึกษา K-12 ที่ได้รับอนุมัติ จะใช้เครดิตภาษีได้สูงสุดเท่าไรในปี 2570 และต้องเข้าเงื่อนไขใดบ้าง?
+1. เกิดอะไรขึ้น: กฎหมายภาษีปี 2568 กำหนดเครดิตภาษีเงินบริจาคทุนการศึกษา K-12 สูงสุด 1,700 ดอลลาร์ต่อผู้เสียภาษี เริ่มใช้กับเงินบริจาคตั้งแต่ 1 มกราคม 2570 โดยต้องยื่นขอเครดิตในแบบภาษีปี 2570 ที่ยื่นต้นปี 2571 เงื่อนไขการรับเครดิตมีอะไรบ้าง และต่างจากการหักลดหย่อนอย่างไร?
+2. ทำไม: กฎหมายภาษีปี 2568 และกฎ IRS ตามที่ข่าวรายงาน ทำให้เกิดเครดิตภาษีเงินบริจาคทุนการศึกษา K-12 นี้ และกำหนดให้ใช้กับผู้บริจาคหรือหน่วยงานประเภทใด?
+3. ใครได้ใครเสีย: ผู้บริจาคที่มีภาระภาษีรัฐบาลกลางและเข้าเงื่อนไขจะลดภาษีได้สูงสุดตามยอดบริจาคหรือภาษีที่ต้องจ่าย ส่วนที่เกินภาษีที่ต้องจ่ายรับเป็นเงินคืนไม่ได้แต่ยกไปใช้ได้ไม่เกินห้าปี ผู้บริจาคกลุ่มใดใช้สิทธิได้จริง และมีหลักฐานใดยืนยันยอดบริจาคกับเครดิตที่ใช้ได้?
+4. ต่อไปต้องจับตาอะไร: รัฐใดจะเข้าร่วมโครงการอย่างเป็นทางการ และ IRS จะประกาศแบบฟอร์ม 8525 กับรายละเอียดการยื่นขอเครดิตเมื่อใด?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางสิทธิทางเศรษฐกิจ · วัดจาก เครดิตภาษีจากเงินบริจาคทุนการศึกษา
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): สหรัฐปรับสิทธิประโยชน์ภาษีด้านการศึกษาในปี 2570 ทั้งเครดิตทุนการศึกษา ความช่วยเหลือจากนายจ้าง และเกณฑ์ลดหย่อนดอกเบี้ยเงินกู้เพื่อการศึกษา · มาจาก: กฎหมายภาษีปี 2568 และกฎ IRS ตามที่ข่าวรายงาน · ขั้น: ตัดสินใจหรือประกาศแล้ว ข่าวยังไม่ยืนยันว่าเริ่มมีผล · ถ้อยคำในข่าว: "3 Education Tax Changes Hitting Your Wallet in 2027" · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ สหรัฐ หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ประกาศหรือรายชื่อจากหน่วยงานรัฐที่ยืนยันว่ารัฐเข้าร่วมโครงการเครดิต FSTC ในปี 2570
+3. รายชื่อหรือเอกสารอนุมัติจาก IRS ที่ยืนยันว่าองค์กรใดเป็น Scholarship Granting Organization (SGO) ที่รับเงินบริจาคซึ่งเข้าเกณฑ์
+4. เอกสารจาก IRS ที่ยืนยันเงื่อนไข Section 25F การแจ้ง SGO การรับเลขผู้บริจาค และกำหนดยื่นแบบฟอร์ม 8525
+5. เอกสาร IRS ที่ยืนยันเพดานเครดิต 1,700 ดอลลาร์ต่อผู้เสียภาษี และหลักเกณฑ์ยกเครดิตที่ใช้ไม่หมดไปได้สูงสุดห้าปี
+ทิศกิ่ง:
+- ความแตกต่างของเงินทุนทุนการศึกษาต่อเด็กระหว่างเขตที่มีผู้บริจาคมากกับเขตที่มีรายได้น้อยหรือชนบท และผลของการบริจาคข้ามเขต: ผู้บริจาคและครอบครัวประเมินได้ว่าเงินบริจาคมีโอกาสไปถึงเด็กในพื้นที่ใด และการจัดสรรอาจเหลื่อมล้ำเพียงใด
+- ผู้บริจาคที่มีภาษีรัฐบาลกลางน้อยกว่ายอดเครดิตอาจใช้สิทธิได้ไม่เต็มจำนวน และเครดิตส่วนเกินไม่คืนเป็นเงินสด: ผู้บริจาคประเมินยอดบริจาคให้สอดคล้องกับภาษีที่คาดว่าจะต้องจ่ายและวางแผนการใช้เครดิตที่ยกไปได้

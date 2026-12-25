@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861273",
+    "title": "บริดจสโตนส่งแคมเปญ BRIDGESTONE FOR YOUR MASTERPIECE กระตุ้นยอดขายโค้งสุดท้ายปี 69"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_77ae329d977710ab8664",
+        "label": "https://www.ryt9.com/s/iq/12861274",
+        "at": "2026-12-04T10:02:01.232000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861274"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a441c2755f632424b4d9",
+        "label": "https://www.ryt9.com/s/iq/12861275",
+        "at": "2026-12-04T10:01:59.466000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861275"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_d0831e32257dd997fd9b",
+        "label": "https://www.ryt9.com/s/iq/12861277",
+        "at": "2026-12-04T10:01:57.598000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861277"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

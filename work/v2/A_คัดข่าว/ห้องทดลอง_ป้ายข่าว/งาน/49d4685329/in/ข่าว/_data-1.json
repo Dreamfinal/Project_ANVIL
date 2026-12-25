@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861238",
+    "title": "บลูมเบิร์กตีข่าว Apple ขาดแคลนอะไหล่จอ iPhone Duo หลังเจอปัญหาจอร้าวต่อเนื่อง"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_4a12d64186f841a2c9f1",
+        "label": "https://www.ryt9.com/s/iq/12861239",
+        "at": "2026-12-04T10:02:21.881000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861239"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_8dae7d228e0b7a0fda7f",
+        "label": "https://www.ryt9.com/s/iq/12861380",
+        "at": "2026-12-04T10:00:20.667000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861380"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_4f8e07ae420a0073d678",
+        "label": "https://www.ryt9.com/s/iq/12861381",
+        "at": "2026-12-04T10:00:19.103000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861381"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

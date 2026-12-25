@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANVIL · อ่านข่าว</title>
+<style>
+:root { --ink:#1f2328; --soft:#59636e; --line:#d8dee4; --bg:#f6f8fa; --card:#fff; --acc:#0b5cad; --good:#1a7f37; --warn:#9a6700; --bad:#cf222e; --shared:#eef4fb; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Sarabun","Noto Sans Thai","Leelawadee UI",system-ui,sans-serif; color:var(--ink); background:var(--bg); font-size:15px; line-height:1.6; }
+header { position:sticky; top:0; z-index:5; background:#24292f; color:#fff; padding:10px 20px; display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+header b { font-size:16px; } header span { color:#c9d1d9; font-size:13px; }
+main { max-width:1500px; margin:0 auto; padding:18px 20px 60px; }
+h1 { font-size:22px; margin:4px 0 4px; } h2 { font-size:18px; margin:0 0 8px; } h3 { font-size:16px; margin:0 0 6px; }
+.muted { color:var(--soft); font-size:13px; }
+a { color:var(--acc); }
+button { font:inherit; font-size:14px; border:1px solid var(--line); background:#fff; border-radius:6px; padding:5px 12px; cursor:pointer; color:var(--ink); }
+button:hover { border-color:var(--acc); }
+button.main { background:var(--acc); color:#fff; border-color:var(--acc); }
+button.link { border:none; background:none; color:var(--acc); padding:0; text-decoration:underline; }
+table.list { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+table.list th, table.list td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+table.list th { background:#eaeef2; font-size:13px; }
+table.list tr.row { cursor:pointer; } table.list tr.row:hover td { background:#f0f6ff; }
+table.list tr.row:focus-visible td { outline:2px solid var(--acc); outline-offset:-2px; }
+.score { font-weight:700; font-size:18px; }
+.tag { display:inline-block; font-size:12px; border-radius:10px; padding:0 8px; border:1px solid var(--line); background:#fff; white-space:nowrap; }
+.tag.pass { color:var(--good); border-color:#9bd3ab; } .tag.fail { color:var(--bad); border-color:#f3a6ab; } .tag.hold, .tag.wait { color:var(--warn); border-color:#e3c77a; } .tag.shared { background:var(--shared); color:var(--acc); border-color:#b6cdea; }
+.grid { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap:16px; align-items:start; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+.lanes { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.lane h3 { display:flex; justify-content:space-between; gap:8px; }
+.body { white-space:pre-wrap; }
+.lead { margin:6px 0 10px; }
+.row-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.kv { margin:6px 0; } .kv b { color:var(--soft); font-weight:600; font-size:13px; display:block; }
+ul.files { list-style:none; padding:0; margin:6px 0; } ul.files li { padding:5px 0; border-bottom:1px dashed var(--line); display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+.back { margin:0 0 10px; }
+.path { display:grid; grid-template-columns: 330px minmax(0,1fr); gap:16px; align-items:start; }
+.stations { position:sticky; top:56px; max-height:calc(100vh - 80px); overflow:auto; }
+.stations .fac { font-size:12px; color:var(--soft); margin:10px 0 2px; font-weight:700; }
+.stations button.st { display:block; width:100%; text-align:left; margin:3px 0; padding:6px 9px; }
+.stations button.st[aria-current="true"] { border-color:var(--acc); background:#e7f0fb; }
+.stations button.st.shared { background:var(--shared); }
+.stations button.st .hit { float:right; font-size:12px; color:#fff; background:var(--warn); border-radius:9px; padding:0 7px; }
+.split { font-size:12px; color:var(--acc); margin:8px 0 2px; border-top:2px solid var(--acc); padding-top:4px; }
+.flow3 { display:grid; grid-template-columns:1fr 1.4fr 1fr; gap:10px; }
+.flow3 > div { background:#fafbfc; border:1px solid var(--line); border-radius:8px; padding:10px; min-width:0; }
+.flow3 h3 { font-size:14px; color:var(--soft); }
+.ba { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0; }
+.ba > div { border:1px solid var(--line); border-radius:6px; padding:8px 10px; background:#fff; min-width:0; }
+.ba .before { border-left:4px solid #d0d7de; } .ba .after { border-left:4px solid var(--good); }
+.change { font-size:13px; margin:3px 0; }
+.change .k { font-weight:700; }
+.k.added { color:var(--good); } .k.changed { color:var(--warn); } .k.renamed { color:var(--acc); } .k.removed { color:var(--bad); }
+.search { display:flex; gap:6px; margin:6px 0 8px; } .search input { flex:1; font:inherit; padding:4px 8px; border:1px solid var(--line); border-radius:6px; }
+#viewer { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; display:flex; align-items:center; justify-content:center; }
+#viewer[hidden] { display:none; }
+#viewer .box { background:#fff; width:min(1100px,95vw); height:90vh; border-radius:10px; display:flex; flex-direction:column; overflow:hidden; }
+#viewer .top { display:flex; justify-content:space-between; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); align-items:center; }
+#viewer .content { overflow:auto; padding:14px 18px; white-space:pre-wrap; font-size:14px; }
+.diff .add { background:#dafbe1; } .diff .del { background:#ffebe9; text-decoration:line-through; color:#82071e; } .diff div { padding:0 6px; }
+.note { background:#fff8c5; border:1px solid #e3c77a; border-radius:6px; padding:8px 10px; font-size:13px; margin:8px 0; }
+@media (max-width: 1000px) { .grid, .lanes, .path, .flow3, .ba { grid-template-columns:1fr; } .stations { position:static; max-height:none; } }
+/* reading view: source news on the left, the writers' versions on the right (one tab per writer) */
+html, body { height:100%; }
+body { display:flex; flex-direction:column; }
+header { position:static; align-items:center; }
+header .pick { display:flex; gap:6px; align-items:center; flex:1; min-width:0; }
+header select { font:inherit; font-size:14px; flex:1; min-width:0; max-width:760px; padding:4px 8px; border-radius:6px; border:1px solid #57606a; }
+header button { padding:3px 10px; }
+#app { flex:1; min-height:0; max-width:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.pane { overflow:auto; padding:18px 26px 40px; min-height:0; }
+.pane.src { background:#fbfbf8; border-right:1px solid var(--line); }
+.pane .kicker { font-size:13px; color:var(--soft); font-weight:700; letter-spacing:.02em; margin-bottom:6px; }
+.pane h1.title { font-size:22px; line-height:1.45; margin:0 0 6px; }
+.pane .read p { margin:0 0 14px; }
+.pane .read { font-size:16px; line-height:1.85; max-width:760px; }
+.pane .read h2 { font-size:18px; margin:22px 0 8px; }
+.pane .read h3 { font-size:16px; margin:18px 0 6px; }
+.pane .read ul { margin:0 0 14px; padding-left:22px; }
+.pane .read table { border-collapse:collapse; margin:0 0 14px; font-size:14px; }
+.pane .read td, .pane .read th { border:1px solid var(--line); padding:4px 8px; vertical-align:top; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-18px -26px 16px; padding:10px 26px 0; position:sticky; top:-18px; background:#fff; z-index:2; }
+.tabs [role=tab] { border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0; background:#f6f8fa; padding:7px 14px; margin-bottom:-1px; }
+.tabs [role=tab][aria-selected=true] { background:#fff; border-color:var(--acc); border-bottom:1px solid #fff; font-weight:700; color:var(--acc); }
+.tabs [role=tab] .score { font-size:15px; margin-left:4px; }
+.tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 14px; }
+.tools .muted { margin-right:auto; }
+#pathv { position:fixed; inset:0; background:var(--bg); z-index:15; overflow:auto; }
+#pathv[hidden] { display:none; }
+#pathv main { padding-top:12px; }
+@media (max-width: 1000px) { #app { grid-template-columns:1fr; } .pane.src { border-right:none; border-bottom:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header><b>ANVIL · อ่านข่าว</b><span class="pick"><button id="prev" type="button" aria-label="ข่าวก่อนหน้า">◀</button><select id="pick" aria-label="เลือกข่าว"></select><button id="next" type="button" aria-label="ข่าวถัดไป">▶</button></span><span id="hdr"></span></header>
+<main id="app"></main>
+<div id="pathv" hidden><main id="papp"></main></div>
+<div id="viewer" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="vtitle"><div class="top"><b id="vtitle"></b><span><button id="vclose" type="button">✕ ปิด</button></span></div><div class="content" id="vcontent"></div></div></div>
+<script>
+// 🔗 ลิงก์อ่าน ของกล่อง 5.3 (ANVIL เฟส 7 ข้อ 237): หน้านี้คือ "หน้าอ่าน" ที่ผูกกับลิงก์ ไม่ใช่กล่องในโรงงาน
+// รายการข่าว = รีพอททุกไฟล์ที่อยู่ในกล่องตอนเปิด (./<รหัส>/pieces) · รีพอทของข่าวที่เปิดดูโหลดทีละไฟล์ (./<รหัส>/files/<sha>)
+// แล้วอ่านข้อมูลที่กล่อง 5.2 ทำรีพอท ฝังไว้ (<script id="data">) · ข่าวใหม่เข้ากล่อง = เปิดลิงก์ใหม่ก็เห็น
+(async () => {
+const BASE = location.pathname.replace(/\/+$/, '');
+const D = { news: [], text: {} };
+const T = D.text;
+const app = document.getElementById('app'), PV = document.getElementById('pathv'), papp = document.getElementById('papp');
+const HDR = document.getElementById('hdr');
+// one row per news, newest first: 5.2 makes a report as each writer sends (คุณTop 1 ธ.ค. 2569 "ถ้ามีคนอัพข่าว 1 อันมาปุ๊บ
+// ก็ขึ้นเว็บไปเลย … คน3 4 ค่อยๆตามมา ก็จะเติมๆจนเต็มในข่าวเดียวกัน"), so one news has a report file per writer: the row joins them
+const LIST = [];
+const byWriter = (a, b) => a.localeCompare(b, 'th', { numeric: true });
+{
+  const r = await fetch(BASE + '/pieces');
+  if (!r.ok) { app.textContent = 'เปิดลิงก์นี้ไม่ได้ (อาจถูกปิดหรือเปลี่ยนรหัสแล้ว)'; return; }
+  const got = await r.json();
+  const byId = {}, writers = new Set();
+  for (const p of got.pieces) for (const it of p.items) {
+    if (!/\.html?$/i.test(it.name)) continue;
+    const m = it.name.match(/(\d{8})/), id = m ? m[1] : it.name;
+    let row = byId[id];
+    if (!row) { row = byId[id] = { id, sha: it.sha256, at: p.at, files: [], marks: {}, news: null }; LIST.push(row); }
+    if (p.at > row.at) row.at = p.at;
+    row.files.push(it.sha256);
+    // "รีพอท 12860311 · นักเขียนคน2 77.4.html" (one writer) or an older "… · นักเขียนคน3 ไม่ส่ง · นักเขียนคน4 บัค" (all four):
+    // each writer, its score; the newest file with a score for that writer wins
+    for (const x of it.name.replace(/\.html?$/i, '').split(' · ')) {
+      const w = x.match(/^นักเขียน(\S.*?)\s+(\S+)$/);
+      if (!w) continue;
+      writers.add(w[1]);
+      const num = /^\d/.test(w[2]), had = row.marks[w[1]];
+      if (!had || (num && !had.num)) row.marks[w[1]] = { v: w[2], num };
+    }
+  }
+  // newest on top by when its report came into the box, not the news's own date (คุณTop 1 ธ.ค.): a news that just got
+  // another writer's report goes up again
+  LIST.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  const all = [...writers].sort(byWriter);
+  for (const row of LIST) row.label = row.id + (all.length ? ' · ' + all.map(w => {
+    const k = row.marks[w];
+    return w + ' ' + (!k || k.v === 'ไม่ส่ง' ? 'ยังไม่ส่ง' : k.v);
+  }).join(' / ') : '');
+  // top right stays empty (คุณTop 1 ธ.ค.: no count, factory or box name for the team) · says only when the list is cut
+  HDR.textContent = got.more ? 'แสดงเฉพาะข่าวที่ใหม่สุด' : '';
+  if (!LIST.length) { app.textContent = 'ยังไม่มีรีพอทในกล่องนี้'; return; }
+}
+// every report file of the news, joined: a writer's tab = its newest report that has its article; a writer no file has
+// yet = "ยังไม่ส่ง" · a file released or deleted since the list was read is left out
+async function load(row) {
+  if (row.news) return row.news;
+  const got = await Promise.all(row.files.map(async sha => {
+    const r = await fetch(BASE + '/files/' + sha);
+    if (!r.ok) return null;
+    const m = (await r.text()).match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/);
+    return m ? JSON.parse(m[1]) : null;
+  }));
+  const ds = got.filter(Boolean);
+  if (!ds.length) throw new Error('โหลดรีพอทไม่ได้ · อาจถูกปล่อยออกหรือลบจากกล่องแล้ว ลองเปิดลิงก์ใหม่');
+  const lanes = {};
+  for (const d of ds) {
+    for (const [k, v] of Object.entries(d.text || {})) T[k] = typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : v;  // some stations write Windows line ends
+    for (const L of d.news[0].lanes) {
+      const k = L.leg || L.name, had = lanes[k];
+      if (!had || (had.state !== 'arrived' && L.state === 'arrived')) lanes[k] = L;
+    }
+  }
+  const list = Object.values(lanes).sort((a, b) => byWriter(a.leg || a.name, b.leg || b.name));
+  list.forEach((L, i) => { L.key = 'l' + (i + 1); });
+  const n = { ...ds[0].news[0], id: row.id, lanes: list };
+  D.news.push(n);
+  row.news = n;
+  return n;
+}
+const el = (tag, attrs = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v); } for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c instanceof Node ? c : String(c)); return n; };
+const txt = sha => (sha && T[sha]) || null;
+const base = name => name.split('/').pop();
+// "-s2" etc.: the สูตร 2 writer names its article 12860059-s2.md
+const isArticle = name => !name.includes('/') && /^(\[\d+(?:\.\d+)?\])?\d{8}(-[a-z0-9]+)?\.md$/i.test(name);
+const isReview = name => /_ผลประเมิน/.test(name);
+
+// ---------- reading a file ----------
+function stripFront(t) { if (t.startsWith('---')) { const e = t.indexOf('\n---', 3); if (e > 0) return t.slice(t.indexOf('\n', e + 1) + 1); } return t; }
+function paras(t) { return stripFront(t).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean); }
+function headLead(t) {
+  if (!t) return null;
+  const ps = paras(t);
+  let head = null, lead = null;
+  for (const p of ps) {
+    if (!head && /^# /.test(p)) { head = p.split('\n')[0].replace(/^# /, '').replace(/^\[\d+(?:\.\d+)?\]/, '').trim(); continue; }
+    if (head && !lead && !/^(#|[-*|>]|\*\*รหัสข่าว|\*\*KEY|รหัสข่าว:)/.test(p) && p.length > 40) { lead = p; break; }
+  }
+  return { head, lead };
+}
+const ANGLE = [['ผู้อ่านหลัก', /^ผู้อ่านหลัก/], ['คำถามหลัก', /^คำถามหลัก/], ['แกนข่าว', /^แกนข่าว/]];
+function angle(t) {
+  if (!t) return [];
+  const out = [], lines = stripFront(t).split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i];
+    let m = L.match(/^##+\s+(.*)$/);
+    if (m) { const a = ANGLE.find(([, re]) => re.test(m[1].trim())); if (a && !out.some(o => o[0] === a[0])) { let j = i + 1; while (j < lines.length && !lines[j].trim()) j++; const buf = []; while (j < lines.length && lines[j].trim() && !/^#/.test(lines[j])) buf.push(lines[j++]); if (buf.length) out.push([a[0], buf.join(' ').replace(/^[-*]\s*/, '')]); } continue; }
+    m = L.match(/^[-*]\s*(ผู้อ่านหลัก|คำถามหลัก)\s*[:：]\s*(.+)$/);
+    if (m && !out.some(o => o[0] === m[1])) out.push([m[1], m[2]]);
+  }
+  // a question said inside a paragraph ("… คำถามหลัก: จุดใด…?"), as 0.1 บก.วางโครง writes it
+  const inl = !out.some(o => o[0] === 'คำถามหลัก') && t.match(/คำถามหลัก\s*[:：]\s*([^\n]+?[?？])/);
+  if (inl) out.push(['คำถามหลัก', inl[1]]);
+  return out.map(([k, v]) => [k, v.trim().replace(/^[“"]+|[”"]+$/g, '')]);
+}
+function rawInfo(t) {
+  const g = re => { const m = t.match(re); return m ? m[1].trim() : ''; };
+  const body = (t.split(/^## เนื้อข่าว\s*$/m)[1] || '').split(/^## /m)[0].trim().split(/\n\s*\n/).filter(p => !/^คัดจากหน้าข่าว/.test(p.trim()));
+  return { title: g(/^- หัวข้อข่าว:\s*(.+)$/m) || g(/^# (?:RYT9 — )?(.+)$/m), url: g(/^- ลิงก์ต้นทาง:\s*<?([^>\s]+)>?/m), sender: g(/^- ผู้ส่ง:\s*(.+)$/m), time: g(/^- เวลา:\s*(.+)$/m), cat: g(/^- หมวดหมู่:\s*(.+)$/m), body };
+}
+
+// ---------- one station: got → changed → sent ----------
+function changes(s) {
+  const got = s.got_items || [], out = s.items || [];
+  const res = [];
+  for (const o of out) {
+    const same = got.find(i => i.name === o.name);
+    if (same) res.push({ kind: same.sha256 === o.sha256 ? 'same' : 'changed', file: o, before: same });
+    else { const ren = got.find(i => i.sha256 === o.sha256); res.push(ren ? { kind: 'renamed', file: o, before: ren } : { kind: 'added', file: o }); }
+  }
+  for (const i of got) if (!out.some(o => o.name === i.name || o.sha256 === i.sha256)) res.push({ kind: 'removed', file: i });
+  return res;
+}
+const KIND = { added: 'เพิ่มไฟล์ใหม่', changed: 'แก้ไฟล์', renamed: 'เปลี่ยนชื่อไฟล์ (เนื้อในเดิม)', removed: 'ไม่ได้ส่งต่อ', same: 'ส่งต่อเดิม' };
+function mainNew(ch) {
+  const pick = ch.filter(c => (c.kind === 'added' || c.kind === 'changed') && !c.file.name.includes('/') && /\.(md|json)$/.test(c.file.name) && !isReview(c.file.name) && !/^ข้อมูลประกอบ|^_data/.test(c.file.name));
+  return pick.find(c => isArticle(c.file.name)) || pick.find(c => angle(txt(c.file.sha256)).length) || pick[0] || null;
+}
+function fileList(items, where) {
+  const ul = el('ul', { class: 'files' }), folders = {};
+  for (const it of items || []) {
+    if (it.name.includes('/')) (folders[it.name.split('/')[0]] ||= []).push(it);
+    else ul.append(el('li', {}, el('button', { type: 'button', class: 'link', onclick: () => openFile(it, where) }, it.name)));
+  }
+  for (const [dir, list] of Object.entries(folders)) {
+    const inner = el('ul', { class: 'files' }, list.map(it => el('li', {}, el('button', { type: 'button', class: 'link', onclick: () => openFile(it, where) }, it.name.slice(dir.length + 1)))));
+    ul.append(el('li', {}, el('details', {}, el('summary', {}, dir + '/ (' + list.length + ' ไฟล์)'), inner)));
+  }
+  return ul;
+}
+function story(file) {
+  const t = txt(file.sha256);
+  if (!t) return { name: file.name, missing: true };
+  if (isArticle(file.name)) { const hl = headLead(t); return { name: file.name, article: true, head: hl && hl.head, lead: hl && hl.lead }; }
+  if (/^ryt9-/.test(file.name)) { const r = rawInfo(t); return { name: file.name, head: r.title, lead: r.body[0] || '' }; }
+  const a = angle(t), hl = headLead(t);
+  return { name: file.name, head: hl && hl.head, fields: a, lead: a.length ? null : (hl && hl.lead) };
+}
+function storyBox(st, cls, title) {
+  const box = el('div', { class: cls }, el('div', { class: 'muted' }, title));
+  if (!st) { box.append(el('div', { class: 'muted' }, 'ยังไม่มี')); return box; }
+  box.append(el('div', { class: 'muted' }, 'จากไฟล์ ' + st.name));
+  if (st.missing) { box.append(el('div', {}, 'ไฟล์นี้ไม่อยู่ในคลังแล้ว')); return box; }
+  if (st.head) box.append(el('h3', {}, st.head));
+  for (const [k, v] of st.fields || []) box.append(el('div', { class: 'kv' }, el('b', {}, k), v));
+  if (st.lead) box.append(el('div', { class: 'lead' }, st.lead));
+  return box;
+}
+
+// ---------- path data, worked out once per lane ----------
+const prepared = {};
+function prep(n, lane) {
+  const key = n.id + '/' + lane.key;
+  if (prepared[key]) return prepared[key];
+  const other = n.lanes.find(l => l !== lane);
+  const otherJobs = new Set(((other && other.path && other.path.steps) || []).filter(s => s.kind === 'box').map(s => s.job_id));
+  const steps = (lane.path && lane.path.steps) || [];
+  let cur = null, splitAt = -1;
+  const rows = steps.map((s, i) => {
+    const r = { s, i, shared: s.kind === 'box' && otherJobs.has(s.job_id) };
+    if (s.kind === 'box') {
+      r.ch = changes(s);
+      const m = mainNew(r.ch);
+      r.before = cur;
+      if (m) { cur = story(m.file); r.after = cur; r.mainName = m.file.name; } else r.after = null;
+      if (!r.shared && splitAt < 0 && otherJobs.size) splitAt = i;
+      r.score = null;
+      for (const it of s.items || []) { const mm = base(it.name).match(/^\[(\d+(?:\.\d+)?)\]/); if (mm) r.score = mm[1]; }
+      const rv = (s.items || []).find(it => isReview(it.name)); if (rv) { const mm = rv.name.match(/รอบ(\d+)/); r.reviewRound = mm ? mm[1] : null; }
+    }
+    return r;
+  });
+  // where the headline and the angle (reader + question) first changed, and every later change
+  const turns = [];
+  let head = null, ask = null;
+  for (const r of rows) {
+    const a = r.after; if (!a || a.missing) continue;
+    if (a.head && (a.article || /^ryt9-/.test(a.name))) { if (head !== null && a.head !== head) turns.push({ what: 'พาดหัว', i: r.i, value: a.head, first: !turns.some(t => t.what === 'พาดหัว') }); head = a.head; }
+    const q = (a.fields || []).find(([k]) => k === 'คำถามหลัก');
+    if (q && (ask === null || norm(q[1]) !== norm(ask))) { turns.push({ what: 'มุมข่าว (คำถามหลัก)', i: r.i, value: q[1], first: ask === null }); ask = q[1]; }
+  }
+  return (prepared[key] = { rows, splitAt, turns });
+}
+function norm(v) { return v.replace(/[“”"'\s]/g, ''); }
+function turnsBox(n, L, P) {
+  if (!P.turns.length) return null;
+  const box = el('div', { class: 'note' }, el('b', {}, 'จุดที่เรื่องเปลี่ยน'));
+  for (const t of P.turns) box.append(el('div', {}, (t.first ? 'ครั้งแรก · ' : 'แก้ต่อ · ') + t.what + ' ที่ ', el('button', { type: 'button', class: 'link', onclick: () => go({ n: n.id, w: L.key, st: t.i }) }, P.rows[t.i].s.flow + ' · ' + hide(P.rows[t.i].s.label)), ': “' + t.value.slice(0, 140) + (t.value.length > 140 ? '…' : '') + '”'));
+  return box;
+}
+// the team reads blind (คุณTop 1 ธ.ค.: "ซ่อนชื่อนักเขียน"): a writer is only นักเขียนคน1–4 on this page, so the names inside
+// the lanes' box labels (Big 1.7 …, Nu กรรมการข่าว, … · สูตร2, … · Pong) are dropped wherever a station or a reason shows
+const HIDE = /\s*·?\s*(?:ฉบับ)?สูตร\s?2|(?<![A-Za-z])(?:Big|Nu|Pong)(?![A-Za-z])\s*/g;
+const hide = x => String(x || '').replace(HIDE, ' ').replace(/\s{2,}/g, ' ').replace(/\s*·\s*$/, '').trim();
+function stationName(s) { return s.kind === 'box' ? hide(s.label) : s.kind === 'cross' ? '📥 ' + s.inbox + ' ← ' + s.from_flow : s.kind === 'start' ? '▶ เริ่มที่ ' + (s.gate || 'กล่องแรก') : 'ไม่พบต่อ'; }
+
+// ---------- viewer ----------
+const V = document.getElementById('viewer'), VT = document.getElementById('vtitle'), VC = document.getElementById('vcontent');
+let lastFocus = null;
+function openText(title, text) { lastFocus = document.activeElement; VT.textContent = title; VC.className = 'content'; VC.textContent = text == null ? 'ไฟล์นี้ไม่อยู่ในคลังแล้ว' : text; V.hidden = false; document.getElementById('vclose').focus(); }
+function openFile(it, where) { openText(it.name + (where ? ' · ' + where : ''), txt(it.sha256)); }
+function openDiff(a, b, title) {
+  lastFocus = document.activeElement; VT.textContent = title; VC.className = 'content diff'; VC.replaceChildren();
+  const A = (txt(a.sha256) || '').split('\n'), B = (txt(b.sha256) || '').split('\n');
+  const n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, same = 0; const flush = () => { if (same) { VC.append(el('div', { class: 'muted' }, '… ' + same + ' บรรทัดเหมือนเดิม …')); same = 0; } };
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { same++; i++; j++; }
+    else if (j < m && (i >= n || L[i][j + 1] > L[i + 1][j])) { flush(); VC.append(el('div', { class: 'add' }, '+ ' + B[j++])); }
+    else { flush(); VC.append(el('div', { class: 'del' }, '− ' + A[i++])); }
+  }
+  flush(); V.hidden = false; document.getElementById('vclose').focus();
+}
+function closeV() { V.hidden = true; if (lastFocus) lastFocus.focus(); }
+document.getElementById('vclose').onclick = closeV;
+V.onclick = e => { if (e.target === V) closeV(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !V.hidden) closeV(); });
+
+// ---------- routes ----------
+function parse() { const h = new URLSearchParams(location.hash.slice(1)); return { n: h.get('n'), w: h.get('w'), st: h.get('st') !== null ? +h.get('st') : null, q: h.get('q') || '' }; }
+function go(o) { const h = new URLSearchParams(); for (const [k, v] of Object.entries(o)) if (v !== null && v !== undefined && v !== '') h.set(k, v); location.hash = h.toString(); }
+window.addEventListener('hashchange', () => { V.hidden = true; draw(); });
+
+// the box's report: a lane = an AND leg of the box ("ฉบับนักเขียนคนแรก" …): what came in on it, or where it got to
+const thTime = iso => iso ? new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+function lastStation(L) { const s = (L.story || [])[L.story.length - 1]; return s ? hide(s.label) + (s.out && s.out.length ? ' · ออกทาง ' + s.out.join(', ') : '') + (s.status !== 'DONE' ? ' · ' + s.status : '') + ' · ' + thTime(s.at) : null; }
+function laneCell(L) {
+  if (L.state === 'arrived') return el('td', {}, L.score ? el('span', { class: 'score' }, L.score) : el('span', { class: 'tag wait' }, 'ยังไม่มีคะแนน'), ' ', el('span', { class: 'tag ' + portCls(L.out_port) }, L.out_port), el('div', { class: 'muted' }, 'จาก ' + hide(L.from)));
+  const s = lastStation(L);
+  return el('td', {}, el('span', { class: 'tag wait' }, 'ไม่มาถึงกล่องนี้'), el('div', { class: 'muted' }, s ? 'ล่าสุด: ' + s : 'ไม่พบสถานีของสายนี้ในรอบนี้'));
+}
+const portCls = p => /ผ่าน/.test(p || '') ? 'pass' : /ตก/.test(p || '') ? 'fail' : 'hold';
+// the source news: ryt9-<id>.md anywhere on the way, in a folder too (the 4-lane flow carries it as ข้อมูลดิบ/ryt9-….md)
+function rawOf(n) { for (const L of n.lanes) for (const s of (L.path && L.path.steps) || []) for (const it of [...(s.items || []), ...(s.got_items || []), ...(s.file_items || [])]) if (/^ryt9-\d+\.md$/.test(base(it.name)) && txt(it.sha256)) return { info: rawInfo(txt(it.sha256)), file: it }; return null; }
+
+// ---------- the article as you read it: a small markdown reader (headings, paragraphs, lists, tables, **bold**, [links](url)) ----------
+function inline(s) {
+  const out = [], re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*]+)\*\*|<(https?:\/\/[^>\s]+)>/g;
+  let i = 0, m;
+  while ((m = re.exec(s))) {
+    if (m.index > i) out.push(s.slice(i, m.index));
+    if (m[1]) out.push(el('a', { href: m[2], target: '_blank', rel: 'noopener noreferrer' }, m[1]));
+    else if (m[3]) out.push(el('b', {}, m[3]));
+    else out.push(el('a', { href: m[4], target: '_blank', rel: 'noopener noreferrer' }, m[4]));
+    i = re.lastIndex;
+  }
+  if (i < s.length) out.push(s.slice(i));
+  return out;
+}
+function mdRead(t) {
+  const box = el('div', { class: 'read' });
+  let title = null;
+  for (const block of stripFront(t).split(/\n\s*\n/)) {
+    let b = block.trim(); if (!b) continue;
+    let lines = b.split('\n');
+    if (title === null && /^#\s/.test(b)) { title = lines[0].replace(/^#\s+/, '').replace(/^\[\d+(?:\.\d+)?\]/, '').trim(); lines = lines.slice(1); b = lines.join('\n').trim(); if (!b) continue; }
+    if (/^\*\*รหัสข่าว/.test(b)) continue;
+    const h = b.match(/^(#{1,6})\s+(.*)$/);
+    if (h && lines.length === 1) { box.append(el(h[1].length <= 2 ? 'h2' : 'h3', {}, inline(h[2]))); continue; }
+    if (lines.every(l => /^\s*[-*]\s+/.test(l) || /^\s{2,}\S/.test(l))) { box.append(el('ul', {}, lines.filter(l => /^\s*[-*]\s+/.test(l)).map(l => el('li', {}, inline(l.replace(/^\s*[-*]\s+/, '')))))); continue; }
+    if (lines.every(l => /^\s*\|/.test(l))) {
+      const rows = lines.filter(l => !/^\s*\|?\s*:?-{2,}/.test(l)).map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+      box.append(el('table', {}, rows.map((r, k) => el('tr', {}, r.map(c => el(k ? 'td' : 'th', {}, inline(c)))))));
+      continue;
+    }
+    box.append(el('p', {}, lines.flatMap((l, k) => k ? [el('br'), ...inline(l)] : inline(l))));
+  }
+  return { title, box };
+}
+
+// ---------- reading view: left = the source news, right = a tab per writer ----------
+function srcPane(n) {
+  const r = rawOf(n), p = el('section', { class: 'pane src', 'aria-label': 'ข่าวต้นฉบับ' });
+  p.append(el('div', { class: 'kicker' }, 'ข่าวต้นฉบับ · RYT9' + (r && r.info.sender ? ' · ' + r.info.sender : '')));
+  if (!r) { p.append(el('p', {}, 'ไม่พบไฟล์ต้นข่าว')); return p; }
+  p.append(el('h1', { class: 'title' }, r.info.title), el('div', { class: 'muted' }, [r.info.time, r.info.cat].filter(Boolean).join(' · ')));
+  if (r.info.url) p.append(el('div', { class: 'tools', style: 'margin-top:8px' }, el('a', { href: r.info.url, target: '_blank', rel: 'noopener noreferrer' }, 'เปิดหน้าข่าวต้นทาง ↗')));
+  p.append(el('div', { class: 'read' }, r.info.body.map(x => el('p', {}, x))));
+  return p;
+}
+// a tab's name: "นักเขียนคน1 · 1 · เขียนและตรวจต้นฉบับ" → "นักเขียนคน1" (the whole name shows on the page)
+const short = L => (L.leg || '').replace(/^ฉบับ/, '') || L.name.split(' · ')[0];
+// a lane that sent nothing (older reports, ทำรีพอท.py why_not): bug = a box broke · hold = sent to พักงาน
+const whyTag = L => ({ bug: 'ไม่ส่งงาน · น่าจะบัค', hold: 'ไม่ส่งงาน · พักงาน', going: 'ยังทำงานอยู่' })[L.why_kind] || 'ยังไม่ส่ง';  // wait (since 1 Dec) and an older report's notrun: not here yet
+const whyCls = L => ({ bug: 'fail', hold: 'hold' })[L.why_kind] || 'wait';
+function writerPane(n, L) {
+  const p = el('section', { class: 'pane', 'aria-label': 'ข่าวที่นักเขียนเขียน' });
+  p.append(el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'เลือกนักเขียน' }, n.lanes.map(x => el('button', { type: 'button', role: 'tab', 'aria-selected': String(x === L), onclick: () => go({ n: n.id, w: x.key }) },
+    short(x), x.state === 'arrived' && x.score ? el('span', { class: 'score' }, x.score) : '', x.state !== 'arrived' ? ' · ' + whyTag(x) : ''))));
+  if (L.state !== 'arrived') {
+    const s = lastStation(L);
+    if (!['bug', 'hold', 'going'].includes(L.why_kind)) {
+      p.append(el('p', {}, el('span', { class: 'tag wait' }, 'ยังไม่ส่ง'), ' ' + short(L) + ' ยังไม่ส่งงานของข่าวนี้มา · ส่งมาเมื่อไหร่ เปิดลิงก์ใหม่ก็เห็นในแท็บนี้'));
+      return p;
+    }
+    p.append(el('p', {}, el('span', { class: 'tag ' + whyCls(L) }, whyTag(L)), ' ฉบับของ' + short(L) + 'ไม่มาถึงกล่องรีพอทในรอบนี้'), L.why ? el('p', {}, el('b', {}, hide(L.why))) : '',
+      el('div', { class: 'muted' }, s ? 'สถานีล่าสุดที่ไปถึง: ' + s : 'ไม่พบว่าข่าวนี้เข้าสถานีของสายนี้ในรอบรันเดียวกัน'));
+    return p;
+  }
+  const P = prep(n, L), last = P.rows[P.rows.length - 1];
+  const items = (L.items && L.items.length ? L.items : last && last.s.items) || [];
+  const art = items.find(it => isArticle(it.name)), rev = items.find(it => isReview(it.name));
+  p.append(el('div', { class: 'tools' },
+    el('span', { class: 'muted' }, el('span', { class: 'tag ' + portCls(L.out_port) }, L.out_port), ' คะแนน ', el('b', {}, L.score || '–')),
+    rev ? el('button', { type: 'button', onclick: () => openFile(rev, 'ใบประเมินของ' + short(L)) }, 'ใบประเมิน') : null,
+    P.rows.length ? el('button', { type: 'button', onclick: () => go({ n: n.id, w: L.key, st: P.rows.length - 1 }) }, '🧭 ผ่านสถานีไหนบ้าง') : null));
+  const t = art && txt(art.sha256);
+  if (!t) { p.append(el('p', {}, 'ไม่พบไฟล์บทความของ' + short(L))); return p; }
+  const a = mdRead(t);
+  p.append(el('h1', { class: 'title' }, a.title || '(ไม่พบพาดหัว)'), a.box);
+  return p;
+}
+const ORDER = LIST.map(x => x.id);
+const PICK = document.getElementById('pick');
+for (const x of LIST) PICK.append(el('option', { value: x.id }, x.label));
+// every row shows the source headline: from the report once it is open, before that by reading the report file only up to
+// the news card's "- หัวข้อข่าว:" line (reports run 0.5–3 MB, the line sits near the front) · remembered per file in this browser
+const setTitle = (x, t) => { if (t) PICK.querySelector('option[value="' + x.id + '"]').textContent = x.id + ' · ' + t + ' · ' + x.label.split(' · ').slice(1).join(' · '); };
+const titled = x => { const r = rawOf(x.news); if (r) setTitle(x, r.info.title); };
+const HEAD = /- หัวข้อข่าว:[ \t]*([^\\\n\r"]+)/;  // the line inside the report's JSON: ends at its \n (written as backslash-n) or a quote
+async function peekTitle(x) {
+  const k = 'anvil-read-title-' + x.sha;
+  try { const c = localStorage.getItem(k); if (c) return setTitle(x, c); } catch { /* private mode: read again */ }
+  const r = await fetch(BASE + '/files/' + x.sha);
+  if (!r.ok || !r.body) return;
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '', m = null;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    if ((m = buf.match(HEAD))) break;
+    if (buf.length > 100000) buf = buf.slice(-1000);
+  }
+  rd.cancel().catch(() => {});
+  if (!m || x.news) return;
+  const t = m[1].trim();
+  setTitle(x, t);
+  try { localStorage.setItem(k, t); } catch { /* full: fine */ }
+}
+async function peekAll() {
+  const todo = LIST.filter(x => !x.news);
+  const one = async () => { for (let x; (x = todo.shift());) await peekTitle(x).catch(() => {}); };
+  await Promise.all([one(), one()]);
+}
+PICK.onchange = () => go({ n: PICK.value, w: parse().w });
+const step = d => { const i = ORDER.indexOf(parse().n || ORDER[0]) + d; if (i >= 0 && i < ORDER.length) go({ n: ORDER[i], w: parse().w }); };
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+function drawNews(n, L) {
+  PICK.value = n.id;
+  document.getElementById('prev').disabled = ORDER[0] === n.id;
+  document.getElementById('next').disabled = ORDER[ORDER.length - 1] === n.id;
+  app.replaceChildren(srcPane(n), writerPane(n, L));
+}
+
+function drawPath(n, L, st, q) {
+  const P = prep(n, L);
+  const rows = P.rows;
+  st = Math.max(0, Math.min(st ?? rows.length - 1, rows.length - 1));
+  papp.replaceChildren(el('div', { class: 'back' }, el('button', { type: 'button', onclick: () => go({ n: n.id, w: L.key }) }, '← กลับไปอ่านข่าว ' + n.id)),
+    el('h1', {}, '🧭 เส้นทาง · ' + short(L) + ' · ข่าว ' + n.id),
+    el('p', { class: 'muted' }, 'ไล่จากชิ้นงานที่ ' + (L.state === 'judged' ? 'กรรมการรับเข้าจริง' : 'สถานีล่าสุดส่งออก') + ' ย้อนไปทีละสถานี ข้ามโรงงาน (ข้อมูลจาก 🧭 ดูเส้นทางของ ANVIL) · ' + L.path.total.stations + ' สถานี · ' + L.path.total.factories + ' โรงงาน · ' + (L.path.total.tokens || 0).toLocaleString() + ' token'));
+  const tb = turnsBox(n, L, P); if (tb) papp.append(tb);
+  // search a word through what each station wrote
+  const hits = rows.map(r => {
+    if (!q || r.s.kind !== 'box') return 0;
+    let k = 0; for (const c of r.ch) if (c.kind === 'added' || c.kind === 'changed') { const t = txt(c.file.sha256) || ''; k += t.split(q).length - 1; }
+    return k;
+  });
+  const first = hits.findIndex(h => h > 0);
+  const list = el('nav', { class: 'card stations', 'aria-label': 'สถานี' });
+  const form = el('form', { class: 'search', onsubmit: e => { e.preventDefault(); go({ n: n.id, w: L.key, st, q: form.q.value.trim() }); } }, el('input', { name: 'q', value: q, placeholder: 'หาคำ เช่น แม่น้ำกก', 'aria-label': 'หาคำในสิ่งที่แต่ละสถานีเขียน' }), el('button', { type: 'submit' }, 'หา'));
+  list.append(form);
+  if (q) list.append(el('div', { class: 'note' }, first >= 0 ? 'คำว่า “' + q + '” ปรากฏครั้งแรกในไฟล์ที่ ' + hide(rows[first].s.label) + ' เขียน (' + rows[first].s.flow + ')' : 'ไม่พบคำว่า “' + q + '” ในไฟล์ที่สถานีเขียน'));
+  let fac = null;
+  rows.forEach((r, i) => {
+    if (r.s.flow !== fac) { fac = r.s.flow; list.append(el('div', { class: 'fac' }, fac)); }
+    if (i === P.splitAt) list.append(el('div', { class: 'split' }, 'แยกสาย: จากตรงนี้เป็นของ' + short(L) + 'เท่านั้น'));
+    const b = el('button', { type: 'button', class: 'st' + (r.shared ? ' shared' : ''), 'aria-current': String(i === st), onclick: () => go({ n: n.id, w: L.key, st: i, q }) },
+      stationName(r.s), r.score ? ' · ' + r.score : '', r.s.kind === 'box' && r.s.round > 1 ? ' · รอบ ' + r.s.round : '', hits[i] ? el('span', { class: 'hit' }, hits[i]) : null);
+    list.append(b);
+  });
+  const here = rows[st], s = here.s;
+  const det = el('section', { class: 'card' });
+  det.append(el('h2', {}, stationName(s)), el('div', { class: 'muted' }, [s.flow, s.kind === 'box' ? 'รอบรัน ' + (s.run_id || '').slice(-6) : '', s.finished_at ? 'เสร็จ ' + new Date(s.finished_at).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : '', s.metrics ? Math.round(s.metrics.seconds) + ' วิ · ' + (s.metrics.tokens || 0).toLocaleString() + ' token' : '', s.kind === 'box' && s.round > 1 ? 'เข้ากล่องนี้ครั้งที่ ' + s.round + ' (ถูกส่งกลับมาแก้)' : '', here.shared ? 'ขั้นร่วมของทั้งสองสาย' : ''].filter(Boolean).join(' · ')));
+  if (s.kind === 'box') {
+    // headline + lead first
+    det.append(el('h3', { style: 'margin-top:10px' }, 'พาดหัวและย่อหน้าเปิด / มุมข่าว'));
+    if (here.after) det.append(el('div', { class: 'ba' }, storyBox(here.before, 'before', 'ก่อนถึงสถานีนี้'), storyBox(here.after, 'after', 'หลังสถานีนี้')));
+    else det.append(el('p', { class: 'muted' }, 'สถานีนี้ไม่ได้เขียนพาดหัวหรือมุมข่าวใหม่' + (here.score ? ' · ให้คะแนน ' + here.score + ' และส่งออกทาง “' + s.out_port + '”' : '')));
+    const got = el('div', {}, el('h3', {}, 'รับอะไรมา'), el('div', { class: 'muted' }, s.got_port ? 'ทางเข้า “' + s.got_port + '”' : ''));
+    got.append(fileList(s.got_items, 'ที่สถานีนี้ได้รับ'));
+    if ((s.side || []).length) got.append(el('div', { class: 'muted' }, 'ได้รับชิ้นอื่นด้วยอีก ' + s.side.length + ' ชิ้น'));
+    const mid = el('div', {}, el('h3', {}, 'เปลี่ยนอะไร'));
+    const real = here.ch.filter(c => c.kind !== 'same');
+    if (!real.length) mid.append(el('p', { class: 'muted' }, 'ไม่ได้เปลี่ยนไฟล์ใดเลย ส่งต่อตามที่ได้รับ'));
+    const gone = real.filter(c => c.kind === 'removed');
+    for (const c of real.filter(c => c.kind !== 'removed')) {
+      const line = el('div', { class: 'change' }, el('span', { class: 'k ' + c.kind }, KIND[c.kind]), ' ', c.kind === 'renamed' ? c.before.name + ' → ' : '', el('button', { type: 'button', class: 'link', onclick: () => openFile(c.file, hide(s.label)) }, c.file.name));
+      if (c.kind === 'changed') line.append(' ', el('button', { type: 'button', class: 'link', onclick: () => openDiff(c.before, c.file, c.file.name + ' · ก่อน → หลัง ' + hide(s.label)) }, 'ดูบรรทัดที่ต่าง'));
+      mid.append(line);
+    }
+    if (gone.length) mid.append(el('div', { class: 'change' }, el('span', { class: 'k removed' }, KIND.removed), ' ', gone.length + ' ไฟล์ที่ได้รับมา', fileList(gone.map(c => c.file), 'ที่สถานีนี้ได้รับแต่ไม่ได้ส่งต่อ')));
+    const same = here.ch.filter(c => c.kind === 'same').length;
+    if (same) mid.append(el('div', { class: 'muted' }, 'อีก ' + same + ' ไฟล์ส่งต่อเดิม ไม่ได้แก้'));
+    mid.append(el('div', { class: 'muted', style: 'margin-top:6px' }, 'ไฟล์ไม่ได้บอกเหตุผลที่แก้: ที่เห็นคือข้อความที่เปลี่ยนตามจริง'));
+    const sent = el('div', {}, el('h3', {}, 'ส่งอะไรออก'), el('div', { class: 'muted' }, 'ทางออก “' + s.out_port + '”' + (s.on_fail ? ' (ทางของงานที่พลาด)' : '')));
+    sent.append(fileList(s.items, 'ที่สถานีนี้ส่งออก'));
+    det.append(el('div', { class: 'flow3' }, got, mid, sent));
+  } else if (s.kind === 'cross') {
+    det.append(el('p', {}, 'ของส่งข้ามโรงงานจาก ' + s.from_flow + (s.send_gate ? ' (ประตู “' + s.send_gate + '”)' : '') + ' เข้าช่องรับ “' + s.inbox + '”'));
+    det.append(fileList(s.file_items, 'ของที่ส่งข้ามมา'));
+  } else if (s.kind === 'start') {
+    det.append(el('p', {}, 'จุดเริ่มของเส้นทาง: ' + (s.gate || 'ใส่ตอนกด ▶')));
+    det.append(fileList(s.items, 'ของตั้งต้น'));
+  } else det.append(el('p', {}, s.why || ''));
+  const nav = el('div', { class: 'row-btns' }, st > 0 ? el('button', { type: 'button', onclick: () => go({ n: n.id, w: L.key, st: st - 1, q }) }, '← สถานีก่อนหน้า') : null, st < rows.length - 1 ? el('button', { type: 'button', onclick: () => go({ n: n.id, w: L.key, st: st + 1, q }) }, 'สถานีถัดไป →') : null);
+  det.append(nav);
+  papp.append(el('div', { class: 'path' }, list, det));
+}
+
+let drawing = 0;
+async function draw() {
+  const r = parse();
+  const row = LIST.find(x => x.id === r.n) || LIST[0];
+  const mine = ++drawing;
+  let n;
+  if (!row.news) { PICK.value = row.id; app.replaceChildren(el('div', { class: 'pane' }, el('p', { class: 'muted' }, 'กำลังโหลดข่าว ' + row.id + ' …'))); }
+  try { n = await load(row); } catch (e) { if (mine === drawing) app.replaceChildren(el('div', { class: 'pane' }, el('p', {}, String(e.message || e)))); return; }
+  if (mine !== drawing) return;  // another news was picked meanwhile
+  titled(row);
+  const L = n.lanes.find(l => l.key === r.w) || n.lanes.find(l => l.state === 'arrived') || n.lanes[0];
+  if (r.st !== null && L.path) { PV.hidden = false; drawPath(n, L, r.st, r.q); PV.scrollTop = 0; return; }
+  PV.hidden = true;
+  drawNews(n, L);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.hidden && !PV.hidden) { const r = parse(); go({ n: r.n, w: r.w }); } });
+draw().then(peekAll);
+})();
+</script>
+</body>
+</html>

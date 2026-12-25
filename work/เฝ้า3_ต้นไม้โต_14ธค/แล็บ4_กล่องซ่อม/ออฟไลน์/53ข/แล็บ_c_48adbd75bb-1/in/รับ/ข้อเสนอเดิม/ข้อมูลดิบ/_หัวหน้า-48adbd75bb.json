@@ -1,0 +1,40 @@
+{
+  "ข่าว": "48adbd75bb",
+  "คำสั่ง": "ไปเจาะ",
+  "เหตุผล": "ตัวเลขเงินของผู้อ่านหลัก: ราคาหุ้น Nvidia (NVDA) (ผู้อ่านหลักโดยตรง · อยู่ในข่าวนี้แล้ว) · ตัวเลขที่ด่านขนาดนับว่าขยับ M1: extending year-to-date declines to 32% (ขยับ 32.0%) · หุ้นตัวเดียวที่ผู้อ่านถือ: Nvidia (NVDA) (ราคาดูได้วันนี้)",
+  "ชนิดที่เก็บ": [
+    "บริษัทเทคระดับโลก"
+  ],
+  "ตอบได้เอง": 3,
+  "วันที่รอ": "2027",
+  "คำตอบ": {
+    "นักสืบ": {
+      "ตัวเลขจากด่านขนาด": "M1",
+      "หุ้นตัวเดียวที่ผู้อ่านถือ": true,
+      "ชื่อหุ้น": "Nvidia (NVDA)",
+      "ตัวเลขเงิน": "ราคาหุ้น Nvidia (NVDA)",
+      "เป็นเงินของ": "ผู้อ่านหลักโดยตรง",
+      "อยู่ที่": "อยู่ในข่าวนี้แล้ว",
+      "ยกคำ": "Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%."
+    },
+    "คนดูนาฬิกา": {
+      "รอ": "ข่าวบอกวันที่จะประกาศหรือมีผล",
+      "วันที่": "2027",
+      "ยกคำ": "My feeling is that the politicians in DC are going to get to it in 2027, when the Democrats get sworn in"
+    },
+    "นักเขียน": {
+      "เกิดอะไรขึ้น": {
+        "ตอบได้": true,
+        "ยกคำ": "Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%."
+      },
+      "ทำไม": {
+        "ตอบได้": true,
+        "ยกคำ": "with rising borrowing costs and the prospect of further Federal Reserve rate hikes weighing on the AI trade."
+      },
+      "ใครได้ใครเสีย": {
+        "ตอบได้": true,
+        "ยกคำ": "Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%."
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+== เฝ้า 3 เจาะข้อมูล · นักเจาะ 11 หมวด: เทียบกับข่าว ==
+รอบค้าง: ไม่มี · คนเปิดกล่องนักเจาะ: ไม่มี · ตรวจผัง: {'error': 0, 'warning': 0, 'info': 0}
+กติกาในชุด sha 9b6900699f99 · แบบฟอร์ม sha b48c38b041c4
+
+== แผน: 11 กล่อง · อัปไฟล์ 1 ไฟล์ ==
+· 3.1 นักเจาะ · central-bank (Agent ag_5590c44b7789eb46 rev b904fd1fea): AGENTS.md, นักเจาะ.rules.py
+· 3.2 นักเจาะ · economic-data (Agent ag_15cfc73f9d1e0a52 rev 83a305cc8d): AGENTS.md, นักเจาะ.rules.py
+· 3.3 นักเจาะ · economy (Agent ag_c9bd5b9a193d15e9 rev 77da3ec32d): AGENTS.md, นักเจาะ.rules.py
+· 3.4 นักเจาะ · forex (Agent ag_54584284de4c4847 rev 3bcd161b86): AGENTS.md, นักเจาะ.rules.py
+· 3.5 นักเจาะ · commodity (Agent ag_836f65218f517779 rev 7e48ed53b6): AGENTS.md, นักเจาะ.rules.py
+· 3.6 นักเจาะ · stock-market (Agent ag_c86a262aa5a24dfa rev d227e058a3): AGENTS.md, นักเจาะ.rules.py
+· 3.7 นักเจาะ · stocks (Agent ag_bd8834039f35a7da rev 43772c0f94): AGENTS.md, นักเจาะ.rules.py
+· 3.8 นักเจาะ · crypto (Agent ag_f9c1098dd01fc056 rev 9fc02d0daf): AGENTS.md, นักเจาะ.rules.py
+· 3.9 นักเจาะ · investment (Agent ag_bc72f98463941423 rev 60963989b0): AGENTS.md, นักเจาะ.rules.py
+· 3.10 นักเจาะ · geopolitics (Agent ag_fbd10ff1f795dfb5 rev b114683e22): AGENTS.md, นักเจาะ.rules.py
+· 3.11 นักเจาะ · people (Agent ag_c8f130e0190e6930 rev 2a273eb6b2): AGENTS.md, นักเจาะ.rules.py
+ไม่แตะ (ไฟล์ตรงแล้ว): 0
+
+ดูอย่างเดียว (ใส่ --go เพื่อทำจริง)

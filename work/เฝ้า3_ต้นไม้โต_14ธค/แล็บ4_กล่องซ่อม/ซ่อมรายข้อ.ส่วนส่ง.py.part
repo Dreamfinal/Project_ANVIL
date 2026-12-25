@@ -1,0 +1,6 @@
+mine_p = {fact_p, find(MD_F), sheet_p}  # สามไฟล์นี้กล่องนี้เขียนใหม่หรือใช้จบแล้ว · ที่เหลือส่งต่อตรงทุกไบต์
+keep = [f for f in keep_all([]) if f["from"] not in mine_p]
+out = keep + [{"name": f"{code}/{FACT_F}", "json": doc}, {"name": f"{code}/{MD_F}", "text": "\n".join(md)},
+              {"name": f"{code}/{LOG_F}", "json": {"ข่าว": code, "ข้อ": log}}]
+print(f"ข่าว {code} → ซ่อมได้ {len(done)} จาก {len(todo)} ข้อ")
+answer({"port": PORT, "files": out})

@@ -1,0 +1,92 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B4",
+        "ผล": "ได้บางส่วน",
+        "คำตอบสั้น": "Meta ระบุผ่าน BBC ว่าแก้ปัญหาแล้ว แต่ไม่ได้แจกแจงเวลาฟื้นของแต่ละบริการ ส่วนบันทึกเหตุการณ์ของ Zernio ระบุว่า Facebook, Instagram, Threads และ WhatsApp กลับมาปกติเวลา 06:45 UTC หลังขัดข้องตั้งแต่ 03:45 UTC รวม 3 ชั่วโมง ข้อมูลนี้เป็นเวลาที่ Zernio ตรวจพบ ไม่ใช่เวลาฟื้นที่ Meta ยืนยันแยกรายบริการ.",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "เวลาฟื้นและระยะเวลาขัดข้อง",
+            "ข้อความ": "บันทึกเหตุการณ์ของ Zernio ระบุว่าปัญหากระทบ Facebook, Instagram, Threads และ WhatsApp ระหว่าง 03:45–06:45 UTC วันที่ 14 ธันวาคม 2026 รวม 3 ชั่วโมง และการเผยแพร่กลับมาปกติตั้งแต่ 06:45 UTC",
+            "url": "[turn1view4]",
+            "คำยก": "Between 03:45 and 06:45 UTC on December 14, a Meta outage affected Facebook, Instagram, Threads and WhatsApp.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "คำชี้แจงการแก้ไข",
+            "ข้อความ": "โฆษก Meta บอก BBC ว่าแก้ปัญหาทางเทคนิคที่รบกวนบริการบางส่วนแล้วโดยเร็วที่สุด แต่ไม่ได้ระบุเวลาแยกตามบริการ",
+            "url": "[turn0search0]",
+            "คำยก": "We resolved the issue as quickly as possible, and we apologise for any inconvenience.",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Meta outage December 14 2026 service restored timeline",
+          "Meta status incident December 14 2026 recovery time"
+        ],
+        "ช่องว่าง": "ยังไม่มีเวลาเริ่มและเวลาฟื้นยืนยันจาก Meta แยกตามแต่ละบริการ; ระยะเวลา 3 ชั่วโมงมาจากบันทึก Zernio และไม่ควรเหมารวมว่าเป็นเวลาขัดข้องที่ผู้ใช้ทุกคนพบ"
+      },
+      {
+        "รหัส": "B5",
+        "ผล": "ได้คำตอบ",
+        "คำตอบสั้น": "มีรายงานปัญหาจากผู้ใช้ในประเทศไทยในช่วงเดียวกัน โดย Thaiger รายงานว่ารายงานปัญหาเริ่มเพิ่มขึ้นตั้งแต่ประมาณ 11:00 น. วันที่ 14 ธันวาคม 2026 อย่างไรก็ตาม แหล่งข้อมูลที่พบไม่ได้ให้จำนวนรายงานจากประเทศไทยโดยเฉพาะ.",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "รายงานปัญหาจากประเทศไทย",
+            "ข้อความ": "Thaiger รายงานว่าผู้ใช้ในประเทศไทยพบปัญหา Facebook, Instagram และ WhatsApp และรายงานปัญหาเริ่มเพิ่มขึ้นตั้งแต่ประมาณ 11:00 น. ในวันจันทร์ที่ 14 ธันวาคม",
+            "url": "[turn3view1]",
+            "คำยก": "Reports in Thailand began climbing from about 11am",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ข้อจำกัดของข้อมูลรายงาน",
+            "ข้อความ": "Thaiger ระบุว่าตัวเลขจาก Downdetector นับการส่งรายงานของผู้ใช้ ไม่ใช่จำนวนบัญชีที่ได้รับผลกระทบ",
+            "url": "[turn3view1]",
+            "คำยก": "The tracker counts user submissions rather than affected accounts",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Downdetector Meta outage December 14 2026 Thailand reports",
+          "รายงาน Downdetector Meta ขัดข้อง 14 ธันวาคม 2569 ประเทศไทย",
+          "Thailand Meta outage December 14 2026 Downdetector reports"
+        ],
+        "ช่องว่าง": "ไม่มีจำนวนรายงานจากประเทศไทยแยกเฉพาะ จึงสรุปได้ว่ามีรายงานจากผู้ใช้ในไทย แต่ประเมินจำนวนผู้ได้รับผลกระทบไม่ได้"
+      }
+    ],
+    "ต้นฉบับ": [
+      {
+        "กิ่ง": "B4",
+        "url": "[turn1view4]",
+        "แหล่ง": "Zernio",
+        "ชื่อเอกสาร": "Facebook, Instagram, Threads and WhatsApp: failed posts during a Meta outage",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "Get updates",
+        "คำปิดท้าย": "Powered by"
+      },
+      {
+        "กิ่ง": "B4",
+        "url": "[turn0search0]",
+        "แหล่ง": "BBC (เผยแพร่ผ่าน Yahoo Tech)",
+        "ชื่อเอกสาร": "Meta resolves outage after Instagram, Facebook and WhatsApp go down",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "Meta resolves outage",
+        "คำปิดท้าย": "pool of platforms"
+      },
+      {
+        "กิ่ง": "B5",
+        "url": "[turn3view1]",
+        "แหล่ง": "The Thaiger",
+        "ชื่อเอกสาร": "Facebook, Instagram and WhatsApp hit by outage in Thailand and worldwide",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "Breaking News",
+        "คำปิดท้าย": "Copyright © 2026 The Thaiger"
+      }
+    ]
+  }
+}

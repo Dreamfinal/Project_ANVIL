@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862038",
+    "title": "ภาวะตลาดหุ้นยุโรป: หุ้นยุโรปปิดลบ หุ้น Thyssenkrupp ร่วงหนักฉุดตลาด นักลงทุนจับตาเฟด"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_40694da3e1e8fe60dacf",
+        "label": "https://www.ryt9.com/s/iq/12862037",
+        "at": "2026-12-10T13:05:37.928000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862037"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_86ae203e4b62ce8db100",
+        "label": "https://www.ryt9.com/s/iq/12862036",
+        "at": "2026-12-10T13:05:37.916000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862036"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_4d4c81e090bca0461f72",
+        "label": "https://www.ryt9.com/s/iq/12862034",
+        "at": "2026-12-10T13:05:37.901000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862034"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

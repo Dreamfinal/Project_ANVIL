@@ -1,0 +1,24 @@
+✓ baa0 ซ้ำ → ซ้ำ | Bank of Japan signals more rate hikes after 7-2 vote: how soon is the  | 6e716312b2 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10776
+✓ 7696 ซ้ำ → ซ้ำ | India coal mine blast kills 42, few hopes left for trapped workers | 49c7c5aac7 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 22753
+✓ 6171 ซ้ำ → ซ้ำ | Options repricing boost: BSE shares zoom 6%, MOFSL ups TP; NSE at new  | 8d573d6ee7 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 3 | 24125
+✓ 84a8 ซ้ำ → ซ้ำ | ก.ล.ต.เปิดเฮียริ่งเกณฑ์ใหม่ DR เพิ่ม Positive List กระดานหุ้นต่างชาติ | 6e8ef2cca4 · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 1 | 22819
+✓ ae33 ซ้ำ → ซ้ำ | Kraken parent Payward launches xPO to tokenize shares in private compa | b69d47e18f · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 3 | 10772
+✓ cfa0 ซ้ำ → ซ้ำ | ภาวะตลาดหุ้นนิวยอร์กดาวโจนส์ปิดพุ่ง 2.2%, Nasdaq ดีดกว่า 4% หลังนลท.รุ | f673622a77 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 12143
+✓ 5540 ซ้ำ → ซ้ำ | Bitcoin rebounds back above $45,000 as 24-hour liquidations top $500 m | 5db5f7c74c · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 22858
+✓ 5fa5 ซ้ำ → ซ้ำ | Microsoft and Amazon join Trump's AI accord as tech boss warns of moun | 45f16bc93b · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 10531
+✓ 9948 ซ้ำ → ซ้ำ | Meta adds teen safety features, including 15-minute break reminders, a | 5e132c9b69 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 22169
+✓ fce0 ซ้ำ → ซ้ำ | US states sue OpenAI, Anthropic and Google to stop 'ultrahazardous' AI | f8616f9faf · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 12 | 22806
+✓ b01a ซ้ำ → ซ้ำ | Sara Duterte out of 2028 race: Takeaways from Philippines impeachment  | 9ff487b019 · เหตุเดียวกัน · เป็นเรื่องหลัก · ไม่มี · 0 | 22561
+✓ a560 ซ้ำ → ซ้ำ | Apple announces $8.5 billion deal with Micron for memory | f50b73f75c · เหตุเดียวกัน · เป็นเรื่องหลัก · มุมเล่าหรือรายละเอียดเพิ่ม · 2 | 10426
+✓ 1bf4 ไม่ซ้ำ → ไม่ซ้ำ | Stellantis stock rebounds as automaker ‘firmly denies’ plans for a cap | ff0efa3cb8 · เหตุเดียวกัน · เป็นเรื่องหลัก · ยืนยันหรือแก้ข้อเท็จจริงสำคัญ · 2 | 11212
+✓ f6ea ไม่ซ้ำ → ไม่ซ้ำ | วุฒิสภาสหรัฐฯ ผ่านร่างกม.แบนค่ายรถจีนถึงปี 2585 ปรับเกณฑ์เลี่ยงกระทบเบ | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 11374
+✓ 5da1 ไม่ซ้ำ → ไม่ซ้ำ | Rescuers battle toxic gases as survival hopes fade in India coal mine; | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 11064
+✓ 17d0 ไม่ซ้ำ → ไม่ซ้ำ | Marcos to name new Philippine vice president after Sara Duterte impeac | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10105
+✓ 4b15 ไม่ซ้ำ → ไม่ซ้ำ | House plans to vote on overriding Trump veto of Epstein Files Transpar | 7d7e95d597 · เหตุเดินต่อ · เป็นเรื่องหลัก · ตัดสินใจหรือลงมือขั้นใหม่ · 6 | 10984
+✓ fd92 ไม่ซ้ำ → ไม่ซ้ำ | Volkswagen to build new Audi vehicle at EV startup Scout Motors' U.S.  | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10246
+✓ b18c ไม่ซ้ำ → ไม่ซ้ำ | อินโดนีเซียหั่นงบอาหารฟรีอีก 1.1 พันล้านดอลลาร์สหรัฐ คุมขาดดุลงบประมาณ | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 11267
+✓ 0831 ไม่ซ้ำ → ไม่ซ้ำ | Tata, SIA pump S$4.2b into Air India rescue plan | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10483
+✓ dd89 ไม่ซ้ำ → ไม่ซ้ำ | Exchanges to suspend trading in firms with unverifiable existence | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10544
+✓ 1265 ไม่ซ้ำ → ไม่ซ้ำ | Nebraska sues Crypto.com and Underdog prediction markets over sports c | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 21870
+✓ 45f1 ไม่ซ้ำ → ไม่ซ้ำ | Microsoft and Amazon join Trump's voluntary AI safety pact | ไม่มี · คนละเหตุ · ไม่แน่ใจ · ไม่แน่ใจ · 0 | 10965
+จับซ้ำ 12 / 12 · ปล่อยข่าวใหม่ 11 / 11 · token ใหม่ 344853 · เฉลี่ย 14993

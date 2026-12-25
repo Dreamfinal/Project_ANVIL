@@ -1,0 +1,112 @@
+{
+ "T1": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "เกิดอะไรขึ้น"
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "IndiGo operates more than 2,200 flights daily, meaning over 12 per cent of its scheduled services were cancelled on Monday.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "a global Microsoft services outage disrupted its reservation and check-in processes, forcing the airline to cancel some flights.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Impacted customers, for today, can either take a full refund or a free move on the same sector.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "According to IndiGo's published refund policy, refunds for eligible bookings made directly through its website or app using a credit card, debit card or wallet are generally processed to the original mode of payment within seven working days from the date of the refund request.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T6": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "For bookings made through travel agents, the refund is processed to the respective agent's account. Passengers need to contact their travel agent to claim the amount.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T7": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Between approximately 17:20 UTC on 13 December and 04:30 UTC on 14 December 2026, a subset of Azure Storage infrastructure across multiple Azure regions experienced failures that resulted in some storage resources becoming unavailable. Affected customers experienced failed storage operations, increased latency, and intermittent availability. Other Azure services that depend on the impacted storage infrastructure, including virtual machines and database services, also experienced disruption.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T8": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "We identified failures involving the Host Agent (RDAgent), a software component responsible for managing the underlying servers supporting Azure Storage. The agent was unexpectedly terminating or failing to start, causing affected servers to enter an unhealthy state and become unable to serve storage requests.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T9": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "It also asked passengers to check their flight status on its website or mobile app before heading to the airport, warning that operational updates could continue.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T10": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Customers may check the list of cancelled flights here, which will be updated regularly. Impacted customers are being notified on the contact details provided at the time of booking,",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B1-1": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "เกิดอะไรขึ้น"
+ }
+}

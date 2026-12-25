@@ -1,0 +1,108 @@
+{
+ "ข่าว": "e4359b0b98",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://finance.yahoo.com/markets/commodities/articles/bc-gold-futures-150030149.html?.tsrc=rss",
+   "ผู้ออกเอกสาร": "Yahoo Finance (เผยแพร่ตารางสัญญาฟิวเจอร์สทองคำ)",
+   "ชื่อเอกสาร": "BC-Gold Futures",
+   "วันที่เผยแพร่": "3 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-finance.yahoo.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://rakatong.com/gold-price-history/2569-12-04/",
+   "ผู้ออกเอกสาร": "Rakatong (รวบรวมราคาประกาศจากสมาคมค้าทองคำ)",
+   "ชื่อเอกสาร": "ราคาทองวันศุกร์ที่ 4 ธันวาคม 2569",
+   "วันที่เผยแพร่": "4 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-rakatong.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://www.nationthailand.com/business/trading-investment/40074300",
+   "ผู้ออกเอกสาร": "The Nation Thailand",
+   "ชื่อเอกสาร": "Thai gold bars open THB2,100 higher at THB60,950 on Dec 5",
+   "วันที่เผยแพร่": "5 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-www.nationthailand.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+   "ผู้ออกเอกสาร": "Anthropic (เผยแพร่แถลงการณ์ร่วมกับบริษัทเทคโนโลยี)",
+   "ชื่อเอกสาร": "Joint statement on transition to post-quantum cryptography",
+   "วันที่เผยแพร่": "2 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S7": {
+   "url": "https://mediacenter.adp.com/2026-12-02-ADP-National-Employment-Report-Private-Sector-Employment-Increased-by-76%2C000-Jobs-in-November",
+   "ผู้ออกเอกสาร": "ADP Research ร่วมกับ Stanford Digital Economy Lab",
+   "ชื่อเอกสาร": "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November",
+   "วันที่เผยแพร่": "2 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-7-mediacenter.adp.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตารางสัญญาฟิวเจอร์สทองคำระบุว่า สัญญาส่งมอบเดือนก.พ. 2027 ปิดวันที่ 3 ธ.ค. ที่ 3,770.90 ดอลลาร์ต่อทรอยออนซ์ เพิ่มขึ้น 91.40 ดอลลาร์จากวันก่อน",
+   "แหล่ง": "S1",
+   "คำยก": "Gold (COMX)…100 troy oz.- dollars per troy oz.…| Feb 27 | 3687.10 | 3803.60 | 3662.90 | 3770.90 | +91.40 | 209089 | 128919 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ตารางราคาทองวันที่ 4 ธ.ค. ระบุ USD/THB เฉลี่ย 33.99 บาทต่อดอลลาร์ และเงินบาทอ่อนค่า 0.05 บาทต่อดอลลาร์",
+   "แหล่ง": "S3",
+   "คำยก": "USD/THB เฉลี่ย33.99บาทอ่อน 0.05",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "แถลงการณ์ร่วมจากกลุ่มบริษัทเทคโนโลยีสนับสนุนแนวทางของรัฐบาลสหรัฐฯ ให้เร่งย้ายไปใช้อัลกอริทึมตามมาตรฐานเข้ารหัสหลังควอนตัม",
+   "แหล่ง": "S6",
+   "คำยก": "We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "รายงานการจ้างงานภาคเอกชนที่ ADP Research จัดทำร่วมกับ Stanford Digital Economy Lab ระบุว่า เดือนพ.ย. มีการจ้างงานเพิ่ม 76,000 ตำแหน่ง",
+   "แหล่ง": "S7",
+   "คำยก": "Private-sector employment increased by 76,000 jobs in November, according to the ADP National Employment Report® produced by ADP Research in collaboration with the Stanford Digital Economy Lab (\"Stanford Lab\").",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "สมาคมค้าทองคำประกาศรอบแรกวันที่ 5 ธ.ค. เวลา 9:10 น. ราคาขายออกทองคำแท่งขึ้น 2,100 บาทจากราคาปิดวันที่ 4 ธ.ค. เป็น 60,950 บาทต่อทอง 1 บาท",
+   "แหล่ง": "S4",
+   "คำยก": "The selling price for gold bars in Thailand jumped THB2,100 to THB60,950 per baht-weight at 9.10am on Saturday, December 5, 2026, according to the Gold Traders Association’s first announcement of the day.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

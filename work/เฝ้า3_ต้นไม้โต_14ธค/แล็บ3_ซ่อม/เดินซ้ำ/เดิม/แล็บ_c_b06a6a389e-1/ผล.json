@@ -1,0 +1,74 @@
+{
+ "_ข้อเท็จจริงกิ่ง": {
+  "ข่าว": "b06a6a389e",
+  "หมวด": "economy",
+  "แหล่ง": {
+   "S1": {
+    "url": "https://www.dgca.gov.in/digigov-portal/Upload?attachId=we1PSlOuQhYdHcwKKrm7ew%3D%3D&flag=iframeAttachView#page=1",
+    "ผู้ออกเอกสาร": "สำนักงานผู้อำนวยการใหญ่การบินพลเรือน (DGCA), Government of India",
+    "ชื่อเอกสาร": "Civil Aviation Requirements, Section 3 – Air Transport, Series M Part IV: Facilities to be provided to passengers by airlines due to denied boarding, cancellation of flights and delays in flights",
+    "วันที่เผยแพร่": "6 สิงหาคม 2010; Rev. 4 วันที่ 25 มกราคม 2023",
+    "ชนิดแหล่ง": "ปฐมภูมิ",
+    "ไฟล์ต้นฉบับ": [
+     "ต้นฉบับ/กิ่ง-B7-1-www.dgca.gov.in.md"
+    ],
+    "ดึง": "ได้",
+    "กิ่ง": "B7"
+   }
+  },
+  "ข้อเท็จจริง": [
+   {
+    "รหัส": "B7-1",
+    "หัวข้อ": "เงื่อนไขเข้าเกณฑ์",
+    "ข้อความ": "DGCA กำหนดให้จัดสิ่งอำนวยความสะดวกที่สนามบินแก่ผู้โดยสารซึ่งไม่ได้รับแจ้งการยกเลิกตามข้อ 3.3.1 หรือพลาดเที่ยวบินต่อที่จองในตั๋วหมายเลขเดียวกัน เมื่อผู้โดยสารมาถึงสนามบินเพื่อเที่ยวบินเดิมแล้วและกำลังรอเที่ยวบินทดแทน",
+    "แหล่ง": "S1",
+    "คำยก": "Passengers who have not been informed as per the provisions contained in Para 3.3.1 … Additionally, the airline shall provide them facilities at the airport in accordance with Para 3.8.1 (a) in the event they have already reported for their original flight and whilst they are waiting for the alternate flight.",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B7"
+   },
+   {
+    "รหัส": "B7-2",
+    "หัวข้อ": "สิ่งที่ได้รับ",
+    "ข้อความ": "ข้อ 3.8.1(a) ระบุว่าอาหารและเครื่องดื่มต้องจัดให้โดยไม่คิดค่าใช้จ่าย โดยคำนึงถึงระยะเวลาที่รอ",
+    "แหล่ง": "S1",
+    "คำยก": "Passengers shall be offered free of charge the following: … Meals and refreshments in relation to waiting time.",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B7"
+   },
+   {
+    "รหัส": "B7-3",
+    "หัวข้อ": "กรณีไม่มีข้อมูลติดต่อ",
+    "ข้อความ": "หากผู้โดยสารไม่ได้ให้ข้อมูลติดต่อเพียงพอและเลือกเดินทางด้วยเที่ยวบินทดแทน สายการบินต้องจัดสิ่งอำนวยความสะดวกที่สมเหตุสมผลระหว่างรอที่สนามบินตามข้อ 3.8.1(a)",
+    "แหล่ง": "S1",
+    "คำยก": "No financial compensation shall be payable to passengers who have not provided adequate contact information … the airline shall provide them with reasonable facilities during the period that they are required to wait at the airport for the alternate flights in accordance with Para 3.8.1 (a).",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B7"
+   }
+  ],
+  "กิ่ง": [
+   {
+    "รหัส": "B7",
+    "คำถาม": "การยกเลิกเที่ยวบินต้องเข้าเงื่อนไขใดบ้าง ผู้โดยสารจึงมีสิทธิได้รับอาหารและเครื่องดื่มระหว่างรอเที่ยวบินทดแทน?",
+    "ความต้องการแฝง": "ช่วยให้ผู้โดยสารตรวจสอบสิทธิและขอความช่วยเหลือที่สนามบินได้ตรงกรณี",
+    "ผล": "ได้คำตอบ",
+    "คำตอบสั้น": "ตามข้อกำหนด DGCA สายการบินต้องจัดอาหารและเครื่องดื่มฟรีตามระยะเวลาที่รอ หากผู้โดยสารมาถึงสนามบินเพื่อเที่ยวบินเดิมแล้วและกำลังรอเที่ยวบินทดแทน ในกรณีที่ไม่ได้รับแจ้งการยกเลิกตามกำหนด หรือพลาดเที่ยวบินต่อที่จองไว้ในตั๋วใบเดียวกัน หากผู้โดยสารไม่ได้ให้ข้อมูลติดต่อเพียงพอและเลือกเดินทางด้วยเที่ยวบินทดแทน สายการบินก็ต้องจัดสิ่งอำนวยความสะดวกที่สมเหตุสมผลระหว่างรอด้วย",
+    "ข้อเท็จจริง": [
+     "B7-1",
+     "B7-2",
+     "B7-3"
+    ],
+    "คำค้นที่ใช้": [
+     "DGCA cancellation flight passenger facilities Para 3.8.1(a) eligibility",
+     "DGCA India cancelled flight meals refreshments replacement flight conditions",
+     "site:dgca.gov.in \"3.8.1\" \"refreshments\""
+    ],
+    "ช่องว่าง": "",
+    "ตอบแล้วเมื่อ": "เงื่อนไขการยกเลิกที่เข้าเกณฑ์และสิทธิอาหารกับเครื่องดื่มระหว่างรอเที่ยวบินทดแทน"
+   }
+  ],
+  "ดึงไม่ได้": []
+ }
+}

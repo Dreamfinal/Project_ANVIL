@@ -1,0 +1,81 @@
+cores used: {'bench-db': 1.11, 'hog': 0.95, 'bench-server': 0.53, 'other': 0.38, 'real-server': 0.28, 'real-db': 0.23, 'worker': 0.08, 'load': 0.06}
+NEW CONNECTIONS {'ok': 518} p50 0.05 p95 0.82 max 1.71
+wall 77s  Server CPU 0.54 cores  jobs done 41 (32/min) failed sends 0  held avg 12
+CPU inside routes+loops 0.12 cores
+route                                                   n/s   cpu%  cpu ms wall ms    max  cmds  db ms
+POST /api/worker/claim                                 1.15    4.2    36.0     881   5.74  44.5    859
+POST /api/worker/jobs/{job_id}/complete                0.53    1.7    32.0     553   2.99  41.5    523
+LOOP feed_waiting                                      0.66    1.6    23.6     504   2.73  32.5    491
+LOOP live                                              0.89    0.7     8.4      88   0.46   0.0      0
+AUTH worker                                            7.51    0.6     0.8       7   0.28   1.0      6
+POST /api/team/live/{name}/sync                        1.75    0.4     2.3      17   0.22   1.0      9
+POST /api/worker/beat                                  0.17    0.4    21.6     322   0.77  21.9    311
+LOOP autostart                                         0.14    0.3    22.7     173   0.42   2.0     32
+GET /api/team/flows/{name}/going                       0.93    0.3     2.8      63   0.32   4.0     61
+GET /api/health                                        2.77    0.2     0.9       9   0.10   0.0      0
+POST /api/blobs/missing                                2.46    0.2     0.8      25   0.66   1.5     24
+GET /api/team/flows/{name}/valves                      0.56    0.2     3.3      17   0.08   2.0     16
+LOOP tick_series                                       0.13    0.2    14.1     124   0.49  12.0    119
+LOOP cabinet                                           0.13    0.2    12.5     228   0.71  19.0    212
+POST /api/live/{name}/sync                             1.75    0.1     0.8      13   0.10   1.0      5
+GET /api/team/flows/{name}/notes                       0.47    0.1     3.0      49   0.85   2.0     48
+GET /api/team/flows/{name}/inbox                       0.54    0.1     2.2      27   0.16   2.0     26
+GET /api/flows/{name}/notes                            0.47    0.1     2.2      15   0.13   1.0     13
+LOOP reap_expired                                      0.13    0.1     7.8     134   0.40   7.9    129
+LOOP settle                                            0.13    0.1     7.8      75   0.18  12.0     70
+GET /api/blobs/{digest}                                1.59    0.1     0.5       6   0.07   1.0      5
+LOOP tick_loops                                        0.13    0.1     6.2      59   0.21   6.0     57
+LOOP gates                                             0.13    0.1     4.7     160   0.46  14.2    153
+
+client side   n   p50  p95  max
+O stock                                      40   0.75   8.65  10.00
+T stock                                      41   0.74   8.44  10.01
+O overview                                   36   0.66   8.01   8.27
+O pulse                                      60   0.32   7.78   8.84
+O workers                                    40   0.57   7.76   7.76
+T stats                                      21   0.91   7.27   9.82
+O stats                                      21   0.67   6.86   7.04
+T run status                                312   0.38   6.46   9.71
+O stamp                                      61   0.26   6.39   7.73
+O run status                                311   0.34   6.38   9.67
+W claim idle                                 47   0.58   4.63   5.99
+W claim                                      44   0.62   4.21   6.80
+W beat                                       13   0.41   2.72   2.72
+W complete                                   41   0.62   2.61   4.22
+T notes                                      36   0.21   2.54   3.28
+T going                                      72   0.23   2.51   2.69
+T inbox                                      42   0.19   2.49   2.57
+O notes                                      36   0.15   2.27   2.50
+O live                                      135   0.11   1.99   2.90
+T valves                                     43   0.24   1.98   2.50
+T live                                      135   0.14   1.96   2.82
+W put blob                                  123   0.16   1.53   3.14
+W blobs/missing                             190   0.09   1.44   3.02
+W get blob                                  123   0.05   0.98   2.10
+health                                      215   0.04   0.88   2.36
+/bench/stats                                  1   0.03   0.03   0.03
+not 200: {}
+
+database: route cmd coll filter n sum max
+None                                    aggregate     packets                                                              1624    52.1   0.81
+POST /api/worker/claim                  aggregate     jobs                                                                 2468    52.1   0.72
+None                                    aggregate     jobs                                                                 1697    27.4   0.33
+LOOP feed_waiting                       commitTransaction                                                                      257    12.9   0.56
+POST /api/worker/claim                  find          jobs             $or,by_server,member,not_before,requires,run_id,     607    11.9   0.90
+None                                    getMore                                                                             151     8.2   0.59
+None                                    find          runs             _id                                                 1266     6.8   0.20
+None                                    insert        blobs.chunks                                                          123     6.3   0.54
+None                                    aggregate     gate_held                                                             712     6.1   0.16
+None                                    insert        blobs.files                                                           123     5.8   0.56
+LOOP feed_waiting                       aggregate     jobs                                                                  514     5.1   0.18
+None                                    aggregate     factory_inbox                                                         439     4.8   0.18
+None                                    find          members          key_hash                                             685     4.7   0.16
+None                                    find          jobs             run_id,status                                        612     4.5   0.14
+None                                    aggregate     memory_hits                                                           336     4.0   0.14
+AUTH worker                             find          workers          key_hash                                             579     3.7   0.28
+LOOP feed_waiting                       find          runs             _id                                                  514     3.5   0.10
+None                                    aggregate     gate_timers                                                           484     3.0   0.13
+POST /api/worker/claim                  commitTransaction                                                                       47     2.9   0.37
+POST /api/worker/beat                   aggregate     jobs                                                                  156     2.9   0.16
+None                                    find          jobs             finished_at,run_id,status                            484     2.8   0.16
+None                                    find          settings         _id                                                  448     2.8   0.31

@@ -1,0 +1,105 @@
+{
+ "ชิ้น": "ปลอม",
+ "items": [
+  {
+   "name": "_กิ่งทั้งหมด-d550d64bb0.json",
+   "sha256": "f0079a4e4b726ac2662378335ec1e895c4ad40185bf044725742c194ba42dc6e",
+   "size": 489
+  },
+  {
+   "name": "_กิ่งที่เลือก-d550d64bb0.json",
+   "sha256": "83b75a0b641a7cd30f8660f0d52e5fd041167696f11b84955bc297ff5c49dbbf",
+   "size": 408
+  },
+  {
+   "name": "_ข้อเท็จจริงกิ่ง-d550d64bb0.json",
+   "sha256": "87dbca67aa5b0bf5ae8afa9c278e3990a8b4f62644b3b44acedd6dba1309610b",
+   "size": 571
+  },
+  {
+   "name": "_ข้อเท็จจริงลำต้น-d550d64bb0.json",
+   "sha256": "b962ffa46ee7db38a878f476f790fe25e66c4641664c2f48375a62278d014ca0",
+   "size": 3106
+  },
+  {
+   "name": "_ผลตรวจตัวเลข-d550d64bb0.json",
+   "sha256": "ce71cea779f0e44d777a09f05717b4c1bd2dbdb96a0aef20112a07f53dec9c8f",
+   "size": 278
+  },
+  {
+   "name": "_ราคา-d550d64bb0.json",
+   "sha256": "cd7344c204607a14b7f34e4f989c2710cc5a15fb4383111b04070b6de7b55a17",
+   "size": 337
+  },
+  {
+   "name": "_หลักฐาน-d550d64bb0.json",
+   "sha256": "e00229aacafda5127ca64705d85ec76407ec19dfecc86769325ffccf459f81c4",
+   "size": 455
+  },
+  {
+   "name": "_แก่นข่าว-d550d64bb0.json",
+   "sha256": "814c96c427f7961b4f1aa0958a079a08947e63c2911f3e1b5b508aa283da17b2",
+   "size": 875
+  },
+  {
+   "name": "ข้อมูลดิบ/_data-1.json",
+   "sha256": "e13972341eb7198cfc4bfcb78fb9d33aed67c123df40d21ea86d7eda92a8c9e6",
+   "size": 316
+  },
+  {
+   "name": "ข้อมูลดิบ/_คัดข่าว-d550d64bb0.json",
+   "sha256": "8d404295c16984e0e38fc39a166cfb2efd90641a691beeec5ee1703f6ffc18f0",
+   "size": 1763
+  },
+  {
+   "name": "ข้อมูลดิบ/ข่าวต้นทาง-d550d64bb0.md",
+   "sha256": "80a299310c06032d5f4f16fcde7212de6c3b6c902c1a23d3918135729d1da96b",
+   "size": 4838
+  },
+  {
+   "name": "ต้นฉบับ/ต้นฉบับ-1-boj.md",
+   "sha256": "cfcbbf0efd3984c3194e1784ab0539da8baa5906b127afd844c46a0736ede0c2",
+   "size": 102
+  },
+  {
+   "name": "ผลกิ่ง-d550d64bb0.md",
+   "sha256": "7d42ca4ce55fcb8384b9ece706b1b4265b2983b6cc6625a207c691019158a08f",
+   "size": 300
+  },
+  {
+   "name": "ผลคัดหลักฐาน-d550d64bb0.md",
+   "sha256": "c85996dd366218e0fc4c66325e897cc64cbc9ac040cc846ba61404f878404b13",
+   "size": 1758
+  },
+  {
+   "name": "ผลตรวจตัวเลข-d550d64bb0.md",
+   "sha256": "7f20e21f901c1305dc7eb7b36e1aa06ac7bfed90810007779aedf9d932c21cfe",
+   "size": 210
+  },
+  {
+   "name": "ผลเจาะ-d550d64bb0.md",
+   "sha256": "04896ee25956af643014b5bfb82cc700bc88a723f1f6a9bd6814f5fa570ed561",
+   "size": 2196
+  },
+  {
+   "name": "รวมผลกิ่ง-d550d64bb0.md",
+   "sha256": "0586bf53e4fca77e58f54e191bf3840a9b412eb71f6e2b4d836f6c355dc99537",
+   "size": 543
+  },
+  {
+   "name": "ราคา-d550d64bb0.md",
+   "sha256": "575e262047ceeb95cf734a82c2a378e87db79d371a77bb80dae965e1c53fb159",
+   "size": 114
+  },
+  {
+   "name": "ใบงาน-d550d64bb0.md",
+   "sha256": "c8aa3e28872a72d4ea1408ba7510df09a445b2ab2ae31b03f29df917a951a544",
+   "size": 1747
+  },
+  {
+   "name": "ใบแก่นข่าว-d550d64bb0.md",
+   "sha256": "3b0bb7519a91783f418e54bc81c6015c5f44a1793aadefcb94c5f7291c19a77c",
+   "size": 277
+  }
+ ]
+}

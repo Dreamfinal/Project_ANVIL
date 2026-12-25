@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "แถว"
+      ],
+      "properties": {
+        "แถว": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "รหัส",
+              "เรื่องเดียวกัน",
+              "เหตุผล"
+            ],
+            "properties": {
+              "รหัส": {
+                "type": "string"
+              },
+              "เรื่องเดียวกัน": {
+                "type": "string",
+                "enum": [
+                  "ใช่",
+                  "ไม่ใช่"
+                ]
+              },
+              "เหตุผล": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "ไม่ซ้ำ",
+        "ซ้ำ"
+      ]
+    }
+  }
+}

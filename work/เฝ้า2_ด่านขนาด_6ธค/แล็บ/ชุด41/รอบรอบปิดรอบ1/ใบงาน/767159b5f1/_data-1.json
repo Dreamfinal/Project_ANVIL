@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861637",
+    "title": "ราคาทองโลกร่วงเกือบ 100 ดอลล์ หลุด $3,700 ดอลล์แข็งทุบตลาด"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_c6bfa2d862e13f3fc2f6",
+        "label": "https://www.ryt9.com/s/iq/12861636",
+        "at": "2026-12-07T09:46:24.169000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861636"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_09a0ae5b7292521eab17",
+        "label": "https://www.ryt9.com/s/iq/12861635",
+        "at": "2026-12-07T09:46:24.155000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861635"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_0e02295aaeb3fd720a32",
+        "label": "https://www.ryt9.com/s/iq/12861634",
+        "at": "2026-12-07T09:46:24.142000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861634"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

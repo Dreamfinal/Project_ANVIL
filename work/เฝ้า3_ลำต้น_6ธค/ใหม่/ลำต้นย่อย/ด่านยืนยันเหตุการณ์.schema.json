@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ไปเขียน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["คำตอบ", "รหัสข้อ", "ขาดอะไร"],
+      "properties": {
+        "คำตอบ": {"type": "string", "enum": ["มี", "ไม่มี"]},
+        "รหัสข้อ": {"type": "array", "items": {"type": "string"}},
+        "ขาดอะไร": {"type": "string"}
+      }
+    }
+  }
+}

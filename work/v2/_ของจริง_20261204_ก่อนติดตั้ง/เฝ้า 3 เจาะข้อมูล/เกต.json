@@ -1,0 +1,279 @@
+[
+ {
+  "id": "t_tjdgy6d1f",
+  "kind": "gate",
+  "parent": "g_5vtr6oxu4",
+  "label": "1.12 พักงาน · นักเจาะ",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "store",
+   "color": "#3d3b36"
+  },
+  "x": 728,
+  "y": 362
+ },
+ {
+  "id": "t_opdsfmd1f",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · central-bank",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 307
+ },
+ {
+  "id": "t_ezdcagd1f",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · economic-data",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 450
+ },
+ {
+  "id": "t_de6oird1f",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · economy",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 610
+ },
+ {
+  "id": "t_awed36058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · forex",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 807
+ },
+ {
+  "id": "t_l8yx76058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · commodity",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 970
+ },
+ {
+  "id": "t_cw173g058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · stock-market",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 1133
+ },
+ {
+  "id": "t_g10r2n058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · stocks",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 1319
+ },
+ {
+  "id": "t_tqy1wr058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · crypto",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 1469
+ },
+ {
+  "id": "t_fptl7b058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · investment",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 1616
+ },
+ {
+  "id": "t_m6l9th058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · geopolitics",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 1796
+ },
+ {
+  "id": "t_u10iaz058",
+  "kind": "gate",
+  "parent": null,
+  "label": "รับ · people",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "receive",
+   "autostart": false
+  },
+  "x": -1688,
+  "y": 1948
+ },
+ {
+  "id": "t_hy4exre29",
+  "kind": "gate",
+  "parent": null,
+  "label": "ส่งไป เฝ้า 4 เขียนและรูป · หลักฐาน",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [],
+  "gate": {
+   "type": "send",
+   "factory": "เฝ้า 4 เขียน",
+   "inbox": "t_819hwg0e4"
+  },
+  "x": 891,
+  "y": 307
+ },
+ {
+  "id": "t_krtgdze89",
+  "kind": "gate",
+  "parent": "g_i23ygd0h8",
+  "label": "2.3 พักงาน · ตรวจตัวเลขและหลักฐาน",
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   }
+  ],
+  "gate": {
+   "type": "store",
+   "color": "#3d3b36"
+  },
+  "x": 396,
+  "y": 371
+ }
+]

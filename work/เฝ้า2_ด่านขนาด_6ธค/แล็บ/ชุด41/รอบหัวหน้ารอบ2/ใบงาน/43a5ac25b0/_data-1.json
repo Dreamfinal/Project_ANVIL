@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861668",
+    "title": "Google - Mozilla เร่งปรับระบบเข้ารหัส P-256 รับมือภัยคุกคามจาก AI"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_452f6a3339419129913c",
+        "label": "https://www.ryt9.com/s/iq/12861661",
+        "at": "2026-12-07T09:46:24.529000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861661"
+        },
+        "percent": 98
+      },
+      {
+        "id": "me_293696033232c6e2bafd",
+        "label": "https://www.ryt9.com/s/iq/12861667",
+        "at": "2026-12-07T09:46:24.614000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861667"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_96ada9df0213e144bf41",
+        "label": "https://www.ryt9.com/s/iq/12861665",
+        "at": "2026-12-07T09:46:24.598000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861665"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

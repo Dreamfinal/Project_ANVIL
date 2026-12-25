@@ -1,0 +1,1 @@
+{"yahoo": {"FORTH.BK": {"type": "EQUITY", "currency": "THB", "tz": "Asia/Bangkok", "base": 13.0, "name": "Forth Corporation", "jump": {"2026-12-01": -0.06}}, "^SET.BK": {"type": "INDEX", "currency": "THB", "tz": "Asia/Bangkok", "base": 1300.0, "name": "SET Index"}}}

@@ -1,0 +1,413 @@
+"""กติกาของกล่อง "4.1ค เทียบเรื่องซ้ำ" (เฝ้า 1 เฝ้าคู่แข่ง · กรุ๊ป 4 · คัดข่าว v2 · AI คิดอย่างเดียว ไม่ออกเน็ต)
+
+แผนป้ายข่าว (work/v2/A_คัดข่าว/แผน_ป้ายข่าว.md · คุณTop 5 ธ.ค. 2569 "ทำเลย 48ชมก็ได้"): 4.1ก อ่านข่าว ติดป้าย (รุมได้)
+ส่งข่าวพร้อม _ป้ายข่าว-<รหัส>.json มาที่นี่ · โต๊ะนี้ดึงเฉพาะข่าวใน Note ที่ป้ายหรือคำตรงกัน (ตัวดึงในส่วน "ป้ายกลาง") ให้ AI
+เทียบว่าเรื่องเดียวกันไหม แทนการให้ AI อ่านรายการทั้งหมด · กล่องทำทีละงาน (ข่าวถัดไปจึงเห็นข่าวก่อนหน้าใน Note เสมอ)
+ชิ้นที่ส่งต่อเหมือน 4.1ก เช็กเรื่องซ้ำ เดิมทุกช่อง (4.1ข ไม่ต้องแก้): ไฟล์ขาเข้าเดิม + _เช็กซ้ำ-<รหัส>.json + ใบเช็กซ้ำ-<รหัส>.md
+
+ANVIL รัน `python เทียบซ้ำ.rules.py before|after <โฟลเดอร์งาน>`
+before: ตรวจขาเข้า (ใบข่าว 1 ไฟล์ + _ป้ายข่าว ของข่าวเดียวกัน) · ลิงก์เดียวกันผ่านไปแล้ว = ส่งทาง "ซ้ำ" เลย ไม่เรียก AI
+        (ANVIL ข้อ 267 · เครื่องรุ่นก่อนนั้น = หยุดลงพักงาน) · ดึงบรรทัดที่เกี่ยว
+after:  ตรวจคำตอบ (เรื่องเดียวกับ ต้องเป็นรหัสจากบรรทัดที่ยื่นให้) · ซ้ำ → ทาง "ซ้ำ" · นอกนั้น → "ไม่ซ้ำ" ไป 4.1ข
+        ข่าวที่ไม่ซ้ำจดลง Note ทันที พร้อมป้าย · ข่าวเก่ากว่า KEEP_HOURS ถูกลบออก · ข่าวซ้ำจดลงตาราง "ผลคัดข่าว v2"
+"""
+import hashlib
+import json
+import re
+import sys
+import unicodedata
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+# ---- ค่าที่ตั้งได้ ----------------------------------------------------------------------------------------------
+SENT_NOTE = "ข่าวที่ส่งต่อแล้ว v2"  # Note ที่ติดแบบให้โปรแกรมอ่านและเขียน: รายการข่าวที่ผ่านเช็กซ้ำ (กติกาเขียนเอง)
+KEEP_HOURS = 48                # ข่าวที่จดนานกว่านี้ไม่นับว่าซ้ำแล้ว · คุณTop 5 ธ.ค. 2569 "ทำเลย 48ชมก็ได้" (ตัวดึงทำให้ไม่เปลืองตามความยาว)
+RESULT_NOTE = "ผลคัดข่าว v2"   # Note ให้คนอ่าน (ไม่บังคับ) · โต๊ะนี้จดข่าวซ้ำ · 4.1ข จดข่าวผ่าน/ตก
+OUTLET_WORDS = ("ryt9", "อินโฟเควสท์", "infoquest")
+# ---------------------------------------------------------------------------------------------------------------
+
+# ==== ป้ายกลาง: ต้องตรงกันทุกตัวอักษรใน 4.1ก ติดป้าย.rules.py และ 4.1ค เทียบซ้ำ.rules.py (เทสต์เช็ก) ====
+TOPICS = ("ราคาทองและโลหะมีค่า", "ภาวะตลาดหุ้น", "ค่าเงินและตลาดเงิน", "ราคาน้ำมันและพลังงาน", "คริปโต", "ผลประกอบการบริษัท",
+          "ธุรกรรมหุ้นของบริษัท", "แผนธุรกิจของบริษัท", "นโยบายการเงินและดอกเบี้ย", "ตัวเลขเศรษฐกิจ", "นโยบายและมาตรการรัฐ",
+          "กฎเกณฑ์และหน่วยงานกำกับ", "การเมืองและความขัดแย้ง", "การค้าระหว่างประเทศ", "เทคโนโลยีและ AI", "อื่นๆ")
+# ชื่อมาตรฐาน → ชื่ออื่นที่ข่าวใช้ (เพิ่มได้เรื่อยๆ จากที่เจอจริง · ชื่อเทียบแบบตัดช่องว่าง จุด ขีด และคำ บริษัท/จำกัด/มหาชน/บมจ.)
+NAMES = {
+    "ธปท.": ("แบงก์ชาติ", "ธนาคารแห่งประเทศไทย", "BOT", "Bank of Thailand"),
+    "ก.ล.ต.": ("สำนักงาน ก.ล.ต.", "สำนักงานคณะกรรมการกำกับหลักทรัพย์และตลาดหลักทรัพย์", "คณะกรรมการกำกับหลักทรัพย์และตลาดหลักทรัพย์", "SEC Thailand"),
+    "ตลท.": ("ตลาดหลักทรัพย์แห่งประเทศไทย", "ตลาดหลักทรัพย์ฯ", "SET Exchange", "Stock Exchange of Thailand"),
+    "กระทรวงการคลัง": ("คลัง", "กระทรวงคลัง", "Ministry of Finance"),
+    "TTB": ("ทีทีบี", "ทหารไทยธนชาต", "ธนาคารทหารไทยธนชาต", "ttb"),
+    "PTT": ("ปตท.", "ปตท"),
+    "Fed": ("เฟด", "ธนาคารกลางสหรัฐ", "ธนาคารกลางสหรัฐฯ", "Federal Reserve", "FOMC"),
+    "Nikkei": ("นิกเกอิ", "Nikkei 225", "ดัชนีนิกเกอิ"),
+    "Nasdaq": ("แนสแด็ก", "แนสแดค", "ดัชนี Nasdaq"),
+    "KOSPI": ("คอสปี", "ดัชนี KOSPI"),
+    "Dow Jones": ("ดาวโจนส์", "ดัชนีดาวโจนส์", "Dow"),
+    "S&P 500": ("เอสแอนด์พี 500", "S&P500"),
+    "SET": ("ดัชนี SET", "ดัชนีหุ้นไทย", "SET Index"),
+    "สหรัฐ": ("สหรัฐฯ", "สหรัฐอเมริกา", "อเมริกา", "US", "USA", "United States"),
+    "เกาหลีใต้": ("เกาหลี", "South Korea"),
+    "ญี่ปุ่น": ("Japan",),
+    "จีน": ("China",),
+    "ทองคำ": ("ทอง", "ทองคำแท่ง", "ราคาทอง", "Gold"),
+    "น้ำมันดิบ": ("น้ำมันดิบ WTI", "น้ำมันดิบเบรนท์", "WTI", "Brent", "crude oil"),
+    "บิตคอยน์": ("Bitcoin", "BTC", "บิทคอยน์"),
+    "OpenAI": ("โอเพนเอไอ", "Open AI"),
+    "Nvidia": ("เอ็นวิเดีย", "NVIDIA"),
+    "IMF": ("กองทุนการเงินระหว่างประเทศ",),
+    "OPEC": ("โอเปก", "โอเปค", "OPEC+"),
+    "EIA": ("สำนักงานสารสนเทศด้านพลังงานสหรัฐ", "Energy Information Administration"),
+}
+DROP_TH = ("บริษัท", "จำกัด", "มหาชน", "บมจ.")  # คำไทยตัดทุกที่ที่เจอ · คำอังกฤษตัดเฉพาะทั้งคำ (Princeton ไม่โดนตัด inc)
+DROP_EN = re.compile(r"\b(co\.?,?\s*ltd|plc|inc|corp|corporation|company|limited)\b\.?")
+SMALL = 10  # ตัวเลขที่ไม่มีทศนิยมและน้อยกว่านี้ไม่ใช้จับคู่ (1 2 3 อยู่ในข่าวแทบทุกข่าว)
+
+
+def name_key(s: str) -> str:
+    """ชื่อแบบเทียบได้: ตัวเล็ก ไม่มีช่องว่าง จุด ขีด วงเล็บ และคำ บริษัท/จำกัด/มหาชน"""
+    t = DROP_EN.sub("", unicodedata.normalize("NFC", s).casefold())
+    for w in DROP_TH:
+        t = t.replace(w, "")
+    return "".join(ch for ch in t if unicodedata.category(ch)[0] not in "PZ")
+
+
+ALIAS = {name_key(k): k for k in NAMES}
+ALIAS.update({name_key(a): k for k, al in NAMES.items() for a in al})
+
+
+def name_std(s: str) -> str:
+    """ชื่อมาตรฐาน: ตามตาราง NAMES ถ้ามี ไม่มีก็ชื่อเดิมตัดช่องว่างซ้ำ"""
+    return ALIAS.get(name_key(s), " ".join(s.split()))
+
+
+def num_std(s: str) -> str | None:
+    """ตัวเลขแบบเทียบได้: ตัดคอมม่า ศูนย์ท้ายทศนิยม เครื่องหมาย · None = ไม่ใช่ตัวเลข หรือเล็กพื้นๆ หรือเป็นปี"""
+    t = s.strip().replace(",", "").lstrip("+-").rstrip("%")
+    if not re.fullmatch(r"\d+(\.\d+)?", t):
+        return None
+    if "." in t:
+        t = t.rstrip("0").rstrip(".")
+    if "." not in t and (int(t) < SMALL or 1900 <= int(t) <= 2100 or 2400 <= int(t) <= 2700):
+        return None
+    return t
+
+
+def nums_std(s: str) -> list:
+    """ตัวเลขหลักหนึ่งช่อง → ตัวเลขแบบเทียบได้ (ช่วง เช่น 6-8 ได้สองตัว แล้วตัดตัวที่เล็กพื้นๆ)"""
+    parts = re.split(r"\s*[-–]\s*(?=\d)", s.strip().lstrip("+"), maxsplit=1) if re.match(r"^[+-]?\d", s.strip()) else [s]
+    return [n for n in (num_std(x) for x in parts) if n]
+
+
+def word_key(s: str) -> str:
+    return name_key(s)
+
+
+# บรรทัดใน Note: "- <เวลา> [<รหัส>] <หัวข่าว> :: <เรื่องโดยย่อ> :: เหตุการณ์: <…> ; <…> :: ป้าย: ใคร=A,B | เรื่อง=X | เลข=1.61 | คำ=K | วัน=YYYY-MM-DD"
+# (บรรทัดก่อนแผนป้ายข่าวไม่มีส่วน ป้าย: ตัวดึงส่งบรรทัดพวกนั้นไปทั้งหมดจนหมดอายุ)
+TAG_KEYS = (("ใคร", "ใคร"), ("เรื่อง", "เรื่องอะไร"), ("เลข", "ตัวเลขหลัก"), ("คำ", "คำหลัก"))
+
+
+def tag_text(t: dict) -> str:
+    return " | ".join([*(f"{s}={','.join(t[k])}" for s, k in TAG_KEYS), f"วัน={t['วันที่เหตุการณ์']}"])
+
+
+def tag_parse(s: str) -> dict | None:
+    out: dict = {}
+    for part in s.split(" | "):
+        k, _, v = part.partition("=")
+        out[k.strip()] = v.strip()
+    if not all(s_ in out for s_, _ in TAG_KEYS) or "วัน" not in out:
+        return None
+    return {**{k: [x for x in out[s_].split(",") if x] for s_, k in TAG_KEYS}, "วันที่เหตุการณ์": out["วัน"]}
+
+
+PICK_MAX = 40      # บรรทัดที่ป้ายหรือคำตรงกัน ส่งให้ AI ไม่เกินเท่านี้ (เรียงตามจำนวนข้อที่ตรง แล้วตามเวลาล่าสุด)
+TOPIC_LATEST = 10  # ข่าวเรื่องอะไรเดียวกัน (เรื่องหลัก) ล่าสุดเท่านี้ข่าว ส่งไปเสมอ แม้ไม่มีข้อไหนตรง (ตาข่ายข่าวรวมหลายเรื่อง)
+WORD_MIN = 3       # คำหลัก/ชื่อที่สั้นกว่านี้ (หลังตัดช่องว่างและเครื่องหมาย) ไม่ใช้หาในข้อความ (สั้นไปจะเจอทุกที่)
+
+
+def pick(mine: dict, mine_text: str, lines: list) -> tuple[list, dict, bool]:
+    """ตัวดึง: mine = ป้ายแบบกลางของข่าวนี้ · mine_text = หัวข่าว เรื่องโดยย่อ เหตุการณ์ของข่าวนี้ · lines = [(รหัส, เวลา, ป้าย|None,
+    ข้อความ)] ในช่วงที่เก็บ เรียงเก่าไปใหม่ · คืน (รหัสที่ส่งให้ AI เรียงตามลำดับใน Note, {รหัส: เหตุที่ดึง}, ส่งทั้งหมดไหม)
+    ดึงเมื่อเข้าข้อใดข้อหนึ่ง: ใครตรง · ตัวเลขตรง · คำหลักตรง · ชื่อ/คำหลักของข่าวหนึ่งอยู่ในข้อความของอีกข่าว ·
+    เรื่องอะไรตรงและวันที่เหตุการณ์ตรง · บรรทัดไม่มีป้าย · ข่าวเรื่องหลักเดียวกันล่าสุด TOPIC_LATEST ข่าว
+    ไม่มีข้อไหนตรงเลยแต่ Note มีข่าวเรื่องหลักเดียวกัน = ผิดสังเกต ส่งทั้งหมด"""
+    def keys(xs):
+        return {k for k in (name_key(x) for x in xs) if k}
+    my_who, my_words = keys(mine["ใคร"]), keys(mine["คำหลัก"])
+    my_nums, my_topics = set(mine["ตัวเลขหลัก"]), set(mine["เรื่องอะไร"])
+    my_flat = name_key(mine_text)
+    hits: dict = {}
+    for code, at, t, text in lines:
+        why = []
+        if t is None:
+            why.append("บรรทัดเก่าไม่มีป้าย")
+        else:
+            if my_who & keys(t["ใคร"]):
+                why.append("ใครตรง")
+            if my_nums & set(t["ตัวเลขหลัก"]):
+                why.append("ตัวเลขตรง")
+            if my_words & keys(t["คำหลัก"]):
+                why.append("คำหลักตรง")
+            if my_topics & set(t["เรื่องอะไร"]) and mine["วันที่เหตุการณ์"] == t["วันที่เหตุการณ์"]:
+                why.append("เรื่องและวันตรง")
+            flat = name_key(text)
+            if any(len(k) >= WORD_MIN and k in flat for k in my_who | my_words):
+                why.append("คำของข่าวนี้อยู่ในข่าวนั้น")
+            if any(len(k) >= WORD_MIN and k in my_flat for k in keys(t["ใคร"]) | keys(t["คำหลัก"])):
+                why.append("คำของข่าวนั้นอยู่ในข่าวนี้")
+        if why:
+            hits[code] = (len(why), at, why)
+    ranked = sorted(hits, key=lambda c: (hits[c][0], hits[c][1]), reverse=True)[:PICK_MAX]
+    main = mine["เรื่องอะไร"][0]
+    same_topic = [code for code, at, t, _ in lines if t is not None and t["เรื่องอะไร"] and t["เรื่องอะไร"][0] == main]
+    real = [c for c in ranked if hits[c][2] != ["บรรทัดเก่าไม่มีป้าย"]]
+    if not real and same_topic:
+        return [c for c, _, _, _ in lines], {c: ["ผิดสังเกต: ไม่มีข้อไหนตรง ส่งทั้งหมด"] for c, _, _, _ in lines}, True
+    why_of = {c: hits[c][2] for c in ranked}
+    for c in same_topic[-TOPIC_LATEST:]:
+        why_of.setdefault(c, ["ข่าวเรื่องเดียวกันล่าสุด"])
+    order = [c for c, _, _, _ in lines if c in why_of]
+    return order, why_of, False
+# ==== จบป้ายกลาง ====
+
+PORT_NEW, PORT_DUP = "ไม่ซ้ำ", "ซ้ำ"
+MADE_HERE = ("_เช็กซ้ำ-", "ใบเช็กซ้ำ-")
+MADE_LATER = ("_คัดข่าว-", "ใบคะแนนข่าว-", "ข่าวต้นทาง-")
+TAGS_FILE = "_ป้ายข่าว-"
+TH = timezone(timedelta(hours=7))
+
+stage, job = sys.argv[1], Path(sys.argv[2])
+info = json.loads((job / "_form_job.json").read_text(encoding="utf-8"))
+
+
+def write(name: str, doc: dict) -> None:
+    (job / name).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+
+
+def stop(why: str, retry: bool) -> None:
+    write("_form_before.json" if stage == "before" else "_form_result.json", {"error": why, "retry": retry})
+    sys.exit(0)
+
+
+caps = info.get("capabilities") or {}
+if not (caps.get("form_result_folders") and caps.get("form_result_from")):
+    stop("เครื่องรับงานนี้ใช้ ANVIL รุ่นก่อน 29 พ.ย. 2569 ส่งชิ้นงานเป็นโฟลเดอร์ไม่ได้ · อัปเดต ANVIL ของเครื่องนี้ก่อน "
+         "หรือรันกล่องนี้บนเครื่องที่อัปเดตแล้ว", False)
+ports = info.get("ports_out") or []
+if not all(x in ports for x in (PORT_NEW, PORT_DUP)):
+    stop(f"กล่องนี้ต้องมีทางออกชื่อ \"{PORT_NEW}\" และ \"{PORT_DUP}\" (ตอนนี้มี {', '.join(ports) or 'ไม่มี'})", False)
+
+# ---- ตรวจขาเข้า: ชิ้นจาก 4.1ก = ไฟล์ขาเข้าเดิม + _ป้ายข่าว-<รหัส>.json (+ _data ที่เครื่องรับงานเขียน) --------------------
+inputs = [p for p in info["inputs"] if not p.endswith(".values.json")]
+done_before = [p for p in inputs if Path(p).name.startswith(MADE_HERE + MADE_LATER)]
+if done_before:
+    stop(f"ข่าวนี้ผ่านการเช็กซ้ำหรือการคัดมาแล้ว (มี {', '.join(Path(p).name for p in done_before)}) · ไม่เช็กซ้ำอีก", False)
+
+
+def worker_side(p: str) -> bool:
+    """_data ที่เครื่องรับงานเขียนจากค่าของชิ้นโฟลเดอร์ ({"folder", "values"}) ไม่ใช่ไฟล์ของข่าว: ไม่ส่งต่อ"""
+    if not re.fullmatch(r"_data(-\d+)?b?\.json", Path(p).name):
+        return False
+    try:
+        d = json.loads((job / p).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(d, dict) and "folder" in d
+
+
+tag_files = [p for p in inputs if Path(p).name.startswith(TAGS_FILE)]
+if len(tag_files) != 1:
+    stop(f"ขาเข้าต้องมีไฟล์ {TAGS_FILE}<รหัส>.json จาก 4.1ก อ่านข่าว ติดป้าย 1 ไฟล์ (ได้ {len(tag_files)}) · "
+         "ต่อท่อจาก 4.1ก ทาง ติดป้ายแล้ว", False)
+try:
+    tagged = json.loads((job / tag_files[0]).read_text(encoding="utf-8-sig"))
+except ValueError:
+    stop(f"{Path(tag_files[0]).name} ไม่ใช่ JSON ที่อ่านได้", False)
+carry = [p for p in inputs if p not in tag_files and not worker_side(p)]
+raws = [p for p in carry if p.lower().endswith(".md") and not Path(p).name.startswith("_")]
+if len(raws) != 1:
+    stop(f"ขาเข้าต้องมีใบข่าว (ไฟล์ .md ที่ไม่ขึ้นต้นด้วย _) 1 ไฟล์ (ได้ {len(raws)}: {', '.join(inputs[:6]) or 'ไม่มีไฟล์'})", False)
+names_in = [Path(p).name for p in carry]
+if len(set(names_in)) != len(names_in):
+    stop(f"ขาเข้ามีไฟล์ชื่อซ้ำกัน ({', '.join(sorted({n for n in names_in if names_in.count(n) > 1}))})", False)
+raw_rel = raws[0]
+raw_text = (job / raw_rel).read_text(encoding="utf-8-sig")
+
+
+def field(label: str) -> str:
+    m = re.search(rf"^- {re.escape(label)}:\s*(.*)$", raw_text, re.M)
+    return m.group(1).strip() if m else ""
+
+
+values: dict = {}
+for p in carry:
+    if re.fullmatch(r"_data(-\d+)?b?\.json", Path(p).name):
+        try:
+            d = json.loads((job / p).read_text(encoding="utf-8-sig"))
+        except ValueError:
+            stop(f"{Path(p).name} ในขาเข้าไม่ใช่ JSON ที่อ่านได้", False)
+        if isinstance(d, dict) and isinstance(d.get("values"), dict):
+            values = dict(d["values"])
+            break
+link = str(values.get("url") or field("ลิงก์ต้นทาง")).strip().strip("<>").strip()
+if not re.fullmatch(r"https?://[^\s/]+\.[^\s/]+(/\S*)?", link):
+    stop(f"หาลิงก์ข่าวไม่เจอ (ไม่มีช่อง url ที่ติดมากับชิ้นงาน และบรรทัด \"- ลิงก์ต้นทาง:\" ในใบข่าวไม่ใช่ลิงก์: {link or 'ไม่มี'})", False)
+code = hashlib.sha256(link.encode("utf-8")).hexdigest()[:10]
+mine = tagged.get("ป้าย") if isinstance(tagged, dict) else None
+need = ("ข่าว", "title", "เรื่องโดยย่อ", "เหตุการณ์ในข่าว", "ป้าย", "ชื่อที่ห้ามเอ่ย", "เว็บต้นทาง")
+if not isinstance(tagged, dict) or any(k not in tagged for k in need) or tagged["ข่าว"] != code \
+        or not isinstance(mine, dict) or any(k not in mine for k in ("ใคร", "เรื่องอะไร", "ตัวเลขหลัก", "คำหลัก", "วันที่เหตุการณ์")):
+    stop(f"{Path(tag_files[0]).name} ไม่ครบ หรือเป็นของข่าวอื่น (รหัสข่าวจากลิงก์ {code}) · ส่งข่าวกลับไปติดป้ายใหม่", False)
+summary, events, banned, host = tagged["เรื่องโดยย่อ"], tagged["เหตุการณ์ในข่าว"], tagged["ชื่อที่ห้ามเอ่ย"], tagged["เว็บต้นทาง"]
+title = " ".join(str(values.get("title") or tagged["title"]).split())
+if not str(values.get("title") or "").strip():
+    values["title"] = title
+values.setdefault("url", link)
+
+# ---- Note "ข่าวที่ส่งต่อแล้ว v2" ---------------------------------------------------------------------------------
+SENT_LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) \[([0-9a-f]{10})\] (.*)$")
+try:
+    pj = json.loads((job / "ports.json").read_text(encoding="utf-8-sig"))
+except (OSError, ValueError):
+    pj = {}
+sent_note = (pj.get("notes") or {}).get(SENT_NOTE)
+if not isinstance(sent_note, dict) or not sent_note.get("file") or not sent_note.get("editable"):
+    stop(f"กล่องนี้ยังไม่ได้ติด Note \"{SENT_NOTE}\" แบบให้โปรแกรมอ่านและเขียน · ไม่มี Note นี้ก็เช็กข่าวซ้ำไม่ได้", False)
+sent_path = job / sent_note["file"]
+sent_text = sent_path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+NOW = datetime.now(TH)
+recent: dict = {}  # รหัส → (เวลา, ป้าย|None, ข้อความที่ AI อ่าน: หัวข่าว :: เรื่องโดยย่อ :: เหตุการณ์)
+for ln in sent_text.splitlines():
+    mm = SENT_LINE.match(ln)
+    if mm and NOW - datetime.strptime(mm.group(1), "%Y-%m-%d %H:%M").replace(tzinfo=TH) <= timedelta(hours=KEEP_HOURS):
+        text, _, tag_s = mm.group(3).partition(" :: ป้าย: ")
+        recent[mm.group(2)] = (mm.group(1), tag_parse(tag_s) if tag_s else None, text)
+# ---- ส่งผล (กติกาตัดสิน) · ใช้ทั้งทางปกติ (after) และข่าวลิงก์เดียวกันที่จบเองตั้งแต่ before · ชิ้นที่ส่งต่อเหมือน 4.1ก เช็กเรื่องซ้ำ เดิมทุกช่อง
+RESULT_LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (✅ ผ่าน|❌ ตก|🔁 ซ้ำ) ")
+RESULT_ANCHOR = "แต่ละบรรทัด: เวลา ผล คะแนนรวม | หัวข่าว | คะแนนรายข้อ (เต็มข้อละ 5) | รหัสข่าว · ข่าวล่าสุดอยู่บนสุด"
+RESULT_HEAD = [f"# {RESULT_NOTE}", "",
+               f"กล่อง 4.1ค (ข่าวซ้ำ) และ 4.1ข (ผ่าน/ตก) เขียนเองทุกข่าว · เก็บ {KEEP_HOURS} ชั่วโมง · แก้ในแผ่นนี้ไม่มีผลกับการคัด", "",
+               RESULT_ANCHOR]
+
+
+def send(same: str, what_new: str, asked: str | None, by_link: bool = False) -> None:
+    """ตัดสินจากสองช่อง (เรื่องเดียวกับ / มีอะไรใหม่) แล้วเขียนผลและจบ · by_link = ลิงก์เดียวกับข่าวที่ผ่านแล้ว
+    ไม่ได้ถาม AI: ผลไปใน _form_before.json {"result": …} (ANVIL ข้อ 267) ไม่ใช่ _form_result.json"""
+    dup = bool(same) and not what_new
+    port = PORT_DUP if dup else PORT_NEW
+    was = recent[same][2].split(" :: ")[0] if same else ""
+    check = {"ข่าว": code, "ลิงก์ข่าว": link, "เว็บต้นทาง": host, "title": values["title"], "ซ้ำ": dup,
+             "เรื่องโดยย่อ": summary, "เหตุการณ์ในข่าว": events, "เรื่องเดียวกับ": same, "ข่าวเดิม": was, "มีอะไรใหม่": what_new,
+             "ชื่อที่ห้ามเอ่ย": banned, "เวลาเช็ก": f"{NOW:%Y-%m-%d %H:%M}", **({"ลิงก์เดียวกัน": True} if by_link else {})}
+    verdict = (f"ลิงก์เดียวกับข่าว {same} ({was}) ที่ผ่านเช็กไปแล้ว → ซ้ำ ไม่ไปต่อ (ไม่ได้ถาม AI)" if by_link else
+               "ไม่ซ้ำข่าวที่ผ่านเช็กแล้ว" if not same else
+               f"เรื่องเดียวกับข่าว {same} ({was}) · " + (f"มีอะไรใหม่: {what_new} → ข่าวต่อเนื่อง ไปให้คะแนน" if what_new
+                                                         else "ไม่มีอะไรใหม่ → ซ้ำ ไม่ไปต่อ"))
+    sheet = [f"# ใบเช็กซ้ำ — {code}", "",
+             f"- หัวข่าว: {values['title']}",
+             f"- ผล: **{port}** · {verdict}",
+             *(["- โต๊ะเช็กซ้ำเห็นว่า: ไม่ได้ถาม (ลิงก์เดียวกัน)"] if by_link else [
+                 f"- โต๊ะเช็กซ้ำเห็นว่า: {asked}" + ("" if asked == port else " (ไม่ตรงกับผลจากช่องเรื่องเดียวกับ/มีอะไรใหม่ · กติกาตัดสินจากสองช่องนั้น)"),
+                 f"- ข่าวที่ยื่นให้เทียบ: {len(shown)} จาก {len(recent)} ข่าว" + (" (ทั้งหมด: ผิดสังเกต)" if full else " (ป้ายหรือคำตรงกัน)")]),
+             f"- เรื่องโดยย่อ: {summary}",
+             "- เหตุการณ์ในข่าว (ข้อแรกคือเรื่องหลัก):", *[f"  {k}. {ev}" for k, ev in enumerate(events, 1)],
+             f"- ป้าย: {tag_text(mine)}", ""]
+    files = [{"name": f"{code}/{Path(p).name}", "from": p} for p in carry]  # ไฟล์ขาเข้าเดิมทุกไฟล์ ชื่อเดิม ตรงทุกไบต์
+    files += [{"name": f"{code}/_เช็กซ้ำ-{code}.json", "json": check}, {"name": f"{code}/ใบเช็กซ้ำ-{code}.md", "text": "\n".join(sheet)}]
+    if not dup:  # จดทันที พร้อมป้าย (ตัดข่าวที่เก่ากว่า KEEP_HOURS) · worker ส่ง Note กลับ Server รวมกับที่คนอื่นแก้
+        keep = [ln for ln in sent_text.splitlines() if not SENT_LINE.match(ln) or SENT_LINE.match(ln).group(2) in recent]
+        keep.append(f"- {NOW:%Y-%m-%d %H:%M} [{code}] {' '.join(values['title'].split())} :: {summary} :: เหตุการณ์: {' ; '.join(events)}"
+                    f" :: ป้าย: {tag_text(mine)}")
+        sent_path.write_text("\n".join(keep).rstrip("\n") + "\n", encoding="utf-8")
+    # Note "ผลคัดข่าว v2" (ตารางให้คนอ่าน): หัวกระดาษคงที่ตรงกับ 4.1ข ทุกตัวอักษร · ข่าวซ้ำจดที่นี่
+    result_note = (pj.get("notes") or {}).get(RESULT_NOTE)
+    if dup and isinstance(result_note, dict) and result_note.get("file") and result_note.get("editable"):
+        result_path = job / result_note["file"]
+        rows = [ln for ln in result_path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").splitlines()
+                if RESULT_LINE.match(ln) and NOW - datetime.strptime(RESULT_LINE.match(ln).group(1), "%Y-%m-%d %H:%M")
+                .replace(tzinfo=TH) <= timedelta(hours=KEEP_HOURS)]
+        rows.insert(0, f"- {NOW:%Y-%m-%d %H:%M} 🔁 ซ้ำ - | {' '.join(values['title'].split())} | "
+                       + (f"ลิงก์เดียวกับ {same}" if by_link else f"เรื่องเดียวกับ {same} ไม่มีอะไรใหม่") + f" | {code}")
+        result_path.write_text("\n".join([*RESULT_HEAD, *rows]) + "\n", encoding="utf-8")
+    elif dup:
+        print(f"ไม่ได้แปะ Note \"{RESULT_NOTE}\" แบบให้โปรแกรมอ่านและเขียน · ข้ามการจดตารางผล (การเช็กไม่เปลี่ยน)")
+    print(f"ข่าว {code}: {port} · {verdict}" + ("" if by_link else f" · AI เห็นว่า {asked} · ยื่นให้เทียบ {len(shown)}/{len(recent)}"))
+    why = verdict if by_link else (f"{verdict} จึงส่งทาง {port}" if asked != port else "")
+    result = {"port": port, "files": files, "values": values, **({"note": why} if why else {})}
+    if by_link:
+        write("_form_before.json", {"result": result})
+    else:
+        write("_form_result.json", result)
+    sys.exit(0)
+
+
+if code in recent:
+    # ลิงก์เดียวกับข่าวที่ผ่านเช็กแล้ว (เช่น ถังจำถูกล้าง แล้ว 1.4 ทำข่าวเดิมออกมาอีก · 4–5 ธ.ค. 2569 พักงาน 7 งาน):
+    # ส่งทาง "ซ้ำ" เลย ไม่ถาม AI (ANVIL ข้อ 267 · คุณTop "แก้ ANVIL") · เครื่องรับงานรุ่นก่อนนั้นทำไม่ได้ = หยุดลงพักงานแบบเดิม
+    if stage == "before" and caps.get("form_before_result"):
+        send(code, "", None, by_link=True)
+    stop(f"ข่าวนี้ (รหัส {code} ลิงก์เดียวกัน) ผ่านเช็กซ้ำไปแล้วเมื่อไม่เกิน {KEEP_HOURS} ชั่วโมงก่อน · ไม่เช็กอีก", False)
+mine_text = f"{title} :: {summary} :: {' ; '.join(events)}"
+shown, why_of, full = pick(mine, mine_text, [(c, at, t, text) for c, (at, t, text) in recent.items()])
+
+if stage == "before":
+    when = field("เวลา")
+    prompt = "\n".join([
+        "ข้อมูลจากกติกาของกล่อง (ใช้ประกอบคู่มือ):",
+        f"- เวลาตอนนี้ (เวลาไทย): {NOW:%Y-%m-%d %H:%M}",
+        f"- เวลาของข่าวตามไฟล์: {when or 'ไม่มี'} (ถือว่าเป็นเวลาไทย · ใช้แยกเหตุการณ์คนละวัน)",
+        f"- เรื่องโดยย่อของข่าวนี้ (จากโต๊ะอ่านข่าว): {summary}",
+        "- เหตุการณ์ในข่าวนี้ (ข้อแรกคือเรื่องหลัก): " + " ; ".join(events),
+        (f"- ข่าวที่ผ่านเช็กซ้ำไปแล้วใน {KEEP_HOURS} ชั่วโมงล่าสุด ทั้งหมด {len(recent)} ข่าว" if full else
+         f"- ข่าวที่ผ่านเช็กซ้ำไปแล้วใน {KEEP_HOURS} ชั่วโมงล่าสุด เฉพาะ {len(shown)} ข่าวที่ชื่อ ตัวเลข คำหลัก หรือเรื่องและวันตรงกับข่าวนี้ "
+         f"(จากทั้งหมด {len(recent)} ข่าว)")
+        + " (รหัส: หัวข่าว :: เรื่องโดยย่อ :: เหตุการณ์ทุกเรื่องในข่าวนั้น คั่นด้วย ;) · ใช้ตอบ \"เรื่องเดียวกับ\" และ \"มีอะไรใหม่\" · "
+        "เทียบเหตุการณ์หลักของข่าวนี้กับทุกเหตุการณ์ของทุกข่าว:",
+        *(["  " + f"{c}: {recent[c][2]}" for c in shown] or ["  (ไม่มี: ตอบ \"เรื่องเดียวกับ\" และ \"มีอะไรใหม่\" เป็น \"\")"]),
+    ])
+    print(f"ข่าว {code} ({host}) · รายการ {len(recent)} ข่าว · ยื่นให้ AI {len(shown)} ข่าว" + (" (ส่งทั้งหมด: ผิดสังเกต)" if full else ""))
+    write("_form_before.json", {"attach": [raw_rel], "prompt": prompt})
+    sys.exit(0)
+
+# ---- after: ตรวจคำตอบ ----------------------------------------------------------------------------------------
+try:
+    answer = json.loads((job / "_form_answer.json").read_text(encoding="utf-8-sig"))
+except (OSError, ValueError):
+    stop("คำตอบไม่ใช่ JSON", True)
+r = answer.get("record") if isinstance(answer, dict) else None
+asked = answer.get("port") if isinstance(answer, dict) else None
+if not isinstance(r, dict):
+    stop("คำตอบต้องมี record เป็นแบบฟอร์มตาม schema", True)
+problems = []
+if asked not in (PORT_NEW, PORT_DUP):
+    problems.append(f"port ต้องเป็น \"{PORT_NEW}\" หรือ \"{PORT_DUP}\" (ได้ {asked!r})")
+LINK = re.compile(r"https?://|www\.", re.I)
+
+
+def line_of(v) -> str:
+    return " ".join(v.split()) if isinstance(v, str) else ""
+
+
+same = line_of(r.get("เรื่องเดียวกับ"))
+what_new = line_of(r.get("มีอะไรใหม่"))
+if not isinstance(r.get("เรื่องเดียวกับ"), str) or not isinstance(r.get("มีอะไรใหม่"), str):
+    problems.append("เรื่องเดียวกับ และ มีอะไรใหม่ ต้องเป็นข้อความ (\"\" ถ้าไม่ซ้ำข่าวไหน)")
+elif same and same not in shown:
+    problems.append(f"เรื่องเดียวกับ ต้องเป็นรหัสจากรายการที่ยื่นให้ (ได้ {same!r})"
+                    + (f" · รหัสที่มี: {', '.join(shown[:30])}" if shown else " · รายการว่าง ต้องตอบ \"\""))
+elif not same and what_new:
+    problems.append("ไม่ได้บอกว่าเรื่องเดียวกับข่าวไหน แต่ใส่ มีอะไรใหม่ · ข่าวที่ไม่ซ้ำให้ มีอะไรใหม่ เป็น \"\"")
+elif what_new and not 4 <= len(what_new) <= 300:
+    problems.append("มีอะไรใหม่ ต้องยาว 4–300 ตัวอักษร (บอกข้อเท็จจริงใหม่ที่ข่าวเดิมไม่มี)")
+if what_new:
+    if LINK.search(what_new):
+        problems.append("มีอะไรใหม่ มีลิงก์ · กล่องนี้ไม่เขียนลิงก์")
+    hit = [w for w in banned if w.lower() in what_new.lower()]
+    if hit:
+        problems.append(f"มีอะไรใหม่ เอ่ยชื่อสำนักข่าว ({', '.join(hit)}) · ให้พูดถึงตัวข่าวหรือคนพูดจริงแทน")
+if problems:
+    stop(" · ".join(problems), True)
+
+# ---- ตัดสิน (กติกาทำ) ----------------------------------------------------------------------------------------
+send(same, what_new, asked)

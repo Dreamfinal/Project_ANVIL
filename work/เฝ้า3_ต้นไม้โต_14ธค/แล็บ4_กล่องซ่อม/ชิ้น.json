@@ -1,0 +1,857 @@
+{
+ "a3d0f8a69d": {
+  "ข่าว": "น้ำมัน",
+  "packet": "pk_41f434b122a747a8a997",
+  "items": [
+   {
+    "name": "_กิ่งทั้งหมด-a3d0f8a69d.json",
+    "sha256": "4a8cfc8aceed79f632dd455c8ab1096749583ef5725b782728db45416d5172cf",
+    "size": 22439
+   },
+   {
+    "name": "_กิ่งที่เลือก-a3d0f8a69d.json",
+    "sha256": "6166ef7fd95c647ee33f575cc10acef861dfaac94ac1bce81a53dc783e2f8fa3",
+    "size": 11998
+   },
+   {
+    "name": "_ข้อเท็จจริงลำต้น-a3d0f8a69d.json",
+    "sha256": "7173660fadd9c8382dd6160b0b3261566ab96b84ac0e9679ace0fd783da03b1a",
+    "size": 4930
+   },
+   {
+    "name": "_หมวดเจาะ-a3d0f8a69d.json",
+    "sha256": "8d55827140b1a263390d064d4c0943308cfe939bf91b0b9d885d1d594e03414e",
+    "size": 49
+   },
+   {
+    "name": "_ห้องคาดหมาย-a3d0f8a69d.json",
+    "sha256": "f36fbfd130882eca9163a9983697dac1ee253b787a8a2c373dcda1c2180759c9",
+    "size": 5474
+   },
+   {
+    "name": "_ห้องแก่น-a3d0f8a69d.json",
+    "sha256": "d8e2946b4a965d51a086a785753283ae058507a73aeb935c394c05d5cb452a9a",
+    "size": 4988
+   },
+   {
+    "name": "_แก่นข่าว-a3d0f8a69d.json",
+    "sha256": "be55ded3c08709711f61c76467b41a42f866c1bbac4c8913da70119b74ac24a9",
+    "size": 7627
+   },
+   {
+    "name": "กิ่งทั้งหมด-a3d0f8a69d.md",
+    "sha256": "3fa6956e0b54d49fa1857679bbe003e04b0c50576c2e09548832423962e6da51",
+    "size": 7780
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1.json",
+    "sha256": "e9a005395c2c635b22f9e3f37f9327a7f7aaec35f7b369b48904b53f2ce9bdad",
+    "size": 1653
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1b.json",
+    "sha256": "cbcbac804f59a6c6cfcc489fd5afeb4f1aaaece7bb11be57d6d5b975b13f60f5",
+    "size": 364
+   },
+   {
+    "name": "ข้อมูลดิบ/_กลุ่มผู้อ่าน-a3d0f8a69d.json",
+    "sha256": "5ef8d2f64e13bc019c9216138f756b3eac483d9ecc3569c4e7e97d24b7737084",
+    "size": 932
+   },
+   {
+    "name": "ข้อมูลดิบ/_คัดข่าว-a3d0f8a69d.json",
+    "sha256": "9fd327380e4937aa01a7115b2b799f0d51890bb70e7efcdb8cc14cfb987706e6",
+    "size": 3752
+   },
+   {
+    "name": "ข้อมูลดิบ/_ผู้อ่าน-a3d0f8a69d.json",
+    "sha256": "e8d724272473312a17ee4de8a001082644718a5a4817e2e3877811cec244c27f",
+    "size": 1942
+   },
+   {
+    "name": "ข้อมูลดิบ/ข่าวต้นทาง-a3d0f8a69d.md",
+    "sha256": "dccfd8ccd54504ee30ed00fad9de9ad929e1a02d987ffde66fb09059e9d518e7",
+    "size": 7762
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบคะแนนข่าว-a3d0f8a69d.md",
+    "sha256": "72c8faf5a107d3680fc6dc46a3264a5497e797aed2090277d446e5571a959ad7",
+    "size": 4573
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบด่านขนาด-a3d0f8a69d.md",
+    "sha256": "ba1a36cd087e522ef5e3330cd5528a9aad947326a64de8f6ac3bc9ca7b68cef3",
+    "size": 4335
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1.json",
+    "sha256": "e9a005395c2c635b22f9e3f37f9327a7f7aaec35f7b369b48904b53f2ce9bdad",
+    "size": 1653
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1b.json",
+    "sha256": "cbcbac804f59a6c6cfcc489fd5afeb4f1aaaece7bb11be57d6d5b975b13f60f5",
+    "size": 364
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_กลุ่มผู้อ่าน-a3d0f8a69d.json",
+    "sha256": "5ef8d2f64e13bc019c9216138f756b3eac483d9ecc3569c4e7e97d24b7737084",
+    "size": 932
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_คัดข่าว-a3d0f8a69d.json",
+    "sha256": "9fd327380e4937aa01a7115b2b799f0d51890bb70e7efcdb8cc14cfb987706e6",
+    "size": 3752
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_ผู้อ่าน-a3d0f8a69d.json",
+    "sha256": "e8d724272473312a17ee4de8a001082644718a5a4817e2e3877811cec244c27f",
+    "size": 1942
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ข่าวต้นทาง-a3d0f8a69d.md",
+    "sha256": "dccfd8ccd54504ee30ed00fad9de9ad929e1a02d987ffde66fb09059e9d518e7",
+    "size": 7762
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบคะแนนข่าว-a3d0f8a69d.md",
+    "sha256": "72c8faf5a107d3680fc6dc46a3264a5497e797aed2090277d446e5571a959ad7",
+    "size": 4573
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบด่านขนาด-a3d0f8a69d.md",
+    "sha256": "ba1a36cd087e522ef5e3330cd5528a9aad947326a64de8f6ac3bc9ca7b68cef3",
+    "size": 4335
+   },
+   {
+    "name": "ข้อเสนอเดิม/รายละเอียดข่าว-a3d0f8a69d.md",
+    "sha256": "94af045c8475c4215aa4e318f2edc4aaade386b089956a93317c3413b009538a",
+    "size": 8019
+   },
+   {
+    "name": "ข้อเสนอเดิม/ใบงานผู้อ่าน-a3d0f8a69d.md",
+    "sha256": "eff802e7fd04243289ae76195311522bea8ec757ca3920c9365dc816943b2be2",
+    "size": 12340
+   },
+   {
+    "name": "ตัดแต่งกิ่ง-a3d0f8a69d.md",
+    "sha256": "75378dd9a368801e5740da676aff4b20a05269b5667e6c37c4940ab47126ccd4",
+    "size": 7643
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-1-www.offo.or.th.md",
+    "sha256": "5ac4d4a2d5527645aba8b169b0faa00959e25297a17e5d0b237b272516ba1d4a",
+    "size": 18579
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-5-www.offo.or.th.md",
+    "sha256": "7d4cf526771fb1a7ea8240b6e12082995b4a3c4e1866199452016d620a05e826",
+    "size": 8702
+   },
+   {
+    "name": "ผลเจาะ-a3d0f8a69d.md",
+    "sha256": "00e5f6b9ae3a44410ca44e34853df824ab3f00e0afc2e35942efb3696ce4d5af",
+    "size": 18286
+   },
+   {
+    "name": "ใบงาน-a3d0f8a69d.md",
+    "sha256": "94b076d26a811093e7ace80b36bc515ad42936cb70d487d0687d96bffc2027ec",
+    "size": 12018
+   },
+   {
+    "name": "ใบแก่นข่าว-a3d0f8a69d.md",
+    "sha256": "9a121ef7c053c43b06bf2324c62fba183d667d30f72f6ba764a9cef64384a0c2",
+    "size": 7810
+   }
+  ],
+  "data": {
+   "folder": "a3d0f8a69d"
+  }
+ },
+ "fd3bc9c100": {
+  "ข่าว": "ไข่และอาหาร",
+  "packet": "pk_ce69e4d5d43e4b79bb1c",
+  "items": [
+   {
+    "name": "_กิ่งทั้งหมด-fd3bc9c100.json",
+    "sha256": "947a68ad24d2381e3271f9d3a6052970e42c963264ce60c8358b6345a4d5a8f6",
+    "size": 18871
+   },
+   {
+    "name": "_กิ่งที่เลือก-fd3bc9c100.json",
+    "sha256": "fdbafa94cb980ea7f3dad5c754751f5e49b0142650eb662c08d95c91c1d32aa5",
+    "size": 12014
+   },
+   {
+    "name": "_ข้อเท็จจริงลำต้น-fd3bc9c100.json",
+    "sha256": "b03fa2007f2ef7f12fa10be0994a76678ad81f33742d082812a2c1d8cdaccb9a",
+    "size": 6629
+   },
+   {
+    "name": "_หมวดเจาะ-fd3bc9c100.json",
+    "sha256": "9c6966739d93359f7ebbcbbb480ff2eb0a8491de9167885a312ba0d1361a8e2f",
+    "size": 53
+   },
+   {
+    "name": "_ห้องคาดหมาย-fd3bc9c100.json",
+    "sha256": "9c5ec31239343646bfff271474075e5e03dcab9889b3e256fc5b85c1249459fa",
+    "size": 5211
+   },
+   {
+    "name": "_ห้องแก่น-fd3bc9c100.json",
+    "sha256": "270a8a86c41aad77307e12df8e91d2cb381650c000e5bdfff59dc18533896ba1",
+    "size": 6097
+   },
+   {
+    "name": "_แก่นข่าว-fd3bc9c100.json",
+    "sha256": "8fd50c1d8acbbf57a5750d9d50a50280854d5c70baa1f83424045185d13510d9",
+    "size": 7282
+   },
+   {
+    "name": "กิ่งทั้งหมด-fd3bc9c100.md",
+    "sha256": "7a928f8c515a7070e2a029dd255c05f87235bedcfb3abb9570dbcad4e1bf5469",
+    "size": 6706
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1.json",
+    "sha256": "f513c729c86fcafd9371e556e63f2669746bd1803843e52bf1fc9311e432eb2a",
+    "size": 933
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1b.json",
+    "sha256": "1aac42ecd6ccd70883341e41c098d781edef684a35052b5cc646cb79d6907c01",
+    "size": 392
+   },
+   {
+    "name": "ข้อมูลดิบ/_กลุ่มผู้อ่าน-fd3bc9c100.json",
+    "sha256": "f51b28205cc6e84ca184bd9fdc4a13df98fc773bf3e67d176b1354e36fdda69e",
+    "size": 3580
+   },
+   {
+    "name": "ข้อมูลดิบ/_คัดข่าว-fd3bc9c100.json",
+    "sha256": "3b20d214dffa46e472235fc7e4d262975252d8ed2fe0627f4879e6e5c8923930",
+    "size": 8503
+   },
+   {
+    "name": "ข้อมูลดิบ/_ผู้อ่าน-fd3bc9c100.json",
+    "sha256": "da583044e2897bfab8379c52ca538f046c59e87b26c9132c8e7a2c143d8d22cd",
+    "size": 5889
+   },
+   {
+    "name": "ข้อมูลดิบ/ข่าวต้นทาง-fd3bc9c100.md",
+    "sha256": "a3154f7d2b38896b3b8f7bd62b3b0295b06eb73b6921d02fc32947450066876c",
+    "size": 7826
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบคะแนนข่าว-fd3bc9c100.md",
+    "sha256": "a439401187a77abe13101157b8765dd98a218df3edac9b8208c08a4320d773c0",
+    "size": 4837
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบด่านขนาด-fd3bc9c100.md",
+    "sha256": "bbadd0e3bf5317cc0fbccde91f5f21ecff62506546cbb8e9e920a2c309b1fd14",
+    "size": 2485
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1.json",
+    "sha256": "f513c729c86fcafd9371e556e63f2669746bd1803843e52bf1fc9311e432eb2a",
+    "size": 933
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1b.json",
+    "sha256": "1aac42ecd6ccd70883341e41c098d781edef684a35052b5cc646cb79d6907c01",
+    "size": 392
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_กลุ่มผู้อ่าน-fd3bc9c100.json",
+    "sha256": "f51b28205cc6e84ca184bd9fdc4a13df98fc773bf3e67d176b1354e36fdda69e",
+    "size": 3580
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_คัดข่าว-fd3bc9c100.json",
+    "sha256": "3b20d214dffa46e472235fc7e4d262975252d8ed2fe0627f4879e6e5c8923930",
+    "size": 8503
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_ผู้อ่าน-fd3bc9c100.json",
+    "sha256": "da583044e2897bfab8379c52ca538f046c59e87b26c9132c8e7a2c143d8d22cd",
+    "size": 5889
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ข่าวต้นทาง-fd3bc9c100.md",
+    "sha256": "a3154f7d2b38896b3b8f7bd62b3b0295b06eb73b6921d02fc32947450066876c",
+    "size": 7826
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบคะแนนข่าว-fd3bc9c100.md",
+    "sha256": "a439401187a77abe13101157b8765dd98a218df3edac9b8208c08a4320d773c0",
+    "size": 4837
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบด่านขนาด-fd3bc9c100.md",
+    "sha256": "bbadd0e3bf5317cc0fbccde91f5f21ecff62506546cbb8e9e920a2c309b1fd14",
+    "size": 2485
+   },
+   {
+    "name": "ข้อเสนอเดิม/รายละเอียดข่าว-fd3bc9c100.md",
+    "sha256": "6337334f0175d5be1cdbc53a905393fcf89c29f0c931399c52de7cc41efcc751",
+    "size": 8056
+   },
+   {
+    "name": "ข้อเสนอเดิม/ใบงานผู้อ่าน-fd3bc9c100.md",
+    "sha256": "387226dd9a2cb85594987b4aa30b7e701e8a2a2020c1222ef19951ffdf195c54",
+    "size": 13278
+   },
+   {
+    "name": "ตัดแต่งกิ่ง-fd3bc9c100.md",
+    "sha256": "ddf01286297f1a1fe1857f59665cc28189926baa9e6e95c23fb76615ef73171d",
+    "size": 8720
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-1-uploads.tpso.go.th.md",
+    "sha256": "864fc20c52c79f7f4279a4b1d58f9ac231e3e08218cf2716e5ccfed5a3ad8b95",
+    "size": 32992
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-2-uploads.tpso.go.th.md",
+    "sha256": "9bad96f976dd82f859c7f5345e6969c2ddfe3bc9969ad41ee28391316937d92a",
+    "size": 1851
+   },
+   {
+    "name": "ผลเจาะ-fd3bc9c100.md",
+    "sha256": "aa64c0ecf1d69d64dddff37d5a109392df75d149706917c0bce6eb939cfa025c",
+    "size": 21609
+   },
+   {
+    "name": "ใบงาน-fd3bc9c100.md",
+    "sha256": "83724afd645b377313ac0c0e02e945a046c72189b701f0eb1e3d3663cb33a83a",
+    "size": 12495
+   },
+   {
+    "name": "ใบแก่นข่าว-fd3bc9c100.md",
+    "sha256": "2f8a46b47f2517ce6e2b5e5e27920c7df4e86c50b047c4cc928d9aa350cbbfd6",
+    "size": 7179
+   }
+  ],
+  "data": {
+   "folder": "fd3bc9c100"
+  }
+ },
+ "7b46369d8f": {
+  "ข่าว": "OpenAI",
+  "packet": "pk_bae3e872f0404f3d973f",
+  "items": [
+   {
+    "name": "_กิ่งทั้งหมด-7b46369d8f.json",
+    "sha256": "d0c8deca226a078c35660b2b6cc8f3cff302761f0590182b81b947d0e89352e2",
+    "size": 29515
+   },
+   {
+    "name": "_กิ่งที่เลือก-7b46369d8f.json",
+    "sha256": "63e1b27aefa71d1d12ab797f54d165e5d5ae48e15b5a3f25d145cf2ee6022e30",
+    "size": 17494
+   },
+   {
+    "name": "_ข้อเท็จจริงลำต้น-7b46369d8f.json",
+    "sha256": "a079b1903c09a921a3c7e86bae3ebf898935729395f41305bb1221044fd96e08",
+    "size": 1845
+   },
+   {
+    "name": "_หมวดเจาะ-7b46369d8f.json",
+    "sha256": "3e46bcfd39598430e4ee15666daf044de2b28ff726abe6613da22dedf5de9271",
+    "size": 46
+   },
+   {
+    "name": "_ห้องคาดหมาย-7b46369d8f.json",
+    "sha256": "6d347385eed60a24f404bca4c6aeeb34eed5451e52f603438e677baaf04666a1",
+    "size": 4290
+   },
+   {
+    "name": "_ห้องแก่น-7b46369d8f.json",
+    "sha256": "fc4490679ec25003543378877bf4a1623c2bbd718ae87abca89944897057f29d",
+    "size": 5378
+   },
+   {
+    "name": "_แก่นข่าว-7b46369d8f.json",
+    "sha256": "545dc37b941d21512bdb0f700dae594c48bf3917ae2de81c775d80979b941e07",
+    "size": 8845
+   },
+   {
+    "name": "กิ่งทั้งหมด-7b46369d8f.md",
+    "sha256": "ad61cdb9992d18dce2c77a336548f456a738904e88ed2746a8828d7aaae379e7",
+    "size": 11184
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1.json",
+    "sha256": "810ac3728790037b870194936ebc7491e61958e2b8bb9d2c00074d1f6b8707a2",
+    "size": 1564
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1b.json",
+    "sha256": "cf723c463961400205dbe3219de11ac6bb323537de42bfb798297ab6838f8389",
+    "size": 275
+   },
+   {
+    "name": "ข้อมูลดิบ/_กลุ่มผู้อ่าน-7b46369d8f.json",
+    "sha256": "f288e1ff42bff266925a8f386d0e7ef9d0b984d2914f51906697c6488d195709",
+    "size": 1983
+   },
+   {
+    "name": "ข้อมูลดิบ/_คัดข่าว-7b46369d8f.json",
+    "sha256": "638642b77d743b2a7eb53bb9b47b90ba246bc66547b0f2658761112bc76b4ff6",
+    "size": 3901
+   },
+   {
+    "name": "ข้อมูลดิบ/_ผู้อ่าน-7b46369d8f.json",
+    "sha256": "0e726b57ff851f33bb78a7a6f75370059ca84e6e7447464688c02cfe2fe039a3",
+    "size": 3706
+   },
+   {
+    "name": "ข้อมูลดิบ/ข่าวต้นทาง-7b46369d8f.md",
+    "sha256": "0c8d83675bf913c75003a21a5935c5192c19c1eb4cd134eaf8496fe9ae215be3",
+    "size": 4578
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบคะแนนข่าว-7b46369d8f.md",
+    "sha256": "bc95b01c10798719324304c9ceeb271812490a32b274f2a760dad7294e936c8e",
+    "size": 5018
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบด่านขนาด-7b46369d8f.md",
+    "sha256": "de5b409d00367a51ca71c648c285286eb572e133ca7cea2d77f284aeca114a6d",
+    "size": 2011
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1.json",
+    "sha256": "810ac3728790037b870194936ebc7491e61958e2b8bb9d2c00074d1f6b8707a2",
+    "size": 1564
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1b.json",
+    "sha256": "cf723c463961400205dbe3219de11ac6bb323537de42bfb798297ab6838f8389",
+    "size": 275
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_กลุ่มผู้อ่าน-7b46369d8f.json",
+    "sha256": "f288e1ff42bff266925a8f386d0e7ef9d0b984d2914f51906697c6488d195709",
+    "size": 1983
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_คัดข่าว-7b46369d8f.json",
+    "sha256": "638642b77d743b2a7eb53bb9b47b90ba246bc66547b0f2658761112bc76b4ff6",
+    "size": 3901
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_ผู้อ่าน-7b46369d8f.json",
+    "sha256": "0e726b57ff851f33bb78a7a6f75370059ca84e6e7447464688c02cfe2fe039a3",
+    "size": 3706
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ข่าวต้นทาง-7b46369d8f.md",
+    "sha256": "0c8d83675bf913c75003a21a5935c5192c19c1eb4cd134eaf8496fe9ae215be3",
+    "size": 4578
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบคะแนนข่าว-7b46369d8f.md",
+    "sha256": "bc95b01c10798719324304c9ceeb271812490a32b274f2a760dad7294e936c8e",
+    "size": 5018
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบด่านขนาด-7b46369d8f.md",
+    "sha256": "de5b409d00367a51ca71c648c285286eb572e133ca7cea2d77f284aeca114a6d",
+    "size": 2011
+   },
+   {
+    "name": "ข้อเสนอเดิม/รายละเอียดข่าว-7b46369d8f.md",
+    "sha256": "45c1b782c755f26b622943691cd7ec87c792b7b7b9b1eedf7d06b8e3a37c36a5",
+    "size": 4924
+   },
+   {
+    "name": "ข้อเสนอเดิม/ใบงานผู้อ่าน-7b46369d8f.md",
+    "sha256": "67a74f911726ef2c83628ec43dacd5a18d898cac26b25fdecb451a287f09493b",
+    "size": 13876
+   },
+   {
+    "name": "ตัดแต่งกิ่ง-7b46369d8f.md",
+    "sha256": "837de94b37834e23a68dbf2e942e2866a38efd688487ba2a9920fe36c1aa5c1b",
+    "size": 10810
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-5-techcrunch.com.md",
+    "sha256": "733f3969e8201b989aa29c58c889ff862d27b81d01577f3e5e4468abcea74c15",
+    "size": 4363
+   },
+   {
+    "name": "ผลเจาะ-7b46369d8f.md",
+    "sha256": "8d92924c2cc2abbe0d1068c7a854fb2c6b2f5463b84f2853e289bd654896cdef",
+    "size": 17107
+   },
+   {
+    "name": "ใบงาน-7b46369d8f.md",
+    "sha256": "1a8e6b0139558ca7d2ea1c7655cc4f29ea2f64c6ed09a14e29da99d027fac6e9",
+    "size": 13260
+   },
+   {
+    "name": "ใบแก่นข่าว-7b46369d8f.md",
+    "sha256": "49ed5b8de7fb595bb8b946d336469ad8cee551d1df4ebfd880dfefd7fac4e9f7",
+    "size": 8901
+   }
+  ],
+  "data": {
+   "folder": "7b46369d8f"
+  }
+ },
+ "7596b36dd5": {
+  "ข่าว": "โซลาร์",
+  "packet": "pk_72e61f38bcc848c6a34d",
+  "items": [
+   {
+    "name": "_กิ่งทั้งหมด-7596b36dd5.json",
+    "sha256": "b2be635144e835bdc8124a64c1431db67e2d9688ae754a048e9b2d31d933a8e7",
+    "size": 26432
+   },
+   {
+    "name": "_กิ่งที่เลือก-7596b36dd5.json",
+    "sha256": "3ce6f2409d770467e9e2436a834dcfeaa5e0c98b16de906b2d80783bddd148bf",
+    "size": 14197
+   },
+   {
+    "name": "_ข้อเท็จจริงลำต้น-7596b36dd5.json",
+    "sha256": "51ec48407df735ecbd594fd76424f7adb55f49f0723a71156d236f3f038298ff",
+    "size": 8497
+   },
+   {
+    "name": "_หมวดเจาะ-7596b36dd5.json",
+    "sha256": "870d63e35ac36355362d81e8459926a0e425bb228f973419d628b3b6c376084d",
+    "size": 47
+   },
+   {
+    "name": "_ห้องคาดหมาย-7596b36dd5.json",
+    "sha256": "01cbba16241c4e7f0e338b0d1ce39ca2912d39e722e4aedea000ae7c479c2cca",
+    "size": 4399
+   },
+   {
+    "name": "_ห้องแก่น-7596b36dd5.json",
+    "sha256": "20bc2a532e1d0a3e21100bccc91417e62c2acf1b7547349d3dbbeb24587bcaac",
+    "size": 7287
+   },
+   {
+    "name": "_แก่นข่าว-7596b36dd5.json",
+    "sha256": "c0bea759889ea0a38c4aa0927e8a56ffa5c66c511acb5e869b9a7538bc60b512",
+    "size": 10500
+   },
+   {
+    "name": "กิ่งทั้งหมด-7596b36dd5.md",
+    "sha256": "a8e3caa70388c84156d28a54bcb87e0da28dfa796db58c8f45c6945ad3ba407d",
+    "size": 9704
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1.json",
+    "sha256": "c05a10b5a0dc83161075d37e647ae75eaa8f9f9d3e637dcf6802bb0852c30a4e",
+    "size": 570
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1b.json",
+    "sha256": "d87adda15f81e081163dc27e61fc59d3a2e28daff0fb208ce3fd3d39ce478cf2",
+    "size": 446
+   },
+   {
+    "name": "ข้อมูลดิบ/_กลุ่มผู้อ่าน-7596b36dd5.json",
+    "sha256": "07ed88239bd8fa1399b39d04e239d16edf0bda460c9e488993b9875149c5874d",
+    "size": 4068
+   },
+   {
+    "name": "ข้อมูลดิบ/_คัดข่าว-7596b36dd5.json",
+    "sha256": "e3da9b2a22ddc897cb6cf5299a2a3d88f0da7cfc82d8f60d110fe102df608703",
+    "size": 7916
+   },
+   {
+    "name": "ข้อมูลดิบ/_ผู้อ่าน-7596b36dd5.json",
+    "sha256": "9feedd72dd8554fbcb25d5abf02d7e734cffbe1f2a95b32d4474bbd753d77928",
+    "size": 7955
+   },
+   {
+    "name": "ข้อมูลดิบ/ข่าวต้นทาง-7596b36dd5.md",
+    "sha256": "d45aab5d2817ac335cbe2e0199b2f7f5006e3cb255712be124b65e276def92d8",
+    "size": 14172
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบคะแนนข่าว-7596b36dd5.md",
+    "sha256": "3c904492e5e11b4d50c6fbc303fd3095462127286b8c3c9ec1109e165ea87b63",
+    "size": 4970
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบด่านขนาด-7596b36dd5.md",
+    "sha256": "573a2565161e733db00eb5d134e1f0b5a5ab7806df1a3076bca8b1c1835734a0",
+    "size": 3039
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1.json",
+    "sha256": "c05a10b5a0dc83161075d37e647ae75eaa8f9f9d3e637dcf6802bb0852c30a4e",
+    "size": 570
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1b.json",
+    "sha256": "d87adda15f81e081163dc27e61fc59d3a2e28daff0fb208ce3fd3d39ce478cf2",
+    "size": 446
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_กลุ่มผู้อ่าน-7596b36dd5.json",
+    "sha256": "07ed88239bd8fa1399b39d04e239d16edf0bda460c9e488993b9875149c5874d",
+    "size": 4068
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_คัดข่าว-7596b36dd5.json",
+    "sha256": "e3da9b2a22ddc897cb6cf5299a2a3d88f0da7cfc82d8f60d110fe102df608703",
+    "size": 7916
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_ผู้อ่าน-7596b36dd5.json",
+    "sha256": "9feedd72dd8554fbcb25d5abf02d7e734cffbe1f2a95b32d4474bbd753d77928",
+    "size": 7955
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ข่าวต้นทาง-7596b36dd5.md",
+    "sha256": "d45aab5d2817ac335cbe2e0199b2f7f5006e3cb255712be124b65e276def92d8",
+    "size": 14172
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบคะแนนข่าว-7596b36dd5.md",
+    "sha256": "3c904492e5e11b4d50c6fbc303fd3095462127286b8c3c9ec1109e165ea87b63",
+    "size": 4970
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบด่านขนาด-7596b36dd5.md",
+    "sha256": "573a2565161e733db00eb5d134e1f0b5a5ab7806df1a3076bca8b1c1835734a0",
+    "size": 3039
+   },
+   {
+    "name": "ข้อเสนอเดิม/รายละเอียดข่าว-7596b36dd5.md",
+    "sha256": "2a0fa0ad6aee9fc2eaaa59325df124aa122690738b1789d0a0d795eaf6feb0c4",
+    "size": 14406
+   },
+   {
+    "name": "ข้อเสนอเดิม/ใบงานผู้อ่าน-7596b36dd5.md",
+    "sha256": "d758ef0473908e866829653dc12c1a5e17c7fc0e7b1d9ce6cb93c02a1d25dbb9",
+    "size": 12318
+   },
+   {
+    "name": "ตัดแต่งกิ่ง-7596b36dd5.md",
+    "sha256": "41bce960e4c6edbb07ed03c1abfc711a5d953dd5339eadb2db5c6650fa3f6b37",
+    "size": 7575
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-1-policywatch.thaipbs.or.th.md",
+    "sha256": "3821174e0878e3f02a2e7efb681b2b2d5dc706d8a2e2bb0d83ec1f4f03f3bc00",
+    "size": 18074
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-2-www.eppo.go.th.md",
+    "sha256": "a868ce28d4a198125031e5d16231ea1f8ee7e39e059dfac63d33870c7da416bf",
+    "size": 31164
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-3-secretary.prd.go.th.md",
+    "sha256": "ac2f589c2b1c5b092ccf079a8c379ff725e630cebf8b4a7a314b179cc6edc152",
+    "size": 19065
+   },
+   {
+    "name": "ผลเจาะ-7596b36dd5.md",
+    "sha256": "337cca01c84557d0aa4fb840beb0109b35ce718ab4bd1020e9254ec73b521001",
+    "size": 24991
+   },
+   {
+    "name": "ใบงาน-7596b36dd5.md",
+    "sha256": "88d59baf8b6c053b91c5242442d53601849e8bd4c11d41993a7cfa3b158ba205",
+    "size": 11867
+   },
+   {
+    "name": "ใบแก่นข่าว-7596b36dd5.md",
+    "sha256": "a32edbb6871a4239c92a08ddc74aae176b26991d804db050e7bf0644acd1bc6a",
+    "size": 10005
+   }
+  ],
+  "data": {
+   "folder": "7596b36dd5"
+  }
+ },
+ "471a880b57": {
+  "ข่าว": "กำไร SET 9 เดือน",
+  "packet": "pk_0674b022fe0e4cb0b256",
+  "items": [
+   {
+    "name": "_กิ่งทั้งหมด-471a880b57.json",
+    "sha256": "3fbbd7c11992c70593e957395e23ab0d808c201aa9d10d5bad498e226bab655f",
+    "size": 26790
+   },
+   {
+    "name": "_กิ่งที่เลือก-471a880b57.json",
+    "sha256": "bd4765c25262d4313fea3c80e93a01fd9e22e5ed7ea89f5b1df6568dcd32f019",
+    "size": 17181
+   },
+   {
+    "name": "_ข้อเท็จจริงลำต้น-471a880b57.json",
+    "sha256": "8450e47db0cfba06c46b58f0e01340d24556bd092d523e688866849af89e78b3",
+    "size": 9513
+   },
+   {
+    "name": "_หมวดเจาะ-471a880b57.json",
+    "sha256": "0b74d7b17fd263fb50d7d913fd4e05922a6a35ab4b5e33308c3c3e9d2da335a8",
+    "size": 52
+   },
+   {
+    "name": "_ห้องคาดหมาย-471a880b57.json",
+    "sha256": "151b464a3125d603ddf10636ce450683fd6fca18a3463f87ee382dc95e133008",
+    "size": 5493
+   },
+   {
+    "name": "_ห้องแก่น-471a880b57.json",
+    "sha256": "6a9817c691d16025682fa0013edcb01d0a698642a941c7c873607787640a94c9",
+    "size": 5988
+   },
+   {
+    "name": "_แก่นข่าว-471a880b57.json",
+    "sha256": "3389dcd1a050dbb1c04a6c7466bea94c0d9a31085f0dc1757a076ceabf291f35",
+    "size": 8289
+   },
+   {
+    "name": "กิ่งทั้งหมด-471a880b57.md",
+    "sha256": "eb20a004e7e91b30abf4e4a1cfce7d853d8a7406c3eb95ec311badb76070a1d2",
+    "size": 8546
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1.json",
+    "sha256": "2320feb454c411a9bc1669e3ce1b35b6e824b948fab930d86e3cdac764c3cadb",
+    "size": 1761
+   },
+   {
+    "name": "ข้อมูลดิบ/_data-1b.json",
+    "sha256": "a51850940e54fd98bce301ea2e47d0ece9412800904570c18776f84cc25019a2",
+    "size": 472
+   },
+   {
+    "name": "ข้อมูลดิบ/_กลุ่มผู้อ่าน-471a880b57.json",
+    "sha256": "f1677f4370924c69f215e56ef49c6883551050d6b50ad42d03a8a56861fefc04",
+    "size": 4351
+   },
+   {
+    "name": "ข้อมูลดิบ/_คัดข่าว-471a880b57.json",
+    "sha256": "b999cdba308d061815584c6ff9dfdf20d7bea5baa46ed901251be9ab4417027c",
+    "size": 3516
+   },
+   {
+    "name": "ข้อมูลดิบ/_ผู้อ่าน-471a880b57.json",
+    "sha256": "6ff3393951a6ffa546961e1c925bd5b51b91ed67f50449184ad25426a0cac72c",
+    "size": 9639
+   },
+   {
+    "name": "ข้อมูลดิบ/ข่าวต้นทาง-471a880b57.md",
+    "sha256": "60786ef7c5b6025c1eb8dc88bb5af3a61a3b65558cf4e8c0a368d0a3939b4fa3",
+    "size": 8402
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบคะแนนข่าว-471a880b57.md",
+    "sha256": "a3d175d42cade1d478ebf425222961bfcc510b44567d50fce0617608a155b832",
+    "size": 4921
+   },
+   {
+    "name": "ข้อมูลดิบ/ใบด่านขนาด-471a880b57.md",
+    "sha256": "c9c300b43daaf21fcbeec97a9d931f67731b17a19a3ceeca0faaa86de03451dd",
+    "size": 7118
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1.json",
+    "sha256": "2320feb454c411a9bc1669e3ce1b35b6e824b948fab930d86e3cdac764c3cadb",
+    "size": 1761
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1b.json",
+    "sha256": "a51850940e54fd98bce301ea2e47d0ece9412800904570c18776f84cc25019a2",
+    "size": 472
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_กลุ่มผู้อ่าน-471a880b57.json",
+    "sha256": "f1677f4370924c69f215e56ef49c6883551050d6b50ad42d03a8a56861fefc04",
+    "size": 4351
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_คัดข่าว-471a880b57.json",
+    "sha256": "b999cdba308d061815584c6ff9dfdf20d7bea5baa46ed901251be9ab4417027c",
+    "size": 3516
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_ผู้อ่าน-471a880b57.json",
+    "sha256": "6ff3393951a6ffa546961e1c925bd5b51b91ed67f50449184ad25426a0cac72c",
+    "size": 9639
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ข่าวต้นทาง-471a880b57.md",
+    "sha256": "60786ef7c5b6025c1eb8dc88bb5af3a61a3b65558cf4e8c0a368d0a3939b4fa3",
+    "size": 8402
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบคะแนนข่าว-471a880b57.md",
+    "sha256": "a3d175d42cade1d478ebf425222961bfcc510b44567d50fce0617608a155b832",
+    "size": 4921
+   },
+   {
+    "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ใบด่านขนาด-471a880b57.md",
+    "sha256": "c9c300b43daaf21fcbeec97a9d931f67731b17a19a3ceeca0faaa86de03451dd",
+    "size": 7118
+   },
+   {
+    "name": "ข้อเสนอเดิม/รายละเอียดข่าว-471a880b57.md",
+    "sha256": "87cdf4c526a80b94763013a2c7e91ba1e45e4765a118481524d6a7481f5ad531",
+    "size": 8551
+   },
+   {
+    "name": "ข้อเสนอเดิม/ใบงานผู้อ่าน-471a880b57.md",
+    "sha256": "029c1dea81b57fad33b1f8395936a533f3862004132ccd86d6b4b0e9898c98ac",
+    "size": 13442
+   },
+   {
+    "name": "ตัดแต่งกิ่ง-471a880b57.md",
+    "sha256": "09c69e482a718adde1b5d75ce1dac1f99d5d90d0c662970417e2dda060bf54f8",
+    "size": 10726
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-1-1-0000NWS261120261949191980T.md",
+    "sha256": "660ab92ff90285d7a0bfdbbf5051af871fb564a226f36e4ce2806ca2a38f2cc6",
+    "size": 16052
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-1-www.set.or.th.md",
+    "sha256": "87f8c63e94765886a31464f31e45adcd80884c86cd11f89798872825ebc313c9",
+    "size": 7920
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-2-1-0000NWS041220261311081050T.md",
+    "sha256": "9da29f3bccb8f7e6cc94c2c5c87984b1a1fabb945654cc7d2698b4ce6018d21e",
+    "size": 10393
+   },
+   {
+    "name": "ต้นฉบับ/ต้นฉบับ-2-www.set.or.th.md",
+    "sha256": "13deb26785dca75ee1cc5cebb117e38b139e343914bc6427339cc97ac4a722ad",
+    "size": 10877
+   },
+   {
+    "name": "ผลเจาะ-471a880b57.md",
+    "sha256": "224133a6d52ef1963e7e14260cdc762914f9d62291e89e3b9ea0ac051301f63a",
+    "size": 25944
+   },
+   {
+    "name": "ใบงาน-471a880b57.md",
+    "sha256": "563d9415a9f15dd5da3fc52ca44be0a25e1981383729925b2fc6d0e055acd171",
+    "size": 13198
+   },
+   {
+    "name": "ใบแก่นข่าว-471a880b57.md",
+    "sha256": "38289eef8a89409c06e3857990b2551767258376f4ea0fc4c12004a24abf32b0",
+    "size": 8308
+   }
+  ],
+  "data": {
+   "folder": "471a880b57"
+  }
+ }
+}

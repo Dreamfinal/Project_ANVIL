@@ -1,0 +1,48 @@
+{
+ "ข่าว": "767159b5f1",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://xauad.com/gold-price-today.html",
+   "ผู้ออกเอกสาร": "XAUAD (อ้างอิงราคา spot จาก Swissquote)",
+   "ชื่อเอกสาร": "Gold Price Today December 08, 2026 — Live XAU/USD Spot",
+   "วันที่เผยแพร่": "8 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-xauad.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S7": {
+   "url": "https://www.kiplinger.com/investing/economy/jobs-report-november-2026-what-to-expect",
+   "ผู้ออกเอกสาร": "Kiplinger",
+   "ชื่อเอกสาร": "November Jobs Report Disappoints, but Fed Will Still Raise Rates",
+   "วันที่เผยแพร่": "4 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-7-www.kiplinger.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "หน้าแสดงราคา spot ระบุว่า XAU/USD อยู่ที่ 3,778.640 ดอลลาร์ต่อออนซ์ ณ 08:00 น. ตามเวลา Beijing วันที่ 8 ธ.ค. 2026",
+   "แหล่ง": "S2",
+   "คำยก": "As of 2026-12-08 08:00 (Beijing time), XAU/USD spot is 3,778.640 USD per ounce",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ข้อมูล CME Group FedWatch ระบุว่าเทรดเดอร์สัญญาซื้อขายล่วงหน้าให้น้ำหนัก 95% ที่เฟดจะขึ้นดอกเบี้ย 0.25 จุดเปอร์เซ็นต์ในบ่ายวันพุธถัดไป",
+   "แหล่ง": "S7",
+   "คำยก": "futures traders now price in a 95% probability that the Federal Reserve will raise interest rates by a quarter-percentage point next Wednesday afternoon",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

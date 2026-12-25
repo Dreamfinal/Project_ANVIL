@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://finance.yahoo.com/markets/world-indices/articles/european-shares-open-higher-strength-083245043.html",
+    "title": "European shares open higher on strength in banks, autos; Puma falls"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_5806df722435fe988b82",
+        "label": "https://finance.yahoo.com/markets/world-indices/articles/asian-shares-mostly-gain-wall-041905718.html",
+        "at": "2026-12-14T04:47:19.891000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://finance.yahoo.com/markets/world-indices/articles/asian-shares-mostly-gain-wall-041905718.html"
+        },
+        "percent": 67
+      },
+      {
+        "id": "me_aa27625dbe8e780b29f6",
+        "label": "https://finance.yahoo.com/markets/world-indices/articles/asia-stocks-bounce-eyes-central-004224633.html",
+        "at": "2026-12-14T01:38:11.140000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://finance.yahoo.com/markets/world-indices/articles/asia-stocks-bounce-eyes-central-004224633.html"
+        },
+        "percent": 66
+      },
+      {
+        "id": "me_593dbbfcfc38b4b346e6",
+        "label": "https://finance.yahoo.com/markets/world-indices/articles/emerging-market-rally-room-run-130000630.html",
+        "at": "2026-12-13T19:38:05.678000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://finance.yahoo.com/markets/world-indices/articles/emerging-market-rally-room-run-130000630.html"
+        },
+        "percent": 64
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861422",
+    "title": "ANALYST PICKS: หุ้นเด่นจากนักวิเคราะห์ วันที่ 4 ธ.ค. 2569"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_2265c712dae25d34d1b9",
+        "label": "https://www.ryt9.com/s/iq/12861428",
+        "at": "2026-12-04T09:59:39.176000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861428"
+        },
+        "percent": 98
+      },
+      {
+        "id": "me_52d6fbe7069103f2e23f",
+        "label": "https://www.ryt9.com/s/iq/12861426",
+        "at": "2026-12-04T09:59:40.488000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861426"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a698f3eb4792405e934d",
+        "label": "https://www.ryt9.com/s/iq/12861442",
+        "at": "2026-12-04T09:59:32.536000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861442"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

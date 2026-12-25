@@ -1,0 +1,84 @@
+{
+ "ข่าว": "b06a6a389e",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.business-standard.com/industry/aviation/indigo-cancels-over-270-flights-amid-microsoft-outage-all-you-need-to-know-126121400202_1.html",
+   "ผู้ออกเอกสาร": "Business Standard (รายงานข้อมูลจาก IndiGo และกระทรวงการบินพลเรือนอินเดีย)",
+   "ชื่อเอกสาร": "IndiGo cancels over 270 flights amid Microsoft outage: All you need to know",
+   "วันที่เผยแพร่": "14 ธ.ค. 2569",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.business-standard.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://azure.status.microsoft/en-us/status/history",
+   "ผู้ออกเอกสาร": "Microsoft Azure",
+   "ชื่อเอกสาร": "Azure status history — Mitigated: Azure Storage experiencing issues across multiple regions",
+   "วันที่เผยแพร่": "13–14 ธ.ค. 2569",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-azure.status.microsoft.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "IndiGo ยกเลิกเที่ยวบินที่กำหนดให้บริการวันจันทร์ที่ 14 ธ.ค. 2569 มากกว่า 270 เที่ยว หลังเหตุขัดข้องของ Azure กระทบบางระบบและบริการออนไลน์ของสายการบิน",
+   "แหล่ง": "S1",
+   "คำยก": "IndiGo cancelled over 270 flights scheduled for Monday as a global Microsoft Azure service disruption affected some of the airline’s systems and online services",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "IndiGo เสนอให้ผู้โดยสารที่ได้รับผลกระทบจากการยกเลิกเที่ยวบินวันที่ 14 ธ.ค. เลือกรับเงินคืนเต็มจำนวนหรือเปลี่ยนเที่ยวบินฟรีในเส้นทางเดิม",
+   "แหล่ง": "S1",
+   "คำยก": "IndiGo has offered passengers affected by the cancellations on December 14 the option of a full refund or a free rescheduling of their journey on the same sector.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "กระทรวงการบินพลเรือนอินเดียระบุว่าเที่ยวบินตามกำหนดของ IndiGo ในวันจันทร์ราว 12% ถูกยกเลิกหลังเหตุขัดข้องของ Azure",
+   "แหล่ง": "S1",
+   "คำยก": "The Ministry of Civil Aviation said around 12 per cent of IndiGo's scheduled flights on Monday were cancelled following the worldwide Microsoft Azure outage",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "Microsoft ระบุว่าพบความเสียหายของหน่วยความจำใน Host Agent ซึ่งมีส่วนทำให้เกิดความขัดข้อง แต่การตรวจสอบการเปลี่ยนแปลงและกลไกที่ทำให้เกิดปัญหายังดำเนินอยู่",
+   "แหล่ง": "S3",
+   "คำยก": "We identified failures involving the Host Agent (RDAgent), a software component responsible for managing the underlying servers supporting Azure Storage. … Our investigation later identified indications of memory corruption within the agent, which contributed to the observed failures. … However, our investigation into the precise change and underlying mechanism responsible for the memory corruption remains ongoing.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "IndiGo แจ้งเมื่อ 6:55 น. ว่าระบบกลับมาทำงานแล้วและบริการกำลังทยอยมีเสถียรภาพ พร้อมขอให้ผู้โดยสารตรวจสถานะเที่ยวบินก่อนเดินทางไปสนามบิน",
+   "แหล่ง": "S1",
+   "คำยก": "In an update posted on X at 6:55 am, IndiGo said its systems were up and running and services were progressively stabilising.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "กระทรวงการบินพลเรือนอินเดียระบุว่าจะผลักดันให้ IndiGo คืนเงินเต็มจำนวนสำหรับเที่ยวบินที่ถูกยกเลิกโดยเร็วที่สุด",
+   "แหล่ง": "S1",
+   "คำยก": "The ministry also said it would ensure that IndiGo issued full refunds for cancelled flights as quickly as possible.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_glp_api",
+  "label": "🔌 ChatGPT API · เกลา",
+  "kind": "box",
+  "group": "นักเกลา ChatGPT",
+  "inputs": [
+   "ร่าง",
+   "โจทย์"
+  ],
+  "outputs": [
+   "ผลงาน",
+   "พักงาน"
+  ],
+  "type": "api",
+  "files": [],
+  "places": {},
+  "agent": null,
+  "locked_by": null,
+  "base": {
+   "node": "2af780631944a65f6b855a2a0c9ce196e037f554f8405dcbea46ebf008bda6ad",
+   "agent": null
+  }
+ },
+ "node": {
+  "id": "b_glp_api",
+  "kind": "box",
+  "parent": "g_bh8xdtilk",
+  "label": "🔌 ChatGPT API · เกลา",
+  "x": 399,
+  "y": 115,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "ร่าง"
+   },
+   {
+    "id": "brief",
+    "name": "โจทย์"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ผลงาน"
+   },
+   {
+    "id": "rest",
+    "name": "พักงาน"
+   }
+  ],
+  "executor": {
+   "type": "api",
+   "provider": "openai",
+   "model": "chat-latest"
+  },
+  "detail": "Server ยิง OpenAI เอง (โจทย์จาก 📝 โจทย์เกลา + ร่างของข่าว) · รันได้เฉพาะหัวหน้าและแอดมิน · เจ้าของกด 💰 อนุญาต ก่อนใช้",
+  "on_fail": "rest"
+ }
+}

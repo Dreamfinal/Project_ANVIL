@@ -1,0 +1,106 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "ladder_route",
+  "label": "2.3 จดคำตอบลงสมุดคิด",
+  "kind": "box",
+  "group": "2 · 🪜 ลำต้น · บันไดคิด (ค้นลึก)",
+  "inputs": [
+   "รับแฟ้ม"
+  ],
+  "outputs": [
+   "คิดต่อ",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts ladder_route.py",
+    "sha256": "78e8988c834921da379337501b2ebf670262e411b01cbb4b445d8ef63aea98e0"
+   },
+   {
+    "what": "scripts angle_common.py",
+    "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "ladder_route.py",
+     "sha256": "78e8988c834921da379337501b2ebf670262e411b01cbb4b445d8ef63aea98e0",
+     "size": 1539
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "main": "ladder_route.py"
+  },
+  "agent": {
+   "id": "ag_e6a6e792165fc28d",
+   "name": "จดคำตอบลงสมุดคิด · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/ladder_route"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "df7852d9abd44ccff8800b44a5fc3f6a747f8241fd126a7e3cf7ec09797bb149",
+   "agent": "058f3133f9c6eb894bd3fb3c88374e57f992e0b823a0530f321dbd76ccf96bbe"
+  }
+ },
+ "node": {
+  "id": "ladder_route",
+  "parent": "ladder_section",
+  "label": "2.3 จดคำตอบลงสมุดคิด",
+  "detail": "โปรแกรม · ผลค้นเอกสารและผลราคาของลำต้นกลับมาที่นี่ (ผ่าน 6.4) จดลงสมุดคิดเป็นหนึ่งขั้น แล้วส่งให้นักข่าวคิดต่อที่ 2.2",
+  "x": 320,
+  "y": 410,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "รับแฟ้ม"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "again",
+    "name": "คิดต่อ"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "python",
+   "main": "ladder_route.py",
+   "scripts": [
+    {
+     "name": "ladder_route.py",
+     "sha256": "78e8988c834921da379337501b2ebf670262e411b01cbb4b445d8ef63aea98e0",
+     "size": 1539
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "agent": {
+    "id": "ag_e6a6e792165fc28d",
+    "name": "จดคำตอบลงสมุดคิด · ต้นไม้",
+    "rev": "058f3133f9c6eb894bd3fb3c88374e57f992e0b823a0530f321dbd76ccf96bbe"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "broken"
+ }
+}

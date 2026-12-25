@@ -1,0 +1,70 @@
+{
+ "ข่าว": "8b1e0556de",
+ "หมวด": "economy",
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ประกาศของ AirAsia ระบุว่าจะเก็บค่าธรรมเนียมคาร์บอนตั้งแต่ 15 มกราคม 2027 สำหรับเที่ยวบินระหว่างประเทศที่จำหน่ายและให้บริการโดย AirAsia, AirAsia X, Thai AirAsia, Thai AirAsia X และ Indonesia AirAsia",
+   "แหล่ง": "S1",
+   "คำยก": "AirAsia akan mengenakan surcaj karbon mandatori bagi semua penerbangan yang beroperasi mulai 15 Januari 2027 … Surcaj karbon ini terpakai bagi semua penerbangan antarabangsa yang dijual dan dikendalikan oleh AirAsia (AK), AirAsia X (D7), Thai AirAsia (FD), Thai AirAsia X (XJ) dan Indonesia AirAsia (QZ)",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ประกาศของ AirAsia กำหนดค่าธรรมเนียมเที่ยวบินระยะใกล้ 2–6 ริงกิตต่อผู้โดยสาร และเที่ยวบินระยะไกล 5–15 ริงกิตต่อผู้โดยสาร",
+   "แหล่ง": "S1",
+   "คำยก": "Bagi penerbangan jarak dekat kendalian AirAsia, surcaj adalah antara RM2 hingga RM6 bagi setiap penumpang, manakala penerbangan jarak jauh kendalian AirAsia X dikenakan surcaj antara RM5 hingga RM15 bagi setiap penumpang.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "ภายใต้ CORSIA สายการบินที่เข้าเกณฑ์จากประเทศที่เข้าร่วมต้องชดเชยการปล่อยคาร์บอนที่เกินระดับฐานที่กำหนด",
+   "แหล่ง": "S1",
+   "คำยก": "Di bawah CORSIA, syarikat penerbangan yang layak dari negara yang terlibat diwajibkan mengimbangi pelepasan karbon yang melebihi paras asas yang telah ditetapkan",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "ประกาศของ AirAsia ระบุว่าเงินที่เก็บจะใช้ซื้อคาร์บอนเครดิตและ/หรือเชื้อเพลิงอากาศยานแบบยั่งยืนที่เป็นไปตามข้อกำหนด CORSIA",
+   "แหล่ง": "S1",
+   "คำยก": "Dana yang dikumpulkan akan digunakan untuk membeli kredit karbon dan/atau bahan api penerbangan mampan (SAF) yang memenuhi keperluan CORSIA.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ประกาศของ AirAsia ระบุว่าจะแสดงค่าธรรมเนียมแยกระหว่างขั้นตอนจอง เพื่อให้ผู้โดยสารตรวจยอดก่อนซื้อ เว้นแต่กฎของตลาดนั้นไม่อนุญาตให้แยกค่าธรรมเนียม ซึ่งจะรวมไว้ในค่าโดยสาร",
+   "แหล่ง": "S1",
+   "คำยก": "surcaj ini akan dipaparkan sebagai caj berasingan sepanjang proses tempahan, membolehkan para tetamu menyemak jumlah yang dikenakan sebelum melengkapkan pembelian. Bagi pasaran yang tidak membenarkan perincian caj secara berasingan mengikut ketetapan pihak berkuasa kawal selia, surcaj ini akan dimasukkan terus ke dalam tambang penerbangan.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ประกาศของ AirAsia ระบุว่าค่าธรรมเนียมที่นั่ง Premium Flatbed เป็นสองเท่าของที่นั่งปกติ",
+   "แหล่ง": "S1",
+   "คำยก": "Kadar surcaj bagi tempat duduk Premium Flatbed adalah dua kali ganda berbanding tempat duduk biasa",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ],
+ "ตัดทิ้ง": [],
+ "ด่านกลาง": {
+  "คำยกตรง": 6,
+  "ทาง ก": "ผ่าน",
+  "ทาง ข": "ผ่าน"
+ },
+ "แหล่งที่แนบให้อ่าน": [
+  "S1",
+  "S2"
+ ]
+}

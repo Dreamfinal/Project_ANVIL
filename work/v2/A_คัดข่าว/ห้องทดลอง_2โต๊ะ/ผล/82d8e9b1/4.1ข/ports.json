@@ -1,0 +1,1 @@
+{"notes": {"ลำดับเทรนด์": {"file": "_note/ลำดับเทรนด์.md", "editable": false}, "ผลคัดข่าว v2": {"file": "_note/ผลคัดข่าว v2.md", "editable": true}}, "inputs": {"ข่าว": "in/ข่าว"}, "outputs": {"ผ่าน": "out/ผ่าน", "ตกรอบ": "out/ตกรอบ", "พักงาน": "out/พักงาน"}}

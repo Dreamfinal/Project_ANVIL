@@ -1,0 +1,72 @@
+{
+ "ข่าว": "666ac0659c",
+ "หมวด": "stocks",
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ING ประกาศขายหุ้นที่เหลือใน TMBThanachart Bank ผ่านการเข้าร่วมโครงการซื้อหุ้นคืนล่าสุดของธนาคารและการเสนอขายหุ้นเฉพาะเจาะจงแก่นักลงทุนสถาบัน",
+   "แหล่ง": "S3",
+   "คำยก": "ING today announced the sale of its remaining 11.6% stake in TMBThanachart Bank (TTB), through the participation in TTB’s most recent share buyback programme and a private placement of shares with institutional investors.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "ING ระบุว่าธุรกรรมในปี 2026 สะท้อนการบริหารเงินทุนเชิงรุกอย่างต่อเนื่องและแนวทางที่มีวินัยในการปรับพอร์ตลงทุนให้เหมาะสม",
+   "แหล่ง": "S3",
+   "คำยก": "The transactions reflect our ongoing active capital management and disciplined approach to optimising our investment portfolio.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ธนาคารระบุว่าโครงการซื้อหุ้นคืนครั้งที่ 5 ผ่าน General Offer ใช้งบ 14,000.25 ล้านบาท ซื้อหุ้น 5,384,713,582 หุ้น ที่ราคา 2.60 บาทต่อหุ้น ระหว่าง 16–27 พ.ย. 2569",
+   "แหล่ง": "S5",
+   "คำยก": "Repurchase period From 16-Nov-2026 to 27-Nov-2026 Total number of shares purchased (shares) 5,384,713,582 Repurchase price (THB per share) 2.60 Total value (THB mln.) 14,000.25",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ธนาคารระบุว่าบรรลุเป้าหมายซื้อหุ้นคืน 35,000 ล้านบาท เร็วกว่ากำหนดสองปี โดยซื้อคืนรวม 15,423 ล้านหุ้นในราคาเฉลี่ย 2.27 บาทต่อหุ้น",
+   "แหล่ง": "S2",
+   "คำยก": "Through the completion of all five share repurchase transactions, ttb has achieved its THB 35 billion repurchase target two years ahead of schedule. At an average repurchase price of THB 2.27 per share, the Bank repurchased a total of 15,423 million shares, equivalent to approximately 16% of the Bank’s total issued shares.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "ธนาคารระบุว่าการซื้อหุ้นคืนทำให้กำไรและเงินปันผลในอนาคตแบ่งให้หุ้นคงค้างจำนวนน้อยลง ซึ่งเพิ่มผลตอบแทนแก่ผู้ถือหุ้นที่เหลือ",
+   "แหล่ง": "S2",
+   "คำยก": "As treasury shares are not entitled to dividends, future earnings and dividend distributions will be allocated among a smaller number of outstanding shares, thereby increasing returns to remaining shareholders.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "หน้า Investor Relations ของธนาคารแสดงว่าเดือนธันวาคม 2569 ไม่มีงานที่กำลังจะมาถึงในปฏิทินกิจกรรม",
+   "แหล่ง": "S5",
+   "คำยก": "December 2026 no upcoming events.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ],
+ "ตัดทิ้ง": [],
+ "ด่านกลาง": {
+  "คำยกตรง": 6,
+  "ทาง ก": "ผ่าน",
+  "ทาง ข": "ผ่าน"
+ },
+ "แหล่งที่แนบให้อ่าน": [
+  "S2",
+  "S3",
+  "S4",
+  "S5"
+ ]
+}

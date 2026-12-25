@@ -1,0 +1,83 @@
+{
+ "_ข้อเท็จจริงกิ่ง": {
+  "ข่าว": "3e87d7f85f",
+  "หมวด": "economy",
+  "แหล่ง": {
+   "S1": {
+    "url": "https://erepository.uonbi.ac.ke/server/api/core/bitstreams/33771df9-ca3d-430b-a5a7-34305d24a981/content#page=2",
+    "ผู้ออกเอกสาร": "African Journal of Sociology / University of Nairobi Repository",
+    "ชื่อเอกสาร": "The Role of Youth in Politics: The Social Praxis of Party Politics Among the Urban Lumpen in Kenya",
+    "วันที่เผยแพร่": "2002",
+    "ชนิดแหล่ง": "ทุติยภูมิ",
+    "ไฟล์ต้นฉบับ": [
+     "ต้นฉบับ/กิ่ง-B1-1-erepository.uonbi.ac.ke.md"
+    ],
+    "ดึง": "ได้",
+    "กิ่ง": "B1"
+   }
+  },
+  "ข้อเท็จจริง": [
+   {
+    "รหัส": "B1-1",
+    "หัวข้อ": "ฐานเดิมและอดีต",
+    "ข้อความ": "รายงานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมการสนับสนุน และองค์กรถูกยุบหลังการเลือกตั้งปี 1992",
+    "แหล่ง": "S1",
+    "คำยก": "This organisation disbanded immediately after the elections.",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B1"
+   }
+  ],
+  "กิ่ง": [
+   {
+    "รหัส": "B1",
+    "คำถาม": "กลุ่มการเมืองที่ใช้ความรุนแรงในปัจจุบันมีหลักฐานว่าเชื่อมโยงกับ YK’92 โดยตรงไหม หรือเป็นเพียงรูปแบบคล้ายกัน?",
+    "ความต้องการแฝง": "เข้าใจว่าการทำงานในกลุ่มปัจจุบันเกี่ยวข้องกับเครือข่ายหรือประวัติศาสตร์การเมืองแบบใด โดยไม่เหมารวมจากความคล้ายคลึง",
+    "ผล": "ได้บางส่วน",
+    "สถานะหลักฐาน": "ตรวจผ่าน",
+    "คำตอบสั้น": "รายงานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมการสนับสนุน และองค์กรถูกยุบหลังการเลือกตั้งปี 1992",
+    "ข้อเท็จจริง": [
+     "B1-1"
+    ],
+    "คำค้นที่ใช้": [
+     "Kenya YK’92 direct organizational links current political gangs Goonland Part 2",
+     "Odipo Dev Goonland Part 2 YK’92",
+     "Kenya YK’92 current gangs organizational continuity political violence report",
+     "site:theguardian.com \"Goonland Part 2\" \"YK’92\"",
+     "site:odipodev.com Goonland Part 2 Kenya"
+    ],
+    "ช่องว่าง": "ยังยืนยันไม่ได้ว่ามีการสืบทอดด้านสมาชิก ผู้นำ เงินทุน หรือโครงสร้างองค์กรจาก YK’92 มายังกลุ่มปัจจุบันหรือไม่ รายงาน Goonland Part 2 ที่เชื่อมจากข่าวเปิดอ่านไม่ได้ในการค้นครั้งนี้ จึงอาศัยรายงานข่าวที่อ้างรายงานดังกล่าวร่วมกับงานวิชาการที่เข้าถึงได้ · มี 2 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+    "ตอบแล้วเมื่อ": "ช่วยให้ผู้อ่านแยกข้อเท็จจริงเรื่องความต่อเนื่องขององค์กรออกจากการเปรียบเทียบรูปแบบความรุนแรงในคนละยุค"
+   }
+  ],
+  "ดึงไม่ได้": [],
+  "โปรแกรมปรับให้": [
+   "ไม่ใช้หน้า https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services: เป็นเว็บข่าวต้นทางที่อยู่ในแฟ้มแล้ว",
+   "B1-1: คำยกตรงแล้ว แต่ยังไม่มีเลขในข้อความ: 92, 1992"
+  ],
+  "พบแต่ตรวจไม่ได้": [
+   {
+    "รหัส": "B1-2",
+    "กิ่ง": "B1",
+    "หัวข้อ": "รูปแบบคล้ายกัน",
+    "ข้อความ": "The Guardian รายงานว่า Goonland Part 2 ศึกษาการย้ายงานข่มขู่ที่ว่าจ้างไปสู่พื้นที่ออนไลน์ และระบุว่าบัญชีที่ศึกษาใช้สร้างอัตลักษณ์กลุ่ม ระดมผู้สนับสนุน และแสวงหาความเชื่อมโยงหรือการว่าจ้างทางการเมือง รายงานไม่ได้ระบุว่ากลุ่มเหล่านี้เป็นองค์กรสืบต่อจาก YK’92",
+    "คำยก": "The researchers say the TikTok accounts served to establish group identity, issue warnings, seek work, and signal proximity to political power.",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+    "เหตุ": "อ้างเว็บข่าวต้นทางที่อยู่ในแฟ้มแล้ว ไม่ใช่เอกสารของกิ่ง",
+    "ซ่อมด้วย": ""
+   },
+   {
+    "รหัส": "B1-3",
+    "กิ่ง": "B1",
+    "หัวข้อ": "ความเชื่อมโยงโดยตรง",
+    "ข้อความ": "The Guardian กล่าวถึง YK’92 ในฐานะกลุ่มจากปี 1992 และกล่าวถึง goons ปัจจุบันแยกกัน แต่ไม่ได้ให้หลักฐานว่าองค์กรปัจจุบันมีสายสืบทอดจาก YK’92",
+    "คำยก": "In 1992, supporters of the ruling Kanu party formed the Youth for Kanu ’92 (YK’92) lobby group",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+    "เหตุ": "อ้างเว็บข่าวต้นทางที่อยู่ในแฟ้มแล้ว ไม่ใช่เอกสารของกิ่ง",
+    "ซ่อมด้วย": ""
+   }
+  ]
+ }
+}

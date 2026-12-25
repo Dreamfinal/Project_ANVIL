@@ -1,0 +1,1 @@
+{"type": "object", "additionalProperties": false, "required": ["ตัดสิน"], "properties": {"ตัดสิน": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["รหัส", "ผล", "เหตุผล"], "properties": {"รหัส": {"type": "string"}, "ผล": {"type": "string", "enum": ["ตรง", "ไกล", "ขยะ"]}, "เหตุผล": {"type": "string"}}}}}}

@@ -1,0 +1,40 @@
+{
+  "ข่าว": "3e87d7f85f",
+  "คำสั่ง": "ไปเจาะ",
+  "เหตุผล": "ตัวเลขเงินของผู้อ่านหลัก: ค่าจ้างของ goons (ผู้อ่านหลักโดยตรง · อยู่ในข่าวนี้แล้ว)",
+  "ชนิดที่เก็บ": [
+    "บริษัทเทคระดับโลก"
+  ],
+  "ตอบได้เอง": 3,
+  "วันที่รอ": "",
+  "คำตอบ": {
+    "นักสืบ": {
+      "ตัวเลขจากด่านขนาด": "ไม่มี",
+      "หุ้นตัวเดียวที่ผู้อ่านถือ": false,
+      "ชื่อหุ้น": "",
+      "ตัวเลขเงิน": "ค่าจ้างของ goons",
+      "เป็นเงินของ": "ผู้อ่านหลักโดยตรง",
+      "อยู่ที่": "อยู่ในข่าวนี้แล้ว",
+      "ยกคำ": "The previous Odipo Dev study found that pay for goons ranged between KSh500 (£3) and KSh2,000 (£12) depending on the task."
+    },
+    "คนดูนาฬิกา": {
+      "รอ": "ไม่มีอะไรต้องรอ",
+      "วันที่": "",
+      "ยกคำ": ""
+    },
+    "นักเขียน": {
+      "เกิดอะไรขึ้น": {
+        "ตอบได้": true,
+        "ยกคำ": "Kenyan gangs recruited by politicians to intimidate rivals and disrupt events are using TikTok to advertise their work"
+      },
+      "ทำไม": {
+        "ตอบได้": true,
+        "ยกคำ": "The researchers say the TikTok accounts served to establish group identity, issue warnings, seek work, and signal proximity to political power."
+      },
+      "ใครได้ใครเสีย": {
+        "ตอบได้": true,
+        "ยกคำ": "The previous Odipo Dev study found that pay for goons ranged between KSh500 (£3) and KSh2,000 (£12) depending on the task."
+      }
+    }
+  }
+}

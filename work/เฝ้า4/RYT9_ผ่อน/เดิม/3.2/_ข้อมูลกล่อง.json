@@ -1,0 +1,28 @@
+{
+ "id": "s5_1",
+ "label": "3.2 นักข่าวเขียน · สูตร2",
+ "agent": {
+  "id": "ag_945be6fd97124572",
+  "name": "3.2 นักข่าวเขียน · สูตร2",
+  "rev": "9fdd5d0dcdcb337529b79bf4c14d40007bdb8e2de0f5d781faa99288033c5e3d"
+ },
+ "model": "gpt-6-luna",
+ "effort": "high",
+ "examples": [
+  {
+   "name": "สมุดบทเรียน-100-บท.md",
+   "sha256": "94f4f7a87f6dba06272de09c730bd6d7f8580f2f32a589778888b77f265bd564",
+   "size": 123619
+  }
+ ],
+ "rules": {
+  "name": "intern_desk_w4.py",
+  "sha256": "939e4a355eec535a961a0a184ee44ff64a6b9dbf63d1a74eedffb56d6fd27654",
+  "size": 43912
+ },
+ "schema": {
+  "name": "writer.schema.json",
+  "sha256": "734693b1a717b54b7cdb45b0617720d268d2fa9fd99c58737e2df562a3882125",
+  "size": 1098
+ }
+}

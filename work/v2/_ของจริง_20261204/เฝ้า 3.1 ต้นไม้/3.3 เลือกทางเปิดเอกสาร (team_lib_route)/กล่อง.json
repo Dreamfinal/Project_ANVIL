@@ -1,0 +1,111 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "team_lib_route",
+  "label": "3.3 เลือกทางเปิดเอกสาร",
+  "kind": "box",
+  "group": "3 · ทีมค้นเอกสาร · ให้ลำต้นและกิ่ง",
+  "inputs": [
+   "เข้า"
+  ],
+  "outputs": [
+   "ใช้คลังเอกสาร",
+   "อ่านรอบทดสอบหรือผลว่าง",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts library_route.py",
+    "sha256": "6183adb19b8197a64070a64271bcf3baff07f88733ead96dad9a1a8a8607f469"
+   },
+   {
+    "what": "scripts angle_common.py",
+    "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "library_route.py",
+     "sha256": "6183adb19b8197a64070a64271bcf3baff07f88733ead96dad9a1a8a8607f469",
+     "size": 1158
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "main": "library_route.py"
+  },
+  "agent": {
+   "id": "ag_6f4793c7e5066a6f",
+   "name": "เลือกทางเปิดเอกสาร · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/team_lib_route"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "e0e4a7ed13751c4cb19bee392a4c2d0fcbdec9c13639fc73871c9c7640aa3be0",
+   "agent": "4d37a84cc15b8d702455de9d31d816af9ff1556bff885cd45111703fe387ca86"
+  }
+ },
+ "node": {
+  "id": "team_lib_route",
+  "parent": "team_section",
+  "label": "3.3 เลือกทางเปิดเอกสาร",
+  "x": 980,
+  "y": 320,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "library",
+    "name": "ใช้คลังเอกสาร"
+   },
+   {
+    "id": "replay",
+    "name": "อ่านรอบทดสอบหรือผลว่าง"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "python",
+   "main": "library_route.py",
+   "scripts": [
+    {
+     "name": "library_route.py",
+     "sha256": "6183adb19b8197a64070a64271bcf3baff07f88733ead96dad9a1a8a8607f469",
+     "size": 1158
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "agent": {
+    "id": "ag_6f4793c7e5066a6f",
+    "name": "เลือกทางเปิดเอกสาร · ต้นไม้",
+    "rev": "4d37a84cc15b8d702455de9d31d816af9ff1556bff885cd45111703fe387ca86"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม · เลือกเอกสารได้ → ส่งไปขอจากคลังเอกสาร (3.4) · ไม่ได้เลือกสักชิ้น → ส่งไป 3.6 ซึ่งจดว่าไม่มีผลค้นที่เหมาะ"
+ }
+}

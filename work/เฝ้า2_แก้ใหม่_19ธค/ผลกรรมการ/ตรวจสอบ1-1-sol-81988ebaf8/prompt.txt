@@ -1,0 +1,223 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว dd52 =====
+หัวข่าว: Netflix wins US rights for 2030 and 2034 World Cup, FIFA confirms
+Dec 17 : Netflix has won the English and Spanish language rights in the United States for the 2030 and 2034 World Cup tournaments, FIFA and the streaming service confirmed on Thursday.
+
+The deal, flagged in media reports last week, will put the world's most-watched soccer tournament behind a paywall in the United States.
+
+FIFA said in a press release that Netflix would provide free access for in-person watch parties through partnerships with community organisations and commercial establishments.
+
+FIFA President Gianni Infantino called the eight-year partnership, which includes the previously announced deal for Netflix to broadcast the 2027 and 2031 editions of the Women's World Cup in the United States, a "landmark agreement" that would fuel the growth of the sport in the country.
+
+"Netflix presented an outstanding vision for the coverage and promotion of the next two editions of the FIFA World Cup in the United States – a vision that also extends to next year’s FIFA Women’s World Cup in Brazil and the 2031 edition," said Infantino.
+
+As part of the agreement, all 104 matches in each of the next two men's World Cup tournaments will be available across all Netflix subscription tiers in both English and Spanish.
+
+When FIFA opened the bidding process in October it said it was open to "innovative approaches" to reach large audiences. According to FIFA, the 2026 World Cup averaged 13.5 million viewers per match on traditional television and streaming platforms in the United States, up 166 per cent on the 2022 World Cup in Qatar.
+
+Fox held the exclusive English-language FIFA broadcast rights in the United States for the last three World Cups, including the 2026 ​edition that was co-hosted by the US, Canada and Mexico, while Telemundo held the Spanish-language rights ​during that same time.
+
+The 2030 World Cup will be co-hosted by Morocco, Portugal and Spain, while the 2034 event will be held in Saudi Arabia.
+
+Fox said last week that FIFA had informed it that it would not retain the US English-language rights.
+
+"We are disappointed by the decision, as we firmly believe that when you’re entrusted with a global event as special as the FIFA World Cup, your job is to leave it better than you found it," Fox Sports said in a statement.
+
+"We have done that for more than a decade, elevating both the men’s and women’s tournaments to new heights and fueling the growth of soccer in the U.S. That momentum is now in jeopardy.
+
+"When you hide the beautiful game behind an exclusive paywall, it significantly reduces accessibility and makes the global event costlier for the American consumer.”
+
+เฉลยของคุณ: {"รหัส": "dd52", "เหตุการณ์หลัก": "Netflix ได้สิทธิ์ถ่ายทอดฟุตบอลโลกชายปี 2030 และ 2034 ในสหรัฐทั้งภาษาอังกฤษและสเปน โดยรับชมได้ผ่านสมาชิกทุกระดับ", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ชมฟุตบอลโลกในสหรัฐ", "สมาชิก Netflix ในสหรัฐ", "ผู้ประกอบการสถานที่จัดชมฟุตบอลในสหรัฐ", "ผู้ถือหุ้น Netflix"], "ทางถึงเงินที่มีเหตุผล": ["ผู้ชมในสหรัฐที่ยังไม่มีสมาชิกและต้องการดูผ่าน Netflix ต้องเสียค่าสมาชิก", "สมาชิก Netflix ทุกระดับรับชมการแข่งขันได้โดยไม่ต้องเปลี่ยนระดับสมาชิกตามเงื่อนไขที่ข่าวระบุ", "การเปิดชมฟรีผ่านพันธมิตรจัดกิจกรรมชมร่วมกันเป็นทางเลือกที่ช่วยหลีกเลี่ยงค่าสมาชิกสำหรับผู้เข้าร่วม"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["สิทธิ์ฟุตบอลโลกหญิงปี 2027 และ 2031 ที่ประกาศไว้ก่อนแล้ว", "สถิติผู้ชมฟุตบอลโลกปี 2026", "คำวิจารณ์ของ Fox เรื่องการเข้าถึงและค่าใช้จ่าย", "ประเทศเจ้าภาพฟุตบอลโลกทั้งสองครั้ง"], "ยังสรุปไม่ได้": ["มูลค่าซื้อสิทธิ์และกำไรที่ Netflix จะได้รับ", "ค่าสมาชิกในช่วงจัดการแข่งขันจะเป็นเท่าใด", "จำนวนสมาชิกใหม่หรือจำนวนผู้ชมจะเพิ่มขึ้นเท่าใด", "กิจกรรมชมฟรีจะมีสถานที่และครอบคลุมผู้ชมมากเพียงใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 4e729 ---
+หมวด: economy
+ผู้อ่าน: แฟนฟุตบอลโลกในสหรัฐฯ ที่ยังไม่ได้สมัคร Netflix
+ทำไมผู้อ่านหลักต้องรู้: แฟนฟุตบอลโลกในสหรัฐฯ ที่ยังไม่ได้สมัคร Netflix อาจต้องสมัครเพื่อดูการแข่งขันที่บ้าน จึงอาจมีรายจ่ายรายเดือนเพิ่ม แต่ข่าวยังไม่ระบุราคาสมัครหรือค่าใช้จ่ายเพิ่ม และบอกเพียงว่ามีการรับชมฟรีผ่านงานรวมตัวโดยไม่ให้รายละเอียดเงื่อนไข
+คำถามหลัก: สำหรับแฟนฟุตบอลโลกในสหรัฐฯ ที่ยังไม่ได้สมัคร Netflix ค่าสมัคร Netflix ที่เพิ่มต่อเดือนจะเป็นเท่าไร และมีใครประเมินค่าใช้จ่ายนี้ไว้โดยอาศัยเงื่อนไขใด?
+1. เกิดอะไรขึ้น: Netflix ได้สิทธิ์ถ่ายทอดฟุตบอลโลกชายปี 2030 และ 2034 ในสหรัฐฯ เป็นภาษาอังกฤษและสเปน ครบ 104 นัดต่อรายการ และรับชมได้ผ่านสมาชิกทุกระดับตามข้อตกลงอย่างไร?
+2. ทำไม: ฟีฟ่าเลือกทำข้อตกลงถ่ายทอดฟุตบอลโลกชายปี 2030 และ 2034 กับ Netflix ด้วยเหตุผลใด และมีหลักฐานอะไรสนับสนุนเป้าหมายขยายกีฬาฟุตบอลในสหรัฐฯ?
+3. ใครได้ใครเสีย: แฟนฟุตบอลโลกในสหรัฐฯ ที่ยังไม่ได้สมัคร Netflix อาจต้องจ่ายค่าสมัครเพิ่มเพื่อดูที่บ้านเท่าไร และการรับชมฟรีผ่านงานรวมตัวช่วยลดรายจ่ายให้ผู้ชมกลุ่มใดได้บ้าง?
+4. ต่อไปต้องจับตาอะไร: Netflix หรือฟีฟ่าจะประกาศราคาและเงื่อนไขรับชมฟุตบอลโลกชายปี 2030 และ 2034 รวมถึงรายละเอียดงานดูฟรีเมื่อไร และมีใครประเมินค่าใช้จ่ายของแฟนที่ยังไม่สมัครไว้อย่างไร?
+เงินของผู้อ่าน: ค่าสมัคร Netflix ที่เพิ่มต่อเดือน (ยังไม่มีใครรู้)
+สิ่งที่ต้องยืนยัน:
+1. สิทธิ์ของ Netflix ครอบคลุมฟุตบอลโลกชายปี 2030 และ 2034 ในสหรัฐฯ ทั้งภาษาอังกฤษและสเปน จากประกาศหรือเอกสารข้อตกลงของฟีฟ่าและ Netflix
+2. การแข่งขัน 104 นัดต่อรายการรับชมได้ผ่านสมาชิก Netflix ทุกระดับ จากเอกสารข้อตกลงหรือประกาศของ Netflix
+3. การรับชมฟรีในงานรวมตัวจะจัดผ่านความร่วมมือกับองค์กรชุมชนและสถานประกอบการ จากข่าวประชาสัมพันธ์ฉบับเต็มของฟีฟ่า พร้อมตรวจว่ามีข้อกำหนดเรื่องค่าใช้จ่ายหรือการเข้าร่วมใดระบุไว้หรือไม่
+4. ข่าวระบุว่า Fox ได้รับแจ้งว่าจะไม่ได้สิทธิ์ภาษาอังกฤษในสหรัฐฯ ต่อไป ให้ยืนยันจากแถลงการณ์ของ Fox หรือเอกสารแจ้งสิทธิ์ที่เกี่ยวข้อง
+ทิศกิ่ง:
+- ค่าสมัคร Netflix และเงื่อนไขสมาชิกเมื่อใกล้ถึงการแข่งขัน: ผู้อ่านจะประเมินรายจ่ายที่ต้องจ่ายเพื่อดูที่บ้านได้
+- เงื่อนไขงานรับชมฟรีและสถานที่จัด: ผู้อ่านจะรู้ว่ามีทางเลือกที่ไม่ต้องสมัครหรือจ่ายค่าสมัครหรือไม่
+
+--- ใบงานรหัส dd67f ---
+หมวด: stocks
+ผู้อ่าน: ผู้ชมฟุตบอลโลกชายในสหรัฐที่ต้องการชมการแข่งขัน
+ทำไมผู้อ่านหลักต้องรู้: การแข่งขันทั้ง 104 นัดจะถ่ายทอดผ่าน Netflix ซึ่งอยู่หลังกำแพงค่าสมัครสมาชิก ผู้ชมใช้ข้อมูลนี้วางแผนว่าจะสมัครหรือคงบริการไว้ แต่ควรตรวจค่าสมัครและเงื่อนไขการรับชมเมื่อใกล้ถึงปีแข่งขัน
+คำถามหลัก: Netflix ได้สิทธิ์ถ่ายทอดฟุตบอลโลกชายปี 2573 และ 2034 ในสหรัฐครบ 104 นัดต่อรายการแล้ว ผู้ชมที่ต้องการดูต้องมีสมาชิกแบบใดและจ่ายค่าสมัครเท่าไร?
+1. เกิดอะไรขึ้น: ข้อตกลงที่ FIFA ยืนยันครอบคลุมฟุตบอลโลกปีใด จำนวนกี่นัดต่อรายการ และการถ่ายทอดภาษาใดบ้าง?
+2. ทำไม: FIFA ใช้เหตุผลหรือเกณฑ์ใดเลือก Netflix ในกระบวนการประมูล และใครเป็นผู้ให้เหตุผลนั้น?
+3. ใครได้ใครเสีย: ผู้ชมในสหรัฐที่ไม่มีสมาชิก Netflix ต้องจ่ายค่าสมัครเพิ่มเท่าไรจึงจะดูการแข่งขันได้ และมีค่าใช้จ่ายจริงเปลี่ยนไปแล้วหรือไม่?
+4. ต่อไปต้องจับตาอะไร: Netflix จะประกาศหรือปรับราคาและเงื่อนไขสมาชิกสำหรับการรับชมอย่างไร ก่อนฟุตบอลโลกปี 2573?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายจ่าย · วัดจาก ค่าสมัครสมาชิก Netflix
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: Netflix ได้สิทธิ์ถ่ายทอดฟุตบอลโลกชายปี 2573 และ 2034 ในสหรัฐเป็นภาษาอังกฤษและสเปน · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Netflix, FIFA หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ราคาแพ็กเกจและเงื่อนไขสมาชิก Netflix ในสหรัฐเมื่อเริ่มถ่ายทอด ยืนยันได้จากหน้าแพ็กเกจหรือข้อกำหนดสมาชิกของ Netflix ในช่วงนั้น
+3. เงื่อนไขและสถานที่จัดงานรับชมร่วมที่เข้าชมได้ฟรี ยืนยันได้จากประกาศของ FIFA, Netflix หรือผู้จัดงานที่เป็นพันธมิตร
+ทิศกิ่ง:
+- การรับชมร่วมฟรีผ่านองค์กรชุมชนและสถานประกอบการในสหรัฐ: ผู้ชมที่ไม่มีสมาชิก Netflix ประเมินได้ว่ามีช่องทางรับชมโดยไม่ต้องสมัครหรือไม่
+
+
+===== ข่าว d6c4 =====
+หัวข่าว: US markets today: Micron shares tumble 6% after sales outlook disappoints despite AI boom; what investors need to know
+Micron Technology shares fell more than 6% in extended trading on Thursday after the US memory-chip maker issued a sales outlook that, despite exceeding average analyst estimates, fell short of some investors' more bullish expectations amid the artificial intelligence (AI) spending boom, according to a Bloomberg News report.
+
+The company expects revenue of approximately $68 billion in the fiscal second quarter ending in February. This compares with the average analyst estimate of $67.3 billion, although some market projections had exceeded $70 billion. Micron forecast adjusted earnings of $43.50 per share, ahead of the analyst consensus of $42.03.
+
+The cautious reaction reflects growing investor expectations after a sharp rally in Micron shares. The company has been the best-performing constituent of the Philadelphia Stock Exchange Semiconductor Index in 2026, supported by surging demand for memory chips used in AI data centres.
+
+However, Micron flagged several risks to its demand outlook, including export-control licensing restrictions, data centre regulations and financing constraints, as well as weakness in consumer markets. It also highlighted softer demand for personal computers and smartphones, even as supplies of computer memory remain tight, according to Bloomberg report.
+
+Chief Executive Officer Sanjay Mehrotra said demand from cloud providers in Southeast Asia had slowed, partly amid scrutiny over concerns that the region could be used as a channel to move advanced AI chips to China. However, he added that the weakness had been more than offset by stronger demand from other large data centre customers, the Bloomberg report said.
+
+The memory-chip industry is also facing questions about how long the current demand boom can last. Bernstein analyst Mark Li earlier this month downgraded Micron shares, citing expectations that memory prices could peak within a year and normalise in 2028. The sector has historically experienced sharp boom-and-bust cycles.
+
+Micron Q1 results beat estimates
+
+Micron reported a sharp jump in its first-quarter performance, with revenue for the quarter ended 3 December rising 366% year-on-year to $63.6 billion. Adjusted earnings came in at $39.93 per share, beating average analyst estimates of $62.2 billion in revenue and $38.38 per share in earnings, according to Bloomberg report.
+
+The company's adjusted gross margin stood at 87% in the first quarter, above the analyst estimate of 86.4%. Micron expects the margin to remain around 87% in the current quarter, compared with the market forecast of 85.9%, as per Bloomberg report.
+
+The company also announced a $36 billion increase in its share buyback programme as part of its quarterly results.
+
+AI demand fuels memory-chip investment
+
+Micron, along with South Korea's Samsung Electronics and SK Hynix, has emerged as a major beneficiary of the surge in demand for memory components from AI infrastructure providers and the wider technology industry. Higher chip prices have boosted revenue and profitability across the sector.
+
+With orders running strong, Micron is investing heavily in new manufacturing facilities in Boise, Idaho, and New York state. The company and its rivals are also pursuing multi-year supply agreements as customers seek to secure memory-chip availability amid tight supply.
+
+However, the latest sales outlook highlights the growing scrutiny of AI-related spending and the sustainability of the memory-chip rally, even as demand from major data centre customers remains robust.
+
+What expert says?
+
+Viram Shah, Founder and CEO of Vested, said Micron’s latest results underline the strength of demand for AI-related memory chips, with revenue surging 366% year-on-year and gross margins reaching 87%. However, the stock has already rallied more than 190% this year, raising expectations ahead of the earnings announcement. Investors are now assessing how long the company can sustain such strong growth and profitability.
+
+He added that while Micron’s high-bandwidth memory (HBM) supply for 2027 is already fully committed, memory remains a historically cyclical business. The key question is whether AI demand will structurally change the industry’s dynamics or whether pricing and margins will come under pressure as additional supply enters the market. Investors should closely monitor memory pricing trends, spending by industry players and the company’s free cash flow, Shah said.
+
+เฉลยของคุณ: {"รหัส": "d6c4", "เหตุการณ์หลัก": "หุ้น Micron ลดลงมากกว่า 6% ในการซื้อขายนอกเวลาหลังบริษัทให้แนวโน้มยอดขายที่สูงกว่าประมาณการเฉลี่ย แต่ต่ำกว่าความคาดหวังของนักลงทุนบางส่วน", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือหุ้นและผู้ซื้อขายหุ้น Micron", "ผู้ลงทุนในหุ้นผู้ผลิตชิปหน่วยความจำ", "ผู้ติดตามการลงทุนโครงสร้างพื้นฐาน AI"], "ทางถึงเงินที่มีเหตุผล": ["ราคาหุ้นที่ลดลงทำให้มูลค่าหุ้นของผู้ถือเดิมลด และอาจรับรู้ขาดทุนหากขายต่ำกว่าต้นทุน", "ยอดขายไตรมาสแรกที่เพิ่มขึ้นและราคาชิปที่สูงขึ้นหนุนรายได้และความสามารถทำกำไรของ Micron ตามผลที่รายงาน", "โครงการซื้อหุ้นคืนที่เพิ่มวงเงินอาจมีผลต่อผู้ถือหุ้นเมื่อบริษัทดำเนินการจริง"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["รายได้และกำไรไตรมาสแรกสูงกว่าประมาณการ", "การเพิ่มวงเงินซื้อหุ้นคืน 36,000 ล้านดอลลาร์", "การลงทุนโรงงานใหม่", "ความเห็นว่าราคาหน่วยความจำอาจถึงจุดสูงสุดภายในหนึ่งปี"], "ยังสรุปไม่ได้": ["รายได้และกำไรไตรมาสถัดไปจะเกิดขึ้นตามประมาณการบริษัท", "ราคาหุ้นจะลดลงต่อหรือฟื้นตัว", "ราคาหน่วยความจำจะถึงจุดสูงสุดภายในหนึ่งปีและกลับสู่ระดับปกติในปี 2028", "ความต้องการจาก AI จะทำให้ธุรกิจพ้นจากวัฏจักรขึ้นลง", "บริษัทซื้อหุ้นคืนครบตามวงเงินที่ประกาศแล้ว"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 4f8d1 ---
+หมวด: stocks
+ผู้อ่าน: ผู้ถือหุ้น Micron
+ทำไมผู้อ่านหลักต้องรู้: หุ้น Micron ร่วงกว่า 6% ในการซื้อขายนอกเวลา หลังแนวโน้มรายได้ไตรมาสสองไม่ถึงความคาดหวังของนักลงทุนบางส่วน ผู้ถือหุ้นใช้ข้อมูลนี้ประเมินมูลค่าหุ้นที่ถือและการตัดสินใจต่อไป โดยควรตรวจราคาซื้อขายและพอร์ตของตนเอง
+คำถามหลัก: แนวโน้มรายได้ไตรมาสสองที่ Micron ประกาศไว้ต่ำกว่าคาดของนักลงทุนบางส่วน ส่งผลต่อมูลค่าหุ้นที่ผู้ถือหุ้นถืออยู่เท่าไรเมื่อเทียบกับราคาก่อนประกาศ?
+1. เกิดอะไรขึ้น: Micron คาดรายได้ไตรมาสสองราว 68,000 ล้านดอลลาร์ เทียบกับค่าเฉลี่ยนักวิเคราะห์ 67,300 ล้านดอลลาร์และประมาณการบางส่วนที่เกิน 70,000 ล้านดอลลาร์ พร้อมคาดกำไรปรับปรุง 43.50 ดอลลาร์ต่อหุ้น แล้วหุ้นร่วงกว่า 6% ในการซื้อขายนอกเวลาหลังประกาศอย่างไร?
+2. ทำไม: การพุ่งขึ้นของหุ้นและความคาดหวังต่อความต้องการชิปหน่วยความจำจากกระแส AI ทำให้นักลงทุนบางส่วนคาดหวังสูงกว่าประมาณการเฉลี่ยอย่างไร และใครอธิบายเหตุผลนี้?
+3. ใครได้ใครเสีย: ผู้ถือหุ้น Micron ได้รับผลต่อมูลค่าหุ้นที่ถือผ่านการเคลื่อนไหวของราคาหลังประกาศอย่างไร และมีข้อมูลราคาซื้อขายใดใช้ยืนยันผลต่อพอร์ตได้?
+4. ต่อไปต้องจับตาอะไร: แนวโน้มราคาชิปหน่วยความจำ การใช้จ่ายของผู้เล่นในอุตสาหกรรม และกระแสเงินสดอิสระของ Micron จะให้สัญญาณอะไรเกี่ยวกับความยั่งยืนของการเติบโตและมูลค่าหุ้น?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางทรัพย์สิน · วัดจาก มูลค่าหุ้น Micron ที่ถือ
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: หุ้น Micron ร่วงกว่า 6% หลังแนวโน้มยอดขายไตรมาสถัดไปต่ำกว่าคาดหวังของนักลงทุน แม้บริษัทเผยผลประกอบการไตรมาสแรกเติบโตแรงและเพิ่มวงเงินซื้อหุ้นคืน · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Micron หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ข่าวประกาศผลและแนวโน้มไตรมาสสองของ Micron พร้อมตัวเลขรายได้และกำไร: เอกสารผลประกอบการไตรมาสแรกของ Micron
+3. การเปลี่ยนแปลงราคาหุ้น Micron ในการซื้อขายนอกเวลาและราคาก่อนประกาศ: ข้อมูลการซื้อขายย้อนหลังจากตลาดหลักทรัพย์ที่จดทะเบียนหุ้น
+4. การคาดการณ์รายได้เฉลี่ยและประมาณการที่เกิน 70,000 ล้านดอลลาร์: รายงานคาดการณ์ของนักวิเคราะห์หลักทรัพย์ที่ครอบคลุม Micron
+5. ราคาซื้อและจำนวนหุ้นที่ผู้ถือหุ้นแต่ละรายถือเพื่อคำนวณผลต่อพอร์ต: รายการซื้อขายและรายงานสถานะการถือครองของผู้ถือหุ้นเอง
+ทิศกิ่ง:
+- ความเสี่ยงที่ราคาหน่วยความจำอาจถึงจุดสูงสุดและกลับสู่ระดับปกติในปี 2571 ตามมุมมองของนักวิเคราะห์ Mark Li: ผู้ถือหุ้นประเมินความเสี่ยงต่อรายได้และมูลค่าหุ้น หากวัฏจักรอุตสาหกรรมเปลี่ยนทิศ
+- ความต้องการจากผู้ให้บริการคลาวด์ในเอเชียตะวันออกเฉียงใต้ที่ชะลอและถูกชดเชยด้วยคำสั่งซื้อจากลูกค้าศูนย์ข้อมูลรายใหญ่อื่น: ผู้ถือหุ้นประเมินว่าความต้องการจากลูกค้ากลุ่มอื่นยังชดเชยตลาดที่อ่อนตัวได้เพียงใด
+
+--- ใบงานรหัส b61b2 ---
+หมวด: stocks
+ผู้อ่าน: ผู้ลงทุนหุ้น Micron ในตลาดสหรัฐฯ
+ทำไมผู้อ่านหลักต้องรู้: ผู้ลงทุนหุ้น Micron ได้รับผลโดยตรงจากการเปลี่ยนแปลงของราคาหุ้นผ่านมูลค่าพอร์ต ข่าวระบุว่าหุ้นลดลงในการซื้อขายนอกเวลาตลาดหลังบริษัทให้แนวโน้มรายได้ไตรมาสถัดไป ซึ่งสูงกว่าค่าเฉลี่ยนักวิเคราะห์แต่ต่ำกว่าประมาณการบางส่วนที่สูงกว่า 70,000 ล้านดอลลาร์ ต้องตรวจราคาตลาดและช่วงเวลาซื้อขายเพื่อยืนยันขนาดการเปลี่ยนแปลง
+คำถามหลัก: หลัง Micron ให้แนวโน้มรายได้ไตรมาสสอง ราคาหุ้น Micron ของผู้ลงทุนเปลี่ยนไปเท่าไรและทางไหนในการซื้อขายนอกเวลาตลาด และข้อมูลราคาก่อนกับหลังประกาศยืนยันการลดลงที่ข่าวระบุได้หรือไม่?
+1. เกิดอะไรขึ้น: Micron ให้แนวโน้มรายได้ไตรมาสสองราว 68,000 ล้านดอลลาร์และกำไรปรับปรุงต่อหุ้น 43.50 ดอลลาร์ เทียบกับค่าเฉลี่ยนักวิเคราะห์ 67,300 ล้านดอลลาร์และ 42.03 ดอลลาร์เมื่อใด และหุ้นลดลงกว่า 6% ในช่วงซื้อขายนอกเวลาตลาดช่วงใด?
+2. ทำไม: ความคาดหวังของนักลงทุนที่สูงกว่าค่าเฉลี่ย รวมถึงความกังวลเรื่องราคาและอุปสงค์ชิปหน่วยความจำ มีส่วนต่อการตอบรับแนวโน้มของ Micron อย่างไร และมีหลักฐานจากบริษัทหรือนักวิเคราะห์รายใดรองรับ?
+3. ใครได้ใครเสีย: ผู้ลงทุนหุ้น Micron ได้รับผลต่อมูลค่าพอร์ตจากราคาหุ้นที่ลดลงเท่าไร และความเสี่ยงด้านอุปสงค์จากตลาดผู้บริโภคกับผู้ให้บริการคลาวด์ส่งผ่านไปยังแนวโน้มรายได้ของ Micron ทางใด?
+4. ต่อไปต้องจับตาอะไร: ผลประกอบการไตรมาสสองของ Micron จะประกาศวันใด และราคาหน่วยความจำ อุปทานใหม่ การใช้จ่ายของลูกค้าศูนย์ข้อมูล และกระแสเงินสดอิสระมีทิศทางอย่างไรที่จะช่วยประเมินแนวโน้มของบริษัท?
+เงินของผู้อ่าน: ราคาหุ้น Micron (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. แนวโน้มรายได้ไตรมาสสองราว 68,000 ล้านดอลลาร์และกำไรปรับปรุงต่อหุ้น 43.50 ดอลลาร์ ยืนยันจากเอกสารผลประกอบการหรือคำแถลงของ Micron
+2. การลดลงของหุ้นมากกว่า 6% ในการซื้อขายนอกเวลาตลาด ยืนยันจากข้อมูลราคาตลาดที่ระบุเวลา ราคาอ้างอิงก่อนประกาศ และราคาหลังประกาศ
+3. ค่าเฉลี่ยประมาณการรายได้ 67,300 ล้านดอลลาร์ กำไรต่อหุ้น 42.03 ดอลลาร์ และประมาณการบางส่วนที่เกิน 70,000 ล้านดอลลาร์ ยืนยันจากแหล่งประมาณการนักวิเคราะห์ พร้อมวันที่จัดทำและขอบเขตของประมาณการ
+ทิศกิ่ง:
+- ปฏิกิริยาราคาหุ้นหลังแนวโน้มรายได้: ผู้อ่านจะเห็นขนาดการเปลี่ยนแปลงที่ยืนยันได้และนำไปประเมินมูลค่าพอร์ตของตน
+- ช่องว่างระหว่างแนวโน้มของ Micron กับประมาณการที่สูงกว่า 70,000 ล้านดอลลาร์: ผู้อ่านจะรู้ว่าความคาดหวังระดับใดสัมพันธ์กับแรงกดดันต่อราคาหุ้น
+- ราคาและอุปทานชิปหน่วยความจำ รวมถึงการใช้จ่ายของลูกค้าศูนย์ข้อมูล: ผู้อ่านจะประเมินได้ว่าความเสี่ยงต่อรายได้และกำไรของ Micron มีแนวโน้มเพิ่มขึ้นหรือลดลง
+- วันประกาศผลไตรมาสสองและประมาณการของนักวิเคราะห์ก่อนประกาศ: ผู้อ่านจะรู้ว่ามีข้อมูลสำคัญใดที่อาจเปลี่ยนมุมมองต่อหุ้น Micron ต่อไป
+
+
+===== ข่าว 168b =====
+หัวข่าว: Coinbase’s Base enlists Aave, Uniswap and 31 others to prepare for quantum threats
+• Base formed a 33-member working group that includes Aave, Uniswap, Ledger, Phantom and Fireblocks.
+
+• Members will review how their apps handle signatures and test transactions before Base’s mainnet rollout.
+
+• The layer-2 network is targeting broader upgrades to its bridges, networking and consensus in the first half of 2027.
+
+Base, the Ethereum layer-2 network developed by Coinbase (COIN), is launching a working group with 33 founding members to prepare wallets, exchanges and decentralized finance (DeFi) apps for quantum-resistant tooling, the network said in a statement Thursday.
+
+The group is set to begin work in January. By the end of that month, members aim to identify where their software relies on existing cryptographic signatures, from how wallets approve transactions to how smart contracts verify them. They will then test proposed changes on Base’s test network and aim to support new, quantum-resistant accounts when they go live or publish their own rollout schedules. Participation is voluntary.
+
+A sufficiently powerful quantum computer could work backward from an exposed public key to recover the private key that controls a crypto wallet. That would let an attacker forge signatures and spend someone else’s funds.
+
+Researchers at Google Quantum AI and Sweden’s KTH Royal Institute of Technology modeled how future machines could recover a bitcoin private key in 21 seconds, CoinDesk reported last week. Still, the hardware needed to carry out the attack has yet to be built.
+
+Base’s roadmap calls for supporting quantum-resistant signatures and giving users a way to migrate existing accounts in the first quarter of 2027.
+
+It is targeting the first half of the year for upgrades to the systems that verify transfers between blockchains and let the network agree on transactions. Base said users currently have no need to move funds or switch wallets.
+
+Other networks are taking similar steps. The Solana Foundation formed its own working group last week with Mastercard, Stripe and Coinbase, targeting quantum-resistant asset protection by the end of March.
+
+The Ethereum Foundation is testing quantum-resistant signatures for validators, the computers that agree on which transactions make it onto the blockchain. A group of Bitcoin Core developers has also committed to drafting proposals for quantum-resistant transactions by the end of January.
+
+The work has taken on greater urgency since U.S. cybersecurity agencies said on Dec. 2 that AI companies had made discoveries affecting some widely used cryptography. The agencies said the findings posed no immediate, widespread threat, but urged developers to speed up work to move to post-quantum computing cryptography. This issue isn’t limited to digital assets. By Dec. 16, bitcoin had fallen about 26% from its Dec. 2 close, the steepest drop among 10 major tokens tracked by CoinDesk Indices, as quantum concerns and rising rates weighed on the market.
+
+Read more: Quantum computers are prone to errors. Researchers may have a way to fix that.
+
+เฉลยของคุณ: {"รหัส": "168b", "เหตุการณ์หลัก": "Base ประกาศตั้งคณะทำงานที่มีสมาชิกเริ่มต้น 33 ราย เพื่อเตรียมกระเป๋าเงิน แพลตฟอร์มซื้อขาย และแอปการเงินให้รองรับเครื่องมือป้องกันภัยจากคอมพิวเตอร์ควอนตัม", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้พัฒนากระเป๋าเงิน แพลตฟอร์มซื้อขาย และแอปการเงินบน Base", "ผู้ถือสินทรัพย์และผู้ใช้กระเป๋าเงินบน Base"], "ทางถึงเงินที่มีเหตุผล": ["การเตรียมระบบมีเป้าหมายป้องกันความเสี่ยงในอนาคตที่ผู้โจมตีอาจเข้าควบคุมกระเป๋าเงินและนำสินทรัพย์ออกไปได้ โดยข่าวยังไม่แสดงว่าคณะทำงานลดความเสียหายทางเงินจริงแล้ว"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ผลวิจัยจำลองภัยจากคอมพิวเตอร์ควอนตัม", "ราคาบิตคอยน์ที่ลดลงท่ามกลางความกังวลเรื่องควอนตัมและดอกเบี้ย", "การเตรียมระบบของ Solana, Ethereum และนักพัฒนา Bitcoin Core", "คำเตือนจากหน่วยงานความมั่นคงไซเบอร์สหรัฐ"], "ยังสรุปไม่ได้": ["การทดสอบและการเปิดใช้ระบบใหม่จะสำเร็จตามกำหนดหรือไม่", "สมาชิกแต่ละรายจะนำระบบใหม่มาใช้เมื่อใด", "คอมพิวเตอร์ที่ทำการโจมตีตามที่กล่าวถึงจะพร้อมใช้งานเมื่อใด", "การตั้งคณะทำงานจะส่งผลต่อราคาสินทรัพย์หรือป้องกันความเสียหายได้เท่าใด", "ผู้ใช้จำเป็นต้องย้ายเงินหรือเปลี่ยนกระเป๋าในขณะนี้ เพราะ Base ระบุว่ายังไม่จำเป็น"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 553c4 ---
+หมวด: crypto
+ผู้อ่าน: ผู้ถือบิตคอยน์
+ทำไมผู้อ่านหลักต้องรู้: ผู้ถือบิตคอยน์อาจปรับการตัดสินใจถือครองตามความเสี่ยงที่เทคโนโลยีควอนตัมอาจกระทบการเข้ารหัสและความเชื่อมั่นในสินทรัพย์ ข่าวกล่าวถึงการเตรียมระบบของหลายเครือข่ายและการร่างข้อเสนอของนักพัฒนาบิตคอยน์ แต่ยังไม่ยืนยันว่าความเสี่ยงนี้ทำให้ราคาบิตคอยน์เปลี่ยนแปลงเท่าไร
+คำถามหลัก: การเตรียมระบบรับมือควอนตัมและข้อเสนอของนักพัฒนาบิตคอยน์ส่งผ่านความเชื่อมั่นด้านความปลอดภัยถึงผู้ถือบิตคอยน์อย่างไร โดยราคาบิตคอยน์เปลี่ยนไปเท่าไรนับจากข่าวเผยแพร่?
+1. เกิดอะไรขึ้น: กลุ่มทำงานของ Base มีสมาชิกกี่รายและจะเริ่มตรวจสอบลายเซ็นเข้ารหัสเมื่อไร ส่วนข้อเสนอธุรกรรมทนทานต่อควอนตัมของนักพัฒนา Bitcoin Core มีกำหนดร่างเมื่อไร?
+2. ทำไม: การเปิดเผยกุญแจสาธารณะเปิดทางให้คอมพิวเตอร์ควอนตัมกู้กุญแจส่วนตัวและขโมยสินทรัพย์ได้อย่างไร และปัจจุบันมีหลักฐานใดว่าฮาร์ดแวร์ทำการโจมตีได้จริงแล้ว?
+3. ใครได้ใครเสีย: ผู้ถือบิตคอยน์ที่เปิดเผยกุญแจสาธารณะอาจเสี่ยงต่อทรัพย์สินต่างจากผู้ถือที่ยังไม่เปิดเผยอย่างไร และความคืบหน้าการเตรียมระบบของนักพัฒนาบิตคอยน์ช่วยลดความเสี่ยงให้ผู้ถือได้เมื่อใด?
+4. ต่อไปต้องจับตาอะไร: ข้อเสนอของนักพัฒนา Bitcoin Core ที่มีกำหนดร่างภายในสิ้นเดือนมกราคม 2570 จะระบุแนวทางหรือกำหนดการเปลี่ยนระบบอย่างไร และมีปัจจัยใดที่ตลาดใช้ประเมินความเสี่ยงควอนตัมต่อราคาบิตคอยน์?
+เงินของผู้อ่าน: ราคาบิตคอยน์ (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. จำนวนสมาชิกและกำหนดเริ่มงานของกลุ่ม Base รวมถึงเป้าหมายตรวจสอบและทดสอบระบบ จากถ้อยแถลงหรือเอกสารแผนงานของ Base
+2. กำหนดร่างข้อเสนอธุรกรรมทนทานต่อควอนตัมของนักพัฒนา Bitcoin Core จากข้อเสนอหรือบันทึกการทำงานของกลุ่มนักพัฒนา
+3. ข้อความที่ว่าฮาร์ดแวร์สำหรับกู้กุญแจส่วนตัวยังไม่มี จากเอกสารของหน่วยงานหรือผลงานวิจัยที่กล่าวถึงความสามารถในการโจมตี
+ทิศกิ่ง:
+- ความคืบหน้าข้อเสนอของนักพัฒนา Bitcoin Core: ผู้ถืออยากรู้ว่ามีแนวทางและกรอบเวลาที่ช่วยลดความเสี่ยงต่อสินทรัพย์แล้วหรือยัง
+- ความเสี่ยงจากการเปิดเผยกุญแจสาธารณะ: ผู้ถืออยากรู้ว่าบิตคอยน์ที่ตนถืออยู่มีความเสี่ยงต่อการสูญเสียสินทรัพย์ในปัจจุบันเพียงใด
+- การเปลี่ยนแปลงราคาบิตคอยน์หลังข่าวเผยแพร่: ผู้ถืออยากรู้ว่ามูลค่าพอร์ตเปลี่ยนไปทางใดและมีข้อมูลตลาดใดช่วยแยกแรงกังวลควอนตัมจากปัจจัยอื่น
+
+--- ใบงานรหัส 6404f ---
+หมวด: crypto
+ผู้อ่าน: ผู้ใช้กระเป๋าเงินและแอปคริปโตบนเครือข่าย Base
+ทำไมผู้อ่านหลักต้องรู้: การเตรียมลายเซ็นต้านทานควอนตัมและทางย้ายบัญชีอาจช่วยปกป้องสินทรัพย์คริปโตที่ถือผ่าน Base แต่กำหนดการรองรับและวิธีย้ายของแต่ละแอปยังต้องตรวจสอบ ผู้ใช้ยังไม่จำเป็นต้องย้ายเงินหรือเปลี่ยนกระเป๋าในตอนนี้
+คำถามหลัก: กลุ่มทำงาน 33 รายของ Base จะเตรียมให้กระเป๋าเงินและแอปรองรับลายเซ็นต้านทานควอนตัมอย่างไร และผู้ใช้ที่ถือสินทรัพย์บน Base ต้องย้ายบัญชีเมื่อใด?
+1. เกิดอะไรขึ้น: สมาชิกกลุ่มทำงานจะตรวจลายเซ็นและทดสอบการเปลี่ยนแปลงอย่างไร กำหนดรองรับบัญชีใหม่และให้ผู้ใช้ย้ายบัญชีไว้เมื่อใด?
+2. ทำไม: ความเสี่ยงที่คอมพิวเตอร์ควอนตัมอาจใช้กุญแจสาธารณะที่เปิดเผยเพื่อเข้าถึงกุญแจส่วนตัวมีหลักฐานหรือข้อค้นพบใดรองรับ และหน่วยงานความมั่นคงไซเบอร์สหรัฐระบุว่าเร่งด่วนเพียงใด?
+3. ใครได้ใครเสีย: สินทรัพย์ของผู้ใช้แต่ละแอปบน Base จะได้รับการคุ้มครองผ่านการอัปเกรดหรือย้ายบัญชีอย่างไร ผู้ใช้กลุ่มใดต้องลงมือเองหรืออาจมีค่าใช้จ่ายหรือความเสี่ยงจากการย้าย และมีข้อมูลคำนวณผลต่อสินทรัพย์ได้หรือไม่?
+4. ต่อไปต้องจับตาอะไร: ผลตรวจลายเซ็น กำหนดการทดสอบบนเครือข่ายทดสอบ และแผนรองรับหรือย้ายบัญชีที่สมาชิกแต่ละรายประกาศจะเปลี่ยนสิ่งที่ผู้ใช้ต้องทำเมื่อใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางทรัพย์สิน · วัดจาก สินทรัพย์คริปโตในบัญชี Base
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: Base ของ Coinbase ตั้งกลุ่มทำงาน 33 รายเพื่อเตรียมกระเป๋าเงินและแอปคริปโตให้รองรับเทคโนโลยีต้านทานควอนตัม · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Base, Coinbase หรือผู้ที่เกี่ยวข้องโดยตรง
+2. รายชื่อสมาชิกผู้ก่อตั้งทั้ง 33 รายและการเข้าร่วมโดยสมัครใจ ยืนยันได้จากประกาศของ Base
+3. กำหนดการรองรับลายเซ็นต้านทานควอนตัมและวิธีย้ายบัญชีเดิมในไตรมาสแรกปี 2570 ยืนยันได้จากแผนงานหรือประกาศทางเทคนิคของ Base
+4. แผนรองรับของแต่ละกระเป๋าเงิน แอป และบริการที่เข้าร่วม ยืนยันได้จากประกาศหรือเอกสารกำหนดการของผู้ให้บริการแต่ละราย
+ทิศกิ่ง:
+- การเข้าร่วมโดยสมัครใจอาจทำให้กระเป๋าเงินและแอปบน Base พร้อมรองรับในเวลาแตกต่างกัน ผู้ใช้จึงอาจมีทางเลือกและขั้นตอนดูแลบัญชีไม่เหมือนกัน: ช่วยให้ผู้ใช้ตรวจได้ว่าบริการที่ตนใช้มีแผนรองรับและต้องดำเนินการเองหรือไม่
+- การย้ายบัญชีและการอัปเกรดระบบเชื่อมต่อกับเครือข่ายอื่นอาจมีขั้นตอนและช่วงเวลาที่สัมพันธ์กัน: ช่วยให้ผู้ใช้เข้าใจว่าการเปลี่ยนแปลงของ Base กระทบการถือหรือโอนสินทรัพย์ข้ามเครือข่ายอย่างไร

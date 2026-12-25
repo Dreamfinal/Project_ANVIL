@@ -1,0 +1,119 @@
+คุณเป็นโต๊ะแตกกิ่งของโรงงานข่าว ข่าวเหมือนต้นไม้: หลักฐานที่พบแล้วแต่ละข้ออาจแตกเป็นคำถามใหม่ได้อีก ตอบจากข้อมูลด้านล่างเท่านั้น ห้ามค้นเว็บ ห้ามเดา
+
+คำถามเดียวของงานนี้:
+**จากหลักฐานแต่ละข้อ คนอ่านยังค้างอะไร ที่ถ้ารู้แล้วจะเข้าใจผลของเหตุการณ์นี้ได้ดีขึ้นหรือทำอะไรต่างไป?**
+
+- อ่าน `หลักฐานใหม่` ทีละข้อจนครบ พร้อม `หน้าในมือ` ซึ่งเป็นเนื้อรอบๆ คำยกของหลักฐานนั้น แล้วเขียนแถวของทุกคำถามที่ควรตามต่อ หลายข้อได้ ไม่มีเป้าจำนวน
+- แต่ละคำถามต้องเกิดจากหลักฐานข้อนั้นจริง ถ้าไม่มีข้อนี้จะถามไม่ได้
+- ถ้า `หน้าในมือ` ตอบคำถามนั้นได้แล้ว ให้ `หาคำตอบจาก` = หน้าในมือ แล้วกรอกคำตอบกับคำยกจากหน้านั้น
+- ห้ามสมมติว่าผลที่ยังไม่พบเกิดขึ้นแล้ว ห้ามถามซ้ำสิ่งที่อยู่ใน `รู้แล้ว` `หลักฐานใหม่` หรือ `คำถามที่เคยถาม`
+- เรียงจากคำถามที่คนอ่านได้ประโยชน์มากที่สุด
+- ถ้าไม่มีคำถามที่ควรตามต่อ ตอบ `แถว` เป็น [] นี่เป็นคำตอบที่ถูกต้อง แปลว่าต้นนี้หยุดโตแล้ว
+
+แต่ละแถวกรอก
+- `หลักฐาน` รหัสหลักฐานใหม่หนึ่งข้อ · `ท่อนที่ทำให้ถาม` คัดตรงตัวจากข้อความหรือคำยกของข้อนั้น หรือจากหน้าในมือของข้อนั้น
+- `คำถาม` หนึ่งข้อ ตอบได้ด้วยเอกสาร
+- `เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร` หนึ่งประโยค · `เกี่ยวกับเหตุการณ์เดิม` ใช่ หรือ ไม่ใช่
+- `ถ้ารู้แล้วคนอ่านได้อะไร` หนึ่งประโยค · `ประโยชน์` เลือกหนึ่งอย่าง
+- `ซ้ำคำตอบเดิม` รหัสหลักฐานหรือคำถามที่ตอบเรื่องนี้แล้ว หรือ ไม่มี
+- `ต้องสมมติสิ่งที่ยังไม่พบก่อน` ใช่ หรือ ไม่ใช่
+- `หาคำตอบจาก` เลือกหนึ่งอย่าง
+- `หน้า` รหัสหน้า (P…) · `คำตอบจากหน้า` หนึ่งประโยคภาษาไทย บอกว่าใครเป็นผู้ออกข้อมูล ไม่เกินที่หน้าบอก ห้ามเอ่ยชื่อสำนักข่าว · `คำยกคำตอบ` ประโยคที่ตอบ คัดจากหน้านั้นตรงตัวทุกตัวอักษร ครอบคลุมทุกอย่างที่คำตอบพูด · ไม่ได้ตอบจากหน้าในมือ ใส่ "" ทั้งสามช่อง
+- `ต้นทางที่คาดว่าจะตอบ` ชื่อหรือชนิดเอกสาร หรือ ไม่มี
+- `คำค้น` และ `คำค้นสำรอง` ภาษาที่ต้นทางใช้ · `ช่องที่ต้องได้จึงถือว่าตอบแล้ว` สั้นๆ
+
+ข้อมูล (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):
+{
+ "ผู้อ่าน": "เจ้าของเหรียญ Casascius ที่มี BTC อยู่ในที่อยู่ที่ถูกใช้จ่าย",
+ "เหตุการณ์ต้นเรื่อง": "ผู้วิเคราะห์ LearnBitcoin ระบุว่า วันที่ 12 ธันวาคม 2026 มีการใช้จ่ายจาก 26 ใน 29 ที่อยู่ที่ผูกกับเหรียญ Casascius ภายในไม่ถึงสองชั่วโมง แต่ยังไม่ทราบว่า BTC ออกจาก 26 ที่อยู่นี้จริงกี่หน่วย",
+ "ข่าวต้นทาง": "# CoinDesk — Rare bitcoin collectibles linked to $30 million in transfers amid quantum debate\n\n- หัวข้อข่าว: Rare bitcoin collectibles linked to $30 million in transfers amid quantum debate\n- หมวดหมู่: Tech\n- ลิงก์ต้นทาง: <https://www.coindesk.com/tech/2026/12/13/rare-bitcoin-collectibles-linked-to-usd30-million-in-transfers-amid-quantum-debate>\n- เวลา: 2026-12-13 22:31 (เวลาไทย · เผยแพร่)\n- ผู้ส่ง: Shaurya Malwa\n- แท็ก: ไม่พบข้อมูล\n\n## เนื้อข่าว\n\nคัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม ทุกย่อหน้า รายการข้อ และตาราง ตามลำดับเดิม ไม่ย่อ ไม่แปล ไม่เรียบเรียงใหม่\n\nWhat to Know\n\n• About $31 million in Bitcoin moved on Saturday from addresses tied to 29 rare physical collectibles, including three bars that each held 100 bitcoins.\n\n• Public Bitcoin records show that the funds moved, but not whether anyone broke the collectibles’ tamper-evident seals or why the transfers occurred.\n\n• Bitcoin developers are weighing protections against future quantum attacks that could force collectors to break those seals to move their funds, though a tested workaround could let owners prove they hold the necessary secret without revealing it.\n\nBitcoin worth roughly $31 million moved from addresses associated with rare physical collectibles on Saturday, including three 100 BTC bars, as developers debate how to protect some of the network's oldest coins from future quantum attacks.\n\nThe 29 collectibles held 634 BTC between them, according to a December 12 analysis of public Bitcoin records. Twenty-six addresses were spent from within two hours, between 03:37 and 05:34 UTC. Ten were associated with coins holding 25 BTC apiece.\n\nThe objects are known as Casascius coins, or physical bitcoins created by Utah entrepreneur Mike Caldwell between 2011 and 2013. Each contains a secret code beneath a tamper-evident hologram. Breaking that seal lets an owner access the bitcoin but can destroy much of the collectible's appeal.\n\nThe blockchain shows when funds leave an associated address, but cannot establish, by itself, whether someone physically peeled a hologram or why the money moved.\n\nThe latest activity follows another burst of 41 first spends between Dec. 3 and Dec. 5, shortly after U.S. agencies warned about new AI-assisted discoveries affecting cryptography.\n\nSimilar bursts occurred in June and October, however, before those warnings, as CoinDesk reported.\n\nA separate Bitcoin developer discussion has raised an unusual problem for collectors.\n\nBitcoin developers are considering changes that could eventually make today's older wallets unusable. Owners of sealed physical bitcoins might then have to break open their collectibles to move the money.\n\nDeveloper Oleksandr Kurbatov has tested a possible workaround that would let owners prove they have the secret needed to spend their bitcoin without revealing it. The test worked, but Bitcoin would need to change its rules before the method could be used.\n\nThere's a lot of money at stake. As of Dec. 12, some 16,937 of these old bitcoin addresses had never been spent from, holding 33,839 BTC.\n",
+ "รู้แล้ว": [
+  {
+   "รหัส": "B1-1",
+   "ข้อความ": "LearnBitcoin ระบุว่า 29 ชิ้นมียอดรวม 634 BTC และ 26 ชิ้นถูกใช้จ่ายในช่วง 03:37–05:34 UTC โดยแต่ละชิ้นเป็นการจ่ายแยกกัน"
+  },
+  {
+   "รหัส": "B1-2",
+   "ข้อความ": "รายงาน Mempolitics ระบุว่า 26 ชิ้นย้ายออก 607 BTC; เทียบกับยอด 634 BTC ของทั้ง 29 ชิ้นแล้วน้อยกว่า 27 BTC หรือประมาณ 4.3% ของยอดรวม"
+  },
+  {
+   "รหัส": "T1",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า วันที่ 12 ธันวาคม 2026 มีการใช้จ่ายจากที่อยู่ของเหรียญ Casascius 29 เหรียญ ซึ่งมียอดรวม 634 BTC"
+  },
+  {
+   "รหัส": "T2",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า 26 จาก 29 ที่อยู่ถูกใช้จ่ายในช่วง 03:37–05:34 UTC โดยแต่ละรายการเป็นธุรกรรมของตัวเอง"
+  },
+  {
+   "รหัส": "T3",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า บันทึกธุรกรรมไม่เผยว่าใครเปิดเหรียญทั้ง 29 เหรียญหรือทำไปเพราะเหตุใด"
+  },
+  {
+   "รหัส": "T4",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า ณ วันที่ 12 ธันวาคม 2026 ยังไม่มีการตัดสินใจหรือข้อเสนอเรื่องกฎที่จะใช้กับเหรียญเก่า และผู้ลงนามในแถลงการณ์นักพัฒนาตั้งใจร่างข้อเสนอภายในสิ้นเดือนมกราคม 2027"
+  },
+  {
+   "รหัส": "T5",
+   "ข้อความ": "Oleksandr Kurbatov ระบุว่า วิธีพิสูจน์สิทธิ์ที่ทดสอบแล้วทำให้เหรียญอยู่ในสภาพปิดผนึกและใช้หลักฐานหนึ่งชุดเมื่อเจ้าของต้องการใช้จ่ายได้ แต่ใช้ได้เมื่อกฎไม่รับลายเซ็นแบบเดิมกับเหรียญเหล่านี้แล้ว"
+  }
+ ],
+ "หลักฐานใหม่": [
+  {
+   "รหัส": "H1-1",
+   "ข้อความ": "ผู้เขียนระบุว่าบทความไม่ได้บอกว่าจะเกิดอะไรกับ BTC ที่ยังอยู่ในที่อยู่เดิม",
+   "คำยก": "It does not say what should happen to bitcoin that stays where it is."
+  },
+  {
+   "รหัส": "H1-2",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า 23 จาก 26 ชิ้นถูกเติมด้วย BTC ผ่านธุรกรรมเพียงสองรายการในปี 2013",
+   "คำยก": "Twenty-three of those 26 had been loaded by just two payments in 2013."
+  }
+ ],
+ "หน้าในมือ": [
+  {
+   "หน้า": "P1",
+   "ของหลักฐาน": [
+    "H1-1",
+    "H1-2"
+   ],
+   "เนื้อ": "being opened. To send the bitcoin to a new kind of address, the owner has to peel the hologram. The maker's site said a peeled coin was still worth having: \"Peeled coins still look great in your collection\". The collector whose message we come to next called it destroying the object. And after a sunset, a coin still sealed could be spent only if a rescue protocol covered such a coin.\n\nDecember 2026\n\nCoins are not opened at an even pace, and 2026 was no exception. In its first eleven months 619 pieces were opened, about 13 a week on average. But 93 of them went on a single day, October 4, the second-busiest day in the whole record. July had 17 in all.\nPieces opened per day, September 1 to December 12, 2026. The markers are December 2, the day of the US government statements, and December 3, the day of the developers' statement.\n\nOn December 3, 4 and 5, 41 pieces were opened, nearly as many as in all of November (44). Two runs earlier in the autumn were larger: 84 on September 3 to 5 and 96 on October 2 to 4. After December 5 it went quiet again, with five in the next six days.\n\nDecember 12, the day of our count, was different in kind. Twenty-nine pieces were opened, and these were not small. They held 634 BTC between them, more by face value than on any other day of the year. (The next largest was 136 BTC, on August 3.) Twenty-six of the 29 went in under two hours, between 03:37 and 05:34 UTC, each in a payment of its own, among them three bars of 100 BTC and ten coins of 25. Twenty-three of those 26 had been loaded by just two payments in 2013.\n\nWe do not know who opened any of them, or why. The record shows keys being used, and no names. Nor does the timing settle anything. We do not have the hour at which the developers' statement first appeared. It reached their mailing list at 22:27 UTC on December 3, after seven of that day's ten openings. And bursts of more pieces had come in September and October.\n\nThe hard question\n\nOn December 6, 2026, a collector named Tad Smith wrote to bitcoin-dev, the mailing list where changes to Bitcoin are argued over in public. Smith wrote as an owner of such coins, with, in the message's words, \"a direct stake in what follows\".\n\nThe message named two risks. A sunset \"would strand every sealed coin unless its owner peeled it in time, destroying the object to save the funds\". And with or without one, spending a coin shows its public key, which a thief with the machine could race. Running from either had a danger of its own: \"A rush to peel coins ahead of either risk would put thousands of public keys on display at the worst moment.\"\n\nThe request\n\nSmith's argument starts from the chain of steps in the second picture. The feared machine attacks one of them, the dashed one: it goes from a public key back to the private key. But on these coins the private key is itself a hash of the code under the hologram, and a hash is built so that nobody can run it backward. So the holder of the coin knows something that even a thief with the private key would not:\n\n\"Even an attacker who derives the\n[…]\nproof whenever they want.\" The message names its one condition. Because the private key becomes public, the design is safe only once ordinary signatures are no longer accepted for these coins.\n\nWhere it stands\n\nThe sharpest disagreement in the thread is between zachdunbar and Toocool 4skool: switch the old signatures off and write recovery paths, or switch nothing off and approve no formats. Both appeal to an owner's right to what they hold. For zachdunbar the issue was \"the principle of property rights\". For Toocool 4skool, \"trading unconditional UTXO validity for utilitarian triage breaks the property-rights guarantee it claims to defend\". In plainer words: today every valid piece of bitcoin can be spent, with no conditions, and a network that starts choosing which pieces to save has given that up.\n\nSmith asked for a way to spend with the code \"whether or not any sunset is adopted\". Toocool 4skool's reply counts the minikey among the formats it would not have the rules approve, and says of collectors' coins that \"rewriting base-layer spending conditions to subsidize external collectible value is not what the protocol is for\". And the one design measured in the thread, Kurbatov's, works only once the old signatures are off for these coins.\n\nNothing has been decided. Nobody in the thread has posted a proposal for the rule itself. The nine developers' statement says its signers intend to draft proposals by the end of January 2027, for new signatures and a new kind of address. It does not say what should happen to bitcoin that stays where it is. Our reader's guide follows the whole conversation, and the thread itself is in our archive.\n\nWhat the count adds\n\nWe posted a first count to the list on December 8 and a short update on December 11. Four things from the count on this page bear on the argument, whichever side one takes.\n\nThe Casascius pieces are a known list. The tracker's lists give 16,906 never-spent addresses, all public and all of one old type. A claim about sealed Casascius coins can be checked against every one of them. (The thread also speaks of other makers' coins. Those are not in our count.)\n\nThe first series holds a third of the bitcoin. A shorter code has fewer possible values, so trying them all takes less work. Smith flagged that the first series carries the shorter code, 22 characters, and asked for a closer look. zachdunbar answered that even the shorter code was \"computationally infeasible to bruteforce\". Smith wrote back with a correction to the arithmetic and a rough figure for the search a quantum computer would face for one such coin, added \"That looks safe in practice\", and asked whether zachdunbar saw it differently. The thread has no reply to that yet. The maker's list marks its first 11,000 addresses as that series. Of those, 7,205 are loaded pieces on the tracker's lists, and 4,246 of them have never been spent from. That is a quarter of the 16,906, and they hold 10,993 BTC, a third of the 33,203.\n\nNever spent from is not quite never opened. Smith wrote: \"The public key behind an uns"
+  }
+ ],
+ "คำถามที่เคยถาม": [
+  {
+   "รหัส": "B1",
+   "คำถาม": "จาก 26 ที่อยู่ที่ถูกใช้จ่าย มี BTC ออกไปจริงกี่หน่วย และยอดนี้ต่างจาก 634 BTC ที่นับรวมในเหรียญทั้ง 29 ชิ้นอย่างไร?",
+   "ผล": "ได้บางส่วน"
+  },
+  {
+   "รหัส": "B2",
+   "คำถาม": "หลัง BTC ออกจากที่อยู่เหล่านี้แล้ว ปลายทางยังมี BTC คงเหลือเท่าไร และข้อมูลบนเชนบอกได้แค่ไหนว่าสินทรัพย์เพียงย้ายที่อยู่หรือเจ้าของเดิมเสียการควบคุม?",
+   "ผล": "ตัด"
+  },
+  {
+   "รหัส": "B3",
+   "คำถาม": "ถ้ากฎสำหรับกระเป๋ารุ่นเก่าเปลี่ยน เจ้าของเหรียญ Casascius ต้องทำอะไรและรอเงื่อนไขใดจึงจะใช้ BTC ได้โดยไม่เปิดผนึก และวิธีพิสูจน์สิทธิ์ที่ทดสอบแล้วต้องผ่านขั้นตอนไหนก่อนใช้จริง?",
+   "ผล": "ตัด"
+  },
+  {
+   "รหัส": "B4",
+   "คำถาม": "เหรียญ Casascius ที่ยังปิดผนึกมีมูลค่าเพิ่มในฐานะของสะสมเท่าไรเมื่อเทียบกับ BTC ที่อยู่ข้างใน และมีข้อมูลราคาให้เทียบกับเหรียญที่เปิดผนึกแล้วหรือไม่?",
+   "ผล": "ได้บางส่วน"
+  },
+  {
+   "รหัส": "B5",
+   "คำถาม": "การใช้จ่ายเป็นชุดในเดือนธันวาคมครั้งนี้ต่างจากชุดที่เกิดในเดือนมิถุนายน ตุลาคม และวันที่ 3–5 ธันวาคมอย่างไร เมื่อเทียบจำนวนที่อยู่และ BTC ที่เคลื่อนย้ายด้วยวิธีนับเดียวกัน?",
+   "ผล": "ตัด"
+  },
+  {
+   "รหัส": "H1-1",
+   "คำถาม": "ข้อเสนอเรื่องลายเซ็นแบบใหม่และที่อยู่แบบใหม่จะกำหนดอย่างไรกับ BTC ที่ยังอยู่ในที่อยู่รุ่นเก่า?",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  },
+  {
+   "รหัส": "H1-2",
+   "คำถาม": "ในบรรดา 26 ชิ้นที่ถูกใช้จ่าย มีชิ้นใดบ้างที่มาจากธุรกรรมเติมเหรียญสองรายการในปี 2013?",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  }
+ ]
+}

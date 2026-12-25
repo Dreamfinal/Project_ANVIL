@@ -1,0 +1,53 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_gpt_hand",
+  "label": "📋 รวมโจทย์",
+  "kind": "box",
+  "group": "นักเขียน ChatGPT",
+  "inputs": [
+   "หลักฐาน",
+   "โจทย์"
+  ],
+  "outputs": [
+   "โจทย์"
+  ],
+  "type": "combine",
+  "files": [],
+  "places": {},
+  "agent": null,
+  "locked_by": null,
+  "base": {
+   "node": "52b6da08a02ab6d2ab7d6391ba6eec04c936b44d62dc6e0023f7724025385e3f",
+   "agent": null
+  }
+ },
+ "node": {
+  "id": "b_gpt_hand",
+  "kind": "box",
+  "parent": "g_gpt",
+  "label": "📋 รวมโจทย์",
+  "x": 399,
+  "y": 634,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "หลักฐาน"
+   },
+   {
+    "id": "brief",
+    "name": "โจทย์"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "โจทย์"
+   }
+  ],
+  "executor": {
+   "type": "combine"
+  },
+  "detail": "สคริปต์ของ Server ใส่ โจทย์.md (จาก 📝 โจทย์ทีม) + ทุกไฟล์ของข่าว ลงไฟล์ zip เดียว ครบทุกคำ ไม่มีย่อ (ไม่ใช้ AI ไม่ใช้เครื่อง ไม่เสียเงิน) แล้วส่งไปรอที่ 📝 วางคำตอบ"
+ }
+}

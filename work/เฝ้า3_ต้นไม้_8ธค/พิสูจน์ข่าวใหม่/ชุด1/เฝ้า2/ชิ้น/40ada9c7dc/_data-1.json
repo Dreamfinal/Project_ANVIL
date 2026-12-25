@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862324",
+    "title": "ภาวะตลาดหุ้นไทยปิดดิ่ง 12.13 จุดรับแรงขาย Big Cap -DELTA ลดเสี่ยงก่อนรู้ผลเฟด-Dot Plot"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_ff0ca0324c435cb7b8ee",
+        "label": "https://www.ryt9.com/s/iq/12862316",
+        "at": "2026-12-10T13:05:39.253000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862316"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_a604d326dc38e88ffbd5",
+        "label": "https://www.ryt9.com/s/iq/12862315",
+        "at": "2026-12-10T13:05:39.238000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862315"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_3dfd405e0886bfa91d2e",
+        "label": "https://www.ryt9.com/s/iq/12862313",
+        "at": "2026-12-10T13:05:39.225000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862313"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

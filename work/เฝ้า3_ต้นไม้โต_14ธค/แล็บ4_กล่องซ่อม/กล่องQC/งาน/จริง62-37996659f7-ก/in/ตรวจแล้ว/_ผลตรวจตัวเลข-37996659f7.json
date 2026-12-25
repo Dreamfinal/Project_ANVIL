@@ -1,0 +1,92 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "December 12, the day of our count, was different in kind. Twenty-nine pieces were opened, and these were not small. They held 634 BTC between them, more by face value than on any other day of the year.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Twenty-six of the 29 went in under two hours, between 03:37 and 05:34 UTC, each in a payment of its own",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "We do not know who opened any of them, or why. The record shows keys being used, and no names.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Nothing has been decided. Nobody in the thread has posted a proposal for the rule itself. The nine developers' statement says its signers intend to draft proposals by the end of January 2027, for new signatures and a new kind of address.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "nothing has to be registered, before or after Q-day. The coin can stay sealed, and the owner spends with one proof whenever they want. … Because the private key becomes public, the design is safe only once ordinary signatures are no longer accepted for these coins.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B1-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Twenty-nine pieces were opened, and these were not small. They held 634 BTC between them.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B1-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "That is 607 bitcoin, sorted by size",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B4-1": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "ราคาและตลาดทุน"
+ },
+ "B4-2": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "เกิดอะไรขึ้น"
+ }
+}

@@ -1,0 +1,56 @@
+เสร็จ 4.1ข fd3bc9c100 Terra 3 คิวก 
+เสร็จ 4.1ข 6a51464666 Terra 1 ทิ้ง 
+เสร็จ 4.1ข fd3bc9c100 Terra 1 คิวก 
+เสร็จ nv ffa8bbce3e Luna 1 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv ffa8bbce3e Luna 2 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv ffa8bbce3e Luna 3 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv ffa8bbce3e Terra 1 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv ffa8bbce3e Terra 2 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv ffa8bbce3e Terra 3 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ 4.1ข fd3bc9c100 Terra 2 คิวก 
+เสร็จ 4.1ข 6a51464666 Luna 1 ทิ้ง 
+เสร็จ 4.1ข fd3bc9c100 Luna 2 คิวก 
+เสร็จ 4.1ข 6a51464666 Terra 3 ทิ้ง 
+เสร็จ 4.1ข 6a51464666 Luna 3 ทิ้ง 
+เสร็จ 4.1ข 6a51464666 Terra 2 คิวก 
+เสร็จ nv b1be206363 Luna 1 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv b1be206363 Luna 2 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv b1be206363 Luna 3 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv b1be206363 Terra 1 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv b1be206363 Terra 2 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ nv b1be206363 Terra 3 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ 4.1ข fd3bc9c100 Luna 3 คิวก 
+เสร็จ 4.1ข fd3bc9c100 Luna 1 คิวก 
+เสร็จ 4.1ข 7596b36dd5 Luna 1 คิวก 
+เสร็จ 4.1ข 6a51464666 Luna 2 ทิ้ง 
+เสร็จ 4.1ข 7596b36dd5 Terra 2 คิวก 
+เสร็จ 4.1ข 7596b36dd5 Terra 1 คิวก 
+เสร็จ 4.1ข 7596b36dd5 Terra 3 คิวก 
+เสร็จ 2.0ข fd3bc9c100 Terra 1 ผ่าน ['G1', 'G2', 'G3', 'G4', 'G5']
+เสร็จ 2.0ข fd3bc9c100 Terra 2 ผ่าน ['G1', 'G2', 'G3', 'G4', 'G5']
+เสร็จ 2.0ข fd3bc9c100 Luna 1 ผ่าน ['G2', 'G3', 'G5']
+เสร็จ 4.1ข 7596b36dd5 Luna 2 คิวก 
+เสร็จ 2.0ข fd3bc9c100 Luna 3 ผ่าน ['G2', 'G3']
+เสร็จ 2.0ข fd3bc9c100 Terra 3 ผ่าน ['G2', 'G3', 'G5']
+เสร็จ 2.0ข 6a51464666 Terra 1 จอด []
+เสร็จ 2.0ข 6a51464666 Terra 3 ผ่าน ['G1']
+เสร็จ 2.0ข 6a51464666 Terra 2 ผ่าน ['G1']
+เสร็จ 2.0ข fd3bc9c100 Luna 2 ผ่าน ['G2', 'G3']
+เสร็จ 2.0ข 6a51464666 Luna 1 ผ่าน ['G1']
+เสร็จ gate b1be206363 Luna 1 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ gate b1be206363 Luna 2 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ gate b1be206363 Luna 3 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ gate b1be206363 Terra 1 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ gate b1be206363 Terra 2 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ gate b1be206363 Terra 3 ล้ม: FileNotFoundError(2, 'No such file or directory') 
+เสร็จ 2.0ข 6a51464666 Luna 2 จอด []
+เสร็จ 2.0ข 6a51464666 Luna 3 จอด []
+เสร็จ 2.0ข 7596b36dd5 Terra 1 ผ่าน ['G1', 'G2', 'G3']
+เสร็จ 2.0ข 7596b36dd5 Terra 2 จอด []
+เสร็จ 2.0ข 7596b36dd5 Terra 3 ผ่าน ['G1', 'G3']
+เสร็จ 2.0ข 7596b36dd5 Luna 2 ผ่าน ['G1', 'G2', 'G3']
+เสร็จ 2.0ข 7596b36dd5 Luna 3 ผ่าน ['G1', 'G2', 'G3']
+เสร็จ 2.0ข 7596b36dd5 Luna 1 ผ่าน ['G1', 'G2', 'G3']
+เสร็จ 4.1ข 7596b36dd5 Luna 3 คิวก 
+Luna token 362618
+Terra token 259909

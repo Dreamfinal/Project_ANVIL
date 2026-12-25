@@ -1,0 +1,20 @@
+{
+ "id": "ag_a33d3e77ca24d6f9",
+ "name": "3.2 คัดข่าว ติดเทรนด์",
+ "category": "",
+ "total": 1,
+ "def": {
+  "type": "python",
+  "scripts": [
+   {
+    "name": "คัดข่าว.py",
+    "sha256": "bfdb63128e4c68f1971b64d918d7780fe0741e5e2fafb0ef82c9d24da2925a0f",
+    "size": 34076
+   }
+  ],
+  "main": "คัดข่าว.py",
+  "packages": []
+ },
+ "rev": "9959e5c69cd661db179949fdb71020a163e67eafb20bd2330435e8236f356493",
+ "updated_at": "2026-12-03T09:56:27.255000+00:00"
+}

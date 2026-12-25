@@ -1,0 +1,100 @@
+{
+  "ข่าว": "3e87d7f85f",
+  "ลิงก์ข่าว": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+  "เว็บต้นทาง": "theguardian.com",
+  "ไฟล์เดิม": "guardian-3e87d7f85f.md",
+  "ชื่อที่ห้ามเอ่ย": [
+    "ryt9",
+    "อินโฟเควสท์",
+    "infoquest",
+    "theguardian",
+    "theguardian.com",
+    "Carlos Mureithi"
+  ],
+  "ผ่าน": true,
+  "บัตรคิว": "คิวข",
+  "เหตุผลบัตรคิว": "ผ่านด่าน แต่ไม่ติดกระแส และ News Value ข้ออื่นมีไม่ถึง 3 ข้อ (ขัดแย้ง)",
+  "คิว": "QB2 · คิวข",
+  "News Value": {
+    "ผลกระทบ": {
+      "มี": true,
+      "การขยับ": [],
+      "ชนิดที่เก็บ": {
+        "กฎหรือบทลงโทษตลาดหุ้นไทย": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "บริษัทเทคระดับโลก": {
+          "มี": true,
+          "ยกคำ": "Violent political gangs in Kenya use TikTok to advertise their services",
+          "เป็นเรื่องหลักของข่าว": true
+        },
+        "ราคาตลาดขยับเกิน 2% ในวันเดียว": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "บริการล่มหรือข้อมูลผู้ใช้รั่ว": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        }
+      }
+    },
+    "ทันเวลา": {
+      "มี": false,
+      "เวลาข่าว": "2026-12-14 13:00 (เวลาไทย · เผยแพร่)"
+    },
+    "โดดเด่น": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ขัดแย้ง": {
+      "มี": true,
+      "ยกคำ": "a cutthroat gesture, he says, in Swahili: “We will slaughter you.” In another, an individual stands in front of a group of men, pointing a spear at the camera and warning a political aspirant for a senatorial seat. “You know Nairobi is a no-go zone. Nairobi has its owners,” he says. “We will deal"
+    },
+    "ผิดจากที่มีคนคาดไว้": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ความสนใจของคน": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "กระแส": {
+      "มี": false,
+      "เรื่อง": []
+    }
+  },
+  "มีที่มา": {
+    "มี": true,
+    "ยกคำ": "Odipo Dev’s report, Goonland Part 2, examines how part of the trade in hired intimidation has moved online and into public view. It is a follow-up to research published earlier this year examining how and why young Kenyans become involved in political violence work."
+  },
+  "นโยบาย": {
+    "ชนิด": "บริษัทเทคระดับโลก",
+    "ยกคำ": "Violent political gangs in Kenya use TikTok to advertise their services",
+    "เรื่องหลัก": {
+      "ยกคำ": "Violent political gangs in Kenya use TikTok to advertise their services",
+      "ขั้น": "ทำแล้วหรือประกาศผลแล้ว"
+    },
+    "วงเงิน": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ทองคำ": false,
+    "เหตุกับผู้ใช้": {
+      "เกิดอะไร": "ไม่มี",
+      "ผู้ใช้คือใคร": "ไม่มีผู้ใช้ทั่วไป",
+      "ท่อน": 0,
+      "ยกคำ": ""
+    },
+    "โปรแกรมตัดสินเอง": "",
+    "ผล": "เก็บ",
+    "เหตุ": ""
+  },
+  "เส้นราคาตลาด %": 2.0,
+  "title": "Violent political gangs in Kenya use TikTok to advertise their services",
+  "เรื่องเดียวกับ": "",
+  "มีอะไรใหม่": ""
+}

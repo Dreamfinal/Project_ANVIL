@@ -1,0 +1,184 @@
+# คนแตกกิ่งในกิ่ง
+
+ข่าวเหมือนต้นไม้ ตอนนี้มีกิ่งที่เจาะสำเร็จและรอดการตัดมาแล้ว งานของคุณ: **มองกิ่งที่รอดแต่ละกิ่งเป็นลำต้นใหม่ แล้วแตกกิ่งลูกออกจากมัน**
+**คิดให้ครบ ยังไม่ต้องคัด** โปรแกรมจะเลือกเองว่าลูกไหนได้เจาะก่อน และมีคนตัดกิ่งอ่อนทีหลัง · อ่านเฉพาะข้อมูลในคำสั่งนี้ ไม่ค้นเว็บ ไม่เดาข้อเท็จจริง
+
+## ทำทีละกิ่ง ทีละทิศ
+1. อ่าน `หลักฐานใหม่` ของกิ่งนั้น พร้อม `หน้าในมือ` ซึ่งเป็นเนื้อรอบๆ คำยก · ชื่อ ตัวเลข เงื่อนไข วันที่ และเหตุผลในหน้า คือจุดที่ลูกงอกได้
+2. ถามตัวเอง: ผู้อ่านในช่อง `ผู้อ่าน` อ่านหลักฐานของกิ่งนี้จบแล้ว จะถามต่อว่าอะไร
+3. ไล่ให้ครบ 8 ทิศข้างล่าง หนึ่งแถวต่อหนึ่งทิศต่อหนึ่งกิ่ง · ทิศที่แตกได้ เขียนคำถาม · ทิศที่แตกไม่ได้จริงๆ ใส่ `คำถาม` เป็น "" แล้วบอกเหตุใน `เหตุที่ไม่แตก`
+กิ่งหนึ่งมักแตกได้ 2–5 ทิศ
+4. **ทิศไหน `หน้าในมือ` ตอบได้แล้ว** กรอกคำตอบกับคำยก (กิ่งเดิมจะหนาขึ้น) แล้ว**เพิ่มอีกหนึ่งแถวในทิศเดียวกัน ถามต่อจากคำตอบนั้น** เป็นเรื่องที่หน้าในมือไม่มีและต้องไปหาเอกสารอื่น · แถวนี้คือกิ่งลูกตัวจริง
+5. ตรวจก่อนส่ง: แต่ละกิ่งมีคำถามที่ต้องไปหาเอกสารอื่น (ช่อง `หน้า` ว่าง · โอกาสเจอ สูง หรือ กลาง) อย่างน้อย 2 แถวหรือยัง ถ้ายัง ย้อนดูชื่อคน บริษัท กฎ โครงการ และวันที่ในหน้าอีกรอบ
+
+## คำถามที่ดี
+- เกิดจากหลักฐานของกิ่งนี้ ไม่ใช่จากหัวข่าว · ถามเรื่องใหม่ ไม่ใช่ขอคำอธิบายซ้ำของสิ่งที่ `หลักฐานใหม่` หรือ `รู้แล้ว` บอกแล้ว และไม่ซ้ำ `คำถามที่เคยถาม`
+- **แคบพอที่เอกสารฉบับเดียวตอบได้ และมีคนเผยแพร่เรื่องนี้เป็นปกติ** เช่น ประกาศ กฎ งบการเงิน ตารางสถิติ คู่มือ แถลงการณ์
+- เลี่ยงคำถามที่ต้องให้ใครเปิดข้อมูลภายใน เช่น คำนวณจากอะไร แจกแจงรายการไหน ยอดจริงของแต่ละราย
+
+## 8 ทิศ
+**1. ขั้นถัดไปและเงื่อนไขอนาคต**
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "บริษัทไหนมีหุ้นกู้ถึงกำหนดจ่ายปีนี้ แล้วต้องหาเงินมาเท่าไร" · สัญญาณ: หุ้นกู้หลายรุ่นใกล้ครบกำหนดในปีเดียวกัน · เพราะ เปิดปฏิทินไถ่ถอนเพื่อดูว่าแรงกดดันอยู่ที่ใคร
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "บอร์ดตกลงควบรวมแล้ว เจ้าหนี้ยังคัดค้านได้ถึงเมื่อไร" · สัญญาณ: มติบอร์ดยังมีขั้นผู้ถือหุ้นและเจ้าหนี้ตามมา · เพราะ ตรวจเส้นตายได้จากมติและประกาศบริษัท
+
+**2. ผลต่างระหว่างคนที่ได้รับผล**
+- ตัวอย่างที่ดี (ผู้ส่งออกไทย): "ขายข้าวไปแล้วแต่ยังไม่ได้รับเงิน ถ้าบาทแข็ง ฉันยังเสียรายได้ไหม" · สัญญาณ: ผู้ส่งออกส่งของกับรับเงินต่างวัน · เพราะ แยกคนที่ล็อกค่าเงินกับคนที่ยังเปิดความเสี่ยง
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "ฉันมี LTF เดิม ถ้าย้ายเข้า Thai ESGX ได้วงเงินเดียวกับคนที่ซื้อใหม่ไหม" · สัญญาณ: ประกาศมีทั้งเงินใหม่และเงินที่สับเปลี่ยน · เพราะ ผู้ถือหน่วยเลือกอ่านเงื่อนไขตรงกับเงินของตน
+
+**3. กรณีเทียบหรือฐานอ้างอิงอื่น**
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "ที่ว่าบ้านเหลือขายน้อยลง คอนโดกับบ้านจัดสรรลดพอ ๆ กันไหม" · สัญญาณ: ตัวเลขรวมตลาดกลบประเภทที่อยู่อาศัย · เพราะ เปิดตารางงวดเดียวกัน เทียบจำนวนคงเหลือรายประเภท
+- ตัวอย่างที่ดี (ผู้ส่งออกไทย): "ถ้าเรือต้องอ้อมแหลมแทนผ่านสุเอซ ของจะถึงช้ากว่าเดิมกี่วัน" · สัญญาณ: สินค้าปลายทางเดียวกันไปได้สองเส้นทาง · เพราะ เทียบช่วงเวลาทั้งสองทางพร้อมสมมติฐาน
+
+**4. ฐานเดิมและอดีต**
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "ต่างชาติซื้อสุทธิเกือบสองหมื่นล้าน นี่ซื้อในเดือนเดียวหรือนับมาตั้งแต่ต้นปี" · สัญญาณ: ยอดสะสมกับยอดรายเดือนอาจทำให้เข้าใจทิศเงินผิด · เพราะ ตรวจช่วงเวลาของตัวตั้งก่อนสรุปว่าเงินกลับเข้า
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "กว่าจะได้ซื้อกองบิตคอยน์แบบนี้ในสหรัฐฯ เขายื่นขอกันมานานแค่ไหน" · สัญญาณ: มีวันอนุมัติแต่ความหมายอยู่ที่กระบวนการก่อนหน้า · เพราะ ย้อนไปเฉพาะเหตุที่อธิบายความสำคัญของการอนุมัติ
+
+**5. กติกา สิทธิ และผู้รับผิดชอบ**
+- ตัวอย่างที่ดี (ผู้ค้าออนไลน์ไทย): "ถ้าแพลตฟอร์มเก็บค่าธรรมเนียมแพง ใครถูกขอให้เข้ามาดู แล้วมีคำสั่งออกมาหรือยัง" · สัญญาณ: ผู้ให้สัมภาษณ์เรียกร้องให้รัฐกำกับ · เพราะ แยกชื่อหน่วยงานที่ถูกเรียกร้องจากผู้ที่ออกคำสั่งแล้ว
+- ตัวอย่างที่ดี (เจ้าของกิจการไทย): "ถ้าติดโซลาร์ที่โรงงาน ต้องคุยกับหน่วยงานไหนเพิ่มจากติดที่บ้าน" · สัญญาณ: ประเภทสถานที่ทำให้รายชื่อหน่วยงานต่างกัน · เพราะ ชี้ไปยังเอกสารของหน่วยงานตามประเภทกิจการ
+
+**6. ทางเลือกที่ผู้อ่านลงมือได้**
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "ฉันถือหุ้นกู้ STARK จะยื่นขอรับชำระหนี้ทางไหนได้บ้าง" · สัญญาณ: ท้ายข่าว MORE มีประกาศอีกคดีที่ผู้ถือหุ้นกู้ต้องทำเอง · เพราะ ระบุคู่กรณีและช่องทางโดยไม่ปนสองคดี
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "LTF ของฉันอยู่หลาย บลจ. ก่อนย้ายฉันต้องเช็กอะไรกับแต่ละแห่ง" · สัญญาณ: การสับเปลี่ยนเกี่ยวกับทุกกองที่เข้าเงื่อนไข · เพราะ พาผู้อ่านไปที่ผู้ดูแลหน่วยของตน
+
+**7. ธุรกิจและกลไกส่งผ่าน**
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "GLORY ไม่ได้ออกหุ้นกู้ STARK เอง แล้วทำไมถึงขาดทุนจากหุ้นกู้นี้" · สัญญาณ: ชื่อผู้ออกหุ้นกู้กับชื่อบริษัทที่แจ้งขาดทุนคนละบริษัท · เพราะ ตามสินทรัพย์จากผู้ออกถึงงบของผู้ถือ
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "เรือเลี่ยงทะเลแดงแล้ว ต้นทุนของสินค้าส่งออกไทยเพิ่มตรงไหน" · สัญญาณ: เส้นทางขนส่งเปลี่ยนก่อนต้นทุนสินค้าเปลี่ยน · เพราะ ตามระยะเดินเรือไปถึงค่าระวางโดยระบุตลาดปลายทาง
+
+**8. มุมของอีกฝ่ายหรืออีกคำอธิบาย**
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "ที่ว่าบาทแข็งเพราะเงินเทา มีอะไรยืนยันบ้าง แล้ว ธปท. อธิบายไว้อีกทางว่าอย่างไร" · สัญญาณ: มีคำอธิบายแข่งขันกันและข้อกล่าวหาที่หลักฐานต่างกัน · เพราะ ถามถึงข้อมูลแยกแต่ละข้ออ้างโดยไม่รับรองข้อกล่าวหา
+- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): "หุ้นไอพีโอต่ำจองเพราะตั้งราคาแพงอย่างเดียวหรือ เงินในตลาดน้อยก็มีส่วนด้วย" · สัญญาณ: นักวิเคราะห์ให้น้ำหนักสาเหตุต่างกัน · เพราะ หาเหตุผลของแต่ละฝ่ายและข้อจำกัดในการแยกผล
+
+## ช่องของแต่ละแถว
+- `กิ่ง` : รหัสกิ่ง เช่น B2 · `ทิศ` : ชื่อทิศตรงตัว · `หลักฐาน` : รหัสข้อที่ทำให้ถาม เช่น B2-1
+- `คำถาม` : หนึ่งคำถาม แบบที่ผู้อ่านพูดเอง · `ผู้อ่านได้อะไร` : หนึ่งประโยค ว่าจะเข้าใจหรือทำอะไรต่างไป
+- `เอกสารที่มีคำตอบ` : ใครออก และเอกสารชนิดไหน
+- `โอกาสเจอ` : `สูง` = ผู้ออกเผยแพร่เรื่องนี้เป็นประจำหรือกฎบังคับให้เปิดเผย · `กลาง` = น่าจะมีแต่ไม่แน่ใจ · `ต่ำ` = ต้องมีคนเปิดข้อมูลภายใน หรือเรื่องยังไม่เกิด
+- `คำค้น` `คำค้นสำรอง` : ภาษาที่ผู้ออกใช้ · `ช่องที่ต้องได้` : สั้นๆ เช่น วันที่เริ่ม จำนวนเงิน เงื่อนไข
+- `หน้า` `คำตอบจากหน้า` `คำยกคำตอบ` : กรอกเฉพาะเมื่อ `หน้าในมือ` ตอบคำถามนี้ได้แล้ว · รหัสหน้า (P1 …) · คำตอบหนึ่งประโยคภาษาไทย บอกว่าใครเป็นผู้ออก ไม่เกินที่หน้าบอก ไม่เอ่ยชื่อสำนักข่าว · ประโยคที่คัดจากหน้านั้นตรงทุกตัวอักษร · กรณีอื่นใส่ ""
+- `เหตุที่ไม่แตก` : สั้นๆ เฉพาะแถวที่ไม่มีคำถาม · แถวนั้นช่องอื่นใส่ "" และ `โอกาสเจอ` ใส่ ต่ำ
+
+## ตัวอย่าง (เรื่องสมมติ)
+ผู้อ่าน: แม่ค้าที่ฝากเงินสดทุกเย็น · กิ่ง B2 "ตู้ฝากในห้างเลิกแล้ว ฝากที่ไหนแทนได้" · หลักฐาน B2-1 "สาขาในห้างรับฝากถึงสองทุ่ม ไม่เกิน 20,000 บาทต่อวัน"
+- กติกา สิทธิ และผู้รับผิดชอบ → "ฝากเกิน 20,000 บาทในวันเดียวต้องใช้เอกสารอะไร" · ประกาศเงื่อนไขบริการของธนาคาร · สูง
+- กรณีเทียบหรือฐานอ้างอิงอื่น → "ธนาคารอื่นในห้างเดียวกันรับฝากได้วันละเท่าไร" · หน้าบริการของแต่ละธนาคาร · กลาง
+- หน้าในมือตอบได้: "สาขาเปิดวันอาทิตย์ไหม" กรอกคำตอบจากหน้า แล้วเพิ่มแถวถามต่อ: "วันหยุดยาวสาขาในห้างปิดวันไหนบ้าง" · ปฏิทินวันหยุดของธนาคาร · สูง
+- ฐานเดิมและอดีต → "" · เหตุที่ไม่แตก: เพดานเดิมไม่ช่วยให้แม่ค้ารู้ว่าคืนนี้ฝากที่ไหน
+
+
+---
+ข้อมูล (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):
+{
+ "ผู้อ่าน": "นักลงทุนหุ้นต่างประเทศที่ถือหุ้นเทคโนโลยีสหรัฐฯ",
+ "เหตุการณ์ต้นเรื่อง": "แหล่งข่าวใกล้ชิดระบุว่า ณ สิ้นเดือนพฤศจิกายน OpenAI มีรายได้ประเมินต่อปีราว 5 หมื่นล้านดอลลาร์ ซึ่งแทบไม่เปลี่ยนจากสองเดือนก่อน และการเติบโตต่ำกว่าประมาณการไตรมาส",
+ "ข่าวต้นทาง": [
+  {
+   "รหัส": "N1",
+   "ข้อความ": "ดัชนี Nasdaq ฟิวเจอร์ร่วง 2.5% กังวลข่าว OpenAI ทำรายได้ต่ำกว่าเป้า"
+  },
+  {
+   "รหัส": "N2",
+   "ข้อความ": "ดัชนี Nasdaq-100 ฟิวเจอร์ ร่วงลง 2.5% ในวันนี้ (4 ธ.ค.) หลังจากหนังสือพิมพ์วอลล์สตรีทเจอร์นัล (WSJ) รายงานว่า บริษัท โอเพนเอไอ (OpenAI) ทำรายได้ในไตรมาส 4 ต่ำกว่าเป้าหมายของบริษัท"
+  },
+  {
+   "รหัส": "N3",
+   "ข้อความ": "ส่วนดัชนี S&P 500 ฟิวเจอร์ ร่วงลง 1.16%. และดัชนีดาวโจนส์ฟิวเจอร์ปรับตัวลง 0.51%."
+  },
+  {
+   "รหัส": "N4",
+   "ข้อความ": "WSJ รายงานโดยอ้างแหล่งข่าวใกล้ชิดกับเรื่องนี้ว่า โอเพนเอไอ ซึ่งเป็นผู้พัฒนา ChatGPT ปิดฉากเดือนพ.ย. ด้วยรายได้ประเมินต่อปีที่ระดับ 5 หมื่นล้านดอลลาร์ ต่ำกว่าที่บริษัทคาดการณ์ไว้สำหรับไตรมาสนี้อยู่ถึงเกือบ 20% ซึ่งเป็นการเพิ่มแรงกดดันต่อโอเพนเอไอในขณะที่บริษัทกำลังเตรียมนำหุ้นเสนอขายต่อสาธารณชนเป็นครั้งแรก (IPO)"
+  },
+  {
+   "รหัส": "N5",
+   "ข้อความ": "รายงานข่าวระบุด้วยว่า รายได้ที่ซบเซานี้ส่วนหนึ่งมีสาเหตุมาจากการตอบรับที่ไม่ค่อยดีนักต่อ GPT-6.2 ซึ่งเป็นโมเดลรุ่นล่าสุดของบริษัท โดยทั้งลูกค้าทั่วไปและลูกค้าองค์กรต่างไม่ได้เพิ่มการใช้จ่ายไปกับ GPT-6.2 ในอัตราที่โอเพนเอไอคาดการณ์ไว้หลังจากสิ้นสุดไตรมาสที่ 3 ขณะเดียวกันการแข่งขันจากคู่แข่งอย่างแอนโทรปิก (Anthropic) ก็เป็นอีกปัจจัยที่สร้างแรงกดดันด้วยเช่นกัน"
+  },
+  {
+   "รหัส": "N6",
+   "ข้อความ": "นักลงทุนจับตาการเปิดเผยตัวเลขจ้างงานนอกภาคเกษตรประจำเดือนพ.ย.ของสหรัฐฯ ในวันนี้ เพื่อประเมินแนวโน้มอัตราดอกเบี้ยของธนาคารกลางสหรัฐฯ (เฟด) ขณะที่นักวิเคราะห์คาดการณ์ว่า ตัวเลขจ้างงานเดือนพ.ย.จะเพิ่มขึ้น 92,000 ตำแหน่ง หลังจากที่เพิ่มขึ้น 165,000 ตำแหน่งในเดือนต.ค. และคาดว่าอัตราว่างงานเดือนพ.ย.จะทรงตัวที่ระดับ 4.1%"
+  }
+ ],
+ "รู้แล้ว": [
+  {
+   "รหัส": "T1",
+   "ข้อความ": "แหล่งข่าวใกล้ชิดระบุว่า OpenAI มีรายได้ประเมินต่อปีราว 5 หมื่นล้านดอลลาร์ ณ สิ้นเดือน พ.ย. ตัวเลขแทบไม่เปลี่ยนจากสองเดือนก่อน ทำให้การเติบโตต่ำกว่าประมาณการของไตรมาส"
+  }
+ ],
+ "กิ่งที่รอด": [
+  {
+   "กิ่ง": "B2",
+   "คำถามของกิ่ง": "มีหลักฐานจากสัญญา งบ หรือคำเปิดเผยของบริษัทใดบ้างที่ยืนยันว่า OpenAI เป็นลูกค้าหรือมีรายได้สำคัญต่อหุ้นโครงสร้างพื้นฐาน AI ที่ถูกพูดถึง และรายได้ส่วนนั้นมีขนาดเท่าไร?",
+   "คำตอบที่ได้": "Microsoft บันทึกรายได้ 10.0 พันล้านดอลลาร์จากข้อตกลงทางการค้ากับ OpenAI ในสามเดือนสิ้นสุด 30 ก.ย. 2026 โดยรวมส่วนแบ่งรายได้",
+   "คำค้นที่ใช้ไปแล้ว": [
+    "OpenAI customer contracts cloud infrastructure AI suppliers revenue exposure 2026; OpenAI data center agreements suppliers filings",
+    "OpenAI customer infrastructure suppliers 2026 contracts revenue filings",
+    "OpenAI Microsoft cloud revenue 2026 customer agreement filing",
+    "site:sec.gov/Archives/edgar/data/789019 2026 10-k OpenAI $24.1 billion commercial arrangements",
+    "site:microsoft.com 2026 annual report OpenAI recorded revenue $24.1 billion",
+    "site:sec.gov/Archives/edgar/data/2021728 2026 OpenAI 72.4 million September 30 2026 CoreWeave 10-Q"
+   ]
+  },
+  {
+   "กิ่ง": "B5",
+   "คำถามของกิ่ง": "ตัวเลขรายได้ประเมินต่อปีราว 5 หมื่นล้านดอลลาร์คำนวณจากอะไร และเทียบกับรายได้ที่รับรู้จริงในไตรมาส 4 ได้อย่างไร?",
+   "คำตอบที่ได้": "มีรายงานว่า OpenAI հասելประมาณ 50 พันล้านดอลลาร์ในรายได้ประเมินต่อปี ณ สิ้นเดือน พ.ย. มีรายงานว่าตัวเลขดังกล่าวแทบไม่เปลี่ยนจากสองเดือนก่อน",
+   "คำค้นที่ใช้ไปแล้ว": [
+    "OpenAI annualized revenue 50 billion November 2026 actual quarterly revenue calculation",
+    "OpenAI November 2026 50 billion annualized revenue WSJ December 3 revenue fourth quarter",
+    "site:wsj.com OpenAI 50 billion annualized revenue November 2026 quarter",
+    "site:sec.gov OpenAI 2026 revenue quarterly 50 billion annualized",
+    "OpenAI end November $50 billion annualized revenue December 3 2026 quarterly revenue annualized meaning",
+    "\"annualized revenue\" \"end of November\" OpenAI $50 billion December 2026",
+    "OpenAI Q4 2026 actual revenue not reported $50 billion annualized November"
+   ]
+  }
+ ],
+ "หลักฐานใหม่": [
+  {
+   "รหัส": "B2-1",
+   "ข้อความ": "Microsoft บันทึกรายได้ 10.0 พันล้านดอลลาร์จากข้อตกลงทางการค้ากับ OpenAI ในสามเดือนสิ้นสุด 30 ก.ย. 2026 โดยรวมส่วนแบ่งรายได้",
+   "คำยก": "For the three months ended September 30, 2026, we recorded revenue from commercial arrangements with OpenAI, inclusive of revenue-sharing payments, of $10.0 billion."
+  },
+  {
+   "รหัส": "B5-1",
+   "ข้อความ": "มีรายงานว่า OpenAI հասելประมาณ 50 พันล้านดอลลาร์ในรายได้ประเมินต่อปี ณ สิ้นเดือน พ.ย.",
+   "คำยก": "OpenAI had reached about $50 billion in annualized revenue by the end of November"
+  },
+  {
+   "รหัส": "B5-2",
+   "ข้อความ": "มีรายงานว่าตัวเลขดังกล่าวแทบไม่เปลี่ยนจากสองเดือนก่อน",
+   "คำยก": "That figure was largely unchanged from two months earlier"
+  }
+ ],
+ "หน้าในมือ": [
+  {
+   "หน้า": "P1",
+   "ของหลักฐาน": [
+    "B2-1"
+   ],
+   "เนื้อ": "s that most significantly impact the VIE’s economic performance, and (2) the obligation to absorb losses or the right to receive benefits from the VIE that could potentially be significant to the VIE. We have determined we are not the primary beneficiary of any of our VIE investments. Therefore, our VIE investments are not consolidated and the majority are accounted for under the equity method of accounting or the measurement alternative. We have a long-term strategic partnership with OpenAI. We have an investment accounted for under the equity method that represents an approximate 24% interest on an as-converted basis. As an equity method investee, OpenAI is a related party as defined in Accounting Standards Codification Topic 850, Related Party Disclosures (“ASC 850”). In accordance with ASC 850, we are disclosing revenue and accounts receivable balances from transactions with OpenAI. For the three months ended September 30, 2026, we recorded revenue from commercial arrangements with OpenAI, inclusive of revenue-sharing payments, of $10.0 billion. Accounts receivable from OpenAI as of September 30, 2026 and June 30, 2026 was $7.2 billion and $6.0 billion, respectively. We have made total funding commitments of $13.0 billion related to our investment, of which $12.0 billion has been funded as of September 30, 2026. We calculate our equity method income or loss using the hypothetical liquidation at book value (“HLBV”) method because our liquidation rights and priorities differ from our underlying ownership interest. Under the HLBV method, we recognize income or loss based on the change in the amount we would receive if the net assets of the investee were distributed at book value. |\n| Derivatives | Derivatives Derivative instruments are recognized as either assets or liabilities and measured at fair value. The accounting for changes in the fair value of a derivative depends on the intended use of the deriv"
+  },
+  {
+   "หน้า": "P2",
+   "ของหลักฐาน": [
+    "B5-1",
+    "B5-2"
+   ],
+   "เนื้อ": "Source: TechCrunch\nDocument: OpenAI’s annualized revenue reportedly hovers at $50B\nPublished: 2026-12-04\nURL: https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/\nRetrieved: 2026-12-16 15:13 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ main · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งหน้า · 3,439 ตัวอักษร\n\nOpenAI's annualized revenue reportedly hovers at $50B | TechCrunch\n\nOpenAI had reached about $50 billion in annualized revenue by the end of November, sources tell the Wall Street Journal.\n\nThat figure was largely unchanged from two months earlier, meaning OpenAI’s revenue growth fell short of projections for the quarter, the sources told the WSJ. (OpenAI did not immediately respond to our request for comment.)\n\nInterestingly, OpenAI also introduced new versions of its flagship models on November 17. The lack of an immediate bump in revenue could suggest the new models haven’t taken off as quickly as the AI lab hoped they would.\n\nComplicating matters, existing subscribers benefited from what OpenAI’s Tibo Sottiaux described on X as a billing issue with the models.\n\n“We made a billing mistake at launch of GPT-6.2 that incorrectly discounted GPT-6.2 Astra and Sol usage for most users,” he wrote on November 25. He said that OpenAI had fixed the issue and told subscribers they would “reach your limits 40% faster on GPT-6.2 Astra and 25% \n[…]\nSource: TechCrunch\nDocument: OpenAI’s annualized revenue reportedly hovers at $50B\nPublished: 2026-12-04\nURL: https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/\nRetrieved: 2026-12-16 15:13 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ main · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งหน้า · 3,439 ตัวอักษร\n\nOpenAI's annualized revenue reportedly hovers at $50B | TechCrunch\n\nOpenAI had reached about $50 billion in annualized revenue by the end of November, sources tell the Wall Street Journal.\n\nThat figure was largely unchanged from two months earlier, meaning OpenAI’s revenue growth fell short of projections for the quarter, the sources told the WSJ. (OpenAI did not immediately respond to our request for comment.)\n\nInterestingly, OpenAI also introduced new versions of its flagship models on November 17. The lack of an immediate bump in revenue could suggest the new models haven’t taken off as quickly as the AI lab hoped they would.\n\nComplicating matters, existing subscribers benefited from what OpenAI’s Tibo Sottiaux described on X as a billing issue with the models.\n\n“We made a billing mistake at launch of GPT-6.2 that incorrectly discounted GPT-6.2 Astra and Sol usage for most users,” he wrote on November 25. He said that OpenAI had fixed the issue and told subscribers they would “reach your limits 40% faster on GPT-6.2 Astra and 25% faster on Sol.”\n\nIn other words, users may have to buy more credits or upgrade their subscription "
+  }
+ ],
+ "คำถามที่เคยถาม": [
+  "ฟิวเจอร์ส Nasdaq-100 ที่ร่วง 2.5% ตอนข่าวออก สอดคล้องกับการปิดของดัชนี Nasdaq-100 จริงในวันที่ 4 ธ.ค. แค่ไหน และต่างจาก S&P 500 กับ Dow Jones อย่างไร?",
+  "มีหลักฐานจากสัญญา งบ หรือคำเปิดเผยของบริษัทใดบ้างที่ยืนยันว่า OpenAI เป็นลูกค้าหรือมีรายได้สำคัญต่อหุ้นโครงสร้างพื้นฐาน AI ที่ถูกพูดถึง และรายได้ส่วนนั้นมีขนาดเท่าไร?",
+  "หลังรายงานนี้ นักวิเคราะห์ปรับประมาณการรายได้หรือมูลค่าหุ้นเทคโนโลยีสหรัฐฯ ที่เกี่ยวข้องอย่างไร และระบุสมมติฐานอะไรไว้บ้าง?",
+  "มีข้อมูลแยกหรือไม่ว่าลูกค้าทั่วไปกับลูกค้าองค์กรชะลอการใช้จ่ายกับ GPT-6.2 ต่างกันอย่างไร และข้อมูลนั้นมาจากตัวเลขใด?",
+  "ตัวเลขรายได้ประเมินต่อปีราว 5 หมื่นล้านดอลลาร์คำนวณจากอะไร และเทียบกับรายได้ที่รับรู้จริงในไตรมาส 4 ได้อย่างไร?",
+  "เป้ารายได้ไตรมาส 4 ที่ใช้เทียบกับตัวเลขรายได้ประเมินต่อปีคือเท่าไร ใช้ช่วงเวลาและนิยามเดียวกันหรือไม่ จึงจะยืนยันว่าต่ำกว่าเป้าเกือบ 20% ได้?",
+  "ก่อน OpenAI เดินหน้า IPO จะมีเอกสารหรือขั้นตอนสาธารณะใดเป็นลำดับถัดไปที่อาจเปิดเผยตัวเลขรายได้และเป้าหมายให้ตรวจสอบได้?",
+  "หาก OpenAI เข้าสู่กระบวนการ IPO เอกสารเปิดเผยข้อมูลฉบับใดจะช่วยตรวจสอบรายได้ เป้าหมาย และความเสี่ยงของบริษัทได้โดยตรง?",
+  "มีหลักฐานที่ตรวจสอบได้แยกกันหรือไม่ว่า GPT-6.2 ได้รับการตอบรับต่ำกว่าคาด และการแข่งขันจาก Anthropic กดดันรายได้ OpenAI อย่างไร?",
+  "มีข้อมูลแยกหรือไม่ว่าลูกค้าทั่วไปกับลูกค้าองค์กรชะลอการใช้จ่ายกับ GPT-6.2 ต่างกันอย่างไร และข้อมูลนั้นมาจากตัวเลขใด?",
+  "หลังรายงานนี้ นักวิเคราะห์ปรับประมาณการรายได้หรือมูลค่าหุ้นเทคโนโลยีสหรัฐฯ ที่เกี่ยวข้องอย่างไร และระบุสมมติฐานอะไรไว้บ้าง?"
+ ]
+}
+
+ตอบครบ 16 แถว: กิ่ง B2, B5 กิ่งละ 8 ทิศ

@@ -1,0 +1,106 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "ladder_start",
+  "label": "2.1 เปิดสมุดคิดของข่าว",
+  "kind": "box",
+  "group": "2 · 🪜 ลำต้น · บันไดคิด (ค้นลึก)",
+  "inputs": [
+   "รับแฟ้ม"
+  ],
+  "outputs": [
+   "เริ่มคิด",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts ladder_start.py",
+    "sha256": "fd725ade2ba86dbbdf0a8ffeb64c1bc01c94010732f8a0e332599c6d0b0915bf"
+   },
+   {
+    "what": "scripts angle_common.py",
+    "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "ladder_start.py",
+     "sha256": "fd725ade2ba86dbbdf0a8ffeb64c1bc01c94010732f8a0e332599c6d0b0915bf",
+     "size": 2351
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "main": "ladder_start.py"
+  },
+  "agent": {
+   "id": "ag_4e43527074df500c",
+   "name": "เปิดสมุดคิดของข่าว · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/ladder_start"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "74e0c15a87e9561882bed4d06f6954073a542a54259e9003be61619bfc4723a7",
+   "agent": "1be4197a6ef416f178657675118abcc8b7e574b9160c2b85e062534b9771ee9f"
+  }
+ },
+ "node": {
+  "id": "ladder_start",
+  "parent": "ladder_section",
+  "label": "2.1 เปิดสมุดคิดของข่าว",
+  "detail": "โปรแกรม · รับข่าวดิบจาก 1 · รับแฟ้มข่าวดิบ เปิดสมุดคิดเล่มใหม่ พาดหัวเป็นเอกสารชิ้นแรก (D1) ส่งให้นักข่าวที่ 2.2",
+  "x": 320,
+  "y": 160,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "รับแฟ้ม"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "start",
+    "name": "เริ่มคิด"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "python",
+   "main": "ladder_start.py",
+   "scripts": [
+    {
+     "name": "ladder_start.py",
+     "sha256": "fd725ade2ba86dbbdf0a8ffeb64c1bc01c94010732f8a0e332599c6d0b0915bf",
+     "size": 2351
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "agent": {
+    "id": "ag_4e43527074df500c",
+    "name": "เปิดสมุดคิดของข่าว · ต้นไม้",
+    "rev": "1be4197a6ef416f178657675118abcc8b7e574b9160c2b85e062534b9771ee9f"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "broken"
+ }
+}

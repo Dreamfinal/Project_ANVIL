@@ -1,0 +1,250 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "เรื่องโดยย่อ",
+        "ตลาดหลัก",
+        "เหตุผลตลาด",
+        "ตลาดอื่นที่ได้ผล",
+        "ประเทศที่เกี่ยว",
+        "คุณค่าข่าว",
+        "ข้อที่เด่น",
+        "ระดับ",
+        "เหตุผลระดับ"
+      ],
+      "properties": {
+        "เรื่องโดยย่อ": {
+          "type": "string"
+        },
+        "ตลาดหลัก": {
+          "type": "string"
+        },
+        "เหตุผลตลาด": {
+          "type": "string"
+        },
+        "ตลาดอื่นที่ได้ผล": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ประเทศที่เกี่ยว": {
+          "type": "string"
+        },
+        "คุณค่าข่าว": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ผลกระทบ",
+            "ความทันเวลา",
+            "ความโดดเด่น",
+            "ความขัดแย้ง",
+            "ความไม่คาดคิด",
+            "ความสนใจของคน",
+            "ความเป็นกระแส"
+          ],
+          "properties": {
+            "ผลกระทบ": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความทันเวลา": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความโดดเด่น": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความขัดแย้ง": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความไม่คาดคิด": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความสนใจของคน": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความเป็นกระแส": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ระดับ",
+                "เหตุผล"
+              ],
+              "properties": {
+                "ระดับ": {
+                  "type": "string",
+                  "enum": [
+                    "สูง",
+                    "ปานกลาง",
+                    "ต่ำ",
+                    "ประเมินไม่ได้"
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "ข้อที่เด่น": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "ผลกระทบ",
+              "ความทันเวลา",
+              "ความโดดเด่น",
+              "ความขัดแย้ง",
+              "ความไม่คาดคิด",
+              "ความสนใจของคน",
+              "ความเป็นกระแส"
+            ]
+          }
+        },
+        "ระดับ": {
+          "type": "string",
+          "enum": [
+            "S",
+            "A",
+            "B",
+            "C",
+            "ต่ำกว่า C",
+            "จัดระดับไม่ได้"
+          ]
+        },
+        "เหตุผลระดับ": {
+          "type": "string"
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "ส่งต่อ",
+        "ตัดออก"
+      ]
+    }
+  }
+}

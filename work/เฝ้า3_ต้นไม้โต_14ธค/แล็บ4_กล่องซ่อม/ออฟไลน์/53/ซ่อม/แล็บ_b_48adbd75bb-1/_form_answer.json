@@ -1,0 +1,61 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B9",
+        "ผล": "ได้บางส่วน",
+        "คำตอบสั้น": "NVIDIA รายงานรายได้ Data Center ไตรมาส 3 ปีงบประมาณ 2027 ที่ 107.6 พันล้านดอลลาร์ แสดงว่าความต้องการส่วนหนึ่งกลายเป็นยอดขายแล้ว แต่ตัวเลขนี้เป็นรายได้ที่เกิดขึ้น ไม่ใช่คำสั่งซื้อในอนาคต บริษัทระบุคำมั่นบริการคลาวด์กับ neocloud 32 พันล้านดอลลาร์ แต่ส่วนใหญ่ยังไม่เริ่มมีผลจนกว่าคู่ค้าจะจัดหาเงินทุน ติดตั้งกำลังประมวลผล และผ่านเงื่อนไขพร้อมใช้งาน จึงยังระบุวันรับรู้รายได้จากคำมั่นเหล่านี้ไม่ได้",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "เกิดอะไรขึ้น",
+            "ข้อความ": "NVIDIA รายงานรายได้ Data Center ไตรมาส 3 ปีงบประมาณ 2027 ที่ 107.6 พันล้านดอลลาร์ เพิ่มขึ้น 110% จากปีก่อน และ 21% จากไตรมาสก่อน เป็นรายได้ที่เกิดขึ้นแล้วจากการขายสินค้าและโซลูชัน Data Center",
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm",
+            "คำยก": "Data Center revenue for the third quarter was a record $107.6 billion, up 110% from a year ago and up 21% sequentially.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ต่อไปต้องจับตา",
+            "ข้อความ": "NVIDIA ระบุคำมั่นบริการคลาวด์กับ neocloud รวม 32 พันล้านดอลลาร์ ณ 25 ต.ค. 2026 โดยทั่วไปมีระยะเวลาหกปี แต่คำมั่นมีเงื่อนไข และส่วนใหญ่ยังไม่เริ่มมีผลจนกว่าคู่ค้าจะจัดหาเงินทุน ติดตั้งกำลังประมวลผล และผ่านเงื่อนไขพร้อมใช้งาน บริษัทอาจได้ส่วนแบ่งรายได้จากลูกค้าบุคคลที่สามเมื่อเข้าเกณฑ์ แต่ไม่ได้ระบุวันแน่นอนที่จะรับรู้รายได้นั้น",
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+            "คำยก": "Our commitments take effect only if the neoclouds secure financing to purchase the data center infrastructure products and the related compute capacity is deployed, made operational, and accepted by us.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ตัวเลขเทียบ",
+            "ข้อความ": "NVIDIA ระบุภาระผูกพันด้านอุปทานและกำลังการผลิต 390 พันล้านดอลลาร์เพื่อจัดหาส่วนประกอบและผลิตภัณฑ์สำหรับความต้องการระยะยาว ตัวเลขนี้เป็นคำมั่นของ NVIDIA กับซัพพลายเออร์ ไม่ใช่ยอดคำสั่งซื้อจากลูกค้าหรือรายได้ที่รับรู้แล้ว",
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+            "คำยก": "increasing supply commitments to $390 billion and had $8 billion of prepaid assets with certain suppliers as of October 25, 2026.",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Nvidia 2026 orders revenue data center demand cloud investment commitments December 2026 filing"
+        ],
+        "ช่องว่าง": "เอกสารที่ตรวจยืนยันรายได้ที่เกิดขึ้นแล้วและคำมั่นที่ยังมีเงื่อนไข แต่ไม่ได้แจกแจงคำสั่งซื้อจากลูกค้าที่จะกลายเป็นยอดขายในอนาคต หรือระบุวันรับรู้รายได้จากคำมั่น neocloud แต่ละรายการ"
+      }
+    ],
+    "ต้นฉบับ": [
+      {
+        "กิ่ง": "B9",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+        "แหล่ง": "U.S. Securities and Exchange Commission (SEC)",
+        "ชื่อเอกสาร": "NVIDIA Corporation, Form 10-Q สำหรับไตรมาสสิ้นสุด 25 ตุลาคม 2026",
+        "วันที่เผยแพร่": "2026-12-09",
+        "ชนิดแหล่ง": "ปฐมภูมิ",
+        "คำขึ้นต้น": "UNITED STATES SECURITIES AND EXCHANGE COMMISSION",
+        "คำปิดท้าย": "Date: December 9, 2026"
+      },
+      {
+        "กิ่ง": "B9",
+        "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm",
+        "แหล่ง": "U.S. Securities and Exchange Commission (SEC)",
+        "ชื่อเอกสาร": "NVIDIA Corporation Q3 FY2027 CFO Commentary",
+        "วันที่เผยแพร่": "2026-11-17",
+        "ชนิดแหล่ง": "ปฐมภูมิ",
+        "คำขึ้นต้น": "",
+        "คำปิดท้าย": ""
+      }
+    ]
+  }
+}

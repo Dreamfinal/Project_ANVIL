@@ -1,0 +1,100 @@
+{
+  "ข่าว": "be66bfcf77",
+  "ลิงก์ข่าว": "https://www.cnbc.com/2026/12/14/facebook-instagram-down-meta-outage.html",
+  "เว็บต้นทาง": "cnbc.com",
+  "ไฟล์เดิม": "cnbc-be66bfcf77.md",
+  "ชื่อที่ห้ามเอ่ย": [
+    "ryt9",
+    "อินโฟเควสท์",
+    "infoquest",
+    "cnbc",
+    "cnbc.com",
+    "Lim Hui Jie"
+  ],
+  "ผ่าน": true,
+  "บัตรคิว": "คิวข",
+  "เหตุผลบัตรคิว": "ผ่านด่าน แต่ไม่ติดกระแส และ News Value ข้ออื่นมีไม่ถึง 3 ข้อ (โดดเด่น, ความสนใจของคน)",
+  "คิว": "QB2 · คิวข",
+  "News Value": {
+    "ผลกระทบ": {
+      "มี": true,
+      "การขยับ": [],
+      "ชนิดที่เก็บ": {
+        "กฎหรือบทลงโทษตลาดหุ้นไทย": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "บริษัทเทคระดับโลก": {
+          "มี": true,
+          "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp",
+          "เป็นเรื่องหลักของข่าว": true
+        },
+        "ราคาตลาดขยับเกิน 2% ในวันเดียว": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "บริการล่มหรือข้อมูลผู้ใช้รั่ว": {
+          "มี": true,
+          "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp",
+          "เป็นเรื่องหลักของข่าว": true
+        }
+      }
+    },
+    "ทันเวลา": {
+      "มี": false,
+      "เวลาข่าว": "2026-12-14 13:25 (เวลาไทย · เผยแพร่)"
+    },
+    "โดดเด่น": {
+      "มี": true,
+      "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp"
+    },
+    "ขัดแย้ง": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ผิดจากที่มีคนคาดไว้": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ความสนใจของคน": {
+      "มี": true,
+      "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp"
+    },
+    "กระแส": {
+      "มี": false,
+      "เรื่อง": []
+    }
+  },
+  "มีที่มา": {
+    "มี": true,
+    "ยกคำ": "According to outage-tracking website Downdetector, more than 180,000 reports of problems with Instagram were seen from about 12 a.m. ET Monday, while about 40,000 problem reports were for Facebook starting from about 12.a.m ET."
+  },
+  "นโยบาย": {
+    "ชนิด": "บริษัทเทคระดับโลก",
+    "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp",
+    "เรื่องหลัก": {
+      "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp",
+      "ขั้น": "ทำแล้วหรือประกาศผลแล้ว"
+    },
+    "วงเงิน": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ทองคำ": false,
+    "เหตุกับผู้ใช้": {
+      "เกิดอะไร": "บริการหยุดหรือใช้ไม่ได้แล้ว",
+      "ผู้ใช้คือใคร": "คนไทยใช้ได้โดยตรง",
+      "ท่อน": 1,
+      "ยกคำ": "Meta outage disrupts Instagram, Facebook and WhatsApp"
+    },
+    "โปรแกรมตัดสินเอง": "",
+    "ผล": "เก็บ",
+    "เหตุ": ""
+  },
+  "เส้นราคาตลาด %": 2.0,
+  "title": "Meta outage disrupts Instagram, Facebook and WhatsApp",
+  "เรื่องเดียวกับ": "",
+  "มีอะไรใหม่": ""
+}

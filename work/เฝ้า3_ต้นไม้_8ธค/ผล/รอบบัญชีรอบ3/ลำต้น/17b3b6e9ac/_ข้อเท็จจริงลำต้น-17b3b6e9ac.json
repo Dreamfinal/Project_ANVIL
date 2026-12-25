@@ -1,0 +1,77 @@
+{
+ "ข่าว": "17b3b6e9ac",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.nasdaq.com/press-release/anthropic-pbc-join-nasdaq-100-indexr-inclusion-coincide-annual-december",
+   "ผู้ออกเอกสาร": "Nasdaq, Inc.",
+   "ชื่อเอกสาร": "Anthropic, PBC to Join the Nasdaq-100 Index®; Inclusion to Coincide with Annual December Reconstitution",
+   "วันที่เผยแพร่": "3 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.nasdaq.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.anthropic.com/news/ipo-close?int_medium=2026-11-21&int_source=bussol",
+   "ผู้ออกเอกสาร": "Anthropic, PBC",
+   "ชื่อเอกสาร": "Anthropic announces closing of initial public offering, including full exercise of underwriters’ option to purchase additional shares, and closing of concurrent private placement",
+   "วันที่เผยแพร่": "20 พ.ย. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://chartexchange.com/symbol/nasdaq-ant/historical/",
+   "ผู้ออกเอกสาร": "ChartExchange",
+   "ชื่อเอกสาร": "ANT Historical Prices",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-chartexchange.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Nasdaq ประกาศเมื่อ 3 ธ.ค. 2026 ว่า Anthropic จะเป็นหุ้นส่วนประกอบของ Nasdaq-100 โดยมีผลก่อนเปิดตลาดวันจันทร์ที่ 21 ธ.ค. 2026",
+   "แหล่ง": "S1",
+   "คำยก": "Nasdaq (Nasdaq: NDAQ) today announced that Anthropic, PBC (Nasdaq: ANT) will become a component of the Nasdaq-100 Index® as part of the regularly scheduled annual December reconstitution, effective prior to market open on Monday, December 21, 2026.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Anthropic ระบุว่าหุ้น Class A เริ่มซื้อขายใน Nasdaq Global Select Market เมื่อ 19 พ.ย. 2026 ภายใต้สัญลักษณ์ ANT",
+   "แหล่ง": "S2",
+   "คำยก": "Anthropic’s Class A common stock began trading on the Nasdaq Global Select Market on November 19, 2026 under the symbol “ANT.”",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ข้อมูลราคาปิดหุ้น ANT ระบุว่าอยู่ที่ 111.78 ดอลลาร์ใน 2 ธ.ค. และ 115.83 ดอลลาร์ใน 7 ธ.ค. 2026",
+   "แหล่ง": "S3",
+   "คำยก": "| 2026-12-07 | 118.60 | 120.04 | 113.75 | 115.83 | -8.071% | 111,527,310 | 0.000% | … | 2026-12-02 | 106.90 | 114.77 | 106.31 | 111.78 | +0.921% | 131,169,036 | +3.623% |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "Nasdaq ระบุว่า Nasdaq-100 มีผลิตภัณฑ์ลงทุนติดตามมากกว่า 200 รายการ ซึ่งมีสินทรัพย์ภายใต้การจัดการทั่วโลกกว่า 800 พันล้านดอลลาร์",
+   "แหล่ง": "S1",
+   "คำยก": "The Nasdaq-100 Index® — which measures the performance of 100 of the largest Nasdaq-listed non-financial companies — is tracked by more than 200 investment products with over $800 billion in assets under management globally.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

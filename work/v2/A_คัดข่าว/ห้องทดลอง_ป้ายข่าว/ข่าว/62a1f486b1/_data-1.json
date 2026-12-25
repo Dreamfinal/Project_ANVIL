@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861553",
+    "title": "รัฐบาลทรัมป์ถกบิ๊กเทค ขีดเส้นคุมเข้มความปลอดภัย AI"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_813f2b16ef9415f791c4",
+        "label": "https://www.ryt9.com/s/iq/12861557",
+        "at": "2026-12-04T09:58:38.453000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861557"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a954ca7cb121fe12e439",
+        "label": "https://www.ryt9.com/s/iq/12861559",
+        "at": "2026-12-04T09:58:37.369000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861559"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_cd25692dd9cd21dba843",
+        "label": "https://www.ryt9.com/s/iq/12861569",
+        "at": "2026-12-04T09:58:36.063000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861569"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

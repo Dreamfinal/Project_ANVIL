@@ -1,0 +1,281 @@
+# เนื้อหาหลักของหน้า HTML (2 ธ.ค. 2569 คุณBig "เอาแต่เนื้อข่าว ไม่เอาปุ่มกดข้างนอก" + "ส่วนด้านข้างด้วย" + "ทำทาง ก"):
+# 1) กรอบ <article> 2) กรอบ <main>/role=main 3) หน้าไม่มีกรอบ (เช่น เว็บข่าวบางเว็บ) = กล่องที่มีย่อหน้า <p> มากที่สุด
+# ในกรอบที่ได้ ทิ้งส่วนย่อยที่เป็นเมนู ส่วนด้านข้าง ปุ่มแชร์ โฆษณา แท็ก ข่าวอื่น หาไม่ได้ = เก็บทั้งหน้าเหมือนเดิม ข้อความที่เหลือตรงตัวจากหน้าเว็บ
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+SIDE_TAGS = {"nav", "aside", "footer", "form", "button", "script", "style", "noscript", "template", "svg", "iframe"}
+SIDE_ROLES = {"navigation", "complementary", "search", "banner", "contentinfo"}
+SIDE_WORDS = re.compile(r"(?:^|[\s_-])(breadcrumbs?|share\w*|social\w*|sidebar|side-?nav|related\w*|toolbar|ads?|advert\w*|slot|"
+                        r"tags?(?!-\d)|tag-?list|newsletter|subscribe\w*|recommend\w*|popular|latest|comments?|cookies?|consent\w*)(?:$|[\s_-])", re.I)
+BLOCK_SHARE = 0.5  # กล่องที่เลือกต้องมีข้อความย่อหน้าอย่างน้อยครึ่งหนึ่งของทั้งหน้า ไม่งั้นเนื้ออาจกระจายหลายกล่อง เก็บทั้งหน้าแทน
+
+
+class MainPart(html.parser.HTMLParser):
+    """เก็บ HTML ของกรอบแรกที่ pick(tag, attrs) เลือก โดยทิ้งส่วนย่อยที่ไม่ใช่เนื้อ
+    แท็กปิดที่ไม่มีแท็กเปิดคู่กัน (เช่น </p> เกินในหน้าข่าวบางเว็บ) ไม่นับ ไม่งั้นกรอบจบก่อนเนื้อข่าวหมด"""
+
+    def __init__(self, pick):
+        super().__init__(convert_charrefs=False)
+        self.pick = pick
+        self.out, self.stack, self.drop, self.found, self.done = [], [], 0, False, False  # stack: [(แท็ก, ทิ้งไหม)]
+
+    @property
+    def depth(self) -> int:
+        return len(self.stack)
+
+    def keep(self) -> bool:
+        return self.depth > 0 and not self.drop and not self.done
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if self.done:
+            return
+        if not self.depth:
+            if tag not in VOID_TAGS and self.pick(tag, a):
+                self.stack, self.found = [(tag, False)], True
+            return
+        if tag in VOID_TAGS:
+            if self.keep():
+                self.out.append(self.get_starttag_text())
+            return
+        side = not self.drop and (tag in SIDE_TAGS or a.get("role") in SIDE_ROLES
+                                  or bool(SIDE_WORDS.search(f"{a.get('class', '')} {a.get('id', '')}")))
+        if not self.drop and not side:
+            self.out.append(self.get_starttag_text())
+        self.stack.append((tag, side))
+        self.drop += side
+
+    def handle_startendtag(self, tag, attrs):
+        if not self.depth and not self.done and tag not in VOID_TAGS:
+            self.pick(tag, {k: (v or "") for k, v in attrs})  # นับแท็กให้ตรงกับ Blocks (กล่องว่างแบบ <x/> ไม่ถูกเลือก)
+        if self.keep():
+            self.out.append(self.get_starttag_text())
+
+    def handle_endtag(self, tag):
+        if not self.depth or self.done or tag in VOID_TAGS:
+            return
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                break
+        else:
+            return  # ไม่มีแท็กเปิดคู่กัน
+        while len(self.stack) > i:
+            t, side = self.stack.pop()
+            if not self.stack:
+                self.done = True
+            elif side:
+                self.drop -= 1
+            elif not self.drop:
+                self.out.append(f"</{t}>")
+
+    def handle_data(self, data):
+        if self.keep():
+            self.out.append(data)
+
+    def handle_entityref(self, name):
+        if self.keep():
+            self.out.append(f"&{name};")
+
+    def handle_charref(self, name):
+        if self.keep():
+            self.out.append(f"&#{name};")
+
+
+class Blocks(html.parser.HTMLParser):
+    """นับข้อความใน <p> ที่เป็นลูกตรงของแต่ละกล่อง แล้วจำกล่องที่มีมากที่สุด (ลำดับกล่องตามแท็กเปิด)"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack, self.count, self.score, self.total, self.skip = [], 0, {}, 0, 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in VOID_TAGS:
+            return
+        a = {k: (v or "") for k, v in attrs}
+        side = tag in SIDE_TAGS or a.get("role") in SIDE_ROLES or bool(SIDE_WORDS.search(f"{a.get('class', '')} {a.get('id', '')}"))
+        self.count += 1
+        self.stack.append((tag, self.count, side))
+        self.skip += side
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                for _, _, side in self.stack[i:]:
+                    self.skip -= side
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        n = len(data.strip())
+        if not n or self.skip:
+            return
+        for i in range(len(self.stack) - 1, 0, -1):
+            if self.stack[i][0] == "p":
+                self.score[self.stack[i - 1][1]] = self.score.get(self.stack[i - 1][1], 0) + n
+                self.total += n
+                return
+
+
+# ตัดรายการลิงก์ล้วน (2 ธ.ค. 2569 คุณBig "ทำทาง ข" หลังหน้า bls.gov ติดเมนูซ้ายและเมนูบนมาในกรอบ main):
+# ไม่ดูชื่อกล่อง ดูหน้าตา: กล่องที่มีลิงก์ตั้งแต่ LINK_MIN อันและข้อความเกือบทั้งหมด (LINK_SHARE) อยู่ในลิงก์ = เมนู ตัดทิ้ง
+# กล่องที่ไม่เหลือตัวอักษรเลย (เช่น ตารางจัดหน้าที่ว่างหลังตัดเมนู) ก็ตัดทิ้ง ข้อความที่เหลือยังตรงตัวจากหน้าเว็บ
+LINK_MIN = 5
+LINK_SHARE = 0.75  # การ์ดข่าวอื่น (หัวข้อเป็นลิงก์ + เวลา) ลิงก์ราว 85–90% ของข้อความ · เนื้อข่าวที่มีลิงก์แทรกต่ำกว่านี้มาก
+INLINE_TAGS = {"a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd", "label", "mark", "q", "s", "samp",
+               "small", "span", "strong", "sub", "sup", "time", "u", "var", "font"}
+LAYOUT_SIGNS = {"table", "ul", "ol", "dl", "section", "article", "h1", "h2", "h3", "blockquote"}  # ช่องที่มีของพวกนี้ = ตารางจัดหน้า (ย่อหน้า <p> ในช่องยังเป็นตารางข้อมูลได้)
+TABLE_PARTS = {"table", "thead", "tbody", "tfoot", "tr", "td", "th"}
+
+
+class Tree(html.parser.HTMLParser):
+    """แปลง HTML ของกรอบเนื้อหาเป็นต้นไม้ [แท็ก, แท็กเปิดเดิม, ลูก] เพื่อนับข้อความในลิงก์ทีละกล่อง"""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.root = ["", "", [], {}]
+        self.stack = [self.root]
+
+    def handle_starttag(self, tag, attrs):
+        node = [tag, self.get_starttag_text(), [], {k: (v or "") for k, v in attrs}]
+        self.stack[-1][2].append(node)
+        if tag not in VOID_TAGS:
+            self.stack.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        self.stack[-1][2].append(self.get_starttag_text())
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, 0, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        self.stack[-1][2].append(data)
+
+    def handle_entityref(self, name):
+        self.stack[-1][2].append(f"&{name};")
+
+    def handle_charref(self, name):
+        self.stack[-1][2].append(f"&#{name};")
+
+
+def cut_links(fragment: str, side: bool = False) -> str:
+    """HTML ของกรอบเนื้อหาที่ตัดกล่องลิงก์ล้วนและกล่องว่างออกแล้ว · side=True ตัดเมนู/ส่วนด้านข้างตามชื่อแท็กด้วย (ใช้กับทั้งหน้า)"""
+    try:
+        t = Tree()
+        t.feed(fragment)
+        t.close()
+    except Exception:  # noqa: BLE001  โครงเสีย = ใช้ของเดิม
+        return fragment
+
+    def size(s: str) -> int:
+        return len(html.unescape(s).strip())
+
+    def has_block(node) -> bool:
+        """ตารางนี้มีกล่องใหญ่ (ย่อหน้า รายการ ตารางซ้อน) อยู่ในช่อง = ตารางจัดหน้า ไม่ใช่ตารางข้อมูล"""
+        return any(not isinstance(k, str) and (k[0] in LAYOUT_SIGNS or k[0] not in {"table"} and has_block(k)) for k in node[2])
+
+    def walk(node, in_a: bool, layout: bool) -> tuple:
+        """(HTML ที่เหลือ, ตัวอักษรทั้งหมด, ตัวอักษรในลิงก์, จำนวนลิงก์ที่มีตัวอักษร) นับจากของเดิมก่อนตัด เพื่อให้กล่องแม่ของเมนูถูกตัดทั้งก้อน"""
+        tag, start, kids, a = node
+        if side and tag not in {"", "html", "body"} and (tag in SIDE_TAGS or a.get("role") in SIDE_ROLES
+                             or SIDE_WORDS.search(f"{a.get('class', '')} {a.get('id', '')}")):
+            return "", 0, 0, 0
+        here_a = in_a or tag == "a"
+        if tag == "table":
+            layout = has_block(node)
+        out, total, inlink, links = [], 0, 0, 0
+        for k in kids:
+            if isinstance(k, str):
+                n = size(k) if not k.startswith("<") else 0
+                total += n
+                inlink += n if here_a else 0
+                out.append(k)
+                continue
+            h, n, m, c = walk(k, here_a, layout and k[0] != "table")
+            total, inlink, links = total + n, inlink + m, links + c
+            out.append(h)
+        if tag == "a" and not in_a and total:
+            links += 1
+        if tag and tag not in VOID_TAGS:
+            kept = "".join(out)
+            if tag not in INLINE_TAGS and (links >= LINK_MIN and inlink >= LINK_SHARE * total
+                                           or not size(re.sub(r"<[^>]*>", "", kept)) and tag not in {"td", "th"} and "<img" not in kept):
+                return "", total, inlink, links
+            if layout and tag in TABLE_PARTS:  # ตารางจัดหน้า: เก็บแต่ของข้างใน ไม่ให้กลายเป็นตาราง | | ว่าง ๆ
+                return f"<div>{kept}</div>", total, inlink, links
+            return f"{start}{kept}</{tag}>", total, inlink, links
+        return (start if tag else "") + "".join(out), total, inlink, links
+
+    return walk(t.root, False, False)[0]
+
+
+def decode_page(raw: bytes, kind: str) -> str:
+    """ถอดรหัสหน้าเว็บแบบเดียวกับ fetch_text.html_text"""
+    m = re.search(r"charset=([\w-]+)", kind, re.I) or re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)", raw[:4000], re.I)
+    enc = (m.group(1).decode() if isinstance(m.group(1), bytes) else m.group(1)) if m else None
+    try:
+        return raw.decode(enc or "utf-8")
+    except (LookupError, UnicodeDecodeError):
+        return raw.decode("utf-8", "replace")
+
+
+def part_text(page: str, pick) -> str:
+    try:
+        p = MainPart(pick)
+        p.feed(page)
+        p.close()
+    except Exception:  # noqa: BLE001  หน้าเว็บโครงเสีย
+        return ""
+    if not p.found:
+        return ""
+    kept = "".join(p.out)
+    text = ft.html_text(cut_links(kept).encode("utf-8"), "text/html; charset=utf-8").strip()
+    if len(text) < MAIN_MIN:  # ตัดลิงก์แล้วแทบไม่เหลือ = หน้ารวมลิงก์ข่าว (เช่น หน้าหมวดข่าว) ใช้กรอบเดิมแบบไม่ตัดลิงก์
+        text = ft.html_text(kept.encode("utf-8"), "text/html; charset=utf-8").strip()
+    return text if len(text) >= MAIN_MIN else ""
+
+
+def densest_box(page: str):
+    """ตัวเลือกกล่องที่มีย่อหน้ามากที่สุด หรือ None"""
+    try:
+        b = Blocks()
+        b.feed(page)
+        b.close()
+    except Exception:  # noqa: BLE001
+        return None
+    if not b.score:
+        return None
+    best, n = max(b.score.items(), key=lambda kv: kv[1])
+    if n < MAIN_MIN or n < BLOCK_SHARE * b.total:
+        return None
+    seen = [0]
+
+    def pick(tag, attrs):
+        seen[0] += 1
+        return seen[0] == best
+    return pick
+
+
+def main_text(page: str) -> tuple:
+    """(ข้อความของกรอบเนื้อหาหลัก, วิธีที่ใช้) หรือ ("", "") ถ้าหาไม่ได้หรือสั้นเกินไป"""
+    text, how = part_text(page, lambda tag, a: tag == "article"), "กรอบ article"
+    if not text:
+        text, how = part_text(page, lambda tag, a: tag == "main" or a.get("role") == "main"), "กรอบ main"
+    if not text:
+        pick = densest_box(page)
+        text, how = (part_text(page, pick), "กล่องที่มีย่อหน้ามากที่สุด") if pick else ("", "")
+    if not text:  # หาไม่เจอทั้ง 3 แบบ (เช่น เว็บข่าวบางเว็บ: <article> เป็นแค่การ์ดข่าวล่าสุด เนื้อข่าวไม่อยู่ใน <p>) = ทั้งหน้า แต่ตัดเมนู ส่วนด้านข้าง และรายการลิงก์
+        text, how = ft.html_text(cut_links(page, side=True).encode("utf-8"), "text/html; charset=utf-8").strip(), "ทั้งหน้า"
+        text = text if len(text) >= MAIN_MIN else ""
+    if not text:
+        return "", ""
+    # หัวข่าวบางเว็บอยู่นอกกรอบเนื้อหาหลัก (เช่น drt.go.th): ใส่ชื่อหน้า (<title>) ไว้บรรทัดแรก ตรงตัวจากหน้าเว็บ
+    m = re.search(r"<title[^>]*>(.*?)</title>", page, re.I | re.S)
+    title = ft.html_text(m.group(1).encode("utf-8"), "text/html; charset=utf-8").strip() if m else ""
+    flat = lambda s: " ".join(s.split())
+    return (f"{title}\n\n{text}" if title and flat(title) not in flat(text) else text), how  # ชื่อหน้าคงช่องว่างตามหน้าเว็บ
+
+
+FT_SHA = "627b2c5defdd2b513832b110d2acbfb2f73faba6a8f4d66147cb3ab18f785ed2"
+FT_B64 = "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"

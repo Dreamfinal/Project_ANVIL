@@ -1,0 +1,26 @@
+{
+  "ข่าว": "d9dd47172e",
+  "รอซ่อม": [
+    {
+      "รหัส": "B27-3",
+      "กิ่ง": "B27",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุในรายงานประจำปี 2025 ว่าโรงงานแห่งที่สองกำลังติดตั้งระบบเพื่อผลิตเทคโนโลยี 3 นาโนเมตรและที่ล้ำหน้ากว่า และเริ่มก่อสร้างโรงงานแห่งที่สามในปี 2025",
+      "คำยก": "The construction of the second facility has been completed and it is in the process of installing facility systems to produce 3-nanometer and more advanced technologies.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://investor.tsmc.com/static/annualReports/2025/english/index.html",
+      "เหตุ": "คำยกไม่พบในหน้าที่ดึงมา (ท่อน \"The construction of the second facility has been completed and it is in the process of installing facility systems to pr\" ไม่พบในต้นฉบับ)",
+      "ซ่อมด้วย": "หาคำยก",
+      "ท่อนในหน้า": [
+        "In Japan, our first specialty technology fab in Kumamoto began volume production at the end of 2024, with very good yield. We are now planning to use 3nm process technology for production at JASM's second fab, currently under construction in Kumamoto, to meet strong demand driven by AI. In Europe, we are progressing smoothly with our plans to build a specialty technology fab in Dresden, Germany, focusing on automotive and industrial applications.",
+        "We are also developing advanced packaging and 3D chip stacking technologies, including CoWoS®, InFO, TSMC-SoIC® (System on Integrated Chips) and TSMC-COUPETM (Compact Universal Photonic Engine), to enable large-scale interconnectivity for lower power consumption at affordable costs to support our customers’ needs.",
+        "We believe our advanced process technologies, specialty technologies, and advanced packaging and chip stacking solutions lead the industry in addressing the insatiable demand for energy-efficient computing, and will further extend our technology leadership position well into the future.",
+        "Our first fab has already successfully entered high volume production in 4Q’24, with good yield. We are pulling forward the production schedule of our second fab, and expect to enter high volume manufacturing in the second half of 2027. Construction of our third fab has also begun in 2025."
+      ]
+    }
+  ],
+  "นักเจาะตอบ": {
+    "B27": "ได้บางส่วน",
+    "B28": "ได้บางส่วน"
+  }
+}

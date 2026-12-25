@@ -1,0 +1,37 @@
+## ข้อที่ต้องซ่อม (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ)
+[
+ {
+  "รหัส": "B6-1",
+  "ข้อความเดิม": "Quartz อ้างรายงาน WSJ ว่า OpenAI ปิดเดือนพฤศจิกายนด้วยรายได้ประเมินต่อปี 50,000 ล้านดอลลาร์ โดยตัวเลขนี้รวมรายได้จากสมาชิกที่ยังใช้งานอยู่กับการประมาณการใช้ผลิตภัณฑ์ล่าสุดออกไปเต็มปี",
+  "คำยกเดิม": "The ChatGPT maker closed November with $50 billion in annualized revenue … OpenAI's annualized figure adds up revenue from subscriptions that are currently active and a full-year extrapolation of how customers have recently been using its products.",
+  "ทำไมต้องซ่อม": "ข้อความมีชื่อสำนักข่าว (WSJ) แต่คำยกตรงแล้ว",
+  "เอกสาร": {
+   "ผู้ออก": "Quartz",
+   "ชื่อ": "OpenAI is missing its year-end revenue target as its latest AI model disappoints",
+   "วันที่": "2026-12-04"
+  },
+  "ท่อนในหน้า": [
+   "The ChatGPT maker closed November with $50 billion in annualized revenue, nearly 20% short of what it had projected internally for the quarter and roughly flat from two months before, according to The Wall Street Journal, citing unnamed sources. OpenAI's annualized figure adds up revenue from subscriptions that are currently active and a full-year extrapolation of how customers have recently been using its products.",
+   "Chief Financial Officer Sarah Friar said in a November interview that OpenAI wrapped up the third quarter with annualized revenue of nearly $50 billion, according to The Wall Street Journal.",
+   "OpenAI had told investors in October that it expected annualized revenue of $70 billion or more by the end of 2026, up from about $50 billion at the end of September. At the time, the company was discussing a roughly $30 billion round at a valuation above $1.4 trillion.",
+   "ChatGPT advertising recently reached $3 billion in annualized revenue, the company said. Ads in ChatGPT launched in February and reached $1 billion on an annualized basis in 200 days or fewer, according to CNBC. OpenAI also plans to release models tailored for fields like cybersecurity and to extend advertising to a broader audience."
+  ]
+ },
+ {
+  "รหัส": "B6-2",
+  "ข้อความเดิม": "Quartz อ้าง WSJ ว่าตัวเลขเดือนพฤศจิกายนต่ำกว่าเป้าภายในของไตรมาสเกือบ 20% แต่ไม่ระบุจำนวนเงินหรือนิยามของเป้านั้น ในบทความเดียวกัน Quartz ระบุว่า OpenAI เคยแจแจ้งนักลงทุนในเดือนตุลาคมว่าคาดรายได้ประเมินต่อปีอย่างน้อย 70,000 ล้านดอลลาร์ภายในสิ้นปี 2026; ยังไม่มีข้อมูลยืนยันว่าเป้านี้ตรงกับเป้าไตรมาสที่ใช้คำนวณส่วนต่าง",
+  "คำยกเดิม": "nearly 20% short of what it had projected internally for the quarter … OpenAI had told investors in October that it expected annualized revenue of $70 billion or more by the end of 2026",
+  "ทำไมต้องซ่อม": "ข้อความมีชื่อสำนักข่าว (WSJ) แต่คำยกตรงแล้ว",
+  "เอกสาร": {
+   "ผู้ออก": "Quartz",
+   "ชื่อ": "OpenAI is missing its year-end revenue target as its latest AI model disappoints",
+   "วันที่": "2026-12-04"
+  },
+  "ท่อนในหน้า": [
+   "OpenAI had told investors in October that it expected annualized revenue of $70 billion or more by the end of 2026, up from about $50 billion at the end of September. At the time, the company was discussing a roughly $30 billion round at a valuation above $1.4 trillion.",
+   "The ChatGPT maker closed November with $50 billion in annualized revenue, nearly 20% short of what it had projected internally for the quarter and roughly flat from two months before, according to The Wall Street Journal, citing unnamed sources. OpenAI's annualized figure adds up revenue from subscriptions that are currently active and a full-year extrapolation of how customers have recently been using its products.",
+   "Chief Financial Officer Sarah Friar said in a November interview that OpenAI wrapped up the third quarter with annualized revenue of nearly $50 billion, according to The Wall Street Journal.",
+   "ChatGPT advertising recently reached $3 billion in annualized revenue, the company said. Ads in ChatGPT launched in February and reached $1 billion on an annualized basis in 200 days or fewer, according to CNBC. OpenAI also plans to release models tailored for fields like cybersecurity and to extend advertising to a broader audience."
+  ]
+ }
+]

@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861527",
+    "title": "มองมุมต่าง: ก.ล.ต. คุมเข้ม Short SellSBL เปิด 6 ข้อปฏิบัติที่โบรกฯต้องทำ!!"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_216113909d5700da4f43",
+        "label": "https://www.ryt9.com/s/iq/12861529",
+        "at": "2026-12-04T09:58:48.331000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861529"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_98d4e48506b4dcecbc3b",
+        "label": "https://www.ryt9.com/s/iq/12861530",
+        "at": "2026-12-04T09:58:47.232000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861530"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_e5355eba16d5c0d3128c",
+        "label": "https://www.ryt9.com/s/iq/12861532",
+        "at": "2026-12-04T09:58:46.162000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861532"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

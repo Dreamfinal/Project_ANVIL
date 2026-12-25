@@ -1,0 +1,1711 @@
+{
+ "rows": [
+  {
+   "job": "job_06852e59_668a6d1c40064671819d",
+   "code": "5cb39f2aae",
+   "title": "ภาวะตลาดตราสารหนี้: วันที่ 4 ธ.ค. 2569 มีมูลค่าการซื้อขายรวม 65,681 ล้านบาท",
+   "of": 8,
+   "picked": 8,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_b8a79614bd5d48739660",
+   "code": "fb35d26b80",
+   "title": "World Today: สรุปข่าวต่างประเทศวันนี้",
+   "of": 9,
+   "picked": 9,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_d7f116ff22154e148be1",
+   "code": "41b53351a0",
+   "title": "เกาหลีใต้คาดเกาหลีเหนือใกล้ต่อเรือดำน้ำนิวเคลียร์ลำแรกเสร็จ จับตารัสเซียหนุนเทคโนโลยี",
+   "of": 9,
+   "picked": 8,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_44870ee733d845e99caf",
+   "code": "3a61f0e00c",
+   "title": "จีนเตรียมโชว์เครื่องบินขับไล่ล่องหน-หุ่นยนต์ทหาร ในงานแสดงการบินและอวกาศครั้งใหญ่ที่สุด",
+   "of": 10,
+   "picked": 10,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_971b2efcd8514a049bb9",
+   "code": "4a1569d0c4",
+   "title": "กทพ.เปิด Market Sounding โครงการทางด่วนเชื่อมเกาะช้างรูปแบบ PPP ให้สัมปทาน 30 ปี เงินลงทุน 1.87 หมื่นลบ.",
+   "of": 10,
+   "picked": 9,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_8941b1deba7849fb9f2e",
+   "code": "42540137fb",
+   "title": "เกิดเหตุเพลิงไหม้ศูนย์วิจัยนิวเคลียร์รัสเซีย ดับ 5 ราย ยันไร้ความเสี่ยงต่อประชาชน",
+   "of": 11,
+   "picked": 11,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_aed3b65758c34700ab42",
+   "code": "995acd5fea",
+   "title": "ศูนย์วิจัยกสิกรฯ คาดเงินเฟ้อปี 70 ชะลอเหลือ 1.3% ตามแนวโน้มราคาพลังงานโลกที่ลดลง",
+   "of": 11,
+   "picked": 9,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_5996aa6da30144be90a5",
+   "code": "62a1f486b1",
+   "title": "รัฐบาลทรัมป์ถกบิ๊กเทค ขีดเส้นคุมเข้มความปลอดภัย AI",
+   "of": 12,
+   "picked": 8,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_7d476efc5dca42cbbeda",
+   "code": "f94c894656",
+   "title": "ภาวะตลาดหุ้นฮ่องกงฮั่งเส็งปิดลบ 264.10 จุด หุ้นเทคฯ-การเงินร่วง",
+   "of": 13,
+   "picked": 10,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_d6b884b4bbf74435b020",
+   "code": "498d969a82",
+   "title": "คุยกับนายกฯ อนุทิน เสาร์นี้เปิดเบื้องหลังหารือผู้นำจีน ดันทุเรียน-ดึงลงทุนไฮเทค-พร้อมรับมือซักฟอก",
+   "of": 13,
+   "picked": 10,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_7919d4365d5d4b6da085",
+   "code": "901f8f946a",
+   "title": "อัตราดอกเบี้ยเงินกู้ของธนาคารพาณิชย์ ประจำวันที่ 4 ธันวาคม 2569",
+   "of": 14,
+   "picked": 8,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_79c25ef211224467bcb1",
+   "code": "d467a0302a",
+   "title": "อัตราดอกเบี้ยเงินฝากของธนาคารพาณิชย์ ประจำวันที่ 4 ธันวาคม 2569",
+   "of": 14,
+   "picked": 8,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_4940bdfbe3704d23bb6b",
+   "code": "0dd90147ec",
+   "title": "ตลาดหุ้นยุโรปเปิดลบ หลังรายงาน OpenAI ทำรายได้ต่ำกว่าเป้า ฉุดหุ้นเทคโนโลยี",
+   "of": 14,
+   "picked": 10,
+   "full": false,
+   "same": "e01fb42571",
+   "caught": true,
+   "why_same": [
+    "บรรทัดเก่าไม่มีป้าย"
+   ]
+  },
+  {
+   "job": "job_06852e59_bd303f52472c4d35b3c4",
+   "code": "75ccd24908",
+   "title": "รมว.แรงงาน ลงนามตั้งบอร์ดประกันสังคมชุดใหม่ เดินหน้าประชุมนัดแรก 8 ธ.ค.นี้",
+   "of": 14,
+   "picked": 9,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_7f2d937b219d4884958e",
+   "code": "c5e6c47ca7",
+   "title": "มองมุมต่าง: ก.ล.ต. คุมเข้ม Short SellSBL เปิด 6 ข้อปฏิบัติที่โบรกฯต้องทำ!!",
+   "of": 15,
+   "picked": 8,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_52c30789609144d8bf3d",
+   "code": "575b325824",
+   "title": "ภาวะตลาดหุ้นโตเกียว: นิกเกอิปิดร่วง 2.70% หลุดแนว 60,000 จุด หลังมีข่าวรายได้ OpenAI ต่ำกว่าเป้า",
+   "of": 16,
+   "picked": 11,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_3098f5c755e1470e88cb",
+   "code": "4d9c50b490",
+   "title": "ภาวะตลาดหุ้นจีน: เซี่ยงไฮ้คอมโพสิตปิดลบ 1.24% หลังแรงหนุนจากมาตรการพยุงตลาดแผ่วลง",
+   "of": 17,
+   "picked": 11,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_ab028b193ea84a6daeba",
+   "code": "912bfca178",
+   "title": "พนักงาน Bombardier ในมอนทรีออลโหวตคว่ำข้อเสนอค่าจ้าง เตรียมงดทำ OT กดดันบริษัท",
+   "of": 17,
+   "picked": 17,
+   "full": true,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_96621c622e294576b0f8",
+   "code": "9ba54fde34",
+   "title": "AMATA รับคลื่น Data Center เผย 7 รายปักธงลงทุนแล้วกว่า 1 หมื่นล้านดอลลาร์ จ่อคิวอีกกว่า 10 ราย วิกรม เตือนศก.ปี 70 เสี่ยงภูมิรัฐศาสตร์-ภาษีสหรัฐฯ",
+   "of": 18,
+   "picked": 12,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_a726552251fe4eb68305",
+   "code": "b59f4e54dc",
+   "title": "ภาวะตลาดหุ้นเกาหลีใต้: หุ้นโซลปิดดิ่งกว่า 5% วิตก OpenAI ทำรายได้ต่ำกว่าเป้า",
+   "of": 19,
+   "picked": 12,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_e252b3c7182b439c9e26",
+   "code": "7596b36dd5",
+   "title": "บอร์ดกลั่นกรองฯ เคาะปรับเกณฑ์โซลาร์ภาคประชาชน เพิ่มเงินอุดหนุน-ลดขนาดแผง-หั่นแบงก์การันตี ชงครม. 8 ธ.ค.",
+   "of": 20,
+   "picked": 11,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_0f77e7a5e6964c40b39d",
+   "code": "471a880b57",
+   "title": "ตลท.การันตีพื้นฐานหุ้นไทยแกร่ง กำไร บจ. 9 เดือนโตเกือบ 30% เก็งวอลุ่มทั้งปีพุ่ง 60% ลุ้น ธ.ค. ฟื้นรับ Thai ESG ปีสุดท้าย จับตาภาษีสหรัฐฯ-เฟด",
+   "of": 21,
+   "picked": 14,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_8d45a63ea06d4f36aca8",
+   "code": "8b1e0556de",
+   "title": "AirAsia เตรียมเก็บค่าธรรมเนียมคาร์บอนทุกเที่ยวบินระหว่างประเทศ 2-15 ริงกิต เริ่ม 15 ม.ค. 70",
+   "of": 22,
+   "picked": 13,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_356b2c542d684f89b7cb",
+   "code": "69eddba042",
+   "title": "BAM เร่งระบาย NPA โค้งสุดท้าย ขนทรัพย์ 8,500 รายการกว่า 2 หมื่นล้าน อัดโปรฟรีค่าโอนสูงสุด 9 แสนบาท หนุนผลงานเข้าเป้า",
+   "of": 23,
+   "picked": 10,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_bfcb974934f24e86a5b0",
+   "code": "e3da569120",
+   "title": "ธปท. แจงทุนสำรองระหว่างประเทศ 27 พ.ย. อยู่ที่ US$ 264.3 พันล้าน",
+   "of": 24,
+   "picked": 14,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_48c5b468c0c44631b920",
+   "code": "4b319b4aac",
+   "title": "กลยุทธ์การลงทุนรอบบ่ายวันที่ 4 ธันวาคม 2569",
+   "of": 24,
+   "picked": 12,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_c81e3e0d626444ed98b8",
+   "code": "7b46369d8f",
+   "title": "ดัชนี Nasdaq ฟิวเจอร์ร่วง 2.5% กังวลข่าว OpenAI ทำรายได้ต่ำกว่าเป้า",
+   "of": 24,
+   "picked": 15,
+   "full": false,
+   "same": "575b325824",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำหลักตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_ecca1f03417f43acb65b",
+   "code": "6a51464666",
+   "title": "ผู้ว่า ธปท.ปักธงออก 10 โครงการแก้หนี้ปี 70 หวังพลิกสินเชื่อ SMEs กลับเป็นบวกฟื้นจากติดลบ 17 ไตรมาส ชี้ GDP ปีหน้ามีลุ้น Upside",
+   "of": 25,
+   "picked": 16,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_f8f2a83ac35d478694d5",
+   "code": "8fbb6e63ad",
+   "title": "Woolworths เชนซูเปอร์มาร์เก็ตออสซี่ เจอภัยไซเบอร์ ข้อมูลสมาชิก 14 ล้านรายการรั่วไหล",
+   "of": 26,
+   "picked": 12,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_82d8e9b1b7b14348b594",
+   "code": "ec4be7d78c",
+   "title": "ตลาดหุ้นเกาหลีใต้หยุดรับคำสั่งขายชั่วคราว หลังดัชนีร่วงหนักจากข่าว OpenAI ทำรายได้พลาดเป้า",
+   "of": 27,
+   "picked": 16,
+   "full": false,
+   "same": "b59f4e54dc",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำหลักตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_517932f1e60c40cf95d9",
+   "code": "630b4d12e9",
+   "title": "Amundi มองเงินเฟ้อโลกจ่อชะลอตัวในปี 2570 แต่เตือนหุ้นเทคโนโลยีมีทิศทางขาลง",
+   "of": 28,
+   "picked": 20,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_d62c6f140a50493f9ccc",
+   "code": "dd3d7c6ed5",
+   "title": "ภาวะตลาดหุ้นไทยปิดเช้าลบ 9.79 จุด ปรับลงตามตลาดเอเชีย DELTA ฉุดราว 8 จุด-ขายลดเสี่ยงก่อนหยุดยาว",
+   "of": 29,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_4e9e9702f39f47eabdba",
+   "code": "16e35578e9",
+   "title": "วิจัยเผยชาวออสเตรเลียทาครีมกันแดดเป็นประจำเสี่ยงทำร่างกายขาดวิตามินดี",
+   "of": 29,
+   "picked": 15,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_fa7b5cc0b1234a598a55",
+   "code": "21d2c71255",
+   "title": "แบงก์ชาติอินเดียขึ้นดอกเบี้ยแรงเกินคาด 0.50% หลังเงินเฟ้อพุ่งทะลุเพดาน",
+   "of": 29,
+   "picked": 12,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_7f3ef1fba0824d5eb2fd",
+   "code": "c3021ea5b1",
+   "title": "BIG LOTรายการซื้อขายบิ๊กล็อตตลาดหุ้นไทยเช้านี้ (By Time)",
+   "of": 30,
+   "picked": 10,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_2902e38c68f740189e02",
+   "code": "a45fcadc0e",
+   "title": "BIG LOTเช้านี้มีรายการเดียว SCB มูลค่าสูงสุด 6.98 ลบ.ราคาเฉลี่ย 155 บ./หุ้น",
+   "of": 30,
+   "picked": 11,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_824e4d8c1021439a99ea",
+   "code": "5e7cb0f1e0",
+   "title": "นักท่องเที่ยวไทยติด 10 อันดับชาติที่เดินทางเยือนเซี่ยงไฮ้มากที่สุด",
+   "of": 30,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_3dc4c6d747864306b80e",
+   "code": "6031582764",
+   "title": "สรท. คาดส่งออกปี 70 โตชะลอเหลือ 6-8% จากปีนี้คาด 21% จับตามาตรการภาษี-ค่าเงินบาทผันผวน",
+   "of": 30,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_c121b5b9d6654b65a80c",
+   "code": "3bb0f96292",
+   "title": "สหรัฐฯ เดินหน้าออกกฎหมายแบนรถยนต์จีนถึงปี 2585 ด้าน Mercedes-Benz-UAW ประกาศหนุนเต็มที่",
+   "of": 31,
+   "picked": 22,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_d2f8304cd98f4b709af5",
+   "code": "3f0ca69dd8",
+   "title": "ตลาดหุ้นเอเชียปิดเช้าลบ กังวล OpenAI ทำรายได้พลาดเป้า จับตาจ้างงานสหรัฐฯ",
+   "of": 32,
+   "picked": 22,
+   "full": false,
+   "same": "7b46369d8f",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "ตัวเลขตรง",
+    "คำหลักตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_92e95ce6c30443a9ac33",
+   "code": "f622ad58c1",
+   "title": "ภาวะตลาดหุ้นฮ่องกงฮั่งเส็งปิดเช้าลบ 136.54 จุด จับตาจ้างงานสหรัฐฯ ประเมินทิศทางดบ.เฟด",
+   "of": 32,
+   "picked": 21,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_c155712a862d45cca8cc",
+   "code": "17b3b6e9ac",
+   "title": "หุ้น Anthropic จ่อเข้า Nasdaq 100 วันที่ 21 ธ.ค. นี้ ลุ้นแรงซื้อจากกองทุนอิงดัชนี",
+   "of": 32,
+   "picked": 14,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_cf4f1647f1084062b22f",
+   "code": "275ff1e9f2",
+   "title": "OpenAI ทำรายได้ต่ำกว่าเป้าใน Q4 หลังกระแสตอบรับโมเดล GPT-6.2 ไม่ปัง",
+   "of": 33,
+   "picked": 17,
+   "full": false,
+   "same": "7b46369d8f",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "ตัวเลขตรง",
+    "คำหลักตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_6ad9cfac124947e28178",
+   "code": "49c889787a",
+   "title": "ภาวะตลาดหุ้นอินเดีย: ดัชนี Sensex เปิดบวก 315.70 จุด คาด RBI ขึ้นดอกเบี้ยสกัดเงินเฟ้อ",
+   "of": 33,
+   "picked": 21,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_b18ef7c242fe4c60b086",
+   "code": "fd3bc9c100",
+   "title": "เงินเฟ้อ พ.ย. เพิ่ม 3.13% ชะลอจากเดือนก่อน แม้น้ำมัน-อาหารจานเดียวปรับขึ้น คาดปีหน้า 0.6-1.6%",
+   "of": 33,
+   "picked": 19,
+   "full": false,
+   "same": "5cb39f2aae",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "ตัวเลขตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_9e0ab1e4ff7d4642bd2e",
+   "code": "37d6b1712b",
+   "title": "ดอลลาร์ทรงตัวเทียบเยน แม้รมว.คลังญี่ปุ่นส่งสัญญาณพร้อมแทรกแซง",
+   "of": 33,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_eaa18d833a0b469fb298",
+   "code": "9f49494fdd",
+   "title": "ดัชนี SET ต้นภาคเช้าลบ 10 จุดตามภูมิภาค รับแรงขาย DELTA ฉุด",
+   "of": 34,
+   "picked": 15,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_9de88cfe34a54a9f939b",
+   "code": "9fdd2d63ff",
+   "title": "ภาวะตลาดหุ้นโตเกียว: นิกเกอิปิดภาคเช้าลบ 352.45 จุด เผชิญแรงขายหุ้น AI-ชิปทั่วโลก",
+   "of": 35,
+   "picked": 22,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_9f9ea4b847764d61b750",
+   "code": "caabfb58cf",
+   "title": "มูดี้ส์หั่นอันดับเครดิต Nike สู่ A3 ชี้แผนฟื้นฟูธุรกิจล่าช้า คงแนวโน้มเชิงลบ",
+   "of": 35,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_035034dd5d6a44f8bbd6",
+   "code": "051d4128c5",
+   "title": "แบงก์ชาติอินโดนีเซียแทรกแซงตลาดต่อเนื่อง หลังรูเปียห์อ่อนค่าทำสถิติต่ำสุด",
+   "of": 36,
+   "picked": 16,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_507bc1f0cb3540e99ff9",
+   "code": "07497a593d",
+   "title": "HILITE: AP บวก 1.71% แนวโน้มผลงานปีนี้เด่นสุดในอสังหาฯ คาด 4/69 กำไรสูงสุด",
+   "of": 37,
+   "picked": 11,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_3c98fdb13fa141b1be2f",
+   "code": "643e0a081b",
+   "title": "Nvidia เร่งแจกหุ้นพิเศษให้พนักงาน หวังสกัดบุคลากรไหลออกหลังราคาหุ้นทรุด",
+   "of": 38,
+   "picked": 24,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_18bc6b629fb8458c8c9c",
+   "code": "8cdada4950",
+   "title": "ANALYST PICKS: หุ้นเด่นจากนักวิเคราะห์ วันที่ 4 ธ.ค. 2569",
+   "of": 39,
+   "picked": 17,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_95870e09458547d4bbcc",
+   "code": "8b943917b3",
+   "title": "เจนเซน หวง ยอมรับชิป Nvidia รั่วไหลเข้าจีน แต่ยืนยันไม่เคยให้ข้อมูลลับแก่ อลิซ หวง",
+   "of": 39,
+   "picked": 24,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_ce67979b8a104623be72",
+   "code": "2a1eddc65a",
+   "title": "ฟินโนมีนาจ่อขายหุ้น IPO 60 ล้านหุ้น กลางธ.ค.เล็งเข้าเทรดปลายเดือนนี้ พร้อมย้ายเข้ากลุ่มเทคมี.ค.70 เป็นรายแรก",
+   "of": 40,
+   "picked": 13,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_ab79a17168024887b6f4",
+   "code": "1545f7b3a6",
+   "title": "หุ้นความมั่นคงไซเบอร์จีนทะยาน รับกระแสตื่นตัวความปลอดภัยข้อมูล แม้รายได้ธุรกิจใหม่ยังไม่ชัดเจน",
+   "of": 41,
+   "picked": 28,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_6925f20ca1694a7c8658",
+   "code": "666ac0659c",
+   "title": "TTB ยัน ING ขายหุ้นเกลี้ยงพอร์ต ไม่กระทบทิศทางกลยุทธ์-การดำเนินธุรกิจ",
+   "of": 41,
+   "picked": 13,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_292cc805df29489a9f6f",
+   "code": "a77094d6e4",
+   "title": "WEF คาดเศรษฐกิจโลกสร้างงาน 89 ล้านตำแหน่งในปี 2575 เตือนแรงงานเสี่ยงขาดทักษะรองรับ",
+   "of": 42,
+   "picked": 20,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_d40188ad564f4b99aa76",
+   "code": "eb78ea0afb",
+   "title": "KTC ส่งซิกโค้งสุดท้ายยอดใช้จ่ายผ่านบัตรพุ่ง 7-8% กางแผนปี 70 ขยายฐานบัตรใหม่เจาะGenZ-กลุ่มกำลังซื้อสูง",
+   "of": 43,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_670030e48c4c49dea299",
+   "code": "d073c3a7b2",
+   "title": "กลยุทธ์การลงทุนรอบเช้าวันที่ 4 ธันวาคม 2569",
+   "of": 44,
+   "picked": 17,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_072363cae856458d88f9",
+   "code": "6998f96952",
+   "title": "ทรัมป์ ปัดข่าวเล็งเปลี่ยนตัว เฮกเซธ พ้นรมว.กลาโหม ยันพอใจผลงาน",
+   "of": 44,
+   "picked": 20,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_72224e72526843e1bc71",
+   "code": "0b1f3b8a80",
+   "title": "ภาวะตลาดหุ้นไทย:แนวโน้มดัชนีเช้าซิกแซกขึ้นรับ Sentiment บวกหุ้นเทคโลกฟื้น-TISA กำลังมา บาทแข็งหนุน Fund Flow ท่ามกลางแรงขายลดเสี่ยงก่อนหยุดยาว",
+   "of": 45,
+   "picked": 35,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_a8db8ebebd4d4d66a148",
+   "code": "b1be206363",
+   "title": "ตลาดหุ้นเกาหลีใต้พุ่ง 2.6% จ่อเข้าสู่ตลาดกระทิงรอบ 3 ของปี รับแรงซื้อหุ้นชิป",
+   "of": 46,
+   "picked": 22,
+   "full": false,
+   "same": "b59f4e54dc",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_b4a23a0c1ad34d7d9009",
+   "code": "d861912cc1",
+   "title": "จีนกำหนดอัตราค่ากลางเงินหยวนแข็งค่าขึ้นวันนี้ที่ 6.7050 หยวนต่อดอลลาร์",
+   "of": 47,
+   "picked": 16,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_ada745a2414a47eeb67c",
+   "code": "8beb07f5e7",
+   "title": "STOCK FOCUS จับตาหุ้นเด่นวันนี้",
+   "of": 47,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_4ec997298cc24fa08f9e",
+   "code": "0abfcb841f",
+   "title": "พรอมิส ฉีกแนวสื่อสารการตลาด ส่งโฆษณาใหม่เจาะอินไซต์มนุษย์เงินเดือน",
+   "of": 48,
+   "picked": 14,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_72331375ed59486ea546",
+   "code": "8c545529b7",
+   "title": "มกุฎราชกุมาร-มกุฎราชกุมารีญี่ปุ่น เตรียมเสด็จฯ ร่วมพระราชพิธีถวายพระเพลิงพระบรมศพพระพันปีหลวง 16 ธ.ค.",
+   "of": 48,
+   "picked": 22,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_4c7fd3fdf6014596a200",
+   "code": "47dfcfcad1",
+   "title": "DoorDash เผยถูกโจมตีด้วย AI ทำข้อมูลติดต่อผู้ใช้รั่วไหล ยันข้อมูลการเงินปลอดภัย",
+   "of": 48,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_9ee05898b682428f816b",
+   "code": "b83f756a24",
+   "title": "ภาวะตลาดทองแดงนิวยอร์กทองแดงปิดบวก 0.44% รับแรงซื้อจากจีน-อุปทานตึงตัว",
+   "of": 48,
+   "picked": 17,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_730e0cc03eef4c168c6d",
+   "code": "e2977fd3e7",
+   "title": "World Today: สรุปข่าวต่างประเทศวันนี้",
+   "of": 49,
+   "picked": 12,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_9c4c7b9fad3840019e5d",
+   "code": "97c78e0c48",
+   "title": "ยกระดับปราบเงินเทา! คลังงัด 4 มาตรการ เชื่อมข้อมูลแบงก์ สกัดบัญชีม้า ผุดศูนย์แจ้งเหตุครบจบในที่เดียว",
+   "of": 49,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_5537a060524448c1a751",
+   "code": "ffa8bbce3e",
+   "title": "คลัง-ธปท. เห็นพ้องคงกรอบเป้าหมายเงินเฟ้อปี 70 ที่ 1-3% จ่อชง ครม. ธ.ค. นี้",
+   "of": 49,
+   "picked": 13,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_89483af5c4d243739751",
+   "code": "3792ab1302",
+   "title": "ก.ล.ต. เปิดแผนยุทธศาสตร์ 3 ปีด้วย 27 โครงการสำคัญ ภายใต้แนวคิด G-R-O-W-TH ขับเคลื่อนตลาดทุนไทยโตยั่งยืน",
+   "of": 50,
+   "picked": 17,
+   "full": false,
+   "same": "0b1f3b8a80",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำหลักตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_3af681431b184e5e846f",
+   "code": "9f59b2089a",
+   "title": "บิ๊กเทคสหรัฐฯ จี้องค์กรเร่งใช้ระบบเข้ารหัสยุคใหม่ หลัง NSA เตือนภัยคุกคามจาก AI",
+   "of": 50,
+   "picked": 25,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_6c0bcb01d8744f238237",
+   "code": "10c8f4ea40",
+   "title": "FETCO เผยดัชนีเชื่อมั่นนักลงทุนยังร้อนแรงจับตาแรงหนุนนโยบายเฟด-เงินทุนไหลเข้า แม้กังวลความขัดแย้งระหว่างประเทศ-การเมืองไทย",
+   "of": 51,
+   "picked": 23,
+   "full": false,
+   "same": "0b1f3b8a80",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_7d0eb0458da3425abbbf",
+   "code": "1195265a1f",
+   "title": "ภาวะตลาดหุ้นฮ่องกงฮั่งเส็งปิดลบ 126.73 จุด หุ้นเทคฯ ยังซบเซา จับตาไต่สวน เจนเซน หวง",
+   "of": 52,
+   "picked": 32,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_95edf0828c004bf08a5b",
+   "code": "193e1f60a5",
+   "title": "อังกฤษแบนแว่นตาอัจฉริยะในรัฐสภา หวั่นละเมิดความเป็นส่วนตัว",
+   "of": 52,
+   "picked": 15,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_b80588e4daf94f9e8444",
+   "code": "9fde2cd2f7",
+   "title": "สื่อตีข่าวสหรัฐฯ เมินเชิญผู้นำ IMF-ธนาคารโลก ร่วมประชุม G20 ที่ไมอามี",
+   "of": 53,
+   "picked": 25,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_b9a2aa85eb9f4baa86ab",
+   "code": "b4c01bb9bf",
+   "title": "บริดจสโตนส่งแคมเปญ BRIDGESTONE FOR YOUR MASTERPIECE กระตุ้นยอดขายโค้งสุดท้ายปี 69",
+   "of": 54,
+   "picked": 23,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_89279110c72e4be3afac",
+   "code": "0c990eda43",
+   "title": "ตลาดหุ้นยุโรปนิ่ง หลังทะยาน 5 วันติด แรงซื้อหุ้นเทคฯ เริ่มแผ่ว จับตาตัวเลขจ้างงานสหรัฐฯ",
+   "of": 55,
+   "picked": 33,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_fa2507a89a2d47409ba5",
+   "code": "1725e01db3",
+   "title": "จีนตั้งบริษัทเคมีภัณฑ์ของรัฐแห่งใหม่ มุ่งขยายธุรกิจสู่วัสดุขั้นสูง",
+   "of": 56,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_6c034ff7a58a4a1ca75f",
+   "code": "d6b3c4137d",
+   "title": "ภาคธุรกิจทั่วโลกเร่งโยกงบไอที เพิ่มความสำคัญด้านความปลอดภัยไซเบอร์ รับมือการโจมตีด้วย AI",
+   "of": 57,
+   "picked": 17,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_7b9b1225464f46c3997f",
+   "code": "e0438852bf",
+   "title": "แบงก์ชาติไฟเขียว อารักษ์ สุธีวงศ์ นั่งซีอีโอ SCB เริ่ม 1 ม.ค. 70",
+   "of": 58,
+   "picked": 15,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_8463d38b9a874b95b8dd",
+   "code": "b1828bb61e",
+   "title": "มองมุมต่าง: เมื่อ TTB เปลี่ยนมือจาก ING สู่กองทุนหลากหลาย แนวโน้มหุ้นสะท้อนอะไร!?",
+   "of": 59,
+   "picked": 17,
+   "full": false,
+   "same": "666ac0659c",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_1d405b3142a049f1ab6f",
+   "code": "04c7a6616b",
+   "title": "เวียดนามส่งออก-นำเข้าพุ่งแรงเดือนพ.ย. ขณะรัฐบาลเร่งปิดดีลการค้าสหรัฐฯ",
+   "of": 59,
+   "picked": 31,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_d60f2656bb81433792da",
+   "code": "d7f2c81ce3",
+   "title": "TISA มาแน่!! คลังเตรียมชงเข้าครม. 1-2 สัปดาห์นี้ เริ่มใช้ตั้งแต่ 1 ม.ค. 70",
+   "of": 60,
+   "picked": 17,
+   "full": false,
+   "same": "0b1f3b8a80",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำหลักตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_e4f3ca11efef4d168f06",
+   "code": "ace4af2b34",
+   "title": "ภาวะตลาดหุ้นจีน: เซี่ยงไฮ้คอมโพสิตปิดลบเล็กน้อย นลท.เทขายหุ้นกลุ่มเทคฯ",
+   "of": 61,
+   "picked": 37,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_1383bd70b7f64b1ba3a7",
+   "code": "f8b9526067",
+   "title": "ญี่ปุ่นเตรียมติดตั้งขีปนาวุธพิสัยไกลในฮอกไกโด 11 ธ.ค. เสริมศักยภาพโจมตีโต้กลับ",
+   "of": 62,
+   "picked": 14,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_ee4c3e3b270b43fa9061",
+   "code": "9792020378",
+   "title": "จ่อรื้อเกณฑ์โซลาร์ภาคประชาชน คลังรอ มท. ปรับเงื่อนไขใหม่ให้ตอบโจทย์ หลังยื่นรับสิทธิแผ่ว!",
+   "of": 63,
+   "picked": 25,
+   "full": false,
+   "same": "7596b36dd5",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "ตัวเลขตรง",
+    "คำหลักตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_3e43bf3ca281443b8a48",
+   "code": "a73389b05f",
+   "title": "ภาวะตลาดหุ้นเกาหลีใต้: หุ้นโซลปิดพุ่ง 3.17% ทำนิวไฮในรอบ 1 เดือน รับแรงซื้อหุ้นเทคฯ",
+   "of": 63,
+   "picked": 40,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_27273d373a334820bce3",
+   "code": "49d4685329",
+   "title": "บลูมเบิร์กตีข่าว Apple ขาดแคลนอะไหล่จอ iPhone Duo หลังเจอปัญหาจอร้าวต่อเนื่อง",
+   "of": 64,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_bf5b9d13a5654e0d8486",
+   "code": "43c6e93f58",
+   "title": "ญี่ปุ่นทยอยลดเงินอุดหนุนราคาน้ำมัน ครัวเรือน-ธุรกิจแบกค่าใช้จ่ายเพิ่ม",
+   "of": 65,
+   "picked": 19,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_dd12a4849d4e4e7aad74",
+   "code": "4b3317419e",
+   "title": "BAY จ่อขยับเป้าสินเชื่อยั่งยืนจาก 3.5 แสนลบ.ในปี 73 หลัง Q3/69 แตะ 3.32 แสนลบ.",
+   "of": 66,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_3cb86eecb25a43629625",
+   "code": "fc851b5296",
+   "title": "Foxconn เผยระบบสารสนเทศถูกโจมตีทางไซเบอร์ แฮกเกอร์อ้างขโมยข้อมูล 55 GB เรียกค่าไถ่ 15 ล้านดอลลาร์",
+   "of": 67,
+   "picked": 35,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_909d814e9ffa4523beaf",
+   "code": "0592043f7d",
+   "title": "กลยุทธ์การลงทุนรอบบ่ายวันที่ 3 ธันวาคม 2569",
+   "of": 69,
+   "picked": 21,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_14a8958c97ce4ff1b9b6",
+   "code": "a0dd160a2f",
+   "title": "ภาวะตลาดหุ้นออสเตรเลีย: S&P/ASX 200 ปิดบวก 55.50 จุด เก็งแบงก์ชาติคงดบ. หลัง GDP ต่ำกว่าคาด",
+   "of": 68,
+   "picked": 26,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_00c5e814529e48ac8465",
+   "code": "a8398f6253",
+   "title": "Citigroup คาดดัชนี S&P 500 จ่อพุ่ง 12% แตะ 8,300 จุดภายในสิ้นปี 70 เก็งเฟดผ่อนคลายการเงิน",
+   "of": 70,
+   "picked": 29,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_701138c63062479091ca",
+   "code": "47da1bf62a",
+   "title": "ทุนสำรองเงินตราต่างประเทศเกาหลีใต้พุ่งแตะ 4.4926 แสนล้านดอลลาร์ในเดือนพ.ย.",
+   "of": 71,
+   "picked": 23,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_15137a46dd9a43b19ea1",
+   "code": "31819aefd8",
+   "title": "ภาวะตลาดหุ้นไทยปิดเช้าพุ่ง 20.17 จุดตามตลาดเอเชียเหนือรับแรงซื้อ DELTA-กลุ่มแบงก์",
+   "of": 72,
+   "picked": 35,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_034a7778c7ed4261acc0",
+   "code": "21981dcb69",
+   "title": "เยอรมนีเตรียมทุ่มงบ 6.7 พันล้านยูโร เสริมแกร่งขีดความสามารถทางทหารในอวกาศ",
+   "of": 73,
+   "picked": 15,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_12da746426bc4faea2ee",
+   "code": "512dd6a2dc",
+   "title": "ศาลฎีกาเกาหลีใต้สั่งจำคุกอดีตสตรีหมายเลขหนึ่ง 5 ปี คดีรับสินบน",
+   "of": 74,
+   "picked": 18,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_4d6f42c5efe546c18830",
+   "code": "f0e866f94d",
+   "title": "BIG LOTรายการซื้อขายบิ๊กล็อตตลาดหุ้นไทยเช้านี้ (By Time)",
+   "of": 75,
+   "picked": 15,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_bcecb5bdaf5248619e2c",
+   "code": "1520470527",
+   "title": "BIG LOTเช้านี้ TTB มูลค่าสูงสุด 12,079.20 ลบ.ราคาเฉลี่ย 2.5 บ./หุ้น",
+   "of": 76,
+   "picked": 16,
+   "full": false,
+   "same": "f0e866f94d",
+   "caught": true,
+   "why_same": [
+    "ใครตรง",
+    "คำหลักตรง",
+    "เรื่องและวันตรง",
+    "คำของข่าวนี้อยู่ในข่าวนั้น",
+    "คำของข่าวนั้นอยู่ในข่าวนี้"
+   ]
+  },
+  {
+   "job": "job_06852e59_8ad46827f7f240b7afc1",
+   "code": "a085af171e",
+   "title": "นายกฯ หารือผู้นำฝูเจี้ยน ชวนลงทุนอุตสาหกรรมอนาคต ดันนำเข้าผลไม้ไทยเพิ่ม",
+   "of": 76,
+   "picked": 34,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_2f9575ddf74847d78706",
+   "code": "faeefe36fb",
+   "title": "ผู้ว่าฯ แบงก์ชาติจีนยืนยันคงนโยบายการเงินผ่อนคลาย พร้อมจับตาผลกระทบ AI ต่อเศรษฐกิจ-นโยบายการเงิน",
+   "of": 77,
+   "picked": 30,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_a691a29db4f24b6b9e88",
+   "code": "e6056abc28",
+   "title": "ตลาดหุ้นเอเชียปิดเช้าบวกส่วนใหญ่ รับแรงซื้อหุ้น AI จับตาคองเกรสไต่สวน เจนเซน หวง",
+   "of": 78,
+   "picked": 41,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_6339f5e673a34080891b",
+   "code": "a87d77e587",
+   "title": "ภาวะตลาดหุ้นฮ่องกงฮั่งเส็งปิดเช้าลบ 190.97 จุด หุ้นการเงิน-เทคฯ ซบเซา",
+   "of": 79,
+   "picked": 41,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_2332a2c96a6e4154a423",
+   "code": "88cf16fe2e",
+   "title": "HILITE: GUNKUL-STECON บวกรับ Sentiment หลังรัฐจ่อเพิ่มเงินอุดหนุน โซลาร์ภาคประชาชน",
+   "of": 80,
+   "picked": 31,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  },
+  {
+   "job": "job_06852e59_7165c4e15ca541388da2",
+   "code": "3dc320178c",
+   "title": "อุตสาหกรรม AI แกนหลักของจีนมีมูลค่าทะลุ 1.2 ล้านล้านหยวน พร้อมบริษัทในวงการกว่า 6,600 แห่ง",
+   "of": 81,
+   "picked": 40,
+   "full": false,
+   "same": "",
+   "caught": null,
+   "why_same": null
+  }
+ ],
+ "miss": [],
+ "big": [
+  [
+   12,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   25,
+   false
+  ],
+  [
+   26,
+   false
+  ],
+  [
+   8,
+   false
+  ],
+  [
+   8,
+   false
+  ],
+  [
+   43,
+   false
+  ],
+  [
+   43,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   44,
+   false
+  ],
+  [
+   45,
+   false
+  ],
+  [
+   21,
+   false
+  ],
+  [
+   28,
+   false
+  ],
+  [
+   33,
+   false
+  ],
+  [
+   22,
+   false
+  ],
+  [
+   10,
+   false
+  ],
+  [
+   18,
+   false
+  ],
+  [
+   25,
+   false
+  ],
+  [
+   26,
+   false
+  ],
+  [
+   46,
+   false
+  ],
+  [
+   23,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   47,
+   false
+  ],
+  [
+   46,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   16,
+   false
+  ],
+  [
+   11,
+   false
+  ],
+  [
+   18,
+   false
+  ],
+  [
+   44,
+   false
+  ],
+  [
+   22,
+   false
+  ],
+  [
+   21,
+   false
+  ],
+  [
+   37,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   19,
+   false
+  ],
+  [
+   21,
+   false
+  ],
+  [
+   14,
+   false
+  ],
+  [
+   12,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   11,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   46,
+   false
+  ],
+  [
+   39,
+   false
+  ],
+  [
+   31,
+   false
+  ],
+  [
+   42,
+   false
+  ],
+  [
+   46,
+   false
+  ],
+  [
+   20,
+   false
+  ],
+  [
+   34,
+   false
+  ],
+  [
+   9,
+   false
+  ],
+  [
+   27,
+   false
+  ],
+  [
+   17,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   39,
+   false
+  ],
+  [
+   28,
+   false
+  ],
+  [
+   47,
+   false
+  ],
+  [
+   36,
+   false
+  ],
+  [
+   26,
+   false
+  ],
+  [
+   23,
+   false
+  ],
+  [
+   11,
+   false
+  ],
+  [
+   10,
+   false
+  ],
+  [
+   33,
+   false
+  ],
+  [
+   46,
+   false
+  ],
+  [
+   27,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   27,
+   false
+  ],
+  [
+   23,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   31,
+   false
+  ],
+  [
+   19,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   27,
+   false
+  ],
+  [
+   35,
+   false
+  ],
+  [
+   45,
+   false
+  ],
+  [
+   45,
+   false
+  ],
+  [
+   19,
+   false
+  ],
+  [
+   38,
+   false
+  ],
+  [
+   28,
+   false
+  ],
+  [
+   35,
+   false
+  ],
+  [
+   29,
+   false
+  ],
+  [
+   18,
+   false
+  ],
+  [
+   11,
+   false
+  ],
+  [
+   25,
+   false
+  ],
+  [
+   11,
+   false
+  ],
+  [
+   41,
+   false
+  ],
+  [
+   21,
+   false
+  ],
+  [
+   17,
+   false
+  ],
+  [
+   22,
+   false
+  ],
+  [
+   44,
+   false
+  ],
+  [
+   15,
+   false
+  ],
+  [
+   31,
+   false
+  ],
+  [
+   44,
+   false
+  ],
+  [
+   39,
+   false
+  ],
+  [
+   17,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   10,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   32,
+   false
+  ],
+  [
+   39,
+   false
+  ],
+  [
+   33,
+   false
+  ],
+  [
+   22,
+   false
+  ],
+  [
+   40,
+   false
+  ],
+  [
+   20,
+   false
+  ],
+  [
+   28,
+   false
+  ],
+  [
+   10,
+   false
+  ],
+  [
+   20,
+   false
+  ],
+  [
+   10,
+   false
+  ]
+ ]
+}

@@ -1,0 +1,82 @@
+{
+ "ข่าว": "be66bfcf77",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://pingoru.io/providers/meta/incidents/12535068",
+   "ผู้ออกเอกสาร": "Pingoru (รวบรวมบันทึกเหตุขัดข้องจาก Meta)",
+   "ชื่อเอกสาร": "Meta: Cloud API: High disruptions · December 14, 2026",
+   "วันที่เผยแพร่": "2026-12-14",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [],
+   "ดึง": "ดึงไม่ได้ (http=403)",
+   "กิ่ง": "B1"
+  },
+  "S2": {
+   "url": "https://www.euronews.com/2026/12/14/instagram-whatsapp-facebook-down-in-major-global-meta-outage",
+   "ผู้ออกเอกสาร": "Euronews",
+   "ชื่อเอกสาร": "Instagram, WhatsApp, Facebook down in major global Meta outage",
+   "วันที่เผยแพร่": "2026-12-14",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B1-2-www.euronews.com.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B1"
+  },
+  "S3": {
+   "url": "https://pingoru.io/providers/meta/incidents/12535119",
+   "ผู้ออกเอกสาร": "Pingoru (รวบรวมบันทึกเหตุขัดข้องจาก Meta)",
+   "ชื่อเอกสาร": "Meta: Ads Creation and Editing API: High disruptions · December 14, 2026",
+   "วันที่เผยแพร่": "2026-12-14",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [],
+   "ดึง": "ดึงไม่ได้ (http=403)",
+   "กิ่ง": "B2"
+  }
+ },
+ "ข้อเท็จจริง": [],
+ "กิ่ง": [
+  {
+   "รหัส": "B1",
+   "คำถาม": "ร้านที่คุยกับลูกค้าผ่าน WhatsApp ทั่วไป กับร้านที่ใช้ WhatsApp Business Platform หรือ API เจอปัญหาต่างกันตรงไหน และกระทบการรับข้อความหรือส่งรูปยืนยันออเดอร์อย่างไร",
+   "ความต้องการแฝง": "อยากรู้ว่าปัญหาที่รายงานตรงกับวิธีที่ร้านตนใช้หรือไม่ เพื่อประเมินว่าจุดใดของการรับออเดอร์สะดุด",
+   "ผล": "ได้บางส่วน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [],
+   "คำค้นที่ใช้": [
+    "Meta December 14 2026 outage WhatsApp consumer WhatsApp Business Platform API messages images disruption",
+    "Meta status December 14 2026 WhatsApp Business Platform incident consumer WhatsApp outage functions",
+    "site:metastatus.com/whatsapp-business-api \"Dec 14 2026\""
+   ],
+   "ช่องว่าง": "เอกสารที่พบยังไม่ยืนยันผลต่อ WhatsApp ทั่วไปโดยตรง และไม่ระบุว่าการรับข้อความหรือส่งภาพยืนยันออเดอร์สะดุดต่างกันอย่างไรระหว่างแอปทั่วไปกับ Cloud API",
+   "ตอบแล้วเมื่อ": "มีบันทึกหรือคำชี้แจงของ Meta ที่ระบุเหตุวันที่ 14 ธันวาคม 2026 แยก WhatsApp ทั่วไปกับ WhatsApp Business Platform/API พร้อมฟังก์ชันที่ได้รับผลและสถานะของข้อมูล; หากเอกสารไม่แจกแจงความแตกต่าง ให้ระบุว่าแหล่งทางการยังตอบไม่ได้"
+  },
+  {
+   "รหัส": "B2",
+   "คำถาม": "ช่วงที่ Facebook Ads Manager และ Marketing API ขัดข้อง ร้านยังลงหรือจัดการโฆษณาได้ตามปกติไหม และปัญหานั้นต่างจากการที่ลูกค้าส่งข้อความสั่งซื้อไม่ได้อย่างไร",
+   "ความต้องการแฝง": "ต้องการแยกว่าความเสี่ยงต่อออเดอร์มาจากช่องทางรับข้อความหรือจากเครื่องมือที่พาลูกค้ามาที่ร้าน",
+   "ผล": "ได้บางส่วน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [],
+   "คำค้นที่ใช้": [
+    "Meta December 14 2026 outage Facebook Ads Manager Marketing API functions disruption",
+    "Meta status incident December 14 2026 Ads Manager Marketing API affected features",
+    "site:metastatus.com \"Ads Creation and Editing API\" \"Dec 14 2026\"",
+    "site:metastatus.com \"Facebook Ads Manager\" \"Dec 14 2026\" \"High disruptions\""
+   ],
+   "ช่องว่าง": "ยังยืนยันไม่ได้ว่า Ads Manager โดยตรงส่วนใดขัดข้อง โฆษณาที่เผยแพร่แล้วส่งต่อได้หรือไม่ และการรายงานผลได้รับผลอย่างไร; เอกสารนี้ไม่ได้ระบุผลต่อการส่งข้อความสั่งซื้อ",
+   "ตอบแล้วเมื่อ": "มีเอกสารของ Meta ที่ระบุเหตุวันที่ 14 ธันวาคม 2026 และแจกแจงฟังก์ชันที่ได้รับผลใน Ads Manager หรือ Marketing API พร้อมสถานะของข้อมูล; หากมีเพียงระดับความรุนแรงโดยไม่แจกแจงฟังก์ชัน ให้ระบุว่าต้นทางยังไม่ตอบว่าร้านลงหรือจัดการโฆษณาได้เพียงใด"
+  }
+ ],
+ "ดึงไม่ได้": [
+  {
+   "url": "https://pingoru.io/providers/meta/incidents/12535068",
+   "เหตุ": "ดึงไม่ได้ (http=403)"
+  },
+  {
+   "url": "https://pingoru.io/providers/meta/incidents/12535119",
+   "เหตุ": "ดึงไม่ได้ (http=403)"
+  }
+ ]
+}

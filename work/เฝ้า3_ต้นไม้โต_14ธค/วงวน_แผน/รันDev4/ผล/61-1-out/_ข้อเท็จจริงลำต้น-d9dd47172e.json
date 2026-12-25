@@ -1,0 +1,97 @@
+{
+ "ข่าว": "d9dd47172e",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://gov.texas.gov/news/post/governor-abbott-announces-tsmc-expansion-in-brazos-county",
+   "ผู้ออกเอกสาร": "สำนักงานผู้ว่าการรัฐเท็กซัส",
+   "ชื่อเอกสาร": "Governor Abbott Announces TSMC Expansion In Brazos County",
+   "วันที่เผยแพร่": "15 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-gov.texas.gov.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://assets.comptroller.texas.gov/open-data/jeti/J0055/J0055-tsmcarizona-collegestation-app.pdf#page=3",
+   "ผู้ออกเอกสาร": "TSMC Arizona Corporation (ใบสมัครต่อ Texas Comptroller of Public Accounts)",
+   "ชื่อเอกสาร": "JETI Application J0055 · TSMC Arizona Corporation",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-assets.comptroller.texas.gov.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf#page=3",
+   "ผู้ออกเอกสาร": "TSMC (บทถอดเสียงจัดทำโดย LSEG)",
+   "ชื่อเอกสาร": "Q3 2026 Taiwan Semiconductor Manufacturing Company Limited Earnings Call",
+   "วันที่เผยแพร่": "15 Oct 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-investor.tsmc.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.twse.com.tw/rwd/en/afterTrading/STOCK_DAY?date=20261210&response=html&stockNo=2330",
+   "ผู้ออกเอกสาร": "Taiwan Stock Exchange Corporation",
+   "ชื่อเอกสาร": "Daily Trading Value/Volume of 2330 · December 2026",
+   "วันที่เผยแพร่": "16 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.twse.com.tw.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ผู้ว่าการรัฐเท็กซัสประกาศว่า TSMC เลือก Brazos County เป็นที่ตั้งวิทยาเขตผลิตเซมิคอนดักเตอร์แห่งใหม่ มูลค่าลงทุน 22,600 ล้านดอลลาร์สหรัฐ และจะสร้างงาน 2,099 ตำแหน่งในเฟสแรก",
+   "แหล่ง": "S1",
+   "คำยก": "Governor Greg Abbott today announced Taiwan Semiconductor Manufacturing Corporation (TSMC) has selected Brazos County for a new semiconductor manufacturing campus, representing a $22.6 billion investment that will create 2,099 new Texas jobs in the first phase.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "รัฐเท็กซัสระบุว่าได้ให้เงินสนับสนุนแก่ TSMC ได้แก่ TEF 31,485,000 ดอลลาร์สหรัฐ โบนัสสร้างงานสำหรับทหารผ่านศึก 30,000 ดอลลาร์สหรัฐ และ TSIF 230 ล้านดอลลาร์สหรัฐ",
+   "แหล่ง": "S1",
+   "คำยก": "A Texas Enterprise Fund (TEF) grant of $31,485,000 with a $30,000 Veteran Created Job Bonus and a Texas Semiconductor Innovation (TSIF) grant of $230 million have been extended to TSMC.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "รายงานผลกระทบทางเศรษฐกิจที่จัดทำประกอบใบสมัคร JETI วางช่วงก่อสร้างโครงการไว้ระหว่างปี 2027–2031",
+   "แหล่ง": "S2",
+   "คำยก": "Years Period 2027-2031 Construction",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "C.C. Wei ประธานและซีอีโอของ TSMC กล่าวว่าเหตุการณ์นี้สะท้อนความเชื่อมั่นของลูกค้าและความต้องการตลาดอย่างมากต่อซิลิคอนขั้นสูง",
+   "แหล่ง": "S1",
+   "คำยก": "“This milestone reflects our customers’ deep trust and the immense market demand for advanced silicon,” said TSMC Chairman and CEO Dr. C.C. Wei.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ตลาดหลักทรัพย์ไต้หวันระบุราคาปิดหุ้น 2330 ที่ 2,000 ดอลลาร์ไต้หวันในวันที่ 15 ธ.ค. 2026 และ 2,020 ดอลลาร์ไต้หวันในวันที่ 16 ธ.ค. 2026",
+   "แหล่ง": "S5",
+   "คำยก": "| 2026/12/15 | 36,160,506 | 72,369,486,903 | 2,000.00 | 2,015.00 | 1,995.00 | 2,000.00 | -50.00 | 197,898 | |…| 2026/12/16 | 39,638,712 | 79,164,864,460 | 1,980.00 | 2,025.00 | 1,960.00 | 2,020.00 | +20.00 | 237,582 | |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

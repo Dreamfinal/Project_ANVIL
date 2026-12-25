@@ -1,0 +1,241 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "คะแนน",
+        "เทรนด์ที่ตรง"
+      ],
+      "properties": {
+        "คะแนน": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "กระทบเงิน",
+            "ขนาดตัวเลข",
+            "ความสด",
+            "ความโดดเด่น",
+            "ความขัดแย้ง",
+            "ความแปลก",
+            "ใกล้ตัว",
+            "ตรงเทรนด์"
+          ],
+          "properties": {
+            "กระทบเงิน": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ขนาดตัวเลข": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความสด": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความโดดเด่น": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความขัดแย้ง": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ความแปลก": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ใกล้ตัว": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            },
+            "ตรงเทรนด์": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "คะแนน",
+                "เหตุผล"
+              ],
+              "properties": {
+                "คะแนน": {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ]
+                },
+                "เหตุผล": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "เทรนด์ที่ตรง": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "ผ่าน",
+        "ตกรอบ"
+      ]
+    }
+  }
+}

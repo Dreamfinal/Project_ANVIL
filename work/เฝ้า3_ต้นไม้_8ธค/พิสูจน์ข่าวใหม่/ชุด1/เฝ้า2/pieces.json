@@ -1,0 +1,642 @@
+[
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "a2dc8d69c4e290e5164b13ad9868e386a02915556ae04aedaf9da7abfd7fae26",
+    "size": 1577
+   },
+   {
+    "name": "_คัดข่าว-1424464864.json",
+    "sha256": "3bf66094bd9d71398c238a797df3322f2665695914dcd2c62b27aa60515a4b58",
+    "size": 10772
+   },
+   {
+    "name": "ข่าวต้นทาง-1424464864.md",
+    "sha256": "a5fbdf8fde8e9a627883cb331249dce02b1694fb70fce292430e7a6b2b5fe6d0",
+    "size": 7703
+   },
+   {
+    "name": "ใบคะแนนข่าว-1424464864.md",
+    "sha256": "5c6df93ed408d6d412955bfeeb200a357c8e617fae4f004248fba2a9da73a937",
+    "size": 5842
+   }
+  ],
+  "data": {
+   "folder": "1424464864",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862146",
+    "title": "ตลาดหุ้นเอเชียปิดเช้าลบ หุ้นเทคฯ ร่วง, กังวลทิศทาง Nvidia, จับตาประชุมเฟด",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "892c332ec93c98bcf73b82779126a2eca40a414df6e10cb1ead08b442d39ef30",
+    "size": 1577
+   },
+   {
+    "name": "_คัดข่าว-198c5c1e14.json",
+    "sha256": "47e0bb57ecaf74b15e4613166531d77b924de7d4df8b96407eeaaabd6fa9adc2",
+    "size": 7749
+   },
+   {
+    "name": "ข่าวต้นทาง-198c5c1e14.md",
+    "sha256": "91a6915328f796304d98d875d334b9bfa4381184bb6de8f084e5f5bd6a17b5a7",
+    "size": 4876
+   },
+   {
+    "name": "ใบคะแนนข่าว-198c5c1e14.md",
+    "sha256": "bea7410234dd491961243b7ccf310a0d7016a32eecf3024f139a7a36097ccbbe",
+    "size": 4269
+   }
+  ],
+  "data": {
+   "folder": "198c5c1e14",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862202",
+    "title": "ภาวะตลาดหุ้นโตเกียว: นิกเกอิปิดลบ 657.34 จุด วิตกข่าวฉาว Nvidia-รอผลประชุมเฟด",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "c1dc0a9be3c0ee3864e988d32d3b6fa7c5862dc7001db0def082b6b9aeb7dfbf",
+    "size": 1584
+   },
+   {
+    "name": "_คัดข่าว-24b4dde687.json",
+    "sha256": "f12843f025b8fc0e4d399d7f16c05ed1260a029ec5c5f1b04a06739b06c8508b",
+    "size": 8941
+   },
+   {
+    "name": "ข่าวต้นทาง-24b4dde687.md",
+    "sha256": "1b75b695a090faf0a13504144a75c4ae3ef993d265c35cdc5b0c364cee8873c4",
+    "size": 4355
+   },
+   {
+    "name": "ใบคะแนนข่าว-24b4dde687.md",
+    "sha256": "a1b00b325ec618bd1ec6576ef9402659d88f8ff7a1a271df7c0d40efa48b27cf",
+    "size": 4720
+   }
+  ],
+  "data": {
+   "folder": "24b4dde687",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862207",
+    "title": "ภาวะตลาดหุ้นเกาหลีใต้: หุ้นโซลปิดลบกว่า 1% จับตาผลประกอบการ Nvidia-ประชุมเฟด",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "5317901d6978ceb6cc71ebd27810e521de68b553b35a418f80c1d227fea64ce2",
+    "size": 1600
+   },
+   {
+    "name": "_คัดข่าว-2d4e354593.json",
+    "sha256": "7d628c08559f60ed904f3ccbf2cce2893a1b0f744b989129ef24edea185ff128",
+    "size": 9859
+   },
+   {
+    "name": "ข่าวต้นทาง-2d4e354593.md",
+    "sha256": "5ae5de4a89df33e476e7f533470a21c1b48f0dfcbd253afe3d6bb45045cdfbd8",
+    "size": 9540
+   },
+   {
+    "name": "ใบคะแนนข่าว-2d4e354593.md",
+    "sha256": "b2ac06a9ccfe1f34cfeb784086cc06281969e3aa42177a6243846b3352423a2e",
+    "size": 4797
+   }
+  ],
+  "data": {
+   "folder": "2d4e354593",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862038",
+    "title": "ภาวะตลาดหุ้นยุโรป: หุ้นยุโรปปิดลบ หุ้น Thyssenkrupp ร่วงหนักฉุดตลาด นักลงทุนจับตาเฟด",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "07be261f668dbf646bc607f6ff142e3e427d66eded6bd6aada2949e3bc67d00c",
+    "size": 1592
+   },
+   {
+    "name": "_คัดข่าว-33fd404c19.json",
+    "sha256": "80886399f9de9eb6eeefb4ef33f26323a91cc36b97f4982856791e6acc1f4ac3",
+    "size": 6017
+   },
+   {
+    "name": "ข่าวต้นทาง-33fd404c19.md",
+    "sha256": "b062a5060d238ca36cabc543fbf16cde773fa359e4ee4ff86225021194ab2b9d",
+    "size": 3401
+   },
+   {
+    "name": "ใบคะแนนข่าว-33fd404c19.md",
+    "sha256": "867a853defd002c60626bdc2e13647e17e3e4b6878b9224d17dc181fe2db5505",
+    "size": 3687
+   }
+  ],
+  "data": {
+   "folder": "33fd404c19",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862095",
+    "title": "ภาวะตลาดหุ้นโตเกียว: นิกเกอิปิดเช้าลบ 573.67 จุด แรงขายหุ้นเทคฯ-วิตกข่าวฉาว Nvidia",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "76e5611a16ffaac7155d34120bcaf522bbe45eef89464ef2f2293051981a2351",
+    "size": 1540
+   },
+   {
+    "name": "_คัดข่าว-3d3779e862.json",
+    "sha256": "1ebd0dcfdd6cad78eefd24f08fbb47b852059159880941b33b96d26e9885c819",
+    "size": 3992
+   },
+   {
+    "name": "ข่าวต้นทาง-3d3779e862.md",
+    "sha256": "549ce599be4f2061cf379d24a62bea77ac4cf3d334824550f298c2d42e0b4e2e",
+    "size": 2914
+   },
+   {
+    "name": "ใบคะแนนข่าว-3d3779e862.md",
+    "sha256": "29ccb2fcc2b9cb499e35a1df98d32b3386a528746abaefbea2c92a9546528687",
+    "size": 2263
+   }
+  ],
+  "data": {
+   "folder": "3d3779e862",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862122",
+    "title": "HILITE: MINT บวกสวนตลาดขานรับยอดจองห้องพัก Q4/69 สดใสทั้งยุโรป-ไทย",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "f4b26b514e79eebc7a7af651b221556cfe138b5990cf11ba753bdf51dcc95a5b",
+    "size": 1572
+   },
+   {
+    "name": "_คัดข่าว-3de0cb3768.json",
+    "sha256": "8e8108bfa0c87b2e6bdcc20ba15645a0fa5a4a574323fd688abf545abcbcb7e5",
+    "size": 6170
+   },
+   {
+    "name": "ข่าวต้นทาง-3de0cb3768.md",
+    "sha256": "09304532311ec5ec6f2eef18b79ef48df744c3655573b54661c45b40da7621ee",
+    "size": 6831
+   },
+   {
+    "name": "ใบคะแนนข่าว-3de0cb3768.md",
+    "sha256": "0ea063dd2c3d7bbdb37179ed2713014a6fcdbb2a38cd871deb718048a041c0c5",
+    "size": 3605
+   }
+  ],
+  "data": {
+   "folder": "3de0cb3768",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862098",
+    "title": "ก.ล.ต.เฮียริ่งเกณฑ์ REIT-Infra Fund-Infra Trust จัดสรรหน่วยให้ Cornerstone Investor พร้อมเกณฑ์ Overallotment",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "32006d2f3627a65d3284fa9ce0cb654f804048ab36401c8d0bdd4b8b6330fb20",
+    "size": 1578
+   },
+   {
+    "name": "_คัดข่าว-40ada9c7dc.json",
+    "sha256": "f14d34d0435d5c026c27d3fe6c5a069d3631c2d041f9e124cdbeba6f3c028e9f",
+    "size": 7622
+   },
+   {
+    "name": "ข่าวต้นทาง-40ada9c7dc.md",
+    "sha256": "cf333cde32655d9edc0e7945e558f09c42d649f59a7daadf1c998b399a7e3f93",
+    "size": 6261
+   },
+   {
+    "name": "ใบคะแนนข่าว-40ada9c7dc.md",
+    "sha256": "14fce5419624b204230224d2d9cba1128c1f2d4bd8614d432bcb68af9a90fe97",
+    "size": 4263
+   }
+  ],
+  "data": {
+   "folder": "40ada9c7dc",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862324",
+    "title": "ภาวะตลาดหุ้นไทยปิดดิ่ง 12.13 จุดรับแรงขาย Big Cap -DELTA ลดเสี่ยงก่อนรู้ผลเฟด-Dot Plot",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "73834387b74979d3e540048e52ff3117e29845350040c7e57e1211db096ff606",
+    "size": 1595
+   },
+   {
+    "name": "_คัดข่าว-4dfaed5c0c.json",
+    "sha256": "b341073c06a04858d599c44fc7f3bf74561f8d6b5d2ac5d24255b2b3f48f997e",
+    "size": 9542
+   },
+   {
+    "name": "ข่าวต้นทาง-4dfaed5c0c.md",
+    "sha256": "42eb3c07f197b0eb6b6d33b052ad3e74f712cb2553a2e915aeff3425035e0e07",
+    "size": 18681
+   },
+   {
+    "name": "ใบคะแนนข่าว-4dfaed5c0c.md",
+    "sha256": "17d2d661849763a369409c943350b66369c1da685b3519fac191f5eaa97dd9ca",
+    "size": 5244
+   }
+  ],
+  "data": {
+   "folder": "4dfaed5c0c",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862062",
+    "title": "ภาวะตลาดหุ้นไทยแนวโน้มดัชนีเช้าแกว่งไซด์เวย์ไร้ปัจจัยใหม่ รอผลประชุมเฟด",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "1658bcbd52b8ee346e79de980a8340b50496477ccb1aa462e27832daaa9084a4",
+    "size": 1669
+   },
+   {
+    "name": "_คัดข่าว-66ebbc380b.json",
+    "sha256": "f2e4ce800e50cc020475b3ffc62828fcafcc32b15d3b0c2c97acb89067cae8e8",
+    "size": 6678
+   },
+   {
+    "name": "ข่าวต้นทาง-66ebbc380b.md",
+    "sha256": "d7b6dd9e60eaa4ac657b5ce2a43db610199c27fafab329d55feca184378cf331",
+    "size": 10448
+   },
+   {
+    "name": "ใบคะแนนข่าว-66ebbc380b.md",
+    "sha256": "f381c4f8182d4faa6a931427bc47d428a79de4b3fc9ef67484ce2a7a50ce55f4",
+    "size": 4263
+   }
+  ],
+  "data": {
+   "folder": "66ebbc380b",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862379",
+    "title": "Nvidia ยื่นรายงาน 10-Q แล้ว ชี้มาตรการคุมส่งออกเสี่ยงกระทบยอดขาย-\"เจนเซน หวง\" ถูกหั่นเงินเดือนเหลือ 1 ดอลลาร์",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "cf8f5bdcb37074dd1ff64a117cd3837946ef09fa9fb126e44c59f87b5fadb515",
+    "size": 1583
+   },
+   {
+    "name": "_คัดข่าว-696b40ee0b.json",
+    "sha256": "cce6f2bab076d3aed9d0131e359d216954c211860e0fd38bc916bb2650544e29",
+    "size": 5621
+   },
+   {
+    "name": "ข่าวต้นทาง-696b40ee0b.md",
+    "sha256": "b6e2302e90b13c0d363960e5736255a8a591d695a95b32c9d8d2cb051e7c698c",
+    "size": 5145
+   },
+   {
+    "name": "ใบคะแนนข่าว-696b40ee0b.md",
+    "sha256": "acb661a95131c1a614cbc4844ba3404ccaf0afe2b6718bc5c3ea43cafac831b2",
+    "size": 3216
+   }
+  ],
+  "data": {
+   "folder": "696b40ee0b",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862161",
+    "title": "หุ้น Samsung ร่วง 2.86% หลังทุ่ม 1.45 หมื่นล้านดอลล์ซื้อ Modexus รุกตลาดระบบทำความเย็น AI",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "03419cf5476388677ff97315c985bc33e7fe31f819e5a92232c28bf64d71684d",
+    "size": 1499
+   },
+   {
+    "name": "_คัดข่าว-6c7a8d7a63.json",
+    "sha256": "51917d0217c210c3e96e18c93145ee9a3e9cfb0c0cbe5f3c722001adf9448b92",
+    "size": 10021
+   },
+   {
+    "name": "ข่าวต้นทาง-6c7a8d7a63.md",
+    "sha256": "4d6f48e67332f8e527bf0e0d9dd144439713646ad5842c6dd01be80bee11ff1b",
+    "size": 17726
+   },
+   {
+    "name": "ใบคะแนนข่าว-6c7a8d7a63.md",
+    "sha256": "48deeb36cdaa1a68f8aab6159e0dd15703be2931c48a5c0b0b1ebc81a5ef6da6",
+    "size": 5866
+   }
+  ],
+  "data": {
+   "folder": "6c7a8d7a63",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862394",
+    "title": "Crypto Shot: AI จะทำลาย BITCOIN? ภัยจริง หรือ แค่ความกลัว",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "c8056c3129db821d518ca509484311a5a446026c931abb09edf2fd0f30e5fd42",
+    "size": 1515
+   },
+   {
+    "name": "_คัดข่าว-86d2751cee.json",
+    "sha256": "59a6f4390456a2480833b0c057c77c3078ecd5d69b461b7312a9a36884baf536",
+    "size": 4676
+   },
+   {
+    "name": "ข่าวต้นทาง-86d2751cee.md",
+    "sha256": "ef51f2437fde293baefb9699f09c4ba91d9620bffad9ff16b322982078501c94",
+    "size": 1475
+   },
+   {
+    "name": "ใบคะแนนข่าว-86d2751cee.md",
+    "sha256": "c2e6c923e758a6491a68b2dc528c68a0f27fd3deeb4be704d752a3fa5c6c6d2d",
+    "size": 2907
+   }
+  ],
+  "data": {
+   "folder": "86d2751cee",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862316",
+    "title": "BIG LOTรายการซื้อขายบิ๊กล็อตตลาดหุ้นไทยวันนี้ (By Time)",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "c699eb4fe88a1d3bba5dd643355920e24baa7bf9b2fafa6be8a82524d9d78f31",
+    "size": 1666
+   },
+   {
+    "name": "_คัดข่าว-8d45d0e813.json",
+    "sha256": "5ee2d0e20845ef1d25fbe8f7c029cab4e2c3876c81e95978cbd0de0d057f6d8d",
+    "size": 10862
+   },
+   {
+    "name": "ข่าวต้นทาง-8d45d0e813.md",
+    "sha256": "23812d9bf0c219e91a50e5dc510ad1bb8b756068ddd9c930b8dffa132e6a4953",
+    "size": 19398
+   },
+   {
+    "name": "ใบคะแนนข่าว-8d45d0e813.md",
+    "sha256": "e32fbf157c3219c17675b5fdba4f70ebea60e2ee43339c093021f195bac6d275",
+    "size": 5797
+   }
+  ],
+  "data": {
+   "folder": "8d45d0e813",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862147",
+    "title": "\"สารัชถ์ รัตนาวะดี\" แห่งอาณาจักรกัลฟ์ แชมป์เศรษฐีหุ้นไทยปี 69 รวยอู้ฟู่ 2.58 แสนล้าน ครองบัลลังก์ 8 ปีซ้อน",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "927aa32476d475019c06f83965734b4cf443d0eb0d53dea1964779d987e57f42",
+    "size": 1598
+   },
+   {
+    "name": "_คัดข่าว-a61c015d29.json",
+    "sha256": "5b0b876fc6904f8063d2d16e176f30e3d372da634f159cad4875b853ab8c2461",
+    "size": 9593
+   },
+   {
+    "name": "ข่าวต้นทาง-a61c015d29.md",
+    "sha256": "d373b1ad72e4690c0c68cf9139b1f34de9e22b9ee6f399e7ad6ced0b92d73ad0",
+    "size": 3690
+   },
+   {
+    "name": "ใบคะแนนข่าว-a61c015d29.md",
+    "sha256": "2ae170b6e7a2f7a439e2462cc5307e3de0fd82f8be2dc1e09d98dabbfa7ac36d",
+    "size": 4485
+   }
+  ],
+  "data": {
+   "folder": "a61c015d29",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862108",
+    "title": "HILITE: IVL บวกสวนตลาด นำกลุ่มปิโตรฯ รับ Spread กลุ่ม PET ดีดขึ้นแรงหนุนผลประกอบการ Q4/69 ฟื้น",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "079a6bc18b955c7c1651da223644d021f36aece9eba9f52f1b3287018d6f9a4a",
+    "size": 1594
+   },
+   {
+    "name": "_คัดข่าว-adba315192.json",
+    "sha256": "8ae9e18f2b2e2e39ec6b5d3981f4d8f4fcb2621709655efb6d810b6a77a4f3dd",
+    "size": 3162
+   },
+   {
+    "name": "ข่าวต้นทาง-adba315192.md",
+    "sha256": "19928a7bf8507e31abaa4b388093c7de9d29fcf8d7b25170fd66b229c39c0ecc",
+    "size": 8615
+   },
+   {
+    "name": "ใบคะแนนข่าว-adba315192.md",
+    "sha256": "0d622ff18b273be5042a437c9f1751709b2feabaa08c4bd01c6d1024c526627f",
+    "size": 2316
+   }
+  ],
+  "data": {
+   "folder": "adba315192",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862101",
+    "title": "สหรัฐฯ ฟ้องซีอีโอจีนสมคบอดีตคนใน Super Micro ลอบส่งเซิร์ฟเวอร์ Nvidia ผ่าน Megaspeed เข้าจีน",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "284555cb8b578f1bbcb6d00e023ceb1047fee7c70cb26ee5be2fe93c5de2c85c",
+    "size": 1614
+   },
+   {
+    "name": "_คัดข่าว-bdcf25f287.json",
+    "sha256": "696232f754859d155a9760dd69491e325809c37ab282c38525c13bc219cca92f",
+    "size": 7909
+   },
+   {
+    "name": "ข่าวต้นทาง-bdcf25f287.md",
+    "sha256": "1620567b039f3f2d08ecc61f9e0b635bc179ac9bccd2fb3d964cc90586f0a290",
+    "size": 8649
+   },
+   {
+    "name": "ใบคะแนนข่าว-bdcf25f287.md",
+    "sha256": "d5fa16f4e119f111fa535a934e798479853cbe702f2ec3bdfdd64e888a070923",
+    "size": 4578
+   }
+  ],
+  "data": {
+   "folder": "bdcf25f287",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862160",
+    "title": "ภาวะตลาดหุ้นไทยปิดเช้าร่วง 10.85 จุดตามภูมิภาคกลุ่มเทคยังกดดัน รอดูเฟดส่งสัญญาณ Dot Plot",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "eaa2e467ee076c47c3f1d1e464744d28c2a3cc084c495bb10c5211ee6e5845cb",
+    "size": 1708
+   },
+   {
+    "name": "_คัดข่าว-de2904f0c1.json",
+    "sha256": "9a844a3db6bd50f02c8af96470711dc79476f42a26354c7cc059c75d64323556",
+    "size": 9612
+   },
+   {
+    "name": "ข่าวต้นทาง-de2904f0c1.md",
+    "sha256": "ea659861b639ad74d0f14cf51e34094ceabdc42cf6bf8a66f22add5c465fc7cf",
+    "size": 10594
+   },
+   {
+    "name": "ใบคะแนนข่าว-de2904f0c1.md",
+    "sha256": "6c0765ab9281110610568d6b1411b376a23efb5402f26469c363f78c6a58d340",
+    "size": 5347
+   }
+  ],
+  "data": {
+   "folder": "de2904f0c1",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862094",
+    "title": "HILITE:เอเซีย พลัส ชี้แรงขายต่างชาติยังกดดันตลาดหุ้นไทย แนะลงทุน selective buy กลุ่มพาณิชย์-สุขภาพ-อสังหาฯ พร้อมชู COM7 BDMS LH หุ้นเด่น",
+    "คิว": "QW · คิวรอ"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "1a17c3f14276b3d3db65668d01523a8c35558b27df3d494bfafb332da170e94d",
+    "size": 1638
+   },
+   {
+    "name": "_คัดข่าว-ebd42950ed.json",
+    "sha256": "8b8fe0af17ae9220d32b3be8860f57e0cadab694f48b3cd704ec6da3d0ee4f33",
+    "size": 4413
+   },
+   {
+    "name": "ข่าวต้นทาง-ebd42950ed.md",
+    "sha256": "a5bdeb36cd8e9c2a41e13a9780549fbe7d5aab864b267a2efa3fbadd60e45451",
+    "size": 12743
+   },
+   {
+    "name": "ใบคะแนนข่าว-ebd42950ed.md",
+    "sha256": "7cd1bf3c9ac3bba7298cbc916031e1787714d5198048a15a1b0bb0ed9d88b41f",
+    "size": 2618
+   }
+  ],
+  "data": {
+   "folder": "ebd42950ed",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862139",
+    "title": "MFC เสิร์ฟ 2 กองทุนใหม่ \"MGFRMF-UH\" - \"MGALL-RMF-UH\" จัดทัพ RMF - Thai ESG เพิ่มทางเลือกลงทุนลดหย่อนภาษีโค้งสุดท้ายปี 2569",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ },
+ {
+  "items": [
+   {
+    "name": "_data-1.json",
+    "sha256": "4667790b485e1aa52d5490ab268529fd32ab53b38bf55b0a7f0d99b902870682",
+    "size": 1558
+   },
+   {
+    "name": "_คัดข่าว-fb6b5f77ef.json",
+    "sha256": "27336b0407ae06388d246a838fd6ba4dac0dd8fef803b1dcea7bce43a8ddb921",
+    "size": 5561
+   },
+   {
+    "name": "ข่าวต้นทาง-fb6b5f77ef.md",
+    "sha256": "5bd96ca1488e867bec7ab5761d055d1e6d5995a338fb1f56063460f09cef1e51",
+    "size": 3448
+   },
+   {
+    "name": "ใบคะแนนข่าว-fb6b5f77ef.md",
+    "sha256": "168ef9d0c3b573b40ba0c0967eae33cdb1915de9805f1b7d9a7845492ce178e0",
+    "size": 2928
+   }
+  ],
+  "data": {
+   "folder": "fb6b5f77ef",
+   "values": {
+    "url": "https://www.ryt9.com/s/iq/12862099",
+    "title": "HILITE: RBF พุ่งกว่า 5% สวนตลาด ยัง Laggard กลุ่ม F&B โบรกเล็งกำไร Q4/69 โต-ปันผลสวย",
+    "คิว": "QB2 · คิวข"
+   }
+  }
+ }
+]

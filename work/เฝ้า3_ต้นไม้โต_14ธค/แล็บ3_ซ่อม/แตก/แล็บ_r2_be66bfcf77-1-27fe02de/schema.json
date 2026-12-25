@@ -1,0 +1,41 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "แถว"
+ ],
+ "properties": {
+  "แถว": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "รหัส",
+     "ผู้ถูกเอ่ย",
+     "คำยกใหม่",
+     "ข้อความใหม่"
+    ],
+    "properties": {
+     "รหัส": {
+      "type": "string"
+     },
+     "ผู้ถูกเอ่ย": {
+      "type": "string",
+      "enum": [
+       "สื่อข่าว",
+       "เจ้าของข้อมูล",
+       "ไม่เกี่ยว"
+      ]
+     },
+     "คำยกใหม่": {
+      "type": "string"
+     },
+     "ข้อความใหม่": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

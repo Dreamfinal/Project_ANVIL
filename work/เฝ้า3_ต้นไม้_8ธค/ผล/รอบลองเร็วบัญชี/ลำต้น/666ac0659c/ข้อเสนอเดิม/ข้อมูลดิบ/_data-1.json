@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861415",
+    "title": "TTB ยัน ING ขายหุ้นเกลี้ยงพอร์ต ไม่กระทบทิศทางกลยุทธ์-การดำเนินธุรกิจ"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_da8d94e9c09d3f3a6808",
+        "label": "https://www.ryt9.com/s/iq/12861414",
+        "at": "2026-12-07T09:33:09.535000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861414"
+        },
+        "percent": 98
+      },
+      {
+        "id": "me_0e8dba83b1c887a9b212",
+        "label": "https://www.ryt9.com/s/iq/12861412",
+        "at": "2026-12-07T09:33:09.507000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861412"
+        },
+        "percent": 98
+      },
+      {
+        "id": "me_98aec7efe6fb1e56617b",
+        "label": "https://www.ryt9.com/s/iq/12861413",
+        "at": "2026-12-07T09:33:09.518000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861413"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

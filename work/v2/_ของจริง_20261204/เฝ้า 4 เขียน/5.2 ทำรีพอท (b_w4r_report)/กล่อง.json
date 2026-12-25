@@ -1,0 +1,124 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_w4r_report",
+  "label": "5.2 ทำรีพอท",
+  "kind": "box",
+  "group": "5 · ทำรีพอท",
+  "inputs": [
+   "รับ"
+  ],
+  "outputs": [
+   "รีพอท",
+   "พักงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts ทำรีพอท.py",
+    "sha256": "657b84d2c800deed7ed348d9c05a19cbe841f812f7e23448a98fa54e08250575"
+   },
+   {
+    "what": "scripts report_page.py",
+    "sha256": "eb6b52570b61a7bc51e5d746806cb09f6ffffe0fd11294834e568e845c36b879"
+   },
+   {
+    "what": "scripts lanes.py",
+    "sha256": "99443a4cc3f53ef5214180bfcea078b787ffa1b1b3ee2586e6feb33ad598f205"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "ทำรีพอท.py",
+     "sha256": "657b84d2c800deed7ed348d9c05a19cbe841f812f7e23448a98fa54e08250575",
+     "size": 10130
+    },
+    {
+     "name": "report_page.py",
+     "sha256": "eb6b52570b61a7bc51e5d746806cb09f6ffffe0fd11294834e568e845c36b879",
+     "size": 38844
+    },
+    {
+     "name": "lanes.py",
+     "sha256": "99443a4cc3f53ef5214180bfcea078b787ffa1b1b3ee2586e6feb33ad598f205",
+     "size": 1626
+    }
+   ],
+   "main": "ทำรีพอท.py"
+  },
+  "agent": {
+   "id": "ag_3db8542fa2f2e68f",
+   "name": "5.2 ทำรีพอท",
+   "boxes": [
+    "เฝ้า 4 เขียน/b_w4r_report"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "f2a09b524aa404a37886cd86ac0078a73c9a0021876cd84cd4457fd21588d235",
+   "agent": "97c6bd4c079d8ddb1f7d230a9e1b2463131f8d41bbe77bf5f25f11f49b9e1d8b"
+  }
+ },
+ "node": {
+  "id": "b_w4r_report",
+  "kind": "box",
+  "parent": "g_w4report",
+  "label": "5.2 ทำรีพอท",
+  "x": 202,
+  "y": 68,
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [
+   "piece-path"
+  ],
+  "inputs": [
+   {
+    "id": "p_r_in",
+    "name": "รับ",
+    "required": true
+   }
+  ],
+  "outputs": [
+   {
+    "id": "p_r_out",
+    "name": "รีพอท"
+   },
+   {
+    "id": "p_r_hold",
+    "name": "พักงาน"
+   }
+  ],
+  "on_fail": "p_r_hold",
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ทำรีพอท.py",
+     "sha256": "657b84d2c800deed7ed348d9c05a19cbe841f812f7e23448a98fa54e08250575",
+     "size": 10130
+    },
+    {
+     "name": "report_page.py",
+     "sha256": "eb6b52570b61a7bc51e5d746806cb09f6ffffe0fd11294834e568e845c36b879",
+     "size": 38844
+    },
+    {
+     "name": "lanes.py",
+     "sha256": "99443a4cc3f53ef5214180bfcea078b787ffa1b1b3ee2586e6feb33ad598f205",
+     "size": 1626
+    }
+   ],
+   "main": "ทำรีพอท.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_3db8542fa2f2e68f",
+    "name": "5.2 ทำรีพอท",
+    "rev": "97c6bd4c079d8ddb1f7d230a9e1b2463131f8d41bbe77bf5f25f11f49b9e1d8b"
+   }
+  },
+  "detail": "สคริปต์ ไม่ใช้ AI: นักเขียนคนไหนส่งงานมาก็ทำรีพอทของคนนั้นทันที ไม่รอคนอื่น (หนึ่งชิ้น = หนึ่งนักเขียนของหนึ่งข่าว) · 🔗 ลิงก์อ่านของ 5.3 รวมรีพอทของข่าวเดียวกันเป็นข่าวเดียว คนที่ส่งตามมาเติมในแท็บของตัวเอง · ขอ 🧭 เส้นทางของชิ้นจาก Server (piece-path) ฝังไฟล์ทุกไฟล์บนทาง เปิดอ่านนอกเครื่องได้"
+ }
+}

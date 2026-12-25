@@ -1,0 +1,25 @@
+{
+ "agents": [
+  {
+   "กล่อง": "b_v2w4_qc_check",
+   "id": "ag_f1d82974342edb6c",
+   "name": "8.1 ตรวจครบ · QC v2",
+   "rev": "e9473fcfb2251a8e08abdc83617b609a17e76bf644a43dc1ac4de0efb3eeee8e"
+  },
+  {
+   "กล่อง": "b_v2w4_qc_judge",
+   "id": "ag_2faf63a3dc1bba74",
+   "name": "8.2 กรรมการ QC · v2",
+   "rev": "90121cc0130b22a1a73fffb7aae8d27b056a1396363aa9ffe65e9728b3149b0e"
+  },
+  {
+   "กล่อง": "b_v2w4_qc_page",
+   "id": "ag_a9bf8c449124cda4",
+   "name": "8.3 ทำหน้าผลตรวจ QC · v2",
+   "rev": "70c80f8e4ec833e5704565381b72c7fe1922e81ace5e49b4a63eae6c94a0e0b1"
+  }
+ ],
+ "rev_before": 0,
+ "at": "2026-12-04 08:56:33",
+ "เสร็จ": true
+}

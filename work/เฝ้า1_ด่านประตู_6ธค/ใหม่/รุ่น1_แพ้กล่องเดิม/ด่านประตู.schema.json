@@ -1,0 +1,187 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "การขยับ",
+        "โดดเด่น",
+        "ขัดแย้ง",
+        "ผิดจากที่มีคนคาดไว้",
+        "ความสนใจของคน",
+        "มีที่มา"
+      ],
+      "properties": {
+        "การขยับ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ตัวขับ",
+              "ชนิด",
+              "ยกคำ",
+              "เปอร์เซ็นต์",
+              "ค่าก่อน",
+              "ค่าหลัง",
+              "สถานะ",
+              "ใหม่"
+            ],
+            "properties": {
+              "ตัวขับ": {
+                "type": "string",
+                "enum": [
+                  "ราคา",
+                  "ดอกเบี้ย",
+                  "ค่าเงิน",
+                  "งาน",
+                  "สินทรัพย์",
+                  "นโยบาย",
+                  "ของขาด"
+                ]
+              },
+              "ชนิด": {
+                "type": "string",
+                "enum": [
+                  "ราคาตลาดที่ขึ้นลงทุกวัน",
+                  "ราคา ภาษี ค่าธรรมเนียม หรือกฎที่มีคนตั้ง",
+                  "เหตุการณ์ของบริษัท",
+                  "ตัวเลขเศรษฐกิจที่ทางการรายงาน"
+                ]
+              },
+              "ยกคำ": {
+                "type": "string"
+              },
+              "เปอร์เซ็นต์": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ค่าก่อน": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ค่าหลัง": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "สถานะ": {
+                "type": "string",
+                "enum": [
+                  "เกิดแล้ว",
+                  "ประกาศแล้วหรือมีวันกำหนดชัด",
+                  "แผน ข้อเสนอ หรือคาดการณ์ที่ยังไม่มีวันกำหนด",
+                  "กรอบคาดการณ์ที่ไม่บอกทิศ"
+                ]
+              },
+              "ใหม่": {
+                "type": "string",
+                "enum": [
+                  "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+                  "เรื่องเก่าที่ข่าวเล่าซ้ำ"
+                ]
+              }
+            }
+          }
+        },
+        "โดดเด่น": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "ขัดแย้ง": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "ผิดจากที่มีคนคาดไว้": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "ความสนใจของคน": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "มีที่มา": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "คิวรอ"
+      ]
+    }
+  }
+}

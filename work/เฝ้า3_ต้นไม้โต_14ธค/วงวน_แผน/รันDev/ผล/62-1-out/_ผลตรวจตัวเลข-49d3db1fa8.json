@@ -1,0 +1,102 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Banking stocks gained 0.5%, with Germany's Commerzbank and France's Société Générale both rising more than 1%. Automotive stocks added 0.4%, with BMW gaining 2% and German tyre maker Continental climbing 2.3%.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "European shares opened higher on Monday, led by banks and carmakers, as investors awaited key interest rate decisions this week.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "We expect the ECB to hike policy rates by 25bp at the meeting next week, bringing the deposit rate to 2.75%, in line with consensus and market pricing.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Thursday, 17 December 2026 … Publication of monetary policy decisions … Time: 14:15 CET",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B4-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "While higher interest rates tend to increase net interest income",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B4-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "including interest rate fixation practices and competition within individual countries",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B4-3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "driven mainly by higher interest rates",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B4-4": {
+  "ผล": "ตรวจไม่ได้",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "ไม่ยืนยัน",
+  "กติกาย้าย": "ระงับ",
+  "ตัดสิน": "ระงับ",
+  "หัวข้อ": "ความเสี่ยงของธุรกิจรถยนต์"
+ },
+ "B4-5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Euro area banks’ overall credit terms and conditions tightened for loans to firms, housing loans and consumer credit, driven mainly by higher interest rates.",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ },
+ "B4-6": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "",
+  "คำยกต้นทาง": "Most of the dispersion is still driven by net interest income differentials that can be traced back to variations in structural factors, including interest rate fixation practices and competition within individual countries (Chart 3.5, panel c).",
+  "ตำแหน่งต้นทาง": "",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": "",
+  "ตัดสิน": "ใช้ได้",
+  "หมายเหตุ": ""
+ }
+}

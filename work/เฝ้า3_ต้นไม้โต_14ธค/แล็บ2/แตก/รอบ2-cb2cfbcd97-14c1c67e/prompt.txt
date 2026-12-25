@@ -1,0 +1,132 @@
+คุณเป็นโต๊ะแตกกิ่งของโรงงานข่าว ข่าวเหมือนต้นไม้: หลักฐานที่พบแล้วแต่ละข้ออาจแตกเป็นคำถามใหม่ได้อีก ตอบจากข้อมูลด้านล่างเท่านั้น ห้ามค้นเว็บ ห้ามเดา
+
+คำถามเดียวของงานนี้:
+**จากหลักฐานแต่ละข้อ คนอ่านยังค้างอะไร ที่ถ้ารู้แล้วจะเข้าใจผลของเหตุการณ์นี้ได้ดีขึ้นหรือทำอะไรต่างไป?**
+
+- อ่าน `หลักฐานใหม่` ทีละข้อจนครบ พร้อม `หน้าในมือ` ซึ่งเป็นเนื้อรอบๆ คำยกของหลักฐานนั้น แล้วเขียนแถวของทุกคำถามที่ควรตามต่อ หลายข้อได้ ไม่มีเป้าจำนวน
+- แต่ละคำถามต้องเกิดจากหลักฐานข้อนั้นจริง ถ้าไม่มีข้อนี้จะถามไม่ได้
+- ถ้า `หน้าในมือ` ตอบคำถามนั้นได้แล้ว ให้ `หาคำตอบจาก` = หน้าในมือ แล้วกรอกคำตอบกับคำยกจากหน้านั้น
+- ห้ามสมมติว่าผลที่ยังไม่พบเกิดขึ้นแล้ว ห้ามถามซ้ำสิ่งที่อยู่ใน `รู้แล้ว` `หลักฐานใหม่` หรือ `คำถามที่เคยถาม`
+- เรียงจากคำถามที่คนอ่านได้ประโยชน์มากที่สุด
+- ถ้าไม่มีคำถามที่ควรตามต่อ ตอบ `แถว` เป็น [] นี่เป็นคำตอบที่ถูกต้อง แปลว่าต้นนี้หยุดโตแล้ว
+
+แต่ละแถวกรอก
+- `หลักฐาน` รหัสหลักฐานใหม่หนึ่งข้อ · `ท่อนที่ทำให้ถาม` คัดตรงตัวจากข้อความหรือคำยกของข้อนั้น หรือจากหน้าในมือของข้อนั้น
+- `คำถาม` หนึ่งข้อ ตอบได้ด้วยเอกสาร
+- `เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร` หนึ่งประโยค · `เกี่ยวกับเหตุการณ์เดิม` ใช่ หรือ ไม่ใช่
+- `ถ้ารู้แล้วคนอ่านได้อะไร` หนึ่งประโยค · `ประโยชน์` เลือกหนึ่งอย่าง
+- `ซ้ำคำตอบเดิม` รหัสหลักฐานหรือคำถามที่ตอบเรื่องนี้แล้ว หรือ ไม่มี
+- `ต้องสมมติสิ่งที่ยังไม่พบก่อน` ใช่ หรือ ไม่ใช่
+- `หาคำตอบจาก` เลือกหนึ่งอย่าง
+- `หน้า` รหัสหน้า (P…) · `คำตอบจากหน้า` หนึ่งประโยคภาษาไทย บอกว่าใครเป็นผู้ออกข้อมูล ไม่เกินที่หน้าบอก ห้ามเอ่ยชื่อสำนักข่าว · `คำยกคำตอบ` ประโยคที่ตอบ คัดจากหน้านั้นตรงตัวทุกตัวอักษร ครอบคลุมทุกอย่างที่คำตอบพูด · ไม่ได้ตอบจากหน้าในมือ ใส่ "" ทั้งสามช่อง
+- `ต้นทางที่คาดว่าจะตอบ` ชื่อหรือชนิดเอกสาร หรือ ไม่มี
+- `คำค้น` และ `คำค้นสำรอง` ภาษาที่ต้นทางใช้ · `ช่องที่ต้องได้จึงถือว่าตอบแล้ว` สั้นๆ
+
+ข้อมูล (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):
+{
+ "ผู้อ่าน": "นักลงทุนรายย่อยที่ถือหุ้นสายการบินไทย",
+ "เหตุการณ์ต้นเรื่อง": "ข่าวรายงานว่า AAV ขึ้น 8.77% มาอยู่ที่ 0.62 บาท ณ 10.06 น. วันที่ 14 ธ.ค. 2569 ขณะที่บริษัทระบุว่าไตรมาส 3/2569 ขาดทุนสุทธิ 2,368 ล้านบาท",
+ "ข่าวต้นทาง": "# RYT9 — HILITE:AAV พุ่ง 8.77% นำกลุ่มสายการบิน ขานรับราคาน้ำมันร่วง-อีเว้นท์ระดับโลกปลายปี\n\n- หัวข้อข่าว: HILITE:AAV พุ่ง 8.77% นำกลุ่มสายการบิน ขานรับราคาน้ำมันร่วง-อีเว้นท์ระดับโลกปลายปี\n- หมวดหมู่: ข่าวหุ้น-การเงิน\n- ลิงก์ต้นทาง: <https://www.ryt9.com/s/iq/12862827>\n- เวลา: Monday December 14, 2026 10:18 (เวลาตามหน้าข่าว ไม่ระบุเขตเวลา)\n- ผู้ส่ง: สำนักข่าวอินโฟเควสท์\n- แท็ก: ดอลลาร์สหรัฐ, เอเซีย พลัส, น้ำมันดิบ, รัฐศาสตร์, AOT\n\n## เนื้อข่าว\n\nคัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม ทุกย่อหน้า รายการข้อ และตาราง ตามลำดับเดิม ไม่ย่อ ไม่เรียบเรียงใหม่\n\nเมื่อเวลา 10.06 น. AAV พุ่ง 8.77% เพิ่มขึ้น 0.05 บาท มาที่ 0.62 บาท มูลค่าการซื้อขาย 13.77 ล้านบาท\n\nTHAI บวก 3.31% เพิ่มขึ้น 0.16 บาท มาที่ 5.00 บาท มูลค่าการซื้อขาย 124.41 ล้านบาท\n\nAOT บวก 1.91% เพิ่มขึ้น 1.00 บาท มาที่ 53.25 บาท มูลค่าการซื้อขาย 287.65 ล้านบาท\n\nสายงานวิจัย บล.เอเซีย พลัส ระบุว่า ราคาน้ำมันดิบโลกปรับลดลงแรงในการซื้อขายวันศุกร์ที่ผ่านมา โดยราคาน้ำมันดิบ WTI ลดลงประมาณ 6% และปิดต่ำกว่า 77 ดอลลาร์สหรัฐต่อบาร์เรลเป็นครั้งแรกในรอบ 4 เดือน จากความกังวลด้านภูมิรัฐศาสตร์ที่เริ่มผ่อนคลาย ประกอบกับแนวโน้มความต้องการใช้น้ำมันโลกที่อ่อนตัวลงและความเสี่ยงด้านอุปทานส่วนเกิน ซึ่งอาจช่วยลดต้นทุนการดำเนินงานของธุรกิจที่พึ่งพาพลังงาน โดยเฉพาะสายการบินและธุรกิจขนส่ง\n\nอย่างไรก็ตาม สายงานวิจัยมองว่าการลดลงของราคาน้ำมันและแรงกดดันเงินเฟ้อยังไม่ได้หมายความว่า ธนาคารกลางจะปรับลดอัตราดอกเบี้ยทันที ขณะที่ความเสี่ยงจากการชะลอตัวของเศรษฐกิจโลกยังเป็นปัจจัยที่ต้องติดตาม\n\nสำหรับประเทศไทย สายงานวิจัยให้ความสำคัญกับการเข้าสู่ช่วง High Season ของภาคท่องเที่ยว ซึ่งเป็นช่วงที่ธุรกิจโรงแรมและสนามบินมีโอกาสได้รับประโยชน์จากจำนวนนักท่องเที่ยวและการใช้จ่ายที่เพิ่มขึ้น ประกอบกับการจัดกิจกรรมและเทศกาลสำคัญตลอดเดือนธันวาคม ทั้งคอนเสิร์ต BTS World Tour ในกรุงเทพฯ และ Tomorrowland Thailand ที่พัทยา ซึ่งจัดขึ้นในช่วงต้นถึงกลางเดือนที่ผ่านมา รวมถึงเทศกาลดนตรี EDC Thailand ที่ภูเก็ต ระหว่างวันที่ 18-20 ธันวาคม และกิจกรรม Christmas & New Year Countdown ในหลายพื้นที่ทั่วประเทศ ซึ่งอาจช่วยกระตุ้นการเดินทางและเพิ่มระยะเวลาพำนักของนักท่องเที่ยว ส่งผลบวกต่อหุ้นในกลุ่มท่องเที่ยว โรงแรม สายการบิน และค้าปลีก ได้แก่ AOT, THAI, BA, CENTEL, ERW, MINT, CPN และ CPALL\n\nโดย วรินทร ศิรินอก/รัชดา คงขุนเทียน\n",
+ "รู้แล้ว": [
+  {
+   "รหัส": "T1",
+   "ข้อความ": "บริษัทระบุว่าไตรมาส 3/2569 ราคาเชื้อเพลิงเครื่องบินเฉลี่ยอยู่ที่ 137 ดอลลาร์สหรัฐต่อบาร์เรล และแรงกดดันด้านต้นทุนทำให้ขาดทุนสุทธิ 2,368 ล้านบาท"
+  },
+  {
+   "รหัส": "T2",
+   "ข้อความ": "บริษัทระบุว่าปี 2568 น้ำมันคิดเป็น 37% ของต้นทุนขายและบริการ และ 32% ของรายได้; บริษัททำสัญญาป้องกันความเสี่ยงน้ำมันไว้ 10% ของปริมาณใช้ในไตรมาส 2/2569"
+  },
+  {
+   "รหัส": "T3",
+   "ข้อความ": "บทวิเคราะห์คาดว่า AAV จะขาดทุนแคบลงในไตรมาส 4/2569 คุ้มทุนในไตรมาส 1/2570 และกลับมามีกำไรในไตรมาส 2/2570"
+  },
+  {
+   "รหัส": "T4",
+   "ข้อความ": "ผู้จัดงานกำหนด EDC Thailand ที่ Rhythm Park ภูเก็ต วันที่ 18–20 ธ.ค. 2569 โดยเปิดงานเวลา 15:30–24:00 น. ทุกวัน"
+  }
+ ],
+ "หลักฐานใหม่": [
+  {
+   "รหัส": "B3-1",
+   "ข้อความ": "AirAsia Group ระบุว่า Thai AirAsia ทำสัญญาป้องกันความเสี่ยงครอบคลุมเชื้อเพลิง 13% ของปริมาณใช้ในไตรมาส 3/2569 ที่ราคา 89 ดอลลาร์สหรัฐต่อบาร์เรล",
+   "คำยก": "Specifically for Thai AirAsia (TAA), the Group has secured 13% of its 3Q26 fuel consumption hedged at US$89 per barrel."
+  },
+  {
+   "รหัส": "B4-1",
+   "ข้อความ": "ณพมนัส สังขทรัพย์ ประธานกรรมการและประธานเจ้าหน้าที่บริหาร Future Vibes คาดการณ์ว่า EDC Thailand 2026 จะมีผู้เข้าร่วมตลอด 3 วันมากกว่า 200,000 คน แบ่งเป็นนักท่องเที่ยวต่างชาติประมาณ 50,000 คน",
+   "คำยก": "ผู้จัดงานอย่าง ณพมนัส คาดการณ์ว่า EDC Thailand 2026 จะมีนักท่องเที่ยวมาร่วมงานตลอดระยะเวลา 3 วันกว่า 200,000 คน แบ่งเป็นนักท่องเที่ยวต่างชาติประมาณ 50,000 คน"
+  },
+  {
+   "รหัส": "H1-1",
+   "ข้อความ": "AAV รายงาน EBITDA ขาดทุน 410 ล้านบาท ขาดทุนจากการดำเนินงานหลัก 2,255 ล้านบาท และขาดทุนอัตราแลกเปลี่ยน 141 ล้านบาท ทำให้ขาดทุนสุทธิไตรมาสนั้น 2,368 ล้านบาท",
+   "คำยก": "Consequently, the aforementioned cost pressures resulted in an Earnings Before Interest, Taxes, Depreciation, and Amortisation (EBITDA) of Baht (410) million and a core operating loss of Baht (2,255) million. Factoring in a foreign exchange loss of Baht (141) million, the company reported a net loss of Baht (2,368) million for the quarter."
+  },
+  {
+   "รหัส": "H1-2",
+   "ข้อความ": "บทวิเคราะห์ของ Globlex Securities ระบุว่าปัจจัยหลักคือค่าเชื้อเพลิงและค่าซ่อมบำรุงที่ลดลง รวมถึงอุปสงค์และอัตราบรรทุกผู้โดยสารที่สูงขึ้นจากการปรับการใช้ฝูงบิน",
+   "คำยก": "• Key drivers are lower expenses for fuel & maintenance and higher demands and load factors on fleet optimization"
+  }
+ ],
+ "หน้าในมือ": [
+  {
+   "หน้า": "P1",
+   "ของหลักฐาน": [
+    "B3-1"
+   ],
+   "เนื้อ": "oup successfully raised ~US$300 million in March 2026, at the height of global market escalations and fuel volatility, to proactively extend debt tenures and reduce principal obligations.\nThe primary objective of the funding strategy is to consolidate multiple existing facilities into a unified, lower-cost debt structure with extended maturities and better terms. This exercise will allow the Group to refinance high-cost debt obligations incurred during the height of the COVID-19 pandemic, significantly lowering annual interest drag, optimising non-fuel unit costs (CASK ex-fuel), and securing liquidity for strategic working capital.\nDeputy Group CEO, Farouk Kamal said: \"Our current capital market initiatives represent a proactive balance sheet optimisation opportunity. We are leveraging our banking and financier relationships to systematically replace legacy, high-interest pandemic-era debt with streamlined, long-term facilities. This will optimise our capital structure, lower interest expenses, and build significant financial flexibility as we transition back into sustainable growth.\"\nTo protect operating margins against macro energy volatility, AirAsia continues to execute a multi-layered risk management strategy framework. In 2Q26, the Group successfully recovered 70% of fuel price increases through dynamic fare adjustments and reduced non-fuel operational expenses. Complementing this, AirAsia is actively establishing a broader fuel hedging strategy across the wider group. Specifically for Thai AirAsia (TAA), the Group has secured 13% of its 3Q26 fuel consumption hedged at US$89 per barrel.\nAddressing media coverage on third-quarter operations, AirAsia clarified that its 20–25% capacity adjustment in 3Q26 is a deliberate operational strategy aligned with seasonal travel patterns. The third quarter historically represents the leanest period for regional air travel. The Group will dynamically scale capacity back toward peak and pre-war levels in 4Q26, aligning with the strongest travel window of the year.\nFurthermore, with long-haul and short-haul operations now consolidated under one Group, AirAsia is able to optimise asset allocation across its entire network more effectively than before. This has enabled strategic commercial adjustments, such as swapping widebody A330s to narrowbody aircraft on routes like Kuala Lumpur-Seoul, and temporary suspension of certain routes, such as Kuala Lumpur to Sydney and Delhi.  AirAsia prioritizes absolute route profitability over raw aircraft utilization, ensuring every deployed asset delivers optimal financial returns. This underscores a level of network and operational flexibility that the Group's consolidation was designed to unlock.\n"
+  },
+  {
+   "หน้า": "P2",
+   "ของหลักฐาน": [
+    "B4-1"
+   ],
+   "เนื้อ": "กมา เทียบกับระยะเวลาเราเตรียมงานเพียง 21 วัน ถือว่าน่าพึ่งพอใจเป็นอย่างมาก อาจจะไม่สมบูรณ์ 100% ก็ตาม แต่หากใครได้รู้เบื้องหลังการจัดงานครั้งนี้ ก็ยกนิ้วชื่นชม เรียกกันเล่นๆ ในหมู่นักท่องเที่ยวว่า Team Thailand กู้ชื่อเสียงให้กับประเทศไทยจริงๆ”\n\nInsomniac ที่ถือลิขสิทธิ์ EDC รับทราบเรื่องราวที่เกิดขึ้นตั้งแต่ต้น และประทับใจในความสามารถของผู้จัดงานอย่าง Future Vibes Thailand ที่แก้ปัญหาและรับมือการจัดงานได้อย่างเกินความคาดหมาย จนได้รับความไว้วางใจในการรับช่วงต่อสัญญาการจัดงาน EDC Thailand ต่ออีก 5 ปี (2026-2071) และเป็นงานที่ยิ่งใหญ่อันดับ #3 ของโลก รองเพียงแค่งาน EDC สหรัฐฯ และเม็กซิโก และเป็นอันดับ #1 ในเอเชีย ด้านจำนวนผู้เข้าร่วมงานของงาน EDC ทั้งหมดทุกประเทศ\n\nณพมนัส เพิ่มเติมว่า หลังจากที่งาน EDC Thailand 2025 จบลง เราก็เฟ้นหาที่จัดงานใหม่ ที่ใหญ่ขึ้นจากที่เก่า เพื่อที่จะรองรับนักท่องเที่ยวที่มางานได้มากขึ้น จนได้ที่ใหม่อย่าง Rhythm Park ภูเก็ต ที่ห่างจากที่จัดงานเดิมเล็กน้อย ด้วยพื้นที่ใหญ่ขึ้นกว่า 237 ไร่ และเริ่มเตรียมงานตอนนั้นเป็นต้นมา\n\nปักหมุด ภูเก็ต เป็น Global EDM Festivals\n\nถึงแม้ใช้เวลาเตรียมงานไม่มาก แต่มีนักท่องเที่ยวมาร่วมงาน EDC Thailand 2025 ตลอดระยะเวลา 3 วันกว่า 120,000 คน ช่วยส่งเสริมและผลักดันกิจกรรมทางเศรษฐกิจรวมในจังหวัดภูเก็ต รวมสูงกว่า 58,000 ล้านบาท นักท่องเที่ยวมาเพิ่มขึ้น 21% สนับสนุนการจ้างงานในท้องถิ่นกว่า 2,000 ตำแหน่งทั้งในภาค บริการ การขนส่ง และอีเวนท์ และแน่นอน ความสำเร็จของการจัดงานในครั้งนั้น ทำให้ผู้ประกอบการท่องเที่ยว หน่วยงานราชการ และรัฐบาล ให้ความสำคัญ จนเป็นความร่วมมือที่จะส่งเสริม ปักหมุดภูเก็ตให้เป็นแลนด์มาร์กด้านดนตรีของโลกต่อไป\n\nผู้จัดงานอย่าง ณพมนัส คาดการณ์ว่า EDC Thailand 2026 จะมีนักท่องเที่ยวมาร่วมงานตลอดระยะเวลา 3 วันกว่า 200,000 คน แบ่งเป็นนักท่องเที่ยวต่างชาติประมาณ 50,000 คน และตลอดระยะเวลา 5 ปี ของสัญญา จะดึงนักท่องเที่ยวต่างชาติมาร่วมงานกว่า 460,000 คน เพิ่มนักท่องเที่ยวขาเข้าเพิ่มขึ้นในช่วงระยะเวลาจัดงานกว่า 25% สร้างมูลค่าทางเศรษฐกิจได้กว่า 12,500 ล้านบาท สร้างการจ้างงานมากกว่า 4,000 ตำแหน่ง\n\n“EDC Thailand ถูกออกแบบให้เป็นงานเทศกาลระยะยาว ไม่ใช่เพียงแค่การจัดอีเวนต์ครั้งเดียวจบ โดยในปีแรกมีนักท่องเที่ยว ต่างชาติเข้าร่วมงานกว่า 50,000 คน และมีค่าใช้จ่ายเฉลี่ยต่อคนอยู่ที่ประมาณ 50,000 บาท แบ่งเป็นชาวต่างชาติที่มาจากทั่วโลก 70% ใน 70% ของนักท่องเที่ยวต่างชาติ มีนักท่องเที่ยวชาวอเมริกัน 30% ชาวออสเตรเลีย 10% และที่เหลือชาติอื่นๆ และ 30% สัญชาติไทย สะท้อนให้เห็นถึงวัฒนธรรมของขาวอเมริกา ที่ต้องมาเที่ยวงาน EDC ที่จัดขึ้นทั่วโลก สร้างมูลค่าทางเศรษฐกิจ ที่จับต้องได้ให้กับทั้งจังหวัดภูเก็ต และประเทศไทย ช่วงแรกเราลงทุนโครงสร้างพื้นฐาน และการจัดงานกว่า 700 ล้านบาท และลงทุนต่อเนื่องในปีถัดๆ ไป เรามองว่าจะเริ่มถึงจุดคุ้มทุนประมาณ 3-5 ปี เหตุผลเหล่านี้ สามารถสร้างความมั่นใจให้กับนักท่องเที่ยวได้ว่าเราลงทุนการทำ EDC Thailand ในระยะยาวอย่างแน่นอน และจะต่อยอดให้พื้นที่ Rhythm Park เป็นสถานที่จัดงานอื่นๆ ระดับโลกต่อไป”\n\nภูเก็ต รองรับศักยภาพจัดงานระดับโลกได้อย่างสบาย\n\nศึกษิต สุวรรณดิษฐกุล นายกสมาคมโรงแรมไทยภาคใต้ ให้ข้อมูลว่าถึงความพร้อมของภูเก็ตในการรองรับการจัดงาน EDC Thailand 2026 ว่า ด้วยโครงสร้างพื้นฐานคมนาคม โดยเฉพาะภูเก็ตมีสนามบินระดับนานาชาติ รองรับไฟล์ทเดินทางจาก 60 สนามบินทั่วโลก และมีที่พักที่จดทะเบียนอย่างถูกต้องในภูเก็ตกว่า 1,000 แห่ง กว่า 70,000 ห้อง หรือหากนับรวมนอกระบบด้วย จะมีรวมกันกว่า 200,000 ห้อง สัดส่วนนักท่องเที่ยวที่มาภูเก็ตมีมากถึง 70% โ"
+  },
+  {
+   "หน้า": "P3",
+   "ของหลักฐาน": [
+    "H1-1"
+   ],
+   "เนื้อ": "a 40% market share, while resuming services on high-potential international routes.\n\nBangkok, 12 November 2026 – Asia Aviation Public Company Limited (“AAV”), the parent company of Thai AirAsia (“TAA”), announced its financial and operational performance for the third quarter of 2026. The results highlight a proactive capacity management strategy to match off-peak travel demand, alongside successful pricing adjustments to navigate global jet fuel costs and improve passenger revenue metrics.\n\nFor the third quarter, revenue from sales and services stood at Baht 8,073 million, representing a 13% down year-on-year (“YoY”), which corresponded with a decreased 29% YoY in passenger volume. Concurrently, average fares increased by 24% YoY to Baht 2,023 per passenger. This equates to a Revenue per Available Seat Kilometre (RASK) of 1.96 baht, marking a strong 29% increase.\n\nOn the operating cost front, in 3Q26, Thai AirAsia provided 4.41 million seats, a 26% decrease YoY, leading to a 3% YoY reduction in the cost of sales and services. However, average jet fuel prices surged to USD 137 per barrel. Combined with aircraft maintenance and fixed depreciation costs weighed against reduced seat capacity, Cost per Available Seat Kilometre (“CASK”) rose by 40% YoY to Baht 2.50, while CASK excluding fuel (“CASK ex-fuel”) increased by 36% YoY to Baht 1.68. The company strictly controlled selling and administrative expenses, efficiently maintaining them at 8% of revenue from sales and services. Consequently, the aforementioned cost pressures resulted in an Earnings Before Interest, Taxes, Depreciation, and Amortisation (EBITDA) of Baht (410) million and a core operating loss of Baht (2,255) million. Factoring in a foreign exchange loss of Baht (141) million, the company reported a net loss of Baht (2,368) million for the quarter. To close the quarter, TAA's total fleet stood at 62 aircraft, with 42 in active operation.\n\nRegarding the quarterly operational performance, in the domestic market, TAA carried 2.38 million passengers, a 25% decrease YoY, resulting from a 22% capacity reduction to 3.04 million seats. This was due to the temporary pause of operations at the Suvarnabhumi (BKK) hub, while successfully maintaining a domestic load factor of 78%. In the international market, passenger volume stood at 987,000, a 37% decrease YoY, following a 33% capacity reduction to 1.37 million seats. The international load factor stood at 72%. Notably, TAA resumed services to Singapore and Indonesia in this quarter following strategic pauses in the previous quarter.\n\nFor the nine-month performance of 2026 (“9M26”), AAV reported revenue from sales and services of Baht 31,648 million, a decrease of 2% YoY. TAA provided 16.57 million seats, down 9% YoY, and recorded an 82% load factor, compared to 83% in 9M25. Meanwhile, the average fare stood at Baht 1,969, reflecting proactive pricing management and capacity right-sizing to align with travel demand. On the cost side, total fuel expenses increased by 14% YoY to Baht 12,416 million. As a result, the company reported an EBITDA of Baht 3,349 million, compared to Baht 4,349 million in the same period last year, and a net loss of Baht (3,853) million, reversing from a net profit of Baht 727 million YoY. Excluding a foreign exchange loss of Baht (1,448) million, the cor"
+  },
+  {
+   "หน้า": "P4",
+   "ของหลักฐาน": [
+    "H1-2"
+   ],
+   "เนื้อ": " BB Consensus TP (%) +13.2% \nShare Price (THB) 0.69 \nUpside/Downside   +49.3% \n \nShare Data \nMarket Cap (THB m) 8,866.50 \nPar (THB) 0.10 \nFree Float (%) 36.21 \nIssued shares (m shares) 12,850 \n \nFinancial forecast  \nYE Dec (THB m) 2025 2026E 2027E 2028E \nRevenue  45,691  62,472  57,058  58,660  \nNet profit  2,336  (3,386) 1,321  1,787  \nCore net profit  2,336  (3,386) 1,321  1,787  \n  vs Consensus (%)  (9.5) 119.2  26.6  \nNet profit growth (%) (32.8) (244.9) 139.0  35.2  \nCore net profit growth (%) (32.8) (244.9) 139.0  35.2  \nEPS (THB) 0.18  (0.26) 0.10  0.14  \nCore EPS (THB) 0.18  (0.26) 0.10  0.14  \n  Chg from previous (%)  0.00  0.00  0.00  \nDPS (THB) 0.00  0.00  0.00  0.00  \nP/E (x) 6.16  (2.62) 6.71  4.96  \nP/BV (x) 1.06  0.87  0.77  0.67  \nROE (%) 18.74  (28.54) 12.20  14.43  \nDividend yield (%) - - - - \nSource:  Financial Statement and Globlex securities \n \nShare Price Performance (%)  \n 1M 3M 6M YTD \nStock (15.85) (33.65) (34.91) (38.39) \nMarket (9.42) (26.83) (31.00) (46.54) \n12M High/Low (THB) 1.43 / 0.66 \n \n \n \nMajor Shareholders (%) as of 11 Mar 2026 \nAirasia Aviation Group Limited 40.71 \nMr. Tassapon Bijleveld 17.75 \n  \n \nCompany Profile \nThe Company operates as a holding company, the Company holds \nonly Thai AirAsia Co., Ltd , a low fare airline . Thai AirAsia Co., Ltd.'s \nrevenues are mainly from scheduled passenger services and \nancillary services. \n \nSource: SETSMART, SET \n \n \n \n \n• Expect a narrower 4Q26E loss before 1Q27E breakeven and \nprofitable 2Q27E  \n• Key drivers are lower expenses for fuel & maintenance and higher \ndemands and load factors on fleet optimization   \n• Maintain BUY and a TP of THB1.03  \n \nFuel cost pressure is soon greatly subsiding \nAAV’s share price has declined by 50% from its recent peak at \nTHB1.35 to THB0.68, caused by the liquidity concern on its parent \nAAGB and the continued operating losses in the past two quarters due \nto the spike in fuel cost. We however project AAV’s financial to turn \naround into a net profit by 1Q27, premised on lower fuel cost and higher \npassenger yield and load factor on larger capacity.    \nMargin to improve; loss to narrow substantially q-q \nIn 4Q26, AAV is expected to see another operating loss, though likely \nnarrowing from a net loss of THB2.4b in 3Q26. Key drivers include the \nlower maintenance expense from the high levels in 2H26  and the \nhigher margin for RASK -CASK to -THB0.2-0.3, improving from -\nTHB0.54 in 3Q26 as AAV raises its fare by 10% q -q to THB2,200 \n(THB3,300 for international and THB1,800 for domestic) while the \naverage fuel cost rises by less than 10% q-q.   \nOptimizing operations via fleet/capacity management    \nIn 4Q26, AAV’s operation is projected to improve meaningfully q -q, \nincluding narrower margin loss on higher fare price, rising capacity to \n50 operating aircraft out of 60 available as AAV will return 2 lease -\nexpired aircraft, up from 42 in 3Q26, and load factor to stay above 80% \ntarget (vs 76% in 3Q26). Aircraft utilization rate will increase from 9.9 \nhours/day in 3Q26 to 10hours/day in 4Q26 on seasonally high demand.  \nExpect a breakeven in "
+  }
+ ],
+ "คำถามที่เคยถาม": [
+  {
+   "รหัส": "B1",
+   "คำถาม": "ณ เวลา 10.06 น. AAV ขึ้น 8.77% ส่วน THAI ขึ้น 3.31% หุ้น AAV นำอยู่กี่จุดเปอร์เซ็นต์ และการเทียบนี้บอกอะไรได้บ้างเกี่ยวกับการเคลื่อนไหวของหุ้นสายการบินในช่วงนั้น",
+   "ผล": "ใช้ข้อมูลที่มี"
+  },
+  {
+   "รหัส": "B2",
+   "คำถาม": "ตัวเลขผลประกอบการไตรมาสไหนของ AAV ที่จะช่วยตรวจว่าแนวคาดขาดทุนแคบลงในไตรมาส 4/2569 คุ้มทุนไตรมาส 1/2570 และมีกำไรไตรมาส 2/2570 กำลังเป็นไปตามคาด",
+   "ผล": "ใช้ข้อมูลที่มี"
+  },
+  {
+   "รหัส": "B3",
+   "คำถาม": "ในไตรมาส 3/2569 บริษัทป้องกันความเสี่ยงราคาน้ำมันไว้ครอบคลุมการใช้เชื้อเพลิงกี่เปอร์เซ็นต์?",
+   "ผล": "ได้คำตอบ"
+  },
+  {
+   "รหัส": "B4",
+   "คำถาม": "ผู้จัดคาดว่าจะมีผู้เข้าร่วม EDC Thailand 2026 จำนวนเท่าใด?",
+   "ผล": "ได้คำตอบ"
+  },
+  {
+   "รหัส": "H1-1",
+   "คำถาม": "ในไตรมาส 3/2569 ขาดทุนจากการดำเนินงานและขาดทุนอัตราแลกเปลี่ยนมีส่วนต่อขาดทุนสุทธิเท่าใด?",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  },
+  {
+   "รหัส": "H1-2",
+   "คำถาม": "บทวิเคราะห์ใช้ปัจจัยใดรองรับคาดการณ์ว่าผลประกอบการ AAV จะดีขึ้น?",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  }
+ ]
+}

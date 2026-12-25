@@ -1,0 +1,45 @@
+{
+ "nodes": [
+  "g_w4dup",
+  "b_w4dup_label",
+  "t_w4dup_mem",
+  "b_w4dup_ai",
+  "t_w4dup_dup",
+  "t_w4dup_park"
+ ],
+ "edges": [
+  "e_w4dup_in",
+  "e_w4dup_g_lbl",
+  "e_w4dup_lbl_mem",
+  "e_w4dup_lbl_park",
+  "e_w4dup_mem_ai",
+  "e_w4dup_mem_dup",
+  "e_w4dup_ai_out",
+  "e_w4dup_ai_dup",
+  "e_w4dup_ai_park",
+  "e_w4dup_out"
+ ],
+ "old_edge": {
+  "from": {
+   "node": "g_7ccnx29dn",
+   "port": "p_pta86a9dn"
+  },
+  "to": {
+   "node": "g_w4plan",
+   "port": "p_g0in"
+  },
+  "id": "e_qdb9c3fcf"
+ },
+ "agents": {
+  "b_w4dup_label": {
+   "id": "ag_0333cef277d4a1c8",
+   "name": "ติดป้ายหัวข้อข่าว",
+   "rev": "3c184c48e1e7e5311acf4cb2625eb96e1bf8d301be2424523e19aaede9b85184"
+  },
+  "b_w4dup_ai": {
+   "id": "ag_7b315973d005da56",
+   "name": "เทียบข่าวซ้ำ",
+   "rev": "5c4216203d576246afff8a8514a45f924d75d14e9ce27e545f9d8c77f7270eba"
+  }
+ }
+}

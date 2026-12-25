@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["central-bank", "economic-data", "economy", "forex", "commodity", "stock-market",
+                                        "stocks", "crypto", "investment", "geopolitics", "people", "พักงาน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subcat", "tags", "วันที่ข่าว", "หลักฐานที่ใช้ตั้งประเด็น", "ผู้อ่านหลัก", "คำถามหลัก",
+                   "เหตุผลที่เปลี่ยนผู้อ่านหรือคำถาม", "ข้อมูลตั้งต้นจากข้อเสนอ", "สิ่งที่นักเจาะต้องตรวจ", "เกณฑ์ตอบคำถาม",
+                   "ข้อจำกัดและสถานะ", "เหตุผลที่พักงาน"],
+      "properties": {
+        "subcat": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "วันที่ข่าว": {"type": "string"},
+        "หลักฐานที่ใช้ตั้งประเด็น": {"type": "string"},
+        "ผู้อ่านหลัก": {"type": "string"},
+        "คำถามหลัก": {"type": "string"},
+        "เหตุผลที่เปลี่ยนผู้อ่านหรือคำถาม": {"type": "string"},
+        "ข้อมูลตั้งต้นจากข้อเสนอ": {"type": "string"},
+        "สิ่งที่นักเจาะต้องตรวจ": {"type": "array", "items": {"type": "string"}},
+        "เกณฑ์ตอบคำถาม": {"type": "array", "items": {"type": "string"}},
+        "ข้อจำกัดและสถานะ": {"type": "string"},
+        "เหตุผลที่พักงาน": {"type": "string"}
+      }
+    }
+  }
+}

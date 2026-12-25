@@ -1,0 +1,89 @@
+{
+ "ข่าว": "48adbd75bb",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://stockanalysis.com/stocks/nvda/history/",
+   "ผู้ออกเอกสาร": "StockAnalysis (รวบรวมข้อมูลราคาจาก S&P Global Market Intelligence)",
+   "ชื่อเอกสาร": "NVIDIA (NVDA) Stock Price History",
+   "วันที่เผยแพร่": "ข้อมูลล่าสุด 11 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-stockanalysis.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://intelligence.house.gov/2026/12/04/nvidias-jensen-huang-set-to-appear-for-classified-hearing-before-house-intel-committee-on-december-10/?trk=public_post_comment-text",
+   "ผู้ออกเอกสาร": "House Permanent Select Committee on Intelligence",
+   "ชื่อเอกสาร": "NVIDIA’s Jensen Huang Set to Appear for Classified Hearing Before House Intel Committee on December 10",
+   "วันที่เผยแพร่": "4 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-intelligence.house.gov.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm?v=2",
+   "ผู้ออกเอกสาร": "Federal Reserve",
+   "ชื่อเอกสาร": "Federal Reserve issues FOMC statement",
+   "วันที่เผยแพร่": "9 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-www.federalreserve.gov.md",
+    "ต้นฉบับ/ต้นฉบับ-3-1-monetary20261209a1.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://www.ubs.com/global/en/wealthmanagement/insights/chief-investment-office/house-view/daily/2026/latest-11122026.html",
+   "ผู้ออกเอกสาร": "UBS Chief Investment Office",
+   "ชื่อเอกสาร": "Daily: A hawkish Fed, inflation, and AI concerns weigh on US stocks",
+   "วันที่เผยแพร่": "11 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-www.ubs.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ประธานคณะกรรมาธิการข่าวกรองประจำสภาผู้แทนราษฎรสหรัฐฯ ประกาศว่า Jensen Huang มีกำหนดให้การต่อคณะกรรมาธิการเต็มคณะในวันพฤหัสบดีที่ 10 ธ.ค. 2026",
+   "แหล่ง": "S2",
+   "คำยก": "NVIDIA CEO Jensen Huang is set to testify before the full Committee on Thursday, December 10.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "คณะกรรมการตลาดเปิดของธนาคารกลางสหรัฐฯ ปรับขึ้นกรอบเป้าหมายอัตราดอกเบี้ยกองทุนรัฐบาลกลาง 0.25 จุดเปอร์เซ็นต์ เป็น 4–4.25% ในแถลงการณ์วันที่ 9 ธ.ค. 2026",
+   "แหล่ง": "S3",
+   "คำยก": "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "UBS คาดว่าจะมีการขึ้นดอกเบี้ยอีก 2 ครั้ง ครั้งละ 25 จุดฐาน ในเดือนมกราคมและมีนาคม 2027",
+   "แหล่ง": "S4",
+   "คำยก": "We now expect two additional hikes of 25bps each: one in January 2027 and another in March.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "UBS ประเมินว่าความต้องการกำลังประมวลผลยังมีนัยสำคัญ โดยมีรายได้คลาวด์ การใช้งานที่ขยายตัว และคำมั่นลงทุนจากแพลตฟอร์มเทคโนโลยีรายใหญ่สนับสนุน",
+   "แหล่ง": "S4",
+   "คำยก": "We continue to see substantial demand for computing capacity, supported by accelerating cloud revenue, expanding adoption, and investment commitments from major technology platforms.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  }
+ ]
+}

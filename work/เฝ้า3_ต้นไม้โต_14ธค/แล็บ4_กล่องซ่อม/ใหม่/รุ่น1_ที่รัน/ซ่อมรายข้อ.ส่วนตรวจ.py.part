@@ -1,0 +1,90 @@
+reply = json.loads((job / "_form_answer.json").read_text(encoding="utf-8-sig"))["record"]
+ans = {}
+for r in reply["แถว"]:
+    ans.setdefault(one_line(r["รหัส"]), r)
+NONE = ("", "ไม่มี", "-")
+facts, rows = doc["ข้อเท็จจริง"], doc["กิ่ง"]
+by_code = {f["รหัส"]: f for f in facts}
+log, done = [], set()
+
+
+def mend(h: dict, r: dict) -> tuple:
+    """(เหตุที่ไม่ผ่าน หรือ "", ข้อความ, คำยก) · ทุกด่านเป็นของโปรแกรม"""
+    sid = sid_of[plain(h["url"])]
+    src = registry[sid]
+    texts = [page_text(p) for p in source_files_of(src)]
+    if h["ซ่อมด้วย"] == "ขยายคำยก":  # ข้อนี้ผ่านแล้ว: รับแค่คำยกที่ยาวขึ้นและรองรับเลขครบ
+        q_new = one_line(r["คำยกใหม่"])
+        why = "AI ตอบว่าไม่มีท่อนที่รองรับเพิ่ม" if q_new in NONE else gap_of(q_new, texts) or (f"คำยกยาวเกิน {QUOTE_MAX}" if len(q_new) > QUOTE_MAX else "")
+        left, before_ = uncovered(h["ข้อความ"], q_new, about_of(src)), uncovered(h["ข้อความ"], h["คำยก"], about_of(src))
+        return why or ("คำยกใหม่ไม่ได้รองรับเลขเพิ่ม" if not set(left) < set(before_) else ""), h["ข้อความ"], q_new
+    new = one_line(r["ข้อความใหม่"])
+    if new in NONE:
+        return "AI ตอบว่าซ่อมไม่ได้", "", ""
+    extra = [one_line(x) for x in r["ส่วนที่คำยกไม่ได้บอก"] if one_line(x) not in NONE]
+    kept = next((x for x in extra if len(flat(x)) >= 3 and flat(x) in flat(new)), "")
+    if kept:
+        return f"ยังมีส่วนที่คำยกไม่ได้บอกอยู่ในประโยค: {kept[:80]}", new, ""
+    media = one_line(r["ชื่อสื่อข่าวในข้อความเดิม"])
+    media = "" if media in NONE else media
+    if outlet_of(new) or media and flat(media) in flat(new):
+        return f"ยังมีชื่อสื่อข่าว {outlet_of(new) or media}", new, ""
+    who = one_line(r["ผู้พูดหรือผู้ออกข้อมูล"])
+    if who not in NONE and flat(who) in flat(h["ข้อความ"]) and not outlet_of(who) and not (media and flat(media) in flat(who)) and flat(who) not in flat(new):
+        return f"ทิ้งชื่อผู้พูดหรือผู้ออกข้อมูล ({who[:60]})", new, ""
+    if not media and h["ซ่อมด้วย"] == "เขียนประโยค" and src["ชนิดแหล่ง"] != "ปฐมภูมิ" and who in NONE:
+        return "บอกว่าไม่มีชื่อสื่อ แต่ไม่บอกว่าชื่อนั้นเป็นผู้ออกข้อมูล", new, ""
+    first = ""
+    for q_new in dict.fromkeys([one_line(r["คำยกใหม่"]), h["คำยก"]]):  # คำยกเดิมที่ตรงหน้าอยู่แล้วใช้ต่อได้ ถ้ารองรับเลขครบ
+        why = "ไม่มีคำยก" if q_new in NONE else gap_of(q_new, texts) or (f"คำยกยาวเกิน {QUOTE_MAX}" if len(q_new) > QUOTE_MAX else "")
+        lost = [] if why else uncovered(new, q_new, about_of(src))
+        why = why or (f"เลขในประโยคไม่มีในคำยก: {', '.join(lost)}" if lost else "")
+        if not why:
+            return "", new, q_new
+        first = first or why
+    return first, new, ""
+
+
+for h in todo:
+    r = ans.get(h["รหัส"])
+    why, new, q_new = ("เกินจำนวนข้อที่ซ่อมต่อข่าว" if h not in work else "AI ไม่ได้ตอบข้อนี้", "", "") if h not in work or not r else mend(h, r)
+    log.append({"รหัส": h["รหัส"], "งาน": h["ซ่อมด้วย"], "ผล": why or "ซ่อมแล้ว", "ข้อความเดิม": h["ข้อความ"], "คำยกเดิม": h["คำยก"],
+                "ข้อความใหม่": new, "คำยกใหม่": q_new or (r or {}).get("คำยกใหม่", ""), "ส่วนที่ตัด": (r or {}).get("ส่วนที่คำยกไม่ได้บอก", [])})
+    print(h["รหัส"], h["ซ่อมด้วย"], "→", why or "ซ่อมแล้ว")
+    if why:
+        continue
+    fact = {"รหัส": h["รหัส"], "หัวข้อ": h["หัวข้อ"] or "ข้อเท็จจริง", "ข้อความ": new, "แหล่ง": sid_of[plain(h["url"])], "คำยก": q_new,
+            "ตรวจคำยก": "ตรง", "ชนิด": h["ชนิด"], "กิ่ง": h["กิ่ง"]}
+    if h["รหัส"] in by_code:
+        by_code[h["รหัส"]].update(fact)
+    else:
+        facts.append(fact)
+        by_code[h["รหัส"]] = fact
+    done.add(h["รหัส"])
+order = {b["รหัส"]: n for n, b in enumerate(rows)}
+facts.sort(key=lambda f: (order.get(f["กิ่ง"], 99), int(f["รหัส"].rsplit("-", 1)[1])))
+held = [h for h in doc.get("พบแต่ตรวจไม่ได้") or [] if h["รหัส"] not in done]
+first_said = sheet.get("นักเจาะตอบ") or {}
+for b in rows:
+    k = b["รหัส"]
+    if not any(h["กิ่ง"] == k and h["รหัส"] in done and h["ซ่อมด้วย"] != "ขยายคำยก" for h in todo):
+        continue
+    mine, left = [f for f in facts if f["กิ่ง"] == k and f["ตรวจคำยก"] == "ตรง"], [h for h in held if h["กิ่ง"] == k]
+    gap = re.sub(r"( · )?มี \d+ ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว$", "", b["ช่องว่าง"])
+    if left:
+        gap = (gap + " · " if gap else "") + f"มี {len(left)} ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว"
+    said = first_said.get(k)
+    b.update({"สถานะหลักฐาน": "ตรวจผ่าน", "คำตอบสั้น": " ".join(f["ข้อความ"] for f in mine), "ช่องว่าง": gap,
+              "ผล": said if not left and said in ("ได้คำตอบ", "ได้บางส่วน") else "ได้บางส่วน",
+              "ข้อเท็จจริง": [f["รหัส"] for f in facts if f["กิ่ง"] == k]})
+doc.pop("พบแต่ตรวจไม่ได้", None)
+if held:
+    doc["พบแต่ตรวจไม่ได้"] = held
+notes = doc.get("โปรแกรมปรับให้") or []
+notes += [f"{x['รหัส']}: {x['งาน']} → {x['ผล']}" for x in log]
+doc["โปรแกรมปรับให้"] = notes
+if len(json.dumps(doc, ensure_ascii=False).encode("utf-8")) > 64 * 1024:
+    stop(f"{FACT_F} หลังซ่อมใหญ่เกิน 64 KB")
+problems = notes + [f"{h['รหัส']}: {h['เหตุ']}" for h in held]
+ids = [b["รหัส"] for b in rows]
+skipped = [(x["url"], x["เหตุ"]) for x in doc.get("ดึงไม่ได้") or [] if x["เหตุ"].startswith("ไม่ได้ดึง")]

@@ -1,0 +1,142 @@
+{"แถว":[{"กิ่ง":"G1-1","ซ้ำกับ":"ข่าวต้นทาง","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ไม่ขาดอะไร","ขาดแบบไหน":"ไม่ขาดอะไร"},{"กิ่ง":"G1-2","ซ้ำกับ":"ข่าวต้นทาง","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ไม่ขาดอะไร","ขาดแบบไหน":"ไม่ขาดอะไร"},{"กิ่ง":"G2-1","ซ้ำกับ":"ข่าวต้นทาง","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ไม่ขาดอะไร","ขาดแบบไหน":"ไม่ขาดอะไร"},{"กิ่ง":"G2-2","ซ้ำกับ":"ไม่ซ้ำ","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ผู้อ่านอาจเข้าใจว่าการมีบัญชีอยู่ในงานศึกษาพิสูจน์แล้วว่าเจ้าของบัญชีกระทำผิด ได้รับการสนับสนุนทางการเมือง หรือรับเงิน","ขาดแบบไหน":"ขาดรายละเอียดเสริม"}]}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\AppData\Local\Temp\qc_i58pprzo
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: high
+reasoning summaries: none
+session id: 01a27d53-1df8-7ef2-a0b0-1dcde5992e4d
+--------
+user
+# คนตัดกิ่งอ่อน
+
+ข่าวหนึ่งเรื่องเหมือนต้นไม้ มีคนไปเจาะข้อมูลเพิ่มมาเป็นกิ่งๆ งานเดียวของคุณ: ดูทีละกิ่งว่า **ถ้าตัดกิ่งนี้ทิ้ง ผู้อ่านที่ระบุไว้ขาดอะไรไหม**
+อ่านเฉพาะข้อมูลในคำสั่งนี้ ไม่ค้นเว็บ ไม่ใช้ความรู้นอกใบ ไม่ต้องแก้ข้อความ ไม่ต้องตรวจว่าข้อมูลจริงไหม
+
+## ทำทีละกิ่ง ตามลำดับนี้
+1. `ซ้ำกับ` : เนื้อหลักของกิ่งนี้มีอยู่แล้วตรงไหน ใส่รหัสของหลักฐานที่มีแล้ว (T1, B2-1 …) หรือ ข่าวต้นทาง หรือ รอบก่อน · ไม่มีที่ไหนพูดแล้ว ใส่ ไม่ซ้ำ
+   พูดเรื่องเดิมด้วยคำใหม่ หรือเติมรายละเอียดที่ไม่เปลี่ยนความเข้าใจ = ซ้ำ
+2. `เรื่องของใคร` : คนที่ได้ใช้คำตอบนี้คือใคร เทียบกับบรรทัด "ผู้อ่าน" ของข่าว
+   - `ผู้อ่านของข่าวนี้`
+   - `คนกลุ่มอื่น` : เช่น ข่าวเขียนให้คนเช่าบ้าน แต่คำตอบเป็นเรื่องภาษีของเจ้าของบ้าน
+3. `เกี่ยวกับเหตุการณ์ของข่าวนี้` : ใช่ หรือ ไม่ใช่ · แค่อยู่ในเอกสารเดียวกันหรือเป็นบริษัทเดียวกัน ยังไม่ใช่
+4. `ถ้าตัดทิ้ง` : เขียนหนึ่งประโยคว่าผู้อ่านคนนั้นจะเข้าใจผิดหรือทำอะไรไม่ได้ ตรงไหน · ไม่มีก็เขียนว่า ไม่ขาดอะไร
+5. `ขาดแบบไหน` เลือกหนึ่ง
+   - `ขาดคำตอบหลัก` : ไม่รู้ว่าเกิดอะไร เพราะอะไร หนักแค่ไหน เมื่อไร หรือเกี่ยวกับตัวเองไหม
+   - `ขาดรายละเอียดเสริม` : ข่าวยังเข้าใจครบ มีก็ดี
+   - `ไม่ขาดอะไร`
+
+## จำไว้
+- `ไม่ขาดอะไร` เป็นคำตอบที่ถูกต้อง ใช้บ่อยได้ อย่าหาเหตุผลช่วยกิ่ง · คำว่า "ช่วยให้เข้าใจมากขึ้น" เฉยๆ โดยบอกไม่ได้ว่าเข้าใจอะไรผิดถ้าไม่มี = ไม่ขาดอะไร
+- ตัวเลขเยอะ แหล่งดี หรือเป็นทางการ ไม่ได้แปลว่าผู้อ่านได้ใช้
+- กิ่งที่มีข้อมูลข้อเดียวก็เป็นคำตอบหลักได้
+
+## ตัวอย่าง (เรื่องสมมติ)
+ข่าว: ธนาคารเลิกให้ฝากเงินสดที่ตู้ในห้าง · ผู้อ่าน: แม่ค้าที่ฝากเงินสดทุกเย็น · รู้แล้ว: เริ่ม 1 มี.ค.
+- กิ่ง "ฝากที่ไหนแทนได้": สาขาในห้างรับฝากถึงสองทุ่ม ไม่เกิน 20,000 บาท → ไม่ซ้ำ · ผู้อ่านของข่าวนี้ · ใช่ · "ไม่รู้ว่าเย็นนี้ต้องเอาเงินไปฝากที่ไหน" · ขาดคำตอบหลัก
+- กิ่ง "ตู้เริ่มใช้ปีไหน": ตู้รุ่นแรกติดตั้งปี 2548 → ไม่ซ้ำ · ผู้อ่านของข่าวนี้ · ใช่ · "ไม่ขาดอะไร" · ไม่ขาดอะไร
+- กิ่ง "พนักงานดูแลตู้ได้ค่าชดเชยไหม": ได้สามเดือน → ไม่ซ้ำ · คนกลุ่มอื่น · ใช่ · "ไม่ขาดอะไร" · ไม่ขาดอะไร
+- กิ่ง "มีผลเมื่อไร": ประกาศบอกว่าตั้งแต่ต้นเดือนมีนาคม → ซ้ำกับ T1 · ผู้อ่านของข่าวนี้ · ใช่ · "ไม่ขาดอะไร" · ไม่ขาดอะไร
+
+ตอบครบทุกกิ่งในใบ หนึ่งแถวต่อหนึ่งกิ่ง
+
+
+---
+# ข่าวและหลักฐาน (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ)
+ผู้อ่าน: เยาวชนเคนยาที่รับจ้างก่อความรุนแรงทางการเมือง
+
+## ข่าวต้นทาง
+# Guardian — Violent political gangs in Kenya use TikTok to advertise their services
+
+- หัวข้อข่าว: Violent political gangs in Kenya use TikTok to advertise their services
+- หมวดหมู่: Kenya, World news, Africa
+- ลิงก์ต้นทาง: <
+- เวลา: 2026-12-14 13:00 (เวลาไทย · เผยแพร่)
+- ผู้ส่ง: Carlos Mureithi
+- แท็ก: ไม่พบข้อมูล
+
+## เนื้อข่าว
+
+คัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม ทุกย่อหน้า รายการข้อ และตาราง ตามลำดับเดิม ไม่ย่อ ไม่แปล ไม่เรียบเรียงใหม่
+
+Kenyan gangs recruited by politicians to intimidate rivals and disrupt events are using TikTok to advertise their work, according to a study published by a Nairobi-based research organisation.
+
+Organised groups known locally as “goons” have unleashed chaos at political rallies and anti-government protests across the country in recent years. Disruption is expected to increase in the run-up to elections in August.
+
+Odipo Dev’s report, Goonland Part 2, examines how part of the trade in hired intimidation has moved online and into public view. It is a follow-up to research published earlier this year examining how and why young Kenyans become involved in political violence work.
+
+The authors searched for TikTok accounts featuring people exhibiting four behaviours: threats and intimidation, political connection, self-identification as goons or a variant of the word, and organised mobilisation.
+
+They found eight public TikTok accounts that met the criteria and reviewed 693 videos and 62 photo posts. The researchers also interviewed 10 goons to corroborate their findings.
+
+The accounts, the researchers said, revealed how the groups build a public identity, mobilise supporters and seek political connections and work. “Kenya’s market for violence for hire was once conducted almost entirely in private,” the report says. “Part of it now runs in public – set to music and measured in views.”
+
+The researchers say the TikTok accounts served to establish group identity, issue warnings, seek work, and signal proximity to political power. The accounts address three audiences: political rivals who receive threats and warnings, politicians who receive requests for cash, and followers who are offered a chance to join the groups or to support a politician.
+
+Sample videos reviewed included posts about requests for work and resources, declarations of political support, and warnings directed at politicians. In one, viewed by the Guardian, a man, sitting next to others, addresses a rival on camera. Making a cutthroat gesture, he says, in Swahili: “We will slaughter you.” In another, an individual stands in front of a group of men, pointing a spear at the camera and warning a political aspirant for a senatorial seat. “You know Nairobi is a no-go zone. Nairobi has its owners,” he says. “We will deal with you.”
+
+Kenyan politics has long been marred by violence.
+
+In 1992, supporters of the ruling Kanu party formed the Youth for Kanu ’92 (YK’92) lobby group to rally support for the authoritarian president Daniel arap Moi in the country’s first multiparty elections since independence. The group, whose organisers included the current president, William Ruto, was accused of fuelling intimidation and instigating violence against the opposition and its supporters.
+
+Political violence planning was clandestine for decades but has begun to move out into the open in recent years.
+
+In June 2025, in what observers consider one of the first instances of open planning, a Nairobi-based youth mobiliser threatened people via TikTok with consequences if they demonstrated in honour of those killed during the previous year’s anti-government protests. He later apologised.
+
+Last month, Kenya’s chief justice, Martha Koome, said police should pursue the financiers of gangs engaging in political violence for prosecution at the international criminal court.
+
+The previous Odipo Dev study found that pay for goons ranged between KSh500 (£3) and KSh2,000 (£12) depending on the task. It also found youth unemployment and underemployment to be drivers of the goon economy. According to the World Bank, about 800,000 enter the labour market each year for just 100,000 jobs in the formal sector.
+
+A Nairobi-based goon who spoke with the Guardian on condition of anonymity said he started the work nine years ago after failing to secure employment after college.
+
+As part of a group of 46, he said, he has been hired over the years by politicians, mostly from the government side, to disrupt opponents’ gatherings. His team is now using TikTok to get more attention, he said.
+
+“There’s influence on TikTok because many people are there. When we cause chaos, a governor or MP will pay attention,” said the 30-year-old. He added: “TikTok is also where we proclaim our kingdom.”
+
+Okolla Darius, a political economy researcher at Odipo Dev, who worked on both of its studies, said the presence of “goonism” in the digital landscape muddied the electoral information environment, built polarisation and extremism, and created apathy among the public.
+
+“You get into electoral season, the space gets very noisy, crowded, and waspy. And the average person who’s not built into that high-octane politics begins to check out from political and civic processes,” he said.
+
+With more than 10 million users in Kenya, TikTok is among the country’s most popular social media platforms, especially among young people. The platform has faced scrutiny elsewhere over reports of being exploited for illegal activities, including human smuggling and child sexual exploitation.
+
+According to TikTok’s community guidelines, the platform does not allow “threats, encouragement or glorification of violence”, or “people or groups that promote violence or hate”.
+
+The Guardian has contacted TikTok for comment.
+
+Odipo Dev said it shared its findings with the platform and it took down some of the posts and accounts.
+
+
+## หลักฐานที่มีแล้ว
+แก่นที่ตั้งใจเขียน: Odipo Dev ระบุว่า หลังแชร์ผลการศึกษากับ TikTok แพลตฟอร์มลบบางโพสต์และบัญชีของกลุ่มที่ใช้บัญชีหางาน
+- T1 รายงาน Goonland ระบุว่าผู้วิจัยสัมภาษณ์ชายหนุ่มชาวเคนยาอายุ 18–30 ปี ในช่วงหลายสัปดาห์ของเดือนกันยายนและตุลาคม 2025
+- T2 รายงาน Goonland แจกแจงค่าจ้างตามตำแหน่งผู้จ้าง: สมาชิกสภาท้องถิ่น 500 KSh, สมาชิกสภาผู้แทนราษฎร 1,000 KSh และผู้ว่าการเขต 1,500–2,000 KSh
+- T3 รายงานระบุว่าจ่ายค่าจ้างเป็นรายภารกิจ โดยจ่ายก่อนเริ่มงาน
+- T4 ผู้ให้สัมภาษณ์รายหนึ่งกล่าวว่า หากรับประกันเงิน เขาจะทำทุกอย่างเพื่อให้ผู้ว่าจ้างพอใจ
+- B2-1 OdipoDev รายงานจากการสัมภาษณ์ชายหนุ่มเคนยาอายุ 18–30 ปีว่า งานมีตั้งแต่ก่อกวนการประชุมและทำให้เกิดเหตุชุลมุน ไปจนถึงทำร้ายผู้ประท้วงและยึดที่ดิน ส่วนงานเฉพาะทางที่ผู้ให้สัมภาษณ์เรียกว่า “สังหารคน” อาจได้ค่าจ้างสูงกว่า แต่รายงานไม่ได้ระบุตัวเลขแยกตามประเภทงาน
+- B2-2 รายงานของ OdipoDev ระบุว่าไม่มีประกันหรือหลักประกันความปลอดภัย และยกคำบอกเล่าถึงผู้ร่วมงานที่ถูกผู้ประท้วงจับและเสียชีวิต ผู้ให้สัมภาษณ์กล่าวด้วยว่าเมื่อถูกจับหรือบาดเจ็บ ผู้รับงานต้องจัดการตัวเอง รายงานไม่ได้ให้ตัวเลขความเสี่ยงหรือประเมินโอกาสเกิดเหตุ
+- B2-3 OdipoDev ระบุว่าการสัมภาษณ์ชายหนุ่มชาวเคนยาอายุ 18–30 ปีดำเนินในช่วงหลายสัปดาห์ของเดือนกันยายนและตุลาคม 2025 ข้อมูลจึงเป็นคำให้สัมภาษณ์ในช่วงเวลาดังกล่าว ไม่ใช่อัตราค่าจ้างปัจจุบัน
+- B3-1 National Steering Committee on Peacebuilding and Conflict Management ระบุว่า Uwiano Platform for Peace เป็นช่องทางสาธารณะเพื่อสนับสนุนการสร้างสันติภาพและป้องกันความขัดแย้ง รับรายงานผ่านแบบฟอร์มออนไลน์ อีเมล SMS 108 และ WhatsApp 0773111507 โทรศัพท์สำนักงาน +254-20-343462/8 หรือ 343514/39; หน้าเว็บไม่ได้ระบุบริการคุ้มครองเฉพาะบุคคลหรือการรักษาความลับ
+- B3-3 Kenya Red Cross Society ระบุว่าหน่วยพัฒนาเยาวชนทำงานด้านการดำรงชีพ การป้องกันความขัดแย้ง สุขภาพจิต และมีศูนย์เยาวชน 24 แห่งทั่วมณฑลต่าง ๆ หน้าเว็บให้โทร +254 703 037 000 เพื่อสอบถาม แต่ไม่ได้ยืนยันว่าเป็นสายช่วยเหลือฉุกเฉินหรือบริการเฉพาะสำหรับผู้ถูกชักชวนทางการเมือง
+
+# กิ่งที่เพิ่งเจาะได้ · ตัดสินทีละกิ่ง
+
+### กิ่ง G1
+คำถาม: กลุ่มการเมืองที่ใช้ความรุนแรงในปัจจุบันมีหลักฐานว่าเชื่อมโยงกับ YK’92 โดยตรงไหม หรือเป็นเพียงรูปแบบคล้ายกัน?
+- G1-1 งานวิชาการของ Karuti Kanyinga และ John Murimi Njoka ระบุว่า YK ’92 เป็นช่องทางที่พรรค KANU ใช้ระดมทรัพยากรและการสนับสนุนให้ประธานาธิบดี Moi และพรรค โดยองค์กรถูกยุบหลังการเลือกตั้งปี 1992
+  คำยก: “This organisation disbanded immediately after the elections.”
+- G1-2 รายงานความมั่นคงแห่งชาติของรัฐบาลเคนยาระบุว่าแก๊งอาชญากรรมถูกนำมาใช้เป็น goons เพื่อขัดขวางการชุมนุมและข่มขู่ทางการเมือง พร้อมบันทึกว่ามีแก๊ง 309 กลุ่ม แต่ข้อความที่ตรวจไม่ระบุการสืบทอดหรือความเชื่อมโยงโดยตรงกับ YK’92
+  คำยก: “Increasingly, the gangs are being used as goons to disrupt political gatherings, for political coercion and intimidation”
+
+### กิ่ง G2
+คำถาม: บัญชีสาธารณะ 8 บัญชีที่ผู้วิจัยตรวจพบสะท้อนการใช้ TikTok ของกลุ่มเหล่านี้ได้แค่ไหน และมีข้อจำกัดอะไรเมื่อนำไปอธิบายเยาวชนเคนยาทั้งหมด?
+- G2-1 รายงาน Goonland Part 2 ของ Odipo Dev ตรวจบัญชีสาธารณะ 8 บัญชี วิดีโอ 693 รายการ และโพสต์ภาพ 62 รายการ พร้อมสัมภาษณ์คน 10 คนที่ระบุว่าเป็น goons ขอบเขตนี้บอกถึงบัญชีและผู้ให้สัมภาษณ์ที่ศึกษา ไม่ใช่ตัวแทนเยาวชนเคนยาทั้งหมด
+  คำยก: “The Guardian reports that Odipo Dev’s study covered eight public accounts, 693 videos, 62 photo posts and 10 interviews.”
+- G2-2 ผู้สรุปข้อมูลระบุว่างานศึกษาไม่ใช่การสำรวจเครือข่าย goon ทั้งหมด และการนำบัญชีเข้าศึกษาไม่ได้พิสูจน์ว่ามีการกระทำผิด ได้รับการสนับสนุนทางการเมือง หรือมีการจ่ายเงิน
+  คำยก: “Nation says the study was not a census and that an account’s inclusion did not by itself establish criminal conduct, political sponsorship or payment.”
+codex
+{"แถว":[{"กิ่ง":"G1-1","ซ้ำกับ":"ข่าวต้นทาง","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ไม่ขาดอะไร","ขาดแบบไหน":"ไม่ขาดอะไร"},{"กิ่ง":"G1-2","ซ้ำกับ":"ข่าวต้นทาง","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ไม่ขาดอะไร","ขาดแบบไหน":"ไม่ขาดอะไร"},{"กิ่ง":"G2-1","ซ้ำกับ":"ข่าวต้นทาง","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ไม่ขาดอะไร","ขาดแบบไหน":"ไม่ขาดอะไร"},{"กิ่ง":"G2-2","ซ้ำกับ":"ไม่ซ้ำ","เรื่องของใคร":"ผู้อ่านของข่าวนี้","เกี่ยวกับเหตุการณ์ของข่าวนี้":"ใช่","ถ้าตัดทิ้ง":"ผู้อ่านอาจเข้าใจว่าการมีบัญชีอยู่ในงานศึกษาพิสูจน์แล้วว่าเจ้าของบัญชีกระทำผิด ได้รับการสนับสนุนทางการเมือง หรือรับเงิน","ขาดแบบไหน":"ขาดรายละเอียดเสริม"}]}
+tokens used
+17,156

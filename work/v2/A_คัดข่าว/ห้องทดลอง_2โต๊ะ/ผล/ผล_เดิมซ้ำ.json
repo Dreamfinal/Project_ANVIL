@@ -1,0 +1,152 @@
+[
+ {
+  "dir": "b18ef7c2",
+  "port": "ซ้ำ",
+  "err": null,
+  "same": "5cb39f2aae",
+  "new": "",
+  "total": 20,
+  "tokens": 32699,
+  "sec": 34.0
+ },
+ {
+  "dir": "cf4f1647",
+  "port": "ซ้ำ",
+  "err": null,
+  "same": "7b46369d8f",
+  "new": "",
+  "total": 23,
+  "tokens": 20564,
+  "sec": 29.2
+ },
+ {
+  "dir": "d2f8304c",
+  "port": "ผ่าน",
+  "err": null,
+  "same": "7b46369d8f",
+  "new": "ข่าวนี้เพิ่มการตอบรับของตลาดหุ้นเอเชียช่วงเช้า โดยระบุว่าปรับลงเป็นส่วนใหญ่จากความกังวลเรื่องรายได้ OpenAI",
+  "total": 22,
+  "tokens": 20607,
+  "sec": 32.3
+ },
+ {
+  "dir": "4940bdfb",
+  "port": "ผ่าน",
+  "err": null,
+  "same": "e01fb42571",
+  "new": "ระบุรายได้ OpenAI ที่ 5 หมื่นล้านดอลลาร์ ณ สิ้น พ.ย. ต่ำกว่าประมาณการไตรมาส 4 เกือบ 20% และรายงานผลต่อตลาดหุ้นยุโรป",
+  "total": 22,
+  "tokens": 15618,
+  "sec": 30.1
+ },
+ {
+  "dir": "a8db8ebe",
+  "port": "ผ่าน",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 21,
+  "tokens": 35660,
+  "sec": 27.6
+ },
+ {
+  "dir": "82d8e9b1",
+  "port": "ซ้ำ",
+  "err": null,
+  "same": "b59f4e54dc",
+  "new": "",
+  "total": 26,
+  "tokens": 18808,
+  "sec": 24.9
+ },
+ {
+  "dir": "c81e3e0d",
+  "port": "ผ่าน",
+  "err": null,
+  "same": "b59f4e54dc",
+  "new": "ข่าวระบุตัวเลขรายได้ประเมินต่อปีของ OpenAI ที่ 5 หมื่นล้านดอลลาร์ ต่ำกว่าเป้าเกือบ 20% และ Nasdaq-100 ฟิวเจอร์ร่วง 2.5%",
+  "total": 26,
+  "tokens": 29250,
+  "sec": 24.8
+ },
+ {
+  "dir": "9ee05898",
+  "port": "ตกรอบ",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 16,
+  "tokens": 35969,
+  "sec": 22.6
+ },
+ {
+  "dir": "ada745a2",
+  "port": "ผ่าน",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 23,
+  "tokens": 37989,
+  "sec": 32.6
+ },
+ {
+  "dir": "72224e72",
+  "port": "ผ่าน",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 18,
+  "tokens": 25951,
+  "sec": 29.8
+ },
+ {
+  "dir": "072363ca",
+  "port": "ตกรอบ",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 17,
+  "tokens": 35477,
+  "sec": 22.0
+ },
+ {
+  "dir": "4c7fd3fd",
+  "port": "ตกรอบ",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 17,
+  "tokens": 24792,
+  "sec": 26.5
+ },
+ {
+  "dir": "72331375",
+  "port": "ตกรอบ",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 14,
+  "tokens": 24640,
+  "sec": 20.3
+ },
+ {
+  "dir": "4ec99729",
+  "port": "ตกรอบ",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 8,
+  "tokens": 35513,
+  "sec": 16.8
+ },
+ {
+  "dir": "b4a23a0c",
+  "port": "ตกรอบ",
+  "err": null,
+  "same": "",
+  "new": "",
+  "total": 10,
+  "tokens": 23701,
+  "sec": 17.3
+ }
+]

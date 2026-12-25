@@ -1,0 +1,1 @@
+{"box_id": "b_lab", "box_label": "lab", "ports_out": ["ติดป้ายแล้ว", "พักงาน"], "inputs": ["in/ข่าว/_data-1.json", "in/ข่าว/ryt9-12861529.md"], "ways": {}, "agents_md_sha256": "-", "attempt": 1, "capabilities": {"form_input_images": true, "form_web_search": true, "form_result_folders": true, "form_result_from": true, "form_web_pages": true, "form_ways": true}}

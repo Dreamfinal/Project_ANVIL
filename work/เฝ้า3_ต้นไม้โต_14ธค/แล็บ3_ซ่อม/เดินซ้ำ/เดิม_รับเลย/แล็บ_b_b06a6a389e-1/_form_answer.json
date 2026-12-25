@@ -1,0 +1,71 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B7",
+        "ผล": "ได้คำตอบ",
+        "คำตอบสั้น": "กระทรวงการบินพลเรือนอินเดียระบุว่ากำลังประสาน IndiGo ผู้ดำเนินการสนามบิน และสายการบินอื่น พร้อมให้ IndiGo เพิ่มเจ้าหน้าที่ที่สนามบินและศูนย์ติดต่อเพื่อช่วยผู้โดยสาร ควรตรวจสถานะกับ IndiGo ก่อนออกเดินทาง หากต้องร้องเรียนหรือติดตามความช่วยเหลือ ติดต่อ AirSewa หรือ Passenger Assistance Control Room (PACR) ของกระทรวงได้",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "เกิดอะไรขึ้น",
+            "ข้อความ": "กระทรวงการบินพลเรือนอินเดียระบุว่าประสาน IndiGo ผู้ดำเนินการสนามบิน และสายการบินอื่นเพื่อลดความเดือดร้อนของผู้โดยสาร และจะผลักดันให้ IndiGo ดำเนินการคืนเงินเต็มจำนวนโดยเร็วสำหรับผู้โดยสารที่เลือกขอคืนเงิน",
+            "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48",
+            "คำยก": "The Ministry of Civil Aviation continues to monitor the situation and is coordinating with IndiGo, airport operators and other airlines to minimise inconvenience to passengers.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ใครให้ความช่วยเหลือ",
+            "ข้อความ": "IndiGo ระบุว่าจัดเจ้าหน้าที่เพิ่มที่สนามบินและศูนย์ติดต่อเพื่อช่วยผู้โดยสาร พร้อมแจ้งเที่ยวบินล่าช้าหรือยกเลิกให้ผู้โดยสารที่ได้รับผลกระทบ และเผยแพร่รายการเที่ยวบินที่ยกเลิกบนเว็บไซต์",
+            "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48",
+            "คำยก": "It has deployed additional staff at airports and its contact centre to assist passengers.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ต่อไปต้องจับตา",
+            "ข้อความ": "กระทรวงการบินพลเรือนอินเดียระบุว่า PACR ทำงานตลอด 24 ชั่วโมงและรวบรวมผู้แทนจากกระทรวง DGCA, AAI, สายการบิน และหน่วยงานที่เกี่ยวข้องเพื่อประสานการช่วยเหลือ ผู้โดยสารติดต่อ PACR ได้ที่ 011-24604283 หรือ 011-24632987; AirSewa ใช้ส่งเรื่องร้องเรียนและติดตามสถานะเที่ยวบินได้",
+            "url": "https://civilaviation.gov.in/index.php/grivance",
+            "คำยก": "The Passenger Assistance Control Room (PACR) was operationalised in the Ministry of Civil Aviation on 10 December 2025 to support real-time monitoring of aviation operations and prompt redressal of passenger grievances.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ต่อไปต้องจับตา",
+            "ข้อความ": "กระทรวงการบินพลเรือนอินเดียแนะนำให้ผู้โดยสารตรวจสถานะเที่ยวบินกับ IndiGo ก่อนออกเดินทางไปสนามบิน",
+            "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48",
+            "คำยก": "Passengers are advised to check their flight status with IndiGo before leaving for the airport.",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "อินเดีย กระทรวงการบิน สนามบิน IndiGo ช่วยเหลือผู้โดยสาร เที่ยวบินยกเลิก 14 ธันวาคม 2569",
+          "India civil aviation ministry airport IndiGo passenger assistance December 14 2026 cancelled flights contact help desk",
+          "site:x.com MoCA_GoI IndiGo airport passenger assistance December 14 2026",
+          "site:goindigo.in December 14 2026 flight disruption passenger assistance contact airport"
+        ],
+        "ช่องว่าง": ""
+      }
+    ],
+    "ต้นฉบับ": [
+      {
+        "กิ่ง": "B7",
+        "url": "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2349270&lang=2&reg=48",
+        "แหล่ง": "Ministry of Civil Aviation / Press Information Bureau, Government of India",
+        "ชื่อเอกสาร": "IndiGo check-in systems restored after global Microsoft Azure outage",
+        "วันที่เผยแพร่": "14 DEC 2026",
+        "ชนิดแหล่ง": "ปฐมภูมิ",
+        "คำขึ้นต้น": "A global Microsoft Azure outage disrupted",
+        "คำปิดท้าย": "before leaving for the airport."
+      },
+      {
+        "กิ่ง": "B7",
+        "url": "https://civilaviation.gov.in/index.php/grivance",
+        "แหล่ง": "Ministry of Civil Aviation, Government of India",
+        "ชื่อเอกสาร": "Grievance Redressal and Vigilance",
+        "วันที่เผยแพร่": "",
+        "ชนิดแหล่ง": "ปฐมภูมิ",
+        "คำขึ้นต้น": "The Ministry of Civil Aviation provides",
+        "คำปิดท้าย": "Copyright © 2026 - All Rights Reserved"
+      }
+    ]
+  }
+}

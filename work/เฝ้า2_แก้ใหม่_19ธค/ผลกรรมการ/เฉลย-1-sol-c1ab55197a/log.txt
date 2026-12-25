@@ -1,0 +1,376 @@
+{
+  "ข้อ": [
+    {
+      "รหัส": "1f36",
+      "เหตุการณ์หลัก": "การโจมตีไซเบอร์ต่อ Orlen ทำให้บริการบางส่วนในโปแลนด์ ลิทัวเนีย และเช็กหยุดชะงัก ขณะที่โรงกลั่นและโรงงานพลังงานยังทำงานได้",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้าสถานีบริการ Orlen ที่ได้รับผลกระทบ",
+        "ผู้สั่งซื้อน้ำมันขายส่งในเช็ก",
+        "คู่ค้าซื้อขายก๊าซของ Orlen ในตลาดพลังงานโปแลนด์"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "การชำระด้วยบัตรที่สถานีบริการบางแห่งอาจติดขัด ทำให้ลูกค้าจ่ายค่าน้ำมันไม่ได้ชั่วคราว",
+        "สถานีบริการทั้ง 30 แห่งในลิทัวเนียหยุดให้บริการ ทำให้การขายผ่านสถานีเหล่านั้นหยุดชั่วคราว",
+        "การรับคำสั่งซื้อน้ำมันขายส่งในเช็กและการซื้อขายก๊าซในตลาดโปแลนด์สะดุด กระทบการทำธุรกรรมของคู่ค้า"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อสงสัยว่ากลุ่มรัสเซียอยู่เบื้องหลัง",
+        "เหตุข้อมูลลูกค้า Tauron อาจรั่วไหล",
+        "การประชุมฉุกเฉินของรัฐบาล"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ผู้ลงมือโจมตีและความเกี่ยวข้องกับเหตุของ Tauron",
+        "มูลค่าความเสียหายและระยะเวลาที่บริการจะสะดุด",
+        "ราคาน้ำมันจะเพิ่มขึ้นหรือเกิดการขาดแคลน",
+        "มีเงินหรือข้อมูลลูกค้า Orlen ถูกขโมยหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "3ca0",
+      "เหตุการณ์หลัก": "Coinbase เปิดให้ลูกค้ารายย่อยที่มีคุณสมบัติตามเกณฑ์ในออสเตรเลียซื้อขายสัญญาล่วงหน้าแบบไม่มีกำหนดอายุและแบบมีกำหนดอายุที่อ้างอิงสินทรัพย์บางรายการแล้ว",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้ารายย่อย Coinbase ในออสเตรเลียที่มีสิทธิใช้บริการ",
+        "นักลงทุนรายย่อยออสเตรเลียที่สนใจสัญญาล่วงหน้า",
+        "ผู้ให้บริการซื้อขายสินทรัพย์ที่แข่งขันในตลาดออสเตรเลีย"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ผู้มีสิทธิใช้บริการเข้าถึงการลงทุนที่กำไรหรือขาดทุนตามราคาอ้างอิงของคริปโต หุ้น และสินค้าโภคภัณฑ์",
+        "การใช้เงินลงทุนควบคุมสถานะที่ใหญ่ขึ้นได้สูงสุด 2 เท่าสำหรับคริปโต 5 เท่าสำหรับหุ้น และ 20 เท่าสำหรับสินค้าโภคภัณฑ์ ทำให้ผลกำไรหรือขาดทุนเมื่อเทียบกับเงินลงทุนขยายขึ้นได้"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การได้รับใบอนุญาตของ Coinbase ในเดือนเมษายน",
+        "บริการสำหรับนักลงทุนรายใหญ่ที่เปิดในเดือนสิงหาคม",
+        "การเปิดบริการและขยายใบอนุญาตของ OKX",
+        "แผนเพิ่มหุ้นสหรัฐและผลิตภัณฑ์อื่นในอนาคต"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ลูกค้าจะได้กำไรหรือ Coinbase จะมีรายได้เพิ่มเท่าใด",
+        "แผนเพิ่มหุ้นสหรัฐจะได้รับอนุมัติหรือเริ่มให้บริการเมื่อใด",
+        "ผลิตภัณฑ์ในอนาคตที่กล่าวถึงจะเปิดให้บริการจริงหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "ec70",
+      "เหตุการณ์หลัก": "อีลอน มัสก์ระบุว่ากระทรวงการคลังสหรัฐน่าจะแจกจ่ายหุ้น SpaceX เข้าบัญชี Trump Accounts ที่เปิดใช้งานแล้วในวันอังคารถัดไปตามคำมั่นเดิม",
+      "ขั้น": "คาดการณ์",
+      "ผู้อ่านที่รับได้": [
+        "ครอบครัวเด็กที่มี Trump Accounts เปิดใช้งานแล้ว",
+        "ผู้ปกครองที่ยังไม่ได้ยืนยันรับและเปิดใช้งานบัญชีของบุตร"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "หากแจกจ่ายตามที่ระบุ เด็กที่มีบัญชีเข้าเกณฑ์จะได้รับหุ้นเป็นทรัพย์สินในบัญชีลงทุนโดยอัตโนมัติ",
+        "มูลค่าทรัพย์สินที่ได้รับจะเปลี่ยนแปลงตามมูลค่าหุ้น โดยหุ้นบริจาคมีข้อกำหนดให้ถือครองตามระยะเวลาที่ข่าวระบุ"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "กฎชั่วคราวที่อนุญาตให้บัญชีรับหุ้นบริจาค",
+        "เงินตั้งต้น 1,000 ดอลลาร์สำหรับเด็กที่เข้าเกณฑ์",
+        "การบริจาคหุ้นแยกต่างหากของ Gwynne Shotwell และสามี",
+        "กองทุน Invest America Fund และยอดบัญชีรวม"
+      ],
+      "ยังสรุปไม่ได้": [
+        "จะมีการแจกจ่ายในวันอังคารจริงหรือไม่",
+        "หุ้นรอบนี้มาจากมัสก์ บริษัท หรือทั้งสองฝ่าย",
+        "จำนวนบัญชีที่เปิดใช้งานและจะได้รับหุ้นจริง",
+        "มูลค่าหุ้นที่แต่ละบัญชีจะได้รับและผลตอบแทนในอนาคต",
+        "ผู้ปกครองจะใช้สิทธิออกเสียงแทนเด็กได้หรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "168b",
+      "เหตุการณ์หลัก": "Base ประกาศตั้งคณะทำงานที่มีสมาชิกเริ่มต้น 33 ราย เพื่อเตรียมกระเป๋าเงิน แพลตฟอร์มซื้อขาย และแอปการเงินให้รองรับเครื่องมือป้องกันภัยจากคอมพิวเตอร์ควอนตัม",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้พัฒนากระเป๋าเงิน แพลตฟอร์มซื้อขาย และแอปการเงินบน Base",
+        "ผู้ถือสินทรัพย์และผู้ใช้กระเป๋าเงินบน Base"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "การเตรียมระบบมีเป้าหมายป้องกันความเสี่ยงในอนาคตที่ผู้โจมตีอาจเข้าควบคุมกระเป๋าเงินและนำสินทรัพย์ออกไปได้ โดยข่าวยังไม่แสดงว่าคณะทำงานลดความเสียหายทางเงินจริงแล้ว"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ผลวิจัยจำลองภัยจากคอมพิวเตอร์ควอนตัม",
+        "ราคาบิตคอยน์ที่ลดลงท่ามกลางความกังวลเรื่องควอนตัมและดอกเบี้ย",
+        "การเตรียมระบบของ Solana, Ethereum และนักพัฒนา Bitcoin Core",
+        "คำเตือนจากหน่วยงานความมั่นคงไซเบอร์สหรัฐ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "การทดสอบและการเปิดใช้ระบบใหม่จะสำเร็จตามกำหนดหรือไม่",
+        "สมาชิกแต่ละรายจะนำระบบใหม่มาใช้เมื่อใด",
+        "คอมพิวเตอร์ที่ทำการโจมตีตามที่กล่าวถึงจะพร้อมใช้งานเมื่อใด",
+        "การตั้งคณะทำงานจะส่งผลต่อราคาสินทรัพย์หรือป้องกันความเสียหายได้เท่าใด",
+        "ผู้ใช้จำเป็นต้องย้ายเงินหรือเปลี่ยนกระเป๋าในขณะนี้ เพราะ Base ระบุว่ายังไม่จำเป็น"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า2_แก้ใหม่_19ธค\ผลกรรมการ\เฉลย-1-sol-c1ab55197a
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a28b9c-7871-7701-b5e9-cc8e90d17f26
+--------
+user
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว 1f36 =====
+หัวข่าว: Cyberattack on Polish oil giant Orlen disrupts operations in three European countries
+Polish government spokesperson Adam Szłapka described the situation as "serious" on Thursday evening after a cyberattack targeted the infrastructure of Poland's Orlen Group earlier that day.
+
+Szłapka said key energy infrastructure remained operational.
+
+In an earlier statement, the company said, "Our refineries and energy facilities are operating as a result of the security measures that have been implemented."
+
+"However, there may be temporary difficulties with card payments at petrol stations," it added.
+
+Orlen owns refineries in Poland, the Czech Republic and Lithuania.
+
+It has a network of around 2,000 petrol stations in Poland and 1,500 abroad, notably in Austria, Germany, the Czech Republic, Slovakia, Hungary and Lithuania.
+
+The cyberattack also forced Orlen to suspend gas trading on the Polish Power Exchange.
+
+In Lithuania, all 30 of the group's petrol stations suspended operations as a precaution, an Orlen Baltics Retail representative told the BNS news agency.
+
+In the Czech Republic, Orlen's subsidiary Orlen Unipetrol reported temporary disruptions to the processing of wholesale fuel orders.
+
+Following the attack, Polish Prime Minister Donald Tusk held an emergency meeting.
+
+"State services are providing intensive support to Orlen in connection with the identified cyberattack," Deputy Prime Minister and Digital Affairs Minister Krzysztof Gawkowski said in a post on X.
+
+He added that "the company's systems have been secured and partially shut down as a precaution, which may cause temporary payment problems at some Orlen stations".
+
+Plants "are operating without any problems"
+
+"An extraordinary meeting of the crisis team is currently under way, and all available data concerning the attack are being analysed," Gawkowski noted.
+
+All the company's refineries and plants "are operating without any problems, thanks to the rapid security measures taken", he added.
+
+AFP reported, citing an unnamed source close to the matter, that "a Russian group was probably behind this attack". So far, neither the digital affairs ministry nor Orlen itself has confirmed this.
+
+According to Radio ZET, Poland's largest refinery, which belongs to Orlen and is located in Płock in the Mazovia region, is operating without problems. After the attack was detected, its systems were reportedly cut off from the group's central IT systems.
+
+Poland's largest electricity distributor reports possible data leak
+
+Separately, Tauron, Poland's largest electricity distributor, announced on Thursday afternoon that it had detected possible unauthorised access to customer data.
+
+According to a statement from the group, "there may have been unauthorised collection of data, including personal data belonging to a large number of customers."
+
+No link has so far been established between the two incidents, Szłapka said on Thursday evening. He added that similar incidents were to be expected and that the state must be prepared for them.
+
+===== ข่าว 3ca0 =====
+หัวข่าว: Coinbase joins OKX in offering retail perpetual futures in Australia
+Crypto exchange Coinbase has opened perpetual futures trading to Australian retail investors, following a similar move by rival exchange OKX in November.
+
+Coinbase Australia said Friday that eligible retail customers will be able to trade perpetual and dated futures contracts linked to select cryptocurrencies, equities and commodities.
+
+Crypto exchanges worldwide are increasingly branching into traditional finance markets as they seek to diversify revenue beyond spot crypto trading.
+
+Coinbase secured an Australian financial services license in April, with its Asia-Pacific managing director, John O’Loghlen, telling Cointelegraph at the time that the license would open the door to futures, options and other traditional financial products.
+
+In August, Coinbase launched its first product under the license, offering wholesale investors up to 50x leverage across 150 perpetual contracts.
+
+The new retail offering will give retail customers access to the likes of Bitcoin and Ethereum, Tesla and SpaceX, and commodities like oil and gold. Leverage limits are 2x on crypto assets, 5x on equities and 20x on commodities.
+
+“The distinction between crypto exchanges and traditional financial platforms is increasingly disappearing. Investors don’t necessarily think in terms of asset classes or the platforms that have historically provided access to them,” said Coinbase Australia chief operating officer Adam Judd.
+
+In November, Crypto exchange OKX launched perpetual contracts tied to more than 200 stocks, indices and commodities for Australian retail investors.
+
+On Tuesday, OKX announced it had expanded its Australian financial services license, paving the way for tokenized investment products, stablecoin payments and custody services.
+
+Coinbase Australia said it’s looking to further expand its offering to Australian investors in the future.
+
+“We have plans to offer more assets to our Australian investors in the near term including US equities, subject to ASIC’s approval of our AFSL variation filed in September,” said Judd.
+
+“Beyond perpetual futures and US equities, our global business has a range of offerings that could be well received in Australia, including tokenized equities, IPO access and agentic AI solutions.”
+
+===== ข่าว ec70 =====
+หัวข่าว: SpaceX shares could reach Trump Accounts Tuesday, Musk says
+Trump Account holders are expected to start receiving SpaceX shares next week as part of a previous pledge, CEO Elon Musk said late Wednesday.
+
+Musk announced the timing of the SpaceX gift via an X post. "Looks like @USTreasury will most likely distribute the shares on Tuesday," he wrote.
+
+It's unclear whether next week's shares would come from Musk, SpaceX or both. The company on Wednesday announced a lockup waiver that would allow Musk to donate SpaceX shares before Dec. 31.
+
+The shares will be deposited automatically into active accounts. Families can track account activity via the Trump Accounts app.
+
+This is the first widespread stock donation into the new investment accounts for kids. The Treasury rolled out temporary regulations at the end of September that allow Trump Accounts to hold stock donations. Shares must be held until the earlier of five years or Dec. 31 of the year the child turns 17.
+
+Musk previously indicated that the promised stock donations could come sooner. "Hoping to start distributing @SpaceX shares to kids in America this week," Musk wrote on X on Dec. 15, adding, "Make sure to sign up your child as soon as possible!"
+
+To claim an account, parents or guardians must download the Trump Accounts app, verify their identity and relationship to the child and accept the account terms, according to the Treasury Department.
+
+Trump Accounts, also known as 530A accounts, are tax-advantaged investment accounts for children under age 18. Eligible U.S. citizens born between 2025 and 2028 can also receive a one-time $1,000 deposit from the U.S. Department of the Treasury.
+
+SpaceX announced last month that it would give one share of Class A common stock to active Trump Accounts, and Musk would match the donation. Class A SpaceX shares carry one vote per share, according to the company's U.S. Securities and Exchange Commission filing on Oct. 22. However, it's unclear whether Trump Account guardians can submit votes on behalf of their minor children for donated stock.
+
+In a separate gift, SpaceX Chief Operating Officer Gwynne Shotwell pledged to donate over 2 million SpaceX shares to certain Trump Accounts. Shotwell said the shares were "finally flowing" in an X post on Dec. 10. The gift from Shotwell and her husband is geared toward kids ages 11 to 17 who live in ZIP codes with median family incomes of $57,000 or less.
+
+Trump Accounts on Dec. 14 announced that more than 28 million accounts had over $10 billion in contributions.
+
+Donors can also now pool contributions through the "Invest America Fund." Those funds will be distributed directly to children in the nation's poorest ZIP codes, Altimeter Capital CEO Brad Gerstner, founder of Invest America and an architect of Trump Accounts, told CNBC's "Squawk Box" on Friday. Gerstner also committed to matching the first $1 million donated into the fund.
+
+As of Dec. 11, there were roughly 72 million Trump Accounts, with more than 60 million created through auto-enrollment, according to Gerstner. But most families still haven't claimed accounts. It's unclear how many Trump Accounts are currently active.
+
+Gerstner said Dec. 11 that 4 million accounts had been claimed over the last 10 days.
+
+===== ข่าว 168b =====
+หัวข่าว: Coinbase’s Base enlists Aave, Uniswap and 31 others to prepare for quantum threats
+• Base formed a 33-member working group that includes Aave, Uniswap, Ledger, Phantom and Fireblocks.
+
+• Members will review how their apps handle signatures and test transactions before Base’s mainnet rollout.
+
+• The layer-2 network is targeting broader upgrades to its bridges, networking and consensus in the first half of 2027.
+
+Base, the Ethereum layer-2 network developed by Coinbase (COIN), is launching a working group with 33 founding members to prepare wallets, exchanges and decentralized finance (DeFi) apps for quantum-resistant tooling, the network said in a statement Thursday.
+
+The group is set to begin work in January. By the end of that month, members aim to identify where their software relies on existing cryptographic signatures, from how wallets approve transactions to how smart contracts verify them. They will then test proposed changes on Base’s test network and aim to support new, quantum-resistant accounts when they go live or publish their own rollout schedules. Participation is voluntary.
+
+A sufficiently powerful quantum computer could work backward from an exposed public key to recover the private key that controls a crypto wallet. That would let an attacker forge signatures and spend someone else’s funds.
+
+Researchers at Google Quantum AI and Sweden’s KTH Royal Institute of Technology modeled how future machines could recover a bitcoin private key in 21 seconds, CoinDesk reported last week. Still, the hardware needed to carry out the attack has yet to be built.
+
+Base’s roadmap calls for supporting quantum-resistant signatures and giving users a way to migrate existing accounts in the first quarter of 2027.
+
+It is targeting the first half of the year for upgrades to the systems that verify transfers between blockchains and let the network agree on transactions. Base said users currently have no need to move funds or switch wallets.
+
+Other networks are taking similar steps. The Solana Foundation formed its own working group last week with Mastercard, Stripe and Coinbase, targeting quantum-resistant asset protection by the end of March.
+
+The Ethereum Foundation is testing quantum-resistant signatures for validators, the computers that agree on which transactions make it onto the blockchain. A group of Bitcoin Core developers has also committed to drafting proposals for quantum-resistant transactions by the end of January.
+
+The work has taken on greater urgency since U.S. cybersecurity agencies said on Dec. 2 that AI companies had made discoveries affecting some widely used cryptography. The agencies said the findings posed no immediate, widespread threat, but urged developers to speed up work to move to post-quantum computing cryptography. This issue isn’t limited to digital assets. By Dec. 16, bitcoin had fallen about 26% from its Dec. 2 close, the steepest drop among 10 major tokens tracked by CoinDesk Indices, as quantum concerns and rising rates weighed on the market.
+
+Read more: Quantum computers are prone to errors. Researchers may have a way to fix that.
+
+codex
+{
+  "ข้อ": [
+    {
+      "รหัส": "1f36",
+      "เหตุการณ์หลัก": "การโจมตีไซเบอร์ต่อ Orlen ทำให้บริการบางส่วนในโปแลนด์ ลิทัวเนีย และเช็กหยุดชะงัก ขณะที่โรงกลั่นและโรงงานพลังงานยังทำงานได้",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้าสถานีบริการ Orlen ที่ได้รับผลกระทบ",
+        "ผู้สั่งซื้อน้ำมันขายส่งในเช็ก",
+        "คู่ค้าซื้อขายก๊าซของ Orlen ในตลาดพลังงานโปแลนด์"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "การชำระด้วยบัตรที่สถานีบริการบางแห่งอาจติดขัด ทำให้ลูกค้าจ่ายค่าน้ำมันไม่ได้ชั่วคราว",
+        "สถานีบริการทั้ง 30 แห่งในลิทัวเนียหยุดให้บริการ ทำให้การขายผ่านสถานีเหล่านั้นหยุดชั่วคราว",
+        "การรับคำสั่งซื้อน้ำมันขายส่งในเช็กและการซื้อขายก๊าซในตลาดโปแลนด์สะดุด กระทบการทำธุรกรรมของคู่ค้า"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ข้อสงสัยว่ากลุ่มรัสเซียอยู่เบื้องหลัง",
+        "เหตุข้อมูลลูกค้า Tauron อาจรั่วไหล",
+        "การประชุมฉุกเฉินของรัฐบาล"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ผู้ลงมือโจมตีและความเกี่ยวข้องกับเหตุของ Tauron",
+        "มูลค่าความเสียหายและระยะเวลาที่บริการจะสะดุด",
+        "ราคาน้ำมันจะเพิ่มขึ้นหรือเกิดการขาดแคลน",
+        "มีเงินหรือข้อมูลลูกค้า Orlen ถูกขโมยหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "3ca0",
+      "เหตุการณ์หลัก": "Coinbase เปิดให้ลูกค้ารายย่อยที่มีคุณสมบัติตามเกณฑ์ในออสเตรเลียซื้อขายสัญญาล่วงหน้าแบบไม่มีกำหนดอายุและแบบมีกำหนดอายุที่อ้างอิงสินทรัพย์บางรายการแล้ว",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้ารายย่อย Coinbase ในออสเตรเลียที่มีสิทธิใช้บริการ",
+        "นักลงทุนรายย่อยออสเตรเลียที่สนใจสัญญาล่วงหน้า",
+        "ผู้ให้บริการซื้อขายสินทรัพย์ที่แข่งขันในตลาดออสเตรเลีย"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ผู้มีสิทธิใช้บริการเข้าถึงการลงทุนที่กำไรหรือขาดทุนตามราคาอ้างอิงของคริปโต หุ้น และสินค้าโภคภัณฑ์",
+        "การใช้เงินลงทุนควบคุมสถานะที่ใหญ่ขึ้นได้สูงสุด 2 เท่าสำหรับคริปโต 5 เท่าสำหรับหุ้น และ 20 เท่าสำหรับสินค้าโภคภัณฑ์ ทำให้ผลกำไรหรือขาดทุนเมื่อเทียบกับเงินลงทุนขยายขึ้นได้"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การได้รับใบอนุญาตของ Coinbase ในเดือนเมษายน",
+        "บริการสำหรับนักลงทุนรายใหญ่ที่เปิดในเดือนสิงหาคม",
+        "การเปิดบริการและขยายใบอนุญาตของ OKX",
+        "แผนเพิ่มหุ้นสหรัฐและผลิตภัณฑ์อื่นในอนาคต"
+      ],
+      "ยังสรุปไม่ได้": [
+        "ลูกค้าจะได้กำไรหรือ Coinbase จะมีรายได้เพิ่มเท่าใด",
+        "แผนเพิ่มหุ้นสหรัฐจะได้รับอนุมัติหรือเริ่มให้บริการเมื่อใด",
+        "ผลิตภัณฑ์ในอนาคตที่กล่าวถึงจะเปิดให้บริการจริงหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "ec70",
+      "เหตุการณ์หลัก": "อีลอน มัสก์ระบุว่ากระทรวงการคลังสหรัฐน่าจะแจกจ่ายหุ้น SpaceX เข้าบัญชี Trump Accounts ที่เปิดใช้งานแล้วในวันอังคารถัดไปตามคำมั่นเดิม",
+      "ขั้น": "คาดการณ์",
+      "ผู้อ่านที่รับได้": [
+        "ครอบครัวเด็กที่มี Trump Accounts เปิดใช้งานแล้ว",
+        "ผู้ปกครองที่ยังไม่ได้ยืนยันรับและเปิดใช้งานบัญชีของบุตร"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "หากแจกจ่ายตามที่ระบุ เด็กที่มีบัญชีเข้าเกณฑ์จะได้รับหุ้นเป็นทรัพย์สินในบัญชีลงทุนโดยอัตโนมัติ",
+        "มูลค่าทรัพย์สินที่ได้รับจะเปลี่ยนแปลงตามมูลค่าหุ้น โดยหุ้นบริจาคมีข้อกำหนดให้ถือครองตามระยะเวลาที่ข่าวระบุ"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "กฎชั่วคราวที่อนุญาตให้บัญชีรับหุ้นบริจาค",
+        "เงินตั้งต้น 1,000 ดอลลาร์สำหรับเด็กที่เข้าเกณฑ์",
+        "การบริจาคหุ้นแยกต่างหากของ Gwynne Shotwell และสามี",
+        "กองทุน Invest America Fund และยอดบัญชีรวม"
+      ],
+      "ยังสรุปไม่ได้": [
+        "จะมีการแจกจ่ายในวันอังคารจริงหรือไม่",
+        "หุ้นรอบนี้มาจากมัสก์ บริษัท หรือทั้งสองฝ่าย",
+        "จำนวนบัญชีที่เปิดใช้งานและจะได้รับหุ้นจริง",
+        "มูลค่าหุ้นที่แต่ละบัญชีจะได้รับและผลตอบแทนในอนาคต",
+        "ผู้ปกครองจะใช้สิทธิออกเสียงแทนเด็กได้หรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "168b",
+      "เหตุการณ์หลัก": "Base ประกาศตั้งคณะทำงานที่มีสมาชิกเริ่มต้น 33 ราย เพื่อเตรียมกระเป๋าเงิน แพลตฟอร์มซื้อขาย และแอปการเงินให้รองรับเครื่องมือป้องกันภัยจากคอมพิวเตอร์ควอนตัม",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้พัฒนากระเป๋าเงิน แพลตฟอร์มซื้อขาย และแอปการเงินบน Base",
+        "ผู้ถือสินทรัพย์และผู้ใช้กระเป๋าเงินบน Base"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "การเตรียมระบบมีเป้าหมายป้องกันความเสี่ยงในอนาคตที่ผู้โจมตีอาจเข้าควบคุมกระเป๋าเงินและนำสินทรัพย์ออกไปได้ โดยข่าวยังไม่แสดงว่าคณะทำงานลดความเสียหายทางเงินจริงแล้ว"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ผลวิจัยจำลองภัยจากคอมพิวเตอร์ควอนตัม",
+        "ราคาบิตคอยน์ที่ลดลงท่ามกลางความกังวลเรื่องควอนตัมและดอกเบี้ย",
+        "การเตรียมระบบของ Solana, Ethereum และนักพัฒนา Bitcoin Core",
+        "คำเตือนจากหน่วยงานความมั่นคงไซเบอร์สหรัฐ"
+      ],
+      "ยังสรุปไม่ได้": [
+        "การทดสอบและการเปิดใช้ระบบใหม่จะสำเร็จตามกำหนดหรือไม่",
+        "สมาชิกแต่ละรายจะนำระบบใหม่มาใช้เมื่อใด",
+        "คอมพิวเตอร์ที่ทำการโจมตีตามที่กล่าวถึงจะพร้อมใช้งานเมื่อใด",
+        "การตั้งคณะทำงานจะส่งผลต่อราคาสินทรัพย์หรือป้องกันความเสียหายได้เท่าใด",
+        "ผู้ใช้จำเป็นต้องย้ายเงินหรือเปลี่ยนกระเป๋าในขณะนี้ เพราะ Base ระบุว่ายังไม่จำเป็น"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+tokens used
+8,407

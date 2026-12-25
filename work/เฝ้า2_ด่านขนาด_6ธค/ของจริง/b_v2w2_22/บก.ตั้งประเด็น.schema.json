@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ใบงาน", "พักงาน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["หมวดเจาะ", "subcat", "tags", "วันที่ข่าว", "หลักฐานที่ใช้ตั้งประเด็น", "ทำไมผู้อ่านหลักต้องรู้", "คำถามหลัก",
+                   "คำถามลำต้น", "เหตุผลที่ปรับคำถามจากใบงานผู้อ่าน", "สิ่งที่ต้องยืนยันจากต้นทาง", "ทิศที่น่าแตกกิ่ง",
+                   "ข้อมูลตั้งต้นจากข่าว", "ข้อจำกัดและสถานะ", "เหตุผลที่พักงาน"],
+      "properties": {
+        "หมวดเจาะ": {"type": "string", "enum": ["central-bank", "economic-data", "economy", "forex", "commodity", "stock-market",
+                                                "stocks", "crypto", "investment", "geopolitics", "people", ""]},
+        "subcat": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "วันที่ข่าว": {"type": "string"},
+        "หลักฐานที่ใช้ตั้งประเด็น": {"type": "string"},
+        "ทำไมผู้อ่านหลักต้องรู้": {"type": "string"},
+        "คำถามหลัก": {"type": "string"},
+        "คำถามลำต้น": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["เกิดอะไรขึ้น", "ทำไม", "ใครได้ใครเสีย", "ต่อไปต้องจับตาอะไร"],
+          "properties": {
+            "เกิดอะไรขึ้น": {"type": "string"},
+            "ทำไม": {"type": "string"},
+            "ใครได้ใครเสีย": {"type": "string"},
+            "ต่อไปต้องจับตาอะไร": {"type": "string"}
+          }
+        },
+        "เหตุผลที่ปรับคำถามจากใบงานผู้อ่าน": {"type": "string"},
+        "สิ่งที่ต้องยืนยันจากต้นทาง": {"type": "array", "items": {"type": "string"}},
+        "ทิศที่น่าแตกกิ่ง": {"type": "array", "items": {"type": "string"}},
+        "ข้อมูลตั้งต้นจากข่าว": {"type": "string"},
+        "ข้อจำกัดและสถานะ": {"type": "string"},
+        "เหตุผลที่พักงาน": {"type": "string"}
+      }
+    }
+  }
+}

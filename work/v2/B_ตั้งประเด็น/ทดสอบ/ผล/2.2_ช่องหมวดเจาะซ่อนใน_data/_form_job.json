@@ -1,0 +1,28 @@
+{
+  "box_id": "b_test",
+  "box_label": "2.2_ช่องหมวดเจาะซ่อนใน_data",
+  "ports_out": [
+    "ใบงาน",
+    "พักงาน"
+  ],
+  "inputs": [
+    "in/ข้อเสนอ/ข้อมูลดิบ/_data-1.json",
+    "in/ข้อเสนอ/ข้อมูลดิบ/_data-1b.json",
+    "in/ข้อเสนอ/ข้อมูลดิบ/_คัดข่าว-c24c5b567a.json",
+    "in/ข้อเสนอ/ข้อมูลดิบ/ข่าวต้นทาง-c24c5b567a.md",
+    "in/ข้อเสนอ/ข้อมูลดิบ/ใบคะแนนข่าว-c24c5b567a.md",
+    "in/ข้อเสนอ/รายละเอียดข่าว-c24c5b567a.md",
+    "in/ข้อเสนอ/ใบงานผู้อ่าน-c24c5b567a.md",
+    "in/ข้อเสนอ/_data-1.json"
+  ],
+  "ways": {},
+  "attempt": 1,
+  "capabilities": {
+    "form_input_images": true,
+    "form_web_search": true,
+    "form_result_folders": true,
+    "form_result_from": true,
+    "form_web_pages": true,
+    "form_ways": true
+  }
+}

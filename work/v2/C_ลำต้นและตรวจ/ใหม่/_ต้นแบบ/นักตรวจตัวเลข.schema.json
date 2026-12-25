@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ตรวจแล้ว"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ผลตรวจ", "ข้อสรุป"],
+      "properties": {
+        "ผลตรวจ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "ผล", "ค่าที่ถูก", "คำยกต้นทาง", "ตำแหน่งต้นทาง", "วิธีตรวจ", "หมายเหตุ"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "ผล": {"type": "string", "enum": ["ตรง", "ไม่ตรง", "ตรวจไม่ได้"]},
+              "ค่าที่ถูก": {"type": "string"},
+              "คำยกต้นทาง": {"type": "string"},
+              "ตำแหน่งต้นทาง": {"type": "string"},
+              "วิธีตรวจ": {"type": "string"},
+              "หมายเหตุ": {"type": "string"}
+            }
+          }
+        },
+        "ข้อสรุป": {"type": "string"}
+      }
+    }
+  }
+}

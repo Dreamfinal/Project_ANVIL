@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://finance.yahoo.com/markets/article/just-getting-out-of-the-way-investors-sell-ai-trade-as-nvidia-touches-2026-lows-140000701.html",
+    "title": "'Just getting out of the way': Investors sell AI trade as Nvidia touches 2026 lows"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_62d71fc61da96847be10",
+        "label": "https://finance.yahoo.com/markets/stocks/article/nvidia-investors-may-be-walking-into-a-dangerous-trap-170000698.html",
+        "at": "2026-12-13T19:38:00.934000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://finance.yahoo.com/markets/stocks/article/nvidia-investors-may-be-walking-into-a-dangerous-trap-170000698.html"
+        },
+        "percent": 68
+      },
+      {
+        "id": "me_0f02fc4e717a0bd85b64",
+        "label": "https://finance.yahoo.com/markets/article/have-10000-to-invest-in-2027-dont-chase-the-ai-trade-blindly-strategist-says-150242623.html",
+        "at": "2026-12-13T19:38:01.581000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://finance.yahoo.com/markets/article/have-10000-to-invest-in-2027-dont-chase-the-ai-trade-blindly-strategist-says-150242623.html"
+        },
+        "percent": 65
+      },
+      {
+        "id": "me_9680b9bd7cf8cff6132d",
+        "label": "https://finance.yahoo.com/markets/article/chewy-wants-to-build-a-15-billion-pet-health-business-as-google-searches-for-pet-insurance-explode-190106187.html",
+        "at": "2026-12-13T19:38:00.205000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://finance.yahoo.com/markets/article/chewy-wants-to-build-a-15-billion-pet-health-business-as-google-searches-for-pet-insurance-explode-190106187.html"
+        },
+        "percent": 58
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

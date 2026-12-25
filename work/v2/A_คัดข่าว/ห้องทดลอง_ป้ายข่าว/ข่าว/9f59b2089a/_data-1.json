@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861294",
+    "title": "บิ๊กเทคสหรัฐฯ จี้องค์กรเร่งใช้ระบบเข้ารหัสยุคใหม่ หลัง NSA เตือนภัยคุกคามจาก AI"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_6a1ca5ba3fa7fe2324e9",
+        "label": "https://www.ryt9.com/s/iq/12861295",
+        "at": "2026-12-04T10:01:51.587000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861295"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_d70df701a2adb93ca9e3",
+        "label": "https://www.ryt9.com/s/iq/12861296",
+        "at": "2026-12-04T10:01:49.737000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861296"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_5cbde1578a0ffb10b89b",
+        "label": "https://www.ryt9.com/s/iq/12861298",
+        "at": "2026-12-04T10:01:47.802000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861298"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

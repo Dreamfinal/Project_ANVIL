@@ -1,0 +1,112 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "team_read",
+  "label": "3.6 เปิดเอกสารเอง · เมื่อไม่ผ่านคลัง",
+  "kind": "box",
+  "group": "3 · ทีมค้นเอกสาร · ให้ลำต้นและกิ่ง",
+  "inputs": [
+   "เข้า"
+  ],
+  "outputs": [
+   "ออก",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts read_document.py",
+    "sha256": "753e2cc2c269b0798ee926bfe272f16d903fa193184370211719049734ace760"
+   },
+   {
+    "what": "scripts angle_common.py",
+    "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "read_document.py",
+     "sha256": "753e2cc2c269b0798ee926bfe272f16d903fa193184370211719049734ace760",
+     "size": 13252
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "main": "read_document.py"
+  },
+  "agent": {
+   "id": "ag_74ed708ff630bcf4",
+   "name": "เปิดเอกสารเอง · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/team_read"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "39f05bb8f6039fcbd1ebad223addd7eb3cf8db5dc35288dfbfb0c0f724824e86",
+   "agent": "b313a2fa66560de9c5288e1ffad88d6a6e30e1f21c84d242d58bd62c67f3ba51"
+  }
+ },
+ "node": {
+  "id": "team_read",
+  "parent": "team_section",
+  "label": "3.6 เปิดเอกสารเอง · เมื่อไม่ผ่านคลัง",
+  "x": 1330,
+  "y": 580,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "python",
+   "main": "read_document.py",
+   "scripts": [
+    {
+     "name": "read_document.py",
+     "sha256": "753e2cc2c269b0798ee926bfe272f16d903fa193184370211719049734ace760",
+     "size": 13252
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "agent": {
+    "id": "ag_74ed708ff630bcf4",
+    "name": "เปิดเอกสารเอง · ต้นไม้",
+    "rev": "b313a2fa66560de9c5288e1ffad88d6a6e30e1f21c84d242d58bd62c67f3ba51"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "notes": [
+   {
+    "id": "nt_a6dc0a9c963948fa",
+    "mode": "code_rw"
+   }
+  ],
+  "on_fail": "broken",
+  "detail": "โปรแกรม · เปิดเอกสารจากเว็บเอง (PDF หรือหน้าเว็บ) ลองฉบับสำรองถ้าเปิดไม่ได้ · ตอนนี้ได้แต่แฟ้มที่ไม่ได้เลือกเอกสาร จึงจดว่า ‘ไม่มีผลค้นที่เหมาะกับคำถาม’ แล้วส่งไป 3.7"
+ }
+}

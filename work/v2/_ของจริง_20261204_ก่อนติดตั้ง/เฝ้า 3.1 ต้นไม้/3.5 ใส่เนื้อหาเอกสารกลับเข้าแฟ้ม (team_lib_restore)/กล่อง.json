@@ -1,0 +1,106 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "team_lib_restore",
+  "label": "3.5 ใส่เนื้อหาเอกสารกลับเข้าแฟ้ม",
+  "kind": "box",
+  "group": "3 · ทีมค้นเอกสาร · ให้ลำต้นและกิ่ง",
+  "inputs": [
+   "เข้า"
+  ],
+  "outputs": [
+   "ออก",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts library_result.py",
+    "sha256": "0473605d9efa549b288d9b84fed7f3ae699139d5d5a420cf7fe0ea734553cf71"
+   },
+   {
+    "what": "scripts angle_common.py",
+    "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "library_result.py",
+     "sha256": "0473605d9efa549b288d9b84fed7f3ae699139d5d5a420cf7fe0ea734553cf71",
+     "size": 1562
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "main": "library_result.py"
+  },
+  "agent": {
+   "id": "ag_cbdc1ac7c6a86d5f",
+   "name": "ใส่เนื้อหาเอกสารกลับเข้าแฟ้ม · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/team_lib_restore"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "9b52effefddeaac99aafaa135c5df0c096b4199579e079914ccbb110ca996894",
+   "agent": "f221c0f327e7197db1bc7ed9f4f9fe2892e584cba6a8b99a9ae673671572b0a5"
+  }
+ },
+ "node": {
+  "id": "team_lib_restore",
+  "parent": "team_section",
+  "label": "3.5 ใส่เนื้อหาเอกสารกลับเข้าแฟ้ม",
+  "x": 1670,
+  "y": 128,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "เข้า"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ออก"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "python",
+   "main": "library_result.py",
+   "scripts": [
+    {
+     "name": "library_result.py",
+     "sha256": "0473605d9efa549b288d9b84fed7f3ae699139d5d5a420cf7fe0ea734553cf71",
+     "size": 1562
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "agent": {
+    "id": "ag_cbdc1ac7c6a86d5f",
+    "name": "ใส่เนื้อหาเอกสารกลับเข้าแฟ้ม · ต้นไม้",
+    "rev": "f221c0f327e7197db1bc7ed9f4f9fe2892e584cba6a8b99a9ae673671572b0a5"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม · เอาเนื้อหาเอกสารชิ้นแรกที่อ่านได้ใส่กลับเข้าแฟ้มของเรื่อง (หรือเหตุผลที่อ่านไม่ได้) ส่งไปตรวจที่ 3.7"
+ }
+}

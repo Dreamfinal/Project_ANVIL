@@ -1,0 +1,62 @@
+{
+ "ข่าว": "17b3b6e9ac",
+ "หมวด": "stocks",
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Nasdaq ประกาศว่า Anthropic, PBC (ANT) จะเป็นองค์ประกอบของ Nasdaq-100 โดยมีผลก่อนตลาดเปิดวันจันทร์ที่ 21 ธ.ค. 2569",
+   "แหล่ง": "S1",
+   "คำยก": "Nasdaq (Nasdaq: NDAQ) today announced that Anthropic, PBC (Nasdaq: ANT) will become a component of the Nasdaq-100 Index® as part of the regularly scheduled annual December reconstitution, effective prior to market open on Monday, December 21, 2026.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ในการปรับปรุงวันที่ 11 พ.ย. 2569 Nasdaq Trader ระบุว่า Anthropic (ANT) จะเริ่มซื้อขายต่อสาธารณะวันที่ 19 พ.ย. 2569",
+   "แหล่ง": "S2",
+   "คำยก": "UPDATE as of November 11, 2026 Anthropic, PBC (ANT) will begin publicly trading on November 19, 2026.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "คู่มือ Nasdaq ระบุว่า ETF หลายกองติดตาม Nasdaq-100 โดยถือหุ้นของบริษัทในดัชนีและจัดพอร์ตเลียนแบบน้ำหนักของดัชนี",
+   "แหล่ง": "S6",
+   "คำยก": "there are numerous Exchange-Traded Funds (ETFs) that closely replicate its performance by holding the stock of Nasdaq-100 companies in portfolios that mimic the weightings of the Index.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "Nasdaq ระบุว่า Nasdaq-100 ถูกติดตามโดยผลิตภัณฑ์ลงทุนกว่า 200 รายการ ซึ่งมีสินทรัพย์ภายใต้การจัดการทั่วโลกมากกว่า 800 พันล้านดอลลาร์",
+   "แหล่ง": "S1",
+   "คำยก": "is tracked by more than 200 investment products with over $800 billion in assets under management globally.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "คู่มือ Nasdaq ระบุว่าดัชนีปรับน้ำหนักรายไตรมาส และทบทวนองค์ประกอบประจำปีทุกเดือนธันวาคม ซึ่งเป็นช่วงที่มีการเพิ่มและถอดองค์ประกอบส่วนใหญ่",
+   "แหล่ง": "S6",
+   "คำยก": "These “rebalances”, performed quarterly, enable the index to regulate its concentration with respect to its largest constituents. Additionally, an annual reconstitution takes place every December, which includes a distinct series of weighting adjustments, and is also when most index additions and deletions will occur each year.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ],
+ "ตัดทิ้ง": [],
+ "ด่านกลาง": {
+  "คำยกตรง": 5,
+  "ทาง ก": "ผ่าน",
+  "ทาง ข": "ผ่าน"
+ },
+ "แหล่งที่แนบให้อ่าน": [
+  "S1",
+  "S2",
+  "S6"
+ ]
+}

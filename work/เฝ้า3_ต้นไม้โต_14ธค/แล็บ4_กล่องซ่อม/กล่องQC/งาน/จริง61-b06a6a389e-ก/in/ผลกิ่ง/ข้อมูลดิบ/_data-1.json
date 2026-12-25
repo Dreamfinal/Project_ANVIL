@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862868",
+    "title": "สายการบิน IndiGo ยกเลิกกว่า 250 เที่ยวบิน เหตุระบบคลาวด์ Microsoft ล่ม ชี้ไม่ใช่ฝีมือแฮกเกอร์"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_8a03026d29ee8669da57",
+        "label": "https://www.ryt9.com/s/iq/12862768",
+        "at": "2026-12-13T19:35:18.735000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862768"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_290ad0e689a008c6fba0",
+        "label": "https://www.ryt9.com/s/iq/12862869",
+        "at": "2026-12-14T06:46:36.681000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862869"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_c81ef6b4e4bfa03c0055",
+        "label": "https://www.ryt9.com/s/iq/12862828",
+        "at": "2026-12-14T04:47:48.342000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862828"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

@@ -1,0 +1,587 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ผ่าน",
+    "ตกQC",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "อยู่ในขอบเขต",
+    "story_profile",
+    "คะแนน",
+    "gatekeepers",
+    "x_factor",
+    "top_strength",
+    "biggest_weakness",
+    "priority_fix",
+    "ข้อจำกัดการตรวจ",
+    "เหตุผลที่พักงาน"
+   ],
+   "properties": {
+    "อยู่ในขอบเขต": {
+     "type": "boolean",
+     "description": "false เมื่อเป็นรีวิวหรือเปรียบเทียบโบรกเกอร์/แพลตฟอร์มลงทุน"
+    },
+    "story_profile": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "story_type",
+      "core_claim",
+      "evidence_burden",
+      "source_map",
+      "right_of_reply",
+      "quantitative_risk",
+      "forecast_status",
+      "evaluator_note"
+     ],
+     "properties": {
+      "story_type": {
+       "type": "string"
+      },
+      "core_claim": {
+       "type": "string"
+      },
+      "evidence_burden": {
+       "type": "string"
+      },
+      "source_map": {
+       "type": "string"
+      },
+      "right_of_reply": {
+       "type": "string"
+      },
+      "quantitative_risk": {
+       "type": "string"
+      },
+      "forecast_status": {
+       "type": "string"
+      },
+      "evaluator_note": {
+       "type": "string"
+      }
+     }
+    },
+    "คะแนน": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "A1",
+      "A2",
+      "A3",
+      "A4",
+      "A5",
+      "A6",
+      "B1",
+      "B2",
+      "B3",
+      "B4",
+      "B5",
+      "B6",
+      "B7",
+      "B8",
+      "B9"
+     ],
+     "properties": {
+      "A1": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "A2": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "A3": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "A4": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "A5": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "A6": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B1": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B2": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B3": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B4": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B5": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B6": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B7": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B8": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      },
+      "B9": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "raw_level",
+        "evidence",
+        "fix"
+       ],
+       "properties": {
+        "raw_level": {
+         "type": "integer",
+         "description": "ระดับ 0–5 ตามคำอธิบายของเกณฑ์นั้น"
+        },
+        "evidence": {
+         "type": "string",
+         "description": "Evidence/Reason จากบทความ"
+        },
+        "fix": {
+         "type": "string",
+         "description": "Recommended Fix ที่ทำได้จริง"
+        }
+       }
+      }
+     },
+     "description": "Raw Level 0–5 ของทุกเกณฑ์ กติกาของกล่องคิด Weighted Score เอง"
+    },
+    "gatekeepers": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "G2",
+      "G3",
+      "G5",
+      "G6",
+      "G7"
+     ],
+     "properties": {
+      "G2": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "hit",
+        "reason"
+       ],
+       "properties": {
+        "hit": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "description": "ถ้าเข้าเงื่อนไข: เหตุผลจากบทความ · ไม่เข้าใส่ \"\""
+        }
+       }
+      },
+      "G3": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "hit",
+        "reason"
+       ],
+       "properties": {
+        "hit": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "description": "ถ้าเข้าเงื่อนไข: เหตุผลจากบทความ · ไม่เข้าใส่ \"\""
+        }
+       }
+      },
+      "G5": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "hit",
+        "reason"
+       ],
+       "properties": {
+        "hit": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "description": "ถ้าเข้าเงื่อนไข: เหตุผลจากบทความ · ไม่เข้าใส่ \"\""
+        }
+       }
+      },
+      "G6": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "hit",
+        "reason"
+       ],
+       "properties": {
+        "hit": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "description": "ถ้าเข้าเงื่อนไข: เหตุผลจากบทความ · ไม่เข้าใส่ \"\""
+        }
+       }
+      },
+      "G7": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "hit",
+        "reason"
+       ],
+       "properties": {
+        "hit": {
+         "type": "boolean"
+        },
+        "reason": {
+         "type": "string",
+         "description": "ถ้าเข้าเงื่อนไข: เหตุผลจากบทความ · ไม่เข้าใส่ \"\""
+        }
+       }
+      }
+     },
+     "description": "G1 และ G4 กติกาคิดจากคะแนน A2 และ A1 เอง"
+    },
+    "x_factor": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "level",
+      "reason"
+     ],
+     "properties": {
+      "level": {
+       "type": "string",
+       "enum": [
+        "X0",
+        "X1",
+        "X2"
+       ]
+      },
+      "reason": {
+       "type": "string"
+      }
+     }
+    },
+    "top_strength": {
+     "type": "string"
+    },
+    "biggest_weakness": {
+     "type": "string"
+    },
+    "priority_fix": {
+     "type": "string",
+     "description": "สิ่งที่ต้องแก้ก่อน เขียนให้ บก.ภาษา ทำตามได้"
+    },
+    "ข้อจำกัดการตรวจ": {
+     "type": "string",
+     "description": "ข้อเท็จจริงที่ตรวจสอบไม่ได้จากข้อมูลที่มี"
+    },
+    "เหตุผลที่พักงาน": {
+     "type": "string",
+     "description": "ถ้าพักงาน (ประเมินไม่ได้ หรือนอกขอบเขต) · ถ้าไม่พักใส่ \"\""
+    }
+   }
+  }
+ }
+}

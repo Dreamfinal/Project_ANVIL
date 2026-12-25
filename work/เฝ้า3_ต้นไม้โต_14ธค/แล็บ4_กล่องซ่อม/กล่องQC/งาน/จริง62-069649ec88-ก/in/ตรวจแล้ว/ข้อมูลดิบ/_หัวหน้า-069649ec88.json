@@ -1,0 +1,40 @@
+{
+  "ข่าว": "069649ec88",
+  "คำสั่ง": "ไปเจาะ",
+  "เหตุผล": "ตัวเลขเงินของผู้อ่านหลัก: ค่าธรรมเนียมการเปลี่ยนเที่ยวบิน (ผู้อ่านหลักโดยตรง · อยู่ในข่าวนี้แล้ว)",
+  "ชนิดที่เก็บ": [
+    "บริการล่มหรือข้อมูลผู้ใช้รั่ว"
+  ],
+  "ตอบได้เอง": 3,
+  "วันที่รอ": "",
+  "คำตอบ": {
+    "นักสืบ": {
+      "ตัวเลขจากด่านขนาด": "ไม่มี",
+      "หุ้นตัวเดียวที่ผู้อ่านถือ": false,
+      "ชื่อหุ้น": "",
+      "ตัวเลขเงิน": "ค่าธรรมเนียมการเปลี่ยนเที่ยวบิน",
+      "เป็นเงินของ": "ผู้อ่านหลักโดยตรง",
+      "อยู่ที่": "อยู่ในข่าวนี้แล้ว",
+      "ยกคำ": "Affected customers could opt for a full refund or reschedule their flights on the same route free of charge, the airline said."
+    },
+    "คนดูนาฬิกา": {
+      "รอ": "ยังไม่มีกำหนด",
+      "วันที่": "",
+      "ยกคำ": ""
+    },
+    "นักเขียน": {
+      "เกิดอะไรขึ้น": {
+        "ตอบได้": true,
+        "ยกคำ": "IndiGo has cancelled about 270 of them, or about 12% of its daily operations, according to the airline's website."
+      },
+      "ทำไม": {
+        "ตอบได้": true,
+        "ยกคำ": "after a global Microsoft service outage disrupted some of its systems and online services and forced it to cancel flights."
+      },
+      "ใครได้ใครเสีย": {
+        "ตอบได้": true,
+        "ยกคำ": "Affected customers could opt for a full refund or reschedule their flights on the same route free of charge, the airline said."
+      }
+    }
+  }
+}

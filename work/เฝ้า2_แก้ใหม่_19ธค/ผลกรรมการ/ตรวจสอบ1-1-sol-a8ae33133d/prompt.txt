@@ -1,0 +1,52 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว b817 =====
+หัวข่าว: Philippine central bank raises key interest rate by 25 basis points to curb inflation
+MANILA, Dec 17 : The Philippine central bank raised its key interest rate for the fifth consecutive time on Thursday, announcing a 25-basis-point hike to 5.75 per cent in a bid to tame inflation.
+
+The move was in line with the expectations of 22 of 27 economists in a Reuters poll, who forecast a quarter-point increase in the Bangko Sentral ng Pilipinas' benchmark rate.
+
+The decision, made by the bank's monetary board at the final review meeting of the year, brought cumulative tightening in the current cycle to 150 basis points, and followed a higher-than-expected 50-bp hike in October.
+
+"I've already said, we prefer 25 to 50," said central bank governor Eli Remolona at a briefing. "But when we did 50 basis points, things looked really bad. They don't look so bad now."
+
+The bank said in a statement that core inflation remained elevated, suggesting that high energy and food prices have spilled over to other goods and services.
+
+"I think the source of high inflation has been a global supply shock. That's not entirely gone. Oil prices have come down, but we can't rule out more global supply shocks. So that's still my number one worry," said Remolona.
+
+Consumer inflation eased to 7.4 per cent in November after reaching 7.8 per cent in October, its highest level in more than three years. The 11-month average for this year is 5.8 per cent, higher than the central bank's 3.0 per cent target.
+
+Remolona said the bank's average inflation forecast for 2027 was 5.2 per cent. For 2028, the central bank kept its inflation forecast at 3.3 per cent.
+
+Growth slowed to 2.1 per cent in the third quarter, below expectations, with lower consumer and government spending and a contraction in the agricultural sector weighing on the economy.
+
+Growth will need to increase to 6.3 per cent in the fourth quarter if the Philippines is to reach the lower end of the government's 3.5 per cent to 4.5 per cent target for the year.
+
+Remolona said "it is in the realm of possibility", when asked if a pause in rate increases could be expected in the first half of next year.
+
+เฉลยของคุณ: {"รหัส": "b817", "เหตุการณ์หลัก": "ธนาคารกลางฟิลิปปินส์มีมติขึ้นดอกเบี้ยนโยบาย 0.25 จุดเปอร์เซ็นต์เป็น 5.75% เพื่อควบคุมเงินเฟ้อ นับเป็นการขึ้นครั้งที่ห้าติดต่อกัน", "ขั้น": "มีมติ", "ผู้อ่านที่รับได้": ["ผู้กู้และธุรกิจที่พึ่งพาสินเชื่อในฟิลิปปินส์", "ผู้ฝากเงินและนักลงทุนในฟิลิปปินส์", "ครัวเรือนฟิลิปปินส์ที่เผชิญค่าครองชีพสูง"], "ทางถึงเงินที่มีเหตุผล": ["ดอกเบี้ยนโยบายที่สูงขึ้นอาจส่งผ่านเป็นต้นทุนสินเชื่อใหม่หรือภาระดอกเบี้ยเงินกู้ลอยตัวที่สูงขึ้น", "ผู้ฝากเงินอาจได้รับดอกเบี้ยสูงขึ้นหากธนาคารปรับอัตราฝากตาม", "หากมาตรการช่วยลดเงินเฟ้อได้ แรงกดดันต่อค่าครองชีพอาจลดลง"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["เงินเฟ้อเดือนพฤศจิกายนชะลอลงเหลือ 7.4%", "เศรษฐกิจไตรมาสสามเติบโต 2.1%", "ผู้ว่าการกล่าวว่ามีความเป็นไปได้ที่จะพักขึ้นดอกเบี้ยในครึ่งแรกของปีหน้า"], "ยังสรุปไม่ได้": ["ธนาคารพาณิชย์จะปรับดอกเบี้ยเงินกู้และเงินฝากเท่าใดหรือเมื่อใด", "การขึ้นดอกเบี้ยครั้งนี้จะลดเงินเฟ้อได้จริงเพียงใด", "ธนาคารกลางจะพักขึ้นดอกเบี้ยในปีหน้าหรือไม่"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส bed35 ---
+หมวด: central-bank
+ผู้อ่าน: ผู้กู้ในฟิลิปปินส์ที่มีเงินกู้ดอกเบี้ยลอยตัว
+ทำไมผู้อ่านหลักต้องรู้: การขึ้นอัตราดอกเบี้ยนโยบายอาจส่งผ่านไปยังดอกเบี้ยเงินกู้ของผู้กู้ ใช้ประเมินภาระหนี้ได้ แต่ต้องตรวจสัญญาและดูว่าธนาคารปรับดอกเบี้ยเมื่อไร
+คำถามหลัก: การขึ้นอัตราดอกเบี้ยนโยบายของธนาคารกลางฟิลิปปินส์เป็น 5.75% จะส่งผลต่อดอกเบี้ยและภาระจ่ายของผู้กู้ดอกเบี้ยลอยตัวผ่านเงื่อนไขสัญญาและรอบปรับดอกเบี้ยอย่างไร?
+1. เกิดอะไรขึ้น: ธนาคารกลางฟิลิปปินส์ขึ้นอัตราดอกเบี้ย 0.25 จุดเปอร์เซ็นต์เป็น 5.75% เมื่อใด และการขึ้นครั้งนี้ทำให้การปรับขึ้นสะสมในรอบปัจจุบันเป็นเท่าไร?
+2. ทำไม: ธนาคารกลางฟิลิปปินส์ให้เหตุผลใดในการขึ้นดอกเบี้ยครั้งนี้ ทั้งเรื่องเงินเฟ้อพื้นฐานและความเสี่ยงจากราคาพลังงานกับอาหาร และผู้ว่าการ Eli Remolona อธิบายอย่างไรว่าเหตุใดจึงขึ้น 0.25 แทน 0.50 จุดเปอร์เซ็นต์?
+3. ใครได้ใครเสีย: ผู้กู้ดอกเบี้ยลอยตัวกลุ่มใดพบว่าธนาคารปรับดอกเบี้ยเงินกู้หรือยอดดอกเบี้ยที่ต้องจ่ายแล้วหรือไม่ และมีประกาศจากธนาคารหรือหลักฐานจากบัญชีเงินกู้ใดยืนยันผลนั้น?
+4. ต่อไปต้องจับตาอะไร: ประกาศอัตราดอกเบี้ยเงินกู้อ้างอิงและการแจ้งรอบปรับดอกเบี้ยจากธนาคารต่าง ๆ จะกำหนดให้ผู้กู้รายใดเริ่มจ่ายดอกเบี้ยใหม่เมื่อใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางหนี้ · วัดจาก ดอกเบี้ยเงินกู้ที่จ่าย
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: ธนาคารกลางฟิลิปปินส์ขึ้นอัตราดอกเบี้ยนโยบาย 0.25 จุดเปอร์เซ็นต์เป็น 5.75% เพื่อควบคุมเงินเฟ้อ · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ ฟิลิปปินส์ หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ธนาคารพาณิชย์แต่ละแห่งใช้อัตราดอกเบี้ยอ้างอิงใดกับสินเชื่อดอกเบี้ยลอยตัว และประกาศอัตรานั้นไว้เท่าใดในช่วงก่อนและหลังวันที่ 17 ธันวาคม — ยืนยันด้วยประกาศอัตราดอกเบี้ยหรือเอกสารสินเชื่อของธนาคารนั้น
+3. สัญญาสินเชื่อแต่ละประเภทกำหนดวันทบทวนดอกเบี้ยและวิธีส่งการเปลี่ยนแปลงไปยังค่างวดอย่างไร — ยืนยันด้วยสัญญาตัวอย่างและหนังสือแจ้งปรับดอกเบี้ยจากธนาคารผู้ให้กู้
+ทิศกิ่ง:
+ไม่มี

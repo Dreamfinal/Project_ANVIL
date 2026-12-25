@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "เรื่องเดียวกับ",
+        "มีอะไรใหม่"
+      ],
+      "properties": {
+        "เรื่องเดียวกับ": {
+          "type": "string"
+        },
+        "มีอะไรใหม่": {
+          "type": "string"
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "ไม่ซ้ำ",
+        "ซ้ำ"
+      ]
+    }
+  }
+}

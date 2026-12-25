@@ -1,0 +1,214 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว dd89 =====
+หัวข่าว: Exchanges to suspend trading in firms with unverifiable existence
+Stock exchanges have tightened action against listed companies with weak financial positions, questionable business operations, and governance lapses, by bringing in a new framework allowing suspension of trading in firms whose fundamental existence or disclosures cannot be verified.
+
+Under a standard operating procedure (SOP) prescribed by the Securities and Exchange Board of India (Sebi) and stock exchanges, bourses can suspend trading in companies found to be non-compliant with listing requirements in letter and spirit.
+
+The framework, outlined in a BSE notice dated December 14, specifies that the move is to prevent such entities from being used for fraudulent fundraising, diversion or siphoning of funds, and manipulation of share prices through financial misstatements.
+
+The move follows observations by Sebi and stock exchanges that companies with fundamental weaknesses relating to their existence, financial position, performance, ownership, and corporate governance could subsequently be used for such activities.
+
+The criteria for initiating action include companies having registered office addresses that are unknown, unverifiable or non-functional. Action can also be triggered if the identities and contact details of promoters, directors, and key managerial personnel cannot be verified, or if shareholding patterns contain incorrect ownership disclosures.
+
+BSE raises options transaction fees to match NSE, cuts cash segment charges
+
+Sebi issues warning to PNB's former CFO over trading norms violations
+
+Sebi updates gold receipt norms; Svatantra Microfin IPO subscribed 37%
+
+Sebi bars market entities from associating with IPO grey market platforms
+
+Sebi likely to allow private stock lending deals to aid short selling
+
+The framework also covers cases where significant assets disclosed in company filings or financial statements do not exist or cannot be verified to the extent of their stated value, or where reported business operations are non-existent or unverifiable.
+
+Stock exchanges can initiate examinations on their own or following a reference from Sebi. Before suspending trading, they will have to issue a written notice to the company and its promoters, giving them 21 days to respond.
+
+No extension will be permitted. A public notice will also be issued, indicating the possibility of suspension and the proposed date, which will be the trading day immediately following 30 days from the notice to the company.
+
+If the response is not received within the stipulated period or is found unsatisfactory, trading will be suspended.
+
+The entire shareholding of the promoters, along with all other securities held in their demat accounts, will remain frozen during the period of suspension. Applications for in-principle approval, listing and trading approval for fresh share issuances will also be kept in abeyance once the notice is issued.
+
+The SOP provides for limited trading to resume 15 days after suspension, on a trade-for-trade basis on the first trading day of every week for six months. Investors will have to confirm purchase orders through their brokers.
+
+Companies seeking revocation of suspension will have to undertake corrective measures and submit an independent auditor's report covering compliance improvements, internal controls and, wherever necessary, review and restatement of financials for at least the preceding three financial years.
+
+Once suspension is revoked, trading will resume on a trade-for-trade basis for seven days before the shares return to the normal trading category.
+
+The new framework is in addition to existing suspension procedures and does not restrict Sebi or exchanges from taking further action under securities laws.
+
+เฉลยของคุณ: {"รหัส": "dd89", "เหตุการณ์หลัก": "ตลาดหลักทรัพย์อินเดียกำหนดแนวทางที่เปิดให้ระงับการซื้อขายหุ้นบริษัทจดทะเบียนซึ่งไม่สามารถตรวจสอบการมีตัวตนหรือข้อมูลพื้นฐานได้ โดยต้องแจ้งและให้บริษัทชี้แจงก่อน", "ขั้น": "มีกฎหรือแนวทางอย่างเป็นทางการแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือหุ้นและผู้สนใจซื้อหุ้นบริษัทจดทะเบียนที่อาจเข้าเกณฑ์", "บริษัทจดทะเบียน ผู้ก่อตั้งหรือผู้ควบคุมบริษัท และผู้บริหารที่เกี่ยวข้อง", "โบรกเกอร์และผู้ลงทุนในตลาดหุ้นอินเดีย"], "ทางถึงเงินที่มีเหตุผล": ["หากหุ้นถูกระงับ ผู้ถือหุ้นจะซื้อขายได้จำกัดตามเงื่อนไขของแนวทาง ซึ่งกระทบความสามารถในการเปลี่ยนหุ้นเป็นเงิน", "หุ้นทั้งหมดของผู้ก่อตั้งหรือผู้ควบคุมบริษัทและหลักทรัพย์อื่นในบัญชีจะถูกอายัดระหว่างการระงับ", "คำขออนุมัติที่เกี่ยวกับการออกหุ้นใหม่จะถูกพักเมื่อมีหนังสือแจ้ง"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ข่าว BSE ปรับค่าธรรมเนียมที่แทรกอยู่ในบทความ", "ข้อสังเกตเกี่ยวกับความเสี่ยงทุจริต ระดมทุนและปั่นหุ้น ซึ่งเป็นเหตุผลของแนวทาง", "ขั้นตอนกลับมาซื้อขายและยกเลิกการระงับ ซึ่งเป็นรายละเอียดประกอบแนวทาง"], "ยังสรุปไม่ได้": ["บริษัทใดจะถูกระงับการซื้อขายจากแนวทางนี้", "บริษัทที่เข้าเกณฑ์มีความผิดฐานทุจริตแล้วหรือไม่", "ราคาหุ้นหรือความเสียหายของผู้ลงทุนจะเป็นเท่าใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส 9ac5a ---
+หมวด: stock-market
+ผู้อ่าน: ผู้ถือหุ้นรายย่อยในบริษัทจดทะเบียนของอินเดีย
+ทำไมผู้อ่านหลักต้องรู้: ผู้ถือหุ้นรายย่อยอาจขายหุ้นเปลี่ยนเป็นเงินสดไม่ได้หากบริษัทที่ตนถือหุ้นถูกระงับซื้อขาย แต่ข่าวยังไม่ระบุบริษัทที่ได้รับหนังสือแจ้งหรือมูลค่าหุ้นที่เสี่ยงถูกขายไม่ได้ จึงยังประเมินเงินที่อาจติดอยู่ไม่ได้
+คำถามหลัก: วันนี้มูลค่าหุ้นที่ขายไม่ได้ของผู้ถือหุ้นรายย่อยในบริษัทที่ได้รับหนังสือแจ้งตามกรอบนี้ หน่วยรูปี อยู่ที่เท่าไร และใครประเมินว่าจะเปลี่ยนไปเท่าไรโดยอาศัยข้อมูลใด?
+1. เกิดอะไรขึ้น: กรอบที่ระบุในประกาศของ BSE วันที่ 14 ธันวาคม กำหนดเงื่อนไขใดให้ตลาดหลักทรัพย์ระงับซื้อขายบริษัท และบริษัทมีเวลากี่วันก่อนถึงวันที่เสนอให้ระงับ?
+2. ทำไม: Sebi และตลาดหลักทรัพย์พบข้อบกพร่องด้านการดำรงอยู่ การดำเนินงาน สินทรัพย์ หรือข้อมูลของบริษัทอย่างไร จึงกำหนดกรอบระงับซื้อขายนี้?
+3. ใครได้ใครเสีย: หากบริษัทที่ผู้ถือหุ้นรายย่อยถือหุ้นถูกระงับ หุ้นมูลค่าเท่าไรจะขายไม่ได้ และการซื้อขายแบบจำกัดช่วยให้ผู้ถือหุ้นขายได้เพียงใด?
+4. ต่อไปต้องจับตาอะไร: บริษัทใดได้รับหนังสือแจ้งหรือถูกระงับตามกรอบนี้เมื่อไร และการซื้อขายแบบจำกัดหรือการเพิกถอนการระงับจะเปิดให้ผู้ถือหุ้นขายหุ้นได้เมื่อใด?
+เงินของผู้อ่าน: มูลค่าหุ้นที่ขายไม่ได้ของผู้ถือหุ้นรายย่อยในบริษัทที่ได้รับหนังสือแจ้งตามกรอบนี้ หน่วยรูปี (ยังไม่มีใครรู้)
+สิ่งที่ต้องยืนยัน:
+1. เงื่อนไขและขั้นตอนระงับซื้อขาย รวมถึงกรอบแจ้งล่วงหน้า 21 วันและวันที่เสนอให้ระงับซึ่งนับจากวันที่แจ้งบริษัท ยืนยันจากประกาศฉบับเต็มของ BSE วันที่ 14 ธันวาคมและขั้นตอนปฏิบัติงานของ Sebi กับตลาดหลักทรัพย์
+2. บริษัทที่ได้รับหนังสือแจ้ง วันที่แจ้ง และสถานะการตอบหรือการระงับ ยืนยันจากหนังสือแจ้งและประกาศของตลาดหลักทรัพย์แต่ละแห่ง
+3. มูลค่าหุ้นของผู้ถือหุ้นรายย่อยที่ขายไม่ได้ในบริษัทที่ได้รับแจ้งหรือถูกระงับ ยืนยันจากข้อมูลการถือหุ้นรายย่อยและราคาหุ้นของแต่ละบริษัท ณ วันที่เกี่ยวข้อง
+ทิศกิ่ง:
+- บริษัทที่ได้รับหนังสือแจ้งและมูลค่าหุ้นรายย่อย: ผู้อ่านจะรู้ว่าหุ้นที่ตนถือมีโอกาสขายไม่ได้หรือมีเงินติดอยู่มากน้อยเพียงใด
+- ช่วงเวลาตอบหนังสือและระงับซื้อขาย: ผู้อ่านจะประเมินได้ว่าอาจขายหุ้นได้ถึงเมื่อไร และต้องเตรียมรับช่วงที่ขายไม่ได้ยาวนานเพียงใด
+- การซื้อขายแบบจำกัดและการเพิกถอนการระงับ: ผู้อ่านจะรู้ว่าเมื่อใดและภายใต้เงื่อนไขใดจึงอาจกลับมาขายหุ้นได้
+
+--- ใบงานรหัส 9c10f ---
+หมวด: stock-market
+ผู้อ่าน: ผู้ถือหุ้นบริษัทจดทะเบียนในอินเดียที่อาจถูกระงับซื้อขายตามกรอบนี้
+ทำไมผู้อ่านหลักต้องรู้: กรอบนี้เปิดทางให้ระงับซื้อขายหุ้น และอาจจำกัดวันซื้อขายหลังระงับ จึงอาจกระทบการขายหุ้นที่ถืออยู่ ผู้ถือหุ้นควรตรวจว่าบริษัทที่ตนถือหุ้นเข้าข่ายหรือไม่และเงื่อนไขการซื้อขายเป็นอย่างไร
+คำถามหลัก: กรอบของ Sebi และตลาดหลักทรัพย์อินเดียระงับซื้อขายบริษัทจดทะเบียนที่ตรวจสอบการดำรงอยู่หรือข้อมูลไม่ได้อย่างไร และข้อจำกัดนั้นส่งผลต่อสภาพคล่องหุ้นที่ผู้ถือหุ้นถืออยู่อย่างไร?
+1. เกิดอะไรขึ้น: หลักเกณฑ์ที่ใช้เริ่มตรวจสอบ การแจ้งให้ชี้แจง และกำหนดการประกาศวันระงับซื้อขายเป็นอย่างไร?
+2. ทำไม: Sebi และตลาดหลักทรัพย์ระบุเหตุผลใดในการกำหนดกรอบนี้ และมีความเสี่ยงจากการระดมทุนโดยฉ้อฉล การโยกย้ายเงิน หรือการปั่นราคาที่ต้องการป้องกันอย่างไร?
+3. ใครได้ใครเสีย: ผู้ถือหุ้นที่บริษัทถูกระงับซื้อขายจะขายหุ้นได้ผ่านช่องทางและเงื่อนไขใดบ้างในช่วงซื้อขายจำกัด และมีข้อมูลใดยืนยันผลต่อสภาพคล่อง?
+4. ต่อไปต้องจับตาอะไร: บริษัทที่ถูกระงับซื้อขายต้องแก้ไขข้อบกพร่องและยื่นรายงานผู้สอบบัญชีอย่างไรจึงจะขอเพิกถอนการระงับได้ และหลังเพิกถอนหุ้นจะกลับสู่การซื้อขายปกติเมื่อใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางทรัพย์สิน · วัดจาก สภาพคล่องของหุ้นที่ถือ
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: Sebi และตลาดหลักทรัพย์อินเดียกำหนดกรอบให้ระงับซื้อขายบริษัทจดทะเบียนที่ตรวจสอบการดำรงอยู่หรือข้อมูลเปิดเผยไม่ได้ · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Sebi หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ประกาศของ BSE ลงวันที่ 14 ธันวาคมที่ระบุเกณฑ์และขั้นตอนของกรอบนี้ ใช้ยืนยันรายละเอียดของหลักเกณฑ์ได้
+3. หนังสือแจ้งบริษัทและผู้ส่งเสริม รวมถึงประกาศสาธารณะของตลาดหลักทรัพย์ ใช้ยืนยันกำหนดเวลาชี้แจง 21 วันและวันระงับซื้อขายที่แจ้งล่วงหน้า 30 วันได้
+4. ประกาศหรือระเบียบการซื้อขายของตลาดหลักทรัพย์ ใช้ยืนยันกำหนดเริ่มซื้อขายแบบ trade-for-trade หลังระงับ 15 วัน ความถี่รายสัปดาห์ และระยะเวลา 6 เดือนได้
+5. รายงานของผู้สอบบัญชีอิสระที่บริษัทยื่นต่อตลาดหลักทรัพย์ ใช้ยืนยันการทบทวนงบย้อนหลังอย่างน้อย 3 ปีและการแก้ไขข้อบกพร่องได้
+ทิศกิ่ง:
+- กรอบใหม่นี้อยู่ร่วมกับขั้นตอนระงับซื้อขายเดิม และยังเปิดทางให้ Sebi หรือตลาดหลักทรัพย์ดำเนินการเพิ่มเติมตามกฎหมายหลักทรัพย์: ผู้ถือหุ้นประเมินได้ว่าการระงับซื้อขายตามกรอบนี้อาจไม่ใช่ขั้นตอนเดียวที่บริษัทต้องเผชิญ
+
+
+===== ข่าว 9e12 =====
+หัวข่าว: Russia, Brazil move to close gaps in crypto regulation
+Lawmakers in Russia and Brazil advanced crypto legislation this week as both countries move to address regulatory gaps affecting the operation of digital asset markets and the protection of investors.
+
+Russia’s lower house of parliament approved legislation Thursday to exempt qualifying stablecoin transactions from value-added tax (VAT), two days after Brazil’s Senate passed a bill to protect customer crypto assets from corporate creditors.
+
+According to Russian news agency Interfax, the Russian legislation passed its second and third readings in the State Duma, Russia’s lower house of parliament, and would remove the 22% VAT on eligible transactions retroactive to Sept. 1, 2026.
+
+Under Russian law, cryptocurrency sales and mining are exempt from VAT. However, stablecoins such as Tether’s USDT and Circle’s USDC are legally classified as foreign digital instruments, leaving them outside the existing tax exemption.
+
+The new legislation would close that gap, extending the exemption to USDT, USDC and other foreign-issued tokens that give holders the right to receive money, provided exchanges disclose that feature.
+
+The tax discrepancy came into focus as Russia opened its regulated crypto market to retail investors, following the Bank of Russia’s approval in November of rules allowing Bitcoin (BTC), Ether (ETH) and USDT trading through regulated intermediaries.
+
+When exchange trading began on Dec. 1, the National Clearing Centre, part of Moscow Exchange Group, required a 22% VAT charge on USDT transactions. According to Russian news outlet RBC, no USDT trades were completed that day.
+
+The legislation still requires approval from Russia’s Federation Council and the president before becoming law.
+
+Brazil moves to strengthen crypto investor protections
+
+Earlier in the week, Brazil’s Senate approved legislation that would require crypto service providers to keep customer funds and digital assets separate from their own holdings, protecting customers’ assets from corporate creditors in the event of bankruptcy or liquidation.
+
+Under the bill, customer assets could not be pledged as collateral for a service provider’s financial obligations or seized to settle the company’s debts.
+
+The bill grew out of a 2023 parliamentary investigation into fraudulent crypto investment schemes that raised concerns about exchanges pooling customer deposits and potentially using those funds to meet corporate obligations.
+
+To address those concerns, the legislation would also require fiat transfers between customers and crypto service providers to pass through accounts held in customers’ own names at institutions authorized by Brazil’s central bank.
+
+The bill would also prohibit crypto service providers from offering derivatives without authorization from Brazil’s securities regulator. It now awaits presidential approval.
+
+The legislation comes as Brazil implements a regulatory framework for crypto service providers that took effect in February, introducing licensing, governance and compliance requirements under the supervision of the country’s central bank.
+
+Elsewhere, lawmakers are revisiting how crypto investments are taxed. On Tuesday, the Dutch Senate approved an overhaul of the country’s investment tax system that would subject directly held cryptocurrencies to taxation on unrealized gains starting in 2029.
+
+เฉลยของคุณ: {"รหัส": "9e12", "เหตุการณ์หลัก": "สภาล่างรัสเซียผ่านร่างยกเว้นภาษีมูลค่าเพิ่มสำหรับธุรกรรมสเตเบิลคอยน์ที่เข้าเกณฑ์ และวุฒิสภาบราซิลผ่านร่างคุ้มครองสินทรัพย์คริปโทของลูกค้าจากเจ้าหนี้ของบริษัท", "ขั้น": "มีมติผ่านร่างในสภาที่เกี่ยวข้อง แต่ยังรอขั้นอนุมัติก่อนเป็นกฎหมาย", "ผู้อ่านที่รับได้": ["ผู้ซื้อขายสเตเบิลคอยน์และผู้ให้บริการซื้อขายในรัสเซีย", "ผู้ถือสินทรัพย์คริปโทและผู้ให้บริการคริปโทในบราซิล", "นักลงทุนและธุรกิจสินทรัพย์ดิจิทัล"], "ทางถึงเงินที่มีเหตุผล": ["หากร่างรัสเซียเป็นกฎหมาย ธุรกรรมที่เข้าเกณฑ์จะได้รับยกเว้นภาษีมูลค่าเพิ่ม 22%", "หากร่างบราซิลเป็นกฎหมาย การแยกทรัพย์สินลูกค้าจะช่วยคุ้มครองทรัพย์สินนั้นจากเจ้าหนี้ของผู้ให้บริการเมื่อบริษัทล้มละลายหรือชำระบัญชี"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["กฎซื้อขายคริปโทผ่านตัวกลางที่ได้รับการกำกับในรัสเซีย", "กรอบกำกับผู้ให้บริการคริปโทของบราซิลที่มีผลตั้งแต่เดือนกุมภาพันธ์", "วุฒิสภาเนเธอร์แลนด์ผ่านการปรับระบบภาษีการลงทุน"], "ยังสรุปไม่ได้": ["ร่างของรัสเซียและบราซิลจะได้รับอนุมัติขั้นสุดท้ายหรือมีผลเป็นกฎหมายเมื่อใด", "ปริมาณซื้อขายหรือราคาคริปโทจะเปลี่ยนไปเท่าใด", "ลูกค้าจะปลอดจากความเสียหายทุกกรณี"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 7f4b1 ---
+หมวด: crypto
+ผู้อ่าน: นักลงทุนรายย่อยรัสเซียที่ซื้อขาย USDT ผ่านตัวกลางกำกับดูแล
+ทำไมผู้อ่านหลักต้องรู้: หากร่างผ่านขั้นตอนที่เหลือ ธุรกรรม USDT ที่เข้าเกณฑ์อาจไม่ต้องเสีย VAT ทำให้ต้นทุนซื้อขายของนักลงทุนรายย่อยรัสเซียลดลงจากอัตรา 22% ที่ระบุในข่าว แต่ยังต้องตรวจเกณฑ์ธุรกรรมและวันที่เริ่มใช้จริง
+คำถามหลัก: VAT ต่อมูลค่าธุรกรรม USDT (%) ที่นักลงทุนรายย่อยรัสเซียต้องจ่ายอยู่ที่เท่าไร และหากร่างผ่านครบ จะลดจาก 22% เป็น 0% กับธุรกรรมใด ตั้งแต่เมื่อไร?
+1. เกิดอะไรขึ้น: สภาดูมาผ่านร่างยกเว้น VAT 22% สำหรับธุรกรรม stablecoin ที่เข้าเกณฑ์ในวาระใด และเสนอให้มีผลย้อนหลังตั้งแต่วันไหน?
+2. ทำไม: เหตุใดกฎหมายเดิมจึงไม่ยกเว้น VAT ให้ USDT และร่างกำหนดให้ตัวกลางเปิดเผยข้อมูลใดเพื่อให้ธุรกรรมเข้าเกณฑ์?
+3. ใครได้ใครเสีย: หากร่างเป็นกฎหมาย นักลงทุนรายย่อยรัสเซียที่ซื้อขาย USDT จะประหยัด VAT ในธุรกรรมใด และตัวกลางต้องทำอะไรเพื่อให้ได้รับยกเว้น?
+4. ต่อไปต้องจับตาอะไร: สภาสหพันธ์และประธานาธิบดีจะพิจารณาร่างเมื่อใด และเอกสารทางการฉบับใดจะยืนยันวันเริ่มใช้กับธุรกรรม USDT ที่ได้รับยกเว้น?
+เงินของผู้อ่าน: VAT ต่อมูลค่าธุรกรรม USDT (%) (ประกาศกติกาแล้ว คำนวณได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. สถานะการผ่านวาระที่สองและสามกับเนื้อหาข้อยกเว้น VAT 22% จากบันทึกการประชุมและร่างกฎหมายฉบับทางการของสภาดูมา
+2. การอนุมัติขั้นสุดท้าย วันมีผล และการใช้ย้อนหลังตั้งแต่ 1 ก.ย. 2569 จากเอกสารของสภาสหพันธ์และประธานาธิบดี
+3. ประเภทโทเคนและเงื่อนไขการเปิดเผยข้อมูลที่ทำให้ธุรกรรมได้รับยกเว้น จากร่างกฎหมายฉบับเต็มหรือแนวทางทางการ
+4. การเรียกเก็บ VAT 22% สำหรับ USDT และการไม่มีธุรกรรมในวันเริ่มซื้อขาย 1 ธ.ค. 2569 จากประกาศหรือบันทึกของศูนย์ชำระราคาแห่งชาติ
+ทิศกิ่ง:
+- ขอบเขตธุรกรรมที่ได้รับยกเว้น: นักลงทุนจะรู้ว่าการซื้อขาย USDT ของตนเข้าเกณฑ์ลดภาษีหรือไม่
+- วันเริ่มใช้และการจัดการภาษีย้อนหลัง: นักลงทุนจะรู้ว่าต้องรอถึงเมื่อใดจึงเห็นต้นทุนลดลง และมีสิทธิได้คืนภาษีที่จ่ายไปหรือไม่
+- การเรียกเก็บของตัวกลางหลังร่างมีผล: นักลงทุนจะรู้ว่าต้นทุนซื้อขายจริงลดตามข้อยกเว้นหรือยัง
+
+--- ใบงานรหัส 7a7d8 ---
+หมวด: crypto
+ผู้อ่าน: ผู้ซื้อขาย USDT และ USDC ผ่านตัวกลางที่กำกับในรัสเซีย
+ทำไมผู้อ่านหลักต้องรู้: ร่างกฎหมายอาจยกเว้น VAT 22% สำหรับธุรกรรมสเตเบิลคอยน์ที่เข้าเกณฑ์ แต่ยังต้องรอความเห็นชอบจากสภาสหพันธรัฐและประธานาธิบดี ผู้ซื้อขายจึงควรตรวจว่าธุรกรรมของตนเข้าเกณฑ์หรือไม่และกติกาจะมีผลเมื่อไร
+คำถามหลัก: ร่างยกเว้น VAT 22% ที่สภาดูมารัสเซียผ่านจะครอบคลุมธุรกรรม USDT/USDC ของผู้ซื้อขายผ่านตัวกลางที่กำกับแบบใด และจะเริ่มมีผลเมื่อไร?
+1. เกิดอะไรขึ้น: ร่างกฎหมายยกเว้น VAT ครอบคลุมสเตเบิลคอยน์และธุรกรรมแบบใด มีผลย้อนหลังถึงวันใด และยังต้องผ่านขั้นตอนใดก่อนเป็นกฎหมาย?
+2. ทำไม: เหตุใด USDT และ USDC จึงไม่อยู่ในข้อยกเว้น VAT เดิม และหน่วยงานหรือผู้เสนอร่างอธิบายการแก้ช่องว่างนี้ไว้อย่างไร?
+3. ใครได้ใครเสีย: ผู้ซื้อขายและตัวกลางที่กำกับจะจ่ายหรือเรียกเก็บ VAT จากธุรกรรมที่เข้าเกณฑ์เปลี่ยนไปอย่างไร และมีหลักฐานการเรียกเก็บหรือคืนภาษีจากใครบ้าง?
+4. ต่อไปต้องจับตาอะไร: สภาสหพันธรัฐและประธานาธิบดีรัสเซียจะพิจารณาร่างเมื่อใด และจะมีเอกสารใดระบุวันเริ่มใช้กับวิธีจัดการ VAT ที่เรียกเก็บไปแล้ว?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายจ่าย · วัดจาก ภาษีมูลค่าเพิ่มจากธุรกรรมสเตเบิลคอยน์
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: รัสเซียและบราซิลผลักดันกฎหมายกำกับคริปโตเพื่อปรับภาษีและคุ้มครองทรัพย์สินลูกค้า ขณะที่เนเธอร์แลนด์เตรียมเก็บภาษีกำไรที่ยังไม่รับรู้จากคริปโต · ขั้นตามข่าว: ลงมติหรือตัดสินใจแล้ว แต่ยังไม่เริ่ม · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ รัสเซีย, บราซิล หรือผู้ที่เกี่ยวข้องโดยตรง
+2. เงื่อนไขที่ทำให้ธุรกรรมสเตเบิลคอยน์เข้าเกณฑ์ยกเว้น โดยดูจากตัวบทฉบับเต็มหรือคำชี้แจงของสภาดูมารัสเซีย
+3. วิธีจัดประเภท USDT และ USDC ตามกฎหมายภาษีเดิม โดยดูจากกฎหมายหรือคำวินิจฉัยของหน่วยงานภาษีรัสเซีย
+4. การเรียกเก็บ VAT 22% จากธุรกรรม USDT วันที่ 1 ธ.ค. และการไม่มีรายการซื้อขายที่สำเร็จในวันนั้น โดยดูจากประกาศหรือบันทึกธุรกรรมของศูนย์รับฝากหลักทรัพย์แห่งชาติรัสเซียและตลาดมอสโก
+ทิศกิ่ง:
+- วิธีที่ตัวกลางแสดงหรือส่งผ่าน VAT 22% ไปยังผู้ซื้อขาย USDT และ USDC ในแต่ละรายการ: ผู้ซื้อขายตรวจสอบต้นทุนจริงและเปรียบเทียบรายการซื้อขายระหว่างตัวกลางได้
+
+
+===== ข่าว 8867 =====
+หัวข่าว: US container imports reached 2.41 million TEUs in November, up 10.3% year over year
+U.S. container imports in November totaled 2,407,104 twenty-foot equivalent units (TEUs), the second-highest November volume on record, according to Descartes Systems Group's December Global Shipping Report.
+
+Volumes fell 10% from October's all-time high but rose 10.3% from November 2025.
+
+Imports from China fell 18.5% from October to 804,843 TEUs. That ended four straight monthly increases and accounted for more than two-thirds of the decline in total U.S. container imports. Even so, China-origin volume was still 12.9% higher than a year earlier.
+
+EXCLUSIVE: "Conflict of interest" for Panama terminal bidders, says former FMC chief
+
+Maersk and Hapag-Lloyd overhaul Gemini ocean network as on-time reliability collapses
+
+Global container ship schedule reliability falls to 22%, lowest since June 2022
+
+Hapag-Lloyd improves $4.2B Zim bid with German government guarantee
+
+Second-biggest Chinese liner orders 27 containerships, 240,600 TEUs, in fleet expansion
+
+Through the first 11 months of 2026, imports totaled 26,613,299 TEUs, up 2.9% from the same period in 2025. Across the top 10 West, East and Gulf Coast ports, nine recorded lower month-over-month volumes.
+
+Port transit delays decreased at seven of the 10 monitored gateways. Seattle was the exception, where delays grew 2.3 days to 9.9 days.
+
+Looking ahead, Descartes listed three shipping risks heading into 2027: Maritime security concerns in the Middle East, changes to Suez Canal routings, and renewed draft restrictions at the Panama Canal.
+
+Why it matters: November's drop is a normal seasonal decline from an October record, as volumes remain well above last year's, and year-to-date imports are still growing.
+
+Read more articles by Stuart Chirls here.
+
+The post US container imports reached 2.41 million TEUs in November, up 10.3% year over year appeared first on FreightWaves.
+
+เฉลยของคุณ: {"รหัส": "8867", "เหตุการณ์หลัก": "สหรัฐนำเข้าสินค้าทางตู้คอนเทนเนอร์ในเดือนพฤศจิกายน 2.41 ล้าน TEU เพิ่มขึ้น 10.3% จากปีก่อน แต่ลดลง 10% จากเดือนตุลาคม", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ประกอบการนำเข้าสหรัฐ", "ผู้ให้บริการขนส่งทางเรือและท่าเรือ", "ผู้ติดตามการค้าและโลจิสติกส์"], "ทางถึงเงินที่มีเหตุผล": [], "ผลเรื่องเงินยังไม่มีหลักฐาน": true, "เรื่องรองที่ห้ามใช้แทน": ["ปริมาณนำเข้าจากจีนลดลงเมื่อเทียบกับเดือนก่อน", "ความเสี่ยงด้านความปลอดภัยและเส้นทางเดินเรือที่รายงานระบุสำหรับปี 2027", "ความล่าช้าที่ท่าเรือซีแอตเทิลเพิ่มขึ้น"], "ยังสรุปไม่ได้": ["ปริมาณนำเข้าจะเปลี่ยนแปลงอย่างไรในอนาคต", "ความเสี่ยงทางเดินเรือจะเกิดขึ้นจริงหรือส่งผลต่อค่าขนส่งเท่าใด", "ปริมาณนำเข้าที่เปลี่ยนไปทำให้รายได้หรือค่าใช้จ่ายของผู้เกี่ยวข้องเปลี่ยนไปเท่าใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส cb593 ---
+หมวด: economy
+ผู้อ่าน: ผู้นำเข้าสินค้าทางเรือในสหรัฐฯ
+ทำไมผู้อ่านหลักต้องรู้: รายงานแสดงการเปลี่ยนแปลงของปริมาณสินค้านำเข้าทางเรือ ซึ่งผู้นำเข้าสามารถใช้ติดตามภาวะการขนส่งได้ แต่ข่าวยังไม่ระบุว่าการเปลี่ยนแปลงนี้กระทบค่าใช้จ่ายหรือรายรับของผู้นำเข้าอย่างไร
+คำถามหลัก: ปริมาณตู้คอนเทนเนอร์นำเข้าของสหรัฐฯ ในเดือนพฤศจิกายนลดจากเดือนตุลาคมแต่เพิ่มจากปีก่อนอย่างไร และผู้นำเข้าสินค้าทางเรือควรอ่านตัวเลขนี้อย่างไร?
+1. เกิดอะไรขึ้น: ปริมาณนำเข้ารวมเดือนพฤศจิกายนอยู่ที่เท่าไร เปลี่ยนจากเดือนตุลาคมและพฤศจิกายนปีก่อนกี่เปอร์เซ็นต์ และสถิติเดือนพฤศจิกายนนี้อยู่ในอันดับใดเมื่อเทียบกับสถิติเดิม?
+2. ทำไม: Descartes Systems Group อธิบายการลดลงจากเดือนตุลาคมว่าเป็นการลดลงตามฤดูกาลหรือไม่ และใช้อะไรสนับสนุนคำอธิบายนั้น?
+3. ใครได้ใครเสีย: มีหลักฐานแล้วหรือไม่ว่าการเปลี่ยนแปลงของปริมาณนำเข้าทำให้ผู้นำเข้าสินค้าทางเรือในสหรัฐฯ มีค่าใช้จ่ายหรือรายรับเปลี่ยนไป ผ่านช่องทางใด และหลักฐานจากเอกสารหรือข้อมูลใดแสดงผลนั้น?
+4. ต่อไปต้องจับตาอะไร: ความเสี่ยงด้านความปลอดภัยทางทะเล การเปลี่ยนเส้นทางผ่านคลองสุเอซ หรือข้อจำกัดร่องน้ำที่คลองปานามา จะมีเหตุการณ์หรือการเปลี่ยนแปลงใดที่อาจกระทบการนำเข้าของสหรัฐฯ ต่อไป?
+เงินของผู้อ่าน: ยังต้องพิสูจน์ว่าไปถึงเงินของผู้อ่านหรือไม่
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: สหรัฐนำเข้าตู้คอนเทนเนอร์ในเดือนพฤศจิกายนลดลงจากเดือนก่อน แต่เพิ่มขึ้นเมื่อเทียบกับปีก่อน ตามรายงานการขนส่งทางเรือ · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ สหรัฐ หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ยอดนำเข้ารวม 11 เดือนแรกของปี 2569 เพิ่มขึ้น 2.9% จากช่วงเดียวกันของปี 2568 — ยืนยันได้จากรายงาน Global Shipping Report เดือนธันวาคมของ Descartes Systems Group
+3. ท่าเรือซีแอตเทิลมีเวลาล่าช้าเพิ่มขึ้น 2.3 วันเป็น 9.9 วัน — ยืนยันได้จากข้อมูลเวลาล่าช้าของท่าเรือในรายงาน Global Shipping Report เดือนธันวาคมของ Descartes Systems Group
+ทิศกิ่ง:
+- ความเสี่ยงด้านความปลอดภัยทางทะเล การเปลี่ยนเส้นทางผ่านคลองสุเอซ และข้อจำกัดร่องน้ำคลองปานามาอาจทำให้ผู้นำเข้าต้องเผชิญความไม่แน่นอนด้านเส้นทางและเวลาขนส่ง: ช่วยให้ผู้นำเข้าประเมินความเสี่ยงต่อแผนจัดส่งและเตรียมทางเลือกเมื่อเส้นทางขนส่งเปลี่ยนแปลง

@@ -1,0 +1,35 @@
+{
+  "ข่าว": "d9dd47172e",
+  "ข้อ": [
+    {
+      "รหัส": "B9-2",
+      "งาน": "หาคำยก",
+      "ผล": "เลขในประโยคไม่มีในคำยก: 1",
+      "ข้อความเดิม": "TSMC ระบุว่าแผนในแอริโซนาปัจจุบันมีโรงงานผลิตเวเฟอร์ลอจิก 6 แห่ง โรงงานบรรจุภัณฑ์ขั้นสูง 2 แห่ง และศูนย์วิจัยและพัฒนา 1 แห่ง",
+      "คำยกเดิม": "Current plans underway in Arizona include six semiconductor logic wafer fabs, two advanced packaging facilities and an R&D center.",
+      "ข้อความใหม่": "TSMC ระบุว่าแผนในแอริโซนาปัจจุบันมีโรงงานผลิตเวเฟอร์ลอจิก 6 แห่ง โรงงานบรรจุภัณฑ์ขั้นสูง 2 แห่ง และศูนย์วิจัยและพัฒนา 1 แห่ง",
+      "คำยกใหม่": "six semiconductor logic wafer fabs … two advanced packaging facilities and an R&D; center",
+      "ส่วนที่ตัด": []
+    },
+    {
+      "รหัส": "B10-1",
+      "งาน": "ขยายคำยก",
+      "ผล": "ท่อน \"First Fab … High-volume production on N4 process technology started in Q4 2024\" ไม่พบในต้นฉบับ",
+      "ข้อความเดิม": "TSMC ระบุว่าโรงงานแรกเริ่มผลิตปริมาณมากด้วยเทคโนโลยี N4 ในไตรมาส 4 ปี 2024",
+      "คำยกเดิม": "High-volume production on N4 process technology started in Q4 2024.",
+      "ข้อความใหม่": "TSMC ระบุว่าโรงงานแรกเริ่มผลิตปริมาณมากด้วยเทคโนโลยี N4 ในไตรมาส 4 ปี 2024",
+      "คำยกใหม่": "First Fab … High-volume production on N4 process technology started in Q4 2024.",
+      "ส่วนที่ตัด": []
+    },
+    {
+      "รหัส": "B10-3",
+      "งาน": "ขยายคำยก",
+      "ผล": "ซ่อมแล้ว",
+      "ข้อความเดิม": "TSMC ประกาศในปี 2022 ว่าโรงงานแรกมีกำหนดเริ่มผลิต N4 ในปี 2024 และเริ่มก่อสร้างโรงงานที่สองซึ่งมีกำหนดผลิตเทคโนโลยี 3 นาโนเมตรในปี 2026",
+      "คำยกเดิม": "first fab, which is scheduled to begin production of N4 process technology in 2024",
+      "ข้อความใหม่": "TSMC ประกาศในปี 2022 ว่าโรงงานแรกมีกำหนดเริ่มผลิต N4 ในปี 2024 และเริ่มก่อสร้างโรงงานที่สองซึ่งมีกำหนดผลิตเทคโนโลยี 3 นาโนเมตรในปี 2026",
+      "คำยกใหม่": "Dec. 6, 2022 – TSMC (TWSE: 2330, NYSE: TSM) today announced … first fab, which is scheduled to begin production of N4 process technology in 2024 … started the construction of a second fab … scheduled to begin production of 3nm process technology in 2026.",
+      "ส่วนที่ตัด": []
+    }
+  ]
+}

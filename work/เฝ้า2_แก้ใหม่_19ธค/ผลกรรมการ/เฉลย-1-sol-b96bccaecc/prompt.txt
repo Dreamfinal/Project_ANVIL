@@ -1,0 +1,128 @@
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว b817 =====
+หัวข่าว: Philippine central bank raises key interest rate by 25 basis points to curb inflation
+MANILA, Dec 17 : The Philippine central bank raised its key interest rate for the fifth consecutive time on Thursday, announcing a 25-basis-point hike to 5.75 per cent in a bid to tame inflation.
+
+The move was in line with the expectations of 22 of 27 economists in a Reuters poll, who forecast a quarter-point increase in the Bangko Sentral ng Pilipinas' benchmark rate.
+
+The decision, made by the bank's monetary board at the final review meeting of the year, brought cumulative tightening in the current cycle to 150 basis points, and followed a higher-than-expected 50-bp hike in October.
+
+"I've already said, we prefer 25 to 50," said central bank governor Eli Remolona at a briefing. "But when we did 50 basis points, things looked really bad. They don't look so bad now."
+
+The bank said in a statement that core inflation remained elevated, suggesting that high energy and food prices have spilled over to other goods and services.
+
+"I think the source of high inflation has been a global supply shock. That's not entirely gone. Oil prices have come down, but we can't rule out more global supply shocks. So that's still my number one worry," said Remolona.
+
+Consumer inflation eased to 7.4 per cent in November after reaching 7.8 per cent in October, its highest level in more than three years. The 11-month average for this year is 5.8 per cent, higher than the central bank's 3.0 per cent target.
+
+Remolona said the bank's average inflation forecast for 2027 was 5.2 per cent. For 2028, the central bank kept its inflation forecast at 3.3 per cent.
+
+Growth slowed to 2.1 per cent in the third quarter, below expectations, with lower consumer and government spending and a contraction in the agricultural sector weighing on the economy.
+
+Growth will need to increase to 6.3 per cent in the fourth quarter if the Philippines is to reach the lower end of the government's 3.5 per cent to 4.5 per cent target for the year.
+
+Remolona said "it is in the realm of possibility", when asked if a pause in rate increases could be expected in the first half of next year.
+
+===== ข่าว 9e12 =====
+หัวข่าว: Russia, Brazil move to close gaps in crypto regulation
+Lawmakers in Russia and Brazil advanced crypto legislation this week as both countries move to address regulatory gaps affecting the operation of digital asset markets and the protection of investors.
+
+Russia’s lower house of parliament approved legislation Thursday to exempt qualifying stablecoin transactions from value-added tax (VAT), two days after Brazil’s Senate passed a bill to protect customer crypto assets from corporate creditors.
+
+According to Russian news agency Interfax, the Russian legislation passed its second and third readings in the State Duma, Russia’s lower house of parliament, and would remove the 22% VAT on eligible transactions retroactive to Sept. 1, 2026.
+
+Under Russian law, cryptocurrency sales and mining are exempt from VAT. However, stablecoins such as Tether’s USDT and Circle’s USDC are legally classified as foreign digital instruments, leaving them outside the existing tax exemption.
+
+The new legislation would close that gap, extending the exemption to USDT, USDC and other foreign-issued tokens that give holders the right to receive money, provided exchanges disclose that feature.
+
+The tax discrepancy came into focus as Russia opened its regulated crypto market to retail investors, following the Bank of Russia’s approval in November of rules allowing Bitcoin (BTC), Ether (ETH) and USDT trading through regulated intermediaries.
+
+When exchange trading began on Dec. 1, the National Clearing Centre, part of Moscow Exchange Group, required a 22% VAT charge on USDT transactions. According to Russian news outlet RBC, no USDT trades were completed that day.
+
+The legislation still requires approval from Russia’s Federation Council and the president before becoming law.
+
+Brazil moves to strengthen crypto investor protections
+
+Earlier in the week, Brazil’s Senate approved legislation that would require crypto service providers to keep customer funds and digital assets separate from their own holdings, protecting customers’ assets from corporate creditors in the event of bankruptcy or liquidation.
+
+Under the bill, customer assets could not be pledged as collateral for a service provider’s financial obligations or seized to settle the company’s debts.
+
+The bill grew out of a 2023 parliamentary investigation into fraudulent crypto investment schemes that raised concerns about exchanges pooling customer deposits and potentially using those funds to meet corporate obligations.
+
+To address those concerns, the legislation would also require fiat transfers between customers and crypto service providers to pass through accounts held in customers’ own names at institutions authorized by Brazil’s central bank.
+
+The bill would also prohibit crypto service providers from offering derivatives without authorization from Brazil’s securities regulator. It now awaits presidential approval.
+
+The legislation comes as Brazil implements a regulatory framework for crypto service providers that took effect in February, introducing licensing, governance and compliance requirements under the supervision of the country’s central bank.
+
+Elsewhere, lawmakers are revisiting how crypto investments are taxed. On Tuesday, the Dutch Senate approved an overhaul of the country’s investment tax system that would subject directly held cryptocurrencies to taxation on unrealized gains starting in 2029.
+
+===== ข่าว 0309 =====
+หัวข่าว: BSE raises options transaction fees to match NSE, cuts cash segment charges
+BSE on Thursday announced upward revisions to transaction charges on its Sensex and Bankex options contracts, bringing them in line with the charges by the National Stock Exchange (NSE), while cutting fees in the equity cash segment.
+
+The revised charges take effect from 1 January 2027, according to a circular by the exchange.
+
+For Sensex and Bankex options across all expiries, the charge will be raised up to ~3,550 per crore of premium turnover from ~3,250, a rise of 9.2 per cent. The NSE charges ~3,553 for index options, according to analysts.
+
+In the cash segment, the exchange will charge ~300 per crore of gross turnover on each side for the several categories of stocks, down from ~375.
+
+"BSE transaction charges have been revised up 9.2 per cent for options derivatives and now match the NSE. Cash transaction charges have been brought down by 20 per cent. These charges are effective from 1 January and will have a direct impact on revenue. Options account for 70 per cent of revenue for the exchange," an analyst noted.
+
+Sebi targets dubious listed firms with trading ban, promoter asset freeze
+
+Stock Market Close: Sensex edges 49 pts higher in muted trade; Nifty ends at 25,663; SMIDs shine
+
+Why did Patanjali shares fall 9% to 52-week low despite ₹965-cr buyback?
+
+Poonawalla Fincorp jumps 3% to 52-week high after Jefferies raises target
+
+Carlsberg India IPO vs listed alco-bev stocks: Which is a better play?
+
+BSE has also revised the charge structure for trading member-level throttle limits, or messages per second (MPS), in equity derivatives.
+
+According to its investor presentation for the quarter ending September 2026, the NSE holds a 68 percent share in India's equity options segment and nearly 100 percent in futures.
+
+===== ข่าว dd89 =====
+หัวข่าว: Exchanges to suspend trading in firms with unverifiable existence
+Stock exchanges have tightened action against listed companies with weak financial positions, questionable business operations, and governance lapses, by bringing in a new framework allowing suspension of trading in firms whose fundamental existence or disclosures cannot be verified.
+
+Under a standard operating procedure (SOP) prescribed by the Securities and Exchange Board of India (Sebi) and stock exchanges, bourses can suspend trading in companies found to be non-compliant with listing requirements in letter and spirit.
+
+The framework, outlined in a BSE notice dated December 14, specifies that the move is to prevent such entities from being used for fraudulent fundraising, diversion or siphoning of funds, and manipulation of share prices through financial misstatements.
+
+The move follows observations by Sebi and stock exchanges that companies with fundamental weaknesses relating to their existence, financial position, performance, ownership, and corporate governance could subsequently be used for such activities.
+
+The criteria for initiating action include companies having registered office addresses that are unknown, unverifiable or non-functional. Action can also be triggered if the identities and contact details of promoters, directors, and key managerial personnel cannot be verified, or if shareholding patterns contain incorrect ownership disclosures.
+
+BSE raises options transaction fees to match NSE, cuts cash segment charges
+
+Sebi issues warning to PNB's former CFO over trading norms violations
+
+Sebi updates gold receipt norms; Svatantra Microfin IPO subscribed 37%
+
+Sebi bars market entities from associating with IPO grey market platforms
+
+Sebi likely to allow private stock lending deals to aid short selling
+
+The framework also covers cases where significant assets disclosed in company filings or financial statements do not exist or cannot be verified to the extent of their stated value, or where reported business operations are non-existent or unverifiable.
+
+Stock exchanges can initiate examinations on their own or following a reference from Sebi. Before suspending trading, they will have to issue a written notice to the company and its promoters, giving them 21 days to respond.
+
+No extension will be permitted. A public notice will also be issued, indicating the possibility of suspension and the proposed date, which will be the trading day immediately following 30 days from the notice to the company.
+
+If the response is not received within the stipulated period or is found unsatisfactory, trading will be suspended.
+
+The entire shareholding of the promoters, along with all other securities held in their demat accounts, will remain frozen during the period of suspension. Applications for in-principle approval, listing and trading approval for fresh share issuances will also be kept in abeyance once the notice is issued.
+
+The SOP provides for limited trading to resume 15 days after suspension, on a trade-for-trade basis on the first trading day of every week for six months. Investors will have to confirm purchase orders through their brokers.
+
+Companies seeking revocation of suspension will have to undertake corrective measures and submit an independent auditor's report covering compliance improvements, internal controls and, wherever necessary, review and restatement of financials for at least the preceding three financial years.
+
+Once suspension is revoked, trading will resume on a trade-for-trade basis for seven days before the shares return to the normal trading category.
+
+The new framework is in addition to existing suspension procedures and does not restrict Sebi or exchanges from taking further action under securities laws.

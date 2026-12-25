@@ -1,0 +1,71 @@
+{
+ "ข่าว": "be66bfcf77",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.cnbc.com/2026/12/14/facebook-instagram-down-meta-outage.html",
+   "ผู้ออกเอกสาร": "ข่าวต้นทาง (ไม่เอ่ยชื่อ)",
+   "ชื่อเอกสาร": "Meta outage disrupts Instagram, Facebook and WhatsApp",
+   "วันที่เผยแพร่": "2026-12-14 13:25 (เวลาไทย · เผยแพร่)",
+   "ไฟล์ต้นฉบับ": [
+    "ข้อมูลดิบ/ข่าวต้นทาง-be66bfcf77.md"
+   ]
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "R1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "บริการของ Meta ขัดข้องในวันจันทร์ โดยมีรายงานปัญหาบน WhatsApp, Instagram และ Facebook",
+   "ผู้พูด": "ไม่ระบุผู้พูด; ข่าวต้นทางรายงาน",
+   "แหล่ง": "S1",
+   "คำยก": "Meta's services suffered disruptions on Monday, with problems reported on its WhatsApp, Instagram and Facebook platforms.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่าบริการของ Meta ขัดข้องในวันจันทร์ โดยมีปัญหาบน WhatsApp, Instagram และ Facebook"
+  },
+  {
+   "รหัส": "R2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "มีรายงานว่าภาพส่งผ่าน WhatsApp ไม่ได้ ฟีด Facebook บางส่วนโหลดไม่ขึ้น และโปรไฟล์ Instagram บางส่วนแสดงหน้าจอสำหรับผู้ใช้ใหม่",
+   "ผู้พูด": "ผู้ใช้บริการตามรายงานในข่าวต้นทาง",
+   "แหล่ง": "S1",
+   "คำยก": "images failed to send on WhatsApp, some Facebook feeds wouldn't load and some Instagram profiles displayed the screen shown to new users.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางรายงานว่าภาพส่งผ่าน WhatsApp ไม่ได้ ฟีด Facebook บางส่วนโหลดไม่ขึ้น และโปรไฟล์ Instagram บางส่วนแสดงหน้าจอสำหรับผู้ใช้ใหม่"
+  },
+  {
+   "รหัส": "R3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตัวติดตามเหตุขัดข้องบันทึกรายงานปัญหา Instagram มากกว่า 180,000 รายงานตั้งแต่ประมาณเที่ยงคืน ET วันจันทร์ และรายงานปัญหา Facebook ประมาณ 40,000 รายงานตั้งแต่เวลาประมาณเดียวกัน",
+   "ผู้พูด": "Downdetector ตามที่ข่าวต้นทางอ้าง",
+   "แหล่ง": "S1",
+   "คำยก": "more than 180,000 reports of problems with Instagram were seen from about 12 a.m. ET Monday, while about 40,000 problem reports were for Facebook starting from about 12.a.m ET.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ตามข้อมูลของ Downdetector ที่ข่าวต้นทางอ้าง มีรายงานปัญหา Instagram มากกว่า 180,000 รายงาน และ Facebook ประมาณ 40,000 รายงาน โดยเริ่มนับตั้งแต่ราวเที่ยงคืน ET วันจันทร์"
+  },
+  {
+   "รหัส": "R4",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตัวติดตามเหตุขัดข้องยังบันทึกรายงานปัญหาของ WhatsApp และผู้ช่วย AI Muse ของ Meta",
+   "ผู้พูด": "Downdetector ตามที่ข่าวต้นทางอ้าง",
+   "แหล่ง": "S1",
+   "คำยก": "The outage tracker also recorded reports of problems with WhatsApp and Meta's Muse AI agent.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "ข่าวต้นทางระบุว่าตัวติดตามเหตุขัดข้องบันทึกรายงานปัญหาของ WhatsApp และผู้ช่วย AI Muse ของ Meta"
+  },
+  {
+   "รหัส": "R5",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Meta ระบุว่าบางคนมีปัญหาเข้าใช้แพลตฟอร์ม และบริษัทกำลังเร่งทำให้บริการกลับเป็นปกติ พร้อมขออภัยในความไม่สะดวก",
+   "ผู้พูด": "Meta",
+   "แหล่ง": "S1",
+   "คำยก": "We're aware that some people are having trouble accessing Meta platforms. We're working to get things back to normal as quickly as possible and we apologize for any inconvenience,",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "ถ้อยคำที่ใช้ได้": "Meta ระบุว่าบางคนมีปัญหาเข้าใช้แพลตฟอร์ม และบริษัทกำลังเร่งทำให้บริการกลับเป็นปกติ พร้อมขออภัยในความไม่สะดวก"
+  }
+ ]
+}

@@ -1,0 +1,219 @@
+{
+  "ข่าว": "d9dd47172e",
+  "หมวด": "stocks",
+  "แหล่ง": {
+    "S1": {
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+      "ผู้ออกเอกสาร": "TSMC",
+      "ชื่อเอกสาร": "TSMC Arizona",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B16-1-www.tsmc.com.md",
+        "ต้นฉบับ/กิ่ง-B16-1-1-TSMC-AZ-Supplier-Diversity-Intake-NOV-2024.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B16"
+    },
+    "S2": {
+      "url": "https://pr.tsmc.com/english/news/2977",
+      "ผู้ออกเอกสาร": "TSMC",
+      "ชื่อเอกสาร": "TSMC Announces Updates for TSMC Arizona",
+      "วันที่เผยแพร่": "2022/12/06",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [],
+      "ดึง": "ดึงไม่ได้ (http=403)",
+      "กิ่ง": "B16"
+    },
+    "S3": {
+      "url": "https://pr.tsmc.com/english/news/3122",
+      "ผู้ออกเอกสาร": "TSMC",
+      "ชื่อเอกสาร": "TSMC Arizona and U.S. Department of Commerce Announce up to US$6.6 Billion in Proposed CHIPS Act Direct Funding, the Company Plans Third Leading-Edge Fab in Phoenix",
+      "วันที่เผยแพร่": "2024/04/08",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B16-3-pr.tsmc.com.md",
+        "ต้นฉบับ/กิ่ง-B16-3-1-240408-AZ-E-final-wmna.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B16"
+    },
+    "S4": {
+      "url": "https://pr.tsmc.com/english/news/3210?tblci=GiBy9_dtETuHtZYdE1JfBhD5IneMO5YnQ3uw9CCvVmlrYCDwvUco6qj_y4TU36_sATD18mk",
+      "ผู้ออกเอกสาร": "TSMC",
+      "ชื่อเอกสาร": "TSMC Intends to Expand Its Investment in the United States to US$165 Billion to Power the Future of AI",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [],
+      "ดึง": "ดึงไม่ได้ (http=403)",
+      "กิ่ง": "B16"
+    }
+  },
+  "ข้อเท็จจริง": [
+    {
+      "รหัส": "B16-1",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าแผนลงทุนในแอริโซนาเริ่มจาก 12,000 ล้านดอลลาร์ในปี 2020",
+      "แหล่ง": "S1",
+      "คำยก": "In 2020, TSMC chose Phoenix, Arizona, for its first advanced U.S. semiconductor manufacturing site — a milestone investment that has expanded from $12 billion",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B16"
+    },
+    {
+      "รหัส": "B16-2",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าการลงทุนรวมสำหรับโรงงานสองแห่งในแอริโซนาอยู่ที่ประมาณ 40,000 ล้านดอลลาร์",
+      "แหล่ง": "S2",
+      "คำยก": "The overall investment for these two fabs will be approximately US$40 billion",
+      "ตรวจคำยก": "ไม่มีต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B16"
+    },
+    {
+      "รหัส": "B16-3",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ประกาศแผนสร้างโรงงานแห่งที่สาม ซึ่งทำให้รายจ่ายลงทุนรวมของพื้นที่ฟีนิกซ์มากกว่า 65,000 ล้านดอลลาร์",
+      "แหล่ง": "S3",
+      "คำยก": "the third fab brings TSMC’s total capital expenditure for the Phoenix, Arizona site to more than US$65 billion",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B16"
+    },
+    {
+      "รหัส": "B16-4",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ประกาศเพิ่มการลงทุนในสหรัฐฯ อีก 100,000 ล้านดอลลาร์ ทำให้ยอดลงทุนรวมที่คาดไว้เป็น 165,000 ล้านดอลลาร์",
+      "แหล่ง": "S4",
+      "คำยก": "additional $100 billion. Building on the company’s ongoing $65 billion investment in its advanced semiconductor manufacturing operations in Phoenix, Arizona, TSMC’s total investment in the U.S. is expected to reach US$165 billion.",
+      "ตรวจคำยก": "ไม่มีต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B16"
+    },
+    {
+      "รหัส": "B17-1",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุว่าโรงงานแห่งที่สองตั้งเป้าเริ่มผลิตปริมาณมากด้วยเทคโนโลยี N3 ในครึ่งหลังปี 2027",
+      "แหล่ง": "S1",
+      "คำยก": "Volume production on N3 process technology targeted for the second-half of 2027.",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "คาดการณ์",
+      "กิ่ง": "B17"
+    },
+    {
+      "รหัส": "B17-2",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุว่าโรงงานแห่งที่สามมีกำหนดเริ่มผลิตปริมาณมากภายในสิ้นทศวรรษนี้",
+      "แหล่ง": "S1",
+      "คำยก": "Targeting volume production by the end of the decade.",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "คาดการณ์",
+      "กิ่ง": "B17"
+    },
+    {
+      "รหัส": "B17-3",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าเริ่มขั้นตอนก่อสร้างเบื้องต้นของโรงงานแห่งที่สี่และโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกในช่วงต้นปี 2026",
+      "แหล่ง": "S1",
+      "คำยก": "In early 2026, the company started initial stages of construction.",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B17"
+    }
+  ],
+  "กิ่ง": [
+    {
+      "รหัส": "B16",
+      "คำถาม": "TSMC ประกาศเพิ่มขนาดแผนแอริโซนาจาก 12,000 ล้านดอลลาร์เป็น 265,000 ล้านดอลลาร์ในช่วงประกาศหรือเหตุการณ์ใดบ้าง?",
+      "ความต้องการแฝง": "เข้าใจลำดับการปรับแผนจากโครงการแรกไปสู่ยอดลงทุนที่ใหญ่ขึ้น",
+      "ผล": "ได้บางส่วน",
+      "สถานะหลักฐาน": "ตรวจผ่าน",
+      "คำตอบสั้น": "TSMC ระบุว่าแผนลงทุนในแอริโซนาเริ่มจาก 12,000 ล้านดอลลาร์ในปี 2020 TSMC ประกาศแผนสร้างโรงงานแห่งที่สาม ซึ่งทำให้รายจ่ายลงทุนรวมของพื้นที่ฟีนิกซ์มากกว่า 65,000 ล้านดอลลาร์",
+      "ข้อเท็จจริง": [
+        "B16-1",
+        "B16-2",
+        "B16-3",
+        "B16-4"
+      ],
+      "คำค้นที่ใช้": [
+        "TSMC Arizona investment expansion timeline 12 billion 265 billion",
+        "TSMC Arizona announcements investment history",
+        "site:tsmc.com Arizona 2020 12 billion 2022 Arizona factory investment",
+        "site:investor.tsmc.com Arizona Fab 2 3 4 5 6 schedule investment",
+        "site:pr.tsmc.com/english/news TSMC March 2025 additional 100 billion investment Arizona 165 billion"
+      ],
+      "ช่องว่าง": "มี 3 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+      "ตอบแล้วเมื่อ": "วันที่ประกาศและยอดลงทุนแต่ละช่วง"
+    },
+    {
+      "รหัส": "B17",
+      "คำถาม": "หลังกรอบลงทุนเดิมปี 2021–2029 TSMC ระบุหมุดหมายการลงทุนในแอริโซนาที่ต้องทำให้เสร็จในปีใดบ้าง?",
+      "ความต้องการแฝง": "เห็นลำดับกำหนดการที่บริษัทเปิดเผย เพื่อใช้ติดตามความคืบหน้าของโครงการระยะยาว",
+      "ผล": "ได้บางส่วน",
+      "สถานะหลักฐาน": "ตรวจผ่าน",
+      "คำตอบสั้น": "TSMC ระบุเป้าหมายผลิตปริมาณมากของโรงงานแห่งที่สองในครึ่งหลังปี 2027 และเป้าหมายของโรงงานแห่งที่สามภายในสิ้นทศวรรษนี้ ส่วนโรงงานแห่งที่สี่และโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกเริ่มก่อสร้างในช่วงต้นปี 2026 แต่เอกสารที่พบไม่ได้ระบุปีที่ต้องแล้วเสร็จ",
+      "ข้อเท็จจริง": [
+        "B17-1",
+        "B17-2",
+        "B17-3"
+      ],
+      "คำค้นที่ใช้": [
+        "TSMC Arizona investment project milestones annual report",
+        "TSMC Arizona construction schedule investor relations",
+        "site:investor.tsmc.com Arizona fab milestones 2027 2028",
+        "site:tsmc.com Arizona third fab volume production end of decade fourth fab construction"
+      ],
+      "ช่องว่าง": "เอกสารที่พบไม่ระบุปีที่โรงงานแห่งที่สี่หรือโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกจะแล้วเสร็จ และเป้าหมายของโรงงานแห่งที่สามระบุเพียงภายในสิ้นทศวรรษ",
+      "ตอบแล้วเมื่อ": "ปีและหมุดหมายของโครงการ"
+    }
+  ],
+  "ดึงไม่ได้": [
+    {
+      "url": "https://pr.tsmc.com/english/news/2977",
+      "เหตุ": "ดึงไม่ได้ (http=403)"
+    },
+    {
+      "url": "https://pr.tsmc.com/english/news/3210?tblci=GiBy9_dtETuHtZYdE1JfBhD5IneMO5YnQ3uw9CCvVmlrYCDwvUco6qj_y4TU36_sATD18mk",
+      "เหตุ": "ดึงไม่ได้ (http=403)"
+    },
+    {
+      "url": "https://azcommerce-prod.azurewebsites.net/news-events/news/2026/7/tsmc-announcement/",
+      "เหตุ": "ไม่ได้ดึง (เกิน 4 หน้าของกิ่ง B16)"
+    }
+  ],
+  "พบแต่ตรวจไม่ได้": [
+    {
+      "รหัส": "B16-2",
+      "กิ่ง": "B16",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าการลงทุนรวมสำหรับโรงงานสองแห่งในแอริโซนาอยู่ที่ประมาณ 40,000 ล้านดอลลาร์",
+      "คำยก": "The overall investment for these two fabs will be approximately US$40 billion",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://pr.tsmc.com/english/news/2977",
+      "เหตุ": "ดึงหน้าไม่ได้: ดึงไม่ได้ (http=403)",
+      "ซ่อมด้วย": ""
+    },
+    {
+      "รหัส": "B16-4",
+      "กิ่ง": "B16",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ประกาศเพิ่มการลงทุนในสหรัฐฯ อีก 100,000 ล้านดอลลาร์ ทำให้ยอดลงทุนรวมที่คาดไว้เป็น 165,000 ล้านดอลลาร์",
+      "คำยก": "additional $100 billion. Building on the company’s ongoing $65 billion investment in its advanced semiconductor manufacturing operations in Phoenix, Arizona, TSMC’s total investment in the U.S. is expected to reach US$165 billion.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://pr.tsmc.com/english/news/3210?tblci=GiBy9_dtETuHtZYdE1JfBhD5IneMO5YnQ3uw9CCvVmlrYCDwvUco6qj_y4TU36_sATD18mk",
+      "เหตุ": "ดึงหน้าไม่ได้: ดึงไม่ได้ (http=403)",
+      "ซ่อมด้วย": ""
+    },
+    {
+      "รหัส": "B16-5",
+      "กิ่ง": "B16",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ประกาศเพิ่มการลงทุนในแอริโซนาอีก 100,000 ล้านดอลลาร์ในเดือนกรกฎาคม 2026 ทำให้ยอดรวมเป็น 265,000 ล้านดอลลาร์",
+      "คำยก": "Today, TSMC announced another major expansion of its Arizona operations, announcing plans to invest an additional $100 billion",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://azcommerce-prod.azurewebsites.net/news-events/news/2026/7/tsmc-announcement/",
+      "เหตุ": "ดึงหน้าไม่ได้: เกินงบหน้าของงาน",
+      "ซ่อมด้วย": ""
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว a68f =====
+หัวข่าว: Commerce Secretary Lutnick, facing bipartisan anger, deflects blame for Nvidia scandal
+WASHINGTON: US Commerce Secretary Howard Lutnick sought on Thursday (Dec 17) to deflect an outpouring of anger from Senate Republicans frustrated by his role in the Nvidia national security scandal by casting blame on fellow senior members of President Donald Trump's administration.
+
+Lutnick said he expected a Chinese technology executive at the heart of the scandal, Alice Huang, to face a federal indictment "very soon," though he acknowledged the decision lay with the Justice Department. Attorney General Todd Blanche told reporters he had not authorised Lutnick to tell senators Huang would be charged and that the Justice Department would bring a case if appropriate.
+
+Nvidia shares were up 11.2 percent at US$137.12 on Thursday afternoon, pulling the major market indexes higher, as Lutnick defended US export controls and said he did not view Nvidia CEO Jensen Huang as a threat to national security.
+
+Jensen Huang has admitted to an affair with the executive, Alice Huang, who is suspected of having links to Chinese intelligence and whose former company, Megaspeed, acquired billions of dollars in advanced Nvidia AI chips.
+
+The Senate Banking Committee's bipartisan grilling of Lutnick, whose close friendship with Trump dates back decades, unfolded as the Republican-controlled Congress was voting to overturn the president's veto of a bill to mandate the release of more files related to the late sex offender Jeffrey Epstein.
+
+REPUBLICANS BUCK TRUMP
+
+The twin developments on Capitol Hill suggested Republicans may be less deferential to Trump after the party's drubbing in last month's midterm elections. Congress' relations with the administration are likely to grow even more adversarial when Democrats assume congressional majorities in January.
+
+Over more than three hours, Republican and Democratic lawmakers aggressively questioned Lutnick on whether he had turned a blind eye to the smuggling of advanced Nvidia chips to China, which critics say could allow Beijing to overtake the US in AI technology while posing a risk to US national security.
+
+In particular, senators drilled down on why Lutnick for months delayed adding Megaspeed, one of Nvidia's largest former customers, to a blacklist of companies barred from receiving sensitive US technology, despite investigating the company on suspicion of diverting chips to China as early as 2024.
+
+The Commerce Department added Megaspeed to the list only last month, after the Nvidia scandal burst into public view.
+
+Beijing has denied that Alice Huang has ties to Chinese intelligence. Reuters has not been able to reach her for comment. The Singapore-based Megaspeed, which said last month that it conducts legitimate and lawful business, is being investigated by US and Singaporean authorities.
+
+BLAME GAME
+
+Lutnick told Democratic Senator Elizabeth Warren of Massachusetts, who will take over as committee chair next month, that Treasury Secretary Scott Bessent was in charge of export policy toward China, describing himself as merely an "implementer."
+
+Bessent, a rival of Lutnick's in Trump's cabinet, has publicly blamed Lutnick for slow-walking the blacklisting of Megaspeed.
+
+In response, an exasperated-sounding Warren accused Lutnick of shirking accountability at every turn.
+
+"You pointed fingers at everyone else in the administration, including President Trump, saying they are all responsible for your failures," Warren said. "Are you responsible for anything that team does, or do you just sit with the kiddie table?"
+
+Trump has also faced criticism for his intervention in the scandal after he pressed Nvidia's board to reinstate Jensen Huang, a personal confidant who has argued for more exports to China, saying Huang needed to be "protected." A White House official said on Thursday that Trump retained "complete confidence" in Lutnick.
+
+MULTIPLE DEFENSES
+
+In addition to blaming Bessent, Lutnick argued that Nvidia's decision to put Megaspeed on its own "no sale" list in 2025 had the same practical effect as adding the company to the Commerce Department's list of barred entities.
+
+But several senators dismissed that assertion out of hand, drawing a distinction between a company's voluntary move and the department's legal authority while saying that Megaspeed was still able to acquire chips even after Nvidia's action.
+
+"Anybody with a brain above a single-cell organism knows that's not true," Senator John Kennedy, a Louisiana Republican, said of Lutnick's claim.
+
+Lutnick also blamed the Biden administration for approving the sale of certain Nvidia chips to China, drawing a derisive response from Kennedy.
+
+"So President Biden ate your homework?" Kennedy said, before adding, "I think, Mr Secretary, you're really hurting the president of the United States, and I think you're hurting your country."
+
+The hearing included several other fiery exchanges. At one point, Senator Mark Warner, a Virginia Democrat, told Lutnick that he did not believe Lutnick's testimony.
+
+Warren accused Lutnick of putting corporate profits and personal interest ahead of national security, citing allegations that his family firm has a significant financial stake in Nvidia.
+
+Lutnick denied taking any actions to benefit his family. In his opening remarks, Lutnick invoked the Sep 11 2001, attacks on the World Trade Center, which killed hundreds of employees of his former firm, Cantor Fitzgerald, including his brother, to defend his commitment to the country's
+(ตัดท้าย)
+
+เฉลยของคุณ: {"รหัส": "a68f", "เหตุการณ์หลัก": "รัฐมนตรีพาณิชย์สหรัฐฯ ชี้แจงต่อวุฒิสมาชิกจากทั้งสองพรรคที่ซักถามบทบาทของเขาในกรณีชิป Nvidia และโยนความรับผิดชอบบางส่วนให้เจ้าหน้าที่ระดับสูงคนอื่น", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือหุ้นและผู้ติดตาม Nvidia", "ผู้ประกอบการและผู้ติดตามธุรกิจชิป AI", "ผู้ติดตามนโยบายควบคุมการส่งออกของสหรัฐฯ"], "ทางถึงเงินที่มีเหตุผล": ["ข่าวรายงานว่าหุ้น Nvidia เพิ่มขึ้น 11.2% ในช่วงบ่ายวันดังกล่าว ซึ่งเกี่ยวข้องกับมูลค่าการลงทุนของผู้ถือหุ้น แต่ข่าวไม่ได้ยืนยันสาเหตุของการขึ้นราคา", "การจำกัดการเข้าถึงชิป AI ของจีนและการขึ้นบัญชี Megaspeed กระทบช่องทางขายหรือจัดหาชิปของบริษัทที่เกี่ยวข้อง"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["การขึ้นราคาหุ้น Nvidia ในช่วงบ่าย", "การขึ้นบัญชี Megaspeed เมื่อเดือนก่อน", "การลงมติของสภาคองเกรสเกี่ยวกับเอกสารคดี Epstein", "ความสัมพันธ์ส่วนตัวของ Jensen Huang"], "ยังสรุปไม่ได้": ["Alice Huang จะถูกตั้งข้อกล่าวหาหรือเมื่อใด", "ข้อสงสัยเรื่องความเชื่อมโยงกับหน่วยข่าวกรองจีนหรือการลักลอบส่งชิปเป็นจริงหรือไม่", "ใครต้องรับผิดชอบต่อความล่าช้าในการขึ้นบัญชี Megaspeed", "ราคาหุ้น Nvidia เพิ่มขึ้นเพราะการชี้แจงของรัฐมนตรีหรือไม่"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 9ee71 ---
+หมวด: geopolitics
+ผู้อ่าน: ผู้ถือหุ้น Nvidia ในสหรัฐฯ
+ทำไมผู้อ่านหลักต้องรู้: ผู้ถือหุ้น Nvidia ต้องรู้ว่าการไต่สวนเรื่องการล่าช้าขึ้นบัญชี Megaspeed และมาตรการควบคุมการส่งออกชิปไปจีนสัมพันธ์กับความเสี่ยงด้านยอดขายและราคาหุ้นอย่างไร ข่าวระบุว่าหุ้นขึ้น 11.2% แต่ยังไม่ยืนยันว่าการไต่สวนทำให้ราคาขยับ หรือข้อจำกัดจะกระทบยอดขายและกำไรเพียงใด
+คำถามหลัก: การไต่สวนเรื่องการขึ้นบัญชี Megaspeed และความเสี่ยงจากการควบคุมส่งออกชิปไปจีนสะท้อนในราคาหุ้น Nvidia ของผู้ถือหุ้นแล้วเท่าไร และมีการประเมินผลต่อยอดขายจีนไว้อย่างไร?
+1. เกิดอะไรขึ้น: วุฒิสมาชิกซักถาม Howard Lutnick เรื่องการล่าช้าขึ้นบัญชี Megaspeed นานเท่าใด บริษัทถูกขึ้นบัญชีเมื่อไร และมีคำให้การหรือมติใดเกี่ยวกับการตรวจสอบ Nvidia?
+2. ทำไม: Lutnick อ้างเหตุใดว่า Scott Bessent รับผิดชอบนโยบายส่งออกไปจีน และเอกสารของกระทรวงพาณิชย์แสดงเหตุผลใดในการชะลอขึ้นบัญชี Megaspeed?
+3. ใครได้ใครเสีย: หากการตรวจสอบหรือการควบคุมส่งออกจำกัดการขายชิปไปจีน ยอดขายและกำไรของ Nvidia ที่เกี่ยวกับจีนอาจเปลี่ยนเท่าไร และนักวิเคราะห์ประเมินผลต่อผู้ถือหุ้นไว้อย่างไร?
+4. ต่อไปต้องจับตาอะไร: คณะกรรมาธิการจะรับคำให้การจากคณะกรรมการและที่ปรึกษากฎหมายของ Nvidia เมื่อใด และนักวิเคราะห์ประเมินผลต่อยอดขายหรือราคาหุ้นจากความคืบหน้าครั้งถัดไปไว้อย่างไร?
+เงินของผู้อ่าน: ราคาหุ้น Nvidia (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. ราคาหุ้น Nvidia ที่ระบุว่าขึ้น 11.2% อยู่ที่ 137.12 ดอลลาร์สหรัฐในบ่ายวันพฤหัสบดี พร้อมช่วงเวลาและราคาฐาน จากข้อมูลตลาดที่มีเวลาอ้างอิงตรงกัน
+2. คำให้การของ Lutnick เรื่องบทบาทของ Scott Bessent และคำกล่าวว่าจะขอคำให้การจากคณะกรรมการกับที่ปรึกษากฎหมาย Nvidia จากบันทึกหรือเอกสารของคณะกรรมาธิการ
+3. วันที่และเหตุผลที่กระทรวงพาณิชย์ขึ้นบัญชี Megaspeed ตลอดจนสถานะการสอบสวนและกฎที่มุ่งปิดช่องทางเข้าถึงชิปจากระยะไกล จากประกาศและเอกสารของหน่วยงานที่เกี่ยวข้อง
+ทิศกิ่ง:
+- ยอดขายชิป Nvidia ในจีน: ผู้อ่านได้เห็นว่าความเสี่ยงจากมาตรการส่งออกอาจกระทบรายได้และมูลค่าหุ้นมากน้อยเพียงใด
+- การขึ้นบัญชี Megaspeed เทียบกับมาตรการห้ามขายของ Nvidia: ผู้อ่านได้รู้ว่าชิปยังขายหรือส่งผ่านได้หรือไม่ และความเสี่ยงต่อรายได้เปลี่ยนอย่างไร
+- ความคืบหน้าการไต่สวนและการกำกับดูแล: ผู้อ่านได้ประเมินว่ามีโอกาสเกิดข้อจำกัดใหม่ที่กระทบยอดขายและราคาหุ้นหรือไม่
+
+--- ใบงานรหัส eaa46 ---
+หมวด: geopolitics
+ผู้อ่าน: บริษัทสหรัฐที่ใช้ชิป AI ขั้นสูงของ Nvidia
+ทำไมผู้อ่านหลักต้องรู้: วุฒิสมาชิกตรวจสอบการชะลอขึ้นบัญชีดำบริษัทที่ถูกสงสัยว่าส่งชิปให้จีน เรื่องนี้อาจเกี่ยวกับการควบคุมการส่งออกชิปที่บริษัทเหล่านี้ใช้ แต่ข่าวยังไม่บอกว่าจะกระทบการเข้าถึงชิปหรือต้นทุนของบริษัทหรือไม่
+คำถามหลัก: วุฒิสมาชิกสหรัฐตรวจสอบบทบาทของ Howard Lutnick ในการชะลอขึ้นบัญชีดำ Megaspeed อย่างไร และมีหลักฐานแล้วหรือไม่ว่าการจัดการนี้กระทบการเข้าถึงชิป AI ขั้นสูงของ Nvidia ของบริษัทสหรัฐ?
+1. เกิดอะไรขึ้น: การไต่สวนเมื่อ 17 ธันวาคมตรวจสอบการชะลอขึ้นบัญชีดำ Megaspeed นานเท่าใด Lutnick ชี้แจงบทบาทของตนอย่างไร และกระทรวงพาณิชย์ขึ้นบัญชีดำเมื่อใด?
+2. ทำไม: Lutnick และ Scott Bessent อธิบายเหตุผลและผู้รับผิดชอบต่อการชะลอขึ้นบัญชีดำ Megaspeed อย่างไร และวุฒิสมาชิกโต้แย้งคำชี้แจงเหล่านั้นด้วยเหตุผลใด?
+3. ใครได้ใครเสีย: มีบริษัทสหรัฐที่ใช้ชิป AI ขั้นสูงของ Nvidia รายใดได้รับผลด้านการเข้าถึงชิป ต้นทุน หรือรายได้จากการจัดการคดีและการขึ้นบัญชีดำแล้วหรือไม่ ผ่านช่องทางใด และมีหลักฐานอะไรยืนยัน?
+4. ต่อไปต้องจับตาอะไร: คำให้การจากคณะกรรมการและที่ปรึกษากฎหมายของ Nvidia รวมถึงการตรวจสอบของสภาผู้แทนราษฎรหรือกระทรวงยุติธรรม จะเปิดเผยข้อมูลใดที่อาจเปลี่ยนการประเมินผลต่อบริษัทสหรัฐ?
+เงินของผู้อ่าน: ยังต้องพิสูจน์ว่าไปถึงเงินของผู้อ่านหรือไม่
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: วุฒิสมาชิกสหรัฐซักถามรัฐมนตรีพาณิชย์ Howard Lutnick เรื่องการจัดการคดีลักลอบส่งชิป Nvidia ให้จีนและการขึ้นบัญชีดำ Megaspeed · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Howard Lutnick, Nvidia หรือผู้ที่เกี่ยวข้องโดยตรง
+2. บันทึกการไต่สวนของคณะกรรมาธิการการธนาคารวุฒิสภา เพื่อยืนยันคำถามและคำชี้แจงของ Lutnick เรื่องบทบาทของตนและการขึ้นบัญชีดำ
+3. ประกาศหรือเอกสารของกระทรวงพาณิชย์สหรัฐที่ระบุวันและขอบเขตการขึ้นบัญชีดำ Megaspeed
+4. เอกสารกฎของกระทรวงพาณิชย์สหรัฐเกี่ยวกับการใช้ชิป AI ขั้นสูงจากศูนย์ข้อมูลในเอเชียตะวันออกเฉียงใต้ เพื่อยืนยันข้อกำหนดและสถานะของกฎ
+ทิศกิ่ง:
+- ความแตกต่างระหว่างการที่ Nvidia สมัครใจขึ้น Megaspeed ในบัญชีห้ามขายของบริษัท กับอำนาจตามกฎหมายของบัญชีหน่วยงานต้องห้ามของกระทรวงพาณิชย์: บริษัทที่ใช้ชิป Nvidia เข้าใจว่ามาตรการของบริษัทกับมาตรการรัฐมีผลและข้อบังคับต่างกันอย่างไร
+- ช่องทางที่ลูกค้าจีนอาจใช้ชิป AI ขั้นสูงจากระยะไกลผ่านศูนย์ข้อมูลในเอเชียตะวันออกเฉียงใต้ และกฎที่มุ่งปิดช่องทางนี้: บริษัทประเมินได้ว่าการให้บริการคลาวด์หรือการเข้าถึงชิปจากระยะไกลเกี่ยวข้องกับข้อจำกัดส่งออกอย่างไร
+- ความตึงเครียดระหว่างการส่งออกชิปที่สร้างรายได้เพื่อวิจัยและพัฒนา กับความเสี่ยงด้านความมั่นคงและการแข่งขัน AI ที่ฝ่ายคัดค้านกล่าวถึง: บริษัทเข้าใจเหตุผลที่นโยบายส่งออกอาจเปลี่ยน และนำไปประเมินความไม่แน่นอนของการจัดหาชิปได้
+
+
+===== ข่าว 1759 =====
+หัวข่าว: กัมพูชาจับมืออังกฤษเซ็นดีลการบิน ปูทางบินตรงหนุนท่องเที่ยว
+เจ้าหน้าที่ด้านการบินเปิดเผยในวันนี้ (17 ธ.ค.) ว่า กัมพูชาและอังกฤษได้ลงนามในความตกลงว่าด้วยบริการเดินอากาศร่วมกัน เพื่อปูทางไปสู่การเชื่อมต่อเส้นทางบินตรงและการกระชับความสัมพันธ์ด้านการท่องเที่ยวระหว่างสองประเทศให้แข็งแกร่งยิ่งขึ้น
+
+ซิน จันเสเรย์ วุทธา รัฐมนตรีช่วยว่าการสำนักเลขาธิการการบินพลเรือนแห่งรัฐ (SSCA) และโฆษกของหน่วยงาน ระบุว่า ความตกลงทวิภาคีดังกล่าวได้มีการลงนามกันเมื่อวันอังคาร (15 ธ.ค.) ณ กรุงลอนดอน
+
+วุทธากล่าวในข่าวประชาสัมพันธ์ว่า “เมื่อมีผลบังคับใช้ ความตกลงนี้จะมอบกรอบกฎหมายสำหรับการพัฒนาบริการเดินอากาศระหว่างสองประเทศ และเป็นรากฐานที่มั่นคงให้แก่สายการบินในการศึกษาเส้นทางบินใหม่ ๆ ตลอดจนความร่วมมือเชิงพาณิชย์”
+
+ความตกลงดังกล่าวเกิดขึ้นในขณะที่กัมพูชากำลังมุ่งฟื้นฟูจำนวนนักท่องเที่ยวจากยุโรป โดยข้อมูลจากกระทรวงการท่องเที่ยวกัมพูชาระบุว่า อังกฤษครองอันดับ 5 ของตลาดนักท่องเที่ยวต่างชาติรายใหญ่ที่สุดของกัมพูชาในช่วง 10 เดือนแรกของปี 2569
+
+โดย ตนุพัฒน์ ปิยะรัตน์/พสิษฐ์ อุ่นเมตตาจิต
+
+เฉลยของคุณ: {"รหัส": "1759", "เหตุการณ์หลัก": "กัมพูชาและอังกฤษลงนามความตกลงบริการเดินอากาศเพื่อวางกรอบสำหรับพัฒนาเส้นทางบินระหว่างสองประเทศ", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["สายการบินและผู้ประกอบการด้านการบิน", "ธุรกิจท่องเที่ยวในกัมพูชาและอังกฤษ", "นักเดินทางระหว่างสองประเทศ"], "ทางถึงเงินที่มีเหตุผล": ["สายการบินอาจมีโอกาสพัฒนาเส้นทางและความร่วมมือทางธุรกิจใหม่", "ธุรกิจท่องเที่ยวอาจมีโอกาสได้ลูกค้าเพิ่ม หากมีเส้นทางบินและนักท่องเที่ยวเพิ่มขึ้น"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["อังกฤษเป็นตลาดนักท่องเที่ยวต่างชาติอันดับ 5 ของกัมพูชาในช่วง 10 เดือนแรกของปี 2569", "ความพยายามฟื้นฟูนักท่องเที่ยวจากยุโรป"], "ยังสรุปไม่ได้": ["ความตกลงมีผลบังคับใช้แล้วหรือไม่", "จะมีสายการบินเปิดเที่ยวบินตรงเมื่อใด และค่าโดยสารจะเป็นเท่าใด", "จำนวนนักท่องเที่ยวหรือรายได้จะเพิ่มขึ้นเพียงใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 28cc7 ---
+หมวด: geopolitics
+ผู้อ่าน: สายการบินที่ให้บริการหรือวางแผนเส้นทางบินกัมพูชา–อังกฤษ
+ทำไมผู้อ่านหลักต้องรู้: ความตกลงวางกรอบให้สายการบินศึกษาเส้นทางบินใหม่และความร่วมมือเชิงพาณิชย์ จึงอาจเปิดทางสู่รายได้จากเส้นทางบิน แต่ต้องตรวจว่าความตกลงมีผลเมื่อไร จะเปิดเส้นทางจริงหรือไม่ และเงื่อนไขทางการค้าเป็นอย่างไร
+คำถามหลัก: ความตกลงบริการเดินอากาศที่กัมพูชาและอังกฤษลงนามจะมีผลเมื่อไร และสายการบินจะสร้างรายได้จากเส้นทางบินตรงได้ภายใต้เงื่อนไขใด?
+1. เกิดอะไรขึ้น: ความตกลงกำหนดกรอบสิทธิและเงื่อนไขการให้บริการเดินอากาศระหว่างกัมพูชากับอังกฤษไว้อย่างไร และจะมีผลบังคับใช้เมื่อไร?
+2. ทำไม: ซิน จันเสเรย์ วุทธาอธิบายเหตุผลของความตกลงและประโยชน์ที่คาดหวังต่อการพัฒนาเส้นทางบินกับความร่วมมือเชิงพาณิชย์ไว้อย่างไร?
+3. ใครได้ใครเสีย: สายการบินที่ให้บริการหรือวางแผนเส้นทางกัมพูชา–อังกฤษจะมีโอกาสหรือข้อจำกัดด้านรายได้จากเส้นทางบินอย่างไร และต้องมีผู้โดยสารหรือเงื่อนไขทางการค้าแบบใดจึงจะเกิดรายได้?
+4. ต่อไปต้องจับตาอะไร: หน่วยงานของกัมพูชาหรืออังกฤษจะดำเนินการใดเพื่อให้ความตกลงมีผล และสายการบินจะประกาศแผนหรือเงื่อนไขการให้บริการเส้นทางบินเมื่อใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายได้ · วัดจาก รายได้จากเส้นทางบิน
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: กัมพูชาและอังกฤษลงนามความตกลงบริการเดินอากาศเมื่อ 15 ธันวาคม เพื่อเปิดทางสู่เส้นทางบินตรงและส่งเสริมการท่องเที่ยว · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ กัมพูชา, อังกฤษ หรือผู้ที่เกี่ยวข้องโดยตรง
+2. เอกสารความตกลงฉบับเต็มจากหน่วยงานการบินของกัมพูชาหรืออังกฤษ เพื่อยืนยันข้อกำหนดการมีผลบังคับใช้และสิทธิการบิน
+3. เอกสารจากหน่วยงานการบินของทั้งสองประเทศ เพื่อยืนยันขั้นตอนที่ยังต้องดำเนินการก่อนความตกลงมีผล
+4. ข้อมูลจากสายการบินที่เกี่ยวข้อง เพื่อยืนยันแผนเปิดเส้นทางและเงื่อนไขการให้บริการเชิงพาณิชย์
+ทิศกิ่ง:
+- ความตกลงให้สิทธิแก่สายการบินใดบ้าง และครอบคลุมเส้นทางหรือรูปแบบการให้บริการแบบใด: ช่วยให้สายการบินประเมินว่าตนมีสิทธิใช้กรอบความตกลงและวางแผนเส้นทางได้หรือไม่
+- ความต้องการเดินทางและเงื่อนไขการให้บริการที่จำเป็นต่อความคุ้มทุนของเส้นทางบินตรงระหว่างสองประเทศ: ช่วยให้สายการบินประเมินความเป็นไปได้ของรายได้ก่อนตัดสินใจเปิดเส้นทาง
+
+
+===== ข่าว ec70 =====
+หัวข่าว: SpaceX shares could reach Trump Accounts Tuesday, Musk says
+Trump Account holders are expected to start receiving SpaceX shares next week as part of a previous pledge, CEO Elon Musk said late Wednesday.
+
+Musk announced the timing of the SpaceX gift via an X post. "Looks like @USTreasury will most likely distribute the shares on Tuesday," he wrote.
+
+It's unclear whether next week's shares would come from Musk, SpaceX or both. The company on Wednesday announced a lockup waiver that would allow Musk to donate SpaceX shares before Dec. 31.
+
+The shares will be deposited automatically into active accounts. Families can track account activity via the Trump Accounts app.
+
+This is the first widespread stock donation into the new investment accounts for kids. The Treasury rolled out temporary regulations at the end of September that allow Trump Accounts to hold stock donations. Shares must be held until the earlier of five years or Dec. 31 of the year the child turns 17.
+
+Musk previously indicated that the promised stock donations could come sooner. "Hoping to start distributing @SpaceX shares to kids in America this week," Musk wrote on X on Dec. 15, adding, "Make sure to sign up your child as soon as possible!"
+
+To claim an account, parents or guardians must download the Trump Accounts app, verify their identity and relationship to the child and accept the account terms, according to the Treasury Department.
+
+Trump Accounts, also known as 530A accounts, are tax-advantaged investment accounts for children under age 18. Eligible U.S. citizens born between 2025 and 2028 can also receive a one-time $1,000 deposit from the U.S. Department of the Treasury.
+
+SpaceX announced last month that it would give one share of Class A common stock to active Trump Accounts, and Musk would match the donation. Class A SpaceX shares carry one vote per share, according to the company's U.S. Securities and Exchange Commission filing on Oct. 22. However, it's unclear whether Trump Account guardians can submit votes on behalf of their minor children for donated stock.
+
+In a separate gift, SpaceX Chief Operating Officer Gwynne Shotwell pledged to donate over 2 million SpaceX shares to certain Trump Accounts. Shotwell said the shares were "finally flowing" in an X post on Dec. 10. The gift from Shotwell and her husband is geared toward kids ages 11 to 17 who live in ZIP codes with median family incomes of $57,000 or less.
+
+Trump Accounts on Dec. 14 announced that more than 28 million accounts had over $10 billion in contributions.
+
+Donors can also now pool contributions through the "Invest America Fund." Those funds will be distributed directly to children in the nation's poorest ZIP codes, Altimeter Capital CEO Brad Gerstner, founder of Invest America and an architect of Trump Accounts, told CNBC's "Squawk Box" on Friday. Gerstner also committed to matching the first $1 million donated into the fund.
+
+As of Dec. 11, there were roughly 72 million Trump Accounts, with more than 60 million created through auto-enrollment, according to Gerstner. But most families still haven't claimed accounts. It's unclear how many Trump Accounts are currently active.
+
+Gerstner said Dec. 11 that 4 million accounts had been claimed over the last 10 days.
+
+เฉลยของคุณ: {"รหัส": "ec70", "เหตุการณ์หลัก": "อีลอน มัสก์คาดว่ากระทรวงการคลังสหรัฐจะเริ่มแจกหุ้น SpaceX ให้บัญชี Trump Accounts ที่เปิดใช้งานแล้วในวันอังคาร", "ขั้น": "คาดการณ์", "ผู้อ่านที่รับได้": ["เด็กและครอบครัวที่มีบัญชี Trump Accounts ซึ่งเปิดใช้งานแล้ว", "ผู้ปกครองที่กำลังพิจารณายืนยันสิทธิในบัญชี", "SpaceX และผู้บริจาคหุ้น"], "ทางถึงเงินที่มีเหตุผล": ["บัญชีที่เปิดใช้งานแล้วอาจได้รับหุ้น SpaceX เป็นสินทรัพย์ลงทุน โดยมีข้อกำหนดให้ถือหุ้นตามระยะเวลาที่ระบุในข่าว", "มูลค่าผลประโยชน์ของผู้รับขึ้นอยู่กับจำนวนและมูลค่าหุ้นที่ได้รับ"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["คำมั่นบริจาคหุ้นแยกต่างหากของ Gwynne Shotwell", "กฎชั่วคราวที่อนุญาตให้บัญชีรับบริจาคหุ้น", "ยอดเงินสมทบ จำนวนบัญชี และกองทุน Invest America"], "ยังสรุปไม่ได้": ["หุ้นจะถูกแจกในวันอังคารจริงหรือไม่", "หุ้นที่จะเริ่มแจกมาจากมัสก์ SpaceX หรือทั้งสองฝ่าย", "มีบัญชีเปิดใช้งานแล้วกี่บัญชี และผู้รับแต่ละรายจะได้หุ้นมูลค่าเท่าใด", "ผู้ปกครองสามารถใช้สิทธิออกเสียงแทนเด็กสำหรับหุ้นบริจาคได้หรือไม่"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส c9b79 ---
+หมวด: stocks
+ผู้อ่าน: ผู้ปกครองเด็กที่มีบัญชี Trump Accounts ใช้งานอยู่ในสหรัฐฯ
+ทำไมผู้อ่านหลักต้องรู้: หากเริ่มส่งมอบตามที่มัสก์คาดการณ์ หุ้น SpaceX อาจเข้าบัญชีที่ยังใช้งานอยู่โดยอัตโนมัติ ผู้ปกครองใช้ตรวจสถานะและติดตามบัญชีได้ แต่ยังต้องตรวจว่าบัญชีของเด็กเข้าเงื่อนไขและจะได้รับหุ้นเมื่อใด
+คำถามหลัก: ตามที่อีลอน มัสก์คาดการณ์ กระทรวงการคลังสหรัฐอาจเริ่มส่งมอบหุ้น SpaceX ให้บัญชี Trump Accounts ที่ยังใช้งานอยู่เมื่อใด และผู้ปกครองจะตรวจได้อย่างไรว่าบัญชีของเด็กได้รับหุ้นแล้ว?
+1. เกิดอะไรขึ้น: มัสก์ระบุว่ากระทรวงการคลังอาจเริ่มแจกหุ้นวันอังคารหน้า แต่ยังไม่ชัดว่าหุ้นจะมาจากมัสก์ SpaceX หรือทั้งสองฝ่าย และจะเข้าบัญชีที่ใช้งานอยู่โดยอัตโนมัติจริงหรือไม่?
+2. ทำไม: คำมั่นเดิมของ SpaceX และมัสก์กำหนดการบริจาคหุ้นให้บัญชี Trump Accounts อย่างไร และการผ่อนผันข้อห้ามขายหุ้นของ SpaceX เกี่ยวข้องกับการส่งมอบครั้งนี้อย่างไร?
+3. ใครได้ใครเสีย: หากเริ่มส่งมอบตามที่มัสก์คาดการณ์ บัญชีของเด็กกลุ่มใดจะได้รับหุ้นผ่านเงื่อนไขใด และมีหลักฐานยืนยันการฝากหุ้นในบัญชีแล้วหรือไม่?
+4. ต่อไปต้องจับตาอะไร: กระทรวงการคลังจะยืนยันกำหนดส่งมอบและวิธีตรวจรายการหุ้นในแอป Trump Accounts เมื่อใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางทรัพย์สิน · วัดจาก หุ้น SpaceX ในบัญชีเด็ก
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: อีลอน มัสก์ระบุว่ากระทรวงการคลังสหรัฐอาจเริ่มส่งมอบหุ้น SpaceX ให้บัญชี Trump Accounts ในวันอังคารหน้า ตามคำมั่นก่อนหน้า · ขั้นตามข่าว: เป็นแค่คาดการณ์หรือความเห็น · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ SpaceX, กระทรวงการคลัง หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ประกาศหรือเอกสารของกระทรวงการคลังที่ระบุกำหนดและวิธีส่งมอบหุ้นให้บัญชี Trump Accounts
+3. เงื่อนไขบัญชีและคำแนะนำในแอป Trump Accounts ของกระทรวงการคลังที่ระบุว่าบัญชีใดถือว่าใช้งานอยู่และตรวจรายการหุ้นได้อย่างไร
+4. ประกาศผ่อนผันข้อห้ามขายหุ้นของ SpaceX ซึ่งระบุขอบเขตและเงื่อนไขการบริจาคก่อนสิ้นปี
+ทิศกิ่ง:
+- จำนวนบัญชีที่ใช้งานอยู่ซึ่งมีสิทธิได้รับหุ้น เทียบกับจำนวนบัญชีทั้งหมดที่มีการรายงาน: ผู้ปกครองเห็นภาพว่าการส่งมอบอาจครอบคลุมบัญชีของเด็กมากน้อยเพียงใด
+- ข้อจำกัดการถือหุ้นที่กำหนดให้เก็บไว้จนถึงช่วงเวลาที่กำหนดตามอายุของเด็ก: ผู้ปกครองเข้าใจว่าหุ้นที่ได้รับจะขายหรือโอนได้เมื่อใด
+- สิทธิออกเสียงของหุ้น SpaceX ที่บริจาคให้บัญชีเด็ก และผู้ปกครองมีสิทธิใช้สิทธินั้นแทนเด็กหรือไม่: ผู้ปกครองทราบว่าสิทธิที่มากับหุ้นมีผลต่อการตัดสินใจหรือการติดตามบริษัทอย่างไร

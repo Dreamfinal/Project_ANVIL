@@ -1,0 +1,40 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ตัดแล้ว"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "แถว"
+   ],
+   "properties": {
+    "แถว": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ไม่ใช้"
+      ],
+      "properties": {
+       "ไม่ใช้": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

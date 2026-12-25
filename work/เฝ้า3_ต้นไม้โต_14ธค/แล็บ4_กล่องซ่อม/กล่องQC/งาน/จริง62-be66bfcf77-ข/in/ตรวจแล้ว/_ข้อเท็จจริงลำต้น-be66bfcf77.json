@@ -1,0 +1,57 @@
+{
+ "ข่าว": "be66bfcf77",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://www.euronews.com/2026/12/14/instagram-whatsapp-facebook-down-in-major-global-meta-outage",
+   "ผู้ออกเอกสาร": "Euronews",
+   "ชื่อเอกสาร": "Instagram, WhatsApp, Facebook down in major global Meta outage",
+   "วันที่เผยแพร่": "14 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.euronews.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://www.scmp.com/news/hong-kong/society/article/3377964/global-meta-outage-hits-whatsapp-facebook-and-muse-disrupting-users-hong-kong?module=latest&pgtype=homepage",
+   "ผู้ออกเอกสาร": "Meta (คำชี้แจงที่รายงานโดย South China Morning Post)",
+   "ชื่อเอกสาร": "Global Meta outage hits WhatsApp, Facebook and Muse, disrupting users in Hong Kong",
+   "วันที่เผยแพร่": "14 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-www.scmp.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ผู้ใช้ WhatsApp รายงานว่าข้อความค้าง และไม่สามารถอัปโหลดหรือส่งภาพกับวิดีโอได้",
+   "แหล่ง": "S2",
+   "คำยก": "On WhatsApp, text messages stalled and users were unable to upload or send photos and videos.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "บันทึกสำหรับธุรกิจและนักพัฒนาระบุว่ามีการขัดข้องระดับสูงที่ WhatsApp Business Platform, Facebook Ads Manager และ Marketing API",
+   "แหล่ง": "S2",
+   "คำยก": "its business and developer logs confirmed “high disruptions” affecting both the WhatsApp Business Platform and Facebook Ads Manager and Marketing API.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "โฆษก Meta ระบุว่ารับทราบว่าบางคนเข้าใช้แพลตฟอร์มของ Meta ลำบาก และกำลังเร่งทำให้บริการกลับเป็นปกติ",
+   "แหล่ง": "S3",
+   "คำยก": "“We’re aware that some people are having trouble accessing Meta platforms. We’re working to get things back to normal as quickly as possible and we apologise for any inconvenience,” a Meta spokesperson said.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

@@ -1,0 +1,90 @@
+{
+ "box": {
+  "factory": "เฝ้า 1 เฝ้าคู่แข่ง",
+  "box": "b_9xtqp5c04",
+  "label": "3.1 ดึงเทรนด์ Google",
+  "kind": "box",
+  "group": "ทำ Note",
+  "inputs": [
+   "เริ่มรอบ"
+  ],
+  "outputs": [],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts ดึงเทรนด์.py",
+    "sha256": "603661af6db2e43e24eb7901db1636d90e15c5a453125b75889d684c0e34a8a5"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "ดึงเทรนด์.py",
+     "sha256": "603661af6db2e43e24eb7901db1636d90e15c5a453125b75889d684c0e34a8a5",
+     "size": 64680
+    }
+   ],
+   "main": "ดึงเทรนด์.py"
+  },
+  "agent": {
+   "id": "ag_284b62a7c509c741",
+   "name": "3.1 ดึงเทรนด์ Google",
+   "boxes": [
+    "เฝ้า 1 เฝ้าคู่แข่ง/b_9xtqp5c04"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "26e2a7a1b9a7f5acf4a5c0b295c2579eab752f8931888ade73c07b522314418f",
+   "agent": "3a9a3285da5337f04d0dd2047e2d75aab744502bdfc7f0ae74124907aafabf48"
+  }
+ },
+ "node": {
+  "id": "b_9xtqp5c04",
+  "kind": "box",
+  "parent": "g_pp13v6ctd",
+  "label": "3.1 ดึงเทรนด์ Google",
+  "inputs": [
+   {
+    "id": "p_jv36ugec6",
+    "name": "เริ่มรอบ",
+    "required": true
+   }
+  ],
+  "outputs": [],
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดึงเทรนด์.py",
+     "sha256": "603661af6db2e43e24eb7901db1636d90e15c5a453125b75889d684c0e34a8a5",
+     "size": 64680
+    }
+   ],
+   "main": "ดึงเทรนด์.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_284b62a7c509c741",
+    "name": "3.1 ดึงเทรนด์ Google",
+    "rev": "3a9a3285da5337f04d0dd2047e2d75aab744502bdfc7f0ae74124907aafabf48"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "x": 690,
+  "y": 118,
+  "notes": [
+   {
+    "id": "nt_9c79f1d04a944552",
+    "mode": "code_rw"
+   },
+   {
+    "id": "nt_084cd19b261d4d27",
+    "mode": "code_rw"
+   }
+  ]
+ }
+}

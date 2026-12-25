@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.channelnewsasia.com/asia/indigo-cancels-about-270-flights-amid-microsoft-outage-says-systems-back-up-6714221",
+    "title": "IndiGo cancels about 270 flights amid Microsoft outage, says systems back up"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_619b61ce9cf0044c35d0",
+        "label": "https://www.channelnewsasia.com/business/asia-stocks-bounce-eyes-central-banks-and-nvidia-6713896",
+        "at": "2026-12-14T01:36:07.408000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.channelnewsasia.com/business/asia-stocks-bounce-eyes-central-banks-and-nvidia-6713896"
+        },
+        "percent": 51
+      },
+      {
+        "id": "me_22ab9032c6db0559a1b7",
+        "label": "https://www.channelnewsasia.com/asia/indonesia-helicopter-crash-military-kills-six-6713311",
+        "at": "2026-12-13T19:37:19.171000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.channelnewsasia.com/asia/indonesia-helicopter-crash-military-kills-six-6713311"
+        },
+        "percent": 48
+      },
+      {
+        "id": "me_096437370150a8af9a57",
+        "label": "https://www.channelnewsasia.com/asia/malaysia-ecrl-east-coast-rail-link-ticket-price-seats-review-6713251",
+        "at": "2026-12-14T00:37:32.416000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.channelnewsasia.com/asia/malaysia-ecrl-east-coast-rail-link-ticket-price-seats-review-6713251"
+        },
+        "percent": 48
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

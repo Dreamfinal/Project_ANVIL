@@ -1,0 +1,139 @@
+{
+  "ข่าว": "49d3db1fa8",
+  "หมวด": "stock-market",
+  "แหล่ง": {
+    "S1": {
+      "url": "https://stockanalysis.com/quote/etr/CBK/history/",
+      "ผู้ออกเอกสาร": "Stock Analysis",
+      "ชื่อเอกสาร": "Commerzbank AG Stock Price History",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ทุติยภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B2-1-stockanalysis.com.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B2"
+    },
+    "S2": {
+      "url": "https://stockanalysis.com/quote/etr/BMW/history/",
+      "ผู้ออกเอกสาร": "Stock Analysis",
+      "ชื่อเอกสาร": "Bayerische Motoren Werke Aktiengesellschaft Stock Price Data",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ทุติยภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B2-2-stockanalysis.com.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B2"
+    },
+    "S3": {
+      "url": "https://uk.marketscreener.com/news/european-shares-open-higher-on-strength-in-banks-autos-puma-falls-ce7850d9d188f622",
+      "ผู้ออกเอกสาร": "MarketScreener",
+      "ชื่อเอกสาร": "European shares edge lower as miners, defence stocks drag; Puma tumbles",
+      "วันที่เผยแพร่": "2026-12-14",
+      "ชนิดแหล่ง": "ทุติยภูมิ",
+      "ไฟล์ต้นฉบับ": [],
+      "ดึง": "หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้องล็อกอิน)",
+      "กิ่ง": "B4"
+    }
+  },
+  "ข้อเท็จจริง": [
+    {
+      "รหัส": "B2-1",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "Commerzbank ปิดที่ 32.09 ยูโร เพิ่มขึ้น 2.52% วันที่ 14 ธ.ค. 2026",
+      "แหล่ง": "S1",
+      "คำยก": "Dec 14, 2026 | 31.36 | 32.22 | 31.36 | 32.09 | 32.09 | 2.52%",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B2"
+    },
+    {
+      "รหัส": "B2-2",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "BMW ปิดที่ 58.94 ยูโร เพิ่มขึ้น 2.68% วันที่ 14 ธ.ค. 2026",
+      "แหล่ง": "S2",
+      "คำยก": "Dec 14, 2026 | 58.02 | 59.98 | 58.02 | 58.94 | 58.94 | 2.68%",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B2"
+    },
+    {
+      "รหัส": "B4-1",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "รายงานระบุว่ากลุ่มยานยนต์เป็นกลุ่มที่ทำผลงานแย่ที่สุดในดัชนีปีนั้น โดยลดลง 20.2%",
+      "แหล่ง": "S3",
+      "คำยก": "The sector has been the worst performer on the benchmark this year, down 20.2%",
+      "ตรวจคำยก": "ไม่มีต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B4"
+    }
+  ],
+  "กิ่ง": [
+    {
+      "รหัส": "B2",
+      "คำถาม": "ในหุ้นธนาคารและรถยนต์ที่ข่าวเอ่ยถึง มีตัวไหนปิดวันดีกว่าหรือแย่กว่าค่าเฉลี่ยของกลุ่มตัวเอง?",
+      "ความต้องการแฝง": "อยากรู้ว่าตัวเลขรวมของกลุ่มบอกผลกับหุ้นรายตัวที่ถือได้แค่ไหน",
+      "ผล": "ได้บางส่วน",
+      "สถานะหลักฐาน": "ตรวจผ่าน",
+      "คำตอบสั้น": "ข้อมูลที่พบระบุว่า Commerzbank ปิดที่ 32.09 ยูโร เพิ่ม 2.52% และ BMW ปิดที่ 58.94 ยูโร เพิ่ม 2.68% วันที่ 14 ธ.ค. 2026 ส่วนดัชนี STOXX Europe 600 Banks ลด 0.23% และ STOXX Europe 600 Automobiles & Parts เพิ่ม 0.08% หุ้นสองตัวที่พบจึงปิดดีกว่าดัชนีกลุ่มของตน แต่ยังเทียบหุ้นทั้งสี่ตัวตามคำถามไม่ได้",
+      "ข้อเท็จจริง": [
+        "B2-1",
+        "B2-2"
+      ],
+      "คำค้นที่ใช้": [
+        "14 December 2026 closing share price daily performance Commerzbank Société Générale BMW Continental versus European bank auto sector",
+        "historical stock prices 2026-12-14 Commerzbank Societe Generale BMW Continental European sector indices",
+        "site:stockanalysis.com/quote/epa/GLE/history \"Dec 14, 2026\"",
+        "site:stockanalysis.com/quote/etr/BMW/history \"Dec 14, 2026\"",
+        "site:stockanalysis.com/quote/etr/CON/history \"Dec 14, 2026\"",
+        "STOXX Europe 600 Automobiles Parts 14 December 2026 daily change year to date sector performance",
+        "\"Dec 14, 2026\" \"Société Générale\" stock historical 14/12/2026",
+        "\"Continental AG\" \"Dec 14, 2026\" \"Historical\" stock close",
+        "STOXX Europe 600 Banks historical 14/12/2026 change"
+      ],
+      "ช่องว่าง": "ยังขาดราคาปิดและผลตอบแทนรายวันของ Société Générale และ Continental จากข้อมูลที่เทียบฐานได้ชัดเจน",
+      "ตอบแล้วเมื่อ": "พบข้อมูลราคาปิดหรือผลตอบแทนรายวันของหุ้นทั้งสี่รายและดัชนีกลุ่มที่ระบุวันซื้อขาย 14 ธ.ค. 2026 พร้อมฐานคำนวณที่เทียบกันได้"
+    },
+    {
+      "รหัส": "B4",
+      "คำถาม": "ตัวเลขที่บอกว่าหุ้นรถยนต์เป็นกลุ่มแย่ที่สุดของภูมิภาคในปีนั้น วัดตั้งแต่ต้นปีถึงวันไหนและเทียบกับกลุ่มใด?",
+      "ความต้องการแฝง": "อยากเข้าใจว่าคำว่าแย่ที่สุดมีฐานเวลาและฐานเทียบแบบใด ก่อนใช้ประเมินการฟื้นตัวของหุ้นรถยนต์",
+      "ผล": "ได้บางส่วน",
+      "สถานะหลักฐาน": "พบแต่ตรวจไม่ได้",
+      "คำตอบสั้น": "",
+      "ข้อเท็จจริง": [
+        "B4-1"
+      ],
+      "คำค้นที่ใช้": [
+        "European automotive sector worst performing sector 2026 year to date as of 14 December sector returns comparison",
+        "2026 European equity sector performance year to date autos banks STOXX sector indices December 14",
+        "Reuters December 14 2026 European shares auto stocks worst performing sector year Barclays automotive stocks",
+        "\"worst-performing\" \"European\" \"autos\" \"December 14, 2026\" stocks sector",
+        "\"14 December 2026\" European auto stocks worst performing sector YTD Barclays",
+        "Europe 2026 sector returns December 14 automobiles worst performing sector year to date STOXX 600"
+      ],
+      "ช่องว่าง": "ยังไม่พบวันเริ่มต้นที่แน่นอนของช่วงคำนวณ และยังไม่พบตารางที่แจกแจงกลุ่มภาคส่วนอื่นทั้งหมดที่ใช้จัดอันดับ · มี 1 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+      "ตอบแล้วเมื่อ": "พบชุดข้อมูลผลตอบแทนที่ระบุวันเริ่มต้นและวันสิ้นสุดไม่เกิน 14 ธ.ค. 2026 และแสดงกลุ่มภาคส่วนหรือดัชนีที่ใช้เปรียบเทียบอย่างชัดเจน"
+    }
+  ],
+  "ดึงไม่ได้": [
+    {
+      "url": "https://uk.marketscreener.com/news/european-shares-open-higher-on-strength-in-banks-autos-puma-falls-ce7850d9d188f622",
+      "เหตุ": "หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้องล็อกอิน)"
+    }
+  ],
+  "พบแต่ตรวจไม่ได้": [
+    {
+      "รหัส": "B4-1",
+      "กิ่ง": "B4",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "รายงานระบุว่ากลุ่มยานยนต์เป็นกลุ่มที่ทำผลงานแย่ที่สุดในดัชนีปีนั้น โดยลดลง 20.2%",
+      "คำยก": "The sector has been the worst performer on the benchmark this year, down 20.2%",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://uk.marketscreener.com/news/european-shares-open-higher-on-strength-in-banks-autos-puma-falls-ce7850d9d188f622",
+      "เหตุ": "ดึงหน้าไม่ได้: หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้องล็อกอิน)",
+      "ซ่อมด้วย": ""
+    }
+  ]
+}

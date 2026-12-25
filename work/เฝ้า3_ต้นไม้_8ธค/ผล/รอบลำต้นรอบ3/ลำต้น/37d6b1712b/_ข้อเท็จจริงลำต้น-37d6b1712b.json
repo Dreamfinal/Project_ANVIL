@@ -1,0 +1,77 @@
+{
+ "ข่าว": "37d6b1712b",
+ "หมวด": "forex",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.mof.go.jp/english/policy/international_policy/convention/bilateral_meetings_between_finance_ministers/20261203171450.html",
+   "ผู้ออกเอกสาร": "กระทรวงการคลังญี่ปุ่น",
+   "ชื่อเอกสาร": "Japan-U.S. Finance Ministerial Meeting (December 3, 2026)",
+   "วันที่เผยแพร่": "3 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.mof.go.jp.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S7": {
+   "url": "https://www.boj.or.jp/en/mopo/mpmsche_minu/m_ref/mref250731a.pdf#page=1",
+   "ผู้ออกเอกสาร": "ธนาคารแห่งประเทศญี่ปุ่น",
+   "ชื่อเอกสาร": "Scheduled Dates of Monetary Policy Meetings in 2026",
+   "วันที่เผยแพร่": "31 July 2025",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-7-www.boj.or.jp.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S8": {
+   "url": "https://www.mufgresearch.com/fx/monthly-foreign-exchange-outlook-december-2026/",
+   "ผู้ออกเอกสาร": "MUFG Research",
+   "ชื่อเอกสาร": "Monthly Foreign Exchange Outlook · December 2026",
+   "วันที่เผยแพร่": "December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-8-www.mufgresearch.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "กระทรวงการคลังญี่ปุ่นระบุว่า วันที่ 3 ธ.ค. เวลา 23.00 น. ตามเวลาญี่ปุ่น รัฐมนตรีคาตายามะประชุมออนไลน์กับรัฐมนตรีคลังสหรัฐฯ เบสเซนต์ และตกลงเฝ้าระวังตลาดการเงินรวมถึงตลาดเงินตราอย่างใกล้ชิดและประสานงานกันต่อ",
+   "แหล่ง": "S1",
+   "คำยก": "On December 3, at 11:00 p.m. (JST), Minister Katayama held a virtual meeting with U.S. Treasury Secretary Bessent. They agreed to remain highly vigilant regarding developments in financial markets, including currency markets, and to continue their close coordination",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ตารางกำหนดการของธนาคารแห่งประเทศญี่ปุ่นระบุว่าจะมีการประชุมนโยบายการเงินวันที่ 17-18 ธ.ค. 2026",
+   "แหล่ง": "S7",
+   "คำยก": "Dec. 17 (Thurs.), 18 (Fri.)",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "บทวิเคราะห์ระบุว่า ดอลลาร์สหรัฐแข็งขึ้นอย่างมากจากความคาดหวังว่าจะมีการขึ้นดอกเบี้ยของเฟดเร็วขึ้นในช่วงหลายเดือนข้างหน้า",
+   "แหล่ง": "S8",
+   "คำยก": "The US dollar has strengthened sharply on the back of expectations for faster Fed rate hikes in the coming months.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "บทวิเคราะห์คาด USD/JPY ณ สิ้นไตรมาสจะอยู่ที่ 158.00 ใน Q1 2027, 156.00 ใน Q2, 154.00 ใน Q3 และ 152.00 ใน Q4 ซึ่งเป็นทิศทางที่เยนแข็งขึ้นเมื่อเทียบกับดอลลาร์",
+   "แหล่ง": "S8",
+   "คำยก": "Forecast rates against the US dollar - End-Q1 to End-Q4 2027 … | USD/JPY | 159.66 | 158.00 | 156.00 | 154.00 | 152.00 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

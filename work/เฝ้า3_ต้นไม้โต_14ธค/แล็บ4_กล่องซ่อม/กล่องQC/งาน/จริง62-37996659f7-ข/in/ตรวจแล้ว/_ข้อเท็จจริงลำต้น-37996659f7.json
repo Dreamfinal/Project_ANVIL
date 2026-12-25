@@ -1,0 +1,55 @@
+{
+ "ข่าว": "37996659f7",
+ "หมวด": "crypto",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.learnbitcoin.com/rabbit-hole/casascius-physical-bitcoins",
+   "ผู้ออกเอกสาร": "LearnBitcoin",
+   "ชื่อเอกสาร": "Casascius: A Bitcoin You Can Hold",
+   "วันที่เผยแพร่": "ไม่ระบุในหน้าที่เปิดอ่าน; ข้อมูลตรวจถึง 12 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.learnbitcoin.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า 26 จาก 29 ที่อยู่ถูกใช้จ่ายในช่วง 03:37–05:34 UTC โดยแต่ละรายการเป็นธุรกรรมของตัวเอง",
+   "แหล่ง": "S1",
+   "คำยก": "Twenty-six of the 29 went in under two hours, between 03:37 and 05:34 UTC, each in a payment of its own",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า บันทึกธุรกรรมไม่เผยว่าใครเปิดเหรียญทั้ง 29 เหรียญหรือทำไปเพราะเหตุใด",
+   "แหล่ง": "S1",
+   "คำยก": "We do not know who opened any of them, or why. The record shows keys being used, and no names.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ผู้วิเคราะห์ระบุว่า ณ วันที่ 12 ธันวาคม 2026 ยังไม่มีการตัดสินใจหรือข้อเสนอเรื่องกฎที่จะใช้กับเหรียญเก่า และผู้ลงนามในแถลงการณ์นักพัฒนาตั้งใจร่างข้อเสนอภายในสิ้นเดือนมกราคม 2027",
+   "แหล่ง": "S1",
+   "คำยก": "Nothing has been decided. Nobody in the thread has posted a proposal for the rule itself. The nine developers' statement says its signers intend to draft proposals by the end of January 2027, for new signatures and a new kind of address.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "Oleksandr Kurbatov ระบุว่า วิธีพิสูจน์สิทธิ์ที่ทดสอบแล้วทำให้เหรียญอยู่ในสภาพปิดผนึกและใช้หลักฐานหนึ่งชุดเมื่อเจ้าของต้องการใช้จ่ายได้ แต่ใช้ได้เมื่อกฎไม่รับลายเซ็นแบบเดิมกับเหรียญเหล่านี้แล้ว",
+   "แหล่ง": "S1",
+   "คำยก": "nothing has to be registered, before or after Q-day. The coin can stay sealed, and the owner spends with one proof whenever they want. … Because the private key becomes public, the design is safe only once ordinary signatures are no longer accepted for these coins.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_nukeep",
+  "label": "Nu คัดฉบับดีสุดก่อนพัก",
+  "kind": "box",
+  "group": "ทีมนักเขียน 11 โต๊ะ",
+  "inputs": [
+   "รับงานที่จะพัก"
+  ],
+  "outputs": [
+   "ปล่อยฉบับดีสุด",
+   "พักงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts คัดฉบับดีสุด.py",
+    "sha256": "d7af8250de08852218cf3d9e0f92b13ab82dd1c1675447abca1db0fd6c0cfc9c"
+   },
+   {
+    "what": "scripts w4_desk.py",
+    "sha256": "741918b3fb11dd68b45cc72b2039966714aba84913fce3fee29476dfdc600e28"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "คัดฉบับดีสุด.py",
+     "sha256": "d7af8250de08852218cf3d9e0f92b13ab82dd1c1675447abca1db0fd6c0cfc9c",
+     "size": 8182
+    },
+    {
+     "name": "w4_desk.py",
+     "sha256": "741918b3fb11dd68b45cc72b2039966714aba84913fce3fee29476dfdc600e28",
+     "size": 58016
+    }
+   ],
+   "main": "คัดฉบับดีสุด.py"
+  },
+  "agent": {
+   "id": "ag_85c326e08fc861a4",
+   "name": "Nu คัดฉบับดีสุดก่อนพัก",
+   "boxes": [
+    "เฝ้า 4 เขียน/b_nukeep"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "88999eb3777986bcee91755cc068c08c4dccc422febb7387e8c8790d48b86114",
+   "agent": "6656dfe4dabe0f4b156ed4131d17955853a8ade565a8cd08d21227297c547713"
+  }
+ },
+ "node": {
+  "id": "b_nukeep",
+  "kind": "box",
+  "parent": "g_nuteam",
+  "label": "Nu คัดฉบับดีสุดก่อนพัก",
+  "x": 721,
+  "y": 359,
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "detail": "สคริปต์ ไม่ใช้ AI · รับงานที่นักเขียนหรือกรรมการส่งพักงาน (รวมกล่องพังจนหมดสิทธิ์ลองใหม่) · ถ้ากรรมการเคยให้ฉบับไหนถึง 60 ปล่อยฉบับคะแนนสูงสุดออกทางผ่าน (เท่ากันเอารอบหลัง) · ไม่ถึงหรือยังไม่เคยตัดสิน = พักงานเหมือนเดิม",
+  "inputs": [
+   {
+    "id": "p_nk_in",
+    "name": "รับงานที่จะพัก",
+    "required": true
+   }
+  ],
+  "outputs": [
+   {
+    "id": "p_nk_pass",
+    "name": "ปล่อยฉบับดีสุด"
+   },
+   {
+    "id": "p_nk_hold",
+    "name": "พักงาน"
+   }
+  ],
+  "on_fail": "p_nk_hold",
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "คัดฉบับดีสุด.py",
+     "sha256": "d7af8250de08852218cf3d9e0f92b13ab82dd1c1675447abca1db0fd6c0cfc9c",
+     "size": 8182
+    },
+    {
+     "name": "w4_desk.py",
+     "sha256": "741918b3fb11dd68b45cc72b2039966714aba84913fce3fee29476dfdc600e28",
+     "size": 58016
+    }
+   ],
+   "main": "คัดฉบับดีสุด.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_85c326e08fc861a4",
+    "name": "Nu คัดฉบับดีสุดก่อนพัก",
+    "rev": "6656dfe4dabe0f4b156ed4131d17955853a8ade565a8cd08d21227297c547713"
+   }
+  }
+ }
+}

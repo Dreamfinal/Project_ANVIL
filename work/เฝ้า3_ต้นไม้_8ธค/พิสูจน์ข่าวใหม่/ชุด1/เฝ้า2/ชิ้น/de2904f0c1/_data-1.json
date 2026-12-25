@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862094",
+    "title": "HILITE:เอเซีย พลัส ชี้แรงขายต่างชาติยังกดดันตลาดหุ้นไทย แนะลงทุน selective buy กลุ่มพาณิชย์-สุขภาพ-อสังหาฯ พร้อมชู COM7 BDMS LH หุ้นเด่น"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_8251273b04daf8134e14",
+        "label": "https://www.ryt9.com/s/iq/12862093",
+        "at": "2026-12-10T13:05:38.435000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862093"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_2dd0dd47cfc92a9b9cb1",
+        "label": "https://www.ryt9.com/s/iq/12862091",
+        "at": "2026-12-10T13:05:38.416000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862091"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_3a3af372a0a681591186",
+        "label": "https://www.ryt9.com/s/iq/12862062",
+        "at": "2026-12-10T13:05:38.202000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862062"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

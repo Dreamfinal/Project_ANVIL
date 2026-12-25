@@ -1,0 +1,199 @@
+{
+ "_ข้อเท็จจริงกิ่ง": {
+  "ข่าว": "be66bfcf77",
+  "หมวด": "economy",
+  "แหล่ง": {
+   "S1": {
+    "url": "https://www.zernio-status.com/incident/1155002",
+    "ผู้ออกเอกสาร": "Zernio",
+    "ชื่อเอกสาร": "Facebook, Instagram, Threads and WhatsApp: failed posts during a Meta outage",
+    "วันที่เผยแพร่": "2026-12-14",
+    "ชนิดแหล่ง": "ทุติยภูมิ",
+    "ไฟล์ต้นฉบับ": [
+     "ต้นฉบับ/กิ่ง-B4-1-www.zernio-status.com.md"
+    ],
+    "ดึง": "ได้",
+    "กิ่ง": "B4"
+   },
+   "S2": {
+    "url": "https://tech.yahoo.com/social-media/articles/meta-resolves-outage-instagram-facebook-095554883.html",
+    "ผู้ออกเอกสาร": "BBC (เผยแพร่ผ่าน Yahoo Tech)",
+    "ชื่อเอกสาร": "Meta resolves outage after Instagram, Facebook and WhatsApp go down",
+    "วันที่เผยแพร่": "2026-12-14",
+    "ชนิดแหล่ง": "ทุติยภูมิ",
+    "ไฟล์ต้นฉบับ": [
+     "ต้นฉบับ/กิ่ง-B4-2-tech.yahoo.com.md"
+    ],
+    "ดึง": "ได้",
+    "กิ่ง": "B4"
+   },
+   "S3": {
+    "url": "https://thethaiger.com/hot-news/technology/facebook-instagram-whatsapp-outage-thailand",
+    "ผู้ออกเอกสาร": "The Thaiger",
+    "ชื่อเอกสาร": "Facebook, Instagram and WhatsApp hit by outage in Thailand and worldwide",
+    "วันที่เผยแพร่": "2026-12-14",
+    "ชนิดแหล่ง": "ทุติยภูมิ",
+    "ไฟล์ต้นฉบับ": [
+     "ต้นฉบับ/กิ่ง-B5-1-thethaiger.com.md"
+    ],
+    "ดึง": "ได้",
+    "กิ่ง": "B5"
+   }
+  },
+  "ข้อเท็จจริง": [],
+  "กิ่ง": [
+   {
+    "รหัส": "B4",
+    "คำถาม": "หลังรายงานปัญหาเริ่มพุ่งขึ้น บริการแต่ละส่วนกลับมาใช้งานได้เมื่อใด และขัดข้องนานเท่าไร?",
+    "ความต้องการแฝง": "ช่วยวางแผนรับออเดอร์และแจ้งลูกค้าระหว่างที่บริการขัดข้อง",
+    "ผล": "ไม่พบ",
+    "สถานะหลักฐาน": "พบแต่ตรวจไม่ได้",
+    "คำตอบสั้น": "",
+    "ข้อเท็จจริง": [],
+    "คำค้นที่ใช้": [
+     "Meta outage December 14 2026 service restored timeline",
+     "Meta status incident December 14 2026 recovery time"
+    ],
+    "ช่องว่าง": "ยังไม่มีเวลาเริ่มและเวลาฟื้นยืนยันจาก Meta แยกตามแต่ละบริการ; ระยะเวลา 3 ชั่วโมงมาจากบันทึก Zernio และไม่ควรเหมารวมว่าเป็นเวลาขัดข้องที่ผู้ใช้ทุกคนพบ · มี 2 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+    "ตอบแล้วเมื่อ": "เวลาที่บริการแต่ละส่วนฟื้นและระยะเวลาขัดข้อง"
+   },
+   {
+    "รหัส": "B5",
+    "คำถาม": "มีรายงานปัญหาจากประเทศไทยในช่วงเวลาเดียวกันหรือไม่?",
+    "ความต้องการแฝง": "ช่วยประเมินว่าลูกค้าในไทยอาจได้รับผลกระทบในช่วงนั้นหรือไม่",
+    "ผล": "ไม่พบ",
+    "สถานะหลักฐาน": "พบแต่ตรวจไม่ได้",
+    "คำตอบสั้น": "",
+    "ข้อเท็จจริง": [],
+    "คำค้นที่ใช้": [
+     "Downdetector Meta outage December 14 2026 Thailand reports",
+     "รายงาน Downdetector Meta ขัดข้อง 14 ธันวาคม 2569 ประเทศไทย",
+     "Thailand Meta outage December 14 2026 Downdetector reports"
+    ],
+    "ช่องว่าง": "ไม่มีจำนวนรายงานจากประเทศไทยแยกเฉพาะ จึงสรุปได้ว่ามีรายงานจากผู้ใช้ในไทย แต่ประเมินจำนวนผู้ได้รับผลกระทบไม่ได้ · มี 2 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+    "ตอบแล้วเมื่อ": "มีหรือไม่มีรายงานจากประเทศไทยในช่วงเวลาเดียวกัน"
+   }
+  ],
+  "ดึงไม่ได้": [],
+  "พบแต่ตรวจไม่ได้": [
+   {
+    "รหัส": "B4-1",
+    "กิ่ง": "B4",
+    "หัวข้อ": "เวลาฟื้นและระยะเวลาขัดข้อง",
+    "ข้อความ": "บันทึกเหตุการณ์ของ Zernio ระบุว่าปัญหากระทบ Facebook, Instagram, Threads และ WhatsApp ระหว่าง 03:45–06:45 UTC วันที่ 14 ธันวาคม 2026 รวม 3 ชั่วโมง และการเผยแพร่กลับมาปกติตั้งแต่ 06:45 UTC",
+    "คำยก": "Between 03:45 and 06:45 UTC on December 14, a Meta outage affected Facebook, Instagram, Threads and WhatsApp.",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://www.zernio-status.com/incident/1155002",
+    "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (zernio) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค"
+   },
+   {
+    "รหัส": "B4-2",
+    "กิ่ง": "B4",
+    "หัวข้อ": "คำชี้แจงการแก้ไข",
+    "ข้อความ": "โฆษก Meta บอก BBC ว่าแก้ปัญหาทางเทคนิคที่รบกวนบริการบางส่วนแล้วโดยเร็วที่สุด แต่ไม่ได้ระบุเวลาแยกตามบริการ",
+    "คำยก": "We resolved the issue as quickly as possible, and we apologise for any inconvenience.",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://tech.yahoo.com/social-media/articles/meta-resolves-outage-instagram-facebook-095554883.html",
+    "เหตุ": "ข้อความมีชื่อสำนักข่าว (BBC) แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค"
+   },
+   {
+    "รหัส": "B5-1",
+    "กิ่ง": "B5",
+    "หัวข้อ": "รายงานปัญหาจากประเทศไทย",
+    "ข้อความ": "Thaiger รายงานว่าผู้ใช้ในประเทศไทยพบปัญหา Facebook, Instagram และ WhatsApp และรายงานปัญหาเริ่มเพิ่มขึ้นตั้งแต่ประมาณ 11:00 น. ในวันจันทร์ที่ 14 ธันวาคม",
+    "คำยก": "Reports in Thailand began climbing from about 11am",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://thethaiger.com/hot-news/technology/facebook-instagram-whatsapp-outage-thailand",
+    "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (thaiger) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค"
+   },
+   {
+    "รหัส": "B5-2",
+    "กิ่ง": "B5",
+    "หัวข้อ": "ข้อจำกัดของข้อมูลรายงาน",
+    "ข้อความ": "Thaiger ระบุว่าตัวเลขจาก Downdetector นับการส่งรายงานของผู้ใช้ ไม่ใช่จำนวนบัญชีที่ได้รับผลกระทบ",
+    "คำยก": "The tracker counts user submissions rather than affected accounts",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://thethaiger.com/hot-news/technology/facebook-instagram-whatsapp-outage-thailand",
+    "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (thaiger) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค"
+   }
+  ]
+ },
+ "_รอซ่อมกิ่ง": {
+  "ข่าว": "be66bfcf77",
+  "รอซ่อม": [
+   {
+    "รหัส": "B4-1",
+    "กิ่ง": "B4",
+    "หัวข้อ": "เวลาฟื้นและระยะเวลาขัดข้อง",
+    "ข้อความ": "บันทึกเหตุการณ์ของ Zernio ระบุว่าปัญหากระทบ Facebook, Instagram, Threads และ WhatsApp ระหว่าง 03:45–06:45 UTC วันที่ 14 ธันวาคม 2026 รวม 3 ชั่วโมง และการเผยแพร่กลับมาปกติตั้งแต่ 06:45 UTC",
+    "คำยก": "Between 03:45 and 06:45 UTC on December 14, a Meta outage affected Facebook, Instagram, Threads and WhatsApp.",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://www.zernio-status.com/incident/1155002",
+    "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (zernio) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค",
+    "ท่อนในหน้า": [
+     "This issue is resolved. Between 03:45 and 06:45 UTC on December 14, a Meta outage affected Facebook, Instagram, Threads and WhatsApp. Some posts scheduled in that window failed to publish, and some messages and insights requests returned errors. Publishing has been back to normal since 06:45 UTC. Posts that failed in that window can be retried from the dashboard or the API.",
+     "Since 03:45 UTC, Meta is having a platform-wide outage affecting Facebook, Instagram, Threads and WhatsApp. Some posts may fail to publish, and some messages and insights requests may return errors. We are monitoring Meta's recovery.",
+     "Facebook, Instagram, Threads and WhatsApp: failed posts during a Meta outage",
+     "Dec 14, 2026 at 3:45am UTC"
+    ]
+   },
+   {
+    "รหัส": "B4-2",
+    "กิ่ง": "B4",
+    "หัวข้อ": "คำชี้แจงการแก้ไข",
+    "ข้อความ": "โฆษก Meta บอก BBC ว่าแก้ปัญหาทางเทคนิคที่รบกวนบริการบางส่วนแล้วโดยเร็วที่สุด แต่ไม่ได้ระบุเวลาแยกตามบริการ",
+    "คำยก": "We resolved the issue as quickly as possible, and we apologise for any inconvenience.",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://tech.yahoo.com/social-media/articles/meta-resolves-outage-instagram-facebook-095554883.html",
+    "เหตุ": "ข้อความมีชื่อสำนักข่าว (BBC) แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค",
+    "ท่อนในหน้า": [
+     "Advertisement \"Earlier today, a technical issue disrupted some of our services,\" they told the BBC. \"We resolved the issue as quickly as possible, and we apologise for any inconvenience.\" The company did not clarify what had caused the problem, which appears to have largely occurred between 04:00 and 08:00 GMT, but the BBC understands it was related to a technical issue within an internal system. Instagram stopped loading entirely for some users, while others reported difficulty sending or receiving messages on WhatsApp. Some users also said they had trouble accessing other Meta services, such as its Meta AI chatbot and AI agent, Muse.",
+     "[Getty Images] An outage affecting Meta platforms that saw Instagram, Facebook and WhatsApp go down in the early hours of Monday morning has been resolved. Platform monitor Downdetector received more than 30,000 reports of issues from users shortly after 05:00 GMT. Outages were reported in several countries including the US and India, two of Meta's biggest markets. A spokesperson for the firm said it resolved the issues \"as quickly as possible\" and apologised to users."
+    ]
+   },
+   {
+    "รหัส": "B5-1",
+    "กิ่ง": "B5",
+    "หัวข้อ": "รายงานปัญหาจากประเทศไทย",
+    "ข้อความ": "Thaiger รายงานว่าผู้ใช้ในประเทศไทยพบปัญหา Facebook, Instagram และ WhatsApp และรายงานปัญหาเริ่มเพิ่มขึ้นตั้งแต่ประมาณ 11:00 น. ในวันจันทร์ที่ 14 ธันวาคม",
+    "คำยก": "Reports in Thailand began climbing from about 11am",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://thethaiger.com/hot-news/technology/facebook-instagram-whatsapp-outage-thailand",
+    "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (thaiger) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค",
+    "ท่อนในหน้า": [
+     "Facebook, Instagram and WhatsApp stopped working for users in Thailand and around the world on Monday morning, with feeds refusing to load, posts failing to publish and messages stuck mid-send. Meta has not said what caused it. Reports in Thailand began climbing from about 11am, in line with a global spike that tracker Downdetector logged at 11.15pm Sunday US Eastern time. Users across the United States, Europe, India, Australia and Latin America reported the same problems within minutes of each other. The symptoms differed by app: Instagram returned a “Something went wrong” message when users tried to load their feed, while Facebook refused to publish new posts. WhatsApp was worst affected for many, with photos, files and voice notes stuck behind a pending clock icon while text messages still went through. ADVERTISEMENT",
+     "Several users reported that WhatsApp Web and linked devices would not connect at all, and that switching between Wi-Fi and mobile data made no difference. Others were met with a blank screen or an error page when they tried to log in. Downdetector recorded more than 30,000 Instagram reports in the United States within minutes of the outage starting, against a normal baseline of 14. Facebook reports there peaked at around 8,000 and WhatsApp at about 3,100. The tracker counts user submissions rather than affected accounts, so the figures show the shape of an outage rather than its true size. In India, where report volumes were also high, most WhatsApp complaints concerned messaging, followed by the app itself and logging in. Downdetector’s own account on X flagged problems with WhatsApp Business and Threads as well, pointing to a fault across Meta’s platforms rather than in one app. Meta’s",
+     "Meta’s apps have failed together before, most seriously in October 2021, when the three went offline worldwide for around six hours. A configuration change had cut the company’s data centres off from the internet. Facebook and Instagram went down again in March 2024 for more than two hours. Downdetector logged over 550,000 Facebook reports and 92,000 for Instagram before Meta said it had fixed it, and Monday’s outage is wider because WhatsApp is caught in it too. ADVERTISEMENT",
+     "Vajara P. BA in Liberal Arts from Thammasat University. I am well-versed in Thai and Western history, society, and politics. My work focuses on writing in-depth articles offering practical perspectives for expats in Thailand."
+    ]
+   },
+   {
+    "รหัส": "B5-2",
+    "กิ่ง": "B5",
+    "หัวข้อ": "ข้อจำกัดของข้อมูลรายงาน",
+    "ข้อความ": "Thaiger ระบุว่าตัวเลขจาก Downdetector นับการส่งรายงานของผู้ใช้ ไม่ใช่จำนวนบัญชีที่ได้รับผลกระทบ",
+    "คำยก": "The tracker counts user submissions rather than affected accounts",
+    "ชนิด": "ข้อเท็จจริง",
+    "url": "https://thethaiger.com/hot-news/technology/facebook-instagram-whatsapp-outage-thailand",
+    "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (thaiger) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+    "ซ่อมด้วย": "เขียนประโยค",
+    "ท่อนในหน้า": [
+     "Several users reported that WhatsApp Web and linked devices would not connect at all, and that switching between Wi-Fi and mobile data made no difference. Others were met with a blank screen or an error page when they tried to log in. Downdetector recorded more than 30,000 Instagram reports in the United States within minutes of the outage starting, against a normal baseline of 14. Facebook reports there peaked at around 8,000 and WhatsApp at about 3,100. The tracker counts user submissions rather than affected accounts, so the figures show the shape of an outage rather than its true size. In India, where report volumes were also high, most WhatsApp complaints concerned messaging, followed by the app itself and logging in. Downdetector’s own account on X flagged problems with WhatsApp Business and Threads as well, pointing to a fault across Meta’s platforms rather than in one app. Meta’s",
+     "Facebook, Instagram and WhatsApp stopped working for users in Thailand and around the world on Monday morning, with feeds refusing to load, posts failing to publish and messages stuck mid-send. Meta has not said what caused it. Reports in Thailand began climbing from about 11am, in line with a global spike that tracker Downdetector logged at 11.15pm Sunday US Eastern time. Users across the United States, Europe, India, Australia and Latin America reported the same problems within minutes of each other. The symptoms differed by app: Instagram returned a “Something went wrong” message when users tried to load their feed, while Facebook refused to publish new posts. WhatsApp was worst affected for many, with photos, files and voice notes stuck behind a pending clock icon while text messages still went through. ADVERTISEMENT",
+     "y the app itself and logging in. Downdetector’s own account on X flagged problems with WhatsApp Business and Threads as well, pointing to a fault across Meta’s platforms rather than in one app. Meta’s status page for business products listed high disruptions on Facebook Ads Manager, the Marketing API and the WhatsApp Business Platform when the page was last updated at 1.08pm Thai time on Monday. Every other product on that page showed no known issues. ADVERTISEMENT"
+    ]
+   }
+  ],
+  "นักเจาะตอบ": {
+   "B4": "ได้บางส่วน",
+   "B5": "ได้คำตอบ"
+  }
+ }
+}

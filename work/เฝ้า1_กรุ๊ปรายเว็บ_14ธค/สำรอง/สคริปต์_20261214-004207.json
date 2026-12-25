@@ -1,0 +1,112 @@
+{
+ "agents": {
+  "ag_6096af44460706a0": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ BBC.py",
+     "sha256": "9fc6bd41a70c97c23c5311dce9b30312185520f8b236d81ae44b1b4d71fdb637",
+     "size": 14934
+    }
+   ],
+   "main": "ดูรายชื่อ BBC.py",
+   "packages": []
+  },
+  "ag_bbe505485953f542": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ CNA.py",
+     "sha256": "caea31a8501c7748f4568f7698cc130dd02528719fe28af7ac018110d1c5d1b1",
+     "size": 14971
+    }
+   ],
+   "main": "ดูรายชื่อ CNA.py",
+   "packages": []
+  },
+  "ag_b7590e560c6161dc": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ CNBC.py",
+     "sha256": "dd285e683c42a035ea2a7a7f06227121ced1a0e5f7327c08fd3ac253fe0f9667",
+     "size": 14946
+    }
+   ],
+   "main": "ดูรายชื่อ CNBC.py",
+   "packages": []
+  },
+  "ag_3d7ffbae3c85097b": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ Daily Upside.py",
+     "sha256": "eac8ed95fe6a766b5093a803a5b10a5c18f1ba4e263ef4cc60c93a4eabc8473a",
+     "size": 14958
+    }
+   ],
+   "main": "ดูรายชื่อ Daily Upside.py",
+   "packages": []
+  },
+  "ag_33132e3930da5e33": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ Guardian.py",
+     "sha256": "b9066bae3145a8bf61f4f717369b4cc571ec575a17f9a3354898626ece1734a0",
+     "size": 14981
+    }
+   ],
+   "main": "ดูรายชื่อ Guardian.py",
+   "packages": []
+  },
+  "ag_3634648713feca84": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ Kitco.py",
+     "sha256": "6de7cdeafdc6137b916aad7ebb78b0e570506291f3dd975e4358b2cbaffaf648",
+     "size": 14827
+    }
+   ],
+   "main": "ดูรายชื่อ Kitco.py",
+   "packages": []
+  },
+  "ag_80a862b2b6b5de73": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ Straits Times.py",
+     "sha256": "d3aa82b9b0a75010d87a1fdc5036ca507b787dd684db81abdbf091d4dd65e9fd",
+     "size": 15021
+    }
+   ],
+   "main": "ดูรายชื่อ Straits Times.py",
+   "packages": []
+  },
+  "ag_351249fde45a8c80": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ Yahoo Finance.py",
+     "sha256": "2b60a21cb88ebd8063f64400a2c64d3b98cf9c855afc0ca1b1f23c56e1e08d68",
+     "size": 15546
+    }
+   ],
+   "main": "ดูรายชื่อ Yahoo Finance.py",
+   "packages": []
+  },
+  "ag_2f4a1f02e3f333e0": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูรายชื่อ CoinDesk.py",
+     "sha256": "a8021dae4ba345ba9a80420855de1bfbaf683d3874027c546dc1c3b6ac0f88c7",
+     "size": 15087
+    }
+   ],
+   "main": "ดูรายชื่อ CoinDesk.py",
+   "packages": []
+  }
+ }
+}

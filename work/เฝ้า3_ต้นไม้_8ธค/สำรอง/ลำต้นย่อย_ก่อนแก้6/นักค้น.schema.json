@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ผลค้น"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subcat", "สมุดคิด", "แหล่ง"],
+      "properties": {
+        "subcat": {"type": "string"},
+        "สมุดคิด": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ขั้น", "รู้แล้ว", "จะถามต่อ", "เพราะ", "ไปดู", "เจอ"],
+            "properties": {
+              "ขั้น": {"type": "string", "enum": ["เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา"]},
+              "รู้แล้ว": {"type": "string"},
+              "จะถามต่อ": {"type": "string"},
+              "เพราะ": {"type": "string"},
+              "ไปดู": {"type": "string"},
+              "เจอ": {"type": "string"}
+            }
+          }
+        },
+        "แหล่ง": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "url", "ผู้ออกเอกสาร", "ชื่อเอกสาร", "วันที่เผยแพร่", "ชนิดแหล่ง", "ใช้ตอบหัวข้อ"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "url": {"type": "string"},
+              "ผู้ออกเอกสาร": {"type": "string"},
+              "ชื่อเอกสาร": {"type": "string"},
+              "วันที่เผยแพร่": {"type": "string"},
+              "ชนิดแหล่ง": {"type": "string", "enum": ["ปฐมภูมิ", "ทุติยภูมิ", "ตติยภูมิ"]},
+              "ใช้ตอบหัวข้อ": {
+                "type": "array",
+                "items": {"type": "string", "enum": ["เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา"]}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

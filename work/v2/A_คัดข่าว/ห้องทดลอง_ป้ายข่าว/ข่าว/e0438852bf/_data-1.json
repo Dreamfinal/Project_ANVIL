@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861266",
+    "title": "แบงก์ชาติไฟเขียว อารักษ์ สุธีวงศ์ นั่งซีอีโอ SCB เริ่ม 1 ม.ค. 70"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_ea164be4c8fa46e0450c",
+        "label": "https://www.ryt9.com/s/iq/12861268",
+        "at": "2026-12-04T10:02:07.549000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861268"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a268fa6e6442f6beae3e",
+        "label": "https://www.ryt9.com/s/iq/12861366",
+        "at": "2026-12-04T10:00:47.570000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861366"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_52d6fbe7069103f2e23f",
+        "label": "https://www.ryt9.com/s/iq/12861426",
+        "at": "2026-12-04T09:59:40.488000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861426"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

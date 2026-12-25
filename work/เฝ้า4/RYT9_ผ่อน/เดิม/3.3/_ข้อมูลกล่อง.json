@@ -1,0 +1,28 @@
+{
+ "id": "s5_2",
+ "label": "3.3 นักข่าวเกลา · สูตร2",
+ "agent": {
+  "id": "ag_a4cd342a1bc131d6",
+  "name": "3.3 นักข่าวเกลา · สูตร2",
+  "rev": "9e4db9e80053d50c1c4b789be3d3c7e571b2ab1297af9cd5399f09a4f3a73568"
+ },
+ "model": "gpt-6-luna",
+ "effort": "high",
+ "examples": [
+  {
+   "name": "สมุดบทเรียน-100-บท.md",
+   "sha256": "94f4f7a87f6dba06272de09c730bd6d7f8580f2f32a589778888b77f265bd564",
+   "size": 123619
+  }
+ ],
+ "rules": {
+  "name": "intern_desk_w4.py",
+  "sha256": "939e4a355eec535a961a0a184ee44ff64a6b9dbf63d1a74eedffb56d6fd27654",
+  "size": 43912
+ },
+ "schema": {
+  "name": "polish.schema.json",
+  "sha256": "862bea9ab95c0bdeeee7ae0674b1f8d3c2829b80d2dc2cb1097b5a6e59add960",
+  "size": 2986
+ }
+}

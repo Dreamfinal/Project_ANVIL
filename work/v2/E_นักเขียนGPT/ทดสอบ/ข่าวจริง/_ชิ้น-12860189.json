@@ -1,0 +1,57 @@
+{
+ "ที่มา": "เกต backup 'รับ · ผลเจาะ · เฝ้า 3' (t_x2p96ls4j) ชิ้น pk_1c1abb389da747aea844 · ดึง 4 ธ.ค. 2569",
+ "folder": "12860189",
+ "trace": "tr_277dbf0ea68a4b1aaa11",
+ "items": [
+  {
+   "name": "ข้อมูลดิบ/_data-1.json",
+   "sha256": "be182613ad982fa7aea8f7d87da11db826d26addf4d72ed1c57309ad3c5e1bb7",
+   "size": 339
+  },
+  {
+   "name": "ข้อมูลดิบ/ryt9-12860189.md",
+   "sha256": "2e7387001730856c1b8e88a6c25701714fab986ec57cdadebf8f9be1186d3bca",
+   "size": 4501
+  },
+  {
+   "name": "ข้อเสนอเดิม/ข้อมูลดิบ/_data-1.json",
+   "sha256": "be182613ad982fa7aea8f7d87da11db826d26addf4d72ed1c57309ad3c5e1bb7",
+   "size": 339
+  },
+  {
+   "name": "ข้อเสนอเดิม/ข้อมูลดิบ/ryt9-12860189.md",
+   "sha256": "2e7387001730856c1b8e88a6c25701714fab986ec57cdadebf8f9be1186d3bca",
+   "size": 4501
+  },
+  {
+   "name": "ข้อเสนอเดิม/รายละเอียดข่าว-12860189.md",
+   "sha256": "c07e4a3894cc24fb4fcc7fe0402fb97eecbda8f11518f65ff3234204df97d00d",
+   "size": 4614
+  },
+  {
+   "name": "ข้อเสนอเดิม/ใบงานผู้อ่าน-12860189.md",
+   "sha256": "67df39e101dfe292afee5bff80a770f068f2348d1e1d4781dda6baa9ee2f8002",
+   "size": 6958
+  },
+  {
+   "name": "ผลคัดหลักฐาน-12860189.md",
+   "sha256": "a415cc48132fe56a7116b2dd5ad66c403926460e320f17a8f7993493c6542933",
+   "size": 10038
+  },
+  {
+   "name": "ผลตรวจตัวเลข-12860189.md",
+   "sha256": "df98996922597a612fd5cb957ac36c6ab3f13c1fc1ea200674b16b64f6d499b7",
+   "size": 12013
+  },
+  {
+   "name": "ผลเจาะ-12860189.md",
+   "sha256": "444a8a132b67c9f916f5c9f18292654da113ba9bf0daca1d1c10d3dd2614a1e1",
+   "size": 18001
+  },
+  {
+   "name": "ใบงาน-12860189.md",
+   "sha256": "408ad454c00153477c3d4dd9070e026cb808183fee5b2f4dc2fd4e61c5e17c2c",
+   "size": 8463
+  }
+ ]
+}

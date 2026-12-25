@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861370",
+    "title": "World Marketsสรุปภาวะตลาดหุ้น น้ำมัน ทองคำ และตลาดเงินต่างประเทศ"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_7b92d571108912f62b26",
+        "label": "https://www.ryt9.com/s/iq/12861361",
+        "at": "2026-12-07T09:19:44.236000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861361"
+        },
+        "percent": 93
+      },
+      {
+        "id": "me_b900b1d9358d91ec5cfd",
+        "label": "https://www.ryt9.com/s/iq/12861369",
+        "at": "2026-12-07T09:19:44.343000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861369"
+        },
+        "percent": 90
+      },
+      {
+        "id": "me_1c6880a81e6e10fcf2ca",
+        "label": "https://www.ryt9.com/s/iq/12861368",
+        "at": "2026-12-07T09:19:44.332000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861368"
+        },
+        "percent": 90
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

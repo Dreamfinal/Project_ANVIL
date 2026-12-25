@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ยกคำแล้ว"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ข้อเท็จจริง"],
+      "properties": {
+        "ข้อเท็จจริง": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "หัวข้อ", "ข้อความ", "แหล่ง", "คำยก", "ชนิด"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "หัวข้อ": {"type": "string", "enum": ["เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา"]},
+              "ข้อความ": {"type": "string"},
+              "แหล่ง": {"type": "string"},
+              "คำยก": {"type": "string"},
+              "ชนิด": {"type": "string", "enum": ["ข้อเท็จจริง", "ความเห็น", "คาดการณ์"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

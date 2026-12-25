@@ -1,0 +1,321 @@
+{
+ "nodes": [
+  {
+   "id": "t_s11_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว BBC · รอต่อท่อ",
+   "x": -4266,
+   "y": 4150,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s12_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว CNA · รอต่อท่อ",
+   "x": -1686,
+   "y": 4150,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s13_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว CNBC · รอต่อท่อ",
+   "x": 894,
+   "y": 4150,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s14_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว Daily Upside · รอต่อท่อ",
+   "x": -4266,
+   "y": 5120,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s15_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว Guardian · รอต่อท่อ",
+   "x": -1686,
+   "y": 5120,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s16_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว Kitco · รอต่อท่อ",
+   "x": 894,
+   "y": 5120,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s17_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว Straits Times · รอต่อท่อ",
+   "x": -4266,
+   "y": 6090,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s18_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว Yahoo Finance · รอต่อท่อ",
+   "x": -1686,
+   "y": 6090,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "t_s19_ready",
+   "kind": "gate",
+   "parent": null,
+   "label": "ใบข่าว CoinDesk · รอต่อท่อ",
+   "x": 894,
+   "y": 6090,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": {
+    "node": "g_s11_337ha563d",
+    "port": "tp_s11_5sp6te398"
+   },
+   "to": {
+    "node": "t_s11_ready",
+    "port": "in"
+   },
+   "id": "e_s11_ready"
+  },
+  {
+   "from": {
+    "node": "g_s12_337ha563d",
+    "port": "tp_s12_5sp6te398"
+   },
+   "to": {
+    "node": "t_s12_ready",
+    "port": "in"
+   },
+   "id": "e_s12_ready"
+  },
+  {
+   "from": {
+    "node": "g_s13_337ha563d",
+    "port": "tp_s13_5sp6te398"
+   },
+   "to": {
+    "node": "t_s13_ready",
+    "port": "in"
+   },
+   "id": "e_s13_ready"
+  },
+  {
+   "from": {
+    "node": "g_s14_337ha563d",
+    "port": "tp_s14_5sp6te398"
+   },
+   "to": {
+    "node": "t_s14_ready",
+    "port": "in"
+   },
+   "id": "e_s14_ready"
+  },
+  {
+   "from": {
+    "node": "g_s15_337ha563d",
+    "port": "tp_s15_5sp6te398"
+   },
+   "to": {
+    "node": "t_s15_ready",
+    "port": "in"
+   },
+   "id": "e_s15_ready"
+  },
+  {
+   "from": {
+    "node": "g_s16_337ha563d",
+    "port": "tp_s16_5sp6te398"
+   },
+   "to": {
+    "node": "t_s16_ready",
+    "port": "in"
+   },
+   "id": "e_s16_ready"
+  },
+  {
+   "from": {
+    "node": "g_s17_337ha563d",
+    "port": "tp_s17_5sp6te398"
+   },
+   "to": {
+    "node": "t_s17_ready",
+    "port": "in"
+   },
+   "id": "e_s17_ready"
+  },
+  {
+   "from": {
+    "node": "g_s18_337ha563d",
+    "port": "tp_s18_5sp6te398"
+   },
+   "to": {
+    "node": "t_s18_ready",
+    "port": "in"
+   },
+   "id": "e_s18_ready"
+  },
+  {
+   "from": {
+    "node": "g_s19_337ha563d",
+    "port": "tp_s19_5sp6te398"
+   },
+   "to": {
+    "node": "t_s19_ready",
+    "port": "in"
+   },
+   "id": "e_s19_ready"
+  }
+ ]
+}

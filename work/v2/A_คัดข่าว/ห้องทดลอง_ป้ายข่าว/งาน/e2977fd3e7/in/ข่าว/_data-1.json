@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861301",
+    "title": "World Today: สรุปข่าวต่างประเทศวันนี้"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_55a31b03b7d7b35fccb6",
+        "label": "https://www.ryt9.com/s/iq/12861304",
+        "at": "2026-12-04T10:01:44.061000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861304"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_4e0ffd1a686583b570b8",
+        "label": "https://www.ryt9.com/s/iq/12861330",
+        "at": "2026-12-04T10:01:27.087000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861330"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_05f6ff08bea9be64a160",
+        "label": "https://www.ryt9.com/s/iq/12861328",
+        "at": "2026-12-04T10:01:32.870000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861328"
+        },
+        "percent": 93
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

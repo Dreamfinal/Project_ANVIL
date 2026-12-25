@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862099",
+    "title": "HILITE: RBF พุ่งกว่า 5% สวนตลาด ยัง Laggard กลุ่ม F&B โบรกเล็งกำไร Q4/69 โต-ปันผลสวย"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_24670d52a6eb13d43f37",
+        "label": "https://www.ryt9.com/s/iq/12862098",
+        "at": "2026-12-10T13:05:38.501000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862098"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a3c6b7a79268f79c89ce",
+        "label": "https://www.ryt9.com/s/iq/12862097",
+        "at": "2026-12-10T13:05:38.486000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862097"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_9d88f3cd1708cef85f80",
+        "label": "https://www.ryt9.com/s/iq/12862095",
+        "at": "2026-12-10T13:05:38.469000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862095"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

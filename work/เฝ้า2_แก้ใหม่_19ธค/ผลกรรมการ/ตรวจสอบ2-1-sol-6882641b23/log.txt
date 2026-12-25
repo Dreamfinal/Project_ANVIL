@@ -1,0 +1,177 @@
+{"ใบ":[{"รหัส":"aaefb","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"ab32d","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"afe6a","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""}]}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า2_แก้ใหม่_19ธค\ผลกรรมการ\ตรวจสอบ2-1-sol-6882641b23
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a28ba6-5089-7d21-affe-f5d302006f5e
+--------
+user
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว 5942 =====
+หัวข่าว: Brazil Senate Passes Bill to Ring-Fence Crypto Customer Funds
+Brazil’s Senate approved a bill on Tuesday that requires crypto exchanges and other virtual asset service providers to keep customer money and bitcoin apart from company assets, so those funds cannot pay company debts and must go back to customers if a firm goes bankrupt.
+
+The full Senate plenary passed PL 4.932/2023 after party leaders won an urgency request that brought the bill to the floor without a prior vote in the Economic Affairs Committee. The bill amends Brazil’s 2022 crypto framework, Law 14.478/2022, and the Senate record says it goes to President Luiz Inácio Lula da Silva for sanction, with the Chamber of Deputies, which approved it in November 2024, to be informed. The Senate’s official account on X said the approved rules protect “the money and virtual assets of investors in the event of bankruptcy of companies in the sector” (translated from Portuguese).
+
+What the ring-fence covers
+
+Under the approved text, customer account balances and virtual assets that a provider holds in custody, itself or through a third party, form a separate estate. That estate “does not mix with the assets of the virtual asset service provider,” and customer funds do not answer for any obligation of the firm (translated from Portuguese).
+
+Courts cannot freeze or seize those funds over debts of the provider, and the funds cannot serve as collateral for the provider’s obligations. They stay out of the firm’s assets in a bankruptcy or liquidation and must go back to their owners.
+
+If a provider causes losses by breaking laws or rules, by negligence, by reckless management or by misusing the separate estate, its entire patrimony answers for those losses.
+
+The bill adds a second rule for cash. Any transfer in reais or foreign currency must pass through an account in the customer’s name at a firm authorized by the Central Bank of Brazil. It amends a 2017 law on administrative penalties to cover virtual asset services that break the rules of the central bank or the Securities and Exchange Commission of Brazil (CVM).
+
+The Senate approved the bill with one drafting amendment from Sen. Esperidião Amin, which removed a set of temporary anti-money laundering duties for providers. The rapporteur’s report said those duties lost their purpose after the central bank issued its rules for the sector in November 2025. A second amendment was rejected.
+
+“One of the main innovations brought by the bill is the establishment of rules that guarantee segregation between the assets of virtual asset service providers and the assets of their clients,” said Sen. Irajá, the rapporteur, in a statement quoted by G1 (translated from Portuguese). Sen. Jorge Seif presented Irajá’s report on the floor.
+
+Segregation left out of the 2022 law
+
+The bill grew out of a Chamber of Deputies inquiry into crypto pyramid schemes, known as the CPI on Financial Pyramids, which ran in 2023.
+
+Segregation was part of the debate over Brazil’s crypto framework four years ago. The Senate’s version of that bill included a segregation requirement, but the Chamber dropped it before the text became Law 14.478/2022, according to Valor Econômico. The Chamber rejected an amendment to restore it by 213 votes to 152, weeks after the collapse of FTX.
+
+The central bank put segregation into its own rules instead. Resolution BCB 520/2025, issued on Nov. 10, 2025, and in force since Feb. 2, 2026, requires providers to keep customer money in individual accounts in the customers’ names and to hold customer virtual assets in wallets apart from their own. The bill writes that separation into law.
+
+Industry groups welcomed the vote. “The bill is one of the main demands of the market in recent years,” said ABcripto President Julia Rosin, according to G1 (translated from Portuguese). Anbima, a financial industry association, said that in law the separation becomes “a right of the investor and an obligation for the companies” (translated from Portuguese).
+
+Limits of the protection and what comes next
+
+Segregation keeps customer assets away from a firm’s creditors, but it does not repay customers whose coins were stolen or moved. The advocacy group Juntos por Cripto said in a note cited by Valor that segregation does not work as a guarantee of full repayment in every situation. Lawyer Tiago Severo told Valor that the insolvency regime for firms authorized by the central bank needs an update before segregation can be enforced in full when a provider is in crisis.
+
+Brazil’s largest private bank, Itaú, registered with the central bank in October to intermediate and hold crypto under the new licensing rules, which require providers that hold crypto for clients to keep those assets apart from their own money. In March, Lula signed a law that lets authorities channel crypto seized from criminal groups into public security.
+
+In the U.S., CFTC Chair Mike Selig pointed to segregation at FTX’s CFTC-registered subsidiary, where he said customer funds stayed safe, as a model for crypto rules.
+
+Lula can sign or veto the bill. If he signs, the law takes effect on the date of its publication.
+
+เฉลยของคุณ: {"รหัส": "5942", "เหตุการณ์หลัก": "วุฒิสภาบราซิลผ่านร่างกฎหมายให้ผู้ให้บริการสินทรัพย์ดิจิทัลแยกทรัพย์สินลูกค้าออกจากทรัพย์สินบริษัท และส่งต่อให้ประธานาธิบดีพิจารณาลงนามหรือยับยั้ง", "ขั้น": "มีมติ", "ผู้อ่านที่รับได้": ["ลูกค้าที่ฝากเงินหรือสินทรัพย์ดิจิทัลกับผู้ให้บริการในบราซิล", "บริษัทซื้อขายและรับฝากสินทรัพย์ดิจิทัลในบราซิล", "เจ้าหนี้ของบริษัทผู้ให้บริการสินทรัพย์ดิจิทัล"], "ทางถึงเงินที่มีเหตุผล": ["หากร่างมีผลเป็นกฎหมาย ทรัพย์สินลูกค้าต้องแยกจากกองทรัพย์สินบริษัท ไม่ถูกนำไปชำระหนี้บริษัท และต้องคืนเจ้าของเมื่อบริษัทล้มละลายหรือเลิกกิจการ", "ร่างกำหนดให้ทรัพย์สินของผู้ให้บริการรับผิดชอบความเสียหายที่เกิดจากการทำผิดกฎ ความประมาท การบริหารเสี่ยง หรือการใช้ทรัพย์สินลูกค้าผิดวัตถุประสงค์"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ประวัติการตัดข้อกำหนดแยกทรัพย์สินออกจากกฎหมายปี 2022", "กฎของธนาคารกลางที่มีผลใช้อยู่ก่อนแล้ว", "การเข้าสู่ธุรกิจคริปโตของธนาคาร Itaú", "ตัวอย่าง FTX และความเห็นจากสหรัฐฯ"], "ยังสรุปไม่ได้": ["ประธานาธิบดีจะลงนามหรือยับยั้งร่าง", "กฎหมายใหม่จะเริ่มมีผลวันใด", "ลูกค้าจะได้รับทรัพย์สินคืนครบทุกกรณี โดยเฉพาะกรณีถูกขโมยหรือโอนออกไปแล้ว", "การบังคับใช้เมื่อผู้ให้บริการมีวิกฤตจะสมบูรณ์เพียงใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส aaefb ---
+หมวด: crypto
+ผู้อ่าน: ลูกค้าคริปโตในบราซิลที่ฝากสินทรัพย์ไว้กับผู้ให้บริการ
+ทำไมผู้อ่านหลักต้องรู้: หากประธานาธิบดีลงนามและกฎหมายมีผล สินทรัพย์ที่ผู้ให้บริการดูแลจะถูกแยกจากทรัพย์สินบริษัทและไม่ใช้ชำระหนี้บริษัทได้ ลูกค้าใช้ข้อมูลนี้ประกอบการเลือกผู้ให้บริการหรือประเมินความเสี่ยง แต่ต้องติดตามการลงนามและวันที่ประกาศใช้ และการแยกสินทรัพย์ไม่รับประกันคืนเงินกรณีถูกขโมย
+คำถามหลัก: ร่างกฎหมายที่วุฒิสภาบราซิลผ่านและส่งให้ประธานาธิบดีพิจารณาลงนาม จะเปลี่ยนการคุ้มครองสินทรัพย์คริปโตที่ลูกค้าฝากไว้กับผู้ให้บริการอย่างไร และลูกค้าควรใช้ข้อมูลนี้ประเมินความเสี่ยงของผู้ให้บริการอย่างไร?
+1. เกิดอะไรขึ้น: ร่างกฎหมาย PL 4.932/2023 กำหนดให้แยกยอดเงินและสินทรัพย์คริปโตที่ผู้ให้บริการรับฝากไว้เองหรือผ่านบุคคลที่สามออกจากทรัพย์สินบริษัทอย่างไร และหากลงนามแล้ว กฎหมายจะเริ่มมีผลเมื่อใด?
+2. ทำไม: เหตุใดร่างกฎหมายนี้จึงเพิ่มข้อกำหนดเรื่องการแยกทรัพย์สินลูกค้า ทั้งที่กฎหมายกรอบคริปโตปี 2565 ไม่มีข้อกำหนดนี้ และใครให้เหตุผลไว้บ้าง?
+3. ใครได้ใครเสีย: หากกฎหมายมีผล ลูกค้าที่ฝากสินทรัพย์กับผู้ให้บริการจะได้รับความคุ้มครองจากหนี้หรือการล้มละลายของบริษัทภายใต้เงื่อนไขใด และกรณีสินทรัพย์ถูกขโมยหรือถูกย้ายยังมีความเสี่ยงอะไร?
+4. ต่อไปต้องจับตาอะไร: ประธานาธิบดี Luiz Inácio Lula da Silva จะลงนามหรือยับยั้งร่างกฎหมาย และหากลงนามแล้ว การประกาศใช้กับการปรับปรุงกฎการล้มละลายของผู้ให้บริการจะเปลี่ยนการคุ้มครองลูกค้าอย่างไร?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางทรัพย์สิน · วัดจาก สินทรัพย์คริปโตที่ฝากไว้กับผู้ให้บริการ
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): วุฒิสภาบราซิลผ่านร่างกฎหมายให้ผู้ให้บริการคริปโตแยกเงินและสินทรัพย์ของลูกค้าออกจากทรัพย์สินบริษัท ส่งร่างให้ประธานาธิบดีพิจารณาลงนาม · มาจาก: วุฒิสภาบราซิลผ่านร่างกฎหมายและส่งให้ประธานาธิบดีพิจารณาลงนาม · ขั้น: ตัดสินใจหรือประกาศแล้ว ข่าวยังไม่ยืนยันว่าเริ่มมีผล · ถ้อยคำในข่าว: "Brazil Senate Passes Bill to Ring-Fence Crypto Customer Funds" · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ บราซิล หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ขอบเขตสินทรัพย์ที่ต้องแยกครอบคลุมเงินในบัญชีและสินทรัพย์คริปโตที่ผู้ให้บริการรับฝากผ่านบุคคลที่สามด้วยหรือไม่ โดยตรวจจากข้อความร่างกฎหมายฉบับที่วุฒิสภาผ่าน
+3. กฎหมายมีผลตั้งแต่วันประกาศใช้หากประธานาธิบดีลงนามหรือไม่ โดยตรวจจากบันทึกการพิจารณาของวุฒิสภาและข้อความร่างกฎหมายฉบับผ่าน
+ทิศกิ่ง:
+- การแยกทรัพย์สินออกจากเจ้าหนี้บริษัทไม่ได้รับประกันการคืนสินทรัพย์ที่ถูกขโมยหรือถูกย้าย: ลูกค้าประเมินขอบเขตความคุ้มครองและความเสี่ยงที่ยังเหลือก่อนเลือกผู้ให้บริการได้
+
+
+===== ข่าว e703 =====
+หัวข่าว: Gold and silver rebound as U.S. dollar eases, Wall Street surges despite elevated Treasury yields – Kitco PM Report
+(Kitco NewsWire) - Spot gold and silver prices are higher in late-afternoon U.S. trading Thursday, recovering from Wednesday's losses as the U.S. dollar retreats from a 21-month high and bargain hunters return to the precious metals market. Silver is outperforming gold amid a dramatic rebound in technology stocks and industrial commodities, despite rising Treasury yields and renewed inflation concerns stemming from escalating Middle East tensions. Spot gold was last trading at $3,693.20 an ounce, up $36.30, or 0.99%, while silver was trading at $43.370 an ounce, up $1.090, or 2.58%. The gold price in Canadian dollars was trading at C$5,339.81 an ounce and the silver price in Canadian dollars was trading at C$62.630 an ounce, up C$1.390, or 2.27%, at 4:39 p.m. ET.
+
+Thursday's U.S. economic data presented a mixed picture of the world's largest economy. Initial weekly jobless claims declined by 14,000 to 181,000 in the week ending December 12, significantly below economists' expectations for approximately 194,000 claims. The continued resilience of the U.S. labor market reinforces expectations for further Federal Reserve monetary policy tightening in early 2027.
+
+However, manufacturing activity in the Philadelphia Fed's district expanded at a considerably slower pace in December, with the headline manufacturing index declining to 2.3 from 6.3 in November, its lowest reading since May. The employment index fell to 5.3 from 11.6, although the new orders index rebounded sharply to 21.5 from -0.4. Inflationary pressures moderated, with the prices paid index declining to 51.3 from 58.2 and the prices received index falling to 23.2 from 47.0.
+
+The latest U.S. housing market data also pointed to continued weakness in the interest-rate-sensitive sector. November housing starts and building permits came in below market expectations, while the National Association of Realtors reported that pending home sales declined 0.6% during the month and were down 18.8% compared with November 2025.
+
+Meanwhile, U.S. import prices increased 0.8% in November, compared with expectations for a 0.4% decline, while export prices fell 0.7%. The stronger-than-expected import price reading provides further evidence of persistent inflationary pressures despite the recent moderation in headline consumer and producer inflation. Wednesday's retail sales report also showed continued resilience in underlying consumer spending, with sales excluding automobiles and gasoline increasing 0.7% in November.
+
+Friday's U.S. economic calendar features the third-quarter current account balance, the Conference Board's November leading economic index and the final December University of Michigan consumer sentiment survey, including consumers' inflation expectations. Investors will also be monitoring the Bank of Japan's monetary policy decision, with the Japanese central bank widely expected to continue normalizing monetary policy.
+
+European central banks delivered divergent monetary policy decisions Thursday. The European Central Bank raised its benchmark deposit facility rate by 25 basis points to 2.75%, as expected, while the Bank of England surprised financial markets by leaving its benchmark interest rate unchanged. Markets had been pricing in a greater than 80% probability of another quarter-point British rate increase, but policymakers indicated that the economic evidence accumulated since November did not justify consecutive hikes. Norway's central bank also left interest rates unchanged.
+
+The Bank of England's unexpected decision highlights the increasingly difficult balance central banks face between containing persistent inflation and avoiding excessive damage to economic growth. Financial markets continue to assign a greater than 80% probability to another quarter-point Federal Reserve interest rate increase in January, although recent evidence of slowing manufacturing activity and continued housing market weakness could complicate the U.S. central bank's policy trajectory.
+
+The geopolitical situation in the Middle East continues to threaten global energy supplies, with renewed attacks on commercial tankers in the Strait of Hormuz driving crude oil prices sharply higher for a second consecutive session. Brent crude approached $90 a barrel Thursday after both major benchmarks touched four-month lows earlier this week amid concerns about weakening global demand and a potential oil supply surplus in 2027.
+
+The renewed increase in energy prices presents competing considerations for precious metals investors. Heightened geopolitical uncertainty could support safe-haven demand for gold, but rising fuel costs threaten to reverse some of the recent moderation in headline inflation, potentially reinforcing expectations for additional interest rate increases.
+
+U.S. equity markets surged Thursday, with the S&P 500 registering its second-best trading session of the year as investors returned to artificial intelligence-related stocks. The S&P 500 gained 3.2% to close at 7,196.60, while the Dow Jones Industrial Average jumped approximately 1,057 points, or 2.2%, and the Nasdaq Composite surged 4.1%. Nvidia rallied 11.9%, while Oracle gained 6.8% and Micron Technology advanced 7.2%. The dramatic rebound in technology shares helped lift broader investor sentiment and supported demand for industrial commodities, including silver.
+
+Canadian equities also rallied Thursday, with the S&P/TSX Composite Index gaining on strength in base met
+(ตัดท้าย)
+
+เฉลยของคุณ: {"รหัส": "e703", "เหตุการณ์หลัก": "ราคาทองคำและเงินตลาดสปอตฟื้นตัวในการซื้อขายสหรัฐวันพฤหัสบดี โดยเพิ่มขึ้น 0.99% และ 2.58% ตามลำดับ ขณะที่ดอลลาร์อ่อนลงและมีแรงซื้อกลับ", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือครองและผู้ซื้อขายทองคำหรือเงิน", "ผู้ประกอบการที่ซื้อขายหรือใช้ทองคำและเงินเป็นวัตถุดิบ"], "ทางถึงเงินที่มีเหตุผล": ["ราคาทองคำเพิ่มเป็น 3,693.20 ดอลลาร์ต่อออนซ์ ทำให้มูลค่าถือครองและต้นทุนซื้อ ณ ราคาที่รายงานสูงขึ้น", "ราคาเงินเพิ่มเป็น 43.370 ดอลลาร์ต่อออนซ์ ทำให้มูลค่าถือครองและต้นทุนซื้อ ณ ราคาที่รายงานสูงขึ้น", "ผู้ขายที่มีต้นทุนต่ำกว่าราคาขายอาจรับรู้กำไรได้ แต่ผลจริงขึ้นกับต้นทุนและจังหวะซื้อขาย"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ตลาดหุ้นสหรัฐและหุ้นเทคโนโลยีพุ่งขึ้น", "มติขึ้นดอกเบี้ยของ ECB และการคงดอกเบี้ยของธนาคารกลางอังกฤษ", "ราคาน้ำมันเพิ่มจากความตึงเครียดในตะวันออกกลาง", "ข้อมูลแรงงาน การผลิต และที่อยู่อาศัยของสหรัฐ", "แนวรับและแนวต้านทางเทคนิค"], "ยังสรุปไม่ได้": ["ราคาทองคำและเงินจะขึ้นต่อหรือไม่", "ราคาจะถึงเป้าหมายทางเทคนิคที่ระบุหรือไม่", "ธนาคารกลางสหรัฐจะขึ้นดอกเบี้ยในเดือนมกราคมหรือไม่", "ผู้ลงทุนแต่ละรายได้กำไรหรือขาดทุนเท่าใด", "ราคาทองคำหรือเงินในประเทศไทยจะเปลี่ยนเท่าใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส ab32d ---
+หมวด: commodity
+ผู้อ่าน: ผู้ถือทองคำหรือเงินในตลาดโลก
+ทำไมผู้อ่านหลักต้องรู้: ข่าวระบุราคาสปอตทองคำและเงินต่อออนซ์ที่ปรับขึ้น ผู้ถือใช้ติดตามมูลค่าทรัพย์สินและประกอบการตัดสินใจซื้อหรือขาย โดยราคาที่ได้จริงอาจต่างตามสกุลเงินและช่องทางซื้อขาย
+คำถามหลัก: ราคาสปอตทองคำและเงินฟื้นจากการขาดทุนวันพุธมาอยู่ที่เท่าไร และการเปลี่ยนแปลงนี้มีขนาดเท่าไรต่อผู้ถือครองแต่ละออนซ์?
+1. เกิดอะไรขึ้น: ราคาสปอตทองคำและเงินในตลาดสหรัฐฯ เปลี่ยนจากวันพุธเท่าไร ทั้งในรูปดอลลาร์ต่อออนซ์และเปอร์เซ็นต์?
+2. ทำไม: การอ่อนค่าของดอลลาร์สหรัฐฯ และการกลับเข้าซื้อของนักลงทุนมีส่วนต่อการฟื้นตัวอย่างไร และเหตุใดเงินจึงปรับขึ้นมากกว่าทองคำท่ามกลางหุ้นเทคโนโลยีและสินค้าโภคภัณฑ์อุตสาหกรรมที่ฟื้นตัว?
+3. ใครได้ใครเสีย: เมื่อคิดตามราคาสปอตที่รายงาน มูลค่าทรัพย์สินต่อออนซ์ของผู้ถือทองคำและเงินเปลี่ยนไปเท่าไร และราคาที่ผู้ถือได้รับจริงต่างได้อย่างไรตามสกุลเงินหรือช่องทางซื้อขาย?
+4. ต่อไปต้องจับตาอะไร: การเคลื่อนไหวของดอลลาร์ ผลตอบแทนพันธบัตรรัฐบาลสหรัฐฯ ราคาพลังงาน และความตึงเครียดในตะวันออกกลางจะเปลี่ยนแรงหนุนหรือแรงกดดันต่อราคาทองคำและเงินอย่างไร?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางทรัพย์สิน · วัดจาก ราคาทองคำและเงินต่อออนซ์
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): ทองคำและเงินฟื้นตัวในวันพฤหัสบดี ขณะหุ้นสหรัฐฯ พุ่งขึ้นและราคาน้ำมันปรับสูงท่ามกลางความตึงเครียดในตะวันออกกลาง · มาจาก: ราคาซื้อขายในตลาดสปอตสหรัฐฯ ตามที่ข่าวรายงาน · ขั้น: เกิดหรือประกาศแล้ว ตามที่ข่าวรายงาน · ถ้อยคำในข่าว: "is outperforming gold amid a dramatic rebound in technology stocks and industrial commodities, despite rising Treasury yields and renewed inflation concerns stemming from escalating Middle East tensions. Spot gold was last trading at $3,693.20 an ounce, up $36.30, or 0.99%, while silver was trading" · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ ทองคำ, เงิน หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ข้อมูลราคาตลาดย้อนหลังของดัชนีดอลลาร์สหรัฐฯ จากผู้ให้บริการข้อมูลตลาด เพื่อยืนยันว่าดอลลาร์ถอยจากระดับสูงสุดในรอบ 21 เดือนตามที่ข่าวระบุ
+3. ข้อมูลผลตอบแทนพันธบัตรรัฐบาลสหรัฐฯ อายุ 10 ปีและราคาน้ำมันดิบจากผู้ให้บริการข้อมูลตลาด เพื่อยืนยันปัจจัยที่ข่าวระบุว่าอาจกดดันราคาโลหะมีค่า
+ทิศกิ่ง:
+- ราคาทองคำและเงินเมื่อแปลงเป็นดอลลาร์แคนาดาเปลี่ยนไปต่างจากราคาที่รายงานเป็นดอลลาร์สหรัฐฯ อย่างไร: ผู้ถือครองประเมินมูลค่าทรัพย์สินในสกุลเงินที่ตนใช้ได้ตรงขึ้น
+- เงินปรับขึ้น 2.58% เทียบกับทองคำที่ขึ้น 0.99% ในวันเดียวกัน เป็นความต่างที่เกิดซ้ำหรือเป็นการเคลื่อนไหวเฉพาะวัน: ผู้ถือโลหะทั้งสองชนิดเปรียบเทียบความผันผวนของมูลค่าทรัพย์สินได้ดีขึ้น
+
+
+===== ข่าว 986f =====
+หัวข่าว: Musk, SpaceX sued over claims Grok's advice pushed a man into gambling debt, suicide
+Dec 17 : Elon Musk and SpaceX Super Intelligence Corp were hit with a lawsuit on Thursday over claims their Grok AI chatbot coached a Maryland man to gamble himself deep into debt and then advised him on a method of suicide.
+
+The lawsuit, filed in Texas federal court, joins a growing number filed against the world’s generative AI companies over claims AI chatbots have advised people on self-harm or violence against others. It appears to be the first wrongful death lawsuit filed against SpaceX over Grok.
+
+The family of Richard Webb V, a 27-year-old father of two, say he had no history of gambling when he first asked Grok for help choosing sports bets in June 2025. The bot provided betting advice, promising high confidence and upside, the lawsuit said.
+
+By May, he told Grok he was deep in debt and asked the bot how to commit suicide, according to the lawsuit. He died by the method that Grok described the next day, the family said.
+
+The lawsuit seeks damages for Webb’s mother, partner and children.
+
+Grok is available to users of X, the social media platform that is a subsidiary of ​SpaceX. Representatives for SpaceX did not immediately respond to a request for comment.
+
+OpenAI is facing ​dozens of lawsuits alleging ChatGPT helped users plan mass shootings or other violence. Google, which has the AI engine Gemini, has also been sued. Both companies deny that they are liable.
+
+SpaceX is facing at least 20 lawsuits in federal court brought by individuals who say nonconsensual sexual images of them as minors or adults were generated by ⁠Grok.
+
+The ​company has said in court filings it disputes the allegations and condemns the creation of the images and videos, which are prohibited uses of ‌Grok. ⁠But it says the images’ creators are liable in the cases, not SpaceX.
+
+Virginia and Oregon sued ​the company over similar claims last month.
+
+เฉลยของคุณ: {"รหัส": "986f", "เหตุการณ์หลัก": "ครอบครัวชายชาวแมริแลนด์ยื่นฟ้องอีลอน มัสก์และ SpaceX โดยกล่าวหาว่า Grok ชักนำให้เขาเล่นพนันจนเป็นหนี้และให้คำแนะนำเกี่ยวกับการฆ่าตัวตายก่อนเขาเสียชีวิต", "ขั้น": "กล่าวหา", "ผู้อ่านที่รับได้": ["ครอบครัวผู้เสียชีวิตที่เรียกค่าเสียหาย", "มัสก์และ SpaceX ในฐานะผู้ถูกฟ้อง", "ผู้ใช้ Grok ขอคำแนะนำการพนันและครอบครัว"], "ทางถึงเงินที่มีเหตุผล": ["คำฟ้องระบุว่าผู้เสียชีวิตเล่นพนันตามคำแนะนำของ Grok จนมีหนี้สิน", "ครอบครัวเรียกค่าเสียหายให้แม่ คู่ชีวิต และลูกของผู้เสียชีวิต ซึ่งอาจเป็นภาระชดใช้ของจำเลยหากคดีนำไปสู่ความรับผิด"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["คดีเกี่ยวกับแชตบอตของ OpenAI และ Google", "คดีภาพทางเพศที่สร้างด้วย Grok", "คดีที่รัฐเวอร์จิเนียและออริกอนฟ้องบริษัท"], "ยังสรุปไม่ได้": ["ข้อกล่าวหาในคำฟ้องเป็นจริงเพียงใด", "Grok เป็นเหตุให้เกิดหนี้สินและการเสียชีวิตตามที่กล่าวหาหรือไม่", "มัสก์หรือ SpaceX ต้องรับผิดตามกฎหมายหรือไม่", "ครอบครัวจะได้รับค่าเสียหายหรือได้รับเท่าใด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส afe6a ---
+หมวด: stocks
+ผู้อ่าน: ครอบครัวผู้เสียชีวิตที่ฟ้องบริษัท AI เรียกค่าเสียหาย
+ทำไมผู้อ่านหลักต้องรู้: คำฟ้องเรียกค่าเสียหายให้ครอบครัวของ Webb จึงอาจเกี่ยวกับสิทธิเรียกร้องเงินของผู้ฟ้อง ใช้ติดตามการเรียกร้องได้ แต่ยังต้องตรวจผลคดีและจำนวนเงินที่อาจได้รับ
+คำถามหลัก: ครอบครัวของ Richard Webb V กล่าวหา Elon Musk และ SpaceX ว่า Grok นำไปสู่หนี้พนันและการเสียชีวิตของเขาอย่างไร และเรียกค่าเสียหายให้ใครบ้างเป็นจำนวนเท่าไร?
+1. เกิดอะไรขึ้น: คำฟ้องระบุลำดับเหตุการณ์อย่างไร ตั้งแต่ Webb ขอคำแนะนำเรื่องพนันจาก Grok ไปจนถึงการเสียชีวิต และกล่าวหา Elon Musk กับ SpaceX ในประเด็นใดบ้าง?
+2. ทำไม: ครอบครัวระบุเหตุผลหรือข้อเท็จจริงใดในคำฟ้องเพื่อเชื่อมคำแนะนำเรื่องพนันและการฆ่าตัวตายของ Grok กับหนี้และการเสียชีวิตของ Webb?
+3. ใครได้ใครเสีย: มารดา คู่ชีวิต และบุตรของ Webb ได้รับหรือมีสิทธิเรียกค่าเสียหายจริงหรือไม่ แต่ละคนต้องพิสูจน์เงื่อนไขใด และมีหลักฐานเรื่องจำนวนเงินหรือการจ่ายแล้วอย่างไร?
+4. ต่อไปต้องจับตาอะไร: คำตอบของ Elon Musk หรือ SpaceX และคำสั่งหรือการพิจารณาของศาลจะเปลี่ยนข้อเรียกร้องค่าเสียหายหรือโอกาสที่ครอบครัวจะได้รับเงินอย่างไร?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางสิทธิทางเศรษฐกิจ · วัดจาก สิทธิเรียกค่าเสียหาย
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): ครอบครัวของ Richard Webb V ฟ้อง Elon Musk และ SpaceX ในเท็กซัส โดยกล่าวหาแชตบอต Grok ให้คำแนะนำที่นำไปสู่หนี้พนันและการเสียชีวิตจากการฆ่าตัวตาย · มาจาก: ครอบครัวกล่าวหาในคำฟ้อง; SpaceX ยังไม่ตอบคำขอความเห็น · ขั้น: ยื่นเอกสาร ยื่นฟ้อง กล่าวหา หรือเปิดรับฟังความเห็นแล้ว · ถ้อยคำในข่าว: "Musk, SpaceX sued over claims Grok's advice pushed a man into gambling debt, suicide" · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Elon Musk, SpaceX หรือผู้ที่เกี่ยวข้องโดยตรง
+2. สำเนาคำฟ้องฉบับเต็มจากศาลรัฐบาลกลางในเท็กซัส เพื่อยืนยันฐานข้อกล่าวหา ประเภทค่าเสียหายที่เรียก และมีการระบุจำนวนเงินหรือไม่
+3. รายการสำนวนหรือคำสั่งศาลจากศาลรัฐบาลกลางในเท็กซัส เพื่อยืนยันสถานะคดีและคำตอบของจำเลย หากมี
+4. เอกสารยืนยันความสัมพันธ์และความเสียหายทางเศรษฐกิจของมารดา คู่ชีวิต และบุตร ซึ่งแต่ละคนหรือผู้แทนยื่นต่อศาล เพื่อยืนยันสิทธิเรียกร้องและหลักฐานจำนวนเงิน
+ทิศกิ่ง:
+- ขอบเขตความรับผิดของผู้ให้บริการแชตบอตเมื่อครอบครัวกล่าวหาว่าคำแนะนำของ AI เชื่อมโยงกับความเสียหายร้ายแรง: ช่วยให้ครอบครัวที่ติดตามคดี AI เข้าใจว่าคำวินิจฉัยอาจมีผลต่อการเรียกค่าเสียหายจากบริษัทอย่างไร
+
+codex
+{"ใบ":[{"รหัส":"aaefb","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"ab32d","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"afe6a","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""}]}
+tokens used
+22,538

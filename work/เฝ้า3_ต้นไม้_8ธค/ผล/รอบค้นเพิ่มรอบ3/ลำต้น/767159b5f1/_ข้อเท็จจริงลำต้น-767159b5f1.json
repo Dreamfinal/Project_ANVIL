@@ -1,0 +1,148 @@
+{
+ "ข่าว": "767159b5f1",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.eoddata.com/stockquote/FOREX/XAUUSD.htm?e=FOREX&s=XAUUSD",
+   "ผู้ออกเอกสาร": "EODData",
+   "ชื่อเอกสาร": "FOREX, XAUUSD End of Day and Historical Quotes",
+   "วันที่เผยแพร่": "ข้อมูลถึง 8 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.eoddata.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.syifagold.com/gold_prices_public",
+   "ผู้ออกเอกสาร": "SYIFA GOLD (รวบรวมราคาที่ระบุว่าเป็นข้อมูลจากสมาคมค้าทองคำ)",
+   "ชื่อเอกสาร": "ราคาทองคำและประวัติราคาทอง",
+   "วันที่เผยแพร่": "ข้อมูลราคา 4 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.syifagold.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://cassette.sphdigital.com.sg/attachments/businesstimes/4fb3108b96c1172e070b1bd6d1d0e09b3fd271363b91da64758345de61c191f7#page=2",
+   "ผู้ออกเอกสาร": "The Business Times (รายงานตลาดที่อ้างข้อมูล Reuters)",
+   "ชื่อเอกสาร": "ฉบับวันศุกร์ที่ 4 ธันวาคม 2026",
+   "วันที่เผยแพร่": "04 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-cassette.sphdigital.com.sg.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://www.mgbx.com/cms/en/news/articles/flash-3502c2c387c1a0d661d49112",
+   "ผู้ออกเอกสาร": "MGBX (รายงานข้อมูลจาก CME FedWatch)",
+   "ชื่อเอกสาร": "CME FedWatch: Traders see probability of 25-basis-point Fed rate hike on December 9 rise to 94.6%",
+   "วันที่เผยแพร่": "2026-12-04 17:20 UTC",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-www.mgbx.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S7": {
+   "url": "https://www.federalreserve.gov/newsevents/2026-december.htm?fresh=20261120",
+   "ผู้ออกเอกสาร": "Federal Reserve Board",
+   "ชื่อเอกสาร": "Calendar: December 2026",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-7-www.federalreserve.gov.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S8": {
+   "url": "https://www.usbank.com/content/dam/usbank/en/documents/pdfs/corporate-and-commercial-banking/econ-weekly-pdf-12-04-26.pdf#page=6",
+   "ผู้ออกเอกสาร": "U.S. Bank Economics",
+   "ชื่อเอกสาร": "Economic Weekly · 4 December 2026",
+   "วันที่เผยแพร่": "04 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-8-www.usbank.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S10": {
+   "url": "https://www.humenglish.com/news/1000213/gold-prices-fall-in-pakistan-as-international-rates-retreat",
+   "ผู้ออกเอกสาร": "HUM News English (รายงานตัวเลขที่อ้าง Reuters)",
+   "ชื่อเอกสาร": "Gold prices fall in Pakistan as international rates retreat",
+   "วันที่เผยแพร่": "4 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-10-www.humenglish.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตารางราคา XAU/USD แสดงราคาปิดวันที่ 4 ธ.ค. 2569 ที่ 3,787 ดอลลาร์ และวันที่ 8 ธ.ค. ที่ 3,770 ดอลลาร์",
+   "แหล่ง": "S1",
+   "คำยก": "| 04 Dec 26 | 3,728 | 3,790 | 3,631 | 3,787 | 0 | … | 08 Dec 26 | 3,778 | 3,783 | 3,762 | 3,770 | 9.7K |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "ราคาทองคำแท่ง 96.5% ณ 00:12 น. วันที่ 8 ธ.ค. 2569 รับซื้อ 60,400 บาทต่อบาททอง และเทียบเมื่อวานไม่เปลี่ยนแปลง",
+   "แหล่ง": "S2",
+   "คำยก": "ประจำวันที่ 08/12/2569 เวลา 00:12 น. (ครั้งที่ 1) … รับซื้อ 60,400.00 บาท/บาท … เทียบเมื่อวาน 0.00",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "ข้อมูลตลาดค่าเงินระบุว่าดัชนีดอลลาร์แตะจุดสูงสุดในรอบ 21 เดือนที่ 105.09 และล่าสุดเพิ่มขึ้น 0.2% ในวันพฤหัสบดีที่ 3 ธ.ค.",
+   "แหล่ง": "S5",
+   "คำยก": "The US dollar index, which tracks the currency against six major currencies, broke 105 to touch a 21-month high of 105.09 and was last up 0.2 per cent.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ปฏิทินระบุว่าการประชุม FOMC ใช้เวลาสองวัน คือ 8–9 ธ.ค. 2569",
+   "แหล่ง": "S7",
+   "คำยก": "FOMC Meeting Two-day meeting, December 8 - 9",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ข้อมูล CME FedWatch ณ 15:00 UTC วันศุกร์ที่ 4 ธ.ค. ระบุโอกาสขึ้นดอกเบี้ย 25 basis points วันที่ 9 ธ.ค. ที่ 94.6% เพิ่มจาก 92.5% ในวันพฤหัสบดี",
+   "แหล่ง": "S6",
+   "คำยก": "According to CME FedWatch, as of 15:00 UTC on Friday, traders saw a 94.6% probability of the Federal Reserve raising rates by 25 basis points on December 9, up from 92.5% on Thursday",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "กลุ่มวิจัยเศรษฐกิจของธนาคารคาดว่าเฟดจะขึ้นดอกเบี้ยอีก 25 basis points สู่กรอบ 4.00%–4.25% และคาดว่า median dot จะส่งสัญญาณขึ้นอีกสองครั้ง ครั้งละ 25 basis points ในปี 2027",
+   "แหล่ง": "S8",
+   "คำยก": "The FOMC is widely expected to raise rates another 25 basis points, bringing the federal funds target range to 4.00% to 4.25%. … We now expect the median dot to shift higher and signal two additional 25-basis-point increases next year.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T7",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "รายงานระบุว่าทองสปอตในตลาดโลกลดลง 2.2% มาอยู่ที่ 3,648.49 ดอลลาร์ต่อออนซ์",
+   "แหล่ง": "S10",
+   "คำยก": "In the international market, spot gold fell 2.2 per cent to $3,648.49 per ounce, while US gold futures dropped 2.6 per cent to $3,671.90, Reuters reported.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

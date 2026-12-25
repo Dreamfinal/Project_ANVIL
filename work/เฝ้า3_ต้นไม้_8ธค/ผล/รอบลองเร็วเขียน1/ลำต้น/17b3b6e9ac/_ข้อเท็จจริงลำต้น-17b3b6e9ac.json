@@ -1,0 +1,86 @@
+{
+ "ข่าว": "17b3b6e9ac",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://www.anthropic.com/news/ipo-close?int_medium=2026-11-21&int_source=bussol",
+   "ผู้ออกเอกสาร": "Anthropic, PBC",
+   "ชื่อเอกสาร": "Anthropic announces closing of initial public offering",
+   "วันที่เผยแพร่": "21 Nov 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://stockanalysis.com/stocks/ant/history/",
+   "ผู้ออกเอกสาร": "StockAnalysis.com (ข้อมูลราคาจาก S&P Global Market Intelligence)",
+   "ชื่อเอกสาร": "Anthropic, PBC (ANT) Stock Price History",
+   "วันที่เผยแพร่": "ข้อมูลราคาถึง 7 Dec 2026; ตรวจหน้า 8 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-stockanalysis.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://www.channelnewsasia.com/business/anthropic-seen-joining-nasdaq-100-in-annual-reshuffle-jp-morgan-says-6596346",
+   "ผู้ออกเอกสาร": "Reuters (เผยแพร่ผ่าน Channel NewsAsia)",
+   "ชื่อเอกสาร": "Anthropic seen joining Nasdaq 100 in annual reshuffle, J.P. Morgan says",
+   "วันที่เผยแพร่": "1 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-www.channelnewsasia.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "Anthropic ระบุว่าหุ้นสามัญ Class A เริ่มซื้อขายในตลาด Nasdaq Global Select Market เมื่อ 19 พ.ย. 2569 ภายใต้สัญลักษณ์ ANT",
+   "แหล่ง": "S2",
+   "คำยก": "Anthropic’s Class A common stock began trading on the Nasdaq Global Select Market on November 19, 2026 under the symbol “ANT.”",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "J.P. Morgan คาดว่ากองทุนติดตามดัชนีจะต้องซื้อหุ้น Anthropic มูลค่าราว 12.7 พันล้านดอลลาร์หลังหุ้นเข้าดัชนี",
+   "แหล่ง": "S4",
+   "คำยก": "“Anthropic (ANT) is expected to see the largest inflow among the additions,” J.P.Morgan said, estimating that index-tracking funds will need to buy about $12.7 billion worth of the stock after its inclusion in the Nasdaq-100",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ข้อมูลราคาหุ้นระบุว่าหุ้นปิดที่ 121.04 ดอลลาร์ใน 3 ธ.ค. 2569 เปลี่ยนแปลงรายวัน +8.28% และมีปริมาณซื้อขาย 178,704,562 หุ้น",
+   "แหล่ง": "S3",
+   "คำยก": "| Dec 3, 2026 | 116.84 | 123.20 | 115.50 | 121.04 | 121.04 | 8.28% | 178,704,562 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ข้อมูลราคาหุ้นระบุว่าหุ้นปิดที่ 115.68 ดอลลาร์ใน 7 ธ.ค. 2569 เปลี่ยนแปลงรายวัน -8.19% และมีปริมาณซื้อขาย 111,853,651 หุ้น",
+   "แหล่ง": "S3",
+   "คำยก": "| Dec 7, 2026 | 118.80 | 120.15 | 113.73 | 115.68 | 115.68 | -8.19% | 111,853,651 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "J.P. Morgan ระบุว่าแรงหนุนต่อหุ้นจากการเข้าดัชนีน่าจะขึ้นอยู่กับว่านักลงทุนยังมีมุมมองเชิงบวกต่อบริษัท AI หรือไม่",
+   "แหล่ง": "S4",
+   "คำยก": "The expected inclusion is another milestone for Anthropic after its recent IPO, with any boost to the stock likely to depend on whether investors remain upbeat on AI companies",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

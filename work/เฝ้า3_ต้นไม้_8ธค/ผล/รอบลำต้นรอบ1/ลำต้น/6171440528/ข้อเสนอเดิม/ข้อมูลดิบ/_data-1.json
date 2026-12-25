@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861624",
+    "title": "ก.ล.ต.ตีตกคำขอ MVP เลื่อนส่งงบปี 68 ฉบับแก้ไข ย้ำกำหนดเดิมภายใน 4 ธ.ค.69"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_05bc7f23d50cc6f717eb",
+        "label": "https://www.ryt9.com/s/iq/12861623",
+        "at": "2026-12-07T09:46:24.075000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861623"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_c3f4911da04bbebb9045",
+        "label": "https://www.ryt9.com/s/iq/12861622",
+        "at": "2026-12-07T09:46:24.062000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861622"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_8a433b9959ee9f972fd1",
+        "label": "https://www.ryt9.com/s/iq/12861620",
+        "at": "2026-12-07T09:46:24.048000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861620"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

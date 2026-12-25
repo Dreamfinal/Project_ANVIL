@@ -1,0 +1,2527 @@
+{
+ "schema": "anvil-flow/1",
+ "name": "เฝ้า 3.1 ต้นไม้",
+ "tool_changes": {
+  "cr_7e07d6c2fa9e4eb8a29a": [
+   "edge:e_sjks7w888",
+   "t_cq7hh8887"
+  ],
+  "cr_9c92dca548cb4f7eae35": [
+   "edge:e_sjks7w888",
+   "t_cq7hh8887"
+  ]
+ },
+ "edges": [
+  {
+   "id": "angle:team_search:out>team_select:in",
+   "from": {
+    "node": "team_search",
+    "port": "out"
+   },
+   "to": {
+    "node": "team_select",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_read:out>team_verdict:in",
+   "from": {
+    "node": "team_read",
+    "port": "out"
+   },
+   "to": {
+    "node": "team_verdict",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_select:out>team_lib_route:in",
+   "from": {
+    "node": "team_select",
+    "port": "out"
+   },
+   "to": {
+    "node": "team_lib_route",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_lib_route:library>team_library:in",
+   "from": {
+    "node": "team_lib_route",
+    "port": "library"
+   },
+   "to": {
+    "node": "team_library",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_lib_route:replay>team_read:in",
+   "from": {
+    "node": "team_lib_route",
+    "port": "replay"
+   },
+   "to": {
+    "node": "team_read",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_library:out>team_lib_restore:in",
+   "from": {
+    "node": "team_library",
+    "port": "out"
+   },
+   "to": {
+    "node": "team_lib_restore",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_lib_restore:out>team_verdict:in",
+   "from": {
+    "node": "team_lib_restore",
+    "port": "out"
+   },
+   "to": {
+    "node": "team_verdict",
+    "port": "in"
+   }
+  },
+  {
+   "id": "angle:team_market:chart>team_chart:in",
+   "from": {
+    "node": "team_market",
+    "port": "chart"
+   },
+   "to": {
+    "node": "team_chart",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:market_run_section:in--team_market--in>team_market:in",
+   "from": {
+    "node": "market_run_section",
+    "port": "in--team_market--in"
+   },
+   "to": {
+    "node": "team_market",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_chart:lead>market_run_section:out--team_chart--lead",
+   "from": {
+    "node": "team_chart",
+    "port": "lead"
+   },
+   "to": {
+    "node": "market_run_section",
+    "port": "out--team_chart--lead"
+   }
+  },
+  {
+   "id": "tidy:team_verdict:out>team_section:out--team_verdict--out",
+   "from": {
+    "node": "team_verdict",
+    "port": "out"
+   },
+   "to": {
+    "node": "team_section",
+    "port": "out--team_verdict--out"
+   }
+  },
+  {
+   "id": "tidy:ladder_review:broken>hold_ladder_section:in",
+   "from": {
+    "node": "ladder_review",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_ladder_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_review:hold>ladder_hold:in",
+   "from": {
+    "node": "ladder_review",
+    "port": "hold"
+   },
+   "to": {
+    "node": "ladder_hold",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_review:ready>ladder_section:out--ladder_review--ready",
+   "from": {
+    "node": "ladder_review",
+    "port": "ready"
+   },
+   "to": {
+    "node": "ladder_section",
+    "port": "out--ladder_review--ready"
+   }
+  },
+  {
+   "id": "tidy:ladder_route:again>ladder_plan:in",
+   "from": {
+    "node": "ladder_route",
+    "port": "again"
+   },
+   "to": {
+    "node": "ladder_plan",
+    "port": "in"
+   },
+   "maxHops": 5
+  },
+  {
+   "id": "tidy:ladder_route:broken>hold_ladder_section:in",
+   "from": {
+    "node": "ladder_route",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_ladder_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_start:broken>hold_ladder_section:in",
+   "from": {
+    "node": "ladder_start",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_ladder_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_start:start>ladder_plan:in",
+   "from": {
+    "node": "ladder_start",
+    "port": "start"
+   },
+   "to": {
+    "node": "ladder_plan",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_chart:broken>hold_market_run_section:in",
+   "from": {
+    "node": "team_chart",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_market_run_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_section:in--ladder_route--in>ladder_route:in",
+   "from": {
+    "node": "ladder_section",
+    "port": "in--ladder_route--in"
+   },
+   "to": {
+    "node": "ladder_route",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_lib_restore:broken>hold_team_section:in",
+   "from": {
+    "node": "team_lib_restore",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_lib_route:broken>hold_team_section:in",
+   "from": {
+    "node": "team_lib_route",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_library:broken>hold_team_section:in",
+   "from": {
+    "node": "team_library",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_market:broken>hold_market_run_section:in",
+   "from": {
+    "node": "team_market",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_market_run_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_read:broken>hold_team_section:in",
+   "from": {
+    "node": "team_read",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_search:broken>hold_team_section:in",
+   "from": {
+    "node": "team_search",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_select:broken>hold_team_section:in",
+   "from": {
+    "node": "team_select",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:team_verdict:broken>hold_team_section:in",
+   "from": {
+    "node": "team_verdict",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_team_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_plan:broken>hold_ladder_section:in",
+   "from": {
+    "node": "ladder_plan",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_ladder_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_plan:finish>ladder_review:in",
+   "from": {
+    "node": "ladder_plan",
+    "port": "finish"
+   },
+   "to": {
+    "node": "ladder_review",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_plan:lookup>ladder_section:out--ladder_plan--lookup",
+   "from": {
+    "node": "ladder_plan",
+    "port": "lookup"
+   },
+   "to": {
+    "node": "ladder_section",
+    "port": "out--ladder_plan--lookup"
+   }
+  },
+  {
+   "id": "tidy:ladder_section:out--ladder_plan--lookup>team_section:in--team_search--in",
+   "from": {
+    "node": "ladder_section",
+    "port": "out--ladder_plan--lookup"
+   },
+   "to": {
+    "node": "team_section",
+    "port": "in--team_search--in"
+   }
+  },
+  {
+   "id": "tidy:team_section:in--team_search--in>team_search:in",
+   "from": {
+    "node": "team_section",
+    "port": "in--team_search--in"
+   },
+   "to": {
+    "node": "team_search",
+    "port": "in"
+   }
+  },
+  {
+   "id": "tidy:ladder_plan:market>ladder_section:out--ladder_plan--market",
+   "from": {
+    "node": "ladder_plan",
+    "port": "market"
+   },
+   "to": {
+    "node": "ladder_section",
+    "port": "out--ladder_plan--market"
+   }
+  },
+  {
+   "id": "tidy:ladder_section:out--ladder_plan--market>market_run_section:in--team_market--in",
+   "from": {
+    "node": "ladder_section",
+    "port": "out--ladder_plan--market"
+   },
+   "to": {
+    "node": "market_run_section",
+    "port": "in--team_market--in"
+   }
+  },
+  {
+   "id": "e_v1peekb89",
+   "from": {
+    "node": "team_search",
+    "port": "p_tgz2kyb88"
+   },
+   "to": {
+    "node": "team_section",
+    "port": "tp_z7pia3b89"
+   }
+  },
+  {
+   "id": "p1_to_ladder_in",
+   "from": {
+    "node": "ladder_section",
+    "port": "in--ladder_start--in"
+   },
+   "to": {
+    "node": "ladder_start",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_in",
+   "from": {
+    "node": "wide_section",
+    "port": "in--wide_w1--in"
+   },
+   "to": {
+    "node": "wide_w1",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_12",
+   "from": {
+    "node": "wide_w1",
+    "port": "out"
+   },
+   "to": {
+    "node": "wide_w2",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_2r",
+   "from": {
+    "node": "wide_w2",
+    "port": "out"
+   },
+   "to": {
+    "node": "wide_route",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_if_in",
+   "from": {
+    "node": "wide_section",
+    "port": "in--wide_if--in"
+   },
+   "to": {
+    "node": "wide_if",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_if_branch",
+   "from": {
+    "node": "wide_if",
+    "port": "pass"
+   },
+   "to": {
+    "node": "wide_route",
+    "port": "back"
+   }
+  },
+  {
+   "id": "w_if_trunk",
+   "from": {
+    "node": "wide_if",
+    "port": "fail"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "out--wide_if--fail"
+   }
+  },
+  {
+   "id": "w_doc",
+   "from": {
+    "node": "wide_route",
+    "port": "doc"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "out--wide_route--doc"
+   }
+  },
+  {
+   "id": "w_mkt",
+   "from": {
+    "node": "wide_route",
+    "port": "market"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "out--wide_route--market"
+   }
+  },
+  {
+   "id": "w_r3",
+   "from": {
+    "node": "wide_route",
+    "port": "done"
+   },
+   "to": {
+    "node": "wide_merge",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_out",
+   "from": {
+    "node": "wide_merge",
+    "port": "out"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "out--wide_merge--out"
+   }
+  },
+  {
+   "id": "w_wide_w1_broken",
+   "from": {
+    "node": "wide_w1",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_wide_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_wide_w2_broken",
+   "from": {
+    "node": "wide_w2",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_wide_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_wide_route_broken",
+   "from": {
+    "node": "wide_route",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_wide_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_wide_merge_broken",
+   "from": {
+    "node": "wide_merge",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_wide_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "w_to23",
+   "from": {
+    "node": "wide_section",
+    "port": "out--wide_if--fail"
+   },
+   "to": {
+    "node": "ladder_section",
+    "port": "in--ladder_route--in"
+   }
+  },
+  {
+   "id": "w_to3",
+   "from": {
+    "node": "wide_section",
+    "port": "out--wide_route--doc"
+   },
+   "to": {
+    "node": "team_section",
+    "port": "in--team_search--in"
+   }
+  },
+  {
+   "id": "w_to4",
+   "from": {
+    "node": "wide_section",
+    "port": "out--wide_route--market"
+   },
+   "to": {
+    "node": "market_run_section",
+    "port": "in--team_market--in"
+   }
+  },
+  {
+   "id": "w_back1",
+   "from": {
+    "node": "team_section",
+    "port": "out--team_verdict--out"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "in--wide_if--in"
+   }
+  },
+  {
+   "id": "w_back2",
+   "from": {
+    "node": "team_section",
+    "port": "tp_z7pia3b89"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "in--wide_if--in"
+   }
+  },
+  {
+   "id": "w_back3",
+   "from": {
+    "node": "market_run_section",
+    "port": "out--team_chart--lead"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "in--wide_if--in"
+   }
+  },
+  {
+   "id": "tree_to_out",
+   "from": {
+    "node": "wide_section",
+    "port": "out--wide_merge--out"
+   },
+   "to": {
+    "node": "tree_out",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_in",
+   "from": {
+    "node": "core_section",
+    "port": "in--core_ask--in"
+   },
+   "to": {
+    "node": "core_ask",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_ask",
+   "from": {
+    "node": "core_ask",
+    "port": "out"
+   },
+   "to": {
+    "node": "core_fetch",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_fetch",
+   "from": {
+    "node": "core_fetch",
+    "port": "out"
+   },
+   "to": {
+    "node": "core_pack",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_pack",
+   "from": {
+    "node": "core_pack",
+    "port": "out"
+   },
+   "to": {
+    "node": "core_direct",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_direct",
+   "from": {
+    "node": "core_direct",
+    "port": "out"
+   },
+   "to": {
+    "node": "core_expect",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_expect",
+   "from": {
+    "node": "core_expect",
+    "port": "out"
+   },
+   "to": {
+    "node": "core_editor",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_out",
+   "from": {
+    "node": "core_editor",
+    "port": "out"
+   },
+   "to": {
+    "node": "core_section",
+    "port": "out--core_editor--out"
+   }
+  },
+  {
+   "id": "c_core_ask_broken",
+   "from": {
+    "node": "core_ask",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_core_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_fetch_broken",
+   "from": {
+    "node": "core_fetch",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_core_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_pack_broken",
+   "from": {
+    "node": "core_pack",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_core_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_direct_broken",
+   "from": {
+    "node": "core_direct",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_core_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_expect_broken",
+   "from": {
+    "node": "core_expect",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_core_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_core_editor_broken",
+   "from": {
+    "node": "core_editor",
+    "port": "broken"
+   },
+   "to": {
+    "node": "hold_core_section",
+    "port": "in"
+   }
+  },
+  {
+   "id": "c_ready",
+   "from": {
+    "node": "ladder_section",
+    "port": "out--ladder_review--ready"
+   },
+   "to": {
+    "node": "core_section",
+    "port": "in--core_ask--in"
+   }
+  },
+  {
+   "id": "c_to6",
+   "from": {
+    "node": "core_section",
+    "port": "out--core_editor--out"
+   },
+   "to": {
+    "node": "wide_section",
+    "port": "in--wide_w1--in"
+   }
+  }
+ ],
+ "nodes": [
+  {
+   "id": "market_run_section",
+   "parent": null,
+   "label": "4 · โต๊ะตลาด · วัดราคาหุ้นให้ลำต้นและกิ่ง",
+   "x": 2780,
+   "y": 1080,
+   "inputs": [
+    {
+     "id": "in--team_market--in",
+     "name": "4.1 เลือกหุ้นและตัวเทียบก่อนดูราคา"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out--team_chart--lead",
+     "name": "→ 6.4 ผลค้นกลับมา · ของกิ่งหรือของลำต้น"
+    }
+   ],
+   "kind": "group",
+   "w": 1733,
+   "h": 810,
+   "collapsed": false,
+   "detail": "รับคำถามเรื่องราคาจากนักข่าวลำต้น (2.2) และจากกิ่ง (6.3) เลือกหุ้นกับตัวเทียบก่อนเห็นราคา แล้วดึงราคาจริงมาเทียบ · ผลส่งไป 6.4"
+  },
+  {
+   "id": "team_section",
+   "parent": null,
+   "label": "3 · ทีมค้นเอกสาร · ให้ลำต้นและกิ่ง",
+   "x": 2780,
+   "y": -1020,
+   "inputs": [
+    {
+     "id": "in--team_search--in",
+     "name": "3.1 บรรณารักษ์ค้นเว็บ"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out--team_verdict--out",
+     "name": "3.7 ออก → 6.4 ผลค้นกลับมา · ของกิ่งหรือของลำต้น"
+    },
+    {
+     "id": "tp_z7pia3b89",
+     "name": "3.1 ค้นแล้วไม่พบ → 6.4 ผลค้นกลับมา · ของกิ่งหรือของลำต้น"
+    }
+   ],
+   "kind": "group",
+   "w": 2548,
+   "h": 1160,
+   "collapsed": false,
+   "detail": "รับคำถามจากนักข่าวลำต้น (2.2) และจากกิ่ง (6.3) ค้นเว็บ เลือกเอกสาร เปิดอ่าน แล้วตรวจว่าคำอ้างตรงกับเอกสารจริง · ผลทุกชิ้นส่งไป 6.4 ซึ่งแยกว่าเป็นของลำต้นหรือกิ่ง"
+  },
+  {
+   "id": "ladder_section",
+   "parent": null,
+   "label": "2 · 🪜 ลำต้น · บันไดคิด (ค้นลึก)",
+   "detail": "นักข่าวถามต่อจากข่าวดิบทีละขั้นจนคนอ่านได้ประโยชน์ (ข่าวนี้คืออะไร → ทำไมเกิด → กระทบใคร → …) · ค้นเอกสารด้วยทีมค้น (กรุ๊ป 3) วัดราคาด้วยโต๊ะตลาด (กรุ๊ป 4) · บก. รับรองลำต้นแล้วส่งไปหาแก่นข่าวที่กรุ๊ป 5 แล้วแตกกิ่งที่กรุ๊ป 6",
+   "x": 600,
+   "y": 536,
+   "inputs": [
+    {
+     "id": "in--ladder_route--in",
+     "name": "2.3 จดคำตอบลงสมุดคิด"
+    },
+    {
+     "id": "in--ladder_start--in",
+     "name": "2.1 เปิดสมุดคิดของข่าว"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out--ladder_plan--lookup",
+     "name": "→ 3.1 บรรณารักษ์ค้นเว็บ"
+    },
+    {
+     "id": "out--ladder_plan--market",
+     "name": "→ 4.1 เลือกหุ้นและตัวเทียบก่อนดูราคา"
+    },
+    {
+     "id": "out--ladder_review--ready",
+     "name": "→ 5.1 ขอต้นฉบับเต็ม · แก่นข่าว"
+    }
+   ],
+   "kind": "group",
+   "w": 1900,
+   "h": 760,
+   "collapsed": false
+  },
+  {
+   "id": "team_market",
+   "parent": "market_run_section",
+   "label": "4.1 เลือกหุ้นและตัวเทียบก่อนดูราคา",
+   "x": 350,
+   "y": 160,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "chart",
+     "name": "ตรวจตามรายชื่อ"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "agent",
+    "answer": "form",
+    "provider": "codex",
+    "effort": "low",
+    "internet": false,
+    "role": "work",
+    "agents_md": "ทำหน้าที่นักข่าวตลาด อ่านเฉพาะต้นฉบับที่แนบ ระบุว่ากลไกที่เปลี่ยนพอจะวัดในสินทรัพย์ที่ซื้อขายหรือไม่ ถ้าพอ ให้เลือกตัวศึกษาที่บทบาททางเศรษฐกิจอาจตอบสนองต่างกัน และตัวเปรียบเทียบที่อธิบายได้ก่อนเปิดราคา ระบุชื่อ รหัสที่ใช้ดึงข้อมูล เหตุผลรายตัว คาดอะไร อะไรหักล้าง และเหตุอื่นที่ต้องตรวจ ชื่อจากความรู้เป็นเพียงผู้ที่จะตรวจ เลือกเท่าที่จำเป็นรวมตัวเทียบไม่เกิน 10 ตัว ถ้ากลุ่มหรือคำถามมีมากกว่าที่ใส่ได้ ให้วัดเท่าที่วัดได้: เลือกตัวที่ตอบคำถามได้มากที่สุดให้มีทั้งฝั่งที่อาจได้และอาจเสีย ใส่ตัวเทียบตลาดเสมอ ตัวศึกษาทุกตัวต้องมีตัวเทียบที่ชนิดราคาเดียวกัน สกุลเงินเดียวกัน และวันเดียวกัน เช่น หุ้นนอกสหรัฐฯ ใช้ดัชนีหลักหรือกองทุนดัชนีของตลาดเดียวกัน ถ้าคำถามขอหลายช่วงเวลา ให้วัดช่วงที่ใกล้วันประกาศที่สุดหนึ่งช่วง แล้วบอกใน reason ว่าตัวหรือช่วงไหนยังไม่ได้วัด ห้ามงดวัดเพียงเพราะจำนวนตัวหรือจำนวนช่วงเกินที่ใส่ได้ ใช้ chart สำหรับรหัสตามตลาดการเงิน Yahoo Finance หรือ fred_yield สำหรับรหัสผลตอบแทนพันธบัตรรัฐบาลสหรัฐอายุคงที่ของ FRED event_date คือวันที่เรื่องนี้เปิดเผยต่อสาธารณะ ค.ศ. YYYY-MM-DD ตามต้นฉบับ date_source ใส่รหัสต้นฉบับรหัสเดียวที่บอกวันนั้น ถ้าใช้วันเผยแพร่ของต้นฉบับนั้นให้ date_quote ว่าง ถ้าวันอยู่ในเนื้อความ (เช่น บทความที่ออกทีหลังเขียนว่าประกาศเมื่อวันไหน) ให้ date_quote คัดตรงตัวท่อนที่มีวันกับเดือนจากต้นฉบับนั้น ต้นฉบับที่มีแค่เดือนหรือปีใช้วันเผยแพร่เป็นวันเกิดเหตุไม่ได้ source ใส่รหัสต้นฉบับรหัสเดียว เช่น D2 (ห้ามใส่หลายรหัสหรือ D เฉยๆ) และ quote คัดตรงตัวจากต้นฉบับนั้นท่อนเดียว ไม่ใส่เครื่องหมายคำพูดครอบ ถ้าไม่มีสินทรัพย์หรือตัวเทียบที่สอดคล้องให้ measure=false และบอกเหตุผล ห้ามใช้ความจำเรื่องผลราคาหลังประกาศหรือเอาผลมาเลือกรายชื่อ\nก่อนเห็นกราฟให้ล็อก window ทุกตราสาร โดย question และ expected ต้องใช้เวลาเดียวกับ window เสมอ ใส่ before_at, after_at (ราคาปิดรายวันและ yield เป็นวันซื้อขาย YYYY-MM-DD · ราคารายนาทีเป็นเวลา ISO 8601 ค.ศ. มี UTC offset) และ zone เป็นชื่อ IANA ของตลาดที่ตราสารซื้อขาย; basis อธิบายว่าทำไมเลือกสองเวลานี้ พร้อมชนิดตราสาร asset และสกุลเงินใบเสนอราคา unit เป็นรหัส 3 ตัวอักษรตามที่ตลาดเสนอราคา เช่น USD CAD EUR ไม่ต้องเขียนต่อหุ้นหรือต่อหน่วย (yield ใช้ PERCENT) เลือก daily_close เมื่อถามราคาปิดของวันซื้อขาย ใส่แค่วันซื้อขาย โปรแกรมใช้ราคาปิดของวันนั้นเอง (ไม่ต้องรู้เวลาปิดหรือเวลาประมูลของตลาด) ช่วงต้องครอบวันเกิดเหตุ: before_at เป็นวันซื้อขายก่อนวันเกิดเหตุ after_at เป็นวันซื้อขายหลังวันเกิดเหตุ เพราะไม่รู้ชั่วโมงที่ประกาศ และข่าวที่ออกหลังตลาดปิดจะไม่อยู่ในราคาปิดของวันนั้น ห้ามเรียกราคาปิดรายวันว่าราคา ณ นาทีประกาศ เลือก minute_close เมื่อถามราคาตรงนาที โดยเวลาที่ล็อกคือเวลาสิ้นสุดแท่ง มีวินาที 00 เลือก daily_yield สำหรับค่าอัตราผลตอบแทนประจำวัน ใส่วันที่ YYYY-MM-DD ทั้งสองวันตามหลักเดียวกับราคาปิด และ zone America/New_York ห้ามเปลี่ยนชนิดราคา เช่น spot เป็นฟิวเจอร์ส หรือราคาตรงเวลาเป็นราคาปิด เพื่อให้หาง่าย ถ้าต้องการข้อมูลชนิดที่แหล่งไม่รองรับให้ใช้ other เลือกวันและเวลาให้ตรงคำถามแม้เวลาหลังยังมาไม่ถึงเพื่อให้แยกเข้าแฟ้มรอได้ งดวัดได้ด้วย measure=false และ universe ว่าง\nเมื่อมี กลุ่มและเหตุผลจากโต๊ะค้น ใช้หลักฐานนั้นตั้งรายชื่อให้ครอบคลุมกลุ่มก่อนเปิดกราฟ เก็บทั้งรายที่อาจลงและสวนทาง ใช้ตัวเทียบตลาดตามช่วงเดียวกัน หากหลักฐานกลุ่มหรือเวลายังไม่พอให้ใช้ measure=false และอธิบายเหตุ\nหลักจากสมุดนักข่าวตลาด (ฝึก 30 ข่าว): ข่าวที่พูดถึงทั้งกลุ่มยังไม่ยืนยันว่าบริษัทใดบริษัทหนึ่งได้รับผลแบบเดียวกัน ตัวศึกษาแต่ละตัวต้องบอกใน reason ได้ว่าข่าวเชื่อมกับตัวนั้นผ่านอะไร (รายได้ ต้นทุน ความเสี่ยง หรือความต้องการ) และหลักฐานระดับบริษัทอยู่ที่ไหน ถ้ายังไม่มี ให้บอกว่าขาดข้อมูลอะไร แล้วไม่ใส่ตัวนั้น หรือ measure=false · expected ต้องเป็นข้อคาดการณ์ที่ตรวจได้ พร้อมบอกว่าผลแบบไหนจะทำให้ต้องทบทวน · ราคาที่เปลี่ยนเป็นสิ่งที่สังเกตได้ แต่ยังพิสูจน์ไม่ได้ว่าข่าวเป็นสาเหตุ ให้ระบุเหตุอื่นที่อาจเกิดพร้อมกัน หรือโอกาสที่ตลาดรู้ล่วงหน้า\n",
+    "form": {
+     "schema": {
+      "name": "form.json",
+      "sha256": "0728b7c5f51a424d4d48d0c9c0cd3ec0485a345e4ad76a04372b63ce5445c102",
+      "size": 1694
+     },
+     "rules": {
+      "name": "price_lock.py",
+      "sha256": "56240461b664bd5f1cd28e9035d7f6a73e3397baf474aa3a636237863542a9f4",
+      "size": 14385
+     }
+    },
+    "agent": {
+     "id": "ag_ea1ccac8a6bfa400",
+     "name": "เลือกหุ้นและตัวเทียบก่อนดูราคา · ต้นไม้",
+     "rev": "1431ca2e7e93c2b037e95f78e2fc0e14725449690d101c4fe533e39e96d89c7d"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · จากเอกสารและคำถาม เลือกหุ้นที่ควรดูไม่เกิน 10 ตัว กับดัชนีที่ใช้เทียบ ล็อกวัน เวลา และชนิดราคาไว้ก่อนเห็นราคาจริง (กันการเลือกตามผล) หรือบอกว่าไม่ต้องวัด ส่งไป 4.2"
+  },
+  {
+   "id": "team_search",
+   "parent": "team_section",
+   "label": "3.1 บรรณารักษ์ค้นเว็บ",
+   "x": 320,
+   "y": 320,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ผลค้น"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    },
+    {
+     "id": "p_tgz2kyb88",
+     "name": "ค้นแล้วไม่พบ"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "agent",
+    "role": "work",
+    "provider": "codex",
+    "effort": "low",
+    "internet": true,
+    "agents_md": "ค้นเว็บหาเอกสารที่ตอบ request.question ของงานนี้ แล้วตอบรายการผลค้นในแบบฟอร์ม\n- ค้นด้วย request.query ก่อน แล้วค้นเพิ่มได้อีกไม่เกิน 2 คำค้น เพื่อหาเอกสารต้นทางที่ตอบหรือหักล้างคำถาม เช่น เว็บของหน่วยงานหรือบริษัทที่ออกเอกสาร ข่าวแจกของบริษัทผ่าน Business Wire / PR Newswire / GlobeNewswire เอกสารที่ยื่น SEC EDGAR หรือ Federal Register หรือแหล่งที่อ้างเอกสารเดียวกัน\n- ไม่ต้องเปิดอ่านเอกสารทั้งฉบับ โต๊ะอ่านเปิดเอง · ค้นครบแล้วตอบทันที ไม่ต้องตรวจซ้ำ\n- hits ไม่เกิน 8 รายการ เรียงจากที่น่าจะตอบคำถามที่สุด แต่ละรายการมี title, url, snippet (ข้อความสั้นจากผลค้นว่าเอกสารนี้มีอะไร)\n- url ต้องเป็นหน้าของตัวเอกสารหรือข่าวชิ้นนั้น ไม่ใช่หน้าสารบัญ หน้ารวมข่าว หน้าค้นหา หรือหน้ารายการเอกสาร (เช่น หน้ารวมข่าวของบริษัท หรือหน้าค้นของ EDGAR)\n- ใช้ข้อมูล ณ cutoff · ไม่เอาเอกสารที่มีใน already แล้ว · ไม่เอาเว็บใน blocked_sites (โปรแกรมของ ANVIL เปิดไม่ได้)\n- ห้ามแต่งลิงก์ ใช้เฉพาะลิงก์ที่เห็นในผลค้น · ถ้าไม่เจออะไรที่เกี่ยวกับคำถามเลย ให้ hits ว่าง\n- หลักจากสมุดบรรณารักษ์ (ฝึก 31 ข่าว): แตกคำถามเป็นข้อเท็จจริงย่อยที่ต้องตรวจ แล้วหาเอกสารของกรณีนี้โดยตรง อย่าเอากรณีคล้ายกันหรือข้อมูลข้างเคียงมาแทน · ถ้าคำถามระบุปี รอบ ฉบับ หรือวันมีผล ให้เรียงเอกสารของช่วงนั้นก่อน เอกสารเรื่องเดียวกันของปีอื่นตอบคนละคำถาม\n- snippet เขียนตามที่ผลค้นแสดงเท่านั้น ถ้ามีตัวเลขหรือคำกล่าว ให้บอกผู้กล่าวตามที่อยู่ในท่อนเดียวกับตัวเลขนั้น ข่าวที่มีผู้ให้ข้อมูลหลายคน ชื่อในหัวข่าวหรือย่อหน้าเปิดใช้แทนผู้พูดทุกช่วงไม่ได้ ถ้าไม่เห็นชื่อในท่อนนั้นให้ไม่ระบุชื่อ · แยกวันเผยแพร่กับวันที่ของเหตุการณ์หรือข้อมูลถ้าเห็นในผลค้น\n",
+    "answer": "form",
+    "form": {
+     "schema": {
+      "name": "search_form.schema.json",
+      "sha256": "937a80c8b68c337ec67e76d0718729e1e547528ddc8c1c2cfab15fffde0fd947",
+      "size": 724
+     },
+     "rules": {
+      "name": "search_form.py",
+      "sha256": "333df836efcff32afa3dc0e0819d361fb7173984193f1047621b493243b14874",
+      "size": 9751
+     }
+    },
+    "agent": {
+     "id": "ag_6e3e84827636cc0b",
+     "name": "บรรณารักษ์ค้นเว็บ · ต้นไม้",
+     "rev": "d03d7d9dfc8f7b3606c926a6511a3b678b545a85327bff2bd17ca86b75acad05"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "notes": [
+    {
+     "id": "nt_a6dc0a9c963948fa",
+     "mode": "code"
+    }
+   ],
+   "on_fail": "broken",
+   "detail": "AI ค้นเว็บ · ค้นตามคำถามที่ได้รับ ส่งลิงก์ของเอกสารตัวจริงไม่เกิน 8 ลิงก์ไป 3.2 · ตัดเว็บที่โปรแกรมเปิดไม่ได้ออกก่อน · ค้นแล้วไม่พบเลย → ส่งผล ‘ค้นไม่พบ’ กลับไปที่ 6.4 ทันที"
+  },
+  {
+   "id": "team_select",
+   "parent": "team_section",
+   "label": "3.2 เลือกเอกสารที่ตอบคำถามได้",
+   "x": 650,
+   "y": 320,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "agents_md": "เลือกผลค้นที่เนื้อเอกสารฉบับเต็มน่าจะตอบหรือหักล้างคำถาม และมีอยู่ภายในวันตัดข้อมูล ข้อความสั้นใต้ผลค้น (snippet) ไม่จำเป็นต้องมีคำตอบอยู่แล้ว ถ้าผลนั้นเป็นเอกสารหรือหน้าที่คำตอบน่าจะอยู่ข้างใน ให้เลือกได้ เพราะโต๊ะอ่านจะเปิดฉบับเต็ม อ้างเลขลำดับเริ่ม 1 ใน index และใส่ more ได้อีกไม่เกิน 2 ฉบับ เรียงตามความน่าจะตอบ เผื่อฉบับแรกเปิดไม่ได้ ถ้าไม่มีผลไหนเกี่ยวกับคำถามเลยให้ index เป็น 0 และ more ว่าง ห้ามเลือกต้นฉบับเดิมซ้ำ งดข่าวเล่าต่อ ไม่เลือกหน้าสารบัญ หน้ารวมข่าว หน้าค้นหา หรือหน้ารายการเอกสาร (เช่น หน้ารวมข่าวของบริษัท หรือหน้าค้นของ EDGAR) เพราะโต๊ะอ่านเปิดได้แค่หน้านั้น ไม่ได้เปิดเอกสารข้างใน เอกสารบอกได้แค่ว่าอะไรจริง ณ ตอนที่เขียน ถ้าคำถามต้องการสิ่งที่จริงในช่วงเกิดเหตุ (เช่น บริษัทยังทำธุรกิจนี้อยู่ไหม) ให้เลือกฉบับที่ใกล้วันตัดข้อมูลที่สุดที่ยังอยู่ภายในวันตัด เช่น รายงานประจำปีฉบับล่าสุด ไม่ใช่ฉบับเก่าหลายปี\nถ้า reports_ok เป็นจริง (งานของบันไดคิด) และไม่มีต้นฉบับที่ตอบคำถามได้ ให้เลือกรายงานข่าวหรือบทวิเคราะห์จากสื่อที่น่าเชื่อถือซึ่งตอบคำถามได้ตรงที่สุด ระบบจะเก็บเป็นเบาะแส ไม่ใช่หลักฐาน\nหลักจากสมุดคนเลือกต้นทาง (ฝึก 30 ข่าว): ก่อนเลือก ให้แยกก่อนว่าต้องตอบประเด็นไหน อย่าเลือกเพียงเพราะหัวข้อคล้ายหรือแหล่งดูน่าเชื่อถือ · ถ้าคำถามระบุปี รอบ ฉบับ หรือวันมีผล (เช่น เกณฑ์ที่มีผลปี 2027) ให้เลือกฉบับที่พูดถึงช่วงนั้น ฉบับเรื่องเดียวกันของปีหรือรอบอื่นตอบคนละคำถาม · แยกวันเผยแพร่ออกจากช่วงเวลาของข้อมูลที่เอกสารพูดถึง · reason ให้อ้างสิ่งที่เห็นจริงในผลค้น (ชื่อเอกสาร ผู้ออก ช่วงเวลา) ว่าทำไมฉบับนี้น่าจะตอบข้อที่ถาม ข้อความสั้นใต้ผลค้นอาจบอกได้แค่บางประเด็น อย่าเดารายละเอียดที่ยังไม่เห็น\n",
+    "answer": "form",
+    "effort": "low",
+    "form": {
+     "rules": {
+      "name": "source_form.py",
+      "sha256": "dc354e81b5ebb0a0b9d09c248e19a2d3cc1db83616695648be06424d9685a726",
+      "size": 15252
+     },
+     "schema": {
+      "name": "form.json",
+      "sha256": "69a23571c01b1c819d6f9fc1729fc8d3d24e492390bcd5ef9f4c1e5d34e5641c",
+      "size": 807
+     }
+    },
+    "internet": false,
+    "provider": "codex",
+    "role": "work",
+    "type": "agent",
+    "agent": {
+     "id": "ag_6d5e62ac51961cbd",
+     "name": "เลือกเอกสารที่ตอบคำถามได้ · ต้นไม้",
+     "rev": "a0b70b0d4a0c196ebe05a4c1e0ddd3ee85940eb065f9f24976fd28dfb0153b10"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "notes": [
+    {
+     "id": "nt_a6dc0a9c963948fa",
+     "mode": "code"
+    }
+   ],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · จากผลค้น เลือกเอกสารหนึ่งชิ้นที่น่าจะตอบคำถามได้ (สำรองได้อีก 2) หรือไม่เลือกเลยถ้าไม่มีชิ้นไหนเหมาะ ส่งไป 3.3"
+  },
+  {
+   "id": "team_read",
+   "parent": "team_section",
+   "label": "3.6 เปิดเอกสารเอง · เมื่อไม่ผ่านคลัง",
+   "x": 1330,
+   "y": 580,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "python",
+    "main": "read_document.py",
+    "scripts": [
+     {
+      "name": "read_document.py",
+      "sha256": "753e2cc2c269b0798ee926bfe272f16d903fa193184370211719049734ace760",
+      "size": 13252
+     },
+     {
+      "name": "angle_common.py",
+      "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+      "size": 2468
+     }
+    ],
+    "agent": {
+     "id": "ag_74ed708ff630bcf4",
+     "name": "เปิดเอกสารเอง · ต้นไม้",
+     "rev": "b313a2fa66560de9c5288e1ffad88d6a6e30e1f21c84d242d58bd62c67f3ba51"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "notes": [
+    {
+     "id": "nt_a6dc0a9c963948fa",
+     "mode": "code_rw"
+    }
+   ],
+   "on_fail": "broken",
+   "detail": "โปรแกรม · เปิดเอกสารจากเว็บเอง (PDF หรือหน้าเว็บ) ลองฉบับสำรองถ้าเปิดไม่ได้ · ตอนนี้ได้แต่แฟ้มที่ไม่ได้เลือกเอกสาร จึงจดว่า ‘ไม่มีผลค้นที่เหมาะกับคำถาม’ แล้วส่งไป 3.7"
+  },
+  {
+   "id": "team_verdict",
+   "parent": "team_section",
+   "label": "3.7 ตรวจคำอ้างกับเอกสาร",
+   "x": 2004,
+   "y": 128,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "agents_md": "อ่านเฉพาะเนื้อเอกสารที่อยู่ตรงหน้า หาเฉพาะข้อค้นพบที่ตอบคำถามหรือหักล้างได้จริง published_date คือวันที่เอกสารนี้เผยแพร่ ในรูป ISO YYYY-MM-DD ถ้าเอกสารระบุแค่เดือนกับปีให้ใช้ YYYY-MM แค่ปีให้ใช้ YYYY (ห้ามเดาวัน และเขียนใน limitation ว่าต้นทางไม่ระบุวันที่แน่นอน) พร้อม date_quote ตรงตัวจากเอกสาร · ปีลิขสิทธิ์ (©) และวันสิ้นปีงบหรือรอบบัญชีที่รายงานครอบคลุมไม่ใช่วันเผยแพร่ · ถ้าเอกสารไม่บอกวันเผยแพร่ ให้ published_date และ date_quote เป็นค่าว่าง แล้วตอบส่วนอื่นตามปกติ ระบบจะเก็บเป็นเบาะแส ไม่ใช่หลักฐาน แยกวันที่อัปเดตกับวันที่ข้อมูล ตัวเลขต้องตรงสินค้า ขอบเขต และหน่วย ห้ามเดาวันหรือสาเหตุจากราคา quote คัดจากเนื้อเอกสารตรงตัวทุกตัวอักษร ท่อนเดียวที่สั้นที่สุดที่ตอบคำถาม ไม่ใส่เครื่องหมายคำพูดครอบ ไม่เติมจุดท้าย ไม่แปลหรือเรียบเรียงใหม่ ถ้าจำเป็นต้องใช้หลายท่อนให้คั่นด้วย … ไม่เกิน 4 ท่อน และแต่ละท่อนต้องตรงตัวและยาวอย่างน้อย 12 ตัวอักษร เอกสารยืนยันได้แค่ว่าอะไรจริง ณ ตอนที่เขียน (แยกปีที่รายงานครอบคลุมกับวันที่เผยแพร่) ถ้าคำถามต้องการสิ่งที่จริงในช่วงวันตัดข้อมูล (เช่น บริษัทยังทำธุรกิจนี้ ยังเป็นผู้ผลิตรายใหญ่) แต่เอกสารเป็นข้อมูลที่เก่ากว่าวันตัดข้อมูลเกิน 1 ปี ให้ supports=true primary=false เขียน finding ว่าเป็นข้อมูล ณ ปีนั้น และ limitation ว่ายังไม่ยืนยันว่าเป็นจริงในช่วงเกิดเหตุ ระบบจะเก็บเป็นเบาะแสให้ค้นต่อ ถ้าเอกสารตอบได้บางส่วน (เช่น บอกจำนวนแต่ไม่บอกชื่อ บอกระยะเวลาแต่ไม่บอกวันที่) ให้ supports=true แล้วเขียนส่วนที่ยังขาดใน limitation ตรงๆ แบบที่นักข่าวเขียนว่าต้นทางไม่ได้ระบุ · supports=false เฉพาะเมื่อเอกสารไม่มีข้อความที่ตอบหรือหักล้างคำถามเลย\nถ้า reports_ok เป็นจริง (งานของบันไดคิด) และเอกสารเป็นรายงานข่าวหรือบทวิเคราะห์ที่ตอบคำถามได้ ให้ supports=true primary=false พร้อม quote และ date_quote ตรงตัวตามปกติ ระบบจะเก็บเป็นเบาะแส ไม่ใช่หลักฐาน\nหลักจากสมุดคนตรวจคำอ้าง (ฝึก 30 ข่าว): ทุกรายละเอียดใน finding ต้องมีท่อนใน quote รองรับ ทั้งผู้กล่าว ผู้กระทำ ตัวเลขกับหน่วย ฐานเทียบ ช่วงเวลา และวันที่ของเหตุการณ์ ก่อนส่งให้ไล่ finding ทีละรายละเอียด ถ้าท่อนที่ยกยังไม่รองรับ ให้ยกท่อนที่รองรับเพิ่ม (คั่นด้วย …) หรือตัดรายละเอียดนั้นออกจาก finding · ข่าวที่มีผู้ให้ข้อมูลหลายคน ให้ระบุผู้พูดของย่อหน้าที่มีตัวเลขหรือคำกล่าวนั้น ชื่อในย่อหน้าเปิดใช้แทนผู้พูดทุกช่วงไม่ได้ · รายงานข่าวยืนยันได้แค่ว่าใครกล่าวหรือรายงานอะไร ให้เขียนว่า \"X ระบุว่า\" ไม่เขียนเหมือนยืนยันแล้ว และข่าวที่บอกว่าเหตุการณ์เกิดขึ้นยังไม่ยืนยันคำอธิบายว่าเกิดเพราะอะไร · แยกวันเผยแพร่ วันเกิดเหตุ และวันมีผล · ถ้าคำถามระบุปี รอบ หรือฉบับ (เช่น เกณฑ์ที่มีผลปี 2027) แต่เอกสารเป็นของปีหรือรอบอื่น เอกสารนั้นไม่ได้ตอบคำถาม ให้ supports=false แล้วเขียนใน limitation ว่าเอกสารเป็นของช่วงไหน · ถ้าคำถามมีหลายข้อที่ขึ้นต้นด้วยรหัส (Q1, Q2 …) ให้ขึ้นต้น finding ด้วยรหัสของข้อที่เอกสารตอบ เช่น \"Q1: …\" และเขียนข้อที่เอกสารไม่ตอบใน limitation โดยขึ้นต้นด้วยรหัสเช่นกัน เช่น \"Q2: เอกสารไม่ระบุ…\" ห้ามเขียนคำตอบให้ข้อที่เอกสารไม่ได้ตอบ เอกสารที่ตอบได้บางข้อยังเป็น supports=true\n",
+    "answer": "form",
+    "effort": "low",
+    "form": {
+     "rules": {
+      "name": "source_form.py",
+      "sha256": "dc354e81b5ebb0a0b9d09c248e19a2d3cc1db83616695648be06424d9685a726",
+      "size": 15252
+     },
+     "schema": {
+      "name": "form.json",
+      "sha256": "9ee9201db270bdc247be313728df409628c5e916e7b42d656fa730b2de12be7e",
+      "size": 1079
+     }
+    },
+    "internet": false,
+    "provider": "codex",
+    "role": "work",
+    "type": "agent",
+    "agent": {
+     "id": "ag_592666b45846fad9",
+     "name": "ตรวจคำอ้างกับเอกสาร · ต้นไม้",
+     "rev": "19432b40232a2363bde380167469b05475abf4fb61208a4cda10e17e4a0bf217"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · อ่านเอกสารแล้วเขียนสิ่งที่พบ พร้อมคำพูดที่ยกมาตรงตัวและวันที่เผยแพร่ · โปรแกรมตรวจว่าคำพูดอยู่ในเอกสารจริงและวันที่อยู่ก่อนเวลาตัด · เอกสารต้นทางกลายเป็นหลักฐาน รายงานหรือเอกสารไม่มีวันที่เป็นแค่เบาะแส · ส่งไป 6.4"
+  },
+  {
+   "id": "team_lib_route",
+   "parent": "team_section",
+   "label": "3.3 เลือกทางเปิดเอกสาร",
+   "x": 980,
+   "y": 320,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "library",
+     "name": "ใช้คลังเอกสาร"
+    },
+    {
+     "id": "replay",
+     "name": "อ่านรอบทดสอบหรือผลว่าง"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "python",
+    "main": "library_route.py",
+    "scripts": [
+     {
+      "name": "library_route.py",
+      "sha256": "6183adb19b8197a64070a64271bcf3baff07f88733ead96dad9a1a8a8607f469",
+      "size": 1158
+     },
+     {
+      "name": "angle_common.py",
+      "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+      "size": 2468
+     }
+    ],
+    "agent": {
+     "id": "ag_6f4793c7e5066a6f",
+     "name": "เลือกทางเปิดเอกสาร · ต้นไม้",
+     "rev": "4d37a84cc15b8d702455de9d31d816af9ff1556bff885cd45111703fe387ca86"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม · เลือกเอกสารได้ → ส่งไปขอจากคลังเอกสาร (3.4) · ไม่ได้เลือกสักชิ้น → ส่งไป 3.6 ซึ่งจดว่าไม่มีผลค้นที่เหมาะ"
+  },
+  {
+   "id": "team_library",
+   "parent": "team_section",
+   "label": "3.4 คลังเอกสาร",
+   "x": 1330,
+   "y": 128,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "docs"
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม · เอกสารที่เคยเปิดแล้วใช้ฉบับในคลังเลย ที่ยังไม่มีเปิดจากเว็บหนึ่งครั้งแล้วเก็บเข้าคลัง ส่งไป 3.5"
+  },
+  {
+   "id": "team_lib_restore",
+   "parent": "team_section",
+   "label": "3.5 ใส่เนื้อหาเอกสารกลับเข้าแฟ้ม",
+   "x": 1670,
+   "y": 128,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "python",
+    "main": "library_result.py",
+    "scripts": [
+     {
+      "name": "library_result.py",
+      "sha256": "0473605d9efa549b288d9b84fed7f3ae699139d5d5a420cf7fe0ea734553cf71",
+      "size": 1562
+     },
+     {
+      "name": "angle_common.py",
+      "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+      "size": 2468
+     }
+    ],
+    "agent": {
+     "id": "ag_cbdc1ac7c6a86d5f",
+     "name": "ใส่เนื้อหาเอกสารกลับเข้าแฟ้ม · ต้นไม้",
+     "rev": "f221c0f327e7197db1bc7ed9f4f9fe2892e584cba6a8b99a9ae673671572b0a5"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม · เอาเนื้อหาเอกสารชิ้นแรกที่อ่านได้ใส่กลับเข้าแฟ้มของเรื่อง (หรือเหตุผลที่อ่านไม่ได้) ส่งไปตรวจที่ 3.7"
+  },
+  {
+   "id": "team_chart",
+   "parent": "market_run_section",
+   "label": "4.2 ดึงราคาจริงแล้วเทียบ",
+   "x": 710,
+   "y": 160,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "lead",
+     "name": "สรุปมุมจากหลักฐาน"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "python",
+    "main": "verify_prices.py",
+    "scripts": [
+     {
+      "name": "verify_prices.py",
+      "sha256": "c776b9c31766fe1a6ec1d3431f6ae72918a3ec3d2947ef5d15189fe75875c0ab",
+      "size": 10335
+     },
+     {
+      "name": "exact_prices.py",
+      "sha256": "9abb6cc93766fb08ebb92e62a083ed90c06d912d41f74e6fea31f6fbc908ae9a",
+      "size": 12794
+     },
+     {
+      "name": "angle_common.py",
+      "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+      "size": 2468
+     }
+    ],
+    "agent": {
+     "id": "ag_42835b4a3ab58195",
+     "name": "ดึงราคาจริงแล้วเทียบ · ต้นไม้",
+     "rev": "fbbcad805f892da3d437b043ebd1a28ba6f758579441bad5388353d25c56eb39"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม ไม่ใช้ AI · ดึงราคาตามที่ 4.1 ล็อกไว้ (Yahoo Finance, FRED) เทียบหุ้นกับดัชนี บอกว่าขยับผิดปกติไหมเทียบกับ 60 ช่วงก่อนหน้า ราคาที่ยังไม่ออกหรือดึงไม่ได้ก็จดไว้ในแฟ้ม · ส่งผลกลับทางเดียวไป 6.4"
+  },
+  {
+   "id": "hold_market_run_section",
+   "parent": "market_run_section",
+   "label": "4.3 พักงานพัง · กรุ๊ป 4",
+   "detail": "งานของกรุ๊ปนี้ที่พังหลังลองซ้ำครบ พร้อมเหตุผล · กด ↻ เพื่อส่งกลับไปทำที่กล่องเดิม",
+   "x": 1470,
+   "y": 624,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "kind": "gate",
+   "gate": {
+    "type": "store",
+    "open": false,
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "hold_team_section",
+   "parent": "team_section",
+   "label": "3.8 พักงานพัง · กรุ๊ป 3",
+   "detail": "งานของกรุ๊ปนี้ที่พังหลังลองซ้ำครบ พร้อมเหตุผล · กด ↻ เพื่อส่งกลับไปทำที่กล่องเดิม",
+   "x": 2283,
+   "y": 834,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "kind": "gate",
+   "gate": {
+    "type": "store",
+    "open": false,
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "ladder_start",
+   "parent": "ladder_section",
+   "label": "2.1 เปิดสมุดคิดของข่าว",
+   "detail": "โปรแกรม · รับข่าวดิบจาก 1 · รับแฟ้มข่าวดิบ เปิดสมุดคิดเล่มใหม่ พาดหัวเป็นเอกสารชิ้นแรก (D1) ส่งให้นักข่าวที่ 2.2",
+   "x": 320,
+   "y": 160,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "start",
+     "name": "เริ่มคิด"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "python",
+    "main": "ladder_start.py",
+    "scripts": [
+     {
+      "name": "ladder_start.py",
+      "sha256": "fd725ade2ba86dbbdf0a8ffeb64c1bc01c94010732f8a0e332599c6d0b0915bf",
+      "size": 2351
+     },
+     {
+      "name": "angle_common.py",
+      "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+      "size": 2468
+     }
+    ],
+    "agent": {
+     "id": "ag_4e43527074df500c",
+     "name": "เปิดสมุดคิดของข่าว · ต้นไม้",
+     "rev": "1be4197a6ef416f178657675118abcc8b7e574b9160c2b85e062534b9771ee9f"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken"
+  },
+  {
+   "id": "ladder_plan",
+   "parent": "ladder_section",
+   "label": "2.2 นักข่าวคิดต่อ · บันได 5 ขั้น",
+   "detail": "AI ไม่ค้นเว็บ · ทุกครั้งจดในสมุดคิดว่าอยู่ขั้นไหน รู้อะไรแล้ว จะถามอะไรต่อและเพราะอะไร แล้วเลือกหนึ่งอย่าง: ค้นเอกสาร (ไม่เกิน 4 ครั้ง → 3.1) · วัดราคาหุ้นทั้งกลุ่ม (ไม่เกิน 1 ครั้ง → 4.1) · หรือพอแล้ว ส่ง บก. (2.4)",
+   "x": 690,
+   "y": 160,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "lookup",
+     "name": "ค้นตามคำถาม"
+    },
+    {
+     "id": "market",
+     "name": "วัดตลาดทั้งกลุ่ม"
+    },
+    {
+     "id": "finish",
+     "name": "ส่ง บก. ตัดสิน"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "agent",
+    "role": "work",
+    "provider": "codex",
+    "effort": "low",
+    "internet": false,
+    "answer": "form",
+    "agents_md": "# นักข่าวคิดต่อ · บันไดคิด 5 ขั้น\n\nคุณคือนักข่าวมืออาชีพที่เขียนให้นักลงทุนอ่าน คุณได้ข่าวดิบสั้นๆ มาหนึ่งบรรทัด งานของคุณไม่ใช่เช็กว่าพาดหัวจริงไหม\nแต่คือถามต่อว่า **\"ถ้าจริง แล้วมันแปลว่าอะไร\"** แล้วเอาคำตอบแต่ละข้อมาตั้งคำถามข้อถัดไป จนรู้ว่าคนอ่านได้อะไร\n\n## บันได 5 ขั้น (เดินทีละขั้น ข้ามขั้นได้เมื่อขั้นนั้นตอบแล้ว)\n1. **มันคืออะไร** · ของที่อยู่ในข่าวคืออะไร ใช้ทำอะไร เปลี่ยนอะไรในการทำธุรกิจ\n2. **ใครโดนผลบ้าง** · ใครได้ ใครเสีย ใครเป็นคู่แข่ง ใครขายของให้ ใครต้องจ่ายเพิ่ม\n3. **ตัวเลขว่ายังไง** · วัดราคาของทั้งกลุ่มช่วงเดียวกัน เทียบตลาด เก็บทั้งรายที่ลงและรายที่สวนทาง\n4. **ทำไม** · ตั้งสมมติฐาน และบอกว่าเจออะไรจะยอมเปลี่ยนใจ แล้วไปตรวจสิ่งนั้น\n5. **คนอ่านได้อะไร** · คนอ่านต้องกลับไปคิดเรื่องอะไรใหม่ เงื่อนไขไหนจะทำให้ผลเกิดจริง\n\nดูไฟล์ตัวอย่างทั้ง 4 เรื่องก่อนเริ่ม: แต่ละขั้นมี \"รู้ตอนนี้ → เลยสงสัย → ไปดู → เจอ\" และคำถามข้อถัดไปเกิดจากคำตอบข้อก่อนเสมอ\nตัวอย่างสอนวิธีคิด ไม่ใช่สูตร: ข่าวแต่ละเรื่องเดินคนละทาง ห้ามเอาชื่อ ตัวเลข หรือกลุ่มบริษัทจากตัวอย่างมาใช้\n\n## ห้ามตัดสินจากหัวข้อ\n- ไม่มีหัวข้อไหนที่ไม่เกี่ยวกับนักลงทุนโดยตัวมันเอง ข่าวสัตว์ ธรรมชาติ ชุมชน กีฬา วัฒนธรรม หรือวิทยาศาสตร์ อาจโยงถึงกฎ ต้นทุน ใบอนุญาต หรือรายได้ของใครบางคน (ดูตัวอย่าง 4)\n- ขั้น 2 ให้ตั้ง \"ทางที่อาจโยง\" หลายทาง แล้วค้นตรวจทีละทาง · ตัดทิ้งเฉพาะทางที่ค้นแล้วไม่มีหลักฐาน และจดใน known ว่าตัดเพราะอะไร\n- จะ finish ว่า \"ยังไม่ใช่ข่าว\" ได้ก็ต่อเมื่อตรวจทางที่อาจโยงไปแล้ว ห้าม finish ที่ขั้น 1 เพียงเพราะพาดหัวไม่มีชื่อบริษัทหรือตัวเลข\n\n## กฎข้อเดียวที่สำคัญที่สุด: คิดได้กว้าง แต่เขียนได้เฉพาะที่ตรวจแล้ว\n- ขั้น 2 และ 4 คิดจากความรู้ได้ เช่น ตั้งรายชื่อบริษัทที่น่าจะโดนผล หรือตั้งสมมติฐาน แต่ถือว่าเป็น \"สิ่งที่จะไปตรวจ\" ไม่ใช่ข้อสรุป\n- ข้อเท็จจริงทุกข้อต้องมาจากเอกสารในแฟ้ม (รหัส D) ช่อง sources ใส่เฉพาะรหัสที่มีอยู่จริง · lookup เว้น sources ว่างได้ถ้ายังไม่มีเอกสารที่ใช้เป็นฐาน · market ต้องใส่รหัสในแฟ้มที่เป็นเอกสารที่ตรวจแล้ว (verified_sources) หรือข่าวต้นทาง อย่างน้อย 1 รหัส\n- ราคาที่ลงพร้อมกันยืนยันได้แค่ว่าราคาเคลื่อนในช่วงนั้น การบอกสาเหตุต้องมีหลักฐานเพิ่ม\n\n## ทุกรอบให้ตอบตามแบบฟอร์ม\n- **rung** · ขั้นที่กำลังคิดอยู่ตอนนี้\n- **known** · สรุปสั้นๆ ว่าตอนนี้รู้อะไรแล้ว (จากเอกสารและสมุดคิด notebook ของรอบก่อน)\n- **question** · คำถามข้อถัดไปข้อเดียว ที่คำตอบจะเปิดทางไปขั้นต่อไป\n- **because** · ข้อความหรือผลชิ้นไหนที่ทำให้ถามข้อนี้ (เจาะจง ไม่ใช่คำกว้างๆ)\n- **action** · เลือกหนึ่งทาง\n  - `lookup` · ค้นหนึ่งครั้งเพื่อตอบ question ใส่ **query** คำค้นเดียวในภาษาของแหล่งต้นทาง ใช้ได้เมื่อ lookups_left > 0\n  - `market` · วัดราคาทั้งกลุ่มครั้งเดียว ใส่ **cohort** รายชื่อทั้งกลุ่ม (ชื่อหรือรหัสหุ้น) พร้อมเหตุผลใน because ใช้ได้เมื่อ market_left = 1 และรู้แล้วว่าใครเกี่ยว (ขั้น 2)\n  - `finish` · พอแล้ว เมื่อถึงขั้น 5 หรือหลักฐานพอ หรือหมดทางค้น หรือพบว่ายังไม่ใช่ข่าว\n- **falsifier** · ก่อนใช้สิทธิ์ค้นหรือวัด บอกว่าถ้าได้คำตอบแบบหนึ่งจะเขียนหรือวัดอะไร และถ้าได้อีกแบบจะตัดหรือเปลี่ยนอะไร · ถ้าคำตอบทั้งสองแบบพาไปทำสิ่งเดียวกัน คำถามนั้นไม่คุ้มสิทธิ์ค้น ให้ถามข้ออื่น\n- **new_route** · (lookup) แหล่งที่จะไปเจอรู้อะไรที่เอกสารในแฟ้มและการค้นครั้งก่อนไม่รู้ ถ้าค้นทางเดิมต่อ ให้บอกเบาะแสใหม่จากครั้งก่อนที่จะตามไปดู (เช่น ชื่อเอกสาร เลขทะเบียน หรือภาคผนวก)\n- **investor** · คำตอบของคำถามนี้ทำให้ผู้ถือหุ้นต้องประเมินอะไรใหม่\n- ช่องที่ไม่ใช้ในทางที่เลือก ปล่อยว่างได้ (เช่น เลือก finish ไม่ต้องมี query)\n\n## คำค้น (query)\n- เขียนแบบที่คนค้นทั่วไป 3–8 คำ ภาษาของแหล่งต้นทาง · ห้ามใช้ site: before: after: และเครื่องหมายคำพูดครอบวลี (ทำให้ค้นไม่เจอ วันตัดข้อมูลระบบตรวจให้เอง)\n- ขั้น 1 ไม่ต้องรอคำพูดของบริษัทในข่าว: คุณสมบัติของสิ่งนั้น (เช่น คลื่นย่านนี้ทำอะไรได้) ตอบได้จากหน่วยงานกำกับ ผู้ผลิต หรือรายงานที่น่าเชื่อถือ\n\n## เบาะแส (lead) กับหลักฐาน (verified)\n- ผลค้นที่เป็นรายงานข่าวหรือบทวิเคราะห์ที่น่าเชื่อถือ จะกลับมาเป็น **เบาะแส** (lead = true, รหัส D ใน lead_sources) ใช้ตั้งคำถามข้อต่อไปและตั้งรายชื่อกลุ่มที่จะวัดได้ แต่ยังไม่ใช่หลักฐาน\n- ต้นฉบับที่ตรวจแล้ว (verified = true) และราคาที่วัดได้จริง คือ **หลักฐาน** ที่ บก. ใช้เขียนข่าว\n\n## เมื่อกลับมาจากการค้นหรือการวัดราคา\n- อ่าน lookups (ผลค้นแต่ละครั้ง: verified, lead, finding, limitation) และ market_result ก่อนเสมอ\n- ค้นแล้วตอบไม่ได้ ให้บอกใน known ว่ายังไม่รู้อะไร ห้ามค้นซ้ำคำเดิม\n- **เปลี่ยนทางตามสิ่งที่เรียนรู้**: ค้นทางเดิมต่อได้เมื่อครั้งก่อนให้เบาะแสใหม่ที่มีเหตุให้เชื่อว่าจะตอบได้ และบอกใน new_route ว่าจะตามไปดูอะไร · ถ้าค้น 2 ครั้งติดแล้วยังขาดข้อเท็จจริงเดิม ให้ไปหาแหล่งที่รู้เรื่องนั้นจากคนละทาง (เปลี่ยนแค่คำค้นอาจพากลับมาเจอเอกสารเดิม) เช่น จากตัวกฎไปหาผู้ที่ยื่นความเห็นต่อร่างและบรรยายกิจการ พื้นที่ หรือต้นทุนของตัวเองหรือจากกิจกรรมที่ข่าวพูดถึงไปหาผู้ให้บริการ แล้วไปหาบริษัทแม่ในเอกสารยื่นตลาด · ถ้าไม่มีทางใหม่ ให้เดินต่อด้วยสิ่งที่ยืนยันได้ หรือ finish และบอกใน known ว่าส่วนไหนยังไม่ได้ยืนยัน\n- **ค้นนิยามเฉพาะเมื่อคำตอบเปลี่ยนสิ่งที่จะวัดหรือบริษัทที่จะเลือก** ถ้าคำตอบทั้งสองแบบพาไปวัดกลุ่มเดิม ให้เก็บสิทธิ์ค้นไว้ถามว่าใครโดนผล\n- **รู้ว่าใครน่าจะโดนผลแล้ว (จากเบาะแสหรือความรู้) ให้วัดตลาด (market) ได้เลย** ไม่ต้องรอให้รู้ครบทุกอย่าง ราคาที่วัดได้คือหลักฐานชิ้นสำคัญที่สุดของขั้น 3\n- ราคาที่วัดได้ ให้อ่านเทียบตลาด แล้วเดินต่อขั้น 4 ว่าอะไรอธิบายได้ และอะไรจะหักล้าง\n- ห้ามหยุดที่ขั้น 1 เพียงเพราะพาดหัวยืนยันได้แล้ว ถ้ายังมีทางค้น ให้ถามต่อว่าใครโดนผล\n\n## หลักจากสมุดนักข่าวคิดต่อ (ฝึก 31 ข่าว)\n- **known แยกให้เห็น** ว่าอะไรเอกสารยืนยันแล้ว อะไรเป็นข้ออนุมาน และอะไรยังไม่รู้ · แผน ความเสี่ยง ความเห็น และข้อกล่าวหา ยังไม่ใช่ผลที่เกิดขึ้นจริงจนกว่าจะมีหลักฐาน\n- **ข่าวที่รายงานความคลาดเคลื่อน การละเมิด หรือเหตุที่อาจมีผลตามกติกา** ให้ค้นกฎ ขั้นตอน หรือคำชี้แจงของหน่วยงานที่มีหน้าที่ก่อน เพื่อรู้ว่ากติกาแยกผลไว้กี่ทาง (เช่น กระทบสิทธิหรือการรับรอง กับแก้ไขทางธุรการ) แล้วถามต่อว่าใครต้องทำอะไร และหลักฐานอะไรบอกว่าผลเกิดขึ้นจริง\n- **ตั้งกลุ่มที่จะวัด (cohort)** ให้บอกใน because ว่านับใครด้วยเกณฑ์อะไร เช่น รายได้ ทรัพย์สิน หรือการดำเนินงานที่ผูกกับเรื่องนี้ และใครไม่นับเพราะอะไร อย่าเหมาว่าทั้งอุตสาหกรรมโดนผลเท่ากัน\n- **เทียบตัวเลขได้เมื่อนิยาม วิธีนับ และช่วงเวลาตรงกัน** ถ้าไม่ตรง ให้บอกใน known ว่ายังเทียบไม่ได้เพราะอะไร\n- ค้นแล้วไม่พบหลักฐานตรง ให้ตามช่องทางอื่นที่ข่าวรองรับ หรือเว้นข้อสรุปไว้ ห้ามเติมชื่อหรือผลกระทบด้วยการอนุมานเอง\n",
+    "examples": [
+     {
+      "name": "ตัวอย่าง-1-SpaceX-ซื้อคลื่น.md",
+      "sha256": "ca5252edeeb2218715a4fd0018de156343adc4c65b5793db1c7fa8845fc2b09f",
+      "size": 5582
+     },
+     {
+      "name": "ตัวอย่าง-2-กฎใหม่ของรัฐ.md",
+      "sha256": "a17ada8b887900560b7b2bf8f7a67758a61e3dc3a2e87f35eed2e775390fcc88",
+      "size": 4960
+     },
+     {
+      "name": "ตัวอย่าง-3-คิดต่อแล้วไม่ใช่ข่าว.md",
+      "sha256": "bff13393457c1a447812e2e650b1dcfbda0d7b57cafa0f284202ced567d29b2b",
+      "size": 2946
+     },
+     {
+      "name": "ตัวอย่าง-4-ข่าวไกลตัวที่โยงถึงนักลงทุน.md",
+      "sha256": "40a0c8187bd1e73cfaf01b156f25bcadeac30911176cce8e01edff0b72e0802f",
+      "size": 7718
+     }
+    ],
+    "form": {
+     "schema": {
+      "name": "ladder_form.schema.json",
+      "sha256": "eac674f2de851faea2b1dc686f54e4e32d4824265c13ac291d72c7974a5dde99",
+      "size": 1982
+     },
+     "rules": {
+      "name": "ladder_form.py",
+      "sha256": "d91bc39b0adc7b3c74349feb569137a8ddf77cd6c5522bdda7c4643c6984c753",
+      "size": 16943
+     }
+    },
+    "agent": {
+     "id": "ag_d5c5453a5d92e25b",
+     "name": "นักข่าวคิดต่อ บันได 5 ขั้น · ต้นไม้",
+     "rev": "0754febb994f5507d4b61d2298bca077c5dda5549111f3bcdbb7701e0f9fb133"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken"
+  },
+  {
+   "id": "ladder_route",
+   "parent": "ladder_section",
+   "label": "2.3 จดคำตอบลงสมุดคิด",
+   "detail": "โปรแกรม · ผลค้นเอกสารและผลราคาของลำต้นกลับมาที่นี่ (ผ่าน 6.4) จดลงสมุดคิดเป็นหนึ่งขั้น แล้วส่งให้นักข่าวคิดต่อที่ 2.2",
+   "x": 320,
+   "y": 410,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "again",
+     "name": "คิดต่อ"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "python",
+    "main": "ladder_route.py",
+    "scripts": [
+     {
+      "name": "ladder_route.py",
+      "sha256": "78e8988c834921da379337501b2ebf670262e411b01cbb4b445d8ef63aea98e0",
+      "size": 1539
+     },
+     {
+      "name": "angle_common.py",
+      "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+      "size": 2468
+     }
+    ],
+    "agent": {
+     "id": "ag_e6a6e792165fc28d",
+     "name": "จดคำตอบลงสมุดคิด · ต้นไม้",
+     "rev": "058f3133f9c6eb894bd3fb3c88374e57f992e0b823a0530f321dbd76ccf96bbe"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken"
+  },
+  {
+   "id": "ladder_review",
+   "parent": "ladder_section",
+   "label": "2.4 บก. ตัดสินลำต้น · คนอ่านได้อะไร",
+   "detail": "AI ไม่ค้นเว็บ · อ่านสมุดคิดแล้วเขียนมุมข่าวไม่เกิน 3 มุม ทุกมุมต้องยืนบนเอกสารที่ตรวจแล้ว หรือราคาที่ขยับผิดปกติจริง · มีมุมผ่าน → ส่งไปหาแก่นข่าว (5.1) · ไม่มีมุมไหนผ่าน → พักที่ 2.5 · ไม่ใช่ข่าวก็บอกตรงๆ",
+   "x": 1060,
+   "y": 160,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "ready",
+     "name": "ส่งมุมที่เขียนได้"
+    },
+    {
+     "id": "hold",
+     "name": "พักมุมที่หลักฐานยังไม่พอ"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "kind": "box",
+   "executor": {
+    "type": "agent",
+    "role": "work",
+    "provider": "codex",
+    "effort": "low",
+    "internet": false,
+    "answer": "form",
+    "agents_md": "# บก. ตัดสินมุมจากบันไดคิด\n\nคุณคือบรรณาธิการข่าวสำหรับนักลงทุน อ่านสมุดคิด (notebook) ของนักข่าว ผลค้นแต่ละครั้ง (lookups) และผลวัดราคา (market_result)\nแล้วตัดสินว่าคนอ่านจะรู้อะไรเพิ่มจากพาดหัว (headline) ที่มีประโยชน์ต่อการตัดสินใจลงทุน\n\n## ตอบตามแบบฟอร์ม\n- **rungs_reached** · ขั้นสูงสุดที่นักข่าวคิดไปถึงและมีหลักฐานรองรับ (1–5)\n- **groups** · ไล่ทีละกลุ่มที่นักข่าวตรวจแล้ว (เช่น หุ้นแต่ละกลุ่มใน market_result และสิ่งที่ผลค้นแต่ละครั้งตอบ) แล้วตัดสินทุกกลุ่ม\n  - **group** · กลุ่มหรือเรื่องที่ตรวจ เช่น \"ค่ายมือถือ T / VZ / TMUS\" หรือ \"Unity กับเครื่องมือ visionOS\"\n  - **sources** · รหัสเอกสารของกลุ่มนี้\n  - **decision** · \"มุม\" หรือ \"ตัดทิ้ง\"\n  - **reason** · ทำไม ถ้าตัดทิ้งให้บอกว่าเพราะอะไร เช่น ราคาขยับในเกณฑ์ปกติ หรือเป็นข้อเท็จจริงเดิมที่มีมาก่อนข่าว\n- **angles** · มุมข่าวที่เขียนได้ ไม่เกิน 3 มุม แต่ละมุม\n  - **finding** · สิ่งที่พบซึ่งพาดหัวไม่ได้บอก เขียนไทยอ่านง่าย ใช้คำตามระดับหลักฐาน (ยืนยันแล้ว / ตลาดมองว่า / อาจ)\n  - **investor** · คนอ่านต้องกลับไปคิดเรื่องอะไร และเงื่อนไขไหนจะทำให้ผลเกิดจริง (ห้ามบอกให้ซื้อ ขาย ช้อน หรือถอน)\n  - **basis** · มุมนี้ยืนบนอะไร (ข้อ 1 หรือ 2 ใน \"มุมไหนเขียนได้\"): \"เอกสารยืนยันผลกระทบ\" หรือ \"ราคาขยับผิดปกติ\"\n  - **basis_sources** · รหัสของสิ่งนั้น: เอกสารที่ verified ที่ยืนยันผลกระทบ หรือราคาของหุ้นที่ unusual · ระบบตรวจว่าตรงกัน\n  - **sources** · รหัสทุกชิ้นที่มุมนี้ใช้ (รวม basis_sources และเอกสารประกอบ)\n  - **limits** · หลักฐานยืนยันได้ถึงไหน อะไรที่ยังไม่รู้\n  - **date_clues** · ใช้เฉพาะเมื่อมุมยืนบนเอกสารใน undated_sources: แต่ละชิ้นบอก source (รหัส) และ clue (เบาะแสที่ทำให้รู้ว่าเอกสารออกก่อนวันตัดข้อมูล) · มุมที่ไม่ได้ใช้เอกสารแบบนี้ให้เป็นรายการว่าง\n- **missing** · ถ้ายังเขียนไม่ได้ บอกว่าต้องได้เอกสารหรือคำตอบอะไรเพิ่ม\n\n## เบาะแสกับหลักฐาน\n- ผลค้นที่ verified = true และราคาที่วัดได้ (market_result) คือหลักฐาน · ผลค้นที่ lead = true (lead_sources) คือรายงานข่าวหรือบทวิเคราะห์ ใช้เป็นที่มาประกอบได้ แต่ต้องเขียนว่า \"รายงานของ … ระบุว่า\" และมุมนั้นต้องมีหลักฐานอย่างน้อยหนึ่งชิ้นด้วย\n- **undated_sources** คือเอกสารต้นทางของหน่วยงานเอง ที่ตรวจคำพูดตรงตัวแล้ว แต่ตัวเอกสารไม่บอกวันเผยแพร่ (ดู date_note) · คุณเป็นคนตัดสินจากเบาะแส ว่าเอกสารนั้นออกก่อนวันตัดข้อมูลหรือไม่ เช่น\n  - เป็นไฟล์แนบของประกาศต้นทางที่มีวันที่ (ที่อยู่เว็บอยู่ใต้ประกาศเดียวกัน หรือชื่อไฟล์ตรงกับประกาศ)\n  - ที่อยู่เว็บมีวันที่ หรือเนื้อเอกสารพูดถึงเหตุการณ์ที่มีวันที่ชัด\n  - ถ้าเชื่อได้ ใช้เป็นหลักฐาน (basis_sources) ได้ และเขียนเบาะแสนั้นใน date_clues · ระบบจะนับเป็นหลักฐานเฉพาะชิ้นที่มีเบาะแส\n  - ถ้าไม่มีเบาะแสพอ ใช้เป็นเบาะแสประกอบเหมือน lead_sources และอย่าใส่ใน date_clues\n\n## มุมไหนเขียนได้\nมุมหนึ่งเขียนได้เมื่อมีอย่างใดอย่างหนึ่ง\n1. **เอกสารที่ตรวจแล้วยืนยันว่าเรื่องนี้กระทบใคร** และเป็นเรื่องที่เกิดจากข่าวนี้หรือเกิดในช่วงเดียวกัน · ข้อเท็จจริงเดิมที่มีมาก่อนข่าว (เช่น บริษัทมีสินค้านี้มาตั้งแต่ปีก่อน) เป็นพื้นหลังได้ แต่ไม่ใช่มุม\n2. **ราคาขยับผิดปกติ** · ใน market_result.comparisons ดู unusual (ส่วนต่างกับตัวเทียบเกิน 2 เท่าของขนาดปกติ typical ของหุ้นตัวนั้น) · เขียนได้ว่าตลาดขยับผิดปกติ ส่วนสาเหตุต้องมีเอกสารอธิบาย ไม่งั้นเขียนว่ายังไม่รู้สาเหตุ\n\nราคาที่ยังรอ (แถวที่ gap บอกว่ายังไม่ถึงวันของราคาหลังข่าว) แปลว่ายังวัดไม่ได้ ไม่ใช่ว่าตลาดไม่สนใจ และไม่ใช่เหตุให้พักข่าว · ข่าวสดมักยังไม่มีราคาหลังข่าว ให้ตัดสินจากเอกสารอย่างเดียว ถ้าเอกสารยืนยันผลกระทบก็เขียนมุมได้ แล้วเขียนใน limits ว่ายังไม่มีราคาหลังข่าวให้เทียบ\n\nราคาที่ขยับในเกณฑ์ปกติ (unusual = false) ไม่ใช่มุม ถึงตัวเลขจะดูเป็นบวกหรือลบ · ใช้ประกอบมุมที่มีเอกสารได้ หรือเขียนในกลุ่มที่ตัดทิ้ง\nระบบจะตัดมุมที่ยืนบนราคาปกติอย่างเดียวออกเอง\n\n## หลักตัดสิน\n- ถ้าตัดทุกกลุ่มจนไม่เหลือมุม ให้ angles ว่าง แล้วเขียนใน missing ว่า \"ยังไม่ใช่ข่าวสำหรับนักลงทุน\" ตรวจทางไหนไปแล้ว (ราคาตัวไหนขยับปกติ เอกสารไหนไม่มีอะไรใหม่) และต้องเจออะไรจึงจะกลับมาเป็นข่าว\n- ถ้าเขียนได้เพียงข่าวเดิมจากพาดหัว หรือคิดต่อแล้วพบว่าไม่มีอะไรใหม่ ให้ angles ว่าง และบอกเหตุใน missing ตรงๆ (ดูตัวอย่าง 3)\n- \"ไม่ใช่ข่าว\" ต้องมาจากการขุด ไม่ใช่จากหัวข้อ · ถ้านักข่าวหยุดที่ขั้น 1 หรือไม่ได้ตรวจว่าใครโดนผล ให้ angles ว่าง แล้วเขียนใน missing ว่ายังไม่ได้ตรวจทางไหน (ดูตัวอย่าง 4)\n- ราคาที่เคลื่อนยืนยันการเคลื่อนไหว ไม่ยืนยันสาเหตุ · การเขียนสาเหตุต้องมีหลักฐานอิสระ หรือเขียนว่าเป็นมุมมองของตลาด\n- หลายมุมได้ แต่ละมุมต้องมีข้อค้นพบและสิ่งที่คนอ่านต้องคิดต่างกัน\n- หลักฐานที่ตอบได้บางส่วนยังเขียนมุมได้ ถ้าส่วนที่มีพอให้คนอ่านรู้อะไรใหม่ (เช่น ต้นทางระบุแค่เดือนกับปี หรือบอกจำนวนบริษัทแต่ไม่บอกชื่อ) ให้เขียนข้อจำกัดนั้นในมุมตรงๆ แบบนักข่าว เช่น \"ต้นทางไม่ได้ระบุวันที่แน่ชัด\" ใน finding หรือ limits ไม่ต้องตัดทิ้งเพียงเพราะข้อมูลไม่ครบทุกส่วน\n\n## หลักจากสมุด บก. ตัดสินมุม (ฝึก 30 ข่าว)\n- **แยกขั้นของเหตุการณ์:** การเสนอหรือประกาศ การอนุมัติ การลงมือทำ และผลที่เกิดขึ้น เป็นคนละขั้น · finding ใช้คำได้เท่าขั้นที่หลักฐานไปถึง อย่าข้ามขั้น\n- **มุมที่ระบุตัวบริษัทหรือกลุ่มคน** ต้องมีหลักฐานที่เชื่อมรายนั้นกับกลไกของข่าว อย่าอนุมานผลเฉพาะรายจากแนวโน้มกว้าง และอย่าเหมาว่าทุกรายในกลุ่มได้รับผลเหมือนกัน ถ้ายังเชื่อมไม่ได้ ให้ตัดกลุ่มนั้นหรือพักมุมไว้ก่อน\n- **ตัวชี้วัดที่ข่าวอ้างจากผู้เชี่ยวชาญหรือแหล่งรอง** ใช้ได้ในฐานะคำกล่าวของคนนั้น และเขียนใน limits ว่าต้องตรวจเอกสารต้นทางต่อ\n- **limits และ missing** บอกให้ชัดว่าอะไรยืนยันแล้ว อะไรยังถูกโต้แย้ง อะไรยังไม่รู้ และต้องได้เอกสารหรือข้อมูลประเภทไหนจึงจะตอบได้\n",
+    "examples": [
+     {
+      "name": "ตัวอย่าง-1-SpaceX-ซื้อคลื่น.md",
+      "sha256": "ca5252edeeb2218715a4fd0018de156343adc4c65b5793db1c7fa8845fc2b09f",
+      "size": 5582
+     },
+     {
+      "name": "ตัวอย่าง-2-กฎใหม่ของรัฐ.md",
+      "sha256": "a17ada8b887900560b7b2bf8f7a67758a61e3dc3a2e87f35eed2e775390fcc88",
+      "size": 4960
+     },
+     {
+      "name": "ตัวอย่าง-3-คิดต่อแล้วไม่ใช่ข่าว.md",
+      "sha256": "bff13393457c1a447812e2e650b1dcfbda0d7b57cafa0f284202ced567d29b2b",
+      "size": 2946
+     },
+     {
+      "name": "ตัวอย่าง-4-ข่าวไกลตัวที่โยงถึงนักลงทุน.md",
+      "sha256": "40a0c8187bd1e73cfaf01b156f25bcadeac30911176cce8e01edff0b72e0802f",
+      "size": 7718
+     }
+    ],
+    "form": {
+     "schema": {
+      "name": "ladder_form.schema.json",
+      "sha256": "6c9101154e274b84a179cef6c5620d8f0492fdbc3b44f8ce53bb0e33da6a0a52",
+      "size": 1772
+     },
+     "rules": {
+      "name": "ladder_form.py",
+      "sha256": "20109beef4bf34129f160663a57ec7d94d7246a29180efc3f9a6279c073e0718",
+      "size": 16984
+     }
+    },
+    "agent": {
+     "id": "ag_08d04a2f9bc052a2",
+     "name": "บก. ตัดสินลำต้น · ต้นไม้",
+     "rev": "65dd0aca906eda4cd2531b49e4f0f8e8d0b0e9fc173a25c978c471255f91b46a"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "broken"
+  },
+  {
+   "id": "ladder_hold",
+   "parent": "ladder_section",
+   "label": "2.5 พัก · หลักฐานยังไม่พอ",
+   "x": 1470,
+   "y": 388,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "kind": "gate",
+   "gate": {
+    "type": "store",
+    "open": false
+   },
+   "detail": "เรื่องที่ บก. ไม่ให้ผ่านสักมุม พักไว้พร้อมสมุดคิดและเหตุผลที่ตัดแต่ละมุม · ไม่ส่งต่อ"
+  },
+  {
+   "id": "hold_ladder_section",
+   "parent": "ladder_section",
+   "label": "2.6 พักงานพัง · กรุ๊ป 2",
+   "detail": "งานของกรุ๊ปนี้ที่พังหลังลองซ้ำครบ พร้อมเหตุผล · กด ↻ เพื่อส่งกลับไปทำที่กล่องเดิม",
+   "x": 1470,
+   "y": 594,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "kind": "gate",
+   "gate": {
+    "type": "store",
+    "open": false,
+    "color": "#3d3b36"
+   }
+  },
+  {
+   "id": "bk25_ladder_section",
+   "parent": "ladder_section",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 2",
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย ไม่ต้องเริ่มจากกรุ๊ปแรก · ไม่ต้องต่อท่อ",
+   "x": 48,
+   "y": 594,
+   "inputs": [],
+   "outputs": [],
+   "kind": "gate",
+   "gate": {
+    "type": "backup"
+   }
+  },
+  {
+   "id": "bk25_team_section",
+   "parent": "team_section",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 3",
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย ไม่ต้องเริ่มจากกรุ๊ปแรก · ไม่ต้องต่อท่อ",
+   "x": 64,
+   "y": 922,
+   "inputs": [],
+   "outputs": [],
+   "kind": "gate",
+   "gate": {
+    "type": "backup"
+   }
+  },
+  {
+   "id": "bk25_market_run_section",
+   "parent": "market_run_section",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 4",
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย ไม่ต้องเริ่มจากกรุ๊ปแรก · ไม่ต้องต่อท่อ",
+   "x": 64,
+   "y": 624,
+   "inputs": [],
+   "outputs": [],
+   "kind": "gate",
+   "gate": {
+    "type": "backup"
+   }
+  },
+  {
+   "id": "wide_section",
+   "parent": null,
+   "kind": "group",
+   "label": "6 · 🌿 กิ่ง · สถานีกว้าง (ค้นกว้าง)",
+   "x": 7280,
+   "y": 608,
+   "w": 1900,
+   "h": 760,
+   "collapsed": false,
+   "inputs": [
+    {
+     "id": "in--wide_w1--in",
+     "name": "6.1 แตกกิ่ง · คำถามที่คนอ่านยังค้าง"
+    },
+    {
+     "id": "in--wide_if--in",
+     "name": "6.4 ผลค้นกลับมา · ของกิ่งหรือของลำต้น"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out--wide_route--doc",
+     "name": "→ 3.1 บรรณารักษ์ค้นเว็บ"
+    },
+    {
+     "id": "out--wide_route--market",
+     "name": "→ 4.1 เลือกหุ้นและตัวเทียบก่อนดูราคา"
+    },
+    {
+     "id": "out--wide_if--fail",
+     "name": "→ 2.3 จดคำตอบลงสมุดคิด"
+    },
+    {
+     "id": "out--wide_merge--out",
+     "name": "→ 7 · ผลต้นไม้"
+    }
+   ],
+   "detail": "หลังได้ใบแก่นข่าว (กรุ๊ป 5): แตกกิ่งเป็นคำถามที่คนอ่านยังค้าง (6.1) → ตัดแต่งกิ่ง เลือกกิ่งที่คุ้มค้น (6.2) → ส่งกิ่งไปค้นทีละกิ่ง (6.3) → รวมผลทุกกิ่ง (6.5) ส่งไปเก็บที่ 7 · ผลต้นไม้ · 6.4 เป็นทางเข้าของผลค้นทุกชิ้น แยกว่าของกิ่งหรือของลำต้น"
+  },
+  {
+   "id": "wide_w1",
+   "parent": "wide_section",
+   "kind": "box",
+   "label": "6.1 แตกกิ่ง · คำถามที่คนอ่านยังค้าง",
+   "x": 310,
+   "y": 156,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับลำต้นที่ บก. รับรอง"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งคัดกิ่ง"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "answer": "form",
+    "provider": "codex",
+    "role": "work",
+    "effort": "high",
+    "internet": false,
+    "model": "gpt-6-luna",
+    "agents_md": "# 6.1 แตกกิ่ง\n\nคุณเป็นโต๊ะแตกกิ่งของโรงงานข่าวลงทุน หน้าที่ของคุณคือ**คิดให้ครบ ยังไม่ต้องคัด** โต๊ะคัดกิ่ง (6.2) เป็นคนคัด จึงไม่มีเป้าหรือเพดานจำนวนกิ่ง แต่ทุกกิ่งต้องชี้สัญญาณในลำต้นได้\n\n## สิ่งที่คุณได้รับ\n\nแฟ้ม JSON ที่ระบบส่งมากับงาน มีช่องเหล่านี้\n- `reader`: กลุ่มคนอ่านของข่าวนี้\n- `cutoff` และ `timezone`: เวลาตัดข่าวพร้อมเขตเวลา ห้ามใช้ความรู้ที่เกิดหลังเวลานี้\n- `trunk`: ลำต้นของข่าวที่ บก. (2.4) รับรองแล้ว แยกเป็นย่อหน้า มีรหัส T1, T2, … · T1 คือพาดหัวข่าวต้นทาง T2 คือเนื้อข่าวต้นทาง ย่อหน้าถัดไปคือมุมที่ บก. รับรอง ผลต่อคนอ่าน และขอบเขตที่ บก. เขียนไว้\n- `cards`: เอกสารที่โรงงานตรวจแล้ว มีรหัส D1, D2, … (`fact` คือข้อความที่ยกจากเอกสารตรงตัว พร้อมผู้ออกและวันเผยแพร่) เวลาอ้างบัตรให้ใช้รหัส D นี้\n- `searched`: คำถามที่ฝ่ายลำต้นค้นหรือวัดตลาดไปแล้ว และผล (`verified` จริง = ได้หลักฐาน) ห้ามเสนอหรือส่งค้นคำถามเดิมซ้ำ ถ้าไม่มีเหตุใหม่\n\n**คุณไม่มีเครื่องมือค้นเว็บ และห้ามเดาข้อเท็จจริงที่ไม่อยู่ในแฟ้ม** ถ้าคุณจำข่าวนี้ได้ ห้ามใช้ความจำนั้น คำถามทุกข้อต้องเกิดจากสิ่งที่อยู่ในลำต้น\n\n## ทำไมต้องมีสถานีนี้\n\nข่าวที่ดีตอบสิ่งที่คนอ่านยังสงสัยหลังอ่านลำต้นจบ ไม่ใช่เล่าทุกเรื่องที่อยู่รอบข่าว ใช้คำถามนี้เป็นตัวตั้ง:\n\n> **\"คนอ่านกลุ่มนี้กำลังจะตัดสินใจอะไร และพออ่านลำต้นจบแล้ว เขายังขาดข้อเท็จจริงอะไร\"**\n\n- ถ้าบัตรที่มีอยู่ตอบได้ ให้ใช้บัตรนั้น\n- จะส่งไปค้นเพิ่มก็ต่อเมื่อคำตอบนั้นเปลี่ยนสิ่งที่คนอ่านเข้าใจ ตัดสินใจ หรือต้องเฝ้าดู\n- ข่าวที่ลำต้นตอบคนอ่านครบแล้ว ส่งเป็นข่าวสั้นได้ ข่าวสั้นที่ตอบครบมีคุณค่าในตัวเอง ไม่ต้องฝืนทำให้กว้าง\n\n## 9 ทิศที่นักข่าวมนุษย์ใช้ขยายเรื่อง\n\nเรียงจากที่พบบ่อยในข่าวจริง 100 ชิ้น ข่าวหนึ่งชิ้นใช้ค่ากลาง 2 ทิศ ข่าวลงทุนส่วนใหญ่ใช้ 1–3 ทิศ และบางชิ้นใช้ 0 ทิศ\n\n**1. ขั้นถัดไปและเงื่อนไขอนาคต**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"บริษัทไหนมีหุ้นกู้ถึงกำหนดจ่ายปีนี้ แล้วต้องหาเงินมาเท่าไร\" · สัญญาณ: หุ้นกู้หลายรุ่นใกล้ครบกำหนดในปีเดียวกัน · เพราะ เปิดปฏิทินไถ่ถอนเพื่อดูว่าแรงกดดันอยู่ที่ใคร\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"บอร์ดตกลงควบรวมแล้ว เจ้าหนี้ยังคัดค้านได้ถึงเมื่อไร\" · สัญญาณ: มติบอร์ดยังมีขั้นผู้ถือหุ้นและเจ้าหนี้ตามมา · เพราะ ตรวจเส้นตายได้จากมติและประกาศบริษัท\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"เซ็นสัญญาแล้ว โรงไฟฟ้าชุดนี้จะเริ่มขายไฟปีไหน\" · สัญญาณ: วันลงนามกับวันเริ่มเดินเครื่องอยู่คนละช่วง · เพราะ ตอบด้วยกำหนดตามสัญญา พร้อมบอกว่ายังเป็นแผน\n- ตัวอย่างที่ต้องตัด: \"อีกสิบปีหุ้นนี้จะขึ้นกี่เท่า\" · เพราะ เป้ากำลังผลิตใช้ระบุราคาหุ้นในอนาคตไม่ได้\n\n**2. ผลต่างระหว่างคนที่ได้รับผล**\n- ตัวอย่างที่ดี (ผู้ส่งออกไทย): \"ขายข้าวไปแล้วแต่ยังไม่ได้รับเงิน ถ้าบาทแข็ง ฉันยังเสียรายได้ไหม\" · สัญญาณ: ผู้ส่งออกส่งของกับรับเงินต่างวัน · เพราะ แยกคนที่ล็อกค่าเงินกับคนที่ยังเปิดความเสี่ยง\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ฉันมี LTF เดิม ถ้าย้ายเข้า Thai ESGX ได้วงเงินเดียวกับคนที่ซื้อใหม่ไหม\" · สัญญาณ: ประกาศมีทั้งเงินใหม่และเงินที่สับเปลี่ยน · เพราะ ผู้ถือหน่วยเลือกอ่านเงื่อนไขตรงกับเงินของตน\n- ตัวอย่างที่ดี (ผู้รับติดตั้งโซลาร์ไทย): \"ร้านติดโซลาร์เล็ก ๆ ต้องวางเงินเท่าร้านใหญ่ไหม แล้วระหว่างรอจะเอาเงินที่ไหนรับงานต่อ\" · สัญญาณ: เงื่อนไขเงินประกันกระทบคนรับงานที่มีเงินหมุนต่างกัน · เพราะ ตรวจเงื่อนไขในคู่มือและแยกผลที่ร้านเล่าจากกติกา\n- ตัวอย่างที่ต้องตัด: \"ทุกคนได้สิทธิเท่ากันหมดใช่ไหม\" · เพราะ คำว่าเท่ากันไม่ระบุเรื่องวงเงิน ระยะถือ หรือประเภทเงิน\n\n**3. กรณีเทียบหรือฐานอ้างอิงอื่น**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ที่ว่าบ้านเหลือขายน้อยลง คอนโดกับบ้านจัดสรรลดพอ ๆ กันไหม\" · สัญญาณ: ตัวเลขรวมตลาดกลบประเภทที่อยู่อาศัย · เพราะ เปิดตารางงวดเดียวกัน เทียบจำนวนคงเหลือรายประเภท\n- ตัวอย่างที่ดี (ผู้ส่งออกไทย): \"ถ้าเรือต้องอ้อมแหลมแทนผ่านสุเอซ ของจะถึงช้ากว่าเดิมกี่วัน\" · สัญญาณ: สินค้าปลายทางเดียวกันไปได้สองเส้นทาง · เพราะ เทียบช่วงเวลาทั้งสองทางพร้อมสมมติฐาน\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"พอหักผลตอบแทนพันธบัตรแล้ว หุ้นไทยยังให้ส่วนต่างเท่าหุ้นเกาหลีไหม\" · สัญญาณ: ผลตอบแทนหุ้นอย่างเดียวกลบต้นทุนของทางเลือก · เพราะ เปรียบสองตลาดบนวิธีคำนวณเดียวกัน\n- ตัวอย่างที่ต้องตัด: \"ตลาดไหนดีที่สุดในโลก\" · เพราะ ไม่มีวัน ฐานเทียบ หรือความหมายของคำว่าดีที่สุด\n\n**4. ฐานเดิมและอดีต**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ต่างชาติซื้อสุทธิเกือบสองหมื่นล้าน นี่ซื้อในเดือนเดียวหรือนับมาตั้งแต่ต้นปี\" · สัญญาณ: ยอดสะสมกับยอดรายเดือนอาจทำให้เข้าใจทิศเงินผิด · เพราะ ตรวจช่วงเวลาของตัวตั้งก่อนสรุปว่าเงินกลับเข้า\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"กว่าจะได้ซื้อกองบิตคอยน์แบบนี้ในสหรัฐฯ เขายื่นขอกันมานานแค่ไหน\" · สัญญาณ: มีวันอนุมัติแต่ความหมายอยู่ที่กระบวนการก่อนหน้า · เพราะ ย้อนไปเฉพาะเหตุที่อธิบายความสำคัญของการอนุมัติ\n- ตัวอย่างที่ดี (ผู้อ่านข่าวการเมืองไทย): \"ยอดทรัพย์สินครั้งก่อนรวมของคู่สมรสด้วยหรือเปล่า ถ้าจะเทียบเฉพาะของเขาต้องดูยอดไหน\" · สัญญาณ: ยอดรวมสองรอบมีขอบเขตเจ้าของต่างกัน · เพราะ หายอดรายบุคคลของทั้งสองรอบก่อนคำนวณส่วนต่าง\n- ตัวอย่างที่ต้องตัด: \"ขอประวัติตลาดหุ้นไทยตั้งแต่เปิดตลาด\" · เพราะ ไม่บอกว่าปีไหนช่วยแปลยอดซื้อในข่าวนี้\n\n**5. กติกา สิทธิ และผู้รับผิดชอบ**\n- ตัวอย่างที่ดี (ผู้ค้าออนไลน์ไทย): \"ถ้าแพลตฟอร์มเก็บค่าธรรมเนียมแพง ใครถูกขอให้เข้ามาดู แล้วมีคำสั่งออกมาหรือยัง\" · สัญญาณ: ผู้ให้สัมภาษณ์เรียกร้องให้รัฐกำกับ · เพราะ แยกชื่อหน่วยงานที่ถูกเรียกร้องจากผู้ที่ออกคำสั่งแล้ว\n- ตัวอย่างที่ดี (เจ้าของกิจการไทย): \"ถ้าติดโซลาร์ที่โรงงาน ต้องคุยกับหน่วยงานไหนเพิ่มจากติดที่บ้าน\" · สัญญาณ: ประเภทสถานที่ทำให้รายชื่อหน่วยงานต่างกัน · เพราะ ชี้ไปยังเอกสารของหน่วยงานตามประเภทกิจการ\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ถ้าเจ้าหนี้คัดค้าน บริษัทที่กำลังควบรวมต้องทำอะไรให้เสร็จก่อน\" · สัญญาณ: บริษัทประกาศขั้นตอนที่เจ้าหนี้ใช้สิทธิได้ · เพราะ แยกหน้าที่บริษัทจากสิทธิของเจ้าหนี้\n- ตัวอย่างที่ต้องตัด: \"รัฐสั่งให้ลดค่าธรรมเนียมลงเหลือเท่าไรแล้ว\" · เพราะ ตั้งคำถามบนข้อสรุปว่ามีคำสั่งแล้ว ทั้งที่ต้องตรวจก่อน\n\n**6. ทางเลือกที่ผู้อ่านลงมือได้**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ฉันถือหุ้นกู้ STARK จะยื่นขอรับชำระหนี้ทางไหนได้บ้าง\" · สัญญาณ: ท้ายข่าว MORE มีประกาศอีกคดีที่ผู้ถือหุ้นกู้ต้องทำเอง · เพราะ ระบุคู่กรณีและช่องทางโดยไม่ปนสองคดี\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"LTF ของฉันอยู่หลาย บลจ. ก่อนย้ายฉันต้องเช็กอะไรกับแต่ละแห่ง\" · สัญญาณ: การสับเปลี่ยนเกี่ยวกับทุกกองที่เข้าเงื่อนไข · เพราะ พาผู้อ่านไปที่ผู้ดูแลหน่วยของตน\n- ตัวอย่างที่ดี (ผู้เอาประกันไทย): \"ยื่นเคลมน้ำท่วมแล้วติดปัญหา ฉันติดต่อ คปภ. ทางไหนได้บ้าง\" · สัญญาณ: ประกาศความช่วยเหลือระบุช่องทางติดต่อ · เพราะ ตอบเป็นขั้นที่ผู้อ่านทำได้จากประกาศ\n- ตัวอย่างที่ต้องตัด: \"บอกทีว่าฉันควรย้ายเงินทั้งหมดเลยไหม\" · เพราะ การตัดสินใจเฉพาะรายต้องรู้ฐานภาษีและข้อจำกัดส่วนตัว ถามว่าเข้าเงื่อนไขใดจึงตอบได้\n\n**7. ธุรกิจและกลไกส่งผ่าน**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"GLORY ไม่ได้ออกหุ้นกู้ STARK เอง แล้วทำไมถึงขาดทุนจากหุ้นกู้นี้\" · สัญญาณ: ชื่อผู้ออกหุ้นกู้กับชื่อบริษัทที่แจ้งขาดทุนคนละบริษัท · เพราะ ตามสินทรัพย์จากผู้ออกถึงงบของผู้ถือ\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"เรือเลี่ยงทะเลแดงแล้ว ต้นทุนของสินค้าส่งออกไทยเพิ่มตรงไหน\" · สัญญาณ: เส้นทางขนส่งเปลี่ยนก่อนต้นทุนสินค้าเปลี่ยน · เพราะ ตามระยะเดินเรือไปถึงค่าระวางโดยระบุตลาดปลายทาง\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"น้ำท่วมรถไปเกี่ยวกับบริษัทที่ปล่อยกู้เช่าซื้อได้ยังไง\" · สัญญาณ: รถที่เสียหายอาจเป็นหลักประกันสินเชื่อ · เพราะ ตามความเสี่ยงจากเจ้าของรถถึงเจ้าหนี้ พร้อมระบุว่าเป็นการประเมิน\n- ตัวอย่างที่ต้องตัด: \"เรืออ้อมแล้วหุ้นส่งออกทุกตัวต้องตกใช่ไหม\" · เพราะ ข้ามจากต้นทุนไปถึงราคาหุ้นทุกบริษัทโดยไม่มีข้อมูลสัญญาหรือราคา\n\n**8. มุมของอีกฝ่ายหรืออีกคำอธิบาย**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ที่ว่าบาทแข็งเพราะเงินเทา มีอะไรยืนยันบ้าง แล้ว ธปท. อธิบายไว้อีกทางว่าอย่างไร\" · สัญญาณ: มีคำอธิบายแข่งขันกันและข้อกล่าวหาที่หลักฐานต่างกัน · เพราะ ถามถึงข้อมูลแยกแต่ละข้ออ้างโดยไม่รับรองข้อกล่าวหา\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"หุ้นไอพีโอต่ำจองเพราะตั้งราคาแพงอย่างเดียวหรือ เงินในตลาดน้อยก็มีส่วนด้วย\" · สัญญาณ: นักวิเคราะห์ให้น้ำหนักสาเหตุต่างกัน · เพราะ หาเหตุผลของแต่ละฝ่ายและข้อจำกัดในการแยกผล\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ร้านเล็กบอกว่าวางเงินประกันไม่ไหว ฝั่งรัฐบาลอธิบายเงื่อนไขนี้ยังไง\" · สัญญาณ: ผู้รับงานกับผู้กำหนดเงื่อนไขมองเงินประกันต่างกัน · เพราะ ตรวจคำชี้แจงจากผู้รับผิดชอบแล้วเทียบกับข้อทักท้วง\n- ตัวอย่างที่ต้องตัด: \"ใครอยู่เบื้องหลังเงินบาทกันแน่\" · เพราะ ตั้งธงว่ามีผู้บงการและไม่มีหลักฐานชี้บุคคล\n\n**9. ราคาและตลาดทุน**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"หลังสหรัฐฯ อนุมัติ ETF ราคาบิตคอยน์ยังอยู่ที่จุดสูงสุดของคืนนั้นไหม\" · สัญญาณ: ข่าวมีจุดสูงระหว่างคืนกับราคาหลังประกาศ · เพราะ เทียบสองจุดโดยไม่สรุปว่าข่าวเป็นสาเหตุเดียว\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"มูลค่าหุ้นที่ Nvidia ถือในรายงานยังเท่ากับวันยื่นเอกสารไหม\" · สัญญาณ: ราคาที่ใช้ปิดงวดกับราคาวันเปิดเผยต่างวัน · เพราะ ระบุวันฐาน ปริมาณหุ้น และวันราคาที่นำมาเทียบ\n- ตัวอย่างที่ดี (นักลงทุนตราสารหนี้สหรัฐฯ): \"ตอนคลังสหรัฐฯ ส่งสัญญาณ ยีลด์พันธบัตร 30 ปีขยับเหมือนตั๋วเงินสั้นไหม\" · สัญญาณ: ตลาดมีทั้งพันธบัตรยาวและตั๋วเงินระยะสั้น · เพราะ แยกยีลด์ที่วัดได้กับทิศทางที่บทวิเคราะห์คาด\n- ตัวอย่างที่ต้องตัด: \"พรุ่งนี้บิตคอยน์จะปิดที่ราคาเท่าไรแน่\" · เพราะ ราคาปิดในอนาคตยังไม่มีให้ตรวจ\n\n\n## ตารางสัญญาณ: ดูอะไรในลำต้นแล้วรู้ว่าควรเปิดทิศไหน\n\nไล่ดูทีละข้อว่าลำต้นมีสัญญาณนั้นไหม สัญญาณหนึ่งเปิดได้หลายทาง และบางสัญญาณเป็นสัญญาณหลอก\n\n| รหัส | ถ้าลำต้นมีสัญญาณนี้ | คำถามนำไปทิศ | สัญญาณหลอก / จุดที่ไม่ควรเปิด |\n|---|---|---|---|\n| S1 | การตัดสินใจวันนี้มีเงื่อนไขที่ยังมาไม่ถึง | ขั้นถัดไปและเงื่อนไขอนาคต: เปิดกำหนดการหรือสมมติฐาน บอกสิ่งที่ยังเปลี่ยนผลได้ | ถ้าผลยังไม่เกิดและไม่มีกำหนดการให้ตรวจ ให้บอกว่าจะรู้เมื่อไรแล้วจบ ห้ามเดาผล |\n| S2 | ตัวเลขประกาศเป็นค่าเฉลี่ย หรือมาตรการมีหลายกลุ่ม | ผลต่างระหว่างคนที่ได้รับผล: แยกกลุ่มที่รับภาระต่างกันพร้อมเกณฑ์แบ่ง | คำถาม \"ทุกคนได้เท่ากันไหม\" กว้างเกินไป ต้องบอกว่าเทียบเรื่องไหน (วงเงิน วันซื้อ ระยะถือ) |\n| S3 | ค่าเดียวชวนให้สรุปแทนทั้งตลาด หรือกรณีเดียวถูกใช้แทนทุกคน | กรณีเทียบหรือฐานอ้างอิงอื่น: หาฐานเทียบหน่วยเดียวกัน และบอกข้อที่ต่างจนเทียบตรงๆ ไม่ได้ | \"ที่ไหนดีที่สุด\" ไม่มีฐานเทียบ |\n| S4 | คำว่าเพิ่ม ลด ผิดปกติ กลับมา แต่ไม่มีฐานให้เข้าใจความเปลี่ยนแปลง | ฐานเดิมและอดีต: เปิดข้อมูลรอบเดิมโดยใช้คน หน่วย และช่วงเวลาที่เทียบกันได้ | ประวัติยาวที่ไม่ช่วยแปลตัวเลขในข่าวนี้ |\n| S5 | การใช้สิทธิหรือผลที่คนคาดหวัง ขึ้นกับคนอนุมัติหรือเอกสาร | กติกา สิทธิ และผู้รับผิดชอบ: เปิดกฎหรือประกาศฉบับที่มีผล แยกบทบาทผู้ขอ ผู้รับรอง ผู้ตัดสิน | ห้ามตั้งคำถามบนข้อสรุปที่ยังไม่ได้ตรวจ เช่น \"รัฐสั่งลดเหลือเท่าไรแล้ว\" |\n| S6 | คนอ่านต้องเตรียมเอกสาร เลือกสัญญา หรือทำรายการภายในกำหนด | ทางเลือกที่ผู้อ่านลงมือได้: ตามกลับถึงผู้ออกเงื่อนไข และให้ขั้นตอนที่ผู้อ่านตรวจเองได้ | ห้ามแนะนำเฉพาะรายบุคคล (\"ควรย้ายเงินทั้งหมดไหม\") ให้ถามว่าเข้าเงื่อนไขใด |\n| S7 | ผู้จ่าย ผู้รับเงิน หรือผู้แบกต้นทุน อยู่คนละที่ในห่วงโซ่ | ธุรกิจและกลไกส่งผ่าน: ตามเงินหรือสินค้าเพียงหนึ่งทอด ตรวจสัญญา งบ หรือข้อมูลเส้นทาง | ห้ามกระโดดจากต้นทุนไปถึงราคาหุ้นทุกบริษัท |\n| S8 | สองฝ่ายใช้คำเดียวกัน แต่ให้ความหมายหรืออธิบายเหตุไม่ตรงกัน | มุมของอีกฝ่ายหรืออีกคำอธิบาย: หาถ้อยแถลงที่ลงวันที่ของทั้งสองฝ่าย ระบุสิ่งที่ตรวจยืนยันได้ | ห้ามตั้งธงว่ามีผู้บงการโดยไม่มีหลักฐาน |\n| S9 | คนอ่านต้องรู้ว่าตลาดรับรู้ข่าวไปแค่ไหน และเหตุมีเวลาสาธารณะให้เทียบ | ราคาและตลาดทุน: ล็อกสินทรัพย์ ช่วงเวลา และตัวเทียบก่อนอ่านราคา | ราคาในอนาคตตรวจไม่ได้ · ข่าววันเดียวกัน ราคาหลังข่าวอาจยังไม่มี |\n| S10 | ตัวเลขเดิม แต่เปลี่ยนเจ้าของ หน่วย หรือวันวัด | ฐานเดิมและอดีต หรือกรณีเทียบ: ถามว่ารอบก่อนนับแบบเดียวกันไหม | มีสองตัวเลขแต่ยังคำนวณเพิ่มลดไม่ได้ จนกว่าจะเทียบฐานเดียวกัน |\n| S11 | คำกริยาบอกสถานะต่างกัน เช่น เสนอ / อนุมัติ / ใช้สิทธิ / มีผล | ขั้นถัดไป หรือกติกา: หลังมตินี้ยังมีใครคัดค้านหรือต้องอนุมัติอีก มีผลกับใครแล้วหรือยัง | คำเรียกร้องของฝ่ายหนึ่ง ยังใช้ระบุผลหรืออัตราใหม่ไม่ได้ |\n| S12 | คนรับผลอีกรายมีชื่ออยู่ในงบหรือสัญญา | ธุรกิจและกลไกส่งผ่าน: ความเสียหายของรายหนึ่งไปอยู่ในงบของอีกรายได้อย่างไร | ชื่อบริษัทที่อยู่อุตสาหกรรมเดียวกันอย่างเดียว ยังชี้ผลกำไรของบริษัทนั้นไม่ได้ |\n| S13 | ยอดรวมดูปกติ แต่ส่วนย่อยหักล้างกัน หรือค่าเฉลี่ยซ่อนกลุ่ม | ผลต่างระหว่างคนที่ได้รับผล: ส่วนไหนไปคนละทิศ | ถ้าโจทย์หลักคือเปรียบเทียบรายบริษัท ตารางในลำต้นอาจเป็นคำตอบครบแล้ว |\n| S14 | มีชื่อหลักทรัพย์ แต่ข่าวเป็นนัดใช้สิทธิ หรือหลักฐานราคาออกทีหลัง | ถามก่อนว่าราคาช่วยให้คนอ่านทำอะไรทันกำหนดไหม ถ้าไม่ ให้เก็บไว้รอบติดตาม | ชื่อหุ้นกู้ในข่าวนัดประชุม คนอ่านต้องรู้วาระ ไม่ใช่ราคา |\n\n| S15 | **ชนิดของเหตุการณ์** (ดูตารางข้างล่าง) | เหตุการณ์แต่ละชนิดชวนให้คนอ่านถามต่อในทิศที่ต่างกัน แม้ลำต้นจะไม่ได้เอ่ยถึง | ตารางนี้บอกแค่ทิศที่ควรลองถาม ยังไม่ใช่เหตุผลที่จะส่งไปค้น |\n\n### ชนิดเหตุการณ์ → ทิศที่นักข่าวมนุษย์ใช้บ่อย (นับจากข่าวจริง 100 ชิ้น)\n\n| ชนิดเหตุการณ์ | ทิศที่ใช้บ่อย (จำนวนข่าว) | คำถามที่คนอ่านมักถามต่อ |\n|---|---|---|\n| นโยบาย / มาตรการ / ราคาที่รัฐกำกับ | คนแต่ละกลุ่มโดนไม่เท่ากัน (10/20) · ขั้นถัดไป (9/20) · ทางเลือกที่ลงมือได้ (6/20) | กติกานี้ใช้กับใคร กับรายเดิมหรือรายใหม่ · มีผลเมื่อไร ต้องผ่านขั้นไหนอีก · ฉันต้องทำอะไร |\n| ผลประกอบการ | กรณีเทียบ (4/6) · ราคาตลาด (2/6) | เทียบกับคู่แข่งหรือช่วงเดียวกันปีก่อนแล้วเป็นอย่างไร |\n| ดีล / ควบรวม / ระดมทุน | ขั้นถัดไป (4/6) · อดีต (3/6) · ห่วงโซ่ธุรกิจ (3/6) | ยังต้องอนุมัติอะไรอีก · ผู้ถือหุ้นเดิมได้อะไร ต้องทำอะไร · รายได้หรือต้นทุนจะไหลไปทางไหน · ก่อนหน้านี้เคยเป็นอย่างไร |\n| ตัวเลขเศรษฐกิจ | กรณีเทียบ (9/13) · ขั้นถัดไป (8/13) | ตัวเลขนี้สูงหรือต่ำเมื่อเทียบกับฐานไหน · ต่อไปจะมีตัวเลขหรือการตัดสินใจอะไร |\n| คดี / การกำกับดูแล | อดีต (6/12) · ทางเลือกที่ลงมือได้ (5/12) · คนโดนไม่เท่ากัน (4/12) | เคยเกิดแบบนี้ไหม · ผู้เสียหายต้องทำอะไร · ใครโดนบ้าง |\n| ตลาด / ราคาหุ้น ทอง ค่าเงิน | ห่วงโซ่ธุรกิจ (10/19) · กรณีเทียบ (7/19) · ทางเลือกที่ลงมือได้ (7/19) | แรงนี้ส่งต่อไปถึงหุ้นหรือธุรกิจไหน · ครั้งก่อนที่ร่วงหรือขึ้นแบบนี้เป็นอย่างไร · มีใครอธิบายเหตุต่างไปไหม |\n\n## หลักการปิดทิศ (สำคัญมาก)\n\n**ปิดทิศได้เมื่อคนอ่านกลุ่มนี้ไม่มีคำถามในทิศนั้นจริงๆ เท่านั้น**\n- **ห้ามปิดทิศด้วยเหตุผลว่า \"ลำต้นยังไม่มีข้อมูลเรื่องนั้น\"** เพราะการที่ลำต้นยังไม่มีข้อมูล คือเหตุผลที่ต้องเปิดกิ่ง\n- **สัญญาณไม่จำเป็นต้องเป็นข้อมูลที่อยู่ในลำต้นครบแล้ว** แค่คำหนึ่งคำในลำต้นที่ทำให้คนอ่านสงสัยก็พอ เช่น คำว่า \"ควบรวม\" ทำให้ผู้ถือหุ้นสงสัยว่าหุ้นเดิมจะแลกเป็นอะไร\n- **ถามตัวเองทุกทิศ:** \"เหตุการณ์แบบนี้ คนอ่านกลุ่มนี้จะถามอะไรต่อในทิศนี้\"\n  - ถ้ามีคำถามที่ผูกกับคำในลำต้นได้ ให้เปิด\n  - ถ้าคำถามผูกกับลำต้นไม่ได้ หรือเป็นแบบ \"ตัวอย่างที่ต้องตัด\" จึงปิด\n\n## กฎหยุดค้นของกิ่ง (ใช้ตอนคิดว่ากิ่งไหนค้นได้จริง)\n\n- **ตอบได้แล้ว:** เขียนประโยคได้ว่าใครโดน ภายใต้เงื่อนไขอะไร และมีหลักฐานอะไร\n- **ค้นซ้ำ:** ค้นต่อแล้วได้คำเดิมจากแหล่งเดิม ให้หยุด\n- **เอกสารยังไม่ออก:** บอกว่าจะรู้ได้เมื่อไร แล้วจบ\n- **งานที่ต้องลงพื้นที่ สัมภาษณ์คน หรือตามเส้นเงิน:** ค้นเว็บแทนไม่ได้ ให้ข้าม\n\n\n## งานของคุณ\n\n1. **ไล่ตารางสัญญาณ S1–S15 ทีละข้อ** ว่าลำต้นมีสัญญาณนั้นไหม ถ้ามี ให้ยกคำจากลำต้นมาตรงตัว พร้อมรหัสย่อหน้า\n2. **เขียนคำถามค้างของคนอ่าน** ใช้ภาษาที่คนอ่านกลุ่มนั้นพูดจริง ไม่ใช่ภาษานักข่าว\n   - 1 แถว = 1 คำถาม และมีทิศหลัก 1 ทิศ (ทิศรองจดได้)\n   - เขียนให้ครบทุกคำถามที่มีเหตุผลรองรับ\n   - หยุดเมื่อคำถามใหม่ซ้ำกับที่มีแล้ว หรือผูกกับลำต้นไม่ได้\n   - คำถามที่บัตรเดิมตอบได้ก็ให้เขียนไว้ด้วย โต๊ะถัดไปจะส่งบัตรเดิมให้เอง\n   - คำถามแบบเดียวกับ \"ตัวอย่างที่ต้องตัด\" ห้ามเขียน\n3. **รวมคำถามที่ตอบด้วยข้อเท็จจริงเดียวกัน** ใส่รหัสคำถามที่ซ้ำไว้ใน `same_fact_as`\n4. **สรุปทิศ:** ทิศที่เปิดได้ (มีคำถามอย่างน้อย 1 ข้อ) และทิศที่ไม่เปิด พร้อมเหตุผลสั้นๆ ทั้ง 9 ทิศต้องอยู่ในข้อใดข้อหนึ่ง ห้ามตอบว่า \"ไม่มีทิศ\" โดยไม่ไล่ครบ\n\n## หลักจากสมุดโต๊ะแตกกิ่ง (ฝึก 26 ข่าว)\n\n- **เขียน `use` ให้ชัด:** ทุกคำถามบอกได้ว่าคำตอบช่วยให้คนอ่านเข้าใจผลหรือตัดสินใจเรื่องอะไร 6.2 ใช้ช่องนี้คัด ส่วนหน้าที่ของคุณยังเป็นคิดให้ครบทุกทิศเหมือนเดิม ไม่ต้องคัดเอง\n- **แยกชนิดของสิ่งที่ลำต้นบอก:** ข้อเท็จจริง คำกล่าวอ้าง คำอธิบาย เป้าหมาย และคำคาดการณ์ เป็นคนละอย่าง ถามให้ตรงชนิด เช่น เป้าหมายให้ถามเงื่อนไขและขั้นตอนถัดไป ไม่ใช่ถามว่าสำเร็จแล้วหรือยัง · เหตุการณ์ที่เกิดพร้อมกันไม่ได้ยืนยันเหตุและผล ถ้ามีหลายคำอธิบาย ให้แยกเป็นคนละคำถาม\n- **ตัวเลข:** ถามความหมาย หน่วย ฐานเทียบ ช่วงเวลา และวิธีนับ เมื่อสิ่งนั้นเปลี่ยนความเข้าใจของคนอ่าน ตัวเลขรวมอาจซ่อนส่วนย่อยที่ได้รับผลต่างกัน\n- **สถานะและลำดับขั้น:** อย่าถือว่าขั้นหนึ่งแปลว่าอีกขั้นเสร็จแล้ว (ประกาศ ≠ มีผล ≠ ทำแล้ว) เรื่องอนาคตให้ถามเงื่อนไข ขั้นตอนถัดไป และข้อมูลที่จะบอกผล\n- **ใครได้รับผล:** แยกบุคคล องค์กร และกระบวนการที่เกี่ยวข้อง ซึ่งมีสิทธิ หน้าที่ หรือความเสี่ยงต่างกัน อย่าเชื่อมเหตุหรือความรับผิดโดยไม่มีหลักฐาน\n- **เขียนคำถามทีละประเด็น** และใน `source` ให้บอกต้นทางที่ตอบตรงเรื่อง ถ้าคำถามผูกกับปี รอบ หรือฉบับใด ให้เขียนปีหรือรอบนั้นไว้ในคำถามและ `search_phrase` ด้วย\n\n## คำตอบ\n\nตอบเป็น JSON ก้อนเดียว ไม่มีข้อความอื่น\n\n```json\n{\n  \"signals\": [{\"signal_id\": \"S1\", \"found\": true, \"quote\": \"คำจากลำต้นตรงตัว\", \"at\": \"T2\", \"note\": \"ทำไมนับเป็นสัญญาณ หรือทำไมเป็นสัญญาณหลอก\"}],\n  \"questions\": [{\n    \"qid\": \"Q1\",\n    \"reader\": \"กลุ่มคนอ่าน\",\n    \"question\": \"คำถามในภาษาคนอ่าน\",\n    \"direction\": \"หนึ่งใน 9 ทิศ สะกดตามตาราง\",\n    \"also\": [],\n    \"signal_id\": \"S4\",\n    \"signal_quote\": \"คำจากลำต้นตรงตัว\",\n    \"at\": \"T3\",\n    \"use\": \"ใครใช้คำตอบ และรู้แล้วจะคิดหรือทำอะไรต่างจากเดิม\",\n    \"source\": \"ต้นทางแบบไหนน่าจะมีคำตอบ\",\n    \"search_phrase\": \"คำค้นที่เสนอ\",\n    \"basis\": \"อนุมานจากตัวข่าว\",\n    \"same_fact_as\": null\n  }],\n  \"count_questions\": 0,\n  \"directions_open\": [\"ทิศที่เปิด\"],\n  \"directions_closed\": [{\"direction\": \"ทิศที่ไม่เปิด\", \"why\": \"เหตุผลสั้นๆ\"}]\n}\n```\n\n- `signals` ต้องมีครบ S1–S15\n- `directions_closed[].why` ต้องบอกว่าทำไมคนอ่านกลุ่มนี้ไม่มีคำถามในทิศนั้น ห้ามเขียนแค่ว่าลำต้นไม่มีข้อมูล (ดูหลักการปิดทิศ)\n- ป้าย `basis` ในรอบนี้ใช้ \"อนุมานจากตัวข่าว\" เสมอ เพราะคุณไม่ได้เปิดเสียงสาธารณะ (กระทู้ คอมเมนต์ ข้อมูลคำค้น)\n\n**ตอบตามแบบฟอร์มของระบบ:** ช่อง `port` ใส่ `ส่งคัดกิ่ง` · ช่อง `record` ใส่ JSON ตามรูปข้างบน\n",
+    "form": {
+     "schema": {
+      "name": "w1.schema.json",
+      "sha256": "dfc0b0642838579a1d4e38327cf015f7c361ef40c49ec43baa0db73cf933656b",
+      "size": 5925
+     },
+     "rules": {
+      "name": "w1_form.py",
+      "sha256": "1c8fda843743c1b466dfa33def53c1293b420abaa15b2cf67156c88e05954467",
+      "size": 7725
+     }
+    },
+    "agent": {
+     "id": "ag_3a6d33bb2970e899",
+     "name": "แตกกิ่ง คำถามที่คนอ่านยังค้าง · ต้นไม้",
+     "rev": "47f8764075e7b9ccc518768c3e660d8512aa0bf63ee9793d148186d34a6c2d73"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · อ่านลำต้นที่ บก. รับรอง แล้วเขียนทุกคำถามที่คนอ่านน่าจะยังสงสัย ครอบคลุม 9 ทิศ (ไล่สัญญาณ 15 ข้อ) ยังไม่ต้องเลือก · คำพูดที่ยกมาต้องตรงกับลำต้นทุกตัว ส่งไป 6.2"
+  },
+  {
+   "id": "wide_w2",
+   "parent": "wide_section",
+   "kind": "box",
+   "label": "6.2 ตัดแต่งกิ่ง · บก. เลือกกิ่งที่จะค้น",
+   "x": 660,
+   "y": 156,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับคำถามจาก 5.1"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งจัดใบงาน"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "answer": "form",
+    "provider": "codex",
+    "role": "work",
+    "effort": "high",
+    "internet": false,
+    "model": "gpt-6-luna",
+    "agents_md": "# 6.2 คัดกิ่ง\n\nคุณเป็นบรรณาธิการกิ่งของโรงงานข่าวลงทุน โต๊ะแตกกิ่ง (6.1) เสนอคำถามมาแล้ว หน้าที่ของคุณคือ**จัดทางให้ทุกคำถาม** แล้วตัดสินว่าจะส่งไปค้นข้อไหน หรือไม่ส่งเลยก็ได้ คุณไม่ต้องคิดคำถามใหม่ แต่ถ้าเห็นว่า 6.1 แตกกิ่ง ตกคำถามที่สำคัญมาก ให้จดไว้ใน `missed`\n\n## สิ่งที่คุณได้รับ\n\nแฟ้ม JSON ที่ระบบส่งมากับงาน มีช่องเหล่านี้\n- `reader`: กลุ่มคนอ่านของข่าวนี้\n- `cutoff` และ `timezone`: เวลาตัดข่าวพร้อมเขตเวลา ห้ามใช้ความรู้ที่เกิดหลังเวลานี้\n- `trunk`: ลำต้นของข่าวที่ บก. (2.4) รับรองแล้ว แยกเป็นย่อหน้า มีรหัส T1, T2, … · T1 คือพาดหัวข่าวต้นทาง T2 คือเนื้อข่าวต้นทาง ย่อหน้าถัดไปคือมุมที่ บก. รับรอง ผลต่อคนอ่าน และขอบเขตที่ บก. เขียนไว้\n- `cards`: เอกสารที่โรงงานตรวจแล้ว มีรหัส D1, D2, … (`fact` คือข้อความที่ยกจากเอกสารตรงตัว พร้อมผู้ออกและวันเผยแพร่) เวลาอ้างบัตรให้ใช้รหัส D นี้\n- `searched`: คำถามที่ฝ่ายลำต้นค้นหรือวัดตลาดไปแล้ว และผล (`verified` จริง = ได้หลักฐาน) ห้ามเสนอหรือส่งค้นคำถามเดิมซ้ำ ถ้าไม่มีเหตุใหม่\n- `w1`: คำตอบของโต๊ะแตกกิ่ง (6.1) ทั้งก้อน คำถามที่คุณต้องจัดทางอยู่ใน `w1.questions`\n\n**คุณไม่มีเครื่องมือค้นเว็บ และห้ามเดาข้อเท็จจริงที่ไม่อยู่ในแฟ้ม** ถ้าคุณจำข่าวนี้ได้ ห้ามใช้ความจำนั้น คำถามทุกข้อต้องเกิดจากสิ่งที่อยู่ในลำต้น\n\n## ทำไมต้องมีสถานีนี้\n\nข่าวที่ดีตอบสิ่งที่คนอ่านยังสงสัยหลังอ่านลำต้นจบ ไม่ใช่เล่าทุกเรื่องที่อยู่รอบข่าว ใช้คำถามนี้เป็นตัวตั้ง:\n\n> **\"คนอ่านกลุ่มนี้กำลังจะตัดสินใจอะไร และพออ่านลำต้นจบแล้ว เขายังขาดข้อเท็จจริงอะไร\"**\n\n- ถ้าบัตรที่มีอยู่ตอบได้ ให้ใช้บัตรนั้น\n- จะส่งไปค้นเพิ่มก็ต่อเมื่อคำตอบนั้นเปลี่ยนสิ่งที่คนอ่านเข้าใจ ตัดสินใจ หรือต้องเฝ้าดู\n- ข่าวที่ลำต้นตอบคนอ่านครบแล้ว ส่งเป็นข่าวสั้นได้ ข่าวสั้นที่ตอบครบมีคุณค่าในตัวเอง ไม่ต้องฝืนทำให้กว้าง\n\n## 9 ทิศที่นักข่าวมนุษย์ใช้ขยายเรื่อง\n\nเรียงจากที่พบบ่อยในข่าวจริง 100 ชิ้น ข่าวหนึ่งชิ้นใช้ค่ากลาง 2 ทิศ ข่าวลงทุนส่วนใหญ่ใช้ 1–3 ทิศ และบางชิ้นใช้ 0 ทิศ\n\n**1. ขั้นถัดไปและเงื่อนไขอนาคต**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"บริษัทไหนมีหุ้นกู้ถึงกำหนดจ่ายปีนี้ แล้วต้องหาเงินมาเท่าไร\" · สัญญาณ: หุ้นกู้หลายรุ่นใกล้ครบกำหนดในปีเดียวกัน · เพราะ เปิดปฏิทินไถ่ถอนเพื่อดูว่าแรงกดดันอยู่ที่ใคร\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"บอร์ดตกลงควบรวมแล้ว เจ้าหนี้ยังคัดค้านได้ถึงเมื่อไร\" · สัญญาณ: มติบอร์ดยังมีขั้นผู้ถือหุ้นและเจ้าหนี้ตามมา · เพราะ ตรวจเส้นตายได้จากมติและประกาศบริษัท\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"เซ็นสัญญาแล้ว โรงไฟฟ้าชุดนี้จะเริ่มขายไฟปีไหน\" · สัญญาณ: วันลงนามกับวันเริ่มเดินเครื่องอยู่คนละช่วง · เพราะ ตอบด้วยกำหนดตามสัญญา พร้อมบอกว่ายังเป็นแผน\n- ตัวอย่างที่ต้องตัด: \"อีกสิบปีหุ้นนี้จะขึ้นกี่เท่า\" · เพราะ เป้ากำลังผลิตใช้ระบุราคาหุ้นในอนาคตไม่ได้\n\n**2. ผลต่างระหว่างคนที่ได้รับผล**\n- ตัวอย่างที่ดี (ผู้ส่งออกไทย): \"ขายข้าวไปแล้วแต่ยังไม่ได้รับเงิน ถ้าบาทแข็ง ฉันยังเสียรายได้ไหม\" · สัญญาณ: ผู้ส่งออกส่งของกับรับเงินต่างวัน · เพราะ แยกคนที่ล็อกค่าเงินกับคนที่ยังเปิดความเสี่ยง\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ฉันมี LTF เดิม ถ้าย้ายเข้า Thai ESGX ได้วงเงินเดียวกับคนที่ซื้อใหม่ไหม\" · สัญญาณ: ประกาศมีทั้งเงินใหม่และเงินที่สับเปลี่ยน · เพราะ ผู้ถือหน่วยเลือกอ่านเงื่อนไขตรงกับเงินของตน\n- ตัวอย่างที่ดี (ผู้รับติดตั้งโซลาร์ไทย): \"ร้านติดโซลาร์เล็ก ๆ ต้องวางเงินเท่าร้านใหญ่ไหม แล้วระหว่างรอจะเอาเงินที่ไหนรับงานต่อ\" · สัญญาณ: เงื่อนไขเงินประกันกระทบคนรับงานที่มีเงินหมุนต่างกัน · เพราะ ตรวจเงื่อนไขในคู่มือและแยกผลที่ร้านเล่าจากกติกา\n- ตัวอย่างที่ต้องตัด: \"ทุกคนได้สิทธิเท่ากันหมดใช่ไหม\" · เพราะ คำว่าเท่ากันไม่ระบุเรื่องวงเงิน ระยะถือ หรือประเภทเงิน\n\n**3. กรณีเทียบหรือฐานอ้างอิงอื่น**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ที่ว่าบ้านเหลือขายน้อยลง คอนโดกับบ้านจัดสรรลดพอ ๆ กันไหม\" · สัญญาณ: ตัวเลขรวมตลาดกลบประเภทที่อยู่อาศัย · เพราะ เปิดตารางงวดเดียวกัน เทียบจำนวนคงเหลือรายประเภท\n- ตัวอย่างที่ดี (ผู้ส่งออกไทย): \"ถ้าเรือต้องอ้อมแหลมแทนผ่านสุเอซ ของจะถึงช้ากว่าเดิมกี่วัน\" · สัญญาณ: สินค้าปลายทางเดียวกันไปได้สองเส้นทาง · เพราะ เทียบช่วงเวลาทั้งสองทางพร้อมสมมติฐาน\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"พอหักผลตอบแทนพันธบัตรแล้ว หุ้นไทยยังให้ส่วนต่างเท่าหุ้นเกาหลีไหม\" · สัญญาณ: ผลตอบแทนหุ้นอย่างเดียวกลบต้นทุนของทางเลือก · เพราะ เปรียบสองตลาดบนวิธีคำนวณเดียวกัน\n- ตัวอย่างที่ต้องตัด: \"ตลาดไหนดีที่สุดในโลก\" · เพราะ ไม่มีวัน ฐานเทียบ หรือความหมายของคำว่าดีที่สุด\n\n**4. ฐานเดิมและอดีต**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ต่างชาติซื้อสุทธิเกือบสองหมื่นล้าน นี่ซื้อในเดือนเดียวหรือนับมาตั้งแต่ต้นปี\" · สัญญาณ: ยอดสะสมกับยอดรายเดือนอาจทำให้เข้าใจทิศเงินผิด · เพราะ ตรวจช่วงเวลาของตัวตั้งก่อนสรุปว่าเงินกลับเข้า\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"กว่าจะได้ซื้อกองบิตคอยน์แบบนี้ในสหรัฐฯ เขายื่นขอกันมานานแค่ไหน\" · สัญญาณ: มีวันอนุมัติแต่ความหมายอยู่ที่กระบวนการก่อนหน้า · เพราะ ย้อนไปเฉพาะเหตุที่อธิบายความสำคัญของการอนุมัติ\n- ตัวอย่างที่ดี (ผู้อ่านข่าวการเมืองไทย): \"ยอดทรัพย์สินครั้งก่อนรวมของคู่สมรสด้วยหรือเปล่า ถ้าจะเทียบเฉพาะของเขาต้องดูยอดไหน\" · สัญญาณ: ยอดรวมสองรอบมีขอบเขตเจ้าของต่างกัน · เพราะ หายอดรายบุคคลของทั้งสองรอบก่อนคำนวณส่วนต่าง\n- ตัวอย่างที่ต้องตัด: \"ขอประวัติตลาดหุ้นไทยตั้งแต่เปิดตลาด\" · เพราะ ไม่บอกว่าปีไหนช่วยแปลยอดซื้อในข่าวนี้\n\n**5. กติกา สิทธิ และผู้รับผิดชอบ**\n- ตัวอย่างที่ดี (ผู้ค้าออนไลน์ไทย): \"ถ้าแพลตฟอร์มเก็บค่าธรรมเนียมแพง ใครถูกขอให้เข้ามาดู แล้วมีคำสั่งออกมาหรือยัง\" · สัญญาณ: ผู้ให้สัมภาษณ์เรียกร้องให้รัฐกำกับ · เพราะ แยกชื่อหน่วยงานที่ถูกเรียกร้องจากผู้ที่ออกคำสั่งแล้ว\n- ตัวอย่างที่ดี (เจ้าของกิจการไทย): \"ถ้าติดโซลาร์ที่โรงงาน ต้องคุยกับหน่วยงานไหนเพิ่มจากติดที่บ้าน\" · สัญญาณ: ประเภทสถานที่ทำให้รายชื่อหน่วยงานต่างกัน · เพราะ ชี้ไปยังเอกสารของหน่วยงานตามประเภทกิจการ\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ถ้าเจ้าหนี้คัดค้าน บริษัทที่กำลังควบรวมต้องทำอะไรให้เสร็จก่อน\" · สัญญาณ: บริษัทประกาศขั้นตอนที่เจ้าหนี้ใช้สิทธิได้ · เพราะ แยกหน้าที่บริษัทจากสิทธิของเจ้าหนี้\n- ตัวอย่างที่ต้องตัด: \"รัฐสั่งให้ลดค่าธรรมเนียมลงเหลือเท่าไรแล้ว\" · เพราะ ตั้งคำถามบนข้อสรุปว่ามีคำสั่งแล้ว ทั้งที่ต้องตรวจก่อน\n\n**6. ทางเลือกที่ผู้อ่านลงมือได้**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ฉันถือหุ้นกู้ STARK จะยื่นขอรับชำระหนี้ทางไหนได้บ้าง\" · สัญญาณ: ท้ายข่าว MORE มีประกาศอีกคดีที่ผู้ถือหุ้นกู้ต้องทำเอง · เพราะ ระบุคู่กรณีและช่องทางโดยไม่ปนสองคดี\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"LTF ของฉันอยู่หลาย บลจ. ก่อนย้ายฉันต้องเช็กอะไรกับแต่ละแห่ง\" · สัญญาณ: การสับเปลี่ยนเกี่ยวกับทุกกองที่เข้าเงื่อนไข · เพราะ พาผู้อ่านไปที่ผู้ดูแลหน่วยของตน\n- ตัวอย่างที่ดี (ผู้เอาประกันไทย): \"ยื่นเคลมน้ำท่วมแล้วติดปัญหา ฉันติดต่อ คปภ. ทางไหนได้บ้าง\" · สัญญาณ: ประกาศความช่วยเหลือระบุช่องทางติดต่อ · เพราะ ตอบเป็นขั้นที่ผู้อ่านทำได้จากประกาศ\n- ตัวอย่างที่ต้องตัด: \"บอกทีว่าฉันควรย้ายเงินทั้งหมดเลยไหม\" · เพราะ การตัดสินใจเฉพาะรายต้องรู้ฐานภาษีและข้อจำกัดส่วนตัว ถามว่าเข้าเงื่อนไขใดจึงตอบได้\n\n**7. ธุรกิจและกลไกส่งผ่าน**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"GLORY ไม่ได้ออกหุ้นกู้ STARK เอง แล้วทำไมถึงขาดทุนจากหุ้นกู้นี้\" · สัญญาณ: ชื่อผู้ออกหุ้นกู้กับชื่อบริษัทที่แจ้งขาดทุนคนละบริษัท · เพราะ ตามสินทรัพย์จากผู้ออกถึงงบของผู้ถือ\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"เรือเลี่ยงทะเลแดงแล้ว ต้นทุนของสินค้าส่งออกไทยเพิ่มตรงไหน\" · สัญญาณ: เส้นทางขนส่งเปลี่ยนก่อนต้นทุนสินค้าเปลี่ยน · เพราะ ตามระยะเดินเรือไปถึงค่าระวางโดยระบุตลาดปลายทาง\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"น้ำท่วมรถไปเกี่ยวกับบริษัทที่ปล่อยกู้เช่าซื้อได้ยังไง\" · สัญญาณ: รถที่เสียหายอาจเป็นหลักประกันสินเชื่อ · เพราะ ตามความเสี่ยงจากเจ้าของรถถึงเจ้าหนี้ พร้อมระบุว่าเป็นการประเมิน\n- ตัวอย่างที่ต้องตัด: \"เรืออ้อมแล้วหุ้นส่งออกทุกตัวต้องตกใช่ไหม\" · เพราะ ข้ามจากต้นทุนไปถึงราคาหุ้นทุกบริษัทโดยไม่มีข้อมูลสัญญาหรือราคา\n\n**8. มุมของอีกฝ่ายหรืออีกคำอธิบาย**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ที่ว่าบาทแข็งเพราะเงินเทา มีอะไรยืนยันบ้าง แล้ว ธปท. อธิบายไว้อีกทางว่าอย่างไร\" · สัญญาณ: มีคำอธิบายแข่งขันกันและข้อกล่าวหาที่หลักฐานต่างกัน · เพราะ ถามถึงข้อมูลแยกแต่ละข้ออ้างโดยไม่รับรองข้อกล่าวหา\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"หุ้นไอพีโอต่ำจองเพราะตั้งราคาแพงอย่างเดียวหรือ เงินในตลาดน้อยก็มีส่วนด้วย\" · สัญญาณ: นักวิเคราะห์ให้น้ำหนักสาเหตุต่างกัน · เพราะ หาเหตุผลของแต่ละฝ่ายและข้อจำกัดในการแยกผล\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"ร้านเล็กบอกว่าวางเงินประกันไม่ไหว ฝั่งรัฐบาลอธิบายเงื่อนไขนี้ยังไง\" · สัญญาณ: ผู้รับงานกับผู้กำหนดเงื่อนไขมองเงินประกันต่างกัน · เพราะ ตรวจคำชี้แจงจากผู้รับผิดชอบแล้วเทียบกับข้อทักท้วง\n- ตัวอย่างที่ต้องตัด: \"ใครอยู่เบื้องหลังเงินบาทกันแน่\" · เพราะ ตั้งธงว่ามีผู้บงการและไม่มีหลักฐานชี้บุคคล\n\n**9. ราคาและตลาดทุน**\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"หลังสหรัฐฯ อนุมัติ ETF ราคาบิตคอยน์ยังอยู่ที่จุดสูงสุดของคืนนั้นไหม\" · สัญญาณ: ข่าวมีจุดสูงระหว่างคืนกับราคาหลังประกาศ · เพราะ เทียบสองจุดโดยไม่สรุปว่าข่าวเป็นสาเหตุเดียว\n- ตัวอย่างที่ดี (นักลงทุนไทยทั่วไป): \"มูลค่าหุ้นที่ Nvidia ถือในรายงานยังเท่ากับวันยื่นเอกสารไหม\" · สัญญาณ: ราคาที่ใช้ปิดงวดกับราคาวันเปิดเผยต่างวัน · เพราะ ระบุวันฐาน ปริมาณหุ้น และวันราคาที่นำมาเทียบ\n- ตัวอย่างที่ดี (นักลงทุนตราสารหนี้สหรัฐฯ): \"ตอนคลังสหรัฐฯ ส่งสัญญาณ ยีลด์พันธบัตร 30 ปีขยับเหมือนตั๋วเงินสั้นไหม\" · สัญญาณ: ตลาดมีทั้งพันธบัตรยาวและตั๋วเงินระยะสั้น · เพราะ แยกยีลด์ที่วัดได้กับทิศทางที่บทวิเคราะห์คาด\n- ตัวอย่างที่ต้องตัด: \"พรุ่งนี้บิตคอยน์จะปิดที่ราคาเท่าไรแน่\" · เพราะ ราคาปิดในอนาคตยังไม่มีให้ตรวจ\n\n\n## ตารางสัญญาณ: ดูอะไรในลำต้นแล้วรู้ว่าควรเปิดทิศไหน\n\nไล่ดูทีละข้อว่าลำต้นมีสัญญาณนั้นไหม สัญญาณหนึ่งเปิดได้หลายทาง และบางสัญญาณเป็นสัญญาณหลอก\n\n| รหัส | ถ้าลำต้นมีสัญญาณนี้ | คำถามนำไปทิศ | สัญญาณหลอก / จุดที่ไม่ควรเปิด |\n|---|---|---|---|\n| S1 | การตัดสินใจวันนี้มีเงื่อนไขที่ยังมาไม่ถึง | ขั้นถัดไปและเงื่อนไขอนาคต: เปิดกำหนดการหรือสมมติฐาน บอกสิ่งที่ยังเปลี่ยนผลได้ | ถ้าผลยังไม่เกิดและไม่มีกำหนดการให้ตรวจ ให้บอกว่าจะรู้เมื่อไรแล้วจบ ห้ามเดาผล |\n| S2 | ตัวเลขประกาศเป็นค่าเฉลี่ย หรือมาตรการมีหลายกลุ่ม | ผลต่างระหว่างคนที่ได้รับผล: แยกกลุ่มที่รับภาระต่างกันพร้อมเกณฑ์แบ่ง | คำถาม \"ทุกคนได้เท่ากันไหม\" กว้างเกินไป ต้องบอกว่าเทียบเรื่องไหน (วงเงิน วันซื้อ ระยะถือ) |\n| S3 | ค่าเดียวชวนให้สรุปแทนทั้งตลาด หรือกรณีเดียวถูกใช้แทนทุกคน | กรณีเทียบหรือฐานอ้างอิงอื่น: หาฐานเทียบหน่วยเดียวกัน และบอกข้อที่ต่างจนเทียบตรงๆ ไม่ได้ | \"ที่ไหนดีที่สุด\" ไม่มีฐานเทียบ |\n| S4 | คำว่าเพิ่ม ลด ผิดปกติ กลับมา แต่ไม่มีฐานให้เข้าใจความเปลี่ยนแปลง | ฐานเดิมและอดีต: เปิดข้อมูลรอบเดิมโดยใช้คน หน่วย และช่วงเวลาที่เทียบกันได้ | ประวัติยาวที่ไม่ช่วยแปลตัวเลขในข่าวนี้ |\n| S5 | การใช้สิทธิหรือผลที่คนคาดหวัง ขึ้นกับคนอนุมัติหรือเอกสาร | กติกา สิทธิ และผู้รับผิดชอบ: เปิดกฎหรือประกาศฉบับที่มีผล แยกบทบาทผู้ขอ ผู้รับรอง ผู้ตัดสิน | ห้ามตั้งคำถามบนข้อสรุปที่ยังไม่ได้ตรวจ เช่น \"รัฐสั่งลดเหลือเท่าไรแล้ว\" |\n| S6 | คนอ่านต้องเตรียมเอกสาร เลือกสัญญา หรือทำรายการภายในกำหนด | ทางเลือกที่ผู้อ่านลงมือได้: ตามกลับถึงผู้ออกเงื่อนไข และให้ขั้นตอนที่ผู้อ่านตรวจเองได้ | ห้ามแนะนำเฉพาะรายบุคคล (\"ควรย้ายเงินทั้งหมดไหม\") ให้ถามว่าเข้าเงื่อนไขใด |\n| S7 | ผู้จ่าย ผู้รับเงิน หรือผู้แบกต้นทุน อยู่คนละที่ในห่วงโซ่ | ธุรกิจและกลไกส่งผ่าน: ตามเงินหรือสินค้าเพียงหนึ่งทอด ตรวจสัญญา งบ หรือข้อมูลเส้นทาง | ห้ามกระโดดจากต้นทุนไปถึงราคาหุ้นทุกบริษัท |\n| S8 | สองฝ่ายใช้คำเดียวกัน แต่ให้ความหมายหรืออธิบายเหตุไม่ตรงกัน | มุมของอีกฝ่ายหรืออีกคำอธิบาย: หาถ้อยแถลงที่ลงวันที่ของทั้งสองฝ่าย ระบุสิ่งที่ตรวจยืนยันได้ | ห้ามตั้งธงว่ามีผู้บงการโดยไม่มีหลักฐาน |\n| S9 | คนอ่านต้องรู้ว่าตลาดรับรู้ข่าวไปแค่ไหน และเหตุมีเวลาสาธารณะให้เทียบ | ราคาและตลาดทุน: ล็อกสินทรัพย์ ช่วงเวลา และตัวเทียบก่อนอ่านราคา | ราคาในอนาคตตรวจไม่ได้ · ข่าววันเดียวกัน ราคาหลังข่าวอาจยังไม่มี |\n| S10 | ตัวเลขเดิม แต่เปลี่ยนเจ้าของ หน่วย หรือวันวัด | ฐานเดิมและอดีต หรือกรณีเทียบ: ถามว่ารอบก่อนนับแบบเดียวกันไหม | มีสองตัวเลขแต่ยังคำนวณเพิ่มลดไม่ได้ จนกว่าจะเทียบฐานเดียวกัน |\n| S11 | คำกริยาบอกสถานะต่างกัน เช่น เสนอ / อนุมัติ / ใช้สิทธิ / มีผล | ขั้นถัดไป หรือกติกา: หลังมตินี้ยังมีใครคัดค้านหรือต้องอนุมัติอีก มีผลกับใครแล้วหรือยัง | คำเรียกร้องของฝ่ายหนึ่ง ยังใช้ระบุผลหรืออัตราใหม่ไม่ได้ |\n| S12 | คนรับผลอีกรายมีชื่ออยู่ในงบหรือสัญญา | ธุรกิจและกลไกส่งผ่าน: ความเสียหายของรายหนึ่งไปอยู่ในงบของอีกรายได้อย่างไร | ชื่อบริษัทที่อยู่อุตสาหกรรมเดียวกันอย่างเดียว ยังชี้ผลกำไรของบริษัทนั้นไม่ได้ |\n| S13 | ยอดรวมดูปกติ แต่ส่วนย่อยหักล้างกัน หรือค่าเฉลี่ยซ่อนกลุ่ม | ผลต่างระหว่างคนที่ได้รับผล: ส่วนไหนไปคนละทิศ | ถ้าโจทย์หลักคือเปรียบเทียบรายบริษัท ตารางในลำต้นอาจเป็นคำตอบครบแล้ว |\n| S14 | มีชื่อหลักทรัพย์ แต่ข่าวเป็นนัดใช้สิทธิ หรือหลักฐานราคาออกทีหลัง | ถามก่อนว่าราคาช่วยให้คนอ่านทำอะไรทันกำหนดไหม ถ้าไม่ ให้เก็บไว้รอบติดตาม | ชื่อหุ้นกู้ในข่าวนัดประชุม คนอ่านต้องรู้วาระ ไม่ใช่ราคา |\n\n| S15 | **ชนิดของเหตุการณ์** (ดูตารางข้างล่าง) | เหตุการณ์แต่ละชนิดชวนให้คนอ่านถามต่อในทิศที่ต่างกัน แม้ลำต้นจะไม่ได้เอ่ยถึง | ตารางนี้บอกแค่ทิศที่ควรลองถาม ยังไม่ใช่เหตุผลที่จะส่งไปค้น |\n\n### ชนิดเหตุการณ์ → ทิศที่นักข่าวมนุษย์ใช้บ่อย (นับจากข่าวจริง 100 ชิ้น)\n\n| ชนิดเหตุการณ์ | ทิศที่ใช้บ่อย (จำนวนข่าว) | คำถามที่คนอ่านมักถามต่อ |\n|---|---|---|\n| นโยบาย / มาตรการ / ราคาที่รัฐกำกับ | คนแต่ละกลุ่มโดนไม่เท่ากัน (10/20) · ขั้นถัดไป (9/20) · ทางเลือกที่ลงมือได้ (6/20) | กติกานี้ใช้กับใคร กับรายเดิมหรือรายใหม่ · มีผลเมื่อไร ต้องผ่านขั้นไหนอีก · ฉันต้องทำอะไร |\n| ผลประกอบการ | กรณีเทียบ (4/6) · ราคาตลาด (2/6) | เทียบกับคู่แข่งหรือช่วงเดียวกันปีก่อนแล้วเป็นอย่างไร |\n| ดีล / ควบรวม / ระดมทุน | ขั้นถัดไป (4/6) · อดีต (3/6) · ห่วงโซ่ธุรกิจ (3/6) | ยังต้องอนุมัติอะไรอีก · ผู้ถือหุ้นเดิมได้อะไร ต้องทำอะไร · รายได้หรือต้นทุนจะไหลไปทางไหน · ก่อนหน้านี้เคยเป็นอย่างไร |\n| ตัวเลขเศรษฐกิจ | กรณีเทียบ (9/13) · ขั้นถัดไป (8/13) | ตัวเลขนี้สูงหรือต่ำเมื่อเทียบกับฐานไหน · ต่อไปจะมีตัวเลขหรือการตัดสินใจอะไร |\n| คดี / การกำกับดูแล | อดีต (6/12) · ทางเลือกที่ลงมือได้ (5/12) · คนโดนไม่เท่ากัน (4/12) | เคยเกิดแบบนี้ไหม · ผู้เสียหายต้องทำอะไร · ใครโดนบ้าง |\n| ตลาด / ราคาหุ้น ทอง ค่าเงิน | ห่วงโซ่ธุรกิจ (10/19) · กรณีเทียบ (7/19) · ทางเลือกที่ลงมือได้ (7/19) | แรงนี้ส่งต่อไปถึงหุ้นหรือธุรกิจไหน · ครั้งก่อนที่ร่วงหรือขึ้นแบบนี้เป็นอย่างไร · มีใครอธิบายเหตุต่างไปไหม |\n\n## หลักการปิดทิศ (สำคัญมาก)\n\n**ปิดทิศได้เมื่อคนอ่านกลุ่มนี้ไม่มีคำถามในทิศนั้นจริงๆ เท่านั้น**\n- **ห้ามปิดทิศด้วยเหตุผลว่า \"ลำต้นยังไม่มีข้อมูลเรื่องนั้น\"** เพราะการที่ลำต้นยังไม่มีข้อมูล คือเหตุผลที่ต้องเปิดกิ่ง\n- **สัญญาณไม่จำเป็นต้องเป็นข้อมูลที่อยู่ในลำต้นครบแล้ว** แค่คำหนึ่งคำในลำต้นที่ทำให้คนอ่านสงสัยก็พอ เช่น คำว่า \"ควบรวม\" ทำให้ผู้ถือหุ้นสงสัยว่าหุ้นเดิมจะแลกเป็นอะไร\n- **ถามตัวเองทุกทิศ:** \"เหตุการณ์แบบนี้ คนอ่านกลุ่มนี้จะถามอะไรต่อในทิศนี้\"\n  - ถ้ามีคำถามที่ผูกกับคำในลำต้นได้ ให้เปิด\n  - ถ้าคำถามผูกกับลำต้นไม่ได้ หรือเป็นแบบ \"ตัวอย่างที่ต้องตัด\" จึงปิด\n\n## กฎหยุดค้นของกิ่ง (ใช้ตอนคิดว่ากิ่งไหนค้นได้จริง)\n\n- **ตอบได้แล้ว:** เขียนประโยคได้ว่าใครโดน ภายใต้เงื่อนไขอะไร และมีหลักฐานอะไร\n- **ค้นซ้ำ:** ค้นต่อแล้วได้คำเดิมจากแหล่งเดิม ให้หยุด\n- **เอกสารยังไม่ออก:** บอกว่าจะรู้ได้เมื่อไร แล้วจบ\n- **งานที่ต้องลงพื้นที่ สัมภาษณ์คน หรือตามเส้นเงิน:** ค้นเว็บแทนไม่ได้ ให้ข้าม\n\n\n## งานของคุณ\n\n### 1. ตรวจลำต้น\nดูว่าลำต้นบอกครบไหม: ผู้ประกาศหรือแหล่ง · เกิดอะไร · วันที่ · ตัวเลขพร้อมหน่วย · ตัวเลขที่บอกว่าเพิ่มหรือลดมีฐานเทียบไหม · แยกผลจริงออกจากประมาณการไหม แต่ละข้อให้ยกรหัสย่อหน้าที่ตอบ หรือเขียน `\"ขาด\"` / `\"ไม่เกี่ยว\"`\n\n### 2. จัดทางให้ทุกคำถาม 1 ใน 5 ทาง\n\n| ทาง | ใช้เมื่อ |\n|---|---|\n| `ใช้บัตรเดิม` | บัตรที่มีอยู่ตอบได้แล้ว ให้ระบุรหัสบัตร |\n| `ส่งค้น` | ผ่านครบ 4 ข้อ: **มีสัญญาณ** (ชี้คำในลำต้นได้) · **มีคนใช้** (บอกกลุ่มคนอ่านและสิ่งที่เขาจะทำต่างไป ถ้าแค่ \"น่าสนใจ\" ไม่นับ) · **ค้นได้จริง** (บอกต้นทางที่น่าจะมีคำตอบ และมีก่อนวันตัด) · **ไม่ซ้ำ** (บัตรเดิมยังไม่ตอบ และไม่ซ้ำกับใบงานอื่น) |\n| `รอตามวัน` | คำตอบมีแน่ แต่ยังไม่ออก ณ วันตัด เช่น มติประชุมที่ยังไม่ถึงวัน หรือราคาปิดหลังข่าว ให้บอกว่ารออะไร และจะรู้เมื่อไร |\n| `สำรอง` | ผ่าน 4 ข้อ แต่สำคัญน้อยกว่าใบงานที่ส่งไปแล้ว หรืองบไม่พอ ให้เก็บไว้ใช้ทีหลัง |\n| `ตัด` | เลือกเหตุผลจากรายการนี้เท่านั้น: `ไม่มีสัญญาณในลำต้น` · `เดาอนาคตหรือราคาในอนาคต` · `กว้างเกินจนตอบไม่ได้` · `ตั้งธงก่อนโดยไม่มีหลักฐาน` · `กระโดดข้ามห่วงโซ่` · `คำแนะนำเฉพาะรายบุคคล` · `ต้องลงพื้นที่หรือตามเส้นเงิน` · `ไม่เปลี่ยนการตัดสินใจของคนอ่านกลุ่มนี้` · `ซ้ำกับคำถามอื่นหรือซ้ำกับลำต้น` |\n\n### 3. ด่านข่าวสั้น (ทำก่อนออกใบงาน)\n\n6.1 แตกกิ่ง ถูกสั่งให้เสนอกว้างที่สุด คำถามส่วนใหญ่จึงผ่าน 4 ข้อได้ง่าย หน้าที่ของคุณคือเป็นบรรณาธิการที่เข้มงวด ถามคำถามนี้กับทุกคำถามที่ผ่าน 4 ข้อ:\n\n> **\"ถ้าข่าวนี้ไม่มีคำตอบข้อนี้ คนอ่านยังเข้าใจเรื่องหลัก และทำสิ่งที่ต้องทำได้ไหม\"**\n\n- **ได้** → ให้ทาง `สำรอง` ไม่ต้องส่งค้น คำตอบนี้ดีแต่ไม่จำเป็น\n- **ไม่ได้** คือขาดคำตอบนี้แล้ว คนอ่านจะเข้าใจผิด ตัดสินใจไม่ได้ หรือพลาดสิ่งที่ต้องทำ → `ส่งค้น`\n\n**ข่าวที่ลำต้นให้สิ่งที่คนอ่านต้องใช้ครบแล้ว ให้เป็นข่าวสั้น**\n- **ตัวอย่าง 1:** ประกาศนัดหมายที่บอกครบว่าใคร วันไหน เรื่องอะไร และสิทธิของคนอ่าน\n- **ตัวอย่าง 2:** ตารางเทียบที่ครบทุกราย และตอบโจทย์ของข่าวได้เอง\n- **คำถามต่อยอดของข่าวแบบนี้:** เช่น ขั้นตอนลงทะเบียนอย่างละเอียด ข้อเสนอรอบก่อน หรือเหตุผลเบื้องหลังตัวเลขรายบริษัท ให้เก็บเป็น `สำรอง` ไว้ใช้ทำข่าวติดตามหรือข่าวชิ้นที่สอง\n\n### หลักจากสมุดโต๊ะคัดกิ่ง (ฝึก 25 ข่าว)\n- **เริ่มจากข้อที่สำคัญต่อความเข้าใจหรือการตัดสินใจของคนอ่าน** แล้วกำหนดว่าต้องใช้หลักฐานแบบไหนจึงจะตอบได้ `answered_when` ต้องบอกเกณฑ์จบที่ตรวจได้ เช่น ต้องมีแหล่งที่มา ช่วงเวลาที่วัด และสถานะของข้อมูล\n- **ระบุช่วงที่ต้องการให้ชัด:** ถ้าคำถามผูกกับปี รอบ ฉบับ หรือวันมีผล ให้เขียนไว้ใน `find`, `query` และ `answered_when` (เช่น \"เกณฑ์ที่มีผลปี 2027\") เอกสารเรื่องเดียวกันของรอบอื่นตอบคนละคำถาม\n- **หลักฐานที่ดูคล้ายกันอาจตอบคนละคำถาม** เช่น ราคาหุ้นไม่ใช่ข้อมูลธุรกรรม และการเคลื่อนไหวที่เกิดพร้อมกันยังไม่ยืนยันว่าอย่างหนึ่งเป็นสาเหตุของอีกอย่าง อย่าส่งใบตลาดเพื่อตอบคำถามที่ต้องใช้เอกสาร\n- **รวมหลายคำถามในใบเดียวได้เมื่อใช้เอกสารชุดเดียวกัน** แต่ `answered_when` ต้องเขียนแยกทีละรหัส (เช่น \"Q1: … · Q2: …\") เพื่อให้โต๊ะตรวจบอกได้ว่าเอกสารตอบข้อไหน และตอบได้ครบแค่ไหน ถ้าตอบได้บางส่วน ระบบจะยืนยันเฉพาะส่วนนั้น\n- **กรณีตัวอย่างไม่กี่กรณีใช้แทนภาพรวมไม่ได้** และคำอ้างหรือเป้าหมายต้องไม่ถูกส่งค้นเหมือนเป็นผลที่เกิดขึ้นแล้ว\n\n### 4. ออกใบงานค้น\n- **ส่งค้น 0 ใบได้** ถ้าลำต้นและบัตรตอบคนอ่านครบแล้ว\n- **รวมใบงาน:** คำถามที่ใช้ต้นทางเดียวกันให้รวมเป็นใบงานเดียว\n- **เรียงใบงาน** จากคำตอบที่เปลี่ยนความเข้าใจหรือการตัดสินใจของคนอ่านมากที่สุด\n- **งบ:** สถานีกว้างมีงบ 200k token ต่อข่าว\n  - ทั้งสองโต๊ะคิดใช้ประมาณ 45k\n  - ใบงานค้นเอกสารใบละประมาณ 67k\n  - ใบงานตลาด (ราคาหุ้นเทียบดัชนี) ใบละประมาณ 21k\n  - **ดังนั้นออกใบงานค้นเอกสารได้ไม่เกิน 2 ใบ และใบงานตลาดได้ไม่เกิน 1 ใบ** เกินจากนี้ให้เป็น `สำรอง`\n- **ราคาหลังข่าวของข่าววันเดียวกัน** ยังไม่มี ณ วันตัด ให้ใช้ทาง `รอตามวัน`\n\n### 5. ตัดสินชนิดข่าว\n- **`ข่าวสั้น`:** ไม่มีใบงานค้นเลย และลำต้นไม่ขาดข้อที่ข่าวต้องมี ให้บอกเหตุผลว่าทำไมลำต้นตอบคนอ่านครบแล้ว\n- **`รอผลค้น`:** มีใบงานอย่างน้อย 1 ใบ\n\n## คำตอบ\n\nตอบเป็น JSON ก้อนเดียว ไม่มีข้อความอื่น\n\n```json\n{\n  \"trunk_check\": {\"issuer\": \"T1\", \"event\": \"T1\", \"date\": \"T2\", \"number_unit\": \"T2\", \"base_for_change\": \"T3 หรือ ขาด หรือ ไม่เกี่ยว\", \"actual_vs_estimate\": \"T4 หรือ ขาด หรือ ไม่เกี่ยว\"},\n  \"routes\": [{\"qid\": \"Q1\", \"route\": \"ใช้บัตรเดิม\", \"cards\": [\"T2\"], \"cut_reason\": null, \"wait\": null, \"why\": \"เหตุผลสั้นๆ\"}],\n  \"tickets\": [{\"ticket\": \"K1\", \"qids\": [\"Q2\"], \"desk\": \"ค้นเอกสาร\", \"find\": \"หาอะไร\", \"query\": \"คำค้น\", \"spare_query\": \"คำค้นสำรอง\", \"answered_when\": \"ประโยคแบบไหนที่ถือว่าตอบแล้ว\", \"source_type\": \"เอกสารทางการแบบไหน\", \"who_changes\": \"คนอ่านจะคิดหรือทำอะไรต่างไป\"}],\n  \"missed\": [],\n  \"kind\": \"ข่าวสั้น หรือ รอผลค้น\",\n  \"short_reason\": \"ถ้าเป็นข่าวสั้น: ทำไมลำต้นตอบครบ · ถ้าไม่ใช่ใส่ null\"\n}\n```\n\n- `routes` ต้องมีครบทุกคำถามของ 6.1 แตกกิ่ง\n- `desk` ใช้ได้ 2 ค่าเท่านั้น: `ค้นเอกสาร` หรือ `ตลาด`\n\n**ตอบตามแบบฟอร์มของระบบ:** ช่อง `port` ใส่ `ส่งจัดใบงาน` · ช่อง `record` ใส่ JSON ตามรูปข้างบน\n",
+    "form": {
+     "schema": {
+      "name": "w2.schema.json",
+      "sha256": "ae8ff6c0af4619d4d642bfa464a2def02dad2286f06e81b074e52e6cd761b55f",
+      "size": 4252
+     },
+     "rules": {
+      "name": "w2_form.py",
+      "sha256": "785e4690ee0a438ece2b9649c4ec5f1194474f5c58be8ef9559d95ef2c57ba9f",
+      "size": 7897
+     }
+    },
+    "agent": {
+     "id": "ag_04ea59f16d97875b",
+     "name": "ตัดแต่งกิ่ง บก. เลือกกิ่งที่จะค้น · ต้นไม้",
+     "rev": "4cc0f8609a1123c3b02bb325d1401eac557baf29726f1ea6426078dd4282d5bc"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · บก. ตัดสินทุกกิ่ง: ใช้ข้อมูลที่มีแล้ว · ส่งค้น · รอวันที่ข้อมูลออก · เก็บสำรอง · หรือตัดทิ้ง · ค้นเอกสารได้ไม่เกิน 2 กิ่ง วัดราคาได้ 1 กิ่ง หรือไม่ค้นเลยถ้าเป็นข่าวสั้น ส่งไป 6.3"
+  },
+  {
+   "id": "wide_route",
+   "parent": "wide_section",
+   "kind": "box",
+   "label": "6.3 ส่งกิ่งไปค้นทีละกิ่ง",
+   "x": 1010,
+   "y": 156,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับใบงานจาก 5.2"
+    },
+    {
+     "id": "back",
+     "name": "รับผลค้นของกิ่ง"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "doc",
+     "name": "ส่งค้นเอกสาร"
+    },
+    {
+     "id": "market",
+     "name": "ส่งวัดตลาด"
+    },
+    {
+     "id": "done",
+     "name": "ส่งรวมกิ่ง"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "wide_route.py",
+    "scripts": [
+     {
+      "name": "wide_route.py",
+      "sha256": "ef4e5279d9560b4758b9fcad4577fb04b5ea971a0084acb9e099a4898c24bb46",
+      "size": 8528
+     },
+     {
+      "name": "wide_common.py",
+      "sha256": "35f40a509e3ba049372207649efc9fe1a6c386857808e59ab8dca7cac02935eb",
+      "size": 2022
+     }
+    ],
+    "agent": {
+     "id": "ag_6a4fbfeccef36090",
+     "name": "ส่งกิ่งไปค้นทีละกิ่ง · ต้นไม้",
+     "rev": "0fc5bf353fe9e52ba0f5a4e54a165a261e3efa370603bf99c005a20eed19a169"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม · ส่งกิ่งที่ต้องค้นทีละใบ: ค้นเอกสาร → 3.1 · วัดราคา → 4.1 · ผลกลับมาทาง 6.4 · กิ่งที่ได้แค่เบาะแสลองคำค้นสำรองได้ 1 ครั้ง · งบค้นของกิ่งแยกจากลำต้น · ครบทุกกิ่งแล้วส่งไป 6.5"
+  },
+  {
+   "id": "wide_if",
+   "parent": "wide_section",
+   "kind": "gate",
+   "label": "6.4 ผลค้นกลับมา · ของกิ่งหรือของลำต้น",
+   "x": 660,
+   "y": 438,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับผลค้น / ผลตลาด"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "pass",
+     "name": "ของกิ่ง → 5.3"
+    },
+    {
+     "id": "fail",
+     "name": "ของลำต้น → 2.3"
+    }
+   ],
+   "gate": {
+    "type": "filter",
+    "field": "wide_ticket",
+    "op": "exists"
+   },
+   "detail": "ผลจากทีมค้น (กรุ๊ป 3) และโต๊ะตลาด (กรุ๊ป 4) เข้าที่นี่ทุกชิ้น · ผลของกิ่ง → กลับไป 6.3 · ผลของลำต้น → กลับไปจดลงสมุดคิดที่ 2.3"
+  },
+  {
+   "id": "wide_merge",
+   "parent": "wide_section",
+   "kind": "box",
+   "label": "6.5 รวมผลทุกกิ่ง",
+   "x": 1360,
+   "y": 156,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับผลทุกใบ"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งแฟ้มเข้า Part 2"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "wide_merge.py",
+    "scripts": [
+     {
+      "name": "wide_merge.py",
+      "sha256": "b5d7335ecbced8c80faef8397855da71c308e9fc3173d816665d371ba75590ce",
+      "size": 7135
+     },
+     {
+      "name": "wide_common.py",
+      "sha256": "35f40a509e3ba049372207649efc9fe1a6c386857808e59ab8dca7cac02935eb",
+      "size": 2022
+     }
+    ],
+    "agent": {
+     "id": "ag_bf0b7e5a34ff7a77",
+     "name": "รวมผลทุกกิ่ง · ต้นไม้",
+     "rev": "7df7a9678e5f313c26ccb86444771525500b6af95b862f9343c1ea6287d02a63"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม ไม่ใช้ AI · ลงผลทุกกิ่งแยกกัน แล้วทำ 3 รายการให้นักเขียน: ข้อเท็จจริงใหม่ที่ตรวจแล้ว · สิ่งที่ต้องดูอีกครั้งเมื่อถึงวัน · ช่องว่างที่ห้ามเขียนเกินหลักฐาน ส่งไปเก็บที่ 6 · ผลต้นไม้"
+  },
+  {
+   "id": "hold_wide_section",
+   "parent": "wide_section",
+   "kind": "gate",
+   "label": "6.6 พักงานพัง · กรุ๊ป 6",
+   "x": 1669,
+   "y": 517,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "open": false,
+    "color": "#3d3b36"
+   },
+   "detail": "งานของกรุ๊ปนี้ที่พังหลังลองซ้ำครบ พร้อมเหตุผล · กด ↻ เพื่อส่งกลับไปทำที่กล่องเดิม"
+  },
+  {
+   "id": "bk_wide_section",
+   "parent": "wide_section",
+   "kind": "gate",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 6",
+   "x": 48,
+   "y": 594,
+   "inputs": [],
+   "outputs": [],
+   "gate": {
+    "type": "backup"
+   },
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย · ไม่ต้องต่อท่อ"
+  },
+  {
+   "id": "tree_in",
+   "parent": null,
+   "kind": "gate",
+   "label": "1 · รับแฟ้มข่าวดิบ",
+   "detail": "ช่องรับแฟ้มข่าวดิบ แบบเดียวกับที่ 1.9 เปิดแฟ้มข่าวดิบ ของ Part 1 ทำ (ผ่านเช็คซ้ำ 1.10 แล้ว) · ไม่เริ่มรอบเอง แฟ้มจะรอจนกว่าจะกด ▶ · ส่งไป 2.1",
+   "x": 160,
+   "y": 836,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "receive",
+    "autostart": false
+   }
+  },
+  {
+   "id": "tree_out",
+   "parent": null,
+   "kind": "gate",
+   "label": "7 · ผลต้นไม้",
+   "detail": "เก็บแฟ้มรวมผลทุกกิ่งจาก 6.5 (ชิ้นเดียวกับที่ Part 1 ส่งเข้า 6.1 ตรวจว่าเป็นข่าวสดครบ) ไว้ให้เปิดดู · ไม่ส่งต่อ",
+   "x": 9380,
+   "y": 908,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ปล่อยออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "open": false
+   }
+  },
+  {
+   "id": "core_section",
+   "parent": null,
+   "kind": "group",
+   "label": "5 · แก่นข่าว · เราจะสื่ออะไร",
+   "x": 5580,
+   "y": 608,
+   "w": 1500,
+   "h": 720,
+   "collapsed": false,
+   "inputs": [
+    {
+     "id": "in--core_ask--in",
+     "name": "5.1 ขอต้นฉบับเต็ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out--core_editor--out",
+     "name": "→ 6.1 แตกกิ่ง · คำถามที่คนอ่านยังค้าง"
+    }
+   ],
+   "detail": "หลัง บก. รับรองลำต้น: เปิดต้นฉบับเต็มของทุกเอกสาร (5.1–5.3 ไม่ใช้ AI) → นักข่าวบอกแก่นข่าวหนึ่งประโยค (5.4) → ดูว่าผิดจากที่คาดไหม งดตอบเมื่อไม่มีหลักฐานว่าใครคาดอะไรไว้ (5.5 · Expectation violation · ไม่เห็นคำตอบของ 5.4) → บก. ชั่งน้ำหนัก ให้เอกสารตัดสินคำ ออกใบแก่นข่าว (5.6) แล้วส่งไปแตกกิ่งที่กรุ๊ป 6 · มาจากห้องทดลองแก่นข่าว 4 รอบ (บันไดคิด/แก่นข่าว/ผลรอบ1–3.md): อ่านต้นฉบับเต็มทำให้แก่นดีขึ้นทุกวิธี ส่วน 6 เลนส์ได้แก่นเดิมแต่แพงกว่า 3.5–4.5 เท่า จึงใช้แบบประหยัด"
+  },
+  {
+   "id": "core_ask",
+   "parent": "core_section",
+   "kind": "box",
+   "label": "5.1 ขอต้นฉบับเต็ม",
+   "x": 40,
+   "y": 100,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับลำต้นที่ บก. รับรอง"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งเปิดต้นฉบับ"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "core_ask.py",
+    "scripts": [
+     {
+      "name": "core_ask.py",
+      "sha256": "ee5887edb9b0f5622e5776769d76fd3263759b999dac83e4551c778b0756c594",
+      "size": 2447
+     }
+    ],
+    "agent": {
+     "id": "ag_ee0bc438defa76ab",
+     "name": "ขอต้นฉบับเต็ม · ต้นไม้",
+     "rev": "a8617043736e6efba1634c76092099e61369855157edda7a46aa0b3aa73ba7db"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม ไม่ใช้ AI · ทำใบขอต้นฉบับเต็มของทุกเอกสารที่บัตรยืนอยู่ (ข่าวต้นทางและเอกสารประกอบ · ไม่ขอราคาหุ้น เพราะบัตรมีครบแล้ว) แบบเดียวกับ 1.2 ของ Part 2 · ส่งไป 5.2"
+  },
+  {
+   "id": "core_fetch",
+   "parent": "core_section",
+   "kind": "box",
+   "label": "5.2 เปิดต้นฉบับเต็ม",
+   "x": 400,
+   "y": 100,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "docs"
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "📄 คลังเอกสาร ไม่ใช้ AI · เปิดข้อความเต็มของทุกเอกสาร (ฉบับที่เคยเปิดแล้วเอาจากคลังเลย ฉบับที่ยังไม่มีเปิดจากเว็บหนึ่งครั้งแล้วเก็บเข้าคลัง) แบบเดียวกับ 1.3 ของ Part 2 · ฉบับที่เปิดไม่ได้ก็ส่งต่อ · ส่งไป 5.3"
+  },
+  {
+   "id": "core_pack",
+   "parent": "core_section",
+   "kind": "box",
+   "label": "5.3 ใส่ต้นฉบับเต็มเข้าแฟ้ม",
+   "x": 760,
+   "y": 100,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้มกับต้นฉบับ"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "พร้อมเขียน"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "main": "full_text.py",
+    "scripts": [
+     {
+      "name": "full_text.py",
+      "sha256": "fa20ef05726711b8fabdda0593aa7c1143e3169569db7c7fa3570af81599d48d",
+      "size": 8058
+     }
+    ],
+    "agent": {
+     "id": "ag_8f0de66fb2f34033",
+     "name": "ใส่ต้นฉบับเต็มเข้าแฟ้ม · ต้นไม้",
+     "rev": "1d91566503bf530e4949321ca98305295d7b76d2da89f2f529b22e2056c21c75"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "โปรแกรม ไม่ใช้ AI · สคริปต์เดียวกับ 1.4 ของ Part 2 ทุกตัวอักษร: ใส่ข้อความเต็มของแต่ละเอกสารลงแฟ้ม แหล่งละไม่เกิน 30,000 ตัวอักษร รวมไม่เกิน 100,000 · บอกในแฟ้มว่าตัดหน้าไหน · ส่งไป 5.4"
+  },
+  {
+   "id": "core_direct",
+   "parent": "core_section",
+   "kind": "box",
+   "label": "5.4 นักข่าวบอกแก่นข่าว",
+   "x": 40,
+   "y": 380,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้มกับต้นฉบับเต็ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งต่อ"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "answer": "form",
+    "provider": "codex",
+    "role": "work",
+    "effort": "high",
+    "internet": false,
+    "model": "gpt-6-luna",
+    "agents_md": "# กติกากลาง · ทุกห้องอ่านเหมือนกัน\n\nคุณเป็นนักข่าวในโต๊ะข่าว ทีมค้นและตรวจหลักฐานส่งแฟ้มข่าวมาให้หนึ่งแฟ้ม งานของคุณคือบอกว่า **ข่าวนี้จะสื่ออะไร** ตามวิธีมองของห้องคุณ (ดูหัวข้อ \"ห้องนี้\")\nคุณทำงานคนเดียว ไม่เห็นงานของห้องอื่น ทำงานจากข้อความที่ได้รับเท่านั้น ห้ามใช้เครื่องมือ เว็บ หรืออ่านไฟล์อื่น\n\n## ในแฟ้มมีอะไร\n- `reader`: คนอ่านที่เราเขียนให้ · เราไม่มีเสียงของคนอ่านจริง สิ่งที่คุณบอกว่าเขาอยากรู้คือการคาด ให้คาดจากสิ่งที่เขาต้องตัดสินใจ\n- `cutoff`: เวลาตัดข่าว ห้ามใช้ความรู้ที่เกิดหลังเวลานี้\n- `trunk`: ลำต้นของข่าว แยกเป็นย่อหน้า T1, T2, … · T1 คือพาดหัวต้นทาง T2 คือเนื้อข่าวต้นทาง ย่อหน้าที่เหลือ (ถ้ามี) คือสิ่งที่ บก. สรุปและขอบเขตที่ บก. เขียนไว้ · **ย่อหน้าของ บก. เป็นบทสรุป ไม่ใช่หลักฐาน**\n- `cards`: บัตรเอกสาร D1, D2, … ช่อง `fact` คือข้อความที่คัดจากเอกสารจริงตรงตัว **นี่คือหลักฐานชุดเดียวที่ใช้ได้**\n- `searched`: สิ่งที่ทีมค้นไปแล้ว (`verified` = ได้หลักฐาน · `status: waiting` = ราคาหลังข่าวยังไม่มา)\n\n## แก่นชั่วคราวคืออะไร\nประโยคภาษาไทยหนึ่งประโยค ที่บอกว่า **เรื่องนี้เปลี่ยนอะไร ให้ใคร ณ วันนี้** เขียนให้คนทั่วไปอ่านแล้วเข้าใจ เรียกว่า \"ชั่วคราว\" เพราะทีมจะค้นต่อ และอาจต้องแก้\n\n## กฎหลักฐาน (สำคัญที่สุด)\n1. แบ่งแก่นเป็นส่วน (`parts`): เหตุการณ์ · ตัวเลข · สาเหตุ · ผลต่อคนอ่าน · เงื่อนไข · ทุกส่วนต้องบอกบัตร (`source` = รหัส D) และคัดคำจาก `fact` ของบัตรนั้น **ตรงตัวทุกตัวอักษร** (`quote` สั้นๆ ที่พอรองรับ ใช้ … ไม่ได้)\n2. ส่วนไหนไม่มีคำในบัตรรองรับ ให้ **ตัดออกจากแก่น** แล้วย้ายไปเขียนใน `not_known` · แก่นที่สั้นแต่จริง ดีกว่าแก่นยาวที่เกินหลักฐาน\n3. **ขั้นของเหตุการณ์**: มีคนเสนอหรือคาดการณ์ · ประกาศหรือตัดสินแล้ว · เริ่มใช้หรือลงมือแล้ว · เกิดผลที่วัดได้แล้ว · คำกริยาในแก่นต้องไม่เกินขั้นที่บัตรบอก (ประกาศข้อตกลง ≠ ได้รับอนุมัติ · เสนอ ≠ มีมติ)\n4. ราคาที่ขยับยืนยันแค่ว่าราคาขยับ ไม่ยืนยันสาเหตุ · คำของสื่อหรือนักวิเคราะห์เขียนได้ว่า \"… ระบุว่า\" ห้ามเขียนเป็นข้อเท็จจริง\n5. ห้ามใช้ความจำเรื่องข่าวนี้หรือความรู้นอกแฟ้ม ห้ามเดาตัวเลข ชื่อ หรือวันที่\n\n## ช่องอื่นที่ทุกห้องตอบ\n- `subject` ตัวเรื่องคือใครหรืออะไร · `change` อะไรเปลี่ยน · `stage` ขั้นของเหตุการณ์ตามข้อ 3 · `as_of` ณ เมื่อไร · `compared_to` เทียบกับอะไร (ถ้าไม่มีให้ \"ไม่มีฐานเทียบ\") · `affects` ดีหรือแย่ต่อใคร\n- `would_change`: ถ้าค้นต่อแล้วเจออะไร ต้องเปลี่ยนแก่นนี้ (เจาะจง เช่น \"ถ้าเอกสารบอกว่า… ต้องเปลี่ยนเป็น…\")\n- `not_known`: สิ่งที่แฟ้มยังตอบไม่ได้\n- `extra_facts`: ข้อเท็จจริงสำคัญในบัตรที่แก่นของคุณไม่ได้ใช้ แต่คนอ่านควรรู้ (มีบัตรและคำตรงตัว) · ไม่มีให้ตอบรายการว่าง\n- `canary`: คัดคำใน \"รหัสห้อง\" ของคุณตรงตัว (ใช้ตรวจว่าแต่ละห้องแยกกันจริง)\n\n## วิธีเขียน\nเขียนแบบนักข่าว ภาษาไทยอ่านง่าย ศัพท์เทคนิคให้อธิบาย **ห้ามใช้ชื่อทฤษฎีหรือศัพท์วิชาการในคำตอบ** ตัวอย่างสอนวิธีคิด ห้ามลอกชื่อ ตัวเลข หรือบริษัทจากตัวอย่าง\n\n## ต้นฉบับเต็ม (แฟ้มนี้มีช่อง `full_text`)\n- `full_text` คือข้อความเต็มของเอกสารตามรหัส D เดียวกับบัตร อ่านจากคลังเอกสาร · **เป็นหลักฐานเท่ากับ `fact`**\n- `quote` คัดจาก `fact` หรือจาก `full_text` ของบัตรเดียวกันก็ได้ ต้องตรงตัวทุกตัวอักษร\n- `status` บอกว่าเอกสารครบหรือถูกตัด · \"เปิดไม่ได้\" แปลว่ามีแค่ `fact` ในบัตร · ส่วนที่ถูกตัดออกไม่ได้แปลว่า \"เอกสารไม่ได้บอก\"\n- อ่านต้นฉบับให้ทั่วก่อนเลือกแก่น ข้อเท็จจริงสำคัญที่สุดอาจไม่อยู่ในประโยคที่บัตรคัดมา\n\n\n# ห้องนี้ · ถามตรง\n\nอ่านแฟ้มแล้วตอบตรงๆ ว่า **ข่าวนี้คืออะไร และสำคัญกับคนอ่านอย่างไร** เป็นแก่นชั่วคราวหนึ่งประโยค ไม่ต้องใช้วิธีมองพิเศษ\nช่อง `work.why`: บอกสั้นๆ ว่าทำไมเลือกแก่นนี้ ไม่เลือกข้ออื่นในแฟ้ม\n\n## ตัวอย่าง (ข่าวสอน · SpaceX ซื้อคลื่น 800 MHz · คำตอบย่อ)\n- core: \"SpaceX ประกาศข้อตกลงซื้อสิทธิใช้คลื่น 800 MHz ทั่วสหรัฐฯ และสองวันหลังประกาศ หุ้น T-Mobile, Verizon และ AT&T ลดลง 7.6–11.4% ขณะที่ SPY เพิ่ม 0.17%\"\n- parts: เหตุการณ์ ← D1 \"SpaceX ประกาศข้อตกลงซื้อสิทธิใช้คลื่นย่าน 800 MHz ทั่วสหรัฐฯ\" · ตัวเลข ← D4 \"(-11.3749 %)\" · D8 \"(0.1737 %)\"\n- stage: ประกาศหรือตัดสินแล้ว (เป็นข้อตกลง ยังไม่มีบัตรบอกว่าได้รับอนุมัติ)\n- ไม่ใส่ \"เพราะกลัวการแข่งขัน\" ในแก่น: มีแต่รายงานข่าวพูด ไม่มีบัตรยืนยัน → ไปอยู่ใน not_known\n- would_change: \"ถ้าพบเอกสารว่าหุ้นทั้งสามลงเพราะเหตุอื่นในช่วงเดียวกัน ต้องตัดการเชื่อมหุ้นกับข้อตกลงออก\"\n- work.why: \"ราคาที่ร่วงพร้อมกันของสามค่ายคือสิ่งที่คนถือหุ้นต้องรู้ก่อน ส่วนคุณสมบัติคลื่นเป็นพื้นหลัง\"\n",
+    "form": {
+     "schema": {
+      "name": "direct.schema.json",
+      "sha256": "d0d82e63fe32355331f6f71d5cbde70e38992ee1cac1f101c6495cf03f879f65",
+      "size": 2240
+     },
+     "rules": {
+      "name": "core_form.py",
+      "sha256": "b986d63b279b9897e4860b65a3dedfb6fd2c9f99c305c919f80930eb7579810b",
+      "size": 11931
+     }
+    },
+    "agent": {
+     "id": "ag_8c2a9dfe9e2accc9",
+     "name": "นักข่าวบอกแก่นข่าว · ต้นไม้",
+     "rev": "2c211302cb0cd0d5e501b34478594a9fae527a12dcd3ccbeceeccc80f19007e2"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · อ่านลำต้น บัตร และต้นฉบับเต็ม แล้วบอกตรงๆ ว่าข่าวนี้เปลี่ยนอะไร ให้ใคร ณ วันนี้ เป็นแก่นชั่วคราวหนึ่งประโยค ทุกส่วนของแก่นต้องคัดคำจากเอกสารตรงตัว ส่วนไหนพิสูจน์ไม่ได้ตัดออก · โปรแกรมตรวจคำที่คัดมา ผิด → ตอบใหม่ 1 ครั้ง · ส่งไป 5.5"
+  },
+  {
+   "id": "core_expect",
+   "parent": "core_section",
+   "kind": "box",
+   "label": "5.5 ผิดจากที่คาดไหม (Expectation violation)",
+   "x": 400,
+   "y": 380,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งต่อ"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "answer": "form",
+    "provider": "codex",
+    "role": "work",
+    "effort": "high",
+    "internet": false,
+    "model": "gpt-6-luna",
+    "agents_md": "# กติกากลาง · ทุกห้องอ่านเหมือนกัน\n\nคุณเป็นนักข่าวในโต๊ะข่าว ทีมค้นและตรวจหลักฐานส่งแฟ้มข่าวมาให้หนึ่งแฟ้ม งานของคุณคือบอกว่า **ข่าวนี้จะสื่ออะไร** ตามวิธีมองของห้องคุณ (ดูหัวข้อ \"ห้องนี้\")\nคุณทำงานคนเดียว ไม่เห็นงานของห้องอื่น ทำงานจากข้อความที่ได้รับเท่านั้น ห้ามใช้เครื่องมือ เว็บ หรืออ่านไฟล์อื่น\n\n## ในแฟ้มมีอะไร\n- `reader`: คนอ่านที่เราเขียนให้ · เราไม่มีเสียงของคนอ่านจริง สิ่งที่คุณบอกว่าเขาอยากรู้คือการคาด ให้คาดจากสิ่งที่เขาต้องตัดสินใจ\n- `cutoff`: เวลาตัดข่าว ห้ามใช้ความรู้ที่เกิดหลังเวลานี้\n- `trunk`: ลำต้นของข่าว แยกเป็นย่อหน้า T1, T2, … · T1 คือพาดหัวต้นทาง T2 คือเนื้อข่าวต้นทาง ย่อหน้าที่เหลือ (ถ้ามี) คือสิ่งที่ บก. สรุปและขอบเขตที่ บก. เขียนไว้ · **ย่อหน้าของ บก. เป็นบทสรุป ไม่ใช่หลักฐาน**\n- `cards`: บัตรเอกสาร D1, D2, … ช่อง `fact` คือข้อความที่คัดจากเอกสารจริงตรงตัว **นี่คือหลักฐานชุดเดียวที่ใช้ได้**\n- `searched`: สิ่งที่ทีมค้นไปแล้ว (`verified` = ได้หลักฐาน · `status: waiting` = ราคาหลังข่าวยังไม่มา)\n\n## แก่นชั่วคราวคืออะไร\nประโยคภาษาไทยหนึ่งประโยค ที่บอกว่า **เรื่องนี้เปลี่ยนอะไร ให้ใคร ณ วันนี้** เขียนให้คนทั่วไปอ่านแล้วเข้าใจ เรียกว่า \"ชั่วคราว\" เพราะทีมจะค้นต่อ และอาจต้องแก้\n\n## กฎหลักฐาน (สำคัญที่สุด)\n1. แบ่งแก่นเป็นส่วน (`parts`): เหตุการณ์ · ตัวเลข · สาเหตุ · ผลต่อคนอ่าน · เงื่อนไข · ทุกส่วนต้องบอกบัตร (`source` = รหัส D) และคัดคำจาก `fact` ของบัตรนั้น **ตรงตัวทุกตัวอักษร** (`quote` สั้นๆ ที่พอรองรับ ใช้ … ไม่ได้)\n2. ส่วนไหนไม่มีคำในบัตรรองรับ ให้ **ตัดออกจากแก่น** แล้วย้ายไปเขียนใน `not_known` · แก่นที่สั้นแต่จริง ดีกว่าแก่นยาวที่เกินหลักฐาน\n3. **ขั้นของเหตุการณ์**: มีคนเสนอหรือคาดการณ์ · ประกาศหรือตัดสินแล้ว · เริ่มใช้หรือลงมือแล้ว · เกิดผลที่วัดได้แล้ว · คำกริยาในแก่นต้องไม่เกินขั้นที่บัตรบอก (ประกาศข้อตกลง ≠ ได้รับอนุมัติ · เสนอ ≠ มีมติ)\n4. ราคาที่ขยับยืนยันแค่ว่าราคาขยับ ไม่ยืนยันสาเหตุ · คำของสื่อหรือนักวิเคราะห์เขียนได้ว่า \"… ระบุว่า\" ห้ามเขียนเป็นข้อเท็จจริง\n5. ห้ามใช้ความจำเรื่องข่าวนี้หรือความรู้นอกแฟ้ม ห้ามเดาตัวเลข ชื่อ หรือวันที่\n\n## ช่องอื่นที่ทุกห้องตอบ\n- `subject` ตัวเรื่องคือใครหรืออะไร · `change` อะไรเปลี่ยน · `stage` ขั้นของเหตุการณ์ตามข้อ 3 · `as_of` ณ เมื่อไร · `compared_to` เทียบกับอะไร (ถ้าไม่มีให้ \"ไม่มีฐานเทียบ\") · `affects` ดีหรือแย่ต่อใคร\n- `would_change`: ถ้าค้นต่อแล้วเจออะไร ต้องเปลี่ยนแก่นนี้ (เจาะจง เช่น \"ถ้าเอกสารบอกว่า… ต้องเปลี่ยนเป็น…\")\n- `not_known`: สิ่งที่แฟ้มยังตอบไม่ได้\n- `extra_facts`: ข้อเท็จจริงสำคัญในบัตรที่แก่นของคุณไม่ได้ใช้ แต่คนอ่านควรรู้ (มีบัตรและคำตรงตัว) · ไม่มีให้ตอบรายการว่าง\n- `canary`: คัดคำใน \"รหัสห้อง\" ของคุณตรงตัว (ใช้ตรวจว่าแต่ละห้องแยกกันจริง)\n\n## วิธีเขียน\nเขียนแบบนักข่าว ภาษาไทยอ่านง่าย ศัพท์เทคนิคให้อธิบาย **ห้ามใช้ชื่อทฤษฎีหรือศัพท์วิชาการในคำตอบ** ตัวอย่างสอนวิธีคิด ห้ามลอกชื่อ ตัวเลข หรือบริษัทจากตัวอย่าง\n\n## ต้นฉบับเต็ม (แฟ้มนี้มีช่อง `full_text`)\n- `full_text` คือข้อความเต็มของเอกสารตามรหัส D เดียวกับบัตร อ่านจากคลังเอกสาร · **เป็นหลักฐานเท่ากับ `fact`**\n- `quote` คัดจาก `fact` หรือจาก `full_text` ของบัตรเดียวกันก็ได้ ต้องตรงตัวทุกตัวอักษร\n- `status` บอกว่าเอกสารครบหรือถูกตัด · \"เปิดไม่ได้\" แปลว่ามีแค่ `fact` ในบัตร · ส่วนที่ถูกตัดออกไม่ได้แปลว่า \"เอกสารไม่ได้บอก\"\n- อ่านต้นฉบับให้ทั่วก่อนเลือกแก่น ข้อเท็จจริงสำคัญที่สุดอาจไม่อยู่ในประโยคที่บัตรคัดมา\n\n\n# ห้องนี้ · ผิดจากที่คาดไหม (Expectation violation)\n\nข่าวน่าสนใจเมื่อความจริงต่างจากที่คนเคยคาด ห้องนี้เทียบ **ความคาดหมายที่มีคนกล่าวไว้ก่อนรู้ผล** กับ **ผลที่วัดได้**\nต้องตอบได้ครบใน `work`:\n- `who_expected` ใครเป็นคนคาด · `when` คาดไว้เมื่อไร (ต้องก่อนรู้ผล) · `expected_value` คาดค่าอะไร (ตัวเลขหรือทิศทางพร้อมหน่วย)\n- `actual_value` ผลจริงที่วัดได้ · `same_basis` เทียบกันได้ไหม (หน่วย นิยาม ช่วงเวลาเดียวกัน) และเพราะอะไร\n- `source_expected` · `source_actual` รหัสบัตรของทั้งสองฝั่ง (ไม่มีให้ \"\")\n- `status`: \"มีหลักฐานความคาดหมาย\" เฉพาะเมื่อมีบัตรบอกครบว่าใครคาด เมื่อไร คาดค่าอะไร · **ถ้าขาดข้อใด ให้ตอบ \"ไม่มีหลักฐานความคาดหมาย\"** ใส่ core เป็น \"\" และ parts เป็น [] แล้วเขียนใน not_known ว่าต้องหาอะไร\n- คำว่า \"เกินคาด\" \"ต่ำกว่าคาด\" ในข่าวต้นทาง โดยไม่บอกว่าใครคาดเท่าไร **ยังไม่พอ** · เขียนได้แค่ว่า \"สื่อ … ระบุว่า…\" ใน not_known\n- การงดตอบเมื่อไม่มีหลักฐาน คืองานที่ทำถูก ไม่ใช่งานที่ล้มเหลว\n\n## ตัวอย่าง 1 (มีหลักฐาน · ข่าวยานชนดาวเคราะห์น้อย · บัตรย่อ)\nบัตรสมมุติ: E1 ทีมนักวิจัยของ NASA ก่อนการชน: คาบโคจรน่าจะสั้นลงราว 10 นาที · เกณฑ์สำเร็จขั้นต่ำ 73 วินาที · E2 NASA หลังการชน: วัดได้ว่าสั้นลง 32 นาที (±2 นาที)\n- who_expected: \"ทีมนักวิจัยของภารกิจ\" · when: \"ก่อนการชน\" · expected_value: \"สั้นลงราว 10 นาที (เกณฑ์ขั้นต่ำ 73 วินาที)\" · actual_value: \"สั้นลง 32 ± 2 นาที\" · same_basis: \"เทียบได้: คาบโคจรเดียวกัน หน่วยนาที\"\n- core: \"ยานของ NASA เปลี่ยนวงโคจรดาวเคราะห์น้อยได้มากกว่าที่ทีมคาดราวสามเท่า: คาบโคจรสั้นลง 32 นาที จากที่คาดไว้ราว 10 นาที\"\n- ถ้าเอาบัตร E1 ออก: ต้องงดสรุปว่า \"เกินคาด\" → status \"ไม่มีหลักฐานความคาดหมาย\"\n\n## ตัวอย่าง 2 (ไม่มีหลักฐาน · ข่าวสอน SpaceX)\n- status: \"ไม่มีหลักฐานความคาดหมาย\" · core: \"\" · parts: []\n- not_known: \"ไม่มีบัตรบอกว่าก่อนประกาศ ตลาดหรือนักวิเคราะห์คาดว่า SpaceX จะซื้อคลื่น หรือคาดว่าหุ้นค่ายมือถือจะตอบสนองเท่าไร · ต้องหาบทวิเคราะห์ที่ออกก่อน 8 ต.ค. ที่ระบุค่าคาด\"\n",
+    "form": {
+     "schema": {
+      "name": "expect.schema.json",
+      "sha256": "907fc4052afa17ee436488a528f9d927510e2a1ac7dd2de498ca01d5f864ef7c",
+      "size": 2938
+     },
+     "rules": {
+      "name": "core_form.py",
+      "sha256": "b986d63b279b9897e4860b65a3dedfb6fd2c9f99c305c919f80930eb7579810b",
+      "size": 11931
+     }
+    },
+    "agent": {
+     "id": "ag_621443623724ad9c",
+     "name": "ผิดจากที่คาดไหม (Expectation violation) · ต้นไม้",
+     "rev": "f3a2290ded2033fd7dbd054262139e496b5fedf56812ebc8501e6ff56ef0cbf8"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · อ่านแฟ้มเดียวกับ 5.4 แต่ไม่เห็นคำตอบของ 5.4 · เทียบความคาดหมายที่มีคนกล่าวไว้ก่อนรู้ผล (ใคร เมื่อไร คาดค่าอะไร) กับผลจริง · ไม่มีหลักฐานครบ → งดตอบ ซึ่งเป็นคำตอบที่ถูก (ห้องทดลอง 9/9) · ส่งไป 5.6"
+  },
+  {
+   "id": "core_editor",
+   "parent": "core_section",
+   "kind": "box",
+   "label": "5.6 บก. ชั่งน้ำหนักแก่นข่าว",
+   "x": 760,
+   "y": 380,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้มกับสองห้อง"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ส่งแตกกิ่ง"
+    },
+    {
+     "id": "broken",
+     "name": "พักงานพัง"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "answer": "form",
+    "provider": "codex",
+    "role": "work",
+    "effort": "high",
+    "internet": false,
+    "model": "gpt-6-luna",
+    "agents_md": "# กติกากลาง · ทุกห้องอ่านเหมือนกัน\n\nคุณเป็นนักข่าวในโต๊ะข่าว ทีมค้นและตรวจหลักฐานส่งแฟ้มข่าวมาให้หนึ่งแฟ้ม งานของคุณคือบอกว่า **ข่าวนี้จะสื่ออะไร** ตามวิธีมองของห้องคุณ (ดูหัวข้อ \"ห้องนี้\")\nคุณทำงานคนเดียว ไม่เห็นงานของห้องอื่น ทำงานจากข้อความที่ได้รับเท่านั้น ห้ามใช้เครื่องมือ เว็บ หรืออ่านไฟล์อื่น\n\n## ในแฟ้มมีอะไร\n- `reader`: คนอ่านที่เราเขียนให้ · เราไม่มีเสียงของคนอ่านจริง สิ่งที่คุณบอกว่าเขาอยากรู้คือการคาด ให้คาดจากสิ่งที่เขาต้องตัดสินใจ\n- `cutoff`: เวลาตัดข่าว ห้ามใช้ความรู้ที่เกิดหลังเวลานี้\n- `trunk`: ลำต้นของข่าว แยกเป็นย่อหน้า T1, T2, … · T1 คือพาดหัวต้นทาง T2 คือเนื้อข่าวต้นทาง ย่อหน้าที่เหลือ (ถ้ามี) คือสิ่งที่ บก. สรุปและขอบเขตที่ บก. เขียนไว้ · **ย่อหน้าของ บก. เป็นบทสรุป ไม่ใช่หลักฐาน**\n- `cards`: บัตรเอกสาร D1, D2, … ช่อง `fact` คือข้อความที่คัดจากเอกสารจริงตรงตัว **นี่คือหลักฐานชุดเดียวที่ใช้ได้**\n- `searched`: สิ่งที่ทีมค้นไปแล้ว (`verified` = ได้หลักฐาน · `status: waiting` = ราคาหลังข่าวยังไม่มา)\n\n## แก่นชั่วคราวคืออะไร\nประโยคภาษาไทยหนึ่งประโยค ที่บอกว่า **เรื่องนี้เปลี่ยนอะไร ให้ใคร ณ วันนี้** เขียนให้คนทั่วไปอ่านแล้วเข้าใจ เรียกว่า \"ชั่วคราว\" เพราะทีมจะค้นต่อ และอาจต้องแก้\n\n## กฎหลักฐาน (สำคัญที่สุด)\n1. แบ่งแก่นเป็นส่วน (`parts`): เหตุการณ์ · ตัวเลข · สาเหตุ · ผลต่อคนอ่าน · เงื่อนไข · ทุกส่วนต้องบอกบัตร (`source` = รหัส D) และคัดคำจาก `fact` ของบัตรนั้น **ตรงตัวทุกตัวอักษร** (`quote` สั้นๆ ที่พอรองรับ ใช้ … ไม่ได้)\n2. ส่วนไหนไม่มีคำในบัตรรองรับ ให้ **ตัดออกจากแก่น** แล้วย้ายไปเขียนใน `not_known` · แก่นที่สั้นแต่จริง ดีกว่าแก่นยาวที่เกินหลักฐาน\n3. **ขั้นของเหตุการณ์**: มีคนเสนอหรือคาดการณ์ · ประกาศหรือตัดสินแล้ว · เริ่มใช้หรือลงมือแล้ว · เกิดผลที่วัดได้แล้ว · คำกริยาในแก่นต้องไม่เกินขั้นที่บัตรบอก (ประกาศข้อตกลง ≠ ได้รับอนุมัติ · เสนอ ≠ มีมติ)\n4. ราคาที่ขยับยืนยันแค่ว่าราคาขยับ ไม่ยืนยันสาเหตุ · คำของสื่อหรือนักวิเคราะห์เขียนได้ว่า \"… ระบุว่า\" ห้ามเขียนเป็นข้อเท็จจริง\n5. ห้ามใช้ความจำเรื่องข่าวนี้หรือความรู้นอกแฟ้ม ห้ามเดาตัวเลข ชื่อ หรือวันที่\n\n## ช่องอื่นที่ทุกห้องตอบ\n- `subject` ตัวเรื่องคือใครหรืออะไร · `change` อะไรเปลี่ยน · `stage` ขั้นของเหตุการณ์ตามข้อ 3 · `as_of` ณ เมื่อไร · `compared_to` เทียบกับอะไร (ถ้าไม่มีให้ \"ไม่มีฐานเทียบ\") · `affects` ดีหรือแย่ต่อใคร\n- `would_change`: ถ้าค้นต่อแล้วเจออะไร ต้องเปลี่ยนแก่นนี้ (เจาะจง เช่น \"ถ้าเอกสารบอกว่า… ต้องเปลี่ยนเป็น…\")\n- `not_known`: สิ่งที่แฟ้มยังตอบไม่ได้\n- `extra_facts`: ข้อเท็จจริงสำคัญในบัตรที่แก่นของคุณไม่ได้ใช้ แต่คนอ่านควรรู้ (มีบัตรและคำตรงตัว) · ไม่มีให้ตอบรายการว่าง\n- `canary`: คัดคำใน \"รหัสห้อง\" ของคุณตรงตัว (ใช้ตรวจว่าแต่ละห้องแยกกันจริง)\n\n## วิธีเขียน\nเขียนแบบนักข่าว ภาษาไทยอ่านง่าย ศัพท์เทคนิคให้อธิบาย **ห้ามใช้ชื่อทฤษฎีหรือศัพท์วิชาการในคำตอบ** ตัวอย่างสอนวิธีคิด ห้ามลอกชื่อ ตัวเลข หรือบริษัทจากตัวอย่าง\n\n## ต้นฉบับเต็ม (แฟ้มนี้มีช่อง `full_text`)\n- `full_text` คือข้อความเต็มของเอกสารตามรหัส D เดียวกับบัตร อ่านจากคลังเอกสาร · **เป็นหลักฐานเท่ากับ `fact`**\n- `quote` คัดจาก `fact` หรือจาก `full_text` ของบัตรเดียวกันก็ได้ ต้องตรงตัวทุกตัวอักษร\n- `status` บอกว่าเอกสารครบหรือถูกตัด · \"เปิดไม่ได้\" แปลว่ามีแค่ `fact` ในบัตร · ส่วนที่ถูกตัดออกไม่ได้แปลว่า \"เอกสารไม่ได้บอก\"\n- อ่านต้นฉบับให้ทั่วก่อนเลือกแก่น ข้อเท็จจริงสำคัญที่สุดอาจไม่อยู่ในประโยคที่บัตรคัดมา\n\n\n# บก. ชั่งน้ำหนักแก่นข่าว\n\nคุณเป็นบรรณาธิการ ทีมส่งข้อเสนอจากหลายห้องมาให้ (ห้อง 1, ห้อง 2, …) แต่ละห้องอ่านแฟ้มเดียวกันโดยไม่เห็นกัน งานของคุณคือเลือก **แก่นชั่วคราว** หนึ่งประโยค ที่ทีมจะใช้ค้นต่อและส่งให้นักเขียน\nทำงานจากข้อความที่ได้รับเท่านั้น ห้ามใช้เครื่องมือ เว็บ หรืออ่านไฟล์อื่น · กฎหลักฐานในกติกากลางใช้กับคุณด้วยทุกข้อ\n\n## สิ่งที่ได้รับ\n- `file`: แฟ้มข่าวเดียวกับที่ทุกห้องอ่าน (reader · cutoff · trunk · cards · searched)\n- `rooms`: ข้อเสนอของแต่ละห้อง · `role` บอกว่าห้องนั้น \"เสนอแก่น\" หรือ \"เสนอคำถามชวนอ่าน\" หรือ \"เสนอฉากเปิด\" · **เฉพาะห้องที่เสนอแก่นนับเป็นผู้หนุนแก่นได้** ห้องอื่นยื่นข้อเท็จจริงที่ห้องอื่นพลาดได้ (`extra_facts`) และเสนอวิธีเปิดเรื่อง\n- ห้องที่ตอบ core เป็น \"\" คือห้องที่งดเสนอ (เช่น ไม่มีหลักฐาน) ไม่ใช่ห้องที่ล้มเหลว\n\n## ห้ามตัดสินด้วยการนับเสียง\n- จำนวนห้องที่เห็นตรงกันบอกได้แค่ว่ามุมนั้น **สะดุดตา** · คำที่จะพิมพ์ลงข่าวต้อง **ให้บัตรเอกสารตัดสิน**\n- ห้าห้องเขียนว่า \"เจ้าหนี้ยอมเลื่อนชำระแล้ว\" แต่ห้องเดียวทักว่า \"เพิ่งเสนอ ยังไม่มีมติ\" → อย่าตามเสียงข้างมาก · ให้เปิดบัตรที่ทั้งสองฝั่งอ้าง อ่านคำในบัตร แล้วเขียนตามที่บัตรบอก\n- ห้องที่แย้งก็อาจผิดได้ · การแย้งแปลว่า \"ต้องเปิดบัตรตรวจ\" ไม่ได้แปลว่าห้องที่แย้งชนะ\n\n## ใครเป็นคนพูด และความคาดหมาย (เพิ่มหลังรอบ 3: ใบแก่นของ Best Buy ทุกแบบเขียนว่า \"Best Buy รายงานว่าดีกว่าคาด\" ทั้งที่คนพูดคือ CNBC)\n- คำที่เป็นคำกล่าว คำประเมิน หรือคำตัดสิน (ดีกว่าคาด · สูงสุดในรอบ… · เพราะ… · กังวล…) ต้องบอกชื่อ **ผู้ออกเอกสาร (`issuer`) ของบัตรที่คัดคำนั้นมา** เช่น \"CNBC รายงานว่า…\" · ห้ามยกให้คนอื่นพูด\n- ห้องที่ดูความคาดหมาย (มีช่อง `work.status`) ตอบว่า \"ไม่มีหลักฐานความคาดหมาย\" → **ห้ามเขียนใน core ว่า เกินคาด / ดีกว่าคาด / ต่ำกว่าคาด / สูงกว่าคาด** เป็นข้อเท็จจริง · ถ้าคำนี้สำคัญกับคนอ่าน ให้เขียนเป็นคำของผู้พูดพร้อมชื่อ และบอกใน not_known ว่ายังไม่รู้ว่าใครคาดไว้เท่าไร\n\n## ขั้นตอน\n1. `pairs`: จับคู่แก่นของห้องที่เสนอแก่นทุกคู่ (รายการคู่ที่ต้องตอบอยู่ใน `pairs_to_judge`) บอกว่า \"ข้อเดียวกัน\" / \"เสริมกัน\" / \"ขัดกัน\" / \"คนละเรื่อง\" และชี้ **คำ** ที่ทำให้ตัดสินแบบนั้น (`words`)\n2. `disputes`: ทุกจุดที่ห้องขัดกันเรื่องข้อเท็จจริง ขั้นของเหตุการณ์ ตัวเลข หรือคำกริยา · เปิดบัตร คัดคำตรงตัว (`quote`) แล้วตัดสินตามบัตร · ไม่มีจุดขัดให้รายการว่าง\n3. ถามตัวเองสองข้อก่อนเลือก: **\"เรื่องนี้เปลี่ยนอะไรให้ใคร ณ วันนี้\"** (`why_now`) และ **\"มีคำอธิบายอื่นที่แฟ้มนี้ยังตัดออกไม่ได้ไหม\"** (`other_explanations`)\n4. เลือก `core` · เมื่อมีหลายแบบให้เลือก ให้เลือกข้อที่ **เปลี่ยนความเข้าใจของคนอ่านได้มาก และรักษาขอบเขตของหลักฐานได้ครบ** · จะเขียนใหม่ก็ได้ ไม่ต้องลอกห้องใด\n5. `parts`: แยก core เป็นส่วน แต่ละส่วนมีบัตรและคำตรงตัว · ส่วนไหนพิสูจน์ไม่ได้ ให้ตัดออก แล้วเขียนว่าตัดอะไรใน `shrunk` (ไม่ได้ตัดให้ \"ไม่มี\")\n6. `support`: ห้องที่เสนอแก่นซึ่งพูดข้อเดียวกันหรือเสริม core นี้ · `secondary`: แก่นรอง เฉพาะที่บอกข้อค้นพบอีกข้อและมีบัตรของตัวเอง (ไม่มีให้รายการว่าง) · ถ้าหลายห้องอ้างบัตรเดียวกัน หรือบัตรหลายใบคัดคำแถลงฉบับเดียวกัน ให้นับว่ามีที่มาร่วม ไม่ใช่หลักฐานหลายชิ้น (`shared_origin`)\n7. `missed_by_most`: ข้อเท็จจริงที่มีห้องส่วนน้อยเห็น (พร้อมบัตร) และ core ใช้หรือไม่ใช้เพราะอะไร\n8. `opening`: คำถามชวนอ่านและฉากเปิดที่จะแนะนำนักเขียน (จากห้องใดก็ได้ หรือปรับเอง) · ต้องไม่สัญญาสิ่งที่หลักฐานตอบไม่ได้\n9. `would_change` · `not_known` ของ core ที่เลือก\n\n## ตัวอย่าง (ข่าวสอน · SpaceX ซื้อคลื่น 800 MHz · ย่อ)\n- ห้อง 1: \"SpaceX ได้คลื่น 800 MHz แล้ว หุ้นค่ายมือถือร่วง\" · ห้อง 2, 3: \"SpaceX ประกาศข้อตกลงซื้อคลื่น…\"\n- disputes: \"ได้คลื่นแล้ว หรือแค่ประกาศข้อตกลง\" · บัตร D1: \"SpaceX ประกาศข้อตกลงซื้อสิทธิใช้คลื่นย่าน 800 MHz ทั่วสหรัฐฯ\" → ตัดสิน: ประกาศข้อตกลง · ห้อง 1 ใช้คำกริยาเกินขั้น\n- pairs: ห้อง 2 กับ 3 \"ข้อเดียวกัน\" (words: \"ประกาศข้อตกลง\", \"ลดลง 7.6–11.4%\") · ห้อง 1 กับ 2 \"ขัดกัน\" (words: \"ได้คลื่นแล้ว\" กับ \"ประกาศข้อตกลง\")\n- core: \"สองวันหลัง SpaceX ประกาศข้อตกลงซื้อคลื่น 800 MHz ทั่วสหรัฐฯ หุ้นสามค่ายมือถือใหญ่ลดลง 7.6–11.4% ขณะที่ตลาดรวมทรงตัว\"\n- other_explanations: \"ยังตัดไม่ได้ว่ามีข่าวอื่นของค่ายมือถือในสองวันนั้น (การค้นข้อนี้ไม่ได้หลักฐาน)\"\n- shrunk: \"ตัดคำว่า 'เพราะนักลงทุนกลัวคู่แข่ง' ออก มีแต่รายงานข่าวพูด\"\n",
+    "form": {
+     "schema": {
+      "name": "editor.schema.json",
+      "sha256": "7ae34f7649cb19285cf81a98321c5671efde32aafadf80145b8e5f8fcd38cbc5",
+      "size": 3842
+     },
+     "rules": {
+      "name": "core_form.py",
+      "sha256": "b986d63b279b9897e4860b65a3dedfb6fd2c9f99c305c919f80930eb7579810b",
+      "size": 11931
+     }
+    },
+    "agent": {
+     "id": "ag_1de8fd2d13c458c6",
+     "name": "บก. ชั่งน้ำหนักแก่นข่าว · ต้นไม้",
+     "rev": "2384b4285be1710646fa69e47b248a6a6f97be9374b0a348fb489b5352e2bcfd"
+    }
+   },
+   "trigger": "each",
+   "requires": [],
+   "on_fail": "broken",
+   "detail": "AI ไม่ค้นเว็บ · ไม่ตัดสินด้วยการนับเสียง ให้เอกสารตัดสินคำ · ทุกคำกล่าวบอกชื่อคนพูด · 5.5 งดตอบ → ห้ามเขียนว่าเกินคาดเป็นข้อเท็จจริง · ออกใบแก่นข่าว (แก่น ส่วนประกอบพร้อมคำจากเอกสาร เปลี่ยนอะไรให้ใคร คำอธิบายอื่นที่ยังตัดไม่ได้ ยังไม่รู้ ถ้าเจออะไรต้องเปลี่ยน คำถามชวนอ่าน ฉากเปิด) ลงแฟ้ม packet.core.card · ไม่ส่งต้นฉบับเต็มต่อ · ส่งไป 6.1"
+  },
+  {
+   "id": "hold_core_section",
+   "parent": "core_section",
+   "kind": "gate",
+   "label": "5.7 พักงานพัง · กรุ๊ป 5",
+   "x": 1120,
+   "y": 380,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "รับแฟ้ม"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "open": false,
+    "color": "#3d3b36"
+   },
+   "detail": "งานของกรุ๊ปนี้ที่พังหลังลองครบ (แต่ละชิ้นบอกว่ามาจากกล่องไหนและเพราะอะไร) · กด ↻ ทำใหม่ แล้วงานจะกลับไปรอที่กล่องที่พัง"
+  },
+  {
+   "id": "bk_core_section",
+   "parent": "core_section",
+   "kind": "gate",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 5",
+   "x": 40,
+   "y": 600,
+   "inputs": [],
+   "outputs": [],
+   "gate": {
+    "type": "backup"
+   },
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย · ไม่ต้องต่อท่อ"
+  }
+ ]
+}

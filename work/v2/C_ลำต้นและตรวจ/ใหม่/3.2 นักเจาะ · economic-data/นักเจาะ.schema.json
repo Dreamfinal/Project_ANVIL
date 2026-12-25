@@ -1,0 +1,74 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ผลเจาะ"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subcat", "คำตอบสั้น", "เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา",
+                   "สมุดคิด", "ช่องว่างและข้อขัดกัน", "แหล่ง", "ข้อเท็จจริง"],
+      "properties": {
+        "subcat": {"type": "string"},
+        "คำตอบสั้น": {"type": "string"},
+        "เกิดอะไรขึ้น": {"type": "string"},
+        "ทำไม": {"type": "string"},
+        "ตัวเลขเทียบ": {"type": "string"},
+        "ใครได้ใครเสีย": {"type": "string"},
+        "ต่อไปต้องจับตา": {"type": "string"},
+        "สมุดคิด": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ขั้น", "รู้แล้ว", "จะถามต่อ", "เพราะ", "ไปดู", "เจอ"],
+            "properties": {
+              "ขั้น": {"type": "string", "enum": ["เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา"]},
+              "รู้แล้ว": {"type": "string"},
+              "จะถามต่อ": {"type": "string"},
+              "เพราะ": {"type": "string"},
+              "ไปดู": {"type": "string"},
+              "เจอ": {"type": "string"}
+            }
+          }
+        },
+        "ช่องว่างและข้อขัดกัน": {"type": "array", "items": {"type": "string"}},
+        "แหล่ง": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "url", "ผู้ออกเอกสาร", "ชื่อเอกสาร", "วันที่เผยแพร่", "ชนิดแหล่ง", "คำขึ้นต้น", "คำปิดท้าย"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "url": {"type": "string"},
+              "ผู้ออกเอกสาร": {"type": "string"},
+              "ชื่อเอกสาร": {"type": "string"},
+              "วันที่เผยแพร่": {"type": "string"},
+              "ชนิดแหล่ง": {"type": "string", "enum": ["ปฐมภูมิ", "ทุติยภูมิ", "ตติยภูมิ"]},
+              "คำขึ้นต้น": {"type": "string"},
+              "คำปิดท้าย": {"type": "string"}
+            }
+          }
+        },
+        "ข้อเท็จจริง": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "หัวข้อ", "ข้อความ", "แหล่ง", "คำยก", "ชนิด"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "หัวข้อ": {"type": "string", "enum": ["เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา"]},
+              "ข้อความ": {"type": "string"},
+              "แหล่ง": {"type": "string"},
+              "คำยก": {"type": "string"},
+              "ชนิด": {"type": "string", "enum": ["ข้อเท็จจริง", "ความเห็น", "คาดการณ์"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}

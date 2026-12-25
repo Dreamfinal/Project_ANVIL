@@ -1,0 +1,68 @@
+{
+ "ข่าว": "8b1e0556de",
+ "หมวด": "economy",
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "AirAsia ประกาศเก็บค่าธรรมเนียมคาร์บอนภาคบังคับในเที่ยวบินที่ออกเดินทางตั้งแต่ 15 ม.ค. 2570 เป็นต้นไป",
+   "แหล่ง": "S1",
+   "คำยก": "AirAsia is introducing a mandatory carbon surcharge on all flights departing on or after 15 January 2027.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ค่าธรรมเนียมครอบคลุมเที่ยวบินระหว่างประเทศที่จำหน่ายและให้บริการโดย AirAsia, AirAsia X, Thai AirAsia, Thai AirAsia X และ Indonesia AirAsia",
+   "แหล่ง": "S1",
+   "คำยก": "The carbon surcharge applies to all international flights sold and operated by AirAsia (AK), AirAsia X (D7), Thai AirAsia (FD), Thai AirAsia X (XJ) and Indonesia AirAsia (QZ).",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "AirAsia ระบุว่าเที่ยวบินระยะสั้นที่ AirAsia ให้บริการคิดค่าธรรมเนียม 2–6 ริงกิตต่อผู้โดยสาร ส่วนเที่ยวบินระยะไกลที่ AirAsia X ให้บริการคิด 5–15 ริงกิตต่อผู้โดยสาร",
+   "แหล่ง": "S1",
+   "คำยก": "On short-haul flights operated by AirAsia, the surcharges range from RM2 to RM6 per passenger, while on long-haul flights operated by AirAsia X, they range from RM5 to RM15 per passenger.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "AirAsia ระบุว่าเงินที่เก็บจะใช้ซื้อคาร์บอนเครดิตและ/หรือเชื้อเพลิงอากาศยานแบบยั่งยืนที่เป็นไปตามข้อกำหนด CORSIA",
+   "แหล่ง": "S1",
+   "คำยก": "Funds collected will be used to purchase carbon credits and/or sustainable aviation fuel (SAF) that meet CORSIA requirements.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "AirAsia ระบุว่าจะแสดงค่าธรรมเนียมแยกในขั้นตอนจองเพื่อให้เห็นยอดก่อนซื้อ แต่ในตลาดที่หน่วยงานกำกับไม่อนุญาตให้แยกรายการ จะรวมค่าธรรมเนียมไว้ในค่าโดยสาร",
+   "แหล่ง": "S1",
+   "คำยก": "For transparency, the surcharge will be listed as a separate charge during the booking process, allowing guests to view the applicable amount before completing their purchase. In markets where regulators do not permit separate itemisation, the surcharge is incorporated into the air fare.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ],
+ "ตัดทิ้ง": [
+  {
+   "รหัสที่ตอบ": "T4",
+   "แหล่ง": "S2",
+   "ข้อความ": "องค์การการบินพลเรือนระหว่างประเทศระบุว่า สายการบินที่เข้าเกณฑ์ในรัฐที่เข้าร่วม CORSIA ต้องชดเชยการปล่อยก๊าซเหนือระดับฐานที่กำหนด",
+   "เหตุ": "คำยกไม่พบในหน้าที่แนบ: ท่อน \"eligible airlines in participating states are required to offset emissions above an established baseline\" ไม่พบในต้นฉบับ"
+  }
+ ],
+ "ด่านกลาง": {
+  "คำยกตรง": 5,
+  "ทาง ก": "ผ่าน",
+  "ทาง ข": "ผ่าน"
+ },
+ "แหล่งที่แนบให้อ่าน": [
+  "S1",
+  "S2"
+ ]
+}

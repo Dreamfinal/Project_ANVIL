@@ -1,0 +1,105 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "wide_merge",
+  "label": "6.5 รวมผลทุกกิ่ง",
+  "kind": "box",
+  "group": "6 · 🌿 กิ่ง · สถานีกว้าง (ค้นกว้าง)",
+  "inputs": [
+   "รับผลทุกใบ"
+  ],
+  "outputs": [
+   "ส่งแฟ้มเข้า Part 2",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts wide_merge.py",
+    "sha256": "b5d7335ecbced8c80faef8397855da71c308e9fc3173d816665d371ba75590ce"
+   },
+   {
+    "what": "scripts wide_common.py",
+    "sha256": "35f40a509e3ba049372207649efc9fe1a6c386857808e59ab8dca7cac02935eb"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "wide_merge.py",
+     "sha256": "b5d7335ecbced8c80faef8397855da71c308e9fc3173d816665d371ba75590ce",
+     "size": 7135
+    },
+    {
+     "name": "wide_common.py",
+     "sha256": "35f40a509e3ba049372207649efc9fe1a6c386857808e59ab8dca7cac02935eb",
+     "size": 2022
+    }
+   ],
+   "main": "wide_merge.py"
+  },
+  "agent": {
+   "id": "ag_bf0b7e5a34ff7a77",
+   "name": "รวมผลทุกกิ่ง · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/wide_merge"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "e728f85256c59f759afa5a9c3c547cd9fee203c8cbde2c2f04ea065a2dca2d91",
+   "agent": "7df7a9678e5f313c26ccb86444771525500b6af95b862f9343c1ea6287d02a63"
+  }
+ },
+ "node": {
+  "id": "wide_merge",
+  "parent": "wide_section",
+  "kind": "box",
+  "label": "6.5 รวมผลทุกกิ่ง",
+  "x": 1360,
+  "y": 156,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "รับผลทุกใบ"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ส่งแฟ้มเข้า Part 2"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "executor": {
+   "type": "python",
+   "main": "wide_merge.py",
+   "scripts": [
+    {
+     "name": "wide_merge.py",
+     "sha256": "b5d7335ecbced8c80faef8397855da71c308e9fc3173d816665d371ba75590ce",
+     "size": 7135
+    },
+    {
+     "name": "wide_common.py",
+     "sha256": "35f40a509e3ba049372207649efc9fe1a6c386857808e59ab8dca7cac02935eb",
+     "size": 2022
+    }
+   ],
+   "agent": {
+    "id": "ag_bf0b7e5a34ff7a77",
+    "name": "รวมผลทุกกิ่ง · ต้นไม้",
+    "rev": "7df7a9678e5f313c26ccb86444771525500b6af95b862f9343c1ea6287d02a63"
+   }
+  },
+  "trigger": "each",
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม ไม่ใช้ AI · ลงผลทุกกิ่งแยกกัน แล้วทำ 3 รายการให้นักเขียน: ข้อเท็จจริงใหม่ที่ตรวจแล้ว · สิ่งที่ต้องดูอีกครั้งเมื่อถึงวัน · ช่องว่างที่ห้ามเขียนเกินหลักฐาน ส่งไปเก็บที่ 6 · ผลต้นไม้"
+ }
+}

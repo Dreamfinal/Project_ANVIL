@@ -1,0 +1,127 @@
+# เทสต์ของการเตรียมติดตั้งสาย v2 · เฝ้า 3 เจาะข้อมูล · 2026-12-04 08:42
+# ไม่มีการเขียนลง Server: ใช้แค่ GET กับ sync อ่านอย่างเดียว (ops ว่าง) · ไม่ได้รัน --go
+
+## 1) python ติดตั้ง.py --ทำผัง  (ประกอบ ผังหลัง.json + เพิ่ม.json แล้วตรวจด้วย compile_flow ของ Server · ไม่แตะ Server)
+ผังหลัง.json: ของเดิม 29 node 51 ท่อ + ใหม่ 39 node 71 ท่อ
+ไฟล์ที่ต้องอัป 25 ไฟล์ · Agent ที่ต้องสร้าง 22 ตัว
+compile_flow ผังก่อน: ไม่มี error/warning
+compile_flow ผังหลัง (ใหม่): ไม่มี error/warning ใหม่
+ทับของทีม: ไม่ทับ
+
+## 2) compile_flow(ผังหลัง.json) เต็ม: ทุกข้อ (รวม info) และทางเดินของชิ้นในสาย v2
+ok = True · issues ทุกระดับ = ไม่มี
+กล่องในผังหลัง 35 · ของสาย v2 22
+  b_v2w3_dig_central-bank:p_v2w3_dig_central-bank_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_central-bank:p_v2w3_dig_central-bank_park -> t_v2w3_hold3:in
+  b_v2w3_dig_economic-data:p_v2w3_dig_economic-data_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_economic-data:p_v2w3_dig_economic-data_park -> t_v2w3_hold3:in
+  b_v2w3_dig_economy:p_v2w3_dig_economy_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_economy:p_v2w3_dig_economy_park -> t_v2w3_hold3:in
+  b_v2w3_dig_forex:p_v2w3_dig_forex_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_forex:p_v2w3_dig_forex_park -> t_v2w3_hold3:in
+  b_v2w3_dig_commodity:p_v2w3_dig_commodity_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_commodity:p_v2w3_dig_commodity_park -> t_v2w3_hold3:in
+  b_v2w3_dig_stock-market:p_v2w3_dig_stock-market_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_stock-market:p_v2w3_dig_stock-market_park -> t_v2w3_hold3:in
+  b_v2w3_dig_stocks:p_v2w3_dig_stocks_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_stocks:p_v2w3_dig_stocks_park -> t_v2w3_hold3:in
+  b_v2w3_dig_crypto:p_v2w3_dig_crypto_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_crypto:p_v2w3_dig_crypto_park -> t_v2w3_hold3:in
+  b_v2w3_dig_investment:p_v2w3_dig_investment_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_investment:p_v2w3_dig_investment_park -> t_v2w3_hold3:in
+  b_v2w3_dig_geopolitics:p_v2w3_dig_geopolitics_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_geopolitics:p_v2w3_dig_geopolitics_park -> t_v2w3_hold3:in
+  b_v2w3_dig_people:p_v2w3_dig_people_out -> b_v2w3_41:p_v2w3_41_in
+  b_v2w3_dig_people:p_v2w3_dig_people_park -> t_v2w3_hold3:in
+  b_v2w3_41:p_v2w3_41_out -> b_v2w3_42:p_v2w3_42_in
+  b_v2w3_41:p_v2w3_41_park -> t_v2w3_hold4:in
+  b_v2w3_42:p_v2w3_42_out -> b_v2w3_43:p_v2w3_43_in
+  b_v2w3_42:p_v2w3_42_park -> t_v2w3_hold4:in
+  b_v2w3_43:p_v2w3_43_out -> b_v2w3_51:p_v2w3_51_in
+  b_v2w3_43:p_v2w3_43_park -> t_v2w3_hold4:in
+  b_v2w3_51:p_v2w3_51_out -> b_v2w3_52:p_v2w3_52_in
+  b_v2w3_51:p_v2w3_51_park -> t_v2w3_hold5:in
+  b_v2w3_52:p_v2w3_52_out -> t_v2w3_docway:in
+  b_v2w3_52:p_v2w3_52_park -> t_v2w3_hold5:in
+  b_v2w3_53:p_v2w3_53_out -> t_v2w3_priceway:in
+  b_v2w3_53:p_v2w3_53_park -> t_v2w3_hold5:in
+  b_v2w3_54:p_v2w3_54_out -> b_v2w3_55:p_v2w3_55_in
+  b_v2w3_54:p_v2w3_54_park -> t_v2w3_hold5:in
+  b_v2w3_55:p_v2w3_55_out -> b_v2w3_56:p_v2w3_56_in
+  b_v2w3_55:p_v2w3_55_park -> t_v2w3_hold5:in
+  b_v2w3_56:p_v2w3_56_out -> b_v2w3_61:p_v2w3_61_in
+  b_v2w3_56:p_v2w3_56_park -> t_v2w3_hold5:in
+  b_v2w3_61:p_v2w3_61_out -> b_v2w3_62:p_v2w3_62_in
+  b_v2w3_61:p_v2w3_61_park -> t_v2w3_hold6:in
+  b_v2w3_62:p_v2w3_62_out -> t_v2_send_w3:in
+  b_v2w3_62:p_v2w3_62_park -> t_v2w3_hold6:in
+  t_v2_in_w3:out -> t_v2w3_cat:in
+  t_v2w3_cat:w_central-bank -> b_v2w3_dig_central-bank:p_v2w3_dig_central-bank_in
+  t_v2w3_cat:w_economic-data -> b_v2w3_dig_economic-data:p_v2w3_dig_economic-data_in
+  t_v2w3_cat:w_economy -> b_v2w3_dig_economy:p_v2w3_dig_economy_in
+  t_v2w3_cat:w_forex -> b_v2w3_dig_forex:p_v2w3_dig_forex_in
+  t_v2w3_cat:w_commodity -> b_v2w3_dig_commodity:p_v2w3_dig_commodity_in
+  t_v2w3_cat:w_stock-market -> b_v2w3_dig_stock-market:p_v2w3_dig_stock-market_in
+  t_v2w3_cat:w_stocks -> b_v2w3_dig_stocks:p_v2w3_dig_stocks_in
+  t_v2w3_cat:w_crypto -> b_v2w3_dig_crypto:p_v2w3_dig_crypto_in
+  t_v2w3_cat:w_investment -> b_v2w3_dig_investment:p_v2w3_dig_investment_in
+  t_v2w3_cat:w_geopolitics -> b_v2w3_dig_geopolitics:p_v2w3_dig_geopolitics_in
+  t_v2w3_cat:w_people -> b_v2w3_dig_people:p_v2w3_dig_people_in
+  t_v2w3_cat:other -> t_v2w3_hold3:in
+  t_v2w3_docway:w_search -> b_v2w3_53:p_v2w3_53_in
+  t_v2w3_docway:w_skip -> t_v2w3_priceway:in
+  t_v2w3_docway:other -> b_v2w3_53:p_v2w3_53_in
+  t_v2w3_priceway:w_price -> b_v2w3_54:p_v2w3_54_in
+  t_v2w3_priceway:w_skip -> b_v2w3_56:p_v2w3_56_in
+  t_v2w3_priceway:other -> b_v2w3_54:p_v2w3_54_in
+  requires b_v2w3_dig_stocks ['web-pages', 'py:pypdf', 'codex']
+  requires b_v2w3_53 ['web-pages', 'py:pypdf', 'codex']
+  requires b_v2w3_54 ['py:tzdata', 'codex']
+  requires b_v2w3_55 ['py:tzdata']
+  requires b_v2w3_61 ['web-pages', 'codex']
+หมายเหตุ: ข้อผิดที่เกี่ยวกับ Agent ที่ยังไม่สร้าง/ไฟล์ที่ยังไม่อัป = ไม่มี (compile_flow ไม่เช็กว่า Agent มีในคลังหรือไฟล์อยู่บน Server · ตอน --go ติดตั้ง.py อัปไฟล์และสร้าง Agent ก่อน ops แล้วถาม /check ของ Server อีกรอบ)
+
+## 3) python ติดตั้ง.py  (ดูอย่างเดียว)
+
+== 1) ไฟล์ที่เตรียมไว้ตรงกับไฟล์ชุด C/D ตอนนี้
+ตรง · ใหม่ 39 node 71 ท่อ · ไฟล์ 25 · Agent 22
+
+== 2) ไม่มีรอบรันค้าง
+ไม่มี
+
+== 3) ผังจริงตอนนี้เทียบกับผังที่ดึงไว้ก่อนติดตั้ง
+เหมือนทุกอย่าง
+คนที่เปิดผังอยู่: ['เบน10', 'หัวหน้า'] · ล็อก: ไม่มี
+คลัง Agent ของโรงงานมี 13 ตัว · ชื่อใหม่ซ้ำ: ไม่มี
+
+== 4) ตรวจผังหลังติดตั้ง (compile_flow ของ Server บนสำเนา ไม่ส่งอะไรไป Server)
+ผังตอนนี้: ไม่มี error/warning
+ของใหม่: ไม่มี error/warning ใหม่
+ตรวจผังของ Server (ตอนนี้): {'error': 0, 'warning': 0, 'info': 0}
+
+== 5) ปลายทางข้ามเฝ้า
+เฝ้า 4 เขียน ยังไม่มีช่อง t_v2_in_w4 · ต้องติดตั้งเฝ้า 4 ก่อน (ลำดับ 4 → 3)
+เครื่องที่มี pypdf: ['DESKTOP-O5OB316-local', 'LAPTOP-DP8186SI (นุ)', 'MacBook Air ของ Saran (เบน10)', 'LAPTOP-BID4EIK5 (Botbig)', 'LAPTOP-BID4EIK5 (Big)']
+เครื่องที่มี tzdata: ['DESKTOP-O5OB316-local', 'LAPTOP-DP8186SI (นุ)', 'LAPTOP-BID4EIK5 (Botbig)', 'LAPTOP-BID4EIK5 (Big)']
+
+== แผน
+· (ระดับบน): รับ · ใบงาน v2 · 3 · ลำต้น v2 · นักเจาะ 11 หมวด · 4 · แก่นข่าว v2 · 5 · กิ่ง v2 · 6 · ตรวจตัวเลขและหลักฐาน v2 · ส่งไป เฝ้า 4 · ผลเจาะ v2
+· 3 · ลำต้น v2 · นักเจาะ 11 หมวด: ⑂ แยกหมวด v2 · 3.1 นักเจาะ · central-bank · 3.2 นักเจาะ · economic-data · 3.3 นักเจาะ · economy · 3.4 นักเจาะ · forex · 3.5 นักเจาะ · commodity · 3.6 นักเจาะ · stock-market · 3.7 นักเจาะ · stocks · 3.8 นักเจาะ · crypto · 3.9 นักเจาะ · investment · 3.10 นักเจาะ · geopolitics · 3.11 นักเจาะ · people · 3.12 พักงาน · ลำต้น v2 · 🗄 แบ็กอัป · กรุ๊ป 3 v2
+· 4 · แก่นข่าว v2: 4.1 นักข่าวบอกแก่นข่าว · 4.2 ผิดจากที่คาดไหม · 4.3 บก.ชั่งน้ำหนักแก่นข่าว · 4.4 พักงาน · แก่นข่าว v2 · 🗄 แบ็กอัป · กรุ๊ป 4 v2
+· 5 · กิ่ง v2: 5.1 แตกกิ่ง · 5.2 ตัดแต่งกิ่ง · 5.3 นักเจาะกิ่ง · 5.4 เลือกหุ้นก่อนดูราคา · 5.5 ดึงราคาจริง · 5.6 รวมผลกิ่ง · ⑂ มีกิ่งค้นเอกสารไหม · ⑂ มีกิ่งวัดราคาไหม · 5.7 พักงาน · กิ่ง v2 · 🗄 แบ็กอัป · กรุ๊ป 5 v2
+· 6 · ตรวจตัวเลขและหลักฐาน v2: 6.1 นักตรวจตัวเลข · 6.2 บก.คัดหลักฐาน · 6.3 พักงาน · ตรวจ v2 · 🗄 แบ็กอัป · กรุ๊ป 6 v2
+· อัปไฟล์ 25 ไฟล์ (PUT /api/blobs) · สร้าง Agent 22 ตัวในคลังของ เฝ้า 3 เจาะข้อมูล (ชื่อขึ้นต้น 'v2 · ')
+· ops ในห้อง: node ใหม่ 39 · ท่อใหม่ 71 · ไม่แก้/ไม่ลบของทีม · ไม่มีวาล์วต้องตั้ง
+ดูอย่างเดียว (ใส่ --go เพื่อติดตั้ง)
+(exit 1 = หยุดที่ ดูอย่างเดียว ตามที่ควร)
+
+## 4) python ย้อนกลับ.py  (ดูอย่างเดียว · ยังไม่ได้ติดตั้ง จึงไม่มีอะไรให้ย้อน)
+node ของสาย v2 ที่ยังอยู่ 0/39 · ท่อ 0/71
+ท่ออื่นที่ต่อกับของสาย v2 (จะลบด้วย): ไม่มี
+งานค้างในสาย v2: ไม่มี
+คนเปิดกล่องของสาย v2: ไม่มี
+Agent ที่จะลบ 0 ตัว: []
+ไม่มี สำรอง_ก่อนติดตั้ง.json (ยังไม่เคยติดตั้งด้วย --go)
+แตะของทีมที่ต้องคืน: ไม่มี
+ไม่มีของสาย v2 ในโรงงาน · ไม่ต้องย้อน
+(exit 1)

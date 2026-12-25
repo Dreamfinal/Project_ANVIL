@@ -1,0 +1,88 @@
+{
+ "ข่าว": "e4359b0b98",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://sideb.goldtraders.or.th/TaxArchiveList.aspx",
+   "ผู้ออกเอกสาร": "สมาคมค้าทองคำ",
+   "ชื่อเอกสาร": "ตารางราคาทองย้อนหลัง เดือนธันวาคม 2569",
+   "วันที่เผยแพร่": "ข้อมูลราคา 3–7 ธันวาคม 2569",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-sideb.goldtraders.or.th.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+   "ผู้ออกเอกสาร": "Anthropic (เผยแพร่แถลงการณ์ร่วมของบริษัทเทคโนโลยี)",
+   "ชื่อเอกสาร": "Joint statement on transition to post-quantum cryptography",
+   "วันที่เผยแพร่": "2 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://mediacenter.adp.com/2026-12-02-ADP-National-Employment-Report-Private-Sector-Employment-Increased-by-76%2C000-Jobs-in-November",
+   "ผู้ออกเอกสาร": "ADP Research ร่วมกับ Stanford Digital Economy Lab",
+   "ชื่อเอกสาร": "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November",
+   "วันที่เผยแพร่": "2 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-mediacenter.adp.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://www.dol.gov/newsroom/economicdata/empsit_12042026.pdf#page=3",
+   "ผู้ออกเอกสาร": "U.S. Bureau of Labor Statistics (เผยแพร่ผ่าน U.S. Department of Labor)",
+   "ชื่อเอกสาร": "The Employment Situation — November 2026",
+   "วันที่เผยแพร่": "4 ธันวาคม 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-www.dol.gov.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตารางสมาคมค้าทองคำระบุรายการวันที่ 4 ธ.ค. 2569 (ครั้งที่ 36) รับซื้อทองคำแท่งบาทละ 58,650 บาท และขายออกบาทละ 58,850 บาท",
+   "แหล่ง": "S2",
+   "คำยก": "| 04/12/2569 (36) | 58,650.00 | 58,850.00 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "แถลงการณ์ร่วมที่เผยแพร่โดย Anthropic ระบุว่ากลุ่มบริษัทสนับสนุนแนวทางของรัฐบาลสหรัฐฯ ให้เร่งย้ายไปใช้อัลกอริทึมตามมาตรฐานเข้ารหัสหลังควอนตัมของ NIST โดยเร็วที่สุด",
+   "แหล่ง": "S4",
+   "คำยก": "We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "รายงาน ADP Research ร่วมกับ Stanford Digital Economy Lab ระบุว่าการจ้างงานภาคเอกชนสหรัฐฯ เพิ่มขึ้น 76,000 ตำแหน่งในเดือนพฤศจิกายน 2026",
+   "แหล่ง": "S5",
+   "คำยก": "Private-sector employment increased by 76,000 jobs in November, according to the ADP National Employment Report® produced by ADP Research in collaboration with the Stanford Digital Economy Lab (\"Stanford Lab\").",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "รายงานสถานการณ์จ้างงานสหรัฐฯ ระบุว่าการจ้างงานนอกภาคเกษตรแทบไม่เปลี่ยนแปลงในเดือนพฤศจิกายน 2026 โดยลดลง 6,000 ตำแหน่ง และอัตราว่างงานอยู่ที่ 4.0%",
+   "แหล่ง": "S6",
+   "คำยก": "Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the unemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported today.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ผลเจาะ"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ตัวเลขคู่เทียบ", "ตอบได้เพิ่ม", "ยังตอบไม่ได้", "เกิดอะไรขึ้น", "ทำไม", "ตัวเลขเทียบ", "ใครได้ใครเสีย", "ต่อไปต้องจับตา", "ช่องว่างและข้อขัดกัน"],
+      "properties": {
+        "ตัวเลขคู่เทียบ": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["วัดอะไร", "หน่วย", "ก่อน", "หลัง"],
+            "properties": {
+              "วัดอะไร": {"type": "string"},
+              "หน่วย": {"type": "string"},
+              "ก่อน": {"type": "object", "additionalProperties": false, "required": ["รหัส", "ค่า", "เมื่อ"],
+                       "properties": {"รหัส": {"type": "string"}, "ค่า": {"type": "string"}, "เมื่อ": {"type": "string"}}},
+              "หลัง": {"type": "object", "additionalProperties": false, "required": ["รหัส", "ค่า", "เมื่อ"],
+                       "properties": {"รหัส": {"type": "string"}, "ค่า": {"type": "string"}, "เมื่อ": {"type": "string"}}}
+            }
+          }
+        },
+        "ตอบได้เพิ่ม": {"type": "array", "items": {"type": "string"}},
+        "ยังตอบไม่ได้": {"type": "array", "items": {"type": "string"}},
+        "เกิดอะไรขึ้น": {"type": "string"},
+        "ทำไม": {"type": "string"},
+        "ตัวเลขเทียบ": {"type": "string"},
+        "ใครได้ใครเสีย": {"type": "string"},
+        "ต่อไปต้องจับตา": {"type": "string"},
+        "ช่องว่างและข้อขัดกัน": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861433",
+    "title": "มูดี้ส์หั่นอันดับเครดิต Nike สู่ A3 ชี้แผนฟื้นฟูธุรกิจล่าช้า คงแนวโน้มเชิงลบ"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_6ba7c44abfc4bd419bb7",
+        "label": "https://www.ryt9.com/s/iq/12861434",
+        "at": "2026-12-04T09:59:35.485000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861434"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_7ab7de3b1209a7b17f7a",
+        "label": "https://www.ryt9.com/s/iq/12861439",
+        "at": "2026-12-04T09:59:33.650000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861439"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_1fb59bda4aa6cf5d1a14",
+        "label": "https://www.ryt9.com/s/iq/12861443",
+        "at": "2026-12-04T09:59:30.764000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861443"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

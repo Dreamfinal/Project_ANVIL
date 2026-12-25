@@ -1,0 +1,199 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว 70e0 =====
+หัวข่าว: Finnish intelligence service says Russia tried to hack government Signal users
+COPENHAGEN, Dec 17 : Finland's security and intelligence service Supo said on Thursday that Russia had tried to hijack Finnish instant messaging accounts, particularly Signal app accounts of central government staff.
+
+"The attackers have targeted especially persons working in foreign and security policy in central government and the management of defence companies in the private sector," Supo said in a statement.
+
+• Intelligence-gathering in instant messaging applications has increased this year, Supo said
+
+• Supo said it was aware of several phishing campaigns during which Russian intelligence services had attempted to access the accounts of Finnish users on instant messaging platforms
+
+• Supo did not say in its statement whether any of the attempts had been successful, and a Supo spokesperson declined to comment
+
+• Signal and the Russian embassy in Finland did not immediately respond to requests for comment
+
+• Moscow has repeatedly denied it engages in hacking operations against other countries
+
+• Two Dutch intelligence agencies said in March that Russian-backed hackers had launched a global cyber campaign to gain access to Signal and WhatsApp accounts used by officials, military personnel and journalists
+
+เฉลยของคุณ: {"รหัส": "70e0", "เหตุการณ์หลัก": "หน่วยข่าวกรองฟินแลนด์ระบุว่าหน่วยข่าวกรองรัสเซียพยายามยึดบัญชีแอปส่งข้อความ โดยเฉพาะ Signal ของเจ้าหน้าที่รัฐบาลและผู้บริหารบริษัทกลาโหม", "ขั้น": "กล่าวหา", "ผู้อ่านที่รับได้": ["เจ้าหน้าที่ฟินแลนด์ด้านนโยบายต่างประเทศและความมั่นคง", "ผู้บริหารบริษัทกลาโหมฟินแลนด์", "ผู้ดูแลความปลอดภัยบัญชีของหน่วยงานที่ตกเป็นเป้าหมาย"], "ทางถึงเงินที่มีเหตุผล": [], "ผลเรื่องเงินยังไม่มีหลักฐาน": true, "เรื่องรองที่ห้ามใช้แทน": ["รายงานของหน่วยข่าวกรองเนเธอร์แลนด์เมื่อเดือนมีนาคม", "คำปฏิเสธโดยทั่วไปของรัสเซียเกี่ยวกับปฏิบัติการแฮ็ก", "การเพิ่มขึ้นของการหาข่าวผ่านแอปส่งข้อความในปีนี้"], "ยังสรุปไม่ได้": ["การยึดบัญชีสำเร็จหรือไม่", "ข้อมูลใดถูกเข้าถึงหรือรั่วไหล", "มีผู้เสียหายกี่ราย", "เกิดความเสียหายทางการเงินหรือไม่"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 288ea ---
+หมวด: geopolitics
+ผู้อ่าน: เจ้าหน้าที่รัฐฟินแลนด์ด้านนโยบายต่างประเทศและความมั่นคงที่ใช้แอปส่งข้อความ
+ทำไมผู้อ่านหลักต้องรู้: ข่าวระบุว่ามีความพยายามยึดบัญชี แต่ยังไม่ยืนยันว่าสำเร็จหรือระบุผลต่อเงินของเจ้าหน้าที่ ควรติดตามว่ามีค่าใช้จ่ายหรือผลกระทบต่องานตามมาหรือไม่
+คำถามหลัก: ตามที่ Supo ระบุ รัสเซียพยายามยึดบัญชีแอปส่งข้อความของเจ้าหน้าที่รัฐฟินแลนด์ด้านนโยบายต่างประเทศและความมั่นคงอย่างไร และมีบัญชีใดถูกยึดสำเร็จหรือไม่?
+1. เกิดอะไรขึ้น: Supo ระบุว่าพบความพยายามผ่านแคมเปญฟิชชิงกี่ครั้ง มุ่งเป้าบัญชีแอปใดและกลุ่มใดบ้าง และมีรายงานว่าความพยายามใดสำเร็จแล้วหรือไม่?
+2. ทำไม: Supo เชื่อมโยงการมุ่งเป้ากลุ่มเจ้าหน้าที่ด้านนโยบายต่างประเทศและความมั่นคงกับแนวโน้มการรวบรวมข่าวกรองผ่านแอปส่งข้อความที่เพิ่มขึ้นในปีนี้อย่างไร และมีข้อมูลใดรองรับคำอธิบายนั้น?
+3. ใครได้ใครเสีย: มีเจ้าหน้าที่รัฐฟินแลนด์หรือหน่วยงานใดพบค่าใช้จ่ายหรือผลเสียทางการเงินจริงจากความพยายามเหล่านี้แล้วหรือไม่ เกิดผ่านช่องทางใด และมีหลักฐานอะไรยืนยัน?
+4. ต่อไปต้องจับตาอะไร: Supo หรือหน่วยงานที่เกี่ยวข้องจะเปิดเผยผลการตรวจสอบ ความสำเร็จของการยึดบัญชี หรือมาตรการที่อาจกระทบการทำงานของเจ้าหน้าที่เพิ่มเติมหรือไม่?
+เงินของผู้อ่าน: ยังต้องพิสูจน์ว่าไปถึงเงินของผู้อ่านหรือไม่
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): หน่วยข่าวกรองฟินแลนด์ระบุว่ารัสเซียพยายามยึดบัญชีแอปส่งข้อความของชาวฟินแลนด์ โดยเฉพาะเจ้าหน้าที่รัฐและผู้บริหารบริษัทกลาโหม · มาจาก: หน่วยข่าวกรองฟินแลนด์ Supo ระบุว่ารัสเซียพยายามเข้าถึงบัญชี; รัสเซียปฏิเสธโดยทั่วไปว่าดำเนินปฏิบัติการแฮ็กต่อประเทศอื่น · ขั้น: เกิดหรือประกาศแล้ว ตามที่ข่าวรายงาน · ถ้อยคำในข่าว: "COPENHAGEN, Dec 17 : Finland's security and intelligence service Supo said on Thursday that Russia had tried to hijack Finnish instant messaging accounts, particularly Signal app accounts of central government staff." · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Supo, รัสเซีย หรือผู้ที่เกี่ยวข้องโดยตรง
+2. คำแนะนำด้านความปลอดภัยหรือประกาศเตือนเรื่องฟิชชิงของ Supo หรือหน่วยงานความมั่นคงไซเบอร์ฟินแลนด์ เพื่อยืนยันวิธีป้องกันที่แนะนำแก่เจ้าหน้าที่
+3. บันทึกเหตุการณ์หรือรายงานผลตรวจสอบของหน่วยงานรัฐฟินแลนด์ที่ได้รับผลกระทบ เพื่อยืนยันว่ามีบัญชีถูกเข้าถึงหรือมีผลต่อการปฏิบัติงานหรือไม่
+ทิศกิ่ง:
+- การยึดบัญชีแอปส่งข้อความอาจเปิดทางให้เข้าถึงการสื่อสารและข้อมูลด้านนโยบายหรือความมั่นคงของเจ้าหน้าที่ได้อย่างไร: ช่วยให้เจ้าหน้าที่เข้าใจความเสี่ยงต่อข้อมูลและการทำงานจากการถูกยึดบัญชี
+- มีค่าใช้จ่ายหรือทรัพยากรเพิ่มเติมของหน่วยงานรัฐจากการตรวจสอบและป้องกันความพยายามเหล่านี้หรือไม่: ช่วยให้ผู้อ่านประเมินได้ว่ามีผลทางการเงินที่เกิดขึ้นจริงต่อหน่วยงานหรือไม่
+
+
+===== ข่าว 0acb =====
+หัวข่าว: At least 35 Thais recruited in Russia's war with Ukraine, foreign minister says
+BANGKOK, Dec 18 - At least 35 Thai nationals have been recruited or deceived into fighting for Russia in its war against Ukraine, with one confirmed dead and another still missing, Foreign Minister Sihasak Phuangketkeow said on Friday.
+
+• Bangkok has sought Moscow's assistance in establishing the whereabouts of the individuals, the Thai foreign minister said
+
+• Russia's defence ministry informed the Thai embassy in Moscow about the first Thai battlefield fatality in September, Sihasak said
+
+• Investigations have so far found a total of 35 cases, including the one fatality and the one missing
+
+• "Apparently they are at the front line, some of them," Sihasak said of the remaining 33
+
+• The issue was raised with Russian Minister for the Development of the Far East Alexei Chekunkov earlier this week, while the Russian embassy in Bangkok has agreed to serve as the focal point for efforts to locate the Thai nationals, Sihasak said
+
+• Thailand has asked Russia to facilitate the termination of their employment contracts, where applicable
+
+• Thailand's Foreign Ministry has also contacted the Ukrainian embassy, reiterating that it does not want Thai nationals involved in the conflict
+
+• Thailand's Defence Ministry has warned former military personnel against accepting such employment
+
+• The Thai digital economy ministry has shut down recruitment websites, and the labour ministry will take legal action against Thai recruitment agencies suspected of involvement, Sihasak said REUTERS
+
+เฉลยของคุณ: {"รหัส": "0acb", "เหตุการณ์หลัก": "รัฐมนตรีต่างประเทศไทยเปิดเผยว่าพบคนไทยอย่างน้อย 35 คนถูกชักชวนหรือหลอกไปรบร่วมกับรัสเซีย โดยยืนยันเสียชีวิตหนึ่งคนและสูญหายหนึ่งคน", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["คนไทยที่รับงานหรือกำลังพิจารณารับงานลักษณะนี้", "ครอบครัวของคนไทยที่เกี่ยวข้อง", "อดีตทหารไทย", "บริษัทจัดหางานไทยที่เกี่ยวข้อง"], "ทางถึงเงินที่มีเหตุผล": ["การขอให้ยุติสัญญาจ้างในกรณีที่ทำได้อาจทำให้รายได้จากงานตามสัญญาสิ้นสุดลง แต่ข่าวไม่ระบุค่าจ้างหรือเงื่อนไข"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["การปิดเว็บไซต์รับสมัครงาน", "การเตรียมดำเนินคดีกับบริษัทจัดหางานที่ต้องสงสัย", "การประสานรัสเซียและยูเครนเพื่อติดตามคนไทย"], "ยังสรุปไม่ได้": ["คนไทยทั้ง 35 คนถูกหลอกทั้งหมดหรือไม่", "ที่อยู่และความปลอดภัยของผู้ที่ยังติดตามตัวไม่ได้", "รัสเซียจะยุติสัญญาและส่งคนไทยกลับได้เมื่อใด", "ค่าจ้างค้างจ่ายหรือเงินชดเชยที่ผู้เกี่ยวข้องจะได้รับ"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส b3419 ---
+หมวด: geopolitics
+ผู้อ่าน: คนไทยที่ทำงานหรือถูกชักชวนให้ไปรบในรัสเซีย
+ทำไมผู้อ่านหลักต้องรู้: การขอให้ยุติสัญญาจ้างอาจกระทบรายได้หรือเงินที่เกี่ยวกับสัญญาของคนกลุ่มนี้ ใช้ตรวจสอบสิทธิและเงื่อนไขก่อนตัดสินใจ โดยข่าวยังไม่ระบุค่าจ้างหรือผลทางการเงินจากการยุติสัญญา
+คำถามหลัก: กรณีคนไทยอย่างน้อย 35 คนที่ศิหศักดิ์ระบุว่าถูกชักชวนหรือหลอกไปรบให้รัสเซีย และคำขอให้ช่วยยุติสัญญาจ้าง อาจกระทบค่าจ้างตามสัญญาของคนกลุ่มนี้อย่างไร?
+1. เกิดอะไรขึ้น: ศิหศักดิ์ระบุว่าพบคนไทย 35 กรณี โดยมีผู้เสียชีวิต 1 ราย สูญหาย 1 ราย และอีก 33 รายอยู่แนวหน้า; ไทยขอให้รัสเซียช่วยติดตามตัวและอำนวยความสะดวกในการยุติสัญญาจ้างในกรณีที่เกี่ยวข้องอย่างไรบ้าง?
+2. ทำไม: ศิหศักดิ์ให้เหตุผลอย่างไรในการประสานรัสเซียและยูเครน พร้อมขอให้ช่วยติดตามตัวและยุติสัญญาจ้างของคนไทยกลุ่มนี้?
+3. ใครได้ใครเสีย: คนไทยที่ทำงานหรือถูกชักชวนให้ไปรบและมีสัญญาจ้าง อาจมีสิทธิได้รับค่าจ้างหรือเงินตามสัญญาส่วนใดเปลี่ยนไปเมื่อยุติสัญญา และมีหลักฐานจากสัญญาหรือการจ่ายเงินจริงยืนยันผลแล้วหรือไม่?
+4. ต่อไปต้องจับตาอะไร: การประสานติดตามตัวและการยุติสัญญาจ้างจะมีเงื่อนไขหรือข้อสรุปอย่างไร และการดำเนินคดีกับบริษัทจัดหางานที่สงสัยว่าเกี่ยวข้องจะคืบหน้าอย่างไร?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายได้ · วัดจาก ค่าจ้างตามสัญญา
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): ไทยระบุว่าพบคนไทยอย่างน้อย 35 คนถูกชักชวนหรือหลอกไปสู้รบให้รัสเซียในสงครามยูเครน และประสานสองฝ่ายเพื่อติดตามตัวและยุติการเกี่ยวข้อง · มาจาก: ศิหศักดิ์กล่าวว่าพบ 35 กรณี และไทยขอให้รัสเซียอำนวยความสะดวกในการยุติสัญญาจ้าง · ขั้น: เกิดหรือประกาศแล้ว ตามที่ข่าวรายงาน · ถ้อยคำในข่าว: "At least 35 Thais recruited in Russia's war with Ukraine, foreign minister says" · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ ไทย, รัสเซีย หรือผู้ที่เกี่ยวข้องโดยตรง
+2. เงื่อนไขค่าจ้างและเงินที่ค้างจ่ายตามสัญญาของแต่ละคน จากสำเนาสัญญาและหลักฐานการจ่ายของผู้ทำสัญญาหรือนายจ้าง
+3. ขอบเขตและวิธีช่วยยุติสัญญาจ้าง จากหนังสือหรือบันทึกการประสานงานของหน่วยงานไทยกับหน่วยงานรัสเซีย
+4. สถานะของคนไทยทั้ง 35 กรณี รวมถึงผู้เสียชีวิต ผู้สูญหาย และอีก 33 ราย จากข้อมูลที่กระทรวงกลาโหมรัสเซียแจ้งสถานทูตไทย
+ทิศกิ่ง:
+- เงื่อนไขในสัญญาจ้างกำหนดการจ่ายค่าจ้างและเงินค้างจ่ายเมื่อยุติสัญญาไว้อย่างไร: คนที่เกี่ยวข้องใช้ตรวจสอบสิทธิและเงินที่อาจได้รับก่อนตัดสินใจเรื่องสัญญา
+- การประสานของไทยครอบคลุมคนไทยที่มีสถานะและสัญญาจ้างต่างกันอย่างไร: คนที่ทำงานหรือถูกชักชวนให้ไปรบประเมินได้ว่าความช่วยเหลือครอบคลุมกรณีของตนหรือไม่
+
+
+===== ข่าว d704 =====
+หัวข่าว: Drift’s comeback fails as victims of its $285 million hack face one cent on the dollar
+Drift's relaunched perpetual futures exchange is shutting down, leaving victims of its April exploit with recoveries of about 1% of their losses.
+
+Velocity announced an orderly wind-down after failing to generate enough trading revenue to unlock partner contributions under a recovery and relaunch support package worth up to nearly $150 million.
+
+The shutdown terminates those conditional funding commitments, along with a separate stream of trading fees designated to compensate affected Drift users.
+
+The closure marks a dramatic reversal for Drift, once one of Solana’s largest decentralized finance platforms.
+
+As recently as December 2025, the protocol reported more than $1.5 billion in total value locked and over $133 billion in cumulative trading volume. Its fortunes changed on April 1, 2026, when a sophisticated $285 million exploit, believed to be linked to North Korean hackers, drained more than half of the protocol's locked assets, prompting its eventual relaunch under the Velocity brand.
+
+That attempt to rebuild the exchange has yielded little for exploit victims.
+
+Drift's recovery token, DFX, was redeemable for 0.010421 USDT on Dec. 15, according to Stalkchain's reading of the protocol's recovery dashboard. That represents just over one cent for every dollar of verified losses.
+
+The redemption rate has barely improved since Drift opened claims on Oct. 1, when the recovery pool held approximately 3.1 million USDT against an initial supply of 299.5 million DFX tokens.
+
+As of Dec. 15, the pool had received approximately 3.12 million USDT in cumulative contributions, virtually all of which came from assets remaining in the protocol after the exploit. Velocity contributed just 1,240 USDT in trading revenue, while Tether had contributed nothing to the pool.
+
+A recovery plan built on trading revenue
+
+The shortfall underscores the limitations of Drift's strategy to compensate victims by rebuilding its exchange business.
+
+In April, Tether announced that it would provide up to $127.5 million in support, alongside additional commitments of up to $20 million from other partners.
+
+The package included a $100 million revenue-linked credit facility, ecosystem grants and market-maker loans designed to support the exchange's relaunch and help finance user recoveries.
+
+Related Reading
+
+Drift hacker washes $63M through Tornado Cash, leaving recovery claims in limbo
+
+However, quarterly contributions were contingent on revenue generated during the preceding quarter, rather than guaranteed payments to exploit victims.
+
+Velocity struggled to attract sufficient trading activity. According to DefiLlama, the exchange generated just $132,273 in perpetual futures trading volume in the seven days through Dec. 16.
+
+Velocity confirmed that the shutdown ends the partner funding commitments and revenue-sharing arrangement. It will also return capital that partners provided to support trading liquidity.
+
+The exchange entered reduce-only mode on Dec. 16, allowing users to close positions, repay loans and withdraw funds ahead of the application's scheduled shutdown on Dec. 31.
+
+Velocity plans to close remaining positions and return outstanding balances between Jan. 1 and 7, 2027. Those distributions will cover assets still held on the exchange, rather than losses arising from Drift's April exploit.
+
+Drift's remaining recovery options
+
+With trading revenue and partner contributions no longer available, recovering stolen assets has become a potential source of additional compensation.
+
+The Drift Foundation said in a Dec. 16 update that any recovered funds would be deposited into the recovery pool.
+
+It identified six balances that remain frozen or blocked, including approximately 3.36 million USDC held in Circle's bridge.
+
+Stolen assets can add to DFX payouts if they are recovered and deposited into the claims pool.
+
+Frozen or blocked assets remain subject to separate recovery processes.
+
+Sources and evidence
+
+Sources
+
+1. Velocity Perpetuals Exchange orderly wind-down
+
+2. Velocity Wind-Down FAQ
+
+3. Recovery Plan for Affected Users
+
+4. DFX Claims and Redemptions are now open
+
+5. Drift hack recovery opened near one cent per dollar lost
+
+6. Velocity (Formerly Drift) Is Shutting Down: Withdraw Before Dec 31
+
+7. Drift Recovery Update
+
+Supporting facts
+
+• Velocity announced on Dec. 14 that its perpetuals exchange was winding down and said revenue never reached the level needed for partners to fund the recovery pool. The funding package ends with the exchange. [1] [2]
+
+• Drift’s May plan designated assets left in the protocol as the seed for the recovery pool. When DFX claims opened Oct. 1, Drift reported about 3.1 million USDT in the pool and a redemption quote of roughly 0.0104 USDT per DFX. Stalkchain’s Dec. 15 dashboard report identified about 3.11 million USDT in seed capital. [3] [4] [5] [6]
+
+• Reported statement Stalkchain reported that the same Dec. 15 dashboard snapshot showed about 3.12 million USDT in lifetime contributions, including about 3.11 million USDT in seed capital and 1,240 USDT in exchange revenue. It showed no Tether contribution and about 6,450 USDT redeemed by holders. [6]
+
+• Reported statement Drift specified daily transfers of a share of Velocity’s net protocol revenue into the pool. Velocity says that revenue stream, Tether’s revenue-based deployment and the other partner commitment end with the exchange. [4] [2]
+
+• Reported state
+(ตัดท้าย)
+
+เฉลยของคุณ: {"รหัส": "d704", "เหตุการณ์หลัก": "Velocity ซึ่งเปิดต่อจาก Drift ประกาศทยอยปิดกิจการหลังรายได้ซื้อขายไม่พอให้เงินสนับสนุนตามเงื่อนไขเข้ากองชดเชย ทำให้แหล่งเงินชดเชยยุติลงและผู้เสียหายยังแลกคืนได้ประมาณ 1% ของความเสียหาย", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้เสียหายจากการโจมตี Drift ที่มีสิทธิรับเงินชดเชย", "ผู้ถือโทเคนสิทธิเรียกร้อง DFX", "ผู้ใช้ Velocity ที่ยังมีสถานะซื้อขาย เงินฝาก หรือหนี้ค้างอยู่"], "ทางถึงเงินที่มีเหตุผล": ["การปิดกิจการยุติเงินสนับสนุนตามเงื่อนไขและส่วนแบ่งรายได้ซื้อขายที่จะเข้ากองชดเชย ทำให้แหล่งเพิ่มเงินคืนผู้เสียหายลดลง", "ผู้ถือ DFX แลกคืนได้ในอัตราที่รายงาน ณ 15 ธันวาคมประมาณ 0.010421 USDT ต่อโทเคน โดยการแลกจะเผาโทเคนและสละสิทธิรับเงินเพิ่มเติมจากโทเคนนั้น", "ผู้ใช้ที่ยังมีสินทรัพย์บน Velocity สามารถปิดสถานะ ชำระหนี้ และถอนเงินก่อนกำหนดปิดแอป โดยยอดคงเหลือจะเข้าสู่กระบวนการคืนตามแผน", "หากติดตามสินทรัพย์ที่ถูกขโมยกลับมาและนำเข้ากองชดเชยได้ เงินที่รองรับการแลก DFX อาจเพิ่มขึ้น"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["การโจมตี Drift มูลค่า 285 ล้านดอลลาร์เมื่อเดือนเมษายน", "ขนาดสินทรัพย์และยอดซื้อขายของ Drift ในอดีต", "วงเงินสนับสนุนเดิมสูงสุดเกือบ 150 ล้านดอลลาร์", "การเปรียบเทียบกับการชดเชยของ Binance"], "ยังสรุปไม่ได้": ["ผู้เสียหายจะได้เงินคืนสุดท้ายเท่าใดหรือเมื่อใด", "สินทรัพย์ที่ถูกอายัดหรือระงับไว้จะติดตามคืนได้ครบหรือไม่", "เงินสนับสนุนที่เคยประกาศเป็นเงินรับประกันชดเชยแก่ผู้เสียหาย", "การคืนยอดคงเหลือบน Velocity จะครอบคลุมความเสียหายจากการโจมตี Drift", "อัตราแลกคืนจะเพิ่มเป็นประมาณ 2.2 เซนต์จริง เพราะตัวเลขนี้ขึ้นกับสมมติฐานการกู้คืนสินทรัพย์"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 7d594 ---
+หมวด: crypto
+ผู้อ่าน: ผู้เสียหายจากการแฮ็ก Drift ที่ถือโทเคนชดเชย DFX
+ทำไมผู้อ่านหลักต้องรู้: การปิดตลาดทำให้เงินสนับสนุนและส่วนแบ่งค่าธรรมเนียมเพื่อชดเชยสิ้นสุดลง ขณะที่อัตราแลก DFX อยู่ที่ 0.010421 USDT ต่อโทเคน ณ 15 ธันวาคม ผู้ถือใช้ข้อมูลนี้ตัดสินใจว่าจะแลกตอนนี้หรือรอเงินที่อาจกู้คืนได้ โดยการแลกจะสละสิทธิเรียกร้องเงินสมทบในอนาคต
+คำถามหลัก: การปิดตลาด Drift ของ Velocity หลังรายได้ไม่ถึงเงื่อนไขสนับสนุน ทำให้ผู้ถือ DFX แลกได้เท่าไรต่อความเสียหายที่ยืนยันแล้ว ณ 15 ธันวาคม และการแลกกระทบสิทธิรับเงินกู้คืนในอนาคตอย่างไร?
+1. เกิดอะไรขึ้น: Velocity ประกาศปิดตลาดเมื่อไร และการปิดตลาดยุติเงินสนับสนุนกับส่วนแบ่งค่าธรรมเนียมชดเชยผู้ใช้ตามเงื่อนไขอย่างไร?
+2. ทำไม: รายได้ซื้อขายของ Velocity ไม่ถึงเงื่อนไขรับเงินสนับสนุนจากพันธมิตรอย่างไร และใครระบุเงื่อนไขดังกล่าว?
+3. ใครได้ใครเสีย: ผู้ถือ DFX แลกโทเคนได้ในอัตราเท่าไร และเมื่อแลกแล้วเสียสิทธิเรียกร้องเงินสมทบในอนาคตอย่างไร?
+4. ต่อไปต้องจับตาอะไร: Drift Foundation จะติดตามสินทรัพย์ที่ถูกอายัดหรือระงับเพื่อเติมกองทุนชดเชยอย่างไร และผู้ถือ DFX ต้องยื่นรับโทเคนภายในเมื่อไร?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางสิทธิทางเศรษฐกิจ · วัดจาก อัตราแลก DFX เป็น USDT
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก (ข่าวสรุปว่า ยังไม่ได้ยืนยัน): Velocity ประกาศปิดตลาดซื้อขาย Drift ที่กลับมาเปิดใหม่ หลังรายได้ไม่พอ ทำให้เงินสนับสนุนแผนชดเชยผู้เสียหายจากการแฮ็ก 285 ล้านดอลลาร์สิ้นสุดลง · มาจาก: Velocity ประกาศปิดตลาดและระบุว่าเงินสนับสนุนสิ้นสุดลง; อัตราแลกอ้างอิงแดชบอร์ดแผนฟื้นฟูที่ Stalkchain รายงาน · ขั้น: เกิดหรือประกาศแล้ว ตามที่ข่าวรายงาน · ถ้อยคำในข่าว: "Drift's relaunched perpetual futures exchange is shutting down, leaving victims of its April exploit with recoveries of about 1% of their losses." · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Drift, Velocity หรือผู้ที่เกี่ยวข้องโดยตรง
+2. เงื่อนไขการแลก DFX รวมถึงการเผาโทเคนและการสละสิทธิเรียกร้องเงินสมทบในอนาคต ยืนยันจากข้อกำหนดการแลกหรือเอกสารในพอร์ทัลของ Drift Foundation
+3. ยอดเงินสะสมในกองทุนและที่มาของเงินแต่ละส่วน ณ 15 ธันวาคม ยืนยันจากแดชบอร์ดแผนฟื้นฟูและบันทึกธุรกรรมของกองทุน
+4. สถานะและขั้นตอนติดตามยอดสินทรัพย์ที่ถูกอายัดหรือระงับ ยืนยันจากประกาศ Drift Foundation และเอกสารของผู้ดูแลบริดจ์ Circle
+ทิศกิ่ง:
+- เงินสนับสนุนตามแพ็กเกจที่อาจสูงถึงเกือบ 150 ล้านดอลลาร์เทียบกับเงินที่เข้ากองทุนจริงจากรายได้ซื้อขาย: ช่วยให้ผู้เสียหายเห็นช่องว่างระหว่างเงินที่ประกาศเป็นวงเงินสนับสนุนกับเงินที่กองทุนได้รับจริง
+- การผูกเงินสมทบของพันธมิตรกับรายได้รายไตรมาสทำให้รายได้จากตลาดซื้อขายส่งถึงกองทุนชดเชยได้อย่างไร: ช่วยให้ผู้ถือ DFX ประเมินว่าแผนชดเชยที่พึ่งรายได้ของตลาดมีข้อจำกัดตรงไหน
+- สินทรัพย์ที่ถูกอายัดหรือระงับยังต้องผ่านกระบวนการกู้คืนแยกต่างหากก่อนอาจนำเข้ากองทุน: ช่วยให้ผู้ถือ DFX แยกยอดสินทรัพย์ที่ยังติดกระบวนการออกจากเงินที่เข้ากองทุนแล้ว

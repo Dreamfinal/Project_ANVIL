@@ -1,0 +1,91 @@
+{
+ "type": "object",
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ส่งตรวจตัวเลข",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "properties": {
+    "story": {
+     "type": "string",
+     "description": "ข่าวทั้งชิ้นเป็นข้อความเดียว: พาดหัวหนึ่งบรรทัด เว้นบรรทัด แล้วตามด้วยเนื้อข่าว เว้นบรรทัดระหว่างย่อหน้า"
+    },
+    "labels": {
+     "type": "object",
+     "description": "ติดหลังเกลาเสร็จ ไม่แก้คำในข่าว",
+     "properties": {
+      "paragraphs": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "paragraph": {
+          "type": "integer",
+          "description": "ลำดับย่อหน้า เริ่มที่ 1"
+         },
+         "claim_ids": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "รหัสข้อเท็จจริงที่ย่อหน้านี้ใช้ เช่น C2 · ย่อหน้าที่ไม่ได้ใช้ข้อไหนให้เป็นรายการว่าง"
+         },
+         "source_refs": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "รหัสเอกสารที่ย่อหน้านี้มาจาก เช่น D2 หรือ D2 หน้า 4"
+         }
+        },
+        "required": [
+         "paragraph",
+         "claim_ids",
+         "source_refs"
+        ],
+        "additionalProperties": false
+       },
+       "description": "ป้ายแหล่งของทุกย่อหน้าในข่าวที่เกลาแล้ว ย่อหน้าละหนึ่งป้าย ตามลำดับ"
+      },
+      "seo_description": {
+       "type": "string",
+       "description": "คำอธิบายหน้าเว็บหนึ่งประโยคสำหรับผู้อ่านทั่วไป"
+      }
+     },
+     "required": [
+      "paragraphs",
+      "seo_description"
+     ],
+     "additionalProperties": false
+    },
+    "hold_reason": {
+     "type": "string",
+     "description": "เหตุผลเมื่อส่งพักงาน · ถ้าไม่ได้พักให้เป็นข้อความว่าง"
+    }
+   },
+   "required": [
+    "story",
+    "labels",
+    "hold_reason"
+   ],
+   "additionalProperties": false
+  },
+  "values": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "port",
+  "record",
+  "values"
+ ],
+ "additionalProperties": false
+}

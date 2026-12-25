@@ -1,0 +1,91 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "core_ask",
+  "label": "5.1 ขอต้นฉบับเต็ม",
+  "kind": "box",
+  "group": "5 · แก่นข่าว · เราจะสื่ออะไร",
+  "inputs": [
+   "รับลำต้นที่ บก. รับรอง"
+  ],
+  "outputs": [
+   "ส่งเปิดต้นฉบับ",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts core_ask.py",
+    "sha256": "ee5887edb9b0f5622e5776769d76fd3263759b999dac83e4551c778b0756c594"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "core_ask.py",
+     "sha256": "ee5887edb9b0f5622e5776769d76fd3263759b999dac83e4551c778b0756c594",
+     "size": 2447
+    }
+   ],
+   "main": "core_ask.py"
+  },
+  "agent": {
+   "id": "ag_ee0bc438defa76ab",
+   "name": "ขอต้นฉบับเต็ม · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/core_ask"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "8f3d78e7541600ff03f31fb96f9ce982ffd48fd1fbeb5da4035d0698dbc46aae",
+   "agent": "a8617043736e6efba1634c76092099e61369855157edda7a46aa0b3aa73ba7db"
+  }
+ },
+ "node": {
+  "id": "core_ask",
+  "parent": "core_section",
+  "kind": "box",
+  "label": "5.1 ขอต้นฉบับเต็ม",
+  "x": 40,
+  "y": 100,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "รับลำต้นที่ บก. รับรอง"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ส่งเปิดต้นฉบับ"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "executor": {
+   "type": "python",
+   "main": "core_ask.py",
+   "scripts": [
+    {
+     "name": "core_ask.py",
+     "sha256": "ee5887edb9b0f5622e5776769d76fd3263759b999dac83e4551c778b0756c594",
+     "size": 2447
+    }
+   ],
+   "agent": {
+    "id": "ag_ee0bc438defa76ab",
+    "name": "ขอต้นฉบับเต็ม · ต้นไม้",
+    "rev": "a8617043736e6efba1634c76092099e61369855157edda7a46aa0b3aa73ba7db"
+   }
+  },
+  "trigger": "each",
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม ไม่ใช้ AI · ทำใบขอต้นฉบับเต็มของทุกเอกสารที่บัตรยืนอยู่ (ข่าวต้นทางและเอกสารประกอบ · ไม่ขอราคาหุ้น เพราะบัตรมีครบแล้ว) แบบเดียวกับ 1.2 ของ Part 2 · ส่งไป 5.2"
+ }
+}

@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.straitstimes.com/business/taiwans-tsmc-picks-site-for-us22-6-billion-chipmaking-plant-in-texas",
+    "title": "Taiwan’s TSMC picks site for US$22.6 billion chipmaking plant in Texas"
+  },
+  "ถังจำ": {
+    "ถัง": "DEV · สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_0ffe09fdeb857bb0dcef",
+        "label": "https://www.channelnewsasia.com/singapore/foster-parent-children-healthhub-parents-gateway-access-6719376",
+        "at": "2026-12-16T05:01:02.995000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง Dev",
+        "fields": {
+          "value:url": "https://www.channelnewsasia.com/singapore/foster-parent-children-healthhub-parents-gateway-access-6719376"
+        },
+        "percent": 38
+      },
+      {
+        "id": "me_3ba534822213fd37ec19",
+        "label": "https://www.kitco.com/news/article/2026-12-15/spot-gold-dips-below-3700oz-after-new-york-manufacturing-index-rises-159",
+        "at": "2026-12-16T05:01:11.057000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง Dev",
+        "fields": {
+          "value:url": "https://www.kitco.com/news/article/2026-12-15/spot-gold-dips-below-3700oz-after-new-york-manufacturing-index-rises-159"
+        },
+        "percent": 31
+      },
+      {
+        "id": "me_1e52b9cada30fba4985e",
+        "label": "https://www.thedailyupside.com/cfo/cfo-moves/paypal-new-cfo-claire-bramley-on-leaving-xero-the-right-way/",
+        "at": "2026-12-16T05:01:07.448000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง Dev",
+        "fields": {
+          "value:url": "https://www.thedailyupside.com/cfo/cfo-moves/paypal-new-cfo-claire-bramley-on-leaving-xero-the-right-way/"
+        },
+        "percent": 31
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

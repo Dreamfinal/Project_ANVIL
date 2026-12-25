@@ -1,0 +1,221 @@
+{
+ "port": "ตรวจแล้ว",
+ "record": {
+  "ข้อ": [
+   {
+    "รหัส": "T1",
+    "ส่วน": [
+     {
+      "ท่อน": "ตารางสมาคมค้าทองคำระบุรายการวันที่ 4 ธ.ค. 2569 (ครั้งที่ 36)",
+      "บรรทัด": [
+       "L1",
+       "L2",
+       "L144"
+      ],
+      "คำในหน้า": "Source: สมาคมค้าทองคำ; Document: ตารางราคาทองย้อนหลัง เดือนธันวาคม 2569; | 04/12/2569 (36) | 58,650.00 | 58,850.00 | 3,791.00 | 57,471.56 | 3,411.90 | 51,724.40 | 3,032.80 | 45,977.25 | 1,705.95 | 25,862.20 | 1,326.85 | 20,115.05 | 3,928.50 | 59,556.06 |",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ตารางของสมาคมมีรายการวันที่และครั้งตรงกัน"
+     },
+     {
+      "ท่อน": " รับซื้อทองคำแท่งบาทละ 58,650 บาท",
+      "บรรทัด": [],
+      "คำในหน้า": "ไม่มี",
+      "ผล": "หน้าไม่ได้บอก",
+      "เหตุผล": "หน้าที่ให้มาไม่มีหัวคอลัมน์ระบุว่า 58,650 เป็นราคารับซื้อต่อบาททองคำ"
+     },
+     {
+      "ท่อน": " และขายออกบาทละ 58,850 บาท",
+      "บรรทัด": [],
+      "คำในหน้า": "ไม่มี",
+      "ผล": "หน้าไม่ได้บอก",
+      "เหตุผล": "หน้าที่ให้มาไม่มีหัวคอลัมน์ระบุว่า 58,850 เป็นราคาขายออกต่อบาททองคำ"
+     }
+    ]
+   },
+   {
+    "รหัส": "T2",
+    "ส่วน": [
+     {
+      "ท่อน": "แถลงการณ์ร่วมที่เผยแพร่โดย Anthropic",
+      "บรรทัด": [
+       "L1",
+       "L7"
+      ],
+      "คำในหน้า": "Source: Anthropic (เผยแพร่แถลงการณ์ร่วมของบริษัทเทคโนโลยี); A joint statement from Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI, and Oracle:",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่า Anthropic เผยแพร่แถลงการณ์ร่วมของบริษัท"
+     },
+     {
+      "ท่อน": " ระบุว่ากลุ่มบริษัทสนับสนุนแนวทางของรัฐบาลสหรัฐฯ ให้เร่งย้ายไปใช้อัลกอริทึมตามมาตรฐานเข้ารหัสหลังควอนตัมของ NIST",
+      "บรรทัด": [
+       "L7",
+       "L8"
+      ],
+      "คำในหน้า": "A joint statement from Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI, and Oracle:; We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible.",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "แถลงการณ์ร่วมสนับสนุนแนวทางรัฐบาลตามที่ระบุ"
+     },
+     {
+      "ท่อน": " โดยเร็วที่สุด",
+      "บรรทัด": [
+       "L8"
+      ],
+      "คำในหน้า": "to accelerate the migration as soon as possible",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุให้เร่งการย้ายโดยเร็วที่สุด"
+     }
+    ]
+   },
+   {
+    "รหัส": "T3",
+    "ส่วน": [
+     {
+      "ท่อน": "รายงาน ADP Research ร่วมกับ Stanford Digital Economy Lab ระบุว่า",
+      "บรรทัด": [
+       "L12"
+      ],
+      "คำในหน้า": "according to the ADP National Employment Report® produced by ADP Research in collaboration with the Stanford Digital Economy Lab (\"Stanford Lab\")",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุผู้จัดทำรายงานตรงกัน"
+     },
+     {
+      "ท่อน": "การจ้างงานภาคเอกชนสหรัฐฯ เพิ่มขึ้น 76,000 ตำแหน่ง",
+      "บรรทัด": [
+       "L12",
+       "L22"
+      ],
+      "คำในหน้า": "Private-sector employment increased by 76,000 jobs in November; Change in U.S. Private Employment:     76,000",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุการจ้างงานภาคเอกชนสหรัฐฯ เพิ่มขึ้น 76,000 ตำแหน่ง"
+     },
+     {
+      "ท่อน": "ในเดือนพฤศจิกายน 2026",
+      "บรรทัด": [
+       "L12",
+       "L17"
+      ],
+      "คำในหน้า": "Private-sector employment increased by 76,000 jobs in November; November 2026 Report Highlights",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุผลจ้างงานสำหรับเดือนพฤศจิกายน 2026"
+     }
+    ]
+   },
+   {
+    "รหัส": "T4",
+    "ส่วน": [
+     {
+      "ท่อน": "รายงานสถานการณ์จ้างงานสหรัฐฯ ระบุว่า",
+      "บรรทัด": [
+       "L12",
+       "L14"
+      ],
+      "คำในหน้า": "THE EMPLOYMENT SITUATION — NOVEMBER 2026; the U.S. Bureau of Labor Statistics reported today.",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "ข้อมูลมาจากรายงานสถานการณ์จ้างงานของสหรัฐฯ"
+     },
+     {
+      "ท่อน": "การจ้างงานนอกภาคเกษตรแทบไม่เปลี่ยนแปลง",
+      "บรรทัด": [
+       "L13"
+      ],
+      "คำในหน้า": "Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่าการจ้างงานนอกภาคเกษตรแทบไม่เปลี่ยนแปลง"
+     },
+     {
+      "ท่อน": "ในเดือนพฤศจิกายน 2026",
+      "บรรทัด": [
+       "L12",
+       "L13"
+      ],
+      "คำในหน้า": "THE EMPLOYMENT SITUATION — NOVEMBER 2026; Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "รายงานระบุเดือนพฤศจิกายน 2026"
+     },
+     {
+      "ท่อน": " โดยลดลง 6,000 ตำแหน่ง",
+      "บรรทัด": [
+       "L13"
+      ],
+      "คำในหน้า": "Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุจำนวนเปลี่ยนแปลงเป็นลบ 6,000"
+     },
+     {
+      "ท่อน": " และอัตราว่างงานปรับดีขึ้นมาอยู่ที่ 4.0%",
+      "บรรทัด": [
+       "L14",
+       "L21",
+       "L22",
+       "L23"
+      ],
+      "คำในหน้า": "unemployment rate changed little at 4.0 percent; Both the unemployment rate, at 4.0 percent, and the number of unemployed people, at 6.9 million, changed little in November. These measures are lower than a year earlier, when the jobless rate was 4.5 percent",
+      "ผล": "หน้าบอกต่างไป",
+      "เหตุผล": "หน้าระบุว่าอัตราว่างงานเปลี่ยนแปลงเล็กน้อยในเดือนพฤศจิกายน แม้ต่ำกว่าปีก่อน"
+     }
+    ]
+   },
+   {
+    "รหัส": "T5",
+    "ส่วน": [
+     {
+      "ท่อน": "สัญญาทองคำส่งมอบเดือนก.พ. ปิดวันพฤหัสบดีที่ 3 ธ.ค. 2569 ที่ 3,770.9",
+      "บรรทัด": [
+       "L3",
+       "L7",
+       "L9"
+      ],
+      "คำในหน้า": "Published: December 3, 2026; For the December 4, 2026 session; February gold futures settled at 3,770.9 on Thursday",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุราคาปิดสัญญาเดือนกุมภาพันธ์ในวันพฤหัสบดีที่ 3 ธันวาคม 2026"
+     },
+     {
+      "ท่อน": " ดอลลาร์ต่อออนซ์",
+      "บรรทัด": [],
+      "คำในหน้า": "ไม่มี",
+      "ผล": "หน้าไม่ได้บอก",
+      "เหตุผล": "หน้าที่ให้มาไม่ระบุหน่วยดอลลาร์ต่อออนซ์ของราคานี้"
+     },
+     {
+      "ท่อน": " เพิ่มขึ้น 91.4 ดอลลาร์",
+      "บรรทัด": [
+       "L9"
+      ],
+      "คำในหน้า": "February gold futures settled at 3,770.9 on Thursday, up 91.4 or 2.48 percent from Wednesday's 3,679.5",
+      "ผล": "หน้าไม่ได้บอก",
+      "เหตุผล": "หน้าระบุว่าเพิ่มขึ้น 91.4 แต่ไม่ระบุหน่วยเป็นดอลลาร์"
+     },
+     {
+      "ท่อน": " หรือ 2.48%",
+      "บรรทัด": [
+       "L9"
+      ],
+      "คำในหน้า": "up 91.4 or 2.48 percent from Wednesday's 3,679.5",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าระบุว่าเพิ่มขึ้น 2.48 เปอร์เซ็นต์"
+     },
+     {
+      "ท่อน": " จากวันพุธ",
+      "บรรทัด": [
+       "L9"
+      ],
+      "คำในหน้า": "up 91.4 or 2.48 percent from Wednesday's 3,679.5",
+      "ผล": "หน้าบอก",
+      "เหตุผล": "หน้าเทียบกับราคาของวันพุธ"
+     },
+     {
+      "ท่อน": " เพราะเงินดอลลาร์อ่อนค่า",
+      "บรรทัด": [
+       "L8",
+       "L9",
+       "L35"
+      ],
+      "คำในหน้า": "on a risk-aversion bid; Gold and the dollar rose together; the dollar index gained 0.20 percent; Gold rose 2.48 percent alongside a firmer dollar and a flat 10-year yield, so in our interpretation the session's demand came from risk aversion and a safe-haven bid",
+      "ผล": "หน้าบอกต่างไป",
+      "เหตุผล": "หน้าระบุว่าดอลลาร์แข็งค่าขึ้นพร้อมทองคำและอธิบายแรงซื้อจากความต้องการสินทรัพย์ปลอดภัย"
+     }
+    ]
+   }
+  ]
+ }
+}

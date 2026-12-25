@@ -1,0 +1,86 @@
+{
+ "box": {
+  "factory": "เฝ้า 1 เฝ้าคู่แข่ง",
+  "box": "b_p85y4w63d",
+  "label": "1.1 ดูหน้ารวมข่าว ryt9",
+  "kind": "box",
+  "group": "1 · เฝ้าคู่แข่ง v2 ryt9",
+  "inputs": [],
+  "outputs": [
+   "รายการข่าว",
+   "พักงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts ดูหน้ารวมข่าว.py",
+    "sha256": "d8d301af66cd9c87d8c127ae2be40d310508a654d876276a0804463e4acfc22d"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "ดูหน้ารวมข่าว.py",
+     "sha256": "d8d301af66cd9c87d8c127ae2be40d310508a654d876276a0804463e4acfc22d",
+     "size": 16057
+    }
+   ],
+   "main": "ดูหน้ารวมข่าว.py"
+  },
+  "agent": {
+   "id": "ag_175d955fc55691b1",
+   "name": "1.1 ดูหน้ารวมข่าว ryt9",
+   "boxes": [
+    "เฝ้า 1 เฝ้าคู่แข่ง/b_p85y4w63d"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "de28cdeff903a727c35f3b7baad189312f5753ce78bdf994c19410508ef0cb82",
+   "agent": "2de9dc5e06533b22b95a5b70bedf6efe1710cb0976cb02396c5e68eb940b4a6a"
+  }
+ },
+ "node": {
+  "id": "b_p85y4w63d",
+  "kind": "box",
+  "parent": "g_337ha563d",
+  "label": "1.1 ดูหน้ารวมข่าว ryt9",
+  "x": 40,
+  "y": 90,
+  "detail": "เปิดหน้ารวมข่าวอินโฟเควสท์หน้าเดียว ครั้งเดียว จดรายการข่าวทั้งหน้าพร้อมลิงก์ ไม่เข้าไปอ่าน · python ไม่ใช้ AI",
+  "inputs": [],
+  "outputs": [
+   {
+    "id": "p_3txdga63d",
+    "name": "รายการข่าว"
+   },
+   {
+    "id": "p_yqf59563d",
+    "name": "พักงาน"
+   }
+  ],
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ดูหน้ารวมข่าว.py",
+     "sha256": "d8d301af66cd9c87d8c127ae2be40d310508a654d876276a0804463e4acfc22d",
+     "size": 16057
+    }
+   ],
+   "main": "ดูหน้ารวมข่าว.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_175d955fc55691b1",
+    "name": "1.1 ดูหน้ารวมข่าว ryt9",
+    "rev": "2de9dc5e06533b22b95a5b70bedf6efe1710cb0976cb02396c5e68eb940b4a6a"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "p_yqf59563d"
+ }
+}

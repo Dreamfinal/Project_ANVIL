@@ -1,0 +1,60 @@
+{
+  "ข่าว": "d9dd47172e",
+  "รอซ่อม": [
+    {
+      "รหัส": "B9-2",
+      "กิ่ง": "B9",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าแผนในแอริโซนาปัจจุบันมีโรงงานผลิตเวเฟอร์ลอจิก 6 แห่ง โรงงานบรรจุภัณฑ์ขั้นสูง 2 แห่ง และศูนย์วิจัยและพัฒนา 1 แห่ง",
+      "คำยก": "Current plans underway in Arizona include six semiconductor logic wafer fabs, two advanced packaging facilities and an R&D center.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm",
+      "เหตุ": "คำยกไม่พบในหน้าที่ดึงมา (ท่อน \"Current plans underway in Arizona include six semiconductor logic wafer fabs, two advanced packaging facilities and an R\" ไม่พบในต้นฉบับ)",
+      "ซ่อมด้วย": "หาคำยก",
+      "ท่อนในหน้า": [
+        "In 2020, TSMC chose Phoenix, Arizona, for its first advanced U.S. semiconductor manufacturing site — a milestone investment that has expanded from $12 billion to $265 billion – representing the largest foreign direct investment in a greenfield project in American history. Current plans underway in Arizona include six semiconductor logic wafer fabs, two advanced packaging facilities and an R&D; center. In July 2026, the company announced intent to build several more semiconductor logic wafer fabs for 2-nanometer and below technologies, as well as advanced packaging fabs, to support strong US customer demand. This total investment will strengthen America’s leadership in critical technologies like AI, high-performance computing, and advanced mobile applications.",
+        "Fourth Fab and First Advanced Packaging Fab: In early 2026, the company started initial stages of construction.",
+        "TSMC Arizona will play a crucial role in increasing U.S. production of advanced semiconductor technology and elevate the state of Arizona as an American center of innovation.",
+        "v._NOV 2024 TSMC Arizona Supplier Diversity Questionnaire Instructions: Please complete and email to tsmc_azinfo@tsmc.com. If potential business is identified, a member of our staff will contact your organization. Business Type* Company Name & Address Name / Title / Email / Phone # Company Website TIN/ EIN State of Incorporation NAICS *Business Types: Accessories, AMHS, Direct Materials, EDA/IP, Equipment, Facilities, General Affairs, Indirect Materials, IT, Spare Parts, Distribution, or Used Tools. Questions: 1. Please identify your business classification and attach supporting documentation if applicable: ☐ Small Business Concern ☐ Woman-Owned Small Business Concern ☐ HUBZone Small Business Concern ☐ Small Disadvantaged Business Concern ☐ Veteran Owned Small Business Concern ☐ Service-Disabled Veteran Owned Small Business Concern ☐ Disabled Owned Business Enterprise ☐ LGBTQ+ Business E"
+      ]
+    },
+    {
+      "รหัส": "B10-1",
+      "กิ่ง": "B10",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าโรงงานแรกเริ่มผลิตปริมาณมากด้วยเทคโนโลยี N4 ในไตรมาส 4 ปี 2024",
+      "คำยก": "High-volume production on N4 process technology started in Q4 2024.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm",
+      "เหตุ": "คำยกตรงแล้ว แต่ยังไม่มีเลขในข้อความ: 4",
+      "ซ่อมด้วย": "ขยายคำยก",
+      "ท่อนในหน้า": [
+        "First Fab: High-volume production on N4 process technology started in Q4 2024.",
+        "Second Fab: Construction was completed on the fab structure in 2025. Volume production on N3 process technology targeted for the second-half of 2027.",
+        "Third Fab: In April 2025, TSMC broke ground on the site of the third fab, slated for N2 and A16 process technologies. Targeting volume production by the end of the decade.",
+        "TSMC Arizona will play a crucial role in increasing U.S. production of advanced semiconductor technology and elevate the state of Arizona as an American center of innovation."
+      ]
+    },
+    {
+      "รหัส": "B10-3",
+      "กิ่ง": "B10",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ประกาศในปี 2022 ว่าโรงงานแรกมีกำหนดเริ่มผลิต N4 ในปี 2024 และเริ่มก่อสร้างโรงงานที่สองซึ่งมีกำหนดผลิตเทคโนโลยี 3 นาโนเมตรในปี 2026",
+      "คำยก": "first fab, which is scheduled to begin production of N4 process technology in 2024",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://pr.tsmc.com/english/news/2977",
+      "เหตุ": "คำยกตรงแล้ว แต่ยังไม่มีเลขในข้อความ: 3, 2026",
+      "ซ่อมด้วย": "ขยายคำยก",
+      "ท่อนในหน้า": [
+        "PHOENIX, Arizona, Dec. 6, 2022 – TSMC (TWSE: 2330, NYSE: TSM) today announced that in addition to TSMC Arizona’s first fab, which is scheduled to begin production of N4 process technology in 2024, TSMC has also started the construction of a second fab which is scheduled to begin production of 3nm process technology in 2026. The overall investment for these two fabs will be approximately US$40 billion, representing the largest foreign direct investment in Arizona history and one of the largest foreign direct investments in the history of the United States.",
+        "PHOENIX, Arizona, Dec. 6, 2022 – TSMC (TWSE: 2330, NYSE: TSM) today announced that in addition to TSMC Arizona’s first fab, which is scheduled to begin production of N4 process technology in 2024, TSMC has also started the construction of a second fab which is scheduled to begin production of 3nm process technology in 2026. The overall investment for these two fabs will be approximately US$40 billion, representing the largest foreign direct investment in Arizona history and one of the largest foreign direct investments in the history of the United States.",
+        "Qualcomm Technologies “Semiconductors are a critical component of the digital economy and having a resilient supply chain is essential as digital transformation advances across industries. TSMC’s expansion into Arizona will bring advanced semiconductor manufacturing technology to the United States, which will benefit the American fabless industry and economy at large. TSMC’s Arizona facility will strengthen the semiconductor manufacturing ecosystem in the US which will enable us to serve our US customers better, and as a longtime customer of TSMC, we are pleased to start leveraging the Arizona facility to manufacture our leading-edge products when production begins in 2024.”",
+        "TSMC deployed 291 distinct process technologies, and manufactured 12,302 produc ts for 535 customers in 2021 by providing broadest range of advanced, specialty and advanced packaging technology services. TSMC is the first foundry to provide 5-nanometer production capabilities, the most advanced semiconductor process technology availab le in the world. The Company is headquartered in Hsinchu, Taiwan. For more information please visit https://www.tsmc.com."
+      ]
+    }
+  ],
+  "นักเจาะตอบ": {
+    "B9": "ได้คำตอบ",
+    "B10": "ได้คำตอบ"
+  }
+}

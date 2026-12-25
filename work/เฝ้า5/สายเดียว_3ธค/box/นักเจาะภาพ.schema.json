@@ -1,0 +1,79 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "รายการภาพให้ดาวน์โหลด",
+    "ภาพอ้างอิง",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ภาพ",
+    "คำแนะนำภาพแนวคิด",
+    "เหตุผลที่พักงาน"
+   ],
+   "properties": {
+    "ภาพ": {
+     "type": "array",
+     "description": "ทางลิงก์ (พอร์ต รายการภาพให้ดาวน์โหลด): 1–4 หน้าที่มีภาพเกี่ยวกับข่าว · ทางภาพแนวคิดใส่ []",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "page_url",
+       "image_url",
+       "caption",
+       "alt",
+       "credit",
+       "license"
+      ],
+      "properties": {
+       "page_url": {
+        "type": "string",
+        "description": "ลิงก์หน้าที่มีภาพ คัดจากผลค้นเว็บของงานนี้ตรงทุกตัวอักษร"
+       },
+       "image_url": {
+        "type": "string",
+        "description": "ลิงก์ไฟล์ภาพตรง ถ้าเครื่องมือค้นเว็บเจอ ไม่รู้ใส่ \"\""
+       },
+       "caption": {
+        "type": "string",
+        "description": "ภาพอะไร เกี่ยวกับข่าวอย่างไร"
+       },
+       "alt": {
+        "type": "string",
+        "description": "บรรยายภาพ ไม่รู้ใส่ \"\""
+       },
+       "credit": {
+        "type": "string",
+        "description": "เครดิตตามหลักฐาน ไม่รู้ใส่ \"\""
+       },
+       "license": {
+        "type": "string",
+        "description": "สิทธิ์ตามหลักฐาน ไม่รู้ใส่ \"\""
+       }
+      }
+     }
+    },
+    "คำแนะนำภาพแนวคิด": {
+     "type": "string",
+     "description": "ทางภาพแนวคิด (พอร์ต ภาพอ้างอิง): คำแนะนำสั้น ๆ ให้นักทำรูปสร้างภาพแนวคิดจากแกนข่าว · ทางลิงก์ใส่ได้ถ้ามี ไม่มีใส่ \"\""
+    },
+    "เหตุผลที่พักงาน": {
+     "type": "string",
+     "description": "ถ้าพักงาน: บรีฟไม่มีประเด็นข่าวจริง · ถ้าไม่พักใส่ \"\""
+    }
+   }
+  }
+ }
+}

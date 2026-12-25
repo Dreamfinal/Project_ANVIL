@@ -1,0 +1,231 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "pairs",
+  "disputes",
+  "why_now",
+  "other_explanations",
+  "core",
+  "parts",
+  "shrunk",
+  "support",
+  "secondary",
+  "shared_origin",
+  "missed_by_most",
+  "opening",
+  "would_change",
+  "not_known"
+ ],
+ "properties": {
+  "pairs": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "a",
+     "b",
+     "relation",
+     "words"
+    ],
+    "properties": {
+     "a": {
+      "type": "string"
+     },
+     "b": {
+      "type": "string"
+     },
+     "relation": {
+      "type": "string",
+      "enum": [
+       "ข้อเดียวกัน",
+       "เสริมกัน",
+       "ขัดกัน",
+       "คนละเรื่อง"
+      ]
+     },
+     "words": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "disputes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "what",
+     "rooms",
+     "source",
+     "quote",
+     "document_says",
+     "decision"
+    ],
+    "properties": {
+     "what": {
+      "type": "string"
+     },
+     "rooms": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "source": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     },
+     "document_says": {
+      "type": "string"
+     },
+     "decision": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "why_now": {
+   "type": "string"
+  },
+  "other_explanations": {
+   "type": "string"
+  },
+  "core": {
+   "type": "string"
+  },
+  "parts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "part",
+     "text",
+     "source",
+     "quote"
+    ],
+    "properties": {
+     "part": {
+      "type": "string",
+      "enum": [
+       "เหตุการณ์",
+       "ตัวเลข",
+       "สาเหตุ",
+       "ผลต่อคนอ่าน",
+       "เงื่อนไข"
+      ]
+     },
+     "text": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "shrunk": {
+   "type": "string"
+  },
+  "support": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "secondary": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "core",
+     "source",
+     "quote"
+    ],
+    "properties": {
+     "core": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "shared_origin": {
+   "type": "string"
+  },
+  "missed_by_most": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "fact",
+     "source",
+     "quote",
+     "room",
+     "used"
+    ],
+    "properties": {
+     "fact": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "quote": {
+      "type": "string"
+     },
+     "room": {
+      "type": "string"
+     },
+     "used": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "opening": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "hook",
+    "scene",
+    "from"
+   ],
+   "properties": {
+    "hook": {
+     "type": "string"
+    },
+    "scene": {
+     "type": "string"
+    },
+    "from": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "would_change": {
+   "type": "string"
+  },
+  "not_known": {
+   "type": "string"
+  }
+ }
+}

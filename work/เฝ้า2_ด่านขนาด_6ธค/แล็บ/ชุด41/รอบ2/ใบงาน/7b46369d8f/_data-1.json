@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861492",
+    "title": "ดัชนี Nasdaq ฟิวเจอร์ร่วง 2.5% กังวลข่าว OpenAI ทำรายได้ต่ำกว่าเป้า"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_898b9d58ea823b042a89",
+        "label": "https://www.ryt9.com/s/iq/12861491",
+        "at": "2026-12-07T09:46:23.551000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861491"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_dfdfe2ff1884d82ca4f5",
+        "label": "https://www.ryt9.com/s/iq/12861490",
+        "at": "2026-12-07T09:46:23.539000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861490"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_732f05077c411a68d23a",
+        "label": "https://www.ryt9.com/s/iq/12861449",
+        "at": "2026-12-07T09:46:23.398000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861449"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

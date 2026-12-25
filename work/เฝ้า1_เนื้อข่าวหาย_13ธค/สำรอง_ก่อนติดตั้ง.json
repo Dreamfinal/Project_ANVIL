@@ -1,0 +1,41 @@
+{
+ "1.4": {
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ทำใบข่าว.py",
+     "sha256": "2891114e19cc0e0dba5376f2e272084fafe87882236b3afea0b9971c5096f55d",
+     "size": 6535
+    }
+   ],
+   "main": "ทำใบข่าว.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_45d19f77e4543856",
+    "name": "1.4 ทำใบข่าว ryt9",
+    "rev": "9d29bfad178828386eac536f47018cd6df8f9d6a11fb371b9634e32265a8cc8c"
+   }
+  },
+  "agent": {
+   "id": "ag_45d19f77e4543856",
+   "name": "1.4 ทำใบข่าว ryt9",
+   "category": "1 · เฝ้าคู่แข่ง v2",
+   "total": 1,
+   "def": {
+    "type": "python",
+    "scripts": [
+     {
+      "name": "ทำใบข่าว.py",
+      "sha256": "2891114e19cc0e0dba5376f2e272084fafe87882236b3afea0b9971c5096f55d",
+      "size": 6535
+     }
+    ],
+    "main": "ทำใบข่าว.py",
+    "packages": []
+   },
+   "rev": "9d29bfad178828386eac536f47018cd6df8f9d6a11fb371b9634e32265a8cc8c",
+   "updated_at": "2026-11-28T18:34:26.470000+00:00"
+  }
+ }
+}

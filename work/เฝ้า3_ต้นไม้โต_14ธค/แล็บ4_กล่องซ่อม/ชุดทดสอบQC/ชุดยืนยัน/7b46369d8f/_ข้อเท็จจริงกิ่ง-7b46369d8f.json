@@ -1,0 +1,39 @@
+{
+ "ข่าว": "7b46369d8f",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://qz.com/openai-year-end-revenue-target-gpt-6-2-120426",
+   "ผู้ออกเอกสาร": "Quartz",
+   "ชื่อเอกสาร": "OpenAI is missing its year-end revenue target as its latest AI model disappoints",
+   "วันที่เผยแพร่": "2026-12-04",
+   "ชนิดแหล่ง": "",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-หน้า-1.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "B1-1",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "มีรายงานว่า OpenAI ปิดเดือนพฤศจิกายนด้วยรายได้ประเมินต่อปี 50,000 ล้านดอลลาร์ โดยตัวเลขนี้รวมรายได้จากสมาชิกที่ยังใช้งานอยู่กับการประมาณการใช้ผลิตภัณฑ์ล่าสุดออกไปเต็มปี",
+   "แหล่ง": "S1",
+   "คำยก": "The ChatGPT maker closed November with $50 billion in annualized revenue … OpenAI's annualized figure adds up revenue from subscriptions that are currently active and a full-year extrapolation of how customers have recently been using its products.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  },
+  {
+   "รหัส": "B1-2",
+   "หัวข้อ": "ข้อเท็จจริง",
+   "ข้อความ": "OpenAI ยืนยันว่า ตัวเลขเดือนพฤศจิกายนต่ำกว่าเป้าภายในของไตรมาสเกือบ 20% โดย OpenAI เคยแจ้งนักลงทุนในเดือนตุลาคมว่าคาดรายได้ประเมินต่อปีอย่างน้อย 70,000 ล้านดอลลาร์ภายในสิ้นปี 2026",
+   "แหล่ง": "S1",
+   "คำยก": "The ChatGPT maker closed November with $50 billion in annualized revenue, nearly 20% short of what it had projected internally for the quarter … OpenAI had told investors in October that it expected annualized revenue of $70 billion or more by the end of 2026",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B1"
+  }
+ ],
+ "กิ่ง": []
+}

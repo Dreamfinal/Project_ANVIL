@@ -1,0 +1,122 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "138.81 ดอลลาร์ต่อหุ้น (4 ธ.ค. 2026) และ 127.53 ดอลลาร์ต่อหุ้น (11 ธ.ค. 2026)",
+  "คำยกต้นทาง": "| Dec 4, 2026 | 140.05 | 141.18 | 136.51 | 138.81 | … | Dec 11, 2026 | 125.35 | 128.92 | 123.88 | 127.53 |",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-stockanalysis.com.md · ตาราง Historical Data คอลัมน์ Date และ Close แถว Dec 4, 2026 และ Dec 11, 2026",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "Jensen Huang มีกำหนดให้การต่อคณะกรรมาธิการเต็มคณะในวันพฤหัสบดีที่ 10 ธ.ค. 2026",
+  "คำยกต้นทาง": "NVIDIA CEO Jensen Huang is set to testify before the full Committee on Thursday, December 10.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-2-intelligence.house.gov.md · ย่อหน้าเปิด",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ขึ้น 0.25 จุดเปอร์เซ็นต์ เป็นกรอบ 4–4.25%",
+  "คำยกต้นทาง": "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-3-www.federalreserve.gov.md · แถลงการณ์ FOMC วันที่ 9 ธ.ค. 2026",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "คาดขึ้นดอกเบี้ยอีก 2 ครั้ง ครั้งละ 25 จุดฐาน ในเดือนมกราคมและมีนาคม 2027",
+  "คำยกต้นทาง": "We now expect two additional hikes of 25bps each: one in January 2027 and another in March.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-4-www.ubs.com.md · หัวข้อ What do we think?",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "UBS ประเมินว่าความต้องการกำลังประมวลผลยังมีนัยสำคัญ โดยมีรายได้คลาวด์ การใช้งานที่ขยายตัว และคำมั่นลงทุนจากแพลตฟอร์มเทคโนโลยีรายใหญ่สนับสนุน",
+  "คำยกต้นทาง": "We continue to see substantial demand for computing capacity, supported by accelerating cloud revenue, expanding adoption, and investment commitments from major technology platforms.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-4-www.ubs.com.md · หัวข้อ What do we think? ย่อหน้า The AI investment cycle",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B3-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "Huang ให้การในการไต่สวนลับ และคณะกรรมาธิการระบุว่าได้ข้อมูลใหม่ที่สำคัญ",
+  "คำยกต้นทาง": "today’s hearing sought to gather facts, and we did gather new, important information.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B3-1-intelligence.house.gov.md · คำแถลงประธานหลังการไต่สวน",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B3-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "จะประเมินข้อมูลจาก Huang และหารือกับหน่วยงานข่าวกรองต่อ เพื่อพิจารณาผลกระทบที่อาจมีต่อความมั่นคงสหรัฐฯ และขั้นตอนถัดไป",
+  "คำยกต้นทาง": "Moving forward, we will assess the information provided by Mr. Huang and continue our engagements with the IC components to determine potential impacts to U.S. national security and our next steps.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B3-1-intelligence.house.gov.md · คำแถลงประธาน ย่อหน้าคำพูด",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B4-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "มีผล 15 ม.ค. 2026; คำขอส่งออก Nvidia H200 และชิปเทียบเท่าหรือด้อยกว่าบางรุ่นไปจีนหรือมาเก๊าอาจได้รับการพิจารณาเป็นรายกรณีเมื่อเข้าเงื่อนไขที่กำหนด",
+  "คำยกต้นทาง": "The semiconductors covered by this rule are the Nvidia H200 and its equivalents, as well as less advanced chips … changing it from a presumption of denial to a case-by-case review. … The effective date of this rule is January 15, 2026.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B4-1-www.govinfo.gov.md · Federal Register, Summary และ DATES",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B4-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "มีผล 19 พ.ย. 2026; ต้องมีใบอนุญาตสำหรับการส่งออก ส่งออกต่อ หรือโอนชิปขั้นสูงที่อยู่ในขอบเขตไปยังหรือภายในอินโดนีเซีย มาเลเซีย สิงคโปร์ ไทย และบราซิล โดยมีข้อยกเว้นตามเงื่อนไข",
+  "คำยกต้นทาง": "a license is required for exports, reexports, or transfers (in-country) to or within Indonesia, Malaysia, Singapore, Brazil, and Thailand.",
+  "ตำแหน่งต้นทาง": "URL https://www.govinfo.gov/content/pkg/FR-2026-11-19/html/2026-23529.htm · Federal Register, หัวข้อ II License Requirements and Review Policy บรรทัด 252–255; ต้นฉบับ/กิ่ง-B4-2-www.govinfo.gov.md เป็นไฟล์อ้างถึง https://www.govinfo.gov/content/pkg/FR-2026-11-19/pdf/2026-23529.pdf#page=1",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B4-3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "มีผล 19 พ.ย. 2026; ต้องมีใบอนุญาตสำหรับชิปขั้นสูงที่มีความรู้ว่าจะใช้ในศูนย์ข้อมูลซึ่งให้กำลังประมวลผลปริมาณสูงแก่บริษัทที่มีสำนักงานใหญ่หรือบริษัทแม่สูงสุดในจีน มาเก๊า หรือปลายทางกลุ่ม D:5; มีข้อยกเว้นสำหรับระบบแนะนำเชิงพาณิชย์ตามเงื่อนไข",
+  "คำยกต้นทาง": "Adding an end-use control requiring a license for exports, reexports, or transfers (in-country) of advanced SI items when there is “knowledge” the items are destined for use in data centers … that will provide direct or indirect access to a significant volume of computing power to or for an entity headquartered in, or whose ultimate parent company is headquartered in, Macau or destination specified in Country Group D:5. … the license requirement will not apply to `commercial recommender systems'",
+  "ตำแหน่งต้นทาง": "URL https://www.govinfo.gov/content/pkg/FR-2026-11-19/html/2026-23529.htm · Federal Register, ส่วน I. Background บรรทัด 172–198; เงื่อนไขข้อยกเว้นเพิ่มเติม https://www.govinfo.gov/content/pkg/FR-2026-11-19/html/2026-23529.htm บรรทัด 1262–1275",
+  "ยืนยันคำยก": "หน้าเว็บที่เปิด",
+  "กติกาย้าย": ""
+ },
+ "P1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "132.82000732421875 → 127.52999877929688 USD; ผลตอบแทน -3.9828% (ปิด 9–11 ธ.ค. 2026)",
+  "คำยกต้นทาง": "| NVDA | NVIDIA Corporation | daily_close | ปิด 2026-12-09 | 132.82000732421875 | ปิด 2026-12-11 | 127.52999877929688 | USD | -3.9828 % |",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ราคา-ตาราง.md · ตารางราคาตามใบล็อก B2 แถว NVDA คอลัมน์ก่อน/ราคาก่อน/หลัง/ราคาหลัง/หน่วย/เปลี่ยน",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "P2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "160.8699951171875 → 156.07000732421875 USD; ผลตอบแทน -2.9838% (ปิด 9–11 ธ.ค. 2026)",
+  "คำยกต้นทาง": "| XLK | State Street Technology Select Sector SPDR ETF | daily_close | ปิด 2026-12-09 | 160.8699951171875 | ปิด 2026-12-11 | 156.07000732421875 | USD | -2.9838 % |",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ราคา-ตาราง.md · ตารางราคาตามใบล็อก B2 แถว XLK คอลัมน์ก่อน/ราคาก่อน/หลัง/ราคาหลัง/หน่วย/เปลี่ยน",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "P3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "724.75 → 705.2899780273438 USD; ผลตอบแทน -2.6851% (ปิด 9–11 ธ.ค. 2026)",
+  "คำยกต้นทาง": "| SPY | State Street SPDR S&P 500 ETF Trust | daily_close | ปิด 2026-12-09 | 724.75 | ปิด 2026-12-11 | 705.2899780273438 | USD | -2.6851 % |",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ราคา-ตาราง.md · ตารางราคาตามใบล็อก B2 แถว SPY คอลัมน์ก่อน/ราคาก่อน/หลัง/ราคาหลัง/หน่วย/เปลี่ยน",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "P4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ส่วนต่างผลตอบแทน NVDA เทียบ XLK = -0.999 จุดเปอร์เซ็นต์; ค่าปกติราว 4.2384; z = -0.24; ไม่ผิดปกติ",
+  "คำยกต้นทาง": "| NVDA เทียบ XLK | -0.999 percentage points | 4.2384 | -0.24 | ไม่ผิดปกติ |",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ราคา-ตาราง.md · ตารางคู่เทียบ แถว NVDA เทียบ XLK",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "P5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ส่วนต่างผลตอบแทน NVDA เทียบ SPY = -1.2977 จุดเปอร์เซ็นต์; ค่าปกติราว 4.8098; z = -0.27; ไม่ผิดปกติ",
+  "คำยกต้นทาง": "| NVDA เทียบ SPY | -1.2977 percentage points | 4.8098 | -0.27 | ไม่ผิดปกติ |",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ราคา-ตาราง.md · ตารางคู่เทียบ แถว NVDA เทียบ SPY",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ }
+}

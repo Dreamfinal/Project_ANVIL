@@ -1,0 +1,255 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "การขยับ",
+        "โดดเด่น",
+        "ขัดแย้ง",
+        "ผิดจากที่มีคนคาดไว้",
+        "ความสนใจของคน",
+        "มีที่มา",
+        "กฎหรือบทลงโทษตลาดหุ้นไทย",
+        "บริษัทเทคระดับโลก"
+      ],
+      "properties": {
+        "การขยับ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ตัวขับ",
+              "ชนิด",
+              "ยกคำ",
+              "ตรงหัวข่าว",
+              "ถึงใคร",
+              "เปอร์เซ็นต์",
+              "ค่าก่อน",
+              "ค่าหลัง",
+              "ขยับเท่าไร",
+              "ขึ้นหรือลง",
+              "เกิดแล้ว",
+              "ตัดสินใจทำแล้ว",
+              "ใหม่",
+              "เป็นสถิติการซื้อขาย"
+            ],
+            "properties": {
+              "ตัวขับ": {
+                "type": "string",
+                "enum": [
+                  "ราคา",
+                  "ดอกเบี้ย",
+                  "ค่าเงิน",
+                  "งาน",
+                  "สินทรัพย์",
+                  "นโยบาย",
+                  "ของขาด"
+                ]
+              },
+              "ชนิด": {
+                "type": "string",
+                "enum": [
+                  "ราคาตลาดที่ขึ้นลงทุกวัน",
+                  "ราคา ภาษี ค่าธรรมเนียม หรือกฎที่มีคนตั้ง",
+                  "เหตุการณ์ที่ผู้ถือหุ้นหรือผู้ลงทุนได้หรือจ่ายตรงๆ",
+                  "ข่าวธุรกิจของบริษัท",
+                  "ตัวเลขเศรษฐกิจที่ทางการรายงาน"
+                ]
+              },
+              "ยกคำ": {
+                "type": "string"
+              },
+              "ตรงหัวข่าว": {
+                "type": "boolean"
+              },
+              "ถึงใคร": {
+                "type": "string",
+                "enum": [
+                  "คนไทยทั่วไปจำนวนมาก",
+                  "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+                  "คู่สัญญา พนักงาน หรือคนกลุ่มเล็กของบริษัทเดียว",
+                  "คนหรือหน่วยงานในประเทศอื่นเท่านั้น"
+                ]
+              },
+              "เปอร์เซ็นต์": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ค่าก่อน": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ค่าหลัง": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ขยับเท่าไร": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "ขึ้นหรือลง": {
+                "type": "string",
+                "enum": [
+                  "ขึ้น",
+                  "ลง",
+                  "เท่าเดิม",
+                  "ข่าวไม่บอก"
+                ]
+              },
+              "เกิดแล้ว": {
+                "type": "boolean"
+              },
+              "ตัดสินใจทำแล้ว": {
+                "type": "boolean"
+              },
+              "ใหม่": {
+                "type": "string",
+                "enum": [
+                  "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+                  "เรื่องเก่าที่ข่าวเล่าซ้ำ"
+                ]
+              },
+              "เป็นสถิติการซื้อขาย": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "โดดเด่น": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "ขัดแย้ง": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "ผิดจากที่มีคนคาดไว้": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "ความสนใจของคน": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "มีที่มา": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "กฎหรือบทลงโทษตลาดหุ้นไทย": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        },
+        "บริษัทเทคระดับโลก": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "มี",
+            "ยกคำ"
+          ],
+          "properties": {
+            "มี": {
+              "type": "boolean"
+            },
+            "ยกคำ": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "คิวรอ"
+      ]
+    }
+  }
+}

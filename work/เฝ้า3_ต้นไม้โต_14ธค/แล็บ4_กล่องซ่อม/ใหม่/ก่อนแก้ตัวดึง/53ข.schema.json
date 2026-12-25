@@ -1,0 +1,63 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ผลกิ่ง"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "แถว"
+   ],
+   "properties": {
+    "แถว": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "รหัส",
+       "คำยกใหม่",
+       "ส่วนที่คำยกไม่ได้บอก",
+       "ผู้พูดหรือผู้ออกข้อมูล",
+       "ชื่อสื่อข่าวในข้อความเดิม",
+       "ข้อความใหม่"
+      ],
+      "properties": {
+       "รหัส": {
+        "type": "string"
+       },
+       "คำยกใหม่": {
+        "type": "string"
+       },
+       "ส่วนที่คำยกไม่ได้บอก": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "ผู้พูดหรือผู้ออกข้อมูล": {
+        "type": "string"
+       },
+       "ชื่อสื่อข่าวในข้อความเดิม": {
+        "type": "string"
+       },
+       "ข้อความใหม่": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,107 @@
+# ==== ซ่อมรูปแบบคำตอบ 5.1 5.2 โดยไม่ถาม AI ใหม่ (16 ธ.ค. 2569 · ใน Dev ถูกตีกลับ 6 จาก 8 งาน ครั้งละราว 40,000 token)
+# ซ่อมเฉพาะสิ่งที่คำนวณได้จากคำตอบเอง · คำตอบที่ขาดเนื้อ (ไม่มีใบค้น ไม่บอกเหตุผลข่าวสั้น สองทางขัดกัน) ยังถามใหม่
+def quote_home(where: str, quote: str) -> tuple:
+    """(ย่อหน้า, คำยก) ที่ตรงตัวจริง หรือ ("", "") · คำยกอยู่ย่อหน้าอื่น = แก้รหัส · พิมพ์เพี้ยนเล็กน้อย = ใช้ท่อนที่ตรงยาวที่สุด (อย่างน้อยครึ่งหนึ่ง)"""
+    if in_para(where, quote):
+        return where, quote
+    if len(flat(quote)) >= 8:
+        for p in paras:
+            if flat(quote) in para_text[p["รหัส"]]:
+                return p["รหัส"], quote
+    src = next((p["ข้อความ"] for p in paras if p["รหัส"] == where), "")
+    m = difflib.SequenceMatcher(None, quote, src, autojunk=False).find_longest_match(0, len(quote), 0, len(src))
+    part = src[m.b:m.b + m.size].strip()
+    return (where, part) if len(flat(part)) >= max(12, len(flat(quote)) / 2) and in_para(where, part) else ("", "")
+
+
+def tidy_sprout(a: dict) -> list:
+    """5.1: ตารางสัญญาณ ทิศ และคำใบ้ คำนวณจากตัวกิ่งได้ · คืนรายการที่ซ่อม"""
+    did, hint_ids, voice_ids = [], [h["รหัส"] for h in hints], {v["รหัส"] for v in voices}
+    sig = {}
+    for s in a["สัญญาณ"]:
+        sig.setdefault(s["รหัส"], s)
+    for k in SIGNALS:
+        sig.setdefault(k, {"รหัส": k, "พบ": False, "คำยก": "", "ที่": "", "หมายเหตุ": "ไม่ได้ตอบ"})
+    a["สัญญาณ"] = [sig[k] for k in SIGNALS]
+    for s in a["สัญญาณ"]:
+        if s["พบ"] and not in_para(s["ที่"], s["คำยก"]):
+            at, q = quote_home(s["ที่"], s["คำยก"])
+            s.update({"ที่": at, "คำยก": q} if at else {"พบ": False, "คำยก": "", "ที่": ""})
+            did.append(f"{s['รหัส']}: " + ("แก้คำยก" if at else "คำยกไม่ตรง นับว่าไม่พบ"))
+    ids = [b["รหัส"] for b in a["กิ่ง"]]
+    for b in a["กิ่ง"]:
+        k = b["รหัส"]
+        if not in_para(b["ที่"], b["คำจากลำต้น"]):
+            at, q = quote_home(b["ที่"], b["คำจากลำต้น"])
+            if at:
+                b.update({"ที่": at, "คำจากลำต้น": q})
+                did.append(f"{k}: แก้คำจากลำต้น")
+        if b["ฐาน"] == "มีเสียงผู้อ่าน" and b["เสียงผู้อ่าน"] not in voice_ids or b["ฐาน"] == "อนุมาน" and b["เสียงผู้อ่าน"]:
+            b.update({"ฐาน": "อนุมาน", "เสียงผู้อ่าน": ""})
+            did.append(f"{k}: ฐานเป็นอนุมาน")
+        if b["คำใบ้"] and b["คำใบ้"] not in hint_ids:
+            b["คำใบ้"] = ""
+            did.append(f"{k}: ลบคำใบ้ที่ไม่มีในใบงาน")
+        if b["ข้อเท็จจริงเดียวกับ"] is not None and (b["ข้อเท็จจริงเดียวกับ"] not in ids or b["ข้อเท็จจริงเดียวกับ"] == k):
+            b["ข้อเท็จจริงเดียวกับ"] = None
+            did.append(f"{k}: ลบข้อเท็จจริงเดียวกับที่ไม่มี")
+    main = {b["ทิศ"] for b in a["กิ่ง"]}
+    used = main | {x for b in a["กิ่ง"] for x in b["ทิศรอง"]}
+    why = {d["ทิศ"]: one_line(d["เหตุผล"]) for d in a["ทิศที่ปิด"]}
+    opened = [d for d in DIRS if d in main or d in used and d in a["ทิศที่เปิด"]]
+    if set(opened) != set(a["ทิศที่เปิด"]) or set(why) != set(DIRS) - set(opened) or len(why) != len(a["ทิศที่ปิด"]):
+        a["ทิศที่เปิด"] = opened
+        a["ทิศที่ปิด"] = [{"ทิศ": d, "เหตุผล": why.get(d) or "ไม่มีกิ่งในทิศนี้"} for d in DIRS if d not in opened]
+        did.append("ทิศที่เปิด/ปิด: จัดตามกิ่งที่มีจริง")
+    old = {h["รหัส"]: h for h in reversed(a["คำใบ้"])}
+    new = []
+    for h in hint_ids:
+        r = old.get(h) or {"กิ่ง": [], "เหตุผลที่ไม่แตก": ""}
+        kids = list(dict.fromkeys([x for x in r["กิ่ง"] if x in ids] + [b["รหัส"] for b in a["กิ่ง"] if b["คำใบ้"] == h]))
+        new.append({"รหัส": h, "กิ่ง": kids, "เหตุผลที่ไม่แตก": "" if kids else one_line(r["เหตุผลที่ไม่แตก"]) or "5.1 ไม่ได้บอกเหตุผล"})
+    if new != a["คำใบ้"]:
+        a["คำใบ้"] = new
+        did.append("คำใบ้: จัดตามกิ่งที่อ้างถึง")
+    return did
+
+
+def tidy_prune(a: dict) -> list:
+    """5.2: แถวซ้ำที่ทางเดียวกัน ลำดับ และช่องที่ต้องว่าง · ไม่เปลี่ยนว่ากิ่งไหนได้เจาะ"""
+    did, route = [], {}
+    for r in a["ทาง"]:
+        if r["กิ่ง"] in route and route[r["กิ่ง"]]["ทาง"] == r["ทาง"]:
+            did.append(f"{r['กิ่ง']}: แถวซ้ำ ใช้แถวแรก")
+            continue
+        if r["กิ่ง"] in route:  # สองทางขัดกัน โปรแกรมไม่เลือกให้
+            return []
+        route[r["กิ่ง"]] = r
+    a["ทาง"] = list(route.values())
+    for k, r in route.items():
+        if r["ทาง"] != "ตัด" and r["เหตุตัด"]:
+            r["เหตุตัด"] = ""
+            did.append(f"{k}: ไม่ได้ตัด ลบเหตุตัด")
+    way = lambda k: route[k]["ทาง"]  # noqa: E731
+    alive = [k for k in dict.fromkeys(a["ลำดับ"]) if k in route and way(k) != "ตัด"]
+    alive += [k for k in route if k not in alive and way(k) != "ตัด"]
+    slots = [i for i, k in enumerate(alive) if way(k) in ("ค้นเอกสาร", "สำรอง")]
+    for i, k in zip(slots, sorted([alive[i] for i in slots], key=lambda k: way(k) == "สำรอง")):
+        alive[i] = k
+    if alive != a["ลำดับ"]:
+        a["ลำดับ"] = alive
+        did.append("ลำดับ: จัดให้ครบและกิ่งที่ค้นอยู่ก่อนสำรอง")
+    for sheet, want in (("ใบค้น", "ค้นเอกสาร"), ("ใบราคา", "วัดราคา")):
+        one = {t["กิ่ง"]: t for t in reversed(a[sheet]) if t["กิ่ง"] in route and way(t["กิ่ง"]) == want}
+        if len(one) != len(a[sheet]):
+            a[sheet] = [one[k] for k in route if k in one]
+            did.append(f"{sheet}: ลบใบที่เกิน")
+    docs_ = any(r["ทาง"] == "ค้นเอกสาร" for r in route.values())
+    kind = "มีกิ่ง" if docs_ or any(r["ทาง"] == "วัดราคา" for r in route.values()) else "ข่าวสั้น"
+    if docs_ and any(one_line(x) for x in a["เหตุผลข่าวสั้น"].values()):
+        a["เหตุผลข่าวสั้น"] = {k: "" for k in a["เหตุผลข่าวสั้น"]}
+        did.append("เหตุผลข่าวสั้น: มีกิ่งค้นเอกสาร จึงว่าง")
+    if a["ชนิดข่าว"] != kind:
+        a["ชนิดข่าว"] = kind
+        did.append(f"ชนิดข่าว: {kind}")
+    return did
+
+

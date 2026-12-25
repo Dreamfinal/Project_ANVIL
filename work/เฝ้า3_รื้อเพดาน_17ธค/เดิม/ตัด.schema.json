@@ -1,0 +1,73 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ตัดแล้ว"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "แถว"
+   ],
+   "properties": {
+    "แถว": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "กิ่ง",
+       "ซ้ำกับ",
+       "เรื่องของใคร",
+       "เกี่ยวกับเหตุการณ์ของข่าวนี้",
+       "ถ้าตัดทิ้ง",
+       "ขาดแบบไหน"
+      ],
+      "properties": {
+       "กิ่ง": {
+        "type": "string"
+       },
+       "ซ้ำกับ": {
+        "type": "string"
+       },
+       "เรื่องของใคร": {
+        "type": "string",
+        "enum": [
+         "ผู้อ่านของข่าวนี้",
+         "คนกลุ่มอื่น"
+        ]
+       },
+       "เกี่ยวกับเหตุการณ์ของข่าวนี้": {
+        "type": "string",
+        "enum": [
+         "ใช่",
+         "ไม่ใช่"
+        ]
+       },
+       "ถ้าตัดทิ้ง": {
+        "type": "string"
+       },
+       "ขาดแบบไหน": {
+        "type": "string",
+        "enum": [
+         "ขาดคำตอบหลัก",
+         "ขาดรายละเอียดเสริม",
+         "ไม่ขาดอะไร"
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

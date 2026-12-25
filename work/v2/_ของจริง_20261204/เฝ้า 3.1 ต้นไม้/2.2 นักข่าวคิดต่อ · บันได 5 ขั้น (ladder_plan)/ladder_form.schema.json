@@ -1,0 +1,90 @@
+{
+  "type": "object",
+  "properties": {
+    "port": {
+      "type": "string",
+      "enum": [
+        "ค้นตามคำถาม",
+        "วัดตลาดทั้งกลุ่ม",
+        "ส่ง บก. ตัดสิน"
+      ]
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "rung": {
+          "type": "string",
+          "enum": [
+            "1 มันคืออะไร",
+            "2 ใครโดนผลบ้าง",
+            "3 ตัวเลขว่ายังไง",
+            "4 ทำไม",
+            "5 คนอ่านได้อะไร"
+          ]
+        },
+        "known": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "lookup",
+            "market",
+            "finish"
+          ]
+        },
+        "question": {
+          "type": "string"
+        },
+        "because": {
+          "type": "string"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8
+        },
+        "query": {
+          "type": "string"
+        },
+        "falsifier": {
+          "type": "string"
+        },
+        "new_route": {
+          "type": "string"
+        },
+        "investor": {
+          "type": "string"
+        },
+        "cohort": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "rung",
+        "known",
+        "action",
+        "question",
+        "because",
+        "sources",
+        "query",
+        "falsifier",
+        "new_route",
+        "investor",
+        "cohort"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "port",
+    "record"
+  ],
+  "additionalProperties": false
+}

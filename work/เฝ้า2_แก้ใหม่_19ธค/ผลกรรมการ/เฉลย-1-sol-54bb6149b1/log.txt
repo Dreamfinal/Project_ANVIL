@@ -1,0 +1,384 @@
+{
+  "ข้อ": [
+    {
+      "รหัส": "d63a",
+      "เหตุการณ์หลัก": "ผู้บุกรุกเข้าถึงข้อมูลส่วนบุคคลและข้อมูลคำสั่งซื้อของลูกค้า Ledger ผ่านระบบของ Yotpo ซึ่งให้บริการรวบรวมรีวิวสินค้า",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้า Ledger ที่ข้อมูลอยู่กับ Yotpo",
+        "ลูกค้าร้านค้าอื่นที่ใช้ Yotpo",
+        "ผู้ใช้กระเป๋าคริปโท"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ข้อมูลคำสั่งซื้ออาจทำให้มิจฉาชีพปลอมเป็นฝ่ายบริการได้แนบเนียนขึ้น หากลูกค้าหลงให้วลีกู้คืนกระเป๋า ผู้หลอกลวงสามารถนำไปเข้าถึงและใช้เงินในกระเป๋าได้"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "เหตุข้อมูล Ledger รั่วในปี 2020 และผ่าน Global-e",
+        "เหตุข้อมูลรั่วของ Trezor และ Bitkey",
+        "ราคาบิตคอยน์และตลาดทำนายราคา",
+        "การระงับการเชื่อมต่อ Yotpo และแจ้งหน่วยงานคุ้มครองข้อมูล"
+      ],
+      "ยังสรุปไม่ได้": [
+        "จำนวนลูกค้า Ledger ที่ได้รับผลกระทบ",
+        "มีลูกค้าสูญเสียเงินจากเหตุครั้งนี้แล้วหรือไม่",
+        "ข้อมูล Ledger ที่รั่วครั้งนี้มีที่อยู่หรือหมายเลขโทรศัพท์หรือไม่",
+        "ผู้ที่ข้อมูลรั่วถือคริปโทอยู่จริงหรือมีมูลค่าเท่าใด",
+        "ระบบกระเป๋าหรือวลีกู้คืนถูกเจาะ โดย Ledger ระบุว่าไม่ได้รับผลกระทบ"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "b0d5",
+      "เหตุการณ์หลัก": "ราคาหุ้น Anthropic ที่เพิ่มขึ้นหนุนความมั่งคั่งของดาเนียลา อาโมเดอีจนขึ้นเป็นผู้หญิงสร้างตัวที่ร่ำรวยที่สุดในสหรัฐฯ ตามที่ข่าวรายงาน",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้น Anthropic",
+        "ผู้ลงทุนที่ติดตามหุ้นธุรกิจ AI",
+        "ผู้ติดตามความมั่งคั่งของผู้ก่อตั้งธุรกิจ"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ราคาหุ้นที่เพิ่มขึ้นทำให้มูลค่าหุ้นที่อาโมเดอีและผู้ถือหุ้นรายอื่นถืออยู่เพิ่มขึ้น โดยยังไม่จำเป็นต้องเป็นเงินสดที่ได้รับจากการขาย"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ประวัติการทำงานและการศึกษาของอาโมเดอี",
+        "ความสัมพันธ์กับพี่ชายและคำทักทายถึงคุณแม่",
+        "พันธกิจพัฒนา AI อย่างปลอดภัย",
+        "ข้อตกลงบริจาคความมั่งคั่งจากหุ้น 80% เพื่อการกุศล"
+      ],
+      "ยังสรุปไม่ได้": [
+        "อาโมเดอีขายหุ้นและรับเงินสดแล้วเท่าใด",
+        "ราคาหุ้นและความมั่งคั่งจะเพิ่มขึ้นต่อหรือไม่",
+        "ผู้ลงทุนที่ซื้อหุ้นตอนนี้จะได้กำไรหรือไม่",
+        "ตัวเลขถือหุ้นประมาณ 1.4% มูลค่าบริษัทกว่า 1.7 ล้านล้านดอลลาร์ และทรัพย์สินสุทธิประมาณ 3.2 หมื่นล้านดอลลาร์เชื่อมโยงกันอย่างไร เพราะข่าวไม่ได้แจกแจง"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "6d86",
+      "เหตุการณ์หลัก": "Google เปิดตัวแอป Google Finance สำหรับ iPhone พร้อมการค้นคว้าข้อมูลการเงินด้วย AI และเครื่องมือติดตามพอร์ตลงทุน",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ใช้ iPhone ที่ติดตามหรือมีเงินลงทุน",
+        "ผู้ใช้ Google Finance",
+        "ผู้ให้บริการข้อมูลการเงินและแอปลงทุนที่แข่งขันกับ Google"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ผู้ลงทุนใช้ข้อมูลเปรียบเทียบหุ้นและติดตามผลพอร์ตประกอบการตัดสินใจลงทุนได้",
+        "ข้อมูลการจัดสรรสินทรัพย์และความเสี่ยงจากการกระจุกตัวอาจช่วยให้ผู้ใช้ปรับพอร์ตเพื่อจัดการความเสี่ยงต่อเงินลงทุน"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การเปิดตัวแอป Android ในเดือนมิถุนายน",
+        "การแข่งขันกับ Yahoo Finance และ Robinhood"
+      ],
+      "ยังสรุปไม่ได้": [
+        "การใช้แอปจะเพิ่มผลตอบแทนหรือลดความเสียหายได้จริงเท่าใด",
+        "คำตอบจาก AI มีความแม่นยำเพียงใด",
+        "การเปิดตัวจะเพิ่มรายได้หรือส่วนแบ่งตลาดให้ Google เท่าใด",
+        "แอปรองรับการซื้อขายหลักทรัพย์โดยตรงหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "fb8a",
+      "เหตุการณ์หลัก": "Sebi ออกหนังสือเตือนทางปกครองแก่อดีตประธานเจ้าหน้าที่การเงินและเจ้าหน้าที่กำกับการปฏิบัติตามกฎของ PNB จากการฝ่าฝืนข้อกำหนดเกี่ยวกับการซื้อขายหลักทรัพย์ของบุคคลที่กำหนด",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "อดีตผู้บริหารและผู้มีหน้าที่กำกับการปฏิบัติตามกฎของ PNB ที่ถูกเตือน",
+        "บุคคลที่กำหนดของ PNB ซึ่งอยู่ภายใต้ข้อจำกัดการซื้อขาย",
+        "ผู้ถือหุ้นและผู้ลงทุนใน PNB",
+        "ผู้ดูแลการปฏิบัติตามกฎของบริษัทจดทะเบียน"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ข่าวระบุว่ากำไรจากการซื้อขายสวนทางภายในช่วงห้ามที่ฝ่าฝืนข้อกำหนดต้องถูกเรียกคืนและส่งเข้ากองทุนคุ้มครองและให้ความรู้ผู้ลงทุน จึงมีทางกระทบเงินของผู้ทำรายการที่เข้าข่าย"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การตรวจพบการซื้อขายสวนทางของบุคคลที่กำหนดอีกหกคน",
+        "คำอธิบายกฎห้ามซื้อขายสวนทางภายในระยะเวลาอย่างน้อยหกเดือน",
+        "พาดหัวข่าวแทรกเกี่ยวกับมาตรการอื่นของ Sebi และผลิตภัณฑ์เงินฝาก PNB"
+      ],
+      "ยังสรุปไม่ได้": [
+        "มีการปรับเงินหรือเรียกคืนกำไรจากผู้ใดในกรณีนี้แล้วหรือไม่และจำนวนเท่าใด",
+        "บุคคลทั้งหกได้รับข้อยกเว้นที่ถูกต้องหรือไม่",
+        "มีการใช้ข้อมูลภายในซื้อขายเพื่อทำกำไรจริงหรือไม่",
+        "หนังสือเตือนทำให้ธนาคารเสียหายทางการเงิน โดย PNB ระบุว่าไม่มีผลกระทบอย่างมีนัยสำคัญ"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า2_แก้ใหม่_19ธค\ผลกรรมการ\เฉลย-1-sol-54bb6149b1
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a28b9c-915b-7c23-9b8c-ba3cd4a4e0f2
+--------
+user
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว d63a =====
+หัวข่าว: Ledger Customer Data Exposed Again, This Time Through Bitcoin Wallet Maker’s Reviews Vendor
+In brief
+
+• An intruder obtained Ledger customer records from Yotpo, an Israeli e-commerce company.
+
+• Ledger said the records contained no payment data and the breach left wallets and recovery phrases untouched.
+
+• The wallet maker suspended its Yotpo integration and reported the breach to France’s data protection authority.
+
+Someone got hold of Ledger customers’ personal information. Again. Yes, again.
+
+This time, the breach happened at Yotpo, the company Ledger hired to collect product reviews.
+
+Did you know?
+
+“An unauthorized third party accessed one of Yotpo’s internal systems and obtained some user records it holds on our behalf,” the crypto hardware wallet maker wrote in an email to customers. “Ledger’s website and our own systems were not affected.”
+
+“The records may include your name, email address and order data, such as order date, ID and product,” Ledger added. The company didn’t say how many customers were affected.
+
+What a receipt tells a scammer
+
+Someone posing as Ledger support could tell you which wallet you bought, quote the order number and get the date right. Depending on what Yotpo had on file, every one of those details could check out.
+
+“The records do not contain payment data. Your Ledger devices, software and Secret Recovery Phrase are not at risk,” Ledger said.
+
+Ledger said it suspended the integration, changed the credentials its store used to connect to Yotpo and reviewed who could access the account. It also reported the incident to France’s data protection authority.
+
+From bookstores to Bitcoin wallets
+
+Israeli e-commerce company Yotpo says more than 35,000 brands use its reviews service. The company said the intruder accessed data from some of its clients’ stores, without specifying how many. Depending on the merchant, the records could also include phone numbers, which Ledger didn’t list in its email.
+
+Yotpo first alerted merchants on Dec. 10 after an outside party claimed to have accessed its data. On Dec. 12, it sent affected stores reports identifying individual shoppers. Two days later, Yotpo said outside cybersecurity experts had confirmed the intrusion was contained.
+
+A Barnes & Noble receipt might tell a scammer what you like to read. A Ledger receipt tells them you bought a device to secure crypto. It gives them no clue how much you own, or even whether you still use it, but it’s easy to reach out to the conclusion that you may have a stash of crypto in your house—which is probably the address on your order data—or that your email is more likely to read a crypto phishing email vs another address that is not related to crypto whatsoever.
+
+For Ledger, this is painful, well-trodden ground. The company's e-commerce database was hacked in 2020, exposing more than a million customer emails and roughly 270,000 records that also carried physical addresses and phone numbers.
+
+The haul was later dumped on a hacker forum, and affected customers were hit with phishing campaigns, extortion attempts and, in some cases, threats of physical harm—fallout that spawned a class-action lawsuit. Order data has leaked more recently, too, through its e-commerce provider Global-e.
+
+Predict·Crypto
+
+What price will Bitcoin hit in 2026?
+
+↓ 40,00040%YesNo
+
+↓ 35,00013%YesNo
+
+↑ 55,00010%YesNo
+
+↓ 30,0005%YesNo
+
+↑ 60,0003%YesNo
+
++48 more outcomes+47 more outcomes
+
+View market
+
+$124.2M volume
+
+Jan 1Closes: Jan 1, 2027, 05:00 UTC
+
+Closes: Jan 1, 2027, 05:00 UTC
+
+Its chief rival has fared no better. Trezor's customer contact data was exposed through a 2022 Mailchimp breach and a 2024 support-portal hack that put up to 66,000 people at risk, and over the past year it has disclosed a cascade of fresh incidents—breaches at shipping partners and a compromised email provider used to blast out fake security alerts.
+
+Even Bitkey, the newer wallet from Jack Dorsey's Block, was caught by a shipping-partner leak this month. The common thread: the wallet makers' own systems hold, but the outside vendors they lean on to ship devices, send email and gather reviews keep springing leaks—each one handing scammers a fresh list of confirmed crypto owners.
+
+BitcoinBTC
+
+$44,789▼ -1.04%
+
+In February, Ledger and Trezor customers received fake letters bearing the companies’ logos. The letters directed recipients to scan a QR code that took them to a phishing site.
+
+The prize is the recovery phrase, a set of words that lets anyone restore a wallet on another device and spend its funds.
+
+“Ledger will never ask for your 24-word recovery phrase. Not by email, phone, text, mail, or on a website,” the company wrote. “Anyone who asks is not Ledger, however convincing they seem.”
+
+Daily Debrief Newsletter
+
+Start every day with the top news stories right now, plus original features, a podcast, videos and more.
+
+Create an account to save your articles.
+
+===== ข่าว b0d5 =====
+หัวข่าว: หุ้น Anthropic ดันความมั่งคั่ง "ดาเนียลา อาโมเดอี" ผงาดเศรษฐินีสร้างตัวอันดับ 1 ในสหรัฐฯ
+ดาเนียลา อาโมเดอี ผู้ร่วมก่อตั้งและประธานบริษัทแอนโทรปิก (Anthropic) ซึ่งดำเนินธุรกิจด้านปัญญาประดิษฐ์ (AI) ขึ้นแท่นผู้หญิงที่สร้างความมั่งคั่งด้วยตนเองและร่ำรวยที่สุดในสหรัฐฯ ด้วยมูลค่าทรัพย์สินสุทธิประมาณ 3.2 หมื่นล้านดอลลาร์สหรัฐ
+
+อาโมเดอีวัย 39 ปี ถือหุ้นในแอนโทรปิกประมาณ 1.4% โดยความมั่งคั่งของเธอเพิ่มขึ้นราว 1 ใน 3 นับตั้งแต่บริษัทเข้าจดทะเบียนในตลาดหุ้นเมื่อเดือนที่แล้ว ขณะที่มูลค่าตามราคาตลาดของแอนโทรปิกพุ่งขึ้นทะลุ 1.7 ล้านล้านดอลลาร์สหรัฐ จากราคาหุ้นที่ปรับตัวขึ้นอย่างมากในช่วงที่ผ่านมา
+
+ก่อนร่วมก่อตั้งแอนโทรปิกในปี 2564 อาโมเดอีเคยทำงานที่บริษัทโอเพนเอไอ (OpenAI) ในตำแหน่งผู้จัดการฝ่ายวิศวกรรมและรองประธาน หลังจากเริ่มต้นเส้นทางอาชีพกับสไตรป์ (Stripe) บริษัทเทคโนโลยีด้านการชำระเงิน ในปี 2556 โดยเป็นหนึ่งในทีมบุกเบิกด้านการสรรหาบุคลากรของบริษัท ทั้งนี้ เธอสำเร็จการศึกษาด้านวรรณคดีอังกฤษจากมหาวิทยาลัยแคลิฟอร์เนีย ซานตาครูซ
+
+อาโมเดอีเป็นน้องสาวของดาริโอ อาโมเดอี ซีอีโอของแอนโทรปิก โดยในการให้สัมภาษณ์กับ CNBC ในวันแรกที่บริษัทเข้าจดทะเบียนในตลาดหุ้น เธอระบุว่า แม้บริษัทจะประสบความสำเร็จครั้งสำคัญ แต่ยังคงมุ่งเน้นพันธกิจหลักในการพัฒนา AI อย่างปลอดภัย พร้อมแสดงความภาคภูมิใจในผลงานของทีมงานที่ร่วมกันผลักดันบริษัทมาถึงจุดนี้
+
+เธอยังกล่าวถึงความพิเศษของการได้ร่วมสร้างบริษัทที่มีความสำคัญกับพี่ชาย โดยทั้งคู่ยังคงให้ความสำคัญกับการเดินหน้าพันธกิจของบริษัท และหวังว่าจะมีเวลาอยู่ด้วยกันตามประสาพี่น้องมากขึ้น หลังผ่านช่วงเวลาสำคัญของการนำบริษัทเข้าจดทะเบียนในตลาดหุ้น
+
+นอกจากนี้ อาโมเดอียังฝากคำทักทายถึงคุณแม่ พร้อมหวังว่าคุณแม่จะได้รับชมการให้สัมภาษณ์ครั้งนี้ด้วย
+
+ทั้งนี้ เช่นเดียวกับผู้ร่วมก่อตั้งแอนโทรปิกรายอื่น ๆ อาโมเดอีตกลงที่จะบริจาคความมั่งคั่งที่ได้รับจากการถือหุ้นในบริษัทจำนวน 80% ให้แก่กิจกรรมเพื่อการกุศล
+
+โดย กัลยาณี ชีวะพานิช/กนิษฐ์นุช สิริสุทธิ์
+
+===== ข่าว 6d86 =====
+หัวข่าว: Google Finance lands on iPhone with a dedicated iOS app
+Google is bringing AI-powered financial research to the iPhone with the launch of a dedicated iOS app for Google Finance, the company announced on Thursday. The release follows the launch of the Google Finance Android app in June.
+
+Users can ask the app anything finance-related and get an AI-generated response that includes links to relevant information on the web. For instance, users can ask to compare stocks or get context on their portfolio.
+
+The new iOS app also allows users to track and understand their investments, create or modify portfolios, and view holdings across mobile and web. It also offers insights into asset allocation, concentration risks, and daily performance. Additionally, it lets users follow breaking news, create custom watchlists, and explore interactive charts and key events driving stock movements.
+
+Now that Google has standalone Google Finance apps for both Android and iOS, the tech giant is positioning itself as a competitor in the increasingly crowded financial information market. The launch puts Google in direct competition with consumer finance platforms like Yahoo Finance and trading apps like Robinhood.
+
+===== ข่าว fb8a =====
+หัวข่าว: Sebi issues warning to PNB's former CFO over trading norms violations
+The Securities and Exchange Board of India (Sebi) has issued a warning to the former chief financial officer (CFO) and designated compliance officer of state-owned Punjab National Bank (PNB) over violations of the prohibition of insider trading (PIT) regulations, including lapses in compliance with provisions governing trading in securities by designated persons.
+
+Sebi’s investigations department issued the administrative warning letter on December 15. “The bank will take necessary steps to address the concern mentioned in the Sebi letter. Sebi’s letter is only cautionary in nature,” PNB said in an exchange filing.
+
+The lender clarified that there was no material impact on its financials, operations, or other activities arising from the regulatory action.
+
+According to the exchange filing, Sebi flagged violations of Regulation 9(3), read with Regulation 2(1)(c) of the PIT Regulations, by the erstwhile CFO and designated compliance officer of the bank.
+
+Under the regulations, listed entities are required to designate a compliance officer to administer the code of conduct governing trading in securities by designated persons. The compliance officer is responsible for monitoring trades, ensuring adherence to regulatory requirements, and overseeing the implementation of policies pertaining to the preservation of unpublished price-sensitive information.
+
+Sebi targets dubious listed firms with trading ban, promoter asset freeze
+
+Sebi updates gold receipt norms; Svatantra Microfin IPO subscribed 37%
+
+Sebi bars market entities from associating with IPO grey market platforms
+
+PNB launches annuity deposit scheme with assured fixed monthly payouts
+
+Sebi likely to allow private stock lending deals to aid short selling
+
+Separately, the market regulator flagged contra-trade violations by six designated persons of the lender. A contra trade refers to purchasing and subsequently selling, or vice versa, securities within a stipulated period. Under Sebi’s PIT Regulations, the code of conduct for listed entities must prescribe a minimum period of six months during which designated persons permitted to trade in securities cannot undertake a contra trade.
+
+While the compliance officer may grant exemptions from such restrictions under certain circumstances, the reasons for granting such exemptions must be recorded in writing, and the relaxation must not result in a violation of other provisions of the regulations.
+
+Further, profits arising from contra trades executed in violation of the prescribed restrictions are liable to be disgorged and transferred to Sebi’s Investor Protection and Education Fund.
+
+codex
+{
+  "ข้อ": [
+    {
+      "รหัส": "d63a",
+      "เหตุการณ์หลัก": "ผู้บุกรุกเข้าถึงข้อมูลส่วนบุคคลและข้อมูลคำสั่งซื้อของลูกค้า Ledger ผ่านระบบของ Yotpo ซึ่งให้บริการรวบรวมรีวิวสินค้า",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ลูกค้า Ledger ที่ข้อมูลอยู่กับ Yotpo",
+        "ลูกค้าร้านค้าอื่นที่ใช้ Yotpo",
+        "ผู้ใช้กระเป๋าคริปโท"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ข้อมูลคำสั่งซื้ออาจทำให้มิจฉาชีพปลอมเป็นฝ่ายบริการได้แนบเนียนขึ้น หากลูกค้าหลงให้วลีกู้คืนกระเป๋า ผู้หลอกลวงสามารถนำไปเข้าถึงและใช้เงินในกระเป๋าได้"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "เหตุข้อมูล Ledger รั่วในปี 2020 และผ่าน Global-e",
+        "เหตุข้อมูลรั่วของ Trezor และ Bitkey",
+        "ราคาบิตคอยน์และตลาดทำนายราคา",
+        "การระงับการเชื่อมต่อ Yotpo และแจ้งหน่วยงานคุ้มครองข้อมูล"
+      ],
+      "ยังสรุปไม่ได้": [
+        "จำนวนลูกค้า Ledger ที่ได้รับผลกระทบ",
+        "มีลูกค้าสูญเสียเงินจากเหตุครั้งนี้แล้วหรือไม่",
+        "ข้อมูล Ledger ที่รั่วครั้งนี้มีที่อยู่หรือหมายเลขโทรศัพท์หรือไม่",
+        "ผู้ที่ข้อมูลรั่วถือคริปโทอยู่จริงหรือมีมูลค่าเท่าใด",
+        "ระบบกระเป๋าหรือวลีกู้คืนถูกเจาะ โดย Ledger ระบุว่าไม่ได้รับผลกระทบ"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "b0d5",
+      "เหตุการณ์หลัก": "ราคาหุ้น Anthropic ที่เพิ่มขึ้นหนุนความมั่งคั่งของดาเนียลา อาโมเดอีจนขึ้นเป็นผู้หญิงสร้างตัวที่ร่ำรวยที่สุดในสหรัฐฯ ตามที่ข่าวรายงาน",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ถือหุ้น Anthropic",
+        "ผู้ลงทุนที่ติดตามหุ้นธุรกิจ AI",
+        "ผู้ติดตามความมั่งคั่งของผู้ก่อตั้งธุรกิจ"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ราคาหุ้นที่เพิ่มขึ้นทำให้มูลค่าหุ้นที่อาโมเดอีและผู้ถือหุ้นรายอื่นถืออยู่เพิ่มขึ้น โดยยังไม่จำเป็นต้องเป็นเงินสดที่ได้รับจากการขาย"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "ประวัติการทำงานและการศึกษาของอาโมเดอี",
+        "ความสัมพันธ์กับพี่ชายและคำทักทายถึงคุณแม่",
+        "พันธกิจพัฒนา AI อย่างปลอดภัย",
+        "ข้อตกลงบริจาคความมั่งคั่งจากหุ้น 80% เพื่อการกุศล"
+      ],
+      "ยังสรุปไม่ได้": [
+        "อาโมเดอีขายหุ้นและรับเงินสดแล้วเท่าใด",
+        "ราคาหุ้นและความมั่งคั่งจะเพิ่มขึ้นต่อหรือไม่",
+        "ผู้ลงทุนที่ซื้อหุ้นตอนนี้จะได้กำไรหรือไม่",
+        "ตัวเลขถือหุ้นประมาณ 1.4% มูลค่าบริษัทกว่า 1.7 ล้านล้านดอลลาร์ และทรัพย์สินสุทธิประมาณ 3.2 หมื่นล้านดอลลาร์เชื่อมโยงกันอย่างไร เพราะข่าวไม่ได้แจกแจง"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "6d86",
+      "เหตุการณ์หลัก": "Google เปิดตัวแอป Google Finance สำหรับ iPhone พร้อมการค้นคว้าข้อมูลการเงินด้วย AI และเครื่องมือติดตามพอร์ตลงทุน",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "ผู้ใช้ iPhone ที่ติดตามหรือมีเงินลงทุน",
+        "ผู้ใช้ Google Finance",
+        "ผู้ให้บริการข้อมูลการเงินและแอปลงทุนที่แข่งขันกับ Google"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ผู้ลงทุนใช้ข้อมูลเปรียบเทียบหุ้นและติดตามผลพอร์ตประกอบการตัดสินใจลงทุนได้",
+        "ข้อมูลการจัดสรรสินทรัพย์และความเสี่ยงจากการกระจุกตัวอาจช่วยให้ผู้ใช้ปรับพอร์ตเพื่อจัดการความเสี่ยงต่อเงินลงทุน"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การเปิดตัวแอป Android ในเดือนมิถุนายน",
+        "การแข่งขันกับ Yahoo Finance และ Robinhood"
+      ],
+      "ยังสรุปไม่ได้": [
+        "การใช้แอปจะเพิ่มผลตอบแทนหรือลดความเสียหายได้จริงเท่าใด",
+        "คำตอบจาก AI มีความแม่นยำเพียงใด",
+        "การเปิดตัวจะเพิ่มรายได้หรือส่วนแบ่งตลาดให้ Google เท่าใด",
+        "แอปรองรับการซื้อขายหลักทรัพย์โดยตรงหรือไม่"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    },
+    {
+      "รหัส": "fb8a",
+      "เหตุการณ์หลัก": "Sebi ออกหนังสือเตือนทางปกครองแก่อดีตประธานเจ้าหน้าที่การเงินและเจ้าหน้าที่กำกับการปฏิบัติตามกฎของ PNB จากการฝ่าฝืนข้อกำหนดเกี่ยวกับการซื้อขายหลักทรัพย์ของบุคคลที่กำหนด",
+      "ขั้น": "เกิดแล้ว",
+      "ผู้อ่านที่รับได้": [
+        "อดีตผู้บริหารและผู้มีหน้าที่กำกับการปฏิบัติตามกฎของ PNB ที่ถูกเตือน",
+        "บุคคลที่กำหนดของ PNB ซึ่งอยู่ภายใต้ข้อจำกัดการซื้อขาย",
+        "ผู้ถือหุ้นและผู้ลงทุนใน PNB",
+        "ผู้ดูแลการปฏิบัติตามกฎของบริษัทจดทะเบียน"
+      ],
+      "ทางถึงเงินที่มีเหตุผล": [
+        "ข่าวระบุว่ากำไรจากการซื้อขายสวนทางภายในช่วงห้ามที่ฝ่าฝืนข้อกำหนดต้องถูกเรียกคืนและส่งเข้ากองทุนคุ้มครองและให้ความรู้ผู้ลงทุน จึงมีทางกระทบเงินของผู้ทำรายการที่เข้าข่าย"
+      ],
+      "ผลเรื่องเงินยังไม่มีหลักฐาน": false,
+      "เรื่องรองที่ห้ามใช้แทน": [
+        "การตรวจพบการซื้อขายสวนทางของบุคคลที่กำหนดอีกหกคน",
+        "คำอธิบายกฎห้ามซื้อขายสวนทางภายในระยะเวลาอย่างน้อยหกเดือน",
+        "พาดหัวข่าวแทรกเกี่ยวกับมาตรการอื่นของ Sebi และผลิตภัณฑ์เงินฝาก PNB"
+      ],
+      "ยังสรุปไม่ได้": [
+        "มีการปรับเงินหรือเรียกคืนกำไรจากผู้ใดในกรณีนี้แล้วหรือไม่และจำนวนเท่าใด",
+        "บุคคลทั้งหกได้รับข้อยกเว้นที่ถูกต้องหรือไม่",
+        "มีการใช้ข้อมูลภายในซื้อขายเพื่อทำกำไรจริงหรือไม่",
+        "หนังสือเตือนทำให้ธนาคารเสียหายทางการเงิน โดย PNB ระบุว่าไม่มีผลกระทบอย่างมีนัยสำคัญ"
+      ],
+      "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false
+    }
+  ]
+}
+tokens used
+19,835

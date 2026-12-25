@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861658",
+    "title": "หุ้น Nvidia ร่วง 7.8% หลังมีข่าวอาจยื่นรายงานผลประกอบการรายไตรมาสล่าช้า"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_9ba8deedbd415a133636",
+        "label": "https://www.ryt9.com/s/iq/12861657",
+        "at": "2026-12-07T09:46:24.474000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861657"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a68cfb714a01550eb7b5",
+        "label": "https://www.ryt9.com/s/iq/12861656",
+        "at": "2026-12-07T09:46:24.460000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861656"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_a98e81a76ddee63ec7b4",
+        "label": "https://www.ryt9.com/s/iq/12861655",
+        "at": "2026-12-07T09:46:24.446000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861655"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

@@ -1,0 +1,25 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["port", "record"],
+ "properties": {
+  "port": {"type": "string", "enum": ["ร่าง", "พักงาน"]},
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["พาดหัว", "ลีด", "KEY POINTS", "เนื้อข่าว", "แหล่งอ้างอิง", "เหตุผลที่พักงาน"],
+   "properties": {
+    "พาดหัว": {"type": "string", "description": "พาดหัวบรรทัดเดียว ไม่ต้องใส่ # · ถ้าพักงานใส่ \"\""},
+    "ลีด": {"type": "string", "description": "ลีด หนึ่งหรือสองย่อหน้า ไม่มีหัวข้อ · ถ้าพักงานใส่ \"\""},
+    "KEY POINTS": {"type": "array", "items": {"type": "string"},
+                   "description": "สาระสำหรับคนอ่านเร็ว ข้อละหนึ่งรายการ ไม่ต้องใส่ - นำหน้า อย่างน้อย 2 ข้อ · ถ้าพักงานใส่ []"},
+    "เนื้อข่าว": {"type": "string", "description": "Markdown ต่อจาก KEY POINTS จนจบข่าว ใช้หัวข้อย่อย ## ได้ ไม่มีลิงก์ ไม่มี URL และไม่เอ่ยชื่อสื่อหรือเว็บข่าวที่นำข่าวมาลง (ลิงก์ทั้งหมดไปอยู่ในช่อง แหล่งอ้างอิง) · ถ้าพักงานใส่ \"\""},
+    "แหล่งอ้างอิง": {"type": "array", "description": "แหล่งสาธารณะที่ใช้จริง ข้อละหนึ่งลิงก์ กติกาของกล่องต่อเป็นรายการ แหล่งอ้างอิง ท้ายข่าว · ถ้าพักงานใส่ []",
+                    "items": {"type": "object", "additionalProperties": false, "required": ["ชื่อ", "url"],
+                              "properties": {"ชื่อ": {"type": "string", "description": "ชื่อเอกสารหรือชื่อข่าวต้นทาง เช่น พาดหัวของหน้านั้น"},
+                                             "url": {"type": "string", "description": "ลิงก์ https คัดลอกจากหลักฐานทุกตัวอักษร"}}}},
+    "เหตุผลที่พักงาน": {"type": "string", "description": "ถ้าพักงาน: ปัญหา สิ่งที่ตอบได้ และข้อมูลที่ต้องหาเพิ่ม · ถ้าไม่พักใส่ \"\""}
+   }
+  }
+ }
+}

@@ -1,0 +1,191 @@
+{
+  "ข่าว": "d9dd47172e",
+  "หมวด": "stocks",
+  "แหล่ง": {
+    "S1": {
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+      "ผู้ออกเอกสาร": "Taiwan Semiconductor Manufacturing Company Limited",
+      "ชื่อเอกสาร": "TSMC Arizona: Building the Future in the U.S.",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [],
+      "ดึง": "ดึงไม่ได้ (http=403)",
+      "กิ่ง": "B27"
+    },
+    "S2": {
+      "url": "https://investor.tsmc.com/static/annualReports/2025/english/index.html",
+      "ผู้ออกเอกสาร": "Taiwan Semiconductor Manufacturing Company Limited",
+      "ชื่อเอกสาร": "TSMC 2025 Annual Report Website",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B27-2-investor.tsmc.com.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B27"
+    },
+    "S3": {
+      "url": "https://investor.tsmc.com/sites/ir/shareholders-meeting/2026-06-04/2026AGM_Minutes_wmn_1.pdf#page=9",
+      "ผู้ออกเอกสาร": "Taiwan Semiconductor Manufacturing Company Limited",
+      "ชื่อเอกสาร": "2026 AGM Minutes",
+      "วันที่เผยแพร่": "2026-06-04",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B27-3-investor.tsmc.com.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B27"
+    }
+  },
+  "ข้อเท็จจริง": [
+    {
+      "รหัส": "B27-1",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุว่าโครงสร้างโรงงานที่สองสร้างเสร็จในปี 2025 และตั้งเป้าผลิตปริมาณมากด้วยเทคโนโลยี N3 ในครึ่งหลังปี 2027",
+      "แหล่ง": "S1",
+      "คำยก": "Second Fab: Construction was completed on the fab structure in 2025. Volume production on N3 process technology targeted for the second-half of 2027.",
+      "ตรวจคำยก": "ไม่มีต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B27"
+    },
+    {
+      "รหัส": "B27-2",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุว่าโรงงานแห่งที่สามเริ่มก่อสร้างในเดือนเมษายน 2025 และตั้งเป้าผลิตปริมาณมากภายในสิ้นทศวรรษนี้",
+      "แหล่ง": "S1",
+      "คำยก": "In April 2025, TSMC broke ground on the site of the third fab, slated for N2 and A16 process technologies. Targeting volume production by the end of the decade.",
+      "ตรวจคำยก": "ไม่มีต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B27"
+    },
+    {
+      "รหัส": "B27-3",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุในรายงานประจำปี 2025 ว่าโรงงานแห่งที่สองกำลังติดตั้งระบบเพื่อผลิตเทคโนโลยี 3 นาโนเมตรและที่ล้ำหน้ากว่า และเริ่มก่อสร้างโรงงานแห่งที่สามในปี 2025",
+      "แหล่ง": "S2",
+      "คำยก": "The construction of the second facility has been completed and it is in the process of installing facility systems to produce 3-nanometer and more advanced technologies.",
+      "ตรวจคำยก": "ไม่พบในต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B27"
+    },
+    {
+      "รหัส": "B27-4",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุในการประชุมผู้ถือหุ้นว่าโรงงานแห่งที่สองคาดว่าจะเริ่มผลิตปริมาณมากในครึ่งหลังปี 2027 และเริ่มก่อสร้างโรงงานแห่งที่สามในปี 2025",
+      "แหล่ง": "S3",
+      "คำยก": "We are pulling forward the production schedule of our second fab, and expect to enter high volume manufacturing in the second half of 2027. Construction of our third fab has also begun in 2025.",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B27"
+    },
+    {
+      "รหัส": "B28-1",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าเริ่มขั้นตอนก่อสร้างเบื้องต้นของโรงงานแห่งที่สี่และโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกในช่วงต้นปี 2026",
+      "แหล่ง": "S1",
+      "คำยก": "Fourth Fab and First Advanced Packaging Fab: In early 2026, the company started initial stages of construction.",
+      "ตรวจคำยก": "ไม่มีต้นฉบับ",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B28"
+    }
+  ],
+  "กิ่ง": [
+    {
+      "รหัส": "B27",
+      "คำถาม": "ฉันจะติดตามจากเอกสารทางการชุดใดได้ว่าโรงงานแห่งที่สองและสามทำได้ตามหมุดหมายผลิตที่ TSMC ตั้งไว้หรือไม่?",
+      "ความต้องการแฝง": "เลือกติดตามข้อมูลจากเอกสารบริษัทที่ใช้ตรวจความคืบหน้าของแต่ละโรงงานได้",
+      "ผล": "ได้บางส่วน",
+      "สถานะหลักฐาน": "ตรวจผ่าน",
+      "คำตอบสั้น": "TSMC ระบุในการประชุมผู้ถือหุ้นว่าโรงงานแห่งที่สองคาดว่าจะเริ่มผลิตปริมาณมากในครึ่งหลังปี 2027 และเริ่มก่อสร้างโรงงานแห่งที่สามในปี 2025",
+      "ข้อเท็จจริง": [
+        "B27-1",
+        "B27-2",
+        "B27-3",
+        "B27-4"
+      ],
+      "คำค้นที่ใช้": [
+        "TSMC Arizona fab milestone progress investor relations",
+        "TSMC annual report Arizona fab production update"
+      ],
+      "ช่องว่าง": "เอกสารที่พบให้หมุดหมายเป้าหมายและสถานะที่รายงาน แต่ไม่ระบุความถี่การอัปเดตที่แน่นอน · มี 3 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+      "ตอบแล้วเมื่อ": "ชื่อเอกสารและรอบเผยแพร่"
+    },
+    {
+      "รหัส": "B28",
+      "คำถาม": "โรงงานแห่งที่สี่และโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกในแอริโซนาจะมีหมุดหมายก่อสร้างและกำหนดแล้วเสร็จเมื่อไร?",
+      "ความต้องการแฝง": "เห็นกรอบเวลาของโครงการที่เริ่มก่อสร้างเบื้องต้นแล้วและติดตามความคืบหน้าได้",
+      "ผล": "ได้บางส่วน",
+      "สถานะหลักฐาน": "พบแต่ตรวจไม่ได้",
+      "คำตอบสั้น": "",
+      "ข้อเท็จจริง": [
+        "B28-1"
+      ],
+      "คำค้นที่ใช้": [
+        "TSMC Arizona fourth fab advanced packaging construction completion schedule",
+        "TSMC Arizona project milestones fourth fab packaging fab"
+      ],
+      "ช่องว่าง": "ยังไม่พบกำหนดการก่อสร้างขั้นถัดไปหรือวันที่แล้วเสร็จของโรงงานทั้งสองแห่งในเอกสารที่ค้น · มี 1 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+      "ตอบแล้วเมื่อ": "กำหนดก่อสร้างและแล้วเสร็จ"
+    }
+  ],
+  "ดึงไม่ได้": [
+    {
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+      "เหตุ": "ดึงไม่ได้ (http=403)"
+    },
+    {
+      "url": "https://investor.tsmc.com/sites/ir/annual-report/2025/2025%20TSMC%20Annual%20Report.E.pdf",
+      "เหตุ": "PDF บนหน้า https://investor.tsmc.com/static/annualReports/2025/english/index.html: ขนาด 656,360 ไบต์ เกินงบเนื้อ PDF ที่เหลือ (300,000 จาก 300,000 ไบต์)"
+    },
+    {
+      "url": "https://investor.tsmc.com/static/annualReports/2025/english/pdf/2025_tsmc_ar_e_vision.pdf",
+      "เหตุ": "PDF บนหน้า https://investor.tsmc.com/static/annualReports/2025/english/index.html: ดึงไม่ได้ (http=403)"
+    }
+  ],
+  "พบแต่ตรวจไม่ได้": [
+    {
+      "รหัส": "B27-1",
+      "กิ่ง": "B27",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุว่าโครงสร้างโรงงานที่สองสร้างเสร็จในปี 2025 และตั้งเป้าผลิตปริมาณมากด้วยเทคโนโลยี N3 ในครึ่งหลังปี 2027",
+      "คำยก": "Second Fab: Construction was completed on the fab structure in 2025. Volume production on N3 process technology targeted for the second-half of 2027.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+      "เหตุ": "ดึงหน้าไม่ได้: ดึงไม่ได้ (http=403)",
+      "ซ่อมด้วย": ""
+    },
+    {
+      "รหัส": "B27-2",
+      "กิ่ง": "B27",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุว่าโรงงานแห่งที่สามเริ่มก่อสร้างในเดือนเมษายน 2025 และตั้งเป้าผลิตปริมาณมากภายในสิ้นทศวรรษนี้",
+      "คำยก": "In April 2025, TSMC broke ground on the site of the third fab, slated for N2 and A16 process technologies. Targeting volume production by the end of the decade.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+      "เหตุ": "ดึงหน้าไม่ได้: ดึงไม่ได้ (http=403)",
+      "ซ่อมด้วย": ""
+    },
+    {
+      "รหัส": "B27-3",
+      "กิ่ง": "B27",
+      "หัวข้อ": "ต่อไปต้องจับตา",
+      "ข้อความ": "TSMC ระบุในรายงานประจำปี 2025 ว่าโรงงานแห่งที่สองกำลังติดตั้งระบบเพื่อผลิตเทคโนโลยี 3 นาโนเมตรและที่ล้ำหน้ากว่า และเริ่มก่อสร้างโรงงานแห่งที่สามในปี 2025",
+      "คำยก": "The construction of the second facility has been completed and it is in the process of installing facility systems to produce 3-nanometer and more advanced technologies.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://investor.tsmc.com/static/annualReports/2025/english/index.html",
+      "เหตุ": "คำยกไม่พบในหน้าที่ดึงมา (ท่อน \"The construction of the second facility has been completed and it is in the process of installing facility systems to pr\" ไม่พบในต้นฉบับ)",
+      "ซ่อมด้วย": "หาคำยก"
+    },
+    {
+      "รหัส": "B28-1",
+      "กิ่ง": "B28",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TSMC ระบุว่าเริ่มขั้นตอนก่อสร้างเบื้องต้นของโรงงานแห่งที่สี่และโรงงานบรรจุภัณฑ์ขั้นสูงแห่งแรกในช่วงต้นปี 2026",
+      "คำยก": "Fourth Fab and First Advanced Packaging Fab: In early 2026, the company started initial stages of construction.",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://www.tsmc.com/static/abouttsmcaz/index.htm?trk=public_post_comment-text",
+      "เหตุ": "ดึงหน้าไม่ได้: ดึงไม่ได้ (http=403)",
+      "ซ่อมด้วย": ""
+    }
+  ]
+}

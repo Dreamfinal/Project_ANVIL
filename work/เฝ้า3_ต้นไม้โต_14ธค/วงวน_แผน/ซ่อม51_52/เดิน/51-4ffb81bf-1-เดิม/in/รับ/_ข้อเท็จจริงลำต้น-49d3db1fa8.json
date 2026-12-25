@@ -1,0 +1,77 @@
+{
+ "ข่าว": "49d3db1fa8",
+ "หมวด": "stock-market",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://www.euronews.com/2026/12/14/european-stocks-edge-higher-as-oil-rebounds-from-four-month-lows",
+   "ผู้ออกเอกสาร": "Euronews",
+   "ชื่อเอกสาร": "European stocks edge higher as oil rebounds from four-month lows",
+   "วันที่เผยแพร่": "14 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-www.euronews.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://www.ecb.europa.eu/press/calendars/weekly/html/index.pl.html",
+   "ผู้ออกเอกสาร": "ธนาคารกลางยุโรป",
+   "ชื่อเอกสาร": "Weekly schedule",
+   "วันที่เผยแพร่": "11 December 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-www.ecb.europa.eu.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://research.danskebank.com/link/ECBPreview101226/%24file/ECB%20Preview_101226.pdf#page=1",
+   "ผู้ออกเอกสาร": "Danske Bank Research",
+   "ชื่อเอกสาร": "ECB Preview",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-research.danskebank.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ข้อมูลตลาดระบุว่าหุ้นธนาคารยุโรปขึ้น 0.5% และหุ้นกลุ่มรถยนต์เพิ่มขึ้น 0.4% ในการซื้อขายช่วงต้นวันจันทร์",
+   "แหล่ง": "S1",
+   "คำยก": "Banking stocks gained 0.5%, with Germany's Commerzbank and France's Société Générale both rising more than 1%. Automotive stocks added 0.4%, with BMW gaining 2% and German tyre maker Continental climbing 2.3%.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "นักลงทุนหันความสนใจไปยังการตัดสินใจเรื่องอัตราดอกเบี้ยสำคัญในสัปดาห์นั้น ขณะที่หุ้นยุโรปเปิดบวก",
+   "แหล่ง": "S1",
+   "คำยก": "European shares opened higher on Monday, led by banks and carmakers, as investors awaited key interest rate decisions this week.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "นักวิเคราะห์คาดว่าธนาคารกลางยุโรปจะขึ้นอัตราดอกเบี้ย 25 จุดฐานในการประชุมสัปดาห์ถัดไป ทำให้อัตราดอกเบี้ยเงินฝากอยู่ที่ 2.75% ตามที่ตลาดคาด",
+   "แหล่ง": "S4",
+   "คำยก": "We expect the ECB to hike policy rates by 25bp at the meeting next week, bringing the deposit rate to 2.75%, in line with consensus and market pricing.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "กำหนดการของธนาคารกลางยุโรประบุการประชุมนโยบายการเงินวันที่ 17 ธันวาคม 2569 และการเผยแพร่ผลการตัดสินใจเวลา 14:15 CET",
+   "แหล่ง": "S3",
+   "คำยก": "Thursday, 17 December 2026 … Publication of monetary policy decisions … Time: 14:15 CET",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

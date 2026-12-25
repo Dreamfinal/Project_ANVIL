@@ -1,0 +1,118 @@
+{
+ "ข่าว": "767159b5f1",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://noclassic.goldtraders.or.th/TaxArchiveList_Print.aspx?smonth=12&syear=2569",
+   "ผู้ออกเอกสาร": "สมาคมค้าทองคำ",
+   "ชื่อเอกสาร": "ราคาทองคำตามประกาศของสมาคมค้าทอง ประจำเดือนธันวาคม 2569",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-noclassic.goldtraders.or.th.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://today.thefinancialexpress.com.bd/print/gold-retreats-from-two-week-high-1796665207",
+   "ผู้ออกเอกสาร": "The Financial Express",
+   "ชื่อเอกสาร": "Gold retreats from two-week high",
+   "วันที่เผยแพร่": "8 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-today.thefinancialexpress.com.bd.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S4": {
+   "url": "https://finance.yahoo.com/quote/DX-Y.NYB/history/?p=DX-Y.NYB",
+   "ผู้ออกเอกสาร": "Yahoo Finance (ข้อมูลดัชนีดอลลาร์)",
+   "ชื่อเอกสาร": "US Dollar Index (DX-Y.NYB) Historical Data",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-4-finance.yahoo.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261028.htm",
+   "ผู้ออกเอกสาร": "Federal Reserve",
+   "ชื่อเอกสาร": "Minutes of the Federal Open Market Committee, October 27–28, 2026",
+   "วันที่เผยแพร่": "18 November 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.federalreserve.gov.md",
+    "ต้นฉบับ/ต้นฉบับ-5-1-fomcminutes20261028.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://www.federalreserve.gov/newsevents/2026-december.htm?fresh=20261120",
+   "ผู้ออกเอกสาร": "Federal Reserve Board",
+   "ชื่อเอกสาร": "Calendar: December 2026",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-www.federalreserve.gov.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ราคา spot ลดลง 1% อยู่ที่ 3,753.42 ดอลลาร์ต่อออนซ์ เวลา 09:14 น. ET หลังแตะ 3,822.83 ดอลลาร์ ซึ่งเป็นระดับสูงสุดในรอบกว่าสองสัปดาห์ในช่วงต้นตลาด",
+   "แหล่ง": "S2",
+   "คำยก": "Spot gold fell 1% to $3,753.42 per ounce by 09:14 a.m. ET (1414 GMT), after hitting $3,822.83, its highest since November 18, earlier in the session.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ตารางราคาทองคำระบุราคาทองคำแท่งรับซื้อ 58,650 บาทต่อบาททองคำ และขายออก 58,850 บาทต่อบาททองคำ วันที่ 4 ธ.ค. 2569 ครั้งที่ 36",
+   "แหล่ง": "S1",
+   "คำยก": "| ปี 2569 | ทองคำแท่ง | ทองรูปพรรณรับซื้อ | … | วันที่ (ครั้งที่) | บาทละ | บาทละ | กรัมละ | บาทละ | กรัมละ | บาทละ | กรัมละ | บาทละ | กรัมละ | บาทละ | กรัมละ | บาทละ | กรัมละ | บาทละ | … | 04/12/2569 (36) | 58,650.00 | 58,850.00 | 3,791.00 | 57,471.56 | 3,411.90 | 51,724.40 | 3,032.80 | 45,977.25 | 1,705.95 | 25,862.20 | 1,326.85 | 20,115.05 | 3,928.50 | 59,556.06 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ตารางดัชนีดอลลาร์ระบุราคาปิดวันที่ 3 ธ.ค. 2569 ที่ 105.04 และวันที่ 4 ธ.ค. ที่ 104.90",
+   "แหล่ง": "S4",
+   "คำยก": "| Date | Open | High | Low | Close Close price adjusted for splits. | Adj Close Adjusted close price adjusted for splits and dividend and/or capital gain distributions. | Volume | … | Dec 4, 2026 | 105.12 | 105.31 | 104.65 | 104.90 | 104.90 | - | … | Dec 3, 2026 | 104.84 | 105.10 | 104.82 | 105.04 | 105.04 | - |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "รายงานการประชุมระบุว่าคณะกรรมการเฟดลงความเห็นว่าส่วนต่างอัตราดอกเบี้ยระหว่างเศรษฐกิจต่างประเทศกับสหรัฐฯ ที่กว้างขึ้นช่วยหนุนการแข็งค่าของดอลลาร์สหรัฐ",
+   "แหล่ง": "S5",
+   "คำยก": "The widening of interest rate differentials between the AFEs and the U.S. helped drive the appreciation of the U.S. dollar.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ปฏิทินระบุการประชุมเฟดสองวันในวันที่ 8–9 ธ.ค. 2569 และงานแถลงข่าววันที่ 9 ธ.ค. เวลา 14:30 น.",
+   "แหล่ง": "S6",
+   "คำยก": "2:30 p.m. FOMC Press Conference 9 … 2:00 p.m. FOMC Meeting Two-day meeting, December 8 - 9",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ทุกคนในที่ประชุมประเมินตรงกันว่าภายใต้แนวโน้มพื้นฐานด้านเงินเฟ้อและตลาดแรงงาน การขึ้นกรอบดอกเบี้ยเพิ่มเติมมีแนวโน้มเหมาะสม เพื่อให้เงินเฟ้อกลับสู่เป้าหมาย 2% อย่างทันท่วงที",
+   "แหล่ง": "S5",
+   "คำยก": "With regard to the outlook for monetary policy in the months ahead, almost all participants judged that, under their baseline outlooks for inflation and the labor market, further action to raise the target range for the federal funds rate—broadly consistent with the September Summary of Economic Projections—would likely be appropriate, in order to ensure a timely return of inflation to the 2 percent objective.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

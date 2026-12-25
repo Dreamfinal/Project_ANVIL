@@ -1,0 +1,1 @@
+{"type": "object", "additionalProperties": false, "required": ["ตัวขับ"], "properties": {"ตัวขับ": {"type": "array", "maxItems": 3, "items": {"type": "object", "additionalProperties": false, "required": ["ตัวขับ", "ยกคำ"], "properties": {"ตัวขับ": {"type": "string", "enum": ["ราคา", "ดอกเบี้ย", "ค่าเงิน", "งาน", "สินทรัพย์", "นโยบาย", "ของขาด"]}, "ยกคำ": {"type": "string"}}}}}}

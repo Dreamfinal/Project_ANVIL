@@ -1,0 +1,42 @@
+{
+ "type": "object",
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ส่งเกลา",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "properties": {
+    "story": {
+     "type": "string",
+     "description": "ข่าวทั้งชิ้นเป็นข้อความเดียว: พาดหัวหนึ่งบรรทัด เว้นบรรทัด แล้วตามด้วยเนื้อข่าว เว้นบรรทัดระหว่างย่อหน้า"
+    },
+    "hold_reason": {
+     "type": "string",
+     "description": "เหตุผลเมื่อส่งพักงาน · ถ้าไม่ได้พักให้เป็นข้อความว่าง"
+    }
+   },
+   "required": [
+    "story",
+    "hold_reason"
+   ],
+   "additionalProperties": false
+  },
+  "values": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "port",
+  "record",
+  "values"
+ ],
+ "additionalProperties": false
+}

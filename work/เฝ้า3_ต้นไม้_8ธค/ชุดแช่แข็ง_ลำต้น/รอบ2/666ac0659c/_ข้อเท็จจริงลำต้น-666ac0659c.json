@@ -1,0 +1,78 @@
+{
+ "ข่าว": "666ac0659c",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://media.ttbbank.com/5005/ir_set_news/8450-en.pdf",
+   "ผู้ออกเอกสาร": "ธนาคารทหารไทยธนชาต จำกัด (มหาชน)",
+   "ชื่อเอกสาร": "Notification of the Completion of the Share Repurchase Project via General Offer for Financial Management Purposes",
+   "วันที่เผยแพร่": "1 ธันวาคม 2569",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-media.ttbbank.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://markets.ft.markitdigital.com/data/equities/tearsheet/historical?s=TTB%3ASET",
+   "ผู้ออกเอกสาร": "Financial Times (ข้อมูลราคาตลาดย้อนหลัง)",
+   "ชื่อเอกสาร": "TMBThanachart Bank PCL, TTB:SET historical prices",
+   "วันที่เผยแพร่": "ข้อมูลราคาถึง 27 พฤศจิกายน 2569",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-markets.ft.markitdigital.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.ttbbank.com/en/ir",
+   "ผู้ออกเอกสาร": "ธนาคารทหารไทยธนชาต จำกัด (มหาชน)",
+   "ชื่อเอกสาร": "Investor Relations · Event Calendar",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.ttbbank.com.md",
+    "ต้นฉบับ/ต้นฉบับ-5-2-8451-en.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ธนาคารแจ้งว่าโครงการซื้อหุ้นคืนเสร็จสิ้นวันที่ 27 พ.ย. 2569 โดยซื้อคืนรวม 5,384,713,582 หุ้น",
+   "แหล่ง": "S2",
+   "คำยก": "The Bank hereby notifies that the Share Repurchase Project for Financial Management Purposes was completed on 27 November 2026. … The Bank repurchased a total of 5,384,713,582 shares,",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "แบบรายงานของธนาคารระบุว่าซื้อหุ้นคืนจากผู้ถือหุ้นทั่วไปช่วง 16–27 พ.ย. 2569 ในราคา 2.60 บาทต่อหุ้น",
+   "แหล่ง": "S5",
+   "คำยก": "Procedure used for share repurchase Offer to general shareholders … Repurchase period From 16-Nov-2026 to 27-Nov-2026 … Repurchase price (THB per share) 2.60",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "หน้าข้อมูลราคาหุ้นระบุว่า ณ 4 ธ.ค. 2569 ราคาหุ้นอยู่ที่ 2.58 บาท ลดลง 0.06 บาท หรือ 2.27% ในวันนั้น และมีหุ้นซื้อขาย 1.37 พันล้านหุ้น",
+   "แหล่ง": "S3",
+   "คำยก": "Price (THB)2.58 Today's Change-0.06 / -2.27% Shares traded1.37bn … Data delayed at least 15 minutes, as of Dec 04 2026.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ปฏิทินนักลงทุนสัมพันธ์ของธนาคารแสดงว่าเดือนธันวาคม 2569 ไม่มีงานที่กำหนดไว้ล่วงหน้า",
+   "แหล่ง": "S5",
+   "คำยก": "December 2026 no upcoming events.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

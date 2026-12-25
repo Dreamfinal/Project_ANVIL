@@ -1,0 +1,147 @@
+{
+  "ข่าว": "7b46369d8f",
+  "หมวด": "stocks",
+  "แหล่ง": {
+    "S1": {
+      "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/R26.htm",
+      "ผู้ออกเอกสาร": "Microsoft ผ่าน SEC",
+      "ชื่อเอกสาร": "Form 10-Q — Microsoft Corporation, ไตรมาสสิ้นสุด 30 กันยายน 2026",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B2-1-www.sec.gov.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B2"
+    },
+    "S2": {
+      "url": "https://www.sec.gov/Archives/edgar/data/2021728/000162828026073494/cbrs-20260930.htm",
+      "ผู้ออกเอกสาร": "CoreWeave ผ่าน SEC",
+      "ชื่อเอกสาร": "Form 10-Q — CoreWeave, Inc., ไตรมาสสิ้นสุด 30 กันยายน 2026",
+      "วันที่เผยแพร่": "",
+      "ชนิดแหล่ง": "ปฐมภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B2-2-www.sec.gov.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B2"
+    },
+    "S3": {
+      "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+      "ผู้ออกเอกสาร": "TechCrunch",
+      "ชื่อเอกสาร": "OpenAI’s annualized revenue reportedly hovers at $50B",
+      "วันที่เผยแพร่": "2026-12-04",
+      "ชนิดแหล่ง": "ทุติยภูมิ",
+      "ไฟล์ต้นฉบับ": [
+        "ต้นฉบับ/กิ่ง-B5-1-techcrunch.com.md"
+      ],
+      "ดึง": "ได้",
+      "กิ่ง": "B5"
+    }
+  },
+  "ข้อเท็จจริง": [
+    {
+      "รหัส": "B2-1",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "Microsoft บันทึกรายได้ 10.0 พันล้านดอลลาร์จากข้อตกลงทางการค้ากับ OpenAI ในสามเดือนสิ้นสุด 30 ก.ย. 2026 โดยรวมส่วนแบ่งรายได้",
+      "แหล่ง": "S1",
+      "คำยก": "For the three months ended September 30, 2026, we recorded revenue from commercial arrangements with OpenAI, inclusive of revenue-sharing payments, of $10.0 billion.",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B2"
+    },
+    {
+      "รหัส": "B2-2",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "CoreWeave ระบุว่า OpenAI ทำสัญญาซื้อกำลังประมวลผล AI inference 750 เมกะวัตต์และบริการที่เกี่ยวข้อง",
+      "แหล่ง": "S2",
+      "คำยก": "OpenAI is contractually committed to purchase (the “Committed Capacity”) and related services over a multi-year term.",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B2"
+    },
+    {
+      "รหัส": "B2-3",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "CoreWeave รับรู้รายได้จากข้อตกลงดังกล่าว 72.4 ล้านดอลลาร์ในสามเดือน และ 146.8 ล้านดอลลาร์ในเก้าเดือนสิ้นสุด 30 ก.ย. 2026",
+      "แหล่ง": "S2",
+      "คำยก": "For the three and nine months ended September 30, 2026, the Company recognized revenue of $72.4 million and $146.8 million, respectively, under the arrangement",
+      "ตรวจคำยก": "ตรง",
+      "ชนิด": "ข้อเท็จจริง",
+      "กิ่ง": "B2"
+    }
+  ],
+  "กิ่ง": [
+    {
+      "รหัส": "B2",
+      "คำถาม": "มีหลักฐานจากสัญญา งบ หรือคำเปิดเผยของบริษัทใดบ้างที่ยืนยันว่า OpenAI เป็นลูกค้าหรือมีรายได้สำคัญต่อหุ้นโครงสร้างพื้นฐาน AI ที่ถูกพูดถึง และรายได้ส่วนนั้นมีขนาดเท่าไร?",
+      "ความต้องการแฝง": "อยากรู้ว่าข่าวรายได้ OpenAI เชื่อมถึงบริษัทที่ถือหุ้นอยู่จริงหรือเป็นเพียงการคาดเดาจากการอยู่ในอุตสาหกรรมเดียวกัน",
+      "ผล": "ได้คำตอบ",
+      "สถานะหลักฐาน": "ตรวจผ่าน",
+      "คำตอบสั้น": "เอกสาร SEC ของ Microsoft ระบุรายได้ 10.0 พันล้านดอลลาร์จากข้อตกลงทางการค้ากับ OpenAI ในไตรมาสสิ้นสุด 30 ก.ย. 2026 โดยรวมส่วนแบ่งรายได้ด้วย ส่วน CoreWeave เปิดเผยรายได้จากข้อตกลง OpenAI 72.4 ล้านดอลลาร์ในไตรมาสเดียวกัน และ 146.8 ล้านดอลลาร์ในเก้าเดือนแรกของปี 2026",
+      "ข้อเท็จจริง": [
+        "B2-1",
+        "B2-2",
+        "B2-3"
+      ],
+      "คำค้นที่ใช้": [
+        "OpenAI customer contracts cloud infrastructure AI suppliers revenue exposure 2026; OpenAI data center agreements suppliers filings",
+        "OpenAI customer infrastructure suppliers 2026 contracts revenue filings",
+        "OpenAI Microsoft cloud revenue 2026 customer agreement filing",
+        "site:sec.gov/Archives/edgar/data/789019 2026 10-k OpenAI $24.1 billion commercial arrangements",
+        "site:microsoft.com 2026 annual report OpenAI recorded revenue $24.1 billion",
+        "site:sec.gov/Archives/edgar/data/2021728 2026 OpenAI 72.4 million September 30 2026 CoreWeave 10-Q"
+      ],
+      "ช่องว่าง": "",
+      "ตอบแล้วเมื่อ": "นักลงทุนใช้ประเมินว่าบริษัทใดมีความเชื่อมโยงทางธุรกิจที่ตรวจสอบได้ ก่อนนำข่าวไปตีความต่อหุ้นที่ถือ"
+    },
+    {
+      "รหัส": "B5",
+      "คำถาม": "ตัวเลขรายได้ประเมินต่อปีราว 5 หมื่นล้านดอลลาร์คำนวณจากอะไร และเทียบกับรายได้ที่รับรู้จริงในไตรมาส 4 ได้อย่างไร?",
+      "ความต้องการแฝง": "อยากเข้าใจว่าตัวเลข annualized revenue สื่อถึงรายได้จริงในงบมากน้อยเพียงใด ก่อนเทียบกับเป้ารายไตรมาส",
+      "ผล": "ไม่พบ",
+      "สถานะหลักฐาน": "พบแต่ตรวจไม่ได้",
+      "คำตอบสั้น": "",
+      "ข้อเท็จจริง": [],
+      "คำค้นที่ใช้": [
+        "OpenAI annualized revenue 50 billion November 2026 actual quarterly revenue calculation",
+        "OpenAI November 2026 50 billion annualized revenue WSJ December 3 revenue fourth quarter",
+        "site:wsj.com OpenAI 50 billion annualized revenue November 2026 quarter",
+        "site:sec.gov OpenAI 2026 revenue quarterly 50 billion annualized",
+        "OpenAI end November $50 billion annualized revenue December 3 2026 quarterly revenue annualized meaning",
+        "\"annualized revenue\" \"end of November\" OpenAI $50 billion December 2026",
+        "OpenAI Q4 2026 actual revenue not reported $50 billion annualized November"
+      ],
+      "ช่องว่าง": "รายได้จริงที่รับรู้ใน Q4 และวิธีคำนวณตัวเลข 50 พันล้านดอลลาร์ยังไม่มีรายละเอียดจากเอกสารที่พบ; Q4 ยังไม่สิ้นสุด ณ วันที่ข่าว จึงต้องรอปิดไตรมาสและการเปิดเผยผล · มี 2 ข้อที่พบแล้วแต่ยังตรวจไม่ผ่าน ห้ามเขียนว่าไม่มีข้อมูลเรื่องนี้ และห้ามเขียนเหมือนรู้แล้ว",
+      "ตอบแล้วเมื่อ": "นักลงทุนใช้แยกตัวเลขอัตรารายได้ต่อปีออกจากรายได้ที่รับรู้จริง และเลือกฐานเวลาเทียบที่เหมาะสม"
+    }
+  ],
+  "ดึงไม่ได้": [],
+  "โปรแกรมปรับให้": [
+    "B2-2: คำยกตรงแล้ว แต่ยังไม่มีเลขในข้อความ: 750"
+  ],
+  "พบแต่ตรวจไม่ได้": [
+    {
+      "รหัส": "B5-1",
+      "กิ่ง": "B5",
+      "หัวข้อ": "ตัวเลขเทียบ",
+      "ข้อความ": "TechCrunch รายงานว่า OpenAI հասելประมาณ 50 พันล้านดอลลาร์ในรายได้ประเมินต่อปี ณ สิ้นเดือน พ.ย.",
+      "คำยก": "OpenAI had reached about $50 billion in annualized revenue by the end of November",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+      "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (techcrunch) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+      "ซ่อมด้วย": "เขียนประโยค"
+    },
+    {
+      "รหัส": "B5-2",
+      "กิ่ง": "B5",
+      "หัวข้อ": "เกิดอะไรขึ้น",
+      "ข้อความ": "TechCrunch ระบุว่าตัวเลขดังกล่าวแทบไม่เปลี่ยนจากสองเดือนก่อน",
+      "คำยก": "That figure was largely unchanged from two months earlier",
+      "ชนิด": "ข้อเท็จจริง",
+      "url": "https://techcrunch.com/2026/12/04/openais-annualized-revenue-reportedly-hovers-at-50b/",
+      "เหตุ": "ข้อความมีชื่อเว็บที่อ้าง (techcrunch) ซึ่งอาจเป็นสื่อข่าว แต่คำยกตรงแล้ว",
+      "ซ่อมด้วย": "เขียนประโยค"
+    }
+  ]
+}

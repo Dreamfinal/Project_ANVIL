@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861408",
+    "title": "ภาวะตลาดหุ้นไทย:แนวโน้มดัชนีเช้าซิกแซกขึ้นรับ Sentiment บวกหุ้นเทคโลกฟื้น-TISA กำลังมา บาทแข็งหนุน Fund Flow ท่ามกลางแรงขายลดเสี่ยงก่อนหยุดยาว"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_6d0ad8eecd382b6be04c",
+        "label": "https://www.ryt9.com/s/iq/12861406",
+        "at": "2026-12-07T09:46:23.129000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861406"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_1bbbdf8f6b51cbf62dfd",
+        "label": "https://www.ryt9.com/s/iq/12861405",
+        "at": "2026-12-07T09:46:23.118000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861405"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_220c90e0258618b87ec1",
+        "label": "https://www.ryt9.com/s/iq/12861404",
+        "at": "2026-12-07T09:46:23.108000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861404"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

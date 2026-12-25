@@ -1,0 +1,233 @@
+{"ใบ":[{"รหัส":"7f055","ข้อเท็จจริงและขั้นถูกต้อง":false,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":"ข้อเท็จจริง: ข้อยืนยัน 1 ระบุว่า “สถานีบริการบางแห่งในลิทัวเนียและเช็กได้รับผลกระทบ” แต่ข่าวระบุว่าลิทัวเนียปิดสถานีทั้ง 30 แห่ง ส่วนเช็กขัดข้องที่การประมวลผลคำสั่งซื้อน้ำมันขายส่ง และข้อความ “Tauron พบการเข้าถึงข้อมูลลูกค้าโดยไม่ได้รับอนุญาต” ยืนยันเกินข่าวที่ระบุเพียงว่าอาจมีการเข้าถึงโดยไม่ได้รับอนุญาต"},{"รหัส":"e7ab3","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"f1de0","ข้อเท็จจริงและขั้นถูกต้อง":false,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":"ข้อเท็จจริง: ใบงานระบุอัตรา options ว่า “เพิ่มเป็น 3,550 ต่อ crore” แต่ข่าวระบุว่าเพิ่มเป็นสูงสุดประมาณ 3,550 และระบุค่าธรรมเนียม “หุ้นเงินสดจาก 375 เหลือ 300” โดยไม่จำกัดประเภท ทั้งที่ข่าวระบุว่าลดสำหรับหุ้นหลายประเภทที่กำหนด"},{"รหัส":"5a615","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"44b2b","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""}]}
+OpenAI Codex v0.167.0-alpha.3.2
+--------
+workdir: C:\Users\win11\Desktop\ANVIL\work\เฝ้า2_แก้ใหม่_19ธค\ผลกรรมการ\ตรวจสอบ1-1-sol-6a50da5b5a
+model: gpt-6.1-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a28ba1-22a7-7531-8d7b-cf13897b57eb
+--------
+user
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว 1f36 =====
+หัวข่าว: Cyberattack on Polish oil giant Orlen disrupts operations in three European countries
+Polish government spokesperson Adam Szłapka described the situation as "serious" on Thursday evening after a cyberattack targeted the infrastructure of Poland's Orlen Group earlier that day.
+
+Szłapka said key energy infrastructure remained operational.
+
+In an earlier statement, the company said, "Our refineries and energy facilities are operating as a result of the security measures that have been implemented."
+
+"However, there may be temporary difficulties with card payments at petrol stations," it added.
+
+Orlen owns refineries in Poland, the Czech Republic and Lithuania.
+
+It has a network of around 2,000 petrol stations in Poland and 1,500 abroad, notably in Austria, Germany, the Czech Republic, Slovakia, Hungary and Lithuania.
+
+The cyberattack also forced Orlen to suspend gas trading on the Polish Power Exchange.
+
+In Lithuania, all 30 of the group's petrol stations suspended operations as a precaution, an Orlen Baltics Retail representative told the BNS news agency.
+
+In the Czech Republic, Orlen's subsidiary Orlen Unipetrol reported temporary disruptions to the processing of wholesale fuel orders.
+
+Following the attack, Polish Prime Minister Donald Tusk held an emergency meeting.
+
+"State services are providing intensive support to Orlen in connection with the identified cyberattack," Deputy Prime Minister and Digital Affairs Minister Krzysztof Gawkowski said in a post on X.
+
+He added that "the company's systems have been secured and partially shut down as a precaution, which may cause temporary payment problems at some Orlen stations".
+
+Plants "are operating without any problems"
+
+"An extraordinary meeting of the crisis team is currently under way, and all available data concerning the attack are being analysed," Gawkowski noted.
+
+All the company's refineries and plants "are operating without any problems, thanks to the rapid security measures taken", he added.
+
+AFP reported, citing an unnamed source close to the matter, that "a Russian group was probably behind this attack". So far, neither the digital affairs ministry nor Orlen itself has confirmed this.
+
+According to Radio ZET, Poland's largest refinery, which belongs to Orlen and is located in Płock in the Mazovia region, is operating without problems. After the attack was detected, its systems were reportedly cut off from the group's central IT systems.
+
+Poland's largest electricity distributor reports possible data leak
+
+Separately, Tauron, Poland's largest electricity distributor, announced on Thursday afternoon that it had detected possible unauthorised access to customer data.
+
+According to a statement from the group, "there may have been unauthorised collection of data, including personal data belonging to a large number of customers."
+
+No link has so far been established between the two incidents, Szłapka said on Thursday evening. He added that similar incidents were to be expected and that the state must be prepared for them.
+
+เฉลยของคุณ: {"รหัส": "1f36", "เหตุการณ์หลัก": "การโจมตีไซเบอร์ต่อ Orlen ทำให้บริการบางส่วนในโปแลนด์ ลิทัวเนีย และเช็กหยุดชะงัก ขณะที่โรงกลั่นและโรงงานพลังงานยังทำงานได้", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ลูกค้าสถานีบริการ Orlen ที่ได้รับผลกระทบ", "ผู้สั่งซื้อน้ำมันขายส่งในเช็ก", "คู่ค้าซื้อขายก๊าซของ Orlen ในตลาดพลังงานโปแลนด์"], "ทางถึงเงินที่มีเหตุผล": ["การชำระด้วยบัตรที่สถานีบริการบางแห่งอาจติดขัด ทำให้ลูกค้าจ่ายค่าน้ำมันไม่ได้ชั่วคราว", "สถานีบริการทั้ง 30 แห่งในลิทัวเนียหยุดให้บริการ ทำให้การขายผ่านสถานีเหล่านั้นหยุดชั่วคราว", "การรับคำสั่งซื้อน้ำมันขายส่งในเช็กและการซื้อขายก๊าซในตลาดโปแลนด์สะดุด กระทบการทำธุรกรรมของคู่ค้า"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ข้อสงสัยว่ากลุ่มรัสเซียอยู่เบื้องหลัง", "เหตุข้อมูลลูกค้า Tauron อาจรั่วไหล", "การประชุมฉุกเฉินของรัฐบาล"], "ยังสรุปไม่ได้": ["ผู้ลงมือโจมตีและความเกี่ยวข้องกับเหตุของ Tauron", "มูลค่าความเสียหายและระยะเวลาที่บริการจะสะดุด", "ราคาน้ำมันจะเพิ่มขึ้นหรือเกิดการขาดแคลน", "มีเงินหรือข้อมูลลูกค้า Orlen ถูกขโมยหรือไม่"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 7f055 ---
+หมวด: stocks
+ผู้อ่าน: ผู้ใช้สถานีบริการ Orlen ในโปแลนด์และลิทัวเนีย
+ทำไมผู้อ่านหลักต้องรู้: สถานี Orlen ทั้ง 30 แห่งในลิทัวเนียหยุดให้บริการชั่วคราว และบางแห่งในโปแลนด์อาจมีปัญหาชำระด้วยบัตร ผู้ใช้ใช้ข้อมูลนี้ตรวจสอบสถานีและวิธีจ่ายก่อนเติมเชื้อเพลิง โดยข่าวยังไม่ระบุว่าปัญหาจะนานเท่าใดหรือทำให้ค่าใช้จ่ายเปลี่ยนแปลงหรือไม่
+คำถามหลัก: การโจมตีทางไซเบอร์ที่ทำให้ Orlen ปิดบางระบบและระงับซื้อขายก๊าซ กระทบการเข้าถึงเชื้อเพลิงและค่าใช้จ่ายของผู้ใช้สถานีในโปแลนด์กับลิทัวเนียอย่างไร และมีรายจ่ายเพิ่มเท่าไร?
+1. เกิดอะไรขึ้น: Orlen ปิดระบบใดและระงับซื้อขายก๊าซนานเท่าไร สถานีทั้ง 30 แห่งในลิทัวเนียกับปัญหาชำระด้วยบัตรที่อาจเกิดในโปแลนด์มีสถานะอย่างไร โดยโรงกลั่นยังทำงานอยู่หรือไม่?
+2. ทำไม: มาตรการรักษาความปลอดภัยใดทำให้ Orlen ปิดบางระบบและหยุดสถานีในลิทัวเนีย และหน่วยงานใดระบุสาเหตุหรือผู้โจมตีได้ยืนยันแล้วบ้าง?
+3. ใครได้ใครเสีย: ผู้ใช้สถานีในโปแลนด์และลิทัวเนียต้องเปลี่ยนสถานีหรือวิธีจ่ายจนมีรายจ่ายเชื้อเพลิงเพิ่มแล้วหรือไม่ เท่าไร และมีหลักฐานจากอะไร?
+4. ต่อไปต้องจับตาอะไร: ประกาศจาก Orlen หรือหน่วยงานรัฐเรื่องการเปิดระบบ สถานีในลิทัวเนีย และการชำระด้วยบัตรในโปแลนด์จะเปลี่ยนเงื่อนไขการเติมเชื้อเพลิงของผู้ใช้อย่างไร?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายจ่าย · วัดจาก ค่าเชื้อเพลิง
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: Orlen ถูกโจมตีทางไซเบอร์จนต้องปิดบางระบบและระงับการซื้อขายก๊าซ ขณะที่สถานีบริการบางแห่งในลิทัวเนียและเช็กได้รับผลกระทบ และ Tauron พบการเข้าถึงข้อมูลลูกค้าโดยไม่ได้รับอนุญาต · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Orlen, ลิทัวเนีย หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ประกาศหรือข้อมูลสถานีจาก Orlen ที่ระบุว่าสถานีใดเปิดให้บริการและรับชำระด้วยวิธีใด
+3. ใบเสร็จของผู้ใช้และราคาน้ำมันที่ประกาศ ณ สถานีที่เกี่ยวข้อง เพื่อยืนยันว่ามีรายจ่ายเพิ่มจากการเปลี่ยนสถานีหรือวิธีจ่ายหรือไม่
+ทิศกิ่ง:
+- มาตรการสำรองด้านระบบและการชำระเงินของสถานี Orlen เมื่อระบบดิจิทัลขัดข้อง: ผู้ใช้ประเมินได้ว่าควรเตรียมวิธีจ่ายหรือทางเลือกสำรองอย่างไรเมื่อเกิดเหตุซ้ำ
+
+
+===== ข่าว 0309 =====
+หัวข่าว: BSE raises options transaction fees to match NSE, cuts cash segment charges
+BSE on Thursday announced upward revisions to transaction charges on its Sensex and Bankex options contracts, bringing them in line with the charges by the National Stock Exchange (NSE), while cutting fees in the equity cash segment.
+
+The revised charges take effect from 1 January 2027, according to a circular by the exchange.
+
+For Sensex and Bankex options across all expiries, the charge will be raised up to ~3,550 per crore of premium turnover from ~3,250, a rise of 9.2 per cent. The NSE charges ~3,553 for index options, according to analysts.
+
+In the cash segment, the exchange will charge ~300 per crore of gross turnover on each side for the several categories of stocks, down from ~375.
+
+"BSE transaction charges have been revised up 9.2 per cent for options derivatives and now match the NSE. Cash transaction charges have been brought down by 20 per cent. These charges are effective from 1 January and will have a direct impact on revenue. Options account for 70 per cent of revenue for the exchange," an analyst noted.
+
+Sebi targets dubious listed firms with trading ban, promoter asset freeze
+
+Stock Market Close: Sensex edges 49 pts higher in muted trade; Nifty ends at 25,663; SMIDs shine
+
+Why did Patanjali shares fall 9% to 52-week low despite ₹965-cr buyback?
+
+Poonawalla Fincorp jumps 3% to 52-week high after Jefferies raises target
+
+Carlsberg India IPO vs listed alco-bev stocks: Which is a better play?
+
+BSE has also revised the charge structure for trading member-level throttle limits, or messages per second (MPS), in equity derivatives.
+
+According to its investor presentation for the quarter ending September 2026, the NSE holds a 68 percent share in India's equity options segment and nearly 100 percent in futures.
+
+เฉลยของคุณ: {"รหัส": "0309", "เหตุการณ์หลัก": "BSE ประกาศขึ้นค่าธรรมเนียมซื้อขายออปชัน Sensex และ Bankex พร้อมลดค่าธรรมเนียมซื้อขายหุ้นบางประเภท โดยให้มีผลวันที่ 1 มกราคม 2027", "ขั้น": "มีมติ", "ผู้อ่านที่รับได้": ["ผู้ซื้อขายออปชัน Sensex และ Bankex", "ผู้ซื้อขายหุ้นประเภทที่ได้รับการลดค่าธรรมเนียมใน BSE", "บริษัทนายหน้าที่เป็นสมาชิก BSE", "ผู้ถือหุ้นและผู้ลงทุนในกิจการ BSE"], "ทางถึงเงินที่มีเหตุผล": ["ค่าธรรมเนียมออปชันเพิ่มจาก 3,250 เป็นสูงสุด 3,550 รูปีต่อมูลค่าพรีเมียมหนึ่งโครร์ ทำให้ต้นทุนส่วนนี้สูงขึ้น", "ค่าธรรมเนียมซื้อขายหุ้นประเภทที่ระบุลดจาก 375 เป็น 300 รูปีต่อมูลค่าซื้อขายหนึ่งโครร์ต่อข้าง ทำให้ต้นทุนส่วนนี้ลดลง", "อัตราค่าธรรมเนียมใหม่กระทบรายได้ BSE โดยรายได้สุทธิที่เปลี่ยนไปยังขึ้นกับปริมาณและประเภทการซื้อขาย"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ส่วนแบ่งตลาดออปชันและฟิวเจอร์สของ NSE", "การปรับโครงสร้างค่าธรรมเนียมจำนวนข้อความต่อวินาทีของสมาชิก", "หัวข่าวแทรกเรื่องดัชนี หุ้นรายตัว การเสนอขายหุ้น และมาตรการของ Sebi"], "ยังสรุปไม่ได้": ["นายหน้าจะส่งผ่านค่าธรรมเนียมที่เปลี่ยนไปถึงลูกค้าเต็มจำนวนหรือไม่", "รายได้และกำไรสุทธิของ BSE จะเพิ่มหรือลดเท่าใด", "ผู้ซื้อขายจะย้ายตลาดหรือเปลี่ยนปริมาณซื้อขายเพียงใด", "ราคาหุ้น BSE จะตอบสนองอย่างไร"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส e7ab3 ---
+หมวด: economy
+ผู้อ่าน: ผู้เทรด Sensex และ Bankex options ในอินเดีย
+ทำไมผู้อ่านหลักต้องรู้: ผู้เทรด Sensex และ Bankex options อาจจ่ายค่าธรรมเนียมต่อมูลค่า premium turnover สูงขึ้นเมื่ออัตราใหม่เริ่มใช้ ซึ่งเปลี่ยนต้นทุนการเทรดโดยตรง ต้องตรวจตารางอัตราแยกตามสัญญาและดูว่าโบรกเกอร์ส่งผ่านค่าธรรมเนียมอย่างไร
+คำถามหลัก: ค่าธรรมเนียมต่อ crore ของ premium turnover สำหรับ Sensex และ Bankex options เพิ่มขึ้นเท่าไร และเมื่อรวมค่าธรรมเนียมโบรกเกอร์แล้ว ต้นทุนต่อรายการของผู้เทรดเพิ่มขึ้นเท่าไรตั้งแต่ 1 ม.ค. 2570?
+1. เกิดอะไรขึ้น: อัตราค่าธรรมเนียม Sensex และ Bankex options เพิ่มจากประมาณ 3,250 เป็นสูงสุดประมาณ 3,550 รูปีต่อ crore ของ premium turnover ครอบคลุมสัญญาใดบ้าง และเริ่มใช้วันไหน?
+2. ทำไม: BSE ระบุว่าปรับค่าธรรมเนียม Sensex และ Bankex options ให้ใกล้เคียงกับ NSE ด้วยเหตุผลใด และมีข้อมูลใดอธิบายการกำหนดอัตราใหม่นี้?
+3. ใครได้ใครเสีย: ผู้เทรด Sensex และ Bankex options หรือโบรกเกอร์เป็นผู้รับภาระค่าธรรมเนียมที่เพิ่มขึ้น และโบรกเกอร์ส่งผ่านต้นทุนนี้ไปยังผู้เทรดอย่างไร?
+4. ต่อไปต้องจับตาอะไร: ก่อน 1 ม.ค. 2570 จะมีตารางค่าธรรมเนียมแยกตามสัญญาและประกาศอัตราจากโบรกเกอร์เมื่อใด และหลังเริ่มใช้แล้วต้นทุนต่อรายการของผู้เทรดเปลี่ยนไปเท่าไร?
+เงินของผู้อ่าน: ค่าธรรมเนียมต่อ crore ของ premium turnover (ประกาศกติกาแล้ว คำนวณได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. อัตราค่าธรรมเนียม Sensex และ Bankex options ที่เพิ่มจากประมาณ 3,250 เป็นสูงสุดประมาณ 3,550 รูปีต่อ crore ของ premium turnover และวันที่เริ่มใช้ จากประกาศหรือหนังสือเวียนฉบับเต็มของ BSE
+2. ประเภทสัญญาและเงื่อนไขที่ใช้อัตราแต่ละระดับ จากตารางค่าธรรมเนียมฉบับเต็มของ BSE
+ทิศกิ่ง:
+- ต้นทุนรวมต่อรายการเมื่อรวมค่าธรรมเนียมโบรกเกอร์: ผู้เทรดจะประเมินค่าใช้จ่ายจริงและความคุ้มค่าของการเทรดได้
+- การส่งผ่านค่าธรรมเนียมจากโบรกเกอร์: ผู้เทรดจะรู้ว่าตนต้องรับภาระส่วนเพิ่มจริงเท่าไร
+- ต้นทุนต่อรายการหลัง 1 ม.ค. 2570: ผู้เทรดจะรู้ว่าอัตราใหม่เปลี่ยนค่าใช้จ่ายจริงที่ต้องจ่ายไปเท่าไร
+
+--- ใบงานรหัส f1de0 ---
+หมวด: stock-market
+ผู้อ่าน: สมาชิกซื้อขายที่ทำรายการ options หรือหุ้นเงินสดบน BSE
+ทำไมผู้อ่านหลักต้องรู้: ค่าธรรมเนียม options ของ Sensex และ Bankex เพิ่มเป็น 3,550 ต่อ crore ส่วนตลาดเงินสดลดเหลือ 300 ต่อ crore ต่อฝั่ง ตั้งแต่ 1 มกราคม 2570 สมาชิกใช้วางแผนต้นทุนและตรวจการเรียกเก็บตามประเภทรายการได้
+คำถามหลัก: การปรับค่าธรรมเนียมของ BSE สำหรับ options ของ Sensex และ Bankex กับหุ้นเงินสด มีผล 1 มกราคม 2570 ทำให้สมาชิกจ่ายต่อ crore เปลี่ยนไปอย่างไร?
+1. เกิดอะไรขึ้น: BSE กำหนดค่าธรรมเนียม options ของ Sensex และ Bankex จาก 3,250 เป็น 3,550 ต่อ crore ของ premium turnover และค่าธรรมเนียมหุ้นเงินสดจาก 375 เหลือ 300 ต่อ crore ต่อฝั่ง โดยเริ่มใช้วันเดียวกันอย่างไร?
+2. ทำไม: BSE ระบุเหตุผลใดในการปรับค่าธรรมเนียม options ให้เท่ากับ NSE และลดค่าธรรมเนียมหุ้นเงินสด และใครเป็นผู้ให้เหตุผลนั้น?
+3. ใครได้ใครเสีย: สำหรับสมาชิกที่ซื้อขายบน BSE ค่าธรรมเนียมที่จ่ายต่อ crore ของ premium turnover ใน options และ gross turnover ในหุ้นเงินสดเปลี่ยนไปเท่าไรตามประเภทรายการ?
+4. ต่อไปต้องจับตาอะไร: BSE จะชี้แจงหรือเผยแพร่รายละเอียดเพิ่มเติมใดเกี่ยวกับการคิดค่าธรรมเนียมใหม่และ throttle limits ใน equity derivatives ที่สมาชิกต้องใช้ตรวจสอบการเรียกเก็บ?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางรายจ่าย · วัดจาก ค่าธรรมเนียมธุรกรรมที่สมาชิกจ่าย
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: BSE ปรับขึ้นค่าธรรมเนียมซื้อขาย options ของ Sensex และ Bankex พร้อมลดค่าธรรมเนียมตลาดเงินสด โดยมีผล 1 มกราคม 2570 · ขั้นตามข่าว: ลงมติหรือตัดสินใจแล้ว แต่ยังไม่เริ่ม · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ BSE, NSE หรือผู้ที่เกี่ยวข้องโดยตรง
+ทิศกิ่ง:
+ไม่มี
+
+
+===== ข่าว e5c0 =====
+หัวข่าว: Bitcoin Price Rebounds to $45,800 From Wednesday’s $42,450 Low as Chip Stocks Rally
+The bitcoin price climbed to $45,800 at 6:10 a.m. ET on Thursday, its highest level since Tuesday afternoon, after rebounding about 7.9% from a low of $42,450 at 1:18 p.m. ET Wednesday, as a chip-led rally in U.S. stocks carried into a second day and bitcoin-linked shares jumped in premarket trading.
+
+The high came about 17 hours after the low, bitcoin’s lowest level since Dec. 5. The slide began early Wednesday, when the price fell to $43,359.64 at 4:18 a.m. ET. Bitcoin price traded near $44,960 at midnight ET Thursday and has gained about 1.7% since then. It sits about 64% below its all-time high of $126,296, set on Oct. 6, 2025.
+
+Buyers took control after the low. Bitcoin price climbed above $43,000 at 1:46 p.m. Wednesday and reached $43,817.01 at 2:49 p.m., then held between about $43,640 and $44,230 through the stock market close and the early evening.
+
+A Wednesday afternoon rebound that stretched into the night
+
+U.S. stocks reversed early losses Wednesday. The S&P 500 closed 1.17% higher at 6,974.08, and the Nasdaq Composite gained 1.48% to 23,448.50, led by chipmakers after an $8.5 billion deal between Apple and Micron Technology and reports that President Donald Trump told Chinese President Xi Jinping the U.S. would export more chips to China.
+
+Strategy CEO Phong Le played down quantum fears in a Fox Business interview Wednesday afternoon. “There is no proof that the cryptography that runs Bitcoin, runs banks, runs technology companies in defense has any threat to it mathematically or physically,” Le said, according to a transcript posted by Strategy. Bitcoin would “upgrade our cryptography,” he added. Le posted the interview on X at 4:21 p.m. ET, and bitcoin jumped from about $43,850 to $44,112.58 at 4:26 p.m.
+
+The bigger moves came after dark. Bitcoin price rose from $43,810.55 at 7:25 p.m. to $44,555.30 at 7:35 p.m., broke above $45,000 at 8:36 p.m. and reached $45,332.43 at 8:43 p.m., its high for Wednesday evening. It then slipped toward $45,000 and held between about $44,650 and $45,280 into the early morning.
+
+Data from OKX points to forced buying by traders who had bet on lower prices. Short liquidations on OKX’s bitcoin perpetual swaps totaled about $15.7 million from 11 a.m. Wednesday through 7 a.m. Thursday, compared with about $6.3 million in long liquidations. On Deribit, the funding rate on bitcoin perpetual futures was negative through Wednesday afternoon, meaning short sellers were paying to hold their positions, and turned positive by Thursday morning.
+
+Chip stocks and bitcoin price rise before the open
+
+Bitcoin price dipped to $44,753.37 at 4:10 a.m. Thursday, its low for the night, and began climbing after 5 a.m. It jumped from about $45,230 at 5:30 a.m. to $45,637.86 at 5:31 a.m., breaking above $45,500, and reached the $45,800 high at 6:10 a.m. It has held between about $45,610 and $45,790 after the high.
+
+U.S. stock futures rose alongside it. S&P 500 futures were up about 2.2% and Nasdaq 100 futures were up about 3.1% at 7:25 a.m. ET, compared with their Wednesday closes. Chip stocks led premarket trading, with Nvidia up 5.5% at 6:35 a.m., according to Reuters, before Micron reports quarterly results after the close Thursday.
+
+Strategy (MSTR), the largest corporate holder of bitcoin, traded near $57.60 in premarket trading at 7:30 a.m. ET, up 7.4% from Wednesday’s close of $53.63, after falling 5.5% on Wednesday. Coinbase (COIN) rose 5.6% to $91.46. Among miners, MARA Holdings gained 5.5%, Riot Platforms rose 5.1% and CleanSpark added 4.0%. BlackRock’s iShares Bitcoin Trust (IBIT) was up 4.5% at $25.88.
+
+The Bank of England held its benchmark rate at 4% on Thursday in a 5-4 vote, with four members backing a quarter-point increase, and said a further increase “as soon as February is possible.” Gold futures rose 1.8% to about $3,703 an ounce, and the dollar index slipped 0.3% to 106.31.
+
+Rate hike bets and the quantum overhang
+
+Rate hike expectations remain a weight on bitcoin price, which pays no interest. Traders were pricing in an 80% chance of another quarter-point Fed hike in January, according to CME’s FedWatch tool, Reuters reported. New York Fed President John Williams said Tuesday that his outlook assumes “some further tightening of the stance of policy will likely be appropriate next year.” The Fed raised rates by a quarter point on Dec. 9, to a range of 4.00% to 4.25%.
+
+Weekly jobless claims and November housing starts are due at 8:30 a.m. ET Thursday, along with comments from Chicago Fed President Austan Goolsbee.
+
+Worries about cryptography have hung over the market since the bitcoin price crashed 15% to $50,800 on Dec. 3. On Tuesday, Kaiyi Zhang, a postdoc at Tsinghua University, posted a preprint claiming a new classical method for working out private keys from public keys on elliptic curves, the math behind bitcoin’s signatures. The paper says “neither time bound predicts a practical crossover.”
+
+Le rejected those fears in the Fox Business interview. “The NSA has not said there’s any issue,” he said. “The largest eight tech companies in the world haven’t said there’s an issue.”
+
+Bitcoin price is above $45,000 after trading below that level from Tuesday night until Wednesday evening, with $46,000, untouched since Tuesday morning, as the next test.
+
+เฉลยของคุณ: {"รหัส": "e5c0", "เหตุการณ์หลัก": "ราคา Bitcoin ฟื้นประมาณ 7.9% จากจุดต่ำสุดวันพุธที่ 42,450 ดอลลาร์ขึ้นแตะ 45,800 ดอลลาร์เช้าวันพฤหัสบดี พร้อมการปรับขึ้นของหุ้นชิปและหุ้นที่เกี่ยวข้องกับ Bitcoin", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ถือและผู้ซื้อขาย Bitcoin", "ผู้ซื้อขายสัญญา Bitcoin ที่เดิมพันว่าราคาจะลดลง", "ผู้ถือกองทุน Bitcoin และหุ้นธุรกิจที่เกี่ยวข้อง"], "ทางถึงเงินที่มีเหตุผล": ["ราคาที่ฟื้นเพิ่มมูลค่า Bitcoin ของผู้ถือเมื่อเทียบกับช่วงจุดต่ำสุด", "ผู้เดิมพันว่าราคาจะลงบางส่วนถูกบังคับปิดสถานะ โดยข่าวรายงานยอดประมาณ 15.7 ล้านดอลลาร์บน OKX ในช่วงเวลาที่ระบุ", "ราคาหุ้นและกองทุนที่เกี่ยวข้องซึ่งเพิ่มขึ้นก่อนเปิดตลาดเพิ่มมูลค่าเงินลงทุนตามราคาช่วงนั้น"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["มติธนาคารกลางอังกฤษคงดอกเบี้ย", "การคาดการณ์ว่าเฟดอาจขึ้นดอกเบี้ย", "คำให้สัมภาษณ์ของผู้บริหาร Strategy เรื่องความปลอดภัย", "ข้ออ้างงานวิจัยเกี่ยวกับการเข้ารหัส", "ข้อตกลงระหว่าง Apple กับ Micron"], "ยังสรุปไม่ได้": ["ราคา Bitcoin จะผ่าน 46,000 ดอลลาร์หรือฟื้นต่อเนื่อง", "ปัจจัยใดเป็นสาเหตุหลักของการฟื้นและมีน้ำหนักเท่าใด", "ผู้ถือ Bitcoin ทุกคนมีกำไรจากต้นทุนที่ซื้อ", "ราคาหุ้นก่อนเปิดตลาดจะคงอยู่จนปิดตลาด", "เฟดจะขึ้นดอกเบี้ยในเดือนมกราคมตามที่ตลาดคาด"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส 5a615 ---
+หมวด: crypto
+ผู้อ่าน: ผู้ถือบิตคอยน์
+ทำไมผู้อ่านหลักต้องรู้: ราคาที่ฟื้นขึ้นเปลี่ยนมูลค่าบิตคอยน์ที่ถืออยู่ ใช้ประกอบการตัดสินใจว่าจะถือหรือซื้อขายต่ออย่างไร โดยราคายังผันผวน
+คำถามหลัก: บิตคอยน์ฟื้นจาก 42,450 ดอลลาร์มาแตะ 45,800 ดอลลาร์ ทำให้มูลค่าบิตคอยน์ที่ผู้ถือครองเปลี่ยนไปเท่าไร และราคายังห่างจากจุดสูงสุดเดิมเพียงใด?
+1. เกิดอะไรขึ้น: ราคาบิตคอยน์แตะ 45,800 ดอลลาร์เมื่อใด ฟื้นขึ้นกี่เปอร์เซ็นต์จากจุดต่ำ 42,450 ดอลลาร์ และยังต่ำกว่าจุดสูงสุดเดิม 126,296 ดอลลาร์เท่าไร?
+2. ทำไม: ข้อมูลใดเชื่อมโยงกับการฟื้นขึ้นของบิตคอยน์ ทั้งการปรับขึ้นของหุ้นชิป การปิดสถานะขายชอร์ต และคำชี้แจงเรื่องความเสี่ยงด้านควอนตัม โดยใครเป็นผู้ให้ข้อมูลแต่ละส่วน?
+3. ใครได้ใครเสีย: ผู้ถือบิตคอยน์มีมูลค่าทรัพย์สินเปลี่ยนไปเท่าไรต่อจำนวนที่ถือ และตัวเลขนี้เป็นมูลค่าตามราคาตลาดหรือมีการขายเกิดขึ้นแล้ว?
+4. ต่อไปต้องจับตาอะไร: การเคลื่อนไหวของราคาบริเวณ 46,000 ดอลลาร์ ข้อมูลเศรษฐกิจสหรัฐฯ และความคาดหวังต่อดอกเบี้ย Fed จะเปลี่ยนทิศทางราคาบิตคอยน์หรือไม่?
+เงินของผู้อ่าน: ข่าวบอกเงินของผู้อ่านแล้ว · ทางทรัพย์สิน · วัดจาก มูลค่าบิตคอยน์ที่ถือ
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: บิตคอยน์ฟื้นขึ้นแตะ 45,800 ดอลลาร์ในวันพฤหัสบดี หลังร่วงลงถึง 42,450 ดอลลาร์ ขณะที่หุ้นสหรัฐฯ และหุ้นชิปปรับขึ้น · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ บิตคอยน์ หรือผู้ที่เกี่ยวข้องโดยตรง
+2. เวลาที่แตะจุดต่ำและจุดสูง รวมถึงราคาบิตคอยน์ในช่วงดังกล่าว ยืนยันได้จากข้อมูลราคาซื้อขายของตลาดสินทรัพย์ดิจิทัลที่เกี่ยวข้อง
+3. ยอดบังคับปิดสถานะซื้อและขายชอร์ตบน OKX ยืนยันได้จากรายงานข้อมูลสัญญาซื้อขายถาวรของ OKX
+4. อัตราเงินทุนของสัญญาบิตคอยน์ถาวรบน Deribit ยืนยันได้จากประวัติอัตราเงินทุนของ Deribit
+5. โอกาสที่ตลาดประเมินว่า Fed จะขึ้นดอกเบี้ยในเดือนมกราคม ยืนยันได้จากข้อมูล FedWatch ของ CME Group
+ทิศกิ่ง:
+- ผลของการเปลี่ยนแปลงราคาต่อมูลค่าพอร์ตของผู้ถือบิตคอยน์ที่มีจำนวนถือครองต่างกัน: ผู้ถือคำนวณได้ว่าราคาที่เปลี่ยนไปกระทบมูลค่าทรัพย์สินของตนมากน้อยเพียงใด
+- ความคืบหน้าของข้อกังวลเรื่องการคำนวณกุญแจส่วนตัวด้วยวิธีใหม่ และหลักฐานที่บอกได้ว่ายังเป็นความเสี่ยงเชิงทฤษฎีหรือเริ่มใช้ได้จริง: ผู้ถือประเมินได้ว่าความเสี่ยงด้านการเข้ารหัสมีหลักฐานรองรับในระดับใด
+
+--- ใบงานรหัส 44b2b ---
+หมวด: crypto
+ผู้อ่าน: ผู้ถือบิตคอยน์ในประเทศต่างๆ
+ทำไมผู้อ่านหลักต้องรู้: ราคาที่ฟื้นขึ้นทำให้มูลค่าบิตคอยน์ที่ผู้ถือมีเพิ่มตามราคา ข่าวรายงานการฟื้นจากจุดต่ำและกล่าวถึงแรงหนุนจากหุ้นชิปกับการบังคับปิดสถานะขาย แต่ยังไม่ยืนยันว่าแต่ละปัจจัยมีน้ำหนักเท่าไร
+คำถามหลัก: การฟื้นจากจุดต่ำ 42,450 ดอลลาร์สู่ 45,800 ดอลลาร์ทำให้ราคาบิตคอยน์เพิ่มขึ้นเท่าไร และมูลค่าบิตคอยน์ที่ผู้ถือมีเพิ่มตามสัดส่วนเท่าไร?
+1. เกิดอะไรขึ้น: ราคาบิตคอยน์ฟื้นจาก 42,450 ดอลลาร์เป็น 45,800 ดอลลาร์ในราว 17 ชั่วโมงตามข่าว โดยเพิ่มขึ้นประมาณ 7.9% ตัวเลขและช่วงเวลานี้มีข้อมูลตลาดใดยืนยัน?
+2. ทำไม: การฟื้นของราคาบิตคอยน์สัมพันธ์กับการปรับขึ้นของหุ้นชิปและการบังคับปิดสถานะขายอย่างไร และมีหลักฐานใดบอกน้ำหนักของแต่ละปัจจัย?
+3. ใครได้ใครเสีย: ผู้ถือบิตคอยน์ได้ประโยชน์จากมูลค่าที่เพิ่มตามราคาเพียงใด และยอดบังคับปิดสถานะขายที่ข่าวรายงานบอกอะไรได้บ้างเกี่ยวกับผลต่อผู้เปิดสถานะขาย?
+4. ต่อไปต้องจับตาอะไร: ราคาบิตคอยน์เมื่อทดสอบระดับ 46,000 ดอลลาร์เป็นอย่างไร และตัวชี้วัดตลาดหรือการคาดการณ์เรื่องดอกเบี้ยใดบอกแรงหนุนหรือแรงกดดันต่อราคา?
+เงินของผู้อ่าน: ราคาบิตคอยน์ (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. ราคาบิตคอยน์ที่ 42,450 ดอลลาร์และ 45,800 ดอลลาร์ รวมทั้งเวลาและช่วงห่างที่รายงาน จากข้อมูลราคาตลาดของบิตคอยน์ในช่วงดังกล่าว
+2. ยอดบังคับปิดสถานะขายประมาณ 15.7 ล้านดอลลาร์และยอดสถานะซื้อที่รายงานเปรียบเทียบ จากข้อมูลสัญญาถาวรของ OKX ในช่วงเวลาที่ระบุ
+ทิศกิ่ง:
+- แรงซื้อจากการบังคับปิดสถานะขายเทียบกับแรงซื้อทั่วไป: ผู้ถือบิตคอยน์อยากรู้ว่าการฟื้นพึ่งแรงซื้อชั่วคราวมากน้อยเพียงใด เพื่อประเมินความเสี่ยงที่ราคาจะย่อลง
+- การตอบสนองของราคาบิตคอยน์ที่ระดับ 46,000 ดอลลาร์: ผู้ถืออยากรู้ว่ามีแรงซื้อรองรับหรือแรงขายกดดัน เพื่อประเมินทิศทางมูลค่าทรัพย์สินที่ถือ
+- ความคาดหวังเรื่องดอกเบี้ย: ผู้ถืออยากรู้ว่าแรงกดดันจากดอกเบี้ยยังมีผลต่อราคาบิตคอยน์เพียงใด เพื่อประกอบการประเมินความเสี่ยงของมูลค่าที่ถือ
+
+codex
+{"ใบ":[{"รหัส":"7f055","ข้อเท็จจริงและขั้นถูกต้อง":false,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":"ข้อเท็จจริง: ข้อยืนยัน 1 ระบุว่า “สถานีบริการบางแห่งในลิทัวเนียและเช็กได้รับผลกระทบ” แต่ข่าวระบุว่าลิทัวเนียปิดสถานีทั้ง 30 แห่ง ส่วนเช็กขัดข้องที่การประมวลผลคำสั่งซื้อน้ำมันขายส่ง และข้อความ “Tauron พบการเข้าถึงข้อมูลลูกค้าโดยไม่ได้รับอนุญาต” ยืนยันเกินข่าวที่ระบุเพียงว่าอาจมีการเข้าถึงโดยไม่ได้รับอนุญาต"},{"รหัส":"e7ab3","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"f1de0","ข้อเท็จจริงและขั้นถูกต้อง":false,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":"ข้อเท็จจริง: ใบงานระบุอัตรา options ว่า “เพิ่มเป็น 3,550 ต่อ crore” แต่ข่าวระบุว่าเพิ่มเป็นสูงสุดประมาณ 3,550 และระบุค่าธรรมเนียม “หุ้นเงินสดจาก 375 เหลือ 300” โดยไม่จำกัดประเภท ทั้งที่ข่าวระบุว่าลดสำหรับหุ้นหลายประเภทที่กำหนด"},{"รหัส":"5a615","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""},{"รหัส":"44b2b","ข้อเท็จจริงและขั้นถูกต้อง":true,"คำถามหลักตรงเรื่อง":true,"ผู้อ่านเกี่ยวจริง":true,"เรื่องเงินสมเหตุผล":true,"ข้อยืนยันแรกตรงเหตุการณ์":true,"คำถามสี่ข้อมีประโยชน์":true,"เหตุผลข้อที่ไม่ผ่าน":""}]}
+tokens used
+23,894

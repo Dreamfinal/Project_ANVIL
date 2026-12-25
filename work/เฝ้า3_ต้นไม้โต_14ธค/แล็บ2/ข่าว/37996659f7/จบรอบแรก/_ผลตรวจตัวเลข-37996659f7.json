@@ -1,0 +1,74 @@
+{
+ "T1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "29 เหรียญ รวม 634 BTC วันที่ 12 ธันวาคม 2026",
+  "คำยกต้นทาง": "December 12, the day of our count, was different in kind. Twenty-nine pieces were opened, and these were not small. They held 634 BTC between them, more by face value than on any other day of the year.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.learnbitcoin.com.md · ส่วน December 2026",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "26 จาก 29 รายการ ระหว่าง 03:37–05:34 UTC; รายการละหนึ่งธุรกรรม",
+  "คำยกต้นทาง": "Twenty-six of the 29 went in under two hours, between 03:37 and 05:34 UTC, each in a payment of its own",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.learnbitcoin.com.md · ส่วน December 2026",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T3": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ไม่ทราบว่าใครเปิดเหรียญหรือทำไปเพราะเหตุใด",
+  "คำยกต้นทาง": "We do not know who opened any of them, or why. The record shows keys being used, and no names.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.learnbitcoin.com.md · ส่วน December 2026",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T4": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ณ 12 ธันวาคม 2026 ยังไม่มีการตัดสินใจหรือข้อเสนอเรื่องกฎ; ผู้ลงนามตั้งใจร่างข้อเสนอภายในสิ้นเดือนมกราคม 2027",
+  "คำยกต้นทาง": "Nothing has been decided. Nobody in the thread has posted a proposal for the rule itself. The nine developers' statement says its signers intend to draft proposals by the end of January 2027, for new signatures and a new kind of address.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.learnbitcoin.com.md · ส่วน Where it stands",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "T5": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "เหรียญคงปิดผนึกได้และใช้หลักฐานหนึ่งชุดเมื่อจะใช้จ่าย; วิธีนี้ปลอดภัยเมื่อกฎไม่รับลายเซ็นแบบเดิมสำหรับเหรียญเหล่านี้",
+  "คำยกต้นทาง": "nothing has to be registered, before or after Q-day. The coin can stay sealed, and the owner spends with one proof whenever they want. … the design is safe only once ordinary signatures are no longer accepted for these coins.",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/ต้นฉบับ-1-www.learnbitcoin.com.md · ส่วน What else the thread added · ย่อหน้า Oleksandr Kurbatov",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B1-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "29 ชิ้นรวม 634 BTC; 26 ชิ้นถูกใช้จ่ายระหว่าง 03:37–05:34 UTC แยกรายการ",
+  "คำยกต้นทาง": "They held 634 BTC between them. … Twenty-six of the 29 went in under two hours, between 03:37 and 05:34 UTC, each in a payment of its own",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B1-1-www.learnbitcoin.com.md · ย่อหน้าแรก",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B1-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "607 BTC; ต่างจากยอด 634 BTC อยู่ 27 BTC หรือประมาณ 4.3%",
+  "คำยกต้นทาง": "That is 607 bitcoin, sorted by size",
+  "ตำแหน่งต้นทาง": "ต้นฉบับ/กิ่ง-B1-2-mempolitics.com.md · ย่อหน้าแรก; ยอด 634 BTC จากต้นฉบับ/กิ่ง-B1-1-www.learnbitcoin.com.md · ย่อหน้าแรก",
+  "ยืนยันคำยก": "พบในไฟล์",
+  "กติกาย้าย": ""
+ },
+ "B4-1": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "ตัวอย่างคล้ายกัน: Casascius เงิน 1 BTC แบบ loaded เกรด Proof-69 Deep Cameo ขายในราคา 87,000 ดอลลาร์ ในงานเดือนมีนาคม 2024",
+  "คำยกต้นทาง": "2013 Casascius 1 Bitcoin. Loaded. Firstbits 1Agqc2ee. Series 3. Silver. Proof-69 Deep Cameo (PCGS). Loaded with 1 BTC. … A similar Proof-69 Deep Cameo (PCGS) example sold for $87,000 in our Bitcoin Halving Sale (March 2024), setting a new world record for the variety.",
+  "ตำแหน่งต้นทาง": "https://stacksbowers.com/wp-content/themes/stacksbowers/uploads/catalogs/SBG_June2024_US_Coins_Catalog.pdf#page=209 · แค็ตตาล็อก The June 2024 Showcase Auction หน้า 198 · รายการ 5014",
+  "ยืนยันคำยก": "หน้าเว็บที่เปิด",
+  "กติกาย้าย": ""
+ },
+ "B4-2": {
+  "ผล": "ตรง",
+  "ค่าที่ถูก": "แค็ตตาล็อกระบุว่าเหรียญ 1 BTC ถูกไถ่ถอนและไม่บรรจุ BTC แล้ว และโฮโลแกรมถูกลอกออกและเปลี่ยนใหม่; ไม่พบราคาขายในข้อความรายการที่อ่านได้",
+  "คำยกต้นทาง": "Redeemed and non-loaded. … As a redeemed piece, the holographic sticker on the reverse has been peeled away and replaced, revealing the honey-comb pattern that serves as a security feature.",
+  "ตำแหน่งต้นทาง": "https://stacksbowers.com/wp-content/themes/stacksbowers/uploads/catalogs/SBG_Nov2023_USCoins_Catalog.pdf#page=318 · แค็ตตาล็อก The November 2023 Showcase Auction หน้า 306 · รายการ 7065",
+  "ยืนยันคำยก": "หน้าเว็บที่เปิด",
+  "กติกาย้าย": ""
+ }
+}

@@ -1,0 +1,38 @@
+{
+  "ข่าว": "37996659f7",
+  "คำสั่ง": "ไปเจาะ",
+  "เหตุผล": "ตัวเลขเงินของผู้อ่านหลัก: มูลค่า Bitcoin ที่ย้ายจากที่อยู่ของเหรียญสะสม (ผู้อ่านหลักโดยตรง · อยู่ในข่าวนี้แล้ว) · ตัวเลขที่ด่านขนาดนับว่าขยับ M1: About $31 million in Bitcoin moved on Saturday from addresses tied to 29 rare physical collectibles",
+  "ชนิดที่เก็บ": [],
+  "ตอบได้เอง": 1,
+  "วันที่รอ": "",
+  "คำตอบ": {
+    "นักสืบ": {
+      "ตัวเลขจากด่านขนาด": "M1",
+      "หุ้นตัวเดียวที่ผู้อ่านถือ": false,
+      "ชื่อหุ้น": "",
+      "ตัวเลขเงิน": "มูลค่า Bitcoin ที่ย้ายจากที่อยู่ของเหรียญสะสม",
+      "เป็นเงินของ": "ผู้อ่านหลักโดยตรง",
+      "อยู่ที่": "อยู่ในข่าวนี้แล้ว",
+      "ยกคำ": "Bitcoin worth roughly $31 million moved from addresses associated with rare physical collectibles on Saturday"
+    },
+    "คนดูนาฬิกา": {
+      "รอ": "ยังไม่มีกำหนด",
+      "วันที่": "",
+      "ยกคำ": ""
+    },
+    "นักเขียน": {
+      "เกิดอะไรขึ้น": {
+        "ตอบได้": true,
+        "ยกคำ": "Bitcoin worth roughly $31 million moved from addresses associated with rare physical collectibles on Saturday"
+      },
+      "ทำไม": {
+        "ตอบได้": false,
+        "ยกคำ": ""
+      },
+      "ใครได้ใครเสีย": {
+        "ตอบได้": false,
+        "ยกคำ": ""
+      }
+    }
+  }
+}

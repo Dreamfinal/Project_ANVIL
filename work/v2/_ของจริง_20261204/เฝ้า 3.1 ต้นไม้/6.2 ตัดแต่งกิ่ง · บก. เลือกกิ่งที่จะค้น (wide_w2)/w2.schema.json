@@ -1,0 +1,198 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ส่งจัดใบงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "trunk_check",
+    "routes",
+    "tickets",
+    "missed",
+    "kind",
+    "short_reason"
+   ],
+   "properties": {
+    "trunk_check": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "issuer",
+      "event",
+      "date",
+      "number_unit",
+      "base_for_change",
+      "actual_vs_estimate"
+     ],
+     "properties": {
+      "issuer": {
+       "type": "string"
+      },
+      "event": {
+       "type": "string"
+      },
+      "date": {
+       "type": "string"
+      },
+      "number_unit": {
+       "type": "string"
+      },
+      "base_for_change": {
+       "type": "string"
+      },
+      "actual_vs_estimate": {
+       "type": "string"
+      }
+     }
+    },
+    "routes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "qid",
+       "route",
+       "cards",
+       "cut_reason",
+       "wait",
+       "why"
+      ],
+      "properties": {
+       "qid": {
+        "type": "string"
+       },
+       "route": {
+        "type": "string",
+        "enum": [
+         "ใช้บัตรเดิม",
+         "ส่งค้น",
+         "รอตามวัน",
+         "สำรอง",
+         "ตัด"
+        ]
+       },
+       "cards": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "cut_reason": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "enum": [
+         "ไม่มีสัญญาณในลำต้น",
+         "เดาอนาคตหรือราคาในอนาคต",
+         "กว้างเกินจนตอบไม่ได้",
+         "ตั้งธงก่อนโดยไม่มีหลักฐาน",
+         "กระโดดข้ามห่วงโซ่",
+         "คำแนะนำเฉพาะรายบุคคล",
+         "ต้องลงพื้นที่หรือตามเส้นเงิน",
+         "ไม่เปลี่ยนการตัดสินใจของคนอ่านกลุ่มนี้",
+         "ซ้ำกับคำถามอื่นหรือซ้ำกับลำต้น",
+         null
+        ]
+       },
+       "wait": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "why": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "tickets": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ticket",
+       "qids",
+       "desk",
+       "find",
+       "query",
+       "spare_query",
+       "answered_when",
+       "source_type",
+       "who_changes"
+      ],
+      "properties": {
+       "ticket": {
+        "type": "string"
+       },
+       "qids": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "desk": {
+        "type": "string",
+        "enum": [
+         "ค้นเอกสาร",
+         "ตลาด"
+        ]
+       },
+       "find": {
+        "type": "string"
+       },
+       "query": {
+        "type": "string"
+       },
+       "spare_query": {
+        "type": "string"
+       },
+       "answered_when": {
+        "type": "string"
+       },
+       "source_type": {
+        "type": "string"
+       },
+       "who_changes": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "missed": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "kind": {
+     "type": "string",
+     "enum": [
+      "ข่าวสั้น",
+      "รอผลค้น"
+     ]
+    },
+    "short_reason": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  }
+ }
+}

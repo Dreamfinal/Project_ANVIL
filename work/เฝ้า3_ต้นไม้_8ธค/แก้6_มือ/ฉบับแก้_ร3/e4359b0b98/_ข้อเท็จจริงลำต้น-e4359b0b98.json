@@ -1,0 +1,137 @@
+{
+ "ข่าว": "e4359b0b98",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://finance.yahoo.com/markets/commodities/articles/bc-gold-futures-150030149.html?.tsrc=rss",
+   "ผู้ออกเอกสาร": "Yahoo Finance (ตารางข้อมูลสัญญาทองล่วงหน้า)",
+   "ชื่อเอกสาร": "BC-Gold Futures",
+   "วันที่เผยแพร่": "3 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-finance.yahoo.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://noclassic.goldtraders.or.th/TaxArchiveList.aspx",
+   "ผู้ออกเอกสาร": "สมาคมค้าทองคำ",
+   "ชื่อเอกสาร": "ราคาทองคำย้อนหลัง · ตารางประกาศราคา 4–5 ธ.ค. 2569",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-noclassic.goldtraders.or.th.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography",
+   "ผู้ออกเอกสาร": "Anthropic และบริษัทผู้ร่วมลงนาม",
+   "ชื่อเอกสาร": "Joint statement on transition to post-quantum cryptography",
+   "วันที่เผยแพร่": "2 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.anthropic.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://mediacenter.adp.com/2026-12-02-ADP-National-Employment-Report-Private-Sector-Employment-Increased-by-76%2C000-Jobs-in-November",
+   "ผู้ออกเอกสาร": "ADP Research ร่วมกับ Stanford Digital Economy Lab",
+   "ชื่อเอกสาร": "ADP National Employment Report: Private-Sector Employment Increased by 76,000 Jobs in November",
+   "วันที่เผยแพร่": "2 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-mediacenter.adp.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S7": {
+   "url": "https://www.kitco.com/news/off-the-wire/2026-12-03/gold-jumps-two-week-high-markets-brace-key-us-jobs-report",
+   "ผู้ออกเอกสาร": "Kitco News (รายงาน Reuters)",
+   "ชื่อเอกสาร": "Gold jumps to two-week high as markets brace for key US jobs report",
+   "วันที่เผยแพร่": "3 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-7-www.kitco.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S8": {
+   "url": "https://www.dol.gov/newsroom/economicdata/empsit_12042026.pdf#page=1",
+   "ผู้ออกเอกสาร": "กระทรวงแรงงานสหรัฐฯ (เผยแพร่รายงาน Employment Situation ของ BLS)",
+   "ชื่อเอกสาร": "The Employment Situation — November 2026",
+   "วันที่เผยแพร่": "4 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-8-www.dol.gov.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตารางสัญญาทองคำระบุสัญญา Feb 27 ณ วันที่ 3 ธ.ค. 2569 ปิดที่ 3,770.90 ดอลลาร์ต่อออนซ์ เพิ่มขึ้น 91.40 ดอลลาร์",
+   "แหล่ง": "S1",
+   "คำยก": "| Feb 27 | 3687.10 | 3803.60 | 3662.90 | 3770.90 | +91.40 | 209089 | 128919 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ตารางสมาคมค้าทองคำ วันที่ 3 ธ.ค. 2569 ครั้งที่ 57 แสดงราคาทองคำแท่ง 96.5% รับซื้อ 59,350.00 บาท และขายออก 59,550.00 บาทต่อบาททองคำ",
+   "แหล่ง": "S2",
+   "คำยก": "| ธันวาคม | รับซื้อ | ขายออก | 96.5% | 90% | 80% | 50% | 40% | 99.99% | … | 03/12/2569 (57) | 59,350.00 | 59,550.00 | 3,837.00 | 58,168.92 | 3,453.30 | 52,352.03 | 3,069.60 | 46,535.14 | 1,726.65 | 26,176.01 | 1,342.95 | 20,359.12 | 3,976.17 | 60,278.74 |",
+   "ชนิด": "ข้อเท็จจริง",
+   "ตรวจคำยก": "ตรง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ตารางสมาคมค้าทองคำ วันที่ 4 ธ.ค. 2569 ครั้งที่ 36 แสดงราคาทองคำแท่ง 96.5% รับซื้อ 58,650.00 บาท และขายออก 58,850.00 บาทต่อบาททองคำ",
+   "แหล่ง": "S2",
+   "คำยก": "| 04/12/2569 (36) | 58,650.00 | 58,850.00 | 3,791.00 | 57,471.56 | 3,411.90 | 51,724.40 | 3,032.80 | 45,977.25 | 1,705.95 | 25,862.20 | 1,326.85 | 20,115.05 | 3,928.50 | 59,556.06 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "รายงานของ ADP Research ระบุว่าการจ้างงานภาคเอกชนสหรัฐฯ เพิ่ม 76,000 ตำแหน่งในเดือนพฤศจิกายน 2569",
+   "แหล่ง": "S6",
+   "คำยก": "Private-sector employment increased by 76,000 jobs in November, according to the ADP National Employment Report® produced by ADP Research in collaboration with the Stanford Digital Economy Lab (\"Stanford Lab\").",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "แถลงการณ์ร่วมของบริษัทต่าง ๆ สนับสนุนแนวทางรัฐบาลสหรัฐฯ ให้ใช้อัลกอริทึมตามมาตรฐานเข้ารหัสหลังควอนตัมและเร่งเปลี่ยนระบบโดยเร็ว",
+   "แหล่ง": "S5",
+   "คำยก": "We strongly support the guidance issued by the U.S. government urging organizations to move to the algorithms in the National Institute of Standards and Technology (NIST) Post-Quantum Cryptography (PQC) standards and to accelerate the migration as soon as possible.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "รายงานภาวะตลาดระบุว่าราคาทองเพิ่มขึ้นหลังรายงาน ADP แสดงการชะลอตัวของการเติบโตของการจ้างงานภาคเอกชนสหรัฐฯ ในเดือนพฤศจิกายน และมีการปรับลดตัวเลขเดือนก่อนหน้า",
+   "แหล่ง": "S7",
+   "คำยก": "Prices rose as much as 2% ​on Wednesday after the ADP report on Wednesday showed US private employment growth slowed in ​November, while gains for the prior month were revised lower.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ความเห็น"
+  },
+  {
+   "รหัส": "T7",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "รายงานการจ้างงานสหรัฐฯ ระบุว่าการจ้างงานนอกภาคเกษตรเดือนพฤศจิกายนแทบไม่เปลี่ยนแปลง โดยลดลง 6,000 ตำแหน่ง และอัตราว่างงานอยู่ที่ 4.0%",
+   "แหล่ง": "S8",
+   "คำยก": "Total nonfarm payroll employment was essentially unchanged in November (-6,000), and the unemployment rate changed little at 4.0 percent, the U.S. Bureau of Labor Statistics reported today.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

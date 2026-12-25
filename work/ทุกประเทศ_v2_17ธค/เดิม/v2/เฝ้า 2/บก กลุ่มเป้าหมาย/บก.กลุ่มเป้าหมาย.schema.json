@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["ส่ง", "พักงาน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["เรื่องที่พบ", "ใบ", "ข้อมูลในไฟล์ที่ต่างจากเนื้อข่าว", "ข้อจำกัดภาพรวม"],
+      "properties": {
+        "เรื่องที่พบ": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["เลขเรื่อง", "เรื่อง", "ทำใบ", "เหตุที่ไม่ทำใบ"],
+            "properties": {
+              "เลขเรื่อง": {"type": "integer", "minimum": 1},
+              "เรื่อง": {"type": "string"},
+              "ทำใบ": {"type": "boolean"},
+              "เหตุที่ไม่ทำใบ": {"type": "string"}
+            }
+          }
+        },
+        "ใบ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["เลขเรื่อง", "รหัสมุม", "ข้อความที่รองรับ", "ประโยคเฉพาะ", "หัวข้อ", "ต้นทางบอก", "ผู้อ่าน", "อยากรู้ต่อ", "ข้อจำกัด"],
+            "properties": {
+              "เลขเรื่อง": {"type": "integer", "minimum": 1},
+              "รหัสมุม": {"type": "string", "enum": ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33"]},
+              "ข้อความที่รองรับ": {"type": "string"},
+              "ประโยคเฉพาะ": {"type": "string"},
+              "หัวข้อ": {"type": "string"},
+              "ต้นทางบอก": {"type": "string"},
+              "ผู้อ่าน": {"type": "string"},
+              "อยากรู้ต่อ": {"type": "string"},
+              "ข้อจำกัด": {"type": "string"}
+            }
+          }
+        },
+        "ข้อมูลในไฟล์ที่ต่างจากเนื้อข่าว": {"type": "string"},
+        "ข้อจำกัดภาพรวม": {"type": "string"}
+      }
+    }
+  }
+}

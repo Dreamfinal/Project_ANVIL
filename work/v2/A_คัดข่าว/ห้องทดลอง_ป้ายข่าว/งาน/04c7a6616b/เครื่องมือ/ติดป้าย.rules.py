@@ -1,0 +1,299 @@
+"""กติกาของกล่อง "4.1ก อ่านข่าว ติดป้าย" (เฝ้า 1 เฝ้าคู่แข่ง · กรุ๊ป 4 · คัดข่าว v2 · AI คิดอย่างเดียว ไม่ออกเน็ต)
+
+แผนป้ายข่าว (work/v2/A_คัดข่าว/แผน_ป้ายข่าว.md · คุณTop 5 ธ.ค. 2569 "ทำเลย 48ชมก็ได้"): Note ข่าวที่ผ่านเช็กซ้ำยาวขึ้น
+ตามจำนวนข่าว และ AI ต้องอ่านทั้งหมดทุกข่าว → แยกเป็นสองโต๊ะ: โต๊ะนี้อ่านข่าวเต็ม เขียนเหตุการณ์กับป้าย (ใคร เรื่องอะไร
+ตัวเลขหลัก คำหลัก วันที่) โดยไม่ดูรายการเลย จึงรุมทำพร้อมกันได้ · โต๊ะถัดไป "4.1ค เทียบเรื่องซ้ำ" ดึงเฉพาะข่าวที่ป้ายตรงมาเทียบ
+
+ANVIL รัน `python ติดป้าย.rules.py before|after <โฟลเดอร์งาน>`
+before: หาใบข่าว (ไฟล์ .md 1 ไฟล์ที่ไม่ขึ้นต้นด้วย _ · เว็บไหนก็ได้ ต้องมีเนื้อข่าว) คิดรหัสข่าวจากลิงก์ · ยื่นเวลา รายการเรื่องอะไร
+        และตารางชื่อมาตรฐานให้ AI
+after:  ตรวจคำตอบ · ทำป้ายให้เป็นแบบกลาง (ชื่อตามตารางชื่อมาตรฐาน · ตัวเลขตัดคอมม่า) · ชิ้นงานออกเป็นโฟลเดอร์ <รหัสข่าว>/ :
+        ไฟล์ขาเข้าทุกไฟล์ตรงทุกไบต์ชื่อเดิม (from) + _ป้ายข่าว-<รหัส>.json (ให้ 4.1ค) · ค่าติดชิ้นงาน (values) = ค่าที่ 1.4 ติดมา
+คำตอบผิดหรือขาด = ให้ AI ตอบใหม่ (retry) พร้อมบอกว่าผิดตรงไหน · ขาเข้าผิด = หยุด ไม่เรียก AI
+"""
+import hashlib
+import json
+import re
+import sys
+import unicodedata
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+# ---- ค่าที่ตั้งได้ ----------------------------------------------------------------------------------------------
+OUTLET_WORDS = ("ryt9", "อินโฟเควสท์", "infoquest")  # ชื่อสำนักข่าวที่ห้ามโผล่ในคำตอบ (กติกากลางข้อ 6)
+# ---------------------------------------------------------------------------------------------------------------
+
+# ==== ป้ายกลาง: ต้องตรงกันทุกตัวอักษรใน 4.1ก ติดป้าย.rules.py และ 4.1ค เทียบซ้ำ.rules.py (เทสต์เช็ก) ====
+TOPICS = ("ราคาทองและโลหะมีค่า", "ภาวะตลาดหุ้น", "ค่าเงินและตลาดเงิน", "ราคาน้ำมันและพลังงาน", "คริปโต", "ผลประกอบการบริษัท",
+          "ธุรกรรมหุ้นของบริษัท", "แผนธุรกิจของบริษัท", "นโยบายการเงินและดอกเบี้ย", "ตัวเลขเศรษฐกิจ", "นโยบายและมาตรการรัฐ",
+          "กฎเกณฑ์และหน่วยงานกำกับ", "การเมืองและความขัดแย้ง", "การค้าระหว่างประเทศ", "เทคโนโลยีและ AI", "อื่นๆ")
+# ชื่อมาตรฐาน → ชื่ออื่นที่ข่าวใช้ (เพิ่มได้เรื่อยๆ จากที่เจอจริง · ชื่อเทียบแบบตัดช่องว่าง จุด ขีด และคำ บริษัท/จำกัด/มหาชน/บมจ.)
+NAMES = {
+    "ธปท.": ("แบงก์ชาติ", "ธนาคารแห่งประเทศไทย", "BOT", "Bank of Thailand"),
+    "ก.ล.ต.": ("สำนักงาน ก.ล.ต.", "สำนักงานคณะกรรมการกำกับหลักทรัพย์และตลาดหลักทรัพย์", "คณะกรรมการกำกับหลักทรัพย์และตลาดหลักทรัพย์", "SEC Thailand"),
+    "ตลท.": ("ตลาดหลักทรัพย์แห่งประเทศไทย", "ตลาดหลักทรัพย์ฯ", "SET Exchange", "Stock Exchange of Thailand"),
+    "กระทรวงการคลัง": ("คลัง", "กระทรวงคลัง", "Ministry of Finance"),
+    "TTB": ("ทีทีบี", "ทหารไทยธนชาต", "ธนาคารทหารไทยธนชาต", "ttb"),
+    "PTT": ("ปตท.", "ปตท"),
+    "Fed": ("เฟด", "ธนาคารกลางสหรัฐ", "ธนาคารกลางสหรัฐฯ", "Federal Reserve", "FOMC"),
+    "Nikkei": ("นิกเกอิ", "Nikkei 225", "ดัชนีนิกเกอิ"),
+    "Nasdaq": ("แนสแด็ก", "แนสแดค", "ดัชนี Nasdaq"),
+    "KOSPI": ("คอสปี", "ดัชนี KOSPI"),
+    "Dow Jones": ("ดาวโจนส์", "ดัชนีดาวโจนส์", "Dow"),
+    "S&P 500": ("เอสแอนด์พี 500", "S&P500"),
+    "SET": ("ดัชนี SET", "ดัชนีหุ้นไทย", "SET Index"),
+    "สหรัฐ": ("สหรัฐฯ", "สหรัฐอเมริกา", "อเมริกา", "US", "USA", "United States"),
+    "เกาหลีใต้": ("เกาหลี", "South Korea"),
+    "ญี่ปุ่น": ("Japan",),
+    "จีน": ("China",),
+    "ทองคำ": ("ทอง", "ทองคำแท่ง", "ราคาทอง", "Gold"),
+    "น้ำมันดิบ": ("น้ำมันดิบ WTI", "น้ำมันดิบเบรนท์", "WTI", "Brent", "crude oil"),
+    "บิตคอยน์": ("Bitcoin", "BTC", "บิทคอยน์"),
+    "OpenAI": ("โอเพนเอไอ", "Open AI"),
+    "Nvidia": ("เอ็นวิเดีย", "NVIDIA"),
+    "IMF": ("กองทุนการเงินระหว่างประเทศ",),
+    "OPEC": ("โอเปก", "โอเปค", "OPEC+"),
+    "EIA": ("สำนักงานสารสนเทศด้านพลังงานสหรัฐ", "Energy Information Administration"),
+}
+DROP_TH = ("บริษัท", "จำกัด", "มหาชน", "บมจ.")  # คำไทยตัดทุกที่ที่เจอ · คำอังกฤษตัดเฉพาะทั้งคำ (Princeton ไม่โดนตัด inc)
+DROP_EN = re.compile(r"\b(co\.?,?\s*ltd|plc|inc|corp|corporation|company|limited)\b\.?")
+SMALL = 10  # ตัวเลขที่ไม่มีทศนิยมและน้อยกว่านี้ไม่ใช้จับคู่ (1 2 3 อยู่ในข่าวแทบทุกข่าว)
+
+
+def name_key(s: str) -> str:
+    """ชื่อแบบเทียบได้: ตัวเล็ก ไม่มีช่องว่าง จุด ขีด วงเล็บ และคำ บริษัท/จำกัด/มหาชน"""
+    t = DROP_EN.sub("", unicodedata.normalize("NFC", s).casefold())
+    for w in DROP_TH:
+        t = t.replace(w, "")
+    return "".join(ch for ch in t if unicodedata.category(ch)[0] not in "PZ")
+
+
+ALIAS = {name_key(k): k for k in NAMES}
+ALIAS.update({name_key(a): k for k, al in NAMES.items() for a in al})
+
+
+def name_std(s: str) -> str:
+    """ชื่อมาตรฐาน: ตามตาราง NAMES ถ้ามี ไม่มีก็ชื่อเดิมตัดช่องว่างซ้ำ"""
+    return ALIAS.get(name_key(s), " ".join(s.split()))
+
+
+def num_std(s: str) -> str | None:
+    """ตัวเลขแบบเทียบได้: ตัดคอมม่า ศูนย์ท้ายทศนิยม เครื่องหมาย · None = ไม่ใช่ตัวเลข หรือเล็กพื้นๆ หรือเป็นปี"""
+    t = s.strip().replace(",", "").lstrip("+-").rstrip("%")
+    if not re.fullmatch(r"\d+(\.\d+)?", t):
+        return None
+    if "." in t:
+        t = t.rstrip("0").rstrip(".")
+    if "." not in t and (int(t) < SMALL or 1900 <= int(t) <= 2100 or 2400 <= int(t) <= 2700):
+        return None
+    return t
+
+
+def word_key(s: str) -> str:
+    return name_key(s)
+# ==== จบป้ายกลาง ====
+
+
+PORT = "ติดป้ายแล้ว"
+MADE_HERE = ("_ป้ายข่าว-",)
+MADE_LATER = ("_เช็กซ้ำ-", "ใบเช็กซ้ำ-", "_คัดข่าว-", "ใบคะแนนข่าว-", "ข่าวต้นทาง-")  # มีแล้ว = ข่าวนี้ผ่านโต๊ะหลังไปแล้ว
+TH = timezone(timedelta(hours=7))
+EVENTS_MAX = 6
+GENERIC = {word_key(w) for w in ("ตลาด", "หุ้น", "เศรษฐกิจ", "บริษัท", "นักลงทุน", "ข่าว", "ราคา", "ธุรกิจ", "การลงทุน", "ประเทศ")}
+
+stage, job = sys.argv[1], Path(sys.argv[2])
+info = json.loads((job / "_form_job.json").read_text(encoding="utf-8"))
+
+
+def write(name: str, doc: dict) -> None:
+    (job / name).write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+
+
+def stop(why: str, retry: bool) -> None:
+    """เขียนเหตุผลภาษาไทยแล้วจบ · retry True = ให้ AI ตอบใหม่ · False = งานนี้ทำต่อไม่ได้ (ไปทางงานพัง)"""
+    write("_form_before.json" if stage == "before" else "_form_result.json", {"error": why, "retry": retry})
+    sys.exit(0)
+
+
+caps = info.get("capabilities") or {}
+if not (caps.get("form_result_folders") and caps.get("form_result_from")):
+    stop("เครื่องรับงานนี้ใช้ ANVIL รุ่นก่อน 29 พ.ย. 2569 ส่งชิ้นงานเป็นโฟลเดอร์ไม่ได้ · อัปเดต ANVIL ของเครื่องนี้ก่อน "
+         "หรือรันกล่องนี้บนเครื่องที่อัปเดตแล้ว", False)
+if PORT not in (info.get("ports_out") or []):
+    stop(f"กล่องนี้ต้องมีทางออกชื่อ \"{PORT}\" (ตอนนี้มี {', '.join(info.get('ports_out') or []) or 'ไม่มี'})", False)
+
+# ---- ตรวจขาเข้า: ใบข่าว 1 ไฟล์ที่มีเนื้อข่าว และยังไม่เคยผ่านโต๊ะนี้หรือโต๊ะหลัง (แบบ 4.1ก เช็กเรื่องซ้ำ เดิม) ---------
+inputs = [p for p in info["inputs"] if not p.endswith(".values.json")]
+done_before = [p for p in inputs if Path(p).name.startswith(MADE_HERE + MADE_LATER)]
+if done_before:
+    stop(f"ข่าวนี้ผ่านการติดป้ายหรือการคัดมาแล้ว (มี {', '.join(Path(p).name for p in done_before)}) · ไม่ทำอีก", False)
+raws = [p for p in inputs if p.lower().endswith(".md") and not Path(p).name.startswith("_")]
+if len(raws) != 1:
+    stop(f"ขาเข้าต้องมีใบข่าว (ไฟล์ .md ที่ไม่ขึ้นต้นด้วย _) 1 ไฟล์ (ได้ {len(raws)}: {', '.join(inputs[:5]) or 'ไม่มีไฟล์'})", False)
+names_in = [Path(p).name for p in inputs]
+if len(set(names_in)) != len(names_in):
+    stop(f"ขาเข้ามีไฟล์ชื่อซ้ำกัน ({', '.join(sorted({n for n in names_in if names_in.count(n) > 1}))}) · "
+         "ส่งต่อในโฟลเดอร์เดียวไม่ได้", False)
+raw_rel = raws[0]
+raw_text = (job / raw_rel).read_text(encoding="utf-8-sig")
+
+
+def field(label: str) -> str:
+    m = re.search(rf"^- {re.escape(label)}:\s*(.*)$", raw_text, re.M)
+    return m.group(1).strip() if m else ""
+
+
+i = raw_text.find("## เนื้อข่าว")
+body = raw_text[i + len("## เนื้อข่าว"):].strip() if i >= 0 else ""
+if not [x for x in body.splitlines() if x.strip() and not x.startswith("คัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม")]:
+    stop(f"ใบข่าว {Path(raw_rel).name} ไม่มีเนื้อข่าว (หัวข้อ \"## เนื้อข่าว\" ว่างหรือไม่มี) · ติดป้ายจากหัวข้ออย่างเดียวไม่ได้", False)
+
+values: dict = {}
+for p in inputs:
+    if re.fullmatch(r"_data(-\d+)?b?\.json", Path(p).name):
+        try:
+            d = json.loads((job / p).read_text(encoding="utf-8-sig"))
+        except ValueError:
+            stop(f"{Path(p).name} ในขาเข้าไม่ใช่ JSON ที่อ่านได้", False)
+        if isinstance(d, dict) and isinstance(d.get("values"), dict):
+            values = dict(d["values"])
+            break
+link = str(values.get("url") or field("ลิงก์ต้นทาง")).strip().strip("<>").strip()
+if not re.fullmatch(r"https?://[^\s/]+\.[^\s/]+(/\S*)?", link):
+    stop(f"หาลิงก์ข่าวไม่เจอ (ไม่มีช่อง url ที่ติดมากับชิ้นงาน และบรรทัด \"- ลิงก์ต้นทาง:\" ในใบข่าวไม่ใช่ลิงก์: {link or 'ไม่มี'})", False)
+code = hashlib.sha256(link.encode("utf-8")).hexdigest()[:10]  # รหัสข่าว (สัญญาไฟล์ข้อ 1)
+host = re.sub(r"^www\.", "", link.split("/")[2].split("@")[-1].split(":")[0].lower())
+sender = " ".join(field("ผู้ส่ง").split())
+labels = host.split(".")[:-1]
+if len(labels) > 1 and labels[-1] in ("co", "or", "go", "ac", "in", "com", "net", "org"):
+    labels = labels[:-1]
+site = labels[-1] if labels else host
+banned = list(OUTLET_WORDS)
+for w in (site, host, sender, re.sub(r"^สำนักข่าว\s*", "", sender)):
+    short = len(w) < (4 if re.fullmatch(r"[ -~]+", w) else 5)
+    if w and not short and w.lower() not in [b.lower() for b in banned]:
+        banned.append(w)
+title = " ".join(str(values.get("title") or field("หัวข้อข่าว")).split())
+if not title:
+    stop("หาหัวข่าวไม่เจอ (ไม่มีช่อง title ที่ติดมากับชิ้นงาน และไม่มีบรรทัด \"- หัวข้อข่าว:\" ในใบข่าว)", False)
+if not str(values.get("title") or "").strip():
+    values["title"] = title
+values.setdefault("url", link)
+NOW = datetime.now(TH)
+
+if stage == "before":
+    when = field("เวลา")
+    prompt = "\n".join([
+        "ข้อมูลจากกติกาของกล่อง (ใช้ประกอบคู่มือ):",
+        f"- เวลาตอนนี้ (เวลาไทย): {NOW:%Y-%m-%d %H:%M}",
+        f"- เวลาของข่าวตามไฟล์: {when or 'ไม่มี'} (ถือว่าเป็นเวลาไทย · ใช้ตอบวันที่เหตุการณ์)",
+        "- เรื่องอะไร เลือกได้จากรายการนี้เท่านั้น (ตามตัวอักษรทุกตัว): " + " · ".join(TOPICS),
+        "- ตารางชื่อมาตรฐาน (ข่าวเขียนแบบไหนก็ตาม ให้เขียนชื่อในช่อง ใคร ตามชื่อหน้าเครื่องหมาย ←):",
+        *[f"  {k} ← {', '.join(al)}" for k, al in NAMES.items()],
+    ])
+    print(f"ข่าว {code} ({host}) · ขาเข้า {len(inputs)} ไฟล์")
+    write("_form_before.json", {"attach": [raw_rel], "prompt": prompt})
+    sys.exit(0)
+
+# ---- after: ตรวจคำตอบ ----------------------------------------------------------------------------------------
+try:
+    answer = json.loads((job / "_form_answer.json").read_text(encoding="utf-8-sig"))
+except (OSError, ValueError):
+    stop("คำตอบไม่ใช่ JSON", True)
+r = answer.get("record") if isinstance(answer, dict) else None
+if not isinstance(r, dict):
+    stop("คำตอบต้องมี record เป็นแบบฟอร์มตาม schema", True)
+problems = []
+if answer.get("port") != PORT:
+    problems.append(f"port ต้องเป็น \"{PORT}\" (ได้ {answer.get('port')!r})")
+LINK = re.compile(r"https?://|www\.", re.I)
+SEPS = (";", "::", "|", "=")  # ตัวคั่นในบรรทัดของ Note
+
+
+def line_of(v) -> str:
+    return " ".join(v.split()) if isinstance(v, str) else ""
+
+
+def bad_words(label: str, text: str) -> None:
+    if LINK.search(text):
+        problems.append(f"{label} มีลิงก์ · กล่องนี้ไม่เขียนลิงก์ ให้เขียนเป็นคำพูดธรรมดา")
+    hit = [w for w in banned if w.lower() in text.lower()]
+    if hit:
+        problems.append(f"{label} เอ่ยชื่อสำนักข่าว ({', '.join(hit)}) · ห้ามเอ่ยชื่อสำนักข่าว ให้พูดถึงตัวข่าวหรือคนพูดจริงแทน")
+
+
+def str_list(v, label: str) -> list[str]:
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        problems.append(f"{label} ต้องเป็นรายการข้อความ")
+        return []
+    return [line_of(x) for x in v]
+
+
+summary = line_of(r.get("เรื่องโดยย่อ"))
+if not 10 <= len(summary) <= 400:
+    problems.append("เรื่องโดยย่อ ต้องเป็นประโยคเดียว ยาว 10–400 ตัวอักษร")
+elif "::" in summary:
+    problems.append("เรื่องโดยย่อ ห้ามมี :: (ใช้เป็นตัวคั่นใน Note)")
+bad_words("เรื่องโดยย่อ", summary)
+events = str_list(r.get("เหตุการณ์ในข่าว"), "เหตุการณ์ในข่าว")
+if not 1 <= len(events) <= EVENTS_MAX:
+    problems.append(f"เหตุการณ์ในข่าว ต้องมี 1–{EVENTS_MAX} ข้อ (ได้ {len(events)}) · ข่าวรวมหลายเรื่องให้เลือกเรื่องที่มีตัวเลขหรือการตัดสินใจ")
+for k, ev in enumerate(events, 1):
+    if not 8 <= len(ev) <= 160:
+        problems.append(f"เหตุการณ์ในข่าว ข้อ {k} ต้องยาว 8–160 ตัวอักษร (ใคร ทำอะไร เมื่อไร ตัวเลขหลัก)")
+    elif ";" in ev or "::" in ev:
+        problems.append(f"เหตุการณ์ในข่าว ข้อ {k} ห้ามมี ; หรือ :: (ใช้เป็นตัวคั่นใน Note) ให้แยกเป็นอีกข้อแทน")
+    bad_words(f"เหตุการณ์ในข่าว ข้อ {k}", ev)
+
+tag = r.get("ป้าย") if isinstance(r.get("ป้าย"), dict) else None
+if tag is None:
+    stop("คำตอบต้องมี ป้าย ตาม schema", True)
+who = str_list(tag.get("ใคร"), "ป้าย.ใคร")
+if not 1 <= len(who) <= 10:
+    problems.append(f"ป้าย.ใคร ต้องมี 1–10 ชื่อ (ได้ {len(who)}) · ตัวเรื่องของทุกเหตุการณ์")
+for x in who:
+    if not 1 <= len(x) <= 60 or any(s in x for s in SEPS):
+        problems.append(f"ป้าย.ใคร \"{x}\" ต้องยาว 1–60 ตัวอักษร ไม่มี ; :: | =")
+    bad_words("ป้าย.ใคร", x)
+topics = str_list(tag.get("เรื่องอะไร"), "ป้าย.เรื่องอะไร")
+if not 1 <= len(topics) <= 2 or any(t not in TOPICS for t in topics):
+    problems.append(f"ป้าย.เรื่องอะไร ต้องมี 1–2 อย่าง จากรายการตามตัวอักษรทุกตัว (ได้ {topics})")
+nums_raw = str_list(tag.get("ตัวเลขหลัก"), "ป้าย.ตัวเลขหลัก")
+if len(nums_raw) > 8:
+    problems.append(f"ป้าย.ตัวเลขหลัก ไม่เกิน 8 ตัว (ได้ {len(nums_raw)})")
+for x in nums_raw:
+    if not re.fullmatch(r"[+-]?\d[\d,]*(\.\d+)?%?", x):
+        problems.append(f"ป้าย.ตัวเลขหลัก \"{x}\" ต้องเป็นตัวเลขอย่างเดียว ไม่มีหน่วย (เช่น 61609.90 · 1.61)")
+words = str_list(tag.get("คำหลัก"), "ป้าย.คำหลัก")
+if not 1 <= len(words) <= 6:
+    problems.append(f"ป้าย.คำหลัก ต้องมี 1–6 คำ (ได้ {len(words)})")
+for x in words:
+    if not 2 <= len(x) <= 40 or any(s in x for s in SEPS):
+        problems.append(f"ป้าย.คำหลัก \"{x}\" ต้องยาว 2–40 ตัวอักษร ไม่มี ; :: | =")
+    elif word_key(x) in GENERIC:
+        problems.append(f"ป้าย.คำหลัก \"{x}\" กว้างเกินไป · ใช้คำเฉพาะเรื่องนี้")
+    bad_words("ป้าย.คำหลัก", x)
+day = line_of(tag.get("วันที่เหตุการณ์"))
+try:
+    d0 = date.fromisoformat(day)
+    if not NOW.date() - timedelta(days=400) <= d0 <= NOW.date() + timedelta(days=1):
+        problems.append(f"ป้าย.วันที่เหตุการณ์ {day} ห่างจากวันนี้เกินไป · ใช้ปี ค.ศ. แบบ YYYY-MM-DD")
+except ValueError:
+    problems.append(f"ป้าย.วันที่เหตุการณ์ ต้องเป็น YYYY-MM-DD ปี ค.ศ. (ได้ {day!r})")
+if problems:
+    stop(" · ".join(problems), True)
+
+# ---- ป้ายแบบกลาง (4.1ค เทียบด้วยตัวนี้) --------------------------------------------------------------------------
+std = {"ใคร": list(dict.fromkeys(name_std(x) for x in who)),
+       "เรื่องอะไร": list(dict.fromkeys(topics)),
+       "ตัวเลขหลัก": list(dict.fromkeys(n for n in (num_std(x) for x in nums_raw) if n)),
+       "คำหลัก": list(dict.fromkeys(words)),
+       "วันที่เหตุการณ์": day}
+tagged = {"ข่าว": code, "ลิงก์ข่าว": link, "เว็บต้นทาง": host, "title": values["title"], "เรื่องโดยย่อ": summary,
+          "เหตุการณ์ในข่าว": events, "ป้าย": std, "ป้ายที่ AI เขียน": {"ใคร": who, "ตัวเลขหลัก": nums_raw},
+          "ชื่อที่ห้ามเอ่ย": banned, "เวลาอ่าน": f"{NOW:%Y-%m-%d %H:%M}"}
+files = [{"name": f"{code}/{Path(p).name}", "from": p} for p in inputs]  # ไฟล์ขาเข้าทุกไฟล์ ชื่อเดิม ตรงทุกไบต์
+files.append({"name": f"{code}/_ป้ายข่าว-{code}.json", "json": tagged})
+print(f"ข่าว {code}: ใคร {', '.join(std['ใคร'])} · เรื่อง {', '.join(std['เรื่องอะไร'])} · เลข {', '.join(std['ตัวเลขหลัก']) or '-'}"
+      f" · คำ {', '.join(std['คำหลัก'])} · วัน {day}")
+write("_form_result.json", {"port": PORT, "files": files, "values": values})

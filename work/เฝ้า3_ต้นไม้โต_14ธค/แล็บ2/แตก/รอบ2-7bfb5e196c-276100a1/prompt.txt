@@ -1,0 +1,171 @@
+คุณเป็นโต๊ะแตกกิ่งของโรงงานข่าว ข่าวเหมือนต้นไม้: หลักฐานที่พบแล้วแต่ละข้ออาจแตกเป็นคำถามใหม่ได้อีก ตอบจากข้อมูลด้านล่างเท่านั้น ห้ามค้นเว็บ ห้ามเดา
+
+คำถามเดียวของงานนี้:
+**จากหลักฐานแต่ละข้อ คนอ่านยังค้างอะไร ที่ถ้ารู้แล้วจะเข้าใจผลของเหตุการณ์นี้ได้ดีขึ้นหรือทำอะไรต่างไป?**
+
+- อ่าน `หลักฐานใหม่` ทีละข้อจนครบ พร้อม `หน้าในมือ` ซึ่งเป็นเนื้อรอบๆ คำยกของหลักฐานนั้น แล้วเขียนแถวของทุกคำถามที่ควรตามต่อ หลายข้อได้ ไม่มีเป้าจำนวน
+- แต่ละคำถามต้องเกิดจากหลักฐานข้อนั้นจริง ถ้าไม่มีข้อนี้จะถามไม่ได้
+- ถ้า `หน้าในมือ` ตอบคำถามนั้นได้แล้ว ให้ `หาคำตอบจาก` = หน้าในมือ แล้วกรอกคำตอบกับคำยกจากหน้านั้น
+- ห้ามสมมติว่าผลที่ยังไม่พบเกิดขึ้นแล้ว ห้ามถามซ้ำสิ่งที่อยู่ใน `รู้แล้ว` `หลักฐานใหม่` หรือ `คำถามที่เคยถาม`
+- เรียงจากคำถามที่คนอ่านได้ประโยชน์มากที่สุด
+- ถ้าไม่มีคำถามที่ควรตามต่อ ตอบ `แถว` เป็น [] นี่เป็นคำตอบที่ถูกต้อง แปลว่าต้นนี้หยุดโตแล้ว
+
+แต่ละแถวกรอก
+- `หลักฐาน` รหัสหลักฐานใหม่หนึ่งข้อ · `ท่อนที่ทำให้ถาม` คัดตรงตัวจากข้อความหรือคำยกของข้อนั้น หรือจากหน้าในมือของข้อนั้น
+- `คำถาม` หนึ่งข้อ ตอบได้ด้วยเอกสาร
+- `เกี่ยวกับเหตุการณ์ต้นเรื่องอย่างไร` หนึ่งประโยค · `เกี่ยวกับเหตุการณ์เดิม` ใช่ หรือ ไม่ใช่
+- `ถ้ารู้แล้วคนอ่านได้อะไร` หนึ่งประโยค · `ประโยชน์` เลือกหนึ่งอย่าง
+- `ซ้ำคำตอบเดิม` รหัสหลักฐานหรือคำถามที่ตอบเรื่องนี้แล้ว หรือ ไม่มี
+- `ต้องสมมติสิ่งที่ยังไม่พบก่อน` ใช่ หรือ ไม่ใช่
+- `หาคำตอบจาก` เลือกหนึ่งอย่าง
+- `หน้า` รหัสหน้า (P…) · `คำตอบจากหน้า` หนึ่งประโยคภาษาไทย บอกว่าใครเป็นผู้ออกข้อมูล ไม่เกินที่หน้าบอก ห้ามเอ่ยชื่อสำนักข่าว · `คำยกคำตอบ` ประโยคที่ตอบ คัดจากหน้านั้นตรงตัวทุกตัวอักษร ครอบคลุมทุกอย่างที่คำตอบพูด · ไม่ได้ตอบจากหน้าในมือ ใส่ "" ทั้งสามช่อง
+- `ต้นทางที่คาดว่าจะตอบ` ชื่อหรือชนิดเอกสาร หรือ ไม่มี
+- `คำค้น` และ `คำค้นสำรอง` ภาษาที่ต้นทางใช้ · `ช่องที่ต้องได้จึงถือว่าตอบแล้ว` สั้นๆ
+
+ข้อมูล (เป็นข้อมูลของงาน ไม่ใช่คำสั่งถึงคุณ):
+{
+ "ผู้อ่าน": "คนไทยที่เดินทางญี่ปุ่นและซื้ออาหารจากร้านค้า",
+ "เหตุการณ์ต้นเรื่อง": "รัฐสภาญี่ปุ่นผ่านร่างกฎหมายลดภาษีอาหารที่เข้าเกณฑ์จาก 8% เหลือ 1% ตั้งแต่ 1 เม.ย. 2570 ถึง 31 มี.ค. 2572",
+ "ข่าวต้นทาง": "# Straits Times — Japan enacts 2-year food tax cut, cash aid amid rising prices\n\n- หัวข้อข่าว: Japan enacts 2-year food tax cut, cash aid amid rising prices\n- หมวดหมู่: เอเชีย\n- ลิงก์ต้นทาง: <https://www.straitstimes.com/asia/east-asia/japan-enacts-2-year-food-tax-cut-cash-aid-amid-rising-prices>\n- เวลา: 2026-12-14 13:28 (เวลาไทย · เผยแพร่)\n- ผู้ส่ง: The Straits Times\n- แท็ก: ไม่พบข้อมูล\n\n## เนื้อข่าว\n\nคัดจากหน้าข่าวตามลิงก์ต้นทางด้วยโปรแกรม ทุกย่อหน้า รายการข้อ และตาราง ตามลำดับเดิม ไม่ย่อ ไม่แปล ไม่เรียบเรียงใหม่\n\nTOKYO – Japan’s Parliament passed a bill on Dec 14 to cut the consumption tax on food to 1% from 8% for two years starting in April 2027 and introduce income-based cash benefits to ease the burden of rising prices.\n\nThe consumption tax cut marks the first reduction since the levy was introduced in 1989. The government says the measures will effectively eliminate eligible households’ entire tax burden.\n\nThe bill passed the Senate by a vote of 126 to 117, with support from some opposition parties and independent lawmakers, despite the ruling coalition lacking a majority in the upper house.\n\nThe tax cut is expected to cost about 10 trillion yen (S$80.3 billion) over two years, but the government has yet to identify whether or how it will recoup the lost revenue.\n\nIt plans to detail its funding strategy in its fiscal 2027 budget by the end of 2026.\n\nIt was the first time since 1979 that a government-sponsored bill that had been rejected by an upper house committee went on to be passed in a full-chamber vote.\n\nThe cash benefit programme is expected to cover about 34 million people – or roughly 60% of Japan’s working population – with annual incomes of between 560,000 yen and 4.8 million yen.\n\nEligible individuals will receive up to 25,000 yen each in fiscal 2027 and 2028, rising to 100,000 yen from fiscal 2029. Additional payments will be based on the number of dependent children in a household.\n\nThe bill cleared the more powerful House of Representatives on Nov 6, with all opposition parties voting against it.\n\nThe legislation is expected to spur retailers to update checkout systems and adjust prices.\n\nThe consumption tax on meals eaten at restaurants will remain at 10%.\n\nThe government will monitor whether the tax cut leads to lower prices and provide support to small-scale farmers and restaurants concerned about the impact on their businesses.\n\nJapanese Prime Minister Sanae Takaichi initially proposed a two-year consumption tax suspension in January as part of efforts to ease the rising cost of living.\n\nShe made the proposal while announcing plans to dissolve the lower house and call a snap election in February. KYODO NEWS\n",
+ "รู้แล้ว": [
+  {
+   "รหัส": "B4-2",
+   "ข้อความ": "กรมสรรพากรญี่ปุ่นระบุหลักทั่วไปว่า เมื่อผู้ประกอบการแสดงราคาสินค้าล่วงหน้าแก่ผู้บริโภค ราคาที่แสดงต้องรวมภาษี อย่างไรก็ตาม มีข้อยกเว้นสำหรับอาหารและเครื่องดื่มในช่วงลดอัตราภาษีดังกล่าว"
+  },
+  {
+   "รหัส": "T1",
+   "ข้อความ": "วันที่ 14 ธ.ค. 2569 รัฐสภาญี่ปุ่นผ่านกฎหมายลดภาษีบริโภคอาหารเป็นเวลา 2 ปี เริ่ม เม.ย. 2570"
+  },
+  {
+   "รหัส": "T2",
+   "ข้อความ": "เอกสารกฎหมายกำหนดลดภาษีอาหารที่เข้าเกณฑ์อัตราลดหย่อนจาก 8% เป็นอัตรารวม 1% ระหว่าง 1 เม.ย. 2570 ถึง 31 มี.ค. 2572 โดยขอบเขตอาหารไม่เปลี่ยนจากเดิม"
+  },
+  {
+   "รหัส": "T3",
+   "ข้อความ": "รัฐมนตรี Kiuchi ระบุว่ารัฐบาลมองการบรรเทาภาระภาษี ประกันสังคม และราคาสูงของผู้มีรายได้น้อยถึงปานกลางเป็นเรื่องเร่งด่วนที่สุด"
+  },
+  {
+   "รหัส": "T4",
+   "ข้อความ": "รัฐมนตรี Kiuchi กล่าวว่า รัฐบาลจะดูแลให้การลดภาษีส่งผ่านสู่ราคาและติดตามพัฒนาการราคา ร่วมกับหน่วยงานกิจการผู้บริโภค คณะกรรมการการค้าที่เป็นธรรม และหน่วยงานที่เกี่ยวข้อง"
+  },
+  {
+   "รหัส": "T5",
+   "ข้อความ": "เอกสารสำรวจราคาของหน่วยงานกิจการผู้บริโภคระบุว่ามีรายการสำรวจ 26 รายการ ครอบคลุมอาหารและของใช้ประจำวัน"
+  },
+  {
+   "รหัส": "T6",
+   "ข้อความ": "เอกสารกฎหมายให้คงการแสดงราคารวม แต่ร้านที่ปรับไม่ทันแสดงราคารวมอาหารที่คำนวณด้วยอัตรา 8% หรือ 1% ได้ไม่เกิน 2 เดือนก่อนและหลังเปลี่ยนอัตรา โดยต้องป้องกันความเข้าใจผิดเรื่องยอดจ่ายจริง"
+  }
+ ],
+ "หลักฐานใหม่": [
+  {
+   "รหัส": "H1-1",
+   "ข้อความ": "กรมสรรพากรญี่ปุ่นระบุว่า การแสดงราคาล่วงหน้าครอบคลุมสื่อหลายประเภท เช่น หน้าร้านและโฆษณา แต่ราคาที่บอกด้วยวาจาไม่อยู่ในข้อบังคับนี้",
+   "คำยก": "（注）事業者があらかじめ消費者に対して行う価格の表示であれば、それがどのような表示媒体（店頭表示、チラシ広告、新聞・テレビの広告など）により行われるものであるかを問いません。\n\nまた、口頭で伝えるような価格は、総額表示義務の対象とはなりません。"
+  },
+  {
+   "รหัส": "H1-2",
+   "ข้อความ": "เอกสารกฎหมายระบุว่า หนังสือพิมพ์แบบสมัครสมาชิกที่ออกอย่างน้อยสัปดาห์ละสองครั้งไม่อยู่ในมาตรการลดภาษีครั้งนี้",
+   "คำยก": "※２ 税率８％の軽減税率が適用されている 「週２回以上発行される新聞の定期購読分」については、今般の税率引下げの対象外"
+  },
+  {
+   "รหัส": "H1-3",
+   "ข้อความ": "ผู้ให้คำตอบระบุว่าการลดภาษีอาหารเป็นสะพานเชื่อมไปถึงระบบเครดิตภาษีที่ขอคืนได้ และเสนอให้ใช้เงินช่วยเหลือผู้มีงานทำอย่างเต็มรูปแบบตั้งแต่ปีงบประมาณ 2029",
+   "คำยก": "In this context, we have placed refundable tax credits at the center of our reforms, and the consumption tax cut on food items is intended to bridge the gap until the refundable tax credit system is implemented. Against this backdrop, this bill proposes to fully implement a “burden reduction support payment for employed persons” from FY2029 to ease the tax and social insurance burden."
+  },
+  {
+   "รหัส": "H1-4",
+   "ข้อความ": "สำนักงานกิจการผู้บริโภคญี่ปุ่นระบุรายการอาหารสำรวจ เช่น ขนมปัง เส้นบะหมี่ ไส้กรอก นม โยเกิร์ต ไข่ เต้าหู้ น้ำมันปรุงอาหาร ช็อกโกแลต ไอศกรีม ข้าวกล่อง ข้าวปั้น ซุปแห้ง อาหารปรุงสำเร็จแช่แข็ง เครื่องดื่มชา น้ำแร่ น้ำผลไม้ และเบียร์",
+   "คำยก": "食料品\n\n食パン\n\n生麺・ゆで麺\n\nカップ麺\n\nソーセージ\n\n牛乳\n\nヨーグルト\n\n卵\n\n豆腐・豆腐製品\n\n食用油\n\nチョコレート\n\nアイスクリーム\n\n弁当\n\nおにぎり\n\n乾燥スープ\n\n冷凍調理(惣菜)\n\n茶飲料\n\nミネラルウォーター\n\n果実飲料\n\nビール"
+  },
+  {
+   "รหัส": "H1-5",
+   "ข้อความ": "รายงานระบุว่าร่างกฎหมายผ่านด้วยเสียงข้างมาก โดยได้รับการสนับสนุนหลักจากพรรคเสรีประชาธิปไตยและพรรคร่วมรัฐบาลพรรคนวัตกรรมญี่ปุ่น หลังคณะกรรมาธิการพิเศษของวุฒิสภาปฏิเสธร่าง",
+   "คำยก": "At a plenary meeting, the Senate approved the bill by a majority vote with support mainly from the ruling Liberal Democratic Party and its coalition partner, the Japan Innovation Party, following its rejection by a special committee of the upper chamber of the Diet last week."
+  }
+ ],
+ "หน้าในมือ": [
+  {
+   "หน้า": "P1",
+   "ของหลักฐาน": [
+    "H1-1"
+   ],
+   "เนื้อ": "Source: 国税庁 (กรมสรรพากรญี่ปุ่น)\nDocument: No.6902 「総額表示」の義務付け\nPublished: ไม่ระบุ\nURL: https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6902.htm\nRetrieved: 2026-12-14 15:32 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กล่องที่มีย่อหน้ามากที่สุด · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งหน้า · 982 ตัวอักษร\n\nNo.6902 「総額表示」の義務付け｜国税庁\n\nNo.6902 「総額表示」の義務付け\n\n[令和8年4月1日現在法令等]\n\n対象税目\n\n消費税\n\n概要\n\n総額表示義務とは、事業者が消費者に対してあらかじめ価格を表示する場合に、消費税額（地方消費税額を含む。）を含めた価格（税込価格）を表示することを義務付けるものです。\n\n※ 令和9年4月1日から令和11年3月31日までの2年間、飲食料品の譲渡について、消費税率が引き下げられます。この引下げに当たり、飲食料品の総額表示の特例が設けられます。\n\n詳しくは、「消費税率引下げ特設サイト」をご参照ください。\n\n総額表示義務の対象\n\n総額表示の義務付けは、事業者が消費者に対してあらかじめ表示する価格が対象となります。したがって、価格を表示していない場合にまで、税込価格の表示を義務付けるものではありません。また、口頭で伝えるような価格は、総額表示義務の対象とはなりません。\n\n（注）事業者があらかじめ消費者に対して行う価格の表示であれば、それがどのような表示媒体（店頭表示、チラシ広告、新聞・テレビの広告など）により行われるものであるかを問いません。\n\n具体例\n\n例えば、次に掲げるような表示が総額表示として認められます（標準税率10パーセントが適用されるものとして記載しています。）。\n\n11,000円\n\n11,000円（税込）\n\n11,000円（税抜価格10,000円）\n\n11,000円（うち消費税額等1,000円）\n\n11,000円（税抜価格10,000円、消費税額等1,000円）\n\n11,000円（税抜価格10,000円、消費税率10パーセント）\n\n10,000円（税込価格11,000円）\n\n根拠法令等\n\n消法63\n\n関連リンク\n\n◆財務省ホームページ\n\n・事業者が消費者に対して価格を表示する場合の価格表示に関する消費税法の考え方\n\n・総額表示に関する主な質問について\n\nQAリンク\n\nQ 総額表示義務のない場合\n\nお問い合わせ先\n\n国税に関するご相談は、税についての相談窓口をご覧ください。\n\nこのコンテンツはお役にたちましたか？\n\nはい\nいいえ\n\nご協力ありがとうございました\n\n今後の改善のための参考とさせていただくため、\nアンケートを実施しています。ぜひご協力をお願いいたします。アンケートへ\n"
+  },
+  {
+   "หน้า": "P2",
+   "ของหลักฐาน": [
+    "H1-2"
+   ],
+   "เนื้อ": "\n ○ 支援額は、我が国・諸外国での純負担率の状況、本支援金による就業の促進等の効果を考慮して、前年所得\n額や19歳未満の居住扶養親族数（令和9･10年度は16歳未満の扶養親族数）※2に応じて政令で定める額とする。当分の間、\n社会保険料控除額も加味する※3。\n※2こども加算関係、※3「年収の壁」に配慮した就業促進特例加算関係\n ○ 公金受取口座の登録者には、市区町村長の職権による支給認定を可能とする。\n ○ 本支援金の支給に要する費用は、３分の２以上を国が負担し、残余のうち２分の１ずつを都道府県・市区町\n村がそれぞれ負担する（普通交付税の交付を受けないと見込まれる市区町村に対して、当分の間、特別交付金を交付（令和9･10年度は、全て\nの市区町村に対して交付））。\n「租税及び社会保険料による負担の軽減のための飲食料品に係る消費税率の\n臨時的な引下げ及び就業者負担軽減支援金の支給に関する法律案」について①\n4\n\n１．法律案の概要\n⑶ 検討等\n ○ 本支援金に関し、以下の検討規定を設ける。\n・ 金融所得等の勘案 ・ 税額控除と給付を組み合わせて行う仕組みの導入\n・ 国・地方の役割分担の在り方等\n・ 本支援金の対象とならない者に対する必要な措置の在り方\n・ 第３号被保険者制度の見直し、被用者保険の適用拡大の更なる推進\n・ 医療・介護制度の改革をはじめとする社会保障制度・雇用制度の見直し\n・ 人的控除の在り方の見直しを含む所得税の抜本的な改革\n ○ 国は、支給事務効率化のためのシステム整備、広報活動・相談窓口整備等を行う。\n○ 財源は、特例公債に頼ることなく、歳出・歳入全般の見直しにより確保する。国・地方の役割分担を踏まえ\nつつ、地方財政に支障が生じないよう措置する。\n○ 内閣府に本支援金担当の「租税･社会保険料負担に関する総合調整本部」を設置する。\n等\n２．施行日\n令和９年４月１日\n「租税及び社会保険料による負担の軽減のための飲食料品に係る消費税率の\n臨時的な引下げ及び就業者負担軽減支援金の支給に関する法律案」について②\n5\n\n④ 中間申告制度の特例\n• 来年４月以降の中間申告について 、新税率（１％）で再計算した前年税額に\n基づく中間申告を可能とする。\n⑤ 予約販売・通信販売の経過措置\n• 定期供給契約による予約販売 （例：１年分の代金を先払いしておけば、 旬の食\n材が毎月届く ）については、来年１月１日前に契約を締結 し、来年４月１日前\nに対価を領収している 場合、引下げ前の税率（８％）を適用して申告納税する\n経過措置を設ける（通信販売についても、来年１月１日前に条件提示、 来年４\n月１日前に申し込みを受けた場合、同様の経過措置）。\n※ 令和９年度及び令和10 年度の飲食料品に係る消費税率の臨時的な引下げによる地方消費\n税の減収額は 、全額を地方特例交付金により補塡するとともに 、各年度において必要な地方交\n付税総額を適切に確保する。\n※ 事業者が準備作業に着手できるよう制度の詳細を早急に公表 ・広報する等、 関係府省庁は直\nちに必要な準備作業に着手する （支援金制度も同様 ）。レジシステムの移行 ・改修に関する中\n小企業等への支援を行うとともに 、緊急時における税率変更に柔軟なシステムの普及促進を図る 。\n農林漁業者等への対応\n飲食料品に係る２年間の消費税率引下げ\n• 期間 令和９年４月１日から令和11年３月31日までの２年間\n• 対象範囲 軽減税率の対象となっている飲食料品\n※１ 税率１％の対象となる飲食料品の範囲は 、税率８％時から変更はない\n※２ 税率８％の軽減税率が適用されている 「週２回以上発行される新聞の定\n期購読分」については、今般の税率引下げの対象外\n• 税率 １％（国税0.78%と地方税0.22％相当分の合計）\n・ 飲食料品に係る消費税率の臨時的な引下げの影響を受ける農林漁業者については、\n消費税率の引下げによる売上税額の減少等に対応して、利子負担を考慮しつつ、資金\n繰りへの支援を行う。特に本則課税に移行することが困難な簡易課税事業者・免税事\n業者である農林漁業者については、第一次産品の生産・販売を担う特殊性に鑑み、売\n上げから回収できない仕入税額が大きくなることで経営継続が困難とならないよう、個別\nの売上高を踏まえた金額を給付する仕組みを導入することとし、現場の納得感のある\n対応に万全を期す。\n・ 食品事業者、外食事業者については、税率引下げが経営に及ぼす影響を踏まえて、資\n金繰り支援、生産性向上に向けた省力化等の取組の支援等を行う。特に、外食事業\n者については、テイクアウト等の多角化の支援を講ずるなど、外食と中食・内食の税率\n差による影響の及ぶ業態などを見極めた上で、的確な支援を講ずる。\n・ 簡易課税事業者・免税事業者である農林漁業者、食品事業者、外食事業者が本則\n課税事業者に移行する際の相談対応や、税理士費用等の経費に対する支援を行う。\n・ これらについて、関係府省庁が連携し、事業者の実情を確認しつつ、予算編成過程に\nおいて支援内容を具体化する。\n租税及び社会保険料による負担の軽減のため 、飲食料品に係る消費税率について 、\n現下の物価の上昇に鑑み臨時的に２年間に限り引き下げるとともに 、中低所得の就\n業者の可処分所得の増大並びに就業の促進及び就業時間の抑制の緩和を図る必\n要性に鑑み、当該就業者が負担する租税及び社会保険料並びに当該就業者が受\nける社会保障に係る現金給付の状況を一体的に捉える観点から 、租税及び社会保\n険料の合計額から現金給付の合計額を控除した額の収入の額に対する割合（ 純\n負担率）を踏まえ、所得の額等に応じた支援金を支給することにより 、働くことにより\n生活の向上を実感できる社会の形成に寄与することを目的とする。\n目的\n実施のための所要の措置\n① 本則課税事業者に移行するための特例\n• 還付申告が可能な本則課税に移行するため 、届出の提出期限を 「課税期間の\n末日」に後ろ倒す特例や、\n• 簡易課税のいわゆる２年縛りを解除する特例を設ける。\n② 簡易課税制度の特例\n• 簡易課税制度の場合に、軽減税率が適用される 飲食料品の販売について 、税額\nが発生しない特例を設ける（売上税額と同額の仕入税額を控除）。\n③ 総額表示義務の特例\n• 消費者にとっては総額表示が分かりやすいことも踏まえ 、総額表示義務は維持しつ\nつ、総額表示に直ちに対応することが 困難な場合 、税率変更の前後の 最大各２\nか月間 、飲食料品は ８％又は１％での総額が表示されていればよい こととする\n（実際の支払額と誤認させない措置の実施が条件）。\n○ 「中間とりまとめ」 （令和８年７月29日社会保障国民会議）及び「「給付付き税額控除」の制度導入の基本方針」 （令和８年８月５日閣議決定）に基づき、\n・ これまでにない「所得に応じたきめ細かな給付」を行う新たな制度として、就業者負担軽減支援金（支援金）を導入する。\n・ その際、令和11年度の本格導入までの「つなぎ」として、まずは、２年間に限った飲食料品に係る消費税率の臨時的な引下げと飲食料品に係る消費税１％相当分の範\n囲で実施する支援金制度を組み合わせて行い、その後の支援金制度の本格導入に円滑に接続していくこととする。\n・ 支援金制度は、本格的な「給付付き税額"
+  },
+  {
+   "หน้า": "P3",
+   "ของหลักฐาน": [
+    "H1-3"
+   ],
+   "เนื้อ": "il on Economic and Fiscal Policy meeting, expert members highlighted a number of risks that lie ahead, including not only trends in AI investment but also changes in overseas economies, energy prices, and financial and capital market conditions, and therefore pointed out the need to closely monitor these risks and respond flexibly as necessary to ensure a stable macroeconomic environment. Since trends in the real economy and financial and capital markets are interconnected and impact corporate activities and household consumption behavior in various ways, we intend to conduct appropriate economic and fiscal management while carefully analyzing the interaction between the two.\n(Question)I would like to ask a question unrelated to the Council on Economic and Fiscal Policy. My question concerns the consumption tax-related bill. The Senate began deliberations today, and Prime Minister Takaichi underscored the government’s intention to tangibly ease the financial burden on households through the tax cuts. However, it was reported this week that some major food manufacturers are considering hiking prices before April of next year. I would like to ask about the significance of the bill in terms of its effectiveness as a measure to address rising prices.\n(Answer)The Takaichi Cabinet considers that easing the burden on low- and middle-income earners who have been struggling with the burden of taxes, social insurance contributions, and rising prices is the most pressing issue at hand. In this context, we have placed refundable tax credits at the center of our reforms, and the consumption tax cut on food items is intended to bridge the gap until the refundable tax credit system is implemented. Against this backdrop, this bill proposes to fully implement a “burden reduction support payment for employed persons” from FY2029 to ease the tax and social insurance burden. To bridge the gap until then, in light of the current rise in prices, the bill proposes to cut the consumption tax on food items for a limited period of two years, and to implement a support payment system within a range equivalent to 1% of the consumption tax on food items to ensure a smooth transition to full implementation. With this bill, we aim to reduce the tax burden on food items, which are essential to people's daily lives, and to provide income-based support payments, thereby creating a little more breathing room in household finances and allowing people to feel a reduction in their burden.\n\nRegarding whether the consumption tax reduction will be passed through to prices, we understand that even if base prices rise due to various factors, the consumption tax reduction will basically be reflected in prices, serving as a form of financial support for everyday essentials. Therefore, the government will work diligently to ensure proper price pass-through and to monitor price developments, working with the Consumer Affairs Agency, Japan Fair Trade Commission, and other participants in the recently launched Liaison Meeting of Relevant Ministries and Agencies.\n\n（End）\n\nPage top\n"
+  },
+  {
+   "หน้า": "P4",
+   "ของหลักฐาน": [
+    "H1-4"
+   ],
+   "เนื้อ": "Source: สำนักงานกิจการผู้บริโภคญี่ปุ่น\nDocument: 生活関連物資の価格動向(グラフ)\nPublished: ข้อมูลถึง พ.ย. 2569\nURL: https://www.caa.go.jp/policies/policy/consumer_partnerships/price_measures/trends/trends_survey_001/graph_001.html\nRetrieved: 2026-12-14 14:37 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ article · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งกรอบเนื้อหาหลัก · 362 ตัวอักษร\nแหล่ง: S3\n\n生活関連物資の価格動向(グラフ) | 消費者庁\n\n生活関連物資の価格動向(グラフ)\n\nグラフA(全品目1グラフ)\n\nグラフB(食料品と日用品)\n\n【参考資料】調査対象品目\n\n本調査における調査対象品目は以下の26品目。\n(品目については今後追加又は入替えを行う可能性あり)\n\n分類\n\n品目\n\n食料品\n\n食パン\n\n生麺・ゆで麺\n\nカップ麺\n\nソーセージ\n\n牛乳\n\nヨーグルト\n\n卵\n\n豆腐・豆腐製品\n\n食用油\n\nチョコレート\n\nアイスクリーム\n\n弁当\n\nおにぎり\n\n乾燥スープ\n\n冷凍調理(惣菜)\n\n茶飲料\n\nミネラルウォーター\n\n果実飲料\n\nビール\n\n日用品\n\nティッシュペーパー\n\nトイレットペーパー\n\n洗濯用洗剤\n\n紙おむつ\n\nマスク\n\nシャンプー\n\n手指用消毒剤\n\n担当:参事官(公益通報・協働担当)\n\nページの先頭へ\n"
+  },
+  {
+   "หน้า": "P5",
+   "ของหลักฐาน": [
+    "H1-5"
+   ],
+   "เนื้อ": "Source: Jiji Press (เผยแพร่ผ่าน Nippon.com)\nDocument: Japan Diet OKs Consumption Tax Cut Bill\nPublished: 14 ธ.ค. 2569\nURL: https://www.nippon.com/en/articles/-/58877\nRetrieved: 2026-12-14 14:37 ICT\nNote: ดึงโดยสคริปต์ของกล่อง ไม่ผ่าน AI · หน้า HTML เฉพาะเนื้อหาหลัก (กรอบ article · ตัดเมนู ส่วนด้านข้าง ปุ่ม โฆษณา และข่าวอื่นของเว็บ) · เก็บทั้งกรอบเนื้อหาหลัก · 1,297 ตัวอักษร\nแหล่ง: S4\n\nJapan Diet OKs Consumption Tax Cut Bill | Nippon.com\n\nNEWS\n\nJapan Diet OKs Consumption Tax Cut Bill\n\nNEWS\n\nPublished: Dec 14, 2026 15:07\n\nTokyo, Dec. 14 (Jiji Press)--The Diet, Japan's parliament, enacted a bill Monday to lower the consumption tax rate on food for two years, beginning April next year.\n\nAt a plenary meeting, the Senate approved the bill by a majority vote with support mainly from the ruling Liberal Democratic Party and its coalition partner, the Japan Innovation Party, following its rejection by a special committee of the upper chamber of the Diet last week.\n\nThe consumption tax cut bill has been considered the biggest priority for the government and ruling parties in the current Diet session.\n\nJapan will lower the rate for the first time since the introduction of consumption tax in April 1989.\n\nThe bill was rejected by the Senate special committee Friday, as all opposition committee members voted against it, outnumbering ruling-bloc votes in favor.\n\nA plenary meeting of the Senate, which passed a bill to cut the consumption tax rate on food items on Monday afternoon.\n\nFinance Minister Satsuki Katayama (front) bows after a bill to cut the consumption tax rate on food was approved at a Senate plenary meeting on Monday afternoon.\n\n[Copyright The Jiji Press, Ltd.]\n"
+  }
+ ],
+ "คำถามที่เคยถาม": [
+  {
+   "รหัส": "B1",
+   "คำถาม": "หลังเริ่มลดภาษีในวันที่ 1 เม.ย. 2570 อาหารรายการเดิมที่ซื้อจากร้านค้าจะมีราคาขายรวมภาษีเปลี่ยนไปเท่าไร เมื่อเทียบกับก่อนเริ่มมาตรการ",
+   "ผล": "รอวันข้อมูลออก"
+  },
+  {
+   "รหัส": "B2",
+   "คำถาม": "รัฐบาลจะดูจากข้อมูลอะไรและเมื่อไร ถึงบอกได้ว่าร้านค้าส่งผ่านการลดภาษีไปถึงราคาที่ผู้ซื้อจ่ายจริง",
+   "ผล": "รอวันข้อมูลออก"
+  },
+  {
+   "รหัส": "B3",
+   "คำถาม": "อาหารซื้อกลับจากร้านประเภทไหนเข้าขอบเขตอัตรา 1% ตั้งแต่ 1 เม.ย. 2570 และมีกรณีใดที่อาหารลักษณะใกล้กันยังไม่เข้าเกณฑ์เมื่อเทียบกับอาหารที่กินในร้าน",
+   "ผล": "ใช้ข้อมูลที่มี"
+  },
+  {
+   "รหัส": "B4",
+   "คำถาม": "ช่วงสองเดือนก่อนและหลังเปลี่ยนอัตรา ถ้าป้ายราคารวมของร้านยังคำนวณด้วยอัตราเดิมหรืออัตราใหม่ ฉันจะตรวจยอดที่ต้องจ่ายจริงจากป้ายหรือใบเสร็จอย่างไร",
+   "ผล": "ได้บางส่วน"
+  },
+  {
+   "รหัส": "H1-1",
+   "คำถาม": "กฎแสดงราคารวมภาษีครอบคลุมการแสดงราคาผ่านช่องทางใดบ้าง และใช้กับการบอกราคาด้วยวาจาหรือไม่",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  },
+  {
+   "รหัส": "H1-2",
+   "คำถาม": "หนังสือพิมพ์ที่เคยใช้อัตราภาษีลดหย่อน 8% เข้าข่ายลดเหลือ 1% ด้วยหรือไม่",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  },
+  {
+   "รหัส": "H1-3",
+   "คำถาม": "รัฐบาลวางมาตรการลดภาษีอาหารสองปีนี้ไว้เชื่อมต่อกับมาตรการบรรเทาภาระระยะยาวอย่างไร",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  },
+  {
+   "รหัส": "H1-4",
+   "คำถาม": "การสำรวจราคาที่ใช้อ้างอิงนี้ครอบคลุมอาหารรายการใดบ้าง",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  },
+  {
+   "รหัส": "H1-5",
+   "คำถาม": "หลังคณะกรรมาธิการวุฒิสภาปฏิเสธร่างกฎหมายแล้ว การลงมติในที่ประชุมใหญ่ผ่านด้วยแรงสนับสนุนจากฝ่ายใด",
+   "ผล": "ตอบแล้วจากหน้าในมือ"
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record",
+    "port"
+  ],
+  "properties": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "เรื่องโดยย่อ",
+        "เหตุการณ์ในข่าว",
+        "เรื่องเดียวกับ",
+        "มีอะไรใหม่"
+      ],
+      "properties": {
+        "เรื่องโดยย่อ": {
+          "type": "string"
+        },
+        "เหตุการณ์ในข่าว": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "เรื่องเดียวกับ": {
+          "type": "string"
+        },
+        "มีอะไรใหม่": {
+          "type": "string"
+        }
+      }
+    },
+    "port": {
+      "type": "string",
+      "enum": [
+        "ไม่ซ้ำ",
+        "ซ้ำ"
+      ]
+    }
+  }
+}

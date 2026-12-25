@@ -1,0 +1,233 @@
+คุณเป็นกรรมการข่าวเศรษฐกิจ อ่านข่าวแต่ละข่าวแล้วเขียนเฉลยก่อนที่จะเห็นงานของใคร ตอบจากข่าวเท่านั้น เป็นภาษาไทย ห้ามใช้เครื่องมือ
+แต่ละข่าวตอบ: เหตุการณ์หลักที่ข่าวนำมารายงาน (หนึ่งประโยค) · ขั้น (เกิดแล้ว มีมติ เสนอ กล่าวหา คาดการณ์) · ผู้อ่านที่รับได้ (หลายกลุ่มได้ เรียงจากตรงที่สุด) · ทางถึงเงินที่มีเหตุผล (หลายทางได้ ไม่มีก็ว่าง)
+· ผลเรื่องเงินยังไม่มีหลักฐาน = true ถ้าข่าวไม่มีอะไรบอกทางไปถึงเงินของคนทั่วไปหรือคนที่เกี่ยวข้องเลย · เรื่องรองที่ห้ามใช้แทนเหตุการณ์หลัก · สิ่งที่ข่าวยังสรุปไม่ได้
+· มติหรือกฎใหญ่ที่ตัดสินใจแล้ว = true เมื่อเหตุการณ์หลักเป็นมติธนาคารกลาง กฎหมายหรือกฎที่ใช้กับคนหมู่มาก คว่ำบาตร มาตรการการค้า หรืองบประมาณ ที่ผู้มีอำนาจตัดสินใจหรือผ่านขั้นทางการแล้ว
+
+===== ข่าว d668 =====
+หัวข่าว: Morning Minute: AI Takes Aim at Bitcoin’s Cryptography
+Morning Minute is a daily newsletter written by Tyler Warner. The analysis and opinions expressed are his own and do not necessarily reflect those of Decrypt. And check out our daily news show 'FOMO HOUR' covering all of the top stories and market action.
+
+GM!
+
+Today’s top news:
+
+• Crypto majors are very green up 3-5%; BTC at $45.7k
+
+• LIT, ENA and Pump see 10%+ gains leading alts in green wave
+
+• Justin Drake warns Tornado Cash users to withdraw asap, says EF found more “devastating attack”
+
+• Zcash’s NU8 upgrade activated on Wednesday, bringing post-quantum Bonsai transparent addresses
+
+• Robinhood applied for OCC national trust bank charter for crypto custody
+
+I’m partnering with MetaMask for the month of December to highlight their latest product updates!
+
+MetaMask Social Trading is live: follow top traders, view their PnL, copy trade, and earn when your trades are copied. Perps, predictions, tokenized stocks, trade anything. Download the fully redesigned MetaMask mobile app and claim your social username now.
+
+Get MetaMask: https://metamask.app.link/invite-home?ref=TY1ERD
+
+🔐 AI Takes Aim at Bitcoin’s Cryptography
+
+A Tsinghua University researcher says he used OpenAI’s newest model to design a new way to attack the cryptography behind Bitcoin, Ethereum and much of the internet, without a quantum computer.
+
+Kaiyi Zhang published his findings this week after working with OpenAI’s Codex, powered by GPT-6.3 Astra, which launched Friday. He used the AI to develop algorithms, produce proofs and write papers over several days. “It took just ten hours to come up with a completely new algorithm,” he wrote in a blog post. He also said OpenAI banned his account Tuesday, though he switched to another one to keep working.
+
+Did you know?
+
+The target is the elliptic curve discrete logarithm problem. Bitcoin uses the secp256k1 curve to turn private keys into public keys and verify signatures. Going forward is easy; reversing it takes an enormous amount of computation. An efficient way to reverse it could recover private keys from exposed public keys.
+
+But your Bitcoin is safe for now.
+
+Zhang estimates attacking a 256-bit curve like Bitcoin’s would take roughly 2^151 operations with his method. Say you ran a quintillion (10^21) operations per second, roughly the Bitcoin network's whole hashing power aimed at this one problem. It would still take about 90 quadrillion years, which is around 6 million times the age of the universe.
+
+The catch is scaling. Zhang’s algorithm gets more efficient relative to existing attacks as keys get larger, challenging assumptions about how much security bigger keys buy. Cryptographer Alfred Menezes said the algorithm could be optimized significantly if its claims hold, but “One doesn’t need to panic,” noting RSA has survived comparable theoretical advances for decades. The performance estimates still await independent review.
+
+Predict·Crypto
+
+What price will Bitcoin hit in 2026?
+
+↓ 40,00040%YesNo
+
+↓ 35,00012%YesNo
+
+↑ 55,00010%YesNo
+
+↓ 30,0004%YesNo
+
+↑ 60,0003%YesNo
+
++48 more outcomes+47 more outcomes
+
+View market
+
+$124.2M volume
+
+Jan 1Closes: Jan 1, 2027, 05:00 UTC
+
+Closes: Jan 1, 2027, 05:00 UTC
+
+This lands less than two weeks after OpenAI and Anthropic found weaknesses in a weaker version of elliptic curve cryptography. Unlike quantum computers, which don’t exist at that scale yet, these AI models are already commercially available. Michigan cryptography professor Chris Peikert told the Financial Times the concern is whether AI can keep optimizing theoretical attacks until they become practical.
+
+Some aren’t waiting to find out. Overnight, Ethereum Foundation researcher Justin Drake urged Tornado Cash users to withdraw their funds “over the coming days,” up from the EF’s “coming weeks” guidance just 10 days earlier. He cited AI-assisted attacks on BN254, the elliptic curve securing the ~$362M still in the protocol. He also said a seven-person EF team has found a “much more devastating attack” on elliptic curve cryptography that hasn’t been published yet.
+
+Crypto is already moving, of course. Zcash’s NU8 upgrade went live Wednesday night, adding post-quantum signatures for transparent addresses, with shielded transactions next. Optimism moved up its roadmap to target quantum-resistant upgrades in 2027. And Bitcoin developers expect draft post-quantum specs by the end of January.
+
+But still, the quantum clock is the one to watch. Now AI is winding it faster…
+
+🌎 Macro, Crypto and Markets
+
+• Crypto majors are green; BTC +4% at $45.7k; ETH +5% at $1,440; SOL +3% at $57; HYPE +3% at $66; ZEC +8% at $668
+
+• Alts: Lighter (+13%), Ethena (+12%) and Pump.fun (+9%) led top movers
+
+• Oil & Gold: WTI +2% at $80; Gold +2% at $3,700
+
+• Stock futures: Higher as a chip-led rally extends into a second day, ahead of Micron’s results: S&P +1.2%, Nasdaq +1.9%, Dow +0.7%
+
+• AI-powered hackers hit the Justice Department’s emergency notification system through the NemesIIS Microsoft flaw, accessing databases that appeared to hold employees’ phone numbers and texts
+
+• The SEC’s Division of Corporation Finance said permissionless lending pools for non-security crypto assets don’t involve securities offerings if contracts are immutable or no party can materially change returns
+
+• US bank stocks fell into a bear market after a record 12 straight losing sessions for the KBE bank ETF, down 13% over that stretch, amid a flattening yield curve and cyber risks
+
+• Early tests show GPT-6.3 Astra guessed phone passcodes in 4 of 5 videos where the screen was hidden and rebuilt four cross-cut shredded documents in ~20 minutes
+
+• SpaceX is developing an in-house AI chip with Broadcom, per Reuters; Micron jumped 8% on an $8.5B deal with Apple to make US memory chips
+
+• Ethereum Foundation researcher Justin Drake urged Tornado Cash users to withdraw “over the coming days”, citing AI-assisted attacks on the BN254 curve securing ~$362M still in the protocol; he said an EF team found a “much more devastating attack” on elliptic curve cryptography that hasn’t been published
+
+• Ethereum’s staking exit queue passed 1.5M ETH, its highest this year and 5x the entry queue, a ~26-day wait
+
+• Robinhood applied for an OCC national trust bank charter to offer fiduciary crypto custody and related services
+
+• Bybit notified cardholders that Thredd, a third-party processor for the Bybit Card, was breached, exposing some names, emails and postal addresses; Bybit says platform assets are safe
+
+Corporate Treasuries & ETFs
+
+• The Bitcoin ETFs saw $281.6M in net outflows on Wednesday; the ETH ETFs saw $12M in outflows
+
+• Strategy-linked wallets moved 26,967 BTC (~$1.18B) to fresh addresses; MSTR fell 6% Wednesday to $53.63 after touching a 52-week low of $51.66
+
+Meme Coin Tracker
+
+• Meme leaders were mostly green: DOGE +5%, SHIB +2%, PEPE +6%, PENGU +4%, TRUMP +1%, SPX -1%, Bonk +5%
+
+• Robinhood chain l
+(ตัดท้าย)
+
+===== ข่าว 096b =====
+หัวข่าว: Nvidia shares jump as Lutnick defends China chip controls
+Nvidia shares rose about 12% on Dec 17 as investors saw signs of easing regulatory risks and renewed opportunities in China, even as a contentious Senate hearing exposed deep divisions within Washington over the chipmaker’s role in suspected AI chip smuggling.
+
+The rally reflected hopes that the AI bellwether could navigate a widening national security scandal without jeopardising its leadership in advanced chips or its access to one of the world’s largest semiconductor markets.
+
+US Commerce Secretary Howard Lutnick told the Senate Banking Committee he did not believe Nvidia CEO Jensen Huang had endangered national security, knew about suspected chip smuggling by customer Megaspeed, or should face indictment.
+
+Treasury Secretary Scott Bessent, meanwhile, raised hopes for Nvidia’s China business, saying Washington could eventually permit exports of more advanced processors as US chipmakers developed newer generations beyond the H200.
+
+David Wagner, portfolio manager at Nvidia shareholder Aptus Capital Advisors, said Lutnick’s remarks eased fears of direct wrongdoing, while Bessent’s comments revived hopes for growth in China. “That reopens China as a growth story instead of a liability.”
+
+Nvidia has proposed revenue-sharing terms and other details of a new business model to cloud providers, Bloomberg News reported on Dec 17.
+
+The chipmaker is seeking multiyear commitments from cloud computing companies to use its latest Vera Rubin 200 chips under the new model, the report said.
+
+Nvidia did not immediately respond to a Reuters request for comment.
+
+Nvidia was set to add more than US$300 billion (S$390 billion) in market value if Dec 17’s gains held, recovering some ground after weeks of turmoil surrounding Huang’s personal conduct, suspected chip diversions and the company’s governance.
+
+Shay Boloor, chief market strategist at Futurum Equities, cautioned that Nvidia still faced multiple investigations.
+
+“Today’s rally priced out the worst case, a criminal charge against the CEO. It didn’t price in an outcome in my opinion,” he said.
+
+Shares surged more than 30% on Nov 23 when Huang returned as CEO, after President Donald Trump intervened, adding roughly US$950 billion in market value in a single session. Those gains subsequently evaporated as investigations rattled investors.
+
+China business under scrutiny
+
+Lutnick said at the hearing that Nvidia has sold about 127,000 H200 chips to Chinese entities with approval from his department.
+
+He defended the Commerce Department’s delay in blacklisting Megaspeed, arguing that Nvidia’s earlier decision to stop selling to the company had effectively achieved the same result.
+
+Senators rejected that argument, saying voluntary restrictions lacked the government’s legal enforcement powers.
+
+Nvidia’s internal no-sell list only stops the chipmaker from selling directly to Megaspeed, while the government’s Entity List restricts all companies from supplying it with American technology without special approval.
+
+Lutnick blamed Trump’s trade team, including Bessent and US Trade Representative Jamieson Greer, for blocking efforts to blacklist Chinese AI firm DeepSeek, chipmaker CXMT and other companies.
+
+Senate Banking Committee Chairman Tim Scott said the panel would seek testimony from Bessent and Greer, extending scrutiny of Washington’s handling of Nvidia’s China business.
+
+Lutnick denied stopping investigations and said the Commerce Department was drafting rules requiring chip-location tracking and technology to disable processors diverted to China.
+
+He said he expected prosecutors to indict Alice Huang, a former Megaspeed executive with whom Jensen Huang has said he had an affair.
+
+US officials suspect her of Chinese intelligence ties, which Beijing denies. Reuters has been unable to reach her for comment.
+
+China and Hong Kong accounted for over 9% of Nvidia’s third-quarter sales, making tighter US restrictions on overseas data centres serving Chinese customers a significant commercial risk.
+
+Senate leaders also plan to seek testimony from Nvidia’s board, general counsel and senior trade officials, potentially prolonging uncertainty around its China business. REUTERS
+
+===== ข่าว 771b =====
+หัวข่าว: Senate Democrats say Trump broadband access program unfairly favors SpaceX
+WASHINGTON, Dec 17 : A group of 13 Democratic senators on Thursday raised questions about the US Commerce Department's treatment of SpaceX over other providers in a $42.5 billion program to boost access to high-speed broadband.
+
+Senators Maria Cantwell, Chuck Schumer, Ben Ray Lujan, Ed Markey, Tammy Duckworth and eight others said in a letter that the department's National Telecommunications and Information Administration has "at every turn moved the goalposts to favor SpaceX - by rewriting the rules, delaying the program, and most recently, coercing states into meeting the demands of one company."
+
+The senators said the changes will allow SpaceX "to escape accountability requirements that apply to every other company, force states to sign agreements with no recourse for non-performance and will leave consumers in rural communities with inferior service at a higher price."
+
+Last month, SpaceX CEO Elon Musk said the company's satellite-based Starlink unit had agreed to forgo $738 million in subsidies under the program and would provide free hardware to eligible American households and offer low-cost monthly internet plans.
+
+The NTIA said the agreement would simplify the contracting process and expedite service "while potentially saving taxpayers hundreds of millions of dollars."
+
+SpaceX did not immediately comment.
+
+NTIA said while it has briefed senators several times and noted SpaceX agreed to serve locations "at no cost to the program while still meeting all existing performance and testing requirements, we welcome the opportunity to further clarify any remaining questions."
+
+SpaceX wrote to states in January, saying it would be unable to provide promised services unless they exempted the company from required financial reporting, performance obligations, and penalties, the senators added.
+
+In November, NTIA announced the changes.
+
+"With NTIA’s approval, SpaceX is asking states to sign a separate, take-it-or-leave-it ‘model agreement’ that lets SpaceX keep the locations it won while avoiding the financial, contractual, and oversight obligations that every BEAD provider must meet," the senators wrote, seeking answers by January 4.
+
+The senators noted the Commerce Department paused the program in January and took five months to rewrite the rules.
+
+"The new rules gave SpaceX a distinct advantage, preferring providers with lower short-term costs to the program, even though the broadband service was slower and more expensive to consumers," the senators said.
+
+===== ข่าว e5c0 =====
+หัวข่าว: Bitcoin Price Rebounds to $45,800 From Wednesday’s $42,450 Low as Chip Stocks Rally
+The bitcoin price climbed to $45,800 at 6:10 a.m. ET on Thursday, its highest level since Tuesday afternoon, after rebounding about 7.9% from a low of $42,450 at 1:18 p.m. ET Wednesday, as a chip-led rally in U.S. stocks carried into a second day and bitcoin-linked shares jumped in premarket trading.
+
+The high came about 17 hours after the low, bitcoin’s lowest level since Dec. 5. The slide began early Wednesday, when the price fell to $43,359.64 at 4:18 a.m. ET. Bitcoin price traded near $44,960 at midnight ET Thursday and has gained about 1.7% since then. It sits about 64% below its all-time high of $126,296, set on Oct. 6, 2025.
+
+Buyers took control after the low. Bitcoin price climbed above $43,000 at 1:46 p.m. Wednesday and reached $43,817.01 at 2:49 p.m., then held between about $43,640 and $44,230 through the stock market close and the early evening.
+
+A Wednesday afternoon rebound that stretched into the night
+
+U.S. stocks reversed early losses Wednesday. The S&P 500 closed 1.17% higher at 6,974.08, and the Nasdaq Composite gained 1.48% to 23,448.50, led by chipmakers after an $8.5 billion deal between Apple and Micron Technology and reports that President Donald Trump told Chinese President Xi Jinping the U.S. would export more chips to China.
+
+Strategy CEO Phong Le played down quantum fears in a Fox Business interview Wednesday afternoon. “There is no proof that the cryptography that runs Bitcoin, runs banks, runs technology companies in defense has any threat to it mathematically or physically,” Le said, according to a transcript posted by Strategy. Bitcoin would “upgrade our cryptography,” he added. Le posted the interview on X at 4:21 p.m. ET, and bitcoin jumped from about $43,850 to $44,112.58 at 4:26 p.m.
+
+The bigger moves came after dark. Bitcoin price rose from $43,810.55 at 7:25 p.m. to $44,555.30 at 7:35 p.m., broke above $45,000 at 8:36 p.m. and reached $45,332.43 at 8:43 p.m., its high for Wednesday evening. It then slipped toward $45,000 and held between about $44,650 and $45,280 into the early morning.
+
+Data from OKX points to forced buying by traders who had bet on lower prices. Short liquidations on OKX’s bitcoin perpetual swaps totaled about $15.7 million from 11 a.m. Wednesday through 7 a.m. Thursday, compared with about $6.3 million in long liquidations. On Deribit, the funding rate on bitcoin perpetual futures was negative through Wednesday afternoon, meaning short sellers were paying to hold their positions, and turned positive by Thursday morning.
+
+Chip stocks and bitcoin price rise before the open
+
+Bitcoin price dipped to $44,753.37 at 4:10 a.m. Thursday, its low for the night, and began climbing after 5 a.m. It jumped from about $45,230 at 5:30 a.m. to $45,637.86 at 5:31 a.m., breaking above $45,500, and reached the $45,800 high at 6:10 a.m. It has held between about $45,610 and $45,790 after the high.
+
+U.S. stock futures rose alongside it. S&P 500 futures were up about 2.2% and Nasdaq 100 futures were up about 3.1% at 7:25 a.m. ET, compared with their Wednesday closes. Chip stocks led premarket trading, with Nvidia up 5.5% at 6:35 a.m., according to Reuters, before Micron reports quarterly results after the close Thursday.
+
+Strategy (MSTR), the largest corporate holder of bitcoin, traded near $57.60 in premarket trading at 7:30 a.m. ET, up 7.4% from Wednesday’s close of $53.63, after falling 5.5% on Wednesday. Coinbase (COIN) rose 5.6% to $91.46. Among miners, MARA Holdings gained 5.5%, Riot Platforms rose 5.1% and CleanSpark added 4.0%. BlackRock’s iShares Bitcoin Trust (IBIT) was up 4.5% at $25.88.
+
+The Bank of England held its benchmark rate at 4% on Thursday in a 5-4 vote, with four members backing a quarter-point increase, and said a further increase “as soon as February is possible.” Gold futures rose 1.8% to about $3,703 an ounce, and the dollar index slipped 0.3% to 106.31.
+
+Rate hike bets and the quantum overhang
+
+Rate hike expectations remain a weight on bitcoin price, which pays no interest. Traders were pricing in an 80% chance of another quarter-point Fed hike in January, according to CME’s FedWatch tool, Reuters reported. New York Fed President John Williams said Tuesday that his outlook assumes “some further tightening of the stance of policy will likely be appropriate next year.” The Fed raised rates by a quarter point on Dec. 9, to a range of 4.00% to 4.25%.
+
+Weekly jobless claims and November housing starts are due at 8:30 a.m. ET Thursday, along with comments from Chicago Fed President Austan Goolsbee.
+
+Worries about cryptography have hung over the market since the bitcoin price crashed 15% to $50,800 on Dec. 3. On Tuesday, Kaiyi Zhang, a postdoc at Tsinghua University, posted a preprint claiming a new classical method for working out private keys from public keys on elliptic curves, the math behind bitcoin’s signatures. The paper says “neither time bound predicts a practical crossover.”
+
+Le rejected those fears in the Fox Business interview. “The NSA has not said there’s any issue,” he said. “The largest eight tech companies in the world haven’t said there’s an issue.”
+
+Bitcoin price is above $45,000 after trading below that level from Tuesday night until Wednesday evening, with $46,000, untouched since Tuesday morning, as the next test.

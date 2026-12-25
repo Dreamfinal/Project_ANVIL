@@ -1,0 +1,150 @@
+{
+ "ข่าว": "3e87d7f85f",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://storage.googleapis.com/qurium/theelephant.info/2026-04-28-goonland-inside-the-political-exploitation-of-young-men.html",
+   "ผู้ออกเอกสาร": "The Elephant; บทความโดย Odipo Dev และ Tribeless Youth",
+   "ชื่อเอกสาร": "Goonland: Inside the Political Exploitation of Young Kenyan Men",
+   "วันที่เผยแพร่": "2026-04-28",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B2-1-storage.googleapis.com.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B2"
+  },
+  "S2": {
+   "url": "https://nscpeace.go.ke/",
+   "ผู้ออกเอกสาร": "National Steering Committee on Peacebuilding and Conflict Management (NSC)",
+   "ชื่อเอกสาร": "Home — Uwiano Platform for Peace @ 108",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B3-1-nscpeace.go.ke.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B3"
+  },
+  "S3": {
+   "url": "https://www.childrenservices.go.ke/node/120",
+   "ผู้ออกเอกสาร": "State Department for Children Services, Kenya",
+   "ชื่อเอกสาร": "Child HelpLine 116",
+   "วันที่เผยแพร่": "2025-07-02",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [],
+   "ดึง": "ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1032)> (curl ก็ดึงไม่ได้))",
+   "กิ่ง": "B3"
+  },
+  "S4": {
+   "url": "https://redcross.or.ke/programmes/youth/",
+   "ผู้ออกเอกสาร": "Kenya Red Cross Society",
+   "ชื่อเอกสาร": "Youth Development",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/กิ่ง-B3-3-redcross.or.ke.md"
+   ],
+   "ดึง": "ได้",
+   "กิ่ง": "B3"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "B2-1",
+   "หัวข้อ": "ค่าจ้างตามประเภทภารกิจ",
+   "ข้อความ": "OdipoDev รายงานจากการสัมภาษณ์ชายหนุ่มเคนยาอายุ 18–30 ปีว่า งานมีตั้งแต่ก่อกวนการประชุมและทำให้เกิดเหตุชุลมุน ไปจนถึงทำร้ายผู้ประท้วงและยึดที่ดิน ส่วนงานเฉพาะทางที่ผู้ให้สัมภาษณ์เรียกว่า “สังหารคน” อาจได้ค่าจ้างสูงกว่า แต่รายงานไม่ได้ระบุตัวเลขแยกตามประเภทงาน",
+   "แหล่ง": "S1",
+   "คำยก": "The work involves “disturbing” rival meetings, “causing fracas,” “beating protesters,” and land-grabbing. For specialized tasks, like what goons call “slaughtering people,” the pay can be higher.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B2"
+  },
+  {
+   "รหัส": "B2-2",
+   "หัวข้อ": "ความเสี่ยงและข้อจำกัดการช่วยเหลือ",
+   "ข้อความ": "รายงานของ OdipoDev ระบุว่าไม่มีประกันหรือหลักประกันความปลอดภัย และยกคำบอกเล่าถึงผู้ร่วมงานที่ถูกผู้ประท้วงจับและเสียชีวิต ผู้ให้สัมภาษณ์กล่าวด้วยว่าเมื่อถูกจับหรือบาดเจ็บ ผู้รับงานต้องจัดการตัวเอง รายงานไม่ได้ให้ตัวเลขความเสี่ยงหรือประเมินโอกาสเกิดเหตุ",
+   "แหล่ง": "S1",
+   "คำยก": "There is no insurance, no safety net. Dennis recounts fatal incidents during community disputes and protests.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B2"
+  },
+  {
+   "รหัส": "B2-3",
+   "หัวข้อ": "ช่วงเวลาและกลุ่มผู้ให้ข้อมูล",
+   "ข้อความ": "OdipoDev ระบุว่าการสัมภาษณ์ชายหนุ่มชาวเคนยาอายุ 18–30 ปีดำเนินในช่วงหลายสัปดาห์ของเดือนกันยายนและตุลาคม 2025 ข้อมูลจึงเป็นคำให้สัมภาษณ์ในช่วงเวลาดังกล่าว ไม่ใช่อัตราค่าจ้างปัจจุบัน",
+   "แหล่ง": "S1",
+   "คำยก": "Over weeks in September and October 2025, Odipodev conducted a series of interviews with young Kenyan men aged 18-30.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B2"
+  },
+  {
+   "รหัส": "B3-1",
+   "หัวข้อ": "ช่องทางรายงานความขัดแย้ง",
+   "ข้อความ": "National Steering Committee on Peacebuilding and Conflict Management ระบุว่า Uwiano Platform for Peace เป็นช่องทางสาธารณะเพื่อสนับสนุนการสร้างสันติภาพและป้องกันความขัดแย้ง รับรายงานผ่านแบบฟอร์มออนไลน์ อีเมล SMS 108 และ WhatsApp 0773111507 โทรศัพท์สำนักงาน +254-20-343462/8 หรือ 343514/39; หน้าเว็บไม่ได้ระบุบริการคุ้มครองเฉพาะบุคคลหรือการรักษาความลับ",
+   "แหล่ง": "S2",
+   "คำยก": "Uwiano Platform for Peace @ 108 is a public platform to engage Kenyans in adding their voice to peacebuilding efforts in Kenya.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B3"
+  },
+  {
+   "รหัส": "B3-3",
+   "หัวข้อ": "บริการด้านเยาวชนและสันติภาพ",
+   "ข้อความ": "Kenya Red Cross Society ระบุว่าหน่วยพัฒนาเยาวชนทำงานด้านการดำรงชีพ การป้องกันความขัดแย้ง สุขภาพจิต และมีศูนย์เยาวชน 24 แห่งทั่วมณฑลต่าง ๆ หน้าเว็บให้โทร +254 703 037 000 เพื่อสอบถาม แต่ไม่ได้ยืนยันว่าเป็นสายช่วยเหลือฉุกเฉินหรือบริการเฉพาะสำหรับผู้ถูกชักชวนทางการเมือง",
+   "แหล่ง": "S4",
+   "คำยก": "The Kenya Red Cross Society (KRCS) prioritizes youth engagement by establishing a Youth Development Department",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง",
+   "กิ่ง": "B3"
+  }
+ ],
+ "กิ่ง": [
+  {
+   "รหัส": "B2",
+   "คำถาม": "นอกจากตำแหน่งของผู้ว่าจ้างแล้ว ประเภทภารกิจทำให้ค่าจ้างหรือความเสี่ยงของคนรับงานต่างกันอย่างไร?",
+   "ความต้องการแฝง": "ประเมินว่าค่าจ้างที่รายงานบอกอะไรเกี่ยวกับรายได้และความเสี่ยงของงานแต่ละแบบ ก่อนตัดสินใจรับงาน",
+   "ผล": "ได้บางส่วน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [
+    "B2-1",
+    "B2-2",
+    "B2-3"
+   ],
+   "คำค้นที่ใช้": [
+    "Goonland Kenya goons payment by task type risk interview report",
+    "Odipo Dev Goonland task payment types risks young Kenyan men interviews"
+   ],
+   "ช่องว่าง": "รายงานไม่ได้ระบุจำนวนเงินตามประเภทภารกิจ และไม่ได้วัดระดับหรือโอกาสเกิดความเสี่ยงเป็นตัวเลข; ข้อมูลมาจากบทสัมภาษณ์ที่รายงานระบุช่วงอายุและเวลา แต่หน้าที่ตรวจไม่ระบุจำนวนผู้ให้สัมภาษณ์",
+   "ตอบแล้วเมื่อ": "พบรายงานหรือคำให้สัมภาษณ์ที่ระบุประเภทภารกิจและหลักฐานเรื่องค่าจ้างหรือความเสี่ยง พร้อมช่วงเวลาของข้อมูล กลุ่มผู้ให้สัมภาษณ์ และข้อจำกัดของการศึกษา หากไม่มีการแจกแจงตามประเภทภารกิจ ให้ระบุว่าเอกสารไม่ตอบคำถามนี้ โดยไม่อนุมานความเสี่ยงจากตำแหน่งผู้จ้างเพียงอย่างเดียว"
+  },
+  {
+   "รหัส": "B3",
+   "คำถาม": "ถ้าเยาวชนถูกชักชวนให้เข้ากลุ่มหรือสนับสนุนนักการเมือง มีหน่วยงานหรือช่องทางช่วยเหลือที่ปลอดภัยและตรวจสอบได้ที่ไหนบ้าง?",
+   "ความต้องการแฝง": "รู้ว่าจะขอความช่วยเหลือหรือหาทางออกอย่างปลอดภัยได้จากที่ใด หากกำลังถูกชักชวนหรือกดดัน",
+   "ผล": "ได้บางส่วน",
+   "คำตอบสั้น": "",
+   "ข้อเท็จจริง": [
+    "B3-1",
+    "B3-3"
+   ],
+   "คำค้นที่ใช้": [
+    "Kenya official youth support services political violence recruitment safe help; Kenya youth protection support organization contact",
+    "Kenya government youth protection helpline support services political violence",
+    "site:childrenservices.go.ke Kenya child helpline 116 counselling protection services youth",
+    "Kenya youth helpline 1190 LVCT official youth support hotline",
+    "Kenya peacebuilding youth support contact official organization violence prevention youth"
+   ],
+   "ช่องว่าง": "ไม่พบช่องทางที่เอกสารยืนยันว่าออกแบบมาเพื่อช่วยเหลือเยาวชนผู้ใหญ่ที่ถูกชักชวนหรือกดดันให้เข้าร่วมความรุนแรงทางการเมืองโดยเฉพาะ; Uwiano รับรายงานเหตุด้านสันติภาพแต่ไม่ระบุการคุ้มครองผู้รายงานหรือการรักษาความลับ ส่วน 116 จำกัดบริการหลักไว้ที่เด็ก",
+   "ตอบแล้วเมื่อ": "พบเอกสารหรือหน้าข้อมูลที่ระบุผู้ออกหรือผู้ให้บริการในเคนยา ช่องทางติดต่อที่ยังใช้ได้ และบริการที่ครอบคลุมเยาวชนซึ่งถูกชักชวนหรือกดดัน พร้อมระบุข้อจำกัดด้านกลุ่มผู้รับบริการหรือพื้นที่ หากข้อมูลไม่ครอบคลุมกรณีนี้ ให้ระบุว่าไม่พบช่องทางที่ยืนยันได้"
+  }
+ ],
+ "ดึงไม่ได้": [
+  {
+   "url": "https://www.childrenservices.go.ke/node/120",
+   "เหตุ": "ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1032)> (curl ก็ดึงไม่ได้))"
+  }
+ ]
+}

@@ -1,0 +1,141 @@
+{
+  "ข่าว": "7bfb5e196c",
+  "ลิงก์ข่าว": "https://www.straitstimes.com/asia/east-asia/japan-enacts-2-year-food-tax-cut-cash-aid-amid-rising-prices",
+  "เว็บต้นทาง": "straitstimes.com",
+  "ไฟล์เดิม": "straitstimes-7bfb5e196c.md",
+  "ชื่อที่ห้ามเอ่ย": [
+    "ryt9",
+    "อินโฟเควสท์",
+    "infoquest",
+    "straitstimes",
+    "straitstimes.com",
+    "The Straits Times"
+  ],
+  "ผ่าน": true,
+  "บัตรคิว": "คิวข",
+  "เหตุผลบัตรคิว": "ผ่านด่าน แต่ไม่ติดกระแส และ News Value ข้ออื่นมีไม่ถึง 3 ข้อ (ทันเวลา, ขัดแย้ง)",
+  "คิว": "QB2 · คิวข",
+  "News Value": {
+    "ผลกระทบ": {
+      "มี": true,
+      "การขยับ": [
+        {
+          "ตัวขับ": "นโยบาย",
+          "ชนิด": "ราคา ภาษี ค่าธรรมเนียม หรือกฎที่มีคนตั้ง",
+          "ตรงหัวข่าว": true,
+          "ถึงใคร": "คนหรือหน่วยงานในประเทศอื่นเท่านั้น",
+          "เปอร์เซ็นต์": null,
+          "ค่าก่อน": 8,
+          "ค่าหลัง": 1,
+          "ขยับเท่าไร": null,
+          "ขึ้นหรือลง": "ลง",
+          "เกิดแล้ว": false,
+          "ตัดสินใจทำแล้ว": true,
+          "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+          "เป็นสถิติการซื้อขาย": false,
+          "ช่วงเวลา": "ข่าวไม่บอก",
+          "ยกคำ": "TOKYO – Japan’s Parliament passed a bill on Dec 14 to cut the consumption tax on food to 1% from 8% for two years starting in April 2027 and introduce income-based cash benefits to ease the burden of rising prices.",
+          "สถานะ": "ผู้มีอำนาจตัดสินใจทำแล้ว",
+          "ขนาด %": 87.5,
+          "ไม่นับเพราะ": "ไม่ถึงคนไทยจำนวนมากหรือนักลงทุนไทย (ถึง: คนหรือหน่วยงานในประเทศอื่นเท่านั้น)"
+        },
+        {
+          "ตัวขับ": "นโยบาย",
+          "ชนิด": "ราคา ภาษี ค่าธรรมเนียม หรือกฎที่มีคนตั้ง",
+          "ตรงหัวข่าว": true,
+          "ถึงใคร": "คนหรือหน่วยงานในประเทศอื่นเท่านั้น",
+          "เปอร์เซ็นต์": null,
+          "ค่าก่อน": null,
+          "ค่าหลัง": null,
+          "ขยับเท่าไร": null,
+          "ขึ้นหรือลง": "ข่าวไม่บอก",
+          "เกิดแล้ว": false,
+          "ตัดสินใจทำแล้ว": true,
+          "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+          "เป็นสถิติการซื้อขาย": false,
+          "ช่วงเวลา": "ข่าวไม่บอก",
+          "ยกคำ": "TOKYO – Japan’s Parliament passed a bill on Dec 14 to cut the consumption tax on food to 1% from 8% for two years starting in April 2027 and introduce income-based cash benefits to ease the burden of rising prices.",
+          "สถานะ": "ผู้มีอำนาจตัดสินใจทำแล้ว",
+          "ขนาด %": null,
+          "ไม่นับเพราะ": "ไม่ถึงคนไทยจำนวนมากหรือนักลงทุนไทย (ถึง: คนหรือหน่วยงานในประเทศอื่นเท่านั้น)"
+        }
+      ],
+      "ชนิดที่เก็บ": {
+        "กฎหรือบทลงโทษตลาดหุ้นไทย": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "บริษัทเทคระดับโลก": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "ราคาตลาดขยับเกิน 2% ในวันเดียว": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        },
+        "บริการล่มหรือข้อมูลผู้ใช้รั่ว": {
+          "มี": false,
+          "ยกคำ": "",
+          "เป็นเรื่องหลักของข่าว": false
+        }
+      }
+    },
+    "ทันเวลา": {
+      "มี": true,
+      "เวลาข่าว": "2026-12-14 13:28 (เวลาไทย · เผยแพร่)"
+    },
+    "โดดเด่น": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ขัดแย้ง": {
+      "มี": true,
+      "ยกคำ": "The bill cleared the more powerful House of Representatives on Nov 6, with all opposition parties voting against it."
+    },
+    "ผิดจากที่มีคนคาดไว้": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "ความสนใจของคน": {
+      "มี": false,
+      "ยกคำ": ""
+    },
+    "กระแส": {
+      "มี": false,
+      "เรื่อง": []
+    }
+  },
+  "มีที่มา": {
+    "มี": true,
+    "ยกคำ": "The consumption tax cut marks the first reduction since the levy was introduced in 1989. The government says the measures will effectively eliminate eligible households’ entire tax burden."
+  },
+  "นโยบาย": {
+    "ชนิด": "เงินรัฐในโครงการ",
+    "ยกคำ": "TOKYO – Japan’s Parliament passed a bill on Dec 14 to cut the consumption tax on food to 1% from 8% for two years starting in April 2027 and introduce income-based cash benefits to ease the burden of rising prices.",
+    "เรื่องหลัก": {
+      "ยกคำ": "TOKYO – Japan’s Parliament passed a bill on Dec 14 to cut the consumption tax on food to 1% from 8% for two years starting in April 2027 and introduce income-based cash benefits to ease the burden of rising prices.",
+      "ขั้น": "ทำแล้วหรือประกาศผลแล้ว"
+    },
+    "วงเงิน": {
+      "มี": true,
+      "ยกคำ": "The tax cut is expected to cost about 10 trillion yen (S$80.3 billion) over two years, but the government has yet to identify whether or how it will recoup the lost revenue."
+    },
+    "ทองคำ": false,
+    "เหตุกับผู้ใช้": {
+      "เกิดอะไร": "ไม่มี",
+      "ผู้ใช้คือใคร": "ไม่มีผู้ใช้ทั่วไป",
+      "ท่อน": 0,
+      "ยกคำ": ""
+    },
+    "โปรแกรมตัดสินเอง": "",
+    "ผล": "เก็บ",
+    "เหตุ": ""
+  },
+  "เส้นราคาตลาด %": 2.0,
+  "title": "Japan enacts 2-year food tax cut, cash aid amid rising prices",
+  "เรื่องเดียวกับ": "",
+  "มีอะไรใหม่": ""
+}

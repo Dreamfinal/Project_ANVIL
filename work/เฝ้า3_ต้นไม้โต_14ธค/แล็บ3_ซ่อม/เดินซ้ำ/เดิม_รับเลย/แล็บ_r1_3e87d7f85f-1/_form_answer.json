@@ -1,0 +1,116 @@
+{
+  "port": "ผลกิ่ง",
+  "record": {
+    "กิ่ง": [
+      {
+        "รหัส": "B5",
+        "ผล": "ได้คำตอบ",
+        "คำตอบสั้น": "ผู้วิจัยคัดบัญชีสาธารณะ 8 บัญชีด้วยเกณฑ์ 4 ด้าน ตรวจวิดีโอ 693 รายการและโพสต์ภาพ 62 รายการ และสัมภาษณ์คนที่ระบุว่าเป็น goons 10 คน หลักฐานนี้ช่วยแสดงรูปแบบการนำเสนอตัวตน การข่มขู่ และการหางานของบัญชีที่เข้าเกณฑ์ แต่ใช้แทนเยาวชนเคนยาหรือเครือข่าย goons ทั้งหมดไม่ได้ การรวมบัญชีไว้ในการศึกษาไม่ได้ยืนยันว่ามีการกระทำผิด ได้รับการสนับสนุนทางการเมือง หรือได้รับเงิน",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "เกณฑ์และขอบเขตตัวอย่าง",
+            "ข้อความ": "The Guardian รายงานว่าผู้วิจัยค้นหาบัญชีตามสัญญาณ 4 ด้าน ได้แก่ การข่มขู่หรือคุกคาม ความเชื่อมโยงทางการเมือง การเรียกตนเองว่า goons หรือคำใกล้เคียง และการระดมคนอย่างเป็นระบบ แล้วพบบัญชีสาธารณะ 8 บัญชี ตรวจวิดีโอ 693 รายการ โพสต์ภาพ 62 รายการ และสัมภาษณ์ goons 10 คน จึงเป็นการศึกษาบัญชีที่เข้าเกณฑ์และคำสัมภาษณ์ ไม่ใช่การสำรวจเยาวชนเคนยาทั้งหมด",
+            "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+            "คำยก": "The authors searched for TikTok accounts featuring people exhibiting four behaviours: threats and intimidation, political connection, self-identification as goons or a variant of the word, and organised mobilisation.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ข้อจำกัดในการเหมารวม",
+            "ข้อความ": "Nation Media Group ระบุว่าการศึกษาไม่ใช่การสำรวจเครือข่าย goons ทั้งหมดในเคนยา และการมีบัญชีอยู่ในงานวิจัยไม่ได้พิสูจน์ว่ามีการกระทำผิด ได้รับการสนับสนุนทางการเมือง หรือได้รับเงิน",
+            "url": "https://www.thecitizen.co.tz/kenya/news/how-goons-use-social-media-to-fuel-political-violence--11248758",
+            "คำยก": "the study is not a census of Kenya’s goon networks and that inclusion in the research is not proof of criminal conduct, political sponsorship or payment.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "ขอบเขตของตัวเลขการเข้าถึง",
+            "ข้อความ": "Nation Media Group ระบุว่ายอดดูที่รายงานเป็นยอดสะสม ไม่ใช่จำนวนผู้ชมที่ไม่ซ้ำกัน และยอดถูกใจโปรไฟล์ไม่ใช่หลักฐานว่าประชาชนสนับสนุนกลุ่ม",
+            "url": "https://www.thecitizen.co.tz/kenya/news/how-goons-use-social-media-to-fuel-political-violence--11248758",
+            "คำยก": "these figures do not represent unique viewers or public endorsement.",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "Goonland Part 2 methodology eight TikTok accounts limitations interviews Kenya",
+          "site:odipodev.org \"Goonland Part 2\"",
+          "Odipo Dev Goonland Part 2 report pdf TikTok 8 accounts methodology",
+          "\"Goonland Part 2: How Kenya’s Market for Political Violence Moved Online\""
+        ],
+        "ช่องว่าง": "รายงานที่เปิดผ่านลิงก์จาก The Guardian เป็น PDF ที่เครื่องมือเปิดไม่ได้ จึงอ้างคำอธิบายวิธีวิจัยและข้อจำกัดจากรายงานข่าวที่รายงานข้อมูลของ Odipo Dev; หลักฐานที่ตรวจไม่บอกว่าตัวอย่างสะท้อนสัดส่วนหรือประสบการณ์ของเยาวชนเคนยาทั้งหมดได้มากเพียงใด."
+      },
+      {
+        "รหัส": "B4",
+        "ผล": "ได้คำตอบ",
+        "คำตอบสั้น": "TikTok ระบุว่าตรวจเนื้อหาที่ Odipo Dev ส่งให้ และลบโพสต์หรือบัญชีบางส่วนที่ละเมิดแนวทางชุมชน โฆษกกล่าวว่าแพลตฟอร์มห้ามคำขู่ เนื้อหาที่เชิดชูความรุนแรง หรือส่งเสริมอาชญากรรมที่อาจทำอันตราย และจะรายงานต่อหน่วยงานบังคับใช้กฎหมายเมื่อพบภัยคุกคามต่อชีวิตหรือการบาดเจ็บร้ายแรงที่เฉพาะเจาะจง น่าเชื่อถือ และใกล้จะเกิด",
+        "ข้อเท็จจริง": [
+          {
+            "หัวข้อ": "การจัดการบัญชีและโพสต์",
+            "ข้อความ": "The Guardian รายงานว่า TikTok ตรวจเนื้อหาจากผลการศึกษาที่ส่งให้ และลบโพสต์กับบัญชีที่ละเมิดแนวทางชุมชน โดยโฆษกกล่าวว่าแพลตฟอร์มไม่อนุญาตคำขู่ เนื้อหาที่เชิดชูความรุนแรง หรือส่งเสริมอาชญากรรมที่อาจทำอันตราย",
+            "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+            "คำยก": "TikTok said it had reviewed content from the study’s findings and has removed posts and accounts that breached its community guidelines.",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "เกณฑ์รับมือภัยคุกคามเร่งด่วน",
+            "ข้อความ": "โฆษก TikTok ระบุว่า หากพบภัยคุกคามต่อชีวิตหรือการบาดเจ็บทางกายร้ายแรงที่เฉพาะเจาะจง น่าเชื่อถือ และใกล้จะเกิด แพลตฟอร์มจะรายงานต่อหน่วยงานบังคับใช้กฎหมายที่เกี่ยวข้องโดยเร็ว",
+            "url": "https://www.thecitizen.co.tz/kenya/news/how-goons-use-social-media-to-fuel-political-violence--11248758",
+            "คำยก": "Where we identify a specific, credible and imminent threat to human life or serious physical injury, we report it promptly to the relevant law enforcement authorities,",
+            "ชนิด": "ข้อเท็จจริง"
+          },
+          {
+            "หัวข้อ": "คำยืนยันจาก Odipo Dev เรื่องการดำเนินการ",
+            "ข้อความ": "Darius Okolla แห่ง OdipoDev กล่าวว่าบัญชีบางส่วนที่นักวิจัยแชร์ให้ TikTok ถูกแพลตฟอร์มดำเนินการ แต่รายงานข่าวไม่ได้แจกแจงว่าบัญชีหรือโพสต์ใดถูกจัดการ หรือถูกลบด้วยเหตุผลเฉพาะใด",
+            "url": "https://www.thecitizen.co.tz/kenya/news/how-goons-use-social-media-to-fuel-political-violence--11248758",
+            "คำยก": "TikTok took action against some of the accounts shared by the researcher.",
+            "ชนิด": "ข้อเท็จจริง"
+          }
+        ],
+        "คำค้นที่ใช้": [
+          "TikTok response Odipo Dev Goonland Kenya accounts removed community guidelines"
+        ],
+        "ช่องว่าง": "ไม่พบรายละเอียดสาธารณะที่ระบุว่าบัญชีหรือโพสต์ใดถูกลบ วันใด หรือเหตุผลเฉพาะของแต่ละกรณี; คำชี้แจงที่พบเป็นคำกล่าวทั่วไปของโฆษกและคำรายงานของ Odipo Dev ผ่าน Nation Media Group."
+      }
+    ],
+    "ต้นฉบับ": [
+      {
+        "กิ่ง": "B5",
+        "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+        "แหล่ง": "The Guardian",
+        "ชื่อเอกสาร": "Goons for hire: gangs using TikTok to advertise services to Kenyan politicians",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "Kenyan gangs recruited by politicians",
+        "คำปิดท้าย": "we remove content that violates our community guidelines."
+      },
+      {
+        "กิ่ง": "B5",
+        "url": "https://www.thecitizen.co.tz/kenya/news/how-goons-use-social-media-to-fuel-political-violence--11248758",
+        "แหล่ง": "Nation Media Group (เผยแพร่ผ่าน The Citizen)",
+        "ชื่อเอกสาร": "How goons use social media to fuel political violence",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "For years, the business of political violence",
+        "คำปิดท้าย": "during the election period."
+      },
+      {
+        "กิ่ง": "B4",
+        "url": "https://www.theguardian.com/world/2026/dec/14/violent-political-gangs-in-kenya-use-tiktok-to-advertise-their-services",
+        "แหล่ง": "The Guardian",
+        "ชื่อเอกสาร": "Goons for hire: gangs using TikTok to advertise services to Kenyan politicians",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "Kenyan gangs recruited by politicians",
+        "คำปิดท้าย": "we remove content that violates our community guidelines."
+      },
+      {
+        "กิ่ง": "B4",
+        "url": "https://www.thecitizen.co.tz/kenya/news/how-goons-use-social-media-to-fuel-political-violence--11248758",
+        "แหล่ง": "Nation Media Group (เผยแพร่ผ่าน The Citizen)",
+        "ชื่อเอกสาร": "How goons use social media to fuel political violence",
+        "วันที่เผยแพร่": "2026-12-14",
+        "ชนิดแหล่ง": "ทุติยภูมิ",
+        "คำขึ้นต้น": "For years, the business of political violence",
+        "คำปิดท้าย": "during the election period."
+      }
+    ]
+  }
+}

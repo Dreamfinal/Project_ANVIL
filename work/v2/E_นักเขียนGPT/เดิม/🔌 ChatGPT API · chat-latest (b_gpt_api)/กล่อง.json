@@ -1,0 +1,61 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_gpt_api",
+  "label": "🔌 ChatGPT API · chat-latest",
+  "kind": "box",
+  "group": "นักเขียน ChatGPT",
+  "inputs": [
+   "หลักฐาน",
+   "โจทย์"
+  ],
+  "outputs": [
+   "ผลงาน",
+   "พักงาน"
+  ],
+  "type": "api",
+  "files": [],
+  "places": {},
+  "agent": null,
+  "locked_by": null,
+  "base": {
+   "node": "7d8811cf2a2e409bb0fef3efe4e9a0fc6343fe08301181f714913d5d82f0225c",
+   "agent": null
+  }
+ },
+ "node": {
+  "id": "b_gpt_api",
+  "kind": "box",
+  "parent": "g_gpt",
+  "label": "🔌 ChatGPT API · chat-latest",
+  "x": 399,
+  "y": 80,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "หลักฐาน"
+   },
+   {
+    "id": "brief",
+    "name": "โจทย์"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "out",
+    "name": "ผลงาน"
+   },
+   {
+    "id": "rest",
+    "name": "พักงาน"
+   }
+  ],
+  "executor": {
+   "type": "api",
+   "provider": "openai",
+   "model": "chat-latest"
+  },
+  "detail": "Server ยิง OpenAI เอง (โจทย์จาก 📝 โจทย์ทีม + ไฟล์ของข่าว) · รันได้เฉพาะหัวหน้าและแอดมิน · เจ้าของกด 💰 อนุญาต ก่อนใช้",
+  "on_fail": "rest"
+ }
+}

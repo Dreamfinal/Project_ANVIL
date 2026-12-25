@@ -1,0 +1,17 @@
+# ---- ประโยคที่ต่อท้ายด้วยการเทียบกับลำต้น "… +2.52% สูงกว่ากลุ่มธนาคารที่ลดลง 0.23% [T2]" (ข่าว Puma 16 ธ.ค. 2569)
+# ตัวเลขท้ายมาจากข้อ T ที่อ้างไว้เอง ไม่ใช่จากหน้านี้ หน้านี้จึงยืนยันไม่ได้ และข้อดีทั้งข้อถูกระงับ → เก็บเฉพาะส่วนของหน้านี้
+# นักเขียนมีข้อ T อยู่แล้ว เทียบเองได้ · ตัดเฉพาะเมื่อเลขทุกตัวในหางอยู่ในข้อ T นั้นจริง
+_HANG = re.compile(r"\s+(?:(?:ซึ่ง|โดย|แต่|และ)\s*)?(?:(?:เมื่อ)?เทียบกับ|สูงกว่า|ต่ำกว่า|ดีกว่า|แย่กว่า|มากกว่า|น้อยกว่า|ขณะที่)")
+
+
+def own_part(text: str) -> str:
+    cite = re.search(r"\s*\[(T\d+)\]\s*\.?\s*$", text)
+    if not cite:
+        return text
+    body = text[:cite.start()]
+    base = next((f["ข้อความ"] for f in (trunk or {}).get("ข้อเท็จจริง", []) if f["รหัส"] == cite[1]), "")
+    for m in reversed(list(_HANG.finditer(body))):
+        head, tail = body[:m.start()].strip(), body[m.start():]
+        if len(head) >= 30 and re.search(r"\d", tail):
+            return head if base and not uncovered(tail, base) else text
+    return text

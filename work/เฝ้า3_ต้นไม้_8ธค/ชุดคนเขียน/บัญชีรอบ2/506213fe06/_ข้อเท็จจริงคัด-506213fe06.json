@@ -1,0 +1,59 @@
+{
+ "ข่าว": "506213fe06",
+ "หมวด": "stocks",
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "NVIDIA ระบุว่าไม่สามารถยื่นรายงาน 10-Q สำหรับไตรมาสสิ้นสุด 25 ต.ค. 2026 ภายในกำหนดได้โดยไม่ต้องใช้ความพยายามหรือค่าใช้จ่ายเกินควร",
+   "แหล่ง": "S1",
+   "คำยก": "NVIDIA Corporation, or NVIDIA, is unable to file its Quarterly Report on Form 10-Q for the quarterly period ended October 25, 2026, by the prescribed due date without unreasonable effort or expense because of the circumstances described below.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "NVIDIA ระบุว่าพบจุดอ่อนที่มีนัยสำคัญในระบบควบคุมการรายงานทางการเงิน รวมถึงสภาพแวดล้อมการควบคุมที่ผู้บริหารระดับสูงกำหนดน้ำเสียงจากเบื้องบนไม่เหมาะสม",
+   "แหล่ง": "S1",
+   "คำยก": "NVIDIA identified material weaknesses in its internal control over financial reporting, or ICFR, relating to the following: … NVIDIA did not design and maintain an effective control environment as senior management failed to set an appropriate tone at the top.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "NVIDIA ระบุว่ากำลังประเมินการส่งสินค้าควบคุมบางรายการในไต้หวันใหม่ เพื่อพิจารณาการปฏิบัติตามกฎสหรัฐฯ และผลต่อบัญชี การรายงานทางการเงิน และการควบคุม",
+   "แหล่ง": "S1",
+   "คำยก": "NVIDIA is re-evaluating certain shipments of controlled products in Taiwan for compliance with U.S. rules and regulations, and any associated accounting, financial reporting and control implications.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "NVIDIA ระบุว่าจะต้องใช้เวลาเพิ่มเติมจัดทำรายงาน 10-Q และตั้งใจยื่นภายในช่วงเวลาขยายตามกฎ",
+   "แหล่ง": "S1",
+   "คำยก": "As a result of the above, NVIDIA will need additional time to complete the preparation of its Form 10-Q for the fiscal quarter ended October 25, 2026 and intends to file its Form 10-Q within the extension period.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ],
+ "ตัดทิ้ง": [
+  {
+   "รหัสที่ตอบ": "T2",
+   "แหล่ง": "S1",
+   "ข้อความ": "NVIDIA ระบุว่าคณะกรรมการเริ่มการสอบสวนอิสระเมื่อ 8 พ.ย. 2026 หลังมีรายงานในสื่อ เพื่อตรวจสอบความสัมพันธ์ของประธานเจ้าหน้าที่บริหารกับอดีตผู้บริหารและการละเมิดกฎหมายหรือนโยบายที่อาจเกี่ยวข้อง",
+   "เหตุ": "คำยกยาวเกิน 400 ตัวอักษร"
+  }
+ ],
+ "ด่านกลาง": {
+  "คำยกตรง": 4,
+  "ทาง ก": "ผ่าน",
+  "ทาง ข": "ผ่าน"
+ },
+ "แหล่งที่แนบให้อ่าน": [
+  "S1",
+  "S2"
+ ]
+}

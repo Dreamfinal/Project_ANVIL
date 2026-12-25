@@ -1,0 +1,76 @@
+{
+ "type": "object",
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ผ่าน",
+    "แก้ตัวเลข",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "properties": {
+    "mismatches": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "paragraph": {
+        "type": "integer",
+        "description": "0 คือพาดหัว · 1 ขึ้นไปคือลำดับย่อหน้า"
+       },
+       "text": {
+        "type": "string",
+        "description": "ข้อความที่ผิด คัดมาตรงตัวจากข่าว"
+       },
+       "file_says": {
+        "type": "string",
+        "description": "แฟ้มข้อเท็จจริงเขียนไว้ว่าอะไร พร้อมรหัสบัตร"
+       },
+       "card_id": {
+        "type": "string",
+        "description": "รหัสบัตรที่ใช้เทียบ · ถ้าแฟ้มไม่มีเรื่องนี้เลยให้เป็นข้อความว่าง"
+       }
+      },
+      "required": [
+       "paragraph",
+       "text",
+       "file_says",
+       "card_id"
+      ],
+      "additionalProperties": false
+     },
+     "description": "ทุกจุดที่ไม่ตรงแฟ้ม · ผ่านเมื่อรายการว่าง"
+    },
+    "reason": {
+     "type": "string",
+     "description": "สรุปผลตรวจสั้นๆ"
+    },
+    "hold_reason": {
+     "type": "string",
+     "description": "เหตุผลเมื่อส่งพักงาน · ถ้าไม่ได้พักให้เป็นข้อความว่าง"
+    }
+   },
+   "required": [
+    "mismatches",
+    "reason",
+    "hold_reason"
+   ],
+   "additionalProperties": false
+  },
+  "values": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "port",
+  "record",
+  "values"
+ ],
+ "additionalProperties": false
+}

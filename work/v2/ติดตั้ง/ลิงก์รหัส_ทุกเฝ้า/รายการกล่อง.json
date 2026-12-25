@@ -1,0 +1,680 @@
+{
+ "tick": [
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_y2fcil971",
+   "label": "1.1 นักเจาะ · central-bank",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_889bf9194c38a6f0",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_qf5324971",
+   "label": "1.2 นักเจาะ · economic-data",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_7b5e34ec2ad0d703",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_614h5v971",
+   "label": "1.3 นักเจาะ · economy",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_59928e90bcf3788f",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_a0jxzj971",
+   "label": "1.4 นักเจาะ · forex",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_1984583090ead02e",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_cboq5a971",
+   "label": "1.5 นักเจาะ · commodity",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_92583ca81dfab758",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_yx9xmk971",
+   "label": "1.6 นักเจาะ · stock-market",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_6e724d7417fd3807",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_o74ij7971",
+   "label": "1.7 นักเจาะ · stocks",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_236a292b77d6b8de",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_9xdtqi971",
+   "label": "1.8 นักเจาะ · crypto",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_95574956e31e1fbd",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_uinmthd1f",
+   "label": "1.9 นักเจาะ · investment",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_aa573d3b2413f758",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_i992vdd1f",
+   "label": "1.10 นักเจาะ · geopolitics",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_7f3167407e7a0e8d",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_1wdujmd1f",
+   "label": "1.11 นักเจาะ · people",
+   "group": "1 · นักเจาะข่าว 11 หมวด",
+   "agent": "ag_51601bd9e4e1b943",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_cvbp7ee89",
+   "label": "2.1 นักตรวจตัวเลข",
+   "group": "2 · ตรวจตัวเลขและหลักฐาน",
+   "agent": "ag_box9ca193a3eb2d97c1f12e1d5f0d4e2c09",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3 เจาะข้อมูล",
+   "id": "b_v2w3_61",
+   "label": "6.1 นักตรวจตัวเลข",
+   "group": "6 · ตรวจตัวเลขและหลักฐาน v2",
+   "agent": "ag_1cdcb850300d5be2",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 3.1 ต้นไม้",
+   "id": "team_search",
+   "label": "3.1 บรรณารักษ์ค้นเว็บ",
+   "group": "3 · ทีมค้นเอกสาร · ให้ลำต้นและกิ่ง",
+   "agent": "ag_6e3e84827636cc0b",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_1fvi330e4",
+   "label": "1.2 นักเขียนข่าวไทย",
+   "group": "1 · เขียนและตรวจต้นฉบับ",
+   "agent": "ag_62d3aae200426ee1",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_0czvf90e4",
+   "label": "1.3 บก.ภาษา",
+   "group": "1 · เขียนและตรวจต้นฉบับ",
+   "agent": "ag_db22b442e2de9d62",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "s5_1",
+   "label": "3.2 นักข่าวเขียน · สูตร2",
+   "group": "3 · นักเขียนสูตร2 · ทางเทียบ",
+   "agent": "ag_945be6fd97124572",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "s5_2",
+   "label": "3.3 นักข่าวเกลา · สูตร2",
+   "group": "3 · นักเขียนสูตร2 · ทางเทียบ",
+   "agent": "ag_a4cd342a1bc131d6",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_8ylhmdgqf",
+   "label": "Big 1.2 นักเขียนข่าวไทย",
+   "group": "Big",
+   "agent": "ag_83ce12f975f97d6a",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_ieigvzgqf",
+   "label": "Big 1.3 บก.ภาษา",
+   "group": "Big",
+   "agent": "ag_a5d91c6010d96451",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_ez0l1m9f0",
+   "label": "10 บก.เขียน",
+   "group": "Nu",
+   "agent": "ag_box41531f4507ab0e0b107e57113d9db3c3",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_2tneb19f1",
+   "label": "10 นักเขียน · กองทุน · Parn",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_boxa74306e34ba28a9149d75bafef9d6fe9",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_pwgdv19f1",
+   "label": "10 นักเขียน · การเมือง · Pong",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box61ad66f820d4cf76a49ac63cab61317e",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_tv80da9f1",
+   "label": "10 นักเขียน · คริปโต · Pup",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box40b03e068764189cafb61fb29fdce0f4",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_w8ys688b5",
+   "label": "10 นักเขียน · ค่าเงิน · Toh",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_boxb90aafbd01a32bab32e34391fcc78c83",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_vqgkyv8b6",
+   "label": "10 นักเขียน · ตลาดหุ้น · Num",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box0e6a271f6870f90d97675c2b2f6dfad5",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_i3i00h8b6",
+   "label": "10 นักเขียน · ตัวเลขเศรษฐกิจ · Palmy",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_boxacedf6e883044a2a69ccdefcb6165e62",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_qcu1jl8b6",
+   "label": "10 นักเขียน · ธนาคารกลาง · Joey",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box2739ad1fb844fe9597b2e6f307c3747d",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_743gsraa5",
+   "label": "10 นักเขียน · บุคคลการเงิน · Punch",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box9e0c88ae238209e02a6fc3aaea95bb58",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_8vimiiaa5",
+   "label": "10 นักเขียน · หุ้นรายบริษัท · Da",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_boxc5277c44f4972aee46d191d898cdae16",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_7w2n9saa5",
+   "label": "10 นักเขียน · เศรษฐกิจรายประเทศ · Darjim",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box1390478c0ab1ac86eb2bb158cdf159de",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_nc8yx4aa5",
+   "label": "10 นักเขียน · โภคภัณฑ์ · Nap",
+   "group": "ทีมนักเขียน 11 โต๊ะ",
+   "agent": "ag_box9b457962fd83f4f03baa0f86f9a04e88",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_17cd1u8gn",
+   "label": "10 บก.เขียน",
+   "group": "Nu V2",
+   "agent": "ag_e954789a1f806393",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_1wz3o28gn",
+   "label": "10 นักเขียน · กองทุน · Parn",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_ce7e1b4ad5bde7e3",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_jesohi8gn",
+   "label": "10 นักเขียน · การเมือง · Pong",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_96d501b775705286",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_n91ipm8gn",
+   "label": "10 นักเขียน · คริปโต · Pup",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_27945211a523ada5",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_02eeck8gn",
+   "label": "10 นักเขียน · ค่าเงิน · Toh",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_afcd30a595eedc73",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_fr12048gn",
+   "label": "10 นักเขียน · ตลาดหุ้น · Num",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_47083b4a5d838ec0",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_3tobm58gn",
+   "label": "10 นักเขียน · ตัวเลขเศรษฐกิจ · Palmy",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_70bf1f29fbf02a3e",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_m4sc4d8gn",
+   "label": "10 นักเขียน · ธนาคารกลาง · Joey",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_ff1d6cc86b1e2aa8",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_d3vxhr8gn",
+   "label": "10 นักเขียน · บุคคลการเงิน · Punch",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_33dc0be0a758b742",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_b1h7ol8gn",
+   "label": "10 นักเขียน · หุ้นรายบริษัท · Da",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_52defdc2ee1feb5c",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_27jgq88gn",
+   "label": "10 นักเขียน · เศรษฐกิจรายประเทศ · Darjim",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_2adfff2325fb2a3e",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 4 เขียน",
+   "id": "b_5awkux8gn",
+   "label": "10 นักเขียน · โภคภัณฑ์ · Nap",
+   "group": "ทีมนักเขียน 11 คน",
+   "agent": "ag_a70d9cc01ffac424",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_zlo9jha19",
+   "label": "3.7 นักแปล · เกาหลี",
+   "group": "3 · แปล",
+   "agent": "ag_308e48ac72893a8c",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_3uzxwna19",
+   "label": "3.10 นักแปล · จีนตัวย่อ",
+   "group": "3 · แปล",
+   "agent": "ag_01e71f8208da199b",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_qhvdiva19",
+   "label": "3.13 นักแปล · ญี่ปุ่น",
+   "group": "3 · แปล",
+   "agent": "ag_7fb597d548319dcb",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_b79glba19",
+   "label": "3.22 นักแปล · ตุรกี",
+   "group": "3 · แปล",
+   "agent": "ag_057544c8ff7d0b2c",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_d6nphfa19",
+   "label": "3.21 นักแปล · เบงกาลี",
+   "group": "3 · แปล",
+   "agent": "ag_cc7f5183d0f1a0e2",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_7dvct1a19",
+   "label": "3.25 นักแปล · โปรตุเกสบราซิล",
+   "group": "3 · แปล",
+   "agent": "ag_7f0befd52dc0e335",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_caxtsya19",
+   "label": "3.20 นักแปล · ฟิลิปิโน",
+   "group": "3 · แปล",
+   "agent": "ag_135c1fc0ba7aac0c",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_c7cixdbe0",
+   "label": "3.3 นักแปล · มลายูมาเลเซีย",
+   "group": "3 · แปล",
+   "agent": "ag_78590adebf08e54e",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_dc419ibe0",
+   "label": "3.6 นักแปล · รัสเซีย",
+   "group": "3 · แปล",
+   "agent": "ag_07baa2857cfd07b4",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_yfyfa1be1",
+   "label": "3.9 นักแปล · สเปนโคลอมเบีย",
+   "group": "3 · แปล",
+   "agent": "ag_ecac098da501631a",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_9yirl5be1",
+   "label": "3.12 นักแปล · สเปนเม็กซิโก",
+   "group": "3 · แปล",
+   "agent": "ag_cef700fa11a9de44",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_f40qonbe1",
+   "label": "3.19 นักแปล · ฮินดี",
+   "group": "3 · แปล",
+   "agent": "ag_8102cf286915277d",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_16fug3be1",
+   "label": "3.18 นักแปล · อาหรับอียิปต์",
+   "group": "3 · แปล",
+   "agent": "ag_a75c985c065a813e",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_t7wj43be1",
+   "label": "3.24 นักแปล · อูรดู",
+   "group": "3 · แปล",
+   "agent": "ag_d658064462fa0c1d",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_goobxqbe1",
+   "label": "3.17 นักแปล · อินโดนีเซีย",
+   "group": "3 · แปล",
+   "agent": "ag_09470aacdc687810",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_odqh9tde4",
+   "label": "3.2 นักแปล · สวาฮีลี",
+   "group": "3 · แปล",
+   "agent": "ag_3bbe9121033e7129",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_2bo2jsde4",
+   "label": "3.5 นักแปล · อาหรับซาอุดี",
+   "group": "3 · แปล",
+   "agent": "ag_fc5e878144aedff1",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_nyj8m2de4",
+   "label": "3.8 นักแปล · อังกฤษไนจีเรีย",
+   "group": "3 · แปล",
+   "agent": "ag_72ceb9d71e643e43",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_s9qh86de5",
+   "label": "3.11 นักแปล · อาหรับยูเออี",
+   "group": "3 · แปล",
+   "agent": "ag_d8a77fe33a654cd9",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_lpbemlde5",
+   "label": "3.16 นักแปล · อังกฤษสากล (Global)",
+   "group": "3 · แปล",
+   "agent": "ag_323134e386652c41",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_fykx6lde5",
+   "label": "3.15 นักแปล · อังกฤษแอฟริกาใต้",
+   "group": "3 · แปล",
+   "agent": "ag_8ad38333ce859514",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_ley7qxde5",
+   "label": "3.23 นักแปล · สเปนริโอปลาตาอาร์เจนตินา",
+   "group": "3 · แปล",
+   "agent": "ag_ead4675615a8e8b6",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_k5m017de6",
+   "label": "3.14 นักแปล · อัมฮาริก",
+   "group": "3 · แปล",
+   "agent": "ag_b77759e39ca79531",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_gyqwo326b",
+   "label": "2.2 นักเจาะภาพ",
+   "group": "2 · ทำรูป",
+   "agent": "ag_5bad64d48cbaff46",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_xr08du6b4",
+   "label": "3.26 นักแปล · อังกฤษเคนยา",
+   "group": "3 · แปล",
+   "agent": "ag_e8e589d9898be210",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 5 รูป-แปล",
+   "id": "b_5vgpy26b5",
+   "label": "3.27 นักแปล · อังกฤษสิงคโปร์",
+   "group": "3 · แปล",
+   "agent": "ag_3cd781f248aaafaa",
+   "net": false
+  }
+ ],
+ "cannot": [
+  {
+   "flow": "เฝ้า 2 ตั้งประเด็น",
+   "label": "บก กลุ่มเป้าหมาย",
+   "group": "1 · บก.ตั้งประเด็น v2",
+   "net": false
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.1 เฝ้า · AP",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.2 เฝ้า · BBC",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.3 เฝ้า · Bloomberg",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.4 เฝ้า · CNA",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.5 เฝ้า · CNBC",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.6 เฝ้า · CoinDesk",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.7 เฝ้า · Daily Upside",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.8 เฝ้า · Doomberg",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.9 เฝ้า · FTM",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.10 เฝ้า · Financial Times",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.11 เฝ้า · Guardian",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.12 เฝ้า · Investing.com",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.13 เฝ้า · Kitco",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.14 เฝ้า · MarketScreener",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.15 เฝ้า · Nikkei Asia",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.16 เฝ้า · Straits Times",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.17 เฝ้า · WSJ",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  },
+  {
+   "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+   "label": "2.18 เฝ้า · Yahoo Finance",
+   "group": "2 · เฝ้าคู่แข่ง",
+   "net": true
+  }
+ ]
+}

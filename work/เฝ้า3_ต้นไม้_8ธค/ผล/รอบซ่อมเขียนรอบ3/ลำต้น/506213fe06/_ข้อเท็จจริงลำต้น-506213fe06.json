@@ -1,0 +1,66 @@
+{
+ "ข่าว": "506213fe06",
+ "หมวด": "stocks",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://d18rn0p25nwr6d.cloudfront.net/CIK-0001045810/d6bec06a-7276-4e4e-bd57-e81cd41ea637.pdf#page=2",
+   "ผู้ออกเอกสาร": "NVIDIA Corporation",
+   "ชื่อเอกสาร": "Form 12b-25 · Notification of Late Filing สำหรับ Form 10-Q งวดสิ้นสุด 25 ต.ค. 2026",
+   "วันที่เผยแพร่": "4 ธ.ค. 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-d18rn0p25nwr6d.cloudfront.net.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.quiverquant.com/stock/NVDA/historical-prices/",
+   "ผู้ออกเอกสาร": "Quiver Quantitative",
+   "ชื่อเอกสาร": "NVDA Historical Stock Prices & Daily Price Data",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.quiverquant.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "NVIDIA ยื่นแบบแจ้งการยื่นล่าช้า Form 12b-25 เมื่อ 4 ธ.ค. 2026 โดยระบุว่าไม่สามารถยื่นรายงาน 10-Q สำหรับไตรมาสสิ้นสุด 25 ต.ค. 2026 ได้ภายในกำหนด",
+   "แหล่ง": "S1",
+   "คำยก": "NVIDIA Corporation, or NVIDIA, is unable to file its Quarterly Report on Form 10-Q for the quarterly period ended October 25, 2026, by the prescribed due date",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "NVIDIA ระบุว่าการสอบสวนโดยอิสระที่ยังดำเนินอยู่และการทบทวนเพิ่มเติมทำให้ต้องใช้เวลาเตรียม Form 10-Q เพิ่ม โดยสอบสวนประเด็นความสัมพันธ์ที่อาจละเมิดกฎหมายหรือนโยบาย และทบทวนการส่งสินค้าควบคุมในไต้หวัน",
+   "แหล่ง": "S1",
+   "คำยก": "This investigation, which is ongoing, also includes matters related to violations of NVIDIA’s policies by Mr. Huang related to relationships with NVIDIA employees, and by Ajay K. Puri, NVIDIA’s former Executive Vice President, Worldwide Field Operations, related to a relationship with a former sales leader at Super Micro Computer, Inc. … NVIDIA is re-evaluating certain shipments of controlled products in Taiwan for compliance with U.S. rules and regulations, and any associated accounting, financial reporting and control implications. … As a result of the above, NVIDIA will need additional time to complete the preparation of its Form 10-Q",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "ข้อมูลราคาปิดระบุว่า NVDA ปิดที่ 150.57 ดอลลาร์ต่อหุ้นเมื่อ 3 ธ.ค. 2026 และ 138.81 ดอลลาร์ต่อหุ้นเมื่อ 4 ธ.ค. 2026 ผู้ถือหุ้นที่ถือข้ามวันจึงมีมูลค่าหุ้นตามราคาปิดลดลง",
+   "แหล่ง": "S2",
+   "คำยก": "| Dec 4, 2026 | 140.05 | 141.18 | 136.51 | 138.81 | 138.81 | 345,830,899 | … | Dec 3, 2026 | 146.17 | 152.33 | 146.10 | 150.57 | 150.57 | 265,504,113 |",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "NVIDIA ระบุว่าตั้งใจยื่น Form 10-Q ภายในช่วงเวลาขยายที่กฎกำหนด ซึ่งสำหรับรายงานไตรมาสคือไม่เกินวันที่ห้าตามปฏิทินหลังวันครบกำหนด",
+   "แหล่ง": "S1",
+   "คำยก": "the subject quarterly report or transition report on Form 10-Q, or subject distribution report on Form 10-D, or portion thereof, will be filed on or before the fifth calendar day following the prescribed due date … intends to file its Form 10-Q within the extension period",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

@@ -1,0 +1,31 @@
+งาน 45 · หน้าที่ดึงได้ 151 · ดึงไม่ได้ 45 (22%)
+
+| เว็บ | ไม่ได้ | ได้ | เหตุ | กี่งาน |
+|---|---|---|---|---|
+| sec.gov | 6 | 0 | 403 6 | 3 |
+| sec.or.th | 5 | 0 | 403 5 | 5 |
+| investing.com | 4 | 0 | 403 4 | 4 |
+| cmegroup.com | 4 | 0 | ดึงไม่เสร็จใน 80 วินาที 3 · ดึงไม่ได้ (ConnectionResetError: [WinError 10054]  1 | 4 |
+| marketscreener.com | 4 | 0 | 403 4 | 4 |
+| bls.gov | 3 | 0 | 403 3 | 3 |
+| weblink.set.or.th | 2 | 4 | หน้าว่าง/JS 2 | 2 |
+| doh.go.th | 2 | 0 | หน้าว่าง/JS 2 | 2 |
+| nasdaq.com | 2 | 6 | ดึงไม่เสร็จใน 80 วินาที 2 | 2 |
+| thaipbs.or.th | 1 | 0 | หน้าว่าง/JS 1 | 1 |
+| region8.prd.go.th | 1 | 2 | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  1 | 1 |
+| in.marketscreener.com | 1 | 0 | 403 1 | 1 |
+| uk.marketscreener.com | 1 | 0 | 403 1 | 1 |
+| crystalballmarkets.com | 1 | 0 | 429 1 | 1 |
+| barchart.websol.barchart.com | 1 | 0 | 403 1 | 1 |
+| exchangerates.org.uk | 1 | 0 | 403 1 | 1 |
+| th.investing.com | 1 | 0 | 403 1 | 1 |
+| market.sec.or.th | 1 | 0 | 403 1 | 1 |
+| media.ttbbank.com | 1 | 0 | หน้าว่าง/JS 1 | 1 |
+| mediacenter.adp.com | 1 | 1 | 403 1 | 1 |
+| ir.nasdaq.com | 1 | 0 | ดึงไม่เสร็จใน 80 วินาที 1 | 1 |
+| stocknear.com | 1 | 0 | 403 1 | 1 |
+
+ไม่เคยดึงได้เลย: 18 เว็บ 39 หน้า · ได้บ้างไม่ได้บ้าง: 4 เว็บ 6 หน้า
+ได้บ้างไม่ได้บ้าง: weblink.set.or.th (ไม่ได้ 2 ได้ 4), nasdaq.com (ไม่ได้ 2 ได้ 6), region8.prd.go.th (ไม่ได้ 1 ได้ 2), mediacenter.adp.com (ไม่ได้ 1 ได้ 1)
+
+ถ้ามีบัญชีที่จดเอง (งาน×เว็บ): รอบ 1: ล้ม 16 · เว็บเคยล้มในรอบก่อน 0 | รอบ 2: ล้ม 14 · เว็บเคยล้มในรอบก่อน 7 | รอบ 3: ล้ม 12 · เว็บเคยล้มในรอบก่อน 8

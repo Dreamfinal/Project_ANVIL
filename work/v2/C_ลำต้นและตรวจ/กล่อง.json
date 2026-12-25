@@ -1,0 +1,1629 @@
+{
+ "ชุด": "C · ลำต้นและตรวจ",
+ "โรงงาน": "เฝ้า 3 เจาะข้อมูล",
+ "วันที่": "2026-12-04",
+ "อ่านก่อน": [
+  "รหัส (id) ทุกตัวเป็นรหัสที่เสนอ ตอนวางจริงได้รหัสใหม่ก็ได้ แต่ต้องแก้ท่อและ on_fail ให้ตรง",
+  "⑂ แยกหมวด จับทางด้วยชื่อทาง (ต้องสะกดตรงกับหมวดทุกตัวอักษร) ทาง other → 3.12",
+  "ประตูส่งไป เฝ้า 4 ต้องใส่รหัสของ \"รับ · ผลเจาะ v2\" หลังวางช่องนั้นในเฝ้า 4 (ชุด E)",
+  "ท่อระหว่างกรุ๊ป 3 → 4 และ 5 → 6 ชุด D เป็นคนบอกชื่อขาเข้าขาออกของกรุ๊ป 4 และ 5",
+  "executor.model/effort: กล่องจริงของเฝ้า 3 ไม่ได้ตั้ง (ใช้ค่าเริ่มต้นของเครื่อง) ชุด C ตั้ง gpt-6-luna high ตามสัญญาไฟล์ข้อ 1.4 ให้ Claude หลักยืนยัน",
+  "ไฟล์ในช่อง ไฟล์ = ที่อยู่ในชุด C พร้อม sha256 · ตัวอย่าง (examples) ของนักเจาะใช้สองไฟล์เดียวกันทั้ง 11 กล่อง"
+ ],
+ "กรุ๊ป": [
+  {
+   "id": "g_v2_trunk",
+   "kind": "group",
+   "label": "3 · ลำต้น v2 · นักเจาะ 11 หมวด",
+   "detail": "ลำต้นของข่าว: นักเจาะของหมวดค้นเอกสารต้นทางตอบคำถามลำต้นในใบงาน (เกิดอะไรขึ้น · ทำไม · ตัวเลขเทียบ · ใครได้ใครเสีย · ต่อไปต้องจับตา) ทุกข้อเท็จจริงมีรหัส T และคำยกจากเอกสาร ที่โปรแกรมตรวจกับหน้าเว็บที่ดึงมาเก็บแล้ว",
+   "inputs": [
+    {
+     "id": "p_v2t_in",
+     "name": "ใบงาน"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_v2t_out",
+     "name": "ผลเจาะ"
+    }
+   ]
+  },
+  {
+   "id": "g_v2_check",
+   "kind": "group",
+   "label": "6 · ตรวจตัวเลขและหลักฐาน v2",
+   "detail": "ตรวจทุกรหัสข้อเท็จจริง (ลำต้น T · กิ่ง B · ราคา P) กับต้นฉบับ แล้ว บก. จัดทุกรหัสลงกองที่นักเขียนใช้ได้ พร้อมดึงสิ่งที่ข่าวต้นทางรายงานเป็นรหัส R · ตัดเฉพาะข้อที่ผลตรวจยืนยันว่าผิด",
+   "inputs": [
+    {
+     "id": "p_v2c_in",
+     "name": "ผลกิ่ง"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_v2c_out",
+     "name": "หลักฐาน"
+    }
+   ]
+  }
+ ],
+ "ชิ้น": [
+  {
+   "id": "v2_in",
+   "kind": "gate",
+   "parent": null,
+   "label": "รับ · ใบงาน v2",
+   "gate": {
+    "type": "receive",
+    "autostart": false
+   },
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "detail": "รับใบงาน v3 จากเฝ้า 2 (ประตู \"ส่งไป เฝ้า 3 · ใบงาน v2\") ข่าวละหนึ่งชิ้น · ไม่เริ่มรอบเอง ชิ้นรอจนกว่าจะกด ▶"
+  },
+  {
+   "id": "v2_switch",
+   "kind": "gate",
+   "parent": "g_v2_trunk",
+   "label": "⑂ แยกหมวด",
+   "gate": {
+    "type": "switch",
+    "field": "หมวดเจาะ"
+   },
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "w_central-bank",
+     "name": "central-bank",
+     "when": "ใบงานหมวด central-bank (ธนาคารกลางและดอกเบี้ย) · ไป 3.1 นักเจาะ · central-bank"
+    },
+    {
+     "id": "w_economic-data",
+     "name": "economic-data",
+     "when": "ใบงานหมวด economic-data (ตัวเลขเศรษฐกิจ) · ไป 3.2 นักเจาะ · economic-data"
+    },
+    {
+     "id": "w_economy",
+     "name": "economy",
+     "when": "ใบงานหมวด economy (เศรษฐกิจรายประเทศ) · ไป 3.3 นักเจาะ · economy"
+    },
+    {
+     "id": "w_forex",
+     "name": "forex",
+     "when": "ใบงานหมวด forex (ค่าเงิน) · ไป 3.4 นักเจาะ · forex"
+    },
+    {
+     "id": "w_commodity",
+     "name": "commodity",
+     "when": "ใบงานหมวด commodity (สินค้าโภคภัณฑ์และพลังงาน) · ไป 3.5 นักเจาะ · commodity"
+    },
+    {
+     "id": "w_stock-market",
+     "name": "stock-market",
+     "when": "ใบงานหมวด stock-market (ตลาดหุ้นและดัชนี) · ไป 3.6 นักเจาะ · stock-market"
+    },
+    {
+     "id": "w_stocks",
+     "name": "stocks",
+     "when": "ใบงานหมวด stocks (หุ้นรายตัวและกลุ่ม) · ไป 3.7 นักเจาะ · stocks"
+    },
+    {
+     "id": "w_crypto",
+     "name": "crypto",
+     "when": "ใบงานหมวด crypto (คริปโต) · ไป 3.8 นักเจาะ · crypto"
+    },
+    {
+     "id": "w_investment",
+     "name": "investment",
+     "when": "ใบงานหมวด investment (กองทุนและผลิตภัณฑ์ลงทุน) · ไป 3.9 นักเจาะ · investment"
+    },
+    {
+     "id": "w_geopolitics",
+     "name": "geopolitics",
+     "when": "ใบงานหมวด geopolitics (การเมืองและภูมิรัฐศาสตร์) · ไป 3.10 นักเจาะ · geopolitics"
+    },
+    {
+     "id": "w_people",
+     "name": "people",
+     "when": "ใบงานหมวด people (บุคคลในแวดวงการเงิน) · ไป 3.11 นักเจาะ · people"
+    },
+    {
+     "id": "other",
+     "name": "ไม่ตรงทางไหน"
+    }
+   ],
+   "detail": "อ่านช่อง หมวดเจาะ ในไฟล์ _หมวดเจาะ-<รหัส>.json ของชิ้น (ไฟล์เดียวที่มีช่องนี้) แล้วส่งไปนักเจาะของหมวดนั้น · ไม่มีช่องนี้ มีสองค่าที่ไม่ตรงกัน หรือค่าไม่ตรงชื่อทางไหน → 3.12 พักงาน"
+  },
+  {
+   "id": "v2_dig_central-bank",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.1 นักเจาะ · central-bank",
+   "detail": "นักเจาะลำต้นหมวด central-bank (ธนาคารกลางและดอกเบี้ย) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.1 นักเจาะ · central-bank/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "8a68707e17d73b846fe746a95c5731b8ad68c016d0ecdbe4c4024f9e3b5a1da5",
+     "ขนาด": 21944
+    },
+    {
+     "ไฟล์": "ใหม่/3.1 นักเจาะ · central-bank/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.1 นักเจาะ · central-bank/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.1 นักเจาะ · central-bank/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.1 นักเจาะ · central-bank/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_economic-data",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.2 นักเจาะ · economic-data",
+   "detail": "นักเจาะลำต้นหมวด economic-data (ตัวเลขเศรษฐกิจ) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.2 นักเจาะ · economic-data/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "133e6a227e53f22563dc01bea3d0ba363da27935e9db12929f36b40b1f31c4aa",
+     "ขนาด": 21819
+    },
+    {
+     "ไฟล์": "ใหม่/3.2 นักเจาะ · economic-data/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.2 นักเจาะ · economic-data/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.2 นักเจาะ · economic-data/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.2 นักเจาะ · economic-data/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_economy",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.3 นักเจาะ · economy",
+   "detail": "นักเจาะลำต้นหมวด economy (เศรษฐกิจรายประเทศ) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.3 นักเจาะ · economy/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "85f491f8794e67f6f4d1950722de0054522bc58851becbd5cc2b07d10386f374",
+     "ขนาด": 21911
+    },
+    {
+     "ไฟล์": "ใหม่/3.3 นักเจาะ · economy/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.3 นักเจาะ · economy/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.3 นักเจาะ · economy/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.3 นักเจาะ · economy/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_forex",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.4 นักเจาะ · forex",
+   "detail": "นักเจาะลำต้นหมวด forex (ค่าเงิน) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.4 นักเจาะ · forex/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "684af27aad74c15fbb061f34551772140d59f060419a786ee0d624610ea48897",
+     "ขนาด": 22012
+    },
+    {
+     "ไฟล์": "ใหม่/3.4 นักเจาะ · forex/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.4 นักเจาะ · forex/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.4 นักเจาะ · forex/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.4 นักเจาะ · forex/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_commodity",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.5 นักเจาะ · commodity",
+   "detail": "นักเจาะลำต้นหมวด commodity (สินค้าโภคภัณฑ์และพลังงาน) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.5 นักเจาะ · commodity/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "d2b9033f006ef7290a5773d37c84c95566edd3893ca9fd7068ae6339f3d7b9e0",
+     "ขนาด": 21968
+    },
+    {
+     "ไฟล์": "ใหม่/3.5 นักเจาะ · commodity/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.5 นักเจาะ · commodity/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.5 นักเจาะ · commodity/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.5 นักเจาะ · commodity/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_stock-market",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.6 นักเจาะ · stock-market",
+   "detail": "นักเจาะลำต้นหมวด stock-market (ตลาดหุ้นและดัชนี) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.6 นักเจาะ · stock-market/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "062b7484c568a6edc905eb869ef7a94546ba77ed0639c276d1b44ae61cd93327",
+     "ขนาด": 22076
+    },
+    {
+     "ไฟล์": "ใหม่/3.6 นักเจาะ · stock-market/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.6 นักเจาะ · stock-market/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.6 นักเจาะ · stock-market/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.6 นักเจาะ · stock-market/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_stocks",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.7 นักเจาะ · stocks",
+   "detail": "นักเจาะลำต้นหมวด stocks (หุ้นรายตัวและกลุ่ม) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.7 นักเจาะ · stocks/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "5a965e93a6dca16a704a0cd22e57b960fe3bc168e2299c0e68671c0f341a59bd",
+     "ขนาด": 21868
+    },
+    {
+     "ไฟล์": "ใหม่/3.7 นักเจาะ · stocks/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.7 นักเจาะ · stocks/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.7 นักเจาะ · stocks/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.7 นักเจาะ · stocks/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_crypto",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.8 นักเจาะ · crypto",
+   "detail": "นักเจาะลำต้นหมวด crypto (คริปโต) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.8 นักเจาะ · crypto/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "45e78be35fac7a84cd9063402fe218501fe248fe320c84a746da3b42ad0b58ca",
+     "ขนาด": 21697
+    },
+    {
+     "ไฟล์": "ใหม่/3.8 นักเจาะ · crypto/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.8 นักเจาะ · crypto/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.8 นักเจาะ · crypto/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.8 นักเจาะ · crypto/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_investment",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.9 นักเจาะ · investment",
+   "detail": "นักเจาะลำต้นหมวด investment (กองทุนและผลิตภัณฑ์ลงทุน) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.9 นักเจาะ · investment/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "0970da34decbbac787c17cdfcf8024fe63d931d29c2b3005cebaff6632eb0872",
+     "ขนาด": 21917
+    },
+    {
+     "ไฟล์": "ใหม่/3.9 นักเจาะ · investment/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.9 นักเจาะ · investment/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.9 นักเจาะ · investment/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.9 นักเจาะ · investment/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_geopolitics",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.10 นักเจาะ · geopolitics",
+   "detail": "นักเจาะลำต้นหมวด geopolitics (การเมืองและภูมิรัฐศาสตร์) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.10 นักเจาะ · geopolitics/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "e3529fc9e0f9743fa8b69704ef1a610a6bd2749317ecdf5cd63baaecbfdfe92d",
+     "ขนาด": 21838
+    },
+    {
+     "ไฟล์": "ใหม่/3.10 นักเจาะ · geopolitics/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.10 นักเจาะ · geopolitics/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.10 นักเจาะ · geopolitics/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.10 นักเจาะ · geopolitics/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_dig_people",
+   "kind": "box",
+   "parent": "g_v2_trunk",
+   "label": "3.11 นักเจาะ · people",
+   "detail": "นักเจาะลำต้นหมวด people (บุคคลในแวดวงการเงิน) · ค้นเว็บอิสระ เดินบันได 5 ขั้น · ทุกข้อเท็จจริงมีรหัส T คำยก และแหล่ง S (ไม่เกิน 8 แหล่ง) โปรแกรมดึงทุกแหล่งมาเก็บใน ต้นฉบับ/ แล้วตรวจคำยก · ส่ง ผลเจาะ-<id>.md + _ข้อเท็จจริงลำต้น-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ใบงาน",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ผลเจาะ"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักเจาะ.schema.json",
+     "rules": "นักเจาะ.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/3.11 นักเจาะ · people/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "9a0f6b83bf0f18748bbbae9d8519bab755b08d791a9552ce3768710c5b8a3cb6",
+     "ขนาด": 21838
+    },
+    {
+     "ไฟล์": "ใหม่/3.11 นักเจาะ · people/ตัวอย่าง/ตัวอย่าง-1-เงินต่างชาติเข้าหุ้นอินเดีย.md",
+     "ใช้เป็น": "examples",
+     "sha256": "20df778dd6deb50ff418f774002d5e095f3c1048872a90ab437036000d5acd2e",
+     "ขนาด": 18234
+    },
+    {
+     "ไฟล์": "ใหม่/3.11 นักเจาะ · people/ตัวอย่าง/ตัวอย่าง-2-เพิ่มทุนขายผู้ถือหุ้นเดิม.md",
+     "ใช้เป็น": "examples",
+     "sha256": "1769be15121dc9bbd492c29fed6c580b26d05f456a171d0f74d0329c1eb14ece",
+     "ขนาด": 23465
+    },
+    {
+     "ไฟล์": "ใหม่/3.11 นักเจาะ · people/นักเจาะ.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "01a2b17854a92ee0cbe11129e05051149835a31f1867f28ed7daee3abb18848a",
+     "ขนาด": 113138
+    },
+    {
+     "ไฟล์": "ใหม่/3.11 นักเจาะ · people/นักเจาะ.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "b48c38b041c46b20112263c2851f462707d73b0ef2889a3f238bb1f197dcf2bb",
+     "ขนาด": 4242
+    }
+   ]
+  },
+  {
+   "id": "v2_hold3",
+   "kind": "gate",
+   "parent": "g_v2_trunk",
+   "label": "3.12 พักงาน · ลำต้น v2",
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   },
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "detail": "รับชิ้นที่ไม่มีเนื้อข่าวและใบงาน ชิ้นที่ไม่มี _คัดข่าว (ไม่รู้รหัสข่าว) ชิ้นที่หมวดไม่ตรงทางไหน และชิ้นที่ลองครบ 3 ครั้งแล้วยังพัง (⚠ งานพัง พร้อมเหตุผล) · กด ↻ ทำใหม่ แล้วงานจะกลับไปที่กล่องเดิม"
+  },
+  {
+   "id": "v2_bk3",
+   "kind": "gate",
+   "parent": "g_v2_trunk",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 3",
+   "gate": {
+    "type": "backup"
+   },
+   "inputs": [],
+   "outputs": [],
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย ไม่ต้องเริ่มจากกรุ๊ปแรก · ไม่ต้องต่อท่อ"
+  },
+  {
+   "id": "v2_numcheck",
+   "kind": "box",
+   "parent": "g_v2_check",
+   "label": "6.1 นักตรวจตัวเลข",
+   "detail": "ตรวจทุกรหัส T B P กับไฟล์ ต้นฉบับ/ ก่อน แล้วค่อยเปิดเว็บ · ข้อที่บอกว่าไม่ตรงต้องคัดคำยกต้นทาง โปรแกรมตรวจคำยกนั้นเอง ยืนยันไม่ได้ = ตรวจไม่ได้ · ส่ง ผลตรวจตัวเลข-<id>.md + _ผลตรวจตัวเลข-<id>.json · ไม่มีไฟล์กิ่งหรือราคาก็ทำงานได้",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ผลกิ่ง",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "ตรวจแล้ว"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": true,
+    "answer": "form",
+    "form": {
+     "schema": "นักตรวจตัวเลข.schema.json",
+     "rules": "นักตรวจตัวเลข.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [
+    "web-pages"
+   ],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/6.1 นักตรวจตัวเลข/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "ab29403906c9f45639b3afc3c5dfa77abc55ff1dd828c2c8f7db62dc1fcc0b5e",
+     "ขนาด": 8857
+    },
+    {
+     "ไฟล์": "ใหม่/6.1 นักตรวจตัวเลข/นักตรวจตัวเลข.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "f398079d791c00f2a824466209fa38cce74b1d3e18263c41229585aa1446df5c",
+     "ขนาด": 57291
+    },
+    {
+     "ไฟล์": "ใหม่/6.1 นักตรวจตัวเลข/นักตรวจตัวเลข.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "2b84663c0a4e18bb11abc9824308b8d81a2174161f56bf47eafc2664e3d6f5fe",
+     "ขนาด": 1388
+    }
+   ]
+  },
+  {
+   "id": "v2_evidence",
+   "kind": "box",
+   "parent": "g_v2_check",
+   "label": "6.2 บก.คัดหลักฐาน",
+   "detail": "ไม่เปิดเว็บ · จัดทุกรหัสลงกอง ผ่าน · ข่าวต้นทางรายงาน (R) · ใช้โดยมีเงื่อนไข · จากกิ่ง · ตัดเพราะผิด (เฉพาะที่ผลตรวจยืนยันว่าผิด) พร้อมถ้อยคำที่นักเขียนใช้ได้ · ส่ง ผลคัดหลักฐาน-<id>.md + _หลักฐาน-<id>.json + _ข้อเท็จจริงข่าวต้นทาง-<id>.json",
+   "inputs": [
+    {
+     "id": "p_in",
+     "name": "ตรวจแล้ว",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_out",
+     "name": "หลักฐาน"
+    },
+    {
+     "id": "p_park",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "agent",
+    "provider": "codex",
+    "model": "gpt-6-luna",
+    "effort": "high",
+    "internet": false,
+    "answer": "form",
+    "form": {
+     "schema": "บก.คัดหลักฐาน.schema.json",
+     "rules": "บก.คัดหลักฐาน.rules.py"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "p_park",
+   "ไฟล์": [
+    {
+     "ไฟล์": "ใหม่/6.2 บก.คัดหลักฐาน/AGENTS.md",
+     "ใช้เป็น": "คู่มือ (agents_md)",
+     "sha256": "1d8d9563a4be0b302126d000654dd3b95f046d8ad9bbea9e5056f269e39efdbf",
+     "ขนาด": 10178
+    },
+    {
+     "ไฟล์": "ใหม่/6.2 บก.คัดหลักฐาน/บก.คัดหลักฐาน.rules.py",
+     "ใช้เป็น": "form.rules",
+     "sha256": "5c267cc76be0a34b4e39be30b4781d9283455b097aa94ee1fcfa4185cb7a729b",
+     "ขนาด": 71246
+    },
+    {
+     "ไฟล์": "ใหม่/6.2 บก.คัดหลักฐาน/บก.คัดหลักฐาน.schema.json",
+     "ใช้เป็น": "form.schema",
+     "sha256": "dfbb9701b4bfb766875359144aff8fcfecec35bd22e7a7e3610e6c65fd93d005",
+     "ขนาด": 2620
+    }
+   ]
+  },
+  {
+   "id": "v2_hold6",
+   "kind": "gate",
+   "parent": "g_v2_check",
+   "label": "6.3 พักงาน · ตรวจ v2",
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   },
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "detail": "รับชิ้นที่ขาดไฟล์ (ผลเจาะ ข้อเท็จจริงลำต้น ผลตรวจตัวเลข ข่าวต้นทาง _คัดข่าว) ชิ้นที่ไฟล์ข้อเท็จจริงผิดรูป และชิ้นที่ลองครบ 3 ครั้งแล้วยังพัง (⚠ งานพัง พร้อมเหตุผล) · กด ↻ ทำใหม่ แล้วงานจะกลับไปที่กล่องเดิม"
+  },
+  {
+   "id": "v2_bk6",
+   "kind": "gate",
+   "parent": "g_v2_check",
+   "label": "🗄 แบ็กอัป · กรุ๊ป 6",
+   "gate": {
+    "type": "backup"
+   },
+   "inputs": [],
+   "outputs": [],
+   "detail": "เก็บสำเนาของที่กรุ๊ปนี้ทำเสร็จ · ↩ คืนที่เดิม แล้วรันต่อจากกรุ๊ปถัดไปได้เลย · ไม่ต้องต่อท่อ"
+  },
+  {
+   "id": "v2_send4",
+   "kind": "gate",
+   "parent": null,
+   "label": "ส่งไป เฝ้า 4 · ผลเจาะ v2",
+   "gate": {
+    "type": "send",
+    "factory": "เฝ้า 4 เขียน",
+    "inbox": "<รหัสของ \"รับ · ผลเจาะ v2\" ในเฝ้า 4 หลังวาง>"
+   },
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [],
+   "detail": "ส่งชิ้นที่คัดหลักฐานแล้วไปเฝ้า 4 เขียน ช่อง \"รับ · ผลเจาะ v2\" (นักเขียนสาย v2 ของชุด E)"
+  }
+ ],
+ "ท่อ": [
+  {
+   "จาก": [
+    "v2_in",
+    "out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_in"
+   ]
+  },
+  {
+   "จาก": [
+    "g_v2_trunk",
+    "p_v2t_in"
+   ],
+   "ไป": [
+    "v2_switch",
+    "in"
+   ],
+   "หมายเหตุ": "ขาเข้ากรุ๊ปต่อเข้า ⑂ ข้างใน"
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_central-bank"
+   ],
+   "ไป": [
+    "v2_dig_central-bank",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_central-bank",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_central-bank",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_economic-data"
+   ],
+   "ไป": [
+    "v2_dig_economic-data",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_economic-data",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_economic-data",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_economy"
+   ],
+   "ไป": [
+    "v2_dig_economy",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_economy",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_economy",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_forex"
+   ],
+   "ไป": [
+    "v2_dig_forex",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_forex",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_forex",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_commodity"
+   ],
+   "ไป": [
+    "v2_dig_commodity",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_commodity",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_commodity",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_stock-market"
+   ],
+   "ไป": [
+    "v2_dig_stock-market",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_stock-market",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_stock-market",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_stocks"
+   ],
+   "ไป": [
+    "v2_dig_stocks",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_stocks",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_stocks",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_crypto"
+   ],
+   "ไป": [
+    "v2_dig_crypto",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_crypto",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_crypto",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_investment"
+   ],
+   "ไป": [
+    "v2_dig_investment",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_investment",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_investment",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_geopolitics"
+   ],
+   "ไป": [
+    "v2_dig_geopolitics",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_geopolitics",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_geopolitics",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "w_people"
+   ],
+   "ไป": [
+    "v2_dig_people",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_people",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_dig_people",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_switch",
+    "other"
+   ],
+   "ไป": [
+    "v2_hold3",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "g_v2_trunk",
+    "p_v2t_out"
+   ],
+   "ไป": [
+    "<กรุ๊ป 4 · แก่นข่าว v2 ของชุด D>",
+    "<ขาเข้า>"
+   ],
+   "หมายเหตุ": "ชุด D วาง"
+  },
+  {
+   "จาก": [
+    "<กรุ๊ป 5 · กิ่ง v2 ของชุด D>",
+    "<ขาออก>"
+   ],
+   "ไป": [
+    "g_v2_check",
+    "p_v2c_in"
+   ],
+   "หมายเหตุ": "ชุด D วาง"
+  },
+  {
+   "จาก": [
+    "v2_numcheck",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold6",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_evidence",
+    "p_park"
+   ],
+   "ไป": [
+    "v2_hold6",
+    "in"
+   ]
+  },
+  {
+   "จาก": [
+    "g_v2_check",
+    "p_v2c_in"
+   ],
+   "ไป": [
+    "v2_numcheck",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_numcheck",
+    "p_out"
+   ],
+   "ไป": [
+    "v2_evidence",
+    "p_in"
+   ]
+  },
+  {
+   "จาก": [
+    "v2_evidence",
+    "p_out"
+   ],
+   "ไป": [
+    "g_v2_check",
+    "p_v2c_out"
+   ]
+  },
+  {
+   "จาก": [
+    "g_v2_check",
+    "p_v2c_out"
+   ],
+   "ไป": [
+    "v2_send4",
+    "in"
+   ]
+  }
+ ],
+ "เฝ้า 4 เขียน (ชุด E วาง)": [
+  {
+   "label": "รับ · ผลเจาะ v2",
+   "gate": {
+    "type": "receive",
+    "autostart": false
+   },
+   "detail": "รับชิ้นที่คัดหลักฐานแล้วจากเฝ้า 3 สาย v2 · ไม่เริ่มรอบเอง"
+  }
+ ]
+}

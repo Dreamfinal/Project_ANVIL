@@ -1,0 +1,131 @@
+{
+ "ข่าว": "069649ec88",
+ "หมวด": "economy",
+ "แหล่ง": {
+  "S1": {
+   "url": "https://indianexpress.com/article/india/microsoft-azure-outage-live-updates-indigo-flights-cancelled-chennai-airport-passengers-stranded-11004727/lite/",
+   "ผู้ออกเอกสาร": "The Indian Express (รายงานข้อมูลเที่ยวบินและคำชี้แจงของสายการบิน)",
+   "ชื่อเอกสาร": "Over 280 IndiGo flights cancelled amid Azure outage; airline says operations stabilising",
+   "วันที่เผยแพร่": "14 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-1-indianexpress.com.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S2": {
+   "url": "https://www.indiatoday.in/business/story/indigo-flight-cancellations-refund-free-rescheduling-microsoft-outage-global-3060627-2026-12-14",
+   "ผู้ออกเอกสาร": "India Today (รายงานคำชี้แจงของสายการบิน)",
+   "ชื่อเอกสาร": "IndiGo flight cancelled due to Microsoft outage. Check status, refund and rescheduling options",
+   "วันที่เผยแพร่": "14 Dec 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-www.indiatoday.in.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S3": {
+   "url": "https://azure.status.microsoft/en-us/status/history/?_sp=dc59b80b-d8b9-4737-b2fb-812b3a9f3162",
+   "ผู้ออกเอกสาร": "Microsoft Azure",
+   "ชื่อเอกสาร": "Azure status history — Mitigated: Azure Storage experiencing issues across multiple regions",
+   "วันที่เผยแพร่": "14 Dec 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-3-azure.status.microsoft.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ข้อมูลที่มี ณ 8.30 น. ระบุว่า IndiGo ยกเลิกเที่ยวบินที่กำหนดบินวันจันทร์ 281 เที่ยว และยังไม่ชัดว่ามีกี่เที่ยวที่ยกเลิกเพราะเหตุขัดข้องโดยตรง",
+   "แหล่ง": "S1",
+   "คำยก": "According to information available with the airline, 281 flights had been cancelled as of 8.30 am. It was not immediately clear how many of these cancellations were directly linked to the Microsoft outage and how many were due to other reasons.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ตัวเลขเทียบ",
+   "ข้อความ": "ข้อมูลที่มี ณ 8.30 น. ระบุว่าเที่ยวบินที่ยกเลิกคิดเป็นมากกว่า 12% ของเที่ยวบินที่ IndiGo มีกำหนดให้บริการในวันจันทร์ โดยสายการบินให้บริการมากกว่า 2,200 เที่ยวต่อวัน",
+   "แหล่ง": "S1",
+   "คำยก": "IndiGo operates more than 2,200 flights daily, meaning over 12 per cent of its scheduled services were cancelled on Monday.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "รายงานระบุว่าเหตุขัดข้องของบริการ Microsoft กระทบระบบจองและเช็กอินของ IndiGo ทำให้สายการบินต้องยกเลิกบางเที่ยวบิน",
+   "แหล่ง": "S1",
+   "คำยก": "a global Microsoft services outage disrupted its reservation and check-in processes, forcing the airline to cancel some flights.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "สายการบินระบุว่าลูกค้าที่ได้รับผลกระทบจากเหตุขัดข้องวันที่ 14 ธ.ค. เลือกขอคืนเงินเต็มจำนวนหรือย้ายไปเที่ยวบินอื่นในเส้นทางเดิมได้โดยไม่มีค่าใช้จ่ายเพิ่มเติม",
+   "แหล่ง": "S2",
+   "คำยก": "Impacted customers, for today, can either take a full refund or a free move on the same sector.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T5",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "นโยบายคืนเงินที่เผยแพร่ระบุว่า การจองที่เข้าเกณฑ์และจ่ายตรงผ่านเว็บไซต์หรือแอปด้วยบัตรเครดิต บัตรเดบิต หรือวอลเล็ต โดยทั่วไปจะคืนเงินเข้าช่องทางเดิมภายใน 7 วันทำการนับจากวันที่ยื่นคำขอคืนเงิน",
+   "แหล่ง": "S2",
+   "คำยก": "According to IndiGo's published refund policy, refunds for eligible bookings made directly through its website or app using a credit card, debit card or wallet are generally processed to the original mode of payment within seven working days from the date of the refund request.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T6",
+   "หัวข้อ": "ใครได้ใครเสีย",
+   "ข้อความ": "สำหรับการจองผ่านตัวแทนท่องเที่ยว นโยบายระบุว่าคืนเงินเข้าบัญชีของตัวแทน และผู้โดยสารต้องติดต่อตัวแทนเพื่อขอรับเงิน",
+   "แหล่ง": "S2",
+   "คำยก": "For bookings made through travel agents, the refund is processed to the respective agent's account. Passengers need to contact their travel agent to claim the amount.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T7",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "Microsoft ระบุว่าระหว่างประมาณ 17.20 น. UTC วันที่ 13 ธ.ค. ถึง 04.30 น. UTC วันที่ 14 ธ.ค. โครงสร้างพื้นฐาน Azure Storage บางส่วนในหลายภูมิภาคขัดข้อง ทำให้ทรัพยากรจัดเก็บบางส่วนใช้งานไม่ได้ และกระทบบริการ Azure อื่นที่พึ่งพาระบบดังกล่าว",
+   "แหล่ง": "S3",
+   "คำยก": "Between approximately 17:20 UTC on 13 December and 04:30 UTC on 14 December 2026, a subset of Azure Storage infrastructure across multiple Azure regions experienced failures that resulted in some storage resources becoming unavailable. Affected customers experienced failed storage operations, increased latency, and intermittent availability. Other Azure services that depend on the impacted storage infrastructure, including virtual machines and database services, also experienced disruption.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T8",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "Microsoft ระบุว่าการตรวจสอบพบ Host Agent (RDAgent) ขัดข้องหรือเปิดไม่ขึ้น ทำให้เซิร์ฟเวอร์ที่ได้รับผลกระทบมีสถานะไม่สมบูรณ์และให้บริการคำขอจัดเก็บข้อมูลไม่ได้",
+   "แหล่ง": "S3",
+   "คำยก": "We identified failures involving the Host Agent (RDAgent), a software component responsible for managing the underlying servers supporting Azure Storage. The agent was unexpectedly terminating or failing to start, causing affected servers to enter an unhealthy state and become unable to serve storage requests.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T9",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "สายการบินขอให้ผู้โดยสารตรวจสถานะเที่ยวบินบนเว็บไซต์หรือแอปก่อนเดินทางไปสนามบิน เพราะอาจมีการอัปเดตการปฏิบัติการต่อไป",
+   "แหล่ง": "S2",
+   "คำยก": "It also asked passengers to check their flight status on its website or mobile app before heading to the airport, warning that operational updates could continue.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T10",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "สายการบินระบุว่ารายชื่อเที่ยวบินที่ยกเลิกบนเว็บไซต์จะได้รับการอัปเดตเป็นประจำ และกำลังแจ้งผู้โดยสารที่ได้รับผลกระทบผ่านข้อมูลติดต่อที่ให้ไว้ตอนจอง",
+   "แหล่ง": "S2",
+   "คำยก": "Customers may check the list of cancelled flights here, which will be updated regularly. Impacted customers are being notified on the contact details provided at the time of booking,",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  }
+ ]
+}

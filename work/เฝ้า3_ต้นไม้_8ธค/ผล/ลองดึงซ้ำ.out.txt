@@ -1,0 +1,32 @@
+| ข่าว | รอบ | แหล่ง | หน้าเรื่องหลัก | เว็บ | เหตุเดิม | แบบ ก (พร้อมกัน 80 วิ) | แบบ ข (ทีละหน้า) |
+|---|---|---|---|---|---|---|---|
+| 0edad48298 | 3 | S1 | ใช่ | ai-content.mgronline.com | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFIC | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate ) | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate ) (0 วิ) |
+| 17b3b6e9ac | 1 | S1 | ใช่ | ir.nasdaq.com | ดึงไม่เสร็จใน 80 วินาที | ดึงไม่ได้ (ConnectionResetError: [WinError 10054] An existing connection was forc) | ดึงไม่ได้ (TimeoutError: The read operation timed out) (120 วิ) |
+| 17b3b6e9ac | 2 | S3 |  | www.stocknear.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 17b3b6e9ac | 2 | S4 | ใช่ | indexes.nasdaq.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (2 วิ) |
+| 17b3b6e9ac | 2 | S5 |  | www.tipranks.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 17b3b6e9ac | 3 | S5 |  | www.nasdaq.com | ดึงไม่เสร็จใน 80 วินาที | ดึงไม่เสร็จใน 80 วินาที | ดึงไม่ได้ (TimeoutError: The read operation timed out) (120 วิ) |
+| 17b3b6e9ac | 3 | S6 |  | www.nasdaq.com | ดึงไม่ได้ (ConnectionResetError: [WinError 10054]  | ดึงไม่ได้ (TimeoutError: The read operation timed out) | ดึงไม่ได้ (TimeoutError: The read operation timed out) (120 วิ) |
+| 506213fe06 | 1 | S3 |  | apnews.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 506213fe06 | 1 | S4 |  | www.axios.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 506213fe06 | 3 | S3 |  | bloomberg.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (2 วิ) |
+| 6050d84b02 | 1 | S4 | ใช่ | www.pttor.com | ดึงไม่ได้ (http=403) | ได้ HTML 8,657 ตัว | ได้ HTML 8,657 ตัว (0 วิ) |
+| 6050d84b02 | 2 | S1 | ใช่ | www.doh.go.th | หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้อ | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 35 หน้า) | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 35 หน้า) (0 วิ) |
+| 6050d84b02 | 2 | S4 |  | radiolampang.prd.go.th | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  | ได้ HTML 3,071 ตัว | ได้ HTML 3,071 ตัว (0 วิ) |
+| 6050d84b02 | 3 | S1 | ใช่ | www.doh.go.th | ดึงไม่ได้ (http=502) | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 35 หน้า) | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 35 หน้า) (0 วิ) |
+| 6064b568e5 | 1 | S4 | ใช่ | www.thaipbs.or.th | หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้อ | ได้ HTML 5,377 ตัว | ได้ HTML 5,377 ตัว (0 วิ) |
+| 666ac0659c | 1 | S1 | ใช่ | weblink.set.or.th | หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้อ | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 2 หน้า) | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 2 หน้า) (0 วิ) |
+| 666ac0659c | 2 | S1 | ใช่ | media.ttbbank.com | หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้อ | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 2 หน้า) | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 2 หน้า) (1 วิ) |
+| 666ac0659c | 2 | S4 |  | www.tipranks.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 666ac0659c | 3 | S1 | ใช่ | media.ttbbank.com | หน้านี้ไม่มีข้อความ (อาจต้องรัน JavaScript หรือต้อ | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 2 หน้า) | PDF ไม่มีตัวหนังสือ/อ่านไม่ได้ (0 จาก 2 หน้า) (0 วิ) |
+| 666ac0659c | 3 | S4 |  | th.investing.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 666ac0659c | 3 | S5 |  | www.zonebourse.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+| 7596b36dd5 | 1 | S2 | ใช่ | secretary.prd.go.th | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  | ได้ HTML 9,441 ตัว | ได้ HTML 9,441 ตัว (1 วิ) |
+| 7596b36dd5 | 2 | S2 |  | region8.prd.go.th | ดึงไม่ได้ (URLError: <urlopen error [Errno 11002]  | ได้ HTML 3,457 ตัว | ได้ HTML 3,457 ตัว (0 วิ) |
+| 98eba9c723 | 3 | S3 |  | newgta2.goldtraders.or.th | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFIC | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate ) | ดึงไม่ได้ (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate ) (0 วิ) |
+| e4359b0b98 | 1 | S1 | ใช่ | www.streetinsider.com | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) | ดึงไม่ได้ (http=403) (0 วิ) |
+
+หน้าที่เคยหลุด 25 (เรื่องหลัก 12)
+แบบ ก ได้ 5 (เรื่องหลัก 3)
+แบบ ข ได้ 5 (เรื่องหลัก 3)
+หมายเหตุ: ลองวันที่ 9 ธ.ค. ห่างจากรอบวัดราว 1 วัน · หน้าที่ได้ตอนนี้อาจเพราะเว็บเปลี่ยน ไม่ใช่เพราะวิธีดึง

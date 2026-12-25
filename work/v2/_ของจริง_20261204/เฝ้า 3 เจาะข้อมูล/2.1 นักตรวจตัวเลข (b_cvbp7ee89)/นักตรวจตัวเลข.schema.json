@@ -1,0 +1,111 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "port",
+    "record"
+  ],
+  "properties": {
+    "port": {
+      "type": "string",
+      "enum": [
+        "ตรวจแล้ว"
+      ]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ตารางผลตรวจ",
+        "ข้อที่ผลเจาะต้องแก้",
+        "ข้อสรุป"
+      ],
+      "properties": {
+        "ตารางผลตรวจ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ตัวเลขหรือข้ออ้าง",
+              "ค่าตามต้นทาง",
+              "ตำแหน่งต้นทาง",
+              "วิธีตรวจ",
+              "ผล",
+              "หมายเหตุ"
+            ],
+            "properties": {
+              "ตัวเลขหรือข้ออ้าง": {
+                "type": "string"
+              },
+              "ค่าตามต้นทาง": {
+                "type": "string"
+              },
+              "ตำแหน่งต้นทาง": {
+                "type": "string"
+              },
+              "วิธีตรวจ": {
+                "type": "string"
+              },
+              "ผล": {
+                "type": "string",
+                "enum": [
+                  "ตรง",
+                  "ไม่ตรง",
+                  "คำนวณซ้ำแล้วตรง",
+                  "คำนวณซ้ำแล้วไม่ตรง",
+                  "ตามที่แหล่งรายงาน ยังไม่ได้คำนวณซ้ำ"
+                ]
+              },
+              "หมายเหตุ": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "ข้อที่ผลเจาะต้องแก้": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "เรื่อง",
+              "ค่าในผลเจาะ",
+              "ค่าที่ถูก",
+              "ข้อความต้นทาง",
+              "ตำแหน่งต้นทาง",
+              "ระดับ"
+            ],
+            "properties": {
+              "เรื่อง": {
+                "type": "string"
+              },
+              "ค่าในผลเจาะ": {
+                "type": "string"
+              },
+              "ค่าที่ถูก": {
+                "type": "string"
+              },
+              "ข้อความต้นทาง": {
+                "type": "string"
+              },
+              "ตำแหน่งต้นทาง": {
+                "type": "string"
+              },
+              "ระดับ": {
+                "type": "string",
+                "enum": [
+                  "ต้องแก้",
+                  "ขัดกัน ต้องตรวจซ้ำ"
+                ]
+              }
+            }
+          }
+        },
+        "ข้อสรุป": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

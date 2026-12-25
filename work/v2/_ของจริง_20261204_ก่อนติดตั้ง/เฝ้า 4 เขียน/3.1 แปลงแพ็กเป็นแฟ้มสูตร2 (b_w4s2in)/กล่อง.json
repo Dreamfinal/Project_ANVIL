@@ -1,0 +1,93 @@
+{
+ "box": {
+  "factory": "เฝ้า 4 เขียน",
+  "box": "b_w4s2in",
+  "label": "3.1 แปลงแพ็กเป็นแฟ้มสูตร2",
+  "kind": "box",
+  "group": "3 · นักเขียนสูตร2 · ทางเทียบ",
+  "inputs": [
+   "แผนข่าว"
+  ],
+  "outputs": [
+   "แฟ้ม",
+   "พักงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts w4_to_s2.py",
+    "sha256": "150bd3385580689254bea1b8fa8b56a74f98b87f3d9827746456d7a3ea5046a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "w4_to_s2.py",
+     "sha256": "150bd3385580689254bea1b8fa8b56a74f98b87f3d9827746456d7a3ea5046a9",
+     "size": 16794
+    }
+   ],
+   "main": "w4_to_s2.py"
+  },
+  "agent": {
+   "id": "ag_896ae62bab355818",
+   "name": "3.1 แปลงแพ็กเป็นแฟ้มสูตร2",
+   "boxes": [
+    "เฝ้า 4 เขียน/b_w4s2in"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "158e11aeef8e628fa4451c056fa5cd22d01b31f1a9be9fa2de5465b64099f8f9",
+   "agent": "d58ebba2b0ef2be48a7562d205182309cefb2a3d59208624ace33ab25eae74c2"
+  }
+ },
+ "node": {
+  "id": "b_w4s2in",
+  "kind": "box",
+  "parent": "g_w4s2lane",
+  "label": "3.1 แปลงแพ็กเป็นแฟ้มสูตร2",
+  "x": 172,
+  "y": 68,
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "detail": "Python · แผนข่าวกับผลคัดหลักฐาน → แฟ้มข้อเท็จจริงแบบสูตร2 (ข้อที่ผ่าน/ใช้โดยมีเงื่อนไขเป็นบัตร · ข้อที่ยังไม่ยืนยันเป็นข้อที่ยังไม่มีคำตอบ)",
+  "inputs": [
+   {
+    "id": "p_31in",
+    "name": "แผนข่าว"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "p_31out",
+    "name": "แฟ้ม"
+   },
+   {
+    "id": "p_31hold",
+    "name": "พักงาน"
+   }
+  ],
+  "on_fail": "p_31hold",
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "w4_to_s2.py",
+     "sha256": "150bd3385580689254bea1b8fa8b56a74f98b87f3d9827746456d7a3ea5046a9",
+     "size": 16794
+    }
+   ],
+   "main": "w4_to_s2.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_896ae62bab355818",
+    "name": "3.1 แปลงแพ็กเป็นแฟ้มสูตร2",
+    "rev": "d58ebba2b0ef2be48a7562d205182309cefb2a3d59208624ace33ab25eae74c2"
+   }
+  }
+ }
+}

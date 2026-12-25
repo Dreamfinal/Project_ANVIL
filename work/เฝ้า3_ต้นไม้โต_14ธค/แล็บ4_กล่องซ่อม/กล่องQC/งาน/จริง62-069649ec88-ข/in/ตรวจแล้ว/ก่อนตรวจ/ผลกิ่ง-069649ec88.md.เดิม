@@ -1,0 +1,26 @@
+# ผลกิ่ง — 069649ec88
+
+- กิ่งที่ค้น: B1 · ข้อเท็จจริง 1 ข้อ (ตรวจคำยกตรง 1 ข้อ)
+
+## กิ่ง B1 · ตั๋วของฉันเข้าเกณฑ์รับคืนเงินหรือเปลี่ยนเที่ยวบินฟรีไหม และถ้าขอคืนจะได้เงินเท่าไร?
+
+- ผล: ได้บางส่วน · ความต้องการของคนอ่าน: รู้ว่าตนมีสิทธิเลือกทางใดและจะได้รับเงินคืนตามยอดที่จ่ายจริงหรือไม่
+- คำตอบสั้น: IndiGo ระบุว่าลูกค้าที่ได้รับผลกระทบในวันที่ 14 ธ.ค. เลือกขอคืนเงินเต็มจำนวน หรือย้ายเที่ยวบินในเส้นทางเดิมได้ฟรี แต่ประกาศไม่ได้ระบุเงื่อนไขรายบุคคลเพิ่มเติม จึงต้องตรวจข้อมูลการจองเพื่อยืนยันว่าตั๋วของคุณเข้าเกณฑ์หรือไม่และยอดคืนเป็นเท่าไร
+
+| รหัส | หัวข้อ | ข้อความ | คำยกจากเอกสาร | ตรวจคำยก | แหล่ง |
+|---|---|---|---|---|---|
+| B1-1 | เกิดอะไรขึ้น | IndiGo ระบุในประกาศที่รายงานโดย Moneycontrol ว่า ลูกค้าที่ได้รับผลกระทบในวันนั้นเลือกขอคืนเงินเต็มจำนวนหรือย้ายไปเที่ยวบินในเส้นทางเดิมได้ฟรี | “Impacted customers, for today, can either take a full refund or a free move on the same sector,” | ตรง | S1 |
+
+- ช่องว่างที่ห้ามเขียนเกิน: ประกาศที่พบไม่ได้ระบุเงื่อนไขตรวจสิทธิรายบุคคลหรือยอดคืนของตั๋วแต่ละใบ ต้องตรวจสถานะเที่ยวบินและข้อมูลการจองกับ IndiGo หรือตัวแทนที่จองเพื่อยืนยันยอดเงินจริง
+- คำค้นที่ใช้: IndiGo 14 December 2026 affected flight refund eligibility full refund free reschedule booking conditions · site:goindigo.in 14 December 2026 impacted customers refund free move same sector eligibility · site:x.com/IndiGo6E "Impacted customers" "Dec 14" refund · site:goindigo.in "Impacted customers" "free move" "14" December · IndiGo official statement December 14 2026 full refund free move same sector
+
+## ทะเบียนแหล่ง
+
+| แหล่ง | ผู้ออกเอกสาร | ชื่อเอกสาร | วันที่เผยแพร่ | ไฟล์ต้นฉบับ |
+|---|---|---|---|---|
+| S1 | Moneycontrol | IndiGo cancels 281 flights after Microsoft Azure outage; services gradually stabilising | 14 ธันวาคม 2026 | [ต้นฉบับ/กิ่ง-B1-1-www.moneycontrol.com.md](ต้นฉบับ/กิ่ง-B1-1-www.moneycontrol.com.md) |
+
+## ไฟล์ที่ส่งต่อ
+
+- ข้อเท็จจริงกิ่งสำหรับโปรแกรม: [_ข้อเท็จจริงกิ่ง-069649ec88.json](_ข้อเท็จจริงกิ่ง-069649ec88.json)
+- ทุกไฟล์ที่รับมาส่งต่อครบตรงทุกไบต์

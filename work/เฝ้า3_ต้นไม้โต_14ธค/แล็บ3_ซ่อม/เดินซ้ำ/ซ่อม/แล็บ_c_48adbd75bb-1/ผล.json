@@ -1,0 +1,77 @@
+{
+ "_ข้อเท็จจริงกิ่ง": {
+  "ข่าว": "48adbd75bb",
+  "หมวด": "stocks",
+  "แหล่ง": {
+   "S1": {
+    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+    "ผู้ออกเอกสาร": "NVIDIA Corporation",
+    "ชื่อเอกสาร": "Form 10-Q: Quarterly Report for the quarter ended October 25, 2026",
+    "วันที่เผยแพร่": "2026-12-09",
+    "ชนิดแหล่ง": "ปฐมภูมิ",
+    "ไฟล์ต้นฉบับ": [
+     "ต้นฉบับ/กิ่ง-B9-1-www.sec.gov.md"
+    ],
+    "ดึง": "ได้",
+    "กิ่ง": "B9"
+   }
+  },
+  "ข้อเท็จจริง": [
+   {
+    "รหัส": "B9-1",
+    "หัวข้อ": "เกิดอะไรขึ้น",
+    "ข้อความ": "NVIDIA ระบุในรายงานไตรมาสว่ากฎควบคุมการส่งออกที่มีผล 19 พ.ย. 2026 กำหนดใบอนุญาต BIS สำหรับการส่งออกและส่งออกต่อ รวมถึงการโอนภายในประเทศทั้งห้า สำหรับผลิตภัณฑ์ประมวลผลขั้นสูงที่อยู่ในขอบเขต เว้นแต่มีข้อยกเว้นที่กำหนด",
+    "แหล่ง": "S1",
+    "คำยก": "The new export control rules also require a Bureau of Industry and Security, or BIS, license for exports and reexports to, and transfers within, Brazil, Indonesia, Malaysia, Singapore and Thailand of covered advanced computing products regardless of the end-use or end-user, unless a specified exclusion applies.",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B9"
+   },
+   {
+    "รหัส": "B9-2",
+    "หัวข้อ": "ผลต่อรายได้",
+    "ข้อความ": "NVIDIA ระบุว่าข้อกำหนดจำกัดการขายและการติดตั้งใช้งานผลิตภัณฑ์ที่อยู่ในขอบเขต และอาจทำให้บางตลาดเข้าถึงเชิงพาณิชย์ไม่ได้ จนกระทบสถานะการแข่งขัน รายได้ ความสามารถทำกำไร และการเติบโต ทั้งนี้เป็นการเปิดเผยความเสี่ยงที่อาจเกิดขึ้น ไม่ใช่ตัวเลขผลกระทบที่เกิดขึ้นแล้ว",
+    "แหล่ง": "S1",
+    "คำยก": "These requirements restrict covered sales and deployments of our products and impose additional compliance obligations.…These and future changes to export controls or their implementation may make certain markets commercially inaccessible and materially adversely affect our competitive position, revenue, profitability and growth.",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B9"
+   },
+   {
+    "รหัส": "B9-3",
+    "หัวข้อ": "ตัวเลขเทียบ",
+    "ข้อความ": "รายงานจัดบริษัทที่มีสำนักงานใหญ่ในบราซิล อินโดนีเซีย มาเลเซีย สิงคโปร์ และไทยรวมไว้ในหมวด “Other” และระบุว่ารวมกันมีสัดส่วนน้อยกว่า 1% ของรายได้รวมในทุกช่วงเวลาที่แสดง ตัวเลขนี้เป็นข้อมูลรายได้ย้อนหลังตามที่รายงาน ไม่ได้ระบุผลของกฎหลังวันที่มีผล",
+    "แหล่ง": "S1",
+    "คำยก": "Other includes Brazil, Indonesia, Malaysia, Singapore and Thailand headquartered companies which, in aggregate, were less than 1% of total revenue for all periods presented.",
+    "ตรวจคำยก": "ตรง",
+    "ชนิด": "ข้อเท็จจริง",
+    "กิ่ง": "B9"
+   }
+  ],
+  "กิ่ง": [
+   {
+    "รหัส": "B9",
+    "คำถาม": "Nvidia เปิดเผยหรือไม่ว่าข้อกำหนดใบอนุญาต BIS สำหรับชิปขั้นสูงในประเทศเหล่านี้กระทบการส่งมอบหรือรายได้ของบริษัทอย่างไร?",
+    "ความต้องการแฝง": "ช่วยประเมินว่ากฎส่งออกที่ครอบคลุมไทยและประเทศใกล้เคียงส่งผลต่อธุรกิจของ Nvidia ที่เปิดเผยต่อผู้ลงทุนแล้วหรือไม่",
+    "ผล": "ได้บางส่วน",
+    "สถานะหลักฐาน": "ตรวจผ่าน",
+    "คำตอบสั้น": "NVIDIA เปิดเผยว่ากฎมีผลตั้งแต่ 19 พ.ย. 2026 กำหนดใบอนุญาต BIS สำหรับการส่งออก ส่งออกต่อ และโอนผลิตภัณฑ์ประมวลผลขั้นสูงที่อยู่ในขอบเขตไปยังหรือภายในไทย อินโดนีเซีย มาเลเซีย สิงคโปร์ และบราซิล เว้นแต่เข้าเงื่อนไขยกเว้น บริษัทระบุว่าข้อกำหนดจำกัดการขายและการติดตั้งใช้งาน และอาจกระทบรายได้ ความสามารถทำกำไร และการเติบโต แต่ไม่ได้เปิดเผยตัวเลขผลกระทบที่เกิดขึ้นจริงจากกฎนี้ รายงานระบุด้วยว่าบริษัทที่มีสำนักงานใหญ่ในห้าประเทศนี้รวมกันมีรายได้น้อยกว่า 1% ของรายได้รวมในช่วงที่แสดง ซึ่งไม่ใช่การวัดผลของกฎที่เพิ่งมีผล",
+    "ข้อเท็จจริง": [
+     "B9-1",
+     "B9-2",
+     "B9-3"
+    ],
+    "คำค้นที่ใช้": [
+     "NVIDIA BIS advanced semiconductors license Thailand Indonesia Malaysia Singapore Brazil shipments revenue",
+     "NVIDIA SEC filing export controls Southeast Asia BIS license",
+     "site:sec.gov/Archives/edgar/data NVIDIA 10-Q 2026 export controls Thailand November 2026",
+     "NVIDIA 2026 Form 10-Q export controls Southeast Asia Thailand",
+     "site:bis.gov November 19 2026 advanced computing chips Thailand Indonesia Malaysia Singapore Brazil license"
+    ],
+    "ช่องว่าง": "รายงานไม่ได้แจกแจงผลต่อจำนวนส่งมอบหรือรายได้ที่เกิดขึ้นจริงจากกฎใหม่ และข้อมูลรายได้ของห้าประเทศที่รวมกันต่ำกว่า 1% เป็นของช่วงเวลาที่แสดงในรายงาน ไม่ใช่การวัดผลหลังวันที่กฎมีผล",
+    "ตอบแล้วเมื่อ": "Nvidia เปิดเผยผลต่อการส่งมอบหรือรายได้จากข้อกำหนดนี้หรือไม่ และระบุผลไว้อย่างไร"
+   }
+  ],
+  "ดึงไม่ได้": []
+ }
+}

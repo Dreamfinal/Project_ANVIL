@@ -1,0 +1,311 @@
+{
+ "run": "run_b797da30_8654b703aecd4cc2b2d1",
+ "tokens": 61913,
+ "ผล": {
+  "19a2fdbe2c": {
+   "ข่าว": "19a2fdbe2c",
+   "ลิงก์ข่าว": "https://finance.yahoo.com/markets/crypto/articles/always-comes-back-bitcoin-crash-140000225.html",
+   "เว็บต้นทาง": "finance.yahoo.com",
+   "ไฟล์เดิม": "ใบข่าว-19a2fdbe2c.md",
+   "ชื่อที่ห้ามเอ่ย": [
+    "ryt9",
+    "อินโฟเควสท์",
+    "infoquest",
+    "yahoo",
+    "finance.yahoo.com",
+    "Eric Esposito"
+   ],
+   "ผ่าน": true,
+   "บัตรคิว": "คิวก",
+   "เหตุผลบัตรคิว": "ผ่านด่าน และ ติดกระแส · มี News Value อีก 1 ข้อ (ทันเวลา)",
+   "คิว": "QA1 · คิวก ติดกระแส",
+   "News Value": {
+    "ผลกระทบ": {
+     "มี": true,
+     "การขยับ": [
+      {
+       "ตัวขับ": "สินทรัพย์",
+       "ชนิด": "ราคาตลาดที่ขึ้นลงทุกวัน",
+       "ตรงหัวข่าว": true,
+       "ถึงใคร": "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+       "เปอร์เซ็นต์": -47,
+       "ค่าก่อน": null,
+       "ค่าหลัง": null,
+       "ขยับเท่าไร": 20000,
+       "ขึ้นหรือลง": "ลง",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": false,
+       "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "It's been a bitterly cold December for Bitcoiners. Fueled by rumors of a quantum-powered hack, the world's largest crypto collapsed by about $20K in a matter of days, now down roughly 47% year to date.",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": 47.0,
+       "ไม่นับเพราะ": ""
+      },
+      {
+       "ตัวขับ": "สินทรัพย์",
+       "ชนิด": "เหตุการณ์ที่ผู้ถือหุ้นหรือผู้ลงทุนได้หรือจ่ายตรงๆ",
+       "ตรงหัวข่าว": true,
+       "ถึงใคร": "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+       "เปอร์เซ็นต์": null,
+       "ค่าก่อน": null,
+       "ค่าหลัง": null,
+       "ขยับเท่าไร": 425000,
+       "ขึ้นหรือลง": "ลง",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": false,
+       "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "‘It always comes back’: Bitcoin’s crash wiped out one investor's $425,000 savings. The brutal reality of leverage",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": null,
+       "ไม่นับเพราะ": ""
+      }
+     ],
+     "ชนิดที่เก็บ": {
+      "กฎหรือบทลงโทษตลาดหุ้นไทย": {
+       "มี": false,
+       "ยกคำ": "",
+       "เป็นเรื่องหลักของข่าว": false
+      },
+      "บริษัทเทคระดับโลก": {
+       "มี": false,
+       "ยกคำ": "",
+       "เป็นเรื่องหลักของข่าว": false
+      }
+     }
+    },
+    "ทันเวลา": {
+     "มี": true,
+     "เวลาข่าว": "2026-12-13 21:00 (เวลาไทย · เผยแพร่)"
+    },
+    "โดดเด่น": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ขัดแย้ง": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ผิดจากที่มีคนคาดไว้": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ความสนใจของคน": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "กระแส": {
+     "มี": true,
+     "เรื่อง": [
+      "Bitcoin"
+     ]
+    }
+   },
+   "มีที่มา": {
+    "มี": true,
+    "ยกคำ": "Crypto exchanges posted massive long liquidations as Bitcoin crashed from roughly $58K on December 2nd to a low of $40,863 on December 5th. According to CoinMarketCap's data, long liquidations totaled $3.17 billion on December 2nd alone. That rose to $3.31 billion the next day, then dropped to $1.51"
+   },
+   "นโยบาย": {
+    "ชนิด": "ไม่ตรงชนิดไหน",
+    "ยกคำ": "",
+    "เรื่องหลัก": {
+     "ยกคำ": "‘It always comes back’: Bitcoin’s crash wiped out one investor's $425,000 savings. The brutal reality of leverage",
+     "ขั้น": "ทำแล้วหรือประกาศผลแล้ว"
+    },
+    "วงเงิน": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ทองคำ": false,
+    "ผล": "ใช้ด่านเดิม",
+    "เหตุ": ""
+   },
+   "เส้นราคาตลาด %": 2.0,
+   "title": "‘It always comes back’: Bitcoin’s crash wiped out one investor's $425,000 savings. The brutal reality of leverage",
+   "เรื่องเดียวกับ": "",
+   "มีอะไรใหม่": ""
+  },
+  "48adbd75bb": {
+   "ข่าว": "48adbd75bb",
+   "ลิงก์ข่าว": "https://finance.yahoo.com/markets/article/just-getting-out-of-the-way-investors-sell-ai-trade-as-nvidia-touches-2026-lows-140000701.html",
+   "เว็บต้นทาง": "finance.yahoo.com",
+   "ไฟล์เดิม": "ใบข่าว-48adbd75bb.md",
+   "ชื่อที่ห้ามเอ่ย": [
+    "ryt9",
+    "อินโฟเควสท์",
+    "infoquest",
+    "yahoo",
+    "finance.yahoo.com",
+    "Ines Ferré"
+   ],
+   "ผ่าน": true,
+   "บัตรคิว": "คิวก",
+   "เหตุผลบัตรคิว": "ผ่านด่าน และ ติดกระแส · มี News Value อีก 2 ข้อ (ทันเวลา, โดดเด่น)",
+   "คิว": "QA1 · คิวก ติดกระแส",
+   "News Value": {
+    "ผลกระทบ": {
+     "มี": true,
+     "การขยับ": [
+      {
+       "ตัวขับ": "สินทรัพย์",
+       "ชนิด": "ราคาตลาดที่ขึ้นลงทุกวัน",
+       "ตรงหัวข่าว": true,
+       "ถึงใคร": "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+       "เปอร์เซ็นต์": -8,
+       "ค่าก่อน": null,
+       "ค่าหลัง": null,
+       "ขยับเท่าไร": null,
+       "ขึ้นหรือลง": "ลง",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": false,
+       "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "The stock lost 8% last week amid heightened scrutiny of its business model and regulatory risks. Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%.",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": 8.0,
+       "ไม่นับเพราะ": ""
+      },
+      {
+       "ตัวขับ": "สินทรัพย์",
+       "ชนิด": "ราคาตลาดที่ขึ้นลงทุกวัน",
+       "ตรงหัวข่าว": false,
+       "ถึงใคร": "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+       "เปอร์เซ็นต์": -32,
+       "ค่าก่อน": null,
+       "ค่าหลัง": null,
+       "ขยับเท่าไร": null,
+       "ขึ้นหรือลง": "ลง",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": false,
+       "ใหม่": "เรื่องเก่าที่ข่าวเล่าซ้ำ",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "The stock lost 8% last week amid heightened scrutiny of its business model and regulatory risks. Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%.",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": 32.0,
+       "ไม่นับเพราะ": "เป็นเรื่องเก่าที่ข่าวเล่าซ้ำ"
+      },
+      {
+       "ตัวขับ": "สินทรัพย์",
+       "ชนิด": "ราคาตลาดที่ขึ้นลงทุกวัน",
+       "ตรงหัวข่าว": false,
+       "ถึงใคร": "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+       "เปอร์เซ็นต์": null,
+       "ค่าก่อน": null,
+       "ค่าหลัง": null,
+       "ขยับเท่าไร": null,
+       "ขึ้นหรือลง": "ลง",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": false,
+       "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "How the Nvidia saga shakes out has bled over into the rest of the AI trade, with the Tech (XLK) sector declining more than 2% for the week, despite a Friday bounce.",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": null,
+       "ไม่นับเพราะ": "เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง"
+      },
+      {
+       "ตัวขับ": "ดอกเบี้ย",
+       "ชนิด": "ราคา ภาษี ค่าธรรมเนียม หรือกฎที่มีคนตั้ง",
+       "ตรงหัวข่าว": false,
+       "ถึงใคร": "คนหรือหน่วยงานในประเทศอื่นเท่านั้น",
+       "เปอร์เซ็นต์": null,
+       "ค่าก่อน": null,
+       "ค่าหลัง": null,
+       "ขยับเท่าไร": null,
+       "ขึ้นหรือลง": "ขึ้น",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": true,
+       "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "The Fed's Wednesday rate hike, along with signals that two more increases could follow, added to concerns that borrowing costs are becoming too expensive. Those worries were compounded by reports that private cloud provider Nscale had been forced to pause work on an Anthropic (ANT) data center",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": null,
+       "ไม่นับเพราะ": "เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง"
+      },
+      {
+       "ตัวขับ": "สินทรัพย์",
+       "ชนิด": "ราคาตลาดที่ขึ้นลงทุกวัน",
+       "ตรงหัวข่าว": false,
+       "ถึงใคร": "นักลงทุนไทยที่ถือหุ้น กองทุน ทอง หรือเงินตราตัวนี้",
+       "เปอร์เซ็นต์": 1.56,
+       "ค่าก่อน": null,
+       "ค่าหลัง": 127.53,
+       "ขยับเท่าไร": null,
+       "ขึ้นหรือลง": "ขึ้น",
+       "เกิดแล้ว": true,
+       "ตัดสินใจทำแล้ว": false,
+       "ใหม่": "เกิดหรือประกาศในช่วงที่ข่าวรายงาน",
+       "เป็นสถิติการซื้อขาย": false,
+       "ยกคำ": "127.53 +1.96 (+1.56%)",
+       "สถานะ": "เกิดแล้ว",
+       "ขนาด %": 1.56,
+       "ไม่นับเพราะ": "เป็นตัวเลขประกอบ ไม่ใช่เรื่องที่หัวข่าวพูดถึง"
+      }
+     ],
+     "ชนิดที่เก็บ": {
+      "กฎหรือบทลงโทษตลาดหุ้นไทย": {
+       "มี": false,
+       "ยกคำ": "",
+       "เป็นเรื่องหลักของข่าว": false
+      },
+      "บริษัทเทคระดับโลก": {
+       "มี": true,
+       "ยกคำ": "'Just getting out of the way': Investors sell AI trade as Nvidia touches 2026 lows",
+       "เป็นเรื่องหลักของข่าว": true
+      }
+     }
+    },
+    "ทันเวลา": {
+     "มี": true,
+     "เวลาข่าว": "2026-12-13 21:00 (เวลาไทย · เผยแพร่)"
+    },
+    "โดดเด่น": {
+     "มี": true,
+     "ยกคำ": "The stock lost 8% last week amid heightened scrutiny of its business model and regulatory risks. Shares of the AI chip giant recently touched a 2026 low, extending year-to-date declines to 32%."
+    },
+    "ขัดแย้ง": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ผิดจากที่มีคนคาดไว้": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ความสนใจของคน": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "กระแส": {
+     "มี": true,
+     "เรื่อง": [
+      "NVIDIA"
+     ]
+    }
+   },
+   "มีที่มา": {
+    "มี": true,
+    "ยกคำ": "\"We believe that US Treasury yields have likely peaked and that investors with significant underweight exposure to bonds should consider rebuilding allocations,\" wrote Ulrike Hoffmann-Burchardi, chief investment officer Americas and Global Head of Equities at UBS."
+   },
+   "นโยบาย": {
+    "ชนิด": "บริษัทเทคระดับโลก",
+    "ยกคำ": "'Just getting out of the way': Investors sell AI trade as Nvidia touches 2026 lows",
+    "เรื่องหลัก": {
+     "ยกคำ": "'Just getting out of the way': Investors sell AI trade as Nvidia touches 2026 lows",
+     "ขั้น": "ทำแล้วหรือประกาศผลแล้ว"
+    },
+    "วงเงิน": {
+     "มี": false,
+     "ยกคำ": ""
+    },
+    "ทองคำ": false,
+    "ผล": "เก็บ",
+    "เหตุ": ""
+   },
+   "เส้นราคาตลาด %": 2.0,
+   "title": "'Just getting out of the way': Investors sell AI trade as Nvidia touches 2026 lows",
+   "เรื่องเดียวกับ": "",
+   "มีอะไรใหม่": ""
+  }
+ }
+}

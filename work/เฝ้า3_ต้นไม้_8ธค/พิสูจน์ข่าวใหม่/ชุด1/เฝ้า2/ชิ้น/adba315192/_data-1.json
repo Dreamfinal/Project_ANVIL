@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12862101",
+    "title": "สหรัฐฯ ฟ้องซีอีโอจีนสมคบอดีตคนใน Super Micro ลอบส่งเซิร์ฟเวอร์ Nvidia ผ่าน Megaspeed เข้าจีน"
+  },
+  "ถังจำ": {
+    "ถัง": "แล็บ · สาย v2 ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_3a3af372a0a681591186",
+        "label": "https://www.ryt9.com/s/iq/12862062",
+        "at": "2026-12-10T13:05:38.202000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862062"
+        },
+        "percent": 88
+      },
+      {
+        "id": "me_a201f611645fb1b5e248",
+        "label": "https://www.ryt9.com/s/iq/12862099",
+        "at": "2026-12-10T13:05:38.515000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862099"
+        },
+        "percent": 86
+      },
+      {
+        "id": "me_24670d52a6eb13d43f37",
+        "label": "https://www.ryt9.com/s/iq/12862098",
+        "at": "2026-12-10T13:05:38.501000+00:00",
+        "flow": "แล็บผัง เฝ้า 1",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12862098"
+        },
+        "percent": 86
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

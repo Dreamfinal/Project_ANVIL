@@ -1,0 +1,201 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "ส่งคัดกิ่ง"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "signals",
+    "questions",
+    "count_questions",
+    "directions_open",
+    "directions_closed"
+   ],
+   "properties": {
+    "signals": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "signal_id",
+       "found",
+       "quote",
+       "at",
+       "note"
+      ],
+      "properties": {
+       "signal_id": {
+        "type": "string"
+       },
+       "found": {
+        "type": "boolean"
+       },
+       "quote": {
+        "type": "string"
+       },
+       "at": {
+        "type": "string"
+       },
+       "note": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "questions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "qid",
+       "reader",
+       "question",
+       "direction",
+       "also",
+       "signal_id",
+       "signal_quote",
+       "at",
+       "use",
+       "source",
+       "search_phrase",
+       "basis",
+       "same_fact_as"
+      ],
+      "properties": {
+       "qid": {
+        "type": "string"
+       },
+       "reader": {
+        "type": "string"
+       },
+       "question": {
+        "type": "string"
+       },
+       "direction": {
+        "type": "string",
+        "enum": [
+         "ขั้นถัดไปและเงื่อนไขอนาคต",
+         "ผลต่างระหว่างคนที่ได้รับผล",
+         "กรณีเทียบหรือฐานอ้างอิงอื่น",
+         "ฐานเดิมและอดีต",
+         "กติกา สิทธิ และผู้รับผิดชอบ",
+         "ทางเลือกที่ผู้อ่านลงมือได้",
+         "ธุรกิจและกลไกส่งผ่าน",
+         "มุมของอีกฝ่ายหรืออีกคำอธิบาย",
+         "ราคาและตลาดทุน"
+        ]
+       },
+       "also": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "ขั้นถัดไปและเงื่อนไขอนาคต",
+          "ผลต่างระหว่างคนที่ได้รับผล",
+          "กรณีเทียบหรือฐานอ้างอิงอื่น",
+          "ฐานเดิมและอดีต",
+          "กติกา สิทธิ และผู้รับผิดชอบ",
+          "ทางเลือกที่ผู้อ่านลงมือได้",
+          "ธุรกิจและกลไกส่งผ่าน",
+          "มุมของอีกฝ่ายหรืออีกคำอธิบาย",
+          "ราคาและตลาดทุน"
+         ]
+        }
+       },
+       "signal_id": {
+        "type": "string"
+       },
+       "signal_quote": {
+        "type": "string"
+       },
+       "at": {
+        "type": "string"
+       },
+       "use": {
+        "type": "string"
+       },
+       "source": {
+        "type": "string"
+       },
+       "search_phrase": {
+        "type": "string"
+       },
+       "basis": {
+        "type": "string"
+       },
+       "same_fact_as": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     }
+    },
+    "count_questions": {
+     "type": "integer"
+    },
+    "directions_open": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "ขั้นถัดไปและเงื่อนไขอนาคต",
+       "ผลต่างระหว่างคนที่ได้รับผล",
+       "กรณีเทียบหรือฐานอ้างอิงอื่น",
+       "ฐานเดิมและอดีต",
+       "กติกา สิทธิ และผู้รับผิดชอบ",
+       "ทางเลือกที่ผู้อ่านลงมือได้",
+       "ธุรกิจและกลไกส่งผ่าน",
+       "มุมของอีกฝ่ายหรืออีกคำอธิบาย",
+       "ราคาและตลาดทุน"
+      ]
+     }
+    },
+    "directions_closed": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "direction",
+       "why"
+      ],
+      "properties": {
+       "direction": {
+        "type": "string",
+        "enum": [
+         "ขั้นถัดไปและเงื่อนไขอนาคต",
+         "ผลต่างระหว่างคนที่ได้รับผล",
+         "กรณีเทียบหรือฐานอ้างอิงอื่น",
+         "ฐานเดิมและอดีต",
+         "กติกา สิทธิ และผู้รับผิดชอบ",
+         "ทางเลือกที่ผู้อ่านลงมือได้",
+         "ธุรกิจและกลไกส่งผ่าน",
+         "มุมของอีกฝ่ายหรืออีกคำอธิบาย",
+         "ราคาและตลาดทุน"
+        ]
+       },
+       "why": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

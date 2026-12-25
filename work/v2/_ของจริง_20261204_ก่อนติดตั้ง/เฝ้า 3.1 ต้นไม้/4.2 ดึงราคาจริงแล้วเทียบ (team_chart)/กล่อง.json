@@ -1,0 +1,120 @@
+{
+ "box": {
+  "factory": "เฝ้า 3.1 ต้นไม้",
+  "box": "team_chart",
+  "label": "4.2 ดึงราคาจริงแล้วเทียบ",
+  "kind": "box",
+  "group": "4 · โต๊ะตลาด · วัดราคาหุ้นให้ลำต้นและกิ่ง",
+  "inputs": [
+   "รับแฟ้ม"
+  ],
+  "outputs": [
+   "สรุปมุมจากหลักฐาน",
+   "พักงานพัง"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts verify_prices.py",
+    "sha256": "c776b9c31766fe1a6ec1d3431f6ae72918a3ec3d2947ef5d15189fe75875c0ab"
+   },
+   {
+    "what": "scripts exact_prices.py",
+    "sha256": "9abb6cc93766fb08ebb92e62a083ed90c06d912d41f74e6fea31f6fbc908ae9a"
+   },
+   {
+    "what": "scripts angle_common.py",
+    "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "verify_prices.py",
+     "sha256": "c776b9c31766fe1a6ec1d3431f6ae72918a3ec3d2947ef5d15189fe75875c0ab",
+     "size": 10335
+    },
+    {
+     "name": "exact_prices.py",
+     "sha256": "9abb6cc93766fb08ebb92e62a083ed90c06d912d41f74e6fea31f6fbc908ae9a",
+     "size": 12794
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "main": "verify_prices.py"
+  },
+  "agent": {
+   "id": "ag_42835b4a3ab58195",
+   "name": "ดึงราคาจริงแล้วเทียบ · ต้นไม้",
+   "boxes": [
+    "เฝ้า 3.1 ต้นไม้/team_chart"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "61cb960dfbc8fd1b185fa020582cceb2660bf49d8cb28a5ae675e0b5bd430636",
+   "agent": "fbbcad805f892da3d437b043ebd1a28ba6f758579441bad5388353d25c56eb39"
+  }
+ },
+ "node": {
+  "id": "team_chart",
+  "parent": "market_run_section",
+  "label": "4.2 ดึงราคาจริงแล้วเทียบ",
+  "x": 710,
+  "y": 160,
+  "inputs": [
+   {
+    "id": "in",
+    "name": "รับแฟ้ม"
+   }
+  ],
+  "outputs": [
+   {
+    "id": "lead",
+    "name": "สรุปมุมจากหลักฐาน"
+   },
+   {
+    "id": "broken",
+    "name": "พักงานพัง"
+   }
+  ],
+  "kind": "box",
+  "executor": {
+   "type": "python",
+   "main": "verify_prices.py",
+   "scripts": [
+    {
+     "name": "verify_prices.py",
+     "sha256": "c776b9c31766fe1a6ec1d3431f6ae72918a3ec3d2947ef5d15189fe75875c0ab",
+     "size": 10335
+    },
+    {
+     "name": "exact_prices.py",
+     "sha256": "9abb6cc93766fb08ebb92e62a083ed90c06d912d41f74e6fea31f6fbc908ae9a",
+     "size": 12794
+    },
+    {
+     "name": "angle_common.py",
+     "sha256": "8ac7a9e567568cfe881fc3a1e93df0e9d327fd75ee9577b5bea6bdc3e43501a9",
+     "size": 2468
+    }
+   ],
+   "agent": {
+    "id": "ag_42835b4a3ab58195",
+    "name": "ดึงราคาจริงแล้วเทียบ · ต้นไม้",
+    "rev": "fbbcad805f892da3d437b043ebd1a28ba6f758579441bad5388353d25c56eb39"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "broken",
+  "detail": "โปรแกรม ไม่ใช้ AI · ดึงราคาตามที่ 4.1 ล็อกไว้ (Yahoo Finance, FRED) เทียบหุ้นกับดัชนี บอกว่าขยับผิดปกติไหมเทียบกับ 60 ช่วงก่อนหน้า ราคาที่ยังไม่ออกหรือดึงไม่ได้ก็จดไว้ในแฟ้ม · ส่งผลกลับทางเดียวไป 6.4"
+ }
+}

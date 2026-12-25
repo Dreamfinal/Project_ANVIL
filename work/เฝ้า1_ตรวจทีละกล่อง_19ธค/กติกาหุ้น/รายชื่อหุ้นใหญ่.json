@@ -1,0 +1,1237 @@
+{
+ "โลกและแบรนด์": {
+  "Apple": [
+   "Apple",
+   "แอปเปิล"
+  ],
+  "Alphabet (Google)": [
+   "Alphabet",
+   "Google",
+   "อัลฟาเบท",
+   "กูเกิล"
+  ],
+  "NVIDIA": [
+   "NVIDIA",
+   "Nvidia",
+   "เอ็นวิเดีย",
+   "อินวิเดีย"
+  ],
+  "Microsoft": [
+   "Microsoft",
+   "ไมโครซอฟท์"
+  ],
+  "Amazon": [
+   "Amazon",
+   "แอมะซอน",
+   "อเมซอน"
+  ],
+  "SpaceX": [
+   "SpaceX"
+  ],
+  "Anthropic": [
+   "Anthropic"
+  ],
+  "Broadcom": [
+   "Broadcom"
+  ],
+  "TSMC": [
+   "TSMC"
+  ],
+  "Meta Platforms (Facebook)": [
+   "Meta",
+   "Facebook",
+   "เมตา"
+  ],
+  "Saudi Aramco": [
+   "Saudi Aramco"
+  ],
+  "Tesla": [
+   "Tesla",
+   "เทสลา"
+  ],
+  "Berkshire Hathaway": [
+   "Berkshire"
+  ],
+  "Eli Lilly": [
+   "Eli Lilly"
+  ],
+  "Walmart": [
+   "Walmart"
+  ],
+  "Micron Technology": [
+   "Micron",
+   "ไมครอน"
+  ],
+  "Samsung": [
+   "Samsung",
+   "ซัมซุง"
+  ],
+  "AMD": [
+   "AMD"
+  ],
+  "JPMorgan Chase": [
+   "JPMorgan"
+  ],
+  "Visa": [
+   "Visa"
+  ],
+  "SK Hynix": [
+   "SK Hynix"
+  ],
+  "Exxon Mobil": [
+   "Exxon"
+  ],
+  "Johnson & Johnson": [
+   "Johnson & Johnson"
+  ],
+  "Mastercard": [
+   "Mastercard"
+  ],
+  "ASML": [
+   "ASML"
+  ],
+  "Cisco": [
+   "Cisco"
+  ],
+  "AbbVie": [
+   "AbbVie"
+  ],
+  "Palantir": [
+   "Palantir"
+  ],
+  "Costco": [
+   "Costco"
+  ],
+  "China Construction Bank": [
+   "China Construction Bank"
+  ],
+  "CXMT": [
+   "CXMT"
+  ],
+  "Procter & Gamble": [
+   "Procter & Gamble",
+   "P&G"
+  ],
+  "Coca-Cola": [
+   "Coca-Cola",
+   "โคคา-โคลา"
+  ],
+  "Palo Alto Networks": [
+   "Palo Alto Networks"
+  ],
+  "Tencent": [
+   "Tencent",
+   "เทนเซ็นต์"
+  ],
+  "Chevron": [
+   "Chevron"
+  ],
+  "Agricultural Bank of China": [
+   "Agricultural Bank of China"
+  ],
+  "Oracle": [
+   "Oracle"
+  ],
+  "Roche": [
+   "Roche"
+  ],
+  "General Electric": [
+   "General Electric",
+   "GE Aerospace"
+  ],
+  "ICBC": [
+   "ICBC"
+  ],
+  "Merck": [
+   "Merck"
+  ],
+  "Home Depot": [
+   "Home Depot"
+  ],
+  "Bank of China": [
+   "Bank of China"
+  ],
+  "Bank of America": [
+   "Bank of America",
+   "BofA"
+  ],
+  "Intel": [
+   "Intel",
+   "อินเทล"
+  ],
+  "UnitedHealth": [
+   "UnitedHealth"
+  ],
+  "Arista Networks": [
+   "Arista Networks"
+  ],
+  "Kweichow Moutai": [
+   "Kweichow Moutai"
+  ],
+  "Philip Morris International": [
+   "Philip Morris"
+  ],
+  "Novartis": [
+   "Novartis"
+  ],
+  "Texas Instruments": [
+   "Texas Instruments"
+  ],
+  "RTX": [
+   "RTX"
+  ],
+  "AstraZeneca": [
+   "AstraZeneca"
+  ],
+  "Thermo Fisher Scientific": [
+   "Thermo Fisher"
+  ],
+  "CrowdStrike": [
+   "CrowdStrike"
+  ],
+  "Morgan Stanley": [
+   "Morgan Stanley"
+  ],
+  "IBM": [
+   "IBM"
+  ],
+  "Shell": [
+   "Shell"
+  ],
+  "Caterpillar": [
+   "Caterpillar"
+  ],
+  "HSBC": [
+   "HSBC"
+  ],
+  "Applied Materials": [
+   "Applied Materials"
+  ],
+  "L'Oréal": [
+   "L'Oréal",
+   "L’Oréal",
+   "L'Oreal"
+  ],
+  "Amgen": [
+   "Amgen"
+  ],
+  "Netflix": [
+   "Netflix"
+  ],
+  "Nestlé": [
+   "Nestlé",
+   "Nestle"
+  ],
+  "Lam Research": [
+   "Lam Research"
+  ],
+  "Royal Bank Of Canada": [
+   "Royal Bank Of Canada"
+  ],
+  "Toyota": [
+   "Toyota",
+   "โตโยต้า"
+  ],
+  "Goldman Sachs": [
+   "Goldman Sachs"
+  ],
+  "Wells Fargo": [
+   "Wells Fargo"
+  ],
+  "SAP": [
+   "SAP"
+  ],
+  "Linde": [
+   "Linde"
+  ],
+  "Dell": [
+   "Dell"
+  ],
+  "Walt Disney": [
+   "Disney",
+   "ดิสนีย์"
+  ],
+  "PetroChina": [
+   "PetroChina"
+  ],
+  "GE Vernova": [
+   "GE Vernova"
+  ],
+  "China Mobile": [
+   "China Mobile"
+  ],
+  "Shopify": [
+   "Shopify"
+  ],
+  "Mitsubishi UFJ Financial": [
+   "Mitsubishi UFJ"
+  ],
+  "Arm Holdings": [
+   "Arm Holdings"
+  ],
+  "Siemens": [
+   "Siemens"
+  ],
+  "Alibaba": [
+   "Alibaba",
+   "อาลีบาบา"
+  ],
+  "Verizon": [
+   "Verizon"
+  ],
+  "American Express": [
+   "American Express"
+  ],
+  "McDonald": [
+   "McDonald",
+   "แมคโดนัลด์"
+  ],
+  "KLA": [
+   "KLA"
+  ],
+  "Inditex": [
+   "Inditex"
+  ],
+  "Gilead Sciences": [
+   "Gilead Sciences"
+  ],
+  "Amphenol": [
+   "Amphenol"
+  ],
+  "LVMH": [
+   "LVMH"
+  ],
+  "Pepsico": [
+   "PepsiCo",
+   "Pepsi"
+  ],
+  "BHP Group": [
+   "BHP"
+  ],
+  "Welltower": [
+   "Welltower"
+  ],
+  "Allianz SE": [
+   "Allianz"
+  ],
+  "International Holding Company": [
+   "International Holding"
+  ],
+  "Citigroup": [
+   "Citigroup"
+  ],
+  "Reliance Industries": [
+   "Reliance Industries"
+  ],
+  "Abbott Laboratories": [
+   "Abbott Laboratories"
+  ],
+  "QUALCOMM": [
+   "Qualcomm",
+   "QUALCOMM"
+  ],
+  "TotalEnergies": [
+   "TotalEnergies"
+  ],
+  "Analog Devices": [
+   "Analog Devices"
+  ],
+  "MediaTek": [
+   "MediaTek"
+  ],
+  "T-Mobile US": [
+   "T-Mobile US"
+  ],
+  "Toronto Dominion Bank": [
+   "Toronto Dominion Bank"
+  ],
+  "Nextera Energy": [
+   "Nextera Energy"
+  ],
+  "BlackRock": [
+   "BlackRock"
+  ],
+  "Novo Nordisk": [
+   "Novo Nordisk"
+  ],
+  "Commonwealth Bank": [
+   "Commonwealth Bank"
+  ],
+  "Airbus": [
+   "Airbus"
+  ],
+  "Deere & Company (John Deere)": [
+   "John Deere",
+   "Deere"
+  ],
+  "Union Pacific Corporation": [
+   "Union Pacific"
+  ],
+  "Iberdrola": [
+   "Iberdrola"
+  ],
+  "China Shenhua Energy": [
+   "China Shenhua Energy"
+  ],
+  "CM Bank": [
+   "CM Bank"
+  ],
+  "Danaher": [
+   "Danaher"
+  ],
+  "AppLovin": [
+   "AppLovin"
+  ],
+  "Charles Schwab": [
+   "Charles Schwab"
+  ],
+  "AT&T": [
+   "AT&T"
+  ],
+  "Marvell Technology": [
+   "Marvell"
+  ],
+  "Santander": [
+   "Santander"
+  ],
+  "Hitachi": [
+   "Hitachi"
+  ],
+  "ConocoPhillips": [
+   "ConocoPhillips"
+  ],
+  "TJX Companies": [
+   "TJX"
+  ],
+  "Prosus": [
+   "Prosus"
+  ],
+  "SoftBank Group Corp.": [
+   "SoftBank",
+   "ซอฟต์แบงก์"
+  ],
+  "Rolls-Royce Holdings": [
+   "Rolls-Royce"
+  ],
+  "Sony": [
+   "Sony",
+   "โซนี่"
+  ],
+  "HDFC Bank": [
+   "HDFC Bank"
+  ],
+  "Anheuser-Busch Inbev": [
+   "Anheuser-Busch Inbev"
+  ],
+  "Pfizer": [
+   "Pfizer"
+  ],
+  "China Life Insurance": [
+   "China Life Insurance"
+  ],
+  "Fast Retailing": [
+   "Fast Retailing"
+  ],
+  "Ping An Insurance": [
+   "Ping An Insurance"
+  ],
+  "Schneider Electric": [
+   "Schneider Electric"
+  ],
+  "Intuitive Surgical": [
+   "Intuitive Surgical"
+  ],
+  "ABB": [
+   "ABB"
+  ],
+  "Deutsche Telekom": [
+   "Deutsche Telekom"
+  ],
+  "Recruit": [
+   "Recruit Holdings"
+  ],
+  "CATL": [
+   "CATL"
+  ],
+  "Seagate Technology": [
+   "Seagate"
+  ],
+  "Blackstone Group": [
+   "Blackstone"
+  ],
+  "Fortinet": [
+   "Fortinet"
+  ],
+  "Lockheed Martin": [
+   "Lockheed Martin"
+  ],
+  "Interactive Brokers": [
+   "Interactive Brokers"
+  ],
+  "Safran": [
+   "Safran"
+  ],
+  "Jio Platforms Limited": [
+   "Jio"
+  ],
+  "Unilever": [
+   "Unilever"
+  ],
+  "Western Digital": [
+   "Western Digital"
+  ],
+  "Sumitomo Mitsui Financial Group": [
+   "Sumitomo Mitsui"
+  ],
+  "Chubb": [
+   "Chubb"
+  ],
+  "Bharti Airtel": [
+   "Airtel"
+  ],
+  "Cloudflare": [
+   "Cloudflare"
+  ],
+  "S&P Global": [
+   "S&P Global"
+  ],
+  "Vertex Pharmaceuticals": [
+   "Vertex Pharmaceuticals"
+  ],
+  "ICICI Bank": [
+   "ICICI Bank"
+  ],
+  "CNOOC": [
+   "CNOOC"
+  ],
+  "Accenture": [
+   "Accenture"
+  ],
+  "Hermès": [
+   "Hermès",
+   "Hermes"
+  ],
+  "Progressive": [
+   "Progressive Corp"
+  ],
+  "Eaton": [
+   "Eaton"
+  ],
+  "Advantest": [
+   "Advantest"
+  ],
+  "DBS Group": [
+   "DBS"
+  ],
+  "UBS": [
+   "UBS"
+  ],
+  "Altria Group": [
+   "Altria"
+  ],
+  "UniCredit": [
+   "UniCredit"
+  ],
+  "Salesforce": [
+   "Salesforce"
+  ],
+  "Prologis": [
+   "Prologis"
+  ],
+  "Rio Tinto": [
+   "Rio Tinto"
+  ],
+  "PDD Holdings (Pinduoduo)": [
+   "PDD",
+   "Pinduoduo"
+  ],
+  "Boeing": [
+   "Boeing",
+   "โบอิ้ง"
+  ],
+  "Sanofi": [
+   "Sanofi"
+  ],
+  "Air Liquide": [
+   "Air Liquide"
+  ],
+  "Spotify": [
+   "Spotify"
+  ],
+  "Automatic Data Processing": [
+   "Automatic Data Processing"
+  ],
+  "Lowe's Companies": [
+   "Lowe's",
+   "Lowe’s"
+  ],
+  "McKesson": [
+   "McKesson"
+  ],
+  "Uber": [
+   "Uber"
+  ],
+  "British American Tobacco": [
+   "British American Tobacco"
+  ],
+  "Southern Copper": [
+   "Southern Copper"
+  ],
+  "Banco Bilbao Vizcaya Argentaria": [
+   "Banco Bilbao Vizcaya Argentaria"
+  ],
+  "Investor AB": [
+   "Investor AB"
+  ],
+  "Tokyo Electron": [
+   "Tokyo Electron"
+  ],
+  "Starbucks": [
+   "Starbucks",
+   "สตาร์บัคส์"
+  ],
+  "Parker-Hannifin": [
+   "Parker-Hannifin"
+  ],
+  "Siemens Energy": [
+   "Siemens Energy"
+  ],
+  "Zurich Insurance Group": [
+   "Zurich Insurance"
+  ],
+  "Keyence": [
+   "Keyence"
+  ],
+  "Medtronic": [
+   "Medtronic"
+  ],
+  "Booking Holdings (Booking.com)": [
+   "Booking"
+  ],
+  "Foxconn Industrial Internet": [
+   "Foxconn Industrial Internet"
+  ],
+  "Bank of Communications": [
+   "Bank of Communications"
+  ],
+  "Compagnie Financière Richemont": [
+   "Compagnie Financière Richemont"
+  ],
+  "Bristol-Myers Squibb": [
+   "Bristol-Myers Squibb"
+  ],
+  "Mitsubishi Corporation": [
+   "Mitsubishi"
+  ],
+  "CME Group": [
+   "CME"
+  ],
+  "China Yangtze Power": [
+   "China Yangtze Power"
+  ],
+  "State Bank of India": [
+   "SBI",
+   "State Bank of India"
+  ],
+  "Stryker Corporation": [
+   "Stryker"
+  ],
+  "Newmont": [
+   "Newmont"
+  ],
+  "Mizuho Financial Group": [
+   "Mizuho"
+  ],
+  "Airbnb": [
+   "Airbnb"
+  ],
+  "BNP Paribas": [
+   "BNP Paribas"
+  ],
+  "BP": [
+   "BP"
+  ],
+  "Southern Company": [
+   "Southern Company"
+  ],
+  "Regeneron Pharmaceuticals": [
+   "Regeneron Pharmaceuticals"
+  ],
+  "Enbridge": [
+   "Enbridge"
+  ],
+  "Sandisk": [
+   "Sandisk",
+   "SanDisk"
+  ],
+  "Snowflake": [
+   "Snowflake"
+  ],
+  "Enel": [
+   "Enel"
+  ],
+  "Equinix": [
+   "Equinix"
+  ],
+  "Midea": [
+   "Midea"
+  ],
+  "Petrobras": [
+   "Petrobras"
+  ],
+  "Marriott International": [
+   "Marriott"
+  ],
+  "Intesa Sanpaolo": [
+   "Intesa Sanpaolo"
+  ],
+  "Capital One": [
+   "Capital One"
+  ],
+  "HCA Healthcare": [
+   "HCA Healthcare"
+  ],
+  "AXA": [
+   "AXA"
+  ],
+  "Sinopec": [
+   "Sinopec"
+  ],
+  "BYD": [
+   "BYD",
+   "บีวายดี"
+  ],
+  "CVS Health": [
+   "CVS Health"
+  ],
+  "Bank of Montreal": [
+   "Bank of Montreal"
+  ],
+  "Postal Savings Bank of China": [
+   "Postal Savings Bank of China"
+  ],
+  "Valero Energy": [
+   "Valero Energy"
+  ],
+  "Tata Consultancy Services": [
+   "TCS",
+   "Tata Consultancy"
+  ],
+  "Zijin Mining": [
+   "Zijin Mining"
+  ],
+  "General Dynamics": [
+   "General Dynamics"
+  ],
+  "Quanta Services": [
+   "Quanta Services"
+  ],
+  "Marsh & McLennan Companies": [
+   "Marsh & McLennan"
+  ],
+  "Intercontinental Exchange": [
+   "Intercontinental Exchange"
+  ],
+  "Marathon Petroleum": [
+   "Marathon Petroleum"
+  ],
+  "Duke Energy": [
+   "Duke Energy"
+  ],
+  "Moderna": [
+   "Moderna"
+  ],
+  "Tokio Marine": [
+   "Tokio Marine"
+  ],
+  "GSK plc": [
+   "GSK"
+  ],
+  "Constellation Energy": [
+   "Constellation Energy"
+  ],
+  "Corning": [
+   "Corning"
+  ],
+  "Phillips 66": [
+   "Phillips 66"
+  ],
+  "Itōchū Shōji": [
+   "Itochu"
+  ],
+  "3M": [
+   "3M"
+  ],
+  "Howmet Aerospace": [
+   "Howmet Aerospace"
+  ],
+  "Scotiabank": [
+   "Scotiabank"
+  ],
+  "KIOXIA Holdings Corporation": [
+   "Kioxia"
+  ],
+  "Foxconn (Hon Hai Precision Industry)": [
+   "Foxconn",
+   "Hon Hai"
+  ],
+  "BNY Mellon (Bank of New York Mellon)": [
+   "BNY Mellon"
+  ],
+  "Comcast": [
+   "Comcast"
+  ],
+  "Al Rajhi Bank": [
+   "Al Rajhi Bank"
+  ],
+  "Waste Management": [
+   "Waste Management"
+  ],
+  "United Parcel Service": [
+   "UPS"
+  ],
+  "CIBC (Canadian Imperial Bank of Commerce)": [
+   "CIBC"
+  ],
+  "Motorola Solutions": [
+   "Motorola Solutions"
+  ],
+  "Brookfield Corporation": [
+   "Brookfield"
+  ],
+  "American Tower": [
+   "American Tower"
+  ],
+  "AIA": [
+   "AIA"
+  ],
+  "Synopsys": [
+   "Synopsys"
+  ],
+  "Canadian Natural Resources": [
+   "Canadian Natural Resources"
+  ],
+  "Williams Companies": [
+   "Williams Cos"
+  ],
+  "Emerson": [
+   "Emerson"
+  ],
+  "Cintas": [
+   "Cintas"
+  ],
+  "Equinor": [
+   "Equinor"
+  ],
+  "Cadence Design Systems": [
+   "Cadence Design Systems"
+  ],
+  "CSX Corporation": [
+   "CSX"
+  ],
+  "Cambricon Technologies": [
+   "Cambricon"
+  ],
+  "Carvana": [
+   "Carvana"
+  ],
+  "NTT (Nippon Telegraph & Telephone)": [
+   "NTT"
+  ],
+  "Royal Caribbean Group": [
+   "Royal Caribbean"
+  ],
+  "Trane Technologies": [
+   "Trane"
+  ],
+  "Monster Beverage": [
+   "Monster Beverage"
+  ],
+  "Johnson Controls": [
+   "Johnson Controls"
+  ],
+  "Ecolab": [
+   "Ecolab"
+  ],
+  "KKR & Co.": [
+   "KKR"
+  ],
+  "Agnico Eagle Mines": [
+   "Agnico Eagle Mines"
+  ],
+  "OCBC Bank": [
+   "OCBC Bank"
+  ],
+  "Simon Property Group": [
+   "Simon Property"
+  ],
+  "ServiceNow": [
+   "ServiceNow"
+  ],
+  "Delta Electronics": [
+   "Delta Electronics"
+  ],
+  "Sherwin-Williams": [
+   "Sherwin-Williams"
+  ],
+  "U.S. Bancorp": [
+   "U.S. Bancorp"
+  ],
+  "TAQA": [
+   "TAQA"
+  ],
+  "Moody's": [
+   "Moody's",
+   "Moody’s"
+  ],
+  "Dior": [
+   "Dior"
+  ],
+  "Brookfield Asset Management": [
+   "Brookfield Asset Management"
+  ],
+  "Elevance Health": [
+   "Elevance Health"
+  ],
+  "National Grid": [
+   "National Grid"
+  ],
+  "Mondelez International": [
+   "Mondelez"
+  ],
+  "Adobe": [
+   "Adobe"
+  ],
+  "Grupo México": [
+   "Grupo México"
+  ],
+  "Enterprise Products": [
+   "Enterprise Products"
+  ],
+  "Northrop Grumman": [
+   "Northrop Grumman"
+  ],
+  "Mitsui Bussan": [
+   "Mitsui"
+  ],
+  "Xiaomi": [
+   "Xiaomi"
+  ],
+  "ING": [
+   "ING"
+  ],
+  "Zhongji Innolight": [
+   "Zhongji Innolight"
+  ],
+  "PNC Financial Services": [
+   "PNC"
+  ],
+  "Atlas Copco": [
+   "Atlas Copco"
+  ],
+  "Hilton Worldwide": [
+   "Hilton"
+  ],
+  "The Travelers Companies": [
+   "Travelers Companies"
+  ],
+  "Illinois Tool Works": [
+   "Illinois Tool Works"
+  ],
+  "Munich RE (Münchener Rück)": [
+   "Munich RE"
+  ],
+  "CaixaBank": [
+   "CaixaBank"
+  ],
+  "Nike": [
+   "Nike",
+   "ไนกี้"
+  ],
+  "Stellantis": [
+   "Stellantis"
+  ],
+  "Adidas": [
+   "Adidas"
+  ],
+  "Nintendo": [
+   "Nintendo"
+  ],
+  "Volkswagen": [
+   "Volkswagen"
+  ],
+  "BMW": [
+   "BMW"
+  ],
+  "Mercedes-Benz": [
+   "Mercedes-Benz"
+  ],
+  "Ferrari": [
+   "Ferrari"
+  ],
+  "Honda": [
+   "Honda"
+  ],
+  "Nissan": [
+   "Nissan"
+  ],
+  "Hyundai": [
+   "Hyundai"
+  ],
+  "Ford": [
+   "Ford"
+  ],
+  "General Motors": [
+   "General Motors"
+  ],
+  "Target Corp": [
+   "Target"
+  ],
+  "PayPal": [
+   "PayPal"
+  ],
+  "FedEx": [
+   "FedEx"
+  ],
+  "Delta Air Lines": [
+   "Delta Air Lines"
+  ],
+  "United Airlines": [
+   "United Airlines"
+  ],
+  "Lufthansa": [
+   "Lufthansa"
+  ],
+  "Singapore Airlines": [
+   "Singapore Airlines"
+  ],
+  "Heineken": [
+   "Heineken"
+  ],
+  "Danone": [
+   "Danone"
+  ],
+  "Burberry": [
+   "Burberry"
+  ],
+  "Estee Lauder": [
+   "Estee Lauder"
+  ],
+  "Chipotle": [
+   "Chipotle"
+  ],
+  "Electronic Arts": [
+   "Electronic Arts"
+  ],
+  "Bayer": [
+   "Bayer"
+  ],
+  "Nokia": [
+   "Nokia"
+  ],
+  "Ericsson": [
+   "Ericsson"
+  ],
+  "Panasonic": [
+   "Panasonic"
+  ],
+  "Canon": [
+   "Canon"
+  ],
+  "Baidu": [
+   "Baidu"
+  ],
+  "JD.com": [
+   "JD.com"
+  ],
+  "Meituan": [
+   "Meituan"
+  ],
+  "Grab": [
+   "Grab"
+  ],
+  "Sea Ltd": [
+   "Sea Ltd"
+  ],
+  "Lenovo": [
+   "Lenovo"
+  ],
+  "LG": [
+   "LG"
+  ],
+  "Warner Bros": [
+   "Warner Bros"
+  ],
+  "Paramount": [
+   "Paramount"
+  ],
+  "eBay": [
+   "eBay"
+  ],
+  "Zoom Communications": [
+   "Zoom Communications"
+  ],
+  "Kraft Heinz": [
+   "Kraft Heinz"
+  ],
+  "Colgate": [
+   "Colgate"
+  ],
+  "Best Buy": [
+   "Best Buy"
+  ],
+  "Gap Inc": [
+   "Gap"
+  ],
+  "H&M": [
+   "H&M"
+  ],
+  "Tesco": [
+   "Tesco"
+  ],
+  "Vodafone": [
+   "Vodafone"
+  ],
+  "Barclays": [
+   "Barclays"
+  ],
+  "Deutsche Bank": [
+   "Deutsche Bank"
+  ],
+  "IndiGo": [
+   "IndiGo"
+  ]
+ },
+ "ไทย": {
+  "Delta Electronics (Thailand)": [
+   "DELTA",
+   "Delta Electronics"
+  ],
+  "PTT PCL": [
+   "PTT"
+  ],
+  "Advanced Info Service (AIS)": [
+   "ADVANC",
+   "Advanced Info Service"
+  ],
+  "Gulf Development Public Company": [
+   "GULF",
+   "Gulf Development Public Company"
+  ],
+  "Airports of Thailand": [
+   "AOT",
+   "Airports of Thailand"
+  ],
+  "Krung Thai Bank": [
+   "KTB",
+   "Krung Thai Bank"
+  ],
+  "Kasikornbank": [
+   "KBANK",
+   "Kasikornbank"
+  ],
+  "PTT Exploration and Production": [
+   "PTTEP",
+   "PTT Exploration and Production"
+  ],
+  "SCB (Siam Commercial Bank)": [
+   "SCB"
+  ],
+  "CP All": [
+   "CPALL",
+   "CP All"
+  ],
+  "True Corporation": [
+   "TRUE",
+   "True Corporation"
+  ],
+  "Bangkok Bank": [
+   "BBL",
+   "Bangkok Bank"
+  ],
+  "Bangkok Dusit Medical Services (BDMS)": [
+   "BDMS",
+   "Bangkok Dusit Medical Services"
+  ],
+  "Central Pattana": [
+   "CPN",
+   "Central Pattana"
+  ],
+  "Siam Cement": [
+   "SCC",
+   "Siam Cement"
+  ],
+  "Bank of Ayudhya": [
+   "BAY",
+   "Bank of Ayudhya"
+  ],
+  "Thai Beverage": [
+   "Y92",
+   "Thai Beverage"
+  ],
+  "TMBThanachart Bank (ttb)": [
+   "TTB",
+   "TMBThanachart Bank"
+  ],
+  "Central Retail Corporation": [
+   "CRC",
+   "Central Retail Corporation"
+  ],
+  "PTT Global Chemical": [
+   "PTTGC",
+   "PTT Global Chemical"
+  ],
+  "CP Axtra": [
+   "CPAXT",
+   "CP Axtra"
+  ],
+  "Bumrungrad Hospital": [
+   "BH",
+   "Bumrungrad Hospital"
+  ],
+  "PTT Oil and Retail Business": [
+   "OR",
+   "PTT Oil and Retail Business"
+  ],
+  "Charoen Pokphand Foods": [
+   "CPF",
+   "Charoen Pokphand Foods"
+  ],
+  "Global Power Synergy": [
+   "GPSC",
+   "Global Power Synergy"
+  ],
+  "Thai Airways International": [
+   "THAI",
+   "Thai Airways International"
+  ],
+  "Indorama Ventures": [
+   "IVL",
+   "Indorama Ventures"
+  ],
+  "Minor International": [
+   "MINT",
+   "Minor International"
+  ],
+  "Thai Oil": [
+   "TOP",
+   "Thai Oil"
+  ],
+  "Thai Life Insurance": [
+   "TLI",
+   "Thai Life Insurance"
+  ]
+ },
+ "ชื่อย่อที่ใช้เฉพาะหัวข่าวไทย": [
+  "BAY",
+  "BH",
+  "DELTA",
+  "GULF",
+  "MINT",
+  "OR",
+  "SCB",
+  "THAI",
+  "TOP",
+  "TRUE"
+ ]
+}

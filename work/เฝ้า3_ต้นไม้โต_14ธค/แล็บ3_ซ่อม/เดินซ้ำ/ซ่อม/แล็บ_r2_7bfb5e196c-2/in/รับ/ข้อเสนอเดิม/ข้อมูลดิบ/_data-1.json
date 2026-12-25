@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.straitstimes.com/asia/east-asia/japan-enacts-2-year-food-tax-cut-cash-aid-amid-rising-prices",
+    "title": "Japan enacts 2-year food tax cut, cash aid amid rising prices"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_f1a85322209e1b6dfcb7",
+        "label": "https://www.straitstimes.com/asia/east-asia/jumbo-onigiri-rice-balls-gain-popularity-in-japan-amid-rising-inflation",
+        "at": "2026-12-14T04:47:08.889000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.straitstimes.com/asia/east-asia/jumbo-onigiri-rice-balls-gain-popularity-in-japan-amid-rising-inflation"
+        },
+        "percent": 61
+      },
+      {
+        "id": "me_e61c146217097cdbbc58",
+        "label": "https://www.straitstimes.com/asia/se-asia/early-passengers-praise-fast-comfortable-ecrl-as-analysts-see-economic-boost-for-terengganu",
+        "at": "2026-12-13T19:39:18.707000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.straitstimes.com/asia/se-asia/early-passengers-praise-fast-comfortable-ecrl-as-analysts-see-economic-boost-for-terengganu"
+        },
+        "percent": 59
+      },
+      {
+        "id": "me_2b69d3ace3098a3797c3",
+        "label": "https://www.straitstimes.com/asia/east-asia/new-law-bans-japanese-princess-from-becoming-empress-her-fans-are-taking-to-the-streets-to-protest",
+        "at": "2026-12-13T19:39:23.704000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.straitstimes.com/asia/east-asia/new-law-bans-japanese-princess-from-becoming-empress-her-fans-are-taking-to-the-streets-to-protest"
+        },
+        "percent": 57
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}

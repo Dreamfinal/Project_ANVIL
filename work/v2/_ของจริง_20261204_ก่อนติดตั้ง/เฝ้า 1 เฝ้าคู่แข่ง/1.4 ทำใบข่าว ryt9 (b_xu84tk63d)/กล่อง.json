@@ -1,0 +1,94 @@
+{
+ "box": {
+  "factory": "เฝ้า 1 เฝ้าคู่แข่ง",
+  "box": "b_xu84tk63d",
+  "label": "1.4 ทำใบข่าว ryt9",
+  "kind": "box",
+  "group": "1 · เฝ้าคู่แข่ง v2 ryt9",
+  "inputs": [
+   "ข่าว"
+  ],
+  "outputs": [
+   "ข่าว",
+   "พักงาน"
+  ],
+  "type": "python",
+  "files": [
+   {
+    "what": "scripts ทำใบข่าว.py",
+    "sha256": "2891114e19cc0e0dba5376f2e272084fafe87882236b3afea0b9971c5096f55d"
+   }
+  ],
+  "places": {
+   "scripts": [
+    {
+     "name": "ทำใบข่าว.py",
+     "sha256": "2891114e19cc0e0dba5376f2e272084fafe87882236b3afea0b9971c5096f55d",
+     "size": 6535
+    }
+   ],
+   "main": "ทำใบข่าว.py"
+  },
+  "agent": {
+   "id": "ag_45d19f77e4543856",
+   "name": "1.4 ทำใบข่าว ryt9",
+   "boxes": [
+    "เฝ้า 1 เฝ้าคู่แข่ง/b_xu84tk63d"
+   ],
+   "shared": false,
+   "counted": true
+  },
+  "locked_by": null,
+  "base": {
+   "node": "02140b91aa3d4ecfc8733aca4d12fed1a88c3f6a238db773b7fc043183b69332",
+   "agent": "9d29bfad178828386eac536f47018cd6df8f9d6a11fb371b9634e32265a8cc8c"
+  }
+ },
+ "node": {
+  "id": "b_xu84tk63d",
+  "kind": "box",
+  "parent": "g_337ha563d",
+  "label": "1.4 ทำใบข่าว ryt9",
+  "x": 900,
+  "y": 90,
+  "detail": "เปิดหน้าข่าวที่ได้คิวหน้าเดียว คัดเนื้อข่าวตามต้นฉบับต่อท้ายไฟล์ 4 ช่อง (หัวข้อ หมวด ลิงก์ เวลา) ส่งให้เฝ้า 2 · python ไม่ใช้ AI",
+  "inputs": [
+   {
+    "id": "p_stdieo63d",
+    "name": "ข่าว",
+    "required": true
+   }
+  ],
+  "outputs": [
+   {
+    "id": "p_lg9css63d",
+    "name": "ข่าว"
+   },
+   {
+    "id": "p_wbulxt63d",
+    "name": "พักงาน"
+   }
+  ],
+  "executor": {
+   "type": "python",
+   "scripts": [
+    {
+     "name": "ทำใบข่าว.py",
+     "sha256": "2891114e19cc0e0dba5376f2e272084fafe87882236b3afea0b9971c5096f55d",
+     "size": 6535
+    }
+   ],
+   "main": "ทำใบข่าว.py",
+   "packages": [],
+   "agent": {
+    "id": "ag_45d19f77e4543856",
+    "name": "1.4 ทำใบข่าว ryt9",
+    "rev": "9d29bfad178828386eac536f47018cd6df8f9d6a11fb371b9634e32265a8cc8c"
+   }
+  },
+  "trigger": "each",
+  "concurrency": null,
+  "requires": [],
+  "on_fail": "p_wbulxt63d"
+ }
+}

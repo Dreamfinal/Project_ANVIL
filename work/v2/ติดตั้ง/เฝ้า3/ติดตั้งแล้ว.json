@@ -1,0 +1,92 @@
+{
+ "agents": {
+  "b_v2w3_dig_central-bank": {
+   "id": "ag_5590c44b7789eb46",
+   "name": "v2 · 3.1 นักเจาะ · central-bank"
+  },
+  "b_v2w3_dig_economic-data": {
+   "id": "ag_15cfc73f9d1e0a52",
+   "name": "v2 · 3.2 นักเจาะ · economic-data"
+  },
+  "b_v2w3_dig_economy": {
+   "id": "ag_c9bd5b9a193d15e9",
+   "name": "v2 · 3.3 นักเจาะ · economy"
+  },
+  "b_v2w3_dig_forex": {
+   "id": "ag_54584284de4c4847",
+   "name": "v2 · 3.4 นักเจาะ · forex"
+  },
+  "b_v2w3_dig_commodity": {
+   "id": "ag_836f65218f517779",
+   "name": "v2 · 3.5 นักเจาะ · commodity"
+  },
+  "b_v2w3_dig_stock-market": {
+   "id": "ag_c86a262aa5a24dfa",
+   "name": "v2 · 3.6 นักเจาะ · stock-market"
+  },
+  "b_v2w3_dig_stocks": {
+   "id": "ag_bd8834039f35a7da",
+   "name": "v2 · 3.7 นักเจาะ · stocks"
+  },
+  "b_v2w3_dig_crypto": {
+   "id": "ag_f9c1098dd01fc056",
+   "name": "v2 · 3.8 นักเจาะ · crypto"
+  },
+  "b_v2w3_dig_investment": {
+   "id": "ag_bc72f98463941423",
+   "name": "v2 · 3.9 นักเจาะ · investment"
+  },
+  "b_v2w3_dig_geopolitics": {
+   "id": "ag_fbd10ff1f795dfb5",
+   "name": "v2 · 3.10 นักเจาะ · geopolitics"
+  },
+  "b_v2w3_dig_people": {
+   "id": "ag_c8f130e0190e6930",
+   "name": "v2 · 3.11 นักเจาะ · people"
+  },
+  "b_v2w3_41": {
+   "id": "ag_0cd43592fa36161c",
+   "name": "v2 · 4.1 นักข่าวบอกแก่นข่าว"
+  },
+  "b_v2w3_42": {
+   "id": "ag_34326eec75bef6fb",
+   "name": "v2 · 4.2 ผิดจากที่คาดไหม"
+  },
+  "b_v2w3_43": {
+   "id": "ag_b9006363a171df3f",
+   "name": "v2 · 4.3 บก.ชั่งน้ำหนักแก่นข่าว"
+  },
+  "b_v2w3_51": {
+   "id": "ag_79594aad12ca968f",
+   "name": "v2 · 5.1 แตกกิ่ง"
+  },
+  "b_v2w3_52": {
+   "id": "ag_b08146c595016500",
+   "name": "v2 · 5.2 ตัดแต่งกิ่ง"
+  },
+  "b_v2w3_53": {
+   "id": "ag_1b7386e5eda3c9c4",
+   "name": "v2 · 5.3 นักเจาะกิ่ง"
+  },
+  "b_v2w3_54": {
+   "id": "ag_66083b36b37f5188",
+   "name": "v2 · 5.4 เลือกหุ้นก่อนดูราคา"
+  },
+  "b_v2w3_55": {
+   "id": "ag_5600b2499409bece",
+   "name": "v2 · 5.5 ดึงราคาจริง"
+  },
+  "b_v2w3_56": {
+   "id": "ag_b3e0a426c1cb31b0",
+   "name": "v2 · 5.6 รวมผลกิ่ง"
+  },
+  "b_v2w3_61": {
+   "id": "ag_1cdcb850300d5be2",
+   "name": "v2 · 6.1 นักตรวจตัวเลข"
+  },
+  "b_v2w3_62": {
+   "id": "ag_e1a22a70c62bc16e",
+   "name": "v2 · 6.2 บก.คัดหลักฐาน"
+  }
+ }
+}

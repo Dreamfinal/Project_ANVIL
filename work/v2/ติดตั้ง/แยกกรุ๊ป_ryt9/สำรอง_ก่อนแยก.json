@@ -1,0 +1,248 @@
+{
+ "epoch": "a7bd92aab6e7",
+ "rev": 11,
+ "nodes": {
+  "g_337ha563d": {
+   "id": "g_337ha563d",
+   "kind": "group",
+   "parent": null,
+   "label": "1 · เฝ้าคู่แข่ง v2 ryt9",
+   "detail": "ดูหน้ารวมข่าวครั้งละรอบ → จองคิวแจกข่าวคนละข่าว → เช็กหัวข้อซ้ำ → อ่านข่าวฉบับเต็ม",
+   "x": -704,
+   "y": 3125,
+   "w": 1541,
+   "h": 640,
+   "collapsed": false,
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "tp_5sp6te398",
+     "name": "1.4 ทำใบข่าว ryt9 · ข่าว"
+    }
+   ]
+  },
+  "b_p85y4w63d": {
+   "id": "b_p85y4w63d",
+   "kind": "box",
+   "parent": "g_337ha563d",
+   "label": "1.1 ดูหน้ารวมข่าว ryt9",
+   "x": 40,
+   "y": 90,
+   "detail": "เปิดหน้ารวมข่าวอินโฟเควสท์หน้าเดียว ครั้งเดียว จดรายการข่าวทั้งหน้าพร้อมลิงก์ ไม่เข้าไปอ่าน · python ไม่ใช้ AI",
+   "inputs": [],
+   "outputs": [
+    {
+     "id": "p_3txdga63d",
+     "name": "รายการข่าว"
+    },
+    {
+     "id": "p_yqf59563d",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "scripts": [
+     {
+      "name": "ดูหน้ารวมข่าว.py",
+      "sha256": "d8d301af66cd9c87d8c127ae2be40d310508a654d876276a0804463e4acfc22d",
+      "size": 16057
+     }
+    ],
+    "main": "ดูหน้ารวมข่าว.py",
+    "packages": [],
+    "agent": {
+     "id": "ag_175d955fc55691b1",
+     "name": "1.1 ดูหน้ารวมข่าว ryt9",
+     "rev": "2de9dc5e06533b22b95a5b70bedf6efe1710cb0976cb02396c5e68eb940b4a6a"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "p_yqf59563d"
+  },
+  "t_z4q3r263d": {
+   "id": "t_z4q3r263d",
+   "kind": "gate",
+   "parent": "g_337ha563d",
+   "label": "1.2 จองคิว · แจกข่าว ryt9",
+   "x": 356,
+   "y": 108,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "got",
+     "name": "ได้คิว"
+    },
+    {
+     "id": "none",
+     "name": "หมดคิว"
+    }
+   ],
+   "gate": {
+    "type": "claim",
+    "bucket": "v2 · ข่าว ryt9 ที่จองแล้ว",
+    "list": "ข่าว",
+    "key": "url",
+    "take": 1,
+    "within_days": 30
+   }
+  },
+  "t_vo5weh63d": {
+   "id": "t_vo5weh63d",
+   "kind": "gate",
+   "parent": "g_337ha563d",
+   "label": "1.3 เช็กซ้ำ · หัวข้อ ryt9",
+   "x": 633,
+   "y": 110,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "new",
+     "name": "ใหม่"
+    },
+    {
+     "id": "dup",
+     "name": "ซ้ำ"
+    }
+   ],
+   "gate": {
+    "type": "memory",
+    "bucket": "v2 · หัวข้อข่าว ryt9",
+    "keys": [
+     {
+      "from": "value",
+      "field": "หัวข้อกับวัน",
+      "match": "exact"
+     }
+    ],
+    "within_days": 30,
+    "record": true,
+    "near": 3
+   }
+  },
+  "t_94utiq63d": {
+   "id": "t_94utiq63d",
+   "kind": "gate",
+   "parent": "g_337ha563d",
+   "label": "1.5 พักงาน · v2",
+   "x": 1247,
+   "y": 451,
+   "inputs": [
+    {
+     "id": "in",
+     "name": "เข้า"
+    }
+   ],
+   "outputs": [
+    {
+     "id": "out",
+     "name": "ออก"
+    }
+   ],
+   "gate": {
+    "type": "store",
+    "color": "#3d3b36"
+   }
+  },
+  "b_xu84tk63d": {
+   "id": "b_xu84tk63d",
+   "kind": "box",
+   "parent": "g_337ha563d",
+   "label": "1.4 ทำใบข่าว ryt9",
+   "x": 900,
+   "y": 90,
+   "detail": "เปิดหน้าข่าวที่ได้คิวหน้าเดียว คัดเนื้อข่าวตามต้นฉบับต่อท้ายไฟล์ 4 ช่อง (หัวข้อ หมวด ลิงก์ เวลา) ส่งให้เฝ้า 2 · python ไม่ใช้ AI",
+   "inputs": [
+    {
+     "id": "p_stdieo63d",
+     "name": "ข่าว",
+     "required": true
+    }
+   ],
+   "outputs": [
+    {
+     "id": "p_lg9css63d",
+     "name": "ข่าว"
+    },
+    {
+     "id": "p_wbulxt63d",
+     "name": "พักงาน"
+    }
+   ],
+   "executor": {
+    "type": "python",
+    "scripts": [
+     {
+      "name": "ทำใบข่าว.py",
+      "sha256": "2891114e19cc0e0dba5376f2e272084fafe87882236b3afea0b9971c5096f55d",
+      "size": 6535
+     }
+    ],
+    "main": "ทำใบข่าว.py",
+    "packages": [],
+    "agent": {
+     "id": "ag_45d19f77e4543856",
+     "name": "1.4 ทำใบข่าว ryt9",
+     "rev": "9d29bfad178828386eac536f47018cd6df8f9d6a11fb371b9634e32265a8cc8c"
+    }
+   },
+   "trigger": "each",
+   "concurrency": null,
+   "requires": [],
+   "on_fail": "p_wbulxt63d"
+  }
+ },
+ "edges": {
+  "e_79d97o63d": {
+   "from": {
+    "node": "t_vo5weh63d",
+    "port": "new"
+   },
+   "to": {
+    "node": "b_xu84tk63d",
+    "port": "p_stdieo63d"
+   },
+   "id": "e_79d97o63d"
+  },
+  "e_c9qbjs63d": {
+   "from": {
+    "node": "b_xu84tk63d",
+    "port": "p_wbulxt63d"
+   },
+   "to": {
+    "node": "t_94utiq63d",
+    "port": "in"
+   },
+   "id": "e_c9qbjs63d"
+  }
+ },
+ "check": {
+  "ok": true,
+  "counts": {
+   "error": 0,
+   "warning": 0,
+   "info": 1
+  },
+  "issues": [
+   {
+    "level": "info",
+    "code": "PORT_UNUSED",
+    "message": "พอร์ต 'เข้า' ของกรุ๊ป 2 · เฝ้าคู่แข่ง ยังไม่ได้ต่อ",
+    "box": "g_0mno6mt3h",
+    "label": "2 · เฝ้าคู่แข่ง"
+   }
+  ]
+ }
+}

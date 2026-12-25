@@ -1,0 +1,368 @@
+{
+ "sites": {
+  "bbc": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_6096af44460706a0",
+     "name": "11.1 ดูรายชื่อข่าว BBC",
+     "rev": "5d133ff25537984b6968762cc0faca4e12361f9d6e3dec467c6bdab03fdb7848"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_3983f918326811ac",
+     "name": "11.4 ทำใบข่าว BBC",
+     "rev": "2b5965f1278cf491844ed8b9e8114608f597cfd8a392dee04f8e570250459f9b"
+    }
+   },
+   "note": "nt_93a73d1f11214782"
+  },
+  "cna": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_bbe505485953f542",
+     "name": "12.1 ดูรายชื่อข่าว CNA",
+     "rev": "a6a2db0b33efddefa8991e74123b675693393c6145e93e1759232968e0ca2426"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_4ca65f1d82447f7b",
+     "name": "12.4 ทำใบข่าว CNA",
+     "rev": "661914e928c4c38e58ac4403d0919c7e13a01edac69a2984fb8b0b33d981568c"
+    }
+   },
+   "note": "nt_068c34a174894934"
+  },
+  "cnbc": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_b7590e560c6161dc",
+     "name": "13.1 ดูรายชื่อข่าว CNBC",
+     "rev": "80caf67ca6b588d665f7dab20beb12b541bddcd7dc89f6f010252a817633b330"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_34436945ce9aa7b5",
+     "name": "13.4 ทำใบข่าว CNBC",
+     "rev": "573f3fe934d29998d713c95e73e515dc3626e57f7b3a4bcf436bbad5d94780cd"
+    }
+   },
+   "note": "nt_c63152cd22f748b5"
+  },
+  "dailyupside": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_3d7ffbae3c85097b",
+     "name": "14.1 ดูรายชื่อข่าว Daily Upside",
+     "rev": "a107d2d38671f19590e3564c852de03398b19c0a1023d6f276f2ea9b069e90b2"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_cee4feaa17c3a66f",
+     "name": "14.4 ทำใบข่าว Daily Upside",
+     "rev": "776aaf6536c3ecdad831160bd624e342bc7280525190c8801ec9da4cbe1e0579"
+    }
+   },
+   "note": "nt_302b280f0fbe4749"
+  },
+  "guardian": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_33132e3930da5e33",
+     "name": "15.1 ดูรายชื่อข่าว Guardian",
+     "rev": "c4bad18f79d85b6f16a2072c29ae0e584d2bda1ec2005614df5e27d4a92c60be"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_fbc7cdc61a34facf",
+     "name": "15.4 ทำใบข่าว Guardian",
+     "rev": "47848425d9bc7ef659762a2af6760ccde3c5cdb179156c4d75609ffca7def7f9"
+    }
+   },
+   "note": "nt_353e071d934e4cdb"
+  },
+  "kitco": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_3634648713feca84",
+     "name": "16.1 ดูรายชื่อข่าว Kitco",
+     "rev": "3cafd506239dfbbf806c89d599c3e8695c1723230ea91e3c5522333b2c8f5f74"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_a105059dc94ff5e5",
+     "name": "16.4 ทำใบข่าว Kitco",
+     "rev": "d6006a139f5ddfe04f571e6531efd1584c54e2d7b5b371a0547b265d77b5cf39"
+    }
+   },
+   "note": "nt_1efa13c25b184030"
+  },
+  "straitstimes": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_80a862b2b6b5de73",
+     "name": "17.1 ดูรายชื่อข่าว Straits Times",
+     "rev": "c1dd6034c2618d72388fb5f37cb242cb61a09b4fe99c46b335788ce3cc62e72b"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_7f7f7030341a83b8",
+     "name": "17.4 ทำใบข่าว Straits Times",
+     "rev": "94b65aeaa8e9434c1346374cfb4c826bd045d08db078350e47a683929a443f97"
+    }
+   },
+   "note": "nt_5fdefc5f56144b7f"
+  },
+  "yahoo": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_351249fde45a8c80",
+     "name": "18.1 ดูรายชื่อข่าว Yahoo Finance",
+     "rev": "135c4817a415d0f862b1759ee0dba94f7ae63a764c5e5987a6047d522ee8761a"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_9fa3322149a4b074",
+     "name": "18.4 ทำใบข่าว Yahoo Finance",
+     "rev": "1f1cf4a9cf39da26a3efb5ff640a61594c0d384ac5fb10b692932c4ac341bfd8"
+    }
+   },
+   "note": "nt_4b0e574c93b14ffa"
+  },
+  "coindesk": {
+   "agents": {
+    "b_p85y4w63d": {
+     "id": "ag_2f4a1f02e3f333e0",
+     "name": "19.1 ดูรายชื่อข่าว CoinDesk",
+     "rev": "d237f15c088ee57be1a537db6d2e5569265bfaa8eacf58cda9bae249b0d259bd"
+    },
+    "b_xu84tk63d": {
+     "id": "ag_3ac42e8cb66c9f8f",
+     "name": "19.4 ทำใบข่าว CoinDesk",
+     "rev": "d1d39603d18325bd6e7c7f014af77786ed8258c9dfd3dd39322208bdb19e65db"
+    }
+   },
+   "note": "nt_5c3caf1472364af7"
+  }
+ },
+ "nodes": [
+  "s_site_x0eof1b0d",
+  "s_site_zoe04zb0d",
+  "s_site_a32bshb0e",
+  "s_site_fdq02db0e",
+  "s_site_rusat5b0e",
+  "s_site_dyd0v2b0e",
+  "s_site_nowg3yb0e",
+  "s_site_q9qhvsb0e",
+  "s_site_xa1ox6b0e",
+  "s_site_k9ogm8401",
+  "s_site_hbery0401",
+  "s_site_vorqk6401",
+  "s_site_755xi8401",
+  "s_site_vme4yq401",
+  "s_site_jt2azm401",
+  "s_site_xd7n64402",
+  "s_site_zmb9c8402",
+  "s_site_21cv8y402",
+  "g_s11_337ha563d",
+  "b_s11_p85y4w63d",
+  "t_s11_z4q3r263d",
+  "t_s11_vo5weh63d",
+  "b_s11_xu84tk63d",
+  "t_s11_94utiq63d",
+  "g_s11_ryt9_list",
+  "t_s11_ryt9_make_park",
+  "g_s11_ryt9_make",
+  "g_s12_337ha563d",
+  "b_s12_p85y4w63d",
+  "t_s12_z4q3r263d",
+  "t_s12_vo5weh63d",
+  "b_s12_xu84tk63d",
+  "t_s12_94utiq63d",
+  "g_s12_ryt9_list",
+  "t_s12_ryt9_make_park",
+  "g_s12_ryt9_make",
+  "g_s13_337ha563d",
+  "b_s13_p85y4w63d",
+  "t_s13_z4q3r263d",
+  "t_s13_vo5weh63d",
+  "b_s13_xu84tk63d",
+  "t_s13_94utiq63d",
+  "g_s13_ryt9_list",
+  "t_s13_ryt9_make_park",
+  "g_s13_ryt9_make",
+  "g_s14_337ha563d",
+  "b_s14_p85y4w63d",
+  "t_s14_z4q3r263d",
+  "t_s14_vo5weh63d",
+  "b_s14_xu84tk63d",
+  "t_s14_94utiq63d",
+  "g_s14_ryt9_list",
+  "t_s14_ryt9_make_park",
+  "g_s14_ryt9_make",
+  "g_s15_337ha563d",
+  "b_s15_p85y4w63d",
+  "t_s15_z4q3r263d",
+  "t_s15_vo5weh63d",
+  "b_s15_xu84tk63d",
+  "t_s15_94utiq63d",
+  "g_s15_ryt9_list",
+  "t_s15_ryt9_make_park",
+  "g_s15_ryt9_make",
+  "g_s16_337ha563d",
+  "b_s16_p85y4w63d",
+  "t_s16_z4q3r263d",
+  "t_s16_vo5weh63d",
+  "b_s16_xu84tk63d",
+  "t_s16_94utiq63d",
+  "g_s16_ryt9_list",
+  "t_s16_ryt9_make_park",
+  "g_s16_ryt9_make",
+  "g_s17_337ha563d",
+  "b_s17_p85y4w63d",
+  "t_s17_z4q3r263d",
+  "t_s17_vo5weh63d",
+  "b_s17_xu84tk63d",
+  "t_s17_94utiq63d",
+  "g_s17_ryt9_list",
+  "t_s17_ryt9_make_park",
+  "g_s17_ryt9_make",
+  "g_s18_337ha563d",
+  "b_s18_p85y4w63d",
+  "t_s18_z4q3r263d",
+  "t_s18_vo5weh63d",
+  "b_s18_xu84tk63d",
+  "t_s18_94utiq63d",
+  "g_s18_ryt9_list",
+  "t_s18_ryt9_make_park",
+  "g_s18_ryt9_make",
+  "g_s19_337ha563d",
+  "b_s19_p85y4w63d",
+  "t_s19_z4q3r263d",
+  "t_s19_vo5weh63d",
+  "b_s19_xu84tk63d",
+  "t_s19_94utiq63d",
+  "g_s19_ryt9_list",
+  "t_s19_ryt9_make_park",
+  "g_s19_ryt9_make",
+  "s_pass_s11",
+  "s_pass_s12",
+  "s_pass_s13",
+  "s_pass_s14",
+  "s_pass_s15",
+  "s_pass_s16",
+  "s_pass_s17",
+  "s_pass_s18",
+  "s_pass_s19"
+ ],
+ "edges": [
+  "e_s11_nqd2cs63d",
+  "e_s11_p213b763d",
+  "e_s11_ryt9_14_park",
+  "e_s11_ryt9_list_make2",
+  "e_s11_ryt9_14_out",
+  "e_s11_ryt9_make_out",
+  "e_s11_ryt9_11_out",
+  "e_s11_ryt9_in_12",
+  "e_s11_ryt9_12_none",
+  "e_s11_ryt9_13_dup",
+  "e_s11_ryt9_13_14",
+  "e_s12_nqd2cs63d",
+  "e_s12_p213b763d",
+  "e_s12_ryt9_14_park",
+  "e_s12_ryt9_list_make2",
+  "e_s12_ryt9_14_out",
+  "e_s12_ryt9_make_out",
+  "e_s12_ryt9_11_out",
+  "e_s12_ryt9_in_12",
+  "e_s12_ryt9_12_none",
+  "e_s12_ryt9_13_dup",
+  "e_s12_ryt9_13_14",
+  "e_s13_nqd2cs63d",
+  "e_s13_p213b763d",
+  "e_s13_ryt9_14_park",
+  "e_s13_ryt9_list_make2",
+  "e_s13_ryt9_14_out",
+  "e_s13_ryt9_make_out",
+  "e_s13_ryt9_11_out",
+  "e_s13_ryt9_in_12",
+  "e_s13_ryt9_12_none",
+  "e_s13_ryt9_13_dup",
+  "e_s13_ryt9_13_14",
+  "e_s14_nqd2cs63d",
+  "e_s14_p213b763d",
+  "e_s14_ryt9_14_park",
+  "e_s14_ryt9_list_make2",
+  "e_s14_ryt9_14_out",
+  "e_s14_ryt9_make_out",
+  "e_s14_ryt9_11_out",
+  "e_s14_ryt9_in_12",
+  "e_s14_ryt9_12_none",
+  "e_s14_ryt9_13_dup",
+  "e_s14_ryt9_13_14",
+  "e_s15_nqd2cs63d",
+  "e_s15_p213b763d",
+  "e_s15_ryt9_14_park",
+  "e_s15_ryt9_list_make2",
+  "e_s15_ryt9_14_out",
+  "e_s15_ryt9_make_out",
+  "e_s15_ryt9_11_out",
+  "e_s15_ryt9_in_12",
+  "e_s15_ryt9_12_none",
+  "e_s15_ryt9_13_dup",
+  "e_s15_ryt9_13_14",
+  "e_s16_nqd2cs63d",
+  "e_s16_p213b763d",
+  "e_s16_ryt9_14_park",
+  "e_s16_ryt9_list_make2",
+  "e_s16_ryt9_14_out",
+  "e_s16_ryt9_make_out",
+  "e_s16_ryt9_11_out",
+  "e_s16_ryt9_in_12",
+  "e_s16_ryt9_12_none",
+  "e_s16_ryt9_13_dup",
+  "e_s16_ryt9_13_14",
+  "e_s17_nqd2cs63d",
+  "e_s17_p213b763d",
+  "e_s17_ryt9_14_park",
+  "e_s17_ryt9_list_make2",
+  "e_s17_ryt9_14_out",
+  "e_s17_ryt9_make_out",
+  "e_s17_ryt9_11_out",
+  "e_s17_ryt9_in_12",
+  "e_s17_ryt9_12_none",
+  "e_s17_ryt9_13_dup",
+  "e_s17_ryt9_13_14",
+  "e_s18_nqd2cs63d",
+  "e_s18_p213b763d",
+  "e_s18_ryt9_14_park",
+  "e_s18_ryt9_list_make2",
+  "e_s18_ryt9_14_out",
+  "e_s18_ryt9_make_out",
+  "e_s18_ryt9_11_out",
+  "e_s18_ryt9_in_12",
+  "e_s18_ryt9_12_none",
+  "e_s18_ryt9_13_dup",
+  "e_s18_ryt9_13_14",
+  "e_s19_nqd2cs63d",
+  "e_s19_p213b763d",
+  "e_s19_ryt9_14_park",
+  "e_s19_ryt9_list_make2",
+  "e_s19_ryt9_14_out",
+  "e_s19_ryt9_make_out",
+  "e_s19_ryt9_11_out",
+  "e_s19_ryt9_in_12",
+  "e_s19_ryt9_12_none",
+  "e_s19_ryt9_13_dup",
+  "e_s19_ryt9_13_14",
+  "e_s11_out1",
+  "e_s11_out2",
+  "e_s12_out1",
+  "e_s12_out2",
+  "e_s13_out1",
+  "e_s13_out2",
+  "e_s14_out1",
+  "e_s14_out2",
+  "e_s15_out1",
+  "e_s15_out2",
+  "e_s16_out1",
+  "e_s16_out2",
+  "e_s17_out1",
+  "e_s17_out2",
+  "e_s18_out1",
+  "e_s18_out2",
+  "e_s19_out1",
+  "e_s19_out2"
+ ]
+}

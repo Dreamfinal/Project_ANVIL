@@ -1,0 +1,80 @@
+{
+ "ชิ้น": "ปลอม",
+ "items": [
+  {
+   "name": "_กิ่งทั้งหมด-ad81788e5a.json",
+   "sha256": "12d6a0f2c5befc0f2c962207b95fd4e85580dcb52b76398e76ed04175479f659",
+   "size": 25
+  },
+  {
+   "name": "_กิ่งที่เลือก-ad81788e5a.json",
+   "sha256": "12d6a0f2c5befc0f2c962207b95fd4e85580dcb52b76398e76ed04175479f659",
+   "size": 25
+  },
+  {
+   "name": "_ข้อเท็จจริงลำต้น-ad81788e5a.json",
+   "sha256": "ce1a98481a8efcbe261c1135021097e6219244cef87c48c9c9b00fbb38b3e335",
+   "size": 897
+  },
+  {
+   "name": "_ผลตรวจตัวเลข-ad81788e5a.json",
+   "sha256": "2685b1e9285b8355601a9cec4c5b0b3c03aa5e85bc30a144f1ddf555288bdd8f",
+   "size": 83
+  },
+  {
+   "name": "_หลักฐาน-ad81788e5a.json",
+   "sha256": "d725a34dacd22f1674be5ea9a3103fda626cab1f47e501ea39eb27e23d96836a",
+   "size": 111
+  },
+  {
+   "name": "_แก่นข่าว-ad81788e5a.json",
+   "sha256": "d6656b515fb3bcb430bd5b07a3e8a72eaa709275cd18440604fddcac7aaf87a6",
+   "size": 369
+  },
+  {
+   "name": "ข้อมูลดิบ/_data-1.json",
+   "sha256": "161c0ecd73faf0e74a65717c9f0b787ec43154dd7c90fb72740038c996bc9619",
+   "size": 231
+  },
+  {
+   "name": "ข้อมูลดิบ/_คัดข่าว-ad81788e5a.json",
+   "sha256": "d70396728b7d94b339b9fbd75f1453b51491109787b7c2aca276a43a49ed1fb3",
+   "size": 841
+  },
+  {
+   "name": "ข้อมูลดิบ/ข่าวต้นทาง-ad81788e5a.md",
+   "sha256": "e06040247a1b6fc8f70692d059ecef3ee8bd65669f3d97194af70fa5152cea01",
+   "size": 1718
+  },
+  {
+   "name": "ผลคัดหลักฐาน-ad81788e5a.md",
+   "sha256": "7722000d21152f3cf51b09c6c3d255a003594105f60916919121fd77f08e2e2f",
+   "size": 397
+  },
+  {
+   "name": "ผลตรวจตัวเลข-ad81788e5a.md",
+   "sha256": "332fde68d7e28169cbf47015e1077c0592c61576e63e13900dfb75034077a7c8",
+   "size": 143
+  },
+  {
+   "name": "ผลเจาะ-ad81788e5a.md",
+   "sha256": "9946181aa6e64c2bc85b88280b45590dd0108d715c4e02892cf7f1505868052d",
+   "size": 739
+  },
+  {
+   "name": "รวมผลกิ่ง-ad81788e5a.md",
+   "sha256": "e33c0589dde219d61588179426f490180bcdb588c85e6b47bbecbbf8ebb208bb",
+   "size": 77
+  },
+  {
+   "name": "ใบงาน-ad81788e5a.md",
+   "sha256": "e9d2e791c4b3012a77747e08e7b467c25e2af2059c539cf40583043911b8e28b",
+   "size": 259
+  },
+  {
+   "name": "ใบแก่นข่าว-ad81788e5a.md",
+   "sha256": "e2129ae1564aa849a25c55cdabb4d00bf6975526a8f2de541a7c5679902d1a7b",
+   "size": 196
+  }
+ ]
+}

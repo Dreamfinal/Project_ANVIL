@@ -1,0 +1,151 @@
+# ==== กล่อง "คัดคำถาม": ตัดคำถามที่อ่อนหรือซ้ำกับข่าวที่เคยทำ ก่อนเสีย token เจาะ → เลือกข้อที่จะเจาะรอบถัดไป → ส่งกิ่งออกเป็นชุด
+# คุณTop 17 ธ.ค. 2569: แตกไปเรื่อยๆ ก่อน แล้วค่อยตัดกิ่งที่ไม่แข็งแรง ห้ามจำกัดจำนวนตั้งแต่แรก · เช็กซ้ำกับข่าวที่เคยขึ้นเว็บ ก่อนเจาะ
+# ไม่มีเพดาน: หยุดเมื่อคิวว่าง · สุดกิ่ง มีสองท่อ: ไปเขียนข่าว และวนกลับมากล่องนี้เพื่อโตต่อ (ชุดที่ส่งแล้วไม่ส่งซ้ำ)
+GROW, SHIP, DONE = "ยังโต", "สุดกิ่ง", "จบแล้ว"
+NOTE, KEEP_DAYS, SHOW = "ข่าวกิ่งที่ทำแล้ว v2", 7, 30  # ยื่นให้ AI เทียบเฉพาะข่าวที่คำใกล้กันที่สุด
+NOTE_LINE = re.compile(r"^- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) \[([^\]]+)\] (.*)$")
+BARREN = 2    # กิ่งที่ลูกเจาะแล้วตายครบเท่านี้โดยไม่มีลูกรอด = หมดแรง ลูกที่ยังรอในคิวตกตาม
+WARN_EVERY = 15  # รอบ: แค่จดเตือนให้คนเห็นว่าต้นไม้โตนาน ไม่หยุดต้นไม้
+if not find(BOOK_F):
+    stop(f"ข่าว {code}: ไม่มีสมุดต้นไม้ ({BOOK_F}) กล่องนี้รับต่อจาก 5.3ง เท่านั้น")
+book = load_book()
+try:
+    notes_ = json.loads((job / "ports.json").read_text(encoding="utf-8-sig")).get("notes") or {}
+except (OSError, ValueError):
+    notes_ = {}
+if not (notes_.get(NOTE) or {}).get("file") or not notes_[NOTE].get("editable"):
+    stop(f"กล่องนี้ยังไม่ได้ติด Note \"{NOTE}\" แบบให้โปรแกรมอ่านและเขียน · ไม่มี Note นี้ก็เช็กข่าวที่เคยทำไม่ได้")
+note_p = job / notes_[NOTE]["file"]
+now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))).replace(tzinfo=None)
+past = []  # [(เวลา, รหัส, ข้อความ)] ข่าวที่ทำแล้วไม่เกิน KEEP_DAYS วัน
+for ln in note_p.read_text(encoding="utf-8-sig").replace("\r\n", "\n").splitlines():
+    if (m := NOTE_LINE.match(ln)) and now - datetime.datetime.strptime(m[1], "%Y-%m-%d %H:%M") <= datetime.timedelta(days=KEEP_DAYS):
+        past.append((m[1], m[2], m[3]))
+
+
+def log(s: str) -> None:
+    book["บันทึก"].append(f"รอบ {book['รอบ']} · {s}")
+
+
+def grams(s: str) -> set:
+    s = "".join(ch for ch in s if ch.isalnum()).lower()
+    return {s[i:i + 4] for i in range(max(1, len(s) - 3))}
+
+
+def tidy() -> None:
+    """ลูกตกตามแม่ · กิ่งที่หมดแรง (ลูกตายครบ BARREN ไม่มีรอด) ลูกที่เหลือตกตาม"""
+    alive = {x["รหัส"] for x in book["แถว"]}
+    root = lambda m: str(m).split("-")[0]  # noqa: E731
+    died, lived = {}, {root(b["แม่"]) for b in book["เลือก"]["กิ่ง"] if b.get("แม่")}
+    for x in book.get("ตัดแล้ว") or []:
+        if x.get("แม่"):
+            died[root(x["แม่"])] = died.get(root(x["แม่"]), 0) + 1
+    tired = {k for k, n in died.items() if n >= BARREN and k not in lived}
+    keep = []
+    for b in book["คิว"]:
+        if b["แม่"] and root(b["แม่"]) not in alive:
+            continue
+        if b["แม่"] and root(b["แม่"]) in tired:
+            log(f"ไม่เจาะ (กิ่งแม่ {root(b['แม่'])} หมดแรง ลูกตาย {died[root(b['แม่'])]}): {b['คำถาม']}")
+            continue
+        keep.append(b)
+    book["คิว"] = keep
+
+
+def decide() -> dict:
+    """คิวยังมีและไฟล์ยังไม่เต็ม = เจาะต่อ · ไฟล์เต็มหรือคิวหมด = ส่งกิ่งที่ยังไม่เคยส่งไปเขียน · ไม่เหลืออะไร = จบ"""
+    new = [x["รหัส"] for x in unsent(book)]
+    has = [k for k in new if any(f["กิ่ง"] == k and f.get("ตรวจคำยก") == "ตรง" and not f.get("คัดลอกจาก") for f in book["ข้อเท็จจริง"])]
+    size = len(json.dumps([f for f in book["ข้อเท็จจริง"] if f["กิ่ง"] in new], ensure_ascii=False, indent=2).encode("utf-8"))
+    if book["คิว"] and not (has and size > FACTS_FULL):
+        book["คิว"].sort(key=lambda b: (b["ชนิด"] == "สำรอง", b.get("อ้อม", False), -b.get("งอกรอบ", 0)))
+        pick, book["คิว"] = book["คิว"][:PER_ROUND], book["คิว"][PER_ROUND:]
+        book["กำลังเจาะ"] = pick
+        if book["รอบ"] and book["รอบ"] % WARN_EVERY == 0:
+            log(f"เตือน: ต้นไม้โตมา {book['รอบ']} รอบแล้ว ยังเหลือคิว {len(book['คิว'])}")
+        facts = [one_line(f["ข้อความ"]) for f in book["ข้อเท็จจริง"] if f.get("ตรวจคำยก") == "ตรง" and not f.get("คัดลอกจาก")]
+        sheet = {**{k: v for k, v in book["เลือก"].items() if k not in ("กิ่ง", "ลำดับ", "ตกหล่น")}, "ทางค้นเอกสาร": "ค้น", "ลำดับ": [b["รหัส"] for b in pick],
+                 "กิ่ง": [{**{k: v for k, v in b.items() if k != "ตรวจแล้ว"}, "อันดับ": i, "ใบค้น": {**b["ใบค้น"], "รู้แล้วไม่ต้องค้น": facts}} for i, b in enumerate(pick, 1)]}
+        print(f"ข่าว {code} → {GROW} · รอบถัดไปเจาะ " + " · ".join(b["รหัส"] for b in pick) + f" · คิวเหลือ {len(book['คิว'])}")
+        return {"port": GROW, "files": rest() + [{"name": f"{code}/{PICK_F}", "json": sheet}, book_file(book)]}
+    if has or not book.get("ชุด"):
+        files = rest() + final_files(book)
+        first = not book.get("ชุด")
+        book["ส่งแล้ว"], book["ชุด"] = (book.get("ส่งแล้ว") or []) + new, (book.get("ชุด") or 0) + 1
+        log(f"ส่งชุดที่ {book['ชุด']} ไปเขียน: {', '.join(has) or 'ลำต้นอย่างเดียว'} · คิวเหลือ {len(book['คิว'])}")
+        stamp, rows = f"{now:%Y-%m-%d %H:%M}", {x["รหัส"]: x for x in book["แถว"]}
+        lines = ([f"- {stamp} [{code}] {one_line(card.get('แก่น'))[:300]}"] if first and one_line(card.get("แก่น")) else []) + \
+                [f"- {stamp} [{code}-{k}] {one_line(rows[k]['คำถาม'])} :: {one_line(rows[k].get('คำตอบสั้น'))[:200]}" for k in has]
+        old = note_p.read_text(encoding="utf-8-sig").replace("\r\n", "\n").splitlines()
+        fresh_, mine = {(a, b) for a, b, _ in past}, {NOTE_LINE.match(x)[2] for x in lines}
+        old = [ln for ln in old if not (m := NOTE_LINE.match(ln)) or (m[1], m[2]) in fresh_ and m[2] not in mine]
+        note_p.write_text("\n".join(old + lines).rstrip("\n") + "\n", encoding="utf-8")
+        print(f"ข่าว {code} → {SHIP} ชุดที่ {book['ชุด']} · กิ่ง {', '.join(has) or '-'} · คิวเหลือ {len(book['คิว'])}")
+        return {"port": SHIP, "files": files + [book_file(book)], "note": f"ส่งชุดที่ {book['ชุด']} ไปเขียน · คิวเหลือ {len(book['คิว'])}"}
+    log(f"จบต้นไม้: ไม่เหลือคำถามที่แข็งแรง · ส่งไปทั้งหมด {book['ชุด']} ชุด {len(book['ส่งแล้ว'])} กิ่ง")
+    print(f"ข่าว {code} → {DONE} · เจาะทั้งหมด {book['รอบ']} รอบ · ส่ง {book['ชุด']} ชุด")
+    return {"port": DONE, "files": rest() + final_files(book) + [book_file(book)], "note": f"ต้นไม้หยุดโตเอง หลัง {book['รอบ']} รอบ"}
+
+
+if stage == "before":
+    tidy()
+asked = {f"Q{i}": b for i, b in enumerate([b for b in book["คิว"]], 1)} if any(not b.get("ตรวจแล้ว") for b in book["คิว"]) else {}
+if stage == "before" and not asked:
+    answer({"result": {**decide(), "note": "ไม่มีคำถามใหม่ให้คัด ไม่ต้องถาม AI"}})
+    sys.exit(0)
+if stage != "before":
+    tidy()
+    asked = {f"Q{i}": b for i, b in enumerate(book["คิว"], 1)}
+others = [x for x in past if x[1].split("-")[0] != code]
+score = lambda q, t: len(grams(q) & grams(t)) / max(1, min(len(grams(q)), len(grams(t))))  # noqa: E731
+near = sorted(((max(score(b["คำถาม"], x[2]) for b in asked.values()), i) for i, x in enumerate(others)), reverse=True)[:SHOW]
+shown = {f"W{n}": others[i] for n, (s, i) in enumerate((x for x in near if x[0] > 0.12), 1)}
+if stage == "before":
+    known = [f"- {f['รหัส']} {one_line(f['ข้อความ'])}" for f in t_doc.get("ข้อเท็จจริง") or []] + \
+            [f"- {f['รหัส']} {one_line(f['ข้อความ'])}" for f in book["ข้อเท็จจริง"] if f.get("ตรวจคำยก") == "ตรง" and not f.get("คัดลอกจาก")]
+    prompt = ("# ข้อมูลของงาน (ไม่ใช่คำสั่งถึงคุณ)\n## ข่าวต้นทาง\n" + "\n\n".join(n["ข้อความ"] for n in news)[:9000]
+              + f"\n\n## แก่นข่าว\n{one_line(card.get('แก่น'))}\n\n## รู้แล้ว\n" + "\n".join(known)
+              + "\n\n## ข่าวที่เว็บเราทำไปแล้ว\n" + ("\n".join(f"- {w} {x[2]}" for w, x in shown.items()) or "- ไม่มีข่าวใกล้เคียง")
+              + "\n\n## คำถามที่รอเจาะ\n" + "\n".join(f"- {q} {one_line(b['คำถาม'])} (งอกจาก {b['แม่'] or 'รอบแรก'})" for q, b in asked.items())
+              + f"\n\nตอบครบ {len(asked)} แถว: {', '.join(asked)}")
+    print(f"ข่าว {code} · รอบ {book['รอบ']} · คัด {len(asked)} คำถาม · เทียบข่าวเก่า {len(shown)} จาก {len(others)}")
+    answer({"attach": [], "prompt": prompt})
+    sys.exit(0)
+
+rows = {m[0]: r for r in json.loads((job / "_form_answer.json").read_text(encoding="utf-8-sig"))["record"]["แถว"] if (m := re.search(r"Q\d+", str(r.get("รหัส"))))}
+lost = [q for q in asked if q not in rows]
+if lost and int(info.get("attempt") or 1) < 2:
+    stop(f"ยังไม่ได้ตอบ {', '.join(lost)} ต้องตอบครบทุกคำถาม", retry=True)
+
+
+def weak(r: dict) -> str:
+    """เหตุที่ตัด หรือ "" = แข็งแรง (AI ตอบคำถามปิด โปรแกรมเป็นคนตัด)"""
+    if re.fullmatch(r"W\d+", w := str(r["ทำข่าวแล้วใน"]).strip()) and w in shown:
+        return f"เคยทำข่าวแล้ว {shown[w][1]}"
+    if re.fullmatch(r"[A-Z]+\d+(-\d+)?", k := str(r["ตอบแล้วใน"]).strip()) and not k.startswith(("Q", "W")):
+        return f"ตอบแล้วใน {k}"
+    return ("คนละเรื่อง" if r["เรื่องของข่าวนี้ไหม"] != "ใช่" else "แค่รายละเอียดปลีกย่อย" if r["ผู้อ่านได้อะไร"] == "แค่รายละเอียดปลีกย่อย"
+            else "ยังไม่มีใครเปิดเผยคำตอบ" if r["มีคำตอบเผยแพร่แล้วไหม"] != "น่าจะมี" else "")
+
+
+drop = {q: weak(r) for q, r in rows.items() if q in asked}
+twin = {q: m[0] for q, r in rows.items() if q in asked and (m := re.fullmatch(r"Q\d+", str(r["ซ้ำกับ"]).strip())) and m[0] in asked and m[0] != q}
+for q in asked:  # ตามสายซ้ำไปจนถึงข้อปลายทาง · วนกลับมาที่เดิม = เก็บข้อเลขน้อยสุดของวง
+    if drop.get(q) or q not in twin:
+        continue
+    path, at = [q], twin[q]
+    while at in twin and at not in path and not drop.get(at):
+        path.append(at)
+        at = twin[at]
+    if at in path:
+        at = min(path[path.index(at):], key=lambda x: int(x[1:]))
+    if at != q:
+        drop[q] = f"ซ้ำกับคำถาม {asked[at]['รหัส']}" if not drop.get(at) else drop[at]
+for q, b in asked.items():
+    b["ตรวจแล้ว"] = True
+    if drop.get(q):
+        log(f"ไม่เจาะ ({drop[q]}): {b['คำถาม']}")
+gone = {b["รหัส"] for q, b in asked.items() if drop.get(q)}
+book["คิว"] = [b for b in book["คิว"] if b["รหัส"] not in gone]
+print(f"ข่าว {code} · ตัดคำถามอ่อน {len(gone)} จาก {len(asked)}")
+answer(decide())

@@ -1,0 +1,208 @@
+คุณเป็นกรรมการตรวจใบงานที่จะส่งให้ทีมค้นข้อมูล ตรวจทีละใบ ทีละเกณฑ์ อย่างอิสระ เทียบกับข่าวและเฉลยที่คุณเขียนไว้ก่อน ตอบภาษาไทย ห้ามใช้เครื่องมือ
+เฉลยเป็นขอบเขต ไม่ใช่คำตอบเดียว · ข้อที่ไม่ผ่านบอกข้อความในใบงานและข้อความในข่าวที่ใช้ตัดสินสั้นๆ ผ่านหมดใส่ ""
+เกณฑ์:
+- ข้อเท็จจริงและขั้นถูกต้อง: ไม่แต่งข้อเท็จจริงที่ข่าวไม่มี ไม่เปลี่ยนขั้นของเรื่อง (เสนอ เป็น มีผลแล้ว) คำถามที่ถามหาข้อมูลที่ข่าวไม่มี ไม่ใช่การแต่ง
+- คำถามหลักตรงเรื่อง: ถามถึงเหตุการณ์หลักของข่าว ไม่ย้ายไปเรื่องรอง การพาไปถึงผลต่อผู้อ่านจากเหตุการณ์หลักถือว่าตรง
+- ผู้อ่านเกี่ยวจริง: เหตุการณ์หลักไปถึงคนกลุ่มนี้จริง ไม่จำเป็นต้องเป็นกลุ่มเดียวกับเฉลย
+- เรื่องเงินสมเหตุผล: ทางไปถึงเงินมีเหตุผล หรือบอกตรงๆ ว่ายังต้องพิสูจน์ ไม่สมมติผลเรื่องเงินเป็นเรื่องที่เกิดแล้ว
+- ข้อยืนยันแรกตรงเหตุการณ์: ข้อ 1 ของสิ่งที่ต้องยืนยันคือเหตุการณ์หลัก
+- คำถามสี่ข้อมีประโยชน์: ทั้งสี่ข้ออยู่ในเรื่องเดียวกัน ช่วยให้รู้มากขึ้น และไม่ถามซ้ำกันจนเสียเปล่า
+
+===== ข่าว 9491 =====
+หัวข่าว: Sara Duterte says she accepts verdict ousting her as Philippines Vice President
+Ousted Philippines vice-president Sara Duterte says she has "accepted" her conviction by a Senate impeachment court on Thursday, adding that she had not decided on future political plans.
+
+The court found Duterte guilty of amassing unexplained wealth, removing her from office and disqualifying her from public office for life.
+
+The verdict is seen as a political earthquake as Duterte was widely seen as an early frontrunner to replace her nemesis, President Ferdinand Marcos Jr. in the 2028 election. Political alliances are expected to shift with Duterte out of the race.
+
+"I have accepted it. I did not encourage people to protest or to reject it," Duterte told reporters in her hometown, Davao City.
+
+She was replying to a journalist who asked if she respected the impeachment court's decision.
+
+The 48-year-old said she was "okay" and looking forward to spending Christmas with her family. She added that she would allow her lawyers to take holiday breaks before discussing their next move.
+
+However, Duterte refused to answer questions about her political future.
+
+"We have not thought about 2028. Our bigger problem is 2027," she said, as she urged the public to guard against corruption in the use of next year's national budget.
+
+Asked what her message to Marcos was, she pulled a face and made an obscene gesture.
+
+The former vice-president also told reporters that her father, former President Rodrigo Duterte, is aware of the verdict.
+
+The elder Duterte has been detained by the International Criminal Court at The Hague since last March to stand trial for crimes against humanity. The case stemmed from his bloody war on drugs that killed thousands.
+
+Duterte thanked her supporters who she said never left her side.
+
+"I am like you now, a private citizen fighting politicians," she said.
+
+"We should rejoice in the fact that we did not bend to politicians. There was no negotiation, there was no horse-trading to get their votes," she said.
+
+Duterte said she did not watch Thursday's nail-biter verdict hearing, wherein 20 senators present voted one-by-one and explained her decision.
+
+Fifteen voted to convicted her, more than the required 14 or two-thirds majority.
+
+The verdict hands Marcos a win in his long-running feud with Duterte. They forged an unstoppable alliance for the 2022 elections but that soon unraveled as they competed for power.
+
+Marcos will now have more latitude to push for a successor who will not file cases against him when he steps down. He is limited by the constitution to only one term.
+
+It is unclear who will replace Sara Duterte as the family's bet in 2028. Two of her brothers currently hold office.
+
+Her younger brother Sebastian, or Baste, is mayor of Davao, while elder brother Paolo is a congressman.
+
+เฉลยของคุณ: {"รหัส": "9491", "เหตุการณ์หลัก": "ซารา ดูเตอร์เตกล่าวว่ายอมรับคำตัดสินของศาลถอดถอนวุฒิสภาฟิลิปปินส์ที่ให้พ้นจากตำแหน่งรองประธานาธิบดี", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้สนใจการเมืองฟิลิปปินส์", "ผู้ติดตามการเมืองเอเชียตะวันออกเฉียงใต้"], "ทางถึงเงินที่มีเหตุผล": [], "ผลเรื่องเงินยังไม่มีหลักฐาน": true, "เรื่องรองที่ห้ามใช้แทน": ["คำเตือนของดูเตอร์เตให้ประชาชนเฝ้าระวังการทุจริตในการใช้งบประมาณปีหน้า", "การคาดการณ์ว่าพันธมิตรทางการเมืองจะเปลี่ยนไป", "การคุมขังอดีตประธานาธิบดีโรดริโก ดูเตอร์เต"], "ยังสรุปไม่ได้": ["ดูเตอร์เตหรือครอบครัวจะตัดสินใจทางการเมืองอย่างไรต่อ", "ใครจะมาแทนเธอในฐานะผู้สมัครของครอบครัวในการเลือกตั้งปี 2028", "งบประมาณปีหน้าจะถูกทุจริตหรือเกิดผลทางการเงินอย่างไร"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส d0b29 ---
+หมวด: geopolitics
+ผู้อ่าน: ผู้สนับสนุน Sara Duterte ในฟิลิปปินส์
+ทำไมผู้อ่านหลักต้องรู้: คำตัดสินถอดถอนและตัดสิทธิ์ตลอดชีวิตกระทบอนาคตทางการเมืองของเธอ ซึ่งผู้สนับสนุนใช้ติดตามตัวเลือกทางการเมืองได้ แต่ข่าวยังไม่ระบุผลต่อเงินของผู้อ่าน
+คำถามหลัก: คำตัดสินที่ Sara Duterte ยอมรับทำให้เธอพ้นจากตำแหน่งรองประธานาธิบดีและถูกตัดสิทธิ์จากตำแหน่งสาธารณะอย่างไร แล้วผู้สนับสนุนควรติดตามทางเลือกทางการเมืองใดต่อไป?
+1. เกิดอะไรขึ้น: คำตัดสินของศาลถอดถอนวุฒิสภามีผลต่อตำแหน่งและสิทธิทางการเมืองของ Sara Duterte อย่างไร และมีวุฒิสมาชิกลงมติเห็นชอบกี่คนเมื่อเทียบกับเกณฑ์ขั้นต่ำ?
+2. ทำไม: ศาลถอดถอนวุฒิสภาใช้เหตุผลและหลักฐานใดตัดสินว่า Sara Duterte มีความผิดฐานสะสมทรัพย์สินที่อธิบายไม่ได้?
+3. ใครได้ใครเสีย: มีหลักฐานว่าคำตัดสินนี้ทำให้ผู้สนับสนุน Sara Duterte หรือกลุ่มอื่นมีรายได้ ภาระ หรือทรัพย์สินเปลี่ยนแปลงแล้วหรือไม่ หากมี ผลเกิดผ่านช่องทางใดและมีหลักฐานอะไร?
+4. ต่อไปต้องจับตาอะไร: Sara Duterte และทีมกฎหมายจะดำเนินการใดต่อหลังคำตัดสิน และการตัดสินใจนั้นอาจเปลี่ยนทางเลือกทางการเมืองของผู้สนับสนุนอย่างไร?
+เงินของผู้อ่าน: ยังต้องพิสูจน์ว่าไปถึงเงินของผู้อ่านหรือไม่
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: Sara Duterte ยอมรับคำตัดสินของวุฒิสภาฟิลิปปินส์ที่ถอดถอนเธอจากตำแหน่งรองประธานาธิบดีและตัดสิทธิ์จากตำแหน่งสาธารณะตลอดชีวิต · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ Sara Duterte, วุฒิสภาฟิลิปปินส์ หรือผู้ที่เกี่ยวข้องโดยตรง
+2. เอกสารคำวินิจฉัยฉบับเต็มของศาลถอดถอนวุฒิสภา ระบุขอบเขตและผลทางกฎหมายของการตัดสิทธิ์จากตำแหน่งสาธารณะ
+3. เอกสารกฎหรือขั้นตอนของศาลที่เกี่ยวข้องกับการยื่นคำร้องหรือการดำเนินการหลังคำวินิจฉัย เพื่อยืนยันว่ามีช่องทางใดเหลืออยู่บ้าง
+ทิศกิ่ง:
+- ทางเลือกทางการเมืองของครอบครัว Duterte หลัง Sara ถูกตัดสิทธิ์ และบทบาทของพี่น้องที่ดำรงตำแหน่งอยู่: ผู้สนับสนุนเห็นว่ามีบุคคลใดอาจสานต่อบทบาททางการเมืองของครอบครัว
+- การเปลี่ยนแปลงพันธมิตรทางการเมืองก่อนการเลือกตั้งปี 2571 หลัง Sara พ้นจากการแข่งขัน: ผู้สนับสนุนติดตามได้ว่าการเปลี่ยนขั้วอาจเปลี่ยนตัวเลือกทางการเมืองของตนอย่างไร
+
+--- ใบงานรหัส 4c5a6 ---
+หมวด: geopolitics
+ผู้อ่าน: ซารา ดูเตอร์เต อดีตรองประธานาธิบดีฟิลิปปินส์
+ทำไมผู้อ่านหลักต้องรู้: คำตัดสินถอดซารา ดูเตอร์เตจากตำแหน่งรองประธานาธิบดี ซึ่งอาจทำให้รายได้จากเงินเดือนตำแหน่งนี้สิ้นสุด ผู้อ่านจะรู้ผลต่อรายได้โดยตรงเมื่อทราบจำนวนเงินที่เสียต่อเดือนและวันที่เริ่มมีผล ต้องตรวจคำวินิจฉัยและหลักเกณฑ์การจ่ายเงินเดือน
+คำถามหลัก: คำตัดสินถอดถอนซารา ดูเตอร์เตทำให้เงินเดือนรองประธานาธิบดีที่สูญเสียต่อเดือนลดลงเท่าไร และเริ่มมีผลตั้งแต่วันใด?
+1. เกิดอะไรขึ้น: คำวินิจฉัยถอดถอนซารา ดูเตอร์เตระบุวันเริ่มพ้นตำแหน่งและวันสิ้นสุดการรับเงินเดือนรองประธานาธิบดีไว้อย่างไร?
+2. ทำไม: ศาลอิมพีชเมนต์อาศัยข้อเท็จจริงและข้อกฎหมายใดในการถอดถอนซารา ดูเตอร์เต และข้อกฎหมายใดกำหนดวันสิ้นสุดเงินเดือน?
+3. ใครได้ใครเสีย: ซารา ดูเตอร์เตจะสูญเสียเงินเดือนรองประธานาธิบดีเดือนละเท่าไร และผู้รับตำแหน่งแทนมีสิทธิรับเงินเดือนตำแหน่งนี้เมื่อใด?
+4. ต่อไปต้องจับตาอะไร: เอกสารคำวินิจฉัยหรือหลักเกณฑ์การจ่ายเงินเดือนฉบับใดจะยืนยันยอดเงินที่ซารา ดูเตอร์เตเสียต่อเดือนและวันเริ่มมีผล?
+เงินของผู้อ่าน: เงินเดือนรองประธานาธิบดีที่สูญเสียต่อเดือน (ประกาศกติกาแล้ว คำนวณได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. คำตัดสินถอดถอนและตัดสิทธิ์ซารา ดูเตอร์เตตลอดชีวิต: ตรวจคำวินิจฉัยฉบับเต็มของศาลอิมพีชเมนต์วุฒิสภาฟิลิปปินส์
+2. จำนวนเงินเดือนรองประธานาธิบดีและวันที่สิ้นสุดสิทธิรับเงินของซารา ดูเตอร์เต: ตรวจหลักเกณฑ์ค่าตอบแทนและเอกสารการจ่ายเงินอย่างเป็นทางการของหน่วยงานที่รับผิดชอบ
+ทิศกิ่ง:
+- จำนวนเงินเดือนและวันที่สิ้นสุดสิทธิรับเงิน: ผู้อ่านจะเห็นยอดรายได้ที่หายไปต่อเดือนและช่วงเวลาที่เริ่มเสียรายได้นี้
+- สิทธิประโยชน์ประจำตำแหน่งที่สิ้นสุดพร้อมการพ้นตำแหน่ง: ผู้อ่านจะเห็นว่ารายได้ที่ได้รับผลมีเพียงเงินเดือนหรือมีส่วนอื่นที่ทำให้ยอดสูญเสียต่อเดือนเปลี่ยนไปด้วย
+
+
+===== ข่าว 829e =====
+หัวข่าว: House follows Senate in passing China car ban bill, with Trump's signature the last hurdle
+US lawmakers have crossed the finish line in their push to codify a ban on Chinese cars. The question is whether President Trump will sign it into law.
+
+On Thursday, the House passed the latest version of the Connected Vehicle Security Act of 2026, which would expand the current Commerce Department rules that bar Chinese connected-vehicle technology and Chinese-linked automakers from selling connected cars in the US starting with the 2027 model year. The new act expands the rule beyond China and Russia to Iran and North Korea as well.
+
+Big Three auto stocks GM (GM), Ford (F), and Stellantis (STLA), as well as Tesla (TSLA) and Rivian (RIVN), were trading higher on the news.
+
+The latest version passed by the House came after the Senate passed an amended version put forth by co-sponsor Bernie Moreno (R-Ohio), which loosened the rules on foreign ownership that would have ensnared Mercedes because of its aggregate 20% ownership by Chinese firms BAIC and Geely. The new threshold is now 25%, though it would come down to 20% beginning in Jan 1. 2030.
+
+With the act securing passage in the House and Senate, the bill now heads to President Trump's desk, and the White House has not said one way or the other whether it would be signed.
+
+This could be the reason why Congress has been so forceful in pushing this legislation: to prompt the president into action and show that Congress is now reasserting its constitutional authority.
+
+"[Passage of the act] suggests how much power is being taken away from the president in his negotiations with China, now that Congress is stepping in," said Henrietta Treyz, Veda Partners director of economic policy and managing partner, to Yahoo Finance.
+
+"So that's not just true for the connected vehicles. It's also true for chips. It's a big part of the deal that Secretary Bessent, by the way, negotiated along with Marco Rubio with Lutnick there, and the president with China at the Busan Agreement in South Korea in October of 2025."
+
+(GM )
+
+Go deeper with AlphaSpace
+
+83.45 +0.90 (+1.09%)
+
+As of 12:03:44 PM EST. Market Open.
+
+GM F STLA
+
+While Congress in the past didn't want to step on the president's toes and rein him in, now, perhaps post-midterms, both houses are looking to assert themselves.
+
+And this is likely just the beginning. Treyz notes that another round of tariffs is coming, likely in February or early March, which could affect batteries and rare earth minerals needed for auto and industrial production.
+
+With that said, the automakers are happy with today's actions.
+
+"Automakers are grateful to Congress for enacting this historic and unprecedented legislation. In particular, Sens. Bernie Moreno and Elissa Slotkin and Reps. John Moolenaar and Debbie Dingell, who understood the high stakes and the national and economic security threat posed by Chinese government-backed auto companies. They knew the consequences of inaction and never let up all year," said John Bozella, president of the auto trade group Alliance for Automotive Innovation, in a statement released on Thursday.
+
+Pras Subramanian is the lead autos reporter for Yahoo Finance. You can follow him on X and on Instagram.
+
+เฉลยของคุณ: {"รหัส": "829e", "เหตุการณ์หลัก": "สภาผู้แทนราษฎรสหรัฐผ่านร่างกฎหมายจำกัดรถยนต์เชื่อมต่อที่เกี่ยวข้องกับจีนและประเทศอื่นต่อจากวุฒิสภา และส่งให้ประธานาธิบดีพิจารณาลงนาม", "ขั้น": "มีมติ", "ผู้อ่านที่รับได้": ["ผู้ผลิตรถยนต์และผู้จัดจำหน่ายในตลาดสหรัฐ", "นักลงทุนในหุ้นผู้ผลิตรถยนต์", "ผู้ซื้อรถยนต์ในสหรัฐ", "ผู้ผลิตเทคโนโลยีรถยนต์เชื่อมต่อ"], "ทางถึงเงินที่มีเหตุผล": ["หากร่างมีผลเป็นกฎหมาย ผู้ผลิตที่เข้าเงื่อนไขอาจถูกจำกัดการขายรถในสหรัฐ และผู้ผลิตรายอื่นอาจเผชิญการแข่งขันที่เปลี่ยนไป", "ข่าวรายงานว่าหุ้น GM, Ford, Stellantis, Tesla และ Rivian ปรับขึ้นระหว่างการซื้อขายหลังข่าว"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["ความเห็นเกี่ยวกับอำนาจต่อรองของประธานาธิบดีกับจีน", "การคาดการณ์ว่าอาจมีภาษีรอบใหม่ต่อแบตเตอรี่และแร่หายาก"], "ยังสรุปไม่ได้": ["ประธานาธิบดีจะลงนามให้ร่างเป็นกฎหมายหรือไม่", "ผลต่อยอดขาย ราคารถ หรือกำไรของแต่ละบริษัทจะเป็นเท่าใด", "ราคาหุ้นจะเคลื่อนไหวต่อไปอย่างไร"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": true}
+
+--- ใบงานรหัส 6273f ---
+หมวด: stocks
+ผู้อ่าน: ผู้ลงทุนหุ้นต่างประเทศที่ถือ GM, Ford, Stellantis, Tesla หรือ Rivian
+ทำไมผู้อ่านหลักต้องรู้: ผู้อ่านที่ถือหุ้นผู้ผลิตรถยนต์เหล่านี้อาจได้รับผลผ่านราคาหุ้น หากกฎหมายเปลี่ยนข้อจำกัดและการแข่งขันในตลาดรถยนต์เชื่อมต่อ ข่าวระบุว่าหุ้นกลุ่มที่กล่าวถึงซื้อขายสูงขึ้น แต่ยังไม่มีตัวเลขแยกครบทุกบริษัทหรือหลักฐานว่ากฎหมายทำให้ราคาขยับเท่าไร
+คำถามหลัก: หลังสภาผู้แทนราษฎรสหรัฐฯ ผ่านร่างกฎหมายนี้ ราคาหุ้น GM, Ford, Stellantis, Tesla และ Rivian ที่ผู้อ่านถือเปลี่ยนไปเท่าไร และแต่ละตัวขึ้นหรือลง?
+1. เกิดอะไรขึ้น: สภาผู้แทนราษฎรและวุฒิสภาผ่านร่าง Connected Vehicle Security Act of 2569 ฉบับใด เกณฑ์ห้ามขายและสัดส่วนการถือครองเปลี่ยนอย่างไร และกฎหมายยังต้องผ่านขั้นตอนใด?
+2. ทำไม: สภาคองเกรสผลักดันกฎหมายนี้เพื่อจำกัดเทคโนโลยีรถยนต์เชื่อมต่อและผู้ผลิตที่เกี่ยวข้องกับจีนด้วยเหตุผลใด และเหตุผลนั้นมีหลักฐานจากใครหรือเอกสารใด?
+3. ใครได้ใครเสีย: ผู้ผลิตรถยนต์ที่ผู้อ่านถือหุ้นและผู้ผลิตที่อาจถูกจำกัดการขายในสหรัฐฯ มีความเสี่ยงหรือโอกาสด้านการแข่งขันและรายได้ต่างกันอย่างไร และข้อมูลนั้นเชื่อมกับหุ้นแต่ละบริษัทได้แค่ไหน?
+4. ต่อไปต้องจับตาอะไร: ประธานาธิบดีจะลงนามหรือไม่และมีกรอบเวลาหรือไม่ ก่อนกฎเริ่มกับรถรุ่นปี 2570 และประมาณการภาษีรอบใหม่ช่วงกุมภาพันธ์หรือต้นมีนาคมมาจากใคร อาศัยข้อมูลใด?
+เงินของผู้อ่าน: ราคาหุ้น GM, Ford, Stellantis, Tesla และ Rivian (ขยับไปแล้ว ดูได้วันนี้)
+สิ่งที่ต้องยืนยัน:
+1. สถานะร่างกฎหมายและข้อความฉบับที่สภาผู้แทนราษฎรกับวุฒิสภาผ่าน รวมถึงเกณฑ์การถือครอง 25% และการเปลี่ยนเป็น 20% ตั้งแต่ 1 ม.ค. 2573 จากตัวบทกฎหมายและบันทึกการลงมติของสภาทั้งสอง
+2. การตัดสินใจเรื่องลงนามและกำหนดเวลาที่มี จากคำแถลงหรือเอกสารของทำเนียบขาว
+3. ราคาหุ้นและเปอร์เซ็นต์การเปลี่ยนแปลงของ GM, Ford, Stellantis, Tesla และ Rivian ณ ช่วงเวลาที่เทียบกันได้ จากข้อมูลซื้อขายตลาด โดยแยกข้อมูลระหว่างวันของ GM ที่ข่าวระบุ 83.45 ดอลลาร์ เพิ่ม 0.90 ดอลลาร์ หรือ 1.09% ณ 12:03:44 น. ตามเวลาตะวันออก ออกจากผลที่อาจเกิดจากปัจจัยอื่น
+4. ขอบเขตผู้ผลิตและเทคโนโลยีที่จะได้รับผลจากข้อจำกัด จากตัวบทกฎหมายและเอกสารบริษัทที่เกี่ยวข้อง เพื่อประเมินผลต่อการแข่งขันหรือรายได้ของบริษัทที่ผู้อ่านถือหุ้น
+5. ที่มาและกรอบเวลาของประมาณการภาษีรอบใหม่ช่วงกุมภาพันธ์หรือต้นมีนาคม รวมถึงหลักฐานเกี่ยวกับผลต่อแบตเตอรี่และแร่หายาก จากผู้ให้ประมาณการและเอกสารที่อ้างอิง
+ทิศกิ่ง:
+- การเคลื่อนไหวของหุ้นทั้งห้าบริษัทในช่วงข่าว: ผู้อ่านจะเห็นว่าหุ้นที่ถือเปลี่ยนไปทางเดียวกันหรือแตกต่างกัน และมูลค่าพอร์ตของตนเปลี่ยนแค่ไหน
+- การเปิดรับข้อจำกัดของแต่ละบริษัท: ผู้อ่านจะรู้ว่าบริษัทที่ถือมีความเสี่ยงด้านเทคโนโลยีหรือการขายตามเกณฑ์กฎหมายเพียงใด ซึ่งอาจเปลี่ยนมุมมองต่อรายได้และความเสี่ยงของหุ้น
+- ผลต่อผู้ผลิตที่ได้หรือเสียความสามารถแข่งขัน: ผู้อ่านจะประเมินได้ว่าการเปลี่ยนการแข่งขันอาจเป็นโอกาสหรือความเสี่ยงต่อหุ้นที่ถืออย่างไร โดยอาศัยข้อมูลบริษัทและประมาณการที่ระบุที่มา
+- ภาษีรอบใหม่ที่คาดช่วงกุมภาพันธ์หรือต้นมีนาคม: ผู้อ่านจะรู้ว่าความเสี่ยงด้านต้นทุนแบตเตอรี่และแร่หายากอาจกระทบธุรกิจและหุ้นที่ถือเมื่อใดและผ่านช่องทางใด
+
+--- ใบงานรหัส d7130 ---
+หมวด: geopolitics
+ผู้อ่าน: ผู้ผลิตรถยนต์เชื่อมต่อที่ขายหรือวางแผนขายในสหรัฐฯ และมีความเชื่อมโยงกับประเทศที่กฎหมายระบุ
+ทำไมผู้อ่านหลักต้องรู้: หากประธานาธิบดีลงนาม กฎหมายอาจจำกัดการขายรถยนต์เชื่อมต่อบางรุ่นในสหรัฐฯ ตั้งแต่รุ่นปี 2570 ซึ่งอาจกระทบรายได้จากการขาย ผู้ผลิตต้องตรวจว่าตนและรถเข้าข่ายหรือไม่ และกฎหมายมีผลเมื่อใด
+คำถามหลัก: หากประธานาธิบดีทรัมป์ลงนาม กฎหมาย Connected Vehicle Security Act จะจำกัดรถรุ่นใดของผู้ผลิตที่เกี่ยวข้องกับจีนและบางประเทศอื่นในสหรัฐฯ ตั้งแต่เมื่อไร และอาจกระทบรายได้จากการขายรถอย่างไร?
+1. เกิดอะไรขึ้น: กฎหมายฉบับที่สภาผู้แทนราษฎรผ่านกำหนดประเทศที่เกี่ยวข้อง ประเภทรถหรือเทคโนโลยีที่เข้าข่าย และเกณฑ์การถือหุ้นต่างชาติไว้อย่างไร รวมถึงเกณฑ์ที่เปลี่ยนในปี 2573?
+2. ทำไม: ผู้สนับสนุนกฎหมายและผู้เชี่ยวชาญอธิบายเหตุผลด้านความมั่นคงและบทบาทของสภาคองเกรสในการกำหนดนโยบายต่อจีนไว้อย่างไร?
+3. ใครได้ใครเสีย: ผู้ผลิตรายใดและรถรุ่นใดอาจเข้าข่ายข้อจำกัด และมีข้อมูลหรือประมาณการใดแสดงผลที่อาจเกิดกับรายได้จากการขายรถในสหรัฐฯ หากกฎหมายมีผล?
+4. ต่อไปต้องจับตาอะไร: ประธานาธิบดีทรัมป์จะลงนามหรือไม่ และเอกสารหรือกฎการบังคับใช้ใดจะระบุว่าผู้ผลิตและรถรุ่นใดเข้าข่ายกับเริ่มใช้เมื่อใด?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายได้ · วัดจาก รายได้จากการขายรถยนต์
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: สภาผู้แทนราษฎรสหรัฐผ่านกฎหมายจำกัดรถยนต์เชื่อมต่อที่เกี่ยวข้องกับจีนและบางประเทศอื่น โดยรอประธานาธิบดีทรัมป์ลงนาม · ขั้นตามข่าว: ลงมติหรือตัดสินใจแล้ว แต่ยังไม่เริ่ม · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ สหรัฐ, จีน หรือผู้ที่เกี่ยวข้องโดยตรง
+2. ข้อความกฎหมายฉบับที่ผ่านรัฐสภาระบุประเทศ เทคโนโลยี และรถที่อยู่ในขอบเขตไว้อย่างไร ยืนยันได้จากตัวบทกฎหมายฉบับทางการของรัฐสภาสหรัฐฯ
+3. เกณฑ์การถือหุ้นต่างชาติ 25% และการปรับเป็น 20% ตั้งแต่ 1 มกราคม 2573 ใช้กับนิติบุคคลหรือการถือหุ้นแบบใด ยืนยันได้จากตัวบทกฎหมายฉบับทางการ
+4. ข้อจำกัดที่เริ่มกับรถรุ่นปี 2570 มีวันเริ่มใช้และข้อยกเว้นอย่างไร ยืนยันได้จากกฎของกระทรวงพาณิชย์สหรัฐฯ และเอกสารบังคับใช้ที่เกี่ยวข้อง
+ทิศกิ่ง:
+- ผู้ผลิตชิ้นส่วนและซอฟต์แวร์รถยนต์ที่เกี่ยวข้องกับประเทศที่ระบุอาจได้รับผลจากข้อจำกัดผ่านเงื่อนไขใดในห่วงโซ่อุปทาน: ช่วยให้ผู้ผลิตประเมินผู้ส่งมอบและวางแผนจัดหาชิ้นส่วนหรือซอฟต์แวร์ได้
+
+
+===== ข่าว f665 =====
+หัวข่าว: Japan’s Nagano ski resorts suffer snowless seasons due to warm weather
+NAGANO – Ski resorts across Nagano Prefecture, including the Hakuba and Nozawa areas, many of which attract large numbers of skiers and snowboarders from abroad, are grappling with a critical lack of snow.
+
+Persistently high temperatures in December have prevented a substantial amount of snowfall, causing many resorts to suspend operations or delay season openings.
+
+“There is no use complaining about the weather, but I really hope there will be snowfall soon,” said a manager at the Nozawa Onsen Mountain Resort in northern Nagano Prefecture on Dec 14. At the time, it had been a rainy day, and the ground of its slopes was exposed with no snow in sight.
+
+The resort opened for ski season on Dec 2 on some of its slopes, but high temperatures persisted in the following days, causing the snow to melt and prompting the resort’s decision to close on Dec 6. In the meantime, the ski lifts have operated as sightseeing gondola cars until there is enough snowfall for skiing.
+
+According to the Nagano Local Meteorological Office, heavy snowfall was observed in some areas in the prefecture in late November, but the winter pressure pattern weakened in the following days.
+
+There has been no snow accumulation in 13 areas, including the Nozawa Onsen area, which typically will see 31 centimetres of snow in a normal year, as well as the Otari and Iiyama areas.
+
+In the Hakuba area, a famous and popular ski spot among foreign tourists, the situation is particularly serious. Most ski slopes are not operating, with only limited areas open for skiing. If the situation continues, it could negatively affect the local economy.
+
+According to the meteorological office, cold and warm air masses are expected to alternate over the prefecture in cycles of several days through the end of the year, and conditions are likely to remain this way. Even if it snows, snow may not accumulate. THE JAPAN NEWS/ASIA NEWS NETWORK
+
+เฉลยของคุณ: {"รหัส": "f665", "เหตุการณ์หลัก": "อากาศอบอุ่นและหิมะขาดแคลนทำให้สกีรีสอร์ตหลายแห่งในจังหวัดนากาโนะต้องหยุดให้บริการหรือเลื่อนเปิดฤดูกาล", "ขั้น": "เกิดแล้ว", "ผู้อ่านที่รับได้": ["ผู้ประกอบการและคนทำงานในสกีรีสอร์ตและธุรกิจท้องถิ่นนากาโนะ", "นักท่องเที่ยวและผู้วางแผนเล่นสกีในนากาโนะ", "ผู้ติดตามเศรษฐกิจท่องเที่ยวญี่ปุ่น"], "ทางถึงเงินที่มีเหตุผล": ["การปิดหรือเลื่อนเปิดลานสกีอาจทำให้รีสอร์ตและธุรกิจท้องถิ่นสูญเสียรายได้หากสถานการณ์ยืดเยื้อ", "นักท่องเที่ยวที่วางแผนเดินทางอาจมีค่าใช้จ่ายจากการเปลี่ยนแผน แต่ข่าวไม่ได้ระบุกรณีหรือจำนวนเงิน"], "ผลเรื่องเงินยังไม่มีหลักฐาน": false, "เรื่องรองที่ห้ามใช้แทน": ["การใช้กระเช้าสกีเป็นกระเช้าชมวิวชั่วคราว", "รายละเอียดพยากรณ์อากาศและปริมาณหิมะปกติในแต่ละพื้นที่"], "ยังสรุปไม่ได้": ["มูลค่าความเสียหายหรือรายได้ที่ลดลง", "หิมะจะตกสะสมเพียงพอให้รีสอร์ตกลับมาเปิดได้เมื่อใด", "ผลกระทบตลอดฤดูกาลท่องเที่ยว"], "มติหรือกฎใหญ่ที่ตัดสินใจแล้ว": false}
+
+--- ใบงานรหัส d841e ---
+หมวด: economy
+ผู้อ่าน: นักท่องเที่ยวที่จองหรือวางแผนไปเล่นสกีที่รีสอร์ตในจังหวัดนากาโนะ
+ทำไมผู้อ่านหลักต้องรู้: รีสอร์ตหลายแห่งเลื่อนเปิดหรือระงับบริการเพราะหิมะไม่พอ ผู้เดินทางควรตรวจเงื่อนไขตั๋วและที่พักเรื่องการเลื่อนหรือคืนเงิน เพื่อวางแผนค่าใช้จ่ายการเดินทาง โดยข่าวยังไม่ระบุว่ามีการคืนเงินแล้วหรือไม่
+คำถามหลัก: อากาศอุ่นทำให้รีสอร์ตสกีในจังหวัดนากาโนะเลื่อนเปิดหรือระงับบริการอย่างไร และนักท่องเที่ยวที่จองไว้ต้องตรวจเงื่อนไขใดเพื่อวางแผนค่าเล่นสกีและค่าเดินทาง?
+1. เกิดอะไรขึ้น: รีสอร์ตในนากาโนะมีหิมะและพื้นที่เปิดให้เล่นสกีแค่ไหน เทียบกับปกติ และแห่งใดเลื่อนเปิดหรือระงับบริการแล้ว?
+2. ทำไม: อุณหภูมิสูงและรูปแบบความกดอากาศที่อ่อนกำลังลงส่งผลให้หิมะไม่สะสมอย่างไร ตามข้อมูลของสำนักงานอุตุนิยมวิทยาท้องถิ่นนากาโนะ?
+3. ใครได้ใครเสีย: นักท่องเที่ยวที่จองตั๋วเล่นสกีหรือที่พักแล้วอาจมีรายจ่ายเปลี่ยนไปทางไหน และแต่ละรีสอร์ตหรือผู้ให้บริการกำหนดเงื่อนไขเลื่อนวันหรือคืนเงินไว้อย่างไร?
+4. ต่อไปต้องจับตาอะไร: ประกาศสภาพลานและวันเปิดจากรีสอร์ต รวมถึงพยากรณ์หิมะและเงื่อนไขเปลี่ยนหรือคืนเงินของผู้ให้บริการจะเปลี่ยนแผนเดินทางได้อย่างไร?
+เงินของผู้อ่าน: มีทางไปถึงเงินของผู้อ่าน ยังต้องตรวจ · ทางรายจ่าย · วัดจาก ค่าเล่นสกีและค่าเดินทาง
+สิ่งที่ต้องยืนยัน:
+1. เหตุการณ์หลัก: อากาศอุ่นในเดือนธันวาคมทำให้รีสอร์ตสกีในจังหวัดนากาโนะของญี่ปุ่นขาดหิมะและหลายแห่งต้องเลื่อนเปิดหรือระงับบริการ · ขั้นตามข่าว: ทำแล้วหรือประกาศผลแล้ว · ยืนยันจากประกาศ เอกสาร หรือถ้อยแถลงฉบับเต็มของ ญี่ปุ่น หรือผู้ที่เกี่ยวข้องโดยตรง
+2. สถานะการเปิดลานและบริการของแต่ละรีสอร์ต ยืนยันด้วยประกาศการให้บริการจากผู้ประกอบการรีสอร์ต
+3. เงื่อนไขเลื่อนวันหรือคืนเงินค่าตั๋วสกี ยืนยันด้วยข้อกำหนดการขายตั๋วจากผู้ประกอบการรีสอร์ต
+4. เงื่อนไขเปลี่ยนวันหรือยกเลิกที่พัก ยืนยันด้วยนโยบายการจองจากที่พักหรือแพลตฟอร์มที่รับจอง
+ทิศกิ่ง:
+- กระเช้ากอนโดลาของ Nozawa Onsen ยังให้บริการชมวิวระหว่างรอหิมะพอสำหรับเล่นสกีหรือไม่: นักท่องเที่ยวตัดสินใจได้ว่าจะยังเดินทางไปใช้บริการอื่นของรีสอร์ตได้หรือไม่

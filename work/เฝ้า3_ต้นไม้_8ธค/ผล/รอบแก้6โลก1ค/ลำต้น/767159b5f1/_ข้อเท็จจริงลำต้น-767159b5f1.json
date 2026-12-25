@@ -1,0 +1,89 @@
+{
+ "ข่าว": "767159b5f1",
+ "หมวด": "commodity",
+ "แหล่ง": {
+  "S2": {
+   "url": "https://today.thefinancialexpress.com.bd/print/gold-retreats-from-two-week-high-1796665207",
+   "ผู้ออกเอกสาร": "The Financial Express",
+   "ชื่อเอกสาร": "Gold retreats from two-week high",
+   "วันที่เผยแพร่": "8 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-2-today.thefinancialexpress.com.bd.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S5": {
+   "url": "https://www.federalreserve.gov/monetarypolicy/fomcminutes20261028.htm",
+   "ผู้ออกเอกสาร": "Federal Reserve",
+   "ชื่อเอกสาร": "Minutes of the Federal Open Market Committee, October 27–28, 2026",
+   "วันที่เผยแพร่": "18 November 2026",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-5-www.federalreserve.gov.md",
+    "ต้นฉบับ/ต้นฉบับ-5-1-fomcminutes20261028.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S6": {
+   "url": "https://www.federalreserve.gov/newsevents/2026-december.htm?fresh=20261120",
+   "ผู้ออกเอกสาร": "Federal Reserve Board",
+   "ชื่อเอกสาร": "Calendar: December 2026",
+   "วันที่เผยแพร่": "",
+   "ชนิดแหล่ง": "ปฐมภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-6-www.federalreserve.gov.md"
+   ],
+   "ดึง": "ได้"
+  },
+  "S7": {
+   "url": "https://www.kiplinger.com/investing/economy/jobs-report-november-2026-what-to-expect",
+   "ผู้ออกเอกสาร": "Kiplinger",
+   "ชื่อเอกสาร": "November Jobs Report Disappoints, but a Rate Hike Is Still Expected",
+   "วันที่เผยแพร่": "4 December 2026",
+   "ชนิดแหล่ง": "ทุติยภูมิ",
+   "ไฟล์ต้นฉบับ": [
+    "ต้นฉบับ/ต้นฉบับ-7-www.kiplinger.com.md"
+   ],
+   "ดึง": "ได้"
+  }
+ },
+ "ข้อเท็จจริง": [
+  {
+   "รหัส": "T1",
+   "หัวข้อ": "เกิดอะไรขึ้น",
+   "ข้อความ": "ราคา spot gold ลดลง 1% เหลือ 3,753.42 ดอลลาร์ต่อออนซ์ ณ 09:14 น. ET หลังแตะ 3,822.83 ดอลลาร์ ซึ่งสูงสุดนับจาก 18 พ.ย. ในช่วงก่อนหน้า",
+   "แหล่ง": "S2",
+   "คำยก": "Spot gold fell 1% to $3,753.42 per ounce by 09:14 a.m. ET (1414 GMT), after hitting $3,822.83, its highest since November 18, earlier in the session.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T2",
+   "หัวข้อ": "ทำไม",
+   "ข้อความ": "บันทึกการประชุมเฟดระบุว่าช่วงระหว่างประชุมดอลลาร์แข็งขึ้น และส่วนต่างอัตราดอกเบี้ยระหว่างสหรัฐกับเศรษฐกิจต่างประเทศที่กว้างขึ้นช่วยผลักดันการแข็งค่าของดอลลาร์สหรัฐ",
+   "แหล่ง": "S5",
+   "คำยก": "On net, nominal Treasury yields and inflation compensation were little changed, broad equity prices were marginally higher, and the dollar was stronger. … The widening of interest rate differentials between the AFEs and the U.S. helped drive the appreciation of the U.S. dollar.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T3",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ปฏิทินเฟดระบุการประชุมสองวันในวันที่ 8–9 ธ.ค.",
+   "แหล่ง": "S6",
+   "คำยก": "Two-day meeting, December 8 - 9",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "ข้อเท็จจริง"
+  },
+  {
+   "รหัส": "T4",
+   "หัวข้อ": "ต่อไปต้องจับตา",
+   "ข้อความ": "ข้อมูลตลาดสัญญาซื้อขายที่รายงานไว้ระบุว่าเทรดเดอร์ให้น้ำหนัก 95% ต่อการขึ้นดอกเบี้ย 0.25 จุดเปอร์เซ็นต์ในบ่ายวันพุธถัดไป เพิ่มจาก 93% ในวันก่อนหน้า",
+   "แหล่ง": "S7",
+   "คำยก": "According to CME Group FedWatch, futures traders now price in a 95% probability that the Federal Reserve will raise interest rates by a quarter-percentage point next Wednesday afternoon, up from 93% one day ago.",
+   "ตรวจคำยก": "ตรง",
+   "ชนิด": "คาดการณ์"
+  }
+ ]
+}

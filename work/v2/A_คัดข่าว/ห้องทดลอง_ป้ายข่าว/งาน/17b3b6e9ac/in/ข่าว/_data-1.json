@@ -1,0 +1,43 @@
+{
+  "values": {
+    "url": "https://www.ryt9.com/s/iq/12861448",
+    "title": "หุ้น Anthropic จ่อเข้า Nasdaq 100 วันที่ 21 ธ.ค. นี้ ลุ้นแรงซื้อจากกองทุนอิงดัชนี"
+  },
+  "ถังจำ": {
+    "ถัง": "สาย v2 · ข่าวเข้าคัด",
+    "ผล": "ใหม่",
+    "ของเก่าที่ใกล้เคียง": [
+      {
+        "id": "me_776dde8c60ef6f4b5fcd",
+        "label": "https://www.ryt9.com/s/iq/12861486",
+        "at": "2026-12-04T09:59:11.135000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861486"
+        },
+        "percent": 98
+      },
+      {
+        "id": "me_e3f6f65cf4d6c3ce3bee",
+        "label": "https://www.ryt9.com/s/iq/12861449",
+        "at": "2026-12-04T09:59:24.985000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861449"
+        },
+        "percent": 95
+      },
+      {
+        "id": "me_136fdef474e067a91ea4",
+        "label": "https://www.ryt9.com/s/iq/12861489",
+        "at": "2026-12-04T09:59:09.358000+00:00",
+        "flow": "เฝ้า 1 เฝ้าคู่แข่ง",
+        "fields": {
+          "value:url": "https://www.ryt9.com/s/iq/12861489"
+        },
+        "percent": 95
+      }
+    ],
+    "จดลงถังแล้ว": true
+  }
+}
