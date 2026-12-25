@@ -1,0 +1,9 @@
+# Note · usdt
+
+รอบล่าสุด — 1 ธันวาคม 2026: เงินสำรองของ Tether; ส่งรายงานรับรอง ISAE 3000R และรายงานเงินสำรอง ณ 30 กันยายน 2026 ที่เผยแพร่วันที่ 30 ตุลาคม 2026 รหัส crypto-usdt-20261030-bdo-assurance
+เรื่องและแหล่งต้นทาง — https://tether.io/news/tether-generates-1-5-billion-in-q3-net-operating-profit-as-reserve-buffer-doubles-to-almost-8-billion/ ; รายงานฉบับเต็ม https://assets.ctfassets.net/vyse88cgwfbl/7nQYtcoP9GxIUFSyro2dGK/8d0521470b9e99c8c0831019cabea4ee/ISAE_3000R_-_Opinion_Tether_International_Financial_Figure_30-09-2026.pdf
+ข้อจำกัด — ความเห็นของ BDO ครอบคลุมข้อมูล ณ วันตัด ไม่ครอบคลุมวันอื่น และไม่ให้ความเชื่อมั่นต่อ Notes ท้ายรายงาน; รายงานเป็นของ Tether International, S.A. de C.V. รายงานรอบก่อน ณ 30 มิถุนายน 2026 อยู่ที่ https://tether.io/news/tether-posts-strong-q2-performance-generates-1-5b-net-operating-profit-maintains-4-11b-reserve-buffer-and-expands-gold-holdings-to-more-than-146-tons/
+รอบล่าสุดเพิ่มเติม — 1 ธันวาคม 2026: ราคา USDT เบี่ยงจาก 1 ดอลลาร์; พักงาน เพราะยังไม่พบต้นทางที่ยืนยันราคาเดิม จุดต่ำ ระยะเวลา เวลากลับสู่ระดับเดิม และราคาเทียบหลายกระดานสำหรับเหตุการณ์เดียวกัน ตรวจ Carryroom https://www.carryroom.com/news/peg/usdt และเบาะแสราคาปิด 20 พฤศจิกายนจาก https://www.coinperps.com/learn/stablecoin-statistics และ https://fxnews.ai/news/tether-traded-17-basis-points-below-1-at-friday-close-as-usdc-gap-widened/; ตรวจซ้ำ 2 ธันวาคม 2026 เวลา 10:00 น. เวลาไทย
+รอบถัดไป — เปิดหรือหยุดรองรับ USDT
+ลำดับ — อุปทาน → เงินสำรอง → ราคาเบี่ยงจาก 1 ดอลลาร์ → เปิดหรือหยุดรองรับ → ใช้งานจริง → อายัดหรือคืน → กฎที่กระทบโดยตรง → วนกลับ
+ติดตามเรื่องอุปทานเดิม — 2 ธันวาคม 2026 เวลา 10:00 น. เวลาไทย ตรวจข้อมูลบนเชนและยอดหมุนเวียน USDT ก่อน–หลัง แยกการเผาเหรียญในคลังจากการเปลี่ยนแปลงยอดหมุนเวียน; เดิมตรวจ https://cryptoquant.com/insights/research/6b0848944ed18f3ea1929a76-26-November-2026-The-Liquidity-Drain-USDT-Supply-Shrinks แต่สคริปต์ดึงได้เพียงชื่อเรื่อง

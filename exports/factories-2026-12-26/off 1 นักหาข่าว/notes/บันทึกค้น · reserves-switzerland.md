@@ -1,0 +1,14 @@
+# บันทึกค้น reserves-switzerland · forex
+
+## วันติดตามข่าว
+ลงกำหนดพร้อมลิงก์เมื่อมีประกาศทางการ
+
+## ประวัติการค้น
+วันค้นเวลาไทย | เรื่องหรือเอกสารที่ตรวจ | รหัสข่าวหรือผล | วันติดตามข่าวและรายการที่จะตรวจ | ลิงก์ทางการ
+
+
+2026-12-01 06:05 ICT | SNB Switzerland’s reserve assets Section 1 งวด 2026-10 สิ้นงวด 31 ต.ค. เผยแพร่ 30 พ.ย. 2026 09:00 สวิส; เทียบ API งวด 2026-09 พบ official reserve assets 878,789.58 เทียบ 899,371.24 ล้าน CHF; เหตุเปลี่ยนไม่ระบุ | พักงาน: หน้าใช้ JavaScript สคริปต์อ่านตารางไม่ได้; API JSON ให้ NOT_HTML; IMF IRFCL หน้ารวมไม่มีตารางที่ดึงได้; ยังไม่มีรหัสข่าวและยังไม่เคยส่งงวดนี้ตาม Note | 29 ธ.ค. 2026 ตรวจ reserves template งวดถัดไป ปฏิทิน IMF ระบุวันแต่ไม่ระบุเวลาต้องยืนยันกับ SNB | https://data.snb.ch/en/topics/snb/cube/snbimfra ; https://data.snb.ch/api/cube/snbimfra/lastUpdate ; https://data.snb.ch/api/cube/snbimfra/data/json/en?fromDate=2026-09&toDate=2026-11 ; https://dsbb.imf.org/sdds/country/CHE/advance-release-calendar-base
+2026-12-01 06:05 ICT | ตรวจ SNB Investment of assets, press releases และ IMF IRFCL; ข่าวผลประกอบการ 30 ต.ค. 2026 งวดสิ้น 30 ก.ย. ไม่มีเหตุใหม่รอบนี้ จึงไม่ส่ง; สัดส่วนไตรมาส 3 หน้า SNB ไม่มีวันเผยแพร่ชัด | ไม่ส่ง; ไม่พบประวัติส่งงวดก่อนใน Note | 8 ม.ค. 2027 07:15 CET / 13:15 ไทย ผลเบื้องต้นประจำปี; 16 มี.ค. 2027 07:15 CET / 13:15 ไทย รายงานประจำปี 2026 รวมบริหารสินทรัพย์ | https://www.snb.ch/en/services-events/digital-services/event-schedule ; https://www.snb.ch/en/the-snb/mandates-goals/investment-assets/reserves-bonds ; https://www.snb.ch/en/news-publications/media-releases ; https://data.imf.org/en/datasets/IMF.STA:IRFCL
+
+2026-12-01 06:13 ICT | ตรวจ SNB Section 1 งวด 2026-10 เผยแพร่ 30 พ.ย. และค้นงวด 2026-11; ยังไม่พบงวดพฤศจิกายนเผยแพร่ | พักงาน: งวดตุลาคมยังไม่เคยส่ง; หน้า SNB ต้องใช้ JavaScript สคริปต์ OK แต่ไม่มีตาราง และ API ตอบ NOT_HTML application/json; ไม่มีรหัสข่าว | ติดตามฉบับ HTML/PDF ที่สคริปต์ดึงได้และงวดพฤศจิกายน; 29 ธ.ค. 2026 ตาม Note เดิม แต่รอบนี้ยืนยันปฏิทิน IMF ซ้ำไม่ได้และไม่ทราบเวลา | https://data.snb.ch/en/topics/snb/cube/snbimfra ; https://data.snb.ch/api/cube/snbimfra/data/json/en?fromDate=2026-09&toDate=2026-11 ; https://dsbb.imf.org/sdds/country/CHE/advance-release-calendar-base
+2026-12-01 06:13 ICT | ตรวจ SNB Investment of assets, สัดส่วนไตรมาส 3, ข่าวประชาสัมพันธ์และ IMF IRFCL | ไม่พบเรื่องใหม่ที่ส่งได้; งวดไตรมาส 3 ไม่มีวันเผยแพร่ชัด ผลประกอบการ 30 ต.ค. ไม่มีเหตุใหม่ | 8 ม.ค. 2027 07:15 CET / 13:15 ไทย ผลเบื้องต้น; 1 มี.ค. 2027 07:15 CET / 13:15 ไทย ผลประจำปี; 16 มี.ค. 2027 07:15 CET / 13:15 ไทย รายงานประจำปี | https://www.snb.ch/en/services-events/digital-services/event-schedule ; https://www.snb.ch/en/the-snb/mandates-goals/investment-assets ; https://www.snb.ch/en/the-snb/mandates-goals/investment-assets/reserves-bonds ; https://www.snb.ch/en/news-publications/media-releases ; https://data.imf.org/en/datasets/IMF.STA:IRFCL

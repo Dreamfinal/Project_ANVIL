@@ -1,0 +1,1 @@
+{"schema":"anvil-panel/1","controls":[{"id":"cmwlhgso873bn","type":"number","name":"จำนวน Matrix ที่ต้องการ","group":"ทั่วไป","min":1,"max":10,"step":1,"text":"จำนวน Matrix ที่ต้องการ {ค่า}","default":1}]}

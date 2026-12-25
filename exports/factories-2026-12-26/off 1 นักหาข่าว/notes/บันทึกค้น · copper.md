@@ -1,0 +1,13 @@
+# บันทึกค้น copper · commodity
+
+## วันติดตามข่าว
+ลงกำหนดพร้อมลิงก์เมื่อมีประกาศทางการ
+
+## ประวัติการค้น
+วันค้นเวลาไทย | เรื่องหรือเอกสารที่ตรวจ | รหัสข่าวหรือผล | วันติดตามข่าวและรายการที่จะตรวจ | ลิงก์ทางการ
+2026-12-01 09:54 ICT | ตรวจราคา COMEX ด้วย fetch_price.py: สัญญาเดือน มี.ค. 2027 HGH27.CMX ตามกฎ (NY 2026-11-30; +2; รอบ HKNUZ); last_session=2026-11-27; computed=daily,weekly,intraday; ส่ง commodity-copper-20261127-hgh27-price.md แล้ว | ตรวจรอบถัดไปเมื่อมีแท่งใหม่ | https://query1.finance.yahoo.com/v8/finance/chart/HGH27.CMX?interval=1d&range=3mo ; https://query1.finance.yahoo.com/v8/finance/chart/HGH27.CMX?interval=5m&range=5d
+2026-12-01 09:57 ICT | CFTC Disaggregated COT Metals and Other (Futures Only), positions 2026-11-24; หน้า report ระบุ Updated November 30, 2026; พบทองแดง COMEX Code 085692; ส่ง commodity-copper-20261130-cftc-cot-metals-futures-only.md; กำหนดเผยแพร่ถัดไป 2026-12-04 15:30 ET (2026-12-05 03:30 ICT), สถานะ tentative ตามตาราง CFTC | ตรวจ COT และประกาศใหม่ | https://www.cftc.gov/dea/futures/other_lf.htm ; https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm
+2026-12-01 09:58 ICT | ตรวจ ICSG: พบ Monthly Press Release ลงวันที่ 2026-11-23 (หน้าแสดง Create/Last Updated 23 Nov); ดึงหน้าและเนื้อหา PDF ไม่สำเร็จ (fetch_text.py ERROR URLError WinError 10060 สอง URL) จึงพักการส่งเอกสาร; ไม่มีรายการใหม่ลงวันที่ 1 ธ.ค. ที่ยืนยันได้ | วันเผยแพร่รายงานครั้งถัดไปยังไม่ยืนยันในหน้าทางการที่เข้าถึงได้; ตรวจหน้ารายการอีกครั้ง | https://icsg.org/press-releases/ ; https://icsg.org/download/2026-11-23-monthly-press-release/
+2026-12-01 09:58 ICT | ตรวจราคา LME: หน้า Official Prices ระบุ Data valid for 30 Nov 2026 และ 1 Dec 2026; ตัวเลขราคาเป็น USD/tonne; หน้า stocks ระบุรายงานรายวันเผยแพร่ 09:00 London จากข้อมูลวันทำการก่อนหน้า (ประเมินรอบถัดไป 2 ธ.ค. 09:00 GMT / 16:00 ICT; เป็นรอบตามปกติ ไม่ใช่ประกาศเฉพาะ) | ตรวจราคา/สต็อกวันทำการถัดไป | https://www.lme.com/en/market-data/reports-and-data/lme-official-prices ; https://www.lme.com/en/Market-data/Reports-and-data/Warehouse-and-stocks-reports/Stocks-summary/Stock-movement-report
+2026-12-01 09:58 ICT | ตรวจ CME COMEX Copper calendar: HGZ26 เดือน ธ.ค. 2026 หมดอายุซื้อขาย 2026-12-29 12:00 CT / 2026-12-30 01:00 ICT; ICSG meetings page ยังชี้วันประชุม 13 ต.ค. 2026 ที่ผ่านไปแล้ว จึงไม่มีวันประชุมถัดไปที่ยืนยันได้; SHFE Weekly Data ตรวจแล้วแต่รอบถัดไปไม่มีวันประกาศยืนยัน | ติดตามวันหมดอายุ HGZ26 และรอประกาศกำหนด ICSG/SHFE | https://www.cmegroup.com/markets/metals/base/copper/calendar ; https://icsg.org/meetings-and-events/ ; https://www.shfe.com.cn/eng/reports/StatisticalData/WeeklyData/?query_date=20261106&query_params=weeklystock
+

@@ -1,0 +1,11 @@
+# บันทึกค้น energy-stocks · stocks
+
+## วันติดตามข่าว
+ลงกำหนดพร้อมลิงก์เมื่อมีประกาศทางการ
+
+## ประวัติการค้น
+วันค้นเวลาไทย | เรื่องหรือเอกสารที่ตรวจ | รหัสข่าวหรือผล | วันติดตามข่าวและรายการที่จะตรวจ | ลิงก์ทางการ
+2026-12-01 10:09 ICT | ตรวจ Cheniere Energy, Inc. (LNG, NYSE): Form 8-K เลข 0001193125-26-482241 ยื่น 30 พ.ย. 2026 มี FID วันที่ 23 พ.ย. และสั่งเริ่มก่อสร้างวันที่ 25 พ.ย.; ข่าวแจก 30 พ.ย. 08:30 EST ตรงกับ 30 พ.ย. 20:30 ไทย จึงไม่ใช่ข่าวใหม่วันนี้ แต่ 8-K เป็นเอกสารยื่นเพิ่ม; แหล่งรองรายงานเวลายื่น 30 พ.ย. 17:11 ET ตรงกับ 1 ธ.ค. 05:11 ไทย ยังยืนยันเวลาระดับนาทีจาก SEC โดยตรงไม่ได้เพราะดึง index ถูก 403; หน้าเอกสารบริษัทไม่ระบุเวลา; ไม่พบประวัติส่งเดิม | stocks-energy-stocks-20261130-lng-8k | ปฏิทินบริษัทระบุยังไม่มีกิจกรรมถัดไป จึงยังไม่มีวันและเวลาให้ติดตาม ตรวจปฏิทินอีกเมื่อบริษัทประกาศ | https://lngir.cheniere.com/sec-filings/all-sec-filings/content/0001193125-26-482241/d149491d8k.htm ; https://lngir.cheniere.com/news-events/ir-calendar
+2026-12-01 10:09 ICT | ตรวจ Cheniere Partners ข่าวแจก FID 30 พ.ย. 08:30 EST และ ENEOS ข่าว FID โรงงาน Wakayama 30 พ.ย. ไม่พบเอกสารใหม่ที่ยืนยันว่าเข้าเกณฑ์วันนี้สำหรับสองฉบับนี้ | ไม่ส่งซ้ำเรื่องเดียวกันหรือส่งข่าวเก่า | ไม่มีกำหนดติดตามที่ยืนยันได้ในการตรวจครั้งนี้ | https://cqpir.cheniere.com/news-presentations/press-releases/detail/276/cheniere-partners-announces-positive-final-investment ; https://www.eneos.co.jp/english/newsrelease/2026/pdf/20261130_01.pdf
+
+2026-12-01 10:19 ICT | ตรวจ Lion Energy Limited (ASX: LIO) ประกาศ Bula Karang-1 Update #10 ลงวันที่ 1 ธ.ค. 2026; ระบบประกาศที่ฝังบนเว็บบริษัทแสดงเวลา 09:39:43 AEDT ตรงกับ 05:39:43 ICT; หลุมถึง 5,043 ฟุต MD / 2,044 ฟุต TVD เมื่อ 30 พ.ย. 14:00 AWST และเป้าคาร์บอเนตไม่พัฒนา; บริษัทประเมินชั้น Fufa D มี net oil pay 218 ฟุต MD / 34 ฟุตแนวดิ่ง; Update #10 ระบุว่า Update #9 วันที่ 26 พ.ย. รายงาน potential oil pay ก่อนข้อมูล LWD ชุดใหม่; ผลเชิงพาณิชย์ยังรอทดสอบ | stocks-energy-stocks-20261201-lio-bk1-update10 | ทดสอบต้นปี 2027 ยังไม่ประกาศวันและเวลา ติดตามผลทดสอบและกำหนดการบริษัท; หน้าบริษัทใช้ JavaScript โหลดรายการจาก Investi จึงสคริปต์เตือนว่าไม่พบลิงก์โดยตรงใน HTML แต่ API ของวิดเจ็ตบริษัทแสดงลิงก์ PDF ฉบับนี้ | https://lionenergy.com.au/investors/key-market-information/asx-announcements/ ; https://api.investi.com.au/api/announcements?apiKey=<ตัดออก> ; https://api.investi.com.au/api/announcements/lio/aa74dee6-c2d.pdf

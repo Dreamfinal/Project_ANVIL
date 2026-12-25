@@ -1,0 +1,22 @@
+[
+ {
+  "id": "rp_12bce9cd4b72",
+  "name": "รันแมททริค ทีละ 10ชิ้น เปิด5ses พร้อมกัน",
+  "settings": {
+   "perSet": 11,
+   "atOnce": 5,
+   "feedOn": true,
+   "feedN": 1,
+   "stOut": true,
+   "nOut": 10,
+   "stTok": false,
+   "nTok": 600000,
+   "stTime": false,
+   "nTime": 60,
+   "how": "finish",
+   "group": "g_x3g5drlvy",
+   "src": "new",
+   "blanks": 0
+  }
+ }
+]

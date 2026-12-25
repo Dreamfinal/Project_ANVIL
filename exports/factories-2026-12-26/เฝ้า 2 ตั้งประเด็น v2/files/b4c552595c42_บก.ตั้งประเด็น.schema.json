@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["central-bank", "economic-data", "economy", "forex", "commodity", "stock-market", "stocks", "crypto", "investment", "geopolitics", "people", "พักงาน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "subcat", "วันที่ข่าว", "tags", "ติดตามต่อ", "คำถามหลัก", "ผู้อ่านและคำถาม", "สิ่งที่นักเจาะต้องตรวจ", "เกณฑ์ตอบคำถาม", "ข้อจำกัดและสถานะ", "เหตุผลที่พักงาน"],
+      "properties": {
+        "category": {"type": "string", "enum": ["", "central-bank", "economic-data", "economy", "forex", "commodity", "stock-market", "stocks", "crypto", "investment", "geopolitics", "people"]},
+        "subcat": {"type": "string"},
+        "วันที่ข่าว": {"type": "string"},
+        "tags": {"type": "string"},
+        "ติดตามต่อ": {"type": "string"},
+        "คำถามหลัก": {"type": "string"},
+        "ผู้อ่านและคำถาม": {"type": "string"},
+        "สิ่งที่นักเจาะต้องตรวจ": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ชื่อชุด", "คำถามข้อ", "คำถาม", "ต้นทางบอก", "สิ่งที่ต้องหา", "หาไปทำไม"],
+            "properties": {
+              "ชื่อชุด": {"type": "string"},
+              "คำถามข้อ": {"type": "integer", "minimum": 1},
+              "คำถาม": {"type": "string"},
+              "ต้นทางบอก": {"type": "string"},
+              "สิ่งที่ต้องหา": {"type": "array", "items": {"type": "string"}},
+              "หาไปทำไม": {"type": "string"}
+            }
+          }
+        },
+        "เกณฑ์ตอบคำถาม": {"type": "array", "items": {"type": "string"}},
+        "ข้อจำกัดและสถานะ": {"type": "string"},
+        "เหตุผลที่พักงาน": {"type": "string"}
+      }
+    }
+  }
+}

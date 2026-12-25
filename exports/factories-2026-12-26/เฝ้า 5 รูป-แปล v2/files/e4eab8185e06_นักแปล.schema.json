@@ -1,0 +1,85 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "บทแปล",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "แปล",
+    "หัวเว็บ",
+    "เหตุผลที่พักงาน"
+   ],
+   "properties": {
+    "แปล": {
+     "type": "array",
+     "description": "ชิ้นละหนึ่งรายการ ครบทุกรหัสในใบมอบหมาย ⟦T⟧ ⟦B1⟧ …",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "รหัส",
+       "ข้อความ"
+      ],
+      "properties": {
+       "รหัส": {
+        "type": "string",
+        "description": "T หรือ B1 B2 … ตามใบมอบหมาย"
+       },
+       "ข้อความ": {
+        "type": "string",
+        "description": "คำแปลของชิ้นนั้น คงรหัสลิงก์ ⟦L1⟧ … ไว้ครบตรงตำแหน่ง ไม่ใส่ # หรือ - นำหน้า"
+       }
+      }
+     }
+    },
+    "หัวเว็บ": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "excerpt",
+      "impact",
+      "verdict",
+      "cover_caption"
+     ],
+     "properties": {
+      "excerpt": {
+       "type": "string",
+       "description": "สรุป 1–2 ประโยค ครบใจความ"
+      },
+      "impact": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "2–4 วลีสั้น ไม่มีจุลภาคในวลี"
+      },
+      "verdict": {
+       "type": "string",
+       "description": "1 ประโยคฟันธง ไม่ซ้ำ excerpt"
+      },
+      "cover_caption": {
+       "type": "string",
+       "description": "ข้อความใต้รูป บอกบริบทหรือตัวเลขของข่าว (คำบรรยายว่าในรูปมีอะไร กล่อง 2.6 คำบรรยายรูป เขียนเอง ไม่ต้องตอบ)"
+      }
+     }
+    },
+    "เหตุผลที่พักงาน": {
+     "type": "string",
+     "description": "ถ้าพักงาน: ไม่มีบทความต้นฉบับให้แปล · ถ้าไม่พักใส่ \"\""
+    }
+   }
+  }
+ }
+}

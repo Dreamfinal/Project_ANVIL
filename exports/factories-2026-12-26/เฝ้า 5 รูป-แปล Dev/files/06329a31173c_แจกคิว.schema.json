@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "port": {
+      "type": "string",
+      "enum": [
+        "A · ทำรูป",
+        "B · ทำรูป",
+        "C · ทำรูป",
+        "พักงาน"
+      ]
+    }
+  },
+  "required": [
+    "port"
+  ],
+  "additionalProperties": false
+}

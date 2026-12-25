@@ -1,0 +1,95 @@
+{
+ "type": "object",
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "แผนแจกงาน",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "properties": {
+    "hold_reason": {
+     "type": "string",
+     "description": "เหตุผลเมื่อตอบพอร์ต พักงาน · ส่งแผนให้เป็นข้อความว่าง"
+    },
+    "article_short": {
+     "type": "string",
+     "description": "ชื่อสั้นของบทความ 2–5 คำจาก H1 หรือคีย์เวิร์ด ใช้ขีดกลางแทนช่องว่าง ห้ามมี ? : / \\ * \" < > |"
+    },
+    "topics": {
+     "type": "array",
+     "description": "ทุกหัวข้อที่โปรแกรมให้มา ข้อละหนึ่งรายการ ตามลำดับเดิม",
+     "items": {
+      "type": "object",
+      "properties": {
+       "topic_id": {
+        "type": "string"
+       },
+       "researcher": {
+        "type": "string",
+        "enum": [
+         "02-1-นักเจาะโบรกเกอร์และใบอนุญาต",
+         "02-2-นักเจาะความรู้พื้นฐานการเทรด",
+         "02-3-นักเจาะแพลตฟอร์มและเครื่องมือ",
+         "02-4-นักเจาะ Indicator",
+         "02-5-นักเจาะกลยุทธ์และระบบเทรด",
+         "02-6-นักเจาะความเสี่ยงและจิตวิทยา",
+         "02-7-นักเจาะข่าวเศรษฐกิจและทองคำ",
+         "02-8-นักเจาะคริปโต",
+         "02-9-นักเจาะ Social",
+         "02-11-นักเจาะหุ้น ดัชนี และสินค้าโภคภัณฑ์",
+         "02-12-นักเจาะ Prop firm",
+         "ไม่มีนักเจาะตรง"
+        ]
+       },
+       "short_title": {
+        "type": "string",
+        "description": "ชื่อหัวข้อสั้น 1–4 คำ ห้ามมี ? : / \\ * \" < > | (ถ้าไม่มีนักเจาะตรงให้ว่าง)"
+       },
+       "questions": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "2–3 ข้อ ข้อละหนึ่งบรรทัด (ถ้าไม่มีนักเจาะตรงให้เป็นรายการว่าง)"
+       },
+       "reason": {
+        "type": "string",
+        "description": "เหตุผลเมื่อหัวข้อคาบเกี่ยว หรือเมื่อไม่มีนักเจาะตรง · ไม่มีให้ว่าง"
+       }
+      },
+      "required": [
+       "topic_id",
+       "researcher",
+       "short_title",
+       "questions",
+       "reason"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "hold_reason",
+    "article_short",
+    "topics"
+   ],
+   "additionalProperties": false
+  },
+  "values": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "port",
+  "record",
+  "values"
+ ],
+ "additionalProperties": false
+}

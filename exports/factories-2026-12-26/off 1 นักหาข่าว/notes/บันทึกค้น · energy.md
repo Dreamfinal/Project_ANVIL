@@ -1,0 +1,10 @@
+# บันทึกค้น energy · commodity
+
+## วันติดตามข่าว
+ลงกำหนดพร้อมลิงก์เมื่อมีประกาศทางการ
+
+## ประวัติการค้น
+วันค้นเวลาไทย | เรื่องหรือเอกสารที่ตรวจ | รหัสข่าวหรือผล | วันติดตามข่าวและรายการที่จะตรวจ | ลิงก์ทางการ
+2026-12-01 10:07 ICT | DOE ออก Order No. 202-26-53 ให้ OUC คง Stanton Unit 1 พร้อมเดินเครื่อง; หน้า HTML ยืนยันออก 30 พ.ย. และมีผล 1 ธ.ค. 2026–28 ก.พ. 2027; ส่ง commodity-energy-20261130-doe-202-26-53; PDF คำสั่งฉบับเต็มดึงไม่ได้ (fetch_text.py: NOT_HTML, ModuleNotFoundError) จึงส่งเฉพาะหน้า HTML และไม่อ้างรายละเอียดใน PDF | ติดตามเมื่อถึง 28 ก.พ. 2027 หรือ DOE เปลี่ยนคำสั่ง | https://www.energy.gov/ceser/federal-power-act-section-202c-orlando-utilities-commission-ouc-order-no-202-26-53
+2026-12-01 10:07 ICT | ตรวจ IEA Reports/WEO 2026 และ EIA STEO ด้านไฟฟ้า; ไม่พบรายงานภาพรวมใหม่ลงวันที่วันนี้; EIA แสดงกำหนด STEO ถัดไป 8 ธ.ค. 2026 | ตรวจซ้ำ 8 ธ.ค. 2026 | https://www.iea.org/reports/ ; https://www.iea.org/reports/world-energy-outlook-2026 ; https://www.eia.gov/outlooks/steo/report/electricity.php
+2026-12-01 10:07 ICT | ตรวจราคาตามสคริปต์: BZG27.NYM (สัญญา ก.พ. 2027), CLF27.NYM และ NGF27.NYM (สัญญา ม.ค. 2027); computed daily,weekly,intraday ทั้งสาม, last_session=2026-11-27; สคริปต์เขียนไฟล์ดิบทั้งสามและส่งเข้า out/ข้อเสนอ ตามขั้นตอนราคา; ไม่มีประวัติซ้ำใน Note | ตรวจรอบถัดไปตามรอบค้น | https://query1.finance.yahoo.com/v8/finance/chart/BZG27.NYM?interval=1d&range=3mo ; https://query1.finance.yahoo.com/v8/finance/chart/BZG27.NYM?interval=5m&range=5d ; https://query1.finance.yahoo.com/v8/finance/chart/CLF27.NYM?interval=1d&range=3mo ; https://query1.finance.yahoo.com/v8/finance/chart/CLF27.NYM?interval=5m&range=5d ; https://query1.finance.yahoo.com/v8/finance/chart/NGF27.NYM?interval=1d&range=3mo ; https://query1.finance.yahoo.com/v8/finance/chart/NGF27.NYM?interval=5m&range=5d

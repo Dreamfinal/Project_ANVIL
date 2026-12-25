@@ -1,0 +1,1024 @@
+[
+ {
+  "id": "nt_7a003fcfe8ba4b7e",
+  "name": "Note 12",
+  "rev": 4,
+  "at": "2026-11-27T08:21:30.466000+00:00",
+  "by": "Agent (นักข่าว · forex-market · งาน 4abcf8)"
+ },
+ {
+  "id": "nt_51b60b834b6c45b2",
+  "name": "Note 145",
+  "rev": 4,
+  "at": "2026-11-30T23:39:07.040000+00:00",
+  "by": "เบน10"
+ },
+ {
+  "id": "nt_aa7c7318c1004bd2",
+  "name": "Note 146",
+  "rev": 9,
+  "at": "2026-11-30T23:17:02.912000+00:00",
+  "by": "เบน10"
+ },
+ {
+  "id": "nt_c687b21500354314",
+  "name": "Note · ai",
+  "rev": 2,
+  "at": "2026-11-28T21:47:20.704000+00:00",
+  "by": "botben"
+ },
+ {
+  "id": "nt_63842dced7fd4f8b",
+  "name": "Note · altcoin",
+  "rev": 6,
+  "at": "2026-12-01T05:01:42.238000+00:00",
+  "by": "Agent (นักข่าว · altcoin · งาน 6a8962)"
+ },
+ {
+  "id": "nt_645f3b4fd54d4307",
+  "name": "Note · bitcoin",
+  "rev": 5,
+  "at": "2026-12-01T03:38:52.424000+00:00",
+  "by": "Agent (นักข่าว · bitcoin · งาน e9a9cf)"
+ },
+ {
+  "id": "nt_0346c739ab024978",
+  "name": "Note · crypto",
+  "rev": 3,
+  "at": "2026-12-01T03:26:23.382000+00:00",
+  "by": "Agent (นักข่าว · crypto Market · งาน f68c6a)"
+ },
+ {
+  "id": "nt_bd18b5c29d4d42f5",
+  "name": "Note · crypto-regulation",
+  "rev": 5,
+  "at": "2026-12-01T05:20:28.981000+00:00",
+  "by": "Agent (นักข่าว · crypto-regulation · งาน 6dbe32)"
+ },
+ {
+  "id": "nt_6fc00fda84a44aac",
+  "name": "Note · defi",
+  "rev": 5,
+  "at": "2026-12-01T07:01:51.701000+00:00",
+  "by": "Agent (นักข่าว · defi · งาน 9faa6c)"
+ },
+ {
+  "id": "nt_d654fac6d4654feb",
+  "name": "Note · earnings",
+  "rev": 2,
+  "at": "2026-11-28T21:47:26.836000+00:00",
+  "by": "botben"
+ },
+ {
+  "id": "nt_7ec1906727694edc",
+  "name": "Note · ethereum",
+  "rev": 8,
+  "at": "2026-12-01T04:00:49.001000+00:00",
+  "by": "Agent (นักข่าว · ethereum · งาน 74ae9c)"
+ },
+ {
+  "id": "nt_9b3c1798046a4b75",
+  "name": "Note · ev",
+  "rev": 2,
+  "at": "2026-11-28T21:47:22.129000+00:00",
+  "by": "botben"
+ },
+ {
+  "id": "nt_18640bb77c2a4c4a",
+  "name": "Note · ipo",
+  "rev": 2,
+  "at": "2026-11-28T21:47:23.898000+00:00",
+  "by": "botben"
+ },
+ {
+  "id": "nt_f5199a650e194f62",
+  "name": "Note · mna",
+  "rev": 2,
+  "at": "2026-11-28T21:47:25.380000+00:00",
+  "by": "botben"
+ },
+ {
+  "id": "nt_c7b00095a3754782",
+  "name": "Note · semiconductor",
+  "rev": 3,
+  "at": "2026-11-29T03:30:10.668000+00:00",
+  "by": "botben"
+ },
+ {
+  "id": "nt_19d0089ac6004998",
+  "name": "Note · solana",
+  "rev": 6,
+  "at": "2026-12-01T04:16:28.193000+00:00",
+  "by": "Agent (นักข่าว · solana · งาน b586db)"
+ },
+ {
+  "id": "nt_b737be9c73bd4cce",
+  "name": "Note · usdt",
+  "rev": 5,
+  "at": "2026-12-01T06:35:34.551000+00:00",
+  "by": "Agent (นักข่าว · usdt · งาน 5f9abe)"
+ },
+ {
+  "id": "nt_0ffa258522324f28",
+  "name": "Note · xrp",
+  "rev": 9,
+  "at": "2026-12-01T05:07:47.245000+00:00",
+  "by": "Agent (นักข่าว · xrp · งาน bcb216)"
+ },
+ {
+  "id": "nt_20301abd18cb4fbd",
+  "name": "บันทึกค้น · agriculture",
+  "rev": 6,
+  "at": "2026-12-01T03:06:35.651000+00:00",
+  "by": "Agent (นักข่าว · agriculture · งาน 739ed7)"
+ },
+ {
+  "id": "nt_798f5f0ed45e48d0",
+  "name": "บันทึกค้น · ai",
+  "rev": 5,
+  "at": "2026-12-01T02:47:25.902000+00:00",
+  "by": "Agent (นักข่าว · ai · งาน ca9983)"
+ },
+ {
+  "id": "nt_3ca3b807af4141bd",
+  "name": "บันทึกค้น · banking-stocks",
+  "rev": 3,
+  "at": "2026-12-01T03:23:55.771000+00:00",
+  "by": "Agent (นักข่าว · banking-stocks · งาน 41afbb)"
+ },
+ {
+  "id": "nt_f923a8515adf40aa",
+  "name": "บันทึกค้น · boe",
+  "rev": 4,
+  "at": "2026-11-29T10:10:19.326000+00:00",
+  "by": "Agent (นักข่าว · boe · งาน bfb317)"
+ },
+ {
+  "id": "nt_285dcb79d8e547d7",
+  "name": "บันทึกค้น · boj",
+  "rev": 9,
+  "at": "2026-11-29T09:45:36.620000+00:00",
+  "by": "Agent (นักข่าว · boj · งาน 2d8e1a)"
+ },
+ {
+  "id": "nt_8a404983048a4fa4",
+  "name": "บันทึกค้น · bond",
+  "rev": 3,
+  "at": "2026-12-01T04:16:44.348000+00:00",
+  "by": "Agent (นักข่าว · bond · งาน a9ad7f)"
+ },
+ {
+  "id": "nt_f43291fe9fee4bd8",
+  "name": "บันทึกค้น · bot",
+  "rev": 12,
+  "at": "2026-11-29T14:56:31.721000+00:00",
+  "by": "Agent (นักข่าว · bot · งาน 50a8bb)"
+ },
+ {
+  "id": "nt_8d61d1c09b554111",
+  "name": "บันทึกค้น · cathie-wood",
+  "rev": 3,
+  "at": "2026-11-29T09:28:04.521000+00:00",
+  "by": "Agent (นักข่าว · cathie-wood · งาน 5482c0)"
+ },
+ {
+  "id": "nt_1c8df292057844dd",
+  "name": "บันทึกค้น · china-economy",
+  "rev": 4,
+  "at": "2026-12-01T03:29:00.945000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_8ade76f184c44d14",
+  "name": "บันทึกค้น · china-stocks",
+  "rev": 3,
+  "at": "2026-12-01T00:12:44.926000+00:00",
+  "by": "Agent (นักข่าว · china-stocks · งาน ed8ffc)"
+ },
+ {
+  "id": "nt_e89061e7e84b4052",
+  "name": "บันทึกค้น · consumer-confidence",
+  "rev": 4,
+  "at": "2026-11-29T10:12:27.053000+00:00",
+  "by": "Agent (นักข่าว · consumer-confidence · งาน 459015)"
+ },
+ {
+  "id": "nt_1e72e1cc6aff400c",
+  "name": "บันทึกค้น · copper",
+  "rev": 3,
+  "at": "2026-12-01T03:01:38.040000+00:00",
+  "by": "Agent (นักข่าว · copper · งาน 0c8d5c)"
+ },
+ {
+  "id": "nt_171c9e5dc98d4583",
+  "name": "บันทึกค้น · cpi",
+  "rev": 3,
+  "at": "2026-11-29T06:12:32.433000+00:00",
+  "by": "Agent (นักข่าว · cpi · งาน ce8d33)"
+ },
+ {
+  "id": "nt_a04494d9011544e0",
+  "name": "บันทึกค้น · currency-war-australia",
+  "rev": 2,
+  "at": "2026-11-28T06:45:34.164000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_981c895e8ad64e65",
+  "name": "บันทึกค้น · currency-war-canada",
+  "rev": 2,
+  "at": "2026-11-28T06:45:30.740000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_21f454726e04406c",
+  "name": "บันทึกค้น · currency-war-china",
+  "rev": 2,
+  "at": "2026-11-28T06:45:48.971000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_121f065d39864e88",
+  "name": "บันทึกค้น · currency-war-eurozone",
+  "rev": 2,
+  "at": "2026-11-28T06:45:17.513000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_daefa6b5f25a4ced",
+  "name": "บันทึกค้น · currency-war-india",
+  "rev": 2,
+  "at": "2026-11-28T06:45:58.794000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_5bcf87613d9a4217",
+  "name": "บันทึกค้น · currency-war-japan",
+  "rev": 4,
+  "at": "2026-11-29T22:15:20.402000+00:00",
+  "by": "Agent (นักข่าว · currency-war-japan · งาน 41a03a)"
+ },
+ {
+  "id": "nt_43f36cbb79c04d2e",
+  "name": "บันทึกค้น · currency-war-new-zealand",
+  "rev": 2,
+  "at": "2026-11-28T06:45:37.340000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_ae07ff9b4a6c40e9",
+  "name": "บันทึกค้น · currency-war-singapore",
+  "rev": 2,
+  "at": "2026-11-28T06:45:52.319000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_dab9a2cb509f42e3",
+  "name": "บันทึกค้น · currency-war-south-korea",
+  "rev": 2,
+  "at": "2026-11-28T06:45:55.541000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_37227cab0ab34f43",
+  "name": "บันทึกค้น · currency-war-switzerland",
+  "rev": 2,
+  "at": "2026-11-28T06:45:27.477000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_24479cbf03444945",
+  "name": "บันทึกค้น · currency-war-thailand",
+  "rev": 2,
+  "at": "2026-11-28T06:45:40.718000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_d712b07bb4e34f1d",
+  "name": "บันทึกค้น · currency-war-uk",
+  "rev": 2,
+  "at": "2026-11-28T06:45:24.120000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_56c5eb06021b493e",
+  "name": "บันทึกค้น · currency-war-us",
+  "rev": 4,
+  "at": "2026-11-29T22:19:34.895000+00:00",
+  "by": "Agent (นักข่าว · currency-war-us · งาน 0e826c)"
+ },
+ {
+  "id": "nt_7af6c9e73a964323",
+  "name": "บันทึกค้น · dividend",
+  "rev": 3,
+  "at": "2026-12-01T02:30:37.450000+00:00",
+  "by": "Agent (นักข่าว · dividend · งาน 3eae2b)"
+ },
+ {
+  "id": "nt_495427afa56c49a1",
+  "name": "บันทึกค้น · dow-jones",
+  "rev": 3,
+  "at": "2026-12-01T00:14:54.620000+00:00",
+  "by": "Agent (นักข่าว · dow-jones · งาน baa489)"
+ },
+ {
+  "id": "nt_3cbb3037e5034a8a",
+  "name": "บันทึกค้น · earnings",
+  "rev": 3,
+  "at": "2026-12-01T00:51:32.977000+00:00",
+  "by": "Agent (นักข่าว · earnings · งาน 508ee2)"
+ },
+ {
+  "id": "nt_58c50c831a694131",
+  "name": "บันทึกค้น · ecb",
+  "rev": 3,
+  "at": "2026-11-29T08:00:34.154000+00:00",
+  "by": "Agent (นักข่าว · ecb · งาน 399830)"
+ },
+ {
+  "id": "nt_2fd856e1fa4a48f4",
+  "name": "บันทึกค้น · elon-musk",
+  "rev": 2,
+  "at": "2026-11-28T05:20:49.520000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_004f752db3114536",
+  "name": "บันทึกค้น · emerging-markets",
+  "rev": 10,
+  "at": "2026-12-01T06:12:23.836000+00:00",
+  "by": "Agent (นักข่าว · emerging-markets · งาน 49bf9c)"
+ },
+ {
+  "id": "nt_c25932e61b5b440e",
+  "name": "บันทึกค้น · energy",
+  "rev": 3,
+  "at": "2026-12-01T03:11:23.040000+00:00",
+  "by": "Agent (นักข่าว · energy · งาน e7a67a)"
+ },
+ {
+  "id": "nt_b7d6a4d42c774e45",
+  "name": "บันทึกค้น · energy-stocks",
+  "rev": 4,
+  "at": "2026-12-01T03:19:50.926000+00:00",
+  "by": "Agent (นักข่าว · energy-stocks · งาน c9bb55)"
+ },
+ {
+  "id": "nt_3c4329d9652941d2",
+  "name": "บันทึกค้น · etf",
+  "rev": 3,
+  "at": "2026-12-01T04:12:55.765000+00:00",
+  "by": "Agent (นักข่าว · etf · งาน 51b994)"
+ },
+ {
+  "id": "nt_7b61bf5337bc4758",
+  "name": "บันทึกค้น · europe-economy",
+  "rev": 4,
+  "at": "2026-12-01T03:29:01.618000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_19337bfc386f483f",
+  "name": "บันทึกค้น · europe-stocks",
+  "rev": 3,
+  "at": "2026-12-01T00:18:50.628000+00:00",
+  "by": "Agent (นักข่าว · europe-stocks · งาน 5e9347)"
+ },
+ {
+  "id": "nt_be56a14cecb24fa5",
+  "name": "บันทึกค้น · ev",
+  "rev": 5,
+  "at": "2026-12-01T03:12:56.660000+00:00",
+  "by": "Agent (นักข่าว · ev · งาน 8cb38d)"
+ },
+ {
+  "id": "nt_0538dfcbdebd4ca0",
+  "name": "บันทึกค้น · fed",
+  "rev": 14,
+  "at": "2026-11-29T09:37:50.608000+00:00",
+  "by": "Agent (นักข่าว · fed · งาน faa471)"
+ },
+ {
+  "id": "nt_453b7595c8044ec5",
+  "name": "บันทึกค้น · forex-cfd",
+  "rev": 3,
+  "at": "2026-12-01T04:32:25.239000+00:00",
+  "by": "Agent (นักข่าว · forex-cfd · งาน afb8c3)"
+ },
+ {
+  "id": "nt_87ef0de564d04f9f",
+  "name": "บันทึกค้น · forex-market-aud",
+  "rev": 3,
+  "at": "2026-11-29T13:24:16.769000+00:00",
+  "by": "Agent (นักข่าว · forex-market-aud · งาน 83bd4d)"
+ },
+ {
+  "id": "nt_207648e6c0ba43cc",
+  "name": "บันทึกค้น · forex-market-cad",
+  "rev": 3,
+  "at": "2026-11-29T13:24:13.253000+00:00",
+  "by": "Agent (นักข่าว · forex-market-cad · งาน e5808e)"
+ },
+ {
+  "id": "nt_aa54baa5e8c34a21",
+  "name": "บันทึกค้น · forex-market-chf",
+  "rev": 3,
+  "at": "2026-11-29T13:23:47.225000+00:00",
+  "by": "Agent (นักข่าว · forex-market-chf · งาน 2a8394)"
+ },
+ {
+  "id": "nt_63dc421705fa44c0",
+  "name": "บันทึกค้น · forex-market-cny",
+  "rev": 3,
+  "at": "2026-11-29T13:50:31.001000+00:00",
+  "by": "Agent (นักข่าว · forex-market-cny · งาน f9bb26)"
+ },
+ {
+  "id": "nt_ee06feeecd794729",
+  "name": "บันทึกค้น · forex-market-eur",
+  "rev": 3,
+  "at": "2026-11-29T13:21:41.828000+00:00",
+  "by": "Agent (นักข่าว · forex-market-eur · งาน 91a147)"
+ },
+ {
+  "id": "nt_f20e29733f6c4b70",
+  "name": "บันทึกค้น · forex-market-gbp",
+  "rev": 8,
+  "at": "2026-11-29T13:20:29.145000+00:00",
+  "by": "Agent (นักข่าว · forex-market-gbp · งาน 5db322)"
+ },
+ {
+  "id": "nt_e4243bda89764e82",
+  "name": "บันทึกค้น · forex-market-inr",
+  "rev": 3,
+  "at": "2026-11-29T13:51:31.617000+00:00",
+  "by": "Agent (นักข่าว · forex-market-inr · งาน a6aee5)"
+ },
+ {
+  "id": "nt_c0cbee3691c54c5b",
+  "name": "บันทึกค้น · forex-market-jpy",
+  "rev": 4,
+  "at": "2026-11-30T09:47:21.330000+00:00",
+  "by": "Agent (นักข่าว · forex-market-jpy · งาน f8b87a)"
+ },
+ {
+  "id": "nt_64cd0991f2ec4b7c",
+  "name": "บันทึกค้น · forex-market-krw",
+  "rev": 3,
+  "at": "2026-11-29T13:51:37.679000+00:00",
+  "by": "Agent (นักข่าว · forex-market-krw · งาน aab0e6)"
+ },
+ {
+  "id": "nt_a1cedc4a289c47a2",
+  "name": "บันทึกค้น · forex-market-nzd",
+  "rev": 3,
+  "at": "2026-11-29T13:25:11.061000+00:00",
+  "by": "Agent (นักข่าว · forex-market-nzd · งาน 54847d)"
+ },
+ {
+  "id": "nt_bb944c1b89c946f2",
+  "name": "บันทึกค้น · forex-market-sgd",
+  "rev": 3,
+  "at": "2026-11-29T13:49:28.055000+00:00",
+  "by": "Agent (นักข่าว · forex-market-sgd · งาน e58a3c)"
+ },
+ {
+  "id": "nt_be0aa1f286d04c96",
+  "name": "บันทึกค้น · forex-market-thb",
+  "rev": 3,
+  "at": "2026-11-29T13:49:43.524000+00:00",
+  "by": "Agent (นักข่าว · forex-market-thb · งาน 9f93ac)"
+ },
+ {
+  "id": "nt_b483b9bca9dc47ee",
+  "name": "บันทึกค้น · forex-market-usd",
+  "rev": 5,
+  "at": "2026-11-30T01:13:17.119000+00:00",
+  "by": "Agent (นักข่าว · forex-market-usd · งาน 1e8e2c)"
+ },
+ {
+  "id": "nt_948d933b94ce4a1b",
+  "name": "บันทึกค้น · funds",
+  "rev": 3,
+  "at": "2026-12-01T04:07:52.858000+00:00",
+  "by": "Agent (นักข่าว · funds · งาน a7a2a7)"
+ },
+ {
+  "id": "nt_176f79f01ca54872",
+  "name": "บันทึกค้น · fx-intervention-australia",
+  "rev": 3,
+  "at": "2026-11-29T23:45:16.950000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-australia · งาน 47878e)"
+ },
+ {
+  "id": "nt_cb6606e4e89d4c5c",
+  "name": "บันทึกค้น · fx-intervention-canada",
+  "rev": 3,
+  "at": "2026-11-29T23:28:42.502000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-canada · งาน f49521)"
+ },
+ {
+  "id": "nt_68c0d81b9ce64bf7",
+  "name": "บันทึกค้น · fx-intervention-china",
+  "rev": 3,
+  "at": "2026-11-30T00:07:35.111000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-china · งาน d9838b)"
+ },
+ {
+  "id": "nt_75bef52ebc064813",
+  "name": "บันทึกค้น · fx-intervention-eurozone",
+  "rev": 3,
+  "at": "2026-11-29T22:56:40.142000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-eurozone · งาน bcb7b5)"
+ },
+ {
+  "id": "nt_87547ff331cf4f3e",
+  "name": "บันทึกค้น · fx-intervention-india",
+  "rev": 4,
+  "at": "2026-11-30T22:31:27.549000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-india · งาน e5ba30)"
+ },
+ {
+  "id": "nt_323e4a5103054e15",
+  "name": "บันทึกค้น · fx-intervention-japan",
+  "rev": 9,
+  "at": "2026-11-29T22:45:12.794000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-japan · งาน cf9402)"
+ },
+ {
+  "id": "nt_f7763ec7cc904eff",
+  "name": "บันทึกค้น · fx-intervention-new-zealand",
+  "rev": 3,
+  "at": "2026-11-29T23:51:16.036000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-new-zealand · งาน 84b37f)"
+ },
+ {
+  "id": "nt_fd9ca4eb06ca4469",
+  "name": "บันทึกค้น · fx-intervention-singapore",
+  "rev": 5,
+  "at": "2026-11-30T00:22:27.523000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-singapore · งาน 6593c8)"
+ },
+ {
+  "id": "nt_1f1ae08af5064ed4",
+  "name": "บันทึกค้น · fx-intervention-south-korea",
+  "rev": 3,
+  "at": "2026-11-30T00:33:58.987000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-south-korea · งาน 9687f5)"
+ },
+ {
+  "id": "nt_47b84c527030412f",
+  "name": "บันทึกค้น · fx-intervention-switzerland",
+  "rev": 3,
+  "at": "2026-11-29T23:19:20.637000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-switzerland · งาน 209a2e)"
+ },
+ {
+  "id": "nt_eb3378fe7786465a",
+  "name": "บันทึกค้น · fx-intervention-thailand",
+  "rev": 3,
+  "at": "2026-11-29T23:55:15.805000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-thailand · งาน 7bb72d)"
+ },
+ {
+  "id": "nt_908a4c4de3e04583",
+  "name": "บันทึกค้น · fx-intervention-uk",
+  "rev": 6,
+  "at": "2026-11-29T23:09:14.997000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-uk · งาน 29a53d)"
+ },
+ {
+  "id": "nt_d7d0fc4ef342429a",
+  "name": "บันทึกค้น · fx-intervention-us",
+  "rev": 6,
+  "at": "2026-11-29T22:54:01.181000+00:00",
+  "by": "Agent (นักข่าว · fx-intervention-us · งาน 2ebc88)"
+ },
+ {
+  "id": "nt_f1d2e4f2581e494a",
+  "name": "บันทึกค้น · gdp",
+  "rev": 4,
+  "at": "2026-11-29T08:24:39.544000+00:00",
+  "by": "Agent (นักข่าว · gdp · งาน 5bb6c0)"
+ },
+ {
+  "id": "nt_f878f39c17cf4a46",
+  "name": "บันทึกค้น · global-economy",
+  "rev": 5,
+  "at": "2026-12-01T03:29:01.865000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_3b54104940e241ea",
+  "name": "บันทึกค้น · gold",
+  "rev": 3,
+  "at": "2026-12-01T03:17:19.134000+00:00",
+  "by": "Agent (นักข่าว · gold · งาน 32889f)"
+ },
+ {
+  "id": "nt_8bfec1c6c4a14e9e",
+  "name": "บันทึกค้น · hang-seng",
+  "rev": 3,
+  "at": "2026-12-01T00:21:05.727000+00:00",
+  "by": "Agent (นักข่าว · hang-seng · งาน 4fbfdc)"
+ },
+ {
+  "id": "nt_c55a865e2a6b4122",
+  "name": "บันทึกค้น · india-economy",
+  "rev": 4,
+  "at": "2026-12-01T03:29:02.058000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_1183a94e4f064c45",
+  "name": "บันทึกค้น · india-stocks",
+  "rev": 4,
+  "at": "2026-12-01T02:32:26.837000+00:00",
+  "by": "Agent (นักข่าว · india-stocks · งาน ac98b0)"
+ },
+ {
+  "id": "nt_9ed7a21a9ec24fa1",
+  "name": "บันทึกค้น · indices",
+  "rev": 3,
+  "at": "2026-12-01T00:27:59.320000+00:00",
+  "by": "Agent (นักข่าว · indices · งาน b3b4e2)"
+ },
+ {
+  "id": "nt_6f0df40914fd4c49",
+  "name": "บันทึกค้น · inflation",
+  "rev": 4,
+  "at": "2026-11-29T10:27:06.615000+00:00",
+  "by": "Agent (นักข่าว · inflation · งาน d49f27)"
+ },
+ {
+  "id": "nt_5733a7a5331d426a",
+  "name": "บันทึกค้น · international",
+  "rev": 3,
+  "at": "2026-12-01T04:57:57.744000+00:00",
+  "by": "Agent (นักข่าว · international · งาน a2900e)"
+ },
+ {
+  "id": "nt_ae714f6296fa4ea7",
+  "name": "บันทึกค้น · investing",
+  "rev": 3,
+  "at": "2026-12-01T03:54:56.831000+00:00",
+  "by": "Agent (นักข่าว · investing · งาน 0a8f7d)"
+ },
+ {
+  "id": "nt_7c17c875e8bc4a11",
+  "name": "บันทึกค้น · ipo",
+  "rev": 3,
+  "at": "2026-12-01T00:56:46.259000+00:00",
+  "by": "Agent (นักข่าว · ipo · งาน 3bb20a)"
+ },
+ {
+  "id": "nt_e396319144174ec2",
+  "name": "บันทึกค้น · jamie-dimon",
+  "rev": 2,
+  "at": "2026-11-28T05:20:52.179000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_58fca42ee46d4811",
+  "name": "บันทึกค้น · japan-economy",
+  "rev": 4,
+  "at": "2026-12-01T03:29:02.265000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_b20d056afbea4c47",
+  "name": "บันทึกค้น · japan-stocks",
+  "rev": 4,
+  "at": "2026-12-01T02:34:52.224000+00:00",
+  "by": "Agent (นักข่าว · japan-stocks · งาน 42adff)"
+ },
+ {
+  "id": "nt_0b7e5a1982fe401d",
+  "name": "บันทึกค้น · jensen-huang",
+  "rev": 2,
+  "at": "2026-11-28T05:20:54.897000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_3d318adba4f64e7b",
+  "name": "บันทึกค้น · larry-fink",
+  "rev": 2,
+  "at": "2026-11-28T05:20:57.800000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_c53a3a4bd287459f",
+  "name": "บันทึกค้น · michael-saylor",
+  "rev": 2,
+  "at": "2026-11-28T05:21:00.303000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_ebad8e78d0344b4a",
+  "name": "บันทึกค้น · mna",
+  "rev": 5,
+  "at": "2026-12-01T02:27:29.101000+00:00",
+  "by": "Agent (นักข่าว · mna · งาน 8889b6)"
+ },
+ {
+  "id": "nt_a48913f1d4ee40f8",
+  "name": "บันทึกค้น · nasdaq",
+  "rev": 3,
+  "at": "2026-12-01T00:36:48.261000+00:00",
+  "by": "Agent (นักข่าว · nasdaq · งาน 4fb6ce)"
+ },
+ {
+  "id": "nt_1b016f5a34794fc8",
+  "name": "บันทึกค้น · natural-gas",
+  "rev": 3,
+  "at": "2026-12-01T03:22:32.955000+00:00",
+  "by": "Agent (นักข่าว · natural-gas · งาน 0985d2)"
+ },
+ {
+  "id": "nt_5535587224dc417f",
+  "name": "บันทึกค้น · non-farm",
+  "rev": 7,
+  "at": "2026-11-29T14:56:56.815000+00:00",
+  "by": "Agent (นักข่าว · non-farm · งาน 4288d8)"
+ },
+ {
+  "id": "nt_72a81b09d15f431e",
+  "name": "บันทึกค้น · oil",
+  "rev": 3,
+  "at": "2026-12-01T03:24:17.001000+00:00",
+  "by": "Agent (นักข่าว · oil · งาน f28c88)"
+ },
+ {
+  "id": "nt_a50dda40423343fb",
+  "name": "บันทึกค้น · opec",
+  "rev": 3,
+  "at": "2026-12-01T03:31:54.707000+00:00",
+  "by": "Agent (นักข่าว · opec · งาน 13ae78)"
+ },
+ {
+  "id": "nt_a180f47b5f3d41e5",
+  "name": "บันทึกค้น · pboc",
+  "rev": 7,
+  "at": "2026-11-29T09:58:45.366000+00:00",
+  "by": "Agent (นักข่าว · pboc · งาน 77aefd)"
+ },
+ {
+  "id": "nt_9cd63628a9004112",
+  "name": "บันทึกค้น · pce",
+  "rev": 3,
+  "at": "2026-11-29T06:21:07.146000+00:00",
+  "by": "Agent (นักข่าว · pce · งาน a197c9)"
+ },
+ {
+  "id": "nt_33cc7f7096354197",
+  "name": "บันทึกค้น · pmi",
+  "rev": 3,
+  "at": "2026-11-29T10:29:58.529000+00:00",
+  "by": "Agent (นักข่าว · pmi · งาน 20b86f)"
+ },
+ {
+  "id": "nt_c6da76eadc0446fc",
+  "name": "บันทึกค้น · ray-dalio",
+  "rev": 2,
+  "at": "2026-11-28T05:21:03.022000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_19aa2fcb9ef242a5",
+  "name": "บันทึกค้น · rba",
+  "rev": 3,
+  "at": "2026-11-29T10:01:45.722000+00:00",
+  "by": "Agent (นักข่าว · rba · งาน 1d9501)"
+ },
+ {
+  "id": "nt_ad11f4bd5c654ba0",
+  "name": "บันทึกค้น · recession",
+  "rev": 5,
+  "at": "2026-12-01T06:14:14.567000+00:00",
+  "by": "Agent (นักข่าว · recession · งาน faaeeb)"
+ },
+ {
+  "id": "nt_0245a9ff560244cc",
+  "name": "บันทึกค้น · reserves-australia",
+  "rev": 3,
+  "at": "2026-11-30T23:19:22.819000+00:00",
+  "by": "Agent (นักข่าว · reserves-australia · งาน ecb77f)"
+ },
+ {
+  "id": "nt_12e13c59d0f842b3",
+  "name": "บันทึกค้น · reserves-canada",
+  "rev": 4,
+  "at": "2026-11-30T23:13:20.686000+00:00",
+  "by": "Agent (นักข่าว · reserves-canada · งาน 3aa9b9)"
+ },
+ {
+  "id": "nt_29d0a47be9f647b0",
+  "name": "บันทึกค้น · reserves-china",
+  "rev": 3,
+  "at": "2026-11-30T23:49:48.760000+00:00",
+  "by": "Agent (นักข่าว · reserves-china · งาน 35aee3)"
+ },
+ {
+  "id": "nt_78fa123cacc44df3",
+  "name": "บันทึกค้น · reserves-eurozone",
+  "rev": 4,
+  "at": "2026-11-30T22:44:49.845000+00:00",
+  "by": "Agent (นักข่าว · reserves-eurozone · งาน 038a7e)"
+ },
+ {
+  "id": "nt_d1090f7e832642d7",
+  "name": "บันทึกค้น · reserves-india",
+  "rev": 3,
+  "at": "2026-12-01T00:09:07.769000+00:00",
+  "by": "Agent (นักข่าว · reserves-india · งาน 1fade1)"
+ },
+ {
+  "id": "nt_48a248108dba4548",
+  "name": "บันทึกค้น · reserves-japan",
+  "rev": 3,
+  "at": "2026-11-30T22:47:56.560000+00:00",
+  "by": "Agent (นักข่าว · reserves-japan · งาน 99ade7)"
+ },
+ {
+  "id": "nt_4cd90b30bd3143ca",
+  "name": "บันทึกค้น · reserves-new-zealand",
+  "rev": 3,
+  "at": "2026-11-30T23:24:05.044000+00:00",
+  "by": "Agent (นักข่าว · reserves-new-zealand · งาน e98e1e)"
+ },
+ {
+  "id": "nt_474bbe285af040b1",
+  "name": "บันทึกค้น · reserves-singapore",
+  "rev": 4,
+  "at": "2026-11-30T23:57:10.586000+00:00",
+  "by": "Agent (นักข่าว · reserves-singapore · งาน 2ba33d)"
+ },
+ {
+  "id": "nt_aba1fe3e826e47d1",
+  "name": "บันทึกค้น · reserves-south-korea",
+  "rev": 7,
+  "at": "2026-12-01T00:03:52.205000+00:00",
+  "by": "Agent (นักข่าว · reserves-south-korea · งาน 3fa890)"
+ },
+ {
+  "id": "nt_3a3f5fb121854c5e",
+  "name": "บันทึกค้น · reserves-switzerland",
+  "rev": 8,
+  "at": "2026-11-30T23:13:58.951000+00:00",
+  "by": "Agent (นักข่าว · reserves-switzerland · งาน c3bfad)"
+ },
+ {
+  "id": "nt_fa679e1e62884cc4",
+  "name": "บันทึกค้น · reserves-thailand",
+  "rev": 7,
+  "at": "2026-11-30T23:41:26.675000+00:00",
+  "by": "Agent (นักข่าว · reserves-thailand · งาน 078ce3)"
+ },
+ {
+  "id": "nt_f80d035d33644a66",
+  "name": "บันทึกค้น · reserves-uk",
+  "rev": 3,
+  "at": "2026-11-30T22:52:35.094000+00:00",
+  "by": "Agent (นักข่าว · reserves-uk · งาน 10911b)"
+ },
+ {
+  "id": "nt_f3f24702d8fc449e",
+  "name": "บันทึกค้น · reserves-us",
+  "rev": 10,
+  "at": "2026-11-30T23:18:43.183000+00:00",
+  "by": "Agent (นักข่าว · reserves-us · งาน a0a1b3)"
+ },
+ {
+  "id": "nt_2c66d2c8e4644be4",
+  "name": "บันทึกค้น · retail-sales",
+  "rev": 3,
+  "at": "2026-11-29T08:32:37.369000+00:00",
+  "by": "Agent (นักข่าว · retail-sales · งาน 28b0f8)"
+ },
+ {
+  "id": "nt_bbc3fcc10ae34ac7",
+  "name": "บันทึกค้น · sam-altman",
+  "rev": 2,
+  "at": "2026-11-28T05:21:05.696000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_5babbbccb1ba4770",
+  "name": "บันทึกค้น · semiconductor",
+  "rev": 4,
+  "at": "2026-12-01T03:03:03.769000+00:00",
+  "by": "Agent (นักข่าว · semiconductor · งาน ef8ef0)"
+ },
+ {
+  "id": "nt_d7b15bf76c574391",
+  "name": "บันทึกค้น · set-index",
+  "rev": 3,
+  "at": "2026-12-01T00:39:21.986000+00:00",
+  "by": "Agent (นักข่าว · set-index · งาน 3ca92c)"
+ },
+ {
+  "id": "nt_18947b88c75f434a",
+  "name": "บันทึกค้น · silver",
+  "rev": 3,
+  "at": "2026-12-01T03:42:30.139000+00:00",
+  "by": "Agent (นักข่าว · silver · งาน 78a099)"
+ },
+ {
+  "id": "nt_1255e706c2c445d0",
+  "name": "บันทึกค้น · sp500",
+  "rev": 3,
+  "at": "2026-12-01T00:41:35.252000+00:00",
+  "by": "Agent (นักข่าว · sp500 · งาน ccb457)"
+ },
+ {
+  "id": "nt_7784a819f6764d5b",
+  "name": "บันทึกค้น · tech-stocks",
+  "rev": 4,
+  "at": "2026-12-01T02:56:42.827000+00:00",
+  "by": "Agent (นักข่าว · tech-stocks · งาน 63936c)"
+ },
+ {
+  "id": "nt_e16cbd2917a64174",
+  "name": "บันทึกค้น · thai-stocks-news",
+  "rev": 3,
+  "at": "2026-12-01T00:45:25.140000+00:00",
+  "by": "Agent (นักข่าว · thai-stocks-news · งาน f4b2f3)"
+ },
+ {
+  "id": "nt_6631c349600843f6",
+  "name": "บันทึกค้น · thailand-economy",
+  "rev": 4,
+  "at": "2026-12-01T03:29:02.713000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_db9b95e7aa3d43a0",
+  "name": "บันทึกค้น · trade-balance",
+  "rev": 3,
+  "at": "2026-11-29T10:29:43.533000+00:00",
+  "by": "Agent (นักข่าว · trade-balance · งาน 36b7d2)"
+ },
+ {
+  "id": "nt_a316148971dc4cbc",
+  "name": "บันทึกค้น · trade-war",
+  "rev": 3,
+  "at": "2026-12-01T05:06:01.602000+00:00",
+  "by": "Agent (นักข่าว · trade-war · งาน afb012)"
+ },
+ {
+  "id": "nt_44a05b88b4f64216",
+  "name": "บันทึกค้น · trump",
+  "rev": 2,
+  "at": "2026-11-28T05:21:08.413000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_ca2e70b05a914dfe",
+  "name": "บันทึกค้น · unemployment",
+  "rev": 4,
+  "at": "2026-11-29T10:07:51.055000+00:00",
+  "by": "Agent (นักข่าว · unemployment · งาน 218b1b)"
+ },
+ {
+  "id": "nt_6ec74bd8f71a4aeb",
+  "name": "บันทึกค้น · us",
+  "rev": 3,
+  "at": "2026-12-01T06:15:25.658000+00:00",
+  "by": "Agent (นักข่าว · us · งาน b99f20)"
+ },
+ {
+  "id": "nt_f0a6805003414be4",
+  "name": "บันทึกค้น · us-debt",
+  "rev": 6,
+  "at": "2026-12-01T07:17:48.290000+00:00",
+  "by": "Agent (นักข่าว · us-debt · งาน e08d70)"
+ },
+ {
+  "id": "nt_b8d685efc43846b1",
+  "name": "บันทึกค้น · us-economy",
+  "rev": 5,
+  "at": "2026-12-01T03:29:03.130000+00:00",
+  "by": "Botbig"
+ },
+ {
+  "id": "nt_8348b9eec319487c",
+  "name": "บันทึกค้น · us-stocks",
+  "rev": 3,
+  "at": "2026-12-01T00:47:23.496000+00:00",
+  "by": "Agent (นักข่าว · us-stocks · งาน 41a53f)"
+ },
+ {
+  "id": "nt_1f133b0c8eb24102",
+  "name": "บันทึกค้น · war",
+  "rev": 3,
+  "at": "2026-12-01T04:47:04.840000+00:00",
+  "by": "Agent (นักข่าว · war · งาน cebca5)"
+ },
+ {
+  "id": "nt_ff0db676966248ee",
+  "name": "บันทึกค้น · warren-buffett",
+  "rev": 2,
+  "at": "2026-11-28T05:21:11.148000+00:00",
+  "by": "Botbig"
+ }
+]

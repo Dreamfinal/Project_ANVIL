@@ -1,0 +1,108 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "record",
+  "port"
+ ],
+ "properties": {
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "คำถามหลัก",
+    "เกิดอะไรขึ้น",
+    "ทำไม",
+    "ใครได้ใครเสีย",
+    "ต่อไปต้องจับตาอะไร",
+    "ยืนยันเพิ่มเติม",
+    "ทิศกิ่ง",
+    "หมวดเจาะ",
+    "subcat"
+   ],
+   "properties": {
+    "คำถามหลัก": {
+     "type": "string"
+    },
+    "เกิดอะไรขึ้น": {
+     "type": "string"
+    },
+    "ทำไม": {
+     "type": "string"
+    },
+    "ใครได้ใครเสีย": {
+     "type": "string"
+    },
+    "ต่อไปต้องจับตาอะไร": {
+     "type": "string"
+    },
+    "ยืนยันเพิ่มเติม": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "ทิศกิ่ง": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ด้าน",
+       "ประเด็น",
+       "ประโยชน์",
+       "ท่อน"
+      ],
+      "properties": {
+       "ด้าน": {
+        "type": "string",
+        "enum": [
+         "กลไก",
+         "ขนาด",
+         "ขอบเขต",
+         "ทางเลือก",
+         "ต่อเนื่อง",
+         "ความเสี่ยง"
+        ]
+       },
+       "ประเด็น": {
+        "type": "string"
+       },
+       "ประโยชน์": {
+        "type": "string"
+       },
+       "ท่อน": {
+        "type": "integer"
+       }
+      }
+     }
+    },
+    "หมวดเจาะ": {
+     "type": "string",
+     "enum": [
+      "central-bank",
+      "economic-data",
+      "economy",
+      "forex",
+      "commodity",
+      "stock-market",
+      "stocks",
+      "crypto",
+      "investment",
+      "geopolitics",
+      "people"
+     ]
+    },
+    "subcat": {
+     "type": "string"
+    }
+   }
+  },
+  "port": {
+   "type": "string",
+   "enum": [
+    "ใบงาน"
+   ]
+  }
+ }
+}

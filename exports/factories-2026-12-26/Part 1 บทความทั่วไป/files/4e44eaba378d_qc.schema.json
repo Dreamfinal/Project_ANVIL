@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["สรุปผล QC"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sides"],
+      "properties": {
+        "sides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "items", "notes", "blur"],
+            "properties": {
+              "key": {"type": "string"},
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["item", "result", "where", "evidence", "fix"],
+                  "properties": {
+                    "item": {"type": "string", "enum": ["3", "4", "5", "6", "7", "8", "9", "10", "11"]},
+                    "result": {"type": "string", "enum": ["pass", "note", "return"]},
+                    "where": {"type": "string"},
+                    "evidence": {"type": "string"},
+                    "fix": {"type": "string"}
+                  }
+                }
+              },
+              "notes": {"type": "array", "items": {"type": "string"}},
+              "blur": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["image", "left", "top", "right", "bottom", "what"],
+                  "properties": {
+                    "image": {"type": "string"},
+                    "left": {"type": "integer"},
+                    "top": {"type": "integer"},
+                    "right": {"type": "integer"},
+                    "bottom": {"type": "integer"},
+                    "what": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

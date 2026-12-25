@@ -1,0 +1,13 @@
+# บันทึกค้น gold · commodity
+
+## วันติดตามข่าว
+ลงกำหนดพร้อมลิงก์เมื่อมีประกาศทางการ
+
+## ประวัติการค้น
+วันค้นเวลาไทย | เรื่องหรือเอกสารที่ตรวจ | รหัสข่าวหรือผล | วันติดตามข่าวและรายการที่จะตรวจ | ลิงก์ทางการ
+
+2026-12-01 10:15 ICT | ตรวจราคา GC เดือน ก.พ. 2027 (GCG27.CMX) จาก Yahoo Finance: daily, weekly, intraday; session ล่าสุด 2026-11-27; intraday มีข้อมูลใหม่ | commodity-gold-20261127-gcg27-price ส่งแล้ว | ตรวจซ้ำรอบหน้า 2026-12-02: ราคา GCG27 และรายงาน COT รอบใหม่ตามกำหนด | https://query1.finance.yahoo.com/v8/finance/chart/GCG27.CMX?interval=1d&range=3mo
+2026-12-01 10:15 ICT | ตรวจ CFTC COT Futures Only; ข้อมูล GOLD - COMEX ณ 2026-11-24 เผยแพร่ตามกำหนด 2026-11-30 | commodity-gold-20261130-cftc-cot-gold ส่งแล้ว; ช่วงเอกสารจบที่แถว concentration ของ GOLD | ตรวจ COT รอบถัดไป 2026-12-04 15:30 ET (2026-12-05 03:30 ICT; กำหนดการ tentative) | https://www.cftc.gov/dea/futures/deacmxlf.htm ; https://www.cftc.gov/MarketReports/CommitmentsofTraders/ReleaseSchedule/index.htm
+2026-12-01 10:15 ICT | ตรวจ WGC Weekly Markets Monitor วันที่ 2026-11-30; PDF ฉบับเต็มอ่านไม่ได้ (ModuleNotFoundError), หน้า HTML มีไฮไลต์และลิงก์ฉบับเต็ม ไม่ส่งซ้ำเป็นเอกสารแทน | พักงาน: wgc-weekly-markets-monitor-20261130 | ติดตาม PDF/HTML ฉบับเต็มเมื่อเครื่องมืออ่านข้อความได้ | https://www.gold.org/goldhub/gold-focus/2026/11/weekly-markets-monitor-dollar-done...-now ; https://www.gold.org/download/file/21448/WMM_30_Nov_2026_Dollar-done-for_now.pdf
+2026-12-01 10:15 ICT | ตรวจ WGC ETF flows/holdings (ข้อมูล as of 2026-11-27; monthly October page ลง 2026-11-23), Central Bank Gold Statistics และ Gold Demand Trends Q3 2026; ไม่พบฉบับข้อมูลทองคำใหม่ลงวันที่ 1 ธ.ค. | ยังไม่ส่งเอกสาร | ตรวจ weekly update 2026-12-07 และ monthly November update ภายในสัปดาห์แรกของ ธ.ค. (วันยืนยันไม่ได้) รวมถึงรายงาน WGC ที่ประกาศใหม่ | https://www.gold.org/goldhub/data/global-gold-backed-etf-holdings-and-flows ; https://www.gold.org/goldhub/data/gold-etfs-holdings-and-flows ; https://www.gold.org/goldhub/research/central-banks ; https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026
+2026-12-01 10:15 ICT | ตรวจ LBMA AM/PM benchmark, CME Gold calendar และ specs; รอบ LBMA 10:30/15:00 London; CME calendar ระบุ GCG27 last trade/settlement 2027-02-24, first position 2027-01-29, first notice 2027-02-01 | ไม่มีประกาศใหม่ที่ส่งเป็นเอกสาร | ตรวจ LBMA ราคา AM/PM และปฏิทิน GCG27; ติดตาม first position 2027-01-29 และ first notice 2027-02-01 | https://www.lbma.org.uk/prices-and-data/about-lbma-dauly-auction-prices ; https://www.cmegroup.com/markets/metals/precious/gold/calendar?videoId=6384958944112 ; https://www.cmegroup.com/markets/metals/precious/gold/specs?videoId=6372751428112

@@ -1,0 +1,33 @@
+[
+ {
+  "id": "rp_3e49e403f9a9",
+  "name": "000",
+  "settings": {
+   "perSet": 0,
+   "atOnce": 10,
+   "repeat": false,
+   "feedOn": false,
+   "feedN": 1,
+   "stOut": false,
+   "nOut": 3,
+   "stTok": false,
+   "nTok": 600000,
+   "stTime": false,
+   "nTime": 60,
+   "stFail": false,
+   "nFail": 1,
+   "stStore": false,
+   "nStore": 1,
+   "loop": false,
+   "gapOn": false,
+   "gapMin": 7,
+   "gapMax": 15,
+   "paceOn": false,
+   "paceMin": 7,
+   "paceMax": 15,
+   "how": "finish",
+   "src": "stock",
+   "blanks": 0
+  }
+ }
+]

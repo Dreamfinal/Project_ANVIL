@@ -1,0 +1,258 @@
+{
+ "type": "object",
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "Brief",
+    "พักงาน"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "properties": {
+    "hold_reason": {
+     "type": "string",
+     "description": "เหตุผลเมื่อตอบพอร์ต พักงาน · ส่ง Brief ให้เป็นข้อความว่าง"
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "คิดเองทั้งหมด",
+      "เติมจากโครงของพี่หวาน",
+      ""
+     ]
+    },
+    "code_prefix": {
+     "type": "string",
+     "description": "คำย่อรหัสบทความ ตัวอังกฤษพิมพ์ใหญ่ เช่น MACD (โปรแกรมเติมเลขเอง)"
+    },
+    "short_name": {
+     "type": "string",
+     "description": "ชื่อเรื่องสั้นหลัง # Brief:"
+    },
+    "title": {
+     "type": "string"
+    },
+    "meta_description": {
+     "type": "string",
+     "description": "ไม่เกิน 160 ตัวอักษร"
+    },
+    "category": {
+     "type": "string",
+     "enum": [
+      "basics",
+      "gold",
+      "market-analysis",
+      "strategy-risk",
+      "broker-guide",
+      "trading-tools",
+      "stocks-crypto",
+      "prop-firm",
+      "tax-legal",
+      ""
+     ]
+    },
+    "subcat": {
+     "type": "string",
+     "enum": [
+      "what-is-forex",
+      "trading-terms",
+      "market-hours",
+      "leverage-margin",
+      "start-gold",
+      "gold-drivers",
+      "gold-vs-bullion",
+      "commodities",
+      "candlestick-patterns",
+      "indicators",
+      "support-resistance",
+      "smart-money",
+      "economic-news",
+      "price-action",
+      "scalping-swing",
+      "backtest",
+      "risk-sizing",
+      "psychology",
+      "regulation-safety",
+      "account-types",
+      "trading-costs",
+      "deposit-withdrawal",
+      "scam-check",
+      "metatrader",
+      "tradingview",
+      "vps",
+      "ea",
+      "copy-trade",
+      "us-stocks-indices",
+      "crypto",
+      "prop-basics",
+      "choose-prop-firm",
+      "trading-tax",
+      "legality",
+      ""
+     ]
+    },
+    "level": {
+     "type": "string",
+     "enum": [
+      "beginner",
+      "intermediate",
+      "pro",
+      ""
+     ]
+    },
+    "tags": {
+     "type": "string",
+     "description": "รูป ชนิด:ค่า คั่นด้วยจุลภาค หรือข้อความว่าง"
+    },
+    "slug": {
+     "type": "string"
+    },
+    "countries": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "ไทย",
+       "เกาหลีใต้",
+       "จีน",
+       "ญี่ปุ่น",
+       "Türkiye",
+       "บังกลาเทศ",
+       "บราซิล",
+       "ฟิลิปปินส์",
+       "มาเลเซีย",
+       "รัสเซีย",
+       "โคลอมเบีย",
+       "เม็กซิโก",
+       "อินเดีย",
+       "อียิปต์",
+       "ปากีสถาน",
+       "อินโดนีเซีย",
+       "เคนยา",
+       "ซาอุดีอาระเบีย",
+       "ไนจีเรีย",
+       "สหรัฐอาหรับเอมิเรตส์",
+       "สหรัฐอเมริกา",
+       "แอฟริกาใต้",
+       "อาร์เจนตินา",
+       "เอธิโอเปีย"
+      ]
+     }
+    },
+    "reader": {
+     "type": "object",
+     "properties": {
+      "reader": {
+       "type": "string"
+      },
+      "main_question": {
+       "type": "string"
+      },
+      "keyword_main": {
+       "type": "string"
+      },
+      "keyword_sub": {
+       "type": "string"
+      },
+      "search_intent": {
+       "type": "string"
+      },
+      "scope": {
+       "type": "string"
+      },
+      "sources": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "reader",
+      "main_question",
+      "keyword_main",
+      "keyword_sub",
+      "search_intent",
+      "scope",
+      "sources"
+     ],
+     "additionalProperties": false
+    },
+    "headings": {
+     "type": "array",
+     "description": "หัวข้อทั้งหมดตามลำดับในบทความ H1 ก่อน · H3 อยู่ใต้ H2 แม่ · H4 อยู่ใต้ H3 แม่",
+     "items": {
+      "type": "object",
+      "properties": {
+       "level": {
+        "type": "string",
+        "enum": [
+         "H1",
+         "H2",
+         "H3",
+         "H4"
+        ]
+       },
+       "title": {
+        "type": "string"
+       },
+       "must_have": {
+        "type": "string",
+        "description": "สาระที่ต้องมี (H1/H2) คั่นประเด็นด้วย ; · H3/H4 ให้ว่าง"
+       },
+       "image": {
+        "type": "string",
+        "description": "แนวภาพ (H1/H2) ลงท้ายว่า ถ้ามี · H3/H4 ให้ว่าง"
+       }
+      },
+      "required": [
+       "level",
+       "title",
+       "must_have",
+       "image"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "changes": {
+     "type": "string",
+     "description": "สิ่งที่ 01 เพิ่มหรือเปลี่ยนจากโจทย์เดิม"
+    },
+    "h3h4_reasons": {
+     "type": "string",
+     "description": "เหตุผลของ H3/H4 แต่ละข้อ พร้อมลิงก์ หรือ ไม่มี H3/H4 เพราะ …"
+    }
+   },
+   "required": [
+    "hold_reason",
+    "mode",
+    "code_prefix",
+    "short_name",
+    "title",
+    "meta_description",
+    "category",
+    "subcat",
+    "level",
+    "tags",
+    "slug",
+    "countries",
+    "reader",
+    "headings",
+    "changes",
+    "h3h4_reasons"
+   ],
+   "additionalProperties": false
+  },
+  "values": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "port",
+  "record",
+  "values"
+ ],
+ "additionalProperties": false
+}

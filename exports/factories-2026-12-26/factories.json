@@ -1,0 +1,200 @@
+[
+ {
+  "factory": "Part 1 บทความทั่วไป",
+  "boxes": 136,
+  "pipes": 311,
+  "agents": 46,
+  "files": 63,
+  "files_missing": [],
+  "notes": 17
+ },
+ {
+  "factory": "Part 2 บทความทั่วไป",
+  "boxes": 207,
+  "pipes": 418,
+  "agents": 98,
+  "files": 22,
+  "files_missing": [],
+  "notes": 2
+ },
+ {
+  "factory": "Part 3 เขียน",
+  "boxes": 84,
+  "pipes": 177,
+  "agents": 45,
+  "files": 59,
+  "files_missing": [],
+  "notes": 23
+ },
+ {
+  "factory": "Part 4 แปล-รูป",
+  "boxes": 48,
+  "pipes": 97,
+  "agents": 33,
+  "files": 9,
+  "files_missing": [],
+  "notes": 26
+ },
+ {
+  "factory": "off 1 นักหาข่าว",
+  "boxes": 352,
+  "pipes": 441,
+  "agents": 149,
+  "files": 4,
+  "files_missing": [],
+  "notes": 146
+ },
+ {
+  "factory": "off 2 บกตั้งประเดน แมททริค",
+  "boxes": 13,
+  "pipes": 26,
+  "agents": 2,
+  "files": 0,
+  "files_missing": [],
+  "notes": 0
+ },
+ {
+  "factory": "off 3 เจาะ",
+  "boxes": 33,
+  "pipes": 85,
+  "agents": 14,
+  "files": 1,
+  "files_missing": [],
+  "notes": 0
+ },
+ {
+  "factory": "off 4 เขียน และรูป",
+  "boxes": 29,
+  "pipes": 25,
+  "agents": 9,
+  "files": 15,
+  "files_missing": [],
+  "notes": 1
+ },
+ {
+  "factory": "off 5 แปล",
+  "boxes": 43,
+  "pipes": 131,
+  "agents": 27,
+  "files": 2,
+  "files_missing": [],
+  "notes": 26
+ },
+ {
+  "factory": "ปิด Part 1 เฝ้า",
+  "boxes": 125,
+  "pipes": 367,
+  "agents": 102,
+  "files": 1,
+  "files_missing": [],
+  "notes": 2
+ },
+ {
+  "factory": "ปิด Part 2 หาข่าว",
+  "boxes": 188,
+  "pipes": 408,
+  "agents": 126,
+  "files": 6,
+  "files_missing": [],
+  "notes": 5
+ },
+ {
+  "factory": "เฝ้า 1 เฝ้าคู่แข่ง Dev",
+  "boxes": 21,
+  "pipes": 29,
+  "agents": 6,
+  "files": 79,
+  "files_missing": [],
+  "notes": 12
+ },
+ {
+  "factory": "เฝ้า 1 เฝ้าคู่แข่ง v2",
+  "boxes": 132,
+  "pipes": 159,
+  "agents": 28,
+  "files": 82,
+  "files_missing": [],
+  "notes": 22
+ },
+ {
+  "factory": "เฝ้า 2 ตั้งประเด็น Dev",
+  "boxes": 7,
+  "pipes": 10,
+  "agents": 7,
+  "files": 13,
+  "files_missing": [],
+  "notes": 1
+ },
+ {
+  "factory": "เฝ้า 2 ตั้งประเด็น v2",
+  "boxes": 32,
+  "pipes": 51,
+  "agents": 9,
+  "files": 25,
+  "files_missing": [],
+  "notes": 1
+ },
+ {
+  "factory": "เฝ้า 3 เจาะข้อมูล Dev",
+  "boxes": 51,
+  "pipes": 114,
+  "agents": 32,
+  "files": 41,
+  "files_missing": [],
+  "notes": 4
+ },
+ {
+  "factory": "เฝ้า 3 เจาะข้อมูล v2",
+  "boxes": 83,
+  "pipes": 162,
+  "agents": 44,
+  "files": 47,
+  "files_missing": [],
+  "notes": 1
+ },
+ {
+  "factory": "เฝ้า 4 เขียน Dev",
+  "boxes": 94,
+  "pipes": 140,
+  "agents": 25,
+  "files": 43,
+  "files_missing": [],
+  "notes": 1
+ },
+ {
+  "factory": "เฝ้า 4 เขียน v2",
+  "boxes": 99,
+  "pipes": 151,
+  "agents": 25,
+  "files": 45,
+  "files_missing": [],
+  "notes": 1
+ },
+ {
+  "factory": "เฝ้า 5 รูป-แปล Dev",
+  "boxes": 83,
+  "pipes": 194,
+  "agents": 58,
+  "files": 55,
+  "files_missing": [],
+  "notes": 28
+ },
+ {
+  "factory": "เฝ้า 5 รูป-แปล v2",
+  "boxes": 65,
+  "pipes": 160,
+  "agents": 45,
+  "files": 36,
+  "files_missing": [],
+  "notes": 26
+ },
+ {
+  "factory": "โรงงานอัพขึ้นเว็บ WCB",
+  "boxes": 51,
+  "pipes": 53,
+  "agents": 13,
+  "files": 4,
+  "files_missing": [],
+  "notes": 0
+ }
+]

@@ -1,0 +1,257 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "port",
+  "record"
+ ],
+ "properties": {
+  "port": {
+   "type": "string",
+   "enum": [
+    "แก่นข่าว"
+   ]
+  },
+  "record": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "คู่ที่ตัดสิน",
+    "จุดขัดกัน",
+    "เปลี่ยนอะไรณวันนี้",
+    "คำอธิบายอื่นที่ยังตัดไม่ได้",
+    "แก่น",
+    "เปลี่ยนอะไร",
+    "ให้ใคร",
+    "ขั้น",
+    "ณเมื่อไร",
+    "เทียบกับ",
+    "ส่วนประกอบ",
+    "ตัดออกจากแก่น",
+    "ห้องที่หนุน",
+    "แก่นรอง",
+    "ที่มาร่วม",
+    "ข้อที่ห้องส่วนน้อยเห็น",
+    "คำถามชวนอ่าน",
+    "ฉากเปิด",
+    "ถ้าเจอต้องเปลี่ยน",
+    "ยังไม่รู้"
+   ],
+   "properties": {
+    "คู่ที่ตัดสิน": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ก",
+       "ข",
+       "ความสัมพันธ์",
+       "คำที่ชี้"
+      ],
+      "properties": {
+       "ก": {
+        "type": "string"
+       },
+       "ข": {
+        "type": "string"
+       },
+       "ความสัมพันธ์": {
+        "type": "string",
+        "enum": [
+         "ข้อเดียวกัน",
+         "เสริมกัน",
+         "ขัดกัน",
+         "คนละเรื่อง"
+        ]
+       },
+       "คำที่ชี้": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "จุดขัดกัน": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "เรื่อง",
+       "ห้อง",
+       "รหัส",
+       "คำยก",
+       "เอกสารบอกว่า",
+       "ตัดสิน"
+      ],
+      "properties": {
+       "เรื่อง": {
+        "type": "string"
+       },
+       "ห้อง": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "รหัส": {
+        "type": "string"
+       },
+       "คำยก": {
+        "type": "string"
+       },
+       "เอกสารบอกว่า": {
+        "type": "string"
+       },
+       "ตัดสิน": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "เปลี่ยนอะไรณวันนี้": {
+     "type": "string"
+    },
+    "คำอธิบายอื่นที่ยังตัดไม่ได้": {
+     "type": "string"
+    },
+    "แก่น": {
+     "type": "string"
+    },
+    "เปลี่ยนอะไร": {
+     "type": "string"
+    },
+    "ให้ใคร": {
+     "type": "string"
+    },
+    "ขั้น": {
+     "type": "string",
+     "enum": [
+      "มีคนเสนอหรือคาดการณ์",
+      "ประกาศหรือตัดสินแล้ว",
+      "เริ่มใช้หรือลงมือแล้ว",
+      "เกิดผลที่วัดได้แล้ว"
+     ]
+    },
+    "ณเมื่อไร": {
+     "type": "string"
+    },
+    "เทียบกับ": {
+     "type": "string"
+    },
+    "ส่วนประกอบ": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ส่วน",
+       "ข้อความ",
+       "รหัส",
+       "คำยก"
+      ],
+      "properties": {
+       "ส่วน": {
+        "type": "string",
+        "enum": [
+         "เหตุการณ์",
+         "ตัวเลข",
+         "สาเหตุ",
+         "ผลต่อคนอ่าน",
+         "เงื่อนไข"
+        ]
+       },
+       "ข้อความ": {
+        "type": "string"
+       },
+       "รหัส": {
+        "type": "string"
+       },
+       "คำยก": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "ตัดออกจากแก่น": {
+     "type": "string"
+    },
+    "ห้องที่หนุน": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "แก่นรอง": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "แก่น",
+       "รหัส",
+       "คำยก"
+      ],
+      "properties": {
+       "แก่น": {
+        "type": "string"
+       },
+       "รหัส": {
+        "type": "string"
+       },
+       "คำยก": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "ที่มาร่วม": {
+     "type": "string"
+    },
+    "ข้อที่ห้องส่วนน้อยเห็น": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "ข้อเท็จจริง",
+       "รหัส",
+       "คำยก",
+       "ห้อง",
+       "ใช้ไหม"
+      ],
+      "properties": {
+       "ข้อเท็จจริง": {
+        "type": "string"
+       },
+       "รหัส": {
+        "type": "string"
+       },
+       "คำยก": {
+        "type": "string"
+       },
+       "ห้อง": {
+        "type": "string"
+       },
+       "ใช้ไหม": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "คำถามชวนอ่าน": {
+     "type": "string"
+    },
+    "ฉากเปิด": {
+     "type": "string"
+    },
+    "ถ้าเจอต้องเปลี่ยน": {
+     "type": "string"
+    },
+    "ยังไม่รู้": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

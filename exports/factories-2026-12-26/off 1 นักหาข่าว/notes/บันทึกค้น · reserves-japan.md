@@ -1,0 +1,12 @@
+# บันทึกค้น reserves-japan · forex
+
+## วันติดตามข่าว
+ลงกำหนดพร้อมลิงก์เมื่อมีประกาศทางการ
+
+## ประวัติการค้น
+วันค้นเวลาไทย | เรื่องหรือเอกสารที่ตรวจ | รหัสข่าวหรือผล | วันติดตามข่าวและรายการที่จะตรวจ | ลิงก์ทางการ
+2026-12-01 05:47 ICT | รายงาน International Reserves/Foreign Currency Liquidity สิ้น ต.ค. 2026 เผยแพร่ 9 พ.ย. 2026 (ไม่ระบุเวลา) เทียบสิ้น ก.ย. เผยแพร่ 7 ต.ค.; Note เดิมไม่มีประวัติส่ง จึงส่งงวดล่าสุดครั้งแรก | forex-reserves-20261109-jp-mof-202610 | ติดตามงวดสิ้น พ.ย. วันที่ 1–7 ธ.ค. ตามกำหนด MOF ยังไม่ยืนยันวันและเวลาที่แน่นอนทั้งเวลาญี่ปุ่นและไทย; ตรวจการเปลี่ยนแปลงและนโยบายบริหาร | https://www.mof.go.jp/english/policy/international_policy/reference/official_reserve_assets/e0810.html
+2026-12-01 05:47 ICT | เทียบเดือนก่อน: หลักทรัพย์ 834,555 จาก 821,691 เพิ่ม 12,864; เงินฝากรวม 150,673 จาก 155,222 ลด 4,549 ล้านดอลลาร์สหรัฐ; ไม่อนุมานธุรกรรมจากยอดเปลี่ยน; ทอง 27.20 ล้าน fine troy ounces มูลค่า 106,437 ล้านดอลลาร์ หรือประมาณ 9.03% ของทุนสำรองรวม 1,179,119 ล้านดอลลาร์; ไม่พบสัดส่วนรายสกุลหรือสถานที่และผู้รับฝากทองในตาราง | บริบทสำหรับรายงานงวด ต.ค. | ติดตามรายละเอียดที่ทางการเปิดเผย | https://www.mof.go.jp/english/policy/international_policy/reference/official_reserve_assets/e0809.html
+2026-12-01 05:47 ICT | MOF แก้ไขรายการ memo items งวด ต.ค. เมื่อ 20 พ.ย.; ตารางงวด ต.ค. ที่ส่งแสดงค่าหลังแก้แล้ว ไม่เสนอเอกสารแก้ไขแยกเพราะไม่พบเหตุใหม่ในรอบวันนี้ | ตรวจแล้ว | ติดตามการแก้ไขเพิ่มเติม | https://www.mof.go.jp/english/policy/international_policy/reference/official_reserve_assets/261120revision_English.pdf
+2026-12-01 05:47 ICT | ตรวจ MOF intervention และ IMF IRFCL: intervention เป็นบริบทนอกแกน; หน้า IMF ที่เข้าถึงได้ไม่แสดงตารางรายประเทศโดยตรง | ตรวจแล้ว | ตรวจแหล่งทางการซ้ำเมื่องวดใหม่ออก | https://www.mof.go.jp/english/policy/international_policy/reference/feio/index.html ; https://data.imf.org/en/datasets/IMF.STA:IRFCL
+2026-12-01 05:47 ICT | กำหนดรายงานงวดสิ้น พ.ย. 1–7 ธ.ค. 2026 ตามปฏิทิน MOF เป็นช่วงวันที่ ยังไม่ระบุวันหรือเวลาแน่นอน JST/ICT; วันติดตามถัดไป 1 ธ.ค. และตรวจต่อถึง 7 ธ.ค.; กำหนดรายงานบริหารทุนสำรองฉบับถัดไปยังไม่พบวันเวลาอย่างเป็นทางการ | รอติดตาม | ตรวจหน้ากำหนดการและหน้าข้อมูลบัญชีพิเศษ | https://www.mof.go.jp/english/policy/international_policy/reference/official_reserve_assets/news.htm ; https://www.mof.go.jp/english/policy/international_policy/reference/official_reserve_assets/index.htm ; https://www.mof.go.jp/policy/international_policy/reference/gaitametokkai/index.html

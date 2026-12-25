@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["หลักฐาน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["แก่นข่าวสำรอง", "คัด", "ข่าวต้นทาง", "ช่องว่างที่ห้ามเขียนเกิน"],
+      "properties": {
+        "แก่นข่าวสำรอง": {"type": "string"},
+        "คัด": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "กอง", "ถ้อยคำที่ใช้ได้", "เงื่อนไข", "เหตุผล"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "กอง": {"type": "string", "enum": ["ผ่าน", "ใช้โดยมีเงื่อนไข", "ตัดเพราะผิด"]},
+              "ถ้อยคำที่ใช้ได้": {"type": "string"},
+              "เงื่อนไข": {"type": "string"},
+              "เหตุผล": {"type": "string"}
+            }
+          }
+        },
+        "ข่าวต้นทาง": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["รหัส", "ข้อความ", "ผู้พูด", "คำยก", "ชนิด", "กอง", "ถ้อยคำที่ใช้ได้", "เงื่อนไข"],
+            "properties": {
+              "รหัส": {"type": "string"},
+              "ข้อความ": {"type": "string"},
+              "ผู้พูด": {"type": "string"},
+              "คำยก": {"type": "string"},
+              "ชนิด": {"type": "string", "enum": ["ข้อเท็จจริง", "ความเห็น", "คาดการณ์"]},
+              "กอง": {"type": "string", "enum": ["ข่าวต้นทางรายงาน", "ใช้โดยมีเงื่อนไข"]},
+              "ถ้อยคำที่ใช้ได้": {"type": "string"},
+              "เงื่อนไข": {"type": "string"}
+            }
+          }
+        },
+        "ช่องว่างที่ห้ามเขียนเกิน": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

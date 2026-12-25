@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["port", "record"],
+  "properties": {
+    "port": {"type": "string", "enum": ["หลักฐาน", "พักงาน"]},
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["แกนข่าว", "คำตอบคำถามผู้อ่าน", "ข้ออ้าง", "ข้อที่ตัด", "ข้อจำกัด", "เหตุผลที่พักงาน"],
+      "properties": {
+        "แกนข่าว": {"type": "string"},
+        "คำตอบคำถามผู้อ่าน": {"type": "string"},
+        "ข้ออ้าง": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ข้ออ้าง", "สถานะ", "ถ้อยคำที่ใช้ได้", "หลักฐาน", "ความเป็นอิสระของแหล่ง", "เงื่อนไขหรือข้อจำกัด"],
+            "properties": {
+              "ข้ออ้าง": {"type": "string"},
+              "สถานะ": {"type": "string", "enum": ["ผ่าน", "ใช้โดยมีเงื่อนไข", "ยังไม่ยืนยัน"]},
+              "ถ้อยคำที่ใช้ได้": {"type": "string"},
+              "หลักฐาน": {"type": "string"},
+              "ความเป็นอิสระของแหล่ง": {"type": "string"},
+              "เงื่อนไขหรือข้อจำกัด": {"type": "string"}
+            }
+          }
+        },
+        "ข้อที่ตัด": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ข้ออ้าง", "เหตุผล"],
+            "properties": {"ข้ออ้าง": {"type": "string"}, "เหตุผล": {"type": "string"}}
+          }
+        },
+        "ข้อจำกัด": {"type": "string"},
+        "เหตุผลที่พักงาน": {"type": "string"}
+      }
+    }
+  }
+}
