@@ -23,22 +23,22 @@
 ## 1. Server (`server/anvil/api.py`)
 
 - **ทางเข้า:** `server/run_api.py` เรียก `anvil.api.main()`
-  - uvicorn ฟังที่ `ANVIL_HOST` (ค่าเริ่ม 127.0.0.1) พอร์ต `ANVIL_PORT` (ค่าเริ่ม 8790) ที่ `server/anvil/api.py:5115-5126`
-- **ตัว app:** `FastAPI(...)` ที่ `server/anvil/api.py:275`
+  - uvicorn ฟังที่ `ANVIL_HOST` (ค่าเริ่ม 127.0.0.1) พอร์ต `ANVIL_PORT` (ค่าเริ่ม 8790) ที่ `server/anvil/api.py:5105-5116`
+- **ตัว app:** `FastAPI(...)` ที่ `server/anvil/api.py:294`
   - ชั้นกลาง (middleware) มี:
-    - `GunzipBody` (`api.py:278`) คลายคำสั่งที่บีบมา
-    - `_team_cors` (`api.py:383-398`) ให้เว็บทีมเรียกได้เฉพาะ `/api/team/...` กับ `TEAM_PATHS`
-    - `_TeamGzip` (`api.py:401-421`)
-  - คำสั่งที่ส่งค่ามาผิด ถูกแปลงเป็นข้อความไทยบรรทัดเดียว (422 `BAD_REQUEST`) ที่ `api.py:304-307`
-- **thread เบื้องหลัง** เริ่มใน `lifespan` (`api.py:222`):
-  - `_reaper` (`api.py:144`) ทุก `REAP_SECONDS` = 5 วิ (`api.py:59`)
+    - `GunzipBody` (`api.py:297`) คลายคำสั่งที่บีบมา
+    - `_team_cors` (`api.py:402-417`) ให้เว็บทีมเรียกได้เฉพาะ `/api/team/...` กับ `TEAM_PATHS`
+    - `_TeamGzip` (`api.py:420-440`)
+  - คำสั่งที่ส่งค่ามาผิด ถูกแปลงเป็นข้อความไทยบรรทัดเดียว (422 `BAD_REQUEST`) ที่ `api.py:323-326`
+- **thread เบื้องหลัง** เริ่มใน `lifespan` (`api.py:239`):
+  - `_reaper` (`api.py:143`) ทุก `REAP_SECONDS` = 5 วิ (`api.py:58`)
     - เก็บงานที่ใบจองหมดอายุ
     - จับเวลาเกต รันนาฬิกาปลุก ตู้เอกสาร และ autostart
-  - `_live_loop` (`api.py:134`) ทุก 1 วิ เรียก `live.tick` ให้ห้องผังสดบันทึกลงโฟลเดอร์
-  - `anvil-db-guard` (`api.py:190-199`) คอยดูว่า MongoDB ยังเปิดอยู่
-  - สำรองข้อมูลทุก 24 ชม. (`ANVIL_BACKUP_HOURS`, `api.py:202`) ไปที่ `data/backups`
-  - เปิด tunnel และเครื่องรับงานของเครื่องนี้คืนถ้าเคยเปิดไว้ (`api.py:252-267`)
-- **thread pool** 100 ช่องสำหรับคำสั่งแบบ `def` ธรรมดา (`ANVIL_THREADS`, `api.py:52`)
+  - `_live_loop` (`api.py:133`) ทุก 1 วิ เรียก `live.tick` ให้ห้องผังสดบันทึกลงโฟลเดอร์
+  - `anvil-db-guard` (`api.py:189-198`) คอยดูว่า MongoDB ยังเปิดอยู่
+  - สำรองข้อมูลทุก 24 ชม. (`ANVIL_BACKUP_HOURS`, `api.py:201`) ไปที่ `data/backups`
+  - เปิด tunnel และเครื่องรับงานของเครื่องนี้คืนถ้าเคยเปิดไว้ (`api.py:271-286`)
+- **thread pool** 100 ช่องสำหรับคำสั่งแบบ `def` ธรรมดา (`ANVIL_THREADS`, `api.py:51`)
 - **คำถามที่หน้าจอถามซ้ำๆ** ผ่าน `server/anvil/polls.py` (ข้อ 278)
   - คำถามเดียวกันที่หลายหน้าถามพร้อมกัน คิดครั้งเดียวแล้วแจกทุกหน้า (`ask`, `polls.py:42`) คำตอบคิดหลังถามเสมอ ไม่ใช่ของเก่า
   - คิดพร้อมกันไม่เกิน 3 เรื่อง (`AT_ONCE`, `polls.py:25`) บน thread แยก หน้าจอจึงไม่แย่งคิวกับเครื่องที่ขอรับงานหรือส่งผล
@@ -79,26 +79,26 @@
 
 ## 3. เครื่องรับงาน (`server/anvil/worker.py`)
 
-- **ทางเข้า:** `server/run_worker.py` เรียก `anvil.worker.main` (`worker.py:3594`)
+- **ทางเข้า:** `server/run_worker.py` เรียก `anvil.worker.main` (`worker.py:3588`)
   - เป็น Python ล้วน ไม่ต้องลงแพ็กเกจเพิ่ม
 - **ตอนเริ่ม:**
   - เสนอป้ายความสามารถ `piece-path`, `web-pages`, `chat-api`, `link-ids` (`worker.py:3612`)
   - เติม `codex` / `claude` ถ้าเจอโปรแกรมนั้นบนเครื่อง
 - **วนรับงาน:**
-  - ขอ `POST /api/worker/claim` พร้อมป้ายและหัว `X-Anvil-Kit` (`worker.py:3757`)
+  - ขอ `POST /api/worker/claim` พร้อมป้ายและหัว `X-Anvil-Kit` (`worker.py:3751`)
   - ได้งานแล้วแยกทำทีละ thread
   - ส่งชีพจร `POST /api/worker/beat` เพื่อต่อใบจอง
   - ส่งผลกลับด้วย `complete` / `fail`
-- **ยืนยันตัว:** ใช้กุญแจเครื่อง `Authorization: Bearer wk_…` ทุกคำสั่ง (`require_worker`, `api.py:335`)
+- **ยืนยันตัว:** ใช้กุญแจเครื่อง `Authorization: Bearer wk_…` ทุกคำสั่ง (`require_worker`, `api.py:354`)
   - งานแต่ละงานมี token ของใบจองซ้อนอีกชั้น
 - **ป้องกันการหลงไปหา Server ปลอม:** เครื่องหาที่อยู่ Server จากแถวใน Google Sheet ที่ Server เซ็นด้วย Ed25519
   - ตรวจลายเซ็นกับ `server/anvil/discovery_keys.json`
-  - ถาม `/api/health` ว่า `server_id` ตรงกับที่จำไว้ตอนเข้าร่วม (`worker.py:3548-3589`)
+  - ถาม `/api/health` ว่า `server_id` ตรงกับที่จำไว้ตอนเข้าร่วม (`worker.py:3542-3583`)
   - จากนั้นจึงส่งกุญแจไป
 - **เครื่องรับงานของเครื่อง Server เอง:**
-  - เปิดผ่าน `POST /api/local-worker` (`api.py:4287`) ด้วย `--no-claude --parent-pid <Server>` (`api.py:4319-4330`)
+  - เปิดผ่าน `POST /api/local-worker` (`api.py:4306`) ด้วย `--no-claude --parent-pid <Server>` (`api.py:4338-4349`)
   - ตายตาม Server เสมอ
-  - ใช้ความสำคัญต่ำกว่าปกติ (`BELOW_NORMAL_PRIORITY_CLASS`, `api.py:4329`) CPU เต็มเมื่อไร Server กับฐานข้อมูลได้ก่อน (ข้อ 278)
+  - ใช้ความสำคัญต่ำกว่าปกติ (`BELOW_NORMAL_PRIORITY_CLASS`, `api.py:4348`) CPU เต็มเมื่อไร Server กับฐานข้อมูลได้ก่อน (ข้อ 278)
   - ใช้ไฟล์ชุดเดียวกับ Server จึงไม่อัปเดตตัวเอง
 - **เครื่องของทีม:**
   - ติดตั้งที่ `%LOCALAPPDATA%\ANVIL-Worker` บน Windows (`server/anvil/installer.ps1:16`) หรือ `~/Library/Application Support/ANVIL-Worker` บน Mac (`server/anvil/installer_mac.sh:16`)
@@ -125,6 +125,12 @@
 | `editor/src/runMemory.ts` | รอบที่กดในเบราว์เซอร์นี้ · รอบของคนอื่นถามจาก Server ไม่จำไว้ (ข้อ 275) |
 | `editor/src/park/` | 🏭 โหมดนิคม 3D (ข้อ 273) |
 | `editor/src/agents/` | 📚 คลัง Agent (`useLibrary.ts`, `AgentShelf.tsx`, `AgentEditor.tsx`, `unsaved.ts`) |
+
+**เส้นท่อที่วางแล้วของแต่ละโรงงาน (ข้อ 284):**
+
+- หน้าจอจำโรงงานที่กล่องอยู่บนจอจริง (`onCanvas` ใน `editor/src/App.tsx`) และทิ้งงานวางเส้นของผังที่ออกจากจอไปแล้ว
+- Server ปฏิเสธเส้นท่อที่ไม่มีกล่องไหนอยู่ในผังนั้นเลย (`OTHER_FLOW`, `write_routes` ใน `server/anvil/projects.py:581`) เจ้าของกับทีมใช้ทางเดียวกัน
+- ก่อนแก้ เส้นของโรงงานที่เปิดก่อนหน้าถูกเก็บลงชื่อโรงงานใหม่ ภาพไม่ผิดแต่จอวางเส้นใหม่ทุกครั้งที่เปิด
 
 **🏭 โหมดนิคม 3D (ข้อ 273):**
 
@@ -160,18 +166,18 @@
     - ขอที่อยู่ใหม่ไม่ได้ จะเว้นนานขึ้นทุกครั้ง สูงสุด 10 นาที (`pause_after`, `gateway.py:106`) ขอถี่เกินไปแล้ว Cloudflare ปฏิเสธไม่หยุด
     - ถ้า Server บนเครื่องเองตอบช้า เก็บลิงก์เดิมไว้ ไม่ขอใหม่ (`_home_answers`, `gateway.py:324`)
     - เปิด Server ใหม่แล้วใช้ลิงก์เดิมต่อถ้ายังใช้ได้ (`_adopt`, `gateway.py:289`) ปิดลิงก์จริงได้จากหน้าจอเท่านั้น
-  - คำขอที่ผ่าน tunnel **ไม่นับเป็นเครื่องเจ้าของ** เพราะ `is_local` ดูหัว `cf-connecting-ip` / `x-forwarded-for` (`api.py:320-324`)
+  - คำขอที่ผ่าน tunnel **ไม่นับเป็นเครื่องเจ้าของ** เพราะ `is_local` ดูหัว `cf-connecting-ip` / `x-forwarded-for` (`api.py:339-343`)
 
 ## 6. 🧰 เครื่องมือ AI ของทีม (`server/aitool/`)
 
 - `server/aitool/anvil_mcp.py` คือ MCP server แบบ stdio (Python ล้วน)
   - ให้ Claude หรือ Codex บนเครื่องทีมแก้โรงงานบน Server ของคุณTop ได้โดยไม่ต้องคุมหน้าจอ
-- **ดาวน์โหลด:** เป็น zip ผ่าน `POST /api/team/tool/kit` (`api.py:1545` → `server/anvil/toolkit.py:52`)
-- **ยืนยันตัว:** ใช้หัว `X-Anvil-Tool-Key` + `X-Anvil-Tool` (รุ่น) ผ่าน `require_tool` / `require_tool_edit` (`api.py:358-372`)
+- **ดาวน์โหลด:** เป็น zip ผ่าน `POST /api/team/tool/kit` (`api.py:1564` → `server/anvil/toolkit.py:52`)
+- **ยืนยันตัว:** ใช้หัว `X-Anvil-Tool-Key` + `X-Anvil-Tool` (รุ่น) ผ่าน `require_tool` / `require_tool_edit` (`api.py:377-391`)
   - กุญแจนี้ไม่มีวันนับเป็นเจ้าของ
 - **การแก้ผังจากเครื่องมือนี้:**
   - เข้าห้องผังสดแบบทั้งหมดหรือไม่เลย (`toolchange.py`, `/changes/try` แล้วค่อย `/changes`)
-  - ฝั่งเจ้าของเองก็ใช้ได้เฉพาะโรงงานที่เปิดให้ทีม เพราะ `_tool_where` เรียก `check_open` (`api.py:1487`)
+  - ฝั่งเจ้าของเองก็ใช้ได้เฉพาะโรงงานที่เปิดให้ทีม เพราะ `_tool_where` เรียก `check_open` (`api.py:1506`)
 
 ## หลักออกแบบที่เห็นทั่วระบบ
 

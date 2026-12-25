@@ -14,13 +14,13 @@
 
 | ตัวเช็ก | ที่อยู่ | ผ่านเมื่อ |
 |---|---|---|
-| `require_admin` | `api.py:327-332` | เรียกจากเครื่อง Server เอง (`is_local`, `api.py:320-324`: 127.0.0.1 และ **ไม่มี** หัว `x-forwarded-for` / `cf-connecting-ip` / `forwarded`) หรือมี `X-Admin-Token` ตรงกับรหัสลับใน `data/server-secrets.json` |
-| `require_member` | `api.py:341-344` | `X-Member-Key` ของสมาชิกที่อนุมัติแล้ว สิทธิ์อย่างน้อย view |
-| `require_member_edit` | `api.py:347-349` | สิทธิ์อย่างน้อย edit |
-| `require_member_admin` | `api.py:352-355` | 🛡 สิทธิ์ admin ของทีม (รันบนเครื่องที่เลือกได้) แต่ **ไม่มีวันนับเป็นเจ้าของ** |
-| `require_tool` / `require_tool_edit` | `api.py:358-372` | กุญแจ 🧰 เครื่องมือ AI (`X-Anvil-Tool-Key`) และรุ่นที่ Server ยังรับ (`X-Anvil-Tool`) ไม่ถาม `is_local` เลย |
-| `require_worker` | `api.py:335-338` | `Authorization: Bearer wk_…` → `queue.authenticate` (`queue.py:2176-2186`) ปฏิเสธเครื่องที่ไม่รู้จัก ถูกถอนสิทธิ์ หรือรออนุมัติ |
-| `worker_or_admin` | `api.py:424-429` | มีหัว Authorization = เช็กแบบเครื่อง · ไม่มี = เช็กแบบเจ้าของ |
+| `require_admin` | `api.py:346-351` | เรียกจากเครื่อง Server เอง (`is_local`, `api.py:339-343`: 127.0.0.1 และ **ไม่มี** หัว `x-forwarded-for` / `cf-connecting-ip` / `forwarded`) หรือมี `X-Admin-Token` ตรงกับรหัสลับใน `data/server-secrets.json` |
+| `require_member` | `api.py:360-363` | `X-Member-Key` ของสมาชิกที่อนุมัติแล้ว สิทธิ์อย่างน้อย view |
+| `require_member_edit` | `api.py:366-368` | สิทธิ์อย่างน้อย edit |
+| `require_member_admin` | `api.py:371-374` | 🛡 สิทธิ์ admin ของทีม (รันบนเครื่องที่เลือกได้) แต่ **ไม่มีวันนับเป็นเจ้าของ** |
+| `require_tool` / `require_tool_edit` | `api.py:377-391` | กุญแจ 🧰 เครื่องมือ AI (`X-Anvil-Tool-Key`) และรุ่นที่ Server ยังรับ (`X-Anvil-Tool`) ไม่ถาม `is_local` เลย |
+| `require_worker` | `api.py:354-357` | `Authorization: Bearer wk_…` → `queue.authenticate` (`queue.py:2176-2186`) ปฏิเสธเครื่องที่ไม่รู้จัก ถูกถอนสิทธิ์ หรือรออนุมัติ |
+| `worker_or_admin` | `api.py:443-448` | มีหัว Authorization = เช็กแบบเครื่อง · ไม่มี = เช็กแบบเจ้าของ |
 | `require_path_job` | `api.py:4903` | สคริปต์ในงานส่ง token ของใบจองมาในหัว `X-Anvil-Job-Token` งานต้องกำลังถูกจองอยู่ และต้องมีป้ายที่ตรงกัน |
 
 **สิทธิ์ของสมาชิก** (`server/anvil/members.py`)
@@ -44,7 +44,7 @@
 - `own_run(db, run_id, member)` (`teamshare.py:231-237`) หยุด/ทำต่อ/ยกเลิกได้เฉพาะรอบที่ตัวเองสั่ง (`run.member` หรือ `run.admin`)
   - ถ้าไม่ใช่ ตอบ `NOT_YOUR_RUN`
 
-**CORS ของเว็บทีม** (`api.py:376-398`)
+**CORS ของเว็บทีม** (`api.py:395-417`)
 
 - อนุญาตเฉพาะที่อยู่ใน `TEAM_ORIGINS` (ตั้งด้วย `ANVIL_TEAM_ORIGINS`)
 - เรียกได้แค่ `/api/team/...` กับ `TEAM_PATHS` = `/api/members/request`, `/me`, `/installer`, `/api/health`
@@ -63,15 +63,15 @@
 - **ชนิดที่ใช้ร่วมกัน:**
   - `Text` = ข้อความ 1–200 ตัว
   - `Ids` = รายการ id 1–5000 ตัว (`bodies.py:42-45`)
-- **`Pick`** (`bodies.py:116-130`) บอกว่าเลือกชิ้นไหน
-  - ส่ง `ids` หรือ `all: true` อย่างใดอย่างหนึ่งเท่านั้น (`one_of`, `bodies.py:110-113`)
+- **`Pick`** (`bodies.py:54-68`) บอกว่าเลือกชิ้นไหน
+  - ส่ง `ids` หรือ `all: true` อย่างใดอย่างหนึ่งเท่านั้น (`one_of`, `bodies.py:48-51`)
   - `chosen()` แปลง `all: true` เป็น `stock.ALL` (`server/anvil/stock.py:44`)
   - ฝั่งหน้าจอมีชนิดคู่กัน: `Pick = { ids } | { all: true }` และ `ALL` ที่ `editor/src/api.ts:524-525`
-- **ค่าที่ส่งผิด** ถูกตอบ 422 `BAD_REQUEST` เป็นภาษาไทยบรรทัดเดียว (`thai_errors`, `bodies.py:1741`, ผ่าน `api.py:304-307`)
+- **ค่าที่ส่งผิด** ถูกตอบ 422 `BAD_REQUEST` เป็นภาษาไทยบรรทัดเดียว (`thai_errors`, `bodies.py:1679`, ผ่าน `api.py:323-326`)
 - **มีแบบฟอร์ม 164 แบบ**
 - **วิธีเขียนคำสั่งใหม่:** สร้างแบบฟอร์มหนึ่งแบบต่อหนึ่งการกระทำ ต่อจาก `Strict` แล้วให้คำสั่งรับเป็นพารามิเตอร์ body
   - ตัวอย่างในหัวไฟล์ `bodies.py:11-13` แสดง `_stock_delete(name, body)`
-  - แต่ฟังก์ชันจริงรับอาร์กิวเมนต์ที่สามด้วย คือ `by` (`api.py:2169`)
+  - แต่ฟังก์ชันจริงรับอาร์กิวเมนต์ที่สามด้วย คือ `by` (`api.py:2188`)
 
 ## 3. ครอบครัวคำสั่ง: เจ้าของ ↔ ทีม
 
@@ -79,7 +79,7 @@
 
 | ครอบครัว | ตัวอย่างคู่ (เจ้าของ · ทีม) | ด่านฝั่งทีม | ฟังก์ชันที่ใช้ร่วม | แบบฟอร์ม |
 |---|---|---|---|---|
-| **📦 ของที่คาอยู่** (ตัวอย่างที่ถูก) · 12/12 | `POST /api/flows/{name}/stock/delete` `api.py:3702` · `POST /api/team/flows/{name}/stock/delete` `api.py:2079` | อ่าน M · แก้ ME · co | `_stock_order` 2156 · `_stock_delete` 2169 · `_stock_to_store` 2185 · `_stock_backup` 2190 · `_stock_restore` 2195 · `_stock_redo` 2200 | `StockOrder` 134 · `StockDelete` 139 · `StockToStore` 155 · `StockBackup` 163 · `StockRestore` 170 · `StockRedo` 180 |
+| **📦 ของที่คาอยู่** (ตัวอย่างที่ถูก) · 12/12 | `POST /api/flows/{name}/stock/delete` `api.py:3721` · `POST /api/team/flows/{name}/stock/delete` `api.py:2098` | อ่าน M · แก้ ME · co | `_stock_order` 2156 · `_stock_delete` 2169 · `_stock_to_store` 2185 · `_stock_backup` 2190 · `_stock_restore` 2195 · `_stock_redo` 2200 | `StockOrder` 134 · `StockDelete` 139 · `StockToStore` 155 · `StockBackup` 163 · `StockRestore` 170 · `StockRedo` 180 |
 | **📝 Note** · 6/6 | `POST /api/flows/{name}/notes` 3771 · `/api/team/flows/{name}/notes` 2014 | M/ME · co | `_note_create` 3776 · `_note_save` 3788 · `_note_history_clear` 3810 | `NoteCreate` 1139 · `NoteSave` 1145 · `NoteHistClear` 1157 |
 | **📚 คลัง Agent** · 10/10 | `POST /api/flows/{name}/agents/delete` 2621 · `/api/team/flows/{name}/agents/delete` 2681 | อ่าน M · แก้ ME · co | `_agents_list` 2526 … `_agents_search` 2579 | `AgentCreate` 1225 · `AgentUpdate` 1265 · `AgentTake` 1246 … |
 | **▶ เริ่มรอบ** | `POST /api/runs` 3133 · `POST /api/team/runs` 1943 | ME (บนเครื่องตัวเอง) · MA (`/on`, เลือกเครื่อง + `check_machines`) · co ผ่าน `_team_version` 1932 | `q.start_run` · `stock.run_box` · `stock.release_store` · `_start_group` 3164 | `RunStart` 526 · `TeamRunStart` 542 · `TeamRunOn` 547 · `RunGroup` 599 |
@@ -110,41 +110,41 @@
 
 **คำสั่งที่มีเฉพาะเจ้าของ:**
 
-- ✅ อนุมัติ / ตั้งสิทธิ์ / ระงับ / ลบสมาชิก (`api.py:4089-4114`, `MemberApprove` 204, `MemberRoleSet` 210)
+- ✅ อนุมัติ / ตั้งสิทธิ์ / ระงับ / ลบสมาชิก (`api.py:4108-4133`, `MemberApprove` 204, `MemberRoleSet` 210)
   - สคริปต์และ AI **ห้ามเรียก** อนุมัติสมาชิกเอง ต้องรอคุณTopกดเท่านั้น
-- เครื่องรับงาน: พัก / ถอนสิทธิ์ / รหัสเข้าร่วม / `POST /api/local-worker` (`api.py:4287`)
-- สำรองข้อมูล (`api.py:4133-4164`), tunnel (`api.py:4233`), กวาดไฟล์ (`api.py:4199-4218`), นาฬิกาปลุก (`api.py:3858-3880`), 📢 ประกาศ (`api.py:4022`)
-- เตะคนออกจากห้องผังสด `POST /api/live/{name}/kick` (`api.py:1440`, `LiveKick` 800) และบังคับบันทึก `/flush` (`api.py:1433`)
+- เครื่องรับงาน: พัก / ถอนสิทธิ์ / รหัสเข้าร่วม / `POST /api/local-worker` (`api.py:4306`)
+- สำรองข้อมูล (`api.py:4152-4183`), tunnel (`api.py:4252`), กวาดไฟล์ (`api.py:4218-4237`), นาฬิกาปลุก (`api.py:3877-3899`), 📢 ประกาศ (`api.py:4041`)
+- เตะคนออกจากห้องผังสด `POST /api/live/{name}/kick` (`api.py:1459`, `LiveKick` 800) และบังคับบันทึก `/flush` (`api.py:1452`)
 
 ## 4. คำสั่งที่ใครก็เรียกได้ (`@open_route`)
 
-- **ตัวติดป้าย:** `open_route(why)` (`api.py:310-315`) แค่ติดป้ายไว้ที่ฟังก์ชัน ตัวที่บังคับคือ lint L2
+- **ตัวติดป้าย:** `open_route(why)` (`api.py:329-334`) แค่ติดป้ายไว้ที่ฟังก์ชัน ตัวที่บังคับคือ lint L2
 - **ทั้งหมดมี 10 คำสั่ง** ต่างตัวเช็กสิ่งที่ตัวเองรับเอง:
 
 | คำสั่ง | บรรทัด | เหตุผลที่เขียนไว้ |
 |---|---|---|
-| `GET /api/health` | `api.py:471` | เครื่องรับงานหรือเว็บทีมถามก่อนมีกุญแจ บอกแค่ว่านี่คือ ANVIL (และ `server_id`) |
-| `POST /api/team/tool/join` | `api.py:1511` | เครื่องมือ AI แลกตั๋วใช้ครั้งเดียวเป็นกุญแจ |
-| `GET /read/{secret}` · `/pieces` · `/files/{sha}` | `api.py:3589, 3598, 3605` | 🔗 ลิงก์อ่าน: รหัสลับในลิงก์คือกุญแจ อ่านอย่างเดียว เฉพาะของในกล่องของลิงก์นั้น |
-| `POST /api/members/request` | `api.py:3943` | ใครมีที่อยู่ก็ขอเข้าร่วมได้ แต่เจ้าของต้องอนุมัติ |
-| `GET /api/members/me` | `api.py:3951` | เช็ก `X-Member-Key` เอง (คำขอที่ยังรออนุมัติก็ถามได้) |
-| `POST /api/members/installer` | `api.py:3959` | เช็ก `X-Member-Key` เองแล้วออกตั๋ว `mt_…` |
-| `GET /api/members/worker-kit` | `api.py:3981` | เช็ก `X-Member-Ticket` เอง |
-| `POST /api/workers/register` | `api.py:4841` | เช็ก `X-Join-Token` หรือ `X-Member-Ticket` เอง (เครื่องยังไม่มีกุญแจก่อนลงทะเบียน) |
+| `GET /api/health` | `api.py:490` | เครื่องรับงานหรือเว็บทีมถามก่อนมีกุญแจ บอกแค่ว่านี่คือ ANVIL (และ `server_id`) |
+| `POST /api/team/tool/join` | `api.py:1530` | เครื่องมือ AI แลกตั๋วใช้ครั้งเดียวเป็นกุญแจ |
+| `GET /read/{secret}` · `/pieces` · `/files/{sha}` | `api.py:3608, 3598, 3605` | 🔗 ลิงก์อ่าน: รหัสลับในลิงก์คือกุญแจ อ่านอย่างเดียว เฉพาะของในกล่องของลิงก์นั้น |
+| `POST /api/members/request` | `api.py:3962` | ใครมีที่อยู่ก็ขอเข้าร่วมได้ แต่เจ้าของต้องอนุมัติ |
+| `GET /api/members/me` | `api.py:3970` | เช็ก `X-Member-Key` เอง (คำขอที่ยังรออนุมัติก็ถามได้) |
+| `POST /api/members/installer` | `api.py:3978` | เช็ก `X-Member-Key` เองแล้วออกตั๋ว `mt_…` |
+| `GET /api/members/worker-kit` | `api.py:4000` | เช็ก `X-Member-Ticket` เอง |
+| `POST /api/workers/register` | `api.py:4862` | เช็ก `X-Join-Token` หรือ `X-Member-Ticket` เอง (เครื่องยังไม่มีกุญแจก่อนลงทะเบียน) |
 
 ## 5. คำสั่งของเครื่องรับงาน (`/api/worker/...`)
 
 | คำสั่ง | บรรทัด | หน้าที่ |
 |---|---|---|
-| `POST /api/workers/register` | `api.py:4841` | ลงทะเบียน ได้กุญแจ `wk_…` (`queue.register_worker`, `queue.py:2164`) Server เก็บแค่ sha |
-| `POST /api/worker/claim` | `api.py:4856` | หยิบงาน (`WorkerClaim` 1465) ถ้าหัว `X-Anvil-Kit` บอกว่ารุ่นเก่าและมีคนสั่งอัปเดต จะได้ `{"job": null, "update": true}` |
-| `GET /api/worker/kit` | `api.py:4874` | zip ชุดโปรแกรมเครื่องรับงานรุ่นปัจจุบัน |
-| `POST /api/worker/beat` | `api.py:5086` | ชีพจรของทั้งเครื่อง ต่อใบจองทุกงาน (`MachineBeat` 1526) |
-| `POST /api/worker/jobs/{id}/complete` · `/fail` | `api.py:5100, 5107` | ส่งผล (`JobComplete` 1557 · `JobFail` 1565) ต้องมี `token` ของใบจอง + `request_id` กันทำซ้ำ |
-| `POST /api/worker/jobs/{id}/chat-answer` | `api.py:4952` | 🔌 ให้ Server ยิง API ด้วยกุญแจของ Server แทนเครื่อง |
+| `POST /api/workers/register` | `api.py:4862` | ลงทะเบียน ได้กุญแจ `wk_…` (`queue.register_worker`, `queue.py:2164`) Server เก็บแค่ sha |
+| `POST /api/worker/claim` | `api.py:4877` | หยิบงาน (`WorkerClaim` 1465) ถ้าหัว `X-Anvil-Kit` บอกว่ารุ่นเก่าและมีคนสั่งอัปเดต จะได้ `{"job": null, "update": true}` |
+| `GET /api/worker/kit` | `api.py:4895` | zip ชุดโปรแกรมเครื่องรับงานรุ่นปัจจุบัน |
+| `POST /api/worker/beat` | `api.py:5076` | ชีพจรของทั้งเครื่อง ต่อใบจองทุกงาน (`MachineBeat` 1526) |
+| `POST /api/worker/jobs/{id}/complete` · `/fail` | `api.py:5090, 5107` | ส่งผล (`JobComplete` 1557 · `JobFail` 1565) ต้องมี `token` ของใบจอง + `request_id` กันทำซ้ำ |
+| `POST /api/worker/jobs/{id}/chat-answer` | `api.py:4942` | 🔌 ให้ Server ยิง API ด้วยกุญแจของ Server แทนเครื่อง |
 | `/api/worker/jobs/{id}/path` | `api.py:4921` | ให้สคริปต์ในงานอ่าน 🧭 เส้นทาง ด้วย `X-Anvil-Job-Token` |
 
-- **ชั้นที่สองของการยืนยัน:** ทุกการส่งผลต้องผ่าน `_owned_filter` (`queue.py:2586-2588`)
+- **ชั้นที่สองของการยืนยัน:** ทุกการส่งผลต้องผ่าน `_owned_filter` (`queue.py:2592-2594`)
   - งานต้องเป็น CLAIMED
   - `lease.worker` ต้องเป็นเครื่องนี้
   - sha ของ token ต้องตรง
@@ -165,7 +165,7 @@
   - `server/tests/test_lint.py`
   - `.githooks/pre-commit`
 - **จุดที่ L3 มองไม่เห็น** (เพราะ path ไม่ขึ้นต้นตามรูปแบบ) แต่โค้ดเช็กเองอยู่แล้ว:
-  - `/api/team/tool/runs/{run_id}`: เช็ก `open_run` ที่ `api.py:1640`
+  - `/api/team/tool/runs/{run_id}`: เช็ก `open_run` ที่ `api.py:1659`
   - `/api/team/live/{name}/sync`: เช็ก co ใน `_live_sync`
   - `/api/team/runs`: เช็กผ่าน `_team_version`
   - ถ้าเพิ่มคำสั่งในกลุ่มนี้ ต้องเช็กเองให้ครบ

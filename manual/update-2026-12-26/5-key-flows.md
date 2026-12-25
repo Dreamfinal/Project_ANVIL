@@ -4,16 +4,16 @@
 
 ### 1.1 หน้าจอ: กด ▶ → บันทึก → เผยแพร่ → เริ่มรอบ
 
-1. **ปุ่ม ▶ รัน** เรียก `openRun()` (`editor/src/App.tsx:1009`)
+1. **ปุ่ม ▶ รัน** เรียก `openRun()` (`editor/src/App.tsx:1012`)
    - โหลดของที่คาอยู่ (`api.stockAsDrawn`) แล้วเปิด `RunDialog`
-2. **กดเริ่มในหน้าต่างรัน** `submit` (`editor/src/RunDialog.tsx:559`) เรียก `onStart` ซึ่งต่อกับ `startRun` (`App.tsx:2756`)
-3. **`startRun`** (`App.tsx:1060`) ทำตามลำดับ:
+2. **กดเริ่มในหน้าต่างรัน** `submit` (`editor/src/RunDialog.tsx:559`) เรียก `onStart` ซึ่งต่อกับ `startRun` (`App.tsx:2760`)
+3. **`startRun`** (`App.tsx:1063`) ทำตามลำดับ:
    - บันทึกผัง (`persist()`)
-   - `api.publish` (`App.tsx:1067`): `POST /api/flows/{name}/publish` (`editor/src/api.ts:661`)
-   - เตรียมของที่ใส่ (บรรทัดข้อความ / ไฟล์ / ซองเปล่า) แล้ว `api.startRun` (`App.tsx:1075`): `POST /api/runs` หรือ `/api/runs/group` (`api.ts:665-671`)
-   - ถ้าไม่มีเครื่องว่าง `workerForRun()` (`App.tsx:979`) เปิดเครื่องรับงานของเครื่องนี้ให้
+   - `api.publish` (`App.tsx:1070`): `POST /api/flows/{name}/publish` (`editor/src/api.ts:661`)
+   - เตรียมของที่ใส่ (บรรทัดข้อความ / ไฟล์ / ซองเปล่า) แล้ว `api.startRun` (`App.tsx:1078`): `POST /api/runs` หรือ `/api/runs/group` (`api.ts:665-671`)
+   - ถ้าไม่มีเครื่องว่าง `workerForRun()` (`App.tsx:982`) เปิดเครื่องรับงานของเครื่องนี้ให้
    - เว็บทีมใช้ทางเดียวกัน แต่ `team/server.ts` ส่งไป `/api/team/flows/{name}/publish` และ `/api/team/runs`
-4. **ตรวจผังระหว่างแก้** (ไม่ใช่ตอนกด ▶): `POST /api/compile` (`api.py:586`) → `flowcheck.check` (`server/anvil/flowcheck.py:16`)
+4. **ตรวจผังระหว่างแก้** (ไม่ใช่ตอนกด ▶): `POST /api/compile` (`api.py:605`) → `flowcheck.check` (`server/anvil/flowcheck.py:16`)
    - เว็บทีมตรวจด้วย Pyodide ในเบราว์เซอร์แทน
 
 ### 1.2 Server: คลี่ผัง → เวอร์ชัน → รอบ → งานแรก
@@ -25,12 +25,12 @@
    - สร้าง AGENTS.md จากแผงควบคุม (`attach_built`, `queue.py:197`)
    - บันทึกลง `flow_versions` (`queue.py:202`)
 6. **`compile_flow`** (`server/anvil/compile.py:111`) คลี่กรุ๊ปเป็นท่อตรง
-   - ผลที่ได้คือ `{boxes, gates, routes, upstream, entries, entry_ports, sinks, issues, ok}` (`compile.py:686-696`)
-   - ทุกกล่องได้ **`requires`** คือป้ายที่เครื่องรับงานต้องมี (`_check_executor`, `compile.py:835`) เช่น:
+   - ผลที่ได้คือ `{boxes, gates, routes, upstream, entries, entry_ports, sinks, issues, ok}` (`compile.py:692-702`)
+   - ทุกกล่องได้ **`requires`** คือป้ายที่เครื่องรับงานต้องมี (`_check_executor`, `compile.py:841`) เช่น:
      - ค่าย AI `codex` / `claude`
-     - `chat-api` (`compile.py:933-934`)
-     - **`link-ids`** (`compile.py:901-902`)
-     - `py:<แพ็กเกจ>` (`compile.py:966-967`)
+     - `chat-api` (`compile.py:939-940`)
+     - **`link-ids`** (`compile.py:907-908`)
+     - `py:<แพ็กเกจ>` (`compile.py:972-973`)
 7. **`queue.start_run`** (`queue.py:699`) ทำตามลำดับ:
    - เช็กล็อก AI
    - เช็กซองเปล่า: ซองที่ไม่มีอะไรเลยถูกปฏิเสธ `BLANK_PIECE` (`queue.py:746`)
@@ -46,67 +46,67 @@
 
 ### 1.3 คิว: เครื่องรับงานหยิบงาน
 
-10. **ส่งคำขอหยิบงาน:** เครื่องรับงานส่ง `POST /api/worker/claim` (`api.py:4856`) → `q.claim_many` (`queue.py:2412`)
-11. **`_may_take`** (`queue.py:2307`) กรองว่าเครื่องนี้หยิบงานไหนได้:
-    - **ทุกป้ายใน `requires` ต้องอยู่ในป้ายที่เครื่องเสนอ** (`queue.py:2309`)
+10. **ส่งคำขอหยิบงาน:** เครื่องรับงานส่ง `POST /api/worker/claim` (`api.py:4877`) → `q.claim_many` (`queue.py:2418`)
+11. **`_may_take`** (`queue.py:2313`) กรองว่าเครื่องนี้หยิบงานไหนได้:
+    - **ทุกป้ายใน `requires` ต้องอยู่ในป้ายที่เครื่องเสนอ** (`queue.py:2315`)
     - งาน 📋 ที่ Server ทำเอง (`by_server`) ไม่ให้เครื่องหยิบ
     - รอบของเจ้าของใช้ได้แค่ Codex
     - เครื่องของสมาชิกหยิบได้แค่รอบของสมาชิกคนนั้น หรืองานที่เจ้าของส่งให้เครื่องนั้นตรงๆ
-12. **`claim`** (`queue.py:2447`) เลือกงานแบบนี้:
+12. **`claim`** (`queue.py:2453`) เลือกงานแบบนี้:
     - เลือกโรงงานที่มีงาน READY เก่าที่สุด แล้วดู 25 งานที่เก่าที่สุด **ไม่มีช่องลำดับความสำคัญ เก่าก่อนได้ก่อน**
-    - ก่อนแจก ดูเพดานทุกอย่างครั้งเดียว (`_no_room`, `queue.py:2343`) แล้วข้ามงานที่ติดเพดาน กล่องที่เต็มจึงไม่บังงานของกล่องอื่นที่อยู่ข้างหลัง (ข้อ 278)
-    - เพดานต่อกล่องนับด้วย `box_counters` (`queue.py:2515`)
-    - **การจองคือ `find_one_and_update({_id, status: "READY"} → CLAIMED + lease)` ครั้งเดียว** (`queue.py:2522`) จึงไม่มีสองเครื่องได้งานเดียวกัน
+    - ก่อนแจก ดูเพดานทุกอย่างครั้งเดียว (`_no_room`, `queue.py:2349`) แล้วข้ามงานที่ติดเพดาน กล่องที่เต็มจึงไม่บังงานของกล่องอื่นที่อยู่ข้างหลัง (ข้อ 278)
+    - เพดานต่อกล่องนับด้วย `box_counters` (`queue.py:2521`)
+    - **การจองคือ `find_one_and_update({_id, status: "READY"} → CLAIMED + lease)` ครั้งเดียว** (`queue.py:2528`) จึงไม่มีสองเครื่องได้งานเดียวกัน
     - ใบจองอายุ `LEASE_SECONDS` = 180 วิ ลองได้ `MAX_ATTEMPTS` = 3 ครั้ง (`queue.py:39-40`)
-13. **ชีพจร:** `POST /api/worker/beat` (`api.py:5086`) → `machine_beat` (`queue.py:2659`)
+13. **ชีพจร:** `POST /api/worker/beat` (`api.py:5076`) → `machine_beat` (`queue.py:2665`)
     - ต่อใบจองเมื่อเหลือไม่ถึง 2/3
-    - ถ้าใบจองหลุด ตอบ `LEASE_LOST` และเครื่องจะหยุดงานนั้นทันที (`worker.py:1739`)
-14. **ใบจองหมดอายุ:** `_reaper` (`api.py:144`) เรียก `reap_expired` (`queue.py:2959`) ทุก 5 วิ
+    - ถ้าใบจองหลุด ตอบ `LEASE_LOST` และเครื่องจะหยุดงานนั้นทันที (`worker.py:1738`)
+14. **ใบจองหมดอายุ:** `_reaper` (`api.py:143`) เรียก `reap_expired` (`queue.py:2965`) ทุก 5 วิ
     - งานกลับเป็น READY หรือเป็น DEAD ถ้าครบจำนวนครั้ง
 15. **ไม่มีเครื่องที่มีป้ายครบ:**
     - งานค้าง READY ไปเรื่อยๆ ไม่มีอะไรทำให้พัง
-    - `_waiting_for` (`queue.py:3566`) เทียบ `requires` กับป้ายของเครื่องที่ออนไลน์ แล้วบอกว่าขาดอะไร
+    - `_waiting_for` (`queue.py:3572`) เทียบ `requires` กับป้ายของเครื่องที่ออนไลน์ แล้วบอกว่าขาดอะไร
     - หน้าจอขึ้น "⏳ รอเครื่องที่มี …" (`editor/src/RunPanel.tsx:193`)
 
 ### 1.4 เครื่องรับงาน: ทำกล่อง
 
-16. **`Job.run`** (`server/anvil/worker.py:1848`) → `execute` (`worker.py:1910`) แยกตามชนิดกล่อง:
+16. **`Job.run`** (`server/anvil/worker.py:1847`) → `execute` (`worker.py:1909`) แยกตามชนิดกล่อง:
     - python / script / passthrough
     - `api` → `_run_chat_api` (🔌)
     - docs / comments
-    - **แบบฟอร์ม** เมื่อ `answer == "form"` → `_run_form` (`worker.py:3054`)
-    - **Agent** → `_run_llm` (`worker.py:2316`) ตามด้วย 🔎 ตัวตรวจหลังงานถ้ามี
-    - สุดท้าย `_collect` (`worker.py:3385`): หนึ่งไฟล์หรือหนึ่งโฟลเดอร์ใน `out/<port>/` = หนึ่งชิ้น
+    - **แบบฟอร์ม** เมื่อ `answer == "form"` → `_run_form` (`worker.py:3048`)
+    - **Agent** → `_run_llm` (`worker.py:2310`) ตามด้วย 🔎 ตัวตรวจหลังงานถ้ามี
+    - สุดท้าย `_collect` (`worker.py:3379`): หนึ่งไฟล์หรือหนึ่งโฟลเดอร์ใน `out/<port>/` = หนึ่งชิ้น
 17. **กล่อง Agent** (`_run_llm`) รัน AI ในโฟลเดอร์งาน:
-    - Codex: `codex exec … -s workspace-write` (`worker.py:2514`)
-    - Claude: `claude -p --permission-mode acceptEdits` (`worker.py:2485`)
+    - Codex: `codex exec … -s workspace-write` (`worker.py:2508`)
+    - Claude: `claude -p --permission-mode acceptEdits` (`worker.py:2479`)
     - ตรวจใบยืนยันการอ่าน AGENTS.md ระหว่างงาน
 18. **กล่องแบบฟอร์ม** (`_run_form`) มีกติกา before/after:
     - วางไฟล์แบบ (`.json`) และกติกา (`rules.py`) แบบอ่านอย่างเดียว แล้วเขียน `_form_job.json`
-    - **`python rules.py before <โฟลเดอร์งาน>`** (`worker.py:3097`, ผ่าน `_rules`): บอกว่าจะถามอะไร แนบอะไร
-      - ถ้าตอบ `{"result": …}` = จบงานเองไม่เรียก AI 0 token (ข้อ 267, `FORM_BEFORE` `worker.py:690`)
+    - **`python rules.py before <โฟลเดอร์งาน>`** (`worker.py:3091`, ผ่าน `_rules`): บอกว่าจะถามอะไร แนบอะไร
+      - ถ้าตอบ `{"result": …}` = จบงานเองไม่เรียก AI 0 token (ข้อ 267, `FORM_BEFORE` `worker.py:689`)
     - เรียก AI ให้ตอบ JSON ตามแบบ:
-      - Codex: `exec -s read-only --output-schema` (`worker.py:3279`)
-      - Claude: `--json-schema` (`worker.py:3250`)
+      - Codex: `exec -s read-only --output-schema` (`worker.py:3273`)
+      - Claude: `--json-schema` (`worker.py:3244`)
     - ถ้าติ๊ก 🔗 ANVIL ใส่ลิงก์ให้ จะเปลี่ยนรหัสลิงก์กลับเป็นลิงก์จริง (ข้อ 1.5)
-    - ตรวจกับแบบ (`worker.py:3314`)
-    - **`python rules.py after <โฟลเดอร์งาน>`** (`worker.py:3321`): ตรวจผลและทำไฟล์ขาออก → `_form_write` (`worker.py:3339`)
+    - ตรวจกับแบบ (`worker.py:3308`)
+    - **`python rules.py after <โฟลเดอร์งาน>`** (`worker.py:3315`): ตรวจผลและทำไฟล์ขาออก → `_form_write` (`worker.py:3333`)
     - หมายเหตุ: `ai_rules.py` และ `memory_rules.py` **ไม่ใช่** กติกา before/after
       - สองไฟล์นี้เป็นตัวตรวจการตั้งค่าที่ไม่ใช้ฐานข้อมูล (เว็บทีมใช้ด้วย)
-19. **ส่งผลกลับ:** `_send("complete" | "fail")` (`worker.py:1772`) ลองซ้ำได้ 8 ครั้งด้วย `request_id` เดิม
-    - Server ไม่ทำซ้ำเพราะมี `receipts` (`_with_receipt`, `queue.py:2691`)
+19. **ส่งผลกลับ:** `_send("complete" | "fail")` (`worker.py:1771`) ลองซ้ำได้ 8 ครั้งด้วย `request_id` เดิม
+    - Server ไม่ทำซ้ำเพราะมี `receipts` (`_with_receipt`, `queue.py:2697`)
 
 ### 1.5 ข้อ 268: 🔗 ANVIL ใส่ลิงก์ให้
 
 - **ปัญหาที่แก้:** AI ไม่ได้คัดลอกลิงก์ แต่พิมพ์ใหม่ ลิงก์ยาวจึงเพี้ยน (`docs/archive/DESIGN-phase7-items-100-270.md:35-37`)
 - **ตั้งค่า:** `executor.links: "anvil"` (`editor/src/types.ts:100-103`) ติ๊กได้เฉพาะกล่องแบบฟอร์ม
   - compile ปฏิเสธค่าอื่นและกล่องชนิดอื่น
-  - compile เติมป้าย `link-ids` ใน `requires` (`LINK_IDS_TAG`, `compile.py:67`, `compile.py:892-902`)
+  - compile เติมป้าย `link-ids` ใน `requires` (`LINK_IDS_TAG`, `compile.py:67`, `compile.py:898-908`)
   - ผลคือเครื่องรุ่นเก่าที่ไม่รู้จักวิธีนี้จะ **ไม่หยิบงานเลย** (ไม่ใช่หยิบแล้วทำผิด)
-- **`LinkTable`** (`server/anvil/worker.py:825`) ทำงานแบบนี้:
+- **`LinkTable`** (`server/anvil/worker.py:824`) ทำงานแบบนี้:
   - `mask` เปลี่ยนลิงก์ทุกตัวในไฟล์ขาเข้า Note กติกา และผลตรวจครั้งก่อน เป็น `[L1] [L2] …`
   - AI อ้างหน้าเว็บที่ค้นเจอด้วยรหัสของเครื่องมือค้น (`turn0search3`)
-  - `fill` เปลี่ยนรหัสทุกตัวกลับเป็นลิงก์จริงทุกตัวอักษร **ก่อน** ตรวจแบบและก่อนกติกา after (`worker.py:3309`)
+  - `fill` เปลี่ยนรหัสทุกตัวกลับเป็นลิงก์จริงทุกตัวอักษร **ก่อน** ตรวจแบบและก่อนกติกา after (`worker.py:3303`)
   - ลิงก์ที่ AI พิมพ์เองแล้วไม่ตรงตัวจริง = ตีกลับให้ตอบใหม่
   - คำตอบดิบเก็บใน `_form_answer_ai.json`
 - **อย่าติ๊กในกล่องที่มีรหัสลิงก์ของตัวเองอยู่แล้ว** (เจอ 16 ธ.ค. 2569 ในกล่องนักแปลของเฝ้า 5)
@@ -115,7 +115,7 @@
 
 ### 1.6 หลังงานเสร็จ: ส่งต่อท่อ
 
-20. **`q.complete`** (`queue.py:2781`) ทำใน transaction เดียว:
+20. **`q.complete`** (`queue.py:2787`) ทำใน transaction เดียว:
     - ปิดงานเป็น DONE
     - เขียน Note
     - คะแนน QC
@@ -130,19 +130,19 @@
     - AND จับคู่ตาม trace (`gates.py:75`)
     - ⑂ แยกทาง (`switch_way`, `gates.py:357`)
     - วาล์ว
-    - ส่งโรงงานอื่น (`factories.arrive`, `factories.py:145`)
+    - ส่งโรงงานอื่น (`factories.arrive`, `factories.py:153`)
     - 📥 กล่องเก็บของ
     - 📝 วางคำตอบ (`chatbox.paste_arrive`, `chatbox.py:492`)
     - 🛢 ถังจำ (`memory.gate`, `memory.py:290`)
     - 🎫 จองคิว
     - หน่วงเวลา (`gate_timers` ที่ `gates.tick` ปลุก)
-23. **งานพัง:** `q.fail` (`queue.py:2910`)
+23. **งานพัง:** `q.fail` (`queue.py:2916`)
     - ถ้ายังลองได้ กลับ READY พร้อม `not_before` ที่เว้นนานขึ้นทุกครั้ง และงานรอบใหม่ได้ `previous_error` ไปด้วย
-    - ถ้าหมดสิทธิ์ลอง ใช้ `_after_terminal` (`queue.py:2992`) ส่งของขาเข้าออกทางพัง (`on_fail`) ของกล่อง
+    - ถ้าหมดสิทธิ์ลอง ใช้ `_after_terminal` (`queue.py:2998`) ส่งของขาเข้าออกทางพัง (`on_fail`) ของกล่อง
 24. **รอบจบเมื่อไร:** ไม่มีช่อง "จบ"
-    - `_status_of` (`queue.py:3109`) คำนวณว่าไม่มีงาน READY/CLAIMED ไม่มีเกตกักของ ไม่ได้พัก และไม่ได้วน
+    - `_status_of` (`queue.py:3115`) คำนวณว่าไม่มีงาน READY/CLAIMED ไม่มีเกตกักของ ไม่ได้พัก และไม่ได้วน
     - หยุดรอบ: `stop_run` (`queue.py:1497`) ทำ READY → HELD
-    - ยกเลิกรอบ: `cancel_run` (`queue.py:3813`) ทำทุกงานเป็น CANCELLED แล้วชีพจรครั้งถัดไปของเครื่องที่ทำอยู่จะได้ `LEASE_LOST`
+    - ยกเลิกรอบ: `cancel_run` (`queue.py:3819`) ทำทุกงานเป็น CANCELLED แล้วชีพจรครั้งถัดไปของเครื่องที่ทำอยู่จะได้ `LEASE_LOST`
 
 ### 1.7 ของที่รออยู่หน้ากล่อง: วาล์วปิด จองคิว และเกตที่ต่อเข้ากรุ๊ป
 
@@ -155,13 +155,15 @@
     - ถ้ามีเกตที่กักของคั่นอยู่ (รอเวลา / Buffer / AND) รอบเฝ้าไม่ขอ ให้ใช้ ▶ แจกงาน
   - "ทำของที่คาอยู่" แบบไม่เฝ้า ไม่ขอจากรายชื่อ
 - **▶ รันต่อ บนเกต:** ปลายท่อเป็นกรุ๊ปก็ได้ หน้าต่างรันเปิดโดยเลือกกรุ๊ปนั้นไว้ (ข้อ 274)
+- **ของที่ส่งข้ามโรงงานหรือมาจาก 🗂 ตู้เอกสาร เข้ารอบที่ทำต่อได้เท่านั้น (ข้อ 282):** `live_run` (`server/anvil/factories.py:42`) ข้ามรอบที่ช่วงของรอบไม่ถึงกล่องหลังช่องรับ (`_in_range`, `factories.py:63`)
+  - ตู้นับว่า "เริ่มแล้ว" จากทุกสำเนาของชิ้น ไม่ใช่สำเนาแรกชุดเดียว (`_started`, `server/anvil/cabinet.py:141`)
 - **AND ครบทุกชิ้น นับเฉพาะงานในรอบเดียวกัน** (`gates.sweep`)
   - ถ้ารันกรุ๊ปที่ทำงาน กับกรุ๊ปที่มีเกตนี้ เป็นคนละรอบพร้อมกัน เกตจะเห็นว่าไม่มีใครทำอยู่แล้วและปล่อยก่อนครบ
   - ให้รันสองกรุ๊ปในรอบเดียว (หน้าต่างรัน → หลายกล่อง) ดูเหตุการณ์จริงใน [6-risks.md](6-risks.md) หมวด C
 
 ### 1.8 👀 ทุกคนเห็นรอบที่กำลังวิ่ง (ข้อ 275)
 
-- `queue.going_runs` (`queue.py:3868`) บอกรอบที่กำลังวิ่งของโรงงาน พร้อมชื่อคนกด ไม่เกิน 10 รอบล่าสุด
+- `queue.going_runs` (`queue.py:3874`) บอกรอบที่กำลังวิ่งของโรงงาน พร้อมชื่อคนกด ไม่เกิน 10 รอบล่าสุด
   - รอบที่หยุดไว้ หรือเหลือแค่ของค้างที่เกต ไม่นับว่าวิ่ง
 - หน้าจอถามทุก 3 วินาที แล้ววาดเส้น หลอด และตัวเลขรวมกับรอบของตัวเอง ไม่จำรอบของคนอื่นลงเบราว์เซอร์
 - ป้าย "▶ <ชื่อ> กำลังรัน" บนแถบเครื่องมือ: หัวหน้าหยุดรอบของคนอื่นได้จากตรงนี้ ทีมหยุดได้เฉพาะรอบตัวเอง
@@ -169,8 +171,8 @@
 ## 2. ห้องผังสด (live room)
 
 - **การรับส่ง:** ไม่ใช้ websocket ใช้ **HTTP ถามทุก 1–2.5 วิ**
-  - ทุกหน้าที่เปิดผังส่ง `POST /api/live/{name}/sync` (เจ้าของ, `api.py:1428`) หรือ `/api/team/live/{name}/sync` (ทีม, `api.py:1448`)
-  - ทั้งสองเข้า `_live_sync` (`api.py:1417`) ซึ่ง **เรียก `check_open` ก่อน**
+  - ทุกหน้าที่เปิดผังส่ง `POST /api/live/{name}/sync` (เจ้าของ, `api.py:1447`) หรือ `/api/team/live/{name}/sync` (ทีม, `api.py:1467`)
+  - ทั้งสองเข้า `_live_sync` (`api.py:1436`) ซึ่ง **เรียก `check_open` ก่อน**
   - แปลว่ามีห้องเฉพาะโรงงานที่เปิดให้ทีม
   - ฝั่งหน้าจอ: `editor/src/live.ts:296`, รอบถาม `live.ts:362` (ซ่อนแท็บ 5 วิ · มีคนอื่น 1 วิ · อยู่คนเดียว 2.5 วิ)
 - **ห้อง** = `class Room` (`server/anvil/live.py:59`) หนึ่งห้องต่อหนึ่งผัง เก็บในหน่วยความจำของ Server:
@@ -195,19 +197,19 @@
   - ห้องจดประวัติการแก้ (`history.record`) และจุดย้อนราวทุก 10 นาที
 - **กันผังเก่าทับผังจริง:**
   - Server ปฏิเสธ op ที่ลบเกิน 80% ของกล่อง (`_wipes`, `live.py:528-537`)
-  - หน้าจอเข้าห้องหลังโหลดผังจาก Server เสร็จแล้วเท่านั้น ผังที่เปิดให้ทีมไม่ใช้ผังที่เบราว์เซอร์จำไว้ (`App.tsx:2128-2143`)
+  - หน้าจอเข้าห้องหลังโหลดผังจาก Server เสร็จแล้วเท่านั้น ผังที่เปิดให้ทีมไม่ใช้ผังที่เบราว์เซอร์จำไว้ (`App.tsx:2132-2147`)
   - การแก้ Agent ต้องส่ง `executor.agent.rev` มาด้วย ถ้ารุ่นไม่ตรงคลังจะถูกปฏิเสธ (`_agent_in`, `live.py:189-259`)
 - **ล็อก:** แก้ตั้งค่ากล่องที่คนอื่นถืออยู่ไม่ได้ ล็อกหลุดเมื่อเงียบ 30 วิหรือไม่แก้ 5 นาที
   - เจ้าของกด "ขอแก้แทน" ได้
 - **สคริปต์ที่เปลี่ยนผัง** ต้องเตะคนอื่นออกก่อน
-  - ใช้ `POST /api/live/{name}/kick` (`api.py:1440`, `LiveKick` `bodies.py:800`, `live.kick` `live.py:772`)
+  - ใช้ `POST /api/live/{name}/kick` (`api.py:1459`, `LiveKick` `bodies.py:738`, `live.kick` `live.py:772`)
   - หน้าที่ถูกเตะจะได้ 409 `LIVE_SENT_OUT` และหยุดถาม (`_not_sent_out`, `live.py:759`)
   - ในโค้ดไม่มีฟังก์ชันชื่อ `send_out_others` ทางที่ใช้จริงคือ `live.kick`
 - **เครื่องมือ AI ของทีม** เข้าห้องผ่าน `live.opened` + `put_checked` (`live.py:411, 422`) แบบทั้งหมดหรือไม่เลย
 
 ## 3. 📚 คลัง Agent ต่อโรงงาน (ข้อ 203)
 
-- **ที่เก็บ:** Agent อยู่ใน collection `agents` **ในฐานของแต่ละโรงงาน** (`server/anvil/store.py:51`, `server/anvil/agents.py:1-16`)
+- **ที่เก็บ:** Agent อยู่ใน collection `agents` **ในฐานของแต่ละโรงงาน** (`server/anvil/store.py:50`, `server/anvil/agents.py:1-16`)
   - ทุกคนที่เปิดโรงงานเห็นชุดเดียวกัน ไม่ว่าเปิดจากเครื่องไหน
 - **กล่องอ้าง Agent อย่างไร:** `executor = {...ตัว Agent, agent: {id, name, rev}}`
   - `agent_refs.resolve` (`agent_refs.py:37`) แทน executor ของทุกกล่องด้วยรุ่นปัจจุบันในคลัง ตอนเผยแพร่และตอนเปิดห้อง
@@ -215,8 +217,8 @@
 - **แก้ Agent** (`agents.update`, `agents.py:212`) ต้องส่ง `base` (= rev ที่เห็น) มาด้วย
   - ถ้าไม่ตรง ได้ `AgentStale` ไม่เขียนทับรุ่นใหม่กว่า
 - **คำสั่ง:**
-  - เจ้าของ: `/api/flows/{name}/agents…` (`api.py:2595-2641`)
-  - ทีม: `/api/team/flows/{name}/agents…` (`api.py:2646-2711`, co + M/ME)
+  - เจ้าของ: `/api/flows/{name}/agents…` (`api.py:2614-2660`)
+  - ทีม: `/api/team/flows/{name}/agents…` (`api.py:2665-2730`, co + M/ME)
   - ทั้งคู่ใช้ `_agents_*` ร่วมกัน
 - **ของเก่าที่ถูกถอด:** `/api/agents*`, `/api/shelves*` และคลังกลางถูกถอดแล้ว (`docs/archive/DESIGN-phase7-items-100-270.md:707`)
   - ย้ายของเก่าครั้งเดียวด้วย `agents.move_to_factories` (`agents.py:430`)
@@ -235,22 +237,22 @@
    - แนบ `anvil/kit_version.txt` = sha256 16 ตัวแรกของไฟล์ทั้งหมด (`_kit` `installer.py:128`, `kit_version` `installer.py:163`)
    - ถ้าไล่ import แล้วไฟล์ไม่ครบ ตอบ 503 `KIT_INCOMPLETE` ไม่ส่งชุดที่พังออกไป
 2. **รู้ว่ารุ่นเก่า:**
-   - เครื่องส่งรุ่นของตัวเองในหัว `X-Anvil-Kit` ทุกครั้งที่ขอหยิบงาน (`worker.py:3757`)
-   - `queue.kit_state` (`queue.py:2247`) ตัดสินว่าเป็น current / old / reinstall
+   - เครื่องส่งรุ่นของตัวเองในหัว `X-Anvil-Kit` ทุกครั้งที่ขอหยิบงาน (`worker.py:3751`)
+   - `queue.kit_state` (`queue.py:2253`) ตัดสินว่าเป็น current / old / reinstall
 3. **มีคนสั่งอัปเดต:**
-   - สมาชิกกด "⟳ อัพเดท" (`editor/src/team/MachineUpdate.tsx` → `POST /api/team/worker/update`, `api.py:3936`)
-   - หรือเจ้าของกดที่แท็บเครื่อง (`POST /api/workers/{wid}/update`, `api.py:3931`)
-   - ทั้งสองเรียก `_ask_update` → `queue.ask_update` (`queue.py:2280`) ตั้ง `update_asked`
-4. **ครั้งถัดไปที่เครื่องขอหยิบงาน:** `note_kit` (`queue.py:2264`) ตอบ `{"job": null, "update": true}` (`api.py:4862-4863`)
-5. **เครื่องอัปเดตตัวเอง:** หยุดรับงาน ทำงานที่ถือจนจบ แล้ว `self_update` (`worker.py:1525`):
-   - ดาวน์โหลด `GET /api/worker/kit` (`api.py:4874`) แล้วแตกไปที่ `app.new`
+   - สมาชิกกด "⟳ อัพเดท" (`editor/src/team/MachineUpdate.tsx` → `POST /api/team/worker/update`, `api.py:3955`)
+   - หรือเจ้าของกดที่แท็บเครื่อง (`POST /api/workers/{wid}/update`, `api.py:3950`)
+   - ทั้งสองเรียก `_ask_update` → `queue.ask_update` (`queue.py:2286`) ตั้ง `update_asked`
+4. **ครั้งถัดไปที่เครื่องขอหยิบงาน:** `note_kit` (`queue.py:2270`) ตอบ `{"job": null, "update": true}` (`api.py:4883-4884`)
+5. **เครื่องอัปเดตตัวเอง:** หยุดรับงาน ทำงานที่ถือจนจบ แล้ว `self_update` (`worker.py:1524`):
+   - ดาวน์โหลด `GET /api/worker/kit` (`api.py:4895`) แล้วแตกไปที่ `app.new`
    - **ลอง import `anvil.worker` ในโปรเซสแยกก่อน** ถ้าเปิดไม่ขึ้นก็ไม่เปลี่ยน
    - สลับโฟลเดอร์ (`app` → `app.old`, `app.new` → `app`) ถ้าพังก็คืนของเดิม
-   - ออกด้วยรหัส `UPDATED_EXIT = 75` (`worker.py:56`)
+   - ออกด้วยรหัส `UPDATED_EXIT = 75` (`worker.py:55`)
    - ตัวเปิดของ installer วนเปิดใหม่เมื่อเห็นรหัส 75 (`server/anvil/installer.ps1:281`, `server/anvil/installer_mac.sh:206`)
 6. **เครื่องที่ต้องติดตั้งใหม่ ("reinstall"):** ปุ่มบอกเป็นข้อความอย่างเดียว ต้องโหลดตัวติดตั้งใหม่จากเว็บทีม
 7. **เครื่องรับงานของเครื่อง Server เอง** ใช้ไฟล์ของ Server ตรงๆ ไม่ส่งรุ่น จึงไม่อัปเดตตัวเอง
-   - ถ้าแก้โค้ดเครื่องรับงาน ให้เปิดใหม่ด้วย `POST /api/local-worker` (`api.py:4287`)
+   - ถ้าแก้โค้ดเครื่องรับงาน ให้เปิดใหม่ด้วย `POST /api/local-worker` (`api.py:4306`)
    - เช็ก busy 0 ก่อนทุกครั้ง
 
 ## 5. บิ้วด์และดีพลอยเว็บทีม
